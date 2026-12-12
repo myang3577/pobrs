@@ -16,6 +16,7 @@ import type {
   BuildItemView,
   BuildView,
   Game,
+  GroupGemStates,
   ItemControlsMeta,
   RuneOption,
   SkillGroupView,
@@ -113,6 +114,7 @@ function makeSkillGroup(overrides: Partial<SkillGroupView> = {}): SkillGroupView
     label: "Aura Group",
     main_active_skill: 1,
     main_active_skill_calcs: 1,
+    optimise_sockets: "hidden",
     slot: "Body Armour",
     source: null,
     spirit_reservation_active: true,
@@ -191,7 +193,9 @@ function skillGroupElement(game: Game, group: SkillGroupView): ReturnType<typeof
       onToggleGem={noop}
       onToggleGroup={noop}
       onSetMain={noop}
-      loadGemStates={vi.fn<() => Promise<never[]>>().mockResolvedValue([])}
+      loadGemStates={vi
+        .fn<() => Promise<GroupGemStates>>()
+        .mockResolvedValue({ active_skills: [], gems: [] })}
       onUpdateGem={noop}
       onUpdateGroup={noop}
     />

@@ -517,6 +517,7 @@ local function encode_skill(id, skill)
 		{ "ignore_minion_types", tostring(skill.ignoreMinionTypes == true) },
 		{ "supported_skills", str(skill.supportGemsOnly and "gems" or "any") },
 		{ "cannot_be_supported", tostring(skill.cannotBeSupported == true) },
+		{ "lineage", str(skill.isLineage and "lineage" or "normal") },
 		{ "parts", array(skill.parts or {}, encode_skill_part) },
 		{ "side_bar", str(skill.hideFromSideBar and "hide" or "show") },
 		{ "minion_list", skill.minionList and array(skill.minionList, str) or nil },

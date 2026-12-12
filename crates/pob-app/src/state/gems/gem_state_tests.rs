@@ -184,7 +184,7 @@ fn an_attack_without_its_weapon_has_the_reason() -> Result<(), Failure> {
 }
 
 #[test]
-fn a_support_lists_only_the_active_skills_it_supports() -> Result<(), Failure> {
+fn each_active_skill_lists_its_gem_then_the_supports_that_apply() -> Result<(), Failure> {
     for game in [Game::Poe1, Game::Poe2] {
         let gems = [
             gem("BowShot", "level=\"1\""),
@@ -194,8 +194,21 @@ fn a_support_lists_only_the_active_skills_it_supports() -> Result<(), Failure> {
         ];
         let group = format!("<Skill enabled=\"true\">{}</Skill>", gems.concat());
         let state = state(game, &group)?;
-        assert_eq!(gem_state(&state, 0, 2)?.supporting, [1], "{game}");
-        assert_eq!(gem_state(&state, 0, 3)?.supporting, [0], "{game}");
+        let skills = state.skill_group_gem_states(0)?.active_skills;
+        let effects: Vec<Vec<_>> = skills
+            .iter()
+            .map(|skill| {
+                let effects = skill.effects.iter();
+                effects
+                    .map(|effect| (effect.name.as_str(), effect.gem))
+                    .collect()
+            })
+            .collect();
+        let expected = [
+            vec![("BowShot", Some(0)), ("Melee", Some(3))],
+            vec![("Firebolt", Some(1)), ("AddedFire", Some(2))],
+        ];
+        assert_eq!(effects, expected, "{game}");
     }
     Ok(())
 }

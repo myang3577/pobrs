@@ -40,8 +40,8 @@ pub use minions::{CompanionDef, MinionDef, MonsterCategory, MonsterDef};
 pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
 pub use skills::{
     ConstantStat, GemColor, GemDef, GemListing, MinionItemSource, QualityStatDef, SideBar,
-    SkillDef, SkillLevelDef, SkillOrigin, SkillPartDef, StatLevelDef, StatSetDef, SupportedActor,
-    SupportedSkills,
+    SkillDef, SkillLevelDef, SkillLineage, SkillOrigin, SkillPartDef, StatLevelDef, StatSetDef,
+    SupportedActor, SupportedSkills,
 };
 pub use tattoos::TattooDef;
 pub use timeless::{LegionData, LegionNodeDef, LegionStat, TimelessIndex, TimelessNodeIndex};

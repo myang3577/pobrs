@@ -22,6 +22,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { GemRow } from "../gem-row/GemRow";
 import { SkillGroupCard } from "../SkillGroupCard";
+import { noGemStates } from "../../../testing/fixtures/gems";
 import { socketableSlots } from "../../../header/game-metadata";
 import { stubRanker } from "../../../testing/test-support";
 
@@ -63,6 +64,7 @@ function makeGroup(overrides: Partial<SkillGroupView> = {}): SkillGroupView {
     label: "Main",
     main_active_skill: 1,
     main_active_skill_calcs: 1,
+    optimise_sockets: "hidden",
     slot: "Weapon 1",
     source: null,
     spirit_reservation_active: null,
@@ -116,7 +118,7 @@ function renderGroupCard(
       slotImbuedElsewhere={false}
       onToggleGroup={noop}
       onSetMain={noop}
-      loadGemStates={vi.fn<() => Promise<never[]>>().mockResolvedValue([])}
+      loadGemStates={noGemStates}
       onToggleGem={noop}
       onSetFullDps={noop}
       onSetImbuedSupport={noop}

@@ -34,7 +34,10 @@ test("optimises the equipped item's sockets and can undo the edit", async ({ pag
   await equipCustomItem(page, "Helmet", "Rarity: NORMAL\nIron Crown\nSockets: B B A");
   await openTab(page, "Skills");
   await page.getByLabel("Slot of Main").selectOption("Helmet");
-  await page.getByRole("button", { name: "Optimise sockets of Main" }).click();
+  const optimise = page.getByRole("button", { name: "Optimise sockets of Main" });
+  await optimise.click();
+  // Each gem is now in a socket of its color, so the button turns off.
+  await expect(optimise).toBeDisabled();
 
   await openTab(page, "Items");
   await page.getByRole("button", { name: "Helmet: Iron Crown" }).click();
@@ -42,6 +45,8 @@ test("optimises the equipped item's sockets and can undo the edit", async ({ pag
   await expect(text).toContainText("Sockets: R-R A");
   await page.getByRole("button", { exact: true, name: "Undo" }).click();
   await expect(text).toContainText("Sockets: B B A");
+  await openTab(page, "Skills");
+  await expect(optimise).toBeEnabled();
 });
 
 test("shows active and inactive gems in the group tooltip", async ({ page }) => {

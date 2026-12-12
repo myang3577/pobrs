@@ -90,6 +90,7 @@ mod calc {
         mod soul_eater;
         mod supports {
             mod compatibility;
+            mod group_effects;
             mod imbued;
             mod slot;
             mod stats;

@@ -104,7 +104,7 @@ fn collect_requirements<'a>(env: &'a Env<'_>) -> Vec<Requirement<'a>> {
 }
 
 /// Supports of a group that can change the attribute requirements of its gems.
-fn requirement_supports<'a>(env: &Env<'a>, group: &SkillGroup) -> Vec<GemEffect<'a>> {
+fn requirement_supports<'a>(env: &Env<'a>, group: &'a SkillGroup) -> Vec<GemEffect<'a>> {
     let has_extra = || !env.db.list(&["ExtraSupport"], &cfg_in(group)).is_empty();
     let has_gem = || {
         let gems = group.gems.iter().filter(|spec| spec.enabled);

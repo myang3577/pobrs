@@ -3,7 +3,12 @@
 // Sets and destructured tuples are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { GemState, InactiveGem } from "../../../backend/types/gems";
+import type {
+  GemState,
+  GroupGemStates,
+  InactiveGem,
+  SkillEffect,
+} from "../../../backend/types/gems";
 import type { GemView, SkillGroupView } from "../../../backend/types";
 
 /** One line of the tooltip. `gem` lines have the gem color. */
@@ -11,13 +16,6 @@ interface GroupTooltipLine {
   readonly kind: "gem" | "header" | "note" | "source";
   readonly text: string;
   readonly color?: string | undefined;
-}
-
-interface ActiveSkillGem {
-  readonly gem: GemView;
-  readonly index: number;
-  readonly name: string;
-  readonly skill: number;
 }
 
 const MIN_LEVEL = 1;
@@ -45,38 +43,37 @@ function bonus(own: number, effective: number): string {
   return "";
 }
 
-/** `Name 20+1/20`: the own level and quality, and the bonuses of the build. */
-function gemLine(name: string, gem: GemView, state: GemState | undefined): GroupTooltipLine {
-  const level = gem.level ?? MIN_LEVEL;
-  const quality = gem.quality ?? NO_QUALITY;
-  const levelBonus = bonus(level, state?.level ?? level);
-  const qualityBonus = bonus(quality, state?.quality ?? quality);
-  const text = `${name} ${level}${levelBonus}/${quality}${qualityBonus}`;
-  return { color: gem.color ?? undefined, kind: "gem", text };
+/** A level and a quality. */
+interface Levels {
+  readonly level: number;
+  readonly quality: number;
 }
 
-/** The gem indexes of the active skills that do something, in skill order. */
-function activeSkillGems(
-  group: SkillGroupView,
-  states: readonly (GemState | undefined)[],
-): readonly ActiveSkillGem[] {
-  return group.active_skills.flatMap((name, skill) => {
-    const index = group.active_skill_gems[skill];
-    if (index === undefined || states[index]?.inactive !== null) {
-      return [];
-    }
-    const gem = group.gems[index];
-    if (gem === undefined) {
-      return [];
-    }
-    return [{ gem, index, name, skill }];
-  });
+/** `Name 20+1/20`: the own level and quality, and the bonuses of the build. */
+function levelText(name: string, own: Levels, effective: Levels): string {
+  const levelBonus = bonus(own.level, effective.level);
+  const qualityBonus = bonus(own.quality, effective.quality);
+  return `${name} ${own.level}${levelBonus}/${own.quality}${qualityBonus}`;
+}
+
+/** The line of an effect of an active skill. */
+function effectLine(effect: SkillEffect): GroupTooltipLine {
+  const own = { level: effect.base_level, quality: effect.base_quality };
+  const text = levelText(effect.name, own, effect);
+  return { color: effect.color ?? undefined, kind: "gem", text };
+}
+
+/** The line of a gem that does nothing. */
+function gemLine(gem: GemView, state: GemState | undefined): GroupTooltipLine {
+  const own = { level: gem.level ?? MIN_LEVEL, quality: gem.quality ?? NO_QUALITY };
+  const text = levelText(gem.name_spec, own, state ?? own);
+  return { color: gem.color ?? undefined, kind: "gem", text };
 }
 
 /** The gems that do nothing, with the reason of upstream. */
 function inactiveLines(
   group: SkillGroupView,
-  states: readonly (GemState | undefined)[],
+  states: readonly GemState[],
   shown: ReadonlySet<number>,
 ): readonly GroupTooltipLine[] {
   return group.gems.flatMap((gem, index) => {
@@ -84,35 +81,38 @@ function inactiveLines(
       return [];
     }
     const reason = states[index]?.inactive ?? undefined;
-    const line = gemLine(gem.name_spec, gem, states[index]);
+    const line = gemLine(gem, states[index]);
     const text = [line.text, reason && INACTIVE_REASONS[reason]].filter(Boolean).join(" ");
     return [{ ...line, text }];
   });
 }
 
-/** Each active skill with the active supports, then the gems that do nothing with the reason. */
-function skillLines(
-  group: SkillGroupView,
-  states: readonly (GemState | undefined)[],
-): readonly GroupTooltipLine[] {
-  const actives = activeSkillGems(group, states);
-  const shown = new Set(actives.map(({ index }) => index));
-  const skills = actives.flatMap(({ gem, index, name, skill }, position) => {
-    const header: GroupTooltipLine = {
-      kind: "header",
-      text: `Active Skill #${position + FIRST_SKILL}:`,
-    };
-    const lines = [header, gemLine(name, gem, states[index])];
-    for (const [supportIndex, support] of group.gems.entries()) {
-      const state = states[supportIndex];
-      if (state?.inactive === null && state.supporting.includes(skill)) {
-        shown.add(supportIndex);
-        lines.push(gemLine(support.name_spec, support, state));
+/**
+ * Each active skill with its effects and the skill of its main minion, then the gems that do
+ * nothing with the reason.
+ */
+function skillLines(group: SkillGroupView, states: GroupGemStates): readonly GroupTooltipLine[] {
+  const shown = new Set<number>();
+  const skills = states.active_skills.flatMap((skill, position) => {
+    const number = position + FIRST_SKILL;
+    const lines: GroupTooltipLine[] = [
+      { kind: "header", text: `Active Skill #${number}:` },
+      ...skill.effects.map(effectLine),
+    ];
+    for (const effect of skill.effects) {
+      if (effect.gem !== null) {
+        shown.add(effect.gem);
       }
+    }
+    if (skill.minion !== null) {
+      lines.push(
+        { kind: "header", text: `Active Skill #${number}'s Main Minion Skill:` },
+        effectLine(skill.minion),
+      );
     }
     return lines;
   });
-  const inactive = inactiveLines(group, states, shown);
+  const inactive = inactiveLines(group, states.gems, shown);
   const inactiveHeader: GroupTooltipLine[] = [];
   if (inactive.length > NONE) {
     inactiveHeader.push({ kind: "header", text: "Inactive Gems:" });
@@ -120,13 +120,13 @@ function skillLines(
   return [...skills, ...inactiveHeader, ...inactive];
 }
 
-/** The lines of the tooltip of a group, from the states of its gems in gem order. */
+/** The lines of the tooltip of a group, from the states of its gems and its active skills. */
 function groupTooltipLines(
   group: SkillGroupView,
-  states: readonly GemState[],
+  states: GroupGemStates,
 ): readonly GroupTooltipLine[] {
   const lines: GroupTooltipLine[] = [];
-  if (group.enabled && states.some((state) => state.inactive === "weapon_set")) {
+  if (group.enabled && states.gems.some((state) => state.inactive === "weapon_set")) {
     lines.push({
       kind: "note",
       text: "Note: this group is disabled because it is socketed in the inactive weapon set.",

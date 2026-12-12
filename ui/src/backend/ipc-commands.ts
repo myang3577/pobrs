@@ -15,8 +15,8 @@ import { parseNodeDiffPreview, parseOptionalPath } from "./validate/build-view";
 import { parseTimelessFinderCatalog, parseTimelessSeedSearchResult } from "./validate/timeless";
 import type { SkillCommands } from "./types/gems";
 import type { TreeChoiceCommands } from "./types/tree";
-import { parseGemStates } from "./validate/gems/state";
 import { parseGemTooltip } from "./validate/gems";
+import { parseGroupGemStates } from "./validate/gems/group-states";
 import { parseMonsterOptions } from "./validate/gems/choices";
 import { parseTreeSpecDiff } from "./validate/compare";
 
@@ -168,7 +168,7 @@ function createSkillCommands(invoke: Invoke, edit: EditCommand): SkillCommands {
     getGemTooltip: async (request) =>
       parseGemTooltip(await invoke("get_gem_tooltip", { request }), "get_gem_tooltip"),
     getSkillGroupGemStates: async (groupIndex) =>
-      parseGemStates(
+      parseGroupGemStates(
         await invoke("get_skill_group_gem_states", { groupIndex }),
         "get_skill_group_gem_states",
       ),

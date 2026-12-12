@@ -8,11 +8,11 @@ import type { GemOption, GemView, SkillGroupView } from "../../../backend/types"
 import { POE1_XML, evaluatedBuild, stubRanker } from "../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { noGemStates, plainGem } from "../../../testing/fixtures/gems";
 import type { GameList } from "../../use-game-list";
 import { GemRow } from "./GemRow";
 import type { Mock } from "vitest";
 import { SkillGroupCard } from "../SkillGroupCard";
-import { plainGem } from "../../../testing/fixtures/gems";
 
 async function ok(): Promise<boolean> {
   await Promise.resolve();
@@ -116,7 +116,7 @@ async function renderGroup(
       slotImbuedElsewhere={false}
       onToggleGroup={ok}
       onSetMain={ok}
-      loadGemStates={vi.fn<() => Promise<never[]>>().mockResolvedValue([])}
+      loadGemStates={noGemStates}
       onToggleGem={ok}
       onSetFullDps={ok}
       onSetImbuedSupport={ok}

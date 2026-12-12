@@ -140,6 +140,7 @@ function addSkillGroup(build: BuildView, label: string | null, slot: string | nu
     label: normalizeOptional(label),
     main_active_skill: 1,
     main_active_skill_calcs: 1,
+    optimise_sockets: "hidden",
     slot: normalizeOptional(slot),
     source: null,
     ...initialPoe2Fields(build),

@@ -504,6 +504,8 @@ export type {
   GemRankEntry,
   GemRankStat,
   GemRankingResult,
+  GroupGemStates,
+  OptimiseSockets,
   SkillGroupView,
   UpdateGemInput,
   UpdateSkillGroupInput,

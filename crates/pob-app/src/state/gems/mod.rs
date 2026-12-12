@@ -31,6 +31,7 @@ pub use ranking::{
     GemRankEntry, GemRankStat, GemRankingBatch, GemRankingResult, GemRankingSnapshot,
     gem_ranking_workers,
 };
+pub use sockets::{OptimiseSockets, optimise_sockets_states};
 pub use source_groups::{GroupSource, group_source, is_granted_gem};
 pub use tooltip::{
     GemCost, GemEffectTooltip, GemRequirements, GemReservation, GemStatSet, GemStatValue,
@@ -39,7 +40,7 @@ pub use tooltip::{
 
 use pob_core::Game;
 use pob_core::build_xml::{GemSpec, SkillGroup};
-use pob_data_gen::game_data::{GameDataBundle, GemDef, GemListing, SkillDef};
+use pob_data_gen::game_data::{GameDataBundle, GemDef, GemListing, SkillDef, SkillLineage};
 use serde::{Deserialize, Serialize};
 
 use super::AppState;
@@ -71,7 +72,7 @@ pub struct GemOption {
     /// the gem below it.
     pub level_requirement: u32,
     /// Whether the gem is in the second choice of Show support gems: an exceptional or legacy
-    /// awakened gem (`PoE` 1), or a lineage gem (`PoE` 2).
+    /// awakened gem (`PoE` 1), or a gem whose granted skill is a lineage skill (`PoE` 2).
     pub is_exceptional: bool,
     /// Sorted gem tags.
     pub tags: Vec<String>,
@@ -169,7 +170,7 @@ impl GemOption {
             is_legacy && skill.is_some_and(|skill| skill.plus_version_of.is_some());
         let is_exceptional = match data.game {
             Game::Poe1 => has_tag("exceptional") || is_legacy_awakened,
-            Game::Poe2 => has_tag("lineage"),
+            Game::Poe2 => skill.is_some_and(|skill| skill.lineage == SkillLineage::Lineage),
         };
         (def.listing != GemListing::Hidden).then(|| Self {
             name: def.name.clone(),

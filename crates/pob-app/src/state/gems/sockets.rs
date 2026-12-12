@@ -2,15 +2,148 @@
 //! group is socketed in from the gems of the groups in its slot (`SkillsTab.lua`,
 //! `optimiseSockets`).
 
+use std::collections::HashMap;
+
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, SkillGroup};
+use pob_core::build_xml::{BuildDocument, RawItem, SkillGroup};
 use pob_data_gen::game_data::{GameDataBundle, GemColor};
 use pob_poe1::item::{ItemBases, ParsedItem, SocketColor};
+use pob_poe1::mod_parser::parse_mod;
+use serde::{Deserialize, Serialize};
 
 use super::gem_skill;
 use crate::state::edit::{active_skill_set_ref, not_found};
 use crate::state::items::{active_item_set_ref, update_equipped_item_in_doc};
 use crate::{AppError, AppState};
+
+/// The Optimise Sockets button of a skill group (`optimiseSockets.shown` and `.enabled`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OptimiseSockets {
+    /// The group has no slot, no item that can have sockets is in its slot, or the game has no
+    /// linked sockets.
+    Hidden,
+    /// Each gem of the groups in the slot is in a socket of its color.
+    Disabled,
+    /// A gem of the groups in the slot is not in a socket of its color.
+    Enabled,
+}
+
+/// The Optimise Sockets button of each group of the active skill set, in group order.
+#[must_use]
+pub fn optimise_sockets_states(
+    doc: &BuildDocument,
+    data: Option<&GameDataBundle>,
+) -> Vec<OptimiseSockets> {
+    let groups = active_skill_set_ref(doc).map_or(&[][..], |set| &set.groups);
+    let Some(data) = data.filter(|_| doc.game == Game::Poe1) else {
+        return vec![OptimiseSockets::Hidden; groups.len()];
+    };
+    let bases = ItemBases::from_bundle(data);
+    let mut slots = HashMap::new();
+    let mut state = |slot: &str| {
+        *slots
+            .entry(slot.to_owned())
+            .or_insert_with(|| slot_state(doc, (data, &bases), groups, slot))
+    };
+    groups
+        .iter()
+        .map(|group| {
+            group
+                .slot
+                .as_deref()
+                .map_or(OptimiseSockets::Hidden, &mut state)
+        })
+        .collect()
+}
+
+/// Whether a gem of the groups in `slot` is not in a socket of its color, as upstream sets
+/// `matchesSocket` (`SkillsTab:UpdateSocketGroups`).
+fn slot_state(
+    doc: &BuildDocument,
+    (data, bases): (&GameDataBundle, &ItemBases),
+    groups: &[SkillGroup],
+    slot: &str,
+) -> OptimiseSockets {
+    let Some(item) = slot_item(doc, slot) else {
+        return OptimiseSockets::Hidden;
+    };
+    let parsed = ParsedItem::from_raw_item(item, bases);
+    let Some(limit) = socket_limit(data, &parsed) else {
+        return OptimiseSockets::Hidden;
+    };
+    if colour_always_matches(&parsed) {
+        return OptimiseSockets::Disabled;
+    }
+    let sockets: Vec<_> = parsed
+        .sockets
+        .iter()
+        .flat_map(|link| &link.sockets)
+        .collect();
+    let abyssal = sockets.iter().filter(|color| ***color == SocketColor::A);
+    let mut free = usize::try_from(limit)
+        .unwrap_or(0)
+        .saturating_sub(abyssal.count());
+    let mut offset = 0;
+    for group in groups.iter().filter(|g| g.slot.as_deref() == Some(slot)) {
+        for (index, gem) in group.gems.iter().enumerate() {
+            let Some(skill) = gem_skill(data, gem).filter(|_| free > 0) else {
+                continue;
+            };
+            // A white gem matches no socket.
+            let color = socket_color(skill.color);
+            let socket = sockets.get(offset + index);
+            if color.is_none() || socket.copied() != color.as_ref() {
+                return OptimiseSockets::Enabled;
+            }
+            free -= 1;
+        }
+        offset += group.gems.len();
+    }
+    OptimiseSockets::Disabled
+}
+
+/// Whether a modifier of the item makes each socket match each gem (`colourAlwaysMatches`).
+fn colour_always_matches(item: &ParsedItem) -> bool {
+    let lines = [
+        &item.enchants,
+        &item.implicit_mods,
+        &item.explicit_mods,
+        &item.scourge_mods,
+        &item.crucible_mods,
+    ];
+    lines
+        .into_iter()
+        .flatten()
+        .filter(|line| item.mod_line_active(&line.tags))
+        .any(|line| {
+            let mods = parse_mod(&item.mod_line_value(line)).mods;
+            mods.iter().any(|m| m.name == "SocketAlwaysMatches")
+        })
+}
+
+/// The socket of a gem color. A white gem has none.
+const fn socket_color(color: Option<GemColor>) -> Option<SocketColor> {
+    match color {
+        Some(GemColor::Red) => Some(SocketColor::R),
+        Some(GemColor::Green) => Some(SocketColor::G),
+        Some(GemColor::Blue) => Some(SocketColor::B),
+        Some(GemColor::White) | None => None,
+    }
+}
+
+/// The item that the active item set equips in `slot`.
+fn slot_item<'d>(doc: &'d BuildDocument, slot: &str) -> Option<&'d RawItem> {
+    active_item_set_ref(doc)
+        .and_then(|set| set.slots.iter().find(|each| each.name == slot))
+        .and_then(|assigned| doc.items.iter().find(|item| item.id == assigned.item_id))
+}
+
+/// The socket limit of the base of `item`. `None` for a base that cannot have sockets.
+fn socket_limit(data: &GameDataBundle, item: &ParsedItem) -> Option<u32> {
+    let base = item.base_name.as_deref()?;
+    data.base_by_name(base)?.socket_limit
+}
 
 /// The socket letter of a gem color: `R`, `G`, `B`, or `W` for a gem without one color.
 fn socket_letter(color: Option<GemColor>) -> char {
@@ -87,16 +220,10 @@ fn optimised_item(
         .slot
         .clone()
         .ok_or_else(|| AppError::InvalidInput("the skill group has no slot".to_owned()))?;
-    let item = active_item_set_ref(doc)
-        .and_then(|set| set.slots.iter().find(|each| each.name == slot))
-        .and_then(|assigned| doc.items.iter().find(|item| item.id == assigned.item_id))
+    let item = slot_item(doc, &slot)
         .ok_or_else(|| not_found(format_args!("equipped item in slot {slot}")))?;
     let parsed = ParsedItem::from_raw_item(item, &ItemBases::from_bundle(data));
-    let limit = parsed
-        .base_name
-        .as_deref()
-        .and_then(|name| data.base_by_name(name))
-        .and_then(|base| base.socket_limit)
+    let limit = socket_limit(data, &parsed)
         .ok_or_else(|| AppError::InvalidInput("the item cannot have sockets".to_owned()))?;
     let sockets = parsed.sockets.iter().flat_map(|link| &link.sockets);
     let abyssal = sockets.filter(|color| **color == SocketColor::A).count();
@@ -136,7 +263,7 @@ mod tests {
     use serde_json::json;
 
     use super::super::edits_tests::{active_gem, spell_skill};
-    use super::with_sockets_line;
+    use super::{OptimiseSockets, optimise_sockets_states, with_sockets_line};
     use crate::AppState;
     use crate::state::items::active_item_set_ref;
     use crate::tests::bundle;
@@ -198,6 +325,23 @@ mod tests {
         state.undo()?;
         let doc = state.active_build_ref()?;
         assert!(doc.items[0].text.contains("Sockets: R R A R"));
+        Ok(())
+    }
+
+    /// `optimiseSockets.enabled` is false when each gem of the slot is in a socket of its color.
+    #[test]
+    fn the_button_is_off_when_the_socket_colors_match() -> Result<(), Failure> {
+        use OptimiseSockets::{Disabled, Enabled, Hidden};
+        let states = |state: &AppState| -> Result<Vec<OptimiseSockets>, Failure> {
+            let doc = state.active_build_ref()?;
+            let data = state.bundle(doc.game).map(|bundle| &bundle.data);
+            Ok(optimise_sockets_states(doc, data))
+        };
+        let mut state = state()?;
+        // The Blue gem is in a red socket. The Gloves slot has no item.
+        assert_eq!(states(&state)?, [Enabled, Hidden, Enabled]);
+        state.optimise_sockets(0)?;
+        assert_eq!(states(&state)?, [Disabled, Hidden, Disabled]);
         Ok(())
     }
 

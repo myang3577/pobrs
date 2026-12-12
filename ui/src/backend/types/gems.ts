@@ -2,9 +2,10 @@
 // Rust commands.
 
 import type { BuildView, Game } from "./index";
-import type { GemState, GemTooltip, GemTooltipRequest } from "./skills/gem-tooltip";
+import type { GemTooltip, GemTooltipRequest } from "./skills/gem-tooltip";
 import type { MonsterLibrary, MonsterOption, SkillChoicesUpdate } from "./skill-choices";
 import type { CalcsSkillChoicesInput } from "./calcs";
+import type { GroupGemStates } from "./skills/group-states";
 
 /** Attribute color of a gem. `none` means no single highest requirement. */
 type GemColor = "dex" | "int" | "none" | "str";
@@ -214,8 +215,8 @@ interface SkillGroupPaste {
  */
 interface SkillCommands {
   getGemTooltip: (request: GemTooltipRequest) => Promise<GemTooltip>;
-  /** The states of the gems of a skill group of the active skill set, in gem order. */
-  getSkillGroupGemStates: (groupIndex: number) => Promise<readonly GemState[]>;
+  /** The states of the gems of a skill group of the active skill set and its active skills. */
+  getSkillGroupGemStates: (groupIndex: number) => Promise<GroupGemStates>;
   /** Changes the choices of the main skill. */
   updateMainSkillChoices: (choices: SkillChoicesUpdate) => Promise<BuildView>;
   /** Changes the choices of the Calcs tab. The main output keeps its choices. */
@@ -278,5 +279,6 @@ export type {
   GemTooltipRequest,
   InactiveGem,
 } from "./skills/gem-tooltip";
+export type { ActiveSkillEffects, GroupGemStates, SkillEffect } from "./skills/group-states";
 export type { SkillChoices } from "./skill-choices";
-export type { GemView, SkillGroupView } from "./skills/groups";
+export type { GemView, OptimiseSockets, SkillGroupView } from "./skills/groups";

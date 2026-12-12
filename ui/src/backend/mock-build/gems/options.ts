@@ -8,8 +8,15 @@
 // Null values mirror Rust.
 /* oxlint-disable unicorn/no-null */
 
-import type { BuildView, Game, GemOption } from "../../types";
-import type { DefaultGemLevel, GemOptions, GemState, SupportGemTypes } from "../../types/gems";
+import type { BuildView, Game, GemOption, GemView } from "../../types";
+import type {
+  DefaultGemLevel,
+  GemOptions,
+  GemState,
+  GroupGemStates,
+  SkillEffect,
+  SupportGemTypes,
+} from "../../types/gems";
 
 /** The Gem Options of a new Skills tab, as the Rust default. */
 const DEFAULT_GEM_OPTIONS: GemOptions = {
@@ -64,32 +71,48 @@ function removeAllSkillGroups(build: BuildView): BuildView {
   return { ...build, skills: build.skills.filter((group) => group.granted_by !== null) };
 }
 
-/** The gem states of a group: the own level and quality, and the disabled reasons. */
-function mockGemStates(build: BuildView | undefined, groupIndex: number): readonly GemState[] {
+/** The mock row of a gem of a group. */
+function mockEffect(gem: GemView, index: number, name: string): SkillEffect {
+  const level = gem.level ?? 1;
+  const quality = gem.quality ?? 0;
+  const color = gem.color ?? null;
+  return { base_level: level, base_quality: quality, color, gem: index, level, name, quality };
+}
+
+/**
+ * The gem states of a group: the own level and quality, and the disabled reasons. Each active
+ * skill whose gem does something has every support that does something.
+ */
+function mockGemStates(build: BuildView | undefined, groupIndex: number): GroupGemStates {
   const group = build?.skills[groupIndex];
   if (group === undefined) {
     throw new Error(`not found: skill group ${groupIndex}`);
   }
-  return group.gems.map((gem) => {
+  const gems = group.gems.map((gem): GemState => {
     let inactive: GemState["inactive"] = null;
     if (!gem.enabled) {
       inactive = "disabled";
     } else if (!group.enabled) {
       inactive = "group_disabled";
     }
-    const supporting: number[] = [];
-    if (gem.is_support && inactive === null) {
-      supporting.push(...group.active_skills.map((_name, index) => index));
-    }
-    return {
-      inactive,
-      level: gem.level ?? 1,
-      level_bonuses: [],
-      quality: gem.quality ?? 0,
-      quality_bonuses: [],
-      supporting,
-    };
+    const [level, quality] = [gem.level ?? 1, gem.quality ?? 0];
+    return { inactive, level, level_bonuses: [], quality, quality_bonuses: [] };
   });
+  const supports = group.gems.flatMap((gem, index) => {
+    if (!gem.is_support || gems[index]?.inactive !== null) {
+      return [];
+    }
+    return [mockEffect(gem, index, gem.name_spec)];
+  });
+  const active_skills = group.active_skills.flatMap((name, skill) => {
+    const index = group.active_skill_gems[skill] ?? -1;
+    const gem = group.gems[index];
+    if (gem === undefined || gems[index]?.inactive !== null) {
+      return [];
+    }
+    return [{ effects: [mockEffect(gem, index, name), ...supports], minion: null }];
+  });
+  return { active_skills, gems };
 }
 
 export {

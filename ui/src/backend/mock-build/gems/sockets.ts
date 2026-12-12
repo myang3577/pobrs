@@ -1,4 +1,4 @@
-import type { BuildView, GemColor, SkillGroupView } from "../../types";
+import type { BuildView, GemColor, GemView, OptimiseSockets, SkillGroupView } from "../../types";
 import { updateItemById } from "../item-pool";
 
 const SOCKET_COLOURS: Readonly<Record<GemColor, string>> = {
@@ -27,9 +27,65 @@ function linkedGemSockets(groups: readonly SkillGroupView[], limit: number): rea
     .filter(Boolean);
 }
 
-function optimisedSocketText(groups: readonly SkillGroupView[], raw: string): string {
+/** The socket letters of an item text. */
+function socketLetters(raw: string): readonly string[] {
   const socketText = SOCKETS_LINE.exec(raw)?.groups?.["sockets"] ?? "";
-  const sockets = socketText.match(/[RGBWAD]/gu) ?? [];
+  return socketText.match(/[RGBWAD]/gu) ?? [];
+}
+
+/** The socket colour of a gem and the index of its socket. */
+interface PlacedGem {
+  readonly colour: string;
+  readonly index: number;
+}
+
+/** The socket colour of a gem with a color, at its socket index. */
+function gemSocket(gem: GemView, index: number): readonly PlacedGem[] {
+  if (gem.color === undefined) {
+    return [];
+  }
+  return [{ colour: SOCKET_COLOURS[gem.color], index }];
+}
+
+/**
+ * The Optimise Sockets button of the groups in `slot`: on when a gem is not in a socket of its
+ * color. A white gem matches no socket. The demo item has no socket limit, so its own sockets
+ * are the limit.
+ */
+function slotOptimiseSockets(build: BuildView, slot: string): OptimiseSockets {
+  const item = build.items.find((entry) => entry.slot === slot);
+  if (item === undefined || !SOCKETS_LINE.test(item.raw)) {
+    return "hidden";
+  }
+  const sockets = socketLetters(item.raw);
+  const free = sockets.filter((colour) => colour !== "A").length;
+  // Each gem with a color, at the index of its socket, up to the free sockets.
+  const placed = build.skills
+    .filter((group) => group.slot === slot)
+    .flatMap((group) => group.gems)
+    .flatMap((gem, index) => gemSocket(gem, index))
+    .slice(NO_SOCKETS, free);
+  const unmatched = placed.some((gem) => gem.colour === "W" || sockets[gem.index] !== gem.colour);
+  if (unmatched) {
+    return "enabled";
+  }
+  return "disabled";
+}
+
+/** Sets the Optimise Sockets button of each group, as the Rust view does. */
+function withOptimiseSockets(build: BuildView): BuildView {
+  const skills = build.skills.map((group): SkillGroupView => {
+    let state: OptimiseSockets = "hidden";
+    if (build.game === "poe1" && group.slot !== null) {
+      state = slotOptimiseSockets(build, group.slot);
+    }
+    return { ...group, optimise_sockets: state };
+  });
+  return { ...build, skills };
+}
+
+function optimisedSocketText(groups: readonly SkillGroupView[], raw: string): string {
+  const sockets = socketLetters(raw);
   const abyssal = sockets.filter((colour) => colour === "A");
   const linked = linkedGemSockets(groups, sockets.length - abyssal.length);
   const updated = [...linked, ...abyssal].join(" ");
@@ -47,4 +103,4 @@ function mockOptimiseSockets(build: BuildView, groupIndex: number): BuildView {
   return updateItemById(build, item.id, optimisedSocketText(groups, item.raw));
 }
 
-export { mockOptimiseSockets };
+export { mockOptimiseSockets, withOptimiseSockets };

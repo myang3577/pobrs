@@ -232,3 +232,4 @@ function createSkillMockCommands(
 
 export { createSkillMockCommands };
 export { withGrantedGroups } from "./gems/granted-groups";
+export { withOptimiseSockets } from "./gems/sockets";

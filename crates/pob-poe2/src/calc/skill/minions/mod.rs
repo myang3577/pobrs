@@ -109,6 +109,23 @@ impl<'a> Minion<'a> {
     }
 }
 
+/// The skill that the main minion of `summon` uses and its level (the active effect of
+/// `activeSkill.minion.mainSkill`). `resolved` belongs to `summon`. `None` when the skill summons
+/// no known minion.
+pub(in crate::calc) fn main_minion_skill<'a>(
+    env: &Env,
+    summon: &MainSkill<'_>,
+    resolved: &ResolvedSkill,
+    data: &'a GameDataBundle,
+    constants: &Poe2Constants,
+) -> Option<(&'a SkillDef, u32)> {
+    let choice = summon.gem.map(|gem| &gem.minion);
+    let kind = minion_kind(env, summon.skill, choice, data)?;
+    let skill = minion_skill(&kind, summon.skill, &resolved.setup, choice, data)?.skill;
+    let level = base::minion_level(env, &resolved.setup, resolved.level, constants);
+    Some((skill, skill.level_for_minion(level)))
+}
+
 /// How many minions of `kind` can be active (`CalcOffence.lua:1565-1567`).
 fn active_limit(env: &Env, kind: &MinionKind<'_>, resolved: &ResolvedSkill) -> Option<f64> {
     let name = kind.def.limit.as_deref()?;

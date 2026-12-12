@@ -5,7 +5,7 @@
 pub(crate) mod tests;
 
 use pob_app::{
-    GemOption, GemPick, GemRankStat, GemRankingResult, GemState, GemTooltip, MonsterLibrary,
+    GemOption, GemPick, GemRankStat, GemRankingResult, GemTooltip, GroupGemStates, MonsterLibrary,
     MonsterOption,
 };
 use pob_core::Game;
@@ -139,7 +139,7 @@ pub(crate) async fn get_gem_tooltip(
 pub(crate) async fn get_skill_group_gem_states(
     group_index: usize,
     state: State<'_, DesktopState>,
-) -> Result<Vec<GemState>, String> {
+) -> Result<GroupGemStates, String> {
     run_blocking(state, move |desktop| {
         let app = desktop.lock()?;
         app.skill_group_gem_states(group_index)

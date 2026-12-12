@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { GemState } from "../../../backend/types/gems";
+import type { GroupGemStates } from "../../../backend/types/gems";
 import type { JSX } from "react";
 import type { SkillGroupView } from "../../../backend/types";
 import { groupTooltipLines } from "./group-tooltip";
@@ -7,8 +7,8 @@ import { withKeys } from "../../with-keys";
 
 const NO_LINES = 0;
 
-/** Loads the gem states of a group. */
-type LoadGemStates = (groupIndex: number) => Promise<readonly GemState[]>;
+/** Loads the gem states and the active skills of a group. */
+type LoadGemStates = (groupIndex: number) => Promise<GroupGemStates>;
 
 interface SkillGroupTooltipProps {
   readonly group: SkillGroupView;
@@ -21,7 +21,7 @@ interface SkillGroupTooltipProps {
 /** A finished load. `key` names the group and build revision that it answers. */
 interface Loaded {
   readonly key: string;
-  readonly states: readonly GemState[] | undefined;
+  readonly states: GroupGemStates | undefined;
 }
 
 /**

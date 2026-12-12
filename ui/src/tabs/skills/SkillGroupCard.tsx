@@ -95,7 +95,7 @@ interface SkillGroupCardProps {
     imbuedSupport: string | null,
   ) => Promise<boolean>;
   readonly onRemoveGroup: (groupIndex: number) => Promise<boolean>;
-  readonly onOptimiseSockets: ((groupIndex: number) => Promise<boolean>) | undefined;
+  readonly onOptimiseSockets: (groupIndex: number) => Promise<boolean>;
   readonly onUpdateGroup: (input: UpdateSkillGroupInput) => Promise<boolean>;
   readonly onAddGem: (input: AddGemInput) => Promise<boolean>;
   readonly onRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;

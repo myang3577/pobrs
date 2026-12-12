@@ -1,5 +1,8 @@
 import type { GemColor, GemCorruption, GroupSource, GroupWeaponSets, VaalSkill } from "../gems";
 
+/** The Optimise Sockets button of a group (`PoE` 1): hidden, or off when the colors match. */
+type OptimiseSockets = "disabled" | "enabled" | "hidden";
+
 interface GemView {
   readonly name_spec: string;
   readonly level: number | null;
@@ -66,6 +69,7 @@ interface SkillGroupView {
    * game data is not loaded.
    */
   readonly is_persistent_buff: boolean;
+  readonly optimise_sockets: OptimiseSockets;
 }
 
-export type { GemView, SkillGroupView };
+export type { GemView, OptimiseSockets, SkillGroupView };
