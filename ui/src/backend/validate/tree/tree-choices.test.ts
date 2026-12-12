@@ -17,6 +17,7 @@ const OVERRIDE = {
 const CHOICES = {
   connected_classes: ["Witch"],
   level_auto: true,
+  node_notes: { "4": "Take first" },
   node_overrides: [],
   path_attribute: "strength",
   secondary_ascendancy: 5,
@@ -42,6 +43,7 @@ describe("tree choice commands", () => {
     await client.setTreeJewel(7, null);
     await client.setNodeAttribute(7, "dexterity");
     await client.setPathAttribute("intelligence");
+    await client.setNodeNote(4, "Take first");
     expect(invoke.mock.calls).toStrictEqual([
       ["make_tree_choice", { choice: { effect_id: 101, kind: "mastery", node_id: 10 } }],
       ["make_tree_choice", { choice: { item_id: 3, kind: "jewel", node_id: 7 } }],
@@ -51,6 +53,7 @@ describe("tree choice commands", () => {
         { choice: { attribute: "dexterity", kind: "node_attribute", node_id: 7 } },
       ],
       ["make_tree_choice", { choice: { attribute: "intelligence", kind: "path_attribute" } }],
+      ["make_tree_choice", { choice: { kind: "node_note", node_id: 4, text: "Take first" } }],
     ]);
   });
 
@@ -111,5 +114,8 @@ describe(parseTreeChoices, () => {
     expect(() =>
       parseTreeChoices({ ...CHOICES, node_overrides: [{ ...OVERRIDE, stats: 1 }] }, "view"),
     ).toThrow("stats");
+    expect(() => parseTreeChoices({ ...CHOICES, node_notes: { "4": 1 } }, "view")).toThrow(
+      "node_notes.4",
+    );
   });
 });
