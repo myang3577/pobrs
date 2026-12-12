@@ -6,9 +6,7 @@ use pob_core::mod_db::{Mod, ModQueries, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
-use super::super::dot::{
-    DotPassInputs, SkillSummary, calculate_ailments_and_dots, cull_multiplier,
-};
+use super::super::dot::{DotPassInputs, SkillSummary, calculate_ailments_and_dots};
 use super::super::extra::{publish_projectiles, shows_max_hit};
 use super::super::hands::{CombinedHandStats, HandResult, PassContext, build_hand_passes};
 use super::super::mechanics::ammo_skill;
@@ -18,6 +16,7 @@ use super::super::{
     average_flags, build_enemy, costs, hands, is_dual_wield, is_trap_or_mine, outputs,
     prepare_skill_setup, skill_cfg, skill_disabled, unarmed_weapon,
 };
+use super::cull::{Cull, cull_multiplier};
 use super::{breakdown, leech, mod_queries, skill_state};
 use crate::calc::breakdown::calcs;
 use crate::calc::items::Weapon;
@@ -148,7 +147,11 @@ fn evaluate_passes(
         );
     }
     let comb = hands::combine_hand_passes(&passes, combines_hits, ctx.setup);
-    let (cull_percent, cull_mult) = skill_cull(ctx, &passes[0], &comb);
+    let cull = skill_cull(ctx, &passes[0], &comb);
+    let (cull_percent, cull_mult) = (cull.percent, cull.mult);
+    if let Some(b) = out.as_deref_mut().and_then(CalcOutput::breakdown) {
+        calcs::offence::average::culling_strike(b, &cull.parts);
+    }
 
     // The totem placement speed sets the cost per second of totem skills.
     if let Some(o) = out
@@ -296,13 +299,17 @@ fn record_unusable_skill(
     }
 }
 
-fn skill_cull(ctx: &PassContext<'_>, hand: &HandResult, comb: &CombinedHandStats) -> (f64, f64) {
-    if is_fake_hit(&hand.cfg) {
-        return (0.0, 1.0);
-    }
+fn skill_cull(ctx: &PassContext<'_>, hand: &HandResult, comb: &CombinedHandStats) -> Cull {
     let hit_rate =
         comb.hit_chance / 100.0 * comb.hit_speed.unwrap_or(comb.speed) * comb.dps_multiplier;
-    cull_multiplier(ctx.env, ctx.db, &hand.cfg, comb.crit_chance, hit_rate)
+    let mut cull = cull_multiplier(ctx.env, ctx.db, &hand.cfg, comb.crit_chance, hit_rate);
+    // A skill without hits does not cull.
+    if is_fake_hit(&hand.cfg) {
+        cull.percent = 0.0;
+        cull.mult = 1.0;
+        cull.parts.total = 0.0;
+    }
+    cull
 }
 
 fn record_outputs(

@@ -2,6 +2,7 @@
 
 mod breakdown;
 pub(in crate::calc::offence) mod crit;
+mod cull;
 pub(in crate::calc::offence) mod damage_effects;
 pub(super) mod evaluate;
 pub(super) mod hands;

@@ -144,3 +144,84 @@ pub(super) fn total_dps(b: &mut Breakdowns, out: &CalcOutput, is_attack: bool, t
     lines.push(format!("= {}", f(number("TotalDPS"), 1)));
     b.set("TotalDPS", lines);
 }
+
+/// The parts of the cull threshold of a skill.
+#[derive(Debug, Clone, Copy)]
+pub(in crate::calc) struct CullParts {
+    /// The cull and the critical cull, and whether an override sets them.
+    pub regular: (f64, bool),
+    pub critical: (f64, bool),
+    /// Increased cull threshold.
+    pub inc: f64,
+    /// Rarity of the enemy: `Unique`, `Rare`, or `Normal`.
+    pub rarity: &'static str,
+    pub total: f64,
+}
+
+/// `globalBreakdown.CullingStrike` (`CalcOffence.lua:4249-4265`).
+pub(in crate::calc) fn culling_strike(b: &mut Breakdowns, cull: &CullParts) {
+    if cull.total <= 0.0 {
+        return;
+    }
+    let (regular, regular_override) = cull.regular;
+    let mut lines = vec![if regular_override {
+        format!("{}% ^8(cull override)", d(regular))
+    } else {
+        format!(
+            "{}% ^8(cull against {} enemy)",
+            d(regular),
+            cull.rarity.to_lowercase()
+        )
+    }];
+    let (critical, critical_override) = cull.critical;
+    if critical > 0.0 {
+        lines.push(if critical_override {
+            format!("{}% ^8(critical cull override)", d(critical))
+        } else {
+            format!(
+                "{} ^8(critical cull against {} enemy)",
+                d(critical),
+                cull.rarity
+            )
+        });
+    }
+    lines.push(format!("x {} ^8(increased cull threshold)", f(cull.inc, 2)));
+    lines.push(format!("= {}%", f(cull.total, 2)));
+    b.set("CullingStrike", lines);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Breakdowns, CullParts, culling_strike};
+
+    #[test]
+    fn culling_strike_shows_the_cull_and_the_critical_cull_against_the_enemy() {
+        let mut b = Breakdowns::default();
+        let mut cull = CullParts {
+            regular: (0.0, false),
+            critical: (0.0, false),
+            inc: 1.0,
+            rarity: "Rare",
+            total: 0.0,
+        };
+        culling_strike(&mut b, &cull);
+        assert!(b.get("CullingStrike").is_none());
+        cull.critical = (9.5, false);
+        cull.inc = 1.2;
+        cull.total = 11.4;
+        culling_strike(&mut b, &cull);
+        assert_eq!(
+            b.get("CullingStrike").map(|b| b.lines.clone()),
+            Some(
+                [
+                    "0% ^8(cull against rare enemy)",
+                    "9 ^8(critical cull against Rare enemy)",
+                    "x 1.20 ^8(increased cull threshold)",
+                    "= 11.40%",
+                ]
+                .map(str::to_owned)
+                .to_vec()
+            )
+        );
+    }
+}

@@ -1,7 +1,7 @@
 //! Offence breakdowns of the main skill (`CalcOffence.lua`).
 
 pub(in crate::calc) mod ailments;
-mod average;
+pub(in crate::calc) mod average;
 mod combine;
 pub(in crate::calc) mod costs;
 mod crit;

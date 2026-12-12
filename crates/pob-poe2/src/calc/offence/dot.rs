@@ -2,7 +2,7 @@
 
 use pob_core::BreakdownUnit::PerSecond;
 use pob_core::breakdown::StatBreakdown;
-use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 
 use super::super::breakdown::offence as breakdown;
@@ -124,48 +124,6 @@ fn emit_damaging_ailment(o: &mut CalcOutput, name: &str, d: &DamagingAilmentOut,
             "CausticGroundDPS"
         };
         o.set(key, d.ground_dps);
-    }
-}
-
-/// Computes culling multiplier from player skill and enemy rarity.
-pub(super) fn cull_multiplier(
-    env: &Env,
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-    crit_chance: f64,
-    hit_rate: f64,
-) -> (f64, f64) {
-    let game = &env.game_constants;
-    let thresh = if env.enemy_db.get_condition("Unique", cfg) {
-        game.culling_strike_unique_threshold
-    } else if env.enemy_db.get_condition("RareOrUnique", cfg) {
-        game.culling_strike_rare_threshold
-    } else {
-        game.culling_strike_normal_threshold
-    };
-    let raw_crit_cull = match db.override_val(&["CriticalCullPercent"], cfg) {
-        Some(ModValue::Number(n)) => n,
-        _ if db.flag(&["CritCanCull"], cfg) => thresh,
-        _ => 0.0,
-    };
-    let crit_cull = if raw_crit_cull > 0.0 {
-        let scaled =
-            raw_crit_cull * (1.0 - (1.0 - crit_chance / 100.0).clamp(0.0, 1.0).powf(hit_rate));
-        raw_crit_cull.min(scaled)
-    } else {
-        0.0
-    };
-    let reg_cull = match db.override_val(&["CullPercent"], cfg) {
-        Some(ModValue::Number(n)) => n,
-        _ if db.flag(&["CanCull"], cfg) => thresh,
-        _ => 0.0,
-    };
-    let inc = 1.0 + db.sum(ModType::Inc, &["CullPercent"], cfg) / 100.0;
-    let pct = crit_cull.max(reg_cull) * inc;
-    if pct >= 100.0 || pct <= 0.0 {
-        (pct.max(0.0), 1.0)
-    } else {
-        (pct, 100.0 / (100.0 - pct))
     }
 }
 
