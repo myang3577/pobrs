@@ -8,12 +8,12 @@ use pob_poe2::calc::rune_influences;
 use pob_poe2::item::parse_item;
 use serde::{Deserialize, Serialize};
 
-use super::super::controls::find_item_ref;
-use super::ItemCraftState;
-use super::affix_match::{affix_group_key, affix_slot_limits, analyze_existing_mods};
-use super::identity::resolve_item_base;
-use super::source::{allows_base, is_pool, item_sources};
-use super::text::CraftText;
+use super::matching::{affix_group_key, affix_slot_limits, analyze_existing_mods};
+use crate::state::items::controls::find_item_ref;
+use crate::state::items::craft::ItemCraftState;
+use crate::state::items::craft::identity::resolve_item_base;
+use crate::state::items::craft::source::{allows_base, is_pool, item_sources};
+use crate::state::items::craft::text::CraftText;
 use crate::{AppError, AppState};
 
 /// Default maximum number of affix groups returned by [`AppState::available_item_affixes`].
@@ -96,17 +96,17 @@ pub struct ItemAffixPool {
 
 /// Effective spawn-weight tag sets for an item, tracking influence tags separately for Maven
 /// `Elevated` modifier weight evaluation.
-pub(super) struct EffectiveItemTags {
+pub(in crate::state::items::craft) struct EffectiveItemTags {
     game: Game,
     /// All active tags (base tags, `default`, active influence tags, cluster skill tag).
-    pub(super) all: HashSet<String>,
+    pub(in crate::state::items::craft) all: HashSet<String>,
     /// Subset of `all` contributed by active item influences.
-    pub(super) influence: HashSet<String>,
+    pub(in crate::state::items::craft) influence: HashSet<String>,
 }
 
 impl EffectiveItemTags {
     /// Builds an [`EffectiveItemTags`] set with no active influences.
-    pub(super) fn from_tags(game: Game, all: HashSet<String>) -> Self {
+    pub(in crate::state::items::craft) fn from_tags(game: Game, all: HashSet<String>) -> Self {
         Self {
             game,
             all,
@@ -198,7 +198,7 @@ fn insert_influence_tags(base: &BaseItemDef, influences: &[String], tags: &mut E
 }
 
 /// Computes the effective spawn-weight tag set for an item.
-pub(super) fn effective_item_tags(
+pub(in crate::state::items::craft) fn effective_item_tags(
     game: Game,
     base: &BaseItemDef,
     craft: &ItemCraftState,
@@ -234,7 +234,7 @@ fn is_elevated_affix(affix: &ItemAffixDef) -> bool {
 /// tag receive weight 1000), and the first matching key in `weight_multiplier_keys` scales it by
 /// `multiplier / 100`. Modifiers with `allowed_types` match by the base. Modifiers without both fit
 /// each item of their source.
-pub(super) fn affix_spawn_weight(
+pub(in crate::state::items::craft) fn affix_spawn_weight(
     affix: &ItemAffixDef,
     base: Option<&BaseItemDef>,
     tags: &EffectiveItemTags,
@@ -279,7 +279,7 @@ pub(super) fn affix_spawn_weight(
 }
 
 /// Returns all prefix/suffix affix candidates rollable on `base` for `sources` and `tags`.
-pub(super) fn rollable_affix_candidates<'a>(
+pub(in crate::state::items::craft) fn rollable_affix_candidates<'a>(
     data: &'a GameDataBundle,
     base: &BaseItemDef,
     sources: &[AffixSource],
@@ -296,7 +296,7 @@ pub(super) fn rollable_affix_candidates<'a>(
 }
 
 /// Parses `Item Level: <n>` from raw item text.
-pub(super) fn parse_item_level(raw_text: &str) -> Option<u16> {
+pub(in crate::state::items::craft) fn parse_item_level(raw_text: &str) -> Option<u16> {
     raw_text.lines().find_map(|line| {
         line.trim()
             .strip_prefix("Item Level:")
@@ -321,7 +321,7 @@ type AffixGroupKey = (AffixType, AffixSource, String);
 type WeightedAffix<'a> = (&'a ItemAffixDef, u32);
 
 /// Groups weighted affix candidates by `(affix_type, source, group)` and sorts tiers highest first.
-pub(super) fn group_affixes<'a>(
+pub(in crate::state::items::craft) fn group_affixes<'a>(
     entries: impl IntoIterator<Item = WeightedAffix<'a>>,
 ) -> Vec<AffixGroupOption> {
     let mut grouped: BTreeMap<AffixGroupKey, Vec<WeightedAffix<'a>>> = BTreeMap::new();

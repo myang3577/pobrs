@@ -3,16 +3,16 @@
 use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, ItemAffixDef};
 use serde::{Deserialize, Serialize};
 
-use super::super::controls::{find_item_mut, find_item_ref};
-use super::affix_identity::with_affix_identity;
-use super::affix_match::{
+use super::identity::with_affix_identity;
+use super::matching::{
     ExistingModSummary, affix_group_key, affix_slot_limits, analyze_existing_mods,
 };
-use super::affix_pool::{affix_spawn_weight, effective_item_tags, rollable_affix_candidates};
-use super::identity::resolve_item_base;
-use super::source::item_sources;
-use super::text::CraftText;
-use super::{ItemCraftPatch, invalid};
+use super::pool::{affix_spawn_weight, effective_item_tags, rollable_affix_candidates};
+use crate::state::items::controls::{find_item_mut, find_item_ref};
+use crate::state::items::craft::identity::resolve_item_base;
+use crate::state::items::craft::source::item_sources;
+use crate::state::items::craft::text::CraftText;
+use crate::state::items::craft::{ItemCraftPatch, invalid};
 use crate::{AppError, AppState};
 
 /// Request to add a structured affix on an item.
@@ -81,7 +81,10 @@ fn validate_affix_slot_and_group(
 }
 
 /// The tags before each line of an affix, for catalysts and magnitudes, and `flag`.
-pub(super) fn affix_line_prefix(affix: &ItemAffixDef, flag: &str) -> String {
+pub(in crate::state::items::craft) fn affix_line_prefix(
+    affix: &ItemAffixDef,
+    flag: &str,
+) -> String {
     let tags = if affix.mod_tags.is_empty() {
         String::new()
     } else {

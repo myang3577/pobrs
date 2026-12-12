@@ -1,9 +1,6 @@
 //! Structured edits and metadata for the active build's item text.
 
-mod affix_apply;
-mod affix_identity;
-mod affix_match;
-mod affix_pool;
+mod affix;
 mod anoint;
 mod catalyst;
 mod cluster;
@@ -16,8 +13,8 @@ mod special;
 mod tests;
 mod text;
 
-pub use affix_apply::ApplyAffixRequest;
-pub use affix_pool::{
+pub use affix::ApplyAffixRequest;
+pub use affix::pool::{
     AffixGroupOption, AffixQuery, AffixTierOption, DEFAULT_AFFIX_GROUP_LIMIT, ItemAffixPool,
 };
 pub(super) use cluster::validate_cluster_destination_socket;
@@ -36,7 +33,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use serde::{Deserialize, Deserializer, Serialize};
 
-use self::affix_identity::with_affix_identity;
+use self::affix::identity::with_affix_identity;
 use self::catalyst::takes_poe2_catalyst;
 use self::identity::{item_class_from_text, resolve_base, resolve_item_type};
 use self::text::CraftText;
