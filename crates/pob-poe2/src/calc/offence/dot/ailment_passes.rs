@@ -24,7 +24,7 @@ fn keep_stronger(slot: &mut Option<DamagingAilmentOut>, candidate: DamagingAilme
     }
 }
 
-fn record_ailment_result(
+pub(super) fn record_ailment_result(
     acc: &mut CollectedAilments,
     name: &str,
     res: DamagingAilmentOut,
@@ -44,23 +44,18 @@ fn record_ailment_result(
     keep_stronger(best_slot, res);
 }
 
-pub(super) fn collect_pass_ailments(
+/// The damaging ailments that one pass inflicts. Writes the ailment chances of the hand to
+/// `hand_output`.
+pub(super) fn pass_ailments(
     ctx: &AilmentEnv<'_>,
     pass: &HandResult,
-    pass_count: usize,
-    combines_hits: bool,
-    acc: &mut CollectedAilments,
     mut hand_output: Option<(&mut CalcOutput, &str)>,
-) {
+) -> Vec<(&'static str, DamagingAilmentOut)> {
     let pcfg = &pass.cfg;
     let (b_hit, b_crit) = flat_ailment_chances(ctx.env, ctx.db, pcfg, "Bleed", ctx.is_hit);
     let (p_hit, p_crit) = flat_ailment_chances(ctx.env, ctx.db, pcfg, "Poison", ctx.is_hit);
     let (ignite_hit, ignite_crit) = threshold_ailment_chances(ctx, pass, &IGNITE_THRESHOLD);
-    let pass_div = if combines_hits || pass_count <= 1 {
-        1.0
-    } else {
-        f64::from(u8::try_from(pass_count).unwrap_or(2))
-    };
+    let mut ailments = Vec::new();
     for (spec, oh, oc) in [
         (&BLEED_SPEC, b_hit, b_crit),
         (&POISON_SPEC, p_hit, p_crit),
@@ -73,9 +68,10 @@ pub(super) fn collect_pass_ailments(
             record_hand_ailment_chances(out, prefix, spec.name, (on_hit, oc), result.as_ref());
         }
         if let Some(res) = result {
-            record_ailment_result(acc, spec.name, res, pass_div);
+            ailments.push((spec.name, res));
         }
     }
+    ailments
 }
 
 fn record_hand_ailment_chances(

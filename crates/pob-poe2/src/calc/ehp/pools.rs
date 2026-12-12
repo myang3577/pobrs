@@ -117,7 +117,7 @@ fn solve_part_max_hit(
     (hit, (convert_mult - 1.0).abs() >= 1e-9)
 }
 
-fn mom_and_bypass(out: &CalcOutput) -> ([f64; TYPE_COUNT], [f64; TYPE_COUNT]) {
+pub(super) fn mom_and_bypass(out: &CalcOutput) -> ([f64; TYPE_COUNT], [f64; TYPE_COUNT]) {
     let mom_base = number(out, "sharedMindOverMatter");
     let mut mom = [0.0; TYPE_COUNT];
     let mut bypass = [0.0; TYPE_COUNT];
@@ -221,7 +221,7 @@ pub(super) fn max_hit_for_type(
     shares: &[f64; TYPE_COUNT],
     (src, enemy_damage_mult): (usize, f64),
     mut detail: Option<&mut StatBreakdown>,
-) -> Option<f64> {
+) -> Option<(f64, bool)> {
     if enemy_damage_mult <= 0.0 {
         return None;
     }
@@ -283,7 +283,7 @@ pub(super) fn max_hit_for_type(
         ]);
     }
     let final_hit = (raw / enemy_damage_mult).round();
-    final_hit.is_finite().then_some(final_hit)
+    final_hit.is_finite().then_some((final_hit, use_smoothing))
 }
 
 struct HitParams<'a> {

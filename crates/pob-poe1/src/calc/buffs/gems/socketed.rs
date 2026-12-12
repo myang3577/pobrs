@@ -4,7 +4,7 @@ use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_core::mod_db::{EvalConfig, ModStore, SocketInfo};
 use pob_data_gen::game_data::{GameDataBundle, GemColor, SkillDef};
 
-use super::properties::{gem_level, quality_bonus};
+use super::properties::{gem_level, gem_property_sources, quality_bonus};
 use super::{active_skill_set, effective_slot, gem_tags, resolve_gem};
 use crate::calc::gear::{SlotItem, socket_letter};
 use crate::calc::setup::Env;
@@ -94,9 +94,20 @@ impl Socketing<'_, '_> {
             values.level = skill.valid_level(None, values.level);
             return values;
         }
+        let cfg = self.gem_cfg(group, index);
+        let tags = gem_tags(self.data, spec);
+        let level = gem_level(self.db, skill, tags, &cfg, values.level);
+        let natural_max = resolve_gem(self.data, spec).map(|gem| gem.natural_max_level);
+        values.level = skill.valid_level(natural_max, level);
+        values.modifier_quality = quality_bonus(self.db, skill, tags, &cfg);
+        values
+    }
+
+    /// The configuration of the modifiers of the gem `index` of `group`, in its socket.
+    fn gem_cfg(&self, group: &SkillGroup, index: usize) -> EvalConfig {
         let slot = gem_slot(group);
         let color = slot.as_deref().and_then(|slot| self.socket(slot, index));
-        let cfg = EvalConfig {
+        EvalConfig {
             socket: SocketInfo {
                 color: color.map(str::to_owned),
                 number: color.and_then(|_| u32::try_from(index + 1).ok()),
@@ -104,13 +115,22 @@ impl Socketing<'_, '_> {
             },
             slot_name: slot,
             ..EvalConfig::default()
+        }
+    }
+
+    /// The item and global modifiers for a gem property.
+    pub(in crate::calc) fn gem_property_sources(
+        &self,
+        (group, index): (&SkillGroup, usize),
+        skill: &SkillDef,
+        key: &str,
+    ) -> (f64, f64) {
+        let Some(spec) = group.gems.get(index).filter(|_| group.source.is_none()) else {
+            return (0.0, 0.0);
         };
-        let tags = gem_tags(self.data, spec);
-        let level = gem_level(self.db, skill, tags, &cfg, values.level);
-        let natural_max = resolve_gem(self.data, spec).map(|gem| gem.natural_max_level);
-        values.level = skill.valid_level(natural_max, level);
-        values.modifier_quality = quality_bonus(self.db, skill, tags, &cfg);
-        values
+        let cfg = self.gem_cfg(group, index);
+        let gem = (skill, gem_tags(self.data, spec));
+        gem_property_sources(self.db, gem, &cfg, key)
     }
 
     /// Bonus quality of a gem in a socket of its color (`getMatchingSocketQuality`).

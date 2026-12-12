@@ -4,6 +4,7 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use super::skill::MainSkill;
 use super::timing;
+use crate::calc::breakdown::calcs::offence::leech::{self as breakdown, LeechSteps};
 use crate::calc::{
     modlib::{modifier, skill_data_num},
     output::Poe1CalcOutput,
@@ -365,6 +366,44 @@ pub(super) fn calculate(
     }
     out.stats.extend(stats.stats);
     finish(main.db, &mut rates, out);
+    if out.breakdowns.is_some() {
+        leech_breakdowns(env, main, &rates, out);
+    }
+}
+
+/// `breakdown.LifeLeech`, `breakdown.EnergyShieldLeech`, and `breakdown.ManaLeech`
+/// (`CalcOffence.lua:4192-4204`).
+fn leech_breakdowns(env: &Env<'_>, main: &Hand<'_>, rates: &[Rates; 3], out: &mut Poe1CalcOutput) {
+    let hit_rate = out.stat("HitChance") / 100.0
+        * timing::hit_rate(out)
+        * timing::dps_multiplier(main.db, main.cfg);
+    let average = super::dot::show_average(main.skill, main.db, main.cfg, out);
+    let steps: Vec<_> = RESOURCES
+        .iter()
+        .zip(rates)
+        .filter(|(r, _)| out.stat(&format!("{}LeechRate", r.name)) > 0.0)
+        .map(|(r, rates)| {
+            let n = r.name;
+            let rate = format!("{n}LeechRate");
+            let steps = LeechSteps {
+                instant: rates.instant,
+                instant_rate: rates.instant_rate,
+                instances: rates.instances,
+                pool: out.stat(n),
+                rate_mod: modifier(&env.db, &EvalConfig::default(), &[&rate]),
+                max: out.stat(&format!("Max{n}LeechRate")),
+                duration: rates.duration,
+                instant_proportion: out.stat(&format!("{n}LeechInstantProportion")),
+                hit_rate,
+            };
+            (format!("{n}Leech"), steps)
+        })
+        .collect();
+    if let Some(b) = out.breakdown() {
+        for (name, steps) in &steps {
+            breakdown::leech(b, name, steps, average);
+        }
+    }
 }
 
 /// Sets the recovery from leech and on hit for each hit of a skill that shows its average damage.

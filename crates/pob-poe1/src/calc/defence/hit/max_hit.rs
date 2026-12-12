@@ -120,7 +120,8 @@ fn smooth_max_hit(
     incoming
 }
 
-/// Computes `<Type>MaximumHitTaken` for `from_idx`.
+/// Computes `<Type>MaximumHitTaken` for `from_idx`, and whether conversion smoothing
+/// approximates it.
 pub(super) fn max_hit_for_type(
     from_idx: usize,
     shift_table: &[[f64; 5]; 5],
@@ -128,7 +129,7 @@ pub(super) fn max_hit_for_type(
     spec: &PoolSpec,
     dr_max: f64,
     mut breakdown: Option<&mut StatBreakdown>,
-) -> f64 {
+) -> (f64, bool) {
     let mut part_min = f64::INFINITY;
     let mut use_smoothing = false;
     for (to_idx, pct) in shift_table[from_idx].iter().enumerate() {
@@ -170,11 +171,11 @@ pub(super) fn max_hit_for_type(
         }
     }
     if part_min.is_infinite() {
-        return f64::INFINITY;
+        return (f64::INFINITY, use_smoothing);
     }
     let enemy_mult = info[from_idx].enemy_damage_mult;
     if enemy_mult <= 0.0 {
-        return f64::INFINITY;
+        return (f64::INFINITY, use_smoothing);
     }
     let final_hit = if use_smoothing {
         smooth_max_hit(part_min, from_idx, shift_table, info, spec, dr_max)
@@ -192,5 +193,5 @@ pub(super) fn max_hit_for_type(
             ("Enemy damage multiplier", enemy_mult, Multiplier),
         ]);
     }
-    round(final_hit / enemy_mult)
+    (round(final_hit / enemy_mult), use_smoothing)
 }

@@ -3,6 +3,8 @@
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
 
+use crate::calc::breakdown::calcs;
+use crate::calc::breakdown::calcs::offence::durations::SkillDurations;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::skill::SkillSetup;
@@ -132,6 +134,11 @@ fn record_effect_mods(
             "AuraEffectMod",
             calc_mod(db, cfg, names) * calc_mod(db, cfg, &["Magnitude"]),
         );
+        if let Some(b) = out.breakdown() {
+            // Upstream's breakdown sums the modifiers of all of the names (`CalcOffence.lua:1693`).
+            let all: Vec<&str> = names.iter().copied().chain(["Magnitude"]).collect();
+            calcs::offence::skill_kinds::modifiers(b, (db, cfg), "AuraEffectMod", &all);
+        }
     }
     if setup.types.contains("GeneratesRemnants") {
         out.set("RemnantEffectMod", calc_mod(db, cfg, &["RemnantEffect"]));
@@ -156,10 +163,11 @@ fn record_minion_revival(
         Some(ModValue::Number(seconds)) => seconds,
         _ => default_base,
     };
-    out.set(
-        "MinionRevivalSpeed",
-        base / calc_mod(db, cfg, &["MinionRevivalSpeed"]),
-    );
+    let speed = calc_mod(db, cfg, &["MinionRevivalSpeed"]);
+    out.set("MinionRevivalSpeed", base / speed);
+    if let Some(b) = out.breakdown() {
+        calcs::offence::skill_kinds::minion_revival(b, base, speed);
+    }
 }
 
 /// Emits how many minions one use of a minion skill summons (`CalcOffence.lua:1568-1571`).
@@ -216,9 +224,12 @@ pub(super) fn record(
     .max(0.0);
     out.set("DurationMod", duration_mod);
     if setup.types.contains("IceCrystal") {
-        let crystal_life = db.sum(ModType::Base, &["IceCrystalLifeBase"], cfg)
-            * calc_mod(db, cfg, &["IceCrystalLife"]);
-        out.set("IceCrystalLife", crystal_life);
+        let base = db.sum(ModType::Base, &["IceCrystalLifeBase"], cfg);
+        let factor = calc_mod(db, cfg, &["IceCrystalLife"]);
+        out.set("IceCrystalLife", base * factor);
+        if let Some(b) = out.breakdown() {
+            calcs::offence::skill_kinds::ice_crystal_life(b, base, factor);
+        }
     }
     record_effect_mods(db, cfg, setup, out);
     let revival_base = env.misc.minion_revival_time_base;
@@ -261,6 +272,16 @@ pub(super) fn record(
         if out.number(name).is_none() {
             out.set(name, value);
         }
+    }
+    if let Some(mut b) = out.breakdowns.take() {
+        let skill = SkillDurations {
+            env,
+            db,
+            cfg,
+            setup,
+        };
+        calcs::offence::durations::write(&mut b, &skill, out);
+        out.breakdowns = Some(b);
     }
 }
 

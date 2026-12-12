@@ -2,6 +2,7 @@
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
+use crate::calc::breakdown::calcs::defence::ehp;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -10,6 +11,8 @@ use crate::calc::setup::Env;
 pub(in crate::calc) struct AllyPoolMeta {
     pub(in crate::calc) life: &'static str,
     pub(in crate::calc) mitigation: &'static str,
+    /// Name in the breakdowns of the resources that a hit drains.
+    label: &'static str,
     redirect: Option<&'static str>,
     fallback: Option<&'static str>,
     melee_only: bool,
@@ -20,11 +23,14 @@ pub(in crate::calc) struct AllyPoolMeta {
 pub(in crate::calc) struct AllyPool {
     pub(in crate::calc) life: f64,
     pub(in crate::calc) percent: f64,
+    /// Name in the breakdowns.
+    pub(in crate::calc) label: &'static str,
 }
 
 pub(in crate::calc) const ALLY_POOLS: [AllyPoolMeta; 9] = [
     AllyPoolMeta {
         life: "TotalMinionLife",
+        label: "Minion Life",
         mitigation: "MinionAllyDamageMitigation",
         redirect: Some("takenFromMinionBeforeYou"),
         fallback: Some("Multiplier:MinionLife"),
@@ -32,6 +38,7 @@ pub(in crate::calc) const ALLY_POOLS: [AllyPoolMeta; 9] = [
     },
     AllyPoolMeta {
         life: "TotalRadianceSentinelLife",
+        label: "Total Sentinel of Radiance Life",
         mitigation: "RadianceSentinelAllyDamageMitigation",
         redirect: Some("takenFromRadianceSentinelBeforeYou"),
         fallback: None,
@@ -39,6 +46,7 @@ pub(in crate::calc) const ALLY_POOLS: [AllyPoolMeta; 9] = [
     },
     AllyPoolMeta {
         life: "TotalSpectreLife",
+        label: "Total Spectre Life",
         mitigation: "SpectreAllyDamageMitigation",
         redirect: Some("takenFromSpectresBeforeYou"),
         fallback: None,
@@ -46,6 +54,7 @@ pub(in crate::calc) const ALLY_POOLS: [AllyPoolMeta; 9] = [
     },
     AllyPoolMeta {
         life: "TotalTotemLife",
+        label: "Nearest Totem Life",
         mitigation: "TotemAllyDamageMitigation",
         redirect: Some("takenFromTotemsBeforeYou"),
         fallback: None,
@@ -53,6 +62,7 @@ pub(in crate::calc) const ALLY_POOLS: [AllyPoolMeta; 9] = [
     },
     AllyPoolMeta {
         life: "TotalVaalRejuvenationTotemLife",
+        label: "Total Vaal Rejuvenation Totem Life",
         mitigation: "VaalRejuvenationTotemAllyDamageMitigation",
         redirect: Some("takenFromVaalRejuvenationTotemsBeforeYou"),
         fallback: None,
@@ -60,6 +70,7 @@ pub(in crate::calc) const ALLY_POOLS: [AllyPoolMeta; 9] = [
     },
     AllyPoolMeta {
         life: "TotalVoidSpawnLife",
+        label: "Total Void Spawn Life",
         mitigation: "VoidSpawnAllyDamageMitigation",
         redirect: Some("takenFromVoidSpawnBeforeYou"),
         fallback: None,
@@ -67,6 +78,7 @@ pub(in crate::calc) const ALLY_POOLS: [AllyPoolMeta; 9] = [
     },
     AllyPoolMeta {
         life: "TotalStoneGolemLife",
+        label: "Total Stone Golem Life",
         mitigation: "StoneGolemAllyDamageMitigation",
         redirect: Some("takenFromStoneGolemBeforeYou"),
         fallback: None,
@@ -74,6 +86,7 @@ pub(in crate::calc) const ALLY_POOLS: [AllyPoolMeta; 9] = [
     },
     AllyPoolMeta {
         life: "AlliedEnergyShield",
+        label: "Total Allied Energy shield",
         mitigation: "SoulLinkMitigation",
         redirect: None,
         fallback: None,
@@ -81,6 +94,7 @@ pub(in crate::calc) const ALLY_POOLS: [AllyPoolMeta; 9] = [
     },
     AllyPoolMeta {
         life: "FrostShieldLife",
+        label: "Frost Shield Life",
         mitigation: "FrostShieldDamageMitigation",
         redirect: None,
         fallback: None,
@@ -99,12 +113,19 @@ pub(in crate::calc) fn record_allies(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     for ally in &ALLY_POOLS {
         record_redirect_ally(env, &cfg, category, ally, out);
     }
-    merge_shared_ally_pools(env, &cfg, out);
-    out.set("FrostShieldLife", base_sum(env, &cfg, "FrostGlobeHealth"));
-    out.set(
-        "FrostShieldDamageMitigation",
+    let shared_override = merge_shared_ally_pools(env, &cfg, out);
+    if out.breakdowns.is_some() {
+        ally_life_breakdowns(env, &cfg, shared_override, out);
+    }
+    let frost_shield = (
+        base_sum(env, &cfg, "FrostGlobeHealth"),
         base_sum(env, &cfg, "FrostGlobeDamageMitigation"),
     );
+    out.set("FrostShieldLife", frost_shield.0);
+    out.set("FrostShieldDamageMitigation", frost_shield.1);
+    if let Some(b) = out.breakdown() {
+        ehp::absorb(b, "FrostShieldLife", "frost shield", frost_shield);
+    }
     let mut soul_link = base_sum(env, &cfg, "TakenFromParentESBeforeYou");
     if soul_link == 0.0 {
         soul_link = base_sum(env, &cfg, "TakenFromPartyMemberESBeforeYou");
@@ -163,7 +184,34 @@ fn record_redirect_ally(
     out.set(ally.life, final_life);
 }
 
-fn merge_shared_ally_pools(env: &Env<'_>, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
+/// The breakdowns of the life of the allies: the configured life, or the allies that the
+/// calculation found. `shared_override` is whether the minion life is the configured life of a
+/// pool that shares it.
+fn ally_life_breakdowns(
+    env: &Env<'_>,
+    cfg: &EvalConfig,
+    shared_override: bool,
+    out: &mut Poe1CalcOutput,
+) {
+    for ally in &ALLY_POOLS {
+        let life = out.stats.get(ally.life).copied();
+        let configured = env.db.override_val(&[ally.life], cfg).is_some()
+            || (ally.life == "TotalMinionLife" && shared_override);
+        let Some(b) = out.breakdown() else {
+            return;
+        };
+        match life {
+            Some(life) if configured => ehp::configured_ally_life(b, ally.life, life),
+            Some(_) => {}
+            None => b.remove(ally.life),
+        }
+    }
+}
+
+/// Merges the pools that share the life of a minion with Companionship, and gives whether the
+/// minion life is the configured life of such a pool.
+fn merge_shared_ally_pools(env: &Env<'_>, cfg: &EvalConfig, out: &mut Poe1CalcOutput) -> bool {
+    let mut shared_override = false;
     for ally in &ALLY_POOLS {
         if !env
             .db
@@ -179,6 +227,7 @@ fn merge_shared_ally_pools(env: &Env<'_>, cfg: &EvalConfig, out: &mut Poe1CalcOu
             && let Some(over) = specific_override
         {
             out.set("TotalMinionLife", over);
+            shared_override = true;
         } else if out.stat("TotalMinionLife") == 0.0
             && let Some(&life) = out.stats.get(ally.life)
         {
@@ -199,6 +248,7 @@ fn merge_shared_ally_pools(env: &Env<'_>, cfg: &EvalConfig, out: &mut Poe1CalcOu
         out.set("TotemAllyDamageMitigation", 0.0);
         out.stats.remove("TotalTotemLife");
     }
+    shared_override
 }
 
 /// Active finite ally pools in drain order (`buildAllyLifePools`, `CalcDefence.lua:47-57`).
@@ -211,6 +261,7 @@ pub(in crate::calc) fn active_ally_pools(out: &Poe1CalcOutput) -> Vec<AllyPool> 
             (life > 0.0 && mitigation > 0.0).then(|| AllyPool {
                 life,
                 percent: mitigation.min(100.0) / 100.0,
+                label: ally.label,
             })
         })
         .collect()

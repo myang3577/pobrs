@@ -5,6 +5,7 @@ mod ailment_chances;
 pub(in crate::calc) mod ancestral_boost;
 mod area;
 mod buildup;
+pub(in crate::calc) use buildup::PoiseDamage;
 mod conversions;
 mod hit_time;
 mod minion;
@@ -43,6 +44,7 @@ use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 
 use super::{CombinedHandStats, HandResult};
+use crate::calc::breakdown::calcs;
 use crate::calc::damage::Enemy;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
@@ -113,5 +115,8 @@ pub(super) fn record(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
         let stun = enemy_stun(inp.env, inp.db, inp.setup, &inp.passes[0]);
         out.set("EnemyStunThresholdMod", stun.threshold_mod);
         out.set("EnemyStunDuration", stun.duration);
+        if let Some(b) = out.breakdown() {
+            calcs::offence::stun::enemy_stun_duration(b, "EnemyStunDuration", &stun.parts);
+        }
     }
 }

@@ -4,11 +4,12 @@ mod ailment_passes;
 
 use pob_core::BreakdownUnit::PerSecond;
 use pob_core::breakdown::StatBreakdown;
-use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 
 use super::HandResult;
 use super::ailments::non_damaging::{NonDamagingAilments, eval_shock_and_chill};
+use super::ailments::record::AilmentBreakdowns;
 use super::ailments::{AilmentEnv, DamagingAilmentOut, mod_mult};
 use super::extra::{SkillDot, generic_skill_dot};
 use super::hit::hands::output_prefixes;
@@ -19,7 +20,7 @@ use crate::calc::damage::Enemy;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::skill::{SkillSetup, totems};
-use ailment_passes::{CollectedAilments, collect_pass_ailments};
+use ailment_passes::{CollectedAilments, pass_ailments, record_ailment_result};
 
 /// Aggregated offence output of one skill (used for both main skill output and `FullDPS`).
 #[derive(Debug, Clone, Default)]
@@ -123,48 +124,6 @@ fn emit_damaging_ailment(o: &mut CalcOutput, name: &str, d: &DamagingAilmentOut,
             "CausticGroundDPS"
         };
         o.set(key, d.ground_dps);
-    }
-}
-
-/// Computes culling multiplier from player skill and enemy rarity.
-pub(super) fn cull_multiplier(
-    env: &Env,
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-    crit_chance: f64,
-    hit_rate: f64,
-) -> (f64, f64) {
-    let game = &env.game_constants;
-    let thresh = if env.enemy_db.get_condition("Unique", cfg) {
-        game.culling_strike_unique_threshold
-    } else if env.enemy_db.get_condition("RareOrUnique", cfg) {
-        game.culling_strike_rare_threshold
-    } else {
-        game.culling_strike_normal_threshold
-    };
-    let raw_crit_cull = match db.override_val(&["CriticalCullPercent"], cfg) {
-        Some(ModValue::Number(n)) => n,
-        _ if db.flag(&["CritCanCull"], cfg) => thresh,
-        _ => 0.0,
-    };
-    let crit_cull = if raw_crit_cull > 0.0 {
-        let scaled =
-            raw_crit_cull * (1.0 - (1.0 - crit_chance / 100.0).clamp(0.0, 1.0).powf(hit_rate));
-        raw_crit_cull.min(scaled)
-    } else {
-        0.0
-    };
-    let reg_cull = match db.override_val(&["CullPercent"], cfg) {
-        Some(ModValue::Number(n)) => n,
-        _ if db.flag(&["CanCull"], cfg) => thresh,
-        _ => 0.0,
-    };
-    let inc = 1.0 + db.sum(ModType::Inc, &["CullPercent"], cfg) / 100.0;
-    let pct = crit_cull.max(reg_cull) * inc;
-    if pct >= 100.0 || pct <= 0.0 {
-        (pct.max(0.0), 1.0)
-    } else {
-        (pct, 100.0 / (100.0 - pct))
     }
 }
 
@@ -380,24 +339,38 @@ pub(super) fn calculate_ailments_and_dots(
     };
     let mut acc = CollectedAilments::default();
     let mut non_dmg = NonDamagingAilments::default();
+    let pass_count = inputs.passes.len();
+    let pass_div = if inputs.combines_hits || pass_count <= 1 {
+        1.0
+    } else {
+        f64::from(u8::try_from(pass_count).unwrap_or(2))
+    };
     let is_attack = is_weapon_attack(inputs.cfg);
-    let prefixes = output_prefixes(is_attack, inputs.setup.skill_flags.contains("shieldAttack"));
-    for (prefix, pass) in prefixes.into_iter().zip(inputs.passes) {
+    let shield_attack = inputs.setup.skill_flags.contains("shieldAttack");
+    let mut breakdowns = out
+        .as_deref_mut()
+        .and_then(|o| AilmentBreakdowns::new(&ailment_env, o, (is_attack, shield_attack)));
+    let prefixes = output_prefixes(is_attack, shield_attack);
+    for (index, (prefix, pass)) in prefixes.into_iter().zip(inputs.passes).enumerate() {
         let pass_and = eval_shock_and_chill(&ailment_env, inputs.setup, pass);
+        let hand_output = out
+            .as_deref_mut()
+            .filter(|_| is_attack)
+            .map(|out| (out, prefix));
+        let ailments = pass_ailments(&ailment_env, pass, hand_output);
+        if let Some(b) = breakdowns.as_mut() {
+            b.pass(index, pass, &ailments, &pass_and);
+        }
         non_dmg.add(&pass_and);
-        collect_pass_ailments(
-            &ailment_env,
-            pass,
-            inputs.passes.len(),
-            inputs.combines_hits,
-            &mut acc,
-            out.as_deref_mut()
-                .filter(|_| is_attack)
-                .map(|out| (out, prefix)),
-        );
+        for (name, res) in ailments {
+            record_ailment_result(&mut acc, name, res, pass_div);
+        }
     }
     if let Some(o) = out.as_deref_mut() {
-        non_dmg.emit(o, inputs.passes.len());
+        if let Some(b) = breakdowns {
+            b.finish(o);
+        }
+        non_dmg.emit(o, pass_count);
     }
     record_combined_outputs(inputs, &acc, &total_dot, out, breakdown)
 }

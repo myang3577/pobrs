@@ -8,6 +8,7 @@ mod freeze;
 mod on_hit;
 mod sources;
 
+use pob_core::breakdown::CalcBreakdown;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModValue};
 use pob_data_gen::constants::Poe2Constants;
@@ -18,6 +19,7 @@ pub(super) use self::sources::SourceHits;
 use super::mechanics::unarmed_weapon;
 use super::prepare_skill_setup;
 use super::skill_cfg::skill_cfg;
+use crate::calc::breakdown::calcs::offence::triggers as calcs;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::skill::{self, MainSkill, SkillSetup};
@@ -33,6 +35,8 @@ pub(super) struct TriggerEffect {
     mods: Vec<Mod>,
     /// Outputs of the trigger calculation.
     outputs: Vec<(&'static str, f64)>,
+    /// Breakdowns of the outputs, when the calculation makes breakdowns.
+    breakdowns: Vec<(&'static str, CalcBreakdown)>,
 }
 
 impl TriggerEffect {
@@ -58,6 +62,19 @@ impl TriggerEffect {
         out.set("TriggerTime", 1.0 / self.rate);
         if let Some(overlaps) = self.overlaps {
             out.set("TriggerOverlaps", overlaps);
+        }
+        let duration = out.number("Duration");
+        let Some(b) = out.breakdown() else {
+            return;
+        };
+        for (name, breakdown) in &self.breakdowns {
+            b.set_breakdown(*name, breakdown.clone());
+        }
+        if let (Some(overlaps), Some(duration)) = (self.overlaps, duration) {
+            b.set(
+                "TriggerOverlaps",
+                calcs::overlaps(self.rate, duration, overlaps),
+            );
         }
     }
 }

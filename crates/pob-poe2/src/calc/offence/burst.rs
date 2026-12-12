@@ -7,6 +7,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 
 use super::hands::PassContext;
 use super::mechanics::round_to;
+use crate::calc::breakdown::calcs::offence::combine;
 use crate::calc::output::CalcOutput;
 
 /// Skill types that stop a skill from repeating.
@@ -45,6 +46,15 @@ fn has_damage_seals(db: &dyn ModStore, cfg: &EvalConfig) -> bool {
         && !db.flag(&["NoRepeatBonuses"], cfg)
 }
 
+/// Multiplier of the damage of a repeat of a sealed skill (`repeatPenalty`).
+pub(in crate::calc) fn repeat_penalty(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+    if has_damage_seals(db, cfg) {
+        lib_mod(db, &["SealRepeatPenalty"], cfg)
+    } else {
+        1.0
+    }
+}
+
 /// Maximum number of seals of a damage seal skill (`SealMax` upstream).
 fn seal_max(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
     db.sum(ModType::Base, &["SealCount"], cfg)
@@ -71,7 +81,11 @@ pub(super) fn seal_dps_more(db: &dyn ModStore, cfg: &EvalConfig, cast_time: f64)
 }
 
 /// Times that the skill repeats for each use, with the first time (`output.Repeats`).
-pub(super) fn repeats(db: &dyn ModStore, cfg: &EvalConfig, types: &BTreeSet<String>) -> f64 {
+pub(in crate::calc) fn repeats(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    types: &BTreeSet<String>,
+) -> f64 {
     let can_repeat = !NO_REPEAT_TYPES.iter().any(|t| types.contains(*t))
         && !db.flag(&["CannotRepeat"], cfg)
         && (types.contains("Attack") || types.contains("Spell"));
@@ -242,6 +256,19 @@ fn record_seals(input: &BurstInput, out: &mut CalcOutput) {
     out.set("SealCooldown", cooldown);
     out.set("SealMax", max);
     out.set("TimeMaxSeals", cooldown * max);
+    if let Some(b) = out.breakdown() {
+        let (db, cfg) = (input.db, input.cfg);
+        let seal = combine::SealGain {
+            cast_time,
+            frequency: (
+                db.sum(ModType::Inc, &["SealGainFrequency"], cfg),
+                db.sum(ModType::Base, &["SealGainFrequency"], cfg),
+            ),
+            speed: lib_mod(db, &["Speed"], cfg),
+            cooldown,
+        };
+        combine::seal_gain_time(b, &seal);
+    }
 }
 
 /// Sets `Repeats`, `AverageBurstHits`, `AverageBurstDamage`, and `ShowBurst`.
@@ -261,11 +288,7 @@ pub(super) fn record(input: &BurstInput, out: &mut CalcOutput) {
         None if seals => seal_max(input.db, input.cfg),
         None => 1.0,
     };
-    let penalty = if seals {
-        lib_mod(input.db, &["SealRepeatPenalty"], input.cfg)
-    } else {
-        1.0
-    };
+    let penalty = repeat_penalty(input.db, input.cfg);
     record_seals(input, out);
     out.set("AverageBurstHits", hits);
     out.set(

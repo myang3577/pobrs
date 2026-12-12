@@ -6,6 +6,7 @@ use super::super::SERVER_TICK_RATE;
 use super::super::skill::MainSkill;
 use super::super::timing;
 use super::{enabled_skills_where, is_chaining, stored_cooldown_uses};
+use crate::calc::breakdown::calcs::pacts::{self as breakdown, PactUptime};
 use crate::calc::modlib::modifier;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -93,6 +94,17 @@ fn apply_pact(
     out.set(&format!("PactOf{key}CastTime"), cast_time);
     out.set(&format!("{key}EmpoweredCount"), count);
     out.set(&format!("{key}UpTimeRatio"), uptime * 100.0);
+    if let Some(b) = out.skill_breakdown() {
+        let values = PactUptime {
+            count,
+            use_rate,
+            cooldown,
+            cast_time,
+            stored_uses: stored,
+            uptime: uptime * 100.0,
+        };
+        breakdown::uptime(b, key, &values);
+    }
     let values = pact_db.list(&[&format!("{key}PactDamage")], &cfg);
     if let Some(ModValue::ListEntry(entry)) = values.first()
         && let Some(ModValue::Text(json)) = entry.get("mod")

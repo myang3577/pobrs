@@ -3,6 +3,7 @@
 
 use pob_core::mod_db::{Mod, ModStore, ModTag, ModType};
 
+use super::super::breakdown::calcs::modifiers;
 use super::super::{modlib::modifier, output::Poe1CalcOutput, setup::Env};
 use super::{cfg, flag};
 
@@ -177,6 +178,11 @@ fn effects_on_self(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
         "LightRadiusMod",
         modifier(&env.db, &cfg(), &["LightRadius"]),
     );
+    if let Some(b) = out.breakdown()
+        && let Some(lines) = modifiers::mod_lines(&env.db, &cfg(), &["LightRadius"])
+    {
+        b.set("LightRadiusMod", lines);
+    }
     let light_radius = inc(env, &["LightRadius"]).max(0.0);
     out.set("LightRadiusInc", light_radius);
     env.db.state.set_stat("LightRadiusInc", light_radius);
