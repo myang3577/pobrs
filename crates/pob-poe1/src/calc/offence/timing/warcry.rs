@@ -225,14 +225,15 @@ impl Exerted<'_, '_> {
         out.set(&format!("{}UpTimeRatio", cry.uptime), uptime);
         if let Some(b) = out.skill_breakdown() {
             let values = CryUptime {
-                exerts: count,
+                count: breakdown::exerts_line(count),
                 speed: self.speed,
                 cooldown,
                 cast_time,
-                stored_uses: uses,
+                stored_uses: Some(uses),
+                cast: "casttime",
                 uptime,
             };
-            breakdown::cry_uptime(b, cry.uptime, &values);
+            breakdown::cry_uptime(b, &format!("{}UpTimeRatio", cry.uptime), &values);
         }
         out.set(
             "GlobalWarcryUptimeRatio",

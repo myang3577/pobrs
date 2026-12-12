@@ -1,19 +1,21 @@
 //! Infernal Cry exerted attacks: empowered attack count, uptime, and extra fire damage
 //! (`CalcPerform.lua:1411` and `2195-2216`, `CalcOffence.lua:3482-3512` and `3730-3767`).
 
-use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModFlags, ModStore, ModType};
-use pob_data_gen::constants::Poe2Constants;
-use pob_data_gen::game_data::GameDataBundle;
+mod enabled;
 
-use super::super::mechanics::skill_cooldown;
-use super::super::{PassContext, prepare_skill_setup, skill_cfg, unarmed_weapon};
+pub(in crate::calc) use enabled::warcries;
+
+use pob_core::breakdown::lua_format::f;
+use pob_core::breakdown::warcry as warcry_breakdown;
+use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModFlags, ModStore, ModType};
+
+use super::super::PassContext;
 use super::ancestral_boost::{AncestralBoosts, ancestral_boosts};
 use super::mod_mult_full;
+use crate::calc::breakdown::calcs::offence::warcries;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::skill::SkillSetup;
-use crate::calc::{defence, skill};
 
 /// Skill types of a skill that no warcry exerts (`CalcOffence.lua:3458`).
 const NEVER_EXERTED_TYPES: [&str; 4] = [
@@ -103,111 +105,13 @@ pub(in crate::calc) struct AncestralCry {
     exerts_count: f64,
 }
 
-/// The enabled warcries that exert the attacks of the main skill.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+/// The enabled warcries that exert the attacks of the main skill, and the attacks that each
+/// warcry empowers.
+#[derive(Debug, Clone, Default, PartialEq)]
 pub(in crate::calc) struct Warcries {
     pub(in crate::calc) infernal: Option<InfernalCry>,
     pub(in crate::calc) ancestral: Option<AncestralCry>,
-}
-
-/// Finds the enabled warcries of a name and calculates the part of them that does not depend on
-/// the exerted attack.
-fn find_warcries<T>(
-    (env, doc, data, constants): (&Env, &BuildDocument, &GameDataBundle, &Poe2Constants),
-    name: &str,
-    build: impl Fn(WarcryTiming, &dyn ModStore, &EvalConfig) -> T,
-) -> Vec<T> {
-    let mut found = Vec::new();
-    for group in skill::enabled_groups(doc) {
-        let env = env.of_group(doc, group);
-        let unarmed = unarmed_weapon(env, constants);
-        let weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
-        for entry in skill::group_active_skills(group, data) {
-            if entry.skill.name != name {
-                continue;
-            }
-            let (db, setup, level) =
-                prepare_skill_setup(env, &entry, weapon, group.slot.as_deref(), data, constants);
-            let cfg = skill_cfg(
-                env,
-                entry.skill,
-                &setup,
-                Some(weapon),
-                None,
-                group.slot.clone(),
-            );
-            let level_def = skill::level_def(entry.skill, level);
-            let tick_rate = env.misc.server_tick_rate;
-            let duration_names = ["Duration", "PrimaryDuration", "DamagingAilmentDuration"];
-            let duration = (setup.data.get("duration").copied().unwrap_or(0.0)
-                + db.sum(ModType::Base, &["Duration", "PrimaryDuration"], &cfg))
-                * mod_mult_full(&db, &cfg, &duration_names).max(0.0);
-            let stored_uses = level_def.and_then(|l| l.stored_uses).map_or_else(
-                || db.sum(ModType::Base, &["AdditionalCooldownUses"], &cfg),
-                f64::from,
-            );
-            let timing = WarcryTiming {
-                duration,
-                cooldown: skill_cooldown(&db, &cfg, &setup, level_def, tick_rate)
-                    .map_or(0.0, |cooldown| cooldown.value),
-                cast_speed: base_cast_speed(&db, &cfg),
-                instant: is_instant(&db, &cfg, &setup),
-                stored_uses,
-            };
-            found.push(build(timing, &db, &cfg));
-        }
-    }
-    found
-}
-
-/// Finds the enabled Infernal Cry and Ancestral Cry.
-pub(in crate::calc) fn warcries(
-    env: &Env,
-    doc: &BuildDocument,
-    data: &GameDataBundle,
-    constants: &Poe2Constants,
-) -> Warcries {
-    let inputs = (env, doc, data, constants);
-    Warcries {
-        // The first warcry sets the timing. All of them empower attacks.
-        infernal: find_warcries(inputs, "Infernal Cry", |timing, db, cfg| InfernalCry {
-            timing,
-            empowered_count: empowered_attacks(env, db, cfg),
-            extra_fire_percent: db.sum(ModType::Base, &["InfernalExtraFireDamageMultiplier"], cfg),
-        })
-        .into_iter()
-        .reduce(|first, other| InfernalCry {
-            empowered_count: first.empowered_count + other.empowered_count,
-            ..first
-        }),
-        ancestral: find_warcries(inputs, "Ancestral Cry", |timing, _, _| AncestralCry {
-            timing,
-            exerts_count: env.db.sum(
-                ModType::Base,
-                &["NumAncestralExerts"],
-                &EvalConfig::default(),
-            ),
-        })
-        .into_iter()
-        .next(),
-    }
-}
-
-/// Attacks that the warcry empowers: one per `WarcryPowerPer` of enemy power up to
-/// `WarcryPowerCap`, plus the extra empowered attacks (`CalcPerform.lua:2200-2210`).
-fn empowered_attacks(env: &Env, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
-    let power = defence::warcry_power(env);
-    let per = db.sum(ModType::Base, &["WarcryPowerPer"], cfg);
-    let cap = db.sum(ModType::Base, &["WarcryPowerCap"], cfg);
-    if per <= 0.0 {
-        return 0.0;
-    }
-    let base = (power.min(cap) / per).floor();
-    if base <= 0.0 {
-        return 0.0;
-    }
-    let extra = db.sum(ModType::Base, &["ExtraEmpoweredAttacks"], cfg);
-    (base + extra) * db.more(&["ExtraEmpoweredAttacks"], cfg)
+    pub(in crate::calc) empowering: Vec<warcries::EmpoweringWarcry>,
 }
 
 /// An enabled warcry that exerts the attack, with its cast time and uptime.
@@ -229,6 +133,8 @@ pub(in crate::calc) struct ExertedAttacks {
     average_damage: f64,
     increased_damage: f64,
     max_hit: bool,
+    /// Attack rate (`globalOutput.Speed`).
+    speed: f64,
 }
 
 /// Whether warcries can exert the skill.
@@ -305,6 +211,7 @@ pub(in crate::calc::offence) fn exerted_attacks(
         average_damage: mod_mult_full(ctx.db, cfg, &["EmpoweredIncrease"]),
         increased_damage: ctx.db.sum(ModType::Inc, &["EmpoweredIncrease"], cfg),
         max_hit: ctx.db.flag(&["Condition:WarcryMaxHit"], cfg),
+        speed,
     }
 }
 
@@ -356,6 +263,29 @@ impl ExertedAttacks {
         mods
     }
 
+    /// The breakdown of the uptime of a warcry that exerts the attack
+    /// (`CalcOffence.lua:3613-3644`). `timing` is the cooldown, the cast time, and the uptime of
+    /// the warcry.
+    fn cry_breakdown(
+        &self,
+        out: &mut CalcOutput,
+        (name, count, cast): (&str, String, &'static str),
+        (cooldown, cast_time, uptime): (f64, f64, f64),
+    ) {
+        if let Some(b) = out.breakdown() {
+            let cry = warcry_breakdown::CryUptime {
+                count,
+                speed: self.speed,
+                cooldown,
+                cast_time,
+                stored_uses: None,
+                cast,
+                uptime,
+            };
+            warcry_breakdown::cry_uptime(b, name, &cry);
+        }
+    }
+
     /// Writes the Infernal Cry and exerted attack outputs.
     pub(in crate::calc::offence) fn record(&self, out: &mut CalcOutput) {
         self.boosts.record(out);
@@ -369,6 +299,10 @@ impl ExertedAttacks {
             out.set("InfernalEmpoweredCount", cry.empowered_count);
             out.set("InfernalCryUptimeRatio", active.uptime);
             out.set_flag("InfernalCryCalculated", true);
+            let count = format!("({} ^8(number of empowered)", f(cry.empowered_count, 2));
+            let timing = (timing.cooldown, active.cast_time, active.uptime);
+            let name = ("InfernalCryUptimeRatio", count, "cast time");
+            self.cry_breakdown(out, name, timing);
             global_uptime += active.uptime;
         }
         if let Some(active) = &self.ancestral {
@@ -379,6 +313,9 @@ impl ExertedAttacks {
             out.set("AncestralExertsCount", cry.exerts_count);
             out.set("AncestralUpTimeRatio", active.uptime);
             out.set_flag("AncestralCryCalculated", true);
+            let count = warcry_breakdown::exerts_line(cry.exerts_count);
+            let timing = (timing.cooldown, active.cast_time, active.uptime);
+            self.cry_breakdown(out, ("AncestralUpTimeRatio", count, "casttime"), timing);
             global_uptime += active.uptime;
         }
         if self.infernal.is_some() || self.ancestral.is_some() {
@@ -492,6 +429,7 @@ mod tests {
             average_damage: 1.0,
             increased_damage: 0.0,
             max_hit,
+            speed: 1.0,
         };
         let value = |max_hit| {
             let mods = exerted(max_hit).mods();

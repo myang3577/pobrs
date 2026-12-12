@@ -232,6 +232,9 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
             inp.db.flag(&["MaxBoostedUptimeRatio"], cfg),
         );
         calcs::offence::warcries::uptimes(&mut b, o, flags);
+        if inp.env.mode.buffs() {
+            calcs::offence::warcries::empowering_counts(&mut b, &inp.env.warcries.empowering);
+        }
         o.breakdowns = Some(b);
     }
     extra::record(

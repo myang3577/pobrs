@@ -6,38 +6,53 @@ use super::lua_format::{d, f};
 
 /// The values of the uptime of one warcry that exerts the attack.
 pub struct CryUptime {
-    /// Number of attacks that one warcry exerts.
-    pub exerts: f64,
+    /// The first line: the attacks that one warcry exerts or empowers, such as
+    /// [`exerts_line`].
+    pub count: String,
     /// Attacks per second.
     pub speed: f64,
     /// Cooldown of the warcry.
     pub cooldown: f64,
     /// Time that one use of the warcry takes.
     pub cast_time: f64,
-    /// Uses that the warcry stores.
-    pub stored_uses: f64,
+    /// Uses that the warcry stores, which the `PoE` 1 breakdown shows.
+    pub stored_uses: Option<f64>,
+    /// The word for the cast time: `casttime`, or `cast time` for Infernal Cry of `PoE` 2.
+    pub cast: &'static str,
     /// Uptime, in percent.
     pub uptime: f64,
 }
 
-/// `breakdown[<Cry>.."UpTimeRatio"]`, such as `AncestralUpTimeRatio`.
+/// The first line of the uptime of a warcry that exerts attacks.
+#[must_use]
+pub fn exerts_line(exerts: f64) -> String {
+    format!("({} ^8(number of exerts)", d(exerts))
+}
+
+/// `breakdown[name]` of the uptime of a warcry, such as `AncestralUpTimeRatio`.
 pub fn cry_uptime(b: &mut Breakdowns, name: &str, cry: &CryUptime) {
     let mut lines = vec![
-        format!("({} ^8(number of exerts)", d(cry.exerts)),
+        cry.count.clone(),
         format!("/ {}) ^8(attacks per second)", f(cry.speed, 2)),
     ];
     if cry.cast_time > 0.0 {
         lines.push(format!("/ ({} ^8(warcry cooldown)", f(cry.cooldown, 2)));
-        lines.push(format!("+ {}) ^8(warcry casttime)", f(cry.cast_time, 2)));
+        lines.push(format!(
+            "+ {}) ^8(warcry {})",
+            f(cry.cast_time, 2),
+            cry.cast
+        ));
     } else {
         lines.push(format!(
             "/ {} ^8(average warcry cooldown)",
             f(cry.cooldown, 2)
         ));
     }
-    lines.push(format!("* {} ^8(stored uses)", d(cry.stored_uses)));
+    if let Some(uses) = cry.stored_uses {
+        lines.push(format!("* {} ^8(stored uses)", d(uses)));
+    }
     lines.push(format!("= {}%", d(cry.uptime)));
-    b.set(format!("{name}UpTimeRatio"), lines);
+    b.set(name, lines);
 }
 
 /// `breakdown.IntimidatingAvgDmg`: `chance` is the chance to not deal double damage, in percent.
@@ -132,29 +147,51 @@ pub fn fist_of_war(
 
 #[cfg(test)]
 mod tests {
-    use super::{Breakdowns, CryUptime, cry_uptime, exerted_uptime};
+    use super::{Breakdowns, CryUptime, cry_uptime, exerted_uptime, exerts_line};
 
     #[test]
     fn cry_uptime_shows_the_cast_time_only_when_the_warcry_has_one() {
         let mut b = Breakdowns::default();
-        let cry = CryUptime {
-            exerts: 4.0,
+        let mut cry = CryUptime {
+            count: exerts_line(4.0),
             speed: 2.5,
             cooldown: 4.0,
             cast_time: 0.0,
-            stored_uses: 1.0,
+            stored_uses: Some(1.0),
+            cast: "casttime",
             uptime: 40.0,
         };
-        cry_uptime(&mut b, "Seismic", &cry);
-        let lines = b.get("SeismicUpTimeRatio").map(|x| x.lines.clone());
+        cry_uptime(&mut b, "SeismicUpTimeRatio", &cry);
+        let lines = |b: &Breakdowns, name: &str| b.get(name).map(|x| x.lines.clone());
         assert_eq!(
-            lines.unwrap_or_default(),
+            lines(&b, "SeismicUpTimeRatio").unwrap_or_default(),
             [
                 "(4 ^8(number of exerts)",
                 "/ 2.50) ^8(attacks per second)",
                 "/ 4.00 ^8(average warcry cooldown)",
                 "* 1 ^8(stored uses)",
                 "= 40%",
+            ]
+        );
+        // `AncestralUpTimeRatio` of an upstream PoE 2 build without exerts.
+        cry = CryUptime {
+            count: exerts_line(0.0),
+            speed: 2.81,
+            cooldown: 0.0,
+            cast_time: 0.61,
+            stored_uses: None,
+            cast: "casttime",
+            uptime: 0.0,
+        };
+        cry_uptime(&mut b, "AncestralUpTimeRatio", &cry);
+        assert_eq!(
+            lines(&b, "AncestralUpTimeRatio").unwrap_or_default(),
+            [
+                "(0 ^8(number of exerts)",
+                "/ 2.81) ^8(attacks per second)",
+                "/ (0.00 ^8(warcry cooldown)",
+                "+ 0.61) ^8(warcry casttime)",
+                "= 0%",
             ]
         );
     }
