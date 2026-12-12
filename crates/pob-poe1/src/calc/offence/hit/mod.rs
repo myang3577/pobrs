@@ -7,5 +7,6 @@ pub(super) mod hands;
 pub(super) mod hit_pass;
 pub(super) mod misc;
 pub(super) mod mod_queries;
+pub(super) mod pvp;
 pub(super) mod ruthless;
 pub(super) mod weapon_stats;

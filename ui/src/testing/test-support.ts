@@ -11,16 +11,11 @@ import type {
   CalcsSkillTarget,
   Game,
   IpcClient,
-  StatDelta,
 } from "../backend/types";
 import { createElement, useCallback, useState } from "react";
 import { expect, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import {
-  mockCalcSections,
-  mockInspectCalcs,
-  withCellBreakdown,
-} from "../backend/mock-build/skills";
+import { mockInspectCalcs, withCellBreakdown } from "../backend/mock-build/skills";
 import { App } from "../App";
 import { CalcsTab } from "../tabs/CalcsTab";
 import type { CalcsTabProps } from "../tabs/CalcsTab";
@@ -119,6 +114,12 @@ function submitImport(input: string): void {
   fireEvent.click(screen.getByRole("button", { name: "Import" }));
 }
 
+/** Chooses the import mode of the import box: "active", "new", or "comparison". */
+function chooseImportMode(mode: string): void {
+  openTab("Import/Export");
+  fireEvent.change(screen.getByLabelText("Import mode"), { target: { value: mode } });
+}
+
 async function importBuild(xml: string): Promise<void> {
   submitImport(xml);
   await screen.findByRole("status");
@@ -210,7 +211,7 @@ async function evaluatedBuild(xml: string): Promise<BuildView> {
   const client = createMockClient();
   await client.loadGameData("poe1", "/data");
   await client.loadGameData("poe2", "/data");
-  await client.importBuild(xml);
+  await client.importBuild(xml, "new");
   return currentBuild(client);
 }
 
@@ -242,34 +243,6 @@ function stubRanker(game: Game): GemRanker {
   return { buildRevision: 0, game, rank: createMockClient().rankGems };
 }
 
-/** A stubbed Calcs inspection response with an overridden `TotalDPS`. */
-const NONE = 0;
-
-/** A change of a stat as the backend gives it. */
-function statChange(stat: string, before: number, after: number): StatDelta {
-  const delta = after - before;
-  let sign = "";
-  if (delta > NONE) {
-    sign = "+";
-  }
-  return { after, before, delta, improved: delta > NONE, line: `${sign}${delta} ${stat}`, stat };
-}
-
-function stubInspection(build: BuildView, totalDps: number): CalcsInspectView {
-  return {
-    cell_breakdown: undefined,
-    flags: build.flags,
-    full_dps_skills: build.full_dps_skills,
-    has_minion: false,
-    non_finite_stats: build.non_finite_stats,
-    sections: mockCalcSections(build, { ...build.stats, TotalDPS: totalDps }),
-    skill_choices: build.skill_choices,
-    stats: { ...build.stats, TotalDPS: totalDps },
-    strings: build.strings,
-    warnings: build.warnings,
-  };
-}
-
 export {
   CalcsTabHarness,
   POE1_XML,
@@ -279,6 +252,7 @@ export {
   currentNotes,
   evaluatedBuild,
   findHeader,
+  chooseImportMode,
   importBuild,
   inspectorStatNames,
   loadData,
@@ -288,9 +262,9 @@ export {
   renderApp,
   renderLoadedPoe1,
   statValues,
-  statChange,
-  stubInspection,
   stubRanker,
   submitImport,
   waitForPickedSlot,
 };
+
+export { statChange, stubInspection } from "./fixtures/calc-inspection";

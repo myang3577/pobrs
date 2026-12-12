@@ -159,7 +159,7 @@ describe("anoint ranking, tree URL, and spec compare IPC", () => {
   it("ranks anoints and diffs specs in the mock backend", async () => {
     const mock = createIpcClient();
     await mock.loadGameData("poe1", "/data");
-    await mock.importBuild("<PathOfBuilding/>");
+    await mock.importBuild("<PathOfBuilding/>", "new");
 
     const ranked = await mock.rankAnoints({ anoint: 0, query: "crimson", stat: "combined_dps" });
     expect(ranked.entries.map((entry) => entry.name)).toContain("Savagery");
@@ -172,7 +172,7 @@ describe("anoint ranking, tree URL, and spec compare IPC", () => {
   it("round-trips passive tree URLs in the mock backend", async () => {
     const mock = createIpcClient();
     await mock.loadGameData("poe1", "/data");
-    await mock.importBuild("<PathOfBuilding/>");
+    await mock.importBuild("<PathOfBuilding/>", "new");
 
     const url = await mock.exportActiveTreeUrl();
     expect(url).toContain("pathofexile.com/passive-skill-tree/");

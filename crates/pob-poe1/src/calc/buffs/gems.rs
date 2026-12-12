@@ -24,6 +24,7 @@ use super::skill_types::skill_type_id;
 pub(in crate::calc) use super::stat_map::{GlobalEffectMeta, stat_map_entries, stat_map_mods};
 pub(in crate::calc) use super::supports::group_supports;
 use crate::calc::modlib::{round, skill_data};
+use crate::calc::offence::skill::groups::skill_groups;
 use crate::calc::setup::Env;
 
 /// `statInterpolation` value that interpolates a stat between two gem levels.
@@ -322,6 +323,20 @@ pub(in crate::calc) fn add_support_level_mods(db: &mut ModDB<'_>, support: &GemE
     }
 }
 
+/// Adds the player versus player damage modifier of the level of an active skill or support
+/// (`CalcActiveSkill.lua`).
+pub(in crate::calc) fn add_pvp_level_mod(db: &mut ModDB<'_>, gem: &GemEffect<'_>) {
+    if let Some(value) = gem
+        .level_def()
+        .and_then(|level| level.pvp_damage_multiplier)
+    {
+        db.add_mod(
+            Mod::number("PvpDamageMultiplier", ModType::More, value)
+                .with_source(&format!("Skill:{}", gem.skill.name)),
+        );
+    }
+}
+
 pub(in crate::calc) fn resolve_gem_skills<'a>(
     data: &'a GameDataBundle,
     spec: &GemSpec,
@@ -446,15 +461,12 @@ pub fn use_second_weapon_set(doc: &pob_core::build_xml::BuildDocument) -> bool {
         .is_some_and(|set| set.use_second_weapon_set)
 }
 
-/// Collects the enabled groups of the active skill set, including gem level and quality bonuses.
+/// Collects the groups whose skills upstream creates, including gem level and quality bonuses:
+/// the main group, also when it is disabled or in the other weapon set, and the enabled groups of
+/// the active weapon set (`CalcSetup.lua:1826`).
 pub(in crate::calc) fn enabled_groups<'a>(env: &Env<'a>) -> Vec<GemGroup<'a>> {
-    let doc = env.doc;
-    let use_second = use_second_weapon_set(doc);
-    active_skill_set(doc)
-        .iter()
-        .flat_map(|set| &set.groups)
-        .filter(|g| g.enabled && slot_in_active_set(g.slot.as_deref(), use_second))
-        .map(|group| collect_group(env.socketing(), group))
+    skill_groups(env.doc)
+        .map(|(_, group)| collect_group(env.socketing(), group))
         .collect()
 }
 

@@ -66,6 +66,7 @@ test("guards Import and Saved Build Load when dirty with Cancel and Discard", as
   await makeDirtyViaBandit(page, "Alira");
 
   await openTab(page, "Import");
+  await page.getByLabel("Import mode").selectOption("new");
   await submitImportText(page, SAMPLE_POE2_XML);
   const discardDialog = page.getByRole("dialog", { name: "Save changes" });
   await expect(discardDialog).toBeVisible();

@@ -246,7 +246,7 @@ describe("workbench items, skills, header, and tree polish", () => {
 
   it("rejects an imbued support on a group without a slot in the mock backend", async () => {
     const client = createMockClient();
-    await client.importBuild(POE1_XML);
+    await client.importBuild(POE1_XML, "new");
     const build = await client.addSkillGroup("Loose", null);
     const index = build.skills.findIndex((group) => group.label === "Loose");
     await expect(client.setImbuedSupport(index, "Arrogance")).rejects.toThrow("slot");

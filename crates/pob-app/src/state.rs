@@ -73,9 +73,10 @@ use passive::{AnointRankingCache, NodePowerCache};
 pub use sets::{LoadoutSelection, NamedLoadout, SetKind, named_loadouts, set_display_title};
 
 use crate::evaluate::{active_spec, evaluate_with_auto_level, sync_granted_groups};
+use crate::import::set_import_link;
 use crate::{
-    AllocationCounts, AppError, BuildSummary, GameBundle, SavedKind, UnifiedCalcOutput,
-    allocation_counts, evaluate_shown_build, import_build_input,
+    AllocationCounts, AppError, BuildSummary, GameBundle, ImportTarget, SavedKind,
+    UnifiedCalcOutput, allocation_counts, evaluate_shown_build, import_build_input,
 };
 
 /// Snapshot of application status exposed to the desktop UI and CLI tools.
@@ -397,7 +398,42 @@ impl AppState {
     /// Returns an error if the input cannot be imported or calculated. The active build and game
     /// stay unchanged in that case.
     pub fn import_build(&mut self, input: &str) -> Result<BuildImport, AppError> {
+        self.import_document(import_build_input(input)?)
+    }
+
+    /// Imports like [`Self::import_build`], as the Import tab of upstream does. `import_link` is
+    /// the build site link of the input; a save writes it as `importLink`. An import to the active
+    /// build keeps its saved name, so that a save replaces its file, and leaves it unsaved.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the input cannot be imported or calculated, or if the target is the
+    /// active build and it has no saved file. The active build stays unchanged in that case.
+    pub fn import_build_to(
+        &mut self,
+        input: &str,
+        target: ImportTarget,
+        import_link: Option<&str>,
+    ) -> Result<BuildImport, AppError> {
+        let saved_name = match target {
+            ImportTarget::Active => Some(self.build_name.clone().ok_or_else(|| {
+                AppError::InvalidInput("the build has no saved file to import to".to_owned())
+            })?),
+            ImportTarget::New => None,
+        };
         let mut doc = import_build_input(input)?;
+        if let Some(link) = import_link {
+            set_import_link(&mut doc, link);
+        }
+        let import = self.import_document(doc)?;
+        if saved_name.is_some() {
+            self.build_name = saved_name;
+            self.history.clear_clean();
+        }
+        Ok(import)
+    }
+
+    fn import_document(&mut self, mut doc: BuildDocument) -> Result<BuildImport, AppError> {
         let output = self
             .bundle(doc.game)
             .map(|bundle| {

@@ -525,7 +525,8 @@ pub(in crate::calc) fn apply_tinctures(
     tincture::apply(db, &pending.tinctures, mana_unreserved);
 }
 
-/// Applies active life and mana flask recovery after buffs and auras (`CalcPerform.lua:3219`).
+/// Applies active life and mana flask recovery after the buffs are collected, and before the curses
+/// on the player and the buffs apply (`CalcPerform.lua:3216`).
 /// Reuses the pre-buff `FlaskEffect`, `FlaskDuration`, and `FlaskRecoveryRate` sums captured in
 /// [`apply`] (`CalcPerform.lua:1642, 1650-1651`).
 pub(in crate::calc) fn apply_recovery(db: &mut ModDB<'_>, pending: &PendingFlaskRecoveries) {
