@@ -4,6 +4,7 @@
 
 import type { ComparedItem, ItemCardContent, ItemComparison } from "../../../../backend/types";
 import { createContext, useContext, useEffect, useState } from "react";
+import type { CardLineRef } from "../../../../backend/types/commands";
 
 interface ItemCardSource {
   /** Cards of the items of the build, by item ID. */
@@ -20,6 +21,8 @@ interface ItemCardSource {
   ) => Promise<readonly (number | null)[]>;
   /** Changes when the build changes. */
   readonly revision: number;
+  /** Turns a modifier line of a build item off, or on when it is off. */
+  readonly onToggleLine: (itemId: number, line: CardLineRef) => Promise<boolean>;
 }
 
 const ItemCards = createContext<ItemCardSource | undefined>(undefined);
@@ -75,5 +78,16 @@ function useItemCard(raw: string, itemId: number | undefined): ItemCardContent |
   return known ?? preview;
 }
 
-export { ItemCards, useItemCard };
+/** The line toggle of the card of build item `itemId`, when the context can toggle lines. */
+function useLineToggler(itemId: number | undefined): ((line: CardLineRef) => void) | undefined {
+  const toggleLine = useContext(ItemCards)?.onToggleLine;
+  if (itemId === undefined || toggleLine === undefined) {
+    return undefined;
+  }
+  return (line) => {
+    void toggleLine(itemId, line);
+  };
+}
+
+export { ItemCards, useItemCard, useLineToggler };
 export type { ItemCardSource };

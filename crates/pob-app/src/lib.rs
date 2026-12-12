@@ -53,7 +53,7 @@ pub use state::{
     ActiveSkillOption, AffixGroupOption, AffixQuery, AffixTierOption, AltVariantControl,
     AnointPatch, AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot,
     AppState, AppStatus, ApplyAffixRequest, ApplyTimelessSeedRequest, BaseItemOption, BuildImport,
-    CharacterRuneOption, CharacterRuneSlot, ClassChange, ClusterJewelAffixPool,
+    CardLineRef, CharacterRuneOption, CharacterRuneSlot, ClassChange, ClusterJewelAffixPool,
     ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption, ClusterPatch,
     ClusterSkillOption, ClusterState, ComparedItem, ConfigChoiceView, ConfigOptionView,
     ConfigSectionView, CustomModifierInput, DEFAULT_AFFIX_GROUP_LIMIT, FoulbornMod, FoulbornPatch,

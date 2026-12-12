@@ -377,6 +377,7 @@ type ItemMockCommands = ReturnType<typeof createItemControlMockCommands> &
     | "migratedItemText"
     | "setCharacterRune"
     | "toggleFlask"
+    | "toggleItemModLine"
     | "unequipSlot"
     | "updateItemById"
     | "updateItemText"
@@ -450,6 +451,9 @@ function createItemMockCommands(
     setCharacterRune: async (slot, runeName) =>
       edit((build) => setCharacterRune(build, slot, runeName)),
     toggleFlask: async (slot) => edit((build) => toggleFlask(build, slot)),
+    toggleItemModLine: async () => {
+      throw new Error("the demo does not edit modifier lines");
+    },
     unequipSlot: async (slot) => edit((build) => unequipSlot(build, slot)),
     updateItemById: async (itemId, rawText) =>
       edit((build) => updateItemById(build, itemId, rawText)),

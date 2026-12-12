@@ -23,6 +23,10 @@ interface ItemMod {
   readonly supported: boolean;
   /** Whether the user turned the line off. */
   readonly disabled: boolean;
+  /** Text with the rolled values. */
+  readonly rolledText: string;
+  /** Text with the ranges of the values. */
+  readonly rangeText: string;
 }
 
 interface ItemProperty {
@@ -241,6 +245,8 @@ function addMod(draft: Draft, line: string): void {
     draft.mods.push({
       disabled: tags.includes("{disabled}"),
       kind: modKind(line, tags, implicit),
+      rangeText: text,
+      rolledText: text,
       supported: true,
       tags: variantTagsOf(tags),
       text,

@@ -12,6 +12,7 @@ import type {
   VariantSlot,
 } from "../backend/types";
 import { useCallback, useEffect, useRef } from "react";
+import type { CardLineRef } from "../backend/types/commands";
 
 type EditFn = (action: () => Promise<BuildView>) => Promise<boolean>;
 type RunBatchFn = (
@@ -75,6 +76,7 @@ interface ItemEdits {
     variantId: number,
   ) => Promise<boolean>;
   readonly handleToggleFlask: (slot: string) => Promise<boolean>;
+  readonly handleToggleItemModLine: (itemId: number, line: CardLineRef) => Promise<boolean>;
   readonly handleUnequipSlot: (slot: string) => Promise<boolean>;
   readonly handleUpdateItemById: (itemId: number, rawText: string) => Promise<boolean>;
   readonly handleUpdateItemCraft: (itemId: number, patch: ItemCraftPatch) => Promise<boolean>;
@@ -118,6 +120,8 @@ function createItemEdits(client: IpcClient, runners: ItemEditRunners): ItemEdits
     handleSetItemVariantSlot: async (itemId, slot, variantId) =>
       edit(async () => client.setItemVariantSlot(itemId, slot, variantId)),
     handleToggleFlask: async (slot) => edit(async () => client.toggleFlask(slot)),
+    handleToggleItemModLine: async (itemId, line) =>
+      edit(async () => client.toggleItemModLine(itemId, line)),
     handleUnequipSlot: async (slot) => edit(async () => client.unequipSlot(slot)),
     handleUpdateItemById: async (itemId, rawText) =>
       edit(async () => client.updateItemById(itemId, rawText)),

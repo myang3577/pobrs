@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import type { CardLineRef } from "../../../../backend/types/commands";
 import { ItemCard } from "../ItemCard";
 import type { ItemCardContent } from "../../../../backend/types";
 import type { ItemCardSource } from "./item-cards";
@@ -51,10 +52,13 @@ const CARD: ItemCardContent = {
   ],
   requirements: ["Level 58", "81 Str"],
 };
-const CARDS = { 7: CARD };
+const ITEM_ID = 7;
+const CARDS = { [ITEM_ID]: CARD };
 const NO_CARDS = {};
 
 type ItemCardQuery = (rawText: string) => Promise<ItemCardContent>;
+
+const toggleLine = vi.fn<(itemId: number, line: CardLineRef) => Promise<boolean>>();
 
 function renderCard(
   cards: Readonly<Record<string, ItemCardContent>>,
@@ -68,8 +72,9 @@ function renderCard(
       itemCard={itemCard}
       rankItems={vi.fn<ItemCardSource["rankItems"]>()}
       revision={1}
+      onToggleLine={toggleLine}
     >
-      <ItemCard raw={RAW} itemId={7} ranges={ranges} />
+      <ItemCard raw={RAW} itemId={ITEM_ID} ranges={ranges} toggleable />
     </ItemCardsProvider>,
   );
 }
@@ -97,6 +102,18 @@ describe("computed item card", () => {
     expect(unsupported.className).toContain("item-mod-unsupported");
     expect(unsupported.textContent).toBe("Unknown effect (not supported)");
     expect(screen.getByText("+20 to Dexterity").className).toContain("item-mod-disabled");
+  });
+
+  it("turns a line off or on when the user clicks it", () => {
+    renderCard(CARDS, vi.fn<ItemCardQuery>());
+    fireEvent.click(screen.getByRole("button", { name: "Adds 7 to 26 Physical Damage" }));
+    expect(toggleLine).toHaveBeenCalledWith(ITEM_ID, {
+      occurrence: 0,
+      range_text: "Adds (5-10) to (20-30) Physical Damage",
+      text: "Adds 7 to 26 Physical Damage",
+    });
+    const off = screen.getByRole("button", { name: "+20 to Dexterity" });
+    expect(off.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("asks the backend for other item text and keeps ranges in a database", async () => {

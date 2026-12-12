@@ -445,11 +445,6 @@ interface IpcClient extends TopicCommands {
   compareItem: (item: ComparedItem, slot: string | null) => Promise<readonly ItemComparison[]>;
   /** Computed card content of item text. */
   itemCard: (rawText: string) => Promise<ItemCardContent>;
-  /**
-   * Item text with what it takes from the equipped item of its slot: the anoint, enchantments,
-   * and eldritch implicits in `PoE` 1, the anoints and runes in `PoE` 2.
-   */
-  migratedItemText: (rawText: string) => Promise<string>;
   /** Non-mutating headline stat diff preview for equipping `rawText` into `slot`. */
   previewEquipItem: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
   /** Non-mutating headline stat diff preview for updating the equipped item in `slot` in place. */

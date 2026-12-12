@@ -6,7 +6,9 @@ mod affixes_tests;
 #[cfg(test)]
 mod tests;
 
-use pob_app::{ComparedItem, ItemComparison, ItemCraftPatch, ItemDiffPreview, VariantSlot};
+use pob_app::{
+    CardLineRef, ComparedItem, ItemComparison, ItemCraftPatch, ItemDiffPreview, VariantSlot,
+};
 use pob_core::item::card::ItemCard;
 use tauri::State;
 
@@ -68,6 +70,14 @@ impl DesktopState {
         raw_text: &str,
     ) -> Result<BuildView, String> {
         self.edit(|state| state.update_item_by_id(item_id, raw_text))
+    }
+
+    pub(crate) fn toggle_item_mod_line(
+        &self,
+        item_id: u32,
+        line: &CardLineRef,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.toggle_item_mod_line(item_id, line))
     }
 
     pub(crate) fn delete_item(&self, item_id: u32) -> Result<BuildView, String> {
@@ -140,6 +150,18 @@ pub(crate) async fn item_card(
     state: State<'_, DesktopState>,
 ) -> Result<ItemCard, String> {
     run_blocking(state, move |desktop| desktop.item_card(&raw_text)).await
+}
+
+#[tauri::command]
+pub(crate) async fn toggle_item_mod_line(
+    item_id: u32,
+    line: CardLineRef,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.toggle_item_mod_line(item_id, &line)
+    })
+    .await
 }
 
 #[tauri::command]

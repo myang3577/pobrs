@@ -11,6 +11,7 @@ import {
   resolveItemHeaderArt,
 } from "../../../assets/ui-art/resolvers/item-art";
 import { hasDiffs, useShownDiff } from "./slot-diff";
+import { useItemDisplay, useLineToggle } from "./computed/use-item-display";
 import { ItemDiffBadges } from "../pool/ItemDiffBadges";
 import type { ItemSlotDiff } from "./slot-diff";
 import type { JSX } from "react";
@@ -18,7 +19,6 @@ import { ModBlock } from "./ModBlock";
 import { RaritySeparator } from "../../../assets/ui-art/RaritySeparator";
 import { ThreeSliceHeader } from "../../../assets/ui-art/ThreeSliceHeader";
 import { useAssetManifest } from "../../../assets/ui-art/resolvers/asset-context-state";
-import { useItemDisplay } from "./computed/use-item-display";
 import { useMemo } from "react";
 import { withKeys } from "../../with-keys";
 
@@ -35,6 +35,8 @@ interface ItemCardProps {
   readonly label?: string;
   /** Optional stat diff sections shown when previewing an equip or edit. */
   readonly diffs?: readonly ItemSlotDiff[] | undefined;
+  /** Whether a click on a modifier line of a build item turns it off or on. */
+  readonly toggleable?: boolean | undefined;
 }
 
 function cardClassName(rarity: string, isFoil: boolean, hasArt: boolean): string {
@@ -138,6 +140,7 @@ function ItemCard({
   ranges = false,
   label = "Item card",
   diffs,
+  toggleable = false,
 }: ItemCardProps): JSX.Element {
   const assets = useAssetManifest();
   const item = useItemDisplay({ base, itemId, ranges, raw });
@@ -151,6 +154,7 @@ function ItemCard({
   );
   const hasHeaderArt = hasAllHeaderSlices(assets, art.headerKeys);
   const shownDiffs = useShownDiff(diffs);
+  const toggle = useLineToggle(item, itemId, toggleable);
   return (
     <article
       className={cardClassName(item.rarity, item.artRarity === "FOIL", hasHeaderArt)}
@@ -177,11 +181,11 @@ function ItemCard({
       {renderStatsSection(item, art.separatorKey)}
       {renderRunesSection(item.runes, art.separatorKey)}
       {item.enchants.length > 0 && <RaritySeparator iconKey={art.separatorKey} />}
-      <ModBlock mods={item.enchants} label="Enchants" />
+      <ModBlock mods={item.enchants} label="Enchants" onToggle={toggle} />
       {item.implicits.length > 0 && <RaritySeparator iconKey={art.separatorKey} />}
-      <ModBlock mods={item.implicits} label="Implicits" />
+      <ModBlock mods={item.implicits} label="Implicits" onToggle={toggle} />
       {item.explicits.length > 0 && <RaritySeparator iconKey={art.separatorKey} />}
-      <ModBlock mods={item.explicits} label="Modifiers" />
+      <ModBlock mods={item.explicits} label="Modifiers" onToggle={toggle} />
       {renderFlagsSection(item.flags, art.separatorKey)}
       {hasDiffs(shownDiffs) && (
         <>

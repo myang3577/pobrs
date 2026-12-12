@@ -16,6 +16,7 @@ import {
   parseItemAffixPool,
 } from "./validate/affixes";
 import { parseItemCard, parseItemComparisons } from "./validate/item-craft/item-queries";
+import type { CardLineRef } from "./types/commands";
 import { parseItemDiffPreview } from "./validate/build-view";
 
 type ItemCommands = Pick<
@@ -42,6 +43,7 @@ type ItemCommands = Pick<
   | "setItemVariant"
   | "setItemVariantSlot"
   | "toggleFlask"
+  | "toggleItemModLine"
   | "unequipSlot"
   | "updateItemById"
   | "updateItemCraft"
@@ -107,6 +109,8 @@ function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
     setItemVariantSlot: async (itemId: number, slot: VariantSlot, variantId: number) =>
       edit("set_item_variant_slot", { itemId, slot, variantId }),
     toggleFlask: async (slot: string) => edit("toggle_flask", { slot }),
+    toggleItemModLine: async (itemId: number, line: CardLineRef) =>
+      edit("toggle_item_mod_line", { itemId, line }),
     unequipSlot: async (slot: string) => edit("unequip_slot", { slot }),
     updateItemById: async (itemId: number, rawText: string) =>
       edit("update_item_by_id", { itemId, rawText }),

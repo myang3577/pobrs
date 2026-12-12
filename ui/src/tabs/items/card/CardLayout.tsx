@@ -14,17 +14,27 @@ interface CardLayoutProps {
   readonly ranges?: boolean | undefined;
   /** Optional stat diff sections displayed inside the item card. */
   readonly diffs?: readonly ItemSlotDiff[] | undefined;
+  /** Whether a click on a modifier line of a build item turns it off or on. */
+  readonly toggleable?: boolean | undefined;
   readonly children: ReactNode;
 }
 
 /** Content with the item card of `raw` beside it. */
-function CardLayout({ raw, base, itemId, ranges, diffs, children }: CardLayoutProps): JSX.Element {
+function CardLayout(props: CardLayoutProps): JSX.Element {
+  const { raw, base, itemId, ranges, diffs, toggleable, children } = props;
   return (
     <div className="card-layout">
       <div className="card-layout-content">{children}</div>
       {raw !== undefined && (
         <div className="item-card-preview">
-          <ItemCard raw={raw} base={base} itemId={itemId} ranges={ranges} diffs={diffs} />
+          <ItemCard
+            raw={raw}
+            base={base}
+            itemId={itemId}
+            ranges={ranges}
+            diffs={diffs}
+            toggleable={toggleable}
+          />
         </div>
       )}
     </div>

@@ -1,6 +1,9 @@
 //! Forbidden Flame and Forbidden Flesh stay a pair with the same notable (upstream
 //! `ItemsTabClass:AddForbiddenJewelCounterpart` and `UpdateForbiddenJewelCounterpart`).
 
+#[cfg(test)]
+mod tests;
+
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::GameDataBundle;

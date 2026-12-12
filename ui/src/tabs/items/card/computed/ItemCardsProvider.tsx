@@ -15,10 +15,11 @@ function ItemCardsProvider({
   itemCard,
   rankItems,
   revision,
+  onToggleLine,
 }: ItemCardsProviderProps): JSX.Element {
   const source = useMemo(
-    () => ({ cards, compareItem, itemCard, rankItems, revision }),
-    [cards, compareItem, itemCard, rankItems, revision],
+    () => ({ cards, compareItem, itemCard, onToggleLine, rankItems, revision }),
+    [cards, compareItem, itemCard, onToggleLine, rankItems, revision],
   );
   return <ItemCards.Provider value={source}>{children}</ItemCards.Provider>;
 }
