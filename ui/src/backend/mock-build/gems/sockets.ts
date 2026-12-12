@@ -72,15 +72,26 @@ function slotOptimiseSockets(build: BuildView, slot: string): OptimiseSockets {
   return "disabled";
 }
 
+/** The Optimise Sockets button of a group. */
+function groupOptimiseSockets(build: BuildView, group: SkillGroupView): OptimiseSockets {
+  if (build.game !== "poe1" || group.slot === null) {
+    return "hidden";
+  }
+  return slotOptimiseSockets(build, group.slot);
+}
+
 /** Sets the Optimise Sockets button of each group, as the Rust view does. */
 function withOptimiseSockets(build: BuildView): BuildView {
-  const skills = build.skills.map((group): SkillGroupView => {
-    let state: OptimiseSockets = "hidden";
-    if (build.game === "poe1" && group.slot !== null) {
-      state = slotOptimiseSockets(build, group.slot);
-    }
-    return { ...group, optimise_sockets: state };
-  });
+  const changed = build.skills.some(
+    (group) => group.optimise_sockets !== groupOptimiseSockets(build, group),
+  );
+  if (!changed) {
+    return build;
+  }
+  const skills = build.skills.map((group): SkillGroupView => ({
+    ...group,
+    optimise_sockets: groupOptimiseSockets(build, group),
+  }));
   return { ...build, skills };
 }
 
