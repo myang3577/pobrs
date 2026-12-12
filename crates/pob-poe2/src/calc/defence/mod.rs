@@ -213,14 +213,6 @@ fn pools(
         out.set("Life", 1.0);
         env.db.state.set_condition("FullLife", true);
     }
-    // Without any base Spirit the pool of the player stays 0 instead of the minimum of 1, unless an
-    // `OVERRIDE` sets it.
-    if !env.is_minion
-        && env.db.sum(ModType::Base, &["Spirit"], &cfg()) == 0.0
-        && env.db.override_val(&["Spirit"], &cfg()).is_none()
-    {
-        out.set("Spirit", 0.0);
-    }
     for name in ["Life", "Mana", "Spirit"] {
         env.db.state.set_stat(name, out.number(name).unwrap_or(0.0));
     }

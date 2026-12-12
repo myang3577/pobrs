@@ -1,4 +1,4 @@
-//! The `OVERRIDE` of the Spirit pool and the zero-Spirit guard.
+//! The minimum and the `OVERRIDE` of the Spirit pool.
 
 use crate::{NO_QUESTS, build, num, run};
 
@@ -8,9 +8,10 @@ fn spirit(nodes: &str, config: &str) -> Result<f64, String> {
 }
 
 #[test]
-fn spirit_override_replaces_the_base_and_zero_base_stays_zero() -> Result<(), String> {
-    // Without base Spirit the pool is 0, not the minimum of 1 of the other pools.
-    assert_eq!(spirit("1", "")?, 0.0);
+fn spirit_override_replaces_the_minimum_of_one() -> Result<(), String> {
+    // Like Life and Mana, the pool is at least 1 (`CalcDefence.lua:94`). Upstream gives Spirit 1
+    // when Hyrri's Ire replaces Kaom's Heart in a build without other Spirit.
+    assert_eq!(spirit("1", "")?, 1.0);
     assert_eq!(spirit("1,8", "")?, 30.0);
     let no_spirit = r#"<Input name="customMods" string="You have no Spirit"/>"#;
     assert_eq!(spirit("1,8", no_spirit)?, 0.0);
