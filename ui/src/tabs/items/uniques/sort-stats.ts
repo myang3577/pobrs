@@ -74,10 +74,38 @@ function statOptions(game: Game): readonly FilterOption<string>[] {
   return options;
 }
 
+/** Stats that have no minion form in upstream `data.powerStatList` (`minionNonApplicableStats`). */
+const NO_MINION_FORM: ReadonlySet<string> = new Set([
+  "AverageDamage",
+  "TotalDot",
+  "Str",
+  "Dex",
+  "Int",
+  "Spirit",
+  "EffectiveLootRarityMod",
+  "LightRadiusMod",
+]);
+
+/** The stats of upstream `data.powerStatList` of a game, then their minion forms. */
+function powerStatOptions(game: Game): readonly FilterOption<string>[] {
+  const own: FilterOption<string>[] = [];
+  const minion: FilterOption<string>[] = [];
+  for (const [label, poe1, poe2] of STATS) {
+    const value = { poe1, poe2 }[game];
+    if (value !== "") {
+      own.push({ label, value });
+      if (!value.includes("DPS") && !NO_MINION_FORM.has(value)) {
+        minion.push({ label: `Minion ${label}`, value: `Minion.${value}` });
+      }
+    }
+  }
+  return [...own, ...minion];
+}
+
 /** The choices of the sort drop-down. The first one sorts by name. */
 const SORT_OPTIONS: Readonly<Record<Game, readonly FilterOption<string>[]>> = {
   poe1: statOptions("poe1"),
   poe2: statOptions("poe2"),
 };
 
-export { SORT_OPTIONS };
+export { SORT_OPTIONS, powerStatOptions };

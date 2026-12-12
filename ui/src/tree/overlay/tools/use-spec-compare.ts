@@ -35,6 +35,8 @@ interface UseSpecCompareInput {
   /** Passive tree graph of the active spec, including its mounted cluster nodes. */
   readonly tree: TreeGraphView | undefined;
   readonly compareTreeSpecs: CompareTreeSpecsFn | undefined;
+  /** A diff to draw in place of the diff of the selected spec. */
+  readonly externalDiff?: TreeSpecDiff | undefined;
 }
 
 interface SpecCompareState {
@@ -125,6 +127,14 @@ function movedNodesOf(diff: TreeSpecDiff): ReadonlySet<number> {
   return new Set([...inSets, ...diff.changed_overrides].filter((id) => !changed.has(id)));
 }
 
+/** Nodes that both specs allocate, with another mastery effect or another jewel. */
+function changedNodesOf(diff: TreeSpecDiff): ReadonlySet<number> {
+  return new Set([
+    ...diff.changed_masteries.map((change) => change.node_id),
+    ...diff.changed_jewels,
+  ]);
+}
+
 function overlayOf(
   diff: TreeSpecDiff | undefined,
   tree: TreeGraphView | undefined,
@@ -136,6 +146,7 @@ function overlayOf(
     offGraphAdded: countOffGraph(diff.added_nodes, tree),
     overlay: {
       addedNodes: new Set(diff.added_nodes),
+      changedNodes: changedNodesOf(diff),
       movedNodes: movedNodesOf(diff),
       removedNodes: new Set(diff.removed_nodes),
     },
@@ -180,7 +191,8 @@ function useSpecDiff(
  * when the active spec changes, the build changes, or a spec is added, deleted, or renamed.
  */
 function useSpecCompare(input: UseSpecCompareInput): SpecCompareState {
-  const { activeSpec, buildGeneration, buildRevision, compareTreeSpecs, sets, tree } = input;
+  const { activeSpec, buildGeneration, buildRevision, compareTreeSpecs, externalDiff, sets, tree } =
+    input;
   const specList = specListOf(sets);
   const [selection, setSelection] = useState<SpecCompareSelection>({
     activeSpec,
@@ -196,7 +208,8 @@ function useSpecCompare(input: UseSpecCompareInput): SpecCompareState {
     pairKey,
     target: validTarget,
   });
-  const view = useMemo(() => overlayOf(status.diff, tree), [status.diff, tree]);
+  const drawn = externalDiff ?? status.diff;
+  const view = useMemo(() => overlayOf(drawn, tree), [drawn, tree]);
 
   return {
     ...status,

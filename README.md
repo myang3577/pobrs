@@ -8,6 +8,9 @@ Unified Rust and Tauri desktop rewrite of Path of Building for Path of Exile 1 a
 
 - Import and export of builds (share codes, links to build sites, and XML), with undo and redo,
   saved builds in folders, and baseline comparison against a second build.
+- A Compare tab, as upstream has, for more builds at a time: the stats, a power report of each
+  difference, the trees with the jewel and mastery differences, the skills, items, Calcs, and
+  config of both builds side by side, and copies of a tree, an item, or the config.
 - Passive tree view with orbital arcs, PoE 2 weapon-set paths, PoE 1 cluster jewel subgraphs,
   jewel radius rings, and masteries. A node power heatmap shows the DPS, Life, ES, or EHP change
   of each reachable notable and keystone. Anoint and timeless jewel annotations show on the tree.

@@ -13,7 +13,7 @@ const SAMPLE_POE2_XML =
 
 const WORKSPACE_TABS = ["Import", "Tree", "Skills", "Items", "Calcs", "Config", "Notes"] as const;
 
-type WorkspaceTab = (typeof WORKSPACE_TABS)[number];
+type WorkspaceTab = (typeof WORKSPACE_TABS)[number] | "Compare";
 
 /** Opens a workspace tab and confirms it is selected. */
 async function openTab(page: Page, tab: WorkspaceTab): Promise<void> {

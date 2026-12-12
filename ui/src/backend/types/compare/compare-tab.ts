@@ -116,6 +116,7 @@ export type {
   ComparedBuilds,
   ComparedEdit,
   ComparedItemPlace,
+  ComparePowerCategories,
   ComparePowerCategory,
   ComparePowerReport,
   ComparePowerRow,

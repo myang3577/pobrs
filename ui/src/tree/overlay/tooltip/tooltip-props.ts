@@ -5,6 +5,7 @@ import type {
 } from "../../../backend/tree-annotations";
 import type { JewelItemView, NodeDiffPreview, TreeNodeView } from "../../../backend/types";
 import type { Point, Size } from "../../tree-geometry";
+import type { ComparedJewels } from "./compared-jewel";
 import type { NodePowerDetail } from "./PowerDetails";
 
 interface TooltipHover {
@@ -24,6 +25,8 @@ interface TreeTooltipProps {
   readonly socketedJewel?: JewelItemView | undefined;
   /** Whether the hovered socket node is allocated on the active spec. */
   readonly isAllocatedSocket?: boolean | undefined;
+  /** The jewels of a compared build of the Compare tab. */
+  readonly comparedJewels?: ComparedJewels | undefined;
   /** Whether right-clicking an allocated socket can assign or remove a jewel. */
   readonly canEditJewel?: boolean | undefined;
   readonly masteryEffectStats?: readonly string[] | undefined;

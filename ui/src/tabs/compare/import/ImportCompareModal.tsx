@@ -99,7 +99,7 @@ function ImportCompareModal(props: ImportCompareModalProps): JSX.Element {
           void importInput();
         }}
       >
-        <label>
+        <label className="compare-import-field">
           Paste a build code or URL to import as comparison:
           <input
             aria-label="Build code or URL"

@@ -101,6 +101,7 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
           annotations={props.annotations}
           jewelSockets={props.jewelSockets}
           jewelItems={props.jewelItems}
+          comparedJewels={props.comparedJewels}
           power={state.power.result}
           report={report.panel}
           masteryEffects={props.masteryEffects ?? EMPTY_MASTERY_EFFECTS}

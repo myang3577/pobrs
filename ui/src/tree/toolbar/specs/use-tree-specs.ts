@@ -1,4 +1,9 @@
-import type { IpcClient, NamedSetSummary, TreeGraphView } from "../../../backend/types";
+import type {
+  IpcClient,
+  NamedSetSummary,
+  TreeGraphView,
+  TreeSpecDiff,
+} from "../../../backend/types";
 import type { SpecManager } from "./use-spec-manager";
 import type { TreeBarExtrasProps } from "../../overlay/tools/tree-bar-extras";
 import { useSpecCompare } from "../../overlay/tools/use-spec-compare";
@@ -13,6 +18,8 @@ interface TreeSpecsInput extends Pick<
   "buildGeneration" | "buildRevision" | "compareTreeSpecs" | "specs"
 > {
   readonly listTreeSpecRows?: IpcClient["listTreeSpecRows"] | undefined;
+  /** What a compared build of the Compare tab changes. It replaces the spec compare. */
+  readonly compareDiff?: TreeSpecDiff | undefined;
 }
 
 interface TreeSpecs {
@@ -30,6 +37,7 @@ function useTreeSpecs(input: TreeSpecsInput, tree: TreeGraphView | undefined): T
     buildGeneration,
     buildRevision,
     compareTreeSpecs: input.compareTreeSpecs,
+    externalDiff: input.compareDiff,
     sets: specs?.sets ?? NO_SPECS,
     tree,
   });

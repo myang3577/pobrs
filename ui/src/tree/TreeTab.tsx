@@ -9,6 +9,7 @@ import type {
   NodeOverrideView,
   TreeGraphView,
   TreeJewelSocketView,
+  TreeSpecDiff,
 } from "../backend/types";
 import { TreeArtContext, useJewelRadii, useTreeArt } from "../assets/tree-sprites/tree-art";
 import { clusterSocketIds, mergeClusterGraph } from "./path/merge-cluster-graph";
@@ -58,6 +59,8 @@ interface TreeTabProps
   readonly className?: string | null | undefined;
   /** Active build ascendancy name (used to select `PoE` 2 ascendancy center art). */
   readonly ascendancyName?: string | null | undefined;
+  /** What a compared build of the Compare tab changes. It replaces the spec compare. */
+  readonly compareDiff?: TreeSpecDiff | undefined;
   /** Lists the rows of the tree spec manager. */
   readonly listTreeSpecRows?: IpcClient["listTreeSpecRows"] | undefined;
 }
@@ -147,6 +150,7 @@ function TreeTab(props: TreeTabProps): JSX.Element {
           game={game}
           jewelSockets={view.jewelSockets}
           jewelItems={view.jewelItems}
+          comparedJewels={props.comparedJewels}
           jewelRadii={view.jewelRadii}
           clusterSockets={view.clusterSockets}
           annotations={view.annotations}
@@ -176,3 +180,4 @@ function TreeTab(props: TreeTabProps): JSX.Element {
 }
 
 export { TreeTab };
+export type { TreeTabProps };
