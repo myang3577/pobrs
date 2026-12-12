@@ -1,9 +1,9 @@
-//! Breakdowns of an attack that combine its weapons, and the hit rate of the skill
-//! (`CalcOffence.lua:3326-3460` and `4958-5070`).
+//! Breakdowns of an attack that combine its weapons, the hit rate of the skill, and the gain of
+//! seals (`CalcOffence.lua:1471-1480`, `3326-3460`, and `4958-5070`).
 
-use pob_core::breakdown::lua_format::f;
+use pob_core::breakdown::lua_format::{d, f};
 use pob_core::breakdown::offence;
-use pob_core::breakdown::{Breakdowns, CalcBreakdown};
+use pob_core::breakdown::{Breakdowns, CalcBreakdown, MultiChain};
 
 use super::{PassKind, SkillPasses};
 use crate::calc::offence::{HandResult, PassContext};
@@ -164,6 +164,74 @@ pub(super) fn timing(b: &mut Breakdowns, ctx: &PassContext<'_>, is_attack: bool,
                 triggered: data("triggered").is_some_and(|v| v != 0.0),
                 hit_speed,
             },
+        );
+    }
+}
+
+/// The values of the time to gain a seal.
+pub(in crate::calc) struct SealGain {
+    pub cast_time: f64,
+    /// Increased gain frequency, and the percent of the cast time.
+    pub frequency: (f64, f64),
+    /// `calcLib.mod` of the cast speed.
+    pub speed: f64,
+    pub cooldown: f64,
+}
+
+/// `breakdown.SealGainTime`.
+pub(in crate::calc) fn seal_gain_time(b: &mut Breakdowns, seal: &SealGain) {
+    let (inc, percent) = seal.frequency;
+    let increased = 1.0 + inc / 100.0;
+    let mut lines = Vec::new();
+    let base = format!("{}s ^8(base cast time)", f(seal.cast_time, 2));
+    MultiChain::new(Some((base, seal.cast_time)))
+        .label("Gain frequency:")
+        .factor(
+            format!("{} ^8(increased/reduced gain frequency)", f(increased, 2)),
+            increased,
+        )
+        .factor(format!("{}% ^8(of cast time)", d(percent)), percent)
+        .factor(
+            format!(
+                "{} ^8(increased/reduced cast speed)",
+                f(1.0 / seal.speed, 2)
+            ),
+            1.0 / seal.speed,
+        )
+        .total(format!("= {}s ^8per Seal", f(seal.cooldown, 2)))
+        .write(&mut lines);
+    b.set("SealGainTime", lines);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Breakdowns, SealGain, seal_gain_time};
+
+    #[test]
+    fn seal_gain_time_multiplies_the_cast_time_by_its_factors() {
+        let mut b = Breakdowns::default();
+        let seal = SealGain {
+            cast_time: 1.0,
+            frequency: (25.0, 300.0),
+            speed: 1.25,
+            cooldown: 1.0 * 300.0 / 1.25 / 100.0,
+        };
+        seal_gain_time(&mut b, &seal);
+        // `CalcOffence.lua:1471-1480`.
+        assert_eq!(
+            b.get("SealGainTime").map(|b| b.lines.clone()),
+            Some(
+                [
+                    "Gain frequency:",
+                    "1.00s ^8(base cast time)",
+                    "x 1.25 ^8(increased/reduced gain frequency)",
+                    "x 300% ^8(of cast time)",
+                    "x 0.80 ^8(increased/reduced cast speed)",
+                    "= 2.40s ^8per Seal",
+                ]
+                .map(str::to_owned)
+                .to_vec()
+            )
         );
     }
 }

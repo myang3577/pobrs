@@ -7,6 +7,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 
 use super::hands::PassContext;
 use super::mechanics::round_to;
+use crate::calc::breakdown::calcs::offence::combine;
 use crate::calc::output::CalcOutput;
 
 /// Skill types that stop a skill from repeating.
@@ -251,6 +252,19 @@ fn record_seals(input: &BurstInput, out: &mut CalcOutput) {
     out.set("SealCooldown", cooldown);
     out.set("SealMax", max);
     out.set("TimeMaxSeals", cooldown * max);
+    if let Some(b) = out.breakdown() {
+        let (db, cfg) = (input.db, input.cfg);
+        let seal = combine::SealGain {
+            cast_time,
+            frequency: (
+                db.sum(ModType::Inc, &["SealGainFrequency"], cfg),
+                db.sum(ModType::Base, &["SealGainFrequency"], cfg),
+            ),
+            speed: lib_mod(db, &["Speed"], cfg),
+            cooldown,
+        };
+        combine::seal_gain_time(b, &seal);
+    }
 }
 
 /// Sets `Repeats`, `AverageBurstHits`, `AverageBurstDamage`, and `ShowBurst`.

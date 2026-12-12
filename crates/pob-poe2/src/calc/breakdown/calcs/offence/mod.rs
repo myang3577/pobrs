@@ -2,7 +2,7 @@
 
 pub(in crate::calc) mod ailments;
 pub(in crate::calc) mod average;
-mod combine;
+pub(in crate::calc) mod combine;
 pub(in crate::calc) mod costs;
 mod crit;
 mod damage;
