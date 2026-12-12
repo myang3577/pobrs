@@ -4,6 +4,8 @@
 import type {
   AllocMode,
   BuildView,
+  CompareCommands,
+  ComparedBuilds,
   IpcClient,
   NodeDiffPreview,
   PickRequest,
@@ -12,11 +14,13 @@ import type {
 } from "./types";
 import { parseAnointRankResult, parseNodePowerResult, parseTreeUrl } from "./validate/node-power";
 import {
+  parseCalcsInspectView,
   parseNodeDiffPreview,
   parseOptionalPath,
   parseTreeSpecRows,
   parseTreeSpecTooltip,
 } from "./validate/build-view";
+import { parseComparePowerReport, parseComparedBuilds } from "./validate/compare/compare-view";
 import { parseTimelessFinderCatalog, parseTimelessSeedSearchResult } from "./validate/timeless";
 import type { SkillCommands } from "./types/gems";
 import type { TreeChoiceCommands } from "./types/tree";
@@ -206,7 +210,41 @@ function createTreeSpecCommands(
   };
 }
 
+/** The commands of the Compare tab. Copies to the active build return its view. */
+function createCompareCommands(invoke: Invoke, edit: EditCommand): CompareCommands {
+  async function compared(
+    command: string,
+    args: Record<string, unknown> = {},
+  ): Promise<ComparedBuilds> {
+    return parseComparedBuilds(await invoke(command, args), command);
+  }
+  return {
+    addComparedBuild: async (input, label) => compared("add_compared_build", { input, label }),
+    addComparedSavedBuild: async (name) => compared("add_compared_saved_build", { name }),
+    comparePowerReport: async (index, stat, categories) =>
+      parseComparePowerReport(
+        await invoke("compare_power_report", { categories, index, stat }),
+        "compare_power_report",
+      ),
+    copyComparedConfig: async (index) => edit("copy_compared_config", { index }),
+    copyComparedItem: async (index, place, equip) =>
+      edit("copy_compared_item", { equip, index, place }),
+    copyComparedSpec: async (index, activate) => edit("copy_compared_spec", { activate, index }),
+    editComparedBuild: async (index, change) =>
+      compared("edit_compared_build", { edit: change, index }),
+    getCompareView: async () => compared("get_compare_view"),
+    inspectComparedCalcs: async (index, target, cell) =>
+      parseCalcsInspectView(
+        await invoke("inspect_compared_calcs", { cell, index, target }),
+        "inspect_compared_calcs",
+      ),
+    removeComparedBuild: async (index) => compared("remove_compared_build", { index }),
+    selectComparedBuild: async (index) => compared("select_compared_build", { index }),
+  };
+}
+
 export {
+  createCompareCommands,
   createPassiveCommands,
   createSkillCommands,
   createTreeChoiceCommands,

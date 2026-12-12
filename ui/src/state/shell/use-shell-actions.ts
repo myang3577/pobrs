@@ -7,7 +7,7 @@ import {
 import type { BaselineComparison } from "../use-baseline-comparison";
 import type { Game } from "../../backend/types";
 import type { ImportTabProps } from "../../tabs/import/ImportTab";
-import type { Tab } from "../../Workspace";
+import type { Tab } from "../../workspace/Workspace";
 import type { UnsavedGuard } from "../saved-builds/use-unsaved-guard";
 import type { Workbench } from "../use-workbench";
 import { useAppShortcuts } from "./use-app-shortcuts";
@@ -53,14 +53,16 @@ interface ShellActions extends ShellState {
 type FocusState = readonly [boolean, (focus: boolean) => void];
 
 function importActions(
-  { workbench, comparison }: ShellContext & ShellState,
+  { workbench, setTab }: ShellContext,
   replaceBuild: ShellActions["replaceBuild"],
   [focusImport, setFocusImport]: FocusState,
 ): ImportActions {
   return {
     focusImport,
+    // Upstream names the build "Imported comparison" and opens the Compare tab.
     handleCompareImport: async (input) => {
-      comparison.pinImported(await workbench.evaluateBuildInput(input));
+      await workbench.compare.addComparedBuild(input, "Imported comparison");
+      setTab("Compare");
     },
     handleImport: (input, target, importLink) => {
       async function run(): Promise<void> {
@@ -127,10 +129,7 @@ function useShellActions(context: ShellContext): ShellActions {
       }, hasUnsavedWork(workbench));
     },
     hasUnsavedChanges: () => hasUnsavedChanges(workbench),
-    imports: importActions({ ...context, comparison, guard }, replaceBuild, [
-      focusImport,
-      setFocusImport,
-    ]),
+    imports: importActions(context, replaceBuild, [focusImport, setFocusImport]),
     replaceBuild,
   };
 }

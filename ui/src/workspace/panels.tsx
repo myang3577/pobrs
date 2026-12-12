@@ -3,48 +3,18 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-object-as-prop */
 
-import { CalcsTab } from "./tabs/CalcsTab";
-import type { CalcsTabProps } from "./tabs/CalcsTab";
-import { ConfigTab } from "./tabs/config/ConfigTab";
-import { ImportTab } from "./tabs/import/ImportTab";
-import type { ImportTabProps } from "./tabs/import/ImportTab";
-import { ItemsTab } from "./tabs/ItemsTab";
+import type { Tab, WorkspaceProps } from "./workspace-props";
+import { CalcsTab } from "../tabs/CalcsTab";
+import { CompareTab } from "../tabs/compare/CompareTab";
+import { ConfigTab } from "../tabs/config/ConfigTab";
+import { ImportTab } from "../tabs/import/ImportTab";
+import { ItemsTab } from "../tabs/ItemsTab";
 import type { JSX } from "react";
-import { NotesTab } from "./tabs/notes/NotesTab";
-import { SkillsTab } from "./tabs/SkillsTab";
-import { TreePanel } from "./tree/TreePanel";
-import type { Workbench } from "./state/use-workbench";
-import { WorkspaceProviders } from "./WorkspaceProviders";
+import { NotesTab } from "../tabs/notes/NotesTab";
+import { SkillsTab } from "../tabs/SkillsTab";
+import { TreePanel } from "../tree/TreePanel";
 
-/** An imported build. */
-type Build = NonNullable<Workbench["build"]>;
-
-type Tab = "Calcs" | "Config" | "Import" | "Items" | "Notes" | "Skills" | "Tree";
-
-interface WorkspaceProps {
-  readonly tab: Tab;
-  /** The build of the active game. */
-  readonly build: Build | undefined;
-  /** Stats of the pinned comparison baseline. */
-  readonly baseline?: CalcsTabProps["baseline"];
-  readonly workbench: Workbench;
-  /** Guarded text/code build import handler. */
-  readonly onImport: ImportTabProps["onImport"];
-  /** Pins an imported build as the comparison. */
-  readonly onCompareImport: ImportTabProps["onCompare"];
-  /** Guarded XML file build import handler. */
-  readonly onImportFile: (path: string) => void;
-  /** Stat whose breakdown the Calcs tab shows. */
-  readonly calcsStat: string | undefined;
-  /** Increments when sidebar navigation should reset Calcs back to Main Skill. */
-  readonly calcsTargetReset?: number | undefined;
-  readonly onCalcsStatChange: (stat?: string) => void;
-  /** Whether the import box of the Import/Export tab takes the focus. */
-  readonly focusImport: boolean;
-  readonly onImportFocused: () => void;
-}
-
-function isGameLoaded({ status }: Workbench): boolean {
+function isGameLoaded({ status }: WorkspaceProps["workbench"]): boolean {
   return status !== undefined && status.loaded_games.includes(status.active_game);
 }
 
@@ -63,6 +33,7 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       onSelectedStatChange={onCalcsStatChange}
     />
   ),
+  Compare: ({ build, workbench }) => <CompareTab build={build} workbench={workbench} />,
   Config: ({ build, workbench }) => (
     <ConfigTab
       key={workbench.buildGeneration}
@@ -151,14 +122,4 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
   Tree: ({ build, workbench }) => <TreePanel build={build} workbench={workbench} />,
 };
 
-/** The panel of the selected tab. */
-function Workspace(props: WorkspaceProps): JSX.Element {
-  return (
-    <WorkspaceProviders build={props.build} queries={props.workbench}>
-      {PANELS[props.tab](props)}
-    </WorkspaceProviders>
-  );
-}
-
-export { Workspace };
-export type { Tab };
+export { PANELS };

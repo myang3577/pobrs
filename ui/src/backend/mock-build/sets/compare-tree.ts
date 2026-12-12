@@ -12,6 +12,8 @@ interface TreeState {
   readonly allocated: readonly number[];
   readonly masteries: BuildView["mastery_effects"];
   readonly overrides: BuildView["node_overrides"];
+  /** The text of the jewel in each socket, by node ID. */
+  readonly jewels: Readonly<Record<number, string>>;
   readonly weaponSet1: readonly number[];
   readonly weaponSet2: readonly number[];
   readonly className: string | null;
@@ -88,12 +90,20 @@ function changedOverrides(base: TreeState, target: TreeState): readonly number[]
     .toSorted((left, right) => left - right);
 }
 
+/** Sockets allocated in both states with another jewel, or with a jewel in one only. */
+function changedJewels(base: TreeState, target: TreeState): readonly number[] {
+  return base.allocated
+    .filter((id) => target.allocated.includes(id) && base.jewels[id] !== target.jewels[id])
+    .toSorted((left, right) => left - right);
+}
+
 function diffTreeState(base: TreeState, target: TreeState): TreeSpecDiff {
   const { added, removed, shared } = nodeChanges(base.allocated, target.allocated);
   return {
     added_masteries: masteryPairs(target.masteries, base.masteries),
     added_nodes: added,
     ascendancy_changed: base.ascendClassName !== target.ascendClassName,
+    changed_jewels: changedJewels(base, target),
     changed_masteries: changedMasteries(base.masteries, target.masteries),
     changed_overrides: changedOverrides(base, target),
     class_changed: base.className !== target.className,

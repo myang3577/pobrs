@@ -1,15 +1,17 @@
 // Tabs of the workspace and their buttons in the sidebar.
 
-import type { Tab } from "../Workspace";
+import type { Tab } from "../workspace/Workspace";
 
 /** Rows of tab buttons at the top of the sidebar, in the order of upstream `Build.lua`. */
 const TAB_ROWS: readonly (readonly Tab[])[] = [
   ["Import", "Notes", "Config"],
   ["Tree", "Skills", "Items", "Calcs"],
+  ["Compare"],
 ];
 
 const TAB_LABELS: Readonly<Record<Tab, string>> = {
   Calcs: "Calcs",
+  Compare: "Compare",
   Config: "Config",
   Import: "Import/Export",
   Items: "Items",

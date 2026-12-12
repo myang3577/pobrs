@@ -4,7 +4,7 @@
 
 use pob_app::{
     AppError, AppState, BuildDiff, CalcsSkillTarget, ComparePowerCategories, ComparePowerReport,
-    ComparedItemPlace, LoadoutSelection, SkillChoicesUpdate, import_build_input,
+    ComparedItemPlace, LoadoutSelection, SkillChoicesUpdate, SkillGroupUpdate, import_build_input,
 };
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -56,6 +56,11 @@ pub(crate) enum ComparedEdit {
     Sets { selection: LoadoutSelection },
     /// Selects the 1-based main socket group.
     MainSocketGroup { group: u32 },
+    /// Selects the 1-based active skill of a skill group.
+    MainActiveSkill {
+        group_index: usize,
+        active_skill: u32,
+    },
     /// Changes the choices of the main skill.
     MainSkill { choices: SkillChoicesUpdate },
     /// Changes the choices of the Calcs view about a skill group.
@@ -77,6 +82,16 @@ fn apply_edit(state: &mut AppState, edit: ComparedEdit) -> Result<(), AppError> 
     match edit {
         ComparedEdit::Sets { selection } => state.switch_loadout(selection).map(|_| ()),
         ComparedEdit::MainSocketGroup { group } => state.set_main_socket_group(group),
+        ComparedEdit::MainActiveSkill {
+            group_index,
+            active_skill,
+        } => state.update_skill_group(
+            group_index,
+            SkillGroupUpdate {
+                main_active_skill: Some(active_skill),
+                ..SkillGroupUpdate::default()
+            },
+        ),
         ComparedEdit::MainSkill { choices } => state.update_main_skill_choices(&choices),
         ComparedEdit::CalcsSkill {
             group_index,

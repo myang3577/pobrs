@@ -13,7 +13,7 @@ import { SkillGroupCard } from "../SkillGroupCard";
 import { SkillGroupPasteControl } from "./SkillGroupPasteControl";
 import { hasImbuedElsewhere } from "../imbued-slot";
 import { useMemo } from "react";
-import { withKeys } from "../../with-keys";
+import { withKeys } from "../../../shared/with-keys";
 
 interface SkillGroupListProps {
   readonly assetRevision?: number | undefined;

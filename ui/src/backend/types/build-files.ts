@@ -96,8 +96,6 @@ interface BuildFileCommands extends SharedItemCommands {
   loadSavedBuild: (name: string) => Promise<BuildView>;
   /** Evaluates a saved build for comparison without modifying the active build or history. */
   evaluateSavedBuild: (name: string) => Promise<BuildView>;
-  /** Evaluates an imported share code or XML for comparison. Changes nothing. */
-  evaluateBuildInput: (input: string) => Promise<BuildView>;
   /** Structural diff from the active build to a saved build. Changes nothing. */
   compareSavedBuild: (name: string) => Promise<BuildDiff>;
   /** Opens a native OS picker dialog. Returns `undefined` when the user cancels. */

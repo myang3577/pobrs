@@ -20,11 +20,23 @@ import type { TreeState } from "./compare-tree";
 import { diffSkills } from "./compare-skills";
 import { diffTreeState } from "./compare-tree";
 
+function socketJewels(build: BuildView): Readonly<Record<number, string>> {
+  const jewels: Record<number, string> = {};
+  for (const socket of build.jewel_sockets) {
+    const item = build.jewel_items.find((jewel) => jewel.id === socket.item_id);
+    if (item !== undefined) {
+      jewels[socket.node_id] = item.raw;
+    }
+  }
+  return jewels;
+}
+
 function activeTreeState(build: BuildView): TreeState {
   return {
     allocated: build.allocated_nodes,
     ascendClassName: build.ascend_class_name,
     className: build.class_name,
+    jewels: socketJewels(build),
     masteries: build.mastery_effects,
     overrides: build.node_overrides,
     weaponSet1: build.weapon_set1_nodes,
@@ -47,6 +59,8 @@ function specStateOf(build: BuildView, specIndex: number): TreeState {
     allocated: snap.data.allocated_nodes,
     ascendClassName: build.ascend_class_name,
     className: build.class_name,
+    // The jewels of a spec belong to the build, and a snapshot does not keep them.
+    jewels: {},
     masteries: snap.data.mastery_effects,
     overrides: snap.data.node_overrides,
     weaponSet1: snap.data.weapon_set1_nodes,

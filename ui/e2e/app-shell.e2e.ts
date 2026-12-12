@@ -79,9 +79,13 @@ test("imports to this build, to a new build, or as comparison", async ({ page })
 
   await mode.selectOption("comparison");
   await submitImportText(page, OTHER_XML);
-  await expect(page.getByText(/Comparing vs Imported comparison/u)).toBeVisible();
+  await expect(page.getByLabel("Compare with")).toHaveValue("0");
+  await expect(page.getByLabel("Compare with").locator("option")).toHaveText([
+    "Imported comparison",
+  ]);
   await expect(page.locator(".build-name")).toHaveText("Main");
 
+  await openTab(page, "Import");
   await mode.selectOption("new");
   await submitImportText(page, OTHER_XML);
   await page

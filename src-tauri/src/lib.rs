@@ -193,7 +193,6 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         get_app_status,
         switch_game,
         import::build_import::import_build,
-        import::build_import::evaluate_build_input,
         import::opened_links::take_opened_links,
         load_game_data,
         assets::get_game_asset_manifest,

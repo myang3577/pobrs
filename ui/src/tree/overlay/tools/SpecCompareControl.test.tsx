@@ -15,6 +15,7 @@ const DIFF: TreeSpecDiff = {
   added_masteries: [],
   added_nodes: [5, 6],
   ascendancy_changed: false,
+  changed_jewels: [],
   changed_masteries: [],
   changed_overrides: [],
   class_changed: false,

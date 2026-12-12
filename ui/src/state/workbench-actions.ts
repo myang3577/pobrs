@@ -3,7 +3,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildImportSummary, Game, IpcClient } from "../backend/types";
+import type { BuildImportSummary, CompareCommands, Game, IpcClient } from "../backend/types";
 import type { Banners } from "./use-banners";
 import { GAME_LABELS } from "../shared/game-labels";
 import type { SavedBuilds } from "./saved-builds/use-saved-builds";
@@ -24,7 +24,6 @@ type WorkbenchQueries = Pick<
   | "compareTreeSpecs"
   | "computeNodePower"
   | "downloadBuildLink"
-  | "evaluateBuildInput"
   | "exportActiveTreeUrl"
   | "findBuildLink"
   | "findTimelessSeeds"
@@ -52,6 +51,11 @@ type WorkbenchQueries = Pick<
 
 interface WorkbenchActions extends WorkbenchQueries {
   readonly savedBuilds: SavedBuilds;
+  /** The commands of the Compare tab. Copies to the active build go through `edits`. */
+  readonly compare: Omit<
+    CompareCommands,
+    "copyComparedConfig" | "copyComparedItem" | "copyComparedSpec"
+  >;
   readonly handleSwitchGame: (game: Game) => Promise<void>;
   readonly handleImport: (...args: Parameters<IpcClient["importBuild"]>) => Promise<void>;
   readonly handleImportFile: (path: string) => Promise<void>;
@@ -94,7 +98,6 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     computeNodePower: async (...args) => client.computeNodePower(...args),
     deleteSharedItem: async (...args) => client.deleteSharedItem(...args),
     downloadBuildLink: async (...args) => client.downloadBuildLink(...args),
-    evaluateBuildInput: async (...args) => client.evaluateBuildInput(...args),
     exportActiveTreeUrl: async () => client.exportActiveTreeUrl(),
     findBuildLink: async (...args) => client.findBuildLink(...args),
     findTimelessSeeds: async (...args) => client.findTimelessSeeds(...args),
@@ -124,6 +127,19 @@ function createQueries(client: IpcClient): WorkbenchQueries {
   };
 }
 
+function compareCommands(client: IpcClient): WorkbenchActions["compare"] {
+  return {
+    addComparedBuild: async (...args) => client.addComparedBuild(...args),
+    addComparedSavedBuild: async (...args) => client.addComparedSavedBuild(...args),
+    comparePowerReport: async (...args) => client.comparePowerReport(...args),
+    editComparedBuild: async (...args) => client.editComparedBuild(...args),
+    getCompareView: async () => client.getCompareView(),
+    inspectComparedCalcs: async (...args) => client.inspectComparedCalcs(...args),
+    removeComparedBuild: async (...args) => client.removeComparedBuild(...args),
+    selectComparedBuild: async (...args) => client.selectComparedBuild(...args),
+  };
+}
+
 function useActions(
   client: IpcClient,
   banners: Pick<Banners, "run" | "runOrThrow">,
@@ -134,6 +150,7 @@ function useActions(
   return useMemo(
     () => ({
       ...createQueries(client),
+      compare: compareCommands(client),
       handleExportFile: async (path: string) => {
         await run(async () => {
           await client.exportBuildFile(path);
