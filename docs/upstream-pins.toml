@@ -16,4 +16,4 @@ trees = ["0_3", "0_4", "0_5"]
 
 [parity]
 repo = "myang3577/pobrs-parity"
-commit = "94edcb1678ac980ddf011d0e29c0a62bc52975a6"
+commit = "14f79140a77886822555cfc490109f0ef7dd8282"
