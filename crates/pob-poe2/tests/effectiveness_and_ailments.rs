@@ -312,7 +312,8 @@ Test Bow
     </Items>"#;
     let cfg = r#"<Input name="enemyEvasion" number="1000"/><Input name="enemyArmour" number="0"/><Input name="enemyDamageType" string="Untyped"/>
       <Input name="customMods" string="Chance to Hit with Attacks can exceed 100%&#10;Gain additional Critical Hit Chance equal to 25% of excess chance to Hit with Attacks&#10;Your Critical Damage Bonus is 250%&#10;Bifurcates Critical Hits&#10;Hits have 25% reduced Critical Hit Chance against you&#10;Enemy Critical Hit Chance against you is Unlucky&#10;Hits against you have 40% reduced Critical Damage Bonus"/>"#;
-    let out = run_case(40, &bases, &skills, items, "", cfg)?;
+    // The bow grants its default attack in a group of the skill set (`CalcSetup.lua:707-716`).
+    let out = run_case(40, &bases, &skills, items, r#"<SkillSet id="1"/>"#, cfg)?;
     let uncapped = out
         .number("AccuracyHitChanceUncapped")
         .ok_or("missing AccuracyHitChanceUncapped")?;
