@@ -9,11 +9,13 @@ mod tests;
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
+use pob_poe1::item::ParsedItem;
 
 use super::control_rewrite::rewrite_rune_lines;
 use super::controls::{find_item_ref, item_controls_meta};
 use super::craft::identity::resolve_item_base;
-use super::craft::{crafted_item, item_craft_state_with_data};
+use super::craft::{crafted_item, item_craft_state_with_data, with_implicit_lines};
+use super::reader::ItemReader;
 use super::{active_item_set_ref, new_raw_item, validate_item_text};
 use crate::{AppError, AppState, ItemCraftPatch, ItemCraftState, TaggedModLine};
 
@@ -44,25 +46,45 @@ fn add(line: &TaggedModLine) -> ItemCraftPatch {
     }
 }
 
-fn poe1_patches(
+/// The enchantments of a `PoE` 1 item as written in its text. A `{crafted}` line of the implicit
+/// block is an enchantment too, such as a saved anoint (`ItemClass:ParseRaw`).
+fn poe1_enchants(item: &RawItem, data: &GameDataBundle) -> Vec<String> {
+    let reader = ItemReader::new(Game::Poe1, Some(data));
+    ParsedItem::from_raw_item(item, reader.poe1_options())
+        .enchants
+        .into_iter()
+        .map(|line| line.raw)
+        .collect()
+}
+
+/// What a new `PoE` 1 item takes: enchantment lines, and the patches of the eldritch implicits.
+struct Poe1Copy {
+    enchants: Vec<String>,
+    patches: Vec<ItemCraftPatch>,
+}
+
+fn poe1_copy(
     new: &ItemCraftState,
+    new_enchants: usize,
     base: &BaseItemDef,
     current: &ItemCraftState,
-) -> Vec<ItemCraftPatch> {
-    let mut patches = Vec::new();
-    let new_enchants = lines_of(new, "enchant").count();
-    let current_enchants: Vec<_> = lines_of(current, "enchant").collect();
+    current_enchants: Vec<String>,
+) -> Poe1Copy {
+    let mut copy = Poe1Copy {
+        enchants: Vec::new(),
+        patches: Vec::new(),
+    };
     // An amulet with more than one anoint, such as Stranglegasp, gives none.
     let anointed = new.anoint_slots > 0 && new_enchants == 0 && current_enchants.len() == 1;
     if anointed {
-        patches.extend(current_enchants.iter().copied().map(add));
+        copy.enchants.clone_from(&current_enchants);
     }
     if new
         .influences
         .iter()
         .any(|name| !ELDRITCH.contains(&name.as_str()))
     {
-        return patches;
+        return copy;
     }
     let modifiable = !(new.corrupted || new.mirrored);
     let armour = matches!(
@@ -81,8 +103,8 @@ fn poe1_patches(
         && modifiable
         && !eldritch.is_empty()
     {
-        patches.extend(lines_of(current, "implicit").map(add));
-        patches.push(ItemCraftPatch {
+        copy.patches.extend(lines_of(current, "implicit").map(add));
+        copy.patches.push(ItemCraftPatch {
             influences: Some(eldritch),
             ..ItemCraftPatch::default()
         });
@@ -93,9 +115,9 @@ fn poe1_patches(
         && !anointed
         && modifiable
     {
-        patches.extend(current_enchants.into_iter().map(add));
+        copy.enchants = current_enchants;
     }
-    patches
+    copy
 }
 
 fn poe2_patches(
@@ -181,7 +203,17 @@ impl AppState {
         let current_state = item_craft_state_with_data(game, current, Some(data));
         let migrated = match game {
             Game::Poe1 => {
-                crafted_item(game, &item, &poe1_patches(&new, base, &current_state), data)?
+                let new_enchants = poe1_enchants(&item, data).len();
+                let copy = poe1_copy(
+                    &new,
+                    new_enchants,
+                    base,
+                    &current_state,
+                    poe1_enchants(current, data),
+                );
+                // Upstream writes the enchantments before the implicits.
+                let item = with_implicit_lines(game, &item, &copy.enchants, data);
+                crafted_item(game, &item, &copy.patches, data)?
             }
             Game::Poe2 => {
                 // Tabula Rasa has jewel sockets, not augment sockets.

@@ -16,6 +16,15 @@ fn base(name: &str, item_type: &str, tags: &[&str]) -> Value {
            "hidden": false, "granted_skills_have_no_reservation": false})
 }
 
+fn staff_base() -> Value {
+    let mut staff = base("Eclipse Staff", "Staff", &["staff", "twohand", "default"]);
+    staff["weapon"] = json!({"phys_min": 10, "phys_max": 20, "fire_min": 0, "fire_max": 0,
+        "cold_min": 0, "cold_max": 0, "lightning_min": 0, "lightning_max": 0, "chaos_min": 0,
+        "chaos_max": 0, "crit_chance_base": 5.0, "attack_rate_base": 1.2, "range": 13,
+        "reload_time_base": null});
+    staff
+}
+
 /// A `PoE` 1 build that wears `items`, each as `(slot, text)`.
 fn poe1_state(items: &[(&str, &str)]) -> Result<AppState, Box<dyn std::error::Error>> {
     let (texts, slots): (String, String) = items
@@ -43,6 +52,7 @@ fn poe1_state(items: &[(&str, &str)]) -> Result<AppState, Box<dyn std::error::Er
             "Body Armour",
             &["body_armour", "armour", "default"]
         ),
+        staff_base(),
     ]))?;
     // The base index is built when the data is read.
     bundle.data = serde_json::from_str(&serde_json::to_string(&bundle.data)?)?;
@@ -67,6 +77,48 @@ fn a_new_amulet_takes_the_anoint_of_the_worn_one() -> TestResult {
     // An amulet with its own anoint keeps it.
     let own = "Rarity: RARE\nNew Charm\nAmber Amulet\nImplicits: 1\n{enchant}Allocates Juggernaut\n+30 to maximum Life";
     assert_eq!(state.migrated_item_text(own)?, own);
+    Ok(())
+}
+
+#[test]
+fn a_new_amulet_takes_a_saved_crafted_anoint_of_the_worn_one() -> TestResult {
+    // Upstream saves an anoint as a crafted line of the implicit block.
+    let worn = "Rarity: RARE\nOld Charm\nAmber Amulet\nImplicits: 2\n{crafted}Allocates Tranquility\n\
+                +12 to Strength\n+20 to Dexterity";
+    let state = poe1_state(&[("Amulet", worn)])?;
+    let text = state.migrated_item_text(
+        "Rarity: RARE\nNew Charm\nAmber Amulet\nImplicits: 1\n+15 to Strength\n+30 to maximum Life",
+    )?;
+    assert_eq!(
+        text,
+        "Rarity: RARE\nNew Charm\nAmber Amulet\nImplicits: 2\n+15 to Strength\n\
+         {crafted}Allocates Tranquility\n+30 to maximum Life"
+    );
+    // A crafted line of the implicit block is an anoint of the new amulet too.
+    let own = "Rarity: RARE\nNew Charm\nAmber Amulet\nImplicits: 1\n{crafted}Allocates Juggernaut\n+30 to maximum Life";
+    assert_eq!(state.migrated_item_text(own)?, own);
+    Ok(())
+}
+
+#[test]
+fn a_new_weapon_takes_a_saved_crafted_enchantment_of_the_worn_one() -> TestResult {
+    let worn = "Rarity: RARE\nOld Staff\nEclipse Staff\nImplicits: 1\n\
+                {crafted}8% increased Explicit Lightning Modifier magnitudes\n+20 to Strength";
+    let state = poe1_state(&[("Weapon 1", worn)])?;
+    let text = state.migrated_item_text(
+        "Rarity: RARE\nNew Staff\nEclipse Staff\nImplicits: 0\n+30 to maximum Life",
+    )?;
+    assert!(
+        text.contains(
+            "Implicits: 1\n{crafted}8% increased Explicit Lightning Modifier magnitudes\n+30 to maximum Life"
+        ),
+        "{text}"
+    );
+    // A crafted explicit modifier is not an enchantment.
+    let explicit = "Rarity: RARE\nOld Staff\nEclipse Staff\nImplicits: 0\n{crafted}+20 to Strength";
+    let state = poe1_state(&[("Weapon 1", explicit)])?;
+    let new = "Rarity: RARE\nNew Staff\nEclipse Staff\nImplicits: 0\n+30 to maximum Life";
+    assert_eq!(state.migrated_item_text(new)?, new);
     Ok(())
 }
 

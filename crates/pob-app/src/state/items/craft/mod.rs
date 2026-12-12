@@ -309,6 +309,25 @@ pub(in crate::state::items) fn crafted_item(
     Ok(item)
 }
 
+/// `raw` with `lines` added to its implicit block. Each line keeps its own tags, such as
+/// `{crafted}`.
+pub(in crate::state::items) fn with_implicit_lines(
+    game: Game,
+    raw: &RawItem,
+    lines: &[String],
+    data: &GameDataBundle,
+) -> RawItem {
+    if lines.is_empty() {
+        return raw.clone();
+    }
+    let mut editor = CraftText::new(game, raw, Some(data));
+    for line in lines {
+        editor.insert_mod(line.clone(), true);
+    }
+    editor.refresh_implicit_header();
+    editor.finish(game, raw, Some(data))
+}
+
 impl AppState {
     /// Applies a crafting patch to an equipped or unequipped item and records it for undo.
     ///
