@@ -2,13 +2,13 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use pob_app::{ClusterNode, cluster_subgraphs};
+use pob_app::{ClusterNode, GameBundle, cluster_subgraphs};
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::tree::{PassiveTreeData, TreeGroup, TreeNode};
 use serde::Serialize;
 
-use crate::tree_view::{TreeNodeView, node_position};
+use crate::tree_view::{TreeNodeView, add_text_tooltips, node_position};
 
 /// Build-specific cluster jewel nodes and edges for the active `PoE` 1 spec.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -44,6 +44,7 @@ fn temporary_tree_node(node: &ClusterNode) -> TreeNode {
         reminder_text: Vec::new(),
         flavour_text: Vec::new(),
         unlock_constraint: false,
+        free_allocate: false,
     }
 }
 
@@ -52,6 +53,7 @@ fn temporary_tree_node(node: &ClusterNode) -> TreeNode {
 pub(crate) fn cluster_graph_view(
     doc: &BuildDocument,
     tree: Option<&PassiveTreeData>,
+    bundle: Option<&GameBundle>,
 ) -> ClusterGraphView {
     let Some(tree) = tree else {
         return ClusterGraphView::default();
@@ -64,7 +66,7 @@ pub(crate) fn cluster_graph_view(
         return ClusterGraphView::default();
     }
     let groups: HashMap<u32, &TreeGroup> = tree.groups.iter().map(|g| (g.id, g)).collect();
-    let nodes: Vec<TreeNodeView> = subgraphs
+    let mut nodes: Vec<TreeNodeView> = subgraphs
         .nodes
         .iter()
         .filter_map(|cn| {
@@ -80,6 +82,8 @@ pub(crate) fn cluster_graph_view(
                 ascendancy: false,
                 ascendancy_name: None,
                 stats: cn.stats.clone(),
+                unsupported_lines: Vec::new(),
+                granted_skills: Vec::new(),
                 mastery_effects: Vec::new(),
                 recipe: Vec::new(),
                 icon: cn.icon.clone(),
@@ -94,6 +98,9 @@ pub(crate) fn cluster_graph_view(
             })
         })
         .collect();
+    if let Some(bundle) = bundle {
+        add_text_tooltips(&mut nodes, bundle);
+    }
     let mut edges: Vec<[u32; 2]> = subgraphs
         .links
         .iter()
@@ -118,7 +125,7 @@ mod tests {
 
     fn test_node(id: u32, name: &str, kind: &str, orbit: Option<u32>, out: &[u32]) -> Value {
         json!({
-            "mastery_effect_ids": [],
+            "mastery_effect_ids": [], "free_allocate": false,
             "id": id, "name": name, "kind": kind, "ascendancy_name": null,
             "class_start_index": null, "group_id": 7, "orbit": orbit,
             "orbit_index": orbit.map(|_| 0), "out_edges": out, "in_edges": [],
@@ -138,7 +145,7 @@ mod tests {
                 test_node(1, "Start", "class_start", Some(0), &[2491]),
                 test_node(2491, "Large Socket", "jewel_socket", Some(1), &[]),
                 json!({
-                    "mastery_effect_ids": [],
+                    "mastery_effect_ids": [], "free_allocate": false,
                     "id": 10532, "name": "Medium Socket", "kind": "jewel_socket",
                     "ascendancy_name": null, "class_start_index": null, "group_id": 7,
                     "orbit": 2, "orbit_index": 0, "out_edges": [], "in_edges": [],
@@ -146,7 +153,7 @@ mod tests {
                     "icon": "Art/2DArt/SkillIcons/passives/jewel.png"
                 }),
                 json!({
-                    "mastery_effect_ids": [],
+                    "mastery_effect_ids": [], "free_allocate": false,
                     "id": 40001, "name": "Feed the Fury", "kind": "notable",
                     "ascendancy_name": null, "class_start_index": null, "group_id": null,
                     "orbit": null, "orbit_index": null, "out_edges": [], "in_edges": [],
@@ -167,7 +174,7 @@ mod tests {
              <ItemSet id=\"1\"/></Items></PathOfBuilding>",
         )?;
 
-        let view = cluster_graph_view(&doc, Some(&tree));
+        let view = cluster_graph_view(&doc, Some(&tree), None);
         assert_ne!(view.nodes, Vec::new());
         assert!(view.edges.iter().any(|&[a, b]| a == 2491 || b == 2491));
         assert!(view.nodes.iter().any(|n| {
@@ -183,7 +190,7 @@ mod tests {
              <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>",
         )?;
         assert_eq!(
-            cluster_graph_view(&poe2_doc, Some(&tree)),
+            cluster_graph_view(&poe2_doc, Some(&tree), None),
             ClusterGraphView::default()
         );
         Ok(())

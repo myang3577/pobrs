@@ -12,6 +12,7 @@ import { ImbuedSupportField } from "./ImbuedSupportField";
 import { SkillGroupCard } from "./SkillGroupCard";
 import type { SkillGroupView } from "../../backend/types";
 import { hasImbuedElsewhere } from "./imbued-slot";
+import { noGemStates } from "../../testing/fixtures/gems";
 import { stubRanker } from "../../testing/test-support";
 
 function group(slot: string | null, imbuedSupport: string | null): SkillGroupView {
@@ -29,6 +30,7 @@ function group(slot: string | null, imbuedSupport: string | null): SkillGroupVie
     label: null,
     main_active_skill: 1,
     main_active_skill_calcs: 1,
+    optimise_sockets: "hidden",
     slot,
     source: null,
     spirit_reservation_active: null,
@@ -103,10 +105,13 @@ function renderCard(view: SkillGroupView): void {
       ranker={stubRanker("poe1")}
       slotImbuedElsewhere={false}
       onToggleGroup={action}
+      onSetMain={action}
+      loadGemStates={noGemStates}
       onToggleGem={action}
       onSetFullDps={action}
       onSetImbuedSupport={action}
       onRemoveGroup={action}
+      onOptimiseSockets={action}
       onUpdateGroup={action}
       onAddGem={action}
       onRemoveGem={action}

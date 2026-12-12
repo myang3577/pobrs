@@ -3,11 +3,11 @@
 use crate::common::builders::{life_flask, num, weapon_base};
 use crate::common::{eval_build, gem_slot, skill_def, standard_constants};
 use pob_core::build_xml::BuildDocument;
-use pob_poe2::calc::{CalcOutput, CalcResult, calculate_build, compatible_runes, resolved_runes};
+use pob_poe2::calc::{CalcOutput, calculate_build, compatible_runes, resolved_runes};
 use pob_poe2::item::parse_item;
 use serde_json::{Value, json};
 
-const TREE: &str = r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"mastery_effect_ids": [], "id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
+const TREE: &str = r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"mastery_effect_ids": [], "free_allocate": false, "id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
 
 fn silver_charm() -> Value {
     json!({
@@ -150,15 +150,6 @@ pub(crate) fn eval_character_runes(
     rune_slots: &str,
     custom_mods: &str,
 ) -> Result<CalcOutput, String> {
-    Ok(character_rune_build(item_text, extra_runes, rune_slots, custom_mods)?.output)
-}
-
-pub(super) fn character_rune_build(
-    item_text: &str,
-    extra_runes: &[Value],
-    rune_slots: &str,
-    custom_mods: &str,
-) -> Result<CalcResult, String> {
     let bases = json!([{ "implicit_mod_types": [], "name": "Withered Wand", "item_type": "Wand", "tags": ["wand"],
         "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false }]);
     let data = serde_json::from_value(rune_data(&bases, extra_runes)).map_err(|e| e.to_string())?;
@@ -173,7 +164,7 @@ pub(super) fn character_rune_build(
          </PathOfBuilding2>"
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    Ok(calculate_build(&doc, &tree, &data, &standard_constants()?))
+    Ok(calculate_build(&doc, &tree, &data, &standard_constants()?).output)
 }
 
 fn wand_text(runes: &str, rune_lines: &str) -> String {

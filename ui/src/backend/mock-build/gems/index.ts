@@ -23,6 +23,8 @@ function active(name: string, color: GemColor, tags: readonly string[]): GemOpti
     is_support: false,
     color,
     default_level: 20,
+    level_requirement: 1,
+    is_exceptional: tags.includes("exceptional") || tags.includes("lineage"),
     tags,
     can_imbue: false,
     listing: "listed",

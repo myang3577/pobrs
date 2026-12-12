@@ -4,7 +4,7 @@ use pob_core::build_xml::{BuildDocument, ItemSet};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
-use super::{apply_item, finalize_bonded_items, read_item};
+use super::{apply_item, finalize_bonded_items};
 use crate::calc::setup::Env;
 
 /// An actor that has only the items of `set` in the slots `slots`. A weapon slot stands for the
@@ -30,7 +30,7 @@ pub(in crate::calc) fn worn_items(
             .find(|slot| slot.name == name)
             .and_then(|slot| doc.items.iter().find(|item| item.id == slot.item_id));
         if let Some(item) = item {
-            let deferred = apply_item(&mut actor, set, doc, &name, read_item(item, data), data);
+            let deferred = apply_item(&mut actor, set, doc, &name, item, data);
             finalize_bonded_items(&mut actor, deferred.into_iter().collect(), data);
         }
     }

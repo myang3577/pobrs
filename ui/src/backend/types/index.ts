@@ -3,17 +3,14 @@
 
 import type {
   AddGemInput,
-  GemColor,
-  GemCorruption,
   GemOption,
+  GemOptions,
   GemRankingResult,
-  GroupSource,
-  GroupWeaponSets,
   RankGemsInput,
   SkillChoices,
+  SkillGroupView,
   UpdateGemInput,
   UpdateSkillGroupInput,
-  VaalSkill,
 } from "./gems";
 import type {
   AllocMode,
@@ -50,8 +47,17 @@ import type {
   StatBreakdown,
 } from "./calcs";
 import type { ClusterJewelAffixPool, ClusterJewelCatalog, ClusterJewelCraftSpec } from "./affixes";
+import type {
+  ComparedItem,
+  ItemComparison,
+  ItemDiffPreview,
+  LoadoutSelection,
+  NamedLoadout,
+  NodeDiffPreview,
+  NonFiniteKind,
+  TreeSpecDiff,
+} from "./compare";
 import type { ConfigSection, ConfigValue, ConfigView, CustomModBlockView } from "./config";
-import type { LoadoutSelection, NamedLoadout, TreeSpecDiff } from "./compare";
 import type { GameAssetManifest } from "./assets";
 import type { ImportBuild } from "./build-files";
 import type { TopicCommands } from "./commands";
@@ -101,80 +107,6 @@ interface RestoreError {
 
 /** Numeric stats. Non-finite values arrive as `null`, as JSON has no form for them. */
 type StatMap = Readonly<Record<string, number | null>>;
-
-/** The kind of a stat that is not finite. The IPC names it, as JSON has no form for it. */
-type NonFiniteKind = "-inf" | "inf" | "nan";
-
-/** A finite number, or the kind of the value that JSON has no number for. */
-type StatNumber = NonFiniteKind | number;
-
-interface GemView {
-  readonly name_spec: string;
-  readonly level: number | null;
-  readonly quality: number | null;
-  readonly enabled: boolean;
-  readonly count: number;
-  /** Selected 1-based skill part of a multi-part skill. `null` selects the first part. */
-  readonly skill_part: number | null;
-  /** Number of parts of the granted skill. Zero without parts or without loaded game data. */
-  readonly part_count: number;
-  /** Active mine count (`skillMineCount`). `null` when unset. */
-  readonly skill_mine_count: number | null;
-  /** Active stage count for multi-stage skills (`skillStageCount`). `null` uses max stages. */
-  readonly skill_stage_count: number | null;
-  /** Whether the gem is a support gem. */
-  readonly is_support: boolean;
-  /** Resolved granted skill ID (for example `"ArcPlayer"` in `PoE` 2). */
-  readonly skill_id?: string | null | undefined;
-  /** Attribute color. Absent without loaded game data or for an item-granted skill. */
-  readonly color?: GemColor | undefined;
-  /** The skills of a Vaal gem. Empty for other gems. */
-  readonly vaal_skills: readonly VaalSkill[];
-  /** Corruption of a PoE 2 gem. `null` for a PoE 1 gem and for a granted gem. */
-  readonly corruption: GemCorruption | null;
-  /** Whether an item or a passive grants the gem, so the user cannot change it. */
-  readonly is_granted: boolean;
-}
-
-interface SkillGroupView {
-  readonly enabled: boolean;
-  readonly include_in_full_dps: boolean;
-  readonly slot: string | null;
-  readonly label: string | null;
-  /** Imbued support gem name. Only PoE 1 groups with a slot have one. */
-  readonly imbued_support: string | null;
-  /** Source of a generated group, for example `Item:10:Name`. Null for user groups. */
-  readonly source: string | null;
-  /** The item or the passive that grants the group. `null` for user groups. */
-  readonly granted_by: GroupSource | null;
-  /** Socket-group skill count override (`groupCount`). `null` uses per-gem count. */
-  readonly group_count: number | null;
-  /** 1-based index of the main active skill in the group. */
-  readonly main_active_skill: number;
-  /** The same for the Calcs tab. */
-  readonly main_active_skill_calcs: number;
-  /** Ordered display names of enabled active skills in `main_active_skill` index order. */
-  readonly active_skills: readonly string[];
-  /** Index in `gems` of the gem that grants each entry of `active_skills`. */
-  readonly active_skill_gems: readonly number[];
-  /** Number of parts of each entry of `active_skills`. */
-  readonly active_skill_part_counts: readonly number[];
-  readonly gems: readonly GemView[];
-  /** Flat Spirit reserved (`PoE` 2 only; `null` for `PoE` 1 or unevaluated builds). */
-  readonly spirit_reserved_flat: number | null;
-  /** Percent Spirit reserved (`PoE` 2 only; `null` for `PoE` 1 or unevaluated builds). */
-  readonly spirit_reserved_percent: number | null;
-  /** Whether this group reserves Spirit (`PoE` 2 only; `null` for `PoE` 1 or unevaluated). */
-  readonly spirit_reservation_active: boolean | null;
-  /** Weapon sets (`PoE` 2 only; `null` for `PoE` 1 or without loaded game data). */
-  readonly weapon_sets: GroupWeaponSets | null;
-  /**
-   * Whether an enabled gem of the group grants an aura, herald, banner, stance, guard, reserving,
-   * or Spirit buff skill, from the game data. It does not depend on `enabled`. `false` when the
-   * game data is not loaded.
-   */
-  readonly is_persistent_buff: boolean;
-}
 
 /** The active build as PoB XML and as a share code. */
 interface ExportedBuild {
@@ -230,6 +162,8 @@ interface BuildView {
   /** Minion types of the tamed beasts of the build. PoE 2 only. */
   readonly beast_companions: readonly string[];
   readonly skills: readonly SkillGroupView[];
+  /** The Gem Options of the Skills tab. */
+  readonly gem_options: GemOptions;
   readonly items: readonly ItemView[];
   /** All items in the build (equipped and unequipped), in build order. */
   readonly all_items: readonly BuildItemView[];
@@ -250,6 +184,8 @@ interface BuildView {
   readonly mastery_effects: Readonly<Record<string, number>>;
   /** Nodes of the active tree spec that show a choice of the user instead of their own text. */
   readonly node_overrides: readonly NodeOverrideView[];
+  /** Author notes of nodes of the active tree spec, by node ID. Empty for `PoE` 1. */
+  readonly node_notes: Readonly<Record<string, string>>;
   /** The attribute that newly allocated `PoE` 2 attribute nodes give. */
   readonly path_attribute: PassiveAttribute;
   /** Nodes allocated for weapon set 1 of the active tree spec. `PoE` 2 only. */
@@ -292,45 +228,6 @@ interface BuildImportSummary {
   readonly evaluated: boolean;
   readonly stats: StatMap;
   readonly warnings: readonly string[];
-}
-
-/** The item of a comparison: an item of the build, or the text of another item. */
-type ComparedItem = { readonly id: number } | { readonly text: string };
-
-/** Stat changes of one change of an item. */
-interface ItemComparison {
-  readonly change: "activate" | "deactivate" | "equip" | "remove";
-  /** Name of the equipment slot or jewel socket. */
-  readonly slot: string;
-  /** Name of the item that leaves the slot. */
-  readonly replaced: string | null;
-  readonly deltas: readonly StatDelta[];
-}
-
-/** Stat delta for one headline stat when previewing a passive node toggle. */
-interface StatDelta {
-  readonly stat: string;
-  readonly before: StatNumber;
-  readonly after: StatNumber;
-  readonly delta: StatNumber;
-  /** The change as text, for example `+33 Total Life (+0.8%)`. */
-  readonly line: string;
-  /** Whether the change is an improvement. */
-  readonly improved: boolean;
-}
-
-/** Non-mutating stat preview for toggling one passive node. */
-interface NodeDiffPreview {
-  readonly node_id: number;
-  readonly allocated: boolean;
-  readonly deltas: readonly StatDelta[];
-  readonly removed_nodes: readonly number[];
-}
-
-/** Non-mutating stat preview for equipping an item into a slot. */
-interface ItemDiffPreview {
-  readonly slot: string;
-  readonly deltas: readonly StatDelta[];
 }
 
 /** Parameters for `duplicateSet`. */
@@ -410,8 +307,6 @@ interface IpcClient extends TopicCommands {
   exportActiveTreeUrl: () => Promise<string>;
   /** Adds a tree spec from an official passive skill tree URL and makes it the active one. */
   importTreeUrl: (url: string, title: string) => Promise<BuildView>;
-  /** Moves a tree spec between two 1-based positions. */
-  moveTreeSpec: (from: number, to: number) => Promise<BuildView>;
   /** Compares two passive tree specs of the active build by 1-based position. */
   compareTreeSpecs: (baseSpecIndex: number, targetSpecIndex: number) => Promise<TreeSpecDiff>;
   /** The stat change of adding each compatible support gem to a skill group. */
@@ -432,6 +327,8 @@ interface IpcClient extends TopicCommands {
   duplicateSet: (input: DuplicateSetInput) => Promise<BuildView>;
   renameSet: (kind: SetKind, setId: number, title: string) => Promise<BuildView>;
   deleteSet: (kind: SetKind, setId: number) => Promise<BuildView>;
+  /** Moves a tree spec or set between two 1-based positions. The active one stays active. */
+  moveSet: (kind: SetKind, from: number, to: number) => Promise<BuildView>;
   equipCustomItem: (slot: string, rawText: string) => Promise<BuildView>;
   updateItemText: (slot: string, rawText: string) => Promise<BuildView>;
   unequipSlot: (slot: string) => Promise<BuildView>;
@@ -506,25 +403,23 @@ export type {
   ExportedBuild,
   Game,
   GameInfo,
-  GemView,
   IpcClient,
-  ItemDiffPreview,
   NamedSetSummary,
-  NodeDiffPreview,
-  NonFiniteKind,
   PickRequest,
   RestoreError,
   SetKind,
-  SkillGroupView,
-  ComparedItem,
-  ItemComparison,
-  StatDelta,
   StatMap,
-  StatNumber,
 };
 export type {
   BuildDiff,
   BuildStatDelta,
+  ComparedItem,
+  ItemComparison,
+  ItemDiffPreview,
+  NodeDiffPreview,
+  NonFiniteKind,
+  StatDelta,
+  StatNumber,
   ConfigInputDiff,
   DiffKind,
   GemDiff,
@@ -559,10 +454,14 @@ export type {
   AddGemInput,
   GemColor,
   GemOption,
+  GemView,
   RankGemsInput,
   GemRankEntry,
   GemRankStat,
   GemRankingResult,
+  GroupGemStates,
+  OptimiseSockets,
+  SkillGroupView,
   UpdateGemInput,
   UpdateSkillGroupInput,
 } from "./gems";

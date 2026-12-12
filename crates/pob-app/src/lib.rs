@@ -14,11 +14,11 @@ pub use error::AppError;
 pub use evaluate::{
     AllocationCounts, CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView,
     CalcsSkillTarget, CalcsView, CellBreakdownPart, CellBreakdownView, FixedWeaponSets,
-    GroupSpiritReservation, GroupWeaponSets, ItemDiffPreview, NodeDiffPreview, SidebarRow,
-    SidebarSection, SidebarView, StatDelta, TextSpan, UnifiedCalcOutput, WeaponSetPointCounts,
-    active_spec, active_spec_index, allocation_counts, calcs_view, evaluate_build,
-    evaluate_shown_build, passive_tree_annotations, sidebar_view, skill_group_weapon_sets,
-    stat_breakdown, stat_breakdown_for_target, supported_breakdown_stats,
+    GroupSpiritReservation, GroupWeaponSets, ItemDiffPreview, Labyrinth, NodeDiffPreview,
+    PlayerProgress, SidebarRow, SidebarSection, SidebarView, StatDelta, TextSpan,
+    UnifiedCalcOutput, WeaponSetPointCounts, active_spec, active_spec_index, allocation_counts,
+    calcs_view, evaluate_build, evaluate_shown_build, passive_tree_annotations, sidebar_view,
+    skill_group_weapon_sets, stat_breakdown, stat_breakdown_for_target, supported_breakdown_stats,
 };
 pub use export::export_xml;
 pub use import::{
@@ -35,7 +35,10 @@ pub use pob_core::compare::{
 };
 pub use pob_core::item::variant::VariantOption;
 pub use pob_core::skills::choices::{MinionChoices, MinionOption, MinionSource, SkillChoices};
-pub use pob_core::skills::gem_state::{GemBonus, GemBonusSource, GemState, InactiveGem};
+pub use pob_core::skills::gem_state::{
+    ActiveSkillEffects, GemBonus, GemBonusSource, GemState, GroupGemStates, InactiveGem,
+    SkillEffect,
+};
 pub use pob_core::tree_annotations::{
     AnointedNode, JewelRadiusHighlight, PassiveTreeAnnotations, TimelessNodeAnnotation,
 };
@@ -66,17 +69,18 @@ pub use state::{
     ItemComparison, ItemComparisonSnapshot, ItemControlsMeta, ItemCraftPatch, ItemCraftState,
     ItemRankingSnapshot, ItemReader, ItemRollableMod, LoadoutSelection, MonsterLibrary,
     MonsterOption, NamedLoadout, NodePowerBatch, NodePowerEntry, NodePowerResult,
-    NodePowerSnapshot, PassiveAttribute, PatchField, PowerStat, RareItemOption, RuneOption,
-    RuneSlotOption, SaveSnapshot, SetKind, SkillChoicesUpdate, SkillGroupPaste, SkillGroupUpdate,
-    TaggedModLine, TimelessConquerorOption, TimelessFinderCatalog, TimelessJewelTypeOption,
-    TimelessMatchedNode, TimelessModFilter, TimelessModOption, TimelessSeedApplied,
-    TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult,
-    TimelessSeedSearchSnapshot, TimelessSocketOption, UniqueItemOption, VariantSlot,
-    accepts_tattoos, anoint_ranking_workers, character_rune_slots, compatible_build_item_slots,
-    compatible_item_slots, equipment_slots, gem_is_persistent_buff, gem_is_support, gem_part_count,
-    gem_ranking_workers, gem_skill, gem_spec_color, group_active_skill_options, group_source,
-    is_attribute_node, is_granted_gem, is_jewel_text, item_controls_meta, item_craft_state,
-    item_craft_state_with_data, named_loadouts, node_power_workers, node_tattoos, rank_anoints,
+    NodePowerSnapshot, OptimiseSockets, PassiveAttribute, PatchField, PowerStat, RareItemOption,
+    RuneOption, RuneSlotOption, SaveSnapshot, SetKind, SkillChoicesUpdate, SkillGroupPaste,
+    SkillGroupUpdate, SpecRefund, SpecSwitch, TaggedModLine, TimelessConquerorOption,
+    TimelessFinderCatalog, TimelessJewelTypeOption, TimelessMatchedNode, TimelessModFilter,
+    TimelessModOption, TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest,
+    TimelessSeedSearchResult, TimelessSeedSearchSnapshot, TimelessSocketOption, TreeSpecRow,
+    TreeSpecTooltip, UniqueItemOption, VariantSlot, accepts_tattoos, anoint_ranking_workers,
+    character_rune_slots, compatible_build_item_slots, compatible_item_slots, equipment_slots,
+    gem_is_persistent_buff, gem_is_support, gem_part_count, gem_ranking_workers, gem_skill,
+    gem_spec_color, group_active_skill_options, group_source, is_attribute_node, is_granted_gem,
+    is_jewel_text, item_controls_meta, item_craft_state, item_craft_state_with_data,
+    named_loadouts, node_power_workers, node_tattoos, optimise_sockets_states, rank_anoints,
     set_display_title, vaal_gem_skills,
 };
 

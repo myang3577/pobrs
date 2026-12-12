@@ -5,7 +5,14 @@
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { centerTreeNode, expectHeader, expectSidebarStat, openBuildOnTab } from "./support";
+import {
+  centerTreeNode,
+  expectHeader,
+  expectSidebarStat,
+  openBuildOnTab,
+  openLoadedPoe2Build,
+  openTab,
+} from "./support";
 import { expect, test } from "@playwright/test";
 
 test("puts a tattoo on a keystone, replaces it, and removes all tattoos", async ({ page }) => {
@@ -68,19 +75,72 @@ test("selects a bloodline and an automatic level", async ({ page }) => {
   await expectSidebarStat(page, "Total Life", "3,200");
 });
 
-test("reorders tree specs and asks before a delete", async ({ page }) => {
+test("manages passive trees and switches them with the keyboard", async ({ page }) => {
   await openBuildOnTab(page, "Tree");
+  const canvas = page.getByLabel("Passive tree");
   const specs = page.getByRole("combobox", { name: /^Tree Spec/u });
-  await expect(specs.locator("option")).toHaveText(["Default", "Tree 2"]);
-
-  await page.getByRole("button", { name: "Move Tree Spec down" }).click();
-  await expect(specs.locator("option")).toHaveText(["Tree 2", "Default"]);
+  await canvas.focus();
+  await page.keyboard.press("ArrowDown");
   await expect(specs).toHaveValue("2");
+  await page.keyboard.press("ArrowUp");
+  await expect(specs).toHaveValue("1");
+  await page.keyboard.press("Control+f");
+  await expect(page.getByRole("searchbox", { name: "Search nodes" })).toBeFocused();
 
-  await page.getByRole("button", { name: "Delete Tree Spec" }).click();
-  await page.getByRole("button", { exact: true, name: "Cancel" }).click();
-  await expect(specs.locator("option")).toHaveCount(2);
-  await page.getByRole("button", { name: "Delete Tree Spec" }).click();
-  await page.getByRole("button", { name: "Confirm delete Tree Spec" }).click();
-  await expect(specs.locator("option")).toHaveText(["Tree 2"]);
+  await canvas.focus();
+  await page.keyboard.press("Control+m");
+  const manager = page.getByRole("dialog", { name: "Manage Passive Trees" });
+  const rows = manager.getByRole("option");
+  await expect(rows.nth(0)).toHaveText(/Default .*\(Current\)/u);
+  await rows.nth(1).hover();
+  await expect(manager.getByRole("tooltip")).toContainText("Gold required to switch to this tree.");
+  await rows.nth(1).dblclick();
+  await expect(rows.nth(1)).toHaveText(/Tree 2 .*\(Current\)/u);
+
+  await manager.getByRole("button", { exact: true, name: "Copy" }).click();
+  await manager.getByLabel("New title for Tree").fill("Leveling");
+  await manager.getByRole("button", { name: "Save" }).click();
+  await expect(rows.nth(2)).toHaveText(/Leveling/u);
+  await expect(rows.nth(2)).toHaveAttribute("aria-selected", "true");
+
+  await manager.getByRole("button", { name: "Move up" }).click();
+  await expect(rows.nth(1)).toHaveText(/Leveling/u);
+  await expect(rows.nth(2)).toHaveText(/Tree 2 .*\(Current\)/u);
+
+  const remove = manager.getByRole("button", { exact: true, name: "Delete" });
+  await remove.click();
+  await manager.getByRole("button", { exact: true, name: "Cancel" }).click();
+  await expect(rows).toHaveCount(3);
+  await remove.click();
+  await manager.getByRole("button", { name: "Confirm delete tree" }).click();
+  await expect(rows).toHaveCount(2);
+
+  await manager.getByRole("button", { name: "Done" }).click();
+  await expect(manager).toBeHidden();
+  await expect(specs).toHaveValue("2");
+  await specs.selectOption({ label: "Manage trees... (Ctrl+M)" });
+  await expect(manager).toBeVisible();
+});
+
+test("adds and undoes a PoE 2 passive node note", async ({ page }) => {
+  await openLoadedPoe2Build(page);
+  await openTab(page, "Tree");
+  const canvas = page.getByLabel("Passive tree");
+  const position = await centerTreeNode(page, "normal 2", "normal 2");
+  async function openNote(): Promise<void> {
+    await canvas.click({ button: "right", modifiers: ["Shift"], position });
+  }
+  const dialog = page.getByRole("dialog", { name: "Note: normal 2" });
+  const editor = dialog.getByLabel("Node note");
+
+  await openNote();
+  await editor.fill("Take this node while leveling.");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await canvas.hover({ position });
+  await expect(page.getByRole("tooltip")).toContainText("Take this node while leveling.");
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await openNote();
+  await expect(editor).toHaveValue("");
 });

@@ -140,14 +140,14 @@ fn class_bundle() -> Result<crate::GameBundle, Box<dyn std::error::Error>> {
         ],
         "nodes": [
             {
-                "mastery_effect_ids": [],
+                "mastery_effect_ids": [], "free_allocate": false,
                 "id": 1, "name": "Marauder Start", "kind": "class_start",
                 "ascendancy_name": null, "class_start_index": 1, "group_id": null,
                 "orbit": null, "orbit_index": null, "out_edges": [], "in_edges": [],
                 "stats": [], "grant_passive_points": 0
             },
             {
-                "mastery_effect_ids": [],
+                "mastery_effect_ids": [], "free_allocate": false,
                 "id": 101, "name": "Juggernaut", "kind": "ascendancy_start",
                 "ascendancy_name": "Juggernaut", "class_start_index": null, "group_id": null,
                 "orbit": null, "orbit_index": null, "out_edges": [], "in_edges": [],
@@ -460,14 +460,14 @@ fn moving_a_tree_spec_keeps_the_active_one() -> TestResult {
         (3, 2, (vec![2, 3, 0], 2)),
         (1, 1, (vec![2, 3, 0], 2)),
     ] {
-        state.move_tree_spec(from, to)?;
+        state.move_set(SetKind::TreeSpec, from, to)?;
         assert_eq!(order(&state)?, expected, "{from} to {to}");
     }
     state.undo()?;
     assert_eq!(order(&state)?, (vec![2, 0, 3], 3));
     for (from, to) in [(0, 1), (1, 4)] {
         assert!(matches!(
-            state.move_tree_spec(from, to),
+            state.move_set(SetKind::TreeSpec, from, to),
             Err(AppError::NotFound(_))
         ));
     }

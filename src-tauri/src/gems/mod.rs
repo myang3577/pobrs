@@ -5,7 +5,8 @@
 pub(crate) mod tests;
 
 use pob_app::{
-    GemOption, GemPick, GemRankStat, GemRankingResult, GemTooltip, MonsterLibrary, MonsterOption,
+    GemOption, GemPick, GemRankStat, GemRankingResult, GemTooltip, GroupGemStates, MonsterLibrary,
+    MonsterOption,
 };
 use pob_core::Game;
 use serde::Deserialize;
@@ -130,6 +131,19 @@ pub(crate) async fn get_gem_tooltip(
             skill_id: request.skill_id.as_deref(),
         };
         desktop.gem_tooltip(request.game, &pick, request.level, request.quality)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn get_skill_group_gem_states(
+    group_index: usize,
+    state: State<'_, DesktopState>,
+) -> Result<GroupGemStates, String> {
+    run_blocking(state, move |desktop| {
+        let app = desktop.lock()?;
+        app.skill_group_gem_states(group_index)
+            .map_err(|err| err.to_string())
     })
     .await
 }

@@ -47,6 +47,9 @@ pub(in crate::calc) struct GemEffect<'a> {
     pub(in crate::calc) actor_level: Option<u32>,
     /// Tags of the gem. Empty for a skill or a support that is not a gem.
     pub(in crate::calc) tags: &'a [String],
+    /// The gem that gives the effect (`srcInstance`). `None` for an effect of an item, of the
+    /// imbued support, or of a minion.
+    pub(in crate::calc) source: Option<&'a GemSpec>,
 }
 
 /// Selected part of a multi-part skill. Upstream leaves single-part skills unset.
@@ -422,6 +425,7 @@ fn collect_group<'a>(socketing: Socketing<'a, '_>, group: &'a SkillGroup) -> Gem
                     } else {
                         &[]
                     },
+                    source: Some(spec),
                 },
             });
         }

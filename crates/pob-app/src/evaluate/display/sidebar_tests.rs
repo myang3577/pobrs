@@ -165,8 +165,8 @@ fn a_minion_has_its_own_sections_and_skill_flags() -> TestResult {
 fn skills_in_full_dps_show_with_the_strongest_first() -> TestResult {
     let mut output = UnifiedCalcOutput::poe1_stats([("FullDPS", 350.0)]);
     output.full_dps_parts = vec![
-        FullDpsPart::skill("Arc", 1.0, 100.0),
-        FullDpsPart::skill("Ball", 2.0, 100.0),
+        FullDpsPart::skill("Arc", 1.0, 100.0).triggered_by(Some("Arcanist Brand")),
+        FullDpsPart::skill("Ball", 2.0, 100.0).triggered_by(Some("")),
         FullDpsPart::effect("Best Ignite DPS", 50.0, Some("Arc")),
     ];
     assert_eq!(
@@ -174,9 +174,32 @@ fn skills_in_full_dps_show_with_the_strongest_first() -> TestResult {
         pairs(&[
             ("Full DPS", "350"),
             ("2x Ball", "200"),
-            ("Arc", "100"),
+            ("Arc (Arcanist Brand)", "100"),
             ("Best Ignite DPS", "50 (from Arc)"),
         ])
+    );
+    Ok(())
+}
+
+#[test]
+fn full_dps_rows_have_the_skill_part_line_of_upstream() -> TestResult {
+    let mut output = UnifiedCalcOutput::poe1_stats([("FullDPS", 300.0)]);
+    output.full_dps_parts = vec![
+        FullDpsPart::skill("Galvanic Arrow", 1.0, 200.0)
+            .with_skill_part(Some("Combined Average Projectiles")),
+        FullDpsPart::skill("Fireball", 1.0, 100.0),
+    ];
+    let view = view(Game::Poe1, &output)?;
+    let parts: Vec<_> = rows(&view)
+        .map(|row| (row.label.as_str(), row.skill_part.as_deref()))
+        .collect();
+    assert_eq!(
+        parts,
+        [
+            ("Full DPS", None),
+            ("Galvanic Arrow", Some("Combined Average Projectiles")),
+            ("Fireball", None),
+        ]
     );
     Ok(())
 }

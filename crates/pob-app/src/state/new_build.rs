@@ -2,7 +2,7 @@
 
 use pob_core::Game;
 use pob_core::build_xml::{
-    BuildDocument, BuildMeta, ConfigSet, ItemSet, SkillSet, TreeSpec, Unmodelled,
+    BuildDocument, BuildMeta, ConfigSet, GemOptions, ItemSet, SkillSet, TreeSpec, Unmodelled,
 };
 use pob_data_gen::default_tree_version;
 
@@ -78,6 +78,7 @@ fn blank_build(game: Game, bundle: Option<&GameBundle>) -> BuildDocument {
             groups: Vec::new(),
             unmodelled: Unmodelled::default(),
         }],
+        gem_options: GemOptions::default(),
         active_item_set: 1,
         items: Vec::new(),
         item_sets: vec![ItemSet {

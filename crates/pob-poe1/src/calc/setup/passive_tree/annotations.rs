@@ -1,11 +1,11 @@
-//! Annotations of the active passive tree: anointed nodes, timeless jewel changes, and jewel
-//! radii.
+//! Annotations of the active passive tree: anointed nodes, timeless jewel changes, jewel radii,
+//! and the sockets that support threshold jewels.
 
 use std::cell::OnceCell;
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
-use pob_core::mod_db::Mod;
+use pob_core::mod_db::{Mod, StoreState};
 use pob_core::tree_annotations::{
     AnointedNode, ClassStartPath, JewelRadiusHighlight, PassiveTreeAnnotations,
 };
@@ -14,6 +14,9 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
 use super::super::items::{split_personality_sockets, usable_items};
 use super::super::{active_spec, find_class};
+use super::node_mods::final_node_mods;
+use super::node_tooltip::threshold_sockets;
+use super::radius::RadiusJewels;
 use super::radius_geometry::{TreeGeometry, jewel_ring};
 use super::timeless::Conquests;
 use crate::calc::cluster::{class_start_id, path_to_class_start, subgraph_links};
@@ -41,35 +44,52 @@ pub fn passive_tree_annotations(
     };
     let options = gear::item_bases(data);
     let config = Config::new(doc.active_config());
-    let (items, _, _) = usable_items(doc, spec, tree, data, &options, &config);
+    let items = usable_items(doc, spec, tree, data, &options, &config).entries;
     let class = find_class(tree, spec, doc).ok();
-    let anointed_nodes = class.map_or_default(|class| {
-        let parsed = items.iter().map(|(_, parsed, _)| parsed);
-        let mut seen = BTreeSet::new();
-        // Like the calculation, a node that more than one line grants counts once.
-        cluster::granted_with_sources(&OnceCell::new(), tree, &class.name, parsed)
-            .into_iter()
-            .filter(|(node, _)| seen.insert(node.id))
-            .map(|(node, source)| AnointedNode {
-                node_id: node.id,
-                name: node.name.clone(),
-                source,
-            })
-            .collect()
+    let node_index = OnceCell::new();
+    let parsed = || items.iter().map(|(_, parsed, _)| parsed);
+    let granted = class.map_or_default(|class| {
+        cluster::granted_with_sources(&node_index, tree, &class.name, parsed())
     });
+    let mut seen = BTreeSet::new();
+    // Like the calculation, a node that more than one line grants counts once.
+    let anointed_nodes = granted
+        .iter()
+        .filter(|(node, _)| seen.insert(node.id))
+        .map(|(node, source)| AnointedNode {
+            node_id: node.id,
+            name: node.name.clone(),
+            source: source.clone(),
+        })
+        .collect();
     let jewels = gear::jewels_from_entries(&items);
     let class_start = class.and_then(|class| class_start_id(tree, class));
     let geometry = OnceCell::new();
     let conquests = Conquests::collect(&jewels, tree, data, spec, class_start, &geometry)?;
+    let granted_nodes: Vec<_> = granted.iter().map(|(node, _)| *node).collect();
+    let mut radius = RadiusJewels::collect(&jewels, spec, tree, &geometry, &granted_nodes);
+    // No high-precision modifier is an attribute, so the default state rounds like the calculation.
+    let final_mods: HashMap<u32, Vec<Mod>> = final_node_mods(
+        (tree, spec),
+        &mut radius,
+        (&conquests, data),
+        &StoreState::default(),
+    )
+    .into_iter()
+    .map(|(node, _, mods)| (node.id, mods))
+    .collect();
+    let geometry = geometry.get_or_init(|| TreeGeometry::new(tree));
     Ok(PassiveTreeAnnotations {
         anointed_nodes,
         timeless_nodes: conquests.annotations(data, tree, spec),
         class_start_paths: class_start
             .map_or_default(|start| class_start_paths(tree, spec, start, &items)),
-        jewel_radii: jewel_radii(
-            &jewels,
-            tree,
-            geometry.get_or_init(|| TreeGeometry::new(tree)),
+        jewel_radii: jewel_radii(&jewels, tree, geometry),
+        threshold_sockets: threshold_sockets(
+            (tree, spec),
+            geometry,
+            &final_mods,
+            (&conquests, data),
         ),
     })
 }

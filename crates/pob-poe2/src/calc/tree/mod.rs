@@ -3,6 +3,9 @@
 mod annotations;
 mod class;
 mod geometry;
+mod node_tooltip;
+#[cfg(test)]
+mod node_tooltip_tests;
 mod radius;
 mod timeless;
 
@@ -16,6 +19,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 pub use annotations::passive_tree_annotations;
 pub use class::spec_class;
+pub use node_tooltip::{node_granted_skills, unsupported_stat_lines};
 use radius::RadiusJewels;
 pub(super) use radius::RadiusLine;
 use timeless::over_limit_sockets;
@@ -35,25 +39,28 @@ pub(super) fn active_spec(doc: &BuildDocument) -> Option<&TreeSpec> {
 }
 
 /// Allocated sockets of the active weapon set whose jewels are not over their `Limited to`
-/// count. With `ignore_limits`, every allocated socket of the weapon set.
+/// count, and the limit key of each jewel that is over it. With `ignore_limits`, every allocated
+/// socket of the weapon set.
 fn active_sockets(
     doc: &BuildDocument,
     spec: &TreeSpec,
     skipped: &BTreeSet<u32>,
     ignore_limits: bool,
-) -> BTreeSet<u32> {
+) -> (BTreeSet<u32>, Vec<String>) {
     let mut active: BTreeSet<u32> = spec
         .nodes
         .iter()
         .filter(|id| !skipped.contains(id))
         .copied()
         .collect();
-    if !ignore_limits {
-        for socket in over_limit_sockets(doc, spec, &active) {
-            active.remove(&socket);
-        }
+    if ignore_limits {
+        return (active, Vec::new());
     }
-    active
+    let over_limit = over_limit_sockets(doc, spec, &active);
+    for socket in over_limit.keys() {
+        active.remove(socket);
+    }
+    (active, over_limit.into_values().collect())
 }
 
 /// Adds the mods of the allocated nodes and the jewels in allocated sockets.
@@ -71,7 +78,8 @@ pub(super) fn apply_tree(
     count_notables(env, tree, spec);
     let skipped = inactive_weapon_set_nodes(doc, spec);
     let ignore_limits = env.config.flag("ignoreJewelLimits").unwrap_or(false);
-    let active_sockets = active_sockets(doc, spec, &skipped, ignore_limits);
+    let (active_sockets, over_limit) = active_sockets(doc, spec, &skipped, ignore_limits);
+    env.calc_warnings.jewel_limit = over_limit;
     let (small_percent, time_lost_radius_inc) = tree_node_inc_totals(tree, doc, spec, &skipped);
     let jewels = RadiusJewels::collect(
         doc,
@@ -222,24 +230,30 @@ fn apply_node(
     if node.kind == NodeKind::Keystone && effects.replacement.is_none() {
         add_keystone_mods(env, &node.name, &source);
     }
-    let replaced = spec.overrides.iter().find(|o| o.node_id == node.id);
-    let lines = replaced.map_or(&node.stats, |o| &o.lines);
-    let effective: Vec<String> = match effects.replacement {
-        Some(lines) => lines,
-        None => lines
-            .iter()
-            .filter_map(|line| match attribute_line(spec, node.id, line) {
-                AttributeLine::Set(text) => Some(text),
-                AttributeLine::Unset => None,
-                AttributeLine::Other => Some(line.clone()),
-            })
-            .collect(),
-    };
+    let effective = own_lines(spec, node, effects.replacement);
     add_node_lines(env, &effective, &source, effects.scale);
     for (line, jewel_source) in &effects.lines {
         let result = parse_mod_with_source(line, jewel_source);
         add_scaled(env, &result, line, effects.scale);
     }
+}
+
+/// The stat lines of a node of the spec: those of the jewel that replaces it, or else those of its
+/// tattoo or of the tree, with the attribute that the spec chose (`node.modList`).
+fn own_lines(spec: &TreeSpec, node: &TreeNode, replacement: Option<Vec<String>>) -> Vec<String> {
+    if let Some(lines) = replacement {
+        return lines;
+    }
+    let replaced = spec.overrides.iter().find(|o| o.node_id == node.id);
+    let lines = replaced.map_or(&node.stats, |o| &o.lines);
+    lines
+        .iter()
+        .filter_map(|line| match attribute_line(spec, node.id, line) {
+            AttributeLine::Set(text) => Some(text),
+            AttributeLine::Unset => None,
+            AttributeLine::Other => Some(line.clone()),
+        })
+        .collect()
 }
 
 /// Adds a parse result with its numbers scaled by `scale` (`ModStore:ScaleAddList`).

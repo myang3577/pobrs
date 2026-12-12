@@ -10,7 +10,7 @@ use pob_app::{
     skill_group_weapon_sets, supported_breakdown_stats,
 };
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_core::build_xml::{BuildDocument, GemOptions, TreeSpec};
 use pob_core::item::card::ItemCard;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
@@ -100,6 +100,8 @@ pub struct BuildView {
     pub sidebar: SidebarView,
     /// Skill groups.
     pub skills: Vec<SkillGroupView>,
+    /// Gem Options of the Skills tab.
+    pub gem_options: GemOptions,
     /// Equipment slots available to the active build.
     pub equipment_slots: Vec<String>,
     /// Equipped items of the active item set.
@@ -130,6 +132,8 @@ pub struct BuildView {
     pub mastery_effects: BTreeMap<u32, u32>,
     /// Nodes of the active tree spec that a tattoo, a runegraft, or an attribute choice replaces.
     pub node_overrides: Vec<NodeOverrideView>,
+    /// Author notes of nodes of the active tree spec, by node ID. Empty for `PoE` 1.
+    pub node_notes: BTreeMap<u32, String>,
     /// Nodes allocated for weapon set 1 in the active tree spec (`PoE` 2).
     pub weapon_set1_nodes: Vec<u32>,
     /// Nodes allocated for weapon set 2 in the active tree spec (`PoE` 2).
@@ -317,6 +321,7 @@ pub(crate) fn build_view(
             output.group_spirit_reservations.as_deref(),
             weapon_sets.as_deref(),
         ),
+        gem_options: doc.gem_options,
         sidebar,
         items: items_view(doc, &item_metas),
         all_items: all_items(doc, &item_metas, bundle.map(Arc::as_ref), &equipment_slots),
@@ -332,11 +337,14 @@ pub(crate) fn build_view(
         allocation_counts,
         mastery_effects: mastery_effects(doc),
         node_overrides: node_overrides(doc, tree),
+        node_notes: active_tree_spec(doc)
+            .filter(|_| doc.game == Game::Poe2)
+            .map_or_default(|spec| spec.node_notes.clone()),
         weapon_set1_nodes: weapon_set_nodes(doc, 1),
         weapon_set2_nodes: weapon_set_nodes(doc, 2),
         jewel_sockets: jewel_sockets(doc, tree),
         jewel_items: jewel_items(doc),
-        cluster_graph: cluster_graph_view(doc, tree),
+        cluster_graph: cluster_graph_view(doc, tree, bundle.map(Arc::as_ref)),
         tree_annotations: bundle
             .map(|bundle| passive_tree_annotations(doc, bundle))
             .transpose()?

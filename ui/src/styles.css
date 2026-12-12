@@ -519,6 +519,17 @@ th button {
   color: var(--muted);
 }
 
+.stat-row:has(.stat-skill-part) {
+  flex-wrap: wrap;
+}
+
+.stat-row .stat-skill-part {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 0.9em;
+  text-align: center;
+}
+
 .stat-group dl + dl {
   margin-top: 0.4rem;
 }
@@ -608,9 +619,29 @@ th button {
 }
 
 .skill-group h3 {
+  position: relative;
   display: flex;
   gap: 0.5rem;
   margin: 0;
+}
+
+.skill-group-tooltip {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 20;
+  min-width: 18rem;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.85rem;
+  font-weight: normal;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.skill-group-tooltip-header {
+  margin-top: 0.3rem;
 }
 
 .skill-group-actions {
@@ -1935,6 +1966,25 @@ button.danger {
 }
 
 .calcs-skill-bar .error {
+  margin: 0;
+}
+
+.calcs-effect-lists {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0 0 0.75rem;
+}
+
+.calcs-effect-lists div {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.calcs-effect-lists dt {
+  color: var(--muted);
+}
+
+.calcs-effect-lists dd {
   margin: 0;
 }
 

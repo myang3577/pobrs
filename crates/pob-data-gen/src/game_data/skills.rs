@@ -52,6 +52,9 @@ pub struct GemDef {
     pub natural_max_level: u32,
     /// True for support gems.
     pub is_support: bool,
+    /// Upstream `isLineage` of the granted effect (`PoE` 2 supports): a lineage support, which
+    /// only a limited number of groups can have.
+    pub is_lineage: bool,
     /// Gem lists that offer the gem.
     pub listing: GemListing,
 }
@@ -283,6 +286,19 @@ pub enum GemColor {
     Blue,
     /// No attribute. A white effect matches no socket.
     White,
+}
+
+impl GemColor {
+    /// The attribute of the color (upstream `skillColorMap`): `str`, `dex`, `int`, or `none`.
+    #[must_use]
+    pub const fn attribute(self) -> &'static str {
+        match self {
+            Self::Red => "str",
+            Self::Green => "dex",
+            Self::Blue => "int",
+            Self::White => "none",
+        }
+    }
 }
 
 /// Where the items that the minions of a skill use come from.

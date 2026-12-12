@@ -25,12 +25,13 @@ use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
-use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, StoreState};
-use pob_core::{CalcMode, Game};
+use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_core::calc_mode::EffectNames;
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
+use pob_core::{CalcMode, CalcWarnings, Game};
 use pob_data_gen::constants::{Poe1Constants, register_high_precision_mods};
 use pob_data_gen::game_data::{ConfigMods, GameDataBundle};
-use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
+use pob_data_gen::tree::{PassiveTreeData, TreeClass, TreeNode};
 
 use super::Poe1GameData;
 use super::buffs::enemy::ailments::SkillAilments;
@@ -53,11 +54,12 @@ use granted_skills::explode_sources::explode_sources;
 use items as setup_items;
 use items::{ItemEntry, usable_items};
 pub(super) use passive_tree::is_jewel_line;
-use passive_tree::{Conquests, RadiusJewels, add_tree_effects};
+use passive_tree::{Conquests, RadiusJewels, add_tree_effects, final_node_mods, node_mods};
 pub use passive_tree::{
     TimelessConqueror, TimelessJewelKind, TimelessModRef, TimelessNodeChange, TimelessScanError,
-    TimelessSeedNode, TimelessSeedScan, TreeGeometry, passive_tree_annotations,
-    timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes, timeless_radius_nodes_with,
+    TimelessSeedNode, TimelessSeedScan, TreeGeometry, node_granted_skills,
+    passive_tree_annotations, timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes,
+    timeless_radius_nodes_with, unsupported_stat_lines,
 };
 
 pub(super) use full_dps_store::FullDpsPlayerStore;
@@ -109,6 +111,10 @@ pub(super) struct Env<'a> {
     pub(super) keystones: Vec<String>,
     /// Whether the actor is a minion of the player.
     pub(super) is_minion: bool,
+    /// Problems that the calculation finds.
+    pub(super) calc_warnings: CalcWarnings,
+    /// Names of the buffs, debuffs, and curses that apply.
+    pub(super) effect_names: EffectNames,
     /// For a minion, the multipliers of the items of the player (`env.itemModDB.multipliers`).
     /// The player has them in its own store.
     pub(super) player_item_multipliers: HashMap<String, f64>,
@@ -161,19 +167,6 @@ fn add_lines(db: &mut ModDB<'_>, stats: &[String], source: &str) {
     }
 }
 
-/// Parses the modifiers of one passive node (`node.modList`).
-fn node_mods(node: &TreeNode, replaced: Option<&NodeOverride>) -> Vec<Mod> {
-    let source = format!("Tree:{}", node.name);
-    if let Some(over) = replaced {
-        // Tattoos replace the node text.
-        return parse_stats_strings(&over.lines, &source);
-    }
-    if matches!(node.kind, NodeKind::ClassStart | NodeKind::AscendancyStart) {
-        return Vec::new();
-    }
-    parse_stats_strings(&node.stats, &source)
-}
-
 /// True when an allocated node grants the `Ring 3` slot (`CalcSetup.lua:825`).
 fn tree_allows_third_ring(tree: &PassiveTreeData, spec: &TreeSpec) -> bool {
     spec.nodes
@@ -190,33 +183,16 @@ fn tree_allows_third_ring(tree: &PassiveTreeData, spec: &TreeSpec) -> bool {
 /// Adds the modifiers of the allocated nodes, changed by the jewels with a radius.
 fn add_nodes(
     db: &mut ModDB<'_>,
-    tree: &PassiveTreeData,
-    spec: &TreeSpec,
+    (tree, spec): (&PassiveTreeData, &TreeSpec),
     mut radius: RadiusJewels,
     conquests: &Conquests,
     data: &GameDataBundle,
 ) {
-    let through_jewels =
-        |radius: &mut RadiusJewels, node: &TreeNode, allocated: bool, state: &StoreState| {
-            let replaced = spec.overrides.iter().find(|over| over.node_id == node.id);
-            let mods =
-                conquests.apply_node(data, node, node_mods(node, replaced), replaced.is_some());
-            let conquered = conquests.is_conquered(node.id);
-            radius.apply_node(node, mods, allocated, replaced.is_some(), conquered, state)
-        };
-    for node in spec.nodes.iter().filter_map(|id| tree.node(*id)) {
-        for m in through_jewels(&mut radius, node, true, &db.state) {
+    let nodes = final_node_mods((tree, spec), &mut radius, (conquests, data), &db.state);
+    for (_, _, mods) in nodes.into_iter().filter(|(_, allocated, _)| *allocated) {
+        for m in mods {
             db.add_mod(m);
         }
-    }
-    // Unallocated nodes in range only count towards the jewels. Timeless jewels still conquer
-    // them, so a jewel that grants unallocated nodes sees the conquered stats.
-    for node in radius
-        .extra_nodes(|id| spec.nodes.contains(&id))
-        .into_iter()
-        .filter_map(|id| tree.node(id))
-    {
-        through_jewels(&mut radius, node, false, &db.state);
     }
     for m in radius.finish() {
         db.add_mod(m);
@@ -428,7 +404,7 @@ fn add_tree_with_jewels(
         cluster::class_start_id(tree, class),
         &geometry,
     )?;
-    add_nodes(db, tree, spec, radius, &conquests, data);
+    add_nodes(db, (tree, spec), radius, &conquests, data);
     Ok(conquests)
 }
 
@@ -463,8 +439,9 @@ pub(super) fn build_env<'a>(
     );
     let mut db = player_db(&mut cached_db);
     let options = gear::item_bases(data);
-    let (mut item_entries, disabled, unworn) =
-        usable_items(doc, spec, tree, data, &options, &config);
+    let usable = usable_items(doc, spec, tree, data, &options, &config);
+    let mut calc_warnings = usable.warnings(&options, tree, spec);
+    let (mut item_entries, disabled, unworn) = (usable.entries, usable.disabled, usable.unworn);
     let node_index = OnceCell::new();
     let granted = cluster::granted_nodes(
         &node_index,
@@ -482,7 +459,7 @@ pub(super) fn build_env<'a>(
     let allocated = keystones::allocated(tree, data, spec, &conquests);
     let (items, granted_skills) =
         add_equipment(&mut db, (doc, data), (item_entries, &unworn), &allocated);
-    sockets::apply(&mut db, doc, data, &config, &items);
+    calc_warnings.socket_limit = sockets::apply(&mut db, doc, data, &config, &items);
     let keystones = keystones::add(&mut db, tree, data, allocated);
     config_effects::add_conditional_enemy_config(&mut db, &mut enemy_db, &resolved.mods);
     let enemy_level = enemy::level(&config, level, constants);
@@ -524,6 +501,8 @@ pub(super) fn build_env<'a>(
         explode_sources,
         keystones,
         is_minion: false,
+        calc_warnings,
+        effect_names: EffectNames::default(),
         player_item_multipliers: HashMap::new(),
     })
 }

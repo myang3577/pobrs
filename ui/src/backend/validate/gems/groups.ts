@@ -2,7 +2,7 @@
 
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
 
-import type { GemView, SkillGroupView } from "../../types";
+import type { GemView, OptimiseSockets, SkillGroupView } from "../../types";
 import {
   expectArray,
   expectBoolean,
@@ -52,6 +52,22 @@ function parseGemView(value: unknown, command: string, index: number): GemView {
   };
 }
 
+const OPTIMISE_SOCKETS: readonly OptimiseSockets[] = ["disabled", "enabled", "hidden"];
+
+function parseOptimiseSockets(
+  obj: Readonly<Record<string, unknown>>,
+  command: string,
+): OptimiseSockets {
+  const state = OPTIMISE_SOCKETS.find((each) => each === obj["optimise_sockets"]);
+  if (state === undefined) {
+    throw invalidResponse(
+      command,
+      "expected 'optimise_sockets' to be disabled, enabled, or hidden",
+    );
+  }
+  return state;
+}
+
 const MIN_PART_COUNT = 0;
 
 function parseActiveSkillPartCounts(
@@ -98,6 +114,7 @@ function parseSkillGroupView(value: unknown, command: string, index: number): Sk
     label: expectNullableString(obj, "label", command),
     main_active_skill: expectNumber(obj, "main_active_skill", command),
     main_active_skill_calcs: expectNumber(obj, "main_active_skill_calcs", command),
+    optimise_sockets: parseOptimiseSockets(obj, command),
     slot: expectNullableString(obj, "slot", command),
     source: expectNullableString(obj, "source", command),
     spirit_reservation_active: expectNullableBoolean(obj, "spirit_reservation_active", command),
@@ -109,3 +126,4 @@ function parseSkillGroupView(value: unknown, command: string, index: number): Sk
 
 export { parseSkillGroupView };
 export { parseSkillChoices } from "./choices";
+export { parseBuildGemOptions } from "./options";

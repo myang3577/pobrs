@@ -11,11 +11,17 @@ import type {
   RankAnointsInput,
 } from "./types";
 import { parseAnointRankResult, parseNodePowerResult, parseTreeUrl } from "./validate/node-power";
-import { parseNodeDiffPreview, parseOptionalPath } from "./validate/build-view";
+import {
+  parseNodeDiffPreview,
+  parseOptionalPath,
+  parseTreeSpecRows,
+  parseTreeSpecTooltip,
+} from "./validate/build-view";
 import { parseTimelessFinderCatalog, parseTimelessSeedSearchResult } from "./validate/timeless";
 import type { SkillCommands } from "./types/gems";
 import type { TreeChoiceCommands } from "./types/tree";
 import { parseGemTooltip } from "./validate/gems";
+import { parseGroupGemStates } from "./validate/gems/group-states";
 import { parseMonsterOptions } from "./validate/gems/choices";
 import { parseTreeSpecDiff } from "./validate/compare";
 
@@ -33,7 +39,6 @@ type PassiveCommands = Pick<
   | "exportActiveTreeUrl"
   | "findTimelessSeeds"
   | "importTreeUrl"
-  | "moveTreeSpec"
   | "previewNodeToggle"
   | "previewNodesAllocation"
   | "rankAnoints"
@@ -75,7 +80,6 @@ function createPassiveCommands(invoke: Invoke, edit: EditCommand): PassiveComman
         "find_timeless_seeds",
       ),
     importTreeUrl: async (url: string, title: string) => edit("import_tree_url", { title, url }),
-    moveTreeSpec: async (from: number, to: number) => edit("move_tree_spec", { from, to }),
     previewNodeToggle: async (nodeId: number, weaponSet: AllocMode) =>
       parseNodeDiffPreview(
         await invoke("preview_node_toggle", { nodeId, weaponSet }),
@@ -132,6 +136,7 @@ function createTreeChoiceCommands(invoke: Invoke, edit: EditCommand): TreeChoice
       choose({ effect_id: effectId, kind: "mastery", node_id: nodeId }),
     setNodeAttribute: async (nodeId, attribute) =>
       choose({ attribute, kind: "node_attribute", node_id: nodeId }),
+    setNodeNote: async (nodeId, text) => choose({ kind: "node_note", node_id: nodeId, text }),
     setNodeTattoo: async (nodeId, name) => choose({ kind: "tattoo", name, node_id: nodeId }),
     setPathAttribute: async (attribute) => choose({ attribute, kind: "path_attribute" }),
     setSecondaryAscendancy: async (id, nodeId) =>
@@ -168,11 +173,19 @@ function createSkillCommands(invoke: Invoke, edit: EditCommand): SkillCommands {
       edit("duplicate_skill_group", { groupIndex }),
     getGemTooltip: async (request) =>
       parseGemTooltip(await invoke("get_gem_tooltip", { request }), "get_gem_tooltip"),
+    getSkillGroupGemStates: async (groupIndex) =>
+      parseGroupGemStates(
+        await invoke("get_skill_group_gem_states", { groupIndex }),
+        "get_skill_group_gem_states",
+      ),
     listMonsters: async (game, library) =>
       parseMonsterOptions(await invoke("list_monsters", { game, library }), "list_monsters"),
     moveSkillGroup: async (fromIndex: number, toIndex: number) =>
       edit("move_skill_group", { fromIndex, toIndex }),
+    optimiseSockets: async (groupIndex) => edit("optimise_sockets", { groupIndex }),
     pasteSkillGroup: async (paste) => edit("paste_skill_group", { paste }),
+    removeAllSkillGroups: async () => edit("remove_all_skill_groups", {}),
+    setGemOptions: async (options) => edit("set_gem_options", { options }),
     setMonsterLibrary: async (library, ids) => edit("set_monster_library", { ids, library }),
     updateCalcsSkillChoices: async ({ groupIndex, activeSkill, choices }) =>
       edit("update_calcs_skill_choices", { activeSkill, choices, groupIndex }),
@@ -180,5 +193,31 @@ function createSkillCommands(invoke: Invoke, edit: EditCommand): SkillCommands {
   };
 }
 
-export { createPassiveCommands, createSkillCommands, createTreeChoiceCommands, invokeDialog };
+/** The tree spec list, the spec tooltip, and the preview of one node alone. */
+function createTreeSpecCommands(
+  invoke: Invoke,
+): Pick<IpcClient, "getTreeSpecTooltip" | "listTreeSpecRows" | "previewNodeAlone"> {
+  return {
+    getTreeSpecTooltip: async (specIndex) =>
+      parseTreeSpecTooltip(
+        await invoke("get_tree_spec_tooltip", { specIndex }),
+        "get_tree_spec_tooltip",
+      ),
+    listTreeSpecRows: async () =>
+      parseTreeSpecRows(await invoke("list_tree_spec_rows"), "list_tree_spec_rows"),
+    previewNodeAlone: async (nodeId, weaponSet) =>
+      parseNodeDiffPreview(
+        await invoke("preview_node_alone", { nodeId, weaponSet }),
+        "preview_node_alone",
+      ),
+  };
+}
+
+export {
+  createPassiveCommands,
+  createSkillCommands,
+  createTreeChoiceCommands,
+  createTreeSpecCommands,
+  invokeDialog,
+};
 export type { EditCommand, Invoke };

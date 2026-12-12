@@ -163,6 +163,8 @@ pub(super) fn commit(env: &mut Env, curses: Vec<Curse>) {
     let marks = select(marks, mark_limit);
     let count = u32::try_from(curses.len()).map_or(f64::MAX, f64::from);
     env.db.state.set_multiplier("CurseOnEnemy", count);
+    let names = curses.iter().chain(&marks).map(|curse| curse.name.clone());
+    env.effect_names.curses = names.collect();
     if curses.is_empty() && marks.is_empty() {
         return;
     }

@@ -56,6 +56,14 @@ fn bleed_moving_and_enemy_physical_reduction() -> TestResult {
     assert!((moving_out.stat("BleedStacks") - stacks).abs() < 1e-9);
     assert!((moving_out.stat("BleedStackPotential") - stacks).abs() < 1e-9);
     assert!((moving_out.stat("BleedRollAverage") - stacks / (stacks + 1.0) * 100.0).abs() < 1e-9);
+    // The weapon has the source damage of its bleeding, which the bleeding deals 70% of per
+    // second: 210 / 0.7 = 300 (`calcAilmentSourceDamage`).
+    for source in ["BleedPhysicalMin", "BleedPhysicalMax"] {
+        let weapon = moving_out.stat(&format!("MainHand.{source}"));
+        assert!((weapon - 300.0).abs() < 1e-6, "{source}: {weapon}");
+        assert!(!moving_out.stats.contains_key(source), "{source}");
+    }
+    assert!((moving_out.stat("MainHand.BleedDotMulti") - 1.0).abs() < 1e-9);
 
     let pdr_out = run(
         &Spec {

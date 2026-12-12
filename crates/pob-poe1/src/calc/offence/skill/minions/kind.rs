@@ -104,6 +104,21 @@ impl<'a> MainSkill<'a> {
         skills
     }
 
+    /// The skill that the main minion of the skill uses and its level (the active effect of
+    /// `activeSkill.minion.mainSkill`). `None` when the skill summons no friendly minion.
+    pub(in crate::calc::offence) fn main_minion_skill(
+        &self,
+        env: &Env<'a>,
+    ) -> Option<(&'a SkillDef, u32)> {
+        let kind = self.minion_kind(env).filter(|kind| !kind.def.hostile)?;
+        let summon_db = self.mod_db_with_parent(env, &env.db);
+        let cfg = self.config();
+        let level = minion_level(env, self, &kind, &summon_db, &cfg);
+        let skills = Self::minion_skills(env, &kind, (&summon_db, &cfg));
+        let skill = self.chosen_minion_skill(&skills)?;
+        Some((skill, skill.level_for_minion(level)))
+    }
+
     /// The one of `skills` that the minion uses.
     pub(super) fn chosen_minion_skill(&self, skills: &[&'a SkillDef]) -> Option<&'a SkillDef> {
         let number = self.gem.and_then(|gem| gem.minion.skill).unwrap_or(1);
@@ -157,6 +172,7 @@ impl<'a> MainSkill<'a> {
                 skill_stage_count: None,
                 actor_level: Some(minion_level),
                 tags: &[],
+                source: None,
             },
             own_level_quality: (level, 0),
             supports,

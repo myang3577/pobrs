@@ -81,7 +81,7 @@ impl<'a> Minion<'a> {
 
     /// Gives the minion the buffs and the auras of the player `env`.
     pub(in crate::calc) fn apply_buffs(&mut self, env: &Env) {
-        buffs::apply_buffs(env, &mut self.env.db);
+        self.env.effect_names.buffs = buffs::apply_buffs(env, &mut self.env.db);
         buffs::apply_extra_auras(env, self.kind.id, &mut self.env.db);
         buffs::apply_main_hand_damage(env, &mut self.env.db);
     }
@@ -103,10 +103,32 @@ impl<'a> Minion<'a> {
         }
     }
 
+    /// Name of the main skill of the minion.
+    pub(in crate::calc) fn skill_name(&self) -> &str {
+        &self.skill.skill.name
+    }
+
     /// Display name of the minion and its skill.
     pub(in crate::calc) fn label(&self) -> String {
-        format!("{}: {}", self.kind.def.name, self.skill.skill.name)
+        format!("{}: {}", self.kind.def.name, self.skill_name())
     }
+}
+
+/// The skill that the main minion of `summon` uses and its level (the active effect of
+/// `activeSkill.minion.mainSkill`). `resolved` belongs to `summon`. `None` when the skill summons
+/// no known minion.
+pub(in crate::calc) fn main_minion_skill<'a>(
+    env: &Env,
+    summon: &MainSkill<'_>,
+    resolved: &ResolvedSkill,
+    data: &'a GameDataBundle,
+    constants: &Poe2Constants,
+) -> Option<(&'a SkillDef, u32)> {
+    let choice = summon.gem.map(|gem| &gem.minion);
+    let kind = minion_kind(env, summon.skill, choice, data)?;
+    let skill = minion_skill(&kind, summon.skill, &resolved.setup, choice, data)?.skill;
+    let level = base::minion_level(env, &resolved.setup, resolved.level, constants);
+    Some((skill, skill.level_for_minion(level)))
 }
 
 /// How many minions of `kind` can be active (`CalcOffence.lua:1565-1567`).

@@ -6,7 +6,7 @@ use pob_poe2::item::parse_item;
 use serde_json::{Value, json};
 
 use super::charms_and_runes::{
-    character_rune_build, energy_shield_armour, eval_character_runes, fire, plain_base, rune_data,
+    energy_shield_armour, eval_character_runes, fire, plain_base, rune_data,
 };
 
 fn rune(name: &str, slot: &str, kind: &str, unique: bool, jewellery: bool) -> Value {
@@ -209,32 +209,5 @@ fn runes_on_the_character_need_the_modifier_and_a_slot_of_their_type() -> Result
     ] {
         assert_eq!(resist(&[(slot, rune)], tattoo)?, empty, "{slot} {rune}");
     }
-    Ok(())
-}
-
-#[test]
-fn augment_limit_counts_equipped_and_character_runes_together() -> Result<(), String> {
-    let limited = |name, slot| {
-        let mut definition = rune(name, slot, "Rune", true, true);
-        definition["slots"][0]["limit"] = json!(1);
-        definition["slots"][0]["limit_id"] = json!("AncientAugment");
-        definition
-    };
-    let runes = [
-        limited("Weapon Rune", "caster"),
-        limited("Armour Rune", "armour"),
-    ];
-    let item = "Rarity: NORMAL\nWithered Wand\nSockets: S\nRune: Weapon Rune";
-    let slots = r#"<RuneSlot slotName="Helmet Rune #1" runeName="Armour Rune"/>"#;
-    let warning = "You are exceeding augment limit with: Armour Rune, Weapon Rune";
-    let hidden = character_rune_build(item, &runes, slots, "")?;
-    assert!(!hidden.warnings.iter().any(|line| line == warning));
-    let active = character_rune_build(
-        item,
-        &runes,
-        slots,
-        "Can tattoo Runes onto your body, gaining",
-    )?;
-    assert!(active.warnings.iter().any(|line| line == warning));
     Ok(())
 }

@@ -7,6 +7,7 @@ import type { CharacterCommands } from "./character";
 import type { SkillCommands } from "./gems";
 import type { TimelessCommands } from "./timeless";
 import type { TreeChoiceCommands } from "./tree";
+import type { TreeSpecCommands } from "./tree/specs";
 
 /** A modifier line of an item card, for `toggleItemModLine`. */
 interface CardLineRef {
@@ -37,6 +38,7 @@ type TopicCommands = AffixCommands &
   ItemListCommands &
   SkillCommands &
   TimelessCommands &
-  TreeChoiceCommands;
+  TreeChoiceCommands &
+  TreeSpecCommands;
 
 export type { CardLineRef, TopicCommands };
