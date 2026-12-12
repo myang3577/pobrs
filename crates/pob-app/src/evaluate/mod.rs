@@ -4,6 +4,7 @@ mod allocation;
 #[cfg(test)]
 mod allocation_tests;
 mod auto_level;
+mod calcs_compare;
 mod calcs_tab;
 mod calcs_target;
 mod display;
@@ -38,6 +39,7 @@ use serde::{Deserialize, Serialize};
 pub(crate) use allocation::count_nodes;
 pub use allocation::{AllocationCounts, WeaponSetPointCounts, allocation_counts};
 pub(crate) use auto_level::evaluate_with_auto_level;
+pub use calcs_compare::{CalcsSide, calcs_breakdown_differences};
 pub use calcs_tab::{CalcsView, CellBreakdownPart, CellBreakdownView, calcs_view};
 pub use calcs_target::CalcsSkillTarget;
 use calcs_target::targeted_doc;

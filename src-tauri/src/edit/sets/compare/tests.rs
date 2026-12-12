@@ -124,3 +124,40 @@ fn a_saved_build_shows_its_file_name() {
     assert_eq!(saved_label("Folder/Witch build.xml"), "Witch build");
     assert_eq!(saved_label("Top"), "Top");
 }
+
+#[test]
+fn the_bandit_of_a_compared_build_changes_without_the_active_build() -> TestResult {
+    let state = loaded_state()?;
+    let before = state.build_view()?;
+    state.add_compared_build(&compared_xml(), "Other")?;
+    let choices = ComparedEdit::CharacterChoices {
+        bandit: Some("Alira".to_owned()),
+        pantheon_major: None,
+        pantheon_minor: Some("Shakari".to_owned()),
+    };
+    let build = state
+        .edit_compared_build(0, choices)?
+        .build
+        .ok_or("no compared build")?;
+    assert_eq!(build.bandit.as_deref(), Some("Alira"));
+    assert_eq!(build.pantheon_minor.as_deref(), Some("Shakari"));
+    assert_eq!(state.build_view()?, before);
+    Ok(())
+}
+
+#[test]
+fn the_same_build_has_no_calcs_differences() -> TestResult {
+    let state = loaded_state()?;
+    state.add_compared_build(POE1_XML, "Same")?;
+    let target = pob_app::CalcsSkillTarget::default();
+    assert_eq!(
+        state.compare_calcs_differences(0, &target, &target)?,
+        [] as [String; 0]
+    );
+    assert!(
+        state
+            .compare_calcs_differences(1, &target, &target)
+            .is_err()
+    );
+    Ok(())
+}

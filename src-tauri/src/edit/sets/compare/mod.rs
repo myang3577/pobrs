@@ -3,8 +3,9 @@
 //! power report.
 
 use pob_app::{
-    AppError, AppState, BuildDiff, CalcsSkillTarget, ComparePowerCategories, ComparePowerReport,
-    ComparedItemPlace, LoadoutSelection, SkillChoicesUpdate, SkillGroupUpdate, import_build_input,
+    AppError, AppState, BuildDiff, CalcsSide, CalcsSkillTarget, ComparePowerCategories,
+    ComparePowerReport, ComparedItemPlace, LoadoutSelection, SkillChoicesUpdate, SkillGroupUpdate,
+    calcs_breakdown_differences, import_build_input,
 };
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -26,6 +27,7 @@ macro_rules! with_compare_commands {
             edit::sets::compare::select_compared_build,
             edit::sets::compare::edit_compared_build,
             edit::sets::compare::inspect_compared_calcs,
+            edit::sets::compare::compare_calcs_differences,
             edit::sets::compare::copy_compared_spec,
             edit::sets::compare::copy_compared_item,
             edit::sets::compare::copy_compared_config,
@@ -76,6 +78,12 @@ pub(crate) enum ComparedEdit {
     },
     /// Removes a config input of the active config set.
     RemoveConfig { name: String },
+    /// Sets the bandit and the pantheon gods. `None` keeps a choice.
+    CharacterChoices {
+        bandit: Option<String>,
+        pantheon_major: Option<String>,
+        pantheon_minor: Option<String>,
+    },
 }
 
 fn apply_edit(state: &mut AppState, edit: ComparedEdit) -> Result<(), AppError> {
@@ -104,6 +112,15 @@ fn apply_edit(state: &mut AppState, edit: ComparedEdit) -> Result<(), AppError> 
             ConfigValuePayload::Text { value } => state.set_config_text(&name, &value),
         },
         ComparedEdit::RemoveConfig { name } => state.remove_config_input(&name),
+        ComparedEdit::CharacterChoices {
+            bandit,
+            pantheon_major,
+            pantheon_minor,
+        } => state.set_character_choices(
+            bandit.as_deref(),
+            pantheon_major.as_deref(),
+            pantheon_minor.as_deref(),
+        ),
     }
 }
 
@@ -204,6 +221,36 @@ impl DesktopState {
         calcs_inspect_view(doc, bundle, target, cell)
     }
 
+    /// The cells of the Calcs rows that show the same value for the active build and the
+    /// compared build at `index` but whose modifiers or stat breakdowns differ.
+    pub(crate) fn compare_calcs_differences(
+        &self,
+        index: usize,
+        primary: &CalcsSkillTarget,
+        compared: &CalcsSkillTarget,
+    ) -> Result<Vec<String>, String> {
+        let (own, other, bundle) = {
+            let state = self.lock()?;
+            let own = state
+                .active_build()
+                .cloned()
+                .ok_or_else(|| AppError::NoActiveBuild.to_string())?;
+            let session = state.compared_build(index).map_err(|err| err.to_string())?;
+            let other = session
+                .active_build()
+                .cloned()
+                .ok_or_else(|| AppError::NoActiveBuild.to_string())?;
+            let bundle = state
+                .bundle_shared(own.game)
+                .ok_or_else(|| AppError::BundleNotLoaded(own.game).to_string())?;
+            (own, other, bundle)
+        };
+        let side = |doc, target| CalcsSide { doc, target };
+        calcs_breakdown_differences(&bundle, side(&own, primary), side(&other, compared))
+            .map(|cells| cells.into_iter().collect())
+            .map_err(|err| err.to_string())
+    }
+
     /// Calculates the compare power report outside the state lock.
     pub(crate) fn compare_power_report(
         &self,
@@ -294,6 +341,19 @@ pub(crate) async fn inspect_compared_calcs(
 ) -> Result<CalcsInspectView, String> {
     run_blocking(state, move |desktop| {
         desktop.inspect_compared_calcs(index, &target, cell.as_deref())
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn compare_calcs_differences(
+    index: usize,
+    primary: CalcsSkillTarget,
+    compared: CalcsSkillTarget,
+    state: State<'_, DesktopState>,
+) -> Result<Vec<String>, String> {
+    run_blocking(state, move |desktop| {
+        desktop.compare_calcs_differences(index, &primary, &compared)
     })
     .await
 }

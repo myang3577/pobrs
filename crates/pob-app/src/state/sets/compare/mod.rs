@@ -185,6 +185,8 @@ impl AppState {
 }
 
 #[cfg(test)]
+mod calcs_tests;
+#[cfg(test)]
 mod copy_tests;
 #[cfg(test)]
 mod power_config_tests;
