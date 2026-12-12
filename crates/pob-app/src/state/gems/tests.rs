@@ -128,28 +128,29 @@ fn legacy_gems_are_in_the_gem_list_and_hidden_gems_are_not() -> Result<(), Failu
     Ok(())
 }
 
-/// `GemSelectControl:FilterSupport` (`PoE` 2) reads `isLineage` of the granted skill, not the
-/// `lineage` gem tag: Bhatair's Vengeance and Zarokh's Revolt have no such tag.
+/// `GemSelectControl:FilterSupport` (`PoE` 2) reads `isLineage` of the granted skill, which the
+/// gem exports, not the `lineage` gem tag: Bhatair's Vengeance and Zarokh's Revolt have no such
+/// tag.
 #[test]
 fn a_poe2_support_is_lineage_when_its_granted_skill_is() -> Result<(), Failure> {
     let supports = [
         (
             "Bhatair's Vengeance",
             "SupportBhatairsVengeancePlayer",
-            "lineage",
+            true,
         ),
-        ("Zarokh's Revolt", "SupportZarokhsRevoltPlayer", "lineage"),
-        ("Martial Tempo", "SupportMartialTempoPlayer", "normal"),
+        ("Zarokh's Revolt", "SupportZarokhsRevoltPlayer", true),
+        ("Martial Tempo", "SupportMartialTempoPlayer", false),
     ];
     let mut skills = Vec::new();
     let mut gems = Vec::new();
     for (name, id, lineage) in supports {
         let mut skill = edits_tests::support_skill(id, "Attack");
         skill["name"] = json!(name);
-        skill["lineage"] = json!(lineage);
         skills.push(skill);
         let mut gem = edits_tests::active_gem(name, id);
         gem["is_support"] = json!(true);
+        gem["is_lineage"] = json!(lineage);
         gem["tags"] = json!(["support", "attack"]);
         gems.push(gem);
     }

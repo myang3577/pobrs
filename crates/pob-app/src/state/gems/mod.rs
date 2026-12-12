@@ -40,7 +40,7 @@ pub use tooltip::{
 
 use pob_core::Game;
 use pob_core::build_xml::{GemSpec, SkillGroup};
-use pob_data_gen::game_data::{GameDataBundle, GemDef, GemListing, SkillDef, SkillLineage};
+use pob_data_gen::game_data::{GameDataBundle, GemDef, GemListing, SkillDef};
 use serde::{Deserialize, Serialize};
 
 use super::AppState;
@@ -170,7 +170,7 @@ impl GemOption {
             is_legacy && skill.is_some_and(|skill| skill.plus_version_of.is_some());
         let is_exceptional = match data.game {
             Game::Poe1 => has_tag("exceptional") || is_legacy_awakened,
-            Game::Poe2 => skill.is_some_and(|skill| skill.lineage == SkillLineage::Lineage),
+            Game::Poe2 => def.is_lineage,
         };
         (def.listing != GemListing::Hidden).then(|| Self {
             name: def.name.clone(),

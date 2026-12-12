@@ -189,17 +189,6 @@ pub enum SideBar {
     Hide,
 }
 
-/// Upstream `isLineage` (`PoE 2`): whether a skill is the skill of a lineage gem.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SkillLineage {
-    /// Not a lineage skill.
-    #[default]
-    Normal,
-    /// The skill of a lineage gem.
-    Lineage,
-}
-
 /// A granted effect: an active skill or a support.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SkillDef {
@@ -262,8 +251,6 @@ pub struct SkillDef {
     pub ignore_minion_types: bool,
     /// Upstream `cannotBeSupported` (`PoE 1`): true when no support can support the skill.
     pub cannot_be_supported: bool,
-    /// Upstream `isLineage` (`PoE 2`): whether the skill is the skill of a lineage gem.
-    pub lineage: SkillLineage,
     /// Upstream `parts` (`PoE 1` multi-part skills such as Tornado). Empty when the skill has no
     /// `parts` table.
     pub parts: Vec<SkillPartDef>,
