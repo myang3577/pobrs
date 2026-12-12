@@ -78,3 +78,4 @@ function parseComparePowerReport(value: unknown, command: string): ComparePowerR
 }
 
 export { parseComparePowerReport, parseComparedBuilds };
+export { parseTreeSpecDiff } from ".";

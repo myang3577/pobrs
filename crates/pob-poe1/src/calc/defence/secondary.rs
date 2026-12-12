@@ -18,6 +18,14 @@ struct Block {
 
 fn attack_block(env: &Env<'_>, max: f64, shield: f64) -> Block {
     let cfg = cfg();
+    if flag(env, "BlockAttackChanceIsEqualToPartyMember")
+        && let Some(chance) = env.party_member.stat("BlockChance")
+    {
+        return Block {
+            chance: chance.min(max),
+            over_cap: 0.0,
+        };
+    }
     if flag(env, "MaxBlockIfNotBlockedRecently") {
         return Block {
             chance: max,
@@ -282,10 +290,15 @@ pub(super) fn blocking(
 ) {
     let cfg = cfg();
     let cap = env.constants.misc.block_chance_cap;
-    let max = env
+    let own_max = env
         .db
         .sum(ModType::Base, &["BlockChanceMax"], &cfg)
         .min(cap);
+    let max = if flag(env, "MaximumBlockAttackChanceIsEqualToPartyMember") {
+        env.party_member.stat("BlockChanceMax").unwrap_or(own_max)
+    } else {
+        own_max
+    };
     let spell_max = if flag(env, "SpellBlockChanceMaxIsBlockChanceMax") {
         max
     } else {
@@ -367,6 +380,11 @@ pub(super) fn misc(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
         .db
         .override_val(&["MovementSpeed"], &cfg)
         .and_then(|v| v.as_number())
+        .or_else(|| {
+            env.party_member
+                .stat("MovementSpeedMod")
+                .filter(|_| flag(env, "MovementSpeedEqualHighestLinkedPlayers"))
+        })
         .unwrap_or_else(|| modifier(&env.db, &cfg, &["MovementSpeed"]));
     if flag(env, "MovementSpeedCannotBeBelowBase") {
         movement = movement.max(1.0);

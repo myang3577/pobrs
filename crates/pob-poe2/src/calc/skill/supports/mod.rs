@@ -7,7 +7,7 @@ mod tests;
 use std::collections::BTreeSet;
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
-use pob_core::mod_db::{Mod, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType};
 use pob_data_gen::constants::{Poe2Constants, StatModTemplate};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef};
 use serde_json::Value;
@@ -18,6 +18,7 @@ use super::{
     MinionUse, SkillSetup, active_skill_set, gem_def, gem_skill, group_active_skills,
     instance_stats,
 };
+use crate::mod_parser::with_gem_types;
 
 /// Evaluates a skill type postfix expression (`calcLib.doesTypeExpressionMatch`).
 fn does_type_expression_match(
@@ -224,7 +225,7 @@ fn gem_matches_template(
 
 fn collect_support_bonuses(
     support: &SkillDef,
-    spec: &GemSpec,
+    (level, quality): (u32, u32),
     active_gem: Option<&GemDef>,
     active_skill: &SkillDef,
     constants: &Poe2Constants,
@@ -234,8 +235,6 @@ fn collect_support_bonuses(
     let Some(set) = support.stat_sets.first() else {
         return (0.0, 0.0);
     };
-    let level = gem_level(support, Some(spec), 0.0);
-    let quality = spec.quality.unwrap_or(0);
     let stats = instance_stats(
         support,
         set,
@@ -280,7 +279,7 @@ pub(super) fn support_gem_bonuses(
     linked: &[(&SkillDef, &GemSpec)],
     active_skill: &SkillDef,
     active_spec: Option<&GemSpec>,
-    data: &GameDataBundle,
+    (data, level_db): (&GameDataBundle, &dyn ModStore),
     constants: &Poe2Constants,
     include_alt_quality: bool,
     base_eff: f64,
@@ -295,9 +294,10 @@ pub(super) fn support_gem_bonuses(
     let mut level_bonus = 0.0;
     let mut quality_bonus = 0.0;
     for (support, spec) in linked {
+        let level = support_level(support, spec, data, level_db);
         let (dl, dq) = collect_support_bonuses(
             support,
-            spec,
+            (level, spec.quality.unwrap_or(0)),
             active_gem,
             active_skill,
             constants,
@@ -313,6 +313,20 @@ pub(super) fn support_gem_bonuses(
 /// Level of a gem instance with its corruption level, with a floor of 1 (`CalcSetup.lua:2297`).
 pub(in crate::calc) fn instance_level(gem: &GemSpec) -> i32 {
     (gem.level.unwrap_or(1).cast_signed() + gem.corrupt_level).max(1)
+}
+
+/// Level of a support effect: the gem level modifiers of the player apply when they match the gem
+/// that grants the support (`CalcSetup.lua:647`), such as the Blasphemy support of the Blasphemy
+/// gem with `+3 to Level of all Blasphemy Skills`.
+pub(in crate::calc) fn support_level(
+    support: &SkillDef,
+    gem: &GemSpec,
+    data: &GameDataBundle,
+    level_db: &dyn ModStore,
+) -> u32 {
+    let cfg = with_gem_types(EvalConfig::default(), gem_def(data, gem));
+    let bonus = level_db.sum(ModType::Base, &["GemLevel"], &cfg);
+    gem_level(support, Some(gem), bonus)
 }
 
 /// Level of a gem instance with `bonus` levels, kept inside the levels that the skill defines.
@@ -387,7 +401,9 @@ pub(super) fn add_corruption_mods(gem: &GemSpec, setup: &mut SkillSetup) {
 
 /// Returns a copy of `doc` where every gem has `bonus` more quality, for the
 /// `+#% to Quality of all Skills` modifiers (`GemProperty` with `keyword="all"`,
-/// `ModCache.lua:252`). Quality does not go below zero. `None` when the bonus is zero.
+/// `ModCache.lua:252`). Quality does not go below zero. `None` when the bonus is zero. A skill
+/// without a gem, such as Thorns, keeps its quality: upstream applies the modifiers only to an
+/// instance with gem data (`CalcSetup.lua:2359-2361`).
 ///
 /// `ModCache` has `keyword="all"` only for +2, +4, +5, +7, +8 and +10. Other values parse with
 /// `keyword="grants_active_skill"` (`ModParser.lua:3535`), which matches the same gems, so one
@@ -395,6 +411,7 @@ pub(super) fn add_corruption_mods(gem: &GemSpec, setup: &mut SkillSetup) {
 /// tree-granted gems too; neither has a visible effect on `PoE` 2 supports.
 pub(in crate::calc) fn with_global_quality(
     doc: &BuildDocument,
+    data: &GameDataBundle,
     bonus: f64,
 ) -> Option<BuildDocument> {
     // Quality is a whole number of percent.
@@ -408,7 +425,8 @@ pub(in crate::calc) fn with_global_quality(
     }
     let mut boosted = doc.clone();
     for set in &mut boosted.skill_sets {
-        for gem in set.groups.iter_mut().flat_map(|group| &mut group.gems) {
+        let gems = set.groups.iter_mut().flat_map(|group| &mut group.gems);
+        for gem in gems.filter(|gem| gem_def(data, gem).is_some()) {
             let quality = (i64::from(gem.quality.unwrap_or(0)) + bonus).max(0);
             gem.quality = Some(u32::try_from(quality).unwrap_or(u32::MAX));
         }

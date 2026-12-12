@@ -94,9 +94,13 @@ fn measure_search(
         filters: vec![TimelessModFilter {
             mod_id: entry.id,
             weight: 1.0,
+            second_weight: 1.0,
             min_count: 1,
         }],
         allocated_only: false,
+        node_distance: 0,
+        protected_nodes: Vec::new(),
+        fallback_filters: Vec::new(),
     };
     let mut matches = 0;
     let mut run = || {

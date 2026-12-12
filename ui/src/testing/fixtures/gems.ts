@@ -4,6 +4,7 @@
 /* oxlint-disable unicorn/no-null */
 
 import type { GemView } from "../../backend/types";
+import type { GroupGemStates } from "../../backend/types/gems";
 
 /** An enabled active gem at level 20. */
 function plainGem(nameSpec: string): GemView {
@@ -24,4 +25,10 @@ function plainGem(nameSpec: string): GemView {
   };
 }
 
-export { plainGem };
+/** Loads no gem states, for a group tooltip that a test does not show. */
+async function noGemStates(): Promise<GroupGemStates> {
+  await Promise.resolve();
+  return { active_skills: [], gems: [] };
+}
+
+export { noGemStates, plainGem };

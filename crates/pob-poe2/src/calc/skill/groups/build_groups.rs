@@ -3,34 +3,63 @@
 use pob_core::CalcMode;
 use pob_core::build_xml::BuildDocument;
 
-use super::{with_item_groups, with_tree_groups};
+use super::tree::tree_skills;
+use super::{GrantedGroups, active_set_index};
 use crate::calc::Poe2GameData;
-use crate::calc::setup::{passives_have_flag, weapon_sets};
+use crate::calc::setup::{Env, passives_have_flag, weapon_sets};
 use crate::calc::skill::active_skill_set;
 
 /// Returns `doc` with the socket groups that the calculation uses: one group for each skill that
-/// a passive, an item, or the default attack of a weapon grants, in this order, without the groups
-/// whose skill nothing grants any more. Upstream keeps these changes in the build
-/// (`CalcSetup.lua:1890-2152`). `None` when no group changes.
+/// a passive, an item, or the default attack of a weapon grants, in this order, then the group of
+/// the explosions of killed enemies and the Thorns group, without the groups whose skill nothing
+/// grants any more. Upstream keeps these changes in the build (`CalcSetup.lua:1890-2152`). `None`
+/// when no group changes.
 #[must_use]
 pub fn with_granted_groups(doc: &BuildDocument, game: &Poe2GameData<'_>) -> Option<BuildDocument> {
     let clamped = with_main_group_in_list(doc);
     let doc = clamped.as_ref().unwrap_or(doc);
     let (_, env) = weapon_sets::resolve(doc, *game, CalcMode::Effective);
-    let with_tree = with_tree_groups(doc, &env, game.tree, game.data);
-    let doc = with_tree.as_ref().unwrap_or(doc);
-    let with_items = with_item_groups(doc, game.data, |name| passives_have_flag(doc, *game, name))
-        .map(|granted| granted.doc);
-    let doc = with_items.as_ref().unwrap_or(doc);
-    with_main_group_in_list(doc)
-        .or(with_items)
-        .or(with_tree)
-        .or(clamped)
+    with_granted_groups_of(doc, &env, game).or(clamped)
+}
+
+/// [`with_granted_groups`] of a build whose main group number is in the list, with `env`, the
+/// environment of its weapon set. The groups do not depend on the calculation mode of `env`.
+///
+/// Upstream calculates the build again before it shows the result. That pass replaces the groups
+/// whose slot the first pass cleared.
+pub(in crate::calc) fn with_granted_groups_of(
+    doc: &BuildDocument,
+    env: &Env<'_>,
+    game: &Poe2GameData<'_>,
+) -> Option<BuildDocument> {
+    let first = granted_groups_pass(doc, env, game)?;
+    let second = granted_groups_pass(&first, env, game);
+    let doc = second.as_ref().unwrap_or(&first);
+    with_main_group_in_list(doc).or(second).or(Some(first))
+}
+
+/// One calculation of upstream: it gives the granted skills their groups, then removes the
+/// granted groups that no skill has (`CalcSetup.lua:2132-2152`).
+fn granted_groups_pass(
+    doc: &BuildDocument,
+    env: &Env<'_>,
+    game: &Poe2GameData<'_>,
+) -> Option<BuildDocument> {
+    let set_index = active_set_index(doc)?;
+    let original = &doc.skill_sets[set_index].groups;
+    let mut list = GrantedGroups::new(doc, set_index);
+    list.grant_tree_skills(&tree_skills(env, game.tree, game.data));
+    let has_flag = |name: &str| passives_have_flag(doc, *game, name);
+    list.grant_item_skills(doc, original, game.data, &has_flag);
+    list.grant_explosions(env, game.data);
+    list.grant_thorns(&env.db, game.data, game.constants);
+    list.remove_unmarked(|group| group.source.is_some());
+    list.into_doc(doc, set_index)
 }
 
 /// `doc` with a main group number that is at most the number of groups, as upstream keeps it
 /// (`CalcSetup.lua:1083-1086`). `None` when the number is in the list.
-fn with_main_group_in_list(doc: &BuildDocument) -> Option<BuildDocument> {
+pub(in crate::calc) fn with_main_group_in_list(doc: &BuildDocument) -> Option<BuildDocument> {
     let count = active_skill_set(doc).map_or(0, |set| set.groups.len());
     let last = u32::try_from(count.max(1)).unwrap_or(u32::MAX);
     (doc.meta.main_socket_group > last).then(|| {
@@ -38,4 +67,55 @@ fn with_main_group_in_list(doc: &BuildDocument) -> Option<BuildDocument> {
         doc.meta.main_socket_group = last;
         doc
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::build_xml::BuildDocument;
+    use serde_json::json;
+
+    use super::with_granted_groups;
+    use crate::calc::Poe2GameData;
+    use crate::calc::skill::groups::tests::skill_entry;
+    use crate::calc::tests::{constants, game_data, ranger_tree};
+
+    #[test]
+    fn the_number_of_a_removed_last_main_group_counts_the_thorns_group() -> Result<(), String> {
+        let skills = [
+            skill_entry("Shot", "Shot", 1),
+            skill_entry("ThornsPlayer", "Thorns", 1),
+        ];
+        let data = game_data(
+            &json!({ "game": "poe2", "upstream_commit": "t", "skills": skills }).to_string(),
+        )?;
+        let tree = ranger_tree(&[])?;
+        let constants = constants()?;
+        let game = Poe2GameData {
+            tree: &tree,
+            data: &data,
+            constants: &constants,
+        };
+        let shot = r#"<Gem nameSpec="Shot" skillId="Shot" level="1" enabled="true"/>"#;
+        let xml = format!(
+            r#"<PathOfBuilding2><Build level="1" className="Ranger" mainSocketGroup="2"/>
+            <Tree activeSpec="1"><Spec classId="2" nodes=""/></Tree>
+            <Skills><Skill enabled="true">{shot}</Skill>
+            <Skill enabled="true" slot="Weapon 1" source="Item:9:Withered Wand">{shot}</Skill></Skills>
+            <Config activeConfigSet="1"><ConfigSet id="1">
+            <Input name="customMods" string="5 to 10 Physical Thorns damage"/></ConfigSet></Config>
+            </PathOfBuilding2>"#
+        );
+        let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
+        // The stale main group goes and keeps its number. Upstream limits the number after it
+        // adds the Thorns group (`CalcSetup.lua:2149`, `:2159`), so it selects the Thorns group.
+        let synced = with_granted_groups(&doc, &game).ok_or("no group changes")?;
+        let sources: Vec<_> = synced.skill_sets[0]
+            .groups
+            .iter()
+            .map(|group| group.source.as_deref())
+            .collect();
+        assert_eq!(sources, [None, Some("Thorns")]);
+        assert_eq!(synced.meta.main_socket_group, 2);
+        Ok(())
+    }
 }

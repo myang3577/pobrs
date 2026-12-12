@@ -7,9 +7,10 @@ use super::NO_BOSS;
 use crate::common::builders::num;
 use crate::common::{eval_build_with_gems, fire_spell, skill_def};
 
-fn support(id: &str) -> Value {
+fn support(id: &str, color: &str) -> Value {
     let mut skill = skill_def(id, None, &[], &[], &json!([]));
     skill["is_support"] = json!(true);
+    skill["color"] = json!(color);
     skill
 }
 
@@ -21,13 +22,15 @@ fn support_gem(id: &str, [str_req, dex_req, int_req]: [u32; 3]) -> Value {
     })
 }
 
-/// Calculates a fire spell with one red and two green support gems.
+/// Calculates a fire spell with one red and two green support gems, one of which supports attacks.
 fn eval(mods: &str) -> Result<CalcOutput, String> {
+    let mut attack_support = support("Lime", "green");
+    attack_support["require_skill_types"] = json!(["Attack"]);
     let skills = json!([
         fire_spell("Bolt", 100.0, 100.0),
-        support("Red"),
-        support("Green"),
-        support("Lime")
+        support("Red", "red"),
+        support("Green", "green"),
+        attack_support
     ]);
     let gems = json!([
         support_gem("Red", [100, 0, 0]),

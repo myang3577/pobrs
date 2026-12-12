@@ -6,7 +6,7 @@ import type {
 import type { JewelItemView, NodeDiffPreview, TreeNodeView } from "../../../backend/types";
 import type { Point, Size } from "../../tree-geometry";
 import type { ComparedJewels } from "./compared-jewel";
-import type { NodePowerDetail } from "./PowerDetails";
+import type { NodePowerDetail } from "../power/PowerDetails";
 
 interface TooltipHover {
   readonly node: TreeNodeView;

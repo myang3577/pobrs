@@ -1,0 +1,351 @@
+//! Tauri commands of the Compare tab of upstream `CompareTab.lua`: the compared builds, their
+//! sets, main skill, Calcs choices, and config, the copies to the active build, and the compare
+//! power report.
+
+use pob_app::{
+    AppError, AppState, BuildDiff, CalcsSkillTarget, ComparePowerCategories, ComparePowerReport,
+    ComparedItemPlace, LoadoutSelection, SkillChoicesUpdate, SkillGroupUpdate, import_build_input,
+};
+use serde::{Deserialize, Serialize};
+use tauri::State;
+
+use crate::build_view::breakdown::{CalcsInspectView, calcs_inspect_view};
+use crate::edit::config::ConfigValuePayload;
+use crate::persist::saved_builds::evaluated_view;
+use crate::{BuildView, DesktopState, run_blocking};
+
+/// Makes the handler of the given commands and of the commands of the Compare tab.
+macro_rules! with_compare_commands {
+    ($($command:tt)*) => {
+        edit::tree_specs::with_tree_spec_commands![
+            $($command)*
+            edit::sets::compare::get_compare_view,
+            edit::sets::compare::add_compared_build,
+            edit::sets::compare::add_compared_saved_build,
+            edit::sets::compare::remove_compared_build,
+            edit::sets::compare::select_compared_build,
+            edit::sets::compare::edit_compared_build,
+            edit::sets::compare::inspect_compared_calcs,
+            edit::sets::compare::copy_compared_spec,
+            edit::sets::compare::copy_compared_item,
+            edit::sets::compare::copy_compared_config,
+            edit::sets::compare::compare_power_report,
+        ]
+    };
+}
+pub(crate) use with_compare_commands;
+
+/// The compared builds and the calculated view of the one that the Compare tab shows.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub(crate) struct CompareView {
+    /// Names of the compared builds, in the order of the "Compare with" list.
+    pub(crate) labels: Vec<String>,
+    /// 0-based position of the shown build. `None` when there is no compared build.
+    pub(crate) active: Option<usize>,
+    /// The shown build. `None` when there is no compared build.
+    pub(crate) build: Option<BuildView>,
+    /// What the shown build changes relative to the active build, without stats.
+    pub(crate) diff: Option<BuildDiff>,
+}
+
+/// An edit of a compared build. The same edits of the active build have their own commands.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub(crate) enum ComparedEdit {
+    /// Selects the tree spec, item set, skill set, or config set.
+    Sets { selection: LoadoutSelection },
+    /// Selects the 1-based main socket group.
+    MainSocketGroup { group: u32 },
+    /// Selects the 1-based active skill of a skill group.
+    MainActiveSkill {
+        group_index: usize,
+        active_skill: u32,
+    },
+    /// Changes the choices of the main skill.
+    MainSkill { choices: SkillChoicesUpdate },
+    /// Changes the choices of the Calcs view about a skill group.
+    CalcsSkill {
+        group_index: usize,
+        active_skill: Option<u32>,
+        choices: SkillChoicesUpdate,
+    },
+    /// Sets a config input of the active config set.
+    Config {
+        name: String,
+        value: ConfigValuePayload,
+    },
+    /// Removes a config input of the active config set.
+    RemoveConfig { name: String },
+}
+
+fn apply_edit(state: &mut AppState, edit: ComparedEdit) -> Result<(), AppError> {
+    match edit {
+        ComparedEdit::Sets { selection } => state.switch_loadout(selection).map(|_| ()),
+        ComparedEdit::MainSocketGroup { group } => state.set_main_socket_group(group),
+        ComparedEdit::MainActiveSkill {
+            group_index,
+            active_skill,
+        } => state.update_skill_group(
+            group_index,
+            SkillGroupUpdate {
+                main_active_skill: Some(active_skill),
+                ..SkillGroupUpdate::default()
+            },
+        ),
+        ComparedEdit::MainSkill { choices } => state.update_main_skill_choices(&choices),
+        ComparedEdit::CalcsSkill {
+            group_index,
+            active_skill,
+            choices,
+        } => state.update_calcs_skill_choices(group_index, active_skill, &choices),
+        ComparedEdit::Config { name, value } => match value {
+            ConfigValuePayload::Bool { value } => state.set_config_bool(name, value),
+            ConfigValuePayload::Number { value } => state.set_config_number(name, value),
+            ConfigValuePayload::Text { value } => state.set_config_text(&name, &value),
+        },
+        ComparedEdit::RemoveConfig { name } => state.remove_config_input(&name),
+    }
+}
+
+/// The name of a saved build in the "Compare with" list: its file name, as upstream shows it.
+fn saved_label(name: &str) -> &str {
+    let file = name.rsplit('/').next().unwrap_or(name);
+    file.strip_suffix(".xml").unwrap_or(file)
+}
+
+impl DesktopState {
+    /// The compared builds, with the shown build calculated outside the state lock.
+    pub(crate) fn compare_view(&self) -> Result<CompareView, String> {
+        let (list, shown) = {
+            let state = self.lock()?;
+            let list = state.compared_build_list();
+            let shown = match list.active {
+                Some(index) => {
+                    let primary = state
+                        .active_build()
+                        .cloned()
+                        .ok_or_else(|| AppError::NoActiveBuild.to_string())?;
+                    let compared = state.compared_build(index).map_err(|err| err.to_string())?;
+                    let doc = compared
+                        .active_build()
+                        .cloned()
+                        .ok_or_else(|| AppError::NoActiveBuild.to_string())?;
+                    let bundle = state
+                        .bundle_shared(doc.game)
+                        .ok_or_else(|| AppError::BundleNotLoaded(doc.game).to_string())?;
+                    Some((primary, doc, bundle))
+                }
+                None => None,
+            };
+            (list, shown)
+        };
+        let (build, diff) = match shown {
+            Some((primary, doc, bundle)) => (
+                Some(evaluated_view(&doc, &bundle)?),
+                Some(pob_core::compare::compare_builds(
+                    &primary, &doc, None, None,
+                )),
+            ),
+            None => (None, None),
+        };
+        Ok(CompareView {
+            labels: list.labels,
+            active: list.active,
+            build,
+            diff,
+        })
+    }
+
+    fn compare_change(
+        &self,
+        change: impl FnOnce(&mut AppState) -> Result<(), AppError>,
+    ) -> Result<CompareView, String> {
+        change(&mut *self.lock()?).map_err(|err| err.to_string())?;
+        self.compare_view()
+    }
+
+    pub(crate) fn add_compared_build(
+        &self,
+        input: &str,
+        label: &str,
+    ) -> Result<CompareView, String> {
+        let doc = import_build_input(input).map_err(|err| err.to_string())?;
+        self.compare_change(|state| state.add_compared_document(doc, label))
+    }
+
+    pub(crate) fn add_compared_saved_build(&self, name: &str) -> Result<CompareView, String> {
+        let xml = self.builds.load(name).map_err(|err| err.to_string())?;
+        self.add_compared_build(&xml, saved_label(name))
+    }
+
+    pub(crate) fn edit_compared_build(
+        &self,
+        index: usize,
+        edit: ComparedEdit,
+    ) -> Result<CompareView, String> {
+        self.compare_change(|state| apply_edit(state.compared_build_mut(index)?, edit))
+    }
+
+    /// Calculates the compared build at `index` with the main skill of `target`.
+    pub(crate) fn inspect_compared_calcs(
+        &self,
+        index: usize,
+        target: &CalcsSkillTarget,
+        cell: Option<&str>,
+    ) -> Result<CalcsInspectView, String> {
+        let state = self.lock()?;
+        let compared = state.compared_build(index).map_err(|err| err.to_string())?;
+        let doc = compared
+            .active_build()
+            .ok_or_else(|| AppError::NoActiveBuild.to_string())?;
+        let bundle = compared
+            .bundle(doc.game)
+            .ok_or_else(|| AppError::BundleNotLoaded(doc.game).to_string())?;
+        calcs_inspect_view(doc, bundle, target, cell)
+    }
+
+    /// Calculates the compare power report outside the state lock.
+    pub(crate) fn compare_power_report(
+        &self,
+        index: usize,
+        stat: &str,
+        categories: ComparePowerCategories,
+    ) -> Result<ComparePowerReport, String> {
+        let snapshot = self
+            .lock()?
+            .compare_power_snapshot(index)
+            .map_err(|err| err.to_string())?;
+        snapshot
+            .compute(stat, categories)
+            .map_err(|err| err.to_string())
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn get_compare_view(
+    state: State<'_, DesktopState>,
+) -> Result<CompareView, String> {
+    run_blocking(state, DesktopState::compare_view).await
+}
+
+#[tauri::command]
+pub(crate) async fn add_compared_build(
+    input: String,
+    label: String,
+    state: State<'_, DesktopState>,
+) -> Result<CompareView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.add_compared_build(&input, &label)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn add_compared_saved_build(
+    name: String,
+    state: State<'_, DesktopState>,
+) -> Result<CompareView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.add_compared_saved_build(&name)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn remove_compared_build(
+    index: usize,
+    state: State<'_, DesktopState>,
+) -> Result<CompareView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.compare_change(|session| session.remove_compared_build(index))
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn select_compared_build(
+    index: usize,
+    state: State<'_, DesktopState>,
+) -> Result<CompareView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.compare_change(|session| session.select_compared_build(index))
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn edit_compared_build(
+    index: usize,
+    edit: ComparedEdit,
+    state: State<'_, DesktopState>,
+) -> Result<CompareView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.edit_compared_build(index, edit)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn inspect_compared_calcs(
+    index: usize,
+    target: CalcsSkillTarget,
+    cell: Option<String>,
+    state: State<'_, DesktopState>,
+) -> Result<CalcsInspectView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.inspect_compared_calcs(index, &target, cell.as_deref())
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn copy_compared_spec(
+    index: usize,
+    activate: bool,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.edit(|session| session.copy_compared_spec(index, activate))
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn copy_compared_item(
+    index: usize,
+    place: ComparedItemPlace,
+    equip: bool,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.edit(|session| session.copy_compared_item(index, &place, equip))
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn copy_compared_config(
+    index: usize,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.edit(|session| session.copy_compared_config(index))
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn compare_power_report(
+    index: usize,
+    stat: String,
+    categories: ComparePowerCategories,
+    state: State<'_, DesktopState>,
+) -> Result<ComparePowerReport, String> {
+    run_blocking(state, move |desktop| {
+        desktop.compare_power_report(index, &stat, categories)
+    })
+    .await
+}
+
+#[cfg(test)]
+mod tests;

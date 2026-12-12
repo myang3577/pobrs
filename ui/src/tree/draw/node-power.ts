@@ -5,18 +5,10 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { NODE_RADIUS, isOffscreen, project } from "../tree-geometry";
-import type {
-  NodePowerEntry,
-  NodePowerResult,
-  TreeNodeKind,
-  TreeNodeView,
-} from "../../backend/types";
+import type { NodePowerResult, TreeNodeKind, TreeNodeView } from "../../backend/types";
 import type { Point, Size, ViewTransform } from "../tree-geometry";
 
 type Rgb = readonly [number, number, number];
-
-/** How the heatmap scores a candidate: its total delta, or its delta per passive point. */
-type PowerMode = "per_point" | "total";
 
 /** Ends and center of the diverging scale. Zero has its own neutral color. */
 const POWER_COLORS = {
@@ -75,28 +67,16 @@ function powerColor(delta: number, maxAbsDelta: number): string | undefined {
   return mix(NEUTRAL, NEGATIVE, strength);
 }
 
-/** The score of a candidate in `mode`. A path always costs at least one point. */
-function powerScore(entry: NodePowerEntry, mode: PowerMode): number {
-  if (mode === "per_point") {
-    return entry.delta / Math.max(1, entry.points);
-  }
-  return entry.delta;
-}
-
 /**
- * The ring color of each node with a finite score in `mode`. Other nodes have no ring. The
- * scale ends at the largest finite absolute score, so a mode switch needs no new request.
+ * The ring color of each node with a finite score. The scale ends at the largest finite absolute
+ * score.
  */
-function powerColors(
-  result: NodePowerResult | undefined,
-  mode: PowerMode,
-): ReadonlyMap<number, string> {
-  const scores = (result?.entries ?? []).map(
-    (entry) => [entry.node_id, powerScore(entry, mode)] as const,
-  );
+function powerColors(scores: ReadonlyMap<number, number>): ReadonlyMap<number, string> {
   const maxAbs = Math.max(
     0,
-    ...scores.map(([, score]) => Math.abs(score)).filter((score) => Number.isFinite(score)),
+    ...[...scores.values()]
+      .map((score) => Math.abs(score))
+      .filter((score) => Number.isFinite(score)),
   );
   const colors = new Map<number, string>();
   for (const [id, score] of scores) {
@@ -153,42 +133,55 @@ function dualPowerColor(
   return formatDualRgb(red, blue);
 }
 
-function positiveScoreMap(
-  result: NodePowerResult | undefined,
-  mode: PowerMode,
-): { readonly max: number; readonly scores: ReadonlyMap<number, number> } {
-  const scores = new Map<number, number>();
-  let max = 0;
-  for (const entry of result?.entries ?? []) {
-    const score = powerScore(entry, mode);
-    if (Number.isFinite(score) && score > 0) {
-      scores.set(entry.node_id, score);
-      if (score > max) {
-        max = score;
-      }
-    }
-  }
-  return { max, scores };
+/** The largest positive value of `scores`, or `0`. */
+function positiveMax(scores: ReadonlyMap<number, number>): number {
+  return Math.max(0, ...[...scores.values()].filter((score) => Number.isFinite(score)));
 }
 
-/** Dual Offence (red) / Defence (blue) ring colors for every candidate with a positive gain. */
+/** Dual Offence (red) / Defence (blue) ring colors for every node with a positive gain. */
 function dualPowerColors(
-  offence: NodePowerResult | undefined,
-  defence: NodePowerResult | undefined,
-  mode: PowerMode,
+  offence: ReadonlyMap<number, number>,
+  defence: ReadonlyMap<number, number>,
 ): ReadonlyMap<number, string> {
-  const off = positiveScoreMap(offence, mode);
-  const def = positiveScoreMap(defence, mode);
-  const nodeIds = new Set([...off.scores.keys(), ...def.scores.keys()]);
+  const max = { defence: positiveMax(defence), offence: positiveMax(offence) };
   const colors = new Map<number, string>();
-  const max = { defence: def.max, offence: off.max };
-  for (const id of nodeIds) {
-    const color = dualPowerColor(off.scores.get(id) ?? 0, def.scores.get(id) ?? 0, max);
+  for (const id of new Set([...offence.keys(), ...defence.keys()])) {
+    const color = dualPowerColor(
+      Math.max(0, offence.get(id) ?? 0),
+      Math.max(0, defence.get(id) ?? 0),
+      max,
+    );
     if (color !== undefined) {
       colors.set(id, color);
     }
   }
   return colors;
+}
+
+/** Keeps the largest `value` of each node: a mastery shows its best effect. */
+function keepMax(scores: Map<number, number>, id: number, value: number): void {
+  scores.set(id, Math.max(scores.get(id) ?? Number.NEGATIVE_INFINITY, value));
+}
+
+/**
+ * The heatmap ring color of each unallocated node of `result`. A single stat uses a diverging
+ * scale, and Offence/Defence blends the two channels as upstream does.
+ */
+function heatmapColors(result: NodePowerResult | undefined): ReadonlyMap<number, string> {
+  const power = new Map<number, number>();
+  const defence = new Map<number, number>();
+  for (const entry of result?.entries ?? []) {
+    if (!entry.allocated) {
+      keepMax(power, entry.node_id, entry.power);
+      if (entry.defence !== null) {
+        keepMax(defence, entry.node_id, entry.defence);
+      }
+    }
+  }
+  if (result?.request.metric.kind === "offence_defence") {
+    return dualPowerColors(power, defence);
+  }
+  return powerColors(power);
 }
 
 interface PowerDrawState {
@@ -284,8 +277,7 @@ export {
   drawPowerRings,
   dualPowerColor,
   dualPowerColors,
+  heatmapColors,
   powerColor,
   powerColors,
-  powerScore,
 };
-export type { PowerMode };

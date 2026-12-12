@@ -27,6 +27,10 @@ pub(super) struct BurstInput<'a> {
     pub average_damage: f64,
     /// Cast time of the skill, in seconds.
     pub cast_time: Option<f64>,
+    /// Whether the skill attacks with its weapons. Upstream then calculates the hands in
+    /// `output.MainHand` and `output.OffHand`, which get `Repeats` only after the burst hits
+    /// (`CalcOffence.lua:2851-2855`, `:3040`) and never the hits of seals (`:1445`).
+    pub hand_passes: bool,
 }
 
 /// `calcLib.mod`: increased and more modifiers of the stats combined.
@@ -252,6 +256,7 @@ pub(super) fn record(input: &BurstInput, out: &mut CalcOutput) {
     // (`CalcOffence.lua:1299`, `2701-2705`).
     let hits = match input.data.get("averageBurstHits") {
         Some(hits) => *hits,
+        None if input.hand_passes => 1.0,
         None if repeats > 1.0 => repeats,
         None if seals => seal_max(input.db, input.cfg),
         None => 1.0,
@@ -305,6 +310,7 @@ mod tests {
                 data: &data,
                 average_damage: 100.0,
                 cast_time: Some(0.7),
+                hand_passes: false,
             },
             &mut out,
         );
@@ -365,7 +371,7 @@ mod tests {
         db.add_list(&[Mod::number("RepeatCount", ModType::Base, 3.0)]);
         let cfg = EvalConfig::default();
         let types = BTreeSet::from(["Spell".to_owned()]);
-        let hits = |data: &BTreeMap<String, f64>| {
+        let hits = |data: &BTreeMap<String, f64>, hand_passes: bool| {
             let mut out = CalcOutput::default();
             record(
                 &BurstInput {
@@ -375,16 +381,19 @@ mod tests {
                     data,
                     average_damage: 100.0,
                     cast_time: Some(0.7),
+                    hand_passes,
                 },
                 &mut out,
             );
             out.number("AverageBurstHits")
         };
-        assert_eq!(hits(&BTreeMap::new()), Some(4.0));
-        assert_eq!(
-            hits(&BTreeMap::from([("averageBurstHits".to_owned(), 7.0)])),
-            Some(7.0)
-        );
+        let average = BTreeMap::from([("averageBurstHits".to_owned(), 7.0)]);
+        assert_eq!(hits(&BTreeMap::new(), false), Some(4.0));
+        assert_eq!(hits(&average, false), Some(7.0));
+        // The hands of a weapon attack get neither the repeats nor the seals, as the Living
+        // Lightning minion of upstream shows (`AverageBurstHits` 1 with 3 repeats).
+        assert_eq!(hits(&BTreeMap::new(), true), Some(1.0));
+        assert_eq!(hits(&average, true), Some(7.0));
     }
 
     #[test]

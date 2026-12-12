@@ -83,7 +83,7 @@ fn every_edit_kind_is_undoable() -> TestResult {
     let mut state = state_with(BUILD)?;
     let original = doc(&state)?.clone();
     state.add_skill_group(Some("Main".to_owned()), None)?;
-    state.add_gem(0, &GemPick::named("Fireball"), 20, 0)?;
+    state.add_gem(0, &GemPick::named("Fireball"), Some(20), Some(0))?;
     state.toggle_gem(0, 0)?;
     state.remove_gem(0, 0)?;
     state.toggle_skill_group(0)?;
@@ -177,20 +177,20 @@ fn mastery_and_cluster_bundle() -> Result<GameBundle, Box<dyn std::error::Error>
             "103": ["+20 to Dexterity"]
         },
         "nodes": [
-            {"mastery_effect_ids": [], "free_allocate": false, "id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
+            {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
              "out_edges": [2, 3], "in_edges": [], "stats": [], "grant_passive_points": 0},
-            {"mastery_effect_ids": [], "free_allocate": false, "id": 2, "name": "Notable", "kind": "notable", "ascendancy_name": null,
+            {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 2, "name": "Notable", "kind": "notable", "ascendancy_name": null,
              "out_edges": [4, 6], "in_edges": [1], "stats": [], "grant_passive_points": 0},
-            {"mastery_effect_ids": [], "free_allocate": false, "id": 3, "name": "AscStart", "kind": "ascendancy_start", "ascendancy_name": "Juggernaut",
+            {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 3, "name": "AscStart", "kind": "ascendancy_start", "ascendancy_name": "Juggernaut",
              "out_edges": [5], "in_edges": [1], "stats": [], "grant_passive_points": 0},
             {"id": 4, "name": "Life Mastery", "kind": "mastery", "ascendancy_name": null,
              "out_edges": [], "in_edges": [2], "stats": [], "grant_passive_points": 0,
-             "mastery_effect_ids": [101, 102], "free_allocate": false},
-            {"mastery_effect_ids": [], "free_allocate": false, "id": 5, "name": "Unbreakable", "kind": "notable", "ascendancy_name": "Juggernaut",
+             "mastery_effect_ids": [101, 102], "unlock_nodes": [], "free_allocate": false},
+            {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 5, "name": "Unbreakable", "kind": "notable", "ascendancy_name": "Juggernaut",
              "out_edges": [], "in_edges": [3], "stats": [], "grant_passive_points": 0},
             {"id": 6, "name": "Life Mastery 2", "kind": "mastery", "ascendancy_name": null,
              "out_edges": [], "in_edges": [2], "stats": [], "grant_passive_points": 0,
-             "mastery_effect_ids": [101, 102, 103], "free_allocate": false}
+             "mastery_effect_ids": [101, 102, 103], "unlock_nodes": [], "free_allocate": false}
         ]
     });
     tree_bundle(tree)
@@ -369,8 +369,13 @@ fn remove_gem_validates_indexes_and_supports_undo_redo() -> TestResult {
 
     let mut state = state_with(BUILD)?;
     state.add_skill_group(Some("Main".to_owned()), None)?;
-    state.add_gem(0, &GemPick::named("Cleave"), 20, 0)?;
-    state.add_gem(0, &GemPick::named("Melee Physical Damage"), 20, 20)?;
+    state.add_gem(0, &GemPick::named("Cleave"), Some(20), Some(0))?;
+    state.add_gem(
+        0,
+        &GemPick::named("Melee Physical Damage"),
+        Some(20),
+        Some(20),
+    )?;
 
     state.remove_gem(0, 0)?;
     let gems = &doc(&state)?.skill_sets[0].groups[0].gems;

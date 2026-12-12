@@ -66,9 +66,15 @@ pub(in crate::calc) fn apply(env: &mut Env<'_>) {
     for entry in found {
         if let Some(at) = applied.iter().position(|m| *m == entry.source_mod) {
             applied.swap_remove(at);
-        } else if let Some((m, _, _)) = decode_aura_entry(&entry.value)
-            && let Some(m) = resolve_player_tags(m, &env.db)
-        {
+        } else if let Some((mut m, _, _)) = decode_aura_entry(&entry.value) {
+            // The modifier keeps the source of its list entry, as upstream.
+            m.source = m
+                .source
+                .filter(|s| !s.is_empty())
+                .or_else(|| entry.source_mod.source.clone());
+            let Some(m) = resolve_player_tags(m, &env.db) else {
+                continue;
+            };
             env.enemy_db.add_mod(m);
             env.applied_enemy_modifiers.push(entry.source_mod);
         }

@@ -5,7 +5,7 @@ use serde_json::json;
 use super::super::tests::{TestResult, test_bundle, test_class, test_node};
 use super::PassiveAttribute;
 use crate::evaluate::active_spec;
-use crate::{AppError, AppState, PowerStat};
+use crate::{AppError, AppState, NodePowerRequest, PowerMetric};
 
 const NO_CHOICES: [AttributeOverride; 0] = [];
 const ANY: &[&str] = &["+5 to any Attribute"];
@@ -159,10 +159,19 @@ fn previews_and_node_power_use_the_path_attribute() -> TestResult {
     };
     assert_eq!(changes(&state)?, ["Str"]);
     // Strength gives life, so the path to the notable is worth more with it.
-    let strength = state.compute_node_power(PowerStat::Life, 0)?;
+    let request = NodePowerRequest {
+        metric: PowerMetric::Stat("Life".to_owned()),
+        max_depth: None,
+        weapon_set: 0,
+    };
+    let notable = |state: &mut AppState| -> Result<f64, AppError> {
+        let result = state.compute_node_power(&request)?;
+        let entry = result.entries.iter().find(|entry| entry.node_id == 4);
+        Ok(entry.map_or(f64::NAN, |entry| entry.per_point))
+    };
+    let strength = notable(&mut state)?;
     state.set_path_attribute(PassiveAttribute::Dexterity);
     assert_eq!(changes(&state)?, ["Dex"]);
-    let dexterity = state.compute_node_power(PowerStat::Life, 0)?;
-    assert!(strength.entries[0].delta > dexterity.entries[0].delta);
+    assert!(strength > notable(&mut state)?);
     Ok(())
 }

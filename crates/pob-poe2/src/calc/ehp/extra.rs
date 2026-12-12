@@ -133,7 +133,6 @@ fn flasks_charms_and_loot(env: &Env, out: &mut CalcOutput) {
     out.set("CharmEffect", inc_on_player(env, "CharmEffect"));
     out.set("CharmLimit", charm_limit);
     out.set("EmptyCharms", empty_charms);
-
     let norm_qty = inc(env, "LootQuantityNormalEnemies");
     out.set(
         "LootQuantityNormalEnemies",

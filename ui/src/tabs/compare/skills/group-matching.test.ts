@@ -3,6 +3,7 @@
 
 import type { GemView, SkillGroupView } from "../../../backend/types";
 import { describe, expect, it } from "vitest";
+import { demoSkillGroups } from "../../../backend/mock-build/skill-groups";
 import { groupPairs } from "./group-matching";
 
 function gem(name: string, level = 20): GemView {
@@ -24,28 +25,13 @@ function gem(name: string, level = 20): GemView {
   };
 }
 
+/** The first demo group with other gems. */
 function group(names: readonly string[], imbued: string | null = null): SkillGroupView {
-  return {
-    active_skill_gems: [],
-    active_skill_part_counts: [],
-    active_skills: [],
-    enabled: true,
-    gems: names.map((name) => gem(name)),
-    granted_by: null,
-    group_count: null,
-    imbued_support: imbued,
-    include_in_full_dps: false,
-    is_persistent_buff: false,
-    label: null,
-    main_active_skill: 1,
-    main_active_skill_calcs: 1,
-    slot: null,
-    source: null,
-    spirit_reservation_active: null,
-    spirit_reserved_flat: null,
-    spirit_reserved_percent: null,
-    weapon_sets: null,
-  };
+  const [demo] = demoSkillGroups("poe1", false);
+  if (demo === undefined) {
+    throw new Error("the demo build has no skill group");
+  }
+  return { ...demo, gems: names.map((name) => gem(name)), imbued_support: imbued };
 }
 
 function shown(entries: ReturnType<typeof groupPairs>[number]["primaryGems"]): string[] {

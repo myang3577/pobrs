@@ -17,7 +17,8 @@ use super::power_rows::{
 use crate::evaluate::{active_spec, available_workers, evaluate_parallel};
 use crate::state::edit::{active_skill_set_mut, active_skill_set_ref, active_spec_mut};
 use crate::state::gems::main_group_index;
-use crate::state::items::{active_item_set_ref, assign_item_slot, next_item_id, power};
+use crate::state::items::{active_item_set_ref, assign_item_slot, next_item_id};
+use crate::state::passive::stat_value;
 use crate::{AppError, AppState, GameBundle, evaluate_build};
 
 /// Node IDs from this value up are cluster jewel nodes.
@@ -400,7 +401,7 @@ impl ComparePowerSnapshot {
         if categories.config {
             self.config_changes(&mut changes);
         }
-        let before = power(&base, stat);
+        let before = stat_value(&base, stat);
         let indexed: Vec<(usize, &Change)> = changes.iter().enumerate().collect();
         let mut rows = evaluate_parallel(
             &indexed,
@@ -425,7 +426,7 @@ impl ComparePowerSnapshot {
             edit(&mut doc)?;
             evaluate_build(&doc, &self.bundle)
                 .ok()
-                .map(|output| power(&output, stat) - before)
+                .map(|output| stat_value(&output, stat) - before)
         };
         match &change.kind {
             ChangeKind::Node(id) => after(&|doc| {

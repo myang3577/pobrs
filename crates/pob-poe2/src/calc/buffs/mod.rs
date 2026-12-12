@@ -2,9 +2,12 @@
 
 mod curses;
 pub(super) mod effect_lists;
+mod export;
 mod extra_auras;
 mod modifier_scaling;
+mod party;
 mod purple_flames;
+mod self_curses;
 mod wither;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -16,9 +19,13 @@ use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
 use crate::mod_parser::with_gem_types;
 
+use export::ExportedSkill;
+pub(in crate::calc) use export::{SkillExports, finish as finish_party_exports};
 pub(super) use extra_auras::{apply_extra_auras, apply_extra_auras_to_totems};
 pub(in crate::calc) use modifier_scaling::{merge_mod, scale_in, scale_one};
+pub(super) use party::{add_enemy_mods as add_party_enemy_mods, apply_party_extra_auras};
 pub(in crate::calc) use purple_flames::chaos_gain_per_flame;
+pub(super) use self_curses::apply_self_curses;
 
 use self::curses::{Curse, CurseSource};
 use super::config;
@@ -48,6 +55,10 @@ struct BuffCollector {
     minion_buffs: Vec<MinionBuff>,
     /// Highest effect of one Withered stack. 0 when no skill inflicts Withered.
     wither_effect: f64,
+    /// Buffs of the party members.
+    party: party::PartyEffects,
+    /// The buffs that the skills export, with "Export Support" on.
+    exports: Option<SkillExports>,
 }
 
 /// Applies `Buff` and `Aura` `GlobalEffect` modifiers from enabled skill groups to `env.db`.
@@ -57,7 +68,11 @@ pub(super) fn apply_buffs(
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) {
-    let mut collector = BuffCollector::default();
+    let mut collector = BuffCollector {
+        party: party::party_effects(&doc.party),
+        exports: doc.export_party().then(SkillExports::default),
+        ..BuffCollector::default()
+    };
     visit_skills(env, doc, data, &mut |skill_env, group, main| {
         let envs = BuffEnvs {
             apply: env,
@@ -81,6 +96,8 @@ pub(super) fn apply_buffs(
             totems.push(format!("Totem {name}"));
         }
     }
+    collector.apply_party(env);
+    env.party_minion_buffs = party::minion_buffs(env, &collector.party);
     env.effect_names.buffs = collector.by_name.keys().cloned().chain(totems).collect();
     env.effect_names.debuffs = collector
         .debuffs
@@ -90,14 +107,18 @@ pub(super) fn apply_buffs(
     commit_buffs(env, collector);
 }
 
-/// Visits the active skills of the enabled groups, each with the environment of its weapon set.
+/// Visits the active skills of the main group and the enabled groups, each with its weapon set.
 pub(super) fn visit_skills(
     env: &Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
     visit: &mut dyn FnMut(&Env, &SkillGroup, &MainSkill<'_>),
 ) {
-    for group in skill::enabled_groups(doc) {
+    let selected = skill::main_group_index(doc);
+    for (index, (group, _)) in skill::groups_with_activity(doc).enumerate() {
+        if !group.enabled && selected != Some(index) {
+            continue;
+        }
         let env = env.of_group(doc, group);
         for main in skill::group_active_skills(group, data) {
             visit(env, group, &main);
@@ -167,6 +188,7 @@ fn build_skill(
             include_alt_quality: env.gemling_quality(),
             minion: None,
             granted_by_support: main.granted_by_support,
+            level_db: &env.db,
         },
     );
     setup.apply_scalars(&env.db);
@@ -203,7 +225,7 @@ fn collect_skill(
     constants: &Poe2Constants,
     collector: &mut BuffCollector,
 ) {
-    let (mut setup, _) = build_skill(envs.skill, main, data, constants, true);
+    let (mut setup, bonus) = build_skill(envs.skill, main, data, constants, true);
     let effect = main.skill;
     let env = envs.apply;
     if env.mode.buffs() {
@@ -238,6 +260,16 @@ fn collect_skill(
         collector.wither_effect = collector.wither_effect.max(wither);
     }
     let flames = purple_flames::buff(effect, &setup.types, &skill_db, &cfg);
+    if let Some(exports) = &mut collector.exports {
+        let level = skill::gem_level(effect, main.gem, bonus + setup.support_level_bonus);
+        let skill = ExportedSkill {
+            skill_db: &skill_db,
+            cfg: &cfg,
+            setup: &setup,
+            level_def: skill::level_def(effect, level),
+        };
+        exports.add_skill(env, &skill, &setup.global_mods, flames.as_ref());
+    }
     setup.global_mods.extend(flames);
     if setup.global_mods.is_empty() {
         return;
@@ -371,6 +403,9 @@ fn apply_global_mod(
                 return;
             }
             let mult = buff_multiplier(env, skill_db, cfg, &gm);
+            if gm.effect_type == "Aura" && ally_aura_wins(env, collector, &gm.effect_name, mult) {
+                return;
+            }
             let scaled = scale_one(env, gm.modifier, mult);
             let entry = collector.by_name.entry(gm.effect_name.clone()).or_default();
             merge_mod(entry, scaled);
@@ -382,6 +417,17 @@ fn apply_global_mod(
         "Debuff" | "AuraDebuff" => apply_enemy_debuff(env, skill_db, cfg, gm, collector),
         _ => {}
     }
+}
+
+/// Whether a party member has the aura with a greater effect than `mult`, so that it applies in
+/// place of the aura of the skill (`CalcPerform.lua:2373`).
+fn ally_aura_wins(env: &Env, collector: &BuffCollector, name: &str, mult: f64) -> bool {
+    !env.db
+        .flag(&["AlliesAurasCannotAffectSelf"], &EvalConfig::default())
+        && collector
+            .party
+            .aura_effect(name)
+            .is_some_and(|effect| effect / 100.0 > mult)
 }
 
 pub(super) fn skill_cfg(skill: &SkillDef, types: &BTreeSet<String>) -> EvalConfig {
@@ -432,6 +478,7 @@ fn buff_multiplier(env: &Env, skill_db: &ModDB<'_>, cfg: &EvalConfig, gm: &Globa
 fn commit_buffs(env: &mut Env, collector: BuffCollector) {
     env.skill_exposure_effect = collector.exposure_effect;
     env.minion_buffs = collector.minion_buffs;
+    env.party_exports = collector.exports;
     collector.minions.apply(env);
     wither::commit(env, collector.wither_effect);
     let buffs = collector.by_name.len() + extra_auras::on_self(env);

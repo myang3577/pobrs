@@ -12,7 +12,7 @@ import type { JSX, SyntheticEvent } from "react";
 import { useRef, useState } from "react";
 import type { GameList } from "../use-game-list";
 import { GemNumberField } from "./GemNumberField";
-import { GemPicker } from "./GemPicker";
+import { GemPicker } from "./picker/GemPicker";
 import type { GemRanker } from "./ranking/format-rank";
 
 interface AddGemFormProps {
@@ -23,16 +23,31 @@ interface AddGemFormProps {
   readonly onAddGem: (input: AddGemInput) => Promise<boolean>;
 }
 
-function parseBoundedInt(raw: string, fallback: number, bounds: readonly [number, number]): number {
-  if (raw.trim() === "") {
-    return fallback;
-  }
+/**
+ * The whole number of `raw` in `bounds`, or `undefined` for an empty or invalid box: the backend
+ * then uses the default of the Gem Options.
+ */
+function parseBoundedInt(raw: string, bounds: readonly [number, number]): number | undefined {
   const parsed = Number(raw);
-  if (!Number.isFinite(parsed)) {
-    return fallback;
+  if (raw.trim() === "" || !Number.isFinite(parsed)) {
+    return undefined;
   }
   const [min, max] = bounds;
   return Math.min(max, Math.max(min, Math.round(parsed)));
+}
+
+/** The level and quality fields of an add gem input. An empty box sends no field. */
+function levelAndQuality(level: string, quality: string): Pick<AddGemInput, "level" | "quality"> {
+  const fields: { level?: number; quality?: number } = {};
+  const parsedLevel = parseBoundedInt(level, [1, 40]);
+  const parsedQuality = parseBoundedInt(quality, [0, 100]);
+  if (parsedLevel !== undefined) {
+    fields.level = parsedLevel;
+  }
+  if (parsedQuality !== undefined) {
+    fields.quality = parsedQuality;
+  }
+  return fields;
 }
 
 /** The ids of the picked gem. A typed name that differs from the picked gem drops them. */
@@ -89,9 +104,9 @@ function useRankedAdd(
 }
 
 /**
- * Inline form to add a gem with level and quality to a skill group. Browse Gems opens a list of
- * the gems of the game. Choosing a gem fills the name and level. Choosing a ranked gem adds
- * it at once.
+ * Inline form to add a gem with level and quality to a skill group. An empty level or quality is
+ * the default of the Gem Options. Browse Gems opens a list of the gems of the game. Choosing a gem
+ * fills the name. Choosing a ranked gem adds it at once.
  */
 function AddGemForm({
   groupIndex,
@@ -103,8 +118,8 @@ function AddGemForm({
   const [name, setName] = useState("");
   // The gem chosen in the browser. Gems can share a name, so the ids tell which one to add.
   const [picked, setPicked] = useState<GemOption>();
-  const [level, setLevel] = useState("20");
-  const [quality, setQuality] = useState("0");
+  const [level, setLevel] = useState("");
+  const [quality, setQuality] = useState("");
   const [browsing, setBrowsing] = useState(false);
   const ranked = useRankedAdd(groupIndex, onAddGem);
 
@@ -116,10 +131,9 @@ function AddGemForm({
     }
     const ok = await onAddGem({
       ...pickedIds(picked, trimmed),
+      ...levelAndQuality(level, quality),
       groupIndex,
-      level: parseBoundedInt(level, 20, [1, 40]),
       nameSpec: trimmed,
-      quality: parseBoundedInt(quality, 0, [0, 100]),
     });
     if (ok) {
       setName("");
@@ -150,6 +164,7 @@ function AddGemForm({
           label={`Gem level for ${groupTitle}`}
           min={1}
           max={40}
+          placeholder="default"
           value={level}
           onChange={setLevel}
         />
@@ -158,6 +173,7 @@ function AddGemForm({
           label={`Gem quality for ${groupTitle}`}
           min={0}
           max={100}
+          placeholder={String(ranker.visibility.options.default_gem_quality)}
           value={quality}
           onChange={setQuality}
         />
@@ -184,7 +200,6 @@ function AddGemForm({
           onPick={(gem) => {
             setName(gem.name);
             setPicked(gem);
-            setLevel(String(gem.default_level));
           }}
           addingRanked={ranked.adding}
           onAddRanked={ranked.handleAdd}

@@ -11,8 +11,6 @@ use serde::{Deserialize, Serialize};
 
 mod base_items;
 mod character_choices;
-#[cfg(test)]
-mod character_choices_tests;
 mod config;
 mod edit;
 #[cfg(test)]
@@ -25,6 +23,7 @@ mod history;
 mod items;
 mod jewels;
 mod new_build;
+mod party;
 mod passive;
 mod sets;
 
@@ -37,10 +36,10 @@ pub use gems::{
     ActiveSkillOption, GemCorruption, GemCost, GemEffectTooltip, GemOption, GemPaste, GemPick,
     GemRankEntry, GemRankStat, GemRankingBatch, GemRankingResult, GemRankingSnapshot,
     GemRequirements, GemReservation, GemStatSet, GemStatValue, GemTooltip, GemUpdate, GroupSource,
-    MonsterLibrary, MonsterOption, PatchField, SkillChoicesUpdate, SkillGroupPaste,
-    SkillGroupUpdate, gem_is_persistent_buff, gem_is_support, gem_part_count, gem_ranking_workers,
-    gem_skill, gem_spec_color, group_active_skill_options, group_source, is_granted_gem,
-    vaal_gem_skills,
+    MonsterLibrary, MonsterOption, OptimiseSockets, PatchField, SkillChoicesUpdate,
+    SkillGroupPaste, SkillGroupUpdate, gem_is_persistent_buff, gem_is_support, gem_part_count,
+    gem_ranking_workers, gem_skill, gem_spec_color, group_active_skill_options, group_source,
+    is_granted_gem, optimise_sockets_states, vaal_gem_skills,
 };
 pub(crate) use gems::{find_choice_group, swap_calcs_choices};
 use history::History;
@@ -57,17 +56,18 @@ pub use items::{
     item_craft_state_with_data,
 };
 pub use jewels::{
-    ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFinderCatalog,
-    TimelessJewelTypeOption, TimelessMatchedNode, TimelessModFilter, TimelessModOption,
+    ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFallbackSnapshot,
+    TimelessFallbackWeightsRequest, TimelessFinderCatalog, TimelessJewelTypeOption,
+    TimelessMatchedNode, TimelessModFilter, TimelessModOption, TimelessNodeOption,
     TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult,
     TimelessSeedSearchSnapshot, TimelessSocketOption, is_jewel_text,
 };
 pub(crate) use passive::is_start_node;
 pub use passive::{
     AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, ClassChange,
-    NodePowerBatch, NodePowerEntry, NodePowerResult, NodePowerSnapshot, PassiveAttribute,
-    PowerStat, accepts_tattoos, anoint_ranking_workers, is_attribute_node, node_power_workers,
-    node_tattoos, rank_anoints,
+    ClusterNotablePower, NodePowerEntry, NodePowerRequest, NodePowerResult, NodePowerSnapshot,
+    PassiveAttribute, PowerMetric, PowerStat, accepts_tattoos, anoint_ranking_workers,
+    is_attribute_node, node_power_workers, node_tattoos, rank_anoints,
 };
 use passive::{AnointRankingCache, NodePowerCache};
 pub use sets::{

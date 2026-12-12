@@ -10,7 +10,10 @@ import type { JSX } from "react";
 interface ExportSectionProps {
   readonly hasBuild: boolean;
   readonly exported: ExportedBuild | undefined;
+  /** Whether a save exports the buffs of the build for party members ("Export Support"). */
+  readonly exportSupport: boolean;
   readonly onExport: () => Promise<boolean>;
+  readonly onExportSupport: (value: boolean) => void;
   readonly onSaveXmlFile: () => Promise<void>;
 }
 
@@ -18,7 +21,9 @@ interface ExportSectionProps {
 function ExportSection({
   hasBuild,
   exported,
+  exportSupport,
   onExport,
+  onExportSupport,
   onSaveXmlFile,
 }: ExportSectionProps): JSX.Element {
   return (
@@ -43,6 +48,17 @@ function ExportSection({
         >
           Save XML file…
         </button>
+        <label title="This is for party play, to export support character, it enables the exporting of auras, curses and modifiers to the enemy">
+          <input
+            type="checkbox"
+            disabled={!hasBuild}
+            checked={exportSupport}
+            onChange={(event) => {
+              onExportSupport(event.target.checked);
+            }}
+          />
+          Export Support
+        </label>
       </div>
       {exported !== undefined && (
         <>

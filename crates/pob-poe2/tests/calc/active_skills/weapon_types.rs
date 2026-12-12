@@ -1,7 +1,7 @@
 //! Skills that only some weapon types can use, and attacks without a weapon.
 
 use super::eval_skill;
-use crate::common::builders::{DUAL_MACE_ITEMS, num, weapon_base};
+use crate::common::builders::{DUAL_MACE_ITEMS, life_flask, num, weapon_base};
 use crate::common::{eval_build, gem_slot, skill_def};
 use pob_poe2::calc::CalcOutput;
 use serde_json::{Value, json};
@@ -53,10 +53,54 @@ fn both_weapons_need_a_type_that_the_skill_accepts() -> Result<(), String> {
 }
 
 #[test]
+fn dual_maces_with_no_fire_damage_have_zero_ignite_chance() -> Result<(), String> {
+    let out = eval_dual(
+        &attack(&["One Hand Mace"]),
+        ["One Hand Mace", "One Hand Mace"],
+    )?;
+    assert_eq!(out.number("IgniteChance"), Some(0.0));
+    assert_eq!(out.number("MainHand.IgniteChanceOnHit"), Some(0.0));
+    assert_eq!(out.number("OffHand.IgniteChanceOnCrit"), Some(0.0));
+    assert_eq!(out.number("IgniteChanceOnHit"), None);
+    assert_eq!(out.number("IgniteChanceOnCrit"), None);
+    Ok(())
+}
+
+#[test]
 fn unarmed_attack_needs_the_unarmed_type() -> Result<(), String> {
     assert!(is_disabled(&eval_skill(&attack(&["One Hand Mace"]))?));
     assert!(!is_disabled(&eval_skill(&attack(&["None", "Staff"]))?));
     assert!(!is_disabled(&eval_skill(&attack(&[]))?));
+    Ok(())
+}
+
+#[test]
+fn a_disabled_skill_has_no_trap_mine_or_flask_outputs() -> Result<(), String> {
+    let items = r#"<Items activeItemSet="1">
+        <Item id="1">Rarity: NORMAL
+Ultimate Life Flask</Item>
+        <ItemSet id="1"><Slot name="Flask 1" itemId="1"/></ItemSet>
+        </Items>"#;
+    let eval = |weapons: &[&str]| {
+        eval_build(
+            &json!([attack(weapons)]),
+            &json!([life_flask()]),
+            items,
+            &gem_slot("AttackTest", false),
+            "",
+        )
+    };
+    let usable = eval(&[])?;
+    let disabled = eval(&["One Hand Mace"])?;
+    for (stat, value) in [
+        ("ActiveTrapLimit", 15.0),
+        ("ActiveMineLimit", 15.0),
+        ("LifeFlaskRecovery", 920.0),
+        ("LifeFlask1MaxCharges", 75.0),
+    ] {
+        assert_eq!(usable.number(stat), Some(value), "{stat}");
+        assert_eq!(disabled.number(stat), None, "{stat}");
+    }
     Ok(())
 }
 
@@ -125,5 +169,24 @@ fn a_disabled_skill_gives_no_modifier_and_no_condition() -> Result<(), String> {
     assert!(disabled_evasion < usable_evasion);
     let without_hit = eval_chilled(&attack(&["One Hand Mace"]), &lines[..1])?;
     assert_eq!(disabled_evasion, num(&without_hit, "Evasion")?);
+    Ok(())
+}
+
+#[test]
+fn a_disabled_channelling_skill_still_channels() -> Result<(), String> {
+    // Upstream keeps the types of a disabled skill, so Channelling applies (`CalcPerform.lua:460`).
+    let threshold = |weapon_types: &[&str]| -> Result<f64, String> {
+        let mut skill = attack(weapon_types);
+        skill["skill_types"] = json!(["Attack", "Melee", "Channel"]);
+        let line = "50% increased Stun Threshold while Channelling";
+        num(&eval_chilled(&skill, &[line])?, "StunThreshold")
+    };
+    let usable = threshold(&[])?;
+    assert_eq!(threshold(&["One Hand Mace"])?, usable);
+    let mut plain = attack(&[]);
+    plain["skill_types"] = json!(["Attack", "Melee"]);
+    let line = "50% increased Stun Threshold while Channelling";
+    let without = num(&eval_chilled(&plain, &[line])?, "StunThreshold")?;
+    assert!((usable / without - 1.5).abs() < 1e-9);
     Ok(())
 }

@@ -1,7 +1,10 @@
+import { PANELS as BUILD_PANELS } from "./build-panels";
+import { PANELS as INPUT_PANELS } from "./input-panels";
 import type { JSX } from "react";
-import { PANELS } from "./panels";
-import type { WorkspaceProps } from "./workspace-props";
+import type { WorkspaceProps } from "./props";
 import { WorkspaceProviders } from "./WorkspaceProviders";
+
+const PANELS = { ...BUILD_PANELS, ...INPUT_PANELS };
 
 /** The panel of the selected tab. */
 function Workspace(props: WorkspaceProps): JSX.Element {
@@ -13,4 +16,4 @@ function Workspace(props: WorkspaceProps): JSX.Element {
 }
 
 export { Workspace };
-export type { Tab } from "./workspace-props";
+export type { Tab } from "./props";

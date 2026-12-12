@@ -29,7 +29,7 @@ interface SetSelectorProps {
   readonly onRename: (kind: SetKind, setId: number, title: string) => Promise<boolean>;
   readonly onDelete: (kind: SetKind, setId: number) => Promise<boolean>;
   /** Moves a set between two 1-based positions. Absent when the order is fixed. */
-  readonly onMove?: ((from: number, to: number) => Promise<boolean>) | undefined;
+  readonly onMove?: ((kind: SetKind, from: number, to: number) => Promise<boolean>) | undefined;
   /** Whether a delete asks first. */
   readonly confirmDelete?: boolean | undefined;
   /** The last entry of the list, which opens a manager of the sets instead of a set. */
@@ -52,19 +52,20 @@ function selectValue(
   void onSelect(Number(value));
 }
 
-/** The buttons that move the active set one position. */
+/** The buttons that move the active set one position. A set ID is not its position. */
 function renderMoveButtons(
-  { active, label, sets }: Pick<SetSelectorProps, "active" | "label" | "sets">,
+  { active, kind, label, sets }: Pick<SetSelectorProps, "active" | "kind" | "label" | "sets">,
   onMove: NonNullable<SetSelectorProps["onMove"]>,
 ): JSX.Element {
+  const position = sets.findIndex((set) => set.id === active) + 1;
   return (
     <>
       <button
         type="button"
         aria-label={`Move ${label} up`}
-        disabled={active <= 1}
+        disabled={position <= 1}
         onClick={() => {
-          void onMove(active, active - 1);
+          void onMove(kind, position, position - 1);
         }}
       >
         ↑
@@ -72,9 +73,9 @@ function renderMoveButtons(
       <button
         type="button"
         aria-label={`Move ${label} down`}
-        disabled={active >= sets.length}
+        disabled={position < 1 || position >= sets.length}
         onClick={() => {
-          void onMove(active, active + 1);
+          void onMove(kind, position, position + 1);
         }}
       >
         ↓
@@ -166,7 +167,7 @@ function SetSelector({
           >
             Rename
           </button>
-          {onMove !== undefined && renderMoveButtons({ active, label, sets }, onMove)}
+          {onMove !== undefined && renderMoveButtons({ active, kind, label, sets }, onMove)}
           <ConfirmButton
             key={`${active}:${activeTitle}`}
             label="Delete"

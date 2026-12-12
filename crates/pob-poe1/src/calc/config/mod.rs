@@ -38,6 +38,8 @@ pub(in crate::calc) struct Config {
     texts: HashMap<String, String>,
     /// Numeric placeholders, used when a variable has no input (`ConfigTab` `apply`).
     placeholders: HashMap<String, f64>,
+    /// Custom modifier text by the source of its modifiers.
+    custom_mods: Vec<(String, String)>,
 }
 
 impl Config {
@@ -67,9 +69,7 @@ impl Config {
                 config.placeholders.insert(name.clone(), *value);
             }
         }
-        if let Some(text) = set.and_then(ConfigSet::effective_custom_mods) {
-            config.texts.insert("customMods".to_owned(), text);
-        }
+        config.custom_mods = set.map_or_else(Vec::new, ConfigSet::custom_mod_sources);
         config
     }
 
@@ -135,13 +135,16 @@ impl Config {
         Some(super::enemy::whole_level(level))
     }
 
-    /// Custom modifier lines from `customMods`, with colour escapes stripped and comments removed.
-    pub(in crate::calc) fn custom_mods(&self) -> Vec<String> {
-        self.text("customMods")
-            .unwrap_or_default()
-            .lines()
-            .map(strip_escapes)
-            .filter(|line| !line.is_empty() && !line.starts_with('#') && !line.starts_with("//"))
+    /// Custom modifier lines with their source, with colour escapes stripped and comments
+    /// removed.
+    pub(in crate::calc) fn custom_mods(&self) -> Vec<(&str, String)> {
+        self.custom_mods
+            .iter()
+            .flat_map(|(source, text)| text.lines().map(move |line| (source.as_str(), line)))
+            .map(|(source, line)| (source, strip_escapes(line)))
+            .filter(|(_, line)| {
+                !line.is_empty() && !line.starts_with('#') && !line.starts_with("//")
+            })
             .collect()
     }
 }

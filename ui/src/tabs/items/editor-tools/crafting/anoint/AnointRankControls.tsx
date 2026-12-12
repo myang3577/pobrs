@@ -8,7 +8,7 @@ import { ANOINT_RANK_STATS } from "./use-anoint-ranking";
 import type { AnointRankSettings } from "./anoint-rank-settings";
 import type { AnointRankState } from "./use-anoint-ranking";
 import type { JSX } from "react";
-import { POWER_STAT_LABELS } from "../../../../../tree/overlay/power-report";
+import { POWER_STAT_LABELS } from "./anoint-rank-settings";
 
 interface AnointRankControlsProps {
   readonly settings: AnointRankSettings;

@@ -40,6 +40,7 @@ struct FullDpsTotals {
     rows: Vec<FullDpsSkillRow>,
     parts: Vec<FullDpsPart>,
     dot: f64,
+    decay: f64,
     cull: f64,
 }
 
@@ -62,6 +63,7 @@ impl FullDpsTotals {
         } + summary.decay_dps;
         self.hit_dps += row.hit_dps;
         self.dot += row.dot_dps;
+        self.decay += summary.decay_dps;
         self.cull = self.cull.max(summary.cull_multiplier);
         for (best, value) in self.best_dot.iter_mut().zip([
             summary.bleed_dps,
@@ -88,7 +90,11 @@ impl FullDpsTotals {
             std::mem::take(&mut self.parts),
             (&BEST_DOTS, &self.best_dot),
             &self.rows,
-            &[("Full DoT DPS", self.dot), ("Full Culling DPS", culling)],
+            &[
+                ("Full Decay DPS", self.decay),
+                ("Full DoT DPS", self.dot - self.decay),
+                ("Full Culling DPS", culling),
+            ],
         );
         FullDpsSkillRow::finish(
             &mut self.rows,
@@ -115,7 +121,8 @@ pub(super) fn compute_full_dps(
         cull: 1.0,
         ..FullDpsTotals::default()
     };
-    let main = skill::main_group_index(doc).and_then(|group_index| {
+    let main_group = skill::main_group_index(doc);
+    let main = main_group.and_then(|group_index| {
         let group = skill::active_skill_set(doc)?.groups.get(group_index)?;
         let count = skill::group_active_skills(group, other_set.game.data).count();
         let selected = usize::try_from(group.main_active_skill).map_or(0, |n| n.saturating_sub(1));
@@ -132,10 +139,12 @@ pub(super) fn compute_full_dps(
             defence: out,
         },
         other_set,
+        level_env: env,
     };
     for (index, (group, in_use)) in skill::groups_with_activity(doc).enumerate() {
-        if group.enabled && group.include_in_full_dps {
-            evaluation.add_group(&mut totals, (index, in_use), group);
+        let is_main = main_group == Some(index);
+        if group.include_in_full_dps && (group.enabled || is_main) {
+            evaluation.add_group(&mut totals, (index, in_use || is_main), group);
         }
     }
     totals.finish(env, out);
@@ -164,6 +173,9 @@ struct GroupEvaluation<'a> {
     main: Option<(usize, usize)>,
     triggers: TriggerContext<'a>,
     other_set: OtherWeaponSet<'a>,
+    /// The environment of the main skill, which sets the level of the minions of a skill that a
+    /// support grants.
+    level_env: &'a Env<'a>,
 }
 
 impl GroupEvaluation<'_> {
@@ -236,6 +248,7 @@ impl GroupEvaluation<'_> {
                 defence: &performed.output,
             },
             other_set: self.other_set,
+            level_env: self.level_env,
         };
         evaluation.add_skill(totals, rows, &main);
     }
@@ -273,7 +286,7 @@ impl GroupEvaluation<'_> {
     fn minion(&self, main: &MainSkill<'_>, slot: Option<&str>) -> Option<FullDpsMinion> {
         let ctx = &self.triggers;
         let mut minion = Minion::new(
-            ctx.env,
+            (ctx.env, self.level_env),
             main,
             main.gem,
             slot,

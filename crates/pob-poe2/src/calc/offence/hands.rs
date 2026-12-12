@@ -265,6 +265,19 @@ fn hit_chance_result(ctx: &PassContext<'_>, cfg: &EvalConfig) -> HitChanceResult
     }
 }
 
+/// The chance to hit of the explosion of a killed enemy: its chance to explode
+/// (`CalcOffence.lua:4801-4806`).
+fn explosion_hit_chance(setup: &SkillSetup) -> Option<f64> {
+    let uses_chance = setup
+        .data
+        .get("hitChanceIsExplodeChance")
+        .is_some_and(|value| *value != 0.0);
+    setup
+        .monster_explosion
+        .filter(|_| uses_chance)
+        .map(|explosion| explosion.chance)
+}
+
 /// Base critical hit chance of a weapon. `WeaponBaseCritChance` replaces it
 /// (`CalcOffence.lua:2670-2690`).
 fn weapon_crit_chance(ctx: &PassContext<'_>, weapon: &Weapon) -> f64 {
@@ -315,7 +328,7 @@ pub(super) fn eval_hand_pass(
     let crit = eval_crit(ctx.env, &hand_db, &cfg, base_crit, hit_res.acc_hit);
     let (crit_chance, crit_multiplier) = (crit.chance, crit.multiplier);
     let acc_hit_chance = hit_res.acc_hit;
-    let hit_chance = hit_res.hit_chance;
+    let hit_chance = explosion_hit_chance(ctx.setup).unwrap_or(hit_res.hit_chance);
 
     let exerted = exerted_attacks(ctx, &cfg, exert_speed.unwrap_or(spd));
     let (skill_base, summed, hits) = evaluate_hit_damage(

@@ -61,13 +61,11 @@ function createPassiveMockCommands(
     ...createTreeToolsMockCommands(context),
     allocatePassiveNodes: async (nodeIds, weaponSet) =>
       edit((build) => allocateNodes(build, nodeIds, { tree: demoTree(build.game), weaponSet })),
-    computeNodePower: async (stat, weaponSet) => {
+    computeNodePower: async (request) => {
       const { baseStats, build, tree } = loadedContext();
-      return mockNodePower(build, stat, {
-        evaluate: (path) =>
-          recalculate(allocateNodes(build, path, { tree, weaponSet }), baseStats, tree).stats,
+      return mockNodePower(build, request, {
+        evaluate: (changed) => recalculate(changed, baseStats, tree).stats,
         tree,
-        weaponSet,
       });
     },
     previewMasteryEffect: async (nodeId, effectId) => {

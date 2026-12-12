@@ -10,7 +10,9 @@ use crate::calc::skill::SkillSetup;
 
 #[derive(Debug, Default)]
 pub(in crate::calc::offence) struct NonDamagingAilments {
-    shock_chance_sum: f64,
+    /// Sum of the chances of the passes that can shock on hit or on crit; upstream sets
+    /// `ShockChance` only for them.
+    shock_chance: Option<f64>,
     shock_dur_sum: f64,
     shock_eff_sum: f64,
     /// Whether the hits deal damage that Shock scales with.
@@ -19,38 +21,47 @@ pub(in crate::calc::offence) struct NonDamagingAilments {
     chill_dur_active: bool,
     chill_eff_sum: f64,
     chill_eff_active: bool,
-    chill_chance_sum: f64,
+    /// Sum of the chances of the passes that can chill on hit or on crit.
+    chill_chance: Option<f64>,
 }
 
 impl NonDamagingAilments {
     pub(in crate::calc::offence) fn add(&mut self, other: &Self) {
-        self.shock_chance_sum += other.shock_chance_sum;
+        add_chance(&mut self.shock_chance, other.shock_chance);
         self.shock_dur_sum += other.shock_dur_sum;
         self.shock_eff_sum += other.shock_eff_sum;
         self.shock_active |= other.shock_active;
         self.chill_dur_sum += other.chill_dur_sum;
         self.chill_dur_active |= other.chill_dur_active;
-        self.chill_chance_sum += other.chill_chance_sum;
+        add_chance(&mut self.chill_chance, other.chill_chance);
         self.chill_eff_sum += other.chill_eff_sum;
         self.chill_eff_active |= other.chill_eff_active;
     }
 
     pub(in crate::calc::offence) fn emit(self, out: &mut CalcOutput, pass_count: usize) {
         let div = f64::from(u8::try_from(pass_count.max(1)).unwrap_or(2));
-        if self.shock_chance_sum > 0.0 {
-            out.set("ShockChance", self.shock_chance_sum / div);
+        if let Some(chance) = self.shock_chance {
+            out.set("ShockChance", chance / div);
         }
         if self.shock_active {
             out.set("ShockDuration", self.shock_dur_sum / div);
             out.set("ShockEffectMod", self.shock_eff_sum / div);
         }
+        if let Some(chance) = self.chill_chance {
+            out.set("ChillChance", chance / div);
+        }
         if self.chill_dur_active {
             out.set("ChillDuration", self.chill_dur_sum / div);
-            out.set("ChillChance", self.chill_chance_sum / div);
         }
         if self.chill_eff_active {
             out.set("ChillEffectMod", self.chill_eff_sum / div);
         }
+    }
+}
+
+fn add_chance(sum: &mut Option<f64>, chance: Option<f64>) {
+    if let Some(chance) = chance {
+        *sum = Some(sum.unwrap_or(0.0) + chance);
     }
 }
 
@@ -124,10 +135,8 @@ fn eval_shock_pass(ctx: &AilmentEnv<'_>, pass: &HandResult, res: &mut NonDamagin
     let chance = ch_hit + ch_crit;
     let src = (f64::midpoint(hm, hx) * ch_hit + f64::midpoint(cm, cx) * ch_crit)
         * ctx.db.more(&["ShockAsThoughDealing"], cfg);
-    if chance <= 0.0 {
-        return;
-    }
-    res.shock_chance_sum += chance;
+    // `calcAilmentDamage` sets the chance before it checks the damage (`CalcOffence.lua:5463`).
+    add_chance(&mut res.shock_chance, Some(chance));
     if src <= 0.0 {
         return;
     }
@@ -182,6 +191,9 @@ fn eval_chill_pass(
     let weighted_crit = crit_chance_val * crit_frac;
     let src = (f64::midpoint(hm, hx) * weighted_hit + f64::midpoint(cm, cx) * weighted_crit)
         * ctx.db.more(&["ChillAsThoughDealing"], cfg);
+    // `ChillChanceOnHit` and `ChillChanceOnCrit` are both 100 once the hit exceeds the threshold,
+    // and upstream sets the chance before it checks the damage (`CalcOffence.lua:5463`).
+    add_chance(&mut res.chill_chance, Some(100.0));
     if src <= 0.0 {
         return;
     }
@@ -194,8 +206,6 @@ fn eval_chill_pass(
     let eff_mod = non_damaging_effect_mod(ctx, cfg, "Chill");
     res.chill_dur_active = true;
     res.chill_dur_sum += dur;
-    // `ChillChanceOnHit` and `ChillChanceOnCrit` are both 100 once the hit exceeds the threshold.
-    res.chill_chance_sum += 100.0;
     res.chill_eff_active = true;
     res.chill_eff_sum += eff_mod;
 }

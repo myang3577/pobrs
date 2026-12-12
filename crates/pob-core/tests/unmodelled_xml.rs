@@ -1,7 +1,7 @@
 //! Build XML data that the typed model does not read.
 
 use pob_core::build_xml::{
-    BuildDocument, BuildXmlError, Unmodelled, XmlContent, XmlElement, part_key,
+    BuildDocument, BuildXmlError, PartyBox, Unmodelled, XmlContent, XmlElement, part_key,
 };
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -30,7 +30,7 @@ fn names(elements: &[XmlElement]) -> Vec<&str> {
 #[test]
 fn keeps_unread_attributes_and_elements_on_their_element() -> TestResult {
     let doc = parse(
-        r#"<Skills activeSkillSet="1" sortGemsByDPS="true"><SkillSet id="1"><Skill enabled="true" note="group">
+        r#"<Skills activeSkillSet="1" note="skills"><SkillSet id="1"><Skill enabled="true" note="group">
             <Gem nameSpec="Spark" pvpOnly="Zombie"><StatSetIndex grantedEffect="A" index="1" note="x"/>
               <Future grantedEffect="A" index="2"/></Gem>
             <Gem nameSpec="Arc"/></Skill></SkillSet></Skills>
@@ -49,9 +49,10 @@ fn keeps_unread_attributes_and_elements_on_their_element() -> TestResult {
     assert!(group.gems[1].unmodelled.is_empty());
     assert_eq!(
         attributes(&doc.unmodelled.parts["Skills"]),
-        [("sortGemsByDPS", "true")]
+        [("note", "skills")]
     );
-    assert_eq!(names(&doc.unmodelled.children), ["Calcs", "Party"]);
+    // The Party tab reads `<Party>`.
+    assert_eq!(names(&doc.unmodelled.children), ["Calcs"]);
     Ok(())
 }
 
@@ -78,17 +79,17 @@ fn an_attribute_is_modelled_or_unmodelled_but_not_both() -> TestResult {
 #[test]
 fn keeps_text_cdata_and_attribute_line_breaks() -> TestResult {
     let doc = parse(
-        "<Party note=\"a\nb &amp; c\">\n  <ImportedBuffs name=\"Aura\"><![CDATA[x < y]]> &amp; z</ImportedBuffs>\n</Party>\
+        "<Future note=\"a\nb &amp; c\">\n  <Buffs name=\"Aura\"><![CDATA[x < y]]> &amp; z</Buffs>\n</Future>\
          <Mixed>one<B/>two</Mixed>",
     )?;
-    let [party, mixed] = doc.unmodelled.children.as_slice() else {
+    let [future, mixed] = doc.unmodelled.children.as_slice() else {
         return Err("expected two elements".into());
     };
     assert_eq!(
-        party.attributes,
+        future.attributes,
         [("note".to_owned(), "a\nb & c".to_owned())]
     );
-    let [XmlContent::Element(buffs)] = party.content.as_slice() else {
+    let [XmlContent::Element(buffs)] = future.content.as_slice() else {
         return Err("blank text between elements is not content".into());
     };
     let text: String = buffs
@@ -130,11 +131,9 @@ fn drops_calculated_results() -> TestResult {
         </PathOfBuilding2>"#,
     )?;
     assert_eq!(names(&doc.meta.unmodelled.children), ["TimelessData"]);
-    let party = &doc.unmodelled.children[0];
-    assert!(matches!(
-        party.content.as_slice(),
-        [XmlContent::Element(buffs)] if buffs.name == "ImportedBuffs"
-    ));
+    // The buffs that the build exports are dropped; the imported ones are in their box.
+    assert!(doc.party.unmodelled.is_empty());
+    assert_eq!(doc.party.text(PartyBox::Aura), "y");
     Ok(())
 }
 

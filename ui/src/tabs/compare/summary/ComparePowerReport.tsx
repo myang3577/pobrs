@@ -10,10 +10,10 @@
 import type { BuildView, ComparePowerCategories } from "../../../backend/types";
 import { HeaderSelect } from "../../../header/HeaderSelect";
 import type { JSX } from "react";
+import { POWER_STAT_OPTIONS } from "../../../tree/toolbar/power/power-stats";
 import type { PowerStatFormat } from "./power-rows";
 import { PowerTable } from "./PowerTable";
 import type { Workbench } from "../../../state/use-workbench";
-import { powerStatOptions } from "../../items/uniques/sort-stats";
 import { useComparePower } from "./use-compare-power";
 import { useState } from "react";
 
@@ -45,14 +45,31 @@ const ALL_CATEGORIES: ComparePowerCategories = {
 
 const NO_METRIC = { label: "-- Select Metric --", value: "" };
 
+/** The stats of upstream `data.powerStatList` with an output name, as the report lists them. */
+function metricOptions(game: BuildView["game"]): readonly { label: string; value: string }[] {
+  return POWER_STAT_OPTIONS[game].flatMap(({ label, metric }) => {
+    if (metric.kind !== "stat") {
+      return [];
+    }
+    return [{ label, value: metric.stat }];
+  });
+}
+
+/** The output name of a power stat. `MinionLife` of the list is `Minion.Life` in the output. */
+function outputKey(stat: string): string {
+  if (stat.startsWith("Minion")) {
+    return `Minion.${stat.slice("Minion".length)}`;
+  }
+  return stat;
+}
+
 /** The scale and direction of the stat from the sidebar row of the active build. */
 function statFormat(primary: BuildView, stat: string): PowerStatFormat {
+  const key = outputKey(stat);
   const sections = [...primary.sidebar.player, ...primary.sidebar.minion];
-  const row = sections
-    .flatMap((section) => section.blocks.flat())
-    .find((each) => each.key === stat);
+  const row = sections.flatMap((section) => section.blocks.flat()).find((each) => each.key === key);
   return {
-    before: primary.stats[stat] ?? 0,
+    before: primary.stats[key] ?? 0,
     lowerIsBetter: row?.lower_is_better ?? false,
     scale: row?.scale ?? 1,
   };
@@ -68,7 +85,7 @@ function ComparePowerReport({
   const [stat, setStat] = useState("");
   const [categories, setCategories] = useState(ALL_CATEGORIES);
   const state = useComparePower(compare, { categories, compared, index, primary, stat });
-  const options = [NO_METRIC, ...powerStatOptions(primary.game)];
+  const options = [NO_METRIC, ...metricOptions(primary.game)];
   const statLabel = options.find((option) => option.value === stat)?.label ?? "";
   return (
     <section className="compare-power-report" aria-label="Compare Power Report">

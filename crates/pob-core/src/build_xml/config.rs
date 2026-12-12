@@ -4,6 +4,31 @@ use super::reader::Reader;
 use super::unmodelled::{Unmodelled, part_key};
 use super::{BuildDocument, BuildXmlError, ConfigInput, ConfigSet, CustomModifierBlock};
 
+impl ConfigSet {
+    /// The custom modifier text of the set, by the source of its modifiers: `Custom:<title>` for
+    /// each block of [`ConfigSet::effective_custom_mods`], or `Custom` for the legacy `customMods`
+    /// input (`ConfigTab:BuildModList`).
+    #[must_use]
+    pub fn custom_mod_sources(&self) -> Vec<(String, String)> {
+        let Some(text) = self.effective_custom_mods() else {
+            return Vec::new();
+        };
+        let blocks: Vec<(String, String)> = self
+            .custom_modifier_blocks
+            .iter()
+            .filter(|block| block.enabled && !block.text.is_empty())
+            .map(|block| (format!("Custom:{}", block.title), block.text.clone()))
+            .collect();
+        if !blocks.is_empty() {
+            blocks
+        } else if text.is_empty() {
+            Vec::new()
+        } else {
+            vec![("Custom".to_owned(), text)]
+        }
+    }
+}
+
 /// Config section values: active config set ID and config sets.
 pub(super) type ConfigSection = (u32, Vec<ConfigSet>);
 

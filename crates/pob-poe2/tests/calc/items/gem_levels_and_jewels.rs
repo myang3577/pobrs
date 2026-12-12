@@ -4,7 +4,8 @@ use pob_core::mod_db::{ModType, ModValue};
 use pob_poe2::mod_parser::parse_mod;
 use serde_json::json;
 
-use crate::common::{calc_jewel_build, eval_simple, skill_def};
+use super::equipment_and_skill_gates::plain_base;
+use crate::common::{calc_jewel_build, eval_build, eval_simple, skill_def};
 
 fn gem_level_of(corrupt_level: i32, level: u32) -> Result<f64, String> {
     let mut skill = skill_def("Lvl", Some(1.0), &["Spell"], &["spell"], &json!([]));
@@ -30,6 +31,24 @@ fn corrupt_level_adds_to_the_gem_level_with_a_floor_of_one() -> Result<(), Strin
     assert_eq!(gem_level_of(1, 15)?, 16.0);
     assert_eq!(gem_level_of(-1, 15)?, 14.0);
     assert_eq!(gem_level_of(-1, 1)?, 1.0);
+    Ok(())
+}
+
+#[test]
+fn gem_level_adds_level_modifiers_past_the_levels_of_the_skill() -> Result<(), String> {
+    // Raise Shield of an item has only level 1. With +7 levels upstream shows level 8, and
+    // calculates with level 1 (`CalcActiveSkill.lua:791-816`, `CalcPerform.lua:3716-3727`).
+    let mut skill = skill_def("Lvl", Some(1.0), &["Spell"], &["spell"], &json!([]));
+    skill["levels"] = json!([{
+        "stat_interpolation": [], "level": 1, "level_requirement": 1, "cost": {}, "reservation": {}
+    }]);
+    let items = "<Items activeItemSet=\"1\">\
+        <Item id=\"1\">Rarity: RARE\nLevel Ring\nIron Ring\n+7 to Level of all Skills</Item>\
+        <ItemSet id=\"1\"><Slot name=\"Ring 1\" itemId=\"1\"/></ItemSet></Items>";
+    let block = r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="Lvl" skillId="Lvl" level="1" enabled="true"/></Skill>"#;
+    let bases = json!([plain_base("Iron Ring", "Ring")]);
+    let out = eval_build(&json!([skill]), &bases, items, block, "")?;
+    assert_eq!(out.number("GemLevel"), Some(8.0));
     Ok(())
 }
 
@@ -80,10 +99,10 @@ fn radius_build(jewel_lines: &str, radius: &str) -> Result<pob_poe2::calc::CalcO
           {"id":2,"x":100.0,"y":0.0,"orbits":[0],"nodes":[3]},
           {"id":3,"x":5000.0,"y":0.0,"orbits":[0],"nodes":[4]}],
         "nodes":[
-          {"mastery_effect_ids": [], "free_allocate": false, "id":1,"name":"R","kind":"class_start","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0},
-          {"mastery_effect_ids": [], "free_allocate": false, "id":2,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0},
-          {"mastery_effect_ids": [], "free_allocate": false, "id":3,"name":"Near","kind":"normal","stats":["+10 to Strength"],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":2,"orbit":0,"orbit_index":0},
-          {"mastery_effect_ids": [], "free_allocate": false, "id":4,"name":"Far","kind":"normal","stats":["+10 to Strength"],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":3,"orbit":0,"orbit_index":0}],
+          {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id":1,"name":"R","kind":"class_start","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0},
+          {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id":2,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0},
+          {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id":3,"name":"Near","kind":"normal","stats":["+10 to Strength"],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":2,"orbit":0,"orbit_index":0},
+          {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id":4,"name":"Far","kind":"normal","stats":["+10 to Strength"],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":3,"orbit":0,"orbit_index":0}],
         "classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#;
     let tree: pob_data_gen::tree::PassiveTreeData =
         serde_json::from_str(tree_json).map_err(|e| e.to_string())?;

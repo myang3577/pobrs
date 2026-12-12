@@ -3,7 +3,17 @@ import { describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
 
 /** The sidebar tabs in display order. */
-const TABS = ["Import/Export", "Notes", "Config", "Tree", "Skills", "Items", "Calcs", "Compare"];
+const TABS = [
+  "Import/Export",
+  "Notes",
+  "Config",
+  "Tree",
+  "Skills",
+  "Items",
+  "Calcs",
+  "Party",
+  "Compare",
+];
 
 describe("shell layout", () => {
   it("puts the tabs, main skill, and comparison in the sidebar", async () => {

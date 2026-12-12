@@ -30,6 +30,21 @@ pub enum ModType {
 }
 
 impl ModType {
+    /// The `PoB` upper-case name of the type, such as `BASE`.
+    #[must_use]
+    pub const fn pob_name(self) -> &'static str {
+        match self {
+            Self::Base => "BASE",
+            Self::Inc => "INC",
+            Self::More => "MORE",
+            Self::Override => "OVERRIDE",
+            Self::Flag => "FLAG",
+            Self::List => "LIST",
+            Self::Max => "MAX",
+            Self::Min => "MIN",
+        }
+    }
+
     /// Parses a `PoB` upper-case modifier type name (`BASE`, `INC`, `MORE`, etc.).
     #[must_use]
     pub fn from_pob_name(name: &str) -> Option<Self> {

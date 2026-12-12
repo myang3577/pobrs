@@ -6,7 +6,8 @@ use serde_json::{Value, json};
 
 use crate::common::builders::{num, weapon_base};
 use crate::common::{
-    eval_build, eval_build_with_data, eval_build_with_gems, fire_spell, gem_slot, skill_def,
+    BOW_ITEMS, eval_build, eval_build_with_data, eval_build_with_gems, fire_spell, gem_slot,
+    skill_def,
 };
 use crate::skills::skill_base_mods::base_mod;
 
@@ -114,6 +115,44 @@ fn unarmed_fallback_attack_has_no_gem_level() -> Result<(), String> {
     assert_eq!(out.flag("GemHasLevel"), None);
     assert_eq!(out.number("GemLevel"), None);
     assert_eq!(out.number("GemQuality"), None);
+    Ok(())
+}
+
+#[test]
+fn unarmed_fallback_attack_gets_no_gem_level_modifiers() -> Result<(), String> {
+    // Upstream adds level 1 of the unarmed attack without a gem, so `+5 to Level of all Attack
+    // Skills` does not give it level 6 and its cost (`CalcSetup.lua:2503-2515`).
+    let mut unarmed = skill_def(
+        "MeleeUnarmedPlayer",
+        Some(1.0),
+        &["Attack"],
+        &["attack"],
+        &json!([]),
+    );
+    unarmed["levels"] = json!([
+        { "stat_interpolation": [], "level": 1, "level_requirement": 0, "cost": {}, "reservation": {} },
+        { "stat_interpolation": [], "level": 6, "level_requirement": 0, "cost": { "Mana": 10.0 }, "reservation": {} }
+    ]);
+    let config = r#"<Input name="customMods" string="+5 to Level of all Attack Skills"/>"#;
+    let out = eval_build(&json!([unarmed]), &json!([]), "", "", config)?;
+    assert_eq!(out.number("ManaCost").unwrap_or(0.0), 0.0);
+    Ok(())
+}
+
+#[test]
+fn a_main_group_without_an_active_skill_uses_the_unarmed_attack_also_with_a_weapon()
+-> Result<(), String> {
+    // Upstream adds level 1 of `MeleeUnarmedPlayer`, not the default attack of the weapon, which
+    // has its own group (`CalcSetup.lua:2503-2515`).
+    let attack = |id: &str| skill_def(id, Some(1.0), &["Attack"], &["attack"], &json!([]));
+    let mut bow_attack = attack("MeleeBowPlayer");
+    bow_attack["levels"][0]["level"] = json!(20);
+    let skills = json!([attack("MeleeUnarmedPlayer"), bow_attack, attack("Shot")]);
+    let bases = json!([weapon_base("Short Bow", "Bow", 100.0, 5.0, 1.0, None)]);
+    let group = r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="Shot" skillId="Shot" level="1" enabled="false"/></Skill>"#;
+    let out = eval_build(&skills, &bases, BOW_ITEMS, group, "")?;
+    assert_eq!(out.number("GemLevel"), None);
+    assert!(num(&out, "Speed")? > 0.0);
     Ok(())
 }
 
@@ -381,14 +420,14 @@ Attacks per Second: 1.00
     // Attack hit speed adds cooldown (`CalcOffence.lua:3260`).
     assert!((num(&four, "HitSpeed")? - 1.0 / (4.0 * time + cd)).abs() < 1e-9);
     // Stage 1: 100 phys + 100 fire = 200; stage 4: 100 phys + 400 fire = 500 (2.5x).
+    let one_hit = num(&one, "MainHand.AverageHit")?;
+    let four_hit = num(&four, "MainHand.AverageHit")?;
     assert!(
-        (num(&four, "AverageHit")? - num(&one, "AverageHit")? * 2.5).abs() < 1e-6,
-        "four={} one={}",
-        num(&four, "AverageHit")?,
-        num(&one, "AverageHit")?
+        (four_hit - one_hit * 2.5).abs() < 1e-6,
+        "four={four_hit} one={one_hit}"
     );
     assert_eq!(num(&clamped, "HitTime")?, num(&four, "HitTime")?);
-    assert_eq!(num(&clamped, "AverageHit")?, num(&four, "AverageHit")?);
+    assert_eq!(num(&clamped, "MainHand.AverageHit")?, four_hit);
     Ok(())
 }
 

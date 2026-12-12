@@ -9,7 +9,7 @@ use pob_core::build_xml::{
 use pob_core::codec::encode_share_code;
 
 use super::AppState;
-use super::gems::GemPick;
+use super::gems::{GemPick, MAX_FORM_LEVEL, new_gem_defaults};
 use crate::export::export_xml;
 use crate::{AppError, GameBundle};
 
@@ -283,7 +283,8 @@ impl AppState {
     }
 
     /// Adds a gem to a skill group of the active skill set. The gem is resolved by
-    /// `pick.gem_id`, then `pick.skill_id`, then `pick.name`.
+    /// `pick.gem_id`, then `pick.skill_id`, then `pick.name`. A missing level or quality is the
+    /// default of the Gem Options of the build, which for `PoE` 2 can also corrupt the gem.
     ///
     /// # Errors
     ///
@@ -293,8 +294,8 @@ impl AppState {
         &mut self,
         group_index: usize,
         pick: &GemPick<'_>,
-        level: u32,
-        quality: u32,
+        level: Option<u32>,
+        quality: Option<u32>,
     ) -> Result<(), AppError> {
         self.recorded(|state| {
             let trimmed = pick.name.trim();
@@ -314,23 +315,33 @@ impl AppState {
                     ..*pick
                 },
             );
-            let group = skill_group_mut(state.active_build_mut()?, group_index)?;
+            let defaults = ids.as_ref().and_then(|(gem_id, _)| {
+                let data = &state.bundle(game)?.data;
+                Some(new_gem_defaults(doc, data, data.gem_by_id(gem_id)?))
+            });
             let (gem_id, skill_id) = match ids {
                 Some((gem, skill)) => (Some(gem), Some(skill)),
                 None => (None, None),
             };
-            group.gems.push(GemSpec {
+            let mut gem = GemSpec {
                 name_spec: trimmed.to_owned(),
                 skill_id,
                 gem_id,
-                level: Some(level.clamp(1, 40)),
-                quality: Some(quality.clamp(0, 100)),
                 enabled: true,
                 count: 1,
                 enable_global1: true,
                 enable_global2: true,
                 ..GemSpec::default()
-            });
+            };
+            if let Some(defaults) = defaults {
+                defaults.apply(&mut gem);
+            }
+            let fallback_quality = doc.gem_options.default_gem_quality;
+            gem.level = Some(level.or(gem.level).unwrap_or(20).clamp(1, MAX_FORM_LEVEL));
+            gem.quality = Some(quality.unwrap_or(fallback_quality).clamp(0, 100));
+            skill_group_mut(state.active_build_mut()?, group_index)?
+                .gems
+                .push(gem);
             Ok(())
         })
     }
