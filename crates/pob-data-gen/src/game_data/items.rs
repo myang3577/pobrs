@@ -132,6 +132,10 @@ pub struct BaseItemDef {
     pub req_int: u32,
     /// True when upstream hides the base from item selection.
     pub hidden: bool,
+    /// True when the skills that items of the base grant reserve nothing
+    /// (`grantedSkillsHaveNoReservation`, `PoE 2` amulets). The exporter writes it only when true.
+    #[serde(default)]
+    pub granted_skills_have_no_reservation: bool,
     /// Weapon statistics.
     pub weapon: Option<WeaponStats>,
     /// Armour statistics.
