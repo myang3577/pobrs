@@ -2,9 +2,9 @@
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
-use super::triggers::trigger_rate;
 use super::{
-    CombinedHandStats, HandResult, burst, costs, extra, hit, hit::stats as hit_stats, skill_stats,
+    CombinedHandStats, HandResult, burst, costs, extra, has_normal_speed, hit,
+    hit::stats as hit_stats, skill_stats,
 };
 use crate::calc::damage::Enemy;
 use crate::calc::output::CalcOutput;
@@ -54,7 +54,7 @@ fn record_hand_outputs(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
     if let Some(cd) = passes[0].skill_cooldown {
         o.set("Cooldown", cd);
     }
-    if !inp.is_attack && trigger_rate(inp.setup).is_none() {
+    if !inp.is_attack && has_normal_speed(inp.main.skill, inp.setup) {
         o.set("CastRate", comb.cast_rate);
     }
     o.set("CritChance", comb.crit_chance);

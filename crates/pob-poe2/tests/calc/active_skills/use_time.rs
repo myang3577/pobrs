@@ -60,6 +60,23 @@ fn skill_with_a_fixed_cast_time_ignores_speed_and_cooldown() -> Result<(), Strin
     let out = eval_skill(&spell)?;
     assert_eq!(num(&out, "Speed")?, 2.0);
     assert_eq!(num(&out, "Time")?, 0.5);
+    assert!(out.number("CastRate").is_none());
+    Ok(())
+}
+
+#[test]
+fn fixed_use_time_outputs_speed_without_a_cast_rate() -> Result<(), String> {
+    for (key, value, time) in [
+        ("fixedCastTime", json!(true), 0.1),
+        ("timeOverride", json!(0.7), 0.7),
+    ] {
+        let mut spell = super::spell("SpellTest", &[], &[super::skill_data(key, &value)]);
+        spell["cast_time"] = json!(time);
+        let out = eval_skill(&spell)?;
+        assert_eq!(num(&out, "Time")?, time);
+        assert_eq!(num(&out, "Speed")?, 1.0 / time);
+        assert!(out.number("CastRate").is_none());
+    }
     Ok(())
 }
 
