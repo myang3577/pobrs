@@ -443,6 +443,15 @@ pub(super) fn frozen_sweep_timing(
     out.set("Cooldown", hit_time);
     out.set("HitTime", hit_time);
     out.set("HitSpeed", 1.0 / hit_time);
+    // Upstream sets the hit time as `hitTimeOverride` of Frozen Sweep.
+    if let Some(b) = out.skill_breakdown() {
+        breakdown::hit_speed(
+            b,
+            (true, None),
+            (skill.is_attack(), false),
+            (hit_time, hit_time, None, 1.0 / hit_time),
+        );
+    }
     if cfg.skill_part == Some(2) {
         out.set(
             "AverageBurstHits",
