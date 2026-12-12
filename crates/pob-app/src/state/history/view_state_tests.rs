@@ -10,6 +10,8 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 const VIEW_XML: &str = r#"<PathOfBuilding><Build level="1" mainSocketGroup="1"/>
 <Tree activeSpec="1"><Spec classId="1" ascendClassId="0" nodes="1"/></Tree>
+<Skills><SkillSet id="1"><Skill enabled="true"><Gem nameSpec="Arc" level="1"/></Skill>
+<Skill enabled="true"><Gem nameSpec="Spark" level="1"/></Skill></SkillSet></Skills>
 <Items showStatDifferences="false"/>
 <Calcs><Input name="misc_buffMode" string="COMBAT"/><Input name="other" number="5"/>
 <Input name="showMinion" boolean="true"/><Input name="skill_number" number="2"/>
