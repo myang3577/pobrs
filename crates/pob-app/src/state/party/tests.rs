@@ -112,3 +112,35 @@ fn a_build_of_the_other_game_is_not_imported() -> TestResult {
     assert_eq!(state_party_text(&state, PartyBox::Aura)?, "");
     Ok(())
 }
+
+/// What upstream exports for a support whose only buff is the custom modifier "You and Nearby
+/// Allies have +25 to Maximum Life" (`PartyTab:exportBuffs` with "Export Support" on).
+const UPSTREAM_EXPORT: [(&str, &str); 3] = [
+    ("PartyMemberStats", "MovementSpeedMod|percent|max=100"),
+    ("Aura", "extraAura\n25|Custom:Default|Life|BASE|-|-|-\n---"),
+    ("Curse", "--- Curse Limit ---\n1"),
+];
+
+#[test]
+fn a_support_exports_the_text_of_upstream_and_a_party_member_imports_it() -> TestResult {
+    let mut support = new_state()?;
+    support.set_custom_modifier_blocks(vec![crate::CustomModifierInput {
+        title: "Default".to_owned(),
+        enabled: true,
+        text: "You and Nearby Allies have +25 to Maximum Life".to_owned(),
+    }])?;
+    let saved = support.export_build_xml()?;
+    assert!(!saved.contains("<ExportedBuffs"), "{saved}");
+    support.set_party_export_support(true)?;
+    let saved = support.export_build_xml()?;
+    for (name, text) in UPSTREAM_EXPORT {
+        let element = format!("<ExportedBuffs name=\"{name}\">{text}</ExportedBuffs>");
+        assert!(saved.contains(&element), "{element} is not in {saved}");
+    }
+    let mut member = new_state()?;
+    member.import_party(&saved)?;
+    let buffed = life(&member)?;
+    member.set_party_effects_enabled(false)?;
+    assert!((buffed - life(&member)? - 25.0).abs() < 1e-9);
+    Ok(())
+}
