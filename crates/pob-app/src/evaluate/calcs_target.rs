@@ -6,7 +6,7 @@ use pob_core::CalcMode;
 use pob_core::build_xml::BuildDocument;
 use serde::{Deserialize, Serialize};
 
-use crate::state::{find_choice_group, swap_calcs_choices};
+use crate::state::{active_skill_set_ref, find_choice_group, swap_calcs_choices};
 use crate::{AppError, GameBundle};
 
 /// What the Calcs tab calculates.
@@ -23,17 +23,24 @@ pub struct CalcsSkillTarget {
     pub mode: CalcMode,
 }
 
+/// The group number of the Calcs tab, at most the number of groups of the active skill set, as a
+/// calculation of upstream in `CALCS` mode keeps it (`CalcSetup.lua`).
+#[must_use]
+pub(crate) fn calcs_skill_number(doc: &BuildDocument) -> u32 {
+    let count = active_skill_set_ref(doc).map_or(0, |set| set.groups.len());
+    let last = u32::try_from(count.max(1)).unwrap_or(u32::MAX);
+    doc.calcs.skill_number.clamp(1, last)
+}
+
 impl CalcsSkillTarget {
     /// The target of the saved state of the Calcs tab (`<Calcs>`). The main group is `None`.
     #[must_use]
     pub fn saved(doc: &BuildDocument) -> Self {
         let calcs = &doc.calcs;
-        let group = calcs
-            .skill_number
-            .checked_sub(1)
-            .and_then(|i| usize::try_from(i).ok());
+        let number = calcs_skill_number(doc);
+        let group = number.checked_sub(1).and_then(|i| usize::try_from(i).ok());
         Self {
-            group_index: group.filter(|_| calcs.skill_number != doc.meta.main_socket_group),
+            group_index: group.filter(|_| number != doc.meta.main_socket_group),
             show_minion: calcs.show_minion.unwrap_or(false),
             mode: calcs.buff_mode,
         }

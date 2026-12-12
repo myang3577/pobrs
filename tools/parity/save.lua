@@ -6,6 +6,9 @@ local out_dir = assert(os.getenv("PARITY_OUT_DIR"), "PARITY_OUT_DIR must be set"
 
 dofile("HeadlessWrapper.lua")
 
+-- Timeless jewel tables are compressed; the calculation reads them as capture.lua does.
+require("inflate")()
+
 local lfs = require("lfs")
 
 local names = {}

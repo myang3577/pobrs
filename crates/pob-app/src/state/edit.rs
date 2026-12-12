@@ -23,7 +23,7 @@ pub(super) fn active_spec_mut(doc: &mut BuildDocument) -> Option<&mut TreeSpec> 
 }
 
 /// The active skill set. An unknown ID selects the first set.
-pub(super) fn active_skill_set_ref(doc: &BuildDocument) -> Option<&SkillSet> {
+pub(crate) fn active_skill_set_ref(doc: &BuildDocument) -> Option<&SkillSet> {
     let index = doc
         .skill_sets
         .iter()

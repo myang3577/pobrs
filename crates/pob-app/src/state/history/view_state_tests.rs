@@ -155,3 +155,22 @@ fn the_calcs_group_follows_moves_and_deletes() -> TestResult {
     assert_eq!(skill_number(&state), Some(3));
     Ok(())
 }
+
+/// A calculation of upstream in `CALCS` mode keeps the group of the Calcs tab at most the number
+/// of groups, so a save writes that number.
+#[test]
+fn a_save_writes_a_calcs_group_of_the_build() -> TestResult {
+    let doc = BuildDocument::parse(
+        r#"<PathOfBuilding><Build level="1"/><Skills><SkillSet id="1">
+        <Skill enabled="true"><Gem nameSpec="Arc" level="1"/></Skill>
+        <Skill enabled="true"><Gem nameSpec="Spark" level="1"/></Skill>
+        </SkillSet></Skills><Calcs><Input name="skill_number" number="5"/></Calcs>
+        </PathOfBuilding>"#,
+    )?;
+    let xml = export_xml(&doc, None, Ok(None));
+    assert!(
+        xml.contains("<Input name=\"skill_number\" number=\"2\"/>"),
+        "{xml}"
+    );
+    Ok(())
+}

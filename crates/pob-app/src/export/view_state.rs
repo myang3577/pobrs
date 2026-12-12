@@ -7,6 +7,7 @@ use pob_core::build_xml::{
 use pob_data_gen::display::DisplayData;
 
 use crate::element::Element;
+use crate::evaluate::calcs_skill_number;
 
 /// Section of the skill choice of the Calcs tab, before the sections of the display lists.
 const SKILL_SELECT: (&str, &str) = ("SkillSelect", "View Skill Details");
@@ -28,7 +29,7 @@ pub(super) fn calcs_element(doc: &BuildDocument, display: Option<&DisplayData>) 
     }
     inputs.push(ConfigInput::Number {
         name: "skill_number".to_owned(),
-        value: f64::from(calcs.skill_number),
+        value: f64::from(calcs_skill_number(doc)),
     });
     inputs.sort_by(|a, b| a.name().cmp(b.name()));
     let inputs = inputs.iter().map(|input| {

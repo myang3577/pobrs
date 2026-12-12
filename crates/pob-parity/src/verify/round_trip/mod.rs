@@ -3,6 +3,7 @@
 mod normalize;
 #[cfg(test)]
 mod tests;
+mod upstream_save;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -13,6 +14,7 @@ use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 
 use normalize::{Normal, normalize};
+pub(super) use upstream_save::check_upstream_save;
 
 /// Elements that a save writes also when the file has none, by name: the URL of each spec, and the
 /// state of the Calcs tab and of the tree view, which have the defaults of upstream.

@@ -31,6 +31,7 @@ pub use base_items::{
     BaseItemOption, RareItemOption, RuneOption, RuneSlotOption, UniqueItemOption,
 };
 pub use config::{ConfigChoiceView, ConfigOptionView, ConfigSectionView, CustomModifierInput};
+pub(crate) use edit::active_skill_set_ref;
 use gems::GemRankingCache;
 pub use gems::{
     ActiveSkillOption, GemCorruption, GemCost, GemEffectTooltip, GemOption, GemPaste, GemPick,
