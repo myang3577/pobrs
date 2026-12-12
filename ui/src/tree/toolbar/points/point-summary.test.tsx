@@ -7,14 +7,14 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
 import { PointSummary, WeaponSetPoints } from "./PointSummary";
-import { currentBuild, openTab, renderLoadedPoe1 } from "../../testing/test-support";
+import { currentBuild, openTab, renderLoadedPoe1 } from "../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import type { AllocationCounts } from "../../backend/types";
-import { TreeToolbar } from "./TreeToolbar";
-import type { TreeToolbarProps } from "./TreeToolbar";
+import type { AllocationCounts } from "../../../backend/types";
+import { TreeToolbar } from "../TreeToolbar";
+import type { TreeToolbarProps } from "../TreeToolbar";
 import { createElement } from "react";
-import { installFakeCanvas } from "../../testing/fake-canvas";
+import { installFakeCanvas } from "../../../testing/fake-canvas";
 
 function noop(): void {
   // The tests do not use the handlers.

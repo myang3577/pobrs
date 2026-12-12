@@ -6,6 +6,7 @@ import type { NodeChoices } from "./tree-choice-edits";
 import { selectClassOf } from "./class-click";
 import { useAttributeChoice } from "./attributes/use-attribute-choice";
 import { useMasterySelection } from "../overlay/use-mastery-selection";
+import { useNodeNote } from "./notes/use-node-note";
 import { useTattooChoice } from "./use-tattoo-choice";
 
 const NO_TATTOO_GROUPS: NonNullable<TreeGraphView["tattoo_groups"]> = [];
@@ -28,10 +29,11 @@ interface NodeChoiceState {
   readonly attribute: ReturnType<typeof useAttributeChoice>;
   readonly mastery: ReturnType<typeof useMasterySelection>;
   readonly tattoo: ReturnType<typeof useTattooChoice>;
+  readonly note: ReturnType<typeof useNodeNote>;
   readonly handleClose: () => void;
   readonly handleNodeClick: (nodeId: number) => void;
-  /** Returns whether it handled the right click. */
-  readonly handleNodeContextMenu: (node: TreeNodeView) => boolean;
+  /** Returns whether it handled the right click. Shift+right-click edits the note. */
+  readonly handleNodeContextMenu: (node: TreeNodeView, shift: boolean) => boolean;
 }
 
 /** The choices on passive nodes: masteries, attributes, tattoos, classes, and ascendancies. */
@@ -62,12 +64,14 @@ function useNodeChoices(options: NodeChoiceOptions): NodeChoiceState {
     nodes: tree.nodes,
     onOpenMastery: mastery.handleCanvasNodeClick,
   });
+  const note = useNodeNote(choices?.notes);
   return {
     attribute,
     handleClose: () => {
       attribute.handleClose();
       mastery.handleCloseMastery();
       tattoo.handleClose();
+      note.handleClose();
     },
     handleNodeClick: (nodeId) => {
       tattoo.handleClose();
@@ -83,9 +87,14 @@ function useNodeChoices(options: NodeChoiceOptions): NodeChoiceState {
       }
       mastery.handleCanvasNodeClick(nodeId);
     },
-    handleNodeContextMenu: (node) =>
-      attribute.handleNodeContextMenu(node) || tattoo.handleNodeContextMenu(node),
+    handleNodeContextMenu: (node, shift) => {
+      if (shift) {
+        return note.handleOpen(node);
+      }
+      return attribute.handleNodeContextMenu(node) || tattoo.handleNodeContextMenu(node);
+    },
     mastery,
+    note,
     tattoo,
   };
 }

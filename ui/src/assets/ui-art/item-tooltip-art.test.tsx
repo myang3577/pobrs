@@ -7,7 +7,7 @@ import { render, screen } from "@testing-library/react";
 import type { GameAssetManifest } from "../../backend/types";
 import { ItemCard } from "../../tabs/items/card/ItemCard";
 import { OilRecipeChips } from "./OilRecipeChips";
-import { TreeTooltip } from "../../tree/overlay/TreeTooltip";
+import { TreeTooltip } from "../../tree/overlay/tooltip/TreeTooltip";
 
 const POE1_MANIFEST: GameAssetManifest = {
   ascendancy_portraits: {},

@@ -4,6 +4,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { activeMasteryStatsOf, formatPassiveNodeText } from "./node-copy";
 import { isModalOpen, isTextEditing } from "../../state/use-history-shortcuts";
 import { useCallback, useEffect, useEffectEvent } from "react";
 import type { KeyboardEvent } from "react";
@@ -13,6 +14,9 @@ import { writeClipboardText } from "../../shared/clipboard";
 
 /** Canvas pixels that one arrow key press moves the tree. */
 const PAN_STEP = 80;
+
+/** A step to the previous (`-1`) or the next (`1`) tree spec. */
+type SpecStep = -1 | 1;
 
 /** The view and search actions that the focused tree canvas runs from the keyboard. */
 interface TreeKeyActions {
@@ -27,7 +31,17 @@ interface TreeKeyActions {
   readonly onTogglePower?: (() => void) | undefined;
   /** Copies the hovered node text; returns `true` when a hovered node was copied. */
   readonly onCopyHoveredNode?: (() => boolean) | undefined;
+  /** Activates the previous (`-1`) or next (`1`) tree spec. */
+  readonly onStepSpec?: ((step: SpecStep) => void) | undefined;
+  /** Opens the tree spec manager. */
+  readonly onManageSpecs?: (() => void) | undefined;
 }
+
+/** The keys that the whole Tree tab handles, also when the canvas has no focus. */
+type TabKeyActions = Pick<
+  TreeKeyActions,
+  "onCopyHoveredNode" | "onFocusSearch" | "onManageSpecs" | "onStepSpec" | "onTogglePower"
+>;
 
 const KEY_ACTIONS: Readonly<Record<string, (actions: TreeKeyActions) => void>> = {
   "+": (actions) => {
@@ -45,17 +59,11 @@ const KEY_ACTIONS: Readonly<Record<string, (actions: TreeKeyActions) => void>> =
   "=": (actions) => {
     actions.onZoomIn();
   },
-  ArrowDown: (actions) => {
-    actions.onPan(0, -PAN_STEP);
-  },
   ArrowLeft: (actions) => {
     actions.onPan(PAN_STEP, 0);
   },
   ArrowRight: (actions) => {
     actions.onPan(-PAN_STEP, 0);
-  },
-  ArrowUp: (actions) => {
-    actions.onPan(0, PAN_STEP);
   },
   Escape: (actions) => {
     actions.onEscape();
@@ -77,12 +85,13 @@ interface KeyLike {
   readonly shiftKey?: boolean | undefined;
 }
 
-function isCopyKey(event: KeyLike): boolean {
+/** Whether the event is Ctrl or Cmd with `letter`, without Alt or Shift. */
+function isCtrlKey(event: KeyLike, letter: string): boolean {
   return (
     (event.ctrlKey || event.metaKey) &&
     !event.altKey &&
     event.shiftKey !== true &&
-    event.key.toLowerCase() === "c"
+    event.key.toLowerCase() === letter
   );
 }
 
@@ -109,14 +118,65 @@ function tryCopyHovered(
   }
 }
 
-function runUnmodifiedCanvasKey(event: KeyboardEvent<HTMLElement>, actions: TreeKeyActions): void {
-  if (isPowerToggleKey(event)) {
-    if (actions.onTogglePower !== undefined) {
-      event.preventDefault();
-      actions.onTogglePower();
-    }
-    return;
+const SPEC_STEPS: Readonly<Record<string, SpecStep>> = { ArrowDown: 1, ArrowUp: -1 };
+
+/** The step of an unmodified Up or Down key, which switches the tree spec like upstream. */
+function specStepOf(event: KeyLike): SpecStep | undefined {
+  if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey === true) {
+    return undefined;
   }
+  return SPEC_STEPS[event.key];
+}
+
+function specStepAction(
+  step: SpecStep | undefined,
+  onStepSpec: ((step: SpecStep) => void) | undefined,
+): (() => void) | undefined {
+  if (step === undefined || onStepSpec === undefined) {
+    return undefined;
+  }
+  return (): void => {
+    onStepSpec(step);
+  };
+}
+
+/** The action of a Ctrl+F, Ctrl+M, P, Up, or Down press. */
+function tabKeyAction(event: KeyLike, actions: TabKeyActions): (() => void) | undefined {
+  if (isCtrlKey(event, "f")) {
+    return actions.onFocusSearch;
+  }
+  if (isCtrlKey(event, "m")) {
+    return actions.onManageSpecs;
+  }
+  if (isPowerToggleKey(event)) {
+    return actions.onTogglePower;
+  }
+  return specStepAction(specStepOf(event), actions.onStepSpec);
+}
+
+/**
+ * Runs the shortcuts that upstream `TreeTab.lua` handles in the whole tab: Ctrl+C copies the
+ * hovered node, Ctrl+F focuses the search, Ctrl+M opens the spec manager, P toggles node power,
+ * and Up or Down switches the spec. Returns whether a shortcut ran.
+ */
+function runTabKey(
+  event: KeyLike & { readonly preventDefault: () => void },
+  actions: TabKeyActions,
+): boolean {
+  if (isCtrlKey(event, "c")) {
+    tryCopyHovered(event, actions.onCopyHoveredNode);
+    return true;
+  }
+  const run = tabKeyAction(event, actions);
+  if (run === undefined) {
+    return false;
+  }
+  event.preventDefault();
+  run();
+  return true;
+}
+
+function runUnmodifiedCanvasKey(event: KeyboardEvent<HTMLElement>, actions: TreeKeyActions): void {
   const action = KEY_ACTIONS[event.key];
   if (action !== undefined) {
     event.preventDefault();
@@ -129,63 +189,24 @@ function runUnmodifiedCanvasKey(event: KeyboardEvent<HTMLElement>, actions: Tree
  * modified keys pass through, so typing and app shortcuts keep working.
  */
 function handleTreeKey(event: KeyboardEvent<HTMLElement>, actions: TreeKeyActions): void {
-  if (event.target !== event.currentTarget) {
+  if (event.target !== event.currentTarget || isModalOpen()) {
     return;
   }
-  if (isCopyKey(event)) {
-    tryCopyHovered(event, actions.onCopyHoveredNode);
-    return;
-  }
-  if (event.ctrlKey || event.altKey || event.metaKey || isModalOpen()) {
+  if (runTabKey(event, actions) || event.ctrlKey || event.altKey || event.metaKey) {
     return;
   }
   runUnmodifiedCanvasKey(event, actions);
 }
 
 /**
- * Handles tree-level shortcuts (`P` to toggle Node Power and `Ctrl/Cmd+C` to copy a hovered node)
- * when focus is elsewhere on the Tree tab, outside text inputs and modals.
+ * Handles the tab shortcuts when focus is elsewhere on the Tree tab, outside text inputs and
+ * modals.
  */
-function handleDocumentTreeKey(
-  event: globalThis.KeyboardEvent,
-  actions: Pick<TreeKeyActions, "onCopyHoveredNode" | "onTogglePower">,
-): void {
+function handleDocumentTreeKey(event: globalThis.KeyboardEvent, actions: TabKeyActions): void {
   if (event.defaultPrevented || isTextEditing(event.target) || isModalOpen()) {
     return;
   }
-  if (isCopyKey(event)) {
-    tryCopyHovered(event, actions.onCopyHoveredNode);
-    return;
-  }
-  if (isPowerToggleKey(event) && actions.onTogglePower !== undefined) {
-    event.preventDefault();
-    actions.onTogglePower();
-  }
-}
-
-/** Options for formatting a hovered passive node into clipboard text. */
-interface NodeCopyContext {
-  readonly activeMasteryStats?: readonly string[] | undefined;
-  readonly timeless?: TimelessNodeAnnotation | undefined;
-}
-
-function nodeStatLines(node: TreeNodeView, context: NodeCopyContext): readonly string[] {
-  if (context.timeless?.replaced === true) {
-    return context.timeless.stats;
-  }
-  return [...node.stats, ...(context.activeMasteryStats ?? []), ...(context.timeless?.stats ?? [])];
-}
-
-/** Formats a passive node's name, stats, recipe, and reminder lines for clipboard copy. */
-function formatPassiveNodeText(node: TreeNodeView, context: NodeCopyContext = {}): string {
-  const lines = [context.timeless?.display_name ?? node.name, ...nodeStatLines(node, context)];
-  if (node.recipe !== undefined && node.recipe.length > 0) {
-    lines.push(`Recipe: ${node.recipe.join(", ")}`);
-  }
-  if (node.reminder_text !== undefined && node.reminder_text.length > 0) {
-    lines.push(...node.reminder_text);
-  }
-  return lines.join("\n");
+  runTabKey(event, actions);
 }
 
 /** Input for wiring canvas and document-level passive tree keyboard shortcuts. */
@@ -193,17 +214,6 @@ interface TreeShortcutsInput extends Omit<TreeKeyActions, "onCopyHoveredNode"> {
   readonly hoveredNode: TreeNodeView | undefined;
   readonly masteryEffects: Readonly<Record<string, number>>;
   readonly timeless: ReadonlyMap<number, TimelessNodeAnnotation> | undefined;
-}
-
-function activeMasteryStatsOf(
-  node: TreeNodeView,
-  masteryEffects: Readonly<Record<string, number>>,
-): readonly string[] | undefined {
-  if (node.kind !== "mastery") {
-    return undefined;
-  }
-  const effectId = masteryEffects[String(node.id)];
-  return node.mastery_effects.find((effect) => effect.id === effectId)?.stats;
 }
 
 /** Wires focused canvas hotkeys and tab-wide `P` / `Ctrl+C` shortcuts for the passive tree. */
@@ -223,6 +233,9 @@ function useTreeShortcuts(input: TreeShortcutsInput): (event: KeyboardEvent<HTML
   const onDocumentKeyDown = useEffectEvent((event: globalThis.KeyboardEvent): void => {
     handleDocumentTreeKey(event, {
       onCopyHoveredNode: copyHoveredNode,
+      onFocusSearch: input.onFocusSearch,
+      onManageSpecs: input.onManageSpecs,
+      onStepSpec: input.onStepSpec,
       onTogglePower: input.onTogglePower,
     });
   });
@@ -240,8 +253,10 @@ function useTreeShortcuts(input: TreeShortcutsInput): (event: KeyboardEvent<HTML
         onCopyHoveredNode: copyHoveredNode,
         onEscape: input.onEscape,
         onFocusSearch: input.onFocusSearch,
+        onManageSpecs: input.onManageSpecs,
         onPan: input.onPan,
         onReset: input.onReset,
+        onStepSpec: input.onStepSpec,
         onTogglePower: input.onTogglePower,
         onZoomIn: input.onZoomIn,
         onZoomOut: input.onZoomOut,
@@ -253,14 +268,7 @@ function useTreeShortcuts(input: TreeShortcutsInput): (event: KeyboardEvent<HTML
 
 /** Keyboard help of the tree canvas. */
 const TREE_KEY_HELP =
-  "Arrow keys pan, +/- or PageUp/PageDown zoom, 0 resets view, / searches, P toggles power, Ctrl+C copies hovered node, Esc clears";
+  "Left/Right pan, Up/Down switch the tree, +/- or PageUp/PageDown zoom, Ctrl-click zooms in and Ctrl-right-click out, 0 resets view, / or Ctrl+F searches, Ctrl+M manages trees, P toggles power, Hold Shift to trace a path, Ctrl+C copies hovered node, Esc clears";
 
-export {
-  PAN_STEP,
-  TREE_KEY_HELP,
-  formatPassiveNodeText,
-  handleDocumentTreeKey,
-  handleTreeKey,
-  useTreeShortcuts,
-};
-export type { TreeKeyActions };
+export { PAN_STEP, TREE_KEY_HELP, handleDocumentTreeKey, handleTreeKey, useTreeShortcuts };
+export type { SpecStep, TreeKeyActions };

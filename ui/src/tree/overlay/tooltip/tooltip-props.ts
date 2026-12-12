@@ -1,0 +1,44 @@
+import type { AnointedNode, TimelessNodeAnnotation } from "../../../backend/tree-annotations";
+import type { JewelItemView, NodeDiffPreview, TreeNodeView } from "../../../backend/types";
+import type { Point, Size } from "../../tree-geometry";
+import type { NodePowerDetail } from "./PowerDetails";
+
+interface TooltipHover {
+  readonly node: TreeNodeView;
+  readonly point: Point;
+}
+
+interface TreeTooltipProps {
+  readonly hover: TooltipHover;
+  readonly containerSize: Size;
+  /** Points of the path to the node. 0 for an allocated node. */
+  readonly pathLength: number;
+  /** The number of nodes of the Shift trace, when the node is part of it. */
+  readonly tracedNodes?: number | undefined;
+  readonly preview: NodeDiffPreview | undefined;
+  /** Raw item text of the jewel socketed in the hovered allocated socket, if any. */
+  readonly socketedJewel?: JewelItemView | undefined;
+  /** Whether the hovered socket node is allocated on the active spec. */
+  readonly isAllocatedSocket?: boolean | undefined;
+  /** Whether right-clicking an allocated socket can assign or remove a jewel. */
+  readonly canEditJewel?: boolean | undefined;
+  readonly masteryEffectStats?: readonly string[] | undefined;
+  /** Mastery effect IDs already allocated on other mastery nodes of the active spec. */
+  readonly takenMasteryEffectIds?: readonly number[] | undefined;
+  /** The item that allocates the node: an anoint or an instill. */
+  readonly anointed?: AnointedNode | undefined;
+  /** The change of a timeless jewel in range. */
+  readonly timeless?: TimelessNodeAnnotation | undefined;
+  /** The distance of an allocated socket to the class start. */
+  readonly startDistance?: number | undefined;
+  /** The power heatmap entry of a candidate node. */
+  readonly power?: NodePowerDetail | undefined;
+  /** The stat change of the node alone, without its path or the nodes that depend on it. */
+  readonly alone?: NodeDiffPreview | undefined;
+  /** The gold to refund one passive point at the character level. */
+  readonly goldPerPoint?: number | undefined;
+  /** The `PoE` 2 build note of the node. Absent in `PoE` 1, which has no notes. */
+  readonly note?: { readonly text: string | undefined } | undefined;
+}
+
+export type { TreeTooltipProps };

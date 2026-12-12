@@ -4,6 +4,7 @@
 import { AttributePicker } from "./attributes/AttributePicker";
 import type { JSX } from "react";
 import type { NodeChoices } from "./tree-choice-edits";
+import { NodeNoteModal } from "./notes/NodeNoteModal";
 import { TattooPicker } from "./TattooPicker";
 import type { useNodeChoices } from "./use-node-choices";
 
@@ -14,7 +15,8 @@ interface NodeChoicePickersProps {
 
 /** The open picker of a choice on a passive node. */
 function NodeChoicePickers({ choices, state }: NodeChoicePickersProps): JSX.Element {
-  const { attribute, tattoo } = state;
+  const { attribute, note, tattoo } = state;
+  const handleSaveNote = choices?.notes?.onSetNote;
   return (
     <>
       {attribute.target !== undefined && (
@@ -29,6 +31,18 @@ function NodeChoicePickers({ choices, state }: NodeChoicePickersProps): JSX.Elem
           onClose={tattoo.handleClose}
         />
       )}
+      {note.target !== undefined &&
+        choices?.notes !== undefined &&
+        handleSaveNote !== undefined && (
+          <NodeNoteModal
+            key={note.target.id}
+            nodeName={note.target.name}
+            initial={choices.notes.notes[String(note.target.id)]}
+            nodeId={note.target.id}
+            onSave={handleSaveNote}
+            onClose={note.handleClose}
+          />
+        )}
     </>
   );
 }

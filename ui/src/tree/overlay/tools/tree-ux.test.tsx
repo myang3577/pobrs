@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { JSX } from "react";
 import { MasterySelector } from "../MasterySelector";
 import { TreeOverlay } from "../TreeOverlay";
-import { TreeTooltip } from "../TreeTooltip";
+import { TreeTooltip } from "../tooltip/TreeTooltip";
 import { createElement } from "react";
 import { treeNodeView } from "../../../testing/fixtures/tree-node";
 

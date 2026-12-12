@@ -95,3 +95,4 @@ function useTreeView(
 
 export { useTreeView };
 export { TREE_KEY_HELP, useTreeShortcuts } from "./tree-keys";
+export type { SpecStep } from "./tree-keys";

@@ -11,7 +11,9 @@ import type {
 } from "../../backend/types";
 import { useCallback, useMemo, useState } from "react";
 import { MAIN_WEAPON_SET } from "../../backend/ipc";
+import type { PreviewAlone } from "./use-alone-preview";
 import { shortestPathToAllocated } from "./tree-path";
+import { useAlonePreview } from "./use-alone-preview";
 import { useNodeDiff } from "../overlay/use-node-diff";
 import { usePowerWithReport } from "../overlay/use-power-report";
 
@@ -44,6 +46,8 @@ interface NodePath {
   readonly pathTo: PathTo;
   /** Allocates the path to a node, or unallocates the node. An unreachable node stays as it is. */
   readonly handleNodeClick: (nodeId: number) => unknown;
+  /** The click of `handleNodeClick` in another allocation mode, for Ctrl+Shift-click. */
+  readonly handleNodeClickIn: (nodeId: number, mode: AllocMode) => unknown;
 }
 
 /** The shortest path from the allocated nodes to a node, and the click that follows it. */
@@ -58,28 +62,34 @@ function useNodePath(options: NodePathOptions): NodePath {
     onAllocatePath,
   } = options;
   const allocatedSet = useMemo(() => new Set(allocated), [allocated]);
-  const weaponSets = useMemo(
-    () => ({ mode: allocMode, set1: new Set(weaponSet1), set2: new Set(weaponSet2) }),
-    [allocMode, weaponSet1, weaponSet2],
+  const sets = useMemo(
+    () => ({ set1: new Set(weaponSet1), set2: new Set(weaponSet2) }),
+    [weaponSet1, weaponSet2],
   );
-  const pathTo = useCallback<PathTo>(
-    (nodeId) => shortestPathToAllocated(nodeId, allocatedSet, tree.nodes, tree.edges, weaponSets),
-    [allocatedSet, tree, weaponSets],
+  const pathIn = useCallback(
+    (nodeId: number, mode: AllocMode) =>
+      shortestPathToAllocated(nodeId, allocatedSet, tree.nodes, tree.edges, { ...sets, mode }),
+    [allocatedSet, sets, tree],
   );
-  const handleNodeClick = useCallback(
-    (nodeId: number): unknown => {
-      const clicked = pathTo(nodeId);
+  const pathTo = useCallback<PathTo>((nodeId) => pathIn(nodeId, allocMode), [allocMode, pathIn]);
+  const handleNodeClickIn = useCallback(
+    (nodeId: number, mode: AllocMode): unknown => {
+      const clicked = pathIn(nodeId, mode);
       if (clicked === undefined) {
         return undefined;
       }
       if (clicked.length >= MIN_MULTI_NODE_PATH && onAllocatePath !== undefined) {
-        return onAllocatePath(clicked, allocMode);
+        return onAllocatePath(clicked, mode);
       }
-      return onToggleNode(nodeId, allocMode);
+      return onToggleNode(nodeId, mode);
     },
-    [allocMode, onAllocatePath, onToggleNode, pathTo],
+    [onAllocatePath, onToggleNode, pathIn],
   );
-  return { allocatedSet, handleNodeClick, pathTo };
+  const handleNodeClick = useCallback(
+    (nodeId: number) => handleNodeClickIn(nodeId, allocMode),
+    [allocMode, handleNodeClickIn],
+  );
+  return { allocatedSet, handleNodeClick, handleNodeClickIn, pathTo };
 }
 
 interface PathPreviewOptions {
@@ -95,6 +105,7 @@ interface PathPreviewOptions {
   readonly onPreviewPath:
     | ((nodeIds: readonly number[], weaponSet: AllocMode) => Promise<NodeDiffPreview>)
     | undefined;
+  readonly previewNodeAlone: PreviewAlone | undefined;
 }
 
 interface PathPreview {
@@ -104,6 +115,8 @@ interface PathPreview {
   readonly refund: readonly number[];
   /** The stat change of the hovered node, after the debounce. */
   readonly preview: NodeDiffPreview | undefined;
+  /** The stat change of the hovered node alone, without its path or dependent nodes. */
+  readonly alone: NodeDiffPreview | undefined;
 }
 
 /** The path to the hovered node, the refund preview nodes, and the stat diff. */
@@ -142,7 +155,8 @@ function usePathPreview(options: PathPreviewOptions): PathPreview {
   if (preview !== undefined && !preview.allocated) {
     refund = preview.removed_nodes;
   }
-  return { path, preview, refund };
+  const alone = useAlonePreview({ ...options, hoverKind, targetPath });
+  return { alone, path, preview, refund };
 }
 
 /** The allocation mode and its setter. Only `PoE` 2 has weapon sets, so `PoE` 1 stays main. */
@@ -155,6 +169,8 @@ function useAllocMode(game: Game): readonly [AllocMode, (mode: AllocMode) => voi
 }
 
 interface TreePreviewAndPowerOptions extends Omit<PathPreviewOptions, "revision"> {
+  /** The path to the hovered node: the Shift trace when it ends there, else `pathTo`. */
+  readonly pathToHover: PathTo;
   readonly allocated: readonly number[];
   readonly allocatedSet: ReadonlySet<number>;
   readonly buildGeneration: number | undefined;
@@ -170,6 +186,7 @@ function useTreePreviewAndPower(options: TreePreviewAndPowerOptions): {
   readonly pathLength: number;
   readonly power: ReturnType<typeof usePowerWithReport>["power"];
   readonly preview: NodeDiffPreview | undefined;
+  readonly alone: NodeDiffPreview | undefined;
   readonly refund: readonly number[];
   readonly report: ReturnType<typeof usePowerWithReport>["report"];
 } {
@@ -187,17 +204,19 @@ function useTreePreviewAndPower(options: TreePreviewAndPowerOptions): {
       tree,
     },
   );
-  const { path, preview, refund } = usePathPreview({
+  const { alone, path, preview, refund } = usePathPreview({
     allocMode,
     hasBuild,
     hoverId: options.hoverId,
     hoverKind: options.hoverKind,
     onPreviewNode: options.onPreviewNode,
     onPreviewPath: options.onPreviewPath,
-    pathTo: options.pathTo,
+    pathTo: options.pathToHover,
+    previewNodeAlone: options.previewNodeAlone,
     revision,
   });
   return {
+    alone,
     path,
     pathLength: countUnallocatedNodes(path, allocatedSet),
     power,
@@ -210,3 +229,4 @@ function useTreePreviewAndPower(options: TreePreviewAndPowerOptions): {
 export { countUnallocatedNodes, useAllocMode, useNodePath, useTreePreviewAndPower };
 export { MAIN_WEAPON_SET } from "../../backend/ipc";
 export { useSocketPopover } from "../overlay/tools/use-socket-popover";
+export { allocateTraceEnd, useTraceRef, useTracedHover } from "./use-trace-path";

@@ -161,7 +161,9 @@ describe("tree path allocation", () => {
       expect(previewPath).toHaveBeenCalledWith([2, 3], 0);
     });
     await expect(screen.findByText("+30 Life")).resolves.toBeInstanceOf(HTMLElement);
-    expect(screen.getByText("Allocate:")).toBeInstanceOf(HTMLElement);
+    expect(
+      screen.getByText("Allocating this node and all nodes leading to it will give you:"),
+    ).toBeInstanceOf(HTMLElement);
   });
 
   it("previews one node with the toggle preview", async () => {

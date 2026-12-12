@@ -6,14 +6,14 @@
 
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DiffVisibilityProvider } from "../../shared/DiffVisibilityContext";
-import type { NodeDiffPreview } from "../../backend/types";
-import type { TimelessNodeAnnotation } from "../../backend/tree-annotations";
-import { TreeOverlay } from "./TreeOverlay";
+import { DiffVisibilityProvider } from "../../../shared/DiffVisibilityContext";
+import type { NodeDiffPreview } from "../../../backend/types";
+import type { TimelessNodeAnnotation } from "../../../backend/tree-annotations";
+import { TreeOverlay } from "../TreeOverlay";
 import { TreeTooltip } from "./TreeTooltip";
 import { createElement } from "react";
-import { indexAnnotations } from "../draw/annotations";
-import { useNodeDiff } from "./use-node-diff";
+import { indexAnnotations } from "../../draw/annotations";
+import { useNodeDiff } from "../use-node-diff";
 
 afterEach(() => {
   vi.useRealTimers();

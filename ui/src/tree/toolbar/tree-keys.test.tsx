@@ -7,13 +7,14 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { PAN_STEP, formatPassiveNodeText, handleDocumentTreeKey, handleTreeKey } from "./tree-keys";
+import { PAN_STEP, handleDocumentTreeKey, handleTreeKey } from "./tree-keys";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import { nodePoint, openTab, renderLoadedPoe1 } from "../../testing/test-support";
 import type { KeyboardEvent } from "react";
 import type { TreeKeyActions } from "./tree-keys";
 import type { TreeNodeView } from "../../backend/types";
+import { formatPassiveNodeText } from "./node-copy";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -35,11 +36,17 @@ function loggedActions(log: string[], hasHoveredNode = true): TreeKeyActions {
     onFocusSearch: () => {
       log.push("search");
     },
+    onManageSpecs: () => {
+      log.push("manage");
+    },
     onPan: (dx, dy) => {
       log.push(`pan ${dx} ${dy}`);
     },
     onReset: () => {
       log.push("reset");
+    },
+    onStepSpec: (step) => {
+      log.push(`spec ${step}`);
     },
     onTogglePower: () => {
       log.push("power");
@@ -99,8 +106,8 @@ describe("tree key mapping", () => {
     expect(log).toStrictEqual([
       `pan ${PAN_STEP} 0`,
       `pan ${-PAN_STEP} 0`,
-      `pan 0 ${PAN_STEP}`,
-      `pan 0 ${-PAN_STEP}`,
+      "spec -1",
+      "spec 1",
       "in",
       "in",
       "out",
@@ -112,6 +119,27 @@ describe("tree key mapping", () => {
       "search",
       "escape",
     ]);
+  });
+
+  it("focuses the search with Ctrl+F and opens the spec manager with Ctrl+M, like upstream", () => {
+    const log: string[] = [];
+    const actions = loggedActions(log);
+    const prevented = [
+      press("f", actions, { ctrlKey: true }),
+      press("F", actions, { metaKey: true }),
+      press("m", actions, { ctrlKey: true }),
+      press("m", actions, { ctrlKey: true, shiftKey: true }),
+      press("ArrowUp", actions, { shiftKey: true }),
+    ];
+    const bodyEvent = new KeyboardEvent("keydown", { cancelable: true, ctrlKey: true, key: "m" });
+    Object.defineProperty(bodyEvent, "target", { value: document.body });
+    handleDocumentTreeKey(bodyEvent, actions);
+    const downEvent = new KeyboardEvent("keydown", { cancelable: true, key: "ArrowDown" });
+    Object.defineProperty(downEvent, "target", { value: document.body });
+    handleDocumentTreeKey(downEvent, actions);
+
+    expect(prevented).toStrictEqual([true, true, true, false, false]);
+    expect(log).toStrictEqual(["search", "search", "manage", "manage", "spec 1"]);
   });
 
   it("handles Ctrl+C and Cmd+C when hovering a node and passes through otherwise", () => {

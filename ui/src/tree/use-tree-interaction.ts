@@ -16,14 +16,19 @@ import type {
 } from "../backend/types";
 import {
   MAIN_WEAPON_SET,
+  allocateTraceEnd,
   useAllocMode,
   useNodePath,
   useSocketPopover,
+  useTraceRef,
+  useTracedHover,
   useTreePreviewAndPower,
 } from "./path/use-tree-path";
 import type { ReactNode, RefObject } from "react";
 import type { NodeChoices } from "./choices/tree-choice-edits";
+import type { SpecStep } from "./toolbar/use-tree-view";
 import type { TreeDrawing } from "./use-tree-drawing";
+import type { TreePointerOptions } from "./pointer/use-tree-pointer";
 import { useCanvasSize } from "./use-canvas-size";
 import { useNodeChoices } from "./choices/use-node-choices";
 import { useTreeHitOptions } from "./use-tree-drawing";
@@ -69,12 +74,20 @@ interface TreeCanvasProps {
   readonly onPreviewPath?:
     | ((nodeIds: readonly number[], weaponSet: AllocMode) => Promise<NodeDiffPreview>)
     | undefined;
+  /** The stat change of the node alone, without its path or the nodes that depend on it. */
+  readonly previewNodeAlone?:
+    | ((nodeId: number, weaponSet: AllocMode) => Promise<NodeDiffPreview>)
+    | undefined;
   readonly computeNodePower?: IpcClient["computeNodePower"] | undefined;
   readonly specCompare?: TreeDrawing["specCompare"] | undefined;
   /** The choices that the nodes of the game offer. */
   readonly nodeChoices?: NodeChoices | undefined;
   /** Controls of the tab at the start of the bar under the tree. */
   readonly toolbarExtras?: ReactNode;
+  /** Activates the previous (`-1`) or next (`1`) tree spec. Absent without specs. */
+  readonly onStepSpec?: ((step: SpecStep) => void) | undefined;
+  /** Opens the tree spec manager. Absent without specs. */
+  readonly onManageSpecs?: (() => void) | undefined;
 }
 
 interface TreeInteraction {
@@ -82,16 +95,49 @@ interface TreeInteraction {
   readonly choices: ReturnType<typeof useNodeChoices>;
   readonly handleAllocMode: (mode: AllocMode) => void;
   readonly controls: ReturnType<typeof useTreeView>;
+  /** The hovered node, unless a Shift trace rejects it. */
+  readonly hover: ReturnType<typeof useTreePointer>["hover"];
   readonly path: readonly number[];
+  /** The nodes of the Shift trace. `undefined` when the user does not trace. */
+  readonly trace: readonly number[] | undefined;
   readonly pathLength: number;
   readonly pointer: ReturnType<typeof useTreePointer>;
   readonly power: ReturnType<typeof useTreePreviewAndPower>["power"];
   readonly refund: readonly number[];
   readonly report: ReturnType<typeof useTreePreviewAndPower>["report"];
   readonly preview: NodeDiffPreview | undefined;
+  /** The stat change of the hovered node alone. */
+  readonly alone: NodeDiffPreview | undefined;
   readonly search: ReturnType<typeof useTreeSearch>;
   readonly size: { readonly width: number; readonly height: number };
   readonly socketPopover: ReturnType<typeof useSocketPopover>;
+}
+
+type WeaponSetClick = NonNullable<TreePointerOptions["onNodeWeaponSetClick"]>;
+
+/** Ctrl+Shift-click allocates in a weapon set, which only `PoE` 2 has. */
+function weaponSetClickOf(game: Game, click: WeaponSetClick): WeaponSetClick | undefined {
+  if (game === "poe2") {
+    return click;
+  }
+  return undefined;
+}
+
+interface ClickContext {
+  readonly allocMode: AllocMode;
+  readonly choices: ReturnType<typeof useNodeChoices>;
+  readonly props: TreeCanvasProps;
+  readonly socketPopover: ReturnType<typeof useSocketPopover>;
+  readonly traceRef: ReturnType<typeof useTraceRef>;
+}
+
+/** A click on a node allocates the Shift trace when it ends there, else runs the node click. */
+function clickNode(nodeId: number, context: ClickContext): void {
+  context.socketPopover.handleClose();
+  const allocation = { allocate: context.props.onAllocatePath, mode: context.allocMode };
+  if (!allocateTraceEnd(context.traceRef.current, nodeId, allocation)) {
+    context.choices.handleNodeClick(nodeId);
+  }
 }
 
 function useTreeInteraction(
@@ -103,7 +149,7 @@ function useTreeInteraction(
   const [allocMode, handleAllocMode] = useAllocMode(game);
   const size = useCanvasSize(stageRef);
   const controls = useTreeView(tree.nodes, allocated, size);
-  const { allocatedSet, handleNodeClick, pathTo } = useNodePath({
+  const { allocatedSet, handleNodeClick, handleNodeClickIn, pathTo } = useNodePath({
     allocMode,
     allocated,
     onAllocatePath: props.onAllocatePath,
@@ -135,22 +181,29 @@ function useTreeInteraction(
     enabled: props.onSetTreeJewel !== undefined,
   });
   const hitOptions = useTreeHitOptions(game);
+  const traceRef = useTraceRef();
   const pointer = useTreePointer({
     canvasRef,
     fit: controls.fit,
     nodeRadii: hitOptions.nodeRadii,
     nodes: tree.nodes,
     onNodeClick: (nodeId) => {
-      socketPopover.handleClose();
-      choices.handleNodeClick(nodeId);
+      clickNode(nodeId, { allocMode, choices, props, socketPopover, traceRef });
     },
-    onNodeContextMenu: (node, point) =>
-      choices.handleNodeContextMenu(node) || socketPopover.handleNodeContextMenu(node, point),
+    onNodeContextMenu: (node, point, shift) =>
+      choices.handleNodeContextMenu(node, shift) ||
+      socketPopover.handleNodeContextMenu(node, point),
+    onNodeWeaponSetClick: weaponSetClickOf(game, (nodeId, weaponSet) => {
+      socketPopover.handleClose();
+      handleNodeClickIn(nodeId, weaponSet);
+    }),
     onViewportChange: socketPopover.handleClose,
     setView: controls.setView,
     skipHiddenClassStarts: hitOptions.skipHiddenClassStarts,
     view: controls.view,
   });
+  const trace = useTracedHover({ game, hover: pointer.hover, pathTo, traceRef, tree });
+  const { hover } = trace;
   const previewAndPower = useTreePreviewAndPower({
     allocMode,
     allocated,
@@ -159,12 +212,14 @@ function useTreeInteraction(
     buildRevision: props.buildRevision ?? DEFAULT_BUILD_REVISION,
     computeNodePower: props.computeNodePower,
     hasBuild,
-    hoverId: pointer.hover?.node.id,
-    hoverKind: pointer.hover?.node.kind,
+    hoverId: hover?.node.id,
+    hoverKind: hover?.node.kind,
     onCenter: controls.handleCenterOn,
     onPreviewNode: props.onPreviewNode,
     onPreviewPath: props.onPreviewPath,
     pathTo,
+    pathToHover: trace.pathToHover,
+    previewNodeAlone: props.previewNodeAlone,
     tree,
   });
   return {
@@ -173,10 +228,13 @@ function useTreeInteraction(
     choices,
     controls,
     handleAllocMode,
+    hover,
+    path: trace.nodes ?? previewAndPower.path,
     pointer,
     search,
     size,
     socketPopover,
+    trace: trace.nodes,
   };
 }
 
