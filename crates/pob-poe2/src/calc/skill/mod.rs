@@ -131,6 +131,8 @@ pub(super) struct SkillSetup {
     pub stat_set_index: usize,
     /// Extra gem levels granted by linked supports (`SupportedGemProperty`).
     pub support_level_bonus: f64,
+    /// Extra gem levels from items and other global modifiers (`GemGlobalLevel`).
+    pub global_level_bonus: f64,
     /// Extra gem quality granted by linked supports (`SupportedGemProperty`).
     pub support_quality_bonus: u32,
     /// Names of the linked support gems.
@@ -523,6 +525,7 @@ pub(super) fn build_skill(
         )
     };
     setup.support_level_bonus = supp_lvl;
+    setup.global_level_bonus = env_level_bonus;
     setup.support_quality_bonus = supp_qual;
     if let Some(gem) = gem {
         supports::add_corruption_mods(gem, &mut setup);

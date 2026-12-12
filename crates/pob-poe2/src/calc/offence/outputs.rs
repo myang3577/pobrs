@@ -1,6 +1,6 @@
 //! Output of the main skill: hand stats, base damage, hit stats, repeats, burst, and costs.
 
-use pob_core::mod_db::{ModDB, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
 use super::mechanics::skill_cooldown;
 use super::{
@@ -258,8 +258,51 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
         );
         o.set("GemQuality", base_q + bonus_q);
     }
+    if o.breakdowns.is_some() && inp.main.has_source() {
+        gem_breakdowns(inp, o);
+    }
     hit::hands::record(&inp.hit_stats(), o);
     record_limits_and_flasks(inp, o);
+}
+
+/// `breakdown.GemLevel` and `breakdown.GemQuality` of the main skill.
+fn gem_breakdowns(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
+    let cfg = &inp.passes[0].cfg;
+    let sum = |name: &str| inp.db.sum(ModType::Base, &[name], cfg);
+    let total = |name: &str| o.number(name).unwrap_or(0.0);
+    let gem = inp.main.gem.filter(|_| !inp.main.granted_by_support);
+    let level = calcs::defence::gem::GemLevel {
+        gem: gem.map_or(f64::from(inp.level), |gem| {
+            f64::from(gem.level.unwrap_or(1))
+        }),
+        support: inp.setup.support_level_bonus,
+        items: inp.setup.global_level_bonus,
+        corruption: sum("GemCorruptionLevel"),
+        inherits: gem.is_none(),
+        total: total("GemLevel"),
+    };
+    // The global quality bonus is part of the quality of every gem.
+    let global = sum("GemGlobalQuality")
+        + inp
+            .env
+            .db
+            .sum(ModType::Base, &["ActiveGemQuality"], &EvalConfig::default())
+            .round();
+    let quality = inp
+        .main
+        .gem
+        .and_then(|gem| gem.quality)
+        .map_or(0.0, f64::from);
+    let parts = [
+        (quality - global).max(0.0) + sum("GemQuality"),
+        f64::from(inp.setup.support_quality_bonus) + sum("GemSupportQuality"),
+        global,
+    ];
+    let quality_total = total("GemQuality");
+    if let Some(b) = o.breakdown() {
+        calcs::defence::gem::level(b, &level);
+        calcs::defence::gem::quality(b, parts, quality_total);
+    }
 }
 
 /// Trap and mine limits and flask values. Upstream writes them after the early return for a
