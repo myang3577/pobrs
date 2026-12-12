@@ -21,27 +21,28 @@ pub use self::adoption::{AdoptingGroup, adopting_group};
 use self::item_skills::{ItemSkill, SlotItems};
 use self::slot_supports::SlotSupports;
 pub(in crate::calc) use self::thorns::without_unused_thorns;
-pub(in crate::calc) use self::tree::with_tree_groups;
+use self::tree::TreeSkill;
+pub(in crate::calc) use self::tree::{with_granted_groups, with_tree_groups};
 use super::{gem_skill, granted_skill_level};
 use crate::calc::output::GroupSpiritReservation;
 use crate::calc::setup::weapon_sets::DEFAULT_ATTACK_SOURCE;
 use crate::calc::setup::{Env, active_item_set, gem_stat_requirement};
 
-/// A build with the socket groups of the skills that its items grant.
-pub(in crate::calc) struct ItemGroups {
+/// A build with the socket groups of its granted skills.
+pub(in crate::calc) struct GrantedGroups {
     pub(in crate::calc) doc: BuildDocument,
     /// Index that each group has in the original build. `None` for a new group.
     original_indices: Vec<Option<usize>>,
     /// Index of each group of the original build. `None` for a removed group.
     group_indices: Vec<Option<usize>>,
     set_index: usize,
-    /// Whether an item grants the skill of each group.
+    /// Whether each group has a matching grant.
     granted: Vec<bool>,
     /// Index of the main group. `None` after its removal.
     main: Option<usize>,
 }
 
-impl ItemGroups {
+impl GrantedGroups {
     fn new(doc: &BuildDocument, set_index: usize) -> Self {
         let count = doc.skill_sets[set_index].groups.len();
         let mut doc = doc.clone();
@@ -110,7 +111,13 @@ impl ItemGroups {
     /// Adds the group of `skill`, or updates the group that the build has for it. Returns the
     /// index of the group.
     fn grant(&mut self, skill: &ItemSkill<'_>) -> usize {
-        let index = match (self.group_of(skill), self.legacy_group_of(skill)) {
+        let index = self.adopt_or_create(self.group_of(skill), self.legacy_group_of(skill));
+        skill.update(&mut self.groups_mut()[index]);
+        index
+    }
+
+    fn adopt_or_create(&mut self, own: Option<usize>, legacy: Option<usize>) -> usize {
+        let index = match (own, legacy) {
             (Some(own), Some(legacy)) => {
                 self.merge(own, legacy);
                 legacy - usize::from(own < legacy)
@@ -119,7 +126,6 @@ impl ItemGroups {
             (None, None) => self.push_group(),
         };
         self.granted[index] = true;
-        skill.update(&mut self.groups_mut()[index]);
         index
     }
 
@@ -355,7 +361,16 @@ pub(in crate::calc) fn with_item_groups(
     doc: &BuildDocument,
     data: &GameDataBundle,
     has_flag: impl Fn(&str) -> bool,
-) -> Option<ItemGroups> {
+) -> Option<GrantedGroups> {
+    with_grants(doc, data, has_flag, &[])
+}
+
+fn with_grants(
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    has_flag: impl Fn(&str) -> bool,
+    tree_skills: &[TreeSkill<'_>],
+) -> Option<GrantedGroups> {
     let set_index = active_set_index(doc)?;
     let groups = &doc.skill_sets[set_index].groups;
     let items = SlotItems {
@@ -365,11 +380,14 @@ pub(in crate::calc) fn with_item_groups(
     };
     let mut skills = items.granted_skills();
     skills.extend(items.default_attacks());
-    if skills.is_empty() && !groups.iter().any(is_item_group) {
+    if tree_skills.is_empty() && skills.is_empty() && !groups.iter().any(is_item_group) {
         return None;
     }
     let mut slot_supports = SlotSupports::of_groups(groups, data);
-    let mut result = ItemGroups::new(doc, set_index);
+    let mut result = GrantedGroups::new(doc, set_index);
+    for skill in tree_skills {
+        result.grant_tree(skill);
+    }
     let mut replaced = Vec::new();
     for skill in &skills {
         let index = result.grant(skill);

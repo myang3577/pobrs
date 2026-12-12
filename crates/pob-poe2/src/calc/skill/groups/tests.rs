@@ -5,10 +5,10 @@ use pob_core::build_xml::{BuildDocument, GemSpec};
 use pob_core::mod_db::{Mod, ModStore, ModType};
 use pob_data_gen::game_data::{GameDataBundle, SkillOrigin};
 
-use super::{ItemGroups, adopting_group, with_item_groups, with_usable_item_levels};
+use super::{GrantedGroups, adopting_group, with_item_groups, with_usable_item_levels};
 use crate::calc::setup::Env;
 
-pub(super) fn item_groups(doc: &BuildDocument, data: &GameDataBundle) -> Option<ItemGroups> {
+pub(super) fn item_groups(doc: &BuildDocument, data: &GameDataBundle) -> Option<GrantedGroups> {
     with_item_groups(doc, data, |_| false)
 }
 

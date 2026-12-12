@@ -1,12 +1,13 @@
 //! Tests for the socket groups of the skills that passive nodes grant.
 
+use pob_core::CalcMode;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{GameDataBundle, SkillOrigin};
 use pob_data_gen::tree::PassiveTreeData;
 
 use crate::calc::tests::{constants, game_data, ranger_tree, test_env};
-use crate::calc::{Poe2GameData, buffs, calculate_build, with_changed_gems};
+use crate::calc::{Poe2GameData, buffs, calculate_build, skill, with_changed_gems};
 
 #[test]
 fn tree_granted_virtuous_barrier_scales_with_motes() -> Result<(), String> {
@@ -41,6 +42,48 @@ fn tree_group_keeps_its_linked_supports() -> Result<(), String> {
     // Upstream replaces only the first gem of the group (`CalcSetup.lua:1935-1965`).
     let linked = "<Skill source=\"Tree:6\" enabled=\"true\"><Gem nameSpec=\"Virtuous Barrier\" skillId=\"Barrier\" level=\"9\" enabled=\"false\"/><Gem nameSpec=\"Boost\" skillId=\"Boost\" level=\"1\" enabled=\"true\"/></Skill>";
     assert_eq!(barrier_life_inc(linked)?, 12.0);
+    Ok(())
+}
+
+#[test]
+fn a_saved_tree_group_merges_into_the_plain_group() -> Result<(), String> {
+    let (tree, mut data, mut doc) = barrier_build(
+        r#"<Skill enabled="true" includeInFullDPS="false">
+            <Gem skillId="Barrier" nameSpec="Virtuous Barrier" level="1"/>
+          </Skill>
+          <Skill source="Tree:6" enabled="true" includeInFullDPS="true">
+            <Gem skillId="Barrier" nameSpec="Virtuous Barrier" level="1"/>
+            <Gem skillId="Boost" nameSpec="Boost" level="1"/>
+          </Skill>"#,
+        "Attack",
+        "",
+    )?;
+    data.skills
+        .iter_mut()
+        .find(|skill| skill.id == "Barrier")
+        .ok_or("no Virtuous Barrier in fixture")?
+        .origin = SkillOrigin::Passive;
+    doc.meta.main_socket_group = 3;
+    let constants = constants()?;
+    let game = Poe2GameData {
+        tree: &tree,
+        data: &data,
+        constants: &constants,
+    };
+    let adopted =
+        skill::with_granted_groups(&doc, game, CalcMode::Effective).ok_or("no adoption")?;
+    assert_eq!(adopted.map_group_index(2), Some((1, true)));
+    assert_eq!(adopted.doc.meta.main_socket_group, 2);
+    let groups = &adopted.doc.skill_sets[0].groups;
+    assert_eq!(groups.len(), 2);
+    assert!(!groups[1].include_in_full_dps);
+    assert_eq!(groups[1].gems[1].skill_id.as_deref(), Some("Boost"));
+    assert_eq!(
+        calculate_build(&doc, &tree, &data, &constants)
+            .output
+            .number("FullDPS"),
+        Some(0.0)
+    );
     Ok(())
 }
 

@@ -333,8 +333,8 @@ pub(in crate::calc) fn gem_level(skill: &SkillDef, gem: Option<&GemSpec>, bonus:
     }
 }
 
-/// Returns a copy of `doc` where the gems of item, tree, and default attack socket groups are not
-/// corrupted. Upstream resets `corrupted` and `corruptLevel` of granted gems
+/// Returns a copy of `doc` where the first gem of each granted group is not corrupted.
+/// Upstream resets `corrupted` and `corruptLevel` of granted gems
 /// (`CalcSetup.lua:1947-1957`) and skips the corruption mods of `fromItem` and `fromTree` gems
 /// (`CalcActiveSkill.lua:794`). `None` when no such gem is corrupted.
 pub(in crate::calc) fn without_granted_corruption(doc: &BuildDocument) -> Option<BuildDocument> {
@@ -348,8 +348,8 @@ pub(in crate::calc) fn without_granted_corruption(doc: &BuildDocument) -> Option
             is_granted(group)
                 && group
                     .gems
-                    .iter()
-                    .any(|gem| gem.corrupted || gem.corrupt_level != 0)
+                    .first()
+                    .is_some_and(|gem| gem.corrupted || gem.corrupt_level != 0)
         })
     });
     if !needs_fix {
@@ -357,11 +357,11 @@ pub(in crate::calc) fn without_granted_corruption(doc: &BuildDocument) -> Option
     }
     let mut fixed = doc.clone();
     for group in fixed.skill_sets.iter_mut().flat_map(|set| &mut set.groups) {
-        if is_granted(group) {
-            for gem in &mut group.gems {
-                gem.corrupted = false;
-                gem.corrupt_level = 0;
-            }
+        if is_granted(group)
+            && let Some(gem) = group.gems.first_mut()
+        {
+            gem.corrupted = false;
+            gem.corrupt_level = 0;
         }
     }
     Some(fixed)
