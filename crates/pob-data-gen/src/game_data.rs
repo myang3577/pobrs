@@ -72,6 +72,7 @@ struct RawGameDataBundle {
     #[serde(default)]
     foulborn: Vec<FoulbornModDef>,
     item_affixes: Vec<ItemAffixDef>,
+    /// Only `PoE` 1 has Crucible modifiers.
     #[serde(default)]
     crucible: Option<CrucibleCatalog>,
     config_options: Vec<ConfigSection>,
@@ -264,6 +265,9 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
         check_minions(raw.game, &raw.minions)?;
         if raw.legion.nodes.is_empty() {
             return Err("no Legion passives".to_owned());
+        }
+        if raw.game == Game::Poe1 && raw.crucible.is_none() {
+            return Err("PoE 1 data has no crucible".to_owned());
         }
         check_references(&raw.gems, &skill_index)?;
         let gem_name_index = index_first_names(&raw.gems);
