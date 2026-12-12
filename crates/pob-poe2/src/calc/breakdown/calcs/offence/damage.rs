@@ -183,7 +183,14 @@ pub(super) fn write(
             ));
         }
         let tables = vec![table];
-        b.set_breakdown(kind, CalcBreakdown { lines, tables });
+        b.set_breakdown(
+            kind,
+            CalcBreakdown {
+                lines,
+                tables,
+                ..CalcBreakdown::default()
+            },
+        );
     }
 }
 
