@@ -105,7 +105,7 @@ impl DesktopState {
         let tree = bundle
             .tree_for_version(spec_version)
             .map_err(|err| err.to_string())?;
-        let counts = allocation_counts(&doc, Some(tree), Some(&output));
+        let counts = allocation_counts(&doc, Some(tree), Some(&bundle.constants), Some(&output));
         // A separate cache keeps the item metadata of the active build for its next view.
         build_view::build_view(
             &doc,

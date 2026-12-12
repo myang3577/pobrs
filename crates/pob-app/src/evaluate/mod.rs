@@ -8,6 +8,7 @@ mod calcs_tab;
 mod calcs_target;
 mod display;
 mod granted_groups;
+mod progress;
 mod stat_value;
 #[cfg(test)]
 mod tree_version_tests;
@@ -41,6 +42,7 @@ pub use display::{
     SidebarView, TextSpan, sidebar_view,
 };
 pub(crate) use granted_groups::sync_granted_groups;
+pub use progress::{Labyrinth, PlayerProgress};
 pub use weapon_sets::{FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets};
 
 use crate::{AppError, GameBundle};

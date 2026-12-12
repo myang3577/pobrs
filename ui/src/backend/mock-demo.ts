@@ -6,10 +6,10 @@
 
 import { BLANK_SETS, DEMO_SETS, EMPTY_TREE_COUNTS } from "./mock-build/sets";
 import type { BuildView, Game, StatMap } from "./types";
+import { MOCK_GOLD_PER_POINT, TREE_VERSIONS, mockProgress } from "./mock-build/passive";
 import { classesForGame, slotsForGame } from "../header/game-metadata";
 import { parseMockItemControls, parseMockItemCraftState } from "./mock-build/item-controls";
 import { supportedBreakdownStatsForGame, withSidebar } from "./mock-build/stats";
-import { TREE_VERSIONS } from "./mock-build/passive/demo-tree";
 import { compatibleSlotsForItem } from "../header/item-slots";
 import { demoSkills } from "./mock-build/gems/choices";
 import { mockVisibleOptions } from "./mock-build/config/options";
@@ -142,6 +142,8 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
       budget_points: 3,
       max_points: 123,
       max_ascendancy: 8,
+      progress: mockProgress(game, 3),
+      gold_per_point: MOCK_GOLD_PER_POINT,
     },
     ascend_class_name: ascendClassName,
     bandit: null,

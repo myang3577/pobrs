@@ -7,6 +7,9 @@ use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde::{Deserialize, Serialize};
 
+use pob_data_gen::constants::GameConstants;
+
+use super::progress::{PlayerProgress, estimate_progress};
 use super::{CLUSTER_NODE_ID_MIN, UnifiedCalcOutput, active_spec};
 
 /// Passive points from character levels 2 to 100 (upstream `Build.lua` `99`).
@@ -59,6 +62,14 @@ pub struct AllocationCounts {
     /// Weapon set point counts and budget. `PoE` 2 only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub weapon_sets: Option<WeaponSetPointCounts>,
+    /// The progress that [`Self::budget_points`] need: the point tooltip of upstream.
+    #[serde(default)]
+    pub progress: PlayerProgress,
+    /// Gold that the refund of one passive point costs at the character level (upstream
+    /// `data.goldRespecPrices`). An ascendancy point costs five times as much. Zero without
+    /// game data.
+    #[serde(default)]
+    pub gold_per_point: u32,
 }
 
 impl AllocationCounts {
@@ -168,13 +179,15 @@ fn count_nodes(
     (counts, seen)
 }
 
-/// Computes the allocated point counts of `doc`'s active spec and their budgets. `output` is the
-/// calculation of `doc`. It gives the `ExtraPoints` and `PassivePointsToWeaponSetPoints` stats;
-/// without it they are zero.
+/// Computes the allocated point counts of `doc`'s active spec, their budgets, the progress that
+/// they need, and the refund price of a point. `output` is the calculation of `doc`. It gives the
+/// `ExtraPoints` and `PassivePointsToWeaponSetPoints` stats; without it they are zero.
+/// `constants` gives the refund price; without it the price is zero.
 #[must_use]
 pub fn allocation_counts(
     doc: &BuildDocument,
     tree: Option<&PassiveTreeData>,
+    constants: Option<&GameConstants>,
     output: Option<&UnifiedCalcOutput>,
 ) -> AllocationCounts {
     let Some(spec) = active_spec(doc) else {
@@ -199,5 +212,9 @@ pub fn allocation_counts(
             counts.weapon_sets = Some(sets);
         }
     }
+    let budget = u32::try_from(counts.budget_points).unwrap_or(u32::MAX - 1);
+    counts.progress = estimate_progress(doc.game, budget, extra);
+    counts.gold_per_point =
+        constants.map_or(0, |constants| constants.gold_respec_price(doc.meta.level));
     counts
 }

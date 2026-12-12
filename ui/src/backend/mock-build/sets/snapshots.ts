@@ -7,6 +7,7 @@
 // WeakMap and Map helpers hold per-set snapshots for in-memory mock builds.
 
 import type { BuildView, SetKind } from "../../types";
+import { mockProgress } from "../passive/progress";
 
 interface TreeSpecSnapshot {
   readonly allocated_nodes: readonly number[];
@@ -88,6 +89,8 @@ const EMPTY_TREE_COUNTS: BuildView["allocation_counts"] = {
   budget_points: 0,
   max_points: 0,
   max_ascendancy: 0,
+  progress: mockProgress("poe1", 0),
+  gold_per_point: 0,
 };
 
 function emptyTreeSpec(): TreeSpecSnapshot {

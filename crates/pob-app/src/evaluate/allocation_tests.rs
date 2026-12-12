@@ -2,7 +2,7 @@
 
 use pob_core::Game;
 
-use super::{AllocationCounts, UnifiedCalcOutput, WeaponSetPointCounts};
+use super::{AllocationCounts, PlayerProgress, UnifiedCalcOutput, WeaponSetPointCounts};
 use crate::AppState;
 use crate::edit_tests::state_with;
 
@@ -52,5 +52,35 @@ fn point_budgets_follow_upstream_build_progress() -> TestResult {
     let saturated = poe2.allocation_counts(Some(&output))?;
     assert_eq!(saturated.max_points, u32::MAX);
     assert_eq!(saturated.weapon_sets.map(|ws| ws.max), Some(u32::MAX));
+    Ok(())
+}
+
+#[test]
+fn allocation_counts_uses_total_as_points_when_tree_is_not_loaded() -> TestResult {
+    let xml = r#"<PathOfBuilding><Build level="80" className="Marauder"/>
+<Tree activeSpec="1"><Spec classId="1" treeVersion="3_30" nodes="1,2,3,4,65536"/></Tree>
+</PathOfBuilding>"#;
+    let state = state_with(xml)?;
+    assert_eq!(
+        state.allocation_counts(None)?,
+        AllocationCounts {
+            points: 5,
+            ascendancy: 0,
+            total: 5,
+            budget_points: 5,
+            max_points: 122,
+            max_ascendancy: 8,
+            weapon_sets: None,
+            progress: PlayerProgress {
+                required_level: 6,
+                act: Some(1),
+                quest_points: Some(0),
+                extra_points: 0,
+                labyrinth: None,
+            },
+            // Without game data there is no price.
+            gold_per_point: 0,
+        }
+    );
     Ok(())
 }

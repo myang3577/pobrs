@@ -100,9 +100,17 @@ describe("tree toolbar allocation counts", () => {
         allocationCounts: {
           ascendancy: 0,
           budget_points: 3,
+          gold_per_point: 0,
           max_ascendancy: 0,
           max_points: 0,
           points: 3,
+          progress: {
+            act: 1,
+            extra_points: 0,
+            labyrinth: null,
+            quest_points: 0,
+            required_level: 1,
+          },
           total: 4,
         },
         buildRevision: 0,

@@ -369,7 +369,13 @@ impl AppState {
         let Some(doc) = self.active_build() else {
             return Ok(AllocationCounts::default());
         };
-        Ok(allocation_counts(doc, self.active_tree()?, output))
+        let constants = self.bundle(doc.game).map(|bundle| &bundle.constants);
+        Ok(allocation_counts(
+            doc,
+            self.active_tree()?,
+            constants,
+            output,
+        ))
     }
 
     /// Returns the passive tree data of the active spec. `None` when no build is imported or the

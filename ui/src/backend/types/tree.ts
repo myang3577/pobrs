@@ -207,6 +207,28 @@ interface AllocationCounts {
   readonly max_ascendancy: number;
   /** Weapon set points and their budget. `PoE` 2 only. */
   readonly weapon_sets?: WeaponSetCounts | undefined;
+  /** The progress that `budget_points` need: the point tooltip of upstream. */
+  readonly progress: PlayerProgress;
+  /**
+   * Gold that the refund of one passive point costs at the character level. An ascendancy point
+   * costs five times as much. `0` without game data.
+   */
+  readonly gold_per_point: number;
+}
+
+/** The labyrinth that upstream suggests for the required level. */
+type Labyrinth = "Cruel Lab" | "Merciless Lab" | "Normal Lab" | "Uber Lab";
+
+/** Estimated player progress of the allocated points (upstream `Build:EstimatePlayerProgress`). */
+interface PlayerProgress {
+  readonly required_level: number;
+  /** Act of the required level. `null` is "Endgame". */
+  readonly act: number | null;
+  /** Quest points until that act. `null` for `PoE` 2. */
+  readonly quest_points: number | null;
+  /** Points from other sources. `PoE` 1 counts them from act 3. */
+  readonly extra_points: number;
+  readonly labyrinth: Labyrinth | null;
 }
 
 /** Points of the two `PoE` 2 weapon sets and the budget of each set. */
@@ -248,12 +270,14 @@ export type {
   AnointRankEntry,
   AnointRankResult,
   AscendancyView,
+  Labyrinth,
   ClusterGraphView,
   MasteryEffectView,
   NodeOverrideView,
   NodePowerEntry,
   NodePowerResult,
   PassiveAttribute,
+  PlayerProgress,
   PowerStat,
   RankAnointsInput,
   TattooView,
