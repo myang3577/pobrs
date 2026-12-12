@@ -5,7 +5,8 @@ use pob_core::item::card::{
     ArmourCard, CardLine, CardLineKind, CardProperty, CardSection, ItemCard, WeaponCard,
     is_zero_line, requirement_texts,
 };
-use pob_core::mod_db::{EvalConfig, ModStore, ModType};
+use pob_core::item::usage::{CardUsageLine, ConsumableCard, Recovery, Stat};
+use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
@@ -45,6 +46,7 @@ pub fn item_card(
         ..Env::new(constants)
     };
     let required_level = required_level(&item, base, data);
+    let usage = usage_lines(&item, base);
     let is_spirit_item = base.spirit.is_some();
     // A weapon in the main hand has local values.
     let deferred = apply_read_item(&mut env, "Weapon 1", item, None, data);
@@ -66,10 +68,85 @@ pub fn item_card(
     properties.extend(equipment_properties(&env, base));
     ItemCard {
         properties,
+        usage,
         requirements: requirement_texts(required_level, attributes, CLASS_ATTRIBUTE),
         lines,
         jewel_sockets,
     }
+}
+
+/// What the flask or charm `item` does when it is used (`Item.lua:2746-2795`). Empty for other
+/// items.
+fn usage_lines(item: &Item, base: &BaseItemDef) -> Vec<CardUsageLine> {
+    let (stats, is_charm) = match (&base.flask, &base.charm) {
+        (Some(flask), _) => (flask, false),
+        (None, Some(charm)) => (charm, true),
+        (None, None) => return Vec::new(),
+    };
+    let mods: Vec<Mod> = item
+        .active_lines()
+        .into_iter()
+        .filter(|line| !line.has(LineFlag::Disabled))
+        .flat_map(|line| parse_mod(&line.text()).mods)
+        .collect();
+    // `calcLocal`: plain modifiers of the item. `MORE` modifiers multiply.
+    let local = |name: &str, mod_type: ModType| {
+        let values = mods
+            .iter()
+            .filter(|m| m.name == name && m.mod_type == mod_type)
+            .filter(|m| m.flags.is_empty() && m.keyword_flags.is_empty() && m.tags.is_empty())
+            .filter_map(|m| m.value.as_number());
+        if mod_type == ModType::More {
+            values.map(|value| 1.0 + value / 100.0).product()
+        } else {
+            values.sum::<f64>()
+        }
+    };
+    let quality = 1.0 + item.quality.unwrap_or(0.0) / 100.0;
+    let duration_inc = 1.0 + local("Duration", ModType::Inc) / 100.0;
+    let duration_more = local("Duration", ModType::More);
+    let round = |value: f64| (value * 10.0).round() / 10.0;
+    let duration = if is_charm {
+        round(stats.duration * duration_inc * quality * duration_more)
+    } else {
+        let rate = 1.0 + local("FlaskRecoveryRate", ModType::Inc) / 100.0;
+        round(stats.duration * duration_inc / rate * duration_more)
+    };
+    let instant = local("FlaskInstantRecovery", ModType::Base) / 100.0;
+    let recovery_mod = 1.0 + local("FlaskRecovery", ModType::Inc) / 100.0;
+    let resource = |base: f64| {
+        let amount = base * quality * recovery_mod;
+        (!is_charm && base > 0.0).then_some(Recovery {
+            gradual: amount * (1.0 - instant),
+            instant: amount * instant,
+            total: Stat {
+                value: amount,
+                base,
+            },
+        })
+    };
+    let charges_max = (stats.charges_max + local("FlaskCharges", ModType::Base))
+        * (1.0 + local("FlaskCharges", ModType::Inc) / 100.0);
+    let charges_used =
+        (stats.charges_used * (1.0 + local("FlaskChargesUsed", ModType::Inc) / 100.0)).floor();
+    ConsumableCard {
+        life: resource(stats.life),
+        mana: resource(stats.mana),
+        duration: Stat {
+            value: duration,
+            base: stats.duration,
+        },
+        charges_used: Stat {
+            value: charges_used,
+            base: stats.charges_used,
+        },
+        charges_max: Stat {
+            value: charges_max,
+            base: stats.charges_max,
+        },
+        buff: stats.buff.clone(),
+    }
+    .lines()
 }
 
 /// Level requirement of an item and of its runes (`Item.lua:1767-1795`).

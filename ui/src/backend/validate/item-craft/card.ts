@@ -60,6 +60,13 @@ function parseItemCard(value: unknown, command: string): ItemCardContent {
       };
     }),
     requirements: parseStringArray(obj, "requirements", command),
+    usage: expectArray(obj, "usage", command).map((entry) => {
+      const line = expectRecord(entry, command, "item card usage line");
+      return {
+        modified: expectBoolean(line, "modified", command),
+        text: expectString(line, "text", command),
+      };
+    }),
   };
 }
 

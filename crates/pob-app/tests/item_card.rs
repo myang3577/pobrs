@@ -178,3 +178,107 @@ fn poe2_cards_show_local_values_and_the_level_of_runes() -> TestResult {
     );
     Ok(())
 }
+
+fn flask(life: f64, duration: f64, charges: (f64, f64), buff: &[&str]) -> Value {
+    json!({ "life": life, "mana": 0, "duration": duration, "charges_used": charges.0,
+        "charges_max": charges.1, "buff": buff })
+}
+
+fn usage(card: &ItemCard) -> Vec<&str> {
+    card.usage.iter().map(|line| line.text.as_str()).collect()
+}
+
+#[test]
+fn poe1_flask_and_tincture_cards_show_what_they_do_when_used() -> TestResult {
+    let life = with(
+        base("Divine Life Flask", "Flask", 60, [0; 3]),
+        "flask",
+        flask(1000.0, 4.0, (15.0, 45.0), &[]),
+    );
+    let ruby = with(
+        base("Ruby Flask", "Flask", 18, [0; 3]),
+        "flask",
+        flask(0.0, 4.0, (30.0, 60.0), &["+40% to Fire Resistance"]),
+    );
+    let tincture = with(
+        base("Ashbark Tincture", "Tincture", 1, [0; 3]),
+        "tincture",
+        json!({ "mana_burn": 0.6, "cooldown": 7 }),
+    );
+    let tables = json!({ "bases": [life, ruby, tincture] });
+    let life = card(
+        Game::Poe1,
+        tables.clone(),
+        "Rarity: MAGIC\nDivine Life Flask\nQuality: 20\n40% increased Life Recovered\n\
+         25% reduced Charges per use\n+10 to Maximum Charges",
+    )?;
+    // 1000 * 1.2 quality * 1.4 recovered; floor(15 * 0.75) charges per use.
+    assert_eq!(
+        usage(&life),
+        [
+            "Recovers 1680 Life over 4.00 Seconds",
+            "Consumes 11 of 55 Charges on use"
+        ]
+    );
+    let ruby = card(
+        Game::Poe1,
+        tables.clone(),
+        "Rarity: NORMAL\nRuby Flask\nQuality: 20",
+    )?;
+    assert_eq!(
+        usage(&ruby),
+        [
+            "Lasts 4.80 Seconds",
+            "Consumes 30 of 60 Charges on use",
+            "+40% to Fire Resistance"
+        ]
+    );
+    assert!(ruby.usage[0].modified && !ruby.usage[1].modified);
+    let tincture = card(Game::Poe1, tables, "Rarity: NORMAL\nAshbark Tincture")?;
+    // Upstream adds 0.01 to the burn interval and divides by `1 + more / 100` of a product of 1.
+    assert_eq!(
+        usage(&tincture),
+        [
+            "Inflicts Mana Burn every 0.60 Seconds",
+            "7.00 Second Cooldown When Deactivated"
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn poe2_flask_and_charm_cards_show_what_they_do_when_used() -> TestResult {
+    let life = with(
+        base("Ultimate Life Flask", "Flask", 50, [0; 3]),
+        "flask",
+        flask(500.0, 3.0, (10.0, 75.0), &[]),
+    );
+    let charm = with(
+        base("Thawing Charm", "Charm", 1, [0; 3]),
+        "charm",
+        flask(0.0, 3.0, (20.0, 40.0), &[]),
+    );
+    let tables = json!({ "bases": [life, charm] });
+    let life = card(
+        Game::Poe2,
+        tables.clone(),
+        "Rarity: MAGIC\nUltimate Life Flask\n30% increased Life Recovered",
+    )?;
+    assert_eq!(
+        usage(&life),
+        [
+            "Recovers 650 Life over 3.00 Seconds",
+            "Consumes 10 of 75 Charges on use"
+        ]
+    );
+    let charm = card(
+        Game::Poe2,
+        tables,
+        "Rarity: NORMAL\nThawing Charm\nQuality: 10",
+    )?;
+    assert_eq!(
+        usage(&charm),
+        ["Lasts 3.30 Seconds", "Consumes 20 of 40 Charges on use"]
+    );
+    Ok(())
+}

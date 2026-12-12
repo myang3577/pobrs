@@ -217,9 +217,18 @@ interface ItemCardLine {
   readonly disabled: boolean;
 }
 
+/** A line of what a flask, charm, or tincture does when it is used. */
+interface ItemCardUsageLine {
+  readonly text: string;
+  /** Whether the modifiers or the quality of the item change a value of its base. */
+  readonly modified: boolean;
+}
+
 /** Content of an item card that the backend computes. */
 interface ItemCardContent {
   readonly properties: readonly ItemCardProperty[];
+  /** What a flask, charm, or tincture does when it is used. Empty for other items. */
+  readonly usage: readonly ItemCardUsageLine[];
   readonly requirements: readonly string[];
   readonly lines: readonly ItemCardLine[];
 }

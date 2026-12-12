@@ -8,6 +8,7 @@ use pob_core::item::card::{
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
 use super::{SlotItem, process};
+use crate::calc::buffs::flasks::usage_lines;
 use crate::calc::cluster;
 use crate::calc::setup::is_jewel_line;
 use crate::item::{ItemBases, ItemModLine, ParsedItem};
@@ -28,6 +29,7 @@ pub fn item_card(raw: &RawItem, data: &GameDataBundle, bases: &ItemBases) -> Ite
     let level = parsed.level_req.or_else(|| base.map(|base| base.req_level));
     ItemCard {
         properties: base.map_or_default(|base| properties(&item, base)),
+        usage: base.map_or_default(|base| usage_lines(&parsed, base)),
         requirements: requirement_texts(level.unwrap_or(0), item.req, CLASS_ATTRIBUTE),
         lines: lines(&parsed),
         jewel_sockets: item.abyssal_sockets,

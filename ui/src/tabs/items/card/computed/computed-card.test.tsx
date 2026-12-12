@@ -51,6 +51,7 @@ const CARD: ItemCardContent = {
     { label: "Attacks per Second", modified: false, value: "1.30" },
   ],
   requirements: ["Level 58", "81 Str"],
+  usage: [],
 };
 const ITEM_ID = 7;
 const CARDS = { [ITEM_ID]: CARD };
@@ -95,6 +96,16 @@ describe("computed item card", () => {
     expect(screen.getByText("Adds 7 to 26 Physical Damage")).toBeDefined();
     expect(screen.getByText("1.30").className).toBe("item-card-base-value");
     expect(itemCard).not.toHaveBeenCalled();
+  });
+
+  it("shows what a flask, charm, or tincture does when it is used", () => {
+    const usage = [{ modified: true, text: "Consumes 11 of 55 Charges on use" }];
+    renderCard({ [ITEM_ID]: { ...CARD, usage } }, vi.fn<ItemCardQuery>());
+    const stats = [...screen.getByLabelText("Item stats").children].map((row) => row.textContent);
+    expect(stats).toContain("Consumes 11 of 55 Charges on use");
+    expect(screen.getByText("Consumes 11 of 55 Charges on use").className).toContain(
+      "item-card-value",
+    );
   });
 
   it("marks lines that the calculation does not read and lines that are off", () => {

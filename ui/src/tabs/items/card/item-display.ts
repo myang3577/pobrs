@@ -36,6 +36,13 @@ interface ItemProperty {
   readonly modified: boolean;
 }
 
+/** A line of what a flask, charm, or tincture does when it is used. */
+interface ItemUsage {
+  readonly text: string;
+  /** Whether the modifiers or the quality of the item change a value of its base. */
+  readonly modified: boolean;
+}
+
 /** The sections of an item card, in display order. */
 interface ItemDisplay {
   readonly rarity: ItemRarity;
@@ -52,6 +59,8 @@ interface ItemDisplay {
   readonly catalyst: string | undefined;
   readonly runes: readonly string[];
   readonly properties: readonly ItemProperty[];
+  /** What a flask, charm, or tincture does when it is used. Only the backend computes it. */
+  readonly usage: readonly ItemUsage[];
   readonly requirements: readonly string[];
   readonly enchants: readonly ItemMod[];
   readonly implicits: readonly ItemMod[];
@@ -538,6 +547,7 @@ function parseItemDisplay(raw: string, base?: ResolvedBase): ItemDisplay {
     rarity,
     requirements: draft.requirements,
     runes: draft.runes,
+    usage: [],
   };
 }
 

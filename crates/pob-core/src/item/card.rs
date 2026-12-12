@@ -2,6 +2,8 @@
 
 use serde::Serialize;
 
+use super::usage::CardUsageLine;
+
 /// A computed property of an item, for example `Attacks per Second`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct CardProperty {
@@ -77,6 +79,8 @@ pub struct CardLine {
 pub struct ItemCard {
     /// Weapon and armour values. Empty for other items.
     pub properties: Vec<CardProperty>,
+    /// What a flask, charm, or tincture does when it is used. Empty for other items.
+    pub usage: Vec<CardUsageLine>,
     /// What a character needs to use the item, for example `Level 60` and `120 Str`.
     pub requirements: Vec<String>,
     /// Modifier lines of the selected variant, in display order.

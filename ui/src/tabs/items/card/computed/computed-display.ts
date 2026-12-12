@@ -66,6 +66,7 @@ function withComputedCard(
     implicits: section("implicit"),
     properties: shownProperties(display, card),
     requirements: card.requirements,
+    usage: card.usage,
   };
 }
 

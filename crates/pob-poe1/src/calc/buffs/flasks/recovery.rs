@@ -19,7 +19,7 @@ pub(super) struct FlaskRecovery {
 }
 
 /// Sum of the local modifiers of one name and type (`calcLocal`). `More` multiplies.
-fn local_value(mods: &[Mod], name: &str, mod_type: ModType) -> f64 {
+pub(super) fn local_value(mods: &[Mod], name: &str, mod_type: ModType) -> f64 {
     let values = mods
         .iter()
         .filter(|m| m.name == name && m.mod_type == mod_type)

@@ -59,7 +59,10 @@ function propertyClassName(modified: boolean): string {
 
 function renderStatsSection(item: ItemDisplay, separatorKey: string): JSX.Element | undefined {
   const hasStats =
-    item.catalyst !== undefined || item.properties.length > 0 || item.requirements.length > 0;
+    item.catalyst !== undefined ||
+    item.properties.length > 0 ||
+    item.usage.length > 0 ||
+    item.requirements.length > 0;
   if (!hasStats) {
     return undefined;
   }
@@ -77,6 +80,11 @@ function renderStatsSection(item: ItemDisplay, separatorKey: string): JSX.Elemen
           <li key={key} className="item-card-property">
             <span className="muted">{property.label}: </span>
             <span className={propertyClassName(property.modified)}>{property.value}</span>
+          </li>
+        ))}
+        {withKeys(item.usage, (line) => line.text).map(({ item: line, key }) => (
+          <li key={key} className={`item-card-property ${propertyClassName(line.modified)}`}>
+            {line.text}
           </li>
         ))}
         {item.requirements.length > 0 && (
