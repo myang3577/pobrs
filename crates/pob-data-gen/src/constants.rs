@@ -196,4 +196,20 @@ impl GameConstants {
         }
         Ok(constants)
     }
+
+    /// Gold that the refund of one passive point costs at character `level` (upstream
+    /// `data.goldRespecPrices[characterLevel]`). A level outside the table uses its nearest end.
+    #[must_use]
+    pub fn gold_respec_price(&self, level: u32) -> u32 {
+        let prices = match self {
+            Self::Poe1(constants) => &constants.gold_respec_prices,
+            Self::Poe2(constants) => &constants.gold_respec_prices,
+        };
+        let index = usize::try_from(level.saturating_sub(1)).unwrap_or(usize::MAX);
+        prices
+            .get(index)
+            .or_else(|| prices.last())
+            .copied()
+            .unwrap_or(0)
+    }
 }
