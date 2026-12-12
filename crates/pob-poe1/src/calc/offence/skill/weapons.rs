@@ -125,11 +125,22 @@ pub(super) fn has_shield(env: &Env<'_>) -> bool {
 
 /// Main hand weapon, or the class unarmed attack.
 pub(in crate::calc) fn main_hand(env: &Env<'_>) -> Option<WeaponData> {
-    let wielded = env.item("Weapon 1").and_then(|item| item.weapon.clone());
     // Manifested Dancing Dervishes replace the main hand with the class unarmed attack
     // (`CalcPerform.lua:3584-3590`). The skill keeps the flags of the wielded weapon, which
     // upstream sets before.
     let disabled = env.db.flag(&["DisableWeapons"], &EvalConfig::default());
+    main_hand_of(env, disabled)
+}
+
+/// Main hand weapon that upstream sets in `CalcSetup` (`CalcSetup.lua:1623`), before
+/// Manifested Dancing Dervishes replace it.
+pub(in crate::calc) fn wielded_main_hand(env: &Env<'_>) -> Option<WeaponData> {
+    main_hand_of(env, false)
+}
+
+/// Main hand weapon, or the class unarmed attack when there is none or `disabled`.
+fn main_hand_of(env: &Env<'_>, disabled: bool) -> Option<WeaponData> {
+    let wielded = env.item("Weapon 1").and_then(|item| item.weapon.clone());
     if let Some(weapon) = wielded.as_ref().filter(|_| !disabled) {
         return Some(weapon.clone());
     }

@@ -12,6 +12,5 @@ poe1/variations/items/K8DSF7pAtrUa/dup
 poe1/variations/items/K8DSF7pAtrUa/k8_rose
 poe1/variations/items/K8DSF7pAtrUa/kalandra
 poe1/variations/items/_S9pWnHIblbX/rose_s9
-poe1/variations/items/_S9pWnHIblbX/s9_derv
 poe1/variations/items/nqvLGvcT5esP/dup
 poe1/variations/items/vOFRYzSImVbr/dup

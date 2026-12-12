@@ -67,7 +67,7 @@ mod calc {
         mod totems;
         mod warcries;
         mod weapons {
-            mod disabled;
+            pub(super) mod disabled;
             mod item_lines;
             mod wielded;
         }

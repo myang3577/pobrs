@@ -6,12 +6,23 @@ use crate::{Gear, Node, Spec, TestResult, constants, data, item};
 
 use crate::calc::fixtures::{START_NODE, SkillSpec, add_skill, eval_main};
 
-/// A buff skill that sets `DisableWeapons`, as Manifested Dancing Dervishes do.
+/// A group of the skill of [`add_weapon_disabler`].
+pub(in crate::calc) const DISABLER_GROUP: &str = "<Skill enabled=\"true\" slot=\"\"><Gem \
+    nameSpec=\"WeaponDisabler\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>";
+
 fn weapon_disabler_bundle()
 -> Result<pob_data_gen::game_data::GameDataBundle, Box<dyn std::error::Error>> {
     let mut bundle = data()?;
+    add_weapon_disabler(&mut bundle)?;
+    Ok(bundle)
+}
+
+/// Adds a buff skill that sets `DisableWeapons`, as Manifested Dancing Dervishes do.
+pub(in crate::calc) fn add_weapon_disabler(
+    bundle: &mut pob_data_gen::game_data::GameDataBundle,
+) -> TestResult {
     add_skill(
-        &mut bundle,
+        bundle,
         &SkillSpec {
             id: "WeaponDisabler",
             is_support: false,
@@ -28,7 +39,7 @@ fn weapon_disabler_bundle()
             tags: json!([{"type": "GlobalEffect", "effectType": "Buff"}]),
         },
     )?;
-    Ok(bundle)
+    Ok(())
 }
 
 #[test]
