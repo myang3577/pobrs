@@ -1,5 +1,2 @@
-poe1/variations/items/2vz5a2ZMyfcl/Clayshaper__Tear_of_Purity__Triggers_Level_Elemental_Aegis_when_Equipped
 poe1/variations/items/2vz5a2ZMyfcl/Grants_Level_Sniper_s_Mark__Trigger_Level_Intimidating_Cry_on_Hit
-poe1/variations/items/2vz5a2ZMyfcl/Socketed_Gems_are_Supported_by_Level_Sadism_S__Soulwrest
-poe1/variations/items/2vz5a2ZMyfcl/United_in_Dream
 poe1/variations/items/K8DSF7pAtrUa/kalandra
