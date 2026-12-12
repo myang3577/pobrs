@@ -369,6 +369,17 @@ fn calc_buff_radius(env: &Env, out: &mut CalcOutput, key: &str) {
     if radius.base != 0.0 && (radius.scaled / radius.base - 1.0).abs() > f64::EPSILON {
         out.set(&mod_key, radius.scaled / radius.base);
     }
+    if let Some(b) = out.breakdown() {
+        let parts = calcs::attributes::BuffRadius {
+            base: radius.base,
+            inc: env.db.sum(ModType::Inc, &[&radius_key], &cfg()),
+            more: env.db.more(&[&radius_key], &cfg()),
+            scaled: radius.scaled,
+            area_mod: calc_mod(env, &[&format!("{key}Area")]),
+            total: radius.finalized,
+        };
+        calcs::attributes::buff_radius(b, key, &parts);
+    }
 }
 
 /// Curse and mark limits, presence and surrounded radii (`CalcPerform.lua`).
