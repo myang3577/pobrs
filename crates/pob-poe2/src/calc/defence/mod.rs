@@ -342,10 +342,17 @@ fn scaled_converted_defence(
     more_names: &[&str],
     c: &EvalConfig,
 ) -> f64 {
-    let inc = env.db.sum(ModType::Inc, inc_names, c);
-    let more = env.db.more(more_names, c);
-    let mut total = res.global * (1.0 + inc / 100.0) * more + res.total;
-    for (slot, base) in env.gear.slots.iter().zip(&res.per_slot) {
+    // Upstream adds the slots in this order and the global part last (`CalcDefence.lua:1445-1453`).
+    // The order changes the rounding of the sum.
+    let mut slots: Vec<_> = env.gear.slots.iter().zip(&res.per_slot).collect();
+    slots.sort_by_key(|(slot, _)| {
+        DEFENCE_SLOTS
+            .iter()
+            .position(|name| *name == slot.slot)
+            .unwrap_or(DEFENCE_SLOTS.len())
+    });
+    let mut total = 0.0;
+    for (slot, base) in slots {
         let slot_cfg = EvalConfig {
             slot_name: Some(slot.slot.clone()),
             ..EvalConfig::default()
@@ -354,5 +361,17 @@ fn scaled_converted_defence(
         let slot_more = env.db.more(more_names, &slot_cfg);
         total += base * (1.0 + slot_inc / 100.0) * slot_more;
     }
-    total
+    let inc = env.db.sum(ModType::Inc, inc_names, c);
+    let more = env.db.more(more_names, c);
+    total + res.global * (1.0 + inc / 100.0) * more + res.total
 }
+
+/// The slots of the defences of the player, in the order of upstream.
+const DEFENCE_SLOTS: [&str; 6] = [
+    "Helmet",
+    "Gloves",
+    "Boots",
+    "Body Armour",
+    "Weapon 2",
+    "Weapon 3",
+];
