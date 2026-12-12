@@ -83,6 +83,26 @@ impl AppState {
     }
 }
 
+/// Unallocated main-tree nodes that a path of at most `distance` points reaches from the
+/// allocated nodes of `doc` (`node.pathDist`).
+///
+/// # Errors
+///
+/// Returns an error if the build has no passive spec or its tree is not in `bundle`.
+pub(in crate::state) fn unallocated_within(
+    doc: &BuildDocument,
+    bundle: &GameBundle,
+    distance: u32,
+) -> Result<std::collections::HashSet<u32>, AppError> {
+    let (spec, tree) = spec_and_tree(doc, bundle)?;
+    let subgraphs = cluster_subgraphs_for(doc, tree);
+    let graph = PowerGraph {
+        tree,
+        subgraphs: subgraphs.as_ref(),
+    };
+    Ok(NodePaths::build(&graph, spec, 0).within(distance))
+}
+
 /// One change of the active spec that a candidate measures.
 #[derive(Debug, Clone, Copy)]
 enum Change<'a> {

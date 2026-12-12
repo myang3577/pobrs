@@ -157,6 +157,19 @@ impl NodePaths {
         Self { parents }
     }
 
+    /// Unallocated nodes that a path of at most `distance` points reaches (`pathDist`).
+    pub(super) fn within(&self, distance: u32) -> HashSet<u32> {
+        self.parents
+            .keys()
+            .copied()
+            .filter(|&id| {
+                self.path(id).is_some_and(|path| {
+                    path.len() <= usize::try_from(distance).unwrap_or(usize::MAX)
+                })
+            })
+            .collect()
+    }
+
     /// Nodes from the anchor side to `target`, which comes last. The anchor is not part of the
     /// path. `None` when no path reaches `target`.
     pub(super) fn path(&self, target: u32) -> Option<Vec<u32>> {

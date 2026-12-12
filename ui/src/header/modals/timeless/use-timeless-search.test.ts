@@ -37,6 +37,8 @@ describe(useTimelessSearch, () => {
       conqueror: "Kaom",
       filters: [{ min_count: 0, mod_id: "karui_notable_double_damage", weight: 1 }],
       jewel_type: 2,
+      node_distance: 0,
+      protected_nodes: [],
       socket_node_id: 8,
     };
     const stalePayload: TimelessSeedSearchResult = {

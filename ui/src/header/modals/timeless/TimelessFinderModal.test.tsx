@@ -132,6 +132,8 @@ describe("timeless Jewel Seed Finder", () => {
       conqueror: "Rakiata",
       filters: [{ min_count: 0, mod_id: "karui_notable_double_damage", weight: 2.5 }],
       jewel_type: 2,
+      node_distance: 0,
+      protected_nodes: [],
       socket_node_id: 8,
     });
     await screen.findByText(SUMMARY);
@@ -206,6 +208,8 @@ describe("timeless Jewel Seed Finder", () => {
           conqueror: "Kaom",
           filters: [{ min_count: 0, mod_id: "karui_notable_double_damage", weight: 1 }],
           jewel_type: 2,
+          node_distance: 0,
+          protected_nodes: [],
           socket_node_id: 8,
         }),
       );

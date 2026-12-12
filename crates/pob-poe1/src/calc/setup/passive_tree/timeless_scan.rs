@@ -93,8 +93,8 @@ pub struct TimelessSeedScan<'a> {
 }
 
 impl<'a> TimelessSeedScan<'a> {
-    /// Prepares a scan of `jewel_type` in `socket`. With `allocated_only`, the scan reads only
-    /// the passives that `spec` allocates.
+    /// Prepares a scan of `jewel_type` in `socket`. With `only`, the scan reads only those
+    /// passives (`Filter Nodes`).
     ///
     /// # Errors
     ///
@@ -106,7 +106,7 @@ impl<'a> TimelessSeedScan<'a> {
         spec: &TreeSpec,
         jewel_type: u8,
         socket: u32,
-        allocated_only: bool,
+        only: Option<&HashSet<u32>>,
     ) -> Result<Self, TimelessScanError> {
         let kind = timeless_jewel_kind(jewel_type)
             .ok_or(TimelessScanError::UnknownJewelType(jewel_type))?;
@@ -117,13 +117,12 @@ impl<'a> TimelessSeedScan<'a> {
         }) {
             return Err(TimelessScanError::NotASocket(socket));
         }
-        let allocated: HashSet<u32> = spec.nodes.iter().copied().collect();
         let (seed_range, source) = if kind.has_radius() {
             let lut = data
                 .legion_lut(jewel_type)
                 .map_err(TimelessScanError::Table)?;
             let source = Source::Radius(radius_nodes(data, tree, &lut, socket, |id| {
-                !allocated_only || allocated.contains(&id)
+                only.is_none_or(|only| only.contains(&id))
             }));
             (kind.item_seed_range(), source)
         } else {
@@ -139,7 +138,7 @@ impl<'a> TimelessSeedScan<'a> {
                 lut,
                 socket,
                 path: abyss_path(jewel_type, socket, tree, spec, class_start),
-                allowed: allocated_only.then_some(allocated),
+                allowed: only.cloned(),
                 ascendancy: active_ascendancy(tree, spec),
             };
             (seed_range, source)
@@ -292,7 +291,9 @@ impl<'a> TimelessSeedScan<'a> {
 
 /// Upstream ascendancy id of `spec` (matching `TreeNode::ascendancy_name` and the `ASCS` table in
 /// `AbyssZorath`), or `None` when no ascendancy is selected.
-fn active_ascendancy<'a>(tree: &'a PassiveTreeData, spec: &TreeSpec) -> Option<&'a str> {
+/// Name of the ascendancy of `spec`, as the ascendancy nodes of `tree` name it.
+#[must_use]
+pub fn active_ascendancy<'a>(tree: &'a PassiveTreeData, spec: &TreeSpec) -> Option<&'a str> {
     let class_id = spec.class_id?;
     let index = usize::try_from(spec.ascend_class_id?.checked_sub(1)?).ok()?;
     let asc = tree

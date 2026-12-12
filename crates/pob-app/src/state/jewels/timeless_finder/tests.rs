@@ -30,6 +30,7 @@ type TestNode = (
 );
 
 /// Socket 10 is at the origin. Notables 15 and 16 are in its Large radius, notable 14 is not.
+/// Notable 16 is next to notable 15.
 /// Keystone 22 is closer to socket 10 than keystone 21. Socket 29712 is a child cluster expansion
 /// socket; socket 99 is a Primalist Charm Socket. Keystone 10661 sits within Large radius of
 /// fixed-area socket 54127.
@@ -137,7 +138,7 @@ pub(super) fn finder_state(name: &str) -> Result<AppState, Box<dyn std::error::E
         .map(|&(id, name, kind, asc, _, _, stats)| {
             json!({"mastery_effect_ids": [], "id": id, "name": name, "kind": kind, "ascendancy_name": asc,
                    "class_start_index": null, "group_id": id, "orbit": 0, "orbit_index": 0,
-                   "out_edges": [], "in_edges": [],
+                   "out_edges": if id == 15 { vec![16] } else { vec![] }, "in_edges": [],
                    "stats": if stats.is_empty() { vec![] } else { vec![stats] },
                    "grant_passive_points": 0})
         })
@@ -235,6 +236,8 @@ pub(super) fn request(
         conqueror: "Kaom".to_owned(),
         filters,
         allocated_only,
+        node_distance: 0,
+        protected_nodes: Vec::new(),
     }
 }
 
@@ -244,6 +247,51 @@ fn seeds(result: &TimelessSeedSearchResult) -> Vec<(u32, usize)> {
         .iter()
         .map(|found| (found.seed, found.matched_count))
         .collect()
+}
+
+/// The sockets of the test tree: only socket 10 is allocated, with notable 15 in its radius.
+fn expected_sockets() -> [TimelessSocketOption; 4] {
+    [
+        TimelessSocketOption {
+            node_id: 10,
+            label: "Jewel Socket 10 (Iron Grip)".to_owned(),
+            allocated: true,
+            notables_in_radius: 2,
+            allocated_notables_in_radius: 1,
+            current_jewel: None,
+            allocated_notables: vec![TimelessNodeOption {
+                node_id: 15,
+                name: "Heavy Buffer".to_owned(),
+            }],
+        },
+        TimelessSocketOption {
+            node_id: 7960,
+            label: "Jewel Socket 7960 (Templar/Witch)".to_owned(),
+            allocated: false,
+            notables_in_radius: 0,
+            allocated_notables_in_radius: 0,
+            current_jewel: None,
+            allocated_notables: Vec::new(),
+        },
+        TimelessSocketOption {
+            node_id: 26725,
+            label: "Jewel Socket 26725 (Marauder)".to_owned(),
+            allocated: false,
+            notables_in_radius: 0,
+            allocated_notables_in_radius: 0,
+            current_jewel: None,
+            allocated_notables: Vec::new(),
+        },
+        TimelessSocketOption {
+            node_id: 54127,
+            label: "Jewel Socket 54127 (Duelist)".to_owned(),
+            allocated: false,
+            notables_in_radius: 0,
+            allocated_notables_in_radius: 0,
+            current_jewel: None,
+            allocated_notables: Vec::new(),
+        },
+    ]
 }
 
 #[test]
@@ -296,43 +344,7 @@ fn catalog_lists_types_sockets_and_searchable_mods() -> TestResult {
         timeless_radius_nodes_with(&TreeGeometry::new(tree), tree, 54127).contains(&10661),
         "Iron Reflexes must be inside socket 54127 Large radius"
     );
-    assert_eq!(
-        catalog.sockets,
-        [
-            TimelessSocketOption {
-                node_id: 10,
-                label: "Jewel Socket 10 (Iron Grip)".to_owned(),
-                allocated: true,
-                notables_in_radius: 2,
-                allocated_notables_in_radius: 1,
-                current_jewel: None,
-            },
-            TimelessSocketOption {
-                node_id: 7960,
-                label: "Jewel Socket 7960 (Templar/Witch)".to_owned(),
-                allocated: false,
-                notables_in_radius: 0,
-                allocated_notables_in_radius: 0,
-                current_jewel: None,
-            },
-            TimelessSocketOption {
-                node_id: 26725,
-                label: "Jewel Socket 26725 (Marauder)".to_owned(),
-                allocated: false,
-                notables_in_radius: 0,
-                allocated_notables_in_radius: 0,
-                current_jewel: None,
-            },
-            TimelessSocketOption {
-                node_id: 54127,
-                label: "Jewel Socket 54127 (Duelist)".to_owned(),
-                allocated: false,
-                notables_in_radius: 0,
-                allocated_notables_in_radius: 0,
-                current_jewel: None,
-            },
-        ]
-    );
+    assert_eq!(catalog.sockets, expected_sockets());
     let ids: Vec<_> = catalog
         .searchable_mods
         .iter()

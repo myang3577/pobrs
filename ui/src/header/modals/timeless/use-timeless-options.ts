@@ -11,6 +11,7 @@ import type {
 } from "../../../backend/types";
 import type { FinderFilter } from "./TimelessFilters";
 import type { FinderOptions } from "./TimelessFinderOptions";
+import { PROTECTING_TYPES } from "./TimelessNodeFilter";
 import { useState } from "react";
 import { useTimelessCatalog } from "./use-timeless-catalog";
 
@@ -18,6 +19,8 @@ const INITIAL_OPTIONS: FinderOptions = {
   allocatedOnly: false,
   conqueror: "",
   jewelType: 1,
+  nodeDistance: 0,
+  protectedNodes: [],
   socketId: undefined,
 };
 
@@ -41,6 +44,14 @@ function validFilter({ min_count, weight }: FinderFilter): boolean {
   );
 }
 
+/** The protected passives that the request sends: only with Filter Nodes, as upstream. */
+function protectedNodes(options: FinderOptions): readonly number[] {
+  if (!options.allocatedOnly || !PROTECTING_TYPES.has(options.jewelType)) {
+    return [];
+  }
+  return options.protectedNodes;
+}
+
 function searchRequest(
   options: FinderOptions,
   filters: readonly FinderFilter[],
@@ -57,6 +68,8 @@ function searchRequest(
     conqueror: options.conqueror,
     filters,
     jewel_type: options.jewelType,
+    node_distance: options.nodeDistance,
+    protected_nodes: protectedNodes(options),
     socket_node_id: options.socketId,
   };
 }
@@ -92,11 +105,13 @@ function useTimelessOptions(load: IpcClient["timelessFinderCatalog"]): FinderSel
     request: searchable ? searchRequest(options, filters) : undefined,
     setFilters,
     setOptions: (patch) => {
-      if (patch.jewelType === undefined) {
+      if (patch.jewelType !== undefined) {
+        setPicks({ ...picks, ...patch, conqueror: "", protectedNodes: [] });
+        setFilters([]);
+      } else if (patch.socketId === undefined) {
         setPicks({ ...picks, ...patch });
       } else {
-        setPicks({ ...picks, ...patch, conqueror: "" });
-        setFilters([]);
+        setPicks({ ...picks, ...patch, protectedNodes: [] });
       }
     },
     socket,

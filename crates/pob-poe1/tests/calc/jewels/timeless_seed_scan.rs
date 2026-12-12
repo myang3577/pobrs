@@ -1,6 +1,8 @@
 //! Timeless jewel seed scan and catalog (`FindTimelessJewel` in `TreeTab.lua`), with tiny lookup
 //! tables written to a temporary directory.
 
+use std::collections::HashSet;
+
 use pob_core::build_xml::TreeSpec;
 use pob_data_gen::game_data::LegionData;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeAscendancy};
@@ -52,7 +54,7 @@ fn lethal_pride_scan_reads_each_seed_of_the_notable() -> TestResult {
     table[7] = 1;
     write_table(&bundle, "LethalPride", &table)?;
     let tree = tree()?;
-    let scan = TimelessSeedScan::new(&bundle, &tree, &spec(&[1, 10]), 2, 10, false)?;
+    let scan = TimelessSeedScan::new(&bundle, &tree, &spec(&[1, 10]), 2, 10, None)?;
     assert_eq!(scan.seed_range(), (10000, 18000, 1));
     assert_eq!(scan.seeds().len(), LETHAL_PRIDE_SEEDS);
     assert_eq!(scan.candidate_count(), 1);
@@ -86,14 +88,28 @@ fn lethal_pride_scan_reads_each_seed_of_the_notable() -> TestResult {
 }
 
 #[test]
-fn allocated_only_scan_skips_unallocated_notables() -> TestResult {
+fn a_scan_of_some_passives_skips_the_others() -> TestResult {
     let bundle = timeless_data("scan-allocated")?;
     write_table(&bundle, "LethalPride", &vec![0; LETHAL_PRIDE_SEEDS])?;
     let tree = tree()?;
-    let scan = TimelessSeedScan::new(&bundle, &tree, &spec(&[1, 10]), 2, 10, true)?;
+    let scan = TimelessSeedScan::new(
+        &bundle,
+        &tree,
+        &spec(&[1, 10]),
+        2,
+        10,
+        Some(&HashSet::from([1, 10])),
+    )?;
     assert_eq!(scan.candidate_count(), 0);
     assert_eq!(scan.seed_nodes(10005), []);
-    let scan = TimelessSeedScan::new(&bundle, &tree, &spec(&[1, 10, 15]), 2, 10, true)?;
+    let scan = TimelessSeedScan::new(
+        &bundle,
+        &tree,
+        &spec(&[1, 10, 15]),
+        2,
+        10,
+        Some(&HashSet::from([1, 10, 15])),
+    )?;
     assert_eq!(scan.candidate_count(), 1);
     Ok(())
 }
@@ -107,7 +123,7 @@ fn glorious_vanity_scan_rolls_the_substitute() -> TestResult {
     table.extend([0, 15]);
     write_table(&bundle, "GloriousVanity", &table)?;
     let tree = tree()?;
-    let scan = TimelessSeedScan::new(&bundle, &tree, &spec(&[1, 10]), 1, 10, false)?;
+    let scan = TimelessSeedScan::new(&bundle, &tree, &spec(&[1, 10]), 1, 10, None)?;
     assert_eq!(scan.seed_nodes(104), []);
     assert_eq!(scan.seed_nodes(105)[0].mods[0].def.id, "substitute");
     let change = scan.node_change(105, 15).ok_or("no change")?;
@@ -131,7 +147,7 @@ fn scan_rejects_unknown_types_sockets_and_missing_tables() -> TestResult {
     assert!(tree.node(99).is_some());
     let spec = spec(&[1, 10]);
     let error = |jewel_type, socket| {
-        TimelessSeedScan::new(&bundle, &tree, &spec, jewel_type, socket, false).err()
+        TimelessSeedScan::new(&bundle, &tree, &spec, jewel_type, socket, None).err()
     };
     assert_eq!(error(12, 10), Some(TimelessScanError::UnknownJewelType(12)));
     assert_eq!(error(2, 15), Some(TimelessScanError::NotASocket(15)));
@@ -269,7 +285,7 @@ fn glorious_vanity_scans_small_passives_and_combination_entries() -> TestResult 
     table.extend([0, 17]);
     write_table(&bundle, "GloriousVanity", &table)?;
     let tree = tree()?;
-    let scan = TimelessSeedScan::new(&bundle, &tree, &spec(&[1, 10]), 1, 10, false)?;
+    let scan = TimelessSeedScan::new(&bundle, &tree, &spec(&[1, 10]), 1, 10, None)?;
     let seed_105 = scan.seed_nodes(105);
     let ids_13: Vec<_> = seed_105
         .iter()
@@ -328,7 +344,7 @@ fn elegant_hubris_scans_in_steps_of_twenty() -> TestResult {
     table[1] = 7;
     write_table(&bundle, "ElegantHubris", &table)?;
     let tree = tree()?;
-    let scan = TimelessSeedScan::new(&bundle, &tree, &spec(&[1, 10]), 5, 10, false)?;
+    let scan = TimelessSeedScan::new(&bundle, &tree, &spec(&[1, 10]), 5, 10, None)?;
     assert_eq!(scan.seed_range(), (2000, 160_000, 20));
     assert_eq!(scan.seeds().len(), 7901);
     assert_eq!(scan.seed_nodes(2020)[0].mods[0].def.id, "karui_keystone_1");
@@ -349,14 +365,21 @@ fn abyss_tecrod_scan_reads_socket_seeds_and_respects_allocated_only() -> TestRes
     table.extend([1, 13, 0, 1, 1, 0, 1, 14, 0]);
     write_table(&bundle, "AbyssTecrod", &table)?;
     let tree = tree()?;
-    let scan = TimelessSeedScan::new(&bundle, &tree, &spec(&[1, 10, 15]), 7, 10, false)?;
+    let scan = TimelessSeedScan::new(&bundle, &tree, &spec(&[1, 10, 15]), 7, 10, None)?;
     assert_eq!(scan.seed_range(), (100, 101, 1));
     assert_eq!(scan.seed_nodes(100)[0].node_id, 15);
     assert_eq!(scan.seed_nodes(101)[0].node_id, 13);
     let change = scan.node_change(101, 13).ok_or("no change 13")?;
     assert_eq!(change.stat_lines, ["+14 to Intelligence"]);
     assert!(change.replaced);
-    let alloc = TimelessSeedScan::new(&bundle, &tree, &spec(&[1, 10, 15]), 7, 10, true)?;
+    let alloc = TimelessSeedScan::new(
+        &bundle,
+        &tree,
+        &spec(&[1, 10, 15]),
+        7,
+        10,
+        Some(&HashSet::from([1, 10, 15])),
+    )?;
     assert_eq!(alloc.seed_nodes(100)[0].node_id, 15);
     assert_eq!(alloc.seed_nodes(101), []);
     Ok(())
@@ -419,7 +442,7 @@ fn abyss_zorath_scan_scopes_ascendancy_passives_to_active_ascendancy() -> TestRe
     let matched_ids = |ascend_class_id: Option<u32>| -> Result<Vec<u32>, TimelessScanError> {
         let mut s = spec(&[1, 10]);
         s.ascend_class_id = ascend_class_id;
-        let scan = TimelessSeedScan::new(&bundle, &tree, &s, 11, 10, false)?;
+        let scan = TimelessSeedScan::new(&bundle, &tree, &s, 11, 10, None)?;
         Ok(scan
             .seed_nodes(100)
             .into_iter()

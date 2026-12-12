@@ -97,6 +97,8 @@ fn measure_search(
             min_count: 1,
         }],
         allocated_only: false,
+        node_distance: 0,
+        protected_nodes: Vec::new(),
     };
     let mut matches = 0;
     let mut run = || {

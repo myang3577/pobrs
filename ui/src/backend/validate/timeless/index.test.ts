@@ -24,6 +24,8 @@ const REQUEST: TimelessSeedSearchRequest = {
   conqueror: "Kaom",
   filters: [{ min_count: 1, mod_id: "karui_notable_double_damage", weight: 2.5 }],
   jewel_type: LETHAL_PRIDE,
+  node_distance: 0,
+  protected_nodes: [],
   socket_node_id: SOCKET,
 };
 const APPLY_REQUEST = {

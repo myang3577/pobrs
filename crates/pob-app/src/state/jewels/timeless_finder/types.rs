@@ -49,6 +49,17 @@ pub struct TimelessSocketOption {
     pub allocated_notables_in_radius: usize,
     /// Name of the jewel in the socket, if any.
     pub current_jewel: Option<String>,
+    /// Allocated notables in the Large radius, by name. Militant Faith can protect them.
+    pub allocated_notables: Vec<TimelessNodeOption>,
+}
+
+/// A passive that the finder can protect.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TimelessNodeOption {
+    /// Tree passive id.
+    pub node_id: u32,
+    /// Name of the passive.
+    pub name: String,
 }
 
 /// One Legion passive that a timeless jewel type can give.
@@ -73,6 +84,9 @@ pub struct TimelessFinderCatalog {
     pub sockets: Vec<TimelessSocketOption>,
     /// Searchable Legion passives of the selected jewel type, sorted by name and id.
     pub searchable_mods: Vec<TimelessModOption>,
+    /// Allocated notables of the active ascendancy, by name. Reclaimed Malevolence can protect
+    /// them.
+    pub ascendancy_notables: Vec<TimelessNodeOption>,
 }
 
 /// One Legion passive that the search looks for.
@@ -97,8 +111,14 @@ pub struct TimelessSeedSearchRequest {
     pub conqueror: String,
     /// Legion passives to look for. At least one, each id once.
     pub filters: Vec<TimelessModFilter>,
-    /// When true, only the passives that the active spec allocates count.
+    /// When true, only the passives that the active spec allocates count (`Filter Nodes`).
     pub allocated_only: bool,
+    /// With `allocated_only`, unallocated passives within this many points count too
+    /// (`Node Distance`, 0 to 10).
+    pub node_distance: u32,
+    /// Allocated passives that a seed must not replace. Only Militant Faith and Reclaimed
+    /// Malevolence use it, with `allocated_only`.
+    pub protected_nodes: Vec<u32>,
 }
 
 /// A tree passive that gets a Legion passive of a filter.

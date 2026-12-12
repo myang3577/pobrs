@@ -6,6 +6,8 @@ mod search;
 mod types;
 
 #[cfg(test)]
+mod node_filter_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod validation_tests;
@@ -15,16 +17,16 @@ use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 use pob_poe1::calc::{
-    TimelessJewelKind, TreeGeometry, is_child_expansion_socket, timeless_jewel_kind,
-    timeless_jewel_kinds, timeless_radius_nodes_with,
+    TimelessJewelKind, TreeGeometry, active_ascendancy, is_child_expansion_socket,
+    timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes_with,
 };
 
 pub use search::TimelessSeedSearchSnapshot;
 pub use types::{
     ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFinderCatalog,
     TimelessJewelTypeOption, TimelessMatchedNode, TimelessModFilter, TimelessModOption,
-    TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult,
-    TimelessSocketOption,
+    TimelessNodeOption, TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest,
+    TimelessSeedSearchResult, TimelessSocketOption,
 };
 
 use crate::evaluate::active_spec;
@@ -84,6 +86,7 @@ impl AppState {
                 .map(|kind| jewel_type_option(kind, data))
                 .collect(),
             sockets: socket_options(&context),
+            ascendancy_notables: ascendancy_notables(&context),
             searchable_mods: selected
                 .searchable_mods(&data.legion)
                 .into_iter()
@@ -240,6 +243,33 @@ fn socket_area_name<'a>(
 }
 
 /// Base-tree jewel sockets outside ascendancies and cluster subgraphs, in node id order.
+/// The passives of `ids`, sorted by name, as upstream sorts the protect list.
+fn by_name(tree: &PassiveTreeData, ids: impl Iterator<Item = u32>) -> Vec<TimelessNodeOption> {
+    let mut options: Vec<TimelessNodeOption> = ids
+        .filter_map(|id| {
+            tree.node(id).map(|node| TimelessNodeOption {
+                node_id: id,
+                name: node.name.clone(),
+            })
+        })
+        .collect();
+    options.sort_by(|a, b| a.name.cmp(&b.name).then(a.node_id.cmp(&b.node_id)));
+    options
+}
+
+/// Allocated notables of the active ascendancy (`setAllocatedNodes` of Reclaimed Malevolence).
+fn ascendancy_notables(context: &FinderContext<'_>) -> Vec<TimelessNodeOption> {
+    let Some(ascendancy) = active_ascendancy(context.tree, context.spec) else {
+        return Vec::new();
+    };
+    let notables = context.spec.nodes.iter().copied().filter(|&id| {
+        context.tree.node(id).is_some_and(|node| {
+            node.kind == NodeKind::Notable && node.ascendancy_name.as_deref() == Some(ascendancy)
+        })
+    });
+    by_name(context.tree, notables)
+}
+
 fn socket_options(context: &FinderContext<'_>) -> Vec<TimelessSocketOption> {
     let tree = context.tree;
     let geometry = TreeGeometry::new(tree);
@@ -272,6 +302,10 @@ fn socket_options(context: &FinderContext<'_>) -> Vec<TimelessSocketOption> {
                 allocated: allocated(socket.id),
                 notables_in_radius: notables.len(),
                 allocated_notables_in_radius: notables.iter().filter(|&&id| allocated(id)).count(),
+                allocated_notables: by_name(
+                    tree,
+                    notables.iter().copied().filter(|&id| allocated(id)),
+                ),
                 current_jewel: context
                     .spec
                     .sockets

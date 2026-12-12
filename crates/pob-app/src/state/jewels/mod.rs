@@ -11,8 +11,8 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 pub use timeless_finder::{
     ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFinderCatalog,
     TimelessJewelTypeOption, TimelessMatchedNode, TimelessModFilter, TimelessModOption,
-    TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult,
-    TimelessSeedSearchSnapshot, TimelessSocketOption,
+    TimelessNodeOption, TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest,
+    TimelessSeedSearchResult, TimelessSeedSearchSnapshot, TimelessSocketOption,
 };
 
 use super::AppState;

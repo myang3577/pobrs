@@ -348,6 +348,8 @@ fn timeless_desktop(
 fn timeless_request() -> TimelessSeedSearchRequest {
     TimelessSeedSearchRequest {
         allocated_only: true,
+        node_distance: 0,
+        protected_nodes: Vec::new(),
         conqueror: "Kaom".to_owned(),
         filters: vec![TimelessModFilter {
             mod_id: DOUBLE_DAMAGE.to_owned(),

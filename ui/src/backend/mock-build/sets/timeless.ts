@@ -1,6 +1,9 @@
 // The mock implements the async IPC contract with fixed seed and node data.
 /* oxlint-disable eslint/no-magic-numbers, typescript/require-await, unicorn/no-null */
 
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
 // Small conditional values keep fixture records readable.
 /* oxlint-disable eslint/no-ternary, eslint/max-lines */
 
@@ -29,6 +32,7 @@ import { addItem, nextItemId, updateItemById } from "../item-pool";
 import type { MockTimelessJewel } from "./timeless-jewels";
 import type { TimelessNodeAnnotation } from "../../tree-annotations";
 import { jewelRadiusOf } from "../../../tree/draw/jewel-radius";
+import { powerPaths } from "../passive/power-paths";
 import { setTreeJewel } from "../jewels";
 
 type TimelessMockCommands = Pick<
@@ -84,6 +88,10 @@ function socketOptions({ build, tree }: FinderContext): TimelessFinderCatalog["s
       const currentJewel = build.jewel_items.find((entry) => entry.id === current?.item_id);
       return {
         allocated: allocated.has(socket.id),
+        allocated_notables: notables
+          .filter((node) => allocated.has(node.id))
+          .toSorted((left, right) => left.name.localeCompare(right.name))
+          .map((node) => ({ name: node.name, node_id: node.id })),
         allocated_notables_in_radius: notables.filter((node) => allocated.has(node.id)).length,
         current_jewel: currentJewel?.title.split(" — ")[0] ?? null,
         label: `Jewel Socket ${socket.id}${keystone === undefined ? "" : ` (${keystone.name})`}`,
@@ -96,6 +104,10 @@ function socketOptions({ build, tree }: FinderContext): TimelessFinderCatalog["s
 function catalog(context: FinderContext, id: number): TimelessFinderCatalog {
   const selected = requireJewel(id);
   return {
+    ascendancy_notables: context.tree.nodes
+      .filter((node) => node.ascendancy && node.kind === "notable")
+      .filter((node) => context.build.allocated_nodes.includes(node.id))
+      .map((node) => ({ name: node.name, node_id: node.id })),
     jewel_types: TIMELESS_JEWELS.map(
       ({
         base: _base,
@@ -197,6 +209,38 @@ function compareSeeds(left: TimelessSeedMatch, right: TimelessSeedMatch): number
   );
 }
 
+/** The unallocated passives within `Node Distance` of the allocated ones. */
+function nearNodes(
+  context: FinderContext,
+  request: TimelessSeedSearchRequest,
+): ReadonlySet<number> {
+  if (request.node_distance === 0) {
+    return new Set();
+  }
+  const paths = powerPaths({
+    allocated: context.build.allocated_nodes,
+    set1: [],
+    set2: [],
+    tree: context.tree,
+    weaponSet: 0,
+  });
+  return new Set(
+    [...paths].filter(([, path]) => path.length <= request.node_distance).map(([id]) => id),
+  );
+}
+
+/** Whether `seed` replaces a protected passive (`protectedNodes`). */
+function replacesProtected(
+  scan: { readonly jewel: MockTimelessJewel; readonly seed: number },
+  nodes: readonly { readonly node: TreeNodeView; readonly index: number }[],
+  protectedNodes: ReadonlySet<number>,
+): boolean {
+  return nodes.some(
+    ({ index, node }) =>
+      protectedNodes.has(node.id) && seedMod(scan.jewel, scan.seed, index)?.is_replacement === true,
+  );
+}
+
 function scanSeeds(
   context: FinderContext,
   {
@@ -212,15 +256,18 @@ function scanSeeds(
   },
 ): TimelessSeedSearchResult {
   const allocated = new Set(context.build.allocated_nodes);
+  const near = nearNodes(context, request);
   const nodes = candidateNodes(context.tree, socket, jewel)
     .map((node, index) => ({ allocated: allocated.has(node.id), index, node }))
-    .filter(
-      (entry: Readonly<{ allocated: boolean }>) => !request.allocated_only || entry.allocated,
-    );
+    .filter((entry) => !request.allocated_only || entry.allocated || near.has(entry.node.id));
   const seeds = [...FIXTURE_ROLLS.keys()].map(
     (offset) => jewel.seed_min + offset * jewel.seed_step,
   );
+  const protectedNodes = new Set(request.protected_nodes);
   const matches = seeds.flatMap((seed) => {
+    if (replacesProtected({ jewel, seed }, nodes, protectedNodes)) {
+      return [];
+    }
     const result = scoredSeed({ jewel, seed }, nodes, filters);
     return result === undefined ? [] : [result];
   });

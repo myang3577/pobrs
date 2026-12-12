@@ -12,6 +12,7 @@ import {
   invalidResponse,
   parseStringArray,
 } from "../primitives";
+import type { TimelessNodeOption } from "../../types/timeless";
 
 const LAST_JEWEL_TYPE = 11;
 const MAX_U32 = 4_294_967_295;
@@ -44,6 +45,14 @@ function readCount(
   return count;
 }
 
+/** A list of passives with their names. */
+function readNodes(obj: Field, key: string, command: string): readonly TimelessNodeOption[] {
+  return readRecords(obj, key, command).map((node) => ({
+    name: expectString(node, "name", command),
+    node_id: readCount(node, "node_id", command, MAX_U32),
+  }));
+}
+
 function readScore(obj: Field, key: string, command: string): number {
   const value = expectNumber(obj, key, command);
   if (value < 0) {
@@ -55,6 +64,7 @@ function readScore(obj: Field, key: string, command: string): number {
 function parseTimelessFinderCatalog(value: unknown, command: string): TimelessFinderCatalog {
   const obj = expectRecord(value, command, "catalog");
   return {
+    ascendancy_notables: readNodes(obj, "ascendancy_notables", command),
     jewel_types: readRecords(obj, "jewel_types", command).map((jewel) => ({
       conquerors: readRecords(jewel, "conquerors", command).map((conqueror) => ({
         keystone: readNullable(conqueror, "keystone", command),
@@ -77,6 +87,7 @@ function parseTimelessFinderCatalog(value: unknown, command: string): TimelessFi
     })),
     sockets: readRecords(obj, "sockets", command).map((socket) => ({
       allocated: expectBoolean(socket, "allocated", command),
+      allocated_notables: readNodes(socket, "allocated_notables", command),
       allocated_notables_in_radius: readCount(socket, "allocated_notables_in_radius", command),
       current_jewel: readNullable(socket, "current_jewel", command),
       label: expectString(socket, "label", command),

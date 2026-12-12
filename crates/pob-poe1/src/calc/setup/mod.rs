@@ -55,7 +55,7 @@ pub(super) use passive_tree::is_jewel_line;
 use passive_tree::{Conquests, RadiusJewels, add_tree_effects};
 pub use passive_tree::{
     TimelessConqueror, TimelessJewelKind, TimelessModRef, TimelessNodeChange, TimelessScanError,
-    TimelessSeedNode, TimelessSeedScan, TreeGeometry, passive_tree_annotations,
+    TimelessSeedNode, TimelessSeedScan, TreeGeometry, active_ascendancy, passive_tree_annotations,
     timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes, timeless_radius_nodes_with,
 };
 

@@ -59,8 +59,8 @@ pub use items::{
 pub use jewels::{
     ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFinderCatalog,
     TimelessJewelTypeOption, TimelessMatchedNode, TimelessModFilter, TimelessModOption,
-    TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult,
-    TimelessSeedSearchSnapshot, TimelessSocketOption, is_jewel_text,
+    TimelessNodeOption, TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest,
+    TimelessSeedSearchResult, TimelessSeedSearchSnapshot, TimelessSocketOption, is_jewel_text,
 };
 pub(crate) use passive::is_start_node;
 pub use passive::{
