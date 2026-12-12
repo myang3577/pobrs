@@ -11,6 +11,7 @@ import type {
   SkillChoices,
   SkillChoicesUpdate,
 } from "../../types/skill-choices";
+import { DEFAULT_GEM_OPTIONS } from "./options";
 import { demoSkillGroups } from "../skill-groups";
 
 function monster(
@@ -75,9 +76,10 @@ function demoSkillChoices(game: Game, evaluated: boolean): SkillChoices | null {
 function demoSkills(
   game: Game,
   evaluated: boolean,
-): Pick<BuildView, "beast_companions" | "skill_choices" | "skills" | "spectres"> {
+): Pick<BuildView, "beast_companions" | "gem_options" | "skill_choices" | "skills" | "spectres"> {
   return {
     beast_companions: [],
+    gem_options: DEFAULT_GEM_OPTIONS,
     skill_choices: demoSkillChoices(game, evaluated),
     skills: demoSkillGroups(game, evaluated),
     spectres: [],

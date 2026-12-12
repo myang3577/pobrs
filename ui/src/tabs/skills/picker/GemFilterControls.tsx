@@ -17,7 +17,7 @@ interface GemFilterControlsProps {
 const SEARCH_HINT =
   "Prefix tag searches with a colon and exclude tags with a dash, e.g. :fire:lightning:-cold:area";
 
-/** Search box, kind list, color list, and legacy gem toggle of the gem browser. */
+/** Search box, kind list, and color list of the gem browser. */
 function GemFilterControls({ groupTitle, filter, onChange }: GemFilterControlsProps): JSX.Element {
   return (
     <div className="form-row">
@@ -59,17 +59,6 @@ function GemFilterControls({ groupTitle, filter, onChange }: GemFilterControlsPr
           </option>
         ))}
       </select>
-      <label className="check">
-        <input
-          type="checkbox"
-          aria-label={`Show legacy gems for ${groupTitle}`}
-          checked={filter.legacy}
-          onChange={(event) => {
-            onChange({ ...filter, legacy: event.target.checked });
-          }}
-        />
-        Show legacy gems
-      </label>
     </div>
   );
 }

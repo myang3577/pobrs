@@ -9,7 +9,6 @@ import type {
   BuildView,
   CalcsInspectView,
   CalcsSkillTarget,
-  Game,
   IpcClient,
   StatDelta,
 } from "../backend/types";
@@ -24,7 +23,6 @@ import {
 import { App } from "../App";
 import { CalcsTab } from "../tabs/CalcsTab";
 import type { CalcsTabProps } from "../tabs/CalcsTab";
-import type { GemRanker } from "../tabs/skills/ranking/format-rank";
 import type { JSX } from "react";
 import { createMockClient } from "../backend/mock-backend";
 import { fitTransform } from "../tree/tree-geometry";
@@ -233,14 +231,6 @@ async function nodePoint(kind: string): Promise<{ clientX: number; clientY: numb
   };
 }
 
-/**
- * A gem ranker for components that a test renders without ranking. Its mock client has no
- * build, so each request fails.
- */
-function stubRanker(game: Game): GemRanker {
-  return { buildRevision: 0, game, rank: createMockClient().rankGems };
-}
-
 /** A stubbed Calcs inspection response with an overridden `TotalDPS`. */
 const NONE = 0;
 
@@ -290,6 +280,6 @@ export {
   statValues,
   statChange,
   stubInspection,
-  stubRanker,
   submitImport,
 };
+export { stubRanker } from "./fixtures/gem-ranker";

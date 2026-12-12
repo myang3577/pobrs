@@ -186,7 +186,7 @@ fn a_support_of_a_poe1_minion_skill_ranks_by_the_damage_of_the_minion() -> Resul
             gem_id: Some(&top.gem_id),
             skill_id: Some(&top.skill_id),
         };
-        added.add_gem(0, &pick, top.level, top.quality)?;
+        added.add_gem(0, &pick, Some(top.level), Some(top.quality))?;
         let after = eval_stat(&added, "Minion.CombinedDPS")?;
         assert!(after > before, "{}", top.name);
         assert!((top.delta - (after - before)).abs() < 1e-9, "{}", top.name);

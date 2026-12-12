@@ -12,7 +12,7 @@ import {
   openBuildOnTab,
   openLoadedPoe2Build,
   openTab,
-} from "./support";
+} from "../support";
 import { expect, test } from "@playwright/test";
 
 test("puts a tattoo on a keystone, replaces it, and removes all tattoos", async ({ page }) => {

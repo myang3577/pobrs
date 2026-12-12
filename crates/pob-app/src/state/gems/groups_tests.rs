@@ -270,3 +270,15 @@ fn paste_rejects_empty_groups_and_blank_gem_names() -> TestResult {
     assert!(!state.can_undo());
     Ok(())
 }
+
+#[test]
+fn delete_all_removes_every_group_in_one_undoable_edit() -> TestResult {
+    for game in [Game::Poe1, Game::Poe2] {
+        let mut state = state_with(&four_groups(game))?;
+        state.remove_all_skill_groups()?;
+        assert_eq!(labels(&state)?, Vec::<String>::new());
+        assert_eq!(main_group(&state)?, 2, "upstream keeps the main group");
+        undo_to_original(&mut state, 1)?;
+    }
+    Ok(())
+}

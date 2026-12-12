@@ -50,7 +50,7 @@ function TreePanel({ build, workbench }: TreePanelProps): JSX.Element {
           handleCreate: workbench.edits.handleCreateSet,
           handleDelete: workbench.edits.handleDeleteSet,
           handleDuplicate: workbench.edits.handleDuplicateSet,
-          handleMove: workbench.edits.handleMoveTreeSpec,
+          handleMove: workbench.edits.handleMoveSet,
           handleRename: workbench.edits.handleRenameSet,
           handleSelect: workbench.edits.handleSetActiveSpec,
           sets: build?.tree_specs ?? [],

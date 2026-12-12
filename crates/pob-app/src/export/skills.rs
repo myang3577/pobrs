@@ -11,8 +11,21 @@ use pob_core::build_xml::{
 use crate::element::Element;
 
 pub(super) fn skills_element(doc: &BuildDocument) -> Element {
+    let options = &doc.gem_options;
     Element::new("Skills")
         .attr("activeSkillSet", doc.active_skill_set)
+        .attr("defaultGemLevel", options.default_gem_level.as_str())
+        .attr("defaultGemQuality", options.default_gem_quality)
+        .attr("sortGemsByDPS", options.sort_gems_by_dps)
+        .attr(
+            "showSupportGemTypes",
+            options.show_support_gem_types.as_str(),
+        )
+        .attr(
+            "sortGemsByDPSField",
+            options.sort_gems_by_dps_field.as_str(),
+        )
+        .attr("showLegacyGems", options.show_legacy_gems)
         .children(
             doc.skill_sets
                 .iter()

@@ -55,6 +55,7 @@ const GROUP: SkillGroupView = {
   label: "Main",
   main_active_skill: 1,
   main_active_skill_calcs: 1,
+  optimise_sockets: "hidden",
   slot: "Body Armour",
   source: null,
   spirit_reservation_active: null,
