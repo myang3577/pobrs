@@ -10,7 +10,10 @@ import { loadoutsOf } from "../mock-build/sets/metadata";
 
 const HISTORY_LIMIT = 50;
 
-/** Stable JSON key of a build excluding session flags such as `can_undo` and `is_dirty`. */
+/**
+ * Stable JSON key of a build excluding session flags such as `can_undo` and `is_dirty`, and the
+ * view state, which is not part of the history.
+ */
 function buildContentKey(build: BuildView): string {
   const {
     active_build_name: _name,
@@ -19,6 +22,7 @@ function buildContentKey(build: BuildView): string {
     is_dirty: _dirty,
     loadouts: _loadouts,
     path_attribute: _attribute,
+    view_state: _view,
     ...content
   } = build;
   return JSON.stringify({ content, sets: getSetSnapshots(build) });
@@ -93,14 +97,17 @@ type Direction = "undo" | "redo";
 
 const OPPOSITE: Readonly<Record<Direction, Direction>> = { redo: "undo", undo: "redo" };
 
-/** Moves one step through the history. `current` goes on the other stack. */
+/** Moves one step through the history. `current` goes on the other stack. The view stays. */
 function stepHistory(history: MockHistory, current: BuildView, direction: Direction): BuildView {
   const snapshot = history[direction].pop();
   if (snapshot === undefined) {
     throw new Error(`invalid input: nothing to ${direction}`);
   }
   pushBounded(history[OPPOSITE[direction]], current);
-  return withFlags(history, snapshot);
+  return withFlags(
+    history,
+    copySetSnapshots(snapshot, { ...snapshot, view_state: current.view_state }),
+  );
 }
 
 export {

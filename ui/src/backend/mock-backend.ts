@@ -274,7 +274,8 @@ function createMockClient(): IpcClient {
     editParty: async (partyEdit) => edit((build) => editParty(build, partyEdit)),
     loadGameData: async (game, dir) => loadInto(state, game, dir),
     setViewState: async (change) => {
-      state.build = withViewChange(requireBuild(state), change);
+      const current = requireBuild(state);
+      state.build = copySetSnapshots(current, withViewChange(current, change));
     },
     redoBuild: async () => stepBuild(state, "redo"),
     undoBuild: async () => stepBuild(state, "undo"),
