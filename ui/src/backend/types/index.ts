@@ -190,6 +190,11 @@ interface BuildView {
   readonly visible_config_options: readonly string[];
   readonly custom_mod_blocks: readonly CustomModBlockView[];
   readonly notes: string;
+  /** The setting of the build planner files that the build keeps. */
+  readonly build_planner: {
+    /** Whether an item slot without a note gets generated text in a build planner file. */
+    readonly generated_item_text: boolean;
+  };
   /** The Party tab. */
   readonly party: PartyView;
   readonly allocated_nodes: readonly number[];

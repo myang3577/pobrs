@@ -101,6 +101,7 @@ function SkillGroupList({
           onRemoveGem={edits.handleRemoveGem}
           onUpdateGem={edits.handleUpdateGem}
           onSetGemSkillPart={edits.handleSetGemSkillPart}
+          noteEdits={edits}
         />
       ))}
     </GemTooltipProvider>

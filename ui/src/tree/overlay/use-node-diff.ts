@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { NodeDiffPreview } from "../../backend/types";
-import { useShowDiffs } from "../../shared/diff-visibility";
+import { useShowDiffs } from "../../shared/diff-visibility/diff-visibility";
 
 const PREVIEW_DEBOUNCE_MS = 80;
 

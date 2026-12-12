@@ -47,6 +47,9 @@ const PANELS: Readonly<
         onPickPath: workbench.pickPath,
       }}
       links={workbench}
+      buildPlanner={workbench}
+      plannerDraft={workbench.drafts.buildPlanner}
+      onSetPlannerGeneratedItemText={workbench.edits.handleSetBuildPlannerGeneratedItemText}
       onExport={workbench.edits.handleExport}
       onEditParty={workbench.edits.handleEditParty}
       onImport={onImport}

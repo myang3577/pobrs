@@ -69,9 +69,14 @@ pub(super) fn sigil_gem() -> serde_json::Value {
 
 /// Game data with one skill that defines levels 1 to `highest`.
 pub(super) fn data(highest: u32) -> Result<GameDataBundle, String> {
+    data_with_skills(&[skill_entry("SigilOfPowerPlayer", "Sigil", highest)])
+}
+
+/// Game data with the sigil gem and `skills`.
+fn data_with_skills(skills: &[serde_json::Value]) -> Result<GameDataBundle, String> {
     serde_json::from_value(pob_fixtures::complete_game_data(serde_json::json!({
         "game": "poe2", "upstream_commit": "t", "gems": [sigil_gem()], "bases": [],
-        "skills": [skill_entry("SigilOfPowerPlayer", "Sigil", highest)]
+        "skills": skills
     })))
     .map_err(|e| e.to_string())
 }
@@ -423,15 +428,10 @@ fn gems_of_different_variants_can_have_the_same_game_id() -> Result<(), String> 
 
 #[test]
 fn a_gem_with_an_unknown_game_id_has_no_item_skill() -> Result<(), String> {
-    let data: GameDataBundle =
-        serde_json::from_value(pob_fixtures::complete_game_data(serde_json::json!({
-            "game": "poe2", "upstream_commit": "t", "gems": [sigil_gem()], "bases": [],
-            "skills": [
-                skill_entry("SigilOfPowerPlayer", "Sigil", 20),
-                skill_entry("ItemSkillPlayer", "Item Skill", 1),
-            ]
-        })))
-        .map_err(|e| e.to_string())?;
+    let data = data_with_skills(&[
+        skill_entry("SigilOfPowerPlayer", "Sigil", 20),
+        skill_entry("ItemSkillPlayer", "Item Skill", 1),
+    ])?;
     let xml = r#"<PathOfBuilding2><Build level="80"/><Skills activeSkillSet="1"><SkillSet id="1">
         <Skill enabled="true">
           <Gem gemId="Metadata/Items/Gem/SkillGemItemSkill" skillId="ItemSkillPlayer"/>
@@ -446,5 +446,30 @@ fn a_gem_with_an_unknown_game_id_has_no_item_skill() -> Result<(), String> {
     // Upstream reads only the game ID. A gem grants the sigil, so that game ID is the one of a
     // variant of a known gem (`SkillsTab.lua:310-331`).
     assert_eq!(ids, [None, Some("SigilOfPowerPlayer")]);
+    Ok(())
+}
+
+/// A saved gem gets a level that its skill has (`calcLib.validateGemLevel`): a one-level support
+/// at level 3 reads as level 1, a skill with levels 1 to 20 at level 25 as 20, and level 0 as 1.
+#[test]
+fn saved_gems_get_a_level_that_their_skill_has() -> Result<(), String> {
+    let xml = r#"<PathOfBuilding2><Build/><Skills><SkillSet id="1"><Skill enabled="true">
+        <Gem skillId="SigilOfPowerPlayer" level="25"/><Gem skillId="SupportA" level="3"/>
+        <Gem skillId="SigilOfPowerPlayer" level="0"/><Gem skillId="SigilOfPowerPlayer" level="14"/>
+        <Gem skillId="Unknown" level="7"/>
+    </Skill></SkillSet></Skills></PathOfBuilding2>"#;
+    let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
+    let data = data_with_skills(&[
+        skill_entry("SigilOfPowerPlayer", "Sigil", 20),
+        skill_entry("SupportA", "Support A", 1),
+    ])?;
+    let valid = crate::calc::skill::with_valid_gem_levels(&doc, &data).ok_or("no change")?;
+    let levels: Vec<Option<u32>> = valid.skill_sets[0].groups[0]
+        .gems
+        .iter()
+        .map(|gem| gem.level)
+        .collect();
+    assert_eq!(levels, [Some(20), Some(1), Some(1), Some(14), Some(7)]);
+    assert!(crate::calc::skill::with_valid_gem_levels(&valid, &data).is_none());
     Ok(())
 }

@@ -6,8 +6,8 @@ use std::sync::Arc;
 use pob_app::{
     AllocationCounts, AppError, CharacterRuneSlot, FullDpsSkillRow, GameBundle,
     PassiveTreeAnnotations, SidebarView, SkillChoices, UnifiedCalcOutput, active_spec,
-    character_rune_slots, equipment_slots, passive_tree_annotations, sidebar_view,
-    skill_group_weapon_sets, supported_breakdown_stats,
+    build_planner_generated_item_text, character_rune_slots, equipment_slots,
+    passive_tree_annotations, sidebar_view, skill_group_weapon_sets, supported_breakdown_stats,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, GemOptions, TreeSpec};
@@ -50,6 +50,21 @@ pub(crate) mod skill_views;
 mod skill_views_tests;
 #[cfg(test)]
 pub(crate) mod tree_annotations_tests;
+
+/// The setting of the build planner files of `PoE` 2 that a build keeps (`<Import>`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BuildPlannerView {
+    /// Whether an item slot without a note gets generated text.
+    pub generated_item_text: bool,
+}
+
+impl BuildPlannerView {
+    fn of(doc: &BuildDocument) -> Self {
+        Self {
+            generated_item_text: build_planner_generated_item_text(doc),
+        }
+    }
+}
 
 /// Everything the UI shows about the active build.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -125,6 +140,8 @@ pub struct BuildView {
     pub custom_mod_blocks: Vec<CustomModBlockView>,
     /// Build notes.
     pub notes: String,
+    /// The setting of the build planner files of `PoE` 2 that the build keeps.
+    pub build_planner: BuildPlannerView,
     /// The Party tab.
     pub party: party_view::PartyView,
     /// Passive tree version of the active spec. The UI reloads the tree when it changes.
@@ -338,6 +355,7 @@ pub(crate) fn build_view(
         visible_config_options: config_usage.visible_options,
         custom_mod_blocks: custom_mod_blocks_view(doc),
         notes: doc.notes.clone().unwrap_or_default(),
+        build_planner: BuildPlannerView::of(doc),
         party: party_view::party_view(doc),
         tree_version: active_spec(doc).and_then(|spec| spec.tree_version.clone()),
         allocated_nodes: allocated_nodes(doc),

@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use persist::settings::{DesktopStatus, SettingsStore};
-use persist::{build_files, bundled_data, close_guard, saved_builds, shared_items};
+use persist::{build_files, build_planner, bundled_data, close_guard, saved_builds, shared_items};
 use pob_app::{AppError, AppState, SavedBuildsStore, SharedItemsStore, UnifiedCalcOutput};
 use pob_core::Game;
 use tauri::{Manager, State};
@@ -272,6 +272,9 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::set_imbued_support,
         edit::toggle_skill_group,
         edit::toggle_gem,
+        build_planner::notes::build_planner_note,
+        build_planner::notes::set_build_planner_note,
+        build_planner::notes::set_build_planner_generated_item_text,
         edit::config::set_config_input,
         edit::config::remove_config_input,
         edit::config::set_custom_modifier_blocks,

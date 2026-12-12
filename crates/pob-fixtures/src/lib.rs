@@ -239,9 +239,10 @@ pub fn complete_game_data(tables: Value) -> Value {
         data.extend(tables);
     }
     for gem in data["gems"].as_array_mut().into_iter().flatten() {
+        let game_id = gem["id"].clone();
         add_defaults(
             gem,
-            json!({"granted_effect_display_order": [], "listing": "listed", "is_lineage": false}),
+            json!({"granted_effect_display_order": [], "listing": "listed", "game_id": game_id, "is_lineage": false}),
         );
     }
     let runes = data.get_mut("runes").and_then(Value::as_array_mut);
@@ -292,7 +293,10 @@ pub fn complete_skill(mut skill: Value) -> Value {
         "ignore_minion_types": false, "cannot_be_supported": false, "parts": [], "side_bar": "show",
         "gem_families": [], "minion_uses": [], "minion_item_source": "player",
         "add_minion_list": [], "supported_actor": "any", "supported_skills": "any",
-        "origin": "gem", "color": null});
+        "origin": "gem", "color": null, "quality_stats": [], "alt_quality_stats": [],
+        "cast_time": null, "base_effectiveness": null, "incremental_effectiveness": null,
+        "damage_effectiveness": null, "skill_types": [], "require_skill_types": [],
+        "add_skill_types": [], "exclude_skill_types": []});
     add_defaults(&mut skill, defaults);
     skill
 }

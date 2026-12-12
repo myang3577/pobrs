@@ -1,5 +1,6 @@
 import type { BuildView, CustomModBlockView } from "../backend/types";
 import { useMemo, useState } from "react";
+import type { BuildPlannerDraft } from "../tabs/import/planner/use-build-planner";
 
 /** A custom modifier block with a stable React key. */
 interface KeyedModBlock extends CustomModBlockView {
@@ -32,6 +33,11 @@ interface TabDrafts {
   /** Text height of the notes. Not unsaved work. The scope is the build generation. */
   readonly notesZoom: DraftSlot<number>;
   readonly customMods: DraftSlot<readonly KeyedModBlock[]>;
+  /**
+   * Controls of the build planner export. They are not build data, so they are not unsaved. The
+   * scope is the build generation.
+   */
+  readonly buildPlanner: DraftSlot<BuildPlannerDraft>;
 }
 
 function createDraftSlot<TValue>(): DraftSlot<TValue> {
@@ -59,6 +65,7 @@ function createDraftSlot<TValue>(): DraftSlot<TValue> {
 function useTabDrafts(): TabDrafts {
   return useMemo(
     () => ({
+      buildPlanner: createDraftSlot(),
       customMods: createDraftSlot(),
       notes: createDraftSlot(),
       notesZoom: createDraftSlot(),
@@ -112,4 +119,4 @@ function useKeptDraft<TValue>({
 }
 
 export { customModsScope, hasUnsavedDrafts, useKeptDraft, useTabDrafts };
-export type { KeyedModBlock, TabDrafts };
+export type { DraftSlot, KeyedModBlock, TabDrafts };

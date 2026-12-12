@@ -14,6 +14,7 @@ use pob_app::{GameBundle, UnifiedCalcOutput, evaluate_build};
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 
+use crate::build_export::verify_build_export;
 use crate::diff::{MismatchKind, compare_snapshot};
 use crate::matrix::{self, Matrix};
 use crate::parallel::parallel;
@@ -77,7 +78,8 @@ impl GameInputs {
     }
 }
 
-/// Verifies the real and synthetic corpus builds and the effect matrix of both games.
+/// Verifies the real and synthetic corpus builds and the effect matrix of both games, and the build
+/// planner files of the `PoE` 2 builds.
 ///
 /// Builds that fail to parse, calculate, load their golden file, or keep their data on a save are
 /// recorded in the report.
@@ -112,7 +114,12 @@ pub(crate) fn verify_loaded(
         .iter()
         .map(|game| matrix::verify_loaded(&game.matrix, &options.ledger, &game.bundle))
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(VerifyReport::new(games, matrix))
+    let poe2 = inputs
+        .iter()
+        .find(|game| game.bundle.game == Game::Poe2)
+        .ok_or("no PoE 2 game data")?;
+    let build_export = verify_build_export(&options.corpus, &poe2.bundle)?;
+    Ok(VerifyReport::new(games, matrix, build_export))
 }
 
 /// The builds of one game in one part of the corpus.
