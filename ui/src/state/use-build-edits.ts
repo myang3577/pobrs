@@ -25,15 +25,17 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import type { MutationQueue } from "./mutation-queue";
 import type { PlannerNoteBuildEdits } from "../shared/planner-note/planner-note-edits";
 import type { SkillChoiceEdits } from "../shared/skill-choices/skill-choice-edits";
-import type { SkillGroupPaste } from "../backend/types/gems";
+import type { SkillGroupEdits } from "../tabs/skills/controls/skill-group-edits";
 import type { TreeChoiceEdits } from "../tree/choices/tree-choice-edits";
 import { createPlannerNoteEdits } from "../shared/planner-note/planner-note-edits";
 import { createSkillChoiceEdits } from "../shared/skill-choices/skill-choice-edits";
+import { createSkillGroupEdits } from "../tabs/skills/controls/skill-group-edits";
 import { createTreeChoiceEdits } from "../tree/choices/tree-choice-edits";
 import { errorMessage } from "../backend/ipc";
 
 /** Edits of the active build and its export. Each edit updates the whole workbench. */
-interface BuildEdits extends ItemEdits, PlannerNoteBuildEdits, SkillChoiceEdits, TreeChoiceEdits {
+interface BuildEdits
+  extends ItemEdits, PlannerNoteBuildEdits, SkillChoiceEdits, SkillGroupEdits, TreeChoiceEdits {
   readonly handleAllocateNodes: (
     nodeIds: readonly number[],
     weaponSet: AllocMode,
@@ -56,11 +58,8 @@ interface BuildEdits extends ItemEdits, PlannerNoteBuildEdits, SkillChoiceEdits,
   ) => Promise<boolean>;
   readonly handleDeleteSet: (kind: SetKind, setId: number) => Promise<boolean>;
   readonly handleDuplicateSet: (input: DuplicateSetInput) => Promise<boolean>;
-  readonly handleDuplicateSkillGroup: (groupIndex: number) => Promise<boolean>;
-  readonly handleMoveSkillGroup: (fromIndex: number, toIndex: number) => Promise<boolean>;
-  readonly handlePasteSkillGroup: (paste: SkillGroupPaste) => Promise<boolean>;
   readonly handleImportTreeUrl: (url: string, title: string) => Promise<string | undefined>;
-  readonly handleMoveTreeSpec: (from: number, to: number) => Promise<boolean>;
+  readonly handleMoveSet: (kind: SetKind, from: number, to: number) => Promise<boolean>;
   readonly handlePreviewNode: (nodeId: number, weaponSet: AllocMode) => Promise<NodeDiffPreview>;
   readonly handleRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly handleRemoveSkillGroup: (groupIndex: number) => Promise<boolean>;
@@ -215,6 +214,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
     () => ({
       ...createItemEdits(client, { edit, editBatch, editWithError }),
       ...createSkillChoiceEdits(client, { edit, editWithError }),
+      ...createSkillGroupEdits(client, edit),
       ...createTreeChoiceEdits(client, edit),
       ...createPlannerNoteEdits(client, edit),
       exportBuild,
@@ -230,14 +230,10 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.createSet(kind, title, activate)),
       handleDeleteSet: async (kind, setId) => edit(async () => client.deleteSet(kind, setId)),
       handleDuplicateSet: async (input) => edit(async () => client.duplicateSet(input)),
-      handleDuplicateSkillGroup: async (index) =>
-        edit(async () => client.duplicateSkillGroup(index)),
       handleExport: async () => (await exportBuild()) !== undefined,
       handleImportTreeUrl: async (url, title) =>
         editWithError(async () => client.importTreeUrl(url, title)),
-      handleMoveSkillGroup: async (from, to) => edit(async () => client.moveSkillGroup(from, to)),
-      handleMoveTreeSpec: async (from, to) => edit(async () => client.moveTreeSpec(from, to)),
-      handlePasteSkillGroup: async (paste) => edit(async () => client.pasteSkillGroup(paste)),
+      handleMoveSet: async (kind, from, to) => edit(async () => client.moveSet(kind, from, to)),
       handlePreviewNode: async (nodeId, weaponSet) => client.previewNodeToggle(nodeId, weaponSet),
       handlePreviewNodes: async (nodeIds, weaponSet) =>
         client.previewNodesAllocation(nodeIds, weaponSet),

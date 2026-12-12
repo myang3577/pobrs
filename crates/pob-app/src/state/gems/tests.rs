@@ -128,6 +128,54 @@ fn legacy_gems_are_in_the_gem_list_and_hidden_gems_are_not() -> Result<(), Failu
     Ok(())
 }
 
+/// `GemSelectControl:FilterSupport` (`PoE` 2) reads `isLineage` of the granted skill, which the
+/// gem exports, not the `lineage` gem tag: Bhatair's Vengeance and Zarokh's Revolt have no such
+/// tag.
+#[test]
+fn a_poe2_support_is_lineage_when_its_granted_skill_is() -> Result<(), Failure> {
+    let supports = [
+        (
+            "Bhatair's Vengeance",
+            "SupportBhatairsVengeancePlayer",
+            true,
+        ),
+        ("Zarokh's Revolt", "SupportZarokhsRevoltPlayer", true),
+        ("Martial Tempo", "SupportMartialTempoPlayer", false),
+    ];
+    let mut skills = Vec::new();
+    let mut gems = Vec::new();
+    for (name, id, lineage) in supports {
+        let mut skill = edits_tests::support_skill(id, "Attack");
+        skill["name"] = json!(name);
+        skills.push(skill);
+        let mut gem = edits_tests::active_gem(name, id);
+        gem["is_support"] = json!(true);
+        gem["is_lineage"] = json!(lineage);
+        gem["tags"] = json!(["support", "attack"]);
+        gems.push(gem);
+    }
+    let mut game_bundle = bundle(Game::Poe2)?;
+    game_bundle.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe2", "upstream_commit": "test", "gems": gems, "skills": skills,
+    })))?;
+    let mut state = AppState::default();
+    state.load_bundle(game_bundle);
+    let gems = state.list_gems(Game::Poe2);
+    let lineage: Vec<_> = gems
+        .iter()
+        .map(|gem| (gem.name.as_str(), gem.is_exceptional))
+        .collect();
+    assert_eq!(
+        lineage,
+        [
+            ("Bhatair's Vengeance", true),
+            ("Martial Tempo", false),
+            ("Zarokh's Revolt", true),
+        ]
+    );
+    Ok(())
+}
+
 const TORNADO_BUILD: &str = r#"<PathOfBuilding><Build level="30" className="Marauder"/>
 <Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
 <Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true">

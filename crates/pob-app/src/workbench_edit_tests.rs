@@ -218,7 +218,7 @@ fn manages_skill_groups_gems_full_dps_and_main_socket_group() -> TestResult {
     state.add_skill_group(Some("Aura".to_owned()), Some("Helmet".to_owned()))?;
     assert_eq!(doc(&state)?.skill_sets[0].groups.len(), 2);
 
-    state.add_gem(1, &GemPick::named("Determination"), 21, 20)?;
+    state.add_gem(1, &GemPick::named("Determination"), Some(21), Some(20))?;
     let aura = &doc(&state)?.skill_sets[0].groups[1];
     assert_eq!(aura.gems.len(), 1);
     assert_eq!(aura.gems[0].name_spec, "Determination");

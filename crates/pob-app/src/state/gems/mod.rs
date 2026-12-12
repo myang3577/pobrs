@@ -10,7 +10,9 @@ mod groups;
 #[cfg(test)]
 mod groups_tests;
 mod monsters;
+mod options;
 mod ranking;
+mod sockets;
 mod source_groups;
 #[cfg(test)]
 mod tests;
@@ -23,11 +25,13 @@ pub(crate) use choices::{find_choice_group, swap_calcs_choices};
 pub use edits::{GemCorruption, GemUpdate, PatchField, SkillGroupUpdate};
 pub use groups::{GemPaste, SkillGroupPaste};
 pub use monsters::{MonsterLibrary, MonsterOption};
+pub(crate) use options::new_gem_defaults;
 pub(super) use ranking::GemRankingCache;
 pub use ranking::{
     GemRankEntry, GemRankStat, GemRankingBatch, GemRankingResult, GemRankingSnapshot,
     gem_ranking_workers,
 };
+pub use sockets::{OptimiseSockets, optimise_sockets_states};
 pub use source_groups::{GroupSource, group_source, is_granted_gem};
 pub use tooltip::{
     GemCost, GemEffectTooltip, GemRequirements, GemReservation, GemStatSet, GemStatValue,
@@ -62,8 +66,14 @@ pub struct GemOption {
     /// Gem color from the highest attribute requirement: `str`, `dex`, `int`, or `none` when
     /// there is no highest requirement.
     pub color: String,
-    /// Level that a new gem starts with: the natural maximum level, within the form limits.
+    /// The natural maximum level, within the form limits. The gem hover card shows this level.
     pub default_level: u32,
+    /// Character level that the first level of the gem requires. Match Character Level hides
+    /// the gem below it.
+    pub level_requirement: u32,
+    /// Whether the gem is in the second choice of Show support gems: an exceptional or legacy
+    /// awakened gem (`PoE` 1), or a gem whose granted skill is a lineage skill (`PoE` 2).
+    pub is_exceptional: bool,
     /// Sorted gem tags.
     pub tags: Vec<String>,
     /// Gem lists that offer the gem.
@@ -153,7 +163,15 @@ impl GemOption {
         let grants_skill = second
             .and_then(|id| data.skill_by_id(id))
             .is_some_and(|skill| !skill.is_support);
-        let is_exceptional = def.tags.iter().any(|tag| tag == "exceptional");
+        let has_tag = |name: &str| def.tags.iter().any(|tag| tag == name);
+        let skill = data.skill_by_id(&def.granted_effect_id);
+        let is_legacy = def.listing == GemListing::Legacy;
+        let is_legacy_awakened =
+            is_legacy && skill.is_some_and(|skill| skill.plus_version_of.is_some());
+        let is_exceptional = match data.game {
+            Game::Poe1 => has_tag("exceptional") || is_legacy_awakened,
+            Game::Poe2 => def.is_lineage,
+        };
         (def.listing != GemListing::Hidden).then(|| Self {
             name: def.name.clone(),
             gem_id: def.id.clone(),
@@ -161,12 +179,14 @@ impl GemOption {
             is_support: def.is_support,
             color: gem_color(def).to_owned(),
             default_level: def.natural_max_level.clamp(1, MAX_FORM_LEVEL),
+            level_requirement: options::first_level_requirement(skill),
+            is_exceptional,
             tags: def.tags.clone(),
             listing: def.listing,
             can_imbue: data.game == Game::Poe1
                 && def.is_support
-                && def.listing != GemListing::Legacy
-                && !is_exceptional
+                && !is_legacy
+                && !has_tag("exceptional")
                 && !grants_skill,
         })
     }

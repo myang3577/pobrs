@@ -22,6 +22,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { GemRow } from "../gem-row/GemRow";
 import { SkillGroupCard } from "../SkillGroupCard";
+import { noGemStates } from "../../../testing/fixtures/gems";
 import { socketableSlots } from "../../../header/game-metadata";
 import { stubRanker } from "../../../testing/test-support";
 
@@ -63,6 +64,7 @@ function makeGroup(overrides: Partial<SkillGroupView> = {}): SkillGroupView {
     label: "Main",
     main_active_skill: 1,
     main_active_skill_calcs: 1,
+    optimise_sockets: "hidden",
     slot: "Weapon 1",
     source: null,
     spirit_reservation_active: null,
@@ -73,40 +75,30 @@ function makeGroup(overrides: Partial<SkillGroupView> = {}): SkillGroupView {
   };
 }
 
+const CATALOG_KINDS = {
+  active: { default_level: 20, is_support: false, tags: ["spell"] },
+  support: { default_level: 5, is_support: true, tags: ["support"] },
+} as const;
+
+/** A gem of the catalog of the gem browser. */
+function catalogGem(name: string, skillId: string, kind: keyof typeof CATALOG_KINDS): GemOption {
+  return {
+    ...CATALOG_KINDS[kind],
+    can_imbue: false,
+    color: "int",
+    gem_id: `Gems/${skillId}`,
+    is_exceptional: false,
+    level_requirement: 1,
+    listing: "listed",
+    name,
+    skill_id: skillId,
+  };
+}
+
 const SAMPLE_CATALOG: readonly GemOption[] = [
-  {
-    can_imbue: false,
-    color: "int",
-    default_level: 20,
-    gem_id: "Gems/Fireball",
-    is_support: false,
-    listing: "listed",
-    name: "Fireball",
-    skill_id: "Fireball",
-    tags: ["spell"],
-  },
-  {
-    can_imbue: false,
-    color: "int",
-    default_level: 20,
-    gem_id: "Gems/Arc",
-    is_support: false,
-    listing: "listed",
-    name: "Arc",
-    skill_id: "Arc",
-    tags: ["spell"],
-  },
-  {
-    can_imbue: false,
-    color: "int",
-    default_level: 5,
-    gem_id: "Gems/AddedFireSupport",
-    is_support: true,
-    listing: "listed",
-    name: "Added Fire Damage Support",
-    skill_id: "AddedFireSupport",
-    tags: ["support"],
-  },
+  catalogGem("Fireball", "Fireball", "active"),
+  catalogGem("Arc", "Arc", "active"),
+  catalogGem("Added Fire Damage Support", "AddedFireSupport", "support"),
 ];
 
 const READY_CATALOG = { error: undefined, items: SAMPLE_CATALOG, status: "ready" } as const;
@@ -125,10 +117,13 @@ function renderGroupCard(
       ranker={stubRanker("poe1")}
       slotImbuedElsewhere={false}
       onToggleGroup={noop}
+      onSetMain={noop}
+      loadGemStates={noGemStates}
       onToggleGem={noop}
       onSetFullDps={noop}
       onSetImbuedSupport={noop}
       onRemoveGroup={noop}
+      onOptimiseSockets={noop}
       onUpdateGroup={onUpdateGroup}
       onAddGem={noop}
       onRemoveGem={noop}

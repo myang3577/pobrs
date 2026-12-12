@@ -181,9 +181,9 @@ pub struct TreeNode {
     /// Flavour lines shown at the end of the node tooltip (upstream `flavourText`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub flavour_text: Vec<String>,
-    /// `PoE 2` node that other allocated nodes must unlock (upstream `unlockConstraint`).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub unlock_constraint: bool,
+    /// Nodes that must all be allocated before a path can reach this `PoE 2` node (upstream
+    /// `unlockConstraint.nodes`). Empty for a node without the constraint.
+    pub unlock_nodes: Vec<u32>,
     /// Stable upstream id (`stringId`), for example `dexterity31`. Only `PoE` 2 trees from 0.4
     /// have it.
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -25,14 +25,14 @@ interface PlannerNoteEditor {
   readonly element: JSX.Element | undefined;
 }
 
-/** The note editor of gems or item slots. */
-function usePlannerNoteEditor(edits: PlannerNoteEdits): PlannerNoteEditor {
+/** The note editor of gems or item slots. Without `edits`, no editor opens. */
+function usePlannerNoteEditor(edits: PlannerNoteEdits | undefined): PlannerNoteEditor {
   const [open, setOpen] = useState<OpenNote>();
   function handleClose(): void {
     setOpen(undefined);
   }
   function handleSave(note: string): void {
-    if (open !== undefined) {
+    if (open !== undefined && edits !== undefined) {
       setOpen(undefined);
       void edits.handleSetBuildPlannerNote(open.target, note);
     }
@@ -48,6 +48,9 @@ function usePlannerNoteEditor(edits: PlannerNoteEdits): PlannerNoteEditor {
   );
   return {
     edit: (target, title) => {
+      if (edits === undefined) {
+        return;
+      }
       void (async (): Promise<void> => {
         const note = await edits.readBuildPlannerNote(target);
         setOpen({ ...note, target, title });

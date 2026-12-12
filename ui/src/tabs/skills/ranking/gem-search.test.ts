@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { GemOption } from "../../../backend/types";
-import { filterGems } from "../gem-filters";
+import { filterGems } from "../picker/gem-filters";
 
 type SearchGem = Pick<GemOption, "color" | "listing" | "is_support" | "name" | "tags">;
 
@@ -23,9 +23,7 @@ const GEMS: readonly SearchGem[] = [
 ];
 
 function search(query: string): readonly string[] {
-  return filterGems(GEMS, { color: "all", kind: "all", legacy: false, query }).map(
-    ({ name }) => name,
-  );
+  return filterGems(GEMS, { color: "all", kind: "all", query }).map(({ name }) => name);
 }
 
 describe("gem search", () => {

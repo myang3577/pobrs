@@ -23,14 +23,45 @@ test("adds and removes a skill group with custom label and slot", async ({ page 
 
   await expect(page.getByLabel("Enable skill group Auras")).toBeChecked();
   await expect(page.getByLabel("Slot of Auras")).toHaveValue("Gloves");
+  await expect(page.getByRole("button", { name: "Optimise sockets of Auras" })).toBeHidden();
 
   await page.getByRole("button", { name: "Delete skill group Auras" }).click();
   await expect(page.getByLabel("Enable skill group Auras")).toBeHidden();
 });
 
+test("optimises the equipped item's sockets and can undo the edit", async ({ page }) => {
+  await openBuildOnTab(page, "Items");
+  await equipCustomItem(page, "Helmet", "Rarity: NORMAL\nIron Crown\nSockets: B B A");
+  await openTab(page, "Skills");
+  await page.getByLabel("Slot of Main").selectOption("Helmet");
+  const optimise = page.getByRole("button", { name: "Optimise sockets of Main" });
+  await optimise.click();
+  // Each gem is now in a socket of its color, so the button turns off.
+  await expect(optimise).toBeDisabled();
+
+  await openTab(page, "Items");
+  await page.getByRole("button", { name: "Helmet: Iron Crown" }).click();
+  const text = page.getByLabel("Item text", { exact: true });
+  await expect(text).toContainText("Sockets: R-R A");
+  await page.getByRole("button", { exact: true, name: "Undo" }).click();
+  await expect(text).toContainText("Sockets: B B A");
+  await openTab(page, "Skills");
+  await expect(optimise).toBeEnabled();
+});
+
+test("shows active and inactive gems in the group tooltip", async ({ page }) => {
+  await openBuildOnTab(page, "Skills");
+  await page.getByRole("heading", { name: /^Enable skill group Main/u }).hover();
+  const tooltip = page.getByRole("tooltip");
+  await expect(tooltip).toContainText("Cleave");
+  await expect(tooltip).toContainText("Inactive Gems:");
+  await expect(tooltip).toContainText("Melee Physical Damage 20/0 (Disabled)");
+});
+
 test("browses, filters, and adds a gem to the skill group", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
 
+  await page.getByRole("checkbox", { name: "Sort gems by DPS" }).uncheck();
   await page.getByRole("button", { name: "Browse gems for Main" }).click();
   await page.getByLabel("Gem kind for Main").selectOption("active");
   await page.getByLabel("Gem color for Main").selectOption("dex");
@@ -48,17 +79,15 @@ test("browses, filters, and adds a gem to the skill group", async ({ page }) => 
 test("ranks supports by Combined DPS and EHP and adds the top support", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
 
+  // A new build sorts gems by DPS, so the gem browser opens ranked.
   await page.getByRole("button", { name: "Browse gems for Main" }).click();
-  await page.getByRole("checkbox", { name: "Rank gems for Main" }).check();
-
-  const metric = page.getByLabel("Rank metric for Main");
-  await metric.selectOption("combined_dps");
+  const metric = page.getByLabel("Sort stat");
   await expect(page.getByText(/^Baseline Combined DPS: /u)).toBeVisible();
 
-  await metric.selectOption("ehp");
+  await metric.selectOption("TotalEHP");
   await expect(page.getByText(/^Baseline Total EHP: /u)).toBeVisible();
 
-  await metric.selectOption("combined_dps");
+  await metric.selectOption("CombinedDPS");
   const list = page.getByRole("list", { name: "Ranked gems for Main" });
   const top = list.getByRole("button").first();
   await expect(top).toContainText(/[+-]\d+\.\d%/u);

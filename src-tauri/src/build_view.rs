@@ -10,7 +10,7 @@ use pob_app::{
     passive_tree_annotations, sidebar_view, skill_group_weapon_sets, supported_breakdown_stats,
 };
 use pob_core::Game;
-use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_core::build_xml::{BuildDocument, GemOptions, TreeSpec};
 use pob_core::item::card::ItemCard;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
@@ -100,6 +100,8 @@ pub struct BuildView {
     pub sidebar: SidebarView,
     /// Skill groups.
     pub skills: Vec<SkillGroupView>,
+    /// Gem Options of the Skills tab.
+    pub gem_options: GemOptions,
     /// Equipment slots available to the active build.
     pub equipment_slots: Vec<String>,
     /// Equipped items of the active item set.
@@ -321,6 +323,7 @@ pub(crate) fn build_view(
             output.group_spirit_reservations.as_deref(),
             weapon_sets.as_deref(),
         ),
+        gem_options: doc.gem_options,
         sidebar,
         items: items_view(doc, &item_metas),
         all_items: all_items(doc, &item_metas, bundle.map(Arc::as_ref), &equipment_slots),

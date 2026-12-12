@@ -10,12 +10,13 @@ import type { BuildView, Game, GemOption, IpcClient } from "../backend/types";
 import type { GemRanker, RankGems } from "./skills/ranking/format-rank";
 import { AddSkillGroupForm } from "./skills/AddSkillGroupForm";
 import type { BuildEdits } from "../state/use-build-edits";
+import { GemOptionsSection } from "./skills/options/GemOptionsSection";
 import type { JSX } from "react";
+import { NEW_TAB_GEM_OPTIONS } from "./skills/options/gem-option-choices";
 import { SetSelector } from "./sets/SetSelector";
 import { SkillGroupList } from "./skills/controls/SkillGroupList";
 import { useGameList } from "./use-game-list";
 import { useMemo } from "react";
-import { usePlannerNoteEditor } from "../shared/planner-note/use-planner-note";
 
 interface SkillsTabProps {
   readonly assetRevision?: number | undefined;
@@ -26,20 +27,16 @@ interface SkillsTabProps {
   readonly edits: BuildEdits;
   readonly listGems: (game: Game) => Promise<readonly GemOption[]>;
   readonly getGemTooltip: IpcClient["getGemTooltip"];
+  readonly getSkillGroupGemStates: IpcClient["getSkillGroupGemStates"];
   readonly rankGems: RankGems;
   /** Changes with each build edit. */
   readonly buildRevision: number;
 }
 
-/** `handler` for a `PoE` 2 build. Only `PoE` 2 builds have build planner notes. */
-function poe2Only<THandler>(build: BuildView | undefined, handler: THandler): THandler | undefined {
-  if (build?.game === "poe2") {
-    return handler;
-  }
-  return undefined;
-}
-
-/** Skill groups of the active skill set with add, paste, order, delete, and add gem controls. */
+/**
+ * Skill groups of the active skill set with add, paste, order, delete, and add gem controls, and
+ * the Gem Options of the build.
+ */
 function SkillsTab({
   assetRevision,
   build,
@@ -48,19 +45,22 @@ function SkillsTab({
   edits,
   listGems,
   getGemTooltip,
+  getSkillGroupGemStates,
   rankGems,
   buildRevision,
 }: SkillsTabProps): JSX.Element {
   const gems = useGameList(listGems, game, { enabled: build !== undefined, loaded });
+  const options = build?.gem_options ?? NEW_TAB_GEM_OPTIONS;
+  const characterLevel = build?.level ?? 1;
   const ranker = useMemo<GemRanker>(
-    () => ({ buildRevision, game, rank: rankGems }),
-    [buildRevision, game, rankGems],
+    () => ({
+      buildRevision,
+      game,
+      rank: rankGems,
+      visibility: { characterLevel, options },
+    }),
+    [buildRevision, characterLevel, game, options, rankGems],
   );
-  const notes = usePlannerNoteEditor(edits);
-  function handleEditGemNote(groupIndex: number, gemIndex: number): void {
-    const name = build?.skills[groupIndex]?.gems[gemIndex]?.name_spec ?? "";
-    notes.edit({ gem_index: gemIndex, group_index: groupIndex, kind: "gem" }, `Note: ${name}`);
-  }
   return (
     <section aria-label="Skills" className="tab-panel">
       <SetSelector
@@ -73,6 +73,7 @@ function SkillsTab({
         onDuplicate={edits.handleDuplicateSet}
         onRename={edits.handleRenameSet}
         onDelete={edits.handleDeleteSet}
+        onMove={edits.handleMoveSet}
       />
       <AddSkillGroupForm canEdit={build !== undefined} onAddGroup={edits.handleAddSkillGroup} />
       <SkillGroupList
@@ -84,9 +85,11 @@ function SkillsTab({
         ranker={ranker}
         edits={edits}
         getGemTooltip={getGemTooltip}
-        onEditGemNote={poe2Only(build, handleEditGemNote)}
+        getSkillGroupGemStates={getSkillGroupGemStates}
       />
-      {notes.element}
+      {build !== undefined && (
+        <GemOptionsSection game={game} options={options} onChange={edits.handleSetGemOptions} />
+      )}
     </section>
   );
 }

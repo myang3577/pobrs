@@ -290,6 +290,19 @@ pub enum GemColor {
     White,
 }
 
+impl GemColor {
+    /// The attribute of the color (upstream `skillColorMap`): `str`, `dex`, `int`, or `none`.
+    #[must_use]
+    pub const fn attribute(self) -> &'static str {
+        match self {
+            Self::Red => "str",
+            Self::Green => "dex",
+            Self::Blue => "int",
+            Self::White => "none",
+        }
+    }
+}
+
 /// Where the items that the minions of a skill use come from.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

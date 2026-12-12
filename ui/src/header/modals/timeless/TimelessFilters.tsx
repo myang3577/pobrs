@@ -7,11 +7,14 @@
 
 import type { TimelessModFilter, TimelessModOption } from "../../../backend/types";
 import type { JSX } from "react";
+import { rollsStats } from "./fallback/use-timeless-fallback";
 import { useState } from "react";
 
 type FinderFilter = Required<TimelessModFilter>;
 
 interface TimelessFiltersProps {
+  /** The jewel type. A jewel that rolls its stats gives each filter a second weight. */
+  readonly jewelType: number;
   readonly mods: readonly TimelessModOption[];
   readonly filters: readonly FinderFilter[];
   readonly onChange: (filters: readonly FinderFilter[]) => void;
@@ -32,11 +35,13 @@ function parseWeightDraft(raw: string): number {
 function FilterRow({
   mod,
   filter,
+  rolls,
   onEdit,
   onRemove,
 }: {
   readonly mod: TimelessModOption;
   readonly filter: FinderFilter;
+  readonly rolls: boolean;
   readonly onEdit: (patch: Partial<FinderFilter>) => void;
   readonly onRemove: () => void;
 }): JSX.Element {
@@ -70,6 +75,21 @@ function FilterRow({
           }}
         />
       </label>
+      {rolls && (
+        <label>
+          Second Weight
+          <input
+            type="number"
+            step="any"
+            min="0"
+            aria-label={`Second weight for ${mod.name}`}
+            value={filterValue(filter.second_weight)}
+            onChange={(event) => {
+              onEdit({ second_weight: event.currentTarget.valueAsNumber });
+            }}
+          />
+        </label>
+      )}
       <label>
         Min Count
         <input
@@ -90,7 +110,13 @@ function FilterRow({
   );
 }
 
-function TimelessFilters({ filters, mods, onChange }: TimelessFiltersProps): JSX.Element {
+function TimelessFilters({
+  filters,
+  jewelType,
+  mods,
+  onChange,
+}: TimelessFiltersProps): JSX.Element {
+  const rolls = rollsStats(jewelType);
   const [query, setQuery] = useState("");
   const term = query.trim().toLowerCase();
   const available = mods.filter(
@@ -102,7 +128,7 @@ function TimelessFilters({ filters, mods, onChange }: TimelessFiltersProps): JSX
     if (filters.some((filter) => filter.mod_id === mod_id)) {
       return;
     }
-    onChange([...filters, { min_count: 1, mod_id, weight: 1 }]);
+    onChange([...filters, { min_count: 1, mod_id, second_weight: 1, weight: 1 }]);
   }
   function editFilter(id: string, patch: Partial<FinderFilter>): void {
     onChange(filters.map((filter) => (filter.mod_id === id ? { ...filter, ...patch } : filter)));
@@ -149,6 +175,7 @@ function TimelessFilters({ filters, mods, onChange }: TimelessFiltersProps): JSX
                 key={mod.id}
                 mod={mod}
                 filter={filter}
+                rolls={rolls}
                 onEdit={(patch) => {
                   editFilter(mod.id, patch);
                 }}

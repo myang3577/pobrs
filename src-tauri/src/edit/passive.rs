@@ -2,9 +2,9 @@
 //! comparison, and timeless jewel search.
 
 use pob_app::{
-    AnointRankResult, ApplyTimelessSeedRequest, NodeDiffPreview, NodePowerResult, PowerStat,
-    TimelessFinderCatalog, TimelessSeedSearchRequest, TimelessSeedSearchResult,
-    TimelessSeedSearchSnapshot, TreeSpecDiff,
+    AnointRankResult, ApplyTimelessSeedRequest, NodeDiffPreview, NodePowerRequest, NodePowerResult,
+    PowerStat, TimelessFallbackWeightsRequest, TimelessFinderCatalog, TimelessModFilter,
+    TimelessSeedSearchRequest, TimelessSeedSearchResult, TimelessSeedSearchSnapshot, TreeSpecDiff,
 };
 use tauri::State;
 
@@ -51,24 +51,23 @@ impl DesktopState {
     /// only to read the cache, copy the build, and store the result.
     pub(crate) fn compute_node_power(
         &self,
-        stat: PowerStat,
-        weapon_set: u32,
+        request: &NodePowerRequest,
     ) -> Result<NodePowerResult, String> {
         let snapshot = {
             let mut state = self.lock()?;
             if let Some(hit) = state
-                .cached_node_power(stat, weapon_set)
+                .cached_node_power(request)
                 .map_err(|err| err.to_string())?
             {
                 return Ok(hit);
             }
             state.node_power_snapshot().map_err(|err| err.to_string())?
         };
-        let batch = snapshot
-            .compute_batch(stat, weapon_set)
+        let result = snapshot.compute(request).map_err(|err| err.to_string())?;
+        self.lock()?
+            .store_node_power(&snapshot, &result)
             .map_err(|err| err.to_string())?;
-        self.lock()?.store_node_power(&batch);
-        Ok(batch.into_result(stat))
+        Ok(result)
     }
 
     pub(crate) fn reset_tree(&self) -> Result<BuildView, String> {
@@ -147,6 +146,18 @@ impl DesktopState {
         snapshot.run().map_err(|err| err.to_string())
     }
 
+    /// Copies the build under the lock and measures the Legion passives outside it.
+    pub(crate) fn timeless_fallback_weights(
+        &self,
+        request: &TimelessFallbackWeightsRequest,
+    ) -> Result<Vec<TimelessModFilter>, String> {
+        let snapshot = self
+            .lock()?
+            .timeless_fallback_snapshot(request)
+            .map_err(|err| err.to_string())?;
+        snapshot.run().map_err(|err| err.to_string())
+    }
+
     pub(crate) fn apply_timeless_seed(
         &self,
         request: &ApplyTimelessSeedRequest,
@@ -205,14 +216,10 @@ pub(crate) async fn preview_nodes_allocation(
 
 #[tauri::command]
 pub(crate) async fn compute_node_power(
-    stat: PowerStat,
-    weapon_set: u32,
+    request: NodePowerRequest,
     state: State<'_, DesktopState>,
 ) -> Result<NodePowerResult, String> {
-    run_blocking(state, move |desktop| {
-        desktop.compute_node_power(stat, weapon_set)
-    })
-    .await
+    run_blocking(state, move |desktop| desktop.compute_node_power(&request)).await
 }
 
 #[tauri::command]
@@ -277,6 +284,17 @@ pub(crate) async fn find_timeless_seeds(
     state: State<'_, DesktopState>,
 ) -> Result<TimelessSeedSearchResult, String> {
     run_blocking(state, move |desktop| desktop.find_timeless_seeds(&request)).await
+}
+
+#[tauri::command]
+pub(crate) async fn timeless_fallback_weights(
+    request: TimelessFallbackWeightsRequest,
+    state: State<'_, DesktopState>,
+) -> Result<Vec<TimelessModFilter>, String> {
+    run_blocking(state, move |desktop| {
+        desktop.timeless_fallback_weights(&request)
+    })
+    .await
 }
 
 #[tauri::command]

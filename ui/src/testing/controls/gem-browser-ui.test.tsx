@@ -25,10 +25,16 @@ function gemNames(): string[] {
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+/** Opens the gem browser with Sort gems by DPS off, so it lists all gems by name. */
 async function browseGems(client: IpcClient): Promise<IpcClient> {
   await loadData("PoE 1");
   await importBuild(POE1_XML);
   openTab("Skills");
+  const sort = screen.getByRole<HTMLInputElement>("checkbox", { name: "Sort gems by DPS" });
+  fireEvent.click(sort);
+  await vi.waitFor(() => {
+    expect(sort.checked).toBe(false);
+  });
   fireEvent.click(screen.getByRole("button", { name: "Browse gems for Main" }));
   await within(await screen.findByRole("list", { name: "Gems for Main" })).findAllByRole("button");
   return client;
@@ -53,7 +59,9 @@ function unleash(isSupport: boolean): GemOption {
     color: "int",
     default_level: 20,
     gem_id: `Gem${prefix}Unleash`,
+    is_exceptional: false,
     is_support: isSupport,
+    level_requirement: 1,
     listing: "listed",
     name: "Unleash",
     skill_id: `${prefix}UnleashPlayer`,
@@ -133,7 +141,8 @@ describe("gem browser", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Gem name for Main").value).toBe(
       "Added Fire Damage Support",
     );
-    expect(screen.getByLabelText<HTMLInputElement>("Gem level for Main").value).toBe("5");
+    const level = screen.getByLabelText<HTMLInputElement>("Gem level for Main");
+    expect([level.value, level.placeholder]).toStrictEqual(["", "default"]);
   });
 
   it("adds a picked gem to the skill group", async () => {
@@ -179,8 +188,10 @@ describe("gem browser", () => {
       target: { value: "awakened" },
     });
     expect(screen.getByText("No matching gems.").tagName).toBe("P");
-    fireEvent.click(screen.getByLabelText("Show legacy gems for Main"));
-    expect(gemNames()).toHaveLength(1);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show legacy gems" }));
+    await vi.waitFor(() => {
+      expect(gemNames()).toHaveLength(1);
+    });
     expect(gemNames()[0]).toContain("Awakened Cold Penetration");
   });
 
@@ -191,12 +202,7 @@ describe("gem browser", () => {
     fireEvent.change(screen.getByLabelText("Gem name for Main"), { target: { value: "Custom" } });
     fireEvent.click(screen.getByRole("button", { name: "+ Add Gem" }));
     await vi.waitFor(() => {
-      expect(addGem).toHaveBeenCalledWith({
-        groupIndex: 0,
-        level: 20,
-        nameSpec: "Custom",
-        quality: 0,
-      });
+      expect(addGem).toHaveBeenCalledWith({ groupIndex: 0, nameSpec: "Custom" });
     });
   });
 });

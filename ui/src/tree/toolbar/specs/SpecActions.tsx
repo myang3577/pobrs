@@ -71,7 +71,7 @@ function selectedTitle(props: SpecActionsProps): string {
 
 async function moveSpec(props: SpecActionsProps, step: -1 | 1): Promise<void> {
   const to = props.selected + step;
-  if (await props.specs.handleMove(props.selected, to)) {
+  if (await props.specs.handleMove("tree_spec", props.selected, to)) {
     props.onSelect(to);
   }
 }

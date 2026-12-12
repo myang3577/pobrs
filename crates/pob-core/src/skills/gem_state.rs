@@ -71,3 +71,43 @@ pub fn gem_bonuses(amounts: &[(GemBonusSource, i64)]) -> Vec<GemBonus> {
         })
         .collect()
 }
+
+/// An effect of an active skill of a skill group, as the group tooltip shows it (an entry of
+/// `activeSkill.effectList`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillEffect {
+    /// Name of the effect.
+    pub name: String,
+    /// Color of the effect: `str`, `dex`, `int`, or `none`. `None` for an effect without one.
+    pub color: Option<String>,
+    /// Index of the gem of the group that gives the effect. `None` when an item, the imbued
+    /// support, or a gem of another group gives it, and for the skill of a minion.
+    pub gem: Option<usize>,
+    /// Level of the gem that gives the effect, or of the effect when no gem gives it.
+    pub base_level: u32,
+    /// Level of the effect with the bonuses.
+    pub level: u32,
+    /// Quality of the gem that gives the effect, or of the effect when no gem gives it.
+    pub base_quality: u32,
+    /// Quality of the effect with the bonuses.
+    pub quality: u32,
+}
+
+/// An active skill of a skill group with the effects that apply to it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActiveSkillEffects {
+    /// The active effect, then the supports that apply, in upstream order.
+    pub effects: Vec<SkillEffect>,
+    /// The active effect of the skill that the main minion uses. `None` for a skill that
+    /// summons no minion.
+    pub minion: Option<SkillEffect>,
+}
+
+/// The gems of a skill group and its active skills (`AddSocketGroupTooltip`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GroupGemStates {
+    /// The state of each gem, in gem order.
+    pub gems: Vec<GemState>,
+    /// The active skills that do something, in skill order.
+    pub active_skills: Vec<ActiveSkillEffects>,
+}

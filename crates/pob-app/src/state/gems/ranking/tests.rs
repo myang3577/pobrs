@@ -168,8 +168,8 @@ fn ranked_deltas_match_adding_the_gem() -> Result<(), Failure> {
                     gem_id: Some(&entry.gem_id),
                     skill_id: Some(&entry.skill_id),
                 },
-                entry.level,
-                entry.quality,
+                Some(entry.level),
+                Some(entry.quality),
             )?;
             let key = stat.output_keys().first().ok_or("no output key")?;
             let actual = eval_stat(&added, key)? - eval_stat(&state, key)?;
@@ -321,7 +321,7 @@ type BuildChange = fn(&mut AppState) -> Result<(), AppError>;
 fn every_build_change_invalidates_the_ranking_cache() -> Result<(), Failure> {
     let mut state = ranking_state(&[])?;
     let changes: [BuildChange; 7] = [
-        |s| s.add_gem(0, &GemPick::named("Controlled"), 1, 0),
+        |s| s.add_gem(0, &GemPick::named("Controlled"), Some(1), Some(0)),
         |s| s.set_config_bool("conditionFullLife".to_owned(), true),
         |s| s.undo(),
         |s| s.redo(),
@@ -347,7 +347,7 @@ fn stale_ranking_batches_are_not_cached() -> Result<(), Failure> {
     let mut state = ranking_state(&[])?;
     let stat = GemRankStat::CombinedDps;
     let snapshot = state.gem_ranking_snapshot(0, None, None)?;
-    state.add_gem(0, &GemPick::named("Controlled"), 1, 0)?;
+    state.add_gem(0, &GemPick::named("Controlled"), Some(1), Some(0))?;
 
     // The batch was in flight while the build changed.
     let old_batch = snapshot.compute_batch(stat)?;
