@@ -97,6 +97,19 @@ fn next_main_active_skill_after_remove(
     main.min(active_after).max(1)
 }
 
+/// The main active skill of `group`, limited to its count of active skills when it has some, as
+/// the calculation of upstream does (`CalcSetup.lua:2450-2452`). The index is kept when the count
+/// is unknown.
+fn limited_main_active_skill(bundle: Option<&GameBundle>, group: &SkillGroup) -> u32 {
+    let counts: Option<Vec<u32>> = (group.gems.iter())
+        .map(|gem| active_skill_count(bundle, gem))
+        .collect();
+    match counts.map(|counts| counts.iter().sum::<u32>()) {
+        Some(count) if count > 0 => group.main_active_skill.min(count),
+        _ => group.main_active_skill,
+    }
+}
+
 /// The name to store as the imbued support of a group. See [`AppState::set_imbued_support`].
 fn checked_imbued_support(
     doc: &BuildDocument,
@@ -408,7 +421,15 @@ impl AppState {
                     not_found(format_args!("gem {gem_index} of skill group {group_index}"))
                 })?;
             gem.enabled = !gem.enabled;
-            Ok(gem.enabled)
+            let enabled = gem.enabled;
+            let doc = state.active_build_ref()?;
+            let main = active_skill_set_ref(doc)
+                .and_then(|set| set.groups.get(group_index))
+                .map(|group| limited_main_active_skill(state.bundle(doc.game), group));
+            if let Some(main) = main {
+                skill_group_mut(state.active_build_mut()?, group_index)?.main_active_skill = main;
+            }
+            Ok(enabled)
         })
     }
 

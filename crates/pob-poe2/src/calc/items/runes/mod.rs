@@ -314,17 +314,34 @@ impl RuneScaling {
         lines
     }
 
-    /// Returns the active rune lines: the rebuilt ones, else those of the item with its bonded
-    /// lines (upstream `runeModLines`).
+    /// Returns the active rune lines: the rebuilt ones, else those of the item (upstream
+    /// `runeModLines`). Upstream does not keep the bonded lines of an item that it cannot
+    /// rebuild (`Item.lua:1153-1156`).
     pub(in crate::calc::items) fn rune_lines<'a>(&'a self, item: &'a Item) -> Vec<&'a ModLine> {
         match &self.rebuilt {
             Some(rebuilt) => rebuilt.iter().collect(),
-            None => item
-                .rune_lines
-                .iter()
-                .chain(&item.bonded_lines)
+            None => (item.rune_lines.iter())
                 .filter(|line| item.is_line_active(line))
                 .collect(),
+        }
+    }
+
+    /// Text of one line as upstream shows it. A rune line scales with the effect of socketed
+    /// items of its type, also in the percentage of `equal to N% of <stat>`. Other lines roll
+    /// when they have a roll or when `parses` (`ApplySocketedRuneDisplayScalars`,
+    /// `itemLib.formatModLine`).
+    pub(in crate::calc::items) fn display_text(&self, line: &ModLine, parses: bool) -> String {
+        let factor = if line.has(LineFlag::Rune) && !line.has(LineFlag::Unscalable) {
+            1.0 + self.effects.modifier(line.augment_kind.as_deref())
+        } else {
+            1.0
+        };
+        if (factor - 1.0).abs() > EPSILON {
+            apply_range(&line.line, line.range.unwrap_or(0.5), factor)
+        } else if parses || line.range.is_some() {
+            line.text()
+        } else {
+            line.line.clone()
         }
     }
 

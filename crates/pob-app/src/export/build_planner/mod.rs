@@ -9,6 +9,7 @@ mod paths;
 
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
+use pob_poe2::calc::skill_groups_listed;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -91,11 +92,12 @@ pub fn build_planner_file(
         passives = content::passives(tree, spec);
     }
     root.insert("passives".to_owned(), Value::Array(passives));
-    let skills = skill_set.map(|set| content::skills(&bundle.data, set));
-    root.insert(
-        "skills".to_owned(),
-        Value::Array(skills.unwrap_or_default()),
-    );
+    let mut skills = Vec::new();
+    if let Some(set) = skill_set {
+        let listed = is_active_skill_set(doc, set.id).then(|| skill_groups_listed(doc));
+        skills = content::skills(&bundle.data, set, listed.as_deref());
+    }
+    root.insert("skills".to_owned(), Value::Array(skills));
     let slots = item_set
         .map(|set| content::inventory_slots(doc, &bundle.data, set, text.generated_item_text));
     root.insert(
@@ -103,6 +105,18 @@ pub fn build_planner_file(
         Value::Array(slots.unwrap_or_default()),
     );
     Ok(json::to_text(&Value::Object(root)))
+}
+
+/// Whether `id` is the skill set that the calculation uses. An unknown active ID selects the first
+/// set.
+fn is_active_skill_set(doc: &BuildDocument, id: u32) -> bool {
+    let active = doc
+        .skill_sets
+        .iter()
+        .find(|set| set.id == doc.active_skill_set);
+    active
+        .or_else(|| doc.skill_sets.first())
+        .is_some_and(|set| set.id == id)
 }
 
 impl AppState {

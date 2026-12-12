@@ -9,6 +9,7 @@ use super::super::find_base;
 use super::super::runes::RuneScaling;
 use super::planner_item::planner_item;
 use crate::item::{Item, LineFlag, ModLine, Rarity};
+use crate::mod_parser::parse_mod;
 
 /// Upstream `colorCodes` of the item text, as `RRGGBB` (`Data/Global.lua`).
 mod colour {
@@ -90,6 +91,16 @@ fn strip_colour_codes(text: &str) -> String {
     out
 }
 
+/// Whether upstream gives the line a modifier list, and so the default roll (`Item.lua:1367`). The
+/// parser of upstream gives none when it finds no form of modifier in the line.
+fn has_mod_list(line: &ModLine) -> bool {
+    let text = line.text();
+    let result = parse_mod(&text);
+    let unread = result.unparsed_remainder.as_deref().unwrap_or_default();
+    let lower = text.to_lowercase();
+    !result.mods.is_empty() || !unread.split_whitespace().eq(lower.split_whitespace())
+}
+
 /// The build planner text of an item: its name in the colour of its rarity, then its enchant,
 /// rune, implicit, and explicit lines, each in its colour. The text has no braces of its own, as
 /// the markup uses them.
@@ -122,12 +133,7 @@ pub fn build_planner_item_text(raw: &RawItem, data: &GameDataBundle) -> String {
         .chain(explicits.map(|index| (&item.explicit_lines[index], false)));
     let mut parts = vec![header];
     for (line, is_enchant) in lines {
-        // Upstream rolls the ranges of a line only when it has a roll (`itemLib.formatModLine`).
-        let text = if line.has(LineFlag::Rune) || line.range.is_some() {
-            scaling.line_text(line)
-        } else {
-            line.line.clone()
-        };
+        let text = scaling.display_text(line, has_mod_list(line));
         if line.line.is_empty() || is_zero_line(&text) {
             continue;
         }

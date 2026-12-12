@@ -113,17 +113,23 @@ fn is_support(data: &GameDataBundle, gem: &GemSpec) -> bool {
         .is_some_and(|skill| skill.is_support)
 }
 
-/// The main active skill of each enabled group, with its supports.
-pub(super) fn skills(data: &GameDataBundle, set: &SkillSet) -> Vec<Value> {
+/// The main active skill of each enabled group, with its supports. `listed` holds, for the active
+/// skill set, whether the Skills tab lists the skills of each group: upstream reads that list, and
+/// the calculation limits the main active skill to it (`CalcSetup.lua:2450-2452`). Other sets
+/// keep the stored main active skill.
+pub(super) fn skills(data: &GameDataBundle, set: &SkillSet, listed: Option<&[bool]>) -> Vec<Value> {
     let mut out = Vec::new();
-    for group in set
-        .groups
-        .iter()
-        .filter(|g| g.enabled && !g.gems.is_empty())
-    {
+    for (index, group) in set.groups.iter().enumerate() {
+        let is_listed = listed.is_none_or(|listed| listed.get(index).copied().unwrap_or(false));
+        if !group.enabled || group.gems.is_empty() || !is_listed {
+            continue;
+        }
         let entries = group_active_skill_entries(data, group);
-        let position = usize::try_from(group.main_active_skill.max(1) - 1).unwrap_or(0);
-        let Some(&(active_index, _)) = entries.get(position) else {
+        let mut main = usize::try_from(group.main_active_skill.max(1)).unwrap_or(1);
+        if listed.is_some() {
+            main = main.min(entries.len().max(1));
+        }
+        let Some(&(active_index, _)) = entries.get(main - 1) else {
             continue;
         };
         let active = &group.gems[active_index];

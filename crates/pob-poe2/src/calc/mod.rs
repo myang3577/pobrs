@@ -39,7 +39,9 @@ pub use items::{
 pub use output::{CalcOutput, CalcResult, GroupSpiritReservation};
 pub use setup::gem_stat_requirement;
 use setup::weapon_sets::{self, OtherWeaponSet};
-pub use setup::weapon_sets::{FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets};
+pub use setup::weapon_sets::{
+    FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets, skill_groups_listed,
+};
 pub(crate) use skill::skill_type_id;
 pub use skill::{
     compatible_support_skill_ids, gem_data, gem_instance_stats, gem_states,
