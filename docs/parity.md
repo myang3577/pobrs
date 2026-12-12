@@ -306,10 +306,10 @@ the engine does not emit.
 | Game | Kind       | Cases |  Pass | Fail | Not compared |
 | ---- | ---------- | ----: | ----: | ---: | -----------: |
 | poe1 | `disabled` |     8 |     8 |    0 |            0 |
-| poe1 | `granted`  |   263 |   246 |   17 |            0 |
-| poe1 | `items`    |   826 |   776 |   29 |           21 |
-| poe1 | `skills`   |   648 |   604 |   41 |            3 |
-| poe1 | All        | 1,745 | 1,634 |   87 |           24 |
+| poe1 | `granted`  |   263 |   257 |    6 |            0 |
+| poe1 | `items`    |   826 |   796 |    9 |           21 |
+| poe1 | `skills`   |   648 |   630 |   15 |            3 |
+| poe1 | All        | 1,745 | 1,691 |   30 |           24 |
 | poe2 | `config`   |    30 |    19 |    7 |            4 |
 | poe2 | `disabled` |     7 |     0 |    7 |            0 |
 | poe2 | `granted`  |   231 |   186 |   45 |            0 |
