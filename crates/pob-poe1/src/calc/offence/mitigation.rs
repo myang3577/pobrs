@@ -152,18 +152,17 @@ fn enemy_resist_modifiers(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> (f64, 
 pub(super) fn enemy_resistance(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
     let floor = env.constants.misc.resist_floor;
     let name = format!("{kind}Resist");
+    let shared = format!("Enemy{kind}ResistEqualToYours");
     let fixed = env
         .enemy_db
         .override_val(&[&name], cfg)
         .and_then(|v| v.as_number())
         .or_else(|| {
             env.db
-                .flag(
-                    &[&format!("Enemy{kind}ResistEqualToYours")],
-                    &EvalConfig::default(),
-                )
+                .flag(&[&shared], &EvalConfig::default())
                 .then(|| env.db.get_stat(&name, &EvalConfig::default()))
-        });
+        })
+        .or_else(|| env.party_member.shared_stat(&shared, &name));
     env.enemy
         .resist_with(kind, floor, fixed, enemy_resist_modifiers(env, cfg, kind))
 }

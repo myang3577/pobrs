@@ -174,3 +174,4 @@ function demoLabel(key: string): string {
 export { demoLabel, withSidebar };
 export { supportedBreakdownStatsForGame } from "./breakdown";
 export { mockCalcSections, mockCellBreakdown } from "./sections";
+export { partyLife } from "../config/party";

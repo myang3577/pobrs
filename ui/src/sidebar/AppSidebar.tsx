@@ -6,7 +6,7 @@ import type { BuildView } from "../backend/types";
 import type { JSX } from "react";
 import { Sidebar } from "./Sidebar";
 import { SidebarNav } from "./SidebarNav";
-import type { Tab } from "../Workspace";
+import type { Tab } from "../workspace/Workspace";
 import type { Workbench } from "../state/use-workbench";
 
 interface AppSidebarProps {

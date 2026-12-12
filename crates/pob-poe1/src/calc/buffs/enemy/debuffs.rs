@@ -7,6 +7,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType};
 use super::super::gems::{GemEffect, GlobalEffectMeta};
 use super::super::merge_mods;
 use super::modifiers::resolve_player_tags;
+use crate::calc::buffs::party::AllyBuff;
 use crate::calc::modlib::{scale_mod_with, skill_data_num};
 use crate::calc::setup::Env;
 
@@ -21,11 +22,18 @@ pub(in crate::calc::buffs) struct DebuffPass {
     combustion: Option<f64>,
     /// `AurasAffectEnemies` of the player (`CalcPerform.lua:2601`).
     auras_affect_enemies: bool,
+    /// Effect in percent of the aura debuffs of the party members, by name. Vaal aura debuffs do
+    /// not count.
+    party_effects: BTreeMap<String, f64>,
 }
 
 /// Number of stacks of a debuff, and whether a stack source (`effectStackVar` or `SkillData`
 /// `stackCount`) exists. Without a stack source, upstream applies one stack.
-fn stack_count(skill_db: &dyn ModStore, cfg: &EvalConfig, meta: &GlobalEffectMeta) -> (f64, bool) {
+pub(in crate::calc::buffs) fn stack_count(
+    skill_db: &dyn ModStore,
+    cfg: &EvalConfig,
+    meta: &GlobalEffectMeta,
+) -> (f64, bool) {
     let Some(var) = &meta.stack_var else {
         let data = skill_data_num(skill_db, cfg, "stackCount");
         return (data.unwrap_or(1.0), data.is_some());
@@ -56,9 +64,10 @@ fn effect_scale(skill_db: &dyn ModStore, cfg: &EvalConfig, effect_type: &str) ->
 }
 
 impl DebuffPass {
-    pub(in crate::calc::buffs) fn new(auras_affect_enemies: bool) -> Self {
+    pub(in crate::calc::buffs) fn new(auras_affect_enemies: bool, party: &[AllyBuff]) -> Self {
         Self {
             auras_affect_enemies,
+            party_effects: party.iter().map(|d| (d.name.clone(), d.effect)).collect(),
             ..Self::default()
         }
     }
@@ -76,7 +85,18 @@ impl DebuffPass {
         if stacks <= 0.0 {
             return;
         }
-        let scale = effect_scale(skill_db, cfg, &meta.effect_type) * stacks;
+        let mut scale = effect_scale(skill_db, cfg, &meta.effect_type);
+        // The stronger aura debuff of a party member applies in place of the debuff of the player,
+        // which then has no effect (`CalcPerform.lua:2734`).
+        if meta.effect_type == "AuraDebuff"
+            && self
+                .party_effects
+                .get(name)
+                .is_some_and(|effect| effect / 100.0 > scale)
+        {
+            scale = 0.0;
+        }
+        let scale = scale * stacks;
         scale_mod_with(&mut m, scale, player_db.state());
         self.names.insert(name.replace(' ', ""));
         let mut mods = vec![m];

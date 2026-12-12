@@ -6,7 +6,9 @@ pub(super) mod defaults;
 pub(super) mod exposure;
 pub(super) mod modifiers;
 
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, ModValue};
+use pob_core::mod_db::{
+    EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, ModValue, MultiplierTag,
+};
 use pob_data_gen::constants::Poe2Constants;
 
 use crate::calc::setup::Env;
@@ -102,6 +104,16 @@ fn seed_enemy_base(env: &mut Env, constants: &Poe2Constants, boss: &str) {
     let acc = accuracy.at_level(env.enemy_level);
     env.enemy_db
         .add_mod(Mod::number("Accuracy", ModType::Base, acc).with_source("Base"));
+    env.enemy_db.add_mod(
+        Mod::flag("Condition:AgainstDamageOverTime")
+            .with_source("Base")
+            .with_flags(ModFlags::DOT)
+            .with_tag(ModTag::ActorCondition {
+                actor: Some("player".to_owned()),
+                var: Some("Combat".to_owned()),
+                neg: false,
+            }),
+    );
     super::condition_effects::add_effects(&mut env.enemy_db);
     let implied = super::condition_effects::implied_conditions();
     env.enemy_db.add_list(&implied);
@@ -165,6 +177,7 @@ pub(super) fn apply_enemy_debuffs(env: &mut Env, skill_mods: &[Mod], skill_cfg: 
     apply_chill_debuff(env, &cfg, skill_cfg, &skill_db);
     apply_shock_debuff(env, &cfg, skill_cfg, &skill_db);
     super::self_slows::apply_self_slows(env);
+    mark_slowed(env, &cfg);
     exposure::apply_exposure_debuffs(env, &cfg);
 }
 
@@ -311,6 +324,8 @@ fn apply_chill_debuff(
         mag_mult,
         max_limit,
     };
+    // Upstream runs the block of the ailment in every build: its test of the sum is true at 0.
+    mark_applied(env, "Chilled");
     let Some(mag) = compute_ailment_mag(env, cfg, &spec) else {
         return;
     };
@@ -383,18 +398,66 @@ fn apply_shock_debuff(
         mag_mult,
         max_limit,
     };
+    // Upstream runs the block of the ailment in every build: its test of the sum is true at 0.
+    mark_applied(env, "Shocked");
     let Some(mag) = compute_ailment_mag(env, cfg, &spec) else {
         return;
     };
     let stacks = shock_stack_count(env, cfg);
-    env.enemy_db.add_mod(
-        Mod::number("DamageTaken", ModType::Inc, mag * stacks)
-            .with_source("Shock")
-            .with_tag(ModTag::condition("Shocked")),
-    );
+    if env.db.flag(&["ShockCanStack"], cfg) {
+        // The stacks scale the modifiers through a multiplier (`CalcPerform.lua:3370`).
+        let limit = match env.db.override_val(&["ShockStacksMax"], cfg) {
+            Some(ModValue::Number(n)) => n,
+            _ => env.db.sum(ModType::Base, &["ShockStacksMax"], cfg),
+        };
+        let stacked = |name: &str, source: &str| {
+            Mod::number(name, ModType::Inc, mag)
+                .with_source(source)
+                .with_tag(ModTag::condition("Shocked"))
+                .with_tag(ModTag::Multiplier(MultiplierTag {
+                    var: "ShockStacks".to_owned(),
+                    limit: Some(limit),
+                    ..MultiplierTag::default()
+                }))
+        };
+        env.enemy_db.add_mod(stacked("DamageTaken", "Shock"));
+        env.enemy_db
+            .add_mod(stacked("DamageTakenByShock", "Shock Stacks"));
+    } else {
+        env.enemy_db.add_mod(
+            Mod::number("DamageTaken", ModType::Inc, mag)
+                .with_source("Shock")
+                .with_tag(ModTag::condition("Shocked")),
+        );
+    }
     env.enemy_db.add_mod(Mod::number(
         "Multiplier:ShockEffect",
         ModType::Base,
         mag * stacks,
     ));
+}
+
+/// `Condition:Already<condition>`: the enemy has the ailment of the player
+/// (`CalcPerform.lua:3436`).
+fn mark_applied(env: &mut Env, condition: &str) {
+    env.enemy_db.add_mod(
+        Mod::flag(&format!("Condition:Already{condition}")).with_tag(ModTag::condition(condition)),
+    );
+}
+
+/// `Condition:Slowed`: a negative increase of the speed of the enemy slows it
+/// (`CalcPerform.lua:916-928`).
+fn mark_slowed(env: &mut Env, cfg: &EvalConfig) {
+    if env.enemy_db.flag(&["UnaffectedBySlows"], cfg) {
+        return;
+    }
+    let slow: f64 = ["ActionSpeed", "MovementSpeed", "TemporalChainsActionSpeed"]
+        .iter()
+        .flat_map(|name| env.enemy_db.tabulate(Some(ModType::Inc), &[name], cfg))
+        .filter_map(|entry| entry.value.as_number())
+        .filter(|value| *value < 0.0)
+        .sum();
+    if slow != 0.0 {
+        env.enemy_db.add_mod(Mod::flag("Condition:Slowed"));
+    }
 }

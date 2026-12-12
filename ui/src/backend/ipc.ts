@@ -16,6 +16,7 @@ import type {
   Game,
   IpcClient,
   LoadoutSelection,
+  PartyEdit,
   RankGemsInput,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
@@ -108,6 +109,7 @@ function createEditCommands(invoke: Invoke): EditCommands {
       edit("create_set", { activate, kind, title }),
     deleteSet: async (kind: SetKind, setId: number) => edit("delete_set", { kind, setId }),
     duplicateSet: async (input: DuplicateSetInput) => edit("duplicate_set", { ...input }),
+    editParty: async (partyEdit: PartyEdit) => edit("edit_party", { edit: partyEdit }),
     exportBuild: async () => parseExportedBuild(await invoke("export_build"), "export_build"),
     moveSet: async (kind: SetKind, from: number, to: number) =>
       edit("move_set", { from, kind, to }),

@@ -221,6 +221,7 @@ describe("ipc client", () => {
     await client.setConfigInput("enemyLevel", { type: "number", value: 84 });
     await client.setConfigInput("usePowerCharges", { type: "bool", value: true });
     await client.updateNotes("notes");
+    await client.editParty({ type: "clear" });
     await client.exportBuild();
     await client.undoBuild();
     await client.redoBuild();
@@ -262,6 +263,7 @@ describe("ipc client", () => {
       ["set_config_input", { name: "enemyLevel", value: { type: "number", value: 84 } }],
       ["set_config_input", { name: "usePowerCharges", value: { type: "bool", value: true } }],
       ["update_notes", { notes: "notes" }],
+      ["edit_party", { edit: { type: "clear" } }],
       ["export_build"],
       ["undo_build", {}],
       ["redo_build", {}],

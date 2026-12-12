@@ -11,6 +11,7 @@ mod config;
 mod gem_options;
 mod items;
 mod minion;
+mod party;
 mod reader;
 mod skills;
 mod tree;
@@ -27,6 +28,12 @@ pub use self::gem_options::{
     DefaultGemLevel, GemOptions, GemSortField, MAX_DEFAULT_GEM_QUALITY, SupportGemTypes,
 };
 pub use self::minion::{MinionChoice, MinionChoiceNames};
+pub use self::party::{
+    AllyBuff, AllyEffects, BuffGroup, BuffList, ExportedBuff, FormattedMod, FormattedValue,
+    PartyBox, PartyBuff, PartyBuffs, PartyDestination, PartyExports, PartyImportError, PartyMember,
+    PartySection, TagValue, exports_enemy_mod, exports_enemy_mod_name, format_source_mod,
+    format_tag, import_party_buffs, lua_tostring,
+};
 use self::reader::Reader;
 pub use self::unmodelled::{CALCULATED_RESULTS, Unmodelled, XmlContent, XmlElement, part_key};
 use crate::Game;
@@ -132,6 +139,8 @@ pub struct BuildDocument {
     pub config_sets: Vec<ConfigSet>,
     /// Text of `<Notes>`. `None` when absent or blank.
     pub notes: Option<String>,
+    /// The `<Party>` section.
+    pub party: PartySection,
     /// XML data of the root element that the model does not read. Its parts are the sections
     /// `Tree`, `Skills`, `Items`, `Config`, and `Notes`.
     #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
@@ -652,6 +661,7 @@ fn read_document(mut root: Reader<'_, '_>, game: Game) -> Result<BuildDocument, 
         }
         None => (1, Vec::new()),
     };
+    let party_section = party::read_section(&mut root)?;
     let notes = match root.child("Notes") {
         Some(node) => {
             let text = node.own_text();
@@ -674,6 +684,7 @@ fn read_document(mut root: Reader<'_, '_>, game: Game) -> Result<BuildDocument, 
         active_config_set,
         config_sets,
         notes,
+        party: party_section,
         unmodelled: Unmodelled {
             parts: parts.parts,
             ..root.unmodelled()?

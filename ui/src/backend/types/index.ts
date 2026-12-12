@@ -60,7 +60,13 @@ import type {
   NonFiniteKind,
   TreeSpecDiff,
 } from "./compare";
-import type { ConfigSection, ConfigValue, ConfigView, CustomModBlockView } from "./config";
+import type {
+  ConfigSection,
+  ConfigValue,
+  ConfigView,
+  CustomModBlockView,
+  PartyView,
+} from "./config";
 import type { GameAssetManifest } from "./assets";
 import type { ImportBuild } from "./build-files";
 import type { TopicCommands } from "./commands";
@@ -146,6 +152,8 @@ interface BuildView {
   readonly pantheon_minor: string | null;
   readonly main_socket_group: number;
   readonly evaluated: boolean;
+  /** Whether a save exports the buffs of the build for party members ("Export Support"). */
+  readonly export_party: boolean;
   readonly warnings: readonly string[];
   readonly stats: StatMap;
   /** Stats that are `NaN` or infinite, with their kind. They are not in `stats`. */
@@ -182,6 +190,8 @@ interface BuildView {
   readonly visible_config_options: readonly string[];
   readonly custom_mod_blocks: readonly CustomModBlockView[];
   readonly notes: string;
+  /** The Party tab. */
+  readonly party: PartyView;
   readonly allocated_nodes: readonly number[];
   readonly allocation_counts: AllocationCounts;
   readonly mastery_effects: Readonly<Record<string, number>>;
@@ -452,7 +462,7 @@ export type {
   StatBreakdown,
   TextSpan,
 } from "./calcs";
-export type { ConfigValue, CustomModBlockView } from "./config";
+export type { ConfigValue, CustomModBlockView, PartyEdit } from "./config";
 export type {
   AddGemInput,
   GemColor,

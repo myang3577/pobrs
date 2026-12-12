@@ -8,7 +8,7 @@ pub(super) mod weapon_sets;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet, SkillGroup};
+use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet, PartyMember, SkillGroup};
 use pob_core::calc_mode::EffectNames;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore};
 use pob_core::{CalcMode, CalcWarnings};
@@ -23,10 +23,11 @@ use self::base_mods::seed_base;
 use self::gem_requirements::GemRequirement;
 pub use self::gem_requirements::gem_stat_requirement;
 use self::group_gems::apply_group_gems;
+use super::buffs::SkillExports;
 use super::config::ConfigView;
 use super::items::{self, Gear};
 use super::offence::Warcries;
-use super::skill::minions::{MinionBuff, RaisedMinions};
+use super::skill::minions::{MinionBuff, PartyMinionBuffs, RaisedMinions};
 use super::{MAX_LEVEL, Poe2GameData, config, tree};
 use crate::mod_parser::{ParseResult, parse_mod_with_source};
 
@@ -37,6 +38,8 @@ pub(super) struct Env<'a> {
     pub db: ModDB<'a>,
     /// Enemy modifiers (`enemyDB` upstream).
     pub enemy_db: ModDB<'static>,
+    /// Stats of imported party members.
+    pub party_member: PartyMember,
     /// Character level, clamped to `1..=100`.
     pub level: u32,
     /// Effective enemy level (`1..=85`).
@@ -74,6 +77,10 @@ pub(super) struct Env<'a> {
     pub raised_minions: RaisedMinions,
     /// Buffs that the skills of the player give to a minion.
     pub minion_buffs: Vec<MinionBuff>,
+    /// Buffs that the party members give to a minion.
+    pub party_minion_buffs: PartyMinionBuffs,
+    /// The buffs that the skills export for party members, with "Export Support" on.
+    pub party_exports: Option<SkillExports>,
     /// Modifiers of the amulet that the minions get instead of the player.
     pub talisman_mods: Vec<Mod>,
     /// Messages about unusable input.
@@ -101,6 +108,7 @@ impl Env<'_> {
         Self {
             db: ModDB::new(),
             enemy_db: ModDB::new(),
+            party_member: PartyMember::default(),
             level: 0,
             enemy_level: 0,
             mode: CalcMode::default(),
@@ -119,6 +127,8 @@ impl Env<'_> {
             is_minion: false,
             raised_minions: RaisedMinions::default(),
             minion_buffs: Vec::new(),
+            party_minion_buffs: PartyMinionBuffs::default(),
+            party_exports: None,
             talisman_mods: Vec::new(),
             warnings: Vec::new(),
             calc_warnings: CalcWarnings::default(),
@@ -215,6 +225,7 @@ fn passive_env(
         enemy_level: level.min(85),
         config: view,
         mode,
+        party_member: doc.party.member(),
         raised_minions: RaisedMinions::new(&doc.meta),
         ..Env::new(constants)
     };
@@ -256,6 +267,7 @@ pub(super) fn build_env(
     tree::apply_allocates(&mut env, tree_data);
     items::finalize_bonded_items(&mut env, deferred_bonded, data);
     config::apply_config(&mut env, &resolved.mods, constants);
+    super::buffs::add_party_enemy_mods(&mut env, &doc.party);
     config::boss_skill::apply(&mut env, &data.boss_skills, constants);
     config::effects::apply_old_quest_rewards(&mut env, config_set, &data.config_options);
     tree::apply_pending_keystones(&mut env, tree_data);

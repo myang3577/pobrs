@@ -317,6 +317,10 @@ fn movement(env: &Env, out: &mut CalcOutput) {
     let c = cfg();
     let speed = if let Some(ModValue::Number(n)) = env.db.override_val(&["MovementSpeed"], &c) {
         n
+    } else if env.has_flag("MovementSpeedEqualHighestLinkedPlayers")
+        && let Some(speed) = env.party_member.stat("MovementSpeedMod")
+    {
+        speed
     } else {
         let base = 1.0 + env.db.sum(ModType::Base, &["MovementSpeed"], &c);
         let value = round_to(base * modifier(env, &["MovementSpeed"]), 3);

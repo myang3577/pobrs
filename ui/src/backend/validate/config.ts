@@ -8,6 +8,8 @@ import type {
   ConfigScalar,
   ConfigSection,
   ConfigView,
+  PartyBoxView,
+  PartyView,
 } from "../types/config";
 import {
   expectArray,
@@ -17,6 +19,7 @@ import {
   expectRecord,
   expectString,
   invalidResponse,
+  parseStringArray,
 } from "./primitives";
 
 const KINDS: readonly ConfigOptionKind[] = [
@@ -107,4 +110,28 @@ function parseConfigSections(value: unknown, command: string): readonly ConfigSe
   });
 }
 
-export { parseConfigSections, parseConfigView };
+/* The Party tab. */
+
+function parsePartyBox(value: unknown, command: string): PartyBoxView {
+  const obj = expectRecord(value, command, "party box");
+  return {
+    label: expectString(obj, "label", command),
+    name: expectString(obj, "name", command),
+    summary: parseStringArray(obj, "summary", command),
+    text: expectString(obj, "text", command),
+  };
+}
+
+function parsePartyView(value: unknown, command: string): PartyView {
+  const obj = expectRecord(value, command, "party");
+  return {
+    append: expectBoolean(obj, "append", command),
+    boxes: expectArray(obj, "boxes", command).map((entry) => parsePartyBox(entry, command)),
+    destination: expectString(obj, "destination", command),
+    destinations: parseStringArray(obj, "destinations", command),
+    effects_enabled: expectBoolean(obj, "effects_enabled", command),
+    show_advanced_tools: expectBoolean(obj, "show_advanced_tools", command),
+  };
+}
+
+export { parseConfigSections, parseConfigView, parsePartyView };

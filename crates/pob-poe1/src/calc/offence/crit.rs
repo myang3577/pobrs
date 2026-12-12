@@ -240,9 +240,16 @@ pub(super) fn crit(
     }
     let effective_dps = env.mode.effective();
     let enemy_db: Option<&dyn ModStore> = effective_dps.then_some(&env.enemy_db);
-    let chance_override = db
-        .override_val(&["CritChance"], cfg)
-        .and_then(|v| v.as_number());
+    let chance_override = if db.flag(&["MainHandCritIsEqualToPartyMember"], cfg) {
+        Some(
+            env.party_member
+                .stat("MainHand.CritChance")
+                .unwrap_or_default(),
+        )
+    } else {
+        db.override_val(&["CritChance"], cfg)
+            .and_then(|v| v.as_number())
+    };
     let always_crit = chance_override == Some(100.0);
     let (pre_bifurcate, effective, use_chance, chance) = if always_crit {
         (100.0, 100.0, 1.0, 100.0)

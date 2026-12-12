@@ -3,7 +3,7 @@
 
 import type { JSX } from "react";
 import type { StatDelta } from "../backend/types";
-import { withKeys } from "../tabs/with-keys";
+import { withKeys } from "../shared/with-keys";
 
 function deltaClassName(improved: boolean, itemClassName: string | undefined): string {
   let signClass = "diff-neg";

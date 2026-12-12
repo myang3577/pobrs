@@ -4,6 +4,9 @@ use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ConfigInput};
 
 use super::AppState;
+
+#[cfg(test)]
+mod tests;
 use crate::{AppError, BuildSummary};
 
 /// Bandit rewards. The "Kill all" choice has no name.

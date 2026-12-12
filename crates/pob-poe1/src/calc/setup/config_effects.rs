@@ -43,14 +43,13 @@ pub(super) fn reads_player(m: &Mod) -> bool {
     m.tags.iter().any(enemy_modifiers::reads_player)
 }
 
-/// Adds the options that read the player, whose items and passives are known.
+/// Adds the modifiers of the enemy that read the player, whose items and passives are known.
 pub(super) fn add_conditional_enemy_config(
     db: &mut ModDB<'_>,
     enemy_db: &mut ModDB<'_>,
-    config_mods: &ConfigMods,
+    enemy_mods: &[Mod],
 ) {
-    let met: Vec<Mod> = config_mods
-        .enemy
+    let met: Vec<Mod> = enemy_mods
         .iter()
         .filter(|m| reads_player(m))
         .filter_map(|m| enemy_modifiers::resolve_player_tags(m.clone(), db))
