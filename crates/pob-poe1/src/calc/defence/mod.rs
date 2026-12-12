@@ -152,7 +152,6 @@ pub(super) fn calculate_with(
     let groups = gems::enabled_groups(env);
     gems::minion_counts::count_summoned_minions(env, &groups, out);
     let reserved = auras::apply(env, &groups, env.constants, out);
-    super::buffs::flasks::apply_recovery(&mut env.db, &env.flask_recoveries);
     primary::slot_outputs(env, out);
     resistances::resistances(env, out, &mut capture);
     capture(DefenceStage::Pools, env);
