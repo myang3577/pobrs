@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 pub(in crate::state) use self::cache::GemRankingCache;
 pub use self::stat::GemRankStat;
 use self::stat::{RANK_STAT_COUNT, ResolvedBaselines, normalize_zero, read_resolved};
-use super::{MAX_FORM_LEVEL, gem_color};
+use super::{MAX_FORM_LEVEL, gem_color, new_gem_defaults};
 use crate::evaluate::{available_workers, evaluate_parallel};
 use crate::state::edit::{active_skill_set_ref, not_found, skill_group_mut};
 use crate::{AppError, AppState, GameBundle, evaluate_build};
@@ -115,8 +115,9 @@ pub(in crate::state) struct GemRankingCacheKey {
     pub(super) build_generation: u64,
     pub(super) revision: u64,
     pub(super) group_index: usize,
-    /// Gem level of every candidate. `None` uses the natural maximum level of each gem.
+    /// Gem level of every candidate. `None` uses the default level of the Gem Options.
     pub(super) level_override: Option<u32>,
+    /// Gem quality of every candidate: the override, else the default of the Gem Options.
     pub(super) quality: u32,
 }
 
@@ -201,14 +202,15 @@ impl AppState {
             revision: self.revision,
             group_index,
             level_override,
-            quality: quality_override.unwrap_or(0),
+            quality: quality_override.unwrap_or(doc.gem_options.default_gem_quality),
         })
     }
 
     /// Copies the active build and its game data for [`GemRankingSnapshot::compute`].
     ///
     /// `level_override` sets the level of every candidate gem (`1..=40`). Without it, each gem
-    /// has its natural maximum level. `quality_override` sets the quality (`0..=30`, default 0).
+    /// has the default level of the Gem Options. `quality_override` sets the quality (`0..=30`),
+    /// else the default quality of the Gem Options.
     ///
     /// # Errors
     ///
@@ -272,23 +274,24 @@ impl GemRankingSnapshot {
     }
 
     /// The gem that [`AppState::add_gem`] adds for `gem` with the level and quality of the key.
+    /// Without a level override, the gem has the default level of the Gem Options.
     fn candidate_spec(&self, gem: &GemDef) -> GemSpec {
-        let level = self
-            .key
-            .level_override
-            .unwrap_or_else(|| gem.natural_max_level.clamp(1, MAX_FORM_LEVEL));
-        GemSpec {
+        let mut spec = GemSpec {
             name_spec: gem.name.clone(),
             skill_id: Some(gem.granted_effect_id.clone()),
             gem_id: Some(gem.id.clone()),
-            level: Some(level),
-            quality: Some(self.key.quality),
             enabled: true,
             count: 1,
             enable_global1: true,
             enable_global2: true,
             ..GemSpec::default()
+        };
+        new_gem_defaults(&self.doc, &self.bundle.data, gem).apply(&mut spec);
+        if let Some(level) = self.key.level_override {
+            spec.level = Some(level);
         }
+        spec.quality = Some(self.key.quality);
+        spec
     }
 
     /// Number of gems that a request evaluates.

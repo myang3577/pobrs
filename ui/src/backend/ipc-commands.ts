@@ -21,6 +21,7 @@ import { parseTimelessFinderCatalog, parseTimelessSeedSearchResult } from "./val
 import type { SkillCommands } from "./types/gems";
 import type { TreeChoiceCommands } from "./types/tree";
 import { parseGemTooltip } from "./validate/gems";
+import { parseGroupGemStates } from "./validate/gems/group-states";
 import { parseMonsterOptions } from "./validate/gems/choices";
 import { parseTreeSpecDiff } from "./validate/compare";
 
@@ -38,7 +39,6 @@ type PassiveCommands = Pick<
   | "exportActiveTreeUrl"
   | "findTimelessSeeds"
   | "importTreeUrl"
-  | "moveTreeSpec"
   | "previewNodeToggle"
   | "previewNodesAllocation"
   | "rankAnoints"
@@ -80,7 +80,6 @@ function createPassiveCommands(invoke: Invoke, edit: EditCommand): PassiveComman
         "find_timeless_seeds",
       ),
     importTreeUrl: async (url: string, title: string) => edit("import_tree_url", { title, url }),
-    moveTreeSpec: async (from: number, to: number) => edit("move_tree_spec", { from, to }),
     previewNodeToggle: async (nodeId: number, weaponSet: AllocMode) =>
       parseNodeDiffPreview(
         await invoke("preview_node_toggle", { nodeId, weaponSet }),
@@ -174,11 +173,19 @@ function createSkillCommands(invoke: Invoke, edit: EditCommand): SkillCommands {
       edit("duplicate_skill_group", { groupIndex }),
     getGemTooltip: async (request) =>
       parseGemTooltip(await invoke("get_gem_tooltip", { request }), "get_gem_tooltip"),
+    getSkillGroupGemStates: async (groupIndex) =>
+      parseGroupGemStates(
+        await invoke("get_skill_group_gem_states", { groupIndex }),
+        "get_skill_group_gem_states",
+      ),
     listMonsters: async (game, library) =>
       parseMonsterOptions(await invoke("list_monsters", { game, library }), "list_monsters"),
     moveSkillGroup: async (fromIndex: number, toIndex: number) =>
       edit("move_skill_group", { fromIndex, toIndex }),
+    optimiseSockets: async (groupIndex) => edit("optimise_sockets", { groupIndex }),
     pasteSkillGroup: async (paste) => edit("paste_skill_group", { paste }),
+    removeAllSkillGroups: async () => edit("remove_all_skill_groups", {}),
+    setGemOptions: async (options) => edit("set_gem_options", { options }),
     setMonsterLibrary: async (library, ids) => edit("set_monster_library", { ids, library }),
     updateCalcsSkillChoices: async ({ groupIndex, activeSkill, choices }) =>
       edit("update_calcs_skill_choices", { activeSkill, choices, groupIndex }),

@@ -1,10 +1,15 @@
-//! The level and the quality of the gems of a socket group, and why a gem does nothing.
+//! The level and the quality of the gems of a socket group, why a gem does nothing, and the
+//! effects of each active skill.
 
 use std::cell::OnceCell;
+use std::iter;
 
 use pob_core::CalcMode;
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
-use pob_core::skills::gem_state::{GemBonusSource, GemState, InactiveGem, gem_bonuses};
+use pob_core::skills::gem_state::{
+    ActiveSkillEffects, GemBonusSource, GemState, GroupGemStates, InactiveGem, SkillEffect,
+    gem_bonuses,
+};
 use pob_data_gen::game_data::SkillDef;
 
 use super::super::super::Poe1GameData;
@@ -13,8 +18,8 @@ use super::super::super::error::CalcError;
 use super::super::super::setup::{self, Env};
 use super::{MainSkill, active_list, build_active_skill};
 
-/// The states of the gems of socket group `group_index` of the active skill set. Empty when the
-/// group does not exist.
+/// The states of the gems of socket group `group_index` of the active skill set and the effects
+/// of its active skills. Empty when the group does not exist.
 ///
 /// # Errors
 ///
@@ -23,19 +28,23 @@ pub fn gem_states(
     doc: &BuildDocument,
     game: Poe1GameData<'_>,
     group_index: usize,
-) -> Result<Vec<GemState>, CalcError> {
+) -> Result<GroupGemStates, CalcError> {
     let own_doc = OnceCell::new();
     let env = setup::build_env(doc, &own_doc, &game, CalcMode::Effective)?;
     let group_of = |doc| gems::active_skill_set(doc)?.groups.get(group_index);
     // The calculation has no gems in a group that nothing grants any more.
     let group = group_of(env.doc).filter(|group| !group.gems.is_empty());
     let Some(group) = group.or_else(|| group_of(doc)) else {
-        return Ok(Vec::new());
+        return Ok(GroupGemStates::default());
     };
     let gems = GroupGems::new(&env, group);
-    Ok((0..group.gems.len())
+    let states: Vec<_> = (0..group.gems.len())
         .map(|index| gems.state(index))
-        .collect())
+        .collect();
+    Ok(GroupGemStates {
+        active_skills: gems.active_skills(&states),
+        gems: states,
+    })
 }
 
 /// The gems of a socket group, with the skills that they give.
@@ -131,6 +140,55 @@ impl<'e, 'a> GroupGems<'e, 'a> {
         }
     }
 
+    /// The active skills whose gem does something, each with the active effect and then the
+    /// supports that apply in upstream order (`activeSkill.effectList`).
+    fn active_skills(&self, states: &[GemState]) -> Vec<ActiveSkillEffects> {
+        let does_something = |spec: &GemSpec| {
+            let index = self.gem_index(spec);
+            index
+                .and_then(|index| states.get(index))
+                .is_some_and(|state| state.inactive.is_none())
+        };
+        self.actives
+            .iter()
+            .filter(|(spec, _)| does_something(spec))
+            .map(|(_, main)| ActiveSkillEffects {
+                effects: iter::once(&main.effect)
+                    .chain(&main.supports)
+                    .map(|effect| self.skill_effect(effect))
+                    .collect(),
+                minion: main
+                    .main_minion_skill(self.env)
+                    .map(|(skill, level)| minion_effect(skill, level)),
+            })
+            .collect()
+    }
+
+    /// The tooltip row of `effect`. The base level and quality are those of the gem that gives it.
+    fn skill_effect(&self, effect: &GemEffect<'_>) -> SkillEffect {
+        let (base_level, base_quality) =
+            effect.source.map_or((effect.level, effect.quality), |gem| {
+                (gem.level.unwrap_or(1), gem.quality.unwrap_or(0))
+            });
+        SkillEffect {
+            name: effect.skill.name.clone(),
+            color: effect_color(effect.skill),
+            gem: effect.source.and_then(|gem| self.gem_index(gem)),
+            base_level,
+            level: effect.level,
+            base_quality,
+            quality: effect.quality,
+        }
+    }
+
+    /// The index of `spec` in the gems of the group.
+    fn gem_index(&self, spec: &GemSpec) -> Option<usize> {
+        self.group
+            .gems
+            .iter()
+            .position(|gem| std::ptr::eq(gem, spec))
+    }
+
     fn inactive(&self, spec: &GemSpec, skills: &[(&'a SkillDef, bool)]) -> Option<InactiveGem> {
         let use_second = gems::use_second_weapon_set(self.env.doc);
         if skills.is_empty() {
@@ -196,5 +254,23 @@ impl<'e, 'a> GroupGems<'e, 'a> {
             }
         }
         best.is_some_and(|best| std::ptr::eq(best, spec))
+    }
+}
+
+/// The color of an effect (`skillColorMap`).
+fn effect_color(skill: &SkillDef) -> Option<String> {
+    skill.color.map(|color| color.attribute().to_owned())
+}
+
+/// The tooltip row of the skill of a minion at `level`. It has no gem and no quality.
+fn minion_effect(skill: &SkillDef, level: u32) -> SkillEffect {
+    SkillEffect {
+        name: skill.name.clone(),
+        color: effect_color(skill),
+        gem: None,
+        base_level: level,
+        level,
+        base_quality: 0,
+        quality: 0,
     }
 }

@@ -16,7 +16,7 @@ import { AddSkillGroupForm } from "./AddSkillGroupForm";
 import { createElement } from "react";
 
 describe("add gem form", () => {
-  it("clamps and defaults the integer fields", async () => {
+  it("clamps the integer fields and leaves an empty level to the Gem Options", async () => {
     const client = await renderLoadedPoe1();
     openTab("Skills");
     const addGemSpy = vi.spyOn(client, "addGem");
@@ -27,12 +27,7 @@ describe("add gem form", () => {
     });
     fireEvent.submit(screen.getByLabelText("Gem name for Main"));
     await vi.waitFor(() => {
-      expect(addGemSpy).toHaveBeenCalledWith({
-        groupIndex: 0,
-        level: 20,
-        nameSpec: "Grace",
-        quality: 0,
-      });
+      expect(addGemSpy).toHaveBeenCalledWith({ groupIndex: 0, nameSpec: "Grace", quality: 0 });
     });
   });
 });
