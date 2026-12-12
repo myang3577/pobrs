@@ -107,8 +107,6 @@ type GemCorruption = "corrupted" | "level_down" | "level_up" | "none";
 /** The item or the passive that grants a skill group. */
 interface GroupSource {
   readonly name: string;
-  /** Whether the build still has the item or the passive in use. */
-  readonly in_use: boolean;
 }
 
 /** Parameters for `addGem`. */

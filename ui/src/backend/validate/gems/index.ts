@@ -242,7 +242,6 @@ function parseGroupSource(value: unknown, command: string): GroupSource | null {
   }
   const obj = expectRecord(value, command, "granted_by");
   return {
-    in_use: expectBoolean(obj, "in_use", command),
     name: expectString(obj, "name", command),
   };
 }

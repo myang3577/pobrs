@@ -157,17 +157,58 @@ fn is_excluded_life_line(slot: &str, lower_line: &str) -> bool {
             "total maximum life and energy shield as fire damage",
             "life as physical damage",
             "maximum life as fire damage",
+            "when on full life",
+            "when on low life",
+            "^allocates",
+        ],
+        "weapon 2" => &[
+            "maximum life as chaos damage",
+            "^socketed gems cost and reserve life",
+            "increased damage while leeching life",
+            "life as physical damage",
+            "maximum life as fire damage",
+            "when on full life",
+            "when on low life",
+            "^allocates",
         ],
         _ => return false,
     };
-    patterns.iter().any(|pat| {
-        pat.strip_prefix('^')
-            .map_or_else(|| lower_line.contains(pat), |p| lower_line.starts_with(p))
-    })
+    patterns.iter().any(|pat| matches_pattern(lower_line, pat))
+}
+
+/// Lines that count as a `"life"` modifier on a body armour without the word
+/// (`data.itemTagSpecial["life"]["body armour"]` in `Data.lua`): keystones and "Cannot Leech".
+fn is_special_life_line(slot: &str, lower_line: &str) -> bool {
+    const BODY_ARMOUR: [&str; 8] = [
+        "blood magic",
+        "eternal youth",
+        "ghost reaver",
+        "mind over matter",
+        "the agnostic",
+        "vaal pact",
+        "zealot's oath",
+        "^cannot leech$",
+    ];
+    slot.eq_ignore_ascii_case("body armour")
+        && BODY_ARMOUR
+            .iter()
+            .any(|pat| matches_pattern(lower_line, pat))
+}
+
+/// Matches a Lua pattern of the tables above: plain text, optionally anchored by `^` and `$`.
+fn matches_pattern(lower_line: &str, pattern: &str) -> bool {
+    match (pattern.strip_prefix('^'), pattern.strip_suffix('$')) {
+        (Some(start), _) => start
+            .strip_suffix('$')
+            .map_or_else(|| lower_line.starts_with(start), |all| lower_line == all),
+        (None, Some(end)) => lower_line.ends_with(end),
+        (None, None) => lower_line.contains(pattern),
+    }
 }
 
 /// Searches modifier lines (`Item:FindModifierSubstring`), applying the `life` slot exclusion
-/// patterns from `data.itemTagSpecialExclusionPattern`.
+/// patterns from `data.itemTagSpecialExclusionPattern` and the special lines of
+/// `data.itemTagSpecial`.
 fn has_modifier(item: &ItemInfo, slot: &str, search: &str) -> bool {
     let search = search.to_lowercase();
     let needle = search.replace("explicit ", "");
@@ -179,9 +220,10 @@ fn has_modifier(item: &ItemInfo, slot: &str, search: &str) -> bool {
         .chain(other.into_iter().flatten())
         .map(|line| line.to_lowercase())
         .any(|line| {
-            line.contains(&needle)
+            let found = line.contains(&needle)
                 && !line.contains(&modifier)
-                && !(needle == "life" && is_excluded_life_line(slot, &line))
+                && !(needle == "life" && is_excluded_life_line(slot, &line));
+            found || (needle == "life" && is_special_life_line(slot, &line))
         })
 }
 

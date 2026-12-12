@@ -113,6 +113,12 @@ impl ParsedItem {
     #[must_use]
     pub fn mod_line_value(&self, line: &ItemModLine) -> String {
         let roll = line.tags.range.unwrap_or(DEFAULT_ITEM_AFFIX_QUALITY);
+        self.mod_line_value_at(line, roll)
+    }
+
+    /// The text of a modifier line with its ranges at `roll` (0 to 1) and its values scaled.
+    #[must_use]
+    pub fn mod_line_value_at(&self, line: &ItemModLine, roll: f64) -> String {
         let scalar = line.tags.value_scalar.unwrap_or(1.0);
         let base_scalar = line.tags.corrupted_range;
         self.mod_scalability

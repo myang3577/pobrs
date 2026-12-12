@@ -51,6 +51,21 @@ fn a_herald_reads_its_own_reservation() -> TestResult {
 }
 
 #[test]
+fn a_second_aura_of_a_name_reads_the_reservation_of_the_first() -> TestResult {
+    let lines: &[&str] =
+        &["Aura Skills have 1% more Aura Effect per 2% of maximum Mana they Reserve"];
+    let nodes = [START_NODE, Node(2, "Supreme Ego", "keystone", lines)];
+    let first = group(&["Determination"]);
+    let second = group(&["Determination", "TestAuraSupport"]);
+    let out = eval(&data()?, &format!("{first}{second}"), &nodes, &[])?;
+    // The first reserves 24 of 47 mana (51%), the second 31 (65%). Upstream gives both
+    // 25% more effect, and the second 50% increased: 100 * 1.5 * 1.25 = 187 Armour, not 198.
+    assert_eq!(out.stat("ManaReserved"), 47.0);
+    assert_eq!(out.stat("Armour"), 187.0);
+    Ok(())
+}
+
+#[test]
 fn blood_sacrament_reserves_life_for_each_stage() -> TestResult {
     let mut bundle = with_skills(&[SkillSpec {
         types: &["Spell", "Channel", "HasReservation"],

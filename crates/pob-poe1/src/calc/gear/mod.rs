@@ -3,6 +3,7 @@
 mod card;
 mod disabled;
 mod equipped;
+mod lines;
 mod sockets;
 pub(super) mod tables;
 pub(super) mod weapon;
@@ -21,6 +22,8 @@ pub(super) use self::disabled::disabled_slots;
 pub(super) use self::equipped::{
     active_slots, equipped_parsed, find_item, flask_type, flasks, socketed_jewels, wielded,
 };
+use self::lines::active_item_entries;
+pub(super) use self::lines::active_item_lines;
 pub(super) use self::sockets::{holds_gem, letter as socket_letter};
 use self::weapon::WeaponData;
 use super::buffs::same_mod_params;
@@ -59,32 +62,6 @@ pub(super) struct SlotItem {
 /// Returns the base item table used by the item parser.
 pub(super) fn item_bases(data: &GameDataBundle) -> Arc<ItemBases> {
     Arc::clone(&tables::tables(data).item_bases)
-}
-
-fn active_item_entries(item: &ParsedItem) -> Vec<(String, bool)> {
-    let lists = [
-        &item.enchants,
-        &item.scourge_mods,
-        &item.implicit_mods,
-        &item.explicit_mods,
-        &item.crucible_mods,
-    ];
-    let mut out = Vec::new();
-    for line in lists.into_iter().flatten() {
-        if line.tags.disabled || !item.mod_line_active(&line.tags) {
-            continue;
-        }
-        out.push((item.mod_line_value(line), line.tags.unscalable));
-    }
-    out
-}
-
-/// Resolves the active text lines of an item (with range/quality scaling applied).
-pub(super) fn active_item_lines(item: &ParsedItem) -> Vec<String> {
-    active_item_entries(item)
-        .into_iter()
-        .map(|(text, _)| text)
-        .collect()
 }
 
 /// Tree-socketed jewels of processed items, with the node id of the socket, in item order.

@@ -91,7 +91,7 @@ fn imbued_support_rejects_bad_names_and_groups() -> TestResult {
 }
 
 #[test]
-fn skill_group_view_exposes_the_source_of_generated_groups() -> TestResult {
+fn skill_group_view_has_no_generated_group_that_nothing_grants() -> TestResult {
     let state = state_with_gems()?;
     state.add_skill_group(Some("Plain".to_owned()), None)?;
     let view = state.build_view()?.ok_or("missing view")?;
@@ -111,6 +111,7 @@ fn skill_group_view_exposes_the_source_of_generated_groups() -> TestResult {
         .iter()
         .map(|group| group.source.as_deref())
         .collect();
-    assert_eq!(sources, vec![Some("Item:1"), None]);
+    // The build has no item 1, so upstream removes its group (`CalcSetup.lua:1607-1620`).
+    assert_eq!(sources, vec![None]);
     Ok(())
 }

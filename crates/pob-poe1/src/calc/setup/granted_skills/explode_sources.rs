@@ -57,7 +57,7 @@ fn abyssal_sockets(parent: &str) -> impl Iterator<Item = String> + '_ {
 
 /// Slots of an item set in upstream's `orderedSlots` order, without the jewel sockets, which
 /// come last (`ItemsTab.lua:173-235`).
-fn ordered_slots() -> impl Iterator<Item = String> {
+pub(super) fn ordered_slots() -> impl Iterator<Item = String> {
     BASE_SLOTS
         .into_iter()
         .flat_map(|slot| {

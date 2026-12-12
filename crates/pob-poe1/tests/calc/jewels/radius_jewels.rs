@@ -91,6 +91,8 @@ pub(super) struct Scenario<'a> {
     pub(super) config: &'a [&'a str],
     /// Adds the attack skill group.
     pub(super) skill: bool,
+    /// Extra socket groups.
+    pub(super) groups: &'a str,
 }
 
 fn slot_name(socket: u32) -> &'static str {
@@ -113,6 +115,7 @@ impl Default for Scenario<'_> {
             spec_xml: "",
             config: &[],
             skill: false,
+            groups: "",
         }
     }
 }
@@ -171,6 +174,7 @@ impl Scenario<'_> {
             tree_xml: &tree_xml,
             config: self.config,
             skill: self.skill,
+            groups: self.groups,
             ..Spec::default()
         };
         build_xml(&spec)

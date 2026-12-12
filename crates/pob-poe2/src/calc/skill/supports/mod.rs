@@ -333,10 +333,11 @@ pub(in crate::calc) fn gem_level(skill: &SkillDef, gem: Option<&GemSpec>, bonus:
     }
 }
 
-/// Returns a copy of `doc` where the first gem of each granted group is not corrupted.
-/// Upstream resets `corrupted` and `corruptLevel` of granted gems
-/// (`CalcSetup.lua:1947-1957`) and skips the corruption mods of `fromItem` and `fromTree` gems
-/// (`CalcActiveSkill.lua:794`). `None` when no such gem is corrupted.
+/// Returns a copy of `doc` where the granted gem of item, tree, and default attack socket groups is
+/// not corrupted. Upstream resets `corrupted` and `corruptLevel` of the granted gem
+/// (`CalcSetup.lua:2005-2006`) and skips the corruption mods of `fromItem` and `fromTree` gems
+/// (`CalcActiveSkill.lua:799`). The socketed gems after it keep their corruption. `None` when no
+/// such gem is corrupted.
 pub(in crate::calc) fn without_granted_corruption(doc: &BuildDocument) -> Option<BuildDocument> {
     let is_granted = |group: &SkillGroup| {
         group.source.as_deref().is_some_and(|source| {
@@ -420,10 +421,7 @@ pub(in crate::calc) fn with_global_quality(
 ///
 /// A support qualifies when it can support an active skill of the group with the skill types after
 /// the enabled supports of the group are linked. Supports that an enabled gem of the group grants
-/// are excluded. Legacy item-granted groups are adopted first so the check sees the same merged
-/// supports as `evaluate_build`. For a group that merges into a plain group, skill ids already in
-/// the merged group are excluded even when disabled. The list is empty when the group does not
-/// exist or has no enabled active skill.
+/// are excluded. The list is empty when the group does not exist or has no enabled active skill.
 #[must_use]
 pub fn compatible_support_skill_ids(
     doc: &BuildDocument,
@@ -433,31 +431,16 @@ pub fn compatible_support_skill_ids(
     if group_index >= active_skill_set(doc).map_or(0, |set| set.groups.len()) {
         return Vec::new();
     }
-    let granted = super::with_item_groups(doc, data, |_| true);
-    let mapped = granted.as_ref().map(|granted| {
-        let (index, merged) = granted.map_group_index(group_index)?;
-        Some((&granted.doc, index, merged))
-    });
-    let Some((effective_doc, mapped_index, merged)) =
-        mapped.unwrap_or(Some((doc, group_index, false)))
-    else {
-        return Vec::new();
-    };
-    let Some(group) = active_skill_set(effective_doc).and_then(|set| set.groups.get(mapped_index))
-    else {
+    let Some(group) = active_skill_set(doc).and_then(|set| set.groups.get(group_index)) else {
         return Vec::new();
     };
     let targets = support_targets(group, data);
     if targets.is_empty() {
         return Vec::new();
     }
-    let mut socketed: BTreeSet<&str> = enabled_supports(&group.gems, data)
+    let socketed: BTreeSet<&str> = enabled_supports(&group.gems, data)
         .map(|(support, _)| support.id.as_str())
         .collect();
-    if merged {
-        // The merge drops duplicate skill ids, including disabled gems.
-        socketed.extend(group.gems.iter().filter_map(|gem| gem.skill_id.as_deref()));
-    }
     let ids: BTreeSet<&str> = data
         .gems
         .iter()

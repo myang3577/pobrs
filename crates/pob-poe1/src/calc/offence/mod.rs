@@ -141,6 +141,9 @@ fn calculate_skill_with(
 ) -> SkillResult {
     if !usage.mirage && skill_misc::mirage::is_mirage_skill(skill) {
         let dps = skill_misc::mirage::use_skill(env, player, skill, usage.waiting, out, details);
+        // Upstream records the gem of the main skill after its calculation
+        // (`CalcPerform.lua:4050`), not of the skill that the mirage uses.
+        record_gem(skill, out);
         return dps.unwrap_or_default();
     }
     record_gem(skill, out);

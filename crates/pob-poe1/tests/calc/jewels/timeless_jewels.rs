@@ -387,3 +387,51 @@ fn jewel_sockets_in_the_radius_are_not_conquered() -> TestResult {
     // Socket 19 lies inside the radius of socket 10.
     assert_unconquered("sockets", &[1, 10, 19])
 }
+
+#[test]
+fn a_tattoo_that_a_timeless_jewel_replaces_does_not_count() -> TestResult {
+    use crate::calc::fixtures::{SkillSpec, add_skill, group};
+
+    let mut bundle = vaal_data("vaal-tattoo")?;
+    let mut tattoo = bundle.tattoos.first().cloned().ok_or("no tattoo")?;
+    tattoo.name = "Tattoo of the Valako".to_owned();
+    tattoo.override_type = "ValakoTattoo".to_owned();
+    bundle.tattoos.push(tattoo);
+    // A buff of +1 Armour for each allocated Valako tattoo.
+    add_skill(
+        &mut bundle,
+        &SkillSpec {
+            types: &["Buff", "Spell"],
+            tags: serde_json::json!([
+                {"type": "GlobalEffect", "effectType": "Buff"},
+                {"type": "Multiplier", "var": "ValakoTattoo"}
+            ]),
+            ..SkillSpec::spell("TattooCounter", "tattoo_counter_stat", [1.0, 1.0], "Armour")
+        },
+    )?;
+    // The skill index of the bundle is built when it is read.
+    let dir = bundle
+        .timeless
+        .dir()
+        .ok_or("no timeless directory")?
+        .to_path_buf();
+    let bundle: GameDataBundle = serde_json::from_value(serde_json::to_value(&bundle)?)?;
+    let bundle = bundle.with_timeless_dir(dir);
+    // Glorious Vanity replaces small node 13 (`CalcSetup.lua:749`, `PassiveSpec:ReplaceNode`).
+    write_vanity(&bundle, &[0, 0], &[0, 15])?;
+    let tattoos = r#"<Overrides><Override nodeId="11" dn="Tattoo of the Valako"></Override><Override nodeId="13" dn="Tattoo of the Valako"></Override></Overrides>"#;
+    let counter = group(&["TattooCounter"]);
+    let armour = |line: &'static str, groups: &str| -> Result<f64, Box<dyn std::error::Error>> {
+        let scenario = Scenario {
+            lines: line,
+            nodes: &[1, 10, 11, 13],
+            spec_xml: tattoos,
+            groups,
+            ..Scenario::default()
+        };
+        Ok(scenario.run_with(&bundle)?.stat("Armour"))
+    };
+    assert_eq!(armour("", &counter)? - armour("", "")?, 2.0);
+    assert_eq!(armour(VAAL, &counter)? - armour(VAAL, "")?, 1.0);
+    Ok(())
+}

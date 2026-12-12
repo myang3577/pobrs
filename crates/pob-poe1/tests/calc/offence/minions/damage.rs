@@ -101,6 +101,40 @@ fn minion_full_dps_scales_with_count_parent_attack_time_and_parent_crit() -> Tes
 }
 
 #[test]
+fn a_minion_keeps_the_attack_time_of_a_weapon_that_dervishes_disable() -> TestResult {
+    use crate::calc::offence::weapons::disabled::{DISABLER_GROUP, add_weapon_disabler};
+
+    let mut bundle = minion_data()?;
+    add_weapon_disabler(&mut bundle)?;
+    let parent_attack_time = json!({
+        "name": "NonSpectreMinionsUseParentMainHandAttackTime", "mod_type": "FLAG",
+        "value": true, "flags": 0, "keyword_flags": 0, "tags": []
+    });
+    push_minion_base_mod(&mut bundle, &parent_attack_time)?;
+    let gear = [Gear {
+        slot: "Weapon 1",
+        text: item(
+            "Rusted Sword",
+            &["Quality: 0", "100% increased Attack Speed"],
+        ),
+    }];
+    let out = eval_minion(
+        &bundle,
+        &Spec {
+            gear: &gear,
+            groups: &format!("{SUMMON_GROUP}{DISABLER_GROUP}"),
+            config: &ZERO_ENEMY_MITIGATION,
+            ..Spec::default()
+        },
+        &[START_NODE],
+    )?;
+    // Upstream copies the 3.0 APS of the sword when it creates the skill, before the weapons
+    // are disabled (`CalcActiveSkill.lua:825`): 101.5 * 3.0, not the unarmed 1.2 APS.
+    assert_close(out.stat("FullDPS"), 304.5);
+    Ok(())
+}
+
+#[test]
 fn minion_charges_and_onslaught_scale_full_dps() -> TestResult {
     let bundle = minion_data()?;
     let config = [

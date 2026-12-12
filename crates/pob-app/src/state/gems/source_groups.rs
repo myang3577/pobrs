@@ -1,70 +1,46 @@
 //! Skill groups that an item or the passive tree grants (`SkillsTab.lua` and
-//! `SkillListControl.lua`). The user cannot delete them or change the gems that they grant.
+//! `SkillListControl.lua`). The user cannot delete them or change the gems that they grant. The
+//! build has exactly the groups that the calculation uses.
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, SkillGroup};
 use pob_data_gen::tree::PassiveTreeData;
 use serde::Serialize;
 
-use crate::AppError;
-use crate::evaluate::active_spec;
+use crate::evaluate::sync_granted_groups;
 use crate::state::AppState;
 use crate::state::edit::{active_skill_set_ref, not_found};
-use crate::state::items::active_item_set_ref;
+use crate::{AppError, BuildSummary};
 
 /// What grants a skill group.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct GroupSource {
     /// Name of the item or the passive, or what else grants the group.
     pub name: String,
-    /// Whether the build still has the item or the passive in use. The user can delete a group
-    /// that nothing grants any more.
-    pub in_use: bool,
 }
 
 /// What grants `group`. `None` for a group of the user.
 #[must_use]
-pub fn group_source(
-    doc: &BuildDocument,
-    tree: Option<&PassiveTreeData>,
-    group: &SkillGroup,
-) -> Option<GroupSource> {
+pub fn group_source(tree: Option<&PassiveTreeData>, group: &SkillGroup) -> Option<GroupSource> {
     let source = group.source.as_deref()?;
-    if let Some((id, name)) = source
+    let name = if let Some((_, name)) = source
         .strip_prefix("Item:")
         .and_then(|item| item.split_once(':'))
     {
-        let in_use = id.parse().is_ok_and(|id| uses_item(doc, id));
-        return Some(GroupSource {
-            name: name.to_owned(),
-            in_use,
-        });
-    }
-    if let Some(id) = source.strip_prefix("Tree:") {
+        name.to_owned()
+    } else if let Some(id) = source.strip_prefix("Tree:") {
         let node = id.parse::<u32>().ok();
-        let name = node
-            .and_then(|id| tree?.nodes.iter().find(|node| node.id == id))
-            .map_or_else(|| source.to_owned(), |node| node.name.clone());
-        let in_use = node
-            .zip(active_spec(doc))
-            .is_some_and(|(id, spec)| spec.nodes.contains(&id));
-        return Some(GroupSource { name, in_use });
-    }
-    Some(GroupSource {
-        name: match source {
+        node.and_then(|id| tree?.nodes.iter().find(|node| node.id == id))
+            .map_or_else(|| source.to_owned(), |node| node.name.clone())
+    } else {
+        match source {
             "Config" => "Custom Modifiers",
             "Explode" => "Enemy explosions",
             other => other,
         }
-        .to_owned(),
-        in_use: true,
-    })
-}
-
-/// Whether the active item set or the active tree of `doc` has the item `id`.
-fn uses_item(doc: &BuildDocument, id: u32) -> bool {
-    active_item_set_ref(doc).is_some_and(|set| set.slots.iter().any(|slot| slot.item_id == id))
-        || active_spec(doc).is_some_and(|spec| spec.sockets.values().any(|item| *item == id))
+        .to_owned()
+    };
+    Some(GroupSource { name })
 }
 
 /// Whether the source of `group` grants the gem at `index`. In `PoE` 2, the user can add supports
@@ -75,6 +51,27 @@ pub fn is_granted_gem(game: Game, group: &SkillGroup, index: usize) -> bool {
 }
 
 impl AppState {
+    /// Gives the active build the socket groups of its granted skills, as upstream does when it
+    /// calculates the build. A build that the engine cannot set up stays as it is.
+    pub(in crate::state) fn sync_granted_groups(&mut self) {
+        let Some(bundle) = self
+            .active_build()
+            .and_then(|doc| self.bundle_shared(doc.game))
+        else {
+            return;
+        };
+        if let Some((doc, summary)) = &mut self.build
+            && sync_granted_groups(doc, &bundle).unwrap_or(false)
+        {
+            *summary = BuildSummary::from_document(doc);
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn probe_sync(&mut self) {
+        self.sync_granted_groups();
+    }
+
     fn group_ref(&self, group_index: usize) -> Result<(&BuildDocument, &SkillGroup), AppError> {
         let doc = self.active_build_ref()?;
         let group = active_skill_set_ref(doc)
@@ -83,15 +80,16 @@ impl AppState {
         Ok((doc, group))
     }
 
-    /// Returns an error when the user cannot delete the skill group.
+    /// Returns an error when the user cannot delete the skill group. A group that an item or a
+    /// passive grants goes when the build loses its source (`SkillListControl.lua:43`).
     pub(in crate::state) fn check_deletable(&self, group_index: usize) -> Result<(), AppError> {
-        let (doc, group) = self.group_ref(group_index)?;
-        match group_source(doc, self.active_tree().ok().flatten(), group) {
-            Some(source) if source.in_use => Err(AppError::InvalidInput(format!(
+        let (_, group) = self.group_ref(group_index)?;
+        match group_source(self.active_tree().ok().flatten(), group) {
+            Some(source) => Err(AppError::InvalidInput(format!(
                 "{} grants the skill group, so it cannot be deleted",
                 source.name
             ))),
-            _ => Ok(()),
+            None => Ok(()),
         }
     }
 

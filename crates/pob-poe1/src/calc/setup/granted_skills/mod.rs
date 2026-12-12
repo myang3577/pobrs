@@ -6,13 +6,12 @@ use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, SkillSet, Unmodelled};
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType, ModValue};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
 use super::effect_names::{effect_named, support_effects};
+use super::items::ItemEntry;
 use crate::calc::buffs::gems::{effective_slot, slot_in_active_set, use_second_weapon_set};
-use crate::calc::gear::SlotItem;
-use crate::item::ParsedItem;
 
 /// Source of the group of monster explosions.
 const EXPLODE_SOURCE: &str = "Explode";
@@ -83,8 +82,10 @@ impl GrantedSkill {
                 .as_ref()
                 .map(|slot| format!("{slot}{}", if in_second_set { " Swap" } else { "" })),
             enabled: true,
+            label: Some(String::new()),
             source: Some(self.source.clone()),
             main_active_skill: 1,
+            main_active_skill_calcs: 1,
             gems: vec![GemSpec {
                 name_spec: self.name.clone(),
                 skill_id: Some(self.skill_id.clone()),
@@ -170,11 +171,13 @@ fn skills_of(
         .collect()
 }
 
-/// Finds the skills that the passives in `db`, the custom modifiers, and the items grant.
+/// Finds the skills that the passives in `db`, the custom modifiers, and the items grant. Items
+/// that another item disables (`unworn`) grant their skills too, because upstream collects the
+/// skills before it removes these items (`CalcSetup.lua:838, 997`).
 pub(super) fn collect(
     db: &ModDB<'_>,
     data: &GameDataBundle,
-    items: &[(SlotItem, ParsedItem, Vec<Mod>)],
+    (worn, unworn): (&[ItemEntry], &[ItemEntry]),
 ) -> Vec<GrantedSkill> {
     let mut granted = Vec::new();
     let entries = db.tabulate(Some(ModType::List), &["ExtraSkill"], &EvalConfig::default());
@@ -186,6 +189,10 @@ pub(super) fn collect(
             granted.extend(skills_of(data, db, ("ExtraSkill", &entry.value), source));
         }
     }
+    let order: Vec<String> = explode_sources::ordered_slots().collect();
+    let rank = |slot: &str| order.iter().position(|name| name == slot);
+    let mut items: Vec<_> = worn.iter().chain(unworn).collect();
+    items.sort_by_key(|(item, _, _)| rank(&item.slot).unwrap_or(order.len()));
     for (item, _, mods) in items {
         for m in mods {
             let source = m.source.as_deref().unwrap_or_default();
@@ -199,15 +206,20 @@ pub(super) fn collect(
     granted
 }
 
-/// Position of the group of a granted skill that `taken` does not have.
+/// Position of the group of a granted skill. A group of the same level can be one that an
+/// earlier grant took, so that two equal grants share one group (`CalcSetup.lua:1525-1530`).
+/// Else a group of another level that `taken` does not have.
 fn find_group(groups: &[SkillGroup], taken: &[bool], skill: &GrantedSkill) -> Option<usize> {
-    let find = |accepts: &dyn Fn(&SkillGroup) -> bool| {
-        groups
-            .iter()
-            .zip(taken)
-            .position(|(group, taken)| !taken && skill.is_in(group) && accepts(group))
-    };
-    find(&|group| group.gems[0].level == Some(skill.level)).or_else(|| find(&|_| true))
+    let same_level = |group: &SkillGroup| group.gems[0].level == Some(skill.level);
+    groups
+        .iter()
+        .position(|group| skill.is_in(group) && same_level(group))
+        .or_else(|| {
+            groups
+                .iter()
+                .zip(taken)
+                .position(|(group, taken)| !taken && skill.is_in(group))
+        })
 }
 
 /// The build with exactly one socket group for each granted skill, and one group of monster
@@ -246,14 +258,16 @@ fn explosion_group(saved: Option<&SkillGroup>, sources: &[String]) -> SkillGroup
             enabled: true,
             source: Some(EXPLODE_SOURCE.to_owned()),
             main_active_skill: 1,
+            main_active_skill_calcs: 1,
             ..SkillGroup::default()
         })
     }
 }
 
 /// The build with exactly one socket group for each granted skill. `None` when `doc` is this
-/// build. A group whose skill is not granted any more becomes empty, so that the position of the
-/// other groups stays.
+/// build. A group whose skill is not granted any more is removed, and the number of the main group
+/// stays in the list (`CalcSetup.lua:1607-1651`). Upstream reads the skills of all weapon slots;
+/// `granted` has those of the active weapon set, so the groups of the other set stay.
 fn with_groups(
     doc: &BuildDocument,
     granted: &[GrantedSkill],
@@ -273,7 +287,10 @@ fn with_groups(
     let mut added = Vec::new();
     for skill in granted {
         let Some(index) = find_group(&groups, &taken, skill) else {
-            added.push(skill.group(use_second));
+            let group = skill.group(use_second);
+            if !added.contains(&group) {
+                added.push(group);
+            }
             continue;
         };
         taken[index] = true;
@@ -293,20 +310,22 @@ fn with_groups(
             None => added.push(group),
         }
     }
-    for (group, taken) in groups.iter_mut().zip(taken) {
-        if group.source.is_some() && !taken && slot_in_active_set(group.slot.as_deref(), use_second)
-        {
-            group.enabled = false;
-            group.gems.clear();
-        }
-    }
+    let mut taken = taken.into_iter();
+    groups.retain(|group| {
+        let taken = taken.next().unwrap_or(true);
+        taken || group.source.is_none() || !slot_in_active_set(group.slot.as_deref(), use_second)
+    });
     groups.extend(added);
-    match doc.skill_sets.get(active) {
-        Some(set) if set.groups == groups => return None,
-        None if groups.is_empty() => return None,
-        _ => {}
+    let main = clamped_main_group(doc.meta.main_socket_group, groups.len());
+    let same_groups = match doc.skill_sets.get(active) {
+        Some(set) => set.groups == groups,
+        None => groups.is_empty(),
+    };
+    if same_groups && main == doc.meta.main_socket_group {
+        return None;
     }
     let mut doc = doc.clone();
+    doc.meta.main_socket_group = main;
     if let Some(set) = doc.skill_sets.get_mut(active) {
         set.groups = groups;
     } else {
@@ -318,4 +337,10 @@ fn with_groups(
         });
     }
     Some(doc)
+}
+
+/// The number of the main group in a list of `count` groups (`CalcSetup.lua:1650`).
+fn clamped_main_group(main: u32, count: usize) -> u32 {
+    let last = u32::try_from(count.max(1)).unwrap_or(u32::MAX);
+    main.min(last)
 }

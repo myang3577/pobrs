@@ -30,10 +30,11 @@ fn second_granted_effect_is_the_second_active_skill() -> TestResult {
     Ok(())
 }
 
-/// Evaluates a spell with a 1 second cooldown as the main skill.
-fn cooldown_spell_output(
-    name: &'static str,
-) -> Result<pob_poe1::calc::Poe1CalcOutput, Box<dyn std::error::Error>> {
+/// Game data with the spell `name` that has a 1 second cooldown, and no cast time if `instant`.
+fn cooldown_spell_bundle(
+    name: &str,
+    instant: bool,
+) -> Result<pob_data_gen::game_data::GameDataBundle, Box<dyn std::error::Error>> {
     let mut bundle = data()?;
     let spec = SkillSpec::spell(name, "spell_min_fire", [100.0, 100.0], "FireMin");
     add_skill(&mut bundle, &spec)?;
@@ -45,11 +46,39 @@ fn cooldown_spell_output(
     for level in &mut skill.levels {
         level.cooldown = Some(1.0);
     }
-    if name == "Tempest Shield" {
+    if instant {
         skill.cast_time = Some(0.0);
+    }
+    Ok(bundle)
+}
+
+/// Evaluates a spell with a 1 second cooldown as the main skill.
+fn cooldown_spell_output(
+    name: &'static str,
+) -> Result<pob_poe1::calc::Poe1CalcOutput, Box<dyn std::error::Error>> {
+    let tempest_shield = name == "Tempest Shield";
+    let mut bundle = cooldown_spell_bundle(name, tempest_shield)?;
+    if tempest_shield {
         set_skill_data(&mut bundle, name, "showAverage", &json!(true))?;
     }
     eval_groups(&spell_group(name, 1), &bundle)
+}
+
+#[test]
+fn an_instant_triggered_skill_without_a_trigger_source_uses_its_cooldown() -> TestResult {
+    let speed = |triggered: bool| -> Result<f64, Box<dyn std::error::Error>> {
+        let name = "InstantSpell";
+        let mut bundle = cooldown_spell_bundle(name, true)?;
+        if triggered {
+            set_skill_data(&mut bundle, name, "triggered", &json!(true))?;
+        }
+        Ok(eval_groups(&spell_group(name, 1), &bundle)?.stat("Speed"))
+    };
+    // Upstream divides by a cast time of 0, so the cooldown of 31 server ticks is the limit
+    // (`CalcOffence.lua:2300, 2436-2466`). An instant skill that is not triggered has no speed.
+    assert_close(speed(true)?, 1.0 / (31.0 * 0.033));
+    assert_close(speed(false)?, 0.0);
+    Ok(())
 }
 
 #[test]

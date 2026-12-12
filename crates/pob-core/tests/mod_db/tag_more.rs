@@ -3,21 +3,12 @@
 use std::sync::Arc;
 
 use pob_core::mod_db::{
-    Combined, EvalConfig, ItemConditionTag, ItemInfo, ItemScope, Mod, ModDB, ModStore, ModTag,
-    ModType, MultiplierTag, MultiplierThresholdTag, PerStatTag, PercentStatTag, SkillNameTag,
-    SocketInfo, SocketSpec, SocketedInTag,
+    Combined, EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, MultiplierTag,
+    MultiplierThresholdTag, PerStatTag, PercentStatTag, SkillNameTag, SocketInfo, SocketSpec,
+    SocketedInTag,
 };
 
-use super::support::{base, close, db_with};
-
-/// Sums `Base` values of "X" for `tag`.
-fn sum_with(db: &ModDB<'_>, cfg: &EvalConfig) -> f64 {
-    db.sum(ModType::Base, &["X"], cfg)
-}
-
-fn tagged(tag: ModTag) -> ModDB<'static> {
-    db_with(&[base("X", 10.0).with_tag(tag)])
-}
+use super::support::{base, close, db_with, sum_with, tagged};
 
 #[test]
 fn multiplier_var_list_div_var_and_no_floor() {
@@ -250,166 +241,6 @@ fn skill_name_summon_skill_and_transfigured() {
         Arc::make_mut(&mut db.state.gem_game_ids).insert(name.into(), "Arc".into());
     }
     assert!(close(sum_with(&db, &cfg), 10.0));
-}
-
-fn ring(name: &str, lines: &[&str]) -> ItemInfo {
-    ItemInfo {
-        name: name.into(),
-        item_type: "Ring".into(),
-        rarity: "RARE".into(),
-        explicit_lines: lines.iter().map(|l| (*l).to_owned()).collect(),
-        ..ItemInfo::default()
-    }
-}
-
-fn with_rings(tag: ItemConditionTag) -> ModDB<'static> {
-    let mut db = tagged(ModTag::ItemCondition(tag));
-    let mut one = ring("Ring A", &["+10 to Maximum Life"]);
-    one.other_lines.push("+10% to Fire Resistance".into());
-    one.other_lines.push("Has a Cold modifier".into());
-    one.shaper = true;
-    db.state.items.insert("Ring 1".into(), one);
-    db.state
-        .items
-        .insert("Ring 2".into(), ring("Ring B", &["+5 to Mana"]));
-    db
-}
-
-#[test]
-fn item_condition_searches_modifier_lines() {
-    let tag = |search: &str, slot: &str, neg| ItemConditionTag {
-        item_slot: slot.into(),
-        search_cond: Some(search.into()),
-        neg,
-        ..ItemConditionTag::default()
-    };
-    let cfg = EvalConfig::default();
-    assert!(close(
-        sum_with(&with_rings(tag("maximum life", "ring 1", false)), &cfg),
-        10.0
-    ));
-    assert!(close(
-        sum_with(&with_rings(tag("maximum life", "Ring 2", false)), &cfg),
-        0.0
-    ));
-    assert!(close(
-        sum_with(&with_rings(tag("maximum life", "Ring 2", true)), &cfg),
-        10.0
-    ));
-    // Lines of other kinds count, but not with the `explicit ` prefix, and not as a modifier name.
-    assert!(close(
-        sum_with(&with_rings(tag("fire", "Ring 1", false)), &cfg),
-        10.0
-    ));
-    assert!(close(
-        sum_with(&with_rings(tag("explicit fire", "Ring 1", false)), &cfg),
-        0.0
-    ));
-    assert!(close(
-        sum_with(&with_rings(tag("fire", "Ring 1", true)), &cfg),
-        0.0
-    ));
-    // A missing item fails, unless the tag is negated.
-    assert!(close(
-        sum_with(&with_rings(tag("life", "Amulet", false)), &cfg),
-        0.0
-    ));
-    assert!(close(
-        sum_with(&with_rings(tag("life", "Amulet", true)), &cfg),
-        10.0
-    ));
-}
-
-#[test]
-fn item_condition_excludes_non_life_body_armour_lines() {
-    let body_tag = ItemConditionTag {
-        item_slot: "Body Armour".into(),
-        search_cond: Some("life".into()),
-        neg: true,
-        ..ItemConditionTag::default()
-    };
-    let make_db = |lines: &[&str]| {
-        let mut db = ModDB::new();
-        db.add_mod(
-            Mod::number("Life", ModType::Inc, 15.0)
-                .with_tag(ModTag::ItemCondition(body_tag.clone())),
-        );
-        db.state.items.insert(
-            "Body Armour".into(),
-            ItemInfo {
-                name: "Servant of Decay".into(),
-                item_type: "Body Armour".into(),
-                explicit_lines: lines.iter().map(|s| (*s).to_owned()).collect(),
-                ..ItemInfo::default()
-            },
-        );
-        db
-    };
-    let cfg = EvalConfig::default();
-    assert!(close(
-        make_db(&[
-            "6% of Damage from Hits is taken from Void Spawns' Life before you per Void Spawn"
-        ])
-        .sum(ModType::Inc, &["Life"], &cfg),
-        15.0
-    ));
-    assert!(close(
-        make_db(&["+80 to maximum Life"]).sum(ModType::Inc, &["Life"], &cfg),
-        0.0
-    ));
-}
-
-#[test]
-fn item_condition_flags_both_slots_and_cfg_item() {
-    let shaper = ItemConditionTag {
-        item_slot: "Ring 1".into(),
-        shaper_cond: Some(true),
-        ..ItemConditionTag::default()
-    };
-    let cfg = EvalConfig::default();
-    assert!(close(sum_with(&with_rings(shaper), &cfg), 10.0));
-
-    let both = ItemConditionTag {
-        item_slot: "Ring".into(),
-        scope: ItemScope::BothSlots,
-        rarity_cond: Some("RARE".into()),
-        ..ItemConditionTag::default()
-    };
-    assert!(close(sum_with(&with_rings(both.clone()), &cfg), 10.0));
-    let named = ItemConditionTag {
-        name_cond: Some("ring b".into()),
-        ..both
-    };
-    // Ring A does not have that name.
-    assert!(close(sum_with(&with_rings(named), &cfg), 0.0));
-
-    let fallback = tagged(ModTag::ItemCondition(ItemConditionTag {
-        item_slot: "Ring 1".into(),
-        rarity_cond: Some("UNIQUE".into()),
-        ..ItemConditionTag::default()
-    }));
-    let cfg = EvalConfig {
-        item: Some(ItemInfo {
-            rarity: "UNIQUE".into(),
-            ..ItemInfo::default()
-        }),
-        ..EvalConfig::default()
-    };
-    assert!(close(sum_with(&fallback, &cfg), 10.0));
-}
-
-#[test]
-fn item_condition_kalandras_touch_uses_the_other_slot() {
-    let mut db = tagged(ModTag::ItemCondition(ItemConditionTag {
-        item_slot: "Ring 1".into(),
-        rarity_cond: Some("RARE".into()),
-        ..ItemConditionTag::default()
-    }));
-    let mut touch = ring("Kalandra's Touch", &[]);
-    touch.rarity = "UNIQUE".into();
-    db.state.items.insert("Ring 1".into(), touch);
-    db.state.items.insert("Ring 2".into(), ring("Ring B", &[]));
-    assert!(close(sum_with(&db, &EvalConfig::default()), 10.0));
 }
 
 #[test]

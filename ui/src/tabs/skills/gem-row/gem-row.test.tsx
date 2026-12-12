@@ -131,21 +131,16 @@ async function renderGroup(
 const DELETE = { name: "Delete skill group Doom" };
 
 describe("skill group of an item", () => {
-  it("shows its source and cannot be deleted or copied while the build uses the item", async () => {
-    await renderGroup("poe1", { in_use: true, name: "Doom Crown" });
+  it("shows its source and cannot be deleted or copied", async () => {
+    await renderGroup("poe1", { name: "Doom Crown" });
     expect(screen.getByText(/Source: Doom Crown\./u).textContent).toContain("un-equip the item");
     expect(screen.queryByRole("button", DELETE)).toBeNull();
     expect(screen.queryByRole("button", { name: "Duplicate skill group Doom" })).toBeNull();
     expect(screen.queryByLabelText("Gem name for Doom")).toBeNull();
   });
 
-  it("can be deleted when the build does not use the item any more", async () => {
-    await renderGroup("poe1", { in_use: false, name: "Doom Crown" });
-    expect(screen.getByRole("button", DELETE)).toBeDefined();
-  });
-
   it("takes support gems in PoE 2", async () => {
-    await renderGroup("poe2", { in_use: true, name: "Doom Crown" });
+    await renderGroup("poe2", { name: "Doom Crown" });
     expect(screen.getByLabelText("Gem name for Doom")).toBeDefined();
   });
 

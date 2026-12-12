@@ -88,6 +88,11 @@ all of its data, also the data that `pobrs` does not use.
   `<ExportedBuffs>` of `<Party>`. Upstream does not read them when it loads a build. `pobrs` writes
   its own `<PlayerStat>` elements. The reader also drops a config value with a `number` that is not
   a number, as upstream does.
+- **Granted skill groups**: Upstream adds a socket group for each skill that an item or a passive
+  grants, and removes the groups whose skill nothing grants, when it calculates a build. The engine
+  of each game has `with_granted_groups`, which does the same. `pob-app` applies it when it imports
+  a build, when the game data loads, and after each edit, so the Skills tab, the main skill
+  selectors, the saved file, undo, and the calculation use one list of groups.
 - **Passive tree URL**: A save writes the `<URL>` of each spec from its nodes. When the URL format
   cannot hold the spec, the save keeps the loaded URL if it has the same nodes.
 - **Saved builds**: `SavedBuildsStore` keeps one XML file for each build, in folders below the builds

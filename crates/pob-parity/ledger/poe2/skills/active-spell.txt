@@ -1,2 +1,0 @@
-poe2/skills/active/Black Powder Blitz
-poe2/skills/active/Temporal Rift

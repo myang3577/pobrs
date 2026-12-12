@@ -93,7 +93,7 @@ fn the_view_shows_the_tattoo_of_a_node() -> TestResult {
     bundle.data.tattoos = serde_json::from_value(json!([{
         "name": "Tattoo", "icon": "icon.png", "active_effect_image": "bg.png",
         "stats": ["+20 to maximum Life"], "target_type": "Small Strength", "target_value": "",
-        "min_connected": 0, "legacy": true
+        "min_connected": 0, "legacy": true, "override_type": "UnknownTattoo"
     }]))?;
     state.lock()?.load_bundle(bundle);
     state.import_build(

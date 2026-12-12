@@ -4,7 +4,7 @@ use serde_json::json;
 
 use super::{base_mod, bundle_with, calculate, skill_data};
 use crate::TestResult;
-use crate::calc::fixtures::{assert_close, ticks};
+use crate::calc::fixtures::{START_NODE, assert_close, ticks};
 
 #[test]
 fn a_skill_with_its_own_hit_rate_ignores_the_cast_rate() -> TestResult {
@@ -107,5 +107,38 @@ fn vaal_skills_have_uses_and_prevent_soul_gain() -> TestResult {
     let out = calculate(&bundle, "VaalSpell", 1)?;
     assert_eq!(out.stat("StoredUses"), 1.0);
     assert_close(out.stat("SoulGainPreventionDuration"), ticks(5.0));
+    Ok(())
+}
+
+#[test]
+fn a_rolled_item_line_that_does_not_parse_keeps_its_highest_roll() -> TestResult {
+    use crate::calc::fixtures::eval_bundle;
+    use crate::{Gear, Spec, item};
+
+    let mut bundle = bundle_with("AvianSpell", |skill| {
+        skill["name"] = json!("Aspect of the Avian");
+        skill["base_mods"] = json!(skill_data(&[("durationSecondary", json!(4))]));
+    })?;
+    bundle.mod_scalability = serde_json::from_value(json!({
+        "# seconds to Avian's Flight Duration":
+            [{"scalable": true, "formats": ["milliseconds_to_seconds_2dp"]}],
+    }))?;
+    let duration = |line: &str| -> Result<f64, Box<dyn std::error::Error>> {
+        let gear = [Gear {
+            slot: "Body Armour",
+            text: item("Plate Vest", &[line]),
+        }];
+        let spec = Spec {
+            gear: &gear,
+            groups: &super::part_group("AvianSpell", 1),
+            ..Spec::default()
+        };
+        Ok(eval_bundle(&spec, &[START_NODE], &bundle)?.stat("DurationSecondary"))
+    };
+    // The middle roll reads "0.00 seconds to Avian's Flight Duration", which does not parse, so
+    // upstream keeps the line at its highest roll, +2 seconds (`Item.lua:1198, 2561-2571`).
+    let line = "{range:0.5}+(-2-2) seconds to Avian's Flight Duration";
+    assert_close(duration(line)?, ticks(6.0));
+    assert_close(duration("+1 to Strength")?, ticks(4.0));
     Ok(())
 }

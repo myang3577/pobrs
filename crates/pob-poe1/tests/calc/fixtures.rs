@@ -438,8 +438,13 @@ pub(in crate::calc) fn run_with_extra_bases(
     // The base lookup index is built when the bundle is deserialised.
     let mut value = serde_json::to_value(data()?)?;
     let list = value["bases"].as_array_mut().ok_or("missing bases")?;
+    // A weapon needs weapon stats to fit the main hand (`ItemsTabClass:IsItemValidForSlot`).
+    let sword = list.iter().find(|base| base["name"] == "Rusted Sword");
+    let weapon = sword.map_or(Value::Null, |sword| sword["weapon"].clone());
     for (name, item_type) in bases {
-        list.push(base_json(name, item_type, &Value::Null, &Value::Null));
+        let is_weapon = *item_type == "Bow";
+        let stats = if is_weapon { &weapon } else { &Value::Null };
+        list.push(base_json(name, item_type, &Value::Null, stats));
     }
     let bundle: GameDataBundle = serde_json::from_value(value)?;
     Ok(calculate_build(

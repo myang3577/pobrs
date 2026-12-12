@@ -1,6 +1,6 @@
 //! Socket groups of the skills that items and passives grant (`CalcSetup.lua:1890-2140`).
 
-mod adoption;
+mod build_groups;
 mod item_skills;
 mod slot_supports;
 #[cfg(test)]
@@ -12,37 +12,33 @@ mod tree;
 #[cfg(test)]
 mod tree_tests;
 
-use pob_core::FullDpsSkillRow;
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, SkillWeaponSets};
 use pob_core::mod_db::{EvalConfig, ModStore};
 use pob_data_gen::game_data::{GameDataBundle, SkillOrigin};
 
-pub use self::adoption::{AdoptingGroup, adopting_group};
-use self::item_skills::{ItemSkill, SlotItems};
+pub(in crate::calc) use self::build_groups::with_calculated_groups;
+pub use self::build_groups::with_granted_groups;
+use self::item_skills::{ItemSkill, SlotItems, source_key};
 use self::slot_supports::SlotSupports;
 pub(in crate::calc) use self::thorns::with_thorns;
-use self::tree::TreeSkill;
-pub(in crate::calc) use self::tree::{with_granted_groups, with_tree_groups};
+pub(in crate::calc) use self::tree::with_tree_groups;
 use super::{gem_skill, granted_skill_level};
-use crate::calc::output::GroupSpiritReservation;
 use crate::calc::setup::weapon_sets::DEFAULT_ATTACK_SOURCE;
 use crate::calc::setup::{Env, active_item_set, gem_stat_requirement};
 
-/// A build with the socket groups of its granted skills.
-pub(in crate::calc) struct GrantedGroups {
+/// A build with the socket groups of the skills that its items grant.
+pub(in crate::calc) struct ItemGroups {
     pub(in crate::calc) doc: BuildDocument,
     /// Index that each group has in the original build. `None` for a new group.
     original_indices: Vec<Option<usize>>,
-    /// Index of each group of the original build. `None` for a removed group.
-    group_indices: Vec<Option<usize>>,
     set_index: usize,
-    /// Whether each group has a matching grant.
+    /// Whether an item grants the skill of each group.
     granted: Vec<bool>,
     /// Index of the main group. `None` after its removal.
     main: Option<usize>,
 }
 
-impl GrantedGroups {
+impl ItemGroups {
     fn new(doc: &BuildDocument, set_index: usize) -> Self {
         let count = doc.skill_sets[set_index].groups.len();
         let mut doc = doc.clone();
@@ -54,50 +50,10 @@ impl GrantedGroups {
         Self {
             doc,
             original_indices: (0..count).map(Some).collect(),
-            group_indices: (0..count).map(Some).collect(),
             set_index,
             granted: vec![false; count],
             main,
         }
-    }
-
-    /// Returns the index of a group of the original build and whether it merged into another
-    /// group. `None` for a group that no item grants any longer.
-    pub(in crate::calc) fn map_group_index(&self, original_index: usize) -> Option<(usize, bool)> {
-        let index = self.group_indices[original_index]?;
-        Some((index, self.original_indices[index] != Some(original_index)))
-    }
-
-    /// Gives the rows the group indices of the original build, without the rows of new groups.
-    pub(in crate::calc) fn align_full_dps_rows(&self, rows: &mut Vec<FullDpsSkillRow>) {
-        rows.retain_mut(|row| {
-            let Some(&Some(original)) = self.original_indices.get(row.group_index) else {
-                return false;
-            };
-            row.group_index = original;
-            true
-        });
-    }
-
-    pub(in crate::calc) fn align_reservations(
-        &self,
-        reservations: &mut Vec<GroupSpiritReservation>,
-    ) {
-        // A granted group that merged into an adopted legacy group keeps an inactive zero row.
-        // The row of the adopted group holds the reservation.
-        let mut aligned: Vec<_> = (0..self.group_indices.len())
-            .map(|group_index| GroupSpiritReservation {
-                group_index,
-                ..GroupSpiritReservation::default()
-            })
-            .collect();
-        for (mut entry, original_index) in reservations.drain(..).zip(&self.original_indices) {
-            if let Some(original_index) = *original_index {
-                entry.group_index = original_index;
-                aligned[original_index] = entry;
-            }
-        }
-        *reservations = aligned;
     }
 
     fn groups(&self) -> &[SkillGroup] {
@@ -111,13 +67,7 @@ impl GrantedGroups {
     /// Adds the group of `skill`, or updates the group that the build has for it. Returns the
     /// index of the group.
     fn grant(&mut self, skill: &ItemSkill<'_>) -> usize {
-        let index = self.adopt_or_create(self.group_of(skill), self.legacy_group_of(skill));
-        skill.update(&mut self.groups_mut()[index]);
-        index
-    }
-
-    fn adopt_or_create(&mut self, own: Option<usize>, legacy: Option<usize>) -> usize {
-        let index = match (own, legacy) {
+        let index = match (self.group_of(skill), self.legacy_group_of(skill)) {
             (Some(own), Some(legacy)) => {
                 self.merge(own, legacy);
                 legacy - usize::from(own < legacy)
@@ -126,6 +76,7 @@ impl GrantedGroups {
             (None, None) => self.push_group(),
         };
         self.granted[index] = true;
+        skill.update(&mut self.groups_mut()[index]);
         index
     }
 
@@ -160,7 +111,11 @@ impl GrantedGroups {
     /// Replaces the group of the original build at `original_index` with a new group of `skill`
     /// at the end. The old group is removed as a stale group.
     fn replace(&mut self, original_index: usize, skill: &ItemSkill<'_>) {
-        if let Some(index) = self.group_indices[original_index] {
+        let index = self
+            .original_indices
+            .iter()
+            .position(|original| *original == Some(original_index));
+        if let Some(index) = index {
             self.granted[index] = false;
         }
         let index = self.push_group();
@@ -236,14 +191,11 @@ impl GrantedGroups {
         self.groups_mut().remove(index);
         self.original_indices.remove(index);
         self.granted.remove(index);
-        for mapped in &mut self.group_indices {
-            *mapped = mapped.and_then(remap);
-        }
         self.main = self.main.and_then(remap);
     }
 
-    /// The selection follows a surviving group after all removals. If the main group was stale,
-    /// upstream keeps its original number (`CalcSetup.lua:2134-2150`).
+    /// Gives the main group its number after the removals. The number stays when the main group
+    /// is removed, also after the removal of groups before it (`CalcSetup.lua:2134-2150`).
     fn update_main_number(&mut self) {
         if let Some(main) = self.main {
             self.doc.meta.main_socket_group = u32::try_from(main + 1).unwrap_or(1);
@@ -260,15 +212,19 @@ impl GrantedGroups {
     }
 }
 
+/// Whether the first gem of `group` is the skill `skill_id`.
+fn has_first_skill(group: &SkillGroup, skill_id: &str) -> bool {
+    group.gems.first().and_then(|gem| gem.skill_id.as_deref()) == Some(skill_id)
+}
+
 impl ItemSkill<'_> {
     fn is_first_gem_of(&self, group: &SkillGroup) -> bool {
-        let first = group.gems.first().and_then(|gem| gem.skill_id.as_deref());
-        first == Some(self.skill.id.as_str())
+        has_first_skill(group, &self.skill.id)
     }
 
     fn is_source_of(&self, group: &SkillGroup) -> bool {
         let source = group.source.as_deref();
-        source.is_some_and(|source| source.starts_with(&self.source))
+        source.is_some_and(|source| source_key(source) == source_key(&self.source))
     }
 
     /// The weapon set of the slot of the skill.
@@ -359,21 +315,14 @@ fn active_set_index(doc: &BuildDocument) -> Option<usize> {
 /// item slot, as upstream does for a build that is older than the granted groups. It keeps its own
 /// settings, such as its main active skill (`CalcSetup.lua:1904-2025`, `:2110-2135`).
 ///
-/// `has_flag` tells whether the passives set a flag. Returns `None` when no group changes.
+/// `start` is the build at the start of the pass, before the groups of the tree. `has_flag` tells
+/// whether the passives set a flag. Returns `None` when no group changes.
 pub(in crate::calc) fn with_item_groups(
     doc: &BuildDocument,
+    start: &BuildDocument,
     data: &GameDataBundle,
     has_flag: impl Fn(&str) -> bool,
-) -> Option<GrantedGroups> {
-    with_grants(doc, data, has_flag, &[])
-}
-
-fn with_grants(
-    doc: &BuildDocument,
-    data: &GameDataBundle,
-    has_flag: impl Fn(&str) -> bool,
-    tree_skills: &[TreeSkill<'_>],
-) -> Option<GrantedGroups> {
+) -> Option<ItemGroups> {
     let set_index = active_set_index(doc)?;
     let groups = &doc.skill_sets[set_index].groups;
     let items = SlotItems {
@@ -383,14 +332,11 @@ fn with_grants(
     };
     let mut skills = items.granted_skills();
     skills.extend(items.default_attacks());
-    if tree_skills.is_empty() && skills.is_empty() && !groups.iter().any(is_item_group) {
+    if skills.is_empty() && !groups.iter().any(is_item_group) {
         return None;
     }
     let mut slot_supports = SlotSupports::of_groups(groups, data);
-    let mut result = GrantedGroups::new(doc, set_index);
-    for skill in tree_skills {
-        result.grant_tree(skill);
-    }
+    let mut result = ItemGroups::new(doc, set_index);
     let mut replaced = Vec::new();
     for skill in &skills {
         let index = result.grant(skill);
@@ -408,7 +354,7 @@ fn with_grants(
     result.update_main_number();
     // Upstream clears the slot of such a group, and loses the group when it calculates the build
     // again with the new groups.
-    if result.restarts(doc) {
+    if result.restarts(start) {
         for (original, skill) in replaced {
             result.replace(original, skill);
         }

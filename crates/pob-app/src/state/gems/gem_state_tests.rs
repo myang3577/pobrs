@@ -24,7 +24,7 @@ fn bow_base() -> serde_json::Value {
 fn state(game: Game, groups: &str) -> Result<AppState, Failure> {
     let mut skills = vec![spell_skill("Firebolt", 100.0, &[], &json!([]))];
     let mut gems = vec![active_gem("Firebolt", "Firebolt")];
-    gems[0]["tags"] = json!(["fire", "spell"]);
+    gems[0]["tags"] = json!(["fire", "grants_active_skill", "spell"]);
     for (id, require, plus, family) in [
         ("AddedFire", "Spell", None, "Fire"),
         ("AwakenedAddedFire", "Spell", Some("AddedFire"), "Fire"),
@@ -179,15 +179,5 @@ fn an_attack_without_its_weapon_has_the_reason() -> Result<(), Failure> {
         assert_eq!(inactive, Some(InactiveGem::Unusable), "{game}");
         assert_eq!(gem_state(&state, 0, 1)?.inactive, None, "{game}");
     }
-    Ok(())
-}
-
-#[test]
-fn a_gem_of_a_group_that_nothing_grants_has_a_state() -> Result<(), Failure> {
-    let group = format!(
-        "<Skill enabled=\"true\" slot=\"Weapon 1\" source=\"Item:9:Gone\">{}</Skill>",
-        gem("Firebolt", "level=\"12\"")
-    );
-    assert_eq!(gem_state(&state(Game::Poe1, &group)?, 0, 0)?.level, 12);
     Ok(())
 }

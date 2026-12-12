@@ -38,7 +38,7 @@ fn data() -> Result<GameDataBundle, String> {
 /// Whether the item grants its skill, when the passives set the flags `flags`.
 fn grants(base: &str, slot: &str, flags: &[&str]) -> Result<bool, String> {
     let doc = build(base, slot)?;
-    let granted = with_item_groups(&doc, &data()?, |name| flags.contains(&name));
+    let granted = with_item_groups(&doc, &doc, &data()?, |name| flags.contains(&name));
     Ok(granted.is_some_and(|granted| granted.doc.skill_sets[0].groups.len() == 1))
 }
 

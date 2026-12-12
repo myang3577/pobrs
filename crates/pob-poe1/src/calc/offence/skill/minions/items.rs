@@ -145,9 +145,12 @@ impl MinionItems {
         kind: &MinionKind<'_>,
     ) {
         let flag = ["NonSpectreMinionsUseParentMainHandAttackTime"];
+        // Upstream copies it when it creates the skill, before Manifested Dancing Dervishes
+        // disable the weapons (`CalcActiveSkill.lua:825`).
+        let parent = weapons::wielded_main_hand(env);
         if !kind.is_spectre
             && summon_db.flag(&flag, cfg)
-            && let Some(parent) = weapons::main_hand(env).filter(|weapon| weapon.attack_rate > 0.0)
+            && let Some(parent) = parent.filter(|weapon| weapon.attack_rate > 0.0)
         {
             self.weapon.attack_rate = parent.attack_rate;
         }
