@@ -11,7 +11,7 @@ use super::super::skill::minions::Minion;
 use super::super::skill::{self, MainSkill};
 use super::dot::SkillSummary;
 use super::extra::calculate_minion;
-use super::triggers::TriggerContext;
+use super::triggers::{TriggerContext, TriggerEffect};
 use super::{SkillEvaluation, evaluate_skill};
 
 /// Names of the effects of [`FullDpsTotals::best_dot`].
@@ -46,15 +46,15 @@ struct FullDpsTotals {
 }
 
 impl FullDpsTotals {
-    /// Adds the damage of the skill `name`, or of its minion, with the line `skill_part` under
-    /// its row.
+    /// Adds the damage of the skill `name`, or of its minion, with the name of its trigger and
+    /// the line `skill_part` under its row.
     fn add(
         &mut self,
-        (name, skill_part): (&str, Option<&str>),
+        (name, trigger, skill_part): (&str, Option<&str>, Option<&str>),
         mut row: FullDpsSkillRow,
         summary: &SkillSummary,
     ) {
-        let part = FullDpsPart::skill(name, row.count, summary.total_dps);
+        let part = FullDpsPart::skill(name, row.count, summary.total_dps).triggered_by(trigger);
         self.parts.push(part.with_skill_part(skill_part));
         row.hit_dps = summary.total_dps * row.count;
         row.dot_dps = if summary.dot_can_stack {
@@ -180,9 +180,13 @@ struct GroupEvaluation<'a> {
 }
 
 impl GroupEvaluation<'_> {
-    fn evaluate(&self, main: &MainSkill<'_>, slot: Option<&str>) -> SkillSummary {
+    fn evaluate(
+        &self,
+        main: &MainSkill<'_>,
+        slot: Option<&str>,
+        trigger: Option<&TriggerEffect>,
+    ) -> SkillSummary {
         let ctx = &self.triggers;
-        let trigger = ctx.resolve(main, slot);
         let (summary, _) = evaluate_skill(
             ctx.env,
             main,
@@ -191,7 +195,7 @@ impl GroupEvaluation<'_> {
             ctx.constants,
             ctx.action_speed,
             SkillEvaluation {
-                trigger: trigger.as_ref(),
+                trigger,
                 ..SkillEvaluation::default()
             },
         );
@@ -257,12 +261,18 @@ impl GroupEvaluation<'_> {
     /// Adds a skill of a group and its minion.
     fn add_skill(&self, totals: &mut FullDpsTotals, rows: &GroupRows<'_>, main: &MainSkill<'_>) {
         let slot = rows.group.slot.as_deref();
+        let trigger = self.triggers.resolve(main, slot);
+        let trigger_name = trigger.as_ref().map(TriggerEffect::name);
         let minion = self.minion(main, slot);
         if let Some(minion) = &minion {
-            let part = (main.skill.name.as_str(), Some(minion.label.as_str()));
+            let part = (
+                main.skill.name.as_str(),
+                trigger_name,
+                Some(minion.label.as_str()),
+            );
             totals.add(part, rows.row(&minion.label, main.gem), &minion.summary);
         }
-        let mut summary = self.evaluate(main, slot);
+        let mut summary = self.evaluate(main, slot, trigger.as_ref());
         if main.skill.id.starts_with("TriggeredCorruptingCry") {
             summary = SkillSummary {
                 corrupting_blood_dps: summary.corrupting_blood_dps,
@@ -287,7 +297,7 @@ impl GroupEvaluation<'_> {
             if counted_once {
                 row.count = 1.0;
             }
-            totals.add((name, skill_part), row, &summary);
+            totals.add((name, trigger_name, skill_part), row, &summary);
         }
     }
 
