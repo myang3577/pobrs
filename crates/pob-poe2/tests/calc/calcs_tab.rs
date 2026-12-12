@@ -121,3 +121,45 @@ fn the_lists_name_the_buffs_combat_effects_and_curses() -> Result<(), String> {
     assert_eq!(lists(false)?, [None, None, None]);
     Ok(())
 }
+
+#[test]
+fn only_effective_dps_includes_the_curses_of_the_player() -> Result<(), String> {
+    let curse = |id: &str, types: &[&str], name: &str| {
+        global_mod_skill(
+            id,
+            types,
+            ("hex_taken", 1.0),
+            ("DamageTaken", "INC", Some(10.0)),
+            ("Curse", name),
+        )
+    };
+    let hex = curse("HexA", &["Spell", "AppliesCurse"], "Hex A");
+    let mark = curse("MarkA", &["Spell", "Mark"], "Mark A");
+    let data = json!({ "skills": [fire_spell("Bolt", 1.0, 1.0), hex, mark] });
+    let groups = ["Bolt", "HexA", "MarkA"]
+        .map(|id| gem_slot(id, true))
+        .concat();
+    // Upstream applies a curse in the effective mode only, and a mark in each mode
+    // (`CalcPerform.lua:2558`).
+    for (mode, expected) in [
+        (CalcMode::Effective, "Hex A, Mark A"),
+        (CalcMode::Combat, "Mark A"),
+        (CalcMode::Buffed, "Mark A"),
+    ] {
+        let request = CalcRequest {
+            mode,
+            lists: CalcLists {
+                effects: true,
+                ..CalcLists::default()
+            },
+            ..CalcRequest::default()
+        };
+        let out = calculate_request(&data, &groups, "", &request)?.output;
+        assert_eq!(
+            out.strings.get("CurseList").map(String::as_str),
+            Some(expected),
+            "{mode:?}"
+        );
+    }
+    Ok(())
+}

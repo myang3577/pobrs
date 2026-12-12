@@ -96,6 +96,10 @@ impl CurseSource<'_> {
         let is_mark = types.contains("Mark");
         let is_aura = types.contains("Aura");
         let mut curses: Vec<Curse> = Vec::new();
+        // Only marks apply outside the effective mode (`CalcPerform.lua:2558`).
+        if !is_mark && !env.mode.effective() {
+            return curses;
+        }
         if is_aura && env.db.flag(&["SelfAurasOnlyAffectYou"], cfg) {
             return curses;
         }
