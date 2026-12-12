@@ -22,7 +22,8 @@ test("imports party buffs that raise a stat, and keeps them through a save and a
     await openTab(page, "Party");
     await page.getByLabel("Build code, link, or XML of a party member").fill(SUPPORT);
     await page.getByRole("button", { exact: true, name: "Import" }).click();
-    await expect(page.getByText("Vitality: 100%")).toBeVisible();
+    await page.getByLabel("Show Advanced Info").check();
+    await expect(page.getByRole("textbox", { name: "Auras" })).toHaveValue(/^Vitality\n100\n/u);
     await expectSidebarStat(page, "Total Life", "5,210");
   });
   await test.step("Save and reopen the build", async () => {
@@ -35,6 +36,6 @@ test("imports party buffs that raise a stat, and keeps them through a save and a
     await expect(builds).toBeHidden();
   });
   await openTab(page, "Party");
-  await expect(page.getByText("Vitality: 100%")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Auras" })).toHaveValue(/^Vitality\n100\n/u);
   await expectSidebarStat(page, "Total Life", "5,210");
 });

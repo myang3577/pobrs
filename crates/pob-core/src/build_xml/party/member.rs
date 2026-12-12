@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::formatted::{FormattedMod, FormattedValue, lua_number};
+use crate::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag};
 
 /// Flags and stats of the party members (upstream `actor.modDB` and `actor.output`).
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -33,6 +34,36 @@ impl PartyMember {
     #[must_use]
     pub fn stat(&self, key: &str) -> Option<f64> {
         self.stats.get(key).copied()
+    }
+
+    /// Reads a stat that the party member shares only if it has the given flag.
+    #[must_use]
+    pub fn shared_stat(&self, flag: &str, key: &str) -> Option<f64> {
+        self.stat(key).filter(|_| self.flags.contains(flag))
+    }
+
+    /// Resolves the imported stats read by a link. The remaining tags still apply to its recipient.
+    #[must_use]
+    pub fn resolve_link_stats(&self, mut modifier: Mod) -> Option<Mod> {
+        let mut stat_tags = Vec::new();
+        modifier.tags.retain(|tag| {
+            if let Some(tag) = own_link_tag(tag) {
+                stat_tags.push(tag);
+                false
+            } else {
+                true
+            }
+        });
+        if !stat_tags.is_empty() {
+            let mut stats = ModDB::new();
+            for (name, value) in &self.stats {
+                stats.state.set_stat(name, *value);
+            }
+            let mut query = Mod::new(&modifier.name, modifier.mod_type, modifier.value);
+            query.tags = stat_tags;
+            modifier.value = stats.eval_mod(&query, &EvalConfig::default())?;
+        }
+        Some(modifier)
     }
 
     fn read_stat(&mut self, line: &str) {
@@ -73,6 +104,20 @@ impl PartyMember {
             None => self.stats.remove(&key),
         };
     }
+}
+
+fn own_link_tag(tag: &ModTag) -> Option<ModTag> {
+    let mut tag = tag.clone();
+    let actor = match &mut tag {
+        ModTag::PerStat(data) => &mut data.actor,
+        ModTag::PercentStat(data) => &mut data.actor,
+        _ => return None,
+    };
+    if actor.as_deref() != Some("partyMembers") {
+        return None;
+    }
+    *actor = None;
+    Some(tag)
 }
 
 /// Whether `text` matches `[%w ]-%w+`.

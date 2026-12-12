@@ -4,8 +4,7 @@ use pob_core::build_xml::{PartyBox, PartySection};
 
 use crate::element::Element;
 
-/// Writes the boxes that have text, and the settings of the tab. The buffs that the build exports
-/// are not written.
+/// Writes the nonempty boxes, tab settings, and any original exported buff data.
 pub(super) fn party_element(party: &PartySection) -> Element {
     let boxes = PartyBox::ALL
         .into_iter()

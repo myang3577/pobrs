@@ -295,6 +295,7 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>, gear: Vec<SlotItem>) -> Env<'e
         gear,
         mode: env.mode,
         doc: env.doc,
+        party_member: env.party_member.clone(),
         data: env.data,
         parse_options: Arc::clone(&env.parse_options),
         constants: env.constants,

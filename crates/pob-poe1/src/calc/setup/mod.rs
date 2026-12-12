@@ -25,7 +25,7 @@ use std::cell::OnceCell;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
+use pob_core::build_xml::{BuildDocument, NodeOverride, PartyMember, TreeSpec};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, StoreState};
 use pob_core::{CalcMode, Game};
 use pob_data_gen::constants::{Poe1Constants, register_high_precision_mods};
@@ -83,6 +83,8 @@ pub(super) struct Env<'a> {
     /// Effects that the calculation includes.
     pub(super) mode: CalcMode,
     pub(super) doc: &'a BuildDocument,
+    /// Stats of imported party members.
+    pub(super) party_member: PartyMember,
     pub(super) data: &'a GameDataBundle,
     /// Item parser input.
     pub(super) parse_options: Arc<ItemBases>,
@@ -504,6 +506,7 @@ pub(super) fn build_env<'a>(
         gear: items,
         mode,
         doc,
+        party_member: doc.party.member(),
         data,
         parse_options: options,
         constants,

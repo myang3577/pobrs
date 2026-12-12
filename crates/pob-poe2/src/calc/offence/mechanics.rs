@@ -337,8 +337,12 @@ pub(super) fn build_enemy<'a>(env: &'a Env<'a>, constants: &Poe2Constants) -> En
         max_resist_base: env.misc.enemy_max_resist,
         resists_of_player: TYPES.map(|kind| {
             let flag = format!("Enemy{kind}ResistEqualToYours");
-            let resist = player.state().stats.get(&format!("{kind}Resist"));
-            resist.copied().filter(|_| player.flag(&[&flag], &cfg))
+            let name = format!("{kind}Resist");
+            if player.flag(&[&flag], &cfg) {
+                player.state().stats.get(&name).copied()
+            } else {
+                env.party_member.shared_stat(&flag, &name)
+            }
         }),
     }
 }

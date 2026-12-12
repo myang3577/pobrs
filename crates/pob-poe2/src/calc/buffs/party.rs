@@ -116,7 +116,14 @@ impl BuffCollector {
             if !self.affected_by(env, &compressed(&buff.name)) {
                 self.affected.insert(kind.to_owned());
                 self.affected.insert(compressed(&buff.name));
-                self.add_buff(&buff.name, scaled(env, buff, buff.effect / 100.0));
+                let mut mods = scaled(env, buff, buff.effect / 100.0);
+                if kind == "Link" {
+                    mods = mods
+                        .into_iter()
+                        .filter_map(|m| env.party_member.resolve_link_stats(m))
+                        .collect();
+                }
+                self.add_buff(&buff.name, mods);
             }
         }
         self.party_curses(env, &party.curses);

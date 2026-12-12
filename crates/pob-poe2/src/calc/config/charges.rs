@@ -136,11 +136,16 @@ fn limits(ch: &Charges<'_>, out: &mut CalcOutput, additions: &mut Vec<Mod>) -> [
     }
     let endurance_max = ch.overridden("EnduranceChargesMax").unwrap_or_else(|| {
         if endurance_is_frenzy {
-            frenzy_max
-        } else {
-            ch.base("EnduranceChargesMax")
+            return frenzy_max.max(0.0);
         }
-        .max(0.0)
+        ch.env
+            .party_member
+            .shared_stat(
+                "PartyMemberMaximumEnduranceChargesEqualToYours",
+                "EnduranceChargesMax",
+            )
+            .unwrap_or_else(|| ch.base("EnduranceChargesMax"))
+            .max(0.0)
     });
     let maxima = [power_max, frenzy_max, endurance_max];
     let mut result = [(0.0, 0.0); 3];

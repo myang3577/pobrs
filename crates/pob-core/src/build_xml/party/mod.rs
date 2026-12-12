@@ -184,6 +184,16 @@ impl PartySection {
             PartyBuffs::default()
         }
     }
+
+    /// Stats shared by party members while party effects are enabled.
+    #[must_use]
+    pub fn member(&self) -> PartyMember {
+        if self.effects_enabled {
+            PartyMember::parse(self.text(PartyBox::PartyMemberStats))
+        } else {
+            PartyMember::default()
+        }
+    }
 }
 
 /// The effects of the party members (upstream `PartyTab.actor` and `PartyTab.enemyModList`).

@@ -108,7 +108,13 @@ impl BuffPass {
     /// A warcry or a link of a party member, unless the player has a buff of the name.
     fn party_buff(&mut self, env: &Env<'_>, kind: &str, buff: &AllyBuff) {
         let condition = format!("AffectedBy{}", buff.name.replace(' ', ""));
-        let mods = scaled(buff, buff.effect / 100.0, env);
+        let mut mods = scaled(buff, buff.effect / 100.0, env);
+        if kind == "Link" {
+            mods = mods
+                .into_iter()
+                .filter_map(|m| env.party_member.resolve_link_stats(m))
+                .collect();
+        }
         if !self.player_has(env, &condition) {
             self.conditions.push(format!("AffectedBy{kind}"));
             self.conditions.push(condition);

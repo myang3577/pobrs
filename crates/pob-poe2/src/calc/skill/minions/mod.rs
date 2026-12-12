@@ -178,6 +178,7 @@ fn minion_env<'a>(
     Env {
         db,
         enemy_db: enemy_copy(env),
+        party_member: env.party_member.clone(),
         is_minion: true,
         mode: env.mode,
         level,

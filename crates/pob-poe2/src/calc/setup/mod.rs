@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use pob_core::CalcMode;
-use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet, SkillGroup};
+use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet, PartyMember, SkillGroup};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore};
 use pob_data_gen::constants::{
     Poe2Constants, Poe2GameConstants, Poe2MiscConstants, register_high_precision_mods,
@@ -35,6 +35,8 @@ pub(super) struct Env<'a> {
     pub db: ModDB<'a>,
     /// Enemy modifiers (`enemyDB` upstream).
     pub enemy_db: ModDB<'static>,
+    /// Stats of imported party members.
+    pub party_member: PartyMember,
     /// Character level, clamped to `1..=100`.
     pub level: u32,
     /// Effective enemy level (`1..=85`).
@@ -93,6 +95,7 @@ impl Env<'_> {
         Self {
             db: ModDB::new(),
             enemy_db: ModDB::new(),
+            party_member: PartyMember::default(),
             level: 0,
             enemy_level: 0,
             mode: CalcMode::default(),
@@ -204,6 +207,7 @@ fn passive_env(
         enemy_level: level.min(85),
         config: view,
         mode,
+        party_member: doc.party.member(),
         raised_minions: RaisedMinions::new(&doc.meta),
         ..Env::new(constants)
     };
