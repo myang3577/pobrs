@@ -4,6 +4,7 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use super::super::super::skill::MainSkill;
 use super::{added_cast_time, cooldown_override, own_cooldown};
+use crate::calc::breakdown::calcs::triggers::skill_rate::Simulation;
 use crate::calc::modlib::modifier;
 
 const SERVER_TICK_TIME: f64 = 0.033;
@@ -79,6 +80,31 @@ struct Slot {
     count: u32,
 }
 
+/// The result of a simulation of the skills that share a trigger.
+pub(super) struct Rotation {
+    /// Trigger rate of each skill.
+    rates: Vec<f64>,
+    /// Position of the main skill.
+    main: Option<usize>,
+    /// Seconds that the simulation covers.
+    time: f64,
+}
+
+impl Rotation {
+    /// Trigger rate of the main skill.
+    pub(super) fn main_rate(&self) -> f64 {
+        self.main.map_or(0.0, |main| self.rates[main])
+    }
+
+    /// The rates with the cache names of the skills, in the order of the packages.
+    pub(super) fn named(&self, names: Vec<String>) -> Simulation {
+        Simulation {
+            rates: names.into_iter().zip(self.rates.iter().copied()).collect(),
+            time: self.time,
+        }
+    }
+}
+
 /// Trigger rate of the main skill when `packages` take turns at `source_rate` attempts per second
 /// (`calcMultiSpellRotationImpact`). `chance` is the trigger chance in percent.
 pub(in super::super::super) fn trigger_rate(
@@ -87,11 +113,23 @@ pub(in super::super::super) fn trigger_rate(
     trigger_cooldown: f64,
     chance: f64,
 ) -> f64 {
-    let Some(main) = packages.iter().position(|package| package.is_main) else {
-        return 0.0;
-    };
-    if !(source_rate > 0.0 && source_rate.is_finite()) {
-        return 0.0;
+    simulate(packages, source_rate, trigger_cooldown, chance).main_rate()
+}
+
+/// Simulates the triggers of `packages`, which take turns at `source_rate` attempts per second.
+pub(super) fn simulate(
+    packages: &[Package],
+    source_rate: f64,
+    trigger_cooldown: f64,
+    chance: f64,
+) -> Rotation {
+    let main = packages.iter().position(|package| package.is_main);
+    if main.is_none() || !(source_rate > 0.0 && source_rate.is_finite()) {
+        return Rotation {
+            rates: vec![0.0; packages.len()],
+            main,
+            time: 0.0,
+        };
     }
     let mut slots: Vec<Slot> = packages
         .iter()
@@ -116,9 +154,13 @@ pub(in super::super::super) fn trigger_rate(
         turn = (turn + 1) % slots.len();
         time += increment;
     }
-    let count = f64::from(slots[main].count);
     // The expected number of extra attempts that fail, for each trigger.
-    1.0 / (end / count + increment / chance * 100.0 - increment)
+    let rate = |count: u32| 1.0 / (end / f64::from(count) + increment / chance * 100.0 - increment);
+    Rotation {
+        rates: slots.iter().map(|slot| rate(slot.count)).collect(),
+        main,
+        time: end,
+    }
 }
 
 #[cfg(test)]

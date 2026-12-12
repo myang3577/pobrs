@@ -6,6 +6,7 @@ use super::super::TriggerContext;
 use super::super::engine::{Rule, Trait};
 use super::super::sources::{Candidate, granted_trigger, same_slot, slots_match};
 use super::{Handler, attacks, hits, is_named};
+use crate::calc::breakdown::calcs::triggers as breakdown;
 use crate::mod_parser::weapons::WEAPON_1H;
 
 /// Cooldown that an item gives the skill that it triggers with the effect of the gem, which has no
@@ -32,11 +33,12 @@ fn hidden_blade<'h>(ctx: &TriggerContext<'_, '_>) -> Handler<'h> {
     if !ctx.has_condition("Phasing") {
         return Handler::Disabled;
     }
-    Rule {
+    let mut rule = Rule {
         rate_cap: Some(UNSEEN_STRIKE_RATE),
         ..Rule::global()
-    }
-    .into()
+    };
+    rule.text.rate_cap = Some(breakdown::hidden_blade(UNSEEN_STRIKE_RATE));
+    rule.into()
 }
 
 /// Skills that an item grants and triggers.
@@ -57,18 +59,23 @@ fn granted_skill<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rule<
             Some(Rule::by_skill(attacks).with(Trait::OnUse))
         }
         "replica eternity shroud" | "shroud of the lightless" => Some(Rule::global()),
-        "limbsplit"
-        | "the cauteriser"
-        | "ngamahu's flame"
-        | "starcaller"
-        | "TriggeredMoltenStrike" => Some(Rule::by_skill(attacks)),
-        "duskblight" | "cameria's avarice" | "uul-netol's embrace" => Some(Rule::by_skill(hits)),
+        "limbsplit" | "the cauteriser" => {
+            Some(Rule::by_skill(attacks).trigger_named("Gore Shockwave"))
+        }
+        "ngamahu's flame" => Some(Rule::by_skill(attacks).trigger_named("Molten Burst")),
+        "starcaller" => Some(Rule::by_skill(attacks).trigger_named("Starfall")),
+        "TriggeredMoltenStrike" => Some(Rule::by_skill(attacks)),
+        "duskblight" => Some(Rule::by_skill(hits).trigger_named("Stalking Pustule")),
+        "cameria's avarice" => Some(Rule::by_skill(hits).trigger_named("Icicle Burst")),
+        "uul-netol's embrace" => Some(Rule::by_skill(hits).trigger_named("Bone Nova")),
         "FieryImpactHeistMaceImplicit" => Some(Rule::by_skill(attacks).with(Trait::SourceWeapon)),
         "lioneye's paws" | "replica lioneye's paws" => {
             Some(with_cooldown(Rule::by_skill(bow_attack).with(Trait::OnUse)))
         }
-        "moonbender's wing" => Some(with_cooldown(Rule::by_skill(attacks))),
-        "oskarm" => Some(Rule::by_skill(|c| c.has_type("Attack"))),
+        "moonbender's wing" => Some(with_cooldown(
+            Rule::by_skill(attacks).trigger_named("Lightning Warp"),
+        )),
+        "oskarm" => Some(Rule::by_skill(|c| c.has_type("Attack")).final_source_rate()),
         "ghostly artillery" => Some(
             Rule::by_skill(|c| c.has_type("Attack"))
                 .with(Trait::SourceWeapon)
@@ -86,7 +93,7 @@ fn granted_skill<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rule<
                 &EvalConfig::default(),
             );
             let chance = (granted.unwrap_or(0.0) + shrine).min(100.0);
-            Some(Rule::by_skill(hits).chance(Some(chance)))
+            Some(Rule::by_skill(hits).chance(Some(chance)).every_hit_kills())
         }
         _ => None,
     }
@@ -103,7 +110,14 @@ fn granted_on_kill<'h>(key: &str) -> Option<Rule<'h>> {
         "mark of the elder",
         "mark of the shaper",
     ];
-    ITEMS.contains(&key).then(|| Rule::by_skill(hits))
+    // Upstream shows the source rate of the first three as final.
+    let position = ITEMS.iter().position(|item| *item == key)?;
+    let rule = Rule::by_skill(hits).every_hit_kills();
+    Some(if position < 3 {
+        rule.final_source_rate()
+    } else {
+        rule
+    })
 }
 
 /// Socketed skills that the use of another skill triggers.
@@ -125,9 +139,11 @@ fn socketed_spell<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rule
                 .shared_with(unique("Spell")),
         ),
         "maloney's mechanism" => Some(maloney(ctx).shared_with(unique("RangedAttack"))),
-        "vixen's entrapment" => Some(Rule::by_skill(|c| c.has_type("Hex"))),
+        "vixen's entrapment" => Some(Rule::by_skill(|c| c.has_type("Hex")).cast_rate()),
         "flames of judgement" | "storm of judgement" => {
-            let rule = Rule::by_skill(|c| c.is_named("Queen's Demand"));
+            let rule = Rule::by_skill(|c| c.is_named("Queen's Demand"))
+                .trigger_named(&ctx.skill.skill.name)
+                .final_source_rate();
             Some(rule.shared_with(|c| {
                 c.data_flag("triggeredByUnique") && same_slot(ctx.skill, &c.skill)
             }))
@@ -157,21 +173,32 @@ fn maloney<'h>(ctx: &TriggerContext<'_, '_>) -> Rule<'h> {
     let slot = ctx.cfg.slot_name.as_deref().unwrap_or_default();
     let item = ctx.env.db.state.items.get(slot);
     let replica = item.is_some_and(|item| item.name.contains("Replica"));
-    Rule::by_skill(move |c| {
+    let rule = Rule::by_skill(move |c| {
         if replica {
             c.has_type("Spell")
         } else {
             c.has_type("Attack") && c.has_flags(ModFlags::BOW)
         }
     })
-    .with(Trait::OnUse)
+    .with(Trait::OnUse);
+    let rule = match item {
+        Some(item) => rule.trigger_named(&item.name),
+        None => rule,
+    };
+    if replica { rule.cast_rate() } else { rule }
 }
 
 /// Socketed spells that the cost of another skill triggers.
 fn socketed_by_cost<'h>(ctx: &TriggerContext<'_, '_>, key: &str) -> Option<Rule<'h>> {
-    let (stat, chance, cost) = match key {
-        "kitava's thirst" => ("ManaCost", "KitavaTriggerChance", "KitavaRequiredManaCost"),
+    let (name, stat, chance, cost) = match key {
+        "kitava's thirst" => (
+            "Kitava's Thirst",
+            "ManaCost",
+            "KitavaTriggerChance",
+            "KitavaRequiredManaCost",
+        ),
         "foulborn kitava's thirst" => (
+            "Foulborn Kitava's Thirst",
             "LifeCost",
             "FoulbornKitavaTriggerChance",
             "FoulbornKitavaRequiredLifeCost",
@@ -188,6 +215,7 @@ fn socketed_by_cost<'h>(ctx: &TriggerContext<'_, '_>, key: &str) -> Option<Rule<
         ..Rule::by_skill(|_| true)
             .with(Trait::IgnoreRepeats)
             .chance(Some(sum(chance)))
+            .trigger_named(name)
     })
 }
 
@@ -233,6 +261,7 @@ fn socketed_on_hit<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rul
         "squirming terror" => ctx.has_condition("KilledRecently").then(|| {
             Rule::by_skill(|c| c.has_type("Attack") && c.has_type("Melee"))
                 .shared_with(linked("triggeredBySquirmingTerror"))
+                .every_hit_kills()
         }),
         "supporttriggerfirespellonhit" => {
             Some(Rule::by_skill(melee).shared_with(linked("triggeredBySettlersEnchantTrigger")))
