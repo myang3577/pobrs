@@ -40,4 +40,14 @@ describe("zoom of the notes", () => {
     const zoomOut = Array.from({ length: ZOOM_OUT_TIMES }, () => keyZoom("-"));
     expect(sizeAfter(...zoomOut, wheel(WHEEL_UP, false))).toBe("10px");
   });
+
+  it("keeps the zoom when the user leaves the Notes tab and opens it again", async () => {
+    await renderApp();
+    await importBuild(POE1_XML);
+    openTab("Notes");
+    expect(sizeAfter(keyZoom("="), keyZoom("="))).toBe("18px");
+    openTab("Config");
+    openTab("Notes");
+    expect(sizeAfter()).toBe("18px");
+  });
 });

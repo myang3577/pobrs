@@ -760,7 +760,6 @@
     "!src/tree/use-tree-interaction.ts",
     "!src/vite-env.d.ts",
     "!tsconfig.json",
-    "!tsconfig.tsbuildinfo",
     "!vite.config.ts"
   ],
   "workspaces": {

@@ -2,6 +2,8 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { useEffect, useState } from "react";
+import type { TabDrafts } from "../../state/use-tab-drafts";
+import { useKeptDraft } from "../../state/use-tab-drafts";
 
 /** Text height of the notes of upstream `NotesTab`, and its limits in `EditControl:ZoomText`. */
 const DEFAULT_SIZE = 16;
@@ -57,9 +59,23 @@ interface NotesZoom {
   readonly zoomTarget: (element: HTMLElement | null) => void;
 }
 
-/** Ctrl or Cmd and `+`, `-`, `0`, or the mouse wheel zoom the notes, as upstream. */
-function useNotesZoom(): NotesZoom {
-  const [size, setSize] = useState(DEFAULT_SIZE);
+interface NotesZoomOptions {
+  readonly drafts: TabDrafts;
+  /** The build generation. The zoom resets when the build changes, as in upstream. */
+  readonly buildGeneration: number;
+}
+
+/**
+ * Ctrl or Cmd and `+`, `-`, `0`, or the mouse wheel zoom the notes, as upstream. The size stays
+ * when the user opens another tab.
+ */
+function useNotesZoom({ drafts, buildGeneration }: NotesZoomOptions): NotesZoom {
+  const [size, setSize] = useKeptDraft({
+    initial: () => DEFAULT_SIZE,
+    isSaved: (value) => value === DEFAULT_SIZE,
+    scope: String(buildGeneration),
+    slot: drafts.notesZoom,
+  });
   const [element, setElement] = useState<HTMLElement | null>();
   useEffect(() => {
     function onZoomEvent(event: KeyboardEvent | WheelEvent): void {
@@ -67,7 +83,7 @@ function useNotesZoom(): NotesZoom {
       if (zoom !== undefined) {
         // The listener is not passive, so that the webview does not zoom the page too.
         event.preventDefault();
-        setSize((current) => zoomed(current, zoom));
+        setSize(zoomed(size, zoom));
       }
     }
     element?.addEventListener("keydown", onZoomEvent);
@@ -76,7 +92,7 @@ function useNotesZoom(): NotesZoom {
       element?.removeEventListener("keydown", onZoomEvent);
       element?.removeEventListener("wheel", onZoomEvent);
     };
-  }, [element]);
+  }, [element, size, setSize]);
   return { size, zoomTarget: setElement };
 }
 

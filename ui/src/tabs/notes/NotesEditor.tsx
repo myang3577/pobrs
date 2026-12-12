@@ -9,6 +9,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { ColorButtons } from "./ColorButtons";
 import type { ColoredText } from "./color-codes";
 import type { JSX } from "react";
+import type { TabDrafts } from "../../state/use-tab-drafts";
 import { useNotesZoom } from "./use-notes-zoom";
 
 const START = 0;
@@ -16,6 +17,9 @@ const START = 0;
 interface NotesEditorProps {
   readonly text: string;
   readonly onChange: (text: string) => void;
+  /** Keep the zoom for the build generation, so that it outlives a tab switch. */
+  readonly drafts: TabDrafts;
+  readonly buildGeneration: number;
 }
 
 /** The class of a part of the text. */
@@ -49,9 +53,9 @@ function toggleLabel(showCodes: boolean): string {
  * The notes with their colors. The text area lies over the colored text, and its own text is
  * transparent, so both must have the same font and size.
  */
-function NotesEditor({ text, onChange }: NotesEditorProps): JSX.Element {
+function NotesEditor({ text, onChange, drafts, buildGeneration }: NotesEditorProps): JSX.Element {
   const [showCodes, setShowCodes] = useState(true);
-  const { size, zoomTarget } = useNotesZoom();
+  const { size, zoomTarget } = useNotesZoom({ buildGeneration, drafts });
   const areaRef = useRef<HTMLTextAreaElement>(null);
   // Where the caret goes after a color button changed the text.
   const [caret, setCaret] = useState<number>();
