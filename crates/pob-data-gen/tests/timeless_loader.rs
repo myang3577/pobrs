@@ -9,7 +9,7 @@ use pob_fixtures::write_timeless_table;
 const BUNDLE: &str = r#"{
   "minions": {}, "uniques": [], "rares": [], "item_affixes": [], "mod_scalability": {}, "config_options": [], "boss_skills": {},
   "game": "poe1", "upstream_commit": "test",
-  "crucible": {"mods": [], "caster_uniques": [], "minion_uniques": []}, "bases": [], "gems": [], "skills": [],
+  "crucible": {"mods": [], "caster_uniques": [], "minion_uniques": []}, "unique_valid_bases": {}, "bases": [], "gems": [], "skills": [],
   "legion": {
     "abyss_notable_names": {},
     "nodes": [{"id": "karui_keystone_1", "name": "Strength of Blood", "stat_lines": ["a"],

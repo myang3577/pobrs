@@ -215,9 +215,22 @@ fn apply_capability_flag(item: &mut super::types::ParsedItem, lower: &str) {
         _ if lower.contains("if the eater of worlds is dominant") => {
             item.can_have_eldritch_influence = true;
         }
-        _ => {}
+        "cannot roll caster modifiers" => item.cannot_roll_tags.push("caster".to_owned()),
+        "cannot roll attack modifiers" => item.cannot_roll_tags.push("attack".to_owned()),
+        _ => {
+            if let Some(damage) = lower
+                .strip_prefix("cannot roll modifiers of non-")
+                .and_then(|rest| rest.strip_suffix(" damage types"))
+                .filter(|damage| DAMAGE_TYPES.contains(damage))
+            {
+                item.only_damage_types.push(damage.to_owned());
+            }
+        }
     }
 }
+
+/// The damage types of `Cannot roll Modifiers of Non-<type> Damage Types`.
+const DAMAGE_TYPES: [&str; 5] = ["fire", "cold", "lightning", "chaos", "physical"];
 
 /// `+N prefix modifiers allowed` minus `-N prefix modifiers allowed`.
 fn limit_delta(lower: &str, kind: &str) -> i32 {

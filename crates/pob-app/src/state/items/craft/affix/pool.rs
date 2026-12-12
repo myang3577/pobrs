@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, HashSet};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, GameDataBundle, ItemAffixDef};
+use pob_poe1::item::ParsedItem;
 use pob_poe2::calc::rune_influences;
 use pob_poe2::item::parse_item;
 use serde::{Deserialize, Serialize};
@@ -15,6 +16,7 @@ use crate::state::items::craft::ItemCraftState;
 use crate::state::items::craft::identity::resolve_item_base;
 use crate::state::items::craft::source::{allows_base, is_pool, item_sources};
 use crate::state::items::craft::text::CraftText;
+use crate::state::items::craft::unique_rules::ModRules;
 use crate::{AppError, AppState};
 
 /// Default maximum number of affix groups returned by [`AppState::available_item_affixes`].
@@ -103,6 +105,8 @@ pub(in crate::state::items::craft) struct EffectiveItemTags {
     pub(in crate::state::items::craft) all: HashSet<String>,
     /// Subset of `all` contributed by active item influences.
     pub(in crate::state::items::craft) influence: HashSet<String>,
+    /// The modifier tags that the lines of the item allow.
+    rules: ModRules,
 }
 
 impl EffectiveItemTags {
@@ -112,6 +116,7 @@ impl EffectiveItemTags {
             game,
             all,
             influence: HashSet::new(),
+            rules: ModRules::default(),
         }
     }
 }
@@ -216,6 +221,7 @@ pub(in crate::state::items::craft) fn effective_item_tags(
         return tags;
     }
     insert_influence_tags(base, &craft.influences, &mut tags);
+    tags.rules = ModRules::of_poe1(&ParsedItem::parse(raw_text), data);
     if base.sub_type.as_deref() == Some("Cluster")
         && let Some(skill_tag) = cluster_skill_tag(raw_text, &base.name, data)
     {
@@ -234,12 +240,16 @@ fn is_elevated_affix(affix: &ItemAffixDef) -> bool {
 /// the base weight (0 prevents rolling; Maven `Elevated` affixes matched by an active influence
 /// tag receive weight 1000), and the first matching key in `weight_multiplier_keys` scales it by
 /// `multiplier / 100`. Modifiers with `allowed_types` match by the base. Modifiers without both fit
-/// each item of their source.
+/// each item of their source. A tag that a `Cannot roll …` line of the item names excludes the
+/// modifier first.
 pub(in crate::state::items::craft) fn affix_spawn_weight(
     affix: &ItemAffixDef,
     base: Option<&BaseItemDef>,
     tags: &EffectiveItemTags,
 ) -> Option<u32> {
+    if !tags.rules.allows(&affix.mod_tags) {
+        return None;
+    }
     if !affix.allowed_types.is_empty() {
         return allows_base(tags.game, affix, base?).then_some(1);
     }

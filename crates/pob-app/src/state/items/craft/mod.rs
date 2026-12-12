@@ -14,6 +14,7 @@ mod special;
 #[cfg(test)]
 mod tests;
 mod text;
+mod unique_rules;
 
 pub use affix::pool::{
     AffixGroupOption, AffixQuery, AffixTierOption, DEFAULT_AFFIX_GROUP_LIMIT, ItemAffixPool,

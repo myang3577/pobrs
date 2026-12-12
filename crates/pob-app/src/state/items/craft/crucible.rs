@@ -10,6 +10,7 @@ use serde::Serialize;
 use super::super::controls::poe1_parse_options;
 use super::super::reader::ItemReader;
 use super::text::CraftText;
+use super::unique_rules::ModRules;
 use super::{find_item_ref, invalid};
 use crate::{AppError, AppState};
 
@@ -37,7 +38,7 @@ pub struct CrucibleNode {
 
 fn has_weight(
     modifier: &CrucibleMod,
-    base: &BaseItemDef,
+    base_tags: &[String],
     extra: &[&str],
     exclude: Option<&str>,
 ) -> bool {
@@ -45,42 +46,72 @@ fn has_weight(
         .weights
         .iter()
         .find(|(tag, _)| {
-            exclude != Some(tag) && (extra.contains(&tag.as_str()) || base.tags.contains(tag))
+            exclude != Some(tag) && (extra.contains(&tag.as_str()) || base_tags.contains(tag))
         })
         .is_some_and(|(_, weight)| *weight > 0)
 }
 
+/// Spawn tags that the title of a unique item adds (`casterTagCrucibleUniques` and
+/// `minionTagCrucibleUniques` of upstream).
+fn title_tags(item: &ParsedItem, catalog: &CrucibleCatalog) -> Vec<&'static str> {
+    let Some(title) = &item.title else {
+        return Vec::new();
+    };
+    [
+        (&catalog.caster_uniques, "caster_unique_weapon"),
+        (&catalog.minion_uniques, "minion_unique_weapon"),
+    ]
+    .into_iter()
+    .filter(|(titles, _)| titles.contains(title))
+    .map(|(_, tag)| tag)
+    .collect()
+}
+
 fn eligible_mods<'a>(
     item: &ParsedItem,
-    base: &BaseItemDef,
+    base: &'a BaseItemDef,
+    data: &'a GameDataBundle,
     catalog: &'a CrucibleCatalog,
 ) -> impl Iterator<Item = &'a CrucibleMod> {
-    let mut extra = Vec::new();
-    if let Some(title) = &item.title {
-        if catalog.caster_uniques.contains(title) {
-            extra.push("caster_unique_weapon");
-        }
-        if catalog.minion_uniques.contains(title) {
-            extra.push("minion_unique_weapon");
-        }
-    }
+    let rules = ModRules::of_poe1(item, data);
+    let extra = title_tags(item, catalog);
+    let (only_support, shield, two_handed_sword) = (
+        item.can_have_only_support_skills_crucible_tree,
+        item.can_have_shield_crucible_tree,
+        item.can_have_two_handed_sword_crucible_tree,
+    );
     catalog.mods.iter().filter(move |modifier| {
-        if item.can_have_only_support_skills_crucible_tree {
+        // Upstream checks the tags of the item's lines before the weights, except for the
+        // support tree, which reads one weight.
+        let allowed = rules.allows(&modifier.tags);
+        if let Some(bases) = rules.valid_bases() {
+            allowed
+                && bases
+                    .iter()
+                    .any(|tags| has_weight(modifier, tags, &extra, None))
+        } else if only_support {
             modifier
                 .weights
                 .iter()
                 .any(|(tag, weight)| tag == "crucible_unique_staff" && *weight > 0)
-        } else if item.can_have_shield_crucible_tree {
-            has_weight(modifier, base, &["crucible_unique_helmet", "shield"], None)
-        } else if item.can_have_two_handed_sword_crucible_tree {
-            has_weight(
-                modifier,
-                base,
-                &["two_hand_weapon"],
-                Some("one_hand_weapon"),
-            )
+        } else if shield {
+            allowed
+                && has_weight(
+                    modifier,
+                    &base.tags,
+                    &["crucible_unique_helmet", "shield"],
+                    None,
+                )
+        } else if two_handed_sword {
+            allowed
+                && has_weight(
+                    modifier,
+                    &base.tags,
+                    &["two_hand_weapon"],
+                    Some("one_hand_weapon"),
+                )
         } else {
-            has_weight(modifier, base, &extra, None)
+            allowed && has_weight(modifier, &base.tags, &extra, None)
         }
     })
 }
@@ -114,7 +145,7 @@ fn nodes_for(
 ) -> Option<[CrucibleNode; NODE_COUNT]> {
     let base = eligible_base(item, data)?;
     let mut nodes: [CrucibleNode; NODE_COUNT] = std::array::from_fn(|_| CrucibleNode::default());
-    for modifier in eligible_mods(item, base, data.crucible.as_ref()?) {
+    for modifier in eligible_mods(item, base, data, data.crucible.as_ref()?) {
         let lines: Vec<_> = modifier
             .lines
             .iter()
@@ -176,7 +207,7 @@ pub(super) fn set_nodes(
         if id.is_empty() {
             continue;
         }
-        let modifier = eligible_mods(&item, base, catalog)
+        let modifier = eligible_mods(&item, base, data, catalog)
             .find(|modifier| &modifier.id == id && modifier.locations.contains(&(index + 1)))
             .ok_or_else(|| {
                 invalid(format!(
