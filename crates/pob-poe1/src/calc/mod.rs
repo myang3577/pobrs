@@ -155,7 +155,7 @@ pub fn calculate_request(
     };
     defence::calculate(&mut env, &mut output);
     let mut queries = ModQueries::new(request);
-    offence::calculate(&env, &mut output, &mut queries);
+    offence::calculate(&mut env, &mut output, &mut queries);
     if env.db.flag(&["AdditionalRingSlot"], &EvalConfig::default()) {
         output.set_flag("AdditionalRingSlot", true);
     }

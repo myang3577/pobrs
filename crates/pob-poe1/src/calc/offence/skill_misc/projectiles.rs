@@ -99,12 +99,18 @@ fn calc_split(
     cfg: &EvalConfig,
     out: &mut Poe1CalcOutput,
 ) {
+    let base = db.sum(ModType::Base, &["SplitCount"], cfg)
+        + env.enemy_db.sum(ModType::Base, &["SelfSplitCount"], cfg);
     if db.flag(&["CannotSplit"], cfg) || skill.has_type("ProjectileNumber") {
+        // Upstream writes it with the breakdown of the main output (`CalcOffence.lua:1108`).
+        if base > 0.0 {
+            out.text
+                .insert("SplitCountString".to_owned(), "Cannot split".to_owned());
+        }
         return;
     }
     let split = [
-        db.sum(ModType::Base, &["SplitCount"], cfg),
-        env.enemy_db.sum(ModType::Base, &["SelfSplitCount"], cfg),
+        base,
         if db.flag(&["AdditionalProjectilesAddSplitsInstead"], cfg) {
             proj_delta(db, cfg)
         } else {

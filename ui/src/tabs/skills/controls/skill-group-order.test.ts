@@ -16,7 +16,7 @@ import { createMockClient } from "../../../backend/mock-backend";
 async function threeGroups(): Promise<IpcClient> {
   const client = createMockClient();
   await client.loadGameData("poe1", "/data");
-  await client.importBuild(POE1_XML);
+  await client.importBuild(POE1_XML, "new");
   await client.addSkillGroup("B", null);
   await client.addSkillGroup("C", null);
   await client.setMainSocketGroup(2);

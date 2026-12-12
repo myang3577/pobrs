@@ -412,7 +412,9 @@ pub(super) fn finish(
     let show_avg = show_average(skill, db, cfg, out);
     let uses = quantity_multiplier(db, cfg, out) * if show_avg { dps_multiplier } else { speed };
     let impale_dps = ailments.impale_hit * uses;
-    if ailments.impale_hit > 0.0 {
+    // The impale calculation sets the modifier (`skillFlags.impale`, `CalcOffence.lua:6210`).
+    let impales = out.stats.contains_key("ImpaleModifier");
+    if impales {
         out.set("ImpaleDPS", impale_dps);
         if out.breakdown().is_some() {
             impale_dps_breakdown((skill, db, cfg), &ailments, (show_avg, impale_dps), out);
@@ -429,7 +431,7 @@ pub(super) fn finish(
         ailments.bleed_dps,
         ailments.total_poison_dps,
         ailments.ignite_dps,
-        impale_dps,
+        impales.then_some(impale_dps),
         total_dot,
         speed,
         show_avg,

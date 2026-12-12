@@ -57,7 +57,7 @@ pub(in crate::calc::offence) fn finalize_combined_dps(
     bleed_dps: f64,
     total_poison_dps: f64,
     ignite_dps: f64,
-    impale_dps: f64,
+    impale: Option<f64>,
     total_dot: f64,
     hit_speed: f64,
     show_avg: bool,
@@ -74,8 +74,9 @@ pub(in crate::calc::offence) fn finalize_combined_dps(
         total_dps
     };
     // The average damage of a skill does not include damage over time.
+    let impale_dps = impale.unwrap_or(0.0);
     let plain_dps = base_dps + impale_dps + if show_avg { 0.0 } else { total_dot_dps };
-    if impale_dps > 0.0 {
+    if impale.is_some() {
         out.set("WithImpaleDPS", base_dps + impale_dps);
     }
     let poison_avg = out.stat("TotalPoisonAverageDamage");

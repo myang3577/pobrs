@@ -1,5 +1,7 @@
 // Structural build comparison payloads and the loadout selection of `switch_loadout`.
 
+import type { StatNumber } from "./index";
+
 /** How an entry differs between the base and the target. */
 type DiffKind = "added" | "changed" | "removed";
 
@@ -137,18 +139,62 @@ interface NamedLoadout {
   readonly config_set: number;
 }
 
+/** The item of a comparison: an item of the build, or the text of another item. */
+type ComparedItem = { readonly id: number } | { readonly text: string };
+
+/** Stat changes of one change of an item. */
+interface ItemComparison {
+  readonly change: "activate" | "deactivate" | "equip" | "remove";
+  /** Name of the equipment slot or jewel socket. */
+  readonly slot: string;
+  /** Name of the item that leaves the slot. */
+  readonly replaced: string | null;
+  readonly deltas: readonly StatDelta[];
+}
+
+/** Stat delta for one headline stat when previewing a passive node toggle. */
+interface StatDelta {
+  readonly stat: string;
+  readonly before: StatNumber;
+  readonly after: StatNumber;
+  readonly delta: StatNumber;
+  /** The change as text, for example `+33 Total Life (+0.8%)`. */
+  readonly line: string;
+  /** Whether the change is an improvement. */
+  readonly improved: boolean;
+}
+
+/** Non-mutating stat preview for toggling one passive node. */
+interface NodeDiffPreview {
+  readonly node_id: number;
+  readonly allocated: boolean;
+  readonly deltas: readonly StatDelta[];
+  readonly removed_nodes: readonly number[];
+}
+
+/** Non-mutating stat preview for equipping an item into a slot. */
+interface ItemDiffPreview {
+  readonly slot: string;
+  readonly deltas: readonly StatDelta[];
+}
+
 export type {
   BuildDiff,
   BuildStatDelta,
+  ComparedItem,
   ConfigInputDiff,
   DiffKind,
   GemDiff,
+  ItemComparison,
+  ItemDiffPreview,
   ItemDiffSummary,
   ItemSlotDiff,
   LoadoutSelection,
   MasteryChange,
   NamedLoadout,
+  NodeDiffPreview,
   SkillGroupDiff,
+  StatDelta,
   TreeSpecDiff,
   WeaponSetDiff,
 };

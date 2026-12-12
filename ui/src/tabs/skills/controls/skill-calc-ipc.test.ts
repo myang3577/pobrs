@@ -141,7 +141,7 @@ describe("skill and gem calc IPC validators and mock backend", () => {
 
   it("round-trips gem and group calc edits with undo/redo in the mock backend", async () => {
     const client = createMockClient();
-    await client.importBuild("<PathOfBuilding><Build level='1'/></PathOfBuilding>");
+    await client.importBuild("<PathOfBuilding><Build level='1'/></PathOfBuilding>", "new");
 
     const gemEdited = await client.updateGem({
       count: 4,

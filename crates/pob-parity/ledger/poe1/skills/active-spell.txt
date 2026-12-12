@@ -1,2 +1,0 @@
-# upstream error: its Full DPS uses the minion of the other skill of the gem
-poe1/skills/active/Vaal Summon Skeletons of Mages

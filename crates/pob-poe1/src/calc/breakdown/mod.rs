@@ -89,7 +89,7 @@ pub fn stat_breakdown(
     let mut breakdown = StatBreakdown::new(stat_key);
     if offence::is_offence(stat_key) {
         super::defence::calculate(&mut env, &mut out);
-        super::offence::breakdown(&env, &mut out, &mut breakdown);
+        super::offence::breakdown(&mut env, &mut out, &mut breakdown);
         offence::capture_output(&mut breakdown, &out);
     } else {
         super::defence::calculate_with(&mut env, &mut out, Some(&mut breakdown));

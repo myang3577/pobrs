@@ -165,7 +165,6 @@ pub(super) fn calculate_with(
     let groups = gems::enabled_groups(env);
     gems::minion_counts::count_summoned_minions(env, &groups, out);
     let reserved = auras::apply(env, &groups, env.constants, out);
-    super::buffs::flasks::apply_recovery(&mut env.db, &env.flask_recoveries);
     primary::slot_outputs(env, out);
     resistances::resistances(env, out, &mut capture);
     capture(DefenceStage::Pools, env);
@@ -208,6 +207,7 @@ pub(super) fn calculate_with(
     derived_keys::calculate(env, out);
     derived_keys::survival_time(env, out);
     recoup_degen::calculate(env, out);
+    derived_keys::pvp_taken(env, out);
 }
 
 /// Calculates the attributes of a minion (`CalcPerform.lua:2036`).
@@ -227,6 +227,7 @@ pub(super) fn minion_life(env: &mut Env<'_>, out: &mut Poe1CalcOutput) -> f64 {
 /// Runs the stages of a minion, whose attributes and buffs are known.
 pub(super) fn calculate_minion(env: &mut Env<'_>, with_hit_pool: bool, out: &mut Poe1CalcOutput) {
     let mut capture = |_: DefenceStage<'_>, _: &Env<'_>| {};
+    primary::slot_outputs(env, out);
     resistances::resistances(env, out, &mut capture);
     life_and_mana(env, out);
     charges::calculate(env, out, true);
@@ -249,6 +250,7 @@ pub(super) fn calculate_minion(env: &mut Env<'_>, with_hit_pool: bool, out: &mut
     derived_keys::calculate(env, out);
     derived_keys::survival_time(env, out);
     recoup_degen::calculate(env, out);
+    derived_keys::pvp_taken(env, out);
 }
 
 #[cfg(test)]

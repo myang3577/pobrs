@@ -170,8 +170,15 @@ function createTauriClient(invoke: Invoke): IpcClient {
         await invoke("get_tree_viewport_data", { game }),
         "get_tree_viewport_data",
       ),
-    importBuild: async (input: string) =>
-      parseBuildImportSummary(await invoke("import_build", { input }), "import_build"),
+    importBuild: async (input, target, importLink) =>
+      parseBuildImportSummary(
+        await invoke("import_build", {
+          importLink,
+          input,
+          target,
+        }),
+        "import_build",
+      ),
     inspectCalcs: async (target: CalcsSkillTarget, cell?: string) =>
       parseCalcsInspectView(await invoke("inspect_calcs", { cell, target }), "inspect_calcs"),
     isMock: false,

@@ -8,7 +8,8 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn game_data() -> Value {
     let level = json!({"level": 1, "level_requirement": 1, "stat_interpolation": [], "cost": {},
-        "reservation": {}, "vaal_stored_uses": null, "soul_prevention_duration": null});
+        "reservation": {}, "vaal_stored_uses": null, "soul_prevention_duration": null,
+        "pvp_damage_multiplier": null});
     let stat_set = json!({"base_flags": [], "stat_keys": [], "constant_stats": [], "stat_map": {},
         "levels": [{"level": 1, "stat_interpolation": [], "values": []}]});
     json!({
@@ -127,6 +128,7 @@ fn gem_or_skill_without_an_exported_field_does_not_load() -> TestResult {
                 "/skills/0/levels/0",
                 &[
                     "stat_interpolation",
+                    "pvp_damage_multiplier",
                     "vaal_stored_uses",
                     "soul_prevention_duration",
                 ],

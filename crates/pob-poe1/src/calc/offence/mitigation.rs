@@ -24,7 +24,17 @@ fn physical_resist(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, average: 
     if db.flag(&["IgnoreEnemyPhysicalDamageReduction"], cfg) {
         return 0.0;
     }
-    let ignore = base_sum(db, cfg, &["ChanceToIgnoreEnemyPhysicalDamageReduction"]).min(100.0);
+    let mut ignore = base_sum(db, cfg, &["ChanceToIgnoreEnemyPhysicalDamageReduction"]).min(100.0);
+    if ignore > 0.0 && ignore < 100.0 {
+        match env
+            .config
+            .text("ChanceToIgnoreEnemyPhysicalDamageReductionMode")
+        {
+            Some("MAX") => ignore = 100.0,
+            Some("MIN") => ignore = 0.0,
+            _ => {}
+        }
+    }
     if ignore >= 100.0 {
         return 0.0;
     }

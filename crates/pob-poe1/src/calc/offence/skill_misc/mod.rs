@@ -26,9 +26,11 @@ mod pacts;
 mod projectiles;
 pub(super) mod self_hit;
 pub(super) mod skill_state;
+pub(super) mod totems;
 
 pub(super) use pacts::apply_pacts;
 pub(super) use projectiles::{calc_projectiles_and_chains, is_chaining};
+pub(in crate::calc) use totems::totems_summoned;
 
 pub(super) fn enabled_skills<'a, 'e>(
     env: &'e Env<'a>,
@@ -84,30 +86,6 @@ pub(in crate::calc) fn count_brands(env: &Env<'_>) -> Option<BrandCounts> {
             active: a.active.max(b.active),
             attached: a.attached.max(b.attached),
         })
-}
-
-/// The `ActiveTotemLimit` and `TotemsSummoned` outputs, set when any active skill summons a
-/// totem (`CalcPerform.lua:1410`). The limit is the one of the main skill. `None` without a
-/// totem skill.
-pub(in crate::calc) fn totems_summoned(env: &Env<'_>) -> Option<(f64, f64)> {
-    let has_totem = enabled_skills(env).any(|(skill, _)| skill.has_flag("totem"));
-    if !has_totem {
-        return None;
-    }
-    let main = MainSkill::resolve(env)?;
-    let limit = main.mod_db(env).sum(
-        ModType::Base,
-        &["ActiveTotemLimit", "ActiveBallistaLimit"],
-        &main.config(),
-    );
-    Some((limit, configured_totems(env).unwrap_or(limit)))
-}
-
-/// The number of summoned totems that the config sets.
-pub(super) fn configured_totems(env: &Env<'_>) -> Option<f64> {
-    env.db
-        .override_val(&["TotemsSummoned"], &EvalConfig::default())?
-        .as_number()
 }
 
 /// Conditions that the main skill implies while in combat (`CalcPerform.lua:359-398`).
@@ -226,6 +204,22 @@ pub(in crate::calc::offence) fn weapon_range_for(
         None => {
             6.0 + db.sum(ModType::Base, &["UnarmedRange"], cfg)
                 + 10.0 * db.sum(ModType::Base, &["UnarmedRangeMetre"], cfg)
+        }
+    }
+}
+
+/// Every actor has the life flasks of the player (`env.itemModDB`, `CalcOffence.lua:569-570`).
+fn set_flask_scaling(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+    let items = if env.is_minion {
+        &env.player_item_multipliers
+    } else {
+        &env.db.state.multipliers
+    };
+    for key in ["LifeFlaskRecovery", "LifeFlaskCharges"] {
+        if let Some(&val) = items.get(key)
+            && val > 0.0
+        {
+            out.set(key, val);
         }
     }
 }
@@ -351,13 +345,7 @@ pub(super) fn calculate(
     corpse::calculate(env, skill, db, cfg, out);
     out.set("ReservationDpsMultiplier", 1.0);
     out.set("ReservationDPS", 0.0);
-    for key in ["LifeFlaskRecovery", "LifeFlaskCharges"] {
-        if let Some(&val) = env.db.state.multipliers.get(key)
-            && val > 0.0
-        {
-            out.set(key, val);
-        }
-    }
+    set_flask_scaling(env, out);
     if skill.is_melee() && skill.has_type("MeleeSingleTarget") {
         let mut range = 100.0_f64.min(weapon_range_for(skill, db, cfg));
         if let Some(off_skill) = skill.off_hand_pass(env) {

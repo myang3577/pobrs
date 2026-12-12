@@ -3,9 +3,10 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
+import type { HTMLAttributes, JSX } from "react";
 import { characterText, folderOf, nameOf } from "./list-rules";
 import { EntryForm } from "./EntryForm";
-import type { JSX } from "react";
+import type { ListMoves } from "./moves/use-list-moves";
 import type { ListRow } from "./list-rules";
 import { SavedBuildDeleteButtons } from "./SavedBuildDeleteButtons";
 
@@ -35,6 +36,7 @@ interface BuildRowProps {
   readonly action: RowAction | undefined;
   readonly folders: readonly string[];
   readonly handlers: RowHandlers;
+  readonly moves: Pick<ListMoves, "isCut" | "rowProps">;
 }
 
 const ACTION_LABELS: Readonly<Record<"copy" | "rename", string>> = {
@@ -108,13 +110,22 @@ function renderLabel({ row, shownPath, active }: BuildRowProps): JSX.Element {
   );
 }
 
+/** The keys and the drag and drop of a row. A row with an open form has none, so that a drag in
+ * its text box selects text. */
+function rowProps({ row, action, moves }: BuildRowProps): HTMLAttributes<HTMLLIElement> {
+  if (action === undefined) {
+    return moves.rowProps(row);
+  }
+  return {};
+}
+
 /** One saved build or folder, with its actions. */
 function BuildRow(props: BuildRowProps): JSX.Element {
-  const { row, busy, action, handlers } = props;
+  const { row, busy, action, handlers, moves } = props;
   const name = rowName(row);
   const open = OPEN_LABELS[row.kind];
   return (
-    <li data-kind={row.kind}>
+    <li data-kind={row.kind} data-cut={moves.isCut(row)} aria-label={name} {...rowProps(props)}>
       <div className="builds-row">
         {renderLabel(props)}
         <button

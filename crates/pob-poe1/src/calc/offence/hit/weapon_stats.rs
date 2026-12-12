@@ -26,7 +26,7 @@ const COMBINED_STATS: &[&str] = &[
 ];
 
 /// Stats that an attack has for its weapons only.
-const WEAPON_STATS: [&str; 10] = [
+const WEAPON_STATS: [&str; 11] = [
     "Accuracy",
     "CritEffect",
     "DoubleDamageChance",
@@ -36,6 +36,7 @@ const WEAPON_STATS: [&str; 10] = [
     "ImpaleChanceOnCrit",
     "KnockbackChance",
     "KnockbackDistance",
+    "PvpAverageHit",
     "ScaledDamageEffect",
 ];
 
@@ -127,6 +128,13 @@ pub(in crate::calc::offence) fn record(
 fn record_weapons(weapons: &[(&str, &Poe1CalcOutput)], out: &mut Poe1CalcOutput) {
     let mut recorded = Vec::new();
     for (name, hit) in weapons {
+        for stat in ["PvpAverageDamage", "PvpTotalDPS"] {
+            recorded.extend(
+                hit.stats
+                    .get(stat)
+                    .map(|&value| (format!("{name}.{stat}"), value)),
+            );
+        }
         for stat in COMBINED_STATS {
             let value = hit.stats.get(*stat).or_else(|| out.stats.get(*stat));
             recorded.extend(value.map(|&value| (format!("{name}.{stat}"), value)));
