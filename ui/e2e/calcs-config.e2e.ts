@@ -63,6 +63,21 @@ test("opens expanded breakdowns and supports Sidebar click-to-breakdown navigati
   await expect(breakdown).toContainText("FullDPS");
 });
 
+test("shows upstream's breakdown lines and modifiers of a Calcs cell", async ({ page }) => {
+  await openBuildOnTab(page, "Calcs");
+  const life = page.getByRole("region", { name: "Life" });
+  await life.getByRole("button", { name: /^Total/u }).click();
+
+  const breakdown = page.getByRole("region", { name: "Stat Breakdown" });
+  await expect(breakdown.getByRole("heading", { name: "Total" })).toBeVisible();
+  await expect(breakdown.getByText("(base)")).toBeVisible();
+  await expect(breakdown.getByText("(increased/reduced)")).toBeVisible();
+  await expect(breakdown.getByRole("heading", { name: "Modifiers" })).toBeVisible();
+
+  await breakdown.getByRole("button", { name: "Close stat breakdown" }).click();
+  await expect(breakdown).toBeHidden();
+});
+
 test("collapses sections and selects the calculation mode", async ({ page }) => {
   await openBuildOnTab(page, "Calcs");
   const section = page.getByRole("region", { name: "Skill Hit Damage" });
