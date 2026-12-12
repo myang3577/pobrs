@@ -25,6 +25,24 @@ pub(super) fn minion_modifiers(
     listed_mods(&view, cfg, Some(minion_id))
 }
 
+/// Copies of the `EnemyModifier` modifiers of the player, which a hostile minion gets
+/// (`CalcPerform.lua:2019-2027`).
+pub(super) fn enemy_modifiers(env: &Env<'_>) -> Vec<Mod> {
+    let cfg = EvalConfig::default();
+    env.db
+        .tabulate(Some(ModType::List), &["EnemyModifier"], &cfg)
+        .into_iter()
+        .filter_map(|entry| {
+            let (mut m, _, _) = decode_aura_entry(&entry.value)?;
+            m.source = m
+                .source
+                .filter(|source| !source.is_empty())
+                .or(entry.source_mod.source);
+            Some(m)
+        })
+        .collect()
+}
+
 /// Modifiers of the `MinionModifier` lists in `db` for the minion `minion_id`, or for every minion.
 pub(super) fn listed_mods(
     db: &dyn ModStore,

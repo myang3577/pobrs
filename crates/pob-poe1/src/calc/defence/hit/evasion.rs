@@ -31,15 +31,10 @@ fn rated_chances(
     mut detail: Option<&mut StatBreakdown>,
 ) -> ((f64, f64, f64), (f64, f64, f64)) {
     let cfg = cfg();
-    let accuracy = env
-        .constants
-        .monster_tables
-        .accuracy
-        .at_level(env.enemy_level);
     let flat = env.db.sum(ModType::Base, &["EvadeChance"], &cfg);
     let max = env.constants.misc.evade_chance_cap;
     let acc = round(
-        (accuracy + env.enemy_db.sum(ModType::Base, &["Accuracy"], &cfg))
+        env.enemy_db.sum(ModType::Base, &["Accuracy"], &cfg)
             * modifier(&env.enemy_db, &cfg, &["Accuracy"]),
     );
     let enemy_hit = modifier(&env.enemy_db, &cfg, &["HitChance"]);
