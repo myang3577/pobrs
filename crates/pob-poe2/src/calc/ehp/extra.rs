@@ -159,35 +159,6 @@ fn flasks_charms_and_loot(env: &Env, out: &mut CalcOutput) {
     );
 }
 
-/// Chill stacks on the enemy, up to `ChillStacksMax` (`CalcPerform.lua:3282`).
-fn chill_stacks(env: &Env, cfg: &EvalConfig) -> f64 {
-    let max_stacks = match env.db.override_val(&["ChillStacksMax"], cfg) {
-        Some(ModValue::Number(n)) => n,
-        _ => sum(env, "ChillStacksMax"),
-    };
-    let stacks = env.enemy_db.get_multiplier("ChillStacks", cfg);
-    stacks.min(max_stacks)
-}
-
-/// Current chill magnitude on the enemy (`CalcPerform.lua:3279`).
-fn current_chill(env: &Env, max_chill: f64) -> f64 {
-    let c = cfg();
-    let chill_val = env.enemy_db.sum(ModType::Base, &["ChillVal"], &c);
-    let chill_effect = env
-        .enemy_db
-        .sum(ModType::Base, &["Multiplier:ChillEffect"], &c);
-    let chilled = env.enemy_db.get_condition("Chilled", &c);
-    if !(chilled || chill_val > 0.0 || chill_effect > 0.0) {
-        return 0.0;
-    }
-    let current = chill_val.max(chill_effect).min(max_chill).max(0.0).floor();
-    if flag(env, "ChillCanStack") {
-        current * chill_stacks(env, &c)
-    } else {
-        current
-    }
-}
-
 fn reqs_warcry_and_ailment_state(env: &Env, out: &mut CalcOutput) {
     let c = cfg();
     out.set("WarcryPower", super::super::defence::warcry_power(env));
@@ -202,24 +173,8 @@ fn reqs_warcry_and_ailment_state(env: &Env, out: &mut CalcOutput) {
     };
     out.set("MaximumChill", max_chill);
     out.set("MaximumShock", max_shock);
-    out.set("CurrentChill", current_chill(env, max_chill));
-    let sum_enemy = |env: &Env, name: &str| env.enemy_db.sum(ModType::Base, &[name], &c);
-    let shock_val = sum_enemy(env, "ShockVal");
-    let shock_taken: f64 = env
-        .enemy_db
-        .tabulate(Some(ModType::Inc), &["DamageTaken"], &c)
-        .iter()
-        .filter(|entry| entry.source_mod.source.as_deref() == Some("Shock"))
-        .filter_map(|entry| entry.value.as_number())
-        .sum();
-    let shocked = env.enemy_db.get_condition("Shocked", &c);
-    let current_shock = if flag(env, "ShockCanStack") && shocked {
-        shock_taken
-    } else {
-        let effect = sum_enemy(env, "Multiplier:ShockEffect");
-        shock_val.max(shock_taken).max(effect).min(max_shock)
-    };
-    out.set("CurrentShock", current_shock.max(0.0).floor());
+    out.set("CurrentChill", env.current_ailments.chill);
+    out.set("CurrentShock", env.current_ailments.shock);
     if flag(env, "ShockCanStack") {
         out.set("ShockStackCount", shock_stack_count(env, &cfg()));
     }

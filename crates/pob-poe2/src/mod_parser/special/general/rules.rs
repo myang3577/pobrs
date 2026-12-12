@@ -15,9 +15,9 @@ use crate::mod_parser::tags::{
 special_lines! {
     pub(in crate::mod_parser) static RULES |c| {
         "(%d+)%% of physical damage from hits taken as damage of a random element" => [
-            base("PhysicalDamageFromHitsTakenAsFire", c.num(1) / 3.0),
-            base("PhysicalDamageFromHitsTakenAsCold", c.num(1) / 3.0),
-            base("PhysicalDamageFromHitsTakenAsLightning", c.num(1) / 3.0),
+            base("PhysicalDamageFromHitsTakenAsFire", cached_value(c.num(1) / 3.0)),
+            base("PhysicalDamageFromHitsTakenAsCold", cached_value(c.num(1) / 3.0)),
+            base("PhysicalDamageFromHitsTakenAsLightning", cached_value(c.num(1) / 3.0)),
         ],
         "equipment and skill gems have (%d+)%% reduced attribute requirements" => [
             inc("GlobalAttributeRequirements", -c.num(1)),
@@ -334,4 +334,11 @@ special_lines! {
                 .with_tag(skill_type("Attack")),
         ],
     }
+}
+
+/// `value` as upstream's mod cache (`Data/ModCache.lua`) keeps it: Lua writes a number with 14
+/// significant digits (`%.14g`). A third of 5% is `1.6666666666667`, so the three shares do not
+/// add up to 5% exactly.
+fn cached_value(value: f64) -> f64 {
+    format!("{value:.13e}").parse().unwrap_or(value)
 }

@@ -7,7 +7,7 @@ mod pvp;
 
 use pob_core::mod_db::{ModQuery, ModType};
 use pob_core::{CalcLists, CalcMode, CalcPurpose, CalcRequest};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::common::{calcs_output, calculate_request, fire_spell, gem_slot, global_mod_skill};
 use crate::skills::minions::summoned::minion_data;
@@ -200,5 +200,75 @@ fn the_hit_chance_of_a_minion_is_at_the_enemy_distance_of_the_player() -> Result
             "     9m: 100%",
         ]
     );
+    Ok(())
+}
+
+/// The list `list` of the Calcs tab in the mode `mode`, of a build with the skills of `data` in the
+/// groups `groups`.
+fn effect_list(data: &Value, groups: &str, mode: CalcMode, list: &str) -> Result<String, String> {
+    let request = CalcRequest {
+        mode,
+        lists: CalcLists {
+            effects: true,
+            ..CalcLists::default()
+        },
+        ..CalcRequest::default()
+    };
+    let out = calculate_request(data, groups, "", &request)?.output;
+    Ok(out.strings.get(list).cloned().unwrap_or_default())
+}
+
+#[test]
+fn only_effective_dps_includes_the_curses_of_the_player() -> Result<(), String> {
+    let curse = |id: &str, types: &[&str], name: &str| {
+        global_mod_skill(
+            id,
+            types,
+            ("hex_taken", 1.0),
+            ("DamageTaken", "INC", Some(10.0)),
+            ("Curse", name),
+        )
+    };
+    let hex = curse("HexA", &["Spell", "AppliesCurse"], "Hex A");
+    let mark = curse("MarkA", &["Spell", "Mark"], "Mark A");
+    let data = json!({ "skills": [fire_spell("Bolt", 1.0, 1.0), hex, mark] });
+    let groups = ["Bolt", "HexA", "MarkA"]
+        .map(|id| gem_slot(id, true))
+        .concat();
+    // Upstream applies a curse in the effective mode only, and a mark in each mode
+    // (`CalcPerform.lua:2558`).
+    for (mode, expected) in [
+        (CalcMode::Effective, "Hex A, Mark A"),
+        (CalcMode::Combat, "Mark A"),
+        (CalcMode::Buffed, "Mark A"),
+    ] {
+        let curses = effect_list(&data, &groups, mode, "CurseList")?;
+        assert_eq!(curses, expected, "{mode:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_warcry_is_a_buff_of_the_player() -> Result<(), String> {
+    // `warcry_count_power_from_enemies` gives the `Warcry` effect `UsesWarcryPower`.
+    let cry = global_mod_skill(
+        "CryA",
+        &["Warcry"],
+        ("warcry_count_power_from_enemies", 1.0),
+        ("UsesWarcryPower", "FLAG", None),
+        ("Warcry", "Test Cry"),
+    );
+    let data = json!({ "skills": [fire_spell("Bolt", 1.0, 1.0), cry] });
+    let groups = ["Bolt", "CryA"].map(|id| gem_slot(id, true)).concat();
+    // Upstream merges the warcry into the buffs in the modes with buffs
+    // (`CalcPerform.lua:2261-2310`).
+    for (mode, expected) in [
+        (CalcMode::Effective, "Test Cry"),
+        (CalcMode::Buffed, "Test Cry"),
+        (CalcMode::Unbuffed, ""),
+    ] {
+        let buffs = effect_list(&data, &groups, mode, "BuffList")?;
+        assert_eq!(buffs, expected, "{mode:?}");
+    }
     Ok(())
 }
