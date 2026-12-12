@@ -146,7 +146,7 @@ pub(in crate::calc::offence) fn calc_bleed(
         (hit.multi, crit.multi),
         chances.bleed_hit,
         chances.bleed_crit,
-        cc,
+        state.skill_crit_chance / 100.0,
         ailment_crit / 100.0,
     );
     out.set("BleedDotMulti", dot_multi);

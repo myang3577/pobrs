@@ -53,6 +53,8 @@ pub(super) struct HitState<'a> {
     pub(super) ailment_effect: f64,
     pub(super) hit_chance: f64,
     pub(super) crit_chance: f64,
+    /// Crit chance of the skill, of both hands together (`globalOutput.CritChance`).
+    pub(super) skill_crit_chance: f64,
     /// Number of copies of the skill that hit at the same time.
     pub(super) quantity: f64,
     /// The skill triggers when the player dies.
@@ -133,7 +135,8 @@ pub(super) fn weight_ailment(
 }
 
 /// Weights the non-crit and crit `DoT` multipliers of bleeding or ignite with the chances of the
-/// ailment on hit and on crit (`CalcOffence.lua:4653-4659,5346-5352`).
+/// ailment on hit and on crit. `crit_chance` is the one of the skill, and `ailment_crit` the one
+/// of the ailment (`CalcOffence.lua:4653-4659,5346-5352`).
 pub(super) fn weighted_dot_multi(
     (hit_multi, crit_multi): (f64, f64),
     on_hit: f64,
@@ -221,12 +224,12 @@ pub(super) fn conversion(main: &Hand<'_, '_>) -> ConversionTable {
     ConversionTable::build(main.db, &cfg)
 }
 
-/// Runs the ailment pass of one hand. `hits` is the number of hits per second of the skill,
-/// which both hands share.
+/// Runs the ailment pass of one hand. `hits` is the number of hits per second of the skill, and
+/// `skill_crit_chance` its crit chance, which both hands share.
 pub(super) fn run_hand(
     env: &Env<'_>,
     hand: &mut Hand<'_, '_>,
-    (hits, table): (f64, &ConversionTable),
+    (hits, skill_crit_chance, table): (f64, f64, &ConversionTable),
     out: &mut Poe1CalcOutput,
     breakdown: Option<&mut StatBreakdown>,
 ) -> HandAilments {
@@ -245,6 +248,7 @@ pub(super) fn run_hand(
             * timing::warcry::ailment_multiplier(db, out),
         hit_chance: out.stat("HitChance"),
         crit_chance,
+        skill_crit_chance,
         quantity: quantity_multiplier(db, cfg, out),
         on_death: skill_data_flag(db, cfg, "triggeredOnDeath"),
         ignite_cooldown: ignite_cooldown(skill, db, cfg, out),

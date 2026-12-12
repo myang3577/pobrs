@@ -227,7 +227,7 @@ pub(in crate::calc::offence) fn calc_ignite(
             (hit_multi, crit_multi),
             chances.ignite_hit,
             chances.ignite_crit,
-            cc,
+            state.skill_crit_chance / 100.0,
             ailment_crit / 100.0,
         ),
     );
