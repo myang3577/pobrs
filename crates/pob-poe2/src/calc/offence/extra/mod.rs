@@ -7,13 +7,13 @@ mod area;
 mod buildup;
 pub(in crate::calc) use buildup::PoiseDamage;
 mod conversions;
+mod hit_effects;
 mod hit_time;
 mod minion;
 mod projectiles;
 mod skill_dot;
 mod skill_functions;
 mod skill_types;
-mod spell_hit;
 mod warcry;
 mod weapon;
 
@@ -43,6 +43,7 @@ pub(in crate::calc) use weapon::{disable_setup, skill_disabled, weapon_disabled}
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 
+use super::hit;
 use super::{CombinedHandStats, HandResult};
 use crate::calc::breakdown::calcs;
 use crate::calc::damage::Enemy;
@@ -60,6 +61,14 @@ pub(super) struct ExtraOffenceInput<'a> {
     pub passes: &'a [HandResult],
     pub comb: &'a CombinedHandStats,
     pub is_attack: bool,
+}
+
+/// The output table of each pass with the pass.
+fn pass_tables<'a>(
+    inp: &ExtraOffenceInput<'a>,
+) -> impl Iterator<Item = (&'static str, &'a HandResult)> {
+    let shield = inp.setup.skill_flags.contains("shieldAttack");
+    hit::hands::pass_tables(inp.is_attack, shield, inp.passes)
 }
 
 fn mod_mult_full(db: &dyn ModStore, cfg: &EvalConfig, names: &[&str]) -> f64 {
@@ -106,17 +115,27 @@ pub(super) fn record(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     projectiles::record_movement_while_using(inp, out);
     buildup::record_buildups(inp, out);
     buildup::record_freeze_duration(inp, out);
-    if inp.is_attack {
-        ailment_chances::record_weapon_source_damages(inp, out);
-    } else {
-        spell_hit::record_spell_hit_scaling(inp, out);
-        ailment_chances::record_spell_ailments(inp, out);
-        // The stun of an attack is in the output of each weapon.
-        let stun = enemy_stun(inp.env, inp.db, inp.setup, &inp.passes[0]);
-        out.set("EnemyStunThresholdMod", stun.threshold_mod);
-        out.set("EnemyStunDuration", stun.duration);
+    for (prefix, pass) in pass_tables(inp) {
+        record_pass(inp, pass, prefix, out);
+    }
+    if !inp.is_attack {
+        hit_effects::record_spell_block(inp, out);
         if let Some(b) = out.breakdown() {
+            let stun = enemy_stun(inp.env, inp.db, inp.setup, &inp.passes[0]);
             calcs::offence::stun::enemy_stun_duration(b, "EnemyStunDuration", &stun.parts);
         }
     }
+}
+
+/// Writes the outputs of the hits of one pass in the output table `prefix`: empty for a spell,
+/// or the table of a weapon (`CalcOffence.lua`, in the loops of the passes).
+fn record_pass(inp: &ExtraOffenceInput<'_>, pass: &HandResult, prefix: &str, out: &mut CalcOutput) {
+    hit_effects::record_hit_effects(inp, pass, prefix, out);
+    ailment_chances::record_pass_ailments(inp, pass, prefix, out);
+    let stun = enemy_stun(inp.env, inp.db, inp.setup, pass);
+    out.set(
+        &format!("{prefix}EnemyStunThresholdMod"),
+        stun.threshold_mod,
+    );
+    out.set(&format!("{prefix}EnemyStunDuration"), stun.duration);
 }

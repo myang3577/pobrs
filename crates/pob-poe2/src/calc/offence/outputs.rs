@@ -81,16 +81,8 @@ fn record_hand_outputs(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
         let share = comb.average_hit / explosion.monster_life * 100.0;
         o.set("AverageHitToMonsterLifePercentage", share);
     }
-    if let Some(r) = passes[0].reload {
-        o.set("FiringRate", r.firing_rate);
-        o.set("BoltCount", r.bolt_count);
-        o.set("EffectiveBoltCount", r.effective_bolt_count);
-        o.set("TotalFiringTime", r.total_firing_time);
-        o.set("ReloadRate", r.reload_rate);
-        o.set("ReloadTime", r.reload_time);
-        o.set("EffectiveReloadTime", r.effective_reload_time);
-        o.set("ChanceToNotConsumeAmmo", r.chance_no_consume);
-        o.set("ChanceToReloadInstantly", r.chance_instant);
+    if let Some(reload) = &passes[0].reload {
+        hit::hands::record_reload(o, "", reload);
     }
     o.set("AverageDamage", comb.average_damage);
     o.set("TotalDPS", comb.total_dps);
@@ -160,6 +152,7 @@ impl SkillOutputs<'_> {
             env: self.env,
             db: self.db,
             setup: self.setup,
+            skill: self.main.skill,
             constants: self.constants,
             passes: self.passes,
             comb: self.comb,

@@ -44,8 +44,8 @@ pub(super) fn record_ailment_result(
     keep_stronger(best_slot, res);
 }
 
-/// The damaging ailments that one pass inflicts. Writes the ailment chances of the hand to
-/// `hand_output`.
+/// The damaging ailments that one pass inflicts. Writes the ailment chances and damage of the hand
+/// to `hand_output`.
 pub(super) fn pass_ailments(
     ctx: &AilmentEnv<'_>,
     pass: &HandResult,
@@ -83,7 +83,18 @@ fn record_hand_ailment_chances(
 ) {
     out.set(&format!("{prefix}{name}ChanceOnHit"), on_hit);
     out.set(&format!("{prefix}{name}ChanceOnCrit"), on_crit);
-    if let Some(result) = result {
-        out.set(&format!("{prefix}{name}Chance"), result.chance);
+    let Some(result) = result else {
+        return;
+    };
+    out.set(&format!("{prefix}{name}Chance"), result.chance);
+    // The pass has the damage of the ailment when its hits deal the damage that it scales with
+    // (`CalcOffence.lua:5754-5795`).
+    if result.base_dps > 0.0 {
+        out.set(&format!("{prefix}{name}DPS"), result.dps);
+        if result.can_stack {
+            out.set(&format!("{prefix}{name}Damage"), result.damage);
+            out.set(&format!("{prefix}{name}StacksMax"), result.stacks_max);
+            out.set(&format!("{prefix}Total{name}DPS"), result.dps);
+        }
     }
 }

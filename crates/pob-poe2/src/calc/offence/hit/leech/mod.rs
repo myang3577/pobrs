@@ -9,6 +9,7 @@ use pob_core::BreakdownUnit::{Multiplier, Number, PerSecond, Percent};
 use pob_core::breakdown::StatBreakdown;
 use pob_core::mod_db::{EvalConfig, ModFlags, ModType};
 
+use super::super::HandResult;
 use super::stats::HitStatsInput;
 use crate::calc::damage::TYPES;
 use crate::calc::output::CalcOutput;
@@ -112,14 +113,25 @@ fn final_leech(
     result
 }
 
-/// Emits the hand values that upstream keeps in the output of a non-attack.
-fn record_hand(out: &mut CalcOutput, resource: &str, hand: &HandLeech, crit_chance: f64) {
-    let mut set = |name: &str, value: f64| out.set(&format!("{resource}Leech{name}"), value);
+/// Emits the leech of one resource of a pass in the output table `prefix`
+/// (`CalcOffence.lua:4635-4756`).
+fn record_hand(
+    out: &mut CalcOutput,
+    (prefix, resource): (&str, &str),
+    hand: &HandLeech,
+    crit_chance: f64,
+) {
+    let mut set =
+        |name: &str, value: f64| out.set(&format!("{prefix}{resource}Leech{name}"), value);
     for (tag, amount) in [("Hit", hand.hit), ("Crit", hand.crit)] {
         set(&format!("Amount{tag}Min"), amount.min);
         set(&format!("Amount{tag}Max"), amount.max);
         set(&format!("Amount{tag}Avg"), amount.average);
     }
+    set("InstantProportion", hand.instant_proportion);
+    set("Duration", hand.duration);
+    set("Instances", hand.instances);
+    set("AmountAvg", hand.average);
     set("ActiveInstances", hand.active.instances);
     set("CritActiveChance", hand.active.crit_chance);
     let effective = if hand.instant_proportion >= 1.0 {
@@ -133,22 +145,27 @@ fn record_hand(out: &mut CalcOutput, resource: &str, hand: &HandLeech, crit_chan
     set("BaseMax", max);
 }
 
-/// Emits the hand values of a non-attack for every resource.
+/// Emits the leech of a pass for every resource in the output table `prefix`.
 fn record_hands(
-    inp: &HitStatsInput<'_>,
+    (prefix, hand): (&str, &HandResult),
     out: &mut CalcOutput,
     leech: &[HandLeech; 3],
     percents: &TypePercents,
 ) {
-    let hand = &inp.passes[0];
     for (slot, resource) in RESOURCES.iter().enumerate() {
-        record_hand(out, resource, &leech[slot], hand.crit_chance / 100.0);
+        record_hand(
+            out,
+            (prefix, resource),
+            &leech[slot],
+            hand.crit_chance / 100.0,
+        );
         if !hand.cfg.flags.contains(ModFlags::HIT) {
             continue;
         }
         for (index, kind) in TYPES.iter().enumerate() {
             if hand.hits.can_deal[index] {
-                out.set(&format!("{resource}LeechFrom{kind}"), percents[slot][index]);
+                let key = format!("{prefix}{resource}LeechFrom{kind}");
+                out.set(&key, percents[slot][index]);
             }
         }
     }
@@ -161,8 +178,8 @@ pub(super) fn record(inp: &HitStatsInput<'_>, out: &mut CalcOutput) {
         .iter()
         .map(|hand| hand_leech(inp, hand))
         .collect();
-    if !inp.is_attack {
-        record_hands(inp, out, &hands[0].0, &hands[0].1);
+    for (table, (leech, percents)) in inp.pass_tables().zip(&hands) {
+        record_hands(table, out, leech, percents);
     }
     let hands: Vec<[HandLeech; 3]> = hands.into_iter().map(|(leech, _)| leech).collect();
     let combined = combine_resources(inp, &hands);

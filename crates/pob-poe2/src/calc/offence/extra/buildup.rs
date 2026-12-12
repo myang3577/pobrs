@@ -4,12 +4,13 @@ use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 use pob_data_gen::constants::Poe2GameConstants;
 
 use super::super::HandResult;
-use super::ExtraOffenceInput;
+use super::{ExtraOffenceInput, pass_tables};
 use crate::calc::breakdown::calcs;
 use crate::calc::damage::TYPES;
 use crate::calc::offence::ailments::{
     buildup_more_and_hit_override, can_do_ailment, mod_mult, number_override,
 };
+use crate::calc::offence::hit::hands::output_prefixes;
 use crate::calc::offence::skill_cfg::is_fake_hit;
 use crate::calc::output::CalcOutput;
 
@@ -43,7 +44,7 @@ fn poise_source_damage(
     pass: &HandResult,
     ailment: &str,
     scales_from: [bool; 5],
-    emit_min_max: bool,
+    table: Option<&str>,
     out: &mut CalcOutput,
 ) -> PoiseDamage {
     let cfg = &pass.cfg;
@@ -61,10 +62,13 @@ fn poise_source_damage(
         damage.hit.0 += ailment_hit_min * more * eff_mult;
         damage.hit.1 += ov_hit.unwrap_or(pass.hits.stored_hit_max[idx]) * more * eff_mult;
         damage.hit.2 += ailment_avg * more;
-        if emit_min_max {
-            out.set(&format!("{ailment}{kind}Min"), ailment_hit_min * more);
-            // Matches upstream `CalcOffence.lua:5087` where `Max` is assigned the average.
-            out.set(&format!("{ailment}{kind}Max"), ailment_avg * more);
+        if let Some(prefix) = table {
+            out.set(
+                &format!("{prefix}{ailment}{kind}Min"),
+                ailment_hit_min * more,
+            );
+            // Matches upstream `CalcOffence.lua:5432` where `Max` is assigned the average.
+            out.set(&format!("{prefix}{ailment}{kind}Max"), ailment_avg * more);
         }
         if !no_crit {
             let ov_crit = number_override(inp.db, &format!("{ailment}{kind}CritDamage"), cfg);
@@ -180,7 +184,8 @@ fn ailment_cfg(inp: &ExtraOffenceInput<'_>, pass: &HandResult) -> EvalConfig {
     cfg
 }
 
-/// Writes the duration multiplier of Freeze, averaged over the hands (`CalcOffence.lua:6061`).
+/// Writes the duration multiplier of Freeze of each pass, and averaged over the passes
+/// (`CalcOffence.lua:6061`).
 pub(super) fn record_freeze_duration(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     let enemy = inp.env.enemy_db.sum(
         ModType::Inc,
@@ -197,11 +202,15 @@ pub(super) fn record_freeze_duration(inp: &ExtraOffenceInput<'_>, out: &mut Calc
         "EnemyAilmentDuration",
         "EnemyElementalAilmentDuration",
     ];
-    let total: f64 = inp
-        .passes
-        .iter()
-        .map(|pass| inp.db.sum(ModType::Inc, &names, &ailment_cfg(inp, pass)))
-        .sum();
+    let mut total = 0.0;
+    for (prefix, pass) in pass_tables(inp) {
+        let inc = inp.db.sum(ModType::Inc, &names, &ailment_cfg(inp, pass));
+        out.set(
+            &format!("{prefix}FreezeDurationMod"),
+            1.0 + (inc + enemy) / 100.0,
+        );
+        total += inc;
+    }
     let hands = f64::from(u8::try_from(inp.passes.len()).unwrap_or(1));
     out.set("FreezeDurationMod", 1.0 + (total / hands + enemy) / 100.0);
 }
@@ -213,14 +222,16 @@ pub(super) fn record_buildups(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput)
         .poise_threshold
         .at_level(inp.env.enemy_level);
 
+    let shield = inp.setup.skill_flags.contains("shieldAttack");
+    let prefixes = output_prefixes(inp.is_attack, shield);
     for (pass_idx, pass) in inp.passes.iter().enumerate() {
         let cfg = &pass.cfg;
         let is_hit = cfg.flags.contains(ModFlags::HIT);
-        let emit_min_max = !inp.is_attack && pass_idx == 0;
+        let table = (inp.is_attack || pass_idx == 0).then(|| prefixes[pass_idx]);
         let buildup_cfg = ailment_cfg(inp, pass);
 
         for (ailment, scales_from, scale) in POISE_SCALES {
-            let poise_avg = poise_source_damage(inp, pass, ailment, scales_from, emit_min_max, out);
+            let poise_avg = poise_source_damage(inp, pass, ailment, scales_from, table, out);
             let enemy_poise = enemy_poise_threshold(inp, ailment, table_base);
             let (inc, more) = buildup_modifiers(inp, &buildup_cfg, ailment);
             let scale = scale(&inp.env.game_constants);
