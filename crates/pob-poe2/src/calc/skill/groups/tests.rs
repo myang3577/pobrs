@@ -8,7 +8,7 @@ use super::{ItemGroups, with_item_groups, with_usable_item_levels};
 use crate::calc::setup::Env;
 
 pub(super) fn item_groups(doc: &BuildDocument, data: &GameDataBundle) -> Option<ItemGroups> {
-    with_item_groups(doc, doc, data, |_| false)
+    with_item_groups(doc, data, |_| false)
 }
 
 const BUILD: &str = r#"<PathOfBuilding2><Build level="80" mainSocketGroup="2"/><Skills activeSkillSet="1">

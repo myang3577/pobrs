@@ -27,14 +27,11 @@ pub(in crate::calc) fn with_calculated_groups(
 ) -> Option<BuildDocument> {
     let clamped = with_main_group_in_list(doc);
     let doc = clamped.as_ref().unwrap_or(doc);
-    let start = doc;
     let (_, env) = weapon_sets::resolve(doc, *game, CalcMode::Effective);
     let with_tree = with_tree_groups(doc, &env, game.tree, game.data);
     let doc = with_tree.as_ref().unwrap_or(doc);
     let has_flag = |name: &str| passives_have_flag(doc, *game, name);
-    // Upstream adds the groups of the tree and of the items in one pass, and calculates again
-    // when the main group of the build changes in that pass (`CalcSetup.lua:2155-2167`).
-    let with_items = with_item_groups(doc, start, game.data, has_flag).map(|granted| granted.doc);
+    let with_items = with_item_groups(doc, game.data, has_flag).map(|granted| granted.doc);
     with_items.or(with_tree).or(clamped)
 }
 

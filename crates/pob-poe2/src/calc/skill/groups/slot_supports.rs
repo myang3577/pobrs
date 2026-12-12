@@ -90,7 +90,6 @@ mod tests {
     use pob_data_gen::game_data::GameDataBundle;
 
     use crate::calc::skill::groups::tests::{item_groups, multi_skill_data, parse};
-    use crate::calc::skill::groups::with_item_groups;
 
     const BUILD: &str = r#"<PathOfBuilding2><Build level="80"/><Skills activeSkillSet="1">
       <SkillSet id="1">
@@ -150,67 +149,37 @@ mod tests {
         Ok((data, doc))
     }
 
-    #[test]
-    fn a_plain_group_in_the_slot_keeps_only_its_own_supports() -> Result<(), String> {
-        let (data, doc) = sigil_in_the_slot()?;
-        let granted = item_groups(&doc, &data).ok_or("no change")?;
-        let gems = &granted.doc.skill_sets[0].groups[0].gems;
-        let ids: Vec<_> = gems.iter().map(|gem| gem.skill_id.as_deref()).collect();
-        assert_eq!(ids, [Some("SigilOfPowerPlayer"), Some("LegacyExtra")]);
-        Ok(())
-    }
-
+    /// The main group follows the merge, or keeps its number when its group goes.
     #[test]
     fn a_new_calculation_replaces_a_plain_group_in_the_slot() -> Result<(), String> {
-        let (data, mut doc) = sigil_in_the_slot()?;
-        // The item group merges into the sigil group, so main group 3 becomes group 2. Upstream
-        // calculates again, and the sigil group, whose slot it cleared, is replaced by a new group
-        // with only the sigil (`CalcSetup.lua:2155-2167`).
-        doc.meta.main_socket_group = 3;
-        let granted = item_groups(&doc, &data).ok_or("no change")?;
-        let groups = &granted.doc.skill_sets[0].groups;
-        let ids: Vec<_> = groups
-            .iter()
-            .map(|group| {
-                group
-                    .gems
-                    .iter()
-                    .map(|gem| gem.skill_id.as_deref())
-                    .collect::<Vec<_>>()
-            })
-            .collect();
-        assert_eq!(
-            ids,
-            [
-                vec![Some("GrantedExtra")],
-                vec![Some("GrantedExtra")],
-                vec![Some("SigilOfPowerPlayer")]
-            ]
-        );
-        assert_eq!(granted.doc.meta.main_socket_group, 1);
-        Ok(())
-    }
-
-    #[test]
-    fn a_main_group_that_the_tree_moves_also_replaces_a_plain_group_in_the_slot()
-    -> Result<(), String> {
-        let (data, mut doc) = sigil_in_the_slot()?;
-        doc.meta.main_socket_group = 1;
-        // The items alone keep main group 1. The tree groups of the same pass moved it from 2,
-        // so upstream calculates again (`CalcSetup.lua:2155-2167`).
-        let mut start = doc.clone();
-        start.meta.main_socket_group = 2;
-        let granted = with_item_groups(&doc, &start, &data, |_| false).ok_or("no change")?;
-        let groups = &granted.doc.skill_sets[0].groups;
-        let sigil = groups.iter().find(|group| {
-            group.gems.first().and_then(|gem| gem.skill_id.as_deref()) == Some("SigilOfPowerPlayer")
-        });
-        let sigil = sigil.ok_or("no sigil group")?;
-        assert_eq!(sigil.gems.len(), 1);
-        assert!(
-            with_item_groups(&doc, &doc, &data, |_| false)
-                .is_some_and(|kept| { kept.doc.skill_sets[0].groups[0].gems.len() == 2 })
-        );
+        // Upstream clears the slot of the sigil group (`CalcSetup.lua:2019-2025`) and calculates
+        // again before it shows the result. Then a new group with only the sigil replaces it.
+        let (data, doc) = sigil_in_the_slot()?;
+        for (main, kept) in [(1, 1), (3, 1)] {
+            let mut doc = doc.clone();
+            doc.meta.main_socket_group = main;
+            let granted = item_groups(&doc, &data).ok_or("no change")?;
+            let groups = &granted.doc.skill_sets[0].groups;
+            let ids: Vec<_> = groups
+                .iter()
+                .map(|group| {
+                    group
+                        .gems
+                        .iter()
+                        .map(|gem| gem.skill_id.as_deref())
+                        .collect::<Vec<_>>()
+                })
+                .collect();
+            assert_eq!(
+                ids,
+                [
+                    vec![Some("GrantedExtra")],
+                    vec![Some("GrantedExtra")],
+                    vec![Some("SigilOfPowerPlayer")]
+                ]
+            );
+            assert_eq!(granted.doc.meta.main_socket_group, kept);
+        }
         Ok(())
     }
 }

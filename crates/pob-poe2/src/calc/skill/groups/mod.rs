@@ -24,7 +24,7 @@ pub(in crate::calc) use self::thorns::with_thorns;
 pub(in crate::calc) use self::tree::with_tree_groups;
 use super::{gem_skill, granted_skill_level};
 use crate::calc::setup::weapon_sets::DEFAULT_ATTACK_SOURCE;
-use crate::calc::setup::{Env, active_item_set, gem_stat_requirement};
+use crate::calc::setup::{Env, gem_stat_requirement};
 
 /// A build with the socket groups of the skills that its items grant.
 pub(in crate::calc) struct ItemGroups {
@@ -78,21 +78,6 @@ impl ItemGroups {
         self.granted[index] = true;
         skill.update(&mut self.groups_mut()[index]);
         index
-    }
-
-    /// Whether upstream calculates the build again after it adds the groups of items, because the
-    /// main group has another number or weapon set than in `original` (`CalcSetup.lua:2155-2167`).
-    fn restarts(&self, original: &BuildDocument) -> bool {
-        let main = |doc: &BuildDocument, groups: &[SkillGroup]| {
-            let last = u32::try_from(groups.len().max(1)).unwrap_or(u32::MAX);
-            let number = doc.meta.main_socket_group.min(last);
-            let group = usize::try_from(number)
-                .ok()
-                .and_then(|n| groups.get(n.checked_sub(1)?));
-            (number, weapon_set(doc, group))
-        };
-        let before = &original.skill_sets[self.set_index].groups;
-        main(original, before) != main(&self.doc, self.groups())
     }
 
     /// Adds an empty group at the end. Returns its index.
@@ -284,19 +269,6 @@ fn add_gem(group: &mut SkillGroup, gem: &GemSpec) {
     }
 }
 
-/// The weapon set that `group` uses, 1 or 2 (`GetSocketGroupWeaponSet`, `SkillsTab.lua:1398`).
-fn weapon_set(doc: &BuildDocument, group: Option<&SkillGroup>) -> u8 {
-    match group.map_or(SkillWeaponSets::Both, |group| group.weapon_sets) {
-        SkillWeaponSets::Both
-            if active_item_set(doc).is_some_and(|set| set.use_second_weapon_set) =>
-        {
-            2
-        }
-        SkillWeaponSets::Both | SkillWeaponSets::Set1 => 1,
-        SkillWeaponSets::Set2 => 2,
-    }
-}
-
 fn main_group_index(doc: &BuildDocument) -> Option<usize> {
     usize::try_from(doc.meta.main_socket_group)
         .ok()
@@ -315,11 +287,9 @@ fn active_set_index(doc: &BuildDocument) -> Option<usize> {
 /// item slot, as upstream does for a build that is older than the granted groups. It keeps its own
 /// settings, such as its main active skill (`CalcSetup.lua:1904-2025`, `:2110-2135`).
 ///
-/// `start` is the build at the start of the pass, before the groups of the tree. `has_flag` tells
-/// whether the passives set a flag. Returns `None` when no group changes.
+/// `has_flag` tells whether the passives set a flag. Returns `None` when no group changes.
 pub(in crate::calc) fn with_item_groups(
     doc: &BuildDocument,
-    start: &BuildDocument,
     data: &GameDataBundle,
     has_flag: impl Fn(&str) -> bool,
 ) -> Option<ItemGroups> {
@@ -352,15 +322,13 @@ pub(in crate::calc) fn with_item_groups(
     slot_supports.clear_slots(result.groups_mut());
     result.remove_stale();
     result.update_main_number();
-    // Upstream clears the slot of such a group, and loses the group when it calculates the build
-    // again with the new groups.
-    if result.restarts(start) {
-        for (original, skill) in replaced {
-            result.replace(original, skill);
-        }
-        result.remove_stale();
-        result.update_main_number();
+    // Upstream clears the slot of such a group (`CalcSetup.lua:2019-2025`). It calculates the
+    // build again before it shows the result, and then the group no longer matches the skill.
+    for (original, skill) in replaced {
+        result.replace(original, skill);
     }
+    result.remove_stale();
+    result.update_main_number();
     (result.groups() != groups).then_some(result)
 }
 

@@ -357,7 +357,7 @@ Grants Skill: Level 1 Spark</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="
         </PathOfBuilding2>"#;
     let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
     // The plain Spark group adopts the group of the staff, as the build in the app has it.
-    let doc = super::super::groups::with_item_groups(&doc, &doc, &data, |_| true)
+    let doc = super::super::groups::with_item_groups(&doc, &data, |_| true)
         .ok_or("no adoption")?
         .doc;
     assert_eq!(doc.skill_sets[0].groups.len(), 2);
