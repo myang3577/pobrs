@@ -178,7 +178,11 @@ fn stack_limit(env: &Env<'_>, max_name: &str) -> f64 {
 /// Chill: action speed, plus the damage taken effects of its modifiers.
 fn chill_mods(env: &Env<'_>, num: f64, out: &Poe1CalcOutput) -> Vec<Mod> {
     let chilled = || ModTag::condition("Chilled");
-    let mut mods = vec![Mod::number("ActionSpeed", ModType::Inc, -num).with_tag(chilled())];
+    let mut mods = vec![
+        Mod::number("ActionSpeed", ModType::Inc, -num)
+            .with_source("Chill")
+            .with_tag(chilled()),
+    ];
     let flag = |name: &str| env.db.flag(&[name], &cfg());
     let damage_taken = |name: &str, source: &str| {
         Mod::number(name, ModType::Inc, num)
