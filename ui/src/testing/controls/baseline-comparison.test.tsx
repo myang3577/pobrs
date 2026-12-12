@@ -8,6 +8,7 @@
 import {
   POE1_XML,
   POE2_XML,
+  chooseImportMode,
   currentBuild,
   findHeader,
   importBuild,
@@ -257,6 +258,7 @@ describe("baseline comparison against saved builds", () => {
     await importBuild(POE2_XML);
     await saveCurrentBuildAs("Sorc");
 
+    chooseImportMode("new");
     await importBuild(POE1_XML);
     const picker = screen.getByLabelText<HTMLSelectElement>("Compare against saved build");
     await within(picker).findByRole("option", { name: "Sorc" });
