@@ -7,7 +7,7 @@ use crate::calc::items::{find_base, unscaled_lines, valid_slot};
 use crate::calc::setup::active_item_set;
 use crate::calc::setup::weapon_sets::DEFAULT_ATTACK_SOURCE;
 use crate::calc::skill::default_attack::{default_attack_level, weapon_attack_ids};
-use crate::item::Item;
+use crate::item::{Item, Rarity};
 
 /// Slots in the order in which upstream reads the skills of their items.
 const SLOTS: [&str; 18] = [
@@ -38,7 +38,7 @@ const WEAPON_SLOTS: [[&str; 2]; 2] = [["Weapon 1", "Weapon 2"], ["Weapon 1 Swap"
 pub(super) struct ItemSkill<'a> {
     pub skill: &'a SkillDef,
     pub level: u32,
-    /// Start of the source of the socket group of the skill.
+    /// Source of the socket group of the skill, `Item:<id>:<item name>` for an item.
     pub source: String,
     pub slot: &'a str,
     /// Whether supports can support the skill.
@@ -157,6 +157,31 @@ fn skills_of_lines<'a>(
 }
 
 /// Whether the item can have a [`SkillLine::Grants`] line. Reading the lines of an item is slow.
+/// Source of the socket group of a skill of `item` (`modSource`, `Item.lua:1427-1429`).
+fn item_source(item: &RawItem) -> String {
+    let parsed = Item::from_raw_item(item);
+    let without_variant = |name: &str| match name.split_once(" (") {
+        Some((name, rest)) if rest.ends_with(')') => name.to_owned(),
+        _ => name.to_owned(),
+    };
+    let name = match parsed.base_name.as_deref() {
+        Some(base) if matches!(parsed.rarity, Rarity::Rare | Rarity::Unique | Rarity::Relic) => {
+            format!("{}, {}", parsed.name, without_variant(base))
+        }
+        _ => parsed.name,
+    };
+    format!("Item:{}:{name}", item.id)
+}
+
+/// The part of a group source that names the item: `Item:<id>:` for an item. Upstream names the
+/// item too, which the build file of another version can spell in another way.
+pub(super) fn source_key(source: &str) -> &str {
+    source
+        .strip_prefix("Item:")
+        .and_then(|rest| rest.find(':'))
+        .map_or(source, |end| &source[..end + "Item::".len()])
+}
+
 fn can_grant_skills(item: &RawItem) -> bool {
     let starts = |text: &[u8]| {
         [
@@ -252,7 +277,7 @@ impl<'a> SlotItems<'a, '_> {
                 skills.push(ItemSkill {
                     skill,
                     level,
-                    source: format!("Item:{}:", item.id),
+                    source: item_source(item),
                     slot,
                     supports,
                 });

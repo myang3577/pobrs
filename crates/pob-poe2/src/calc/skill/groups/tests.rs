@@ -83,7 +83,7 @@ fn plain_group_with_the_granted_skill_takes_the_item_slot() -> Result<(), String
     let adopted = item_groups(&doc, &data(20)?).ok_or("no group adopted")?;
     let groups = &adopted.doc.skill_sets[0].groups;
     assert_eq!(groups[0].slot.as_deref(), Some("Weapon 1 Swap"));
-    assert_eq!(groups[0].source.as_deref(), Some("Item:10:"));
+    assert_eq!(groups[0].source.as_deref(), Some("Item:10:Chiming Staff"));
     assert_eq!(groups[0].gems.len(), 2);
     assert_eq!(groups[0].gems[0].quality, Some(0));
     assert_eq!(groups.len(), 2);

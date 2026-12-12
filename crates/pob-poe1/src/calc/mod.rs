@@ -120,6 +120,23 @@ pub fn calculate_build(
     calculate_request(doc, &data, &CalcRequest::default()).map(|result| result.output)
 }
 
+/// Returns `doc` with the socket groups that the calculation uses: one group for each skill that
+/// an item, a passive, or a custom modifier grants, without the groups whose skill nothing grants
+/// any more. Upstream keeps these changes in the build (`CalcSetup.lua:1507-1651`). `None` when no
+/// group changes.
+///
+/// # Errors
+///
+/// Returns the errors of [`calculate_build`].
+pub fn with_granted_groups(
+    doc: &BuildDocument,
+    data: &Poe1GameData<'_>,
+) -> Result<Option<BuildDocument>, CalcError> {
+    let own_doc = OnceCell::new();
+    setup::build_env(doc, &own_doc, data, pob_core::CalcMode::Effective)?;
+    Ok(own_doc.into_inner())
+}
+
 /// Calculates a build, and gives what `request` asks for.
 ///
 /// # Errors

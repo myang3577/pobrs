@@ -177,7 +177,7 @@ fn skill_group_view(
         label: group.label.clone(),
         imbued_support: group.imbued_support.clone(),
         source: group.source.clone(),
-        granted_by: group_source(doc, tree, group),
+        granted_by: group_source(tree, group),
         group_count: group.group_count,
         main_active_skill,
         main_active_skill_calcs,

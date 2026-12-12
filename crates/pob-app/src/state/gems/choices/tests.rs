@@ -119,9 +119,10 @@ fn minion_choices_follow_the_skill_and_its_gem() -> TestResult {
 #[test]
 fn a_choice_changes_the_last_group_after_a_switch_to_a_shorter_skill_set() -> TestResult {
     let mut state = loaded_state()?;
-    state.set_main_socket_group(3)?;
+    state.set_main_socket_group(2)?;
     state.set_active_skill_set(2)?;
-    assert_eq!(doc(&state)?.meta.main_socket_group, 3);
+    // Upstream keeps the number of the main group in the list (`CalcSetup.lua:1083-1086`).
+    assert_eq!(doc(&state)?.meta.main_socket_group, 1);
 
     state.update_main_skill_choices(&SkillChoicesUpdate {
         stat_set: Some(2),
@@ -229,44 +230,6 @@ fn the_calcs_tab_saves_its_choices_apart_from_the_main_choices() -> TestResult {
 }
 
 #[test]
-fn a_group_that_adopts_an_item_group_has_its_choices() -> TestResult {
-    // The plain group 2 adopts the group of the helmet, which is group 3.
-    let mut state = loaded_state()?;
-    let stat_set = |number| SkillChoicesUpdate {
-        stat_set: Some(number),
-        ..SkillChoicesUpdate::default()
-    };
-    state.set_main_socket_group(2)?;
-    state.update_main_skill_choices(&stat_set(2))?;
-    state.set_main_socket_group(3)?;
-    assert_eq!(choices(&state)?.stat_set, 2);
-    state.update_main_skill_choices(&stat_set(1))?;
-    assert_eq!(choices(&state)?.stat_set, 1);
-
-    state.update_calcs_skill_choices(1, None, &stat_set(1))?;
-    state.update_calcs_skill_choices(2, Some(1), &stat_set(2))?;
-    assert_eq!(calcs_choices(&state, 2)?.stat_set, 2);
-    assert_eq!(choices(&state)?.stat_set, 1);
-
-    let gems = |index: usize| -> Result<_, Failure> {
-        let group = &doc(&state)?.skill_sets[0].groups[index];
-        Ok(group.gems[0].clone())
-    };
-    assert_eq!(gems(1)?.stat_set_indexes["WolvesPlayer"], 1);
-    assert_eq!(gems(1)?.calcs.stat_set_indexes["WolvesPlayer"], 2);
-    assert!(gems(2)?.stat_set_indexes.is_empty() && gems(2)?.calcs.is_empty());
-
-    let stages = GemUpdate {
-        skill_stage_count: PatchField::Set(7),
-        ..GemUpdate::default()
-    };
-    state.update_gem(2, 0, stages)?;
-    let groups = &doc(&state)?.skill_sets[0].groups;
-    assert_eq!(groups[1].gems[0].skill_stage_count, Some(7));
-    Ok(())
-}
-
-#[test]
 fn libraries_list_monsters_and_feed_the_spectre_choices() -> TestResult {
     let mut state = loaded_state()?;
     let ids = |library| -> Vec<String> {
@@ -300,31 +263,35 @@ fn libraries_list_monsters_and_feed_the_spectre_choices() -> TestResult {
 }
 
 #[test]
-fn a_group_in_use_by_an_item_cannot_be_deleted_or_changed() -> TestResult {
+fn a_group_of_an_item_cannot_be_deleted_or_changed() -> TestResult {
     let mut state = loaded_state()?;
     let build = doc(&state)?.clone();
     let groups = &build.skill_sets[0].groups;
-    assert_eq!(group_source(&build, None, &groups[0]), None);
-    let source = group_source(&build, None, &groups[2]).ok_or("no source")?;
-    assert_eq!((source.name.as_str(), source.in_use), ("Cold Crown", true));
-    let lost = group_source(&build, None, &groups[3]).ok_or("no source")?;
-    assert!(!lost.in_use);
+    let sources: Vec<_> = groups
+        .iter()
+        .map(|group| group_source(None, group))
+        .collect();
+    // The plain Wolves group adopts the group of the helmet, and the group of the ring that the
+    // build does not have goes (`CalcSetup.lua:1960-1970`, `:2133-2152`).
+    let cold_crown = GroupSource {
+        name: "Cold Crown, Iron Crown".to_owned(),
+    };
+    assert_eq!(sources, [None, Some(cold_crown)]);
 
-    assert!(state.remove_skill_group(2).is_err());
-    assert!(state.remove_gem(2, 0).is_err());
-    assert!(state.toggle_gem(2, 0).is_err());
+    assert!(state.remove_skill_group(1).is_err());
+    assert!(state.remove_gem(1, 0).is_err());
+    assert!(state.toggle_gem(1, 0).is_err());
     let level = GemUpdate {
         level: Some(3),
         ..GemUpdate::default()
     };
-    assert!(state.update_gem(2, 0, level).is_err());
+    assert!(state.update_gem(1, 0, level).is_err());
     assert_eq!(doc(&state)?, &build);
 
     // The user can use the group, and in PoE 2 can add supports to it.
-    state.set_skill_group_full_dps(2, true)?;
-    state.add_gem(2, &GemPick::named("Wolves"), 1, 0)?;
-    state.remove_gem(2, 1)?;
-    state.remove_skill_group(3)?;
+    state.set_skill_group_full_dps(1, true)?;
+    state.add_gem(1, &GemPick::named("Wolves"), 1, 0)?;
+    state.remove_gem(1, 1)?;
     Ok(())
 }
 

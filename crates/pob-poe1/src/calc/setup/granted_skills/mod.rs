@@ -252,8 +252,9 @@ fn explosion_group(saved: Option<&SkillGroup>, sources: &[String]) -> SkillGroup
 }
 
 /// The build with exactly one socket group for each granted skill. `None` when `doc` is this
-/// build. A group whose skill is not granted any more becomes empty, so that the position of the
-/// other groups stays.
+/// build. A group whose skill is not granted any more is removed, and the number of the main group
+/// stays in the list (`CalcSetup.lua:1607-1651`). Upstream reads the skills of all weapon slots;
+/// `granted` has those of the active weapon set, so the groups of the other set stay.
 fn with_groups(
     doc: &BuildDocument,
     granted: &[GrantedSkill],
@@ -293,20 +294,22 @@ fn with_groups(
             None => added.push(group),
         }
     }
-    for (group, taken) in groups.iter_mut().zip(taken) {
-        if group.source.is_some() && !taken && slot_in_active_set(group.slot.as_deref(), use_second)
-        {
-            group.enabled = false;
-            group.gems.clear();
-        }
-    }
+    let mut taken = taken.into_iter();
+    groups.retain(|group| {
+        let taken = taken.next().unwrap_or(true);
+        taken || group.source.is_none() || !slot_in_active_set(group.slot.as_deref(), use_second)
+    });
     groups.extend(added);
-    match doc.skill_sets.get(active) {
-        Some(set) if set.groups == groups => return None,
-        None if groups.is_empty() => return None,
-        _ => {}
+    let main = clamped_main_group(doc.meta.main_socket_group, groups.len());
+    let same_groups = match doc.skill_sets.get(active) {
+        Some(set) => set.groups == groups,
+        None => groups.is_empty(),
+    };
+    if same_groups && main == doc.meta.main_socket_group {
+        return None;
     }
     let mut doc = doc.clone();
+    doc.meta.main_socket_group = main;
     if let Some(set) = doc.skill_sets.get_mut(active) {
         set.groups = groups;
     } else {
@@ -318,4 +321,10 @@ fn with_groups(
         });
     }
     Some(doc)
+}
+
+/// The number of the main group in a list of `count` groups (`CalcSetup.lua:1650`).
+fn clamped_main_group(main: u32, count: usize) -> u32 {
+    let last = u32::try_from(count.max(1)).unwrap_or(u32::MAX);
+    main.min(last)
 }

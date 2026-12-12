@@ -13,7 +13,8 @@ use crate::calc::skill::granted_skill_level;
 /// no group changes.
 ///
 /// A `Tree:<node id>` group of the build keeps its settings and the gems after its first gem
-/// (`CalcSetup.lua:1904-2025`). The groups of other nodes are off. Upstream removes them.
+/// (`CalcSetup.lua:1904-2025`). The groups of other nodes are removed, and the number of the main
+/// group follows its group (`CalcSetup.lua:2133-2152`).
 pub(in crate::calc) fn with_tree_groups(
     doc: &BuildDocument,
     env: &Env<'_>,
@@ -62,16 +63,24 @@ pub(in crate::calc) fn with_tree_groups(
         });
         grant_first_gem(&mut groups[index], &skill.id, &gem.name, level);
     }
-    for (index, (group, granted)) in groups.iter_mut().zip(granted).enumerate() {
-        if is_tree_group(group) && !granted && Some(index) != main {
-            group.enabled = false;
-        }
-    }
+    let kept: Vec<bool> = groups
+        .iter()
+        .zip(granted)
+        .map(|(group, granted)| granted || !is_tree_group(group))
+        .collect();
+    let main_number = main
+        .filter(|&main| kept.get(main) == Some(&true))
+        .map(|main| kept[..main].iter().filter(|kept| **kept).count() + 1);
+    let mut kept = kept.into_iter();
+    groups.retain(|_| kept.next().unwrap_or(true));
     if groups == doc.skill_sets[set_index].groups {
         return None;
     }
     let mut doc = doc.clone();
     doc.skill_sets[set_index].groups = groups;
+    if let Some(number) = main_number.and_then(|number| u32::try_from(number).ok()) {
+        doc.meta.main_socket_group = number;
+    }
     Some(doc)
 }
 

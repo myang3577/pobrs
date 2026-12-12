@@ -18,7 +18,7 @@ use pob_core::mod_db::{EvalConfig, ModStore};
 use pob_data_gen::game_data::{GameDataBundle, SkillOrigin};
 
 pub use self::adoption::{AdoptingGroup, adopting_group};
-use self::item_skills::{ItemSkill, SlotItems};
+use self::item_skills::{ItemSkill, SlotItems, source_key};
 use self::slot_supports::SlotSupports;
 pub(in crate::calc) use self::thorns::without_unused_thorns;
 pub(in crate::calc) use self::tree::with_tree_groups;
@@ -259,7 +259,7 @@ impl ItemSkill<'_> {
 
     fn is_source_of(&self, group: &SkillGroup) -> bool {
         let source = group.source.as_deref();
-        source.is_some_and(|source| source.starts_with(&self.source))
+        source.is_some_and(|source| source_key(source) == source_key(&self.source))
     }
 
     /// The weapon set of the slot of the skill.

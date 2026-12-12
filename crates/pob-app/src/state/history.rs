@@ -85,6 +85,7 @@ impl AppState {
         let before = self.build.clone();
         match edit(self) {
             Ok(value) => {
+                self.sync_granted_groups();
                 let changed = before.as_ref().map(|(doc, _)| doc) != self.active_build();
                 if let Some((doc, _)) = before.filter(|_| changed) {
                     if let Some((edited, _)) = &mut self.build {

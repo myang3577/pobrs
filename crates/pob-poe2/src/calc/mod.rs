@@ -22,10 +22,10 @@ mod tree;
 
 use std::borrow::Cow;
 
-use pob_core::CalcRequest;
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModQueries, ModStore, ModType};
+use pob_core::{CalcMode, CalcRequest};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
@@ -78,6 +78,32 @@ pub fn calculate_build(
         constants,
     };
     calculate_request(doc, &game, &CalcRequest::default())
+}
+
+/// Returns `doc` with the socket groups that the calculation uses: one group for each skill that
+/// an item, the default attack of a weapon, or a passive grants, without the groups whose skill
+/// nothing grants any more. Upstream keeps these changes in the build (`CalcSetup.lua:1890-2152`).
+/// `None` when no group changes.
+#[must_use]
+pub fn with_granted_groups(doc: &BuildDocument, game: &Poe2GameData<'_>) -> Option<BuildDocument> {
+    // Upstream keeps the main group number in the saved groups (`CalcSetup.lua:1083-1086`).
+    let count = skill::active_skill_set(doc).map_or(0, |set| set.groups.len());
+    let last = u32::try_from(count.max(1)).unwrap_or(u32::MAX);
+    let clamped = (doc.meta.main_socket_group > last).then(|| {
+        let mut doc = doc.clone();
+        doc.meta.main_socket_group = last;
+        doc
+    });
+    let doc = clamped.as_ref().unwrap_or(doc);
+    let granted = skill::with_item_groups(doc, game.data, |name| {
+        setup::passives_have_flag(doc, *game, name)
+    })
+    .map(|granted| granted.doc);
+    let with_items = granted.as_ref().unwrap_or(doc);
+    let (_, env) = weapon_sets::resolve(with_items, *game, CalcMode::Effective);
+    skill::with_tree_groups(with_items, &env, game.tree, game.data)
+        .or(granted)
+        .or(clamped)
 }
 
 /// Calculates a build, and gives what `request` asks for.
