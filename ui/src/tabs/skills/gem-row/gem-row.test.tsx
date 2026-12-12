@@ -115,6 +115,8 @@ async function renderGroup(
       ranker={stubRanker(game)}
       slotImbuedElsewhere={false}
       onToggleGroup={ok}
+      onSetMain={ok}
+      loadGemStates={vi.fn<() => Promise<never[]>>().mockResolvedValue([])}
       onToggleGem={ok}
       onSetFullDps={ok}
       onSetImbuedSupport={ok}

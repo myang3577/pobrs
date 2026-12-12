@@ -4,11 +4,13 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { GemRanker, RankOptions } from "./format-rank";
 import { RANK_STAT_LABELS, filterRanked, formatCompact, rankInput } from "./format-rank";
-import type { GemFilter } from "../gem-filters";
+import type { GemFilter } from "../picker/gem-filters";
 import type { GemRankEntry } from "../../../backend/types";
+import type { GemSortField } from "../../../backend/types/gems";
 import type { JSX } from "react";
 import { RankedGemRow } from "./RankedGemRow";
 import { useGemRanking } from "./use-gem-ranking";
@@ -20,8 +22,12 @@ interface RankedGemListProps {
   readonly ranker: GemRanker;
   readonly groupIndex: number;
   readonly groupTitle: string;
+  /** The sort field of the Gem Options. */
+  readonly field: GemSortField;
   readonly options: RankOptions;
   readonly filter: GemFilter;
+  /** Gem IDs that the Gem Options hide. */
+  readonly hidden: ReadonlySet<string>;
   /** Whether a ranked gem is being added. */
   readonly adding: boolean;
   /** Adds the gem to the group at the level and quality of its evaluation. */
@@ -33,17 +39,23 @@ function RankedGemList({
   ranker,
   groupIndex,
   groupTitle,
+  field,
   options,
   filter,
+  hidden,
   adding,
   onAdd,
 }: RankedGemListProps): JSX.Element {
-  const ranking = useGemRanking(ranker, rankInput(groupIndex, options));
+  const ranking = useGemRanking(ranker, rankInput(groupIndex, field, options));
   const { result } = ranking;
   const shown = useMemo(
     () =>
-      filterRanked(result?.entries ?? [], filter, { game: ranker.game, special: options.special }),
-    [filter, options.special, ranker.game, result],
+      filterRanked(result?.entries ?? [], filter, {
+        game: ranker.game,
+        hidden,
+        special: options.special,
+      }),
+    [filter, hidden, options.special, ranker.game, result],
   );
   const showRelative = result !== undefined && result.baseline_value > 0;
   return (

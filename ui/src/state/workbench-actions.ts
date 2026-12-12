@@ -27,6 +27,7 @@ type WorkbenchQueries = Pick<
   | "findBuildLink"
   | "findTimelessSeeds"
   | "getGemTooltip"
+  | "getSkillGroupGemStates"
   | "getStatBreakdown"
   | "inspectCalcs"
   | "itemCard"
@@ -93,6 +94,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     findBuildLink: async (...args) => client.findBuildLink(...args),
     findTimelessSeeds: async (...args) => client.findTimelessSeeds(...args),
     getGemTooltip: async (...args) => client.getGemTooltip(...args),
+    getSkillGroupGemStates: async (...args) => client.getSkillGroupGemStates(...args),
     getStatBreakdown: async (...args) => client.getStatBreakdown(...args),
     inspectCalcs: async (...args) => client.inspectCalcs(...args),
     itemCard: async (...args) => client.itemCard(...args),

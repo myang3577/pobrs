@@ -4,6 +4,9 @@
 // Tauri payloads use null for Option::None.
 /* oxlint-disable unicorn/no-null */
 
+// A set of IDs is a mutable type that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
 import type {
   Game,
   GemRankEntry,
@@ -11,8 +14,10 @@ import type {
   GemRankingResult,
   RankGemsInput,
 } from "../../../backend/types";
-import type { GemFilter } from "../gem-filters";
-import { filterGems } from "../gem-filters";
+import type { GemFilter, GemVisibility } from "../picker/gem-filters";
+import type { GemSortField } from "../../../backend/types/gems";
+import { NEW_TAB_GEM_OPTIONS } from "../options/gem-option-choices";
+import { filterGems } from "../picker/gem-filters";
 
 /** Gem tag that a quick filter chip selects. */
 type SpecialTag = "awakened" | "exceptional" | "lineage";
@@ -26,37 +31,41 @@ interface GemRanker {
   /** Changes with each build edit, so a ranking of an older build never shows. */
   readonly buildRevision: number;
   readonly rank: RankGems;
+  /** The Gem Options and the character level, which choose the gems and the ranking. */
+  readonly visibility: GemVisibility;
 }
 
-/** Settings of the ranking controls. `level` and `quality` are raw input; empty is default. */
+/**
+ * Settings of the ranking controls. `level` and `quality` are raw input; empty is the default of
+ * the Gem Options.
+ */
 interface RankOptions {
-  readonly enabled: boolean;
-  readonly stat: GemRankStat;
   readonly special: SpecialTag | undefined;
   readonly level: string;
   readonly quality: string;
 }
 
+/** The Gem Options and character level of a new level 1 build. */
+const NEW_TAB_VISIBILITY: GemVisibility = { characterLevel: 1, options: NEW_TAB_GEM_OPTIONS };
+
 const INITIAL_RANK_OPTIONS: RankOptions = {
-  enabled: false,
   level: "",
   quality: "",
   special: undefined,
-  stat: "combined_dps",
 };
 
-const RANK_STATS: readonly GemRankStat[] = [
-  "combined_dps",
-  "hit_dps",
-  "full_dps",
-  "average_hit",
-  "dot",
-  "bleed",
-  "ignite",
-  "poison",
-  "ehp",
-  "max_hit",
-];
+/** The ranking stat of each sort field of the Gem Options. */
+const SORT_FIELD_STATS: Readonly<Record<GemSortField, GemRankStat>> = {
+  AverageDamage: "average_hit",
+  BleedDPS: "bleed",
+  CombinedDPS: "combined_dps",
+  FullDPS: "full_dps",
+  IgniteDPS: "ignite",
+  TotalDPS: "hit_dps",
+  TotalDot: "dot",
+  TotalEHP: "ehp",
+  TotalPoisonDPS: "poison",
+};
 
 const RANK_STAT_LABELS: Readonly<Record<GemRankStat, string>> = {
   average_hit: "Average Hit",
@@ -113,13 +122,13 @@ function normalizeOverride(raw: string, min: number, max: number): string {
   return String(parsed);
 }
 
-/** The ranking request of the options for a group. */
-function rankInput(groupIndex: number, options: RankOptions): RankGemsInput {
+/** The ranking request of the options for a group, by the stat of the sort field. */
+function rankInput(groupIndex: number, field: GemSortField, options: RankOptions): RankGemsInput {
   return {
     groupIndex,
     level: parseOverride(options.level, 1, MAX_RANK_LEVEL),
     quality: parseOverride(options.quality, 0, MAX_RANK_QUALITY),
-    stat: options.stat,
+    stat: SORT_FIELD_STATS[field],
   };
 }
 
@@ -211,19 +220,27 @@ function deltaDirection(formatted: string): "negative" | "neutral" | "positive" 
 }
 
 /**
- * The entries that match the search box, the kind, the color, and the quick filter chip. A chip
- * of the other game does not filter.
+ * The entries that match the search box, the kind, the color, and the quick filter chip, without
+ * the gems that the Gem Options hide. A chip of the other game does not filter.
  */
 function filterRanked(
   entries: readonly GemRankEntry[],
   filter: GemFilter,
-  chip: { readonly game: Game; readonly special: SpecialTag | undefined },
+  chip: {
+    readonly game: Game;
+    readonly special: SpecialTag | undefined;
+    /** Gem IDs that the Gem Options hide. */
+    readonly hidden: ReadonlySet<string>;
+  },
 ): readonly GemRankEntry[] {
-  const { game, special } = chip;
+  const { game, hidden, special } = chip;
   const tag = SPECIAL_TAGS[game].find((each) => each === special);
   const found = new Set(filterGems(entries, filter));
   return entries.filter(
-    (entry) => found.has(entry) && (tag === undefined || entry.tags.includes(tag)),
+    (entry) =>
+      found.has(entry) &&
+      !hidden.has(entry.gem_id) &&
+      (tag === undefined || entry.tags.includes(tag)),
   );
 }
 
@@ -231,7 +248,7 @@ export {
   INITIAL_RANK_OPTIONS,
   MAX_RANK_LEVEL,
   MAX_RANK_QUALITY,
-  RANK_STATS,
+  NEW_TAB_VISIBILITY,
   RANK_STAT_LABELS,
   SPECIAL_LABELS,
   SPECIAL_TAGS,

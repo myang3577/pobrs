@@ -31,6 +31,7 @@ test("adds and removes a skill group with custom label and slot", async ({ page 
 test("browses, filters, and adds a gem to the skill group", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
 
+  await page.getByRole("checkbox", { name: "Sort gems by DPS" }).uncheck();
   await page.getByRole("button", { name: "Browse gems for Main" }).click();
   await page.getByLabel("Gem kind for Main").selectOption("active");
   await page.getByLabel("Gem color for Main").selectOption("dex");
@@ -48,17 +49,15 @@ test("browses, filters, and adds a gem to the skill group", async ({ page }) => 
 test("ranks supports by Combined DPS and EHP and adds the top support", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
 
+  // A new build sorts gems by DPS, so the gem browser opens ranked.
   await page.getByRole("button", { name: "Browse gems for Main" }).click();
-  await page.getByRole("checkbox", { name: "Rank gems for Main" }).check();
-
-  const metric = page.getByLabel("Rank metric for Main");
-  await metric.selectOption("combined_dps");
+  const metric = page.getByLabel("Sort stat");
   await expect(page.getByText(/^Baseline Combined DPS: /u)).toBeVisible();
 
-  await metric.selectOption("ehp");
+  await metric.selectOption("TotalEHP");
   await expect(page.getByText(/^Baseline Total EHP: /u)).toBeVisible();
 
-  await metric.selectOption("combined_dps");
+  await metric.selectOption("CombinedDPS");
   const list = page.getByRole("list", { name: "Ranked gems for Main" });
   const top = list.getByRole("button").first();
   await expect(top).toContainText(/[+-]\d+\.\d%/u);

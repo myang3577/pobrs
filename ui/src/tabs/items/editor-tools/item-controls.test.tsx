@@ -11,7 +11,6 @@
 /* oxlint-disable eslint/max-statements */
 
 // Each test renders once, so inline prop objects cost nothing.
-/* oxlint-disable react-perf/jsx-no-new-object-as-prop */
 
 import type {
   BuildItemView,
@@ -154,6 +153,24 @@ async function mockPoe2BuildView(): Promise<BuildView> {
   return view;
 }
 
+/** A ranker of the mock backend for a build with the Gem Options of a new build. */
+function testRanker(game: Game): Parameters<typeof SkillGroupCard>[0]["ranker"] {
+  const options = {
+    default_gem_level: "normalMaximum",
+    default_gem_quality: 0,
+    show_legacy_gems: false,
+    show_support_gem_types: "ALL",
+    sort_gems_by_dps: true,
+    sort_gems_by_dps_field: "CombinedDPS",
+  } as const;
+  return {
+    buildRevision: 0,
+    game,
+    rank: createMockClient().rankGems,
+    visibility: { characterLevel: 1, options },
+  };
+}
+
 function skillGroupElement(game: Game, group: SkillGroupView): ReturnType<typeof SkillGroupCard> {
   const noop = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
   return (
@@ -162,7 +179,7 @@ function skillGroupElement(game: Game, group: SkillGroupView): ReturnType<typeof
       gems={NO_GEMS}
       group={group}
       groupIndex={0}
-      ranker={{ buildRevision: 0, game, rank: createMockClient().rankGems }}
+      ranker={testRanker(game)}
       slotImbuedElsewhere={false}
       onAddGem={noop}
       onRemoveGem={noop}
@@ -172,6 +189,8 @@ function skillGroupElement(game: Game, group: SkillGroupView): ReturnType<typeof
       onSetImbuedSupport={noop}
       onToggleGem={noop}
       onToggleGroup={noop}
+      onSetMain={noop}
+      loadGemStates={vi.fn<() => Promise<never[]>>().mockResolvedValue([])}
       onUpdateGem={noop}
       onUpdateGroup={noop}
     />

@@ -6,6 +6,7 @@ import type {
   GemColor,
   GemCorruption,
   GemOption,
+  GemOptions,
   GemRankingResult,
   GroupSource,
   GroupWeaponSets,
@@ -236,6 +237,8 @@ interface BuildView {
   /** Minion types of the tamed beasts of the build. PoE 2 only. */
   readonly beast_companions: readonly string[];
   readonly skills: readonly SkillGroupView[];
+  /** The Gem Options of the Skills tab. */
+  readonly gem_options: GemOptions;
   readonly items: readonly ItemView[];
   /** All items in the build (equipped and unequipped), in build order. */
   readonly all_items: readonly BuildItemView[];
@@ -416,8 +419,6 @@ interface IpcClient extends TopicCommands {
   exportActiveTreeUrl: () => Promise<string>;
   /** Adds a tree spec from an official passive skill tree URL and makes it the active one. */
   importTreeUrl: (url: string, title: string) => Promise<BuildView>;
-  /** Moves a tree spec between two 1-based positions. */
-  moveTreeSpec: (from: number, to: number) => Promise<BuildView>;
   /** Compares two passive tree specs of the active build by 1-based position. */
   compareTreeSpecs: (baseSpecIndex: number, targetSpecIndex: number) => Promise<TreeSpecDiff>;
   /** The stat change of adding each compatible support gem to a skill group. */
@@ -438,6 +439,8 @@ interface IpcClient extends TopicCommands {
   duplicateSet: (input: DuplicateSetInput) => Promise<BuildView>;
   renameSet: (kind: SetKind, setId: number, title: string) => Promise<BuildView>;
   deleteSet: (kind: SetKind, setId: number) => Promise<BuildView>;
+  /** Moves a tree spec or set between two 1-based positions. The active one stays active. */
+  moveSet: (kind: SetKind, from: number, to: number) => Promise<BuildView>;
   equipCustomItem: (slot: string, rawText: string) => Promise<BuildView>;
   updateItemText: (slot: string, rawText: string) => Promise<BuildView>;
   unequipSlot: (slot: string) => Promise<BuildView>;

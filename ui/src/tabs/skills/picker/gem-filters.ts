@@ -1,7 +1,8 @@
 // Gems are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { GemColor, GemOption } from "../../backend/types";
+import type { GemColor, GemOption } from "../../../backend/types";
+import type { GemOptions, SupportGemTypes } from "../../../backend/types/gems";
 
 type GemKind = "active" | "all" | "support";
 type ColorFilter = GemColor | "all";
@@ -10,12 +11,42 @@ interface GemFilter {
   readonly query: string;
   readonly kind: GemKind;
   readonly color: ColorFilter;
-  /** Whether to show the gems that the game does not drop any more. */
-  readonly legacy: boolean;
 }
 
 /** The fields of a gem that the filter reads. */
-type FilteredGem = Pick<GemOption, "color" | "listing" | "is_support" | "name" | "tags">;
+type FilteredGem = Pick<GemOption, "color" | "is_support" | "name" | "tags">;
+
+/** The Gem Options of the build and its character level, which choose the gems to list. */
+interface GemVisibility {
+  readonly options: GemOptions;
+  readonly characterLevel: number;
+}
+
+type ListedGem = Pick<GemOption, "is_exceptional" | "is_support" | "level_requirement" | "listing">;
+
+/** Whether each choice of Show support gems lists a gem. */
+const SUPPORT_TYPE_RULES: Readonly<Record<SupportGemTypes, (gem: ListedGem) => boolean>> = {
+  ALL: () => true,
+  EXCEPTIONAL: (gem) => gem.is_exceptional,
+  LINEAGE: (gem) => !gem.is_support || gem.is_exceptional,
+  NORMAL: (gem) => !(gem.is_support && gem.is_exceptional),
+};
+
+/**
+ * Whether the Gem Options list `gem` (`GemSelectControl:PopulateGemList` and `FilterSupport`):
+ * legacy gems only when asked, not the gems that the character level does not allow with Match
+ * Character Level, and the support gems of the chosen kind. PoE 1 Exceptional lists exceptional
+ * gems only. PoE 2 Lineage keeps every active gem.
+ */
+function isListed(gem: ListedGem, { characterLevel, options }: GemVisibility): boolean {
+  if (gem.listing === "legacy" && !options.show_legacy_gems) {
+    return false;
+  }
+  if (options.default_gem_level === "characterLevel" && gem.level_requirement > characterLevel) {
+    return false;
+  }
+  return SUPPORT_TYPE_RULES[options.show_support_gem_types](gem);
+}
 
 const KIND_FILTERS: readonly GemKind[] = ["all", "active", "support"];
 
@@ -106,12 +137,11 @@ function searchRank(gem: FilteredGem, query: string): number {
 /** The gems of the filter that its search finds, best match first. */
 function filterGems<TGem extends FilteredGem>(
   gems: readonly TGem[],
-  { color, kind, legacy, query }: GemFilter,
+  { color, kind, query }: GemFilter,
 ): readonly TGem[] {
   return gems
     .filter(
       (gem) =>
-        (legacy || gem.listing !== "legacy") &&
         (kind === "all" || gem.is_support === (kind === "support")) &&
         (color === "all" || gem.color === color),
     )
@@ -121,5 +151,5 @@ function filterGems<TGem extends FilteredGem>(
     .map(({ gem }) => gem);
 }
 
-export { COLOR_FILTERS, KIND_FILTERS, filterGems, filterLabel };
-export type { GemFilter };
+export { COLOR_FILTERS, KIND_FILTERS, filterGems, filterLabel, isListed };
+export type { GemFilter, GemVisibility };

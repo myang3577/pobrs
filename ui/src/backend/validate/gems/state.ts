@@ -62,4 +62,18 @@ function parseGemState(value: unknown, command: string): GemState | null {
   };
 }
 
-export { parseGemState };
+/** Validates the gem states of a skill group. */
+function parseGemStates(value: unknown, command: string): readonly GemState[] {
+  if (!Array.isArray(value)) {
+    throw invalidResponse(command, "expected an array of gem states");
+  }
+  return value.map((entry: unknown) => {
+    const state = parseGemState(entry, command);
+    if (state === null) {
+      throw invalidResponse(command, "expected a gem state");
+    }
+    return state;
+  });
+}
+
+export { parseGemState, parseGemStates };

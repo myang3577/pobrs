@@ -1,5 +1,4 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
@@ -10,19 +9,18 @@
 import type {
   AddGemInput,
   Game,
-  GemOption,
   SkillGroupView,
   UpdateGemInput,
   UpdateSkillGroupInput,
 } from "../../backend/types";
 import type { ComponentProps, JSX } from "react";
 import { AddGemForm } from "./AddGemForm";
-import type { GameList } from "../use-game-list";
 import { GemRow } from "./gem-row/GemRow";
 import { ImbuedSupportField } from "./ImbuedSupportField";
 import { SkillGroupActions } from "./controls/SkillGroupActions";
 import { SkillGroupControls } from "./controls/SkillGroupControls";
 import type { SkillGroupOrder } from "./controls/SkillGroupActions";
+import { SkillGroupTitle } from "./group-header/SkillGroupTitle";
 import { statusBadge } from "../../shared/status-badge";
 import { withKeys } from "../with-keys";
 
@@ -81,11 +79,15 @@ interface SkillGroupCardProps {
   /** Reorder and duplicate handlers. Without them, the order buttons do not show. */
   readonly order?: SkillGroupOrder | undefined;
   readonly game: Game;
-  readonly gems: GameList<GemOption>;
+  readonly gems: ComponentProps<typeof AddGemForm>["gems"];
   readonly ranker: ComponentProps<typeof AddGemForm>["ranker"];
   /** Whether another group in the same slot already holds an imbued support. */
   readonly slotImbuedElsewhere: boolean;
   readonly onToggleGroup: (groupIndex: number) => Promise<boolean>;
+  /** Makes the group the main skill group, by its 1-based number. */
+  readonly onSetMain: (mainSocketGroup: number) => Promise<boolean>;
+  /** Loads the gem states of the hover tooltip of the group. */
+  readonly loadGemStates: ComponentProps<typeof SkillGroupTitle>["loadGemStates"];
   readonly onToggleGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly onSetFullDps: (groupIndex: number, includeInFullDps: boolean) => Promise<boolean>;
   readonly onSetImbuedSupport: (
@@ -100,7 +102,10 @@ interface SkillGroupCardProps {
   readonly onSetGemSkillPart: ComponentProps<typeof GemRow>["onSetGemSkillPart"];
 }
 
-/** One skill group with its gems, Main badge, order and Full DPS controls, and Add Gem form. */
+/**
+ * One skill group with its gems, Main badge, order and Full DPS controls, and Add Gem form. The
+ * header has the mouse shortcuts of upstream.
+ */
 function SkillGroupCard({
   group,
   groupIndex,
@@ -111,6 +116,8 @@ function SkillGroupCard({
   ranker,
   slotImbuedElsewhere,
   onToggleGroup,
+  onSetMain,
+  loadGemStates,
   onToggleGem,
   onSetFullDps,
   onSetImbuedSupport,
@@ -127,26 +134,19 @@ function SkillGroupCard({
   return (
     <article className={`skill-group ${badge.className}`}>
       <div className="skill-group-header">
-        <h3>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={group.enabled}
-              aria-label={`Enable skill group ${title}`}
-              onChange={() => {
-                void onToggleGroup(groupIndex);
-              }}
-            />{" "}
-            {title}
-          </label>
-          {isMain && (
-            <span className="badge skill-main-badge" title="Main skill group of the build">
-              Main
-            </span>
-          )}
-          <span className={`badge ${badge.className}`}>{badge.label}</span>
-          {spirit !== undefined && <span className={spirit.className}>{spirit.label}</span>}
-        </h3>
+        <SkillGroupTitle
+          group={group}
+          groupIndex={groupIndex}
+          title={title}
+          isMain={isMain}
+          status={badge}
+          spirit={spirit}
+          buildRevision={ranker.buildRevision}
+          loadGemStates={loadGemStates}
+          onToggleGroup={onToggleGroup}
+          onSetMain={onSetMain}
+          onSetFullDps={onSetFullDps}
+        />
         <SkillGroupActions
           group={group}
           groupIndex={groupIndex}

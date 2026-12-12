@@ -26,6 +26,7 @@ import { CalcsTab } from "../tabs/CalcsTab";
 import type { CalcsTabProps } from "../tabs/CalcsTab";
 import type { GemRanker } from "../tabs/skills/ranking/format-rank";
 import type { JSX } from "react";
+import { NEW_TAB_VISIBILITY } from "../tabs/skills/ranking/format-rank";
 import { createMockClient } from "../backend/mock-backend";
 import { fitTransform } from "../tree/tree-geometry";
 
@@ -232,7 +233,12 @@ async function nodePoint(kind: string): Promise<{ clientX: number; clientY: numb
  * build, so each request fails.
  */
 function stubRanker(game: Game): GemRanker {
-  return { buildRevision: 0, game, rank: createMockClient().rankGems };
+  return {
+    buildRevision: 0,
+    game,
+    rank: createMockClient().rankGems,
+    visibility: NEW_TAB_VISIBILITY,
+  };
 }
 
 /** A stubbed Calcs inspection response with an overridden `TotalDPS`. */

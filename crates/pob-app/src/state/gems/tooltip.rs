@@ -460,7 +460,10 @@ impl AppState {
         let gem = active_skill_set_ref(doc)
             .and_then(|set| set.groups.get(group_index)?.gems.get(gem_index))
             .ok_or_else(|| not_found(format_args!("gem {gem_index} of group {group_index}")))?;
-        let state = self.gem_states(group_index)?.into_iter().nth(gem_index);
+        let state = self
+            .skill_group_gem_states(group_index)?
+            .into_iter()
+            .nth(gem_index);
         let state = state
             .ok_or_else(|| not_found(format_args!("gem {gem_index} of group {group_index}")))?;
         let pick = GemPick {
@@ -478,8 +481,14 @@ impl AppState {
         })
     }
 
-    /// The states of the gems of a skill group of the active build.
-    fn gem_states(&self, group_index: usize) -> Result<Vec<GemState>, AppError> {
+    /// The states of the gems of a skill group of the active build, in gem order: the level and
+    /// quality with their bonuses, and why a gem does nothing (`AddSocketGroupTooltip`).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, its game data is not loaded, or the calculation
+    /// fails.
+    pub fn skill_group_gem_states(&self, group_index: usize) -> Result<Vec<GemState>, AppError> {
         let doc = self.active_build_ref()?;
         let not_loaded = || AppError::BundleNotLoaded(doc.game);
         let bundle = self.bundle(doc.game).ok_or_else(not_loaded)?;

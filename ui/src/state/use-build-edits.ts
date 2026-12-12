@@ -20,11 +20,11 @@ import type {
   UpdateSkillGroupInput,
 } from "../backend/types";
 import type { ExportEntry, ItemEditRunners, ItemEdits } from "./item-edits";
+import type { GemOptions, SkillGroupPaste } from "../backend/types/gems";
 import { createItemEdits, currentExport, useApplyBuild } from "./item-edits";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { MutationQueue } from "./mutation-queue";
 import type { SkillChoiceEdits } from "../shared/skill-choices/skill-choice-edits";
-import type { SkillGroupPaste } from "../backend/types/gems";
 import type { TreeChoiceEdits } from "../tree/choices/tree-choice-edits";
 import { createSkillChoiceEdits } from "../shared/skill-choices/skill-choice-edits";
 import { createTreeChoiceEdits } from "../tree/choices/tree-choice-edits";
@@ -58,10 +58,12 @@ interface BuildEdits extends ItemEdits, SkillChoiceEdits, TreeChoiceEdits {
   readonly handleMoveSkillGroup: (fromIndex: number, toIndex: number) => Promise<boolean>;
   readonly handlePasteSkillGroup: (paste: SkillGroupPaste) => Promise<boolean>;
   readonly handleImportTreeUrl: (url: string, title: string) => Promise<string | undefined>;
-  readonly handleMoveTreeSpec: (from: number, to: number) => Promise<boolean>;
+  readonly handleMoveSet: (kind: SetKind, from: number, to: number) => Promise<boolean>;
   readonly handlePreviewNode: (nodeId: number, weaponSet: AllocMode) => Promise<NodeDiffPreview>;
   readonly handleRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly handleRemoveSkillGroup: (groupIndex: number) => Promise<boolean>;
+  readonly handleRemoveAllSkillGroups: () => Promise<boolean>;
+  readonly handleSetGemOptions: (options: GemOptions) => Promise<boolean>;
   readonly handleRenameSet: (kind: SetKind, setId: number, title: string) => Promise<boolean>;
   readonly handleResetTree: () => Promise<boolean>;
   readonly handleSetActiveConfigSet: (setId: number) => Promise<boolean>;
@@ -232,13 +234,14 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleExport: async () => (await exportBuild()) !== undefined,
       handleImportTreeUrl: async (url, title) =>
         editWithError(async () => client.importTreeUrl(url, title)),
+      handleMoveSet: async (kind, from, to) => edit(async () => client.moveSet(kind, from, to)),
       handleMoveSkillGroup: async (from, to) => edit(async () => client.moveSkillGroup(from, to)),
-      handleMoveTreeSpec: async (from, to) => edit(async () => client.moveTreeSpec(from, to)),
       handlePasteSkillGroup: async (paste) => edit(async () => client.pasteSkillGroup(paste)),
       handlePreviewNode: async (nodeId, weaponSet) => client.previewNodeToggle(nodeId, weaponSet),
       handlePreviewNodes: async (nodeIds, weaponSet) =>
         client.previewNodesAllocation(nodeIds, weaponSet),
       handleRedo: async () => edit(async () => client.redoBuild()),
+      handleRemoveAllSkillGroups: async () => edit(async () => client.removeAllSkillGroups()),
       handleRemoveConfig: async (name) => edit(async () => client.removeConfigInput(name)),
       handleRemoveGem: async (groupIndex, gemIndex) =>
         edit(async () => client.removeGem(groupIndex, gemIndex)),
@@ -263,6 +266,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleSetConfig: async (name, value) => edit(async () => client.setConfigInput(name, value)),
       handleSetCustomModBlocks: async (blocks) =>
         edit(async () => client.setCustomModBlocks(blocks)),
+      handleSetGemOptions: async (options) => edit(async () => client.setGemOptions(options)),
       handleSetGemSkillPart: async (groupIndex, gemIndex, skillPart) =>
         edit(async () => client.setGemSkillPart(groupIndex, gemIndex, skillPart)),
       handleSetImbuedSupport: async (groupIndex, imbuedSupport) =>

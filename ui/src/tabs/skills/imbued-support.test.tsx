@@ -103,6 +103,8 @@ function renderCard(view: SkillGroupView): void {
       ranker={stubRanker("poe1")}
       slotImbuedElsewhere={false}
       onToggleGroup={action}
+      onSetMain={action}
+      loadGemStates={vi.fn<() => Promise<never[]>>().mockResolvedValue([])}
       onToggleGem={action}
       onSetFullDps={action}
       onSetImbuedSupport={action}

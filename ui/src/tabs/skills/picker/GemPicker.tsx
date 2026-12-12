@@ -6,24 +6,24 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { GemOption, GemRankEntry } from "../../backend/types";
-import { filterGems, filterLabel } from "./gem-filters";
-import { gameListNotice, noticeRole } from "../use-game-list";
+import type { GemOption, GemRankEntry } from "../../../backend/types";
+import { filterGems, isListed } from "./gem-filters";
+import { gameListNotice, noticeRole } from "../../use-game-list";
 import { useMemo, useState } from "react";
-import type { GameList } from "../use-game-list";
+import type { GameList } from "../../use-game-list";
 import type { GemFilter } from "./gem-filters";
 import { GemFilterControls } from "./GemFilterControls";
-import { GemHoverPreview } from "../../assets/ui-art/GemHoverPreview";
-import { GemIcon } from "../../assets/ui-art/GemIcon";
-import { GemRankControls } from "./ranking/GemRankControls";
-import type { GemRanker } from "./ranking/format-rank";
-import { INITIAL_RANK_OPTIONS } from "./ranking/format-rank";
+import { GemHoverPreview } from "../../../assets/ui-art/GemHoverPreview";
+import { GemPickerRow } from "./GemPickerRow";
+import type { GemRanker } from "../ranking/format-rank";
+import { INITIAL_RANK_OPTIONS } from "../ranking/format-rank";
 import type { JSX } from "react";
-import { RankedGemList } from "./ranking/RankedGemList";
+import { RankSettings } from "../ranking/RankSettings";
+import { RankedGemList } from "../ranking/RankedGemList";
 
 const MAX_SHOWN = 100;
 
-const INITIAL_FILTER: GemFilter = { color: "all", kind: "all", legacy: false, query: "" };
+const INITIAL_FILTER: GemFilter = { color: "all", kind: "all", query: "" };
 
 interface GemPickerProps {
   readonly groupIndex: number;
@@ -37,16 +37,9 @@ interface GemPickerProps {
   readonly onAddRanked: (entry: GemRankEntry) => void;
 }
 
-function kindLabel(gem: GemOption): string {
-  if (gem.is_support) {
-    return filterLabel("support");
-  }
-  return filterLabel("active");
-}
-
 /**
- * Searchable list of gems. With Rank gems on, it lists the gems that can change the selected stat
- * by their change instead.
+ * Searchable list of the gems that the Gem Options list. With Sort gems by DPS on, it lists the
+ * gems that can change the sort stat by their change instead.
  */
 function GemPicker({
   groupIndex,
@@ -60,37 +53,45 @@ function GemPicker({
   const [filter, setFilter] = useState(INITIAL_FILTER);
   const [rankOptions, setRankOptions] = useState(INITIAL_RANK_OPTIONS);
   const [hoveredGem, setHoveredGem] = useState<GemOption>();
-  const matches = useMemo(
-    () =>
-      filterGems(
-        gems.items.filter((gem) => gem.listing !== "imbued"),
-        filter,
-      ),
-    [gems, filter],
-  );
+  const { visibility } = ranker;
+  const [shown, hidden] = useMemo(() => {
+    const offered = gems.items.filter((gem) => gem.listing !== "imbued");
+    const unlisted = offered.filter((gem) => !isListed(gem, visibility));
+    return [
+      offered.filter((gem) => isListed(gem, visibility)),
+      new Set(unlisted.map((gem) => gem.gem_id)),
+    ] as const;
+  }, [gems, visibility]);
+  const matches = useMemo(() => filterGems(shown, filter), [shown, filter]);
   const notice = gameListNotice(gems, "gems");
-  const listed = !rankOptions.enabled;
+  const ranked = visibility.options.sort_gems_by_dps;
+  const listed = !ranked;
   return (
     <div className="gem-picker">
       <GemFilterControls groupTitle={groupTitle} filter={filter} onChange={setFilter} />
-      <GemRankControls
-        game={ranker.game}
-        groupTitle={groupTitle}
-        options={rankOptions}
-        onChange={setRankOptions}
-      />
-      {rankOptions.enabled && (
+      {ranked && (
+        <RankSettings
+          game={ranker.game}
+          groupTitle={groupTitle}
+          defaultQuality={visibility.options.default_gem_quality}
+          options={rankOptions}
+          onChange={setRankOptions}
+        />
+      )}
+      {ranked && (
         <RankedGemList
           ranker={ranker}
           groupIndex={groupIndex}
           groupTitle={groupTitle}
+          field={visibility.options.sort_gems_by_dps_field}
           options={rankOptions}
           filter={filter}
+          hidden={hidden}
           adding={addingRanked}
           onAdd={onAddRanked}
         />
       )}
-      {listed && notice !== undefined && (
+      {notice !== undefined && (
         <p className="muted" role={noticeRole(gems)}>
           {notice}
         </p>
@@ -101,32 +102,15 @@ function GemPicker({
       {listed && (
         <ul className="gem-list" aria-label={`Gems for ${groupTitle}`}>
           {matches.slice(0, MAX_SHOWN).map((gem) => (
-            <li key={`${gem.skill_id}:${gem.is_support}`}>
-              <button
-                type="button"
-                onClick={() => {
-                  onPick(gem);
-                }}
-                onMouseEnter={() => {
-                  setHoveredGem(gem);
-                }}
-                onMouseLeave={() => {
-                  setHoveredGem(undefined);
-                }}
-                onFocus={() => {
-                  setHoveredGem(gem);
-                }}
-                onBlur={() => {
-                  setHoveredGem(undefined);
-                }}
-              >
-                <span className={`gem-dot gem-dot-${gem.color}`} aria-hidden="true" />
-                <GemIcon nameSpec={gem.name} skillId={gem.skill_id} />
-                <span className={`gem-color-${gem.color}`}>{gem.name}</span>{" "}
-                <span className="badge">{kindLabel(gem)}</span>{" "}
-                <span className="muted">{filterLabel(gem.color)}</span>
-              </button>
-            </li>
+            <GemPickerRow
+              key={`${gem.skill_id}:${gem.is_support}`}
+              gem={gem}
+              onPick={onPick}
+              onHover={setHoveredGem}
+              onLeave={() => {
+                setHoveredGem(undefined);
+              }}
+            />
           ))}
         </ul>
       )}
@@ -136,7 +120,7 @@ function GemPicker({
           gemId={hoveredGem.gem_id}
           skillId={hoveredGem.skill_id}
           level={hoveredGem.default_level}
-          quality={0}
+          quality={visibility.options.default_gem_quality}
         />
       )}
       {listed && matches.length > MAX_SHOWN && (

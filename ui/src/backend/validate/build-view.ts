@@ -26,8 +26,8 @@ import {
   parseStringArray,
   parseStringMap,
 } from "./primitives";
+import { parseBuildGemOptions, parseSkillChoices, parseSkillGroupView } from "./gems/groups";
 import { parseFullDpsSkillRows, parseNonFiniteStats } from "./calcs/breakdown";
-import { parseSkillChoices, parseSkillGroupView } from "./gems/groups";
 import { parseTreeChoices, parseTreeFields } from "./tree";
 import { parseAllocationCounts } from "./tree/allocation-counts";
 import { parseConfigView } from "./config";
@@ -139,6 +139,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
     flags: parseBooleanMap(obj, "flags", command),
     full_dps_skills: parseFullDpsSkillRows(obj, command),
     game: parseGameValue(obj["game"], command, "game"),
+    gem_options: parseBuildGemOptions(obj, command),
     is_dirty: expectBoolean(obj, "is_dirty", command),
     item_sets: parseSetSummaries(obj, "item_sets", command),
     level: expectNumber(obj, "level", command),

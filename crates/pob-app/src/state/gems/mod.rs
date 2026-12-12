@@ -12,6 +12,7 @@ mod groups_tests;
 mod monsters;
 mod options;
 mod ranking;
+mod sockets;
 mod source_groups;
 #[cfg(test)]
 mod tests;
