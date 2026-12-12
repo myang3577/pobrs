@@ -94,8 +94,9 @@ fn accepts_defaults_only_where_the_model_has_them() -> TestResult {
     ] {
         assert_eq!(diff(&gem(loaded), &gem(saved))?.len(), 1, "{loaded}");
     }
-    // An unknown empty element is data.
-    assert_eq!(diff("<Party/>", "")?.len(), 1);
+    // An unknown empty element is data. An empty `<Party>` has only the defaults of the model.
+    assert_eq!(diff("<Future/>", "")?.len(), 1);
+    assert_eq!(diff("<Party/>", "")?, NONE);
     Ok(())
 }
 
