@@ -1,8 +1,10 @@
-//! The `<Calcs>` and `<TreeView>` elements (`CalcsTab:Save` and `PassiveTreeView:Save`).
+//! The `<Calcs>`, `<TreeView>`, and `<TimelessData>` elements (`CalcsTab:Save`,
+//! `PassiveTreeView:Save`, and `buildMode:Save`).
 
+use pob_core::Game;
 use pob_core::build_xml::{
-    BuildDocument, CalcsTabState, ConfigInput, TreeViewState, buff_mode_name, calcs_subsection_id,
-    lua_tostring,
+    BuildDocument, CalcsTabState, ConfigInput, TimelessFinderState, TreeViewState, buff_mode_name,
+    calcs_subsection_id, lua_tostring,
 };
 use pob_data_gen::display::DisplayData;
 
@@ -97,4 +99,33 @@ pub(super) fn tree_view_element(view: &TreeViewState) -> Element {
         .attr("searchStr", &view.search)
         .attr("showStatDifferences", view.show_stat_differences)
         .unmodelled(&view.unmodelled)
+}
+
+/// `<TimelessData>`. Upstream writes it for every build, and `socketAllocate` only in `PoE` 1.
+pub(super) fn timeless_element(game: Game, state: &TimelessFinderState) -> Element {
+    let [first, second] = state.devotion_variants;
+    let allocate = (game == Game::Poe1 && state.socket_allocate).then_some(&true);
+    let mut element = Element::new("TimelessData")
+        .attr_opt("jewelTypeId", state.jewel_type.as_ref())
+        .attr_opt("conquerorTypeId", state.conqueror.as_ref())
+        .attr("devotionVariant1", first)
+        .attr("devotionVariant2", second)
+        .attr_opt("jewelSocketId", state.socket.as_ref())
+        .attr_opt("fallbackWeightModeIdx", state.fallback_weight_mode.as_ref())
+        .attr_opt("socketFilter", state.socket_filter.then_some(&true))
+        .attr_opt("socketAllocate", allocate)
+        .attr_opt(
+            "socketFilterDistance",
+            state.socket_filter_distance.as_ref(),
+        );
+    // Upstream writes the line breaks of the search lists raw.
+    for (name, list) in [
+        ("searchList", &state.search_list),
+        ("searchListFallback", &state.search_list_fallback),
+    ] {
+        if let Some(list) = list {
+            element = element.attr_raw_newlines(name, list);
+        }
+    }
+    element.unmodelled(&state.unmodelled)
 }

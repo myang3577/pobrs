@@ -67,6 +67,7 @@ fn blank_build(game: Game, bundle: Option<&GameBundle>) -> BuildDocument {
             spectres: Vec::new(),
             beast_companions: Vec::new(),
             results: pob_core::build_xml::CalculatedResults::default(),
+            timeless: pob_core::build_xml::TimelessFinderState::default(),
             unmodelled: Unmodelled::default(),
         },
         active_spec: 1,

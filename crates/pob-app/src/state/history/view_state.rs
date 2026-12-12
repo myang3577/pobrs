@@ -1,8 +1,9 @@
-//! The view state that a save writes: the passive tree view, the stat difference toggles, and the
-//! skill, the options, and the sections of the Calcs tab.
+//! The view state that a save writes: the passive tree view, the stat difference toggles, the
+//! skill, the options, and the sections of the Calcs tab, and the state of the timeless jewel seed
+//! finder.
 
 use pob_core::CalcMode;
-use pob_core::build_xml::{BuildDocument, TreeViewState};
+use pob_core::build_xml::{BuildDocument, TimelessFinderState, TreeViewState};
 
 use crate::{AppError, AppState};
 
@@ -107,5 +108,29 @@ impl AppState {
                 calcs.show_minion = Some(show_minion);
             }
         })
+    }
+
+    /// Sets the state of the timeless jewel seed finder (`<TimelessData>`). It keeps the
+    /// unmodelled XML data. Upstream sets no `modFlag` for the Node Distance, the Devotion
+    /// modifiers, and the fallback weight mode, so only a change of the other options makes the
+    /// build unsaved.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported.
+    pub fn set_timeless_finder(&mut self, state: &TimelessFinderState) -> Result<(), AppError> {
+        self.change_view(|doc| {
+            doc.meta.timeless = TimelessFinderState {
+                unmodelled: doc.meta.timeless.unmodelled.clone(),
+                ..state.clone()
+            };
+        })?;
+        self.history.change_clean(&|doc: &mut BuildDocument| {
+            let saved = &mut doc.meta.timeless;
+            saved.devotion_variants = state.devotion_variants;
+            saved.fallback_weight_mode = state.fallback_weight_mode;
+            saved.socket_filter_distance = state.socket_filter_distance;
+        });
+        Ok(())
     }
 }

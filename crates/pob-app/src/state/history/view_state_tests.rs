@@ -1,6 +1,8 @@
 //! The view state of the build: `<Calcs>`, `<TreeView>`, and `<Items showStatDifferences>`.
 
-use pob_core::build_xml::{BuildDocument, CalcsSectionState, ConfigInput, TreeViewState};
+use pob_core::build_xml::{
+    BuildDocument, CalcsSectionState, ConfigInput, TimelessFinderState, TreeViewState,
+};
 use pob_core::{CalcMode, Game};
 
 use crate::tests::bundle;
@@ -214,5 +216,76 @@ fn a_save_writes_a_calcs_group_of_the_build() -> TestResult {
         xml.contains("<Input name=\"skill_number\" number=\"2\"/>"),
         "{xml}"
     );
+    Ok(())
+}
+
+const TIMELESS_XML: &str = "<PathOfBuilding><Build level=\"1\"><TimelessData jewelTypeId=\"4\" \
+    conquerorTypeId=\"2\" devotionVariant1=\"3\" devotionVariant2=\"5\" jewelSocketId=\"-1\" \
+    fallbackWeightModeIdx=\"2\" socketFilter=\"true\" socketAllocate=\"true\" \
+    socketFilterDistance=\"4\" searchList=\"templar_notable_devotion, 1, 0, 0\n\
+    templar_small_devotion, 2, 0, required\" searchListFallback=\"\"/></Build>\
+    <Tree activeSpec=\"1\"><Spec classId=\"1\" ascendClassId=\"0\" nodes=\"1\"/></Tree>\
+    </PathOfBuilding>";
+
+/// `buildMode:Load` reads `<TimelessData>`, and `buildMode:Save` writes it again.
+#[test]
+fn the_timeless_finder_state_loads_and_saves_as_upstream() -> TestResult {
+    let doc = BuildDocument::parse(TIMELESS_XML)?;
+    let state = &doc.meta.timeless;
+    assert_eq!(
+        (state.jewel_type, state.conqueror, state.socket),
+        (Some(4), Some(2), Some(-1))
+    );
+    assert_eq!(state.devotion_variants, [3, 5]);
+    assert_eq!(state.fallback_weight_mode, Some(2));
+    assert!(state.socket_filter && state.socket_allocate);
+    assert_eq!(state.socket_filter_distance, Some(4));
+    assert_eq!(
+        state.search_list.as_deref(),
+        Some("templar_notable_devotion, 1, 0, 0\ntemplar_small_devotion, 2, 0, required")
+    );
+    let xml = export_xml(&doc, None, Ok(None));
+    assert!(xml.contains("searchList=\"templar_notable_devotion, 1, 0, 0\ntemplar_small"));
+    assert_eq!(BuildDocument::parse(&xml)?.meta.timeless, *state);
+    // A build without the element saves the state of a new build, as upstream does.
+    let new = BuildDocument::parse("<PathOfBuilding><Build level=\"1\"/></PathOfBuilding>")?;
+    assert!(export_xml(&new, None, Ok(None)).contains(
+        "<TimelessData devotionVariant1=\"1\" devotionVariant2=\"1\" searchList=\"\" \
+         searchListFallback=\"\"/>"
+    ));
+    Ok(())
+}
+
+/// Upstream sets `modFlag` when the jewel, the conqueror, the socket, a check box, or a search
+/// list changes, but not for the Node Distance, the Devotion modifiers, or the fallback weight
+/// mode.
+#[test]
+fn a_timeless_finder_change_makes_the_build_unsaved_unless_upstream_keeps_it_saved() -> TestResult {
+    let mut state = AppState::new();
+    state.load_bundle(bundle(Game::Poe1)?);
+    state.import_build(TIMELESS_XML)?;
+    state.mark_saved("Timeless");
+    let saved = state
+        .active_build()
+        .ok_or("no build")?
+        .meta
+        .timeless
+        .clone();
+    state.set_timeless_finder(&TimelessFinderState {
+        devotion_variants: [1, 1],
+        fallback_weight_mode: Some(1),
+        socket_filter_distance: Some(0),
+        ..saved.clone()
+    })?;
+    assert!(!state.is_dirty());
+    assert!(!state.can_undo());
+    state.set_timeless_finder(&TimelessFinderState {
+        conqueror: Some(3),
+        ..saved.clone()
+    })?;
+    assert!(state.is_dirty());
+    assert!(!state.can_undo());
+    state.set_timeless_finder(&saved)?;
+    assert!(!state.is_dirty());
     Ok(())
 }

@@ -16,6 +16,7 @@ mod party;
 mod reader;
 mod results;
 mod skills;
+mod timeless;
 mod tree;
 mod unmodelled;
 mod view_state;
@@ -40,6 +41,7 @@ pub use self::party::{
 };
 use self::reader::Reader;
 pub use self::results::{CalculatedResults, SavedBuffs, SavedFullDpsSkill, SavedStat};
+pub use self::timeless::TimelessFinderState;
 pub use self::tree::ClusterHashFormat;
 pub use self::unmodelled::{CALCULATED_RESULTS, Unmodelled, XmlContent, XmlElement, part_key};
 pub use self::view_state::{
@@ -194,6 +196,8 @@ pub struct BuildMeta {
     /// Calculated results for other tools: `<PlayerStat>`, `<FullDPSSkill>`, `<MinionStat>`, and
     /// `<Buffs>`.
     pub results: CalculatedResults,
+    /// State of the timeless jewel seed finder (`<TimelessData>`).
+    pub timeless: TimelessFinderState,
     /// XML data of the element that the model does not read.
     #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,
@@ -701,6 +705,11 @@ fn read_meta(mut build: Reader<'_, '_>, game: Game) -> Result<BuildMeta, BuildXm
         spectres: minion::read_minion_types(&mut build, "Spectre"),
         beast_companions: minion::read_minion_types(&mut build, "BeastCompanion"),
         results: CalculatedResults::read(&mut build),
+        timeless: build
+            .child("TimelessData")
+            .map(TimelessFinderState::read)
+            .transpose()?
+            .unwrap_or_default(),
         unmodelled: build.unmodelled()?,
     })
 }

@@ -31,6 +31,23 @@ const RULES: &[(&str, &[(&str, Rule)])] = &[
             ("characterLevelAutoMode", Flag(false)),
         ],
     ),
+    (
+        "Build/TimelessData",
+        &[
+            ("jewelTypeId", Number),
+            ("conquerorTypeId", Number),
+            ("devotionVariant1", Optional("1")),
+            ("devotionVariant2", Optional("1")),
+            ("jewelSocketId", Number),
+            ("fallbackWeightModeIdx", Number),
+            ("socketFilter", Flag(false)),
+            ("socketAllocate", Flag(false)),
+            // A load reads an absent distance as 0.
+            ("socketFilterDistance", Optional("0")),
+            ("searchList", Optional("")),
+            ("searchListFallback", Optional("")),
+        ],
+    ),
     ("Tree", &[("activeSpec", Optional("1"))]),
     (
         "Tree/Spec",
@@ -150,6 +167,7 @@ const RULES: &[(&str, &[(&str, Rule)])] = &[
 
 /// Elements that a save can add or omit when they have no data.
 const OPTIONAL_WHEN_EMPTY: &[&str] = &[
+    "Build/TimelessData",
     "Tree",
     "Skills",
     "Items",

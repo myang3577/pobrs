@@ -1,6 +1,6 @@
 //! Check that a save of `pobrs` writes the state of the app as a save of upstream writes it: the
-//! calculated results of `<Build>`, the cluster hash format of each spec, the stat difference
-//! toggle of the items, `<Calcs>`, and `<TreeView>`.
+//! calculated results of `<Build>`, `<TimelessData>`, the cluster hash format of each spec, the
+//! stat difference toggle of the items, `<Calcs>`, and `<TreeView>`.
 //!
 //! The upstream save of a build is `<game>/saved/<build>.xml` in the corpus, which
 //! `tools/parity/save.sh` writes. The values of the stats are not compared here: the golden
@@ -19,6 +19,21 @@ const RESULT_ATTRIBUTES: &[(&str, &[&str])] = &[
     ("FullDPSSkill", &["stat", "skillPart", "source"]),
     ("MinionStat", &["stat"]),
     ("Buffs", &["buffList", "combatList", "curseList"]),
+];
+
+/// Attributes of `<TimelessData>`.
+const TIMELESS_ATTRIBUTES: &[&str] = &[
+    "jewelTypeId",
+    "conquerorTypeId",
+    "devotionVariant1",
+    "devotionVariant2",
+    "jewelSocketId",
+    "fallbackWeightModeIdx",
+    "socketFilter",
+    "socketAllocate",
+    "socketFilterDistance",
+    "searchList",
+    "searchListFallback",
 ];
 
 /// Loads a build as upstream does, saves it, and compares the save with the save of upstream.
@@ -78,6 +93,12 @@ fn summary(root: Node<'_, '_>) -> Vec<(String, String)> {
             for node in build.children().filter(|n| n.has_tag_name(name)) {
                 lines.push((format!("Build/{name}"), attribute_values(node, attributes)));
             }
+        }
+        for node in build.children().filter(|n| n.has_tag_name("TimelessData")) {
+            lines.push((
+                "Build/TimelessData".to_owned(),
+                attribute_values(node, TIMELESS_ATTRIBUTES),
+            ));
         }
     }
     for spec in elements("Tree").flat_map(|tree| tree.children().filter(|n| n.has_tag_name("Spec")))

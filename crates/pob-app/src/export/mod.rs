@@ -26,7 +26,7 @@ pub use self::build_planner::{
 };
 use self::items::items_element;
 use self::skills::skills_element;
-use self::view_state::{calcs_element, tree_view_element};
+use self::view_state::{calcs_element, timeless_element, tree_view_element};
 use crate::element::Element;
 use crate::evaluate::calcs_output;
 use crate::import::is_url_only;
@@ -138,7 +138,7 @@ pub(crate) fn build_to_xml(doc: &BuildDocument, display: Option<&DisplayData>) -
     };
     let sections = &doc.unmodelled;
     let mut root = Element::new(root)
-        .child(build_element(&doc.meta))
+        .child(build_element(doc.game, &doc.meta))
         .child(tree_element(doc).unmodelled_part(sections, "Tree"))
         .child(skills_element(doc).unmodelled_part(sections, "Skills"))
         .child(items_element(doc).unmodelled_part(sections, "Items"))
@@ -161,7 +161,7 @@ fn join_ids(ids: &[u32]) -> String {
     ids.join(",")
 }
 
-fn build_element(meta: &BuildMeta) -> Element {
+fn build_element(game: Game, meta: &BuildMeta) -> Element {
     Element::new("Build")
         .attr("level", meta.level)
         .attr_opt("targetVersion", meta.target_version.as_ref())
@@ -176,6 +176,7 @@ fn build_element(meta: &BuildMeta) -> Element {
         .children(minion_types("Spectre", &meta.spectres))
         .children(minion_types("BeastCompanion", &meta.beast_companions))
         .children(results_elements(&meta.results))
+        .child(timeless_element(game, &meta.timeless))
         .unmodelled(&meta.unmodelled)
 }
 
