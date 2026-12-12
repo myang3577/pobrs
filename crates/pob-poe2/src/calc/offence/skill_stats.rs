@@ -158,10 +158,11 @@ fn record_minion_revival(
         Some(ModValue::Number(seconds)) => seconds,
         _ => default_base,
     };
-    out.set(
-        "MinionRevivalSpeed",
-        base / calc_mod(db, cfg, &["MinionRevivalSpeed"]),
-    );
+    let speed = calc_mod(db, cfg, &["MinionRevivalSpeed"]);
+    out.set("MinionRevivalSpeed", base / speed);
+    if let Some(b) = out.breakdown() {
+        calcs::offence::skill_kinds::minion_revival(b, base, speed);
+    }
 }
 
 /// Emits how many minions one use of a minion skill summons (`CalcOffence.lua:1568-1571`).
@@ -218,9 +219,12 @@ pub(super) fn record(
     .max(0.0);
     out.set("DurationMod", duration_mod);
     if setup.types.contains("IceCrystal") {
-        let crystal_life = db.sum(ModType::Base, &["IceCrystalLifeBase"], cfg)
-            * calc_mod(db, cfg, &["IceCrystalLife"]);
-        out.set("IceCrystalLife", crystal_life);
+        let base = db.sum(ModType::Base, &["IceCrystalLifeBase"], cfg);
+        let factor = calc_mod(db, cfg, &["IceCrystalLife"]);
+        out.set("IceCrystalLife", base * factor);
+        if let Some(b) = out.breakdown() {
+            calcs::offence::skill_kinds::ice_crystal_life(b, base, factor);
+        }
     }
     record_effect_mods(db, cfg, setup, out);
     let revival_base = env.misc.minion_revival_time_base;
