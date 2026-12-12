@@ -77,5 +77,10 @@ function parseComparePowerReport(value: unknown, command: string): ComparePowerR
   };
 }
 
-export { parseComparePowerReport, parseComparedBuilds };
+/** The cell IDs of `compare_calcs_differences`. */
+function parseCalcsDifferences(value: unknown, command: string): readonly string[] {
+  return parseStringArray({ cells: value }, "cells", command);
+}
+
+export { parseCalcsDifferences, parseComparePowerReport, parseComparedBuilds };
 export { parseTreeSpecDiff } from ".";

@@ -12,14 +12,12 @@ import type { JSX } from "react";
 import { OptionControl } from "../../config/catalog/OptionControl";
 import { useMemo } from "react";
 
-/** The edits of the options of one build. `undefined` when the option is not editable there. */
+/** The edits of the options of one build. */
 interface SideEdits {
   /** Accessible name of the control of the side, for example `Compared build`. */
   readonly name: string;
   readonly onChange: (row: CompareConfigRow, value: ConfigScalar) => Promise<boolean>;
   readonly onClear: (row: CompareConfigRow) => Promise<boolean>;
-  /** Whether the side can change the option. */
-  readonly canEdit: (row: CompareConfigRow) => boolean;
 }
 
 interface CompareConfigSectionProps {
@@ -40,9 +38,6 @@ function Cell({
   readonly value: CompareConfigRow["primary"];
 }): JSX.Element {
   const option = useMemo(() => ({ ...row.option, label: side.name }), [row.option, side.name]);
-  if (!side.canEdit(row)) {
-    return <span aria-label={side.name}>{value.shown}</span>;
-  }
   return (
     <OptionControl
       option={option}

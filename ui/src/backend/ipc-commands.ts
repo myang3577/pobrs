@@ -14,17 +14,18 @@ import type {
 } from "./types";
 import { parseAnointRankResult, parseNodePowerResult, parseTreeUrl } from "./validate/node-power";
 import {
+  parseCalcsDifferences,
+  parseComparePowerReport,
+  parseComparedBuilds,
+  parseTreeSpecDiff,
+} from "./validate/compare/compare-view";
+import {
   parseCalcsInspectView,
   parseNodeDiffPreview,
   parseOptionalPath,
   parseTreeSpecRows,
   parseTreeSpecTooltip,
 } from "./validate/build-view";
-import {
-  parseComparePowerReport,
-  parseComparedBuilds,
-  parseTreeSpecDiff,
-} from "./validate/compare/compare-view";
 import {
   parseTimelessFallbackWeights,
   parseTimelessFinderCatalog,
@@ -238,6 +239,11 @@ function createCompareCommands(invoke: Invoke, edit: EditCommand): CompareComman
   return {
     addComparedBuild: async (input, label) => compared("add_compared_build", { input, label }),
     addComparedSavedBuild: async (name) => compared("add_compared_saved_build", { name }),
+    compareCalcsDifferences: async (index, primary, other) =>
+      parseCalcsDifferences(
+        await invoke("compare_calcs_differences", { compared: other, index, primary }),
+        "compare_calcs_differences",
+      ),
     comparePowerReport: async (index, stat, categories) =>
       parseComparePowerReport(
         await invoke("compare_power_report", { categories, index, stat }),

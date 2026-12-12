@@ -7,13 +7,18 @@
 // The set options are new on each render, as the sets of the build change.
 /* oxlint-disable react-perf/jsx-no-new-array-as-prop */
 
+// The IPC edit takes null for a choice to keep.
+/* oxlint-disable unicorn/no-null */
+
 import { CHARACTER_CHOICES, configValue, defaultText } from "../../config/catalog/options";
 import type { CompareConfigRow } from "./config-rows";
 import { CompareConfigSection } from "./CompareConfigSection";
 import type { CompareViewProps } from "../compare-view-props";
+import type { ComparedEdit } from "../../../backend/types";
 import type { ConfigScalar } from "../../../backend/types/config";
 import { HeaderSelect } from "../../../header/HeaderSelect";
 import type { JSX } from "react";
+import type { SetCharacterChoicesInput } from "../../../backend/types/character";
 import { compareConfigSections } from "./config-rows";
 import { useConfigCatalog } from "./use-config-catalog";
 import { useState } from "react";
@@ -34,6 +39,24 @@ function isDefault(row: CompareConfigRow, value: ConfigScalar): boolean {
   return String(value) === defaultText(row.option);
 }
 
+/** The field of the compared edit for each character choice. */
+const CHOICE_FIELDS = {
+  bandit: "bandit",
+  pantheonMajor: "pantheon_major",
+  pantheonMinor: "pantheon_minor",
+} as const;
+
+/** The edit of the bandit or a pantheon god of a compared build. Other choices stay. */
+function characterChoicesEdit(choice: keyof SetCharacterChoicesInput, value: string): ComparedEdit {
+  return {
+    bandit: null,
+    kind: "character_choices",
+    pantheon_major: null,
+    pantheon_minor: null,
+    [CHOICE_FIELDS[choice]]: value,
+  };
+}
+
 /** The config comparison of upstream: both builds' options side by side, each editable. */
 function CompareConfig(props: CompareViewProps): JSX.Element {
   const { compared, index, onEditCompared, primary, workbench } = props;
@@ -43,7 +66,6 @@ function CompareConfig(props: CompareViewProps): JSX.Element {
   const [showAll, setShowAll] = useState(false);
   const sections = compareConfigSections(catalog, { compared, primary }, { query, showAll });
   const primarySide = {
-    canEdit: (): boolean => true,
     name: "Your build",
     onChange: async (row: CompareConfigRow, value: ConfigScalar): Promise<boolean> => {
       const choice = CHARACTER_CHOICES.get(row.option.name);
@@ -59,11 +81,13 @@ function CompareConfig(props: CompareViewProps): JSX.Element {
       row.primary.saved === undefined || edits.handleRemoveConfig(row.option.name),
   };
   const comparedSide = {
-    // The compared build keeps its bandit and pantheon outside the config set.
-    canEdit: (row: CompareConfigRow): boolean => !CHARACTER_CHOICES.has(row.option.name),
     name: "Compared build",
     onChange: async (row: CompareConfigRow, value: ConfigScalar): Promise<boolean> => {
       const { name } = row.option;
+      const choice = CHARACTER_CHOICES.get(name);
+      if (choice !== undefined) {
+        return onEditCompared(characterChoicesEdit(choice, String(value)));
+      }
       if (isDefault(row, value)) {
         return onEditCompared({ kind: "remove_config", name });
       }

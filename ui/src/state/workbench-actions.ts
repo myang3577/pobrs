@@ -150,6 +150,7 @@ function compareCommands(client: IpcClient): WorkbenchActions["compare"] {
   return {
     addComparedBuild: async (...args) => client.addComparedBuild(...args),
     addComparedSavedBuild: async (...args) => client.addComparedSavedBuild(...args),
+    compareCalcsDifferences: async (...args) => client.compareCalcsDifferences(...args),
     comparePowerReport: async (...args) => client.comparePowerReport(...args),
     editComparedBuild: async (...args) => client.editComparedBuild(...args),
     getCompareView: async () => client.getCompareView(),

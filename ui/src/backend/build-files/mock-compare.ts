@@ -17,7 +17,8 @@ import type {
 } from "../types";
 import { addItem, equipPoolItem, nextItemId } from "../mock-build/item-pool";
 import { createSet, createSetMockCommands, diffBuilds } from "../mock-build/sets";
-import { removeConfig, setConfig, setTreeJewel } from "../mock-edits";
+import { removeConfig, setCharacterChoices, setConfig, setTreeJewel } from "../mock-edits";
+import type { SetCharacterChoicesInput } from "../types/character";
 import { createSkillMockCommands } from "../mock-build/skill-commands";
 
 interface CompareEntry {
@@ -148,6 +149,31 @@ function copyConfig(build: BuildView, compared: BuildView): BuildView {
   return next;
 }
 
+/** The input of `setCharacterChoices` for an edit of the bandit and the pantheon. */
+function characterInput(
+  change: Extract<ComparedEdit, { kind: "character_choices" }>,
+): SetCharacterChoicesInput {
+  return {
+    ...(change.bandit !== null && { bandit: change.bandit }),
+    ...(change.pantheon_major !== null && { pantheonMajor: change.pantheon_major }),
+    ...(change.pantheon_minor !== null && { pantheonMinor: change.pantheon_minor }),
+  };
+}
+
+/** A config or character edit of a compared build. `undefined` for the edits of other commands. */
+function directEdit(change: ComparedEdit): ((build: BuildView) => BuildView) | undefined {
+  if (change.kind === "config") {
+    return (build) => setConfig(build, change.name, change.value);
+  }
+  if (change.kind === "remove_config") {
+    return (build) => removeConfig(build, change.name);
+  }
+  if (change.kind === "character_choices") {
+    return (build) => setCharacterChoices(build, characterInput(change));
+  }
+  return undefined;
+}
+
 /** Applies an edit of the sets or the skills of a compared build with the mock commands. */
 async function applyEdit(commands: EntryCommands, change: ComparedEdit): Promise<void> {
   if (change.kind === "sets") {
@@ -204,15 +230,14 @@ function createMockCompare(context: MockCompareContext): MockCompare {
       target.build = context.recalculate(target.build, fn(target.build));
       return target.build;
     }
-    if (change.kind === "config") {
-      run((build) => setConfig(build, change.name, change.value));
-    } else if (change.kind === "remove_config") {
-      run((build) => removeConfig(build, change.name));
-    } else {
+    const direct = directEdit(change);
+    if (direct === undefined) {
       const { loaded } = context;
       const setCommands = createSetMockCommands(run);
       const skillCommands = createSkillMockCommands(run, { build: () => target.build, loaded });
       await applyEdit({ ...setCommands, ...skillCommands }, change);
+    } else {
+      run(direct);
     }
     return view();
   }
@@ -222,6 +247,11 @@ function createMockCompare(context: MockCompareContext): MockCompare {
     clear: () => {
       entries.length = 0;
       active = 0;
+    },
+    // The mock builds have no modifier breakdowns that differ.
+    compareCalcsDifferences: async (index) => {
+      entryAt(index);
+      return [];
     },
     comparePowerReport: async (index, stat, categories) => ({
       rows: categories.tree

@@ -67,6 +67,13 @@ type ComparedEdit =
       readonly active_skill: number | null;
       readonly choices: SkillChoicesUpdate;
     }
+  | {
+      readonly kind: "character_choices";
+      /** `null` keeps the choice. */
+      readonly bandit: string | null;
+      readonly pantheon_major: string | null;
+      readonly pantheon_minor: string | null;
+    }
   | { readonly kind: "config"; readonly name: string; readonly value: ConfigValue }
   | {
       readonly kind: "main_active_skill";
@@ -94,6 +101,16 @@ interface CompareCommands {
     target: CalcsSkillTarget,
     cell?: string,
   ) => Promise<CalcsInspectView>;
+  /**
+   * The IDs of the first cells of the Calcs rows that show the same value for the active build
+   * with `primary` and the compared build with `compared`, but whose modifiers or stat breakdowns
+   * differ.
+   */
+  readonly compareCalcsDifferences: (
+    index: number,
+    primary: CalcsSkillTarget,
+    compared: CalcsSkillTarget,
+  ) => Promise<readonly string[]>;
   /** Copies the active tree spec of a compared build to the active build. */
   readonly copyComparedSpec: (index: number, activate: boolean) => Promise<BuildView>;
   /** Copies an item of a compared build to the active build. `equip` also equips it. */

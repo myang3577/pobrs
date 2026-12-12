@@ -17,6 +17,10 @@ function row(name: string): HTMLElement {
   return screen.getByRole("group", { name });
 }
 
+function bandit(side: string): HTMLSelectElement {
+  return within(row("Bandit quest:")).getByLabelText<HTMLSelectElement>(side);
+}
+
 function toggle(name: string, side: string): void {
   fireEvent.click(within(row(name)).getByLabelText(side));
 }
@@ -60,6 +64,19 @@ describe("config comparison", () => {
     await vi.waitFor(() => {
       expect(row(FRENZY).dataset["differs"]).toBe("false");
     });
+  });
+
+  it("changes the bandit of the compared build only", async () => {
+    const client = await renderLoadedPoe1();
+    await openConfigView();
+    fireEvent.change(bandit("Compared build"), { target: { value: "Oak" } });
+    await vi.waitFor(() => {
+      expect(bandit("Compared build").value).toBe("Oak");
+    });
+    expect(row("Bandit quest:").dataset["differs"]).toBe("true");
+    expect(bandit("Your build").value).toBe("None");
+    const active = await currentBuild(client);
+    expect(active.bandit).toBeNull();
   });
 
   it("filters the options with the search box", async () => {
