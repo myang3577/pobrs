@@ -111,6 +111,57 @@ pub(in crate::calc) fn shattershard(duration: f64, rate: f64) -> Vec<String> {
     ]
 }
 
+/// `breakdown.TriggerRateCap` of the attack that Tawhoa's Chosen uses (`CalcMirages.lua:241-272`):
+/// the cooldowns of the attack and of Tawhoa's Chosen, and the time between two attacks.
+pub(in crate::calc) fn chosen_rate_cap(
+    (triggered, trigger, recovery): (f64, f64, f64),
+    action: f64,
+) -> Vec<String> {
+    let recovery_line = format!(
+        "/ {} ^8(increased/reduced cooldown recovery)",
+        f(recovery, 2)
+    );
+    let (triggered_adjusted, trigger_adjusted) = (triggered / recovery, trigger / recovery);
+    let mut lines = Vec::new();
+    if triggered == 0.0 {
+        lines.push("Triggered skill has no base cooldown".to_owned());
+    } else {
+        lines.extend([
+            format!("{} ^8(base cooldown of triggered skill)", f(triggered, 2)),
+            recovery_line.clone(),
+            format!(
+                "= {} ^8(final cooldown of triggered skill)",
+                f(triggered_adjusted, 2)
+            ),
+        ]);
+    }
+    lines.extend([
+        String::new(),
+        format!("{} ^8(Tawhoa's Chosen base cooldown)", f(trigger, 2)),
+        recovery_line,
+        format!(
+            "= {} ^8(effective trigger cooldown)",
+            f(trigger_adjusted, 2)
+        ),
+        String::new(),
+    ]);
+    if triggered != 0.0 {
+        lines.push(format!(
+            "{} ^8(biggest of trigger cooldown and triggered skill cooldown)",
+            f(trigger_adjusted.max(triggered_adjusted), 2)
+        ));
+        lines.push(String::new());
+    }
+    lines.extend([
+        format!("{} ^8(adjusted for server tick rate)", f(action, 2)),
+        String::new(),
+        "Trigger rate:".to_owned(),
+        format!("1 / {}", f(action, 3)),
+        format!("= {} ^8per second", f(1.0 / action, 2)),
+    ]);
+    lines
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Breakdowns, cwdt_threshold};
