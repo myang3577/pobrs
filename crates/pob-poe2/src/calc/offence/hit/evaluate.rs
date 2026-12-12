@@ -16,8 +16,8 @@ use super::super::skill_cfg::{is_fake_hit, is_weapon_attack};
 use super::super::triggers::{SourceHits, TriggerEffect};
 use super::super::{
     apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_damage, apply_seals,
-    average_flags, build_enemy, costs, hands, is_dual_wield, is_trap_or_mine, outputs,
-    prepare_skill_setup, skill_cfg, skill_disabled, unarmed_weapon,
+    apply_spell_damage_to_attacks, average_flags, build_enemy, costs, hands, is_dual_wield,
+    is_trap_or_mine, outputs, prepare_skill_setup, skill_cfg, skill_disabled, unarmed_weapon,
 };
 use super::{breakdown, leech, mod_queries, skill_state};
 use crate::calc::items::Weapon;
@@ -141,6 +141,7 @@ fn apply_offence_modifiers(
 ) {
     db.add_list(&skill::support_color_mods(main, data, db));
     apply_cast_speed_to_projectile_speed(db);
+    apply_spell_damage_to_attacks(db);
     apply_projectile_speed_to_damage(db);
     if !env.is_minion {
         let cfg = skill_cfg(

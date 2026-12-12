@@ -14,5 +14,4 @@ poe2/variations/skills/wS-S5R5EYZfC/mod121
 poe2/variations/skills/wS-S5R5EYZfC/wand_stale_last
 poe2/variations/skills/xaCkR1jc6SCN/base
 poe2/variations/skills/xaCkR1jc6SCN/dory
-poe2/variations/skills/xaCkR1jc6SCN/wand_stale_first_main3
 poe2/variations/skills/xaCkR1jc6SCN/wand_stale_last
