@@ -8,6 +8,7 @@ use pob_data_gen::game_data::SkillDef;
 use super::buff_effect::{build_skill_buff_setup, skill_cfg};
 use super::{GemEffect, GemGroup, link_supports};
 use crate::calc::modlib;
+use crate::calc::offence::skill::groups::is_enabled;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -112,8 +113,12 @@ pub(in crate::calc) fn count_summoned_minions(
     let mut counts: BTreeMap<String, MinionCounts> = BTreeMap::new();
     let mut have_damageable = false;
     for group in groups {
-        for active in group.actives.iter().map(|active| &active.effect) {
-            have_damageable |= count_active_minions(env, active, group, &mut counts, out);
+        for active in &group.actives {
+            // A disabled skill summons nothing (`CalcPerform.lua:1478`).
+            if !is_enabled(env, group.spec, active.spec, active.effect.skill) {
+                continue;
+            }
+            have_damageable |= count_active_minions(env, &active.effect, group, &mut counts, out);
         }
     }
     if have_damageable {

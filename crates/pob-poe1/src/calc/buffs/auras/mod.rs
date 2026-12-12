@@ -330,8 +330,7 @@ fn skill_effects<'a>(
     let cannot_affect_self = skill_data_flag(skill_db, &cfg, "auraCannotAffectSelf");
     pass.aura_cannot_affect_self = cannot_affect_self;
     set_reserved_stats(skill_db, reserved);
-    pass.skill_meta
-        .record(&env.db, &effective_types, skill_db, &cfg);
+    pass.skill_meta.record(&effective_types, skill_db, &cfg);
     ailment_sources::collect(
         &mut pass.ailment_sources,
         &active,
@@ -465,10 +464,6 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
     }
     if let Some(limit) = pass.skill_meta.hex_doom_limit {
         out.set("HexDoomLimit", limit);
-    }
-    for (key, limit) in pass.skill_meta.minion_limits {
-        out.set(key, limit);
-        env.db.state.set_stat(key, limit);
     }
     if pass.skill_meta.has_bonechill {
         out.set_flag("HasBonechill", true);

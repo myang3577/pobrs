@@ -49,6 +49,26 @@ pub(in crate::calc) fn keeps_modifiers<'a>(
     spec: &'a GemSpec,
     skill: &'a SkillDef,
 ) -> bool {
+    skill_state(env, group, spec, skill) != SkillState::Disabled
+}
+
+/// Whether the skill `skill` of the gem `spec` is enabled (`not skillFlags.disable`). A skill with
+/// two triggers keeps its modifiers but is disabled.
+pub(in crate::calc) fn is_enabled<'a>(
+    env: &Env<'a>,
+    group: &'a SkillGroup,
+    spec: &'a GemSpec,
+    skill: &'a SkillDef,
+) -> bool {
+    skill_state(env, group, spec, skill) == SkillState::Enabled
+}
+
+fn skill_state<'a>(
+    env: &Env<'a>,
+    group: &'a SkillGroup,
+    spec: &'a GemSpec,
+    skill: &'a SkillDef,
+) -> SkillState {
     let candidates = gems::group_supports(env.socketing(), group);
-    build_active_skill(env, group, spec, skill, &candidates).state != SkillState::Disabled
+    build_active_skill(env, group, spec, skill, &candidates).state
 }

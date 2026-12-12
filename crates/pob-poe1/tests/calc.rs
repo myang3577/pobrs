@@ -18,6 +18,7 @@ mod calc {
         mod curses;
         mod debuffs;
         mod flasks;
+        mod minion_limits;
         mod named_buffs;
         mod reservation;
         mod self_buffs;
