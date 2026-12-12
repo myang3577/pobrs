@@ -62,7 +62,6 @@ pub use jewels::{
     TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult,
     TimelessSeedSearchSnapshot, TimelessSocketOption, is_jewel_text,
 };
-pub(crate) use passive::is_start_node;
 pub use passive::{
     AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, ClassChange,
     ClusterNotablePower, NodePowerEntry, NodePowerRequest, NodePowerResult, NodePowerSnapshot,
@@ -70,6 +69,7 @@ pub use passive::{
     is_attribute_node, node_power_workers, node_tattoos, rank_anoints,
 };
 use passive::{AnointRankingCache, NodePowerCache};
+pub(crate) use passive::{convert_legacy_cluster_ids, decode_legacy_url, is_start_node};
 pub use sets::{
     LoadoutSelection, NamedLoadout, SetKind, SpecRefund, SpecSwitch, TreeSpecRow, TreeSpecTooltip,
     named_loadouts, set_display_title,
@@ -79,7 +79,8 @@ use crate::evaluate::{active_spec, evaluate_with_auto_level, sync_granted_groups
 use crate::import::set_import_link;
 use crate::{
     AllocationCounts, AppError, BuildSummary, GameBundle, ImportTarget, SavedKind,
-    UnifiedCalcOutput, allocation_counts, evaluate_shown_build, import_build_input,
+    UnifiedCalcOutput, allocation_counts, convert_legacy_specs, evaluate_shown_build,
+    import_build_input,
 };
 
 /// Snapshot of application status exposed to the desktop UI and CLI tools.
@@ -446,6 +447,7 @@ impl AppState {
         let output = self
             .bundle(doc.game)
             .map(|bundle| {
+                convert_legacy_specs(&mut doc, bundle);
                 sync_granted_groups(&mut doc, bundle)?;
                 evaluate_with_auto_level(&mut doc, bundle)
             })

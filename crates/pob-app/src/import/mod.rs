@@ -3,6 +3,7 @@
 mod build_link;
 mod build_sites;
 mod import_link;
+mod legacy_specs;
 mod protocol_link;
 
 use pob_core::Game;
@@ -15,6 +16,8 @@ use crate::AppError;
 pub use build_link::{BuildLink, find_build_link, is_build_site_url};
 pub use import_link::ImportTarget;
 pub(crate) use import_link::set_import_link;
+pub use legacy_specs::convert_legacy_specs;
+pub(crate) use legacy_specs::is_url_only;
 
 /// Identifying metadata of an imported build.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

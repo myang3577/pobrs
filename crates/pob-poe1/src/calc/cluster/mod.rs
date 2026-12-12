@@ -7,6 +7,7 @@ mod anoints;
 mod data;
 mod graph;
 mod layout;
+mod legacy;
 mod small_passives;
 mod sockets;
 
@@ -24,6 +25,7 @@ use self::data::{CLUSTER_KEYSTONES, notable_sort_order};
 pub use self::graph::SubgraphLinks;
 pub(super) use self::graph::{class_start_id, path_to_class_start, subgraph_links};
 pub use self::layout::{ClusterNode, ClusterSubgraphs, cluster_subgraphs};
+pub use self::legacy::legacy_cluster_node_map;
 use self::sockets::{ExpansionSocket, child_socket, expansion_socket};
 pub use self::sockets::{expansion_socket_max_size, is_child_expansion_socket};
 use super::gear::{SlotItem, active_item_lines};

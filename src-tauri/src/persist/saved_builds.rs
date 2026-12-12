@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use pob_app::{
     AppError, BuildDiff, GameBundle, SavedBuildList, SavedKind, active_spec, allocation_counts,
-    evaluate_build, evaluate_shown_build, import_build_input,
+    convert_legacy_specs, evaluate_build, evaluate_shown_build, import_build_input,
 };
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
@@ -79,8 +79,9 @@ impl DesktopState {
         name: &str,
     ) -> Result<(BuildDocument, Arc<GameBundle>), String> {
         let xml = self.builds.load(name).map_err(|err| err.to_string())?;
-        let doc = import_build_input(&xml).map_err(|err| err.to_string())?;
+        let mut doc = import_build_input(&xml).map_err(|err| err.to_string())?;
         let bundle = self.compare_bundle(&doc, name)?;
+        convert_legacy_specs(&mut doc, &bundle);
         Ok((doc, bundle))
     }
 
@@ -121,7 +122,7 @@ impl DesktopState {
             return Err(AppError::NoActiveBuild.to_string());
         }
         let xml = self.builds.load(name).map_err(|err| err.to_string())?;
-        let target_doc = import_build_input(&xml).map_err(|err| err.to_string())?;
+        let mut target_doc = import_build_input(&xml).map_err(|err| err.to_string())?;
         let (base_doc, cached_base_output, bundle) = {
             let state = self.lock()?;
             let base_doc = state
@@ -139,6 +140,7 @@ impl DesktopState {
             })?;
             (base_doc, state.cached_active_output(), bundle)
         };
+        convert_legacy_specs(&mut target_doc, &bundle);
         let target_output = evaluate_build(&target_doc, &bundle).map_err(|err| err.to_string())?;
         let base_output = match cached_base_output {
             Some(output) => output,

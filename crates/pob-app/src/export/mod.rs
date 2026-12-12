@@ -14,6 +14,7 @@ use pob_data_gen::tree::PassiveTreeData;
 use self::items::items_element;
 use self::skills::skills_element;
 use crate::element::Element;
+use crate::import::is_url_only;
 use crate::state::is_start_node;
 use crate::{AppError, GameBundle, UnifiedCalcOutput};
 
@@ -145,11 +146,6 @@ fn imported_url_is_current(game: Game, spec: &TreeSpec, tree: Option<&PassiveTre
     nodes == in_url
 }
 
-/// Whether a spec is a legacy one that has a URL in place of a class and nodes.
-const fn is_url_only(spec: &TreeSpec) -> bool {
-    spec.url.is_some() && spec.class_id.is_none() && spec.nodes.is_empty()
-}
-
 /// Extracts standard `<PlayerStat>` entries from `output` in deterministic key order. Upstream
 /// writes an infinite value as `inf`.
 fn export_player_stats(output: &UnifiedCalcOutput) -> BTreeMap<String, String> {
@@ -270,10 +266,10 @@ fn minion_types(name: &str, ids: &[String]) -> impl Iterator<Item = Element> {
 fn tree_element(doc: &BuildDocument) -> Element {
     Element::new("Tree")
         .attr("activeSpec", doc.active_spec)
-        .children(doc.specs.iter().map(spec_element))
+        .children(doc.specs.iter().map(|spec| spec_element(doc.game, spec)))
 }
 
-fn spec_element(spec: &TreeSpec) -> Element {
+fn spec_element(game: Game, spec: &TreeSpec) -> Element {
     let mastery: Vec<String> = spec
         .mastery_effects
         .iter()
@@ -284,6 +280,12 @@ fn spec_element(spec: &TreeSpec) -> Element {
     Element::new("Spec")
         .attr_opt("title", spec.title.as_ref())
         .attr_opt("treeVersion", spec.tree_version.as_ref())
+        .attr_opt(
+            "clusterHashFormatVersion",
+            (game == Game::Poe1)
+                .then(|| spec.cluster_hash_format.version())
+                .as_ref(),
+        )
         .attr_opt("classId", spec.class_id.as_ref())
         .attr_opt("ascendClassId", spec.ascend_class_id.as_ref())
         .attr("secondaryAscendClassId", spec.secondary_ascend_class_id)

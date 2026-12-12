@@ -10,7 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::thread;
 
-use pob_app::{GameBundle, UnifiedCalcOutput, evaluate_build};
+use pob_app::{GameBundle, UnifiedCalcOutput, convert_legacy_specs, evaluate_build};
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 
@@ -235,7 +235,8 @@ pub(super) fn evaluate_output(
 
 /// Calculates a build file.
 pub(crate) fn evaluate_xml(xml: &str, bundle: &GameBundle) -> Result<UnifiedCalcOutput, Failure> {
-    let doc = BuildDocument::parse(xml).map_err(|e| (FailureStage::Parse, e.to_string()))?;
+    let mut doc = BuildDocument::parse(xml).map_err(|e| (FailureStage::Parse, e.to_string()))?;
+    convert_legacy_specs(&mut doc, bundle);
     evaluate_build(&doc, bundle).map_err(|e| (FailureStage::Calc, e.to_string()))
 }
 

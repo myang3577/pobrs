@@ -35,6 +35,7 @@ pub use self::party::{
     format_tag, import_party_buffs, lua_tostring,
 };
 use self::reader::Reader;
+pub use self::tree::ClusterHashFormat;
 pub use self::unmodelled::{CALCULATED_RESULTS, Unmodelled, XmlContent, XmlElement, part_key};
 use crate::Game;
 
@@ -190,6 +191,9 @@ pub struct TreeSpec {
     pub title: Option<String>,
     /// Tree version, for example `3_28` (`treeVersion`).
     pub tree_version: Option<String>,
+    /// Format of the node IDs of cluster jewel passives (`clusterHashFormatVersion`). `PoE` 1
+    /// only.
+    pub cluster_hash_format: ClusterHashFormat,
     /// Class ID (`classId`). Absent when only a legacy `<URL>` is present.
     pub class_id: Option<u32>,
     /// Ascendancy ID (`ascendClassId`).

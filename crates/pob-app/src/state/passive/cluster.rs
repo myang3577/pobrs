@@ -1,9 +1,11 @@
 //! `PoE` 1 cluster jewel subgraph validation and adjacency helpers.
 
+use std::collections::BTreeMap;
+
 use pob_core::Game;
-use pob_core::build_xml::BuildDocument;
+use pob_core::build_xml::{BuildDocument, ClusterHashFormat, TreeSpec};
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe1::calc::{ClusterSubgraphs, cluster_subgraphs};
+use pob_poe1::calc::{ClusterSubgraphs, cluster_subgraphs, legacy_cluster_node_map};
 
 use crate::AppError;
 use crate::evaluate::CLUSTER_NODE_ID_MIN;
@@ -47,4 +49,56 @@ pub(super) fn validate_node_target(
         return Ok(());
     }
     Err(not_found(format_args!("passive node {node_id}")))
+}
+
+/// Converts the cluster jewel node IDs of the spec at `index` from version 1 to the current format
+/// (`PassiveSpec:ApplyLegacyClusterNodeRemap`). It changes nothing for a spec in the current
+/// format.
+pub(crate) fn convert_legacy_cluster_ids(
+    doc: &mut BuildDocument,
+    index: usize,
+    tree: &PassiveTreeData,
+) {
+    let Some(spec) = doc.specs.get(index) else {
+        return;
+    };
+    if spec.cluster_hash_format == ClusterHashFormat::Current {
+        return;
+    }
+    let map = if doc.game == Game::Poe1 && tree.game == Game::Poe1 {
+        legacy_cluster_node_map(doc, spec, tree)
+    } else {
+        BTreeMap::new()
+    };
+    if let Some(spec) = doc.specs.get_mut(index) {
+        remap_cluster_nodes(spec, &map, tree);
+        spec.cluster_hash_format = ClusterHashFormat::Current;
+    }
+}
+
+/// Moves the allocations and the jewels of `spec` from the version 1 IDs in `map` to the current
+/// IDs.
+fn remap_cluster_nodes(spec: &mut TreeSpec, map: &BTreeMap<u32, u32>, tree: &PassiveTreeData) {
+    let mapped = |id: u32| map.get(&id).copied().unwrap_or(id);
+    let (mut nodes, subgraph): (Vec<u32>, Vec<u32>) =
+        spec.nodes.iter().partition(|&&id| tree.node(id).is_some());
+    let mut subgraph: Vec<u32> = subgraph.into_iter().map(mapped).collect();
+    // A version 1 socket can be a node of the tree. Its allocation moves to the current socket.
+    for (&legacy, &current) in map {
+        if legacy != current && nodes.contains(&legacy) {
+            nodes.retain(|&id| id != legacy);
+            subgraph.push(current);
+        }
+    }
+    for id in subgraph {
+        if !nodes.contains(&id) {
+            nodes.push(id);
+        }
+    }
+    spec.nodes = nodes;
+    spec.sockets = spec
+        .sockets
+        .iter()
+        .map(|(&node, &item)| (mapped(node), item))
+        .collect();
 }
