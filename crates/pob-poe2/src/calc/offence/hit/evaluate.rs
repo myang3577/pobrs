@@ -119,7 +119,7 @@ pub(in crate::calc::offence) fn evaluate_skill(
         &pass_ctx,
         main_weapon,
         (is_attack, dual_wield, shield_attack),
-        (constants, level),
+        constants,
         SkillEvaluation {
             stats: out,
             breakdown,
@@ -160,7 +160,7 @@ fn evaluate_passes(
     ctx: &PassContext<'_>,
     main_weapon: &Weapon,
     (is_attack, dual_wield, shield_attack): (bool, bool, bool),
-    (constants, level): (&Poe2Constants, u32),
+    constants: &Poe2Constants,
     SkillEvaluation {
         stats: mut out,
         mut breakdown,
@@ -197,7 +197,6 @@ fn evaluate_passes(
         record_outputs(
             ctx,
             constants,
-            level,
             &passes,
             &comb,
             (is_attack, combines_hits, show_average),
@@ -307,7 +306,6 @@ fn skill_cull(ctx: &PassContext<'_>, hand: &HandResult, comb: &CombinedHandStats
 fn record_outputs(
     ctx: &PassContext<'_>,
     constants: &Poe2Constants,
-    level: u32,
     passes: &[HandResult],
     comb: &CombinedHandStats,
     (is_attack, combines_hits, show_average): (bool, bool, bool),
@@ -321,7 +319,6 @@ fn record_outputs(
         enemy: ctx.enemy,
         constants,
         cost_def: ctx.cost_def,
-        level,
         passes,
         comb,
         is_attack,

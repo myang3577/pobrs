@@ -9,7 +9,7 @@ use super::{
 use crate::calc::damage::Enemy;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
-use crate::calc::skill::{MainSkill, SkillSetup};
+use crate::calc::skill::{self, MainSkill, SkillSetup};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::SkillLevelDef;
 
@@ -127,7 +127,6 @@ pub(super) struct SkillOutputs<'a> {
     pub enemy: &'a Enemy<'a>,
     pub constants: &'a Poe2Constants,
     pub cost_def: Option<&'a SkillLevelDef>,
-    pub level: u32,
     pub passes: &'a [HandResult],
     pub comb: &'a CombinedHandStats,
     pub is_attack: bool,
@@ -151,15 +150,24 @@ impl SkillOutputs<'_> {
     }
 }
 
+/// Gem level of the main skill: the level of the gem, which the skill has, with the level
+/// modifiers, also past the levels that the skill has (`SkillsTab.lua:1370`,
+/// `CalcActiveSkill.lua:791-816`, `CalcPerform.lua:3716-3727`).
+fn gem_level(inp: &SkillOutputs<'_>) -> f64 {
+    let level = skill::gem_level(inp.main.skill, inp.main.gem, 0.0);
+    let bonus = inp.setup.level_bonus + inp.setup.support_level_bonus;
+    (f64::from(level) + bonus).max(1.0)
+}
+
 /// Writes every output of the main skill that comes before the ailment and `DoT` stats.
-/// Gem level and quality of the main skill (`CalcPerform.lua:3652`). Upstream needs a source
+/// Gem level and quality of the main skill (`CalcPerform.lua:3716-3727`). Upstream needs a source
 /// gem instance, which the unarmed fallback attack does not have.
 fn record_gem_stats(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
     if !inp.main.has_source() {
         return;
     }
     o.set_flag("GemHasLevel", true);
-    o.set("GemLevel", f64::from(inp.level).max(1.0));
+    o.set("GemLevel", gem_level(inp));
     let quality =
         inp.main.gem.and_then(|gem| gem.quality).unwrap_or(0) + inp.setup.support_quality_bonus;
     o.set("GemQuality", f64::from(quality));
@@ -213,7 +221,7 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
     );
     if let Some(gem) = inp.main.gem {
         o.set_flag("GemHasLevel", true);
-        o.set("GemLevel", f64::from(inp.level));
+        o.set("GemLevel", gem_level(inp));
         let base_q = f64::from(gem.quality.unwrap_or(0) + inp.setup.support_quality_bonus);
         let bonus_q = inp.db.sum(
             ModType::Base,

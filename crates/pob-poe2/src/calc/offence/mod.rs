@@ -103,6 +103,7 @@ fn prepare_skill_setup<'a>(
         base_db.sum(ModType::Base, &["GemLevel"], &level_cfg) + default_offset
     };
     let mut setup = skill::build(main, data, constants, level_bonus, env.gemling_quality());
+    setup.level_bonus = level_bonus;
     if setup.skill_flags.contains("totem") {
         let totem = skill::totems::totem_monster(
             main,

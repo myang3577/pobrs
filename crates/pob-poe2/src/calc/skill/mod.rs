@@ -129,6 +129,9 @@ pub(super) struct SkillSetup {
     pub skill_flags: BTreeSet<String>,
     /// Active `stat_sets` index selected for the main skill (`gem.stat_set_indexes`).
     pub stat_set_index: usize,
+    /// Extra gem levels from the modifiers of the player (`GemProperty`), or the levels that the
+    /// skill inherits from the skill that grants it.
+    pub level_bonus: f64,
     /// Extra gem levels granted by linked supports (`SupportedGemProperty`).
     pub support_level_bonus: f64,
     /// Extra gem quality granted by linked supports (`SupportedGemProperty`).
