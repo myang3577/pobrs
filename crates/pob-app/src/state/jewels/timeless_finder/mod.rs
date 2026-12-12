@@ -13,6 +13,8 @@ mod fallback_tests;
 #[cfg(test)]
 mod node_filter_tests;
 #[cfg(test)]
+mod rolls_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod totals_tests;

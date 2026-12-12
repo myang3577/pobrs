@@ -47,15 +47,21 @@ interface FallbackList {
   readonly filters: readonly FinderFilter[];
 }
 
-function validFilter({ min_count, weight }: FinderFilter): boolean {
+function validFilter({ min_count, second_weight, weight }: FinderFilter): boolean {
   return (
-    Number.isSafeInteger(min_count) && min_count >= 0 && Number.isFinite(weight) && weight >= 0
+    Number.isSafeInteger(min_count) &&
+    min_count >= 0 &&
+    [weight, second_weight].every((each) => Number.isFinite(each) && each >= 0)
   );
 }
 
 /** A fallback weight can be negative: a generated weight of a passive that lowers the stat. */
-function validFallback({ min_count, weight }: FinderFilter): boolean {
-  return Number.isSafeInteger(min_count) && min_count >= 0 && Number.isFinite(weight);
+function validFallback({ min_count, second_weight, weight }: FinderFilter): boolean {
+  return (
+    Number.isSafeInteger(min_count) &&
+    min_count >= 0 &&
+    [weight, second_weight].every((each) => Number.isFinite(each))
+  );
 }
 
 /** The protected passives that the request sends: only with Filter Nodes, as upstream. */

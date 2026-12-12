@@ -37,7 +37,9 @@ describe(useTimelessSearch, () => {
       allocated_only: false,
       conqueror: "Kaom",
       fallback_filters: [],
-      filters: [{ min_count: 0, mod_id: "karui_notable_double_damage", weight: 1 }],
+      filters: [
+        { min_count: 0, mod_id: "karui_notable_double_damage", second_weight: 1, weight: 1 },
+      ],
       jewel_type: 2,
       node_distance: 0,
       protected_nodes: [],

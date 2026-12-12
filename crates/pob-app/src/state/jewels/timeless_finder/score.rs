@@ -15,6 +15,7 @@ const PROTECTED_MIN_SCORE: f64 = 1.0;
 pub(super) struct Wanted {
     pub(super) mod_id: String,
     pub(super) weight: f64,
+    second_weight: f64,
     min_count: usize,
     /// Least score (`minimumWeights`), if any.
     min_score: Option<f64>,
@@ -27,6 +28,7 @@ impl Wanted {
         Self {
             mod_id: filter.mod_id.clone(),
             weight: filter.weight,
+            second_weight: filter.second_weight,
             min_count: filter.min_count,
             min_score: None,
             total: total_stat(jewel_type)
@@ -42,16 +44,20 @@ impl Wanted {
         }
     }
 
-    fn score(&self, count: usize) -> f64 {
+    /// Score of the filter from its matches: their sum, or the rule of a total filter.
+    fn score(&self, count: usize, hits: f64) -> f64 {
         match self.total {
             Some((total, smalls)) => total.score(self.weight, count, smalls),
-            #[expect(
-                clippy::cast_precision_loss,
-                reason = "a jewel radius has far fewer than 2^52 passives"
-            )]
-            None => self.weight * count as f64,
+            None => hits,
         }
     }
+}
+
+/// Score of one match: the weights times the rolls of a Glorious Vanity or Abyss passive
+/// (`nodeWeight * roll1 + nodeWeight2 * roll2`). A passive without rolls scores the first weight.
+pub(super) fn hit_score([weight, second_weight]: [f64; 2], found: &TimelessModRef<'_>) -> f64 {
+    let [first, second] = found.rolls;
+    weight * first.unwrap_or(1.0) + second.map_or(0.0, |roll| second_weight * roll)
 }
 
 /// What the search protects with Militant Faith.
@@ -89,6 +95,7 @@ pub(super) fn wanted_filters(
         wanted.push(Wanted {
             mod_id: devotion.id.to_owned(),
             weight: PROTECTED_DEVOTION_WEIGHT,
+            second_weight: 0.0,
             min_count: 0,
             min_score: None,
             total: Some((devotion, TimelessSmallPassives::default())),
@@ -102,6 +109,8 @@ pub(super) struct Hit<'a> {
     pub(super) node_id: u32,
     pub(super) filter: usize,
     pub(super) found: TimelessModRef<'a>,
+    /// Score of the match.
+    pub(super) score: f64,
 }
 
 /// Score of one seed before its stat lines are read.
@@ -142,27 +151,30 @@ pub(super) fn score_seed<'a>(
     (wanted, protection): (&[Wanted], &Protection),
     seed: u32,
 ) -> Option<SeedScore<'a>> {
-    let mut counts = vec![0_usize; wanted.len()];
+    let mut counts = vec![(0_usize, 0.0); wanted.len()];
     let mut hits = Vec::new();
     for node in scan.seed_nodes(seed) {
         if protection.breaks(&node) {
             return None;
         }
-        for (filter, (want, count)) in wanted.iter().zip(&mut counts).enumerate() {
+        for (filter, (want, (count, sum))) in wanted.iter().zip(&mut counts).enumerate() {
             let Some(found) = node.mods.iter().find(|found| want.matches(&found.def.id)) else {
                 continue;
             };
+            let score = hit_score([want.weight, want.second_weight], found);
             *count += 1;
+            *sum += score;
             hits.push(Hit {
                 node_id: node.node_id,
                 filter,
                 found: *found,
+                score,
             });
         }
     }
     let mut total_score = 0.0;
-    for (want, &count) in wanted.iter().zip(&counts) {
-        let score = want.score(count);
+    for (want, &(count, sum)) in wanted.iter().zip(&counts) {
+        let score = want.score(count, sum);
         if count < want.min_count || want.min_score.is_some_and(|least| score < least) {
             return None;
         }

@@ -142,7 +142,11 @@ impl FilterCheck<'_> {
     fn all(&self, filters: &[TimelessModFilter], fallback: bool) -> Result<(), AppError> {
         let mut seen = HashSet::new();
         for filter in filters {
-            if !filter.weight.is_finite() || (!fallback && filter.weight < 0.0) {
+            let weights = [filter.weight, filter.second_weight];
+            if weights
+                .iter()
+                .any(|weight| !weight.is_finite() || (!fallback && *weight < 0.0))
+            {
                 return Err(AppError::InvalidInput(format!(
                     "weight of filter {:?} must be finite and at least zero",
                     filter.mod_id
@@ -283,7 +287,7 @@ fn seed_match(
                 mod_name: hit.found.def.name.clone(),
                 stat_lines: change.map_or_default(|change| change.stat_lines),
                 is_replacement: hit.found.replaces,
-                weight: filter.weight,
+                weight: hit.score,
             })
         })
         .collect();

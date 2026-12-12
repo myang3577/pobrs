@@ -94,6 +94,7 @@ fn measure_search(
         filters: vec![TimelessModFilter {
             mod_id: entry.id,
             weight: 1.0,
+            second_weight: 1.0,
             min_count: 1,
         }],
         allocated_only: false,

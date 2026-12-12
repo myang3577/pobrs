@@ -53,6 +53,7 @@ function TimelessFinderModal({
             key={options.jewelType}
             filters={filters}
             mods={catalog?.searchable_mods ?? NO_MODS}
+            jewelType={options.jewelType}
             onChange={(next) => {
               selection.setFilters(next);
               operation.clear();

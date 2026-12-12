@@ -7,7 +7,7 @@ use std::fmt;
 
 use pob_core::build_xml::TreeSpec;
 use pob_data_gen::game_data::{
-    AbyssComponent, AbyssLut, GameDataBundle, LegionLut, TIMELESS_ADDITIONS,
+    AbyssComponent, AbyssLut, GameDataBundle, LegionLut, LegionNodeDef, TIMELESS_ADDITIONS,
 };
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
@@ -232,8 +232,14 @@ impl<'a> TimelessSeedScan<'a> {
                 .filter_map(|(node_id, parts)| {
                     let mods: Vec<_> = parts
                         .iter()
-                        .filter_map(|part| part.resolve(&self.data.legion))
-                        .map(|(def, replaces)| TimelessModRef { def, replaces })
+                        .filter_map(|part| {
+                            let (def, replaces) = part.resolve(&self.data.legion)?;
+                            Some(TimelessModRef {
+                                def,
+                                replaces,
+                                rolls: abyss_rolls(part, def),
+                            })
+                        })
                         .collect();
                     (!mods.is_empty()).then_some(TimelessSeedNode { node_id, mods })
                 })
@@ -426,29 +432,33 @@ fn entry_mods<'a>(
     notable: bool,
     entry: &[u32],
 ) -> Vec<TimelessModRef<'a>> {
+    let vanity = jewel_type == GLORIOUS_VANITY;
     let replacement = |id: u32| {
         substitute(data, id).map(|def| TimelessModRef {
             def,
             replaces: true,
+            rolls: if vanity {
+                vanity_rolls(def, entry)
+            } else {
+                [None, None]
+            },
         })
-    };
-    let addition = |id: u32| {
-        data.legion
-            .additions
-            .get(id as usize)
-            .map(|def| TimelessModRef {
-                def,
-                replaces: false,
-            })
     };
     let Some(&first) = entry.first() else {
         return Vec::new();
     };
-    if jewel_type != GLORIOUS_VANITY {
+    if !vanity {
         let found = if first >= TIMELESS_ADDITIONS {
             replacement(first)
         } else {
-            addition(first)
+            data.legion
+                .additions
+                .get(first as usize)
+                .map(|def| TimelessModRef {
+                    def,
+                    replaces: false,
+                    rolls: [None, None],
+                })
         };
         return found.into_iter().collect();
     }
@@ -458,15 +468,54 @@ fn entry_mods<'a>(
     if !matches!(entry.len(), 6 | 8) {
         return Vec::new();
     }
-    let ids = &entry[..entry.len() / 2];
+    let (ids, values) = entry.split_at(entry.len() / 2);
     let mut unique: Vec<u32> = ids.to_vec();
     unique.sort_unstable();
     unique.dedup();
+    // An addition that the entry repeats weighs the sum of its values.
+    let addition = |id: u32| {
+        let roll = ids
+            .iter()
+            .zip(values)
+            .filter(|(each, _)| **each == id)
+            .map(|(_, value)| f64::from(*value))
+            .sum();
+        data.legion
+            .additions
+            .get(id as usize)
+            .map(|def| TimelessModRef {
+                def,
+                replaces: false,
+                rolls: [Some(roll), None],
+            })
+    };
     let base = vaal_base(data, ids).map(|def| TimelessModRef {
         def,
         replaces: true,
+        rolls: [None, None],
     });
     base.into_iter()
         .chain(unique.into_iter().filter_map(addition))
         .collect()
+}
+
+/// Rolls of the first two `sortedStats` of a Glorious Vanity replacement, which the entry
+/// stores after the passive id (`jewelDataTbl[statMod.index + 1]`).
+fn vanity_rolls(def: &LegionNodeDef, entry: &[u32]) -> [Option<f64>; 2] {
+    let roll = |position: usize| {
+        let stat = def.stat(def.sorted_stats.get(position)?)?;
+        let value = entry.get(usize::try_from(stat.index).ok()?)?;
+        Some(f64::from(*value))
+    };
+    [roll(0), roll(1)]
+}
+
+/// Rolls of the stats with index 1 and 2 of an Abyss part. A stat without a stored roll counts
+/// as 1 (`getAbyssJewelComponentRoll`).
+fn abyss_rolls(part: &AbyssComponent, def: &LegionNodeDef) -> [Option<f64>; 2] {
+    let roll = |index: u32| {
+        let stat = def.stats.iter().find(|stat| stat.index == index)?;
+        Some(part.display_roll(stat).map_or(1.0, f64::from))
+    };
+    [roll(1), roll(2)]
 }

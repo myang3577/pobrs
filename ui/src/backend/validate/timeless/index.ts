@@ -140,6 +140,7 @@ function parseTimelessFallbackWeights(
     return {
       min_count: readCount(filter, "min_count", command),
       mod_id: expectString(filter, "mod_id", command),
+      second_weight: expectNumber(filter, "second_weight", command),
       weight: expectNumber(filter, "weight", command),
     };
   });

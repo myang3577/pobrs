@@ -4,7 +4,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { FALLBACK_STATS, hasFallbackWeights, useTimelessFallback } from "./use-timeless-fallback";
+import { FALLBACK_STATS, rollsStats, useTimelessFallback } from "./use-timeless-fallback";
 import type { IpcClient, TimelessModOption } from "../../../../backend/types";
 import type { FallbackFilter } from "./FallbackRow";
 import { FallbackRow } from "./FallbackRow";
@@ -23,8 +23,8 @@ interface TimelessFallbackProps {
 
 /**
  * `Fallback Weight Mode`, `Generate`, and the `Fallback Nodes` list: weights of the Legion
- * passives that the desired list leaves out, from the gain of a stat of the build. Only jewel
- * types with fixed values have them.
+ * passives that the desired list leaves out, from the gain of a stat of the build. A jewel that
+ * rolls its stats gets a weight for each point of the first two rolls.
  */
 function TimelessFallback({
   fallback,
@@ -32,10 +32,18 @@ function TimelessFallback({
   load,
   mods,
   onChange,
-}: TimelessFallbackProps): JSX.Element | undefined {
+}: TimelessFallbackProps): JSX.Element {
   const generator = useTimelessFallback(load, jewelType, onChange);
-  if (!hasFallbackWeights(jewelType)) {
-    return undefined;
+  function edit(id: string, patch: Partial<FallbackFilter>): void {
+    onChange(
+      jewelType,
+      fallback.map((entry) => {
+        if (entry.mod_id === id) {
+          return { ...entry, ...patch };
+        }
+        return entry;
+      }),
+    );
   }
   function nameOf(id: string): string {
     return mods.find((mod) => mod.id === id)?.name ?? id;
@@ -74,16 +82,9 @@ function TimelessFallback({
               key={filter.mod_id}
               name={nameOf(filter.mod_id)}
               filter={filter}
-              onWeight={(weight) => {
-                onChange(
-                  jewelType,
-                  fallback.map((entry) => {
-                    if (entry.mod_id === filter.mod_id) {
-                      return { ...entry, weight };
-                    }
-                    return entry;
-                  }),
-                );
+              rolls={rollsStats(jewelType)}
+              onEdit={(patch) => {
+                edit(filter.mod_id, patch);
               }}
               onRemove={() => {
                 onChange(

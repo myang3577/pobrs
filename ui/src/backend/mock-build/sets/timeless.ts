@@ -141,10 +141,9 @@ function checkedFilters(
   fallback: boolean,
 ): readonly Required<TimelessModFilter>[] {
   const seen = new Set<string>();
-  return filters.map(({ min_count, mod_id, weight }) => {
+  return filters.map(({ min_count, mod_id, second_weight, weight }) => {
     if (
-      !Number.isFinite(weight) ||
-      (!fallback && weight < 0) ||
+      [weight, second_weight].some((each) => !Number.isFinite(each) || (!fallback && each < 0)) ||
       !Number.isSafeInteger(min_count) ||
       min_count < 0
     ) {
@@ -154,7 +153,7 @@ function checkedFilters(
       throw new Error(`unknown or repeated filter ${mod_id}`);
     }
     seen.add(mod_id);
-    return { min_count, mod_id, weight };
+    return { min_count, mod_id, second_weight, weight };
   });
 }
 
@@ -305,16 +304,17 @@ function search(
   return scanSeeds(context, { filters, jewel, request, socket });
 }
 
-/** Fixed jewel types weigh each mod whose stat lines name the stat. */
+/**
+ * Each mod whose stat lines name the stat gets a weight. A jewel that rolls its stats weighs one
+ * point of each roll, so the mock gives the second stat a weight too.
+ */
 function fallbackWeights(request: TimelessFallbackWeightsRequest): readonly TimelessModFilter[] {
   const jewel = requireJewel(request.jewel_type);
-  if (jewel.id === 1 || jewel.id > 6) {
-    throw new Error(`${jewel.name} rolls its stats, so it has no fallback weights`);
-  }
+  const secondWeight = jewel.id === 1 || jewel.id > 6 ? 5 : 0;
   const stat = request.stat.toLowerCase();
   return jewel.mods
     .filter((mod) => mod.stat_lines.some((line) => line.toLowerCase().includes(stat)))
-    .map((mod) => ({ min_count: 0, mod_id: mod.id, weight: 10 }));
+    .map((mod) => ({ min_count: 0, mod_id: mod.id, second_weight: secondWeight, weight: 10 }));
 }
 
 function existingJewel(

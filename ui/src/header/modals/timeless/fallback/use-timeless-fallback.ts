@@ -28,9 +28,13 @@ const [DEFAULT_FALLBACK] = FALLBACK_STATS;
 const FIRST_FIXED_TYPE = 2;
 const LAST_FIXED_TYPE = 6;
 
-/** Whether the Legion passives of `jewelType` have fixed values, so they have fallback weights. */
-function hasFallbackWeights(jewelType: number): boolean {
-  return jewelType >= FIRST_FIXED_TYPE && jewelType <= LAST_FIXED_TYPE;
+/**
+ * Whether the Legion passives of `jewelType` roll their stats (`usesVariableRolls`): Glorious
+ * Vanity and the Abyss jewels. A weight then scores each point of a roll, and a second weight the
+ * roll of the second stat.
+ */
+function rollsStats(jewelType: number): boolean {
+  return jewelType < FIRST_FIXED_TYPE || jewelType > LAST_FIXED_TYPE;
 }
 
 type WeightsHandler = (jewelType: number, weights: readonly TimelessModFilter[]) => void;
@@ -98,4 +102,4 @@ function useTimelessFallback(
   };
 }
 
-export { FALLBACK_STATS, hasFallbackWeights, useTimelessFallback };
+export { FALLBACK_STATS, rollsStats, useTimelessFallback };

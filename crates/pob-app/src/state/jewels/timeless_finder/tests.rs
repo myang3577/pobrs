@@ -5,7 +5,7 @@ use std::fs;
 
 use pob_core::Game;
 use pob_data_gen::game_data::{
-    LegionData, LegionNodeDef, TimelessIndex, TimelessLuts, TimelessNodeIndex,
+    LegionData, LegionNodeDef, LegionStat, TimelessIndex, TimelessLuts, TimelessNodeIndex,
 };
 use serde_json::{Value, json};
 
@@ -147,36 +147,30 @@ fn legion_def(id: &str, line: &str) -> LegionNodeDef {
     }
 }
 
-/// A `PoE` 1 bundle with the test nodes, Karui Legion passives, and a Lethal Pride table.
-/// Seed 12000 replaces both notables with `karui_notable_strength`, seed 10500 only notable 15,
-/// and seed 13000 adds `karui_notable_add_strength` to notable 16. Every other seed adds
-/// `karui_notable_add_dexterity`. A Militant Faith table adds `templar_notable_devotion`, but seed
-/// 3000 replaces notable 15 and seed 4000 notable 16 with `templar_notable_zeal`.
-pub(super) fn finder_state(name: &str) -> Result<AppState, Box<dyn std::error::Error>> {
-    let nodes: Vec<Value> = NODES
-        .iter()
-        .map(|&(id, name, kind, asc, _, _, stats)| {
-            json!({"mastery_effect_ids": [], "unlock_nodes": [], "id": id, "name": name, "kind": kind, "ascendancy_name": asc,
-                   "class_start_index": null, "group_id": id, "orbit": 0, "orbit_index": 0,
-                   "out_edges": if id == 15 { vec![16] } else { vec![] }, "in_edges": [],
-                   "stats": if stats.is_empty() { vec![] } else { vec![stats] },
-                   "grant_passive_points": 0})
-        })
-        .collect();
-    let groups: Vec<Value> = NODES
-        .iter()
-        .map(|&(id, _, _, _, x, y, _)| json!({"id": id, "x": x, "y": y, "orbits": [0], "nodes": [id]}))
-        .collect();
-    let mut bundle = bundle_with_tree(
-        Game::Poe1,
-        json!({
-            "game": "poe1", "tree_version": "3_30", "upstream_commit": "test",
-            "classes": [{"id": 1, "name": "Marauder", "base_str": 32, "base_dex": 14,
-                         "base_int": 14, "start_node": 1, "ascendancies": []}],
-            "groups": groups, "nodes": nodes, "mastery_effects": {},
-        }),
-    )?;
-    bundle.data.legion = LegionData {
+/// A Glorious Vanity passive that rolls two stats.
+fn vaal_rolls_def() -> LegionNodeDef {
+    let stat = |key: &str, index| LegionStat {
+        key: key.to_owned(),
+        index,
+        min: 10.0,
+        max: 20.0,
+        fmt: "d".to_owned(),
+    };
+    LegionNodeDef {
+        id: "vaal_notable_rolls".to_owned(),
+        name: "Vaal Rolls".to_owned(),
+        stat_lines: vec![
+            "+(10-20) to Strength".to_owned(),
+            "+(10-20) to Dexterity".to_owned(),
+        ],
+        sorted_stats: vec!["str".to_owned(), "dex".to_owned()],
+        stats: vec![stat("str", 1), stat("dex", 2)],
+    }
+}
+
+/// Karui, Vaal, Templar, and Abyss Legion passives.
+fn legion_data() -> LegionData {
+    LegionData {
         nodes: vec![
             legion_def("karui_notable_strength", "+30 to Strength"),
             legion_def("karui_keystone_1", "+50 to Strength"),
@@ -210,6 +204,7 @@ pub(super) fn finder_state(name: &str) -> Result<AppState, Box<dyn std::error::E
                 stats: Vec::new(),
             },
             legion_def("templar_notable_zeal", "10% increased Area of Effect"),
+            vaal_rolls_def(),
         ],
         additions: vec![
             legion_def("unused_0", "+1 to Strength"),
@@ -219,7 +214,39 @@ pub(super) fn finder_state(name: &str) -> Result<AppState, Box<dyn std::error::E
             legion_def("templar_notable_devotion", "+5 to Devotion"),
         ],
         ..LegionData::default()
-    };
+    }
+}
+
+/// A `PoE` 1 bundle with the test nodes, Karui Legion passives, and a Lethal Pride table.
+/// Seed 12000 replaces both notables with `karui_notable_strength`, seed 10500 only notable 15,
+/// and seed 13000 adds `karui_notable_add_strength` to notable 16. Every other seed adds
+/// `karui_notable_add_dexterity`. A Militant Faith table adds `templar_notable_devotion`, but seed
+/// 3000 replaces notable 15 and seed 4000 notable 16 with `templar_notable_zeal`.
+pub(super) fn finder_state(name: &str) -> Result<AppState, Box<dyn std::error::Error>> {
+    let nodes: Vec<Value> = NODES
+        .iter()
+        .map(|&(id, name, kind, asc, _, _, stats)| {
+            json!({"mastery_effect_ids": [], "unlock_nodes": [], "id": id, "name": name, "kind": kind, "ascendancy_name": asc,
+                   "class_start_index": null, "group_id": id, "orbit": 0, "orbit_index": 0,
+                   "out_edges": if id == 15 { vec![16] } else { vec![] }, "in_edges": [],
+                   "stats": if stats.is_empty() { vec![] } else { vec![stats] },
+                   "grant_passive_points": 0})
+        })
+        .collect();
+    let groups: Vec<Value> = NODES
+        .iter()
+        .map(|&(id, _, _, _, x, y, _)| json!({"id": id, "x": x, "y": y, "orbits": [0], "nodes": [id]}))
+        .collect();
+    let mut bundle = bundle_with_tree(
+        Game::Poe1,
+        json!({
+            "game": "poe1", "tree_version": "3_30", "upstream_commit": "test",
+            "classes": [{"id": 1, "name": "Marauder", "base_str": 32, "base_dex": 14,
+                         "base_int": 14, "start_node": 1, "ascendancies": []}],
+            "groups": groups, "nodes": nodes, "mastery_effects": {},
+        }),
+    )?;
+    bundle.data.legion = legion_data();
     let index = |id, index| TimelessNodeIndex { id, index, size: 1 };
     bundle.data.timeless_index = TimelessIndex {
         size: 2,
@@ -257,6 +284,7 @@ pub(super) fn filter(mod_id: &str, min_count: usize) -> TimelessModFilter {
     TimelessModFilter {
         mod_id: mod_id.to_owned(),
         weight: 1.0,
+        second_weight: 1.0,
         min_count,
     }
 }

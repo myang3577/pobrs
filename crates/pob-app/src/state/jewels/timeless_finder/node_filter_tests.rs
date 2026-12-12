@@ -69,6 +69,7 @@ fn militant_faith_drops_only_a_replacement_and_malevolence_any_change() {
         mods: vec![TimelessModRef {
             def: &def,
             replaces,
+            rolls: [None, None],
         }],
     };
     let faith = Protection::new(&[15], false);

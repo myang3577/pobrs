@@ -51,6 +51,7 @@ fn search_rejects_invalid_requests_and_missing_tables() -> TestResult {
     assert!(invalid(&|r| r.filters.clear()));
     assert!(invalid(&|r| r.filters[0].weight = f64::NAN));
     assert!(invalid(&|r| r.filters[0].weight = -1.0));
+    assert!(invalid(&|r| r.filters[0].second_weight = -1.0));
     assert!(invalid(
         &|r| r.filters[0].mod_id = "vaal_small_life".to_owned()
     ));

@@ -52,7 +52,10 @@ interface TimelessFinderCatalog {
 
 interface TimelessModFilter {
   readonly mod_id: string;
+  /** Score of each match, or of each point of the first roll for jewels that roll stats. */
   readonly weight: number;
+  /** Score of each point of the second roll (`nodeWeight2`). Jewels with fixed stats ignore it. */
+  readonly second_weight: number;
   readonly min_count: number;
 }
 

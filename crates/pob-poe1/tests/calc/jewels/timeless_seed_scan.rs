@@ -160,6 +160,7 @@ fn glorious_vanity_scan_rolls_the_substitute() -> TestResult {
     let scan = TimelessSeedScan::new(&bundle, &tree, &spec(&[1, 10]), 1, 10, None)?;
     assert_eq!(scan.seed_nodes(104), []);
     assert_eq!(scan.seed_nodes(105)[0].mods[0].def.id, "substitute");
+    assert_eq!(scan.seed_nodes(105)[0].mods[0].rolls, [Some(15.0), None]);
     let change = scan.node_change(105, 15).ok_or("no change")?;
     assert_eq!(change.name, "Conquered substitute");
     assert_eq!(change.stat_lines, ["+15 to Intelligence"]);
@@ -338,14 +339,15 @@ fn glorious_vanity_scans_small_passives_and_combination_entries() -> TestResult 
         .ok_or("notable 15 expected")?
         .mods
         .iter()
-        .map(|m| (m.def.id.as_str(), m.replaces))
+        .map(|m| (m.def.id.as_str(), m.replaces, m.rolls))
         .collect();
+    // The repeated addition 1 weighs the sum of its values in the tree search.
     assert_eq!(
         ids_15,
         [
-            ("vaal_notable_random_offense", true),
-            ("add_1", false),
-            ("add_2", false),
+            ("vaal_notable_random_offense", true, [None, None]),
+            ("add_1", false, [Some(26.0), None]),
+            ("add_2", false, [Some(16.0), None]),
         ]
     );
     let change_15 = scan.node_change(105, 15).ok_or("no change 15")?;
@@ -403,6 +405,7 @@ fn abyss_tecrod_scan_reads_socket_seeds_and_respects_allocated_only() -> TestRes
     assert_eq!(scan.seed_range(), (100, 101, 1));
     assert_eq!(scan.seed_nodes(100)[0].node_id, 15);
     assert_eq!(scan.seed_nodes(101)[0].node_id, 13);
+    assert_eq!(scan.seed_nodes(101)[0].mods[0].rolls, [Some(14.0), None]);
     let change = scan.node_change(101, 13).ok_or("no change 13")?;
     assert_eq!(change.stat_lines, ["+14 to Intelligence"]);
     assert!(change.replaced);

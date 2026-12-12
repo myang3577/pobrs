@@ -94,8 +94,13 @@ pub struct TimelessFinderCatalog {
 pub struct TimelessModFilter {
     /// Legion passive id (`LegionNodeDef::id`).
     pub mod_id: String,
-    /// Score of each passive that gets the Legion passive. Finite and at least zero.
+    /// Score of each passive that gets the Legion passive (`nodeWeight`). Finite and at least
+    /// zero. For Glorious Vanity and the Abyss jewels, the score of each point of the roll of
+    /// the first stat.
     pub weight: f64,
+    /// For Glorious Vanity and the Abyss jewels, the score of each point of the roll of the
+    /// second stat (`nodeWeight2`). Finite and at least zero. Other jewels ignore it.
+    pub second_weight: f64,
     /// Fewest passives that must get the Legion passive. Seeds with fewer are left out.
     pub min_count: usize,
 }
@@ -151,7 +156,8 @@ pub struct TimelessMatchedNode {
     pub stat_lines: Vec<String>,
     /// True when the Legion passive replaces the tree passive.
     pub is_replacement: bool,
-    /// Weight of the filter.
+    /// Score of the match: the weight of the filter, with the rolls of the stats for Glorious
+    /// Vanity and the Abyss jewels.
     pub weight: f64,
 }
 

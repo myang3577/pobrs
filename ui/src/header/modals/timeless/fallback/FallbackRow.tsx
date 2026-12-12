@@ -16,16 +16,40 @@ function weightText(weight: number): string {
   return String(weight);
 }
 
-/** One passive of the `Fallback Nodes` list: its weight and its removal. */
+/** A weight input of a fallback row. */
+function weightInput(
+  label: string,
+  weight: number,
+  onWeight: (weight: number) => void,
+): JSX.Element {
+  return (
+    <input
+      type="number"
+      step="any"
+      aria-label={label}
+      value={weightText(weight)}
+      onChange={(event) => {
+        onWeight(event.currentTarget.valueAsNumber);
+      }}
+    />
+  );
+}
+
+/**
+ * One passive of the `Fallback Nodes` list: its weights and its removal. A jewel that rolls its
+ * stats has a second weight.
+ */
 function FallbackRow({
   name,
   filter,
-  onWeight,
+  rolls,
+  onEdit,
   onRemove,
 }: {
   readonly name: string;
   readonly filter: FallbackFilter;
-  readonly onWeight: (weight: number) => void;
+  readonly rolls: boolean;
+  readonly onEdit: (patch: Partial<FallbackFilter>) => void;
   readonly onRemove: () => void;
 }): JSX.Element {
   return (
@@ -33,16 +57,18 @@ function FallbackRow({
       <span>{name}</span>
       <label>
         Weight
-        <input
-          type="number"
-          step="any"
-          aria-label={`Fallback weight for ${name}`}
-          value={weightText(filter.weight)}
-          onChange={(event) => {
-            onWeight(event.currentTarget.valueAsNumber);
-          }}
-        />
+        {weightInput(`Fallback weight for ${name}`, filter.weight, (weight) => {
+          onEdit({ weight });
+        })}
       </label>
+      {rolls && (
+        <label>
+          Second Weight
+          {weightInput(`Fallback second weight for ${name}`, filter.second_weight, (weight) => {
+            onEdit({ second_weight: weight });
+          })}
+        </label>
+      )}
       <button type="button" aria-label={`Remove fallback ${name}`} onClick={onRemove}>
         Remove
       </button>

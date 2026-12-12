@@ -41,8 +41,8 @@ use pob_data_gen::game_data::ConfigUsage;
 pub use setup::{
     TimelessConqueror, TimelessJewelKind, TimelessModRef, TimelessNodeChange, TimelessScanError,
     TimelessSeedNode, TimelessSeedScan, TimelessSmallPassives, TreeGeometry, active_ascendancy,
-    equipment_slot_available, passive_tree_annotations, timeless_jewel_kind, timeless_jewel_kinds,
-    timeless_radius_nodes, timeless_radius_nodes_with,
+    equipment_slot_available, passive_tree_annotations, rolled_legion_lines, timeless_jewel_kind,
+    timeless_jewel_kinds, timeless_radius_nodes, timeless_radius_nodes_with,
 };
 
 use std::cell::OnceCell;

@@ -20,7 +20,8 @@ pub(in crate::calc) use radius::is_jewel_line;
 pub use radius_geometry::TreeGeometry;
 pub(super) use timeless::Conquests;
 pub use timeless_catalog::{
-    TimelessConqueror, TimelessJewelKind, TimelessModRef, timeless_jewel_kind, timeless_jewel_kinds,
+    TimelessConqueror, TimelessJewelKind, TimelessModRef, rolled_legion_lines, timeless_jewel_kind,
+    timeless_jewel_kinds,
 };
 pub use timeless_scan::{
     TimelessNodeChange, TimelessScanError, TimelessSeedNode, TimelessSeedScan,

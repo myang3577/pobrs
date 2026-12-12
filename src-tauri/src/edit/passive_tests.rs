@@ -355,6 +355,7 @@ fn timeless_request() -> TimelessSeedSearchRequest {
         filters: vec![TimelessModFilter {
             mod_id: DOUBLE_DAMAGE.to_owned(),
             weight: 2.0,
+            second_weight: 1.0,
             min_count: 1,
         }],
         jewel_type: 2,
@@ -423,13 +424,13 @@ fn desktop_timeless_catalog_and_off_lock_search() -> TestResult {
     assert_eq!(undone.tree_annotations.timeless_nodes, []);
     assert!(!undone.session.can_undo);
 
-    // The fallback weights run outside the lock. Glorious Vanity rolls its stats.
+    // The fallback weights run outside the lock. An unknown jewel type has none.
     let request = |jewel_type| TimelessFallbackWeightsRequest {
         jewel_type,
         stat: "Life".to_owned(),
     };
     assert!(desktop.timeless_fallback_weights(&request(2)).is_ok());
-    assert!(desktop.timeless_fallback_weights(&request(1)).is_err());
+    assert!(desktop.timeless_fallback_weights(&request(12)).is_err());
     Ok(())
 }
 

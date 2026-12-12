@@ -15,6 +15,7 @@ fn weight(mod_id: &str, weight: f64) -> TimelessModFilter {
     TimelessModFilter {
         mod_id: mod_id.to_owned(),
         weight,
+        second_weight: 0.0,
         min_count: 0,
     }
 }
@@ -34,9 +35,8 @@ fn fallback_weights_are_the_relative_gain_of_the_stat() -> TestResult {
             weight("karui_notable_strength", 76.923)
         ]
     );
-    // No passive changes Mana, and Glorious Vanity rolls its stats.
+    // No passive changes Mana.
     assert_eq!(state.timeless_fallback_weights(&weights(2, "Mana"))?, []);
-    assert!(state.timeless_fallback_weights(&weights(1, "Str")).is_err());
     assert!(state.timeless_fallback_weights(&weights(2, " ")).is_err());
     Ok(())
 }
