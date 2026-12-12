@@ -182,3 +182,5 @@ function resetTree(build: BuildView, tree: TreeGraphView): BuildView {
 
 export { POWER_STAT_KEYS, allocateNodes, resetTree, resolveStat, toggleNode };
 export { mockNodePower } from "./node-power";
+export { MOCK_GOLD_PER_POINT, mockProgress } from "./progress";
+export { TREE_VERSIONS } from "./demo-tree";

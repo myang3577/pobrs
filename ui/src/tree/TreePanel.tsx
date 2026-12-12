@@ -7,6 +7,7 @@
 
 import { nodeChoicesOf, removeTattoosOf } from "./choices/tree-choice-edits";
 import { ClassChangeModal } from "../header/character/ClassChangeModal";
+import { GemTooltipProvider } from "../assets/ui-art/gem-tooltip/GemTooltipProvider";
 import type { JSX } from "react";
 import { TreeTab } from "./TreeTab";
 import type { Workbench } from "../state/use-workbench";
@@ -35,7 +36,7 @@ function evaluatedTreeAnnotations(build: Build | undefined): Build["tree_annotat
 function TreePanel({ build, workbench }: TreePanelProps): JSX.Element {
   const classChange = useClassChange(build, workbench.edits.handleChangeClass);
   return (
-    <>
+    <GemTooltipProvider getGemTooltip={workbench.getGemTooltip} revision={workbench.assetRevision}>
       <TreeTab
         tree={workbench.tree}
         assetManifest={workbench.assetManifest}
@@ -82,6 +83,9 @@ function TreePanel({ build, workbench }: TreePanelProps): JSX.Element {
         previewMasteryEffect={workbench.previewMasteryEffect}
         onPreviewNode={workbench.edits.handlePreviewNode}
         onPreviewPath={workbench.edits.handlePreviewNodes}
+        previewNodeAlone={workbench.previewNodeAlone}
+        listTreeSpecRows={workbench.listTreeSpecRows}
+        loadSpecTooltip={workbench.getTreeSpecTooltip}
         computeNodePower={workbench.computeNodePower}
         exportActiveTreeUrl={workbench.exportActiveTreeUrl}
         onImportTreeUrl={workbench.edits.handleImportTreeUrl}
@@ -94,7 +98,7 @@ function TreePanel({ build, workbench }: TreePanelProps): JSX.Element {
         }}
       />
       <ClassChangeModal flow={classChange} />
-    </>
+    </GemTooltipProvider>
   );
 }
 

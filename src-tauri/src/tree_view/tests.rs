@@ -323,3 +323,22 @@ fn omits_edges_between_class_start_and_ascendancy_nodes() -> Result<(), Box<dyn 
     assert_eq!(graph.edges, vec![[1, 2], [2, 4], [3, 4]]);
     Ok(())
 }
+
+#[test]
+fn the_view_marks_unsupported_lines_and_granted_skills() -> TestResult {
+    let mut bundle = crate::tests::test_bundle_internal(Game::Poe1)?;
+    let mut nodes = vec![node(11, Some(8), 0, None), node(12, Some(8), 2, None)];
+    nodes[0]["stats"] = json!(["+40 to Intelligence", "Unreadable line of text"]);
+    nodes[1]["stats"] = json!(["+1 to Strength"]);
+    bundle.tree = tree_with(&nodes, &[])?;
+    let mut graph = tree_graph_view(&bundle.tree);
+    add_text_tooltips(&mut graph.nodes, &bundle);
+    let notable = graph
+        .nodes
+        .iter()
+        .find(|node| node.id == 11)
+        .ok_or("no node 11")?;
+    assert_eq!(notable.unsupported_lines, [1]);
+    assert_eq!(notable.granted_skills, []);
+    Ok(())
+}

@@ -5,6 +5,8 @@ import type {
   ClassStartPath,
   JewelRadiusHighlight,
   PassiveTreeAnnotations,
+  ThresholdAttribute,
+  ThresholdSocket,
   TimelessNodeAnnotation,
 } from "../../tree-annotations";
 import {
@@ -71,6 +73,23 @@ function parseClassStartPath(value: unknown, command: string, field: string): Cl
   };
 }
 
+function parseThresholdAttribute(value: unknown, command: string): ThresholdAttribute {
+  if (value === "strength" || value === "dexterity" || value === "intelligence") {
+    return value;
+  }
+  throw invalidResponse(command, "expected 'attributes' to hold threshold attributes");
+}
+
+function parseThresholdSocket(value: unknown, command: string, field: string): ThresholdSocket {
+  const obj = expectRecord(value, command, field);
+  return {
+    attributes: expectArray(obj, "attributes", command).map((attribute) =>
+      parseThresholdAttribute(attribute, command),
+    ),
+    socket_id: expectNumber(obj, "socket_id", command),
+  };
+}
+
 /** The `tree_annotations` field of a build view. */
 function parseTreeAnnotations(
   obj: Readonly<Record<string, unknown>>,
@@ -86,6 +105,9 @@ function parseTreeAnnotations(
     ),
     jewel_radii: expectArray(annotations, "jewel_radii", command).map((entry, index) =>
       parseJewelRadius(entry, command, `tree_annotations.jewel_radii[${index}]`),
+    ),
+    threshold_sockets: expectArray(annotations, "threshold_sockets", command).map((entry, index) =>
+      parseThresholdSocket(entry, command, `tree_annotations.threshold_sockets[${index}]`),
     ),
     timeless_nodes: expectArray(annotations, "timeless_nodes", command).map((entry, index) =>
       parseTimelessNode(entry, command, `tree_annotations.timeless_nodes[${index}]`),

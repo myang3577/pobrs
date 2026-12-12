@@ -1,11 +1,11 @@
-// The tree graph, its choices, and node power.
+// The tree graph, its choices, its points and specs, and node power.
 
 export type {
   AllocMode,
-  AllocationCounts,
   AscendancyView,
   ClusterGraphView,
   MasteryEffectView,
+  NodeGrantedSkill,
   NodeOverrideView,
   PassiveAttribute,
   TattooView,
@@ -16,8 +16,8 @@ export type {
   TreeGroupBackgroundView,
   TreeNodeKind,
   TreeNodeView,
-  WeaponSetCounts,
 } from "./graph";
+export type { AllocationCounts, Labyrinth, PlayerProgress, WeaponSetCounts } from "./points";
 export type { PassiveTreeAnnotations } from "../../tree-annotations";
 export type {
   AnointRankEntry,

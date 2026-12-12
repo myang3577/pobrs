@@ -9,11 +9,13 @@ const COMMAND = "get_tree_viewport_data";
 
 const BASE_NODE = {
   ascendancy: false,
+  granted_skills: [],
   id: 1,
   kind: "mastery",
   mastery_effects: [],
   name: "Life Mastery",
   stats: [],
+  unsupported_lines: [],
   x: 100,
   y: 200,
 };

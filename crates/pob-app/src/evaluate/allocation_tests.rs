@@ -4,7 +4,7 @@ use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::tree::PassiveTreeData;
 
-use super::{AllocationCounts, UnifiedCalcOutput, WeaponSetPointCounts};
+use super::{AllocationCounts, PlayerProgress, UnifiedCalcOutput, WeaponSetPointCounts};
 use crate::AppState;
 use crate::edit_tests::state_with;
 
@@ -57,6 +57,37 @@ fn point_budgets_follow_upstream_build_progress() -> TestResult {
     Ok(())
 }
 
+#[test]
+fn allocation_counts_uses_total_as_points_when_tree_is_not_loaded() -> TestResult {
+    let xml = r#"<PathOfBuilding><Build level="80" className="Marauder"/>
+<Tree activeSpec="1"><Spec classId="1" treeVersion="3_30" nodes="1,2,3,4,65536"/></Tree>
+</PathOfBuilding>"#;
+    let state = state_with(xml)?;
+    assert_eq!(
+        state.allocation_counts(None)?,
+        AllocationCounts {
+            points: 5,
+            ascendancy: 0,
+            secondary_ascendancy: 0,
+            total: 5,
+            budget_points: 5,
+            max_points: 122,
+            max_ascendancy: 8,
+            weapon_sets: None,
+            progress: PlayerProgress {
+                required_level: 6,
+                act: Some(1),
+                quest_points: Some(0),
+                extra_points: 0,
+                labyrinth: None,
+            },
+            // Without game data there is no price.
+            gold_per_point: 0,
+        }
+    );
+    Ok(())
+}
+
 /// A tree node for [`counting_tree`], with the flag `flag` when it has one.
 fn node(id: u32, kind: &str, ascendancy: Option<&str>, flag: Option<&str>) -> serde_json::Value {
     let mut node = serde_json::json!({
@@ -95,7 +126,7 @@ fn ascendancy_points_leave_out_the_nodes_that_cost_none() -> TestResult {
     let doc = BuildDocument::parse(
         r#"<PathOfBuilding><Build level="80"/><Tree activeSpec="1"><Spec nodes="1,2,3,4,5,6,7"/></Tree></PathOfBuilding>"#,
     )?;
-    let counts = super::allocation_counts(&doc, Some(&counting_tree()?), None);
+    let counts = super::allocation_counts(&doc, Some(&counting_tree()?), None, None);
     // `PassiveSpec:CountAllocNodes`: the start, the choice node, and the free node cost no point,
     // and `PoE` 1 counts the bloodline node as an ascendancy point too.
     assert_eq!(

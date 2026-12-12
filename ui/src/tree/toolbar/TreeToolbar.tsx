@@ -12,7 +12,7 @@ import type { JSX, KeyboardEvent, ReactNode, RefObject } from "react";
 import { AllocModeToggle } from "./AllocModeToggle";
 import { NodePowerControl } from "./power/NodePowerControl";
 import type { NodePowerState } from "./power/NodePowerControl";
-import { WeaponSetPoints } from "./PointSummary";
+import { WeaponSetPoints } from "./points/PointSummary";
 import { memo } from "react";
 
 interface TreeToolbarProps {

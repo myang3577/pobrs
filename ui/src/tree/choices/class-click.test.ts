@@ -10,11 +10,13 @@ const WITCH_START = {
   ascendancy: false,
   ascendancy_name: null,
   choice: { class_name: "Witch", kind: "class" },
+  granted_skills: [],
   id: 20,
   kind: "start",
   mastery_effects: [],
   name: "WITCH",
   stats: [],
+  unsupported_lines: [],
   x: 0,
   y: 0,
 } as const;

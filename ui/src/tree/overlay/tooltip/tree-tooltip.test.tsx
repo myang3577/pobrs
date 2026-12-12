@@ -6,14 +6,14 @@
 
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DiffVisibilityProvider } from "../../shared/DiffVisibilityContext";
-import type { NodeDiffPreview } from "../../backend/types";
-import type { TimelessNodeAnnotation } from "../../backend/tree-annotations";
-import { TreeOverlay } from "./TreeOverlay";
+import { DiffVisibilityProvider } from "../../../shared/DiffVisibilityContext";
+import type { NodeDiffPreview } from "../../../backend/types";
+import type { TimelessNodeAnnotation } from "../../../backend/tree-annotations";
+import { TreeOverlay } from "../TreeOverlay";
 import { TreeTooltip } from "./TreeTooltip";
 import { createElement } from "react";
-import { indexAnnotations } from "../draw/annotations";
-import { useNodeDiff } from "./use-node-diff";
+import { indexAnnotations } from "../../draw/annotations";
+import { useNodeDiff } from "../use-node-diff";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -32,11 +32,13 @@ const HOVER = {
   node: {
     ascendancy: false,
     ascendancy_name: null,
+    granted_skills: [],
     id: 2,
     kind: "notable",
     mastery_effects: [],
     name: "Heavy Buffer",
     stats: ["+10 to Strength"],
+    unsupported_lines: [],
     x: 0,
     y: 0,
   },
@@ -162,6 +164,7 @@ describe(TreeOverlay, () => {
       anointed_nodes: [{ name: "Heavy Buffer", node_id: 2, source: "Glyph Charm" }],
       class_start_paths: [],
       jewel_radii: [],
+      threshold_sockets: [],
       timeless_nodes: [],
     });
     render(
@@ -195,14 +198,20 @@ const MASTERY_HOVER = {
   node: {
     ascendancy: false,
     ascendancy_name: null,
+    granted_skills: [],
     id: 50,
     kind: "mastery" as const,
     mastery_effects: [
-      { id: 101, stats: ["+50 to maximum Life"] },
-      { id: 102, stats: ["10% increased maximum Life", "10% reduced Life Recovery rate"] },
+      { id: 101, stats: ["+50 to maximum Life"], unsupported_lines: [] },
+      {
+        id: 102,
+        stats: ["10% increased maximum Life", "10% reduced Life Recovery rate"],
+        unsupported_lines: [],
+      },
     ],
     name: "Life Mastery",
     stats: [],
+    unsupported_lines: [],
     x: 0,
     y: 0,
   },

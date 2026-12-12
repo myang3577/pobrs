@@ -1,9 +1,6 @@
 // Test bodies read as one sequence of user steps.
 /* oxlint-disable eslint/no-magic-numbers */
 
-// Tree node fixtures mirror Rust Option null payloads.
-/* oxlint-disable unicorn/no-null */
-
 import type { NamedSetSummary, TreeGraphView, TreeSpecDiff } from "../../../backend/types";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -11,6 +8,7 @@ import type { CompareTreeSpecsFn } from "./use-spec-compare";
 import type { JSX } from "react";
 import { SpecCompareControl } from "./SpecCompareControl";
 import { createDeferred } from "../../../testing/test-support";
+import { treeNodeView } from "../../../testing/fixtures/tree-node";
 import { useSpecCompare } from "./use-spec-compare";
 
 const DIFF: TreeSpecDiff = {
@@ -47,17 +45,7 @@ const AFTER_DELETING_FIRST: readonly NamedSetSummary[] = [
 function treeWith(ids: readonly number[]): TreeGraphView {
   return {
     edges: [],
-    nodes: ids.map((id) => ({
-      ascendancy: false,
-      ascendancy_name: null,
-      id,
-      kind: "normal",
-      mastery_effects: [],
-      name: `Node ${id}`,
-      stats: [],
-      x: 0,
-      y: 0,
-    })),
+    nodes: ids.map((id) => treeNodeView({ id })),
     version: "3_30",
   };
 }

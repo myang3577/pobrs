@@ -10,11 +10,13 @@ function makeNode(id: number, name: string, kind: TreeNodeView["kind"]): TreeNod
   return {
     ascendancy: false,
     ascendancy_name: null,
+    granted_skills: [],
     id,
     kind,
     mastery_effects: [],
     name,
     stats: [],
+    unsupported_lines: [],
     x: id * 10,
     y: id * 20,
   };
@@ -44,7 +46,9 @@ function powerEntry(
 const FAR = makeNode(1, "Far Notable", "notable");
 const MASTERY: TreeNodeView = {
   ...makeNode(5, "Life Mastery", "mastery"),
-  mastery_effects: [{ id: 51, stats: ["+50 to maximum Life", "10% increased Life"] }],
+  mastery_effects: [
+    { id: 51, stats: ["+50 to maximum Life", "10% increased Life"], unsupported_lines: [] },
+  ],
 };
 const NODES: readonly TreeNodeView[] = [
   FAR,

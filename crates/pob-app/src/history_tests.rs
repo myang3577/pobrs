@@ -5,6 +5,7 @@ use pob_core::Game;
 use super::*;
 use crate::GemPick;
 use crate::edit_tests::{RICH_XML, doc, state_with, tree_bundle};
+use crate::evaluate::PlayerProgress;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -262,6 +263,15 @@ fn counts_passive_ascendancy_and_synthetic_cluster_jewel_nodes() -> TestResult {
             max_points: 122,
             max_ascendancy: 8,
             weapon_sets: None,
+            progress: PlayerProgress {
+                required_level: 5,
+                act: Some(1),
+                quest_points: Some(0),
+                extra_points: 0,
+                labyrinth: None,
+            },
+            // Upstream `data.goldRespecPrices[80]`.
+            gold_per_point: 3400,
         }
     );
     Ok(())
@@ -291,28 +301,6 @@ fn deduplicates_mastery_entries_and_rejects_duplicate_effect_across_nodes() -> T
     state.toggle_passive_node(4, 0)?;
     state.set_mastery_effect(6, Some(102))?;
     assert_eq!(doc(&state)?.specs[0].mastery_effects, vec![(6, 102)]);
-    Ok(())
-}
-
-#[test]
-fn allocation_counts_uses_total_as_points_when_tree_is_not_loaded() -> TestResult {
-    let xml = r#"<PathOfBuilding><Build level="80" className="Marauder"/>
-<Tree activeSpec="1"><Spec classId="1" treeVersion="3_30" nodes="1,2,3,4,65536"/></Tree>
-</PathOfBuilding>"#;
-    let state = state_with(xml)?;
-    assert_eq!(
-        state.allocation_counts(None)?,
-        AllocationCounts {
-            points: 5,
-            ascendancy: 0,
-            secondary_ascendancy: 0,
-            total: 5,
-            budget_points: 5,
-            max_points: 122,
-            max_ascendancy: 8,
-            weapon_sets: None,
-        }
-    );
     Ok(())
 }
 

@@ -31,11 +31,13 @@ function node(id: number, at: At): TreeNodeView {
   return {
     ascendancy: at.ascendancyName !== null,
     ascendancy_name: at.ascendancyName,
+    granted_skills: [],
     id,
     kind: "normal",
     mastery_effects: [],
     name: `Node ${id}`,
     stats: [],
+    unsupported_lines: [],
     x: at.x,
     y: at.y,
   };

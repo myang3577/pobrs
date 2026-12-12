@@ -2,6 +2,7 @@
 
 mod ascendancies;
 mod node_choices;
+mod node_tooltip;
 #[cfg(test)]
 mod tests;
 
@@ -10,6 +11,7 @@ use std::f64::consts::TAU;
 
 use pob_app::{expansion_socket_max_size, is_child_expansion_socket};
 use pob_core::Game;
+use pob_core::tree_annotations::NodeGrantedSkill;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeGroup, TreeNode};
 use serde::Serialize;
 use tauri::State;
@@ -17,6 +19,7 @@ use tauri::State;
 use self::ascendancies::{AscendancyView, ascendancy_views};
 use self::node_choices::add_node_choices;
 pub(crate) use self::node_choices::{NodeChoice, TattooView};
+pub(crate) use self::node_tooltip::add_text_tooltips;
 use crate::{DesktopState, run_blocking};
 
 /// Orbit radii in tree units, by orbit number. Upstream `constants.orbitRadii`.
@@ -78,6 +81,8 @@ pub struct MasteryEffectView {
     pub id: u32,
     /// Stat lines granted when this effect is active.
     pub stats: Vec<String>,
+    /// Indexes of the lines of `stats` that the parser does not support.
+    pub unsupported_lines: Vec<usize>,
 }
 
 /// A positioned passive node.
@@ -100,6 +105,11 @@ pub struct TreeNodeView {
     pub ascendancy_name: Option<String>,
     /// Stat lines.
     pub stats: Vec<String>,
+    /// Indexes of the lines of `stats` that the parser does not support. Upstream shows them in
+    /// red.
+    pub unsupported_lines: Vec<usize>,
+    /// Skills that the node grants, for the skill tooltip next to the node tooltip.
+    pub granted_skills: Vec<NodeGrantedSkill>,
     /// Mastery effects offered by this node. Empty for non-mastery nodes and `PoE` 2.
     pub mastery_effects: Vec<MasteryEffectView>,
     /// Blight oil (`PoE` 1) or Distilled Emotion (`PoE` 2) recipe names for anointing or
@@ -357,6 +367,7 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
                         .map(|stats| MasteryEffectView {
                             id: effect_id,
                             stats: stats.to_vec(),
+                            unsupported_lines: Vec::new(),
                         })
                 })
                 .collect();
@@ -369,6 +380,8 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
                 ascendancy: node.ascendancy_name.is_some(),
                 ascendancy_name: node.ascendancy_name.clone(),
                 stats: node.stats.clone(),
+                unsupported_lines: Vec::new(),
+                granted_skills: Vec::new(),
                 mastery_effects,
                 recipe: node.recipe.clone(),
                 icon: node.icon.clone(),
@@ -443,6 +456,7 @@ impl DesktopState {
             .map_err(|err| err.to_string())?;
         let mut graph = tree_graph_view(tree);
         add_node_choices(&mut graph, tree, bundle);
+        add_text_tooltips(&mut graph.nodes, bundle);
         Ok(Some(graph))
     }
 }

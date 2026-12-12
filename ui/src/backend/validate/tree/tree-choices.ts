@@ -10,6 +10,7 @@ import {
   expectString,
   invalidResponse,
   parseStringArray,
+  parseStringMap,
 } from "../primitives";
 
 type JsonObject = Readonly<Record<string, unknown>>;
@@ -38,11 +39,17 @@ function parseTreeChoices(
   command: string,
 ): Pick<
   BuildView,
-  "connected_classes" | "level_auto" | "node_overrides" | "path_attribute" | "secondary_ascendancy"
+  | "connected_classes"
+  | "level_auto"
+  | "node_notes"
+  | "node_overrides"
+  | "path_attribute"
+  | "secondary_ascendancy"
 > {
   return {
     connected_classes: parseStringArray(obj, "connected_classes", command),
     level_auto: expectBoolean(obj, "level_auto", command),
+    node_notes: parseStringMap(obj, "node_notes", command),
     node_overrides: expectArray(obj, "node_overrides", command).map((entry, idx) =>
       parseNodeOverride(entry, command, idx),
     ),

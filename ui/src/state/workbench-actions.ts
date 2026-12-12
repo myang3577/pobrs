@@ -30,6 +30,7 @@ type WorkbenchQueries = Pick<
   | "findTimelessSeeds"
   | "getGemTooltip"
   | "getStatBreakdown"
+  | "getTreeSpecTooltip"
   | "inspectCalcs"
   | "itemCard"
   | "listBaseItems"
@@ -38,9 +39,11 @@ type WorkbenchQueries = Pick<
   | "listMonsters"
   | "listRunes"
   | "listRares"
+  | "listTreeSpecRows"
   | "listUniques"
   | "pickPath"
   | "previewMasteryEffect"
+  | "previewNodeAlone"
   | "rankAnoints"
   | "rankGems"
   | "rankItems"
@@ -98,6 +101,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     findTimelessSeeds: async (...args) => client.findTimelessSeeds(...args),
     getGemTooltip: async (...args) => client.getGemTooltip(...args),
     getStatBreakdown: async (...args) => client.getStatBreakdown(...args),
+    getTreeSpecTooltip: async (...args) => client.getTreeSpecTooltip(...args),
     inspectCalcs: async (...args) => client.inspectCalcs(...args),
     itemCard: async (...args) => client.itemCard(...args),
     listBaseItems: async (...args) => client.listBaseItems(...args),
@@ -107,9 +111,11 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     listRares: async (...args) => client.listRares(...args),
     listRunes: async (...args) => client.listRunes(...args),
     listSharedItems: async () => client.listSharedItems(),
+    listTreeSpecRows: async () => client.listTreeSpecRows(),
     listUniques: async (...args) => client.listUniques(...args),
     pickPath: async (...args) => client.pickPath(...args),
     previewMasteryEffect: async (...args) => client.previewMasteryEffect(...args),
+    previewNodeAlone: async (...args) => client.previewNodeAlone(...args),
     rankAnoints: async (...args) => client.rankAnoints(...args),
     rankGems: async (...args) => client.rankGems(...args),
     rankItems: async (...args) => client.rankItems(...args),

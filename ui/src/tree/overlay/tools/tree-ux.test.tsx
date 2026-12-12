@@ -8,21 +8,12 @@ import { describe, expect, it, vi } from "vitest";
 import type { JSX } from "react";
 import { MasterySelector } from "../MasterySelector";
 import { TreeOverlay } from "../TreeOverlay";
-import { TreeTooltip } from "../TreeTooltip";
+import { TreeTooltip } from "../tooltip/TreeTooltip";
 import { createElement } from "react";
+import { treeNodeView } from "../../../testing/fixtures/tree-node";
 
 const SOCKET_HOVER = {
-  node: {
-    ascendancy: false,
-    ascendancy_name: null,
-    id: 70,
-    kind: "socket" as const,
-    mastery_effects: [],
-    name: "Jewel Socket",
-    stats: [],
-    x: 0,
-    y: 0,
-  },
+  node: treeNodeView({ id: 70, kind: "socket", name: "Jewel Socket" }),
   point: { x: 40, y: 40 },
 };
 
@@ -178,20 +169,17 @@ describe("socket jewel tooltip and Shift/Ctrl tooltip hiding", () => {
   });
 });
 
-const LIFE_MASTERY_NODE = {
-  ascendancy: false,
-  ascendancy_name: null,
+const LIFE_MASTERY_NODE = treeNodeView({
   id: 50,
-  kind: "mastery" as const,
+  kind: "mastery",
   mastery_effects: [
-    { id: 901, stats: ["+50 to maximum Life"] },
-    { id: 902, stats: ["+30 to Strength"] },
+    { id: 901, stats: ["+50 to maximum Life"], unsupported_lines: [] },
+    { id: 902, stats: ["+30 to Strength"], unsupported_lines: [] },
   ],
   name: "Life Mastery",
-  stats: [],
   x: 10,
   y: 20,
-};
+});
 
 type PreviewFn = (nodeId: number, effectId: number) => Promise<NodeDiffPreview>;
 

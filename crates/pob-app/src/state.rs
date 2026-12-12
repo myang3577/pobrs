@@ -71,7 +71,10 @@ pub use passive::{
     is_attribute_node, node_power_workers, node_tattoos, rank_anoints,
 };
 use passive::{AnointRankingCache, NodePowerCache};
-pub use sets::{LoadoutSelection, NamedLoadout, SetKind, named_loadouts, set_display_title};
+pub use sets::{
+    LoadoutSelection, NamedLoadout, SetKind, SpecRefund, SpecSwitch, TreeSpecRow, TreeSpecTooltip,
+    named_loadouts, set_display_title,
+};
 
 use crate::evaluate::{active_spec, evaluate_with_auto_level, sync_granted_groups};
 use crate::import::set_import_link;
@@ -371,7 +374,13 @@ impl AppState {
         let Some(doc) = self.active_build() else {
             return Ok(AllocationCounts::default());
         };
-        Ok(allocation_counts(doc, self.active_tree()?, output))
+        let constants = self.bundle(doc.game).map(|bundle| &bundle.constants);
+        Ok(allocation_counts(
+            doc,
+            self.active_tree()?,
+            constants,
+            output,
+        ))
     }
 
     /// Returns the passive tree data of the active spec. `None` when no build is imported or the

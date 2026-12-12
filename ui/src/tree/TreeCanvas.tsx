@@ -40,7 +40,7 @@ function useCanvasDrawing(
     currentMatchId: state.search.currentId,
     focusedId: state.report.focusedId,
     game: props.game,
-    hoverId: state.pointer.hover?.node.id,
+    hoverId: state.hover?.node.id,
     jewelRadii: props.jewelRadii ?? NO_JEWEL_RADII,
     matches: state.search.matches,
     path: state.report.previewPath ?? state.path,
@@ -67,7 +67,7 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
   const { choices, controls, report, search, socketPopover } = state;
   useCanvasDrawing(canvasRef, props, state);
   const handleKeyDown = useTreeShortcuts({
-    hoveredNode: state.pointer.hover?.node,
+    hoveredNode: state.hover?.node,
     masteryEffects: props.masteryEffects ?? EMPTY_MASTERY_EFFECTS,
     onEscape: () => {
       search.handleClear();
@@ -78,8 +78,10 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
     onFocusSearch: () => {
       searchRef.current?.focus();
     },
+    onManageSpecs: props.onManageSpecs,
     onPan: controls.handlePan,
     onReset: controls.handleReset,
+    onStepSpec: props.onStepSpec,
     onTogglePower: state.power.togglePower,
     onZoomIn: controls.handleZoomIn,
     onZoomOut: controls.handleZoomOut,
@@ -99,10 +101,14 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
           {...state.pointer.handlers}
         />
         <TreeOverlay
-          hover={state.pointer.hover}
+          hover={state.hover}
           containerSize={state.size}
           pathLength={state.pathLength}
+          trace={state.trace}
           preview={state.preview}
+          alone={state.alone}
+          goldPerPoint={props.allocationCounts?.gold_per_point}
+          notes={props.nodeChoices?.notes?.notes}
           annotations={props.annotations}
           jewelSockets={props.jewelSockets}
           jewelItems={props.jewelItems}
