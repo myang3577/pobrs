@@ -3,12 +3,6 @@ poe1/variations/granted/2vz5a2ZMyfcl/Flame Wall
 poe1/variations/granted/2vz5a2ZMyfcl/Flammability
 poe1/variations/granted/2vz5a2ZMyfcl/Steelskin
 poe1/variations/granted/2vz5a2ZMyfcl/Summon Sentinel of Radiance
-poe1/variations/granted/JZyvthjUn70B/Convocation
-poe1/variations/granted/JZyvthjUn70B/Steelskin
-poe1/variations/granted/kOXu-99xHr7w/Steelskin
-poe1/variations/granted/mFd6odfh1yun/Convocation
-poe1/variations/granted/mFd6odfh1yun/Immortal Call
-poe1/variations/granted/mFd6odfh1yun/Withering Step
 poe1/variations/granted/mods/Grants Level # Penance Mark/Penance Mark
 poe1/variations/granted/tree/ascendancy/Elementalist/Bastion of Elements/Primal Aegis
 poe1/variations/granted/uniques/Saqawal's Talons/Aspect of the Avian

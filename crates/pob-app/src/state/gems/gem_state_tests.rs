@@ -24,7 +24,7 @@ fn bow_base() -> serde_json::Value {
 fn state(game: Game, groups: &str) -> Result<AppState, Failure> {
     let mut skills = vec![spell_skill("Firebolt", 100.0, &[], &json!([]))];
     let mut gems = vec![active_gem("Firebolt", "Firebolt")];
-    gems[0]["tags"] = json!(["fire", "spell"]);
+    gems[0]["tags"] = json!(["fire", "grants_active_skill", "spell"]);
     for (id, require, plus, family) in [
         ("AddedFire", "Spell", None, "Fire"),
         ("AwakenedAddedFire", "Spell", Some("AddedFire"), "Fire"),
