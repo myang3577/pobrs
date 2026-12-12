@@ -2,6 +2,9 @@
 //! item set of a build as JSON (`Modules/BuildExportPoE2.lua`).
 
 mod content;
+mod edits;
+#[cfg(test)]
+mod edits_tests;
 mod json;
 mod loadouts;
 mod notes;
@@ -13,9 +16,11 @@ use pob_poe2::calc::skill_groups_listed;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+pub use self::edits::{PlannerNote, PlannerNoteTarget};
 pub use self::loadouts::{
     BuildPlannerFile, BuildPlannerLoadout, build_planner_loadout_files, build_planner_loadouts,
 };
+pub use self::notes::build_planner_generated_item_text;
 pub use self::paths::{
     build_planner_default_dir, build_planner_display_path, build_planner_loadout_path,
     build_planner_path,

@@ -9,6 +9,7 @@ use tauri::State;
 
 use crate::{BuildView, DesktopState, run_blocking};
 
+pub(crate) mod build_planner;
 pub(crate) mod config;
 #[cfg(test)]
 mod config_tests;

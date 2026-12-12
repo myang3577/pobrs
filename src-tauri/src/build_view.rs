@@ -6,8 +6,8 @@ use std::sync::Arc;
 use pob_app::{
     AllocationCounts, AppError, CharacterRuneSlot, FullDpsSkillRow, GameBundle,
     PassiveTreeAnnotations, SidebarView, SkillChoices, UnifiedCalcOutput, active_spec,
-    character_rune_slots, equipment_slots, passive_tree_annotations, sidebar_view,
-    skill_group_weapon_sets, supported_breakdown_stats,
+    build_planner_generated_item_text, character_rune_slots, equipment_slots,
+    passive_tree_annotations, sidebar_view, skill_group_weapon_sets, supported_breakdown_stats,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
@@ -120,6 +120,8 @@ pub struct BuildView {
     pub custom_mod_blocks: Vec<CustomModBlockView>,
     /// Build notes.
     pub notes: String,
+    /// Whether an item slot without a note gets generated text in a build planner file (`PoE` 2).
+    pub build_planner_generated_item_text: bool,
     /// Passive tree version of the active spec. The UI reloads the tree when it changes.
     pub tree_version: Option<String>,
     /// Allocated passive node ids of the active tree spec.
@@ -327,6 +329,7 @@ pub(crate) fn build_view(
         visible_config_options: config_usage.visible_options,
         custom_mod_blocks: custom_mod_blocks_view(doc),
         notes: doc.notes.clone().unwrap_or_default(),
+        build_planner_generated_item_text: build_planner_generated_item_text(doc),
         tree_version: active_spec(doc).and_then(|spec| spec.tree_version.clone()),
         allocated_nodes: allocated_nodes(doc),
         allocation_counts,

@@ -13,7 +13,7 @@ use super::notes::{gem_note, node_note, slot_note};
 
 /// Item slots of the game inventory: `PoB` slot name, inventory id, and position in the
 /// inventory (`Data/InventorySlots.lua`).
-const INVENTORY_SLOTS: [(&str, &str, u32); 21] = [
+pub(super) const INVENTORY_SLOTS: [(&str, &str, u32); 21] = [
     ("Weapon 1", "Weapon1", 0),
     ("Weapon 2", "Offhand1", 0),
     ("Helmet", "Helm1", 0),

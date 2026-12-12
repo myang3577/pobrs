@@ -21,10 +21,10 @@ pub use evaluate::{
     stat_breakdown, stat_breakdown_for_target, supported_breakdown_stats,
 };
 pub use export::{
-    BuildPlannerFile, BuildPlannerLoadout, BuildPlannerSets, BuildPlannerText,
-    build_planner_default_dir, build_planner_display_path, build_planner_file,
-    build_planner_loadout_files, build_planner_loadout_path, build_planner_loadouts,
-    build_planner_path, export_xml,
+    BuildPlannerFile, BuildPlannerLoadout, BuildPlannerSets, BuildPlannerText, PlannerNote,
+    PlannerNoteTarget, build_planner_default_dir, build_planner_display_path, build_planner_file,
+    build_planner_generated_item_text, build_planner_loadout_files, build_planner_loadout_path,
+    build_planner_loadouts, build_planner_path, export_xml,
 };
 pub use import::{BuildLink, BuildSummary, find_build_link, import_build_input, is_build_site_url};
 pub use pob_core::SkillState;

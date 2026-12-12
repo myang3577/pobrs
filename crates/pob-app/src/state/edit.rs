@@ -198,7 +198,7 @@ pub(super) fn trim_non_empty(value: Option<String>) -> Option<String> {
 }
 
 impl AppState {
-    pub(super) fn active_build_mut(&mut self) -> Result<&mut BuildDocument, AppError> {
+    pub(crate) fn active_build_mut(&mut self) -> Result<&mut BuildDocument, AppError> {
         self.build
             .as_mut()
             .map(|(doc, _)| doc)
@@ -212,7 +212,7 @@ impl AppState {
             .ok_or(AppError::BundleNotLoaded(game))
     }
 
-    pub(super) fn active_build_ref(&self) -> Result<&BuildDocument, AppError> {
+    pub(crate) fn active_build_ref(&self) -> Result<&BuildDocument, AppError> {
         self.active_build().ok_or(AppError::NoActiveBuild)
     }
 
