@@ -24,18 +24,19 @@ pub(in crate::calc) fn active_slots(doc: &BuildDocument) -> &[SlotAssignment] {
 /// allocated tree sockets. Weapons of the inactive weapon set are skipped, and the swap weapons
 /// take the main slot names when the second set is active (`CalcSetup.lua:854-859`). An off-hand
 /// item that the main hand does not allow is skipped. Returns the slot name, raw item id, and
-/// parsed item.
+/// parsed item of each item, and the limit key of each jewel that is over its limit.
 pub(in crate::calc) fn equipped_parsed(
     doc: &BuildDocument,
     spec: &TreeSpec,
     options: &ItemBases,
     ignore_jewel_limits: bool,
-) -> Vec<(String, u32, ParsedItem)> {
+) -> (Vec<(String, u32, ParsedItem)>, Vec<String>) {
     let worn = parse_worn(worn_slots(doc), options);
-    let jewels = tree_jewels(doc, spec, options, ignore_jewel_limits)
+    let (jewels, over_limit) = tree_jewels(doc, spec, options, ignore_jewel_limits);
+    let jewels = jewels
         .into_iter()
         .map(|(socket, id, parsed)| (format!("Jewel {socket}"), id, parsed));
-    worn.into_iter().chain(jewels).collect()
+    (worn.into_iter().chain(jewels).collect(), over_limit)
 }
 
 /// Items of the active weapon set.
@@ -89,15 +90,17 @@ pub(in crate::calc) fn find_item(doc: &BuildDocument, id: u32) -> Option<&RawIte
 
 /// Jewels in allocated tree sockets in socket order, as `(socket, raw item id, parsed item)`.
 /// Jewels over their `Limited to` count are skipped (`CalcSetup.lua:873-889`) unless
-/// `ignore_jewel_limits`.
+/// `ignore_jewel_limits`. Also returns the limit key of each skipped jewel.
 fn tree_jewels(
     doc: &BuildDocument,
     spec: &TreeSpec,
     options: &ItemBases,
     ignore_jewel_limits: bool,
-) -> Vec<(u32, u32, ParsedItem)> {
+) -> (Vec<(u32, u32, ParsedItem)>, Vec<String>) {
     let mut limits: HashMap<String, u32> = HashMap::new();
-    spec.sockets
+    let mut over_limit = Vec::new();
+    let jewels = spec
+        .sockets
         .iter()
         .filter(|(node, _)| spec.nodes.contains(node))
         .filter_map(|(node, id)| {
@@ -105,20 +108,24 @@ fn tree_jewels(
             Some((*node, raw.id, ParsedItem::from_raw_item(raw, options)))
         })
         .filter(|(_, _, parsed)| {
-            ignore_jewel_limits || within_jewel_limit(parsed, options, &mut limits)
+            if ignore_jewel_limits {
+                return true;
+            }
+            let over = over_jewel_limit(parsed, options, &mut limits);
+            over_limit.extend(over.clone());
+            over.is_none()
         })
-        .collect()
+        .collect();
+    (jewels, over_limit)
 }
 
-/// Counts a jewel towards its `Limited to` key. Returns `false` when the limit is already used.
-fn within_jewel_limit(
+/// Counts a jewel towards its `Limited to` key. Returns the key when the limit is already used.
+fn over_jewel_limit(
     parsed: &ParsedItem,
     options: &ItemBases,
     limits: &mut HashMap<String, u32>,
-) -> bool {
-    let Some(limit) = parsed.limit else {
-        return true;
-    };
+) -> Option<String> {
+    let limit = parsed.limit?;
     let timeless = parsed
         .base_name
         .as_deref()
@@ -129,12 +136,12 @@ fn within_jewel_limit(
     } else {
         parsed.title.clone().unwrap_or_else(|| parsed.name.clone())
     };
-    let used = limits.entry(key).or_insert(0);
+    let used = limits.entry(key.clone()).or_insert(0);
     if *used >= limit {
-        return false;
+        return Some(key);
     }
     *used += 1;
-    true
+    None
 }
 
 /// Flasks and tinctures in the active item set, with their slot assignments.
@@ -175,6 +182,7 @@ pub(in crate::calc) fn socketed_jewels(
     ignore_jewel_limits: bool,
 ) -> Vec<(u32, ParsedItem)> {
     tree_jewels(doc, spec, options, ignore_jewel_limits)
+        .0
         .into_iter()
         .map(|(socket, _, parsed)| (socket, parsed))
         .collect()

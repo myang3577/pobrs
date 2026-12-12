@@ -27,7 +27,7 @@ use std::sync::Arc;
 
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, StoreState};
-use pob_core::{CalcMode, Game};
+use pob_core::{CalcMode, CalcWarnings, Game};
 use pob_data_gen::constants::{Poe1Constants, register_high_precision_mods};
 use pob_data_gen::game_data::{ConfigMods, GameDataBundle};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
@@ -108,6 +108,8 @@ pub(super) struct Env<'a> {
     pub(super) keystones: Vec<String>,
     /// Whether the actor is a minion of the player.
     pub(super) is_minion: bool,
+    /// Problems that the calculation finds.
+    pub(super) calc_warnings: CalcWarnings,
 }
 
 impl Env<'_> {
@@ -453,8 +455,9 @@ pub(super) fn build_env<'a>(
     );
     let mut db = player_db(&mut cached_db);
     let options = gear::item_bases(data);
-    let (mut item_entries, disabled, unworn) =
-        usable_items(doc, spec, tree, data, &options, &config);
+    let usable = usable_items(doc, spec, tree, data, &options, &config);
+    let mut calc_warnings = usable.warnings(&options, tree, spec);
+    let (mut item_entries, disabled, unworn) = (usable.entries, usable.disabled, usable.unworn);
     let node_index = OnceCell::new();
     let granted = cluster::granted_nodes(
         &node_index,
@@ -471,7 +474,7 @@ pub(super) fn build_env<'a>(
     setup_items::record_gem_game_ids(&mut db, data);
     let allocated = keystones::allocated(tree, data, spec, &conquests);
     let (items, granted_skills) = add_equipment(&mut db, data, (item_entries, &unworn), &allocated);
-    sockets::apply(&mut db, doc, data, &config, &items);
+    calc_warnings.socket_limit = sockets::apply(&mut db, doc, data, &config, &items);
     let keystones = keystones::add(&mut db, tree, data, allocated);
     config_effects::add_conditional_enemy_config(&mut db, &mut enemy_db, &resolved.mods);
     let enemy_level = enemy::level(&config, level, constants);
@@ -513,5 +516,6 @@ pub(super) fn build_env<'a>(
         explode_sources,
         keystones,
         is_minion: false,
+        calc_warnings,
     })
 }

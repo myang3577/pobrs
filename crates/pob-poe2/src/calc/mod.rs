@@ -112,7 +112,7 @@ fn calculate_with(
     }
     let Performed {
         doc,
-        env,
+        mut env,
         output: mut out,
     } = perform(&resolved, env, game, breakdown.as_deref_mut());
     let other_set = OtherWeaponSet {
@@ -129,6 +129,7 @@ fn calculate_with(
     let config_usage = request
         .config_usage
         .then(|| config::usage::of_build(&env, &doc, game, &out));
+    out.calc_warnings = std::mem::take(&mut env.calc_warnings);
     CalcResult {
         use_second_weapon_set: setup::active_item_set(&resolved)
             .is_some_and(|set| set.use_second_weapon_set),

@@ -12,6 +12,7 @@ mod player_conversion;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use pob_core::CalcWarnings;
 use pob_core::mod_db::{
     EvalConfig, Mod, ModDB, ModFlags, ModQueries, ModStore, ModValue, StoreState,
 };
@@ -309,5 +310,6 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>, gear: Vec<SlotItem>) -> Env<'e
         explode_sources: Vec::new(),
         keystones: Vec::new(),
         is_minion: true,
+        calc_warnings: CalcWarnings::default(),
     }
 }

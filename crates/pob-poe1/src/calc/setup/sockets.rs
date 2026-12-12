@@ -55,28 +55,32 @@ fn socketed_gems<'a>(doc: &BuildDocument, data: &'a GameDataBundle, slot: &str) 
         .collect()
 }
 
-/// Applies the sockets of the items and the gems in them.
+/// Applies the sockets of the items and the gems in them. Returns the slots that have more gems
+/// than sockets.
 pub(super) fn apply(
     db: &mut ModDB<'_>,
     doc: &BuildDocument,
     data: &GameDataBundle,
     config: &Config,
     items: &[SlotItem],
-) {
-    record_counts(db, doc, data, config, items);
+) -> Vec<String> {
+    let over_limit = record_counts(db, doc, data, config, items);
     add_properties(db, doc, data);
+    over_limit
 }
 
 /// Records the gems and the sockets of the items as multipliers (`CalcSetup.lua:1347-1411`).
+/// Returns the slots that have more gems than sockets (`socketLimitWarning`).
 fn record_counts(
     db: &mut ModDB<'_>,
     doc: &BuildDocument,
     data: &GameDataBundle,
     config: &Config,
     items: &[SlotItem],
-) {
+) -> Vec<String> {
     let use_second = use_second_weapon_set(doc);
     let mut empty: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut over_limit = Vec::new();
     for item in items {
         let slot = item.slot.as_str();
         // The swap weapons took the main slot names, but their groups keep the swap slot.
@@ -97,6 +101,9 @@ fn record_counts(
             db.add_mod(m);
         }
         let gems = socketed_gems(doc, data, &group_slot);
+        if gems.len() > sockets.len() {
+            over_limit.push(slot.to_owned());
+        }
         let fitting = &gems[..gems.len().min(sockets.len())];
         let mut set = |name: &str, count: usize| {
             db.state
@@ -126,6 +133,7 @@ fn record_counts(
         db.state
             .set_multiplier(&format!("Empty{name}SocketsInAnySlot"), count);
     }
+    over_limit
 }
 
 /// Adds the modifiers that items have because of their gems (`SocketProperty` and

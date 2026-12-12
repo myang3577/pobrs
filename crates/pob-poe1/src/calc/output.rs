@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use pob_core::skills::choices::SkillChoices;
-use pob_core::{FullDpsPart, FullDpsSkillRow, MINION_STAT_PREFIX, SkillState};
+use pob_core::{CalcWarnings, FullDpsPart, FullDpsSkillRow, MINION_STAT_PREFIX, SkillState};
 
 /// Output of one calculation, keyed like upstream `mainOutput`.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -24,6 +24,8 @@ pub struct Poe1CalcOutput {
     pub skill: SkillState,
     /// State of the skill of the minion of the main skill.
     pub minion_skill: SkillState,
+    /// Problems that the calculation finds.
+    pub calc_warnings: CalcWarnings,
 }
 
 impl Poe1CalcOutput {

@@ -160,9 +160,32 @@ pub fn calculate_request(
         offence::list_unpayable_skills(&env, &mut output);
     }
     let config_usage = request.config_usage.then(|| config::usage::of_build(&env));
+    output.calc_warnings = std::mem::take(&mut env.calc_warnings);
+    output.calc_warnings.aspects = active_aspects(&env, &output) > 1;
     Ok(CalcResponse {
         output,
         mods: queries.finish(),
         config_usage,
     })
+}
+
+/// The number of Aspect skills that are active (`Build.lua`
+/// `AddDisplayStatList`).
+fn active_aspects(env: &setup::Env<'_>, output: &Poe1CalcOutput) -> usize {
+    let cfg = EvalConfig::default();
+    let active = |names: &[&str]| {
+        names
+            .iter()
+            .any(|name| env.db.flag(&[&format!("Condition:{name}")], &cfg))
+    };
+    let crab = output.stat("CrabBarriersMax") > 0.0 && output.stat("CrabBarriers") > 0.0;
+    [
+        crab,
+        active(&["AspectOfTheSpiderActive"]),
+        active(&["CatsAgilityActive", "CatsStealthActive"]),
+        active(&["AviansFlightActive", "AviansMightActive"]),
+    ]
+    .into_iter()
+    .filter(|active| *active)
+    .count()
 }
