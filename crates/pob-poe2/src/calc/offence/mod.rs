@@ -45,6 +45,7 @@ use self::hit::evaluate::{SkillEvaluation, evaluate_skill};
 use self::mechanics::{apply_crossbow_ammo_mods, build_enemy, is_self_cast, unarmed_weapon};
 use self::skill_cfg::{is_ranged_weapon, resolve_skill_flags, skill_cfg};
 use self::triggers::TriggerContext;
+pub(in crate::calc) use self::{mechanics::skill_cooldown, skill_stats::primary_duration};
 use super::items::Weapon;
 use super::output::CalcOutput;
 use super::setup::Env;

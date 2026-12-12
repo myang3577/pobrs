@@ -20,6 +20,7 @@ pub(super) use self::base_mods::actor_base_mods;
 use self::base_mods::seed_base;
 pub use self::gem_requirements::gem_stat_requirement;
 use self::gem_requirements::{GemRequirement, collect_gem_req};
+use super::buffs::SkillExports;
 use super::config::ConfigView;
 use super::items::{self, Gear};
 use super::offence::Warcries;
@@ -74,6 +75,8 @@ pub(super) struct Env<'a> {
     pub minion_buffs: Vec<MinionBuff>,
     /// Buffs that the party members give to a minion.
     pub party_minion_buffs: PartyMinionBuffs,
+    /// The buffs that the skills export for party members, with "Export Support" on.
+    pub party_exports: Option<SkillExports>,
     /// Modifiers of the amulet that the minions get instead of the player.
     pub talisman_mods: Vec<Mod>,
     /// Messages about unusable input.
@@ -116,6 +119,7 @@ impl Env<'_> {
             raised_minions: RaisedMinions::default(),
             minion_buffs: Vec::new(),
             party_minion_buffs: PartyMinionBuffs::default(),
+            party_exports: None,
             talisman_mods: Vec::new(),
             warnings: Vec::new(),
             class_id: None,

@@ -145,7 +145,7 @@ pub(super) fn apply_crossbow_ammo_mods(
 
 /// Cooldown of a skill.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Cooldown {
+pub(in crate::calc) struct Cooldown {
     /// Cooldown in seconds.
     pub value: f64,
     /// Cooldown before it rounds up to the server tick.
@@ -155,7 +155,7 @@ pub(super) struct Cooldown {
 }
 
 /// Cooldown of a skill (`calcSkillCooldown`), or `None` for a skill without one.
-pub(super) fn skill_cooldown(
+pub(in crate::calc) fn skill_cooldown(
     db: &dyn ModStore,
     cfg: &EvalConfig,
     setup: &SkillSetup,

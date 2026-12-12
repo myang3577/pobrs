@@ -263,9 +263,15 @@ pub(crate) fn global_mod_skill(
     effect: (&str, &str),
 ) -> Value {
     let tag = json!({ "type": "GlobalEffect", "effectType": effect.0, "effectName": effect.1 });
+    let mods = json!([{ "name": target.0, "mod_type": target.1, "value": target.2,
+        "flags": 0, "keyword_flags": 0, "tags": [tag] }]);
+    stat_mods_skill(id, types, stat, &mods)
+}
+
+/// A spell whose stat `stat` gives the modifier templates `mods`.
+pub(crate) fn stat_mods_skill(id: &str, types: &[&str], stat: (&str, f64), mods: &Value) -> Value {
     let mapped = json!({
-        "mods": [{ "name": target.0, "mod_type": target.1, "value": target.2,
-            "flags": 0, "keyword_flags": 0, "tags": [tag] }],
+        "mods": mods,
         "groups": [], "div": null, "mult": null, "value": null, "base": null, "skill_flag": null
     });
     skill_with_stat_map(
