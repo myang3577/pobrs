@@ -8,9 +8,12 @@ mod controls;
 #[cfg(test)]
 mod controls_tests;
 mod craft;
+mod forbidden;
 mod item_ranking;
 #[cfg(test)]
 mod item_ranking_tests;
+mod migrate;
+mod mod_lines;
 mod pool;
 mod reader;
 #[cfg(test)]
@@ -26,9 +29,9 @@ pub(in crate::state) use craft::rewrite_item_anoint;
 pub use craft::{
     AffixGroupOption, AffixQuery, AffixTierOption, AnointPatch, ApplyAffixRequest,
     ClusterJewelAffixPool, ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption,
-    ClusterPatch, ClusterSkillOption, ClusterState, DEFAULT_AFFIX_GROUP_LIMIT, FoulbornMod,
-    FoulbornPatch, ItemAffixPool, ItemCraftPatch, ItemCraftState, TaggedModLine, item_craft_state,
-    item_craft_state_with_data,
+    ClusterPatch, ClusterSkillOption, ClusterState, CrucibleNode, CrucibleOption,
+    DEFAULT_AFFIX_GROUP_LIMIT, FoulbornMod, FoulbornPatch, ItemAffixPool, ItemAffixPreviews,
+    ItemCraftPatch, ItemCraftState, TaggedModLine, item_craft_state, item_craft_state_with_data,
 };
 pub use item_ranking::ItemRankingSnapshot;
 pub use pool::{

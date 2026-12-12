@@ -3,9 +3,9 @@
 use pob_core::Game;
 use serde_json::json;
 
+use super::affix::load_affix_data;
 use super::sources::{add, affix, base, ids, sources, types, weights};
 use super::{TestResult, craft_build, raw};
-use crate::state::items::craft::affix_tests::load_affix_data;
 use crate::{AffixSource, AppState};
 
 /// The names of the Glimpse of Chaos modifiers.

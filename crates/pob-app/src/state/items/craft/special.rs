@@ -6,8 +6,8 @@ use pob_core::Game;
 use pob_data_gen::game_data::{AffixType, GameDataBundle, ItemAffixDef};
 use pob_poe2::item::{LineFlag, ModLine, parse_mod_line};
 
-use super::affix_apply::affix_line_prefix;
-use super::affix_match::{affix_group_key, groups_of_lines};
+use super::affix::affix_line_prefix;
+use super::affix::matching::{affix_group_key, groups_of_lines};
 use super::text::CraftText;
 use super::{ItemCraftPatch, invalid};
 use crate::AppError;

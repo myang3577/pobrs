@@ -100,7 +100,9 @@ const AFFIX_SOURCES: ReadonlySet<string> = new Set<AffixSource>([
   "essence",
   "explicit",
   "flask",
+  "fossil",
   "glimpse_of_chaos",
+  "graft",
   "incursion",
   "jewel",
   "master",
@@ -108,6 +110,7 @@ const AFFIX_SOURCES: ReadonlySet<string> = new Set<AffixSource>([
   "rune_influenced",
   "scourge",
   "synthesis",
+  "tincture",
   "veiled",
 ]);
 

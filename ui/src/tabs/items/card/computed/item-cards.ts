@@ -2,17 +2,31 @@
 
 // ReadonlyMap and IPC records are read-only; the rule still flags them.
 
-import type { ComparedItem, ItemCardContent, ItemComparison } from "../../../../backend/types";
+import type {
+  ComparedItem,
+  ItemAffixPreviews,
+  ItemCardContent,
+  ItemComparison,
+} from "../../../../backend/types";
 import { createContext, useContext, useEffect, useState } from "react";
+import type { AffixCommands } from "../../../../backend/types/affixes";
 
 interface ItemCardSource {
   /** Cards of the items of the build, by item ID. */
   readonly cards: Readonly<Record<string, ItemCardContent>>;
+  readonly crucibleNodes?: AffixCommands["crucibleNodes"] | undefined;
+  readonly cruciblePreview?: AffixCommands["cruciblePreview"] | undefined;
+  readonly crucibleModPreviews?: AffixCommands["crucibleModPreviews"] | undefined;
   readonly itemCard: (rawText: string) => Promise<ItemCardContent>;
   readonly compareItem: (
     item: ComparedItem,
     slot: string | null,
   ) => Promise<readonly ItemComparison[]>;
+  /** The text of build item `itemId` after each affix of `affixIds`, and its compare slot. */
+  readonly itemAffixPreviews: (
+    itemId: number,
+    affixIds: readonly string[],
+  ) => Promise<ItemAffixPreviews>;
   readonly rankItems: (
     stat: string,
     texts: readonly string[],
@@ -20,6 +34,8 @@ interface ItemCardSource {
   ) => Promise<readonly (number | null)[]>;
   /** Changes when the build changes. */
   readonly revision: number;
+  /** Turns the line at index `line` of the text of a build item off, or on when it is off. */
+  readonly onToggleLine: (itemId: number, line: number) => Promise<boolean>;
 }
 
 const ItemCards = createContext<ItemCardSource | undefined>(undefined);
@@ -75,5 +91,16 @@ function useItemCard(raw: string, itemId: number | undefined): ItemCardContent |
   return known ?? preview;
 }
 
-export { ItemCards, useItemCard };
+/** The line toggle of the card of build item `itemId`, when the context can toggle lines. */
+function useLineToggler(itemId: number | undefined): ((line: number) => void) | undefined {
+  const toggleLine = useContext(ItemCards)?.onToggleLine;
+  if (itemId === undefined || toggleLine === undefined) {
+    return undefined;
+  }
+  return (line) => {
+    void toggleLine(itemId, line);
+  };
+}
+
+export { ItemCards, useItemCard, useLineToggler };
 export type { ItemCardSource };

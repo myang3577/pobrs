@@ -97,10 +97,13 @@ const SOCKETS: readonly TreeJewelSocketView[] = [
 ];
 
 const SETS: SetNames = {
+  active_item_set: 1,
+  active_spec: 1,
   item_sets: [
     { id: 1, title: "Default" },
     { id: 4, title: "Mapping" },
   ],
+  loadouts: [],
   tree_specs: [
     { id: 1, title: "Leveling" },
     { id: 2, title: "Bossing" },

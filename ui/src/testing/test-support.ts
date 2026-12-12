@@ -5,21 +5,11 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type {
-  BuildView,
-  CalcsInspectView,
-  CalcsSkillTarget,
-  IpcClient,
-  StatDelta,
-} from "../backend/types";
+import type { BuildView, CalcsInspectView, CalcsSkillTarget, IpcClient } from "../backend/types";
 import { createElement, useCallback, useState } from "react";
 import { expect, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import {
-  mockCalcSections,
-  mockInspectCalcs,
-  withCellBreakdown,
-} from "../backend/mock-build/skills";
+import { mockInspectCalcs, withCellBreakdown } from "../backend/mock-build/skills";
 import { App } from "../App";
 import { CalcsTab } from "../tabs/CalcsTab";
 import type { CalcsTabProps } from "../tabs/CalcsTab";
@@ -90,6 +80,13 @@ async function renderApp(): Promise<IpcClient> {
   render(createElement(App, { client }));
   await screen.findByText("Game data: Not Loaded");
   return client;
+}
+
+/** Waits until a picked item fills the custom item form with `slot`. */
+async function waitForPickedSlot(slot: string): Promise<void> {
+  await vi.waitFor(() => {
+    expect(screen.getByLabelText<HTMLSelectElement>("Item slot").value).toBe(slot);
+  });
 }
 
 function openTab(name: string): void {
@@ -231,34 +228,6 @@ async function nodePoint(kind: string): Promise<{ clientX: number; clientY: numb
   };
 }
 
-/** A stubbed Calcs inspection response with an overridden `TotalDPS`. */
-const NONE = 0;
-
-/** A change of a stat as the backend gives it. */
-function statChange(stat: string, before: number, after: number): StatDelta {
-  const delta = after - before;
-  let sign = "";
-  if (delta > NONE) {
-    sign = "+";
-  }
-  return { after, before, delta, improved: delta > NONE, line: `${sign}${delta} ${stat}`, stat };
-}
-
-function stubInspection(build: BuildView, totalDps: number): CalcsInspectView {
-  return {
-    cell_breakdown: undefined,
-    flags: build.flags,
-    full_dps_skills: build.full_dps_skills,
-    has_minion: false,
-    non_finite_stats: build.non_finite_stats,
-    sections: mockCalcSections(build, { ...build.stats, TotalDPS: totalDps }),
-    skill_choices: build.skill_choices,
-    stats: { ...build.stats, TotalDPS: totalDps },
-    strings: build.strings,
-    warnings: build.warnings,
-  };
-}
-
 export {
   CalcsTabHarness,
   POE1_XML,
@@ -278,8 +247,9 @@ export {
   renderApp,
   renderLoadedPoe1,
   statValues,
-  statChange,
-  stubInspection,
   submitImport,
+  waitForPickedSlot,
 };
+
+export { statChange, stubInspection } from "./fixtures/calc-inspection";
 export { stubRanker } from "./fixtures/gem-ranker";

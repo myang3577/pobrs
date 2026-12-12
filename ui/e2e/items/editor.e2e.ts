@@ -11,7 +11,7 @@ import {
   openBuildOnTab,
   openLoadedPoe2Build,
   openTab,
-} from "./support";
+} from "../support";
 import { expect, test } from "@playwright/test";
 
 const CUSTOM_BELT_TEXT = "Rarity: RARE\nTitan Sash\nHeavy Belt\n+90 to maximum Life";

@@ -3,7 +3,7 @@
 use pob_core::Game;
 use serde_json::{Value, json};
 
-use super::super::affix_tests::load_affix_data;
+use super::affix::load_affix_data;
 use super::{TestResult, apply, craft_build, raw};
 use crate::{AppState, ItemCraftState, item_craft_state_with_data};
 

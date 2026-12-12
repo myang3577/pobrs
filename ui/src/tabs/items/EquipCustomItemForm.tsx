@@ -34,6 +34,8 @@ interface EquipCustomItemFormProps {
   readonly onEquip: (slot: string, rawText: string) => Promise<boolean>;
   readonly onAddToPool?: ((rawText: string) => Promise<boolean>) | undefined;
   readonly onEquipped: (slot: string) => void;
+  /** Item text with what it takes from the equipped item of its slot. */
+  readonly onMigrate: (rawText: string) => Promise<string>;
   readonly onPreviewEquip: PreviewEquipFn | undefined;
   readonly listRares: (game: Game) => Promise<readonly RareItemOption[]>;
   readonly character: CharacterLimits;
@@ -84,6 +86,7 @@ function useCustomFormView(props: EquipCustomItemFormProps): FormView {
     game,
     onEquip: props.onEquip,
     onEquipped: props.onEquipped,
+    onMigrate: props.onMigrate,
   });
   const [creating, setCreating] = useState(false);
   const bases = useGameList(listBaseItems, game, { enabled: creating, loaded });
@@ -159,7 +162,7 @@ function EquipCustomItemForm(props: EquipCustomItemFormProps): JSX.Element {
         loaded={loaded}
         listUniques={listUniques}
         disabled={!canEdit}
-        onPick={view.form.handlePick}
+        onPick={view.form.handleMigratedPick}
         onDirectEquip={view.handleDirectEquip}
         onAddToPool={view.handleAddToPool}
       />

@@ -12,7 +12,7 @@ use crate::state::jewels::is_jewel_text;
 
 pub(super) struct Identity {
     rarity_line: Option<usize>,
-    name_line: Option<usize>,
+    pub(super) name_line: Option<usize>,
     base_line: Option<usize>,
     pub(super) body: usize,
     pub(super) name: String,
@@ -234,7 +234,7 @@ pub(in crate::state) fn variant_base_lines(text: &str, data: &GameDataBundle) ->
 
 /// Returns the base of an item. Several `PoE 2` bases can share a name, so the whole item text
 /// selects the base.
-pub(super) fn resolve_item_base<'a>(
+pub(in crate::state::items) fn resolve_item_base<'a>(
     game: Game,
     raw_text: &str,
     base_name: &str,

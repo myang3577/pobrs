@@ -3,8 +3,8 @@
 use pob_core::Game;
 use serde_json::{Value, json};
 
-use super::super::affix_tests::{apply_id, load_affix_data};
-use super::super::tests::{TestResult, craft_build};
+use crate::state::items::craft::tests::affix::{apply_id, load_affix_data};
+use crate::state::items::craft::tests::{TestResult, craft_build};
 use crate::{AffixQuery, AppError};
 
 fn sacrificial_garb_bases() -> Value {

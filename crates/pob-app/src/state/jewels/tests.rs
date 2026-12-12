@@ -166,6 +166,7 @@ fn detects_jewels_from_header_lines_only() {
         "Item Class: Jewels\nRarity: RARE\nMind Gem\nRuby"
     ));
     assert!(is_jewel_text("Rarity: UNIQUE\nX\nTime-Lost Diamond"));
+    assert!(is_jewel_text("Rarity: RARE\nX\nLupine Charm"));
     // Mod lines can name jewels, and PoB item text has no separator lines.
     assert!(!is_jewel_text(
         "Rarity: UNIQUE\nDarkness Enthroned\nStygian Vise\n75% increased Effect of Socketed Abyss Jewels"
@@ -183,6 +184,7 @@ fn detects_magic_jewels_by_the_single_name_line() {
         "Vivid Cobalt Jewel of the Lynx",
         "Fiery Ruby of the Fox",
         "Time-Lost Ruby of the Fox",
+        "Hale Ursine Charm of the Fox",
     ] {
         assert!(
             is_jewel_text(&format!("Rarity: MAGIC\n{name}\n+1")),
@@ -250,5 +252,40 @@ fn clears_a_jewel_from_a_node_that_is_no_longer_allocated() -> TestResult {
     assert_eq!(sockets(&state)?, vec![(3, 1)]);
     state.set_tree_jewel(3, None)?;
     assert_eq!(sockets(&state)?, vec![]);
+    Ok(())
+}
+
+#[test]
+fn a_charm_socket_holds_only_charms_and_a_charm_fits_only_there() -> TestResult {
+    let mut tree = tests::tree_fixture(Game::Poe1, "3_30", "Marauder", "+10 to Strength");
+    let mut charm_socket = socket_node(4);
+    charm_socket["name"] = json!("Charm Socket");
+    if let Some(nodes) = tree["nodes"].as_array_mut() {
+        nodes.extend([socket_node(3), charm_socket]);
+    }
+    let mut bundle = tests::bundle_with_tree(Game::Poe1, tree)?;
+    let base = |name: &str, sub_type: Option<&str>| {
+        json!({"name": name, "item_type": "Jewel", "sub_type": sub_type, "tags": ["default"],
+               "implicit_mod_types": [], "req_level": 0, "req_str": 0, "req_dex": 0,
+               "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false})
+    };
+    bundle.data.bases = serde_json::from_value(json!([
+        base("Cobalt Jewel", None),
+        base("Ursine Charm", Some("Charm")),
+    ]))?;
+    // The base index is built when the data is read.
+    bundle.data = serde_json::from_str(&serde_json::to_string(&bundle.data)?)?;
+    let charm_build = BUILD.replace(
+        "<ItemSet id=\"1\"/>",
+        "<Item id=\"10\">Rarity: MAGIC\nUrsine Charm\n+10 to Strength</Item><ItemSet id=\"1\"/>",
+    );
+    let mut state = state_with(&charm_build)?;
+    state.load_bundle(bundle);
+
+    assert!(state.set_tree_jewel(4, Some(1)).is_err());
+    assert!(state.set_tree_jewel(3, Some(10)).is_err());
+    state.set_tree_jewel(4, Some(10))?;
+    state.set_tree_jewel(3, Some(1))?;
+    assert_eq!(sockets(&state)?, vec![(3, 1), (4, 10)]);
     Ok(())
 }
