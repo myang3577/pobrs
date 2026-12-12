@@ -20,7 +20,6 @@ function node(id: number, kind: TreeNodeKind): TreeNodeView {
     mastery_effects: [],
     name: `${kind} ${id}`,
     stats: [],
-    threshold_attributes: [],
     unsupported_lines: [],
     x: 0,
     y: 0,

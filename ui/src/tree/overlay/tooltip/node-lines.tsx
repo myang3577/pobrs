@@ -3,7 +3,7 @@
 
 import type { JSX } from "react";
 import { OilRecipeChips } from "../../../assets/ui-art/OilRecipeChips";
-import type { ThresholdAttribute } from "../../../backend/types/tree";
+import type { ThresholdAttribute } from "../../../backend/tree-annotations";
 
 function pathLabel(length: number): string {
   if (length === 1) {
@@ -64,8 +64,10 @@ const ATTRIBUTE_NAMES: Readonly<Record<ThresholdAttribute, string>> = {
  * The threshold jewels that a socket supports, like upstream `PassiveTreeView:AddNodeName`: the
  * nodes in its radius give 40 or more of the attribute.
  */
-function renderThresholdLines(attributes: readonly ThresholdAttribute[]): JSX.Element | undefined {
-  if (attributes.length === 0) {
+function renderThresholdLines(
+  attributes: readonly ThresholdAttribute[] | undefined,
+): JSX.Element | undefined {
+  if (attributes === undefined || attributes.length === 0) {
     return undefined;
   }
   return (

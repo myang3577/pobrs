@@ -16,7 +16,6 @@ const WITCH_START = {
   mastery_effects: [],
   name: "WITCH",
   stats: [],
-  threshold_attributes: [],
   unsupported_lines: [],
   x: 0,
   y: 0,

@@ -81,7 +81,6 @@ function demoTree(game: Game): TreeGraphView {
       mastery_effects: game === "poe1" && kind === "mastery" ? DEMO_MASTERY_EFFECTS : [],
       name: attribute ? "Attribute" : `${kind} ${index + 1}`,
       stats: [attribute ? "+5 to any Attribute" : `${kind} stat line`],
-      threshold_attributes: [],
       unsupported_lines: [],
       x: Math.round(Math.cos(angle) * 400),
       y: Math.round(Math.sin(angle) * 400),

@@ -36,7 +36,6 @@ function makeNode(id: number, x: number): TreeNodeView {
     mastery_effects: [],
     name: `N${id}`,
     stats: [],
-    threshold_attributes: [],
     unsupported_lines: [],
     x,
     y: 0,

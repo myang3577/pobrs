@@ -30,7 +30,6 @@ function makeNode(id: number, name: string, kind: TreeNodeView["kind"]): TreeNod
     mastery_effects: [],
     name,
     stats: [],
-    threshold_attributes: [],
     unsupported_lines: [],
     x: id * 10,
     y: id * 20,

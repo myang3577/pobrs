@@ -45,9 +45,6 @@ interface MasteryEffectView {
   readonly unsupported_lines: readonly number[];
 }
 
-/** An attribute of a threshold jewel that a jewel socket can support. */
-type ThresholdAttribute = "dexterity" | "intelligence" | "strength";
-
 /** A skill that a passive node grants. */
 interface NodeGrantedSkill {
   readonly skill_id: string;
@@ -67,8 +64,6 @@ interface TreeNodeView {
   readonly stats: readonly string[];
   /** Indexes of the lines of `stats` that the parser does not support. Upstream shows them red. */
   readonly unsupported_lines: readonly number[];
-  /** Threshold jewel attributes that a jewel socket supports. Empty for other nodes. */
-  readonly threshold_attributes: readonly ThresholdAttribute[];
   /** Skills that the node grants, for the skill tooltip next to the node tooltip. */
   readonly granted_skills: readonly NodeGrantedSkill[];
   readonly mastery_effects: readonly MasteryEffectView[];
@@ -241,7 +236,6 @@ interface TreeChoiceCommands {
 
 export type {
   NodeGrantedSkill,
-  ThresholdAttribute,
   AllocMode,
   AnointRankEntry,
   AnointRankResult,

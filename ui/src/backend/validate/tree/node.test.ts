@@ -15,21 +15,17 @@ const SOCKET = {
   mastery_effects: [{ id: 101, stats: ["Odd line"], unsupported_lines: [0] }],
   name: "Jewel Socket",
   stats: ["+10 to Strength", "Odd line"],
-  threshold_attributes: ["strength", "intelligence"],
   unsupported_lines: [1],
   x: 0,
   y: 0,
 };
 
 describe(parseTreeNodeView, () => {
-  it("reads the unsupported lines, threshold attributes, and granted skills", () => {
+  it("reads the unsupported lines and granted skills", () => {
     expect(parseTreeNodeView(SOCKET, COMMAND, 0)).toStrictEqual(SOCKET);
   });
 
-  it("rejects an unknown threshold attribute and a granted skill without a level", () => {
-    expect(() =>
-      parseTreeNodeView({ ...SOCKET, threshold_attributes: ["luck"] }, COMMAND, 0),
-    ).toThrow("threshold_attributes");
+  it("rejects a granted skill without a level", () => {
     expect(() =>
       parseTreeNodeView({ ...SOCKET, granted_skills: [{ skill_id: "Arc" }] }, COMMAND, 0),
     ).toThrow("level");

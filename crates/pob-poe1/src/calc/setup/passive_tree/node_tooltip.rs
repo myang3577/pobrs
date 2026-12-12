@@ -2,14 +2,17 @@
 //! the lines that the parser does not support, the threshold jewels that a socket supports, and
 //! the skills that a node grants.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 
+use pob_core::build_xml::TreeSpec;
 use pob_core::mod_db::{Mod, ModValue};
-use pob_core::tree_annotations::{NodeGrantedSkill, ThresholdAttribute, threshold_sockets};
+use pob_core::tree_annotations::{self, NodeGrantedSkill, ThresholdSocket};
 use pob_data_gen::game_data::GameDataBundle;
-use pob_data_gen::tree::{NodeKind, PassiveTreeData};
+use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
+use super::node_mods::spec_node_mods;
 use super::radius_geometry::{TreeGeometry, jewel_ring};
+use super::timeless::Conquests;
 use crate::calc::setup::effect_names::support_effects;
 use crate::calc::setup::granted_skills::entry_skill;
 use crate::mod_parser::{parse_line, parse_stats_strings};
@@ -49,33 +52,57 @@ pub fn unsupported_stat_lines(stats: &[String]) -> Vec<usize> {
     red
 }
 
-/// The threshold jewel attributes that each jewel socket supports, from the nodes in its medium
-/// radius (`PassiveTreeView.lua:1458-1477`). Sockets that support none are left out.
-#[must_use]
-pub fn threshold_attributes(tree: &PassiveTreeData) -> BTreeMap<u32, Vec<ThresholdAttribute>> {
+/// The tree sockets that support threshold jewels, from the final modifiers of the nodes in their
+/// medium radius (`PassiveTreeView.lua:1460-1477`). `final_mods` holds the nodes that the
+/// calculation builds. The other nodes have the modifiers of the spec.
+pub(super) fn threshold_sockets(
+    (tree, spec): (&PassiveTreeData, &TreeSpec),
+    geometry: &TreeGeometry,
+    final_mods: &HashMap<u32, Vec<Mod>>,
+    (conquests, data): (&Conquests, &GameDataBundle),
+) -> Vec<ThresholdSocket> {
     let Some(ring) = jewel_ring(THRESHOLD_RADIUS, &[]) else {
-        return BTreeMap::new();
+        return Vec::new();
     };
-    let geometry = TreeGeometry::new(tree);
     // Sockets share most of the nodes in their radius, so each node parses once.
     let mut parsed: HashMap<u32, Vec<Mod>> = HashMap::new();
-    let mut sockets = Vec::new();
-    for socket in tree
+    let mut node_mods = |node: &TreeNode| {
+        if let Some(mods) = final_mods.get(&node.id) {
+            return mods.clone();
+        }
+        let mods = parsed.entry(node.id).or_insert_with(|| {
+            mastery_effect_mods(tree, spec, node)
+                .unwrap_or_else(|| spec_node_mods(node, spec, conquests, data))
+        });
+        mods.clone()
+    };
+    let sockets = tree
         .nodes
         .iter()
-        .filter(|n| n.kind == NodeKind::JewelSocket)
-    {
-        let mut mods = Vec::new();
-        for id in geometry.nodes_in_radius(tree, socket.id, ring) {
-            let node_mods = parsed.entry(id).or_insert_with(|| {
-                tree.node(id)
-                    .map_or_else(Vec::new, |node| parse_stats_strings(&node.stats, "Tree"))
-            });
-            mods.extend_from_slice(node_mods);
-        }
-        sockets.push((socket.id, mods));
+        .filter(|n| n.kind == NodeKind::JewelSocket);
+    let sockets: Vec<(u32, Vec<Mod>)> = sockets
+        .map(|socket| {
+            let in_radius = geometry.nodes_in_radius(tree, socket.id, ring);
+            let nodes = in_radius.into_iter().filter_map(|id| tree.node(id));
+            (socket.id, nodes.flat_map(&mut node_mods).collect())
+        })
+        .collect();
+    tree_annotations::threshold_sockets(sockets)
+}
+
+/// The modifiers of the selected effect of an allocated mastery, which upstream gives the node.
+fn mastery_effect_mods(
+    tree: &PassiveTreeData,
+    spec: &TreeSpec,
+    node: &TreeNode,
+) -> Option<Vec<Mod>> {
+    let overridden = spec.overrides.iter().any(|over| over.node_id == node.id);
+    if node.kind != NodeKind::Mastery || overridden || !spec.nodes.contains(&node.id) {
+        return None;
     }
-    threshold_sockets(sockets)
+    let (_, effect) = spec.mastery_effects.iter().find(|(id, _)| *id == node.id)?;
+    let stats = tree.mastery_effect_stats(*effect)?;
+    Some(parse_stats_strings(stats, &format!("Tree:{}", node.name)))
 }
 
 /// The skills of the `ExtraSkill` and `ExtraSupport` modifiers of the stat lines of a node

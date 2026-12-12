@@ -28,7 +28,6 @@ function node(id: number, name: string, stats: string[]): TreeNodeView {
     mastery_effects: [],
     name,
     stats,
-    threshold_attributes: [],
     unsupported_lines: [],
     x: id * 100,
     y: id * 50,
@@ -139,7 +138,6 @@ const TYPED = [
     mastery_effects: [
       { id: 1, stats: ["Regenerate 2% of Life per second while moving"], unsupported_lines: [] },
     ],
-    threshold_attributes: [],
     unsupported_lines: [],
   },
 ] as const satisfies readonly TreeNodeView[];

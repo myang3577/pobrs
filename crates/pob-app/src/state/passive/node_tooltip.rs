@@ -1,11 +1,8 @@
 //! What the tooltip of a passive node shows besides its text, by the rules of the game of the
 //! bundle.
 
-use std::collections::BTreeMap;
-
 use pob_core::Game;
-use pob_core::tree_annotations::{NodeGrantedSkill, ThresholdAttribute};
-use pob_data_gen::tree::PassiveTreeData;
+use pob_core::tree_annotations::NodeGrantedSkill;
 
 use crate::GameBundle;
 
@@ -26,18 +23,6 @@ impl GameBundle {
         match self.game {
             Game::Poe1 => pob_poe1::calc::node_granted_skills(&self.data, stats),
             Game::Poe2 => pob_poe2::calc::node_granted_skills(&self.data, stats),
-        }
-    }
-
-    /// The threshold jewel attributes that each jewel socket of `tree` supports.
-    #[must_use]
-    pub fn threshold_attributes(
-        &self,
-        tree: &PassiveTreeData,
-    ) -> BTreeMap<u32, Vec<ThresholdAttribute>> {
-        match self.game {
-            Game::Poe1 => pob_poe1::calc::threshold_attributes(tree),
-            Game::Poe2 => pob_poe2::calc::threshold_attributes(tree),
         }
     }
 }

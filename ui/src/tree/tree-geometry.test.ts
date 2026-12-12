@@ -28,7 +28,6 @@ function node(id: number, x: number, y: number): TreeNodeView {
     mastery_effects: [],
     name: `n${id}`,
     stats: [],
-    threshold_attributes: [],
     unsupported_lines: [],
     x,
     y,

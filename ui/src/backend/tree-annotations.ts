@@ -43,6 +43,16 @@ interface ClassStartPath {
   readonly nodes: readonly number[];
 }
 
+/** An attribute of a threshold jewel that a jewel socket can support. */
+type ThresholdAttribute = "dexterity" | "intelligence" | "strength";
+
+/** A tree socket and the threshold jewel attributes that the nodes in its medium radius support. */
+interface ThresholdSocket {
+  readonly socket_id: number;
+  /** Supported attributes, in upstream order. Never empty. */
+  readonly attributes: readonly ThresholdAttribute[];
+}
+
 /** Item and jewel annotations of the active passive tree. Empty without game data. */
 interface PassiveTreeAnnotations {
   readonly anointed_nodes: readonly AnointedNode[];
@@ -50,6 +60,8 @@ interface PassiveTreeAnnotations {
   readonly jewel_radii: readonly JewelRadiusHighlight[];
   /** `PoE` 1 only. */
   readonly class_start_paths: readonly ClassStartPath[];
+  /** Tree sockets that can support threshold jewels, from the final node modifiers of the build. */
+  readonly threshold_sockets: readonly ThresholdSocket[];
 }
 
 export type {
@@ -57,5 +69,7 @@ export type {
   ClassStartPath,
   JewelRadiusHighlight,
   PassiveTreeAnnotations,
+  ThresholdAttribute,
+  ThresholdSocket,
   TimelessNodeAnnotation,
 };

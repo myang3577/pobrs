@@ -15,7 +15,6 @@ import {
 
 type JsonObject = Readonly<Record<string, unknown>>;
 type NodeGrantedSkill = TreeNodeView["granted_skills"][number];
-type ThresholdAttribute = TreeNodeView["threshold_attributes"][number];
 
 function parseTreeNodeKind(value: unknown, command: string, index: number): TreeNodeKind {
   if (
@@ -38,13 +37,6 @@ function parseMasteryEffectView(value: unknown, command: string, field: string):
     stats: parseStringArray(obj, "stats", command),
     unsupported_lines: parseNumberArray(obj, "unsupported_lines", command),
   };
-}
-
-function parseThresholdAttribute(value: unknown, command: string): ThresholdAttribute {
-  if (value === "strength" || value === "dexterity" || value === "intelligence") {
-    return value;
-  }
-  throw invalidResponse(command, "expected 'threshold_attributes' to hold attributes");
 }
 
 function parseGrantedSkill(value: unknown, command: string, field: string): NodeGrantedSkill {
@@ -131,9 +123,6 @@ function parseTreeNodeView(value: unknown, command: string, index: number): Tree
     ),
     name: expectString(obj, "name", command),
     stats: parseStringArray(obj, "stats", command),
-    threshold_attributes: expectArray(obj, "threshold_attributes", command).map((attribute) =>
-      parseThresholdAttribute(attribute, command),
-    ),
     unsupported_lines: parseNumberArray(obj, "unsupported_lines", command),
     x: expectNumber(obj, "x", command),
     y: expectNumber(obj, "y", command),

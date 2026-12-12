@@ -17,7 +17,6 @@ const SOCKET_NODE = {
   mastery_effects: [],
   name: "Jewel Socket",
   stats: [],
-  threshold_attributes: [],
   unsupported_lines: [],
   x: 0,
   y: 0,

@@ -74,6 +74,7 @@ const VALID_BUILD_VIEW = {
     anointed_nodes: [],
     class_start_paths: [],
     jewel_radii: [],
+    threshold_sockets: [],
     timeless_nodes: [],
   },
   tree_specs: [{ id: 1, title: "Default" }],

@@ -24,7 +24,6 @@ const NODE: TreeNodeView = {
   mastery_effects: [{ id: 7, stats: ["+20 to maximum Life"], unsupported_lines: [] }],
   name: "Heavy Buffer",
   stats: ["+10 to Strength"],
-  threshold_attributes: [],
   unsupported_lines: [],
   x: 0,
   y: 0,

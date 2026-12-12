@@ -179,7 +179,6 @@ describe("tree key mapping", () => {
       recipe: ["SepiaOil", "AmberOil"],
       reminder_text: ["(Life regeneration applies continuously)"],
       stats: ["+10% to maximum Life"],
-      threshold_attributes: [],
       unsupported_lines: [],
       x: 0,
       y: 0,

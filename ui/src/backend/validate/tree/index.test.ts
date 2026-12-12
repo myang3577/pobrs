@@ -15,7 +15,6 @@ const BASE_NODE = {
   mastery_effects: [],
   name: "Life Mastery",
   stats: [],
-  threshold_attributes: [],
   unsupported_lines: [],
   x: 100,
   y: 200,

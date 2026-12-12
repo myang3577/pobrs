@@ -126,7 +126,13 @@ function demoAllItems(game: Game): BuildView["all_items"] {
 function demoTreeAnnotations(game: Game, evaluated: boolean): BuildView["tree_annotations"] {
   const source = game === "poe1" ? "Glyph Charm, Onyx Amulet" : "Glyph Charm";
   const anointed = evaluated ? [{ node_id: 4, name: "notable 4", source }] : [];
-  return { anointed_nodes: anointed, class_start_paths: [], timeless_nodes: [], jewel_radii: [] };
+  return {
+    anointed_nodes: anointed,
+    class_start_paths: [],
+    jewel_radii: [],
+    threshold_sockets: [],
+    timeless_nodes: [],
+  };
 }
 
 function demoBuild(game: Game, evaluated: boolean): BuildView {
@@ -236,6 +242,7 @@ function blankBuild(game: Game, evaluated: boolean): BuildView {
       anointed_nodes: [],
       class_start_paths: [],
       jewel_radii: [],
+      threshold_sockets: [],
       timeless_nodes: [],
     },
     ...BLANK_SETS,

@@ -19,7 +19,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 pub use annotations::passive_tree_annotations;
 pub use class::spec_class;
-pub use node_tooltip::{node_granted_skills, threshold_attributes, unsupported_stat_lines};
+pub use node_tooltip::{node_granted_skills, unsupported_stat_lines};
 use radius::RadiusJewels;
 pub(super) use radius::RadiusLine;
 use timeless::over_limit_sockets;
@@ -226,24 +226,30 @@ fn apply_node(
     if node.kind == NodeKind::Keystone && effects.replacement.is_none() {
         add_keystone_mods(env, &node.name, &source);
     }
-    let replaced = spec.overrides.iter().find(|o| o.node_id == node.id);
-    let lines = replaced.map_or(&node.stats, |o| &o.lines);
-    let effective: Vec<String> = match effects.replacement {
-        Some(lines) => lines,
-        None => lines
-            .iter()
-            .filter_map(|line| match attribute_line(spec, node.id, line) {
-                AttributeLine::Set(text) => Some(text),
-                AttributeLine::Unset => None,
-                AttributeLine::Other => Some(line.clone()),
-            })
-            .collect(),
-    };
+    let effective = own_lines(spec, node, effects.replacement);
     add_node_lines(env, &effective, &source, effects.scale);
     for (line, jewel_source) in &effects.lines {
         let result = parse_mod_with_source(line, jewel_source);
         add_scaled(env, &result, line, effects.scale);
     }
+}
+
+/// The stat lines of a node of the spec: those of the jewel that replaces it, or else those of its
+/// tattoo or of the tree, with the attribute that the spec chose (`node.modList`).
+fn own_lines(spec: &TreeSpec, node: &TreeNode, replacement: Option<Vec<String>>) -> Vec<String> {
+    if let Some(lines) = replacement {
+        return lines;
+    }
+    let replaced = spec.overrides.iter().find(|o| o.node_id == node.id);
+    let lines = replaced.map_or(&node.stats, |o| &o.lines);
+    lines
+        .iter()
+        .filter_map(|line| match attribute_line(spec, node.id, line) {
+            AttributeLine::Set(text) => Some(text),
+            AttributeLine::Unset => None,
+            AttributeLine::Other => Some(line.clone()),
+        })
+        .collect()
 }
 
 /// Adds a parse result with its numbers scaled by `scale` (`ModStore:ScaleAddList`).

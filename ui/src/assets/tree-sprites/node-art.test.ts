@@ -93,7 +93,6 @@ describe("poE 1 node art", () => {
       inactive_icon: "Art/Inactive.png",
       kind: "mastery",
       mastery_effects: [{ id: 1, stats: [], unsupported_lines: [] }],
-      threshold_attributes: [],
       unsupported_lines: [],
     });
     expect(poe1NodeArt(POE1, input(mastery, "alloc"))).toMatchObject({

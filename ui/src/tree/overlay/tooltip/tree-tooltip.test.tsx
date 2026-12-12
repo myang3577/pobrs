@@ -38,7 +38,6 @@ const HOVER = {
     mastery_effects: [],
     name: "Heavy Buffer",
     stats: ["+10 to Strength"],
-    threshold_attributes: [],
     unsupported_lines: [],
     x: 0,
     y: 0,
@@ -150,6 +149,7 @@ describe(TreeOverlay, () => {
       anointed_nodes: [{ name: "Heavy Buffer", node_id: 2, source: "Glyph Charm" }],
       class_start_paths: [],
       jewel_radii: [],
+      threshold_sockets: [],
       timeless_nodes: [],
     });
     render(
@@ -196,7 +196,6 @@ const MASTERY_HOVER = {
     ],
     name: "Life Mastery",
     stats: [],
-    threshold_attributes: [],
     unsupported_lines: [],
     x: 0,
     y: 0,

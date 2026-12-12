@@ -125,7 +125,6 @@ describe("sprite nodes", () => {
       granted_skills: [],
       kind: "mastery",
       mastery_effects: [{ id: 1, stats: [], unsupported_lines: [] }],
-      threshold_attributes: [],
       unsupported_lines: [],
     });
     const canvas = draw({

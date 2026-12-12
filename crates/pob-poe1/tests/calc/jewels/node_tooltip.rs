@@ -1,60 +1,131 @@
 //! What the tooltip of a passive node shows besides its text (`PassiveTreeView.lua:1458-1660`).
 
-use pob_core::tree_annotations::{NodeGrantedSkill, ThresholdAttribute};
+use pob_core::tree_annotations::{NodeGrantedSkill, ThresholdAttribute, ThresholdSocket};
+use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe1::calc::{node_granted_skills, threshold_attributes, unsupported_stat_lines};
-use serde_json::json;
+use pob_poe1::calc::{node_granted_skills, passive_tree_annotations, unsupported_stat_lines};
 
 use crate::{TestResult, data};
 
-/// Socket 10 at the origin and socket 30 far away. 1440 is the medium radius.
+use super::radius_jewels::{Scenario, TestNode, marauder_tree};
+use super::timeless_jewels::timeless_data;
+
+/// Node id, kind, name, position, and stat lines.
+type NodeDef = (
+    u32,
+    &'static str,
+    &'static str,
+    (f64, f64),
+    &'static [&'static str],
+);
+
+/// Socket 10 at the origin and socket 30 far away. The medium radius is 1440. Nodes named after
+/// an attribute are attribute passives that Militant Faith replaces.
 fn tree() -> Result<PassiveTreeData, serde_json::Error> {
-    let nodes = [
-        (10, "jewel_socket", (0.0, 0.0), vec![]),
-        (11, "normal", (500.0, 0.0), vec!["+30 to Strength"]),
+    let nodes: [NodeDef; 9] = [
+        (1, "class_start", "Marauder", (-9000.0, 0.0), &[]),
+        (10, "jewel_socket", "Socket", (0.0, 0.0), &[]),
+        (11, "normal", "Strength", (500.0, 0.0), &["+30 to Strength"]),
         (
             12,
             "normal",
-            (0.0, 1000.0),
-            vec!["+10 to Strength and Dexterity"],
+            "Strength",
+            (-500.0, 0.0),
+            &["+30 to Strength"],
         ),
-        (13, "normal", (-1000.0, 0.0), vec!["+5 to all Attributes"]),
-        (14, "normal", (1500.0, 0.0), vec!["+40 to Intelligence"]),
+        (13, "normal", "Node 13", (0.0, 500.0), &["+30 to Dexterity"]),
+        (
+            14,
+            "normal",
+            "Node 14",
+            (0.0, -700.0),
+            &["+50 to Intelligence while you have no Frenzy Charges"],
+        ),
         (
             15,
             "normal",
-            (0.0, -700.0),
-            vec!["+50 to Dexterity while you have no Frenzy Charges"],
+            "Node 15",
+            (1500.0, 0.0),
+            &["+40 to Intelligence"],
         ),
-        (30, "jewel_socket", (9000.0, 0.0), vec![]),
-        (31, "notable", (9500.0, 0.0), vec!["+40 to Intelligence"]),
+        (30, "jewel_socket", "Socket", (9000.0, 0.0), &[]),
+        (
+            31,
+            "notable",
+            "Node 31",
+            (9500.0, 0.0),
+            &["+40 to Intelligence"],
+        ),
     ];
-    let node = |(id, kind, _, stats): &(u32, &str, (f64, f64), Vec<&str>)| {
-        json!({
-            "mastery_effect_ids": [], "id": id, "name": format!("Node {id}"), "kind": kind,
-            "ascendancy_name": null, "class_start_index": null, "group_id": id, "orbit": 0,
-            "orbit_index": 0, "out_edges": [], "in_edges": [], "stats": stats,
-            "grant_passive_points": 0
-        })
-    };
-    let group = |(id, _, (x, y), _): &(u32, &str, (f64, f64), Vec<&str>)| json!({"id": id, "x": x, "y": y, "orbits": [0], "nodes": [id]});
-    serde_json::from_value(json!({
-        "mastery_effects": {}, "game": "poe1", "tree_version": "3_30", "upstream_commit": "test",
-        "classes": [], "groups": nodes.iter().map(group).collect::<Vec<_>>(),
-        "nodes": nodes.iter().map(node).collect::<Vec<_>>(),
-    }))
+    let nodes = nodes.map(|(id, kind, name, position, stats)| TestNode {
+        id,
+        kind,
+        name: name.to_owned(),
+        ascendancy: None,
+        position,
+        stats,
+    });
+    marauder_tree(&nodes)
+}
+
+/// The threshold sockets of the build with the jewel `lines` (none when empty) in socket 10.
+fn threshold_sockets(
+    radius: &str,
+    lines: &str,
+    data: &GameDataBundle,
+) -> Result<Vec<ThresholdSocket>, Box<dyn std::error::Error>> {
+    let doc = Scenario {
+        radius,
+        lines,
+        nodes: &[1, 10],
+        ..Scenario::default()
+    }
+    .doc()?;
+    Ok(passive_tree_annotations(&doc, &tree()?, data)?.threshold_sockets)
+}
+
+fn socket(socket_id: u32, attributes: &[ThresholdAttribute]) -> ThresholdSocket {
+    ThresholdSocket {
+        socket_id,
+        attributes: attributes.to_vec(),
+    }
 }
 
 #[test]
 fn a_socket_supports_the_threshold_jewels_of_40_attributes_in_its_medium_radius() -> TestResult {
-    // Socket 10: Strength 30 + 10 + 5. Dexterity 10 + 5, and the conditional line does not
-    // count. Node 14 is outside the medium radius.
-    let supported = threshold_attributes(&tree()?);
+    // Socket 10: Strength 30 + 30, Dexterity 30. The conditional line does not count, and node
+    // 15 is outside the medium radius.
     assert_eq!(
-        supported.into_iter().collect::<Vec<_>>(),
+        threshold_sockets("Large", "", &data()?)?,
         [
-            (10, vec![ThresholdAttribute::Strength]),
-            (30, vec![ThresholdAttribute::Intelligence])
+            socket(10, &[ThresholdAttribute::Strength]),
+            socket(30, &[ThresholdAttribute::Intelligence])
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn militant_faith_replaces_the_attributes_that_a_socket_counts() -> TestResult {
+    // Militant Faith makes the unallocated Strength passives Devotion passives, so socket 10
+    // supports no threshold jewel (`pobbin_2vz5a2ZMyfcl`, socket 26196).
+    let line = "Carved to glorify 2000 new faithful converted by high templar Venarius";
+    assert_eq!(
+        threshold_sockets("Large", line, &timeless_data("threshold-faith")?)?,
+        [socket(30, &[ThresholdAttribute::Intelligence])]
+    );
+    Ok(())
+}
+
+#[test]
+fn a_conversion_jewel_changes_the_attributes_that_a_socket_counts() -> TestResult {
+    // The jewel converts the Strength of the nodes in its radius, allocated or not.
+    let line = "Strength from Passives in Radius is Transformed to Dexterity";
+    assert_eq!(
+        threshold_sockets("Small", line, &data()?)?,
+        [
+            socket(10, &[ThresholdAttribute::Dexterity]),
+            socket(30, &[ThresholdAttribute::Intelligence])
         ]
     );
     Ok(())

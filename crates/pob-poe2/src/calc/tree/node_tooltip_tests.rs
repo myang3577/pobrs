@@ -1,19 +1,24 @@
-use pob_core::tree_annotations::{NodeGrantedSkill, ThresholdAttribute};
+use pob_core::build_xml::BuildDocument;
+use pob_core::tree_annotations::{NodeGrantedSkill, ThresholdAttribute, ThresholdSocket};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use serde_json::json;
 
-use super::node_tooltip::{node_granted_skills, threshold_attributes, unsupported_stat_lines};
+use super::node_tooltip::{node_granted_skills, unsupported_stat_lines};
+use super::passive_tree_annotations;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 /// Socket 10 at the origin. 1380 is the medium radius (1150 times the distance multiplier).
 fn tree() -> Result<PassiveTreeData, serde_json::Error> {
     let nodes = [
-        (10, "jewel_socket", 0.0, "+5 to any Attribute"),
-        (11, "normal", 500.0, "+25 to Intelligence"),
-        (12, "normal", -1300.0, "+15 to Intelligence"),
-        (13, "normal", 1500.0, "+40 to Strength"),
+        (1, "class_start", -9000.0, ""),
+        (10, "jewel_socket", 0.0, ""),
+        (11, "normal", 500.0, "+30 to Intelligence"),
+        (12, "normal", -500.0, "+5 to any Attribute"),
+        (13, "normal", 900.0, "+5 to any Attribute"),
+        (14, "normal", -900.0, "+50 to Dexterity"),
+        (15, "normal", 1500.0, "+40 to Strength"),
     ];
     let groups: Vec<_> = nodes
         .iter()
@@ -22,23 +27,71 @@ fn tree() -> Result<PassiveTreeData, serde_json::Error> {
     let nodes: Vec<_> = nodes
         .iter()
         .map(|&(id, kind, _, stat)| {
+            let stats: Vec<&str> = [stat].into_iter().filter(|s| !s.is_empty()).collect();
             json!({"mastery_effect_ids": [], "id": id, "name": "Node", "kind": kind,
-                   "stats": [stat], "in_edges": [], "out_edges": [], "grant_passive_points": 0,
+                   "stats": stats,
+                   "in_edges": [], "out_edges": [], "grant_passive_points": 0,
                    "group_id": id, "orbit": 0, "orbit_index": 0})
         })
         .collect();
     serde_json::from_value(json!({
         "mastery_effects": {}, "game": "poe2", "tree_version": "0_5", "upstream_commit": "t",
-        "groups": groups, "nodes": nodes, "classes": []
+        "groups": groups, "nodes": nodes, "classes": [{ "id": 7, "name": "Sorceress",
+            "start_node": 1, "ascendancies": [], "base_str": 7, "base_dex": 7, "base_int": 15 }]
     }))
 }
 
+/// The threshold sockets of a build with the inner XML of its spec.
+fn threshold_sockets(spec: &str) -> Result<Vec<ThresholdSocket>, Box<dyn std::error::Error>> {
+    let xml = format!(
+        "<PathOfBuilding2><Build level=\"1\" className=\"Sorceress\" mainSocketGroup=\"1\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"7\" {spec}</Spec></Tree>\
+         <Items activeItemSet=\"1\"/><Skills/>\
+         <Config activeConfigSet=\"1\"><ConfigSet id=\"1\"/></Config></PathOfBuilding2>"
+    );
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(
+        json!({"game": "poe2", "upstream_commit": "t", "gems": [], "bases": [], "skills": []}),
+    ))?;
+    let doc = BuildDocument::parse(&xml)?;
+    Ok(passive_tree_annotations(&doc, &tree()?, &data).threshold_sockets)
+}
+
+fn socket_10(attributes: &[ThresholdAttribute]) -> Vec<ThresholdSocket> {
+    vec![ThresholdSocket {
+        socket_id: 10,
+        attributes: attributes.to_vec(),
+    }]
+}
+
 #[test]
-fn a_socket_supports_the_threshold_jewels_of_40_attributes_in_its_medium_radius() -> TestResult {
-    let supported = threshold_attributes(&tree()?);
+fn a_socket_counts_the_attributes_that_the_build_chose_for_the_nodes_in_its_radius() -> TestResult {
+    use ThresholdAttribute::{Dexterity, Intelligence};
+    // 30 Intelligence from node 11 and 50 Dexterity from node 14. An attribute node without a
+    // choice gives nothing, and node 15 is outside the medium radius.
     assert_eq!(
-        supported.into_iter().collect::<Vec<_>>(),
-        [(10, vec![ThresholdAttribute::Intelligence])]
+        threshold_sockets("nodes=\"1,10\">")?,
+        socket_10(&[Dexterity])
+    );
+    // The chosen nodes 12 and 13 add 5 each (`pobbin_B-iYfZBN_50L`, socket 32763).
+    let chosen = "nodes=\"1,10,12,13\"><Overrides>\
+                  <AttributeOverride strNodes=\"\" dexNodes=\"\" intNodes=\"12,13\"/></Overrides>";
+    assert_eq!(
+        threshold_sockets(chosen)?,
+        socket_10(&[Dexterity, Intelligence])
+    );
+    Ok(())
+}
+
+#[test]
+fn a_socket_leaves_out_the_nodes_of_weapon_sets() -> TestResult {
+    // Upstream gives the modifiers of node 14 a `WeaponSet1` condition.
+    assert_eq!(
+        threshold_sockets("nodes=\"1,10,14\"><WeaponSet1 nodes=\"14\"/>")?,
+        []
+    );
+    assert_eq!(
+        threshold_sockets("nodes=\"1,10,14\">")?,
+        socket_10(&[ThresholdAttribute::Dexterity])
     );
     Ok(())
 }

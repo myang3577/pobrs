@@ -121,7 +121,7 @@ function renderNodeBody(props: TreeTooltipProps): JSX.Element {
         renderMasterySection(masteryEffectStats, hover.node.mastery_effects, takenMasteryEffectIds)}
       {renderTextSection(hover.node.reminder_text, "tree-tooltip-reminder")}
       {renderTextSection(hover.node.flavour_text, "tree-tooltip-flavour")}
-      {renderThresholdLines(hover.node.threshold_attributes)}
+      {renderThresholdLines(props.thresholdAttributes)}
       {renderStartDistance(props.startDistance)}
       {renderPathSection(pathLength, props.tracedNodes)}
       {power !== undefined && <PowerDetails power={power} />}

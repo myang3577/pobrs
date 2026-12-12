@@ -30,7 +30,6 @@ const NODES: readonly TreeNodeView[] = KINDS.map((kind, index) => ({
   mastery_effects: [],
   name: `Node ${index + 1}`,
   stats: [],
-  threshold_attributes: [],
   unsupported_lines: [],
   x: (index + 1) * 1000,
   y: 0,
@@ -52,6 +51,7 @@ const ANNOTATIONS: PassiveTreeAnnotations = {
       socket_id: 1,
     },
   ],
+  threshold_sockets: [{ attributes: ["dexterity"], socket_id: 8 }],
   timeless_nodes: [
     {
       display_name: "Ritual of Might",
@@ -97,6 +97,12 @@ describe(indexAnnotations, () => {
     expect(index.timeless.get(3)?.display_name).toBe("Ritual of Might");
     expect(index.radiusNodes.get(1)).toStrictEqual([3]);
     expect(indexAnnotations()).toBe(NO_ANNOTATIONS);
+  });
+
+  it("looks up the threshold jewels that each socket supports", () => {
+    const index = indexAnnotations(ANNOTATIONS);
+    expect(index.thresholds.get(8)).toStrictEqual(["dexterity"]);
+    expect(index.thresholds.get(1)).toBeUndefined();
   });
 
   it("looks up the socket distances and the Split Personality path", () => {

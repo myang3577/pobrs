@@ -131,7 +131,6 @@ function makeNode(overrides: Partial<TreeNodeView>): TreeNodeView {
     mastery_effects: [],
     name: "Test Node",
     stats: [],
-    threshold_attributes: [],
     unsupported_lines: [],
     x: 0,
     y: 0,

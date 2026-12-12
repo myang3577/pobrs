@@ -59,7 +59,6 @@ const VALID_TREE = {
       mastery_effects: [],
       name: "Start",
       stats: [],
-      threshold_attributes: [],
       unsupported_lines: [],
       x: 0,
       y: 0,

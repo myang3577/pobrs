@@ -325,31 +325,20 @@ fn omits_edges_between_class_start_and_ascendancy_nodes() -> Result<(), Box<dyn 
 }
 
 #[test]
-fn the_view_marks_unsupported_lines_threshold_sockets_and_granted_skills() -> TestResult {
+fn the_view_marks_unsupported_lines_and_granted_skills() -> TestResult {
     let mut bundle = crate::tests::test_bundle_internal(Game::Poe1)?;
-    let mut nodes = vec![
-        node(10, Some(7), 0, None),
-        node(11, Some(8), 0, None),
-        node(12, Some(8), 2, None),
-    ];
-    nodes[0]["kind"] = json!("jewel_socket");
-    nodes[1]["stats"] = json!(["+40 to Intelligence", "Unreadable line of text"]);
-    nodes[2]["stats"] = json!(["+1 to Strength"]);
+    let mut nodes = vec![node(11, Some(8), 0, None), node(12, Some(8), 2, None)];
+    nodes[0]["stats"] = json!(["+40 to Intelligence", "Unreadable line of text"]);
+    nodes[1]["stats"] = json!(["+1 to Strength"]);
     bundle.tree = tree_with(&nodes, &[])?;
     let mut graph = tree_graph_view(&bundle.tree);
-    add_node_tooltips(&mut graph, &bundle.tree, &bundle);
-    let view = |id| graph.nodes.iter().find(|node| node.id == id);
-    let socket = view(10).ok_or("no socket")?;
-    assert_eq!(
-        socket.threshold_attributes,
-        [ThresholdAttribute::Intelligence]
-    );
-    let notable = view(11).ok_or("no node 11")?;
+    add_text_tooltips(&mut graph.nodes, &bundle);
+    let notable = graph
+        .nodes
+        .iter()
+        .find(|node| node.id == 11)
+        .ok_or("no node 11")?;
     assert_eq!(notable.unsupported_lines, [1]);
-    assert!(notable.threshold_attributes.is_empty() && notable.granted_skills.is_empty());
-    assert_eq!(
-        serde_json::to_value(socket)?["threshold_attributes"],
-        json!(["intelligence"])
-    );
+    assert_eq!(notable.granted_skills, []);
     Ok(())
 }

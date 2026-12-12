@@ -265,7 +265,6 @@ function treeNode(id: number, overrides: Partial<TreeNodeView> = {}): TreeNodeVi
     mastery_effects: [],
     name: `Node ${id}`,
     stats: [],
-    threshold_attributes: [],
     unsupported_lines: [],
     x: 0,
     y: 0,

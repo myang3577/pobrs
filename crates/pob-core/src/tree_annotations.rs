@@ -1,7 +1,5 @@
 //! Passive tree annotations that items and jewels add to the tree view of both games.
 
-use std::collections::BTreeMap;
-
 use serde::{Deserialize, Serialize};
 
 use crate::mod_db::{Mod, ModType};
@@ -74,6 +72,8 @@ pub struct PassiveTreeAnnotations {
     pub jewel_radii: Vec<JewelRadiusHighlight>,
     /// Paths from the allocated sockets to the class start. `PoE` 1 only.
     pub class_start_paths: Vec<ClassStartPath>,
+    /// Tree sockets that can support threshold jewels, in socket id order.
+    pub threshold_sockets: Vec<ThresholdSocket>,
 }
 
 /// An attribute of a threshold jewel that a socket can support.
@@ -97,6 +97,15 @@ impl ThresholdAttribute {
     ];
 }
 
+/// A jewel socket and the threshold jewel attributes that the nodes in its medium radius support.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ThresholdSocket {
+    /// Node id of the jewel socket.
+    pub socket_id: u32,
+    /// Supported attributes, in upstream order. Never empty.
+    pub attributes: Vec<ThresholdAttribute>,
+}
+
 /// A skill that a passive node grants, for the skill tooltip next to the node tooltip.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NodeGrantedSkill {
@@ -106,18 +115,24 @@ pub struct NodeGrantedSkill {
     pub level: u32,
 }
 
-/// The threshold jewel attributes that each jewel socket supports, from `(socket, mods)` pairs of
-/// the modifiers of the nodes in its radius: each attribute whose unconditional `BASE` total is at
-/// least 40 (`PassiveTreeView.lua` `AddNodeName`). Sockets that support none are left out.
+/// The threshold jewel sockets of `(socket, mods)` pairs, where `mods` are the final modifiers of
+/// the nodes in the medium radius of the socket (`node.finalModList`): each attribute whose
+/// unconditional `BASE` total is at least 40 (`PassiveTreeView.lua` `AddNodeName`). Sockets that
+/// support none are left out.
 #[must_use]
 pub fn threshold_sockets(
     sockets: impl IntoIterator<Item = (u32, Vec<Mod>)>,
-) -> BTreeMap<u32, Vec<ThresholdAttribute>> {
-    sockets
+) -> Vec<ThresholdSocket> {
+    let mut sockets: Vec<ThresholdSocket> = sockets
         .into_iter()
-        .map(|(socket, mods)| (socket, threshold_attributes_of(&mods)))
-        .filter(|(_, attributes)| !attributes.is_empty())
-        .collect()
+        .map(|(socket_id, mods)| ThresholdSocket {
+            socket_id,
+            attributes: threshold_attributes_of(&mods),
+        })
+        .filter(|socket| !socket.attributes.is_empty())
+        .collect();
+    sockets.sort_by_key(|socket| socket.socket_id);
+    sockets
 }
 
 fn threshold_attributes_of(mods: &[Mod]) -> Vec<ThresholdAttribute> {

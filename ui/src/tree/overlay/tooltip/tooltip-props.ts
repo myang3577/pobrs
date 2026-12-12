@@ -1,4 +1,8 @@
-import type { AnointedNode, TimelessNodeAnnotation } from "../../../backend/tree-annotations";
+import type {
+  AnointedNode,
+  ThresholdAttribute,
+  TimelessNodeAnnotation,
+} from "../../../backend/tree-annotations";
 import type { JewelItemView, NodeDiffPreview, TreeNodeView } from "../../../backend/types";
 import type { Point, Size } from "../../tree-geometry";
 import type { NodePowerDetail } from "./PowerDetails";
@@ -31,6 +35,8 @@ interface TreeTooltipProps {
   readonly timeless?: TimelessNodeAnnotation | undefined;
   /** The distance of an allocated socket to the class start. */
   readonly startDistance?: number | undefined;
+  /** The threshold jewel attributes that a socket supports in the build. */
+  readonly thresholdAttributes?: readonly ThresholdAttribute[] | undefined;
   /** The power heatmap entry of a candidate node. */
   readonly power?: NodePowerDetail | undefined;
   /** The stat change of the node alone, without its path or the nodes that depend on it. */

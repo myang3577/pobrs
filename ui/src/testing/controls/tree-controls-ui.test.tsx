@@ -33,7 +33,6 @@ function node(id: number, at: { x: number; y: number }, kind: TreeNodeView["kind
     name: `Node ${id}`,
     stats: [],
     ...at,
-    threshold_attributes: [],
     unsupported_lines: [],
   };
 }
@@ -195,6 +194,7 @@ describe("tree annotations", () => {
           anointed_nodes: [{ name: "Node 2", node_id: 2, source: "Glyph Charm" }],
           class_start_paths: [],
           jewel_radii: [],
+          threshold_sockets: [],
           timeless_nodes: [],
         },
       }),
@@ -211,6 +211,7 @@ describe("tree annotations", () => {
       anointed_nodes: [],
       class_start_paths: [],
       jewel_radii: [],
+      threshold_sockets: [],
       timeless_nodes: [],
     });
   });

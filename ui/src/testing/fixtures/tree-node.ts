@@ -15,7 +15,6 @@ function treeNodeView(fields: Partial<TreeNodeView> & Pick<TreeNodeView, "id">):
     mastery_effects: [],
     name: `Node ${fields.id}`,
     stats: [],
-    threshold_attributes: [],
     unsupported_lines: [],
     x: 0,
     y: 0,

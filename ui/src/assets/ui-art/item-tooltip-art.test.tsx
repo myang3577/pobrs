@@ -95,7 +95,6 @@ const NOTABLE_HOVER = {
     name: "Savagery",
     recipe: ["CrimsonOil", "BlackOil", "VioletOil"],
     stats: ["+1 to Maximum Frenzy Charges"],
-    threshold_attributes: [],
     unsupported_lines: [],
     x: 0,
     y: 0,
