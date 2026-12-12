@@ -1,9 +1,12 @@
-//! Party Member Stats and the links of party members (`CalcPerform.lua`, `CalcDefence.lua`, and
-//! `CalcOffence.lua` read `actor.partyMembers.output`). The boxes are upstream exports.
+//! Party Member Stats, the links, and the aura debuffs of party members (`CalcPerform.lua`,
+//! `CalcDefence.lua`, and `CalcOffence.lua` read `actor.partyMembers`). The boxes are upstream
+//! exports.
 
-use crate::{Spec, TestResult, run};
-
-use crate::calc::fixtures::{START_NODE, rusted_sword};
+use super::debuffs::aura_debuff;
+use crate::calc::fixtures::{
+    START_NODE, SkillSpec, add_skill, assert_close, eval_bundle, rusted_sword, spell_group,
+};
+use crate::{Spec, TestResult, data, run};
 
 fn party(stats: &str, links: &str) -> String {
     format!(
@@ -117,5 +120,47 @@ fn flame_link_adds_a_percent_of_the_life_of_the_party_member() -> TestResult {
     let added = run(&with, &[START_NODE])?.stat("MainHand.FireMin")
         - run(&without, &[START_NODE])?.stat("MainHand.FireMin");
     assert_eq!(added, 266.0);
+    Ok(())
+}
+
+/// Fire spell damage with the aura debuff of the player and a party member's aura debuff of the
+/// same name at `effect` percent, divided by the damage without both.
+fn party_debuff_ratio(effect: u32) -> Result<f64, Box<dyn std::error::Error>> {
+    let mut bundle = data()?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec::spell("PlainSpell", "spell_min_fire", [100.0, 100.0], "FireMin"),
+    )?;
+    add_skill(&mut bundle, &aura_debuff())?;
+    let party = format!(
+        "<Party destination=\"All\" append=\"false\" ShowAdvanceTools=\"false\">\
+         <ImportedBuffs name=\"Aura\">TestDebuff\n{effect}\n\
+         10|Skill:TestDebuff|FireDamageTaken|INC|-|-|type=GlobalEffect/effectType=AuraDebuff\n\
+         ---</ImportedBuffs></Party>"
+    );
+    let plain = spell_group("PlainSpell", 1);
+    let base = Spec {
+        groups: &plain,
+        ..Spec::default()
+    };
+    let groups = format!("{plain}{}", spell_group("TestDebuff", 1));
+    let with = Spec {
+        groups: &groups,
+        party: &party,
+        ..Spec::default()
+    };
+    let dps = |spec: &Spec<'_>| -> Result<f64, Box<dyn std::error::Error>> {
+        Ok(eval_bundle(spec, &[START_NODE], &bundle)?.stat("TotalDPS"))
+    };
+    Ok(dps(&with)? / dps(&base)?)
+}
+
+#[test]
+fn a_stronger_party_aura_debuff_cancels_the_aura_debuff_of_the_player() -> TestResult {
+    // Upstream sets the effect of the debuff of the player to 0, and then skips the party debuff
+    // because the enemy is affected by the debuff of the name (`CalcPerform.lua:2734`).
+    assert_close(party_debuff_ratio(150)?, 1.0);
+    // A weaker party debuff does not change the debuff of the player.
+    assert_close(party_debuff_ratio(50)?, 1.1);
     Ok(())
 }

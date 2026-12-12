@@ -73,6 +73,7 @@ impl BuffPass {
     fn new(env: &Env<'_>) -> Self {
         let cfg = EvalConfig::default();
         let auras_affect_enemies = env.db.flag(&["AurasAffectEnemies"], &cfg);
+        let party = party_effects(&env.doc.party);
         Self {
             mode: env.mode,
             merged: BTreeMap::new(),
@@ -86,12 +87,12 @@ impl BuffPass {
             support_buffs: BTreeSet::new(),
             ailment_sources: AilmentSources::default(),
             curses: CursePass::default(),
-            debuffs: DebuffPass::new(auras_affect_enemies),
+            debuffs: DebuffPass::new(auras_affect_enemies, &party.aura_debuffs),
             aura_cannot_affect_self: false,
             active_mine_count: 0.0,
             totem_auras: TotemAuras::new(env),
             minion_buffs: MinionBuffs::new(env),
-            party: party_effects(&env.doc.party),
+            party,
         }
     }
 
