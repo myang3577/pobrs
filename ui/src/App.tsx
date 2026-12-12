@@ -10,10 +10,10 @@ import { AppSidebar } from "./sidebar/AppSidebar";
 import { AssetManifestProvider } from "./assets/ui-art/AssetManifestProvider";
 import { Header } from "./header/Header";
 import type { JSX } from "react";
+import { OpenedLinkImport } from "./tabs/import/OpenedLinkImport";
 import type { Tab } from "./Workspace";
 import { UnsavedChanges } from "./header/modals/UnsavedChanges";
 import { Workspace } from "./Workspace";
-import { hasUnsavedChanges } from "./state/saved-builds/use-unsaved-guard";
 import { useShellActions } from "./state/shell/use-shell-actions";
 import { useWorkbench } from "./state/use-workbench";
 
@@ -121,7 +121,7 @@ function App({ client }: AppProps): JSX.Element {
             setTab("Import");
           }}
           onNewBuild={shell.handleNewBuild}
-          hasUnsavedChanges={() => hasUnsavedChanges(workbench)}
+          hasUnsavedChanges={shell.hasUnsavedChanges}
           onGuardedLoad={shell.handleGuardedLoad}
           buildsOpen={shell.buildsOpen}
           onBuildsOpenChange={shell.handleBuildsOpenChange}
@@ -158,6 +158,12 @@ function App({ client }: AppProps): JSX.Element {
             />
           </main>
         </div>
+        <OpenedLinkImport
+          links={workbench}
+          onImport={(code, importLink) => {
+            imports.handleImport(code, "new", importLink);
+          }}
+        />
         <UnsavedChanges
           guard={guard}
           workbench={workbench}

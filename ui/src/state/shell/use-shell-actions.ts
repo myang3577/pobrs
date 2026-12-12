@@ -1,4 +1,9 @@
-import { hasUnsavedText, hasUnsavedWork, useUnsavedGuard } from "../saved-builds/use-unsaved-guard";
+import {
+  hasUnsavedChanges,
+  hasUnsavedText,
+  hasUnsavedWork,
+  useUnsavedGuard,
+} from "../saved-builds/use-unsaved-guard";
 import type { BaselineComparison } from "../use-baseline-comparison";
 import type { Game } from "../../backend/types";
 import type { ImportTabProps } from "../../tabs/import/ImportTab";
@@ -39,6 +44,8 @@ interface ShellActions extends ShellState {
   /** Whether the Saved builds dialog is open. */
   readonly buildsOpen: boolean;
   readonly handleBuildsOpenChange: (open: boolean) => void;
+  /** Whether a load drops changes of the active build. */
+  readonly hasUnsavedChanges: () => boolean;
   readonly imports: ImportActions;
 }
 
@@ -119,6 +126,7 @@ function useShellActions(context: ShellContext): ShellActions {
         void workbench.handleSwitchGame(next);
       }, hasUnsavedWork(workbench));
     },
+    hasUnsavedChanges: () => hasUnsavedChanges(workbench),
     imports: importActions({ ...context, comparison, guard }, replaceBuild, [
       focusImport,
       setFocusImport,

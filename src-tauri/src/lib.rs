@@ -153,6 +153,9 @@ async fn get_build_view(state: State<'_, DesktopState>) -> Result<Option<BuildVi
 fn desktop_builder() -> tauri::Builder<tauri::Wry> {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .manage(import::opened_links::OpenedLinks::from_args(
+            std::env::args().skip(1),
+        ))
         .register_asynchronous_uri_scheme_protocol("pobrs-asset", |ctx, request, responder| {
             let uri = request.uri().to_string();
             let state = ctx
@@ -191,6 +194,7 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         switch_game,
         import::build_import::import_build,
         import::build_import::evaluate_build_input,
+        import::opened_links::take_opened_links,
         load_game_data,
         assets::get_game_asset_manifest,
         get_build_view,
@@ -286,7 +290,11 @@ pub fn run() -> Result<(), tauri::Error> {
     desktop_builder()
         .invoke_handler(command_handler())
         .build(tauri::generate_context!())?
-        .run(|app, event| close_guard::handle_run_event(app, &event));
+        .run(|app, event| {
+            close_guard::handle_run_event(app, &event);
+            #[cfg(target_os = "macos")]
+            import::opened_links::handle_run_event(app, &event);
+        });
     Ok(())
 }
 

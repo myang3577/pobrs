@@ -17,6 +17,7 @@ type WorkbenchQueries = Pick<
   | "deleteSharedItem"
   | "listSharedItems"
   | "shareItem"
+  | "takeOpenedLinks"
   | "clusterJewelAffixes"
   | "clusterJewelCatalog"
   | "compareItem"
@@ -112,6 +113,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     rankGems: async (...args) => client.rankGems(...args),
     rankItems: async (...args) => client.rankItems(...args),
     shareItem: async (...args) => client.shareItem(...args),
+    takeOpenedLinks: async () => client.takeOpenedLinks(),
     timelessFinderCatalog: async (...args) => client.timelessFinderCatalog(...args),
   };
 }

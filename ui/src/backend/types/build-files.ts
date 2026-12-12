@@ -81,6 +81,8 @@ interface BuildFileCommands extends SharedItemCommands {
   findBuildLink: (input: string) => Promise<BuildLink | undefined>;
   /** Downloads the build code of a build site link. Changes nothing. */
   downloadBuildLink: (input: string) => Promise<string>;
+  /** Takes the `pob:` and `pob2:` links that opened the app since the last call. */
+  takeOpenedLinks: () => Promise<readonly string[]>;
   listSavedBuilds: () => Promise<SavedBuildList>;
   /** Saves the active build at the path. Returns the list, like all commands that change it. */
   saveBuild: (name: string) => Promise<SavedBuildList>;

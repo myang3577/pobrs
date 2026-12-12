@@ -22,5 +22,12 @@
   },
   "bundle": {
     "active": false
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": ["pob", "pob2"]
+      }
+    }
   }
 }

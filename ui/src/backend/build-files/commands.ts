@@ -22,6 +22,7 @@ import {
   expectString,
   invalidResponse,
   parseGameValue,
+  parseStringArray,
 } from "../validate/primitives";
 import { parseBuildImportSummary, parseBuildView } from "../validate/build-view";
 import type { Invoke } from "../ipc-commands";
@@ -134,6 +135,8 @@ function createBuildFileCommands(invoke: Invoke): BuildFileCommands {
     pickPath: async (request: PickRequest) => invokeDialog(invoke, request),
     renameSaved: async (kind, from, to) => savedList("rename_saved", { from, kind, to }),
     saveBuild: async (name) => savedList("save_build", { name }),
+    takeOpenedLinks: async () =>
+      parseStringArray({ links: await invoke("take_opened_links") }, "links", "take_opened_links"),
   };
 }
 
