@@ -21,13 +21,8 @@ poe2/variations/granted/uniques/Adonia's Ego/Pinnacle of Power
 poe2/variations/granted/uniques/Atziri's Contempt/Shattering Spite
 poe2/variations/granted/uniques/Brutus' Lead Sprinkler/Mace Strike
 poe2/variations/granted/uniques/Brutus' Lead Sprinkler/Molten Shower
-poe2/variations/granted/uniques/Horror's Flight/Crushing Fear
 poe2/variations/granted/uniques/Spire of Ire/Chaotic Surge
 poe2/variations/granted/uniques/Sunsplinter/Parry
-poe2/variations/granted/uniques/The Coming Calamity/Herald of Ash
-poe2/variations/granted/uniques/The Coming Calamity/Herald of Ice
-poe2/variations/granted/uniques/The Coming Calamity/Herald of Thunder
-poe2/variations/granted/wS-S5R5EYZfC/Crushing Fear
 poe2/variations/granted/wS-S5R5EYZfC/Living Lightning
 poe2/variations/granted/wS-S5R5EYZfC/Skeletal Warrior Minion
 poe2/variations/granted/xaCkR1jc6SCN/Apocalypse

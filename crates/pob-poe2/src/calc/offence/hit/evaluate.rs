@@ -49,7 +49,7 @@ pub(in crate::calc::offence) fn evaluate_skill(
     constants: &Poe2Constants,
     action_speed: f64,
     SkillEvaluation {
-        stats: out,
+        stats: mut out,
         breakdown,
         trigger,
         queries,
@@ -82,6 +82,9 @@ pub(in crate::calc::offence) fn evaluate_skill(
     if main.minion.is_none() && skill_disabled(main.skill, &setup, env) {
         record_unusable_skill(main, out, breakdown);
         return (SkillSummary::default(), level);
+    }
+    if let Some(out) = out.as_deref_mut() {
+        outputs::record_limits_and_flasks(out, env, &base_db, &mh_cfg);
     }
     let dual_wield = !shield_attack && is_dual_wield(env, &setup, main_weapon, is_attack);
     if dual_wield && double_hits_when_dual_wielding(&setup) {

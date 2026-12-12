@@ -133,13 +133,6 @@ fn flasks_charms_and_loot(env: &Env, out: &mut CalcOutput) {
     out.set("CharmEffect", inc_on_player(env, "CharmEffect"));
     out.set("CharmLimit", charm_limit);
     out.set("EmptyCharms", empty_charms);
-    if let Some(recovery) = env.gear.life_flask_recovery {
-        out.set("LifeFlaskRecovery", recovery);
-    }
-    for (key, value) in &env.gear.flask_max_charges {
-        out.set(key, *value);
-    }
-
     let norm_qty = inc(env, "LootQuantityNormalEnemies");
     out.set(
         "LootQuantityNormalEnemies",

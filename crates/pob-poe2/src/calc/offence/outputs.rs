@@ -1,6 +1,6 @@
 //! Output of the main skill: hand stats, base damage, hit stats, repeats, burst, and costs.
 
-use pob_core::mod_db::{ModDB, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
 use super::triggers::trigger_rate;
 use super::{
@@ -12,6 +12,24 @@ use crate::calc::setup::Env;
 use crate::calc::skill::{MainSkill, SkillSetup};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::SkillLevelDef;
+
+/// Upstream writes these outputs after it checks that the skill is usable.
+pub(super) fn record_limits_and_flasks(
+    out: &mut CalcOutput,
+    env: &Env,
+    db: &ModDB<'_>,
+    cfg: &EvalConfig,
+) {
+    for key in ["ActiveTrapLimit", "ActiveMineLimit"] {
+        out.set(key, db.sum(ModType::Base, &[key], cfg));
+    }
+    if let Some(recovery) = env.gear.life_flask_recovery {
+        out.set("LifeFlaskRecovery", recovery);
+    }
+    for (key, value) in &env.gear.flask_max_charges {
+        out.set(key, *value);
+    }
+}
 
 fn record_base_damage(out: &mut CalcOutput, base: &Damage, summed: &Damage) {
     TYPES
