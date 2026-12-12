@@ -34,6 +34,9 @@ fn read_spec(mut node: Reader<'_, '_>) -> Result<TreeSpec, BuildXmlError> {
     if let Some(overrides) = node.child("Overrides") {
         parts.add_part("Overrides", read_overrides(overrides, &mut spec)?);
     }
+    if let Some(notes) = node.child("Notes") {
+        parts.add_part("Notes", read_notes(notes, &mut spec)?);
+    }
     for mut set in node.children_where(|n| weapon_set_number(n.tag_name().name()).is_some()) {
         if let Some(number) = weapon_set_number(set.name()) {
             spec.weapon_sets.insert(number, set.id_list("nodes")?);
@@ -49,6 +52,33 @@ fn read_spec(mut node: Reader<'_, '_>) -> Result<TreeSpec, BuildXmlError> {
 
 pub(super) fn weapon_set_number(name: &str) -> Option<u32> {
     name.strip_prefix("WeaponSet")?.parse().ok()
+}
+
+/// Reads the author notes of nodes (`PoE` 2 `PassiveSpec:Load`). The text is the element body,
+/// or the older `text` attribute. Notes without a node ID or text are dropped, as upstream does.
+fn read_notes(mut notes: Reader<'_, '_>, spec: &mut TreeSpec) -> Result<Unmodelled, BuildXmlError> {
+    let mut parts = Unmodelled::default();
+    for mut note in notes.children("Note") {
+        let Some(node_id) = note.parse::<u32>("nodeId").ok().flatten() else {
+            continue;
+        };
+        let body = note.own_text();
+        let text = note.text("text");
+        let text = if body.is_empty() {
+            text.unwrap_or_default()
+        } else {
+            body
+        };
+        if text.is_empty() {
+            continue;
+        }
+        spec.node_notes.insert(node_id, text);
+        parts.add_part(part_key("Note", node_id), note.unmodelled()?);
+    }
+    Ok(Unmodelled {
+        parts: parts.parts,
+        ..notes.unmodelled()?
+    })
 }
 
 fn read_sockets(

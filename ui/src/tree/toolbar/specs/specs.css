@@ -1,0 +1,61 @@
+.spec-manager-actions,
+.spec-manager-naming {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.spec-manager-body {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+}
+
+.spec-manager-list {
+  flex: 1;
+  min-height: 12rem;
+  max-height: 50vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--border);
+}
+
+.spec-manager-row {
+  padding: 0.15rem 0.4rem;
+  cursor: pointer;
+}
+
+.spec-manager-row.selected {
+  background: rgb(232 184 74 / 20%);
+}
+
+.spec-manager-tooltip,
+.spec-select-tooltip {
+  min-width: 16rem;
+  padding: 0.4rem 0.6rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.spec-select-tooltip {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  z-index: 5;
+}
+
+.spec-select-anchor {
+  position: relative;
+}
+
+.spec-tooltip-indent {
+  padding-left: 1.5rem;
+}
+
+.gold-text {
+  color: #ffd700;
+}

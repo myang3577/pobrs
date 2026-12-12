@@ -19,6 +19,7 @@ const ANNOTATIONS = {
       socket_id: 10,
     },
   ],
+  threshold_sockets: [{ attributes: ["strength", "intelligence"], socket_id: 10 }],
   timeless_nodes: [
     {
       display_name: "Ritual of Might",
@@ -36,7 +37,7 @@ function parse(annotations: unknown): PassiveTreeAnnotations {
 }
 
 describe("tree annotation validation", () => {
-  it("reads anointed, timeless, and jewel radius annotations", () => {
+  it("reads anointed, timeless, jewel radius, and threshold socket annotations", () => {
     expect(parse(ANNOTATIONS)).toStrictEqual(ANNOTATIONS);
   });
 
@@ -49,6 +50,11 @@ describe("tree annotation validation", () => {
     const radius = { ...ANNOTATIONS.jewel_radii[0], outer_radius: Number.POSITIVE_INFINITY };
     expect(() => parse({ ...ANNOTATIONS, jewel_radii: [radius] })).toThrow("outer_radius");
     expect(() => parse({ ...ANNOTATIONS, jewel_radii: "none" })).toThrow("jewel_radii");
+  });
+
+  it("rejects a threshold socket with an unknown attribute", () => {
+    const luck = [{ attributes: ["luck"], socket_id: 10 }];
+    expect(() => parse({ ...ANNOTATIONS, threshold_sockets: luck })).toThrow("threshold");
   });
 
   it.each([

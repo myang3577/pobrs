@@ -96,7 +96,7 @@ fn apply_tattoo(spec: &mut TreeSpec, node_id: u32, tattoo: Option<NodeOverride>)
     spec.overrides.sort_by_key(|entry| entry.node_id);
 }
 
-fn spec_of(doc: &mut BuildDocument) -> Result<&mut TreeSpec, AppError> {
+pub(super) fn spec_of(doc: &mut BuildDocument) -> Result<&mut TreeSpec, AppError> {
     active_spec_mut(doc).ok_or_else(|| not_found("passive tree spec"))
 }
 

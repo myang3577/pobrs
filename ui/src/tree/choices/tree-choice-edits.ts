@@ -10,6 +10,7 @@ import type {
 } from "../../backend/types";
 import type { AttributeChoices } from "./attributes/use-attribute-choice";
 import type { ClassChoices } from "./class-click";
+import type { NoteChoices } from "./notes/use-node-note";
 import type { TattooChoices } from "./use-tattoo-choice";
 
 const NONE = 0;
@@ -19,6 +20,8 @@ interface NodeChoices {
   readonly attributes?: AttributeChoices | undefined;
   readonly classes?: ClassChoices | undefined;
   readonly tattoos?: TattooChoices | undefined;
+  /** The `PoE` 2 build notes of the nodes. */
+  readonly notes?: NoteChoices | undefined;
 }
 
 /** The edits and previews of the choices on passive tree nodes. */
@@ -31,6 +34,7 @@ interface TreeChoiceEdits {
     attribute: PassiveAttribute,
   ) => Promise<boolean>;
   readonly handleSetNodeTattoo: (nodeId: number, name: string | null) => Promise<boolean>;
+  readonly handleSetNodeNote: (nodeId: number, text: string) => Promise<boolean>;
   readonly handleSetPathAttribute: (attribute: PassiveAttribute) => Promise<boolean>;
   readonly handleSetSecondaryAscendancy: (id: number, nodeId: number | null) => Promise<boolean>;
 }
@@ -45,6 +49,7 @@ function createTreeChoiceEdits(
     handleRemoveAllTattoos: async () => edit(async () => client.removeAllTattoos()),
     handleSetNodeAttribute: async (nodeId, attribute) =>
       edit(async () => client.setNodeAttribute(nodeId, attribute)),
+    handleSetNodeNote: async (nodeId, text) => edit(async () => client.setNodeNote(nodeId, text)),
     handleSetNodeTattoo: async (nodeId, name) =>
       edit(async () => client.setNodeTattoo(nodeId, name)),
     handleSetPathAttribute: async (attribute) =>
@@ -76,6 +81,15 @@ function tattooChoicesOf(build: BuildView, edits: TreeChoiceEdits): TattooChoice
   };
 }
 
+function noteChoicesOf(build: BuildView, edits: TreeChoiceEdits): NoteChoices {
+  return {
+    notes: build.node_notes,
+    onSetNote: (nodeId, text) => {
+      void edits.handleSetNodeNote(nodeId, text);
+    },
+  };
+}
+
 function classChoicesOf(
   build: BuildView,
   edits: TreeChoiceEdits,
@@ -103,7 +117,11 @@ function nodeChoicesOf(
   }
   const classes = classChoicesOf(build, edits, onChangeClass);
   if (build.game === "poe2") {
-    return { attributes: attributeChoicesOf(build, edits), classes };
+    return {
+      attributes: attributeChoicesOf(build, edits),
+      classes,
+      notes: noteChoicesOf(build, edits),
+    };
   }
   return { classes, tattoos: tattooChoicesOf(build, edits) };
 }

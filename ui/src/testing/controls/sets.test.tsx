@@ -24,8 +24,11 @@ function select(label: string): HTMLSelectElement {
   return screen.getByLabelText<HTMLSelectElement>(label);
 }
 
+/** The titles of the sets. The entry that opens the tree spec manager is not a set. */
 function optionTexts(label: string): string[] {
-  return [...select(label).options].map((option) => option.text);
+  return [...select(label).options]
+    .filter((option) => option.value !== "manage")
+    .map((option) => option.text);
 }
 
 async function deleteActiveAndExpect(label: string, expectedCount: number): Promise<void> {

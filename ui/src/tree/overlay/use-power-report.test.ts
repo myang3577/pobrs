@@ -23,11 +23,13 @@ import { usePowerWithReport } from "./use-power-report";
 const NODE: TreeNodeView = {
   ascendancy: false,
   ascendancy_name: null,
+  granted_skills: [],
   id: 7,
   kind: "notable",
   mastery_effects: [],
   name: "Candidate",
   stats: [],
+  unsupported_lines: [],
   x: 0,
   y: 0,
 };

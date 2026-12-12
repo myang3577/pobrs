@@ -70,6 +70,18 @@ local function monster_tables(misc)
 	return "{" .. table.concat(parts, ",") .. "}"
 end
 
+-- Upstream `data.goldRespecPrices`: the gold that one passive point refund costs, by character
+-- level.
+local function gold_respec_prices(misc)
+	local prices = misc.goldRespecPrices
+	assert(type(prices) == "table" and #prices > 0 and is_array(prices), "missing goldRespecPrices")
+	local parts = {}
+	for i, price in ipairs(prices) do
+		parts[i] = num(price)
+	end
+	return "[" .. table.concat(parts, ",") .. "]"
+end
+
 -- `data.misc` and `data.highPrecisionMods` are table literals in Modules/Data.lua. That module
 -- needs the whole PoB runtime, so evaluate only the literal text. `data.misc` reads constants from
 -- `Data/Misc.lua`, so those are the `data` of the chunk.
@@ -129,6 +141,7 @@ out:write("{", table.concat({
 	'"game_constants":' .. number_map(misc.gameConstants),
 	'"monster_constants":' .. number_map(misc.monsterConstants),
 	'"monster_tables":' .. monster_tables(misc),
+	'"gold_respec_prices":' .. gold_respec_prices(misc),
 	'"skill_stat_map":' .. stat_map_json,
 	'"misc_constants":' .. number_map(misc_constants),
 	'"high_precision_mods":' .. precision_json,

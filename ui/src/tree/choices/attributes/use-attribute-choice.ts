@@ -4,7 +4,7 @@
 // Short ternaries keep the click rules flat.
 /* oxlint-disable eslint/no-ternary */
 
-import type { PassiveAttribute, TreeNodeView } from "../../../backend/types";
+import type { AllocMode, PassiveAttribute, TreeNodeView } from "../../../backend/types";
 import { useCallback, useMemo, useState } from "react";
 import { useHeldAttribute } from "./attribute-keys";
 
@@ -17,14 +17,16 @@ interface AttributeChoices {
 }
 
 interface AttributeChoiceOptions {
+  /** The allocation mode of the tool bar, which right clicks use. */
+  readonly allocMode: AllocMode;
   readonly allocated: ReadonlySet<number>;
   readonly buildGeneration: number | undefined;
   /** `undefined` when the build has no attribute nodes. */
   readonly choices: AttributeChoices | undefined;
   readonly nodes: readonly TreeNodeView[];
-  /** Allocates the path to a node, or unallocates the node. */
-  readonly onNodeClick: (nodeId: number) => unknown;
-  readonly pathTo: (nodeId: number) => readonly number[] | undefined;
+  /** Allocates the path to a node in an allocation mode, or unallocates the node. */
+  readonly onNodeClick: (nodeId: number, mode: AllocMode) => unknown;
+  readonly pathIn: (nodeId: number, mode: AllocMode) => readonly number[] | undefined;
 }
 
 interface AttributeChoiceController {
@@ -32,7 +34,8 @@ interface AttributeChoiceController {
   readonly target: TreeNodeView | undefined;
   readonly handleChoose: (attribute: PassiveAttribute) => void;
   readonly handleClose: () => void;
-  readonly handleNodeClick: (nodeId: number) => unknown;
+  /** A left click in an allocation mode: the tool bar mode, or a weapon set for Ctrl+Shift. */
+  readonly handleNodeClick: (nodeId: number, mode: AllocMode) => unknown;
   /** Returns whether it handled the right click. */
   readonly handleNodeContextMenu: (node: TreeNodeView) => boolean;
 }
@@ -40,6 +43,8 @@ interface AttributeChoiceController {
 interface PickerState {
   readonly buildGeneration: number | undefined;
   readonly nodeId: number;
+  /** The allocation mode of the click that opened the picker (`ModifyAttributePopup`). */
+  readonly mode: AllocMode;
 }
 
 /** The attribute after the one that a node gives now, by the name of the node. */
@@ -98,17 +103,17 @@ function leftClickAction({ allocated, attributeNode, held }: ClickInput): ClickA
 /** Runs the actions that do not open the picker. */
 function useClickRunner(
   options: AttributeChoiceOptions,
-): (nodeId: number, action: ClickAction) => unknown {
+): (nodeId: number, action: ClickAction, mode: AllocMode) => unknown {
   const { choices, onNodeClick } = options;
   return useCallback(
-    (nodeId, action) => {
+    (nodeId, action, mode) => {
       if (action.kind === "switch") {
         return choices?.onNodeAttribute(nodeId, action.attribute);
       }
       if (action.kind === "allocate") {
         choices?.onPathAttribute(action.attribute);
       }
-      return onNodeClick(nodeId);
+      return onNodeClick(nodeId, mode);
     },
     [choices, onNodeClick],
   );
@@ -119,7 +124,7 @@ function useClickRunner(
  * switches an allocated node to the next attribute, or allocates the node with the last one.
  */
 function useAttributeChoice(options: AttributeChoiceOptions): AttributeChoiceController {
-  const { allocated, buildGeneration, choices, nodes, pathTo } = options;
+  const { allocMode, allocated, buildGeneration, choices, nodes, pathIn } = options;
   const heldAttribute = useHeldAttribute(choices !== undefined);
   const nodeById = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
   const [picker, setPicker] = useState<PickerState>();
@@ -127,21 +132,21 @@ function useAttributeChoice(options: AttributeChoiceOptions): AttributeChoiceCon
   const run = useClickRunner(options);
 
   const handleNodeClick = useCallback(
-    (nodeId: number): unknown => {
-      const reachable = choices !== undefined && pathTo(nodeId) !== undefined;
+    (nodeId: number, mode: AllocMode): unknown => {
+      const reachable = choices !== undefined && pathIn(nodeId, mode) !== undefined;
       const action = leftClickAction({
         allocated: allocated.has(nodeId),
         attributeNode: reachable && nodeById.get(nodeId)?.choice?.kind === "attribute",
         held: reachable ? heldAttribute() : undefined,
       });
       if (action.kind === "ask") {
-        setPicker({ buildGeneration, nodeId });
+        setPicker({ buildGeneration, mode, nodeId });
         return false;
       }
       setPicker(undefined);
-      return run(nodeId, action);
+      return run(nodeId, action, mode);
     },
-    [allocated, buildGeneration, choices, heldAttribute, nodeById, pathTo, run],
+    [allocated, buildGeneration, choices, heldAttribute, nodeById, pathIn, run],
   );
 
   const handleNodeContextMenu = useCallback(
@@ -152,20 +157,20 @@ function useAttributeChoice(options: AttributeChoiceOptions): AttributeChoiceCon
       setPicker(undefined);
       const attribute = heldAttribute() ?? NEXT_ATTRIBUTE[node.name] ?? choices.pathAttribute;
       if (allocated.has(node.id)) {
-        run(node.id, { attribute, kind: "switch" });
-      } else if (pathTo(node.id) !== undefined) {
-        run(node.id, { attribute, kind: "allocate" });
+        run(node.id, { attribute, kind: "switch" }, allocMode);
+      } else if (pathIn(node.id, allocMode) !== undefined) {
+        run(node.id, { attribute, kind: "allocate" }, allocMode);
       }
       return true;
     },
-    [allocated, choices, heldAttribute, pathTo, run],
+    [allocMode, allocated, choices, heldAttribute, pathIn, run],
   );
 
   return {
     handleChoose: (attribute) => {
       setPicker(undefined);
-      if (target !== undefined) {
-        run(target.id, { attribute, kind: "allocate" });
+      if (picker !== undefined && target !== undefined) {
+        run(target.id, { attribute, kind: "allocate" }, picker.mode);
       }
     },
     handleClose: useCallback(() => {

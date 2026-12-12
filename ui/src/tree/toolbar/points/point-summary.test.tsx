@@ -1,17 +1,20 @@
 // Node IDs and counts read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
+// Tauri payloads use null for Option::None.
+/* oxlint-disable unicorn/no-null */
+
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
 import { PointSummary, WeaponSetPoints } from "./PointSummary";
-import { currentBuild, openTab, renderLoadedPoe1 } from "../../testing/test-support";
+import { currentBuild, openTab, renderLoadedPoe1 } from "../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import type { AllocationCounts } from "../../backend/types";
-import { TreeToolbar } from "./TreeToolbar";
-import type { TreeToolbarProps } from "./TreeToolbar";
+import type { AllocationCounts } from "../../../backend/types";
+import { TreeToolbar } from "../TreeToolbar";
+import type { TreeToolbarProps } from "../TreeToolbar";
 import { createElement } from "react";
-import { installFakeCanvas } from "../../testing/fake-canvas";
+import { installFakeCanvas } from "../../../testing/fake-canvas";
 
 function noop(): void {
   // The tests do not use the handlers.
@@ -22,9 +25,17 @@ function renderSummary(counts: Partial<AllocationCounts>): void {
   const all: AllocationCounts = {
     ascendancy: 0,
     budget_points: 0,
+    gold_per_point: 0,
     max_ascendancy: 0,
     max_points: 0,
     points: 0,
+    progress: {
+      act: 1,
+      extra_points: 0,
+      labyrinth: null,
+      quest_points: 0,
+      required_level: 1,
+    },
     total: 0,
     ...counts,
   };
