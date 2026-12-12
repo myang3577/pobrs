@@ -33,6 +33,18 @@ fn an_item_grants_a_skill_that_reserves_mana() -> TestResult {
 }
 
 #[test]
+fn two_equal_grants_of_an_item_share_one_group() -> TestResult {
+    // Upstream gives the second grant the group of the first (`CalcSetup.lua:1525-1530`).
+    let granted = [
+        "Grants Level 2 Determination",
+        "Grants Level 2 Determination",
+    ];
+    assert_eq!(aura(&granted, "")?, (120.0, 24.0));
+    assert_eq!(aura(&granted, SAVED_GROUP)?, (120.0, 24.0));
+    Ok(())
+}
+
+#[test]
 fn a_disabled_item_still_grants_its_skills() -> TestResult {
     // Upstream collects the granted skills before it removes the disabled items
     // (`CalcSetup.lua:838, 997`): the vest gives no armour, but Determination gives 120.

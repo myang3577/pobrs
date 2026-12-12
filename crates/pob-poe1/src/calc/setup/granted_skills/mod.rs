@@ -204,15 +204,20 @@ pub(super) fn collect(
     granted
 }
 
-/// Position of the group of a granted skill that `taken` does not have.
+/// Position of the group of a granted skill. A group of the same level can be one that an
+/// earlier grant took, so that two equal grants share one group (`CalcSetup.lua:1525-1530`).
+/// Else a group of another level that `taken` does not have.
 fn find_group(groups: &[SkillGroup], taken: &[bool], skill: &GrantedSkill) -> Option<usize> {
-    let find = |accepts: &dyn Fn(&SkillGroup) -> bool| {
-        groups
-            .iter()
-            .zip(taken)
-            .position(|(group, taken)| !taken && skill.is_in(group) && accepts(group))
-    };
-    find(&|group| group.gems[0].level == Some(skill.level)).or_else(|| find(&|_| true))
+    let same_level = |group: &SkillGroup| group.gems[0].level == Some(skill.level);
+    groups
+        .iter()
+        .position(|group| skill.is_in(group) && same_level(group))
+        .or_else(|| {
+            groups
+                .iter()
+                .zip(taken)
+                .position(|(group, taken)| !taken && skill.is_in(group))
+        })
 }
 
 /// The build with exactly one socket group for each granted skill, and one group of monster
@@ -278,7 +283,10 @@ fn with_groups(
     let mut added = Vec::new();
     for skill in granted {
         let Some(index) = find_group(&groups, &taken, skill) else {
-            added.push(skill.group(use_second));
+            let group = skill.group(use_second);
+            if !added.contains(&group) {
+                added.push(group);
+            }
             continue;
         };
         taken[index] = true;
