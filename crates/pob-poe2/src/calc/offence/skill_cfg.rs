@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore};
+use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags};
 use pob_data_gen::game_data::SkillDef;
 
 use super::super::items::Weapon;
@@ -203,10 +203,7 @@ pub(super) fn skill_cfg(
         slot_name: slot_name.map(|slot| slot.trim_end_matches(" Swap").to_owned()),
         base_flags: skill_flags,
         // `CalcActiveSkill.lua:688,702`: the effective mode uses the enemy distance.
-        distance: env.mode.effective().then(|| {
-            env.db
-                .get_multiplier("enemyDistance", &EvalConfig::default())
-        }),
+        distance: env.mode.effective().then(|| env.enemy_distance()),
         ..EvalConfig::default()
     };
     if setup.gem_corrupted {

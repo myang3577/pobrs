@@ -487,7 +487,7 @@ pub(super) fn calculate(
             },
         );
         if let Some(mut minion) = minion {
-            let mut minion_out = CalcOutput::default();
+            let mut minion_out = out.child();
             minion.apply_buffs(env);
             calculate_minion(
                 &mut minion,

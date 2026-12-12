@@ -7,7 +7,7 @@ use pob_core::mod_db::{ModQuery, ModType};
 use pob_core::{CalcLists, CalcMode, CalcRequest};
 use serde_json::json;
 
-use crate::common::{calculate_request, fire_spell, gem_slot, global_mod_skill};
+use crate::common::{calcs_output, calculate_request, fire_spell, gem_slot, global_mod_skill};
 use crate::skills::minions::summoned::minion_data;
 
 fn query(name: &str, kind: ModType, cfg: Option<&str>, source: Option<&str>) -> ModQuery {
@@ -122,5 +122,50 @@ fn the_lists_name_the_buffs_combat_effects_and_curses() -> Result<(), String> {
         ]
     );
     assert_eq!(lists(false)?, [None, None, None]);
+    Ok(())
+}
+
+#[test]
+fn the_minion_has_its_own_breakdowns() -> Result<(), String> {
+    let config = custom_mods("Minions have 50% increased maximum Life");
+    let group = gem_slot("SummonTest", false);
+    let out = calcs_output(&minion_data(), "", &group, &config)?;
+    let lines = |name: &str| {
+        let breakdown = out.breakdowns.as_ref().and_then(|b| b.get(name));
+        breakdown.map_or_default(|b| b.lines.clone())
+    };
+    // `doActorLifeManaSpirit` of the minion (`CalcDefence.lua:97-119`), which the Calcs tab
+    // shows as `Minion.Life`.
+    assert_eq!(
+        lines("Minion.Life"),
+        ["200 ^8(base)", "x 1.50 ^8(increased/reduced)", "= 300"]
+    );
+    Ok(())
+}
+
+#[test]
+fn the_hit_chance_of_a_minion_is_at_the_enemy_distance_of_the_player() -> Result<(), String> {
+    let group = gem_slot("SummonTest", false);
+    let config = r#"<Input name="enemyDistance" number="70"/>"#;
+    let out = calcs_output(&minion_data(), "", &group, config)?;
+    let breakdown = out
+        .breakdowns
+        .as_ref()
+        .and_then(|b| b.get("Minion.HitChance"));
+    // Upstream reads the distance of the player's configuration for each actor
+    // (`CalcOffence.lua:2864`, `2929-2959`).
+    assert_eq!(
+        breakdown.map_or_default(|b| b.lines.clone()),
+        [
+            "Enemy level: 82 ^8(can be overridden in the Configuration tab)",
+            "Enemy evasion: 0",
+            "",
+            "Approximate hit chance at:",
+            "     2m: 100%",
+            "     5m: 100%",
+            "     7m: 100% ^8(current config)",
+            "     9m: 100%",
+        ]
+    );
     Ok(())
 }

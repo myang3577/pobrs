@@ -295,7 +295,7 @@ fn chance_cap(db: &dyn ModStore) -> f64 {
 fn scaled_steps(
     db: &dyn ModStore,
     cfg: &EvalConfig,
-    ((base, added, inc, more), from_main_hand): ((f64, f64, f64, f64), bool),
+    ((base, added, inc, more), source): ((f64, f64, f64, f64), &'static str),
     (final_repeat, repeats): (Option<f64>, f64),
     (chance, (pre_bifurcate, effective, _)): (f64, (f64, f64, f64)),
     (steps, unexciting): (&CritSteps, bool),
@@ -310,11 +310,7 @@ fn scaled_steps(
         added,
         inc,
         more,
-        source: if from_main_hand {
-            " from main weapon"
-        } else {
-            ""
-        },
+        source,
         pre_cap: uncapped_chance(base, added, inc, more),
         pre_effective: chance,
         luck: match lucky_rolls(db, cfg, effective_dps) {
@@ -369,13 +365,18 @@ pub(super) fn crit(
         let rolls = crit_rolls(db, cfg, (effective_dps, unexciting), chance);
         let (pre_bifurcate, effective, use_chance) = rolls;
         if detailed {
-            let from_main_hand =
-                chance_override.is_none() && db.flag(&["BaseCritFromMainHand"], cfg);
+            let source = match chance_override {
+                None if db.flag(&["BaseCritFromMainHand"], cfg) => " from main weapon",
+                None if db.flag(&["AttackCritIsEqualToParentMainHand"], cfg) => {
+                    " from parent main weapon"
+                }
+                _ => "",
+            };
             let repeat = (final_repeat, repeats);
             steps = scaled_steps(
                 db,
                 cfg,
-                (parts, from_main_hand),
+                (parts, source),
                 repeat,
                 (chance, rolls),
                 (&steps, unexciting),

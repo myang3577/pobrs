@@ -530,6 +530,9 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput, queries: &m
         if let Some(mut minion) = minion {
             minion.apply_buffs(env);
             minion.set_summon_rate(summon_rate(out));
+            if out.breakdowns.is_some() {
+                minion.record_breakdowns();
+            }
             let limit = minion.limit;
             let (minion_out, _, _) = minion.calculate(&player, true, minion_queries);
             out.add_minion(&minion_out);

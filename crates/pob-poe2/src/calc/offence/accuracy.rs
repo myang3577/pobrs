@@ -113,9 +113,7 @@ pub(super) fn attack_hit_chance(
     let acc_vs = if db.flag(&["NoAccuracyDistancePenalty"], cfg) {
         acc_base
     } else {
-        let dist = env
-            .db
-            .get_multiplier("enemyDistance", &EvalConfig::default());
+        let dist = env.enemy_distance();
         (acc_base * distance_penalty(env, db, cfg, dist)).floor()
     };
     let enemy_cfg = EvalConfig::default();

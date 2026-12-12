@@ -25,10 +25,7 @@ pub(super) fn accuracy(b: &mut Breakdowns, ctx: &PassContext<'_>, hand: &HandRes
     let base_vs = db.sum(ModType::Base, &vs_names, cfg);
     let inc_vs = db.sum(ModType::Inc, &vs_names, cfg);
     let more_vs = db.more(&vs_names, cfg);
-    let distance = ctx
-        .env
-        .db
-        .get_multiplier("enemyDistance", &EvalConfig::default());
+    let distance = ctx.env.enemy_distance();
     let penalty = distance_penalty(ctx.env, db, cfg, distance);
     let accuracy = (base * (1.0 + inc / 100.0) * more).floor().max(0.0);
     let vs_base = (base_vs * (1.0 + inc_vs / 100.0) * more_vs)

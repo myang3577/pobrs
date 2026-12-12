@@ -84,8 +84,10 @@ impl Poe1CalcOutput {
         pob_core::set_unbounded_stat(&mut self.stats, name, value);
     }
 
-    /// Adds the stats of the minion of the main skill, with the prefix of minion stats.
+    /// Adds the stats and the breakdowns of the minion of the main skill, with the prefix of minion
+    /// stats.
     pub(super) fn add_minion(&mut self, minion: &Self) {
+        Breakdowns::add_minion(self.breakdowns.as_mut(), minion.breakdowns.as_ref());
         let key = |name: &String| format!("{MINION_STAT_PREFIX}{name}");
         self.minion_skill.clone_from(&minion.skill);
         let stats = minion.stats.iter();

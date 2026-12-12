@@ -16,7 +16,7 @@ pub(in crate::calc) struct CritSteps {
     pub added: f64,
     pub inc: f64,
     pub more: f64,
-    /// `" from main weapon"` or empty.
+    /// `" from main weapon"`, `" from parent main weapon"`, or empty.
     pub source: &'static str,
     /// Chance before the cap.
     pub pre_cap: f64,

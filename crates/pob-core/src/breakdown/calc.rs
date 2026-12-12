@@ -137,6 +137,14 @@ impl Breakdowns {
         self.0.remove(name);
     }
 
+    /// Adds the breakdowns of the minion `minion` to `own`, with the prefix of minion stats, when
+    /// both calculations make breakdowns.
+    pub fn add_minion(own: Option<&mut Self>, minion: Option<&Self>) {
+        if let (Some(own), Some(minion)) = (own, minion) {
+            own.extend_prefixed(crate::MINION_STAT_PREFIX, minion.clone());
+        }
+    }
+
     /// Adds the breakdowns of `other`, with `prefix` before each name.
     pub fn extend_prefixed(&mut self, prefix: &str, other: Self) {
         self.0.extend(

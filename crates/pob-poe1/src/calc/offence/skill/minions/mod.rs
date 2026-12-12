@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pob_core::CalcWarnings;
+use pob_core::breakdown::Breakdowns;
 use pob_core::calc_mode::EffectNames;
 use pob_core::mod_db::{
     EvalConfig, Mod, ModDB, ModFlags, ModQueries, ModStore, ModValue, StoreState,
@@ -155,6 +156,11 @@ impl<'a> Minion<'a> {
             let time = modlib::skill_data("hitTimeOverride", time);
             self.skill.actor_mods.push(time);
         }
+    }
+
+    /// Makes the calculation of the minion record the breakdowns of the Calcs tab.
+    pub(in crate::calc::offence) fn record_breakdowns(&mut self) {
+        self.out.breakdowns = Some(Breakdowns::default());
     }
 
     /// Maximum life.

@@ -102,7 +102,8 @@ impl CalcOutput {
         pob_core::set_unbounded_stat(&mut self.numbers, name, value);
     }
 
-    /// Adds the stats of the minion of the main skill, with the prefix of minion stats.
+    /// Adds the stats and the breakdowns of the minion of the main skill, with the prefix of minion
+    /// stats.
     pub fn add_minion(&mut self, minion: &Self) {
         let key = |name: &String| format!("{MINION_STAT_PREFIX}{name}");
         self.minion_skill.clone_from(&minion.skill);
@@ -120,6 +121,7 @@ impl CalcOutput {
                 .iter()
                 .map(|(name, value)| (key(name), value.clone())),
         );
+        Breakdowns::add_minion(self.breakdowns.as_mut(), minion.breakdowns.as_ref());
     }
 
     /// Sets a boolean stat.

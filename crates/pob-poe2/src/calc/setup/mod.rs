@@ -127,6 +127,14 @@ impl Env<'_> {
         }
     }
 
+    /// The distance to the enemy in tenths of a metre. Upstream reads it from the player also when
+    /// a minion is the actor (`env.modDB`).
+    pub(in crate::calc) fn enemy_distance(&self) -> f64 {
+        let player = self.db.state.actors.get("player").copied();
+        let player = player.unwrap_or_else(|| self.db.as_dyn());
+        player.get_multiplier("enemyDistance", &EvalConfig::default())
+    }
+
     /// The environment of the weapon set that `group` uses.
     pub(super) fn of_group(&self, doc: &BuildDocument, group: &SkillGroup) -> &Env<'_> {
         self.other_set
