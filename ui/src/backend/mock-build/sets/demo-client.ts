@@ -16,7 +16,7 @@ const DOOM_BITE_ID = 1;
 async function demoClient(): Promise<IpcClient> {
   const client = createMockClient();
   await client.loadGameData("poe1", "/mock/poe1");
-  await client.importBuild('<PathOfBuilding><Build level="90"/></PathOfBuilding>');
+  await client.importBuild('<PathOfBuilding><Build level="90"/></PathOfBuilding>', "new");
   return client;
 }
 

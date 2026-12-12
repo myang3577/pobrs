@@ -5,135 +5,12 @@
 
 use pob_core::Game;
 
+use super::build_sites::{BUILD_SITES, BuildSite};
+use super::protocol_link::find_protocol_link;
 use crate::AppError;
 
 /// The text of a share link up to the host.
-const HTTPS: &str = "https://";
-
-/// Characters that a part of a build link can have. The rest can change the meaning of a URL.
-const PART_PUNCTUATION: [char; 4] = ['-', '_', '.', '~'];
-
-/// A build site and the address of its raw build codes.
-struct BuildSite {
-    /// Name that the user sees.
-    label: &'static str,
-    /// Game of the site list that has this link. `None` when both lists have it.
-    game: Option<Game>,
-    /// Hosts of the links.
-    hosts: &'static [&'static str],
-    /// Paths of the links, up to the build ID.
-    paths: &'static [&'static str],
-    /// Address of the raw code, up to the build ID.
-    raw_prefix: &'static str,
-    /// Address of the raw code, after the build ID.
-    raw_suffix: &'static str,
-    /// A link that does not have one word as its ID is itself the address of a raw code.
-    raw_links: bool,
-}
-
-const fn site(
-    label: &'static str,
-    game: Option<Game>,
-    hosts: &'static [&'static str],
-    paths: &'static [&'static str],
-    raw: (&'static str, &'static str),
-) -> BuildSite {
-    BuildSite {
-        label,
-        game,
-        hosts,
-        paths,
-        raw_prefix: raw.0,
-        raw_suffix: raw.1,
-        raw_links: false,
-    }
-}
-
-const fn paste_site(
-    label: &'static str,
-    hosts: &'static [&'static str],
-    raw: (&'static str, &'static str),
-) -> BuildSite {
-    BuildSite {
-        raw_links: true,
-        ..site(label, None, hosts, &[""], raw)
-    }
-}
-
-/// `buildSites.websiteList` of both games.
-const BUILD_SITES: [BuildSite; 11] = [
-    site(
-        "Maxroll",
-        Some(Game::Poe1),
-        &["maxroll.gg"],
-        &["poe/pob/"],
-        ("https://maxroll.gg/poe/api/pob/", ""),
-    ),
-    site(
-        "Maxroll",
-        Some(Game::Poe2),
-        &["maxroll.gg"],
-        &["poe2/pob/"],
-        ("https://maxroll.gg/poe2/api/pob/", ""),
-    ),
-    site(
-        "pob.codes",
-        None,
-        &["pob.codes"],
-        &["b/"],
-        ("https://api.pob.codes/", "/raw"),
-    ),
-    site(
-        "pobb.in",
-        None,
-        &["pobb.in"],
-        &[""],
-        ("https://pobb.in/pob/", ""),
-    ),
-    site(
-        "poe.ninja",
-        Some(Game::Poe1),
-        &["poe.ninja"],
-        &["poe1/pob/", "poe/pob/", "pob/"],
-        ("https://poe.ninja/poe1/pob/raw/", ""),
-    ),
-    site(
-        "poe.ninja",
-        Some(Game::Poe2),
-        &["poe.ninja", "poe2.ninja"],
-        &["poe2/pob/", "poe/pob/", "pob/"],
-        ("https://poe.ninja/poe2/pob/raw/", ""),
-    ),
-    paste_site(
-        "Pastebin.com",
-        &["pastebin.com"],
-        ("https://pastebin.com/raw/", ""),
-    ),
-    paste_site(
-        "PastebinP.com",
-        &["pastebinp.com"],
-        ("https://pastebinp.com/raw/", ""),
-    ),
-    paste_site(
-        "Rentry.co",
-        &["rentry.co"],
-        ("https://rentry.co/paste/", "/raw"),
-    ),
-    site(
-        "poedb.tw",
-        Some(Game::Poe1),
-        &["poedb.tw"],
-        &["pob/"],
-        ("https://poedb.tw/pob/", "/raw"),
-    ),
-    site(
-        "poe2db.tw",
-        Some(Game::Poe2),
-        &["poe2db.tw"],
-        &["pob/"],
-        ("https://poe2db.tw/pob/", "/raw"),
-    ),
-];
+pub(super) const HTTPS: &str = "https://";
 
 /// A link to a build on a build site.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -142,6 +19,8 @@ pub struct BuildLink {
     pub site: &'static str,
     /// Address of the raw build code.
     pub url: String,
+    /// The link of the build page, which a save writes as `importLink`.
+    pub link: String,
 }
 
 /// Splits `https://host/path` into the lower-case host and the path without its first slash.
@@ -159,35 +38,6 @@ fn split_https_url(url: &str) -> Option<(String, &str)> {
 fn plain_path(path: &str) -> &str {
     let end = path.find(['?', '#']).unwrap_or(path.len());
     path[..end].trim_end_matches('/')
-}
-
-/// Returns true if each part of `path` is a plain name, so the path cannot leave its place.
-fn is_plain_path(path: &str) -> bool {
-    path.split('/').all(|part| {
-        !matches!(part, "" | "." | "..")
-            && part
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || PART_PUNCTUATION.contains(&c))
-    })
-}
-
-impl BuildSite {
-    /// Returns the address of the raw build code of a link. `None` when the link is not of this
-    /// site.
-    fn raw_url(&self, host: &str, path: &str) -> Option<String> {
-        if !self.hosts.contains(&host) {
-            return None;
-        }
-        let id = self
-            .paths
-            .iter()
-            .find_map(|prefix| path.strip_prefix(prefix))
-            .filter(|id| is_plain_path(id))?;
-        if self.raw_links && !id.chars().all(|c| c.is_ascii_alphanumeric()) {
-            return Some(format!("{HTTPS}{host}/{path}"));
-        }
-        Some(format!("{}{id}{}", self.raw_prefix, self.raw_suffix))
-    }
 }
 
 /// Returns `text` with each `%XX` replaced by its byte.
@@ -223,14 +73,50 @@ fn redirect_target(url: &str) -> Option<String> {
         .map(decode_percent)
 }
 
+/// The build of a link to a build site page. `game` selects the site list for a link that both
+/// lists have.
+fn site_link(url: &str, game: Game) -> Result<BuildLink, AppError> {
+    let (host, path) = split_https_url(url).ok_or_else(|| {
+        AppError::InvalidInput("a build link must start with \"https://\"".to_owned())
+    })?;
+    let path = plain_path(path);
+    let is_other_game = |site: &&BuildSite| site.game.is_some_and(|other| other != game);
+    let (other, own): (Vec<_>, Vec<_>) = BUILD_SITES.iter().partition(is_other_game);
+    own.into_iter()
+        .chain(other)
+        .find_map(|site| {
+            site.raw_url(&host, path).map(|raw| BuildLink {
+                site: site.label,
+                url: raw,
+                link: url.to_owned(),
+            })
+        })
+        .ok_or_else(|| {
+            let mut labels: Vec<&str> = BUILD_SITES.iter().map(|site| site.label).collect();
+            labels.dedup();
+            AppError::InvalidInput(format!(
+                "this is not a link to a build on a supported site ({})",
+                labels.join(", ")
+            ))
+        })
+}
+
 /// Returns the link in pasted text. `None` when the text is not a link, so it can be a share code
-/// or XML. `active_game` selects the site list for a link that both lists have.
+/// or XML. `active_game` selects the site list for a link that both lists have. A `pob:` or
+/// `pob2:` link of the protocol handler selects the list of its game.
 ///
 /// # Errors
 ///
-/// Returns [`AppError::InvalidInput`] if the text is a link, but not an HTTPS link of a build site.
+/// Returns [`AppError::InvalidInput`] if the text is a link, but not an HTTPS link of a build site
+/// or a protocol link of a known site.
 pub fn find_build_link(text: &str, active_game: Game) -> Result<Option<BuildLink>, AppError> {
     let trimmed = text.trim_matches(|c: char| c.is_whitespace() || c == '?');
+    if let Some(found) = find_protocol_link(trimmed) {
+        let protocol = found?;
+        let mut link = site_link(&protocol.page, protocol.game)?;
+        link.link = protocol.link;
+        return Ok(Some(link));
+    }
     let is_link = ["http://", "https://"].iter().any(|scheme| {
         trimmed
             .get(..scheme.len())
@@ -240,30 +126,7 @@ pub fn find_build_link(text: &str, active_game: Game) -> Result<Option<BuildLink
         return Ok(None);
     }
     let target = redirect_target(trimmed);
-    let url = target.as_deref().unwrap_or(trimmed);
-    let (host, path) = split_https_url(url).ok_or_else(|| {
-        AppError::InvalidInput("a build link must start with \"https://\"".to_owned())
-    })?;
-    let path = plain_path(path);
-    let is_other_game = |site: &&BuildSite| site.game.is_some_and(|game| game != active_game);
-    let (other, own): (Vec<_>, Vec<_>) = BUILD_SITES.iter().partition(is_other_game);
-    own.into_iter()
-        .chain(other)
-        .find_map(|site| {
-            site.raw_url(&host, path).map(|url| BuildLink {
-                site: site.label,
-                url,
-            })
-        })
-        .map(Some)
-        .ok_or_else(|| {
-            let mut labels: Vec<&str> = BUILD_SITES.iter().map(|site| site.label).collect();
-            labels.dedup();
-            AppError::InvalidInput(format!(
-                "this is not a link to a build on a supported site ({})",
-                labels.join(", ")
-            ))
-        })
+    site_link(target.as_deref().unwrap_or(trimmed), active_game).map(Some)
 }
 
 /// Returns true if `url` is an HTTPS address on a host that a build site uses.
@@ -370,6 +233,42 @@ mod tests {
         ] {
             assert_eq!(raw(link, Game::Poe1), expected, "{link}");
         }
+    }
+
+    #[test]
+    fn a_link_keeps_its_page_link_and_a_protocol_link_reads_the_site_of_upstream()
+    -> Result<(), AppError> {
+        let page = |text: &str, game| {
+            find_build_link(text, game).map(|found| found.map(|link| (link.url, link.link)))
+        };
+        assert_eq!(
+            page(
+                "https://www.youtube.com/redirect?q=https%3A%2F%2Fpobb.in%2Fabc ",
+                Game::Poe1
+            )?,
+            Some((
+                "https://pobb.in/pob/abc".to_owned(),
+                "https://pobb.in/abc".to_owned()
+            ))
+        );
+        assert_eq!(
+            page("pob://pastebinproxy/Ab12", Game::Poe2)?,
+            Some((
+                "https://pastebinp.com/raw/Ab12".to_owned(),
+                "https://pastebin.com/Ab12".to_owned()
+            ))
+        );
+        assert_eq!(
+            page("pob2://poeninja/x1", Game::Poe1)?,
+            Some((
+                "https://poe.ninja/poe2/pob/raw/x1".to_owned(),
+                "https://poe.ninja/poe2/pob/x1".to_owned()
+            ))
+        );
+        for text in ["pob://example/abc", "pob://pobbin/../abc"] {
+            assert!(find_build_link(text, Game::Poe1).is_err(), "{text}");
+        }
+        Ok(())
     }
 
     #[test]
