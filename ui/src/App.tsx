@@ -16,9 +16,9 @@ import { AppSidebar } from "./sidebar/AppSidebar";
 import { AssetManifestProvider } from "./assets/ui-art/AssetManifestProvider";
 import { Header } from "./header/Header";
 import type { JSX } from "react";
-import type { Tab } from "./Workspace";
+import type { Tab } from "./workspace/Workspace";
 import { UnsavedChanges } from "./header/modals/UnsavedChanges";
-import { Workspace } from "./Workspace";
+import { Workspace } from "./workspace/Workspace";
 import { useBaselineComparison } from "./state/use-baseline-comparison";
 import { useWorkbench } from "./state/use-workbench";
 

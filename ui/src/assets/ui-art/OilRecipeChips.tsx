@@ -7,7 +7,7 @@ import { Fragment } from "react";
 import type { JSX } from "react";
 import { SpriteIcon } from "./SpriteIcon";
 import { useAssetManifest } from "./resolvers/asset-context-state";
-import { withKeys } from "../../tabs/with-keys";
+import { withKeys } from "../../shared/with-keys";
 
 const DEFAULT_OIL_ICON_SIZE = 16;
 const FIRST_INDEX = 0;

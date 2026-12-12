@@ -26,11 +26,11 @@ import {
   parseStringArray,
   parseStringMap,
 } from "./primitives";
+import { parseConfigView, parsePartyView } from "./config";
 import { parseFullDpsSkillRows, parseNonFiniteStats } from "./calcs/breakdown";
 import { parseSkillChoices, parseSkillGroupView } from "./gems/groups";
 import { parseTreeChoices, parseTreeFields } from "./tree";
 import { parseAllocationCounts } from "./tree/allocation-counts";
-import { parseConfigView } from "./config";
 import { parseEquipment } from "./items";
 import { parseLoadouts } from "./compare/loadouts";
 import { parseSidebarView } from "./calcs/sidebar";
@@ -149,6 +149,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
     notes: expectString(obj, "notes", command),
     pantheon_major: expectNullableString(obj, "pantheon_major", command),
     pantheon_minor: expectNullableString(obj, "pantheon_minor", command),
+    party: parsePartyView(obj["party"], command),
     sidebar: parseSidebarView(obj["sidebar"], command),
     skill_choices: parseSkillChoices(obj, command),
     skill_sets: parseSetSummaries(obj, "skill_sets", command),

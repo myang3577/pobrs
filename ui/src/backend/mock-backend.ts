@@ -24,6 +24,7 @@ import {
 } from "./build-files/mock-history";
 import {
   changeClass,
+  editParty,
   removeConfig,
   setCharacterChoices,
   setConfig,
@@ -241,6 +242,7 @@ function createMockClient(): IpcClient {
     setConfigInput: async (name, value) => edit((build) => setConfig(build, name, value)),
     setCustomModBlocks: async (blocks) => edit((build) => setCustomModBlocks(build, blocks)),
     updateNotes: async (notes) => edit((build) => ({ ...build, notes })),
+    editParty: async (partyEdit) => edit((build) => editParty(build, partyEdit)),
     loadGameData: async (game, dir) => loadInto(state, game, dir),
     redoBuild: async () => stepBuild(state, "redo"),
     undoBuild: async () => stepBuild(state, "undo"),

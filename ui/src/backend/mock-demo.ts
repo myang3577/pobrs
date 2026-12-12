@@ -7,12 +7,12 @@
 import { BLANK_SETS, DEMO_SETS, EMPTY_TREE_COUNTS } from "./mock-build/sets";
 import type { BuildView, Game, StatMap } from "./types";
 import { classesForGame, slotsForGame } from "../header/game-metadata";
+import { emptyParty, mockVisibleOptions } from "./mock-build/config";
 import { parseMockItemControls, parseMockItemCraftState } from "./mock-build/item-controls";
 import { supportedBreakdownStatsForGame, withSidebar } from "./mock-build/stats";
 import { TREE_VERSIONS } from "./mock-build/passive/demo-tree";
 import { compatibleSlotsForItem } from "../header/item-slots";
 import { demoSkills } from "./mock-build/gems/choices";
-import { mockVisibleOptions } from "./mock-build/config/options";
 import { recalculate } from "./mock-stats";
 
 const BASE_STATS: StatMap = {
@@ -193,6 +193,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     node_overrides: [],
     path_attribute: "strength",
     notes: "Demo build notes.\nPassive points: 120",
+    party: emptyParty(),
     pantheon_major: null,
     pantheon_minor: null,
     ...demoSkills(game, evaluated),

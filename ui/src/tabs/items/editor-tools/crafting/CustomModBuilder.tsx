@@ -7,7 +7,7 @@
 import type { ItemCraftPatch, ModLineTag, TaggedModLine } from "../../../../backend/types";
 import type { JSX } from "react";
 import { useState } from "react";
-import { withKeys } from "../../../with-keys";
+import { withKeys } from "../../../../shared/with-keys";
 
 const MOD_TAGS: readonly { readonly value: ModLineTag; readonly label: string }[] = [
   { label: "Explicit", value: "explicit" },

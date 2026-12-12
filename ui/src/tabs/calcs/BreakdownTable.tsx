@@ -4,7 +4,7 @@
 import { MOD_TYPE_LABEL, formatEntryValue } from "./breakdown-format";
 import type { BreakdownEntry } from "../../backend/types";
 import type { JSX } from "react";
-import { withKeys } from "../with-keys";
+import { withKeys } from "../../shared/with-keys";
 
 interface BreakdownTableProps {
   readonly title: string;

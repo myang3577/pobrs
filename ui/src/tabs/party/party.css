@@ -1,0 +1,32 @@
+.party-import,
+.party-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+  margin-bottom: 8px;
+}
+
+.party-import textarea {
+  min-width: 320px;
+}
+
+.party-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.party-box h3 {
+  margin: 8px 0 4px;
+}
+
+.party-box-text {
+  width: 100%;
+  font-family: monospace;
+}
+
+.party-summary {
+  margin: 0;
+  padding-left: 16px;
+}

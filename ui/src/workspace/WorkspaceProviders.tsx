@@ -1,9 +1,9 @@
 import type { JSX, ReactNode } from "react";
-import type { BuildView } from "./backend/types";
-import { DiffVisibilityProvider } from "./shared/DiffVisibilityContext";
-import type { ItemCardSource } from "./tabs/items/card/computed/item-cards";
-import { ItemCardsProvider } from "./tabs/items/card/computed/ItemCardsProvider";
-import type { Workbench } from "./state/use-workbench";
+import type { BuildView } from "../backend/types";
+import { DiffVisibilityProvider } from "../shared/DiffVisibilityContext";
+import type { ItemCardSource } from "../tabs/items/card/computed/item-cards";
+import { ItemCardsProvider } from "../tabs/items/card/computed/ItemCardsProvider";
+import type { Workbench } from "../state/use-workbench";
 
 interface WorkspaceProvidersProps {
   readonly build: BuildView | undefined;
