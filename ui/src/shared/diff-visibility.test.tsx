@@ -18,11 +18,14 @@ const DELTAS = [
 const NODE: TreeNodeView = {
   ascendancy: false,
   ascendancy_name: null,
+  granted_skills: [],
   id: 2,
   kind: "notable",
-  mastery_effects: [{ id: 7, stats: ["+20 to maximum Life"] }],
+  mastery_effects: [{ id: 7, stats: ["+20 to maximum Life"], unsupported_lines: [] }],
   name: "Heavy Buffer",
   stats: ["+10 to Strength"],
+  threshold_attributes: [],
+  unsupported_lines: [],
   x: 0,
   y: 0,
 };

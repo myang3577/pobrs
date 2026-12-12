@@ -26,12 +26,15 @@ function node(id: number, at: { x: number; y: number }, kind: TreeNodeView["kind
   return {
     ascendancy: false,
     ascendancy_name: null,
+    granted_skills: [],
     id,
     kind,
     mastery_effects: [],
     name: `Node ${id}`,
     stats: [],
     ...at,
+    threshold_attributes: [],
+    unsupported_lines: [],
   };
 }
 

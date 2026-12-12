@@ -1,25 +1,13 @@
-// Tauri payloads use null for Option::None.
-/* oxlint-disable unicorn/no-null */
-
 // Indexes, zero, one, and coordinates read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
 import type { ClusterGraphView, TreeGraphView, TreeNodeView } from "../../backend/types";
 import { clusterSocketIds, mergeClusterGraph } from "./merge-cluster-graph";
 import { describe, expect, it } from "vitest";
+import { treeNodeView } from "../../testing/fixtures/tree-node";
 
 function makeNode(id: number, x: number, kind: TreeNodeView["kind"] = "normal"): TreeNodeView {
-  return {
-    ascendancy: false,
-    ascendancy_name: null,
-    id,
-    kind,
-    mastery_effects: [],
-    name: `Node ${id}`,
-    stats: [],
-    x,
-    y: 0,
-  };
+  return treeNodeView({ id, kind, x });
 }
 
 const BASE_TREE: TreeGraphView = {

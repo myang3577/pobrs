@@ -30,8 +30,8 @@ const TREE_KINDS: readonly TreeNodeKind[] = [
 const DEMO_ATTRIBUTE_NODE = 7;
 
 const DEMO_MASTERY_EFFECTS: readonly MasteryEffectView[] = [
-  { id: 901, stats: ["+50 to maximum Life"] },
-  { id: 902, stats: ["+30 to Strength"] },
+  { id: 901, stats: ["+50 to maximum Life"], unsupported_lines: [] },
+  { id: 902, stats: ["+30 to Strength"], unsupported_lines: [] },
 ];
 
 const DEMO_ASCENDANCIES: NonNullable<TreeGraphView["ascendancies"]> = [
@@ -75,11 +75,14 @@ function demoTree(game: Game): TreeGraphView {
       ascendancy: index === TREE_KINDS.length - 1,
       ascendancy_name: index === TREE_KINDS.length - 1 ? "Juggernaut" : null,
       choice: attribute ? { kind: "attribute" } : demoTattooChoice(game, kind),
+      granted_skills: [],
       id: index + 1,
       kind,
       mastery_effects: game === "poe1" && kind === "mastery" ? DEMO_MASTERY_EFFECTS : [],
       name: attribute ? "Attribute" : `${kind} ${index + 1}`,
       stats: [attribute ? "+5 to any Attribute" : `${kind} stat line`],
+      threshold_attributes: [],
+      unsupported_lines: [],
       x: Math.round(Math.cos(angle) * 400),
       y: Math.round(Math.sin(angle) * 400),
     };

@@ -256,6 +256,8 @@ interface BuildView {
   readonly mastery_effects: Readonly<Record<string, number>>;
   /** Nodes of the active tree spec that show a choice of the user instead of their own text. */
   readonly node_overrides: readonly NodeOverrideView[];
+  /** Author notes of nodes of the active tree spec, by node ID. Empty for `PoE` 1. */
+  readonly node_notes: Readonly<Record<string, string>>;
   /** The attribute that newly allocated `PoE` 2 attribute nodes give. */
   readonly path_attribute: PassiveAttribute;
   /** Nodes allocated for weapon set 1 of the active tree spec. `PoE` 2 only. */

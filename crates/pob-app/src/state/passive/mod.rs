@@ -6,6 +6,7 @@ mod choices;
 mod class_switch;
 mod cluster;
 mod node_power;
+mod node_tooltip;
 mod tree_url;
 #[cfg(test)]
 mod tree_url_tests;

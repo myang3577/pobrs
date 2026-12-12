@@ -3,6 +3,7 @@
 
 mod allocated;
 mod annotations;
+mod node_tooltip;
 mod radius;
 mod radius_funcs;
 mod radius_geometry;
@@ -15,6 +16,7 @@ mod timeless_scan;
 
 pub(super) use allocated::add_tree_effects;
 pub use annotations::passive_tree_annotations;
+pub use node_tooltip::{node_granted_skills, threshold_attributes, unsupported_stat_lines};
 pub(super) use radius::RadiusJewels;
 pub(in crate::calc) use radius::is_jewel_line;
 pub use radius_geometry::TreeGeometry;

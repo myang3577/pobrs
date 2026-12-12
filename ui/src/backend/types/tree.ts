@@ -41,6 +41,17 @@ interface TattooView {
 interface MasteryEffectView {
   readonly id: number;
   readonly stats: readonly string[];
+  /** Indexes of the lines of `stats` that the parser does not support. */
+  readonly unsupported_lines: readonly number[];
+}
+
+/** An attribute of a threshold jewel that a jewel socket can support. */
+type ThresholdAttribute = "dexterity" | "intelligence" | "strength";
+
+/** A skill that a passive node grants. */
+interface NodeGrantedSkill {
+  readonly skill_id: string;
+  readonly level: number;
 }
 
 interface TreeNodeView {
@@ -54,6 +65,12 @@ interface TreeNodeView {
   /** Name of the ascendancy of the node. Null for nodes of the main tree. */
   readonly ascendancy_name: string | null;
   readonly stats: readonly string[];
+  /** Indexes of the lines of `stats` that the parser does not support. Upstream shows them red. */
+  readonly unsupported_lines: readonly number[];
+  /** Threshold jewel attributes that a jewel socket supports. Empty for other nodes. */
+  readonly threshold_attributes: readonly ThresholdAttribute[];
+  /** Skills that the node grants, for the skill tooltip next to the node tooltip. */
+  readonly granted_skills: readonly NodeGrantedSkill[];
   readonly mastery_effects: readonly MasteryEffectView[];
   /** Oil (`PoE` 1) or Distilled Emotion (`PoE` 2) recipe names for anointing or instilling. */
   readonly recipe?: readonly string[] | undefined;
@@ -240,6 +257,8 @@ interface TreeChoiceCommands {
   removeAllTattoos: () => Promise<BuildView>;
   /** Sets the attribute of an allocated `PoE` 2 attribute node. */
   setNodeAttribute: (nodeId: number, attribute: PassiveAttribute) => Promise<BuildView>;
+  /** Sets the author note of a `PoE` 2 node. Blank text removes the note. */
+  setNodeNote: (nodeId: number, text: string) => Promise<BuildView>;
 }
 
 export type {

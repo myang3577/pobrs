@@ -19,6 +19,7 @@ import { TreeTab } from "../tree/TreeTab";
 import { createElement } from "react";
 import { fitTransform } from "../tree/tree-geometry";
 import { installFakeCanvas } from "./fake-canvas";
+import { treeNodeView } from "./fixtures/tree-node";
 
 // A chain 1-2-3-4. Node 1 is allocated.
 const TREE: TreeGraphView = {
@@ -27,17 +28,7 @@ const TREE: TreeGraphView = {
     [2, 3],
     [3, 4],
   ],
-  nodes: [1, 2, 3, 4].map((id) => ({
-    ascendancy: false,
-    ascendancy_name: null,
-    id,
-    kind: "normal",
-    mastery_effects: [],
-    name: `Node ${id}`,
-    stats: [],
-    x: id * 600,
-    y: id * 200,
-  })),
+  nodes: [1, 2, 3, 4].map((id) => treeNodeView({ id, x: id * 600, y: id * 200 })),
   version: "t",
 };
 
@@ -66,33 +57,42 @@ const MASTERY_TREE: TreeGraphView = {
     {
       ascendancy: false,
       ascendancy_name: null,
+      granted_skills: [],
       id: 1,
       kind: "normal",
       mastery_effects: [],
       name: "Node 1",
       stats: [],
+      threshold_attributes: [],
+      unsupported_lines: [],
       x: 600,
       y: 200,
     },
     {
       ascendancy: false,
       ascendancy_name: null,
+      granted_skills: [],
       id: 2,
       kind: "mastery",
-      mastery_effects: [{ id: 101, stats: ["+50 Life"] }],
+      mastery_effects: [{ id: 101, stats: ["+50 Life"], unsupported_lines: [] }],
       name: "Mastery 2",
       stats: [],
+      threshold_attributes: [],
+      unsupported_lines: [],
       x: 1200,
       y: 400,
     },
     {
       ascendancy: false,
       ascendancy_name: null,
+      granted_skills: [],
       id: 3,
       kind: "mastery",
-      mastery_effects: [{ id: 102, stats: ["+30 Str"] }],
+      mastery_effects: [{ id: 102, stats: ["+30 Str"], unsupported_lines: [] }],
       name: "Mastery 3",
       stats: [],
+      threshold_attributes: [],
+      unsupported_lines: [],
       x: 1800,
       y: 600,
     },

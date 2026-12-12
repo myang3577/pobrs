@@ -14,11 +14,14 @@ function node(id: number, kind: TreeNodeKind): TreeNodeView {
   return {
     ascendancy: false,
     ascendancy_name: null,
+    granted_skills: [],
     id,
     kind,
     mastery_effects: [],
     name: `${kind} ${id}`,
     stats: [],
+    threshold_attributes: [],
+    unsupported_lines: [],
     x: 0,
     y: 0,
   };

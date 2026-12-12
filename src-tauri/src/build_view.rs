@@ -130,6 +130,8 @@ pub struct BuildView {
     pub mastery_effects: BTreeMap<u32, u32>,
     /// Nodes of the active tree spec that a tattoo, a runegraft, or an attribute choice replaces.
     pub node_overrides: Vec<NodeOverrideView>,
+    /// Author notes of nodes of the active tree spec, by node ID. Empty for `PoE` 1.
+    pub node_notes: BTreeMap<u32, String>,
     /// Nodes allocated for weapon set 1 in the active tree spec (`PoE` 2).
     pub weapon_set1_nodes: Vec<u32>,
     /// Nodes allocated for weapon set 2 in the active tree spec (`PoE` 2).
@@ -332,11 +334,14 @@ pub(crate) fn build_view(
         allocation_counts,
         mastery_effects: mastery_effects(doc),
         node_overrides: node_overrides(doc, tree),
+        node_notes: active_tree_spec(doc)
+            .filter(|_| doc.game == Game::Poe2)
+            .map_or_default(|spec| spec.node_notes.clone()),
         weapon_set1_nodes: weapon_set_nodes(doc, 1),
         weapon_set2_nodes: weapon_set_nodes(doc, 2),
         jewel_sockets: jewel_sockets(doc, tree),
         jewel_items: jewel_items(doc),
-        cluster_graph: cluster_graph_view(doc, tree),
+        cluster_graph: cluster_graph_view(doc, tree, bundle.map(Arc::as_ref)),
         tree_annotations: bundle
             .map(|bundle| passive_tree_annotations(doc, bundle))
             .transpose()?

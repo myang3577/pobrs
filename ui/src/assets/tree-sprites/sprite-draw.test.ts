@@ -122,8 +122,11 @@ describe("sprite nodes", () => {
     const mastery = treeNode(2, {
       active_effect_image: "Art/Effect.png",
       active_icon: "Art/Active.png",
+      granted_skills: [],
       kind: "mastery",
-      mastery_effects: [{ id: 1, stats: [] }],
+      mastery_effects: [{ id: 1, stats: [], unsupported_lines: [] }],
+      threshold_attributes: [],
+      unsupported_lines: [],
     });
     const canvas = draw({
       allocated: [2],

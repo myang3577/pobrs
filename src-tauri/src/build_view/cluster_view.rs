@@ -2,13 +2,13 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use pob_app::{ClusterNode, cluster_subgraphs};
+use pob_app::{ClusterNode, GameBundle, cluster_subgraphs};
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::tree::{PassiveTreeData, TreeGroup, TreeNode};
 use serde::Serialize;
 
-use crate::tree_view::{TreeNodeView, node_position};
+use crate::tree_view::{TreeNodeView, add_text_tooltips, node_position};
 
 /// Build-specific cluster jewel nodes and edges for the active `PoE` 1 spec.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -52,6 +52,7 @@ fn temporary_tree_node(node: &ClusterNode) -> TreeNode {
 pub(crate) fn cluster_graph_view(
     doc: &BuildDocument,
     tree: Option<&PassiveTreeData>,
+    bundle: Option<&GameBundle>,
 ) -> ClusterGraphView {
     let Some(tree) = tree else {
         return ClusterGraphView::default();
@@ -64,7 +65,7 @@ pub(crate) fn cluster_graph_view(
         return ClusterGraphView::default();
     }
     let groups: HashMap<u32, &TreeGroup> = tree.groups.iter().map(|g| (g.id, g)).collect();
-    let nodes: Vec<TreeNodeView> = subgraphs
+    let mut nodes: Vec<TreeNodeView> = subgraphs
         .nodes
         .iter()
         .filter_map(|cn| {
@@ -80,6 +81,9 @@ pub(crate) fn cluster_graph_view(
                 ascendancy: false,
                 ascendancy_name: None,
                 stats: cn.stats.clone(),
+                unsupported_lines: Vec::new(),
+                threshold_attributes: Vec::new(),
+                granted_skills: Vec::new(),
                 mastery_effects: Vec::new(),
                 recipe: Vec::new(),
                 icon: cn.icon.clone(),
@@ -94,6 +98,9 @@ pub(crate) fn cluster_graph_view(
             })
         })
         .collect();
+    if let Some(bundle) = bundle {
+        add_text_tooltips(&mut nodes, bundle);
+    }
     let mut edges: Vec<[u32; 2]> = subgraphs
         .links
         .iter()
@@ -167,7 +174,7 @@ mod tests {
              <ItemSet id=\"1\"/></Items></PathOfBuilding>",
         )?;
 
-        let view = cluster_graph_view(&doc, Some(&tree));
+        let view = cluster_graph_view(&doc, Some(&tree), None);
         assert_ne!(view.nodes, Vec::new());
         assert!(view.edges.iter().any(|&[a, b]| a == 2491 || b == 2491));
         assert!(view.nodes.iter().any(|n| {
@@ -183,7 +190,7 @@ mod tests {
              <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>",
         )?;
         assert_eq!(
-            cluster_graph_view(&poe2_doc, Some(&tree)),
+            cluster_graph_view(&poe2_doc, Some(&tree), None),
             ClusterGraphView::default()
         );
         Ok(())

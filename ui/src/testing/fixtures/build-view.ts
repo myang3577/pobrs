@@ -43,6 +43,7 @@ const VALID_BUILD_VIEW = {
   loadouts: [{ config_set: 1, item_set: 1, name: "Default", skill_set: 1, tree_spec: 1 }],
   main_socket_group: 1,
   mastery_effects: {},
+  node_notes: {},
   node_overrides: [],
   notes: "",
   pantheon_major: null,

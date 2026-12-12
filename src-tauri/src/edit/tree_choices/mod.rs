@@ -33,6 +33,8 @@ pub(crate) enum TreeChoice {
     Tattoo { node_id: u32, name: Option<String> },
     /// Removes every tattoo and runegraft (`PoE` 1).
     RemoveAllTattoos,
+    /// Author note of a node (`PoE` 2). Blank text removes it.
+    NodeNote { node_id: u32, text: String },
     /// Class and ascendancy.
     Class {
         class_name: String,
@@ -78,6 +80,7 @@ impl DesktopState {
                 state.set_node_tattoo(node_id, name.as_deref())
             }
             TreeChoice::RemoveAllTattoos => state.remove_all_tattoos(),
+            TreeChoice::NodeNote { node_id, ref text } => state.set_node_note(node_id, text),
             TreeChoice::Class {
                 ref class_name,
                 ref ascendancy_name,
