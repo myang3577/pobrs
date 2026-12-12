@@ -72,6 +72,11 @@ impl DebuffPass {
         }
     }
 
+    /// Whether a debuff `name` affects the enemy (`AffectedBy<name>` of `enemyDB`).
+    pub(in crate::calc::buffs) fn affects(&self, name: &str) -> bool {
+        self.names.contains(&name.replace(' ', ""))
+    }
+
     /// Adds one modifier of the debuff `name`, scaled by the debuff effect and stack count.
     pub(in crate::calc::buffs) fn add(
         &mut self,
@@ -176,11 +181,7 @@ impl DebuffPass {
             env.enemy_db.state.set_condition(&cond, true);
             env.db.state.set_condition(&cond, true);
         }
-        env.effect_names.debuffs = self
-            .merged
-            .iter()
-            .map(|(name, mods)| (name.clone(), pob_core::calc_mode::stack_total(name, mods)))
-            .collect();
+        env.effects.debuffs.clone_from(&self.merged);
         for m in self.merged.into_values().flatten() {
             if let Some(m) = resolve_player_tags(m, &env.db) {
                 env.enemy_db.add_mod(m);

@@ -4,6 +4,8 @@ use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType};
 
 use super::{cfg, flag};
 use crate::calc::breakdown::DefenceStage;
+use crate::calc::breakdown::calcs::defence::color;
+use crate::calc::breakdown::calcs::defence::slots::{SlotRow, SlotTables};
 use crate::calc::gear::ItemDefences;
 use crate::calc::modlib::{modifier, round};
 use crate::calc::output::Poe1CalcOutput;
@@ -35,6 +37,30 @@ struct Totals {
     gear_armour: f64,
     gear_energy_shield: f64,
     gear_ward: f64,
+    /// The sources of each defence, when the calculation makes breakdowns.
+    slots: Option<SlotTables>,
+}
+
+impl Totals {
+    /// Adds a source to the table that `table` selects.
+    fn slot(
+        &mut self,
+        table: fn(&mut SlotTables) -> &mut Vec<SlotRow>,
+        row: impl FnOnce() -> SlotRow,
+    ) {
+        if let Some(slots) = self.slots.as_mut() {
+            table(slots).push(row());
+        }
+    }
+}
+
+/// The colored name of the item in `slot`.
+fn item_name(env: &Env<'_>, slot: &str) -> String {
+    env.db
+        .state
+        .items
+        .get(slot)
+        .map_or_default(|info| format!("{}{}", color::rarity(&info.rarity), info.name))
 }
 
 /// Global switches that change how defences combine.
@@ -109,27 +135,55 @@ fn gear_defences(env: &Env<'_>, rules: Rules, totals: &mut Totals) {
         let cfg = slot_cfg(slot);
         let esa = format!("{slot}ESAndArmour");
         let m = |names: &[&str]| modifier(&env.db, &cfg, names);
+        let row = |base: f64, names: &[&str]| {
+            SlotRow::new(&env.db, &cfg, (base, None), names).with_item(slot, &item_name(env, slot))
+        };
         if d.ward > 0.0 {
             totals.gear_ward += d.ward;
             totals.ward += d.ward * ward_modifier(env, &cfg, rules);
+            totals.slot(
+                |t| &mut t.ward,
+                || ward_row(env, &cfg, d.ward, rules).with_item(slot, &item_name(env, slot)),
+            );
         }
         if d.energy_shield > 0.0 {
             if rules.es_to_ward {
                 totals.gear_energy_shield += d.energy_shield;
                 totals.energy_shield +=
                     d.energy_shield * env.db.more(&["EnergyShield", "Defences"], &cfg);
+                totals.slot(
+                    |t| &mut t.energy_shield,
+                    || {
+                        let mut row = row(d.energy_shield, &["EnergyShield", "Defences"]);
+                        row.inc = None;
+                        row.total = d.energy_shield * row.more.unwrap_or(1.0);
+                        row
+                    },
+                );
             } else if !rules.armour_es_to_life {
                 totals.gear_energy_shield += d.energy_shield;
                 totals.energy_shield += d.energy_shield * m(&["EnergyShield", "Defences", &esa]);
+                totals.slot(
+                    |t| &mut t.energy_shield,
+                    || row(d.energy_shield, &["EnergyShield", "Defences", &esa]),
+                );
             }
         }
         if d.armour > 0.0 {
             totals.gear_armour += d.armour;
             totals.armour += d.armour * m(&["Armour", "ArmourAndEvasion", "Defences", &esa]);
+            totals.slot(
+                |t| &mut t.armour,
+                || row(d.armour, &["Armour", "ArmourAndEvasion", "Defences", &esa]),
+            );
         }
         if d.evasion > 0.0 {
             totals.gear_evasion += d.evasion;
             add_evasion(env, d.evasion, &cfg, rules.iron_reflexes, totals);
+            totals.slot(
+                |t| &mut t.evasion,
+                || row(d.evasion, &["Evasion", "ArmourAndEvasion", "Defences"]),
+            );
         }
     }
 }
@@ -144,6 +198,20 @@ fn ward_modifier(env: &Env<'_>, cfg: &EvalConfig, rules: Rules) -> f64 {
     } else {
         modifier(&env.db, cfg, &["Ward", "Defences"])
     }
+}
+
+/// The ward of a source. `EnergyShieldToWard` makes increased energy shield apply to ward.
+fn ward_row(env: &Env<'_>, cfg: &EvalConfig, base: f64, rules: Rules) -> SlotRow {
+    if !rules.es_to_ward {
+        return SlotRow::new(&env.db, cfg, (base, None), &["Ward", "Defences"]);
+    }
+    let mut row = SlotRow::new(&env.db, cfg, (base, None), &["Ward", "Defences"]);
+    let inc = env
+        .db
+        .sum(ModType::Inc, &["Ward", "Defences", "EnergyShield"], cfg);
+    row.inc = (inc != 0.0).then_some(inc);
+    row.total = base * (1.0 + inc / 100.0) * row.more.unwrap_or(1.0);
+    row
 }
 
 fn add_evasion(
@@ -166,9 +234,16 @@ fn global_defences(env: &Env<'_>, rules: Rules, totals: &mut Totals) {
     let cfg = cfg();
     let base = |names: &[&str]| env.db.sum(ModType::Base, names, &cfg);
     let m = |names: &[&str]| modifier(&env.db, &cfg, names);
+    let row = |base: f64, names: &[&str]| {
+        SlotRow::new(&env.db, &cfg, (base, None), names).with_source("Global", "")
+    };
     let ward = base(&["Ward"]);
     if ward > 0.0 {
         totals.ward += ward * ward_modifier(env, &cfg, rules);
+        totals.slot(
+            |t| &mut t.ward,
+            || ward_row(env, &cfg, ward, rules).with_source("Global", ""),
+        );
     }
     let es = base(&["EnergyShield"]);
     if es > 0.0 {
@@ -178,14 +253,37 @@ fn global_defences(env: &Env<'_>, rules: Rules, totals: &mut Totals) {
             } else {
                 m(&["EnergyShield", "Defences"])
             };
+        totals.slot(
+            |t| &mut t.energy_shield,
+            || row(es, &["EnergyShield", "Defences"]),
+        );
     }
     let armour = base(&["Armour", "ArmourAndEvasion"]);
     if armour > 0.0 {
         totals.armour += armour * m(&["Armour", "ArmourAndEvasion", "Defences"]);
+        totals.slot(
+            |t| &mut t.armour,
+            || row(armour, &["Armour", "ArmourAndEvasion", "Defences"]),
+        );
     }
     let evasion = base(&["Evasion", "ArmourAndEvasion"]);
     if evasion > 0.0 {
         add_evasion(env, evasion, &cfg, rules.iron_reflexes, totals);
+        if rules.iron_reflexes {
+            totals.slot(
+                |t| &mut t.armour,
+                || {
+                    let names = ["Armour", "Evasion", "ArmourAndEvasion", "Defences"];
+                    let row = SlotRow::new(&env.db, &cfg, (evasion, None), &names);
+                    row.with_source("Conversion", "Evasion to Armour")
+                },
+            );
+        } else {
+            totals.slot(
+                |t| &mut t.evasion,
+                || row(evasion, &["Evasion", "ArmourAndEvasion", "Defences"]),
+            );
+        }
     }
 }
 
@@ -194,39 +292,67 @@ fn conversions(env: &Env<'_>, totals: &mut Totals) {
     let cfg = cfg();
     let base = |names: &[&str]| env.db.sum(ModType::Base, names, &cfg);
     let m = |names: &[&str]| modifier(&env.db, &cfg, names);
+    let row = |(base, total): (f64, f64), names: &[&str], name: &str| {
+        SlotRow::new(&env.db, &cfg, (base, Some(total)), names).with_source("Conversion", name)
+    };
     let chaos_inoculation = flag(env, "ChaosInoculation");
     let mana_to_armour = base(&["ManaConvertToArmour"]);
     if mana_to_armour > 0.0 {
         let armour = 2.0 * base(&["Mana"]) * mana_to_armour / 100.0;
-        totals.armour += armour * m(&["Mana", "Armour", "ArmourAndEvasion", "Defences"]);
+        let total = armour * m(&["Mana", "Armour", "ArmourAndEvasion", "Defences"]);
+        totals.armour += total;
+        let names = ["Armour", "ArmourAndEvasion", "Defences", "Mana"];
+        totals.slot(
+            |t| &mut t.armour,
+            || row((armour, total), &names, "Mana to Armour"),
+        );
     }
     let mana_to_es = base(&["ManaGainAsEnergyShield"]);
     if mana_to_es > 0.0 {
         let es = base(&["Mana"]) * mana_to_es / 100.0;
-        totals.energy_shield += es * m(&["Mana", "EnergyShield", "Defences"]);
+        let total = es * m(&["Mana", "EnergyShield", "Defences"]);
+        totals.energy_shield += total;
+        let names = ["EnergyShield", "Defences", "Mana"];
+        let name = "Mana to Energy Shield";
+        totals.slot(|t| &mut t.energy_shield, || row((es, total), &names, name));
     }
     let life_to_armour = base(&["LifeGainAsArmour"]);
     if life_to_armour > 0.0 {
-        totals.armour += if chaos_inoculation {
+        let armour = base(&["Life"]) * life_to_armour / 100.0;
+        let total = if chaos_inoculation {
             1.0
         } else {
-            base(&["Life"]) * life_to_armour / 100.0
-                * m(&["Life", "Armour", "ArmourAndEvasion", "Defences"])
+            armour * m(&["Life", "Armour", "ArmourAndEvasion", "Defences"])
         };
+        totals.armour += total;
+        let names = ["Armour", "ArmourAndEvasion", "Defences", "Life"];
+        totals.slot(
+            |t| &mut t.armour,
+            || row((armour, total), &names, "Life to Armour"),
+        );
     }
     let life_to_es = base(&["LifeConvertToEnergyShield", "LifeGainAsEnergyShield"]);
     if life_to_es > 0.0 {
-        totals.energy_shield += if chaos_inoculation {
+        let es = base(&["Life"]) * life_to_es / 100.0;
+        let total = if chaos_inoculation {
             1.0
         } else {
-            base(&["Life"]) * life_to_es / 100.0 * m(&["Life", "EnergyShield", "Defences"])
+            es * m(&["Life", "EnergyShield", "Defences"])
         };
+        totals.energy_shield += total;
+        let names = ["EnergyShield", "Defences", "Life"];
+        let name = "Life to Energy Shield";
+        totals.slot(|t| &mut t.energy_shield, || row((es, total), &names, name));
     }
     let evasion_to_armour = base(&["EvasionGainAsArmour"]);
     if evasion_to_armour > 0.0 {
         let evasion = base(&["Evasion", "ArmourAndEvasion"]) + totals.gear_evasion;
-        totals.armour += evasion * evasion_to_armour / 100.0
-            * m(&["Evasion", "Armour", "ArmourAndEvasion", "Defences"]);
+        let armour = evasion * evasion_to_armour / 100.0;
+        let total = armour * m(&["Evasion", "Armour", "ArmourAndEvasion", "Defences"]);
+        totals.armour += total;
+        let names = ["Armour", "ArmourAndEvasion", "Defences", "Evasion"];
+        let name = "Evasion to Armour";
+        totals.slot(|t| &mut t.armour, || row((armour, total), &names, name));
     }
 }
 
@@ -329,7 +455,10 @@ pub(super) fn calculate(
 ) {
     let rules = Rules::read(env);
     add_defence_increases(env, out);
-    let mut totals = Totals::default();
+    let mut totals = Totals {
+        slots: out.breakdowns.is_some().then(SlotTables::default),
+        ..Totals::default()
+    };
     gear_defences(env, rules, &mut totals);
     global_defences(env, rules, &mut totals);
     let (armour, es) = (totals.armour, totals.energy_shield);
@@ -375,6 +504,11 @@ pub(super) fn calculate(
     out.set("Gear:Armour", totals.gear_armour);
     out.set("Gear:Evasion", totals.gear_evasion);
     out.set("Ward", totals.ward.floor().max(0.0));
+    if let Some(slots) = totals.slots.take()
+        && let Some(b) = out.breakdown()
+    {
+        slots.finish(b);
+    }
     env.db.state.set_stat("EnergyShield", es);
     env.db.state.set_stat("Armour", armour);
     env.db.state.set_stat("Evasion", evasion);

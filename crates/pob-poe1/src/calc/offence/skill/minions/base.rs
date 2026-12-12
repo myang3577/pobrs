@@ -8,6 +8,7 @@ use super::kind::MinionKind;
 use crate::calc::buffs::stat_map::convert_static_mods;
 use crate::calc::constants::{moving_enemy_bleed_damage, seed_actor, seed_minion_conditions};
 use crate::calc::modlib::{self, round};
+use crate::calc::offence::skill_misc::corpse::map_life;
 use crate::calc::setup::Env;
 use crate::calc::weapon::WeaponData;
 
@@ -23,8 +24,13 @@ fn base(name: &str, value: f64) -> Mod {
     Mod::number(name, ModType::Base, value).with_source(SOURCE)
 }
 
+/// The life table of the minion. A hostile minion has the life of a monster
+/// (`CalcActiveSkill.lua:761-765`).
 fn life_table<'c>(kind: &MinionKind<'_>, constants: &'c Poe1Constants) -> &'c MonsterTable {
     let tables = &constants.monster_tables;
+    if kind.def.hostile {
+        return &tables.life;
+    }
     match kind.def.life_scaling.as_deref() {
         Some("AltLife1") => &tables.life_alt_1,
         Some("AltLife2") => &tables.life_alt_2,
@@ -43,16 +49,23 @@ pub(super) fn add_base_mods(db: &mut ModDB<'_>, env: &Env<'_>, kind: &MinionKind
     }
     seed_actor(db);
     seed_minion_conditions(db);
-    let life = life_table(kind, constants).at_level(level) * def.life;
+    // A hostile minion has the life of a monster of the map level of the enemy
+    // (`CalcPerform.lua:1199-1210`).
+    let map_life = if def.hostile {
+        map_life(env.enemy_level)
+    } else {
+        1.0
+    };
+    let life = life_table(kind, constants).at_level(level) * def.life * map_life;
     db.add_mod(base("Life", life.floor()));
     if let Some(share) = def.energy_shield {
-        let table = if kind.is_spectre {
+        let table = if kind.is_spectre || def.hostile {
             life_table(kind, constants)
         } else {
             &tables.ally_life
         };
         let ratio = constants.game_constants.energy_shield_ratio_of_life / 100.0;
-        let energy_shield = (table.at_level(level) * def.life).floor() * (share * ratio);
+        let energy_shield = (table.at_level(level) * def.life).floor() * (share * ratio) * map_life;
         db.add_mod(base("EnergyShield", energy_shield.floor()));
     }
     let armour = tables.armour.at_level(level) * def.armour.unwrap_or(1.0);
@@ -195,7 +208,7 @@ fn add_monster_constants(db: &mut ModDB<'_>, monster: &Poe1MonsterConstants) {
 pub(super) fn own_weapon(kind: &MinionKind<'_>, level: u32, env: &Env<'_>) -> WeaponData {
     let def = kind.def;
     let tables = &env.constants.monster_tables;
-    let table = if kind.is_spectre {
+    let table = if kind.is_spectre || def.hostile {
         &tables.damage
     } else {
         &tables.ally_damage

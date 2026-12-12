@@ -157,7 +157,7 @@ describe("baseline comparison", () => {
     });
 
     expect(pinned["TotalEHP"]).toBe(Number.POSITIVE_INFINITY);
-    const expected = { direction: "neutral", text: "∞ → 50,000" };
+    const expected = { direction: "neutral", text: "inf → 50,000" };
     expect(statDelta({ TotalEHP: 50_000 }, pinned, plainStat("TotalEHP"))).toStrictEqual(expected);
 
     const after = {
@@ -167,7 +167,7 @@ describe("baseline comparison", () => {
     } satisfies Partial<BuildView>;
     const changed = changedRows(calcRows(after, pinned));
     expect(changed.map((row) => row.name)).toStrictEqual(["TotalEHP", "NowInfinite"]);
-    expect(changed.map((row) => row.delta?.text)).toStrictEqual(["∞ → 50,000", "7 → -∞"]);
+    expect(changed.map((row) => row.delta?.text)).toStrictEqual(["inf → 50,000", "7 → -inf"]);
     expect(changed.every((row) => row.delta?.direction === "neutral")).toBe(true);
   });
 
@@ -189,15 +189,15 @@ describe("baseline comparison", () => {
 
     const fromInfinite = changedRows(calcRows(finite, snapshotStats(infinite), true));
     expect(fromInfinite.map((row) => [row.name, row.value, row.delta?.text])).toStrictEqual([
-      ["TotalEHP", "50,000", "∞ → 50,000"],
+      ["TotalEHP", "50,000", "inf → 50,000"],
     ]);
 
     const pinned = snapshotStats(finite);
     const toInfinite = calcRows(infinite, pinned, true);
-    expect(toInfinite.find((row) => row.name === "TotalEHP")?.value).toBe("∞");
+    expect(toInfinite.find((row) => row.name === "TotalEHP")?.value).toBe("inf");
     const changed = changedRows(toInfinite);
     expect(changed.map((row) => [row.name, row.delta?.text])).toStrictEqual([
-      ["TotalEHP", "50,000 → ∞"],
+      ["TotalEHP", "50,000 → inf"],
     ]);
     expect(calcRows(infinite, pinned).map((row) => row.name)).toContain("TotalEHP");
     expect(changed.every((row) => row.delta?.direction === "neutral")).toBe(true);

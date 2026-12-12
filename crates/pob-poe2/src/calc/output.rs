@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use pob_core::breakdown::Breakdowns;
 use pob_core::build_xml::PartyExports;
 use pob_core::mod_db::ModQueryResult;
 use pob_core::skills::choices::SkillChoices;
@@ -35,6 +36,8 @@ pub struct CalcOutput {
     pub flags: BTreeMap<String, bool>,
     /// Text stats.
     pub strings: BTreeMap<String, String>,
+    /// The breakdowns of the Calcs tab, when the calculation makes them.
+    pub breakdowns: Option<Breakdowns>,
     /// The buffs that the build exports for party members, with "Export Support" on
     /// (`buffExports`).
     pub party_exports: Option<PartyExports>,
@@ -55,6 +58,21 @@ pub struct CalcOutput {
 }
 
 impl CalcOutput {
+    /// An empty output that makes breakdowns when `self` makes them, for a part of the
+    /// calculation such as the pass of one weapon.
+    #[must_use]
+    pub fn child(&self) -> Self {
+        Self {
+            breakdowns: self.breakdowns.as_ref().map(|_| Breakdowns::default()),
+            ..Self::default()
+        }
+    }
+
+    /// The breakdowns, when the calculation makes them.
+    pub fn breakdown(&mut self) -> Option<&mut Breakdowns> {
+        self.breakdowns.as_mut()
+    }
+
     /// Returns a numeric stat.
     #[must_use]
     pub fn number(&self, name: &str) -> Option<f64> {
@@ -88,7 +106,8 @@ impl CalcOutput {
         pob_core::set_unbounded_stat(&mut self.numbers, name, value);
     }
 
-    /// Adds the stats of the minion of the main skill, with the prefix of minion stats.
+    /// Adds the stats and the breakdowns of the minion of the main skill, with the prefix of minion
+    /// stats.
     pub fn add_minion(&mut self, minion: &Self) {
         let key = |name: &String| format!("{MINION_STAT_PREFIX}{name}");
         self.minion_skill.clone_from(&minion.skill);
@@ -106,6 +125,7 @@ impl CalcOutput {
                 .iter()
                 .map(|(name, value)| (key(name), value.clone())),
         );
+        Breakdowns::add_minion(self.breakdowns.as_mut(), minion.breakdowns.as_ref());
     }
 
     /// Sets a boolean stat.

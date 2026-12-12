@@ -8,6 +8,7 @@ mod modifier_scaling;
 mod party;
 mod purple_flames;
 mod self_curses;
+mod warcry;
 mod wither;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -93,17 +94,17 @@ pub(super) fn apply_buffs(
     {
         for (name, mods) in &collector.totem_auras {
             env.db.add_list(mods);
-            totems.push(format!("Totem {name}"));
+            totems.push((format!("Totem {name}"), mods.clone()));
         }
     }
     collector.apply_party(env);
     env.party_minion_buffs = party::minion_buffs(env, &collector.party);
-    env.effect_names.buffs = collector.by_name.keys().cloned().chain(totems).collect();
-    env.effect_names.debuffs = collector
-        .debuffs
+    let buffs = collector
+        .by_name
         .iter()
-        .map(|(name, mods)| (name.clone(), pob_core::calc_mode::stack_total(name, mods)))
-        .collect();
+        .map(|(name, mods)| (name.clone(), mods.clone()));
+    env.effects.buffs = buffs.chain(totems).collect();
+    env.effects.debuffs.clone_from(&collector.debuffs);
     commit_buffs(env, collector);
 }
 
@@ -381,7 +382,7 @@ fn apply_global_mod(
     collector: &mut BuffCollector,
 ) {
     let applies = match gm.effect_type.as_str() {
-        "Buff" | "Aura" => env.mode.buffs(),
+        "Buff" | "Aura" | "Warcry" => env.mode.buffs(),
         // Upstream applies marks in every mode (`CalcPerform.lua:2558`).
         "Curse" if types.contains("Mark") => true,
         _ => env.mode.effective(),
@@ -415,6 +416,7 @@ fn apply_global_mod(
             }
         }
         "Debuff" | "AuraDebuff" => apply_enemy_debuff(env, skill_db, cfg, gm, collector),
+        "Warcry" => warcry::apply(env, skill_db, gm, collector),
         _ => {}
     }
 }

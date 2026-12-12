@@ -6,9 +6,9 @@
 
 import type { BreakdownEntry, CellBreakdown, CellBreakdownPart } from "../../../backend/types";
 import { MOD_TYPE_LABEL, formatEntryValue } from "../../calcs/breakdown-format";
+import { BreakdownText } from "../../calcs/sections/BreakdownText";
 import type { CommonMod } from "./mod-groups";
 import type { JSX } from "react";
-import { StatBreakdownBody } from "../../calcs/StatBreakdownBody";
 import { groupMods } from "./mod-groups";
 import { withKeys } from "../../../shared/with-keys";
 
@@ -146,7 +146,7 @@ function partOf(
 
 /**
  * The breakdown of a hovered row for both builds (`CompareCalcsHelpers.DrawCalcsTooltip`): the
- * stat breakdown of each build, and the modifiers that both builds or one build have.
+ * breakdown lines of each build, and the modifiers that both builds or one build have.
  */
 function CompareCellBreakdown(props: CompareCellBreakdownProps): JSX.Element {
   const { compared, comparedLabel, primary, primaryLabel } = props;
@@ -160,16 +160,16 @@ function CompareCellBreakdown(props: CompareCellBreakdownProps): JSX.Element {
         const other = partOf(compared, label);
         return (
           <div key={label ?? ""}>
-            {own?.stat !== undefined && (
+            {own?.breakdown !== undefined && (
               <div className="breakdown-group">
                 <h4>{primaryLabel}:</h4>
-                <StatBreakdownBody breakdown={own.stat} />
+                <BreakdownText breakdown={own.breakdown} />
               </div>
             )}
-            {other?.stat !== undefined && (
+            {other?.breakdown !== undefined && (
               <div className="breakdown-group">
                 <h4>{comparedLabel}:</h4>
-                <StatBreakdownBody breakdown={other.stat} />
+                <BreakdownText breakdown={other.breakdown} />
               </div>
             )}
             {label !== null && <h4>{label}:</h4>}

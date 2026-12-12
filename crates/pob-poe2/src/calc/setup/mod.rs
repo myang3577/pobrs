@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet, PartyMember, SkillGroup};
-use pob_core::calc_mode::EffectNames;
+use pob_core::calc_mode::ActorEffects;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore};
 use pob_core::{CalcMode, CalcWarnings};
 use pob_data_gen::constants::{
@@ -88,12 +88,14 @@ pub(super) struct Env<'a> {
     /// Problems of the build that the sidebar shows.
     pub calc_warnings: CalcWarnings,
     /// Names of the buffs, debuffs, and curses that apply.
-    pub effect_names: EffectNames,
+    pub effects: ActorEffects,
     /// Passive tree class id, which selects the unarmed weapon data.
     pub class_id: Option<u32>,
     /// Increased item rarity before the buffs of flasks and charms. Upstream reads it before it
     /// merges them (`CalcPerform.lua:1450`).
     pub loot_rarity_inc: f64,
+    /// The Chill and Shock of the player on the enemy.
+    pub current_ailments: config::CurrentAilments,
     /// `data.misc` constants.
     pub(super) misc: Poe2MiscConstants,
     /// `data.gameConstants` constants.
@@ -132,13 +134,22 @@ impl Env<'_> {
             talisman_mods: Vec::new(),
             warnings: Vec::new(),
             calc_warnings: CalcWarnings::default(),
-            effect_names: EffectNames::default(),
+            effects: ActorEffects::default(),
             class_id: None,
             loot_rarity_inc: 0.0,
+            current_ailments: config::CurrentAilments::default(),
             misc: constants.misc,
             game_constants: constants.game_constants,
             other_set: None,
         }
+    }
+
+    /// The distance to the enemy in tenths of a metre. Upstream reads it from the player also when
+    /// a minion is the actor (`env.modDB`).
+    pub(in crate::calc) fn enemy_distance(&self) -> f64 {
+        let player = self.db.state.actors.get("player").copied();
+        let player = player.unwrap_or_else(|| self.db.as_dyn());
+        player.get_multiplier("enemyDistance", &EvalConfig::default())
     }
 
     /// The environment of the weapon set that `group` uses.

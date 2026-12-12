@@ -13,7 +13,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pob_core::CalcWarnings;
-use pob_core::calc_mode::EffectNames;
+use pob_core::breakdown::Breakdowns;
+use pob_core::calc_mode::ActorEffects;
 use pob_core::mod_db::{
     EvalConfig, Mod, ModDB, ModFlags, ModQueries, ModStore, ModValue, StoreState,
 };
@@ -72,18 +73,24 @@ impl<'a> Minion<'a> {
         summon: &MainSkill<'a>,
         chosen: Option<&str>,
     ) -> Option<Self> {
-        let kind = summon
-            .minion_kind_for(env, chosen)
-            .filter(|kind| !kind.def.hostile)?;
+        let kind = summon.minion_kind_for(env, chosen)?;
+        let hostile = kind.def.hostile;
         let summon_db = summon.mod_db_with_parent(env, player_db);
         let cfg = summon.config();
         let source: (&dyn ModStore, &EvalConfig) = (&summon_db, &cfg);
         let level = kind::minion_level(env, summon, &kind, &summon_db, &cfg);
         let items = MinionItems::new(env, summon, source, &kind, level);
         let mut db = ModDB::new();
-        db.state.actors.insert("parent".to_owned(), &env.db);
+        // A hostile minion, such as the phantasm of Penance Mark, is on the side of the enemy
+        // (`CalcActiveSkill.lua:747-753`).
+        let (parent, enemy) = if hostile {
+            (&env.enemy_db, &env.db)
+        } else {
+            (&env.db, &env.enemy_db)
+        };
+        db.state.actors.insert("parent".to_owned(), parent);
         db.state.actors.insert("player".to_owned(), &env.db);
-        db.state.actors.insert("enemy".to_owned(), &env.enemy_db);
+        db.state.actors.insert("enemy".to_owned(), enemy);
         env.mode.set_conditions(&mut db.state);
         // The repeat mode applies to the skills of every actor.
         for condition in ["averageRepeat", "alwaysFinalRepeat"] {
@@ -96,7 +103,13 @@ impl<'a> Minion<'a> {
         db.add_list(&items.mods);
         base::add_strength(&mut db, env);
         base::add_resistances(&mut db, env);
-        db.add_list(&buffs::minion_modifiers(env, &summon_db, &cfg, kind.id));
+        // The player gives a hostile minion its enemy modifiers, and not its minion modifiers
+        // (`CalcPerform.lua:2019-2030`).
+        if hostile {
+            db.add_list(&buffs::enemy_modifiers(env));
+        } else {
+            db.add_list(&buffs::minion_modifiers(env, &summon_db, &cfg, kind.id));
+        }
         set_weapon_conditions(&mut db, &items);
         let mut weapon = items.weapon;
         inherit_crit_chance(env, &db, &mut weapon);
@@ -116,7 +129,7 @@ impl<'a> Minion<'a> {
         }
         let limit = kind.def.limit.as_deref();
         let mut minion = Self {
-            env: actor_env(env, db, items.gear),
+            env: actor_env(env, db, items.gear, hostile),
             kind,
             skill,
             casts,
@@ -136,8 +149,11 @@ impl<'a> Minion<'a> {
 
     /// Gives the minion the buffs and the auras of the player `env`.
     pub(in crate::calc) fn apply_buffs(&mut self, env: &Env<'_>) {
+        if self.kind.def.hostile {
+            return;
+        }
         let own = casts::own_buffs(self);
-        self.env.effect_names.buffs = buffs::apply_buffs(env, &own, &mut self.env.db);
+        self.env.effects.buffs = buffs::apply_buffs(env, &own, &mut self.env.db);
         buffs::apply_extra_auras(env, self.kind.id, &mut self.env.db);
         if self.uses_flasks {
             let flasks = &env.flask_recoveries;
@@ -155,6 +171,11 @@ impl<'a> Minion<'a> {
             let time = modlib::skill_data("hitTimeOverride", time);
             self.skill.actor_mods.push(time);
         }
+    }
+
+    /// Makes the calculation of the minion record the breakdowns of the Calcs tab.
+    pub(in crate::calc::offence) fn record_breakdowns(&mut self) {
+        self.out.breakdowns = Some(Breakdowns::default());
     }
 
     /// Maximum life.
@@ -288,20 +309,35 @@ fn inherit_crit_chance(env: &Env<'_>, db: &ModDB<'_>, weapon: &mut WeaponData) {
 
 /// An environment where the minion is the actor: its store replaces the player store, and the
 /// enemy and configuration stay the same.
-fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>, gear: Vec<SlotItem>) -> Env<'e> {
+/// The environment of a minion. The enemy of a hostile minion is the player.
+fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>, gear: Vec<SlotItem>, hostile: bool) -> Env<'e> {
     let mut enemy_db = ModDB::new();
-    enemy_db.add_db(&env.enemy_db);
-    let state = &env.enemy_db.state;
-    enemy_db.state = StoreState {
-        parent: state.parent,
-        conditions: state.conditions.clone(),
-        multipliers: state.multipliers.clone(),
-        stats: state.stats.clone(),
-        actors: state.actors.clone(),
-        items: state.items.clone(),
-        gem_game_ids: Arc::clone(&state.gem_game_ids),
-        high_precision: state.high_precision.clone(),
-    };
+    if hostile {
+        enemy_db.add_db(&env.db);
+        let state = &env.db.state;
+        enemy_db.state = StoreState {
+            conditions: state.conditions.clone(),
+            multipliers: state.multipliers.clone(),
+            stats: state.stats.clone(),
+            items: state.items.clone(),
+            gem_game_ids: Arc::clone(&state.gem_game_ids),
+            high_precision: state.high_precision.clone(),
+            ..StoreState::default()
+        };
+    } else {
+        enemy_db.add_db(&env.enemy_db);
+        let state = &env.enemy_db.state;
+        enemy_db.state = StoreState {
+            parent: state.parent,
+            conditions: state.conditions.clone(),
+            multipliers: state.multipliers.clone(),
+            stats: state.stats.clone(),
+            actors: state.actors.clone(),
+            items: state.items.clone(),
+            gem_game_ids: Arc::clone(&state.gem_game_ids),
+            high_precision: state.high_precision.clone(),
+        };
+    }
     Env {
         db,
         cached_db: ModDB::new(),
@@ -334,7 +370,7 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>, gear: Vec<SlotItem>) -> Env<'e
         keystones: env.keystones.clone(),
         is_minion: true,
         calc_warnings: CalcWarnings::default(),
-        effect_names: EffectNames::default(),
+        effects: ActorEffects::default(),
         player_item_multipliers: env.db.state.multipliers.clone(),
     }
 }

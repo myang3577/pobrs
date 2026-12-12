@@ -1,5 +1,5 @@
 // Test bodies read as one sequence of user steps. Indexes and counts read clearer as literals.
-/* oxlint-disable eslint/no-magic-numbers */
+/* oxlint-disable eslint/max-statements, eslint/no-magic-numbers */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
@@ -14,6 +14,11 @@ async function openCalcsView(): Promise<void> {
 
 function side(name: string): HTMLElement {
   return screen.getByRole("region", { name });
+}
+
+/** The name of the build of a side, as its header shows it. */
+function sideLabel(name: string): string {
+  return within(side(name)).getByRole("heading", { level: 3 }).textContent;
 }
 
 describe("calcs comparison", () => {
@@ -47,8 +52,11 @@ describe("calcs comparison", () => {
     fireEvent.mouseEnter(within(life).getByRole("button", { name: "Total" }));
     const panel = await screen.findByRole("region", { name: "Stat Breakdown" });
     expect(within(panel).getByRole("heading", { name: "Total" })).toBeInstanceOf(HTMLElement);
+    const names = ["Your build", "Compared build"].map((name) => `${sideLabel(name)}:`);
     await vi.waitFor(() => {
-      expect(within(panel).getAllByRole("heading", { name: /:$/u })).toHaveLength(2);
+      expect(
+        names.filter((name) => within(panel).queryAllByRole("heading", { name }).length === 0),
+      ).toStrictEqual([]);
     });
     fireEvent.mouseLeave(within(life).getByRole("button", { name: "Total" }));
     expect(screen.queryByRole("region", { name: "Stat Breakdown" })).toBeNull();

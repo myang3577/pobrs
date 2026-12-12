@@ -16,7 +16,7 @@ mod reduce;
 mod taken;
 
 use pob_core::breakdown::StatBreakdown;
-use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 
 use self::avoidance::{deflection, evasion};
@@ -87,59 +87,6 @@ fn damage_over_time(env: &Env) -> bool {
     env.config.text("enemyDamageType") == Some("DamageOverTime")
 }
 
-fn enemy_crit(env: &Env, configured_evade: f64, out: &mut CalcOutput) -> f64 {
-    let c = cfg();
-    let crit_extra_red = env
-        .with_enemy()
-        .sum(ModType::Base, &["ReduceCritExtraDamage"], &c)
-        .min(100.0);
-    out.set("CritExtraDamageReduction", crit_extra_red);
-
-    let mut crit_chance = if env.enemy_db.flag(&["NeverCrit"], &c) {
-        0.0
-    } else if env.enemy_db.flag(&["AlwaysCrit"], &c) {
-        100.0
-    } else {
-        let base = match env.db.override_val(&["enemyCritChance"], &c) {
-            Some(ModValue::Number(n)) => n,
-            _ => env
-                .config
-                .number("enemyCritChance")
-                .unwrap_or(enemy_defaults::CRIT_CHANCE),
-        };
-        let inc = 1.0
-            + env.db.sum(ModType::Inc, &["EnemyCritChance"], &c) / 100.0
-            + env.enemy_db.sum(ModType::Inc, &["CritChance"], &c) / 100.0;
-        (base * inc * (1.0 - configured_evade / 100.0)).clamp(0.0, 100.0)
-    };
-    if env.db.flag(&["EnemyUnluckyCrit"], &c) {
-        crit_chance = crit_chance / 100.0 * crit_chance;
-    }
-
-    let hit_cfg = EvalConfig {
-        flags: ModFlags::HIT,
-        ..EvalConfig::default()
-    };
-    let crit_dmg_base = env
-        .config
-        .number("enemyCritDamage")
-        .unwrap_or(enemy_defaults::CRIT_DAMAGE)
-        + env.enemy_db.sum(ModType::Base, &["CritMultiplier"], &c);
-    let crit_dmg_inc = 1.0
-        + env
-            .enemy_db
-            .sum(ModType::Inc, &["CritMultiplier"], &hit_cfg)
-            / 100.0;
-    let enemy_crit_damage = (crit_dmg_base * crit_dmg_inc).max(0.0);
-    let crit_effect =
-        1.0 + crit_chance / 100.0 * (enemy_crit_damage / 100.0) * (1.0 - crit_extra_red / 100.0);
-    if !damage_over_time(env) {
-        out.set("EnemyCritChance", crit_chance);
-        out.set("EnemyCritEffect", crit_effect);
-    }
-    crit_effect
-}
-
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Mitigation {
     pub applied_armour: f64,
@@ -175,21 +122,21 @@ fn enemy_damages(env: &Env, constants: &Poe2Constants) -> ([f64; TYPE_COUNT], f6
     (damages, default_pen)
 }
 
+/// Percent of the damage of type `s_name` that the player takes as `d_name`: the share for all
+/// damage plus the share for hits, each a sum of its own (`CalcDefence.lua:2367-2369`).
 fn taken_as_share(env: &Env, c: &EvalConfig, s_name: &str, d_name: &str, ele: bool) -> f64 {
-    let mut names = vec![
-        format!("{s_name}DamageTakenAs{d_name}"),
-        format!("{s_name}DamageFromHitsTakenAs{d_name}"),
-    ];
-    if ele {
-        names.push(format!("ElementalDamageTakenAs{d_name}"));
-        names.push(format!("ElementalDamageFromHitsTakenAs{d_name}"));
-    }
-    let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-    env.db.sum(ModType::Base, &refs, c).max(0.0)
+    let sum = |kind: &str| {
+        let own = format!("{s_name}{kind}{d_name}");
+        let elemental = format!("Elemental{kind}{d_name}");
+        let names: &[&str] = if ele { &[&own, &elemental] } else { &[&own] };
+        env.db.sum(ModType::Base, names, c)
+    };
+    sum("DamageTakenAs") + sum("DamageFromHitsTakenAs")
 }
 
 /// Shares of each damage type taken as each type, as fractions and in percent
-/// (`damageShiftTable`, `CalcDefence.lua:2357-2378`).
+/// (`damageShiftTable`, `CalcDefence.lua:2357-2378`). The shares to other types are not limited;
+/// the share to the type itself is what they leave of 100%.
 fn taken_as_matrix(
     env: &Env,
 ) -> (
@@ -197,7 +144,6 @@ fn taken_as_matrix(
     [[f64; TYPE_COUNT]; TYPE_COUNT],
 ) {
     let c = cfg();
-    let mut matrix = [[0.0; TYPE_COUNT]; TYPE_COUNT];
     let mut percents = [[0.0; TYPE_COUNT]; TYPE_COUNT];
     for (src, s_name) in TYPE_NAMES.iter().enumerate() {
         let mut total = 0.0;
@@ -207,23 +153,12 @@ fn taken_as_matrix(
                 continue;
             }
             let share = taken_as_share(env, &c, s_name, d_name, ele);
-            matrix[src][dst] = share;
+            percents[src][dst] = share;
             total += share;
         }
-        if total > 100.0 {
-            let scale = 100.0 / total;
-            for cell in &mut matrix[src] {
-                *cell *= scale;
-            }
-            total = 100.0;
-        }
-        percents[src] = matrix[src];
-        percents[src][src] = 100.0 - total;
-        for cell in &mut matrix[src] {
-            *cell /= 100.0;
-        }
-        matrix[src][src] = 1.0 - total / 100.0;
+        percents[src][src] = (100.0 - total).max(0.0);
     }
+    let matrix = percents.map(|row| row.map(|percent| percent / 100.0));
     (matrix, percents)
 }
 
@@ -323,7 +258,7 @@ pub(super) fn calculate(
     let (configured_evade, configured_not_hit) =
         evasion(env, enemy_acc, max_evade, out, detail.as_deref_mut());
     let (deflect_multi, effective_deflect_multi) = deflection(env, enemy_acc, out);
-    let crit_effect = enemy_crit(env, configured_evade, out);
+    let crit_effect = taken::enemy_crit(env, configured_evade, out);
 
     let (damages, default_pen) = enemy_damages(env, constants);
     let enemy_dmg_mult: [f64; TYPE_COUNT] = std::array::from_fn(|idx| enemy_damage_mult(env, idx));
@@ -337,6 +272,9 @@ pub(super) fn calculate(
     let enemy_damage = taken::enemy_damage(env, &enemy_input, out);
     let (matrix, percents) = taken_as_matrix(env);
     let converted = convert_damage(&enemy_damage, &percents);
+    if !damage_over_time(env) {
+        taken::taken_damage_breakdown(out, &enemy_damage, &percents, &converted);
+    }
     let mut mits = [Mitigation {
         applied_armour: 0.0,
         flat_reduction: 0.0,
@@ -362,6 +300,7 @@ pub(super) fn calculate(
     misc::stun_avoid_chance(env, out, number(out, "totalTakenHit"));
     extra::emit_extra(env, out);
     let pools = &pools_info(env, out);
+    reduce::taken_hit_breakdown(out, pools);
     record_maximum_hits(env, out, pools, &mits, &matrix, &enemy_dmg_mult, detail);
 
     let taken_hits: [f64; TYPE_COUNT] =
@@ -419,7 +358,7 @@ fn record_maximum_hits(
     for src in 0..TYPE_COUNT {
         let key = format!("{}MaximumHitTaken", TYPE_NAMES[src]);
         let b = detail.as_deref_mut().filter(|b| b.stat_key == key);
-        if let Some(mh) = max_hit_for_type(
+        if let Some((mh, approximate)) = max_hit_for_type(
             env,
             out,
             pools,
@@ -429,6 +368,8 @@ fn record_maximum_hits(
             b,
         ) {
             out.set(&key, mh);
+            let hit = (mh, enemy_dmg_mult[src], approximate);
+            reduce::max_hit_breakdown(out, pools, (mits, &matrix[src]), src, hit);
             if mh < min_hit {
                 second_min_hit = min_hit;
                 min_hit = mh;
@@ -437,6 +378,8 @@ fn record_maximum_hits(
             }
         } else {
             out.set_unbounded(&key, f64::INFINITY);
+            let hit = (f64::INFINITY, enemy_dmg_mult[src], false);
+            reduce::max_hit_breakdown(out, pools, (mits, &matrix[src]), src, hit);
         }
     }
     if second_min_hit.is_finite() {
@@ -483,6 +426,9 @@ fn record_ehp(
     out.set_unbounded("TotalNumberOfHits", total_hits);
     out.set_unbounded("TotalEHP", total_hits * total_damage);
     out.set_unbounded("EHPSurvivalTime", survival);
+    if !damage_over_time(env) {
+        damage_chance::record_breakdowns(env, out, &dmg_info, effective_deflect_multi);
+    }
     if pools.life_loss.is_some() {
         record_life_loss(env, out, totals.life_loss, survival);
     }

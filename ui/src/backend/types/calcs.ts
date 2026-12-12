@@ -96,8 +96,27 @@ interface CellBreakdown {
 
 interface CellBreakdownPart {
   readonly label: string | null;
-  readonly stat: StatBreakdown | undefined;
+  /** Breakdown that the calculation made, as upstream shows it. */
+  readonly breakdown: BreakdownView | undefined;
   readonly mods: readonly BreakdownEntry[];
+}
+
+/** A breakdown of the Calcs tab: text lines and tables of upstream. */
+interface BreakdownView {
+  readonly lines: readonly (readonly TextSpan[])[];
+  readonly tables: readonly BreakdownTableView[];
+  /** Radius of an area, in tenths of a metre. `null` without an area. */
+  readonly radius: number | null;
+}
+
+/** A table of a breakdown. */
+interface BreakdownTableView {
+  readonly label: string | null;
+  /** Text under the table. */
+  readonly footer: string | null;
+  readonly columns: readonly string[];
+  /** Cells of each row. An empty cell has no value. */
+  readonly rows: readonly (readonly (readonly TextSpan[])[])[];
 }
 
 /** Calculated stats of the build with the main skill of a `CalcsSkillTarget`. */
@@ -156,6 +175,8 @@ interface SidebarRow {
   readonly note: string | null;
   /** Line under a Full DPS skill row: the part of the skill, or the minion and its skill. */
   readonly skill_part: string | null;
+  /** The skill that has the best effect of a Full DPS row, shown as "from X" under the row. */
+  readonly source: string | null;
   /** Whether the value is bad, for example a negative resistance. */
   readonly negative: boolean;
   /** Stat whose breakdown explains the value. */
@@ -182,6 +203,8 @@ interface SidebarView {
 }
 
 export type {
+  BreakdownTableView,
+  BreakdownView,
   CalcCellView,
   CalcMode,
   CalcRowView,

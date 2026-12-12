@@ -5,6 +5,7 @@ use pob_data_gen::constants::Poe2GameConstants;
 
 use super::super::HandResult;
 use super::ExtraOffenceInput;
+use crate::calc::breakdown::calcs;
 use crate::calc::damage::TYPES;
 use crate::calc::offence::ailments::{
     buildup_more_and_hit_override, can_do_ailment, mod_mult, number_override,
@@ -26,6 +27,17 @@ const POISE_SCALES: [(&str, [bool; 5], DamageScale); 4] = [
     ("Pin", [false; 5], |game| game.pin_damage_scale),
 ];
 
+/// The damage of a pass that builds up a poise ailment (`calcMinMaxPoiseSourceDamage`).
+#[derive(Debug, Clone, Copy, Default)]
+pub(in crate::calc) struct PoiseDamage {
+    /// Minimum, maximum, and average damage of a hit that is not critical.
+    pub hit: (f64, f64, f64),
+    /// Minimum, maximum, and average damage of a critical hit.
+    pub crit: (f64, f64, f64),
+    /// Average damage of a hit.
+    pub average: f64,
+}
+
 fn poise_source_damage(
     inp: &ExtraOffenceInput<'_>,
     pass: &HandResult,
@@ -33,10 +45,10 @@ fn poise_source_damage(
     scales_from: [bool; 5],
     emit_min_max: bool,
     out: &mut CalcOutput,
-) -> f64 {
+) -> PoiseDamage {
     let cfg = &pass.cfg;
     let no_crit = inp.db.flag(&["AilmentsAreNeverFromCrit"], cfg);
-    let (mut hit_avg, mut crit_avg) = (0.0, 0.0);
+    let mut damage = PoiseDamage::default();
     for (idx, kind) in TYPES.iter().enumerate() {
         if !can_do_ailment(inp.db, cfg, pass.hits.can_deal, ailment, idx, scales_from) {
             continue;
@@ -45,7 +57,10 @@ fn poise_source_damage(
         let ailment_hit_min = ov_hit.unwrap_or(pass.hits.stored_hit_min[idx]);
         let ailment_avg =
             ov_hit.unwrap_or(pass.hits.stored_hit_avg[idx] * pass.hits.normal_mult[idx]);
-        hit_avg += ailment_avg * more;
+        let eff_mult = pass.hits.effective_mult(idx);
+        damage.hit.0 += ailment_hit_min * more * eff_mult;
+        damage.hit.1 += ov_hit.unwrap_or(pass.hits.stored_hit_max[idx]) * more * eff_mult;
+        damage.hit.2 += ailment_avg * more;
         if emit_min_max {
             out.set(&format!("{ailment}{kind}Min"), ailment_hit_min * more);
             // Matches upstream `CalcOffence.lua:5087` where `Max` is assigned the average.
@@ -55,15 +70,19 @@ fn poise_source_damage(
             let ov_crit = number_override(inp.db, &format!("{ailment}{kind}CritDamage"), cfg);
             let ailment_crit_avg =
                 ov_crit.unwrap_or(pass.hits.stored_crit_avg[idx] * pass.hits.crit_mult[idx]);
-            crit_avg += ailment_crit_avg * more;
+            let crit = |stored: f64| ov_crit.unwrap_or(stored) * more * eff_mult;
+            damage.crit.0 += crit(pass.hits.stored_crit_min[idx]);
+            damage.crit.1 += crit(pass.hits.stored_crit_max[idx]);
+            damage.crit.2 += ailment_crit_avg * more;
         }
     }
-    if no_crit {
-        hit_avg
+    damage.average = if no_crit {
+        damage.hit.2
     } else {
         let crit = pass.crit_chance / 100.0;
-        hit_avg * (1.0 - crit) + crit_avg * crit
-    }
+        damage.hit.2 * (1.0 - crit) + damage.crit.2 * crit
+    };
+    damage
 }
 
 /// Enemy poise threshold of an ailment from the monster table and enemy modifiers.
@@ -205,14 +224,25 @@ pub(super) fn record_buildups(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput)
             let enemy_poise = enemy_poise_threshold(inp, ailment, table_base);
             let (inc, more) = buildup_modifiers(inp, &buildup_cfg, ailment);
             let scale = scale(&inp.env.game_constants);
+            let buildup = scale / enemy_poise * (1.0 + inc / 100.0) * more * 100.0;
             let avg_buildup =
                 if is_hit && !is_fake_hit(cfg) && !inp.db.flag(&[&format!("Cannot{ailment}")], cfg)
                 {
-                    poise_avg * (scale / enemy_poise * (1.0 + inc / 100.0) * more * 100.0)
+                    poise_avg.average * buildup
                 } else {
                     0.0
                 };
             out.set(&format!("{ailment}BuildupAvg"), avg_buildup);
+            if let Some(b) = out.breakdown() {
+                calcs::offence::ailments::buildup(
+                    b,
+                    inp.env,
+                    ailment,
+                    enemy_poise,
+                    &poise_avg,
+                    buildup,
+                );
+            }
         }
     }
 }

@@ -2,11 +2,24 @@
 
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModType, ModValue};
 
-use super::super::ailments::{dmg_dot_keyword, enemy_dot_eff_mult, mod_mult};
+use pob_core::breakdown::ailment::{DotMitigation, dot_eff_mult};
+use pob_core::breakdown::lua_format::ne;
+
+use super::super::ailments::{dmg_dot_keyword, enemy_dot_eff_mult, enemy_dot_parts, mod_mult};
 use super::super::dot::DotPassInputs;
 use crate::calc::damage::{TYPES, is_elemental};
 use crate::calc::output::CalcOutput;
 use crate::calc::skill::SkillSetup;
+
+/// The damage over time of one type, and its parts for the breakdown.
+struct DotType {
+    total: f64,
+    eff_mult: f64,
+    /// Base damage, increased and more damage, and the `DoT` multiplier.
+    damage: (f64, f64, f64, f64),
+    /// Aura effect modifier of an aura skill.
+    aura: Option<f64>,
+}
 
 fn eval_dot_type(
     idx: usize,
@@ -14,7 +27,7 @@ fn eval_dot_type(
     dot_cfg: &EvalConfig,
     dot_taken_cfg: &EvalConfig,
     inputs: &DotPassInputs<'_>,
-) -> Option<(f64, f64)> {
+) -> Option<DotType> {
     if inputs.db.flag(&[&format!("DealNo{kind}")], inputs.cfg) {
         return None;
     }
@@ -43,16 +56,52 @@ fn eval_dot_type(
             .db
             .sum(ModType::Base, &["DotMultiplier", &mult_key], &type_cfg),
     };
-    let aura = if inputs.setup.types.contains("Aura") {
+    let aura = inputs.setup.types.contains("Aura").then(|| {
         mod_mult(inputs.db, &type_cfg, &["AuraEffect"])
             * mod_mult(inputs.db, inputs.cfg, &["Magnitude"])
-    } else {
-        1.0
-    };
-    Some((
-        base_val * scale * (1.0 + dot_mult / 100.0) * aura * eff_mult,
+    });
+    let inc = inputs.db.sum(ModType::Inc, &dmg_strs, &type_cfg);
+    let more = inputs.db.more(&dmg_strs, &type_cfg);
+    Some(DotType {
+        total: base_val * scale * (1.0 + dot_mult / 100.0) * aura.unwrap_or(1.0) * eff_mult,
         eff_mult,
-    ))
+        damage: (base_val, inc, more, dot_mult),
+        aura,
+    })
+}
+
+/// `breakdown[damageType.."DotEffMult"]` and `breakdown[damageType.."Dot"]`
+/// (`CalcOffence.lua:6455-6483`).
+fn write_breakdowns(
+    inputs: &DotPassInputs<'_>,
+    (idx, kind): (usize, &str),
+    taken_cfg: &EvalConfig,
+    dot: &DotType,
+    out: &mut CalcOutput,
+) {
+    let Some(b) = out.breakdown() else {
+        return;
+    };
+    if inputs.enemy.mitigates && ne(dot.eff_mult, 1.0) {
+        let (resist, taken_inc, taken_more) = enemy_dot_parts(inputs.enemy, taken_cfg, idx);
+        let source = inputs.enemy.resists_of_player[idx]
+            .is_some()
+            .then(|| format!("Your {kind} Resistance"));
+        let mitigation = DotMitigation {
+            physical: idx == 0,
+            resist,
+            taken_inc,
+            taken_more,
+            mult: dot.eff_mult,
+            source: source.as_deref(),
+        };
+        b.set(format!("{kind}DotEffMult"), dot_eff_mult(&mitigation));
+    }
+    let (base, inc, more, mult) = dot.damage;
+    let mut lines = Vec::new();
+    let rest = [1.0, dot.aura.unwrap_or(1.0), dot.eff_mult];
+    pob_core::breakdown::dot(base, (inc, more, mult), rest, dot.total).write(&mut lines);
+    b.set(format!("{kind}Dot"), lines);
 }
 
 /// Skill data that keeps a flag of the skill for its damage over time.
@@ -183,15 +232,15 @@ fn collect_instance(
     let mut total_instance = 0.0;
     let mut deals_dot = false;
     for (idx, kind) in TYPES.iter().enumerate() {
-        let Some((total, eff_mult)) = eval_dot_type(idx, kind, &dot_cfg, &dot_taken_cfg, inputs)
-        else {
+        let Some(dot) = eval_dot_type(idx, kind, &dot_cfg, &dot_taken_cfg, inputs) else {
             continue;
         };
         deals_dot = true;
-        total_instance = (total_instance + total).min(dot_cap);
+        total_instance = (total_instance + dot.total).min(dot_cap);
         if let Some(o) = out.as_deref_mut() {
-            o.set(&format!("{kind}Dot"), total);
-            o.set(&format!("{kind}DotEffMult"), eff_mult);
+            o.set(&format!("{kind}Dot"), dot.total);
+            o.set(&format!("{kind}DotEffMult"), dot.eff_mult);
+            write_breakdowns(inputs, (idx, kind), &dot_taken_cfg, &dot, o);
         }
     }
     (total_instance, deals_dot)

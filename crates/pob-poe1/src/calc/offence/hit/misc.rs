@@ -8,7 +8,7 @@ use super::super::damage::{base_range, double_triple};
 use super::super::skill::MainSkill;
 use super::ailment_rules::{elemental_share, final_share, only_from_crit};
 use super::ruthless::RuthlessBlows;
-use crate::calc::modlib::{modifier, round, skill_data_num};
+use crate::calc::modlib::{modifier, round};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::weapon::DAMAGE_TYPES;
@@ -82,34 +82,6 @@ fn non_attack_misc(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut
     }
 }
 
-/// Stun threshold and stun duration of the enemy.
-fn enemy_stun(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
-    let cc = out.stat("CritChance") / 100.0;
-    let stun_red = -db.sum(ModType::Inc, &["EnemyStunThreshold"], cfg);
-    let thresh_mod = if stun_red > 75.0 {
-        1.0 - (75.0 + (stun_red - 75.0) * 25.0 / (stun_red - 50.0)) / 100.0
-    } else {
-        1.0 - stun_red / 100.0
-    };
-    out.set("EnemyStunThresholdMod", thresh_mod);
-    let base_stun = skill_data_num(db, cfg, "baseStunDuration").unwrap_or(0.35);
-    let inc_dur = db.sum(ModType::Inc, &["EnemyStunDuration"], cfg);
-    let inc_crit = db.sum(ModType::Inc, &["EnemyStunDurationOnCrit"], cfg);
-    let more_dur = db.more(&["EnemyStunDuration"], cfg);
-    let dbl_chance = (db.sum(ModType::Base, &["DoubleEnemyStunDurationChance"], cfg)
-        + env
-            .enemy_db
-            .sum(ModType::Base, &["SelfDoubleStunDurationChance"], cfg))
-    .min(100.0);
-    let inc_recov = env.enemy_db.sum(ModType::Inc, &["StunRecovery"], cfg);
-    let mut stun_dur = base_stun * more_dur / (1.0 + inc_recov / 100.0);
-    stun_dur *= 1.0 + (inc_dur + inc_crit * cc) / 100.0;
-    if dbl_chance != 0.0 {
-        stun_dur *= 1.0 + dbl_chance / 100.0;
-    }
-    out.set("EnemyStunDuration", stun_dur);
-}
-
 pub(in crate::calc::offence) fn calculate(
     env: &Env<'_>,
     skill: &MainSkill<'_>,
@@ -161,7 +133,7 @@ pub(in crate::calc::offence) fn calculate(
             chilling_area(env, db, cfg, out);
         }
     }
-    enemy_stun(env, db, cfg, out);
+    super::stun::enemy_stun(env, db, cfg, out);
     for resource in ["Life", "Mana", "EnergyShield"] {
         let regen = env
             .enemy_db
@@ -182,7 +154,19 @@ fn ailment_source_damage(
     let chance = |stat: &str| out.stat(&format!("{ailment}{stat}"));
     let from_hit = chance("ChanceOnHit") * (1.0 - crit);
     let from_crit = chance("ChanceOnCrit") * crit;
-    let mut total = 0.0;
+    let (hit, crit) = average_source_damage(db, cfg, (ailment, associated), out);
+    hit * from_hit + crit * from_crit > 0.0
+}
+
+/// The average source damage of hits and of critical strikes that inflict `ailment`
+/// (`calcAverageSourceDamage`).
+pub(super) fn average_source_damage(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    (ailment, associated): (&str, &str),
+    out: &Poe1CalcOutput,
+) -> (f64, f64) {
+    let mut damage = (0.0, 0.0);
     for kind in DAMAGE_TYPES {
         if db.flag(&[&format!("DealNo{kind}"), "DealNoDamage"], cfg) {
             continue;
@@ -193,11 +177,11 @@ fn ailment_source_damage(
             db.flag(&[&format!("{kind}Can{ailment}")], cfg)
         };
         if allowed {
-            total += out.stat(&format!("{kind}HitAverage")) * from_hit
-                + out.stat(&format!("{kind}CritAverage")) * from_crit;
+            damage.0 += out.stat(&format!("{kind}HitAverage"));
+            damage.1 += out.stat(&format!("{kind}CritAverage"));
         }
     }
-    total > 0.0
+    damage
 }
 
 fn set_ailment_timing(

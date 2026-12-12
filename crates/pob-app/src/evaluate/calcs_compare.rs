@@ -1,19 +1,15 @@
-//! The rows of the Calcs comparison whose values match but whose modifiers or stat breakdowns
+//! The rows of the Calcs comparison whose values match but whose modifiers or breakdown lines
 //! differ (`calcRowMatchesBetweenBuilds` of upstream `CompareTab.lua`).
 
 use std::collections::{BTreeSet, HashMap};
 
-use pob_core::breakdown::{BreakdownEntry, StatBreakdown};
+use pob_core::breakdown::BreakdownEntry;
 use pob_core::build_xml::BuildDocument;
 
 use super::calcs_tab::Calculation;
 use super::display::{CalcSectionView, CellPart};
-use super::{
-    CalcsSkillTarget, available_workers, evaluate_parallel, stat_breakdown_in_mode, targeted_doc,
-};
+use super::{CalcsSkillTarget, targeted_doc};
 use crate::{AppError, GameBundle};
-
-const MAX_WORKERS: usize = 8;
 
 /// A build of the Calcs comparison and the skill that it shows.
 #[derive(Debug, Clone, Copy)]
@@ -39,16 +35,10 @@ fn first_cells(sections: &[CalcSectionView]) -> HashMap<String, String> {
         .collect()
 }
 
-/// The modifier rows of a part as a sorted list, to compare them as a multiset (`ModRowKey` and
-/// the value).
-fn mod_rows(part: &CellPart<'_>) -> Vec<(String, String, String, u64)> {
-    let entries = part.mods.map_or(&[][..], |mods| mods.entries.as_slice());
-    let mut rows: Vec<_> = entries.iter().map(entry_key).collect();
-    rows.sort();
-    rows
-}
+/// The source, name, type, and value of a modifier row.
+type ModRowKey = (String, String, String, u64);
 
-fn entry_key(entry: &BreakdownEntry) -> (String, String, String, u64) {
+fn entry_key(entry: &BreakdownEntry) -> ModRowKey {
     (
         entry.source.clone(),
         entry.mod_name.clone(),
@@ -57,16 +47,21 @@ fn entry_key(entry: &BreakdownEntry) -> (String, String, String, u64) {
     )
 }
 
-/// A stat breakdown with its modifiers in a stable order.
-fn sorted(breakdown: Option<StatBreakdown>) -> Option<StatBreakdown> {
-    breakdown.map(|mut breakdown| {
-        breakdown.entries.sort_by_key(entry_key);
-        breakdown
-    })
+/// What upstream compares of a part: its modifier rows as a multiset (`ModRowKey` and the value),
+/// and its breakdown lines in order (`GetBreakdownLines`).
+fn part_key(part: &CellPart<'_>) -> (Vec<ModRowKey>, Vec<String>) {
+    let entries = part.mods.map_or(&[][..], |mods| mods.entries.as_slice());
+    let mut rows: Vec<_> = entries.iter().map(entry_key).collect();
+    rows.sort();
+    let lines = part
+        .breakdown
+        .as_deref()
+        .map_or_else(Vec::new, |breakdown| breakdown.lines.clone());
+    (rows, lines)
 }
 
 /// The IDs of the first cells of the rows that show the same value for both builds but whose
-/// modifiers or stat breakdowns differ. Other rows differ in their values already.
+/// modifiers or breakdown lines differ. Other rows differ in their values already.
 ///
 /// # Errors
 ///
@@ -85,60 +80,21 @@ pub fn calcs_breakdown_differences(
         other.sections(compared.target),
     );
     let display = &bundle.display;
-    let own_cells = first_cells(&own.view(display));
     let other_cells = first_cells(&other.view(display));
-    let mut differing = BTreeSet::new();
-    let mut with_stats: Vec<(String, Vec<&'static str>)> = Vec::new();
-    for (id, text) in &own_cells {
-        if other_cells.get(id) != Some(text) {
-            continue;
-        }
-        let (Some(mine), Some(theirs)) = (
-            own.cell_breakdown(display, id),
-            other.cell_breakdown(display, id),
-        ) else {
-            continue;
-        };
-        let same_mods = mine.parts.len() == theirs.parts.len()
-            && mine
-                .parts
-                .iter()
-                .zip(&theirs.parts)
-                .all(|(a, b)| mod_rows(a) == mod_rows(b));
-        if !same_mods {
-            differing.insert(id.clone());
-            continue;
-        }
-        let stats: Vec<_> = mine.parts.iter().filter_map(|part| part.stat).collect();
-        if !stats.is_empty() {
-            with_stats.push((id.clone(), stats));
-        }
-    }
-    let stats: Vec<&'static str> = with_stats
-        .iter()
-        .flat_map(|(_, stats)| stats.iter().copied())
-        .collect::<BTreeSet<_>>()
+    let differing = first_cells(&own.view(display))
         .into_iter()
+        .filter(|(id, text)| other_cells.get(id) == Some(text))
+        .filter(|(id, _)| {
+            let (Some(mine), Some(theirs)) = (
+                own.cell_breakdown(display, id),
+                other.cell_breakdown(display, id),
+            ) else {
+                return false;
+            };
+            let keys = |parts: &[CellPart<'_>]| parts.iter().map(part_key).collect::<Vec<_>>();
+            keys(&mine.parts) != keys(&theirs.parts)
+        })
+        .map(|(id, _)| id)
         .collect();
-    let breakdowns: HashMap<&str, bool> = evaluate_parallel(
-        &stats,
-        available_workers(MAX_WORKERS),
-        || (),
-        |(), stat| {
-            let mine = stat_breakdown_in_mode(&own_doc, bundle, primary.target.mode, stat);
-            let theirs = stat_breakdown_in_mode(&other_doc, bundle, compared.target.mode, stat);
-            Some((*stat, sorted(mine.ok()?) == sorted(theirs.ok()?)))
-        },
-    )
-    .into_iter()
-    .collect();
-    for (id, stats) in with_stats {
-        if stats
-            .iter()
-            .any(|stat| breakdowns.get(stat) == Some(&false))
-        {
-            differing.insert(id);
-        }
-    }
     Ok(differing)
 }

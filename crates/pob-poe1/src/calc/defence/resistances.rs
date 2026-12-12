@@ -3,7 +3,7 @@
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModType, Tabulated};
 
 use super::{cfg, flag};
-use crate::calc::breakdown::DefenceStage;
+use crate::calc::breakdown::{DefenceStage, calcs};
 use crate::calc::modlib::modifier;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -182,6 +182,10 @@ fn totem_resist(env: &Env<'_>, element: &str, out: &mut Poe1CalcOutput) {
         })
         .trunc();
     let final_resist = total.min(max).max(RESIST_FLOOR);
+    if let Some(b) = out.breakdown() {
+        let name = format!("Totem{element}Resist");
+        calcs::defence::pools::resist(b, &name, (RESIST_FLOOR, max, total));
+    }
     out.set(&format!("Totem{element}Resist"), final_resist);
     out.set(&format!("Totem{element}ResistTotal"), total);
     out.set(
@@ -233,6 +237,10 @@ pub(super) fn resistances(
             })
             .trunc();
         let resist_final = total.min(max).max(RESIST_FLOOR);
+        if let Some(b) = out.breakdown() {
+            let name = format!("{element}Resist");
+            calcs::defence::pools::resist(b, &name, (RESIST_FLOOR, max, total));
+        }
         out.set(&format!("{element}Resist"), resist_final);
         resist_over_time(env, element, total, max, out);
         totem_resist(env, element, out);

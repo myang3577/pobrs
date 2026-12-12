@@ -3,6 +3,7 @@
 
 use pob_core::mod_db::{EvalConfig, KeywordFlags, Mod, ModDB, ModStore, ModType};
 
+use super::super::breakdown::calcs::offence::crit::{CritSteps, Luck};
 use super::super::modlib::{round, skill_data_num};
 use super::super::setup::Env;
 use super::skill::{MainSkill, main_hand};
@@ -20,6 +21,13 @@ pub(super) struct Crit {
     pub(super) multiplier: f64,
     /// `1 + conditionalBifurcateChance` when `BifurcateCrit` is active (`CalcOffence.lua:3283`).
     pub(super) bifurcates: Option<f64>,
+    /// Steps of the chance, for its breakdown.
+    pub(super) steps: CritSteps,
+    /// Extra damage of the player and the enemy, the increase of the enemy, and the extra damage,
+    /// against an enemy that changes it.
+    pub(super) enemy_extra: Option<(f64, f64, f64)>,
+    /// Chance before bifurcation and share of uses that roll, when critical strikes bifurcate.
+    pub(super) bifurcate_rolls: Option<(f64, f64)>,
 }
 
 /// Lightning Tendrils of Eccentricity averages normal pulses with guaranteed critical pulses.
@@ -79,10 +87,7 @@ fn crit_rolls(
     (effective, unexciting): (bool, bool),
     pre_effective: f64,
 ) -> (f64, f64, f64) {
-    let mut rolls = u32::from(effective && db.flag(&["CritChanceLucky"], cfg));
-    if db.flag(&["ExtremeLuck"], cfg) {
-        rolls *= 2;
-    }
+    let rolls = lucky_rolls(db, cfg, effective);
     let mut chance: f64 = pre_effective;
     if rolls != 0 {
         let p = chance / 100.0;
@@ -110,6 +115,27 @@ fn crit_rolls(
         }
     }
     (pre_bifurcate, chance, use_chance)
+}
+
+/// Extra rolls of a lucky critical strike chance.
+fn lucky_rolls(db: &dyn ModStore, cfg: &EvalConfig, effective: bool) -> u32 {
+    let rolls = u32::from(effective && db.flag(&["CritChanceLucky"], cfg));
+    if db.flag(&["ExtremeLuck"], cfg) {
+        rolls * 2
+    } else {
+        rolls
+    }
+}
+
+/// The weapon that gives the base chance, as the breakdown names it.
+fn base_source(db: &dyn ModStore, cfg: &EvalConfig) -> &'static str {
+    if db.flag(&["BaseCritFromMainHand"], cfg) {
+        " from main weapon"
+    } else if db.flag(&["AttackCritIsEqualToParentMainHand"], cfg) {
+        " from parent main weapon"
+    } else {
+        ""
+    }
 }
 
 /// Base critical strike chance in percent, before modifiers.
@@ -170,12 +196,17 @@ fn self_crit_mods(enemy_db: &dyn ModStore) -> (f64, f64, f64) {
 /// Critical strike chance in percent: `(base + added) * (1 + inc / 100) * more`, rounded to two
 /// places and capped. A positive total chance never drops below zero.
 fn scaled_chance(base: f64, added: f64, inc: f64, more: f64, cap: f64) -> f64 {
-    let chance = (round((base + added) * (1.0 + inc / 100.0) * more * 100.0) / 100.0).min(cap);
+    let chance = uncapped_chance(base, added, inc, more).min(cap);
     if base + added > 0.0 {
         chance.max(0.0)
     } else {
         chance
     }
+}
+
+/// Critical strike chance in percent before the cap.
+fn uncapped_chance(base: f64, added: f64, inc: f64, more: f64) -> f64 {
+    round((base + added) * (1.0 + inc / 100.0) * more * 100.0) / 100.0
 }
 
 /// Share of critical strikes that bifurcate (`conditionalBifurcateChance`): the chance that both
@@ -192,20 +223,36 @@ fn bifurcate_share(pre_bifurcate: f64, use_chance: f64, effective_chance: f64) -
 /// `CritMultiplier` or its override, then the enemy `SelfCritMultiplier` (`BASE` added, `INC`
 /// applied) rounded to two places. Without `enemy_db`, the enemy has no effect.
 fn extra_damage(db: &dyn ModStore, enemy_db: Option<&dyn ModStore>, cfg: &EvalConfig) -> f64 {
-    let extra = db
-        .override_val(&["CritMultiplier"], cfg)
+    let extra = base_extra(db, cfg);
+    enemy_extra(db, enemy_db, cfg, extra).map_or(extra, |(_, _, extra)| extra)
+}
+
+/// Extra damage of a critical strike as a fraction, before the enemy: the `BASE` sum of
+/// `CritMultiplier` or its override.
+fn base_extra(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+    db.override_val(&["CritMultiplier"], cfg)
         .and_then(|v| v.as_number())
         .map_or_else(
             || db.sum(ModType::Base, &["CritMultiplier"], cfg) / 100.0,
             |multi_override| (multi_override - 100.0) / 100.0,
-        );
-    let Some(enemy_db) = enemy_db else {
-        return extra;
-    };
+        )
+}
+
+/// Added extra damage of the player and the enemy in percent, the increase of the enemy, and the
+/// extra damage, when the enemy changes it.
+fn enemy_extra(
+    db: &dyn ModStore,
+    enemy_db: Option<&dyn ModStore>,
+    cfg: &EvalConfig,
+    extra: f64,
+) -> Option<(f64, f64, f64)> {
+    let enemy_db = enemy_db?;
     let enemy_cfg = EvalConfig::default();
-    let enemy_base = enemy_db.sum(ModType::Base, &["SelfCritMultiplier"], &enemy_cfg) / 100.0;
+    let enemy_added = enemy_db.sum(ModType::Base, &["SelfCritMultiplier"], &enemy_cfg);
     let enemy_inc = 1.0 + enemy_db.sum(ModType::Inc, &["SelfCritMultiplier"], &enemy_cfg) / 100.0;
-    round((extra + enemy_base) * enemy_inc * 100.0) / 100.0
+    let added = enemy_added + db.sum(ModType::Base, &["CritMultiplier"], cfg);
+    let total = round((extra + enemy_added / 100.0) * enemy_inc * 100.0) / 100.0;
+    Some((added, enemy_inc, total))
 }
 
 /// Damage multiplier of a critical strike, and the part of it from a second roll.
@@ -224,12 +271,81 @@ fn damage_multiplier(
     (1.0 + extra.max(0.0), bifurcates)
 }
 
+/// Base chance, added chance, increase, and more multiplier of the critical strike chance. An
+/// override replaces the base chance and ignores every other modifier.
+fn chance_parts(
+    db: &dyn ModStore,
+    (skill, env): (&MainSkill<'_>, &Env<'_>),
+    cfg: &EvalConfig,
+    chance_override: Option<f64>,
+    enemy_db: Option<&dyn ModStore>,
+) -> (f64, f64, f64, f64) {
+    if let Some(fixed) = chance_override {
+        return (fixed, 0.0, 0.0, 1.0);
+    }
+    let (self_base, self_inc, self_more) = enemy_db.map_or((0.0, 0.0, 1.0), self_crit_mods);
+    (
+        base_chance(db, skill, env, cfg),
+        db.sum(ModType::Base, &["CritChance"], cfg) + self_base,
+        db.sum(ModType::Inc, &["CritChance"], cfg) + self_inc,
+        db.more(&["CritChance"], cfg) * self_more,
+    )
+}
+
+/// The cap of the critical strike chance.
+fn chance_cap(db: &dyn ModStore) -> f64 {
+    let cap = ["CritChanceCap"];
+    let global = EvalConfig::default();
+    db.override_val(&cap, &global)
+        .and_then(|value| value.as_number())
+        .unwrap_or_else(|| db.sum(ModType::Base, &cap, &global))
+        .max(0.0)
+}
+
+/// The steps of a chance from its modifiers, for its breakdown.
+fn scaled_steps(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    ((base, added, inc, more), source): ((f64, f64, f64, f64), &'static str),
+    (final_repeat, repeats): (Option<f64>, f64),
+    (chance, (pre_bifurcate, effective, _)): (f64, (f64, f64, f64)),
+    (steps, unexciting): (&CritSteps, bool),
+) -> CritSteps {
+    let effective_dps = steps.effective;
+    CritSteps {
+        final_repeat: final_repeat
+            .filter(|chance| *chance < 100.0)
+            .map(|_| repeats),
+        scaled: final_repeat.is_none(),
+        base,
+        added,
+        inc,
+        more,
+        source,
+        pre_cap: uncapped_chance(base, added, inc, more),
+        pre_effective: chance,
+        luck: match lucky_rolls(db, cfg, effective_dps) {
+            0 => None,
+            _ if unexciting => Some(Luck::Unexciting),
+            rolls => Some(Luck::Lucky(rolls)),
+        },
+        pre_bifurcate,
+        bifurcate: effective_dps && db.flag(&["BifurcateCrit"], cfg),
+        every: ["Every3UseCrit", "Every5UseCrit", "Every6UseCrit"]
+            .map(|flag| effective_dps && db.flag(&[flag], cfg)),
+        pre_hit_check: effective,
+        ..steps.clone()
+    }
+}
+
+/// Critical strike chance and multiplier of one pass. With `detailed`, the result has the steps
+/// that the breakdowns show.
 pub(super) fn crit(
     db: &dyn ModStore,
     skill: &MainSkill<'_>,
     env: &Env<'_>,
     cfg: &EvalConfig,
-    (accuracy_chance, repeats): (f64, f64),
+    (accuracy_chance, repeats, detailed): (f64, f64, bool),
 ) -> Option<Crit> {
     if db.flag(&["NeverCrit"], cfg) {
         return None;
@@ -251,38 +367,33 @@ pub(super) fn crit(
             .and_then(|v| v.as_number())
     };
     let always_crit = chance_override == Some(100.0);
+    let unexciting = env.db.flag(&["Unexciting"], &EvalConfig::default());
+    let mut steps = CritSteps {
+        effective: effective_dps,
+        accuracy_chance,
+        ..CritSteps::default()
+    };
     let (pre_bifurcate, effective, use_chance, chance) = if always_crit {
         (100.0, 100.0, 1.0, 100.0)
     } else {
-        // An override replaces the base chance and ignores every other modifier.
-        let (base, added, inc, more) = if let Some(fixed) = chance_override {
-            (fixed, 0.0, 0.0, 1.0)
-        } else {
-            let (self_base, self_inc, self_more) = enemy_db.map_or((0.0, 0.0, 1.0), self_crit_mods);
-            (
-                base_chance(db, skill, env, cfg),
-                db.sum(ModType::Base, &["CritChance"], cfg) + self_base,
-                db.sum(ModType::Inc, &["CritChance"], cfg) + self_inc,
-                db.more(&["CritChance"], cfg) * self_more,
-            )
-        };
-        let cap = ["CritChanceCap"];
-        let global = EvalConfig::default();
-        let cap = db
-            .override_val(&cap, &global)
-            .and_then(|value| value.as_number())
-            .unwrap_or_else(|| db.sum(ModType::Base, &cap, &global))
-            .max(0.0);
-        let chance = final_repeat.unwrap_or_else(|| scaled_chance(base, added, inc, more, cap));
-        let (pre_bifurcate, effective, use_chance) = crit_rolls(
-            db,
-            cfg,
-            (
-                effective_dps,
-                env.db.flag(&["Unexciting"], &EvalConfig::default()),
-            ),
-            chance,
-        );
+        let parts = chance_parts(db, (skill, env), cfg, chance_override, enemy_db);
+        let (base, added, inc, more) = parts;
+        let chance =
+            final_repeat.unwrap_or_else(|| scaled_chance(base, added, inc, more, chance_cap(db)));
+        let rolls = crit_rolls(db, cfg, (effective_dps, unexciting), chance);
+        let (pre_bifurcate, effective, use_chance) = rolls;
+        if detailed {
+            let source = chance_override.map_or_else(|| base_source(db, cfg), |_| "");
+            let repeat = (final_repeat, repeats);
+            steps = scaled_steps(
+                db,
+                cfg,
+                (parts, source),
+                repeat,
+                (chance, rolls),
+                (&steps, unexciting),
+            );
+        }
         (pre_bifurcate, effective, use_chance, chance)
     };
     // Upstream `CalcOffence.lua:3126-3129` skips `AccuracyHitChance` when `critOverride == 100`.
@@ -293,15 +404,23 @@ pub(super) fn crit(
     } else {
         effective
     };
+    steps.chance = effective_chance;
     let bifurcates = effective_dps && db.flag(&["BifurcateCrit"], cfg) && !always_crit;
     let share = bifurcates.then(|| bifurcate_share(pre_bifurcate, use_chance, effective_chance));
     let (crit_mult, bifurcates) = damage_multiplier(db, enemy_db, cfg, share);
+    let no_multiplier = db.flag(&["NoCritMultiplier"], cfg);
+    let enemy_extra = (detailed && !no_multiplier)
+        .then(|| enemy_extra(db, enemy_db, cfg, base_extra(db, cfg)))
+        .flatten();
     Some(Crit {
         pre_effective: chance,
         pre_bifurcate,
         chance: effective_chance,
         multiplier: crit_mult,
         bifurcates,
+        steps,
+        enemy_extra,
+        bifurcate_rolls: (!no_multiplier && share.is_some()).then_some((pre_bifurcate, use_chance)),
     })
 }
 

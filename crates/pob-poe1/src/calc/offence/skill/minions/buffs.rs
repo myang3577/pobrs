@@ -1,7 +1,7 @@
 //! Modifiers and buffs that the player gives to its minions (`addMinionModifiers` in
 //! `CalcPerform.lua:1270-1276`, and the buffs of `CalcPerform.lua:2429-2588` and `3523-3535`).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 
@@ -23,6 +23,24 @@ pub(super) fn minion_modifiers(
     let mut view = ModDB::with_parent(summon_db);
     view.state.actors.insert("enemy".to_owned(), &env.enemy_db);
     listed_mods(&view, cfg, Some(minion_id))
+}
+
+/// Copies of the `EnemyModifier` modifiers of the player, which a hostile minion gets
+/// (`CalcPerform.lua:2019-2027`).
+pub(super) fn enemy_modifiers(env: &Env<'_>) -> Vec<Mod> {
+    let cfg = EvalConfig::default();
+    env.db
+        .tabulate(Some(ModType::List), &["EnemyModifier"], &cfg)
+        .into_iter()
+        .filter_map(|entry| {
+            let (mut m, _, _) = decode_aura_entry(&entry.value)?;
+            m.source = m
+                .source
+                .filter(|source| !source.is_empty())
+                .or(entry.source_mod.source);
+            Some(m)
+        })
+        .collect()
 }
 
 /// Modifiers of the `MinionModifier` lists in `db` for the minion `minion_id`, or for every minion.
@@ -75,12 +93,12 @@ fn effect_on_self(db: &ModDB<'_>, names: &[&str], cfg: &EvalConfig) -> (f64, f64
 }
 
 /// Gives the buffs and the auras of the skills of `player`, and the buffs `own`, to the minion
-/// with the modifiers `db`. Returns the names of the buffs (`env.minionBuffs`).
+/// with the modifiers `db`. Returns the buffs with their modifiers (`env.minionBuffs`).
 pub(super) fn apply_buffs(
     player: &Env<'_>,
     own: &[MinionBuff],
     db: &mut ModDB<'_>,
-) -> BTreeSet<String> {
+) -> BTreeMap<String, Vec<Mod>> {
     let mut merged: BTreeMap<String, Vec<Mod>> = BTreeMap::new();
     for buff in player.minion_buffs.iter().chain(own) {
         let mut m = buff.m.clone();
@@ -105,7 +123,7 @@ pub(super) fn apply_buffs(
         db.add_list(mods);
     }
     db.add_list(&player.spectre_mods);
-    merged.into_keys().collect()
+    merged
 }
 
 /// Gives the auras of the modifiers of `player`, of its party members, and of its Guardian to the

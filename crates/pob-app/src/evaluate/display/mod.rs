@@ -1,6 +1,7 @@
 //! What the sidebar and the Calcs tab show of a calculation, by the display lists of upstream.
 
 mod actor;
+mod breakdown_view;
 mod breakdowns;
 mod calcs;
 #[cfg(test)]
@@ -22,6 +23,7 @@ use pob_core::mod_db::{ModQuery, ModQueryResult};
 use super::UnifiedCalcOutput;
 use actor::Actor;
 
+pub use breakdown_view::{BreakdownTableView, BreakdownView};
 pub use calcs::{CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView, TextSpan};
 pub(super) use calcs::{CalcSections, CellBreakdown, CellPart};
 pub(crate) use comparison::stat_deltas;
@@ -36,7 +38,6 @@ pub(super) fn calc_sections<'a>(
     let player = Actor::player(output);
     let minion = Actor::minion(output);
     CalcSections {
-        game: output.game,
         actor: minion.filter(|_| show_minion).unwrap_or(player),
         player,
         has_minion: minion.is_some(),

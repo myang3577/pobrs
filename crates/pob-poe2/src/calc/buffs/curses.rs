@@ -96,6 +96,10 @@ impl CurseSource<'_> {
         let is_mark = types.contains("Mark");
         let is_aura = types.contains("Aura");
         let mut curses: Vec<Curse> = Vec::new();
+        // Only marks apply outside the effective mode (`CalcPerform.lua:2558`).
+        if !is_mark && !env.mode.effective() {
+            return curses;
+        }
         if is_aura && env.db.flag(&["SelfAurasOnlyAffectYou"], cfg) {
             return curses;
         }
@@ -176,8 +180,11 @@ pub(super) fn commit(env: &mut Env, curses: Vec<Curse>) {
     let marks = select(marks, mark_limit);
     let count = u32::try_from(curses.len()).map_or(f64::MAX, f64::from);
     env.db.state.set_multiplier("CurseOnEnemy", count);
-    let names = curses.iter().chain(&marks).map(|curse| curse.name.clone());
-    env.effect_names.curses = names.collect();
+    let names = curses
+        .iter()
+        .chain(&marks)
+        .map(|curse| (curse.name.clone(), curse.mods.clone()));
+    env.effects.curses = names.collect();
     if curses.is_empty() && marks.is_empty() {
         return;
     }

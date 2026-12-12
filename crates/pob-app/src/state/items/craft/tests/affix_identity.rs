@@ -3,9 +3,9 @@
 use pob_core::Game;
 use serde_json::{Value, json};
 
-use super::affix::{apply_id, load_affix_data};
+use super::affix::{apply_id, load_affix_data, poe1_affixes, poe1_bases};
 use super::{TestResult, apply, craft_build, raw};
-use crate::AppState;
+use crate::{AppState, ApplyAffixRequest};
 
 fn flask_base(game: Game, name: &str, item_type: &str, req_level: u32) -> Value {
     let (flask, charm) = match game {
@@ -80,7 +80,9 @@ fn affixes_name_a_magic_flask_and_set_its_level_requirement() -> TestResult {
             "Rarity: MAGIC",
             "Ample Divine Life Flask",
             "LevelReq: 60",
-            "Crafted: true"
+            "Crafted: true",
+            "Prefix: Ample",
+            "Suffix: None"
         ]
     );
     // 80% of level 85 is 68.
@@ -91,7 +93,9 @@ fn affixes_name_a_magic_flask_and_set_its_level_requirement() -> TestResult {
             "Rarity: MAGIC",
             "Ample Divine Life Flask of the Rainbow",
             "LevelReq: 68",
-            "Crafted: true"
+            "Crafted: true",
+            "Prefix: Ample",
+            "Suffix: Rainbow"
         ]
     );
     apply(&mut state, |patch| patch.remove_mod_index = Some(0))?;
@@ -101,7 +105,9 @@ fn affixes_name_a_magic_flask_and_set_its_level_requirement() -> TestResult {
             "Rarity: MAGIC",
             "Divine Life Flask of the Rainbow",
             "LevelReq: 68",
-            "Crafted: true"
+            "Crafted: true",
+            "Prefix: None",
+            "Suffix: Rainbow"
         ]
     );
     Ok(())
@@ -134,7 +140,13 @@ fn a_crafted_rare_poe2_item_gets_the_level_requirement_but_keeps_its_name() -> T
             "Grim Bane",
             "Ruby Charm",
             "LevelReq: 36",
-            "Crafted: true"
+            "Crafted: true",
+            "Prefix: None",
+            "Prefix: None",
+            "Prefix: None",
+            "Suffix: Constant",
+            "Suffix: None",
+            "Suffix: None"
         ]
     );
     Ok(())
@@ -152,5 +164,39 @@ fn an_affix_change_keeps_the_level_requirement_and_the_name_of_an_imported_item(
     assert_eq!(header(&raw(&state)?.text), imported);
     apply_id(&mut state, "Rainbow")?;
     assert_eq!(header(&raw(&state)?.text), imported);
+    Ok(())
+}
+
+#[test]
+fn a_promoted_item_saves_its_affix_slots_as_upstream_does() -> TestResult {
+    // Upstream `BuildRaw` saves each slot of the craft table; a bench craft stays a crafted line.
+    let mut state = craft_build(Game::Poe1, "Rarity: NORMAL\nDiamond Ring\nImplicits: 0")?;
+    load_affix_data(&mut state, Game::Poe1, poe1_bases(), poe1_affixes())?;
+    state.apply_item_affix(
+        1,
+        &ApplyAffixRequest {
+            affix_id: "Strength2".to_owned(),
+            tag: Some("fractured".to_owned()),
+        },
+    )?;
+    apply_id(&mut state, "master_1")?;
+    let text = &raw(&state)?.text;
+    assert_eq!(
+        header(text),
+        [
+            "Rarity: RARE",
+            "Crafted Diamond Ring",
+            "Diamond Ring",
+            "LevelReq: 40",
+            "Crafted: true",
+            "Prefix: None",
+            "Prefix: None",
+            "Prefix: None",
+            "Suffix: {fractured}Strength2",
+            "Suffix: None",
+            "Suffix: None"
+        ]
+    );
+    assert!(text.contains("{crafted}+(45-55) to maximum Life"), "{text}");
     Ok(())
 }

@@ -194,12 +194,20 @@ fn add_skill(
     let counted_once = minion.is_some() && counts_once(env, skill);
     let count = if counted_once { 1.0 } else { count };
     // The minion skill replaces the part name. When the minion deals damage, the player row
-    // shows `infoMessage2` instead (`Calcs.lua:218,262`, `CalcPerform.lua:1325`).
+    // shows `infoMessage2` before it (`Calcs.lua:218,262`, `CalcPerform.lua:1325`): "Skill
+    // Damage" replaces the message of the trigger.
     let part_name = minion
         .as_ref()
         .map_or(skill.part_name(), |m| Some(&m.skill_name));
+    let info_message = if counted_once {
+        Some("Skill Damage")
+    } else {
+        scratch
+            .assumes_self_cast
+            .then_some("DPS reported assuming Self-Cast")
+    };
     let player_part = match &minion {
-        Some(m) if m.deals_damage => counted_once.then_some("Skill Damage"),
+        Some(m) if m.deals_damage => info_message.or(part_name),
         _ => part_name,
     };
     let row_index = sums.rows.len();

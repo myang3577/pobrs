@@ -58,8 +58,14 @@ const GROUP: SkillGroupView = {
   ],
 };
 
+/** The text of each line, `---` for a separator, and the corruption mark after the text. */
 function texts(group: SkillGroupView, states: GroupGemStates): readonly string[] {
-  return groupTooltipLines(group, states).map((line) => line.text);
+  return groupTooltipLines(group, states).map((line) => {
+    if (line.kind === "separator") {
+      return "---";
+    }
+    return [line.text, line.corruption].filter(Boolean).join(" ");
+  });
 }
 
 describe("socket group tooltip", () => {
@@ -80,6 +86,7 @@ describe("socket group tooltip", () => {
       "Active Skill #1:",
       "Fireball 20+1/20",
       "Added Fire Damage 20/0+3",
+      "---",
       "Inactive Gems:",
       "Melee Physical Damage Support 20/0 (Cannot apply to any of the active skills)",
     ]);
@@ -107,6 +114,7 @@ describe("socket group tooltip", () => {
       "Burning Damage 20/0",
       "Elemental Focus 1/0",
       "Added Fire Damage 20/0",
+      "---",
       "Inactive Gems:",
       "Melee Physical Damage Support 20/0 (Cannot apply to any of the active skills)",
     ]);
@@ -127,6 +135,7 @@ describe("socket group tooltip", () => {
     expect(texts(group, states)).toStrictEqual([
       "Active Skill #1:",
       "Summon Stone Golem 20/0",
+      "---",
       "Active Skill #1's Main Minion Skill:",
       "Default Attack 1/0",
     ]);
@@ -145,6 +154,7 @@ describe("socket group tooltip", () => {
       "Active Skill #1:",
       "Fireball 20/0",
       "Added Fire Damage 20/0",
+      "---",
       "Active Skill #2:",
       "Cleave 20/0",
       "Melee Physical Damage 20/0",
@@ -157,6 +167,7 @@ describe("socket group tooltip", () => {
     expect(texts(group, { active_skills: [], gems })).toStrictEqual([
       "Note: this group is disabled because it is socketed in the inactive weapon set.",
       "Source: Crown of Eyes",
+      "---",
       "Inactive Gems:",
       "Fireball 20/20",
       "Melee Physical Damage Support 20/0",
@@ -171,6 +182,32 @@ describe("socket group tooltip", () => {
       "Fireball 20/20 (Disabled)",
       "Melee Physical Damage Support 20/0 (Superseded)",
       "Added Fire Damage Support 20/0",
+    ]);
+  });
+
+  it("marks the corruption of a PoE 2 gem after the line of its effect", () => {
+    const gems = [
+      { ...plainGem("Fireball"), corruption: "level_up" as const },
+      { ...plainGem("Added Fire Damage Support"), corruption: "corrupted" as const },
+      { ...plainGem("Cleave"), corruption: "none" as const },
+    ];
+    const states: GroupGemStates = {
+      active_skills: [
+        {
+          effects: [effect("Fireball", 0, { level: 21 }), effect("Added Fire Damage", 1)],
+          minion: null,
+        },
+        { effects: [effect("Cleave", 2)], minion: null },
+      ],
+      gems: gems.map(() => state(20, 0, null)),
+    };
+    expect(texts({ ...GROUP, gems }, states)).toStrictEqual([
+      "Active Skill #1:",
+      "Fireball 20+1/0 C+1",
+      "Added Fire Damage 20/0 C",
+      "---",
+      "Active Skill #2:",
+      "Cleave 20/0",
     ]);
   });
 });

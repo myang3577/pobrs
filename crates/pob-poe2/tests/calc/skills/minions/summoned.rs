@@ -213,3 +213,37 @@ fn spectres_and_beasts_reserve_the_spirit_of_their_monster() -> Result<(), Strin
     assert_eq!(beast.group_spirit_reservations[0].percent, 30.0);
     Ok(())
 }
+
+#[test]
+fn absolution_can_count_its_hits_once() -> Result<(), String> {
+    // A spell that hits and summons a minion, as Absolution does.
+    let mut data = minion_data();
+    let mut absolution = fire_spell("Absolution", 10.0, 10.0);
+    absolution["skill_types"] = json!(["Spell", "Damage", "Fire", "Minion"]);
+    absolution["minion_list"] = json!(["Weak"]);
+    data["skills"]
+        .as_array_mut()
+        .ok_or("no skills")?
+        .push(absolution);
+    let group = r#"<Skill mainActiveSkill="1" enabled="true" includeInFullDPS="true">
+        <Gem nameSpec="Absolution" skillId="Absolution" level="1" enabled="true" count="2"/></Skill>"#;
+    let rows = |config: &str| {
+        let out = eval_build_with_data(&data, "", group, config)?;
+        let rows: Vec<(String, f64, Option<String>)> = out
+            .full_dps_parts
+            .iter()
+            .filter(|part| part.name == "Absolution")
+            .map(|part| (part.name.clone(), part.count, part.skill_part.clone()))
+            .collect();
+        Ok::<_, String>(rows)
+    };
+    let row = |count: f64, part: &str| ("Absolution".to_owned(), count, Some(part.to_owned()));
+    // Upstream: `minionContributed and infoMessage2 or skillPartName` (`Calcs.lua:391`).
+    assert_eq!(rows("")?, [row(2.0, "Weak: Bite"), row(2.0, "Bite")]);
+    let once = r#"<Input name="absolutionSkillDamageCountedOnce" boolean="true"/>"#;
+    assert_eq!(
+        rows(once)?,
+        [row(2.0, "Weak: Bite"), row(1.0, "Skill Damage")]
+    );
+    Ok(())
+}

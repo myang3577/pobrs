@@ -44,7 +44,12 @@ function InspectedCalcs({
   return (
     <>
       {build !== undefined && (
-        <EffectLists strings={build.strings} options={options} hasMinion={hasMinion} />
+        <EffectLists
+          strings={build.strings}
+          options={options}
+          hasMinion={hasMinion}
+          selection={cells}
+        />
       )}
       <CalcSections sections={sections} selection={cells} />
       {build !== undefined && build.full_dps_skills.length > NO_ROWS && (
