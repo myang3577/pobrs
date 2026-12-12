@@ -261,13 +261,14 @@ fn collect_skill(
         collector.wither_effect = collector.wither_effect.max(wither);
     }
     let flames = purple_flames::buff(effect, &setup.types, &skill_db, &cfg);
+    let level = skill::gem_level(effect, main.gem, bonus + setup.support_level_bonus);
+    let level_def = skill::level_def(effect, level);
     if let Some(exports) = &mut collector.exports {
-        let level = skill::gem_level(effect, main.gem, bonus + setup.support_level_bonus);
         let skill = ExportedSkill {
             skill_db: &skill_db,
             cfg: &cfg,
             setup: &setup,
-            level_def: skill::level_def(effect, level),
+            level_def,
         };
         exports.add_skill(env, &skill, &setup.global_mods, flames.as_ref());
     }
@@ -292,7 +293,20 @@ fn collect_skill(
         data,
     };
     collector.curses.extend(source.curses(&setup.global_mods));
-    for gm in std::mem::take(&mut setup.global_mods) {
+    for mut gm in std::mem::take(&mut setup.global_mods) {
+        if gm.effect_type == "Warcry" {
+            let (db, cfg, setup) = (&skill_db, &cfg, &setup);
+            gm = warcry::scaled(
+                env,
+                &warcry::WarcrySkill {
+                    db,
+                    cfg,
+                    setup,
+                    level_def,
+                },
+                gm,
+            );
+        }
         config::record_exposure_effect(&setup.mods, &gm.modifier, &mut collector.exposure_effect);
         collector
             .minion_buffs
