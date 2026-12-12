@@ -3,6 +3,7 @@
 
 mod area;
 mod duration;
+mod fist_of_war;
 pub(super) mod totems;
 pub(super) mod traps;
 pub(super) mod trauma;
