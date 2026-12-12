@@ -209,7 +209,10 @@ pub(super) fn gem_def<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a
     by_id.filter(of_variant).or_else(|| {
         let named = data.gem_by_name(&gem.name_spec);
         let Some(skill_id) = gem.skill_id.as_deref() else {
-            return named;
+            return match gem.gem_id {
+                Some(_) => named,
+                None => saved_gems::gem_of_name(data, &gem.name_spec),
+            };
         };
         // An active gem and a support gem can have the same name.
         named
