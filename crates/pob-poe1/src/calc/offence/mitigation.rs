@@ -110,9 +110,9 @@ fn damage_taken_mods(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> (f64, f64) 
     (inc, env.enemy_db.more(&names, cfg))
 }
 
-/// Enemy `DamageTaken` and `DamageTakenOverTime` modifiers of damage over time
-/// (`CalcOffence.lua:4632`, `:4902`, `:5253`, `:5876`).
-pub(super) fn dot_damage_taken(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
+/// Increased and more damage over time of `kind` that the enemy takes: the enemy `DamageTaken`
+/// and `DamageTakenOverTime` modifiers (`CalcOffence.lua:4632`, `:4902`, `:5253`, `:5876`).
+pub(super) fn dot_damage_taken_mods(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> (f64, f64) {
     let kind_taken = format!("{kind}DamageTaken");
     let kind_over_time = format!("{kind}DamageTakenOverTime");
     let names = [
@@ -129,7 +129,7 @@ pub(super) fn dot_damage_taken(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f
             .sum(ModType::Inc, &["ElementalDamageTaken"], cfg);
         more *= env.enemy_db.more(&["ElementalDamageTaken"], cfg);
     }
-    (1.0 + inc / 100.0) * more
+    (inc, more)
 }
 
 /// Enemy resistance from modifiers, such as Scorch (`ElementalResist`) and curses, and the scale

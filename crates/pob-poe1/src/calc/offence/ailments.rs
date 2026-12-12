@@ -15,6 +15,8 @@ use super::hit::misc::read_chances;
 use super::hit::ruthless::RuthlessBlows;
 use super::skill::MainSkill;
 use super::timing;
+use crate::calc::breakdown::calcs::offence::ailments::bleed::AilmentEffects;
+use crate::calc::breakdown::calcs::offence::ailments::{self as ailment_breakdown, AilmentPass};
 use crate::calc::breakdown::offence::AilmentOutput;
 use crate::calc::modlib::{skill_data_flag, skill_data_num};
 use crate::calc::output::Poe1CalcOutput;
@@ -61,6 +63,12 @@ pub(super) struct HitState<'a> {
     pub(super) ignite_cooldown: Option<f64>,
     /// The skill shows the damage of one use instead of its DPS.
     pub(super) show_average: bool,
+    /// The pass, for its breakdowns.
+    pub(super) pass: AilmentPass,
+    /// Critical strike chance of the skill (upstream's `globalOutput.CritChance`).
+    pub(super) skill_crit_chance: f64,
+    /// The factors of `ailment_effect`.
+    pub(super) effects: AilmentEffects,
     table: &'a ConversionTable,
     base: [(f64, f64); 5],
 }
@@ -114,6 +122,28 @@ pub(super) fn source_range(
     let (min, max) = calc.damage(kind_idx, extra_flags, false);
     let kept = state.table.kept[kind_idx];
     (min * kept, max * kept)
+}
+
+/// [`source_range`] with the lines and the rows of `breakdown.damageTypes` of the source damage
+/// (`calcAilmentSourceDamage`).
+pub(super) fn traced_source_range(
+    db: &dyn ModStore,
+    dot_cfg: &EvalConfig,
+    state: &HitState<'_>,
+    kind_idx: usize,
+    extra_flags: u8,
+) -> ((f64, f64), Vec<String>, Vec<Vec<String>>) {
+    let calc = DamageCalc {
+        db,
+        cfg: dot_cfg,
+        table: state.table,
+        base: state.base,
+    };
+    let mut rows = Vec::new();
+    let (min, max) = calc.traced(kind_idx, extra_flags, None, Some(&mut rows));
+    let kept = state.table.kept[kind_idx];
+    let lines = ailment_breakdown::converted_source((min, max), kept);
+    ((min * kept, max * kept), lines, rows)
 }
 
 pub(super) fn weight_ailment(
@@ -222,11 +252,11 @@ pub(super) fn conversion(main: &Hand<'_, '_>) -> ConversionTable {
 }
 
 /// Runs the ailment pass of one hand. `hits` is the number of hits per second of the skill,
-/// which both hands share.
+/// which both hands share, and `skill_crit_chance` the critical strike chance of the skill.
 pub(super) fn run_hand(
     env: &Env<'_>,
     hand: &mut Hand<'_, '_>,
-    (hits, table): (f64, &ConversionTable),
+    (hits, table, skill_crit_chance): (f64, &ConversionTable, f64),
     out: &mut Poe1CalcOutput,
     breakdown: Option<&mut StatBreakdown>,
 ) -> HandAilments {
@@ -238,17 +268,32 @@ pub(super) fn run_hand(
     for (idx, slot) in base.iter_mut().enumerate() {
         *slot = base_range(env, skill, db, cfg, idx);
     }
+    let effects = AilmentEffects {
+        ruthless: RuthlessBlows::new(env, db, cfg).ailment_effect(),
+        fist_of_war: timing::warcry::fist_of_war_effect(db, out),
+        warcry: timing::warcry::ailment_warcry_effect(out),
+    };
+    let pass = AilmentPass {
+        label: skill.is_attack().then_some(if skill.is_off_hand() {
+            "Off Hand"
+        } else {
+            "Main Hand"
+        }),
+        crit_chance,
+    };
     let state = HitState {
         speed: hits * dps_multiplier,
         dps_multiplier,
-        ailment_effect: RuthlessBlows::new(env, db, cfg).ailment_effect()
-            * timing::warcry::ailment_multiplier(db, out),
+        ailment_effect: effects.ruthless * timing::warcry::ailment_multiplier(db, out),
         hit_chance: out.stat("HitChance"),
         crit_chance,
         quantity: quantity_multiplier(db, cfg, out),
         on_death: skill_data_flag(db, cfg, "triggeredOnDeath"),
         ignite_cooldown: ignite_cooldown(skill, db, cfg, out),
         show_average: show_average(skill, db, cfg, out),
+        pass,
+        skill_crit_chance,
+        effects,
         table,
         base,
     };
