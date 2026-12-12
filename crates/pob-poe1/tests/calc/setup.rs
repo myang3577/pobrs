@@ -337,6 +337,25 @@ fn an_item_or_a_passive_can_disable_an_item() -> TestResult {
 }
 
 #[test]
+fn an_item_in_a_slot_of_another_type_is_not_worn() -> TestResult {
+    // Upstream unequips it when it loads the build (`ItemSlotControl:Populate`).
+    let armour = |slot: &'static str| {
+        let gear = [Gear {
+            slot,
+            text: item("Plate Vest", &[]),
+        }];
+        let spec = Spec {
+            gear: &gear,
+            ..Spec::default()
+        };
+        run(&spec, &[START_NODE]).map(|out| out.stat("Armour"))
+    };
+    assert_eq!(armour("Body Armour")?, 100.0);
+    assert_eq!(armour("Helmet")?, 0.0);
+    Ok(())
+}
+
+#[test]
 fn the_highest_attribute_requirement_names_its_item() -> TestResult {
     let gear = [Gear {
         slot: "Weapon 1",

@@ -204,6 +204,12 @@ impl<'a> MainSkill<'a> {
     pub(in crate::calc) fn summons_minions(&self, env: &Env<'a>) -> bool {
         self.minion_kind(env).is_some_and(|kind| !kind.def.hostile)
     }
+
+    /// Whether the skill has a minion, also a hostile one such as the phantasms of Penance Mark
+    /// (`activeSkill.minion`, `CalcActiveSkill.lua:742`).
+    pub(in crate::calc) fn has_minion_kind(&self, env: &Env<'a>) -> bool {
+        self.minion_kind(env).is_some()
+    }
 }
 
 /// How many minions with the limit `name` can be active.

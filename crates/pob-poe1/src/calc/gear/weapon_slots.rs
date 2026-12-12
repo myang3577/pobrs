@@ -1,5 +1,6 @@
-//! Off-hand items that the main hand allows (`ItemsTabClass:IsItemValidForSlot`). Upstream
-//! unequips the other ones when it loads a build.
+//! Items that fit their slots, and off-hand items that the main hand allows
+//! (`ItemsTabClass:IsItemValidForSlot`). Upstream unequips the other ones when it loads a build
+//! (`ItemSlotControl:Populate`).
 
 use pob_core::build_xml::RawItem;
 use pob_data_gen::game_data::GameDataBundle;
@@ -46,6 +47,34 @@ pub fn equipment_off_hand_compatible(
     })
 }
 
+/// Whether an item of the type `item_type` fits the slot `slot`. The weapon, jewel, and Wickerman
+/// slots have their own rules; a main hand needs a weapon.
+fn fits_slot(slot: &str, item_type: &str, is_weapon: bool) -> bool {
+    let slot_type = slot
+        .rsplit_once(' ')
+        .filter(|(_, number)| !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()))
+        .map_or(slot, |(kind, _)| kind);
+    match slot_type {
+        _ if item_type == slot_type => true,
+        "Weapon" if slot == "Weapon 1" => is_weapon,
+        "Weapon" | "Head" | "Body" | "Arm" | "Leg" => true,
+        "Flask" => item_type == "Tincture",
+        _ => slot.contains("Abyssal Socket") && item_type == "Jewel",
+    }
+}
+
+/// Removes the items that do not fit their slots. An item with an unknown base stays.
+pub(super) fn without_misplaced(
+    mut worn: Vec<(String, u32, ParsedItem)>,
+    options: &ItemBases,
+) -> Vec<(String, u32, ParsedItem)> {
+    worn.retain(|(slot, _, item)| {
+        let base = item.base_name.as_deref().and_then(|name| options.get(name));
+        base.is_none_or(|base| fits_slot(slot, &base.item_type, base.weapon.is_some()))
+    });
+    worn
+}
+
 /// Removes the `Weapon 2` item when the `Weapon 1` item does not allow it. An item with an unknown
 /// base stays.
 pub(super) fn without_invalid_off_hand(
@@ -70,7 +99,18 @@ pub(super) fn without_invalid_off_hand(
 
 #[cfg(test)]
 mod tests {
-    use super::valid_off_hand;
+    use super::{fits_slot, valid_off_hand};
+
+    #[test]
+    fn an_item_fits_a_slot_of_its_type() {
+        assert!(fits_slot("Ring 2", "Ring", false));
+        assert!(fits_slot("Body Armour", "Body Armour", false));
+        assert!(fits_slot("Flask 3", "Tincture", false));
+        // Corpse Rose, a wand, in the amulet slot does not count.
+        assert!(!fits_slot("Amulet", "Wand", true));
+        assert!(!fits_slot("Weapon 1", "Amulet", false));
+        assert!(fits_slot("Weapon 1", "Wand", true));
+    }
 
     #[test]
     fn a_quiver_needs_a_bow() {

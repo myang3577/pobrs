@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use pob_core::build_xml::{BuildDocument, RawItem, SlotAssignment, TreeSpec};
 use pob_data_gen::game_data::GameDataBundle;
 
-use super::weapon_slots::without_invalid_off_hand;
+use super::weapon_slots::{without_invalid_off_hand, without_misplaced};
 use super::{SlotItem, item_bases, process_parsed};
 use crate::calc::buffs::gems::{slot_in_active_set, use_second_weapon_set};
 use crate::item::{ItemBases, ParsedItem};
@@ -62,7 +62,7 @@ fn parse_worn<'a>(
         .into_iter()
         .map(|(slot, raw)| (slot, raw.id, ParsedItem::from_raw_item(raw, options)))
         .collect();
-    without_invalid_off_hand(parsed, options)
+    without_invalid_off_hand(without_misplaced(parsed, options), options)
 }
 
 /// Slot names and items of the active item set and weapon set.

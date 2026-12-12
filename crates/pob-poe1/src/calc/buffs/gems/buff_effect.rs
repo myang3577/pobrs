@@ -267,14 +267,12 @@ pub(in crate::calc::buffs) fn warcry_uptime(
 #[derive(Default)]
 pub(in crate::calc::buffs) struct ActiveSkillMeta {
     pub(in crate::calc::buffs) hex_doom_limit: Option<f64>,
-    pub(in crate::calc::buffs) minion_limits: BTreeMap<&'static str, f64>,
     pub(in crate::calc::buffs) has_bonechill: bool,
 }
 
 impl ActiveSkillMeta {
     pub(in crate::calc::buffs) fn record(
         &mut self,
-        player_db: &ModDB<'_>,
         types: &BTreeSet<String>,
         skill_db: &ModDB<'_>,
         cfg: &EvalConfig,
@@ -285,29 +283,6 @@ impl ActiveSkillMeta {
         {
             let max_doom = skill_db.sum(ModType::Base, &["MaxDoom"], cfg);
             self.hex_doom_limit = Some(self.hex_doom_limit.map_or(max_doom, |v| v.max(max_doom)));
-        }
-        for (applies, key) in [
-            (types.contains("Golem"), "ActiveGolemLimit"),
-            (
-                types.contains("CreatesSentinelMinion") && types.contains("Herald"),
-                "ActiveSentinelOfPurityLimit",
-            ),
-        ] {
-            if applies {
-                let count = player_db
-                    .override_val(&[key], cfg)
-                    .and_then(|v| v.as_number())
-                    .unwrap_or_else(|| {
-                        modlib::value(skill_db, cfg, key)
-                            * skill_db.more(&["ActiveMinionLimit"], cfg)
-                    })
-                    .floor()
-                    .max(0.0);
-                self.minion_limits
-                    .entry(key)
-                    .and_modify(|v| *v = v.max(count))
-                    .or_insert(count);
-            }
         }
         let can_chill = types.contains("ChillingArea")
             || types.contains("NonHitChill")

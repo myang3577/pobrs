@@ -249,10 +249,14 @@ fn the_mirage_warriors_of_the_saviour_use_the_best_sword_attack() -> TestResult 
             "keyword_flags": 0, "tags": [],
         }))?);
     }
-    let groups = format!("{}{GROUP}", spell_group("TestReflection", 1));
+    let reflection = spell_group("TestReflection", 1).replace("quality=\"0\"", "quality=\"5\"");
+    let groups = format!("{reflection}{GROUP}");
     let out = eval_with_swords(&["Weapon 1"], &groups, &bundle)?;
     assert_close(out.stat("QuantityMultiplier"), 2.0);
     assert_close(out.stat("TotalDPS"), strike.stat("TotalDPS") * 0.75 * 2.0);
+    // The gem is that of the main skill, not of the attack that the mirages use
+    // (`CalcPerform.lua:4050`).
+    assert_close(out.stat("GemQuality"), 5.0);
     Ok(())
 }
 

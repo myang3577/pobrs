@@ -21,4 +21,7 @@ pub struct TattooDef {
     pub min_connected: u32,
     /// Whether players cannot get it any more.
     pub legacy: bool,
+    /// Upstream `overrideType`: the kind of tattoo, such as `ValakoTattoo`. Each kind is a
+    /// multiplier of the number of allocated tattoos of the kind.
+    pub override_type: String,
 }

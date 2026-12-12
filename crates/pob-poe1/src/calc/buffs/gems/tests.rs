@@ -49,9 +49,15 @@ fn named(id: &str, name: &str, is_support: bool, types: &[&str]) -> SkillDef {
 }
 
 fn level_bonus_of(line: &str, def: &SkillDef) -> u32 {
+    level_bonus_with_tags(line, def, &[])
+}
+
+/// Level bonus of `line` for a gem with the tags `tags`.
+fn level_bonus_with_tags(line: &str, def: &SkillDef, tags: &[&str]) -> u32 {
     let mut db = ModDB::new();
     db.add_list(&crate::mod_parser::parse_mod(line).mods);
-    gem_level(&db, def, &[], &EvalConfig::default(), 1) - 1
+    let tags: Vec<String> = tags.iter().map(|t| (*t).to_owned()).collect();
+    gem_level(&db, def, &tags, &EvalConfig::default(), 1) - 1
 }
 
 #[test]
@@ -68,10 +74,24 @@ fn socketed_support_level_penalty_respects_the_slot_and_minimum_level() {
         )];
         db.add_mod(m);
     }
-    assert_eq!(gem_level(&db, &support, &[], &in_slot("Helmet"), 20), 18);
-    assert_eq!(gem_level(&db, &support, &[], &in_slot("Helmet"), 1), 1);
-    assert_eq!(gem_level(&db, &support, &[], &in_slot("Gloves"), 20), 20);
-    assert_eq!(gem_level(&db, &active, &[], &in_slot("Helmet"), 20), 20);
+    let support_tags = ["support".to_owned()];
+    let active_tags = ["grants_active_skill".to_owned()];
+    assert_eq!(
+        gem_level(&db, &support, &support_tags, &in_slot("Helmet"), 20),
+        18
+    );
+    assert_eq!(
+        gem_level(&db, &support, &support_tags, &in_slot("Helmet"), 1),
+        1
+    );
+    assert_eq!(
+        gem_level(&db, &support, &support_tags, &in_slot("Gloves"), 20),
+        20
+    );
+    assert_eq!(
+        gem_level(&db, &active, &active_tags, &in_slot("Helmet"), 20),
+        20
+    );
 }
 
 #[test]
@@ -83,10 +103,36 @@ fn gem_level_keywords_exclude_supports_and_name_prefixes() {
         "+1 to Level of all Fire Skill Gems",
         "+1 to Level of all Skill Gems",
     ] {
-        assert_eq!(level_bonus_of(line, &fire_support), 0, "{line}");
-        assert_eq!(level_bonus_of(line, &echo), 0, "{line}");
-        assert_eq!(level_bonus_of(line, &fireball), 1, "{line}");
+        let fire_support_tags = ["fire", "support"];
+        let echo_tags = ["spell", "support"];
+        let fireball_tags = ["fire", "grants_active_skill", "spell"];
+        assert_eq!(
+            level_bonus_with_tags(line, &fire_support, &fire_support_tags),
+            0,
+            "{line}"
+        );
+        assert_eq!(level_bonus_with_tags(line, &echo, &echo_tags), 0, "{line}");
+        assert_eq!(
+            level_bonus_with_tags(line, &fireball, &fireball_tags),
+            1,
+            "{line}"
+        );
     }
+}
+
+#[test]
+fn gem_level_keywords_read_the_gem_not_its_support_effect() {
+    // Automation is a skill gem that also grants a support effect (`calcLib.gemIsType`).
+    let support_effect = named("SupportAutomation", "Automation", true, &[]);
+    let tags = ["grants_active_skill", "intelligence", "spell", "trigger"];
+    let line = "+2 to Level of all Intelligence Skill Gems";
+    assert_eq!(level_bonus_with_tags(line, &support_effect, &tags), 2);
+    let fireball = named("Fireball", "Fireball", false, &["Fire", "Spell"]);
+    let line = "+1 to Level of all Fire Skill Gems";
+    assert_eq!(
+        level_bonus_with_tags(line, &fireball, &["grants_active_skill"]),
+        0
+    );
 }
 
 #[test]
@@ -152,8 +198,9 @@ fn gem_level_keywords_match_gem_tags() {
         gem_level(&db, &support, &[], &EvalConfig::default(), 1) - 1,
         0
     );
+    let active_tags = ["fire".to_owned(), "grants_active_skill".to_owned()];
     assert_eq!(
-        gem_level(&db, &active, &tags, &EvalConfig::default(), 1) - 1,
+        gem_level(&db, &active, &active_tags, &EvalConfig::default(), 1) - 1,
         0
     );
 }
@@ -210,7 +257,7 @@ fn non_exceptional_and_non_vaal_gem_keywords_check_gem_tags() {
         gem_level(
             &db,
             &active,
-            &["spell".to_owned()],
+            &["grants_active_skill".to_owned(), "spell".to_owned()],
             &EvalConfig::default(),
             20
         ),
@@ -220,7 +267,11 @@ fn non_exceptional_and_non_vaal_gem_keywords_check_gem_tags() {
         gem_level(
             &db,
             &active,
-            &["spell".to_owned(), "vaal".to_owned()],
+            &[
+                "grants_active_skill".to_owned(),
+                "spell".to_owned(),
+                "vaal".to_owned()
+            ],
             &EvalConfig::default(),
             20
         ),

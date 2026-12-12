@@ -10,7 +10,7 @@ local function encode_tattoo(tattoo, codec, array)
 	local str = codec.str
 	return string.format(
 		'{"name":%s,"icon":%s,"active_effect_image":%s,"stats":%s,"target_type":%s,"target_value":%s,'
-			.. '"min_connected":%s,"legacy":%s}',
+			.. '"min_connected":%s,"legacy":%s,"override_type":%s}',
 		str(tattoo.dn),
 		str(tattoo.icon),
 		str(tattoo.activeEffectImage),
@@ -18,7 +18,8 @@ local function encode_tattoo(tattoo, codec, array)
 		str(tattoo.targetType),
 		str(tattoo.targetValue),
 		codec.num(tattoo.MinimumConnected),
-		tattoo.legacy and "true" or "false"
+		tattoo.legacy and "true" or "false",
+		str(tattoo.overrideType)
 	)
 end
 

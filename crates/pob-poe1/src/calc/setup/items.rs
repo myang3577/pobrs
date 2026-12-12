@@ -16,8 +16,11 @@ use crate::calc::gear::tables::tables;
 use crate::calc::gear::{self, SlotItem};
 use crate::item::{ItemBases, ItemInfluence, ItemRarity, ParsedItem};
 
+/// An item with its modifiers.
+pub(super) type ItemEntry = (SlotItem, ParsedItem, Vec<Mod>);
+
 /// Items with their modifiers.
-type ItemEntries = Vec<(SlotItem, ParsedItem, Vec<Mod>)>;
+type ItemEntries = Vec<ItemEntry>;
 
 /// Whether the tree's version and passives make an equipment slot available.
 #[must_use]
@@ -31,7 +34,8 @@ pub fn equipment_slot_available(slot: &str, tree_version: &str, third_ring: bool
 }
 
 /// Equipped items that the build can use: `Ring 3` only when the tree grants it, and abyssal
-/// jewels only in existing sockets. Also returns the slots that an item or a passive disables.
+/// jewels only in existing sockets. Also returns the slots that an item or a passive disables,
+/// and the items in them.
 pub(super) fn usable_items(
     doc: &BuildDocument,
     spec: &TreeSpec,
@@ -39,9 +43,9 @@ pub(super) fn usable_items(
     data: &GameDataBundle,
     options: &ItemBases,
     config: &Config,
-) -> (ItemEntries, BTreeSet<String>) {
+) -> (ItemEntries, BTreeSet<String>, ItemEntries) {
     let allow_ring3 = tree_allows_third_ring(tree, spec);
-    let mut entries: Vec<_> =
+    let entries: Vec<_> =
         gear::equipped_parsed(doc, spec, options, config.flag("ignoreJewelLimits"))
             .into_iter()
             .filter(|(slot, _, _)| equipment_slot_available(slot, &tree.tree_version, allow_ring3))
@@ -54,8 +58,10 @@ pub(super) fn usable_items(
             gear::flask_type(doc, slot, options)
         })
     };
-    entries.retain(|(item, _, _)| !disabled.contains(&item.slot));
-    (gear::filter_abyssal(entries), disabled)
+    let (entries, unworn) = entries
+        .into_iter()
+        .partition(|(item, _, _)| !disabled.contains(&item.slot));
+    (gear::filter_abyssal(entries), disabled, unworn)
 }
 
 /// The modifiers of the allocated passives that disable items.

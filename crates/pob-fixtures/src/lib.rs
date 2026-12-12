@@ -232,7 +232,8 @@ pub fn complete_game_data(tables: Value) -> Value {
     if tables["game"] == "poe1" {
         data["tattoos"] = json!([{"name": "Acrobatics", "icon": "icon.png",
             "active_effect_image": "effect.png", "stats": ["Acrobatics"],
-            "target_type": "Keystone", "target_value": "", "min_connected": 0, "legacy": false}]);
+            "target_type": "Keystone", "target_value": "", "min_connected": 0, "legacy": false,
+            "override_type": "KeystoneTattoo"}]);
     }
     if let (Value::Object(data), Value::Object(tables)) = (&mut data, tables) {
         data.extend(tables);

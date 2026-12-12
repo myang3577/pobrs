@@ -298,7 +298,7 @@ fn chieftain_res_conversion_and_melding_and_adorned() -> TestResult {
     );
     let gear = [
         Gear {
-            slot: "Ring 1",
+            slot: "Weapon 2",
             text: item(
                 "Buckler",
                 &[

@@ -14,21 +14,16 @@ fn gem_property(
     cfg: &EvalConfig,
     key: &str,
 ) -> i32 {
-    let has_type = |word: &str| {
-        skill
-            .skill_types
-            .iter()
-            .any(|t| t.eq_ignore_ascii_case(word))
-    };
+    // Words match the tags of the gem, not the types of its effect (`calcLib.gemIsType`): the
+    // support effect of Automation is a "skill gem".
     let has_tag = |word: &str| tags.iter().any(|tag| tag.eq_ignore_ascii_case(word));
     let word_matches = |word: &str| match word {
-        "skill" | "grants_active_skill" => !skill.is_support,
-        "support" => skill.is_support,
+        "skill" | "grants_active_skill" => has_tag("grants_active_skill") && !has_tag("support"),
         "aoe" => has_tag("area"),
         "non-exceptional" => !has_tag("exceptional"),
         "non-vaal" => !has_tag("vaal"),
-        "elemental" => ["Fire", "Cold", "Lightning"].iter().any(|t| has_type(t)),
-        _ => has_type(word) || has_tag(word),
+        "elemental" => ["fire", "cold", "lightning"].iter().any(|t| has_tag(t)),
+        _ => has_tag(word),
     };
     let name = skill.name.to_lowercase();
     let plain_name = name.strip_prefix("vaal ").unwrap_or(&name);

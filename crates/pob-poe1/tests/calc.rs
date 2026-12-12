@@ -18,6 +18,7 @@ mod calc {
         mod curses;
         mod debuffs;
         mod flasks;
+        mod minion_limits;
         mod named_buffs;
         mod reservation;
         mod self_buffs;
@@ -66,7 +67,7 @@ mod calc {
         mod totems;
         mod warcries;
         mod weapons {
-            mod disabled;
+            pub(super) mod disabled;
             mod item_lines;
             mod wielded;
         }
@@ -150,8 +151,13 @@ fn base_json(name: &str, item_type: &str, armour: &Value, weapon: &Value) -> Val
 }
 
 fn aura_gem(name: &str, is_support: bool) -> Value {
+    let tags = if is_support {
+        json!(["support"])
+    } else {
+        json!(["aura", "grants_active_skill", "spell"])
+    };
     json!({"additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed", "id": format!("Gem{name}"), "name": name, "granted_effect_id": name,
-           "secondary_granted_effect_id": null, "tags": [], "req_str": 0, "req_dex": 0,
+           "secondary_granted_effect_id": null, "tags": tags, "req_str": 0, "req_dex": 0,
            "req_int": 0, "natural_max_level": 20, "is_support": is_support})
 }
 
@@ -334,7 +340,7 @@ fn data() -> Result<GameDataBundle, serde_json::Error> {
             aura_gem("Added Fire", true),
             {"additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed", "id": "Metadata/Items/Gems/SkillGemTestStrike", "name": "TestStrike",
                   "granted_effect_id": "TestStrike", "secondary_granted_effect_id": null,
-                  "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0,
+                  "tags": ["attack", "grants_active_skill", "melee"], "req_str": 0, "req_dex": 0, "req_int": 0,
                   "natural_max_level": 20, "is_support": false}],
         "skills": [aura_skill(), support_skill(), awakened_support_skill(),
             attack_support("Brutality", "support_more_damage", &[30.0, 30.0]),

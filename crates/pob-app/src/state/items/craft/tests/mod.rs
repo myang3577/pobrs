@@ -28,11 +28,17 @@ pub(super) fn craft_build(game: Game, text: &str) -> Result<AppState, Box<dyn st
         Game::Poe1 => ("PathOfBuilding", "Marauder", "3_30"),
         Game::Poe2 => ("PathOfBuilding2", "Sorceress", "0_5"),
     };
+    // A ring is worn only in a ring slot.
+    let slot = if text.lines().any(|line| line.ends_with(" Ring")) {
+        "Ring 1"
+    } else {
+        "Amulet"
+    };
     let xml = format!(
         r#"<{root}><Build level="40" className="{class}"/>
         <Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
         <Items activeItemSet="1"><Item id="1">{text}</Item>
-        <ItemSet id="1"><Slot name="Amulet" itemId="1"/></ItemSet></Items></{root}>"#
+        <ItemSet id="1"><Slot name="{slot}" itemId="1"/></ItemSet></Items></{root}>"#
     );
     let mut state = state_with(&xml)?;
     state.load_bundle(bundle_with_tree(game, json!({
