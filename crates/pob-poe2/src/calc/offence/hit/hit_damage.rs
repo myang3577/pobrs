@@ -38,7 +38,7 @@ pub(in crate::calc::offence) fn evaluate_hit_damage(
     (skill_base, summed, hits)
 }
 
-pub(in crate::calc::offence) fn damage_store<'a>(
+pub(in crate::calc) fn damage_store<'a>(
     db: &'a dyn ModStore,
     exerted: &ExertedAttacks,
     reload: Option<&ReloadStats>,

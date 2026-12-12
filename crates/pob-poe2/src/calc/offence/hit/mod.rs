@@ -10,3 +10,7 @@ mod leech;
 mod mod_queries;
 mod skill_state;
 pub(super) mod stats;
+
+pub(in crate::calc) use crit::CritChanceParts;
+pub(in crate::calc) use damage_effects::{DamageEffects, damage_effects};
+pub(in crate::calc) use hit_damage::damage_store;

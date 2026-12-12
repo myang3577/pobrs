@@ -1,7 +1,7 @@
 //! Modifiers, durations, cooldowns, and placement of a skill (`CalcOffence.lua:1140-1690`).
 
 pub(in crate::calc) use super::super::modifiers::set_mod;
-use pob_core::breakdown::lua_format::{d, f, ne, num};
+use pob_core::breakdown::lua_format::{f, ne, num};
 use pob_core::breakdown::{Breakdowns, CalcBreakdown, MultiChain};
 
 /// A duration that rounds up to server ticks.
@@ -45,26 +45,6 @@ pub(in crate::calc) fn label_mod(b: &mut Breakdowns, name: &str, label: &str) {
     }
 }
 
-/// `breakdown[durationType.."Uptime"]` (`CalcOffence.lua:1666-1688`).
-pub(in crate::calc) fn uptime(
-    b: &mut Breakdowns,
-    name: &str,
-    (duration, cooldown, waits): (f64, f64, bool),
-    uptime: f64,
-) {
-    let first = if waits {
-        format!(
-            "{}s / ({}s + {}s)",
-            f(duration, 2),
-            f(cooldown, 2),
-            f(duration, 2)
-        )
-    } else {
-        format!("{}s / {}s", f(duration, 2), f(cooldown, 2))
-    };
-    b.set(name, vec![first, format!("= {}%", d(uptime))]);
-}
-
 /// `breakdown.Cooldown` (`CalcOffence.lua:1326-1337`).
 pub(in crate::calc) fn cooldown(
     b: &mut Breakdowns,
@@ -100,22 +80,6 @@ pub(in crate::calc) fn trap_cooldown(b: &mut Breakdowns, (base, inc): (f64, f64)
             format!("= {}s", f(total, 3)),
         ],
     );
-}
-
-/// `breakdown.StoredUses` (`CalcOffence.lua:1343-1350`).
-pub(in crate::calc) fn stored_uses(b: &mut Breakdowns, base: f64, additional: f64) {
-    let plural = |count: f64| if ne(count, 1.0) { "s" } else { "" };
-    let mut lines = vec![format!("{} ^8(skill use{})", d(base), plural(base))];
-    if additional != 0.0 {
-        let total = base + additional;
-        lines.push(format!(
-            "+ {} ^8(additional use{})",
-            d(additional),
-            plural(additional)
-        ));
-        lines.push(format!("= {} ^8(total use{})", d(total), plural(total)));
-    }
-    b.set("StoredUses", lines);
 }
 
 /// A rate of throwing or placing, from its base rate and its modifiers.

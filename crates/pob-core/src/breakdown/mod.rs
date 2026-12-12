@@ -7,6 +7,7 @@ mod chain_tests;
 pub mod defence;
 mod full_dps;
 pub mod lua_format;
+pub mod offence;
 
 pub use self::calc::{BreakdownTable, Breakdowns, CalcBreakdown};
 pub use self::chain::{AreaBreakpoints, MultiChain, area, crit_dot, dot, simple};

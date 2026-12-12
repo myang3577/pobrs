@@ -14,7 +14,7 @@ pub(in crate::calc::offence) struct HitTiming {
 
 /// What the hit timing of a hand pass depends on.
 #[derive(Debug, Clone, Copy)]
-pub(in crate::calc::offence) struct HitTimingInput {
+pub(in crate::calc) struct HitTimingInput {
     /// Time of one use of the skill (`output.Time`).
     pub time: f64,
     pub cooldown: Option<f64>,

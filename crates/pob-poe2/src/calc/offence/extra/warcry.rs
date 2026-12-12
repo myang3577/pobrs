@@ -220,7 +220,7 @@ struct ActiveCry<T> {
 
 /// The exerted attack outputs of one attack pass.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(in crate::calc::offence) struct ExertedAttacks {
+pub(in crate::calc) struct ExertedAttacks {
     infernal: Option<ActiveCry<InfernalCry>>,
     ancestral: Option<ActiveCry<AncestralCry>>,
     boosts: AncestralBoosts,

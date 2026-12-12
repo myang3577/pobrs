@@ -230,7 +230,7 @@ pub(super) fn set_uptimes(
             let name = format!("{name}Uptime");
             out.set(&name, uptime);
             if let Some(b) = out.skill_breakdown() {
-                breakdown::uptime(b, &name, (duration, cooldown, waits), uptime);
+                pob_core::breakdown::offence::uptime(b, &name, (duration, cooldown, waits), uptime);
             }
         }
     }

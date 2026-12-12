@@ -58,12 +58,13 @@ fn resolve_resist_type(
     (used, resist)
 }
 
-fn eval_taken_mult(
+/// Increased and more damage taken of the enemy from one type.
+fn eval_taken(
     cfg: &EvalConfig,
     enemy: &Enemy<'_>,
     index: usize,
     is_trap_or_mine: bool,
-) -> f64 {
+) -> (f64, f64) {
     let kind = TYPES[index];
     let mut taken_names = vec!["DamageTaken".to_owned(), format!("{kind}DamageTaken")];
     if is_elemental(index) {
@@ -82,18 +83,13 @@ fn eval_taken_mult(
     if is_trap_or_mine {
         taken_inc += enemy.db.sum(ModType::Inc, &["TrapMineDamageTaken"], cfg);
     }
-    let taken_more = enemy.db.more(&taken_strs, cfg);
-    ((1.0 + taken_inc / 100.0) * taken_more).max(0.0)
+    (taken_inc, enemy.db.more(&taken_strs, cfg))
 }
 
-fn physical_mitigation(
-    db: &dyn ModStore,
-    cfg: &EvalConfig,
-    enemy: &Enemy<'_>,
-    average: f64,
-) -> f64 {
+/// Physical damage reduction of the enemy in percent.
+fn physical_reduction(db: &dyn ModStore, cfg: &EvalConfig, enemy: &Enemy<'_>, average: f64) -> f64 {
     if db.flag(&["IgnoreEnemyPhysicalDamageReduction"], cfg) {
-        return 1.0;
+        return 0.0;
     }
     let enemy_armour = if db.flag(&["IgnoreEnemyArmour"], cfg) {
         0.0
@@ -150,16 +146,14 @@ fn apply_reduction_ignore_chance(
         ignore_reduction
     };
     if ignore_reduction >= 100.0 {
-        return 1.0;
+        return 0.0;
     }
     let partial = db.sum(
         ModType::Base,
         &["PartialIgnoreEnemyPhysicalDamageReduction"],
         &EvalConfig::default(),
     );
-    let reduction =
-        resist.min(0.0) + resist.max(0.0) * (1.0 - (ignore_reduction + partial) / 100.0);
-    1.0 - reduction / 100.0
+    resist.min(0.0) + resist.max(0.0) * (1.0 - (ignore_reduction + partial) / 100.0)
 }
 
 /// Whether hits ignore the resistance of the enemy to a damage type (`CalcOffence.lua:3575`).
@@ -182,6 +176,38 @@ fn ignores_resistance(
         )
 }
 
+/// Enemy mitigation of one damage type, with the values that upstream's breakdown shows
+/// (`breakdown.effMult`).
+#[derive(Debug, Clone, Copy, Default)]
+pub(in crate::calc) struct Mitigation {
+    /// Resistance (or physical damage reduction) of the enemy, before penetration.
+    pub resist: f64,
+    /// Penetration.
+    pub pen: f64,
+    /// Lowest resistance that penetration gives.
+    pub min_pen: f64,
+    /// Increased damage taken.
+    pub taken_inc: f64,
+    /// More damage taken.
+    pub taken_more: f64,
+    /// Whether the resistance applies.
+    pub uses_resist: bool,
+    /// Whether penetration and ignoring cannot change the resistance (`CannotElePenIgnore`).
+    pub cannot_pen_ignore: bool,
+    /// Chance to invert the resistance, from 0 to 1.
+    pub invert: f64,
+    /// Resistance of a hit that does not invert it, after penetration.
+    pub normal: f64,
+    /// Resistance of a hit that inverts it, after penetration.
+    pub inverted: f64,
+    /// Resistance that applies.
+    pub effective: f64,
+    /// Index of the type whose resistance applies.
+    pub source: usize,
+    /// Damage multiplier.
+    pub mult: f64,
+}
+
 /// Enemy damage multiplier of one type (resistance/armour and `DamageTaken` INC/MORE).
 pub(super) fn mitigation(
     db: &dyn ModStore,
@@ -195,9 +221,34 @@ pub(super) fn mitigation(
     if !enemy.mitigates {
         return 1.0;
     }
-    let eff_taken = eval_taken_mult(cfg, enemy, index, is_trap_or_mine);
+    mitigation_parts(db, cfg, enemy, (index, average), can_deal, is_trap_or_mine).mult
+}
+
+/// Enemy mitigation of the damage of type `index` of a hit with `average` damage.
+pub(in crate::calc) fn mitigation_parts(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    enemy: &Enemy<'_>,
+    (index, average): (usize, f64),
+    can_deal: [bool; 5],
+    is_trap_or_mine: bool,
+) -> Mitigation {
+    let (taken_inc, taken_more) = eval_taken(cfg, enemy, index, is_trap_or_mine);
+    let eff_taken = ((1.0 + taken_inc / 100.0) * taken_more).max(0.0);
+    let mut parts = Mitigation {
+        taken_inc,
+        taken_more,
+        source: index,
+        uses_resist: true,
+        ..Mitigation::default()
+    };
     if index == 0 {
-        return physical_mitigation(db, cfg, enemy, average) * eff_taken;
+        let resist = physical_reduction(db, cfg, enemy, average);
+        parts.resist = resist;
+        parts.normal = resist;
+        parts.effective = resist;
+        parts.mult = (1.0 - resist / 100.0) * eff_taken;
+        return parts;
     }
     let (used_idx, resist) = resolve_resist_type(db, cfg, enemy, index, can_deal);
     let used_kind = TYPES[used_idx];
@@ -210,28 +261,43 @@ pub(super) fn mitigation(
     let pen = db.sum(ModType::Base, &as_strs(&pen_names), cfg);
     let minimum = db.sum(ModType::Base, &as_strs(&min_names), cfg);
     let full_resist = is_elemental(index) && db.flag(&["CannotElePenIgnore"], cfg);
-    let (ignore, minimum, pen) = if full_resist {
+    let (ignore, min_used, pen_used) = if full_resist {
         (false, 0.0, 0.0)
     } else {
         let ignore = is_elemental(index) && db.flag(&["IgnoreNonNegativeEleRes"], cfg);
         (ignore, minimum, pen)
     };
-    let normal = hit_resist(resist, minimum, pen, ignore);
+    let normal = hit_resist(resist, min_used, pen_used, ignore);
     let invert = if is_elemental(index) {
         db.sum(ModType::Base, &["HitsInvertEleResChance"], cfg)
             .clamp(0.0, 1.0)
     } else {
         0.0
     };
+    let inverted = hit_resist(-resist, min_used, pen_used, ignore);
     let effective = if invert > 0.0 {
-        let inverted = hit_resist(-resist, minimum, pen, ignore);
         normal * (1.0 - invert) + inverted * invert
     } else {
         normal
     };
-    if ignores_resistance(db, cfg, enemy, index) {
-        eff_taken
-    } else {
-        (1.0 - effective / 100.0) * eff_taken
+    let uses_resist = !ignores_resistance(db, cfg, enemy, index);
+    Mitigation {
+        resist,
+        pen,
+        min_pen: minimum,
+        taken_inc,
+        taken_more,
+        uses_resist,
+        cannot_pen_ignore: full_resist,
+        invert,
+        normal,
+        inverted,
+        effective,
+        source: used_idx,
+        mult: if uses_resist {
+            (1.0 - effective / 100.0) * eff_taken
+        } else {
+            eff_taken
+        },
     }
 }

@@ -3,6 +3,7 @@
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, ModValue};
 
 use super::{ExtraOffenceInput, mod_mult_full};
+use crate::calc::breakdown::calcs;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::skill::SkillSetup;
@@ -192,6 +193,16 @@ pub(super) fn record_movement_while_using(inp: &ExtraOffenceInput<'_>, out: &mut
     let move_mod = out.number("MovementSpeedMod").unwrap_or(1.0);
     out.set("MovementSpeedWhileUsingSkill", (1.0 - total) * move_mod);
     out.set("MovementSpeedWhileUsingSkillPercent", (1.0 - total) * 100.0);
+    if let Some(b) = out.breakdown() {
+        let inc = inp.db.sum(ModType::Inc, &["MovementSpeedPenalty"], cfg);
+        let more = inp.db.more(&["MovementSpeedPenalty"], cfg);
+        calcs::offence::skill_types::movement_while_using(
+            b,
+            base,
+            (inc, more),
+            (1.0 - total) * 100.0,
+        );
+    }
 }
 
 /// Adds the modifier of Far Shot to a projectile skill (`CalcOffence.lua:1591`).

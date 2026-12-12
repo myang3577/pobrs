@@ -324,7 +324,7 @@ pub(super) fn calculate(
         );
         out.set("StoredUses", f64::from(base_uses) + additional);
         if let Some(b) = out.skill_breakdown() {
-            skill_stats::stored_uses(b, f64::from(base_uses), additional);
+            pob_core::breakdown::offence::stored_uses(b, f64::from(base_uses), additional);
         }
     }
     duration::set_uptimes(skill, db, cfg, out);

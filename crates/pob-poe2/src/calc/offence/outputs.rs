@@ -2,14 +2,17 @@
 
 use pob_core::mod_db::{ModDB, ModStore, ModType};
 
+use super::mechanics::skill_cooldown;
 use super::{
     CombinedHandStats, HandResult, burst, costs, extra, has_normal_speed, hit,
     hit::stats as hit_stats, skill_stats,
 };
+use crate::calc::breakdown::calcs;
+use crate::calc::breakdown::calcs::offence::durations::{SkillCooldown, SkillDurations};
 use crate::calc::damage::{Damage, Enemy, TYPES};
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
-use crate::calc::skill::{MainSkill, SkillSetup};
+use crate::calc::skill::{self, MainSkill, SkillSetup};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::SkillLevelDef;
 
@@ -121,6 +124,13 @@ fn record_burst_and_costs(
         speed: comb.speed,
         cooldown: passes[0].skill_cooldown,
         totem: setup.skill_flags.contains("totem"),
+        use_kind: if setup.data.get("triggered").is_some_and(|v| *v != 0.0) {
+            "trigger"
+        } else if setup.skill_flags.contains("attack") {
+            "attack"
+        } else {
+            "cast"
+        },
     };
     costs::calculate(&cost_input, o);
 }
@@ -214,6 +224,16 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
     hit_stats::record(&inp.hit_stats(), o);
     skill_stats::record(inp.env, inp.db, &inp.passes[0].cfg, inp.setup, o);
     inp.passes[0].exerted.record(o);
+    if let Some(mut b) = o.breakdowns.take() {
+        let cfg = &inp.passes[0].cfg;
+        let flags = (
+            inp.db
+                .flag(&["MaxBoostedUptimeRatio", "MaxEmpoweredUptimeRatio"], cfg),
+            inp.db.flag(&["MaxBoostedUptimeRatio"], cfg),
+        );
+        calcs::offence::warcries::uptimes(&mut b, o, flags);
+        o.breakdowns = Some(b);
+    }
     extra::record(
         &extra::ExtraOffenceInput {
             env: inp.env,
@@ -280,5 +300,22 @@ fn record_cooldown_uses_and_detonation(inp: &SkillOutputs<'_>, o: &mut CalcOutpu
         let inc = 1.0 + inp.db.sum(ModType::Inc, &["DetonationTime"], cfg) / 100.0;
         let more = inp.db.more(&["DetonationTime"], cfg);
         o.set("DetonationTime", base * inc * more);
+    }
+    if let Some(mut b) = o.breakdowns.take() {
+        let skill = SkillDurations {
+            env: inp.env,
+            db: inp.db,
+            cfg,
+            setup: inp.setup,
+        };
+        let level_def = skill::level_def(inp.main.skill, inp.level);
+        let tick = inp.env.misc.server_tick_rate;
+        let cooldown =
+            skill_cooldown(inp.db, cfg, inp.setup, level_def, tick).map(|cooldown| SkillCooldown {
+                base: cooldown.base,
+                rounded: cooldown.rounded,
+            });
+        calcs::offence::durations::cooldown(&mut b, &skill, cooldown, o);
+        o.breakdowns = Some(b);
     }
 }

@@ -15,13 +15,14 @@ pub(super) struct HitChanceResult {
 }
 
 #[derive(Debug, Clone, Copy)]
-pub(super) struct AttackAccuracy {
+pub(in crate::calc) struct AttackAccuracy {
     pub rating: f64,
     pub enemy_evasion: f64,
     pub hit_mod: f64,
 }
 
-fn raw_hit_chance(acc: f64, evasion: f64, capped: bool) -> f64 {
+/// Chance to hit an enemy with `evasion` (`calcs.hitChance`).
+pub(in crate::calc) fn raw_hit_chance(acc: f64, evasion: f64, capped: bool) -> f64 {
     if acc < 0.0 {
         return 5.0;
     }
@@ -64,6 +65,37 @@ pub(super) fn accuracy_rating(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
         .max(0.0)
 }
 
+/// Evasion of the enemy.
+pub(in crate::calc) fn enemy_evasion(env: &Env) -> f64 {
+    let enemy_cfg = EvalConfig::default();
+    match env.enemy_db.override_val(&["Evasion"], &enemy_cfg) {
+        Some(ModValue::Number(n)) => n,
+        _ => env
+            .enemy_db
+            .combine(&["Evasion"], &enemy_cfg)
+            .round()
+            .max(0.0),
+    }
+    .max(0.0)
+}
+
+/// Multiplier of accuracy at `distance` in tenths of a metre (`accuracyPenalty`).
+pub(in crate::calc) fn distance_penalty(
+    env: &Env,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    distance: f64,
+) -> f64 {
+    let start = env.misc.accuracy_falloff_start;
+    let end = env.misc.accuracy_falloff_end;
+    let max_pen = (env.misc.max_accuracy_range_penalty
+        * ((1.0 + db.sum(ModType::Inc, &["AccuracyPenalty"], cfg) / 100.0)
+            * db.more(&["AccuracyPenalty"], cfg)))
+    .floor();
+    let denom = (end - start).max(1.0);
+    1.0 - ((distance.clamp(start, end) - start) / denom) * max_pen / 100.0
+}
+
 /// Attack accuracy hit chance, uncapped excess hit chance, and post-block hit chance.
 /// `always_hits` is the `cannotBeEvaded` data of the skill.
 pub(super) fn attack_hit_chance(
@@ -84,27 +116,10 @@ pub(super) fn attack_hit_chance(
         let dist = env
             .db
             .get_multiplier("enemyDistance", &EvalConfig::default());
-        let start = env.misc.accuracy_falloff_start;
-        let end = env.misc.accuracy_falloff_end;
-        let dist_clamped = dist.clamp(start, end);
-        let max_pen = (env.misc.max_accuracy_range_penalty
-            * ((1.0 + db.sum(ModType::Inc, &["AccuracyPenalty"], cfg) / 100.0)
-                * db.more(&["AccuracyPenalty"], cfg)))
-        .floor();
-        let denom = (end - start).max(1.0);
-        let penalty = 1.0 - ((dist_clamped - start) / denom) * max_pen / 100.0;
-        (acc_base * penalty).floor()
+        (acc_base * distance_penalty(env, db, cfg, dist)).floor()
     };
     let enemy_cfg = EvalConfig::default();
-    let enemy_evasion = match env.enemy_db.override_val(&["Evasion"], &enemy_cfg) {
-        Some(ModValue::Number(n)) => n,
-        _ => env
-            .enemy_db
-            .combine(&["Evasion"], &enemy_cfg)
-            .round()
-            .max(0.0),
-    }
-    .max(0.0);
+    let enemy_evasion = enemy_evasion(env);
     let cannot_be_evaded = always_hits
         || db.flag(&["CannotBeEvaded"], cfg)
         || env.mode.effective() && env.enemy_db.flag(&["CannotEvade"], &enemy_cfg);

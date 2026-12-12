@@ -4,6 +4,8 @@ use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
 use super::super::hit::hit_damage::damage_store;
 use super::{ExtraOffenceInput, mod_mult_full};
+use crate::calc::breakdown::calcs;
+use crate::calc::breakdown::calcs::offence::skill_types::Area;
 use crate::calc::output::CalcOutput;
 
 /// `calcAreaMod` of the primary, secondary, or tertiary area (`CalcOffence.lua:566`, `590`).
@@ -110,6 +112,44 @@ pub(super) fn record_weapon_range_and_area(inp: &ExtraOffenceInput<'_>, out: &mu
             record_other_area(inp, kind, (extra, radius_mod), out);
         }
     }
+    record_area_breakdowns(inp, base_radius, out);
+}
+
+/// The breakdowns of the areas of the skill.
+fn record_area_breakdowns(
+    inp: &ExtraOffenceInput<'_>,
+    base_radius: Option<f64>,
+    out: &mut CalcOutput,
+) {
+    let Some(mut b) = out.breakdowns.take() else {
+        return;
+    };
+    let cfg = &inp.passes[0].cfg;
+    let extra = inp.setup.data.get("radiusExtra").copied().unwrap_or(0.0);
+    let full_base =
+        base_radius.unwrap_or(0.0) + extra + inp.db.sum(ModType::Base, &["AreaOfEffect"], cfg);
+    let speed_scaled = inp
+        .setup
+        .data
+        .contains_key("projectileSpeedAppliesToMSAreaOfEffect");
+    let areas = ["Primary", "Secondary", "Tertiary"].map(|kind| {
+        let suffix = if kind == "Primary" { "" } else { kind };
+        let other = inp.setup.data.get(&format!("radius{kind}"));
+        Area {
+            names: ["AreaOfEffect".to_owned(), format!("AreaOfEffect{kind}")],
+            base_radius: if kind == "Primary" {
+                full_base
+            } else {
+                other.copied().unwrap_or(0.0) + extra
+            },
+            output: format!("AreaOfEffectRadius{suffix}"),
+            mod_output: format!("AreaOfEffectMod{suffix}"),
+            breakpoints: kind == "Primary" || !speed_scaled,
+        }
+    });
+    let radius_mod = mod_mult_full(inp.db, cfg, &["AreaOfEffectRadius"]);
+    calcs::offence::skill_types::areas(&mut b, (inp.db, cfg), &areas, radius_mod, out);
+    out.breakdowns = Some(b);
 }
 
 /// Writes the secondary or the tertiary area of a skill that has one.

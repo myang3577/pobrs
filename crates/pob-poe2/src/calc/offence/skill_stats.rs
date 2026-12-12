@@ -3,6 +3,8 @@
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
 
+use crate::calc::breakdown::calcs;
+use crate::calc::breakdown::calcs::offence::durations::SkillDurations;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::skill::SkillSetup;
@@ -261,6 +263,16 @@ pub(super) fn record(
         if out.number(name).is_none() {
             out.set(name, value);
         }
+    }
+    if let Some(mut b) = out.breakdowns.take() {
+        let skill = SkillDurations {
+            env,
+            db,
+            cfg,
+            setup,
+        };
+        calcs::offence::durations::write(&mut b, &skill, out);
+        out.breakdowns = Some(b);
     }
 }
 

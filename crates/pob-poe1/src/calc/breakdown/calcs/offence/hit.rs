@@ -2,6 +2,7 @@
 //! `:4093-4140`).
 
 use pob_core::breakdown::lua_format::{d, f, g, ne, num};
+use pob_core::breakdown::offence;
 use pob_core::breakdown::{Breakdowns, MultiChain};
 
 use super::hands;
@@ -215,47 +216,24 @@ pub(in crate::calc) fn hit_speed(
     (time, hit_time, cooldown, hit_speed): (f64, f64, Option<f64>, f64),
 ) {
     if time_override {
-        b.set(
-            "HitSpeed",
-            vec![
-                format!("1 / {} ^8(hit time override)", f(hit_time, 2)),
-                format!("= {}", f(hit_speed, 2)),
-            ],
-        );
+        offence::hit_time_override(b, hit_time, hit_speed);
         return;
     }
     let Some(multiplier) = multiplier else {
         return;
     };
-    let mut lines = Vec::new();
-    if ne(multiplier.floor(), multiplier) {
-        lines.push(format!(
-            "^x5CF0BBNOTE: First stage has a {}x channel time multiplier",
-            f(multiplier - multiplier.floor(), 2)
-        ));
-    }
-    let kind = if attack { "attack" } else { "cast" };
-    lines.push(format!("{} ^8({kind} time)", f(time, 2)));
-    lines.push(format!(
-        "x {} ^8(channel time multiplier)",
-        f(multiplier, 2)
-    ));
-    lines.push(format!("= {}", f(hit_time, 2)));
-    b.set("HitTime", lines);
-    let first = match cooldown {
-        Some(cd) if triggered => format!(
-            "1 / min({}, {}) ^8min(hit time, cooldown)",
-            f(hit_time, 2),
-            f(cd, 2)
-        ),
-        Some(cd) => format!(
-            "1 / ({} + {}) ^8(hit time + cooldown)",
-            f(hit_time, 2),
-            f(cd, 2)
-        ),
-        None => format!("1 / {} ^8(hit time)", f(hit_time, 2)),
-    };
-    b.set("HitSpeed", vec![first, format!("= {}", f(hit_speed, 2))]);
+    offence::channel_hit(
+        b,
+        &offence::ChannelHit {
+            multiplier,
+            kind: if attack { "attack" } else { "cast" },
+            time,
+            hit_time,
+            cooldown,
+            triggered,
+            hit_speed,
+        },
+    );
 }
 
 /// What upstream's `breakdown.TotalDPS` reads (`CalcOffence.lua:4100-4114`).

@@ -19,6 +19,7 @@ use super::super::{
     prepare_skill_setup, skill_cfg, skill_disabled, unarmed_weapon,
 };
 use super::{breakdown, leech, mod_queries, skill_state};
+use crate::calc::breakdown::calcs;
 use crate::calc::items::Weapon;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
@@ -102,6 +103,7 @@ pub(in crate::calc::offence) fn evaluate_skill(
         action_speed,
         tick_rate: env.misc.server_tick_rate,
         is_trap_or_mine: is_trap_or_mine(&setup),
+        breakdowns: out.as_ref().is_some_and(|o| o.breakdowns.is_some()),
     };
     let summary = evaluate_passes(
         &pass_ctx,
@@ -169,6 +171,7 @@ fn evaluate_passes(
         if let Some(trigger) = trigger {
             trigger.record(o);
         }
+        record_breakdowns(ctx, &passes, (is_attack, shield_attack, combines_hits), o);
     }
 
     let dot_inputs = DotPassInputs {
@@ -204,6 +207,30 @@ fn evaluate_passes(
         mod_queries::run(queries, ctx, &passes);
     }
     summary
+}
+
+/// Writes the breakdowns of the skill, in a calculation of the Calcs tab.
+fn record_breakdowns(
+    ctx: &PassContext<'_>,
+    passes: &[HandResult],
+    (is_attack, shield_attack, combines_hits): (bool, bool, bool),
+    o: &mut CalcOutput,
+) {
+    let Some(mut b) = o.breakdowns.take() else {
+        return;
+    };
+    let pass_kind = match (is_attack, shield_attack) {
+        (false, _) => calcs::offence::PassKind::Skill,
+        (true, false) => calcs::offence::PassKind::Weapons,
+        (true, true) => calcs::offence::PassKind::OffHand,
+    };
+    let kind = calcs::offence::SkillPasses {
+        kind: pass_kind,
+        combines_hits,
+        double_hits: double_hits_when_dual_wielding(ctx.setup),
+    };
+    calcs::offence::skill(&mut b, ctx, passes, kind, o);
+    o.breakdowns = Some(b);
 }
 
 fn set_missing_hand_stats(out: &mut CalcOutput) {
