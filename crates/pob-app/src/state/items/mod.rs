@@ -8,6 +8,9 @@ mod controls;
 #[cfg(test)]
 mod controls_tests;
 mod craft;
+mod forbidden;
+#[cfg(test)]
+mod forbidden_tests;
 mod item_ranking;
 #[cfg(test)]
 mod item_ranking_tests;
