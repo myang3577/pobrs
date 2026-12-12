@@ -109,7 +109,7 @@ Test Bow
             &gem_slot("BowShot", false),
             &custom(lines),
         )?;
-        num(&out, "AverageHit")
+        num(&out, "MainHand.AverageHit")
     };
     let flag = "Increases and Reductions to Projectile Speed also apply to Damage with Bows";
     let plain = hit("")?;

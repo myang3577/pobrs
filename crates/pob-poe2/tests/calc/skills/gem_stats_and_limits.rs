@@ -381,13 +381,13 @@ Attacks per Second: 1.00
     // Attack hit speed adds cooldown (`CalcOffence.lua:3260`).
     assert!((num(&four, "HitSpeed")? - 1.0 / (4.0 * time + cd)).abs() < 1e-9);
     // Stage 1: 100 phys + 100 fire = 200; stage 4: 100 phys + 400 fire = 500 (2.5x).
+    let one_hit = num(&one, "MainHand.AverageHit")?;
+    let four_hit = num(&four, "MainHand.AverageHit")?;
     assert!(
-        (num(&four, "AverageHit")? - num(&one, "AverageHit")? * 2.5).abs() < 1e-6,
-        "four={} one={}",
-        num(&four, "AverageHit")?,
-        num(&one, "AverageHit")?
+        (four_hit - one_hit * 2.5).abs() < 1e-6,
+        "four={four_hit} one={one_hit}"
     );
     assert_eq!(num(&clamped, "HitTime")?, num(&four, "HitTime")?);
-    assert_eq!(num(&clamped, "AverageHit")?, num(&four, "AverageHit")?);
+    assert_eq!(num(&clamped, "MainHand.AverageHit")?, four_hit);
     Ok(())
 }

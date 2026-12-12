@@ -68,6 +68,7 @@ fn record_hand_outputs(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
             "CritEffect",
             1.0 + comb.crit_chance / 100.0 * (comb.crit_multiplier - 1.0),
         );
+        o.set("AverageHit", comb.average_hit);
         hit::hands::record_base_damage(o, "", &passes[0]);
     }
     if let Some(r) = passes[0].reload {
@@ -81,7 +82,6 @@ fn record_hand_outputs(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
         o.set("ChanceToNotConsumeAmmo", r.chance_no_consume);
         o.set("ChanceToReloadInstantly", r.chance_instant);
     }
-    o.set("AverageHit", comb.average_hit);
     o.set("AverageDamage", comb.average_damage);
     o.set("TotalDPS", comb.total_dps);
 }

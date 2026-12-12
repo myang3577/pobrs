@@ -8,7 +8,6 @@ poe2/variations/granted/bases/Legacy of Deidbell in helmet/On Kill Monster Explo
 poe2/variations/granted/tree/ascendancy/Warbringer/Warcaller's Bellow/On Kill Monster Explosion
 poe2/variations/granted/uniques/Adonia's Ego/Pinnacle of Power
 poe2/variations/granted/wS-S5R5EYZfC/Living Lightning
-poe2/variations/granted/wS-S5R5EYZfC/Skeletal Warrior Minion
 poe2/variations/granted/xaCkR1jc6SCN/Apocalypse
 poe2/variations/granted/xaCkR1jc6SCN/Crash Lightning
 poe2/variations/granted/xaCkR1jc6SCN/Crater

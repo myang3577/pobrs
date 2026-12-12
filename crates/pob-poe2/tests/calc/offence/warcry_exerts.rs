@@ -87,10 +87,10 @@ fn evaluate_with(
 }
 
 fn average_hit(skill: &Value, cry_enabled: bool) -> Result<f64, String> {
-    num(
-        &evaluate(skill, &infernal_cry(), cry_enabled)?,
-        "AverageHit",
-    )
+    let out = evaluate(skill, &infernal_cry(), cry_enabled)?;
+    out.number("MainHand.AverageHit")
+        .or_else(|| out.number("AverageHit"))
+        .ok_or_else(|| "missing average hit".to_owned())
 }
 
 #[test]
@@ -99,7 +99,7 @@ fn melee_attack_gains_fire_damage_by_infernal_cry_uptime() -> Result<(), String>
     let out = evaluate(&skill, &infernal_cry(), true)?;
     assert_eq!(num(&out, "InfernalCryUptimeRatio")?, 100.0);
     // 100% uptime of 40% of the physical damage gained as fire.
-    let ratio = num(&out, "AverageHit")? / average_hit(&skill, false)?;
+    let ratio = num(&out, "MainHand.AverageHit")? / average_hit(&skill, false)?;
     assert!(ratio > 1.3, "ratio {ratio}");
     Ok(())
 }
@@ -111,9 +111,9 @@ fn spells_and_ranged_attacks_gain_no_fire_damage() -> Result<(), String> {
         &["Attack", "RangedAttack"],
         &["attack", "hit", "projectile"],
     );
-    for skill in [spell, ranged] {
+    for (skill, key) in [(spell, "AverageHit"), (ranged, "MainHand.AverageHit")] {
         let out = evaluate(&skill, &infernal_cry(), true)?;
-        assert_eq!(num(&out, "AverageHit")?, average_hit(&skill, false)?);
+        assert_eq!(num(&out, key)?, average_hit(&skill, false)?);
         assert!(num(&out, "InfernalCryUptimeRatio").is_err());
     }
     Ok(())
@@ -199,7 +199,10 @@ fn empowered_uptime_override_applies_without_a_warcry() -> Result<(), String> {
 #[test]
 fn skills_that_no_warcry_exerts_gain_no_fire_damage() -> Result<(), String> {
     let exerted = hit_skill(&["Attack", "Melee"], &["attack", "hit", "melee"]);
-    let exerted_hit = num(&evaluate(&exerted, &infernal_cry(), true)?, "AverageHit")?;
+    let exerted_hit = num(
+        &evaluate(&exerted, &infernal_cry(), true)?,
+        "MainHand.AverageHit",
+    )?;
     for kind in [
         "NeverExertable",
         "Triggered",
@@ -210,11 +213,11 @@ fn skills_that_no_warcry_exerts_gain_no_fire_damage() -> Result<(), String> {
         let out = evaluate(&skill, &infernal_cry(), true)?;
         assert!(num(&out, "InfernalCryUptimeRatio").is_err(), "{kind}");
         assert_eq!(
-            num(&out, "AverageHit")?,
+            num(&out, "MainHand.AverageHit")?,
             average_hit(&skill, false)?,
             "{kind}"
         );
-        assert!(num(&out, "AverageHit")? < exerted_hit, "{kind}");
+        assert!(num(&out, "MainHand.AverageHit")? < exerted_hit, "{kind}");
     }
     Ok(())
 }

@@ -19,17 +19,8 @@ poe2/variations/skills/b-PE53yEnGTe/scep_saved_off
 poe2/variations/skills/b-PE53yEnGTe/wand_plain_slot
 poe2/variations/skills/b-PE53yEnGTe/wand_stale_first_main3
 poe2/variations/skills/qc817HhnYp_D/dory
-poe2/variations/skills/wS-S5R5EYZfC/m3
-poe2/variations/skills/wS-S5R5EYZfC/m7
-poe2/variations/skills/wS-S5R5EYZfC/m8
-poe2/variations/skills/wS-S5R5EYZfC/main3
-poe2/variations/skills/wS-S5R5EYZfC/main7
-poe2/variations/skills/wS-S5R5EYZfC/main8
 poe2/variations/skills/wS-S5R5EYZfC/mod054
 poe2/variations/skills/wS-S5R5EYZfC/mod121
-poe2/variations/skills/wS-S5R5EYZfC/scep_migrate
-poe2/variations/skills/wS-S5R5EYZfC/scep_migrate2
-poe2/variations/skills/wS-S5R5EYZfC/scep_saved_main
 poe2/variations/skills/wS-S5R5EYZfC/wand_stale_last
 poe2/variations/skills/xaCkR1jc6SCN/base
 poe2/variations/skills/xaCkR1jc6SCN/dory

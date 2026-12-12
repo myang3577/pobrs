@@ -296,6 +296,9 @@ fn record_outputs(
     };
     outputs::record(&input, out);
     if let Some(b) = breakdown {
+        if b.stat_key == "AverageHit" {
+            b.final_value = comb.average_hit;
+        }
         leech::capture(b, &input.hit_stats(), out);
     }
 }

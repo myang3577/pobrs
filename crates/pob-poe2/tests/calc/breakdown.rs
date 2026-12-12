@@ -128,10 +128,10 @@ fn assert_breakdown_totals(
             continue;
         }
         let detail = required_breakdown(doc, input, key)?;
-        let output_key = if key == "Accuracy" {
-            "MainHand.Accuracy"
-        } else {
-            key
+        let output_key = match key {
+            "Accuracy" => "MainHand.Accuracy",
+            "AverageHit" => "MainHand.AverageHit",
+            _ => key,
         };
         assert_eq!(output.number(output_key), Some(detail.final_value), "{key}");
         if composite_stats().contains(&key) {
