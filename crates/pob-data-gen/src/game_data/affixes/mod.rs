@@ -1,5 +1,8 @@
 //! Normalized item affix definitions exported from upstream `PoB` `Data/Mod*.lua` tables.
 
+mod crucible;
+pub use crucible::{CrucibleCatalog, CrucibleMod};
+
 use serde::{Deserialize, Serialize};
 
 /// Slot kind of an item affix.

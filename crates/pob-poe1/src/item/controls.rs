@@ -136,6 +136,8 @@ pub struct CraftModSource {
     pub roll_id: u32,
     /// Whether the modifier is explicit and enabled for the selected variant.
     pub active_explicit: bool,
+    /// Whether the line belongs to the Crucible tree.
+    pub crucible: bool,
 }
 
 impl ParsedItem {
@@ -189,6 +191,7 @@ impl ParsedItem {
                     implicit,
                     roll_id: id,
                     active_explicit,
+                    crucible: source.target == Target::Crucible,
                 })
             })
             .collect();

@@ -674,6 +674,7 @@ if clusters_json then
 	file:write(',\n"cluster_jewels":', clusters_json)
 end
 if game == "poe1" then
+	file:write(',\n"crucible":', dofile(script_dir .. "/export_crucible.lua")(src, codec, array))
 	file:write(',\n"tattoos":', dofile(script_dir .. "/export_tattoos.lua")(src, codec, array))
 end
 -- Both games have Legion passives. Only PoE 1 has the lookup tables and their node index.

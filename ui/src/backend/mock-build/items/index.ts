@@ -31,6 +31,8 @@ import {
   mockClusterJewelAffixes,
   mockClusterJewelCatalog,
   mockCraftClusterJewel,
+  mockCrucibleNodes,
+  mockCrucibleText,
 } from "./affixes";
 import { mockRunes, parseMockItemControls, parseMockItemCraftState } from "../item-controls";
 import { compatibleSlotsForItem } from "../../../header/item-slots";
@@ -371,6 +373,8 @@ type ItemMockCommands = ReturnType<typeof createItemControlMockCommands> &
     | "clusterJewelAffixes"
     | "clusterJewelCatalog"
     | "craftClusterJewel"
+    | "crucibleNodes"
+    | "cruciblePreview"
     | "deleteItem"
     | "deleteItems"
     | "duplicatePoolItem"
@@ -417,8 +421,9 @@ function createItemMockCommands(
   edit: (fn: (build: BuildView) => BuildView) => BuildView,
   ranking: ItemRankContext,
 ): ItemMockCommands {
+  const controls = createItemControlMockCommands(edit);
   return {
-    ...createItemControlMockCommands(edit),
+    ...controls,
     addItem: async (rawText) => edit((build) => addItem(build, rawText)),
     applyItemAffix: async (itemId, request) => {
       ranking.loadedContext();
@@ -435,6 +440,9 @@ function createItemMockCommands(
       requirePoe1Loaded(ranking);
       return edit((build) => mockCraftClusterJewel(build, spec));
     },
+    crucibleNodes: async (itemId) => mockCrucibleNodes(ranking.loadedContext().build, itemId),
+    cruciblePreview: async (itemId, selections) =>
+      mockCrucibleText(ranking.loadedContext().build, itemId, selections),
     deleteItem: async (itemId) => edit((build) => deletePoolItem(build, itemId)),
     deleteItems: async (itemIds) =>
       edit((build) => {
@@ -465,6 +473,13 @@ function createItemMockCommands(
     unequipSlot: async (slot) => edit((build) => unequipSlot(build, slot)),
     updateItemById: async (itemId, rawText) =>
       edit((build) => updateItemById(build, itemId, rawText)),
+    updateItemCraft: async (itemId, patch) => {
+      if (patch.crucible === undefined) {
+        return controls.updateItemCraft(itemId, patch);
+      }
+      const nodes = patch.crucible;
+      return edit((build) => updateItemById(build, itemId, mockCrucibleText(build, itemId, nodes)));
+    },
     updateItemText: async (slot, rawText) => edit((build) => updateItemText(build, slot, rawText)),
   };
 }

@@ -26,7 +26,7 @@ use pob_core::Game;
 use pob_core::mod_scalability::ModScalability;
 use serde::{Deserialize, Serialize};
 
-pub use affixes::{AffixSource, AffixType, ItemAffixDef};
+pub use affixes::{AffixSource, AffixType, CrucibleCatalog, CrucibleMod, ItemAffixDef};
 pub use boss_skills::{BossSkillDamage, BossSkillDef, BossSkillVersion};
 pub use cluster_jewels::{ClusterJewelDef, ClusterJewelSkillDef};
 pub use config_options::{
@@ -72,6 +72,8 @@ struct RawGameDataBundle {
     #[serde(default)]
     foulborn: Vec<FoulbornModDef>,
     item_affixes: Vec<ItemAffixDef>,
+    #[serde(default)]
+    crucible: Option<CrucibleCatalog>,
     config_options: Vec<ConfigSection>,
     boss_skills: BTreeMap<String, BossSkillDef>,
     mod_scalability: ModScalability,
@@ -115,6 +117,9 @@ pub struct GameDataBundle {
     pub foulborn: Vec<FoulbornModDef>,
     /// Rollable and craftable item affixes.
     pub item_affixes: Vec<ItemAffixDef>,
+    /// Crucible modifiers and unique item eligibility tags from `PoE` 1.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub crucible: Option<CrucibleCatalog>,
     /// Configuration sections and controls, in upstream order.
     pub config_options: Vec<ConfigSection>,
     /// Boss skills by the value of the `presetBossSkills` option.
@@ -275,6 +280,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             rares: raw.rares,
             foulborn: raw.foulborn,
             item_affixes: raw.item_affixes,
+            crucible: raw.crucible,
             config_options: raw.config_options,
             boss_skills: raw.boss_skills,
             mod_scalability: raw.mod_scalability,

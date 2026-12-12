@@ -3,7 +3,7 @@
 
 use pob_app::{
     AffixQuery, ApplyAffixRequest, ClusterJewelAffixPool, ClusterJewelCatalog,
-    ClusterJewelCraftSpec, ItemAffixPool, ItemAffixPreviews,
+    ClusterJewelCraftSpec, CrucibleNode, ItemAffixPool, ItemAffixPreviews,
 };
 use tauri::State;
 
@@ -123,4 +123,34 @@ pub(crate) async fn craft_cluster_jewel(
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| desktop.craft_cluster_jewel(&spec)).await
+}
+
+#[tauri::command]
+pub(crate) async fn crucible_nodes(
+    item_id: u32,
+    state: State<'_, DesktopState>,
+) -> Result<Vec<CrucibleNode>, String> {
+    run_blocking(state, move |desktop| {
+        desktop
+            .lock()?
+            .crucible_nodes(item_id)
+            .map(|nodes| nodes.map_or_else(Vec::new, Vec::from))
+            .map_err(|err| err.to_string())
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn crucible_preview(
+    item_id: u32,
+    selections: [String; 5],
+    state: State<'_, DesktopState>,
+) -> Result<String, String> {
+    run_blocking(state, move |desktop| {
+        desktop
+            .lock()?
+            .crucible_preview(item_id, &selections)
+            .map_err(|err| err.to_string())
+    })
+    .await
 }

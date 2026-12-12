@@ -37,6 +37,7 @@ pub(super) struct Source {
     pub(super) roll_id: Option<u32>,
     /// Whether this is an active explicit modifier of a `PoE` 1 item.
     pub(super) active_explicit: bool,
+    pub(super) crucible: bool,
 }
 
 #[expect(clippy::struct_excessive_bools, reason = "independent item flags")]
@@ -418,6 +419,7 @@ pub(super) fn parsed_sources(
                     implicit: source.implicit,
                     roll_id: Some(source.roll_id),
                     active_explicit: source.active_explicit,
+                    crucible: source.crucible,
                 })
                 .collect();
             (ParsedProperties::poe1(parsed), sources)
@@ -431,6 +433,7 @@ pub(super) fn parsed_sources(
                     implicit: source.implicit,
                     roll_id: source.roll_id,
                     active_explicit: false,
+                    crucible: false,
                 })
                 .collect();
             (ParsedProperties::poe2(parsed, reader.data()), sources)

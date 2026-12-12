@@ -131,6 +131,8 @@ function ItemCraftWorkbench({
           )}
           <ItemSections
             game={game}
+            loaded={loaded}
+            itemId={itemId}
             craftState={craftState}
             disabled={disabled}
             onPatch={applyPatch}

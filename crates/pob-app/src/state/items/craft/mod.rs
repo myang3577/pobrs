@@ -4,6 +4,8 @@ mod affix;
 mod anoint;
 mod catalyst;
 mod cluster;
+mod crucible;
+pub use crucible::{CrucibleNode, CrucibleOption};
 mod foulborn;
 pub(in crate::state) mod identity;
 mod properties;
@@ -75,6 +77,8 @@ pub struct ItemCraftPatch {
     pub foulborn: Option<FoulbornPatch>,
     /// Enchantments of a cluster jewel.
     pub cluster: Option<ClusterPatch>,
+    /// Modifier IDs at the five Crucible nodes. An empty ID clears a node.
+    pub crucible: Option<crucible::Selections>,
     /// Catalyst for a jewellery item or a `PoE` 2 jewel. An explicit null clears the catalyst and
     /// its quality.
     #[serde(
@@ -328,6 +332,9 @@ impl AppState {
             let data = state.bundle(game).map(|bundle| &bundle.data);
             let mut editor = CraftText::new(game, raw, data);
             apply_patch(game, &mut editor, &patch, data, state.active_tree()?)?;
+            if let Some(nodes) = &patch.crucible {
+                crucible::set_nodes(game, &mut editor, raw, data, state.active_tree()?, nodes)?;
+            }
             let mut updated = editor.finish(game, raw, data);
             if let (Some(_), Some(data)) = (patch.remove_mod_index, data) {
                 updated = with_affix_identity(game, updated, data);

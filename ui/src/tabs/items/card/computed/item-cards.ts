@@ -9,11 +9,14 @@ import type {
   ItemComparison,
 } from "../../../../backend/types";
 import { createContext, useContext, useEffect, useState } from "react";
+import type { AffixCommands } from "../../../../backend/types/affixes";
 import type { CardLineRef } from "../../../../backend/types/commands";
 
 interface ItemCardSource {
   /** Cards of the items of the build, by item ID. */
   readonly cards: Readonly<Record<string, ItemCardContent>>;
+  readonly crucibleNodes?: AffixCommands["crucibleNodes"] | undefined;
+  readonly cruciblePreview?: AffixCommands["cruciblePreview"] | undefined;
   readonly itemCard: (rawText: string) => Promise<ItemCardContent>;
   readonly compareItem: (
     item: ComparedItem,

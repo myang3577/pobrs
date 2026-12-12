@@ -18,6 +18,7 @@ import {
 import { parseItemCard, parseItemComparisons } from "./validate/item-craft/item-queries";
 import type { CardLineRef } from "./types/commands";
 import { parseAffixPreviews } from "./validate/items";
+import { parseCrucibleNodes } from "./validate/affixes/crucible";
 import { parseItemDiffPreview } from "./validate/build-view";
 
 type ItemCommands = Pick<
@@ -28,6 +29,8 @@ type ItemCommands = Pick<
   | "clusterJewelAffixes"
   | "clusterJewelCatalog"
   | "craftClusterJewel"
+  | "crucibleNodes"
+  | "cruciblePreview"
   | "deleteItem"
   | "deleteItems"
   | "duplicatePoolItem"
@@ -53,9 +56,9 @@ type ItemCommands = Pick<
   | "updateItemText"
 >;
 
-function parseMigratedItemText(value: unknown): string {
+function parseItemText(value: unknown, command: string): string {
   if (typeof value !== "string") {
-    throw new TypeError("migrated_item_text: expected item text");
+    throw new TypeError(`${command}: expected item text`);
   }
   return value;
 }
@@ -80,6 +83,10 @@ function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
     compareItem: async (item: ComparedItem, slot: string | null) =>
       parseItemComparisons(await invoke("compare_item", { item, slot }), "compare_item"),
     craftClusterJewel: async (spec: ClusterJewelCraftSpec) => edit("craft_cluster_jewel", { spec }),
+    crucibleNodes: async (itemId: number) =>
+      parseCrucibleNodes(await invoke("crucible_nodes", { itemId })),
+    cruciblePreview: async (itemId, selections) =>
+      parseItemText(await invoke("crucible_preview", { itemId, selections }), "crucible_preview"),
     deleteItem: async (itemId: number) => edit("delete_item", { itemId }),
     deleteItems: async (itemIds: readonly number[]) => edit("delete_items", { itemIds }),
     duplicatePoolItem: async (itemId: number) => edit("duplicate_pool_item", { itemId }),
@@ -92,7 +99,7 @@ function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
     itemCard: async (rawText: string) =>
       parseItemCard(await invoke("item_card", { rawText }), "item_card"),
     migratedItemText: async (rawText: string) =>
-      parseMigratedItemText(await invoke("migrated_item_text", { rawText })),
+      parseItemText(await invoke("migrated_item_text", { rawText }), "migrated_item_text"),
     moveItem: async (itemId: number, beforeId: number | null) =>
       edit("move_item", { beforeId, itemId }),
     previewEquipItem: async (slot: string, rawText: string) =>

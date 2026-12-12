@@ -158,8 +158,15 @@ interface ClusterJewelCraftSpec {
   readonly equip_socket_node_id?: number | null | undefined;
 }
 
+interface CrucibleNode {
+  readonly options: readonly { readonly id: string; readonly label: string }[];
+  readonly selected: string;
+}
+
 /** The IPC commands of affix crafts. */
 interface AffixCommands {
+  crucibleNodes: (itemId: number) => Promise<readonly CrucibleNode[]>;
+  cruciblePreview: (itemId: number, selections: readonly string[]) => Promise<string>;
   /** Lists rollable and bench-craftable affix groups and occupancy counts for an item. */
   availableItemAffixes: (itemId: number, query?: AffixQuery) => Promise<ItemAffixPool>;
   /** Applies a structured affix tier from the game data pool to an item in one undo step. */
@@ -182,6 +189,7 @@ export type {
   ClusterJewelDef,
   ClusterJewelNotableOption,
   ClusterJewelSkillDef,
+  CrucibleNode,
   ItemAffixPool,
   ItemAffixPreviews,
 };

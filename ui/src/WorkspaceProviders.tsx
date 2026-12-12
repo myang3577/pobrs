@@ -10,7 +10,14 @@ interface WorkspaceProvidersProps {
   readonly build: BuildView | undefined;
   readonly queries: Pick<
     Workbench,
-    "buildRevision" | "compareItem" | "edits" | "itemAffixPreviews" | "itemCard" | "rankItems"
+    | "buildRevision"
+    | "compareItem"
+    | "crucibleNodes"
+    | "cruciblePreview"
+    | "edits"
+    | "itemAffixPreviews"
+    | "itemCard"
+    | "rankItems"
   >;
   readonly children: ReactNode;
 }
@@ -28,6 +35,8 @@ function WorkspaceProviders({ build, children, queries }: WorkspaceProvidersProp
         <ItemCardsProvider
           cards={build?.item_cards ?? NO_CARDS}
           compareItem={queries.compareItem}
+          crucibleNodes={queries.crucibleNodes}
+          cruciblePreview={queries.cruciblePreview}
           itemAffixPreviews={queries.itemAffixPreviews}
           itemCard={queries.itemCard}
           rankItems={queries.rankItems}

@@ -66,10 +66,11 @@ impl CraftText {
             .iter()
             .filter_map(|source| mod_at(&lines, source))
             .collect::<Vec<_>>();
-        let anoints = mods
+        let anoints = sources
             .iter()
-            .filter_map(|line| anointed_node(&line.text))
-            .map(str::to_owned)
+            .filter(|source| !source.crucible)
+            .filter_map(|source| mod_at(&lines, source))
+            .filter_map(|line| anointed_node(&line.text).map(str::to_owned))
             .collect();
         let enchant_limit = parsed.enchant_limit;
         let properties = parsed.state(game, &identity, &raw.text, mods, anoints, data);
@@ -332,6 +333,18 @@ impl CraftText {
         }
     }
 
+    pub(super) fn clear_crucible(&mut self) {
+        let sources: Vec<_> = self
+            .sources
+            .iter()
+            .filter(|source| source.crucible)
+            .map(|source| source.lines.clone())
+            .collect();
+        for range in sources {
+            self.remove_source(&range);
+        }
+    }
+
     pub(super) fn insert_mod(&mut self, text: String, implicit: bool) {
         let mut position = self.mod_position(implicit);
         if self.under_header(position) {
@@ -353,6 +366,7 @@ impl CraftText {
             implicit,
             roll_id: None,
             active_explicit: !implicit,
+            crucible: false,
         });
     }
 
