@@ -1,6 +1,7 @@
 // Props are readonly at the interface level.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { BreakdownRadius } from "./BreakdownRadius";
 import { BreakdownTableBody } from "./BreakdownTableBody";
 import type { BreakdownView } from "../../../backend/types";
 import type { JSX } from "react";
@@ -23,6 +24,7 @@ function BreakdownText({ breakdown }: { readonly breakdown: BreakdownView }): JS
           ))}
         </div>
       )}
+      {breakdown.radius !== null && <BreakdownRadius radius={breakdown.radius} />}
       {withKeys(breakdown.tables, (table) => table.columns.join("|")).map(({ item, key }) => (
         <BreakdownTableBody key={key} table={item} />
       ))}

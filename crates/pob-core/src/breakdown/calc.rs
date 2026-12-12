@@ -11,6 +11,8 @@ pub struct CalcBreakdown {
     pub lines: Vec<String>,
     /// Tables, in the order that upstream shows them.
     pub tables: Vec<BreakdownTable>,
+    /// Radius of an area, in tenths of a metre, for upstream's picture of the area.
+    pub radius: Option<f64>,
 }
 
 /// A table of a breakdown.
@@ -32,7 +34,7 @@ impl CalcBreakdown {
     pub fn lines(lines: Vec<String>) -> Self {
         Self {
             lines,
-            tables: Vec::new(),
+            ..Self::default()
         }
     }
 

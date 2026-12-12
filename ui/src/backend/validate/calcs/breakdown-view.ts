@@ -1,5 +1,11 @@
 import type { BreakdownTableView, BreakdownView, TextSpan } from "../../types/calcs";
-import { expectArray, expectNullableString, expectRecord, invalidResponse } from "../primitives";
+import {
+  expectArray,
+  expectNullableNumber,
+  expectNullableString,
+  expectRecord,
+  invalidResponse,
+} from "../primitives";
 import { parseSpan } from "./sections";
 
 function parseSpanList(value: unknown, command: string, field: string): readonly TextSpan[] {
@@ -37,6 +43,7 @@ function parseBreakdownView(value: unknown, command: string): BreakdownView | un
   const obj = expectRecord(value, command, "breakdown");
   return {
     lines: expectArray(obj, "lines", command).map((line) => parseSpanList(line, command, "lines")),
+    radius: expectNullableNumber(obj, "radius", command),
     tables: expectArray(obj, "tables", command).map((table) => parseTable(table, command)),
   };
 }
