@@ -2,6 +2,7 @@
 //! `CalcMirages.lua`).
 
 pub(in crate::calc) mod area;
+pub(in crate::calc) mod costs;
 pub(in crate::calc) mod crit;
 pub(in crate::calc) mod damage;
 pub(in crate::calc) mod hands;
