@@ -96,7 +96,7 @@ pub(crate) fn weapon_base(
     json!({
         "implicit_mod_types": [],
         "name": name, "item_type": item_type, "tags": [],
-        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
         "weapon": weapon
     })
 }
@@ -136,7 +136,7 @@ pub(crate) fn life_flask() -> Value {
     json!({
         "implicit_mod_types": [],
         "name": "Ultimate Life Flask", "item_type": "Flask", "sub_type": "Life", "tags": [],
-        "req_level": 60, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+        "req_level": 60, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
         "flask": { "life": 920.0, "mana": 0.0, "duration": 3.0, "charges_used": 10.0,
                    "charges_max": 75.0, "buff": [] }
     })

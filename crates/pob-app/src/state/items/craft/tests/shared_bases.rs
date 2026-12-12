@@ -11,7 +11,7 @@ fn mail(id: &str, req_level: u32, tag: &str) -> Value {
     json!({
         "implicit_mod_types": [],
         "name": "Grasping Mail", "base_id": id, "item_type": "Body Armour", "tags": [tag],
-        "req_level": req_level, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false
+        "req_level": req_level, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false
     })
 }
 

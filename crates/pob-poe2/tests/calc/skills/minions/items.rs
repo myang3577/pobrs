@@ -66,7 +66,7 @@ Maul</Item>
 fn hit(selects_set: bool, active_set: u32, gem: &str) -> Result<f64, String> {
     num(
         &eval(selects_set, active_set, gem)?,
-        "Minion.PhysicalMinBase",
+        "Minion.MainHand.PhysicalMinBase",
     )
 }
 

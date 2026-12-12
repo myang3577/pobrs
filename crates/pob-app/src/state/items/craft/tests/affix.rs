@@ -15,25 +15,25 @@ fn poe1_bases() -> Value {
          "socket_limit": null, "tags": ["ring", "default"],
          "influence_tags": {"shaper": "ring_shaper", "elder": "ring_elder"},
          "implicit": "(20-30)% increased Global Critical Strike Chance",
-         "req_level": 20, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+         "req_level": 20, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
          "weapon": null, "armour": null, "flask": null, "charm": null, "tincture": null},
         {"implicit_mod_types": [], "name": "Amber Amulet", "base_id": null, "item_type": "Amulet", "sub_type": null,
          "socket_limit": null, "tags": ["amulet", "default"],
          "influence_tags": {"shaper": "amulet_shaper"},
          "implicit": "+(20-30) to Strength",
-         "req_level": 5, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+         "req_level": 5, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
          "weapon": null, "armour": null, "flask": null, "charm": null, "tincture": null},
         {"implicit_mod_types": [], "name": "Divine Life Flask", "base_id": null, "item_type": "Flask", "sub_type": "Life",
          "socket_limit": null, "tags": ["flask", "life_flask", "default"],
          "implicit": null, "req_level": 60, "req_str": 0, "req_dex": 0, "req_int": 0,
-         "hidden": false, "weapon": null, "armour": null,
+         "hidden": false, "granted_skills_have_no_reservation": false, "weapon": null, "armour": null,
          "flask": {"life": 2400, "mana": 0, "duration": 3.5, "charges_used": 15,
                    "charges_max": 45, "buff": []},
          "charm": null, "tincture": null},
         {"implicit_mod_types": [], "name": "Crimson Jewel", "base_id": null, "item_type": "Jewel", "sub_type": null,
          "socket_limit": null, "tags": ["jewel", "strjewel", "default"],
          "implicit": null, "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0,
-         "hidden": false, "weapon": null, "armour": null, "flask": null, "charm": null,
+         "hidden": false, "granted_skills_have_no_reservation": false, "weapon": null, "armour": null, "flask": null, "charm": null,
          "tincture": null}
     ])
 }
@@ -257,7 +257,7 @@ fn apply_affix_promotes_normal_flask_to_magic_and_supports_poe2_charms() -> Test
             {"implicit_mod_types": [], "name": "Ruby Charm", "base_id": null, "item_type": "Charm", "sub_type": null,
              "socket_limit": null, "tags": ["default", "flask", "utility_flask"],
              "implicit": null, "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0,
-             "hidden": false, "weapon": null, "armour": null, "flask": null,
+             "hidden": false, "granted_skills_have_no_reservation": false, "weapon": null, "armour": null, "flask": null,
              "charm": {"life": 0, "mana": 0, "duration": 3.0, "charges_used": 20,
                        "charges_max": 40, "buff": []},
              "tincture": null}
@@ -392,7 +392,7 @@ fn analyze_existing_mods_matches_hybrid_only_when_all_lines_are_present() -> Tes
          "sub_type": "Armour/Energy Shield", "socket_limit": 6,
          "tags": ["str_int_armour", "body_armour", "armour", "default"],
          "implicit": null, "req_level": 70, "req_str": 99, "req_dex": 0, "req_int": 115,
-         "hidden": false, "weapon": null, "armour": null, "flask": null, "charm": null,
+         "hidden": false, "granted_skills_have_no_reservation": false, "weapon": null, "armour": null, "flask": null, "charm": null,
          "tincture": null}
     ]);
     // Place the 2-line hybrid BEFORE the single-line ES affix in data order.
@@ -483,7 +483,7 @@ fn apply_affix_writes_poe2_timelost_radius_prefix() -> TestResult {
             {"implicit_mod_types": [], "name": "Time-Lost Ruby", "base_id": null, "item_type": "Jewel", "sub_type": null,
              "socket_limit": null, "tags": ["default", "jewel", "str_radius_jewel", "radius_jewel"],
              "implicit": null, "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0,
-             "hidden": false, "weapon": null, "armour": null, "flask": null, "charm": null,
+             "hidden": false, "granted_skills_have_no_reservation": false, "weapon": null, "armour": null, "flask": null, "charm": null,
              "tincture": null}
         ]),
         json!([

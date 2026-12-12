@@ -13,7 +13,7 @@ type Failure = Box<dyn std::error::Error>;
 fn bow_base() -> serde_json::Value {
     json!({"name": "Test Bow", "item_type": "Bow", "sub_type": null, "implicit_mod_types": [],
         "tags": ["bow", "weapon"], "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0,
-        "hidden": false,
+        "hidden": false, "granted_skills_have_no_reservation": false,
         "weapon": {"phys_min": 10, "phys_max": 20, "fire_min": 0, "fire_max": 0, "cold_min": 0,
             "cold_max": 0, "lightning_min": 0, "lightning_max": 0, "chaos_min": 0,
             "chaos_max": 0, "crit_chance_base": 5, "attack_rate_base": 1.2, "range": 120,

@@ -242,7 +242,7 @@ fn preview_update_item_text_preserves_mod_ranges_on_quality_edit() -> TestResult
             "name": "Plate Vest",
             "item_type": "Body Armour",
             "sub_type": "Armour",
-            "hidden": false,
+            "hidden": false, "granted_skills_have_no_reservation": false,
             "req_level": 1,
             "req_str": 0,
             "req_dex": 0,
@@ -492,7 +492,7 @@ fn equip_pool_item_rejects_incompatible_slots_and_reports_compatible_slots() -> 
 fn limbs_and_viscera_fit_the_slot_of_their_base() -> TestResult {
     let base = |name: &str, item_type: &str, sub_type: Option<&str>, tags: &[&str]| {
         json!({ "name": name, "item_type": item_type, "sub_type": sub_type, "tags": tags,
-            "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+            "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
             "implicit_mod_types": [] })
     };
     let data = |game: Game, base: serde_json::Value| {
