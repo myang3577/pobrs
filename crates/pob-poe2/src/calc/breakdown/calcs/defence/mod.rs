@@ -1,5 +1,6 @@
 //! Breakdowns of the defences (`CalcDefence.lua`, `CalcPerform.lua`).
 
+pub(in crate::calc) mod attributes;
 pub(in crate::calc) mod avoidance;
 pub(in crate::calc) mod drain;
 pub(in crate::calc) mod ehp;

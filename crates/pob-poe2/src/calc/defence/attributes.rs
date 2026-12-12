@@ -4,6 +4,7 @@ use pob_core::breakdown::StatBreakdown;
 use pob_core::mod_db::{Mod, ModDB, ModStore, ModType};
 
 use super::{cfg, round, val};
+use crate::calc::breakdown::calcs::defence as calcs;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
@@ -57,6 +58,9 @@ pub(super) fn attributes(
             b.add_query(&env.db, ModType::Override, &[stat], &cfg());
         }
         let value = attribute(env, stat);
+        if let Some(b) = out.breakdown() {
+            calcs::attributes::attribute(b, &env.db, stat, value);
+        }
         out.set(stat, value);
         env.db.state.set_stat(stat, value);
     }

@@ -30,23 +30,26 @@ pub(in crate::calc) fn breakdown_item_source(doc: &BuildDocument, slot: &str) ->
 /// `colorCodes[item.rarity]..item.name` of the item in `slot`, as the Calcs tab names an item
 /// source. Empty when the slot has no item.
 pub(in crate::calc) fn colored_item_name(doc: &BuildDocument, slot: &str) -> String {
-    equipped_item(doc, slot).map_or_default(|item| {
-        let color = match item.rarity {
-            Rarity::Normal => "^xC8C8C8",
-            Rarity::Magic => "^x8888FF",
-            Rarity::Rare => "^xFFFF77",
-            Rarity::Unique => "^xAF6025",
-            Rarity::Relic => "^x60C060",
-        };
-        // Upstream names a titled item `<title>, <base>`, without the variant in parentheses.
-        let base = item
-            .base_name
-            .as_deref()
-            .filter(|_| matches!(item.rarity, Rarity::Rare | Rarity::Unique | Rarity::Relic))
-            .map(|base| base.split(" (").next().unwrap_or(base));
-        match base {
-            Some(base) => format!("{color}{}, {base}", item.name),
-            None => format!("{color}{}", item.name),
-        }
-    })
+    equipped_item(doc, slot).map_or_default(|item| colored_name(&item))
+}
+
+/// `colorCodes[item.rarity]..item.name`.
+pub(super) fn colored_name(item: &Item) -> String {
+    let color = match item.rarity {
+        Rarity::Normal => "^xC8C8C8",
+        Rarity::Magic => "^x8888FF",
+        Rarity::Rare => "^xFFFF77",
+        Rarity::Unique => "^xAF6025",
+        Rarity::Relic => "^x60C060",
+    };
+    // Upstream names a titled item `<title>, <base>`, without the variant in parentheses.
+    let base = item
+        .base_name
+        .as_deref()
+        .filter(|_| matches!(item.rarity, Rarity::Rare | Rarity::Unique | Rarity::Relic))
+        .map(|base| base.split(" (").next().unwrap_or(base));
+    match base {
+        Some(base) => format!("{color}{}, {base}", item.name),
+        None => format!("{color}{}", item.name),
+    }
 }
