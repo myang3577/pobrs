@@ -280,15 +280,20 @@ fn keystones_merged_after_buff_effects() -> Result<(), String> {
     Ok(())
 }
 
-#[test]
-fn shield_skill_disabled_without_shield() -> Result<(), String> {
-    let shield_skill = skill_def(
+/// An attack that needs a shield.
+fn shield_bash() -> Value {
+    skill_def(
         "ShieldBash",
         Some(1.0),
         &["Attack", "Melee", "RequiresShield"],
         &["attack", "melee"],
         &json!([{ "key": "min_phys", "value": 100.0 }, { "key": "max_phys", "value": 100.0 }]),
-    );
+    )
+}
+
+#[test]
+fn shield_skill_disabled_without_shield() -> Result<(), String> {
+    let shield_skill = shield_bash();
     let bases = json!([
         shield_bases()[0],
         {
@@ -311,6 +316,44 @@ fn shield_skill_disabled_without_shield() -> Result<(), String> {
     )?;
     assert!(num(&with_shield, "TotalDPS")? > 0.0);
     assert!(num(&with_shield, "CombinedDPS")? > 0.0);
+    Ok(())
+}
+
+/// Upstream writes the trap and mine limits and the flask values after the early return for a
+/// disabled skill (`CalcOffence.lua:693-915`).
+#[test]
+fn disabled_main_skill_has_no_limits_or_flask_values() -> Result<(), String> {
+    let shield_skill = shield_bash();
+    let bases = json!([shield_bases()[0], life_flask()]);
+    let items = |shield: &str| {
+        format!(
+            "<Items activeItemSet=\"1\">\
+             <Item id=\"1\">Rarity: NORMAL\nUltimate Life Flask</Item>\
+             <Item id=\"2\">Rarity: NORMAL\nTower Shield</Item>\
+             <ItemSet id=\"1\"><Slot name=\"Flask 1\" itemId=\"1\"/>{shield}</ItemSet></Items>"
+        )
+    };
+    let skills = json!([shield_skill]);
+    let skill = gem_slot("ShieldBash", false);
+    let keys = [
+        "ActiveTrapLimit",
+        "ActiveMineLimit",
+        "LifeFlaskRecovery",
+        "LifeFlask1MaxCharges",
+    ];
+
+    let disabled = eval_build(&skills, &bases, &items(""), &skill, "")?;
+    for key in keys {
+        assert!(disabled.number(key).is_none(), "{key}");
+    }
+
+    let shield = "<Slot name=\"Weapon 2\" itemId=\"2\"/>";
+    let enabled = eval_build(&skills, &bases, &items(shield), &skill, "")?;
+    // Upstream values of the matrix base builds.
+    assert_eq!(num(&enabled, "ActiveTrapLimit")?, 15.0);
+    assert_eq!(num(&enabled, "ActiveMineLimit")?, 15.0);
+    assert_eq!(num(&enabled, "LifeFlaskRecovery")?, 920.0);
+    assert_eq!(num(&enabled, "LifeFlask1MaxCharges")?, 75.0);
     Ok(())
 }
 

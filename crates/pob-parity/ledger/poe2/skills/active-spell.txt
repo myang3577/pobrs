@@ -11,6 +11,5 @@ poe2/skills/active/Molten Shower
 poe2/skills/active/Righteous Descent
 poe2/skills/active/Righteous Descent stat set 2
 poe2/skills/active/Ritual Sacrifice
-poe2/skills/active/Savage Fury skill 2
 poe2/skills/active/Temporal Rift
 poe2/skills/active/Trail of Caltrops skill 2

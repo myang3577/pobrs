@@ -221,6 +221,22 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
         o.set("GemQuality", base_q + bonus_q);
     }
     hit::hands::record(&inp.hit_stats(), o);
+    record_limits_and_flasks(inp, o);
+}
+
+/// Trap and mine limits and flask values. Upstream writes them after the early return for a
+/// disabled skill, so a disabled main skill has none of them (`CalcOffence.lua:906-915`).
+fn record_limits_and_flasks(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
+    let cfg = &inp.passes[0].cfg;
+    for name in ["ActiveTrapLimit", "ActiveMineLimit"] {
+        o.set(name, inp.db.sum(ModType::Base, &[name], cfg));
+    }
+    if let Some(recovery) = inp.env.gear.life_flask_recovery {
+        o.set("LifeFlaskRecovery", recovery);
+    }
+    for (key, value) in &inp.env.gear.flask_max_charges {
+        o.set(key, *value);
+    }
 }
 
 fn record_cooldown_uses_and_detonation(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
