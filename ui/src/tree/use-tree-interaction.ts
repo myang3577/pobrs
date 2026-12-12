@@ -18,6 +18,7 @@ import {
   MAIN_WEAPON_SET,
   useAllocMode,
   useNodePath,
+  usePowerReportToast,
   useSocketPopover,
   useTreePreviewAndPower,
 } from "./path/use-tree-path";
@@ -167,6 +168,8 @@ function useTreeInteraction(
     pathTo,
     tree,
   });
+  // Upstream PoE 2 shows no toast for the power report.
+  usePowerReportToast(game === "poe1" && previewAndPower.power.loading);
   return {
     ...previewAndPower,
     allocMode,

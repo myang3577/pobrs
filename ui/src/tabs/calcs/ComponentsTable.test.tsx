@@ -52,7 +52,7 @@ function componentRows(): (string | null)[][] {
 async function mockClientWithFullDps(): Promise<IpcClient> {
   const client = createMockClient();
   await client.loadGameData("poe1", "/data");
-  await client.importBuild(POE1_XML);
+  await client.importBuild(POE1_XML, "new");
   return client;
 }
 

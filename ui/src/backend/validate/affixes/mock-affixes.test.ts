@@ -10,7 +10,7 @@ import { mockCraftClusterJewel } from "../../mock-build/items/cluster";
 async function loadedPoe1Mock(): Promise<IpcClient> {
   const client = createMockClient();
   await client.loadGameData("poe1", "/poe1");
-  await client.importBuild("<PathOfBuilding/>");
+  await client.importBuild("<PathOfBuilding/>", "new");
   return client;
 }
 
@@ -42,7 +42,7 @@ describe("mock affix pool and cluster jewel backend", () => {
     ]);
 
     await client.loadGameData("poe2", "/poe2");
-    await client.importBuild("<PathOfBuilding2/>");
+    await client.importBuild("<PathOfBuilding2/>", "new");
     const poe2Pool = await client.availableItemAffixes(1, { affix_type: "prefix" });
     expect(poe2Pool.groups.some((group) => group.group === "Spirit")).toBe(true);
   });
@@ -93,7 +93,7 @@ describe("mock affix pool and cluster jewel backend", () => {
     expect(jewel?.raw).toContain("1 Added Passive Skill is Force Multiplier");
 
     await client.loadGameData("poe2", "/poe2");
-    await client.importBuild("<PathOfBuilding2/>");
+    await client.importBuild("<PathOfBuilding2/>", "new");
     await expect(client.clusterJewelCatalog()).rejects.toThrow(/Path of Exile 1/u);
   });
 

@@ -15,6 +15,8 @@ pub(crate) struct BuildLinkView {
     site: &'static str,
     /// Address that the app will download.
     url: String,
+    /// The link of the build page, which a save writes as `importLink`.
+    link: String,
 }
 
 impl From<BuildLink> for BuildLinkView {
@@ -22,6 +24,7 @@ impl From<BuildLink> for BuildLinkView {
         Self {
             site: link.site,
             url: link.url,
+            link: link.link,
         }
     }
 }
@@ -78,6 +81,7 @@ mod tests {
             .ok_or("expected a link")?;
         assert_eq!(found.site, "pobb.in");
         assert_eq!(found.url, "https://pobb.in/pob/abc");
+        assert_eq!(found.link, "https://pobb.in/abc");
         assert_eq!(state.find_build_link("<PathOfBuilding/>")?, None);
         Ok(())
     }

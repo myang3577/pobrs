@@ -9,6 +9,7 @@
 
 import { SORT_LABELS, SORT_MODES, hasSeparator, joinPath } from "./list-rules";
 import type { JSX } from "react";
+import type { ListMoves } from "./moves/use-list-moves";
 import type { ListQuery } from "./list-rules";
 import { NameHint } from "./NameHint";
 import { useState } from "react";
@@ -19,6 +20,8 @@ interface ListToolbarProps {
   readonly onChange: (change: Partial<ListQuery>) => void;
   /** Creates a folder at the path. Resolves to whether it succeeded. */
   readonly onNewFolder: (path: string) => Promise<boolean>;
+  /** The drop of a dragged entry on a folder of the path. */
+  readonly folderDropProps: ListMoves["folderDropProps"];
 }
 
 interface PathPart {
@@ -36,7 +39,7 @@ function pathParts(folder: string): readonly PathPart[] {
 }
 
 /** The folders from the builds directory to the open folder, as buttons. */
-function renderFolderPath({ query, onChange }: ListToolbarProps): JSX.Element {
+function renderFolderPath({ query, onChange, folderDropProps }: ListToolbarProps): JSX.Element {
   return (
     <nav aria-label="Folder path" className="builds-path">
       {pathParts(query.folder).map(({ name, path }) => (
@@ -44,6 +47,7 @@ function renderFolderPath({ query, onChange }: ListToolbarProps): JSX.Element {
           key={path}
           type="button"
           aria-current={path === query.folder}
+          {...folderDropProps(path)}
           onClick={() => {
             onChange({ folder: path });
           }}

@@ -145,7 +145,7 @@ afterEach(() => {
 async function mockPoe2BuildView(): Promise<BuildView> {
   const client = createMockClient();
   await client.loadGameData("poe2", "/mock/poe2");
-  await client.importBuild("<PathOfBuilding2/>");
+  await client.importBuild("<PathOfBuilding2/>", "new");
   const view = await client.getBuildView();
   if (view === undefined) {
     throw new Error("the mock build view is missing");

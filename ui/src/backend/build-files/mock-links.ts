@@ -1,14 +1,37 @@
-// Links to build sites in the in-memory backend. It has one site and downloads nothing.
+// Links to build sites in the in-memory backend. It has one site and downloads nothing. A
+// `?open=pob://pobbin/<id>` query of the page stands for a link that opened the app.
 /* oxlint-disable typescript/require-await */
 
 import type { BuildFileCommands } from "../types";
 
-type BuildLinkMocks = Pick<BuildFileCommands, "downloadBuildLink" | "findBuildLink">;
+type BuildLinkMocks = Pick<
+  BuildFileCommands,
+  "downloadBuildLink" | "findBuildLink" | "takeOpenedLinks"
+>;
 
-const SITE_LINK = /^https:\/\/pobb\.in\/(?<id>\w+)$/iu;
+const SITE_LINK = /^(?:https:\/\/pobb\.in|pob2?:\/\/pobbin)\/(?<id>\w+)$/iu;
+
+/** The query of the page. Node tests have no page. */
+function pageQuery(): string {
+  if (typeof location === "undefined") {
+    return "";
+  }
+  return location.search;
+}
+
+/** The links of the `open` query of the page, which the app takes once. */
+function pageLinks(): () => readonly string[] {
+  let links: readonly string[] = new URLSearchParams(pageQuery()).getAll("open");
+  return () => {
+    const taken = links;
+    links = [];
+    return taken;
+  };
+}
 const UNSUPPORTED = "invalid input: this is not a link to a build on a supported site (pobb.in)";
 
 function createMockLinkCommands(): BuildLinkMocks {
+  const takeLinks = pageLinks();
   return {
     downloadBuildLink: async (input) => {
       const id = SITE_LINK.exec(input.trim())?.groups?.["id"];
@@ -25,8 +48,9 @@ function createMockLinkCommands(): BuildLinkMocks {
       if (id === undefined) {
         throw new Error(UNSUPPORTED);
       }
-      return { site: "pobb.in", url: `https://pobb.in/pob/${id}` };
+      return { link: `https://pobb.in/${id}`, site: "pobb.in", url: `https://pobb.in/pob/${id}` };
     },
+    takeOpenedLinks: async () => takeLinks(),
   };
 }
 
