@@ -78,7 +78,7 @@ fn lines_replace_the_energy_shield_of_armour() -> Result<(), String> {
     let bases = json!([{
         "implicit_mod_types": [],
         "name": "Silk Robe", "item_type": "Body Armour", "tags": [], "req_level": 1,
-        "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+        "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
         "armour": { "armour_min": 0, "armour_max": 0, "evasion_min": 0, "evasion_max": 0,
             "energy_shield_min": 76, "energy_shield_max": 76, "ward_min": 0, "ward_max": 0,
             "block_chance": 0, "movement_penalty": 0 }

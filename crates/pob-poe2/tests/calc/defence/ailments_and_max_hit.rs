@@ -126,7 +126,7 @@ fn hit_chance_zero_acc_accuracy_output_and_spell_enemy_block() -> Result<(), Str
     let bases = json!([{
         "implicit_mod_types": [],
         "name": "Sword", "item_type": "One Hand Sword", "tags": [],
-        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
         "weapon": {
             "phys_min": 10, "phys_max": 10, "fire_min": 0, "fire_max": 0,
             "cold_min": 0, "cold_max": 0, "lightning_min": 0, "lightning_max": 0,

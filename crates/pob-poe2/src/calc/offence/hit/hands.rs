@@ -1,6 +1,8 @@
 //! Outputs of each weapon of an attack (upstream `output.MainHand` and `output.OffHand`).
 
+use super::super::extra::enemy_stun;
 use super::super::hands::HandResult;
+use super::super::outputs::record_base_damage;
 use super::stats::HitStatsInput;
 use crate::calc::damage::TYPES;
 use crate::calc::output::CalcOutput;
@@ -40,24 +42,7 @@ pub(in crate::calc::offence) fn output_prefixes(
     }
 }
 
-pub(in crate::calc::offence) fn record_base_damage(
-    out: &mut CalcOutput,
-    prefix: &str,
-    hand: &HandResult,
-) {
-    for (kind, (base, summed)) in TYPES
-        .iter()
-        .zip(hand.base_dmg.iter().zip(hand.summed_dmg.iter()))
-    {
-        out.set(&format!("{prefix}{kind}MinBase"), base.0);
-        out.set(&format!("{prefix}{kind}MaxBase"), base.1);
-        out.set(&format!("{prefix}{kind}SummedMinBase"), summed.0);
-        out.set(&format!("{prefix}{kind}SummedMaxBase"), summed.1);
-    }
-}
-
 fn record_weapon(inp: &HitStatsInput<'_>, name: &str, hand: &HandResult, out: &mut CalcOutput) {
-    record_base_damage(out, name, hand);
     let accuracy = inp.db.combine(&["Accuracy"], &hand.cfg).floor().max(0.0);
     let crit = hand.crit_chance / 100.0;
     let mut total = (0.0, 0.0);
@@ -89,6 +74,10 @@ fn record_weapon(inp: &HitStatsInput<'_>, name: &str, hand: &HandResult, out: &m
     ] {
         out.set(&format!("{name}{stat}"), value);
     }
+    let stun = enemy_stun(inp.env, inp.db, inp.setup, hand);
+    out.set(&format!("{name}EnemyStunThresholdMod"), stun.threshold_mod);
+    out.set(&format!("{name}EnemyStunDuration"), stun.duration);
+    record_base_damage(out, name, &hand.base_dmg, &hand.summed_dmg);
     for stat in SHARED_STATS {
         if let Some(value) = out.number(stat) {
             out.set(&format!("{name}{stat}"), value);

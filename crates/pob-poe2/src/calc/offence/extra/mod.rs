@@ -16,6 +16,7 @@ mod spell_hit;
 mod warcry;
 mod weapon;
 
+pub(super) use ailment_chances::enemy_stun;
 pub(super) use conversions::{
     apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_damage,
     apply_spell_damage_to_attacks,
@@ -104,12 +105,9 @@ pub(super) fn record(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     if !inp.is_attack {
         spell_hit::record_spell_hit_scaling(inp, out);
         ailment_chances::record_spell_ailments(inp, out);
-    }
-    let prefixes = super::hit::hands::output_prefixes(
-        inp.is_attack,
-        inp.setup.skill_flags.contains("shieldAttack"),
-    );
-    for (prefix, pass) in prefixes.into_iter().zip(inp.passes) {
-        ailment_chances::record_stun(inp, pass, prefix, out);
+        // The stun of an attack is in the output of each weapon.
+        let stun = enemy_stun(inp.env, inp.db, inp.setup, &inp.passes[0]);
+        out.set("EnemyStunThresholdMod", stun.threshold_mod);
+        out.set("EnemyStunDuration", stun.duration);
     }
 }

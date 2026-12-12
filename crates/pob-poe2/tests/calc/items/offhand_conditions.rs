@@ -13,7 +13,7 @@ fn focus_bases() -> Value {
     json!([{
         "implicit_mod_types": [],
         "name": "Test Focus", "item_type": "Focus", "tags": [], "req_level": 1,
-        "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+        "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
         "armour": {
             "armour_min": 0.0, "armour_max": 0.0, "evasion_min": 0.0, "evasion_max": 0.0,
             "energy_shield_min": 10.0, "energy_shield_max": 10.0, "ward_min": 0.0,

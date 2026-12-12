@@ -13,6 +13,8 @@ use crate::calc::offence::ailments::{
     flat_ailment_chances, mod_mult,
 };
 use crate::calc::output::CalcOutput;
+use crate::calc::setup::Env;
+use crate::calc::skill::SkillSetup;
 
 /// Writes the chance on hit and on crit of an ailment. Crit-only mode zeroes the hit chance.
 fn set_chances(out: &mut CalcOutput, ailment: &str, chances: (f64, f64), crit_only: bool) {
@@ -152,41 +154,36 @@ fn record_chill(
     set_chances(out, "Chill", (chill_chance, chill_chance), crit_only);
 }
 
-/// Writes the stun threshold and the stun duration of the enemy.
-pub(super) fn record_stun(
-    inp: &ExtraOffenceInput<'_>,
+/// Stun threshold modifier and stun duration of the enemy for the hits of `pass`.
+pub(in crate::calc::offence) struct EnemyStun {
+    pub threshold_mod: f64,
+    pub duration: f64,
+}
+
+/// The stun of the enemy for the hits of `pass` (`CalcOffence.lua`, in the loop of the passes).
+pub(in crate::calc::offence) fn enemy_stun(
+    env: &Env,
+    db: &dyn ModStore,
+    setup: &SkillSetup,
     pass: &HandResult,
-    prefix: &str,
-    out: &mut CalcOutput,
-) {
-    let (db, cfg) = (inp.db, &pass.cfg);
+) -> EnemyStun {
+    let cfg = &pass.cfg;
     let stun_red = -db.sum(ModType::Inc, &["EnemyStunThreshold"], cfg);
     let stun_thresh_mod = if stun_red > 75.0 {
         1.0 - (75.0 + (stun_red - 75.0) * 25.0 / (stun_red - 50.0)) / 100.0
     } else {
         1.0 - stun_red / 100.0
     };
-    out.set(&format!("{prefix}EnemyStunThresholdMod"), stun_thresh_mod);
 
-    let base_stun = inp
-        .setup
-        .data
-        .get("baseStunDuration")
-        .copied()
-        .unwrap_or(0.35);
+    let base_stun = setup.data.get("baseStunDuration").copied().unwrap_or(0.35);
     let inc_dur = db.sum(ModType::Inc, &["EnemyStunDuration"], cfg);
     let inc_dur_crit = db.sum(ModType::Inc, &["EnemyStunDurationOnCrit"], cfg);
     let more_dur = db.more(&["EnemyStunDuration"], cfg);
+    let enemy = &env.enemy_db;
     let double_chance = (db.sum(ModType::Base, &["DoubleEnemyStunDurationChance"], cfg)
-        + inp
-            .env
-            .enemy_db
-            .sum(ModType::Base, &["SelfDoubleStunDurationChance"], cfg))
+        + enemy.sum(ModType::Base, &["SelfDoubleStunDurationChance"], cfg))
     .min(100.0);
-    let inc_recov = inp
-        .env
-        .enemy_db
-        .sum(ModType::Inc, &["StunRecovery"], &EvalConfig::default());
+    let inc_recov = enemy.sum(ModType::Inc, &["StunRecovery"], &EvalConfig::default());
     let denom = 1.0 + inc_recov / 100.0;
     let mut stun_dur = if denom > 0.0 {
         base_stun * more_dur / denom
@@ -201,5 +198,8 @@ pub(super) fn record_stun(
     if double_chance != 0.0 {
         stun_dur *= 1.0 + double_chance / 100.0;
     }
-    out.set(&format!("{prefix}EnemyStunDuration"), stun_dur);
+    EnemyStun {
+        threshold_mod: stun_thresh_mod,
+        duration: stun_dur,
+    }
 }

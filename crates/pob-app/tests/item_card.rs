@@ -27,7 +27,7 @@ fn energy_shield(min: f64, max: f64, block: f64) -> Value {
 
 fn base(name: &str, item_type: &str, level: u32, attributes: [u32; 3]) -> Value {
     json!({ "name": name, "item_type": item_type, "req_level": level, "req_str": attributes[0],
-        "req_dex": attributes[1], "req_int": attributes[2], "hidden": false, "tags": [],
+        "req_dex": attributes[1], "req_int": attributes[2], "hidden": false, "granted_skills_have_no_reservation": false, "tags": [],
         "implicit_mod_types": [] })
 }
 

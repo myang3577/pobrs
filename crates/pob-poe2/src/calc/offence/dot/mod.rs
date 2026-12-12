@@ -90,6 +90,7 @@ pub(super) struct DotPassInputs<'a> {
 
 fn emit_damaging_ailment(o: &mut CalcOutput, name: &str, d: &DamagingAilmentOut, is_attack: bool) {
     o.set(&format!("{name}Chance"), d.chance);
+    // Upstream writes the chances of an attack in the output of each weapon.
     if !is_attack {
         o.set(&format!("{name}ChanceOnHit"), d.chance_on_hit);
         o.set(&format!("{name}ChanceOnCrit"), d.chance_on_crit);
@@ -179,6 +180,7 @@ struct CombinedStats {
     cull_mult: f64,
     reservation_mult: f64,
     show_average: bool,
+    is_attack: bool,
 }
 
 /// `With<Ailment>DPS`: the base DPS and the DPS of the ailment, when the skill applies it.
@@ -204,7 +206,6 @@ fn emit_combined_outputs(
     acc: &CollectedAilments,
     stacked_dps: [f64; 3],
     stats: &CombinedStats,
-    is_attack: bool,
 ) {
     for ((name, res), stacked) in [
         ("Bleed", acc.best_bleed.as_ref()),
@@ -216,7 +217,7 @@ fn emit_combined_outputs(
     {
         emit_with_ailment(o, name, res, stacked, stats);
         if let Some(d) = res {
-            emit_damaging_ailment(o, name, d, is_attack);
+            emit_damaging_ailment(o, name, d, stats.is_attack);
             if stacked > 0.0 && d.can_stack {
                 o.set(&format!("Total{name}DPS"), stacked);
                 o.set(&format!("{name}DPS"), stacked);
@@ -323,14 +324,9 @@ fn record_combined_outputs(
             cull_mult: inputs.cull_mult,
             reservation_mult,
             show_average: inputs.show_average,
+            is_attack: is_weapon_attack(inputs.cfg),
         };
-        emit_combined_outputs(
-            o,
-            acc,
-            [bleed_dps, poison_dps, ignite_dps],
-            &stats,
-            is_weapon_attack(inputs.cfg),
-        );
+        emit_combined_outputs(o, acc, [bleed_dps, poison_dps, ignite_dps], &stats);
         if let Some(b) = breakdown {
             capture_breakdown(b, inputs, &summary, &stats, acc, dot_cap);
         }

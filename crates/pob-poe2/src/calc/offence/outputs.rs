@@ -1,34 +1,35 @@
 //! Output of the main skill: hand stats, base damage, hit stats, repeats, burst, and costs.
 
-use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
+use pob_core::mod_db::{ModDB, ModStore, ModType};
 
 use super::{
     CombinedHandStats, HandResult, burst, costs, extra, has_normal_speed, hit,
     hit::stats as hit_stats, skill_stats,
 };
-use crate::calc::damage::Enemy;
+use crate::calc::damage::{Damage, Enemy, TYPES};
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::skill::{self, MainSkill, SkillSetup};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::SkillLevelDef;
 
-/// Upstream writes these outputs after it checks that the skill is usable.
-pub(super) fn record_limits_and_flasks(
+/// Base damage before and after conversion and gain. `prefix` names the output table, such as
+/// `MainHand.`.
+pub(super) fn record_base_damage(
     out: &mut CalcOutput,
-    env: &Env,
-    db: &ModDB<'_>,
-    cfg: &EvalConfig,
+    prefix: &str,
+    base: &Damage,
+    summed: &Damage,
 ) {
-    for key in ["ActiveTrapLimit", "ActiveMineLimit"] {
-        out.set(key, db.sum(ModType::Base, &[key], cfg));
-    }
-    if let Some(recovery) = env.gear.life_flask_recovery {
-        out.set("LifeFlaskRecovery", recovery);
-    }
-    for (key, value) in &env.gear.flask_max_charges {
-        out.set(key, *value);
-    }
+    TYPES
+        .iter()
+        .zip(base.iter().zip(summed.iter()))
+        .for_each(|(kind, (raw, conv))| {
+            out.set(&format!("{prefix}{kind}MinBase"), raw.0);
+            out.set(&format!("{prefix}{kind}MaxBase"), raw.1);
+            out.set(&format!("{prefix}{kind}SummedMinBase"), conv.0);
+            out.set(&format!("{prefix}{kind}SummedMaxBase"), conv.1);
+        });
 }
 
 fn record_hand_outputs(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
@@ -59,6 +60,7 @@ fn record_hand_outputs(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
     }
     o.set("CritChance", comb.crit_chance);
     o.set("CritMultiplier", comb.crit_multiplier);
+    // Upstream writes these of an attack in the output of each weapon only.
     if !inp.is_attack {
         o.set(
             "Accuracy",
@@ -69,7 +71,7 @@ fn record_hand_outputs(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
             1.0 + comb.crit_chance / 100.0 * (comb.crit_multiplier - 1.0),
         );
         o.set("AverageHit", comb.average_hit);
-        hit::hands::record_base_damage(o, "", &passes[0]);
+        record_base_damage(o, "", &passes[0].base_dmg, &passes[0].summed_dmg);
     }
     if let Some(r) = passes[0].reload {
         o.set("FiringRate", r.firing_rate);
@@ -232,6 +234,22 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
         o.set("GemQuality", base_q + bonus_q);
     }
     hit::hands::record(&inp.hit_stats(), o);
+    record_limits_and_flasks(inp, o);
+}
+
+/// Trap and mine limits and flask values. Upstream writes them after the early return for a
+/// disabled skill, so a disabled main skill has none of them (`CalcOffence.lua:906-915`).
+fn record_limits_and_flasks(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
+    let cfg = &inp.passes[0].cfg;
+    for name in ["ActiveTrapLimit", "ActiveMineLimit"] {
+        o.set(name, inp.db.sum(ModType::Base, &[name], cfg));
+    }
+    if let Some(recovery) = inp.env.gear.life_flask_recovery {
+        o.set("LifeFlaskRecovery", recovery);
+    }
+    for (key, value) in &inp.env.gear.flask_max_charges {
+        o.set(key, *value);
+    }
 }
 
 fn record_cooldown_uses_and_detonation(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {

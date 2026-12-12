@@ -14,6 +14,8 @@ fn skill_with_a_zero_cast_time_has_no_speed() -> Result<(), String> {
     assert_eq!(num(&out, "Time")?, 0.0);
     assert_eq!(num(&out, "TotalDPS")?, 0.0);
     assert!(num(&out, "AverageDamage")? > 0.0);
+    // Upstream sets the cast rate only where the cast time gives the speed (Black Powder Blitz).
+    assert_eq!(out.number("CastRate"), None);
     Ok(())
 }
 
@@ -60,23 +62,23 @@ fn skill_with_a_fixed_cast_time_ignores_speed_and_cooldown() -> Result<(), Strin
     let out = eval_skill(&spell)?;
     assert_eq!(num(&out, "Speed")?, 2.0);
     assert_eq!(num(&out, "Time")?, 0.5);
-    assert!(out.number("CastRate").is_none());
+    // Upstream has no cast rate for a fixed cast time (Temporal Rift).
+    assert_eq!(out.number("CastRate"), None);
     Ok(())
 }
 
 #[test]
-fn fixed_use_time_outputs_speed_without_a_cast_rate() -> Result<(), String> {
-    for (key, value, time) in [
-        ("fixedCastTime", json!(true), 0.1),
-        ("timeOverride", json!(0.7), 0.7),
-    ] {
-        let mut spell = super::spell("SpellTest", &[], &[super::skill_data(key, &value)]);
-        spell["cast_time"] = json!(time);
-        let out = eval_skill(&spell)?;
-        assert_eq!(num(&out, "Time")?, time);
-        assert_eq!(num(&out, "Speed")?, 1.0 / time);
-        assert!(out.number("CastRate").is_none());
-    }
+fn time_override_outputs_speed_without_a_cast_rate() -> Result<(), String> {
+    let mut spell = super::spell(
+        "SpellTest",
+        &[],
+        &[super::skill_data("timeOverride", &json!(0.7))],
+    );
+    spell["cast_time"] = json!(0.7);
+    let out = eval_skill(&spell)?;
+    assert_eq!(num(&out, "Time")?, 0.7);
+    assert_eq!(num(&out, "Speed")?, 1.0 / 0.7);
+    assert_eq!(out.number("CastRate"), None);
     Ok(())
 }
 
