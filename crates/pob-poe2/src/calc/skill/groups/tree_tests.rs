@@ -2,11 +2,11 @@
 
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{GameDataBundle, SkillOrigin};
 use pob_data_gen::tree::PassiveTreeData;
 
 use crate::calc::tests::{constants, game_data, ranger_tree, test_env};
-use crate::calc::{Poe2GameData, buffs, calculate_build, with_changed_gems};
+use crate::calc::{Poe2GameData, buffs, calculate_build, with_changed_gems, with_granted_groups};
 
 #[test]
 fn tree_granted_virtuous_barrier_scales_with_motes() -> Result<(), String> {
@@ -119,4 +119,77 @@ fn barrier_build(
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
     Ok((tree, data, doc))
+}
+
+/// The groups after `with_granted_groups` of a build where node 6 grants Virtuous Barrier and is
+/// allocated when `allocated`, with `extra_groups` and main group `main`.
+fn synced_barrier_build(
+    extra_groups: &str,
+    allocated: bool,
+    main: u32,
+) -> Result<BuildDocument, String> {
+    let (tree, mut data, mut doc) = barrier_build(extra_groups, "Attack", "")?;
+    data.skills[0].origin = SkillOrigin::Passive;
+    if !allocated {
+        let spec = &mut doc.specs[0];
+        spec.nodes.clear();
+    }
+    doc.meta.main_socket_group = main;
+    let constants = constants()?;
+    let game = Poe2GameData {
+        tree: &tree,
+        data: &data,
+        constants: &constants,
+    };
+    let synced = with_granted_groups(&doc, &game).ok_or("no group changes")?;
+    assert!(
+        with_granted_groups(&synced, &game).is_none(),
+        "a second pass changes nothing"
+    );
+    Ok(synced)
+}
+
+const BARRIER_GEM: &str =
+    r#"<Gem nameSpec="Virtuous Barrier" skillId="Barrier" level="1" enabled="true"/>"#;
+
+#[test]
+fn a_plain_group_of_the_skill_adopts_the_tree_group() -> Result<(), String> {
+    // Upstream keeps the plain group with its supports, gives it the source, and removes the
+    // tree group. The main group follows (`CalcSetup.lua:1934-1972`, `:2149`).
+    let plain = format!(
+        r#"<Skill enabled="true">{BARRIER_GEM}<Gem nameSpec="Boost" skillId="Boost" level="1" enabled="true"/></Skill>"#
+    );
+    let tree_group = format!(r#"<Skill enabled="true" source="Tree:6">{BARRIER_GEM}</Skill>"#);
+    let doc = synced_barrier_build(&format!("{plain}{tree_group}"), true, 3)?;
+    let groups = &doc.skill_sets[0].groups;
+    assert_eq!(groups.len(), 2);
+    assert_eq!(groups[1].source.as_deref(), Some("Tree:6"));
+    let ids: Vec<_> = groups[1]
+        .gems
+        .iter()
+        .map(|gem| gem.skill_id.as_deref())
+        .collect();
+    assert_eq!(ids, [Some("Barrier"), Some("Boost")]);
+    assert_eq!(doc.meta.main_socket_group, 2);
+    Ok(())
+}
+
+#[test]
+fn the_group_of_a_node_that_is_not_allocated_goes() -> Result<(), String> {
+    let tree_group = format!(r#"<Skill enabled="true" source="Tree:6">{BARRIER_GEM}</Skill>"#);
+    let doc = synced_barrier_build(&tree_group, false, 2)?;
+    assert_eq!(doc.skill_sets[0].groups.len(), 1);
+    // The number of the removed main group stays in the list (`CalcSetup.lua:1083`).
+    assert_eq!(doc.meta.main_socket_group, 1);
+    Ok(())
+}
+
+#[test]
+fn a_new_tree_group_comes_after_the_groups_of_the_build() -> Result<(), String> {
+    let doc = synced_barrier_build("", true, 1)?;
+    let groups = &doc.skill_sets[0].groups;
+    assert_eq!(groups.len(), 2);
+    assert_eq!(groups[1].source.as_deref(), Some("Tree:6"));
+    assert_eq!(groups[1].gems[0].skill_id.as_deref(), Some("Barrier"));
+    Ok(())
 }

@@ -391,3 +391,39 @@ fn poe1_minions_are_those_of_the_skill_the_spectres_or_an_item_set() -> TestResu
     assert_eq!(names, ["Default Item Set", "Guard"]);
     Ok(())
 }
+
+/// The sources of the groups of the active skill set, and the main group number.
+fn sources(state: &AppState) -> Result<(Vec<Option<&str>>, u32), Failure> {
+    let doc = doc(state)?;
+    let sources = doc.skill_sets[0].groups.iter();
+    let sources = sources.map(|group| group.source.as_deref()).collect();
+    Ok((sources, doc.meta.main_socket_group))
+}
+
+#[test]
+fn the_groups_of_items_come_with_the_game_data_and_are_no_edit() -> TestResult {
+    let state = loaded_state()?;
+    let crown = Some("Item:7:Cold Crown, Iron Crown");
+    assert_eq!(sources(&state)?, (vec![None, crown], 1));
+    assert!(!state.is_dirty());
+    assert!(!state.can_undo());
+    Ok(())
+}
+
+#[test]
+fn the_group_of_an_item_goes_with_the_item_and_comes_back_with_undo() -> TestResult {
+    let mut state = loaded_state()?;
+    state.set_main_socket_group(2)?;
+    let with_crown = (vec![None, Some("Item:7:Cold Crown, Iron Crown")], 2);
+    assert_eq!(sources(&state)?, with_crown);
+
+    // The number of the main group stays in the list (`CalcSetup.lua:1083`, `:2133-2152`).
+    state.unequip_slot("Helmet")?;
+    let without_crown = (vec![None], 1);
+    assert_eq!(sources(&state)?, without_crown);
+    state.undo()?;
+    assert_eq!(sources(&state)?, with_crown);
+    state.redo()?;
+    assert_eq!(sources(&state)?, without_crown);
+    Ok(())
+}

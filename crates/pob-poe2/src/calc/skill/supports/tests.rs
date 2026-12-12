@@ -47,7 +47,8 @@ fn item_and_tree_gems_skip_the_corruption_mods() -> Result<(), String> {
     let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\"/>\
         <Skills>\
         <Skill enabled=\"true\" source=\"Item:3:Test Ring\"><Gem nameSpec=\"A\" skillId=\"A\" corrupted=\"true\"/></Skill>\
-        <Skill enabled=\"true\" source=\"Tree:123\"><Gem nameSpec=\"B\" skillId=\"B\" corrupted=\"true\"/></Skill>\
+        <Skill enabled=\"true\" source=\"Tree:123\"><Gem nameSpec=\"B\" skillId=\"B\" corrupted=\"true\"/>\
+          <Gem nameSpec=\"E\" skillId=\"E\" corrupted=\"true\" corruptLevel=\"1\"/></Skill>\
         <Skill enabled=\"true\"><Gem nameSpec=\"C\" skillId=\"C\" corrupted=\"true\"/></Skill>\
         <Skill enabled=\"true\" source=\"Default Attack\"><Gem nameSpec=\"D\" skillId=\"D\" corrupted=\"true\" corruptLevel=\"1\"/></Skill>\
         </Skills></PathOfBuilding2>";
@@ -59,6 +60,9 @@ fn item_and_tree_gems_skip_the_corruption_mods() -> Result<(), String> {
     // The corruption level of a granted gem no longer raises its level (`gem_level`).
     let levels: Vec<i32> = groups.iter().map(|g| g.gems[0].corrupt_level).collect();
     assert_eq!(levels, [0, 0, 0, 0]);
+    // A gem that the user sockets after the granted gem stays corrupted (`CalcSetup.lua:2005`).
+    let socketed = &groups[1].gems[1];
+    assert_eq!((socketed.corrupted, socketed.corrupt_level), (true, 1));
     Ok(())
 }
 
