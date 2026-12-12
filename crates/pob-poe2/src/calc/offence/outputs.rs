@@ -73,6 +73,11 @@ fn record_hand_outputs(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
         o.set("AverageHit", comb.average_hit);
         record_base_damage(o, "", &passes[0].base_dmg, &passes[0].summed_dmg);
     }
+    if let Some(explosion) = inp.setup.monster_explosion {
+        o.set("ExplodeChance", explosion.chance);
+        let share = comb.average_hit / explosion.monster_life * 100.0;
+        o.set("AverageHitToMonsterLifePercentage", share);
+    }
     if let Some(r) = passes[0].reload {
         o.set("FiringRate", r.firing_rate);
         o.set("BoltCount", r.bolt_count);

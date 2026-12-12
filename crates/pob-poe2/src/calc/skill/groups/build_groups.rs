@@ -3,14 +3,15 @@
 use pob_core::CalcMode;
 use pob_core::build_xml::BuildDocument;
 
-use super::{with_item_groups, with_thorns, with_tree_groups};
+use super::{with_explode_group, with_item_groups, with_thorns, with_tree_groups};
 use crate::calc::Poe2GameData;
 use crate::calc::setup::{passives_have_flag, weapon_sets};
 use crate::calc::skill::active_skill_set;
 
 /// Returns `doc` with the socket groups that the calculation uses: one group for each skill that
-/// a passive, an item, or the default attack of a weapon grants, in this order, then the Thorns
-/// group, without the groups whose skill nothing grants any more. Upstream keeps these changes in
+/// a passive, an item, or the default attack of a weapon grants, in this order, then the group of
+/// the explosions of killed enemies and the Thorns group, without the groups whose skill nothing
+/// grants any more. Upstream keeps these changes in
 /// the build (`CalcSetup.lua:1890-2152`). `None` when no group changes.
 ///
 /// Upstream calculates the build again before it shows the result. That pass replaces the groups
@@ -25,6 +26,8 @@ pub fn with_granted_groups(doc: &BuildDocument, game: &Poe2GameData<'_>) -> Opti
     let has_flag = |name: &str| passives_have_flag(doc, *game, name);
     let first = with_item_groups(doc, game.data, has_flag).map(|granted| granted.doc);
     let doc = first.as_ref().unwrap_or(doc);
+    let with_explode = with_explode_group(doc, &env.db, game.data);
+    let doc = with_explode.as_ref().unwrap_or(doc);
     let with_thorns = with_thorns(doc, &env.db, game.data, game.constants);
     let doc = with_thorns.as_ref().unwrap_or(doc);
     let second = with_item_groups(doc, game.data, has_flag).map(|granted| granted.doc);
@@ -32,6 +35,7 @@ pub fn with_granted_groups(doc: &BuildDocument, game: &Poe2GameData<'_>) -> Opti
     with_main_group_in_list(doc)
         .or(second)
         .or(with_thorns)
+        .or(with_explode)
         .or(first)
         .or(with_tree)
         .or(clamped)

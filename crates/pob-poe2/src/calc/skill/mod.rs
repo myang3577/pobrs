@@ -34,6 +34,7 @@ pub(super) use forms::apply_form;
 pub use granted_effects::has_global_effect;
 pub(super) use granted_effects::{gem_effects, supported_skill};
 pub use groups::with_granted_groups;
+pub(super) use groups::{MonsterExplosion, explode_sources};
 pub(super) use groups::{with_thorns, with_tree_groups, with_usable_item_levels};
 pub(super) use saved_gems::with_known_gems;
 pub use stats::gem_instance_stats;
@@ -144,6 +145,8 @@ pub(super) struct SkillSetup {
     pub minion_mods: Vec<Mod>,
     /// Skills that `ExtraMinionSkill` stats give to the minions of the skill.
     pub extra_minion_skills: Vec<String>,
+    /// The explosion of the enemies that the player kills, for the skill `EnemyExplode`.
+    pub monster_explosion: Option<MonsterExplosion>,
 }
 
 /// One converted modifier tagged with a `GlobalEffect`.

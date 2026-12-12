@@ -5,6 +5,7 @@ use pob_core::mod_db::{ModDB, ModFlags, ModStore, ModType};
 use pob_data_gen::constants::{Poe2Constants, StatModTemplate};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
+use super::level_1_gem;
 use crate::calc::damage::TYPES;
 use crate::calc::skill::{active_skill_set, active_skill_set_mut, gem_effects};
 
@@ -90,15 +91,7 @@ pub(in crate::calc) fn with_thorns(
                 enabled: true,
                 main_active_skill: 1,
                 main_active_skill_calcs: 1,
-                gems: vec![GemSpec {
-                    skill_id: Some(skill.id.clone()),
-                    name_spec: skill.name.clone(),
-                    level: Some(1),
-                    quality: Some(0),
-                    enabled: true,
-                    count: 1,
-                    ..GemSpec::default()
-                }],
+                gems: vec![level_1_gem(skill)],
                 ..SkillGroup::default()
             });
             Some(doc)

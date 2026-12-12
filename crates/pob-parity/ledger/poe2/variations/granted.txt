@@ -1,4 +1,0 @@
-poe2/variations/granted/RPEDNm2Cy5Vy/On Kill Monster Explosion
-poe2/variations/granted/bases/Crumbling Maul/On Kill Monster Explosion
-poe2/variations/granted/bases/Legacy of Deidbell in helmet/On Kill Monster Explosion
-poe2/variations/granted/tree/ascendancy/Warbringer/Warcaller's Bellow/On Kill Monster Explosion

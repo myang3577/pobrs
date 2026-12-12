@@ -29,7 +29,9 @@ pub(super) use minion::calculate_minion;
 use projectiles::ProjectileInput;
 pub(super) use projectiles::{apply_far_shot, publish_projectiles};
 pub(super) use skill_dot::{SkillDot, dot_flags, generic_skill_dot};
-pub(super) use skill_functions::{apply_corpse_explosion, apply_skill_functions, max_stages};
+pub(super) use skill_functions::{
+    apply_corpse_explosion, apply_monster_explosion, apply_skill_functions, max_stages,
+};
 pub(super) use warcry::{
     ExertedAttacks, apply_corrupted_cry_mods, exerted_attacks, shows_max_hit, warcry_cast_time,
 };

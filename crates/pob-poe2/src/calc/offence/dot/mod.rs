@@ -327,6 +327,10 @@ fn record_combined_outputs(
             is_attack: is_weapon_attack(inputs.cfg),
         };
         emit_combined_outputs(o, acc, [bleed_dps, poison_dps, ignite_dps], &stats);
+        if let Some(explosion) = inputs.setup.monster_explosion {
+            let share = stats.combined_avg / explosion.monster_life * 100.0;
+            o.set("CombinedAvgToMonsterLife", share);
+        }
         if let Some(b) = breakdown {
             capture_breakdown(b, inputs, &summary, &stats, acc, dot_cap);
         }

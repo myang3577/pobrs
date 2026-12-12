@@ -1,6 +1,7 @@
 //! Socket groups of the skills that items and passives grant (`CalcSetup.lua:1890-2140`).
 
 mod build_groups;
+mod explode;
 mod item_skills;
 mod slot_supports;
 #[cfg(test)]
@@ -14,9 +15,11 @@ mod tree_tests;
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, SkillWeaponSets};
 use pob_core::mod_db::{EvalConfig, ModStore};
-use pob_data_gen::game_data::{GameDataBundle, SkillOrigin};
+use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillOrigin};
 
 pub use self::build_groups::with_granted_groups;
+use self::explode::with_explode_group;
+pub(in crate::calc) use self::explode::{MonsterExplosion, explode_sources};
 use self::item_skills::{ItemSkill, SlotItems, source_key};
 use self::slot_supports::SlotSupports;
 pub(in crate::calc) use self::thorns::with_thorns;
@@ -24,6 +27,19 @@ pub(in crate::calc) use self::tree::with_tree_groups;
 use super::{gem_skill, granted_skill_level};
 use crate::calc::setup::weapon_sets::DEFAULT_ATTACK_SOURCE;
 use crate::calc::setup::{Env, gem_stat_requirement};
+
+/// A gem of level 1 and quality 0 with `skill`, which the groups that upstream adds have.
+fn level_1_gem(skill: &SkillDef) -> GemSpec {
+    GemSpec {
+        skill_id: Some(skill.id.clone()),
+        name_spec: skill.name.clone(),
+        level: Some(1),
+        quality: Some(0),
+        enabled: true,
+        count: 1,
+        ..GemSpec::default()
+    }
+}
 
 /// A build with the socket groups of the skills that its items grant.
 pub(in crate::calc) struct ItemGroups {
