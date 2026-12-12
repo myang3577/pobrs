@@ -103,9 +103,14 @@ impl<'a> Minion<'a> {
         }
     }
 
+    /// Name of the main skill of the minion.
+    pub(in crate::calc) fn skill_name(&self) -> &str {
+        &self.skill.skill.name
+    }
+
     /// Display name of the minion and its skill.
     pub(in crate::calc) fn label(&self) -> String {
-        format!("{}: {}", self.kind.def.name, self.skill.skill.name)
+        format!("{}: {}", self.kind.def.name, self.skill_name())
     }
 }
 

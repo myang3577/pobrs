@@ -39,6 +39,9 @@ pub struct FullDpsPart {
     pub source: Option<String>,
     /// Name of the trigger of the skill (`infoTrigger`).
     pub trigger: Option<String>,
+    /// Line under the row (`skillPart`): the selected part of the skill, or the minion and its
+    /// skill. `None` when the skill has neither.
+    pub skill_part: Option<String>,
 }
 
 impl FullDpsPart {
@@ -51,6 +54,7 @@ impl FullDpsPart {
             dps: dps * count,
             source: None,
             trigger: None,
+            skill_part: None,
         }
     }
 
@@ -59,6 +63,15 @@ impl FullDpsPart {
     pub fn triggered_by(self, trigger: Option<&str>) -> Self {
         Self {
             trigger: trigger.map(str::to_owned),
+            ..self
+        }
+    }
+
+    /// The same part with the line `skill_part` under its row.
+    #[must_use]
+    pub fn with_skill_part(self, skill_part: Option<&str>) -> Self {
+        Self {
+            skill_part: skill_part.map(str::to_owned),
             ..self
         }
     }
@@ -72,6 +85,7 @@ impl FullDpsPart {
             dps,
             source: source.map(str::to_owned),
             trigger: None,
+            skill_part: None,
         }
     }
 

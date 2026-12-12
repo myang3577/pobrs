@@ -7,6 +7,7 @@ mod choice;
 mod damage;
 mod equipment;
 mod fixtures;
+mod full_dps;
 mod player_effects;
 mod spectres;
 mod supports;

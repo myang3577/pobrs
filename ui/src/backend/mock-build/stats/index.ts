@@ -140,6 +140,7 @@ function demoRow(stats: StatMap, stat: DemoStat, breakdowns: readonly string[]):
       negative: value < 0,
       note: demoNote(stats, stat),
       scale: stat.scale ?? 1,
+      skill_part: null,
       text: demoText(value * (stat.scale ?? 1), stat),
     },
   ];

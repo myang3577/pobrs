@@ -182,6 +182,29 @@ fn skills_in_full_dps_show_with_the_strongest_first() -> TestResult {
 }
 
 #[test]
+fn full_dps_rows_have_the_skill_part_line_of_upstream() -> TestResult {
+    let mut output = UnifiedCalcOutput::poe1_stats([("FullDPS", 300.0)]);
+    output.full_dps_parts = vec![
+        FullDpsPart::skill("Galvanic Arrow", 1.0, 200.0)
+            .with_skill_part(Some("Combined Average Projectiles")),
+        FullDpsPart::skill("Fireball", 1.0, 100.0),
+    ];
+    let view = view(Game::Poe1, &output)?;
+    let parts: Vec<_> = rows(&view)
+        .map(|row| (row.label.as_str(), row.skill_part.as_deref()))
+        .collect();
+    assert_eq!(
+        parts,
+        [
+            ("Full DPS", None),
+            ("Galvanic Arrow", Some("Combined Average Projectiles")),
+            ("Fireball", None),
+        ]
+    );
+    Ok(())
+}
+
+#[test]
 fn points_over_the_budget_give_warnings() -> TestResult {
     let warnings = |points: &AllocationCounts| {
         let display = pob_fixtures::display(Game::Poe2)?;

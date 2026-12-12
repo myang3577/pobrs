@@ -99,3 +99,4 @@
 {"name":"enemyBlockChance","kind":"countAllowZero","zero_applies":true,"effects":[{"modifier":{"mod_type":"BASE","name":"BlockChance"},"enemy":true,"amount":{"input":"enemyBlockChance","scale":1}}]}
 {"name":"enemyEvasion","kind":"countAllowZero","zero_applies":true,"effects":[{"modifier":{"mod_type":"BASE","name":"Evasion"},"enemy":true,"amount":{"input":"enemyEvasion","scale":1}}]}
 {"name":"enemyArmour","kind":"countAllowZero","zero_applies":true,"effects":[{"modifier":{"mod_type":"BASE","name":"Armour"},"enemy":true,"amount":{"input":"enemyArmour","scale":1}}]}
+{"name":"absolutionSkillDamageCountedOnce","effects":[{"modifier":{"name":"Condition:AbsolutionSkillDamageCountedOnce","value":true,"tags":[{"type":"Condition","var":"Combat"}]}}]}

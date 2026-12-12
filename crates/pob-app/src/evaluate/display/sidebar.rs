@@ -91,6 +91,9 @@ pub struct SidebarRow {
     pub text: String,
     /// Text in parentheses after the value.
     pub note: Option<String>,
+    /// Line under a Full DPS skill row: the part of the skill, or the minion and its skill
+    /// (`skillPart`). `None` for other rows.
+    pub skill_part: Option<String>,
     /// Whether the value is bad, such as a negative resistance or a cost that is too high.
     pub negative: bool,
     /// Output name of the breakdown of the value.
@@ -276,6 +279,7 @@ impl<'a> ActorSidebar<'a> {
             color: stat.color.clone(),
             text: format.format(stat.scale.apply(value), self.strip_zeros),
             note: self.note(stat, value),
+            skill_part: None,
             negative: self.is_negative(stat, value),
             breakdown: self.breakdown(stat.breakdown.as_deref().unwrap_or(&name)),
             scale: stat.scale.factor(),
@@ -325,6 +329,7 @@ impl<'a> ActorSidebar<'a> {
             color: note.color.clone(),
             text: format!("{}%", group_thousands(&value.to_string())),
             note: Some(note.val.clone()),
+            skill_part: None,
             negative: false,
             scale: 1.0,
             lower_is_better: false,
@@ -348,6 +353,7 @@ impl<'a> ActorSidebar<'a> {
                 color: Some("CUSTOM".to_owned()),
                 text: format.format(part.dps, self.strip_zeros),
                 note: part.source.as_ref().map(|source| format!("from {source}")),
+                skill_part: part.skill_part.clone(),
                 negative: false,
                 breakdown: self.breakdown("FullDPS"),
                 scale: 1.0,
