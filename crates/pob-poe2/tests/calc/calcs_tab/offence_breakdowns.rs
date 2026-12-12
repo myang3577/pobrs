@@ -6,7 +6,7 @@ use serde_json::json;
 use crate::common::builders::mod_json;
 use crate::common::{calcs_output, fire_dot_spell, gem_slot, global_mod_skill};
 
-fn lines(out: &CalcOutput, name: &str) -> Result<Vec<String>, String> {
+pub(super) fn lines(out: &CalcOutput, name: &str) -> Result<Vec<String>, String> {
     out.breakdowns
         .as_ref()
         .and_then(|b| b.get(name))

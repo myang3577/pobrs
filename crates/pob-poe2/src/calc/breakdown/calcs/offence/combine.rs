@@ -83,6 +83,18 @@ pub(super) fn hands(
         [main.crit_chance, off.crit_chance],
         Some(number("CritChance")),
     );
+    both_average_damage(b, kind, (main, off), out);
+}
+
+/// `breakdown.AverageDamage` of both weapons, and `breakdown.PvpAverageDamage` when the skill has
+/// player versus player damage (`CalcOffence.lua:5047-5068`).
+fn both_average_damage(
+    b: &mut Breakdowns,
+    kind: SkillPasses,
+    (main, off): (&HandResult, &HandResult),
+    out: &CalcOutput,
+) {
+    let number = |name: &str| out.number(name).unwrap_or(0.0);
     let (main_damage, off_damage) = (f(main.average_damage, 1), f(off.average_damage, 1));
     b.set(
         "AverageDamage",
@@ -98,6 +110,22 @@ pub(super) fn hands(
             format!("= {}", f(number("AverageDamage"), 1)),
         ],
     );
+    let pvp = |hand: &str| out.number(&format!("{hand}.PvpAverageDamage"));
+    if let (Some(main_pvp), Some(off_pvp)) = (pvp("MainHand"), pvp("OffHand")) {
+        let (main_pvp, off_pvp) = (f(main_pvp, 1), f(off_pvp, 1));
+        b.set(
+            "PvpAverageDamage",
+            vec![
+                "Both weapons:".to_owned(),
+                if kind.combines_hits {
+                    format!("{main_pvp} + {off_pvp} ^8(skill hits with both weapons at once)")
+                } else {
+                    format!("({main_pvp} + {off_pvp}) / 2 ^8(skill alternates weapons)")
+                },
+                format!("= {}", f(number("PvpAverageDamage"), 1)),
+            ],
+        );
+    }
 }
 
 /// The breakdown of a crit stat of both weapons, from the breakdown of each weapon.

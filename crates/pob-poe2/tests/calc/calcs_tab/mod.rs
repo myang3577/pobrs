@@ -3,6 +3,7 @@
 mod defence_breakdowns;
 mod effect_lists;
 mod offence_breakdowns;
+mod pvp;
 
 use pob_core::mod_db::{ModQuery, ModType};
 use pob_core::{CalcLists, CalcMode, CalcPurpose, CalcRequest};

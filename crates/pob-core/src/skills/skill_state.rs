@@ -37,4 +37,20 @@ impl SkillState {
     pub fn has_flag(&self, name: &str) -> bool {
         self.flags.contains(name)
     }
+
+    /// Sets the flags of the rows of player versus player damage, from the flags of the skill
+    /// (`CalcOffence.lua`, "Calculate `PvP` values").
+    pub fn set_pvp_flags(&mut self) {
+        self.set_flag("isPvP", true);
+        self.set_flag("notAttackPvP", !self.has_flag("attack"));
+        for (flag, pvp) in [
+            ("attack", "attackPvP"),
+            ("weapon1Attack", "weapon1AttackPvP"),
+            ("weapon2Attack", "weapon2AttackPvP"),
+            ("notAverage", "notAveragePvP"),
+        ] {
+            let set = self.has_flag(flag);
+            self.set_flag(pvp, set);
+        }
+    }
 }

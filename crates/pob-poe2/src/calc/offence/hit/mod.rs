@@ -10,6 +10,7 @@ pub(super) mod hands;
 pub(in crate::calc::offence) mod hit_damage;
 mod leech;
 mod mod_queries;
+pub(in crate::calc) mod pvp;
 mod skill_state;
 pub(super) mod stats;
 

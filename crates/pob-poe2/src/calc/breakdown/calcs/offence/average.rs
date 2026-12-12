@@ -104,10 +104,31 @@ pub(super) fn burst(b: &mut Breakdowns, hand: &HandResult, out: &CalcOutput, pen
     b.set("AverageBurstDamage", lines);
 }
 
-/// `breakdown.TotalDPS` (`CalcOffence.lua:5071-5095`).
+/// `breakdown.TotalDPS` (`CalcOffence.lua:5071-5095`), and `breakdown.PvpTotalDPS` when the skill
+/// has player versus player damage (`CalcOffence.lua:5096-5113`).
 pub(super) fn total_dps(b: &mut Breakdowns, out: &CalcOutput, is_attack: bool, triggered: bool) {
     let number = |name: &str| out.number(name).unwrap_or(0.0);
-    let average = number("AverageDamage");
+    let label = if is_attack || triggered {
+        "average damage"
+    } else {
+        "average hit"
+    };
+    let first = format!("{} ^8({label})", f(number("AverageDamage"), 1));
+    let rates = dps_factors(out, is_attack, triggered);
+    let total = format!("= {}", f(number("TotalDPS"), 1));
+    b.set(
+        "TotalDPS",
+        [vec![first], rates.clone(), vec![total]].concat(),
+    );
+    if let Some(dps) = out.number("PvpTotalDPS") {
+        let first = format!("{} ^8(average pvp hit)", f(number("PvpAverageDamage"), 1));
+        let total = format!("= {}", f(dps, 1));
+        b.set("PvpTotalDPS", [vec![first], rates, vec![total]].concat());
+    }
+}
+
+/// The rate of the skill, and its DPS and quantity multipliers, which multiply its average damage.
+fn dps_factors(out: &CalcOutput, is_attack: bool, triggered: bool) -> Vec<String> {
     let rate = out.number("HitSpeed").map_or_else(
         || {
             let kind = if is_attack {
@@ -117,16 +138,12 @@ pub(super) fn total_dps(b: &mut Breakdowns, out: &CalcOutput, is_attack: bool, t
             } else {
                 "cast"
             };
-            format!("x {} ^8({kind} rate)", f(number("Speed"), 2))
+            let speed = out.number("Speed").unwrap_or(0.0);
+            format!("x {} ^8({kind} rate)", f(speed, 2))
         },
         |speed| format!("x {} ^8(hit rate)", f(speed, 2)),
     );
-    let label = if is_attack || triggered {
-        "average damage"
-    } else {
-        "average hit"
-    };
-    let mut lines = vec![format!("{} ^8({label})", f(average, 1)), rate];
+    let mut lines = vec![rate];
     let multiplier = out.number("DpsMultiplier").unwrap_or(1.0);
     if ne(multiplier, 1.0) {
         lines.push(format!(
@@ -141,8 +158,7 @@ pub(super) fn total_dps(b: &mut Breakdowns, out: &CalcOutput, is_attack: bool, t
             g(quantity)
         ));
     }
-    lines.push(format!("= {}", f(number("TotalDPS"), 1)));
-    b.set("TotalDPS", lines);
+    lines
 }
 
 /// The parts of the cull threshold of a skill.

@@ -127,19 +127,8 @@ impl CalculatedSkill<'_> {
     }
 
     fn set_pvp_flags(&self, state: &mut SkillState) {
-        if !self.env.config.flag("PvpScaling") {
-            return;
-        }
-        state.set_flag("isPvP", true);
-        state.set_flag("notAttackPvP", !state.has_flag("attack"));
-        for (flag, pvp) in [
-            ("attack", "attackPvP"),
-            ("weapon1Attack", "weapon1AttackPvP"),
-            ("weapon2Attack", "weapon2AttackPvP"),
-            ("notAverage", "notAveragePvP"),
-        ] {
-            let set = state.has_flag(flag);
-            state.set_flag(pvp, set);
+        if self.env.config.flag("PvpScaling") {
+            state.set_pvp_flags();
         }
     }
 }
