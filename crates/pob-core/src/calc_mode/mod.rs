@@ -1,5 +1,11 @@
 //! What a calculation includes, and what it gives besides the outputs.
 
+mod effects;
+mod warnings;
+
+pub use effects::{ConditionFlags, EffectNames, PlayerCombat, stack_total};
+pub use warnings::{CalcWarnings, GemGroupCount, LineageLimit};
+
 use serde::{Deserialize, Serialize};
 
 use crate::mod_db::{ModQuery, StoreState};
@@ -29,11 +35,21 @@ pub struct CalcRequest<'a> {
     /// Whether the queries read the minion of the main skill, if it has one, in place of the
     /// player.
     pub queries_minion: bool,
-    /// Whether to list every skill that costs more than the pool that pays it. The list needs the
-    /// costs of all skills, which makes the calculation slower.
-    pub lists_unpayable_skills: bool,
+    /// Lists that the calculation makes besides the outputs.
+    pub lists: CalcLists,
     /// Whether to tell how the build uses the config options, which makes the calculation slower.
     pub config_usage: bool,
+}
+
+/// Lists that a calculation makes besides the outputs. Each one makes the calculation slower.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CalcLists {
+    /// Every skill that costs more than the pool that pays it. The list needs the costs of all
+    /// skills.
+    pub unpayable_skills: bool,
+    /// The buffs, the combat effects, and the curses of the actors: the `BuffList`, `CombatList`,
+    /// and `CurseList` texts of the Calcs tab.
+    pub effects: bool,
 }
 
 impl CalcMode {

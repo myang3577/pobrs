@@ -27,6 +27,27 @@ pub(in crate::calc::offence) fn show_average(
     cfg: &EvalConfig,
     out: &Poe1CalcOutput,
 ) -> bool {
+    average(skill, (db, cfg), out, true)
+}
+
+/// The `showAverage` skill flag. Upstream sets it before a trigger rate clears
+/// `skillData.showAverage`, so a skill with a trigger rate keeps it (`CalcOffence.lua:362,2326`).
+pub(in crate::calc::offence) fn show_average_flag(
+    skill: &MainSkill<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &Poe1CalcOutput,
+) -> bool {
+    average(skill, (db, cfg), out, false)
+}
+
+/// Whether the skill shows average hit damage. `by_trigger_rate`: a trigger rate clears it.
+fn average(
+    skill: &MainSkill<'_>,
+    (db, cfg): (&dyn ModStore, &EvalConfig),
+    out: &Poe1CalcOutput,
+    by_trigger_rate: bool,
+) -> bool {
     if matches!(skill.skill.id.as_str(), "FrozenSweep" | "FrozenSweepAltX") {
         return false;
     }
@@ -37,8 +58,8 @@ pub(in crate::calc::offence) fn show_average(
     if thrown && !timing::traps::has_cooldown(skill, db, cfg) {
         return false;
     }
-    if timing::triggers::trigger_rate(db, cfg).is_some() || waits_for_cooldown(skill, db, cfg, out)
-    {
+    let has_trigger_rate = timing::triggers::trigger_rate(db, cfg).is_some();
+    if (by_trigger_rate && has_trigger_rate) || waits_for_cooldown(skill, db, cfg, out) {
         return false;
     }
     skill_data_flag(db, cfg, "showAverage")

@@ -144,3 +144,37 @@ fn off_hand_can_use_the_accuracy_of_the_main_hand() -> TestResult {
     assert!(shared.stat("OffHand.HitChance") > own.stat("OffHand.HitChance"));
     Ok(())
 }
+
+#[test]
+fn both_weapons_weight_their_dot_multiplier_with_the_crit_chance_of_the_skill() -> TestResult {
+    let lines: &[&str] = &[
+        "Hits can't be Evaded",
+        "100% chance to Poison on Hit",
+        "Damage over Time Multiplier for Ailments is equal to Critical Strike Multiplier",
+    ];
+    let gear = [
+        sword("Weapon 1", &["Quality: 0"]),
+        sword(
+            "Weapon 2",
+            &["Quality: 0", "200% increased Critical Strike Chance"],
+        ),
+    ];
+    let spec = Spec {
+        gear: &gear,
+        skill: true,
+        nodes: &[2],
+        ..Spec::default()
+    };
+    let out = run(&spec, &[START_NODE, Node(2, "Line", "notable", lines)])?;
+    // Upstream weights the poison of each weapon with `globalOutput.CritChance`, which is the
+    // average of both weapons (`CalcOffence.lua:4951-4956`).
+    let crit = out.stat("CritChance") / 100.0;
+    assert!(out.stat("MainHand.CritChance") < out.stat("OffHand.CritChance"));
+    for hand in ["MainHand", "OffHand"] {
+        let crit_multi = out.stat(&format!("{hand}.CritPoisonDotMulti"));
+        assert!(crit_multi > 1.0, "{hand}");
+        let expected = (1.0 - crit) + crit_multi * crit;
+        assert_close(out.stat(&format!("{hand}.PoisonDotMulti")), expected);
+    }
+    Ok(())
+}

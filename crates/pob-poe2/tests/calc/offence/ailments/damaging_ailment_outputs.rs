@@ -1,7 +1,8 @@
-//! Outputs of Bleed and Poison: ailments without damage, and durations.
+//! Outputs of Bleed and Poison: ailments without damage, durations, and the source damage of a
+//! weapon.
 
-use crate::common::builders::num;
-use crate::common::{eval_simple, gem_slot, skill_def};
+use crate::common::builders::{num, weapon_base};
+use crate::common::{eval_build, eval_simple, gem_slot, skill_def};
 use crate::skills::skill_base_mods::base_mod;
 use pob_poe2::calc::CalcOutput;
 use serde_json::{Value, json};
@@ -51,5 +52,33 @@ fn poison_can_last_as_long_as_the_skill() -> Result<(), String> {
     assert_eq!(num(&cast("phys", &mods)?, "PoisonDuration")?, 6.0);
     // Without it, poison has its own duration, which skill duration does not change.
     assert_eq!(num(&cast("phys", &mods[..3])?, "PoisonDuration")?, 2.0);
+    Ok(())
+}
+
+#[test]
+fn an_attack_has_the_bleeding_source_damage_of_its_weapon() -> Result<(), String> {
+    let slam = skill_def(
+        "Slam",
+        None,
+        &["Attack", "Melee", "Damage"],
+        &["attack", "hit", "melee"],
+        &json!([]),
+    );
+    let bases = json!([weapon_base("Club", "One Hand Mace", 50.0, 5.0, 1.0, None)]);
+    let items = "<Items activeItemSet=\"1\"><Item id=\"1\">Rarity: RARE\nTest\nClub\nImplicits: 0\n\
+        </Item><ItemSet id=\"1\"><Slot name=\"Weapon 1\" itemId=\"1\"/></ItemSet></Items>";
+    let config = r#"<Input name="enemyIsBoss" string="None"/><Input name="customMods" string="100% chance to inflict Bleeding on Hit"/>"#;
+    let out = eval_build(
+        &json!([slam]),
+        &bases,
+        items,
+        &gem_slot("Slam", false),
+        config,
+    )?;
+    // Upstream calculates the source damage with the output of the weapon
+    // (`calcMinMaxUnmitigatedAilmentSourceDamage`): the 50 to 100 physical damage of the club.
+    assert_eq!(num(&out, "MainHand.BleedPhysicalMin")?, 50.0);
+    assert_eq!(num(&out, "MainHand.BleedPhysicalMax")?, 100.0);
+    assert_eq!(out.number("BleedPhysicalMax"), None);
     Ok(())
 }

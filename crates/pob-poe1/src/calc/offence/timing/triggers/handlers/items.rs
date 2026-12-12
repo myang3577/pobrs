@@ -155,16 +155,24 @@ fn socketed_spell<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rule
 /// player casts a spell.
 fn maloney<'h>(ctx: &TriggerContext<'_, '_>) -> Rule<'h> {
     let slot = ctx.cfg.slot_name.as_deref().unwrap_or_default();
-    let item = ctx.env.db.state.items.get(slot);
-    let replica = item.is_some_and(|item| item.name.contains("Replica"));
-    Rule::by_skill(move |c| {
+    // The title: upstream takes the item source `Item:<id>:<title>, <base>` up to its last comma.
+    let title = ctx.env.db.state.items.get(slot).map(|item| {
+        item.name
+            .rsplit_once(',')
+            .map_or(item.name.as_str(), |(title, _)| title)
+    });
+    let replica = title.is_some_and(|title| title.contains("Replica"));
+    let rule = Rule::by_skill(move |c| {
         if replica {
             c.has_type("Spell")
         } else {
             c.has_type("Attack") && c.has_flags(ModFlags::BOW)
         }
-    })
-    .with(Trait::OnUse)
+    });
+    Rule {
+        name: title.map(str::to_owned),
+        ..rule.with(Trait::OnUse)
+    }
 }
 
 /// Socketed spells that the cost of another skill triggers.
@@ -183,7 +191,12 @@ fn socketed_by_cost<'h>(ctx: &TriggerContext<'_, '_>, key: &str) -> Option<Rule<
             .db
             .sum(ModType::Base, &[name], &EvalConfig::default())
     };
+    let name = match key {
+        "kitava's thirst" => "Kitava's Thirst",
+        _ => "Foulborn Kitava's Thirst",
+    };
     Some(Rule {
+        name: Some(name.to_owned()),
         minimum_cost: Some((stat, sum(cost))),
         ..Rule::by_skill(|_| true)
             .with(Trait::IgnoreRepeats)

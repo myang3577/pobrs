@@ -31,6 +31,8 @@ return {
 	["Hayoxi's Soul Core of Heatproofing"] = {
 		["helmet"] = {
 				type = "SoulCore",
+				limit = 1,
+				limitId = "AncientAugment",
 				"+40% of Armour also applies to Cold Damage",
 				statOrder = { 4646 },
 		},
@@ -55,6 +57,12 @@ fn parses_runes_with_slots_and_bonded_lines() -> Result<(), String> {
     assert_eq!(desert.slots[1].lines, vec!["+14% to Fire Resistance"]);
     assert_eq!(desert.slots[1].bonded.len(), 2);
     assert_eq!(runes[1].slots[0].kind, "SoulCore");
+    assert_eq!(desert.slots[0].limit, None);
+    assert_eq!(runes[1].slots[0].limit, Some(1));
+    assert_eq!(
+        runes[1].slots[0].limit_id.as_deref(),
+        Some("AncientAugment")
+    );
     Ok(())
 }
 
