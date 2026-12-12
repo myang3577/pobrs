@@ -241,6 +241,7 @@ fn skips_reminder_text_and_advanced_headers() {
     assert_eq!(item.explicit_lines.len(), 1);
 }
 
+/// The joined line keeps the line break, as upstream does (`Item.lua:1266`).
 #[test]
 fn joins_a_wrapped_mod_line_with_the_next_line() {
     let item = rare("+20 to maximum\nLife\n+10% to Fire Resistance\n+5% to Cold Resistance");
@@ -252,7 +253,7 @@ fn joins_a_wrapped_mod_line_with_the_next_line() {
     assert_eq!(
         texts,
         [
-            "+20 to maximum Life",
+            "+20 to maximum\nLife",
             "+10% to Fire Resistance",
             "+5% to Cold Resistance"
         ]

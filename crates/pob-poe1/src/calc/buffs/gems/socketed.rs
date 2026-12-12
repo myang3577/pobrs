@@ -91,14 +91,14 @@ impl Socketing<'_, '_> {
         };
         values.socket_quality = self.color_quality(group, index);
         if group.source.is_some() {
-            values.level = valid_level(skill, None, values.level);
+            values.level = skill.valid_level(None, values.level);
             return values;
         }
         let cfg = self.gem_cfg(group, index);
         let tags = gem_tags(self.data, spec);
         let level = gem_level(self.db, skill, tags, &cfg, values.level);
         let natural_max = resolve_gem(self.data, spec).map(|gem| gem.natural_max_level);
-        values.level = valid_level(skill, natural_max, level);
+        values.level = skill.valid_level(natural_max, level);
         values.modifier_quality = quality_bonus(self.db, skill, tags, &cfg);
         values
     }
@@ -206,32 +206,4 @@ pub(in crate::calc) fn count_gem_colors(
     info.strength_gems += has("strength");
     info.dexterity_gems += has("dexterity");
     info.intelligence_gems += has("intelligence");
-}
-
-/// The level of `skill` that upstream uses for `level` (`calcLib.validateGemLevel`): the level
-/// itself if the skill has it, else the level limited to the levels from 1 without a gap, else the
-/// natural maximum level of the gem, else any level of the skill.
-fn valid_level(skill: &SkillDef, natural_max: Option<u32>, level: u32) -> u32 {
-    let has = |level: u32| skill.levels.iter().any(|def| def.level == level);
-    if has(level) {
-        return level;
-    }
-    // `#grantedEffect.levels` counts the levels from 1 up to the first gap.
-    let most = u32::try_from(skill.levels.len()).unwrap_or(u32::MAX);
-    let count = (1..=most)
-        .take_while(|level| has(*level))
-        .last()
-        .unwrap_or(0);
-    let mut level = level.max(1);
-    if count > 0 {
-        level = level.min(count);
-    }
-    if let Some(max) = natural_max.filter(|_| !has(level)) {
-        level = max;
-    }
-    if has(level) {
-        level
-    } else {
-        skill.levels.first().map_or(level, |def| def.level)
-    }
 }

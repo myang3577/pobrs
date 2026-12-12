@@ -32,11 +32,16 @@ pub(super) fn success(report: &VerifyReport, time: Duration) -> String {
     let sum = |count: fn(&MatrixReport) -> usize| report.matrix.iter().map(count).sum::<usize>();
     let with_reason = sum(|matrix| matrix.ledger.with_reason);
     let without_reason = sum(|matrix| matrix.ledger.without_reason);
+    let export = &report.build_export;
     format!(
-        "Parity check passed in {:.1} s: {builds} builds, {passed} of {cases} matrix cases, and \
-         {variations_passed} of {variations} variations match upstream.\n\
+        "Parity check passed in {:.1} s: {builds} builds, {passed} of {cases} matrix cases, \
+         {variations_passed} of {variations} variations, and {} of {} build planner files of {} \
+         match upstream.\n\
          Ledger: {}, {with_reason} with a reason and {without_reason} without.\n",
         time.as_secs_f64(),
+        export.matched,
+        export.files,
+        plural(export.cases, "build", "builds"),
         plural(with_reason + without_reason, "known gap", "known gaps"),
     )
 }
@@ -129,6 +134,10 @@ pub(super) fn failure(
         (
             "Base builds that do not match",
             &matrix(|matrix| &matrix.base_failures),
+        ),
+        (
+            "Build planner files that differ from upstream",
+            &report.build_export.mismatches,
         ),
         ("Failing cases that the ledger does not have", &new_failures),
         ("Ledger entries that pass. Write the ledger again", &stale),

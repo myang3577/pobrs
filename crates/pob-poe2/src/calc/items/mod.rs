@@ -18,7 +18,7 @@ mod worn;
 pub use base::find_base;
 pub(super) use bonus_effect::apply as apply_bonus_effects;
 pub(super) use breakdown::{breakdown_item_source, colored_item_name};
-pub use card::item_card;
+pub use card::{build_planner_item_text, item_card};
 pub(super) use consumables::{ActiveConsumable, ConsumableKind, ConsumableRarity};
 use consumables::{record_active_consumable, record_flask};
 pub(super) use gear::{FlaskInputs, Gear, SlotDefence, WEAPON_DAMAGE, Weapon};

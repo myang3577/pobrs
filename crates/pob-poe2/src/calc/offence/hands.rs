@@ -3,15 +3,14 @@
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use pob_data_gen::game_data::SkillLevelDef;
 
-use super::accuracy::{
-    AttackAccuracy, HitChanceResult, accuracy_rating, attack_hit_chance, enemy_block_chance,
-};
+use super::accuracy::{AttackAccuracy, accuracy_rating};
 use super::burst::{dps_multiplier, repeats};
 use super::extra::has_no_use_time;
 use super::extra::{
     ExertedAttacks, HitTiming, HitTimingInput, exerted_attacks, hit_rate, hit_timing,
     shield_weapon, warcry_cast_time,
 };
+use super::hit::chance::{explosion_hit_chance, hit_chance_result};
 use super::hit::crit::{CritChanceParts, crit_store, eval_crit, pass_base_crit};
 use super::hit::hit_damage::evaluate_hit_damage;
 use super::mechanics::{
@@ -246,36 +245,6 @@ fn eval_hand_speed(
     }
 }
 
-/// Chance of a hand pass to hit the enemy.
-fn hit_chance_result(ctx: &PassContext<'_>, cfg: &EvalConfig) -> HitChanceResult {
-    let is_attack = is_weapon_attack(cfg);
-    let always_hits = ctx
-        .setup
-        .data
-        .get("cannotBeEvaded")
-        .is_some_and(|v| *v != 0.0);
-    if is_attack && is_fake_hit(cfg) {
-        // A fake hit cannot miss because it is not a hit (`CalcOffence.lua:2914-2916`).
-        HitChanceResult {
-            acc_hit: 100.0,
-            hit_chance: 100.0,
-            uncapped_acc_hit: None,
-            ..attack_hit_chance(ctx.env, ctx.db, cfg, always_hits)
-        }
-    } else if is_attack {
-        attack_hit_chance(ctx.env, ctx.db, cfg, always_hits)
-    } else {
-        let enemy_block = enemy_block_chance(ctx.env, ctx.db, cfg, false);
-        HitChanceResult {
-            acc_hit: 100.0,
-            hit_chance: 100.0 * (1.0 - enemy_block / 100.0),
-            uncapped_acc_hit: None,
-            accuracy: None,
-            enemy_block,
-        }
-    }
-}
-
 /// What the hit timing of a pass depends on.
 fn pass_timing_input(
     ctx: &PassContext<'_>,
@@ -324,7 +293,7 @@ pub(super) fn eval_hand_pass(
     let crit = eval_crit(ctx.env, &hand_db, &cfg, base_crit, hit_res.acc_hit);
     let (crit_chance, crit_multiplier) = (crit.chance, crit.multiplier);
     let acc_hit_chance = hit_res.acc_hit;
-    let hit_chance = hit_res.hit_chance;
+    let hit_chance = explosion_hit_chance(ctx.setup).unwrap_or(hit_res.hit_chance);
 
     let exerted = exerted_attacks(ctx, &cfg, exert_speed.unwrap_or(spd));
     let (skill_base, summed, hits) = evaluate_hit_damage(

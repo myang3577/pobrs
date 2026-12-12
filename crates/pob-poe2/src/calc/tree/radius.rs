@@ -243,6 +243,10 @@ impl RadiusJewels {
         Self(jewels)
     }
 
+    pub(super) fn iter(&self) -> impl Iterator<Item = &RadiusJewel> {
+        self.0.iter()
+    }
+
     /// Small nodes in the radius of the jewels that grant the bonuses of unallocated nodes. Each
     /// jewel grants the bonuses of its nodes.
     pub(super) fn granted_nodes<'a>(

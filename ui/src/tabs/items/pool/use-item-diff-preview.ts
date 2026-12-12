@@ -5,7 +5,7 @@ import { equipDiffSections, equippedTitlesBySlot } from "../card/slot-diff";
 import { useEffect, useRef, useState } from "react";
 import type { ItemDiffPreview } from "../../../backend/types";
 import type { ItemSlotDiff } from "../card/slot-diff";
-import { useShowDiffs } from "../../../shared/diff-visibility";
+import { useShowDiffs } from "../../../shared/diff-visibility/diff-visibility";
 
 type PreviewEquipFn = (slot: string, rawText: string) => Promise<ItemDiffPreview>;
 

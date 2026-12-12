@@ -15,7 +15,7 @@ use crate::calc::offence::ailments::{
     AilmentEnv, BLEED_SPEC, POISON_SPEC, buildup_more_and_hit_override, can_do_ailment,
     flat_ailment_chances, mod_mult,
 };
-use crate::calc::offence::hit::hands::weapon_names;
+use crate::calc::offence::hit::hands::output_prefixes;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::skill::SkillSetup;
@@ -110,8 +110,9 @@ fn record_knockback(inp: &ExtraOffenceInput<'_>, pass: &HandResult, out: &mut Ca
 /// Writes the source damage of the ailments of each weapon of an attack, which upstream
 /// calculates with the output of the weapon (`calcMinMaxUnmitigatedAilmentSourceDamage`).
 pub(super) fn record_weapon_source_damages(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
-    for (weapon, pass) in weapon_names(inp.setup).into_iter().zip(inp.passes) {
-        record_source_damages(inp, pass, &format!("{weapon}."), out);
+    let shield = inp.setup.skill_flags.contains("shieldAttack");
+    for (prefix, pass) in output_prefixes(true, shield).into_iter().zip(inp.passes) {
+        record_source_damages(inp, pass, prefix, out);
     }
 }
 

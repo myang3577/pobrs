@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use crate::common::builders::{
     DUAL_MACE_ITEMS, eval_fixture, mod_json, num, tree_and_constants, weapon_base,
 };
-use crate::common::skill_with_stat_map;
+use crate::common::{eval_build_with_gems, skill_def, skill_with_stat_map};
 
 const MACE_ITEMS: &str = r#"<Items activeItemSet="1">
     <Item id="1">Rarity: NORMAL
@@ -87,10 +87,10 @@ fn evaluate_with(
 }
 
 fn average_hit(skill: &Value, cry_enabled: bool) -> Result<f64, String> {
-    num(
-        &evaluate(skill, &infernal_cry(), cry_enabled)?,
-        "AverageHit",
-    )
+    let out = evaluate(skill, &infernal_cry(), cry_enabled)?;
+    out.number("MainHand.AverageHit")
+        .or_else(|| out.number("AverageHit"))
+        .ok_or_else(|| "missing average hit".to_owned())
 }
 
 #[test]
@@ -99,7 +99,7 @@ fn melee_attack_gains_fire_damage_by_infernal_cry_uptime() -> Result<(), String>
     let out = evaluate(&skill, &infernal_cry(), true)?;
     assert_eq!(num(&out, "InfernalCryUptimeRatio")?, 100.0);
     // 100% uptime of 40% of the physical damage gained as fire.
-    let ratio = num(&out, "AverageHit")? / average_hit(&skill, false)?;
+    let ratio = num(&out, "MainHand.AverageHit")? / average_hit(&skill, false)?;
     assert!(ratio > 1.3, "ratio {ratio}");
     Ok(())
 }
@@ -111,9 +111,9 @@ fn spells_and_ranged_attacks_gain_no_fire_damage() -> Result<(), String> {
         &["Attack", "RangedAttack"],
         &["attack", "hit", "projectile"],
     );
-    for skill in [spell, ranged] {
+    for (skill, key) in [(spell, "AverageHit"), (ranged, "MainHand.AverageHit")] {
         let out = evaluate(&skill, &infernal_cry(), true)?;
-        assert_eq!(num(&out, "AverageHit")?, average_hit(&skill, false)?);
+        assert_eq!(num(&out, key)?, average_hit(&skill, false)?);
         assert!(num(&out, "InfernalCryUptimeRatio").is_err());
     }
     Ok(())
@@ -153,6 +153,45 @@ fn ancestral_cry_outputs_apply_to_single_target_melee_attacks_only() -> Result<(
     assert!(num(&single, "AncestralCryCastTime")? > 0.0);
     let area = hit(&["Attack", "Melee"])?;
     assert!(num(&area, "AncestralCryCastTime").is_err());
+    Ok(())
+}
+
+#[test]
+fn green_support_speed_applies_only_during_the_warcrys_offence_pass() -> Result<(), String> {
+    let hit = hit_skill(
+        &["Attack", "Melee", "MeleeSingleTarget"],
+        &["attack", "hit", "melee"],
+    );
+    let mut green = skill_def("Green", None, &[], &[], &json!([]));
+    green["is_support"] = json!(true);
+    green["color"] = json!("green");
+    let gem = json!({
+        "id": "G/Green", "name": "Green", "granted_effect_id": "Green",
+        "is_support": true, "natural_max_level": 1,
+        "req_str": 0, "req_dex": 100, "req_int": 0,
+        "additional_granted_effect_ids": [], "secondary_granted_effect_id": null, "tags": []
+    });
+    let mut ancestral = ancestral_cry();
+    ancestral["stat_sets"][0]["base_flags"] = json!(["warcry"]);
+    let skills = json!([hit, ancestral, green]);
+    let hit = r#"<Skill enabled="true"><Gem skillId="Hit" enabled="true"/></Skill>"#;
+    let cry = r#"<Skill enabled="true"><Gem skillId="Ancestral Cry" enabled="true"/>
+        <Gem skillId="Green" enabled="true"/></Skill>"#;
+    let config = r#"<Input name="customMods" string="31% increased Warcry Speed&#10;Skills have 6% increased Skill Speed per Connected Green Support Gem"/>"#;
+    let eval = |groups: [&str; 2]| {
+        eval_build_with_gems(
+            &skills,
+            &json!([gem]),
+            &json!([]),
+            "",
+            &groups.concat(),
+            config,
+        )
+    };
+    let auxiliary = num(&eval([hit, cry])?, "AncestralCryCastTime")?;
+    assert!((auxiliary - 0.8 / 1.31).abs() < 1e-9, "{auxiliary}");
+    let selected = num(&eval([cry, hit])?, "Time")?;
+    assert!((selected - 0.8 / 1.37).abs() < 1e-9, "{selected}");
     Ok(())
 }
 
@@ -199,7 +238,10 @@ fn empowered_uptime_override_applies_without_a_warcry() -> Result<(), String> {
 #[test]
 fn skills_that_no_warcry_exerts_gain_no_fire_damage() -> Result<(), String> {
     let exerted = hit_skill(&["Attack", "Melee"], &["attack", "hit", "melee"]);
-    let exerted_hit = num(&evaluate(&exerted, &infernal_cry(), true)?, "AverageHit")?;
+    let exerted_hit = num(
+        &evaluate(&exerted, &infernal_cry(), true)?,
+        "MainHand.AverageHit",
+    )?;
     for kind in [
         "NeverExertable",
         "Triggered",
@@ -210,11 +252,11 @@ fn skills_that_no_warcry_exerts_gain_no_fire_damage() -> Result<(), String> {
         let out = evaluate(&skill, &infernal_cry(), true)?;
         assert!(num(&out, "InfernalCryUptimeRatio").is_err(), "{kind}");
         assert_eq!(
-            num(&out, "AverageHit")?,
+            num(&out, "MainHand.AverageHit")?,
             average_hit(&skill, false)?,
             "{kind}"
         );
-        assert!(num(&out, "AverageHit")? < exerted_hit, "{kind}");
+        assert!(num(&out, "MainHand.AverageHit")? < exerted_hit, "{kind}");
     }
     Ok(())
 }

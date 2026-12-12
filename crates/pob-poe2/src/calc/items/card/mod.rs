@@ -1,5 +1,10 @@
 //! The computed content of an item card (`ItemsTabClass:AddItemTooltip`).
 
+mod planner_item;
+mod planner_text;
+
+pub use self::planner_text::build_planner_item_text;
+
 use pob_core::build_xml::RawItem;
 use pob_core::item::card::{
     ArmourCard, CardLine, CardLineKind, CardProperty, CardSection, ItemCard, WeaponCard,
@@ -131,7 +136,7 @@ fn lines(item: &Item, data: &GameDataBundle) -> Vec<CardLine> {
     let scaling = RuneScaling::new(item, find_base(data, item).map(|base| (base, data)));
     let is_implicit = |line: &ModLine| item.implicit_lines.iter().any(|l| std::ptr::eq(l, line));
     let shown = scaling.lines(item).into_iter().map(|line| {
-        let text = scaling.line_text(line);
+        let text = scaling.shown_text(line);
         let section = if line.has(LineFlag::Enchant) || line.has(LineFlag::Rune) {
             CardSection::Enchant
         } else if line.has(LineFlag::Implicit) || is_implicit(line) {

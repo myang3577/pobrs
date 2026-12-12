@@ -16,6 +16,8 @@ mod support_colors;
 mod supports;
 pub(super) mod totems;
 
+pub(super) use self::stats::{base_crit_chance, base_multiplier, level_def};
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
@@ -27,26 +29,25 @@ use super::setup::weapon_sets;
 use super::stat_map::{self, Sink};
 pub(super) use choices::skill_choices;
 use default_attack::DEFAULT_ATTACK;
-pub(super) use default_attack::default_attack;
 use default_attack::granted_skill_level;
+pub(super) use default_attack::unarmed_attack;
 pub(super) use forms::apply_form;
 pub(super) use gem_limits::{GemLimits, add_gem_warnings};
-pub use granted_effects::has_global_effect;
+pub use granted_effects::{gem_data, has_global_effect};
 pub(super) use granted_effects::{gem_effects, supported_skill};
 pub use groups::with_granted_groups;
-pub(super) use groups::{
-    with_item_groups, with_tree_groups, with_usable_item_levels, without_unused_thorns,
-};
-pub(super) use saved_gems::with_known_gems;
+pub(super) use groups::{MonsterExplosion, explode_sources};
+pub(super) use groups::{with_granted_groups_of, with_main_group_in_list};
+pub(super) use groups::{with_thorns, with_tree_groups, with_usable_item_levels};
+pub(super) use saved_gems::{with_known_gems, with_valid_gem_levels};
 pub use stats::gem_instance_stats;
 pub(super) use stats::instance_stats;
-pub(super) use stats::{base_crit_chance, base_multiplier};
 pub(super) use support_colors::{support_color, support_color_mods};
-use supports::support_gem_bonuses;
 pub use supports::{compatible_support_skill_ids, gem_states};
 pub(super) use supports::{
     gem_level, instance_level, link_supports, with_global_quality, without_granted_corruption,
 };
+use supports::{support_gem_bonuses, support_level};
 
 /// The skill that the build marks as main skill, with the gems of its socket group.
 pub(super) struct MainSkill<'a> {
@@ -130,6 +131,9 @@ pub(super) struct SkillSetup {
     pub skill_flags: BTreeSet<String>,
     /// Active `stat_sets` index selected for the main skill (`gem.stat_set_indexes`).
     pub stat_set_index: usize,
+    /// Extra gem levels from the modifiers of the player (`GemProperty`), or the levels that the
+    /// skill inherits from the skill that grants it.
+    pub level_bonus: f64,
     /// Extra gem levels granted by linked supports (`SupportedGemProperty`).
     pub support_level_bonus: f64,
     /// Extra gem levels from items and other global modifiers (`GemGlobalLevel`).
@@ -146,6 +150,8 @@ pub(super) struct SkillSetup {
     pub minion_mods: Vec<Mod>,
     /// Skills that `ExtraMinionSkill` stats give to the minions of the skill.
     pub extra_minion_skills: Vec<String>,
+    /// The explosion of the enemies that the player kills, for the skill `EnemyExplode`.
+    pub monster_explosion: Option<MonsterExplosion>,
 }
 
 /// One converted modifier tagged with a `GlobalEffect`.
@@ -294,16 +300,6 @@ pub(super) fn active_skill_set_mut(
     doc.skill_sets.get_mut(index.unwrap_or(0))
 }
 
-/// Returns the level definition of `skill` at `level`: exact match, else highest below, else first.
-pub(super) fn level_def(skill: &SkillDef, level: u32) -> Option<&SkillLevelDef> {
-    skill
-        .levels
-        .iter()
-        .find(|l| l.level == level)
-        .or_else(|| skill.levels.iter().rfind(|l| l.level <= level))
-        .or_else(|| skill.levels.first())
-}
-
 /// Resolves the 0-based active `stat_sets` index for `skill` from `gem.stat_set_indexes`.
 pub(super) fn selected_stat_set_index(skill: &SkillDef, gem: Option<&GemSpec>) -> usize {
     let raw = gem
@@ -333,6 +329,8 @@ pub(in crate::calc) struct BuildOptions<'a> {
     pub minion: Option<MinionUse<'a>>,
     /// The gem is a support gem that grants the skill, so supports do not change its level.
     pub granted_by_support: bool,
+    /// The modifiers of the player that change the level of the supports.
+    pub level_db: &'a dyn ModStore,
 }
 
 fn merge_entry_stat_sets(
@@ -476,14 +474,12 @@ pub(super) fn build_skill(
         (0.0, 0)
     } else {
         let first = granted_effects::first_granted_effect(data, gem, skill);
-        let mut types = first.skill_types.iter().cloned().collect();
-        let first_linked =
-            (first.id != skill.id).then(|| link_supports(group_gems, data, first, &mut types));
+        let gem_linked = gem.map(|gem| granted_effects::gem_supports(data, gem, group_gems));
         support_gem_bonuses(
-            first_linked.as_ref().unwrap_or(&linked),
+            gem_linked.as_deref().unwrap_or(&linked),
             first,
             gem,
-            data,
+            (data, options.level_db),
             constants,
             options.include_alt_quality,
             base,
@@ -503,7 +499,7 @@ pub(super) fn build_skill(
     }
     let mut all = vec![(skill, level, quality, true)];
     for (support, support_gem) in &linked {
-        let sup_level = gem_level(support, Some(support_gem), 0.0);
+        let sup_level = support_level(support, support_gem, data, options.level_db);
         add_support_level_mods(support, sup_level, &mut setup);
         all.push((*support, sup_level, support_gem.quality.unwrap_or(0), false));
     }
@@ -537,6 +533,7 @@ pub(super) fn build(
     constants: &Poe2Constants,
     level_bonus: f64,
     include_alt_quality: bool,
+    level_db: &dyn ModStore,
 ) -> SkillSetup {
     build_skill(
         main.skill,
@@ -550,6 +547,7 @@ pub(super) fn build(
             include_alt_quality,
             minion: main.minion,
             granted_by_support: main.granted_by_support,
+            level_db,
         },
     )
 }

@@ -34,13 +34,21 @@ fn poe2_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
 }
 
 fn poe2_state(nodes: &str) -> Result<AppState, Box<dyn std::error::Error>> {
+    poe2_state_with_sets(nodes, "")
+}
+
+/// Imports `nodes` with `weapon_sets` (`<WeaponSet1 nodes="3"/>`).
+fn poe2_state_with_sets(
+    nodes: &str,
+    weapon_sets: &str,
+) -> Result<AppState, Box<dyn std::error::Error>> {
     let mut state = AppState::new();
     state.load_bundle(poe2_bundle()?);
     state.import_build(&format!(
         "<PathOfBuilding2><Build level=\"20\" className=\"Sorceress\" \
          ascendClassName=\"Stormweaver\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" ascendClassId=\"1\" nodes=\"{nodes}\"/></Tree>\
-         </PathOfBuilding2>"
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" ascendClassId=\"1\" nodes=\"{nodes}\">\
+         {weapon_sets}</Spec></Tree></PathOfBuilding2>"
     ))?;
     Ok(state)
 }
@@ -185,24 +193,30 @@ fn set_mode_rejects_stays_main_node_behind_weapon_set_bridge() -> TestResult {
     Ok(())
 }
 
+/// A main node that links to the start only through a node of weapon set 1 has no path to the
+/// start, so the import drops it (`CanPathThroughAllocMode`, `BuildAllDependsAndPaths`).
 #[test]
-fn unallocating_weapon_set_bridge_prunes_imported_mode0_keystone_behind_it() -> TestResult {
-    let mut state = AppState::new();
-    state.load_bundle(poe2_bundle()?);
-    state.import_build(
-        "<PathOfBuilding2><Build level=\"20\" className=\"Sorceress\" \
-         ascendClassName=\"Stormweaver\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" ascendClassId=\"1\" nodes=\"1,2,3,12\">\
-         <WeaponSet1 nodes=\"3\"/></Spec></Tree></PathOfBuilding2>",
-    )?;
+fn an_import_drops_a_main_node_behind_a_weapon_set_node() -> TestResult {
+    let state = poe2_state_with_sets("1,2,3,12", "<WeaponSet1 nodes=\"3\"/>")?;
+    let spec = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
+    assert_eq!(spec.nodes, vec![1, 2, 3]);
+    assert_eq!(spec.weapon_sets.get(&1), Some(&vec![3]));
+    assert!(!state.is_dirty());
 
     let preview = state.preview_node_toggle(3, 0)?;
-    assert_eq!(preview.removed_nodes, vec![3, 12]);
+    assert_eq!(preview.removed_nodes, vec![3]);
+    Ok(())
+}
 
+/// A main node that keeps a link to the start only through nodes of weapon set 2 goes with the
+/// main node that linked it.
+#[test]
+fn unallocating_prunes_a_main_node_left_behind_weapon_set_nodes() -> TestResult {
+    let mut state = poe2_state_with_sets("1,2,3,4,5,6", "<WeaponSet2 nodes=\"5,6\"/>")?;
     assert!(!state.toggle_passive_node(3, 0)?);
-    let spec = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
-    assert_eq!(spec.nodes, vec![1, 2]);
-    assert_eq!(spec.weapon_sets.len(), 0);
+    let doc = state.active_build().ok_or("missing")?;
+    let nodes = active_spec(doc).map(|spec| spec.nodes.clone());
+    assert_eq!(nodes, Some(vec![1, 2, 5, 6]));
     Ok(())
 }
 

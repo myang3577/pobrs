@@ -6,18 +6,22 @@ pub(in crate::calc) mod ancestral_boost;
 mod area;
 mod buildup;
 pub(in crate::calc) use buildup::PoiseDamage;
+mod conversions;
 mod hit_time;
 mod minion;
 mod projectiles;
 mod skill_dot;
 mod skill_functions;
 mod skill_types;
-mod speed_conversions;
 mod spell_hit;
 mod warcry;
 mod weapon;
 
 pub(super) use ailment_chances::enemy_stun;
+pub(super) use conversions::{
+    apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_damage,
+    apply_spell_damage_to_attacks,
+};
 pub(super) use hit_time::{
     HitTiming, HitTimingInput, has_fixed_hit_time, has_fixed_use_time, has_no_use_time,
     has_normal_speed, hit_rate, hit_timing,
@@ -26,9 +30,8 @@ pub(super) use minion::calculate_minion;
 use projectiles::ProjectileInput;
 pub(super) use projectiles::{apply_far_shot, publish_projectiles};
 pub(super) use skill_dot::{SkillDot, dot_flags, generic_skill_dot};
-pub(super) use skill_functions::{apply_corpse_explosion, apply_skill_functions, max_stages};
-pub(super) use speed_conversions::{
-    apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_damage,
+pub(super) use skill_functions::{
+    apply_corpse_explosion, apply_monster_explosion, apply_skill_functions, max_stages,
 };
 pub(super) use warcry::{
     ExertedAttacks, apply_corrupted_cry_mods, exerted_attacks, shows_max_hit, warcry_cast_time,

@@ -210,6 +210,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     node_overrides: [],
     path_attribute: "strength",
     notes: "Demo build notes.\nPassive points: 120",
+    build_planner: { generated_item_text: true },
     party: emptyParty(),
     pantheon_major: null,
     pantheon_minor: null,

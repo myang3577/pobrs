@@ -357,9 +357,7 @@ Grants Skill: Level 1 Spark</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="
         </PathOfBuilding2>"#;
     let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
     // The plain Spark group adopts the group of the staff, as the build in the app has it.
-    let doc = super::super::with_item_groups(&doc, &data, |_| true)
-        .ok_or("no adoption")?
-        .doc;
+    let doc = super::super::groups::with_item_groups(&doc, &data, |_| true).ok_or("no adoption")?;
     assert_eq!(doc.skill_sets[0].groups.len(), 2);
     assert_eq!(
         super::compatible_support_skill_ids(&doc, 1, &data),
@@ -369,5 +367,75 @@ Grants Skill: Level 1 Spark</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="
         super::compatible_support_skill_ids(&doc, 0, &data),
         ["BoneSupport", "BruteSupport"]
     );
+    Ok(())
+}
+
+/// Game data with the Blasphemy gem, which grants the Blasphemy support with levels 1 to `levels`.
+fn blasphemy_data(levels: u32) -> Result<pob_data_gen::game_data::GameDataBundle, String> {
+    let level_rows: Vec<_> = (1..=levels)
+        .map(|level| serde_json::json!({"level": level, "level_requirement": 1, "cost": {}, "reservation": {}, "stat_interpolation": []}))
+        .collect();
+    let skill = |id: &str, is_support: bool, levels: &[serde_json::Value]| {
+        serde_json::json!({
+            "quality_stats": [], "alt_quality_stats": [], "id": id, "name": id,
+            "is_support": is_support, "levels": levels, "skill_types": [],
+            "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
+            "stat_sets": [{"base_flags": [], "stat_map": {}, "label": null, "stat_keys": [],
+                           "constant_stats": [], "levels": []}],
+        })
+    };
+    serde_json::from_value(pob_fixtures::complete_game_data(serde_json::json!({
+        "game": "poe2", "upstream_commit": "t", "bases": [],
+        "gems": [{
+            "additional_granted_effect_ids": ["SupportBlasphemyPlayer"],
+            "id": "Metadata/Blasphemy", "name": "Blasphemy", "granted_effect_id": "BlasphemyPlayer",
+            "secondary_granted_effect_id": null, "tags": ["aura", "meta"], "req_str": 0,
+            "req_dex": 0, "req_int": 100, "natural_max_level": 20, "is_support": false,
+        }],
+        "skills": [
+            skill("BlasphemyPlayer", false, &level_rows),
+            skill("SupportBlasphemyPlayer", true, &level_rows),
+        ],
+    })))
+    .map_err(|e| e.to_string())
+}
+
+#[test]
+fn gem_level_modifiers_of_the_granting_gem_change_its_support() -> Result<(), String> {
+    use pob_core::mod_db::{ModDB, ModStore};
+
+    let data = blasphemy_data(40)?;
+    let support = data
+        .skill_by_id("SupportBlasphemyPlayer")
+        .ok_or("no support")?;
+    let blasphemy = GemSpec {
+        name_spec: "Blasphemy".to_owned(),
+        skill_id: Some("BlasphemyPlayer".to_owned()),
+        level: Some(19),
+        ..gem(false, 0)
+    };
+    let level = |lines: &[&str]| {
+        let mut db = ModDB::new();
+        for line in lines {
+            db.add_list(&crate::mod_parser::parse_mod(line).mods);
+        }
+        super::support_level(support, &blasphemy, &data, &db as &dyn ModStore)
+    };
+    assert_eq!(level(&[]), 19);
+    // Upstream gives the Blasphemy support level 22, so its curse effect goes from 41% less to 40%
+    // less (`CalcSetup.lua:647`).
+    assert_eq!(level(&["+3 to Level of all Blasphemy Skills"]), 22);
+    assert_eq!(level(&["+1 to Level of all Skills"]), 20);
+    // A modifier for other gems does not apply.
+    assert_eq!(level(&["+3 to Level of all Malice Skills"]), 19);
+    assert_eq!(level(&["+2 to Level of all Spell Skills"]), 19);
+    // The support keeps its highest level.
+    let data = blasphemy_data(20)?;
+    let support = data
+        .skill_by_id("SupportBlasphemyPlayer")
+        .ok_or("no support")?;
+    let mut db = ModDB::new();
+    db.add_list(&crate::mod_parser::parse_mod("+3 to Level of all Blasphemy Skills").mods);
+    assert_eq!(super::support_level(support, &blasphemy, &data, &db), 20);
     Ok(())
 }

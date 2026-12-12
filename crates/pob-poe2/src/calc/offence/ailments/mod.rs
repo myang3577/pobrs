@@ -435,6 +435,18 @@ fn application_damage(
         / total
 }
 
+/// The damage type that the enemy takes of the ailment of the damage type `dmg_idx`, which
+/// modifiers can change to chaos or fire.
+fn taken_type(db: &dyn ModStore, cfg: &EvalConfig, ailment: &str, dmg_idx: usize) -> usize {
+    if db.flag(&[&format!("{ailment}ToChaos")], cfg) {
+        4
+    } else if db.flag(&[&format!("{ailment}ToFire")], cfg) {
+        3
+    } else {
+        dmg_idx
+    }
+}
+
 pub(super) fn calc_damaging_ailment(
     ctx: &AilmentEnv<'_>,
     pass: &HandResult,
@@ -473,24 +485,21 @@ pub(super) fn calc_damaging_ailment(
     let c_hit = on_hit * (1.0 - ailment_crit / 100.0);
     let c_crit = chance_on_crit * (ailment_crit / 100.0);
     let denom = c_hit + c_crit;
-    if denom <= 0.0 {
-        return None;
-    }
     let source_mult = ctx.db.more(&[&format!("{ailment}AsThoughDealing")], cfg);
     let hit_avg = hit_min + (hit_max - hit_min) * roll_avg;
     let crit_avg = crit_min + (crit_max - crit_min) * roll_avg;
-    let base_dmg = (hit_avg * c_hit + crit_avg * c_crit) / denom * source_mult;
+    // Without a chance, upstream's base value is NaN: it keeps the chance, duration, and stack
+    // outputs, but not the damage (`CalcOffence.lua:5706`).
+    let base_dmg = if denom > 0.0 {
+        (hit_avg * c_hit + crit_avg * c_crit) / denom * source_mult
+    } else {
+        0.0
+    };
     let mag_eff = mod_mult(ctx.db, &dot_cfg, &["AilmentMagnitude"]);
     let percent_base = (spec.percent)(&ctx.env.misc) * mag_eff;
     let base_val = base_dmg * percent_base;
 
-    let eff_dmg_idx = if ctx.db.flag(&[&format!("{ailment}ToChaos")], cfg) {
-        4
-    } else if ctx.db.flag(&[&format!("{ailment}ToFire")], cfg) {
-        3
-    } else {
-        dmg_idx
-    };
+    let eff_dmg_idx = taken_type(ctx.db, cfg, ailment, dmg_idx);
     let eff_mult = enemy_dot_eff_mult(ctx.enemy, &dot_cfg, eff_dmg_idx);
     let effect_mod = mod_mult(ctx.db, &dot_cfg, &["AilmentEffect"]);
     let dot_cap = ctx.env.misc.dot_dps_cap;

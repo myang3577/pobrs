@@ -5,8 +5,6 @@ use std::collections::BTreeMap;
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{SkillDef, SkillLevelDef, StatLevelDef, StatSetDef};
 
-use super::level_def;
-
 /// Returns the level definition that applies at `level`: the exact level, else the highest below.
 fn level_requirement(skill: &SkillDef, level: u32) -> f64 {
     level_def(skill, level).map_or(1.0, |l| f64::from(l.level_requirement))
@@ -142,6 +140,16 @@ pub fn gem_instance_stats(
 ) -> BTreeMap<String, f64> {
     let base = constants.game_constants.skill_damage_base_effectiveness;
     instance_stats(skill, set, level, quality, false, base, None)
+}
+
+/// Returns the level definition of `skill` at `level`: exact match, else highest below, else first.
+pub(in crate::calc) fn level_def(skill: &SkillDef, level: u32) -> Option<&SkillLevelDef> {
+    skill
+        .levels
+        .iter()
+        .find(|l| l.level == level)
+        .or_else(|| skill.levels.iter().rfind(|l| l.level <= level))
+        .or_else(|| skill.levels.first())
 }
 
 /// Row value of `skill` at `level`. Upstream copies the stat set level row over the skill level

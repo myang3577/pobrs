@@ -230,8 +230,9 @@ fn maximum_life_is_one_overrides_life() -> Result<(), String> {
 
 #[test]
 fn spirit_comes_from_tree_quests_and_items() -> Result<(), String> {
+    // Without a source the pool keeps its minimum of 1.
     let out = run(&build(1, "1", "", "", NO_QUESTS)?)?;
-    assert_eq!(num(&out, "Spirit"), 0.0);
+    assert_eq!(num(&out, "Spirit"), 1.0);
     let out = run(&build(1, "1,8", "", "", NO_QUESTS)?)?;
     assert_eq!(num(&out, "Spirit"), 30.0);
     // Default quest rewards: 30 + 30 + 40 Spirit.

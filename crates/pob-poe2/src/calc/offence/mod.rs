@@ -38,8 +38,9 @@ use self::extra::calculate_minion;
 pub(super) use self::extra::{Warcries, warcries};
 use self::extra::{
     apply_cast_speed_to_projectile_speed, apply_corpse_explosion, apply_corrupted_cry_mods,
-    apply_far_shot, apply_projectile_speed_to_damage, apply_skill_functions, has_fixed_hit_time,
-    has_fixed_use_time, has_normal_speed, max_stages,
+    apply_far_shot, apply_monster_explosion, apply_projectile_speed_to_damage,
+    apply_skill_functions, apply_spell_damage_to_attacks, has_fixed_hit_time, has_fixed_use_time,
+    has_normal_speed, max_stages,
 };
 pub(super) use self::extra::{disable_setup, skill_disabled, weapon_disabled};
 use self::full_dps::compute_full_dps;
@@ -101,17 +102,24 @@ fn prepare_skill_setup<'a>(
         base_cfg.clone(),
         main.gem.and_then(|gem| skill::gem_def(data, gem)),
     );
+    // The skill without a gem, the unarmed attack that upstream adds when no group has a main
+    // skill, gets no gem level modifiers (`CalcSetup.lua:2503-2515`).
     let level_bonus = if main.granted_by_support {
         inherited_level_offset(env, main, group_slot, data, constants)
+    } else if main.gem.is_none() {
+        f64::from(main.default_level.saturating_sub(1))
     } else {
-        let default_offset = if main.gem.is_none() {
-            f64::from(main.default_level.saturating_sub(1))
-        } else {
-            0.0
-        };
-        base_db.sum(ModType::Base, &["GemLevel"], &level_cfg) + default_offset
+        base_db.sum(ModType::Base, &["GemLevel"], &level_cfg)
     };
-    let mut setup = skill::build(main, data, constants, level_bonus, env.gemling_quality());
+    let mut setup = skill::build(
+        main,
+        data,
+        constants,
+        level_bonus,
+        env.gemling_quality(),
+        &base_db,
+    );
+    setup.level_bonus = level_bonus;
     if setup.skill_flags.contains("totem") {
         let totem = skill::totems::totem_monster(
             main,
@@ -130,6 +138,10 @@ fn prepare_skill_setup<'a>(
     setup.apply_scalars(&base_db);
     setup.mods.extend(extra_skill_mods(&base_db, &base_cfg));
     base_db.add_list(&setup.mods);
+    // A minion skill first takes the `SkillData` of the player (`CalcActiveSkill.lua:921-923`).
+    if let Some(player) = env.db.state.actors.get("player") {
+        setup.apply_skill_data(*player, &base_cfg);
+    }
     setup.apply_skill_data(&base_db, &base_cfg);
     apply_corrupted_cry_mods(env, &mut base_db, &base_cfg);
     if setup.types.contains("Channel") {
@@ -139,6 +151,7 @@ fn prepare_skill_setup<'a>(
     // The stages of the skill change its data.
     setup.apply_skill_data(&base_db, &base_cfg);
     let enemy_life = constants.monster_tables.life.at_level(env.enemy_level);
+    apply_monster_explosion((env, main), (&base_db, &base_cfg), enemy_life, &mut setup);
     apply_corpse_explosion(enemy_life, &mut setup);
     apply_crossbow_ammo_mods(
         main,
@@ -147,10 +160,7 @@ fn prepare_skill_setup<'a>(
         (level_bonus, env.gemling_quality()),
         &mut base_db,
     );
-    base_db.add_list(&skill::support_color_mods(main, data, &base_db));
     apply_minion_damage(&mut base_db, &base_cfg);
-    apply_cast_speed_to_projectile_speed(&mut base_db);
-    apply_projectile_speed_to_damage(&mut base_db);
     apply_far_shot(&mut base_db, &setup);
     apply_barrage_repeats(&mut base_db, &setup, &base_cfg);
     apply_repeats(
@@ -159,15 +169,6 @@ fn prepare_skill_setup<'a>(
         &setup.types,
         env.config.text("repeatMode"),
     );
-    // Upstream gives the bonuses of seals to the main skill of the player (`CalcOffence.lua:1454`).
-    if !env.is_minion {
-        apply_seals(
-            &mut base_db,
-            &base_cfg,
-            main.skill.cast_time,
-            &mut setup.data,
-        );
-    }
     let level = skill::gem_level(
         main.skill,
         main.gem,
@@ -294,21 +295,12 @@ fn is_dual_wield(env: &Env, setup: &SkillSetup, main_weapon: &Weapon, is_attack:
         && !is_ranged_weapon(&main_weapon.kind)
 }
 
-/// Calculates main skill offence and `FullDPS` across included skill groups.
-/// Returns the main skill, or the default attack of the equipped weapons.
+/// Returns the main skill, or the unarmed attack when the main group has no active skill.
 pub(super) fn resolve_main_skill<'a>(
-    env: &Env,
     doc: &'a BuildDocument,
     data: &'a GameDataBundle,
 ) -> Option<MainSkill<'a>> {
-    skill::find_main_skill(doc, data).or_else(|| {
-        skill::default_attack(
-            data,
-            env.gear.weapon.as_ref().map(|w| w.kind.as_str()),
-            env.gear.offhand.as_ref().map(|w| w.kind.as_str()),
-            env.level,
-        )
-    })
+    skill::find_main_skill(doc, data).or_else(|| skill::unarmed_attack(data))
 }
 
 /// Group slot of the group that holds the main skill gem.
@@ -351,7 +343,7 @@ pub(super) fn main_skill_setup(
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) -> Option<(SkillSetup, EvalConfig)> {
-    let main = resolve_main_skill(env, doc, data)?;
+    let main = resolve_main_skill(doc, data)?;
     let slot = main_group_slot(doc, &main);
     let mut resolved = resolve_skill(env, &main, slot, data, constants);
     if resolved.disabled {
@@ -378,8 +370,8 @@ pub(super) fn apply_main_skill_form(
     if !env.mode.combat() {
         return;
     }
-    if let Some(main) = resolve_main_skill(env, doc, data) {
-        let setup = skill::build(&main, data, constants, 0.0, env.gemling_quality());
+    if let Some(main) = resolve_main_skill(doc, data) {
+        let setup = skill::build(&main, data, constants, 0.0, env.gemling_quality(), &env.db);
         skill::apply_form(env, &setup.types);
     }
 }
@@ -394,10 +386,10 @@ pub(super) fn apply_main_skill_hit_conditions(
     constants: &Poe2Constants,
     out: &mut CalcOutput,
 ) {
-    let Some(main) = resolve_main_skill(env, doc, data) else {
+    let Some(main) = resolve_main_skill(doc, data) else {
         return;
     };
-    let setup = skill::build(&main, data, constants, 0.0, env.gemling_quality());
+    let setup = skill::build(&main, data, constants, 0.0, env.gemling_quality(), &env.db);
     let disabled = skill_disabled(main.skill, &setup, env);
     apply_use_conditions(env, &setup, disabled);
     if any_active_skill_is_totem(doc, data) {
@@ -453,14 +445,14 @@ pub(super) fn calculate(
     } = other_set.game;
     let action_speed = out.number("ActionSpeedMod").unwrap_or(1.0);
     let full_dps_requested = breakdown.as_ref().is_none_or(|b| b.stat_key == "FullDPS");
-    if let Some(main) = resolve_main_skill(env, doc, data) {
+    if let Some(main) = resolve_main_skill(doc, data) {
         let slot = main_group_slot(doc, &main);
         if breakdown.is_none() && main.gem.is_some() {
             out.skill_choices = Some(skill::skill_choices(env, &main, slot, doc, data, constants));
         }
         let minion = breakdown
             .is_none()
-            .then(|| Minion::new(env, &main, main.gem, slot, doc, data, constants))
+            .then(|| Minion::new((env, env), &main, main.gem, slot, doc, data, constants))
             .flatten();
         let trigger = TriggerContext {
             env,

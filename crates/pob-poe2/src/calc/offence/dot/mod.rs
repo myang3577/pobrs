@@ -1,26 +1,26 @@
 //! Generic skill `DoT`, culling, combined DPS, and ailment output aggregation (`CalcOffence.lua`).
 
+mod ailment_passes;
+
 use pob_core::BreakdownUnit::PerSecond;
 use pob_core::breakdown::StatBreakdown;
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 
-use super::super::breakdown::offence as breakdown;
-use super::super::damage::Enemy;
-use super::super::output::CalcOutput;
-use super::super::setup::Env;
-use super::super::skill::{SkillSetup, totems};
 use super::HandResult;
 use super::ailments::non_damaging::{NonDamagingAilments, eval_shock_and_chill};
 use super::ailments::record::AilmentBreakdowns;
-use super::ailments::threshold::{IGNITE_THRESHOLD, threshold_ailment_chances};
-use super::ailments::{
-    AilmentEnv, BLEED_SPEC, DamagingAilmentOut, IGNITE_SPEC, POISON_SPEC, calc_damaging_ailment,
-    flat_ailment_chances, mod_mult, resolve_dmg_type,
-};
+use super::ailments::{AilmentEnv, DamagingAilmentOut, mod_mult};
 use super::extra::{SkillDot, generic_skill_dot};
+use super::hit::hands::output_prefixes;
 use super::skill_cfg::is_weapon_attack;
 use super::triggers::SourceHits;
+use crate::calc::breakdown::offence as breakdown;
+use crate::calc::damage::Enemy;
+use crate::calc::output::CalcOutput;
+use crate::calc::setup::Env;
+use crate::calc::skill::{SkillSetup, totems};
+use ailment_passes::{CollectedAilments, pass_ailments, record_ailment_result};
 
 /// Aggregated offence output of one skill (used for both main skill output and `FullDPS`).
 #[derive(Debug, Clone, Default)]
@@ -125,67 +125,6 @@ fn emit_damaging_ailment(o: &mut CalcOutput, name: &str, d: &DamagingAilmentOut,
         };
         o.set(key, d.ground_dps);
     }
-}
-
-#[derive(Default)]
-struct CollectedAilments {
-    best_bleed: Option<DamagingAilmentOut>,
-    best_poison: Option<DamagingAilmentOut>,
-    best_ignite: Option<DamagingAilmentOut>,
-    sum_bleed_dps: f64,
-    sum_poison_dps: f64,
-    sum_ignite_dps: f64,
-}
-
-fn keep_stronger(slot: &mut Option<DamagingAilmentOut>, candidate: DamagingAilmentOut) {
-    if slot.as_ref().is_none_or(|b| candidate.dps > b.dps) {
-        *slot = Some(candidate);
-    }
-}
-
-fn record_ailment_result(
-    acc: &mut CollectedAilments,
-    name: &str,
-    res: DamagingAilmentOut,
-    pass_div: f64,
-) {
-    let add_dps = if res.can_stack {
-        res.dps / pass_div
-    } else {
-        0.0
-    };
-    let (sum_slot, best_slot) = match name {
-        "Bleed" => (&mut acc.sum_bleed_dps, &mut acc.best_bleed),
-        "Poison" => (&mut acc.sum_poison_dps, &mut acc.best_poison),
-        _ => (&mut acc.sum_ignite_dps, &mut acc.best_ignite),
-    };
-    *sum_slot += add_dps;
-    keep_stronger(best_slot, res);
-}
-
-/// The damaging ailments that one pass inflicts.
-fn pass_ailments(
-    ctx: &AilmentEnv<'_>,
-    pass: &HandResult,
-) -> Vec<(&'static str, DamagingAilmentOut)> {
-    let pcfg = &pass.cfg;
-    let (b_hit, b_crit) = flat_ailment_chances(ctx.env, ctx.db, pcfg, "Bleed", ctx.is_hit);
-    let (p_hit, p_crit) = flat_ailment_chances(ctx.env, ctx.db, pcfg, "Poison", ctx.is_hit);
-    let (ignite_hit, ignite_crit) = threshold_ailment_chances(ctx, pass, &IGNITE_THRESHOLD);
-    let mut ailments = Vec::new();
-    for (spec, oh, oc) in [
-        (&BLEED_SPEC, b_hit, b_crit),
-        (&POISON_SPEC, p_hit, p_crit),
-        (&IGNITE_SPEC, ignite_hit, ignite_crit),
-    ] {
-        let Some(dmg_idx) = resolve_dmg_type(ctx.db, pcfg, pass.hits.can_deal, spec) else {
-            continue;
-        };
-        if let Some(res) = calc_damaging_ailment(ctx, pass, spec, dmg_idx, oh, oc) {
-            ailments.push((spec.name, res));
-        }
-    }
-    ailments
 }
 
 /// Values of the combined DPS outputs.
@@ -347,6 +286,10 @@ fn record_combined_outputs(
             is_attack: is_weapon_attack(inputs.cfg),
         };
         emit_combined_outputs(o, acc, [bleed_dps, poison_dps, ignite_dps], &stats);
+        if let Some(explosion) = inputs.setup.monster_explosion {
+            let share = stats.combined_avg / explosion.monster_life * 100.0;
+            o.set("CombinedAvgToMonsterLife", share);
+        }
         if let Some(b) = breakdown {
             capture_breakdown(b, inputs, &summary, &stats, acc, dot_cap);
         }
@@ -407,9 +350,14 @@ pub(super) fn calculate_ailments_and_dots(
     let mut breakdowns = out
         .as_deref_mut()
         .and_then(|o| AilmentBreakdowns::new(&ailment_env, o, (is_attack, shield_attack)));
-    for (index, pass) in inputs.passes.iter().enumerate() {
+    let prefixes = output_prefixes(is_attack, shield_attack);
+    for (index, (prefix, pass)) in prefixes.into_iter().zip(inputs.passes).enumerate() {
         let pass_and = eval_shock_and_chill(&ailment_env, inputs.setup, pass);
-        let ailments = pass_ailments(&ailment_env, pass);
+        let hand_output = out
+            .as_deref_mut()
+            .filter(|_| is_attack)
+            .map(|out| (out, prefix));
+        let ailments = pass_ailments(&ailment_env, pass, hand_output);
         if let Some(b) = breakdowns.as_mut() {
             b.pass(index, pass, &ailments, &pass_and);
         }

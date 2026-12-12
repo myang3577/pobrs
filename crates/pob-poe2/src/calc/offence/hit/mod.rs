@@ -1,6 +1,7 @@
 //! Hit pass evaluation, stats, leech, modifier breakdown, and modifier queries.
 
 mod breakdown;
+pub(in crate::calc::offence) mod chance;
 pub(in crate::calc::offence) mod crit;
 mod cull;
 pub(in crate::calc::offence) mod damage_effects;

@@ -68,6 +68,21 @@ fn skill_with_a_fixed_cast_time_ignores_speed_and_cooldown() -> Result<(), Strin
 }
 
 #[test]
+fn time_override_outputs_speed_without_a_cast_rate() -> Result<(), String> {
+    let mut spell = super::spell(
+        "SpellTest",
+        &[],
+        &[super::skill_data("timeOverride", &json!(0.7))],
+    );
+    spell["cast_time"] = json!(0.7);
+    let out = eval_skill(&spell)?;
+    assert_eq!(num(&out, "Time")?, 0.7);
+    assert_eq!(num(&out, "Speed")?, 1.0 / 0.7);
+    assert_eq!(out.number("CastRate"), None);
+    Ok(())
+}
+
+#[test]
 fn attack_can_use_its_cast_time() -> Result<(), String> {
     let mut attack = skill_def(
         "AttackTest",

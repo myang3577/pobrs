@@ -1,7 +1,7 @@
+import type { JSX, ReactNode } from "react";
 import type { CharacterRuneSlot } from "../../../backend/types";
 import { CharacterRunes } from "./CharacterRunes";
 import { ItemList } from "../ItemList";
-import type { JSX } from "react";
 import { PaperDoll } from "./PaperDoll";
 import type { PaperDollProps } from "./PaperDoll";
 
@@ -9,6 +9,8 @@ interface EquippedItemNavigatorProps extends PaperDollProps {
   readonly characterRunes: readonly CharacterRuneSlot[];
   readonly onSetCharacterRune: (slot: string, runeName: string | null) => Promise<boolean>;
   readonly onUnequip: (slot: string) => Promise<boolean>;
+  /** Controls of the selected slot below the paper doll. */
+  readonly children?: ReactNode;
 }
 
 /** Paper doll and slot list that select an equipped item of the active item set. */
@@ -23,6 +25,7 @@ function EquippedItemNavigator({
   onSelect,
   onToggleFlask,
   onUnequip,
+  children,
 }: EquippedItemNavigatorProps): JSX.Element {
   return (
     <div className="items-side">
@@ -35,6 +38,7 @@ function EquippedItemNavigator({
         onSelect={onSelect}
         onToggleFlask={onToggleFlask}
       />
+      {children}
       <CharacterRunes slots={characterRunes} onSetRune={onSetCharacterRune} />
       <ItemList
         game={game}

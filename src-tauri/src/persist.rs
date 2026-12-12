@@ -22,12 +22,18 @@ macro_rules! with_build_file_commands {
             saved_builds::copy_saved,
             saved_builds::delete_saved,
             build_files::import_build_file,
-            build_files::export_build_file
+            build_files::export_build_file,
+            build_planner::build_planner_file_path,
+            build_planner::build_planner_display_file_path,
+            build_planner::export_build_planner_file,
+            build_planner::export_build_planner_loadouts,
+            build_planner::open_build_planner_folder
         ]
     };
 }
 
 pub(crate) mod build_files;
+pub(crate) mod build_planner;
 pub(crate) mod bundled_data;
 pub(crate) mod close_guard;
 pub(crate) mod saved_builds;

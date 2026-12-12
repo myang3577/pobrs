@@ -7,6 +7,7 @@ mod extra_auras;
 mod modifier_scaling;
 mod party;
 mod purple_flames;
+mod self_curses;
 mod wither;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -24,6 +25,7 @@ pub(super) use extra_auras::{apply_extra_auras, apply_extra_auras_to_totems};
 pub(in crate::calc) use modifier_scaling::{merge_mod, scale_in, scale_one};
 pub(super) use party::{add_enemy_mods as add_party_enemy_mods, apply_party_extra_auras};
 pub(in crate::calc) use purple_flames::chaos_gain_per_flame;
+pub(super) use self_curses::apply_self_curses;
 
 use self::curses::{Curse, CurseSource};
 use super::config;
@@ -105,14 +107,18 @@ pub(super) fn apply_buffs(
     commit_buffs(env, collector);
 }
 
-/// Visits the active skills of the enabled groups, each with the environment of its weapon set.
+/// Visits the active skills of the main group and the enabled groups, each with its weapon set.
 pub(super) fn visit_skills(
     env: &Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
     visit: &mut dyn FnMut(&Env, &SkillGroup, &MainSkill<'_>),
 ) {
-    for group in skill::enabled_groups(doc) {
+    let selected = skill::main_group_index(doc);
+    for (index, (group, _)) in skill::groups_with_activity(doc).enumerate() {
+        if !group.enabled && selected != Some(index) {
+            continue;
+        }
         let env = env.of_group(doc, group);
         for main in skill::group_active_skills(group, data) {
             visit(env, group, &main);
@@ -182,6 +188,7 @@ fn build_skill(
             include_alt_quality: env.gemling_quality(),
             minion: None,
             granted_by_support: main.granted_by_support,
+            level_db: &env.db,
         },
     );
     setup.apply_scalars(&env.db);

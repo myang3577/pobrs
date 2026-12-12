@@ -22,6 +22,8 @@ pub(crate) fn standard_constants() -> Result<pob_data_gen::constants::Poe2Consta
     let entries = [
         ("min_fire", "SkillData", "LIST", Some("FireMin"), 0),
         ("max_fire", "SkillData", "LIST", Some("FireMax"), 0),
+        ("min_cold", "SkillData", "LIST", Some("ColdMin"), 0),
+        ("max_cold", "SkillData", "LIST", Some("ColdMax"), 0),
         (
             "min_lightning",
             "SkillData",
@@ -173,7 +175,7 @@ pub(crate) fn config_usage(
 }
 
 /// The build, the passive tree, and the game data of a test.
-fn build_inputs(
+pub(crate) fn build_inputs(
     data: &Value,
     raised: &str,
     items: &str,
@@ -315,14 +317,14 @@ pub(crate) fn stat_mods_skill(id: &str, types: &[&str], stat: (&str, f64), mods:
     )
 }
 
-/// Calculates a build with an empty game data bundle. A Time-Lost style rare jewel with the given
-/// `Radius:` label and lines sits in socket node 2 of the tree, and `allocated` lists the nodes.
-pub(crate) fn calc_jewel_build(
-    tree: &pob_data_gen::tree::PassiveTreeData,
+/// A build where a Time-Lost style rare jewel with the given `Radius:` label and lines sits in
+/// socket node 2 of the tree. `allocated` lists the nodes, and `skills` are the `<Skill>` elements.
+pub(crate) fn jewel_build(
     allocated: &str,
     jewel_lines: &str,
     radius: &str,
-) -> Result<pob_poe2::calc::CalcResult, String> {
+    skills: &str,
+) -> Result<pob_core::build_xml::BuildDocument, String> {
     let xml = format!(
         r#"<PathOfBuilding2><Build level="1" className="Sorceress" mainSocketGroup="1"/>
         <Tree activeSpec="1"><Spec classId="7" nodes="{allocated}"><Sockets><Socket itemId="1" nodeId="2"/></Sockets></Spec></Tree>
@@ -331,15 +333,24 @@ Test Jewel
 Time-Lost Ruby
 Radius: {radius}
 {jewel_lines}</Item></Items>
-        <Skills/><Config activeConfigSet="1"><ConfigSet id="1"/></Config></PathOfBuilding2>"#
+        <Skills>{skills}</Skills><Config activeConfigSet="1"><ConfigSet id="1"/></Config></PathOfBuilding2>"#
     );
+    pob_core::build_xml::BuildDocument::parse(&xml).map_err(|e| format!("invalid build: {e}"))
+}
+
+/// Calculates a build with an empty game data bundle and the jewel of [`jewel_build`].
+pub(crate) fn calc_jewel_build(
+    tree: &pob_data_gen::tree::PassiveTreeData,
+    allocated: &str,
+    jewel_lines: &str,
+    radius: &str,
+) -> Result<pob_poe2::calc::CalcResult, String> {
     let data: pob_data_gen::game_data::GameDataBundle =
         serde_json::from_value(pob_fixtures::complete_game_data(
             json!({"game":"poe2","upstream_commit":"t","gems":[],"bases":[],"skills":[]}),
         ))
         .map_err(|e| e.to_string())?;
-    let doc = pob_core::build_xml::BuildDocument::parse(&xml)
-        .map_err(|e| format!("invalid build: {e}"))?;
+    let doc = jewel_build(allocated, jewel_lines, radius, "")?;
     Ok(pob_poe2::calc::calculate_build(
         &doc,
         tree,
@@ -347,6 +358,12 @@ Radius: {radius}
         &standard_constants()?,
     ))
 }
+
+/// Build XML items equipping a `Short Bow` in the main hand.
+pub(crate) const BOW_ITEMS: &str = r#"<Items activeItemSet="1"><Item id="1">
+Rarity: NORMAL
+Short Bow
+</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1"/></ItemSet></Items>"#;
 
 /// Build XML items equipping a `Tower Shield` in the off-hand.
 pub(crate) const SHIELD_ITEMS: &str = "<Items activeItemSet=\"1\"><Item id=\"1\">Rarity: NORMAL\nTower Shield</Item>\

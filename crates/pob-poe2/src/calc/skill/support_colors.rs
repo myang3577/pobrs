@@ -1,11 +1,10 @@
 //! Modifiers for each support gem of a color that a skill has (`CalcOffence.lua:979-1015`).
 
-use std::collections::BTreeSet;
-
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
-use pob_data_gen::game_data::{GameDataBundle, GemDef};
+use pob_data_gen::game_data::{GameDataBundle, GemColor, GemDef};
 
-use super::{MainSkill, gem_def, link_supports};
+use super::supports::support_candidates;
+use super::{MainSkill, gem_def};
 
 /// Index of the color of a support gem: red, green, or blue.
 pub(in crate::calc) fn support_color(gem: &GemDef) -> Option<usize> {
@@ -42,11 +41,17 @@ pub(in crate::calc) fn support_color_mods(
     if values.iter().all(Option::is_none) {
         return Vec::new();
     }
-    let mut types: BTreeSet<String> = main.skill.skill_types.iter().cloned().collect();
     let mut counts = [0.0; 3];
-    for (_, gem) in link_supports(main.group_gems, data, main.skill, &mut types) {
-        if let Some(color) = gem_def(data, gem).and_then(support_color) {
-            counts[color] += 1.0;
+    // Upstream counts the support list before it filters which effects can support this skill.
+    for (_, gem) in support_candidates(main.group_gems, data) {
+        let color = gem_def(data, gem)
+            .and_then(|gem| data.skill_for_gem(gem))
+            .and_then(|skill| skill.color);
+        match color {
+            Some(GemColor::Red) => counts[0] += 1.0,
+            Some(GemColor::Green) => counts[1] += 1.0,
+            Some(GemColor::Blue) => counts[2] += 1.0,
+            Some(GemColor::White) | None => {}
         }
     }
     let mut mods = Vec::new();

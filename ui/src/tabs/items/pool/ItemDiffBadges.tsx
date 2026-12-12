@@ -1,7 +1,7 @@
 import type { ItemSlotDiff } from "../card/slot-diff";
 import type { JSX } from "react";
 import { StatDeltaList } from "../../../stats/StatDeltaList";
-import { useShowDiffs } from "../../../shared/diff-visibility";
+import { useShowDiffs } from "../../../shared/diff-visibility/diff-visibility";
 
 const ZERO = 0;
 

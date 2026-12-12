@@ -43,3 +43,19 @@ fn a_full_dps_skill_has_no_conditions_of_the_main_skill() -> Result<(), String> 
     assert_eq!(bolt(&spell_main), Some(num(&spell_main, "TotalDPS")?));
     Ok(())
 }
+
+#[test]
+fn full_dps_includes_the_selected_group_when_it_is_disabled() -> Result<(), String> {
+    let skills = json!([fire_spell("Bolt", 100.0, 100.0)]);
+    let disabled = group("Bolt").replacen(r#"enabled="true""#, r#"enabled="false""#, 1);
+    let eval = |skills_xml: &str| eval_build(&skills, &json!([]), "", skills_xml, "");
+    let counted = eval(&disabled)?;
+    assert!(num(&counted, "TotalDPS")? > 0.0);
+    assert_eq!(
+        counted.number("FullDPS"),
+        eval(&group("Bolt"))?.number("FullDPS")
+    );
+    let excluded = disabled.replace(r#"includeInFullDPS="true""#, r#"includeInFullDPS="false""#);
+    assert_eq!(eval(&excluded)?.number("FullDPS"), Some(0.0));
+    Ok(())
+}

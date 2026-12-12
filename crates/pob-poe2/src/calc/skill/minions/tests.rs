@@ -69,7 +69,7 @@ fn minion<'a>(
     };
     let doc = BuildDocument::parse("<PathOfBuilding2><Build/></PathOfBuilding2>")
         .map_err(|e| e.to_string())?;
-    let mut minion = Minion::new(env, &summon, None, None, &doc, data, constants)
+    let mut minion = Minion::new((env, env), &summon, None, None, &doc, data, constants)
         .ok_or_else(|| "expected a minion".to_owned())?;
     minion.apply_buffs(env);
     Ok(minion)

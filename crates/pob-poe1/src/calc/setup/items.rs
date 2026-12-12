@@ -491,6 +491,7 @@ mod tests {
         GemDef {
             id: id.to_owned(),
             name: name.to_owned(),
+            game_id: id.to_owned(),
             granted_effect_id: granted.to_owned(),
             secondary_granted_effect_id: secondary.map(str::to_owned),
             additional_granted_effect_ids: Vec::new(),
