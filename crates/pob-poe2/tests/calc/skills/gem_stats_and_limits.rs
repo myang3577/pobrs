@@ -138,6 +138,27 @@ fn unarmed_fallback_attack_gets_no_gem_level_modifiers() -> Result<(), String> {
     Ok(())
 }
 
+#[test]
+fn a_main_group_without_an_active_skill_uses_the_unarmed_attack_also_with_a_weapon()
+-> Result<(), String> {
+    // Upstream adds level 1 of `MeleeUnarmedPlayer`, not the default attack of the weapon, which
+    // has its own group (`CalcSetup.lua:2503-2515`).
+    let attack = |id: &str| skill_def(id, Some(1.0), &["Attack"], &["attack"], &json!([]));
+    let mut bow_attack = attack("MeleeBowPlayer");
+    bow_attack["levels"][0]["level"] = json!(20);
+    let skills = json!([attack("MeleeUnarmedPlayer"), bow_attack, attack("Shot")]);
+    let bases = json!([weapon_base("Short Bow", "Bow", 100.0, 5.0, 1.0, None)]);
+    let items = r#"<Items activeItemSet="1"><Item id="1">
+Rarity: NORMAL
+Short Bow
+</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1"/></ItemSet></Items>"#;
+    let group = r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="Shot" skillId="Shot" level="1" enabled="false"/></Skill>"#;
+    let out = eval_build(&skills, &bases, items, group, "")?;
+    assert_eq!(out.number("GemLevel"), None);
+    assert!(num(&out, "Speed")? > 0.0);
+    Ok(())
+}
+
 /// Minion data with the one type `TestMinion`, whose number `limit` limits.
 fn minions(limit: Option<&str>) -> Value {
     json!({ "TestMinion": {

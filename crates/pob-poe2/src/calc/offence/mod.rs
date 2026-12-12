@@ -288,21 +288,12 @@ fn is_dual_wield(env: &Env, setup: &SkillSetup, main_weapon: &Weapon, is_attack:
         && !is_ranged_weapon(&main_weapon.kind)
 }
 
-/// Calculates main skill offence and `FullDPS` across included skill groups.
-/// Returns the main skill, or the default attack of the equipped weapons.
+/// Returns the main skill, or the unarmed attack when the main group has no active skill.
 pub(super) fn resolve_main_skill<'a>(
-    env: &Env,
     doc: &'a BuildDocument,
     data: &'a GameDataBundle,
 ) -> Option<MainSkill<'a>> {
-    skill::find_main_skill(doc, data).or_else(|| {
-        skill::default_attack(
-            data,
-            env.gear.weapon.as_ref().map(|w| w.kind.as_str()),
-            env.gear.offhand.as_ref().map(|w| w.kind.as_str()),
-            env.level,
-        )
-    })
+    skill::find_main_skill(doc, data).or_else(|| skill::unarmed_attack(data))
 }
 
 /// Group slot of the group that holds the main skill gem.
@@ -345,7 +336,7 @@ pub(super) fn main_skill_setup(
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) -> Option<(SkillSetup, EvalConfig)> {
-    let main = resolve_main_skill(env, doc, data)?;
+    let main = resolve_main_skill(doc, data)?;
     let slot = main_group_slot(doc, &main);
     let mut resolved = resolve_skill(env, &main, slot, data, constants);
     if resolved.disabled {
@@ -372,7 +363,7 @@ pub(super) fn apply_main_skill_form(
     if !env.mode.combat() {
         return;
     }
-    if let Some(main) = resolve_main_skill(env, doc, data) {
+    if let Some(main) = resolve_main_skill(doc, data) {
         let setup = skill::build(&main, data, constants, 0.0, env.gemling_quality(), &env.db);
         skill::apply_form(env, &setup.types);
     }
@@ -388,7 +379,7 @@ pub(super) fn apply_main_skill_hit_conditions(
     constants: &Poe2Constants,
     out: &mut CalcOutput,
 ) {
-    let Some(main) = resolve_main_skill(env, doc, data) else {
+    let Some(main) = resolve_main_skill(doc, data) else {
         return;
     };
     let setup = skill::build(&main, data, constants, 0.0, env.gemling_quality(), &env.db);
@@ -509,7 +500,7 @@ pub(super) fn calculate(
     } = other_set.game;
     let action_speed = out.number("ActionSpeedMod").unwrap_or(1.0);
     let full_dps_requested = breakdown.as_ref().is_none_or(|b| b.stat_key == "FullDPS");
-    if let Some(main) = resolve_main_skill(env, doc, data) {
+    if let Some(main) = resolve_main_skill(doc, data) {
         let slot = main_group_slot(doc, &main);
         if breakdown.is_none() && main.gem.is_some() {
             out.skill_choices = Some(skill::skill_choices(env, &main, slot, doc, data, constants));

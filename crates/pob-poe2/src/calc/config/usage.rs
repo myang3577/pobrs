@@ -41,7 +41,7 @@ fn visible_options(
         || (None, EvalConfig::default()),
         |(setup, cfg)| (Some(setup), cfg),
     );
-    let has_minion = offence::resolve_main_skill(env, doc, data)
+    let has_minion = offence::resolve_main_skill(doc, data)
         .and_then(|main| minion_kind(env, main.skill, main.gem.map(|gem| &gem.minion), data))
         .is_some();
     let mut visibility =

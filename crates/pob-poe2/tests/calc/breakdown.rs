@@ -2,7 +2,7 @@
 
 use pob_core::CalcMode;
 use pob_core::breakdown::StatBreakdown;
-use pob_core::build_xml::BuildDocument;
+use pob_core::build_xml::{BuildDocument, SkillSet, Unmodelled};
 use pob_core::mod_db::ModType;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe2::calc::{
@@ -94,7 +94,14 @@ Implicits: 0
     let config = format!(
         r#"{NO_QUESTS}<Input name="customMods" string="+7 to maximum Life&#10;+40% to Fire Resistance&#10;+5 to Spirit&#10;15% increased Damage&#10;Gain Deflection Rating equal to 50% of Evasion Rating"/>"#
     );
-    let doc = build(1, "1,2,5,8", "", items, &config)?;
+    let mut doc = build(1, "1,2,5,8", "", items, &config)?;
+    // The mace grants its default attack in a group of the skill set (`CalcSetup.lua:707-716`).
+    doc.skill_sets.push(SkillSet {
+        id: 1,
+        title: None,
+        groups: Vec::new(),
+        unmodelled: Unmodelled::default(),
+    });
     let constants = standard_constants()?;
     let input = Poe2GameData {
         tree: &tree,
