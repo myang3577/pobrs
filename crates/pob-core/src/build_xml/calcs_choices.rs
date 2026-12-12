@@ -5,7 +5,7 @@ use std::mem::swap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{GemSpec, MinionChoice, SkillGroup};
+use super::{BuildDocument, GemSpec, MinionChoice, SkillGroup};
 
 /// The choices of the Calcs tab about the skill of a gem. Each field is the Calcs counterpart of
 /// the field of [`GemSpec`] with the same name.
@@ -58,5 +58,24 @@ impl SkillGroup {
         for gem in &mut self.gems {
             gem.swap_calcs_choices();
         }
+    }
+}
+
+impl BuildDocument {
+    /// Returns the build with the group at `group_index` of the active skill set as its main
+    /// group, with the choices of the Calcs tab. An unknown active skill set selects the first set.
+    /// `None` when the group does not exist.
+    #[must_use]
+    pub fn with_calcs_group(&self, group_index: usize) -> Option<Self> {
+        let mut doc = self.clone();
+        let active = doc.active_skill_set;
+        let set = doc.skill_sets.iter().position(|set| set.id == active);
+        doc.skill_sets
+            .get_mut(set.unwrap_or(0))?
+            .groups
+            .get_mut(group_index)?
+            .swap_calcs_choices();
+        doc.meta.main_socket_group = u32::try_from(group_index.saturating_add(1)).ok()?;
+        Some(doc)
     }
 }

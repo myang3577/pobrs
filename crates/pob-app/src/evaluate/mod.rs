@@ -38,7 +38,7 @@ pub use allocation::{AllocationCounts, WeaponSetPointCounts, allocation_counts};
 pub(crate) use auto_level::evaluate_with_auto_level;
 pub use calcs_tab::{CalcsView, CellBreakdownPart, CellBreakdownView, calcs_view};
 pub use calcs_target::CalcsSkillTarget;
-use calcs_target::targeted_doc;
+use calcs_target::check_target;
 pub(crate) use display::stat_deltas;
 pub use display::{
     BreakdownTableView, BreakdownView, CalcCellView, CalcRowView, CalcSectionView,
@@ -465,14 +465,15 @@ pub fn stat_breakdown(
     bundle: &GameBundle,
     stat: &str,
 ) -> Result<Option<StatBreakdown>, AppError> {
-    stat_breakdown_in_mode(doc, bundle, CalcMode::Effective, stat)
+    stat_breakdown_with(doc, bundle, (CalcMode::Effective, None), stat)
 }
 
-/// Calculates a breakdown as [`stat_breakdown`] does, in `mode`.
-fn stat_breakdown_in_mode(
+/// Calculates a breakdown as [`stat_breakdown`] does, in `mode`, with the group `calcs_group` and
+/// its Calcs tab choices as the main group, or with the main group when it is `None`.
+fn stat_breakdown_with(
     doc: &BuildDocument,
     bundle: &GameBundle,
-    mode: CalcMode,
+    target: (CalcMode, Option<usize>),
     stat: &str,
 ) -> Result<Option<StatBreakdown>, AppError> {
     let tree = resolve_eval_tree(doc, bundle)?;
@@ -483,7 +484,7 @@ fn stat_breakdown_in_mode(
                 data: &bundle.data,
                 constants,
             };
-            pob_poe1::calc::stat_breakdown(doc, &data, mode, stat)
+            pob_poe1::calc::stat_breakdown_with(doc, &data, target, stat)
                 .map_err(|err| AppError::Calc(err.to_string()))?
         }
         GameConstants::Poe2(constants) => {
@@ -492,7 +493,7 @@ fn stat_breakdown_in_mode(
                 data: &bundle.data,
                 constants,
             };
-            pob_poe2::calc::stat_breakdown(doc, &data, mode, stat)
+            pob_poe2::calc::stat_breakdown_with(doc, &data, target, stat)
                 .map_err(|err| AppError::Calc(err.to_string()))?
         }
     };
@@ -512,8 +513,8 @@ pub fn stat_breakdown_for_target(
     target: &CalcsSkillTarget,
 ) -> Result<Option<StatBreakdown>, AppError> {
     resolve_eval_tree(doc, bundle)?;
-    let doc = targeted_doc(doc, bundle, target)?;
-    stat_breakdown_in_mode(&doc, bundle, target.mode, stat)
+    check_target(doc, bundle, target)?;
+    stat_breakdown_with(doc, bundle, (target.mode, target.group_index), stat)
 }
 
 /// Keeps the Full DPS rows whose values are all finite, as JSON has no form for the others.

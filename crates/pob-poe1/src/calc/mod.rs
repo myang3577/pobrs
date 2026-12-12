@@ -24,7 +24,7 @@ mod shrines;
 
 use gear::weapon;
 
-pub use breakdown::{SUPPORTED_BREAKDOWN_STATS, stat_breakdown};
+pub use breakdown::{SUPPORTED_BREAKDOWN_STATS, stat_breakdown, stat_breakdown_with};
 pub use buffs::compatible_support_skill_ids;
 pub use buffs::gems::has_global_effect;
 pub use buffs::gems::{slot_in_active_set, use_second_weapon_set};
@@ -149,6 +149,10 @@ pub fn calculate_request(
     data: &Poe1GameData<'_>,
     request: &CalcRequest<'_>,
 ) -> Result<CalcResponse, CalcError> {
+    let calcs = request
+        .calcs_group
+        .and_then(|group| doc.with_calcs_group(group));
+    let doc = calcs.as_ref().unwrap_or(doc);
     let own_doc = OnceCell::new();
     let mut env = setup::build_env(doc, &own_doc, data, request.mode)?;
     let mut output = Poe1CalcOutput {

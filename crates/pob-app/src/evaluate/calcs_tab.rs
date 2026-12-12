@@ -7,7 +7,7 @@ use pob_core::{CalcLists, CalcPurpose, CalcRequest};
 use serde::Serialize;
 
 use super::display::{BreakdownView, CalcSectionView, CalcSections, CellBreakdown, calc_sections};
-use super::{CalcsSkillTarget, UnifiedCalcOutput, evaluate_request, targeted_doc};
+use super::{CalcsSkillTarget, UnifiedCalcOutput, check_target, evaluate_request};
 use crate::{AppError, GameBundle};
 
 /// A calculation for the Calcs tab.
@@ -64,6 +64,7 @@ impl<'a> Calculation<'a> {
             queries: &queries,
             queries_minion: target.show_minion,
             purpose: CalcPurpose::Calcs,
+            calcs_group: target.group_index,
             lists: CalcLists {
                 effects: true,
                 ..CalcLists::default()
@@ -97,8 +98,8 @@ pub fn calcs_view(
     target: &CalcsSkillTarget,
     cell: Option<&str>,
 ) -> Result<CalcsView, AppError> {
-    let doc = targeted_doc(doc, bundle, target)?;
-    let calculation = Calculation::run(&doc, bundle, target)?;
+    check_target(doc, bundle, target)?;
+    let calculation = Calculation::run(doc, bundle, target)?;
     let sections = calculation.sections(target);
     let breakdown = cell.and_then(|id| sections.cell_breakdown(&bundle.display, id));
     let cell_breakdown = breakdown.and_then(cell_breakdown_view);

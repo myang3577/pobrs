@@ -73,7 +73,7 @@ pub(crate) enum ChoiceTab {
 }
 
 /// Exchanges the choices of the main output and of the Calcs tab of the group at `group_index`.
-pub(crate) fn swap_calcs_choices(doc: &mut BuildDocument, group_index: usize) {
+fn swap_calcs_choices(doc: &mut BuildDocument, group_index: usize) {
     if let Some(group) = active_skill_set_mut(doc).and_then(|set| set.groups.get_mut(group_index)) {
         group.swap_calcs_choices();
     }

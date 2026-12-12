@@ -43,6 +43,10 @@ pub struct CalcRequest<'a> {
     pub config_usage: bool,
     /// What the calculation is for.
     pub purpose: CalcPurpose,
+    /// Zero-based index in the active skill set of the group that the calculation uses as its
+    /// main group, with the choices of the Calcs tab (the `skill_number` of the Calcs tab). `None`
+    /// uses the main group with the main choices.
+    pub calcs_group: Option<usize>,
 }
 
 /// What a calculation is for (the `mode` of upstream's `calcs.buildOutput`).
