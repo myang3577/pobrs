@@ -275,6 +275,7 @@ local function encode_gem(id, gem, skill)
 		{ "req_int", num(gem.reqInt or 0) },
 		{ "natural_max_level", num(gem.naturalMaxLevel or 1) },
 		{ "is_support", (gem.tags or {}).support == true and "true" or "false" },
+		{ "is_lineage", skill.isLineage and "true" or "false" },
 		{ "listing", str(gem_listing(skill)) },
 	})
 end

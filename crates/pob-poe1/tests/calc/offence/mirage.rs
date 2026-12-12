@@ -60,6 +60,9 @@ fn mirage_archers_add_less_damage_and_speed_copies_to_combined_and_full_dps() ->
     assert_close(out.stat("FullDPS"), total * 1.5);
     assert!(!plain.stats.contains_key("MirageDPS"));
     assert_close(plain.stat("FullDPS"), total);
+    // The sidebar shows `MirageDPS` with this flag (`CalcMirages.lua:101`).
+    assert!(out.skill.has_flag("mirageArcher"));
+    assert!(!plain.skill.has_flag("mirageArcher"));
     Ok(())
 }
 

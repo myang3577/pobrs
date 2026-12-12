@@ -56,7 +56,9 @@ fn perfect_agony_uses_the_critical_strike_multiplier_for_ailments() -> TestResul
         ],
         &[],
     )?;
-    assert_close(out.stat("CritPoisonDotMulti"), 1.8);
+    // An attack has the source damage of its ailments for each weapon only.
+    assert_close(out.stat("MainHand.CritPoisonDotMulti"), 1.8);
+    assert!(!out.stats.contains_key("CritPoisonDotMulti"));
     Ok(())
 }
 

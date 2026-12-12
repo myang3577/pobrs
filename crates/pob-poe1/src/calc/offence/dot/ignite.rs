@@ -4,7 +4,7 @@ use pob_core::mod_db::{EvalConfig, KeywordFlags, ModStore, ModType};
 
 use super::super::ailments::{
     HitState, dot_cfg_for, duration_base, source_range, stack_potential, weight_ailment,
-    weighted_ignite_dot_multi,
+    weighted_dot_multi,
 };
 use super::super::damage::TYPE_FLAGS;
 use super::super::hit::misc::Chances;
@@ -160,7 +160,6 @@ fn max_ignite_stacks(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
 
 pub(in crate::calc::offence) fn calc_ignite(
     env: &Env<'_>,
-    is_attack: bool,
     db: &dyn ModStore,
     cfg: &EvalConfig,
     chances: Chances,
@@ -201,15 +200,13 @@ pub(in crate::calc::offence) fn calc_ignite(
     let (hit_avg, hit_multi, _, _, _) = ignite_side(db, &hit_dot_cfg, cfg, state, roll_avg, true);
     let (crit_avg, crit_multi, total_min, total_max, ranges) =
         ignite_side(db, &crit_dot_cfg, cfg, state, roll_avg, never_crit);
-    if !is_attack {
-        out.set("IgniteDotMulti", hit_multi);
-        out.set("CritIgniteDotMulti", crit_multi);
-        out.set("IgniteTotalMin", total_min);
-        out.set("IgniteTotalMax", total_max);
-        for (idx, min, max) in ranges {
-            out.set(&format!("Ignite{}Min", DAMAGE_TYPES[idx]), min);
-            out.set(&format!("Ignite{}Max", DAMAGE_TYPES[idx]), max);
-        }
+    out.set("IgniteDotMulti", hit_multi);
+    out.set("CritIgniteDotMulti", crit_multi);
+    out.set("IgniteTotalMin", total_min);
+    out.set("IgniteTotalMax", total_max);
+    for (idx, min, max) in ranges {
+        out.set(&format!("Ignite{}Min", DAMAGE_TYPES[idx]), min);
+        out.set(&format!("Ignite{}Max", DAMAGE_TYPES[idx]), max);
     }
     let ailment_crit = 100.0 * (1.0 - (1.0 - cc).powf(stacks.max(1.0)));
     let (chance_out, base_avg) = weight_ailment(
@@ -224,19 +221,16 @@ pub(in crate::calc::offence) fn calc_ignite(
     if base_dps <= 0.0 {
         return 0.0;
     }
-    if !is_attack {
-        out.set(
-            "IgniteDotMulti",
-            weighted_ignite_dot_multi(
-                hit_multi,
-                crit_multi,
-                chances.ignite_hit,
-                chances.ignite_crit,
-                cc,
-                ailment_crit / 100.0,
-            ),
-        );
-    }
+    out.set(
+        "IgniteDotMulti",
+        weighted_dot_multi(
+            (hit_multi, crit_multi),
+            chances.ignite_hit,
+            chances.ignite_crit,
+            state.skill_crit_chance / 100.0,
+            ailment_crit / 100.0,
+        ),
+    );
     let effect_mod = modifier(db, &crit_dot_cfg, &["AilmentEffect"]);
     let eff_kind = if ignite_to_chaos { "Chaos" } else { "Fire" };
     let eff_mult = dot_effective_mult(env, &crit_dot_cfg, eff_kind);

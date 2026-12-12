@@ -23,6 +23,15 @@ const BEST_DOTS: [&str; 6] = [
     "Best Corr. Blood DPS",
 ];
 
+/// The minion of a skill in Full DPS.
+struct FullDpsMinion {
+    /// The minion and its main skill, such as `Skeletal Warrior: Default Attack`.
+    label: String,
+    /// Name of the main skill of the minion (`skillPartName`).
+    skill_name: String,
+    summary: SkillSummary,
+}
+
 /// Damage totals across the skills of the Full DPS groups.
 #[derive(Default)]
 struct FullDpsTotals {
@@ -36,10 +45,16 @@ struct FullDpsTotals {
 }
 
 impl FullDpsTotals {
-    /// Adds the damage of the skill `name`, or of its minion.
-    fn add(&mut self, name: &str, mut row: FullDpsSkillRow, summary: &SkillSummary) {
-        self.parts
-            .push(FullDpsPart::skill(name, row.count, summary.total_dps));
+    /// Adds the damage of the skill `name`, or of its minion, with the line `skill_part` under
+    /// its row.
+    fn add(
+        &mut self,
+        (name, skill_part): (&str, Option<&str>),
+        mut row: FullDpsSkillRow,
+        summary: &SkillSummary,
+    ) {
+        let part = FullDpsPart::skill(name, row.count, summary.total_dps);
+        self.parts.push(part.with_skill_part(skill_part));
         row.hit_dps = summary.total_dps * row.count;
         row.dot_dps = if summary.dot_can_stack {
             summary.total_dot * row.count
@@ -242,8 +257,9 @@ impl GroupEvaluation<'_> {
     fn add_skill(&self, totals: &mut FullDpsTotals, rows: &GroupRows<'_>, main: &MainSkill<'_>) {
         let slot = rows.group.slot.as_deref();
         let minion = self.minion(main, slot);
-        if let Some((name, summary)) = &minion {
-            totals.add(&main.skill.name, rows.row(name, main.gem), summary);
+        if let Some(minion) = &minion {
+            let part = (main.skill.name.as_str(), Some(minion.label.as_str()));
+            totals.add(part, rows.row(&minion.label, main.gem), &minion.summary);
         }
         let mut summary = self.evaluate(main, slot);
         if main.skill.id.starts_with("TriggeredCorruptingCry") {
@@ -255,13 +271,19 @@ impl GroupEvaluation<'_> {
         if minion.is_some() && !summary.deals_damage() {
             totals.cull = totals.cull.max(summary.cull_multiplier);
         } else {
+            // The minion skill is the part name. When the minion deals damage, the player row
+            // shows `infoMessage2` instead (`Calcs.lua:373-391`, `CalcPerform.lua:1282`).
+            let skill_part = minion
+                .as_ref()
+                .filter(|minion| minion.summary.total_dps <= 0.0)
+                .map(|minion| minion.skill_name.as_str());
             let name = &main.skill.name;
-            totals.add(name, rows.row(name, main.gem), &summary);
+            totals.add((name, skill_part), rows.row(name, main.gem), &summary);
         }
     }
 
-    /// Name and damage of the minion that a skill summons (`Calcs.lua:364-382`).
-    fn minion(&self, main: &MainSkill<'_>, slot: Option<&str>) -> Option<(String, SkillSummary)> {
+    /// The minion that a skill summons (`Calcs.lua:364-382`).
+    fn minion(&self, main: &MainSkill<'_>, slot: Option<&str>) -> Option<FullDpsMinion> {
         let ctx = &self.triggers;
         let mut minion = Minion::new(
             (ctx.env, self.level_env),
@@ -285,6 +307,10 @@ impl GroupEvaluation<'_> {
         );
         // Upstream adds minion `TotalDot` with `dotScale = 1`.
         summary.dot_can_stack = false;
-        Some((minion.label(), summary))
+        Some(FullDpsMinion {
+            label: minion.label(),
+            skill_name: minion.skill_name().to_owned(),
+            summary,
+        })
     }
 }

@@ -68,6 +68,8 @@ function CalcsTab(props: CalcsTabProps): JSX.Element {
       {(build === undefined || inspected.build !== undefined) && (
         <InspectedCalcs
           build={inspected.build}
+          options={options}
+          hasMinion={inspected.hasMinion}
           sections={inspected.sections}
           baseline={baseline}
           cells={cells}

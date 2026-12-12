@@ -93,6 +93,19 @@ fn the_minion_of_the_main_skill_has_its_own_stats() -> Result<(), String> {
 }
 
 #[test]
+fn the_full_dps_row_of_the_minion_names_the_minion_and_its_skill() -> Result<(), String> {
+    // `Calcs.lua:373`: `skillPart` is the minion name and its skill.
+    let out = summon("")?;
+    let rows: Vec<_> = out
+        .full_dps_parts
+        .iter()
+        .map(|part| (part.name.as_str(), part.skill_part.as_deref()))
+        .collect();
+    assert_eq!(rows, [("SummonTest", Some("Weak: Bite"))]);
+    Ok(())
+}
+
+#[test]
 fn full_dps_counts_each_minion() -> Result<(), String> {
     let one = num(&summon("")?, "FullDPS")?;
     let three = num(&summon(r#"count="3""#)?, "FullDPS")?;

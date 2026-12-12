@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags};
+use pob_data_gen::game_data::SkillPartDef;
 
 use super::super::super::buffs::gems;
 use super::super::super::setup::Env;
@@ -28,7 +29,7 @@ fn is_melee_weapon(weapon: &WeaponData) -> bool {
         || weapon::type_info(&weapon.item_type).is_some_and(|(_, _, melee)| melee)
 }
 
-impl MainSkill<'_> {
+impl<'a> MainSkill<'a> {
     /// Sets the skill flags: the base flags of the skill, then the flags of the supports, the
     /// selected part, the weapon, and the stats (`CalcActiveSkill.lua`).
     pub(super) fn resolve_flags(&mut self, env: &Env<'_>) {
@@ -56,13 +57,22 @@ impl MainSkill<'_> {
         self.flags = flags;
     }
 
+    /// The selected part of a skill with two or more parts.
+    fn selected_part(&self) -> Option<&'a SkillPartDef> {
+        let index = usize::try_from(self.effect.skill_part?)
+            .ok()?
+            .checked_sub(1)?;
+        self.skill.parts.get(index)
+    }
+
+    /// Name of the selected part of a skill with two or more parts (`skillPartName`).
+    pub(in crate::calc::offence) fn part_name(&self) -> Option<&'a str> {
+        self.selected_part().map(|part| part.name.as_str())
+    }
+
     /// Sets and clears the flags of the selected part.
     fn set_part_flags(&self, flags: &mut BTreeSet<String>) {
-        let part = self
-            .effect
-            .skill_part
-            .and_then(|part| usize::try_from(part).ok()?.checked_sub(1))
-            .and_then(|index| self.skill.parts.get(index));
+        let part = self.selected_part();
         for (flag, &on) in part.iter().flat_map(|part| &part.flags) {
             if on {
                 flags.insert(flag.clone());

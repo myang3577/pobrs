@@ -98,6 +98,32 @@ fn single_part_skill_has_no_part() -> TestResult {
     Ok(())
 }
 
+/// The line under the Full DPS row of the only skill of `group`.
+fn full_dps_part_line(bundle: &GameDataBundle, group: &str) -> Result<Option<String>, String> {
+    let out = eval(bundle, group, &[START_NODE], &[]).map_err(|e| e.to_string())?;
+    let part = out.full_dps_parts.first().ok_or("no Full DPS row")?;
+    Ok(part.skill_part.clone())
+}
+
+#[test]
+fn full_dps_shows_the_selected_part_under_the_skill() -> TestResult {
+    // `Calcs.lua:262` and `Build.lua:2421`: the row of the skill has the line `skillPartName`.
+    let bolt = SkillSpec::spell("NamedPartBolt", "bolt_damage", [100.0, 100.0], "FireMax");
+    let mut bundle = with_skills(&[bolt])?;
+    let single = group(&["NamedPartBolt"]).replace("<Skill ", r#"<Skill includeInFullDPS="true" "#);
+    assert_eq!(full_dps_part_line(&bundle, &single)?, None);
+    let parts = ["Single Projectile", "All Projectiles"].map(|name| SkillPartDef {
+        name: name.to_owned(),
+        ..SkillPartDef::default()
+    });
+    bundle.skills.last_mut().ok_or("missing the skill")?.parts = parts.to_vec();
+    let second = single.replace("count=\"1\"", "count=\"1\" skillPart=\"2\"");
+    let line = |group: &str| full_dps_part_line(&bundle, group);
+    assert_eq!(line(&single)?.as_deref(), Some("Single Projectile"));
+    assert_eq!(line(&second)?.as_deref(), Some("All Projectiles"));
+    Ok(())
+}
+
 #[test]
 fn spark_maximum_hits_follow_duration() -> TestResult {
     let spark = SkillSpec::spell("SparkAltX", "spark_damage", [100.0, 100.0], "LightningMax");
