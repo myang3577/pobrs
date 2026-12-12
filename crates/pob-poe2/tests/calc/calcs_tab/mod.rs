@@ -134,11 +134,7 @@ fn the_lists_name_the_buffs_combat_effects_and_curses() -> Result<(), String> {
 }
 
 /// The rows of `SkillBuffs` and `SkillDebuffs` of the Calcs tab: each modifier with its value.
-fn effect_rows(
-    data: &serde_json::Value,
-    groups: &str,
-    config: &str,
-) -> Result<[Vec<String>; 2], String> {
+fn effect_rows(data: &Value, groups: &str, config: &str) -> Result<[Vec<String>; 2], String> {
     let request = CalcRequest {
         purpose: CalcPurpose::Calcs,
         lists: CalcLists {
