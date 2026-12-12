@@ -259,16 +259,21 @@ same build file, and every key must match, as in the matrix.
 | `config`   | Options, with other changes                                                |
 | `granted`  | Each granted or triggered skill as the main skill                          |
 | `disabled` | A weapon or the weapon swap that disables the main skill of a real build   |
+| `party`    | The buffs that upstream exports for another build, as Party tab imports    |
 
-People make the `items`, `skills`, and `config` cases. A case stays only if it tests something that
-no other case tests: of the cases with the same base, the same upstream values, and the same
-`pobrs` result, one stays. The capture generates the `granted` and `disabled` cases:
+People make the `items`, `skills`, `config`, and `party` cases. A case stays only if it tests
+something that no other case tests: of the cases with the same base, the same upstream values, and
+the same `pobrs` result, one stays. The capture generates the `granted` and `disabled` cases:
 
 - `granted`: Of a real build, each enabled group from an item or the tree, and each triggered
   skill, that is not the main skill. Of the matrix cases, each group that the change grants. A
   skill is a case once for each base build.
 - `disabled`: Of a real build, the first weapon of a fixed list that disables its main skill, and
   the weapon swap when it disables the main skill.
+
+A `party` case replaces the `<Party>` element of a real build with `<ImportedBuffs>`. The text is
+what upstream exports with "Export support" on: of another real build, of a matrix case with a link
+skill, or Party Member Stats lines in the same format.
 
 ### Variation Files
 
