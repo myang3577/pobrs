@@ -486,6 +486,9 @@ fn record_ehp(
     out.set_unbounded("TotalNumberOfHits", total_hits);
     out.set_unbounded("TotalEHP", total_hits * total_damage);
     out.set_unbounded("EHPSurvivalTime", survival);
+    if !damage_over_time(env) {
+        damage_chance::record_breakdowns(env, out, &dmg_info, effective_deflect_multi);
+    }
     if pools.life_loss.is_some() {
         record_life_loss(env, out, totals.life_loss, survival);
     }

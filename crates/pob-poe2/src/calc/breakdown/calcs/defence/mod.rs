@@ -1,6 +1,7 @@
 //! Breakdowns of the defences (`CalcDefence.lua`, `CalcPerform.lua`).
 
 pub(in crate::calc) mod avoidance;
+pub(in crate::calc) mod ehp;
 pub(in crate::calc) mod hit_pool;
 pub(in crate::calc) mod mitigation;
 pub(in crate::calc) mod pools;
