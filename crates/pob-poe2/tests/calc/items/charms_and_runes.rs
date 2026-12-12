@@ -3,7 +3,8 @@
 use crate::common::builders::{life_flask, num, weapon_base};
 use crate::common::{eval_build, gem_slot, skill_def, standard_constants};
 use pob_core::build_xml::BuildDocument;
-use pob_poe2::calc::{CalcOutput, calculate_build, compatible_runes, resolved_runes};
+use pob_core::build_xml::RawItem;
+use pob_poe2::calc::{CalcOutput, calculate_build, compatible_runes, item_card, resolved_runes};
 use pob_poe2::item::parse_item;
 use serde_json::{Value, json};
 
@@ -286,16 +287,21 @@ fn unknown_rune_lines_ignore_typed_effect() -> Result<(), String> {
     Ok(())
 }
 
+/// A wand rune with the one line `line`.
+fn stone_rune(line: &str) -> Value {
+    json!({
+        "name": "Test Stone Rune",
+        "slots": [{ "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "slot": "wand", "kind": "Rune", "bonded": [], "lines": [line] }]
+    })
+}
+
 /// Stun threshold and energy shield of a wand with a test stone rune that grants `percent` of
 /// maximum energy shield as stun threshold, and `es` flat energy shield. `socketed` sockets the
 /// rune and applies the 200% effect.
 fn stone_threshold(percent: u32, es: u32, socketed: bool) -> Result<(f64, f64), String> {
     let line =
         format!("Gain additional Stun Threshold equal to {percent}% of maximum Energy Shield");
-    let stone = json!({
-        "name": "Test Stone Rune",
-        "slots": [{ "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "slot": "wand", "kind": "Rune", "bonded": [], "lines": [line] }]
-    });
+    let stone = stone_rune(&line);
     let (rune_lines, runes) = if socketed {
         (
             format!("{{enchant}}{{rune}}{line}\n"),
@@ -323,6 +329,33 @@ fn percent_of_stat_rune_lines_keep_their_percentage() -> Result<(), String> {
     // The 200% effect adds a second modifier of three times the value of one.
     assert!(energy_shield > 0.0);
     assert!(((with - without) / energy_shield - 0.3).abs() < 1e-9);
+    Ok(())
+}
+
+/// The item card shows the percentage of a percent-of-stat rune line with the effect of socketed
+/// runes, as the tooltip of upstream does (`displayValueScalar` in `itemLib.formatModLine`): 10%
+/// with a 200% effect shows 30%.
+#[test]
+fn the_card_scales_the_percentage_of_a_percent_of_stat_rune_line() -> Result<(), String> {
+    let line = "Gain additional Stun Threshold equal to 10% of maximum Energy Shield";
+    let stone = stone_rune(line);
+    let bases = json!([plain_base("Withered Wand", "Wand", &["wand"])]);
+    let data = serde_json::from_value(rune_data(&bases, &[stone])).map_err(|e| e.to_string())?;
+    let text = wand_text(
+        "Rune: Test Stone Rune\n",
+        &format!("{{enchant}}{{rune}}{line}\n"),
+    )
+    .replace("100% increased effect", "200% increased effect");
+    let raw = RawItem {
+        text,
+        ..RawItem::default()
+    };
+    let card = item_card(&raw, &data, &standard_constants()?, 1);
+    let shown: Vec<&str> = card.lines.iter().map(|l| l.text.as_str()).collect();
+    assert!(
+        shown.contains(&"Gain additional Stun Threshold equal to 30% of maximum Energy Shield"),
+        "{shown:?}"
+    );
     Ok(())
 }
 

@@ -136,7 +136,7 @@ fn lines(item: &Item, data: &GameDataBundle) -> Vec<CardLine> {
     let scaling = RuneScaling::new(item, find_base(data, item).map(|base| (base, data)));
     let is_implicit = |line: &ModLine| item.implicit_lines.iter().any(|l| std::ptr::eq(l, line));
     let shown = scaling.lines(item).into_iter().map(|line| {
-        let text = scaling.line_text(line);
+        let text = scaling.shown_text(line);
         let section = if line.has(LineFlag::Enchant) || line.has(LineFlag::Rune) {
             CardSection::Enchant
         } else if line.has(LineFlag::Implicit) || is_implicit(line) {

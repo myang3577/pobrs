@@ -326,20 +326,32 @@ impl RuneScaling {
         }
     }
 
-    /// Text of one line as upstream shows it. A rune line scales with the effect of socketed
-    /// items of its type, also in the percentage of `equal to N% of <stat>`. Other lines roll
-    /// when they have a roll or when `parses` (`ApplySocketedRuneDisplayScalars`,
-    /// `itemLib.formatModLine`).
+    /// The factor of the effect of socketed items on the shown values of a rune line. `None` for
+    /// other lines and without an effect (`ApplySocketedRuneDisplayScalars`).
+    fn display_scalar(&self, line: &ModLine) -> Option<f64> {
+        let factor = 1.0 + self.effects.modifier(line.augment_kind.as_deref());
+        (line.has(LineFlag::Rune)
+            && !line.has(LineFlag::Unscalable)
+            && (factor - 1.0).abs() > EPSILON)
+            .then_some(factor)
+    }
+
+    /// Text of one line as the item tooltip of upstream shows it. A rune line scales with the
+    /// effect of socketed items of its type, also in the percentage of `equal to N% of <stat>`
+    /// (`itemLib.formatModLine`).
+    pub(in crate::calc::items) fn shown_text(&self, line: &ModLine) -> String {
+        match self.display_scalar(line) {
+            Some(factor) => apply_range(&line.line, line.range.unwrap_or(0.5), factor),
+            None => line.text(),
+        }
+    }
+
+    /// [`Self::shown_text`] of a line that has a roll, that `parses`, or that scales. Another
+    /// line keeps its text: upstream gives a line the default roll only when it parses
+    /// (`Item.lua:1367`).
     pub(in crate::calc::items) fn display_text(&self, line: &ModLine, parses: bool) -> String {
-        let factor = if line.has(LineFlag::Rune) && !line.has(LineFlag::Unscalable) {
-            1.0 + self.effects.modifier(line.augment_kind.as_deref())
-        } else {
-            1.0
-        };
-        if (factor - 1.0).abs() > EPSILON {
-            apply_range(&line.line, line.range.unwrap_or(0.5), factor)
-        } else if parses || line.range.is_some() {
-            line.text()
+        if parses || line.range.is_some() || self.display_scalar(line).is_some() {
+            self.shown_text(line)
         } else {
             line.line.clone()
         }
