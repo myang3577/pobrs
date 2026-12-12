@@ -1,6 +1,13 @@
 // Test bodies read as one sequence of user steps.
 
-import { POE1_XML, importBuild, loadData, openTab, renderApp } from "../test-support";
+import {
+  POE1_XML,
+  importBuild,
+  loadData,
+  openTab,
+  renderApp,
+  waitForPickedSlot,
+} from "../test-support";
 import { describe, expect, it } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 
@@ -12,6 +19,7 @@ async function equipHeadhunter(): Promise<void> {
   fireEvent.click(screen.getByRole("button", { name: "Browse Uniques" }));
   const list = await screen.findByRole("list", { name: "Unique items" });
   fireEvent.click(await within(list).findByRole("button", { name: /^Headhunter/u }));
+  await waitForPickedSlot("Belt");
   fireEvent.click(screen.getByRole("button", { name: "Equip" }));
   await screen.findByRole("button", { name: "Unequip Belt" });
 }

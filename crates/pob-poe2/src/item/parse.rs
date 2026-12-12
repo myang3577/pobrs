@@ -58,14 +58,16 @@ pub(super) fn parse_with_sources(
     seed: Item,
     sources: Option<&mut Vec<ModSource>>,
 ) -> Item {
-    let lines: Vec<&str> = raw
+    let (line_numbers, lines): (Vec<usize>, Vec<&str>) = raw
         .lines()
         .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .collect();
+        .enumerate()
+        .filter(|(_, line)| !line.is_empty())
+        .unzip();
     let mut parser = Parser {
         sections: lines.contains(&SEPARATOR),
         lines: &lines,
+        line_numbers: &line_numbers,
         pos: 0,
         item: seed,
         stage: StageTracker::new(),
@@ -82,6 +84,8 @@ pub(super) fn parse_with_sources(
 /// Parser state.
 struct Parser<'a, 's> {
     lines: &'a [&'a str],
+    /// Index in the item text of each entry of `lines`.
+    line_numbers: &'a [usize],
     pos: usize,
     item: Item,
     stage: StageTracker,
@@ -378,6 +382,7 @@ impl<'a> Parser<'a, '_> {
             return;
         }
         let start = self.pos - 1;
+        line.source = self.line_numbers.get(start).copied();
         self.join_wrapped(&mut line);
         if !self.stage_keeps(&line) {
             return;
@@ -415,7 +420,8 @@ impl<'a> Parser<'a, '_> {
     }
 
     /// Joins a line that does not parse alone with the next line when the pair parses fully
-    /// (`Item.lua:1241`). Only the single next line is tried.
+    /// (`Item.lua:1258-1270`). Only the single next line is tried. The joined line keeps the line
+    /// break, as upstream does.
     fn join_wrapped(&mut self, line: &mut ModLine) {
         if parse_shared(&line.text()).is_complete() {
             return;
@@ -427,6 +433,7 @@ impl<'a> Parser<'a, '_> {
         let mut joined = line.clone();
         joined.line = format!("{} {}", line.line, next.line);
         if parse_shared(&joined.text()).is_complete() {
+            joined.line = format!("{}\n{}", line.line, next.line);
             *line = joined;
             self.pos += 1;
         }

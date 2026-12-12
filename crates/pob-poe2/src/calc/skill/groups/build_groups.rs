@@ -7,35 +7,48 @@ use super::tree::tree_skills;
 use super::{GrantedGroups, active_set_index};
 use crate::calc::Poe2GameData;
 use crate::calc::setup::{Env, passives_have_flag, weapon_sets};
-use crate::calc::skill::active_skill_set;
+use crate::calc::skill::{active_skill_set, with_valid_gem_levels};
+
+/// Most passes that [`with_granted_groups_of`] makes. A pass can clear the slot of a group, so the
+/// next pass replaces the group; then the groups stay as they are.
+const MAX_PASSES: usize = 4;
 
 /// Returns `doc` with the socket groups that the calculation uses: one group for each skill that
 /// a passive, an item, or the default attack of a weapon grants, in this order, then the group of
 /// the explosions of killed enemies and the Thorns group, without the groups whose skill nothing
-/// grants any more. Upstream keeps these changes in the build (`CalcSetup.lua:1890-2152`). `None`
-/// when no group changes.
+/// grants any more. Upstream keeps these changes in the build (`CalcSetup.lua:1890-2152`). Each
+/// gem first gets a level that its skill has, as upstream sets it when it reads a group. `None`
+/// when no group or level changes.
 #[must_use]
 pub fn with_granted_groups(doc: &BuildDocument, game: &Poe2GameData<'_>) -> Option<BuildDocument> {
+    let valid = with_valid_gem_levels(doc, game.data);
+    let doc = valid.as_ref().unwrap_or(doc);
     let clamped = with_main_group_in_list(doc);
     let doc = clamped.as_ref().unwrap_or(doc);
     let (_, env) = weapon_sets::resolve(doc, *game, CalcMode::Effective);
-    with_granted_groups_of(doc, &env, game).or(clamped)
+    with_granted_groups_of(doc, &env, game)
+        .or(clamped)
+        .or(valid)
 }
 
 /// [`with_granted_groups`] of a build whose main group number is in the list, with `env`, the
 /// environment of its weapon set. The groups do not depend on the calculation mode of `env`.
 ///
-/// Upstream calculates the build again before it shows the result. That pass replaces the groups
-/// whose slot the first pass cleared.
+/// Upstream calculates a build more than once after each change, so the groups are those that one
+/// more pass keeps. A pass replaces the groups whose slot the pass before cleared.
 pub(in crate::calc) fn with_granted_groups_of(
     doc: &BuildDocument,
     env: &Env<'_>,
     game: &Poe2GameData<'_>,
 ) -> Option<BuildDocument> {
-    let first = granted_groups_pass(doc, env, game)?;
-    let second = granted_groups_pass(&first, env, game);
-    let doc = second.as_ref().unwrap_or(&first);
-    with_main_group_in_list(doc).or(second).or(Some(first))
+    let mut result = granted_groups_pass(doc, env, game)?;
+    for _ in 1..MAX_PASSES {
+        match granted_groups_pass(&result, env, game) {
+            Some(next) => result = next,
+            None => break,
+        }
+    }
+    Some(with_main_group_in_list(&result).unwrap_or(result))
 }
 
 /// One calculation of upstream: it gives the granted skills their groups, then removes the

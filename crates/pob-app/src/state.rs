@@ -48,12 +48,12 @@ pub use items::{
     AffixGroupOption, AffixQuery, AffixTierOption, AltVariantControl, AnointPatch,
     ApplyAffixRequest, CharacterRuneOption, CharacterRuneSlot, ClusterJewelAffixPool,
     ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption, ClusterPatch,
-    ClusterSkillOption, ClusterState, ComparedItem, DEFAULT_AFFIX_GROUP_LIMIT, FoulbornMod,
-    FoulbornPatch, ItemAffixPool, ItemChange, ItemComparison, ItemComparisonSnapshot,
-    ItemControlsMeta, ItemCraftPatch, ItemCraftState, ItemRankingSnapshot, ItemReader,
-    ItemRollableMod, TaggedModLine, VariantSlot, character_rune_slots, compatible_build_item_slots,
-    compatible_item_slots, equipment_slots, item_controls_meta, item_craft_state,
-    item_craft_state_with_data,
+    ClusterSkillOption, ClusterState, ComparedItem, CrucibleNode, CrucibleOption,
+    DEFAULT_AFFIX_GROUP_LIMIT, FoulbornMod, FoulbornPatch, ItemAffixPool, ItemAffixPreviews,
+    ItemChange, ItemComparison, ItemComparisonSnapshot, ItemControlsMeta, ItemCraftPatch,
+    ItemCraftState, ItemRankingSnapshot, ItemReader, ItemRollableMod, TaggedModLine, VariantSlot,
+    character_rune_slots, compatible_build_item_slots, compatible_item_slots, equipment_slots,
+    item_controls_meta, item_craft_state, item_craft_state_with_data,
 };
 pub use jewels::{
     ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFallbackSnapshot,
@@ -62,7 +62,6 @@ pub use jewels::{
     TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult,
     TimelessSeedSearchSnapshot, TimelessSocketOption, is_jewel_text,
 };
-pub(crate) use passive::is_start_node;
 pub use passive::{
     AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, ClassChange,
     ClusterNotablePower, NodePowerEntry, NodePowerRequest, NodePowerResult, NodePowerSnapshot,
@@ -70,6 +69,7 @@ pub use passive::{
     is_attribute_node, node_power_workers, node_tattoos, rank_anoints,
 };
 use passive::{AnointRankingCache, NodePowerCache};
+pub(crate) use passive::{drop_nodes_behind_other_weapon_sets, is_start_node};
 pub use sets::{
     ComparePowerCategories, ComparePowerCategory, ComparePowerReport, ComparePowerRow,
     ComparePowerSnapshot, ComparedBuildList, ComparedItemPlace, LoadoutSelection, NamedLoadout,
@@ -77,8 +77,8 @@ pub use sets::{
     set_display_title,
 };
 
-use crate::evaluate::{active_spec, evaluate_with_auto_level, sync_granted_groups};
-use crate::import::set_import_link;
+use crate::evaluate::active_spec;
+use crate::import::{set_import_link, settle_imported_build};
 use crate::{
     AllocationCounts, AppError, BuildSummary, GameBundle, ImportTarget, SavedKind,
     UnifiedCalcOutput, allocation_counts, evaluate_shown_build, import_build_input,
@@ -450,10 +450,7 @@ impl AppState {
     fn import_document(&mut self, mut doc: BuildDocument) -> Result<BuildImport, AppError> {
         let output = self
             .bundle(doc.game)
-            .map(|bundle| {
-                sync_granted_groups(&mut doc, bundle)?;
-                evaluate_with_auto_level(&mut doc, bundle)
-            })
+            .map(|bundle| settle_imported_build(&mut doc, bundle))
             .transpose()?;
         let summary = BuildSummary::from_document(&doc);
         self.replace_build(doc, summary.clone());

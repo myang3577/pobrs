@@ -188,7 +188,7 @@ describe("anoint ranking, tree URL, and spec compare IPC", () => {
 
     const client = createIpcClient();
     await expect(
-      client.rankAnoints({ query: "savage", stat: "combined_dps" }),
+      client.rankAnoints({ anoint: 0, query: "savage", stat: "combined_dps" }),
     ).resolves.toStrictEqual(VALID_ANOINT_RANK);
     await expect(client.exportActiveTreeUrl()).resolves.toBe(
       "https://www.pathofexile.com/passive-skill-tree/abc",
@@ -199,7 +199,7 @@ describe("anoint ranking, tree URL, and spec compare IPC", () => {
     await expect(client.compareTreeSpecs(1, 2)).resolves.toStrictEqual(VALID_SPEC_DIFF);
 
     expect(invoke.mock.calls).toStrictEqual([
-      ["rank_anoints", { query: "savage", stat: "combined_dps" }],
+      ["rank_anoints", { anoint: 0, query: "savage", stat: "combined_dps" }],
       ["export_active_tree_url"],
       [
         "import_tree_url",
@@ -224,7 +224,7 @@ describe("anoint ranking, tree URL, and spec compare IPC", () => {
     await mock.loadGameData("poe1", "/data");
     await mock.importBuild("<PathOfBuilding/>", "new");
 
-    const ranked = await mock.rankAnoints({ query: "crimson", stat: "combined_dps" });
+    const ranked = await mock.rankAnoints({ anoint: 0, query: "crimson", stat: "combined_dps" });
     expect(ranked.entries.map((entry) => entry.name)).toContain("Savagery");
 
     const diff = await mock.compareTreeSpecs(1, 2);

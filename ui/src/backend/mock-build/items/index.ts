@@ -19,16 +19,21 @@ import {
   equipPoolItem,
   isMockJewelText,
   itemTitleFromRaw,
+  moveItem,
   nextItemId,
   syncJewelItems,
   updateItemById,
 } from "../item-pool";
 import {
+  mockAffixPreviews,
   mockApplyItemAffix,
   mockAvailableItemAffixes,
   mockClusterJewelAffixes,
   mockClusterJewelCatalog,
   mockCraftClusterJewel,
+  mockCrucibleModTexts,
+  mockCrucibleNodes,
+  mockCrucibleText,
 } from "./affixes";
 import { mockRunes, parseMockItemControls, parseMockItemCraftState } from "../item-controls";
 import { compatibleSlotsForItem } from "../../../header/item-slots";
@@ -36,6 +41,7 @@ import { createItemControlMockCommands } from "./control-edits";
 import { forgetPoolItem } from "../sets";
 import { isToggleableConsumableSlot } from "../../../header/game-metadata";
 import { socketedJewelTexts } from "../jewels";
+import { toggleModLine } from "./mod-lines";
 
 function upsertBy<TEntry>(
   list: readonly TEntry[],
@@ -368,14 +374,21 @@ type ItemMockCommands = ReturnType<typeof createItemControlMockCommands> &
     | "clusterJewelAffixes"
     | "clusterJewelCatalog"
     | "craftClusterJewel"
+    | "crucibleNodes"
+    | "crucibleModPreviews"
+    | "cruciblePreview"
     | "deleteItem"
     | "deleteItems"
     | "duplicatePoolItem"
     | "equipCustomItem"
     | "equipPoolItem"
+    | "itemAffixPreviews"
     | "itemCard"
+    | "migratedItemText"
+    | "moveItem"
     | "setCharacterRune"
     | "toggleFlask"
+    | "toggleItemModLine"
     | "unequipSlot"
     | "updateItemById"
     | "updateItemText"
@@ -410,8 +423,9 @@ function createItemMockCommands(
   edit: (fn: (build: BuildView) => BuildView) => BuildView,
   ranking: ItemRankContext,
 ): ItemMockCommands {
+  const controls = createItemControlMockCommands(edit);
   return {
-    ...createItemControlMockCommands(edit),
+    ...controls,
     addItem: async (rawText) => edit((build) => addItem(build, rawText)),
     applyItemAffix: async (itemId, request) => {
       ranking.loadedContext();
@@ -428,6 +442,11 @@ function createItemMockCommands(
       requirePoe1Loaded(ranking);
       return edit((build) => mockCraftClusterJewel(build, spec));
     },
+    crucibleModPreviews: async (itemId, modIds) =>
+      mockCrucibleModTexts(ranking.loadedContext().build, itemId, modIds),
+    crucibleNodes: async (itemId) => mockCrucibleNodes(ranking.loadedContext().build, itemId),
+    cruciblePreview: async (itemId, selections) =>
+      mockCrucibleText(ranking.loadedContext().build, itemId, selections),
     deleteItem: async (itemId) => edit((build) => deletePoolItem(build, itemId)),
     deleteItems: async (itemIds) =>
       edit((build) => {
@@ -441,15 +460,30 @@ function createItemMockCommands(
     equipCustomItem: async (slot, rawText) =>
       edit((build) => equipCustomItem(build, slot, rawText)),
     equipPoolItem: async (itemId, slot) => edit((build) => equipPoolItem(build, itemId, slot)),
+    itemAffixPreviews: async (itemId, affixIds) => {
+      const { build } = ranking.loadedContext();
+      return mockAffixPreviews(build, itemId, affixIds);
+    },
     itemCard: async () => {
       throw new Error("the demo does not compute item cards");
     },
+    // The demo has no equipped item data to copy from.
+    migratedItemText: async (rawText) => rawText,
+    moveItem: async (itemId, beforeId) => edit((build) => moveItem(build, itemId, beforeId)),
     setCharacterRune: async (slot, runeName) =>
       edit((build) => setCharacterRune(build, slot, runeName)),
     toggleFlask: async (slot) => edit((build) => toggleFlask(build, slot)),
+    toggleItemModLine: async (itemId, line) => edit((build) => toggleModLine(build, itemId, line)),
     unequipSlot: async (slot) => edit((build) => unequipSlot(build, slot)),
     updateItemById: async (itemId, rawText) =>
       edit((build) => updateItemById(build, itemId, rawText)),
+    updateItemCraft: async (itemId, patch) => {
+      if (patch.crucible === undefined) {
+        return controls.updateItemCraft(itemId, patch);
+      }
+      const nodes = patch.crucible;
+      return edit((build) => updateItemById(build, itemId, mockCrucibleText(build, itemId, nodes)));
+    },
     updateItemText: async (slot, rawText) => edit((build) => updateItemText(build, slot, rawText)),
   };
 }

@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use persist::settings::{DesktopStatus, SettingsStore};
-use persist::{build_files, bundled_data, close_guard, saved_builds, shared_items};
+use persist::{build_files, build_planner, bundled_data, close_guard, saved_builds, shared_items};
 use pob_app::{AppError, AppState, SavedBuildsStore, SharedItemsStore, UnifiedCalcOutput};
 use pob_core::Game;
 use tauri::{Manager, State};
@@ -242,6 +242,8 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::unequip_slot,
         edit::toggle_flask,
         edit::items::item_card,
+        edit::items::migrated_item_text,
+        edit::items::toggle_item_mod_line,
         edit::items::compare_item,
         edit::items::preview_equip_item,
         edit::items::preview_update_item_text,
@@ -255,13 +257,9 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::items::set_item_variant_slot,
         edit::items::set_item_mod_range,
         edit::items::update_item_craft,
-        edit::items::affixes::available_item_affixes,
-        edit::items::affixes::apply_item_affix,
-        edit::items::affixes::cluster_jewel_catalog,
-        edit::items::affixes::cluster_jewel_affixes,
-        edit::items::affixes::craft_cluster_jewel,
         edit::items::equip_pool_item,
         edit::items::duplicate_pool_item,
+        edit::items::move_item,
         edit::add_skill_group,
         edit::remove_skill_group,
         edit::add_gem,
@@ -271,6 +269,9 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::set_imbued_support,
         edit::toggle_skill_group,
         edit::toggle_gem,
+        build_planner::notes::build_planner_note,
+        build_planner::notes::set_build_planner_note,
+        build_planner::notes::set_build_planner_generated_item_text,
         edit::config::set_config_input,
         edit::config::remove_config_input,
         edit::config::set_custom_modifier_blocks,

@@ -111,6 +111,7 @@ function renderPicker(
   function buildElement(craft?: Partial<ItemCraftState>): ReturnType<typeof AffixPicker> {
     return (
       <AffixPicker
+        game="poe1"
         loaded
         buildRevision={1}
         itemId={1}

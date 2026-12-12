@@ -331,6 +331,11 @@ pub(super) fn accepted_build_slots<'a>(
 ) -> Vec<&'a str> {
     let data = bundle.map(|bundle| &bundle.data);
     accepted_slots(doc.game, raw, data, slots, |slot, kind| {
+        if let Some((parent, _)) = equipment_socket(doc.game, slot)
+            && doc.game == Game::Poe2
+        {
+            return Some(poe2_socket_accepts(doc, parent, raw, data));
+        }
         if kind.is_some_and(|kind| {
             !weapon_type(kind) && !matches!(kind, "Shield" | "Quiver" | "Focus")
         }) {
@@ -367,6 +372,23 @@ fn accepted_slots<'a>(
             })
         })
         .collect()
+}
+
+/// Whether the item in the `PoE` 2 equipment slot `parent` takes the base of the jewel `raw`.
+fn poe2_socket_accepts(
+    doc: &BuildDocument,
+    parent: &str,
+    raw: &RawItem,
+    data: Option<&GameDataBundle>,
+) -> bool {
+    let base_name = raw_base_name(&raw.text);
+    let base = data
+        .and_then(|data| resolve_base(&base_name, data))
+        .map_or(base_name.as_str(), |base| base.name.as_str());
+    active_item_set_ref(doc)
+        .and_then(|set| set.slots.iter().find(|entry| entry.name == parent))
+        .and_then(|entry| doc.items.iter().find(|item| item.id == entry.item_id))
+        .is_none_or(|item| pob_poe2::calc::jewel_socket_accepts(item, base))
 }
 
 fn off_hand_compatible(

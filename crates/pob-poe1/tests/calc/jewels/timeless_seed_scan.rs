@@ -431,11 +431,13 @@ fn abyss_zorath_scan_scopes_ascendancy_passives_to_active_ascendancy() -> TestRe
         TreeAscendancy {
             id: "Chieftain".to_owned(),
             name: "Chieftain".to_owned(),
+            internal_id: None,
             background: None,
         },
         TreeAscendancy {
             id: "Berserker".to_owned(),
             name: "Berserker".to_owned(),
+            internal_id: None,
             background: None,
         },
     ];

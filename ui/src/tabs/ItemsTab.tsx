@@ -15,6 +15,7 @@ import type { ItemsTabProps } from "./use-items-tab";
 import type { JSX } from "react";
 import { SelectedSlot } from "./items/doll/slots/SelectedSlot";
 import { SharedItemList } from "./items/pool/shared/SharedItemList";
+import { SlotNoteButton } from "./items/doll/SlotNoteButton";
 import { useItemsTabState } from "./use-items-tab";
 
 /** Equipped items of the active item set, unequipped item/jewel pool, and stat-diff previews. */
@@ -36,6 +37,7 @@ function ItemsTab(props: ItemsTabProps): JSX.Element {
           onEquip={edits.handleEquipCustomItem}
           onAddToPool={edits.handleAddItem}
           onEquipped={view.handleSelectSlot}
+          onMigrate={edits.handleMigrateItemText}
           onPreviewEquip={edits.handlePreviewEquipItem}
           listRares={props.listRares}
           character={view.character}
@@ -52,8 +54,11 @@ function ItemsTab(props: ItemsTabProps): JSX.Element {
             useSecondWeaponSet={build?.use_second_weapon_set ?? false}
             onSelect={view.handleSelectSlot}
             onToggleFlask={edits.handleToggleFlask}
+            onDropItem={edits.handleEquipPoolItem}
             onUnequip={edits.handleUnequipSlot}
-          />
+          >
+            {build?.game === "poe2" && <SlotNoteButton slot={view.selectedSlot} edits={edits} />}
+          </EquippedItemNavigator>
           <SelectedSlot tab={props} view={view} />
         </div>
         <ItemPool
@@ -79,6 +84,7 @@ function ItemsTab(props: ItemsTabProps): JSX.Element {
           onDeleteItems={edits.handleDeleteItems}
           onEquipPoolItem={edits.handleEquipPoolItem}
           onDuplicatePoolItem={edits.handleDuplicatePoolItem}
+          onMoveItem={edits.handleMoveItem}
           onShareItem={view.shared.handleShare}
         />
         {build !== undefined && (

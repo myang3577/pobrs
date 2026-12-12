@@ -290,3 +290,4 @@ export {
   syncJewelItems,
   updateItemById,
 };
+export { moveItem } from "./items/item-order";

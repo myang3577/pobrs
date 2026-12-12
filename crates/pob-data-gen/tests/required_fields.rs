@@ -16,7 +16,7 @@ fn game_data() -> Value {
         "game": "poe1", "upstream_commit": "test",
         "bases": [{"name": "Ring", "item_type": "Ring", "tags": [], "implicit_mod_types": [],
             "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false}],
-        "gems": [{"id": "gem", "name": "Gem", "granted_effect_id": "skill", "tags": [],
+        "gems": [{"id": "gem", "game_id": "gem", "name": "Gem", "granted_effect_id": "skill", "tags": [],
             "additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed", "req_str": 0, "req_dex": 0, "req_int": 0,
             "natural_max_level": 20, "is_support": false, "is_lineage": false}],
         "skills": [{"id": "skill", "name": "Skill", "color": null, "is_support": false, "skill_types": [],
@@ -41,6 +41,9 @@ fn game_data() -> Value {
             "affix_name": "", "lines": [], "level": 1, "group": "", "mod_tags": [],
             "weight_keys": [], "weight_vals": []}],
         "mod_scalability": {},
+        "unique_valid_bases": {"dread captain's cutlass": [["sword", "default"]]},
+        "crucible": {"mods": [{"id": "mod", "tier": 1, "locations": [1], "lines": [], "tags": [],
+            "weights": []}], "caster_uniques": [], "minion_uniques": []},
         "cluster_jewels": [{"base_name": "Small Cluster Jewel", "size": "Small", "min_nodes": 2,
             "max_nodes": 3, "max_notables": 1, "max_sockets": 0,
             "skills": [{"id": "id", "name": "Name", "tag": "tag", "stats": [], "enchant": []}]}],
@@ -98,6 +101,7 @@ fn gem_or_skill_without_an_exported_field_does_not_load() -> TestResult {
             (
                 "/gems/0",
                 &[
+                    "game_id",
                     "additional_granted_effect_ids",
                     "granted_effect_display_order",
                     "listing",
@@ -159,7 +163,14 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
                     "legion",
                     "config_options",
                     "boss_skills",
+                    "crucible",
+                    "unique_valid_bases",
                 ],
+            ),
+            ("/crucible", &["mods", "caster_uniques", "minion_uniques"]),
+            (
+                "/crucible/mods/0",
+                &["tier", "locations", "lines", "tags", "weights"],
             ),
             ("/bases/0", &["implicit_mod_types"]),
             (

@@ -83,6 +83,8 @@ pub struct ModLine {
     pub augment_kind: Option<String>,
     /// The text with resolved values, from [`super::Item::resolve_values`].
     pub value_text: Option<String>,
+    /// Index of the line in the item text. `None` for a line that the text does not hold.
+    pub source: Option<usize>,
 }
 
 impl ModLine {

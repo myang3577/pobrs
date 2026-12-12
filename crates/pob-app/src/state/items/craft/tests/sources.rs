@@ -4,8 +4,8 @@
 use pob_core::Game;
 use serde_json::{Value, json};
 
+use super::affix::load_affix_data;
 use super::{TestResult, craft_build, raw};
-use crate::state::items::craft::affix_tests::load_affix_data;
 use crate::{AffixQuery, AffixSource, AppError, AppState, ApplyAffixRequest};
 
 pub(super) fn base(name: &str, item_type: &str, sub_type: Option<&str>, tags: &[&str]) -> Value {
@@ -374,5 +374,26 @@ fn poe2_corruption_and_desecration_keep_anoints_and_runes() -> TestResult {
         assert!(text.contains(part), "{part} in {text}");
     }
     assert!(!text.contains("+1 to Level"), "{text}");
+    Ok(())
+}
+
+#[test]
+fn a_cannot_roll_line_excludes_the_modifiers_with_its_tag_from_every_source() -> TestResult {
+    let unique = "Rarity: UNIQUE\nEye\nIron Gauntlets\nImplicits: 0";
+    let state = poe1_state(unique)?;
+    assert_eq!(
+        ids(&state, AffixSource::Corrupted)?,
+        ["Vaal1", "Vaal3", "Vaal2"]
+    );
+    let state = poe1_state(&format!("{unique}\nCannot roll Attack Modifiers"))?;
+    assert_eq!(ids(&state, AffixSource::Corrupted)?, [""; 0]);
+    assert_eq!(ids(&state, AffixSource::Enchantment)?, ["Lab1", "Lab2"]);
+    assert!(
+        add(
+            &mut poe1_state(&format!("{unique}\nCannot roll Attack Modifiers"))?,
+            "Vaal1"
+        )
+        .is_err()
+    );
     Ok(())
 }

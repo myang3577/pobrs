@@ -5,6 +5,7 @@
 
 import type { BuildImportSummary, CompareCommands, Game, IpcClient } from "../backend/types";
 import type { Banners } from "./use-banners";
+import type { BuildPlannerCommands } from "../backend/types/build-files";
 import { GAME_LABELS } from "../shared/game-labels";
 import type { SavedBuilds } from "./saved-builds/use-saved-builds";
 import { useMemo } from "react";
@@ -12,6 +13,7 @@ import { useSavedBuilds } from "./saved-builds/use-saved-builds";
 
 type WorkbenchQueries = Pick<
   IpcClient,
+  | keyof BuildPlannerCommands
   | "availableItemAffixes"
   | "closeApp"
   | "deleteSharedItem"
@@ -21,6 +23,9 @@ type WorkbenchQueries = Pick<
   | "clusterJewelAffixes"
   | "clusterJewelCatalog"
   | "compareItem"
+  | "crucibleNodes"
+  | "crucibleModPreviews"
+  | "cruciblePreview"
   | "compareTreeSpecs"
   | "computeNodePower"
   | "downloadBuildLink"
@@ -46,6 +51,7 @@ type WorkbenchQueries = Pick<
   | "previewNodeAlone"
   | "rankAnoints"
   | "rankGems"
+  | "itemAffixPreviews"
   | "rankItems"
   | "timelessFallbackWeights"
   | "timelessFinderCatalog"
@@ -92,15 +98,22 @@ function importOutcome(summary: BuildImportSummary): {
 function createQueries(client: IpcClient): WorkbenchQueries {
   return {
     availableItemAffixes: async (...args) => client.availableItemAffixes(...args),
+    buildPlannerDisplayPath: async (...args) => client.buildPlannerDisplayPath(...args),
+    buildPlannerFilePath: async (...args) => client.buildPlannerFilePath(...args),
     closeApp: async () => client.closeApp(),
     clusterJewelAffixes: async (...args) => client.clusterJewelAffixes(...args),
     clusterJewelCatalog: async () => client.clusterJewelCatalog(),
     compareItem: async (...args) => client.compareItem(...args),
     compareTreeSpecs: async (...args) => client.compareTreeSpecs(...args),
     computeNodePower: async (...args) => client.computeNodePower(...args),
+    crucibleModPreviews: async (...args) => client.crucibleModPreviews(...args),
+    crucibleNodes: async (...args) => client.crucibleNodes(...args),
+    cruciblePreview: async (...args) => client.cruciblePreview(...args),
     deleteSharedItem: async (...args) => client.deleteSharedItem(...args),
     downloadBuildLink: async (...args) => client.downloadBuildLink(...args),
     exportActiveTreeUrl: async () => client.exportActiveTreeUrl(),
+    exportBuildPlannerFile: async (...args) => client.exportBuildPlannerFile(...args),
+    exportBuildPlannerLoadouts: async (...args) => client.exportBuildPlannerLoadouts(...args),
     findBuildLink: async (...args) => client.findBuildLink(...args),
     findTimelessSeeds: async (...args) => client.findTimelessSeeds(...args),
     getGemTooltip: async (...args) => client.getGemTooltip(...args),
@@ -108,6 +121,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     getStatBreakdown: async (...args) => client.getStatBreakdown(...args),
     getTreeSpecTooltip: async (...args) => client.getTreeSpecTooltip(...args),
     inspectCalcs: async (...args) => client.inspectCalcs(...args),
+    itemAffixPreviews: async (...args) => client.itemAffixPreviews(...args),
     itemCard: async (...args) => client.itemCard(...args),
     listBaseItems: async (...args) => client.listBaseItems(...args),
     listConfigOptions: async (...args) => client.listConfigOptions(...args),
@@ -118,6 +132,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     listSharedItems: async () => client.listSharedItems(),
     listTreeSpecRows: async () => client.listTreeSpecRows(),
     listUniques: async (...args) => client.listUniques(...args),
+    openBuildPlannerFolder: async (...args) => client.openBuildPlannerFolder(...args),
     pickPath: async (...args) => client.pickPath(...args),
     previewMasteryEffect: async (...args) => client.previewMasteryEffect(...args),
     previewNodeAlone: async (...args) => client.previewNodeAlone(...args),

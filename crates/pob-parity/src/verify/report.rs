@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
+use crate::build_export::BuildExportReport;
 use crate::matrix::MatrixReport;
 
 /// Stats listed in the per-key accuracy table.
@@ -317,19 +318,30 @@ pub struct VerifyReport {
     pub games: Vec<GameVerifyReport>,
     /// One effect matrix report per game.
     pub matrix: Vec<MatrixReport>,
+    /// The build planner files of the `PoE` 2 builds.
+    pub build_export: BuildExportReport,
 }
 
 impl VerifyReport {
-    pub(super) const fn new(games: Vec<GameVerifyReport>, matrix: Vec<MatrixReport>) -> Self {
-        Self { games, matrix }
+    pub(super) const fn new(
+        games: Vec<GameVerifyReport>,
+        matrix: Vec<MatrixReport>,
+        build_export: BuildExportReport,
+    ) -> Self {
+        Self {
+            games,
+            matrix,
+            build_export,
+        }
     }
 
-    /// Returns `true` when every build has a matching golden snapshot and the ledger has exactly
-    /// the matrix cases that fail.
+    /// Returns `true` when every build has a matching golden snapshot, the ledger has exactly the
+    /// matrix cases that fail, and every build planner file is that of upstream.
     #[must_use]
     pub fn is_clean(&self) -> bool {
         self.games.iter().all(GameVerifyReport::is_clean)
             && self.matrix.iter().all(MatrixReport::is_clean)
+            && self.build_export.is_clean()
     }
 
     /// Returns the mean coverage in percent over all builds of all games.

@@ -38,6 +38,8 @@ interface PaperDollProps {
   readonly onSelect: (slot: string) => void;
   /** Toggles an equipped flask or charm. */
   readonly onToggleFlask: (slot: string) => Promise<boolean>;
+  /** Equips a pool item that the user drops on a slot that it fits. */
+  readonly onDropItem?: ((itemId: number, slot: string) => Promise<boolean>) | undefined;
 }
 
 /** Slots below the grid. Limbs of PoE 2, and Grafts or the Wickerman of PoE 1. */
@@ -92,6 +94,7 @@ function PaperDoll({
   useSecondWeaponSet,
   onSelect,
   onToggleFlask,
+  onDropItem,
 }: PaperDollProps): JSX.Element {
   const { preview, handlePreview, handlePreviewEnd } = useDollPreview();
   const bySlot = new Map(items.map((item) => [item.slot, item]));
@@ -118,6 +121,7 @@ function PaperDoll({
         onSelect={onSelect}
         onPreview={handlePreview}
         onPreviewEnd={handlePreviewEnd}
+        onDropItem={onDropItem}
       />
     );
     if (!wrapped) {

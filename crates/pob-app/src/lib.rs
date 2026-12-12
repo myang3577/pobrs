@@ -20,9 +20,15 @@ pub use evaluate::{
     calcs_view, evaluate_build, evaluate_shown_build, passive_tree_annotations, sidebar_view,
     skill_group_weapon_sets, stat_breakdown, stat_breakdown_for_target, supported_breakdown_stats,
 };
-pub use export::export_xml;
+pub use export::{
+    BuildPlannerFile, BuildPlannerLoadout, BuildPlannerSets, BuildPlannerText, PlannerNote,
+    PlannerNoteTarget, build_planner_default_dir, build_planner_display_path, build_planner_file,
+    build_planner_generated_item_text, build_planner_loadout_files, build_planner_loadout_path,
+    build_planner_loadouts, build_planner_path, export_xml,
+};
 pub use import::{
     BuildLink, BuildSummary, ImportTarget, find_build_link, import_build_input, is_build_site_url,
+    settle_imported_build,
 };
 pub use pob_core::SkillState;
 pub use pob_core::breakdown::{
@@ -62,17 +68,18 @@ pub use state::{
     ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption, ClusterNotablePower,
     ClusterPatch, ClusterSkillOption, ClusterState, ComparePowerCategories, ComparePowerCategory,
     ComparePowerReport, ComparePowerRow, ComparePowerSnapshot, ComparedBuildList, ComparedItem,
-    ComparedItemPlace, ConfigChoiceView, ConfigOptionView, ConfigSectionView, CustomModifierInput,
-    DEFAULT_AFFIX_GROUP_LIMIT, FoulbornMod, FoulbornPatch, GemCorruption, GemCost,
-    GemEffectTooltip, GemOption, GemPaste, GemPick, GemRankEntry, GemRankStat, GemRankingBatch,
-    GemRankingResult, GemRankingSnapshot, GemRequirements, GemReservation, GemStatSet,
-    GemStatValue, GemTooltip, GemUpdate, GroupSource, ItemAffixPool, ItemChange, ItemComparison,
-    ItemComparisonSnapshot, ItemControlsMeta, ItemCraftPatch, ItemCraftState, ItemRankingSnapshot,
-    ItemReader, ItemRollableMod, LoadoutSelection, MonsterLibrary, MonsterOption, NamedLoadout,
-    NodePowerEntry, NodePowerRequest, NodePowerResult, NodePowerSnapshot, OptimiseSockets,
-    PassiveAttribute, PatchField, PowerMetric, PowerStat, RareItemOption, RuneOption,
-    RuneSlotOption, SaveSnapshot, SetKind, SkillChoicesUpdate, SkillGroupPaste, SkillGroupUpdate,
-    SpecRefund, SpecSwitch, TaggedModLine, TimelessConquerorOption, TimelessFallbackSnapshot,
+    ComparedItemPlace, ConfigChoiceView, ConfigOptionView, ConfigSectionView, CrucibleNode,
+    CrucibleOption, CustomModifierInput, DEFAULT_AFFIX_GROUP_LIMIT, FoulbornMod, FoulbornPatch,
+    GemCorruption, GemCost, GemEffectTooltip, GemOption, GemPaste, GemPick, GemRankEntry,
+    GemRankStat, GemRankingBatch, GemRankingResult, GemRankingSnapshot, GemRequirements,
+    GemReservation, GemStatSet, GemStatValue, GemTooltip, GemUpdate, GroupSource, ItemAffixPool,
+    ItemAffixPreviews, ItemChange, ItemComparison, ItemComparisonSnapshot, ItemControlsMeta,
+    ItemCraftPatch, ItemCraftState, ItemRankingSnapshot, ItemReader, ItemRollableMod,
+    LoadoutSelection, MonsterLibrary, MonsterOption, NamedLoadout, NodePowerEntry,
+    NodePowerRequest, NodePowerResult, NodePowerSnapshot, OptimiseSockets, PassiveAttribute,
+    PatchField, PowerMetric, PowerStat, RareItemOption, RuneOption, RuneSlotOption, SaveSnapshot,
+    SetKind, SkillChoicesUpdate, SkillGroupPaste, SkillGroupUpdate, SpecRefund, SpecSwitch,
+    TaggedModLine, TimelessConquerorOption, TimelessFallbackSnapshot,
     TimelessFallbackWeightsRequest, TimelessFinderCatalog, TimelessJewelTypeOption,
     TimelessMatchedNode, TimelessModFilter, TimelessModOption, TimelessNodeOption,
     TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult,

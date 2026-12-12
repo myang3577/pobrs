@@ -115,6 +115,7 @@ fn legacy_gem_id_resolves_variant_for_matching_socket_quality() -> TestResult {
         serde_json::from_value(serde_json::json!({
             "additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed",
             "id": "Metadata/Items/Gems/SkillGemVulnerability",
+            "game_id": "Metadata/Items/Gems/SkillGemVulnerability",
             "name": "Vulnerability",
             "granted_effect_id": "Vulnerability",
             "secondary_granted_effect_id": null,
@@ -125,6 +126,7 @@ fn legacy_gem_id_resolves_variant_for_matching_socket_quality() -> TestResult {
         serde_json::from_value(serde_json::json!({
             "additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed",
             "id": "Metadata/Items/Gems/SkillGemDespair",
+            "game_id": "Metadata/Items/Gems/SkillGemDespair",
             "name": "Despair",
             "granted_effect_id": "Despair",
             "secondary_granted_effect_id": null,

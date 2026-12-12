@@ -17,7 +17,7 @@ use crate::{BuildView, DesktopState, run_blocking};
 /// Makes the handler of the given commands and of the commands of the Compare tab.
 macro_rules! with_compare_commands {
     ($($command:tt)*) => {
-        edit::tree_specs::with_tree_spec_commands![
+        edit::items::affixes::with_affix_commands![
             $($command)*
             edit::sets::compare::get_compare_view,
             edit::sets::compare::add_compared_build,

@@ -13,6 +13,7 @@ import type {
   PickRequest,
   SavedBuildList,
 } from "../types";
+import { createBuildPlannerMocks, createBuildPlannerNoteMocks } from "./mock-planner";
 import { moveSaved, newPath, saveBuild, savedBuild, savedList } from "./mock-store";
 import { GAME_LABELS } from "../../shared/game-labels";
 import type { MockHistory } from "./mock-history";
@@ -88,6 +89,8 @@ function createBuildFileMockCommands(context: BuildFileMockContext): BuildFileCo
   return {
     ...createMockLinkCommands(),
     ...createSharedItemMocks(context),
+    ...createBuildPlannerMocks(context.requireBuild),
+    ...createBuildPlannerNoteMocks(context),
     closeApp: async () => {
       // A browser tab has no app to quit.
     },

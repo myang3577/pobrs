@@ -43,6 +43,7 @@ fn tree_node(
         reminder_text: Vec::new(),
         flavour_text: Vec::new(),
         unlock_nodes: Vec::new(),
+        string_id: None,
         free_allocate: false,
     }
 }
@@ -332,6 +333,7 @@ fn spirit_reservation_handles_gates_multipliers_extra_percent_levels_and_global2
     let gem = GemDef {
         id: "GemMainRes".to_owned(),
         name: "Main Res".to_owned(),
+        game_id: "GemMainRes".to_owned(),
         granted_effect_id: "MainResPlayer".to_owned(),
         secondary_granted_effect_id: None,
         additional_granted_effect_ids: vec!["SecondaryResPlayer".to_owned()],

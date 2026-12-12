@@ -11,7 +11,8 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 fn gem(name: &str, is_support: bool, req_int: u32) -> serde_json::Value {
     json!({
         "additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed",
-        "id": format!("Gems/{name}"), "name": name, "granted_effect_id": format!("{name}Id"),
+        "id": format!("Gems/{name}"), "game_id": format!("Gems/{name}"), "name": name,
+        "granted_effect_id": format!("{name}Id"),
         "tags": [], "req_str": 0, "req_dex": 0, "req_int": req_int,
         "natural_max_level": 20, "is_lineage": false, "is_support": is_support,
     })

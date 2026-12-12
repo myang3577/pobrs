@@ -18,7 +18,7 @@ mod worn;
 pub use base::find_base;
 pub(super) use bonus_effect::apply as apply_bonus_effects;
 pub(super) use breakdown::breakdown_item_source;
-pub use card::item_card;
+pub use card::{build_planner_item_text, item_card};
 pub(super) use consumables::{ActiveConsumable, ConsumableKind, ConsumableRarity};
 use consumables::{record_active_consumable, record_flask};
 pub(super) use gear::{FlaskInputs, Gear, SlotDefence, WEAPON_DAMAGE, Weapon};
@@ -31,7 +31,8 @@ use runes::RuneScaling;
 pub use runes::{character as character_runes, compatible_runes, resolved_runes, rune_influences};
 use slots::{disabled_slots, item_slot};
 pub use slots::{
-    equipment_off_hand_compatible, equipment_slot_available, jewel_socket_count, weapon_slot_in_use,
+    equipment_off_hand_compatible, equipment_slot_available, jewel_socket_accepts,
+    jewel_socket_count, weapon_slot_in_use,
 };
 pub(super) use slots::{
     hands_empty, item_socketed_jewel, record_slot_flags, slot_in_use, valid_slot,

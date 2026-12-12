@@ -231,6 +231,8 @@ pub struct ItemModLine {
     pub text: String,
     /// Flags, range, and variant data.
     pub tags: ItemModTags,
+    /// Index of the line in the item text. `None` for a line of the base.
+    pub source: Option<usize>,
 }
 
 /// A prefix or suffix entry from `Prefix:` / `Suffix:` spec lines.
@@ -387,6 +389,12 @@ pub struct ParsedItem {
     pub can_have_two_handed_sword_crucible_tree: bool,
     /// Item can have eldritch influence.
     pub can_have_eldritch_influence: bool,
+    /// Modifier tags that the item cannot roll, from `Cannot roll Caster Modifiers` and
+    /// `Cannot roll Attack Modifiers` (upstream `restrictTag`).
+    pub cannot_roll_tags: Vec<String>,
+    /// The only damage types whose modifiers the item can roll, from `Cannot roll Modifiers of
+    /// Non-Cold Damage Types` and the like (upstream `restrictDamageType`).
+    pub only_damage_types: Vec<String>,
     /// Implicit modifiers cannot be changed.
     pub implicit_mods_locked: bool,
     /// Prefix limit adjustment from "+N Prefix Modifiers allowed".

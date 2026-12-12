@@ -142,6 +142,16 @@ fn unwrap_brackets(text: &str) -> String {
 }
 
 /// Splits raw text into trimmed non-blank lines (`%s*([^\n]*%S)`).
+/// Index in `raw` (`str::lines`) of each line that [`non_blank_lines`] keeps.
+pub(super) fn line_numbers(raw: &str) -> Vec<usize> {
+    raw.lines()
+        .enumerate()
+        .filter_map(|(index, line)| {
+            (!non_blank_lines(&sanitise_text(line)).is_empty()).then_some(index)
+        })
+        .collect()
+}
+
 pub(super) fn non_blank_lines(raw: &str) -> Vec<String> {
     raw.split('\n')
         .map(str::trim)

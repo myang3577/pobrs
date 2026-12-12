@@ -1,24 +1,25 @@
-// Inline handlers are idiomatic React; zero count checks read clearer as literals.
-/* oxlint-disable eslint/no-magic-numbers, react-perf/jsx-no-new-function-as-prop */
+// Inline handlers are idiomatic React.
+/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
 // Props carry readonly craft state and async handlers.
 
 import type {
   AffixQuery,
   AffixSource,
-  AffixType,
   ApplyAffixRequest,
+  Game,
   ItemAffixPool,
   ItemCraftState,
 } from "../../../../../backend/types";
 import { affixCraftLockReason, canFracture, useAffixPool } from "./use-affix-pool";
 import { AffixFilterBar } from "./AffixFilterBar";
-import { AffixGroupRow } from "./AffixGroupRow";
+import { AffixGroupList } from "./AffixGroupList";
 import { AffixPoolSummary } from "./AffixPoolSummary";
 import type { JSX } from "react";
 import { useState } from "react";
 
 interface AffixPickerProps {
+  readonly game: Game;
   readonly loaded: boolean;
   readonly buildRevision: number;
   readonly itemId: number;
@@ -28,23 +29,6 @@ interface AffixPickerProps {
   readonly onOpenChange?: ((open: boolean) => void) | undefined;
   readonly availableItemAffixes: (itemId: number, query?: AffixQuery) => Promise<ItemAffixPool>;
   readonly onApplyAffix: (itemId: number, request: ApplyAffixRequest) => Promise<boolean>;
-}
-
-function isSlotAffix(affixType: AffixType): boolean {
-  return affixType === "prefix" || affixType === "suffix";
-}
-
-function isAffixSlotFull(affixType: AffixType, pool: ItemAffixPool, rarity: string): boolean {
-  if (rarity.toUpperCase() === "NORMAL") {
-    return false;
-  }
-  if (affixType === "prefix") {
-    return pool.prefix_count >= pool.max_prefixes;
-  }
-  if (affixType === "suffix") {
-    return pool.suffix_count >= pool.max_suffixes;
-  }
-  return false;
 }
 
 function buildApplyRequest(
@@ -66,38 +50,9 @@ function useOpenToggle(
   return [controlledOpen ?? uncontrolledOpen, onOpenChange ?? setUncontrolledOpen];
 }
 
-function renderAffixGroupList(input: {
-  readonly disabled: boolean;
-  readonly onAdd: (tierId: string, source: AffixSource) => void;
-  readonly pool: ItemAffixPool;
-  readonly rarity: string;
-}): JSX.Element {
-  const { disabled, onAdd, pool, rarity } = input;
-  if (pool.groups.length === 0) {
-    return <p className="muted">No matching affixes. Try another source.</p>;
-  }
-  const activeGroups = new Set(pool.active_groups);
-  return (
-    <ul className="affix-group-list" aria-label="Available affixes">
-      {pool.groups.map((group) => {
-        const isActive = isSlotAffix(group.affix_type) && activeGroups.has(group.group);
-        return (
-          <AffixGroupRow
-            key={`${group.affix_type}:${group.source}:${group.group}`}
-            group={group}
-            isActive={isActive}
-            addDisabled={isActive || isAffixSlotFull(group.affix_type, pool, rarity)}
-            disabled={disabled}
-            onAdd={onAdd}
-          />
-        );
-      })}
-    </ul>
-  );
-}
-
 /** Modifier picker by crafting source inside `ItemCraftWorkbench`. */
 function AffixPicker({
+  game,
   loaded,
   buildRevision,
   itemId,
@@ -168,15 +123,18 @@ function AffixPicker({
               {poolState.error}
             </p>
           )}
-          {poolState.pool !== undefined &&
-            renderAffixGroupList({
-              disabled,
-              onAdd: (tierId, source) => {
+          {poolState.pool !== undefined && (
+            <AffixGroupList
+              game={game}
+              itemId={itemId}
+              pool={poolState.pool}
+              rarity={craftState.rarity}
+              disabled={disabled}
+              onAdd={(tierId, source) => {
                 void handleAdd(tierId, source);
-              },
-              pool: poolState.pool,
-              rarity: craftState.rarity,
-            })}
+              }}
+            />
+          )}
         </div>
       )}
     </div>

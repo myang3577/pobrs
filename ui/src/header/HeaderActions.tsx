@@ -1,7 +1,7 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
-import type { BuildEdits } from "../state/use-build-edits";
+import type { BuildEdits } from "../state/edits/use-build-edits";
 import type { BuildView } from "../backend/types";
 import { HistoryButtons } from "./HistoryButtons";
 import type { JSX } from "react";

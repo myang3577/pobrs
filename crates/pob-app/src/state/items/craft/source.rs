@@ -6,16 +6,17 @@ use pob_data_gen::game_data::{AffixSource, BaseItemDef, ItemAffixDef};
 
 use super::ItemCraftState;
 
-/// Returns the affix pools that roll on `base`.
-///
-/// `PoE` 1 tinctures, grafts, and charm jewels do not yet have dedicated modifier tables exported.
+/// Returns the affix pools that roll on `base` (the `affixes` of upstream `ItemClass`).
 fn base_pools(game: Game, base: &BaseItemDef) -> &'static [AffixSource] {
     match base.item_type.as_str() {
         "Jewel" => match base.sub_type.as_deref() {
             Some("Cluster") => &[AffixSource::ClusterJewel],
             Some("Abyss") => &[AffixSource::AbyssJewel],
+            Some("Charm") => &[AffixSource::Charm],
             _ => &[AffixSource::Jewel],
         },
+        "Tincture" => &[AffixSource::Tincture],
+        "Graft" => &[AffixSource::Graft],
         "Flask" => match game {
             Game::Poe1 => &[AffixSource::Flask, AffixSource::Master],
             Game::Poe2 => &[AffixSource::Flask],
@@ -32,13 +33,14 @@ fn base_pools(game: Game, base: &BaseItemDef) -> &'static [AffixSource] {
 /// the modifiers can exclude more sources.
 fn extra_sources(game: Game, base: &BaseItemDef) -> &'static [AffixSource] {
     use AffixSource::{
-        Beastcraft, Corrupted, Delve, Desecrated, Eldritch, Emotion, Enchantment, Essence,
+        Beastcraft, Corrupted, Delve, Desecrated, Eldritch, Emotion, Enchantment, Essence, Fossil,
         GlimpseOfChaos, Incursion, Necropolis, RuneInfluenced, Scourge, Veiled,
     };
     match (game, base.item_type.as_str()) {
         (Game::Poe1, "Tincture" | "Graft" | "Viscera") => &[],
         (Game::Poe1, "Flask") => &[Enchantment],
-        (_, "Jewel") if game == Game::Poe1 => &[Corrupted],
+        (Game::Poe1, "Jewel") if base.sub_type.as_deref() == Some("Cluster") => &[Corrupted],
+        (Game::Poe1, "Jewel") => &[Corrupted, Fossil],
         (Game::Poe1, "Helmet" | "Body Armour" | "Gloves" | "Boots") => &[
             Essence,
             Eldritch,
@@ -47,6 +49,7 @@ fn extra_sources(game: Game, base: &BaseItemDef) -> &'static [AffixSource] {
             Scourge,
             Enchantment,
             Veiled,
+            Fossil,
             Delve,
             Incursion,
             Beastcraft,
@@ -58,6 +61,7 @@ fn extra_sources(game: Game, base: &BaseItemDef) -> &'static [AffixSource] {
             Scourge,
             Enchantment,
             Veiled,
+            Fossil,
             Delve,
             Incursion,
             Beastcraft,
@@ -108,6 +112,8 @@ pub(super) fn is_pool(source: AffixSource) -> bool {
             | AffixSource::AbyssJewel
             | AffixSource::ClusterJewel
             | AffixSource::Flask
+            | AffixSource::Tincture
+            | AffixSource::Graft
             | AffixSource::Charm
     )
 }

@@ -1,6 +1,6 @@
 import type { JSX, ReactNode } from "react";
 import type { BuildView } from "../backend/types";
-import { DiffVisibilityProvider } from "../shared/DiffVisibilityContext";
+import { DiffVisibilityProvider } from "../shared/diff-visibility/DiffVisibilityContext";
 import type { ItemCardSource } from "../tabs/items/card/computed/item-cards";
 import { ItemCardsProvider } from "../tabs/items/card/computed/ItemCardsProvider";
 import { ToastProvider } from "../shared/toasts/ToastProvider";
@@ -8,7 +8,18 @@ import type { Workbench } from "../state/use-workbench";
 
 interface WorkspaceProvidersProps {
   readonly build: BuildView | undefined;
-  readonly queries: Pick<Workbench, "buildRevision" | "compareItem" | "itemCard" | "rankItems">;
+  readonly queries: Pick<
+    Workbench,
+    | "buildRevision"
+    | "compareItem"
+    | "crucibleNodes"
+    | "crucibleModPreviews"
+    | "cruciblePreview"
+    | "edits"
+    | "itemAffixPreviews"
+    | "itemCard"
+    | "rankItems"
+  >;
   readonly children: ReactNode;
 }
 
@@ -25,9 +36,14 @@ function WorkspaceProviders({ build, children, queries }: WorkspaceProvidersProp
         <ItemCardsProvider
           cards={build?.item_cards ?? NO_CARDS}
           compareItem={queries.compareItem}
+          crucibleNodes={queries.crucibleNodes}
+          crucibleModPreviews={queries.crucibleModPreviews}
+          cruciblePreview={queries.cruciblePreview}
+          itemAffixPreviews={queries.itemAffixPreviews}
           itemCard={queries.itemCard}
           rankItems={queries.rankItems}
           revision={queries.buildRevision}
+          onToggleLine={queries.edits.handleToggleItemModLine}
         >
           {children}
         </ItemCardsProvider>

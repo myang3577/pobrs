@@ -2,6 +2,7 @@
 /* oxlint-disable react-perf/jsx-no-new-array-as-prop, react-perf/jsx-no-new-function-as-prop */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type {
   AppStatus,
@@ -11,13 +12,15 @@ import type {
   PartyEdit,
   PickRequest,
 } from "../../backend/types";
+import type { ComponentProps, JSX } from "react";
 import { GAMES, GAME_LABELS } from "../../shared/game-labels";
 import { BuildInputForm } from "./BuildInputForm";
 import type { BuildInputFormProps } from "./BuildInputForm";
+import type { BuildPlannerCommands } from "../../backend/types/build-files";
+import { BuildPlannerSection } from "./planner/BuildPlannerSection";
 import { DataDirForm } from "./DataDirForm";
 import { ExportSection } from "./ExportSection";
-import type { JSX } from "react";
-import { WarningList } from "./WarningList";
+import { WarningList } from "../../shared/WarningList";
 import { errorMessage } from "../../backend/ipc";
 import { useState } from "react";
 
@@ -38,6 +41,11 @@ interface ImportTabProps {
   readonly exported: ExportedBuild | undefined;
   readonly files: ImportFiles;
   readonly links: BuildInputFormProps["links"];
+  /** Commands of the build planner files of `PoE` 2. */
+  readonly buildPlanner: BuildPlannerCommands;
+  /** Where the build planner controls stay when the workspace unmounts the tab. */
+  readonly plannerDraft: ComponentProps<typeof BuildPlannerSection>["draftSlot"];
+  readonly onSetPlannerGeneratedItemText: (on: boolean) => Promise<boolean>;
   readonly onExport: () => Promise<boolean>;
   /** Edits the Party settings, such as "Export Support". */
   readonly onEditParty: (edit: PartyEdit) => Promise<boolean>;
@@ -109,6 +117,26 @@ function useImportFiles(files: ImportFiles, buildKey: string): ImportFileActions
   };
 }
 
+/** The banners of the errors that are not empty, then of the notice. */
+function banners(errors: readonly string[], notice: string): JSX.Element {
+  return (
+    <>
+      {errors
+        .filter((text) => text !== "")
+        .map((text) => (
+          <p key={text} role="alert" className="banner error">
+            {text}
+          </p>
+        ))}
+      {notice !== "" && (
+        <p role="status" className="banner info">
+          {notice}
+        </p>
+      )}
+    </>
+  );
+}
+
 /** Build import and game data loading. */
 function ImportTab({
   status,
@@ -119,6 +147,9 @@ function ImportTab({
   exported,
   files,
   links,
+  buildPlanner,
+  plannerDraft,
+  onSetPlannerGeneratedItemText,
   onExport,
   onEditParty,
   onImport,
@@ -138,21 +169,7 @@ function ImportTab({
 
   return (
     <section aria-label="Import/Export" className="tab-panel">
-      {error !== "" && (
-        <p role="alert" className="banner error">
-          {error}
-        </p>
-      )}
-      {pickError !== "" && (
-        <p role="alert" className="banner error">
-          {pickError}
-        </p>
-      )}
-      {notice !== "" && (
-        <p role="status" className="banner info">
-          {notice}
-        </p>
-      )}
+      {banners([error, pickError], notice)}
       <WarningList warnings={build?.warnings ?? []} />
       <h2>Import build</h2>
       <BuildInputForm
@@ -179,6 +196,16 @@ function ImportTab({
         }}
         onSaveXmlFile={handleSaveXmlFile}
       />
+      {build?.game === "poe2" && (
+        <BuildPlannerSection
+          key={buildGeneration}
+          build={build}
+          commands={buildPlanner}
+          draftSlot={plannerDraft}
+          draftScope={String(buildGeneration)}
+          onSetGeneratedItemText={onSetPlannerGeneratedItemText}
+        />
+      )}
       <h2>Game data</h2>
       {GAMES.map((game) => (
         <DataDirForm

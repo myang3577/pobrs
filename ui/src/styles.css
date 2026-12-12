@@ -1239,6 +1239,10 @@ td {
   gap: 0.5rem;
 }
 
+.planner-message p {
+  white-space: pre-line;
+}
+
 .copy-row {
   display: flex;
   align-items: center;
@@ -1868,6 +1872,22 @@ button.danger {
 .item-mod-disabled {
   color: var(--muted);
   text-decoration: line-through;
+}
+
+/* A line of the edited item: a click turns it off or on, as on the PoB tooltip. */
+.item-mod-toggle {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  text-decoration: inherit;
+  cursor: pointer;
+}
+
+.item-mod-toggle:hover {
+  background: rgb(255 255 255 / 15%);
 }
 
 .item-mod-note {

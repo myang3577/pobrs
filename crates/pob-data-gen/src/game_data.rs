@@ -26,7 +26,7 @@ use pob_core::Game;
 use pob_core::mod_scalability::ModScalability;
 use serde::{Deserialize, Serialize};
 
-pub use affixes::{AffixSource, AffixType, ItemAffixDef};
+pub use affixes::{AffixSource, AffixType, CrucibleCatalog, CrucibleMod, ItemAffixDef};
 pub use boss_skills::{BossSkillDamage, BossSkillDef, BossSkillVersion};
 pub use cluster_jewels::{ClusterJewelDef, ClusterJewelSkillDef};
 pub use config_options::{
@@ -35,7 +35,9 @@ pub use config_options::{
     ConfigVisibilityRule, RequiredChoice, ResolvedConfig, config_mods, config_with_defaults,
 };
 use items::BaseNames;
-pub use items::{ArmourStats, BaseItemDef, FlaskStats, TinctureStats, WeaponStats};
+pub use items::{
+    ArmourStats, BaseItemDef, FlaskStats, PlannerModOrder, TinctureStats, WeaponStats,
+};
 pub use minions::{CompanionDef, MinionDef, MonsterCategory, MonsterDef};
 pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
 pub use skills::{
@@ -72,9 +74,17 @@ struct RawGameDataBundle {
     #[serde(default)]
     foulborn: Vec<FoulbornModDef>,
     item_affixes: Vec<ItemAffixDef>,
+    /// Only `PoE` 1 has Crucible modifiers.
+    #[serde(default)]
+    crucible: Option<CrucibleCatalog>,
+    /// Only `PoE` 1 has rare-like uniques.
+    #[serde(default)]
+    unique_valid_bases: Option<BTreeMap<String, Vec<Vec<String>>>>,
     config_options: Vec<ConfigSection>,
     boss_skills: BTreeMap<String, BossSkillDef>,
     mod_scalability: ModScalability,
+    #[serde(default)]
+    planner_mod_order: PlannerModOrder,
     /// Only `PoE` 1 has cluster jewels.
     #[serde(default)]
     cluster_jewels: Vec<ClusterJewelDef>,
@@ -115,12 +125,20 @@ pub struct GameDataBundle {
     pub foulborn: Vec<FoulbornModDef>,
     /// Rollable and craftable item affixes.
     pub item_affixes: Vec<ItemAffixDef>,
+    /// Crucible modifiers and unique item eligibility tags from `PoE` 1.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub crucible: Option<CrucibleCatalog>,
+    /// Spawn tags of the bases whose modifiers a rare-like unique item can have, by lowercase
+    /// title (`validBases` of upstream `data.rareLikeUniques`). Only `PoE` 1 has them.
+    pub unique_valid_bases: BTreeMap<String, Vec<Vec<String>>>,
     /// Configuration sections and controls, in upstream order.
     pub config_options: Vec<ConfigSection>,
     /// Boss skills by the value of the `presetBossSkills` option.
     pub boss_skills: BTreeMap<String, BossSkillDef>,
     /// Roll and magnitude rules of modifier lines.
     pub mod_scalability: ModScalability,
+    /// Order of the explicit modifier lines of advanced copies of `PoE` 2 unique items.
+    pub planner_mod_order: PlannerModOrder,
     /// Cluster jewel definitions. Only `PoE` 1 has them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub cluster_jewels: Vec<ClusterJewelDef>,
@@ -260,6 +278,12 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
         if raw.legion.nodes.is_empty() {
             return Err("no Legion passives".to_owned());
         }
+        if raw.game == Game::Poe1 && raw.crucible.is_none() {
+            return Err("PoE 1 data has no crucible".to_owned());
+        }
+        if raw.game == Game::Poe1 && raw.unique_valid_bases.is_none() {
+            return Err("PoE 1 data has no unique_valid_bases".to_owned());
+        }
         check_references(&raw.gems, &skill_index)?;
         let gem_name_index = index_first_names(&raw.gems);
         Ok(Self {
@@ -275,9 +299,12 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             rares: raw.rares,
             foulborn: raw.foulborn,
             item_affixes: raw.item_affixes,
+            crucible: raw.crucible,
+            unique_valid_bases: raw.unique_valid_bases.unwrap_or_default(),
             config_options: raw.config_options,
             boss_skills: raw.boss_skills,
             mod_scalability: raw.mod_scalability,
+            planner_mod_order: raw.planner_mod_order,
             cluster_jewels: raw.cluster_jewels,
             tattoos: raw.tattoos,
             legion: raw.legion.with_abyss_notable_names(),

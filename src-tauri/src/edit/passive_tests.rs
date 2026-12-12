@@ -216,12 +216,12 @@ fn rank_anoints_ranks_unallocated_notables_and_caches_results() -> TestResult {
     let cached = |stat, query| -> Result<Option<AnointRankResult>, String> {
         state
             .lock()?
-            .cached_anoint_ranking(stat, query)
+            .cached_anoint_ranking(stat, 0, query)
             .map_err(|err| err.to_string())
     };
     assert_eq!(cached(PowerStat::Life, None)?, None);
 
-    let life = state.rank_anoints(PowerStat::Life, None)?;
+    let life = state.rank_anoints(PowerStat::Life, 0, None)?;
     assert_eq!(life.stat, PowerStat::Life);
     assert_eq!(life.entries.len(), 1);
     assert_eq!(life.entries[0].node_id, 2);
@@ -229,15 +229,15 @@ fn rank_anoints_ranks_unallocated_notables_and_caches_results() -> TestResult {
     assert!(life.entries[0].delta > 0.0);
     assert_eq!(cached(PowerStat::Life, None)?, Some(life));
 
-    let filtered = state.rank_anoints(PowerStat::Life, Some("brute"))?;
+    let filtered = state.rank_anoints(PowerStat::Life, 0, Some("brute"))?;
     assert_eq!(filtered.entries.len(), 1);
-    let empty = state.rank_anoints(PowerStat::Life, Some("missing"))?;
+    let empty = state.rank_anoints(PowerStat::Life, 0, Some("missing"))?;
     assert_eq!(empty.entries, [] as [pob_app::AnointRankEntry; 0]);
 
     state.toggle_passive_node(2, 0)?;
     assert_eq!(cached(PowerStat::Life, None)?, None);
     assert_eq!(
-        state.rank_anoints(PowerStat::Life, None)?.entries,
+        state.rank_anoints(PowerStat::Life, 0, None)?.entries,
         [] as [pob_app::AnointRankEntry; 0]
     );
     Ok(())

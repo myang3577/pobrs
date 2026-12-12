@@ -10,14 +10,14 @@ import type {
   TreeGraphView,
 } from "../backend/types";
 import { useEffect, useMemo, useState } from "react";
-import type { BuildEdits } from "./use-build-edits";
+import type { BuildEdits } from "./edits/use-build-edits";
 import type { TabDrafts } from "./use-tab-drafts";
 import type { WorkbenchActions } from "./workbench-actions";
 import { createMutationQueue } from "./mutation-queue";
 import { errorMessage } from "../backend/ipc";
 import { useActions } from "./workbench-actions";
 import { useBanners } from "./use-banners";
-import { useBuildEdits } from "./use-build-edits";
+import { useBuildEdits } from "./edits/use-build-edits";
 import { useSnapshot } from "./use-snapshot";
 import { useTabDrafts } from "./use-tab-drafts";
 

@@ -9,7 +9,7 @@
 import type { BuildView, Game, GemOption, IpcClient } from "../backend/types";
 import type { GemRanker, RankGems } from "./skills/ranking/format-rank";
 import { AddSkillGroupForm } from "./skills/AddSkillGroupForm";
-import type { BuildEdits } from "../state/use-build-edits";
+import type { BuildEdits } from "../state/edits/use-build-edits";
 import { GemOptionsSection } from "./skills/options/GemOptionsSection";
 import type { JSX } from "react";
 import { NEW_TAB_GEM_OPTIONS } from "./skills/options/gem-option-choices";

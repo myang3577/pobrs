@@ -93,7 +93,12 @@ function PoolItemEditor({
   }
 
   return (
-    <CardLayout raw={draft} base={item.craft_state} itemId={savedItemId(item.id, unchanged)}>
+    <CardLayout
+      raw={draft}
+      base={item.craft_state}
+      itemId={savedItemId(item.id, unchanged)}
+      toggleable
+    >
       <div className="item-editor">
         {controlHandlers !== undefined && (
           <ItemControls

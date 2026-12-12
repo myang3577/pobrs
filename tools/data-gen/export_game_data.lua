@@ -264,6 +264,7 @@ local function encode_gem(id, gem, skill)
 	return obj({
 		{ "id", str(id) },
 		{ "name", str(gem.name) },
+		{ "game_id", str(gem.gameId) },
 		{ "granted_effect_id", str(gem.grantedEffectId) },
 		{ "secondary_granted_effect_id", opt(gem.secondaryGrantedEffectId, str) },
 		{ "additional_granted_effect_ids", array(additional_granted_effect_ids(gem), str) },
@@ -671,10 +672,15 @@ local affixes_json, clusters_json, affix_count, cluster_count, scalability_json 
 	)
 file:write(',\n"item_affixes":', affixes_json)
 file:write(',\n"mod_scalability":', scalability_json)
+if game == "poe2" then
+	file:write(',\n"planner_mod_order":', dofile(script_dir .. "/export_planner_mod_order.lua")(src, codec))
+end
 if clusters_json then
 	file:write(',\n"cluster_jewels":', clusters_json)
 end
 if game == "poe1" then
+	file:write(',\n"crucible":', dofile(script_dir .. "/export_crucible.lua")(src, codec, array))
+	file:write(',\n"unique_valid_bases":', dofile(script_dir .. "/export_unique_bases.lua")(src, codec, array, bases))
 	file:write(',\n"tattoos":', dofile(script_dir .. "/export_tattoos.lua")(src, codec, array))
 end
 -- Both games have Legion passives. Only PoE 1 has the lookup tables and their node index.
