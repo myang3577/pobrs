@@ -74,7 +74,8 @@ The check uses these inputs:
 
 It fails in these conditions:
 
-- `pob-parity verify` fails: a build, a base build, a matrix case, or a variation does not match.
+- `pob-parity verify` fails: a build, a base build, a matrix case, a variation, or a build planner
+  file does not match.
 - The ledger has an entry that it did not have when the branch left the local `origin/main`. A
   branch that changes a commit in `docs/upstream-pins.toml` can add entries. The check lists them by
   cause.
@@ -316,6 +317,27 @@ the engine does not emit.
 | poe2 | `items`    |   648 |   430 |  200 |           18 |
 | poe2 | `skills`   |   620 |   456 |  147 |           17 |
 | poe2 | All        | 1,536 | 1,091 |  406 |           39 |
+
+## Build Planner Files
+
+The check also compares the in-game build planner files (`.build`, `Modules/BuildExportPoE2.lua`)
+of the PoE 2 corpus builds and of edited copies of them with the files of upstream. It imports each
+build as the app does, and writes the files of the Import/Export tab after a load:
+
+- `selected.build`: the first tree, skill set, and item set, with the texts of the tab.
+- `active.build`: the active sets, with a name, an author, and a two-line description.
+- `loadouts/`: the files of "Export All Loadouts".
+
+Upstream lists passives and item slots in hash order, so the check sorts them. A file must also have
+the same lines as the file of upstream. There is no ledger: every file must match.
+
+`pobrs-parity/build-export/poe2/edited/` has the edited copies (`<build>.<edit>.xml`), and
+`upstream/<case>/` the files of upstream, or `error.txt` when upstream fails on the build. Each
+PoE 2 corpus build and each copy must have a folder. Capture them again after a change:
+
+```bash
+tools/parity/capture_build_export.sh <PathOfBuilding-PoE2> <pobrs-parity>
+```
 
 ## Minion Stats
 
