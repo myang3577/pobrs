@@ -83,14 +83,18 @@ pub(super) fn apply_buffs(
     commit_buffs(env, collector);
 }
 
-/// Visits the active skills of the enabled groups, each with the environment of its weapon set.
+/// Visits the active skills of the main group and the enabled groups, each with its weapon set.
 pub(super) fn visit_skills(
     env: &Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
     visit: &mut dyn FnMut(&Env, &SkillGroup, &MainSkill<'_>),
 ) {
-    for group in skill::enabled_groups(doc) {
+    let selected = skill::main_group_index(doc);
+    for (index, (group, _)) in skill::groups_with_activity(doc).enumerate() {
+        if !group.enabled && selected != Some(index) {
+            continue;
+        }
         let env = env.of_group(doc, group);
         for main in skill::group_active_skills(group, data) {
             visit(env, group, &main);

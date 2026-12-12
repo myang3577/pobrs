@@ -100,7 +100,8 @@ pub(super) fn compute_full_dps(
         cull: 1.0,
         ..FullDpsTotals::default()
     };
-    let main = skill::main_group_index(doc).and_then(|group_index| {
+    let main_group = skill::main_group_index(doc);
+    let main = main_group.and_then(|group_index| {
         let group = skill::active_skill_set(doc)?.groups.get(group_index)?;
         let count = skill::group_active_skills(group, other_set.game.data).count();
         let selected = usize::try_from(group.main_active_skill).map_or(0, |n| n.saturating_sub(1));
@@ -119,8 +120,9 @@ pub(super) fn compute_full_dps(
         other_set,
     };
     for (index, (group, in_use)) in skill::groups_with_activity(doc).enumerate() {
-        if group.enabled && group.include_in_full_dps {
-            evaluation.add_group(&mut totals, (index, in_use), group);
+        let is_main = main_group == Some(index);
+        if group.include_in_full_dps && (group.enabled || is_main) {
+            evaluation.add_group(&mut totals, (index, in_use || is_main), group);
         }
     }
     totals.finish(env, out);
