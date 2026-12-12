@@ -25,6 +25,7 @@ import {
 } from "../validate/primitives";
 import { parseBuildImportSummary, parseBuildView } from "../validate/build-view";
 import type { Invoke } from "../ipc-commands";
+import { createBuildPlannerCommands } from "./planner-commands";
 import { invokeDialog } from "../ipc-commands";
 import { parseBuildDiff } from "../validate/compare";
 
@@ -104,6 +105,7 @@ function createBuildFileCommands(invoke: Invoke): BuildFileCommands {
   }
   return {
     ...createSharedItemCommands(invoke),
+    ...createBuildPlannerCommands(invoke),
     closeApp: async () => {
       await invoke("close_app");
     },

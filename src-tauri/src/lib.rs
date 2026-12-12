@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use persist::settings::{DesktopStatus, SettingsStore};
-use persist::{build_files, bundled_data, close_guard, saved_builds, shared_items};
+use persist::{build_files, build_planner, bundled_data, close_guard, saved_builds, shared_items};
 use pob_app::{AppError, AppState, SavedBuildsStore, SharedItemsStore, UnifiedCalcOutput};
 use pob_core::Game;
 use tauri::{Manager, State};

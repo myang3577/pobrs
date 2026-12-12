@@ -5,6 +5,7 @@
 
 import type { BuildImportSummary, Game, IpcClient } from "../backend/types";
 import type { Banners } from "./use-banners";
+import type { BuildPlannerCommands } from "../backend/types/build-files";
 import { GAME_LABELS } from "../shared/game-labels";
 import type { SavedBuilds } from "./saved-builds/use-saved-builds";
 import { useMemo } from "react";
@@ -12,6 +13,7 @@ import { useSavedBuilds } from "./saved-builds/use-saved-builds";
 
 type WorkbenchQueries = Pick<
   IpcClient,
+  | keyof BuildPlannerCommands
   | "availableItemAffixes"
   | "closeApp"
   | "deleteSharedItem"
@@ -81,6 +83,8 @@ function importOutcome(summary: BuildImportSummary): {
 function createQueries(client: IpcClient): WorkbenchQueries {
   return {
     availableItemAffixes: async (...args) => client.availableItemAffixes(...args),
+    buildPlannerDisplayPath: async (...args) => client.buildPlannerDisplayPath(...args),
+    buildPlannerFilePath: async (...args) => client.buildPlannerFilePath(...args),
     closeApp: async () => client.closeApp(),
     clusterJewelAffixes: async (...args) => client.clusterJewelAffixes(...args),
     clusterJewelCatalog: async () => client.clusterJewelCatalog(),
@@ -90,6 +94,8 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     deleteSharedItem: async (...args) => client.deleteSharedItem(...args),
     downloadBuildLink: async (...args) => client.downloadBuildLink(...args),
     exportActiveTreeUrl: async () => client.exportActiveTreeUrl(),
+    exportBuildPlannerFile: async (...args) => client.exportBuildPlannerFile(...args),
+    exportBuildPlannerLoadouts: async (...args) => client.exportBuildPlannerLoadouts(...args),
     findBuildLink: async (...args) => client.findBuildLink(...args),
     findTimelessSeeds: async (...args) => client.findTimelessSeeds(...args),
     getGemTooltip: async (...args) => client.getGemTooltip(...args),
@@ -104,6 +110,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     listRunes: async (...args) => client.listRunes(...args),
     listSharedItems: async () => client.listSharedItems(),
     listUniques: async (...args) => client.listUniques(...args),
+    openBuildPlannerFolder: async (...args) => client.openBuildPlannerFolder(...args),
     pickPath: async (...args) => client.pickPath(...args),
     previewMasteryEffect: async (...args) => client.previewMasteryEffect(...args),
     rankAnoints: async (...args) => client.rankAnoints(...args),

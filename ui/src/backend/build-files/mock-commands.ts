@@ -17,6 +17,7 @@ import { moveSaved, newPath, saveBuild, savedBuild, savedList } from "./mock-sto
 import { GAME_LABELS } from "../../shared/game-labels";
 import type { MockHistory } from "./mock-history";
 import type { SharedItemMockContext } from "./mock-shared";
+import { createBuildPlannerMocks } from "./mock-planner";
 import { createMockLinkCommands } from "./mock-links";
 import { createSharedItemMocks } from "./mock-shared";
 import { diffBuilds } from "../mock-build/sets";
@@ -79,6 +80,7 @@ function createBuildFileMockCommands(context: BuildFileMockContext): BuildFileCo
   return {
     ...createMockLinkCommands(),
     ...createSharedItemMocks(context),
+    ...createBuildPlannerMocks(context.requireBuild),
     closeApp: async () => {
       // A browser tab has no app to quit.
     },

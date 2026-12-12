@@ -1,0 +1,71 @@
+// Mock build planner commands. They keep the written paths in memory.
+
+// Indexes, zero, one, and geometry or format values read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/require-await */
+
+import type {
+  BuildPlannerCommands,
+  BuildPlannerFile,
+  BuildPlannerWrite,
+} from "../types/build-files";
+
+/** Directory of the game in the mock home directory. */
+const MOCK_DIR = "/home/exile/Documents/My Games/Path of Exile 2/BuildPlanner/";
+const SHORT_DIR = ".../Path of Exile 2/BuildPlanner/";
+
+function directory(path: string): string {
+  return path.slice(0, path.lastIndexOf("/") + 1);
+}
+
+function displayPath(path: string): string {
+  if (path.startsWith(MOCK_DIR)) {
+    return `${SHORT_DIR}${path.slice(MOCK_DIR.length)}`;
+  }
+  const parts = path.replace(/\/+$/u, "").split("/");
+  return `.../${parts.at(-1) ?? ""}`;
+}
+
+function shown(path: string): BuildPlannerFile {
+  return { display_path: displayPath(path), path };
+}
+
+/** The mock of the commands. `requireBuild` throws when no build is active. */
+function createBuildPlannerMocks(requireBuild: () => unknown): BuildPlannerCommands {
+  const written = new Set<string>();
+  function write(paths: readonly string[], overwrite: boolean): BuildPlannerWrite {
+    const existing = paths.filter((path) => written.has(path));
+    if (!overwrite && existing.length > 0) {
+      return { files: existing.map((path) => shown(path)), kind: "existing" };
+    }
+    for (const path of paths) {
+      written.add(path);
+    }
+    return { errors: [], files: paths.map((path) => shown(path)), kind: "written" };
+  }
+  return {
+    buildPlannerDisplayPath: async (path) => displayPath(path),
+    buildPlannerFilePath: async (name, _treeSpec, current) => {
+      let dir = MOCK_DIR;
+      if (current !== undefined) {
+        dir = directory(current);
+      }
+      return `${dir}${name} [0.5].build`;
+    },
+    exportBuildPlannerFile: async ({ path, overwrite }) => {
+      requireBuild();
+      return write([path], overwrite);
+    },
+    exportBuildPlannerLoadouts: async (path, _text, overwrite) => {
+      requireBuild();
+      return write([path.replace(/ \[\d+\.\d+\]\.build$/u, " - Default [0.5].build")], overwrite);
+    },
+    openBuildPlannerFolder: async () => {
+      requireBuild();
+    },
+  };
+}
+
+export { createBuildPlannerMocks };
