@@ -94,6 +94,9 @@ pub struct SidebarRow {
     /// Line under a Full DPS skill row: the part of the skill, or the minion and its skill
     /// (`skillPart`). `None` for other rows.
     pub skill_part: Option<String>,
+    /// The skill that has the best effect of a Full DPS row, on a line after the `skill_part`
+    /// line (`skillData.source`, shown as "from X"). `None` for other rows.
+    pub source: Option<String>,
     /// Whether the value is bad, such as a negative resistance or a cost that is too high.
     pub negative: bool,
     /// Output name of the breakdown of the value.
@@ -280,6 +283,7 @@ impl<'a> ActorSidebar<'a> {
             text: format.format(stat.scale.apply(value), self.strip_zeros),
             note: self.note(stat, value),
             skill_part: None,
+            source: None,
             negative: self.is_negative(stat, value),
             breakdown: self.breakdown(stat.breakdown.as_deref().unwrap_or(&name)),
             scale: stat.scale.factor(),
@@ -330,6 +334,7 @@ impl<'a> ActorSidebar<'a> {
             text: format!("{}%", group_thousands(&value.to_string())),
             note: Some(note.val.clone()),
             skill_part: None,
+            source: None,
             negative: false,
             scale: 1.0,
             lower_is_better: false,
@@ -352,8 +357,9 @@ impl<'a> ActorSidebar<'a> {
                 label: skill_label(part),
                 color: Some("CUSTOM".to_owned()),
                 text: format.format(part.dps, self.strip_zeros),
-                note: part.source.as_ref().map(|source| format!("from {source}")),
+                note: None,
                 skill_part: part.skill_part.clone(),
+                source: part.source.clone(),
                 negative: false,
                 breakdown: self.breakdown("FullDPS"),
                 scale: 1.0,

@@ -22,6 +22,7 @@ function parseRow(value: unknown, command: string): SidebarRow {
     note: expectNullableString(obj, "note", command),
     scale: expectNumber(obj, "scale", command),
     skill_part: expectNullableString(obj, "skill_part", command),
+    source: expectNullableString(obj, "source", command),
     text: expectString(obj, "text", command),
   };
 }
