@@ -391,3 +391,64 @@ Attacks per Second: 1.00
     assert_eq!(num(&clamped, "AverageHit")?, num(&four, "AverageHit")?);
     Ok(())
 }
+
+/// Game data with the spell `Bolt`, and the supports `Aid1` to `Aid6`. `Aid1` is a lineage
+/// support.
+fn limit_data() -> Value {
+    let mut skills = vec![fire_spell("Bolt", 10.0, 10.0)];
+    let mut gems = vec![gem("Bolt", &[], &["spell"])];
+    for index in 1..=6 {
+        let id = format!("Aid{index}");
+        skills.push(support(&id, &[]));
+        let mut def = gem(&id, &[], &["support"]);
+        def["is_support"] = json!(true);
+        def["is_lineage"] = json!(index == 1);
+        gems.push(def);
+    }
+    json!({ "skills": skills, "gems": gems, "bases": [] })
+}
+
+/// A group with the label `label`, the spell, and the supports `Aid1` to `Aid<supports>`.
+fn labelled_group(label: &str, supports: usize) -> String {
+    let aids: Vec<String> = (1..=supports).map(|index| format!("Aid{index}")).collect();
+    let gems: Vec<(&str, &str)> = std::iter::once("Bolt")
+        .chain(aids.iter().map(String::as_str))
+        .map(|id| (id, ""))
+        .collect();
+    group(&gems).replacen("<Skill ", &format!(r#"<Skill label="{label}" "#), 1)
+}
+
+#[test]
+fn groups_and_gems_over_their_limits_warn() -> Result<(), String> {
+    let data = limit_data();
+    let warnings = |groups: &str| -> Result<pob_core::CalcWarnings, String> {
+        Ok(eval_build_with_data(&data, "", groups, "")?.calc_warnings)
+    };
+    // Five supports fit in a group (`CalcSetup.lua:2615`).
+    let five = warnings(&labelled_group("A", 5))?;
+    assert_eq!(five, pob_core::CalcWarnings::default());
+    let six = warnings(&labelled_group("A", 6))?;
+    assert_eq!(six.socket_limit, ["A"]);
+
+    // One copy of a lineage support (`CalcPerform.lua:3778-3783`).
+    let two = [labelled_group("A", 1), labelled_group("B", 1)].concat();
+    let lineage = warnings(&two)?.lineage_limit;
+    assert_eq!(lineage.len(), 1);
+    assert_eq!(
+        (lineage[0].gem.as_str(), lineage[0].max, &lineage[0].groups),
+        ("Aid1", 1, &vec!["A".to_owned(), "B".to_owned()])
+    );
+
+    // Nine skill slots (`CalcSetup.lua:1033`).
+    let groups = |count: usize| {
+        (0..count)
+            .map(|_| labelled_group("G", 0))
+            .collect::<String>()
+    };
+    assert_eq!(warnings(&groups(9))?.gem_groups, None);
+    let ten = warnings(&groups(10))?
+        .gem_groups
+        .ok_or("no gem group warning")?;
+    assert_eq!((ten.max, ten.used), (9, 10));
+    Ok(())
+}

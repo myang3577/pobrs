@@ -43,6 +43,7 @@ fn tree_node(
         reminder_text: Vec::new(),
         flavour_text: Vec::new(),
         unlock_nodes: Vec::new(),
+        free_allocate: false,
     }
 }
 
@@ -342,6 +343,7 @@ fn spirit_reservation_handles_gates_multipliers_extra_percent_levels_and_global2
         req_int: 0,
         natural_max_level: 20,
         is_support: false,
+        is_lineage: false,
         listing: pob_data_gen::game_data::GemListing::Listed,
     };
     let xml = build_xml(

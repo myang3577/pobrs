@@ -1,10 +1,10 @@
 //! Effects of the modifiers of the player on minions, and of those of minions on the player.
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::fixtures::{SUMMON_GROUP, World, ZERO_ENEMY_MITIGATION, group};
 use crate::calc::fixtures::{START_NODE, assert_close, rusted_sword};
-use crate::{Gear, Node, Spec, TestResult, item};
+use crate::{Gear, Node, Spec, TestResult, base_json, item};
 
 #[test]
 fn increases_of_minion_damage_can_apply_to_the_player() -> TestResult {
@@ -192,5 +192,61 @@ fn hallowing_flame_adds_damage_to_the_hits_of_minions() -> TestResult {
     };
     // Physical hits gain 25% of their damage as fire damage.
     assert_close(dps(&[2])?, dps(&[])? * 1.25);
+    Ok(())
+}
+
+#[test]
+fn a_minion_has_the_life_flask_stats_of_the_player() -> TestResult {
+    // Upstream reads `env.itemModDB` for every actor (`CalcOffence.lua:569-570`): a Raised Zombie
+    // of a player with a life flask of 3600 recovery and 45 charges has the same values.
+    let mut world = World::new()?;
+    let mut flask = base_json("Life Flask", "Flask", &Value::Null, &Value::Null);
+    flask["flask"] = json!({"life": 1000, "mana": 0, "duration": 5, "charges_used": 20,
+                            "charges_max": 40, "buff": []});
+    world.base(flask);
+    let gear = [Gear {
+        slot: "Flask 1",
+        text: item("Life Flask", &["Quality: 0"]),
+    }];
+    let spec = Spec {
+        gear: &gear,
+        groups: SUMMON_GROUP,
+        config: &ZERO_ENEMY_MITIGATION,
+        ..Spec::default()
+    };
+    let out = world.run_edited(&spec, &[START_NODE], |_| {})?;
+    for (stat, value) in [("LifeFlaskRecovery", 1000.0), ("LifeFlaskCharges", 40.0)] {
+        assert_eq!(out.stat(stat), value, "{stat}");
+        assert_eq!(out.stat(&format!("Minion.{stat}")), value, "{stat}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_minion_attack_reads_the_keystones_of_the_player() -> TestResult {
+    // Upstream has one `env.keystonesAdded` for every actor (`CalcOffence.lua:2029`): the attack
+    // of a Chaos Golem of a player with Precise Technique has `PreciseTechnique`.
+    let world = World::new()?;
+    let nodes = [
+        START_NODE,
+        Node(
+            2,
+            "Precise Technique",
+            "keystone",
+            &["40% more Attack Damage if Accuracy Rating is higher than Maximum Life"],
+        ),
+    ];
+    let flag = |allocated: &[u32]| -> Result<Option<bool>, Box<dyn std::error::Error>> {
+        let spec = Spec {
+            nodes: allocated,
+            groups: SUMMON_GROUP,
+            config: &ZERO_ENEMY_MITIGATION,
+            ..Spec::default()
+        };
+        let out = world.run_edited(&spec, &nodes, |_| {})?;
+        Ok(out.flags.get("Minion.PreciseTechnique").copied())
+    };
+    assert_eq!(flag(&[])?, None);
+    assert_eq!(flag(&[2])?, Some(true));
     Ok(())
 }

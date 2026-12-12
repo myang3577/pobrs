@@ -107,8 +107,8 @@ fn quest_multiline_rune_bonded_and_blood_magic() -> Result<(), String> {
         "mastery_effects": {},
         "game": "poe2", "tree_version": "0_5", "upstream_commit": "t", "groups": [],
         "nodes": [
-            {"mastery_effect_ids": [], "unlock_nodes": [], "id": 1, "name": "Start", "kind": "normal", "stats": [], "in_edges": [], "out_edges": [], "grant_passive_points": 0},
-            {"mastery_effect_ids": [], "unlock_nodes": [], "id": 2, "name": "Blood Magic", "kind": "keystone", "stats": ["Removes all Mana", "Skill Mana Costs Converted to Life Costs"], "in_edges": [], "out_edges": [], "grant_passive_points": 0}
+            {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 1, "name": "Start", "kind": "normal", "stats": [], "in_edges": [], "out_edges": [], "grant_passive_points": 0},
+            {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 2, "name": "Blood Magic", "kind": "keystone", "stats": ["Removes all Mana", "Skill Mana Costs Converted to Life Costs"], "in_edges": [], "out_edges": [], "grant_passive_points": 0}
         ],
         "classes": [{"id": 1, "name": "Warrior", "start_node": 1, "ascendancies": [], "base_str": 15, "base_dex": 7, "base_int": 7}]
     });

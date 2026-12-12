@@ -181,6 +181,8 @@ pub struct TreeNode {
     /// Nodes that must all be allocated before a path can reach this `PoE 2` node (upstream
     /// `unlockConstraint.nodes`). Empty for a node without the constraint.
     pub unlock_nodes: Vec<u32>,
+    /// `PoE 2` ascendancy node that costs no point (upstream `isFreeAllocate`).
+    pub free_allocate: bool,
 }
 
 /// What a switchable node becomes for one class or ascendancy.

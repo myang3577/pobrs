@@ -28,6 +28,7 @@ pub(super) use self::dot::DOT_DPS_CAP;
 use self::hit::breakdown::{SkillStage, capture_skill};
 use self::hit::hands::{self, Passes};
 use self::hit::hit_pass::SERVER_TICK_RATE;
+pub(super) use self::hit::pvp::scaled_damage as pvp_scaled_damage;
 use self::hit::weapon_stats;
 use self::skill::minions::Minion;
 use self::skill::player::Player;
@@ -178,6 +179,7 @@ fn calculate_enabled_skill(
     }
     let mut db = offence_db(skill, &base_db, player.db);
     db.state.actors.insert("enemy".to_owned(), &env.enemy_db);
+    share_flask_stats(env, &mut db);
     let mut cfg = skill.config();
     cfg.distance = skill.skill_distance(env);
     let mut mods = usage.extra_mods.to_vec();
@@ -212,13 +214,15 @@ fn calculate_enabled_skill(
     let off_hand = skill.off_hand_pass(env);
     let off_base_db = off_hand.as_ref().map(|s| {
         let mut off_db = s.mod_db_with_parent(env, player.db);
+        share_flask_stats(env, &mut off_db);
         off_db.add_list(&mods);
         off_db
     });
     let off_hand = off_hand.as_ref().zip(off_base_db.as_ref());
-    let passes = hands::run(env, (skill, &mut db, &cfg), off_hand, out, &mut capture);
+    let mut passes = hands::run(env, (skill, &mut db, &cfg), off_hand, out, &mut capture);
     let primary = (skill, &db, &cfg);
     let total_dps = finish_hits(env, primary, &passes, out);
+    hit::pvp::apply(env, primary, &mut passes, out);
     weapon_stats::record(skill, &passes, out);
     if let Some(queries) = queries {
         let off_hand = passes.hands.as_ref().map(|(_, off)| off);
@@ -229,6 +233,16 @@ fn calculate_enabled_skill(
     skill_misc::self_hit::calculate(skill, &db, out);
     weapon_stats::keep_for_weapons(skill, both_weapons, out);
     (total_dps, summary, mirage)
+}
+
+/// Gives the skill the life flask stats, which its modifiers can read, before its hits
+/// (`CalcOffence.lua:569-570`).
+fn share_flask_stats(env: &Env<'_>, db: &mut ModDB<'_>) {
+    for key in ["LifeFlaskRecovery", "LifeFlaskCharges"] {
+        if let Some(&value) = env.db.state.multipliers.get(key) {
+            db.state.set_stat(key, value);
+        }
+    }
 }
 
 /// Modifiers of a skill that something triggers. `None` for a skill that cannot be used.
@@ -254,6 +268,7 @@ fn trigger_mods<'e>(
     let Some(trigger) = trigger else {
         return Some(Vec::new());
     };
+    out.trigger_name = trigger.name;
     cfg.conditions.insert("SkillIsTriggered".to_owned(), true);
     (!trigger.disabled).then_some(trigger.mods)
 }
@@ -362,6 +377,9 @@ fn finish_skill_ailments(
         both_weapons,
     };
     out.skill = calculated.state(out);
+    if let Some(mirage) = mirage {
+        out.skill.set_flag(mirage.flag, true);
+    }
     summary
 }
 
@@ -374,7 +392,7 @@ fn run_ailments(
     mut breakdown: Option<&mut StatBreakdown>,
 ) -> HandAilments {
     let table = ailments::conversion(main);
-    let hits = (timing::hit_rate(out), &table);
+    let hits = (timing::hit_rate(out), out.stat("CritChance"), &table);
     let Some((mut main_out, mut off)) = passes.hands else {
         return ailments::run_hand(env, main, hits, out, breakdown);
     };
@@ -411,7 +429,11 @@ fn run_ailments(
     )
 }
 
-pub(super) fn breakdown(env: &Env<'_>, out: &mut Poe1CalcOutput, breakdown: &mut StatBreakdown) {
+pub(super) fn breakdown(
+    env: &mut Env<'_>,
+    out: &mut Poe1CalcOutput,
+    breakdown: &mut StatBreakdown,
+) {
     out.set("CombinedDPS", 0.0);
     if breakdown.stat_key == "FullDPS" {
         skill_misc::full_dps::calculate(env, out);
@@ -476,7 +498,7 @@ pub(super) fn main_skill_fortify_duration(env: &Env<'_>) -> (f64, Option<f64>) {
 
 /// Sets `Speed`, `Accuracy`, `HitChance`, `CritChance`, `CritMultiplier`, `AverageHit`,
 /// `AverageDamage`, `TotalDPS`, ailments, `CombinedDPS`, and `FullDPS` for the main skill.
-pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput, queries: &mut ModQueries<'_>) {
+pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput, queries: &mut ModQueries<'_>) {
     // Upstream initialises these to zero, so a missing or disabled main skill keeps them.
     out.set("CombinedDPS", 0.0);
     out.set("FullDotDPS", 0.0);

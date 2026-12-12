@@ -42,7 +42,14 @@ const LINKED: &str = "<Skill enabled=\"true\" slot=\"\"><Gem nameSpec=\"Determin
     <Gem nameSpec=\"TestAuraSupport\" skillId=\"TestAuraSupport\" level=\"1\" quality=\"0\" \
     enabled=\"true\" count=\"1\"/></Skill>";
 
-const DISABLED: &str = "<Skill enabled=\"false\" slot=\"\"><Gem nameSpec=\"Determination\" \
+/// A disabled aura group after an empty main group. Upstream creates the skills of the main group
+/// also when it is disabled (`CalcSetup.lua:1826`).
+const DISABLED: &str = "<Skill enabled=\"true\" slot=\"\"/>\
+    <Skill enabled=\"false\" slot=\"\"><Gem nameSpec=\"Determination\" \
+    skillId=\"Determination\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>";
+
+/// The disabled aura group as the main group.
+const DISABLED_MAIN: &str = "<Skill enabled=\"false\" slot=\"\"><Gem nameSpec=\"Determination\" \
     skillId=\"Determination\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>";
 
 fn aura_spec(groups: &'static str, nodes: &'static [u32]) -> Spec<'static> {
@@ -106,6 +113,16 @@ fn disabled_group_has_no_effect() -> TestResult {
     let out = run(&aura_spec(DISABLED, &[]), &[START_NODE])?;
     assert_eq!(out.stat("Armour"), 0.0);
     assert_eq!(out.stat("ManaUnreserved"), 47.0);
+    Ok(())
+}
+
+#[test]
+fn disabled_main_group_has_its_aura() -> TestResult {
+    // With the real Determination, upstream gives 164 armour and 24 mana reserved for a disabled
+    // main group, as for an enabled one.
+    let out = run(&aura_spec(DISABLED_MAIN, &[]), &[START_NODE])?;
+    assert_eq!(out.stat("Armour"), 100.0);
+    assert_eq!(out.stat("ManaReserved"), 24.0);
     Ok(())
 }
 

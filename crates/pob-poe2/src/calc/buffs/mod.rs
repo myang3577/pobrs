@@ -1,6 +1,7 @@
 //! Persistent Spirit buffs, heralds, auras, and active-skill self-buffs (`CalcPerform.lua`).
 
 mod curses;
+pub(super) mod effect_lists;
 mod extra_auras;
 mod modifier_scaling;
 mod purple_flames;
@@ -65,6 +66,7 @@ pub(super) fn apply_buffs(
         collect_skill(envs, (group, main), data, constants, &mut collector);
     });
     let main_is_totem = offence::main_skill_is_totem(env, doc, data, constants);
+    let mut totems = Vec::new();
     if main_is_totem
         && !env.db.flag(
             &[
@@ -74,10 +76,17 @@ pub(super) fn apply_buffs(
             &EvalConfig::default(),
         )
     {
-        for mods in collector.totem_auras.values() {
+        for (name, mods) in &collector.totem_auras {
             env.db.add_list(mods);
+            totems.push(format!("Totem {name}"));
         }
     }
+    env.effect_names.buffs = collector.by_name.keys().cloned().chain(totems).collect();
+    env.effect_names.debuffs = collector
+        .debuffs
+        .iter()
+        .map(|(name, mods)| (name.clone(), pob_core::calc_mode::stack_total(name, mods)))
+        .collect();
     commit_buffs(env, collector);
 }
 

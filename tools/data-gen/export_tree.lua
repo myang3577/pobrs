@@ -308,7 +308,8 @@ local function encode_node(id, node, out_ids, in_ids, groups)
 	return string.format(
 		'{"id":%s,"name":%s,"kind":%s,"ascendancy_name":%s,"class_start_index":%s,'
 			.. '"group_id":%s,"orbit":%s,"orbit_index":%s,"out_edges":%s,"in_edges":%s,'
-			.. '"stats":%s,"grant_passive_points":%s,"mastery_effect_ids":%s,"unlock_nodes":%s%s%s%s%s%s%s%s%s%s}',
+			.. '"stats":%s,"grant_passive_points":%s,"mastery_effect_ids":%s,"free_allocate":%s,'
+			.. '"unlock_nodes":%s%s%s%s%s%s%s%s%s%s}',
 		num(id),
 		str(node.name or ""),
 		str(node_kind(node)),
@@ -322,6 +323,8 @@ local function encode_node(id, node, out_ids, in_ids, groups)
 		array(node.stats or {}, str),
 		num(node.grantedPassivePoints or 0),
 		array(mastery_effect_ids(node), num),
+		-- PoE 2 ascendancy nodes that cost no point (`PassiveSpec.lua:1081`).
+		node.isFreeAllocate and "true" or "false",
 		array(unlock_nodes(node), num),
 		encode_multiple_choice(node),
 		encode_options(node),

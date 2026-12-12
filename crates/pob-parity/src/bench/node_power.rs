@@ -177,7 +177,7 @@ mod tests {
 
     fn tree_node(id: u32, kind: &str, out: &[u32], stats: &[&str]) -> Value {
         json!({
-            "mastery_effect_ids": [], "unlock_nodes": [],
+            "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
             "id": id, "name": kind, "kind": kind, "ascendancy_name": null,
             "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
             "out_edges": out, "in_edges": [], "stats": stats, "grant_passive_points": 0

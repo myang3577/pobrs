@@ -41,7 +41,7 @@ function searchButton(): HTMLButtonElement {
 async function finderActions(): Promise<TimelessFinderActions> {
   const mock = createMockClient();
   await mock.loadGameData("poe1", "/data");
-  await mock.importBuild("<PathOfBuilding/>");
+  await mock.importBuild("<PathOfBuilding/>", "new");
   return {
     findTimelessSeeds: mock.findTimelessSeeds,
     onApply: vi.fn<TimelessFinderActions["onApply"]>().mockResolvedValue(APPLIED),

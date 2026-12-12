@@ -8,6 +8,7 @@
 import {
   POE1_XML,
   POE2_XML,
+  chooseImportMode,
   currentNotes,
   importBuild,
   openTab,
@@ -79,6 +80,7 @@ describe("dirty badge and unsaved-changes guard", () => {
     await dirtyNotes("Dirty change");
 
     // Guarded Import: Cancel keeps dirty notes, Discard replaces build.
+    chooseImportMode("new");
     submitImport(POE2_XML);
     const importDialog = await screen.findByRole("dialog", { name: "Save changes" });
     expect(within(importDialog).getByText(/Alpha/u)).toBeInstanceOf(HTMLElement);
@@ -92,6 +94,7 @@ describe("dirty badge and unsaved-changes guard", () => {
     });
 
     // Clean build runs Import without prompting.
+    chooseImportMode("new");
     submitImport(POE2_XML);
     expect(screen.queryByRole("dialog")).toBeNull();
     await screen.findByRole("button", { name: "PoE 2", pressed: true });

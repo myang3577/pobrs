@@ -164,7 +164,7 @@ describe("set snapshots across export and history", () => {
     await client.setActiveSpec(1);
     const exported = await client.exportBuild();
     await client.newBuild("poe1");
-    await client.importBuild(exported.share_code);
+    await client.importBuild(exported.share_code, "new");
     expect(slots(await client.setActiveItemSet(2))).toStrictEqual(["Amulet"]);
     await expect(specNodes(client, 2)).resolves.toStrictEqual([1, 2]);
   });

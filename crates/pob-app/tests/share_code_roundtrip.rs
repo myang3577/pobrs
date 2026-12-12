@@ -18,7 +18,7 @@ fn node_entry(
     stats: &[&str],
 ) -> serde_json::Value {
     json!({
-        "mastery_effect_ids": [], "unlock_nodes": [],
+        "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
         "id": id,
         "name": name,
         "kind": kind,

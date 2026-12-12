@@ -17,7 +17,7 @@ describe(useTimelessSearch, () => {
   it("ignores stale responses after clear or a newer search request", async () => {
     const mock = createMockClient();
     await mock.loadGameData("poe1", "/data");
-    await mock.importBuild("<PathOfBuilding/>");
+    await mock.importBuild("<PathOfBuilding/>", "new");
 
     const first = createDeferred<TimelessSeedSearchResult>();
     const second = createDeferred<TimelessSeedSearchResult>();

@@ -106,13 +106,13 @@ fn jewel_limit(raw: &RawItem) -> Option<(String, usize)> {
     Some((key, count))
 }
 
-/// Active sockets whose jewel is over its `Limited to` count, in socket order. These jewels have
-/// no effect (`limitDisabled` in `CalcSetup.lua:1280-1290`).
+/// Active sockets whose jewel is over its `Limited to` count, in socket order, with the limit
+/// key of the jewel. These jewels have no effect (`limitDisabled` in `CalcSetup.lua:1280-1290`).
 pub(super) fn over_limit_sockets(
     doc: &BuildDocument,
     spec: &TreeSpec,
     active: &BTreeSet<u32>,
-) -> BTreeSet<u32> {
+) -> BTreeMap<u32, String> {
     let mut used: BTreeMap<String, usize> = BTreeMap::new();
     spec.sockets
         .iter()
@@ -120,9 +120,9 @@ pub(super) fn over_limit_sockets(
         .filter_map(|(&socket, &item_id)| {
             let raw = doc.items.iter().find(|item| item.id == item_id)?;
             let (key, limit) = jewel_limit(raw)?;
-            let count = used.entry(key).or_default();
+            let count = used.entry(key.clone()).or_default();
             if *count >= limit {
-                return Some(socket);
+                return Some((socket, key));
             }
             *count += 1;
             None

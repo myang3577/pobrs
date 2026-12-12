@@ -50,7 +50,7 @@ describe("item craft validators and item ranking IPC", () => {
   it("invokes crafting, variant slot, and pool Tauri commands", async () => {
     const mock = createMockClient();
     await mock.loadGameData("poe1", "/mock/poe1");
-    await mock.importBuild("<PathOfBuilding/>");
+    await mock.importBuild("<PathOfBuilding/>", "new");
     const validView = await mock.getBuildView();
 
     const invoke = vi

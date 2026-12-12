@@ -21,21 +21,21 @@ const FIXTURE: &str = r#"{
     {"id": 2, "x": 100.5, "y": -40.25, "orbits": [0, 2], "nodes": [10, 11]}
   ],
   "nodes": [
-    {"mastery_effect_ids": [], "unlock_nodes": [], "id": 1, "name": "SCION", "kind": "class_start", "ascendancy_name": null,
+    {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 1, "name": "SCION", "kind": "class_start", "ascendancy_name": null,
      "class_start_index": 0, "group_id": 1, "orbit": 0, "orbit_index": 0,
      "out_edges": [2], "in_edges": [], "stats": [], "grant_passive_points": 0},
-    {"mastery_effect_ids": [], "unlock_nodes": [], "id": 2, "name": "Small", "kind": "normal", "ascendancy_name": null,
+    {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 2, "name": "Small", "kind": "normal", "ascendancy_name": null,
      "class_start_index": null, "group_id": 1, "orbit": 0, "orbit_index": 0,
      "out_edges": [], "in_edges": [1, 3], "stats": ["+10 to Strength"], "grant_passive_points": 0,
      "multiple_choice_option": true},
-    {"mastery_effect_ids": [], "unlock_nodes": [], "id": 3, "name": "Big", "kind": "keystone", "ascendancy_name": null,
+    {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 3, "name": "Big", "kind": "keystone", "ascendancy_name": null,
      "class_start_index": null, "group_id": 1, "orbit": 0, "orbit_index": 0,
      "out_edges": [2], "in_edges": [], "stats": ["Does a thing"], "grant_passive_points": 0},
-    {"mastery_effect_ids": [], "unlock_nodes": [], "id": 10, "name": "Island", "kind": "notable", "ascendancy_name": null,
+    {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 10, "name": "Island", "kind": "notable", "ascendancy_name": null,
      "class_start_index": null, "group_id": 2, "orbit": 2, "orbit_index": 1,
      "out_edges": [11], "in_edges": [], "stats": [], "grant_passive_points": 1,
      "recipe": ["AmberOil", "VerdantOil", "AzureOil"]},
-    {"mastery_effect_ids": [], "unlock_nodes": [], "id": 11, "name": "Socket", "kind": "jewel_socket", "ascendancy_name": null,
+    {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 11, "name": "Socket", "kind": "jewel_socket", "ascendancy_name": null,
      "class_start_index": null, "group_id": 2, "orbit": 2, "orbit_index": 3,
      "out_edges": [], "in_edges": [10], "stats": [], "grant_passive_points": 0}
   ]
@@ -329,7 +329,7 @@ fn visual_fields_default_to_none_and_round_trip_when_present() -> Result<(), Str
         "background": { "image": "PSGroupBackground3", "is_half_image": true }
       }],
       "nodes": [{
-        "mastery_effect_ids": [], "unlock_nodes": [],
+        "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
         "id": 1,
         "name": "Start",
         "kind": "class_start",

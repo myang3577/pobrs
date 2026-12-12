@@ -22,6 +22,7 @@ const BASE_ROW: SidebarRow = {
   negative: false,
   note: null,
   scale: 1,
+  skill_part: null,
   text: "4,321",
 };
 
@@ -66,6 +67,19 @@ describe("sidebar rows", () => {
       ["4,321", undefined],
       ["-20% (+12%)", "true"],
     ]);
+  });
+
+  it("shows the part of a Full DPS skill under its row", () => {
+    const skill = {
+      ...BASE_ROW,
+      key: "SkillDPS:0",
+      label: "Galvanic Arrow",
+      skill_part: "Combined Average Projectiles",
+    };
+    const sidebar = renderSidebar({ player: [{ blocks: [[skill, BASE_ROW]], title: "Offence" }] });
+    const part = row(sidebar, "SkillDPS:0").querySelector(".stat-skill-part");
+    expect(part?.textContent).toBe("Combined Average Projectiles");
+    expect(row(sidebar, "Life").querySelector(".stat-skill-part")).toBeNull();
   });
 
   it("puts the sections of a minion before those of the player", () => {

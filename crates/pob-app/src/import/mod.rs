@@ -1,6 +1,9 @@
 //! Build import from XML, share codes, and links to build sites.
 
 mod build_link;
+mod build_sites;
+mod import_link;
+mod protocol_link;
 
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
@@ -10,6 +13,8 @@ use serde::{Deserialize, Serialize};
 use crate::AppError;
 
 pub use build_link::{BuildLink, find_build_link, is_build_site_url};
+pub use import_link::ImportTarget;
+pub(crate) use import_link::set_import_link;
 
 /// Identifying metadata of an imported build.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

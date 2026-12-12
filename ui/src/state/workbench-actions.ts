@@ -17,12 +17,14 @@ type WorkbenchQueries = Pick<
   | "deleteSharedItem"
   | "listSharedItems"
   | "shareItem"
+  | "takeOpenedLinks"
   | "clusterJewelAffixes"
   | "clusterJewelCatalog"
   | "compareItem"
   | "compareTreeSpecs"
   | "computeNodePower"
   | "downloadBuildLink"
+  | "evaluateBuildInput"
   | "exportActiveTreeUrl"
   | "findBuildLink"
   | "findTimelessSeeds"
@@ -49,7 +51,7 @@ type WorkbenchQueries = Pick<
 interface WorkbenchActions extends WorkbenchQueries {
   readonly savedBuilds: SavedBuilds;
   readonly handleSwitchGame: (game: Game) => Promise<void>;
-  readonly handleImport: (input: string) => Promise<void>;
+  readonly handleImport: (...args: Parameters<IpcClient["importBuild"]>) => Promise<void>;
   readonly handleImportFile: (path: string) => Promise<void>;
   readonly handleExportFile: (path: string) => Promise<void>;
   readonly handleNewBuild: (game: Game) => Promise<void>;
@@ -90,6 +92,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     computeNodePower: async (...args) => client.computeNodePower(...args),
     deleteSharedItem: async (...args) => client.deleteSharedItem(...args),
     downloadBuildLink: async (...args) => client.downloadBuildLink(...args),
+    evaluateBuildInput: async (...args) => client.evaluateBuildInput(...args),
     exportActiveTreeUrl: async () => client.exportActiveTreeUrl(),
     findBuildLink: async (...args) => client.findBuildLink(...args),
     findTimelessSeeds: async (...args) => client.findTimelessSeeds(...args),
@@ -111,6 +114,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     rankGems: async (...args) => client.rankGems(...args),
     rankItems: async (...args) => client.rankItems(...args),
     shareItem: async (...args) => client.shareItem(...args),
+    takeOpenedLinks: async () => client.takeOpenedLinks(),
     timelessFallbackWeights: async (...args) => client.timelessFallbackWeights(...args),
     timelessFinderCatalog: async (...args) => client.timelessFinderCatalog(...args),
   };
@@ -132,8 +136,8 @@ function useActions(
           return { notice: `Exported build XML to "${path}".` };
         });
       },
-      handleImport: async (input: string) => {
-        await run(async () => importOutcome(await client.importBuild(input)));
+      handleImport: async (...args) => {
+        await run(async () => importOutcome(await client.importBuild(...args)));
       },
       handleImportFile: async (path: string) => {
         await run(async () => importOutcome(await client.importBuildFile(path)));

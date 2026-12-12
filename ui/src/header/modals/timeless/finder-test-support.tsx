@@ -14,7 +14,7 @@ const APPLIED = undefined;
 async function finderMock(): Promise<IpcClient> {
   const mock = createMockClient();
   await mock.loadGameData("poe1", "/data");
-  await mock.importBuild("<PathOfBuilding/>");
+  await mock.importBuild("<PathOfBuilding/>", "new");
   return mock;
 }
 

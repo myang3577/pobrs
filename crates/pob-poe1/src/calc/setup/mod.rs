@@ -22,12 +22,13 @@ pub(super) use items::gem_game_ids;
 pub(super) use sockets::socket_color_mods;
 
 use std::cell::OnceCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
+use pob_core::calc_mode::EffectNames;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, StoreState};
-use pob_core::{CalcMode, Game};
+use pob_core::{CalcMode, CalcWarnings, Game};
 use pob_data_gen::constants::{Poe1Constants, register_high_precision_mods};
 use pob_data_gen::game_data::{ConfigMods, GameDataBundle};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
@@ -37,6 +38,7 @@ use super::buffs::enemy::ailments::SkillAilments;
 use super::buffs::flasks;
 use super::buffs::gems::guardian::GuardianEffects;
 use super::buffs::gems::minion_buffs::MinionBuff;
+use super::buffs::gems::use_second_weapon_set;
 use super::cluster;
 use super::config::Config;
 use super::constants;
@@ -109,6 +111,13 @@ pub(super) struct Env<'a> {
     pub(super) keystones: Vec<String>,
     /// Whether the actor is a minion of the player.
     pub(super) is_minion: bool,
+    /// Problems that the calculation finds.
+    pub(super) calc_warnings: CalcWarnings,
+    /// Names of the buffs, debuffs, and curses that apply.
+    pub(super) effect_names: EffectNames,
+    /// For a minion, the multipliers of the items of the player (`env.itemModDB.multipliers`).
+    /// The player has them in its own store.
+    pub(super) player_item_multipliers: HashMap<String, f64>,
 }
 
 impl Env<'_> {
@@ -361,17 +370,23 @@ pub(super) fn enemy_defaults(env: &Env<'_>) -> BTreeMap<String, f64> {
 }
 
 /// Adds the modifiers of the items. Returns the items and the skills that they, the `unworn`
-/// items, and the passives grant.
+/// items, the items of the other weapon set, and the passives grant.
 fn add_equipment(
     db: &mut ModDB<'_>,
-    data: &GameDataBundle,
+    (doc, data): (&BuildDocument, &GameDataBundle),
     (mut item_entries, unworn): (Vec<ItemEntry>, &[ItemEntry]),
     keystones: &[String],
 ) -> (Vec<SlotItem>, Vec<GrantedSkill>) {
     setup_items::record_item_metadata(db, &item_entries);
-    let granted_skills = granted_skills::collect(db, data, (&item_entries, unworn));
+    let options = gear::item_bases(data);
+    let other_set: Vec<_> = gear::other_weapon_set(doc, &options)
+        .into_iter()
+        .map(|(slot, raw_id, parsed)| gear::process_parsed(&slot, raw_id, parsed, data))
+        .collect();
+    let items = (&item_entries[..], unworn, &other_set[..]);
+    let granted_skills = granted_skills::collect(db, data, items, use_second_weapon_set(doc));
     setup_items::give_shield_to_minions(keystones, &mut item_entries);
-    setup_items::mirror_kalandras_touch(&mut item_entries);
+    setup_items::mirror_kalandras_touch(&mut item_entries, data);
     let mut items = Vec::with_capacity(item_entries.len());
     for (slot_item, _, mods) in item_entries {
         for m in mods {
@@ -454,8 +469,9 @@ pub(super) fn build_env<'a>(
     );
     let mut db = player_db(&mut cached_db);
     let options = gear::item_bases(data);
-    let (mut item_entries, disabled, unworn) =
-        usable_items(doc, spec, tree, data, &options, &config);
+    let usable = usable_items(doc, spec, tree, data, &options, &config);
+    let mut calc_warnings = usable.warnings(&options, tree, spec);
+    let (mut item_entries, disabled, unworn) = (usable.entries, usable.disabled, usable.unworn);
     let node_index = OnceCell::new();
     let granted = cluster::granted_nodes(
         &node_index,
@@ -471,8 +487,9 @@ pub(super) fn build_env<'a>(
     cluster::apply(&mut db, &node_index, tree, spec, &item_entries, &granted);
     setup_items::record_gem_game_ids(&mut db, data);
     let allocated = keystones::allocated(tree, data, spec, &conquests);
-    let (items, granted_skills) = add_equipment(&mut db, data, (item_entries, &unworn), &allocated);
-    sockets::apply(&mut db, doc, data, &config, &items);
+    let (items, granted_skills) =
+        add_equipment(&mut db, (doc, data), (item_entries, &unworn), &allocated);
+    calc_warnings.socket_limit = sockets::apply(&mut db, doc, data, &config, &items);
     let keystones = keystones::add(&mut db, tree, data, allocated);
     config_effects::add_conditional_enemy_config(&mut db, &mut enemy_db, &resolved.mods);
     let enemy_level = enemy::level(&config, level, constants);
@@ -514,5 +531,8 @@ pub(super) fn build_env<'a>(
         explode_sources,
         keystones,
         is_minion: false,
+        calc_warnings,
+        effect_names: EffectNames::default(),
+        player_item_multipliers: HashMap::new(),
     })
 }

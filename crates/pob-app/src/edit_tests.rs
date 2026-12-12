@@ -128,7 +128,7 @@ pub(super) fn tree_bundle(
 fn chain_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
     let node = |id: u32, kind: &str, edges: &[u32]| {
         serde_json::json!({
-            "mastery_effect_ids": [], "unlock_nodes": [],
+            "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
             "id": id, "name": format!("n{id}"), "kind": kind, "out_edges": edges,
             "in_edges": [], "stats": [], "grant_passive_points": 0
         })

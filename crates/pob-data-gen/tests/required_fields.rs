@@ -8,7 +8,8 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn game_data() -> Value {
     let level = json!({"level": 1, "level_requirement": 1, "stat_interpolation": [], "cost": {},
-        "reservation": {}, "vaal_stored_uses": null, "soul_prevention_duration": null});
+        "reservation": {}, "vaal_stored_uses": null, "soul_prevention_duration": null,
+        "pvp_damage_multiplier": null});
     let stat_set = json!({"base_flags": [], "stat_keys": [], "constant_stats": [], "stat_map": {},
         "levels": [{"level": 1, "stat_interpolation": [], "values": []}]});
     json!({
@@ -17,7 +18,7 @@ fn game_data() -> Value {
             "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false}],
         "gems": [{"id": "gem", "name": "Gem", "granted_effect_id": "skill", "tags": [],
             "additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed", "req_str": 0, "req_dex": 0, "req_int": 0,
-            "natural_max_level": 20, "is_support": false}],
+            "natural_max_level": 20, "is_support": false, "is_lineage": false}],
         "skills": [{"id": "skill", "name": "Skill", "color": null, "is_support": false, "skill_types": [],
             "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
             "levels": [level], "stat_sets": [stat_set], "alt_quality_stats": [],
@@ -32,7 +33,7 @@ fn game_data() -> Value {
             "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false,
             "monster_tags": [], "skill_list": []}},
         "runes": [{"name": "Rune", "slots": [{"slot": "boots", "kind": "Rune", "lines": [],
-            "bonded": [], "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1}]}],
+            "bonded": [], "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null}]}],
         "uniques": [], "rares": [],
         "config_options": [],
         "boss_skills": {},
@@ -58,7 +59,7 @@ fn tree() -> Value {
         "groups": [{"id": 1, "x": 0, "y": 0, "orbits": [], "nodes": [],
             "background": {"image": "image", "is_half_image": false}}],
         "nodes": [{"id": 1, "name": "Node", "kind": "normal", "out_edges": [], "in_edges": [],
-            "stats": [], "grant_passive_points": 0, "mastery_effect_ids": [], "unlock_nodes": []}],
+            "stats": [], "grant_passive_points": 0, "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false}],
         "mastery_effects": {},
     })
 }
@@ -100,6 +101,7 @@ fn gem_or_skill_without_an_exported_field_does_not_load() -> TestResult {
                     "additional_granted_effect_ids",
                     "granted_effect_display_order",
                     "listing",
+                    "is_lineage",
                 ],
             ),
             (
@@ -127,6 +129,7 @@ fn gem_or_skill_without_an_exported_field_does_not_load() -> TestResult {
                 "/skills/0/levels/0",
                 &[
                     "stat_interpolation",
+                    "pvp_damage_multiplier",
                     "vaal_stored_uses",
                     "soul_prevention_duration",
                 ],
@@ -181,6 +184,8 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
                     "can_socket_in_jewellery",
                     "can_socket_in_chakra_slots",
                     "req_level",
+                    "limit",
+                    "limit_id",
                 ],
             ),
             (
@@ -263,7 +268,10 @@ fn tree_without_an_exported_field_does_not_load() -> TestResult {
         &[
             ("", &["mastery_effects"]),
             ("/groups/0/background", &["is_half_image"]),
-            ("/nodes/0", &["mastery_effect_ids", "unlock_nodes"]),
+            (
+                "/nodes/0",
+                &["mastery_effect_ids", "free_allocate", "unlock_nodes"],
+            ),
         ],
     )
 }

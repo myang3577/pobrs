@@ -6,7 +6,7 @@ use super::*;
 
 fn node(id: u32, group: Option<u32>, orbit: u32, ascendancy: Option<&str>) -> serde_json::Value {
     json!({
-        "mastery_effect_ids": [], "unlock_nodes": [],
+        "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
         "id": id, "name": format!("N{id}"), "kind": "normal",
         "ascendancy_name": ascendancy, "class_start_index": null,
         "group_id": group, "orbit": group.map(|_| orbit), "orbit_index": 0,
@@ -196,7 +196,7 @@ fn tree_with_visual_metadata() -> Result<PassiveTreeData, serde_json::Error> {
         ],
         "nodes": [
             {
-                "mastery_effect_ids": [], "unlock_nodes": [],
+                "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
                 "id": 1, "name": "Life Mastery", "kind": "mastery",
                 "ascendancy_name": "Invoker", "class_start_index": null,
                 "group_id": 7, "orbit": 0, "orbit_index": 0,
@@ -207,7 +207,7 @@ fn tree_with_visual_metadata() -> Result<PassiveTreeData, serde_json::Error> {
                 "active_effect_image": "Art/2DArt/UIImages/InGame/LifeMasteryEffect.png"
             },
             {
-                "mastery_effect_ids": [], "unlock_nodes": [],
+                "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
                 "id": 10532, "name": "Hidden Child Socket", "kind": "jewel_socket",
                 "ascendancy_name": null, "class_start_index": null,
                 "group_id": 99, "orbit": 0, "orbit_index": 0,
@@ -288,28 +288,28 @@ fn omits_edges_between_class_start_and_ascendancy_nodes() -> Result<(), Box<dyn 
         ],
         "nodes": [
             {
-                "mastery_effect_ids": [], "unlock_nodes": [],
+                "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
                 "id": 1, "name": "Marauder", "kind": "class_start",
                 "ascendancy_name": null, "class_start_index": 1,
                 "group_id": 1, "orbit": 0, "orbit_index": 0,
                 "out_edges": [2, 3], "in_edges": [], "stats": [], "grant_passive_points": 0
             },
             {
-                "mastery_effect_ids": [], "unlock_nodes": [],
+                "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
                 "id": 2, "name": "Life", "kind": "normal",
                 "ascendancy_name": null, "class_start_index": null,
                 "group_id": 1, "orbit": 1, "orbit_index": 0,
                 "out_edges": [], "in_edges": [1, 4], "stats": [], "grant_passive_points": 0
             },
             {
-                "mastery_effect_ids": [], "unlock_nodes": [],
+                "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
                 "id": 3, "name": "Juggernaut", "kind": "ascendancy_start",
                 "ascendancy_name": "Juggernaut", "class_start_index": null,
                 "group_id": 2, "orbit": 0, "orbit_index": 0,
                 "out_edges": [4], "in_edges": [1], "stats": [], "grant_passive_points": 0
             },
             {
-                "mastery_effect_ids": [], "unlock_nodes": [],
+                "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
                 "id": 4, "name": "Path of the Marauder", "kind": "notable",
                 "ascendancy_name": "Juggernaut", "class_start_index": null,
                 "group_id": 2, "orbit": 1, "orbit_index": 0,

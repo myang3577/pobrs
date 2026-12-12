@@ -18,7 +18,7 @@ import {
   searchAndClickTreeNode,
 } from "./support";
 import { expect, test } from "@playwright/test";
-import { openLethalPrideSearch } from "./timeless-support";
+import { openLethalPrideSearch } from "./tree-tools/timeless-support";
 
 const RADIUS_JEWEL_TEXT = [
   "Rarity: UNIQUE",

@@ -57,7 +57,7 @@ pub(super) const ASCENDANCY_NODE: u32 = 22;
 pub(super) fn tree() -> Result<PassiveTreeData, serde_json::Error> {
     let node = |&(id, kind, _, stats): &NodeDef| -> Value {
         json!({
-            "mastery_effect_ids": [], "unlock_nodes": [],
+            "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
             "id": id,
             "name": if id == NGAMAHU { "Ngamahu, Flame's Advance".to_owned() } else { format!("Node {id}") },
             "kind": kind,

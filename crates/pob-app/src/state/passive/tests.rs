@@ -8,7 +8,7 @@ pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 pub(super) fn test_node(id: u32, name: &str, kind: &str, out: &[u32], stats: &[&str]) -> Value {
     json!({
-        "mastery_effect_ids": [], "unlock_nodes": [],
+        "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
         "id": id, "name": name, "kind": kind, "ascendancy_name": null,
         "class_start_index": null, "group_id": 1, "orbit": null, "orbit_index": null,
         "out_edges": out, "in_edges": [], "stats": stats, "grant_passive_points": 0

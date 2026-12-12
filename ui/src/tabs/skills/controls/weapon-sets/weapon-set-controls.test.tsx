@@ -81,7 +81,7 @@ function weaponSetsOf(view: BuildView): GroupWeaponSets | null | undefined {
 
 async function demoClient(): Promise<IpcClient> {
   const client = createMockClient();
-  await client.importBuild("<PathOfBuilding2><Build level='1'/></PathOfBuilding2>");
+  await client.importBuild("<PathOfBuilding2><Build level='1'/></PathOfBuilding2>", "new");
   return client;
 }
 

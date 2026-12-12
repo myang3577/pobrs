@@ -93,7 +93,7 @@ describe("mock node power", () => {
   it("measures each node alone and its path, and allocated nodes by their removal", async () => {
     const mock = createIpcClient();
     await mock.loadGameData("poe1", "/data");
-    await mock.importBuild("<PathOfBuilding/>");
+    await mock.importBuild("<PathOfBuilding/>", "new");
 
     const life = await mock.computeNodePower({ ...REQUEST, max_depth: null, weapon_set: 0 });
 
@@ -118,7 +118,7 @@ describe("mock node power", () => {
   it("measures the cluster notables at each depth in the mock backend", async () => {
     const mock = createIpcClient();
     await mock.loadGameData("poe1", "/data");
-    await mock.importBuild("<PathOfBuilding/>");
+    await mock.importBuild("<PathOfBuilding/>", "new");
 
     const depth1 = await mock.computeNodePower({ ...REQUEST, max_depth: 1, weapon_set: 0 });
     const offence = await mock.computeNodePower({
@@ -137,7 +137,7 @@ describe("mock node power", () => {
   it("rejects a weapon set on PoE 1 in the mock backend", async () => {
     const mock = createIpcClient();
     await mock.loadGameData("poe1", "/data");
-    await mock.importBuild("<PathOfBuilding/>");
+    await mock.importBuild("<PathOfBuilding/>", "new");
     await expect(mock.computeNodePower(REQUEST)).rejects.toThrow(
       "weapon set passive allocation is only supported for PoE 2",
     );
@@ -221,7 +221,7 @@ describe("anoint ranking, tree URL, and spec compare IPC", () => {
   it("ranks anoints and diffs specs in the mock backend", async () => {
     const mock = createIpcClient();
     await mock.loadGameData("poe1", "/data");
-    await mock.importBuild("<PathOfBuilding/>");
+    await mock.importBuild("<PathOfBuilding/>", "new");
 
     const ranked = await mock.rankAnoints({ query: "crimson", stat: "combined_dps" });
     expect(ranked.entries.map((entry) => entry.name)).toContain("Savagery");
@@ -234,7 +234,7 @@ describe("anoint ranking, tree URL, and spec compare IPC", () => {
   it("round-trips passive tree URLs in the mock backend", async () => {
     const mock = createIpcClient();
     await mock.loadGameData("poe1", "/data");
-    await mock.importBuild("<PathOfBuilding/>");
+    await mock.importBuild("<PathOfBuilding/>", "new");
 
     const url = await mock.exportActiveTreeUrl();
     expect(url).toContain("pathofexile.com/passive-skill-tree/");

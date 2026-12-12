@@ -42,7 +42,7 @@ fn tree() -> Result<PassiveTreeData, String> {
         "base_int": 15, "base_dex": 7, "base_str": 7
     });
     let start = json!({
-        "mastery_effect_ids": [], "unlock_nodes": [],
+        "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
         "stats": [], "in_edges": [], "out_edges": [], "grant_passive_points": 0,
         "orbit_index": null, "orbit": null, "group_id": null, "class_start_index": null,
         "ascendancy_name": null, "kind": "normal", "name": "Start", "id": 1

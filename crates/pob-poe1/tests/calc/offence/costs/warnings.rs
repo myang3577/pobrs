@@ -100,7 +100,10 @@ fn mana_warning_lists(
         constants: &constants()?,
     };
     let request = CalcRequest {
-        lists_unpayable_skills: true,
+        lists: pob_core::CalcLists {
+            unpayable_skills: true,
+            ..pob_core::CalcLists::default()
+        },
         ..CalcRequest::default()
     };
     let mut text = calculate_request(&build_xml(&spec)?, &game, &request)?

@@ -226,7 +226,7 @@ pub(super) fn finder_state(name: &str) -> Result<AppState, Box<dyn std::error::E
     let nodes: Vec<Value> = NODES
         .iter()
         .map(|&(id, name, kind, asc, _, _, stats)| {
-            json!({"mastery_effect_ids": [], "unlock_nodes": [], "id": id, "name": name, "kind": kind, "ascendancy_name": asc,
+            json!({"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": id, "name": name, "kind": kind, "ascendancy_name": asc,
                    "class_start_index": null, "group_id": id, "orbit": 0, "orbit_index": 0,
                    "out_edges": if id == 15 { vec![16] } else { vec![] }, "in_edges": [],
                    "stats": if stats.is_empty() { vec![] } else { vec![stats] },

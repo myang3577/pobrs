@@ -1,5 +1,6 @@
 //! Equipped items: local defences and weapon data, plus global modifiers.
 
+mod anoints;
 mod card;
 mod disabled;
 mod equipped;
@@ -17,10 +18,12 @@ use pob_core::build_xml::RawItem;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{ArmourStats, BaseItemDef, GameDataBundle};
 
+pub(super) use self::anoints::missing_anoints;
 pub use self::card::item_card;
 pub(super) use self::disabled::disabled_slots;
 pub(super) use self::equipped::{
-    active_slots, equipped_parsed, find_item, flask_type, flasks, socketed_jewels, wielded,
+    active_slots, equipped_parsed, find_item, flask_type, flasks, other_weapon_set, set_slot,
+    socketed_jewels, wielded,
 };
 use self::lines::active_item_entries;
 pub(super) use self::lines::active_item_lines;
