@@ -1,6 +1,7 @@
 //! Damage reduction, avoidance, and threshold outputs (`CalcDefence.lua:1908-2100`, `2740-2775`).
 
-use pob_core::breakdown::lua_format::num;
+use pob_core::breakdown::lua_format::{ne, num};
+use pob_core::breakdown::offence;
 use pob_core::mod_db::{ModStore, ModType};
 
 use super::super::breakdown::calcs::defence as calcs;
@@ -245,9 +246,24 @@ fn effect_percent(env: &Env, name: &str) -> f64 {
     env.db.more(&[name], &cfg()) * (100.0 + env.db.sum(ModType::Inc, &[name], &cfg()))
 }
 
+/// `breakdown.LightRadiusMod = breakdown.mod(modDB, nil, "LightRadius")`: only when both the
+/// increased and the more modifiers change it.
+fn light_radius_breakdown(env: &Env, out: &mut CalcOutput) {
+    if let Some(b) = out.breakdown() {
+        let inc = env.db.sum(ModType::Inc, &["LightRadius"], &cfg());
+        let more = env.db.more(&["LightRadius"], &cfg());
+        if inc != 0.0 && ne(more, 1.0) {
+            b.set("LightRadiusMod", offence::mod_lines(inc, more));
+        } else {
+            b.remove("LightRadiusMod");
+        }
+    }
+}
+
 /// Ailment duration on self and ailment effect on self (`CalcDefence.lua:2011-2049`).
 fn effects_on_self(env: &Env, out: &mut CalcOutput) {
     out.set("LightRadiusMod", calc_mod(env, &["LightRadius"]));
+    light_radius_breakdown(env, out);
     out.set(
         "CurseEffectOnSelf",
         effect_percent(env, "CurseEffectOnSelf").max(0.0),
