@@ -168,6 +168,15 @@ fn group_spirit_totals_apply_efficiency_and_round_after_summing_percentages() ->
     Ok(())
 }
 
+/// The gem of `ReserveSkill`, which items can grant.
+fn reserve_gem() -> Value {
+    json!({
+        "id": "Reserve", "name": "ReserveSkill", "granted_effect_id": "ReserveSkill",
+        "is_support": false, "natural_max_level": 20, "req_str": 0, "req_dex": 0, "req_int": 0,
+        "additional_granted_effect_ids": [], "secondary_granted_effect_id": null, "tags": []
+    })
+}
+
 /// Evaluates a plain reserving group followed by `granted` copies of an item-granted group with
 /// the same skill in `slot`.
 fn merged_group_output(slot: &str, granted: usize) -> Result<CalcOutput, String> {
@@ -185,11 +194,7 @@ fn granted_groups_output(first: &str, slot: &str, granted: usize) -> Result<Calc
         1,
     );
     let skills = format!("{first}{group}{}", generated.repeat(granted));
-    let gem = json!({
-        "id": "Reserve", "name": "ReserveSkill", "granted_effect_id": "ReserveSkill",
-        "is_support": false, "natural_max_level": 20, "req_str": 0, "req_dex": 0, "req_int": 0,
-        "additional_granted_effect_ids": [], "secondary_granted_effect_id": null, "tags": []
-    });
+    let gem = reserve_gem();
     let lines = "Grants Skill: Level 1 ReserveSkill\n".repeat(granted);
     let items = format!(
         "<Items activeItemSet=\"1\"><Item id=\"1\">Rarity: NORMAL\nTest\n{lines}</Item>\
@@ -274,5 +279,47 @@ fn hitting_main_skill_enables_hit_recently_conditions() -> Result<(), String> {
     assert!(boosted > base * 1.2, "{base} -> {boosted}");
     let utility = skill_def("HitSkill", None, &["OngoingSkill"], &[], &json!([]));
     assert_eq!(evasion(utility, &["+1000 to Evasion Rating", line])?, base);
+    Ok(())
+}
+
+/// Spirit that a skill of `types` reserves when an amulet grants it. `free` is whether the base
+/// of the amulet makes its granted skills reserve nothing (`grantedSkillsHaveNoReservation`).
+fn amulet_skill_reserved(types: &[&str], free: bool) -> Result<f64, String> {
+    let mut skill = reserving_skill(types, &json!({ "spiritReservationFlat": 30.0 }));
+    skill["origin"] = json!("item");
+    let gem = reserve_gem();
+    let base = json!({
+        "implicit_mod_types": [], "name": "Lament Amulet", "item_type": "Amulet", "tags": [],
+        "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+        "granted_skills_have_no_reservation": free
+    });
+    let items = "<Items activeItemSet=\"1\"><Item id=\"1\">Rarity: RARE\nTest\nLament Amulet\n\
+         Grants Skill: Level 1 ReserveSkill</Item>\
+         <ItemSet id=\"1\"><Slot name=\"Amulet\" itemId=\"1\"/></ItemSet></Items>";
+    let group = skill_block(1, None).replacen(
+        "<Skill ",
+        "<Skill slot=\"Amulet\" source=\"Item:1:Test, Lament Amulet\" ",
+        1,
+    );
+    num(
+        &eval_build_with_gems(
+            &json!([skill]),
+            &json!([gem]),
+            &json!([base]),
+            items,
+            &group,
+            &custom_mods(&[SPIRIT]),
+        )?,
+        "SpiritReserved",
+    )
+}
+
+/// Upstream: Arctic Armour that a Lament Amulet grants reserves no Spirit, and 30 from another
+/// amulet. Herald of Ash, which the equipment disables, reserves 30 from both.
+#[test]
+fn granted_skills_of_some_amulets_reserve_nothing() -> Result<(), String> {
+    assert_eq!(amulet_skill_reserved(&[], false)?, 30.0);
+    assert_eq!(amulet_skill_reserved(&[], true)?, 0.0);
+    assert_eq!(amulet_skill_reserved(&["RequiresShield"], true)?, 30.0);
     Ok(())
 }

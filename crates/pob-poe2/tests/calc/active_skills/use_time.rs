@@ -14,6 +14,8 @@ fn skill_with_a_zero_cast_time_has_no_speed() -> Result<(), String> {
     assert_eq!(num(&out, "Time")?, 0.0);
     assert_eq!(num(&out, "TotalDPS")?, 0.0);
     assert!(num(&out, "AverageDamage")? > 0.0);
+    // Upstream sets the cast rate only where the cast time gives the speed (Black Powder Blitz).
+    assert_eq!(out.number("CastRate"), None);
     Ok(())
 }
 
@@ -60,6 +62,8 @@ fn skill_with_a_fixed_cast_time_ignores_speed_and_cooldown() -> Result<(), Strin
     let out = eval_skill(&spell)?;
     assert_eq!(num(&out, "Speed")?, 2.0);
     assert_eq!(num(&out, "Time")?, 0.5);
+    // Upstream has no cast rate for a fixed cast time (Temporal Rift).
+    assert_eq!(out.number("CastRate"), None);
     Ok(())
 }
 

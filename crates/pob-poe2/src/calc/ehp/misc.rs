@@ -363,8 +363,6 @@ fn limits_and_radii(env: &Env, out: &mut CalcOutput) {
     };
     out.set("EnemyCurseLimit", curse_limit);
     out.set("EnemyMarkLimit", sum(env, &["EnemyMarkLimit"]));
-    out.set("ActiveTrapLimit", sum(env, &["ActiveTrapLimit"]));
-    out.set("ActiveMineLimit", sum(env, &["ActiveMineLimit"]));
     for key in ["Presence", "Surrounded"] {
         calc_buff_radius(env, out, key);
     }
