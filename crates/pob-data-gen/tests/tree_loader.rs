@@ -124,8 +124,8 @@ fn tooltip_text_defaults_to_empty_and_unlock_nodes_round_trip() -> Result<(), St
 
     let with_text = FIXTURE
         .replace(
-            r#""unlock_nodes": [], "id": 3,"#,
-            r#""unlock_nodes": [5571], "id": 3,"#,
+            r#""unlock_nodes": [], "free_allocate": false, "id": 3,"#,
+            r#""unlock_nodes": [5571], "free_allocate": false, "id": 3,"#,
         )
         .replace(
             r#""stats": ["Does a thing"], "grant_passive_points": 0}"#,

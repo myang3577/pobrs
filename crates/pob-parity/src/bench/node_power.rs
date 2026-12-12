@@ -179,7 +179,7 @@ mod tests {
         json!({
             "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
             "id": id, "name": kind, "kind": kind, "ascendancy_name": null,
-            "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
+            "class_start_index": null, "group_id": 1, "orbit": null, "orbit_index": null,
             "out_edges": out, "in_edges": [], "stats": stats, "grant_passive_points": 0
         })
     }
