@@ -3,6 +3,7 @@
 mod advanced_copy;
 pub(super) mod affix;
 mod affix_identity;
+mod affix_preview;
 mod anoint;
 mod foulborn;
 mod identity;

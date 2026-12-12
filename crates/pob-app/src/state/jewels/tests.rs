@@ -267,7 +267,7 @@ fn a_charm_socket_holds_only_charms_and_a_charm_fits_only_there() -> TestResult 
     let base = |name: &str, sub_type: Option<&str>| {
         json!({"name": name, "item_type": "Jewel", "sub_type": sub_type, "tags": ["default"],
                "implicit_mod_types": [], "req_level": 0, "req_str": 0, "req_dex": 0,
-               "req_int": 0, "hidden": false})
+               "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false})
     };
     bundle.data.bases = serde_json::from_value(json!([
         base("Cobalt Jewel", None),

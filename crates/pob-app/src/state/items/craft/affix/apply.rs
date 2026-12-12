@@ -1,6 +1,8 @@
 //! Applying structured affixes from the game data pool onto build items.
 
-use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, ItemAffixDef};
+use pob_core::Game;
+use pob_core::build_xml::RawItem;
+use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, GameDataBundle, ItemAffixDef};
 use serde::{Deserialize, Serialize};
 
 use super::identity::with_affix_identity;
@@ -114,6 +116,82 @@ impl CraftText {
     }
 }
 
+/// The item `raw` with the affix of `request` added (upstream `ItemClass:Craft` after an affix
+/// choice).
+fn affixed_item(
+    game: Game,
+    data: &GameDataBundle,
+    raw: &RawItem,
+    request: &ApplyAffixRequest,
+) -> Result<RawItem, AppError> {
+    let affix_id = request.affix_id.trim();
+    let affix = data
+        .affix_by_id(affix_id)
+        .ok_or_else(|| invalid(format!("unknown affix '{affix_id}'")))?;
+    let tag = resolved_tag(affix, request.tag.as_deref())?;
+
+    let mut editor = CraftText::new(game, raw, Some(data));
+    let base = resolve_item_base(game, &raw.text, &editor.properties.base_name, data).ok_or_else(
+        || {
+            invalid(format!(
+                "unknown base item '{}' for affix application",
+                editor.properties.base_name
+            ))
+        },
+    )?;
+    let sources = item_sources(game, base, &editor.properties);
+    let tags = effective_item_tags(game, base, &editor.properties, &raw.text, data);
+    if !sources.contains(&affix.source) || affix_spawn_weight(affix, Some(base), &tags).is_none() {
+        return Err(invalid(format!(
+            "affix '{}' cannot be applied to '{}'",
+            affix.id, base.name
+        )));
+    }
+
+    if !matches!(affix.affix_type, AffixType::Prefix | AffixType::Suffix) {
+        let rivals: Vec<_> = data
+            .item_affixes
+            .iter()
+            .filter(|other| {
+                other.affix_type == affix.affix_type
+                    && affix_spawn_weight(other, Some(base), &tags).is_some()
+            })
+            .collect();
+        editor.insert_special(game, affix, &rivals, Some(data))?;
+        return Ok(editor.finish(game, raw, Some(data)));
+    }
+
+    let effective_rarity = if editor.properties.rarity == "NORMAL" {
+        let target_rarity = promoted_rarity(base);
+        let name = (target_rarity == "RARE" && !editor.identity.unidentified)
+            .then(|| format!("Crafted {}", editor.properties.base_name));
+        let promote = ItemCraftPatch {
+            rarity: Some(target_rarity.to_owned()),
+            name,
+            ..ItemCraftPatch::default()
+        };
+        editor.edit_identity(&promote)?;
+        target_rarity
+    } else {
+        editor.properties.rarity.as_str()
+    };
+
+    let (max_prefixes, max_suffixes) =
+        affix_slot_limits(game, effective_rarity, base, editor.properties.corrupted);
+
+    let remaining_mods = editor.affix_match_lines();
+    let candidates = rollable_affix_candidates(data, base, &sources, &tags);
+    let existing = analyze_existing_mods(&remaining_mods, &candidates);
+    validate_affix_slot_and_group(affix, &existing, max_prefixes, max_suffixes)?;
+
+    editor.insert_affix(affix, &tag);
+    Ok(with_affix_identity(
+        game,
+        editor.finish(game, raw, Some(data)),
+        data,
+    ))
+}
+
 impl AppState {
     /// Applies a structured affix from the loaded game data bundle to `item_id`.
     ///
@@ -133,76 +211,36 @@ impl AppState {
             let doc = state.active_build_ref()?;
             let game = doc.game;
             let bundle = state.bundle(game).ok_or(AppError::BundleNotLoaded(game))?;
-            let data = &bundle.data;
-            let raw = find_item_ref(doc, item_id)?;
-            let affix_id = request.affix_id.trim();
-            let affix = data
-                .affix_by_id(affix_id)
-                .ok_or_else(|| invalid(format!("unknown affix '{affix_id}'")))?;
-            let tag = resolved_tag(affix, request.tag.as_deref())?;
-
-            let mut editor = CraftText::new(game, raw, Some(data));
-            let base = resolve_item_base(game, &raw.text, &editor.properties.base_name, data)
-                .ok_or_else(|| {
-                    invalid(format!(
-                        "unknown base item '{}' for affix application",
-                        editor.properties.base_name
-                    ))
-                })?;
-            let sources = item_sources(game, base, &editor.properties);
-            let tags = effective_item_tags(game, base, &editor.properties, &raw.text, data);
-            if !sources.contains(&affix.source)
-                || affix_spawn_weight(affix, Some(base), &tags).is_none()
-            {
-                return Err(invalid(format!(
-                    "affix '{}' cannot be applied to '{}'",
-                    affix.id, base.name
-                )));
-            }
-
-            if !matches!(affix.affix_type, AffixType::Prefix | AffixType::Suffix) {
-                let rivals: Vec<_> = data
-                    .item_affixes
-                    .iter()
-                    .filter(|other| {
-                        other.affix_type == affix.affix_type
-                            && affix_spawn_weight(other, Some(base), &tags).is_some()
-                    })
-                    .collect();
-                editor.insert_special(game, affix, &rivals, Some(data))?;
-                let updated = editor.finish(game, raw, Some(data));
-                *find_item_mut(state, item_id)? = updated;
-                return Ok(());
-            }
-
-            let effective_rarity = if editor.properties.rarity == "NORMAL" {
-                let target_rarity = promoted_rarity(base);
-                let name = (target_rarity == "RARE" && !editor.identity.unidentified)
-                    .then(|| format!("Crafted {}", editor.properties.base_name));
-                let promote = ItemCraftPatch {
-                    rarity: Some(target_rarity.to_owned()),
-                    name,
-                    ..ItemCraftPatch::default()
-                };
-                editor.edit_identity(&promote)?;
-                target_rarity
-            } else {
-                editor.properties.rarity.as_str()
-            };
-
-            let (max_prefixes, max_suffixes) =
-                affix_slot_limits(game, effective_rarity, base, editor.properties.corrupted);
-
-            let remaining_mods = editor.affix_match_lines();
-            let candidates = rollable_affix_candidates(data, base, &sources, &tags);
-            let existing = analyze_existing_mods(&remaining_mods, &candidates);
-            validate_affix_slot_and_group(affix, &existing, max_prefixes, max_suffixes)?;
-
-            editor.insert_affix(affix, &tag);
-
-            let updated = with_affix_identity(game, editor.finish(game, raw, Some(data)), data);
+            let updated = affixed_item(game, &bundle.data, find_item_ref(doc, item_id)?, request)?;
             *find_item_mut(state, item_id)? = updated;
             Ok(())
         })
+    }
+
+    /// The text of `item_id` after each affix of `affix_ids` is added, without a change to the
+    /// build. An affix that cannot be added has no text. The affix sort by stat and the hover
+    /// compare of upstream's affix lists calculate the build with these texts.
+    ///
+    /// # Errors
+    ///
+    /// Fails if no build or game data is loaded, or `item_id` is unknown.
+    pub fn item_affix_previews(
+        &self,
+        item_id: u32,
+        affix_ids: &[String],
+    ) -> Result<Vec<Option<String>>, AppError> {
+        let (doc, data, raw) = self.item_and_data(item_id)?;
+        Ok(affix_ids
+            .iter()
+            .map(|affix_id| {
+                let request = ApplyAffixRequest {
+                    affix_id: affix_id.clone(),
+                    tag: None,
+                };
+                affixed_item(doc.game, data, raw, &request)
+                    .ok()
+                    .map(|item| item.text)
+            })
+            .collect())
     }
 }

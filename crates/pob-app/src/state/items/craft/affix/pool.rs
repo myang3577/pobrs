@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, HashSet};
 
 use pob_core::Game;
+use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, GameDataBundle, ItemAffixDef};
 use pob_poe2::calc::rune_influences;
 use pob_poe2::item::parse_item;
@@ -387,6 +388,18 @@ fn matches_query_filters(affix: &ItemAffixDef, query: &AffixQuery, search: Optio
 }
 
 impl AppState {
+    /// The active build, its game data, and its item `item_id`.
+    pub(in crate::state::items::craft) fn item_and_data(
+        &self,
+        item_id: u32,
+    ) -> Result<(&BuildDocument, &GameDataBundle, &RawItem), AppError> {
+        let doc = self.active_build_ref()?;
+        let bundle = self
+            .bundle(doc.game)
+            .ok_or(AppError::BundleNotLoaded(doc.game))?;
+        Ok((doc, &bundle.data, find_item_ref(doc, item_id)?))
+    }
+
     /// Returns the rollable and craftable affix groups for `item_id` filtered by `query`.
     ///
     /// # Errors
@@ -398,12 +411,7 @@ impl AppState {
         item_id: u32,
         query: &AffixQuery,
     ) -> Result<ItemAffixPool, AppError> {
-        let doc = self.active_build_ref()?;
-        let bundle = self
-            .bundle(doc.game)
-            .ok_or(AppError::BundleNotLoaded(doc.game))?;
-        let raw = find_item_ref(doc, item_id)?;
-        let data = &bundle.data;
+        let (doc, data, raw) = self.item_and_data(item_id)?;
         let editor = CraftText::new(doc.game, raw, Some(data));
         let craft = &editor.properties;
         let base =

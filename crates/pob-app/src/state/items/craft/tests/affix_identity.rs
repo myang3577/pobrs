@@ -22,7 +22,7 @@ fn flask_base(game: Game, name: &str, item_type: &str, req_level: u32) -> Value 
     json!([{"implicit_mod_types": [], "name": name, "base_id": null, "item_type": item_type,
             "sub_type": null, "socket_limit": null, "tags": ["flask", "default"],
             "implicit": null, "req_level": req_level, "req_str": 0, "req_dex": 0, "req_int": 0,
-            "hidden": false, "weapon": null, "armour": null, "flask": flask, "charm": charm,
+            "hidden": false, "granted_skills_have_no_reservation": false, "weapon": null, "armour": null, "flask": flask, "charm": charm,
             "tincture": null}])
 }
 
