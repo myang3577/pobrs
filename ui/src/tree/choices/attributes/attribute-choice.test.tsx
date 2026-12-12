@@ -84,6 +84,48 @@ async function expectAllocated(client: IpcClient, allocated: boolean): Promise<v
   });
 }
 
+/** A Ctrl+Shift click: the left button allocates in weapon set 1, the right one in set 2. */
+function weaponSetClick(canvas: HTMLElement, point: Pointer, button: 0 | 2): void {
+  const init = { ...point, button, ctrlKey: true, shiftKey: true };
+  fireEvent.mouseDown(canvas, init);
+  if (button === 2) {
+    fireEvent.contextMenu(canvas, init);
+  }
+  fireEvent.mouseUp(canvas, init);
+}
+
+/**
+ * Opens the tree and allocates keystone 6 in the main tree. A weapon set path to the attribute
+ * node must start next to it, because it cannot cross a keystone.
+ */
+async function openPoe2TreeForWeaponSets(): ReturnType<typeof openPoe2Tree> {
+  const opened = await openPoe2Tree();
+  click(opened.canvas, await pointOf(opened.client, KEYSTONE_NODE));
+  await vi.waitFor(async () => {
+    const build = await currentBuild(opened.client);
+    expect(build.allocated_nodes).toContain(KEYSTONE_NODE);
+  });
+  return opened;
+}
+
+async function expectInWeaponSet(
+  client: IpcClient,
+  set: "weapon_set1_nodes" | "weapon_set2_nodes",
+): Promise<void> {
+  await vi.waitFor(async () => {
+    const build = await currentBuild(client);
+    expect(build[set]).toContain(ATTRIBUTE_NODE);
+  });
+}
+
+/** Expects the open picker and no allocation, then chooses Dexterity in the picker. */
+async function chooseDexterity(client: IpcClient): Promise<void> {
+  const picker = screen.getByRole("complementary", { name: "Choose attribute" });
+  await expectAllocated(client, false);
+  fireEvent.click(within(picker).getByRole("button", { name: "Dexterity" }));
+  await expectChosen(client, "Dexterity");
+}
+
 describe("poe 2 attribute nodes", () => {
   it("asks for the attribute, shows it on the node, and undoes the choice", async () => {
     const { canvas, client, node } = await openPoe2Tree();
@@ -91,10 +133,7 @@ describe("poe 2 attribute nodes", () => {
     expect(screen.getByRole("tooltip").textContent).toContain("+5 to any Attribute");
 
     click(canvas, node);
-    const picker = screen.getByRole("complementary", { name: "Choose attribute" });
-    await expectAllocated(client, false);
-    fireEvent.click(within(picker).getByRole("button", { name: "Dexterity" }));
-    await expectChosen(client, "Dexterity");
+    await chooseDexterity(client);
     await expectAllocated(client, true);
     expect(screen.queryByRole("complementary", { name: "Choose attribute" })).toBeNull();
     fireEvent.mouseMove(canvas, node);
@@ -144,6 +183,25 @@ describe("poe 2 attribute nodes", () => {
     await expectChosen(client, "Intelligence");
     fireEvent.contextMenu(canvas, node);
     await expectChosen(client, "Strength");
+    expect(screen.queryByRole("complementary", { name: "Choose attribute" })).toBeNull();
+  });
+
+  it("asks for the attribute of a Ctrl+Shift click and allocates it in weapon set 1", async () => {
+    const { canvas, client, node } = await openPoe2TreeForWeaponSets();
+    weaponSetClick(canvas, node, 0);
+    await chooseDexterity(client);
+    await expectInWeaponSet(client, "weapon_set1_nodes");
+    expect(screen.queryByRole("complementary", { name: "Choose attribute" })).toBeNull();
+  });
+
+  it("allocates a Ctrl+Shift click in weapon set 2 with the attribute of a held key", async () => {
+    const { canvas, client, node } = await openPoe2TreeForWeaponSets();
+    fireEvent.keyDown(document.body, { code: "KeyI", key: "i" });
+    weaponSetClick(canvas, node, 2);
+    fireEvent.keyUp(document.body, { code: "KeyI", key: "i" });
+
+    await expectChosen(client, "Intelligence");
+    await expectInWeaponSet(client, "weapon_set2_nodes");
     expect(screen.queryByRole("complementary", { name: "Choose attribute" })).toBeNull();
   });
 

@@ -75,6 +75,7 @@ function grantedGroup(build: BuildView, grant: Grant): SkillGroupView {
     label: "",
     main_active_skill: 1,
     main_active_skill_calcs: 1,
+    optimise_sockets: "hidden",
     slot: grant.slot,
     source: grant.source,
   };

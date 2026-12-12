@@ -27,6 +27,7 @@ import {
   createPassiveCommands,
   createSkillCommands,
   createTreeChoiceCommands,
+  createTreeSpecCommands,
 } from "./ipc-commands";
 import {
   parseAppStatus,
@@ -99,6 +100,7 @@ function createEditCommands(invoke: Invoke): EditCommands {
     ...createPassiveCommands(invoke, edit),
     ...createSkillCommands(invoke, edit),
     ...createTreeChoiceCommands(invoke, edit),
+    ...createTreeSpecCommands(invoke),
     addGem: async (input: AddGemInput) => edit("add_gem", { ...input }),
     addSkillGroup: async (label: string | null, slot: string | null) =>
       edit("add_skill_group", { label, slot }),
@@ -107,6 +109,8 @@ function createEditCommands(invoke: Invoke): EditCommands {
     deleteSet: async (kind: SetKind, setId: number) => edit("delete_set", { kind, setId }),
     duplicateSet: async (input: DuplicateSetInput) => edit("duplicate_set", { ...input }),
     exportBuild: async () => parseExportedBuild(await invoke("export_build"), "export_build"),
+    moveSet: async (kind: SetKind, from: number, to: number) =>
+      edit("move_set", { from, kind, to }),
     newBuild: async (game: Game) => edit("new_build", { game }),
     redoBuild: async () => edit("redo_build", {}),
     removeConfigInput: async (name: string) => edit("remove_config_input", { name }),

@@ -25,15 +25,15 @@ describe("tree pointer", () => {
     fireEvent.mouseMove(canvas, point);
     const tooltip = await screen.findByRole("tooltip");
     await vi.waitFor(() => {
-      expect(tooltip.textContent).toContain("Allocate:");
+      expect(tooltip.textContent).toContain("Allocating this node");
     });
     fireEvent.mouseDown(canvas, { ...point, button: 0 });
     fireEvent.mouseUp(canvas, { ...point, button: 0 });
     await vi.waitFor(() => {
-      expect(tooltip.textContent).not.toContain("Allocate:");
+      expect(tooltip.textContent).not.toContain("Allocating this node");
     });
     await vi.waitFor(() => {
-      expect(tooltip.textContent).toContain("Unallocate:");
+      expect(tooltip.textContent).toContain("Unallocating this node will give you:");
     });
 
     // Wheel zoom clears hover tooltip.

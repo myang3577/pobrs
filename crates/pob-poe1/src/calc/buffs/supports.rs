@@ -32,6 +32,7 @@ pub(super) fn granted_effect(skill: &SkillDef, level: u32) -> GemEffect<'_> {
         skill_stage_count: None,
         actor_level: None,
         tags: &[],
+        source: None,
     }
 }
 
@@ -181,7 +182,7 @@ fn supports_kind(support: &SkillDef, group: &SkillGroup) -> bool {
 /// (`CalcSetup.lua:1882-1901`).
 pub(in crate::calc) fn group_supports<'a>(
     socketing: Socketing<'a, '_>,
-    group: &SkillGroup,
+    group: &'a SkillGroup,
 ) -> Vec<GemEffect<'a>> {
     if group_no_supports(socketing.granted, group) {
         return Vec::new();
@@ -193,7 +194,7 @@ pub(in crate::calc) fn group_supports<'a>(
 
 /// Support effects of a group, of the other groups in its slot for a granted skill, and of the
 /// slots that an item links to its slot.
-fn slot_supports<'a>(socketing: Socketing<'a, '_>, group: &SkillGroup) -> Vec<GemEffect<'a>> {
+fn slot_supports<'a>(socketing: Socketing<'a, '_>, group: &'a SkillGroup) -> Vec<GemEffect<'a>> {
     let Socketing { data, db, .. } = socketing;
     let mut list = Vec::new();
     let extra = extra_supports(db, data, group);
@@ -247,7 +248,7 @@ fn add_slot_supports<'a>(socketing: Socketing<'a, '_>, slot: &str, list: &mut Ve
 
 /// Support effects of the sockets of one group in upstream order: the imbued support, then the
 /// socketed gems. Each goes through [`add_best_support`].
-fn own_supports<'a>(socketing: Socketing<'a, '_>, group: &SkillGroup) -> Vec<GemEffect<'a>> {
+fn own_supports<'a>(socketing: Socketing<'a, '_>, group: &'a SkillGroup) -> Vec<GemEffect<'a>> {
     let Socketing { doc, data, db, .. } = socketing;
     let mut list = Vec::new();
     for effect in imbued_supports(doc, data, group) {
@@ -278,6 +279,7 @@ fn own_supports<'a>(socketing: Socketing<'a, '_>, group: &SkillGroup) -> Vec<Gem
                 skill_stage_count: None,
                 actor_level: None,
                 tags: gem_tags(data, spec),
+                source: Some(spec),
             };
             add_best_support(&mut list, effect);
         }

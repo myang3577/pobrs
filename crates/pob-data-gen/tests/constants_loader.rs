@@ -112,6 +112,25 @@ fn monster_table_clamps_levels() -> TestResult {
     Ok(())
 }
 
+/// Upstream `data.goldRespecPrices` at levels 1, 50, and 100.
+#[test]
+fn gold_respec_price_is_the_upstream_price_of_the_level() -> TestResult {
+    for (game, prices) in [
+        (Game::Poe1, [4, 267, 29_119]),
+        (Game::Poe2, [15, 1089, 10_129]),
+    ] {
+        let path = constants_path(&format!("{game}-gold"));
+        fs::write(&path, complete(game)?.to_string())?;
+        let constants = GameConstants::from_path(game, &path)?;
+        let actual = [1, 50, 100].map(|level| constants.gold_respec_price(level));
+        assert_eq!(actual, prices, "{game}");
+        // Levels outside the table use its nearest end.
+        assert_eq!(constants.gold_respec_price(0), prices[0], "{game}");
+        assert_eq!(constants.gold_respec_price(101), prices[2], "{game}");
+    }
+    Ok(())
+}
+
 fn mapping(json: Value) -> Result<SkillStatMapping, serde_json::Error> {
     serde_json::from_value(json)
 }

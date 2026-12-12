@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 
 use pob_app::node_power_workers;
 
-use super::node_power::{NodePowerBench, next_stat};
+use super::node_power::NodePowerBench;
 use super::summary::{Summary, format_ms, ms_per_item, per_second, summary_row};
 use super::sweep::{SweepResult, SweepTiming};
 use super::{GameBench, ITERATIONS, InteractiveBench, POWER_STAT, SWEEP_NODES};
@@ -157,25 +157,23 @@ fn node_power_tables(g: &GameBench, label: &str) -> String {
         |(id, ms)| (format!("`{id}`"), format_ms(*ms)),
     );
     format!(
-        "\n## Node power heatmap (ms)\n\nStat: {POWER_STAT:?}. Stat switch: {:?}. Hardware \
-         parallelism: {parallelism}. Node power workers: {workers}. Weapon set 0 of each build.\n\n\
+        "\n## Node power heatmap (ms)\n\nStat: {POWER_STAT}. Hardware parallelism: {parallelism}. \
+         Node power workers: {workers}. Weapon set 0 and depth 10 of each build.\n\n\
          | Game | Builds | Candidates | Slowest build | Slowest uncached |\n\
          |---|---:|---:|---|---:|\n\
          | {label} | {} | {candidates} | {slowest} | {slowest_ms} |\n\
          \n| Game and pass | Samples | Min | p50 | Mean | p95 | Max |\n\
          |---|---:|---:|---:|---:|---:|---:|\n{}",
-        next_stat(POWER_STAT),
         bench.builds,
         node_power_rows(label, bench),
     )
 }
 
 fn node_power_rows(label: &str, bench: &NodePowerBench) -> String {
-    let passes: [(&str, Option<&Summary>); 4] = [
+    let passes: [(&str, Option<&Summary>); 3] = [
         ("uncached cold", bench.cold.as_ref()),
         ("uncached warm", bench.warm.as_ref()),
         ("cached same stat", bench.cached.as_ref()),
-        ("cached stat switch", bench.switched.as_ref()),
     ];
     let mut out = String::new();
     for (pass, summary) in passes {
@@ -257,7 +255,6 @@ mod tests {
                 cold: None,
                 warm: None,
                 cached: None,
-                switched: None,
                 skipped: Vec::new(),
             },
             interactive: InteractiveBench {

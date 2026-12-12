@@ -75,3 +75,14 @@
 .timeless-passives li + li {
   margin-top: 0.5rem;
 }
+
+.timeless-fallback-mode {
+  display: flex;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.timeless-fallback-mode label {
+  display: grid;
+  gap: 0.25rem;
+}

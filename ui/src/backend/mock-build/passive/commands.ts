@@ -13,7 +13,8 @@ import {
   recalculate,
   setMasteryEffect,
 } from "../../mock-stats";
-import { setNodeAttribute, setNodeTattoo } from "./choices";
+import { setNodeAttribute, setNodeNote, setNodeTattoo } from "./choices";
+import { createTreeSpecMockCommands } from "./tree-specs";
 import { createTreeToolsMockCommands } from "./tree-tools";
 import { demoTree } from "./demo-tree";
 import { setTreeJewel } from "../../mock-edits";
@@ -29,6 +30,7 @@ type PassiveMockCommands = Pick<
   | "removeAllTattoos"
   | "setMasteryEffect"
   | "setNodeAttribute"
+  | "setNodeNote"
   | "setNodeTattoo"
   | "setPathAttribute"
   | "setTreeJewel"
@@ -50,19 +52,20 @@ interface PassiveMockContext {
 /** Creates the mock IPC handlers for allocation, node power, and the choices on nodes. */
 function createPassiveMockCommands(
   context: PassiveMockContext,
-): PassiveMockCommands & ReturnType<typeof createTreeToolsMockCommands> {
+): PassiveMockCommands &
+  ReturnType<typeof createTreeSpecMockCommands> &
+  ReturnType<typeof createTreeToolsMockCommands> {
   const { edit, keepChoice, loadedContext, requireBuild } = context;
   return {
+    ...createTreeSpecMockCommands(context),
     ...createTreeToolsMockCommands(context),
     allocatePassiveNodes: async (nodeIds, weaponSet) =>
       edit((build) => allocateNodes(build, nodeIds, { tree: demoTree(build.game), weaponSet })),
-    computeNodePower: async (stat, weaponSet) => {
+    computeNodePower: async (request) => {
       const { baseStats, build, tree } = loadedContext();
-      return mockNodePower(build, stat, {
-        evaluate: (path) =>
-          recalculate(allocateNodes(build, path, { tree, weaponSet }), baseStats, tree).stats,
+      return mockNodePower(build, request, {
+        evaluate: (changed) => recalculate(changed, baseStats, tree).stats,
         tree,
-        weaponSet,
       });
     },
     previewMasteryEffect: async (nodeId, effectId) => {
@@ -87,6 +90,7 @@ function createPassiveMockCommands(
       edit((build) => setMasteryEffect(build, { effectId, nodeId }, demoTree(build.game))),
     setNodeAttribute: async (nodeId, attribute) =>
       edit((build) => setNodeAttribute(build, nodeId, { attribute, tree: demoTree(build.game) })),
+    setNodeNote: async (nodeId, text) => edit((build) => setNodeNote(build, nodeId, text)),
     setNodeTattoo: async (nodeId, name) =>
       edit((build) => setNodeTattoo(build, nodeId, { name, tree: demoTree(build.game) })),
     setPathAttribute: async (attribute) =>

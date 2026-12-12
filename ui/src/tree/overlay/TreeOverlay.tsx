@@ -17,26 +17,40 @@ import type {
 import { useEffect, useState } from "react";
 import type { Hover } from "../pointer/use-tree-pointer";
 import { MasterySelector } from "./MasterySelector";
-import type { NodePowerDetail } from "./PowerDetails";
-import { PowerReportPanel } from "./PowerReportPanel";
+import type { NodePowerDetail } from "./power/PowerDetails";
+import { PowerReportPanel } from "./power/PowerReportPanel";
 import type { Size } from "../tree-geometry";
 import { SocketJewelPopover } from "./tools/SocketJewelPopover";
 import type { SocketPopoverTarget } from "./tools/SocketJewelPopover";
 import type { TreeAnnotationIndex } from "../draw/annotations";
-import { TreeTooltip } from "./TreeTooltip";
+import { TreeTooltip } from "./tooltip/TreeTooltip";
+
+/** The result of the power heatmap and the label of its stat. */
+interface HeatmapPower {
+  readonly result: NodePowerResult;
+  readonly label: string;
+}
 
 interface TreeOverlayProps {
   readonly hover: Hover | undefined;
   readonly containerSize: Size;
   readonly pathLength: number;
+  /** The nodes of the Shift trace. `undefined` when the user does not trace. */
+  readonly trace?: readonly number[] | undefined;
   readonly preview: NodeDiffPreview | undefined;
+  /** The stat change of the hovered node alone. */
+  readonly alone?: NodeDiffPreview | undefined;
+  /** The gold to refund one passive point at the character level. */
+  readonly goldPerPoint?: number | undefined;
+  /** The `PoE` 2 build notes by node ID. Absent in `PoE` 1. */
+  readonly notes?: Readonly<Record<string, string>> | undefined;
   readonly annotations?: TreeAnnotationIndex | undefined;
   /** Allocated jewel sockets of the active spec. */
   readonly jewelSockets?: readonly TreeJewelSocketView[] | undefined;
   /** Jewel items of the active build. */
   readonly jewelItems?: readonly JewelItemView[] | undefined;
-  /** The active power heatmap. Its candidates show their power in the tooltip. */
-  readonly power?: NodePowerResult | undefined;
+  /** The active power heatmap. Its nodes show their power in the tooltip. */
+  readonly power?: HeatmapPower | undefined;
   /** The power report drawer. Hidden when `undefined`. */
   readonly report?: ComponentProps<typeof PowerReportPanel>["report"] | undefined;
   readonly masteryEffects: Readonly<Record<string, number>>;
@@ -53,39 +67,67 @@ interface TreeOverlayProps {
   readonly onCloseSocketPopover?: (() => void) | undefined;
 }
 
-function isHideModifierKey(key: string): boolean {
-  return key === "Shift" || key === "Control";
+interface HeldModifiers {
+  readonly ctrl: boolean;
+  readonly shift: boolean;
 }
 
-/** Tracks whether Shift or Control is held to temporarily hide the passive tree tooltip. */
-function useHideTooltipModifier(): boolean {
-  const [hidden, setHidden] = useState(false);
+const NO_MODIFIERS: HeldModifiers = { ctrl: false, shift: false };
+
+/**
+ * Tracks Shift and Control. Like upstream, Ctrl hides the tooltip of any node and Shift hides the
+ * tooltip of a jewel socket; a Shift trace keeps the tooltips of the other nodes.
+ */
+function useHideTooltipModifier(): HeldModifiers {
+  const [held, setHeld] = useState(NO_MODIFIERS);
 
   useEffect(() => {
-    function onKeyDown(event: KeyboardEvent): void {
-      if (isHideModifierKey(event.key)) {
-        setHidden(true);
-      }
-    }
-    function onKeyUp(event: KeyboardEvent): void {
-      if (isHideModifierKey(event.key) && !event.shiftKey && !event.ctrlKey) {
-        setHidden(false);
-      }
+    function onKey(event: KeyboardEvent): void {
+      const next = { ctrl: event.ctrlKey, shift: event.shiftKey };
+      setHeld((prev) => {
+        if (prev.ctrl === next.ctrl && prev.shift === next.shift) {
+          return prev;
+        }
+        return next;
+      });
     }
     function onBlur(): void {
-      setHidden(false);
+      setHeld(NO_MODIFIERS);
     }
-    globalThis.addEventListener("keydown", onKeyDown);
-    globalThis.addEventListener("keyup", onKeyUp);
+    globalThis.addEventListener("keydown", onKey);
+    globalThis.addEventListener("keyup", onKey);
     globalThis.addEventListener("blur", onBlur);
     return (): void => {
-      globalThis.removeEventListener("keydown", onKeyDown);
-      globalThis.removeEventListener("keyup", onKeyUp);
+      globalThis.removeEventListener("keydown", onKey);
+      globalThis.removeEventListener("keyup", onKey);
       globalThis.removeEventListener("blur", onBlur);
     };
   }, []);
 
-  return hidden;
+  return held;
+}
+
+function isTooltipHidden(hover: Hover, held: HeldModifiers): boolean {
+  return held.ctrl || (held.shift && hover.node.kind === "socket");
+}
+
+/** The note of the hovered node. `undefined` in a game without notes. */
+function noteOf(
+  hover: Hover,
+  notes: Readonly<Record<string, string>> | undefined,
+): { readonly text: string | undefined } | undefined {
+  if (notes === undefined) {
+    return undefined;
+  }
+  return { text: notes[String(hover.node.id)] };
+}
+
+/** The length of the trace when the hovered node is part of it. */
+function tracedCount(hover: Hover, trace: readonly number[] | undefined): number | undefined {
+  if (trace === undefined || !trace.includes(hover.node.id)) {
+    return undefined;
+  }
+  return trace.length;
 }
 
 function hoveredMasteryStats(
@@ -119,13 +161,16 @@ function takenOtherMasteryIds(
 
 function hoveredPower(
   hover: Hover | undefined,
-  power: NodePowerResult | undefined,
+  power: HeatmapPower | undefined,
 ): NodePowerDetail | undefined {
-  const entry = power?.entries.find((each) => each.node_id === hover?.node.id);
+  // A mastery shows its best effect.
+  const [entry] = (power?.result.entries ?? [])
+    .filter((each) => each.node_id === hover?.node.id)
+    .toSorted((left, right) => right.power - left.power);
   if (power === undefined || entry === undefined) {
     return undefined;
   }
-  return { baseline: power.baseline_value, entry, stat: power.stat };
+  return { entry, label: power.label };
 }
 
 function hoveredSocketedJewel(
@@ -172,7 +217,11 @@ function TreeOverlay({
   hover,
   containerSize,
   pathLength,
+  trace,
   preview,
+  alone,
+  goldPerPoint,
+  notes,
   annotations,
   jewelSockets,
   jewelItems,
@@ -188,23 +237,28 @@ function TreeOverlay({
   onSetTreeJewel,
   onCloseSocketPopover,
 }: TreeOverlayProps): JSX.Element {
-  const tooltipHidden = useHideTooltipModifier();
+  const held = useHideTooltipModifier();
   const activeSocket = socketForPopover(socketPopover, jewelSockets);
 
   return (
     <>
-      {hover !== undefined && !tooltipHidden && socketPopover === undefined && (
+      {hover !== undefined && !isTooltipHidden(hover, held) && socketPopover === undefined && (
         <TreeTooltip
           hover={hover}
           containerSize={containerSize}
           pathLength={pathLength}
+          tracedNodes={tracedCount(hover, trace)}
           preview={preview}
+          alone={alone}
+          goldPerPoint={goldPerPoint}
+          note={noteOf(hover, notes)}
           socketedJewel={hoveredSocketedJewel(hover, jewelSockets, jewelItems)}
           isAllocatedSocket={isHoveredAllocatedSocket(hover, jewelSockets)}
           canEditJewel={onSetTreeJewel !== undefined}
           anointed={annotations?.anointed.get(hover.node.id)}
           timeless={annotations?.timeless.get(hover.node.id)}
           startDistance={annotations?.startDistance.get(hover.node.id)}
+          thresholdAttributes={annotations?.thresholds.get(hover.node.id)}
           masteryEffectStats={hoveredMasteryStats(hover, masteryEffects)}
           takenMasteryEffectIds={takenOtherMasteryIds(hover, masteryEffects)}
           power={hoveredPower(hover, power)}

@@ -15,7 +15,10 @@ import { ConfirmButton } from "../../../shared/ConfirmButton";
 import type { JSX } from "react";
 import { JewelSockets } from "./JewelSockets";
 import { ResetTreeControl } from "./ResetTreeControl";
+import type { SpecManager } from "../../toolbar/specs/use-spec-manager";
 import { TreeSpecBar } from "./TreeSpecBar";
+import { TreeSpecManager } from "../../toolbar/specs/TreeSpecManager";
+import type { TreeUrlTools } from "../../toolbar/specs/TreeSpecManager";
 
 const NO_SOCKETS: readonly TreeJewelSocketView[] = [];
 const NO_JEWELS: readonly JewelItemView[] = [];
@@ -43,6 +46,10 @@ interface TreeBarExtrasProps {
   readonly onRemoveTattoos?: (() => void) | undefined;
   /** Unallocates all nodes except the class starts. Hidden when omitted. */
   readonly onResetTree?: (() => void) | undefined;
+  /** The tree spec manager popup. */
+  readonly specManager: SpecManager;
+  /** Loads the tooltip of a tree spec. */
+  readonly loadSpecTooltip?: TreeSpecBarProps["loadSpecTooltip"];
 }
 
 function finderWhenLoaded(props: TreeBarExtrasProps): TreeSpecBarProps["timelessFinder"] {
@@ -57,6 +64,36 @@ function compareWhenSupported(props: TreeBarExtrasProps): SpecCompareState | und
     return undefined;
   }
   return props.specCompare;
+}
+
+function urlToolsOf(props: TreeBarExtrasProps): TreeUrlTools | undefined {
+  const { exportActiveTreeUrl, onImportTreeUrl } = props;
+  if (!props.hasBuild || exportActiveTreeUrl === undefined || onImportTreeUrl === undefined) {
+    return undefined;
+  }
+  return {
+    buildRevision: props.buildRevision ?? INITIAL_VERSION,
+    onExportUrl: exportActiveTreeUrl,
+    onImportUrl: onImportTreeUrl,
+  };
+}
+
+/** The "Manage Passive Trees" popup while it is open. */
+function renderSpecManager(props: TreeBarExtrasProps): JSX.Element | undefined {
+  const { specManager, specs } = props;
+  if (!specManager.open || specs === undefined) {
+    return undefined;
+  }
+  return (
+    <TreeSpecManager
+      specs={specs}
+      rows={specManager.rows}
+      loadTooltip={props.loadSpecTooltip}
+      revision={`${props.buildGeneration}:${props.buildRevision}`}
+      urlTools={urlToolsOf(props)}
+      onClose={specManager.handleClose}
+    />
+  );
 }
 
 /** Tree spec, compare, URL, finder, jewel, and reset controls at the start of the tree bar. */
@@ -74,6 +111,8 @@ function treeBarExtras(props: TreeBarExtrasProps): JSX.Element {
         finderGame={game}
         finderScope={`${props.buildGeneration}:${props.buildRevision}`}
         timelessFinder={finderWhenLoaded(props)}
+        onManageSpecs={props.specManager.handleOpen}
+        loadSpecTooltip={props.loadSpecTooltip}
       />
       {hasBuild && onSetTreeJewel !== undefined && (
         <JewelSockets
@@ -97,6 +136,7 @@ function treeBarExtras(props: TreeBarExtrasProps): JSX.Element {
           onConfirm={props.onRemoveTattoos}
         />
       )}
+      {renderSpecManager(props)}
     </>
   );
 }

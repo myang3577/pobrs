@@ -1,24 +1,35 @@
 //! Parallel seed search of a timeless jewel in one socket, outside the state lock.
 
-use std::cmp::Ordering;
 use std::collections::HashSet;
 use std::sync::Arc;
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_data_gen::tree::NodeKind;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe1::calc::{TimelessModRef, TimelessScanError, TimelessSeedScan};
+use pob_poe1::calc::{TimelessScanError, TimelessSeedScan, timeless_radius_nodes};
 
+use super::score::{
+    ProtectedNotables, Protection, SeedScore, Wanted, compare_scores, score_seed, wanted_filters,
+};
+use super::totals::MILITANT_FAITH;
 use super::types::{
     TimelessMatchedNode, TimelessModFilter, TimelessSeedMatch, TimelessSeedSearchRequest,
     TimelessSeedSearchResult,
 };
-use super::{MAX_RESULTS, jewel_kind, validate_conqueror, validate_socket};
+use super::{MAX_RESULTS, jewel_kind, searchable_mods, validate_conqueror, validate_socket};
 use crate::evaluate::{available_workers, evaluate_parallel};
-use crate::state::passive::spec_and_tree;
+use crate::state::passive::{spec_and_tree, unallocated_within};
 use crate::{AppError, AppState, GameBundle};
 
 /// Most worker threads of one search.
 const MAX_SEARCH_WORKERS: usize = 16;
+
+/// Largest `Node Distance` (`socketFilterAdditionalDistanceMAX`).
+const MAX_NODE_DISTANCE: u32 = 10;
+
+/// Jewel types that can protect allocated passives: Militant Faith and Reclaimed Malevolence.
+const PROTECTING_TYPES: [u8; 2] = [MILITANT_FAITH, RECLAIMED_MALEVOLENCE];
+const RECLAIMED_MALEVOLENCE: u8 = 11;
 
 /// Copy of the active build, its game data, and a checked request, for a seed search outside
 /// the state lock.
@@ -29,20 +40,6 @@ pub struct TimelessSeedSearchSnapshot {
     request: TimelessSeedSearchRequest,
 }
 
-/// A tree passive that gets the Legion passive of a filter.
-struct Hit<'a> {
-    node_id: u32,
-    filter: usize,
-    found: TimelessModRef<'a>,
-}
-
-/// Score of one seed before its stat lines are read.
-struct SeedScore<'a> {
-    seed: u32,
-    total_score: f64,
-    hits: Vec<Hit<'a>>,
-}
-
 impl AppState {
     /// Checks `request` and copies the active build and its game data for
     /// [`TimelessSeedSearchSnapshot::run`].
@@ -51,8 +48,8 @@ impl AppState {
     ///
     /// Returns an error if no `PoE` 1 build is imported, its game data is not loaded, it has no
     /// passive spec, or the request is not valid: an unknown jewel type, socket, or conqueror, no
-    /// filters, a repeated or unknown Legion passive id, or a weight that is not finite and at
-    /// least zero.
+    /// filters, a repeated or unknown Legion passive id, a weight that is not finite, or a
+    /// negative weight of a filter.
     pub fn timeless_search_snapshot(
         &self,
         request: &TimelessSeedSearchRequest,
@@ -61,26 +58,20 @@ impl AppState {
         let kind = jewel_kind(request.jewel_type)?;
         validate_socket(context.tree, request.socket_node_id)?;
         validate_conqueror(kind, &request.conqueror)?;
-        if request.filters.is_empty() {
+        if request.filters.is_empty() && request.fallback_filters.is_empty() {
             return Err(AppError::InvalidInput(
                 "a timeless jewel search needs at least one filter".to_owned(),
             ));
         }
-        let searchable: HashSet<&str> = kind
-            .searchable_mods(&context.bundle.data.legion)
-            .into_iter()
-            .map(|found| found.def.id.as_str())
-            .collect();
-        let mut seen = HashSet::new();
-        for filter in &request.filters {
-            validate_filter(filter, &searchable, kind.name)?;
-            if !seen.insert(filter.mod_id.as_str()) {
-                return Err(AppError::InvalidInput(format!(
-                    "filter {:?} is repeated",
-                    filter.mod_id
-                )));
-            }
-        }
+        let mods = searchable_mods(kind, &context.bundle.data);
+        let searchable: HashSet<&str> = mods.iter().map(|found| found.id.as_str()).collect();
+        validate_node_filter(request, context.spec)?;
+        let filters = FilterCheck {
+            searchable: &searchable,
+            jewel: kind.name,
+        };
+        filters.all(&request.filters, false)?;
+        filters.all(&request.fallback_filters, true)?;
         let bundle = self
             .bundle_shared(context.doc.game)
             .ok_or(AppError::BundleNotLoaded(context.doc.game))?;
@@ -108,27 +99,108 @@ impl AppState {
     }
 }
 
-fn validate_filter(
-    filter: &TimelessModFilter,
-    searchable: &HashSet<&str>,
-    jewel: &str,
+/// Checks `Node Distance` and the protected passives.
+fn validate_node_filter(
+    request: &TimelessSeedSearchRequest,
+    spec: &TreeSpec,
 ) -> Result<(), AppError> {
-    if !filter.weight.is_finite() || filter.weight < 0.0 {
+    if request.node_distance > MAX_NODE_DISTANCE {
         return Err(AppError::InvalidInput(format!(
-            "weight of filter {:?} must be finite and at least zero",
-            filter.mod_id
+            "node distance must be at most {MAX_NODE_DISTANCE}"
         )));
     }
-    if !searchable.contains(filter.mod_id.as_str()) {
-        return Err(AppError::InvalidInput(format!(
-            "{jewel} cannot give Legion passive {:?}",
-            filter.mod_id
-        )));
+    if request.protected_nodes.is_empty() {
+        return Ok(());
     }
-    Ok(())
+    if !request.allocated_only || !PROTECTING_TYPES.contains(&request.jewel_type) {
+        return Err(AppError::InvalidInput(
+            "only Militant Faith and Reclaimed Malevolence with Filter Nodes protect passives"
+                .to_owned(),
+        ));
+    }
+    match request
+        .protected_nodes
+        .iter()
+        .find(|id| !spec.nodes.contains(id))
+    {
+        Some(id) => Err(AppError::InvalidInput(format!(
+            "protected passive {id} is not allocated"
+        ))),
+        None => Ok(()),
+    }
+}
+
+/// Checks the filters of a search against the searchable Legion passives of its jewel type.
+struct FilterCheck<'a> {
+    searchable: &'a HashSet<&'a str>,
+    jewel: &'a str,
+}
+
+impl FilterCheck<'_> {
+    /// Checks `filters`: each id once, and a finite weight. Only a fallback weight can be
+    /// negative, as a generated weight of a passive that lowers the stat.
+    fn all(&self, filters: &[TimelessModFilter], fallback: bool) -> Result<(), AppError> {
+        let mut seen = HashSet::new();
+        for filter in filters {
+            let weights = [filter.weight, filter.second_weight];
+            if weights
+                .iter()
+                .any(|weight| !weight.is_finite() || (!fallback && *weight < 0.0))
+            {
+                return Err(AppError::InvalidInput(format!(
+                    "weight of filter {:?} must be finite and at least zero",
+                    filter.mod_id
+                )));
+            }
+            if !self.searchable.contains(filter.mod_id.as_str()) {
+                return Err(AppError::InvalidInput(format!(
+                    "{} cannot give Legion passive {:?}",
+                    self.jewel, filter.mod_id
+                )));
+            }
+            if !seen.insert(filter.mod_id.as_str()) {
+                return Err(AppError::InvalidInput(format!(
+                    "filter {:?} is repeated",
+                    filter.mod_id
+                )));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The filters, then the fallback filters of the Legion passives that the filters leave out
+/// (`searchListCombinedTbl`).
+fn combined_filters(request: &TimelessSeedSearchRequest) -> Vec<TimelessModFilter> {
+    let fallback = request.fallback_filters.iter().filter(|fallback| {
+        !request
+            .filters
+            .iter()
+            .any(|filter| filter.mod_id == fallback.mod_id)
+    });
+    request.filters.iter().chain(fallback).cloned().collect()
 }
 
 impl TimelessSeedSearchSnapshot {
+    /// The passives that the scan reads (`Filter Nodes`): the allocated passives, and the
+    /// unallocated passives within `Node Distance`. `None` reads every passive. Reclaimed
+    /// Malevolence follows its path to the class start, so it reads every passive.
+    fn scanned_nodes(&self, spec: &TreeSpec) -> Result<Option<HashSet<u32>>, AppError> {
+        let request = &self.request;
+        if !request.allocated_only || request.jewel_type == RECLAIMED_MALEVOLENCE {
+            return Ok(None);
+        }
+        let mut nodes: HashSet<u32> = spec.nodes.iter().copied().collect();
+        if request.node_distance > 0 {
+            nodes.extend(unallocated_within(
+                &self.doc,
+                &self.bundle,
+                request.node_distance,
+            )?);
+        }
+        Ok(Some(nodes))
+    }
+
     /// Reads every seed of the jewel type on parallel worker threads and returns the best seeds.
     ///
     /// # Errors
@@ -138,13 +210,14 @@ impl TimelessSeedSearchSnapshot {
     pub fn run(&self) -> Result<TimelessSeedSearchResult, AppError> {
         let request = &self.request;
         let (spec, tree) = spec_and_tree(&self.doc, &self.bundle)?;
+        let only = self.scanned_nodes(spec)?;
         let scan = TimelessSeedScan::new(
             &self.bundle.data,
             tree,
             spec,
             request.jewel_type,
             request.socket_node_id,
-            request.allocated_only,
+            only.as_ref(),
         )
         .map_err(|err| match err {
             TimelessScanError::Table(message) => AppError::Bundle(message),
@@ -152,18 +225,36 @@ impl TimelessSeedSearchSnapshot {
         })?;
         let seeds = scan.seeds();
         let workers = available_workers(MAX_SEARCH_WORKERS);
+        let protection = Protection::new(
+            &request.protected_nodes,
+            request.jewel_type == RECLAIMED_MALEVOLENCE,
+        );
+        let allocated = timeless_radius_nodes(tree, request.socket_node_id)
+            .into_iter()
+            .filter(|id| spec.nodes.contains(id))
+            .filter(|&id| {
+                tree.node(id)
+                    .is_some_and(|node| node.kind == NodeKind::Notable)
+            })
+            .count();
+        let notables = ProtectedNotables {
+            protected: request.protected_nodes.len(),
+            allocated,
+        };
+        let filters = combined_filters(request);
+        let wanted = wanted_filters(&filters, request.jewel_type, &scan, &notables);
         let mut scores = evaluate_parallel(
             &seeds,
             workers,
             || (),
-            |(), &seed| score_seed(&scan, &request.filters, seed),
+            |(), &seed| score_seed(&scan, (&wanted, &protection), seed),
         );
         let total_matches = scores.len();
         scores.sort_by(compare_scores);
         scores.truncate(MAX_RESULTS);
         let results = scores
             .into_iter()
-            .map(|score| seed_match(&scan, tree, spec, &request.filters, &score))
+            .map(|score| seed_match(&scan, tree, spec, &wanted, &score))
             .collect();
         Ok(TimelessSeedSearchResult {
             jewel_type: request.jewel_type,
@@ -175,60 +266,18 @@ impl TimelessSeedSearchSnapshot {
     }
 }
 
-/// Matches of one seed, or `None` when it has none or fewer than the `min_count` of a filter.
-fn score_seed<'a>(
-    scan: &TimelessSeedScan<'a>,
-    filters: &[TimelessModFilter],
-    seed: u32,
-) -> Option<SeedScore<'a>> {
-    let mut counts = vec![0_usize; filters.len()];
-    let mut total_score = 0.0;
-    let mut hits = Vec::new();
-    for node in scan.seed_nodes(seed) {
-        for (filter, (wanted, count)) in filters.iter().zip(&mut counts).enumerate() {
-            let Some(found) = node.mods.iter().find(|found| found.def.id == wanted.mod_id) else {
-                continue;
-            };
-            *count += 1;
-            total_score += wanted.weight;
-            hits.push(Hit {
-                node_id: node.node_id,
-                filter,
-                found: *found,
-            });
-        }
-    }
-    let enough = filters
-        .iter()
-        .zip(&counts)
-        .all(|(filter, count)| *count >= filter.min_count);
-    (enough && !hits.is_empty()).then_some(SeedScore {
-        seed,
-        total_score,
-        hits,
-    })
-}
-
-/// Higher score first, then more matches, then the lower seed.
-fn compare_scores(a: &SeedScore<'_>, b: &SeedScore<'_>) -> Ordering {
-    b.total_score
-        .total_cmp(&a.total_score)
-        .then_with(|| b.hits.len().cmp(&a.hits.len()))
-        .then_with(|| a.seed.cmp(&b.seed))
-}
-
 fn seed_match(
     scan: &TimelessSeedScan<'_>,
     tree: &PassiveTreeData,
     spec: &TreeSpec,
-    filters: &[TimelessModFilter],
+    wanted: &[Wanted],
     score: &SeedScore<'_>,
 ) -> TimelessSeedMatch {
     let matches = score
         .hits
         .iter()
         .filter_map(|hit| {
-            let filter = filters.get(hit.filter)?;
+            let filter = wanted.get(hit.filter)?;
             let change = scan.node_change(score.seed, hit.node_id);
             Some(TimelessMatchedNode {
                 node_id: hit.node_id,
@@ -238,7 +287,7 @@ fn seed_match(
                 mod_name: hit.found.def.name.clone(),
                 stat_lines: change.map_or_default(|change| change.stat_lines),
                 is_replacement: hit.found.replaces,
-                weight: filter.weight,
+                weight: hit.score,
             })
         })
         .collect();

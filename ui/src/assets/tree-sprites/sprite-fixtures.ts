@@ -259,11 +259,13 @@ function treeNode(id: number, overrides: Partial<TreeNodeView> = {}): TreeNodeVi
   return {
     ascendancy: false,
     ascendancy_name: null,
+    granted_skills: [],
     id,
     kind: "normal",
     mastery_effects: [],
     name: `Node ${id}`,
     stats: [],
+    unsupported_lines: [],
     x: 0,
     y: 0,
     ...overrides,

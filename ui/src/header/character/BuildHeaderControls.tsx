@@ -13,7 +13,7 @@ import { ClassSelects } from "./ClassSelects";
 import type { JSX } from "react";
 import { LevelControl } from "./LevelControl";
 import { LoadoutButton } from "../modals/loadout/LoadoutButton";
-import { PointSummary } from "../../tree/toolbar/PointSummary";
+import { PointSummary } from "../../tree/toolbar/points/PointSummary";
 import { classesForGame } from "../game-metadata";
 
 const NO_ASCENDANCIES: readonly AscendancyView[] = [];

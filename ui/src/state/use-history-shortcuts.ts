@@ -1,7 +1,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 
 interface HistoryShortcuts {
   readonly canUndo: boolean;
@@ -66,24 +66,24 @@ function historyKey(event: KeyboardEvent): HistoryKey {
  * the native text editing.
  */
 function useHistoryShortcuts({ canUndo, canRedo, onUndo, onRedo }: HistoryShortcuts): void {
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent): void {
-      const action = historyKey(event);
-      if (action === undefined || isTextEditing(event.target) || isModalOpen()) {
-        return;
-      }
-      event.preventDefault();
-      if (action === "undo" && canUndo) {
-        onUndo();
-      } else if (action === "redo" && canRedo) {
-        onRedo();
-      }
+  const onKeyDown = useEffectEvent((event: KeyboardEvent): void => {
+    const action = historyKey(event);
+    if (action === undefined || isTextEditing(event.target) || isModalOpen()) {
+      return;
     }
+    event.preventDefault();
+    if (action === "undo" && canUndo) {
+      onUndo();
+    } else if (action === "redo" && canRedo) {
+      onRedo();
+    }
+  });
+  useEffect(() => {
     document.addEventListener("keydown", onKeyDown);
     return (): void => {
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [canRedo, canUndo, onRedo, onUndo]);
+  }, []);
 }
 
 export { isModalOpen, isTextEditing, useHistoryShortcuts };

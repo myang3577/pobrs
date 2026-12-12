@@ -8,7 +8,6 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 // Each test renders once, so inline prop objects cost nothing.
-/* oxlint-disable react-perf/jsx-no-new-object-as-prop */
 
 // Tauri payloads use null for Option::None.
 /* oxlint-disable unicorn/no-null */
@@ -18,7 +17,7 @@ import type { IpcClient, RankGemsInput } from "../../../backend/types";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { currentBuild, openTab, renderLoadedPoe1 } from "../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
-import { GemRankControls } from "./GemRankControls";
+import { RankSettings } from "./RankSettings";
 import { mockGemRanking } from "../../../backend/mock-build/gems";
 
 const DEFAULT_INPUT: RankGemsInput = {
@@ -35,12 +34,11 @@ function rankedNames(): string[] {
     .map((button) => button.firstChild?.nextSibling?.textContent ?? "");
 }
 
-/** Opens the gem browser of the demo group and turns ranking on. */
+/** Opens the gem browser of the demo group, which sorts gems by DPS as a new build does. */
 async function openRanking(): Promise<IpcClient> {
   const client = await renderLoadedPoe1();
   openTab("Skills");
   fireEvent.click(screen.getByRole("button", { name: "Browse gems for Main" }));
-  fireEvent.click(screen.getByLabelText("Rank gems for Main"));
   await screen.findByText(/^Baseline /u);
   return client;
 }
@@ -58,8 +56,10 @@ describe("gem ranking", () => {
     expect(expected).not.toContain("Melee Physical Damage Support");
     expect(screen.queryByRole("list", { name: "Gems for Main" })).toBeNull();
 
-    fireEvent.click(screen.getByLabelText("Rank gems for Main"));
-    expect(screen.queryByRole("list", { name: "Ranked gems for Main" })).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Sort gems by DPS" }));
+    await vi.waitFor(() => {
+      expect(screen.queryByRole("list", { name: "Ranked gems for Main" })).toBeNull();
+    });
     expect(screen.getByRole("list", { name: "Gems for Main" })).toBeInstanceOf(HTMLElement);
   });
 
@@ -82,10 +82,10 @@ describe("gem ranking", () => {
     );
   });
 
-  it("requests the selected metric", async () => {
+  it("requests the stat of the sort field of the Gem Options", async () => {
     const client = await openRanking();
     const rank = vi.spyOn(client, "rankGems");
-    fireEvent.change(screen.getByLabelText("Rank metric for Main"), { target: { value: "ehp" } });
+    fireEvent.change(screen.getByLabelText("Sort stat"), { target: { value: "TotalEHP" } });
     await expect(screen.findByText("Baseline Total EHP: 31.3k")).resolves.toBeInstanceOf(
       HTMLElement,
     );
@@ -201,17 +201,17 @@ describe("gem ranking", () => {
     vi.spyOn(client, "rankGems").mockRejectedValue(new Error("skill group 0 not found"));
     openTab("Skills");
     fireEvent.click(screen.getByRole("button", { name: "Browse gems for Main" }));
-    fireEvent.click(screen.getByLabelText("Rank gems for Main"));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe("Ranking failed: skill group 0 not found");
   });
 
   it("offers the Lineage chip for PoE 2", () => {
     render(
-      <GemRankControls
+      <RankSettings
         game="poe2"
         groupTitle="Main"
-        options={{ ...INITIAL_RANK_OPTIONS, enabled: true }}
+        defaultQuality={0}
+        options={INITIAL_RANK_OPTIONS}
         onChange={vi.fn<() => void>()}
       />,
     );

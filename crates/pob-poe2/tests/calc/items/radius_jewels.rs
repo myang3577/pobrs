@@ -20,12 +20,12 @@ const UNALLOCATED: &str = "Unallocated";
 fn test_tree(nodes: &[TestNode]) -> Result<(PassiveTreeData, String), String> {
     let mut groups = vec![json!({"id":1,"x":0.0,"y":0.0,"orbits":[0],"nodes":[1,2]})];
     let mut tree_nodes = vec![
-        json!({"mastery_effect_ids": [], "free_allocate": false, "id":1,"name":"R","kind":"class_start","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0}),
-        json!({"mastery_effect_ids": [], "free_allocate": false, "id":2,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0}),
+        json!({"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id":1,"name":"R","kind":"class_start","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0}),
+        json!({"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id":2,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0}),
     ];
     for &(id, name, kind, stat, x) in nodes {
         groups.push(json!({"id":id,"x":x,"y":0.0,"orbits":[0],"nodes":[id]}));
-        tree_nodes.push(json!({"mastery_effect_ids": [], "free_allocate": false, "id":id,"name":name,"kind":kind,"stats":[stat],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":id,"orbit":0,"orbit_index":0}));
+        tree_nodes.push(json!({"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id":id,"name":name,"kind":kind,"stats":[stat],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":id,"orbit":0,"orbit_index":0}));
     }
     let tree: PassiveTreeData = serde_json::from_value(json!({
         "mastery_effects": {},
@@ -241,10 +241,10 @@ fn baryanic_leylines_upgrades_only_non_unique_time_lost_jewel_radius() -> Result
             {"id":4,"x":4000.0,"y":0.0,"orbits":[0],"nodes":[4]}
         ],
         "nodes":[
-            {"mastery_effect_ids": [], "free_allocate": false, "id":1,"name":"R","kind":"class_start","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0},
-            {"mastery_effect_ids": [], "free_allocate": false, "id":2,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0},
-            {"mastery_effect_ids": [], "free_allocate": false, "id":3,"name":"Far","kind":"normal","stats":["+10 to Dexterity"],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":3,"orbit":0,"orbit_index":0},
-            {"mastery_effect_ids": [], "free_allocate": false, "id":4,"name":"Baryanic Leylines","kind":"notable","ascendancy_name":"Disciple of Varashta","stats":["Non-Unique Time-Lost Jewels have 40% increased radius"],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":4,"orbit":0,"orbit_index":0}
+            {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id":1,"name":"R","kind":"class_start","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0},
+            {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id":2,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0},
+            {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id":3,"name":"Far","kind":"normal","stats":["+10 to Dexterity"],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":3,"orbit":0,"orbit_index":0},
+            {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id":4,"name":"Baryanic Leylines","kind":"notable","ascendancy_name":"Disciple of Varashta","stats":["Non-Unique Time-Lost Jewels have 40% increased radius"],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":4,"orbit":0,"orbit_index":0}
         ],
         "classes":[sorceress_class()]
     }))

@@ -49,7 +49,12 @@ fn tree() -> Result<PassiveTreeData, String> {
         ] {
             node.insert(key.to_owned(), Value::Null);
         }
-        for key in ["out_edges", "in_edges", "mastery_effect_ids"] {
+        for key in [
+            "out_edges",
+            "in_edges",
+            "mastery_effect_ids",
+            "unlock_nodes",
+        ] {
             node.insert(key.to_owned(), json!([]));
         }
         node.insert("grant_passive_points".to_owned(), json!(0));

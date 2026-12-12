@@ -7,6 +7,7 @@
 import type {
   AnointedNode,
   PassiveTreeAnnotations,
+  ThresholdAttribute,
   TimelessNodeAnnotation,
 } from "../../backend/tree-annotations";
 import type { Game, TreeNodeKind, TreeNodeView } from "../../backend/types";
@@ -47,6 +48,8 @@ interface TreeAnnotationIndex {
   readonly classStartNodes: ReadonlySet<number>;
   /** The distance of each allocated socket to the class start, by socket node ID. */
   readonly startDistance: ReadonlyMap<number, number>;
+  /** The threshold jewel attributes that each socket supports, by socket node ID. */
+  readonly thresholds: ReadonlyMap<number, readonly ThresholdAttribute[]>;
 }
 
 const NO_ANNOTATIONS: TreeAnnotationIndex = {
@@ -54,6 +57,7 @@ const NO_ANNOTATIONS: TreeAnnotationIndex = {
   classStartNodes: new Set(),
   radiusNodes: new Map(),
   startDistance: new Map(),
+  thresholds: new Map(),
   timeless: new Map(),
 };
 
@@ -73,6 +77,9 @@ function indexAnnotations(annotations?: PassiveTreeAnnotations): TreeAnnotationI
     ),
     startDistance: new Map(
       annotations.class_start_paths.map((path) => [path.socket_id, path.distance]),
+    ),
+    thresholds: new Map(
+      annotations.threshold_sockets.map((socket) => [socket.socket_id, socket.attributes]),
     ),
     timeless: new Map(annotations.timeless_nodes.map((node) => [node.node_id, node])),
   };

@@ -21,21 +21,21 @@ const FIXTURE: &str = r#"{
     {"id": 2, "x": 100.5, "y": -40.25, "orbits": [0, 2], "nodes": [10, 11]}
   ],
   "nodes": [
-    {"mastery_effect_ids": [], "free_allocate": false, "id": 1, "name": "SCION", "kind": "class_start", "ascendancy_name": null,
+    {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 1, "name": "SCION", "kind": "class_start", "ascendancy_name": null,
      "class_start_index": 0, "group_id": 1, "orbit": 0, "orbit_index": 0,
      "out_edges": [2], "in_edges": [], "stats": [], "grant_passive_points": 0},
-    {"mastery_effect_ids": [], "free_allocate": false, "id": 2, "name": "Small", "kind": "normal", "ascendancy_name": null,
+    {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 2, "name": "Small", "kind": "normal", "ascendancy_name": null,
      "class_start_index": null, "group_id": 1, "orbit": 0, "orbit_index": 0,
      "out_edges": [], "in_edges": [1, 3], "stats": ["+10 to Strength"], "grant_passive_points": 0,
      "multiple_choice_option": true},
-    {"mastery_effect_ids": [], "free_allocate": false, "id": 3, "name": "Big", "kind": "keystone", "ascendancy_name": null,
+    {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 3, "name": "Big", "kind": "keystone", "ascendancy_name": null,
      "class_start_index": null, "group_id": 1, "orbit": 0, "orbit_index": 0,
      "out_edges": [2], "in_edges": [], "stats": ["Does a thing"], "grant_passive_points": 0},
-    {"mastery_effect_ids": [], "free_allocate": false, "id": 10, "name": "Island", "kind": "notable", "ascendancy_name": null,
+    {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 10, "name": "Island", "kind": "notable", "ascendancy_name": null,
      "class_start_index": null, "group_id": 2, "orbit": 2, "orbit_index": 1,
      "out_edges": [11], "in_edges": [], "stats": [], "grant_passive_points": 1,
      "recipe": ["AmberOil", "VerdantOil", "AzureOil"]},
-    {"mastery_effect_ids": [], "free_allocate": false, "id": 11, "name": "Socket", "kind": "jewel_socket", "ascendancy_name": null,
+    {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 11, "name": "Socket", "kind": "jewel_socket", "ascendancy_name": null,
      "class_start_index": null, "group_id": 2, "orbit": 2, "orbit_index": 3,
      "out_edges": [], "in_edges": [10], "stats": [], "grant_passive_points": 0}
   ]
@@ -112,24 +112,27 @@ fn recipe_defaults_to_empty_and_round_trips() -> Result<(), String> {
 }
 
 #[test]
-fn tooltip_text_and_unlock_constraint_default_to_empty_and_round_trip() -> Result<(), String> {
+fn tooltip_text_defaults_to_empty_and_unlock_nodes_round_trip() -> Result<(), String> {
     let legacy = load(FIXTURE)?;
     let node = legacy.node(3).ok_or("missing node 3")?;
     assert_eq!(node.reminder_text, [] as [String; 0]);
     assert_eq!(node.flavour_text, [] as [String; 0]);
-    assert!(!node.unlock_constraint);
+    assert_eq!(node.unlock_nodes, [] as [u32; 0]);
     let json = serde_json::to_value(node).map_err(|err| err.to_string())?;
     assert!(json.get("reminder_text").is_none());
     assert!(json.get("flavour_text").is_none());
-    assert!(json.get("unlock_constraint").is_none());
 
-    let with_text = FIXTURE.replace(
-        r#""stats": ["Does a thing"], "grant_passive_points": 0}"#,
-        r#""stats": ["Does a thing"], "grant_passive_points": 0,
+    let with_text = FIXTURE
+        .replace(
+            r#""unlock_nodes": [], "free_allocate": false, "id": 3,"#,
+            r#""unlock_nodes": [5571], "free_allocate": false, "id": 3,"#,
+        )
+        .replace(
+            r#""stats": ["Does a thing"], "grant_passive_points": 0}"#,
+            r#""stats": ["Does a thing"], "grant_passive_points": 0,
          "reminder_text": ["(Recently refers to the past 4 seconds)"],
-         "flavour_text": ["Why should I dodge blows", "that I do not fear?"],
-         "unlock_constraint": true}"#,
-    );
+         "flavour_text": ["Why should I dodge blows", "that I do not fear?"]}"#,
+        );
     let tree = load(&with_text)?;
     let node = tree.node(3).ok_or("missing node 3")?;
     assert_eq!(
@@ -140,13 +143,13 @@ fn tooltip_text_and_unlock_constraint_default_to_empty_and_round_trip() -> Resul
         node.flavour_text,
         ["Why should I dodge blows", "that I do not fear?"]
     );
-    assert!(node.unlock_constraint);
+    assert_eq!(node.unlock_nodes, [5571]);
     let json = serde_json::to_value(node).map_err(|err| err.to_string())?;
     assert_eq!(
         json["flavour_text"],
         serde_json::json!(["Why should I dodge blows", "that I do not fear?"])
     );
-    assert_eq!(json["unlock_constraint"], serde_json::json!(true));
+    assert_eq!(json["unlock_nodes"], serde_json::json!([5571]));
     Ok(())
 }
 
@@ -326,7 +329,7 @@ fn visual_fields_default_to_none_and_round_trip_when_present() -> Result<(), Str
         "background": { "image": "PSGroupBackground3", "is_half_image": true }
       }],
       "nodes": [{
-        "mastery_effect_ids": [], "free_allocate": false,
+        "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
         "id": 1,
         "name": "Start",
         "kind": "class_start",

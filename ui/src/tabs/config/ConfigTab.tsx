@@ -44,6 +44,7 @@ function ConfigTab(props: ConfigTabProps): JSX.Element {
         onDuplicate={edits.handleDuplicateSet}
         onRename={edits.handleRenameSet}
         onDelete={edits.handleDeleteSet}
+        onMove={edits.handleMoveSet}
       />
       {notice !== undefined && (
         <p className="muted" role={noticeRole(sections)}>

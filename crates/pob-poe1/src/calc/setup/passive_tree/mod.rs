@@ -3,6 +3,8 @@
 
 mod allocated;
 mod annotations;
+mod node_mods;
+mod node_tooltip;
 mod radius;
 mod radius_funcs;
 mod radius_geometry;
@@ -15,14 +17,17 @@ mod timeless_scan;
 
 pub(super) use allocated::add_tree_effects;
 pub use annotations::passive_tree_annotations;
+pub(super) use node_mods::{final_node_mods, node_mods};
+pub use node_tooltip::{node_granted_skills, unsupported_stat_lines};
 pub(super) use radius::RadiusJewels;
 pub(in crate::calc) use radius::is_jewel_line;
 pub use radius_geometry::TreeGeometry;
 pub(super) use timeless::Conquests;
 pub use timeless_catalog::{
-    TimelessConqueror, TimelessJewelKind, TimelessModRef, timeless_jewel_kind, timeless_jewel_kinds,
+    TimelessConqueror, TimelessJewelKind, TimelessModRef, rolled_legion_lines, timeless_jewel_kind,
+    timeless_jewel_kinds,
 };
 pub use timeless_scan::{
     TimelessNodeChange, TimelessScanError, TimelessSeedNode, TimelessSeedScan,
-    timeless_radius_nodes, timeless_radius_nodes_with,
+    TimelessSmallPassives, active_ascendancy, timeless_radius_nodes, timeless_radius_nodes_with,
 };

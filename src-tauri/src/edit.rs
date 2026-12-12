@@ -30,6 +30,7 @@ pub(crate) mod skills;
 #[cfg(test)]
 mod skills_tests;
 pub(crate) mod tree_choices;
+pub(crate) mod tree_specs;
 
 pub use config::ConfigValuePayload;
 
@@ -126,8 +127,8 @@ impl DesktopState {
         &self,
         group_index: usize,
         pick: &GemPick<'_>,
-        level: u32,
-        quality: u32,
+        level: Option<u32>,
+        quality: Option<u32>,
     ) -> Result<BuildView, String> {
         self.edit(|state| state.add_gem(group_index, pick, level, quality))
     }
@@ -316,8 +317,8 @@ pub(crate) async fn add_gem(
     name_spec: String,
     gem_id: Option<String>,
     skill_id: Option<String>,
-    level: u32,
-    quality: u32,
+    level: Option<u32>,
+    quality: Option<u32>,
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {

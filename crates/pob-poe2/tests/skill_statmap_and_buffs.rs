@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 const TEST_TREE_JSON: &str = r#"{
   "mastery_effects": {},
   "nodes": [{
-    "mastery_effect_ids": [], "free_allocate": false,
+    "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
     "id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
     "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
     "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0

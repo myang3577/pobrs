@@ -102,4 +102,25 @@ function setNodeTattoo(
   };
 }
 
-export { setNodeTattoo, setNodeAttribute, withAttributes, withoutUnallocatedAttributes };
+/** Sets or removes the author note of a node in the mock build, like `set_node_note`. */
+function setNodeNote(build: BuildView, nodeId: number, text: string): BuildView {
+  const key = String(nodeId);
+  const notes: Record<string, string> = {};
+  for (const [id, note] of Object.entries(build.node_notes)) {
+    if (id !== key) {
+      notes[id] = note;
+    }
+  }
+  if (text.trim() !== "") {
+    notes[key] = text;
+  }
+  return { ...build, node_notes: notes };
+}
+
+export {
+  setNodeAttribute,
+  setNodeNote,
+  setNodeTattoo,
+  withAttributes,
+  withoutUnallocatedAttributes,
+};

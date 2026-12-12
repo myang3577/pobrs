@@ -10,9 +10,9 @@
 import type { AllocMode, AllocationCounts, Game, TreeNodeView } from "../../backend/types";
 import type { JSX, KeyboardEvent, ReactNode, RefObject } from "react";
 import { AllocModeToggle } from "./AllocModeToggle";
-import { NodePowerControl } from "./NodePowerControl";
-import type { NodePowerState } from "./NodePowerControl";
-import { WeaponSetPoints } from "./PointSummary";
+import { NodePowerControl } from "./power/NodePowerControl";
+import type { NodePowerState } from "./power/NodePowerControl";
+import { WeaponSetPoints } from "./points/PointSummary";
 import { memo } from "react";
 
 interface TreeToolbarProps {

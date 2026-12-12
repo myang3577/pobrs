@@ -40,9 +40,10 @@ pub use output::Poe1CalcOutput;
 use pob_data_gen::game_data::ConfigUsage;
 pub use setup::{
     TimelessConqueror, TimelessJewelKind, TimelessModRef, TimelessNodeChange, TimelessScanError,
-    TimelessSeedNode, TimelessSeedScan, TreeGeometry, equipment_slot_available,
-    passive_tree_annotations, timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes,
-    timeless_radius_nodes_with,
+    TimelessSeedNode, TimelessSeedScan, TimelessSmallPassives, TreeGeometry, active_ascendancy,
+    equipment_slot_available, node_granted_skills, passive_tree_annotations, rolled_legion_lines,
+    timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes, timeless_radius_nodes_with,
+    unsupported_stat_lines,
 };
 
 use std::cell::OnceCell;
@@ -74,6 +75,7 @@ pub fn gem_instance_stats(
         skill_stage_count: None,
         actor_level: None,
         tags: &[],
+        source: None,
     };
     buffs::gems::level_stats(&gem, constants)
 }

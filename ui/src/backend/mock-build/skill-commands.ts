@@ -38,9 +38,11 @@ import {
   withCellBreakdown,
 } from "./skills";
 import { duplicateSkillGroup, moveSkillGroup, pasteSkillGroup } from "./gems/groups";
+import { mockGemStates, removeAllSkillGroups, setGemOptions } from "./gems/options";
 import { mockMonsters, setMonsterLibrary, updateSkillChoices } from "./gems/choices";
 import { demoStatBreakdown } from "./stats/breakdown";
 import { findMockGem } from "./gems";
+import { mockOptimiseSockets } from "./gems/sockets";
 
 /** Sample requirements. A support needs half of the attribute, like `PoE` 1 upstream. */
 function mockRequirements(gem: GemOption, level: number): GemRequirements {
@@ -146,13 +148,17 @@ type SkillMockCommands = Pick<
   | "addSkillGroup"
   | "duplicateSkillGroup"
   | "getGemTooltip"
+  | "getSkillGroupGemStates"
   | "getStatBreakdown"
   | "inspectCalcs"
   | "listMonsters"
   | "moveSkillGroup"
+  | "optimiseSockets"
   | "pasteSkillGroup"
+  | "removeAllSkillGroups"
   | "removeGem"
   | "removeSkillGroup"
+  | "setGemOptions"
   | "setGemSkillPart"
   | "setImbuedSupport"
   | "setMainSocketGroup"
@@ -191,13 +197,18 @@ function createSkillMockCommands(
     duplicateSkillGroup: async (groupIndex) =>
       edit((build) => duplicateSkillGroup(build, groupIndex)),
     getGemTooltip: async (request) => mockGemTooltip(loaded, request),
+    getSkillGroupGemStates: async (groupIndex) => mockGemStates(currentBuild(), groupIndex),
     listMonsters: async (game, library) => (loaded.has(game) ? mockMonsters(library) : []),
     moveSkillGroup: async (fromIndex, toIndex) =>
       edit((build) => moveSkillGroup(build, fromIndex, toIndex)),
+    // The mock items have no socket model, so the mock keeps the build.
+    optimiseSockets: async (groupIndex) => edit((build) => mockOptimiseSockets(build, groupIndex)),
     pasteSkillGroup: async (paste) => edit((build) => pasteSkillGroup(build, paste)),
+    removeAllSkillGroups: async () => edit(removeAllSkillGroups),
     removeGem: async (groupIndex, gemIndex) =>
       edit((build) => removeGem(build, groupIndex, gemIndex)),
     removeSkillGroup: async (groupIndex) => edit((build) => removeSkillGroup(build, groupIndex)),
+    setGemOptions: async (options) => edit((build) => setGemOptions(build, options)),
     setGemSkillPart: async (groupIndex, gemIndex, skillPart) =>
       edit((build) => setGemSkillPart(build, [groupIndex, gemIndex], skillPart)),
     setImbuedSupport: async (groupIndex, imbuedSupport) =>
@@ -221,3 +232,4 @@ function createSkillMockCommands(
 
 export { createSkillMockCommands };
 export { withGrantedGroups } from "./gems/granted-groups";
+export { withOptimiseSockets } from "./gems/sockets";

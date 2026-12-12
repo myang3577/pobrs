@@ -8,6 +8,7 @@ import type { GemRankEntry, GemRankingResult } from "../../../backend/types";
 import { INITIAL_RANK_OPTIONS, filterRanked } from "./format-rank";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
+import { NEW_TAB_GEM_OPTIONS } from "../options/gem-option-choices";
 import type { RankGems } from "./format-rank";
 import { RankedGemList } from "./RankedGemList";
 
@@ -35,11 +36,14 @@ async function renderList(result: GemRankingResult): Promise<void> {
         buildRevision: 1,
         game: "poe1",
         rank: vi.fn<RankGems>().mockResolvedValue(result),
+        visibility: { characterLevel: 1, options: NEW_TAB_GEM_OPTIONS },
       }}
       groupIndex={0}
       groupTitle="Main"
-      options={{ ...INITIAL_RANK_OPTIONS, enabled: true }}
-      filter={{ color: "all", kind: "all", legacy: false, query: "" }}
+      field="CombinedDPS"
+      options={INITIAL_RANK_OPTIONS}
+      filter={{ color: "all", kind: "all", query: "" }}
+      hidden={new Set()}
       adding={false}
       onAdd={vi.fn<() => void>()}
     />,
@@ -97,13 +101,23 @@ describe("ranked support list", () => {
 
   it("ignores a quick filter chip of the other game", () => {
     const entries = [rankEntry(0, ["lineage"]), rankEntry(1)];
-    const filter = { color: "all", kind: "all", legacy: false, query: "" } as const;
+    const filter = { color: "all", kind: "all", query: "" } as const;
     function names(game: "poe1" | "poe2"): string[] {
-      return filterRanked(entries, filter, { game, special: "lineage" }).map((entry) => entry.name);
+      const chip = { game, hidden: new Set<string>(), special: "lineage" } as const;
+      return filterRanked(entries, filter, chip).map((entry) => entry.name);
     }
     expect([names("poe1"), names("poe2")]).toStrictEqual([
       ["Support 0", "Support 1"],
       ["Support 0"],
+    ]);
+  });
+
+  it("leaves out the gems that the Gem Options hide", () => {
+    const entries = [rankEntry(0), rankEntry(1)];
+    const filter = { color: "all", kind: "all", query: "" } as const;
+    const chip = { game: "poe1", hidden: new Set(["Gems/Support0"]), special: undefined } as const;
+    expect(filterRanked(entries, filter, chip).map((entry) => entry.name)).toStrictEqual([
+      "Support 1",
     ]);
   });
 });
