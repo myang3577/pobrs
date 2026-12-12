@@ -67,6 +67,8 @@ pub struct TreeSpecDiff {
     pub changed_masteries: Vec<MasteryChange>,
     /// Nodes allocated in both whose attribute, tattoo, or runegraft differs, ascending.
     pub changed_overrides: Vec<u32>,
+    /// Jewel sockets allocated in both with another jewel, or with a jewel in one only, ascending.
+    pub changed_jewels: Vec<u32>,
     /// Weapon sets with node changes, by set number ascending.
     pub weapon_set_diffs: Vec<WeaponSetDiff>,
     /// Whether the class IDs differ.
@@ -85,6 +87,7 @@ impl TreeSpecDiff {
             && self.removed_masteries.is_empty()
             && self.changed_masteries.is_empty()
             && self.changed_overrides.is_empty()
+            && self.changed_jewels.is_empty()
             && self.weapon_set_diffs.is_empty()
             && !self.class_changed
             && !self.ascendancy_changed

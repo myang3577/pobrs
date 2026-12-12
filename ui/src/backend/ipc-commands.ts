@@ -4,6 +4,8 @@
 import type {
   AllocMode,
   BuildView,
+  CompareCommands,
+  ComparedBuilds,
   IpcClient,
   NodeDiffPreview,
   NodePowerRequest,
@@ -12,6 +14,14 @@ import type {
 } from "./types";
 import { parseAnointRankResult, parseNodePowerResult, parseTreeUrl } from "./validate/node-power";
 import {
+  parseCalcsDifferences,
+  parseComparePowerReport,
+  parseComparedBuilds,
+  parseTreeSpecDiff,
+} from "./validate/compare/compare-view";
+import {
+  parseCalcsInspectView,
+  parseItemDiffPreview,
   parseNodeDiffPreview,
   parseOptionalPath,
   parseTreeSpecRows,
@@ -27,7 +37,6 @@ import type { TreeChoiceCommands } from "./types/tree";
 import { parseGemTooltip } from "./validate/gems";
 import { parseGroupGemStates } from "./validate/gems/group-states";
 import { parseMonsterOptions } from "./validate/gems/choices";
-import { parseTreeSpecDiff } from "./validate/compare";
 
 type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
 
@@ -220,7 +229,56 @@ function createTreeSpecCommands(
   };
 }
 
+/** The commands of the Compare tab. Copies to the active build return its view. */
+function createCompareCommands(invoke: Invoke, edit: EditCommand): CompareCommands {
+  async function compared(
+    command: string,
+    args: Record<string, unknown> = {},
+  ): Promise<ComparedBuilds> {
+    return parseComparedBuilds(await invoke(command, args), command);
+  }
+  return {
+    addComparedBuild: async (input, label) => compared("add_compared_build", { input, label }),
+    addComparedSavedBuild: async (name) => compared("add_compared_saved_build", { name }),
+    compareCalcsDifferences: async (index, primary, other) =>
+      parseCalcsDifferences(
+        await invoke("compare_calcs_differences", { compared: other, index, primary }),
+        "compare_calcs_differences",
+      ),
+    comparePowerReport: async (index, stat, categories) =>
+      parseComparePowerReport(
+        await invoke("compare_power_report", { categories, index, stat }),
+        "compare_power_report",
+      ),
+    comparedGroupGemStates: async (index, groupIndex) =>
+      parseGroupGemStates(
+        await invoke("compared_group_gem_states", { groupIndex, index }),
+        "compared_group_gem_states",
+      ),
+    copyComparedConfig: async (index) => edit("copy_compared_config", { index }),
+    copyComparedItem: async (index, place, equip) =>
+      edit("copy_compared_item", { equip, index, place }),
+    copyComparedSpec: async (index, activate) => edit("copy_compared_spec", { activate, index }),
+    editComparedBuild: async (index, change) =>
+      compared("edit_compared_build", { edit: change, index }),
+    getCompareView: async () => compared("get_compare_view"),
+    inspectComparedCalcs: async (index, target, cell) =>
+      parseCalcsInspectView(
+        await invoke("inspect_compared_calcs", { cell, index, target }),
+        "inspect_compared_calcs",
+      ),
+    previewComparedItem: async (index, place) =>
+      parseItemDiffPreview(
+        await invoke("preview_compared_item", { index, place }),
+        "preview_compared_item",
+      ),
+    removeComparedBuild: async (index) => compared("remove_compared_build", { index }),
+    selectComparedBuild: async (index) => compared("select_compared_build", { index }),
+  };
+}
+
 export {
+  createCompareCommands,
   createPassiveCommands,
   createSkillCommands,
   createTreeChoiceCommands,

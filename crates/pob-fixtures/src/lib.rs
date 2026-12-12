@@ -58,7 +58,7 @@ fn complete_config_option(option: Value) -> Value {
     let mut option = with_usual(
         json!({"id": name, "label": name, "kind": "check", "choices": [], "default": null,
             "heading": null, "placeholder": null, "tooltip": null, "visibility": [], "implies": [],
-            "hide_if_invalid": false, "zero_applies": false, "effects": []}),
+            "hide_if_invalid": false, "zero_applies": false, "has_apply": true, "effects": []}),
         option,
     );
     complete_effects(&mut option["effects"]);

@@ -7,6 +7,7 @@
 import type { Dispatch, JSX, RefObject, SetStateAction } from "react";
 import { renderNodeBody, renderStartDistance } from "./node-body";
 import { useLayoutEffect, useRef, useState } from "react";
+import { ComparedJewel } from "./ComparedJewel";
 import { ItemCard } from "../../../tabs/items/card/ItemCard";
 import { NodeDiffSections } from "./NodeDiffSections";
 import { PassiveTooltipHeader } from "../../../assets/ui-art/PassiveTooltipHeader";
@@ -103,6 +104,7 @@ function TreeTooltip(props: TreeTooltipProps): JSX.Element {
             label={`Socketed jewel in ${hover.node.name}`}
           />
         </div>
+        <ComparedJewel nodeId={hover.node.id} jewels={props.comparedJewels} own={socketedJewel} />
         <div className="tree-tooltip-body">
           {timeless !== undefined && <TimelessDetails change={timeless} />}
           {renderStartDistance(props.startDistance)}
@@ -123,6 +125,9 @@ function TreeTooltip(props: TreeTooltipProps): JSX.Element {
     <div ref={tipRef} className="tree-tooltip" role="tooltip" style={pos}>
       <PassiveTooltipHeader node={hover.node} allocatedMastery={allocatedMastery} />
       {renderNodeBody(props)}
+      {props.isAllocatedSocket === true && (
+        <ComparedJewel nodeId={hover.node.id} jewels={props.comparedJewels} own={undefined} />
+      )}
     </div>
   );
 }

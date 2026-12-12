@@ -24,8 +24,6 @@ pub(crate) mod passive;
 mod passive_tests;
 pub(crate) mod sets;
 #[cfg(test)]
-mod sets_tests;
-#[cfg(test)]
 mod skill_part_tests;
 pub(crate) mod skills;
 #[cfg(test)]

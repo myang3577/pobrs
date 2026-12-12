@@ -67,6 +67,8 @@ interface MockState {
   /** The data directories that loaded, as the desktop app remembers them. */
   readonly dirs: Map<Game, string>;
   readonly history: MockHistory;
+  /** Called when a new build replaces the active build. */
+  onNewBuild: () => void;
 }
 
 function requireBuild(state: MockState): BuildView {
@@ -111,6 +113,7 @@ function applyEdit(state: MockState, edit: (build: BuildView) => BuildView): Bui
 /** Makes `build` the active build of its game, with a clean history. */
 function startBuild(state: MockState, imported: BuildView, name: string | null = null): BuildView {
   const build = withViewState(imported);
+  state.onNewBuild();
   clearHistory(state.history);
   markClean(state.history, build, name);
   state.build = withFlags(state.history, build);
@@ -203,6 +206,9 @@ function createMockClient(): IpcClient {
     dirs: new Map(),
     history: createHistory(),
     loaded: new Set(),
+    onNewBuild: () => {
+      // The compared builds do not exist yet at the first build.
+    },
   };
   startBuild(state, blankBuild("poe1", false));
   function edit(fn: (build: BuildView) => BuildView): BuildView {
@@ -232,6 +238,10 @@ function createMockClient(): IpcClient {
       history: state.history,
       importBuild: (input) => importInto(state, input, "new"),
       loaded: state.loaded,
+      onBuildReplaced: (clear) => {
+        state.onNewBuild = clear;
+      },
+      recalculate: recalculateNext,
       refreshBuild: () => {
         state.build &&= withFlags(state.history, state.build);
       },

@@ -3,44 +3,13 @@
 
 import type {
   ApplyAffixRequest,
-  BuildView,
   ClusterJewelCraftSpec,
-  ExportedBuild,
   IpcClient,
   ItemCraftPatch,
   ItemDiffPreview,
   VariantSlot,
-} from "../backend/types";
-import { useCallback, useEffect, useRef } from "react";
-
-type EditFn = (action: () => Promise<BuildView>) => Promise<boolean>;
-type RunBatchFn = (
-  action: (apply: (next: BuildView) => void) => Promise<boolean>,
-) => Promise<boolean>;
-type EditWithErrorFn = (action: () => Promise<BuildView>) => Promise<string | undefined>;
-
-interface ItemEditRunners {
-  readonly edit: EditFn;
-  readonly editBatch: RunBatchFn;
-  readonly editWithError: EditWithErrorFn;
-}
-
-interface ExportEntry {
-  /** The build that was exported. A later build object means the export is stale. */
-  readonly build: BuildView | undefined;
-  readonly exported: ExportedBuild;
-}
-
-/** The export of `build`. `undefined` when the build changed since the export. */
-function currentExport(
-  entry: ExportEntry | undefined,
-  build: BuildView | undefined,
-): ExportedBuild | undefined {
-  if (entry?.build === build) {
-    return entry?.exported;
-  }
-  return undefined;
-}
+} from "../../backend/types";
+import type { ItemEditRunners } from "./edit-runner";
 
 interface ItemEdits {
   readonly handleAddItem: (rawText: string) => Promise<boolean>;
@@ -134,29 +103,5 @@ function createItemEdits(client: IpcClient, runners: ItemEditRunners): ItemEdits
   };
 }
 
-/** Tracks the latest committed build and applies updates while clearing the notice banner. */
-function useApplyBuild(
-  build: BuildView | undefined,
-  setBuild: (build: BuildView) => void,
-  setNotice: (message: string) => void,
-): {
-  readonly applyBuild: (next: BuildView) => void;
-  readonly latestBuildRef: { readonly current: BuildView | undefined };
-} {
-  const latestBuildRef = useRef(build);
-  useEffect(() => {
-    latestBuildRef.current = build;
-  }, [build]);
-  const applyBuild = useCallback(
-    (next: BuildView) => {
-      latestBuildRef.current = next;
-      setBuild(next);
-      setNotice("");
-    },
-    [setBuild, setNotice],
-  );
-  return { applyBuild, latestBuildRef };
-}
-
-export { createItemEdits, currentExport, useApplyBuild };
-export type { ExportEntry, ItemEditRunners, ItemEdits };
+export { createItemEdits };
+export type { ItemEdits };

@@ -25,6 +25,7 @@ import type {
   UpdateSkillGroupInput,
 } from "./types";
 import {
+  createCompareCommands,
   createPassiveCommands,
   createSkillCommands,
   createTreeChoiceCommands,
@@ -97,6 +98,7 @@ function createEditCommands(invoke: Invoke): EditCommands {
     return parseBuildView(await invoke(command, args), command);
   }
   return {
+    ...createCompareCommands(invoke, edit),
     ...createItemCommands(invoke, edit),
     ...createPassiveCommands(invoke, edit),
     ...createSkillCommands(invoke, edit),

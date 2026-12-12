@@ -6,7 +6,7 @@
 
 import type { AppStatus, BuildView, ExportedBuild, Game, TreeGraphView } from "../backend/types";
 import { GAMES, GAME_LABELS } from "../shared/game-labels";
-import type { BuildEdits } from "../state/use-build-edits";
+import type { BuildEdits } from "../state/edits/use-build-edits";
 import { BuildHeaderControls } from "./character/BuildHeaderControls";
 import { BuildsModal } from "./modals/builds/BuildsModal";
 import { ExportModal } from "./modals/ExportModal";

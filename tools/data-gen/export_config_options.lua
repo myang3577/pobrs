@@ -129,6 +129,7 @@ return function(codec, game, script_dir)
 				implies = implied_conditions(option),
 				hide_if_invalid = option.hideIfInvalid == true,
 				zero_applies = effects.zero_applies(option.type),
+				has_apply = option.apply ~= nil,
 			}, { choices = array(choices), effects = effects.of_option(option) })
 		elseif option.label then
 			heading = option

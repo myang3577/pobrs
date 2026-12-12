@@ -16,6 +16,8 @@ interface SpecCompareOverlay {
   readonly removedNodes: ReadonlySet<number>;
   /** Nodes that both specs allocate, in different weapon sets. */
   readonly movedNodes: ReadonlySet<number>;
+  /** Nodes that both specs allocate, with another mastery effect or another jewel. */
+  readonly changedNodes: ReadonlySet<number>;
 }
 
 const REFUND_COLOR = "#ff4d4f";
@@ -26,6 +28,7 @@ const MIN_DRAW_RADIUS = 1.5;
 
 const COMPARE_COLORS = {
   added: "#3fd07a",
+  changed: "#2f6bff",
   moved: "#4f8dff",
   removed: "#f97316",
 } as const;
@@ -35,6 +38,7 @@ const COMPARE_RING_WIDTH = 2.5;
 const COMPARE_ADDED_DASH: readonly number[] = [5, 3];
 const COMPARE_REMOVED_DASH: readonly number[] = [];
 const COMPARE_MOVED_DASH: readonly number[] = [2, 3];
+const COMPARE_CHANGED_DASH: readonly number[] = [];
 
 interface RefundDrawState {
   /** Ring radii by node kind, in tree units. `NODE_RADIUS` when absent; larger for sprites. */
@@ -188,7 +192,7 @@ function drawCompareGroup(
   ctx.restore();
 }
 
-/** Highlights nodes differing between the active spec and a compared spec. */
+/** Highlights nodes differing between the active spec and a compared spec or build. */
 function drawSpecCompare(
   ctx: CanvasRenderingContext2D,
   state: Pick<RefundDrawState, "nodeById" | "nodeRadii" | "size" | "specCompare" | "view">,
@@ -211,6 +215,12 @@ function drawSpecCompare(
     color: COMPARE_COLORS.moved,
     dash: COMPARE_MOVED_DASH,
     ids: specCompare.movedNodes,
+  });
+  // Upstream draws a node blue when both allocate it with another mastery effect or jewel.
+  drawCompareGroup(ctx, state, {
+    color: COMPARE_COLORS.changed,
+    dash: COMPARE_CHANGED_DASH,
+    ids: specCompare.changedNodes,
   });
 }
 

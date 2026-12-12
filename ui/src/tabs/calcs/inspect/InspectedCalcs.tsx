@@ -10,7 +10,7 @@ import { EffectLists } from "../sections/EffectLists";
 import { FullDpsSkillsTable } from "./FullDpsSkillsTable";
 import { StatInspector } from "../StatInspector";
 import type { StatSelection } from "../../../stats/StatRows";
-import { WarningList } from "../../WarningList";
+import { WarningList } from "../../../shared/WarningList";
 
 interface InspectedCalcsProps {
   /** The build with the stats of the skill that the Calcs tab shows. */

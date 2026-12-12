@@ -271,4 +271,4 @@ function useCalcsInspect(request: CalcsInspectRequest): CalcsInspectController {
   };
 }
 
-export { useCalcsInspect };
+export { queryTarget, useCalcsInspect };

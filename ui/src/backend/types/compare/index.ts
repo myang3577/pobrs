@@ -32,6 +32,8 @@ interface TreeSpecDiff {
   readonly changed_masteries: readonly MasteryChange[];
   /** Nodes allocated in both whose attribute, tattoo, or runegraft differs. */
   readonly changed_overrides: readonly number[];
+  /** Jewel sockets allocated in both with another jewel, or with a jewel in one only. */
+  readonly changed_jewels: readonly number[];
   readonly weapon_set_diffs: readonly WeaponSetDiff[];
   readonly class_changed: boolean;
   readonly ascendancy_changed: boolean;
