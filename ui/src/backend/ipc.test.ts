@@ -154,7 +154,7 @@ describe("ipc client", () => {
 
     await client.getAppStatus();
     await client.switchGame("poe2");
-    await client.importBuild("<PathOfBuilding/>");
+    await client.importBuild("<PathOfBuilding/>", "new");
     await client.loadGameData("poe1", "/data");
     await client.getBuildView();
     await client.getTreeViewportData("poe2");

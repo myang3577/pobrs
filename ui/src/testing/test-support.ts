@@ -209,7 +209,7 @@ async function evaluatedBuild(xml: string): Promise<BuildView> {
   const client = createMockClient();
   await client.loadGameData("poe1", "/data");
   await client.loadGameData("poe2", "/data");
-  await client.importBuild(xml);
+  await client.importBuild(xml, "new");
   return currentBuild(client);
 }
 

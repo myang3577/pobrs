@@ -175,7 +175,7 @@ function createTauriClient(invoke: Invoke): IpcClient {
         await invoke("import_build", {
           importLink,
           input,
-          target: target ?? "new",
+          target,
         }),
         "import_build",
       ),

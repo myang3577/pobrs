@@ -144,7 +144,7 @@ describe("mock jewel radius annotations", () => {
   it("rings a radius jewel that an evaluated build sockets", async () => {
     const client = createMockClient();
     await client.loadGameData("poe1", "/data");
-    await client.importBuild(POE1_XML);
+    await client.importBuild(POE1_XML, "new");
     await client.allocatePassiveNodes([5, 6, 7, 8], 0);
     const added = await client.addItem(
       "Rarity: UNIQUE\nLioneye's Fall\nViridian Jewel\nRadius: Medium\n+1 to Strength",

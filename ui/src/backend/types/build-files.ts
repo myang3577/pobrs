@@ -17,12 +17,12 @@ interface BuildLink {
 type ImportTarget = "active" | "new";
 
 /**
- * Imports a share code or XML to `target`, by default a new build. `importLink` is the build site
- * link that it came from.
+ * Imports a share code or XML to `target`. `importLink` is the build site link that it came from,
+ * absent for a code or XML that the user pasted.
  */
 type ImportBuild = (
   input: string,
-  target?: ImportTarget,
+  target: ImportTarget,
   importLink?: string,
 ) => Promise<BuildImportSummary>;
 

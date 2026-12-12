@@ -248,7 +248,7 @@ function createMockClient(): IpcClient {
     getAppStatus: async () => statusOf(state),
     getBuildView: async () => state.build,
     getTreeViewportData: async (game) => (state.loaded.has(game) ? demoTree(game) : undefined),
-    importBuild: async (input, target = "new") => importInto(state, input, target),
+    importBuild: async (input, target) => importInto(state, input, target),
     exportBuild: async () => exportOf(requireBuild(state)),
     removeConfigInput: async (name) => edit((build) => removeConfig(build, name)),
     setBuildHeader: async (input) => edit((build) => setHeader(build, input)),

@@ -11,9 +11,17 @@ type BuildLinkMocks = Pick<
 
 const SITE_LINK = /^(?:https:\/\/pobb\.in|pob2?:\/\/pobbin)\/(?<id>\w+)$/iu;
 
+/** The query of the page. Node tests have no page. */
+function pageQuery(): string {
+  if (typeof location === "undefined") {
+    return "";
+  }
+  return location.search;
+}
+
 /** The links of the `open` query of the page, which the app takes once. */
 function pageLinks(): () => readonly string[] {
-  let links: readonly string[] = new URLSearchParams(globalThis.location.search).getAll("open");
+  let links: readonly string[] = new URLSearchParams(pageQuery()).getAll("open");
   return () => {
     const taken = links;
     links = [];
