@@ -101,18 +101,19 @@ function resolveRankState(
 function useAnointRanking(
   rankAnoints: RankAnointsFn | undefined,
   request: {
+    readonly anoint: number;
     readonly enabled: boolean;
     readonly stat: PowerStat;
     readonly query: string;
     readonly buildRevision: number;
   },
 ): AnointRankState {
-  const { buildRevision, enabled, query, stat } = request;
+  const { anoint, buildRevision, enabled, query, stat } = request;
   const debounced = useDebouncedValue(query, RANK_DEBOUNCE_MS);
   const [completed, setCompleted] = useState<CompletedAnointRank>();
   const active = enabled && rankAnoints !== undefined;
   const trimmed = debounced.trim();
-  const key = JSON.stringify([stat, trimmed, buildRevision]);
+  const key = JSON.stringify([stat, anoint, trimmed, buildRevision]);
 
   useEffect(() => {
     let live = true;
@@ -120,7 +121,8 @@ function useAnointRanking(
       if (!active || rankAnoints === undefined) {
         return;
       }
-      const next = await fetchAnointRank(rankAnoints, { query: nullableQuery(trimmed), stat }, key);
+      const input = { anoint, query: nullableQuery(trimmed), stat };
+      const next = await fetchAnointRank(rankAnoints, input, key);
       if (live) {
         setCompleted(next);
       }
@@ -131,7 +133,7 @@ function useAnointRanking(
     return (): void => {
       live = false;
     };
-  }, [active, key, rankAnoints, stat, trimmed]);
+  }, [active, anoint, key, rankAnoints, stat, trimmed]);
 
   const pending = query !== debounced || completed?.key !== key;
   return resolveRankState({ active, pending, stat }, completed);

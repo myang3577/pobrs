@@ -56,6 +56,8 @@ pub struct AnointRankingSnapshot {
     bundle: Arc<GameBundle>,
     build_generation: u64,
     revision: u64,
+    /// Zero-based number of the anoint that the candidates replace.
+    anoint: usize,
 }
 
 /// Ranks eligible direct-notable anoints or instills for `snapshot` by `stat`.
@@ -76,7 +78,7 @@ pub fn rank_anoints(
 }
 
 impl AppState {
-    fn anoint_ranking_key(&self) -> Result<AnointRankingCacheKey, AppError> {
+    fn anoint_ranking_key(&self, anoint: usize) -> Result<AnointRankingCacheKey, AppError> {
         let doc = self.active_build_ref()?;
         let bundle = self
             .bundle(doc.game)
@@ -86,17 +88,22 @@ impl AppState {
             build_generation: self.build_generation,
             revision: self.revision,
             tree_version: tree.tree_version.clone(),
+            anoint,
         })
     }
 
     /// Copies the active build and its game data for [`rank_anoints`] and
-    /// [`AnointRankingSnapshot::compute_batch`].
+    /// [`AnointRankingSnapshot::compute_batch`]. The candidates replace anoint number `anoint`
+    /// (zero-based) of the amulet, as upstream `ItemsTabClass:anointItem`.
     ///
     /// # Errors
     ///
     /// Returns an error if no build is imported, its game data is not loaded, or it has no
     /// passive spec.
-    pub fn anoint_ranking_snapshot(&self) -> Result<AnointRankingSnapshot, AppError> {
+    pub fn anoint_ranking_snapshot(
+        &self,
+        anoint: usize,
+    ) -> Result<AnointRankingSnapshot, AppError> {
         let doc = self.active_build_ref()?;
         let bundle = self
             .bundle_shared(doc.game)
@@ -107,11 +114,12 @@ impl AppState {
             bundle,
             build_generation: self.build_generation,
             revision: self.revision,
+            anoint,
         })
     }
 
-    /// Returns the cached anoint ranking of `stat` for the current build (filtered by `query`),
-    /// or `None` on a miss.
+    /// Returns the cached anoint ranking of `stat` for anoint number `anoint` of the current build
+    /// (filtered by `query`), or `None` on a miss.
     ///
     /// # Errors
     ///
@@ -120,9 +128,10 @@ impl AppState {
     pub fn cached_anoint_ranking(
         &mut self,
         stat: PowerStat,
+        anoint: usize,
         query: Option<&str>,
     ) -> Result<Option<AnointRankResult>, AppError> {
-        let key = self.anoint_ranking_key()?;
+        let key = self.anoint_ranking_key(anoint)?;
         Ok(self
             .anoint_ranking_cache
             .get(&key, stat.index())
@@ -227,11 +236,18 @@ fn annotated_node_ids(doc: &BuildDocument, bundle: &GameBundle) -> Result<HashSe
         .collect())
 }
 
-fn prepare_target(doc: &BuildDocument, bundle: &GameBundle) -> Result<AnointTarget, AppError> {
+fn prepare_target(
+    doc: &BuildDocument,
+    bundle: &GameBundle,
+    anoint: usize,
+) -> Result<AnointTarget, AppError> {
     if let Some(item_index) = active_amulet_index(doc) {
         let raw = &doc.items[item_index];
-        let current_anoint = item_craft_state(doc.game, raw).anoints.into_iter().next();
-        let stripped = rewrite_item_anoint(doc.game, raw, Some(&bundle.data), None);
+        let current_anoint = item_craft_state(doc.game, raw)
+            .anoints
+            .into_iter()
+            .nth(anoint);
+        let stripped = rewrite_item_anoint(doc.game, raw, Some(&bundle.data), anoint, None);
         let mut stripped_doc = doc.clone();
         stripped_doc.items[item_index] = stripped;
         let other_anointed_ids = annotated_node_ids(&stripped_doc, bundle)?;
@@ -241,8 +257,13 @@ fn prepare_target(doc: &BuildDocument, bundle: &GameBundle) -> Result<AnointTarg
                 item_index,
             }
         } else {
-            let template_item =
-                rewrite_item_anoint(doc.game, raw, Some(&bundle.data), Some(ANOINT_PLACEHOLDER));
+            let template_item = rewrite_item_anoint(
+                doc.game,
+                raw,
+                Some(&bundle.data),
+                anoint,
+                Some(ANOINT_PLACEHOLDER),
+            );
             TargetMode::Template {
                 template_item,
                 item_index,
@@ -372,7 +393,7 @@ impl AnointRankingSnapshot {
     /// Returns an error if the build has no passive spec or no free synthetic item ID exists.
     pub fn candidate_count(&self, query: Option<&str>) -> Result<usize, AppError> {
         let (spec, tree) = self.spec_and_tree()?;
-        let target = prepare_target(&self.doc, &self.bundle)?;
+        let target = prepare_target(&self.doc, &self.bundle, self.anoint)?;
         let excluded = self.excluded_ids(spec, &target);
         let needle = normalized_query(query);
         let (_, candidates) = eligible_notables(tree, &excluded, needle.as_deref());
@@ -415,7 +436,7 @@ impl AnointRankingSnapshot {
             return Ok(self.compute_batch_on(stat, workers)?.into_result(stat));
         };
         let (spec, tree) = self.spec_and_tree()?;
-        let target = prepare_target(&self.doc, &self.bundle)?;
+        let target = prepare_target(&self.doc, &self.bundle, self.anoint)?;
         let excluded = self.excluded_ids(spec, &target);
         let (used_recipe_filter, candidates) = eligible_notables(tree, &excluded, Some(&needle));
         let baseline = evaluate_build(&self.doc, &self.bundle)?;
@@ -448,8 +469,9 @@ impl AnointRankingSnapshot {
             build_generation: self.build_generation,
             revision: self.revision,
             tree_version: tree.tree_version.clone(),
+            anoint: self.anoint,
         };
-        let target = prepare_target(&self.doc, &self.bundle)?;
+        let target = prepare_target(&self.doc, &self.bundle, self.anoint)?;
         let excluded = self.excluded_ids(spec, &target);
         let (used_recipe_filter, candidates) = eligible_notables(tree, &excluded, None);
         let baseline = evaluate_build(&self.doc, &self.bundle)?;
@@ -554,6 +576,7 @@ impl AnointRankingSnapshot {
                     doc.game,
                     base_item,
                     Some(&self.bundle.data),
+                    self.anoint,
                     Some(&node.name),
                 );
             }

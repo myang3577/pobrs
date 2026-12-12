@@ -185,7 +185,7 @@ fn ranks_life_ehp_and_dps_deterministically_for_both_games() -> TestResult {
         let xml = build_xml(game, Some(""), "", "");
         let state = state_for(game, true, &xml)?;
         let before_doc = state.active_build().cloned();
-        let snapshot = state.anoint_ranking_snapshot()?;
+        let snapshot = state.anoint_ranking_snapshot(0)?;
 
         let life = rank_anoints(&snapshot, PowerStat::Life, None)?;
         assert_eq!(life.stat, PowerStat::Life);
@@ -240,7 +240,7 @@ fn replacing_existing_amulet_anoint_computes_net_delta_and_matches_craft() -> Te
     for game in [Game::Poe1, Game::Poe2] {
         let xml = build_xml(game, Some("Titan Blood"), "", "");
         let mut state = state_for(game, true, &xml)?;
-        let snapshot = state.anoint_ranking_snapshot()?;
+        let snapshot = state.anoint_ranking_snapshot(0)?;
         let result = rank_anoints(&snapshot, PowerStat::Life, None)?;
 
         assert_eq!(result.current_anoint.as_deref(), Some("Titan Blood"));
@@ -297,7 +297,7 @@ fn excludes_other_item_anoint_and_inactive_weapon_set_stays_eligible() -> TestRe
     let poe1_xml = build_xml(Game::Poe1, Some(""), poe1_extra_item, poe1_extra_slot);
     let poe1_state = state_for(Game::Poe1, true, &poe1_xml)?;
     let poe1_res = rank_anoints(
-        &poe1_state.anoint_ranking_snapshot()?,
+        &poe1_state.anoint_ranking_snapshot(0)?,
         PowerStat::Life,
         None,
     )?;
@@ -319,7 +319,7 @@ fn excludes_other_item_anoint_and_inactive_weapon_set_stays_eligible() -> TestRe
         </PathOfBuilding2>";
     let poe2_state = state_for(Game::Poe2, true, poe2_xml)?;
     let poe2_res = rank_anoints(
-        &poe2_state.anoint_ranking_snapshot()?,
+        &poe2_state.anoint_ranking_snapshot(0)?,
         PowerStat::Life,
         None,
     )?;
@@ -333,7 +333,7 @@ fn builds_without_equipped_amulet_rank_notables_cleanly() -> TestResult {
     for game in [Game::Poe1, Game::Poe2] {
         let xml = build_xml(game, None, "", "");
         let state = state_for(game, true, &xml)?;
-        let snapshot = state.anoint_ranking_snapshot()?;
+        let snapshot = state.anoint_ranking_snapshot(0)?;
         let result = rank_anoints(&snapshot, PowerStat::Life, None)?;
 
         assert_eq!(result.current_anoint, None);
@@ -351,7 +351,7 @@ fn recipe_filter_and_legacy_fallback_modes() -> TestResult {
     // With recipes: `No Recipe Notable` (id 17) is excluded.
     let with_recipes = state_for(Game::Poe1, true, &xml)?;
     let recipe_res = rank_anoints(
-        &with_recipes.anoint_ranking_snapshot()?,
+        &with_recipes.anoint_ranking_snapshot(0)?,
         PowerStat::Life,
         None,
     )?;
@@ -376,7 +376,7 @@ fn recipe_filter_and_legacy_fallback_modes() -> TestResult {
     // ungrouped cluster notable id 101 and ascendancy notable id 100).
     let without_recipes = state_for(Game::Poe1, false, &xml)?;
     let fallback_res = rank_anoints(
-        &without_recipes.anoint_ranking_snapshot()?,
+        &without_recipes.anoint_ranking_snapshot(0)?,
         PowerStat::Life,
         None,
     )?;
@@ -391,7 +391,7 @@ fn recipe_filter_and_legacy_fallback_modes() -> TestResult {
 fn query_filters_by_name_stats_and_recipe_for_both_games() -> TestResult {
     // PoE 1
     let poe1 = state_for(Game::Poe1, true, &build_xml(Game::Poe1, None, "", ""))?;
-    let snap1 = poe1.anoint_ranking_snapshot()?;
+    let snap1 = poe1.anoint_ranking_snapshot(0)?;
     let all1 = rank_anoints(&snap1, PowerStat::Life, Some("   "))?;
     assert_eq!(all1.entries.len(), snap1.candidate_count(None)?);
 
@@ -425,7 +425,7 @@ fn query_filters_by_name_stats_and_recipe_for_both_games() -> TestResult {
 
     // PoE 2: filter by Distilled Emotion name.
     let poe2 = state_for(Game::Poe2, true, &build_xml(Game::Poe2, None, "", ""))?;
-    let snap2 = poe2.anoint_ranking_snapshot()?;
+    let snap2 = poe2.anoint_ranking_snapshot(0)?;
     let by_emotion = rank_anoints(&snap2, PowerStat::CombinedDps, Some("pArAnOiA"))?;
     assert_eq!(
         by_emotion
@@ -445,16 +445,16 @@ fn batch_cache_serves_all_stats_and_invalidates_on_edit() -> TestResult {
 
     assert!(
         state
-            .cached_anoint_ranking(PowerStat::Life, None)?
+            .cached_anoint_ranking(PowerStat::Life, 0, None)?
             .is_none()
     );
-    let snapshot = state.anoint_ranking_snapshot()?;
+    let snapshot = state.anoint_ranking_snapshot(0)?;
     let batch = snapshot.compute_batch(PowerStat::Life)?;
     state.store_anoint_ranking(&batch);
 
     // Switching stat hits the cache and query filtering works on cached entries.
     let cached_dps = state
-        .cached_anoint_ranking(PowerStat::CombinedDps, Some("spell damage"))?
+        .cached_anoint_ranking(PowerStat::CombinedDps, 0, Some("spell damage"))?
         .ok_or("expected cached CombinedDps")?;
     assert_eq!(
         cached_dps
@@ -469,14 +469,43 @@ fn batch_cache_serves_all_stats_and_invalidates_on_edit() -> TestResult {
     state.toggle_passive_node(13, 0)?;
     assert!(
         state
-            .cached_anoint_ranking(PowerStat::Life, None)?
+            .cached_anoint_ranking(PowerStat::Life, 0, None)?
             .is_none()
     );
     state.store_anoint_ranking(&batch);
     assert!(
         state
-            .cached_anoint_ranking(PowerStat::Life, None)?
+            .cached_anoint_ranking(PowerStat::Life, 0, None)?
             .is_none()
     );
+    Ok(())
+}
+
+#[test]
+fn ranks_the_candidates_of_a_later_anoint_of_the_amulet() -> TestResult {
+    let xml = build_xml(Game::Poe1, Some("Titan Blood"), "", "").replace(
+        "{crafted}Allocates Titan Blood",
+        "{crafted}Allocates Titan Blood\n{crafted}Allocates Modest Vigour\n\
+         Can have a second Enchantment Modifier",
+    );
+    let state = state_for(Game::Poe1, true, &xml)?;
+    let result = rank_anoints(&state.anoint_ranking_snapshot(1)?, PowerStat::Life, None)?;
+
+    assert_eq!(result.current_anoint.as_deref(), Some("Modest Vigour"));
+    let names: Vec<&str> = result.entries.iter().map(|e| e.name.as_str()).collect();
+    // The first anoint keeps Titan Blood, so it is not a candidate for the second.
+    assert!(!names.contains(&"Titan Blood"));
+    let current = result
+        .entries
+        .iter()
+        .find(|entry| entry.name == "Modest Vigour")
+        .ok_or("missing Modest Vigour")?;
+    assert_eq!(current.delta, 0.0);
+    let stronger = result
+        .entries
+        .iter()
+        .find(|entry| entry.name == "Other Gear Notable")
+        .ok_or("missing Other Gear Notable")?;
+    assert!(stronger.delta > 0.0);
     Ok(())
 }

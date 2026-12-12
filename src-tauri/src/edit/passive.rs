@@ -80,18 +80,19 @@ impl DesktopState {
     pub(crate) fn rank_anoints(
         &self,
         stat: PowerStat,
+        anoint: usize,
         query: Option<&str>,
     ) -> Result<AnointRankResult, String> {
         let snapshot = {
             let mut state = self.lock()?;
             if let Some(hit) = state
-                .cached_anoint_ranking(stat, query)
+                .cached_anoint_ranking(stat, anoint, query)
                 .map_err(|err| err.to_string())?
             {
                 return Ok(hit);
             }
             state
-                .anoint_ranking_snapshot()
+                .anoint_ranking_snapshot(anoint)
                 .map_err(|err| err.to_string())?
         };
         let batch = snapshot
@@ -223,11 +224,12 @@ pub(crate) async fn reset_tree(state: State<'_, DesktopState>) -> Result<BuildVi
 #[tauri::command]
 pub(crate) async fn rank_anoints(
     stat: PowerStat,
+    anoint: usize,
     query: Option<String>,
     state: State<'_, DesktopState>,
 ) -> Result<AnointRankResult, String> {
     run_blocking(state, move |desktop| {
-        desktop.rank_anoints(stat, query.as_deref())
+        desktop.rank_anoints(stat, anoint, query.as_deref())
     })
     .await
 }

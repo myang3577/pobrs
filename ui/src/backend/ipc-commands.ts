@@ -86,9 +86,9 @@ function createPassiveCommands(invoke: Invoke, edit: EditCommand): PassiveComman
         await invoke("preview_nodes_allocation", { nodeIds, weaponSet }),
         "preview_nodes_allocation",
       ),
-    rankAnoints: async ({ query, stat }: RankAnointsInput) =>
+    rankAnoints: async ({ anoint, query, stat }: RankAnointsInput) =>
       parseAnointRankResult(
-        await invoke("rank_anoints", { query: query ?? null, stat }),
+        await invoke("rank_anoints", { anoint, query: query ?? null, stat }),
         "rank_anoints",
       ),
     resetTree: async () => edit("reset_tree", {}),

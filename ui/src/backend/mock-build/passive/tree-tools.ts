@@ -103,7 +103,7 @@ function relativeDeltaOf(delta: number, baseline: number): number | null {
 /** Deterministic mock anoint ranking mirroring `AppState::rank_anoints`. */
 function mockRankAnoints(build: BuildView, input: RankAnointsInput): AnointRankResult {
   const current_anoint =
-    build.items.find((item) => item.slot === "Amulet")?.craft_state.anoints[0] ?? null;
+    build.items.find((item) => item.slot === "Amulet")?.craft_state.anoints[input.anoint] ?? null;
   const baseline = resolveStat(build.stats, POWER_STAT_KEYS[input.stat])?.before;
   if (baseline === undefined) {
     return {

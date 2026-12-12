@@ -77,6 +77,7 @@ pub(in crate::state) struct AnointRankingCacheKey {
     pub(super) build_generation: u64,
     pub(super) revision: u64,
     pub(super) tree_version: String,
+    pub(super) anoint: usize,
 }
 
 /// Bounded cache of anoint ranking results by key, least recently used first.

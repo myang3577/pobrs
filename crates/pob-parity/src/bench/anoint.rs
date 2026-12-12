@@ -7,12 +7,12 @@ use super::summary::{Workload, measure_passes};
 pub(super) fn run_anoint(state: &mut AppState, iterations: usize) -> Result<Workload, String> {
     let stat = PowerStat::CombinedDps;
     let candidates = state
-        .anoint_ranking_snapshot()
+        .anoint_ranking_snapshot(0)
         .and_then(|snapshot| snapshot.candidate_count(None))
         .map_err(|err| err.to_string())?;
     let mut compute = || {
         let batch = state
-            .anoint_ranking_snapshot()
+            .anoint_ranking_snapshot(0)
             .and_then(|snapshot| snapshot.compute_batch(stat))
             .map_err(|err| err.to_string())?;
         let result = batch

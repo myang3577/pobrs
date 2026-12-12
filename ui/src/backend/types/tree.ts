@@ -191,6 +191,8 @@ interface AnointRankResult {
 /** Parameters for `rankAnoints`. */
 interface RankAnointsInput {
   readonly stat: PowerStat;
+  /** Zero-based number of the anoint that the candidates replace. */
+  readonly anoint: number;
   readonly query?: string | null | undefined;
 }
 

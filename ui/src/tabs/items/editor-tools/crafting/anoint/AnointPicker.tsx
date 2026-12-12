@@ -72,32 +72,13 @@ function hasNoMatchingNotables(options: {
   return options.query.trim() !== "" && options.manualCount === 0;
 }
 
-/** The ranking replaces the first anoint, so only that one has it. */
-function rankingOfSlot(
-  slot: number,
-  ranking: AnointRanking | undefined,
-): AnointRanking | undefined {
-  if (slot === 0) {
-    return ranking;
-  }
-  return undefined;
-}
-
-/** The anoint that the picker sets, up to `lastSlot`, and its ranking. */
-function useAnointSlot(
-  lastSlot: number,
-  firstRanking: AnointRanking | undefined,
-): {
-  readonly anointRanking: AnointRanking | undefined;
-  readonly settings: AnointRanking["settings"];
+/** The anoint that the picker sets, up to `lastSlot`. */
+function useAnointSlot(lastSlot: number): {
   readonly setChosenSlot: (slot: number) => void;
   readonly slot: number;
 } {
   const [chosenSlot, setChosenSlot] = useState(0);
-  const slot = Math.min(chosenSlot, lastSlot);
-  const anointRanking = rankingOfSlot(slot, firstRanking);
-  const settings = anointRanking?.settings ?? DEFAULT_ANOINT_RANK_SETTINGS;
-  return { anointRanking, setChosenSlot, settings, slot };
+  return { setChosenSlot, slot: Math.min(chosenSlot, lastSlot) };
 }
 
 /** Searchable notable picker for item Anoint / Instill (`Allocates <Notable>`). */
@@ -107,16 +88,15 @@ function AnointPicker({
   slotCount,
   notables,
   buildRevision = 0,
-  anointRanking: firstRanking,
+  anointRanking,
   disabled,
   onChange,
 }: AnointPickerProps): JSX.Element {
   const [query, setQuery] = useState("");
-  const { anointRanking, settings, setChosenSlot, slot } = useAnointSlot(
-    Math.min(anoints.length, slotCount - 1),
-    firstRanking,
-  );
+  const { setChosenSlot, slot } = useAnointSlot(Math.min(anoints.length, slotCount - 1));
+  const settings = anointRanking?.settings ?? DEFAULT_ANOINT_RANK_SETTINGS;
   const ranking = useAnointRanking(anointRanking?.rank, {
+    anoint: slot,
     buildRevision,
     enabled: settings.enabled,
     query,
