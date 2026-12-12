@@ -10,7 +10,7 @@ mod usable;
 use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::CalcMode;
-use pob_core::build_xml::GemSpec;
+use pob_core::build_xml::{GemSpec, PartyExports};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, StoreState};
 use pob_data_gen::constants::Poe1Constants;
 
@@ -25,6 +25,7 @@ use super::gems::guardian::Guardian;
 use super::gems::minion_buffs::MinionBuffs;
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
 use super::merge_mods;
+use super::party::export::{self, SkillExport};
 use super::party::{PartyEffects, party_effects};
 use super::reservation::{Reserved, set_reserved_stats};
 use crate::calc::modlib::{scale_mod_with, skill_data_flag};
@@ -67,6 +68,8 @@ struct BuffPass {
     minion_buffs: MinionBuffs,
     /// Buffs of the party members.
     party: PartyEffects,
+    /// The buffs that the build exports for its party members, with "Export Support" on.
+    exports: Option<PartyExports>,
 }
 
 impl BuffPass {
@@ -93,6 +96,7 @@ impl BuffPass {
             totem_auras: TotemAuras::new(env),
             minion_buffs: MinionBuffs::new(env),
             party,
+            exports: export::exports(env),
         }
     }
 
@@ -324,6 +328,23 @@ fn apply_global_skill_effects(
     }
 }
 
+/// The buffs that the supports of the skill `active` create, as `<type>:<name>`.
+fn support_buffs(
+    globals: &[(Mod, GlobalEffectMeta)],
+    skill_db: &ModDB<'_>,
+    cfg: &EvalConfig,
+    active: &GemEffect<'_>,
+) -> BTreeSet<String> {
+    globals
+        .iter()
+        .filter(|(_, meta)| condition_holds(skill_db, cfg, meta.mod_cond.as_deref()))
+        .map(|(_, meta)| {
+            let name = meta.effect_name.as_deref().unwrap_or(&active.skill.name);
+            format!("{}:{name}", meta.effect_type)
+        })
+        .collect()
+}
+
 /// Buff modifiers of one active skill that reserves the shares `reserved` of mana and life.
 fn skill_effects<'a>(
     env: &Env<'a>,
@@ -378,15 +399,17 @@ fn skill_effects<'a>(
         cannot_affect_self,
         pass,
     );
-    pass.support_buffs = setup
-        .support_globals
-        .iter()
-        .filter(|(_, meta)| condition_holds(skill_db, &cfg, meta.mod_cond.as_deref()))
-        .map(|(_, meta)| {
-            let name = meta.effect_name.as_deref().unwrap_or(&active.skill.name);
-            format!("{}:{name}", meta.effect_type)
-        })
-        .collect();
+    pass.support_buffs = support_buffs(&setup.support_globals, skill_db, &cfg, &active);
+    let skill = SkillExport {
+        env,
+        active: &active,
+        linked: &linked,
+        types: &effective_types,
+        skill_db,
+        cfg: &cfg,
+        globals: (&setup.support_globals, &setup.active_globals),
+    };
+    export::collect_skill(&skill, pass.exports.as_mut());
     if active.enable_global {
         let extra_effects = if effective_types.contains("Aura")
             && !effective_types.contains("AuraAffectsEnemies")

@@ -25,7 +25,7 @@ use std::cell::OnceCell;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use pob_core::build_xml::{BuildDocument, NodeOverride, PartyMember, TreeSpec};
+use pob_core::build_xml::{BuildDocument, NodeOverride, PartyExports, PartyMember, TreeSpec};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, StoreState};
 use pob_core::{CalcMode, Game};
 use pob_data_gen::constants::{Poe1Constants, register_high_precision_mods};
@@ -97,6 +97,11 @@ pub(super) struct Env<'a> {
     pub(super) flask_recoveries: flasks::PendingFlaskRecoveries,
     /// Buffs and auras of the player's skills that affect minions (`minionBuffs`).
     pub(super) minion_buffs: Vec<MinionBuff>,
+    /// The buffs that the build exports for its party members, from the buff pass.
+    pub(super) party_exports: Option<PartyExports>,
+    /// The upstream source of each allocated passive, `Tree:<id>`, by the source of `pobrs`, for
+    /// an export of the buffs.
+    pub(super) tree_sources: BTreeMap<String, String>,
     /// `extraAura` modifiers of the party members, which the minions also get.
     pub(super) party_extra_auras: Vec<Mod>,
     /// Modifiers that the spectres of the player give to its minions.
@@ -516,6 +521,8 @@ pub(super) fn build_env<'a>(
         applied_enemy_modifiers: Vec::new(),
         flask_recoveries,
         minion_buffs: Vec::new(),
+        party_exports: None,
+        tree_sources: party::export::tree_sources(doc, tree, spec),
         party_extra_auras: Vec::new(),
         spectre_mods: Vec::new(),
         guardian: None,

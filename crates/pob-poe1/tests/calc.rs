@@ -20,7 +20,10 @@ mod calc {
         mod flasks;
         mod minion_limits;
         mod named_buffs;
-        mod party;
+        mod party {
+            mod export;
+            mod members;
+        }
         mod reservation;
         mod self_buffs;
         mod self_debuffs;
