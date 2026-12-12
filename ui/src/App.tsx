@@ -11,9 +11,9 @@ import { AssetManifestProvider } from "./assets/ui-art/AssetManifestProvider";
 import { Header } from "./header/Header";
 import type { JSX } from "react";
 import { OpenedLinkImport } from "./tabs/import/OpenedLinkImport";
-import type { Tab } from "./Workspace";
+import type { Tab } from "./workspace/Workspace";
 import { UnsavedChanges } from "./header/modals/UnsavedChanges";
-import { Workspace } from "./Workspace";
+import { Workspace } from "./workspace/Workspace";
 import { useShellActions } from "./state/shell/use-shell-actions";
 import { useWorkbench } from "./state/use-workbench";
 

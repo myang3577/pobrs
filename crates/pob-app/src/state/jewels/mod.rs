@@ -11,8 +11,9 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
 pub use timeless_finder::{
-    ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFinderCatalog,
-    TimelessJewelTypeOption, TimelessMatchedNode, TimelessModFilter, TimelessModOption,
+    ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFallbackSnapshot,
+    TimelessFallbackWeightsRequest, TimelessFinderCatalog, TimelessJewelTypeOption,
+    TimelessMatchedNode, TimelessModFilter, TimelessModOption, TimelessNodeOption,
     TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult,
     TimelessSeedSearchSnapshot, TimelessSocketOption,
 };

@@ -49,7 +49,12 @@ fn tree() -> Result<PassiveTreeData, String> {
         ] {
             node.insert(key.to_owned(), Value::Null);
         }
-        for key in ["out_edges", "in_edges", "mastery_effect_ids"] {
+        for key in [
+            "out_edges",
+            "in_edges",
+            "mastery_effect_ids",
+            "unlock_nodes",
+        ] {
             node.insert(key.to_owned(), json!([]));
         }
         node.insert("grant_passive_points".to_owned(), json!(0));
@@ -213,6 +218,9 @@ fn unarmed_default_attack_uses_the_unarmed_weapon_data() -> Result<(), String> {
     assert!((num(&out, "Speed") - 1.65).abs() < 1e-9);
     assert_eq!(num(&out, "MainHand.PhysicalMinBase"), 2.0);
     assert_eq!(num(&out, "MainHand.PhysicalMaxBase"), 5.0);
+    assert_eq!(out.output.number("PhysicalMinBase"), None);
+    assert_eq!(out.output.number("MainHand.EnemyStunDuration"), Some(0.35));
+    assert_eq!(out.output.number("EnemyStunDuration"), None);
     Ok(())
 }
 

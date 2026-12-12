@@ -5,7 +5,7 @@ import type {
 } from "../../../backend/tree-annotations";
 import type { JewelItemView, NodeDiffPreview, TreeNodeView } from "../../../backend/types";
 import type { Point, Size } from "../../tree-geometry";
-import type { NodePowerDetail } from "./PowerDetails";
+import type { NodePowerDetail } from "../power/PowerDetails";
 
 interface TooltipHover {
   readonly node: TreeNodeView;

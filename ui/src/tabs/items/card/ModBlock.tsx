@@ -9,7 +9,7 @@
 
 import type { ItemMod } from "./item-display";
 import type { JSX } from "react";
-import { withKeys } from "../../with-keys";
+import { withKeys } from "../../../shared/with-keys";
 
 interface ModBlockProps {
   readonly mods: readonly ItemMod[];

@@ -5,7 +5,7 @@ import { formatDps, formatPercent } from "../../../stats/format";
 import type { FullDpsSkillRow } from "../../../backend/types";
 import type { JSX } from "react";
 import { formatPlainNumber } from "../breakdown-format";
-import { withKeys } from "../../with-keys";
+import { withKeys } from "../../../shared/with-keys";
 
 interface FullDpsSkillsTableProps {
   readonly rows: readonly FullDpsSkillRow[];

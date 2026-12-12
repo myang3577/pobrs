@@ -100,18 +100,11 @@ fn calculate_with(
 ) -> CalcResult {
     let known = skill::with_known_gems(doc, game.data);
     let doc = known.as_ref().unwrap_or(doc);
-    let granted = skill::with_item_groups(doc, game.data, |name| {
-        setup::passives_have_flag(doc, game, name)
+    let clamped = skill::with_main_group_in_list(doc);
+    let doc = clamped.as_ref().unwrap_or(doc);
+    let (resolved, env) = weapon_sets::resolve_granted(doc, game, request.mode, |doc, env| {
+        skill::with_granted_groups_of(doc, env, &game)
     });
-    let doc = granted.as_ref().map_or(doc, |granted| &granted.doc);
-    let (resolved, env) = weapon_sets::resolve(doc, game, request.mode);
-    // A build that `with_granted_groups` did not give its groups can have groups of the tree to add
-    // or remove. Upstream calculates the build again with the new groups (`CalcSetup.lua:2155`).
-    if let Some(with_tree) = skill::with_tree_groups(doc, &env, game.tree, game.data)
-        && group_count(&with_tree) != group_count(doc)
-    {
-        return calculate_with(&with_tree, game, breakdown, request);
-    }
     let Performed {
         doc,
         mut env,
@@ -156,10 +149,6 @@ fn calculate_with(
     }
 }
 
-fn group_count(doc: &BuildDocument) -> usize {
-    skill::active_skill_set(doc).map_or(0, |set| set.groups.len())
-}
-
 /// A build whose modifiers, buffs, and defences are calculated.
 struct Performed<'a> {
     /// The build with the gems that its modifiers change.
@@ -185,14 +174,13 @@ fn with_changed_gems<'a>(
     if let Some(changed) = skill::with_tree_groups(&result, env, game.tree, game.data) {
         result = Cow::Owned(changed);
     }
-    if let Some(changed) = skill::with_global_quality(&result, quality) {
+    if let Some(changed) = skill::with_global_quality(&result, game.data, quality) {
         result = Cow::Owned(changed);
     }
     if let Some(changed) = skill::without_granted_corruption(&result) {
         result = Cow::Owned(changed);
     }
-    if let Some(changed) = skill::without_unused_thorns(&result, &env.db, game.data, game.constants)
-    {
+    if let Some(changed) = skill::with_thorns(&result, &env.db, game.data, game.constants) {
         result = Cow::Owned(changed);
     }
     result
@@ -224,6 +212,7 @@ fn perform<'a>(
     skill::minions::apply_umbral_souls(&mut env, doc, data, constants);
     buffs::apply_buffs(&mut env, doc, data, constants);
     buffs::apply_extra_auras(&mut env);
+    buffs::apply_party_extra_auras(&mut env, &doc.party);
     if offence::main_skill_is_totem(&env, doc, data, constants) {
         buffs::apply_extra_auras_to_totems(&mut env);
     }
@@ -242,6 +231,7 @@ fn perform<'a>(
         env.warcries = offence::warcries(&env, doc, data, constants);
     }
     config::calculate_charges(&mut env, &skill_cfg, &mut out, false);
+    buffs::apply_self_curses(&mut env, data, constants);
     defence::calculate(
         &mut env,
         doc,
@@ -264,6 +254,7 @@ fn perform<'a>(
         breakdown::defence::capture_deflection(b, &env);
         breakdown::defence::capture_output(b, &out);
     }
+    buffs::finish_party_exports(&mut env, &mut out);
     Performed {
         doc: changed,
         env,
@@ -313,12 +304,12 @@ mod tests {
     /// Tree with a Ranger start node (id 5) and, for each stat line, a node with id 6 + index.
     pub(in crate::calc) fn ranger_tree(node_stats: &[&str]) -> Result<PassiveTreeData, String> {
         let mut nodes = vec![
-            serde_json::json!({ "mastery_effect_ids": [], "free_allocate": false, "id": 5, "name": "Start", "kind": "normal",
+            serde_json::json!({ "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 5, "name": "Start", "kind": "normal",
             "stats": [], "in_edges": [], "out_edges": [], "grant_passive_points": 0 }),
         ];
         for (index, stat) in node_stats.iter().enumerate() {
             nodes.push(
-                serde_json::json!({ "mastery_effect_ids": [], "free_allocate": false, "id": 6 + index, "name": "Node", "kind": "notable",
+                serde_json::json!({ "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 6 + index, "name": "Node", "kind": "notable",
                 "stats": [stat], "in_edges": [], "out_edges": [], "grant_passive_points": 0 }),
             );
         }
@@ -335,7 +326,7 @@ mod tests {
     #[test]
     fn grand_spectrum_adds_minion_modifier_copy() -> Result<(), String> {
         let tree: PassiveTreeData = serde_json::from_str(
-            r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"mastery_effect_ids": [], "free_allocate": false, "id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0},{"mastery_effect_ids": [], "free_allocate": false, "id":10,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#,
+            r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0},{"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id":10,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#,
         )
         .map_err(|e| e.to_string())?;
         let data: GameDataBundle = empty_data()?;
@@ -469,24 +460,52 @@ mod tests {
     fn quality_of_all_skills_changes_every_gem_quality() -> Result<(), String> {
         let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\" mainSocketGroup=\"1\"/>\
             <Skills><Skill enabled=\"true\"><Gem nameSpec=\"Shot\" skillId=\"Shot\" quality=\"10\" enabled=\"true\"/>\
-            <Gem nameSpec=\"Support\" skillId=\"Support\" quality=\"10\" enabled=\"true\"/></Skill></Skills></PathOfBuilding2>";
+            <Gem nameSpec=\"Support\" skillId=\"Support\" quality=\"10\" enabled=\"true\"/>\
+            <Gem nameSpec=\"Thorns\" skillId=\"ThornsPlayer\" quality=\"0\" enabled=\"true\"/></Skill></Skills></PathOfBuilding2>";
         let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
+        // Thorns has no gem, so it keeps its quality (`CalcSetup.lua:2359-2361`).
+        let skill = |id: &str, is_support: bool| {
+            serde_json::json!({
+                "quality_stats": [], "alt_quality_stats": [], "id": id, "name": id,
+                "is_support": is_support, "cast_time": null, "base_effectiveness": null,
+                "incremental_effectiveness": null, "damage_effectiveness": null,
+                "skill_types": [], "require_skill_types": [], "add_skill_types": [],
+                "exclude_skill_types": [], "levels": [],
+                "stat_sets": [{ "levels": [], "stat_map": {}, "constant_stats": [],
+                    "stat_keys": [], "base_flags": [], "label": null }]
+            })
+        };
+        let gem = |id: &str, is_support: bool| {
+            serde_json::json!({
+                "id": format!("G/{id}"), "name": id, "granted_effect_id": id,
+                "is_support": is_support, "additional_granted_effect_ids": [],
+                "secondary_granted_effect_id": null, "tags": [], "natural_max_level": 20,
+                "req_str": 0, "req_dex": 0, "req_int": 0
+            })
+        };
+        let data = game_data(
+            &serde_json::json!({ "game": "poe2", "upstream_commit": "t",
+                "gems": [gem("Shot", false), gem("Support", true)],
+                "skills": [skill("Shot", false), skill("Support", true), skill("ThornsPlayer", false)]
+            })
+            .to_string(),
+        )?;
         let parse = |line: &str| crate::mod_parser::parse_mod(line).mods;
         assert_eq!(parse("+2% to Quality of all Skills").len(), 1);
         assert_eq!(
             parse("-2% to Quality of all Skills")[0].value,
             ModValue::Number(-2.0)
         );
-        assert!(super::skill::with_global_quality(&doc, 0.0).is_none());
-        let boosted = super::skill::with_global_quality(&doc, 6.0)
+        assert!(super::skill::with_global_quality(&doc, &data, 0.0).is_none());
+        let boosted = super::skill::with_global_quality(&doc, &data, 6.0)
             .ok_or_else(|| "expected a boosted document".to_owned())?;
         let qualities: Vec<_> = boosted.skill_sets[0].groups[0]
             .gems
             .iter()
             .map(|gem| gem.quality)
             .collect();
-        assert_eq!(qualities, [Some(16), Some(16)]);
-        let lowered = super::skill::with_global_quality(&doc, -12.0)
+        assert_eq!(qualities, [Some(16), Some(16), Some(0)]);
+        let lowered = super::skill::with_global_quality(&doc, &data, -12.0)
             .ok_or_else(|| "expected a lowered document".to_owned())?;
         assert_eq!(lowered.skill_sets[0].groups[0].gems[0].quality, Some(0));
         Ok(())

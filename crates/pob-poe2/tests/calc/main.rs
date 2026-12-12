@@ -28,7 +28,7 @@ use serde_json::json;
 fn tree() -> Result<PassiveTreeData, String> {
     let node = |id: u32, name: &str, stats: &[&str]| {
         json!({
-            "mastery_effect_ids": [], "free_allocate": false,
+            "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
             "id": id, "name": name, "kind": "normal", "ascendancy_name": null,
             "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
             "out_edges": [], "in_edges": [], "stats": stats, "grant_passive_points": 0
@@ -72,7 +72,7 @@ fn tree() -> Result<PassiveTreeData, String> {
 /// Notable that becomes another node for a Sorceress or a Druid (`PassiveSpec.lua:1518`).
 fn switchable_node() -> serde_json::Value {
     json!({
-        "mastery_effect_ids": [], "free_allocate": false,
+        "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
         "id": 13, "name": "Deadly Swarm", "kind": "notable", "ascendancy_name": null,
         "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
         "out_edges": [], "in_edges": [], "stats": ["+10 to maximum Life"],
@@ -230,8 +230,9 @@ fn maximum_life_is_one_overrides_life() -> Result<(), String> {
 
 #[test]
 fn spirit_comes_from_tree_quests_and_items() -> Result<(), String> {
+    // Without a source the pool keeps its minimum of 1.
     let out = run(&build(1, "1", "", "", NO_QUESTS)?)?;
-    assert_eq!(num(&out, "Spirit"), 0.0);
+    assert_eq!(num(&out, "Spirit"), 1.0);
     let out = run(&build(1, "1,8", "", "", NO_QUESTS)?)?;
     assert_eq!(num(&out, "Spirit"), 30.0);
     // Default quest rewards: 30 + 30 + 40 Spirit.

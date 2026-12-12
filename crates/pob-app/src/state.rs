@@ -11,8 +11,6 @@ use serde::{Deserialize, Serialize};
 
 mod base_items;
 mod character_choices;
-#[cfg(test)]
-mod character_choices_tests;
 mod config;
 mod edit;
 #[cfg(test)]
@@ -25,6 +23,7 @@ mod history;
 mod items;
 mod jewels;
 mod new_build;
+mod party;
 mod passive;
 mod sets;
 
@@ -57,17 +56,18 @@ pub use items::{
     item_controls_meta, item_craft_state, item_craft_state_with_data,
 };
 pub use jewels::{
-    ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFinderCatalog,
-    TimelessJewelTypeOption, TimelessMatchedNode, TimelessModFilter, TimelessModOption,
+    ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFallbackSnapshot,
+    TimelessFallbackWeightsRequest, TimelessFinderCatalog, TimelessJewelTypeOption,
+    TimelessMatchedNode, TimelessModFilter, TimelessModOption, TimelessNodeOption,
     TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult,
     TimelessSeedSearchSnapshot, TimelessSocketOption, is_jewel_text,
 };
 pub(crate) use passive::is_start_node;
 pub use passive::{
     AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, ClassChange,
-    NodePowerBatch, NodePowerEntry, NodePowerResult, NodePowerSnapshot, PassiveAttribute,
-    PowerStat, accepts_tattoos, anoint_ranking_workers, is_attribute_node, node_power_workers,
-    node_tattoos, rank_anoints,
+    ClusterNotablePower, NodePowerEntry, NodePowerRequest, NodePowerResult, NodePowerSnapshot,
+    PassiveAttribute, PowerMetric, PowerStat, accepts_tattoos, anoint_ranking_workers,
+    is_attribute_node, node_power_workers, node_tattoos, rank_anoints,
 };
 use passive::{AnointRankingCache, NodePowerCache};
 pub use sets::{

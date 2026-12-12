@@ -1,0 +1,2 @@
+# the PoE 2 Chill port reads Multiplier:ChillEffect as the current Chill and ignores Condition:AlreadyChilled
+poe2/variations/party/X__zHquFYvdW/wS-S5R5EYZfC

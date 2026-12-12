@@ -25,7 +25,7 @@ use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
-use pob_core::build_xml::{BuildDocument, TreeSpec};
+use pob_core::build_xml::{BuildDocument, PartyExports, PartyMember, TreeSpec};
 use pob_core::calc_mode::EffectNames;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
 use pob_core::{CalcMode, CalcWarnings, Game};
@@ -39,6 +39,7 @@ use super::buffs::flasks;
 use super::buffs::gems::guardian::GuardianEffects;
 use super::buffs::gems::minion_buffs::MinionBuff;
 use super::buffs::gems::use_second_weapon_set;
+use super::buffs::party;
 use super::cluster;
 use super::config::Config;
 use super::constants;
@@ -57,9 +58,10 @@ pub(super) use passive_tree::is_jewel_line;
 use passive_tree::{Conquests, RadiusJewels, add_tree_effects, final_node_mods, node_mods};
 pub use passive_tree::{
     TimelessConqueror, TimelessJewelKind, TimelessModRef, TimelessNodeChange, TimelessScanError,
-    TimelessSeedNode, TimelessSeedScan, TreeGeometry, node_granted_skills,
-    passive_tree_annotations, timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes,
-    timeless_radius_nodes_with, unsupported_stat_lines,
+    TimelessSeedNode, TimelessSeedScan, TimelessSmallPassives, TreeGeometry, active_ascendancy,
+    node_granted_skills, passive_tree_annotations, rolled_legion_lines, timeless_jewel_kind,
+    timeless_jewel_kinds, timeless_radius_nodes, timeless_radius_nodes_with,
+    unsupported_stat_lines,
 };
 
 pub(super) use full_dps_store::FullDpsPlayerStore;
@@ -85,6 +87,8 @@ pub(super) struct Env<'a> {
     /// Effects that the calculation includes.
     pub(super) mode: CalcMode,
     pub(super) doc: &'a BuildDocument,
+    /// Stats of imported party members.
+    pub(super) party_member: PartyMember,
     pub(super) data: &'a GameDataBundle,
     /// Item parser input.
     pub(super) parse_options: Arc<ItemBases>,
@@ -97,6 +101,13 @@ pub(super) struct Env<'a> {
     pub(super) flask_recoveries: flasks::PendingFlaskRecoveries,
     /// Buffs and auras of the player's skills that affect minions (`minionBuffs`).
     pub(super) minion_buffs: Vec<MinionBuff>,
+    /// The buffs that the build exports for its party members, from the buff pass.
+    pub(super) party_exports: Option<PartyExports>,
+    /// The upstream source of each allocated passive, `Tree:<id>`, by the source of `pobrs`, for
+    /// an export of the buffs.
+    pub(super) tree_sources: BTreeMap<String, String>,
+    /// `extraAura` modifiers of the party members, which the minions also get.
+    pub(super) party_extra_auras: Vec<Mod>,
     /// Modifiers that the spectres of the player give to its minions.
     pub(super) spectre_mods: Vec<Mod>,
     /// Effects of the items of the Animated Guardian.
@@ -202,8 +213,8 @@ fn add_nodes(
 /// Adds the custom modifiers of the config set (`ConfigTab:BuildModList`). Lines that the parser
 /// cannot fully read are ignored.
 fn add_custom_mods(db: &mut ModDB<'_>, config: &Config) {
-    for line in config.custom_mods() {
-        let result = parse_line(&line).with_source("Config:Custom");
+    for (source, line) in config.custom_mods() {
+        let result = parse_line(&line).with_source(source);
         if result.is_complete() {
             for m in result.mods {
                 db.add_mod(m);
@@ -308,6 +319,10 @@ fn build_cached_player_db(
         enemy_db,
         config_mods.enemy.iter().filter(on_enemy),
     );
+    // `CalcSetup.lua:697` adds the modifiers of the Party tab after those of the config. Those
+    // that read the player wait for its buffs (`party::add_enemy_mods_of_player`).
+    let party = party::enemy_mods(&doc.party);
+    config_effects::add_enemy_config(&mut cached, enemy_db, party.iter().filter(on_enemy));
     cached
 }
 
@@ -461,7 +476,7 @@ pub(super) fn build_env<'a>(
         add_equipment(&mut db, (doc, data), (item_entries, &unworn), &allocated);
     calc_warnings.socket_limit = sockets::apply(&mut db, doc, data, &config, &items);
     let keystones = keystones::add(&mut db, tree, data, allocated);
-    config_effects::add_conditional_enemy_config(&mut db, &mut enemy_db, &resolved.mods);
+    config_effects::add_conditional_enemy_config(&mut db, &mut enemy_db, &resolved.mods.enemy);
     let enemy_level = enemy::level(&config, level, constants);
     add_infinite_warcry_power(&mut db);
     condition_effects::add_alchemists_genius(&mut db);
@@ -487,6 +502,7 @@ pub(super) fn build_env<'a>(
         gear: items,
         mode,
         doc,
+        party_member: doc.party.member(),
         data,
         parse_options: options,
         constants,
@@ -494,6 +510,9 @@ pub(super) fn build_env<'a>(
         applied_enemy_modifiers: Vec::new(),
         flask_recoveries,
         minion_buffs: Vec::new(),
+        party_exports: None,
+        tree_sources: party::export::tree_sources(doc, tree, spec),
+        party_extra_auras: Vec::new(),
         spectre_mods: Vec::new(),
         guardian: None,
         skill_reservations: BTreeMap::new(),

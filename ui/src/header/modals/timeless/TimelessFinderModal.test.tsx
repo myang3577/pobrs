@@ -45,6 +45,7 @@ async function finderActions(): Promise<TimelessFinderActions> {
   return {
     findTimelessSeeds: mock.findTimelessSeeds,
     onApply: vi.fn<TimelessFinderActions["onApply"]>().mockResolvedValue(APPLIED),
+    timelessFallbackWeights: mock.timelessFallbackWeights,
     timelessFinderCatalog: mock.timelessFinderCatalog,
   };
 }
@@ -114,6 +115,8 @@ describe("timeless Jewel Seed Finder", () => {
     fireEvent.click(button(DOUBLE_DAMAGE));
     const weightInput = screen.getByLabelText<HTMLInputElement>("Weight for Double Damage");
     expect(weightInput.value).toBe("1");
+    // Lethal Pride has fixed stats, so a filter has one weight.
+    expect(screen.queryByLabelText("Second weight for Double Damage")).toBeNull();
     fireEvent.change(weightInput, { target: { value: "." } });
     expect(weightInput.value).toBe(".");
     expect(searchButton().disabled).toBe(true);
@@ -130,8 +133,13 @@ describe("timeless Jewel Seed Finder", () => {
     expect(search).toHaveBeenCalledExactlyOnceWith({
       allocated_only: true,
       conqueror: "Rakiata",
-      filters: [{ min_count: 0, mod_id: "karui_notable_double_damage", weight: 2.5 }],
+      fallback_filters: [],
+      filters: [
+        { min_count: 0, mod_id: "karui_notable_double_damage", second_weight: 1, weight: 2.5 },
+      ],
       jewel_type: 2,
+      node_distance: 0,
+      protected_nodes: [],
       socket_node_id: 8,
     });
     await screen.findByText(SUMMARY);
@@ -139,6 +147,25 @@ describe("timeless Jewel Seed Finder", () => {
     expect(searchButton().disabled).toBe(true);
     expect(screen.queryByText(SUMMARY)).toBeNull();
     expect(button(DOUBLE_DAMAGE)).toBeDefined();
+  });
+
+  it("weighs the second roll of a filter of a jewel that rolls its stats", async () => {
+    const actions = await finderActions();
+    const search = vi
+      .fn<IpcClient["findTimelessSeeds"]>()
+      .mockImplementation(actions.findTimelessSeeds);
+    openFinder({ ...actions, findTimelessSeeds: search });
+    // Glorious Vanity is the first jewel type.
+    fireEvent.click(await screen.findByRole("button", { name: /^Cult of Blood/u }));
+    change("Second weight for Cult of Blood", "3");
+    fireEvent.click(searchButton());
+
+    expect(search).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filters: [{ min_count: 1, mod_id: "vaal_notable_life", second_weight: 3, weight: 1 }],
+        jewel_type: 1,
+      }),
+    );
   });
 
   it("renders ranked rows and details, shows an apply error, and closes on success", async () => {
@@ -204,8 +231,13 @@ describe("timeless Jewel Seed Finder", () => {
         await actions.findTimelessSeeds({
           allocated_only: false,
           conqueror: "Kaom",
-          filters: [{ min_count: 0, mod_id: "karui_notable_double_damage", weight: 1 }],
+          fallback_filters: [],
+          filters: [
+            { min_count: 0, mod_id: "karui_notable_double_damage", second_weight: 1, weight: 1 },
+          ],
           jewel_type: 2,
+          node_distance: 0,
+          protected_nodes: [],
           socket_node_id: 8,
         }),
       );

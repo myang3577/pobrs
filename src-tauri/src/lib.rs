@@ -189,7 +189,7 @@ fn desktop_builder() -> tauri::Builder<tauri::Wry> {
 
 /// The handler of every desktop command.
 fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    edit::tree_specs::with_tree_spec_commands![
+    edit::items::affixes::with_affix_commands![
         get_app_status,
         switch_game,
         import::build_import::import_build,
@@ -219,6 +219,7 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::passive::compare_tree_specs,
         edit::passive::timeless_finder_catalog,
         edit::passive::find_timeless_seeds,
+        edit::passive::timeless_fallback_weights,
         edit::passive::apply_timeless_seed,
         edit::new_build,
         edit::set_build_header,
@@ -257,15 +258,6 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::items::set_item_variant_slot,
         edit::items::set_item_mod_range,
         edit::items::update_item_craft,
-        edit::items::affixes::available_item_affixes,
-        edit::items::affixes::crucible_nodes,
-        edit::items::affixes::crucible_preview,
-        edit::items::affixes::crucible_mod_previews,
-        edit::items::affixes::apply_item_affix,
-        edit::items::affixes::item_affix_previews,
-        edit::items::affixes::cluster_jewel_catalog,
-        edit::items::affixes::cluster_jewel_affixes,
-        edit::items::affixes::craft_cluster_jewel,
         edit::items::equip_pool_item,
         edit::items::duplicate_pool_item,
         edit::items::move_item,
@@ -282,6 +274,7 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::config::remove_config_input,
         edit::config::set_custom_modifier_blocks,
         edit::update_notes,
+        edit::party::edit_party,
         edit::undo_build,
         edit::redo_build,
         edit::export_build,
@@ -350,18 +343,18 @@ mod tests {
                          ]}],
             "groups": [{"id": 7, "x": 100.0, "y": 200.0, "orbits": [0, 1], "nodes": [1, 2]}],
             "nodes": [
-                {"mastery_effect_ids": [], "free_allocate": false, "id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
+                {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
                  "class_start_index": null, "group_id": 7, "orbit": 0, "orbit_index": 0,
                  "out_edges": [2], "in_edges": [], "stats": [], "grant_passive_points": 0},
-                {"mastery_effect_ids": [], "free_allocate": false, "id": 2, "name": "Brute", "kind": "notable", "ascendancy_name": null,
+                {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 2, "name": "Brute", "kind": "notable", "ascendancy_name": null,
                  "class_start_index": null, "group_id": 7, "orbit": 1, "orbit_index": 0,
                  "out_edges": [3], "in_edges": [1], "stats": ["+10 to Strength"],
                  "grant_passive_points": 0},
-                {"mastery_effect_ids": [], "free_allocate": false, "id": 5, "name": "Small Jewel Socket", "kind": "jewel_socket",
+                {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 5, "name": "Small Jewel Socket", "kind": "jewel_socket",
                  "ascendancy_name": null, "class_start_index": null, "group_id": null,
                  "orbit": null, "orbit_index": null, "out_edges": [], "in_edges": [],
                  "stats": [], "grant_passive_points": 0},
-                {"mastery_effect_ids": [], "free_allocate": false, "id": 3, "name": "Proxy", "kind": "normal", "ascendancy_name": null,
+                {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 3, "name": "Proxy", "kind": "normal", "ascendancy_name": null,
                  "class_start_index": null, "group_id": null, "orbit": null,
                  "orbit_index": null, "out_edges": [], "in_edges": [2], "stats": [],
                  "grant_passive_points": 0}

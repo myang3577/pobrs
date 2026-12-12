@@ -15,15 +15,21 @@ mod calc {
     mod setup;
     mod skill_fixtures;
     mod buffs {
-        mod animate_guardian;
         mod aura_counts;
         mod auras;
         mod curses;
         mod debuffs;
         mod effect_lists;
         mod flasks;
-        mod minion_limits;
+        mod minions {
+            mod animate_guardian;
+            mod limits;
+        }
         mod named_buffs;
+        mod party {
+            mod export;
+            mod members;
+        }
         mod reservation;
         mod self_buffs;
         mod self_debuffs;
@@ -127,7 +133,7 @@ const START: u32 = 1;
 
 fn node_json(node: &Node) -> Value {
     json!({
-        "mastery_effect_ids": [], "free_allocate": false,
+        "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
         "id": node.0, "name": node.1, "kind": node.2, "ascendancy_name": null,
         "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
         "out_edges": [], "in_edges": [], "stats": node.3, "grant_passive_points": 0
@@ -395,6 +401,8 @@ struct Spec<'a> {
     tree_xml: &'a str,
     /// The active item set uses the second weapon set.
     second_weapon_set: bool,
+    /// The `<Party>` element.
+    party: &'a str,
 }
 
 impl Default for Spec<'_> {
@@ -410,6 +418,7 @@ impl Default for Spec<'_> {
             groups: "",
             tree_xml: "",
             second_weapon_set: false,
+            party: "",
         }
     }
 }
@@ -456,13 +465,14 @@ fn build_xml(spec: &Spec<'_>) -> Result<BuildDocument, Box<dyn std::error::Error
         "<PathOfBuilding><Build level=\"{}\" className=\"{}\" mainSocketGroup=\"1\"/>\
          <Tree activeSpec=\"1\"><Spec classId=\"{}\" nodes=\"{nodes}\">{}</Spec></Tree>{skills}\
          <Items activeItemSet=\"1\">{items}<ItemSet id=\"1\" useSecondWeaponSet=\"{}\">{slots}</ItemSet></Items>\
-         <Config activeConfigSet=\"1\"><ConfigSet id=\"1\">{inputs}</ConfigSet></Config>\
+         <Config activeConfigSet=\"1\"><ConfigSet id=\"1\">{inputs}</ConfigSet></Config>{}\
          </PathOfBuilding>",
         spec.level,
         spec.class,
         if spec.class == "Witch" { 3 } else { 1 },
         spec.tree_xml,
         spec.second_weapon_set,
+        spec.party,
     );
     Ok(BuildDocument::parse(&xml)?)
 }

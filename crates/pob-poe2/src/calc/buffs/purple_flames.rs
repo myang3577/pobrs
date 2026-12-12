@@ -1,9 +1,11 @@
 //! Chaos damage from the Purple Flames of Chayula (`buildPurpleFlameBuff`).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType};
+use pob_data_gen::constants::StatTag;
 use pob_data_gen::game_data::SkillDef;
+use serde_json::Value;
 
 use crate::calc::skill::{EffectScope, GlobalMod};
 
@@ -45,6 +47,16 @@ pub(super) fn buff(
             .with_source(&format!("Skill:{}", skill.id))
             .with_tag(ModTag::Unscalable),
         scalar: None,
+        raw_tags: vec![StatTag {
+            tag_type: "GlobalEffect".to_owned(),
+            fields: BTreeMap::from([
+                ("effectType".to_owned(), Value::from("Buff")),
+                ("effectName".to_owned(), Value::from(skill.name.as_str())),
+                ("remnant".to_owned(), Value::Bool(true)),
+                ("unscalable".to_owned(), Value::Bool(true)),
+            ]),
+        }],
+        flag_number: None,
     })
 }
 

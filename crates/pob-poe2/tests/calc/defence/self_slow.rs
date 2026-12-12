@@ -1,7 +1,7 @@
 //! Action speed of the player and the enemy with the slows on them.
 
 use crate::common::builders::num;
-use crate::common::eval_build;
+use crate::common::{eval_build, eval_build_with_gems, global_mod_skill};
 use pob_poe2::calc::CalcOutput;
 use serde_json::json;
 
@@ -44,6 +44,36 @@ fn slowing_potency_of_debuffs_scales_the_chill_on_the_player() -> Result<(), Str
         r#"<Input name="customMods" string="50% reduced Slowing Potency of Debuffs on You"/>"#;
     let speed = num(&eval(&format!("{chilled}{potency}"))?, "ActionSpeedMod")?;
     assert!((speed - 0.85).abs() < 1e-9, "speed {speed}");
+    Ok(())
+}
+
+#[test]
+fn an_item_curse_uses_the_skill_and_the_players_curse_effect() -> Result<(), String> {
+    let name = "Temporal Chains";
+    let curse = global_mod_skill(
+        name,
+        &["AppliesCurse", "Hex"],
+        ("chains_slow", -40.0),
+        ("TemporalChainsActionSpeed", "INC", None),
+        ("Curse", name),
+    );
+    let gem = json!({
+        "id": "G/TemporalChains", "name": name, "granted_effect_id": name,
+        "is_support": false, "natural_max_level": 20, "req_str": 0, "req_dex": 0, "req_int": 0,
+        "additional_granted_effect_ids": [], "secondary_granted_effect_id": null, "tags": []
+    });
+    for (effect, speed) in [
+        ("", 0.6),
+        ("&#10;Temporal Chains has 50% reduced Effect on you", 0.8),
+        ("&#10;Unaffected by Temporal Chains", 1.0),
+    ] {
+        let config = format!(
+            r#"<Input name="customMods" string="You are Cursed with Temporal Chains{effect}"/>"#
+        );
+        let out =
+            eval_build_with_gems(&json!([curse]), &json!([gem]), &json!([]), "", "", &config)?;
+        assert_eq!(out.number("ActionSpeedMod"), Some(speed), "{effect}");
+    }
     Ok(())
 }
 

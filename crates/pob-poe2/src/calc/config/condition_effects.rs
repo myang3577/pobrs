@@ -30,6 +30,22 @@ pub(in crate::calc) fn add_effects(db: &mut ModDB<'_>) {
                 ..MultiplierTag::default()
             })),
     ]);
+    add_party_effects(db);
+}
+
+/// Intimidate and Unnerve of a party member apply when the actor does not have them already.
+fn add_party_effects(db: &mut ModDB<'_>) {
+    let effects = [
+        ("Intimidated", "DamageTaken", 10.0, ModFlags::NONE),
+        ("Intimidated", "Damage", -10.0, ModFlags::NONE),
+        ("Unnerved", "DamageTaken", 10.0, ModFlags::SPELL),
+    ];
+    for (condition, name, value, flags) in effects {
+        let party = ModTag::condition(&format!("Party:{condition}"));
+        let own = ModTag::not_condition(condition);
+        let m = Mod::number(name, ModType::Inc, value).with_flags(flags);
+        db.add_mod(m.with_source("Base").with_tag(own).with_tag(party));
+    }
 }
 
 /// Conditions of an actor that its ailments imply.

@@ -2,7 +2,7 @@
 
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{Mod, ModQueries, ModStore, ModType};
+use pob_core::mod_db::{Mod, ModDB, ModQueries, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -15,8 +15,9 @@ use super::super::mechanics::ammo_skill;
 use super::super::skill_cfg::{is_fake_hit, is_weapon_attack};
 use super::super::triggers::{SourceHits, TriggerEffect};
 use super::super::{
-    average_flags, build_enemy, costs, hands, is_dual_wield, is_trap_or_mine, outputs,
-    prepare_skill_setup, skill_cfg, skill_disabled, unarmed_weapon,
+    apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_damage, apply_seals,
+    apply_spell_damage_to_attacks, average_flags, build_enemy, costs, hands, is_dual_wield,
+    is_trap_or_mine, outputs, prepare_skill_setup, skill_cfg, skill_disabled, unarmed_weapon,
 };
 use super::{breakdown, leech, mod_queries, skill_state};
 use crate::calc::items::Weapon;
@@ -59,6 +60,14 @@ pub(in crate::calc::offence) fn evaluate_skill(
     let main_weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
     let (mut base_db, mut setup, level) =
         prepare_skill_setup(env, main, main_weapon, group_slot, data, constants);
+    apply_offence_modifiers(
+        env,
+        main,
+        (main_weapon, group_slot),
+        data,
+        &mut base_db,
+        &mut setup,
+    );
     if let Some(trigger) = trigger {
         trigger.apply(&mut base_db, &mut setup);
     }
@@ -107,7 +116,7 @@ pub(in crate::calc::offence) fn evaluate_skill(
         &pass_ctx,
         main_weapon,
         (is_attack, dual_wield, shield_attack),
-        (constants, level),
+        constants,
         SkillEvaluation {
             stats: out,
             breakdown,
@@ -118,12 +127,38 @@ pub(in crate::calc::offence) fn evaluate_skill(
     (summary, level)
 }
 
+/// Applies bonuses that upstream adds only in the offence pass for the skill being evaluated.
+fn apply_offence_modifiers(
+    env: &Env,
+    main: &MainSkill<'_>,
+    (weapon, group_slot): (&Weapon, Option<&str>),
+    data: &GameDataBundle,
+    db: &mut ModDB<'_>,
+    setup: &mut SkillSetup,
+) {
+    db.add_list(&skill::support_color_mods(main, data, db));
+    apply_cast_speed_to_projectile_speed(db);
+    apply_spell_damage_to_attacks(db);
+    apply_projectile_speed_to_damage(db);
+    if !env.is_minion {
+        let cfg = skill_cfg(
+            env,
+            main.skill,
+            setup,
+            Some(weapon),
+            None,
+            group_slot.map(str::to_owned),
+        );
+        apply_seals(db, &cfg, main.skill.cast_time, &mut setup.data);
+    }
+}
+
 /// Evaluates the hands of a skill, and then its Ailments and damage over time.
 fn evaluate_passes(
     ctx: &PassContext<'_>,
     main_weapon: &Weapon,
     (is_attack, dual_wield, shield_attack): (bool, bool, bool),
-    (constants, level): (&Poe2Constants, u32),
+    constants: &Poe2Constants,
     SkillEvaluation {
         stats: mut out,
         mut breakdown,
@@ -160,7 +195,6 @@ fn evaluate_passes(
         record_outputs(
             ctx,
             constants,
-            level,
             &passes,
             &comb,
             (is_attack, combines_hits, show_average),
@@ -195,7 +229,7 @@ fn evaluate_passes(
         calculate_ailments_and_dots(&dot_inputs, out.as_deref_mut(), breakdown.map(|(_, b)| b));
     if let Some(out) = out {
         if dual_wield {
-            set_missing_hand_stats(out);
+            record_dual_wield_outputs(out);
         }
         out.skill =
             skill_state::skill_state(ctx, &passes, (is_attack, shield_attack, show_average), out);
@@ -206,7 +240,11 @@ fn evaluate_passes(
     summary
 }
 
-fn set_missing_hand_stats(out: &mut CalcOutput) {
+fn record_dual_wield_outputs(out: &mut CalcOutput) {
+    for stat in ["BleedChance", "PoisonChance", "IgniteChance"] {
+        let hand = |prefix| out.number(&format!("{prefix}.{stat}")).unwrap_or(0.0);
+        out.set(stat, hand("MainHand").midpoint(hand("OffHand")));
+    }
     for stat in AVERAGED_HAND_STATS {
         if out.number(stat).is_none() {
             out.set(stat, 0.0);
@@ -216,15 +254,13 @@ fn set_missing_hand_stats(out: &mut CalcOutput) {
 
 /// Stats that are 0 when neither of two hands has them, because they are the average of both
 /// (`combineStat` in `CalcOffence.lua`).
-const AVERAGED_HAND_STATS: [&str; 13] = [
+const AVERAGED_HAND_STATS: [&str; 11] = [
     "AccuracyHitChanceUncapped",
-    "BleedChance",
     "ChillDuration",
     "ChillEffectMod",
     "CritBifurcates",
     "FreezeChance",
     "ImpaleStoredDamage",
-    "PoisonChance",
     "PvpAverageDamage",
     "PvpTotalDPS",
     "ShockChance",
@@ -268,7 +304,6 @@ fn skill_cull(ctx: &PassContext<'_>, hand: &HandResult, comb: &CombinedHandStats
 fn record_outputs(
     ctx: &PassContext<'_>,
     constants: &Poe2Constants,
-    level: u32,
     passes: &[HandResult],
     comb: &CombinedHandStats,
     (is_attack, combines_hits, show_average): (bool, bool, bool),
@@ -282,7 +317,6 @@ fn record_outputs(
         enemy: ctx.enemy,
         constants,
         cost_def: ctx.cost_def,
-        level,
         passes,
         comb,
         is_attack,
@@ -291,6 +325,9 @@ fn record_outputs(
     };
     outputs::record(&input, out);
     if let Some(b) = breakdown {
+        if b.stat_key == "AverageHit" {
+            b.final_value = comb.average_hit;
+        }
         leech::capture(b, &input.hit_stats(), out);
     }
 }

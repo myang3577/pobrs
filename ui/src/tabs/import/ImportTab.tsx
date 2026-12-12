@@ -3,7 +3,14 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { AppStatus, BuildView, ExportedBuild, Game, PickRequest } from "../../backend/types";
+import type {
+  AppStatus,
+  BuildView,
+  ExportedBuild,
+  Game,
+  PartyEdit,
+  PickRequest,
+} from "../../backend/types";
 import { GAMES, GAME_LABELS } from "../../shared/game-labels";
 import { BuildInputForm } from "./BuildInputForm";
 import type { BuildInputFormProps } from "./BuildInputForm";
@@ -32,6 +39,8 @@ interface ImportTabProps {
   readonly files: ImportFiles;
   readonly links: BuildInputFormProps["links"];
   readonly onExport: () => Promise<boolean>;
+  /** Edits the Party settings, such as "Export Support". */
+  readonly onEditParty: (edit: PartyEdit) => Promise<boolean>;
   readonly onImport: BuildInputFormProps["onImport"];
   readonly onCompare: BuildInputFormProps["onCompare"];
   readonly onLoadData: (game: Game, dir: string) => Promise<void>;
@@ -111,6 +120,7 @@ function ImportTab({
   files,
   links,
   onExport,
+  onEditParty,
   onImport,
   onCompare,
   onLoadData,
@@ -159,6 +169,10 @@ function ImportTab({
       <ExportSection
         hasBuild={build !== undefined}
         exported={exported}
+        exportSupport={build?.export_party ?? false}
+        onExportSupport={(value) => {
+          void onEditParty({ type: "exportSupport", value });
+        }}
         onExport={async () => {
           clearPickError();
           return onExport();

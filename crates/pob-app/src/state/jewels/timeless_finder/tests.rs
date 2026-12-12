@@ -5,7 +5,7 @@ use std::fs;
 
 use pob_core::Game;
 use pob_data_gen::game_data::{
-    LegionData, LegionNodeDef, TimelessIndex, TimelessLuts, TimelessNodeIndex,
+    LegionData, LegionNodeDef, LegionStat, TimelessIndex, TimelessLuts, TimelessNodeIndex,
 };
 use serde_json::{Value, json};
 
@@ -30,10 +30,11 @@ type TestNode = (
 );
 
 /// Socket 10 is at the origin. Notables 15 and 16 are in its Large radius, notable 14 is not.
+/// Notable 16 is next to notable 15.
 /// Keystone 22 is closer to socket 10 than keystone 21. Socket 29712 is a child cluster expansion
 /// socket; socket 99 is a Primalist Charm Socket. Keystone 10661 sits within Large radius of
-/// fixed-area socket 54127.
-const NODES: [TestNode; 13] = [
+/// fixed-area socket 54127. Small passives 17 and 18 are in the Large radius of socket 10.
+const NODES: [TestNode; 15] = [
     (1, "Start", "class_start", None, -9000.0, 0.0, ""),
     (10, "Jewel Socket", "jewel_socket", None, 0.0, 0.0, ""),
     (
@@ -53,6 +54,24 @@ const NODES: [TestNode; 13] = [
         0.0,
         500.0,
         "+7 to Strength",
+    ),
+    (
+        17,
+        "Strength",
+        "normal",
+        None,
+        500.0,
+        500.0,
+        "+10 to Strength",
+    ),
+    (
+        18,
+        "Life",
+        "normal",
+        None,
+        -500.0,
+        0.0,
+        "+10 to maximum Life",
     ),
     (21, "Far Keystone", "keystone", None, 1200.0, 0.0, ""),
     (22, "Iron Grip", "keystone", None, 600.0, 0.0, ""),
@@ -128,34 +147,30 @@ fn legion_def(id: &str, line: &str) -> LegionNodeDef {
     }
 }
 
-/// A `PoE` 1 bundle with the test nodes, Karui Legion passives, and a Lethal Pride table.
-/// Seed 12000 replaces both notables with `karui_notable_strength`, seed 10500 only notable 15.
-/// Every other seed adds `karui_notable_add_dexterity`.
-pub(super) fn finder_state(name: &str) -> Result<AppState, Box<dyn std::error::Error>> {
-    let nodes: Vec<Value> = NODES
-        .iter()
-        .map(|&(id, name, kind, asc, _, _, stats)| {
-            json!({"mastery_effect_ids": [], "free_allocate": false, "id": id, "name": name, "kind": kind, "ascendancy_name": asc,
-                   "class_start_index": null, "group_id": id, "orbit": 0, "orbit_index": 0,
-                   "out_edges": [], "in_edges": [],
-                   "stats": if stats.is_empty() { vec![] } else { vec![stats] },
-                   "grant_passive_points": 0})
-        })
-        .collect();
-    let groups: Vec<Value> = NODES
-        .iter()
-        .map(|&(id, _, _, _, x, y, _)| json!({"id": id, "x": x, "y": y, "orbits": [0], "nodes": [id]}))
-        .collect();
-    let mut bundle = bundle_with_tree(
-        Game::Poe1,
-        json!({
-            "game": "poe1", "tree_version": "3_30", "upstream_commit": "test",
-            "classes": [{"id": 1, "name": "Marauder", "base_str": 32, "base_dex": 14,
-                         "base_int": 14, "start_node": 1, "ascendancies": []}],
-            "groups": groups, "nodes": nodes, "mastery_effects": {},
-        }),
-    )?;
-    bundle.data.legion = LegionData {
+/// A Glorious Vanity passive that rolls two stats.
+fn vaal_rolls_def() -> LegionNodeDef {
+    let stat = |key: &str, index| LegionStat {
+        key: key.to_owned(),
+        index,
+        min: 10.0,
+        max: 20.0,
+        fmt: "d".to_owned(),
+    };
+    LegionNodeDef {
+        id: "vaal_notable_rolls".to_owned(),
+        name: "Vaal Rolls".to_owned(),
+        stat_lines: vec![
+            "+(10-20) to Strength".to_owned(),
+            "+(10-20) to Dexterity".to_owned(),
+        ],
+        sorted_stats: vec!["str".to_owned(), "dex".to_owned()],
+        stats: vec![stat("str", 1), stat("dex", 2)],
+    }
+}
+
+/// Karui, Vaal, Templar, and Abyss Legion passives.
+fn legion_data() -> LegionData {
+    LegionData {
         nodes: vec![
             legion_def("karui_notable_strength", "+30 to Strength"),
             legion_def("karui_keystone_1", "+50 to Strength"),
@@ -188,20 +203,63 @@ pub(super) fn finder_state(name: &str) -> Result<AppState, Box<dyn std::error::E
                 sorted_stats: Vec::new(),
                 stats: Vec::new(),
             },
+            legion_def("templar_notable_zeal", "10% increased Area of Effect"),
+            vaal_rolls_def(),
         ],
         additions: vec![
             legion_def("unused_0", "+1 to Strength"),
             legion_def("unused_1", "+1 to Strength"),
             legion_def("karui_notable_add_dexterity", "+12 to Dexterity"),
+            legion_def("karui_notable_add_strength", "+20 to Strength"),
+            legion_def("templar_notable_devotion", "+5 to Devotion"),
         ],
         ..LegionData::default()
-    };
+    }
+}
+
+/// A `PoE` 1 bundle with the test nodes, Karui Legion passives, and a Lethal Pride table.
+/// Seed 12000 replaces both notables with `karui_notable_strength`, seed 10500 only notable 15,
+/// and seed 13000 adds `karui_notable_add_strength` to notable 16. Every other seed adds
+/// `karui_notable_add_dexterity`. A Militant Faith table adds `templar_notable_devotion`, but seed
+/// 3000 replaces notable 15 and seed 4000 notable 16 with `templar_notable_zeal`.
+pub(super) fn finder_state(name: &str) -> Result<AppState, Box<dyn std::error::Error>> {
+    let nodes: Vec<Value> = NODES
+        .iter()
+        .map(|&(id, name, kind, asc, _, _, stats)| {
+            json!({"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": id, "name": name, "kind": kind, "ascendancy_name": asc,
+                   "class_start_index": null, "group_id": id, "orbit": 0, "orbit_index": 0,
+                   "out_edges": if id == 15 { vec![16] } else { vec![] }, "in_edges": [],
+                   "stats": if stats.is_empty() { vec![] } else { vec![stats] },
+                   "grant_passive_points": 0})
+        })
+        .collect();
+    let groups: Vec<Value> = NODES
+        .iter()
+        .map(|&(id, _, _, _, x, y, _)| json!({"id": id, "x": x, "y": y, "orbits": [0], "nodes": [id]}))
+        .collect();
+    let mut bundle = bundle_with_tree(
+        Game::Poe1,
+        json!({
+            "game": "poe1", "tree_version": "3_30", "upstream_commit": "test",
+            "classes": [{"id": 1, "name": "Marauder", "base_str": 32, "base_dex": 14,
+                         "base_int": 14, "start_node": 1, "ascendancies": []}],
+            "groups": groups, "nodes": nodes, "mastery_effects": {},
+        }),
+    )?;
+    bundle.data.legion = legion_data();
     let index = |id, index| TimelessNodeIndex { id, index, size: 1 };
     bundle.data.timeless_index = TimelessIndex {
         size: 2,
         size_notable: 1,
         nodes: vec![index(15, 0), index(16, 1)],
-        local_to_global: vec![vec![[0, 337], [1, 338]]; 6],
+        local_to_global: vec![
+            vec![[0, 337], [1, 338]],
+            vec![[0, 337], [1, 338]],
+            vec![[0, 337], [1, 338]],
+            vec![[0, 344]],
+            vec![[0, 337], [1, 338]],
+            vec![[0, 337], [1, 338]],
+        ],
     };
     let dir = std::env::temp_dir().join(format!("pobrs-finder-{name}-{}", std::process::id()));
     fs::create_dir_all(&dir)?;
@@ -209,7 +267,12 @@ pub(super) fn finder_state(name: &str) -> Result<AppState, Box<dyn std::error::E
     table[2000] = 0;
     table[500] = 0;
     table[SEEDS + 2000] = 0;
+    table[SEEDS + 3000] = 3;
     pob_fixtures::write_timeless_table(&dir.join("LethalPride.zip"), &table)?;
+    let mut faith = vec![4_u8; SEEDS * 2];
+    faith[1000] = 0;
+    faith[SEEDS + 2000] = 0;
+    pob_fixtures::write_timeless_table(&dir.join("MilitantFaith.zip"), &faith)?;
     bundle.data.timeless = TimelessLuts::new(dir);
     let mut state = AppState::new();
     state.load_bundle(bundle);
@@ -221,6 +284,7 @@ pub(super) fn filter(mod_id: &str, min_count: usize) -> TimelessModFilter {
     TimelessModFilter {
         mod_id: mod_id.to_owned(),
         weight: 1.0,
+        second_weight: 1.0,
         min_count,
     }
 }
@@ -234,7 +298,10 @@ pub(super) fn request(
         socket_node_id: 10,
         conqueror: "Kaom".to_owned(),
         filters,
+        fallback_filters: Vec::new(),
         allocated_only,
+        node_distance: 0,
+        protected_nodes: Vec::new(),
     }
 }
 
@@ -244,6 +311,51 @@ fn seeds(result: &TimelessSeedSearchResult) -> Vec<(u32, usize)> {
         .iter()
         .map(|found| (found.seed, found.matched_count))
         .collect()
+}
+
+/// The sockets of the test tree: only socket 10 is allocated, with notable 15 in its radius.
+fn expected_sockets() -> [TimelessSocketOption; 4] {
+    [
+        TimelessSocketOption {
+            node_id: 10,
+            label: "Jewel Socket 10 (Iron Grip)".to_owned(),
+            allocated: true,
+            notables_in_radius: 2,
+            allocated_notables_in_radius: 1,
+            current_jewel: None,
+            allocated_notables: vec![TimelessNodeOption {
+                node_id: 15,
+                name: "Heavy Buffer".to_owned(),
+            }],
+        },
+        TimelessSocketOption {
+            node_id: 7960,
+            label: "Jewel Socket 7960 (Templar/Witch)".to_owned(),
+            allocated: false,
+            notables_in_radius: 0,
+            allocated_notables_in_radius: 0,
+            current_jewel: None,
+            allocated_notables: Vec::new(),
+        },
+        TimelessSocketOption {
+            node_id: 26725,
+            label: "Jewel Socket 26725 (Marauder)".to_owned(),
+            allocated: false,
+            notables_in_radius: 0,
+            allocated_notables_in_radius: 0,
+            current_jewel: None,
+            allocated_notables: Vec::new(),
+        },
+        TimelessSocketOption {
+            node_id: 54127,
+            label: "Jewel Socket 54127 (Duelist)".to_owned(),
+            allocated: false,
+            notables_in_radius: 0,
+            allocated_notables_in_radius: 0,
+            current_jewel: None,
+            allocated_notables: Vec::new(),
+        },
+    ]
 }
 
 #[test]
@@ -296,43 +408,7 @@ fn catalog_lists_types_sockets_and_searchable_mods() -> TestResult {
         timeless_radius_nodes_with(&TreeGeometry::new(tree), tree, 54127).contains(&10661),
         "Iron Reflexes must be inside socket 54127 Large radius"
     );
-    assert_eq!(
-        catalog.sockets,
-        [
-            TimelessSocketOption {
-                node_id: 10,
-                label: "Jewel Socket 10 (Iron Grip)".to_owned(),
-                allocated: true,
-                notables_in_radius: 2,
-                allocated_notables_in_radius: 1,
-                current_jewel: None,
-            },
-            TimelessSocketOption {
-                node_id: 7960,
-                label: "Jewel Socket 7960 (Templar/Witch)".to_owned(),
-                allocated: false,
-                notables_in_radius: 0,
-                allocated_notables_in_radius: 0,
-                current_jewel: None,
-            },
-            TimelessSocketOption {
-                node_id: 26725,
-                label: "Jewel Socket 26725 (Marauder)".to_owned(),
-                allocated: false,
-                notables_in_radius: 0,
-                allocated_notables_in_radius: 0,
-                current_jewel: None,
-            },
-            TimelessSocketOption {
-                node_id: 54127,
-                label: "Jewel Socket 54127 (Duelist)".to_owned(),
-                allocated: false,
-                notables_in_radius: 0,
-                allocated_notables_in_radius: 0,
-                current_jewel: None,
-            },
-        ]
-    );
+    assert_eq!(catalog.sockets, expected_sockets());
     let ids: Vec<_> = catalog
         .searchable_mods
         .iter()
@@ -340,7 +416,11 @@ fn catalog_lists_types_sockets_and_searchable_mods() -> TestResult {
         .collect();
     assert_eq!(
         ids,
-        ["karui_notable_add_dexterity", "karui_notable_strength"]
+        [
+            "total_strength",
+            "karui_notable_add_dexterity",
+            "karui_notable_strength"
+        ]
     );
     assert!(state.timeless_finder_catalog(12).is_err());
     Ok(())

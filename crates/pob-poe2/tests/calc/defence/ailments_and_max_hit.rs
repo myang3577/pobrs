@@ -156,6 +156,7 @@ Sword</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1"/></ItemSet></Items>
         r#"<Input name="enemyEvasion" number="0"/><Input name="customMods" string="100% less Accuracy Rating"/>"#,
     )?;
     assert_eq!(atk_zero.number("MainHand.Accuracy"), Some(0.0));
+    assert_eq!(atk_zero.number("Accuracy"), None);
     assert_eq!(atk_zero.number("AccuracyHitChance"), Some(100.0));
     assert!(atk_zero.number("HitChance").is_some_and(f64::is_finite));
 

@@ -1,4 +1,4 @@
-//! Default attacks of weapons.
+//! Default attacks of weapons, and the unarmed attack of a build without a main skill.
 
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
@@ -6,26 +6,6 @@ use super::MainSkill;
 
 /// Skill that a build without an active skill uses (`MeleeUnarmedPlayer` upstream).
 pub(super) const DEFAULT_ATTACK: &str = "MeleeUnarmedPlayer";
-
-fn default_attack_id<'a>(
-    weapon_kind: Option<&str>,
-    offhand_kind: impl Fn() -> Option<&'a str>,
-) -> &'static str {
-    let has_two_maces = || matches!(offhand_kind(), Some("One Hand Mace" | "Two Hand Mace"));
-    match weapon_kind {
-        Some("Bow") => "MeleeBowPlayer",
-        Some("Crossbow") => "MeleeCrossbowPlayer",
-        Some("Staff") => "MeleeQuarterstaffPlayer",
-        Some("Spear") => match offhand_kind() {
-            Some(k) if k.contains("Buckler") => "MeleeSpearOffHandPlayer",
-            _ => "MeleeSpearPlayer",
-        },
-        Some("One Hand Mace" | "Two Hand Mace") if has_two_maces() => "MeleeMaceMacePlayer",
-        Some("One Hand Mace") => "Melee1HMacePlayer",
-        Some("Two Hand Mace") => "Melee2HMacePlayer",
-        _ => DEFAULT_ATTACK,
-    }
-}
 
 /// Default attacks of each pair of main-hand and off-hand class (`CharacterMeleeSkills.lua`).
 /// Upstream has no gem for the other pairs, so they grant nothing (`Data.lua:1117-1125`).
@@ -80,24 +60,13 @@ pub(super) fn default_attack_level(skill: &SkillDef, char_level: u32) -> u32 {
     granted_skill_level(skill, 20, |requirement| requirement <= char_level)
 }
 
-/// Returns the default attack for the equipped weapon pair (`CharacterMeleeSkills` upstream).
-pub(in crate::calc) fn default_attack<'a>(
-    data: &'a GameDataBundle,
-    weapon_kind: Option<&str>,
-    offhand_kind: Option<&str>,
-    char_level: u32,
-) -> Option<MainSkill<'a>> {
-    let id = default_attack_id(weapon_kind, || offhand_kind);
-    let (skill, default_level) =
-        if let Some(s) = data.skill_by_id(id).filter(|_| id != DEFAULT_ATTACK) {
-            (s, default_attack_level(s, char_level))
-        } else {
-            (data.skill_by_id(DEFAULT_ATTACK)?, 1)
-        };
+/// The skill that upstream adds when the main group has no active skill: the unarmed attack at
+/// level 1, also with a weapon (`CalcSetup.lua:2503-2515`).
+pub(in crate::calc) fn unarmed_attack(data: &GameDataBundle) -> Option<MainSkill<'_>> {
     Some(MainSkill {
-        skill,
+        skill: data.skill_by_id(DEFAULT_ATTACK)?,
         gem: None,
-        default_level,
+        default_level: 1,
         group_gems: &[],
         minion: None,
         granted_by_support: false,

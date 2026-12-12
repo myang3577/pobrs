@@ -52,6 +52,7 @@ type WorkbenchQueries = Pick<
   | "rankGems"
   | "itemAffixPreviews"
   | "rankItems"
+  | "timelessFallbackWeights"
   | "timelessFinderCatalog"
 >;
 
@@ -130,6 +131,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     rankItems: async (...args) => client.rankItems(...args),
     shareItem: async (...args) => client.shareItem(...args),
     takeOpenedLinks: async () => client.takeOpenedLinks(),
+    timelessFallbackWeights: async (...args) => client.timelessFallbackWeights(...args),
     timelessFinderCatalog: async (...args) => client.timelessFinderCatalog(...args),
   };
 }

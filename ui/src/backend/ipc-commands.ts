@@ -6,8 +6,8 @@ import type {
   BuildView,
   IpcClient,
   NodeDiffPreview,
+  NodePowerRequest,
   PickRequest,
-  PowerStat,
   RankAnointsInput,
 } from "./types";
 import { parseAnointRankResult, parseNodePowerResult, parseTreeUrl } from "./validate/node-power";
@@ -17,7 +17,11 @@ import {
   parseTreeSpecRows,
   parseTreeSpecTooltip,
 } from "./validate/build-view";
-import { parseTimelessFinderCatalog, parseTimelessSeedSearchResult } from "./validate/timeless";
+import {
+  parseTimelessFallbackWeights,
+  parseTimelessFinderCatalog,
+  parseTimelessSeedSearchResult,
+} from "./validate/timeless";
 import type { SkillCommands } from "./types/gems";
 import type { TreeChoiceCommands } from "./types/tree";
 import { parseGemTooltip } from "./validate/gems";
@@ -43,6 +47,7 @@ type PassiveCommands = Pick<
   | "previewNodesAllocation"
   | "rankAnoints"
   | "resetTree"
+  | "timelessFallbackWeights"
   | "timelessFinderCatalog"
   | "togglePassiveNode"
 >;
@@ -67,11 +72,8 @@ function createPassiveCommands(invoke: Invoke, edit: EditCommand): PassiveComman
         await invoke("compare_tree_specs", { baseSpecIndex, targetSpecIndex }),
         "compare_tree_specs",
       ),
-    computeNodePower: async (stat: PowerStat, weaponSet: AllocMode) =>
-      parseNodePowerResult(
-        await invoke("compute_node_power", { stat, weaponSet }),
-        "compute_node_power",
-      ),
+    computeNodePower: async (request: NodePowerRequest) =>
+      parseNodePowerResult(await invoke("compute_node_power", { request }), "compute_node_power"),
     exportActiveTreeUrl: async () =>
       parseTreeUrl(await invoke("export_active_tree_url"), "export_active_tree_url"),
     findTimelessSeeds: async (request) =>
@@ -96,6 +98,11 @@ function createPassiveCommands(invoke: Invoke, edit: EditCommand): PassiveComman
         "rank_anoints",
       ),
     resetTree: async () => edit("reset_tree", {}),
+    timelessFallbackWeights: async (request) =>
+      parseTimelessFallbackWeights(
+        await invoke("timeless_fallback_weights", { request }),
+        "timeless_fallback_weights",
+      ),
     timelessFinderCatalog: async (jewelType) =>
       parseTimelessFinderCatalog(
         await invoke("timeless_finder_catalog", { jewelType }),

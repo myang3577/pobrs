@@ -199,10 +199,10 @@ pub(crate) fn tree_fixture(
         "classes": classes,
         "groups": [],
         "nodes": [
-            {"mastery_effect_ids": [], "free_allocate": false, "id": 1, "name": "Start", "kind": "normal", "ascendancy_name": null,
+            {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 1, "name": "Start", "kind": "normal", "ascendancy_name": null,
              "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
              "out_edges": [2], "in_edges": [], "stats": [], "grant_passive_points": 0},
-            {"mastery_effect_ids": [], "free_allocate": false, "id": 2, "name": "Bonus", "kind": "notable", "ascendancy_name": null,
+            {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 2, "name": "Bonus", "kind": "notable", "ascendancy_name": null,
              "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
              "out_edges": [], "in_edges": [1], "stats": [bonus_stat], "grant_passive_points": 0}
         ]

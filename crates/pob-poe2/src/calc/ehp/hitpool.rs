@@ -317,13 +317,22 @@ fn mitigation_sources(env: &Env, out: &mut CalcOutput) {
     let companion = sum(env, "TakenFromCompanionBeforeYou")
         + from_deflected * out.number("DeflectChance").unwrap_or(0.0) / 100.0;
     ally_pool(env, out, "Companion", companion);
-    let soul_link = sum(env, "TakenFromParentESBeforeYou");
+    let parent_link = sum(env, "TakenFromParentESBeforeYou");
+    let party_link = sum(env, "TakenFromPartyMemberESBeforeYou");
+    if parent_link == 0.0 && party_link != 0.0 {
+        out.set(
+            "AlliedEnergyShield",
+            env.party_member
+                .stat("EnergyShieldRecoveryCap")
+                .unwrap_or_default(),
+        );
+    }
     out.set(
         "SoulLinkMitigation",
-        if soul_link == 0.0 {
-            sum(env, "TakenFromPartyMemberESBeforeYou")
+        if parent_link == 0.0 {
+            party_link
         } else {
-            soul_link
+            parent_link
         },
     );
     out.set("VaalArcticArmourLife", sum(env, "VaalArcticArmourMaxHits"));

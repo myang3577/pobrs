@@ -9,6 +9,26 @@ use tauri::State;
 
 use crate::{BuildView, DesktopState, run_blocking};
 
+/// Makes the handler of the given commands and of the affix, Crucible, and Cluster Jewel crafting
+/// commands.
+macro_rules! with_affix_commands {
+    ($($command:tt)*) => {
+        edit::tree_specs::with_tree_spec_commands![
+            $($command)*
+            edit::items::affixes::available_item_affixes,
+            edit::items::affixes::crucible_nodes,
+            edit::items::affixes::crucible_preview,
+            edit::items::affixes::crucible_mod_previews,
+            edit::items::affixes::apply_item_affix,
+            edit::items::affixes::item_affix_previews,
+            edit::items::affixes::cluster_jewel_catalog,
+            edit::items::affixes::cluster_jewel_affixes,
+            edit::items::affixes::craft_cluster_jewel,
+        ]
+    };
+}
+pub(crate) use with_affix_commands;
+
 impl DesktopState {
     pub(crate) fn available_item_affixes(
         &self,

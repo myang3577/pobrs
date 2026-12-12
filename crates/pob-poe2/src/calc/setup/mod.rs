@@ -2,30 +2,32 @@
 
 mod base_mods;
 mod gem_requirements;
+mod group_gems;
 pub(super) mod weapon_sets;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet, SkillGroup};
+use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet, PartyMember, SkillGroup};
 use pob_core::calc_mode::EffectNames;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore};
 use pob_core::{CalcMode, CalcWarnings};
 use pob_data_gen::constants::{
     Poe2Constants, Poe2GameConstants, Poe2MiscConstants, register_high_precision_mods,
 };
-use pob_data_gen::game_data::{GameDataBundle, GemDef, ResolvedConfig};
+use pob_data_gen::game_data::{GameDataBundle, ResolvedConfig};
 use pob_data_gen::tree::{PassiveTreeData, TreeClass};
 
 pub(super) use self::base_mods::actor_base_mods;
 use self::base_mods::seed_base;
+use self::gem_requirements::GemRequirement;
 pub use self::gem_requirements::gem_stat_requirement;
-use self::gem_requirements::{GemRequirement, collect_gem_req};
+use self::group_gems::apply_group_gems;
+use super::buffs::SkillExports;
 use super::config::ConfigView;
 use super::items::{self, Gear};
 use super::offence::Warcries;
-use super::skill;
-use super::skill::minions::{MinionBuff, RaisedMinions};
+use super::skill::minions::{MinionBuff, PartyMinionBuffs, RaisedMinions};
 use super::{MAX_LEVEL, Poe2GameData, config, tree};
 use crate::mod_parser::{ParseResult, parse_mod_with_source};
 
@@ -36,6 +38,8 @@ pub(super) struct Env<'a> {
     pub db: ModDB<'a>,
     /// Enemy modifiers (`enemyDB` upstream).
     pub enemy_db: ModDB<'static>,
+    /// Stats of imported party members.
+    pub party_member: PartyMember,
     /// Character level, clamped to `1..=100`.
     pub level: u32,
     /// Effective enemy level (`1..=85`).
@@ -52,6 +56,8 @@ pub(super) struct Env<'a> {
     pub allocates: Vec<String>,
     /// Passive node IDs already allocated by the tree or granted by `Allocates`.
     pub allocated_nodes: BTreeSet<u32>,
+    /// Sources of the unallocated nodes in the radius of a jewel that let enemies explode.
+    pub radius_explode_sources: Vec<String>,
     /// Keystones whose tree node stats have already been merged.
     pub applied_keystones: BTreeSet<String>,
     /// Skill-specific exposure effect (`<Element>ExposureEffect` increased) by exposure mod
@@ -71,6 +77,10 @@ pub(super) struct Env<'a> {
     pub raised_minions: RaisedMinions,
     /// Buffs that the skills of the player give to a minion.
     pub minion_buffs: Vec<MinionBuff>,
+    /// Buffs that the party members give to a minion.
+    pub party_minion_buffs: PartyMinionBuffs,
+    /// The buffs that the skills export for party members, with "Export Support" on.
+    pub party_exports: Option<SkillExports>,
     /// Modifiers of the amulet that the minions get instead of the player.
     pub talisman_mods: Vec<Mod>,
     /// Messages about unusable input.
@@ -98,6 +108,7 @@ impl Env<'_> {
         Self {
             db: ModDB::new(),
             enemy_db: ModDB::new(),
+            party_member: PartyMember::default(),
             level: 0,
             enemy_level: 0,
             mode: CalcMode::default(),
@@ -106,6 +117,7 @@ impl Env<'_> {
             gear: Gear::default(),
             allocates: Vec::new(),
             allocated_nodes: BTreeSet::new(),
+            radius_explode_sources: Vec::new(),
             applied_keystones: BTreeSet::new(),
             skill_exposure_effect: BTreeMap::new(),
             gem_reqs: Vec::new(),
@@ -115,6 +127,8 @@ impl Env<'_> {
             is_minion: false,
             raised_minions: RaisedMinions::default(),
             minion_buffs: Vec::new(),
+            party_minion_buffs: PartyMinionBuffs::default(),
+            party_exports: None,
             talisman_mods: Vec::new(),
             warnings: Vec::new(),
             calc_warnings: CalcWarnings::default(),
@@ -211,6 +225,7 @@ fn passive_env(
         enemy_level: level.min(85),
         config: view,
         mode,
+        party_member: doc.party.member(),
         raised_minions: RaisedMinions::new(&doc.meta),
         ..Env::new(constants)
     };
@@ -252,6 +267,7 @@ pub(super) fn build_env(
     tree::apply_allocates(&mut env, tree_data);
     items::finalize_bonded_items(&mut env, deferred_bonded, data);
     config::apply_config(&mut env, &resolved.mods, constants);
+    super::buffs::add_party_enemy_mods(&mut env, &doc.party);
     config::boss_skill::apply(&mut env, &data.boss_skills, constants);
     config::effects::apply_old_quest_rewards(&mut env, config_set, &data.config_options);
     tree::apply_pending_keystones(&mut env, tree_data);
@@ -261,139 +277,9 @@ pub(super) fn build_env(
         env.db.state.set_condition("HollowPalm", true);
     }
     config::equipment::apply(&mut env);
-    apply_gem_info(&mut env, doc, data);
     items::apply_bonus_effects(&mut env);
+    apply_group_gems(&mut env, doc, data);
     env
-}
-
-fn record_group_gems(
-    env: &mut Env,
-    data: &GameDataBundle,
-    group: &SkillGroup,
-    counts: &mut [u32; 3],
-    motes: &mut [u32; 3],
-) {
-    // Only the gem that the source grants is not socketed (`fromItem` and `fromTree`,
-    // `CalcSetup.lua:2323`, `:2409`). The group can have socketed gems after it.
-    let granted_gem = usize::from(group.source.as_deref().is_some_and(|source| {
-        source.starts_with("Item:")
-            || source.starts_with("Tree:")
-            || source == weapon_sets::DEFAULT_ATTACK_SOURCE
-    }));
-    for (index, gem) in group.gems.iter().enumerate().filter(|(_, g)| g.enabled) {
-        let Some(def) = skill::gem_def(data, gem) else {
-            continue;
-        };
-        if group.enabled && def.is_support {
-            if let Some(color) = skill::support_color(def) {
-                counts[color] += 1;
-            }
-        } else if !def.is_support && index >= granted_gem {
-            collect_gem_req(env, gem, def, skill::gem_skill(data, gem));
-            count_motes(def, motes);
-        }
-    }
-}
-
-/// Adds the Virtuous Barrier motes of one active gem (`virtuousMoteSkillCount` upstream): two
-/// per required attribute for a single-attribute gem, otherwise one per required attribute.
-fn count_motes(def: &GemDef, motes: &mut [u32; 3]) {
-    let required = [def.req_str, def.req_dex, def.req_int].map(|req| req > 0);
-    let value = if required.iter().filter(|r| **r).count() == 1 {
-        2
-    } else {
-        1
-    };
-    for (mote, needed) in motes.iter_mut().zip(required) {
-        if needed {
-            *mote += value;
-        }
-    }
-}
-
-/// Counts the different crossbow ammunition and grenade skills of the enabled socket groups
-/// (`CalcPerform.lua:1399-1407`).
-fn fired_skill_types(doc: &BuildDocument, data: &GameDataBundle) -> [f64; 2] {
-    let mut kinds: [BTreeSet<&str>; 2] = [BTreeSet::new(), BTreeSet::new()];
-    let Some(set) = skill::active_skill_set(doc) else {
-        return [0.0; 2];
-    };
-    let main_idx = usize::try_from(doc.meta.main_socket_group)
-        .ok()
-        .and_then(|v| v.checked_sub(1));
-    for (idx, group) in set.groups.iter().enumerate() {
-        if Some(idx) != main_idx && !group.enabled {
-            continue;
-        }
-        for entry in skill::group_active_skills(group, data) {
-            for (set, kind) in kinds.iter_mut().zip(["CrossbowAmmoSkill", "Grenade"]) {
-                if entry.skill.skill_types.iter().any(|t| t == kind) {
-                    set.insert(entry.skill.id.as_str());
-                }
-            }
-        }
-    }
-    kinds.map(|set| f64::from(u32::try_from(set.len()).unwrap_or(u32::MAX)))
-}
-
-fn apply_gem_info(env: &mut Env, doc: &BuildDocument, data: &GameDataBundle) {
-    let Some(set) = skill::active_skill_set(doc) else {
-        return;
-    };
-    let main_idx = usize::try_from(doc.meta.main_socket_group)
-        .ok()
-        .and_then(|v| v.checked_sub(1));
-    let mut counts = [0_u32; 3];
-    // Every build starts with three motes of each attribute.
-    let mut motes = [3_u32; 3];
-    for (idx, group) in set.groups.iter().enumerate() {
-        if group.enabled || Some(idx) == main_idx {
-            record_group_gems(env, data, group, &mut counts, &mut motes);
-        }
-    }
-    let [ammo, grenades] = fired_skill_types(doc, data);
-    env.db.state.set_multiplier("AmmoTypes", ammo);
-    env.db.state.set_multiplier("GrenadeTypes", grenades);
-    for (name, count) in ["Strength", "Dexterity", "Intelligence"].iter().zip(motes) {
-        env.db
-            .state
-            .set_multiplier(&format!("{name}MoteSkillCount"), f64::from(count));
-    }
-    let [red, green, blue] = counts;
-    env.db
-        .state
-        .set_multiplier("RedSupportGems", f64::from(red));
-    env.db
-        .state
-        .set_multiplier("GreenSupportGems", f64::from(green));
-    env.db
-        .state
-        .set_multiplier("BlueSupportGems", f64::from(blue));
-    env.support_gem_reqs = counts.map(|c| f64::from(c * 5));
-    let state = &mut env.db.state;
-    for (color, count) in [("Red", red), ("Green", green), ("Blue", blue)] {
-        let most = [red, green, blue].into_iter().max() == Some(count);
-        let only = [red, green, blue]
-            .iter()
-            .filter(|other| **other == count)
-            .count()
-            == 1;
-        if most && only {
-            state.set_condition(&format!("Majority{color}SocketedSupports"), true);
-        }
-    }
-    // Of equal numbers, the first color counts.
-    let most_numerous = if red >= green && red >= blue {
-        "Red"
-    } else if green >= blue {
-        "Green"
-    } else {
-        "Blue"
-    };
-    state.set_condition(
-        &format!("MostNumerous{most_numerous}SocketedSupports"),
-        true,
-    );
 }
 
 /// Returns the item set that the build marks active, or the first set.

@@ -9,7 +9,7 @@ use super::{
 use crate::calc::damage::{Damage, Enemy, TYPES};
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
-use crate::calc::skill::{MainSkill, SkillSetup};
+use crate::calc::skill::{self, MainSkill, SkillSetup};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::SkillLevelDef;
 
@@ -32,13 +32,8 @@ pub(super) fn record_base_damage(
         });
 }
 
-fn record_hand_outputs(
-    o: &mut CalcOutput,
-    db: &ModDB<'_>,
-    passes: &[HandResult],
-    comb: &CombinedHandStats,
-    (is_attack, uses_cast_time): (bool, bool),
-) {
+fn record_hand_outputs(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
+    let (db, passes, comb) = (inp.db, inp.passes, inp.comb);
     o.set("HitChance", comb.hit_chance);
     o.set("AccuracyHitChance", comb.acc_hit_chance);
     if let Some(uncapped) = passes[0].uncapped_acc_hit {
@@ -60,13 +55,13 @@ fn record_hand_outputs(
     if let Some(cd) = passes[0].skill_cooldown {
         o.set("Cooldown", cd);
     }
-    if uses_cast_time {
+    if !inp.is_attack && has_normal_speed(inp.main.skill, inp.setup) {
         o.set("CastRate", comb.cast_rate);
     }
     o.set("CritChance", comb.crit_chance);
     o.set("CritMultiplier", comb.crit_multiplier);
     // Upstream writes these of an attack in the output of each weapon only.
-    if !is_attack {
+    if !inp.is_attack {
         o.set(
             "Accuracy",
             db.combine(&["Accuracy"], &passes[0].cfg).floor().max(0.0),
@@ -75,7 +70,13 @@ fn record_hand_outputs(
             "CritEffect",
             1.0 + comb.crit_chance / 100.0 * (comb.crit_multiplier - 1.0),
         );
+        o.set("AverageHit", comb.average_hit);
         record_base_damage(o, "", &passes[0].base_dmg, &passes[0].summed_dmg);
+    }
+    if let Some(explosion) = inp.setup.monster_explosion {
+        o.set("ExplodeChance", explosion.chance);
+        let share = comb.average_hit / explosion.monster_life * 100.0;
+        o.set("AverageHitToMonsterLifePercentage", share);
     }
     if let Some(r) = passes[0].reload {
         o.set("FiringRate", r.firing_rate);
@@ -88,7 +89,6 @@ fn record_hand_outputs(
         o.set("ChanceToNotConsumeAmmo", r.chance_no_consume);
         o.set("ChanceToReloadInstantly", r.chance_instant);
     }
-    o.set("AverageHit", comb.average_hit);
     o.set("AverageDamage", comb.average_damage);
     o.set("TotalDPS", comb.total_dps);
 }
@@ -101,7 +101,7 @@ fn record_burst_and_costs(
     cost_def: Option<&SkillLevelDef>,
     passes: &[HandResult],
     comb: &CombinedHandStats,
-    cast_time: Option<f64>,
+    (cast_time, hand_passes): (Option<f64>, bool),
 ) {
     burst::record(
         &burst::BurstInput {
@@ -111,6 +111,7 @@ fn record_burst_and_costs(
             data: &setup.data,
             average_damage: comb.average_damage,
             cast_time,
+            hand_passes,
         },
         o,
     );
@@ -134,7 +135,6 @@ pub(super) struct SkillOutputs<'a> {
     pub enemy: &'a Enemy<'a>,
     pub constants: &'a Poe2Constants,
     pub cost_def: Option<&'a SkillLevelDef>,
-    pub level: u32,
     pub passes: &'a [HandResult],
     pub comb: &'a CombinedHandStats,
     pub is_attack: bool,
@@ -158,15 +158,24 @@ impl SkillOutputs<'_> {
     }
 }
 
+/// Gem level of the main skill: the level of the gem, which the skill has, with the level
+/// modifiers, also past the levels that the skill has (`SkillsTab.lua:1370`,
+/// `CalcActiveSkill.lua:791-816`, `CalcPerform.lua:3716-3727`).
+fn gem_level(inp: &SkillOutputs<'_>) -> f64 {
+    let level = skill::gem_level(inp.main.skill, inp.main.gem, 0.0);
+    let bonus = inp.setup.level_bonus + inp.setup.support_level_bonus;
+    (f64::from(level) + bonus).max(1.0)
+}
+
 /// Writes every output of the main skill that comes before the ailment and `DoT` stats.
-/// Gem level and quality of the main skill (`CalcPerform.lua:3652`). Upstream needs a source
+/// Gem level and quality of the main skill (`CalcPerform.lua:3716-3727`). Upstream needs a source
 /// gem instance, which the unarmed fallback attack does not have.
 fn record_gem_stats(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
     if !inp.main.has_source() {
         return;
     }
     o.set_flag("GemHasLevel", true);
-    o.set("GemLevel", f64::from(inp.level).max(1.0));
+    o.set("GemLevel", gem_level(inp));
     let quality =
         inp.main.gem.and_then(|gem| gem.quality).unwrap_or(0) + inp.setup.support_quality_bonus;
     o.set("GemQuality", f64::from(quality));
@@ -191,16 +200,7 @@ fn record_channel_stats(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
 pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
     record_gem_stats(inp, o);
     record_channel_stats(inp, o);
-    // Upstream sets the cast rate only where the cast time gives the speed
-    // (`CalcOffence.lua:3134`).
-    let uses_cast_time = !inp.is_attack && has_normal_speed(inp.main.skill, inp.setup);
-    record_hand_outputs(
-        o,
-        inp.db,
-        inp.passes,
-        inp.comb,
-        (inp.is_attack, uses_cast_time),
-    );
+    record_hand_outputs(inp, o);
     record_cooldown_uses_and_detonation(inp, o);
     record_burst_and_costs(
         o,
@@ -209,7 +209,7 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
         inp.cost_def,
         inp.passes,
         inp.comb,
-        inp.main.skill.cast_time,
+        (inp.main.skill.cast_time, inp.is_attack),
     );
     hit_stats::record(&inp.hit_stats(), o);
     skill_stats::record(inp.env, inp.db, &inp.passes[0].cfg, inp.setup, o);
@@ -229,7 +229,7 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
     );
     if let Some(gem) = inp.main.gem {
         o.set_flag("GemHasLevel", true);
-        o.set("GemLevel", f64::from(inp.level));
+        o.set("GemLevel", gem_level(inp));
         let base_q = f64::from(gem.quality.unwrap_or(0) + inp.setup.support_quality_bonus);
         let bonus_q = inp.db.sum(
             ModType::Base,

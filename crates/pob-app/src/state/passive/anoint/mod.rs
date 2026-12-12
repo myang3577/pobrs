@@ -4,6 +4,7 @@
 //! amulet's anoint (or attaching a blank amulet with only the candidate anoint when no amulet is
 //! equipped) and ranking candidates by [`PowerStat`] delta.
 
+mod power_stat;
 mod types;
 
 #[cfg(test)]
@@ -18,13 +19,11 @@ use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem, TreeSpec};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
+pub use power_stat::PowerStat;
 pub use types::{AnointRankEntry, AnointRankResult, AnointRankingBatch};
 use types::{AnointRankSlots, anoint_deltas, matches_query, normalized_query, sort_entries};
 pub(in crate::state) use types::{AnointRankingCache, AnointRankingCacheKey};
 
-use super::node_power::types::{
-    PowerStat, PowerValues, ResolvedBaselines, normalize_zero, read_resolved,
-};
 use super::spec_and_tree;
 use crate::evaluate::{available_workers, evaluate_parallel, passive_tree_annotations};
 use crate::state::items::{
@@ -32,6 +31,7 @@ use crate::state::items::{
     rewrite_item_anoint,
 };
 use crate::{AppError, AppState, GameBundle, evaluate_build};
+use power_stat::{PowerValues, ResolvedBaselines, normalize_zero, read_resolved};
 
 /// Equipment slot modified when ranking anoints.
 const AMULET_SLOT: &str = "Amulet";
@@ -79,15 +79,10 @@ pub fn rank_anoints(
 
 impl AppState {
     fn anoint_ranking_key(&self, anoint: usize) -> Result<AnointRankingCacheKey, AppError> {
-        let doc = self.active_build_ref()?;
-        let bundle = self
-            .bundle(doc.game)
-            .ok_or(AppError::BundleNotLoaded(doc.game))?;
-        let (_, tree) = spec_and_tree(doc, bundle)?;
         Ok(AnointRankingCacheKey {
             build_generation: self.build_generation,
             revision: self.revision,
-            tree_version: tree.tree_version.clone(),
+            tree_version: self.active_tree_version()?,
             anoint,
         })
     }

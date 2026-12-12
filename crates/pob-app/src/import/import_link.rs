@@ -1,12 +1,11 @@
 //! The `importLink` of the `<Import>` element, as upstream `ImportTab:Save` writes it.
 
-use pob_core::build_xml::{BuildDocument, XmlElement};
+use pob_core::build_xml::BuildDocument;
 use serde::Deserialize;
 
 /// Length from which upstream drops an import link. It drops a whole build code stored as a link.
 const MAX_IMPORT_LINK_LENGTH: usize = 100;
 
-const IMPORT_ELEMENT: &str = "Import";
 const IMPORT_LINK: &str = "importLink";
 
 /// Where an import goes: the "Import to this build" and "Import to a new build" choices of
@@ -23,23 +22,8 @@ pub enum ImportTarget {
 /// Sets the `importLink` attribute of the `<Import>` element to the build site link that the
 /// build came from. As in upstream, a link of 100 characters or more removes the attribute.
 pub(crate) fn set_import_link(doc: &mut BuildDocument, link: &str) {
-    let children = &mut doc.unmodelled.children;
-    let index = children
-        .iter()
-        .position(|child| child.name == IMPORT_ELEMENT)
-        .unwrap_or_else(|| {
-            children.push(XmlElement {
-                name: IMPORT_ELEMENT.to_owned(),
-                attributes: Vec::new(),
-                content: Vec::new(),
-            });
-            children.len() - 1
-        });
-    let attributes = &mut children[index].attributes;
-    attributes.retain(|(name, _)| name != IMPORT_LINK);
-    if link.len() < MAX_IMPORT_LINK_LENGTH {
-        attributes.push((IMPORT_LINK.to_owned(), link.to_owned()));
-    }
+    let link = (link.len() < MAX_IMPORT_LINK_LENGTH).then_some(link);
+    doc.set_import_attribute(IMPORT_LINK, link);
 }
 
 #[cfg(test)]
@@ -48,14 +32,7 @@ mod tests {
     use crate::import_build_input;
 
     fn import_link(doc: &BuildDocument) -> Option<&str> {
-        doc.unmodelled
-            .children
-            .iter()
-            .find(|child| child.name == IMPORT_ELEMENT)?
-            .attributes
-            .iter()
-            .find(|(name, _)| name == IMPORT_LINK)
-            .map(|(_, value)| value.as_str())
+        doc.import_attribute(IMPORT_LINK)
     }
 
     const BUILD: &str = r#"<PathOfBuilding><Build level="1" targetVersion="3_0" className="Witch"/><Import lastRealm="PC" importLink="https://pobb.in/old"/></PathOfBuilding>"#;

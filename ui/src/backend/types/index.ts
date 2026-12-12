@@ -15,14 +15,10 @@ import type {
 import type {
   AllocMode,
   AllocationCounts,
-  AnointRankResult,
   ClusterGraphView,
   NodeOverrideView,
-  NodePowerResult,
   PassiveAttribute,
   PassiveTreeAnnotations,
-  PowerStat,
-  RankAnointsInput,
   TreeGraphView,
 } from "./tree";
 import type {
@@ -57,7 +53,13 @@ import type {
   NonFiniteKind,
   TreeSpecDiff,
 } from "./compare";
-import type { ConfigSection, ConfigValue, ConfigView, CustomModBlockView } from "./config";
+import type {
+  ConfigSection,
+  ConfigValue,
+  ConfigView,
+  CustomModBlockView,
+  PartyView,
+} from "./config";
 import type { GameAssetManifest } from "./assets";
 import type { ImportBuild } from "./build-files";
 import type { TopicCommands } from "./commands";
@@ -143,6 +145,8 @@ interface BuildView {
   readonly pantheon_minor: string | null;
   readonly main_socket_group: number;
   readonly evaluated: boolean;
+  /** Whether a save exports the buffs of the build for party members ("Export Support"). */
+  readonly export_party: boolean;
   readonly warnings: readonly string[];
   readonly stats: StatMap;
   /** Stats that are `NaN` or infinite, with their kind. They are not in `stats`. */
@@ -179,6 +183,8 @@ interface BuildView {
   readonly visible_config_options: readonly string[];
   readonly custom_mod_blocks: readonly CustomModBlockView[];
   readonly notes: string;
+  /** The Party tab. */
+  readonly party: PartyView;
   readonly allocated_nodes: readonly number[];
   readonly allocation_counts: AllocationCounts;
   readonly mastery_effects: Readonly<Record<string, number>>;
@@ -299,10 +305,6 @@ interface IpcClient extends TopicCommands {
     nodeIds: readonly number[],
     weaponSet: AllocMode,
   ) => Promise<NodeDiffPreview>;
-  /** The stat change of allocating each reachable notable and keystone with its path. */
-  computeNodePower: (stat: PowerStat, weaponSet: AllocMode) => Promise<NodePowerResult>;
-  /** Ranks eligible direct-notable anoints or instills by stat delta. */
-  rankAnoints: (input: RankAnointsInput) => Promise<AnointRankResult>;
   /** Encodes the active passive tree spec into an official passive skill tree URL. */
   exportActiveTreeUrl: () => Promise<string>;
   /** Adds a tree spec from an official passive skill tree URL and makes it the active one. */
@@ -449,7 +451,7 @@ export type {
   StatBreakdown,
   TextSpan,
 } from "./calcs";
-export type { ConfigValue, CustomModBlockView } from "./config";
+export type { ConfigValue, CustomModBlockView, PartyEdit } from "./config";
 export type {
   AddGemInput,
   GemColor,
@@ -504,17 +506,20 @@ export type {
 export type { ClassChangeInput, SetBuildHeaderInput, SetCharacterChoicesInput } from "./character";
 export type { ExtraTreeImage, GameAssetManifest, SpriteRect } from "./assets";
 export type {
-  AllocMode,
   AllocationCounts,
+  AllocMode,
   AnointRankEntry,
   AnointRankResult,
   AscendancyView,
   ClusterGraphView,
+  ClusterNotablePower,
   MasteryEffectView,
   NodeOverrideView,
   NodePowerEntry,
+  NodePowerRequest,
   NodePowerResult,
   PassiveAttribute,
+  PowerMetric,
   PowerStat,
   RankAnointsInput,
   TattooView,

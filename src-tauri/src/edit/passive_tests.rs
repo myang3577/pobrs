@@ -5,8 +5,8 @@ use std::fs;
 use std::path::PathBuf;
 
 use pob_app::{
-    AnointRankResult, ApplyTimelessSeedRequest, NodePowerResult, PowerStat, SetKind,
-    TimelessModFilter, TimelessSeedSearchRequest,
+    AnointRankResult, ApplyTimelessSeedRequest, NodePowerRequest, NodePowerResult, PowerStat,
+    SetKind, TimelessFallbackWeightsRequest, TimelessModFilter, TimelessSeedSearchRequest,
 };
 use pob_core::Game;
 use pob_data_gen::default_tree_version;
@@ -153,13 +153,17 @@ fn desktop_poe2_weapon_set_allocation_updates_view() -> TestResult {
     Ok(())
 }
 
+/// The node power request of the life stat, as the UI sends it.
+const LIFE_REQUEST: &str =
+    r#"{"metric":{"kind":"stat","stat":"Life"},"max_depth":null,"weapon_set":0}"#;
+
 #[test]
-fn node_power_matches_the_path_preview_without_changing_the_build() -> TestResult {
+fn node_power_matches_the_node_preview_without_changing_the_build() -> TestResult {
     let state = loaded_state()?;
     state.toggle_passive_node(2, 0)?;
     let before = state.build_view()?;
 
-    let power = state.compute_node_power(serde_json::from_str("\"life\"")?, 0)?;
+    let power = state.compute_node_power(&serde_json::from_str(LIFE_REQUEST)?)?;
 
     let ids: Vec<u32> = power.entries.iter().map(|entry| entry.node_id).collect();
     assert_eq!(ids, vec![2]);
@@ -169,35 +173,38 @@ fn node_power_matches_the_path_preview_without_changing_the_build() -> TestResul
         .iter()
         .find(|delta| delta.stat == "Life")
         .map_or(0.0, |delta| delta.delta);
-    assert!((power.entries[0].delta - expected).abs() < 1e-9);
-    assert_eq!(power.entries[0].points, 1);
+    assert!((power.entries[0].power - expected).abs() < 1e-9);
+    assert_eq!(power.entries[0].points, Some(1));
     assert_eq!(state.build_view()?, before);
-    assert!(state.compute_node_power(PowerStat::Dps, 1).is_err());
+    let set1 = NodePowerRequest {
+        weapon_set: 1,
+        ..serde_json::from_str(LIFE_REQUEST)?
+    };
+    assert!(state.compute_node_power(&set1).is_err());
     Ok(())
 }
 
 #[test]
-fn node_power_is_cached_for_every_stat_until_the_build_changes() -> TestResult {
+fn node_power_is_cached_until_the_build_changes() -> TestResult {
     let state = loaded_state()?;
-    let cached = |stat| -> Result<Option<NodePowerResult>, String> {
+    let request: NodePowerRequest = serde_json::from_str(LIFE_REQUEST)?;
+    let cached = || -> Result<Option<NodePowerResult>, String> {
         state
             .lock()?
-            .cached_node_power(stat, 0)
+            .cached_node_power(&request)
             .map_err(|err| err.to_string())
     };
-    assert_eq!(cached(PowerStat::Life)?, None);
+    assert_eq!(cached()?, None);
 
-    let life = state.compute_node_power(PowerStat::Life, 0)?;
-    assert_eq!(cached(PowerStat::Life)?, Some(life.clone()));
-    assert_eq!(state.compute_node_power(PowerStat::Life, 0)?, life);
-    let es = cached(PowerStat::Es)?.ok_or("energy shield is not cached")?;
-    assert_eq!(state.compute_node_power(PowerStat::Es, 0)?, es);
+    let life = state.compute_node_power(&request)?;
+    assert_eq!(cached()?, Some(life.clone()));
+    assert_eq!(state.compute_node_power(&request)?, life);
 
     state.toggle_passive_node(2, 0)?;
-    assert_eq!(cached(PowerStat::Life)?, None);
-    let after = state.compute_node_power(PowerStat::Life, 0)?;
-    assert_ne!(after, life, "the allocated node is no candidate");
-    assert_eq!(cached(PowerStat::Life)?, Some(after));
+    assert_eq!(cached()?, None);
+    let after = state.compute_node_power(&request)?;
+    assert_ne!(after, life, "the node is no longer allocated");
+    assert_eq!(cached()?, Some(after));
     Ok(())
 }
 
@@ -341,10 +348,14 @@ fn timeless_desktop(
 fn timeless_request() -> TimelessSeedSearchRequest {
     TimelessSeedSearchRequest {
         allocated_only: true,
+        node_distance: 0,
+        protected_nodes: Vec::new(),
+        fallback_filters: Vec::new(),
         conqueror: "Kaom".to_owned(),
         filters: vec![TimelessModFilter {
             mod_id: DOUBLE_DAMAGE.to_owned(),
             weight: 2.0,
+            second_weight: 1.0,
             min_count: 1,
         }],
         jewel_type: 2,
@@ -370,7 +381,12 @@ fn desktop_timeless_catalog_and_off_lock_search() -> TestResult {
     assert_eq!(catalog.jewel_types[1].name, "Lethal Pride");
     assert!(catalog.jewel_types[1].conquerors[0].lut_available);
     assert!(catalog.sockets[0].allocated);
-    assert_eq!(catalog.searchable_mods[0].id, DOUBLE_DAMAGE);
+    let ids: Vec<_> = catalog
+        .searchable_mods
+        .iter()
+        .map(|m| m.id.as_str())
+        .collect();
+    assert_eq!(ids[..2], ["total_strength", DOUBLE_DAMAGE]);
 
     let request = timeless_request();
     let snapshot = desktop.timeless_search_snapshot(&request)?;
@@ -407,6 +423,14 @@ fn desktop_timeless_catalog_and_off_lock_search() -> TestResult {
     assert_eq!(undone.all_items, []);
     assert_eq!(undone.tree_annotations.timeless_nodes, []);
     assert!(!undone.session.can_undo);
+
+    // The fallback weights run outside the lock. An unknown jewel type has none.
+    let request = |jewel_type| TimelessFallbackWeightsRequest {
+        jewel_type,
+        stat: "Life".to_owned(),
+    };
+    assert!(desktop.timeless_fallback_weights(&request(2)).is_ok());
+    assert!(desktop.timeless_fallback_weights(&request(12)).is_err());
     Ok(())
 }
 

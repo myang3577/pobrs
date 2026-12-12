@@ -2,6 +2,7 @@
 
 mod annotations;
 mod class;
+mod extra_radius;
 mod geometry;
 mod node_tooltip;
 #[cfg(test)]
@@ -102,6 +103,13 @@ pub(super) fn apply_tree(
         let node = switched_node(doc, node);
         apply_node(env, spec, &node, (&jewels, data), small_percent);
     }
+    env.radius_explode_sources = extra_radius::radius_explode_sources(
+        doc,
+        (tree, data),
+        &jewels,
+        &env.allocated_nodes,
+        small_percent,
+    );
     for (socket, item_id) in &spec.sockets {
         if active_sockets.contains(socket) {
             apply_jewel(env, doc, data, *item_id);

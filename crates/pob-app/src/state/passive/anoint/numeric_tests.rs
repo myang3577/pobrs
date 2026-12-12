@@ -1,4 +1,4 @@
-use super::super::node_power::types::{PowerStat, normalize_zero, read_resolved};
+use super::power_stat::{PowerStat, normalize_zero, read_resolved};
 use super::types::{AnointRankEntry, anoint_deltas, sort_entries};
 use crate::UnifiedCalcOutput;
 
