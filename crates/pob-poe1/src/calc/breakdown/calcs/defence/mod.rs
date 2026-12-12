@@ -1,14 +1,19 @@
 //! Breakdowns of attributes, pools, and defences (`CalcPerform.lua`, `CalcDefence.lua`).
 
 pub(in crate::calc) mod avoidance;
+pub(in crate::calc) mod ehp;
 pub(in crate::calc) mod pools;
 pub(in crate::calc) mod recovery;
 pub(in crate::calc) mod reservation;
+pub(in crate::calc) mod stun;
+pub(in crate::calc) mod taken;
 
 /// Colors of `colorCodes` (`Data/Global.lua`) that the defence breakdowns use.
 pub(in crate::calc) mod color {
     use pob_data_gen::game_data::GemColor;
 
+    /// `colorCodes.CUSTOM`.
+    pub(in crate::calc) const CUSTOM: &str = "^x5CF0BB";
     /// `colorCodes.NEGATIVE`.
     pub(in crate::calc) const NEGATIVE: &str = "^xDD0022";
 

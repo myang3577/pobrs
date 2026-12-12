@@ -2,6 +2,7 @@
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
+use crate::calc::breakdown::calcs::defence::ehp;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -100,11 +101,15 @@ pub(in crate::calc) fn record_allies(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         record_redirect_ally(env, &cfg, category, ally, out);
     }
     merge_shared_ally_pools(env, &cfg, out);
-    out.set("FrostShieldLife", base_sum(env, &cfg, "FrostGlobeHealth"));
-    out.set(
-        "FrostShieldDamageMitigation",
+    let frost_shield = (
+        base_sum(env, &cfg, "FrostGlobeHealth"),
         base_sum(env, &cfg, "FrostGlobeDamageMitigation"),
     );
+    out.set("FrostShieldLife", frost_shield.0);
+    out.set("FrostShieldDamageMitigation", frost_shield.1);
+    if let Some(b) = out.breakdown() {
+        ehp::absorb(b, "FrostShieldLife", "frost shield", frost_shield);
+    }
     let mut soul_link = base_sum(env, &cfg, "TakenFromParentESBeforeYou");
     if soul_link == 0.0 {
         soul_link = base_sum(env, &cfg, "TakenFromPartyMemberESBeforeYou");

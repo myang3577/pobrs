@@ -4,6 +4,8 @@
 
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModStore, ModType};
 
+use super::super::breakdown::calcs::defence::ehp;
+use super::super::breakdown::calcs::defence::taken::{self, EnemyDamage};
 use super::super::output::Poe1CalcOutput;
 use super::super::setup::Env;
 use super::cfg;
@@ -125,8 +127,11 @@ pub(super) fn survival_time(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         0.0
     };
     out.set("enemySkillTime", time);
-    let survival = out.stat("TotalNumberOfHits") * time;
-    out.set_unbounded("EHPSurvivalTime", survival);
+    let hits = out.stat("TotalNumberOfHits");
+    out.set_unbounded("EHPSurvivalTime", hits * time);
+    if let Some(b) = out.breakdown() {
+        ehp::survival_time(b, hits, time);
+    }
 }
 
 /// `calcs.actionSpeedMod` of the enemy.
@@ -283,6 +288,7 @@ pub(super) fn record_enemy_damage(
             .at_level(env.enemy_level)
             / 100.0;
     let (converted_total, converted) = physical_conversion(&env.enemy_db, skill_bonus);
+    let mut lines: [EnemyDamage; 5] = Default::default();
     for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
         let raw = env.enemy.damage(kind)
             + env.enemy_db.sum(
@@ -296,16 +302,30 @@ pub(super) fn record_enemy_damage(
         } else {
             1.0
         };
-        let scaled = (raw * remaining * enemy_damage_mult(&env.enemy_db, kind)
+        let mult = enemy_damage_mult(&env.enemy_db, kind);
+        let scaled = (raw * remaining * mult
             + phys_raw
                 * converted[i]
                 * enemy_converted_damage_mult(&env.enemy_db, kind, "Physical"))
             * crit_effect;
         enemy_dmg[i] = scaled;
+        lines[i] = EnemyDamage {
+            configured: env
+                .config
+                .input_number(&format!("enemy{kind}Damage"))
+                .is_some(),
+            raw,
+            mult,
+            crit_effect,
+            total: scaled,
+        };
         out.set(&format!("{kind}EnemyDamage"), scaled);
     }
     out.set("totalEnemyDamageIn", total_enemy_in);
     out.set("totalEnemyDamage", enemy_dmg.iter().sum());
+    if let Some(b) = out.breakdown() {
+        taken::enemy_damage(b, &lines);
+    }
     (total_enemy_in, enemy_dmg)
 }
 

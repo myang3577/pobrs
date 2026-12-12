@@ -4,10 +4,13 @@ use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
 use super::pools::{DAMAGE_TYPES, HitTypeInfo, PoolSpec, apply_bypass_buffer, is_elemental};
 use super::{cfg, flag};
+
+use crate::calc::breakdown::calcs::defence::ehp::{self, MomPool};
+use crate::calc::breakdown::calcs::defence::taken;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
-fn base_sum(env: &Env<'_>, names: &[&str]) -> f64 {
+pub(super) fn base_sum(env: &Env<'_>, names: &[&str]) -> f64 {
     env.db.sum(ModType::Base, names, &cfg())
 }
 
@@ -133,6 +136,13 @@ pub(super) fn record_taken_multipliers(env: &Env<'_>, out: &mut Poe1CalcOutput) 
         let dot = taken_names(kind, &["Taken", "TakenOverTime"]);
         let mult = (1.0 - resist / 100.0) * (1.0 - reduction / 100.0) * taken_mult(&db, &cfg, &dot);
         out.set(&format!("{kind}TakenDotMult"), mult.max(0.0));
+        if let Some(b) = out.breakdown() {
+            let names: Vec<&str> = dot.iter().map(String::as_str).collect();
+            let inc = db.sum(ModType::Inc, &names, &cfg);
+            let more = db.more(&names, &cfg);
+            let total = (resist, reduction);
+            taken::taken_dot_mult(b, kind, total, (inc, more, mult.max(0.0)));
+        }
     }
 }
 
@@ -140,15 +150,18 @@ fn record_prevented_life_loss(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     let prevented = base_sum(env, &["LifeLossPrevented"]).min(100.0);
     let initial = base_sum(env, &["LifeLossBelowHalfPrevented"]);
     let below_half = (1.0 - prevented / 100.0) * initial;
-    let total = if env.config.flag("conditionLowLife") {
-        prevented + below_half
+    let portion = if env.config.flag("conditionLowLife") {
+        1.0
     } else {
-        let portion = (out.stat("Life") * 0.5 / out.stat("LifeRecoverable")).min(1.0);
-        prevented + below_half * portion
+        (out.stat("Life") * 0.5 / out.stat("LifeRecoverable")).min(1.0)
     };
+    let total = prevented + below_half * portion;
     out.set("preventedLifeLoss", prevented);
     out.set("preventedLifeLossBelowHalf", below_half);
     out.set("preventedLifeLossTotal", total);
+    if let Some(b) = out.breakdown() {
+        ehp::prevented_life_loss(b, prevented, (initial, below_half, portion), total);
+    }
 }
 
 fn record_bypass(env: &Env<'_>, spec: &PoolSpec, out: &mut Poe1CalcOutput) {
@@ -178,6 +191,10 @@ pub(super) struct MomPools {
     pub(super) shared_effective_life: f64,
     pub(super) hit_pools: [f64; 5],
     pub(super) shared_hit_pool: f64,
+    /// The shared effective-life pool, with its mana and energy shield.
+    pub(super) shared_detail: MomPool,
+    /// The effective-life pools of the types that have their own.
+    pub(super) typed_detail: [Option<MomPool>; 5],
 }
 
 fn record_mind_over_matter(
@@ -206,6 +223,28 @@ fn record_mind_over_matter(
     }
     out.set_flag("AnySpecificMindOverMatter", any_specific);
     out.set_flag("OnlySharedMindOverMatter", false);
+    let life = spec.life_recoverable;
+    let eb = spec.eb_protects_mana;
+    if let Some(b) = out.breakdown() {
+        if shared > 0.0 {
+            let share = (life, shared / 100.0);
+            ehp::mind_over_matter(b, "sharedMindOverMatter", share, &mom.shared_detail, eb);
+        }
+        for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
+            if let Some(pool) = &mom.typed_detail[i] {
+                let share = (spec.typed_mom[i] + shared) / 100.0;
+                let name = format!("{kind}MindOverMatter");
+                ehp::mind_over_matter(b, &name, (life, share), pool, eb);
+            }
+        }
+    }
+}
+
+/// `breakdown.sharedGuardAbsorb` and `breakdown[damageType.."GuardAbsorb"]`.
+fn guard_breakdown(out: &mut Poe1CalcOutput, name: &str, guard: (f64, f64)) {
+    if let Some(b) = out.breakdown() {
+        ehp::absorb(b, name, "guard", guard);
+    }
 }
 
 fn record_guard_and_aegis(env: &Env<'_>, spec: &PoolSpec, out: &mut Poe1CalcOutput) {
@@ -215,6 +254,7 @@ fn record_guard_and_aegis(env: &Env<'_>, spec: &PoolSpec, out: &mut Poe1CalcOutp
     if shared_rate > 0.0 {
         out.set_flag("OnlySharedGuard", true);
         out.set("sharedGuardAbsorb", spec.shared_guard);
+        guard_breakdown(out, "sharedGuardAbsorb", (spec.shared_guard, shared_rate));
     }
     let mut any_guard = false;
     let mut any_aegis = spec.shared_aegis > 0.0 || spec.shared_ele_aegis > 0.0;
@@ -228,6 +268,8 @@ fn record_guard_and_aegis(env: &Env<'_>, spec: &PoolSpec, out: &mut Poe1CalcOutp
             any_guard = true;
             out.set_flag("OnlySharedGuard", false);
             out.set(&format!("{kind}GuardAbsorb"), spec.typed_guard[i]);
+            let name = format!("{kind}GuardAbsorb");
+            guard_breakdown(out, &name, (spec.typed_guard[i], rate));
         }
         let aegis = env
             .db
@@ -277,93 +319,26 @@ pub(super) fn record_pools(
             pool
         };
         out.set(&format!("{kind}TotalPool"), total);
-        let dot_ehp = total / out.stat(&format!("{kind}TakenDotMult"));
+        let dot_mult = out.stat(&format!("{kind}TakenDotMult"));
+        let dot_ehp = total / dot_mult;
         out.set_unbounded(&format!("{kind}DotEHP"), dot_ehp);
-    }
-}
-
-fn stun_threshold(env: &Env<'_>, out: &Poe1CalcOutput) -> f64 {
-    let es = out.stat("EnergyShield");
-    let mut base = if flag(env, "StunThresholdBasedOnEnergyShieldInsteadOfLife") {
-        es * base_sum(env, &["StunThresholdEnergyShieldPercent"]) / 100.0
-    } else if flag(env, "StunThresholdBasedOnManaInsteadOfLife") {
-        out.stat("Mana") * base_sum(env, &["StunThresholdManaPercent"]) / 100.0
-    } else if flag(env, "ChaosInoculation") {
-        base_sum(env, &["Life"])
-    } else {
-        out.stat("Life")
-    };
-    if flag(env, "AddESToStunThreshold") {
-        base += es * base_sum(env, &["ESToStunThresholdPercent"]) / 100.0;
-    }
-    base * (1.0 + env.db.sum(ModType::Inc, &["StunThreshold"], &cfg()) / 100.0)
-}
-
-fn stun_durations(env: &Env<'_>, out: &mut Poe1CalcOutput) {
-    let inc = |names: &[&str]| 1.0 + env.db.sum(ModType::Inc, names, &cfg()) / 100.0;
-    let base = env.constants.misc.stun_base_duration;
-    let tick = env.constants.misc.server_tick_rate;
-    let duration = inc(&["StunDuration"]);
-    // A recovery of -100% or less never ends the stun, which is infinite and so not set.
-    let rounded = |divisor: f64| {
-        if divisor <= 0.0 {
-            f64::INFINITY
-        } else {
-            (base * duration / divisor * tick).ceil() / tick
+        if let Some(b) = out.breakdown() {
+            let bypassed = spec.es_bypass[i] >= 100.0;
+            let mana_text = if !bypassed && spec.eb_protects_mana {
+                "Mana and non-bypassed Energy Shield"
+            } else {
+                "Mana"
+            };
+            let pools = (spec.life_recoverable, pool, total);
+            ehp::total_pool(
+                b,
+                kind,
+                pools,
+                (mana_text, !bypassed && !spec.eb_protects_mana),
+            );
+            ehp::dot_ehp(b, kind, (total, dot_mult));
         }
-    };
-    out.set("StunDuration", rounded(inc(&["StunRecovery"])));
-    out.set(
-        "BlockDuration",
-        rounded(inc(&["StunRecovery", "BlockRecovery"])),
-    );
-}
-
-/// Sets the stun stats. It needs `totalTakenHit` and `PhysicalTakenHit`.
-pub(super) fn record_stun(env: &Env<'_>, out: &mut Poe1CalcOutput) {
-    let threshold = stun_threshold(env, out);
-    let mut not_avoid = if flag(env, "StunImmune") {
-        0.0
-    } else {
-        100.0 - base_sum(env, &["AvoidStun"]).min(100.0)
-    };
-    if out.stat("EnergyShield") > out.stat("totalTakenHit")
-        && !flag(env, "EnergyShieldProtectsMana")
-    {
-        not_avoid *= 0.5;
     }
-    out.set("StunThreshold", threshold);
-    out.set("StunAvoidChance", 100.0 - not_avoid);
-    if 100.0 - not_avoid >= 100.0 {
-        out.set("StunDuration", 0.0);
-        out.set("BlockDuration", 0.0);
-    } else {
-        stun_durations(env, out);
-    }
-    out.set(
-        "InterruptStunAvoidChance",
-        base_sum(env, &["AvoidInterruptStun"]).min(100.0),
-    );
-    let misc = &env.constants.misc;
-    let not_melee = misc.stun_not_melee_damage_mult;
-    let mut damage = out.stat("totalTakenHit") + out.stat("PhysicalTakenHit") * 0.25;
-    match env.enemy.damage_type.as_str() {
-        "Average" => damage *= not_melee,
-        _ => damage *= (1.0 + not_melee * 3.0) / 4.0,
-    }
-    let base_chance = if damage <= 0.0 {
-        0.0
-    } else if threshold <= 0.0 {
-        100.0
-    } else {
-        (misc.stun_base_mult * damage / threshold).min(100.0)
-    };
-    let chance = if base_chance > misc.min_stun_chance_needed {
-        base_chance
-    } else {
-        0.0
-    };
-    out.set("SelfStunChance", chance * not_avoid / 100.0);
 }
 
 /// Hit, attack, and spell damage taken multipliers of `kind`.
