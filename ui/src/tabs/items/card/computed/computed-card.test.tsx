@@ -69,6 +69,7 @@ function renderCard(
     <ItemCardsProvider
       cards={cards}
       compareItem={vi.fn<ItemCardSource["compareItem"]>()}
+      itemAffixPreviews={vi.fn<ItemCardSource["itemAffixPreviews"]>()}
       itemCard={itemCard}
       rankItems={vi.fn<ItemCardSource["rankItems"]>()}
       revision={1}

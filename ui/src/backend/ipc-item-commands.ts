@@ -17,6 +17,7 @@ import {
 } from "./validate/affixes";
 import { parseItemCard, parseItemComparisons } from "./validate/item-craft/item-queries";
 import type { CardLineRef } from "./types/commands";
+import { parseAffixPreviews } from "./validate/items";
 import { parseItemDiffPreview } from "./validate/build-view";
 
 type ItemCommands = Pick<
@@ -33,6 +34,7 @@ type ItemCommands = Pick<
   | "equipCustomItem"
   | "equipPoolItem"
   | "compareItem"
+  | "itemAffixPreviews"
   | "itemCard"
   | "migratedItemText"
   | "previewEquipItem"
@@ -84,6 +86,8 @@ function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
       edit("equip_custom_item", { rawText, slot }),
     equipPoolItem: async (itemId: number, slot: string) =>
       edit("equip_pool_item", { itemId, slot }),
+    itemAffixPreviews: async (itemId: number, affixIds: readonly string[]) =>
+      parseAffixPreviews(await invoke("item_affix_previews", { affixIds, itemId })),
     itemCard: async (rawText: string) =>
       parseItemCard(await invoke("item_card", { rawText }), "item_card"),
     migratedItemText: async (rawText: string) =>

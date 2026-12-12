@@ -1,5 +1,6 @@
 // The commands of the IPC client that are grouped by topic, and the item line commands.
 
+import type { AffixCommands } from "./affixes";
 import type { BuildFileCommands } from "./build-files";
 import type { BuildView } from "./index";
 import type { CharacterCommands } from "./character";
@@ -24,7 +25,8 @@ interface ItemLineCommands {
   toggleItemModLine: (itemId: number, line: CardLineRef) => Promise<BuildView>;
 }
 
-type TopicCommands = BuildFileCommands &
+type TopicCommands = AffixCommands &
+  BuildFileCommands &
   CharacterCommands &
   ItemLineCommands &
   SkillCommands &

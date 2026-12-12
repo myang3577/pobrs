@@ -24,6 +24,7 @@ import {
   updateItemById,
 } from "../item-pool";
 import {
+  mockAffixPreviews,
   mockApplyItemAffix,
   mockAvailableItemAffixes,
   mockClusterJewelAffixes,
@@ -374,6 +375,7 @@ type ItemMockCommands = ReturnType<typeof createItemControlMockCommands> &
     | "duplicatePoolItem"
     | "equipCustomItem"
     | "equipPoolItem"
+    | "itemAffixPreviews"
     | "itemCard"
     | "migratedItemText"
     | "setCharacterRune"
@@ -444,6 +446,10 @@ function createItemMockCommands(
     equipCustomItem: async (slot, rawText) =>
       edit((build) => equipCustomItem(build, slot, rawText)),
     equipPoolItem: async (itemId, slot) => edit((build) => equipPoolItem(build, itemId, slot)),
+    itemAffixPreviews: async (itemId, affixIds) => {
+      const { build } = ranking.loadedContext();
+      return mockAffixPreviews(build, itemId, affixIds);
+    },
     itemCard: async () => {
       throw new Error("the demo does not compute item cards");
     },

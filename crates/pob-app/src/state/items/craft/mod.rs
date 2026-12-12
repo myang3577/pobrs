@@ -13,10 +13,10 @@ mod special;
 mod tests;
 mod text;
 
-pub use affix::ApplyAffixRequest;
 pub use affix::pool::{
     AffixGroupOption, AffixQuery, AffixTierOption, DEFAULT_AFFIX_GROUP_LIMIT, ItemAffixPool,
 };
+pub use affix::{ApplyAffixRequest, ItemAffixPreviews};
 pub(super) use cluster::validate_cluster_destination_socket;
 pub use cluster::{
     ClusterJewelAffixPool, ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption,

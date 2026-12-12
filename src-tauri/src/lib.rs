@@ -265,6 +265,7 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::items::update_item_craft,
         edit::items::affixes::available_item_affixes,
         edit::items::affixes::apply_item_affix,
+        edit::items::affixes::item_affix_previews,
         edit::items::affixes::cluster_jewel_catalog,
         edit::items::affixes::cluster_jewel_affixes,
         edit::items::affixes::craft_cluster_jewel,

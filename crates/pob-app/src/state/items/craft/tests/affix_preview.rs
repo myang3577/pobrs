@@ -14,7 +14,9 @@ fn previews_each_affix_without_a_change_to_the_build() -> TestResult {
     let ids = ["HybridLifeMana".to_owned(), "missing".to_owned()];
     let previews = state.item_affix_previews(1, &ids)?;
 
-    let [Some(added), None] = previews.as_slice() else {
+    // The item is in no slot, so the first slot that it fits compares it.
+    assert_eq!(previews.slot.as_deref(), Some("Ring 1"));
+    let [Some(added), None] = previews.texts.as_slice() else {
         return Err(format!("unexpected previews {previews:?}").into());
     };
     assert!(added.starts_with("Rarity: RARE"));

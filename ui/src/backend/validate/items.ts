@@ -5,6 +5,7 @@ import type {
   AltVariantControl,
   BuildView,
   CharacterRuneSlot,
+  ItemAffixPreviews,
   ItemControlsMeta,
   ItemRollableMod,
   ItemView,
@@ -173,4 +174,14 @@ function parseEquipment(
   };
 }
 
-export { parseEquipment, parseItemControlsMeta, parseRuneOptions };
+/** Validates the `item_affix_previews` response. */
+function parseAffixPreviews(value: unknown): ItemAffixPreviews {
+  const command = "item_affix_previews";
+  const obj = expectRecord(value, command, "previews");
+  return {
+    slot: expectNullableString(obj, "slot", command),
+    texts: parseNullableStringArray(obj, "texts", command),
+  };
+}
+
+export { parseAffixPreviews, parseEquipment, parseItemControlsMeta, parseRuneOptions };

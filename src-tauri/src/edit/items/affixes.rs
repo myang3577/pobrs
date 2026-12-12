@@ -3,7 +3,7 @@
 
 use pob_app::{
     AffixQuery, ApplyAffixRequest, ClusterJewelAffixPool, ClusterJewelCatalog,
-    ClusterJewelCraftSpec, ItemAffixPool,
+    ClusterJewelCraftSpec, ItemAffixPool, ItemAffixPreviews,
 };
 use tauri::State;
 
@@ -26,6 +26,16 @@ impl DesktopState {
         request: &ApplyAffixRequest,
     ) -> Result<BuildView, String> {
         self.edit(|state| state.apply_item_affix(item_id, request))
+    }
+
+    pub(crate) fn item_affix_previews(
+        &self,
+        item_id: u32,
+        affix_ids: &[String],
+    ) -> Result<ItemAffixPreviews, String> {
+        self.lock()?
+            .item_affix_previews(item_id, affix_ids)
+            .map_err(|err| err.to_string())
     }
 
     pub(crate) fn cluster_jewel_catalog(&self) -> Result<ClusterJewelCatalog, String> {
@@ -72,6 +82,18 @@ pub(crate) async fn apply_item_affix(
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
         desktop.apply_item_affix(item_id, &request)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn item_affix_previews(
+    item_id: u32,
+    affix_ids: Vec<String>,
+    state: State<'_, DesktopState>,
+) -> Result<ItemAffixPreviews, String> {
+    run_blocking(state, move |desktop| {
+        desktop.item_affix_previews(item_id, &affix_ids)
     })
     .await
 }

@@ -1,4 +1,5 @@
-// Stats that sort the unique items, in the order of upstream (`data.powerStatList`).
+// Stats that sort the unique items and the crafting affixes, in the order of upstream
+// (`data.powerStatList`).
 
 import type { FilterOption } from "./unique-filters";
 import type { Game } from "../../../backend/types";
@@ -63,12 +64,12 @@ const STATS: readonly (readonly [label: string, poe1: string, poe2: string])[] =
   ["Rarity of Items found", "", "EffectiveLootRarityMod"],
 ];
 
-function statOptions(game: Game): readonly FilterOption<string>[] {
-  const options = [{ label: "Sort by Name", value: "" }];
+function statOptions(game: Game, first: string, prefix: string): readonly FilterOption<string>[] {
+  const options = [{ label: first, value: "" }];
   for (const [label, poe1, poe2] of STATS) {
     const value = { poe1, poe2 }[game];
     if (value !== "") {
-      options.push({ label: `Sort by ${label}`, value });
+      options.push({ label: `${prefix}${label}`, value });
     }
   }
   return options;
@@ -76,8 +77,14 @@ function statOptions(game: Game): readonly FilterOption<string>[] {
 
 /** The choices of the sort drop-down. The first one sorts by name. */
 const SORT_OPTIONS: Readonly<Record<Game, readonly FilterOption<string>[]>> = {
-  poe1: statOptions("poe1"),
-  poe2: statOptions("poe2"),
+  poe1: statOptions("poe1", "Sort by Name", "Sort by "),
+  poe2: statOptions("poe2", "Sort by Name", "Sort by "),
 };
 
-export { SORT_OPTIONS };
+/** The choices of the modifier sort of the affix list (`buildModSortList`). */
+const MOD_SORT_OPTIONS: Readonly<Record<Game, readonly FilterOption<string>[]>> = {
+  poe1: statOptions("poe1", "Default", ""),
+  poe2: statOptions("poe2", "Default", ""),
+};
+
+export { MOD_SORT_OPTIONS, SORT_OPTIONS };

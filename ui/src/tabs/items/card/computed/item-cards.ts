@@ -2,7 +2,12 @@
 
 // ReadonlyMap and IPC records are read-only; the rule still flags them.
 
-import type { ComparedItem, ItemCardContent, ItemComparison } from "../../../../backend/types";
+import type {
+  ComparedItem,
+  ItemAffixPreviews,
+  ItemCardContent,
+  ItemComparison,
+} from "../../../../backend/types";
 import { createContext, useContext, useEffect, useState } from "react";
 import type { CardLineRef } from "../../../../backend/types/commands";
 
@@ -14,6 +19,11 @@ interface ItemCardSource {
     item: ComparedItem,
     slot: string | null,
   ) => Promise<readonly ItemComparison[]>;
+  /** The text of build item `itemId` after each affix of `affixIds`, and its compare slot. */
+  readonly itemAffixPreviews: (
+    itemId: number,
+    affixIds: readonly string[],
+  ) => Promise<ItemAffixPreviews>;
   readonly rankItems: (
     stat: string,
     texts: readonly string[],

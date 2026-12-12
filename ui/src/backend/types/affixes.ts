@@ -1,5 +1,7 @@
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
 
+import type { BuildView } from "./index";
+
 /** Slot kind of an item affix. */
 type AffixType =
   | "corrupted"
@@ -84,6 +86,14 @@ interface ItemAffixPool {
   readonly groups: readonly AffixGroupOption[];
 }
 
+/** Item texts with one more affix, and the slot that compares them. */
+interface ItemAffixPreviews {
+  /** The slot of the item, or else the first slot that it fits. `null`: each place compares it. */
+  readonly slot: string | null;
+  /** The item text after each affix. `null` when the affix cannot be added. */
+  readonly texts: readonly (string | null)[];
+}
+
 /** Request to add a structured affix on an item. */
 interface ApplyAffixRequest {
   readonly affix_id: string;
@@ -148,7 +158,18 @@ interface ClusterJewelCraftSpec {
   readonly equip_socket_node_id?: number | null | undefined;
 }
 
+/** The IPC commands of affix crafts. */
+interface AffixCommands {
+  /** Lists rollable and bench-craftable affix groups and occupancy counts for an item. */
+  availableItemAffixes: (itemId: number, query?: AffixQuery) => Promise<ItemAffixPool>;
+  /** Applies a structured affix tier from the game data pool to an item in one undo step. */
+  applyItemAffix: (itemId: number, request: ApplyAffixRequest) => Promise<BuildView>;
+  /** Texts of item `itemId` with each affix of `affixIds`, without a change to the build. */
+  itemAffixPreviews: (itemId: number, affixIds: readonly string[]) => Promise<ItemAffixPreviews>;
+}
+
 export type {
+  AffixCommands,
   AffixGroupOption,
   AffixQuery,
   AffixSource,
@@ -162,4 +183,5 @@ export type {
   ClusterJewelNotableOption,
   ClusterJewelSkillDef,
   ItemAffixPool,
+  ItemAffixPreviews,
 };

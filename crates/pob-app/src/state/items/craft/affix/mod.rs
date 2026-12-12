@@ -6,5 +6,5 @@ pub(super) mod identity;
 pub(super) mod matching;
 pub(super) mod pool;
 
-pub use apply::ApplyAffixRequest;
 pub(super) use apply::affix_line_prefix;
+pub use apply::{ApplyAffixRequest, ItemAffixPreviews};

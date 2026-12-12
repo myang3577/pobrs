@@ -41,6 +41,7 @@ type WorkbenchQueries = Pick<
   | "previewMasteryEffect"
   | "rankAnoints"
   | "rankGems"
+  | "itemAffixPreviews"
   | "rankItems"
   | "timelessFinderCatalog"
 >;
@@ -95,6 +96,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     getGemTooltip: async (...args) => client.getGemTooltip(...args),
     getStatBreakdown: async (...args) => client.getStatBreakdown(...args),
     inspectCalcs: async (...args) => client.inspectCalcs(...args),
+    itemAffixPreviews: async (...args) => client.itemAffixPreviews(...args),
     itemCard: async (...args) => client.itemCard(...args),
     listBaseItems: async (...args) => client.listBaseItems(...args),
     listConfigOptions: async (...args) => client.listConfigOptions(...args),

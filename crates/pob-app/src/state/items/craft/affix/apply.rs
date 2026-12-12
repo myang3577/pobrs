@@ -15,6 +15,7 @@ use crate::state::items::craft::identity::resolve_item_base;
 use crate::state::items::craft::source::item_sources;
 use crate::state::items::craft::text::CraftText;
 use crate::state::items::craft::{ItemCraftPatch, invalid};
+use crate::state::items::{active_item_set_ref, compatible_item_slots};
 use crate::{AppError, AppState};
 
 /// Request to add a structured affix on an item.
@@ -28,6 +29,17 @@ pub struct ApplyAffixRequest {
     /// affixes, and `explicit` otherwise. Affixes that are not prefixes or suffixes have no tag.
     #[serde(default)]
     pub tag: Option<String>,
+}
+
+/// Item texts with one more affix, and the slot that compares them (upstream
+/// `GetComparisonSlotNameForItem`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ItemAffixPreviews {
+    /// The slot of the item in the active item set, or else the first slot that it fits. `None`
+    /// for a jewel outside a slot: then each place that it fits compares it.
+    pub slot: Option<String>,
+    /// The item text after each affix. `None` when the affix cannot be added.
+    pub texts: Vec<Option<String>>,
 }
 
 fn resolved_tag(affix: &ItemAffixDef, requested: Option<&str>) -> Result<String, AppError> {
@@ -228,9 +240,17 @@ impl AppState {
         &self,
         item_id: u32,
         affix_ids: &[String],
-    ) -> Result<Vec<Option<String>>, AppError> {
+    ) -> Result<ItemAffixPreviews, AppError> {
         let (doc, data, raw) = self.item_and_data(item_id)?;
-        Ok(affix_ids
+        let equipped = active_item_set_ref(doc)
+            .and_then(|set| set.slots.iter().find(|slot| slot.item_id == item_id))
+            .map(|slot| slot.name.clone());
+        let slot = equipped.or_else(|| {
+            compatible_item_slots(doc.game, raw, Some(data))
+                .into_iter()
+                .next()
+        });
+        let texts = affix_ids
             .iter()
             .map(|affix_id| {
                 let request = ApplyAffixRequest {
@@ -241,6 +261,7 @@ impl AppState {
                     .ok()
                     .map(|item| item.text)
             })
-            .collect())
+            .collect();
+        Ok(ItemAffixPreviews { slot, texts })
     }
 }
