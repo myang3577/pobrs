@@ -1,7 +1,11 @@
 // Rust serializes optional fields as null.
 /* oxlint-disable unicorn/no-null, eslint/no-magic-numbers, eslint/no-ternary */
 
-import type { TimelessFinderCatalog, TimelessSeedSearchResult } from "../../types";
+import type {
+  TimelessFinderCatalog,
+  TimelessModFilter,
+  TimelessSeedSearchResult,
+} from "../../types";
 import {
   expectArray,
   expectBoolean,
@@ -111,7 +115,8 @@ function parseTimelessSeedSearchResult(value: unknown, command: string): Timeles
         node_id: readCount(match, "node_id", command, MAX_U32),
         original_name: expectString(match, "original_name", command),
         stat_lines: parseStringArray(match, "stat_lines", command),
-        weight: readScore(match, "weight", command),
+        // A fallback weight can be negative.
+        weight: expectNumber(match, "weight", command),
       })),
       seed: readCount(result, "seed", command, MAX_U32),
       total_score: readScore(result, "total_score", command),
@@ -122,4 +127,22 @@ function parseTimelessSeedSearchResult(value: unknown, command: string): Timeles
   };
 }
 
-export { parseTimelessFinderCatalog, parseTimelessSeedSearchResult };
+/** Generated fallback weights: a finite weight for each Legion passive. */
+function parseTimelessFallbackWeights(
+  value: unknown,
+  command: string,
+): readonly TimelessModFilter[] {
+  if (!Array.isArray(value)) {
+    throw invalidResponse(command, "expected an array of fallback weights");
+  }
+  return value.map((entry: unknown, index) => {
+    const filter = expectRecord(entry, command, `weights[${index}]`);
+    return {
+      min_count: readCount(filter, "min_count", command),
+      mod_id: expectString(filter, "mod_id", command),
+      weight: expectNumber(filter, "weight", command),
+    };
+  });
+}
+
+export { parseTimelessFallbackWeights, parseTimelessFinderCatalog, parseTimelessSeedSearchResult };

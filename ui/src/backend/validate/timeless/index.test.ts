@@ -9,7 +9,11 @@ import type {
   TimelessSeedSearchRequest,
 } from "../../types";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { parseTimelessFinderCatalog, parseTimelessSeedSearchResult } from ".";
+import {
+  parseTimelessFallbackWeights,
+  parseTimelessFinderCatalog,
+  parseTimelessSeedSearchResult,
+} from ".";
 import type { Invoke } from "../../ipc-commands";
 import { createIpcClient } from "../../ipc";
 import { createMockClient } from "../../mock-backend";
@@ -22,6 +26,7 @@ const SOCKET = 8;
 const REQUEST: TimelessSeedSearchRequest = {
   allocated_only: false,
   conqueror: "Kaom",
+  fallback_filters: [],
   filters: [{ min_count: 1, mod_id: "karui_notable_double_damage", weight: 2.5 }],
   jewel_type: LETHAL_PRIDE,
   node_distance: 0,
@@ -83,6 +88,22 @@ describe("timeless finder IPC", () => {
       [SEARCH, { request: REQUEST }],
       [APPLY, { request: APPLY_REQUEST }],
     ]);
+  });
+
+  it("passes the fallback request and parses negative weights", async () => {
+    const weights = [{ min_count: 0, mod_id: "karui_notable_strength", weight: -1.25 }];
+    const invoke = vi.fn<Invoke>().mockResolvedValueOnce(weights);
+    Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
+
+    const request = { jewel_type: LETHAL_PRIDE, stat: "Str" };
+    await expect(createIpcClient().timelessFallbackWeights(request)).resolves.toStrictEqual(
+      weights,
+    );
+    expect(invoke.mock.calls).toStrictEqual([["timeless_fallback_weights", { request }]]);
+    expect(() => parseTimelessFallbackWeights({}, "fallback")).toThrow("array");
+    expect(() => parseTimelessFallbackWeights([{ mod_id: "a", weight: 1 }], "fallback")).toThrow(
+      "min_count",
+    );
   });
 
   it("rejects missing nullable values and malformed nested catalog fields", async () => {

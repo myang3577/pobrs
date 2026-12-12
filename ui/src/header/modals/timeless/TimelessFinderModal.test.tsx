@@ -45,6 +45,7 @@ async function finderActions(): Promise<TimelessFinderActions> {
   return {
     findTimelessSeeds: mock.findTimelessSeeds,
     onApply: vi.fn<TimelessFinderActions["onApply"]>().mockResolvedValue(APPLIED),
+    timelessFallbackWeights: mock.timelessFallbackWeights,
     timelessFinderCatalog: mock.timelessFinderCatalog,
   };
 }
@@ -130,6 +131,7 @@ describe("timeless Jewel Seed Finder", () => {
     expect(search).toHaveBeenCalledExactlyOnceWith({
       allocated_only: true,
       conqueror: "Rakiata",
+      fallback_filters: [],
       filters: [{ min_count: 0, mod_id: "karui_notable_double_damage", weight: 2.5 }],
       jewel_type: 2,
       node_distance: 0,
@@ -206,6 +208,7 @@ describe("timeless Jewel Seed Finder", () => {
         await actions.findTimelessSeeds({
           allocated_only: false,
           conqueror: "Kaom",
+          fallback_filters: [],
           filters: [{ min_count: 0, mod_id: "karui_notable_double_damage", weight: 1 }],
           jewel_type: 2,
           node_distance: 0,

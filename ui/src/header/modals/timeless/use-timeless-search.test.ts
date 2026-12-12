@@ -28,6 +28,7 @@ describe(useTimelessSearch, () => {
     const actions: TimelessFinderActions = {
       findTimelessSeeds,
       onApply: vi.fn<TimelessFinderActions["onApply"]>().mockResolvedValue(NO_ERROR),
+      timelessFallbackWeights: mock.timelessFallbackWeights,
       timelessFinderCatalog: mock.timelessFinderCatalog,
     };
 
@@ -35,6 +36,7 @@ describe(useTimelessSearch, () => {
     const request = {
       allocated_only: false,
       conqueror: "Kaom",
+      fallback_filters: [],
       filters: [{ min_count: 0, mod_id: "karui_notable_double_damage", weight: 1 }],
       jewel_type: 2,
       node_distance: 0,

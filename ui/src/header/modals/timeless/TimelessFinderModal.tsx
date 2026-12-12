@@ -5,6 +5,7 @@ import "./timeless.css";
 
 import type { JSX } from "react";
 import { Modal } from "../Modal";
+import { TimelessFallback } from "./fallback/TimelessFallback";
 import { TimelessFilters } from "./TimelessFilters";
 import type { TimelessFinderActions } from "./TimelessFinderButton";
 import { TimelessFinderOptions } from "./TimelessFinderOptions";
@@ -54,6 +55,18 @@ function TimelessFinderModal({
             mods={catalog?.searchable_mods ?? NO_MODS}
             onChange={(next) => {
               selection.setFilters(next);
+              operation.clear();
+            }}
+          />
+        )}
+        {showFilters && (
+          <TimelessFallback
+            fallback={selection.fallback}
+            jewelType={options.jewelType}
+            load={actions.timelessFallbackWeights}
+            mods={catalog?.searchable_mods ?? NO_MODS}
+            onChange={(jewelType, next) => {
+              selection.setFallback(jewelType, next);
               operation.clear();
             }}
           />

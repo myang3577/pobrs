@@ -1,42 +1,13 @@
-// Test bodies read as one sequence of user steps.
-/* oxlint-disable eslint/max-statements */
-
-// Each test renders once, so inline prop objects cost nothing.
-/* oxlint-disable react-perf/jsx-no-new-object-as-prop */
-
+import { change, finderMock, openFinder } from "./finder-test-support";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import type { IpcClient } from "../../../backend/types";
-import type { TimelessFinderActions } from "./TimelessFinderButton";
-import { TimelessFinderButton } from "./TimelessFinderButton";
-import { createMockClient } from "../../../backend/mock-backend";
 
 const DOUBLE_DAMAGE = /5% chance to deal Double Damage/u;
-const APPLIED = undefined;
-
-async function openFinder(search: IpcClient["findTimelessSeeds"]): Promise<void> {
-  const mock = createMockClient();
-  await mock.loadGameData("poe1", "/data");
-  await mock.importBuild("<PathOfBuilding/>");
-  const actions: TimelessFinderActions = {
-    findTimelessSeeds: search,
-    onApply: vi.fn<TimelessFinderActions["onApply"]>().mockResolvedValue(APPLIED),
-    timelessFinderCatalog: mock.timelessFinderCatalog,
-  };
-  render(<TimelessFinderButton actions={actions} buildScope="first" game="poe1" />);
-  fireEvent.click(screen.getByRole("button", { name: "Find Timeless Jewel" }));
-  await screen.findByRole("option", { name: "Lethal Pride" });
-}
-
-function change(label: string, value: string): void {
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
-}
 
 describe("timeless finder node filter", () => {
   it("sends the node distance of Filter Nodes", async () => {
-    const mock = createMockClient();
-    await mock.loadGameData("poe1", "/data");
-    await mock.importBuild("<PathOfBuilding/>");
+    const mock = await finderMock();
     const search = vi
       .fn<IpcClient["findTimelessSeeds"]>()
       .mockImplementation(mock.findTimelessSeeds);

@@ -89,6 +89,7 @@ function TreePanel({ build, workbench }: TreePanelProps): JSX.Element {
         timelessFinder={{
           findTimelessSeeds: workbench.findTimelessSeeds,
           onApply: workbench.edits.handleApplyTimelessSeed,
+          timelessFallbackWeights: workbench.timelessFallbackWeights,
           timelessFinderCatalog: workbench.timelessFinderCatalog,
         }}
       />

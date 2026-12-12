@@ -12,7 +12,11 @@ import type {
 } from "./types";
 import { parseAnointRankResult, parseNodePowerResult, parseTreeUrl } from "./validate/node-power";
 import { parseNodeDiffPreview, parseOptionalPath } from "./validate/build-view";
-import { parseTimelessFinderCatalog, parseTimelessSeedSearchResult } from "./validate/timeless";
+import {
+  parseTimelessFallbackWeights,
+  parseTimelessFinderCatalog,
+  parseTimelessSeedSearchResult,
+} from "./validate/timeless";
 import type { SkillCommands } from "./types/gems";
 import type { TreeChoiceCommands } from "./types/tree";
 import { parseGemTooltip } from "./validate/gems";
@@ -38,6 +42,7 @@ type PassiveCommands = Pick<
   | "previewNodesAllocation"
   | "rankAnoints"
   | "resetTree"
+  | "timelessFallbackWeights"
   | "timelessFinderCatalog"
   | "togglePassiveNode"
 >;
@@ -89,6 +94,11 @@ function createPassiveCommands(invoke: Invoke, edit: EditCommand): PassiveComman
         "rank_anoints",
       ),
     resetTree: async () => edit("reset_tree", {}),
+    timelessFallbackWeights: async (request) =>
+      parseTimelessFallbackWeights(
+        await invoke("timeless_fallback_weights", { request }),
+        "timeless_fallback_weights",
+      ),
     timelessFinderCatalog: async (jewelType) =>
       parseTimelessFinderCatalog(
         await invoke("timeless_finder_catalog", { jewelType }),

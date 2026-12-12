@@ -30,6 +30,7 @@ import {
 } from "./timeless-jewels";
 import { addItem, nextItemId, updateItemById } from "../item-pool";
 import type { MockTimelessJewel } from "./timeless-jewels";
+import type { TimelessFallbackWeightsRequest } from "../../types/timeless";
 import type { TimelessNodeAnnotation } from "../../tree-annotations";
 import { jewelRadiusOf } from "../../../tree/draw/jewel-radius";
 import { powerPaths } from "../passive/power-paths";
@@ -37,7 +38,7 @@ import { setTreeJewel } from "../jewels";
 
 type TimelessMockCommands = Pick<
   IpcClient,
-  "applyTimelessSeed" | "findTimelessSeeds" | "timelessFinderCatalog"
+  "applyTimelessSeed" | "findTimelessSeeds" | "timelessFallbackWeights" | "timelessFinderCatalog"
 >;
 
 interface FinderContext {
@@ -133,18 +134,17 @@ function candidateNodes(
   );
 }
 
-function searchFilters(
+/** Checks the filters. Only a fallback weight can be negative. */
+function checkedFilters(
   jewel: MockTimelessJewel,
   filters: readonly TimelessModFilter[],
+  fallback: boolean,
 ): readonly Required<TimelessModFilter>[] {
-  if (filters.length === 0) {
-    throw new Error("a timeless jewel search needs at least one filter");
-  }
   const seen = new Set<string>();
   return filters.map(({ min_count, mod_id, weight }) => {
     if (
       !Number.isFinite(weight) ||
-      weight < 0 ||
+      (!fallback && weight < 0) ||
       !Number.isSafeInteger(min_count) ||
       min_count < 0
     ) {
@@ -156,6 +156,21 @@ function searchFilters(
     seen.add(mod_id);
     return { min_count, mod_id, weight };
   });
+}
+
+/** The filters, then the fallback filters of the passives that the filters leave out. */
+function searchFilters(
+  jewel: MockTimelessJewel,
+  request: TimelessSeedSearchRequest,
+): readonly Required<TimelessModFilter>[] {
+  const filters = checkedFilters(jewel, request.filters, false);
+  const fallback = checkedFilters(jewel, request.fallback_filters, true).filter(
+    (entry) => !filters.some((filter) => filter.mod_id === entry.mod_id),
+  );
+  if (filters.length + fallback.length === 0) {
+    throw new Error("a timeless jewel search needs at least one filter");
+  }
+  return [...filters, ...fallback];
 }
 
 function scoredSeed(
@@ -190,15 +205,11 @@ function scoredSeed(
     ({ mod_id, min_count }) =>
       matches.filter((match) => match.mod_id === mod_id).length >= min_count,
   );
-  if (matches.length === 0 || !enough) {
+  const totalScore = matches.reduce((total, match) => total + match.weight, 0);
+  if (totalScore <= 0 || !enough) {
     return undefined;
   }
-  return {
-    matched_count: matches.length,
-    matches,
-    seed: scan.seed,
-    total_score: matches.reduce((total, match) => total + match.weight, 0),
-  };
+  return { matched_count: matches.length, matches, seed: scan.seed, total_score: totalScore };
 }
 
 function compareSeeds(left: TimelessSeedMatch, right: TimelessSeedMatch): number {
@@ -286,12 +297,24 @@ function search(
 ): TimelessSeedSearchResult {
   const jewel = requireJewel(request.jewel_type);
   const socket = requireSocket(context.tree, request.socket_node_id);
-  const filters = searchFilters(jewel, request.filters);
+  const filters = searchFilters(jewel, request);
   requireConqueror(jewel, request.conqueror);
   if (!jewel.conquerors.some((conqueror) => conqueror.lut_available)) {
     throw new Error(`Lookup table missing for ${jewel.name}`);
   }
   return scanSeeds(context, { filters, jewel, request, socket });
+}
+
+/** Fixed jewel types weigh each mod whose stat lines name the stat. */
+function fallbackWeights(request: TimelessFallbackWeightsRequest): readonly TimelessModFilter[] {
+  const jewel = requireJewel(request.jewel_type);
+  if (jewel.id === 1 || jewel.id > 6) {
+    throw new Error(`${jewel.name} rolls its stats, so it has no fallback weights`);
+  }
+  const stat = request.stat.toLowerCase();
+  return jewel.mods
+    .filter((mod) => mod.stat_lines.some((line) => line.toLowerCase().includes(stat)))
+    .map((mod) => ({ min_count: 0, mod_id: mod.id, weight: 10 }));
 }
 
 function existingJewel(
@@ -374,6 +397,10 @@ function createTimelessMockCommands(context: MockContext): TimelessMockCommands 
       return context.edit((build) => applySeed({ build, tree }, request));
     },
     findTimelessSeeds: async (request) => search(loadedPoe1(), request),
+    timelessFallbackWeights: async (request) => {
+      loadedPoe1();
+      return fallbackWeights(request);
+    },
     timelessFinderCatalog: async (id) => catalog(loadedPoe1(), id),
   };
 }

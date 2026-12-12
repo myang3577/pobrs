@@ -67,3 +67,18 @@ test("limits the timeless finder to nodes within the node distance and protects 
   await protect.getByRole("checkbox", { name: "notable 4" }).check();
   await expect(protect.getByRole("checkbox", { name: "notable 4" })).toBeChecked();
 });
+
+test("generates timeless fallback weights and searches with them", async ({ page }) => {
+  await openBuildOnTab(page, "Tree");
+  const finder = await openLethalPrideSearch(page);
+
+  await finder.getByLabel("Fallback Weight Mode").selectOption({ label: "Sort by Strength" });
+  await finder.getByRole("button", { name: "Generate" }).click();
+  const fallback = finder.getByRole("list", { name: "Fallback Nodes" });
+  await expect(fallback.getByLabel("Fallback weight for Strength")).toHaveValue("10");
+
+  await finder.getByRole("button", { name: "Search Seeds" }).click();
+  await expect(finder.getByRole("status")).toContainText("Scanned");
+  await fallback.getByRole("button", { name: "Remove fallback Strength" }).click();
+  await expect(fallback).toBeHidden();
+});
