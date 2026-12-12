@@ -243,10 +243,11 @@ fn socketed_on_hit<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rul
             })
             .shared_with(linked("triggeredBySevenTeachings")),
         ),
-        "squirming terror" => ctx.has_condition("KilledRecently").then(|| {
+        "squirming terror" if !ctx.has_condition("KilledRecently") => Some(Rule::self_cast()),
+        "squirming terror" => Some(
             Rule::by_skill(|c| c.has_type("Attack") && c.has_type("Melee"))
-                .shared_with(linked("triggeredBySquirmingTerror"))
-        }),
+                .shared_with(linked("triggeredBySquirmingTerror")),
+        ),
         "supporttriggerfirespellonhit" => {
             Some(Rule::by_skill(melee).shared_with(linked("triggeredBySettlersEnchantTrigger")))
         }

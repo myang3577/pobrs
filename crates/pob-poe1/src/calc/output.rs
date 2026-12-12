@@ -25,6 +25,9 @@ pub struct Poe1CalcOutput {
     pub skill: SkillState,
     /// Name of the trigger of the main skill (`infoTrigger`).
     pub trigger_name: Option<String>,
+    /// Whether the main skill has a trigger that nothing sets off, so its DPS is that of a
+    /// self-cast skill ("DPS reported assuming Self-Cast", `infoMessage2`).
+    pub assumes_self_cast: bool,
     /// State of the skill of the minion of the main skill.
     pub minion_skill: SkillState,
     /// The buffs that the build exports for party members, with "Export Support" on

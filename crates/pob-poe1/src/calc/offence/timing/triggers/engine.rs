@@ -23,6 +23,8 @@ pub(super) enum TriggeredBy<'h> {
     Skill(Accepts<'h>),
     /// The skill with the name, at a fixed rate.
     Named(&'static str, f64),
+    /// Nothing: a condition of the trigger does not hold, so the player casts the skill.
+    Nothing,
 }
 
 /// How a skill is triggered (`config` of a `configTable` entry).
@@ -111,6 +113,11 @@ impl<'h> Rule<'h> {
         Self::new(TriggeredBy::Skill(Box::new(accepts)))
     }
 
+    /// Nothing triggers the skill, so the player casts it.
+    pub(super) fn self_cast() -> Self {
+        Self::new(TriggeredBy::Nothing)
+    }
+
     /// An event that does not depend on other skills triggers the skill.
     pub(super) fn global() -> Self {
         Self::new(TriggeredBy::Itself).with(Trait::Global)
@@ -163,7 +170,11 @@ pub(super) fn calculate(
     if rule.shares.is_some() && packages.is_empty() {
         return None;
     }
-    let (source, rate) = find_source(ctx, &rule)?;
+    let Some((source, rate)) = find_source(ctx, &rule) else {
+        // Upstream reports the DPS of a self-cast skill (`CalcTriggers.lua:434`).
+        out.assumes_self_cast = true;
+        return None;
+    };
     if ctx.skill.stored_uses().is_some_and(|uses| uses > 1) {
         rule.traits.push(Trait::IgnoreTickRate);
     }
@@ -212,6 +223,7 @@ fn find_source<'e, 'p>(
 ) -> Option<(Option<Source<'e, 'p>>, Option<f64>)> {
     match &rule.triggered_by {
         TriggeredBy::Itself => Some((None, None)),
+        TriggeredBy::Nothing => None,
         TriggeredBy::Named(name, rate) => {
             let candidate = ctx.candidates().iter().find(|c| c.is_named(name))?;
             let out = Rc::default();
