@@ -1,6 +1,9 @@
 //! Ailments of a skill that hits with both weapons (`combineStat`, "Combine secondary effect
 //! stats" in `CalcOffence.lua`).
 
+use crate::calc::breakdown::calcs::offence::ailments::hands::{
+    self as breakdown, BestHand, ChanceHands,
+};
 use crate::calc::offence::ailments::HandAilments;
 use crate::calc::output::Poe1CalcOutput;
 
@@ -86,8 +89,8 @@ impl Hands<'_> {
         off.or(main)
     }
 
-    /// The `CHANCE` mode: each hand counts as often as it inflicts the ailment.
-    fn by_chance(&self, stat: &str, chance: &str) -> Option<f64> {
+    /// The weights of the hands in the `CHANCE` mode, and their divisor.
+    fn chance_weights(&self, chance: &str) -> ((f64, f64), f64) {
         let weight = |out: &Poe1CalcOutput| out.stat(chance) * out.stat("HitChance");
         let weights = (weight(self.main), weight(self.off));
         let divisor = if self.double_hits {
@@ -95,6 +98,12 @@ impl Hands<'_> {
         } else {
             weights.0 + weights.1
         };
+        (weights, divisor)
+    }
+
+    /// The `CHANCE` mode: each hand counts as often as it inflicts the ailment.
+    fn by_chance(&self, stat: &str, chance: &str) -> Option<f64> {
+        let (weights, divisor) = self.chance_weights(chance);
         self.both(stat, |main, off| {
             (main * weights.0 + off * weights.1) / divisor
         })
@@ -105,6 +114,39 @@ impl Hands<'_> {
         let best = (stacks / self.last(max_stacks).unwrap_or(1.0)).min(1.0);
         self.both(stat, |main, off| {
             main.max(off) * best + main.min(off) * (1.0 - best)
+        })
+    }
+
+    /// The weights of the hands in the `CHANCE` mode, when both have the value.
+    fn chance_hands(&self, stat: &str, chance: &str, total: f64) -> Option<ChanceHands> {
+        let (Some(main), Some(off)) = self.pair(stat) else {
+            return None;
+        };
+        let (weights, divisor) = self.chance_weights(chance);
+        Some(ChanceHands {
+            values: (main, off),
+            weights: (weights.0 / divisor, weights.1 / divisor),
+            double_hits: self.double_hits,
+            total,
+        })
+    }
+
+    /// The values of the hands in the `CHANCE_AILMENT` mode, or whether the main hand has the
+    /// value.
+    fn best_hand(
+        &self,
+        stat: &str,
+        stacks: f64,
+        max_stacks: &str,
+        total: f64,
+    ) -> Result<BestHand, bool> {
+        let (main, off) = self.pair(stat);
+        let values = main.zip(off).ok_or(main.is_some())?;
+        let best = (stacks / self.last(max_stacks).unwrap_or(1.0)).min(1.0);
+        Ok(BestHand {
+            values,
+            best,
+            total,
         })
     }
 
@@ -140,6 +182,44 @@ fn set(out: &mut Poe1CalcOutput, stat: &str, value: Option<f64>) -> f64 {
         out.set(stat, value);
     }
     value.unwrap_or(0.0)
+}
+
+/// The breakdowns of the values that the ailments of both hands combine into.
+fn combine_breakdowns(
+    hands: &Hands<'_>,
+    (bleed_stacks, ignites_stack): (f64, bool),
+    out: &mut Poe1CalcOutput,
+) {
+    let total = |out: &Poe1CalcOutput, stat: &str| out.stats.get(stat).copied().unwrap_or(0.0);
+    let bleed = hands.best_hand(
+        "BleedDPS",
+        bleed_stacks,
+        "BleedStacksMax",
+        total(out, "BleedDPS"),
+    );
+    let ignite = hands.best_hand("IgniteDPS", 1.0, "IgniteStacksMax", total(out, "IgniteDPS"));
+    let mut chances = Vec::new();
+    for (stat, chance, shown) in [
+        ("PoisonDPS", "PoisonChance", true),
+        ("PoisonDamage", "PoisonChance", true),
+        ("IgniteDamage", "IgniteChance", ignites_stack),
+        ("ImpaleModifier", "ImpaleChance", true),
+    ] {
+        if let Some(both) = hands
+            .chance_hands(stat, chance, total(out, stat))
+            .filter(|_| shown)
+        {
+            chances.push((stat, both));
+        }
+    }
+    let Some(b) = out.breakdown() else {
+        return;
+    };
+    breakdown::chance_ailment(b, "BleedDPS", bleed);
+    breakdown::chance_ailment(b, "IgniteDPS", ignite);
+    for (stat, both) in chances {
+        breakdown::chance(b, stat, &both);
+    }
 }
 
 /// Combines the ailments of both hands into the outputs of the skill.
@@ -182,6 +262,10 @@ pub(in crate::calc::offence) fn combine(
     }
     let impale = hands.by_chance("ImpaleModifier", "ImpaleChance");
     set(out, "ImpaleModifier", impale);
+    if out.breakdown().is_some() {
+        let ailments = (bleed_stacks, ignites_stack);
+        combine_breakdowns(&hands, ailments, out);
+    }
     let impale_hit = if double_hits {
         main_ailments.impale_hit + off_ailments.impale_hit
     } else {

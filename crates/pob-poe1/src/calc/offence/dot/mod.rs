@@ -6,6 +6,7 @@ mod hands;
 mod ignite;
 mod poison;
 mod skill_dot;
+mod steps;
 
 pub(super) use self::bleed::calc_bleed;
 pub(super) use self::combined::{finalize_combined_dps, show_average};

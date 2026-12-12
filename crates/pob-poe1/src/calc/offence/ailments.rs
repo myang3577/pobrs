@@ -48,6 +48,8 @@ pub(super) struct AilmentSummary {
 }
 
 pub(super) struct HitState<'a> {
+    /// Hits per second of the skill.
+    pub(super) hits: f64,
     /// Hits per second, with the DPS multiplier.
     pub(super) speed: f64,
     pub(super) dps_multiplier: f64,
@@ -280,8 +282,10 @@ pub(super) fn run_hand(
             "Main Hand"
         }),
         crit_chance,
+        crits_only: env.config.text("ailmentMode") == Some("CRIT"),
     };
     let state = HitState {
+        hits,
         speed: hits * dps_multiplier,
         dps_multiplier,
         ailment_effect: effects.ruthless * timing::warcry::ailment_multiplier(db, out),
