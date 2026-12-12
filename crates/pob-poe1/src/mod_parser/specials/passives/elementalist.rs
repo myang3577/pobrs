@@ -6,7 +6,7 @@ use crate::mod_parser::modifier::{ModFields, base, flag, inc, max, minion, more,
 use crate::mod_parser::skill_type::{AEGIS, GOLEM};
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::tag::{
-    buff_unscalable, cond, global_unscalable, mult, not_cond, per_stat, skill_exact, skill_type,
+    buff_unscalable, cond, global_unscalable, mult, not_cond, per_stat, skill_type,
 };
 
 pub(super) static ELEMENTALIST: &[Special] = &[
@@ -288,11 +288,10 @@ pub(super) static ELEMENTALIST: &[Special] = &[
             flag("ChaosCanShock"),
         ]
     }),
+    // Upstream also gives `EnableSkill` with a `SkillName` tag that has a `skillId` and no
+    // `skillName`. That tag never matches, so Primal Aegis stays disabled too.
     ("other aegis skills are disabled", |_| {
-        vec![
-            flag("DisableSkill").tag(skill_type(AEGIS)),
-            flag("EnableSkill").tag(skill_exact("Primal Aegis")),
-        ]
+        vec![flag("DisableSkill").tag(skill_type(AEGIS))]
     }),
     (
         "primal aegis can take (%d+) elemental damage per allocated notable passive skill",

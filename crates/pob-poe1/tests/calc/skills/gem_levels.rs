@@ -15,7 +15,17 @@ fn main_skill_stat(
         nodes: &[2],
         ..Spec::default()
     };
-    Ok(crate::calc::fixtures::run_with_mods(data()?, &[], &spec, &nodes)?.stat(stat))
+    // A level that the skill does not have becomes one that it has (`calcLib.validateGemLevel`).
+    let mut bundle = data()?;
+    let skill = bundle
+        .skills
+        .iter_mut()
+        .find(|skill| skill.id == "TestStrike")
+        .ok_or("missing TestStrike")?;
+    let mut second = skill.levels[0].clone();
+    second.level = 2;
+    skill.levels.push(second);
+    Ok(crate::calc::fixtures::run_with_mods(bundle, &[], &spec, &nodes)?.stat(stat))
 }
 
 #[test]
