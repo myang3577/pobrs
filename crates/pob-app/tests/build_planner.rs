@@ -191,6 +191,23 @@ fn a_build_with_supports_runes_and_flasks() -> TestResult {
     check_active("FxGea2RhOoqd")
 }
 
+/// An advanced copy of a unique belt lists its modifiers in the stat order of upstream
+/// (`Item:ParseRaw`, `uniqueModStatOrder`).
+#[test]
+fn a_unique_item_has_the_modifier_order_of_upstream() -> TestResult {
+    check_selected("qc817HhnYp_D")?;
+    check_active("qc817HhnYp_D")
+}
+
+/// The plain Consecrate group in the slot of the staff that grants Consecrate is replaced by a
+/// group with only the skill, at the end (`CalcSetup.lua:2020-2029`).
+#[test]
+fn a_plain_group_in_the_slot_of_an_item_skill_is_replaced() -> TestResult {
+    check_selected("xaCkR1jc6SCN")?;
+    check_active("xaCkR1jc6SCN")?;
+    check_loadouts("xaCkR1jc6SCN")
+}
+
 /// Notes of the author replace the generated texts, and nodes keep their weapon set
 /// (`BuildExportPoE2.lua`, `buildPassives`, `gemAdditionalText`, and `buildItems`).
 #[test]

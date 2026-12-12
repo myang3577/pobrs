@@ -5,10 +5,14 @@
 implicits = "implicits"
 explicits = "explicits"
 criticals = "criticals"
+Ingition = "Ingition"
+Encumberance = "Encumberance"
 CPY = "CPY"
 
 [default.extend-identifiers]
 implicits = "implicits"
 explicits = "explicits"
 criticals = "criticals"
+Ingition = "Ingition"
+Encumberance = "Encumberance"
 CPY001 = "CPY001"
