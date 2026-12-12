@@ -1,6 +1,7 @@
 //! Calculations of the Calcs tab: the modes, the modifiers of its cells, and the breakdowns.
 
 mod defence_breakdowns;
+mod effect_lists;
 mod offence_breakdowns;
 
 use pob_core::mod_db::{ModQuery, ModType};
@@ -124,6 +125,19 @@ fn the_lists_name_the_buffs_combat_effects_and_curses() -> Result<(), String> {
     assert_eq!(lists(false)?, [None, None, None]);
     // `Calcs.lua:781-825`: the modifiers of each buff on the player and of each curse on the
     // enemy, with their values.
+    let [buffs, debuffs] = effect_rows(&data, &groups, &config)?;
+    assert_eq!(buffs, ["Life Inc 10 Skill:BuffA"]);
+    // The default enemy, a Pinnacle Boss, has 50% less curse effect (`ConfigOptions.lua:2021`).
+    assert_eq!(debuffs, ["DamageTaken Inc 5 Skill:HexA"]);
+    Ok(())
+}
+
+/// The rows of `SkillBuffs` and `SkillDebuffs` of the Calcs tab: each modifier with its value.
+fn effect_rows(
+    data: &serde_json::Value,
+    groups: &str,
+    config: &str,
+) -> Result<[Vec<String>; 2], String> {
     let request = CalcRequest {
         purpose: CalcPurpose::Calcs,
         lists: CalcLists {
@@ -132,19 +146,15 @@ fn the_lists_name_the_buffs_combat_effects_and_curses() -> Result<(), String> {
         },
         ..CalcRequest::default()
     };
-    let out = calculate_request(&data, &groups, &config, &request)?.output;
-    let mods = |name: &str| {
+    let out = calculate_request(data, groups, config, &request)?.output;
+    Ok(["SkillBuffs", "SkillDebuffs"].map(|name| {
         let breakdown = out.breakdowns.as_ref().and_then(|b| b.get(name));
         breakdown.map_or_default(|b| {
             let rows = b.mods.iter();
             rows.map(|m| format!("{} {:?} {} {}", m.mod_name, m.mod_type, m.value, m.source))
-                .collect::<Vec<_>>()
+                .collect()
         })
-    };
-    assert_eq!(mods("SkillBuffs"), ["Life Inc 10 Skill:BuffA"]);
-    // The default enemy, a Pinnacle Boss, has 50% less curse effect (`ConfigOptions.lua:2021`).
-    assert_eq!(mods("SkillDebuffs"), ["DamageTaken Inc 5 Skill:HexA"]);
-    Ok(())
+    }))
 }
 
 #[test]
