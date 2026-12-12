@@ -3,6 +3,7 @@
 
 use pob_core::mod_db::{ModStore, ModType};
 
+use super::super::breakdown::calcs::defence::recoup as breakdown;
 use super::super::output::CalcOutput;
 use super::super::setup::Env;
 use super::hitpool::life_hit_pool;
@@ -118,6 +119,12 @@ pub(super) fn record_life_loss(env: &Env, out: &mut CalcOutput, loss: LifeLoss, 
         + loss.below_half_lost_over_time * sum("LifeLossBelowHalfLost");
     out.set("LifeLossLostMax", taken_later / 4.0);
     out.set("LifeLossLostAvg", taken_later / (survival + 4.0));
+    if let Some(b) = out.breakdown() {
+        let amounts = (loss.lost_over_time, loss.below_half_lost_over_time);
+        let rates = (sum("LifeLossLost"), sum("LifeLossBelowHalfLost"));
+        let per_second = (taken_later / 4.0, taken_later / (survival + 4.0));
+        breakdown::life_loss(b, amounts, rates, survival, per_second);
+    }
 }
 
 /// Net life recovery over time from enemy hits (`CalcDefence.lua:3568`).
@@ -132,6 +139,15 @@ pub(super) fn record_net_life(out: &mut CalcOutput) {
             "netLifeRecoupAndLossLostOverTimeAvg",
             avg - number(out, "LifeLossLostAvg"),
         );
+        let max = (
+            number(out, "LifeRecoupRecoveryMax"),
+            number(out, "LifeLossLostMax"),
+        );
+        let avg = (avg, number(out, "LifeLossLostAvg"));
+        let both = avg.0 > 0.0 && number(out, "preventedLifeLossTotal") > 0.0;
+        if let Some(b) = out.breakdown().filter(|_| both) {
+            breakdown::net_life(b, max, avg);
+        }
     }
 }
 
