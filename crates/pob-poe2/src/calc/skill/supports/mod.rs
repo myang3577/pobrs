@@ -387,7 +387,9 @@ pub(super) fn add_corruption_mods(gem: &GemSpec, setup: &mut SkillSetup) {
 
 /// Returns a copy of `doc` where every gem has `bonus` more quality, for the
 /// `+#% to Quality of all Skills` modifiers (`GemProperty` with `keyword="all"`,
-/// `ModCache.lua:252`). Quality does not go below zero. `None` when the bonus is zero.
+/// `ModCache.lua:252`). Quality does not go below zero. `None` when the bonus is zero. A skill
+/// without a gem, such as Thorns, keeps its quality: upstream applies the modifiers only to an
+/// instance with gem data (`CalcSetup.lua:2359-2361`).
 ///
 /// `ModCache` has `keyword="all"` only for +2, +4, +5, +7, +8 and +10. Other values parse with
 /// `keyword="grants_active_skill"` (`ModParser.lua:3535`), which matches the same gems, so one
@@ -395,6 +397,7 @@ pub(super) fn add_corruption_mods(gem: &GemSpec, setup: &mut SkillSetup) {
 /// tree-granted gems too; neither has a visible effect on `PoE` 2 supports.
 pub(in crate::calc) fn with_global_quality(
     doc: &BuildDocument,
+    data: &GameDataBundle,
     bonus: f64,
 ) -> Option<BuildDocument> {
     // Quality is a whole number of percent.
@@ -408,7 +411,8 @@ pub(in crate::calc) fn with_global_quality(
     }
     let mut boosted = doc.clone();
     for set in &mut boosted.skill_sets {
-        for gem in set.groups.iter_mut().flat_map(|group| &mut group.gems) {
+        let gems = set.groups.iter_mut().flat_map(|group| &mut group.gems);
+        for gem in gems.filter(|gem| gem_def(data, gem).is_some()) {
             let quality = (i64::from(gem.quality.unwrap_or(0)) + bonus).max(0);
             gem.quality = Some(u32::try_from(quality).unwrap_or(u32::MAX));
         }

@@ -155,7 +155,7 @@ fn with_changed_gems<'a>(
     if let Some(changed) = skill::with_tree_groups(&result, env, game.tree, game.data) {
         result = Cow::Owned(changed);
     }
-    if let Some(changed) = skill::with_global_quality(&result, quality) {
+    if let Some(changed) = skill::with_global_quality(&result, game.data, quality) {
         result = Cow::Owned(changed);
     }
     if let Some(changed) = skill::without_granted_corruption(&result) {
@@ -439,24 +439,52 @@ mod tests {
     fn quality_of_all_skills_changes_every_gem_quality() -> Result<(), String> {
         let xml = "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\" mainSocketGroup=\"1\"/>\
             <Skills><Skill enabled=\"true\"><Gem nameSpec=\"Shot\" skillId=\"Shot\" quality=\"10\" enabled=\"true\"/>\
-            <Gem nameSpec=\"Support\" skillId=\"Support\" quality=\"10\" enabled=\"true\"/></Skill></Skills></PathOfBuilding2>";
+            <Gem nameSpec=\"Support\" skillId=\"Support\" quality=\"10\" enabled=\"true\"/>\
+            <Gem nameSpec=\"Thorns\" skillId=\"ThornsPlayer\" quality=\"0\" enabled=\"true\"/></Skill></Skills></PathOfBuilding2>";
         let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
+        // Thorns has no gem, so it keeps its quality (`CalcSetup.lua:2359-2361`).
+        let skill = |id: &str, is_support: bool| {
+            serde_json::json!({
+                "quality_stats": [], "alt_quality_stats": [], "id": id, "name": id,
+                "is_support": is_support, "cast_time": null, "base_effectiveness": null,
+                "incremental_effectiveness": null, "damage_effectiveness": null,
+                "skill_types": [], "require_skill_types": [], "add_skill_types": [],
+                "exclude_skill_types": [], "levels": [],
+                "stat_sets": [{ "levels": [], "stat_map": {}, "constant_stats": [],
+                    "stat_keys": [], "base_flags": [], "label": null }]
+            })
+        };
+        let gem = |id: &str, is_support: bool| {
+            serde_json::json!({
+                "id": format!("G/{id}"), "name": id, "granted_effect_id": id,
+                "is_support": is_support, "additional_granted_effect_ids": [],
+                "secondary_granted_effect_id": null, "tags": [], "natural_max_level": 20,
+                "req_str": 0, "req_dex": 0, "req_int": 0
+            })
+        };
+        let data = game_data(
+            &serde_json::json!({ "game": "poe2", "upstream_commit": "t",
+                "gems": [gem("Shot", false), gem("Support", true)],
+                "skills": [skill("Shot", false), skill("Support", true), skill("ThornsPlayer", false)]
+            })
+            .to_string(),
+        )?;
         let parse = |line: &str| crate::mod_parser::parse_mod(line).mods;
         assert_eq!(parse("+2% to Quality of all Skills").len(), 1);
         assert_eq!(
             parse("-2% to Quality of all Skills")[0].value,
             ModValue::Number(-2.0)
         );
-        assert!(super::skill::with_global_quality(&doc, 0.0).is_none());
-        let boosted = super::skill::with_global_quality(&doc, 6.0)
+        assert!(super::skill::with_global_quality(&doc, &data, 0.0).is_none());
+        let boosted = super::skill::with_global_quality(&doc, &data, 6.0)
             .ok_or_else(|| "expected a boosted document".to_owned())?;
         let qualities: Vec<_> = boosted.skill_sets[0].groups[0]
             .gems
             .iter()
             .map(|gem| gem.quality)
             .collect();
-        assert_eq!(qualities, [Some(16), Some(16)]);
-        let lowered = super::skill::with_global_quality(&doc, -12.0)
+        assert_eq!(qualities, [Some(16), Some(16), Some(0)]);
+        let lowered = super::skill::with_global_quality(&doc, &data, -12.0)
             .ok_or_else(|| "expected a lowered document".to_owned())?;
         assert_eq!(lowered.skill_sets[0].groups[0].gems[0].quality, Some(0));
         Ok(())
