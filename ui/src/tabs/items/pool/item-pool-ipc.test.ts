@@ -110,7 +110,7 @@ describe("item diff preview and pool CRUD IPC validators and mock backend", () =
   it("previews equip diffs without mutating state or undo history in the mock backend", async () => {
     const client = createMockClient();
     await client.loadGameData("poe1", "/data");
-    await client.importBuild("<PathOfBuilding><Build level='90'/></PathOfBuilding>");
+    await client.importBuild("<PathOfBuilding><Build level='90'/></PathOfBuilding>", "new");
     const before = await client.getBuildView();
 
     const preview = await client.previewEquipItem(
@@ -130,7 +130,7 @@ describe("item diff preview and pool CRUD IPC validators and mock backend", () =
   it("preserves inactive flask state in mock previewUpdateItemText", async () => {
     const client = createMockClient();
     await client.loadGameData("poe1", "/data");
-    await client.importBuild("<PathOfBuilding><Build level='90'/></PathOfBuilding>");
+    await client.importBuild("<PathOfBuilding><Build level='90'/></PathOfBuilding>", "new");
     await client.equipCustomItem("Flask 1", "Rarity: MAGIC\nGranite Flask\n+1500 to Armour");
     await client.toggleFlask("Flask 1");
 
@@ -145,7 +145,7 @@ describe("item diff preview and pool CRUD IPC validators and mock backend", () =
   it("keeps mock used_in_specs synced across Timeless Jewel edits and tree resets", async () => {
     const client = createMockClient();
     await client.loadGameData("poe1", "/data");
-    await client.importBuild("<PathOfBuilding><Build level='90'/></PathOfBuilding>");
+    await client.importBuild("<PathOfBuilding><Build level='90'/></PathOfBuilding>", "new");
     await client.allocatePassiveNodes([8], 0);
     await client.setTreeJewel(8, 10);
     await client.createSet("tree_spec", "Spec 2", true);

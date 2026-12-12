@@ -80,6 +80,17 @@ impl DesktopState {
     ) -> Result<(BuildDocument, Arc<GameBundle>), String> {
         let xml = self.builds.load(name).map_err(|err| err.to_string())?;
         let doc = import_build_input(&xml).map_err(|err| err.to_string())?;
+        let bundle = self.compare_bundle(&doc, name)?;
+        Ok((doc, bundle))
+    }
+
+    /// The loaded game data of a build to compare with the active build. `name` names the build in
+    /// the error of a build of another game.
+    pub(crate) fn compare_bundle(
+        &self,
+        doc: &BuildDocument,
+        name: &str,
+    ) -> Result<Arc<GameBundle>, String> {
         let state = self.lock()?;
         let active_game = state
             .active_build()
@@ -90,33 +101,16 @@ impl DesktopState {
                 game_label(doc.game)
             ));
         }
-        let bundle = state
+        state
             .bundle_shared(doc.game)
-            .ok_or_else(|| format!("load {} game data to compare", game_label(doc.game)))?;
-        Ok((doc, bundle))
+            .ok_or_else(|| format!("load {} game data to compare", game_label(doc.game)))
     }
 
     /// Evaluates a saved build without modifying the active build, history, or dirty state.
     /// The calculation runs outside the state lock.
     pub(crate) fn evaluate_saved_build(&self, name: &str) -> Result<BuildView, String> {
         let (doc, bundle) = self.saved_build_with_bundle(name)?;
-        let output = evaluate_shown_build(&doc, &bundle).map_err(|err| err.to_string())?;
-        let spec_version = active_spec(&doc).and_then(|spec| spec.tree_version.as_deref());
-        let tree = bundle
-            .tree_for_version(spec_version)
-            .map_err(|err| err.to_string())?;
-        let counts = allocation_counts(&doc, Some(tree), Some(&bundle.constants), Some(&output));
-        // A separate cache keeps the item metadata of the active build for its next view.
-        build_view::build_view(
-            &doc,
-            Some(tree),
-            Some(&bundle),
-            Some(output),
-            counts,
-            SessionView::default(),
-            &mut build_view::ItemViewCache::default(),
-        )
-        .map_err(|err| err.to_string())
+        evaluated_view(&doc, &bundle)
     }
 
     /// Compares the active build, as the base, with a saved build, as the target. It does not
@@ -220,6 +214,30 @@ impl DesktopState {
         drop(state);
         self.list_saved_builds()
     }
+}
+
+/// Calculates a build that is not the active build and builds its UI view.
+pub(crate) fn evaluated_view(
+    doc: &BuildDocument,
+    bundle: &Arc<GameBundle>,
+) -> Result<BuildView, String> {
+    let output = evaluate_shown_build(doc, bundle).map_err(|err| err.to_string())?;
+    let spec_version = active_spec(doc).and_then(|spec| spec.tree_version.as_deref());
+    let tree = bundle
+        .tree_for_version(spec_version)
+        .map_err(|err| err.to_string())?;
+    let counts = allocation_counts(doc, Some(tree), Some(&bundle.constants), Some(&output));
+    // A separate cache keeps the item metadata of the active build for its next view.
+    build_view::build_view(
+        doc,
+        Some(tree),
+        Some(bundle),
+        Some(output),
+        counts,
+        SessionView::default(),
+        &mut build_view::ItemViewCache::default(),
+    )
+    .map_err(|err| err.to_string())
 }
 
 #[tauri::command]

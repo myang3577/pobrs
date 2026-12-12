@@ -219,3 +219,40 @@ fn the_group_of_a_removed_item_goes_and_the_main_number_stays() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn the_items_of_both_weapon_sets_grant_their_groups() -> TestResult {
+    // Upstream collects the skills of all slots before it skips the other weapon set
+    // (`CalcSetup.lua:840-856`). With a sword in `Weapon 1` and a wand in `Weapon 1 Swap`, it
+    // gives a group for each in both weapon sets, with the slot names of the item set.
+    let gear = [
+        Gear {
+            slot: "Weapon 1",
+            text: item("Rusted Sword", &["Grants Level 3 Determination"]),
+        },
+        Gear {
+            slot: "Weapon 1 Swap",
+            text: item("Test Wand", &["Grants Level 2 Determination"]),
+        },
+    ];
+    for second_weapon_set in [false, true] {
+        let spec = Spec {
+            gear: &gear,
+            groups: PLAIN_GROUP,
+            second_weapon_set,
+            ..Spec::default()
+        };
+        let (_, synced) = synced(&spec, 1)?;
+        let synced = synced.ok_or("no group added")?;
+        let groups: Vec<_> = synced.skill_sets[0].groups[1..]
+            .iter()
+            .map(|group| (group.slot.as_deref(), group.gems[0].level))
+            .collect();
+        let expected = [
+            (Some("Weapon 1"), Some(3)),
+            (Some("Weapon 1 Swap"), Some(2)),
+        ];
+        assert_eq!(groups, expected, "second weapon set: {second_weapon_set}");
+    }
+    Ok(())
+}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { SpecStep } from "../tree-keys";
+import type { SpecStep } from "../keys/tree-keys";
 import type { TreeSpecHandlers } from "../../overlay/tools/TreeSpecBar";
 import type { TreeSpecRow } from "../../../backend/types/tree/specs";
 

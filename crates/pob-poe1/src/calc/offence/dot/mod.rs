@@ -79,7 +79,8 @@ pub(super) fn impale_hit(
     out: &mut Poe1CalcOutput,
 ) -> f64 {
     let stored_hit_avg = out.stat("impaleStoredHitAvg");
-    if stored_hit_avg <= 0.0 || (on_hit + on_crit) <= 0.0 {
+    // Upstream needs only a skill that can deal physical damage (`CalcOffence.lua:5647`).
+    if db.flag(&["DealNoPhysical", "DealNoDamage"], cfg) || (on_hit + on_crit) <= 0.0 {
         return 0.0;
     }
     let cc = out.stat("CritChance") / 100.0;

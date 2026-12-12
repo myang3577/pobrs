@@ -117,26 +117,30 @@ fn to_item_info(slot_item: &SlotItem, parsed: &ParsedItem) -> ItemInfo {
     }
 }
 
-pub(super) fn mirror_kalandras_touch(entries: &mut [(SlotItem, ParsedItem, Vec<Mod>)]) {
+pub(super) fn mirror_kalandras_touch(
+    entries: &mut [(SlotItem, ParsedItem, Vec<Mod>)],
+    data: &GameDataBundle,
+) {
     for idx in 0..entries.len() {
         if !entries[idx].1.name.contains("Kalandra's Touch") {
             continue;
         }
-        let target = match entries[idx].0.slot.as_str() {
+        let slot = entries[idx].0.slot.clone();
+        let target = match slot.as_str() {
             "Ring 1" => "Ring 2",
             "Ring 2" => "Ring 1",
             _ => continue,
         };
-        let source = format!("Item:Kalandra:{}", entries[idx].0.slot);
+        let source = format!("Item:Kalandra:{slot}");
+        // Upstream copies the modifiers of the other ring for the slot of Kalandra's Touch
+        // (`slotModList[slot.slotNum]`, `CalcSetup.lua:1225`).
         let mirrored: Vec<Mod> = entries
             .iter()
-            .position(|(s, p, _)| s.slot == target && !p.name.contains("Kalandra's Touch"))
-            .map_or_default(|other| {
-                entries[other]
-                    .2
-                    .iter()
+            .find(|(s, p, _)| s.slot == target && !p.name.contains("Kalandra's Touch"))
+            .map_or_default(|(_, other, _)| {
+                let (_, _, mods) = gear::process_parsed(&slot, 0, other.clone(), data);
+                mods.into_iter()
                     .filter(|m| !is_for_sockets(m))
-                    .cloned()
                     .map(|m| m.with_source(&source))
                     .collect()
             });

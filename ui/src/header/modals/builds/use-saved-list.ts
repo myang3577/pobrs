@@ -13,6 +13,8 @@ interface SavedList {
   readonly attempt: (action: () => Promise<void>) => Promise<boolean>;
   /** Like `attempt`, for an action that resolves to the new list. */
   readonly change: (action: () => Promise<SavedBuildList>) => Promise<boolean>;
+  /** Shows the error of an action that the list refuses before it runs. */
+  readonly showError: (message: string) => void;
 }
 
 /** Runs one action at a time. A second action does nothing while the first one runs. */
@@ -103,7 +105,7 @@ function useSavedList(list: SavedBuilds["list"]): SavedList {
     },
     setError,
   );
-  return { attempt, busy, change, error, list: current ?? EMPTY_LIST };
+  return { attempt, busy, change, error, list: current ?? EMPTY_LIST, showError: setError };
 }
 
 export { useSavedList };

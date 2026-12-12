@@ -32,8 +32,12 @@ interface ImportTabProps {
   readonly files: ImportFiles;
   readonly links: BuildInputFormProps["links"];
   readonly onExport: () => Promise<boolean>;
-  readonly onImport: (input: string) => void;
+  readonly onImport: BuildInputFormProps["onImport"];
+  readonly onCompare: BuildInputFormProps["onCompare"];
   readonly onLoadData: (game: Game, dir: string) => Promise<void>;
+  /** Whether the import box takes the focus. */
+  readonly focusImport: boolean;
+  readonly onImportFocused: () => void;
 }
 
 interface ImportFileActions {
@@ -108,7 +112,10 @@ function ImportTab({
   links,
   onExport,
   onImport,
+  onCompare,
   onLoadData,
+  focusImport,
+  onImportFocused,
 }: ImportTabProps): JSX.Element {
   const {
     clearPickError,
@@ -140,10 +147,14 @@ function ImportTab({
       <h2>Import build</h2>
       <BuildInputForm
         links={links}
+        hasSavedFile={typeof build?.active_build_name === "string"}
         onClearError={clearPickError}
         onError={setPickError}
         onImport={onImport}
+        onCompare={onCompare}
         onOpenXmlFile={handleOpenXmlFile}
+        focus={focusImport}
+        onFocused={onImportFocused}
       />
       <ExportSection
         hasBuild={build !== undefined}
@@ -179,3 +190,4 @@ function ImportTab({
 }
 
 export { ImportTab };
+export type { ImportTabProps };

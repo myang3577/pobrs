@@ -278,7 +278,8 @@ fn complete_minion(minion: &mut Value, is_poe2: bool) {
 pub fn complete_skill(mut skill: Value) -> Value {
     let levels = skill.get_mut("levels").and_then(Value::as_array_mut);
     for level in levels.into_iter().flatten() {
-        let defaults = json!({"vaal_stored_uses": null, "soul_prevention_duration": null});
+        let defaults = json!({"vaal_stored_uses": null, "soul_prevention_duration": null,
+            "pvp_damage_multiplier": null});
         add_defaults(level, defaults);
     }
     let defaults = json!({"add_flags": [], "weapon_types": [], "minion_skill_types": [],

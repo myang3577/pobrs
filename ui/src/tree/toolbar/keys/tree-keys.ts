@@ -5,12 +5,12 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { activeMasteryStatsOf, formatPassiveNodeText } from "./node-copy";
-import { isModalOpen, isTextEditing } from "../../state/use-history-shortcuts";
+import { isModalOpen, isTextEditing } from "../../../state/use-history-shortcuts";
 import { useCallback, useEffect, useEffectEvent } from "react";
 import type { KeyboardEvent } from "react";
-import type { TimelessNodeAnnotation } from "../../backend/tree-annotations";
-import type { TreeNodeView } from "../../backend/types";
-import { writeClipboardText } from "../../shared/clipboard";
+import type { TimelessNodeAnnotation } from "../../../backend/tree-annotations";
+import type { TreeNodeView } from "../../../backend/types";
+import { writeClipboardText } from "../../../shared/clipboard";
 
 /** Canvas pixels that one arrow key press moves the tree. */
 const PAN_STEP = 80;

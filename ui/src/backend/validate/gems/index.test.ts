@@ -76,7 +76,7 @@ type Invoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
 async function mockView(): Promise<BuildView> {
   const mock = createMockClient();
   await mock.loadGameData("poe1", "/data");
-  await mock.importBuild(POE1_XML);
+  await mock.importBuild(POE1_XML, "new");
   const view = await mock.getBuildView();
   if (view === undefined) {
     throw new Error("no build");

@@ -234,7 +234,7 @@ describe("passive tree mastery effect selector", () => {
   it("evaluates previewMasteryEffect in the mock backend without mutating build state", async () => {
     const client = createMockClient();
     await client.loadGameData("poe1", "/mock/poe1");
-    await client.importBuild(POE1_XML);
+    await client.importBuild(POE1_XML, "new");
     await client.togglePassiveNode(9, 0);
     const before = await currentBuild(client);
     expect(before.mastery_effects["9"]).toBeUndefined();

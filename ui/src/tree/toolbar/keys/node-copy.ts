@@ -1,5 +1,5 @@
-import type { TimelessNodeAnnotation } from "../../backend/tree-annotations";
-import type { TreeNodeView } from "../../backend/types";
+import type { TimelessNodeAnnotation } from "../../../backend/tree-annotations";
+import type { TreeNodeView } from "../../../backend/types";
 
 /** Options for formatting a hovered passive node into clipboard text. */
 interface NodeCopyContext {

@@ -9,7 +9,22 @@ interface BuildLink {
   readonly site: string;
   /** Address that the app downloads. */
   readonly url: string;
+  /** The link of the build page, which a save writes as `importLink`. */
+  readonly link: string;
 }
+
+/** Where an import goes: the active build, which keeps its saved file, or a new build. */
+type ImportTarget = "active" | "new";
+
+/**
+ * Imports a share code or XML to `target`. `importLink` is the build site link that it came from,
+ * absent for a code or XML that the user pasted.
+ */
+type ImportBuild = (
+  input: string,
+  target: ImportTarget,
+  importLink?: string,
+) => Promise<BuildImportSummary>;
 
 /** The kind of an entry in the saved build list. */
 type SavedKind = "build" | "folder";
@@ -66,6 +81,8 @@ interface BuildFileCommands extends SharedItemCommands {
   findBuildLink: (input: string) => Promise<BuildLink | undefined>;
   /** Downloads the build code of a build site link. Changes nothing. */
   downloadBuildLink: (input: string) => Promise<string>;
+  /** Takes the `pob:` and `pob2:` links that opened the app since the last call. */
+  takeOpenedLinks: () => Promise<readonly string[]>;
   listSavedBuilds: () => Promise<SavedBuildList>;
   /** Saves the active build at the path. Returns the list, like all commands that change it. */
   saveBuild: (name: string) => Promise<SavedBuildList>;
@@ -79,6 +96,8 @@ interface BuildFileCommands extends SharedItemCommands {
   loadSavedBuild: (name: string) => Promise<BuildView>;
   /** Evaluates a saved build for comparison without modifying the active build or history. */
   evaluateSavedBuild: (name: string) => Promise<BuildView>;
+  /** Evaluates an imported share code or XML for comparison. Changes nothing. */
+  evaluateBuildInput: (input: string) => Promise<BuildView>;
   /** Structural diff from the active build to a saved build. Changes nothing. */
   compareSavedBuild: (name: string) => Promise<BuildDiff>;
   /** Opens a native OS picker dialog. Returns `undefined` when the user cancels. */
@@ -92,6 +111,8 @@ interface BuildFileCommands extends SharedItemCommands {
 export type {
   BuildFileCommands,
   BuildLink,
+  ImportBuild,
+  ImportTarget,
   SavedBuildEntry,
   SavedBuildList,
   SavedKind,

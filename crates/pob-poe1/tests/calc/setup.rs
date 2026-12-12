@@ -247,6 +247,36 @@ fn a_keystone_from_several_sources_applies_once() -> TestResult {
     Ok(())
 }
 
+const LONE_MESSENGER: Node = Node(
+    3,
+    "Lone Messenger",
+    "keystone",
+    &["Your Aura Skills are Disabled"],
+);
+
+#[test]
+fn a_keystone_of_a_custom_modifier_does_not_disable_skills() -> TestResult {
+    // Upstream merges the keystones of items and custom modifiers after it builds the skills
+    // (`CalcPerform.lua:1315`). With Herald of Ash and Lone Messenger as a custom modifier, the
+    // aura of the base build still reserves mana: 592 upstream.
+    let aura = "<Skill enabled=\"true\" slot=\"\"><Gem nameSpec=\"Determination\" \
+        skillId=\"Determination\" level=\"1\" quality=\"0\" enabled=\"true\" count=\"1\"/></Skill>";
+    let line = r#"<Input name="customMods" string="Lone Messenger"/>"#;
+    let armour = |nodes: &[u32], config: &[&str]| {
+        let spec = Spec {
+            nodes,
+            groups: aura,
+            config,
+            ..Spec::default()
+        };
+        run(&spec, &[START_NODE, LONE_MESSENGER]).map(|out| out.stat("Armour"))
+    };
+    assert_eq!(armour(&[], &[])?, 100.0);
+    assert_eq!(armour(&[3], &[])?, 0.0);
+    assert_eq!(armour(&[], &[line])?, 100.0);
+    Ok(())
+}
+
 #[test]
 fn lines_for_a_boss_in_your_presence_need_the_boss() -> TestResult {
     let presence = r#"<Input name="customMods" string="While a Pinnacle Atlas Boss is in your Presence, +20% to Fire Resistance"/>"#;

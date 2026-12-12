@@ -209,7 +209,7 @@ describe("workbench", () => {
 
   it("sorts null calc values deterministically", async () => {
     const client = createMockClient();
-    await client.importBuild(POE1_XML);
+    await client.importBuild(POE1_XML, "new");
     const build = await currentBuild(client);
     const withNulls = { ...build, stats: { Alpha: null, Beta: 10, Gamma: null } };
     const asc = visibleCalcRows(calcRows(withNulls), "", { descending: false, key: "value" });

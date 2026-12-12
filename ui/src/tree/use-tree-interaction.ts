@@ -18,6 +18,7 @@ import type { ReactNode, RefObject } from "react";
 import {
   useAllocMode,
   useNodePath,
+  usePowerReportToast,
   useSocketPopover,
   useTraceRef,
   useTracedHover,
@@ -180,6 +181,8 @@ function useTreeInteraction(
     previewNodeAlone: props.previewNodeAlone,
     tree,
   });
+  // Upstream PoE 2 shows no toast for the power report.
+  usePowerReportToast(game === "poe1" && previewAndPower.power.loading);
   return {
     ...previewAndPower,
     allocMode,

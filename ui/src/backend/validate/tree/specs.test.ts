@@ -48,7 +48,7 @@ describe("tree spec commands of the mock backend", () => {
   it("lists rows and shows the switch of another spec", async () => {
     const mock = createMockClient();
     await mock.loadGameData("poe1", "/data");
-    await mock.importBuild("<PathOfBuilding/>");
+    await mock.importBuild("<PathOfBuilding/>", "new");
     const rows = await mock.listTreeSpecRows();
     expect(rows.map((row) => [row.id, row.points_used])).toStrictEqual([
       [1, 3],
@@ -64,7 +64,7 @@ describe("tree spec commands of the mock backend", () => {
   it("previews one node without its path or dependent nodes", async () => {
     const mock = createMockClient();
     await mock.loadGameData("poe1", "/data");
-    await mock.importBuild("<PathOfBuilding/>");
+    await mock.importBuild("<PathOfBuilding/>", "new");
     const removed = await mock.previewNodeAlone(2, 0);
     expect(removed.allocated).toBe(false);
     expect(removed.removed_nodes).toStrictEqual([]);

@@ -16,11 +16,11 @@ import type {
   RankGemsInput,
 } from "../types";
 import { attachSetSnapshots, copySetSnapshots, getSetSnapshots, parseSetSnapshots } from "./sets";
+import { createBuildFileMockCommands, evaluateToCompare } from "../build-files/mock-commands";
 import { mockBaseItems, mockRares, mockUniques } from "./base-items";
 import { mockGemRanking, mockGems } from "./gems";
 import type { BuildFileMockContext } from "../build-files/mock-commands";
 import type { SetSnapshots } from "./sets";
-import { createBuildFileMockCommands } from "../build-files/mock-commands";
 import { mockRunes } from "./item-controls";
 import { parseBuildView } from "../validate/build-view";
 import { recalculate } from "../mock-stats";
@@ -210,6 +210,8 @@ const NO_ASSET_MANIFEST: GameAssetManifest | undefined = undefined;
 function createNativeMockCommands(context: NativeMockContext): NativeMockCommands {
   return {
     ...createBuildFileMockCommands(context),
+    evaluateBuildInput: async (input: string) =>
+      evaluateToCompare(context, "The imported comparison", importMockBuild(input, context.loaded)),
     getGameAssetManifest: async () => NO_ASSET_MANIFEST,
     listBaseItems: async (game: Game) => listLoaded(context, game, mockBaseItems),
     listConfigOptions: async (game: Game) => listLoaded(context, game, mockConfigOptions),

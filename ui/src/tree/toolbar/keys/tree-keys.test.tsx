@@ -10,10 +10,10 @@
 import { PAN_STEP, handleDocumentTreeKey, handleTreeKey } from "./tree-keys";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
-import { nodePoint, openTab, renderLoadedPoe1 } from "../../testing/test-support";
+import { nodePoint, openTab, renderLoadedPoe1 } from "../../../testing/test-support";
 import type { KeyboardEvent } from "react";
 import type { TreeKeyActions } from "./tree-keys";
-import type { TreeNodeView } from "../../backend/types";
+import type { TreeNodeView } from "../../../backend/types";
 import { formatPassiveNodeText } from "./node-copy";
 
 afterEach(() => {

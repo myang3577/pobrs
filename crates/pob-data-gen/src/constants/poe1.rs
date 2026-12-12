@@ -98,6 +98,18 @@ pub struct Poe1MiscConstants {
     pub mine_detonation_radius_base: f64,
     /// Base radius of the aura of a mine.
     pub mine_aura_radius_base: f64,
+    /// Exponent of the damage scaling in player versus player combat for elemental damage.
+    #[serde(rename = "PvpElemental1")]
+    pub pvp_elemental_exponent: f64,
+    /// Divisor of the damage scaling in player versus player combat for elemental damage.
+    #[serde(rename = "PvpElemental2")]
+    pub pvp_elemental_divisor: f64,
+    /// Exponent of the damage scaling in player versus player combat for other damage.
+    #[serde(rename = "PvpNonElemental1")]
+    pub pvp_non_elemental_exponent: f64,
+    /// Divisor of the damage scaling in player versus player combat for other damage.
+    #[serde(rename = "PvpNonElemental2")]
+    pub pvp_non_elemental_divisor: f64,
 }
 
 /// Entries of upstream `data.gameConstants`.

@@ -3,7 +3,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, renderHook } from "@testing-library/react";
-import type { TreeNodeView } from "../../backend/types";
+import type { TreeNodeView } from "../../../backend/types";
 import { useTreeShortcuts } from "./tree-keys";
 
 afterEach(() => {

@@ -11,7 +11,7 @@ use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
 use super::effect_names::{effect_named, support_effects};
 use super::items::ItemEntry;
-use crate::calc::buffs::gems::{effective_slot, slot_in_active_set, use_second_weapon_set};
+use crate::calc::gear::set_slot;
 
 /// Source of the group of monster explosions.
 const EXPLODE_SOURCE: &str = "Explode";
@@ -32,7 +32,7 @@ pub(in crate::calc) struct GrantedSkill {
     name: String,
     level: u32,
     source: String,
-    /// Slot of the item, for example `Body Armour`.
+    /// Slot of the item in the item set, for example `Weapon 1 Swap` (`slotName`).
     slot: Option<String>,
     /// Whether no support applies to the skill.
     pub(in crate::calc) no_supports: bool,
@@ -66,21 +66,13 @@ impl GrantedSkill {
             || (source.starts_with(TREE_SOURCE) && self.source.starts_with(TREE_SOURCE));
         let first = group.gems.first();
         same_source
-            && group.slot.as_deref().map(effective_slot) == self.slot
+            && group.slot == self.slot
             && first.and_then(|gem| gem.skill_id.as_deref()) == Some(self.skill_id.as_str())
     }
 
-    fn group(&self, use_second_weapon_set: bool) -> SkillGroup {
-        let in_second_set = use_second_weapon_set
-            && self
-                .slot
-                .as_deref()
-                .is_some_and(|slot| slot.starts_with("Weapon "));
+    fn group(&self) -> SkillGroup {
         SkillGroup {
-            slot: self
-                .slot
-                .as_ref()
-                .map(|slot| format!("{slot}{}", if in_second_set { " Swap" } else { "" })),
+            slot: self.slot.clone(),
             enabled: true,
             label: Some(String::new()),
             source: Some(self.source.clone()),
@@ -172,12 +164,14 @@ fn skills_of(
 }
 
 /// Finds the skills that the passives in `db`, the custom modifiers, and the items grant. Items
-/// that another item disables (`unworn`) grant their skills too, because upstream collects the
-/// skills before it removes these items (`CalcSetup.lua:838, 997`).
+/// that another item disables (`unworn`) and the items of the weapon set that is not in use
+/// (`other_set`) grant their skills too, because upstream collects the skills before it removes
+/// these items (`CalcSetup.lua:838, 854, 997`).
 pub(super) fn collect(
     db: &ModDB<'_>,
     data: &GameDataBundle,
-    (worn, unworn): (&[ItemEntry], &[ItemEntry]),
+    (worn, unworn, other_set): (&[ItemEntry], &[ItemEntry], &[ItemEntry]),
+    use_second_weapon_set: bool,
 ) -> Vec<GrantedSkill> {
     let mut granted = Vec::new();
     let entries = db.tabulate(Some(ModType::List), &["ExtraSkill"], &EvalConfig::default());
@@ -191,14 +185,18 @@ pub(super) fn collect(
     }
     let order: Vec<String> = explode_sources::ordered_slots().collect();
     let rank = |slot: &str| order.iter().position(|name| name == slot);
-    let mut items: Vec<_> = worn.iter().chain(unworn).collect();
-    items.sort_by_key(|(item, _, _)| rank(&item.slot).unwrap_or(order.len()));
-    for (item, _, mods) in items {
+    let in_use = worn.iter().chain(unworn);
+    let in_use = in_use.map(|entry| (set_slot(&entry.0.slot, use_second_weapon_set), entry));
+    let other = other_set.iter();
+    let other = other.map(|entry| (set_slot(&entry.0.slot, !use_second_weapon_set), entry));
+    let mut items: Vec<_> = in_use.chain(other).collect();
+    items.sort_by_key(|(slot, _)| rank(slot).unwrap_or(order.len()));
+    for (slot, (_, _, mods)) in items {
         for m in mods {
             let source = m.source.as_deref().unwrap_or_default();
             let skills = skills_of(data, db, (&m.name, &m.value), source);
             granted.extend(skills.into_iter().map(|skill| GrantedSkill {
-                slot: Some(item.slot.clone()),
+                slot: Some(slot.clone()),
                 ..skill
             }));
         }
@@ -266,14 +264,12 @@ fn explosion_group(saved: Option<&SkillGroup>, sources: &[String]) -> SkillGroup
 
 /// The build with exactly one socket group for each granted skill. `None` when `doc` is this
 /// build. A group whose skill is not granted any more is removed, and the number of the main group
-/// stays in the list (`CalcSetup.lua:1607-1651`). Upstream reads the skills of all weapon slots;
-/// `granted` has those of the active weapon set, so the groups of the other set stay.
+/// stays in the list (`CalcSetup.lua:1607-1651`).
 fn with_groups(
     doc: &BuildDocument,
     granted: &[GrantedSkill],
     explode_sources: &[String],
 ) -> Option<BuildDocument> {
-    let use_second = use_second_weapon_set(doc);
     let active = doc
         .skill_sets
         .iter()
@@ -287,7 +283,7 @@ fn with_groups(
     let mut added = Vec::new();
     for skill in granted {
         let Some(index) = find_group(&groups, &taken, skill) else {
-            let group = skill.group(use_second);
+            let group = skill.group();
             if !added.contains(&group) {
                 added.push(group);
             }
@@ -313,7 +309,7 @@ fn with_groups(
     let mut taken = taken.into_iter();
     groups.retain(|group| {
         let taken = taken.next().unwrap_or(true);
-        taken || group.source.is_none() || !slot_in_active_set(group.slot.as_deref(), use_second)
+        taken || group.source.is_none()
     });
     groups.extend(added);
     let main = clamped_main_group(doc.meta.main_socket_group, groups.len());

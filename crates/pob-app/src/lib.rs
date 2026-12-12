@@ -21,7 +21,9 @@ pub use evaluate::{
     skill_group_weapon_sets, stat_breakdown, stat_breakdown_for_target, supported_breakdown_stats,
 };
 pub use export::export_xml;
-pub use import::{BuildLink, BuildSummary, find_build_link, import_build_input, is_build_site_url};
+pub use import::{
+    BuildLink, BuildSummary, ImportTarget, find_build_link, import_build_input, is_build_site_url,
+};
 pub use pob_core::SkillState;
 pub use pob_core::breakdown::{
     BreakdownComponent, BreakdownEntry, BreakdownUnit, FullDpsSkillRow, StatBreakdown,
