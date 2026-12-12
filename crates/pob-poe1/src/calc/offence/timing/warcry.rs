@@ -525,12 +525,22 @@ pub(in super::super) fn hit_effects(db: &dyn ModStore, out: &Poe1CalcOutput) -> 
 
 /// Damage multiplier of ailments from hits that warcries exert and Fist of War boosts.
 pub(in super::super) fn ailment_multiplier(db: &dyn ModStore, out: &Poe1CalcOutput) -> f64 {
+    ailment_warcry_effect(out) * fist_of_war_effect(db, out)
+}
+
+/// `AilmentWarcryEffect`: the effect of the exerting warcries on ailments.
+pub(in super::super) fn ailment_warcry_effect(out: &Poe1CalcOutput) -> f64 {
+    effect(out, "AilmentWarcryEffect")
+}
+
+/// `FistOfWarDamageEffect`: the average or the maximum effect of Fist of War.
+pub(in super::super) fn fist_of_war_effect(db: &dyn ModStore, out: &Poe1CalcOutput) -> f64 {
     let fist = if max_hit(db) {
         "MaxFistOfWarDamageEffect"
     } else {
         "AvgFistOfWarDamageEffect"
     };
-    effect(out, "AilmentWarcryEffect") * effect(out, fist)
+    effect(out, fist)
 }
 
 fn effect(out: &Poe1CalcOutput, name: &str) -> f64 {

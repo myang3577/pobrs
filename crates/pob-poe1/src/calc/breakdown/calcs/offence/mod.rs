@@ -1,6 +1,7 @@
 //! Breakdowns of the offence of the main skill (`CalcOffence.lua`, `CalcTriggers.lua`, and
 //! `CalcMirages.lua`).
 
+pub(in crate::calc) mod ailments;
 pub(in crate::calc) mod area;
 pub(in crate::calc) mod costs;
 pub(in crate::calc) mod crit;
