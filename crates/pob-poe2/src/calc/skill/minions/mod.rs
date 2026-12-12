@@ -217,7 +217,8 @@ fn minion_env<'a>(
     if umbral_well::soul_effect(env, kind, resolved).is_some() {
         db.add_mod(Mod::flag("DealNoDamage").with_source("Umbral Well"));
     }
-    if db.flag(&["Gigantic"], &EvalConfig::default()) {
+    // `doActorMisc` applies it in the combat modes only (`CalcPerform.lua:534-537`).
+    if env.mode.combat() && db.flag(&["Gigantic"], &EvalConfig::default()) {
         db.add_list(
             &["Life", "Damage"]
                 .map(|name| Mod::number(name, ModType::More, 20.0).with_source("Gigantic")),
