@@ -6,9 +6,7 @@ use pob_core::mod_db::{Mod, ModDB, ModQueries, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
-use super::super::dot::{
-    DotPassInputs, SkillSummary, calculate_ailments_and_dots, cull_multiplier,
-};
+use super::super::dot::{DotPassInputs, SkillSummary, calculate_ailments_and_dots};
 use super::super::extra::{publish_projectiles, shows_max_hit};
 use super::super::hands::{CombinedHandStats, HandResult, PassContext, build_hand_passes};
 use super::super::mechanics::ammo_skill;
@@ -19,7 +17,9 @@ use super::super::{
     apply_spell_damage_to_attacks, average_flags, build_enemy, costs, hands, is_dual_wield,
     is_trap_or_mine, outputs, prepare_skill_setup, skill_cfg, skill_disabled, unarmed_weapon,
 };
+use super::cull::{Cull, cull_multiplier};
 use super::{breakdown, leech, mod_queries, skill_state};
+use crate::calc::breakdown::calcs;
 use crate::calc::items::Weapon;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
@@ -111,6 +111,7 @@ pub(in crate::calc::offence) fn evaluate_skill(
         action_speed,
         tick_rate: env.misc.server_tick_rate,
         is_trap_or_mine: is_trap_or_mine(&setup),
+        breakdowns: out.as_ref().is_some_and(|o| o.breakdowns.is_some()),
     };
     let summary = evaluate_passes(
         &pass_ctx,
@@ -181,7 +182,11 @@ fn evaluate_passes(
         );
     }
     let comb = hands::combine_hand_passes(&passes, combines_hits, ctx.setup);
-    let (cull_percent, cull_mult) = skill_cull(ctx, &passes[0], &comb);
+    let cull = skill_cull(ctx, &passes[0], &comb);
+    let (cull_percent, cull_mult) = (cull.percent, cull.mult);
+    if let Some(b) = out.as_deref_mut().and_then(CalcOutput::breakdown) {
+        calcs::offence::average::culling_strike(b, &cull.parts);
+    }
 
     // The totem placement speed sets the cost per second of totem skills.
     if let Some(o) = out
@@ -203,6 +208,7 @@ fn evaluate_passes(
         if let Some(trigger) = trigger {
             trigger.record(o);
         }
+        record_breakdowns(ctx, &passes, (is_attack, shield_attack, combines_hits), o);
     }
 
     let dot_inputs = DotPassInputs {
@@ -238,6 +244,30 @@ fn evaluate_passes(
         mod_queries::run(queries, ctx, &passes);
     }
     summary
+}
+
+/// Writes the breakdowns of the skill, in a calculation of the Calcs tab.
+fn record_breakdowns(
+    ctx: &PassContext<'_>,
+    passes: &[HandResult],
+    (is_attack, shield_attack, combines_hits): (bool, bool, bool),
+    o: &mut CalcOutput,
+) {
+    let Some(mut b) = o.breakdowns.take() else {
+        return;
+    };
+    let pass_kind = match (is_attack, shield_attack) {
+        (false, _) => calcs::offence::PassKind::Skill,
+        (true, false) => calcs::offence::PassKind::Weapons,
+        (true, true) => calcs::offence::PassKind::OffHand,
+    };
+    let kind = calcs::offence::SkillPasses {
+        kind: pass_kind,
+        combines_hits,
+        double_hits: double_hits_when_dual_wielding(ctx.setup),
+    };
+    calcs::offence::skill(&mut b, ctx, passes, kind, o);
+    o.breakdowns = Some(b);
 }
 
 fn record_dual_wield_outputs(out: &mut CalcOutput) {
@@ -281,6 +311,19 @@ fn record_unusable_skill(
             o.set_flag("GemHasLevel", true);
             o.set("GemLevel", 1.0);
             o.set("GemQuality", 0.0);
+            // The skill has no level modifiers, so the gem gives no level and no quality.
+            if let Some(b) = o.breakdown() {
+                let parts = calcs::defence::gem::GemLevel {
+                    gem: 0.0,
+                    support: 0.0,
+                    items: 0.0,
+                    corruption: 0.0,
+                    inherits: false,
+                    total: 1.0,
+                };
+                calcs::defence::gem::level(b, &parts);
+                calcs::defence::gem::quality(b, [0.0; 3], 0.0);
+            }
         }
     }
     if let Some((_, b)) = breakdown.filter(|(_, b)| b.stat_key == "CombinedDPS") {
@@ -292,13 +335,17 @@ fn record_unusable_skill(
     }
 }
 
-fn skill_cull(ctx: &PassContext<'_>, hand: &HandResult, comb: &CombinedHandStats) -> (f64, f64) {
-    if is_fake_hit(&hand.cfg) {
-        return (0.0, 1.0);
-    }
+fn skill_cull(ctx: &PassContext<'_>, hand: &HandResult, comb: &CombinedHandStats) -> Cull {
     let hit_rate =
         comb.hit_chance / 100.0 * comb.hit_speed.unwrap_or(comb.speed) * comb.dps_multiplier;
-    cull_multiplier(ctx.env, ctx.db, &hand.cfg, comb.crit_chance, hit_rate)
+    let mut cull = cull_multiplier(ctx.env, ctx.db, &hand.cfg, comb.crit_chance, hit_rate);
+    // A skill without hits does not cull.
+    if is_fake_hit(&hand.cfg) {
+        cull.percent = 0.0;
+        cull.mult = 1.0;
+        cull.parts.total = 0.0;
+    }
+    cull
 }
 
 fn record_outputs(
@@ -317,6 +364,7 @@ fn record_outputs(
         enemy: ctx.enemy,
         constants,
         cost_def: ctx.cost_def,
+        level_def: ctx.level_def,
         passes,
         comb,
         is_attack,

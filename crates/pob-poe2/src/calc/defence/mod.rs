@@ -1,12 +1,13 @@
 //! Attributes, pools, resistances, and defences (`CalcPerform.lua` and `CalcDefence.lua`).
 
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType, ModValue};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
 use self::attributes::attributes;
 use self::resistances::resistances;
+use super::breakdown::calcs::defence as calcs;
 use super::breakdown::defence as breakdown;
 use super::conversion::{self, Resource};
 use super::output::CalcOutput;
@@ -139,6 +140,11 @@ fn calculate_actor(
         }
     }
     energy_shield_armour_evasion(env, doc, out, &converted, breakdown.as_deref_mut());
+    if let Some(b) = out.breakdown() {
+        calcs::slots::slots(b, env, &converted, |slot| {
+            super::items::colored_item_name(doc, slot)
+        });
+    }
     if let Some(b) = breakdown
         .as_deref_mut()
         .filter(|b| b.stat_key == "BlockChance")
@@ -167,14 +173,9 @@ fn calculate_actor(
     runic_ward::ward(env, out, &converted);
 }
 
-/// Maximum of the pool `res`.
-fn pool(db: &dyn ModStore, res: &str) -> f64 {
+/// Maximum of the pool `res`, with its modifiers.
+fn pool(db: &dyn ModStore, res: &str) -> calcs::pools::Pool {
     let c = cfg();
-    let base = db.sum(ModType::Base, &[res], &c);
-    let extra = db.sum(ModType::Base, &[&format!("Extra{res}")], &c);
-    let total = db.sum(ModType::Base, &[&format!("{res}Total")], &c);
-    let inc = db.sum(ModType::Inc, &[res], &c);
-    let more = db.more(&[res], &c);
     let convert = db
         .sum(
             ModType::Base,
@@ -186,11 +187,26 @@ fn pool(db: &dyn ModStore, res: &str) -> f64 {
             &c,
         )
         .min(100.0);
-    match db.override_val(&[res], &c) {
+    let mut pool = calcs::pools::Pool {
+        base: db.sum(ModType::Base, &[res], &c),
+        extra: db.sum(ModType::Base, &[&format!("Extra{res}")], &c),
+        total: db.sum(ModType::Base, &[&format!("{res}Total")], &c),
+        inc: db.sum(ModType::Inc, &[res], &c),
+        more: db.more(&[res], &c),
+        conv: convert,
+        value: 0.0,
+    };
+    pool.value = match db.override_val(&[res], &c) {
         Some(ModValue::Number(n)) => n,
-        _ => round((base * (1.0 - convert / 100.0) + extra) * (1.0 + inc / 100.0) * more + total)
-            .max(1.0),
-    }
+        _ => round(
+            (pool.base * (1.0 - convert / 100.0) + pool.extra)
+                * (1.0 + pool.inc / 100.0)
+                * pool.more
+                + pool.total,
+        )
+        .max(1.0),
+    };
+    pool
 }
 
 /// Life, mana, and spirit (`calcs.doActorLifeManaSpirit`).
@@ -204,8 +220,11 @@ fn pools(
         if let Some(b) = breakdown.as_deref_mut().filter(|b| b.stat_key == res) {
             breakdown::capture_pool(b, env, res, &c);
         }
-        let value = pool(&env.db, res);
-        out.set(res, value);
+        let pool = pool(&env.db, res);
+        if let Some(b) = out.breakdown() {
+            calcs::pools::pool(b, res, &pool);
+        }
+        out.set(res, pool.value);
     }
     let chaos_inoculation = env.db.flag(&["ChaosInoculation"], &cfg());
     out.set_flag("ChaosInoculation", chaos_inoculation);
@@ -284,30 +303,25 @@ fn energy_shield_armour_evasion(
 }
 
 /// Action speed modifier (`calcs.actionSpeedMod`).
-fn action_speed_mod(env: &Env) -> f64 {
+pub(in crate::calc) fn action_speed_mod(db: &ModDB<'_>, chains_cap: f64) -> f64 {
     let c = cfg();
-    let unaffected_by_slows = env.db.flag(&["UnaffectedBySlows"], &c);
+    let unaffected_by_slows = db.flag(&["UnaffectedBySlows"], &c);
     let increased = |name: &str| {
         if unaffected_by_slows {
-            env.db
-                .tabulate(Some(ModType::Inc), &[name], &c)
+            db.tabulate(Some(ModType::Inc), &[name], &c)
                 .iter()
                 .filter_map(|entry| entry.value.as_number())
                 .filter(|value| *value > 0.0)
                 .sum()
         } else {
-            env.db.sum(ModType::Inc, &[name], &c)
+            db.sum(ModType::Inc, &[name], &c)
         }
     };
-    let chains_cap = env.misc.temporal_chains_effect_cap;
     let chains = increased("TemporalChainsActionSpeed").max(-chains_cap);
     let mut value = 1.0 + (chains + increased("ActionSpeed")) / 100.0;
-    let minimum = env
-        .db
-        .max_val(&["MinimumActionSpeed"], &c)
-        .unwrap_or_default();
+    let minimum = db.max_val(&["MinimumActionSpeed"], &c).unwrap_or_default();
     value = value.max(minimum / 100.0);
-    if let Some(reduction) = env.db.max_val(&["MaximumActionSpeedReduction"], &c) {
+    if let Some(reduction) = db.max_val(&["MaximumActionSpeedReduction"], &c) {
         value = value.min((100.0 - reduction) / 100.0);
     }
     value
@@ -330,13 +344,14 @@ fn movement(env: &Env, out: &mut CalcOutput) {
             value
         }
     };
-    let action_speed = action_speed_mod(env);
+    let action_speed = action_speed_mod(&env.db, env.misc.temporal_chains_effect_cap);
     out.set("MovementSpeedMod", speed);
     out.set("ActionSpeedMod", action_speed);
-    out.set(
-        "EffectiveMovementSpeedMod",
-        round_to(speed * action_speed, 3),
-    );
+    let effective = round_to(speed * action_speed, 3);
+    out.set("EffectiveMovementSpeedMod", effective);
+    if let Some(b) = out.breakdown() {
+        calcs::recovery::movement_speed(b, speed, action_speed, effective);
+    }
 }
 
 fn scaled_converted_defence(

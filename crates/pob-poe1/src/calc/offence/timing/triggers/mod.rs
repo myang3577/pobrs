@@ -10,7 +10,9 @@ mod focus;
 mod handlers;
 pub(in super::super) mod rotation;
 mod snipe;
+mod source_rate;
 pub(in super::super) mod sources;
+mod text;
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 

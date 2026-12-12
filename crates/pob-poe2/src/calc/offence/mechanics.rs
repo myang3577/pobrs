@@ -24,7 +24,7 @@ const WEAPON_DAMAGE_COUNT: usize = 5;
 const WEAPON_INDEX: [usize; 5] = [0, 3, 2, 1, 4];
 
 #[derive(Debug, Clone, Copy)]
-pub(super) struct ReloadStats {
+pub(in crate::calc) struct ReloadStats {
     pub firing_rate: f64,
     pub bolt_count: f64,
     pub effective_bolt_count: f64,
@@ -70,7 +70,7 @@ pub(super) fn round_to(value: f64, places: i32) -> f64 {
     (value * scale).round() / scale
 }
 
-pub(super) fn is_self_cast(setup: &SkillSetup) -> bool {
+pub(in crate::calc) fn is_self_cast(setup: &SkillSetup) -> bool {
     !["Triggered", "SummonsTotem", "UsedByTotem", "Trap", "Mine"]
         .iter()
         .any(|t| setup.types.contains(*t))
@@ -153,6 +153,8 @@ pub(in crate::calc) struct Cooldown {
     pub unrounded: f64,
     /// The cooldown rounds up to the server tick.
     pub rounded: bool,
+    /// Base cooldown of the skill and added cooldown.
+    pub base: f64,
 }
 
 /// Cooldown of a skill (`calcSkillCooldown`), or `None` for a skill without one.
@@ -201,6 +203,7 @@ pub(in crate::calc) fn skill_cooldown(
         },
         unrounded: cd,
         rounded,
+        base: base_skill_cd.unwrap_or(0.0) + added,
     })
 }
 
@@ -293,7 +296,7 @@ fn life_explosion_damage(db: &dyn ModStore, cfg: &EvalConfig, setup: &SkillSetup
         .map_or(0.0, |share| share * db.get_stat("Life", cfg))
 }
 
-pub(super) fn inherent_damage(
+pub(in crate::calc) fn inherent_damage(
     setup: &SkillSetup,
     attack: bool,
     weapon: Option<&Weapon>,
@@ -348,20 +351,32 @@ pub(super) fn build_enemy<'a>(env: &'a Env<'a>, constants: &Poe2Constants) -> En
     }
 }
 
-pub(super) fn speed(input: &SpeedInput<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+/// Time of one use before the modifiers of speed (`baseTime`). `None` when the weapon cannot
+/// attack.
+pub(super) fn base_time(
+    input: &SpeedInput<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+) -> Option<f64> {
     let is_attack = is_weapon_attack(cfg);
     let extra_time = db.sum(ModType::Base, &["Speed"], cfg);
-    let base_time = if let Some(time) = input.cast_time_override {
+    Some(if let Some(time) = input.cast_time_override {
         time + if is_attack { 0.0 } else { extra_time }
     } else if is_attack {
         let rate = input.weapon.map_or(UNARMED_ATTACK_RATE, |w| w.attack_rate)
             * (1.0 + input.attack_multiplier.unwrap_or(0.0) / 100.0);
         if rate <= 0.0 {
-            return 0.0;
+            return None;
         }
         1.0 / rate + extra_time
     } else {
         input.skill.cast_time.unwrap_or(1.0) + extra_time
+    })
+}
+
+pub(super) fn speed(input: &SpeedInput<'_>, db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
+    let Some(base_time) = base_time(input, db, cfg) else {
+        return 0.0;
     };
     let inc = db.sum(ModType::Inc, &["Speed"], cfg);
     let factor = round_to((1.0 + inc / 100.0) * db.more(&["Speed"], cfg), 2);

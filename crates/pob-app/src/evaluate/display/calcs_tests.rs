@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 
 use pob_core::Game;
-use pob_core::breakdown::BreakdownEntry;
+use pob_core::breakdown::{BreakdownEntry, CalcBreakdown, SlotRow, slot_table};
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{ModQuery, ModQueryResult, ModType};
+use pob_core::mod_db::{EvalConfig, ModDB, ModQuery, ModQueryResult, ModType};
 use pob_data_gen::display::DisplayData;
 
 use super::sidebar_tests::pairs;
@@ -128,7 +128,7 @@ fn color_escapes_of_an_output_do_not_show() -> TestResult {
 }
 
 #[test]
-fn the_breakdown_of_a_cell_has_the_stat_and_the_modifiers() -> TestResult {
+fn the_breakdown_of_a_cell_has_the_modifiers() -> TestResult {
     for game in [Game::Poe1, Game::Poe2] {
         let root = if game == Game::Poe1 {
             "PathOfBuilding"
@@ -148,12 +148,44 @@ fn the_breakdown_of_a_cell_has_the_stat_and_the_modifiers() -> TestResult {
         let view = calcs_view(&doc, &bundle(game)?, &target, Some("1.0.1.0"))?;
         let breakdown = view.cell_breakdown.ok_or("no breakdown")?;
         assert_eq!(breakdown.label, "Total");
-        let stat = breakdown.parts[0].stat.as_ref().ok_or("no stat")?;
-        assert_eq!(stat.stat_key, "Life");
-        assert_eq!(Some(&stat.final_value), view.output.stats.get("Life"));
-        assert_eq!(breakdown.parts[1].label.as_deref(), Some("Modifiers"));
-        assert_ne!(breakdown.parts[1].mods, [] as [BreakdownEntry; 0]);
+        let (recorded, modifiers) = match breakdown.parts.as_slice() {
+            [modifiers] => (None, modifiers),
+            [recorded, modifiers] => (recorded.breakdown.as_ref(), modifiers),
+            parts => return Err(format!("unexpected parts: {parts:?}").into()),
+        };
+        // Without increased or more life, upstream has no breakdown of life. The quest
+        // rewards of PoE 2 give 5% increased life.
+        let first = recorded.and_then(|view| view.lines.first()).map(|line| {
+            line.iter()
+                .map(|span| span.text.as_str())
+                .collect::<String>()
+        });
+        let expected = (game == Game::Poe2).then(|| "196 (base)".to_owned());
+        assert_eq!(first, expected);
+        assert_eq!(modifiers.label.as_deref(), Some("Modifiers"));
+        assert_ne!(modifiers.mods, [] as [BreakdownEntry; 0]);
     }
+    Ok(())
+}
+
+#[test]
+fn the_calcs_tab_has_the_breakdowns_of_the_calculation() -> TestResult {
+    let doc = BuildDocument::parse(
+        "<PathOfBuilding><Build level=\"10\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree></PathOfBuilding>",
+    )?;
+    let view = calcs_view(
+        &doc,
+        &bundle(Game::Poe1)?,
+        &CalcsSkillTarget::default(),
+        None,
+    )?;
+    let fire = view
+        .output
+        .breakdowns
+        .get("FireResist")
+        .ok_or("no breakdown")?;
+    assert_eq!(fire.lines, ["Min: -200%", "Max: 75%", "Total: -60%"]);
     Ok(())
 }
 
@@ -170,5 +202,68 @@ fn the_target_selects_the_calculation_mode() -> TestResult {
         let output = calcs_view(&doc, &bundle, &target, None)?.output;
         assert_eq!(output.stat("FortificationStacks"), stacks);
     }
+    Ok(())
+}
+
+#[test]
+fn a_cell_of_the_base_from_armours_shows_the_armour_items_alone() -> TestResult {
+    let mut data = pob_fixtures::display(Game::Poe1)?;
+    let entries = &mut data.calc_sections[1].sub_sections[0].rows[1].cells[0].entries;
+    entries.truncate(1);
+    entries[0].gear_only = true;
+    let db = ModDB::new();
+    let row = |base| SlotRow::new(&db, &EvalConfig::default(), (base, None), &["Life"]);
+    let mut output = UnifiedCalcOutput::poe1_stats([("Life", 100.0)]);
+    output.breakdowns.set_breakdown(
+        "Life",
+        CalcBreakdown {
+            tables: vec![slot_table(vec![
+                row(2300.0).with_source("Global", ""),
+                row(40.0).with_item("Helmet", "^xC8C8C8Iron Hat"),
+            ])],
+            ..CalcBreakdown::default()
+        },
+    );
+    let sections = calc_sections(&output, false, HashMap::new());
+    let cell = sections
+        .cell_breakdown(&data, "1.0.1.0")
+        .ok_or("no breakdown")?;
+    let tables = cell.parts[0].breakdown.as_ref().ok_or("no part")?;
+    // `CalcBreakdownControl.lua:244-257`: Value, Source, and Name of the armour items.
+    assert_eq!(
+        tables.tables[0].rows,
+        [["40", "Helmet", "^xC8C8C8Iron Hat"]]
+    );
+    Ok(())
+}
+
+#[test]
+fn the_lists_of_buffs_and_curses_open_their_modifiers() -> TestResult {
+    let data = pob_fixtures::display(Game::Poe1)?;
+    let armour = BreakdownEntry {
+        mod_name: "Armour".to_owned(),
+        mod_type: ModType::Base,
+        value: 100.0,
+        source: "Skill:Determination".to_owned(),
+        primary: false,
+    };
+    let mut output = UnifiedCalcOutput::poe1_stats([]);
+    output.breakdowns.set_breakdown(
+        "SkillBuffs",
+        CalcBreakdown {
+            mods: vec![armour.clone()],
+            ..CalcBreakdown::default()
+        },
+    );
+    let sections = calc_sections(&output, false, HashMap::new());
+    let cell = sections
+        .cell_breakdown(&data, "SkillBuffs")
+        .ok_or("no breakdown")?;
+    // `CalcsTab.lua:141`: the row of the list shows `breakdown.SkillBuffs`.
+    assert_eq!(cell.label, "Aura and Buff Skills");
+    let mods = cell.parts[0].breakdown.as_ref().map(|b| b.mods.clone());
+    assert_eq!(mods, Some(vec![armour]));
+    let curses = sections.cell_breakdown(&data, "SkillDebuffs");
+    assert!(curses.is_some_and(|cell| cell.parts[0].breakdown.is_none()));
     Ok(())
 }

@@ -19,6 +19,7 @@ mod active_list;
 mod choices;
 mod copies;
 mod flags;
+mod gem_breakdown;
 mod gem_states;
 pub(in crate::calc) mod groups;
 pub(in crate::calc) mod minions;

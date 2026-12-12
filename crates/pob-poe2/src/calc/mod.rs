@@ -22,10 +22,10 @@ mod tree;
 
 use std::borrow::Cow;
 
-use pob_core::CalcRequest;
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModQueries, ModStore, ModType};
+use pob_core::{CalcPurpose, CalcRequest};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
@@ -111,7 +111,15 @@ fn calculate_with(
         doc,
         mut env,
         output: mut out,
-    } = perform(&resolved, env, game, breakdown.as_deref_mut());
+    } = perform(
+        &resolved,
+        env,
+        game,
+        (
+            breakdown.as_deref_mut(),
+            request.purpose == CalcPurpose::Calcs,
+        ),
+    );
     let other_set = OtherWeaponSet {
         doc: &resolved,
         game,
@@ -193,7 +201,7 @@ fn perform<'a>(
     doc: &'a BuildDocument,
     mut env: setup::Env<'static>,
     game: Poe2GameData<'_>,
-    mut breakdown: Option<&mut StatBreakdown>,
+    (mut breakdown, breakdowns): (Option<&mut StatBreakdown>, bool),
 ) -> Performed<'a> {
     let Poe2GameData {
         tree: tree_data,
@@ -224,7 +232,10 @@ fn perform<'a>(
     defence::set_early_life(&mut env);
     config::apply_buff_effects(&mut env, &skill_mods, &skill_cfg);
     tree::apply_pending_keystones(&mut env, tree_data);
-    let mut out = CalcOutput::default();
+    let mut out = CalcOutput {
+        breakdowns: breakdowns.then(Default::default),
+        ..CalcOutput::default()
+    };
     for (name, limit) in &env.minion_limits {
         out.set(name, *limit);
     }
@@ -243,7 +254,7 @@ fn perform<'a>(
         breakdown.as_deref_mut(),
     );
     config::calculate_charges(&mut env, &skill_cfg, &mut out, true);
-    skill::minions::add_ally_life(&mut env, doc, data, constants);
+    skill::minions::add_ally_life(&mut env, doc, (data, constants), &mut out);
     ehp::calculate_recovery(&mut env, &mut out);
     if let Some(b) = breakdown.as_deref_mut() {
         breakdown::survivability::capture_recovery(b, &env, &out);

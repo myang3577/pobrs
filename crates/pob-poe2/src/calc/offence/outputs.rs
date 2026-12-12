@@ -1,11 +1,14 @@
 //! Output of the main skill: hand stats, base damage, hit stats, repeats, burst, and costs.
 
-use pob_core::mod_db::{ModDB, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
+use super::mechanics::skill_cooldown;
 use super::{
     CombinedHandStats, HandResult, burst, costs, extra, has_normal_speed, hit,
     hit::stats as hit_stats, skill_stats,
 };
+use crate::calc::breakdown::calcs;
+use crate::calc::breakdown::calcs::offence::durations::{SkillCooldown, SkillDurations};
 use crate::calc::damage::{Damage, Enemy, TYPES};
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
@@ -122,6 +125,13 @@ fn record_burst_and_costs(
         speed: comb.speed,
         cooldown: passes[0].skill_cooldown,
         totem: setup.skill_flags.contains("totem"),
+        use_kind: if setup.data.get("triggered").is_some_and(|v| *v != 0.0) {
+            "trigger"
+        } else if setup.skill_flags.contains("attack") {
+            "attack"
+        } else {
+            "cast"
+        },
     };
     costs::calculate(&cost_input, o);
 }
@@ -135,6 +145,8 @@ pub(super) struct SkillOutputs<'a> {
     pub enemy: &'a Enemy<'a>,
     pub constants: &'a Poe2Constants,
     pub cost_def: Option<&'a SkillLevelDef>,
+    /// Level data of the skill at its level.
+    pub level_def: Option<&'a SkillLevelDef>,
     pub passes: &'a [HandResult],
     pub comb: &'a CombinedHandStats,
     pub is_attack: bool,
@@ -214,6 +226,19 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
     hit_stats::record(&inp.hit_stats(), o);
     skill_stats::record(inp.env, inp.db, &inp.passes[0].cfg, inp.setup, o);
     inp.passes[0].exerted.record(o);
+    if let Some(mut b) = o.breakdowns.take() {
+        let cfg = &inp.passes[0].cfg;
+        let flags = (
+            inp.db
+                .flag(&["MaxBoostedUptimeRatio", "MaxEmpoweredUptimeRatio"], cfg),
+            inp.db.flag(&["MaxBoostedUptimeRatio"], cfg),
+        );
+        calcs::offence::warcries::uptimes(&mut b, o, flags);
+        if inp.env.mode.buffs() {
+            calcs::offence::warcries::empowering_counts(&mut b, &inp.env.warcries.empowering);
+        }
+        o.breakdowns = Some(b);
+    }
     extra::record(
         &extra::ExtraOffenceInput {
             env: inp.env,
@@ -238,8 +263,52 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
         );
         o.set("GemQuality", base_q + bonus_q);
     }
+    if o.breakdowns.is_some() && inp.main.has_source() {
+        gem_breakdowns(inp, o);
+    }
     hit::hands::record(&inp.hit_stats(), o);
     record_limits_and_flasks(inp, o);
+}
+
+/// `breakdown.GemLevel` and `breakdown.GemQuality` of the main skill.
+fn gem_breakdowns(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
+    let cfg = &inp.passes[0].cfg;
+    let sum = |name: &str| inp.db.sum(ModType::Base, &[name], cfg);
+    let total = |name: &str| o.number(name).unwrap_or(0.0);
+    let gem = inp.main.gem.filter(|_| !inp.main.granted_by_support);
+    let level = calcs::defence::gem::GemLevel {
+        gem: gem.map_or_else(
+            || f64::from(skill::gem_level(inp.main.skill, None, 0.0)),
+            |gem| f64::from(gem.level.unwrap_or(1)),
+        ),
+        support: inp.setup.support_level_bonus,
+        items: inp.setup.global_level_bonus,
+        corruption: sum("GemCorruptionLevel"),
+        inherits: gem.is_none(),
+        total: total("GemLevel"),
+    };
+    // The global quality bonus is part of the quality of every gem.
+    let global = sum("GemGlobalQuality")
+        + inp
+            .env
+            .db
+            .sum(ModType::Base, &["ActiveGemQuality"], &EvalConfig::default())
+            .round();
+    let quality = inp
+        .main
+        .gem
+        .and_then(|gem| gem.quality)
+        .map_or(0.0, f64::from);
+    let parts = [
+        (quality - global).max(0.0) + sum("GemQuality"),
+        f64::from(inp.setup.support_quality_bonus) + sum("GemSupportQuality"),
+        global,
+    ];
+    let quality_total = total("GemQuality");
+    if let Some(b) = o.breakdown() {
+        calcs::defence::gem::level(b, &level);
+        calcs::defence::gem::quality(b, parts, quality_total);
+    }
 }
 
 /// Trap and mine limits and flask values. Upstream writes them after the early return for a
@@ -280,5 +349,22 @@ fn record_cooldown_uses_and_detonation(inp: &SkillOutputs<'_>, o: &mut CalcOutpu
         let inc = 1.0 + inp.db.sum(ModType::Inc, &["DetonationTime"], cfg) / 100.0;
         let more = inp.db.more(&["DetonationTime"], cfg);
         o.set("DetonationTime", base * inc * more);
+    }
+    if let Some(mut b) = o.breakdowns.take() {
+        let skill = SkillDurations {
+            env: inp.env,
+            db: inp.db,
+            cfg,
+            setup: inp.setup,
+        };
+        let level_def = inp.level_def;
+        let tick = inp.env.misc.server_tick_rate;
+        let cooldown =
+            skill_cooldown(inp.db, cfg, inp.setup, level_def, tick).map(|cooldown| SkillCooldown {
+                base: cooldown.base,
+                rounded: cooldown.rounded,
+            });
+        calcs::offence::durations::cooldown(&mut b, &skill, cooldown, o);
+        o.breakdowns = Some(b);
     }
 }

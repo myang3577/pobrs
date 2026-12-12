@@ -6,6 +6,7 @@ use super::super::TriggerContext;
 use super::super::engine::{RateRule, Rule, Trait, TriggeredBy};
 use super::super::sources::{Candidate, Preference, slots_match};
 use super::{Handler, is_named};
+use crate::calc::breakdown::calcs::triggers::{self as breakdown, BrandActivation};
 use crate::calc::modlib::{modifier, skill_data_num};
 use crate::calc::offence::timing::duration::raw_duration;
 use crate::calc::offence::timing::tick_round;
@@ -52,12 +53,16 @@ fn spell_support<'h>(
         "cast on melee kill" if !ctx.has_condition("KilledRecently") => Some(Rule::self_cast()),
         "cast on melee kill" => Some(
             Rule::by_skill(move |c| c.has_type("Attack") && c.has_type("Melee") && linked(c))
-                .shared_with(shared("triggeredByMeleeKill")),
+                .shared_with(shared("triggeredByMeleeKill"))
+                .every_hit_kills(),
         ),
         "cast when damage taken" => {
             let threshold = ctx.data("triggeredByDamageTaken")?;
             let factor = modifier(ctx.db, &EvalConfig::default(), &["CWDTThreshold"]);
             out.set("CWDTThreshold", threshold * factor);
+            if let Some(b) = out.breakdown() {
+                breakdown::cwdt_threshold(b, threshold, factor);
+            }
             Some(Rule::global())
         }
         "cast when stunned" => Some(Rule::global().chance(ctx.data("chanceToTriggerOnStun"))),
@@ -80,7 +85,7 @@ fn meta_skill<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rule<'h>
             if is_named(ctx.skill, "Spellslinger") {
                 rule.traits.push(Trait::NeverTriggered);
             }
-            Some(rule)
+            Some(rule.trigger_named("Spellslinger").final_source_rate())
         }
         "automation" => Some(automatic(ctx, "Automation", false)),
         "autoexertion" => Some(automatic(ctx, "Autoexertion", true)),
@@ -92,7 +97,8 @@ fn meta_skill<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rule<'h>
                 &["IntuitiveLinkSourceRate"],
                 &EvalConfig::default(),
             );
-            let rule = Rule::new(TriggeredBy::Named("Intuitive Link", rate));
+            let mut rule = Rule::new(TriggeredBy::Named("Intuitive Link", rate)).cast_rate();
+            rule.text.source_name = Some("Custom source");
             Some(rule.shared_with(move |c| {
                 c.has_type("Spell")
                     && slots_match(ctx.skill, &c.skill)
@@ -118,13 +124,15 @@ fn automatic<'h>(ctx: &'h TriggerContext<'_, '_>, name: &str, ignores_tick_rate:
         let level = skill.levels.iter().rfind(|l| l.level <= support.level)?;
         level.cooldown
     });
-    let mut rule = Rule::global();
+    let mut rule = Rule::global().cast_rate();
     rule.trigger_cooldown = cooldown.filter(|_| !is_meta);
     if is_meta {
         rule.traits.push(Trait::NeverTriggered);
     }
     if ignores_tick_rate {
         rule.traits.push(Trait::IgnoreTickRate);
+        // Upstream marks the source rate of Autoexertion and Call to Arms as final.
+        rule.text.final_source_rate = true;
     }
     rule
 }
@@ -135,8 +143,9 @@ fn arcanist_brand<'h>(ctx: &'h TriggerContext<'_, '_>) -> Option<Rule<'h>> {
     let (db, cfg) = (&brand.db, &brand.cfg);
     let repeat = skill_data_num(db, cfg, "repeatFrequency")?;
     let speed = ["Speed", "BrandActivationFrequency"];
-    let frequency = (1.0 + db.sum(ModType::Inc, &speed, cfg) / 100.0)
-        * db.more(&["BrandActivationFrequency"], cfg);
+    let inc = 1.0 + db.sum(ModType::Inc, &speed, cfg) / 100.0;
+    let more = db.more(&["BrandActivationFrequency"], cfg);
+    let frequency = inc * more;
     let limit = db
         .sum(ModType::Base, &["BrandsAttachedLimit"], cfg)
         .min(db.sum(ModType::Base, &["ActiveBrandLimit"], cfg));
@@ -150,12 +159,20 @@ fn arcanist_brand<'h>(ctx: &'h TriggerContext<'_, '_>) -> Option<Rule<'h>> {
         "Arcanist Brand",
         repeat * frequency * attached,
     ));
-    Some(Rule {
+    let mut rule = Rule {
         trigger_cooldown: Some(repeat / frequency),
         ..rule
             .with(Trait::FixedCooldown)
             .shared_with(|c| c.data_flag("triggeredByBrand") && slots_match(ctx.skill, &c.skill))
-    })
+            .final_source_rate()
+    };
+    rule.text.brand = Some(BrandActivation {
+        repeat_frequency: repeat,
+        more,
+        inc,
+        attached,
+    });
+    Some(rule)
 }
 
 /// Skills that warcries trigger.
@@ -192,9 +209,10 @@ fn warcry<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rule<'h>> {
 fn curse<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rule<'h>> {
     match key {
         "mark on hit" => Some(Rule::by_skill(|c| c.has_type("Attack"))),
-        "hextouch" => Some(Rule::by_skill(|c| {
-            c.has_type("Attack") && slots_match(ctx.skill, &c.skill)
-        })),
+        "hextouch" => Some(
+            Rule::by_skill(|c| c.has_type("Attack") && slots_match(ctx.skill, &c.skill))
+                .final_source_rate(),
+        ),
         "doom blast" => {
             let overlaps = ["Multiplier:CurseOverlaps"];
             let global = EvalConfig::default();
@@ -204,6 +222,7 @@ fn curse<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rule<'h>> {
                 limit: Some(RateRule::DoomBlast),
                 ..Rule::by_skill(|c| c.has_type("Hex") && slots_match(ctx.skill, &c.skill))
                     .with(Trait::IgnoreTickRate)
+                    .cast_rate()
             })
         }
         "bursting toad" => {
@@ -212,10 +231,12 @@ fn curse<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rule<'h>> {
                 .iter()
                 .filter_map(|c| c.data("hextoadTriggerInterval"))
                 .reduce(f64::min)?;
-            Some(Rule {
+            let mut rule = Rule {
                 rate_cap: Some(1.0 / interval),
                 ..Rule::global()
-            })
+            };
+            rule.text.rate_cap = Some(breakdown::hextoad(interval));
+            Some(rule)
         }
         _ => None,
     }
@@ -246,6 +267,7 @@ fn attack_support<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rule
                 .then_some(RateRule::ManaSpent),
             ..Rule::by_skill(|c| c.has_type("Attack") && c.has_flags(ModFlags::BOW))
                 .with(Trait::OnUse)
+                .trigger_named("Manaforged Arrows")
         }),
         _ => None,
     }
@@ -255,10 +277,15 @@ fn attack_support<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rule
 fn other_skill<'h>(ctx: &'h TriggerContext<'_, '_>, key: &str) -> Option<Rule<'h>> {
     match key {
         "tempest shield" => Some(Rule::global()),
-        "shattershard" => Some(Rule {
-            rate_cap: Some(1.0 / tick_round(raw_duration(ctx.env, ctx.db, ctx.cfg))),
-            ..Rule::global()
-        }),
+        "shattershard" => {
+            let duration = tick_round(raw_duration(ctx.env, ctx.db, ctx.cfg));
+            let mut rule = Rule {
+                rate_cap: Some(1.0 / duration),
+                ..Rule::global()
+            };
+            rule.text.skill_rate = Some(breakdown::shattershard(duration, 1.0 / duration));
+            Some(rule)
+        }
         "avenging flame" => Some(Rule {
             preference: Preference::Highest("TotemLife"),
             ..Rule::by_skill(|c| c.skill.has_flag("totem") && slots_match(ctx.skill, &c.skill))

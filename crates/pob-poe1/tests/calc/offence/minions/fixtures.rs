@@ -1,9 +1,10 @@
 //! A minion that deals 101.5 DPS, and the builds that summon it.
 
 use pob_core::build_xml::BuildDocument;
+use pob_core::{CalcPurpose, CalcRequest};
 use pob_data_gen::constants::{MonsterTable, Poe1Constants, Poe1MonsterConstants};
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe1::calc::{Poe1CalcOutput, calculate_build};
+use pob_poe1::calc::{Poe1CalcOutput, Poe1GameData, calculate_build, calculate_request};
 use serde_json::{Value, json};
 
 use crate::calc::fixtures::{START_NODE, eval_main};
@@ -196,6 +197,25 @@ impl World {
             &data,
             &self.constants,
         )?)
+    }
+
+    /// Calculates the build `spec` for the Calcs tab, which records the breakdowns.
+    pub(super) fn calcs(
+        &self,
+        spec: &Spec<'_>,
+        nodes: &[Node],
+    ) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
+        let data: GameDataBundle = serde_json::from_value(self.data.clone())?;
+        let game = Poe1GameData {
+            tree: &tree(nodes)?,
+            data: &data,
+            constants: &self.constants,
+        };
+        let request = CalcRequest {
+            purpose: CalcPurpose::Calcs,
+            ..CalcRequest::default()
+        };
+        Ok(calculate_request(&build_xml(spec)?, &game, &request)?.output)
     }
 
     /// Calculates a build with the skill groups `groups` against an enemy without mitigation.

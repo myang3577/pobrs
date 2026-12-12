@@ -27,6 +27,7 @@ import {
   parseStringMap,
 } from "../primitives";
 import { isNonFiniteKind } from "./stat-number";
+import { parseBreakdownView } from "./breakdown-view";
 import { parseSections } from "./sections";
 import { parseSkillChoices } from "../gems/choices";
 
@@ -186,11 +187,11 @@ function parseOptionalStatBreakdown(value: unknown, command: string): StatBreakd
 function parseCellPart(value: unknown, command: string): CellBreakdownPart {
   const obj = expectRecord(value, command, "breakdown part");
   return {
+    breakdown: parseBreakdownView(obj["breakdown"], command),
     label: expectNullableString(obj, "label", command),
     mods: expectArray(obj, "mods", command).map((entry, idx) =>
       parseBreakdownEntry(entry, command, idx),
     ),
-    stat: parseOptionalStatBreakdown(obj["stat"], command),
   };
 }
 

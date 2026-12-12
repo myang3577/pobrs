@@ -1,7 +1,9 @@
 //! The buffs, combat effects, and curses that the Calcs tab lists (`Calcs.lua` in `CALCS` mode),
 //! and the warning about more than one Aspect (`Build.lua` `AddDisplayStatList`).
 
-use pob_core::{CalcLists, CalcRequest};
+use pob_core::breakdown::BreakdownEntry;
+use pob_core::mod_db::ModType;
+use pob_core::{CalcLists, CalcPurpose, CalcRequest};
 use pob_poe1::calc::Poe1CalcOutput;
 
 use crate::calc::fixtures::START_NODE;
@@ -59,5 +61,37 @@ fn two_active_aspects_warn() -> TestResult {
     };
     assert!(!aspects(&[avian])?);
     assert!(aspects(&[avian, cat])?);
+    Ok(())
+}
+
+#[test]
+fn the_buff_list_has_the_modifiers_of_each_buff() -> TestResult {
+    let request = CalcRequest {
+        purpose: CalcPurpose::Calcs,
+        lists: CalcLists {
+            effects: true,
+            ..CalcLists::default()
+        },
+        ..CalcRequest::default()
+    };
+    let spec = Spec {
+        groups: DETERMINATION,
+        ..Spec::default()
+    };
+    let out = run_request(&spec, &[START_NODE], &request)?.output;
+    let mods = |name: &str| {
+        let breakdown = out.breakdowns.as_ref().and_then(|b| b.get(name));
+        breakdown.map_or_default(|b| b.mods.clone())
+    };
+    // `Calcs.lua:781-792`: each modifier of `env.buffs` with its value on the player.
+    let armour = BreakdownEntry {
+        mod_name: "Armour".to_owned(),
+        mod_type: ModType::Base,
+        value: 100.0,
+        source: "Skill:Determination".to_owned(),
+        primary: false,
+    };
+    assert_eq!(mods("SkillBuffs"), [armour]);
+    assert_eq!(mods("SkillDebuffs"), []);
     Ok(())
 }

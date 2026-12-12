@@ -3,6 +3,7 @@
 use pob_core::mod_db::ModStore;
 
 use super::{TYPE_COUNT, TYPE_NAMES, cfg, is_ele, number};
+use crate::calc::breakdown::calcs::defence::recoup as breakdown;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
@@ -13,11 +14,7 @@ const PSEUDO_SECONDS: f64 = 4.0;
 
 /// Recovery of the damage that a resource recoups, per damage type and in total.
 fn total_recoup(out: &CalcOutput, kind: &str, recoupable: &[f64; TYPE_COUNT]) -> f64 {
-    let all: f64 = recoupable.iter().sum();
-    let elemental: f64 = (0..TYPE_COUNT)
-        .filter(|idx| is_ele(*idx))
-        .map(|idx| recoupable[idx])
-        .sum();
+    let (all, elemental) = damage_totals(recoupable);
     let mut total = number(out, &format!("{kind}Recoup")) / 100.0 * all;
     let elemental_rate = number(out, &format!("Elemental{kind}Recoup"));
     if elemental_rate > 0.0 && elemental > 0.0 {
@@ -114,13 +111,42 @@ pub(super) fn record_recoup(
         out.set(&format!("Total{kind}RecoupRecovery"), total);
         out.set(&format!("Total{kind}PseudoRecoup"), pseudo);
         let extra_of = |wait: f64| extra.map_or(0.0, |(amount, secs)| amount / (wait + secs));
-        out.set(
-            &format!("{kind}RecoupRecoveryMax"),
-            total / time + pseudo / pseudo_time + extra_of(0.0),
-        );
-        out.set(
-            &format!("{kind}RecoupRecoveryAvg"),
-            total / (survival + time) + pseudo / (survival + pseudo_time) + extra_of(survival),
-        );
+        let max = total / time + pseudo / pseudo_time + extra_of(0.0);
+        let avg =
+            total / (survival + time) + pseudo / (survival + pseudo_time) + extra_of(survival);
+        out.set(&format!("{kind}RecoupRecoveryMax"), max);
+        out.set(&format!("{kind}RecoupRecoveryAvg"), avg);
+        let recoup = breakdown::RecoupRecovery {
+            resource: kind,
+            damage: damage_totals(recoupable),
+            rates: (
+                number(out, &format!("{kind}Recoup")),
+                number(out, &format!("Elemental{kind}Recoup")),
+            ),
+            by_type: TYPE_NAMES
+                .iter()
+                .zip(recoupable)
+                .map(|(name, damage)| (*name, number(out, &format!("{name}{kind}Recoup")), *damage))
+                .collect(),
+            total,
+            time,
+            pseudo: (pseudo, pseudo_time),
+            extra,
+            survival,
+            per_second: (max, avg),
+        };
+        if let Some(b) = out.breakdown() {
+            breakdown::recoup_recovery(b, &recoup);
+        }
     }
+}
+
+/// Recoupable damage of all types and of the elemental types.
+fn damage_totals(recoupable: &[f64; TYPE_COUNT]) -> (f64, f64) {
+    let all = recoupable.iter().sum();
+    let elemental = (0..TYPE_COUNT)
+        .filter(|idx| is_ele(*idx))
+        .map(|idx| recoupable[idx])
+        .sum();
+    (all, elemental)
 }

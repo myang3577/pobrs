@@ -1,19 +1,10 @@
 //! Gem level and quality modifiers (`GemProperty` and `SupportedGemProperty`).
 
-use pob_core::mod_db::{EvalConfig, ModStore, ModValue};
+use pob_core::mod_db::{EvalConfig, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::SkillDef;
 
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "gem property shifts are small signed values"
-)]
-fn gem_property(
-    db: &dyn ModStore,
-    skill: &SkillDef,
-    tags: &[String],
-    cfg: &EvalConfig,
-    key: &str,
-) -> i32 {
+/// Whether a `GemProperty` keyword matches the gem `skill` with `tags` (`calcLib.gemIsType`).
+fn keyword_matches(skill: &SkillDef, tags: &[String], keyword: &str) -> bool {
     // Words match the tags of the gem, not the types of its effect (`calcLib.gemIsType`): the
     // support effect of Automation is a "skill gem".
     let has_tag = |word: &str| tags.iter().any(|tag| tag.eq_ignore_ascii_case(word));
@@ -49,25 +40,68 @@ fn gem_property(
     };
     // A multi-word keyword such as "lightning spell" needs every word to match. The name tests
     // match `calcLib.gemIsType`: the gem name, the name without "vaal ", or the base gem.
-    let matches = |keyword: &str| {
-        keyword == "all"
-            || keyword == name
-            || keyword == plain_name
-            || is_base_name(keyword)
-            || keyword.split_whitespace().all(word_matches)
+    keyword == "all"
+        || keyword == name
+        || keyword == plain_name
+        || is_base_name(keyword)
+        || keyword.split_whitespace().all(word_matches)
+}
+
+/// The value of a `GemProperty` entry of `key` that matches the gem.
+fn property_value(value: &ModValue, skill: &SkillDef, tags: &[String], key: &str) -> Option<f64> {
+    let ModValue::ListEntry(entry) = value else {
+        return None;
     };
+    let key_matches = matches!(entry.get("key"), Some(ModValue::Text(k)) if k == key);
+    let keyword =
+        matches!(entry.get("keyword"), Some(ModValue::Text(k)) if keyword_matches(skill, tags, k));
+    (key_matches && keyword)
+        .then(|| entry.get("value")?.as_number())
+        .flatten()
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "gem property shifts are small signed values"
+)]
+fn gem_property(
+    db: &dyn ModStore,
+    skill: &SkillDef,
+    tags: &[String],
+    cfg: &EvalConfig,
+    key: &str,
+) -> i32 {
     let total: f64 = db
         .list(&["GemProperty"], cfg)
         .iter()
-        .filter_map(|value| match value {
-            ModValue::ListEntry(entry) => Some(entry),
-            _ => None,
-        })
-        .filter(|entry| matches!(entry.get("key"), Some(ModValue::Text(k)) if k == key))
-        .filter(|entry| matches!(entry.get("keyword"), Some(ModValue::Text(k)) if matches(k)))
-        .filter_map(|entry| entry.get("value")?.as_number())
+        .filter_map(|value| property_value(value, skill, tags, key))
         .sum();
     total.round() as i32
+}
+
+/// The socketed-item and global bonuses of a gem property (`applyGemMods`).
+pub(in crate::calc) fn gem_property_sources(
+    db: &dyn ModStore,
+    (skill, tags): (&SkillDef, &[String]),
+    cfg: &EvalConfig,
+    key: &str,
+) -> (f64, f64) {
+    let mut totals = (0.0, 0.0);
+    for entry in db.tabulate(Some(ModType::List), &["GemProperty"], cfg) {
+        if let Some(value) = property_value(&entry.value, skill, tags, key) {
+            if entry
+                .source_mod
+                .tags
+                .iter()
+                .any(|tag| matches!(tag, ModTag::SocketedIn(_)))
+            {
+                totals.0 += value;
+            } else {
+                totals.1 += value;
+            }
+        }
+    }
+    totals
 }
 
 /// Gem level after applying `GemProperty` modifiers such as "+1 to Level of all Spell Skill Gems".

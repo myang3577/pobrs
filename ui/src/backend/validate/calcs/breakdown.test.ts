@@ -32,7 +32,29 @@ const ROW = {
 const INSPECTION = {
   cell_breakdown: {
     label: "Total",
-    parts: [{ label: "Modifiers", mods: BREAKDOWN.entries, stat: undefined }],
+    parts: [
+      {
+        breakdown: {
+          lines: [
+            [
+              { color: null, text: "2064 " },
+              { color: "DISABLED", text: "(base)" },
+            ],
+          ],
+          radius: null,
+          tables: [
+            {
+              columns: ["Str", "Source"],
+              footer: null,
+              label: null,
+              rows: [[[{ color: null, text: "72" }], [{ color: "LIFE", text: "Gem" }]]],
+            },
+          ],
+        },
+        label: "Modifiers",
+        mods: BREAKDOWN.entries,
+      },
+    ],
   },
   flags: { ChaosInoculation: false },
   full_dps_skills: [ROW],
@@ -142,6 +164,17 @@ describe("breakdown and Calcs inspection validators", () => {
     expect(() => parseCalcsInspectView({ ...INSPECTION, warnings: [1] }, "inspect_calcs")).toThrow(
       "warnings",
     );
+    const badLine = {
+      breakdown: { lines: ["2064"], radius: null, tables: [] },
+      label: null,
+      mods: [],
+    };
+    expect(() =>
+      parseCalcsInspectView(
+        { ...INSPECTION, cell_breakdown: { label: "Total", parts: [badLine] } },
+        "inspect_calcs",
+      ),
+    ).toThrow("lines");
   });
 
   it("rejects Full DPS rows with negative, fractional, or unsafe group_index values", () => {

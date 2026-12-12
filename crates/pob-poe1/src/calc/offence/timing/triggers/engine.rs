@@ -2,18 +2,24 @@
 
 use std::rc::Rc;
 
+use pob_core::breakdown::lua_format::ne;
+use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
+
 use super::rotation::{self, Package};
+use super::source_rate::{self, ceil_to_tick, is_attack};
 use super::sources::{Candidate, Preference, Source, granted_trigger};
-use super::{SERVER_TICK_RATE, Trigger, TriggerContext, added_cast_time, own_cooldown};
+use super::text;
+use super::{Trigger, TriggerContext, own_cooldown};
+use crate::calc::breakdown::calcs::triggers::TriggerText;
+use crate::calc::breakdown::calcs::triggers::skill_rate::{self, Simulated, TriggerChance};
+use crate::calc::breakdown::calcs::triggers::source_rate::SourceRate;
 use crate::calc::modlib::{skill_data, skill_data_flag};
-use crate::calc::offence::skill_funcs::{self, SkillFunc};
-use crate::calc::offence::timing::dps_multiplier;
 use crate::calc::output::Poe1CalcOutput;
-use crate::calc::setup::Env;
-use crate::calc::weapon;
-use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType, ModValue};
 
 type Accepts<'h> = Box<dyn Fn(&Candidate<'_>) -> bool + 'h>;
+
+/// The skills that share a trigger, with their cache names.
+type Shared = (Vec<Package>, Vec<String>);
 
 /// What triggers the skill.
 pub(super) enum TriggeredBy<'h> {
@@ -51,6 +57,8 @@ pub(super) struct Rule<'h> {
     pub(super) overlaps: Option<f64>,
     /// Another rule changes the rate at which the other skill triggers.
     pub(super) limit: Option<RateRule>,
+    /// What the trigger shows in its breakdowns.
+    pub(super) text: TriggerText,
 }
 
 /// Property of a trigger.
@@ -105,6 +113,7 @@ impl<'h> Rule<'h> {
             skill_cooldown: None,
             overlaps: None,
             limit: None,
+            text: TriggerText::default(),
         }
     }
 
@@ -128,7 +137,7 @@ impl<'h> Rule<'h> {
         self
     }
 
-    fn has(&self, property: Trait) -> bool {
+    pub(super) fn has(&self, property: Trait) -> bool {
         self.traits.contains(&property)
     }
 
@@ -144,13 +153,17 @@ impl<'h> Rule<'h> {
 }
 
 /// Cooldowns of a trigger and of the skill that it triggers.
-struct Cooldowns {
+pub(super) struct Cooldowns {
     /// Cooldown of the trigger, without cooldown recovery.
-    trigger: Option<f64>,
+    pub(super) trigger: Option<f64>,
     /// Cooldown of the triggered skill, without modifiers.
-    own: Option<f64>,
+    pub(super) own: Option<f64>,
     /// Time between two triggers, rounded up to server ticks.
-    action: f64,
+    pub(super) action: f64,
+    /// Cooldown that modifiers add to the triggered skill.
+    pub(super) added: f64,
+    /// Cast time that the triggered skill adds to the cooldown of the trigger.
+    pub(super) cast_time: Option<f64>,
 }
 
 /// Calculates the trigger of a rule. Returns `None` when no skill triggers the skill.
@@ -163,9 +176,11 @@ pub(super) fn calculate(
         (TriggeredBy::Itself, None) => &[],
         _ => ctx.candidates(),
     };
-    let packages: Vec<Package> = rule.shares.as_ref().map_or_default(|shares| {
+    let (packages, names): Shared = rule.shares.as_ref().map_or_default(|shares| {
         let shared = candidates.iter().filter(|candidate| shares(candidate));
-        shared.map(|c| c.package(ctx.skill)).collect()
+        shared
+            .map(|c| (c.package(ctx.skill), text::cache_name(ctx.env, &c.skill)))
+            .unzip()
     });
     if rule.shares.is_some() && packages.is_empty() {
         return None;
@@ -175,28 +190,54 @@ pub(super) fn calculate(
         out.assumes_self_cast = true;
         return None;
     };
+    let trigger_name = text::trigger_name(ctx, &rule);
+    let mut source_text = out.breakdowns.is_some().then(|| {
+        let rated = source
+            .as_ref()
+            .zip(rate)
+            .map(|(source, rate)| (source.candidate.skill.skill.name.as_str(), rate));
+        SourceRate::new(&rule.text, &trigger_name, rated)
+    });
     if ctx.skill.stored_uses().is_some_and(|uses| uses > 1) {
         rule.traits.push(Trait::IgnoreTickRate);
     }
     let rate = match (&source, rate) {
-        (Some(source), Some(rate)) => Some(source_rate(ctx, &mut rule, source, rate, out)),
+        (Some(source), Some(rate)) => Some(source_rate::source_rate(
+            ctx,
+            &mut rule,
+            (source, rate),
+            out,
+            source_text.as_mut(),
+        )),
         (_, rate) => rate,
     };
     let cooldowns = cooldowns(ctx, &rule, source.as_ref(), out);
     set_cap(&rule, &cooldowns, out);
+    if let Some(b) = out.breakdown() {
+        text::preset_or_rate_cap(b, (ctx, &mut rule), &cooldowns, &trigger_name);
+    }
     let rate = if matches!(rule.limit, Some(RateRule::DoomBlast)) {
-        doom_blast_rate(ctx, source.as_ref(), rate)
+        source_rate::doom_blast_rate(ctx, source.as_ref(), rate, source_text.as_mut())
     } else {
         rate
     };
-    let effective = effective_rate(ctx, &mut rule, rate, out);
-    let triggered = if effective == Some(0.0) || rule.has(Trait::NeverTriggered) {
-        0.0
-    } else {
-        let chance = trigger_chance(ctx, &rule, source.as_ref());
-        let packages = rule.shares.is_some().then_some(packages);
-        skill_rate(ctx, &rule, &cooldowns, (effective, chance), packages)
-    };
+    let effective = effective_rate(ctx, &mut rule, rate, out, source_text.as_mut());
+    if let (Some(text), Some(b)) = (source_text, out.breakdown()) {
+        text::effective_source_rate(
+            b,
+            text.finish(&rule.text, effective.unwrap_or(f64::INFINITY)),
+        );
+    }
+    let shared = rule.shares.is_some().then_some((packages, names));
+    let rates = (effective, rate.is_some());
+    let triggered = triggered_rate(
+        ctx,
+        (&rule, source.as_ref()),
+        &cooldowns,
+        rates,
+        shared,
+        out,
+    );
     out.set("SkillTriggerRate", triggered);
     for (flag, kind) in [
         ("globalTrigger", Trait::Global),
@@ -256,122 +297,6 @@ fn uses_granting_weapon(ctx: &TriggerContext<'_, '_>, candidate: &Candidate<'_>)
     }
 }
 
-/// Whether the player has a weapon in each hand.
-fn dual_wields(ctx: &TriggerContext<'_, '_>) -> bool {
-    ctx.env
-        .item("Weapon 2")
-        .and_then(|item| item.weapon.as_ref())
-        .is_some_and(|weapon| weapon::type_info(&weapon.item_type).is_some())
-}
-
-/// Whether an item grants the support gem that triggers the skill.
-fn is_item_support(ctx: &TriggerContext<'_, '_>) -> bool {
-    ctx.skill.trigger_support().is_some_and(|support| {
-        !ctx.env.data.gems.iter().any(|gem| {
-            gem.granted_effect_id == support.skill.id
-                || gem.secondary_granted_effect_id.as_deref() == Some(support.skill.id.as_str())
-        })
-    })
-}
-
-fn is_attack(candidate: &Candidate<'_>) -> bool {
-    candidate.has_type("Melee") || candidate.has_type("Attack")
-}
-
-/// Number of times per second that the other skill can trigger.
-fn source_rate(
-    ctx: &TriggerContext<'_, '_>,
-    rule: &mut Rule<'_>,
-    source: &Source<'_, '_>,
-    rate: f64,
-    out: &Poe1CalcOutput,
-) -> f64 {
-    let candidate = source.candidate;
-    let mut rate = rate;
-    let one_weapon = (rule.has(Trait::SourceWeapon)
-        && candidate.skill.off_hand_pass(ctx.env).is_some())
-        || is_item_support(ctx);
-    if one_weapon
-        && dual_wields(ctx)
-        && is_attack(candidate)
-        && !candidate.data_flag("doubleHitsWhenDualWielding")
-    {
-        rate /= 2.0;
-    }
-    if let Some(multiplier) = seal_multiplier(ctx.env, candidate, out) {
-        rate *= multiplier;
-        rule.traits.push(Trait::IgnoreTickRate);
-    }
-    if rule.has(Trait::IgnoreRepeats) {
-        rate /= 1.0
-            + candidate
-                .db
-                .sum(ModType::Base, &["RepeatCount"], &candidate.cfg);
-    }
-    match rule.limit {
-        Some(RateRule::Warcry { timing, exerts }) if candidate.has_type("Melee") => {
-            warcry_rate(&source.out, timing, exerts, rate)
-        }
-        Some(RateRule::ManaSpent) if rate > 0.0 => mana_spent_rate(ctx, &source.out, rate, out),
-        _ => rate,
-    }
-}
-
-/// DPS multiplier of a spell with seals. `None` for other skills.
-fn seal_multiplier(
-    env: &Env<'_>,
-    candidate: &Candidate<'_>,
-    pools: &Poe1CalcOutput,
-) -> Option<f64> {
-    let Candidate { skill, db, cfg } = candidate;
-    if !skill.has_type("CanRapidFire") || !db.flag(&["HasSeals"], &EvalConfig::default()) {
-        return None;
-    }
-    let mut db = ModDB::with_parent(db);
-    let mut out = Poe1CalcOutput::default();
-    out.set("ActionSpeedMod", pools.stat("ActionSpeedMod"));
-    skill_funcs::unleash(&mut SkillFunc {
-        env,
-        skill,
-        db: &mut db,
-        cfg,
-        out: &mut out,
-    });
-    Some(dps_multiplier(&db, cfg))
-}
-
-/// Rate of the attacks that a warcry exerts.
-fn warcry_rate(source: &Poe1CalcOutput, timing: &str, exerts: &str, rate: f64) -> f64 {
-    let tick = |name: &str| ceil_to_tick(source.stat(&format!("{timing}Cry{name}")));
-    let exerted = source.stat(&format!("{exerts}ExertsCount"));
-    let hits = (rate * tick("Duration")).min(exerted).max(0.0);
-    hits / (source.stat(&format!("{timing}CryCastTime")) + tick("Cooldown"))
-}
-
-/// Rate at which the other skill spends the mana that Manaforged Arrows needs.
-fn mana_spent_rate(
-    ctx: &TriggerContext<'_, '_>,
-    source: &Poe1CalcOutput,
-    rate: f64,
-    out: &Poe1CalcOutput,
-) -> f64 {
-    let own = ctx.evaluate_untriggered(out).stat("ManaCostRaw");
-    if own <= 0.0 {
-        return rate;
-    }
-    let threshold = own * ctx.data("ManaForgedArrowsPercentThreshold").unwrap_or(0.0);
-    let cost = source.stat("ManaCostRaw");
-    if cost > 0.0 {
-        rate / (threshold / cost).ceil()
-    } else {
-        0.0
-    }
-}
-
-fn ceil_to_tick(time: f64) -> f64 {
-    (time * SERVER_TICK_RATE).ceil() / SERVER_TICK_RATE
-}
-
 /// Cooldowns of the trigger.
 fn cooldowns(
     ctx: &TriggerContext<'_, '_>,
@@ -400,10 +325,7 @@ fn cooldowns(
     let own = rule
         .skill_cooldown
         .or_else(|| own_cooldown(ctx.skill, ctx.db, ctx.cfg));
-    let cast_time = added_cast_time(ctx.skill, ctx.db, ctx.cfg);
-    if let Some(time) = cast_time {
-        out.set("addsCastTime", time);
-    }
+    let cast_time = text::record_added_cast_time(ctx, out);
     let tick = |time: f64, exact: bool| if exact { time } else { ceil_to_tick(time) };
     let own_time = (own.unwrap_or(0.0) + added) / recovery;
     let trigger_time = (trigger.unwrap_or(0.0) + cast_time.unwrap_or(0.0)) / recovery;
@@ -418,6 +340,8 @@ fn cooldowns(
         trigger,
         own,
         action,
+        added,
+        cast_time,
     }
 }
 
@@ -433,27 +357,6 @@ fn set_cap(rule: &Rule<'_>, cooldowns: &Cooldowns, out: &mut Poe1CalcOutput) {
     }
 }
 
-/// Rate at which hexes end or overlap, for Doom Blast.
-fn doom_blast_rate(
-    ctx: &TriggerContext<'_, '_>,
-    source: Option<&Source<'_, '_>>,
-    rate: Option<f64>,
-) -> Option<f64> {
-    let rate = rate?;
-    match ctx.env.config.text("doomBlastSource") {
-        Some("expiration") => {
-            let expiration = 1.0 / source?.out.stat("Duration");
-            Some(rate.min(expiration))
-        }
-        Some("hexblast") => {
-            let hexblast = |c: &Candidate<'_>| c.is_named("Hexblast");
-            let found = ctx.find_source(&hexblast, Preference::Fastest, None);
-            Some(found.map_or(rate, |(_, hexblast)| 1.0 / (1.0 / rate + 1.0 / hexblast)))
-        }
-        _ => Some(rate),
-    }
-}
-
 /// Number of triggers per second before the cooldown (`EffectiveSourceRate`). `None` without a
 /// limit.
 fn effective_rate(
@@ -461,11 +364,12 @@ fn effective_rate(
     rule: &mut Rule<'_>,
     rate: Option<f64>,
     out: &mut Poe1CalcOutput,
+    text: Option<&mut SourceRate>,
 ) -> Option<f64> {
     let vixen = matches!(rule.limit, Some(RateRule::DoomBlast))
         && ctx.env.config.text("doomBlastSource") == Some("vixen");
     let effective = match rate {
-        Some(rate) if vixen => Some(vixen_rate(ctx, rate, out)),
+        Some(rate) if vixen => Some(source_rate::vixen_rate(ctx, rate, out, text)),
         Some(rate) if !rule.has(Trait::Global) && !rule.has(Trait::IgnoreSourceRate) => Some(rate),
         _ => {
             rule.traits.push(Trait::Global);
@@ -478,29 +382,16 @@ fn effective_rate(
     effective
 }
 
-/// Rate at which Vixen's Entrapment triggers the curses that replace a hex.
-fn vixen_rate(ctx: &TriggerContext<'_, '_>, rate: f64, out: &mut Poe1CalcOutput) -> f64 {
-    let wears_vixen = ctx.env.db.state.items.get("Gloves");
-    if !wears_vixen.is_some_and(|item| item.name.contains("Vixen's Entrapment")) {
-        out.set_flag("VixenModeNoVixenGlovesWarn", true);
-    }
-    let recovery = ctx.cooldown_recovery();
-    let vixen = ctx.env.data.skill_by_id("SupportUniqueCastCurseOnCurse");
-    let cooldown = vixen
-        .and_then(|skill| skill.levels.first()?.cooldown)
-        .unwrap_or(0.0)
-        / recovery;
-    out.set_flag("VixensTooMuchCastSpeedWarn", cooldown > 1.0 / rate);
-    rotation::trigger_rate(&[Package::with_recovery(recovery)], rate, cooldown, 100.0)
-}
-
 /// Trigger chance in percent, with the hit and critical strike chance of the attack that triggers.
 fn trigger_chance(
     ctx: &TriggerContext<'_, '_>,
     rule: &Rule<'_>,
     source: Option<&Source<'_, '_>>,
-) -> f64 {
-    let mut chance = 100.0;
+) -> TriggerChance {
+    let mut chance = TriggerChance {
+        chance: 100.0,
+        lines: Vec::new(),
+    };
     let mut trigger = rule
         .chance
         .or_else(|| granted_trigger(ctx.env, ctx.skill).and_then(|granted| granted.chance));
@@ -509,69 +400,137 @@ fn trigger_chance(
         && !rule.has(Trait::OnUse)
         && source.out.stats.contains_key("HitChance")
     {
-        chance *= hand_chance(source, "HitChance");
+        hand_chance(source, ("HitChance", "hit"), &mut chance);
         if ctx.data_flag("triggerOnCrit") {
-            chance *= hand_chance(source, "CritChance");
+            hand_chance(source, ("CritChance", "crit"), &mut chance);
             trigger = trigger
                 .or_else(|| ctx.data("chanceToTriggerOnCrit"))
                 .or_else(|| source.candidate.data("chanceToTriggerOnCrit"));
         }
     }
-    chance * trigger.unwrap_or(100.0) / 100.0
+    let trigger = trigger.unwrap_or(100.0);
+    if ne(trigger, 100.0) {
+        chance.push(trigger, "chance to trigger");
+    }
+    chance.chance = chance.chance * trigger / 100.0;
+    chance
 }
 
-/// Chance that at least one hand of an attack hits or crits, from 0 to 1. A skill that hits with
-/// both weapons at once rolls for each weapon.
-fn hand_chance(source: &Source<'_, '_>, name: &str) -> f64 {
+/// Multiplies `chance` by the chance that at least one hand of an attack hits or crits. A skill
+/// that hits with both weapons at once rolls for each weapon.
+fn hand_chance(source: &Source<'_, '_>, (name, what): (&str, &str), chance: &mut TriggerChance) {
     let hand = |hand: &str| source.out.stats.get(&format!("{hand}.{name}")).copied();
     let candidate = source.candidate;
+    let skill = &candidate.skill.skill.name;
     let double = skill_data_flag(&candidate.db, &candidate.cfg, "doubleHitsWhenDualWielding");
-    match (hand("MainHand"), hand("OffHand")) {
-        (Some(main), Some(off)) if double => 1.0 - (1.0 - main / 100.0) * (1.0 - off / 100.0),
-        _ => source.out.stat(name) / 100.0,
+    let (value, label) = match (hand("MainHand"), hand("OffHand")) {
+        (Some(main), Some(off)) if double => (
+            1.0 - (1.0 - main / 100.0) * (1.0 - off / 100.0),
+            format!("{skill} effective {what} chance for skills that hit with both weapons"),
+        ),
+        _ => (
+            source.out.stat(name) / 100.0,
+            format!("{skill} {what} chance"),
+        ),
+    };
+    chance.chance *= value;
+    if ne(value, 1.0) {
+        chance.push(value * 100.0, &label);
     }
+}
+
+/// Trigger rate of the skill, which is 0 when the trigger is not triggered.
+fn triggered_rate(
+    ctx: &TriggerContext<'_, '_>,
+    (rule, source): (&Rule<'_>, Option<&Source<'_, '_>>),
+    cooldowns: &Cooldowns,
+    (effective, has_rate): (Option<f64>, bool),
+    shared: Option<Shared>,
+    out: &mut Poe1CalcOutput,
+) -> f64 {
+    if effective == Some(0.0) || rule.has(Trait::NeverTriggered) {
+        if let Some(b) = out.breakdown() {
+            skill_rate::not_triggered(b);
+        }
+        return 0.0;
+    }
+    let chance = trigger_chance(ctx, rule, source);
+    let rates = (effective, has_rate);
+    skill_rate(
+        ctx,
+        (rule, source),
+        cooldowns,
+        rates,
+        (&chance, shared),
+        out,
+    )
+}
+
+/// Trigger rate of a skill that ignores server ticks: the cap, or the source rate with the
+/// overlaps of the triggers.
+fn capped_rate(
+    rule: &Rule<'_>,
+    cooldowns: &Cooldowns,
+    effective: f64,
+    out: &mut Poe1CalcOutput,
+) -> f64 {
+    let cap = if cooldowns.action == 0.0 {
+        rule.rate_cap.unwrap_or(f64::INFINITY)
+    } else {
+        1.0 / cooldowns.action
+    };
+    if let Some(b) = out.breakdown() {
+        skill_rate::capped(b, (cap, effective), rule.overlaps);
+    }
+    cap.min(effective * rule.overlaps.unwrap_or(1.0))
 }
 
 /// Trigger rate of the skill (`SkillTriggerRate`).
 fn skill_rate(
     ctx: &TriggerContext<'_, '_>,
-    rule: &Rule<'_>,
+    (rule, source): (&Rule<'_>, Option<&Source<'_, '_>>),
     cooldowns: &Cooldowns,
-    (effective, chance): (Option<f64>, f64),
-    packages: Option<Vec<Package>>,
+    (effective, has_rate): (Option<f64>, bool),
+    (chance, packages): (&TriggerChance, Option<Shared>),
+    out: &mut Poe1CalcOutput,
 ) -> f64 {
     let effective = effective.unwrap_or(f64::INFINITY);
-    if packages.is_none() {
-        if rule.has(Trait::IgnoreTickRate) {
-            let cap = if cooldowns.action == 0.0 {
-                rule.rate_cap.unwrap_or(f64::INFINITY)
-            } else {
-                1.0 / cooldowns.action
-            };
-            return cap.min(effective * rule.overlaps.unwrap_or(1.0));
-        }
-        if rule.has(Trait::Global) {
-            return effective;
-        }
+    if packages.is_none() && rule.has(Trait::IgnoreTickRate) {
+        return capped_rate(rule, cooldowns, effective, out);
     }
-    let packages = packages.unwrap_or_else(|| vec![Package::new(true, ctx.skill, ctx.db, ctx.cfg)]);
+    if packages.is_none() && rule.has(Trait::Global) {
+        return effective;
+    }
+    let (packages, names) = packages.unwrap_or_else(|| {
+        let package = Package::new(true, ctx.skill, ctx.db, ctx.cfg);
+        (vec![package], vec![text::cache_name(ctx.env, ctx.skill)])
+    });
     // The activation rate of a Brand is the trigger rate.
     let trigger_cooldown = if rule.has(Trait::FixedCooldown) {
         0.0
     } else {
         cooldowns.trigger.or(cooldowns.own).unwrap_or(0.0)
     };
-    let rate = rotation::trigger_rate(&packages, effective, trigger_cooldown, chance);
-    if ctx.doubles_triggers() {
-        2.0 * rate
-    } else {
-        rate
+    let sim = rotation::simulate(&packages, effective, trigger_cooldown, chance.chance);
+    let rate = sim.main_rate();
+    let doubled = ctx.doubles_triggers();
+    let rate = if doubled { 2.0 * rate } else { rate };
+    if let Some(b) = out.breakdown() {
+        let what = text::source_label(ctx, &rule.text, source, has_rate);
+        let skill = Simulated {
+            source: (effective, &what),
+            rate,
+            doubled,
+            chance,
+        };
+        skill_rate::simulated(b, &skill, &sim.named(names));
     }
+    rate
 }
 
 impl TriggerContext<'_, '_> {
     /// Calculates the skill as one that the player uses.
-    fn evaluate_untriggered(&self, pools: &Poe1CalcOutput) -> Poe1CalcOutput {
+    pub(super) fn evaluate_untriggered(&self, pools: &Poe1CalcOutput) -> Poe1CalcOutput {
         let ctx = Self {
             waiting: super::MAX_WAITING,
             ..*self

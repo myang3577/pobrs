@@ -2,6 +2,8 @@
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 
+use crate::calc::items::Weapon;
+use crate::calc::offence::hands::PassContext;
 use crate::calc::offence::mechanics::round_to;
 use crate::calc::setup::Env;
 
@@ -19,6 +21,33 @@ pub(in crate::calc::offence) fn crit_store(db: &dyn ModStore, uncapped: Option<f
     hand_db
 }
 
+/// Base critical hit chance of a weapon. `WeaponBaseCritChance` replaces it
+/// (`CalcOffence.lua:2670-2690`).
+fn weapon_crit_chance(ctx: &PassContext<'_>, weapon: &Weapon) -> f64 {
+    let base_chance = ctx
+        .db
+        .override_val(&["WeaponBaseCritChance"], &EvalConfig::default());
+    match base_chance {
+        Some(ModValue::Number(chance)) if weapon.kind != "None" => chance,
+        _ => weapon.crit_chance,
+    }
+}
+
+/// Base critical hit chance of a pass. The crit chance of the skill level replaces the weapon
+/// crit chance (`CalcOffence.lua:2540-2542`).
+pub(in crate::calc::offence) fn pass_base_crit(
+    ctx: &PassContext<'_>,
+    weapon: Option<&Weapon>,
+    is_attack: bool,
+) -> f64 {
+    if is_attack {
+        ctx.skill_crit_chance()
+            .unwrap_or_else(|| weapon.map_or(0.0, |w| weapon_crit_chance(ctx, w)))
+    } else {
+        ctx.skill_crit_chance().unwrap_or(0.0)
+    }
+}
+
 fn crit_cap(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
     match db.override_val(&["CritChanceCap"], cfg) {
         Some(ModValue::Number(n)) => n,
@@ -26,14 +55,29 @@ fn crit_cap(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
     }
 }
 
+/// The values of a critical hit chance from its modifiers.
+#[derive(Debug, Clone, Copy)]
+pub(in crate::calc) struct CritChanceParts {
+    /// Base chance of the weapon or the skill (`baseCrit`).
+    pub base_crit: f64,
+    /// Added base chance.
+    pub base: f64,
+    pub inc: f64,
+    pub more: f64,
+    /// Chance that the enemy adds (`SelfCritChance`).
+    pub enemy: f64,
+    /// Chance before the cap.
+    pub pre_cap: f64,
+}
+
 fn pre_effective_crit(
     env: &Env,
     db: &dyn ModStore,
     cfg: &EvalConfig,
     base_crit: f64,
-) -> (f64, bool) {
+) -> (f64, Option<CritChanceParts>) {
     if db.flag(&["NeverCrit"], cfg) {
-        return (0.0, false);
+        return (0.0, None);
     }
     let crit_override = if db.flag(&["MainHandCritIsEqualToPartyMember"], cfg) {
         Some(
@@ -46,7 +90,7 @@ fn pre_effective_crit(
             .and_then(|value| value.as_number())
     };
     if crit_override.is_some_and(|n| (n - 100.0).abs() < f64::EPSILON) {
-        return (100.0, false);
+        return (100.0, None);
     }
     let base_crit = match db.override_val(&["CritChanceBase"], cfg) {
         Some(ModValue::Number(n)) => n,
@@ -79,7 +123,15 @@ fn pre_effective_crit(
     } else {
         capped
     };
-    (chance, true)
+    let parts = CritChanceParts {
+        base_crit,
+        base,
+        inc,
+        more,
+        enemy: total,
+        pre_cap: value,
+    };
+    (chance, Some(parts))
 }
 
 fn inevitable_crit_more(chance: f64, pre_bifurcate: f64, bifurcate: bool) -> f64 {
@@ -94,6 +146,7 @@ fn inevitable_crit_more(chance: f64, pre_bifurcate: f64, bifurcate: bool) -> f64
 }
 
 struct CritRoll {
+    parts: Option<CritChanceParts>,
     pre_effective: f64,
     chance: f64,
     pre_bifurcate: f64,
@@ -111,8 +164,8 @@ fn eval_crit_roll(
     base_crit: f64,
     hit: f64,
 ) -> CritRoll {
-    let (pre_eff, rolls) = pre_effective_crit(env, db, cfg, base_crit);
-    let roll_confirm = rolls && env.mode.effective();
+    let (pre_eff, parts) = pre_effective_crit(env, db, cfg, base_crit);
+    let roll_confirm = parts.is_some() && env.mode.effective();
     let mut chance = if roll_confirm {
         pre_eff * hit / 100.0
     } else {
@@ -145,6 +198,7 @@ fn eval_crit_roll(
         chance = 100.0;
     }
     CritRoll {
+        parts,
         pre_effective: pre_eff,
         chance,
         pre_bifurcate,
@@ -198,7 +252,9 @@ fn eval_crit_multiplier(
 
 /// Critical strike stats of one hand pass.
 #[derive(Debug, Clone, Copy)]
-pub(in crate::calc::offence) struct CritStats {
+pub(in crate::calc) struct CritStats {
+    /// The values of the chance, when modifiers make it.
+    pub parts: Option<CritChanceParts>,
     pub chance: f64,
     pub multiplier: f64,
     /// Crit chance before the accuracy check (`PreEffectiveCritChance`).
@@ -222,6 +278,7 @@ pub(in crate::calc::offence) fn eval_crit(
     let roll = eval_crit_roll(env, db, cfg, base_crit, acc_hit_chance);
     let (multiplier, pre_effective_multiplier) = eval_crit_multiplier(env, db, cfg, &roll);
     CritStats {
+        parts: roll.parts,
         chance: roll.chance,
         multiplier,
         pre_effective: roll.pre_effective,

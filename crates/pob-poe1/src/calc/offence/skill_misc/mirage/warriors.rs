@@ -11,6 +11,7 @@ use super::super::super::timing::tick_round;
 use super::super::super::timing::triggers::sources::{Candidate, is_same_skill};
 use super::super::super::timing::triggers::{own_cooldown, rotation};
 use super::super::super::{SkillDetails, SkillResult, SkillUse, calculate_skill_with};
+use crate::calc::breakdown::calcs::triggers;
 use crate::calc::modlib::{modifier, skill_data};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -121,6 +122,8 @@ struct ChosenTrigger {
     /// Rate of the attack that triggers it.
     source_rate: f64,
     rate: f64,
+    /// Cooldowns of the attack and of Tawhoa's Chosen, and the cooldown recovery of the attack.
+    cooldowns: (f64, f64, f64),
 }
 
 fn chosen_trigger(
@@ -141,6 +144,7 @@ fn chosen_trigger(
         cooldown: tick_round(triggered / recovery).max(tick_round(trigger / recovery)),
         source_rate,
         rate: rotation::trigger_rate(&packages, source_rate, trigger, 100.0),
+        cooldowns: (triggered, trigger, recovery),
     }
 }
 
@@ -149,6 +153,10 @@ impl ChosenTrigger {
         out.set("TriggerRateCap", 1.0 / self.cooldown);
         out.set("EffectiveSourceRate", self.source_rate);
         out.set("SkillTriggerRate", self.rate);
+        if let Some(b) = out.breakdown() {
+            let lines = triggers::chosen_rate_cap(self.cooldowns, self.cooldown);
+            b.set("TriggerRateCap", lines);
+        }
     }
 
     fn mods(&self, db: &dyn ModStore, cfg: &EvalConfig) -> Vec<Mod> {

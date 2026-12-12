@@ -1,8 +1,9 @@
 //! Cast while Channelling (`CWCHandler`).
 
-use super::rotation;
 use super::sources::{is_same_skill, slots_match};
-use super::{SERVER_TICK_RATE, Trigger, TriggerContext, added_cast_time, own_cooldown};
+use super::{SERVER_TICK_RATE, Trigger, TriggerContext, own_cooldown};
+use super::{rotation, text};
+use crate::calc::breakdown::calcs::triggers::skill_rate::{self, Channelling};
 use crate::calc::buffs::gems::can_support;
 use crate::calc::output::Poe1CalcOutput;
 
@@ -23,37 +24,51 @@ pub(super) fn calculate(ctx: &TriggerContext<'_, '_>, out: &mut Poe1CalcOutput) 
             .iter()
             .filter(|c| slots_match(ctx.skill, &c.skill))
     };
-    let interval = linked()
+    let (interval, channelled) = linked()
         .filter(|c| {
             !is_same_skill(&c.skill, ctx.skill)
                 && can_support(channelling, c.skill.skill, c.skill.types(), &ctx.env.gear)
                 && !c.is_triggered(ctx.env)
         })
-        .find_map(|c| c.data("triggerTime"))?;
-    let packages: Vec<_> = linked()
+        .find_map(|c| Some((c.data("triggerTime")?, &c.skill.skill.name)))?;
+    let (packages, names): (Vec<_>, Vec<_>) = linked()
         .filter(|c| c.data_flag("triggeredWhileChannelling"))
-        .map(|c| c.package(ctx.skill))
-        .collect();
+        .map(|c| (c.package(ctx.skill), text::cache_name(ctx.env, &c.skill)))
+        .unzip();
     if packages.is_empty() {
         return None;
     }
-    let cast_time = added_cast_time(ctx.skill, ctx.db, ctx.cfg);
-    if let Some(time) = cast_time {
-        out.set("addsCastTime", time);
-    }
-    let own = own_cooldown(ctx.skill, ctx.db, ctx.cfg).unwrap_or(0.0);
-    let cooldown = ctx
+    let cast_time = text::record_added_cast_time(ctx, out);
+    let own_cooldown = own_cooldown(ctx.skill, ctx.db, ctx.cfg);
+    let own = own_cooldown.unwrap_or(0.0);
+    let total = ctx
         .cooldown_override()
         .unwrap_or_else(|| own.max(cast_time.unwrap_or(0.0)) / ctx.cooldown_recovery());
-    let cooldown = (cooldown * SERVER_TICK_RATE).ceil() / SERVER_TICK_RATE;
+    let cooldown = (total * SERVER_TICK_RATE).ceil() / SERVER_TICK_RATE;
     let source_rate = 1.0 / interval;
     let waits = (cooldown * source_rate).ceil() / source_rate;
-    out.set("TriggerRateCap", (1.0 / waits).min(source_rate));
-    let mut rate = rotation::trigger_rate(&packages, source_rate, 0.0, 100.0);
-    if ctx.doubles_triggers() {
+    let cap = (1.0 / waits).min(source_rate);
+    out.set("TriggerRateCap", cap);
+    let sim = rotation::simulate(&packages, source_rate, 0.0, 100.0);
+    let mut rate = sim.main_rate();
+    let doubled = ctx.doubles_triggers();
+    if doubled {
         rate *= 2.0;
     }
     out.set("SkillTriggerRate", rate);
+    if let Some(b) = out.breakdown() {
+        let cwc = Channelling {
+            names: (&ctx.skill.skill.name, channelled),
+            interval,
+            own: (own_cooldown, cast_time),
+            cooldown_override: ctx.cooldown_override(),
+            recovery: ctx.cooldown_recovery(),
+            cooldown: (total, cooldown),
+            rates: (cap, rate),
+            doubled,
+        };
+        skill_rate::channelling(b, &cwc, &sim.named(names));
+    }
     out.set("ChannelTimeToTrigger", interval);
     Some(Trigger::at_rate(rate, ctx.db, ctx.cfg))
 }

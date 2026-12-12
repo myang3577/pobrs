@@ -3,6 +3,7 @@
 
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
+use crate::calc::breakdown::calcs::offence::skill_stats::{self as breakdown, Rate};
 use crate::calc::{
     modlib::{modifier, round, skill_data_flag, skill_data_num},
     offence::skill::MainSkill,
@@ -80,9 +81,11 @@ pub(in super::super) fn calculate(
         if speed > 0.0 {
             out.set("TotemPlacementTime", 1.0 / speed);
         }
+        placement_breakdown((db, cfg), (base_speed, action_speed), speed, out);
     }
     out.set("TotemLife", life(env, skill, db, cfg));
     out.set("TotemLifeMod", modifier(db, cfg, &["TotemLife"]));
+    totem_breakdowns(env, skill, (db, cfg), out);
     out.set(
         "TotemEnergyShield",
         db.sum(ModType::Base, &["TotemEnergyShield"], cfg),
@@ -99,6 +102,70 @@ pub(in super::super) fn calculate(
             .sum(ModType::Inc, &["TotemActionSpeed"], &EvalConfig::default())
             / 100.0;
     Some(totem_action_speed)
+}
+
+/// `breakdown.TotemPlacementTime` (`CalcOffence.lua:1428-1438`).
+fn placement_breakdown(
+    (db, cfg): (&dyn ModStore, &EvalConfig),
+    (base, action_speed): (f64, f64),
+    speed: f64,
+    out: &mut Poe1CalcOutput,
+) {
+    let Some(b) = out.skill_breakdown() else {
+        return;
+    };
+    let rate = Rate {
+        label: "Placement speed:",
+        base: ("base placement speed", base),
+        factors: vec![
+            (
+                "increased/reduced placement speed",
+                1.0 + db.sum(ModType::Inc, &["TotemPlacementSpeed"], cfg) / 100.0,
+            ),
+            (
+                "more/less placement speed",
+                db.more(&["TotemPlacementSpeed"], cfg),
+            ),
+            ("action speed modifier", action_speed),
+        ],
+        total: speed,
+    };
+    breakdown::rate(b, "TotemPlacementTime", &rate);
+}
+
+/// `breakdown.ActiveTotemLimit`, the life of the totems, and their defences
+/// (`CalcOffence.lua:1440-1462`).
+fn totem_breakdowns(
+    env: &Env<'_>,
+    skill: &MainSkill<'_>,
+    (db, cfg): (&dyn ModStore, &EvalConfig),
+    out: &mut Poe1CalcOutput,
+) {
+    let total = out.stat("TotemLife");
+    let life_mod = out.stat("TotemLifeMod");
+    let Some(b) = out.skill_breakdown() else {
+        return;
+    };
+    let limit = db.sum(
+        ModType::Base,
+        &["ActiveTotemLimit", "ActiveBallistaLimit"],
+        cfg,
+    );
+    let configured = env
+        .db
+        .override_val(&["TotemsSummoned"], &EvalConfig::default())
+        .and_then(|value| value.as_number());
+    let summoned = configured.unwrap_or(limit);
+    let from_config = env.config.input_number("TotemsSummoned").is_some();
+    breakdown::active_totems(b, summoned, from_config);
+    breakdown::set_mod(b, "TotemLifeMod", (db, cfg), &["TotemLife"]);
+    let level = totem_level(skill, db, cfg);
+    let base = env.constants.monster_tables.ally_life.at_level(level);
+    let multiplier = totem_life_mult(&skill.skill.id);
+    breakdown::totem_life(b, f64::from(level), (base, multiplier, life_mod), total);
+    for name in ["TotemEnergyShield", "TotemBlockChance", "TotemArmour"] {
+        breakdown::set_mod(b, name, (db, cfg), &[name]);
+    }
 }
 
 /// Applies `totemFireOnce` hit timing after final `Speed` is known (`CalcOffence.lua:2451-2454`).

@@ -2130,6 +2130,17 @@ button.danger {
   text-align: left;
 }
 
+.breakdown-lines {
+  margin-bottom: 0.5rem;
+  font-variant-numeric: tabular-nums;
+  white-space: pre-wrap;
+}
+
+.breakdown-footer,
+[data-tone="disabled"] {
+  color: var(--muted);
+}
+
 .breakdown-value {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

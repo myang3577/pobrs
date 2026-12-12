@@ -5,6 +5,10 @@ use pob_core::build_xml::SkillGroup;
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use pob_data_gen::game_data::{GemDef, SkillDef};
 
+use pob_core::breakdown::lua_format::num;
+use pob_core::breakdown::{BreakdownTable, Breakdowns, CalcBreakdown};
+
+use super::super::breakdown::calcs::defence::color;
 use super::super::buffs::curses;
 use super::super::buffs::gems::{self, GemEffect, slot_in_active_set, use_second_weapon_set};
 use super::super::modlib::modifier;
@@ -47,9 +51,13 @@ fn gem_req_triple(gem: &GemDef, skill: &SkillDef, level: u32) -> [f64; 3] {
 struct Requirement<'a> {
     /// The attributes, with the modifiers of the requirements.
     attributes: [f64; 3],
+    /// The attributes without the modifiers.
+    raw: [f64; 3],
     name: &'a str,
     /// The gem fields of the output hold the name instead of the item fields.
     is_gem: bool,
+    /// The colored name that the Calcs tab shows (`sourceName`).
+    label: String,
 }
 
 fn collect_requirements<'a>(env: &'a Env<'_>) -> Vec<Requirement<'a>> {
@@ -61,8 +69,15 @@ fn collect_requirements<'a>(env: &'a Env<'_>) -> Vec<Requirement<'a>> {
         .iter()
         .map(|item| Requirement {
             attributes: scaled(item.req, all),
+            raw: item.req,
             name: &item.name,
             is_gem: false,
+            label: env
+                .db
+                .state
+                .items
+                .get(&item.slot)
+                .map_or_default(|info| format!("{}{}", color::rarity(&info.rarity), info.name)),
         })
         .collect();
     let use_second = use_second_weapon_set(env.doc);
@@ -95,8 +110,16 @@ fn collect_requirements<'a>(env: &'a Env<'_>) -> Vec<Requirement<'a>> {
             let own = gem_req_triple(gem, skill, spec.level.unwrap_or(1));
             list.push(Requirement {
                 attributes: scaled(own, all * more),
+                raw: own,
                 name: &spec.name_spec,
                 is_gem: true,
+                label: format!(
+                    "{}{} ^7{}/{}",
+                    color::gem(skill.color),
+                    spec.name_spec,
+                    spec.level.unwrap_or(1),
+                    spec.quality.unwrap_or(0)
+                ),
             });
         }
     }
@@ -215,11 +238,16 @@ fn attribute_requirements(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         .flag(&["OmniscienceRequirements"], &cfg)
         .then(|| modifier(&env.db, &cfg, &["OmniAttributeRequirements"]));
     let ignore = env.db.flag(&["IgnoreAttributeRequirements"], &cfg);
-    let sources = if ignore {
+    let all_sources = if ignore && out.breakdowns.is_none() {
         Vec::new()
     } else {
         collect_requirements(env)
     };
+    let attributes = out_attributes(out);
+    if let Some(b) = out.breakdown() {
+        requirement_tables(b, &all_sources, omni_mult, attributes);
+    }
+    let sources = if ignore { Vec::new() } else { all_sources };
     let attrs: &[(&str, Option<usize>)] = if omni_mult.is_some() {
         &[
             ("Omni", None),
@@ -237,6 +265,67 @@ fn attribute_requirements(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         if let Some(best) = best.filter(|(req, _)| *req > out.stat(&format!("Req{target}"))) {
             write_req_output(out, target, best);
         }
+    }
+}
+
+/// `Str`, `Dex`, `Int`, and `Omni`, for the requirement tables.
+fn out_attributes(out: &Poe1CalcOutput) -> [f64; 4] {
+    ["Str", "Dex", "Int", "Omni"].map(|name| out.stat(name))
+}
+
+/// A row of a requirement table: the requirement as a number and the cells.
+fn requirement_row(
+    source: &Requirement<'_>,
+    index: usize,
+    omni_mult: Option<f64>,
+    attribute: f64,
+) -> (f64, Vec<String>) {
+    let mut req = source.attributes[index];
+    if let Some(omni) = omni_mult {
+        req = (req / (omni - 1.0)).floor();
+    }
+    let text = if req > attribute {
+        format!("{}{}", color::NEGATIVE, num(req))
+    } else {
+        num(req)
+    };
+    let kind = if source.is_gem { "Gem" } else { "Item" };
+    (req, vec![text, kind.to_owned(), source.label.clone()])
+}
+
+/// `breakdown["Req"..attr]` (`CalcPerform.lua:2197-2240`). The Calcs tab shows the highest
+/// requirement first.
+fn requirement_tables(
+    b: &mut Breakdowns,
+    sources: &[Requirement<'_>],
+    omni_mult: Option<f64>,
+    attributes: [f64; 4],
+) {
+    let names = ["Str", "Dex", "Int", "Omni"];
+    let mut rows: [Vec<(f64, Vec<String>)>; 4] = Default::default();
+    for index in 0..3 {
+        let target = if omni_mult.is_some() { 3 } else { index };
+        rows[target].extend(
+            sources
+                .iter()
+                .filter(|source| source.raw[index] > 0.0)
+                .map(|source| requirement_row(source, index, omni_mult, attributes[target])),
+        );
+    }
+    let count = if omni_mult.is_some() { 4 } else { 3 };
+    for (name, mut list) in names.into_iter().zip(rows).take(count) {
+        list.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let mut table = BreakdownTable::new(&[name, "Source", "Source Name"]);
+        table.rows = list.into_iter().map(|(_, row)| row).collect();
+        b.set_breakdown(
+            format!("Req{name}"),
+            CalcBreakdown {
+                lines: Vec::new(),
+                tables: vec![table],
+                radius: None,
+                mods: Vec::new(),
+            },
+        );
     }
 }
 

@@ -1,9 +1,9 @@
 //! Builds `EvalConfig` from `stat_set.base_flags`, `skill_types`, weapon, and hand
-//! (`CalcActiveSkill` upstream).
+//! (`CalcActiveSkill` upstream), and sets the conditions that the use of a skill gives.
 
 use std::collections::BTreeSet;
 
-use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore};
+use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags};
 use pob_data_gen::game_data::SkillDef;
 
 use super::super::items::Weapon;
@@ -16,13 +16,13 @@ pub(super) fn is_ranged_weapon(kind: &str) -> bool {
 
 /// Whether the skill only inflicts Ailments as though it hits. Such a hit cannot be avoided and
 /// deals no damage itself.
-pub(super) fn is_fake_hit(cfg: &EvalConfig) -> bool {
+pub(in crate::calc) fn is_fake_hit(cfg: &EvalConfig) -> bool {
     cfg.base_flags.contains("fakeHit")
 }
 
 /// Whether the skill hits with the damage, the speed, and the crit chance of a weapon or an unarmed
 /// hand. A non-weapon attack has the modifiers of attacks, and its own damage.
-pub(super) fn is_weapon_attack(cfg: &EvalConfig) -> bool {
+pub(in crate::calc) fn is_weapon_attack(cfg: &EvalConfig) -> bool {
     cfg.base_flags.contains("attack")
 }
 
@@ -203,10 +203,7 @@ pub(super) fn skill_cfg(
         slot_name: slot_name.map(|slot| slot.trim_end_matches(" Swap").to_owned()),
         base_flags: skill_flags,
         // `CalcActiveSkill.lua:688,702`: the effective mode uses the enemy distance.
-        distance: env.mode.effective().then(|| {
-            env.db
-                .get_multiplier("enemyDistance", &EvalConfig::default())
-        }),
+        distance: env.mode.effective().then(|| env.enemy_distance()),
         ..EvalConfig::default()
     };
     if setup.gem_corrupted {
@@ -216,4 +213,66 @@ pub(super) fn skill_cfg(
         cfg.conditions.insert(cond.to_owned(), true);
     }
     cfg
+}
+
+/// Whether the user of a skill with `flags` uses it in person: it is not triggered, and not a
+/// trap, a mine, or a totem. Only `skillData.triggered` counts. The `Triggered` skill type, which
+/// meta supports add, does not (`CalcPerform.lua:378`). Non-minion on-death skills get the value
+/// at `:1417`.
+fn used_in_person(setup: &SkillSetup, flags: &BTreeSet<String>) -> bool {
+    let has = |flag: &str| flags.contains(flag);
+    let set = |key: &str| setup.data.get(key).is_some_and(|v| *v != 0.0);
+    let triggered = set("triggered") || (set("triggeredOnDeath") && !has("minion"));
+    !triggered && !has("trap") && !has("mine") && !has("totem")
+}
+
+/// Sets the conditions that the use of a skill with `setup` gives its user
+/// (`CalcPerform.lua:378-383`, `418`, and `445-462`).
+pub(super) fn apply_use_conditions(env: &mut Env, setup: &SkillSetup, disabled: bool) {
+    if !env.mode.combat() {
+        return;
+    }
+    // A disabled skill has no flags and no skill data upstream, but it keeps its skill types
+    // (`CalcActiveSkill.lua:731`).
+    let flags = if disabled {
+        BTreeSet::new()
+    } else {
+        resolve_skill_flags(setup, env.gear.weapon.as_ref())
+    };
+    let has = |flag: &str| flags.contains(flag);
+    let uses = disabled || used_in_person(setup, &flags);
+    let in_person = !has("trap") && !has("mine") && !has("totem");
+    let hits = has("hit") && !has("fakeHit") && in_person;
+    let totem_hits = has("totem") && has("hit");
+    let used_type = |skill_type: &str| uses && setup.types.contains(skill_type);
+    for (condition, met) in [
+        ("AttackedRecently", uses && has("attack")),
+        ("CastSpellRecently", uses && !has("attack") && has("spell")),
+        ("Channelling", used_type("Channel")),
+        ("UsedMovementSkillRecently", used_type("Movement")),
+        ("UsedVaalSkillRecently", used_type("Vaal")),
+        ("HitRecently", hits),
+        ("HitSpellRecently", hits && has("spell")),
+        ("HaveTotem", has("totem")),
+        ("SummonedTotemRecently", has("totem")),
+        ("TotemsHitRecently", totem_hits),
+        ("TotemsSpellHitRecently", totem_hits && has("spell")),
+    ] {
+        if met {
+            env.db.state.set_condition(condition, true);
+        }
+    }
+}
+
+/// Sets the conditions that its skill gives a minion.
+pub(in crate::calc) fn apply_minion_skill_conditions(env: &mut Env, setup: &SkillSetup) {
+    apply_use_conditions(env, setup, false);
+    if !env.mode.combat() {
+        return;
+    }
+    let state = &mut env.db.state;
+    // Every skill of a minion is a minion skill (`CalcActiveSkill.lua:1194`).
+    if !setup.skill_flags.contains("duration") {
+        state.set_condition("UsedMinionSkillRecently", true);
+    }
 }

@@ -4,6 +4,8 @@
 
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModStore, ModType};
 
+use super::super::breakdown::calcs::defence::ehp;
+use super::super::breakdown::calcs::defence::taken::{self, EnemyDamage};
 use super::super::offence::pvp_scaled_damage;
 use super::super::output::Poe1CalcOutput;
 use super::super::setup::Env;
@@ -126,8 +128,11 @@ pub(super) fn survival_time(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         0.0
     };
     out.set("enemySkillTime", time);
-    let survival = out.stat("TotalNumberOfHits") * time;
-    out.set_unbounded("EHPSurvivalTime", survival);
+    let hits = out.stat("TotalNumberOfHits");
+    out.set_unbounded("EHPSurvivalTime", hits * time);
+    if let Some(b) = out.breakdown() {
+        ehp::survival_time(b, hits, time);
+    }
 }
 
 /// `PvPTotalTakenHit`: the hit of the enemy after the scaling of player versus player combat, when
@@ -150,7 +155,7 @@ pub(super) fn pvp_taken(env: &Env<'_>, out: &mut Poe1CalcOutput) {
 }
 
 /// `calcs.actionSpeedMod` of the enemy.
-fn action_speed_mod(env: &Env<'_>) -> f64 {
+pub(in crate::calc) fn action_speed_mod(env: &Env<'_>) -> f64 {
     let cfg = cfg();
     let db = &env.enemy_db;
     let minimum = db.max_val(&["MinimumActionSpeed"], &cfg).unwrap_or(0.0);
@@ -303,6 +308,7 @@ pub(super) fn record_enemy_damage(
             .at_level(env.enemy_level)
             / 100.0;
     let (converted_total, converted) = physical_conversion(&env.enemy_db, skill_bonus);
+    let mut lines: [EnemyDamage; 5] = Default::default();
     for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
         let raw = env.enemy.damage(kind)
             + env.enemy_db.sum(
@@ -316,16 +322,30 @@ pub(super) fn record_enemy_damage(
         } else {
             1.0
         };
-        let scaled = (raw * remaining * enemy_damage_mult(&env.enemy_db, kind)
+        let mult = enemy_damage_mult(&env.enemy_db, kind);
+        let scaled = (raw * remaining * mult
             + phys_raw
                 * converted[i]
                 * enemy_converted_damage_mult(&env.enemy_db, kind, "Physical"))
             * crit_effect;
         enemy_dmg[i] = scaled;
+        lines[i] = EnemyDamage {
+            configured: env
+                .config
+                .input_number(&format!("enemy{kind}Damage"))
+                .is_some(),
+            raw,
+            mult,
+            crit_effect,
+            total: scaled,
+        };
         out.set(&format!("{kind}EnemyDamage"), scaled);
     }
     out.set("totalEnemyDamageIn", total_enemy_in);
     out.set("totalEnemyDamage", enemy_dmg.iter().sum());
+    if let Some(b) = out.breakdown() {
+        taken::enemy_damage(b, &lines);
+    }
     (total_enemy_in, enemy_dmg)
 }
 
