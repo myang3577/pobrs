@@ -197,3 +197,25 @@ fn killed_enemy_explodes_with_the_chance_of_the_source_of_the_gem() -> Result<()
     assert_eq!(num(&second, "HitChance")?, 100.0);
     Ok(())
 }
+
+#[test]
+fn an_explosion_group_without_a_source_leaves_the_build() -> Result<(), String> {
+    // The main group is a saved explosion group, and no passive lets enemies explode any more.
+    // Upstream does not mark the group, so it removes it, and the number of the removed main
+    // group then selects the last group (`CalcSetup.lua:2031`, `:2132-2159`).
+    let skills = r#"<Skill enabled="true"/>
+        <Skill source="Explode" enabled="true"><Gem skillId="EnemyExplode" level="1" enabled="true"/></Skill>"#;
+    let (mut doc, tree, data, constants) = explosion_build("1", skills, "")?;
+    doc.meta.main_socket_group = 2;
+    let game = Poe2GameData {
+        tree: &tree,
+        data: &data,
+        constants: &constants,
+    };
+    let synced = with_granted_groups(&doc, &game).ok_or("no group changes")?;
+    assert_eq!(synced.skill_sets[0].groups.len(), 1);
+    assert_eq!(synced.meta.main_socket_group, 1);
+    let out = calculate_build(&doc, &tree, &data, &constants).output;
+    assert_eq!(out.number("ExplodeChance"), None);
+    Ok(())
+}

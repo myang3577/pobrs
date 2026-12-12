@@ -6,7 +6,8 @@ use serde_json::{Value, json};
 
 use crate::common::builders::{num, weapon_base};
 use crate::common::{
-    eval_build, eval_build_with_data, eval_build_with_gems, fire_spell, gem_slot, skill_def,
+    BOW_ITEMS, eval_build, eval_build_with_data, eval_build_with_gems, fire_spell, gem_slot,
+    skill_def,
 };
 use crate::skills::skill_base_mods::base_mod;
 
@@ -148,12 +149,8 @@ fn a_main_group_without_an_active_skill_uses_the_unarmed_attack_also_with_a_weap
     bow_attack["levels"][0]["level"] = json!(20);
     let skills = json!([attack("MeleeUnarmedPlayer"), bow_attack, attack("Shot")]);
     let bases = json!([weapon_base("Short Bow", "Bow", 100.0, 5.0, 1.0, None)]);
-    let items = r#"<Items activeItemSet="1"><Item id="1">
-Rarity: NORMAL
-Short Bow
-</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1"/></ItemSet></Items>"#;
     let group = r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="Shot" skillId="Shot" level="1" enabled="false"/></Skill>"#;
-    let out = eval_build(&skills, &bases, items, group, "")?;
+    let out = eval_build(&skills, &bases, BOW_ITEMS, group, "")?;
     assert_eq!(out.number("GemLevel"), None);
     assert!(num(&out, "Speed")? > 0.0);
     Ok(())

@@ -1,9 +1,13 @@
 //! Radius jewels and corrupted gem conditions.
 
+use pob_data_gen::tree::PassiveTreeData;
+use pob_poe2::calc::{Poe2GameData, with_granted_groups};
 use serde_json::{Value, json};
 
 use crate::common::builders::{num, sorceress_class};
-use crate::common::{calc_jewel_build, eval_build, fire_spell};
+use crate::common::{
+    calc_jewel_build, eval_build, fire_spell, jewel_build, skill_def, standard_constants,
+};
 use crate::skills::skill_base_mods::base_mod;
 
 /// One node of the test tree: `(id, name, kind, stat, x)`. The jewel socket is node 2 at the
@@ -12,11 +16,8 @@ type TestNode = (u32, &'static str, &'static str, &'static str, f64);
 
 const UNALLOCATED: &str = "Unallocated";
 
-fn calc(
-    nodes: &[TestNode],
-    jewel_lines: &str,
-    radius: &str,
-) -> Result<pob_poe2::calc::CalcResult, String> {
+/// The test tree with `nodes`, and the allocated nodes.
+fn test_tree(nodes: &[TestNode]) -> Result<(PassiveTreeData, String), String> {
     let mut groups = vec![json!({"id":1,"x":0.0,"y":0.0,"orbits":[0],"nodes":[1,2]})];
     let mut tree_nodes = vec![
         json!({"mastery_effect_ids": [], "free_allocate": false, "id":1,"name":"R","kind":"class_start","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":1,"orbit":0,"orbit_index":0}),
@@ -26,7 +27,7 @@ fn calc(
         groups.push(json!({"id":id,"x":x,"y":0.0,"orbits":[0],"nodes":[id]}));
         tree_nodes.push(json!({"mastery_effect_ids": [], "free_allocate": false, "id":id,"name":name,"kind":kind,"stats":[stat],"in_edges":[],"out_edges":[],"grant_passive_points":0,"group_id":id,"orbit":0,"orbit_index":0}));
     }
-    let tree: pob_data_gen::tree::PassiveTreeData = serde_json::from_value(json!({
+    let tree: PassiveTreeData = serde_json::from_value(json!({
         "mastery_effects": {},
         "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":groups,"nodes":tree_nodes,
         "classes":[sorceress_class()]
@@ -39,6 +40,15 @@ fn calc(
         .chain(["2".to_owned()])
         .collect::<Vec<_>>()
         .join(",");
+    Ok((tree, allocated))
+}
+
+fn calc(
+    nodes: &[TestNode],
+    jewel_lines: &str,
+    radius: &str,
+) -> Result<pob_poe2::calc::CalcResult, String> {
+    let (tree, allocated) = test_tree(nodes)?;
     calc_jewel_build(&tree, &allocated, jewel_lines, radius)
 }
 
@@ -222,7 +232,7 @@ fn baryanic_leylines_upgrades_only_non_unique_time_lost_jewel_radius() -> Result
     assert_eq!(parsed.mods[0].value, ModValue::Number(40.0));
 
     // Small base reaches 1200 (1000 * 1.2); +40% reaches 1680 (1400 * 1.2).
-    let tree: pob_data_gen::tree::PassiveTreeData = serde_json::from_value(json!({
+    let tree: PassiveTreeData = serde_json::from_value(json!({
         "mastery_effects": {},
         "game":"poe2","tree_version":"0_5","upstream_commit":"t",
         "groups":[
@@ -282,5 +292,53 @@ Radius: Small
         (str_uniq, outer_uniq, affected_uniq),
         (7.0, 1200.0, vec![1])
     );
+    Ok(())
+}
+
+/// The number of explosion gems of a build whose jewel has `jewel_lines` and an unallocated
+/// notable in its radius that lets enemies explode, after upstream gives the build its groups.
+fn radius_explosion_gems(jewel_lines: &str) -> Result<usize, String> {
+    let nodes = [(
+        3,
+        UNALLOCATED,
+        "notable",
+        "Enemies you kill have a 10% chance to Explode, dealing a tenth of their maximum Life as Fire Damage",
+        100.0,
+    )];
+    let (tree, allocated) = test_tree(&nodes)?;
+    let doc = jewel_build(
+        &allocated,
+        jewel_lines,
+        "Small",
+        r#"<Skill enabled="true"/>"#,
+    )?;
+    let explode = skill_def("EnemyExplode", None, &["Damage"], &[], &json!([]));
+    let data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe2", "upstream_commit": "t", "gems": [], "bases": [], "skills": [explode]
+    })))
+    .map_err(|e| e.to_string())?;
+    let constants = standard_constants()?;
+    let game = Poe2GameData {
+        tree: &tree,
+        data: &data,
+        constants: &constants,
+    };
+    let synced = with_granted_groups(&doc, &game).unwrap_or(doc);
+    Ok(synced.skill_sets[0]
+        .groups
+        .iter()
+        .filter(|group| group.source.as_deref() == Some("Explode"))
+        .map(|group| group.gems.len())
+        .sum())
+}
+
+#[test]
+fn an_unallocated_node_in_the_radius_of_a_jewel_lets_enemies_explode() -> Result<(), String> {
+    // Upstream builds the unallocated nodes in the radius of a jewel function too, so a node with
+    // `CanExplode` is a source (`CalcSetup.lua:334-338`, `:1350-1356`). Reduced from
+    // `pobbin_RPEDNm2Cy5Vy`, whose Timeless jewel has Explosive Empowerment in its radius.
+    assert_eq!(radius_explosion_gems(GRANT)?, 1);
+    // A jewel without a radius function does not build the nodes in its radius.
+    assert_eq!(radius_explosion_gems("+5 to Strength")?, 0);
     Ok(())
 }
