@@ -1,8 +1,9 @@
 //! `FullDPS` aggregation across stacking dots, cull, and weapon sets.
 
 use super::{ZERO_RESIST, dot_bundle, dot_group};
-use crate::calc::fixtures::{START_NODE, eval_main};
+use crate::calc::fixtures::{START_NODE, eval_main, mapping_entry};
 use pob_core::CalcMode;
+use serde_json::{Value, json};
 
 use crate::{Node, Spec, TestResult, build_xml, tree};
 
@@ -189,5 +190,52 @@ fn full_dps_rows_keep_group_indices_and_apply_count_and_cull() -> TestResult {
         .map(|component| component.value)
         .collect();
     assert_eq!(values, [first.combined_dps, last.combined_dps]);
+    Ok(())
+}
+
+/// Full DPS of the damage over time skill as a totem skill, with the `TestStrike` group or the
+/// totem group as the main group.
+fn totem_full_dps(totem_is_main: bool) -> Result<f64, Box<dyn std::error::Error>> {
+    const EXTRA_TOTEMS: &str = "number_of_additional_totems_allowed";
+    let (mut bundle, mut consts) = dot_bundle()?;
+    let skill = bundle
+        .skills
+        .iter_mut()
+        .find(|s| s.id == "LightningDot")
+        .ok_or("missing LightningDot")?;
+    skill.skill_types.push("SummonsTotem".to_owned());
+    let set = &mut skill.stat_sets[0];
+    set.base_flags.push("totem".to_owned());
+    set.constant_stats = serde_json::from_value(json!([{"key": EXTRA_TOTEMS, "value": 2.0}]))?;
+    let limit = mapping_entry("ActiveTotemLimit", "BASE", &Value::Null, 0, &json!([]))?;
+    consts.skill_stat_map.insert(EXTRA_TOTEMS.to_owned(), limit);
+    let node = Node(
+        2,
+        "Totems",
+        "notable",
+        &["Each Totem applies 1% increased Damage taken to Enemies near it"],
+    );
+    let out = eval_main(
+        &bundle,
+        &consts,
+        &Spec {
+            nodes: &[2],
+            groups: &dot_group("", 1),
+            config: &ZERO_RESIST,
+            skill: !totem_is_main,
+            ..Spec::default()
+        },
+        &[START_NODE, node],
+    )?;
+    Ok(out.stat("FullDPS"))
+}
+
+#[test]
+fn full_dps_uses_the_totems_of_each_skill() -> TestResult {
+    // Upstream calculates each skill of Full DPS as the main skill (`Calcs.lua:180-181`). On the
+    // real build `2vz5a2ZMyfcl`, it gives 18,306,839.6 Full DPS with the totem skill or Steelskin
+    // as the main skill.
+    assert!((totem_full_dps(true)? - 103.0).abs() < 1e-6);
+    assert!((totem_full_dps(false)? - 103.0).abs() < 1e-6);
     Ok(())
 }

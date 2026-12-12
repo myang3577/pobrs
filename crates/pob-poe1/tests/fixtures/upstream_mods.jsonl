@@ -12,6 +12,7 @@
 {"line": "1% of Attack Damage Leeched as Life and Mana if you've Killed Recently", "mods": [{"name": "DamageLeech", "type": "BASE", "value": 1, "flags": 1, "tags": [{"type": "Condition", "var": "KilledRecently"}]}]}
 {"line": "1% of Attack Damage Leeched as Mana", "mods": [{"name": "DamageManaLeech", "type": "BASE", "value": 1, "flags": 1}]}
 {"line": "1% of Damage Leeched as Life", "mods": [{"name": "DamageLifeLeech", "type": "BASE", "value": 1}]}
+{"line": "10% chance for Hits to ignore Enemy Physical Damage Reduction while you have Sacrificial Zeal", "mods": [{"name": "ChanceToIgnoreEnemyPhysicalDamageReduction", "type": "BASE", "value": 10}]}
 {"line": "10% increased Area of Effect per second you've been stationary, up to a maximum of 50%", "mods": [{"name": "AreaOfEffect", "type": "INC", "value": 10, "tags": [{"globalLimit": 50, "globalLimitKey": "ExpansiveMight", "limitTotal": true, "type": "Multiplier", "var": "StationarySeconds"}]}]}
 {"line": "10% increased Brand Damage", "mods": [{"name": "Damage", "type": "INC", "value": 10, "keywordFlags": 1048576}]}
 {"line": "10% increased Damage Over Time with Bow Skills", "mods": [{"name": "Damage", "type": "INC", "value": 10, "flags": 8, "keywordFlags": 1024}]}
@@ -46,6 +47,7 @@
 {"line": "20% reduced Curse Duration", "mods": [{"name": "Duration", "type": "INC", "value": -20, "keywordFlags": 2}]}
 {"line": "3% increased Attack Speed with Two Handed Melee Weapons", "mods": [{"name": "Speed", "type": "INC", "value": 3, "flags": 603979781}]}
 {"line": "30% of Fire Damage Converted to Chaos Damage", "mods": [{"name": "FireDamageConvertToChaos", "type": "BASE", "value": 30}]}
+{"line": "30% reduced Essence Drain and Soulrend Projectile Speed", "mods": [{"name": "ProjectileSpeed", "type": "INC", "value": -30}]}
 {"line": "35% less Burning Damage", "mods": [{"name": "FireDamage", "type": "MORE", "value": -35, "keywordFlags": 134217728}]}
 {"line": "35% less Physical and Chaos Damage Taken while Sane", "mods": [{"name": "PhysicalDamageTaken", "type": "MORE", "value": -35, "tags": [{"neg": true, "type": "Condition", "var": "Insane"}]}, {"name": "ChaosDamageTaken", "type": "MORE", "value": -35, "tags": [{"neg": true, "type": "Condition", "var": "Insane"}]}]}
 {"line": "350 Physical Damage taken on Minion Death", "mods": [{"name": "HeartboundLoopSelfDamage", "type": "LIST", "value": {"baseDamage": 350, "damageType": "physical"}}]}
@@ -92,6 +94,7 @@
 {"line": "Battlemage", "mods": [{"name": "Battlemage", "type": "FLAG", "value": true}, {"name": "MainHandWeaponDamageAppliesToSpells", "type": "MAX", "value": 100}]}
 {"line": "Cannot Block", "mods": [{"name": "CannotBlockAttacks", "type": "FLAG", "value": true}, {"name": "CannotBlockSpells", "type": "FLAG", "value": true}]}
 {"line": "Cannot Poison Enemies with at least 12 Poisons on them", "mods": [{"name": "PoisonStackLimit", "type": "MIN", "value": 12}]}
+{"line": "Caustic Arrow and Scourge Arrow fire 40% more projectiles", "mods": [{"name": "ProjectileCount", "type": "MORE", "value": 40}]}
 {"line": "Chance to Block is Lucky", "mods": [{"name": "BlockChanceIsLucky", "type": "FLAG", "value": true}, {"name": "ProjectileBlockChanceIsLucky", "type": "FLAG", "value": true}, {"name": "SpellBlockChanceIsLucky", "type": "FLAG", "value": true}, {"name": "SpellProjectileBlockChanceIsLucky", "type": "FLAG", "value": true}]}
 {"line": "Channelling Skills Cost -4 Mana", "mods": [{"name": "ManaCostNoMult", "type": "BASE", "value": -4, "tags": [{"skillType": 48, "type": "SkillType"}]}]}
 {"line": "Chaos Resistance is doubled", "mods": [{"name": "ChaosResist", "type": "MORE", "value": 100, "tags": [{"globalLimit": 100, "globalLimitKey": "ChaosResistDoubledLimit", "type": "Multiplier", "var": "ChaosResistDoubled"}]}, {"name": "Multiplier:ChaosResistDoubled", "type": "OVERRIDE", "value": 1}]}
@@ -104,6 +107,7 @@
 {"line": "Defences from Equipped Body Armour are doubled if it has no Socketed Gems", "mods": [{"name": "Defences", "type": "MORE", "value": 100, "tags": [{"threshold": 0, "type": "MultiplierThreshold", "upper": true, "var": "SocketedGemsInBody Armour"}, {"type": "Condition", "var": "UsingBody Armour"}, {"slotName": "Body Armour", "type": "SlotName"}, {"globalLimit": 100, "globalLimitKey": "OathOfTheMajiLimit", "type": "Multiplier", "var": "OathOfTheMajiDoubled"}]}, {"name": "Multiplier:OathOfTheMajiDoubled", "type": "OVERRIDE", "value": 1, "tags": [{"slotName": "Body Armour", "type": "SlotName"}]}]}
 {"line": "Enemies Withered by you have -2% to all Resistances", "mods": [{"name": "EnemyModifier", "type": "LIST", "value": {"mod": {"name": "ElementalResist", "type": "BASE", "value": -2, "tags": [{"threshold": 1, "type": "MultiplierThreshold", "var": "WitheredStack"}]}}}, {"name": "EnemyModifier", "type": "LIST", "value": {"mod": {"name": "ChaosResist", "type": "BASE", "value": -2, "tags": [{"threshold": 1, "type": "MultiplierThreshold", "var": "WitheredStack"}]}}}]}
 {"line": "Enemies killed explode dealing 10% of their Life as Fire Damage", "mods": [{"name": "ExplodeMod", "type": "LIST", "value": {"amount": 10, "chance": 1, "keyOfScaledMod": "chance", "type": "Fire"}}, {"name": "CanExplode", "type": "FLAG", "value": true}]}
+{"line": "Essence Drain and Soulrend fire 2 additional Projectiles", "mods": [{"name": "ProjectileCount", "type": "BASE", "value": 2}]}
 {"line": "Flasks applied to you have 10% reduced Effect", "mods": [{"name": "FlaskEffect", "type": "INC", "value": -10, "tags": [{"actor": "player", "type": "ActorCondition"}]}]}
 {"line": "Frost Shield has +125 to maximum Life per Stage", "mods": [{"name": "ExtraSkillStat", "type": "LIST", "value": {"key": "frost_globe_health_per_stage", "value": 125}, "tags": [{"skillName": "Frost Shield", "type": "SkillName"}]}]}
 {"line": "Gain 1 Mana per Enemy Hit with Melee Weapons", "mods": [{"name": "ManaOnHit", "type": "BASE", "value": 1, "flags": 67108868}]}
@@ -119,7 +123,9 @@
 {"line": "Grants 2 Life per Enemy Hit", "mods": [{"name": "LifeOnHit", "type": "BASE", "value": 2, "flags": 4, "tags": [{"type": "Condition", "var": "{Hand}Attack"}]}]}
 {"line": "Grants Armour equal to 4% of your Reserved Mana to you and Allies within 6 metres", "mods": [{"name": "GrantReservedManaAsAura", "type": "LIST", "value": {"mod": {"name": "Armour", "type": "BASE", "value": 0.04}}}]}
 {"line": "Hits always Shock", "mods": [{"name": "EnemyShockChance", "type": "BASE", "value": 100}]}
+{"line": "Hits have 50% chance to ignore Enemy Physical Damage Reduction while you have Sacrificial Zeal", "mods": [{"name": "ChanceToIgnoreEnemyPhysicalDamageReduction", "type": "BASE", "value": 50}]}
 {"line": "Hits have 6% chance to deal 50% more Area Damage", "mods": [{"name": "Damage", "type": "MORE", "value": 3, "flags": 516}]}
+{"line": "Hits overwhelm 10% of Physical Damage Reduction while you have Sacrificial Zeal", "mods": [{"name": "EnemyPhysicalDamageReduction", "type": "BASE", "value": -10}]}
 {"line": "Hits with Prismatic Skills always Sap", "mods": [{"name": "EnemySapChance", "type": "BASE", "value": 100, "flags": 4, "tags": [{"skillType": 102, "type": "SkillType"}]}]}
 {"line": "Immune to Chill", "mods": [{"name": "ChillImmune", "type": "FLAG", "value": true}]}
 {"line": "Inflict Cold Exposure on Hit", "mods": [{"name": "ColdExposureChance", "type": "BASE", "value": 100, "tags": [{"type": "Condition", "var": "Effective"}]}]}
@@ -150,6 +156,8 @@
 {"line": "Socketed Support Gems can also Support Skills from your Main Hand", "mods": [{"name": "LinkedSupport", "type": "LIST", "value": {"targetSlotName": "Weapon 1"}}]}
 {"line": "Spells Cast by Totems have 4% increased Cast Speed", "mods": [{"name": "Speed", "type": "INC", "value": 4, "flags": 18, "keywordFlags": 16384}]}
 {"line": "Take 250 Chaos Damage per Second during Effect", "mods": [{"name": "ChaosDegen", "type": "BASE", "value": 250, "tags": [{"type": "Condition", "var": "UsingFlask"}]}]}
+{"line": "Tornado Shot fires 2 additional secondary Projectiles", "mods": [{"name": "tornadoShotSecondaryProjectiles", "type": "BASE", "value": 2}]}
+{"line": "Tornado Shot fires an additional secondary Projectile", "mods": [{"name": "tornadoShotSecondaryProjectiles", "type": "BASE", "value": 1}]}
 {"line": "Totems fire 2 additional Projectiles", "mods": [{"name": "ProjectileCount", "type": "BASE", "value": 2, "keywordFlags": 16384}]}
 {"line": "Traps and Mines have a 25% chance to Poison on Hit", "mods": [{"name": "PoisonChance", "type": "BASE", "value": 25, "keywordFlags": 12288}]}
 {"line": "Unaffected by Ignite or Shock if Maximum Life and Maximum Mana are within 500", "mods": [{"name": "SelfIgniteEffect", "type": "MORE", "value": -100, "tags": [{"stat": "MaximumLifeManaDifference", "threshold": 500, "type": "StatThreshold", "upper": true}]}, {"name": "SelfShockEffect", "type": "MORE", "value": -100, "tags": [{"stat": "MaximumLifeManaDifference", "threshold": 500, "type": "StatThreshold", "upper": true}]}]}

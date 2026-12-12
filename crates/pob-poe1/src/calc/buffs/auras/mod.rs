@@ -474,6 +474,9 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
     }
     pass.global_db.into_iter().for_each(|m| env.db.add_mod(m));
     pass.ailment_sources.commit(env);
+    // Upstream calculates the flask recovery again before the curses on the player and the
+    // buffs (`CalcPerform.lua:3216`).
+    super::flasks::apply_recovery(&mut env.db, &env.flask_recoveries);
     curses::extra::collect(env, &mut pass.curses);
     curses::apply(env, pass.curses, out);
     pass.totem_auras.apply(&mut env.db);

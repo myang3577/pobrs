@@ -68,8 +68,13 @@ fn enabled_herald_of_purity_reports_its_sentinel_limit() -> TestResult {
     let disabled = enabled.replacen("enabled=\"true\"", "enabled=\"false\"", 1);
     let key = "ActiveSentinelOfPurityLimit";
     assert_eq!(eval(&bundle, &enabled, &[START_NODE], &[])?.stat(key), 4.0);
+    // Upstream creates the skills of the main group also when it is disabled
+    // (`CalcSetup.lua:1826`): a disabled main Herald of Purity reports the limit 4, another
+    // disabled group none.
+    assert_eq!(eval(&bundle, &disabled, &[START_NODE], &[])?.stat(key), 4.0);
+    let after_main = format!("<Skill enabled=\"true\" slot=\"\"/>{disabled}");
     assert!(
-        !eval(&bundle, &disabled, &[START_NODE], &[])?
+        !eval(&bundle, &after_main, &[START_NODE], &[])?
             .stats
             .contains_key(key)
     );

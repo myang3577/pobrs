@@ -6,7 +6,7 @@ use crate::mod_parser::modifier::{ModFields, base, flag, inc, more};
 use crate::mod_parser::skill_type::{SUMMONS_TOTEM, TRIGGERED};
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::tag::{
-    cond, distance_ramp, not_cond, not_skill_type, skills, stat_at_least, stat_at_most,
+    cond, distance_ramp, not_cond, not_skill_type, stat_at_least, stat_at_most,
 };
 
 pub(super) static ARROWS: &[Special] = &[
@@ -35,11 +35,11 @@ pub(super) static ARROWS: &[Special] = &[
             ]
         },
     ),
+    // Upstream passes `nil` before the tag to `modLib.createMod`, which stores the tag at index 2.
+    // `ipairs` never reaches it, so the line applies to all skills.
     (
         "caustic arrow and scourge arrow fire (%d+)%% more projectiles",
-        |c| {
-            vec![more("ProjectileCount", c.num(1)).tag(skills(&["Caustic Arrow", "Scourge Arrow"]))]
-        },
+        |c| vec![more("ProjectileCount", c.num(1))],
     ),
     ("arrows pierce an additional target", |_| {
         vec![base("PierceCount", 1.0).keywords(KF::ARROW)]
