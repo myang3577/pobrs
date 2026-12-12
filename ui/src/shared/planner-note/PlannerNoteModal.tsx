@@ -4,9 +4,8 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { COLOUR_CODES, FONT_TAGS, colourTag, insertText, wrapInTag } from "./note-markup";
+import { COLOR_TAGS, FONT_TAGS, colorTagOf, insertMarkup } from "./note-markup";
 import type { CSSProperties, JSX } from "react";
-import type { MarkupEdit, Selected } from "./note-markup";
 import { useRef, useState } from "react";
 import { Modal } from "../../header/modals/Modal";
 
@@ -20,12 +19,33 @@ interface PlannerNoteModalProps {
   readonly onClose: () => void;
 }
 
+/** The index of the first character of a text. */
+const TEXT_START = 0;
+
 const HOVER_TEXT = "Click to insert tag, then type inside the curly braces.";
 
 /** The text colour of each colour button. */
 const COLOUR_STYLES: Readonly<Record<string, CSSProperties>> = Object.fromEntries(
-  COLOUR_CODES.map(({ name, hex }) => [name, { color: `#${hex}` }]),
+  COLOR_TAGS.map(({ label, hex }) => [label, { color: `#${hex}` }]),
 );
+
+interface Selection {
+  readonly start: number;
+  readonly end: number;
+}
+
+/** The text with `inserted` in place of the selection, and the caret after it. */
+function insertAtCaret(
+  text: string,
+  selection: Selection,
+  inserted: string,
+): { readonly text: string; readonly caret: number } {
+  const before = text.slice(TEXT_START, selection.start);
+  return {
+    caret: before.length + inserted.length,
+    text: `${before}${inserted}${text.slice(selection.end)}`,
+  };
+}
 
 function saveTitle(text: string): string | undefined {
   if (text === "") {
@@ -35,8 +55,8 @@ function saveTitle(text: string): string | undefined {
 }
 
 /**
- * The editor of a note that the build planner file shows on a gem, an item slot, or a passive node
- * (upstream `main:OpenNoteEditPopup`).
+ * The editor of a note that the build planner file shows on a gem or an item slot (upstream
+ * `main:OpenNoteEditPopup`).
  */
 function PlannerNoteModal({
   title,
@@ -47,11 +67,13 @@ function PlannerNoteModal({
 }: PlannerNoteModalProps): JSX.Element {
   const [text, setText] = useState(initial);
   const editRef = useRef<HTMLTextAreaElement>(null);
-  function apply(change: (selected: Selected) => MarkupEdit): void {
+  function apply(
+    change: (selection: Selection) => { readonly text: string; readonly caret: number },
+  ): void {
     const edit = editRef.current;
     const start = edit?.selectionStart ?? text.length;
     const end = edit?.selectionEnd ?? text.length;
-    const next = change({ end, start, text });
+    const next = change({ end, start });
     setText(next.text);
     requestAnimationFrame(() => {
       editRef.current?.focus();
@@ -74,7 +96,7 @@ function PlannerNoteModal({
             type="button"
             title={HOVER_TEXT}
             onClick={() => {
-              apply((selected) => wrapInTag(selected, `<${tag}>`));
+              apply((selection) => insertMarkup(text, selection, `<${tag}>`));
             }}
           >
             {label}
@@ -83,17 +105,17 @@ function PlannerNoteModal({
       </div>
       <div role="group" aria-label="Colour" className="import-actions">
         Colour
-        {COLOUR_CODES.map(({ name, hex }) => (
+        {COLOR_TAGS.map(({ label, hex }) => (
           <button
-            key={name}
+            key={label}
             type="button"
             title={HOVER_TEXT}
-            style={COLOUR_STYLES[name]}
+            style={COLOUR_STYLES[label]}
             onClick={() => {
-              apply((selected) => wrapInTag(selected, colourTag(hex)));
+              apply((selection) => insertMarkup(text, selection, colorTagOf(hex)));
             }}
           >
-            {name}
+            {label}
           </button>
         ))}
       </div>
@@ -102,7 +124,7 @@ function PlannerNoteModal({
           type="button"
           title="Insert the generated item text at the caret"
           onClick={() => {
-            apply((selected) => insertText(selected, generatedText));
+            apply((selection) => insertAtCaret(text, selection, generatedText));
           }}
         >
           Add Item Text

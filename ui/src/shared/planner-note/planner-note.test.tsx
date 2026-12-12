@@ -4,29 +4,8 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
 import { POE2_XML, importBuild, openTab, renderApp } from "../../testing/test-support";
-import { colourTag, insertText, wrapInTag } from "./note-markup";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
-
-describe("build planner note markup", () => {
-  it("wraps the selection in a tag, or puts the caret inside the braces of a new tag", () => {
-    const bold = wrapInTag({ end: 4, start: 2, text: "a bc d" }, "<b>");
-    expect(bold).toStrictEqual({ caret: 9, text: "a <b>{bc} d" });
-    expect(wrapInTag({ end: 1, start: 1, text: "ab" }, "<i>")).toStrictEqual({
-      caret: 5,
-      text: "a<i>{}b",
-    });
-    expect(insertText({ end: 1, start: 1, text: "ab" }, "xy")).toStrictEqual({
-      caret: 3,
-      text: "axyb",
-    });
-  });
-
-  it("writes a colour as upstream colorCodeToMarkupColour does", () => {
-    expect(colourTag("C8C8C8")).toBe("<rgb(200, 200, 200)>");
-    expect(colourTag("AF6025")).toBe("<rgb(175, 96, 37)>");
-  });
-});
 
 describe("build planner note editors", () => {
   it("edits the note of a gem on Shift + right-click", async () => {

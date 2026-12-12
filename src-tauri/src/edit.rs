@@ -31,6 +31,7 @@ pub(crate) mod skills;
 #[cfg(test)]
 mod skills_tests;
 pub(crate) mod tree_choices;
+pub(crate) mod tree_specs;
 
 pub use config::ConfigValuePayload;
 

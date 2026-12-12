@@ -7,8 +7,10 @@
 import type { Dispatch, MouseEvent as ReactMouseEvent, RefObject, SetStateAction } from "react";
 import type { Point, ViewTransform } from "../tree-geometry";
 import type { TreeNodeKind, TreeNodeView } from "../../backend/types";
+import { clearPress, isModifiedClick, pressOf, runModifiedClick } from "./press";
 import { useEffect, useRef, useState } from "react";
 import type { FrameCoalescer } from "./frame-coalescer";
+import type { PressState } from "./press";
 import type { ZoomStep } from "./use-view-steps";
 import { findNodeAt } from "../tree-geometry";
 import { useViewSteps } from "./use-view-steps";
@@ -87,10 +89,15 @@ interface TreePointerOptions {
    * suppresses the browser menu.
    */
   readonly onNodeContextMenu?:
-    | ((node: TreeNodeView, point: Point, shiftKey: boolean) => boolean)
+    | ((node: TreeNodeView, point: Point, shift: boolean) => boolean)
     | undefined;
   /** Called when wheel zoom or drag pan moves the canvas viewport. */
   readonly onViewportChange?: (() => void) | undefined;
+  /**
+   * Called on a Ctrl+Shift-click of a node: a left click allocates it in weapon set 1, a right
+   * click in weapon set 2. Absent when the game has no weapon sets, then the click zooms.
+   */
+  readonly onNodeWeaponSetClick?: ((nodeId: number, weaponSet: 1 | 2) => void) | undefined;
 }
 
 interface WheelZoomOptions {
@@ -124,18 +131,6 @@ function attachWheelZoom({
   };
 }
 
-interface PressState {
-  contextMenu: boolean;
-  dragFrom: Point | undefined;
-  pressedAt: Point | undefined;
-}
-
-function clearPress(press: PressState): void {
-  press.dragFrom = undefined;
-  press.pressedAt = undefined;
-  press.contextMenu = false;
-}
-
 function nodeAtPoint(options: TreePointerOptions, point: Point): TreeNodeView | undefined {
   return findNodeAt(options.nodes, {
     nodeRadii: options.nodeRadii,
@@ -145,20 +140,28 @@ function nodeAtPoint(options: TreePointerOptions, point: Point): TreeNodeView | 
   });
 }
 
-function handlePointerUp(
-  event: CanvasMouseEvent,
-  press: PressState,
-  options: TreePointerOptions,
-): void {
-  const { contextMenu, pressedAt } = press;
-  clearPress(press);
-  const point = localPoint(event);
-  if (pressedAt === undefined || contextMenu || event.ctrlKey || !isClick(pressedAt, point)) {
-    return;
-  }
+function clickNodeAt(options: TreePointerOptions, point: Point): void {
   const node = nodeAtPoint(options, point);
   if (node !== undefined) {
     options.onNodeClick(node.id);
+  }
+}
+
+function handlePointerUp(
+  event: CanvasMouseEvent,
+  press: PressState,
+  options: TreePointerOptions & { readonly zoom: (factor: number, point: Point) => void },
+): void {
+  const { contextMenu, modified, pressedAt } = press;
+  clearPress(press);
+  const point = localPoint(event);
+  if (pressedAt === undefined || !isClick(pressedAt, point)) {
+    return;
+  }
+  if (modified) {
+    runModifiedClick(event, point, { ...options, nodeAt: (at) => nodeAtPoint(options, at) });
+  } else if (!contextMenu) {
+    clickNodeAt(options, point);
   }
 }
 
@@ -188,6 +191,7 @@ function useTreePointer(options: TreePointerOptions): TreePointer {
   const pressRef = useRef<PressState>({
     contextMenu: false,
     dragFrom: undefined,
+    modified: false,
     pressedAt: undefined,
   });
   const fitRef = useRef(fit);
@@ -232,14 +236,18 @@ function useTreePointer(options: TreePointerOptions): TreePointer {
   return {
     handlers: {
       onContextMenu: (event) => {
+        if (pressRef.current.modified || isModifiedClick(event)) {
+          // A Ctrl-click zooms on release, so the browser menu stays closed.
+          event.preventDefault();
+          return;
+        }
         handlePointerContextMenu(event, pressRef.current, options);
       },
       onMouseDown: (event) => {
-        if (event.button !== 0 || event.ctrlKey) {
-          return;
+        const press = pressOf(event, localPoint(event));
+        if (press !== undefined) {
+          pressRef.current = press;
         }
-        const point = localPoint(event);
-        pressRef.current = { contextMenu: false, dragFrom: point, pressedAt: point };
       },
       onMouseLeave: () => {
         // A drag that ends applies its last pan now, not on the next frame.
@@ -250,7 +258,13 @@ function useTreePointer(options: TreePointerOptions): TreePointer {
       onMouseMove,
       onMouseUp: (event) => {
         steps.pan.flush();
-        handlePointerUp(event, pressRef.current, options);
+        handlePointerUp(event, pressRef.current, {
+          ...options,
+          zoom: (factor, point) => {
+            onViewportChangeRef.current?.();
+            steps.zoom.queue({ factor, fit: fitRef.current, point });
+          },
+        });
       },
     },
     hover,
@@ -258,4 +272,4 @@ function useTreePointer(options: TreePointerOptions): TreePointer {
 }
 
 export { useTreePointer };
-export type { Hover };
+export type { Hover, TreePointerOptions };

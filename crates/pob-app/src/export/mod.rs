@@ -306,11 +306,16 @@ fn spec_children(spec: &TreeSpec) -> Vec<Element> {
             .attr("nodes", join_ids(nodes))
             .unmodelled_part(parts, &name)
     });
-    [url, sockets_element(spec), overrides_element(spec)]
-        .into_iter()
-        .filter(|element| !element.is_empty())
-        .chain(weapon_sets)
-        .collect()
+    [
+        url,
+        sockets_element(spec),
+        overrides_element(spec),
+        notes_element(spec),
+    ]
+    .into_iter()
+    .filter(|element| !element.is_empty())
+    .chain(weapon_sets)
+    .collect()
 }
 
 fn sockets_element(spec: &TreeSpec) -> Element {
@@ -350,6 +355,21 @@ fn overrides_element(spec: &TreeSpec) -> Element {
         .children(overrides)
         .children(attributes)
         .unmodelled_part(&spec.unmodelled, "Overrides")
+}
+
+/// The author notes of nodes, as element body text (`PoE` 2 `PassiveSpec:Save`).
+fn notes_element(spec: &TreeSpec) -> Element {
+    let data = spec.unmodelled.parts.get("Notes");
+    let notes = spec.node_notes.iter().map(|(node_id, text)| {
+        let note = Element::new("Note").attr("nodeId", node_id).text(text);
+        match data {
+            Some(data) => note.unmodelled_part(data, &part_key("Note", node_id)),
+            None => note,
+        }
+    });
+    Element::new("Notes")
+        .children(notes)
+        .unmodelled_part(&spec.unmodelled, "Notes")
 }
 
 fn config_element(doc: &BuildDocument) -> Element {

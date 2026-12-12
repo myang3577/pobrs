@@ -125,11 +125,13 @@ function makeNode(overrides: Partial<TreeNodeView>): TreeNodeView {
   return {
     ascendancy: false,
     ascendancy_name: null,
+    granted_skills: [],
     id: 1,
     kind: "normal",
     mastery_effects: [],
     name: "Test Node",
     stats: [],
+    unsupported_lines: [],
     x: 0,
     y: 0,
     ...overrides,

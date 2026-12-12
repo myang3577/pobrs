@@ -13,21 +13,22 @@ import type {
   NodeDiffPreview,
   TreeGraphView,
   TreeJewelSocketView,
-  TreeNodeView,
 } from "../backend/types";
+import type { ReactNode, RefObject } from "react";
 import {
-  MAIN_WEAPON_SET,
   useAllocMode,
   useNodePath,
   usePowerReportToast,
   useSocketPopover,
+  useTraceRef,
+  useTracedHover,
   useTreePreviewAndPower,
 } from "./path/use-tree-path";
-import type { ReactNode, RefObject } from "react";
+import { useNodeClicks, useTracedChoices } from "./pointer/use-node-clicks";
 import type { NodeChoices } from "./choices/tree-choice-edits";
+import type { SpecStep } from "./toolbar/use-tree-view";
 import type { TreeDrawing } from "./use-tree-drawing";
 import { useCanvasSize } from "./use-canvas-size";
-import { useNodeChoices } from "./choices/use-node-choices";
 import { useTreeHitOptions } from "./use-tree-drawing";
 import { useTreePointer } from "./pointer/use-tree-pointer";
 import { useTreeSearch } from "./search/use-tree-search";
@@ -65,16 +66,15 @@ interface TreeCanvasProps {
     | ((nodeId: number, effectId: number) => Promise<NodeDiffPreview>)
     | undefined;
   readonly onSetTreeJewel?: ((nodeId: number, itemId: number | null) => void) | undefined;
-  /**
-   * Opens the editor of the build planner note of a node, on Shift + right-click
-   * (`PassiveTreeView.lua:577`). Only `PoE` 2 nodes have one.
-   */
-  readonly onEditNodeNote?: ((node: TreeNodeView) => void) | undefined;
   readonly onPreviewNode?:
     | ((nodeId: number, weaponSet: AllocMode) => Promise<NodeDiffPreview>)
     | undefined;
   readonly onPreviewPath?:
     | ((nodeIds: readonly number[], weaponSet: AllocMode) => Promise<NodeDiffPreview>)
+    | undefined;
+  /** The stat change of the node alone, without its path or the nodes that depend on it. */
+  readonly previewNodeAlone?:
+    | ((nodeId: number, weaponSet: AllocMode) => Promise<NodeDiffPreview>)
     | undefined;
   readonly computeNodePower?: IpcClient["computeNodePower"] | undefined;
   readonly specCompare?: TreeDrawing["specCompare"] | undefined;
@@ -82,20 +82,30 @@ interface TreeCanvasProps {
   readonly nodeChoices?: NodeChoices | undefined;
   /** Controls of the tab at the start of the bar under the tree. */
   readonly toolbarExtras?: ReactNode;
+  /** Activates the previous (`-1`) or next (`1`) tree spec. Absent without specs. */
+  readonly onStepSpec?: ((step: SpecStep) => void) | undefined;
+  /** Opens the tree spec manager. Absent without specs. */
+  readonly onManageSpecs?: (() => void) | undefined;
 }
 
 interface TreeInteraction {
   readonly allocMode: AllocMode;
-  readonly choices: ReturnType<typeof useNodeChoices>;
+  readonly choices: ReturnType<typeof useTracedChoices>;
   readonly handleAllocMode: (mode: AllocMode) => void;
   readonly controls: ReturnType<typeof useTreeView>;
+  /** The hovered node, unless a Shift trace rejects it. */
+  readonly hover: ReturnType<typeof useTreePointer>["hover"];
   readonly path: readonly number[];
+  /** The nodes of the Shift trace. `undefined` when the user does not trace. */
+  readonly trace: readonly number[] | undefined;
   readonly pathLength: number;
   readonly pointer: ReturnType<typeof useTreePointer>;
   readonly power: ReturnType<typeof useTreePreviewAndPower>["power"];
   readonly refund: readonly number[];
   readonly report: ReturnType<typeof useTreePreviewAndPower>["report"];
   readonly preview: NodeDiffPreview | undefined;
+  /** The stat change of the hovered node alone. */
+  readonly alone: NodeDiffPreview | undefined;
   readonly search: ReturnType<typeof useTreeSearch>;
   readonly size: { readonly width: number; readonly height: number };
   readonly socketPopover: ReturnType<typeof useSocketPopover>;
@@ -110,7 +120,7 @@ function useTreeInteraction(
   const [allocMode, handleAllocMode] = useAllocMode(game);
   const size = useCanvasSize(stageRef);
   const controls = useTreeView(tree.nodes, allocated, size);
-  const { allocatedSet, handleNodeClick, pathTo } = useNodePath({
+  const nodePath = useNodePath({
     allocMode,
     allocated,
     onAllocatePath: props.onAllocatePath,
@@ -120,65 +130,55 @@ function useTreeInteraction(
     weaponSet2: props.weaponSet2Nodes ?? NO_NODES,
   });
   const search = useTreeSearch(tree.nodes, {
-    allocated: allocatedSet,
+    allocated: nodePath.allocatedSet,
     clusterSockets: props.clusterSockets ?? NO_CLUSTER_SOCKETS,
     onSelect: controls.handleCenterOn,
     timeless: props.annotations?.timeless,
   });
-  const choices = useNodeChoices({
-    allocated,
-    allocatedSet,
-    buildGeneration,
-    choices: props.nodeChoices,
-    hasBuild,
-    onNodeClick: handleNodeClick,
-    onUnallocate: (nodeId) => props.onToggleNode(nodeId, MAIN_WEAPON_SET),
-    pathTo,
-    tree,
-  });
+  const traceRef = useTraceRef();
+  const choices = useTracedChoices(props, { allocMode, ...nodePath }, traceRef);
   const socketPopover = useSocketPopover({
-    allocated: allocatedSet,
+    allocated: nodePath.allocatedSet,
     buildGeneration,
     enabled: props.onSetTreeJewel !== undefined,
   });
+  const nodeClicks = useNodeClicks({ allocMode, choices, game, socketPopover, traceRef, tree });
   const hitOptions = useTreeHitOptions(game);
   const pointer = useTreePointer({
     canvasRef,
     fit: controls.fit,
     nodeRadii: hitOptions.nodeRadii,
     nodes: tree.nodes,
-    onNodeClick: (nodeId) => {
-      socketPopover.handleClose();
-      choices.handleNodeClick(nodeId);
-    },
-    onNodeContextMenu: (node, point, shiftKey) => {
-      if (shiftKey && props.onEditNodeNote !== undefined) {
-        props.onEditNodeNote(node);
-        return true;
-      }
-      return (
-        choices.handleNodeContextMenu(node) || socketPopover.handleNodeContextMenu(node, point)
-      );
-    },
+    ...nodeClicks,
     onViewportChange: socketPopover.handleClose,
     setView: controls.setView,
     skipHiddenClassStarts: hitOptions.skipHiddenClassStarts,
     view: controls.view,
   });
+  const trace = useTracedHover({
+    game,
+    hover: pointer.hover,
+    pathTo: nodePath.pathTo,
+    traceRef,
+    tree,
+  });
+  const { hover } = trace;
   const previewAndPower = useTreePreviewAndPower({
     allocMode,
     allocated,
-    allocatedSet,
+    allocatedSet: nodePath.allocatedSet,
     buildGeneration,
     buildRevision: props.buildRevision ?? DEFAULT_BUILD_REVISION,
     computeNodePower: props.computeNodePower,
     hasBuild,
-    hoverId: pointer.hover?.node.id,
-    hoverKind: pointer.hover?.node.kind,
+    hoverId: hover?.node.id,
+    hoverKind: hover?.node.kind,
     onCenter: controls.handleCenterOn,
     onPreviewNode: props.onPreviewNode,
     onPreviewPath: props.onPreviewPath,
-    pathTo,
+    pathTo: nodePath.pathTo,
+    pathToHover: trace.pathToHover,
+    previewNodeAlone: props.previewNodeAlone,
     tree,
   });
   // Upstream PoE 2 shows no toast for the power report.
@@ -189,10 +189,13 @@ function useTreeInteraction(
     choices,
     controls,
     handleAllocMode,
+    hover,
+    path: trace.nodes ?? previewAndPower.path,
     pointer,
     search,
     size,
     socketPopover,
+    trace: trace.nodes,
   };
 }
 

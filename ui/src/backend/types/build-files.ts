@@ -176,8 +176,7 @@ interface BuildPlannerCommands {
 /** What a note of the build planner belongs to. */
 type PlannerNoteTarget =
   | { readonly kind: "gem"; readonly group_index: number; readonly gem_index: number }
-  | { readonly kind: "slot"; readonly slot: string }
-  | { readonly kind: "node"; readonly node_id: number };
+  | { readonly kind: "slot"; readonly slot: string };
 
 /** A note of the build planner, as its editor shows it. */
 interface PlannerNote {
@@ -188,8 +187,8 @@ interface PlannerNote {
 }
 
 /**
- * The notes of gems, item slots, and passive nodes, and the setting of generated item text, that
- * the build keeps for its build planner files.
+ * The notes of gems and item slots, and the setting of generated item text, that the build keeps
+ * for its build planner files.
  */
 interface BuildPlannerNoteCommands {
   buildPlannerNote: (target: PlannerNoteTarget) => Promise<PlannerNote>;

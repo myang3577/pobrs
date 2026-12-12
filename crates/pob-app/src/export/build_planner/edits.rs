@@ -1,6 +1,6 @@
 //! Edits of the notes and of the setting that the build planner file reads: the note editors of
-//! item slots, gems, and passive nodes (`ItemSlotControl.lua:43-56`, `GemSelectControl.lua:796`,
-//! and `PassiveTreeView.lua:577`), and the check box of generated item text (`ImportTab.lua:385`).
+//! item slots and gems (`ItemSlotControl.lua:43-56` and `GemSelectControl.lua:796`), and the check
+//! box of generated item text (`ImportTab.lua:385`). Node notes are tree choices.
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, SlotAssignment, Unmodelled};
@@ -8,11 +8,7 @@ use pob_poe2::calc::build_planner_item_text;
 use serde::{Deserialize, Serialize};
 
 use super::content::INVENTORY_SLOTS;
-use super::notes::{
-    gem_note, node_note, set_gem_note, set_generated_item_text, set_node_note, set_slot_note,
-    slot_note,
-};
-use crate::evaluate::active_spec_index;
+use super::notes::{gem_note, set_gem_note, set_generated_item_text, set_slot_note, slot_note};
 use crate::{AppError, AppState};
 
 /// What a note of the build planner belongs to.
@@ -30,11 +26,6 @@ pub enum PlannerNoteTarget {
     Slot {
         /// Name of the slot, for example `Helmet`.
         slot: String,
-    },
-    /// A passive node of the active tree spec.
-    Node {
-        /// ID of the node.
-        node_id: u32,
     },
 }
 
@@ -132,10 +123,6 @@ impl AppState {
                 }
                 slot.and_then(slot_note)
             }
-            PlannerNoteTarget::Node { node_id } => {
-                let spec = active_spec_index(doc).and_then(|index| doc.specs.get(index));
-                spec.and_then(|spec| node_note(spec, *node_id))
-            }
         };
         Ok(PlannerNote {
             note: note.unwrap_or_default().to_owned(),
@@ -174,10 +161,6 @@ impl AppState {
                     set_gem_note(gem, note);
                 }
                 PlannerNoteTarget::Slot { slot } => set_slot_note(slot_mut(doc, slot)?, note),
-                PlannerNoteTarget::Node { node_id } => {
-                    let index = active_spec_index(doc).ok_or_else(|| not_found("tree spec"))?;
-                    set_node_note(&mut doc.specs[index], *node_id, note);
-                }
             }
             Ok(())
         })

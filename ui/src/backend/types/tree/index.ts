@@ -1,6 +1,6 @@
 // Tauri payloads serialize Rust Option::None as JSON null.
 
-import type { BuildView, NodeDiffPreview } from "./index";
+import type { BuildView, NodeDiffPreview } from "../index";
 
 type TreeNodeKind = "normal" | "notable" | "keystone" | "mastery" | "socket" | "start";
 
@@ -41,6 +41,14 @@ interface TattooView {
 interface MasteryEffectView {
   readonly id: number;
   readonly stats: readonly string[];
+  /** Indexes of the lines of `stats` that the parser does not support. */
+  readonly unsupported_lines: readonly number[];
+}
+
+/** A skill that a passive node grants. */
+interface NodeGrantedSkill {
+  readonly skill_id: string;
+  readonly level: number;
 }
 
 interface TreeNodeView {
@@ -54,6 +62,10 @@ interface TreeNodeView {
   /** Name of the ascendancy of the node. Null for nodes of the main tree. */
   readonly ascendancy_name: string | null;
   readonly stats: readonly string[];
+  /** Indexes of the lines of `stats` that the parser does not support. Upstream shows them red. */
+  readonly unsupported_lines: readonly number[];
+  /** Skills that the node grants, for the skill tooltip next to the node tooltip. */
+  readonly granted_skills: readonly NodeGrantedSkill[];
   readonly mastery_effects: readonly MasteryEffectView[];
   /** Oil (`PoE` 1) or Distilled Emotion (`PoE` 2) recipe names for anointing or instilling. */
   readonly recipe?: readonly string[] | undefined;
@@ -194,28 +206,6 @@ interface RankAnointsInput {
   readonly query?: string | null | undefined;
 }
 
-/** Allocated passive and ascendancy point counts of the active spec. */
-interface AllocationCounts {
-  readonly points: number;
-  readonly ascendancy: number;
-  readonly total: number;
-  /** Points used against `max_points`. `PoE` 2 does not count the smaller weapon set. */
-  readonly budget_points: number;
-  /** Passive point budget. `0` without a calculated build. */
-  readonly max_points: number;
-  /** Ascendancy point budget. `0` without a calculated build. */
-  readonly max_ascendancy: number;
-  /** Weapon set points and their budget. `PoE` 2 only. */
-  readonly weapon_sets?: WeaponSetCounts | undefined;
-}
-
-/** Points of the two `PoE` 2 weapon sets and the budget of each set. */
-interface WeaponSetCounts {
-  readonly set1: number;
-  readonly set2: number;
-  readonly max: number;
-}
-
 /** The attribute that a `PoE` 2 attribute node gives. */
 type PassiveAttribute = "dexterity" | "intelligence" | "strength";
 
@@ -240,11 +230,13 @@ interface TreeChoiceCommands {
   removeAllTattoos: () => Promise<BuildView>;
   /** Sets the attribute of an allocated `PoE` 2 attribute node. */
   setNodeAttribute: (nodeId: number, attribute: PassiveAttribute) => Promise<BuildView>;
+  /** Sets the author note of a `PoE` 2 node. Blank text removes the note. */
+  setNodeNote: (nodeId: number, text: string) => Promise<BuildView>;
 }
 
 export type {
+  NodeGrantedSkill,
   AllocMode,
-  AllocationCounts,
   AnointRankEntry,
   AnointRankResult,
   AscendancyView,
@@ -264,6 +256,6 @@ export type {
   TreeGroupBackgroundView,
   TreeNodeKind,
   TreeNodeView,
-  WeaponSetCounts,
 };
-export type { PassiveTreeAnnotations } from "../tree-annotations";
+export type { AllocationCounts, Labyrinth, PlayerProgress, WeaponSetCounts } from "./points";
+export type { PassiveTreeAnnotations } from "../../tree-annotations";

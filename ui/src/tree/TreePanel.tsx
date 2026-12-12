@@ -7,12 +7,11 @@
 
 import { nodeChoicesOf, removeTattoosOf } from "./choices/tree-choice-edits";
 import { ClassChangeModal } from "../header/character/ClassChangeModal";
+import { GemTooltipProvider } from "../assets/ui-art/gem-tooltip/GemTooltipProvider";
 import type { JSX } from "react";
-import type { TreeNodeView } from "../backend/types";
 import { TreeTab } from "./TreeTab";
 import type { Workbench } from "../state/use-workbench";
 import { useClassChange } from "../header/character/use-class-change";
-import { usePlannerNoteEditor } from "../shared/planner-note/use-planner-note";
 
 type Build = NonNullable<Workbench["build"]>;
 
@@ -33,25 +32,11 @@ function evaluatedTreeAnnotations(build: Build | undefined): Build["tree_annotat
   return build.tree_annotations;
 }
 
-/** Opens the editor of the build planner note of a node. Only `PoE` 2 nodes have one. */
-function nodeNoteEditor(
-  build: Build | undefined,
-  notes: ReturnType<typeof usePlannerNoteEditor>,
-): ((node: TreeNodeView) => void) | undefined {
-  if (build?.game !== "poe2") {
-    return undefined;
-  }
-  return (node) => {
-    notes.edit({ kind: "node", node_id: node.id }, `Note: ${node.name || "Passive"}`);
-  };
-}
-
 /** The Tree tab of the workbench. */
 function TreePanel({ build, workbench }: TreePanelProps): JSX.Element {
   const classChange = useClassChange(build, workbench.edits.handleChangeClass);
-  const notes = usePlannerNoteEditor(workbench.edits);
   return (
-    <>
+    <GemTooltipProvider getGemTooltip={workbench.getGemTooltip} revision={workbench.assetRevision}>
       <TreeTab
         tree={workbench.tree}
         assetManifest={workbench.assetManifest}
@@ -87,7 +72,6 @@ function TreePanel({ build, workbench }: TreePanelProps): JSX.Element {
           void workbench.edits.handleResetTree();
         }}
         onRemoveTattoos={removeTattoosOf(build, workbench.edits)}
-        onEditNodeNote={nodeNoteEditor(build, notes)}
         hasBuild={build !== undefined}
         buildGeneration={workbench.buildGeneration}
         buildRevision={workbench.buildRevision}
@@ -99,6 +83,9 @@ function TreePanel({ build, workbench }: TreePanelProps): JSX.Element {
         previewMasteryEffect={workbench.previewMasteryEffect}
         onPreviewNode={workbench.edits.handlePreviewNode}
         onPreviewPath={workbench.edits.handlePreviewNodes}
+        previewNodeAlone={workbench.previewNodeAlone}
+        listTreeSpecRows={workbench.listTreeSpecRows}
+        loadSpecTooltip={workbench.getTreeSpecTooltip}
         computeNodePower={workbench.computeNodePower}
         exportActiveTreeUrl={workbench.exportActiveTreeUrl}
         onImportTreeUrl={workbench.edits.handleImportTreeUrl}
@@ -110,8 +97,7 @@ function TreePanel({ build, workbench }: TreePanelProps): JSX.Element {
         }}
       />
       <ClassChangeModal flow={classChange} />
-      {notes.element}
-    </>
+    </GemTooltipProvider>
   );
 }
 

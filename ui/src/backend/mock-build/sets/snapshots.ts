@@ -7,12 +7,14 @@
 // WeakMap and Map helpers hold per-set snapshots for in-memory mock builds.
 
 import type { BuildView, SetKind } from "../../types";
+import { mockProgress } from "../passive/progress";
 
 interface TreeSpecSnapshot {
   readonly allocated_nodes: readonly number[];
   readonly allocation_counts: BuildView["allocation_counts"];
   readonly jewel_sockets: BuildView["jewel_sockets"];
   readonly mastery_effects: BuildView["mastery_effects"];
+  readonly node_notes: BuildView["node_notes"];
   readonly node_overrides: BuildView["node_overrides"];
   readonly weapon_set1_nodes: readonly number[];
   readonly weapon_set2_nodes: readonly number[];
@@ -88,6 +90,8 @@ const EMPTY_TREE_COUNTS: BuildView["allocation_counts"] = {
   budget_points: 0,
   max_points: 0,
   max_ascendancy: 0,
+  progress: mockProgress("poe1", 0),
+  gold_per_point: 0,
 };
 
 function emptyTreeSpec(): TreeSpecSnapshot {
@@ -96,6 +100,7 @@ function emptyTreeSpec(): TreeSpecSnapshot {
     allocation_counts: { ...EMPTY_TREE_COUNTS },
     jewel_sockets: [],
     mastery_effects: {},
+    node_notes: {},
     node_overrides: [],
     weapon_set1_nodes: [],
     weapon_set2_nodes: [],
@@ -123,6 +128,7 @@ function captureSnapshot(build: BuildView, kind: SetKind): SetSnapshot {
         allocation_counts: build.allocation_counts,
         jewel_sockets: build.jewel_sockets,
         mastery_effects: build.mastery_effects,
+        node_notes: build.node_notes,
         node_overrides: build.node_overrides,
         weapon_set1_nodes: build.weapon_set1_nodes,
         weapon_set2_nodes: build.weapon_set2_nodes,

@@ -6,7 +6,7 @@ import type { PlannerNote, PlannerNoteTarget } from "../../backend/types/build-f
 
 /** Edits of the notes and the setting that the build planner file of `PoE` 2 reads. */
 interface PlannerNoteBuildEdits {
-  /** The note of a gem, an item slot, or a node for the build planner. Changes nothing. */
+  /** The note of a gem or an item slot for the build planner. Changes nothing. */
   readonly readBuildPlannerNote: (target: PlannerNoteTarget) => Promise<PlannerNote>;
   readonly handleSetBuildPlannerNote: (target: PlannerNoteTarget, note: string) => Promise<boolean>;
   readonly handleSetBuildPlannerGeneratedItemText: (on: boolean) => Promise<boolean>;

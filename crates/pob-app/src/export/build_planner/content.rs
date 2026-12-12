@@ -9,7 +9,7 @@ use pob_data_gen::tree::PassiveTreeData;
 use pob_poe2::calc::{build_planner_item_text, gem_data, group_active_skill_entries};
 use serde_json::{Value, json};
 
-use super::notes::{gem_note, node_note, slot_note};
+use super::notes::{gem_note, slot_note};
 
 /// Item slots of the game inventory: `PoB` slot name, inventory id, and position in the
 /// inventory (`Data/InventorySlots.lua`).
@@ -81,7 +81,7 @@ pub(super) fn passives(tree: &PassiveTreeData, spec: &TreeSpec) -> Vec<Value> {
             "id": string_id,
             "weapon_set": weapon_sets.get(&id).copied().unwrap_or(0),
         });
-        if let Some(note) = node_note(spec, id) {
+        if let Some(note) = spec.node_notes.get(&id) {
             entry["additional_text"] = json!(note);
         }
         out.push(entry);

@@ -25,7 +25,7 @@ interface PlannerNoteEditor {
   readonly element: JSX.Element | undefined;
 }
 
-/** The note editor of gems, item slots, or passive nodes. */
+/** The note editor of gems or item slots. */
 function usePlannerNoteEditor(edits: PlannerNoteEdits): PlannerNoteEditor {
   const [open, setOpen] = useState<OpenNote>();
   function handleClose(): void {

@@ -1,7 +1,5 @@
-// Structural build comparison payloads, item comparisons, and the loadout selection of
-// `switch_loadout`.
-
-import type { StatDelta } from "./index";
+// Structural build comparison payloads, the stat changes of previews and comparisons, and the
+// Loadout selection of `switch_loadout`.
 
 /** How an entry differs between the base and the target. */
 type DiffKind = "added" | "changed" | "removed";
@@ -140,6 +138,12 @@ interface NamedLoadout {
   readonly config_set: number;
 }
 
+/** The kind of a stat that is not finite. The IPC names it, as JSON has no form for it. */
+type NonFiniteKind = "-inf" | "inf" | "nan";
+
+/** A finite number, or the kind of the value that JSON has no number for. */
+type StatNumber = NonFiniteKind | number;
+
 /** The item of a comparison: an item of the build, or the text of another item. */
 type ComparedItem = { readonly id: number } | { readonly text: string };
 
@@ -153,14 +157,45 @@ interface ItemComparison {
   readonly deltas: readonly StatDelta[];
 }
 
+/** Stat delta for one headline stat when previewing a passive node toggle. */
+interface StatDelta {
+  readonly stat: string;
+  readonly before: StatNumber;
+  readonly after: StatNumber;
+  readonly delta: StatNumber;
+  /** The change as text, for example `+33 Total Life (+0.8%)`. */
+  readonly line: string;
+  /** Whether the change is an improvement. */
+  readonly improved: boolean;
+}
+
+/** Non-mutating stat preview for toggling one passive node. */
+interface NodeDiffPreview {
+  readonly node_id: number;
+  readonly allocated: boolean;
+  readonly deltas: readonly StatDelta[];
+  readonly removed_nodes: readonly number[];
+}
+
+/** Non-mutating stat preview for equipping an item into a slot. */
+interface ItemDiffPreview {
+  readonly slot: string;
+  readonly deltas: readonly StatDelta[];
+}
+
 export type {
   BuildDiff,
-  BuildStatDelta,
   ComparedItem,
+  ItemComparison,
+  ItemDiffPreview,
+  NodeDiffPreview,
+  NonFiniteKind,
+  StatDelta,
+  StatNumber,
+  BuildStatDelta,
   ConfigInputDiff,
   DiffKind,
   GemDiff,
-  ItemComparison,
   ItemDiffSummary,
   ItemSlotDiff,
   LoadoutSelection,

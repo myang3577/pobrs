@@ -1,10 +1,8 @@
-//! The notes of the author that a build keeps for the build planner: on passive nodes, gems, and
-//! item slots, and the setting of generated item text. The model does not read them, so they are
-//! in the unmodelled XML data.
+//! The notes of the author that a build keeps for the build planner on gems and item slots, and
+//! the setting of generated item text. The model does not read them, so they are in the
+//! unmodelled XML data. Node notes are `TreeSpec::node_notes`.
 
-use pob_core::build_xml::{
-    BuildDocument, GemSpec, SlotAssignment, TreeSpec, Unmodelled, XmlContent, XmlElement,
-};
+use pob_core::build_xml::{BuildDocument, GemSpec, SlotAssignment, Unmodelled, XmlElement};
 
 /// The element of the build that keeps the setting of generated item text (`ImportTab.lua`).
 const IMPORT: &str = "Import";
@@ -37,36 +35,6 @@ pub(super) fn slot_note(slot: &SlotAssignment) -> Option<&str> {
     attribute(&slot.unmodelled, "note")
 }
 
-/// The note of a passive node: the text of `<Notes><Note nodeId>`, else its `text` attribute
-/// (`PassiveSpec.lua:160-170`).
-pub(super) fn node_note(spec: &TreeSpec, node_id: u32) -> Option<&str> {
-    let notes = spec
-        .unmodelled
-        .children
-        .iter()
-        .filter(|e| e.name == "Notes");
-    let note = notes
-        .flat_map(|notes| &notes.content)
-        .filter_map(|content| match content {
-            XmlContent::Element(element) if element.name == "Note" => Some(element),
-            _ => None,
-        })
-        .rfind(|note| {
-            note.attributes
-                .iter()
-                .any(|(key, value)| key == "nodeId" && value.parse() == Ok(node_id))
-        })?;
-    let text = match note.content.first() {
-        Some(XmlContent::Text(text)) => Some(text.as_str()),
-        _ => note
-            .attributes
-            .iter()
-            .find(|(key, _)| key == "text")
-            .map(|(_, value)| value.as_str()),
-    };
-    text.filter(|text| !text.is_empty())
-}
-
 /// Sets the note of a gem. `None` removes it.
 pub(super) fn set_gem_note(gem: &mut GemSpec, note: Option<String>) {
     set_attribute(&mut gem.unmodelled.attributes, "note", note);
@@ -75,36 +43,6 @@ pub(super) fn set_gem_note(gem: &mut GemSpec, note: Option<String>) {
 /// Sets the note of an item slot. `None` removes it.
 pub(super) fn set_slot_note(slot: &mut SlotAssignment, note: Option<String>) {
     set_attribute(&mut slot.unmodelled.attributes, "note", note);
-}
-
-/// Sets the note of a passive node as the text of `<Notes><Note nodeId>`. `None` removes it
-/// (`PassiveSpec.lua:368-379`).
-pub(super) fn set_node_note(spec: &mut TreeSpec, node_id: u32, note: Option<String>) {
-    let children = &mut spec.unmodelled.children;
-    let is_node = |content: &XmlContent| {
-        matches!(content, XmlContent::Element(element) if element.name == "Note"
-            && element.attributes.iter().any(|(key, value)| key == "nodeId" && value.parse() == Ok(node_id)))
-    };
-    for notes in children.iter_mut().filter(|e| e.name == "Notes") {
-        notes.content.retain(|content| !is_node(content));
-    }
-    children.retain(|e| e.name != "Notes" || !e.content.is_empty());
-    let Some(note) = note else {
-        return;
-    };
-    let element = XmlContent::Element(XmlElement {
-        name: "Note".to_owned(),
-        attributes: vec![("nodeId".to_owned(), node_id.to_string())],
-        content: vec![XmlContent::Text(note)],
-    });
-    match children.iter_mut().find(|e| e.name == "Notes") {
-        Some(notes) => notes.content.push(element),
-        None => children.push(XmlElement {
-            name: "Notes".to_owned(),
-            attributes: Vec::new(),
-            content: vec![element],
-        }),
-    }
 }
 
 /// Whether an item slot without a note gets generated item text. It is on unless the build

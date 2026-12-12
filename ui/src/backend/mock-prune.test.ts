@@ -1,25 +1,13 @@
-// Tree nodes outside an ascendancy have a null ascendancy name, as the IPC payload has.
-/* oxlint-disable unicorn/no-null */
-
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
 import type { TreeGraphView, TreeNodeKind } from "./types";
 import { describe, expect, it } from "vitest";
+import { treeNodeView } from "../testing/fixtures/tree-node";
 import { unallocateNode } from "./mock-prune";
 
 function node(id: number, kind: TreeNodeKind = "normal"): TreeGraphView["nodes"][number] {
-  return {
-    ascendancy: false,
-    ascendancy_name: null,
-    id,
-    kind,
-    mastery_effects: [],
-    name: `n${id}`,
-    stats: [],
-    x: id,
-    y: 0,
-  };
+  return treeNodeView({ id, kind, name: `n${id}`, x: id });
 }
 
 // The chain 1 - 2 - 3 - 4 with the branch 2 - 5 and the mastery 6 at node 3. Node 1 is the start.

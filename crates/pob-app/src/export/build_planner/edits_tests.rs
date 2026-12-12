@@ -26,7 +26,7 @@ fn note(state: &AppState, target: &PlannerNoteTarget) -> Result<String, AppError
 
 /// Each editor writes the note where upstream saves it, and a save and a load keep it.
 #[test]
-fn notes_of_gems_slots_and_nodes_are_saved_with_the_build() -> TestResult {
+fn notes_of_gems_and_slots_are_saved_with_the_build() -> TestResult {
     let mut state = state()?;
     let gem = PlannerNoteTarget::Gem {
         group_index: 0,
@@ -35,26 +35,22 @@ fn notes_of_gems_slots_and_nodes_are_saved_with_the_build() -> TestResult {
     let slot = PlannerNoteTarget::Slot {
         slot: "Body Armour".to_owned(),
     };
-    let node = PlannerNoteTarget::Node { node_id: 2 };
     state.set_build_planner_note(&gem, "Use {it}".to_owned())?;
-    state.set_build_planner_note(&slot, "Any chest".to_owned())?;
-    state.set_build_planner_note(&node, "Take first\nthen more".to_owned())?;
+    state.set_build_planner_note(&slot, "Any chest\nthen more".to_owned())?;
 
     let xml = state.export_build_xml()?;
     assert!(xml.contains(r#"note="Use {it}""#), "{xml}");
-    assert!(xml.contains(r#"<Note nodeId="2">Take first"#), "{xml}");
     let mut loaded = AppState::new();
     loaded.import_build(&xml)?;
     assert_eq!(note(&loaded, &gem)?, "Use {it}");
-    assert_eq!(note(&loaded, &slot)?, "Any chest");
-    assert_eq!(note(&loaded, &node)?, "Take first\nthen more");
+    assert_eq!(note(&loaded, &slot)?, "Any chest\nthen more");
 
     // An empty note removes it, and an undo brings it back.
-    state.set_build_planner_note(&node, String::new())?;
-    assert_eq!(note(&state, &node)?, "");
-    assert!(!state.export_build_xml()?.contains("<Notes>"));
+    state.set_build_planner_note(&slot, String::new())?;
+    assert_eq!(note(&state, &slot)?, "");
+    assert!(!state.export_build_xml()?.contains("Any chest"));
     state.undo()?;
-    assert_eq!(note(&state, &node)?, "Take first\nthen more");
+    assert_eq!(note(&state, &slot)?, "Any chest\nthen more");
     Ok(())
 }
 

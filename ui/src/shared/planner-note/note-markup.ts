@@ -1,10 +1,13 @@
-// Markup of the notes of the in-game build planner (upstream `main:OpenNoteEditPopup`).
-
-// Indexes, zero, one, and geometry or format values read clearer as literals.
+// Upstream `colorCodes` values are hexadecimal colors.
 /* oxlint-disable eslint/no-magic-numbers */
 
-/** Font tags, as the buttons of upstream list them (`noteFontTags`). */
-const FONT_TAGS: readonly { readonly tag: string; readonly label: string }[] = [
+/** A BuildPlanner font tag of upstream `noteFontTags` (`Modules/Main.lua`). */
+interface FontTag {
+  readonly tag: string;
+  readonly label: string;
+}
+
+const FONT_TAGS: readonly FontTag[] = [
   { label: "Regular", tag: "r" },
   { label: "Bold", tag: "b" },
   { label: "Italic", tag: "i" },
@@ -14,77 +17,62 @@ const FONT_TAGS: readonly { readonly tag: string; readonly label: string }[] = [
   { label: "Large", tag: "l" },
 ];
 
-/** Colours of upstream `colorCodes`, as the buttons of upstream list them (`noteColorCodes`). */
-const COLOUR_CODES: readonly { readonly name: string; readonly hex: string }[] = [
-  { hex: "C8C8C8", name: "NORMAL" },
-  { hex: "8888FF", name: "MAGIC" },
-  { hex: "FFFF77", name: "RARE" },
-  { hex: "AF6025", name: "UNIQUE" },
-  { hex: "60C060", name: "RELIC" },
-  { hex: "74CABF", name: "GEM" },
-  { hex: "B97123", name: "FIRE" },
-  { hex: "3F6DB3", name: "COLD" },
-  { hex: "ADAA47", name: "LIGHTNING" },
-  { hex: "D02090", name: "CHAOS" },
-  { hex: "E05030", name: "STRENGTH" },
-  { hex: "70FF70", name: "DEXTERITY" },
-  { hex: "7070FF", name: "INTELLIGENCE" },
-  { hex: "33FF77", name: "POSITIVE" },
-  { hex: "DD0022", name: "NEGATIVE" },
-  { hex: "FF9922", name: "WARNING" },
-  { hex: "80A080", name: "TIP" },
-  { hex: "AA9E82", name: "CURRENCY" },
-];
-
-const HEX_RADIX = 16;
-/** The starts of the red, green, and blue channels of `RRGGBB`. */
-const CHANNEL_STARTS = [0, 2, 4] as const;
-/** The length of the opening brace after a tag. */
-const BRACE_LENGTH = "{".length;
-
-/** The tag of a colour (`colorCodeToMarkupColour`). */
-function colourTag(hex: string): string {
-  const [red, green, blue] = CHANNEL_STARTS.map((start) =>
-    Number.parseInt(hex.slice(start, start + 2), HEX_RADIX),
-  );
-  return `<rgb(${red}, ${green}, ${blue})>`;
+/** A color of upstream `noteColorCodes`, with its `colorCodes` value. */
+interface ColorTag {
+  readonly label: string;
+  readonly hex: string;
 }
 
-/** A text with a selection. */
-interface Selected {
-  readonly text: string;
-  readonly start: number;
-  readonly end: number;
+const COLOR_TAGS: readonly ColorTag[] = [
+  { hex: "C8C8C8", label: "NORMAL" },
+  { hex: "8888FF", label: "MAGIC" },
+  { hex: "FFFF77", label: "RARE" },
+  { hex: "AF6025", label: "UNIQUE" },
+  { hex: "60C060", label: "RELIC" },
+  { hex: "74CABF", label: "GEM" },
+  { hex: "B97123", label: "FIRE" },
+  { hex: "3F6DB3", label: "COLD" },
+  { hex: "ADAA47", label: "LIGHTNING" },
+  { hex: "D02090", label: "CHAOS" },
+  { hex: "E05030", label: "STRENGTH" },
+  { hex: "70FF70", label: "DEXTERITY" },
+  { hex: "7070FF", label: "INTELLIGENCE" },
+  { hex: "33FF77", label: "POSITIVE" },
+  { hex: "DD0022", label: "NEGATIVE" },
+  { hex: "FF9922", label: "WARNING" },
+  { hex: "80A080", label: "TIP" },
+  { hex: "AA9E82", label: "CURRENCY" },
+];
+
+/** The open tag of a color, like upstream `colorCodeToMarkupColour`: `<rgb(r, g, b)>`. */
+function colorTagOf(hex: string): string {
+  const channels = [0, 2, 4].map((start) => Number.parseInt(hex.slice(start, start + 2), 16));
+  return `<rgb(${channels.join(", ")})>`;
 }
 
 interface MarkupEdit {
   readonly text: string;
-  /** Position of the caret after the edit. */
+  /** The caret after the edit: inside the braces, or after the wrapped selection. */
   readonly caret: number;
 }
 
-/** Puts `inserted` in place of the selection, with the caret `caret` characters into it. */
-function replaceSelection(selected: Selected, inserted: string, caret: number): MarkupEdit {
-  const { text, start, end } = selected;
-  return { caret: start + caret, text: `${text.slice(0, start)}${inserted}${text.slice(end)}` };
-}
-
 /**
- * Wraps the selected text in `tag`. Without a selection, inserts `tag{}` and puts the caret inside
- * the braces.
+ * Wraps the selection in `openTag{...}`, or inserts `openTag{}` with the caret between the
+ * braces, like upstream `OpenNoteEditPopup`.
  */
-function wrapInTag(selected: Selected, tag: string): MarkupEdit {
-  const wrapped = `${tag}{${selected.text.slice(selected.start, selected.end)}}`;
-  if (selected.start === selected.end) {
-    return replaceSelection(selected, wrapped, tag.length + BRACE_LENGTH);
+function insertMarkup(
+  text: string,
+  selection: { readonly start: number; readonly end: number },
+  openTag: string,
+): MarkupEdit {
+  const before = text.slice(0, selection.start);
+  const selected = text.slice(selection.start, selection.end);
+  const after = text.slice(selection.end);
+  const wrapped = `${openTag}{${selected}}`;
+  if (selected === "") {
+    return { caret: before.length + wrapped.length - 1, text: `${before}${wrapped}${after}` };
   }
-  return replaceSelection(selected, wrapped, wrapped.length);
+  return { caret: before.length + wrapped.length, text: `${before}${wrapped}${after}` };
 }
 
-/** Inserts `inserted` at the caret, in place of the selection. */
-function insertText(selected: Selected, inserted: string): MarkupEdit {
-  return replaceSelection(selected, inserted, inserted.length);
-}
-
-export { COLOUR_CODES, FONT_TAGS, colourTag, insertText, wrapInTag };
-export type { MarkupEdit, Selected };
+export { COLOR_TAGS, FONT_TAGS, colorTagOf, insertMarkup };

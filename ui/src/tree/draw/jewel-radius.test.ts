@@ -16,19 +16,10 @@ import { fixedRadii, jewelRadiusOf, jewelRings, socketRadii } from "./jewel-radi
 import type { FakeCanvas } from "../../testing/fake-canvas";
 import { drawTree } from "./scene/tree-draw";
 import { installFakeCanvas } from "../../testing/fake-canvas";
+import { treeNodeView } from "../../testing/fixtures/tree-node";
 
 function node(id: number, kind: TreeNodeKind, x = id * 1000): TreeNodeView {
-  return {
-    ascendancy: false,
-    ascendancy_name: null,
-    id,
-    kind,
-    mastery_effects: [],
-    name: `Node ${id}`,
-    stats: [],
-    x,
-    y: 0,
-  };
+  return treeNodeView({ id, kind, x });
 }
 
 const SOCKET = node(1, "socket");

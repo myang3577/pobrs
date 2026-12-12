@@ -152,7 +152,7 @@ describe("build planner export", () => {
       files: [{ display_path: ".../a", path: "/a" }],
       kind: "existing",
     });
-    const target = { kind: "node", node_id: 7 } as const;
+    const target = { kind: "slot", slot: "Helmet" } as const;
     await expect(commands.buildPlannerNote(target)).resolves.toStrictEqual({
       generated_text: null,
       note: "N",
