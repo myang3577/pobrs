@@ -337,6 +337,9 @@ pub(super) fn calculate(
     let enemy_damage = taken::enemy_damage(env, &enemy_input, out);
     let (matrix, percents) = taken_as_matrix(env);
     let converted = convert_damage(&enemy_damage, &percents);
+    if !damage_over_time(env) {
+        taken::taken_damage_breakdown(out, &enemy_damage, &percents, &converted);
+    }
     let mut mits = [Mitigation {
         applied_armour: 0.0,
         flat_reduction: 0.0,
