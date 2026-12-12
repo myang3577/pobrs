@@ -164,7 +164,7 @@ pub(in crate::calc) fn chosen_rate_cap(
 
 #[cfg(test)]
 mod tests {
-    use super::{Breakdowns, cwdt_threshold};
+    use super::{Breakdowns, chosen_rate_cap, cwdt_threshold};
 
     #[test]
     fn cwdt_threshold_shows_the_modifier_when_it_changes_the_threshold() {
@@ -179,6 +179,27 @@ mod tests {
                 "1980.00 ^8(base threshold)",
                 "x 0.95 ^8(threshold modifier)",
                 "= 1881.00",
+            ]
+        );
+    }
+
+    #[test]
+    fn tawhoas_chosen_without_an_attack_cooldown_shows_its_own_cooldown() {
+        let action = (4.0_f64 / 0.033).ceil() * 0.033;
+        assert_eq!(
+            chosen_rate_cap((0.0, 4.0, 1.0), action),
+            [
+                "Triggered skill has no base cooldown",
+                "",
+                "4.00 ^8(Tawhoa's Chosen base cooldown)",
+                "/ 1.00 ^8(increased/reduced cooldown recovery)",
+                "= 4.00 ^8(effective trigger cooldown)",
+                "",
+                "4.03 ^8(adjusted for server tick rate)",
+                "",
+                "Trigger rate:",
+                "1 / 4.026",
+                "= 0.25 ^8per second",
             ]
         );
     }
