@@ -9,19 +9,13 @@ poe2/variations/items/S4dRTgQGATwB/all 2
 poe2/variations/items/S4dRTgQGATwB/colors 1
 poe2/variations/items/X__zHquFYvdW/levels
 poe2/variations/items/as6dah_NbMuq/crit
-poe2/variations/items/b-PE53yEnGTe/0 1
 poe2/variations/items/b-PE53yEnGTe/13
 poe2/variations/items/b-PE53yEnGTe/2 2
 poe2/variations/items/b-PE53yEnGTe/3
 poe2/variations/items/b-PE53yEnGTe/7
-poe2/variations/items/b-PE53yEnGTe/all 2
-poe2/variations/items/b-PE53yEnGTe/colors 1
 poe2/variations/items/b-PE53yEnGTe/dis4
 poe2/variations/items/b-PE53yEnGTe/ringhoi
 poe2/variations/items/b-PE53yEnGTe/solar
 poe2/variations/items/b-PE53yEnGTe/swap_two_disc
 poe2/variations/items/b-PE53yEnGTe/swapmaces
-poe2/variations/items/vqrRJJWMme4D/1 1
-poe2/variations/items/vqrRJJWMme4D/all 2
-poe2/variations/items/vqrRJJWMme4D/colors 1
 poe2/variations/items/xLtX_75reIyy/2 2
