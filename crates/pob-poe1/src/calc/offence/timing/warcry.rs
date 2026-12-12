@@ -1,6 +1,7 @@
 //! Warcries: cast time, buff effect, and the attacks that they exert
-//! (`CalcOffence.lua:311-320,1226-1245,2646-2920,3027-3060`).
+//! (`CalcOffence.lua:311-320,1226-1245,2646-2920`).
 
+use pob_core::breakdown::warcry::{self as breakdown, CryUptime};
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType};
 use pob_data_gen::game_data::SkillDef;
 
@@ -222,6 +223,17 @@ impl Exerted<'_, '_> {
         let uses = stored_cooldown_uses(warcry, &db, &cfg);
         let uptime = (ratio * uses).min(100.0);
         out.set(&format!("{}UpTimeRatio", cry.uptime), uptime);
+        if let Some(b) = out.skill_breakdown() {
+            let values = CryUptime {
+                exerts: count,
+                speed: self.speed,
+                cooldown,
+                cast_time,
+                stored_uses: uses,
+                uptime,
+            };
+            breakdown::cry_uptime(b, cry.uptime, &values);
+        }
         out.set(
             "GlobalWarcryUptimeRatio",
             out.stat("GlobalWarcryUptimeRatio") + uptime,
@@ -235,6 +247,9 @@ impl Exerted<'_, '_> {
         out.set(&format!("{prefix}AvgDmg"), damage);
         out.set(&format!("{prefix}HitEffect"), average);
         out.set(&format!("{prefix}MaxHitEffect"), max);
+        if let Some(b) = out.skill_breakdown() {
+            breakdown::hit_effect(b, prefix, damage, uptime, average);
+        }
         scale(out, "TheoreticalOffensiveWarcryEffect", average);
         scale(out, "TheoreticalMaxOffensiveWarcryEffect", max);
         if prefix == "Rallying" {
@@ -257,19 +272,24 @@ impl Exerted<'_, '_> {
         2.0 * (1.0 - chance.min(100.0) / 100.0)
     }
 
-    /// Damage bonus of the allies near an attack that Rallying Cry exerts.
-    fn rallying_damage(&self, warcry: &MainSkill<'_>) -> f64 {
+    /// Damage bonus of the allies near an attack that Rallying Cry exerts, the bonus per ally, and
+    /// the allies that count.
+    fn rallying_damage(&self, warcry: &MainSkill<'_>) -> (f64, f64, f64) {
         let db = warcry.mod_db(self.env);
+        let allies = self
+            .env
+            .db
+            .get_multiplier("NearbyAlly", self.cfg)
+            .min(MAX_RALLYING_ALLIES);
         if db.flag(&["CannotShareWarcryBuffs"], &EvalConfig::default()) {
-            return 0.0;
+            return (0.0, 0.0, allies);
         }
         let per_ally = db.sum(
             ModType::Base,
             &["RallyingCryExertDamageBonus"],
             &self.skill.config(),
         );
-        let allies = self.env.db.get_multiplier("NearbyAlly", self.cfg);
-        allies.min(MAX_RALLYING_ALLIES) * per_ally / 100.0
+        (allies * per_ally / 100.0, per_ally / 100.0, allies)
     }
 
     /// Area modifier of an attack that Seismic Cry exerts.
@@ -288,7 +308,7 @@ impl Exerted<'_, '_> {
     }
 }
 
-fn scale(out: &mut Poe1CalcOutput, name: &str, factor: f64) {
+pub(super) fn scale(out: &mut Poe1CalcOutput, name: &str, factor: f64) {
     out.set(name, out.stat(name) * factor);
 }
 
@@ -304,6 +324,18 @@ fn exerted_damage(
         .map(|cry| out.stat(&format!("{}UpTimeRatio", cry.uptime)))
         .fold(0.0, f64::max);
     out.set("ExertedAttackUptimeRatio", uptime);
+    let cries: Vec<(&str, f64)> = CRIES
+        .iter()
+        .filter_map(|cry| {
+            let value = out.stats.get(&format!("{}UpTimeRatio", cry.uptime))?;
+            Some((cry.uptime, *value))
+        })
+        .collect();
+    if env.mode.buffs()
+        && let Some(b) = out.skill_breakdown()
+    {
+        breakdown::exerted_uptime(b, &cries, uptime);
+    }
     if uptime <= 0.0 {
         return Vec::new();
     }
@@ -352,45 +384,11 @@ fn exerted_damage(
     out.set("ExertedAttackAvgDmg", average);
     out.set("ExertedAttackHitEffect", average * uptime / 100.0);
     out.set("ExertedAttackMaxHitEffect", average);
+    if let Some(b) = out.skill_breakdown() {
+        breakdown::exerted_hit_effect(b, average, uptime, average * uptime / 100.0);
+    }
     out.set_flag("ExertedAttackUptimeRatioCalculated", true);
     mods
-}
-
-/// Boosts a slam with Fist of War (`CalcOffence.lua:3027-3060`).
-fn fist_of_war(
-    skill: &MainSkill<'_>,
-    db: &ModDB<'_>,
-    cfg: &EvalConfig,
-    speed: f64,
-    out: &mut Poe1CalcOutput,
-) -> Option<Mod> {
-    let cooldown = db.sum(ModType::Base, &["FistOfWarCooldown"], cfg);
-    out.set("FistOfWarCooldown", cooldown);
-    if cooldown == 0.0
-        || !skill.has_type("Slam")
-        || skill.has_type("Vaal")
-        || skill.has_type("OtherThingUsesSkill")
-    {
-        return None;
-    }
-    let global = EvalConfig::default();
-    let damage = db.sum(ModType::Base, &["FistOfWarDamageMultiplier"], &global) / 100.0;
-    let uptime = (1.0 / speed / cooldown).min(1.0) * 100.0;
-    let (average, max) = (1.0 + damage * uptime / 100.0, 1.0 + damage);
-    out.set("FistOfWarDamageMultiplier", damage);
-    out.set("FistOfWarUptimeRatio", uptime);
-    out.set("AvgFistOfWarDamage", damage);
-    out.set("AvgFistOfWarDamageEffect", average);
-    out.set("MaxFistOfWarDamageEffect", max);
-    scale(out, "TheoreticalOffensiveWarcryEffect", average);
-    scale(out, "TheoreticalMaxOffensiveWarcryEffect", max);
-    let area = db.sum(ModType::Base, &["FistOfWarIncAoE"], &global);
-    let area = if max_hit(db) {
-        area
-    } else {
-        (area / 100.0 * uptime).floor()
-    };
-    Some(Mod::number("AreaOfEffect", ModType::Inc, area).with_source("Fist of War Boosted AoE"))
 }
 
 /// Sets the effects of exerted attacks to those of a pass without a warcry. Upstream keeps the
@@ -436,7 +434,7 @@ pub(in super::super) fn exert<'a>(
     for m in &mods {
         db.add_mod(m.clone());
     }
-    if let Some(boost) = fist_of_war(skill, db, cfg, speed, out) {
+    if let Some(boost) = super::fist_of_war::boost(skill, db, cfg, speed, out) {
         db.add_mod(boost.clone());
         mods.push(boost);
     }
@@ -498,10 +496,16 @@ fn exert_with_cries(
         match cry.uptime {
             "Intimidating" => {
                 let damage = exerted.intimidating_damage(db);
+                if let Some(b) = out.skill_breakdown() {
+                    breakdown::intimidating_damage(b, damage / 2.0 * 100.0, damage);
+                }
                 Exerted::record_hit_effect("Intimidating", damage, uptime, out);
             }
             "Rallying" => {
-                let damage = exerted.rallying_damage(&warcry);
+                let (damage, per_ally, allies) = exerted.rallying_damage(&warcry);
+                if let Some(b) = out.skill_breakdown() {
+                    breakdown::rallying_damage(b, per_ally, allies, damage);
+                }
                 Exerted::record_hit_effect("Rallying", damage, uptime, out);
             }
             "Seismic" => mods.push(exerted.seismic_area(&warcry, uptime)),
