@@ -1,0 +1,69 @@
+// E2E tests use Playwright's test/expect API with mutable page handles.
+/* oxlint-disable eslint/max-statements */
+/* oxlint-disable vitest/prefer-importing-vitest-globals */
+
+// Playwright page fixtures are mutable browser handles.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import { expect, test } from "@playwright/test";
+import { openBuildOnTab } from "./support";
+import { openLethalPrideSearch } from "./timeless-support";
+
+test("shows node power, ranks nodes in the power report, and filters it as upstream", async ({
+  page,
+}) => {
+  await openBuildOnTab(page, "Tree");
+  await expect(page.getByLabel("Passive tree")).toBeVisible();
+  const legend = page.getByRole("list", { name: "Power legend" });
+  const report = page.getByRole("complementary", { name: "Power report" });
+
+  await page.getByLabel("Show Node Power:").check();
+  await expect(legend).toContainText("Offence");
+  await page.getByRole("button", { name: "Show Power Report" }).click();
+  await expect(report).toContainText('"Offence/Defence" not supported.');
+
+  await page.getByLabel("Node power stat").selectOption({ label: "Life" });
+  await expect(report.getByRole("columnheader")).toHaveText([
+    "Type",
+    "Node Name",
+    "Life",
+    "Points",
+    "Per Point",
+  ]);
+  const names = report.locator("tbody tr td:nth-child(2)");
+  await expect(names).toHaveText(["normal 5", "keystone 6", "normal 7"]);
+  await expect(report.locator("tbody tr td:nth-child(4)")).toHaveText(["1", "2", "3"]);
+
+  // Only the nodes one point away get a power.
+  await page.getByLabel("Node power depth").selectOption("Custom");
+  await page.getByLabel("Custom node power depth").fill("1");
+  await expect(names).toHaveText(["normal 5"]);
+
+  // The allocated nodes show the loss of removing them.
+  await report.getByLabel("Power report filter").selectOption({ label: "Show Allocated" });
+  await expect(names).toHaveText(["normal 2", "normal 3", "notable 4"]);
+  await report.getByRole("button", { name: "notable 4" }).click();
+  await expect(report.locator("tr[aria-current='true']")).toBeVisible();
+
+  // Hiding node power hides the report too.
+  await page.getByLabel("Show Node Power:").uncheck();
+  await expect(report).toBeHidden();
+  await expect(legend).toBeHidden();
+});
+
+test("limits the timeless finder to nodes within the node distance and protects notables", async ({
+  page,
+}) => {
+  await openBuildOnTab(page, "Tree");
+  const finder = await openLethalPrideSearch(page);
+
+  await finder.getByRole("checkbox", { name: "Only allocated nodes" }).check();
+  await finder.getByLabel("Node Distance").fill("2");
+  await finder.getByRole("button", { name: "Search Seeds" }).click();
+  await expect(finder.getByRole("status")).toContainText("Scanned 4 seeds");
+
+  await finder.getByLabel("Jewel Type").selectOption({ label: "Militant Faith" });
+  const protect = finder.getByRole("group", { name: /Protect allocated nodes/u });
+  await protect.getByRole("checkbox", { name: "notable 4" }).check();
+  await expect(protect.getByRole("checkbox", { name: "notable 4" })).toBeChecked();
+});

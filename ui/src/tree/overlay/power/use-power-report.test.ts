@@ -157,6 +157,16 @@ describe(usePowerWithReport, () => {
     expect(hook.result.current.report.focusedId).toBeUndefined();
   });
 
+  it("focuses an allocated row until an edit removes its node", async () => {
+    const hook = await renderOpenReport();
+    hook.rerender({ ...INITIAL, allocated: new Set([NODE.id]) });
+    hoverAndFocus(hook);
+    expect(hook.result.current.report.focusedId).toBe(NODE.id);
+
+    hook.rerender({ ...INITIAL, allocated: new Set() });
+    expect(hook.result.current.report.focusedId).toBeUndefined();
+  });
+
   it("keeps the canvas preview when the row path is empty", async () => {
     const hook = await renderOpenReport();
     hook.rerender({ ...INITIAL, path: [] });

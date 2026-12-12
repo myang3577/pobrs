@@ -1,11 +1,10 @@
 // E2E tests use Playwright's test/expect API with mutable page handles.
-/* oxlint-disable eslint/max-lines, eslint/max-statements */
+/* oxlint-disable eslint/max-statements */
 /* oxlint-disable vitest/prefer-importing-vitest-globals */
 
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { Locator, Page } from "@playwright/test";
 import {
   exerciseSetCrud,
   expectCenteredNode,
@@ -19,28 +18,7 @@ import {
   searchAndClickTreeNode,
 } from "./support";
 import { expect, test } from "@playwright/test";
-
-const NO_ROWS = 0;
-
-/**
- * Selects a power stat with the power report open and checks the report's delta column. The
- * report ranks the same node power result that colors the heatmap.
- */
-async function expectPowerDeltas(
-  page: Page,
-  controls: { readonly legend: Locator; readonly power: Locator; readonly report: Locator },
-  option: { readonly value: string; readonly label: string; readonly deltas: readonly string[] },
-): Promise<void> {
-  await controls.power.selectOption(option.value);
-  await expect(controls.legend).toBeVisible();
-  await expect(page.getByText(/Power failed/u)).toBeHidden();
-  await expect(controls.report.locator("header")).toContainText(option.label);
-  // Without positive candidates, the notice shows that this stat's result loaded.
-  await expect(controls.report.getByText("No reachable candidate raises this stat.")).toBeVisible({
-    visible: option.deltas.length === NO_ROWS,
-  });
-  await expect(controls.report.locator("tbody tr td:nth-child(3)")).toHaveText([...option.deltas]);
-}
+import { openLethalPrideSearch } from "./timeless-support";
 
 const RADIUS_JEWEL_TEXT = [
   "Rarity: UNIQUE",
@@ -71,41 +49,6 @@ test("renders Canvas 2D passive tree, allocates via search, and undoes/redoes", 
 
   await page.getByRole("button", { name: "Redo" }).click();
   await expect(page.locator(".tree-points")).not.toHaveText(pointsBefore);
-});
-
-test("switches power heatmap across Combined DPS, Full DPS, Life, EHP, Per-point, and Top-N report", async ({
-  page,
-}) => {
-  await openBuildOnTab(page, "Tree");
-  await expect(page.getByLabel("Passive tree")).toBeVisible();
-
-  const power = page.getByRole("combobox", { name: /^Power/u });
-  const legend = page.getByRole("list", { name: "Power legend" });
-
-  const report = page.getByRole("complementary", { name: "Power report" });
-  await page.getByRole("button", { name: "Power Report" }).click();
-  await expect(report).toBeVisible();
-
-  // Each stat ranks the candidates by its own deltas. Only Life gains from a demo node.
-  const controls = { legend, power, report };
-  await expectPowerDeltas(page, controls, {
-    deltas: [],
-    label: "Combined DPS",
-    value: "combined_dps",
-  });
-  await expectPowerDeltas(page, controls, { deltas: [], label: "Full DPS", value: "full_dps" });
-  await expectPowerDeltas(page, controls, { deltas: ["+20"], label: "Life", value: "life" });
-  await expectPowerDeltas(page, controls, { deltas: [], label: "EHP", value: "ehp" });
-
-  await power.selectOption("life");
-  await page.getByLabel("Per point").check();
-  await report.getByRole("row").getByRole("button").first().click();
-  await expect(report.locator("tr[aria-current='true']")).toBeVisible();
-
-  await report.getByRole("button", { name: "Close power report" }).click();
-  await expect(report).toBeHidden();
-  await power.selectOption("off");
-  await expect(legend).toBeHidden();
 });
 
 test("filters nodes with PoB search syntax, negation, regex, and keyboard navigation", async ({
@@ -278,13 +221,7 @@ test("finds a Timeless Jewel seed, sockets it, and undoes the edit", async ({ pa
   await expect(socket).toHaveValue("");
   await expect(page.getByText("Unsaved changes")).toBeHidden();
 
-  await page.getByRole("button", { name: "Find Timeless Jewel" }).click();
-  const finder = page.getByRole("dialog", { name: "Timeless Jewel Seed Finder" });
-  await finder.getByLabel("Jewel Type").selectOption({ label: "Lethal Pride" });
-  await finder.getByLabel("Conqueror").selectOption({ label: "Kaom (Strength of Blood)" });
-  await finder.getByLabel("Jewel Socket").selectOption("8");
-  await finder.getByLabel("Desired Stats / Notables").fill("chance to deal Double Damage");
-  await finder.getByRole("button", { name: /5% chance to deal Double Damage/u }).click();
+  const finder = await openLethalPrideSearch(page);
   await finder.getByRole("button", { name: "Search Seeds" }).click();
 
   await expect(finder.getByRole("status")).toHaveText(

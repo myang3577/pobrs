@@ -66,15 +66,21 @@ function rowPath(
   return path;
 }
 
-/** `nodeId`, or `undefined` when the node is allocated. */
-function unallocated(
-  nodeId: number | undefined,
+/** A focused report row and whether its node was allocated when the row was clicked. */
+interface FocusRow {
+  readonly nodeId: number;
+  readonly allocated: boolean;
+}
+
+/** The focused node, or `undefined` when an edit allocated or removed it since the click. */
+function activeFocusId(
+  focus: FocusRow | undefined,
   allocated: ReadonlySet<number>,
 ): number | undefined {
-  if (nodeId === undefined || allocated.has(nodeId)) {
+  if (focus === undefined || allocated.has(focus.nodeId) !== focus.allocated) {
     return undefined;
   }
-  return nodeId;
+  return focus.nodeId;
 }
 
 interface HoverRow {
@@ -117,10 +123,37 @@ function useHoverRow(
   return { hoverId: activeHoverId(hover, result), setHoverId };
 }
 
+/** Focus state that clears on `reset` or when an edit allocates or removes the focused node. */
+function useFocusRow(
+  allocated: ReadonlySet<number>,
+  reset: boolean,
+): {
+  readonly focusedId: number | undefined;
+  readonly setFocusedId: (nodeId: number | undefined) => void;
+} {
+  const [focus, setFocus] = useState<FocusRow>();
+  const focusedId = activeFocusId(focus, allocated);
+  if (focus !== undefined && (reset || focusedId === undefined)) {
+    // Clearing on scope change or an edit of the node prevents Undo from restoring an old ring.
+    setFocus(undefined);
+  }
+  const setFocusedId = useCallback(
+    (nodeId: number | undefined) => {
+      if (nodeId === undefined) {
+        setFocus(undefined);
+        return;
+      }
+      setFocus({ allocated: allocated.has(nodeId), nodeId });
+    },
+    [allocated],
+  );
+  return { focusedId, setFocusedId };
+}
+
 /**
  * The focused node and the hovered row. Both clear when the build, the stat, or the drawer state
- * changes; the focus clears when the node is allocated, and the hover clears when the power result
- * changes.
+ * changes; the focus clears when an edit allocates or removes its node, and the hover clears when
+ * the power result changes.
  */
 function useReportSelection(
   power: Pick<NodePower, "metric" | "reportOpen" | "result">,
@@ -134,18 +167,12 @@ function useReportSelection(
 } {
   const scope = `${buildGeneration ?? "none"}:${metricKey(power.metric)}:${String(power.reportOpen)}`;
   const [selectionScope, setSelectionScope] = useState(scope);
-  const [focusedId, setFocusedId] = useState<number>();
   const reset = selectionScope !== scope;
   if (reset) {
     // React renders again before it paints, so a stale focus or hover never shows.
     setSelectionScope(scope);
   }
-  if (focusedId !== undefined && (reset || allocated.has(focusedId))) {
-    // Clearing on scope change or allocation prevents Undo from restoring an old focus ring.
-    setFocusedId(undefined);
-  }
-  const hover = useHoverRow(power.result, reset);
-  return { focusedId: unallocated(focusedId, allocated), ...hover, setFocusedId };
+  return { ...useFocusRow(allocated, reset), ...useHoverRow(power.result, reset) };
 }
 
 /** The power report drawer, its focused node, and the path preview of its hovered row. */
