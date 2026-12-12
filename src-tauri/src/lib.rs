@@ -189,7 +189,7 @@ fn desktop_builder() -> tauri::Builder<tauri::Wry> {
 
 /// The handler of every desktop command.
 fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    edit::tree_specs::with_tree_spec_commands![
+    edit::compare::with_compare_commands![
         get_app_status,
         switch_game,
         import::build_import::import_build,
