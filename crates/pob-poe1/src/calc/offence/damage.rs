@@ -428,6 +428,12 @@ pub(super) fn average_hit(
             out.set("TotalMin", 0.0);
             out.set("TotalMax", 0.0);
         }
+        // Upstream also shows the average hit of a skill without hits (`CalcOffence.lua:3852`).
+        if out.breakdowns.is_some() {
+            let none = Totals::default();
+            let crit_lucky = db.flag(&["CritLucky"], cfg);
+            average_breakdowns(out, (&none, &none), (crit, crit_mult, crit_lucky), 0.0);
+        }
         return 0.0;
     }
     let table = ConversionTable::build(db, cfg);
