@@ -2,6 +2,7 @@
 
 mod damage_over_time;
 mod evasion;
+mod party_export;
 mod party_members;
 mod resistances;
 

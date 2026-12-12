@@ -2,6 +2,7 @@
 
 mod curses;
 pub(super) mod effect_lists;
+mod export;
 mod extra_auras;
 mod modifier_scaling;
 mod party;
@@ -17,6 +18,8 @@ use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
 use crate::mod_parser::with_gem_types;
 
+use export::ExportedSkill;
+pub(in crate::calc) use export::{SkillExports, finish as finish_party_exports};
 pub(super) use extra_auras::{apply_extra_auras, apply_extra_auras_to_totems};
 pub(in crate::calc) use modifier_scaling::{merge_mod, scale_in, scale_one};
 pub(super) use party::{add_enemy_mods as add_party_enemy_mods, apply_party_extra_auras};
@@ -52,6 +55,8 @@ struct BuffCollector {
     wither_effect: f64,
     /// Buffs of the party members.
     party: party::PartyEffects,
+    /// The buffs that the skills export, with "Export Support" on.
+    exports: Option<SkillExports>,
 }
 
 /// Applies `Buff` and `Aura` `GlobalEffect` modifiers from enabled skill groups to `env.db`.
@@ -63,6 +68,7 @@ pub(super) fn apply_buffs(
 ) {
     let mut collector = BuffCollector {
         party: party::party_effects(&doc.party),
+        exports: doc.export_party().then(SkillExports::default),
         ..BuffCollector::default()
     };
     visit_skills(env, doc, data, &mut |skill_env, group, main| {
@@ -212,7 +218,7 @@ fn collect_skill(
     constants: &Poe2Constants,
     collector: &mut BuffCollector,
 ) {
-    let (mut setup, _) = build_skill(envs.skill, main, data, constants, true);
+    let (mut setup, bonus) = build_skill(envs.skill, main, data, constants, true);
     let effect = main.skill;
     let env = envs.apply;
     if env.mode.buffs() {
@@ -247,6 +253,16 @@ fn collect_skill(
         collector.wither_effect = collector.wither_effect.max(wither);
     }
     let flames = purple_flames::buff(effect, &setup.types, &skill_db, &cfg);
+    if let Some(exports) = &mut collector.exports {
+        let level = skill::gem_level(effect, main.gem, bonus + setup.support_level_bonus);
+        let skill = ExportedSkill {
+            skill_db: &skill_db,
+            cfg: &cfg,
+            setup: &setup,
+            level_def: skill::level_def(effect, level),
+        };
+        exports.add_skill(env, &skill, &setup.global_mods, flames.as_ref());
+    }
     setup.global_mods.extend(flames);
     if setup.global_mods.is_empty() {
         return;
@@ -455,6 +471,7 @@ fn buff_multiplier(env: &Env, skill_db: &ModDB<'_>, cfg: &EvalConfig, gm: &Globa
 fn commit_buffs(env: &mut Env, collector: BuffCollector) {
     env.skill_exposure_effect = collector.exposure_effect;
     env.minion_buffs = collector.minion_buffs;
+    env.party_exports = collector.exports;
     collector.minions.apply(env);
     wither::commit(env, collector.wither_effect);
     let buffs = collector.by_name.len() + extra_auras::on_self(env);

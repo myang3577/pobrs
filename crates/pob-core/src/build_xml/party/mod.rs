@@ -18,7 +18,10 @@ use serde::{Deserialize, Serialize};
 
 pub use self::allies::{AllyBuff, AllyEffects};
 pub use self::buffs::{BuffGroup, BuffList, PartyBuff};
-pub use self::export::{ExportedBuff, PartyExports, format_source_mod, format_tag, lua_tostring};
+pub use self::export::{
+    ExportedBuff, PartyExports, exports_enemy_mod, exports_enemy_mod_name, format_source_mod,
+    format_tag, lua_tostring,
+};
 pub use self::formatted::{FormattedMod, FormattedValue, TagValue};
 pub use self::import::{PartyImportError, import_party_buffs};
 pub use self::member::PartyMember;

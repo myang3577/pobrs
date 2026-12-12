@@ -264,6 +264,7 @@ fn perform<'a>(
         breakdown::defence::capture_deflection(b, &env);
         breakdown::defence::capture_output(b, &out);
     }
+    buffs::finish_party_exports(&mut env, &mut out);
     Performed {
         doc: changed,
         env,

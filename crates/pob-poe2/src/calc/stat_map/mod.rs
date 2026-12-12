@@ -74,6 +74,17 @@ fn convert_mod_val(kind: ModType, tpl_val: &Value, value: f64) -> Option<ModValu
     }
 }
 
+/// The number that upstream keeps as the value of a `FLAG` modifier, which `pobrs` reads as true.
+/// A modifier of a stat takes the value of the stat (`mergeLevelMod`).
+fn flag_number(kind: ModType, tpl_val: &Value, stat_value: Option<f64>) -> Option<f64> {
+    match tpl_val {
+        _ if kind != ModType::Flag => None,
+        _ if stat_value.is_some() => stat_value,
+        Value::Number(n) => n.as_f64(),
+        _ => None,
+    }
+}
+
 /// Converts fixed modifier templates (such as `MinionDef.mod_list`) into `ModDB` modifiers.
 pub(super) fn convert_static_mods(templates: &[StatModTemplate], source: &str) -> Vec<Mod> {
     let empty_types = BTreeSet::new();
@@ -124,18 +135,31 @@ impl Sink<'_> {
         &mut self,
         info: GlobalEffectInfo,
         template: &StatModTemplate,
-        kind: ModType,
-        mod_val: ModValue,
+        (kind, mod_val, stat_value): (ModType, ModValue, Option<f64>),
         mut tags: Vec<ModTag>,
         scalar: Option<String>,
     ) {
+        // The tag keeps the name and the place of the data, which an export of the buffs writes.
+        let index = template
+            .tags
+            .iter()
+            .position(|tag| tag.tag_type == "GlobalEffect")
+            .unwrap_or(0);
+        let data_name = template
+            .tags
+            .get(index)
+            .and_then(|tag| text(tag, "effectName"))
+            .unwrap_or_default();
+        tags.insert(
+            index.min(tags.len()),
+            ModTag::GlobalEffect {
+                effect_type: info.effect_type.clone(),
+                effect_name: data_name.to_owned(),
+            },
+        );
         if info.unscalable {
             tags.push(ModTag::Unscalable);
         }
-        tags.push(ModTag::GlobalEffect {
-            effect_type: info.effect_type.clone(),
-            effect_name: info.effect_name.clone(),
-        });
         let modifier = make_mod(&template.name, kind, mod_val, self.source, template, tags);
         self.setup.global_mods.push(GlobalMod {
             effect_type: info.effect_type,
@@ -146,6 +170,8 @@ impl Sink<'_> {
             from_active_skill: self.is_active_skill,
             modifier,
             scalar,
+            raw_tags: template.tags.clone(),
+            flag_number: flag_number(kind, &template.value, stat_value),
         });
     }
 
@@ -191,7 +217,13 @@ impl Sink<'_> {
             return;
         };
         if let Some(info) = global {
-            self.push_global(info, template, kind, mod_val, tags, scalar);
+            self.push_global(
+                info,
+                template,
+                (kind, mod_val, stat_key.map(|_| value)),
+                tags,
+                scalar,
+            );
             return;
         }
         let m = make_mod(&template.name, kind, mod_val, self.source, template, tags);
@@ -240,7 +272,13 @@ impl Sink<'_> {
         }
         let mod_val = ModValue::ListEntry(entry);
         if let Some(info) = global {
-            self.push_global(info, template, ModType::List, mod_val, outer_tags, None);
+            self.push_global(
+                info,
+                template,
+                (ModType::List, mod_val, None),
+                outer_tags,
+                None,
+            );
         } else {
             let m = make_mod(
                 &template.name,

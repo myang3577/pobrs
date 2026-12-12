@@ -27,7 +27,8 @@ pub use self::minion::{MinionChoice, MinionChoiceNames};
 pub use self::party::{
     AllyBuff, AllyEffects, BuffGroup, BuffList, ExportedBuff, FormattedMod, FormattedValue,
     PartyBox, PartyBuff, PartyBuffs, PartyDestination, PartyExports, PartyImportError, PartyMember,
-    PartySection, TagValue, format_source_mod, format_tag, import_party_buffs, lua_tostring,
+    PartySection, TagValue, exports_enemy_mod, exports_enemy_mod_name, format_source_mod,
+    format_tag, import_party_buffs, lua_tostring,
 };
 use self::reader::Reader;
 pub use self::unmodelled::{CALCULATED_RESULTS, Unmodelled, XmlContent, XmlElement, part_key};

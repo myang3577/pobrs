@@ -1,8 +1,8 @@
 //! The exports that read the results of the calculation: the curse limit, the extra auras, the
 //! enemy, and the stats of the player (`CalcPerform.lua:3316, 3522-3535, 3927-4040`).
 
-use pob_core::build_xml::{PartyExports, lua_tostring};
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModValue};
+use pob_core::build_xml::{PartyExports, exports_enemy_mod, exports_enemy_mod_name, lua_tostring};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore};
 
 use super::lines::plain_line;
 use super::list_mods;
@@ -48,61 +48,6 @@ fn mod_name(line: &str) -> &str {
     line.split('|').nth(2).unwrap_or_default()
 }
 
-/// Whether the enemy has the modifier `Condition:<var>` with a true first value.
-fn has_condition_mod(db: &ModDB<'_>, var: &str) -> bool {
-    let mut first = None;
-    db.visit_mods(&format!("Condition:{var}"), &mut |m| {
-        first.get_or_insert_with(|| m.value.clone());
-    });
-    first.is_some_and(|value| value.is_truthy())
-}
-
-fn has_multiplier_mod(db: &ModDB<'_>, var: &str) -> bool {
-    let mut first = None;
-    db.visit_mods(&format!("Multiplier:{var}"), &mut |m| {
-        first.get_or_insert_with(|| m.value.clone());
-    });
-    first.is_some_and(|value| value.is_truthy())
-}
-
-/// Whether the enemy modifier `name` can be exported (`CalcPerform.lua:3932`).
-fn exported_name(name: &str) -> bool {
-    (name.contains("Resist") && !name.contains("Totem") && !name.contains("Max"))
-        || name.contains("Damage")
-        || name.contains("ActionSpeed")
-        || name.contains("SelfCrit")
-        || (name.contains("Multiplier") && !name.contains("Max") && !name.contains("Impale"))
-}
-
-/// Whether an enemy modifier is exported: not from the party, the config, or the base of the
-/// enemy, not a curse or an aura debuff, and with its first condition or multiplier on the
-/// enemy (`CalcPerform.lua:3933-3943`).
-fn exported_mod(db: &ModDB<'_>, m: &Mod) -> bool {
-    let source = m.source.as_deref().unwrap_or_default();
-    if matches!(m.value, ModValue::Number(n) if n == 0.0)
-        || matches!(source, "EnemyConfig" | "Base")
-        || source.contains("Delirious")
-        || source.starts_with("Party")
-    {
-        return false;
-    }
-    let curse_or_debuff = m.tags.iter().any(|tag| {
-        matches!(tag, ModTag::GlobalEffect { effect_type, .. }
-            if effect_type == "Curse" || effect_type == "AuraDebuff")
-    });
-    if curse_or_debuff {
-        return false;
-    }
-    match m.tags.first() {
-        Some(ModTag::Condition { var, .. }) => has_condition_mod(db, var),
-        Some(ModTag::ConditionList { var_list, .. }) => var_list
-            .first()
-            .is_some_and(|var| has_condition_mod(db, var)),
-        Some(ModTag::Multiplier(tag)) => has_multiplier_mod(db, &tag.var),
-        _ => true,
-    }
-}
-
 /// Whether upstream keeps the enemy condition `name` in `enemyDB.conditions`, which it does not
 /// export, and not as a modifier. `pobrs` keeps both kinds as conditions.
 fn kept_as_condition(name: &str) -> bool {
@@ -130,7 +75,7 @@ fn add_enemy(db: &ModDB<'_>, exports: &mut PartyExports) {
             if !name.contains("Party") {
                 exports.enemy_conditions.insert(name.to_owned());
             }
-        } else if exported_name(name) && exported_mod(db, m) {
+        } else if exports_enemy_mod_name(name) && exports_enemy_mod(db, m) {
             exports
                 .enemy_mods
                 .entry(name.to_owned())

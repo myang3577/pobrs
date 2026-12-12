@@ -2,6 +2,7 @@
 //! `CalcPerform.lua`, and `PartyTab:exportBuffs`). "Export Support" of the Import/Export tab
 //! turns the export on.
 
+mod enemy;
 mod source_mod;
 #[cfg(test)]
 mod tests;
@@ -10,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
+pub use self::enemy::{exports_enemy_mod, exports_enemy_mod_name};
 pub use self::source_mod::{format_source_mod, format_tag, lua_tostring};
 use super::PartyBox;
 
