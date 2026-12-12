@@ -137,6 +137,26 @@ pub(crate) fn calculate_request(
     Ok(pob_poe2::calc::calculate_request(&doc, &game, request))
 }
 
+/// The output of the Calcs tab, with its breakdowns, for a build with the game data `data`.
+pub(crate) fn calcs_output(
+    data: &Value,
+    items: &str,
+    skill_block: &str,
+    config_block: &str,
+) -> Result<pob_poe2::calc::CalcOutput, String> {
+    let (doc, tree, data) = build_inputs(data, "", items, skill_block, config_block)?;
+    let game = pob_poe2::calc::Poe2GameData {
+        tree: &tree,
+        data: &data,
+        constants: &standard_constants()?,
+    };
+    let request = pob_core::CalcRequest {
+        purpose: pob_core::CalcPurpose::Calcs,
+        ..pob_core::CalcRequest::default()
+    };
+    Ok(pob_poe2::calc::calculate_request(&doc, &game, &request).output)
+}
+
 /// How a build uses the config options.
 pub(crate) fn config_usage(
     data: &Value,

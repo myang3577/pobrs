@@ -1,4 +1,6 @@
-//! Calculations of the Calcs tab: the modes, and the modifiers of its cells.
+//! Calculations of the Calcs tab: the modes, the modifiers of its cells, and the breakdowns.
+
+mod defence_breakdowns;
 
 use pob_core::mod_db::{ModQuery, ModType};
 use pob_core::{CalcMode, CalcRequest};
