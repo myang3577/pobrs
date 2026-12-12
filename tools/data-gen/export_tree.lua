@@ -371,9 +371,10 @@ local function encode_class(key, class, start_by_index, start_by_name)
 	local ascendancies = {}
 	for i, asc in ipairs(class.ascendancies or {}) do
 		ascendancies[i] = string.format(
-			'{"id":%s,"name":%s%s}',
+			'{"id":%s,"name":%s%s%s}',
 			str(asc.id or asc.name),
 			str(asc.name),
+			encode_opt_str_field("internal_id", asc.internalId),
 			encode_ascendancy_background(asc.background)
 		)
 	end
