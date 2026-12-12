@@ -1,5 +1,8 @@
 //! Numeric modifier contributors to calculated stats.
 
+pub mod ailment;
+#[cfg(test)]
+mod ailment_tests;
 mod calc;
 mod chain;
 #[cfg(test)]
