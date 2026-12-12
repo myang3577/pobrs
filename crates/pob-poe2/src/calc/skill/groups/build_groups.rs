@@ -8,12 +8,28 @@ use crate::calc::Poe2GameData;
 use crate::calc::setup::{passives_have_flag, weapon_sets};
 use crate::calc::skill::active_skill_set;
 
+/// Most passes that [`with_granted_groups`] makes. A pass can clear the slot of a group, so the
+/// next pass replaces the group; then the groups stay as they are.
+const MAX_PASSES: usize = 4;
+
 /// Returns `doc` with the socket groups that the calculation uses: one group for each skill that
 /// a passive, an item, or the default attack of a weapon grants, in this order, without the groups
 /// whose skill nothing grants any more. Upstream keeps these changes in the build
-/// (`CalcSetup.lua:1890-2152`). `None` when no group changes.
+/// (`CalcSetup.lua:1890-2152`), and calculates a build more than once after each change, so the
+/// groups are those that one more pass keeps. `None` when no group changes.
 #[must_use]
 pub fn with_granted_groups(doc: &BuildDocument, game: &Poe2GameData<'_>) -> Option<BuildDocument> {
+    let mut result: Option<BuildDocument> = None;
+    for _ in 0..MAX_PASSES {
+        match granted_groups_pass(result.as_ref().unwrap_or(doc), game) {
+            Some(next) => result = Some(next),
+            None => break,
+        }
+    }
+    result
+}
+
+fn granted_groups_pass(doc: &BuildDocument, game: &Poe2GameData<'_>) -> Option<BuildDocument> {
     let clamped = with_main_group_in_list(doc);
     let doc = clamped.as_ref().unwrap_or(doc);
     let (_, env) = weapon_sets::resolve(doc, *game, CalcMode::Effective);

@@ -107,21 +107,6 @@ impl ItemGroups {
         self.groups().len() - 1
     }
 
-    /// Replaces the group of the original build at `original_index` with a new group of `skill`
-    /// at the end. The old group is removed as a stale group.
-    fn replace(&mut self, original_index: usize, skill: &ItemSkill<'_>) {
-        let index = self
-            .original_indices
-            .iter()
-            .position(|original| *original == Some(original_index));
-        if let Some(index) = index {
-            self.granted[index] = false;
-        }
-        let index = self.push_group();
-        self.granted[index] = true;
-        skill.update(&mut self.groups_mut()[index]);
-    }
-
     /// Index of the group that the build has for `skill`. An item can grant a skill twice.
     fn group_of(&self, skill: &ItemSkill<'_>) -> Option<usize> {
         let groups = || {
@@ -317,12 +302,23 @@ pub(in crate::calc) fn with_item_groups(
     data: &GameDataBundle,
     has_flag: impl Fn(&str) -> bool,
 ) -> Option<ItemGroups> {
+    item_groups_pass(doc, data, &has_flag, true)
+}
+
+/// One pass of [`with_item_groups`]. Upstream restarts the calculation at most once
+/// (`override.weaponSet`, `CalcSetup.lua:2158`).
+fn item_groups_pass(
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    has_flag: &dyn Fn(&str) -> bool,
+    may_restart: bool,
+) -> Option<ItemGroups> {
     let set_index = active_set_index(doc)?;
     let groups = &doc.skill_sets[set_index].groups;
     let items = SlotItems {
         doc,
         data,
-        has_flag: &has_flag,
+        has_flag,
     };
     let mut skills = items.granted_skills();
     skills.extend(items.default_attacks());
@@ -331,27 +327,20 @@ pub(in crate::calc) fn with_item_groups(
     }
     let mut slot_supports = SlotSupports::of_groups(groups, data);
     let mut result = ItemGroups::new(doc, set_index);
-    let mut replaced = Vec::new();
     for skill in &skills {
         let index = result.grant(skill);
-        if skill.is_default_attack() {
-            continue;
-        }
-        let original = result.original_indices[index];
-        let group = &mut result.groups_mut()[index];
-        if slot_supports.add_to(skill, group, original.map(|original| &groups[original])) {
-            replaced.extend(original.map(|original| (original, skill)));
+        if !skill.is_default_attack() {
+            slot_supports.add_to(skill, &mut result.groups_mut()[index]);
         }
     }
-    slot_supports.clear_slots(result.groups_mut());
-    // Upstream clears the slot of such a group, and loses the group when it calculates the build
-    // again with the new groups.
-    if result.restarts(doc) {
-        for (original, skill) in replaced {
-            result.replace(original, skill);
-        }
-    }
+    slot_supports.clear_slots(&mut result);
     result.remove_stale();
+    // Upstream calculates the build again when the main group has another number or weapon set
+    // (`CalcSetup.lua:2155-2167`).
+    if may_restart && result.restarts(doc) {
+        let again = item_groups_pass(&result.doc, data, has_flag, false);
+        return again.or(Some(result));
+    }
     (result.groups() != groups).then_some(result)
 }
 

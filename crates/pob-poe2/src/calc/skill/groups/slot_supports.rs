@@ -5,71 +5,71 @@ use std::collections::{BTreeMap, BTreeSet};
 use pob_core::build_xml::{GemSpec, SkillGroup};
 use pob_data_gen::game_data::GameDataBundle;
 
-use super::add_gem;
 use super::item_skills::ItemSkill;
+use super::{ItemGroups, add_gem};
 use crate::calc::skill::gem_skill;
 
 /// The plain groups with supports in each slot. The supports also support the skills of the item
 /// in the slot (`migrateLegacySlotSupports`, `CalcSetup.lua:799-811`).
 pub(super) struct SlotSupports<'a> {
-    groups: BTreeMap<&'a str, Vec<&'a SkillGroup>>,
+    /// Indices of the groups in each slot, in the original build.
+    groups: BTreeMap<&'a str, Vec<usize>>,
+    original: &'a [SkillGroup],
     data: &'a GameDataBundle,
     /// Slots whose supports a granted group has.
-    used: BTreeSet<String>,
+    used: BTreeSet<&'a str>,
 }
 
 impl<'a> SlotSupports<'a> {
     pub(super) fn of_groups(groups: &'a [SkillGroup], data: &'a GameDataBundle) -> Self {
         let mut slots: BTreeMap<_, Vec<_>> = BTreeMap::new();
-        for group in groups.iter().filter(|group| group.source.is_none()) {
-            if let Some(slot) = group.slot.as_deref().filter(|_| has_support(group, data)) {
-                slots.entry(slot).or_default().push(group);
+        for (index, group) in groups.iter().enumerate() {
+            if group.source.is_some() || !has_support(group, data) {
+                continue;
+            }
+            if let Some(slot) = group.slot.as_deref() {
+                slots.entry(slot).or_default().push(index);
             }
         }
         Self {
             groups: slots,
+            original: groups,
             data,
             used: BTreeSet::new(),
         }
     }
 
-    /// Adds the supports in the slot of `skill` to its group. `original` is this group in the
-    /// original build.
-    ///
-    /// Returns whether `original` is one of the plain groups with supports in the slot. Upstream
-    /// then clears the slot of the group, so the next calculation removes it and adds a new group
-    /// that has only the skill (`CalcSetup.lua:2010-2019`, `:2131-2150`).
-    pub(super) fn add_to(
-        &mut self,
-        skill: &ItemSkill<'_>,
-        group: &mut SkillGroup,
-        original: Option<&SkillGroup>,
-    ) -> bool {
-        let Some(slot_groups) = self.groups.get(skill.slot) else {
-            return false;
+    /// Adds the supports of the plain groups in the slot of `skill` to its group.
+    pub(super) fn add_to(&mut self, skill: &ItemSkill<'_>, group: &mut SkillGroup) {
+        let Some((&slot, slot_groups)) = self.groups.get_key_value(skill.slot) else {
+            return;
         };
-        self.used.insert(skill.slot.to_owned());
-        if original.is_some_and(|own| slot_groups.contains(&own)) {
-            return true;
+        self.used.insert(slot);
+        if !skill.supports {
+            return;
         }
-        if skill.supports {
-            for gem in slot_groups.iter().flat_map(|group| &group.gems) {
-                if is_support(gem, self.data) {
-                    add_gem(group, gem);
-                }
+        let gems = slot_groups
+            .iter()
+            .flat_map(|&index| &self.original[index].gems);
+        for gem in gems {
+            if is_support(gem, self.data) {
+                add_gem(group, gem);
             }
         }
-        false
     }
 
-    /// Clears the slot of the plain groups whose supports a granted group has.
-    pub(super) fn clear_slots(&self, groups: &mut [SkillGroup]) {
-        for group in groups.iter_mut().filter(|group| group.source.is_none()) {
-            let used = group
-                .slot
-                .as_ref()
-                .is_some_and(|slot| self.used.contains(slot));
-            if used && has_support(group, self.data) {
+    /// Clears the slot of the plain groups whose supports a granted group has, also when one of
+    /// them became that granted group. The next calculation does not find such a granted group
+    /// by its slot, so it replaces the group with a new one (`CalcSetup.lua:2025-2029`).
+    pub(super) fn clear_slots(&self, result: &mut ItemGroups) {
+        let migrated: BTreeSet<usize> = (self.used.iter())
+            .filter_map(|slot| self.groups.get(slot))
+            .flatten()
+            .copied()
+            .collect();
+        let set = &mut result.doc.skill_sets[result.set_index];
+        for (group, original) in set.groups.iter_mut().zip(&result.original_indices) {
+            if original.is_some_and(|original| migrated.contains(&original)) {
                 group.slot = None;
             }
         }
@@ -86,7 +86,7 @@ fn is_support(gem: &GemSpec, data: &GameDataBundle) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use pob_core::build_xml::BuildDocument;
+    use pob_core::build_xml::{BuildDocument, SkillGroup};
     use pob_data_gen::game_data::GameDataBundle;
 
     use crate::calc::skill::groups::tests::{item_groups, multi_skill_data, parse};
@@ -149,13 +149,46 @@ mod tests {
         Ok((data, doc))
     }
 
+    fn skill_ids(groups: &[SkillGroup]) -> Vec<Vec<Option<&str>>> {
+        (groups.iter())
+            .map(|group| {
+                group
+                    .gems
+                    .iter()
+                    .map(|gem| gem.skill_id.as_deref())
+                    .collect()
+            })
+            .collect()
+    }
+
+    /// The plain sigil group takes over the group of the item, gets the other supports in the
+    /// slot, and loses its slot, as all plain groups whose supports moved
+    /// (`CalcSetup.lua:2020-2029`). The next pass does not find the group by its slot, so it
+    /// removes the group and adds a new one with only the sigil.
     #[test]
-    fn a_plain_group_in_the_slot_keeps_only_its_own_supports() -> Result<(), String> {
+    fn a_plain_group_in_the_slot_is_replaced_in_the_next_pass() -> Result<(), String> {
         let (data, doc) = sigil_in_the_slot()?;
-        let granted = item_groups(&doc, &data).ok_or("no change")?;
-        let gems = &granted.doc.skill_sets[0].groups[0].gems;
-        let ids: Vec<_> = gems.iter().map(|gem| gem.skill_id.as_deref()).collect();
-        assert_eq!(ids, [Some("SigilOfPowerPlayer"), Some("LegacyExtra")]);
+        let first = item_groups(&doc, &data).ok_or("no change")?;
+        let groups = &first.doc.skill_sets[0].groups;
+        assert_eq!(
+            skill_ids(groups)[0],
+            [
+                Some("SigilOfPowerPlayer"),
+                Some("LegacyExtra"),
+                Some("GrantedExtra")
+            ]
+        );
+        assert_eq!(groups[0].slot, None);
+        let second = item_groups(&first.doc, &data).ok_or("no change")?;
+        assert_eq!(
+            skill_ids(&second.doc.skill_sets[0].groups),
+            [
+                vec![Some("GrantedExtra")],
+                vec![Some("GrantedExtra")],
+                vec![Some("SigilOfPowerPlayer")]
+            ]
+        );
+        assert!(item_groups(&second.doc, &data).is_none());
         Ok(())
     }
 
@@ -167,19 +200,8 @@ mod tests {
         // with only the sigil (`CalcSetup.lua:2155-2167`).
         doc.meta.main_socket_group = 3;
         let granted = item_groups(&doc, &data).ok_or("no change")?;
-        let groups = &granted.doc.skill_sets[0].groups;
-        let ids: Vec<_> = groups
-            .iter()
-            .map(|group| {
-                group
-                    .gems
-                    .iter()
-                    .map(|gem| gem.skill_id.as_deref())
-                    .collect::<Vec<_>>()
-            })
-            .collect();
         assert_eq!(
-            ids,
+            skill_ids(&granted.doc.skill_sets[0].groups),
             [
                 vec![Some("GrantedExtra")],
                 vec![Some("GrantedExtra")],
