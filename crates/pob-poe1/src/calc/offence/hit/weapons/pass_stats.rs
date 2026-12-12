@@ -1,6 +1,9 @@
 //! The stats that upstream writes into the output of a hit pass (the loops over `passList` in
 //! `CalcOffence.lua`). An attack has them for each weapon, in `MainHand` and `OffHand`.
 
+use std::sync::LazyLock;
+
+use super::pass_speed::BRANCH_STATS;
 use crate::calc::weapon::DAMAGE_TYPES;
 
 /// Stats of the speed and hit chance loop (`CalcOffence.lua:2202-2519`).
@@ -22,8 +25,8 @@ const SPEED: [&str; 15] = [
     "enemyBlockChance",
 ];
 
-/// Stats of the damage loop (`CalcOffence.lua:2637-4005`). The leech and the gain on hit and on
-/// kill are in [`LEECH`].
+/// Stats of the damage loop (`CalcOffence.lua:2637-4005`), without the leech and the gain on hit
+/// and on kill (`CalcOffence.lua:3770-3835`), which the leech calculation records.
 const DAMAGE: [&str; 37] = [
     "AverageDamage",
     "AverageHit",
@@ -62,20 +65,6 @@ const DAMAGE: [&str; 37] = [
     "TripleDamageEffect",
     "allMult",
     "impaleStoredHitAvg",
-];
-
-/// Leech and gain on hit and on kill of each pass (`CalcOffence.lua:3770-3835`). The leech
-/// calculation keeps them for each weapon.
-const LEECH: [&str; 9] = [
-    "Leech",
-    "LeechDuration",
-    "LeechInstances",
-    "LeechInstant",
-    "LeechInstantProportion",
-    "LeechInstantRate",
-    "OnHit",
-    "OnHitRate",
-    "OnKill",
 ];
 
 /// Stats of the ailment loop (`CalcOffence.lua:4214-5699`) that are not per damage type or per
@@ -136,56 +125,73 @@ const NON_DAMAGING_STATS: [&str; 2] = ["Duration", "EffectMod"];
 /// Stats of an ailment.
 const AILMENT_STATS: [&str; 3] = ["ChanceOnHit", "ChanceOnCrit", "Chance"];
 
-/// Whether `name` is `<prefix><suffix>` for a prefix and a suffix of the lists.
-fn is_of(name: &str, prefixes: &[&str], suffixes: &[&str]) -> bool {
-    prefixes.iter().any(|prefix| {
-        name.strip_prefix(prefix)
-            .is_some_and(|rest| suffixes.contains(&rest))
-    })
-}
-
 /// Source damage of a damaging ailment, such as `BleedPhysicalMin` or `IgniteTotalMax`, and its
 /// damage over time multiplier, such as `IgniteDotMulti` or `CritIgniteDotMulti`.
-fn is_ailment_source(name: &str) -> bool {
-    let without_crit = name.strip_prefix("Crit").unwrap_or(name);
-    let source = DAMAGING_AILMENTS
-        .iter()
-        .find_map(|ailment| without_crit.strip_prefix(ailment));
-    source.is_some_and(|rest| {
-        rest == "DotMulti"
-            || ["Total"].iter().chain(&DAMAGE_TYPES).any(|kind| {
-                rest.strip_prefix(kind)
-                    .is_some_and(|stat| ["Min", "Max"].contains(&stat))
-            })
+fn ailment_sources() -> impl Iterator<Item = String> {
+    DAMAGING_AILMENTS.into_iter().flat_map(|ailment| {
+        let kinds = ["Total"].into_iter().chain(DAMAGE_TYPES);
+        let ranges =
+            kinds.flat_map(move |kind| ["Min", "Max"].map(|end| format!("{ailment}{kind}{end}")));
+        [
+            format!("{ailment}DotMulti"),
+            format!("Crit{ailment}DotMulti"),
+        ]
+        .into_iter()
+        .chain(ranges)
     })
 }
 
-/// Whether `name` is a stat of the leech or the gain on hit or on kill of a pass.
-pub(in crate::calc::offence) fn is_leech_stat(name: &str) -> bool {
-    is_of(name, &["Life", "EnergyShield", "Mana"], &LEECH)
+/// `<prefix><suffix>` for each prefix and suffix of the lists.
+fn each_of<'a>(prefixes: &'a [&str], suffixes: &'a [&str]) -> impl Iterator<Item = String> + 'a {
+    prefixes.iter().flat_map(move |prefix| {
+        suffixes
+            .iter()
+            .map(move |suffix| format!("{prefix}{suffix}"))
+    })
 }
 
-/// Whether upstream writes the stat `name` into the output of a hit pass.
-pub(in crate::calc::offence) fn is_pass_stat(name: &str) -> bool {
-    SPEED.contains(&name)
-        || DAMAGE.contains(&name)
-        || AILMENT.contains(&name)
-        || is_leech_stat(name)
-        || is_of(name, &DAMAGE_TYPES, &TYPE_STATS)
-        || is_of(name, &AILMENTS, &AILMENT_STATS)
-        || is_of(name, &NON_DAMAGING_AILMENTS, &NON_DAMAGING_STATS)
-        || is_ailment_source(name)
+/// A stat that upstream writes into the output of a hit pass, with its key in the table of each
+/// weapon.
+pub(in crate::calc::offence) struct HandStat {
+    pub(in crate::calc::offence) stat: String,
+    /// `MainHand.<stat>` and `OffHand.<stat>`.
+    pub(in crate::calc::offence) keys: [String; 2],
 }
+
+/// The stats that the hand tables take from the output of a pass: the stats that upstream writes
+/// into it, without the leech, which the leech calculation records, and without the stats of
+/// [`BRANCH_STATS`].
+pub(in crate::calc::offence) static HAND_STATS: LazyLock<Vec<HandStat>> = LazyLock::new(|| {
+    let fixed = SPEED
+        .into_iter()
+        .chain(DAMAGE)
+        .chain(AILMENT)
+        .map(str::to_owned);
+    fixed
+        .chain(each_of(&DAMAGE_TYPES, &TYPE_STATS))
+        .chain(each_of(&AILMENTS, &AILMENT_STATS))
+        .chain(each_of(&NON_DAMAGING_AILMENTS, &NON_DAMAGING_STATS))
+        .chain(ailment_sources())
+        .filter(|stat| !BRANCH_STATS.contains(&stat.as_str()))
+        .map(|stat| HandStat {
+            keys: [format!("MainHand.{stat}"), format!("OffHand.{stat}")],
+            stat,
+        })
+        .collect()
+});
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn is_hand_stat(name: &str) -> bool {
+        HAND_STATS.iter().any(|hand| hand.stat == name)
+    }
+
     #[test]
     fn stats_of_the_passes() {
         for stat in [
             "Accuracy",
-            "Repeats",
             "FireMinBase",
             "ChaosCritAverage",
             "BleedChanceOnHit",
@@ -193,21 +199,29 @@ mod tests {
             "BleedPhysicalMin",
             "IgniteTotalMax",
             "CritPoisonDotMulti",
-            "LifeLeech",
-            "ManaOnKill",
             "allMult",
         ] {
-            assert!(is_pass_stat(stat), "{stat}");
+            assert!(is_hand_stat(stat), "{stat}");
         }
         for stat in [
+            "Repeats",
+            "LifeLeech",
+            "ManaOnKill",
             "BleedDuration",
             "IgniteDuration",
-            "MainHand.Accuracy",
             "PoisonStacks",
             "LifeLeechRate",
             "CombinedDPS",
         ] {
-            assert!(!is_pass_stat(stat), "{stat}");
+            assert!(!is_hand_stat(stat), "{stat}");
         }
+        let keys = HAND_STATS
+            .iter()
+            .find(|hand| hand.stat == "Speed")
+            .map(|hand| &hand.keys);
+        assert_eq!(
+            keys,
+            Some(&["MainHand.Speed".to_owned(), "OffHand.Speed".to_owned()])
+        );
     }
 }

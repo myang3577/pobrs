@@ -7,8 +7,7 @@ mod pass_stats;
 use super::super::skill::MainSkill;
 use super::hands::Passes;
 use crate::calc::output::Poe1CalcOutput;
-use pass_speed::BRANCH_STATS;
-use pass_stats::{is_leech_stat, is_pass_stat};
+use pass_stats::HAND_STATS;
 
 const DAMAGE_TYPES: [&str; 5] = ["Physical", "Lightning", "Cold", "Fire", "Chaos"];
 
@@ -109,12 +108,16 @@ pub(in crate::calc::offence) fn single_weapon(skill: &MainSkill<'_>) -> &'static
 /// The stats of the table `name` from the output of a hit pass and the stats that the pass has
 /// apart from its output. The leech calculation records the leech of each pass.
 fn table(name: &str, pass: &Poe1CalcOutput, branch_stats: &Poe1CalcOutput) -> Vec<(String, f64)> {
-    let own = pass.stats.iter().filter(|(stat, _)| {
-        is_pass_stat(stat) && !is_leech_stat(stat) && !BRANCH_STATS.contains(&stat.as_str())
+    let hand = usize::from(name == "OffHand");
+    let own = HAND_STATS.iter().filter_map(|stat| {
+        let value = pass.stats.get(&stat.stat)?;
+        Some((stat.keys[hand].clone(), *value))
     });
-    own.chain(&branch_stats.stats)
-        .map(|(stat, value)| (format!("{name}.{stat}"), *value))
-        .collect()
+    let branch = branch_stats
+        .stats
+        .iter()
+        .map(|(stat, value)| (format!("{name}.{stat}"), *value));
+    own.chain(branch).collect()
 }
 
 /// Records the stats of the hit pass `pass` in the table `name` of `out`.
