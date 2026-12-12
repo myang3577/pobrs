@@ -1,9 +1,10 @@
 //! The view state of the active build that a save writes: the passive tree view, the stat
-//! difference toggles, and the skill, the options, and the sections of the Calcs tab.
+//! difference toggles, the skill, the options, and the sections of the Calcs tab, and the state of
+//! the timeless jewel seed finder.
 
 use pob_app::AppError;
 use pob_core::CalcMode;
-use pob_core::build_xml::{BuildDocument, TreeViewState};
+use pob_core::build_xml::{BuildDocument, TimelessFinderState, TreeViewState};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
@@ -35,6 +36,67 @@ pub struct CalcsSkillView {
     pub show_minion: bool,
 }
 
+/// The state of the timeless jewel seed finder (`<TimelessData>`), with upstream's numbers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TimelessFinderView {
+    /// Jewel type, 1 to 11. `None` until the finder opens.
+    pub jewel_type: Option<u32>,
+    /// Conqueror in the list of the jewel type, from 1. For jewel types 1 to 6, 1 is `Any`.
+    pub conqueror: Option<u32>,
+    /// The first Devotion modifier of Militant Faith, from 1.
+    pub devotion_variant1: u32,
+    /// The second Devotion modifier of Militant Faith, from 1.
+    pub devotion_variant2: u32,
+    /// Jewel socket node. -1 is all sockets.
+    pub socket: Option<i64>,
+    /// Power stat of the fallback weights, from 1.
+    pub fallback_weight_mode: Option<u32>,
+    /// Whether only allocated passives count (`Filter Nodes`).
+    pub socket_filter: bool,
+    /// Whether a result sockets the jewel (`Socket Jewel`).
+    pub socket_allocate: bool,
+    /// Unallocated passives within this many points count too (`Node Distance`).
+    pub socket_filter_distance: Option<u32>,
+    /// Desired Legion passives, one per line: `id, weight, second weight, minimum weight`.
+    pub search_list: Option<String>,
+    /// Fallback Legion passives in the format of `search_list`.
+    pub search_list_fallback: Option<String>,
+}
+
+impl TimelessFinderView {
+    fn of(state: &TimelessFinderState) -> Self {
+        Self {
+            jewel_type: state.jewel_type,
+            conqueror: state.conqueror,
+            devotion_variant1: state.devotion_variants[0],
+            devotion_variant2: state.devotion_variants[1],
+            socket: state.socket,
+            fallback_weight_mode: state.fallback_weight_mode,
+            socket_filter: state.socket_filter,
+            socket_allocate: state.socket_allocate,
+            socket_filter_distance: state.socket_filter_distance,
+            search_list: state.search_list.clone(),
+            search_list_fallback: state.search_list_fallback.clone(),
+        }
+    }
+
+    fn into_state(self) -> TimelessFinderState {
+        TimelessFinderState {
+            jewel_type: self.jewel_type,
+            conqueror: self.conqueror,
+            devotion_variants: [self.devotion_variant1, self.devotion_variant2],
+            socket: self.socket,
+            fallback_weight_mode: self.fallback_weight_mode,
+            socket_filter: self.socket_filter,
+            socket_allocate: self.socket_allocate,
+            socket_filter_distance: self.socket_filter_distance,
+            search_list: self.search_list,
+            search_list_fallback: self.search_list_fallback,
+            unmodelled: pob_core::build_xml::Unmodelled::default(),
+        }
+    }
+}
+
 /// The view state of a build.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ViewStateView {
@@ -42,6 +104,7 @@ pub struct ViewStateView {
     /// Whether item previews show the stat differences.
     pub show_item_stat_differences: bool,
     pub calcs: CalcsSkillView,
+    pub timeless: TimelessFinderView,
 }
 
 impl ViewStateView {
@@ -61,6 +124,7 @@ impl ViewStateView {
                 buff_mode: doc.calcs.buff_mode,
                 show_minion: doc.calcs.show_minion.unwrap_or(false),
             },
+            timeless: TimelessFinderView::of(&doc.meta.timeless),
         }
     }
 }
@@ -92,6 +156,7 @@ pub(crate) enum ViewStateChange {
         subsection: String,
         collapsed: bool,
     },
+    TimelessFinder(TimelessFinderView),
 }
 
 /// The state of the active build after a change of its view state.
@@ -141,6 +206,9 @@ impl DesktopState {
                 subsection,
                 collapsed,
             } => state.set_calcs_section_collapsed(&id, &subsection, collapsed),
+            ViewStateChange::TimelessFinder(finder) => {
+                state.set_timeless_finder(&finder.into_state())
+            }
         }
         .map_err(|err| err.to_string())?;
         Ok(ViewStateChanged {

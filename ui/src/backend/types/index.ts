@@ -561,6 +561,7 @@ export type {
 } from "./affixes";
 export type {
   ApplyTimelessSeedRequest,
+  SavedTimelessFinder,
   TimelessConquerorOption,
   TimelessFinderCatalog,
   TimelessJewelTypeOption,

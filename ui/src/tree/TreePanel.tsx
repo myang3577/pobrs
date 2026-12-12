@@ -96,12 +96,18 @@ function TreePanel({ build, workbench }: TreePanelProps): JSX.Element {
         exportActiveTreeUrl={workbench.exportActiveTreeUrl}
         onImportTreeUrl={workbench.edits.handleImportTreeUrl}
         compareTreeSpecs={workbench.compareTreeSpecs}
-        timelessFinder={{
-          findTimelessSeeds: workbench.findTimelessSeeds,
-          onApply: workbench.edits.handleApplyTimelessSeed,
-          timelessFallbackWeights: workbench.timelessFallbackWeights,
-          timelessFinderCatalog: workbench.timelessFinderCatalog,
-        }}
+        timelessFinder={
+          build && {
+            findTimelessSeeds: workbench.findTimelessSeeds,
+            onApply: workbench.edits.handleApplyTimelessSeed,
+            onSave: (state) => {
+              void workbench.viewState.handleSetViewState({ kind: "timeless_finder", ...state });
+            },
+            saved: build.view_state.timeless,
+            timelessFallbackWeights: workbench.timelessFallbackWeights,
+            timelessFinderCatalog: workbench.timelessFinderCatalog,
+          }
+        }
       />
       <ClassChangeModal flow={classChange} />
     </GemTooltipProvider>

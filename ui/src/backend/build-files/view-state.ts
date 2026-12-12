@@ -1,9 +1,34 @@
-import type { BuildView, SavedTreeView, SavedViewState, ViewStateChange } from "../types";
+import type {
+  BuildView,
+  SavedTimelessFinder,
+  SavedTreeView,
+  SavedViewState,
+  ViewStateChange,
+} from "../types";
+
+/** The Devotion modifier `Any` of Militant Faith. */
+const ANY_DEVOTION = 1;
+
+/** The timeless finder state of a new build of upstream (`buildMode:Init`). */
+const DEFAULT_TIMELESS_FINDER: SavedTimelessFinder = {
+  conqueror: undefined,
+  devotion_variant1: ANY_DEVOTION,
+  devotion_variant2: ANY_DEVOTION,
+  fallback_weight_mode: undefined,
+  jewel_type: undefined,
+  search_list: "",
+  search_list_fallback: "",
+  socket: undefined,
+  socket_allocate: false,
+  socket_filter: false,
+  socket_filter_distance: undefined,
+};
 
 /** The view state of a new build of upstream. */
 const DEFAULT_VIEW_STATE: SavedViewState = {
   calcs: { buff_mode: "effective", show_minion: false, skill_number: 1 },
   show_item_stat_differences: true,
+  timeless: DEFAULT_TIMELESS_FINDER,
   tree_view: { search: "", show_stat_differences: true, zoom_level: 3, zoom_x: 0, zoom_y: 0 },
 };
 
@@ -31,6 +56,10 @@ function changedViewState(view: SavedViewState, change: ViewStateChange): SavedV
     const { buff_mode, show_minion, skill_number } = change;
     return { ...view, calcs: { buff_mode, show_minion, skill_number }, tree_view };
   }
+  if (change.kind === "timeless_finder") {
+    const { kind: _kind, ...timeless } = change;
+    return { ...view, timeless, tree_view };
+  }
   return { ...view, tree_view };
 }
 
@@ -39,4 +68,4 @@ function withViewChange(build: BuildView, change: ViewStateChange): BuildView {
   return { ...build, view_state: changedViewState(build.view_state, change) };
 }
 
-export { DEFAULT_VIEW_STATE, withViewChange };
+export { DEFAULT_TIMELESS_FINDER, DEFAULT_VIEW_STATE, withViewChange };

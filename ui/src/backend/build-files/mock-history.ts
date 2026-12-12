@@ -12,7 +12,8 @@ const HISTORY_LIMIT = 50;
 
 /**
  * Stable JSON key of a build excluding session flags such as `can_undo` and `is_dirty`, and the
- * view state that does not make the build unsaved. The tree search and the Calcs skill do.
+ * view state that does not make the build unsaved. The tree search, the Calcs skill, and most
+ * options of the timeless finder do.
  */
 function buildContentKey(build: BuildView): string {
   const {
@@ -25,7 +26,15 @@ function buildContentKey(build: BuildView): string {
     view_state: view,
     ...content
   } = build;
-  const unsaved = { calcs: view.calcs, search: view.tree_view.search };
+  // Upstream sets no `modFlag` for these options of the timeless finder.
+  const {
+    devotion_variant1: _first,
+    devotion_variant2: _second,
+    fallback_weight_mode: _fallback,
+    socket_filter_distance: _distance,
+    ...timeless
+  } = view.timeless;
+  const unsaved = { calcs: view.calcs, search: view.tree_view.search, timeless };
   return JSON.stringify({ content, sets: getSetSnapshots(build), unsaved });
 }
 

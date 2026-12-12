@@ -3,6 +3,7 @@
 import type { BuildImportSummary, BuildView, Game, PickRequest } from "./index";
 import type { BuildDiff } from "./compare";
 import type { CalcMode } from "./calcs";
+import type { SavedTimelessFinder } from "./timeless";
 
 /** A link to a build on a build site. */
 interface BuildLink {
@@ -221,14 +222,16 @@ interface SavedCalcsSkill {
 }
 
 /**
- * The view state of a build that a save writes. A change is not an undo step. Only a change of the
- * tree search or of the Calcs skill makes the build unsaved, while it differs from the saved build.
+ * The view state of a build that a save writes. A change is not an undo step. A change of the tree
+ * search, of the Calcs skill, or of most finder options makes the build unsaved, while it differs
+ * from the saved build.
  */
 interface SavedViewState {
   readonly tree_view: SavedTreeView;
   /** Whether item previews show the stat differences. Ctrl+D toggles it on the Items tab. */
   readonly show_item_stat_differences: boolean;
   readonly calcs: SavedCalcsSkill;
+  readonly timeless: SavedTimelessFinder;
 }
 
 /** A change of the view state of the build. */
@@ -243,6 +246,7 @@ type ViewStateChange =
   | { readonly kind: "tree_stat_differences"; readonly show: boolean }
   | { readonly kind: "item_stat_differences"; readonly show: boolean }
   | ({ readonly kind: "calcs_skill" } & SavedCalcsSkill)
+  | ({ readonly kind: "timeless_finder" } & SavedTimelessFinder)
   | {
       readonly kind: "calcs_section";
       /** Section ID, such as `HitDamage`. */

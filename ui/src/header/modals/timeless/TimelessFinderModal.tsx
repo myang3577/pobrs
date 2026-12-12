@@ -23,7 +23,7 @@ function TimelessFinderModal({
   readonly actions: TimelessFinderActions;
   readonly onClose: () => void;
 }): JSX.Element {
-  const selection = useTimelessOptions(actions.timelessFinderCatalog);
+  const selection = useTimelessOptions(actions.timelessFinderCatalog, actions);
   const operation = useTimelessSearch(actions, onClose);
   const { catalog, conqueror, filters, jewel, options, request, socket } = selection;
   const alert = selection.error ?? operation.error;
