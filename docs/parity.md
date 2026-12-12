@@ -313,14 +313,16 @@ the engine does not emit.
 | poe1 | `disabled` |     8 |     8 |    0 |            0 |
 | poe1 | `granted`  |   263 |   257 |    6 |            0 |
 | poe1 | `items`    |   826 |   800 |    5 |           21 |
+| poe1 | `party`    |    11 |    11 |    0 |            0 |
 | poe1 | `skills`   |   648 |   631 |   14 |            3 |
-| poe1 | All        | 1,745 | 1,696 |   25 |           24 |
-| poe2 | `config`   |    30 |    19 |    7 |            4 |
-| poe2 | `disabled` |     7 |     0 |    7 |            0 |
-| poe2 | `granted`  |   231 |   186 |   45 |            0 |
-| poe2 | `items`    |   648 |   430 |  200 |           18 |
-| poe2 | `skills`   |   620 |   456 |  147 |           17 |
-| poe2 | All        | 1,536 | 1,091 |  406 |           39 |
+| poe1 | All        | 1,756 | 1,707 |   25 |           24 |
+| poe2 | `config`   |    30 |    25 |    1 |            4 |
+| poe2 | `disabled` |     7 |     7 |    0 |            0 |
+| poe2 | `granted`  |   231 |   214 |   17 |            0 |
+| poe2 | `items`    |   648 |   587 |   42 |           19 |
+| poe2 | `party`    |     6 |     5 |    1 |            0 |
+| poe2 | `skills`   |   620 |   553 |   46 |           21 |
+| poe2 | All        | 1,542 | 1,391 |  107 |           44 |
 
 ## Minion Stats
 
