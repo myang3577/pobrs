@@ -256,6 +256,7 @@ fn counts_passive_ascendancy_and_synthetic_cluster_jewel_nodes() -> TestResult {
         AllocationCounts {
             points: 4,
             ascendancy: 1,
+            secondary_ascendancy: 0,
             total: 7,
             budget_points: 4,
             max_points: 122,
@@ -304,6 +305,7 @@ fn allocation_counts_uses_total_as_points_when_tree_is_not_loaded() -> TestResul
         AllocationCounts {
             points: 5,
             ascendancy: 0,
+            secondary_ascendancy: 0,
             total: 5,
             budget_points: 5,
             max_points: 122,

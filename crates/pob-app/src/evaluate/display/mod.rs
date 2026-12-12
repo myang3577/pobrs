@@ -11,6 +11,7 @@ mod comparison_tests;
 mod sidebar;
 #[cfg(test)]
 mod sidebar_tests;
+mod warnings;
 
 use std::collections::HashMap;
 

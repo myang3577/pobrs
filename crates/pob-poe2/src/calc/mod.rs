@@ -40,6 +40,7 @@ pub use output::{CalcOutput, CalcResult, GroupSpiritReservation};
 pub use setup::gem_stat_requirement;
 use setup::weapon_sets::{self, OtherWeaponSet};
 pub use setup::weapon_sets::{FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets};
+use skill::GemLimits;
 pub(crate) use skill::skill_type_id;
 pub use skill::{
     compatible_support_skill_ids, gem_instance_stats, gem_states, group_active_skill_entries,
@@ -130,6 +131,7 @@ fn calculate_with(
         .config_usage
         .then(|| config::usage::of_build(&env, &doc, game, &out));
     out.calc_warnings = std::mem::take(&mut env.calc_warnings);
+    skill::add_gem_warnings(&doc, game.data, GemLimits::of(&env), &mut out.calc_warnings);
     CalcResult {
         use_second_weapon_set: setup::active_item_set(&resolved)
             .is_some_and(|set| set.use_second_weapon_set),

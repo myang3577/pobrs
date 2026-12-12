@@ -136,6 +136,7 @@ pub(super) fn apply_items(
             deferred.push(item);
         }
     }
+    env.calc_warnings.augment_limit = item_counts::augment_limits(&env.gear.augments, &data.runes);
     deferred
 }
 

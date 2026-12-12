@@ -1,5 +1,7 @@
 //! Counts of the equipped items by rarity, corruption, and type (`CalcSetup.lua:1742-1762`).
 
+use std::collections::BTreeMap;
+
 use pob_data_gen::game_data::{BaseItemDef, RuneDef};
 
 use crate::calc::setup::Env;
@@ -40,6 +42,7 @@ pub(super) fn count_item(env: &mut Env, item: &Item, base: Option<&BaseItemDef>,
 /// (`CalcSetup.lua:1545-1571`).
 pub(super) fn count_augments(env: &mut Env, item: &Item, slot: &str, runes: &[RuneDef]) {
     for name in item.runes.iter().filter(|name| *name != "None") {
+        *env.gear.augments.entry(name.clone()).or_default() += 1;
         let rune = runes.iter().find(|rune| rune.name == *name);
         let Some(kind) = rune.and_then(|rune| rune.slots.first()).map(|s| &s.kind) else {
             continue;
@@ -60,6 +63,36 @@ pub(super) fn count_augments(env: &mut Env, item: &Item, slot: &str, runes: &[Ru
             .state
             .set_multiplier(&format!("QualityOn{slot}"), quality);
     }
+}
+
+/// The augments that are over a limit, one line for each limit with the sorted names of its
+/// augments (`augmentLimitWarning` in `CalcSetup.lua:1786-1806`).
+pub(super) fn augment_limits(augments: &BTreeMap<String, u32>, runes: &[RuneDef]) -> Vec<String> {
+    let mut limits: BTreeMap<&str, (u32, u32, Vec<&str>)> = BTreeMap::new();
+    for (name, count) in augments {
+        let Some(slot) = runes
+            .iter()
+            .find(|rune| rune.name == *name)
+            .and_then(|rune| rune.slots.first())
+        else {
+            continue;
+        };
+        let Some(max) = slot.limit else {
+            continue;
+        };
+        let key = slot.limit_id.as_deref().unwrap_or(name);
+        let limit = limits.entry(key).or_insert((0, max, Vec::new()));
+        limit.0 += count;
+        limit.2.push(name);
+    }
+    limits
+        .into_values()
+        .filter(|(count, max, _)| count > max)
+        .map(|(_, _, mut names)| {
+            names.sort_unstable();
+            names.join(", ")
+        })
+        .collect()
 }
 
 #[cfg(test)]

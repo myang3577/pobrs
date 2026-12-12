@@ -8,6 +8,7 @@ use serde::Serialize;
 
 use super::actor::Actor;
 use super::breakdowns::supported_breakdown;
+use super::warnings;
 use crate::evaluate::{AllocationCounts, UnifiedCalcOutput};
 
 /// The stat that starts a section of the sidebar, and the title of the section. Upstream has gaps
@@ -118,7 +119,12 @@ pub fn sidebar_view(
     let player = Actor::player(output);
     view.player = ActorSidebar::new(data.game, player).sections(&data.sidebar);
     add_warnings(&mut view.warnings, &data.sidebar, &player);
-    view.warnings.extend(points.warnings());
+    let calc_warnings = &output.calc_warnings;
+    let later = warnings::aspect_warning(calc_warnings)
+        .into_iter()
+        .chain(warnings::item_warnings(data.game, calc_warnings))
+        .chain(points.warnings());
+    add_new(&mut view.warnings, later);
     view
 }
 
@@ -127,11 +133,16 @@ fn add_warnings(warnings: &mut Vec<String>, lines: &[DisplayLine], actor: &Actor
         DisplayLine::Stat(stat) | DisplayLine::Comparison(stat) => Some(stat),
         _ => None,
     });
-    for warning in stats
+    let found = stats
         .filter_map(|stat| stat_warning(stat, actor))
         .chain(cost_warnings(actor))
-        .chain(flag_warnings(actor))
-    {
+        .chain(flag_warnings(actor));
+    add_new(warnings, found);
+}
+
+/// Adds the warnings that are not in the list yet (`InsertIfNew`).
+fn add_new(warnings: &mut Vec<String>, found: impl IntoIterator<Item = String>) {
+    for warning in found {
         if !warnings.contains(&warning) {
             warnings.push(warning);
         }

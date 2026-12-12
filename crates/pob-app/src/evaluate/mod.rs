@@ -22,7 +22,7 @@ use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::mod_db::ModQueryResult;
 use pob_core::skills::choices::SkillChoices;
 use pob_core::tree_annotations::PassiveTreeAnnotations;
-use pob_core::{CalcMode, CalcRequest, Game, MINION_STAT_PREFIX, SkillState};
+use pob_core::{CalcMode, CalcRequest, CalcWarnings, Game, MINION_STAT_PREFIX, SkillState};
 use pob_data_gen::constants::GameConstants;
 use pob_data_gen::display::DisplayData;
 use pob_data_gen::game_data::ConfigUsage;
@@ -94,6 +94,9 @@ pub struct UnifiedCalcOutput {
     /// How the build uses the config options. Only [`evaluate_shown_build`] sets it.
     #[serde(default)]
     pub config_usage: Option<ConfigUsage>,
+    /// Problems of the build that the sidebar shows.
+    #[serde(default)]
+    pub calc_warnings: CalcWarnings,
 }
 
 impl UnifiedCalcOutput {
@@ -114,6 +117,7 @@ impl UnifiedCalcOutput {
             skill: SkillState::default(),
             minion_skill: SkillState::default(),
             config_usage: None,
+            calc_warnings: CalcWarnings::default(),
         }
     }
 
@@ -355,6 +359,7 @@ fn poe1_output(
         skill: out.skill,
         minion_skill: out.minion_skill,
         config_usage,
+        calc_warnings: out.calc_warnings,
     }
 }
 
@@ -373,6 +378,7 @@ fn poe2_output(result: pob_poe2::calc::CalcResult) -> UnifiedCalcOutput {
         skill: result.output.skill,
         minion_skill: result.output.minion_skill,
         config_usage: result.config_usage,
+        calc_warnings: result.output.calc_warnings,
     }
 }
 
