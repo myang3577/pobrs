@@ -1,8 +1,8 @@
 //! Stats of skills of one kind: curses, Perfect Timing, warcries, Remnants, minion revival, Ice
-//! Crystals, and Parry (`CalcOffence.lua:1716-1885` and `6651-6713`).
+//! Crystals, totems, and Parry (`CalcOffence.lua:1716-2111` and `6651-6713`).
 
-use pob_core::breakdown::Breakdowns;
-use pob_core::breakdown::lua_format::{d, f, ne};
+use pob_core::breakdown::lua_format::{d, f, ne, num};
+use pob_core::breakdown::{Breakdowns, MultiChain};
 use pob_core::mod_db::{EvalConfig, ModStore};
 
 use super::mod_lines;
@@ -173,6 +173,82 @@ pub(in crate::calc) fn ice_crystal_life(b: &mut Breakdowns, base: f64, factor: f
     );
 }
 
+/// The values of the placement of a totem.
+pub(in crate::calc) struct TotemPlacement {
+    /// Base placement speed.
+    pub base: f64,
+    /// Increased and more placement speed.
+    pub modifiers: (f64, f64),
+    pub action_speed: f64,
+    pub speed: f64,
+}
+
+/// `breakdown.TotemPlacementTime`.
+pub(in crate::calc) fn totem_placement(b: &mut Breakdowns, placement: &TotemPlacement) {
+    let (inc, more) = placement.modifiers;
+    let increased = 1.0 + inc / 100.0;
+    let mut lines = Vec::new();
+    let base = format!("{} ^8(base placement speed)", f(placement.base, 2));
+    MultiChain::new(Some((base, placement.base)))
+        .label("Placement speed:")
+        .factor(
+            format!("{} ^8(increased/reduced placement speed)", f(increased, 2)),
+            increased,
+        )
+        .factor(
+            format!("{} ^8(more/less placement speed)", f(more, 2)),
+            more,
+        )
+        .factor(
+            format!("{} ^8(action speed modifier)", f(placement.action_speed, 2)),
+            placement.action_speed,
+        )
+        .total(format!("= {} ^8per second", f(placement.speed, 2)))
+        .write(&mut lines);
+    b.set("TotemPlacementTime", lines);
+}
+
+/// `breakdown.ActiveTotemLimit`. `configured` is whether the configuration sets the number of
+/// summoned totems.
+pub(in crate::calc) fn active_totem_limit(b: &mut Breakdowns, summoned: f64, configured: bool) {
+    let source = if configured {
+        "overridden from the Configuration tab"
+    } else {
+        "can be overridden in the Configuration tab"
+    };
+    b.set(
+        "ActiveTotemLimit",
+        vec![format!("Totems Summoned: {} ^8({source})", num(summoned))],
+    );
+}
+
+/// `breakdown.TotemLife`: the life of an allied monster of the totem level, the life multiplier of
+/// the totem type, and the life modifier.
+pub(in crate::calc) fn totem_life(
+    b: &mut Breakdowns,
+    (level, monster_life): (f64, f64),
+    (life_mult, life_mod): (f64, f64),
+    total: f64,
+) {
+    let level = num(level);
+    b.set(
+        "TotemLife",
+        vec![
+            format!("Totem level: {level}"),
+            format!(
+                "{} ^8(base life for a level {level} monster)",
+                num(monster_life)
+            ),
+            format!(
+                "x {} ^8(life multiplier for this totem type)",
+                num(life_mult)
+            ),
+            format!("x {} ^8(totem life modifier)", num(life_mod)),
+            format!("= {}", num(total)),
+        ],
+    );
+}
+
 /// `breakdown.ParryDebuffMagnitudeMod`: the modifiers of the magnitude, and the damage taken that
 /// the debuff gives. `more` is the more multiplier times the debuff effect modifier.
 pub(in crate::calc) fn parry_magnitude(
@@ -291,6 +367,44 @@ mod tests {
                 "x 1.00 ^8(effect modifiers)",
                 "\n",
                 "= 16227 ^8(Ice Crystal Life)",
+            ]
+        );
+    }
+
+    #[test]
+    fn totems_show_the_placement_speed_the_summoned_totems_and_the_life() {
+        let mut b = Breakdowns::default();
+        // A Spell Totem of an upstream build with 3 totems in the configuration.
+        let placement = TotemPlacement {
+            base: 1.0 / 0.6,
+            modifiers: (294.0, 1.0),
+            action_speed: 1.0,
+            speed: 1.0 / 0.6 * 3.94,
+        };
+        totem_placement(&mut b, &placement);
+        assert_eq!(
+            lines(&b, "TotemPlacementTime"),
+            [
+                "Placement speed:",
+                "1.67 ^8(base placement speed)",
+                "x 3.94 ^8(increased/reduced placement speed)",
+                "= 6.57 ^8per second",
+            ]
+        );
+        active_totem_limit(&mut b, 3.0, true);
+        assert_eq!(
+            lines(&b, "ActiveTotemLimit"),
+            ["Totems Summoned: 3 ^8(overridden from the Configuration tab)"]
+        );
+        totem_life(&mut b, (48.0, 3438.0), (1.0, 1.0), 3438.0);
+        assert_eq!(
+            lines(&b, "TotemLife"),
+            [
+                "Totem level: 48",
+                "3438 ^8(base life for a level 48 monster)",
+                "x 1 ^8(life multiplier for this totem type)",
+                "x 1 ^8(totem life modifier)",
+                "= 3438",
             ]
         );
     }
