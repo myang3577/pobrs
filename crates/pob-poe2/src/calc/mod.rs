@@ -134,6 +134,16 @@ fn calculate_with(
         .config_usage
         .then(|| config::usage::of_build(&env, &doc, game, &out));
     out.calc_warnings = std::mem::take(&mut env.calc_warnings);
+    // Upstream also checks the augments of the weapon-set context that it evaluates for the
+    // groups of the other set (`CalcSetup.lua:1786-1806`, `2553`).
+    if let Some(other) = &env.other_set {
+        let warnings = &mut out.calc_warnings.augment_limit;
+        for warning in &other.calc_warnings.augment_limit {
+            if !warnings.contains(warning) {
+                warnings.push(warning.clone());
+            }
+        }
+    }
     skill::add_gem_warnings(&doc, game.data, GemLimits::of(&env), &mut out.calc_warnings);
     CalcResult {
         use_second_weapon_set: setup::active_item_set(&resolved)
