@@ -178,11 +178,19 @@ pub(super) fn apply_consecrated_ground(env: &mut Env) {
 
 /// Fortification (`CalcPerform.lua:667-686`). A minimum Fortification, or the Fortification that
 /// a party member shares, makes the actor Fortified. The stacks reduce the damage of hits.
-fn apply_fortification(env: &mut Env) {
+pub(super) fn apply_fortification(env: &mut Env) {
     let cfg = EvalConfig::default();
-    let allied = env
-        .party_member
-        .shared_stat("PartyMemberFortifyEqualToYours", "FortificationStacks")
+    let parent = env
+        .db
+        .flag(&["YourFortifyEqualToParent"], &cfg)
+        .then(|| env.db.state.actors.get("parent"))
+        .flatten()
+        .and_then(|parent| parent.state().stats.get("FortificationStacks").copied());
+    let allied = parent
+        .or_else(|| {
+            env.party_member
+                .shared_stat("PartyMemberFortifyEqualToYours", "FortificationStacks")
+        })
         .unwrap_or_default();
     let min_sum = env.db.sum(ModType::Base, &["MinimumFortification"], &cfg);
     if min_sum > 0.0 || allied > 0.0 {

@@ -194,6 +194,10 @@ fn minion_env<'a>(
     if gear.weapon.is_some() {
         db.state.set_condition("UsingMartialWeapon", true);
     }
+    // The minion reads the flasks of the player's items (`env.itemModDB`, `CalcOffence.lua:911`).
+    gear.life_flask_recovery = env.gear.life_flask_recovery;
+    gear.flask_max_charges
+        .clone_from(&env.gear.flask_max_charges);
     let weapon = gear
         .weapon
         .get_or_insert_with(|| base::minion_weapon(kind, level, constants));

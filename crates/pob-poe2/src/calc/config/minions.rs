@@ -8,6 +8,9 @@ use crate::calc::setup::Env;
 
 /// Applies the buff effects of a minion.
 pub(in crate::calc) fn apply_minion_effects(env: &mut Env) {
+    if env.mode.combat() {
+        super::apply_fortification(env);
+    }
     super::apply_onslaught(env);
     super::apply_unholy_might(env);
     combat_buffs::apply(env);
