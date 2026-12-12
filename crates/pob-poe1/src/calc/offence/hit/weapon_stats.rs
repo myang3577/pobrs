@@ -45,15 +45,35 @@ const TYPE_STATS: [&str; 4] = ["MinBase", "MaxBase", "HitAverage", "CritAverage"
 /// Stats of each ailment that an attack has for its weapons only.
 const AILMENT_STATS: [&str; 2] = ["ChanceOnHit", "ChanceOnCrit"];
 
+/// Ailments with source damage, which an attack has for its weapons only
+/// (`calcAilmentSourceDamage`).
+const DAMAGING_AILMENTS: [&str; 3] = ["Bleed", "Poison", "Ignite"];
+
+/// The total and the damage types of the source damage of an ailment.
+const SOURCE_KINDS: [&str; 6] = ["Total", "Physical", "Lightning", "Cold", "Fire", "Chaos"];
+
 /// Whether an attack has the stat `name` for its weapons only.
 fn is_weapon_stat(name: &str) -> bool {
     let is_of = |kinds: &[&str], stats: &[&str]| {
         let rest = kinds.iter().find_map(|kind| name.strip_prefix(kind));
         rest.is_some_and(|stat| stats.contains(&stat))
     };
+    // `BleedPhysicalMin`, `IgniteDotMulti`, or `CritIgniteDotMulti`.
+    let without_crit = name.strip_prefix("Crit").unwrap_or(name);
+    let source = DAMAGING_AILMENTS
+        .iter()
+        .find_map(|ailment| without_crit.strip_prefix(ailment));
+    let is_source = source.is_some_and(|rest| {
+        rest == "DotMulti"
+            || SOURCE_KINDS.iter().any(|kind| {
+                rest.strip_prefix(kind)
+                    .is_some_and(|stat| ["Min", "Max"].contains(&stat))
+            })
+    });
     WEAPON_STATS.contains(&name)
         || is_of(&DAMAGE_TYPES, &TYPE_STATS)
         || is_of(&AILMENTS, &AILMENT_STATS)
+        || is_source
 }
 
 /// Stats of the damage that the other stages of an attack do not read.
@@ -173,10 +193,20 @@ mod tests {
             "FireMinBase",
             "ChaosCritAverage",
             "BleedChanceOnHit",
+            "BleedPhysicalMin",
+            "IgniteTotalMax",
+            "CritPoisonDotMulti",
         ] {
             assert!(is_weapon_stat(stat), "{stat}");
         }
-        for stat in ["CritChance", "BleedChance", "FireMin", "MainHand.Accuracy"] {
+        for stat in [
+            "CritChance",
+            "BleedChance",
+            "FireMin",
+            "MainHand.Accuracy",
+            "IgniteDPS",
+            "PoisonStacks",
+        ] {
             assert!(!is_weapon_stat(stat), "{stat}");
         }
     }

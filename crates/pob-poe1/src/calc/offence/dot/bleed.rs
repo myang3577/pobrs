@@ -2,7 +2,9 @@
 
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModStore, ModType};
 
-use super::super::ailments::{self, HitState, dot_cfg_for, source_range, weight_ailment};
+use super::super::ailments::{
+    self, HitState, dot_cfg_for, source_range, weight_ailment, weighted_dot_multi,
+};
 use super::super::hit::misc::Chances;
 use super::super::timing;
 use super::{DOT_DPS_CAP, dot_effective_mult, dot_multiplier};
@@ -13,17 +15,29 @@ use crate::calc::setup::Env;
 const BLEED_DURATION_BASE: f64 = 5.0;
 const BLEED_PERCENT_BASE: f64 = 70.0;
 
-/// Average source damage of the bleeding of a hit.
-fn side_avg(
-    db: &dyn ModStore,
-    dot_cfg: &EvalConfig,
-    state: &HitState<'_>,
-    roll_avg: f64,
-    force_non_crit: bool,
-) -> f64 {
-    let (min, max) = source_range(db, dot_cfg, state, 0, 0);
-    let multi = dot_multiplier(db, dot_cfg, "PhysicalDotMultiplier", force_non_crit);
-    (min + (max - min) * roll_avg / 100.0) * multi
+/// Source damage of the bleeding of a hit.
+struct BleedSource {
+    min: f64,
+    max: f64,
+    multi: f64,
+}
+
+impl BleedSource {
+    fn new(
+        db: &dyn ModStore,
+        dot_cfg: &EvalConfig,
+        state: &HitState<'_>,
+        force_non_crit: bool,
+    ) -> Self {
+        let (min, max) = source_range(db, dot_cfg, state, 0, 0);
+        let multi = dot_multiplier(db, dot_cfg, "PhysicalDotMultiplier", force_non_crit);
+        Self { min, max, multi }
+    }
+
+    /// Average damage with the roll average `roll_avg` in percent.
+    fn average(&self, roll_avg: f64) -> f64 {
+        (self.min + (self.max - self.min) * roll_avg / 100.0) * self.multi
+    }
 }
 
 fn bleed_duration(
@@ -105,15 +119,15 @@ pub(in crate::calc::offence) fn calc_bleed(
     out.set("BleedRollAverage", roll_avg);
 
     let never_crit = db.flag(&["AilmentsAreNeverFromCrit"], cfg);
-    let hit_avg = side_avg(
-        db,
-        &dot_cfg_for(cfg, keywords, false),
-        state,
-        roll_avg,
-        true,
-    );
+    let hit = BleedSource::new(db, &dot_cfg_for(cfg, keywords, false), state, true);
     let crit_dot_cfg = dot_cfg_for(cfg, keywords, true);
-    let crit_avg = side_avg(db, &crit_dot_cfg, state, roll_avg, never_crit);
+    let crit = BleedSource::new(db, &crit_dot_cfg, state, never_crit);
+    // The crit pass comes last (`CalcOffence.lua:4563-4585`).
+    out.set("BleedPhysicalMin", crit.min);
+    out.set("BleedPhysicalMax", crit.max);
+    out.set("BleedDotMulti", hit.multi);
+    out.set("CritBleedDotMulti", crit.multi);
+    let (hit_avg, crit_avg) = (hit.average(roll_avg), crit.average(roll_avg));
     let ailment_crit = 100.0 * (1.0 - (1.0 - cc).powf(potential.max(1.0)));
     let (chance_out, base_avg) = weight_ailment(
         ailment_crit,
@@ -128,6 +142,14 @@ pub(in crate::calc::offence) fn calc_bleed(
     if base_dps <= 0.0 {
         return 0.0;
     }
+    let dot_multi = weighted_dot_multi(
+        (hit.multi, crit.multi),
+        chances.bleed_hit,
+        chances.bleed_crit,
+        cc,
+        ailment_crit / 100.0,
+    );
+    out.set("BleedDotMulti", dot_multi);
     let effect_mod = modifier(db, &crit_dot_cfg, &["AilmentEffect"]);
     let eff_mult = dot_effective_mult(env, &crit_dot_cfg, "Physical");
     out.set("BleedStacks", stacks);
