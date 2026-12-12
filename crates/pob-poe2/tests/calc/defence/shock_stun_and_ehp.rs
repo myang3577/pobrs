@@ -290,8 +290,8 @@ fn bonded_item_order_and_anoint() -> Result<(), String> {
         "mastery_effects": {},
         "game": "poe2", "tree_version": "0_5", "upstream_commit": "t", "groups": [],
         "nodes": [
-            {"mastery_effect_ids": [], "id": 1, "name": "R", "kind": "normal", "stats": [], "in_edges": [], "out_edges": [], "grant_passive_points": 0},
-            {"mastery_effect_ids": [], "id": 2, "name": "Bonded Precision", "kind": "notable", "stats": ["Gain the benefits of Bonded modifiers on Runes and Idols"], "in_edges": [], "out_edges": [], "grant_passive_points": 0}
+            {"mastery_effect_ids": [], "unlock_nodes": [], "id": 1, "name": "R", "kind": "normal", "stats": [], "in_edges": [], "out_edges": [], "grant_passive_points": 0},
+            {"mastery_effect_ids": [], "unlock_nodes": [], "id": 2, "name": "Bonded Precision", "kind": "notable", "stats": ["Gain the benefits of Bonded modifiers on Runes and Idols"], "in_edges": [], "out_edges": [], "grant_passive_points": 0}
         ],
         "classes": [{"id": 7, "name": "Sorceress", "start_node": 1, "ascendancies": [], "base_str": 7, "base_dex": 7, "base_int": 15}]
     });

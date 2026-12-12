@@ -1,6 +1,6 @@
 // Tauri payloads serialize Rust Option::None as JSON null.
 
-import type { BuildView, NodeDiffPreview } from "./index";
+import type { BuildView, NodeDiffPreview } from "../index";
 
 type TreeNodeKind = "normal" | "notable" | "keystone" | "mastery" | "socket" | "start";
 
@@ -137,90 +137,6 @@ interface TreeGraphView {
   readonly tattoo_groups?: readonly (readonly TattooView[])[];
 }
 
-/** Stat that the anoint and instill finder compares. */
-type PowerStat =
-  | "dps"
-  | "combined_dps"
-  | "full_dps"
-  | "life"
-  | "es"
-  | "ehp"
-  | "physical_max_hit"
-  | "lightning_max_hit"
-  | "cold_max_hit"
-  | "fire_max_hit"
-  | "chaos_max_hit";
-
-/**
- * What node power measures: the `Offence/Defence` entry of upstream `data.powerStatList`, or one
- * output stat such as `FullDPS` or `MinionLife`.
- */
-type PowerMetric =
-  | { readonly kind: "offence_defence" }
-  | { readonly kind: "stat"; readonly stat: string };
-
-/** One node power calculation. */
-interface NodePowerRequest {
-  readonly metric: PowerMetric;
-  /** Largest path distance of an unallocated node that gets a power. `null` measures all. */
-  readonly max_depth: number | null;
-  readonly weapon_set: AllocMode;
-}
-
-/** Power of one node, or of one effect of a mastery (`CalcsTab:PowerBuilder`). */
-interface NodePowerEntry {
-  readonly node_id: number;
-  /** Mastery effect that the entry measures. `null` for other nodes. */
-  readonly mastery_effect: number | null;
-  /** Whether the node is allocated. Its power is the change of removing it. */
-  readonly allocated: boolean;
-  /** Change of the stat from only this node, in the report scale. Offence of Offence/Defence. */
-  readonly power: number;
-  /** Defence of Offence/Defence. `null` for a stat. */
-  readonly defence: number | null;
-  /** Points of the path, or the nodes that depend on an allocated node. `null` without a path. */
-  readonly points: number | null;
-  /** Change of the stat from the whole path, per point. */
-  readonly per_point: number;
-  /** `power` in the number format of the stat. Empty for Offence/Defence. */
-  readonly power_text: string;
-  /** `per_point` in the number format of the stat. Empty for Offence/Defence. */
-  readonly per_point_text: string;
-}
-
-/** Node power of every node with a finite power. */
-interface NodePowerResult {
-  readonly request: NodePowerRequest;
-  /** Whether a decrease of the stat is an improvement. */
-  readonly lower_is_better: boolean;
-  readonly entries: readonly NodePowerEntry[];
-}
-
-/** Stat change from anointing or instilling one passive tree notable. */
-interface AnointRankEntry {
-  readonly node_id: number;
-  readonly name: string;
-  readonly stats: readonly string[];
-  readonly recipe: readonly string[];
-  readonly delta: number;
-  readonly relative_delta: number | null;
-}
-
-/** Ranking of direct-notable anoints or instills for one compared stat. */
-interface AnointRankResult {
-  readonly stat: PowerStat;
-  readonly baseline_value: number;
-  readonly current_anoint: string | null;
-  readonly used_recipe_filter: boolean;
-  readonly entries: readonly AnointRankEntry[];
-}
-
-/** Parameters for `rankAnoints`. */
-interface RankAnointsInput {
-  readonly stat: PowerStat;
-  readonly query?: string | null | undefined;
-}
-
 /** Allocated passive and ascendancy point counts of the active spec. */
 interface AllocationCounts {
   readonly points: number;
@@ -272,19 +188,11 @@ interface TreeChoiceCommands {
 export type {
   AllocMode,
   AllocationCounts,
-  AnointRankEntry,
-  AnointRankResult,
   AscendancyView,
   ClusterGraphView,
   MasteryEffectView,
   NodeOverrideView,
-  NodePowerEntry,
-  NodePowerRequest,
-  NodePowerResult,
   PassiveAttribute,
-  PowerMetric,
-  PowerStat,
-  RankAnointsInput,
   TattooView,
   TreeArcView,
   TreeChoiceCommands,
@@ -295,4 +203,3 @@ export type {
   TreeNodeView,
   WeaponSetCounts,
 };
-export type { PassiveTreeAnnotations } from "../tree-annotations";

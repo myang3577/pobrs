@@ -315,7 +315,7 @@ pub(crate) fn mastery_test_bundle() -> Result<pob_app::GameBundle, Box<dyn std::
             "id": 4, "name": "Life Mastery", "kind": "mastery", "ascendancy_name": null,
             "class_start_index": null, "group_id": 7, "orbit": 1, "orbit_index": 1,
             "out_edges": [], "in_edges": [2], "stats": [], "grant_passive_points": 0,
-            "mastery_effect_ids": [101, 102]
+            "mastery_effect_ids": [101, 102], "unlock_nodes": []
         }));
     let mastery_tree: pob_data_gen::tree::PassiveTreeData = serde_json::from_value(raw_tree)?;
     bundle

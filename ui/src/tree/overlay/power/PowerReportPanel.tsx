@@ -82,7 +82,7 @@ function PowerReportPanel({ report }: { readonly report: PowerReportState }): JS
                 key={row.key}
                 row={row}
                 lowerIsBetter={result?.lower_is_better ?? false}
-                focused={row.node.id === focusedId}
+                focused={row.node !== undefined && row.node.id === focusedId}
                 report={report}
               />
             ))}

@@ -58,7 +58,7 @@ fn tree() -> Value {
         "groups": [{"id": 1, "x": 0, "y": 0, "orbits": [], "nodes": [],
             "background": {"image": "image", "is_half_image": false}}],
         "nodes": [{"id": 1, "name": "Node", "kind": "normal", "out_edges": [], "in_edges": [],
-            "stats": [], "grant_passive_points": 0, "mastery_effect_ids": []}],
+            "stats": [], "grant_passive_points": 0, "mastery_effect_ids": [], "unlock_nodes": []}],
         "mastery_effects": {},
     })
 }
@@ -263,7 +263,7 @@ fn tree_without_an_exported_field_does_not_load() -> TestResult {
         &[
             ("", &["mastery_effects"]),
             ("/groups/0/background", &["is_half_image"]),
-            ("/nodes/0", &["mastery_effect_ids"]),
+            ("/nodes/0", &["mastery_effect_ids", "unlock_nodes"]),
         ],
     )
 }

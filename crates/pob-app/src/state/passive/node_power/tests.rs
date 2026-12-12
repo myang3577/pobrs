@@ -67,7 +67,7 @@ pub(super) fn entry(result: &NodePowerResult, node_id: u32) -> Result<&NodePower
         .ok_or_else(|| format!("node {node_id} has no entry in {:?}", result.entries))
 }
 
-fn entry_ids(result: &NodePowerResult) -> Vec<u32> {
+pub(super) fn entry_ids(result: &NodePowerResult) -> Vec<u32> {
     result.entries.iter().map(|entry| entry.node_id).collect()
 }
 

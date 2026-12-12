@@ -13,6 +13,7 @@ fn small(stats: &[String]) -> NodeInfo<'_> {
         ascendancy: None,
         name: "Life",
         stats,
+        unlock_nodes: &[],
     }
 }
 
@@ -62,6 +63,7 @@ fn mastery_effects_key_by_the_mastery_and_the_effect() {
         ascendancy: None,
         name,
         stats: LIFE,
+        unlock_nodes: &[],
     };
     let effect = ["+50 to maximum Life".to_owned()];
     let other = ["+20 to maximum Life".to_owned()];

@@ -43,7 +43,7 @@ fn tree() -> Result<PassiveTreeData, serde_json::Error> {
             };
             (
                 json!({"id": id, "x": x, "y": 0.0, "orbits": [0], "nodes": [id]}),
-                json!({"mastery_effect_ids": [], "id": id, "name": name, "kind": kind, "stats": stats, "in_edges": [],
+                json!({"mastery_effect_ids": [], "unlock_nodes": [], "id": id, "name": name, "kind": kind, "stats": stats, "in_edges": [],
                        "out_edges": [], "grant_passive_points": 0, "group_id": id, "orbit": 0,
                        "orbit_index": 0, "ascendancy_name": (id == 7).then_some("Stormweaver")}),
             )

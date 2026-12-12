@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 fn sorceress_tree(extra_nodes: &[Value], base_attr: (u32, u32, u32)) -> Value {
     let mut nodes = vec![json!({
-        "mastery_effect_ids": [],
+        "mastery_effect_ids": [], "unlock_nodes": [],
         "id": 1, "name": "R", "kind": "normal", "stats": [],
         "in_edges": [], "out_edges": [], "grant_passive_points": 0
     })];
@@ -186,7 +186,7 @@ fn cooldown_chance_not_consume_and_effective_cooldown() -> Result<(), String> {
 #[test]
 fn apply_allocates_deduplicates_tree_and_kalandra_ring() -> Result<(), String> {
     let notable = json!({
-        "mastery_effect_ids": [],
+        "mastery_effect_ids": [], "unlock_nodes": [],
         "id": 10, "name": "Strong Notable", "kind": "notable",
         "stats": ["+20 to Strength"], "in_edges": [], "out_edges": [], "grant_passive_points": 0
     });
@@ -260,7 +260,7 @@ fn kalandras_touch_without_valid_opposite_ring_ignores_own_mods() -> Result<(), 
 #[test]
 fn keystones_merged_after_buff_effects() -> Result<(), String> {
     let keystone = json!({
-        "mastery_effect_ids": [],
+        "mastery_effect_ids": [], "unlock_nodes": [],
         "id": 99, "name": "Eldritch Battery", "kind": "keystone",
         "stats": ["+55 to Strength"], "in_edges": [], "out_edges": [], "grant_passive_points": 0
     });
@@ -360,7 +360,7 @@ fn disabled_main_skill_has_no_limits_or_flask_values() -> Result<(), String> {
 #[test]
 fn can_use_bonded_checks_tree_nodes_only() -> Result<(), String> {
     let bonded_node = json!({
-        "mastery_effect_ids": [],
+        "mastery_effect_ids": [], "unlock_nodes": [],
         "id": 50, "name": "Bonded Node", "kind": "notable",
         "stats": ["Gain the benefits of Bonded modifiers on Runes and Idols"],
         "in_edges": [], "out_edges": [], "grant_passive_points": 0

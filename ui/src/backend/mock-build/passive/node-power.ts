@@ -13,6 +13,7 @@ import type {
   TreeGraphView,
   TreeNodeView,
 } from "../../types";
+import { mockClusterPower } from "./cluster-power";
 import { powerPaths } from "./power-paths";
 import { unallocateNode } from "../../mock-prune";
 
@@ -231,7 +232,13 @@ function mockNodePower(
     .map((candidate) => entry(candidate, measure))
     .filter((each) => Number.isFinite(each.power))
     .toSorted(byNodeAndEffect);
-  return { entries, lower_is_better: false, request };
+  const clusters = mockClusterPower({
+    build,
+    evaluate: context.evaluate,
+    metric: request.metric,
+    value: statValue,
+  });
+  return { clusters, entries, lower_is_better: false, request };
 }
 
 export { mockNodePower };

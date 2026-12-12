@@ -9,6 +9,8 @@ mod cache;
 #[cfg(test)]
 mod cache_tests;
 mod candidates;
+#[cfg(test)]
+mod clusters_tests;
 mod metric;
 #[cfg(test)]
 mod metric_tests;
@@ -43,7 +45,9 @@ use metric::{StatFormat, offence_defence};
 use paths::{NodePaths, PowerGraph};
 use single_key::KeySource;
 use types::NodePowerCacheKey;
-pub use types::{NodePowerEntry, NodePowerRequest, NodePowerResult, PowerMetric};
+pub use types::{
+    ClusterNotablePower, NodePowerEntry, NodePowerRequest, NodePowerResult, PowerMetric,
+};
 
 /// Most worker threads that one request uses.
 pub(in crate::state::passive) const MAX_POWER_WORKERS: usize = 16;
@@ -176,15 +180,19 @@ impl NodePowerSnapshot {
             PowerMetric::OffenceDefence => None,
         };
         let keys = KeySource::new(&passive_tree_annotations(&self.doc, &self.bundle)?, spec);
-        let candidates = CandidateSource {
+        let source = CandidateSource {
             graph: &graph,
             spec,
             paths: &paths,
             keys: &keys,
             max_depth: request.max_depth,
             allocated: stat.is_some(),
+        };
+        let mut candidates = source.candidates();
+        // Only the report of a single stat lists the cluster notables.
+        if stat.is_some() {
+            candidates.extend(source.cluster_candidates());
         }
-        .candidates();
         let base = evaluate_build(&self.doc, &self.bundle)?;
         let measure = Measure {
             snapshot: self,
@@ -196,16 +204,18 @@ impl NodePowerSnapshot {
         };
         let singles = measure.singles(&candidates, workers);
         let format = stat.map(|stat| StatFormat::of(&self.bundle.display, stat));
-        let entries = match (&format, stat) {
-            (Some(format), Some(_)) => {
-                stat_entries(&measure, &candidates, &singles, format, workers)
-            }
-            _ => offence_defence_entries(&candidates, &singles),
+        let (entries, clusters) = match (&format, stat) {
+            (Some(format), Some(_)) => (
+                stat_entries(&measure, &candidates, &singles, format, workers),
+                cluster_entries(&graph, &candidates, &singles, format),
+            ),
+            _ => (offence_defence_entries(&candidates, &singles), Vec::new()),
         };
         Ok(NodePowerResult {
             request: request.clone(),
             lower_is_better: format.is_some_and(|format| format.lower_is_better),
             entries,
+            clusters,
         })
     }
 }
@@ -347,6 +357,7 @@ fn stat_entries(
         .iter()
         .zip(singles)
         .zip(path_powers)
+        .filter(|((candidate, _), _)| !candidate.cluster)
         .filter_map(|((candidate, single), path_power)| {
             let single = single.filter(|single| single.power.is_finite())?;
             Some(stat_entry(candidate, single.power, path_power, format))
@@ -384,6 +395,33 @@ fn stat_entry(
         power_text: format.text(power),
         per_point_text: format.text(per_point),
     }
+}
+
+/// Entries of the cluster notables, sorted by node ID.
+fn cluster_entries(
+    graph: &PowerGraph<'_>,
+    candidates: &[Candidate],
+    singles: &[Option<Power>],
+    format: &StatFormat,
+) -> Vec<ClusterNotablePower> {
+    candidates
+        .iter()
+        .zip(singles)
+        .filter(|(candidate, _)| candidate.cluster)
+        .filter_map(|(candidate, single)| {
+            let single = single.filter(|single| single.power.is_finite())?;
+            let node = graph.tree.node(candidate.node_id)?;
+            let power = single.power * format.factor;
+            Some(ClusterNotablePower {
+                node_id: node.id,
+                name: node.name.clone(),
+                kind: node.kind,
+                stats: node.stats.clone(),
+                power,
+                power_text: format.text(power),
+            })
+        })
+        .collect()
 }
 
 /// Path distance of a node that no path reaches (`node.pathDist or 1000`).

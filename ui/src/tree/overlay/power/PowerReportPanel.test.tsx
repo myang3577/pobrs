@@ -104,6 +104,25 @@ describe(PowerReportPanel, () => {
     ]).toStrictEqual([[[1]], 1, [[FAR]], 1]);
   });
 
+  it("lists the cluster notables with Show Unallocated & Clusters, without a path to preview", () => {
+    const onHover = vi.fn<(nodeId: number) => void>();
+    render(<PowerReportPanel report={reportState({ onHover })} />);
+
+    fireEvent.change(screen.getByLabelText("Power report filter"), {
+      target: { value: "unallocated_clusters" },
+    });
+    const fettle = screen.getByText("Fettle");
+    fireEvent.mouseEnter(fettle);
+    fireEvent.click(fettle);
+
+    expect(cellTexts()[2]).toStrictEqual(["Notable", "Fettle", "35", "Cluster", "--"]);
+    expect([fettle.title, fettle.closest("tr")?.getAttribute("aria-current")]).toStrictEqual([
+      "+35 to maximum Life",
+      "false",
+    ]);
+    expect(onHover).not.toHaveBeenCalled();
+  });
+
   it("explains a report that is off, not supported, loading, or failed", () => {
     const { rerender } = render(<PowerReportPanel report={reportState({ shown: false })} />);
     const texts = [screen.getByRole("complementary").textContent];

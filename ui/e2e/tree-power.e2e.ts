@@ -39,8 +39,15 @@ test("shows node power, ranks nodes in the power report, and filters it as upstr
   await page.getByLabel("Custom node power depth").fill("1");
   await expect(names).toHaveText(["normal 5"]);
 
+  // Each depth measures the cluster notables, which have no path.
+  const filter = report.getByLabel("Power report filter");
+  await filter.selectOption({ label: "Show Unallocated & Clusters" });
+  await expect(names).toHaveText(["normal 5", "Fettle", "Disciple of the Slaughter"]);
+  await expect(report.locator("tbody tr td:nth-child(4)")).toHaveText(["1", "Cluster", "Cluster"]);
+  await expect(report.locator("tbody tr td:nth-child(5)")).toHaveText(["10.0", "--", "--"]);
+
   // The allocated nodes show the loss of removing them.
-  await report.getByLabel("Power report filter").selectOption({ label: "Show Allocated" });
+  await filter.selectOption({ label: "Show Allocated" });
   await expect(names).toHaveText(["normal 2", "normal 3", "notable 4"]);
   await report.getByRole("button", { name: "notable 4" }).click();
   await expect(report.locator("tr[aria-current='true']")).toBeVisible();

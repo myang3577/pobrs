@@ -30,7 +30,16 @@ const ENTRY = {
   power: 12.5,
   power_text: "12.5",
 };
+const CLUSTER = {
+  kind: "notable",
+  name: "Fettle",
+  node_id: 52_844,
+  power: 206,
+  power_text: "206",
+  stats: ["+40 to maximum Life"],
+};
 const VALID = {
+  clusters: [CLUSTER],
   entries: [ENTRY, { ...ENTRY, mastery_effect: 901, node_id: 9, points: null }],
   lower_is_better: false,
   request: REQUEST,
@@ -69,6 +78,15 @@ describe("node power IPC", () => {
       "expected 'power' to be a finite number",
     );
   });
+
+  it("rejects a cluster row of another node kind, and a result without cluster rows", () => {
+    const mastery = { ...VALID, clusters: [{ ...CLUSTER, kind: "mastery" }] };
+    expect(() => parseNodePowerResult(mastery, COMMAND)).toThrow(
+      "expected 'clusters[0].kind' to be notable or keystone",
+    );
+    const { clusters: _clusters, ...withoutClusters } = VALID;
+    expect(() => parseNodePowerResult(withoutClusters, COMMAND)).toThrow("clusters");
+  });
 });
 
 describe("mock node power", () => {
@@ -95,6 +113,25 @@ describe("mock node power", () => {
     expect(
       depth1.entries.filter((each) => !each.allocated).map((each) => each.node_id),
     ).toStrictEqual([5]);
+  });
+
+  it("measures the cluster notables at each depth in the mock backend", async () => {
+    const mock = createIpcClient();
+    await mock.loadGameData("poe1", "/data");
+    await mock.importBuild("<PathOfBuilding/>");
+
+    const depth1 = await mock.computeNodePower({ ...REQUEST, max_depth: 1, weapon_set: 0 });
+    const offence = await mock.computeNodePower({
+      ...REQUEST,
+      metric: { kind: "offence_defence" },
+      weapon_set: 0,
+    });
+
+    expect(depth1.clusters.map((each) => [each.name, each.power])).toStrictEqual([
+      ["Fettle", 10],
+      ["Disciple of the Slaughter", 10],
+    ]);
+    expect(offence.clusters).toStrictEqual([]);
   });
 
   it("rejects a weapon set on PoE 1 in the mock backend", async () => {

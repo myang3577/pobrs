@@ -4,15 +4,22 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+// The entry of a cluster row has the null fields of an IPC payload.
+/* oxlint-disable unicorn/no-null */
+
 import type {
+  ClusterNotablePower,
   NodePowerEntry,
   NodePowerResult,
   TreeNodeKind,
   TreeNodeView,
 } from "../../../backend/types";
 
-/** The rows that the report lists (`filterSelect`): unallocated or allocated nodes. */
-type PowerReportFilter = "allocated" | "unallocated";
+/**
+ * The rows that the report lists (`filterSelect`): unallocated nodes, unallocated nodes and the
+ * cluster notables, or allocated nodes.
+ */
+type PowerReportFilter = "allocated" | "unallocated" | "unallocated_clusters";
 
 /** A sortable column of the report. */
 type PowerReportColumn = "per_point" | "points" | "power" | "type";
@@ -49,20 +56,30 @@ interface PowerReportState {
   readonly onClose: () => void;
 }
 
-/** One row of the report: a node, or one effect of a mastery. */
+/** One row of the report: a node, one effect of a mastery, or a cluster notable. */
 interface PowerReportRow {
   readonly key: string;
-  readonly node: TreeNodeView;
+  /** The node on the tree. `undefined` for a cluster notable, which the tree does not show. */
+  readonly node: TreeNodeView | undefined;
   /** The node type of upstream, such as `Notable`. */
   readonly type: string;
   readonly name: string;
+  /** Stat lines of the node, for the tooltip of the row. */
+  readonly stats: readonly string[];
   readonly entry: NodePowerEntry;
+  /** Whether the row is a cluster notable: its points show `Cluster` and its per point `--`. */
+  readonly cluster: boolean;
 }
 
 const TYPE_LABELS: Partial<Readonly<Record<TreeNodeKind, string>>> = {
   keystone: "Keystone",
   mastery: "Mastery",
   normal: "Normal",
+  notable: "Notable",
+};
+
+const CLUSTER_TYPE_LABELS: Readonly<Record<ClusterNotablePower["kind"], string>> = {
+  keystone: "Keystone",
   notable: "Notable",
 };
 
@@ -86,11 +103,36 @@ function reportRow(
     return undefined;
   }
   return {
+    cluster: false,
     entry,
     key: `${node.id}:${entry.mastery_effect ?? ""}`,
     name: rowName(node, entry.mastery_effect),
     node,
+    stats: node.stats,
     type,
+  };
+}
+
+/** The row of a cluster notable: no path reaches it (`addReportEntry(..., "Cluster", ...)`). */
+function clusterRow(cluster: ClusterNotablePower): PowerReportRow {
+  return {
+    cluster: true,
+    entry: {
+      allocated: false,
+      defence: null,
+      mastery_effect: null,
+      node_id: cluster.node_id,
+      per_point: 0,
+      per_point_text: "--",
+      points: null,
+      power: cluster.power,
+      power_text: cluster.power_text,
+    },
+    key: `cluster:${cluster.node_id}`,
+    name: cluster.name,
+    node: undefined,
+    stats: cluster.stats,
+    type: CLUSTER_TYPE_LABELS[cluster.kind],
   };
 }
 
@@ -101,6 +143,9 @@ function isListed(row: PowerReportRow, view: PowerReportView): boolean {
   }
   if (view.filter === "allocated") {
     return row.entry.allocated;
+  }
+  if (row.cluster && view.filter !== "unallocated_clusters") {
+    return false;
   }
   return !row.entry.allocated && row.entry.power > 0;
 }
@@ -159,13 +204,10 @@ function powerReportRows(
   if (result === undefined) {
     return [];
   }
-  const rows = result.entries.flatMap((entry) => {
-    const row = reportRow(entry, nodeById);
-    if (row === undefined || !isListed(row, view)) {
-      return [];
-    }
-    return [row];
-  });
+  const rows = [
+    ...result.entries.flatMap((entry) => reportRow(entry, nodeById) ?? []),
+    ...result.clusters.map(clusterRow),
+  ].filter((row) => isListed(row, view));
   const sign = direction(result.lower_is_better);
   const ordered = rows.toSorted((left, right) => sign * (left.entry.power - right.entry.power));
   if (view.sort === undefined) {
@@ -187,7 +229,7 @@ function powerTone(value: number, lowerIsBetter: boolean): "negative" | "neutral
   return "neutral";
 }
 
-/** The points of a row: `Anoint` when no path reaches its node. */
+/** The points of an entry: `Anoint` when no path reaches its node. */
 function pointsText(entry: NodePowerEntry): string {
   if (entry.points === null) {
     return "Anoint";
@@ -195,7 +237,15 @@ function pointsText(entry: NodePowerEntry): string {
   return String(entry.points);
 }
 
-export { pointsText, powerReportRows, powerTone };
+/** The points of a row: `Cluster` for a cluster notable. */
+function rowPointsText(row: PowerReportRow): string {
+  if (row.cluster) {
+    return "Cluster";
+  }
+  return pointsText(row.entry);
+}
+
+export { pointsText, powerReportRows, powerTone, rowPointsText };
 export type {
   PowerReportColumn,
   PowerReportFilter,

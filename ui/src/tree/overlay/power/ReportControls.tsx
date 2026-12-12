@@ -10,6 +10,7 @@ import type { JSX } from "react";
 /** The choices of the report filter (`filterSelect`). */
 const FILTERS: readonly { readonly value: PowerReportFilter; readonly label: string }[] = [
   { label: "Show Unallocated", value: "unallocated" },
+  { label: "Show Unallocated & Clusters", value: "unallocated_clusters" },
   { label: "Show Allocated", value: "allocated" },
 ];
 

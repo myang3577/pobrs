@@ -140,14 +140,14 @@ fn class_bundle() -> Result<crate::GameBundle, Box<dyn std::error::Error>> {
         ],
         "nodes": [
             {
-                "mastery_effect_ids": [],
+                "mastery_effect_ids": [], "unlock_nodes": [],
                 "id": 1, "name": "Marauder Start", "kind": "class_start",
                 "ascendancy_name": null, "class_start_index": 1, "group_id": null,
                 "orbit": null, "orbit_index": null, "out_edges": [], "in_edges": [],
                 "stats": [], "grant_passive_points": 0
             },
             {
-                "mastery_effect_ids": [],
+                "mastery_effect_ids": [], "unlock_nodes": [],
                 "id": 101, "name": "Juggernaut", "kind": "ascendancy_start",
                 "ascendancy_name": "Juggernaut", "class_start_index": null, "group_id": null,
                 "orbit": null, "orbit_index": null, "out_edges": [], "in_edges": [],

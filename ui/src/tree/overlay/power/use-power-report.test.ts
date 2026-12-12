@@ -32,6 +32,7 @@ const NODE: TreeNodeView = {
 };
 const TREE: TreeGraphView = { edges: [], nodes: [NODE], version: "test" };
 const RESULT: NodePowerResult = {
+  clusters: [],
   entries: [
     {
       allocated: false,

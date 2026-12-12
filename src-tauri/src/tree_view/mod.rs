@@ -377,7 +377,7 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
                 active_effect_image: node.active_effect_image.clone(),
                 reminder_text: node.reminder_text.clone(),
                 flavour_text: node.flavour_text.clone(),
-                unlock_constraint: node.unlock_constraint,
+                unlock_constraint: !node.unlock_nodes.is_empty(),
                 is_expansion_socket: tree.game == Game::Poe1
                     && expansion_socket_max_size(node.id).is_some(),
                 choice: None,

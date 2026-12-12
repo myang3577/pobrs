@@ -83,6 +83,7 @@ function entry(nodeId: number, power: number, overrides: Partial<NodePowerEntry>
 
 function life(entries: readonly NodePowerEntry[]): NodePowerResult {
   return {
+    clusters: [],
     entries,
     lower_is_better: false,
     request: { max_depth: null, metric: { kind: "stat", stat: "Life" }, weapon_set: 0 },

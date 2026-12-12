@@ -45,7 +45,7 @@ pub(in crate::calc) fn empty_inputs() -> Result<EmptyInputs, Box<dyn std::error:
             "upstream_commit":"",
             "classes":[{"id":0,"name":"Marauder","base_str":32,"base_dex":14,"base_int":14,"start_node":1,"ascendancies":[]}],
             "groups":[],
-            "nodes":[{"mastery_effect_ids": [], "id":1,"name":"Marauder","kind":"class_start","out_edges":[],"in_edges":[],"stats":[],"grant_passive_points":0}]
+            "nodes":[{"mastery_effect_ids": [], "unlock_nodes": [], "id":1,"name":"Marauder","kind":"class_start","out_edges":[],"in_edges":[],"stats":[],"grant_passive_points":0}]
         }"#,
     )?;
     let data = serde_json::from_value(pob_fixtures::complete_game_data(

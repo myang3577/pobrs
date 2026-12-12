@@ -50,7 +50,7 @@ function entry(nodeId: number, power: number, defence: number | null = null): No
 }
 
 function result(asked: NodePowerRequest, entries: readonly NodePowerEntry[]): NodePowerResult {
-  return { entries, lower_is_better: false, request: asked };
+  return { clusters: [], entries, lower_is_better: false, request: asked };
 }
 
 function request(metric: PowerMetric, maxDepth: number | null = null): NodePowerRequest {

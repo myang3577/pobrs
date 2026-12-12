@@ -299,16 +299,16 @@ local function encode_text_lines_field(key, val)
 	return "," .. str(key) .. ":" .. array(lines, str)
 end
 
--- PoE 2 nodes that stay locked until other nodes are allocated (`PassiveSpec.lua:1420`).
-local function encode_unlock_constraint(node)
-	return node.unlockConstraint and ',"unlock_constraint":true' or ""
+-- The nodes that must be allocated before a path reaches a PoE 2 node (`PassiveSpec.lua:1435`).
+local function unlock_nodes(node)
+	return node.unlockConstraint and node.unlockConstraint.nodes or {}
 end
 
 local function encode_node(id, node, out_ids, in_ids, groups)
 	return string.format(
 		'{"id":%s,"name":%s,"kind":%s,"ascendancy_name":%s,"class_start_index":%s,'
 			.. '"group_id":%s,"orbit":%s,"orbit_index":%s,"out_edges":%s,"in_edges":%s,'
-			.. '"stats":%s,"grant_passive_points":%s,"mastery_effect_ids":%s%s%s%s%s%s%s%s%s%s%s}',
+			.. '"stats":%s,"grant_passive_points":%s,"mastery_effect_ids":%s,"unlock_nodes":%s%s%s%s%s%s%s%s%s%s}',
 		num(id),
 		str(node.name or ""),
 		str(node_kind(node)),
@@ -322,6 +322,7 @@ local function encode_node(id, node, out_ids, in_ids, groups)
 		array(node.stats or {}, str),
 		num(node.grantedPassivePoints or 0),
 		array(mastery_effect_ids(node), num),
+		array(unlock_nodes(node), num),
 		encode_multiple_choice(node),
 		encode_options(node),
 		encode_recipe(node),
@@ -330,8 +331,7 @@ local function encode_node(id, node, out_ids, in_ids, groups)
 		encode_opt_str_field("active_icon", node.activeIcon),
 		encode_opt_str_field("active_effect_image", node.activeEffectImage),
 		encode_text_lines_field("reminder_text", node.reminderText),
-		encode_text_lines_field("flavour_text", node.flavourText),
-		encode_unlock_constraint(node)
+		encode_text_lines_field("flavour_text", node.flavourText)
 	)
 end
 

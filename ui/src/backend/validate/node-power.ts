@@ -7,6 +7,7 @@ import type {
   AllocMode,
   AnointRankEntry,
   AnointRankResult,
+  ClusterNotablePower,
   NodePowerEntry,
   NodePowerRequest,
   NodePowerResult,
@@ -95,9 +96,35 @@ function parseNodePowerEntry(value: unknown, command: string, index: number): No
   };
 }
 
+function parseClusterKind(value: unknown, command: string, index: number): "keystone" | "notable" {
+  if (value === "keystone" || value === "notable") {
+    return value;
+  }
+  throw invalidResponse(command, `expected 'clusters[${index}].kind' to be notable or keystone`);
+}
+
+function parseClusterNotablePower(
+  value: unknown,
+  command: string,
+  index: number,
+): ClusterNotablePower {
+  const obj = expectRecord(value, command, `clusters[${index}]`);
+  return {
+    kind: parseClusterKind(obj["kind"], command, index),
+    name: expectString(obj, "name", command),
+    node_id: expectNumber(obj, "node_id", command),
+    power: expectNumber(obj, "power", command),
+    power_text: expectString(obj, "power_text", command),
+    stats: parseStringArray(obj, "stats", command),
+  };
+}
+
 function parseNodePowerResult(value: unknown, command: string): NodePowerResult {
   const obj = expectRecord(value, command, "response");
   return {
+    clusters: expectArray(obj, "clusters", command).map((cluster, idx) =>
+      parseClusterNotablePower(cluster, command, idx),
+    ),
     entries: expectArray(obj, "entries", command).map((entry, idx) =>
       parseNodePowerEntry(entry, command, idx),
     ),

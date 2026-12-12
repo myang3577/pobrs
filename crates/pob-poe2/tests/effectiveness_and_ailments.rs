@@ -39,7 +39,7 @@ fn run_case(
     let tree: pob_data_gen::tree::PassiveTreeData = serde_json::from_value(json!({
         "mastery_effects": {},
         "nodes": [{
-            "mastery_effect_ids": [],
+            "mastery_effect_ids": [], "unlock_nodes": [],
             "id": 1, "name": "Start", "kind": "normal", "stats": [],
             "in_edges": [], "out_edges": [], "grant_passive_points": 0,
             "orbit_index": null, "orbit": null, "group_id": null,

@@ -1,7 +1,9 @@
 //! Nodes and mastery effects that node power measures (`CalcsTab:PowerBuilder`).
 
+use std::collections::HashSet;
+
 use pob_core::build_xml::TreeSpec;
-use pob_data_gen::tree::NodeKind;
+use pob_data_gen::tree::{NodeKind, TreeNode};
 
 use super::paths::{NodeInfo, NodePaths, PowerGraph, depends};
 use super::single_key::KeySource;
@@ -24,11 +26,20 @@ pub(super) struct Candidate {
     pub(super) report: bool,
     /// Key of the change of the node alone. Candidates with the same key share a calculation.
     pub(super) key: String,
+    /// Whether the node is a notable or keystone that only cluster jewels grant
+    /// (`clusterNodeMap`). It has no path, and the report lists it as a cluster row.
+    pub(super) cluster: bool,
 }
 
-/// Every node of the tree and of the mounted cluster jewels.
+/// Every node of the tree with a group, and of the mounted cluster jewels. Nodes without a group
+/// are the templates of cluster jewel nodes.
 fn node_ids(graph: &PowerGraph<'_>) -> Vec<u32> {
-    let tree = graph.tree.nodes.iter().map(|node| node.id);
+    let tree = graph
+        .tree
+        .nodes
+        .iter()
+        .filter(|node| node.group_id.is_some())
+        .map(|node| node.id);
     let clusters = graph
         .subgraphs
         .into_iter()
@@ -77,7 +88,10 @@ impl CandidateSource<'_> {
     /// allocated nodes outside the ascendancies.
     pub(super) fn candidates(&self) -> Vec<Candidate> {
         let mut candidates = Vec::new();
-        for id in node_ids(self.graph) {
+        let shown = node_ids(self.graph)
+            .into_iter()
+            .filter(|&id| !self.graph.hidden(self.spec, id));
+        for id in shown {
             let Some(info) = self.graph.node(id) else {
                 continue;
             };
@@ -113,7 +127,44 @@ impl CandidateSource<'_> {
             path,
             report: true,
             key: self.key(id, info, effect, true),
+            cluster: false,
         }
+    }
+
+    /// The notables and keystones that only cluster jewels grant, one for each name
+    /// (`clusterNodeMap`). Each depth measures them.
+    pub(super) fn cluster_candidates(&self) -> Vec<Candidate> {
+        let mut names = HashSet::new();
+        let mut nodes: Vec<&TreeNode> = self
+            .graph
+            .tree
+            .nodes
+            .iter()
+            .filter(|node| {
+                node.group_id.is_none()
+                    && node.ascendancy_name.is_none()
+                    && matches!(node.kind, NodeKind::Notable | NodeKind::Keystone)
+                    && !node.stats.is_empty()
+            })
+            .collect();
+        nodes.sort_unstable_by_key(|node| node.id);
+        nodes.retain(|node| names.insert(node.name.as_str()));
+        nodes
+            .into_iter()
+            .filter_map(|node| {
+                let info = self.graph.node(node.id)?;
+                Some(Candidate {
+                    node_id: node.id,
+                    effect: None,
+                    allocated: false,
+                    points: None,
+                    path: Vec::new(),
+                    report: false,
+                    key: self.key(node.id, info, None, false),
+                    cluster: true,
+                })
+            })
+            .collect()
     }
 
     fn key(&self, id: u32, info: NodeInfo<'_>, effect: Option<u32>, allocated: bool) -> String {
@@ -160,6 +211,7 @@ impl CandidateSource<'_> {
             path,
             report: is_report_node(info),
             key: self.key(id, info, effect, false),
+            cluster: false,
         })
     }
 }

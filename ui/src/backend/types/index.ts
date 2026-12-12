@@ -26,14 +26,10 @@ import type {
 import type {
   AllocMode,
   AllocationCounts,
-  AnointRankResult,
   ClusterGraphView,
   NodeOverrideView,
-  NodePowerRequest,
-  NodePowerResult,
   PassiveAttribute,
   PassiveTreeAnnotations,
-  RankAnointsInput,
   TreeGraphView,
 } from "./tree";
 import type {
@@ -408,10 +404,6 @@ interface IpcClient extends TopicCommands {
     nodeIds: readonly number[],
     weaponSet: AllocMode,
   ) => Promise<NodeDiffPreview>;
-  /** The power of each node: its own stat change, and that of its whole path per point. */
-  computeNodePower: (request: NodePowerRequest) => Promise<NodePowerResult>;
-  /** Ranks eligible direct-notable anoints or instills by stat delta. */
-  rankAnoints: (input: RankAnointsInput) => Promise<AnointRankResult>;
   /** Encodes the active passive tree spec into an official passive skill tree URL. */
   exportActiveTreeUrl: () => Promise<string>;
   /** Adds a tree spec from an official passive skill tree URL and makes it the active one. */
@@ -614,12 +606,13 @@ export type {
 export type { ClassChangeInput, SetBuildHeaderInput, SetCharacterChoicesInput } from "./character";
 export type { ExtraTreeImage, GameAssetManifest, SpriteRect } from "./assets";
 export type {
-  AllocMode,
   AllocationCounts,
+  AllocMode,
   AnointRankEntry,
   AnointRankResult,
   AscendancyView,
   ClusterGraphView,
+  ClusterNotablePower,
   MasteryEffectView,
   NodeOverrideView,
   NodePowerEntry,

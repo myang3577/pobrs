@@ -56,8 +56,29 @@ const NODES: readonly TreeNodeView[] = [
 ];
 const NODE_BY_ID = new Map(NODES.map((node) => [node.id, node]));
 
-/** A life report: unallocated 1 to 3 and 5, allocated 4, and an ascendancy node. */
+/**
+ * A life report: unallocated 1 to 3 and 5, allocated 4, an ascendancy node, and the cluster
+ * notables 900 (a gain) and 901 (no gain).
+ */
 const REPORT_RESULT: NodePowerResult = {
+  clusters: [
+    {
+      kind: "notable",
+      name: "Fettle",
+      node_id: 900,
+      power: 35,
+      power_text: "35",
+      stats: ["+35 to maximum Life"],
+    },
+    {
+      kind: "keystone",
+      name: "Cluster Keystone",
+      node_id: 901,
+      power: 0,
+      power_text: "0",
+      stats: [],
+    },
+  ],
   entries: [
     powerEntry(1, 40, { per_point: 10, points: 4 }),
     powerEntry(2, 30, {}),

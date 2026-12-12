@@ -49,7 +49,7 @@ Fiery Ruby Ring of the Fox
 </PathOfBuilding>"#;
 
 fn socket_node(id: u32) -> serde_json::Value {
-    json!({"mastery_effect_ids": [], "id": id, "name": "Small Jewel Socket", "kind": "jewel_socket",
+    json!({"mastery_effect_ids": [], "unlock_nodes": [], "id": id, "name": "Small Jewel Socket", "kind": "jewel_socket",
            "ascendancy_name": null, "class_start_index": null, "group_id": null,
            "orbit": null, "orbit_index": null, "out_edges": [], "in_edges": [],
            "stats": [], "grant_passive_points": 0})

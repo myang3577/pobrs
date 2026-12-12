@@ -66,3 +66,40 @@ fn main_paths_start_from_weapon_set_passives() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn nodes_behind_a_locked_ascendancy_node_get_no_power() -> TestResult {
+    // The build does not allocate the Oracle node 5571 that unlocks these nodes.
+    let Some(state) = build(Game::Poe2, "pobbin_S4dRTgQGATwB")? else {
+        return Ok(());
+    };
+    let result = state
+        .node_power_snapshot()?
+        .compute(&request("Life", None))?;
+    // "Strength and Spell Damage": upstream gives them no power.
+    for node_id in [35720, 11861, 7258] {
+        assert_eq!(entry(&result, node_id), None);
+    }
+    Ok(())
+}
+
+#[test]
+fn every_depth_measures_the_cluster_notables() -> TestResult {
+    let Some(state) = build(Game::Poe1, "pobbin_TTIp6NA6Vt5U")? else {
+        return Ok(());
+    };
+    let result = state
+        .node_power_snapshot()?
+        .compute(&request("Life", Some(1)))?;
+    // Upstream lists 308 "Cluster" rows: one for each name of 309 nodes.
+    assert_eq!(result.clusters.len(), 308);
+    let fettle = result
+        .clusters
+        .iter()
+        .find(|row| row.name == "Fettle")
+        .ok_or("no Fettle row")?;
+    assert_eq!((fettle.node_id, fettle.power_text.as_str()), (52844, "206"));
+    // The cluster templates are not tree nodes of the report.
+    assert_eq!(entry(&result, 52844), None);
+    Ok(())
+}

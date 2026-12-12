@@ -34,7 +34,7 @@ impl Fixture {
     fn new(slots: &str, main_group: u32, groups: &str) -> Result<Self, String> {
         let err = |e: serde_json::Error| e.to_string();
         let node = |id: u32, stats: &[&str]| {
-            json!({ "mastery_effect_ids": [], "id": id, "name": format!("N{id}"), "kind": "normal",
+            json!({ "mastery_effect_ids": [], "unlock_nodes": [], "id": id, "name": format!("N{id}"), "kind": "normal",
                     "stats": stats, "in_edges": [], "out_edges": [], "grant_passive_points": 0 })
         };
         let tree = json!({

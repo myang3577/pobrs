@@ -133,6 +133,7 @@ function powerOverlay(nodeId: number): ReturnType<typeof createElement> {
     power: {
       label: "Full DPS",
       result: {
+        clusters: [],
         entries: [
           {
             allocated: false,

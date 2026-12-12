@@ -23,6 +23,8 @@ pub(super) struct NodeInfo<'a> {
     pub(super) ascendancy: Option<&'a str>,
     pub(super) name: &'a str,
     pub(super) stats: &'a [String],
+    /// Nodes that must be allocated before a path reaches the node (`unlockConstraint.nodes`).
+    pub(super) unlock_nodes: &'a [u32],
 }
 
 impl NodeInfo<'_> {
@@ -40,6 +42,7 @@ impl<'a> PowerGraph<'a> {
                 ascendancy: node.ascendancy_name.as_deref(),
                 name: &node.name,
                 stats: &node.stats,
+                unlock_nodes: &node.unlock_nodes,
             });
         }
         self.subgraphs?
@@ -51,7 +54,31 @@ impl<'a> PowerGraph<'a> {
                 ascendancy: None,
                 name: &node.name,
                 stats: &node.stats,
+                unlock_nodes: &[],
             })
+    }
+
+    /// Whether a node of the constraint of `id` is not allocated, so no path goes through `id`.
+    fn locked(&self, allocated: &HashSet<u32>, id: u32) -> bool {
+        self.node(id).is_some_and(|info| {
+            info.unlock_nodes
+                .iter()
+                .any(|unlock| !allocated.contains(unlock))
+        })
+    }
+
+    /// Whether an unallocated ascendancy node of the constraint of `id` hides the node, so it
+    /// gets no power (`hiddenByLockedAscendancyNode`).
+    pub(super) fn hidden(&self, spec: &TreeSpec, id: u32) -> bool {
+        self.node(id).is_some_and(|info| {
+            info.unlock_nodes.iter().any(|&unlock| {
+                !spec.nodes.contains(&unlock)
+                    && self
+                        .tree
+                        .node(unlock)
+                        .is_some_and(|node| node.ascendancy_name.is_some())
+            })
+        })
     }
 }
 
@@ -138,8 +165,14 @@ impl NodePaths {
             });
         }
         while let Some(step) = queue.pop_front() {
+            if graph.locked(&allocated, step.id) {
+                continue;
+            }
             for next in neighbors_with_clusters(graph.tree, graph.subgraphs, step.id) {
-                if allocated.contains(&next) || seen.contains(&next) {
+                if allocated.contains(&next)
+                    || seen.contains(&next)
+                    || graph.locked(&allocated, next)
+                {
                     continue;
                 }
                 if !can_traverse(graph, step, next) {

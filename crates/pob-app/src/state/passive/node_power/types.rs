@@ -1,5 +1,6 @@
 //! Requests, results, and cache keys of node power (`CalcsTab:PowerBuilder`).
 
+use pob_data_gen::tree::NodeKind;
 use serde::{Deserialize, Serialize};
 
 use super::super::PassiveAttribute;
@@ -52,6 +53,24 @@ pub struct NodePowerEntry {
     pub per_point_text: String,
 }
 
+/// Power of a notable or keystone that only cluster jewels grant (`clusterNodeMap`). No path
+/// reaches it, so the report shows `Cluster` for its points.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ClusterNotablePower {
+    /// Node ID of the template node in the tree data.
+    pub node_id: u32,
+    /// Name of the node.
+    pub name: String,
+    /// `Notable` or `Keystone`.
+    pub kind: NodeKind,
+    /// Stat lines of the node, for the tooltip of its row.
+    pub stats: Vec<String>,
+    /// Change of the stat from allocating the node, in the scale that the report shows.
+    pub power: f64,
+    /// `power` in the number format of the stat.
+    pub power_text: String,
+}
+
 /// Node power of every node with a finite power.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NodePowerResult {
@@ -61,6 +80,9 @@ pub struct NodePowerResult {
     pub lower_is_better: bool,
     /// Entries sorted by node ID, then mastery effect.
     pub entries: Vec<NodePowerEntry>,
+    /// Unallocated cluster notables, one for each name, sorted by node ID. Empty for
+    /// `Offence/Defence`.
+    pub clusters: Vec<ClusterNotablePower>,
 }
 
 /// Build state and allocation choices that a node power result belongs to.

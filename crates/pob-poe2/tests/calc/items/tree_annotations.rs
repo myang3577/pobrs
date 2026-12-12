@@ -31,13 +31,13 @@ fn tree() -> Result<PassiveTreeData, String> {
     let mut nodes: Vec<_> = NODES
         .iter()
         .map(|&(id, name, kind, _)| {
-            json!({"mastery_effect_ids": [], "id": id, "name": name, "kind": kind, "stats": [], "in_edges": [],
+            json!({"mastery_effect_ids": [], "unlock_nodes": [], "id": id, "name": name, "kind": kind, "stats": [], "in_edges": [],
                    "out_edges": [], "grant_passive_points": 0, "group_id": id, "orbit": 0,
                    "orbit_index": 0})
         })
         .collect();
     nodes.push(
-        json!({"mastery_effect_ids": [], "id": UNPLACED_SOCKET, "name": "Unplaced Socket", "kind": "jewel_socket",
+        json!({"mastery_effect_ids": [], "unlock_nodes": [], "id": UNPLACED_SOCKET, "name": "Unplaced Socket", "kind": "jewel_socket",
                       "stats": [], "in_edges": [], "out_edges": [], "grant_passive_points": 0}),
     );
     serde_json::from_value(json!({

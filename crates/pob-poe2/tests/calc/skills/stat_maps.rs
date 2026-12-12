@@ -42,7 +42,7 @@ fn tree_node(
         recipe: Vec::new(),
         reminder_text: Vec::new(),
         flavour_text: Vec::new(),
-        unlock_constraint: false,
+        unlock_nodes: Vec::new(),
     }
 }
 
