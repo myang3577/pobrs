@@ -24,11 +24,13 @@ function makeNode(id: number, name: string, kind: TreeNodeView["kind"]): TreeNod
   return {
     ascendancy: false,
     ascendancy_name: null,
+    granted_skills: [],
     id,
     kind,
     mastery_effects: [],
     name,
     stats: [],
+    unsupported_lines: [],
     x: id * 10,
     y: id * 20,
   };

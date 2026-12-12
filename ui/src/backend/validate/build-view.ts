@@ -196,3 +196,4 @@ export { parseOptionalPath } from "./primitives";
 export { parseCalcsInspectView, parseOptionalStatBreakdown } from "./calcs/breakdown";
 export { parseConfigSections } from "./config";
 export { parseItemDiffPreview, parseNodeDiffPreview, parseOptionalTreeGraphView } from "./tree";
+export { parseTreeSpecRows, parseTreeSpecTooltip } from "./tree/specs";

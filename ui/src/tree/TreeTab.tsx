@@ -4,8 +4,8 @@ import type {
   BuildView,
   ClusterGraphView,
   GameAssetManifest,
+  IpcClient,
   JewelItemView,
-  NamedSetSummary,
   NodeOverrideView,
   TreeGraphView,
   TreeJewelSocketView,
@@ -20,13 +20,10 @@ import { applyNodeOverrides } from "./choices/node-overrides";
 import { indexAnnotations } from "./draw/annotations";
 import { treeBarExtras } from "./overlay/tools/tree-bar-extras";
 import { useMemo } from "react";
-import { useSpecCompare } from "./overlay/tools/use-spec-compare";
+import { useTreeSpecs } from "./toolbar/specs/use-tree-specs";
 
 const NO_SOCKETS: readonly TreeJewelSocketView[] = [];
 const NO_JEWELS: readonly JewelItemView[] = [];
-const NO_SPECS: readonly NamedSetSummary[] = [];
-const DEFAULT_SPEC_INDEX = 1;
-const INITIAL_VERSION = 0;
 
 interface TreeTabProps
   extends
@@ -35,12 +32,14 @@ interface TreeTabProps
       | "annotations"
       | "clusterSockets"
       | "jewelRadii"
+      | "onManageSpecs"
       | "onSetTreeJewel"
+      | "onStepSpec"
       | "specCompare"
       | "toolbarExtras"
       | "tree"
     >,
-    Omit<TreeBarExtrasProps, "specCompare"> {
+    Omit<TreeBarExtrasProps, "specCompare" | "specManager"> {
   readonly tree: TreeGraphView | undefined;
   /**
    * Item and jewel annotations of the active tree. Absent when the engine did not evaluate the
@@ -59,6 +58,8 @@ interface TreeTabProps
   readonly className?: string | null | undefined;
   /** Active build ascendancy name (used to select `PoE` 2 ascendancy center art). */
   readonly ascendancyName?: string | null | undefined;
+  /** Lists the rows of the tree spec manager. */
+  readonly listTreeSpecRows?: IpcClient["listTreeSpecRows"] | undefined;
 }
 
 interface TreeTabView {
@@ -69,12 +70,11 @@ interface TreeTabView {
   readonly jewelRadii: ReturnType<typeof useJewelRadii>;
   readonly jewelSockets: readonly TreeJewelSocketView[];
   readonly mergedTree: TreeGraphView | undefined;
-  readonly specCompare: ReturnType<typeof useSpecCompare>;
+  readonly specs: ReturnType<typeof useTreeSpecs>;
 }
 
 function useTreeTabView(props: TreeTabProps): TreeTabView {
-  const { clusterGraph, compareTreeSpecs, game, nodeOverrides, specs, tree, treeAnnotations } =
-    props;
+  const { clusterGraph, game, nodeOverrides, tree, treeAnnotations } = props;
   const jewelSockets = props.jewelSockets ?? NO_SOCKETS;
   const jewelItems = props.jewelItems ?? NO_JEWELS;
   const clusterSockets = useMemo(() => clusterSocketIds(clusterGraph), [clusterGraph]);
@@ -98,14 +98,7 @@ function useTreeTabView(props: TreeTabProps): TreeTabView {
     }
     return applyNodeOverrides(mergeClusterGraph(tree, clusterGraph), nodeOverrides);
   }, [tree, clusterGraph, nodeOverrides]);
-  const specCompare = useSpecCompare({
-    activeSpec: specs?.active ?? DEFAULT_SPEC_INDEX,
-    buildGeneration: props.buildGeneration ?? INITIAL_VERSION,
-    buildRevision: props.buildRevision ?? INITIAL_VERSION,
-    compareTreeSpecs,
-    sets: specs?.sets ?? NO_SPECS,
-    tree: mergedTree,
-  });
+  const specs = useTreeSpecs(props, mergedTree);
   return {
     annotations,
     art,
@@ -114,7 +107,7 @@ function useTreeTabView(props: TreeTabProps): TreeTabView {
     jewelRadii,
     jewelSockets,
     mergedTree,
-    specCompare,
+    specs,
   };
 }
 
@@ -125,7 +118,11 @@ function useTreeTabView(props: TreeTabProps): TreeTabView {
 function TreeTab(props: TreeTabProps): JSX.Element {
   const { game, hasBuild, onSetTreeJewel, tree } = props;
   const view = useTreeTabView(props);
-  const extras = treeBarExtras({ ...props, specCompare: view.specCompare });
+  const extras = treeBarExtras({
+    ...props,
+    specCompare: view.specs.compare,
+    specManager: view.specs.manager,
+  });
   if (tree === undefined || view.mergedTree === undefined) {
     return (
       <section aria-label="Tree" className="tab-panel tree-panel">
@@ -165,10 +162,13 @@ function TreeTab(props: TreeTabProps): JSX.Element {
           onSetTreeJewel={onSetTreeJewel}
           onPreviewNode={props.onPreviewNode}
           onPreviewPath={props.onPreviewPath}
+          previewNodeAlone={props.previewNodeAlone}
           computeNodePower={props.computeNodePower}
-          specCompare={view.specCompare.overlay}
+          specCompare={view.specs.compare.overlay}
           nodeChoices={props.nodeChoices}
           toolbarExtras={extras}
+          onManageSpecs={view.specs.manager.handleOpen}
+          onStepSpec={view.specs.manager.handleStep}
         />
       </TreeArtContext>
     </section>
