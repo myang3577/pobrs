@@ -1,5 +1,6 @@
 //! Breakdown texts that both games make the same way (`CalcBreakdown.lua`).
 
+use super::CalcBreakdown;
 use super::lua_format::{d, f, g, ne};
 use crate::mod_db::{EvalConfig, ModStore, ModType};
 
@@ -128,14 +129,15 @@ pub struct AreaBreakpoints {
     pub less: f64,
 }
 
-/// The radius of an area (`breakdown.area`). Radii are in tenths of a metre.
+/// The radius of an area (`breakdown.area`), with the radius for upstream's picture. Radii are in
+/// tenths of a metre.
 #[must_use]
 pub fn area(
     label: &str,
     (base, area_mod, total): (f64, f64, f64),
     breakpoints: Option<AreaBreakpoints>,
     radius_mod: Option<f64>,
-) -> Vec<String> {
+) -> CalcBreakdown {
     let mut out = vec![label.to_owned()];
     if ne(base, total) {
         out.push(format!("{}m ^8(base radius)", f(base / 10.0, 1)));
@@ -160,7 +162,11 @@ pub fn area(
             d(points.less)
         ));
     }
-    out
+    CalcBreakdown {
+        lines: out,
+        tables: Vec::new(),
+        radius: Some(total),
+    }
 }
 
 /// Damage over time (`breakdown.dot`).
