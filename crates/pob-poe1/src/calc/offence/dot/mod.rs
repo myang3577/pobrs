@@ -19,6 +19,9 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use super::mitigation;
 use crate::calc::breakdown::calcs::offence::damage::Resistance;
+use crate::calc::breakdown::calcs::offence::impale::{
+    self as impale_breakdown, ImpaleHand, ImpaleSteps,
+};
 use crate::calc::{modlib, output::Poe1CalcOutput, setup::Env};
 
 const IMPALE_STORED_BASE: f64 = 0.1;
@@ -84,15 +87,23 @@ pub(super) fn dot_multiplier(
     specific: &str,
     force_non_crit: bool,
 ) -> f64 {
+    1.0 + dot_multiplier_percent(db, dot_cfg, specific, force_non_crit) / 100.0
+}
+
+/// The `DoT` multiplier in percent.
+fn dot_multiplier_percent(
+    db: &dyn ModStore,
+    dot_cfg: &EvalConfig,
+    specific: &str,
+    force_non_crit: bool,
+) -> f64 {
     let mut cfg = dot_cfg.clone();
     if force_non_crit {
         cfg.conditions.insert("CriticalStrike".to_owned(), false);
     }
-    let val = db
-        .override_val(&["DotMultiplier"], &cfg)
+    db.override_val(&["DotMultiplier"], &cfg)
         .and_then(|v| v.as_number())
-        .unwrap_or_else(|| db.sum(ModType::Base, &["DotMultiplier", specific], &cfg));
-    1.0 + val / 100.0
+        .unwrap_or_else(|| db.sum(ModType::Base, &["DotMultiplier", specific], &cfg))
 }
 
 /// Sets the impale outputs of one hand. Returns the damage that a hit adds to the impales on the
@@ -145,7 +156,28 @@ pub(super) fn impale_hit(
     out.set("ImpaleStacks", stacks);
     out.set("ImpaleStoredDamage", stored_dmg * 100.0);
     out.set("ImpaleModifier", impale_mult);
+    if let Some(b) = out.breakdown() {
+        let steps = ImpaleSteps {
+            effect: eff_inc * eff_more,
+            stored: stored_dmg,
+            stacks,
+            chance: impale_prob,
+            resist,
+            taken,
+            modifier: impale_mult - 1.0,
+        };
+        impale_breakdown::modifier(b, &steps);
+    }
     impale_hit_damage(out)
+}
+
+/// The values of the damage of the impales of the outputs of one weapon.
+pub(super) fn impale_hand(out: &Poe1CalcOutput) -> ImpaleHand {
+    ImpaleHand {
+        stored_hit: out.stat("impaleStoredHitAvg"),
+        hit_chance: out.stat("HitChance"),
+        modifier: out.stats.get("ImpaleModifier").copied().unwrap_or(1.0),
+    }
 }
 
 /// Damage of a hit to the impales of the outputs.

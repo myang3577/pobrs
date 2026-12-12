@@ -135,7 +135,7 @@ pub(super) fn survival_time(env: &Env<'_>, out: &mut Poe1CalcOutput) {
 }
 
 /// `calcs.actionSpeedMod` of the enemy.
-fn action_speed_mod(env: &Env<'_>) -> f64 {
+pub(in crate::calc) fn action_speed_mod(env: &Env<'_>) -> f64 {
     let cfg = cfg();
     let db = &env.enemy_db;
     let minimum = db.max_val(&["MinimumActionSpeed"], &cfg).unwrap_or(0.0);

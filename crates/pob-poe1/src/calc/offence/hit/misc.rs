@@ -8,7 +8,7 @@ use super::super::damage::{base_range, double_triple};
 use super::super::skill::MainSkill;
 use super::ailment_rules::{elemental_share, final_share, only_from_crit};
 use super::ruthless::RuthlessBlows;
-use crate::calc::modlib::{modifier, round, skill_data_num};
+use crate::calc::modlib::{modifier, round};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::weapon::DAMAGE_TYPES;
@@ -82,34 +82,6 @@ fn non_attack_misc(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut
     }
 }
 
-/// Stun threshold and stun duration of the enemy.
-fn enemy_stun(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
-    let cc = out.stat("CritChance") / 100.0;
-    let stun_red = -db.sum(ModType::Inc, &["EnemyStunThreshold"], cfg);
-    let thresh_mod = if stun_red > 75.0 {
-        1.0 - (75.0 + (stun_red - 75.0) * 25.0 / (stun_red - 50.0)) / 100.0
-    } else {
-        1.0 - stun_red / 100.0
-    };
-    out.set("EnemyStunThresholdMod", thresh_mod);
-    let base_stun = skill_data_num(db, cfg, "baseStunDuration").unwrap_or(0.35);
-    let inc_dur = db.sum(ModType::Inc, &["EnemyStunDuration"], cfg);
-    let inc_crit = db.sum(ModType::Inc, &["EnemyStunDurationOnCrit"], cfg);
-    let more_dur = db.more(&["EnemyStunDuration"], cfg);
-    let dbl_chance = (db.sum(ModType::Base, &["DoubleEnemyStunDurationChance"], cfg)
-        + env
-            .enemy_db
-            .sum(ModType::Base, &["SelfDoubleStunDurationChance"], cfg))
-    .min(100.0);
-    let inc_recov = env.enemy_db.sum(ModType::Inc, &["StunRecovery"], cfg);
-    let mut stun_dur = base_stun * more_dur / (1.0 + inc_recov / 100.0);
-    stun_dur *= 1.0 + (inc_dur + inc_crit * cc) / 100.0;
-    if dbl_chance != 0.0 {
-        stun_dur *= 1.0 + dbl_chance / 100.0;
-    }
-    out.set("EnemyStunDuration", stun_dur);
-}
-
 pub(in crate::calc::offence) fn calculate(
     env: &Env<'_>,
     skill: &MainSkill<'_>,
@@ -161,7 +133,7 @@ pub(in crate::calc::offence) fn calculate(
             chilling_area(env, db, cfg, out);
         }
     }
-    enemy_stun(env, db, cfg, out);
+    super::stun::enemy_stun(env, db, cfg, out);
     for resource in ["Life", "Mana", "EnergyShield"] {
         let regen = env
             .enemy_db

@@ -276,5 +276,6 @@ pub(in crate::calc::offence) fn combine(
         ignite_dps,
         total_poison_dps,
         impale_hit,
+        impale_hands: double_hits.then(|| [super::impale_hand(main), super::impale_hand(off)]),
     }
 }

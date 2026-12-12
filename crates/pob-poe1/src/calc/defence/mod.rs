@@ -3,7 +3,7 @@
 mod attributes;
 mod avoidance;
 mod charges;
-mod derived_keys;
+pub(super) mod derived_keys;
 mod ehp_keys;
 mod hit;
 mod player_misc;
