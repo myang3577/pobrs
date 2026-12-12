@@ -1,7 +1,7 @@
 //! Attributes, pools, resistances, and defences (`CalcPerform.lua` and `CalcDefence.lua`).
 
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType, ModValue};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -306,30 +306,25 @@ fn energy_shield_armour_evasion(
 }
 
 /// Action speed modifier (`calcs.actionSpeedMod`).
-fn action_speed_mod(env: &Env) -> f64 {
+pub(in crate::calc) fn action_speed_mod(db: &ModDB<'_>, chains_cap: f64) -> f64 {
     let c = cfg();
-    let unaffected_by_slows = env.db.flag(&["UnaffectedBySlows"], &c);
+    let unaffected_by_slows = db.flag(&["UnaffectedBySlows"], &c);
     let increased = |name: &str| {
         if unaffected_by_slows {
-            env.db
-                .tabulate(Some(ModType::Inc), &[name], &c)
+            db.tabulate(Some(ModType::Inc), &[name], &c)
                 .iter()
                 .filter_map(|entry| entry.value.as_number())
                 .filter(|value| *value > 0.0)
                 .sum()
         } else {
-            env.db.sum(ModType::Inc, &[name], &c)
+            db.sum(ModType::Inc, &[name], &c)
         }
     };
-    let chains_cap = env.misc.temporal_chains_effect_cap;
     let chains = increased("TemporalChainsActionSpeed").max(-chains_cap);
     let mut value = 1.0 + (chains + increased("ActionSpeed")) / 100.0;
-    let minimum = env
-        .db
-        .max_val(&["MinimumActionSpeed"], &c)
-        .unwrap_or_default();
+    let minimum = db.max_val(&["MinimumActionSpeed"], &c).unwrap_or_default();
     value = value.max(minimum / 100.0);
-    if let Some(reduction) = env.db.max_val(&["MaximumActionSpeedReduction"], &c) {
+    if let Some(reduction) = db.max_val(&["MaximumActionSpeedReduction"], &c) {
         value = value.min((100.0 - reduction) / 100.0);
     }
     value
@@ -348,7 +343,7 @@ fn movement(env: &Env, out: &mut CalcOutput) {
             value
         }
     };
-    let action_speed = action_speed_mod(env);
+    let action_speed = action_speed_mod(&env.db, env.misc.temporal_chains_effect_cap);
     out.set("MovementSpeedMod", speed);
     out.set("ActionSpeedMod", action_speed);
     let effective = round_to(speed * action_speed, 3);
