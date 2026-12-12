@@ -27,7 +27,7 @@ use pob_poe1::calc::ClusterSubgraphs;
 
 pub(super) use anoint::AnointRankingCache;
 pub use anoint::{
-    AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot,
+    AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, PowerStat,
     anoint_ranking_workers, rank_anoints,
 };
 pub use choices::{PassiveAttribute, accepts_tattoos, is_attribute_node, node_tattoos};
@@ -40,7 +40,7 @@ pub(super) use cluster::cluster_subgraphs_for;
 use cluster::{neighbors_with_clusters, validate_node_target};
 pub(super) use node_power::NodePowerCache;
 pub use node_power::{
-    NodePowerBatch, NodePowerEntry, NodePowerResult, NodePowerSnapshot, PowerStat,
+    NodePowerEntry, NodePowerRequest, NodePowerResult, NodePowerSnapshot, PowerMetric,
     node_power_workers,
 };
 use weapon_sets::{
@@ -283,6 +283,16 @@ fn preview_bundle_and_tree(
 }
 
 impl AppState {
+    /// Tree version of the active spec. It is part of the key of each cached calculation.
+    fn active_tree_version(&self) -> Result<String, AppError> {
+        let doc = self.active_build_ref()?;
+        let bundle = self
+            .bundle(doc.game)
+            .ok_or(AppError::BundleNotLoaded(doc.game))?;
+        let (_, tree) = spec_and_tree(doc, bundle)?;
+        Ok(tree.tree_version.clone())
+    }
+
     const fn allocation_mode(&self, weapon_set: u32) -> AllocationMode {
         AllocationMode {
             weapon_set,

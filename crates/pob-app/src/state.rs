@@ -65,9 +65,9 @@ pub use jewels::{
 pub(crate) use passive::is_start_node;
 pub use passive::{
     AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, ClassChange,
-    NodePowerBatch, NodePowerEntry, NodePowerResult, NodePowerSnapshot, PassiveAttribute,
-    PowerStat, accepts_tattoos, anoint_ranking_workers, is_attribute_node, node_power_workers,
-    node_tattoos, rank_anoints,
+    NodePowerEntry, NodePowerRequest, NodePowerResult, NodePowerSnapshot, PassiveAttribute,
+    PowerMetric, PowerStat, accepts_tattoos, anoint_ranking_workers, is_attribute_node,
+    node_power_workers, node_tattoos, rank_anoints,
 };
 use passive::{AnointRankingCache, NodePowerCache};
 pub use sets::{LoadoutSelection, NamedLoadout, SetKind, named_loadouts, set_display_title};
