@@ -176,7 +176,7 @@ fn attack_hit_chance_and_crit_multiplier_use_enemy_evasion_and_local_accuracy() 
     let bases = json!([{
         "implicit_mod_types": [],
         "name": "Test Sword", "item_type": "One Hand Sword", "tags": [],
-        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
         "weapon": {
             "phys_min": 50, "phys_max": 50, "fire_min": 0, "fire_max": 0,
             "cold_min": 0, "cold_max": 0, "lightning_min": 0, "lightning_max": 0,
@@ -277,7 +277,7 @@ fn parity_enemy_crit_excess_hit_bifurcate_and_default_bow() -> Result<(), String
     let bases = json!([{
         "implicit_mod_types": [],
         "name": "Test Bow", "item_type": "Bow", "tags": [],
-        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
         "weapon": {
             "phys_min": 100, "phys_max": 100, "fire_min": 0, "fire_max": 0,
             "cold_min": 0, "cold_max": 0, "lightning_min": 0, "lightning_max": 0,
@@ -337,6 +337,6 @@ Test Bow
         crit_effect > 1.0 && crit_effect < 1.015,
         "crit_effect={crit_effect}"
     );
-    assert_eq!(out.number("PhysicalMinBase"), Some(200.0));
+    assert_eq!(out.number("MainHand.PhysicalMinBase"), Some(200.0));
     Ok(())
 }

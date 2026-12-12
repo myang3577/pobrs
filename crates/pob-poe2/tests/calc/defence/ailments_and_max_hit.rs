@@ -126,7 +126,7 @@ fn hit_chance_zero_acc_accuracy_output_and_spell_enemy_block() -> Result<(), Str
     let bases = json!([{
         "implicit_mod_types": [],
         "name": "Sword", "item_type": "One Hand Sword", "tags": [],
-        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
         "weapon": {
             "phys_min": 10, "phys_max": 10, "fire_min": 0, "fire_max": 0,
             "cold_min": 0, "cold_max": 0, "lightning_min": 0, "lightning_max": 0,
@@ -155,7 +155,7 @@ Sword</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1"/></ItemSet></Items>
         &atk_skill,
         r#"<Input name="enemyEvasion" number="0"/><Input name="customMods" string="100% less Accuracy Rating"/>"#,
     )?;
-    assert_eq!(atk_zero.number("Accuracy"), Some(0.0));
+    assert_eq!(atk_zero.number("MainHand.Accuracy"), Some(0.0));
     assert_eq!(atk_zero.number("AccuracyHitChance"), Some(100.0));
     assert!(atk_zero.number("HitChance").is_some_and(f64::is_finite));
 

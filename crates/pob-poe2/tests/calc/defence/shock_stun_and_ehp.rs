@@ -301,7 +301,7 @@ fn bonded_item_order_and_anoint() -> Result<(), String> {
         "game": "poe2", "upstream_commit": "t",
         "bases": [{
             "name": "Iron Greaves", "implicit_mod_types": [], "item_type": "Boots", "tags": [],
-            "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+            "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
             "armour": { "armour_min": 100, "armour_max": 100, "evasion_min": 0, "evasion_max": 0, "energy_shield_min": 0, "energy_shield_max": 0, "ward_min": 0, "ward_max": 0, "movement_penalty": 0.0, "block_chance": 0.0 }
         }],
         "skills": []

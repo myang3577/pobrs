@@ -14,7 +14,7 @@ fn game_data() -> Value {
     json!({
         "game": "poe1", "upstream_commit": "test",
         "bases": [{"name": "Ring", "item_type": "Ring", "tags": [], "implicit_mod_types": [],
-            "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false}],
+            "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false}],
         "gems": [{"id": "gem", "name": "Gem", "granted_effect_id": "skill", "tags": [],
             "additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed", "req_str": 0, "req_dex": 0, "req_int": 0,
             "natural_max_level": 20, "is_support": false}],
