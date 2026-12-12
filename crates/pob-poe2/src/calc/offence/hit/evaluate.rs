@@ -272,6 +272,12 @@ fn record_unusable_skill(
             o.set_flag("GemHasLevel", true);
             o.set("GemLevel", 1.0);
             o.set("GemQuality", 0.0);
+            // The skill has no level modifiers, so the gem gives no level and no quality.
+            if let Some(b) = o.breakdown() {
+                let parts = calcs::offence::gem::GemLevelParts::default();
+                calcs::offence::gem::level(b, &parts, 1.0);
+                calcs::offence::gem::quality(b, (0.0, 0.0, 0.0), 0.0);
+            }
         }
     }
     if let Some((_, b)) = breakdown.filter(|(_, b)| b.stat_key == "CombinedDPS") {

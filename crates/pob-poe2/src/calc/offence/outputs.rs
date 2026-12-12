@@ -1,6 +1,6 @@
 //! Output of the main skill: hand stats, base damage, hit stats, repeats, burst, and costs.
 
-use pob_core::mod_db::{ModDB, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
 use super::mechanics::skill_cooldown;
 use super::{
@@ -9,6 +9,7 @@ use super::{
 };
 use crate::calc::breakdown::calcs;
 use crate::calc::breakdown::calcs::offence::durations::{SkillCooldown, SkillDurations};
+use crate::calc::breakdown::calcs::offence::gem::GemLevelParts;
 use crate::calc::damage::{Damage, Enemy, TYPES};
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
@@ -182,6 +183,44 @@ fn record_gem_stats(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
     o.set("GemQuality", f64::from(quality));
 }
 
+/// `breakdown.GemLevel` and `breakdown.GemQuality` of the main skill.
+fn record_gem_breakdowns(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
+    let setup = inp.setup;
+    let total_level = o.number("GemLevel").unwrap_or(1.0);
+    let total_quality = o.number("GemQuality").unwrap_or(0.0);
+    let gem = inp.main.gem;
+    let inherits = inp.main.granted_by_support;
+    let parts = GemLevelParts {
+        gem: match gem {
+            _ if inherits => total_level,
+            Some(gem) => f64::from(gem.level.unwrap_or(1)),
+            None => total_level - setup.global_level_bonus,
+        },
+        support: setup.support_level_bonus,
+        items: setup.global_level_bonus,
+        corruption: gem
+            .filter(|gem| gem.corrupted)
+            .map_or(0.0, |gem| f64::from(gem.corrupt_level)),
+        inherits,
+    };
+    let global = inp
+        .env
+        .db
+        .sum(ModType::Base, &["ActiveGemQuality"], &EvalConfig::default())
+        .round()
+        .max(0.0);
+    let support = f64::from(setup.support_quality_bonus);
+    let Some(b) = o.breakdown() else {
+        return;
+    };
+    calcs::offence::gem::level(b, &parts, total_level);
+    calcs::offence::gem::quality(
+        b,
+        (total_quality - support - global, support, global),
+        total_quality,
+    );
+}
+
 /// Time and speed of a channelled skill (`CalcOffence.lua:3225`).
 fn record_channel_stats(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
     let Some(multiplier) = inp.setup.data.get("channelTimeMultiplier") else {
@@ -257,6 +296,9 @@ pub(super) fn record(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
             &inp.passes[0].cfg,
         );
         o.set("GemQuality", base_q + bonus_q);
+    }
+    if o.breakdowns.is_some() && inp.main.has_source() {
+        record_gem_breakdowns(inp, o);
     }
     hit::hands::record(&inp.hit_stats(), o);
     record_limits_and_flasks(inp, o);

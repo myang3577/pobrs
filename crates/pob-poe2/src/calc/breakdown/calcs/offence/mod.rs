@@ -7,6 +7,7 @@ pub(in crate::calc) mod costs;
 mod crit;
 mod damage;
 pub(in crate::calc) mod durations;
+pub(in crate::calc) mod gem;
 mod hand;
 pub(in crate::calc) mod leech;
 pub(in crate::calc) mod skill_types;
