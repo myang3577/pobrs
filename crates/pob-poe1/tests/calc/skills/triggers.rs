@@ -447,15 +447,7 @@ fn lioneyes_paws_gives_the_skill_that_it_triggers_a_cooldown() -> TestResult {
     shot["skill_types"] = json!(types);
     shot["stat_sets"][0]["base_flags"] = json!(crate::skill_flags(&types));
     skills.push(shot);
-    let bases = value["bases"].as_array_mut().ok_or("missing bases")?;
-    let mut bow = bases
-        .iter()
-        .find(|base| base["name"] == "Rusted Sword")
-        .cloned()
-        .ok_or("missing weapon base")?;
-    bow["name"] = json!("Short Bow");
-    bow["item_type"] = json!("Bow");
-    bases.push(bow);
+    super::trigger_sources::add_short_bow(&mut value)?;
     let bundle = serde_json::from_value(value)?;
     let paws = "Rarity: UNIQUE\nLioneye's Paws\nPlate Vest\nItem Level: 80\nImplicits: 0\n\
         Trigger Level 1 RainShot when you Attack with a Bow";
