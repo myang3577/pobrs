@@ -23,15 +23,11 @@ use super::gems::guardian::Guardian;
 use super::gems::minion_buffs::MinionBuffs;
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
 use super::merge_mods;
-use super::reservation::{
-    Reserved, SkillReservation, add_reserved, grant_reserved_auras, output_reservation,
-    reserved_percents, set_reserved_stats,
-};
+use super::reservation::{Reserved, set_reserved_stats};
 use crate::calc::modlib::{scale_mod_with, skill_data_flag};
 use crate::calc::offence::skill::groups::keeps_modifiers;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
-use reservation::reserved_by;
 pub(in crate::calc) use reservation::reserved_percent;
 pub(in crate::calc) use usable::{lacks_required_item, skill_disabled};
 
@@ -428,21 +424,13 @@ pub(in crate::calc) fn apply(
         .iter()
         .flat_map(|group| group.actives.iter().map(move |active| (group, active)))
         .collect();
-    // Buffs depend on conditions that the reservation sets (`CalcPerform.lua:2181`).
-    let reserved: Vec<_> = skills
-        .iter()
-        .map(|(group, active)| reserved_by(env, &active.effect, group, constants))
-        .collect();
-    let totals = reserved.iter().fold(Default::default(), add_reserved);
-    output_reservation(env, totals, out);
-    grant_reserved_auras(env, out);
-    let max_pools = ["Mana", "Life"].map(|k| env.db.state.stats.get(k).copied().unwrap_or(0.0));
+    let totals = reservation::reserve(env, &skills, constants, out);
     let mut pass = BuffPass::new(env);
-    for ((group, active), reserved) in skills.into_iter().zip(reserved) {
-        let percents = reserved_percents(reserved, max_pools);
-        let name = active.effect.skill.name.clone();
-        let reservation = SkillReservation { percents, reserved };
-        env.skill_reservations.entry(name).or_insert(reservation);
+    for (group, active) in skills {
+        let percents = env
+            .skill_reservations
+            .get(&active.effect.skill.name)
+            .map_or([0.0; 2], |reservation| reservation.percents);
         let gem = (&active.effect, active.spec);
         skill_effects(env, gem, group, percents, constants, &mut pass);
         minion_casts::add_skill(env, group, active, &mut pass);

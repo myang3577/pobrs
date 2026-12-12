@@ -11,7 +11,6 @@ poe1/variations/items/FYMDI56vOBXC/Can_t_use_other_Rings__Socketed_Gems_are_Supp
 poe1/variations/items/FYMDI56vOBXC/Grants_Level_Icestorm__The_Bringer_of_Rain
 poe1/variations/items/GlAR21JdjdSZ/gl_gt
 poe1/variations/items/GlAR21JdjdSZ/gl_gt_h
-poe1/variations/items/GlAR21JdjdSZ/gl_hatred
 poe1/variations/items/Hmcsj6oOTu08/Kaom_s_Sign__Trigger_level_Summon_Spirit_of_Kiloava_Skill
 poe1/variations/items/Hmcsj6oOTu08/hm_kiloava
 poe1/variations/items/JZyvthjUn70B/Can_t_use_Chest_armour__Trigger_Level_Summon_Void_Spawn_every_seconds
