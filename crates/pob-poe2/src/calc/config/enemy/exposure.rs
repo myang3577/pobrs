@@ -6,50 +6,56 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 
 use crate::calc::setup::Env;
 
-pub(super) fn apply_exposure_debuffs(env: &mut Env, cfg: &EvalConfig) {
+/// The magnitude of the strongest exposure of the element `stat`, and its source.
+fn strongest_exposure(env: &Env, stat: &str, cfg: &EvalConfig) -> (f64, String) {
     let exp_mult = env.enemy_db.more(&["ExposureEffectOnSelf"], cfg);
+    let extra = env.db.sum(
+        ModType::Base,
+        &["ExtraExposure", &format!("Extra{stat}")],
+        cfg,
+    );
+    let inc = env.db.sum(ModType::Inc, &[&format!("{stat}Effect")], cfg);
+    let mut strongest = (0.0_f64, String::new());
+    for entry in env.enemy_db.tabulate(Some(ModType::Base), &[stat], cfg) {
+        let ModValue::Number(val) = entry.value else {
+            continue;
+        };
+        let own = entry.source_mod.source.as_ref();
+        let skill_inc = own
+            .and_then(|source| {
+                env.skill_exposure_effect
+                    .get(&(source.clone(), stat.to_owned()))
+            })
+            .copied()
+            .unwrap_or(0.0);
+        let scaled = ((val + extra) * (1.0 + (inc + skill_inc) / 100.0) * exp_mult).floor();
+        if scaled > strongest.0 {
+            strongest = (scaled, own.cloned().unwrap_or_default());
+        }
+    }
+    strongest
+}
+
+pub(super) fn apply_exposure_debuffs(env: &mut Env, cfg: &EvalConfig) {
     let exposure_min = match env.db.override_val(&["ExposureMin"], cfg) {
         Some(ModValue::Number(n)) => Some(n),
         _ => None,
     };
     for element in ["Fire", "Cold", "Lightning"] {
         let stat = format!("{element}Exposure");
-        let extra = env.db.sum(
-            ModType::Base,
-            &["ExtraExposure", &format!("Extra{stat}")],
-            cfg,
-        );
-        let inc = env.db.sum(ModType::Inc, &[&format!("{stat}Effect")], cfg);
-        let mut mag = 0.0_f64;
-        for entry in env.enemy_db.tabulate(Some(ModType::Base), &[&stat], cfg) {
-            if let ModValue::Number(val) = entry.value {
-                let skill_inc = entry
-                    .source_mod
-                    .source
-                    .as_ref()
-                    .and_then(|source| {
-                        env.skill_exposure_effect
-                            .get(&(source.clone(), stat.clone()))
-                    })
-                    .copied()
-                    .unwrap_or(0.0);
-                let scaled = ((val + extra) * (1.0 + (inc + skill_inc) / 100.0) * exp_mult).floor();
-                mag = mag.max(scaled);
-            }
-        }
+        // The resistance modifier has the source of the strongest exposure.
+        let (mut mag, source) = strongest_exposure(env, &stat, cfg);
         if mag > 0.0 {
             if let Some(min_exp) = exposure_min {
                 mag = mag.max(min_exp);
             }
-            env.enemy_db
-                .state
-                .set_condition(&format!("Has{stat}"), true);
-            env.enemy_db.state.set_condition("HasExposure", true);
-            env.db.state.set_condition("AppliedExposureRecently", true);
+            let condition = |name: &str| Mod::flag(&format!("Condition:{name}")).with_source("");
+            env.enemy_db.add_mod(condition(&format!("Has{stat}")));
+            env.enemy_db.add_mod(condition("HasExposure"));
             env.enemy_db.add_mod(
-                Mod::number(&format!("{element}Resist"), ModType::Base, -mag)
-                    .with_source("Exposure"),
+                Mod::number(&format!("{element}Resist"), ModType::Base, -mag).with_source(&source),
             );
+            env.db.add_mod(condition("AppliedExposureRecently"));
         }
     }
 }
