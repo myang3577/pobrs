@@ -6,7 +6,9 @@ use pob_core::mod_db::{Mod, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{BaseItemDef, WeaponStats};
 
 use super::super::setup::Env;
+use super::breakdown::colored_name;
 use super::consumables::ActiveConsumable;
+use crate::item::Item;
 
 /// Damage types of a weapon, with the upstream stat name prefix.
 pub(in crate::calc) const WEAPON_DAMAGE: &[&str] =
@@ -66,6 +68,8 @@ pub(in crate::calc) struct FlaskInputs {
 pub(in crate::calc) struct ItemRequirement {
     /// Name of the item.
     pub name: String,
+    /// Name of the item in the color of its rarity, as the Calcs tab shows it.
+    pub label: String,
     /// Slot name without any `" Swap"` suffix.
     pub slot: String,
     /// True when the item base is a weapon.
@@ -260,6 +264,7 @@ pub(super) fn item_requirement(
     };
     ItemRequirement {
         name: name.to_owned(),
+        label: String::new(),
         slot: clean_slot,
         is_weapon,
         is_melee_weapon,
@@ -356,10 +361,12 @@ pub(super) fn record_base_equipment(
     source: &str,
     base: &BaseItemDef,
     locals: &Locals,
-    quality: f64,
+    item: &Item,
     hand_condition: Option<&'static str>,
 ) {
-    let req = item_requirement(&item_name(source, base), slot, base, locals);
+    let quality = item.quality.unwrap_or(0.0);
+    let mut req = item_requirement(&item_name(source, base), slot, base, locals);
+    req.label = colored_name(item);
     if req.str_req > 0.0 || req.dex_req > 0.0 || req.int_req > 0.0 {
         env.gear.item_reqs.push(req);
     }

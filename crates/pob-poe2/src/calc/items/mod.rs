@@ -446,7 +446,7 @@ fn finalize_item(
             &ctx.source,
             base_def,
             locals,
-            item.quality.unwrap_or(0.0),
+            item,
             ctx.hand_condition,
         );
     }
