@@ -29,6 +29,9 @@ const NO_PATH: readonly number[] = [];
 /** The path to a node. `undefined` when no valid path exists. */
 type PathTo = (nodeId: number) => readonly number[] | undefined;
 
+/** The path to a node in an allocation mode. `undefined` when no valid path exists. */
+type PathIn = (nodeId: number, mode: AllocMode) => readonly number[] | undefined;
+
 interface NodePathOptions {
   readonly tree: TreeGraphView;
   readonly allocated: readonly number[];
@@ -43,11 +46,14 @@ interface NodePathOptions {
 
 interface NodePath {
   readonly allocatedSet: ReadonlySet<number>;
+  /** The path to a node in the selected allocation mode. */
   readonly pathTo: PathTo;
-  /** Allocates the path to a node, or unallocates the node. An unreachable node stays as it is. */
-  readonly handleNodeClick: (nodeId: number) => unknown;
-  /** The click of `handleNodeClick` in another allocation mode, for Ctrl+Shift-click. */
-  readonly handleNodeClickIn: (nodeId: number, mode: AllocMode) => unknown;
+  readonly pathIn: PathIn;
+  /**
+   * Allocates the path to a node in an allocation mode, or unallocates the node. An unreachable
+   * node stays as it is.
+   */
+  readonly handleNodeClick: (nodeId: number, mode: AllocMode) => unknown;
 }
 
 /** The shortest path from the allocated nodes to a node, and the click that follows it. */
@@ -66,13 +72,13 @@ function useNodePath(options: NodePathOptions): NodePath {
     () => ({ set1: new Set(weaponSet1), set2: new Set(weaponSet2) }),
     [weaponSet1, weaponSet2],
   );
-  const pathIn = useCallback(
-    (nodeId: number, mode: AllocMode) =>
+  const pathIn = useCallback<PathIn>(
+    (nodeId, mode) =>
       shortestPathToAllocated(nodeId, allocatedSet, tree.nodes, tree.edges, { ...sets, mode }),
     [allocatedSet, sets, tree],
   );
   const pathTo = useCallback<PathTo>((nodeId) => pathIn(nodeId, allocMode), [allocMode, pathIn]);
-  const handleNodeClickIn = useCallback(
+  const handleNodeClick = useCallback(
     (nodeId: number, mode: AllocMode): unknown => {
       const clicked = pathIn(nodeId, mode);
       if (clicked === undefined) {
@@ -85,11 +91,7 @@ function useNodePath(options: NodePathOptions): NodePath {
     },
     [onAllocatePath, onToggleNode, pathIn],
   );
-  const handleNodeClick = useCallback(
-    (nodeId: number) => handleNodeClickIn(nodeId, allocMode),
-    [allocMode, handleNodeClickIn],
-  );
-  return { allocatedSet, handleNodeClick, handleNodeClickIn, pathTo };
+  return { allocatedSet, handleNodeClick, pathIn, pathTo };
 }
 
 interface PathPreviewOptions {

@@ -14,10 +14,8 @@ import type {
   TreeGraphView,
   TreeJewelSocketView,
 } from "../backend/types";
+import type { ReactNode, RefObject } from "react";
 import {
-  MAIN_WEAPON_SET,
-  acceptsTraceClick,
-  traceEndsAt,
   useAllocMode,
   useNodePath,
   useSocketPopover,
@@ -25,13 +23,11 @@ import {
   useTracedHover,
   useTreePreviewAndPower,
 } from "./path/use-tree-path";
-import type { ReactNode, RefObject } from "react";
+import { useNodeClicks, useTracedChoices } from "./pointer/use-node-clicks";
 import type { NodeChoices } from "./choices/tree-choice-edits";
 import type { SpecStep } from "./toolbar/use-tree-view";
 import type { TreeDrawing } from "./use-tree-drawing";
-import type { TreePointerOptions } from "./pointer/use-tree-pointer";
 import { useCanvasSize } from "./use-canvas-size";
-import { useNodeChoices } from "./choices/use-node-choices";
 import { useTreeHitOptions } from "./use-tree-drawing";
 import { useTreePointer } from "./pointer/use-tree-pointer";
 import { useTreeSearch } from "./search/use-tree-search";
@@ -93,7 +89,7 @@ interface TreeCanvasProps {
 
 interface TreeInteraction {
   readonly allocMode: AllocMode;
-  readonly choices: ReturnType<typeof useNodeChoices>;
+  readonly choices: ReturnType<typeof useTracedChoices>;
   readonly handleAllocMode: (mode: AllocMode) => void;
   readonly controls: ReturnType<typeof useTreeView>;
   /** The hovered node, unless a Shift trace rejects it. */
@@ -112,44 +108,6 @@ interface TreeInteraction {
   readonly search: ReturnType<typeof useTreeSearch>;
   readonly size: { readonly width: number; readonly height: number };
   readonly socketPopover: ReturnType<typeof useSocketPopover>;
-}
-
-type WeaponSetClick = NonNullable<TreePointerOptions["onNodeWeaponSetClick"]>;
-
-/** Ctrl+Shift-click allocates in a weapon set, which only `PoE` 2 has. */
-function weaponSetClickOf(game: Game, click: WeaponSetClick): WeaponSetClick | undefined {
-  if (game === "poe2") {
-    return click;
-  }
-  return undefined;
-}
-
-/**
- * The node choices. A node click allocates the Shift trace when the trace ends at the node, like
- * upstream, and follows the path to the node otherwise.
- */
-function useTracedChoices(
-  props: TreeCanvasProps,
-  path: ReturnType<typeof useNodePath> & { readonly allocMode: AllocMode },
-  traceRef: ReturnType<typeof useTraceRef>,
-): ReturnType<typeof useNodeChoices> {
-  return useNodeChoices({
-    allocated: props.allocated,
-    allocatedSet: path.allocatedSet,
-    buildGeneration: props.buildGeneration,
-    choices: props.nodeChoices,
-    hasBuild: props.hasBuild,
-    onNodeClick: (nodeId) => {
-      const trace = traceRef.current;
-      if (trace !== undefined && traceEndsAt(trace, nodeId) && props.onAllocatePath !== undefined) {
-        return props.onAllocatePath(trace, path.allocMode);
-      }
-      return path.handleNodeClick(nodeId);
-    },
-    onUnallocate: (nodeId) => props.onToggleNode(nodeId, MAIN_WEAPON_SET),
-    pathTo: path.pathTo,
-    tree: props.tree,
-  });
 }
 
 function useTreeInteraction(
@@ -183,26 +141,14 @@ function useTreeInteraction(
     buildGeneration,
     enabled: props.onSetTreeJewel !== undefined,
   });
+  const nodeClicks = useNodeClicks({ allocMode, choices, game, socketPopover, traceRef, tree });
   const hitOptions = useTreeHitOptions(game);
   const pointer = useTreePointer({
     canvasRef,
     fit: controls.fit,
     nodeRadii: hitOptions.nodeRadii,
     nodes: tree.nodes,
-    onNodeClick: (nodeId) => {
-      socketPopover.handleClose();
-      if (acceptsTraceClick(traceRef.current, nodeId)) {
-        choices.handleNodeClick(nodeId);
-      }
-    },
-    onNodeContextMenu: (node, point, shift) =>
-      !acceptsTraceClick(traceRef.current, node.id) ||
-      choices.handleNodeContextMenu(node, shift) ||
-      socketPopover.handleNodeContextMenu(node, point),
-    onNodeWeaponSetClick: weaponSetClickOf(game, (nodeId, weaponSet) => {
-      socketPopover.handleClose();
-      nodePath.handleNodeClickIn(nodeId, weaponSet);
-    }),
+    ...nodeClicks,
     onViewportChange: socketPopover.handleClose,
     setView: controls.setView,
     skipHiddenClassStarts: hitOptions.skipHiddenClassStarts,
