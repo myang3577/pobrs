@@ -1,11 +1,10 @@
 //! Tests for the socket groups of the skills that items grant.
 
-use pob_core::FullDpsSkillRow;
 use pob_core::build_xml::{BuildDocument, GemSpec};
 use pob_core::mod_db::{Mod, ModStore, ModType};
 use pob_data_gen::game_data::{GameDataBundle, SkillOrigin};
 
-use super::{ItemGroups, adopting_group, with_item_groups, with_usable_item_levels};
+use super::{ItemGroups, with_item_groups, with_usable_item_levels};
 use crate::calc::setup::Env;
 
 pub(super) fn item_groups(doc: &BuildDocument, data: &GameDataBundle) -> Option<ItemGroups> {
@@ -88,9 +87,6 @@ fn plain_group_with_the_granted_skill_takes_the_item_slot() -> Result<(), String
     assert_eq!(groups[0].gems[0].quality, Some(0));
     assert_eq!(groups.len(), 2);
     assert!(groups[1].slot.is_none());
-    assert_eq!(adopted.map_group_index(0), Some((0, false)));
-    assert_eq!(adopted.map_group_index(1), Some((0, true)));
-    assert_eq!(adopted.map_group_index(2), Some((1, false)));
     Ok(())
 }
 
@@ -109,18 +105,8 @@ fn granted_group_adopts_only_the_first_matching_plain_group() -> Result<(), Stri
     let adopted = item_groups(&doc, &data(20)?).ok_or("no group adopted")?;
     let groups = &adopted.doc.skill_sets[0].groups;
     assert_eq!(groups.len(), 2);
-    assert_eq!(adopted.map_group_index(0), Some((0, true)));
-    assert_eq!(adopted.map_group_index(1), Some((0, false)));
-    assert_eq!(adopted.map_group_index(2), Some((1, false)));
     assert_eq!(groups[0].gems[1].skill_id.as_deref(), Some("SupportA"));
     assert_eq!(groups[1].gems[1].skill_id.as_deref(), Some("SupportB"));
-
-    let mut rows = [0, 1]
-        .map(|index| FullDpsSkillRow::new(index, "Sigil", "Sigil", 1.0))
-        .to_vec();
-    adopted.align_full_dps_rows(&mut rows);
-    let indices: Vec<_> = rows.iter().map(|row| row.group_index).collect();
-    assert_eq!(indices, [1, 2]);
     Ok(())
 }
 
@@ -178,8 +164,7 @@ fn groups_with_another_level_are_not_adopted() -> Result<(), String> {
     );
     let doc = parse(&xml)?;
     let groups = item_groups(&doc, &data(20)?);
-    let merged = groups.is_some_and(|groups| groups.map_group_index(1) != Some((1, false)));
-    assert!(!merged);
+    assert!(groups.is_none_or(|groups| groups.groups().len() == doc.skill_sets[0].groups.len()));
     Ok(())
 }
 
@@ -192,10 +177,11 @@ fn gem_of_the_user_is_not_the_skill_of_the_item() -> Result<(), String> {
         "level=\"14\" quality=\"20\"",
         1,
     );
-    let granted = item_groups(&parse(&xml)?, &bundle);
+    let saved = parse(&xml)?;
+    let granted = item_groups(&saved, &bundle);
     // The granted group of the build stays, and so does the group of the gem.
-    let merged = granted.is_some_and(|groups| groups.map_group_index(1) != Some((1, false)));
-    assert!(!merged);
+    let count = saved.skill_sets[0].groups.len();
+    assert!(granted.is_none_or(|groups| groups.groups().len() == count));
 
     let doc = build_with_item(
         "Grants Skill: Level 14 Sigil",
@@ -264,27 +250,6 @@ fn default_adoption_keeps_the_legacy_group_selection() -> Result<(), String> {
 }
 
 #[test]
-fn the_adopting_group_tells_where_the_build_has_each_gem() -> Result<(), String> {
-    let doc = parse(SELECTION_BUILD)?;
-    let data = multi_skill_data()?;
-    let adopting = adopting_group(&doc, &data, 1).ok_or("no group adopted")?;
-    assert_eq!(adopting.index, 0);
-    assert_eq!(adopting.group.gems.len(), 3);
-    assert_eq!(adopting.gems, [(0, 0), (0, 1), (1, 1)]);
-    assert_eq!(adopting.granted_gems, [(0, 0), (1, 1)]);
-
-    // The plain group has a copy of GrantedExtra, which the calculation uses.
-    let xml = SELECTION_BUILD.replacen("LegacyExtra", "GrantedExtra", 1);
-    let doc = parse(&xml)?;
-    let adopting = adopting_group(&doc, &data, 1).ok_or("no group adopted")?;
-    assert_eq!(adopting.granted_gems, [(0, 0), (0, 1)]);
-
-    assert!(adopting_group(&doc, &data, 0).is_none());
-    assert!(adopting_group(&doc, &data, 2).is_none());
-    Ok(())
-}
-
-#[test]
 fn granted_gem_matches_by_gem_id_skill_id_or_name_like_upstream() -> Result<(), String> {
     // The legacy copy of GrantedExtra has the gem ID only, and the granted gem has both IDs.
     let mixed = SELECTION_BUILD
@@ -346,12 +311,6 @@ fn item_adds_a_group_for_the_skill_that_it_grants() -> Result<(), String> {
     let gem = &groups[1].gems[0];
     assert_eq!(gem.skill_id.as_deref(), Some("SigilOfPowerPlayer"));
     assert_eq!((gem.level, gem.quality), (Some(7), Some(0)));
-    assert_eq!(granted.map_group_index(0), Some((0, false)));
-
-    // The rows of the new group do not belong to a group of the build.
-    let mut rows = vec![FullDpsSkillRow::new(1, "Sigil", "Sigil", 1.0)];
-    granted.align_full_dps_rows(&mut rows);
-    assert_eq!(rows, [] as [FullDpsSkillRow; 0]);
     Ok(())
 }
 
@@ -373,8 +332,6 @@ fn group_of_an_item_that_no_longer_grants_the_skill_is_removed() -> Result<(), S
     let doc = build_with_item("", &format!("{stale}{PLAIN}"))?;
     let granted = item_groups(&doc, &data(20)?).ok_or("no change")?;
     assert_eq!(granted.doc.skill_sets[0].groups.len(), 1);
-    assert_eq!(granted.map_group_index(0), None);
-    assert_eq!(granted.map_group_index(1), Some((0, false)));
     assert_eq!(granted.doc.meta.main_socket_group, 1);
     Ok(())
 }

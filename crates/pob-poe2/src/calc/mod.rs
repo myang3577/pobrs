@@ -22,10 +22,10 @@ mod tree;
 
 use std::borrow::Cow;
 
+use pob_core::CalcRequest;
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModQueries, ModStore, ModType};
-use pob_core::{CalcMode, CalcRequest};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
@@ -42,8 +42,8 @@ use setup::weapon_sets::{self, OtherWeaponSet};
 pub use setup::weapon_sets::{FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets};
 pub(crate) use skill::skill_type_id;
 pub use skill::{
-    AdoptingGroup, adopting_group, compatible_support_skill_ids, gem_instance_stats, gem_states,
-    group_active_skill_entries, has_global_effect,
+    compatible_support_skill_ids, gem_instance_stats, gem_states, group_active_skill_entries,
+    has_global_effect, with_granted_groups,
 };
 pub use tree::{passive_tree_annotations, spec_class};
 
@@ -80,32 +80,6 @@ pub fn calculate_build(
     calculate_request(doc, &game, &CalcRequest::default())
 }
 
-/// Returns `doc` with the socket groups that the calculation uses: one group for each skill that
-/// an item, the default attack of a weapon, or a passive grants, without the groups whose skill
-/// nothing grants any more. Upstream keeps these changes in the build (`CalcSetup.lua:1890-2152`).
-/// `None` when no group changes.
-#[must_use]
-pub fn with_granted_groups(doc: &BuildDocument, game: &Poe2GameData<'_>) -> Option<BuildDocument> {
-    // Upstream keeps the main group number in the saved groups (`CalcSetup.lua:1083-1086`).
-    let count = skill::active_skill_set(doc).map_or(0, |set| set.groups.len());
-    let last = u32::try_from(count.max(1)).unwrap_or(u32::MAX);
-    let clamped = (doc.meta.main_socket_group > last).then(|| {
-        let mut doc = doc.clone();
-        doc.meta.main_socket_group = last;
-        doc
-    });
-    let doc = clamped.as_ref().unwrap_or(doc);
-    let granted = skill::with_item_groups(doc, game.data, |name| {
-        setup::passives_have_flag(doc, *game, name)
-    })
-    .map(|granted| granted.doc);
-    let with_items = granted.as_ref().unwrap_or(doc);
-    let (_, env) = weapon_sets::resolve(with_items, *game, CalcMode::Effective);
-    skill::with_tree_groups(with_items, &env, game.tree, game.data)
-        .or(granted)
-        .or(clamped)
-}
-
 /// Calculates a build, and gives what `request` asks for.
 #[must_use]
 pub fn calculate_request(
@@ -124,13 +98,18 @@ fn calculate_with(
 ) -> CalcResult {
     let known = skill::with_known_gems(doc, game.data);
     let doc = known.as_ref().unwrap_or(doc);
-    // Adoption removes the merged granted groups, so the gem requirements must count the result.
-    let group_count = skill::active_skill_set(doc).map_or(0, |set| set.groups.len());
     let granted = skill::with_item_groups(doc, game.data, |name| {
         setup::passives_have_flag(doc, game, name)
     });
     let doc = granted.as_ref().map_or(doc, |granted| &granted.doc);
     let (resolved, env) = weapon_sets::resolve(doc, game, request.mode);
+    // A build that `with_granted_groups` did not give its groups can have groups of the tree to add
+    // or remove. Upstream calculates the build again with the new groups (`CalcSetup.lua:2155`).
+    if let Some(with_tree) = skill::with_tree_groups(doc, &env, game.tree, game.data)
+        && group_count(&with_tree) != group_count(doc)
+    {
+        return calculate_with(&with_tree, game, breakdown, request);
+    }
     let Performed {
         doc,
         env,
@@ -144,11 +123,6 @@ fn calculate_with(
     let mut queries = ModQueries::new(request);
     offence::calculate(&env, &doc, other_set, &mut out, breakdown, &mut queries);
     items::record_slot_flags(&env, &mut out);
-    if let Some(granted) = &granted {
-        granted.align_reservations(&mut out.group_spirit_reservations);
-        granted.align_full_dps_rows(&mut out.full_dps_skills);
-    }
-    out.group_spirit_reservations.truncate(group_count);
     if request.lists_unpayable_skills {
         offence::list_unpayable_skills(&env, &doc, game, &mut out);
     }
@@ -163,6 +137,10 @@ fn calculate_with(
         mods: queries.finish(),
         config_usage,
     }
+}
+
+fn group_count(doc: &BuildDocument) -> usize {
+    skill::active_skill_set(doc).map_or(0, |set| set.groups.len())
 }
 
 /// A build whose modifiers, buffs, and defences are calculated.

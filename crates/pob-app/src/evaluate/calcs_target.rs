@@ -32,9 +32,9 @@ pub(super) fn targeted_doc<'a>(
     let Some(group_index) = target.group_index else {
         return Ok(Cow::Borrowed(doc));
     };
-    let choices = find_choice_group(doc, &bundle.data, group_index)?;
+    find_choice_group(doc, &bundle.data, group_index)?;
     let mut copy = doc.clone();
-    swap_calcs_choices(&mut copy, group_index, &choices);
+    swap_calcs_choices(&mut copy, group_index);
     copy.meta.main_socket_group = u32::try_from(group_index + 1)
         .map_err(|_| AppError::InvalidInput(format!("skill group {group_index} is too large")))?;
     Ok(Cow::Owned(copy))

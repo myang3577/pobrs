@@ -83,8 +83,10 @@ impl GrantedSkill {
                 .as_ref()
                 .map(|slot| format!("{slot}{}", if in_second_set { " Swap" } else { "" })),
             enabled: true,
+            label: Some(String::new()),
             source: Some(self.source.clone()),
             main_active_skill: 1,
+            main_active_skill_calcs: 1,
             gems: vec![GemSpec {
                 name_spec: self.name.clone(),
                 skill_id: Some(self.skill_id.clone()),
@@ -246,6 +248,7 @@ fn explosion_group(saved: Option<&SkillGroup>, sources: &[String]) -> SkillGroup
             enabled: true,
             source: Some(EXPLODE_SOURCE.to_owned()),
             main_active_skill: 1,
+            main_active_skill_calcs: 1,
             ..SkillGroup::default()
         })
     }

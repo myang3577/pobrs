@@ -3,10 +3,6 @@ poe2/variations/skills/1EHML89Yvo0j/ringhoi_slot2
 poe2/variations/skills/1EHML89Yvo0j/scep_slot
 poe2/variations/skills/1oMAVH1Zttgz/ringhoi_slot2
 poe2/variations/skills/1oMAVH1Zttgz/scep_slot
-poe2/variations/skills/1oMAVH1Zttgz/wand_stale_last
-poe2/variations/skills/B-iYfZBN_50L/12
-poe2/variations/skills/B-iYfZBN_50L/base
-poe2/variations/skills/B-iYfZBN_50L/dory
 poe2/variations/skills/B-iYfZBN_50L/ringhoi_slot2
 poe2/variations/skills/B-iYfZBN_50L/scep_saved_off
 poe2/variations/skills/B-iYfZBN_50L/scep_slot
@@ -50,13 +46,8 @@ poe2/variations/skills/qc817HhnYp_D/dory
 poe2/variations/skills/qc817HhnYp_D/wand_plain_slot
 poe2/variations/skills/qc817HhnYp_D/wand_stale_main
 poe2/variations/skills/vqrRJJWMme4D/scep_saved_off
-poe2/variations/skills/wS-S5R5EYZfC/16
-poe2/variations/skills/wS-S5R5EYZfC/16_base
-poe2/variations/skills/wS-S5R5EYZfC/base 1
-poe2/variations/skills/wS-S5R5EYZfC/dory
 poe2/variations/skills/wS-S5R5EYZfC/m14
 poe2/variations/skills/wS-S5R5EYZfC/m15
-poe2/variations/skills/wS-S5R5EYZfC/m16
 poe2/variations/skills/wS-S5R5EYZfC/m3
 poe2/variations/skills/wS-S5R5EYZfC/m4
 poe2/variations/skills/wS-S5R5EYZfC/m7

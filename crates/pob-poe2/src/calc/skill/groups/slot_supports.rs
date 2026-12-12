@@ -89,7 +89,6 @@ mod tests {
     use pob_core::build_xml::BuildDocument;
     use pob_data_gen::game_data::GameDataBundle;
 
-    use crate::calc::skill::groups::adopting_group;
     use crate::calc::skill::groups::tests::{item_groups, multi_skill_data, parse};
 
     const BUILD: &str = r#"<PathOfBuilding2><Build level="80"/><Skills activeSkillSet="1">
@@ -114,17 +113,24 @@ mod tests {
             let mut doc = doc.clone();
             doc.skill_sets[0].groups[0].gems[0].level = Some(level);
             let granted = item_groups(&doc, &data).ok_or("no change")?;
-            let (index, merged) = granted.map_group_index(1).ok_or("no group")?;
-            assert_eq!(merged, level == 14);
             let groups = &granted.doc.skill_sets[0].groups;
+            let first_id = |index: usize| {
+                let first = groups[index].gems.first();
+                first.and_then(|gem| gem.skill_id.as_deref())
+            };
+            let index = (0..groups.len())
+                .find(|&index| groups[index].slot.as_deref() == Some("Weapon 1 Swap"))
+                .ok_or("no group of the item")?;
+            // The plain sigil group adopts the group of the item.
+            assert_eq!(index == 0, level == 14);
             let gems: Vec<_> = groups[index].gems.iter().map(|gem| gem.level).collect();
             assert_eq!(gems, [Some(14), Some(1)]);
-            let plain = granted.map_group_index(2).ok_or("no plain group")?.0;
+            let plain = (0..groups.len())
+                .find(|&index| first_id(index) == Some("LegacyExtra"))
+                .ok_or("no plain group")?;
             assert_eq!(groups[plain].slot, None);
             assert_eq!(groups[plain + 1].slot.as_deref(), Some("Helmet"));
         }
-        let adopting = adopting_group(&doc, &data, 1).ok_or("no group adopted")?;
-        assert_eq!(adopting.gems, [(0, 0), (2, 1)]);
         Ok(())
     }
 
@@ -180,7 +186,6 @@ mod tests {
                 vec![Some("SigilOfPowerPlayer")]
             ]
         );
-        assert_eq!(granted.map_group_index(0), None);
         assert_eq!(granted.doc.meta.main_socket_group, 1);
         Ok(())
     }
