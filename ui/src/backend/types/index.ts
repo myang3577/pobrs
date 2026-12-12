@@ -513,6 +513,7 @@ export type {
   SharedItem,
   SharedItemCommands,
   ViewStateChange,
+  ViewStateChanged,
 } from "./build-files";
 export type { ClassChangeInput, SetBuildHeaderInput, SetCharacterChoicesInput } from "./character";
 export type { ExtraTreeImage, GameAssetManifest, SpriteRect } from "./assets";

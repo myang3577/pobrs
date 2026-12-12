@@ -40,6 +40,7 @@ import {
   parseOptionalBuildView,
   parseOptionalStatBreakdown,
   parseOptionalTreeGraphView,
+  parseViewStateChanged,
 } from "./validate/build-view";
 import {
   parseBaseItemOptions,
@@ -140,9 +141,8 @@ function createEditCommands(invoke: Invoke): EditCommands {
       edit("set_main_socket_group", { mainSocketGroup }),
     setSkillGroupFullDps: async (groupIndex: number, includeInFullDps: boolean) =>
       edit("set_skill_group_full_dps", { groupIndex, includeInFullDps }),
-    setViewState: async (change) => {
-      await invoke("set_view_state", { change });
-    },
+    setViewState: async (change) =>
+      parseViewStateChanged(await invoke("set_view_state", { change })),
     setWeaponSwap: async (useSecondWeaponSet: boolean) =>
       edit("set_weapon_swap", { useSecondWeaponSet }),
     switchLoadout: async (selection: LoadoutSelection) => edit("switch_loadout", { selection }),

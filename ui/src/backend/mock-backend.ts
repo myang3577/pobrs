@@ -275,7 +275,10 @@ function createMockClient(): IpcClient {
     loadGameData: async (game, dir) => loadInto(state, game, dir),
     setViewState: async (change) => {
       const current = requireBuild(state);
-      state.build = copySetSnapshots(current, withViewChange(current, change));
+      const changed = copySetSnapshots(current, withViewChange(current, change));
+      const build = withFlags(state.history, changed);
+      state.build = build;
+      return { is_dirty: build.is_dirty };
     },
     redoBuild: async () => stepBuild(state, "redo"),
     undoBuild: async () => stepBuild(state, "undo"),

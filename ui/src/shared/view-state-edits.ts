@@ -6,7 +6,10 @@ import { withViewChange } from "../backend/build-files/view-state";
 
 /** Changes of the view state that a save writes. */
 interface ViewStateEdits {
-  /** Changes the view state. It is not an undo step, and the build stays saved. */
+  /**
+   * Changes the view state. It is not an undo step. A change of the tree search or of the Calcs
+   * skill makes the build unsaved while it differs from the saved build.
+   */
   readonly handleSetViewState: (change: ViewStateChange) => Promise<boolean>;
 }
 
@@ -36,8 +39,8 @@ function useViewStateEdits(context: ViewStateContext): ViewStateEdits {
             if (buildGenerationRef.current !== generation) {
               return false;
             }
-            await setViewState(change);
-            patchBuild((build) => withViewChange(build, change));
+            const { is_dirty } = await setViewState(change);
+            patchBuild((build) => ({ ...withViewChange(build, change), is_dirty }));
             return true;
           });
         } catch (error) {

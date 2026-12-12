@@ -7,15 +7,26 @@ use pob_core::build_xml::{BuildDocument, TreeViewState};
 use crate::{AppError, AppState};
 
 impl AppState {
-    /// Changes the active build and its history, so that the change does not make the build
-    /// unsaved and undo does not revert it. Upstream does not record a change of the view either.
+    /// Changes the active build and its undo and redo snapshots, so that undo does not revert the
+    /// change. Upstream does not record a change of the view either. The build is unsaved while
+    /// the change differs from the saved build, as with the search of the tree (`searchFlag`) and
+    /// the skill of the Calcs tab (`modFlag`).
     fn change_view(&mut self, change: impl Fn(&mut BuildDocument)) -> Result<(), AppError> {
         change(self.active_build_mut()?);
-        self.history.change_all(&change);
+        self.history.change_steps(&change);
         Ok(())
     }
 
-    /// Sets the view of the passive tree (`<TreeView>`). It keeps the unmodelled XML data.
+    /// Like [`Self::change_view`], for a change that does not make the build unsaved, such as the
+    /// zoom of the tree.
+    fn change_saved_view(&mut self, change: impl Fn(&mut BuildDocument)) -> Result<(), AppError> {
+        self.change_view(&change)?;
+        self.history.change_clean(&change);
+        Ok(())
+    }
+
+    /// Sets the view of the passive tree (`<TreeView>`). It keeps the unmodelled XML data. Only a
+    /// change of the search makes the build unsaved.
     ///
     /// # Errors
     ///
@@ -34,7 +45,15 @@ impl AppState {
                 unmodelled: doc.tree_view.unmodelled.clone(),
                 ..view.clone()
             };
-        })
+        })?;
+        self.history.change_clean(&|doc: &mut BuildDocument| {
+            doc.tree_view = TreeViewState {
+                search: std::mem::take(&mut doc.tree_view.search),
+                unmodelled: doc.tree_view.unmodelled.clone(),
+                ..view.clone()
+            };
+        });
+        Ok(())
     }
 
     /// Sets whether item tooltips show the stat differences (`<Items showStatDifferences>`).
@@ -43,7 +62,7 @@ impl AppState {
     ///
     /// Returns an error if no build is imported.
     pub fn set_item_stat_differences(&mut self, show: bool) -> Result<(), AppError> {
-        self.change_view(|doc| doc.show_item_stat_differences = show)
+        self.change_saved_view(|doc| doc.show_item_stat_differences = show)
     }
 
     /// Sets whether a sub-section of the Calcs tab is collapsed. `subsection` is the ID of
@@ -58,11 +77,12 @@ impl AppState {
         subsection: &str,
         collapsed: bool,
     ) -> Result<(), AppError> {
-        self.change_view(|doc| doc.calcs.set_collapsed(id, subsection, collapsed))
+        self.change_saved_view(|doc| doc.calcs.set_collapsed(id, subsection, collapsed))
     }
 
     /// Sets the skill group and the options of the Calcs tab. Upstream records it in the undo
     /// history of the Calcs tab; `pobrs` has one history for the build, so it is a view change.
+    /// It makes the build unsaved (`modFlag`).
     ///
     /// # Errors
     ///

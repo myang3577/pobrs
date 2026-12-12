@@ -68,10 +68,17 @@ impl History {
         self.clean.as_ref() == Some(doc)
     }
 
-    /// Changes every snapshot, so that the change is not an edit.
-    fn change_all(&mut self, change: &impl Fn(&mut BuildDocument)) {
-        let snapshots = self.undo.iter_mut().chain(&mut self.redo);
-        for doc in snapshots.chain(self.clean.as_mut()) {
+    /// Changes the undo and redo snapshots, so that undo and redo do not revert the change.
+    fn change_steps(&mut self, change: &impl Fn(&mut BuildDocument)) {
+        for doc in self.undo.iter_mut().chain(&mut self.redo) {
+            change(doc);
+        }
+    }
+
+    /// Changes the snapshot of the saved build, so that the change does not make the build
+    /// unsaved.
+    fn change_clean(&mut self, change: &impl Fn(&mut BuildDocument)) {
+        if let Some(doc) = &mut self.clean {
             change(doc);
         }
     }

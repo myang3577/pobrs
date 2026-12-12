@@ -12,7 +12,7 @@ const HISTORY_LIMIT = 50;
 
 /**
  * Stable JSON key of a build excluding session flags such as `can_undo` and `is_dirty`, and the
- * view state, which is not part of the history.
+ * view state that does not make the build unsaved. The tree search and the Calcs skill do.
  */
 function buildContentKey(build: BuildView): string {
   const {
@@ -22,10 +22,11 @@ function buildContentKey(build: BuildView): string {
     is_dirty: _dirty,
     loadouts: _loadouts,
     path_attribute: _attribute,
-    view_state: _view,
+    view_state: view,
     ...content
   } = build;
-  return JSON.stringify({ content, sets: getSetSnapshots(build) });
+  const unsaved = { calcs: view.calcs, search: view.tree_view.search };
+  return JSON.stringify({ content, sets: getSetSnapshots(build), unsaved });
 }
 
 /** Undo and redo stacks, dirty checkpoint, active saved name, and the saved builds. */

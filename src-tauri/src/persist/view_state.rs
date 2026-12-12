@@ -94,9 +94,20 @@ pub(crate) enum ViewStateChange {
     },
 }
 
+/// The state of the active build after a change of its view state.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) struct ViewStateChanged {
+    /// Whether the build differs from its saved file. A change of the search of the tree or of
+    /// the skill of the Calcs tab makes it unsaved.
+    pub is_dirty: bool,
+}
+
 impl DesktopState {
-    /// Changes the view state of the active build. It does not make the build unsaved.
-    pub(crate) fn set_view_state(&self, change: ViewStateChange) -> Result<(), String> {
+    /// Changes the view state of the active build. It is not an undo step.
+    pub(crate) fn set_view_state(
+        &self,
+        change: ViewStateChange,
+    ) -> Result<ViewStateChanged, String> {
         let mut state = self.lock()?;
         let tree_view = state.active_build().map(|doc| doc.tree_view.clone());
         let tree_view = |update: &dyn Fn(&mut TreeViewState)| {
@@ -131,7 +142,10 @@ impl DesktopState {
                 collapsed,
             } => state.set_calcs_section_collapsed(&id, &subsection, collapsed),
         }
-        .map_err(|err| err.to_string())
+        .map_err(|err| err.to_string())?;
+        Ok(ViewStateChanged {
+            is_dirty: state.is_dirty(),
+        })
     }
 }
 
@@ -139,6 +153,6 @@ impl DesktopState {
 pub(crate) async fn set_view_state(
     change: ViewStateChange,
     state: State<'_, DesktopState>,
-) -> Result<(), String> {
+) -> Result<ViewStateChanged, String> {
     run_blocking(state, move |desktop| desktop.set_view_state(change)).await
 }

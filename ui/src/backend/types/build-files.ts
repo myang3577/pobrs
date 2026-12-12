@@ -220,7 +220,10 @@ interface SavedCalcsSkill {
   readonly show_minion: boolean;
 }
 
-/** The view state of a build that a save writes. A change does not make the build unsaved. */
+/**
+ * The view state of a build that a save writes. A change is not an undo step. Only a change of the
+ * tree search or of the Calcs skill makes the build unsaved, while it differs from the saved build.
+ */
 interface SavedViewState {
   readonly tree_view: SavedTreeView;
   /** Whether item previews show the stat differences. Ctrl+D toggles it on the Items tab. */
@@ -249,15 +252,22 @@ type ViewStateChange =
       readonly collapsed: boolean;
     };
 
+/** The state of the active build after a change of its view state. */
+interface ViewStateChanged {
+  /** Whether the build differs from its saved file. */
+  readonly is_dirty: boolean;
+}
+
 interface ViewStateCommands {
-  /** Changes the view state of the active build. The build stays saved, and undo skips it. */
-  setViewState: (change: ViewStateChange) => Promise<void>;
+  /** Changes the view state of the active build. Undo skips it. */
+  setViewState: (change: ViewStateChange) => Promise<ViewStateChanged>;
 }
 
 export type {
   SavedTreeView,
   SavedViewState,
   ViewStateChange,
+  ViewStateChanged,
   ViewStateCommands,
   BuildFileCommands,
   BuildPlannerCommands,

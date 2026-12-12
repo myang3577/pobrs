@@ -95,29 +95,67 @@ fn a_build_without_view_state_has_the_defaults_of_upstream() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn view_changes_do_not_make_the_build_unsaved() -> TestResult {
+fn saved_view_state() -> Result<AppState, Box<dyn std::error::Error>> {
     let mut state = AppState::new();
     state.load_bundle(bundle(Game::Poe1)?);
     state.import_build(VIEW_XML)?;
     state.mark_saved("View");
+    Ok(state)
+}
+
+/// Upstream does not mark the build unsaved when the zoom, the position, the Ctrl+D toggles, or
+/// the collapsed sections change.
+#[test]
+fn view_changes_do_not_make_the_build_unsaved() -> TestResult {
+    let mut state = saved_view_state()?;
     state.set_tree_view(&TreeViewState {
         zoom_level: 2.0,
-        search: "mana".to_owned(),
+        search: "life".to_owned(),
         ..TreeViewState::default()
     })?;
     state.set_item_stat_differences(true)?;
     state.set_calcs_section_collapsed("HitDamage", "SkillHitDamage", false)?;
-    state.set_calcs_skill(1, CalcMode::Buffed, false)?;
     assert!(!state.is_dirty());
     assert!(!state.can_undo());
     let doc = BuildDocument::parse(&state.export_build_xml()?)?;
-    assert_eq!(doc.tree_view.search, "mana");
+    assert_eq!(doc.tree_view.zoom_level, 2.0);
     assert!(doc.show_item_stat_differences);
     assert_eq!(
         doc.calcs.collapsed("HitDamage", "SkillHitDamage"),
         Some(false)
     );
+    Ok(())
+}
+
+/// The build is unsaved while the search of the tree (`TreeTab.searchFlag`) or the skill of the
+/// Calcs tab (`CalcsTab.modFlag`) differs from the saved build. Undo does not revert them.
+#[test]
+fn the_search_and_the_calcs_skill_make_the_build_unsaved() -> TestResult {
+    let mut state = saved_view_state()?;
+    let search = |search: &str| TreeViewState {
+        zoom_level: 2.0,
+        search: search.to_owned(),
+        ..TreeViewState::default()
+    };
+    state.set_tree_view(&search("mana"))?;
+    assert!(state.is_dirty());
+    assert!(!state.can_undo());
+    state.set_tree_view(&search("life"))?;
+    assert!(!state.is_dirty());
+
+    state.set_calcs_skill(1, CalcMode::Buffed, false)?;
+    assert!(state.is_dirty());
+    assert!(!state.can_undo());
+    state.set_calcs_skill(2, CalcMode::Combat, true)?;
+    assert!(!state.is_dirty());
+
+    state.set_tree_view(&search("mana"))?;
+    state.set_calcs_skill(1, CalcMode::Buffed, false)?;
+    state.update_notes("edit".to_owned())?;
+    state.undo()?;
+    assert!(state.is_dirty());
+    let doc = BuildDocument::parse(&state.export_build_xml()?)?;
+    assert_eq!(doc.tree_view.search, "mana");
     assert_eq!(
         (
             doc.calcs.skill_number,
@@ -126,6 +164,8 @@ fn view_changes_do_not_make_the_build_unsaved() -> TestResult {
         ),
         (1, CalcMode::Buffed, Some(false))
     );
+    state.mark_saved("View");
+    assert!(!state.is_dirty());
     Ok(())
 }
 

@@ -1,4 +1,4 @@
-import type { CalcMode, SavedViewState } from "../../types";
+import type { CalcMode, SavedViewState, ViewStateChanged } from "../../types";
 import {
   expectBoolean,
   expectCount,
@@ -39,4 +39,11 @@ function parseSavedViewState(value: unknown, command: string): SavedViewState {
   };
 }
 
-export { parseSavedViewState };
+/** Validates the result of `set_view_state`. */
+function parseViewStateChanged(value: unknown): ViewStateChanged {
+  const command = "set_view_state";
+  const obj = expectRecord(value, command, "result");
+  return { is_dirty: expectBoolean(obj, "is_dirty", command) };
+}
+
+export { parseSavedViewState, parseViewStateChanged };
