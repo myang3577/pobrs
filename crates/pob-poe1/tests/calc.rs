@@ -62,6 +62,7 @@ mod calc {
         mod minions;
         mod mirage;
         mod pipeline;
+        mod projectiles;
         mod recent_conditions;
         mod skill_stats;
         mod totems;
