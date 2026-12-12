@@ -273,6 +273,12 @@ fn record_group_gems(
             || source.starts_with("Tree:")
             || source == weapon_sets::DEFAULT_ATTACK_SOURCE
     }));
+    // Each socketed gem with an active skill counts its motes once, also a support gem that
+    // grants a skill (`CalcSetup.lua:2319-2338`).
+    let active: BTreeSet<usize> = skill::group_active_skill_entries(data, group)
+        .into_iter()
+        .map(|(index, _)| index)
+        .collect();
     for (index, gem) in group.gems.iter().enumerate().filter(|(_, g)| g.enabled) {
         let Some(def) = skill::gem_def(data, gem) else {
             continue;
@@ -283,6 +289,8 @@ fn record_group_gems(
             }
         } else if !def.is_support && index >= granted_gem {
             collect_gem_req(env, gem, def, skill::gem_skill(data, gem));
+        }
+        if active.contains(&index) && index >= granted_gem {
             count_motes(def, motes);
         }
     }
