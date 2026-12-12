@@ -3,6 +3,7 @@
 use pob_core::build_xml::GemSpec;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 
+use crate::calc::breakdown::calcs::offence::skill_kinds;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
@@ -194,16 +195,21 @@ struct TotemLife<'a> {
 }
 
 impl TotemLife<'_> {
-    /// Base life of the totem monster, scaled by the life multiplier of its totem type
-    /// (`data.totemLifeMult`), rounded down.
+    /// Life of an allied monster of the totem level (`data.monsterAllyLifeTable`).
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
         reason = "The monster level is a small positive whole number."
     )]
-    fn base(&self) -> Option<f64> {
+    fn monster_life(&self) -> Option<f64> {
         let level = self.level?.round() as u32;
-        Some((self.ally_life.at_level(level) * self.life_mult).floor())
+        Some(self.ally_life.at_level(level))
+    }
+
+    /// Base life of the totem monster, scaled by the life multiplier of its totem type
+    /// (`data.totemLifeMult`), rounded down.
+    fn base(&self) -> Option<f64> {
+        Some((self.monster_life()? * self.life_mult).floor())
     }
 }
 
@@ -222,9 +228,9 @@ pub(in crate::calc) fn record(
         ally_life: &constants.monster_tables.ally_life,
     };
     let base_time = db.sum(ModType::Base, &["TotemPlacementTime"], cfg);
+    let action_speed = out.number("ActionSpeedMod").unwrap_or(1.0);
     let speed = if base_time > 0.0 {
-        stat_factor(db, cfg, "TotemPlacementSpeed") / base_time
-            * out.number("ActionSpeedMod").unwrap_or(1.0)
+        stat_factor(db, cfg, "TotemPlacementSpeed") / base_time * action_speed
     } else {
         0.0
     };
@@ -233,11 +239,13 @@ pub(in crate::calc) fn record(
         out.set("TotemPlacementTime", 1.0 / speed);
     }
     out.set("ActiveTotemLimit", active_limit(db, cfg));
-    out.set("TotemsSummoned", summoned(env, db, cfg));
+    let totems = summoned(env, db, cfg);
+    out.set("TotemsSummoned", totems);
     let life_mod = stat_factor(db, cfg, "TotemLife");
     out.set("TotemLifeMod", life_mod);
-    if let Some(base) = life.base() {
-        out.set("TotemLife", (base * life_mod).round());
+    let total_life = life.base().map(|base| (base * life_mod).round());
+    if let Some(total) = total_life {
+        out.set("TotemLife", total);
     }
     for (key, stat) in [
         ("TotemEnergyShield", "TotemEnergyShield"),
@@ -245,6 +253,36 @@ pub(in crate::calc) fn record(
         ("TotemArmour", "TotemArmour"),
     ] {
         out.set(key, db.sum(ModType::Base, &[stat], cfg));
+    }
+    if let Some(b) = out.breakdown() {
+        let placement = skill_kinds::TotemPlacement {
+            base: if base_time > 0.0 {
+                1.0 / base_time
+            } else {
+                0.0
+            },
+            modifiers: (
+                db.sum(ModType::Inc, &["TotemPlacementSpeed"], cfg),
+                db.more(&["TotemPlacementSpeed"], cfg),
+            ),
+            action_speed,
+            speed,
+        };
+        skill_kinds::totem_placement(b, &placement);
+        let configured = env.config.number("TotemsSummoned").is_some();
+        skill_kinds::active_totem_limit(b, totems, configured);
+        for (name, stat) in [
+            ("TotemLifeMod", "TotemLife"),
+            ("TotemEnergyShield", "TotemEnergyShield"),
+            ("TotemBlockChance", "TotemBlockChance"),
+            ("TotemArmour", "TotemArmour"),
+        ] {
+            skill_kinds::modifiers(b, (db, cfg), name, &[stat]);
+        }
+        if let (Some(level), Some(total)) = (life.level, total_life) {
+            let monster = life.monster_life().unwrap_or(0.0);
+            skill_kinds::totem_life(b, (level, monster), (life.life_mult, life_mod), total);
+        }
     }
     let action_speed = 1.0
         + env

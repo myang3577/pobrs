@@ -1,9 +1,12 @@
 //! Reduction of the pools of a character by one hit (`calcs.reducePoolsByDamage`).
 
-use super::TYPE_COUNT;
 use super::buffers::Buffers;
 use super::life_loss::{LifeLoss, LifeLossRule};
 use super::pools::PoolInfo;
+use super::pools::mom_and_bypass;
+use super::{Mitigation, TYPE_COUNT, TYPE_NAMES, number};
+use crate::calc::breakdown::calcs::defence::drain::{self, Drain, TypeDrain};
+use crate::calc::output::CalcOutput;
 
 /// Pools of the character while hits reduce them.
 pub(super) struct HitState {
@@ -25,6 +28,18 @@ impl HitState {
             ward: pools.ward,
             buffers: pools.buffers,
             life_loss: LifeLoss::default(),
+        }
+    }
+
+    /// A copy of the pools.
+    fn snapshot(&self) -> Self {
+        Self {
+            es: self.es,
+            mana: self.mana,
+            life: self.life,
+            ward: self.ward,
+            buffers: self.buffers,
+            life_loss: self.life_loss,
         }
     }
 
@@ -158,13 +173,82 @@ pub(super) fn reduce_pools_one_hit(
     mom: &[f64; TYPE_COUNT],
     bypass: &[f64; TYPE_COUNT],
 ) -> HitOutcome {
+    reduce(state, pools, (taken, mom, bypass), None)
+}
+
+/// The pools that one hit with the damage `taken` of each type drains, for the breakdowns.
+pub(super) fn drain(
+    pools: &PoolInfo,
+    taken: &[f64; TYPE_COUNT],
+    mom: &[f64; TYPE_COUNT],
+    bypass: &[f64; TYPE_COUNT],
+) -> Drain {
+    let mut state = HitState::new(pools);
+    let before = state.buffers.levels();
+    let mut types = [TypeDrain::default(); TYPE_COUNT];
+    let outcome = reduce(&mut state, pools, (taken, mom, bypass), Some(&mut types));
+    let after = state.buffers.levels();
+    let level = |index: usize| (before[index], after[index]);
+    Drain {
+        types,
+        allies: std::array::from_fn(level),
+        aegis: std::array::from_fn(|idx| after[3 + idx]),
+        elemental_aegis: level(8),
+        shared_aegis: level(9),
+        guard: std::array::from_fn(|idx| after[10 + idx]),
+        shared_guard: level(15),
+        energy_shield: (pools.shield, state.es),
+        mana: (pools.mana, state.mana),
+        life: (pools.life, state.life),
+        ward: (pools.ward, state.ward),
+        life_loss: state.life_loss.lost_over_time + state.life_loss.below_half_lost_over_time,
+        overkill: outcome.overkill,
+    }
+}
+
+/// Records what the buffers took from the damage of the type `idx`.
+fn buffer_drain(lost: &mut TypeDrain, idx: usize, before: &[f64; 16], after: &[f64; 16]) {
+    let taken = |index: usize| before[index] - after[index];
+    lost.allies = std::array::from_fn(taken);
+    lost.aegis = taken(3 + idx);
+    lost.elemental_aegis = taken(8);
+    lost.shared_aegis = taken(9);
+    lost.guard = taken(10 + idx);
+    lost.shared_guard = taken(15);
+}
+
+/// Records what the pools of the player took from the damage of one type.
+fn pool_drain(lost: &mut TypeDrain, before: &HitState, after: &HitState, rule: EsRule) {
+    lost.energy_shield = before.es - after.es;
+    if rule.eternal_life && rule.bypass < 1.0 {
+        lost.eternal_life = lost.energy_shield / ((1.0 - rule.bypass) * rule.mult) * rule.bypass;
+    }
+    lost.mana = before.mana - after.mana;
+    lost.life = before.life - after.life;
+    lost.ward = before.ward - after.ward;
+    let moved_later = |state: &HitState| {
+        state.life_loss.lost_over_time + state.life_loss.below_half_lost_over_time
+    };
+    lost.life_loss = moved_later(after) - moved_later(before);
+}
+
+fn reduce(
+    state: &mut HitState,
+    pools: &PoolInfo,
+    (taken, mom, bypass): (&[f64; TYPE_COUNT], &[f64; TYPE_COUNT], &[f64; TYPE_COUNT]),
+    mut losses: Option<&mut [TypeDrain; TYPE_COUNT]>,
+) -> HitOutcome {
     let mut overkill = 0.0;
     let mut left = PoolRemainders::default();
     let mut recoupable = *taken;
     let mut left_by_buffers = [0.0; TYPE_COUNT];
     for idx in (0..TYPE_COUNT).filter(|idx| taken[*idx] > 0.0) {
+        let before = losses.as_ref().map(|_| state.buffers.levels());
         recoupable[idx] = state.buffers.take_by_allies(taken[idx]);
         left_by_buffers[idx] = state.buffers.take_by_skills(idx, recoupable[idx]);
+        if let (Some(losses), Some(before)) = (losses.as_deref_mut(), before) {
+            buffer_drain(&mut losses[idx], idx, &before, &state.buffers.levels());
+        }
     }
     for idx in (0..TYPE_COUNT).rev() {
         let rem = left_by_buffers[idx];
@@ -172,18 +256,19 @@ pub(super) fn reduce_pools_one_hit(
             continue;
         }
         let es_mult = if idx == 4 { pools.chaos_double } else { 1.0 };
-        overkill += absorb_one_type(
-            state,
-            rem,
-            EsRule {
-                mult: es_mult,
-                bypass: bypass[idx],
-                eternal_life: pools.eternal_life,
-                life_loss: pools.life_loss,
-            },
-            mom[idx],
-            &mut left,
-        );
+        let rule = EsRule {
+            mult: es_mult,
+            bypass: bypass[idx],
+            eternal_life: pools.eternal_life,
+            life_loss: pools.life_loss,
+        };
+        let before = losses.as_ref().map(|_| state.snapshot());
+        let type_overkill = absorb_one_type(state, rem, rule, mom[idx], &mut left);
+        overkill += type_overkill;
+        if let (Some(losses), Some(before)) = (losses.as_deref_mut(), before) {
+            pool_drain(&mut losses[idx], &before, state, rule);
+            losses[idx].overkill = type_overkill;
+        }
     }
     let life_pool = pools
         .life_loss
@@ -194,5 +279,66 @@ pub(super) fn reduce_pools_one_hit(
         overkill,
         hit_pool_remaining,
         recoupable,
+    }
+}
+
+/// Records `breakdown.totalTakenHit` and the breakdown of the damage taken of each type.
+pub(super) fn taken_hit_breakdown(out: &mut CalcOutput, pools: &PoolInfo) {
+    if out.breakdown().is_none() {
+        return;
+    }
+    let (mom, bypass) = mom_and_bypass(out);
+    let taken = TYPE_NAMES.map(|name| number(out, &format!("{name}TakenHit")).max(0.0));
+    let hits = std::array::from_fn(|idx| {
+        let name = TYPE_NAMES[idx];
+        drain::TypeHit {
+            damage_type: name,
+            incoming: number(out, &format!("{name}TakenDamage")),
+            mult: number(out, &format!("{name}TakenHitMult")),
+            taken: number(out, &format!("{name}TakenHit")),
+            chaos_double: name == "Chaos" && pools.chaos_double > 1.0,
+        }
+    });
+    let drained = drain(pools, &taken, &mom, &bypass);
+    if let Some(b) = out.breakdown() {
+        drain::taken_hit(b, &hits, &drained, &TYPE_NAMES);
+    }
+}
+
+/// Records `breakdown[damageType.."MaximumHitTaken"]` of the maximum hit `value` of the type
+/// `src`. `shares` holds the part of the hit taken as each type.
+pub(super) fn max_hit_breakdown(
+    out: &mut CalcOutput,
+    pools: &PoolInfo,
+    (mits, shares): (&[Mitigation; TYPE_COUNT], &[f64; TYPE_COUNT]),
+    src: usize,
+    (value, enemy_mult, approximate): (f64, f64, bool),
+) {
+    if out.breakdown().is_none() {
+        return;
+    }
+    let (mom, bypass) = mom_and_bypass(out);
+    let raw = value * enemy_mult;
+    let mut taken = [0.0; TYPE_COUNT];
+    let mut parts = Vec::new();
+    // Upstream lists the types in the order of a Lua hash table.
+    for dst in [1, 2, 3, 0, 4] {
+        if shares[dst] > 0.0 || mits[dst].flat != 0.0 {
+            let name = TYPE_NAMES[dst];
+            taken[dst] = mits[dst].damage_taken(raw * shares[dst]);
+            let pool = number(out, &format!("{name}TotalHitPool"));
+            parts.push((name, shares[dst] * 100.0, pool, taken[dst]));
+        }
+    }
+    let drained = drain(pools, &taken, &mom, &bypass);
+    let hit = drain::MaxHit {
+        damage_type: TYPE_NAMES[src],
+        value,
+        enemy_mult,
+        approximate,
+        parts,
+    };
+    if let Some(b) = out.breakdown() {
+        drain::max_hit(b, &hit, &drained, &TYPE_NAMES);
     }
 }

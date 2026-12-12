@@ -4,7 +4,7 @@ use pob_poe2::calc::CalcOutput;
 use serde_json::{Value, json};
 
 use crate::common::builders::num;
-use crate::common::{eval_simple, gem_slot, skill_def};
+use crate::common::{eval_simple, fire_dot_spell, gem_slot, skill_def};
 
 const ENEMY: &str =
     r#"<Input name="enemyIsBoss" string="None"/><Input name="enemyArmour" number="0"/>"#;
@@ -23,13 +23,7 @@ fn input(name: &str, value: f64) -> String {
 
 #[test]
 fn withered_increases_damage_over_time_of_all_types_but_not_hits() -> Result<(), String> {
-    let dot = skill_def(
-        "Test",
-        Some(1.0),
-        &["Spell", "Fire", "DamageOverTime"],
-        &["spell"],
-        &json!([{ "key": "fire_dot", "value": 100.0 }]),
-    );
+    let dot = fire_dot_spell("Test", 100.0);
     let mut withering = dot.clone();
     withering["stat_sets"][0]["base_mods"] = json!([{
         "name": "Condition:CanWither", "mod_type": "FLAG", "value": true, "flags": 0,

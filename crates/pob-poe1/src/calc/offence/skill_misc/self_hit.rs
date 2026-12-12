@@ -3,6 +3,11 @@
 use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
 
 use super::super::skill::MainSkill;
+use pob_core::breakdown::lua_format::ne;
+
+use crate::calc::breakdown::calcs::defence::self_hit::{
+    SelfHitSource, SelfHitText, TakenPart, self_hit_damage,
+};
 use crate::calc::modlib::round;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::weapon::{DAMAGE_TYPES, is_elemental};
@@ -15,19 +20,48 @@ struct SelfHit {
     value: f64,
     /// Number of hits.
     hits: f64,
+    /// What the breakdown says about the modifier.
+    source: SelfHitSource,
 }
 
 impl SelfHit {
+    /// Damage type, with a capital letter.
+    fn kind(&self) -> String {
+        let first = self.kind.get(..1).unwrap_or_default().to_uppercase();
+        format!("{first}{}", self.kind.get(1..).unwrap_or_default())
+    }
+
     /// Damage that the player takes. Each hit has its own mitigation.
     fn taken(&self, db: &dyn ModStore, out: &Poe1CalcOutput) -> f64 {
-        let first = self.kind.get(..1).unwrap_or_default().to_uppercase();
-        let kind = format!("{first}{}", self.kind.get(1..).unwrap_or_default());
-        taken_from_hit(db, out, &kind, self.value) * self.hits
+        let kind = self.kind();
+        taken_from_hit(db, out, &kind, self.value)
+            .into_iter()
+            .map(|part| part.damage * part.mult)
+            .sum::<f64>()
+            * self.hits
+    }
+
+    /// The breakdown of one hit.
+    fn breakdown<'a>(&self, parts: &'a [TakenPart<'a>], taken: f64) -> SelfHitText<'a> {
+        let source = match self.source {
+            SelfHitSource::HeartboundLoop(_) => SelfHitSource::HeartboundLoop(self.hits),
+            ref other => other.clone(),
+        };
+        SelfHitText {
+            source,
+            base: self.value,
+            parts,
+            taken,
+        }
     }
 }
 
 /// The modifiers `name` of the skill. The damage of two items with the modifier adds up.
-fn self_hit(db: &dyn ModStore, name: &str, key: &str) -> Option<SelfHit> {
+fn self_hit(
+    db: &dyn ModStore,
+    (name, source): (&str, SelfHitSource),
+    key: &str,
+) -> Option<SelfHit> {
     db.list(&[name], &EvalConfig::default())
         .into_iter()
         .filter_map(|value| {
@@ -41,6 +75,7 @@ fn self_hit(db: &dyn ModStore, name: &str, key: &str) -> Option<SelfHit> {
                 kind: kind.clone(),
                 value: entry.get(key)?.as_number()?,
                 hits: 1.0,
+                source: source.clone(),
             })
         })
         .reduce(|total, hit| SelfHit {
@@ -55,22 +90,41 @@ pub(in crate::calc::offence) fn calculate(
     db: &dyn ModStore,
     out: &mut Poe1CalcOutput,
 ) {
-    let hits = [
+    let enmity = ("EnmitysEmbraceSelfDamage", SelfHitSource::EnmitysEmbrace);
+    let hits: Vec<SelfHit> = [
         trauma(db),
         heartbound_loop(skill, db, out),
         storm_secret(skill, db),
         eye_of_innocence(db, out),
         echoes_of_creation(db, out),
         scolds_bridle(db, out),
-        self_hit(db, "EnmitysEmbraceSelfDamage", "baseDamage"),
-    ];
+        self_hit(db, enmity, "baseDamage"),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
     let taken = hits
-        .into_iter()
-        .flatten()
+        .iter()
         .map(|hit| hit.taken(db, out))
         .reduce(|total, taken| total + taken);
     if let Some(taken) = taken {
         out.set("SelfHitDamage", taken);
+    }
+    if out.breakdowns.is_some() {
+        let parts: Vec<(Vec<TakenPart<'_>>, &SelfHit)> = hits
+            .iter()
+            .map(|hit| (taken_from_hit(db, out, &hit.kind(), hit.value), hit))
+            .collect();
+        let texts: Vec<SelfHitText<'_>> = parts
+            .iter()
+            .map(|(parts, hit)| {
+                let taken = parts.iter().map(|part| part.damage * part.mult).sum();
+                hit.breakdown(parts, taken)
+            })
+            .collect();
+        if let Some(b) = out.breakdown() {
+            self_hit_damage(b, &texts);
+        }
     }
 }
 
@@ -80,10 +134,16 @@ fn trauma(db: &dyn ModStore) -> Option<SelfHit> {
         return None;
     }
     let sum = |name: &str| db.sum(ModType::Base, &[name], &global);
+    let (per_stack, stacks) = (
+        sum("TraumaSelfDamageTakenLife"),
+        sum("Multiplier:TraumaStacks").max(1.0),
+    );
+    let sustainable = !ne(sum("Multiplier:SustainableTraumaStacks"), stacks);
     Some(SelfHit {
         kind: "Physical".to_owned(),
-        value: sum("TraumaSelfDamageTakenLife") * sum("Multiplier:TraumaStacks").max(1.0),
+        value: per_stack * stacks,
         hits: 1.0,
+        source: SelfHitSource::Trauma(per_stack, stacks, sustainable),
     })
 }
 
@@ -92,43 +152,61 @@ fn heartbound_loop(
     db: &dyn ModStore,
     out: &Poe1CalcOutput,
 ) -> Option<SelfHit> {
-    let mut hit = self_hit(db, "HeartboundLoopSelfDamage", "baseDamage")?;
+    let source = SelfHitSource::HeartboundLoop(1.0);
+    let mut hit = self_hit(db, ("HeartboundLoopSelfDamage", source), "baseDamage")?;
     hit.hits = out.stat("SummonedMinionsPerCast");
     (skill.skill.name == "Summon Skeletons").then_some(hit)
 }
 
 fn storm_secret(skill: &MainSkill<'_>, db: &dyn ModStore) -> Option<SelfHit> {
-    let hit = self_hit(db, "StormSecretSelfDamage", "baseDamage")?;
+    let source = ("StormSecretSelfDamage", SelfHitSource::StormSecret);
+    let hit = self_hit(db, source, "baseDamage")?;
     (skill.skill.name == "Herald of Thunder").then_some(hit)
 }
 
 fn eye_of_innocence(db: &dyn ModStore, out: &Poe1CalcOutput) -> Option<SelfHit> {
-    let hit = self_hit(db, "EyeOfInnocenceSelfDamage", "baseDamage")?;
+    let source = ("EyeOfInnocenceSelfDamage", SelfHitSource::EyeOfInnocence);
+    let hit = self_hit(db, source, "baseDamage")?;
     (out.stat("IgniteDPS") > 0.0).then_some(hit)
 }
 
 fn echoes_of_creation(db: &dyn ModStore, out: &Poe1CalcOutput) -> Option<SelfHit> {
-    let mut hit = self_hit(db, "EchoesOfCreationSelfDamage", "dmgMult")?;
+    let source = (
+        "EchoesOfCreationSelfDamage",
+        SelfHitSource::EchoesOfCreation(0.0, 0.0, 0.0),
+    );
+    let mut hit = self_hit(db, source, "dmgMult")?;
     let global = EvalConfig::default();
     let warcries = if db.flag(&["Condition:WarcryMaxHit"], &global) {
         db.sum(ModType::Base, &["Multiplier:ExertingWarcryCount"], &global)
     } else {
         out.stat("GlobalWarcryUptimeRatio") / 100.0
     };
+    hit.source = SelfHitSource::EchoesOfCreation(out.stat("Life"), hit.value, warcries);
     hit.value *= out.stat("Life") / 100.0 * warcries;
     Some(hit)
 }
 
 fn scolds_bridle(db: &dyn ModStore, out: &Poe1CalcOutput) -> Option<SelfHit> {
-    let mut hit = self_hit(db, "ScoldsBridleSelfDamage", "dmgMult")?;
+    let source = (
+        "ScoldsBridleSelfDamage",
+        SelfHitSource::ScoldsBridle(0.0, 0.0),
+    );
+    let mut hit = self_hit(db, source, "dmgMult")?;
     let cost = out.stat("ManaCost");
+    hit.source = SelfHitSource::ScoldsBridle(cost, hit.value);
     hit.value *= cost / 100.0;
     (cost > 0.0).then_some(hit)
 }
 
-/// Damage taken from a hit of one type, some of which is taken as other types
+/// The parts of a hit of one type, some of which the player takes as other types
 /// (`calcs.applyDmgTakenConversion`).
-fn taken_from_hit(db: &dyn ModStore, out: &Poe1CalcOutput, source: &str, damage: f64) -> f64 {
+fn taken_from_hit(
+    db: &dyn ModStore,
+    out: &Poe1CalcOutput,
+    source: &str,
+    damage: f64,
+) -> Vec<TakenPart<'static>> {
     let global = EvalConfig::default();
     let shifted = DAMAGE_TYPES.map(|kind| {
         let mut names = vec![
@@ -152,9 +230,14 @@ fn taken_from_hit(db: &dyn ModStore, out: &Poe1CalcOutput, source: &str, damage:
             } else {
                 share
             };
-            damage * share * taken_multiplier(db, out, kind, damage * share)
+            TakenPart {
+                kind,
+                share,
+                damage: damage * share,
+                mult: taken_multiplier(db, out, kind, damage * share),
+            }
         })
-        .sum()
+        .collect()
 }
 
 /// Part of a hit of one type that the player takes.
@@ -213,7 +296,7 @@ fn taken_multiplier(db: &dyn ModStore, out: &Poe1CalcOutput, kind: &str, damage:
 mod tests {
     use pob_core::mod_db::{Mod, ModDB, ModStore, ModType};
 
-    use super::{Poe1CalcOutput, SelfHit, trauma};
+    use super::{Poe1CalcOutput, SelfHit, SelfHitSource, trauma};
 
     /// Damage that a player with one Trauma stack and these modifiers takes.
     fn self_hit(mods: &[(&str, f64)], flags: &[&str], stats: &[(&str, f64)]) -> f64 {
@@ -244,6 +327,7 @@ mod tests {
             kind: "physical".to_owned(),
             value: 200.0,
             hits: 3.0,
+            source: SelfHitSource::EnmitysEmbrace,
         };
         assert!((hit.taken(&db, &out) - 300.0).abs() < 1e-9);
     }

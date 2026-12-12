@@ -5,7 +5,7 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use crate::calc::setup::Env;
 
 /// Double and triple damage of a hand pass. Chances are in percent, and effects are fractions.
-pub(in crate::calc::offence) struct DamageEffects {
+pub(in crate::calc) struct DamageEffects {
     pub triple_chance_on_crit: f64,
     pub triple_chance: f64,
     pub triple_effect: f64,
@@ -16,7 +16,7 @@ pub(in crate::calc::offence) struct DamageEffects {
     pub scaled: f64,
 }
 
-pub(in crate::calc::offence) fn damage_effects(
+pub(in crate::calc) fn damage_effects(
     env: &Env,
     db: &dyn ModStore,
     cfg: &EvalConfig,

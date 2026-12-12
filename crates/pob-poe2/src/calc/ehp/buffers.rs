@@ -76,6 +76,23 @@ impl Buffers {
         }
     }
 
+    /// What each buffer can still take: the allies, the aegis of each type, the elemental and the
+    /// shared aegis, the guard of each type, and the shared guard.
+    pub(super) fn levels(&self) -> [f64; 16] {
+        let mut levels = [0.0; 16];
+        let parts = self
+            .allies
+            .iter()
+            .chain(&self.aegis)
+            .chain([&self.elemental_aegis, &self.shared_aegis])
+            .chain(&self.guard)
+            .chain([&self.shared_guard]);
+        for (level, buffer) in levels.iter_mut().zip(parts) {
+            *level = buffer.left;
+        }
+        levels
+    }
+
     /// Allies take their share of the damage of a type.
     pub(super) fn take_by_allies(&mut self, damage: f64) -> f64 {
         self.allies

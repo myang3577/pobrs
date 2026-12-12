@@ -23,6 +23,27 @@ pub(in crate::calc::offence) struct NonDamagingAilments {
     chill_eff_active: bool,
     /// Sum of the chances of the passes that can chill on hit or on crit.
     chill_chance: Option<f64>,
+    /// The values of Shock and of Chill of the pass that the breakdowns show.
+    pub shock: Option<NonDamagingParts>,
+    pub chill: Option<NonDamagingParts>,
+    /// Increased and more effect of the Chill of a skill that chills without hits, and the
+    /// most effect of Chill.
+    pub chill_area: Option<((f64, f64), f64)>,
+}
+
+/// The values of a non-damaging ailment of one pass that its breakdowns show.
+#[derive(Debug, Clone, Copy, Default)]
+pub(in crate::calc) struct NonDamagingParts {
+    /// Chance on a hit and on a critical hit.
+    pub chances: (f64, f64),
+    /// Average source damage of a hit and of a critical hit, after the enemy mitigation.
+    pub source: (f64, f64),
+    /// More multiplier of `<Ailment>AsThoughDealing`.
+    pub source_mult: f64,
+    /// Effect modifier.
+    pub effect_mod: f64,
+    /// Increased and more duration, and the duration.
+    pub duration: (f64, f64, f64),
 }
 
 impl NonDamagingAilments {
@@ -77,12 +98,13 @@ fn crit_ailment_cfg(ctx: &AilmentEnv<'_>, cfg: &EvalConfig) -> EvalConfig {
     cfg
 }
 
+/// Increased and more duration of a non-damaging ailment, and its duration.
 fn non_damaging_duration(
     ctx: &AilmentEnv<'_>,
     cfg: &EvalConfig,
     ailment: &str,
     base_dur: f64,
-) -> f64 {
+) -> (f64, f64, f64) {
     let e_cfg = EvalConfig::default();
     let cfg = &crit_ailment_cfg(ctx, cfg);
     let p_names = [
@@ -100,7 +122,8 @@ fn non_damaging_duration(
     let inc_dur = ctx.db.sum(ModType::Inc, &p_refs, cfg)
         + ctx.env.enemy_db.sum(ModType::Inc, &e_refs, &e_cfg);
     let more_dur = ctx.db.more(&p_refs, cfg) * ctx.env.enemy_db.more(&e_refs, &e_cfg);
-    (base_dur * (1.0 + inc_dur / 100.0) * more_dur * ctx.debuff_dur_mult).max(0.0)
+    let duration = (base_dur * (1.0 + inc_dur / 100.0) * more_dur * ctx.debuff_dur_mult).max(0.0);
+    (inc_dur, more_dur, duration)
 }
 
 fn non_damaging_effect_mod(ctx: &AilmentEnv<'_>, cfg: &EvalConfig, ailment: &str) -> f64 {
@@ -109,6 +132,31 @@ fn non_damaging_effect_mod(ctx: &AilmentEnv<'_>, cfg: &EvalConfig, ailment: &str
     let e_name = format!("Self{ailment}Magnitude");
     mod_mult(ctx.db, cfg, &[&p_name, "AilmentMagnitude"])
         * mod_mult(&ctx.env.enemy_db, cfg, &[&e_name, "AilmentMagnitude"])
+}
+
+/// Average damage of a hit and of a critical hit of the types that inflict `ailment`
+/// (`calcAverageUnmitigatedSourceDamage`, which uses the damage after the enemy mitigation).
+fn average_source_damage(
+    ctx: &AilmentEnv<'_>,
+    pass: &HandResult,
+    ailment: &str,
+    scales_from: [bool; 5],
+) -> (f64, f64) {
+    let cfg = &pass.cfg;
+    let can_crit = !ctx.db.flag(&["AilmentsAreNeverFromCrit"], cfg);
+    (0..5)
+        .filter(|&idx| can_do_ailment(ctx.db, cfg, pass.hits.can_deal, ailment, idx, scales_from))
+        .fold((0.0, 0.0), |(hit, crit), idx| {
+            let crit_damage = if can_crit {
+                pass.hits.mitigated_crit(idx).average
+            } else {
+                0.0
+            };
+            (
+                hit + pass.hits.mitigated_hit(idx).average,
+                crit + crit_damage,
+            )
+        })
 }
 
 fn eval_shock_pass(ctx: &AilmentEnv<'_>, pass: &HandResult, res: &mut NonDamagingAilments) {
@@ -133,20 +181,28 @@ fn eval_shock_pass(ctx: &AilmentEnv<'_>, pass: &HandResult, res: &mut NonDamagin
     let ch_hit = s_hit * (1.0 - crit_frac);
     let ch_crit = s_crit * crit_frac;
     let chance = ch_hit + ch_crit;
-    let src = (f64::midpoint(hm, hx) * ch_hit + f64::midpoint(cm, cx) * ch_crit)
-        * ctx.db.more(&["ShockAsThoughDealing"], cfg);
-    // `calcAilmentDamage` sets the chance before it checks the damage (`CalcOffence.lua:5463`).
-    add_chance(&mut res.shock_chance, Some(chance));
-    if src <= 0.0 {
-        return;
-    }
-    let dur = non_damaging_duration(
+    let source_mult = ctx.db.more(&["ShockAsThoughDealing"], cfg);
+    let src = (f64::midpoint(hm, hx) * ch_hit + f64::midpoint(cm, cx) * ch_crit) * source_mult;
+    let duration = non_damaging_duration(
         ctx,
         cfg,
         "Shock",
         ctx.env.game_constants.base_shock_duration,
     );
     let eff_mod = non_damaging_effect_mod(ctx, cfg, "Shock");
+    res.shock = Some(NonDamagingParts {
+        chances: (s_hit, s_crit),
+        source: average_source_damage(ctx, pass, "Shock", SHOCK_THRESHOLD.scales_from),
+        source_mult,
+        effect_mod: eff_mod,
+        duration,
+    });
+    // `calcAilmentDamage` sets the chance before it checks the damage (`CalcOffence.lua:5463`).
+    add_chance(&mut res.shock_chance, Some(chance));
+    if src <= 0.0 {
+        return;
+    }
+    let dur = duration.2;
     res.shock_active = true;
     res.shock_dur_sum += dur;
     res.shock_eff_sum += eff_mod;
@@ -167,6 +223,9 @@ fn eval_chill_pass(
             &crit_cfg,
         );
         let more_chill = ctx.db.more(&["EnemyChillMagnitude"], &crit_cfg);
+        let cap = super::number_override(ctx.db, "ChillMax", &EvalConfig::default())
+            .unwrap_or(ctx.env.game_constants.chill_max_effect);
+        res.chill_area = Some(((inc_chill, more_chill), cap));
         res.chill_eff_active = true;
         res.chill_eff_sum += (1.0 + inc_chill / 100.0) * more_chill;
     }
@@ -189,21 +248,30 @@ fn eval_chill_pass(
     let crit_frac = pass.crit_chance / 100.0;
     let weighted_hit = hit_chance_val * (1.0 - crit_frac);
     let weighted_crit = crit_chance_val * crit_frac;
+    let source_mult = ctx.db.more(&["ChillAsThoughDealing"], cfg);
     let src = (f64::midpoint(hm, hx) * weighted_hit + f64::midpoint(cm, cx) * weighted_crit)
-        * ctx.db.more(&["ChillAsThoughDealing"], cfg);
-    // `ChillChanceOnHit` and `ChillChanceOnCrit` are both 100 once the hit exceeds the threshold,
-    // and upstream sets the chance before it checks the damage (`CalcOffence.lua:5463`).
-    add_chance(&mut res.chill_chance, Some(100.0));
-    if src <= 0.0 {
-        return;
-    }
-    let dur = non_damaging_duration(
+        * source_mult;
+    let duration = non_damaging_duration(
         ctx,
         cfg,
         "Chill",
         ctx.env.game_constants.base_chill_duration,
     );
     let eff_mod = non_damaging_effect_mod(ctx, cfg, "Chill");
+    res.chill = Some(NonDamagingParts {
+        chances: (hit_chance_val, crit_chance_val),
+        source: average_source_damage(ctx, pass, "Chill", scales),
+        source_mult,
+        effect_mod: eff_mod,
+        duration,
+    });
+    // `ChillChanceOnHit` and `ChillChanceOnCrit` are both 100 once the hit exceeds the threshold,
+    // and upstream sets the chance before it checks the damage (`CalcOffence.lua:5463`).
+    add_chance(&mut res.chill_chance, Some(100.0));
+    if src <= 0.0 {
+        return;
+    }
+    let dur = duration.2;
     res.chill_dur_active = true;
     res.chill_dur_sum += dur;
     res.chill_eff_active = true;

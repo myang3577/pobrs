@@ -39,51 +39,76 @@ pub(super) fn add_reserved(total: [Reserved; 2], add: &[Reserved; 2]) -> [Reserv
     })
 }
 
-fn reserve_one(
-    base: f64,
-    scale: f64,
-    skill_db: &dyn ModStore,
-    cfg: &EvalConfig,
-    pool: &str,
-) -> f64 {
-    let names = [format!("{pool}Reserved"), "Reserved".to_owned()];
-    let reserved = [names[0].as_str(), names[1].as_str()];
-    let eff_names = [
-        format!("{pool}ReservationEfficiency"),
-        "ReservationEfficiency".to_owned(),
-    ];
-    let eff = [eff_names[0].as_str(), eff_names[1].as_str()];
-    let resource_more = skill_db.more(&reserved[..1], cfg);
-    let generic_more = skill_db.more(&reserved[1..], cfg);
-    let inc = skill_db.sum(ModType::Inc, &reserved, cfg);
-    let efficiency = skill_db.sum(ModType::Inc, &eff, cfg).max(-100.0);
-    let efficiency_more = skill_db.more(&eff, cfg);
-    let start = (base * scale).trunc();
-    if start == 0.0 {
-        return 0.0;
-    }
-    let mut value = start + (start * inc / 100.0).trunc();
-    value += (value * (resource_more - 1.0)).trunc();
-    value += (value * (generic_more - 1.0)).trunc();
-    if value <= 0.0 || efficiency <= -100.0 || efficiency_more <= 0.0 {
-        return 0.0;
-    }
-    round(value / (1.0 + efficiency / 100.0) / efficiency_more).max(0.0)
+/// Modifiers of the reservation of one pool by one skill, and its base values.
+#[derive(Debug, Clone, Copy, Default)]
+pub(in crate::calc) struct ReservationTerms {
+    pub(in crate::calc) base_flat: f64,
+    pub(in crate::calc) base_percent: f64,
+    /// Support multiplier (`SupportManaMultiplier`).
+    pub(in crate::calc) mult: f64,
+    resource_more: f64,
+    generic_more: f64,
+    pub(in crate::calc) inc: f64,
+    pub(in crate::calc) efficiency: f64,
+    pub(in crate::calc) efficiency_more: f64,
 }
+
+impl ReservationTerms {
+    fn read(skill_db: &dyn ModStore, cfg: &EvalConfig, pool: &str, base: Reserved) -> Self {
+        let names = [format!("{pool}Reserved"), "Reserved".to_owned()];
+        let reserved = [names[0].as_str(), names[1].as_str()];
+        let eff_names = [
+            format!("{pool}ReservationEfficiency"),
+            "ReservationEfficiency".to_owned(),
+        ];
+        let eff = [eff_names[0].as_str(), eff_names[1].as_str()];
+        Self {
+            base_flat: base.flat,
+            base_percent: base.percent,
+            mult: support_cost_multiplier(skill_db.more(&["SupportManaMultiplier"], cfg)),
+            resource_more: skill_db.more(&reserved[..1], cfg),
+            generic_more: skill_db.more(&reserved[1..], cfg),
+            inc: skill_db.sum(ModType::Inc, &reserved, cfg),
+            efficiency: skill_db.sum(ModType::Inc, &eff, cfg).max(-100.0),
+            efficiency_more: skill_db.more(&eff, cfg),
+        }
+    }
+
+    /// The more modifier of both reservation names.
+    pub(in crate::calc) fn more(&self) -> f64 {
+        self.resource_more * self.generic_more
+    }
+
+    fn reserve(&self, base: f64) -> f64 {
+        let start = (base * self.mult).trunc();
+        if start == 0.0 {
+            return 0.0;
+        }
+        let mut value = start + (start * self.inc / 100.0).trunc();
+        value += (value * (self.resource_more - 1.0)).trunc();
+        value += (value * (self.generic_more - 1.0)).trunc();
+        if value <= 0.0 || self.efficiency <= -100.0 || self.efficiency_more <= 0.0 {
+            return 0.0;
+        }
+        round(value / (1.0 + self.efficiency / 100.0) / self.efficiency_more).max(0.0)
+    }
+}
+
+/// The reservation of mana and life by one skill, and the terms of each.
+pub(in crate::calc) type SkillReserved = ([Reserved; 2], [ReservationTerms; 2]);
 
 fn reservation(
     gem: &GemEffect<'_>,
     types: &BTreeSet<String>,
     skill_db: &dyn ModStore,
     cfg: &EvalConfig,
-) -> [Reserved; 2] {
+) -> SkillReserved {
     let Some(level) = gem.level_def() else {
-        return [Reserved::default(); 2];
+        return Default::default();
     };
     if types.contains("ReservationBecomesCost") || types.contains("ZeroReservation") {
-        return [Reserved::default(); 2];
+        return Default::default();
     }
-    let multiplier = support_cost_multiplier(skill_db.more(&["SupportManaMultiplier"], cfg));
     // `SkillData` overrides the gem level, even with 0 (Eternal Blessing).
     let get = |key: &str| {
         skill_data_num(skill_db, cfg, key)
@@ -136,25 +161,24 @@ fn reservation(
     };
     let uncancellable = skill_db.flag(&["HasUncancellableReservation"], cfg);
     let calc = |r: Reserved, forced: (Option<f64>, Option<f64>), pool: &str| {
-        let mut flat = forced
-            .0
-            .unwrap_or_else(|| reserve_one(r.flat, multiplier, skill_db, cfg, pool));
-        let mut percent = forced.1.unwrap_or_else(|| {
-            reserve_one(r.percent * 100.0, multiplier, skill_db, cfg, pool) / 100.0
-        });
+        let terms = ReservationTerms::read(skill_db, cfg, pool, r);
+        let mut flat = forced.0.unwrap_or_else(|| terms.reserve(r.flat));
+        let mut percent = forced
+            .1
+            .unwrap_or_else(|| terms.reserve(r.percent * 100.0) / 100.0);
         let scale = mine_mult.unwrap_or(1.0) * stages;
         flat *= scale;
         percent *= scale;
-        Reserved {
+        let reserved = Reserved {
             flat,
             percent,
             uncancellable_percent: if uncancellable { percent } else { 0.0 },
-        }
+        };
+        (reserved, terms)
     };
-    [
-        calc(mana, mana_forced, "Mana"),
-        calc(life, life_forced, "Life"),
-    ]
+    let (mana, mana_terms) = calc(mana, mana_forced, "Mana");
+    let (life, life_terms) = calc(life, life_forced, "Life");
+    ([mana, life], [mana_terms, life_terms])
 }
 
 /// Stages that Blood Sacrament reserves for.
@@ -170,10 +194,10 @@ pub(super) fn skill_reservation(
     setup: &SkillBuffSetup<'_>,
     types: &BTreeSet<String>,
     cfg: &EvalConfig,
-) -> [Reserved; 2] {
+) -> SkillReserved {
     let has_stat = |k: &str| setup.stats.get(k).copied().unwrap_or(0.0) != 0.0;
     if has_stat("base_skill_no_reservation") || has_stat("aura_skill_no_reservation") {
-        return [Reserved::default(); 2];
+        return Default::default();
     }
     reservation(&setup.active, types, &setup.skill_db, cfg)
 }

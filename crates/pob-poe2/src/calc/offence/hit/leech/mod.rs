@@ -1,6 +1,7 @@
 //! Life, mana, and energy shield leech from hits (`CalcOffence.lua:482-660`, `:4604-4757`, and
 //! `:5128-5306`).
 
+mod breakdown;
 mod combine;
 mod hand;
 
@@ -23,23 +24,22 @@ fn modifier(inp: &HitStatsInput<'_>, name: &str, cfg: &EvalConfig) -> f64 {
     (1.0 + inp.db.sum(ModType::Inc, &[name], cfg) / 100.0) * inp.db.more(&[name], cfg)
 }
 
-fn combine_resources(
-    inp: &HitStatsInput<'_>,
-    hands: Vec<([HandLeech; 3], TypePercents)>,
-) -> [CombinedLeech; 3] {
-    let hands: Vec<[HandLeech; 3]> = hands.into_iter().map(|(leech, _)| leech).collect();
-    [LIFE, MANA, ENERGY_SHIELD].map(|slot| combine(inp, &hands, slot))
+fn combine_resources(inp: &HitStatsInput<'_>, hands: &[[HandLeech; 3]]) -> [CombinedLeech; 3] {
+    [LIFE, MANA, ENERGY_SHIELD].map(|slot| combine(inp, hands, slot))
+}
+
+/// Leech resistance in percent that enemies have at their level.
+fn enemy_resistance(inp: &HitStatsInput<'_>) -> f64 {
+    inp.constants
+        .monster_tables
+        .leech_resistance
+        .at_level(inp.env.enemy_level)
+        / 100.0
 }
 
 /// Multiplier of the leech resistance that enemies have at their level.
 fn enemy_resistance_mod(inp: &HitStatsInput<'_>) -> f64 {
-    let resistance = inp
-        .constants
-        .monster_tables
-        .leech_resistance
-        .at_level(inp.env.enemy_level)
-        / 100.0;
-    ((100.0 - resistance) / 100.0).max(0.0)
+    ((100.0 - enemy_resistance(inp)) / 100.0).max(0.0)
 }
 
 /// Final leech of one resource.
@@ -128,16 +128,7 @@ fn record_hand(out: &mut CalcOutput, resource: &str, hand: &HandLeech, crit_chan
         hand.active.amount
     };
     set("BaseEffective", effective);
-    let (min, max) = if crit_chance >= 1.0 || hand.hit.max <= 0.0 && hand.crit.max > 0.0 {
-        (hand.crit.min, hand.crit.max)
-    } else if crit_chance <= 0.0 {
-        (hand.hit.min, hand.hit.max)
-    } else {
-        (
-            hand.hit.min.min(hand.crit.min),
-            hand.hit.max.max(hand.crit.max),
-        )
-    };
+    let (min, max) = breakdown::base_range(hand, crit_chance);
     set("BaseMin", min);
     set("BaseMax", max);
 }
@@ -173,7 +164,8 @@ pub(super) fn record(inp: &HitStatsInput<'_>, out: &mut CalcOutput) {
     if !inp.is_attack {
         record_hands(inp, out, &hands[0].0, &hands[0].1);
     }
-    let combined = combine_resources(inp, hands);
+    let hands: Vec<[HandLeech; 3]> = hands.into_iter().map(|(leech, _)| leech).collect();
+    let combined = combine_resources(inp, &hands);
     let leech = final_leech(inp, out, &combined);
     for (slot, resource) in RESOURCES.iter().enumerate() {
         let (c, f) = (&combined[slot], &leech[slot]);
@@ -196,6 +188,9 @@ pub(super) fn record(inp: &HitStatsInput<'_>, out: &mut CalcOutput) {
         let on_hit = out.number(&format!("{resource}{on_hit}")).unwrap_or(0.0);
         out.set(&format!("{resource}Leech{key}"), leech + on_hit);
     }
+    if out.breakdowns.is_some() {
+        breakdown::write(inp, out, &hands, (&combined, &leech));
+    }
 }
 
 /// Captures the formula of `<resource>LeechGainRate`.
@@ -207,12 +202,12 @@ pub(super) fn capture(b: &mut StatBreakdown, inp: &HitStatsInput<'_>, out: &Calc
         return;
     };
     let cfg = &inp.passes[0].cfg;
-    let hands = inp
+    let hands: Vec<[HandLeech; 3]> = inp
         .passes
         .iter()
-        .map(|hand| hand_leech(inp, hand))
+        .map(|hand| hand_leech(inp, hand).0)
         .collect();
-    let combined = combine_resources(inp, hands)[slot];
+    let combined = combine_resources(inp, &hands)[slot];
     let number = |name: &str| out.number(&format!("{resource}{name}")).unwrap_or(0.0);
     b.add_components(&[
         ("Strongest active leech", combined.active_amount, Number),

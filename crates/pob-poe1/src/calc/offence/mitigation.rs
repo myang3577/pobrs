@@ -2,6 +2,7 @@
 
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore, ModType};
 
+use crate::calc::breakdown::calcs::offence::damage::Resistance;
 use crate::calc::modlib;
 use crate::calc::setup::Env;
 
@@ -84,6 +85,12 @@ fn penetration(db: &dyn ModStore, cfg: &EvalConfig, kind: &str) -> f64 {
 
 /// Enemy `DamageTaken` modifiers of a hit (`CalcOffence.lua:3538-3539, 3620-3628`), such as Shock.
 fn damage_taken(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
+    let (inc, more) = damage_taken_mods(env, cfg, kind);
+    (1.0 + inc / 100.0) * more
+}
+
+/// Increased and more enemy `DamageTaken` modifiers of a hit.
+fn damage_taken_mods(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> (f64, f64) {
     let names = ["DamageTaken", &format!("{kind}DamageTaken")];
     let mut inc = env.enemy_db.sum(ModType::Inc, &names, cfg);
     if ELEMENTAL.contains(&kind) {
@@ -110,12 +117,12 @@ fn damage_taken(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
             .enemy_db
             .sum(ModType::Inc, &["TrapMineDamageTaken"], &global);
     }
-    (1.0 + inc / 100.0) * env.enemy_db.more(&names, cfg)
+    (inc, env.enemy_db.more(&names, cfg))
 }
 
-/// Enemy `DamageTaken` and `DamageTakenOverTime` modifiers of damage over time
-/// (`CalcOffence.lua:4632`, `:4902`, `:5253`, `:5876`).
-pub(super) fn dot_damage_taken(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f64 {
+/// Increased and more damage over time of `kind` that the enemy takes: the enemy `DamageTaken`
+/// and `DamageTakenOverTime` modifiers (`CalcOffence.lua:4632`, `:4902`, `:5253`, `:5876`).
+pub(super) fn dot_damage_taken_mods(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> (f64, f64) {
     let kind_taken = format!("{kind}DamageTaken");
     let kind_over_time = format!("{kind}DamageTakenOverTime");
     let names = [
@@ -132,7 +139,7 @@ pub(super) fn dot_damage_taken(env: &Env<'_>, cfg: &EvalConfig, kind: &str) -> f
             .sum(ModType::Inc, &["ElementalDamageTaken"], cfg);
         more *= env.enemy_db.more(&["ElementalDamageTaken"], cfg);
     }
-    (1.0 + inc / 100.0) * more
+    (inc, more)
 }
 
 /// Enemy resistance from modifiers, such as Scorch (`ElementalResist`) and curses, and the scale
@@ -213,6 +220,50 @@ pub(super) fn multiplier(
         return (1.0 - physical_resist(env, db, cfg, average) / 100.0)
             * damage_taken(env, cfg, kind);
     }
+    resistance(env, db, cfg, kind).0.mult
+}
+
+/// The enemy resistance against a hit of `average` damage of one type, with the steps that
+/// `breakdown.effMult` shows.
+pub(super) fn hit_resistance(
+    env: &Env<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    kind: &str,
+    average: f64,
+) -> Resistance {
+    if kind != "Physical" {
+        let (mut res, element) = resistance(env, db, cfg, kind);
+        let yours = format!("Enemy{element}ResistEqualToYours");
+        res.source = Some(if env.db.flag(&[&yours], &EvalConfig::default()) {
+            format!("Your {element} Resistance")
+        } else {
+            element.to_owned()
+        });
+        return res;
+    }
+    let resist = physical_resist(env, db, cfg, average);
+    let (taken_inc, taken_more) = damage_taken_mods(env, cfg, kind);
+    Resistance {
+        resist,
+        taken_inc,
+        taken_more,
+        source: Some(kind.to_owned()),
+        use_res: true,
+        effective: resist,
+        inverted: -resist,
+        mult: multiplier(env, db, cfg, kind, average),
+        ..Resistance::default()
+    }
+}
+
+/// The enemy resistance against an elemental or chaos hit, and the type of the resistance.
+fn resistance<'k>(
+    env: &Env<'_>,
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    kind: &'k str,
+) -> (Resistance, &'k str) {
     let (element, resist) = resisted_by(env, db, cfg, kind);
     let invert_chance = if ELEMENTAL.contains(&kind) {
         db.sum(
@@ -237,7 +288,8 @@ pub(super) fn multiplier(
     };
     let pen = penetration(db, cfg, element);
     let use_res = resist_use(env, db, cfg, kind);
-    let effective = if ELEMENTAL.contains(&kind) && db.flag(&["CannotElePenIgnore"], cfg) {
+    let cannot_ignore = ELEMENTAL.contains(&kind) && db.flag(&["CannotElePenIgnore"], cfg);
+    let effective = if cannot_ignore {
         if invert_chance > 0.0 {
             resist * (1.0 - invert_chance) + inverted * invert_chance
         } else {
@@ -248,7 +300,20 @@ pub(super) fn multiplier(
     } else {
         (resist - pen) * use_res
     };
-    (1.0 - effective / 100.0) * damage_taken(env, cfg, kind)
+    let (taken_inc, taken_more) = damage_taken_mods(env, cfg, kind);
+    let res = Resistance {
+        resist,
+        pen: if cannot_ignore { 0.0 } else { pen },
+        taken_inc,
+        taken_more,
+        source: None,
+        use_res: use_res > 0.0,
+        invert_chance,
+        effective,
+        inverted,
+        mult: (1.0 - effective / 100.0) * ((1.0 + taken_inc / 100.0) * taken_more),
+    };
+    (res, element)
 }
 
 /// Enemy damage taken multiplier of impales: the hit damage taken modifiers

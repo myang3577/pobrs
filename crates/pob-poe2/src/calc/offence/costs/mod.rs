@@ -7,6 +7,10 @@ use std::collections::BTreeMap;
 
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType, ModValue};
 
+use pob_core::breakdown::Breakdowns;
+
+use crate::calc::breakdown::calcs;
+use crate::calc::breakdown::calcs::offence::costs::CostParts;
 use crate::calc::output::CalcOutput;
 
 pub(super) use eternal_life::record_eternal_life_warning;
@@ -70,6 +74,9 @@ pub(super) struct CostInput<'a> {
     pub cooldown: Option<f64>,
     /// Whether the skill is used by a totem, which pays the cost per totem placement.
     pub totem: bool,
+    /// How the skill is used, for the breakdown of the costs per second: `cast`, `attack`, or
+    /// `trigger`.
+    pub use_kind: &'static str,
 }
 
 fn round_to(value: f64, places: i32) -> f64 {
@@ -312,6 +319,9 @@ fn emit_costs(
             cost.base > 0.0 || cost.total > 0.0 || cost.no_mult > 0.0 || cost.final_base > 0.0;
         out.set_flag(&format!("{name}HasCost"), has_cost);
         let (value, raw) = final_cost(input, conv, entry, cost);
+        if has_cost && let Some(b) = out.breakdown() {
+            cost_breakdown(b, input, conv, (entry, cost), value);
+        }
         out.set(&format!("{name}Cost"), value);
         if let Some(raw) = raw {
             out.set(&format!("{name}CostRaw"), raw.max(0.0));
@@ -321,6 +331,73 @@ fn emit_costs(
         }
     }
     upfront
+}
+
+/// `breakdown[costName]` of one cost.
+fn cost_breakdown(
+    b: &mut Breakdowns,
+    input: &CostInput,
+    conv: &Conversions,
+    (entry, cost): (&Kind, &Cost),
+    value: f64,
+) {
+    let kind = entry.resource;
+    let soul = kind == "Soul";
+    let type_names = [&format!("{kind}Cost") as &str];
+    let inc_names: &[&str] = if soul {
+        &type_names
+    } else {
+        &[type_names[0], "Cost"]
+    };
+    let life_instead = input.db.flag(&["CostLifeInsteadOfMana"], input.cfg);
+    let conversion = match kind {
+        "Life" if !life_instead => conv.hybrid_life + conv.additional_life,
+        "ES" if !life_instead => conv.additional_es,
+        _ => 0.0,
+    };
+    let parts = CostParts {
+        name: format!("{}Cost", output_name(entry)),
+        text: cost_text(entry),
+        percent: entry.percent,
+        upfront: entry.upfront,
+        base: cost.base,
+        mult: conv.mult,
+        no_mult: cost.no_mult,
+        conversion,
+        inc: input.db.sum(ModType::Inc, inc_names, input.cfg),
+        more_cost: if soul {
+            1.0
+        } else {
+            input.db.more(&["Cost"], input.cfg)
+        },
+        more_type: input.db.more(&type_names, input.cfg),
+        efficiency: efficiency_of(input, kind),
+        total: cost.total,
+        paid_with_life: if kind == "Mana" {
+            conv.hybrid_life
+        } else {
+            0.0
+        },
+        value,
+    };
+    calcs::offence::costs::write(b, &parts);
+}
+
+/// The resource of a cost in upstream's text, such as `mana/s`.
+fn cost_text(entry: &Kind) -> String {
+    let text = match entry.resource {
+        "Mana" => "mana",
+        "Life" => "life",
+        "Ward" => "runic ward",
+        "Soul" => "soul",
+        "Rage" => "rage",
+        _ => "ES",
+    };
+    if entry.upfront {
+        text.to_owned()
+    } else {
+        format!("{text}/s")
+    }
 }
 
 fn reload_use_speed(out: &CalcOutput) -> Option<f64> {
@@ -353,6 +430,17 @@ fn use_speed(input: &CostInput, out: &CalcOutput, repeats: f64) -> f64 {
     if repeats > 0.0 { speed / repeats } else { 0.0 }
 }
 
+/// How the skill uses its costs per second (`timeType`).
+fn use_kind(input: &CostInput, out: &CalcOutput) -> &'static str {
+    if input.totem {
+        "totem placement"
+    } else if reload_use_speed(out).is_some() {
+        "effective reload"
+    } else {
+        input.use_kind
+    }
+}
+
 /// Converts upfront costs to costs per second of the skill (`CalcOffence.lua:6183`).
 fn per_second_costs(
     input: &CostInput,
@@ -377,7 +465,12 @@ fn per_second_costs(
         };
         out.set_flag(&format!("{used}PerSecondHasCost"), true);
         let previous = out.number(&format!("{used}PerSecondCost")).unwrap_or(0.0);
-        out.set(&format!("{used}PerSecondCost"), previous + cost * speed);
+        let total = previous + cost * speed;
+        out.set(&format!("{used}PerSecondCost"), total);
+        let kind = use_kind(input, out);
+        if let Some(b) = out.breakdown() {
+            calcs::offence::costs::per_second(b, (name, used), (speed, kind), total);
+        }
     }
 }
 
@@ -397,6 +490,7 @@ pub(super) fn publish_costs(
         speed: 0.0,
         cooldown: None,
         totem: false,
+        use_kind: "cast",
     };
     calculate(&input, &mut scratch);
     for stat in ["LifeCost", "ManaCost", "ESCost", "RageCost", "WardCost"] {

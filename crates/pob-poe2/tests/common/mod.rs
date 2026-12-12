@@ -139,6 +139,26 @@ pub(crate) fn calculate_request(
     Ok(pob_poe2::calc::calculate_request(&doc, &game, request))
 }
 
+/// The output of the Calcs tab, with its breakdowns, for a build with the game data `data`.
+pub(crate) fn calcs_output(
+    data: &Value,
+    items: &str,
+    skill_block: &str,
+    config_block: &str,
+) -> Result<pob_poe2::calc::CalcOutput, String> {
+    let (doc, tree, data) = build_inputs(data, "", items, skill_block, config_block)?;
+    let game = pob_poe2::calc::Poe2GameData {
+        tree: &tree,
+        data: &data,
+        constants: &standard_constants()?,
+    };
+    let request = pob_core::CalcRequest {
+        purpose: pob_core::CalcPurpose::Calcs,
+        ..pob_core::CalcRequest::default()
+    };
+    Ok(pob_poe2::calc::calculate_request(&doc, &game, &request).output)
+}
+
 /// How a build uses the config options.
 pub(crate) fn config_usage(
     data: &Value,
@@ -235,6 +255,17 @@ pub(crate) fn skill_with_stat_map(
             "levels": [{ "level": 1, "actor_level": 1.0, "stat_interpolation": [], "values": [] }]
         }]
     }))
+}
+
+/// A spell that deals `dot` fire damage over time each second.
+pub(crate) fn fire_dot_spell(id: &str, dot: f64) -> Value {
+    skill_def(
+        id,
+        Some(1.0),
+        &["Spell", "Fire", "DamageOverTime"],
+        &["spell"],
+        &json!([{ "key": "fire_dot", "value": dot }]),
+    )
 }
 
 pub(crate) fn skill_def(

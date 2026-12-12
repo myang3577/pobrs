@@ -2,10 +2,11 @@
 
 use serde_json::{Value, json};
 
-use pob_data_gen::game_data::SkillPartDef;
-use pob_poe1::calc::Poe1CalcOutput;
+use pob_core::{CalcPurpose, CalcRequest};
+use pob_data_gen::game_data::{GameDataBundle, SkillPartDef};
+use pob_poe1::calc::{Poe1CalcOutput, Poe1GameData, calculate_request};
 
-use crate::{Gear, Node, Spec, TestResult, data, run};
+use crate::{Gear, Node, Spec, TestResult, build_xml, constants, data, run, tree};
 
 use crate::calc::fixtures::{
     START_NODE, SkillSpec, add_skill, check_near, eval_bundle, group, rusted_sword, with_skills,
@@ -142,6 +143,7 @@ fn frozen_sweep(
     slot: &'static str,
     second_weapon_set: bool,
     legion_flag: &str,
+    purpose: CalcPurpose,
 ) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
     let mut sweep = SkillSpec::spell("FrozenSweep", "sweep_stat", [1.0, 1.0], "ColdMax");
     sweep.types = &["Attack", "Melee", "Cold", "NonRepeatable"];
@@ -176,24 +178,31 @@ fn frozen_sweep(
         &["Warcries have infinite Power"],
     );
     let [sword] = rusted_sword();
-    eval_bundle(
-        &Spec {
-            gear: &[Gear { slot, ..sword }],
-            nodes: &[2],
-            groups: &groups,
-            second_weapon_set,
-            ..Spec::default()
-        },
-        &[START_NODE, warcry],
-        &bundle,
-    )
+    let spec = Spec {
+        gear: &[Gear { slot, ..sword }],
+        nodes: &[2],
+        groups: &groups,
+        second_weapon_set,
+        ..Spec::default()
+    };
+    let indexed: GameDataBundle = serde_json::from_value(serde_json::to_value(&bundle)?)?;
+    let game = Poe1GameData {
+        tree: &tree(&[START_NODE, warcry])?,
+        data: &indexed,
+        constants: &constants()?,
+    };
+    let request = CalcRequest {
+        purpose,
+        ..CalcRequest::default()
+    };
+    Ok(calculate_request(&build_xml(&spec)?, &game, &request)?.output)
 }
 
 #[test]
 fn frozen_sweep_uses_legion_cooldown_and_stored_uses() -> TestResult {
     let cooldown = (0.6_f64 / 0.033).ceil() * 0.033;
     for (slot, second_weapon_set) in [("Weapon 1", false), ("Weapon 1 Swap", true)] {
-        let out = frozen_sweep(slot, second_weapon_set, "Dummy")?;
+        let out = frozen_sweep(slot, second_weapon_set, "Dummy", CalcPurpose::Main)?;
         check_near(out.stat("HitTime"), cooldown);
         check_near(out.stat("HitSpeed"), 1.0 / cooldown);
         assert_eq!(out.stat("AverageBurstHits"), 6.0, "{slot}");
@@ -203,8 +212,27 @@ fn frozen_sweep_uses_legion_cooldown_and_stored_uses() -> TestResult {
 }
 
 #[test]
+fn frozen_sweep_shows_the_legion_cooldown_as_its_hit_time_override() -> TestResult {
+    let out = frozen_sweep("Weapon 1", false, "Dummy", CalcPurpose::Calcs)?;
+    let lines = out
+        .breakdowns
+        .as_ref()
+        .and_then(|b| b.get("HitSpeed"))
+        .map(|b| b.lines.clone());
+    // `CalcOffence.lua:2602-2604` with the cooldown of 0.6 seconds rounded to server ticks.
+    assert_eq!(
+        lines,
+        Some(vec![
+            "1 / 0.63 ^8(hit time override)".to_owned(),
+            "= 1.59".to_owned(),
+        ])
+    );
+    Ok(())
+}
+
+#[test]
 fn frozen_sweep_ignores_a_disabled_legion() -> TestResult {
-    let out = frozen_sweep("Weapon 1", false, "DisableSkill")?;
+    let out = frozen_sweep("Weapon 1", false, "DisableSkill", CalcPurpose::Main)?;
     assert_ne!(out.stat("AverageBurstHits"), 6.0);
     assert!(!out.stats.contains_key("HitTime"));
     Ok(())
