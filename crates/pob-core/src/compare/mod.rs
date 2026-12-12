@@ -11,6 +11,7 @@ mod types;
 use std::collections::BTreeMap;
 
 pub use config_stats::stat_delta;
+pub use items_skills::item_identity;
 pub use tree::compare_tree_specs;
 pub use types::{
     BuildDiff, ConfigInputDiff, DiffKind, GemDiff, ItemDiffSummary, ItemSlotDiff, MasteryChange,

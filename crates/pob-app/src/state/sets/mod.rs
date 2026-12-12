@@ -12,6 +12,7 @@ use super::passive::{spec_class, start_nodes};
 use crate::evaluate::active_spec;
 use crate::{AppError, BuildSummary, GameBundle};
 
+mod compare;
 mod loadout;
 #[cfg(test)]
 mod loadout_tests;
@@ -22,6 +23,11 @@ mod spec_rows_tests;
 #[cfg(test)]
 mod tests;
 
+pub(super) use compare::ComparedBuilds;
+pub use compare::{
+    ComparePowerCategories, ComparePowerCategory, ComparePowerReport, ComparePowerRow,
+    ComparePowerSnapshot, ComparedBuildList, ComparedItemPlace,
+};
 pub use loadout::LoadoutSelection;
 pub use named_loadouts::{NamedLoadout, named_loadouts};
 pub use spec_rows::{SpecRefund, SpecSwitch, TreeSpecRow, TreeSpecTooltip};

@@ -71,8 +71,10 @@ pub use passive::{
 };
 use passive::{AnointRankingCache, NodePowerCache};
 pub use sets::{
-    LoadoutSelection, NamedLoadout, SetKind, SpecRefund, SpecSwitch, TreeSpecRow, TreeSpecTooltip,
-    named_loadouts, set_display_title,
+    ComparePowerCategories, ComparePowerCategory, ComparePowerReport, ComparePowerRow,
+    ComparePowerSnapshot, ComparedBuildList, ComparedItemPlace, LoadoutSelection, NamedLoadout,
+    SetKind, SpecRefund, SpecSwitch, TreeSpecRow, TreeSpecTooltip, named_loadouts,
+    set_display_title,
 };
 
 use crate::evaluate::{active_spec, evaluate_with_auto_level, sync_granted_groups};
@@ -140,6 +142,8 @@ pub struct AppState {
     /// Last calculation of the active build, keyed by `(build_generation, revision)`. Exports
     /// and hover previews reuse it without cloning or recalculating the unchanged build.
     active_output: Mutex<EvalCache<(u64, u64), Arc<UnifiedCalcOutput>, 1>>,
+    /// Builds of the Compare tab. They belong to the active build.
+    compared: sets::ComparedBuilds,
 }
 
 /// Most buckets of an evaluation cache. One bucket holds the results of one key.
@@ -223,6 +227,7 @@ impl AppState {
             anoint_ranking_cache: AnointRankingCache::new(),
             gem_ranking_cache: GemRankingCache::new(),
             active_output: Mutex::new(EvalCache::new()),
+            compared: sets::ComparedBuilds::new(),
         }
     }
 
@@ -466,6 +471,7 @@ impl AppState {
         self.history.clear();
         self.history.mark_clean(&doc);
         self.build = Some((doc, summary));
+        self.compared.clear();
         self.path_attribute = PassiveAttribute::default();
         self.build_generation = self.build_generation.wrapping_add(1);
         self.invalidate_eval_caches();

@@ -31,6 +31,7 @@ pub use craft::{
     item_craft_state_with_data,
 };
 pub use item_ranking::ItemRankingSnapshot;
+pub(in crate::state) use item_ranking::power;
 pub use pool::{
     ComparedItem, ItemChange, ItemComparison, ItemComparisonSnapshot, compatible_build_item_slots,
     compatible_item_slots, equipment_slots,

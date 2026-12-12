@@ -94,7 +94,7 @@ impl ItemRankingSnapshot {
 
 /// Value of a stat, with the minion of the main skill for damage (`powerStatList.GetFromOutput`).
 /// A higher value is better, so a stat of damage taken is negative.
-fn power(output: &UnifiedCalcOutput, stat: &str) -> f64 {
+pub(in crate::state) fn power(output: &UnifiedCalcOutput, stat: &str) -> f64 {
     let minion = |stat: &str| {
         let name = format!("{MINION_STAT_PREFIX}{stat}");
         output.stat(&name).unwrap_or(0.0)
