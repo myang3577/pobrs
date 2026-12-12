@@ -2,86 +2,108 @@ use pob_core::Game;
 use serde_json::json;
 
 use super::super::cluster_tests::{CLUSTER_XML, cluster_bundle};
-use super::super::tests::{TestResult, test_bundle, test_class, test_node};
-use super::types::read_resolved;
-use super::{MAX_POWER_CANDIDATES, MAX_POWER_PATH_POINTS, MAX_POWER_WORKERS};
-use crate::{AppState, GameBundle, NodePowerResult, PowerStat, UnifiedCalcOutput, evaluate_build};
+use super::super::tests::{
+    TestResult, asc_node, test_bundle, test_bundle_with_masteries, test_class, test_node,
+};
+use super::MAX_POWER_WORKERS;
+use crate::{
+    AppState, GameBundle, NodePowerEntry, NodePowerRequest, NodePowerResult, NodePowerSnapshot,
+    PowerMetric,
+};
 
-/// First node of a chain from the start that ends with a notable past the path limit.
-const CHAIN_START: u32 = 20;
-
-/// `PoE` 1 tree: 1 (start) - 2 (life) - 3 (life notable), 1 - 4 (keystone), 1 - 5 (mastery),
-/// 6 (unreachable notable), and 1 - 20 - ... - a notable past the path limit.
+/// `PoE` 1 tree: 1 (start) - 2 (+10 life) - 3 (+30 life notable), 1 - 4 (keystone without
+/// stats), 6 (unreachable +50 life notable), and 7 (ascendancy node with +20 life).
 pub(super) fn poe1_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
-    let chain_end = CHAIN_START + u32::try_from(MAX_POWER_PATH_POINTS)?;
-    let mut nodes = vec![
-        test_node(1, "Start", "class_start", &[2, 4, 5, CHAIN_START], &[]),
-        test_node(2, "Path", "normal", &[3], &["+10 to maximum Life"]),
-        test_node(3, "Notable", "notable", &[], &["+30 to maximum Life"]),
-        test_node(4, "Keystone", "keystone", &[], &[]),
-        test_node(5, "Mastery", "mastery", &[], &[]),
-        test_node(6, "Far Notable", "notable", &[], &["+50 to maximum Life"]),
-    ];
-    nodes.extend(
-        (CHAIN_START..chain_end).map(|id| test_node(id, "Chain", "normal", &[id + 1], &[])),
-    );
-    nodes.push(test_node(chain_end, "Chain End", "notable", &[], &[]));
+    let mut ascendancy = asc_node(7, "Ascendant", "normal", "Juggernaut", &[]);
+    ascendancy["stats"] = json!(["+20 to maximum Life"]);
     test_bundle(
         Game::Poe1,
         "test",
-        &[test_class(1, "Marauder", 1, &[])],
+        &[test_class(1, "Marauder", 1, &["Juggernaut"])],
         &json!([]),
-        &nodes,
+        &[
+            test_node(1, "Start", "class_start", &[2, 4], &[]),
+            test_node(2, "Path", "normal", &[3], &["+10 to maximum Life"]),
+            test_node(3, "Notable", "notable", &[], &["+30 to maximum Life"]),
+            test_node(4, "Keystone", "keystone", &[], &[]),
+            test_node(6, "Far Notable", "notable", &[], &["+50 to maximum Life"]),
+            ascendancy,
+        ],
     )
 }
 
-/// Level 20 Marauder with only the start node allocated.
-pub(super) const POE1_XML: &str = "<PathOfBuilding><Build level=\"20\" className=\"Marauder\"/>\
-    <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding>";
+/// Level 20 Marauder with the `nodes` allocated.
+pub(super) fn poe1_xml(nodes: &str) -> String {
+    format!(
+        "<PathOfBuilding><Build level=\"20\" className=\"Marauder\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"{nodes}\"/></Tree></PathOfBuilding>"
+    )
+}
 
 pub(super) fn poe1_state() -> Result<AppState, Box<dyn std::error::Error>> {
+    poe1_state_with("1")
+}
+
+fn poe1_state_with(nodes: &str) -> Result<AppState, Box<dyn std::error::Error>> {
     let mut state = AppState::new();
     state.load_bundle(poe1_bundle()?);
-    state.import_build(POE1_XML)?;
+    state.import_build(&poe1_xml(nodes))?;
     Ok(state)
 }
 
-fn entry_ids(result: &NodePowerResult) -> Vec<u32> {
+pub(super) fn life(max_depth: Option<u32>) -> NodePowerRequest {
+    NodePowerRequest {
+        metric: PowerMetric::Stat("Life".to_owned()),
+        max_depth,
+        weapon_set: 0,
+    }
+}
+
+pub(super) fn entry(result: &NodePowerResult, node_id: u32) -> Result<&NodePowerEntry, String> {
+    result
+        .entries
+        .iter()
+        .find(|entry| entry.node_id == node_id)
+        .ok_or_else(|| format!("node {node_id} has no entry in {:?}", result.entries))
+}
+
+pub(super) fn entry_ids(result: &NodePowerResult) -> Vec<u32> {
     result.entries.iter().map(|entry| entry.node_id).collect()
 }
 
-fn preview_delta(state: &AppState, path: &[u32], weapon_set: u32, stat: &str) -> f64 {
-    state
-        .preview_nodes_allocation(path, weapon_set)
-        .ok()
-        .and_then(|preview| preview.deltas.into_iter().find(|delta| delta.stat == stat))
-        .map_or(0.0, |delta| delta.delta)
+pub(super) fn assert_close(actual: f64, expected: f64) {
+    assert!((actual - expected).abs() < 1e-9, "{actual} != {expected}");
 }
 
 #[test]
-fn power_deltas_match_path_previews_and_exclude_unreachable_nodes() -> TestResult {
+fn each_node_gets_the_power_of_the_node_alone_and_of_its_path_per_point() -> TestResult {
     let state = poe1_state()?;
     let doc_before = state.active_build().cloned();
-    let snapshot = state.node_power_snapshot()?;
 
-    let result = snapshot.compute(PowerStat::Life, 0)?;
+    let result = state.node_power_snapshot()?.compute(&life(None))?;
 
-    assert_eq!(result.stat, PowerStat::Life);
+    // The keystone has no stats (`modKey == ""`), so it has no power.
+    assert_eq!(entry_ids(&result), vec![2, 3, 6, 7]);
+    let path = entry(&result, 2)?;
+    assert_close(path.power, 10.0);
+    assert_eq!(path.points, Some(1));
+    assert_close(path.per_point, 10.0);
+    // The notable alone gives 30 life; its path of two nodes gives 40.
+    let notable = entry(&result, 3)?;
+    assert_close(notable.power, 30.0);
+    assert_eq!(notable.points, Some(2));
+    assert_close(notable.per_point, 20.0);
     assert_eq!(
-        entry_ids(&result),
-        vec![3, 4],
-        "mastery, far, and chain-end are excluded"
+        (notable.power_text.as_str(), notable.per_point_text.as_str()),
+        ("30", "20")
     );
-    let notable = &result.entries[0];
-    assert_eq!(notable.points, 2);
-    let expected = preview_delta(&state, &[2, 3], 0, "Life");
-    assert!(expected > 0.0);
-    assert!((notable.delta - expected).abs() < 1e-9);
-    assert!((result.max_abs_delta - expected).abs() < 1e-9);
-    let baseline = evaluate_build(state.active_build().ok_or("no build")?, &poe1_bundle()?)?;
-    assert_eq!(Some(result.baseline_value), baseline.stat("Life"));
-    assert_eq!(result.entries[1].points, 1);
-    assert!(result.entries[1].delta.abs() < 1e-9);
+    // No path reaches the far notable: upstream shows "Anoint" and no path power.
+    let far = entry(&result, 6)?;
+    assert_close(far.power, 50.0);
+    assert_eq!(far.points, None);
+    assert_close(far.per_point, 0.0);
+    assert!(result.entries.iter().all(|entry| !entry.allocated));
+    assert!(!result.lower_is_better);
 
     assert_eq!(state.active_build().cloned(), doc_before);
     assert!(!state.can_undo());
@@ -90,125 +112,150 @@ fn power_deltas_match_path_previews_and_exclude_unreachable_nodes() -> TestResul
 }
 
 #[test]
-fn power_needs_loaded_data_and_a_valid_weapon_set() -> TestResult {
-    assert!(AppState::new().node_power_snapshot().is_err());
+fn max_depth_leaves_out_deeper_and_unreachable_nodes() -> TestResult {
     let snapshot = poe1_state()?.node_power_snapshot()?;
-    assert!(
-        snapshot.compute(PowerStat::Life, 1).is_err(),
-        "PoE 1 has no weapon sets"
+    assert_eq!(entry_ids(&snapshot.compute(&life(Some(1)))?), vec![2]);
+    assert_eq!(entry_ids(&snapshot.compute(&life(Some(2)))?), vec![2, 3]);
+    assert_eq!(
+        entry_ids(&snapshot.compute(&life(Some(0)))?),
+        Vec::<u32>::new()
     );
-    assert!(snapshot.compute(PowerStat::Life, 3).is_err());
     Ok(())
 }
 
 #[test]
-fn missing_and_non_finite_stats_have_no_value() {
-    let output = UnifiedCalcOutput::poe1_stats([
-        ("TotalEHP", f64::NAN),
-        ("Life", f64::INFINITY),
-        ("TotalDPS", 12.5),
-        ("FireMaximumHitTaken", 800.0),
-    ]);
-    assert_eq!(output.stat_with_minion("TotalEHP"), None);
-    assert_eq!(output.stat_with_minion("Life"), None);
-    assert_eq!(output.stat_with_minion("EnergyShield"), None);
-    assert_eq!(output.stat_with_minion("TotalDPS"), Some(12.5));
-    assert_eq!(
-        PowerStat::resolve_all(&output),
-        [
-            Some(("TotalDPS", 12.5)),
-            Some(("TotalDPS", 12.5)),
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            Some(("FireMaximumHitTaken", 800.0)),
-            None
+fn allocated_nodes_get_the_power_of_removing_them_and_their_dependents() -> TestResult {
+    let snapshot = poe1_state_with("1,2,3")?.node_power_snapshot()?;
+
+    let result = snapshot.compute(&life(None))?;
+
+    let path = entry(&result, 2)?;
+    assert!(path.allocated);
+    assert_close(path.power, -10.0);
+    // Removing node 2 also removes node 3, which depends on it.
+    assert_eq!(path.points, Some(2));
+    assert_close(path.per_point, -20.0);
+    let notable = entry(&result, 3)?;
+    assert!(notable.allocated);
+    assert_close(notable.power, -30.0);
+    assert_eq!(notable.points, Some(1));
+    assert_close(notable.per_point, -30.0);
+    Ok(())
+}
+
+#[test]
+fn offence_defence_measures_unallocated_nodes_only() -> TestResult {
+    let snapshot = poe1_state_with("1,2")?.node_power_snapshot()?;
+    let request = NodePowerRequest {
+        metric: PowerMetric::OffenceDefence,
+        max_depth: None,
+        weapon_set: 0,
+    };
+
+    let result = snapshot.compute(&request)?;
+
+    assert_eq!(entry_ids(&result), vec![3, 6, 7]);
+    let notable = entry(&result, 3)?;
+    // The build has no damage, so the offence is zero. 30 life over at least 3000 life.
+    assert_close(notable.power, 0.0);
+    assert_close(notable.defence.ok_or("no defence")?, 30.0 / 3000.0);
+    assert_eq!(notable.power_text, "");
+    Ok(())
+}
+
+/// `PoE` 1 tree: 1 (start) - 2 (notable) - 5 (mastery with effects 11, 12, and 13).
+fn mastery_state(nodes: &str, masteries: &str) -> Result<AppState, Box<dyn std::error::Error>> {
+    let mut mastery = test_node(5, "Life Mastery", "mastery", &[], &[]);
+    mastery["mastery_effect_ids"] = json!([11, 12, 13]);
+    let mut other = test_node(8, "Other Mastery", "mastery", &[], &[]);
+    other["mastery_effect_ids"] = json!([13]);
+    let bundle = test_bundle_with_masteries(
+        Game::Poe1,
+        "test",
+        &[test_class(1, "Marauder", 1, &[])],
+        &json!([]),
+        &[
+            test_node(1, "Start", "class_start", &[2, 8], &[]),
+            test_node(2, "Notable", "notable", &[5], &["+5 to maximum Life"]),
+            mastery,
+            other,
         ],
-        "combined DPS falls back to total DPS"
-    );
+        &json!({
+            "11": ["+50 to maximum Life"],
+            "12": ["+20 to maximum Life"],
+            "13": ["+1 to maximum Life"],
+        }),
+    )?;
+    let mut state = AppState::new();
+    state.load_bundle(bundle);
+    state.import_build(&format!(
+        "<PathOfBuilding><Build level=\"20\" className=\"Marauder\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"{nodes}\" \
+         masteryEffects=\"{masteries}\"/></Tree></PathOfBuilding>"
+    ))?;
+    Ok(state)
+}
+
+fn mastery_entry(result: &NodePowerResult, effect: u32) -> Result<&NodePowerEntry, String> {
+    result
+        .entries
+        .iter()
+        .find(|entry| entry.node_id == 5 && entry.mastery_effect == Some(effect))
+        .ok_or_else(|| format!("effect {effect} has no entry"))
 }
 
 #[test]
-fn combined_dps_prefers_its_own_output() {
-    let output = UnifiedCalcOutput::poe1_stats([
-        ("TotalDPS", 12.5),
-        ("CombinedDPS", 20.0),
-        ("FullDPS", 30.0),
-    ]);
-    assert_eq!(
-        PowerStat::CombinedDps.resolve(&output),
-        Some(("CombinedDPS", 20.0))
-    );
-    assert_eq!(PowerStat::FullDps.resolve(&output), Some(("FullDPS", 30.0)));
+fn each_free_effect_of_a_mastery_gets_a_power() -> TestResult {
+    let state = mastery_state("1,8", "{8,13}")?;
+
+    let result = state.node_power_snapshot()?.compute(&life(None))?;
+
+    let best = mastery_entry(&result, 11)?;
+    assert_close(best.power, 50.0);
+    // The path is the notable and the mastery with the effect.
+    assert_eq!(best.points, Some(2));
+    assert_close(best.per_point, 55.0 / 2.0);
+    assert_close(mastery_entry(&result, 12)?.power, 20.0);
+    // The other mastery uses effect 13.
+    assert!(mastery_entry(&result, 13).is_err());
+    Ok(())
 }
 
 #[test]
-fn non_finite_combined_dps_does_not_fall_back_and_zero_is_positive() {
-    let output = UnifiedCalcOutput::poe1_stats([
-        ("CombinedDPS", f64::NAN),
-        ("TotalDPS", 12.5),
-        ("Life", -0.0),
-    ]);
-    assert_eq!(PowerStat::CombinedDps.resolve(&output), None);
-    let life = PowerStat::Life.resolve(&output).ok_or("life is missing");
-    assert_eq!(life.map(|(_, value)| value.is_sign_positive()), Ok(true));
+fn an_allocated_mastery_gets_the_power_of_its_selected_effect() -> TestResult {
+    let state = mastery_state("1,2,5", "{5,12}")?;
+
+    let result = state.node_power_snapshot()?.compute(&life(None))?;
+
+    let selected = mastery_entry(&result, 12)?;
+    assert!(selected.allocated);
+    assert_close(selected.power, -20.0);
+    assert!(mastery_entry(&result, 11).is_err());
+    // Removing the notable also removes the mastery.
+    let notable = entry(&result, 2)?;
+    assert_eq!(notable.points, Some(2));
+    assert_close(notable.per_point, -25.0 / 2.0);
+    Ok(())
 }
 
 #[test]
-fn skill_damage_counts_the_minion_of_the_main_skill() {
-    let baseline = UnifiedCalcOutput::poe1_stats([
-        ("TotalDPS", 1.0),
-        ("CombinedDPS", 2.0),
-        ("FullDPS", 40.0),
-        ("Life", 100.0),
-        ("Minion.TotalDPS", 10.0),
-        ("Minion.CombinedDPS", 20.0),
-        ("Minion.FullDPS", 30.0),
-        ("Minion.Life", 500.0),
-    ]);
-    let resolved = PowerStat::resolve_all(&baseline);
-    let value = |stat: PowerStat| resolved[stat.index()].map(|(_, value)| value);
-    assert_eq!(value(PowerStat::Dps), Some(11.0));
-    assert_eq!(value(PowerStat::CombinedDps), Some(22.0));
-    assert_eq!(value(PowerStat::FullDps), Some(40.0));
-    assert_eq!(value(PowerStat::Life), Some(100.0));
-
-    let candidate =
-        UnifiedCalcOutput::poe1_stats([("CombinedDPS", 0.0), ("Minion.CombinedDPS", 35.0)]);
-    let after = read_resolved(&candidate, &resolved);
-    assert_eq!(after[PowerStat::CombinedDps.index()], Some(35.0));
-    assert_eq!(after[PowerStat::Dps.index()], None);
-}
-
-#[test]
-fn candidates_read_the_key_that_the_baseline_resolved() {
-    let fallback = PowerStat::resolve_all(&UnifiedCalcOutput::poe1_stats([("TotalDPS", 10.0)]));
-    let primary = PowerStat::resolve_all(&UnifiedCalcOutput::poe1_stats([
-        ("CombinedDPS", 20.0),
-        ("TotalDPS", 10.0),
-    ]));
-    let combined = PowerStat::CombinedDps.index();
-
-    let gains_primary = UnifiedCalcOutput::poe1_stats([("CombinedDPS", 50.0), ("TotalDPS", 11.0)]);
-    assert_eq!(
-        read_resolved(&gains_primary, &fallback)[combined],
-        Some(11.0),
-        "a fallback baseline keeps reading total DPS"
+fn power_needs_loaded_data_and_a_valid_weapon_set() -> TestResult {
+    assert!(AppState::new().node_power_snapshot().is_err());
+    let snapshot = poe1_state()?.node_power_snapshot()?;
+    let with_set = |weapon_set| NodePowerRequest {
+        weapon_set,
+        ..life(None)
+    };
+    assert!(
+        snapshot.compute(&with_set(1)).is_err(),
+        "PoE 1 has no weapon sets"
     );
-    let drops_primary = UnifiedCalcOutput::poe1_stats([("TotalDPS", 11.0)]);
-    assert_eq!(
-        read_resolved(&drops_primary, &primary)[combined],
-        None,
-        "a primary baseline never reads the fallback"
-    );
+    assert!(snapshot.compute(&with_set(3)).is_err());
+    Ok(())
 }
 
 /// `PoE` 2 state with a Sorceress start at node 1, `tree` nodes, and allocated `nodes`.
-fn poe2_state_with(
+pub(super) fn poe2_state_with(
     tree: &[serde_json::Value],
     nodes: &str,
     weapon_sets: &str,
@@ -230,39 +277,6 @@ fn poe2_state_with(
     Ok(state)
 }
 
-/// `PoE` 2 tree: 1 (start) - 2 - 3 - 12 (keystone), and 1 - 7 (keystone).
-fn poe2_state(nodes: &str, weapon_sets: &str) -> Result<AppState, Box<dyn std::error::Error>> {
-    let tree = [
-        test_node(1, "Start", "class_start", &[2, 7], &[]),
-        test_node(2, "Hub", "normal", &[3], &["+5 to Intelligence"]),
-        test_node(3, "Top", "normal", &[12], &["+5 to Intelligence"]),
-        test_node(7, "Keystone", "keystone", &[], &[]),
-        test_node(12, "Remote Keystone", "keystone", &[], &[]),
-    ];
-    poe2_state_with(&tree, nodes, weapon_sets)
-}
-
-#[test]
-fn weapon_set_power_uses_the_weapon_set_allocation_rules() -> TestResult {
-    let state = poe2_state("1,2,3", "<WeaponSet1 nodes=\"3\"/>")?;
-    let snapshot = state.node_power_snapshot()?;
-
-    // Main mode cannot anchor on the Set 1 node 3, so keystone 12 is out of reach.
-    let main = snapshot.compute(PowerStat::Life, 0)?;
-    assert_eq!(entry_ids(&main), vec![7]);
-    assert_eq!(snapshot.candidate_paths(0)?, vec![vec![7]]);
-
-    // In Set 1 a keystone must reach a main anchor on the main graph, so 12 is no candidate.
-    let set1 = snapshot.compute(PowerStat::Life, 1)?;
-    assert_eq!(entry_ids(&set1), vec![7]);
-    assert_eq!(snapshot.candidate_paths(1)?, vec![vec![7]]);
-    let keystone = &set1.entries[0];
-    let expected = preview_delta(&state, &[7], 1, "Life");
-    assert!((keystone.delta - expected).abs() < 1e-9);
-    assert!(!state.can_undo());
-    Ok(())
-}
-
 /// `PoE` 2 tree: 1 (start) - 2 (Set 1) - 3 (jewel socket) - 4 (notable), and the longer route
 /// 2 - 5 - 6 - 4 around the socket.
 fn poe2_socket_state() -> Result<AppState, Box<dyn std::error::Error>> {
@@ -277,78 +291,41 @@ fn poe2_socket_state() -> Result<AppState, Box<dyn std::error::Error>> {
     poe2_state_with(&tree, "1,2", "<WeaponSet1 nodes=\"2\"/>")
 }
 
+fn in_set(weapon_set: u32) -> NodePowerRequest {
+    NodePowerRequest {
+        weapon_set,
+        ..life(None)
+    }
+}
+
 #[test]
-fn weapon_set_power_routes_around_unallocated_jewel_sockets() -> TestResult {
-    let state = poe2_socket_state()?;
-    let snapshot = state.node_power_snapshot()?;
+fn weapon_set_paths_go_around_unallocated_jewel_sockets() -> TestResult {
+    let snapshot = poe2_socket_state()?.node_power_snapshot()?;
 
     // The socket must stay on the main tree, so the Set 1 path goes around it.
-    assert_eq!(snapshot.candidate_paths(1)?, vec![vec![5, 6, 4]]);
-    let set1 = snapshot.compute(PowerStat::Life, 1)?;
-    assert_eq!(entry_ids(&set1), vec![4]);
-    assert_eq!(set1.entries[0].points, 3);
-    let expected = preview_delta(&state, &[5, 6, 4], 1, "Life");
-    assert!(expected > 0.0);
-    assert!((set1.entries[0].delta - expected).abs() < 1e-9);
-
-    // Main mode cannot anchor on the Set 1 hub, so no candidate is evaluated.
-    assert_eq!(snapshot.candidate_paths(0)?, [] as [Vec<u32>; 0]);
-    assert_eq!(snapshot.compute(PowerStat::Life, 0)?.entries, Vec::new());
+    let set1 = snapshot.compute(&in_set(1))?;
+    assert_eq!(entry(&set1, 4)?.points, Some(3));
+    // Main mode starts from every allocated node, so its path goes from the Set 1 hub through
+    // the socket.
+    let main = snapshot.compute(&in_set(0))?;
+    assert_eq!(entry(&main, 4)?.points, Some(2));
     Ok(())
 }
 
 #[test]
-fn weapon_set_power_does_not_cross_an_unallocated_keystone() -> TestResult {
+fn weapon_set_paths_do_not_cross_an_unallocated_keystone() -> TestResult {
     let tree = [
         test_node(1, "Start", "class_start", &[2], &[]),
-        test_node(2, "Keystone", "keystone", &[3], &[]),
-        test_node(3, "Notable", "notable", &[], &[]),
+        test_node(2, "Keystone", "keystone", &[3], &["+5 to Intelligence"]),
+        test_node(3, "Notable", "notable", &[], &["+5 to Intelligence"]),
     ];
     let snapshot = poe2_state_with(&tree, "1", "")?.node_power_snapshot()?;
-    assert_eq!(snapshot.candidate_paths(1)?, vec![vec![2]]);
-    assert_eq!(snapshot.candidate_paths(0)?, vec![vec![2], vec![2, 3]]);
+    assert_eq!(entry(&snapshot.compute(&in_set(1))?, 3)?.points, None);
+    assert_eq!(entry(&snapshot.compute(&in_set(0))?, 3)?.points, Some(2));
     Ok(())
 }
 
-/// First ID of the notables next to the start in the candidate limit tree.
-const NEAR_NOTABLE_START: u32 = 1000;
-
-#[test]
-fn candidate_limit_keeps_the_nearest_candidates() -> TestResult {
-    let near_end = NEAR_NOTABLE_START + u32::try_from(MAX_POWER_CANDIDATES)?;
-    let mut start_edges = vec![2];
-    start_edges.extend(NEAR_NOTABLE_START..near_end);
-    let mut nodes = vec![
-        test_node(1, "Start", "class_start", &start_edges, &[]),
-        test_node(2, "Path", "normal", &[3], &[]),
-        test_node(3, "Far Notable", "notable", &[], &[]),
-    ];
-    nodes.extend(
-        (NEAR_NOTABLE_START..near_end).map(|id| test_node(id, "Near", "notable", &[], &[])),
-    );
-    let mut state = AppState::new();
-    state.load_bundle(test_bundle(
-        Game::Poe1,
-        "test",
-        &[test_class(1, "Marauder", 1, &[])],
-        &json!([]),
-        &nodes,
-    )?);
-    state.import_build(POE1_XML)?;
-
-    let paths = state.node_power_snapshot()?.candidate_paths(0)?;
-
-    assert_eq!(paths.len(), MAX_POWER_CANDIDATES);
-    assert!(paths.iter().all(|path| path.len() == 1));
-    assert!(
-        !paths.iter().any(|path| path.contains(&3)),
-        "far notable is cut"
-    );
-    Ok(())
-}
-
-#[test]
-fn cluster_notables_are_candidates_with_their_cluster_path() -> TestResult {
+fn cluster_snapshot() -> Result<NodePowerSnapshot, Box<dyn std::error::Error>> {
     let mut state = AppState::new();
     state.load_bundle(cluster_bundle()?);
     // A notable replaces the jewel sockets of the shared cluster jewel.
@@ -356,93 +333,43 @@ fn cluster_notables_are_candidates_with_their_cluster_path() -> TestResult {
         "2 Added Passive Skills are Jewel Sockets",
         "1 Added Passive Skill is Feed the Fury",
     ))?;
-    let snapshot = state.node_power_snapshot()?;
+    Ok(state.node_power_snapshot()?)
+}
 
-    let paths = snapshot.candidate_paths(0)?;
-    let [path] = paths.as_slice() else {
-        return Err(format!("expected one cluster notable path, got {paths:?}").into());
-    };
-    let notable = *path.last().ok_or("empty path")?;
-    assert!(
-        path.iter()
-            .all(|&id| id >= crate::evaluate::CLUSTER_NODE_ID_MIN)
-    );
-
-    let result = snapshot.compute(PowerStat::Life, 0)?;
-    assert_eq!(entry_ids(&result), vec![notable]);
-    assert_eq!(result.entries[0].points, path.len());
-    let expected = preview_delta(&state, path, 0, "Life");
-    assert!((result.entries[0].delta - expected).abs() < 1e-9);
+#[test]
+fn cluster_jewel_nodes_have_their_cluster_path() -> TestResult {
+    let result = cluster_snapshot()?.compute(&life(None))?;
+    let cluster: Vec<&NodePowerEntry> = result
+        .entries
+        .iter()
+        .filter(|entry| entry.node_id >= crate::evaluate::CLUSTER_NODE_ID_MIN)
+        .collect();
+    assert_ne!(cluster.len(), 0);
+    assert!(cluster.iter().all(|entry| entry.points.is_some()));
     Ok(())
 }
 
 #[test]
 fn parallel_power_matches_sequential_evaluation() -> TestResult {
-    let mut cluster = AppState::new();
-    cluster.load_bundle(cluster_bundle()?);
-    cluster.import_build(&CLUSTER_XML.replace(
-        "2 Added Passive Skills are Jewel Sockets",
-        "1 Added Passive Skill is Feed the Fury",
-    ))?;
-    let cases = [(poe1_state()?, 0), (cluster, 0), (poe2_socket_state()?, 1)];
-    for (state, weapon_set) in cases {
-        let snapshot = state.node_power_snapshot()?;
-        for stat in PowerStat::ALL {
-            let sequential = snapshot.compute_batch_on(stat, weapon_set, 1)?;
-            let parallel = snapshot.compute_batch_on(stat, weapon_set, MAX_POWER_WORKERS)?;
-            assert_eq!(sequential.results, parallel.results, "{stat:?}");
-            assert_eq!(
-                Some(&snapshot.compute(stat, weapon_set)?),
-                parallel.result(stat)
-            );
+    let cases = [
+        (poe1_state_with("1,2")?.node_power_snapshot()?, 0),
+        (cluster_snapshot()?, 0),
+        (poe2_socket_state()?.node_power_snapshot()?, 1),
+    ];
+    for (snapshot, weapon_set) in cases {
+        for metric in [
+            PowerMetric::OffenceDefence,
+            PowerMetric::Stat("Life".to_owned()),
+        ] {
+            let request = NodePowerRequest {
+                metric,
+                max_depth: None,
+                weapon_set,
+            };
+            let sequential = snapshot.compute_on(&request, 1)?;
+            let parallel = snapshot.compute_on(&request, MAX_POWER_WORKERS)?;
+            assert_eq!(sequential, parallel, "{request:?}");
         }
-    }
-    Ok(())
-}
-
-#[test]
-fn power_batch_holds_every_stat_of_a_finite_baseline() -> TestResult {
-    let state = poe1_state()?;
-    let snapshot = state.node_power_snapshot()?;
-
-    let batch = snapshot.compute_batch(PowerStat::Life, 0)?;
-
-    for stat in PowerStat::ALL {
-        let result = batch.result(stat).ok_or("stat is missing")?;
-        assert_eq!(result.stat, stat);
-        assert_eq!(
-            Some(result),
-            snapshot.compute_batch(stat, 0)?.result(stat),
-            "{stat:?} matches its own request"
-        );
-    }
-    let es = batch.result(PowerStat::Es).ok_or("es is missing")?;
-    assert_eq!(entry_ids(es), vec![3, 4]);
-    Ok(())
-}
-
-#[test]
-fn missing_baseline_calculates_only_the_requested_stat() -> TestResult {
-    let mut state = poe1_state()?;
-    // The test build has no skill, so it has no `TotalDPS`.
-    let batch = state
-        .node_power_snapshot()?
-        .compute_batch(PowerStat::Dps, 0)?;
-    assert_eq!(
-        batch.result(PowerStat::Dps).map(|r| r.entries.len()),
-        Some(0)
-    );
-
-    let dps = state.compute_node_power(PowerStat::Dps, 0)?;
-    assert_eq!(dps.entries, Vec::new());
-    assert!(dps.baseline_value.abs() < f64::EPSILON);
-    assert_eq!(state.cached_node_power(PowerStat::Dps, 0)?, Some(dps));
-    for stat in PowerStat::ALL
-        .into_iter()
-        .filter(|&stat| stat != PowerStat::Dps)
-    {
-        assert!(batch.result(stat).is_none(), "{stat:?} is not calculated");
-        assert_eq!(state.cached_node_power(stat, 0)?, None, "{stat:?}");
     }
     Ok(())
 }

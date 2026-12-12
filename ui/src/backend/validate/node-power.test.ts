@@ -1,25 +1,48 @@
 // Weapon sets, deltas, and IPC null payloads read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
+// Tauri payloads use null for Option::None.
+/* oxlint-disable unicorn/no-null */
+
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { demoBuild, demoTree } from "../mock-demo";
 import { parseAnointRankResult, parseNodePowerResult, parseTreeUrl } from "./node-power";
 import { createIpcClient } from "../ipc";
-import { mockNodePower } from "../mock-build/passive";
+import { demoBuild } from "../mock-demo";
 import { parseTreeSpecDiff } from "./compare";
 
 const COMMAND = "compute_node_power";
+const REQUEST = {
+  max_depth: 10,
+  metric: { kind: "stat", stat: "Life" },
+  weapon_set: 2,
+} as const;
+const ENTRY = {
+  allocated: false,
+  defence: null,
+  mastery_effect: null,
+  node_id: 7,
+  per_point: 6.25,
+  per_point_text: "6.3",
+  points: 2,
+  power: 12.5,
+  power_text: "12.5",
+};
+const CLUSTER = {
+  kind: "notable",
+  name: "Fettle",
+  node_id: 52_844,
+  power: 206,
+  power_text: "206",
+  stats: ["+40 to maximum Life"],
+};
 const VALID = {
-  baseline_value: 250,
-  entries: [
-    { delta: 12.5, node_id: 7, points: 2 },
-    { delta: -3, node_id: 9, points: 1 },
-  ],
-  max_abs_delta: 12.5,
-  stat: "life",
+  clusters: [CLUSTER],
+  entries: [ENTRY, { ...ENTRY, mastery_effect: 901, node_id: 9, points: null }],
+  lower_is_better: false,
+  request: REQUEST,
 };
 
 afterEach(() => {
@@ -27,58 +50,97 @@ afterEach(() => {
 });
 
 describe("node power IPC", () => {
-  it("calls compute_node_power with camelCase arguments and reads the result", async () => {
+  it("calls compute_node_power with the request and reads the result", async () => {
     const invoke = vi.fn<(cmd: string, args?: Record<string, unknown>) => Promise<unknown>>();
     invoke.mockResolvedValue(VALID);
     Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
 
-    await expect(createIpcClient().computeNodePower("life", 2)).resolves.toStrictEqual(VALID);
-    expect(invoke.mock.calls).toStrictEqual([[COMMAND, { stat: "life", weaponSet: 2 }]]);
+    await expect(createIpcClient().computeNodePower(REQUEST)).resolves.toStrictEqual(VALID);
+    expect(invoke.mock.calls).toStrictEqual([[COMMAND, { request: REQUEST }]]);
   });
 
-  it("reads the combined and full DPS stats", () => {
-    for (const stat of ["combined_dps", "full_dps"]) {
-      expect(parseNodePowerResult({ ...VALID, stat }, COMMAND).stat).toBe(stat);
-    }
+  it("reads the Offence/Defence metric and every depth", () => {
+    const request = { ...REQUEST, max_depth: null, metric: { kind: "offence_defence" } };
+    expect(parseNodePowerResult({ ...VALID, request }, COMMAND).request).toStrictEqual(request);
   });
 
-  it("rejects a missing or non-finite baseline", () => {
-    const missing: Record<string, unknown> = { ...VALID };
-    Reflect.deleteProperty(missing, "baseline_value");
-    expect(() => parseNodePowerResult(missing, COMMAND)).toThrow("baseline_value");
-    expect(() =>
-      parseNodePowerResult({ ...VALID, baseline_value: Number.POSITIVE_INFINITY }, COMMAND),
-    ).toThrow("expected 'baseline_value' to be a finite number");
-  });
-
-  it("rejects unknown stats and non-numeric deltas", () => {
-    expect(() => parseNodePowerResult({ ...VALID, stat: "mana" }, COMMAND)).toThrow(
-      "expected 'stat' to be a power stat",
+  it("rejects an unknown metric, weapon set, or a non-numeric power", () => {
+    const metric = { ...REQUEST, metric: { kind: "mana" } };
+    expect(() => parseNodePowerResult({ ...VALID, request: metric }, COMMAND)).toThrow(
+      "power metric",
     );
-    const badEntry = { ...VALID, entries: [{ delta: "big", node_id: 7, points: 2 }] };
+    const set = { ...REQUEST, weapon_set: 3 };
+    expect(() => parseNodePowerResult({ ...VALID, request: set }, COMMAND)).toThrow(
+      "expected 'weapon_set' to be 0, 1, or 2",
+    );
+    const badEntry = { ...VALID, entries: [{ ...ENTRY, power: "big" }] };
     expect(() => parseNodePowerResult(badEntry, COMMAND)).toThrow(
-      "expected 'delta' to be a finite number",
+      "expected 'power' to be a finite number",
     );
+  });
+
+  it("rejects a cluster row of another node kind, and a result without cluster rows", () => {
+    const mastery = { ...VALID, clusters: [{ ...CLUSTER, kind: "mastery" }] };
+    expect(() => parseNodePowerResult(mastery, COMMAND)).toThrow(
+      "expected 'clusters[0].kind' to be notable or keystone",
+    );
+    const { clusters: _clusters, ...withoutClusters } = VALID;
+    expect(() => parseNodePowerResult(withoutClusters, COMMAND)).toThrow("clusters");
   });
 });
 
 describe("mock node power", () => {
-  it("falls back to total DPS for combined DPS in the mock backend", () => {
-    const tree = demoTree("poe1");
-    const build = { ...demoBuild("poe1", true), stats: { TotalDPS: 1000 } };
-    const context = {
-      evaluate: (path: readonly number[]) => ({ TotalDPS: 1000 + 10 * path.length }),
-      tree,
-      weaponSet: 0,
-    } as const;
-    const combined = mockNodePower(build, "combined_dps", context);
+  it("measures each node alone and its path, and allocated nodes by their removal", async () => {
+    const mock = createIpcClient();
+    await mock.loadGameData("poe1", "/data");
+    await mock.importBuild("<PathOfBuilding/>", "new");
 
-    expect(combined.baseline_value).toBe(1000);
-    expect(combined).toStrictEqual({
-      ...mockNodePower(build, "dps", context),
-      stat: "combined_dps",
+    const life = await mock.computeNodePower({ ...REQUEST, max_depth: null, weapon_set: 0 });
+
+    // Nodes 1 to 4 are allocated, and each node gives 10 life. Keystone 6 is two points away.
+    const byNode = new Map(life.entries.map((each) => [each.node_id, each]));
+    expect([byNode.get(5)?.power, byNode.get(5)?.points]).toStrictEqual([10, 1]);
+    expect([byNode.get(6)?.power, byNode.get(6)?.points, byNode.get(6)?.per_point]).toStrictEqual([
+      10, 2, 10,
+    ]);
+    // Removing node 2 also removes nodes 3 and 4.
+    expect([byNode.get(2)?.allocated, byNode.get(2)?.power, byNode.get(2)?.points]).toStrictEqual([
+      true,
+      -10,
+      3,
+    ]);
+    const depth1 = await mock.computeNodePower({ ...REQUEST, max_depth: 1, weapon_set: 0 });
+    expect(
+      depth1.entries.filter((each) => !each.allocated).map((each) => each.node_id),
+    ).toStrictEqual([5]);
+  });
+
+  it("measures the cluster notables at each depth in the mock backend", async () => {
+    const mock = createIpcClient();
+    await mock.loadGameData("poe1", "/data");
+    await mock.importBuild("<PathOfBuilding/>", "new");
+
+    const depth1 = await mock.computeNodePower({ ...REQUEST, max_depth: 1, weapon_set: 0 });
+    const offence = await mock.computeNodePower({
+      ...REQUEST,
+      metric: { kind: "offence_defence" },
+      weapon_set: 0,
     });
-    expect(mockNodePower(build, "full_dps", context).baseline_value).toBe(0);
+
+    expect(depth1.clusters.map((each) => [each.name, each.power])).toStrictEqual([
+      ["Fettle", 10],
+      ["Disciple of the Slaughter", 10],
+    ]);
+    expect(offence.clusters).toStrictEqual([]);
+  });
+
+  it("rejects a weapon set on PoE 1 in the mock backend", async () => {
+    const mock = createIpcClient();
+    await mock.loadGameData("poe1", "/data");
+    await mock.importBuild("<PathOfBuilding/>", "new");
+    await expect(mock.computeNodePower(REQUEST)).rejects.toThrow(
+      "weapon set passive allocation is only supported for PoE 2",
+    );
   });
 });
 

@@ -14,7 +14,7 @@ mod timeless;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use pob_app::{AppState, GameBundle, PowerStat, evaluate_build};
+use pob_app::{AppState, GameBundle, evaluate_build};
 use pob_core::Game;
 
 use load::{CorpusBuild, Failed, LoadTimes, elapsed_ms, load_bundle, read_builds};
@@ -27,8 +27,8 @@ use timeless::{TimelessBench, run_timeless};
 const ITERATIONS: usize = 5;
 /// Most nodes of the preview sweep.
 const SWEEP_NODES: usize = 50;
-/// Stat of the node power measurement.
-const POWER_STAT: PowerStat = PowerStat::Dps;
+/// Output stat of the node power measurement.
+const POWER_STAT: &str = "TotalDPS";
 
 /// Inputs of [`run_bench`].
 #[derive(Debug, Clone)]
