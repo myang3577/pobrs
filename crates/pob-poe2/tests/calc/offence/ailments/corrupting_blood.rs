@@ -3,7 +3,7 @@
 use crate::common::builders::num;
 use crate::common::{calculate_request, eval_simple, gem_slot, map_entry, skill_with_stat_map};
 use crate::skills::skill_base_mods::base_mod;
-use pob_core::{CalcMode, CalcRequest};
+use pob_core::{CalcMode, CalcPurpose, CalcRequest};
 use serde_json::{Value, json};
 
 #[test]
@@ -58,8 +58,8 @@ fn bloodbarrier_scales_with_life_and_full_dps_counts_only_the_stronger_source() 
     Ok(())
 }
 
-fn corrupting_cry_skills() -> Value {
-    let warcry = skill_with_stat_map(
+fn corrupting_cry_skills() -> Result<Value, String> {
+    let mut warcry = skill_with_stat_map(
         "TestCry",
         Some(0.8),
         &["Warcry"],
@@ -67,6 +67,22 @@ fn corrupting_cry_skills() -> Value {
         &json!([]),
         &json!({}),
     );
+    // Levels 1 to 5, which Corrupted Cry inherits.
+    let (level, set_level) = (
+        warcry["levels"][0].clone(),
+        warcry["stat_sets"][0]["levels"][0].clone(),
+    );
+    for number in 2..=5 {
+        let mut next = level.clone();
+        next["level"] = json!(number);
+        warcry["levels"].as_array_mut().ok_or("levels")?.push(next);
+        let mut next = set_level.clone();
+        next["level"] = json!(number);
+        warcry["stat_sets"][0]["levels"]
+            .as_array_mut()
+            .ok_or("stat set levels")?
+            .push(next);
+    }
     let mut support = skill_with_stat_map(
         "SupportCorruptingCryTest",
         None,
@@ -98,7 +114,7 @@ fn corrupting_cry_skills() -> Value {
     stage_more["tags"] =
         json!([{ "type": "Multiplier", "var": "CorruptingCryStageAfterFirst", "limit": 9.0 }]);
     triggered["stat_sets"][0]["base_mods"] = json!([blood_flag, warcry_damage, stage_more]);
-    json!([warcry, support, triggered])
+    Ok(json!([warcry, support, triggered]))
 }
 
 fn corrupting_cry_full_dot(config: &str) -> Result<f64, String> {
@@ -107,6 +123,22 @@ fn corrupting_cry_full_dot(config: &str) -> Result<f64, String> {
 
 /// Full DPS of damage over time of a warcry with Corrupting Cry, in the calculation mode `mode`.
 fn corrupting_cry_full_dot_in(mode: CalcMode, config: &str) -> Result<f64, String> {
+    let request = CalcRequest {
+        mode,
+        ..CalcRequest::default()
+    };
+    let out = corrupting_cry(1, 1, config, &request)?;
+    num(&out, "FullDotDPS")
+}
+
+/// A warcry of level `level` with Corrupting Cry. The main skill is the active skill `main` of
+/// the group: 1 for the warcry, 2 for Corrupted Cry.
+fn corrupting_cry(
+    level: u32,
+    main: u32,
+    config: &str,
+    request: &CalcRequest<'_>,
+) -> Result<pob_poe2::calc::CalcOutput, String> {
     let gems = json!([{
         "id": "G/SupportCorruptingCryTest", "name": "SupportCorruptingCryTest",
         "granted_effect_id": "SupportCorruptingCryTest", "is_support": true,
@@ -114,19 +146,14 @@ fn corrupting_cry_full_dot_in(mode: CalcMode, config: &str) -> Result<f64, Strin
         "additional_granted_effect_ids": ["TriggeredCorruptingCryTest"],
         "secondary_granted_effect_id": null, "tags": []
     }]);
-    let slots = r#"<Skill mainActiveSkill="1" enabled="true" includeInFullDPS="true">
-        <Gem nameSpec="TestCry" skillId="TestCry" level="1" enabled="true"/>
+    let slots = format!(
+        r#"<Skill mainActiveSkill="{main}" enabled="true" includeInFullDPS="true">
+        <Gem nameSpec="TestCry" skillId="TestCry" level="{level}" enabled="true"/>
         <Gem nameSpec="SupportCorruptingCryTest" skillId="SupportCorruptingCryTest" level="1" enabled="true"/>
-        </Skill>"#;
-    let data = json!({ "gems": gems, "skills": corrupting_cry_skills() });
-    let request = CalcRequest {
-        mode,
-        ..CalcRequest::default()
-    };
-    num(
-        &calculate_request(&data, slots, config, &request)?.output,
-        "FullDotDPS",
-    )
+        </Skill>"#
+    );
+    let data = json!({ "gems": gems, "skills": corrupting_cry_skills()? });
+    Ok(calculate_request(&data, &slots, config, request)?.output)
 }
 
 #[test]
@@ -150,5 +177,23 @@ fn the_corrupted_blood_stages_of_the_config_need_the_effective_mode() -> Result<
         assert_eq!(corrupting_cry_full_dot_in(mode, "")?, 100.0, "{mode:?}");
     }
     assert_eq!(corrupting_cry_full_dot_in(CalcMode::Effective, "")?, 1000.0);
+    Ok(())
+}
+
+#[test]
+fn corrupted_cry_shows_the_level_of_the_warcry_as_its_own() -> Result<(), String> {
+    let request = CalcRequest {
+        purpose: CalcPurpose::Calcs,
+        ..CalcRequest::default()
+    };
+    let out = corrupting_cry(5, 2, "", &request)?;
+    assert_eq!(num(&out, "GemLevel")?, 5.0);
+    // `CalcPerform.lua:3720-3744`: the skill inherits the level of the warcry as its `GemLevel`,
+    // as upstream's Corrupted Cry of Seismic Cry of level 23 shows "23 ^8(level from gem)".
+    let lines = out.breakdowns.as_ref().and_then(|b| b.get("GemLevel"));
+    assert_eq!(
+        lines.map(|b| b.lines.clone()),
+        Some(vec!["5 ^8(level from gem)".to_owned(), "= 5".to_owned()])
+    );
     Ok(())
 }
