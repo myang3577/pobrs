@@ -446,7 +446,7 @@ fn config_buffs_onslaught_arcane_surge_tailwind_and_rage() -> Result<(), String>
 
     let out_atk_base = run(vec![skill_group("AttackStrikePlayer", 0)], Vec::new())?;
     let base_hit = out_atk_base
-        .number("AverageHit")
+        .number("MainHand.AverageHit")
         .ok_or("missing base hit")?;
     let out_atk_rage = run(
         vec![skill_group("AttackStrikePlayer", 0)],
@@ -459,7 +459,7 @@ fn config_buffs_onslaught_arcane_surge_tailwind_and_rage() -> Result<(), String>
         ],
     )?;
     let rage_hit = out_atk_rage
-        .number("AverageHit")
+        .number("MainHand.AverageHit")
         .ok_or("missing rage hit")?;
     // Unarmed 2..5 * 1.25 rounds to 3..6 (avg 4.5); * 1.05 crit = 4.725 vs base 3.675.
     assert!((base_hit - 3.675).abs() < 1e-9, "base={base_hit}");

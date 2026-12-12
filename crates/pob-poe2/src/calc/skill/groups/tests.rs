@@ -4,10 +4,10 @@ use pob_core::build_xml::{BuildDocument, GemSpec};
 use pob_core::mod_db::{Mod, ModStore, ModType};
 use pob_data_gen::game_data::{GameDataBundle, SkillOrigin};
 
-use super::{ItemGroups, with_item_groups, with_usable_item_levels};
+use super::{with_item_groups, with_usable_item_levels};
 use crate::calc::setup::Env;
 
-pub(super) fn item_groups(doc: &BuildDocument, data: &GameDataBundle) -> Option<ItemGroups> {
+pub(super) fn item_groups(doc: &BuildDocument, data: &GameDataBundle) -> Option<BuildDocument> {
     with_item_groups(doc, data, |_| false)
 }
 
@@ -85,7 +85,7 @@ fn data_with_skills(skills: &[serde_json::Value]) -> Result<GameDataBundle, Stri
 fn plain_group_with_the_granted_skill_takes_the_item_slot() -> Result<(), String> {
     let doc = parse(BUILD)?;
     let adopted = item_groups(&doc, &data(20)?).ok_or("no group adopted")?;
-    let groups = &adopted.doc.skill_sets[0].groups;
+    let groups = &adopted.skill_sets[0].groups;
     assert_eq!(groups[0].slot.as_deref(), Some("Weapon 1 Swap"));
     assert_eq!(groups[0].source.as_deref(), Some("Item:10:Chiming Staff"));
     assert_eq!(groups[0].gems.len(), 2);
@@ -108,7 +108,7 @@ fn granted_group_adopts_only_the_first_matching_plain_group() -> Result<(), Stri
     </SkillSet></Skills></PathOfBuilding2>"#;
     let doc = parse(xml)?;
     let adopted = item_groups(&doc, &data(20)?).ok_or("no group adopted")?;
-    let groups = &adopted.doc.skill_sets[0].groups;
+    let groups = &adopted.skill_sets[0].groups;
     assert_eq!(groups.len(), 2);
     assert_eq!(groups[0].gems[1].skill_id.as_deref(), Some("SupportA"));
     assert_eq!(groups[1].gems[1].skill_id.as_deref(), Some("SupportB"));
@@ -120,7 +120,7 @@ fn adopted_group_replaces_the_merged_granted_group_as_main_group() -> Result<(),
     let doc = parse(BUILD)?;
     assert_eq!(doc.meta.main_socket_group, 2);
     let adopted = item_groups(&doc, &data(20)?).ok_or("no group adopted")?;
-    assert_eq!(adopted.doc.meta.main_socket_group, 1);
+    assert_eq!(adopted.meta.main_socket_group, 1);
     Ok(())
 }
 
@@ -131,8 +131,8 @@ fn removed_granted_group_shifts_a_later_main_group() -> Result<(), String> {
         .replace("</SkillSet>", "<Skill enabled=\"true\"/></SkillSet>");
     let doc = parse(&xml)?;
     let adopted = item_groups(&doc, &data(20)?).ok_or("no group adopted")?;
-    assert_eq!(adopted.doc.skill_sets[0].groups.len(), 3);
-    assert_eq!(adopted.doc.meta.main_socket_group, 2);
+    assert_eq!(adopted.skill_sets[0].groups.len(), 3);
+    assert_eq!(adopted.meta.main_socket_group, 2);
     Ok(())
 }
 
@@ -146,7 +146,7 @@ fn disabled_granted_group_still_adopts() -> Result<(), String> {
     let doc = parse(&xml)?;
     let adopted = item_groups(&doc, &data(20)?).ok_or("no group adopted")?;
     assert_eq!(
-        adopted.doc.skill_sets[0].groups[0].slot.as_deref(),
+        adopted.skill_sets[0].groups[0].slot.as_deref(),
         Some("Weapon 1 Swap")
     );
     Ok(())
@@ -169,7 +169,11 @@ fn groups_with_another_level_are_not_adopted() -> Result<(), String> {
     );
     let doc = parse(&xml)?;
     let groups = item_groups(&doc, &data(20)?);
-    assert!(groups.is_none_or(|groups| groups.groups().len() == doc.skill_sets[0].groups.len()));
+    assert!(
+        groups.is_none_or(
+            |groups| groups.skill_sets[0].groups.len() == doc.skill_sets[0].groups.len()
+        )
+    );
     Ok(())
 }
 
@@ -186,14 +190,14 @@ fn gem_of_the_user_is_not_the_skill_of_the_item() -> Result<(), String> {
     let granted = item_groups(&saved, &bundle);
     // The granted group of the build stays, and so does the group of the gem.
     let count = saved.skill_sets[0].groups.len();
-    assert!(granted.is_none_or(|groups| groups.groups().len() == count));
+    assert!(granted.is_none_or(|groups| groups.skill_sets[0].groups.len() == count));
 
     let doc = build_with_item(
         "Grants Skill: Level 14 Sigil",
         r#"<Skill><Gem skillId="SigilOfPowerPlayer" level="14" quality="20"/></Skill>"#,
     )?;
     let granted = item_groups(&doc, &bundle).ok_or("no group")?;
-    let groups = &granted.doc.skill_sets[0].groups;
+    let groups = &granted.skill_sets[0].groups;
     let qualities: Vec<_> = groups.iter().map(|group| group.gems[0].quality).collect();
     assert_eq!(qualities, [Some(20), Some(0)]);
     assert!(groups[0].source.is_none());
@@ -227,9 +231,7 @@ const SELECTION_BUILD: &str = r#"<PathOfBuilding2><Build level="80" mainSocketGr
   </SkillSet></Skills></PathOfBuilding2>"#;
 
 fn adopt(xml: &str) -> Result<BuildDocument, String> {
-    Ok(item_groups(&parse(xml)?, &multi_skill_data()?)
-        .ok_or("no group adopted")?
-        .doc)
+    Ok(item_groups(&parse(xml)?, &multi_skill_data()?).ok_or("no group adopted")?)
 }
 
 #[test]
@@ -310,7 +312,7 @@ const PLAIN: &str = r#"<Skill enabled="true"><Gem skillId="Other" nameSpec="Othe
 fn item_adds_a_group_for_the_skill_that_it_grants() -> Result<(), String> {
     let doc = build_with_item("Grants Skill: Level 7 Sigil", PLAIN)?;
     let granted = item_groups(&doc, &data(20)?).ok_or("no group")?;
-    let groups = &granted.doc.skill_sets[0].groups;
+    let groups = &granted.skill_sets[0].groups;
     assert_eq!(groups.len(), 2);
     assert_eq!(groups[1].slot.as_deref(), Some("Weapon 1"));
     let gem = &groups[1].gems[0];
@@ -325,8 +327,8 @@ fn main_group_is_one_of_the_saved_groups() -> Result<(), String> {
     // the group that the item adds (`CalcSetup.lua:1083`).
     let doc = build_with_item("Grants Skill: Level 7 Sigil", PLAIN)?;
     let granted = item_groups(&doc, &data(20)?).ok_or("no group")?;
-    assert_eq!(granted.doc.skill_sets[0].groups.len(), 2);
-    assert_eq!(granted.doc.meta.main_socket_group, 1);
+    assert_eq!(granted.skill_sets[0].groups.len(), 2);
+    assert_eq!(granted.meta.main_socket_group, 1);
     Ok(())
 }
 
@@ -336,8 +338,8 @@ fn group_of_an_item_that_no_longer_grants_the_skill_is_removed() -> Result<(), S
         <Gem skillId="SigilOfPowerPlayer" nameSpec="Sigil" level="7"/></Skill>"#;
     let doc = build_with_item("", &format!("{stale}{PLAIN}"))?;
     let granted = item_groups(&doc, &data(20)?).ok_or("no change")?;
-    assert_eq!(granted.doc.skill_sets[0].groups.len(), 1);
-    assert_eq!(granted.doc.meta.main_socket_group, 1);
+    assert_eq!(granted.skill_sets[0].groups.len(), 1);
+    assert_eq!(granted.meta.main_socket_group, 1);
     Ok(())
 }
 
@@ -351,8 +353,26 @@ fn the_number_of_a_removed_main_group_stays() -> Result<(), String> {
     let granted = item_groups(&doc, &data(20)?).ok_or("no change")?;
     // Upstream follows only a kept main group, so number 3 now selects the last plain group
     // (`CalcSetup.lua:2134-2150`).
-    assert_eq!(granted.doc.skill_sets[0].groups.len(), 3);
-    assert_eq!(granted.doc.meta.main_socket_group, 3);
+    assert_eq!(granted.skill_sets[0].groups.len(), 3);
+    assert_eq!(granted.meta.main_socket_group, 3);
+    Ok(())
+}
+
+#[test]
+fn a_merge_before_a_stale_main_group_keeps_its_number() -> Result<(), String> {
+    let legacy = r#"<Skill enabled="true"><Gem skillId="SigilOfPowerPlayer" level="7"/></Skill>"#;
+    let granted = r#"<Skill enabled="true" slot="Weapon 1" source="Item:3:Rattling Sceptre">
+        <Gem skillId="SigilOfPowerPlayer" level="7"/></Skill>"#;
+    let stale = r#"<Skill enabled="true" slot="Weapon 1" source="Item:9:Withered Wand">
+        <Gem skillId="WeaponGrantedChaosboltPlayer" level="18"/></Skill>"#;
+    let groups = [legacy, granted, stale].concat();
+    let mut doc = build_with_item("Grants Skill: Level 7 Sigil", &groups)?;
+    doc.meta.main_socket_group = 3;
+    let resolved = item_groups(&doc, &data(20)?).ok_or("no change")?;
+    // The plain group adopts the item group and the stale main group goes. Upstream sets the
+    // number only for a kept main group, so it stays 3 (`CalcSetup.lua:2134-2150`).
+    assert_eq!(resolved.skill_sets[0].groups.len(), 1);
+    assert_eq!(resolved.meta.main_socket_group, 3);
     Ok(())
 }
 
@@ -369,7 +389,7 @@ fn item_skill_has_a_level_that_the_attributes_allow() -> Result<(), String> {
     let mut env = Env::new(&constants);
     env.level = 80;
     let level = |env: &Env<'_>| {
-        with_usable_item_levels(&granted.doc, env, &bundle)
+        with_usable_item_levels(&granted, env, &bundle)
             .map_or(Some(15), |doc| doc.skill_sets[0].groups[1].gems[0].level)
     };
     // Level 10 of the skill needs level 20 and 38 Intelligence.

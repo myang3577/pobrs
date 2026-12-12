@@ -1,7 +1,9 @@
 //! Socket groups of the skills that items and passives grant (`CalcSetup.lua:1890-2140`).
 
 mod build_groups;
+mod explode;
 mod item_skills;
+mod list;
 mod slot_supports;
 #[cfg(test)]
 mod slot_tests;
@@ -14,111 +16,55 @@ mod tree_tests;
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, SkillWeaponSets};
 use pob_core::mod_db::{EvalConfig, ModStore};
-use pob_data_gen::game_data::{GameDataBundle, SkillOrigin};
+use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillOrigin};
 
 pub use self::build_groups::with_granted_groups;
+pub(in crate::calc) use self::build_groups::{with_granted_groups_of, with_main_group_in_list};
+pub(in crate::calc) use self::explode::{MonsterExplosion, explode_sources};
 use self::item_skills::{ItemSkill, SlotItems, source_key};
+use self::list::GrantedGroups;
 use self::slot_supports::SlotSupports;
-pub(in crate::calc) use self::thorns::without_unused_thorns;
+pub(in crate::calc) use self::thorns::with_thorns;
 pub(in crate::calc) use self::tree::with_tree_groups;
 use super::{gem_skill, granted_skill_level};
-use crate::calc::setup::weapon_sets::DEFAULT_ATTACK_SOURCE;
-use crate::calc::setup::{Env, active_item_set, gem_stat_requirement};
+use crate::calc::setup::{Env, gem_stat_requirement};
 
-/// A build with the socket groups of the skills that its items grant.
-pub(in crate::calc) struct ItemGroups {
-    pub(in crate::calc) doc: BuildDocument,
-    /// Index that each group has in the original build. `None` for a new group.
-    original_indices: Vec<Option<usize>>,
-    set_index: usize,
-    /// Whether an item grants the skill of each group.
-    granted: Vec<bool>,
-    /// Index of the main group. `None` after its removal.
-    main: Option<usize>,
+/// A gem of level 1 and quality 0 with `skill`, which the groups that upstream adds have.
+fn level_1_gem(skill: &SkillDef) -> GemSpec {
+    GemSpec {
+        skill_id: Some(skill.id.clone()),
+        name_spec: skill.name.clone(),
+        level: Some(1),
+        quality: Some(0),
+        enabled: true,
+        count: 1,
+        ..GemSpec::default()
+    }
 }
 
-impl ItemGroups {
-    fn new(doc: &BuildDocument, set_index: usize) -> Self {
-        let count = doc.skill_sets[set_index].groups.len();
-        let mut doc = doc.clone();
-        // Upstream selects the main group among the saved groups, before it adds the groups of
-        // items (`CalcSetup.lua:1083`).
-        let last = u32::try_from(count.max(1)).unwrap_or(u32::MAX);
-        doc.meta.main_socket_group = doc.meta.main_socket_group.min(last);
-        let main = main_group_index(&doc);
-        Self {
-            doc,
-            original_indices: (0..count).map(Some).collect(),
-            set_index,
-            granted: vec![false; count],
-            main,
-        }
-    }
-
-    fn groups(&self) -> &[SkillGroup] {
-        &self.doc.skill_sets[self.set_index].groups
-    }
-
-    fn groups_mut(&mut self) -> &mut Vec<SkillGroup> {
-        &mut self.doc.skill_sets[self.set_index].groups
-    }
-
+impl GrantedGroups {
     /// Adds the group of `skill`, or updates the group that the build has for it. Returns the
     /// index of the group.
     fn grant(&mut self, skill: &ItemSkill<'_>) -> usize {
         let index = match (self.group_of(skill), self.legacy_group_of(skill)) {
-            (Some(own), Some(legacy)) => {
-                self.merge(own, legacy);
-                legacy - usize::from(own < legacy)
-            }
+            (Some(own), Some(legacy)) => self.merge(own, legacy),
             (Some(index), None) | (None, Some(index)) => index,
             (None, None) => self.push_group(),
         };
         self.granted[index] = true;
-        skill.update(&mut self.groups_mut()[index]);
+        skill.update(&mut self.groups[index]);
         index
-    }
-
-    /// Whether upstream calculates the build again after it adds the groups of items, because the
-    /// main group has another number or weapon set than in `original` (`CalcSetup.lua:2155-2167`).
-    fn restarts(&self, original: &BuildDocument) -> bool {
-        let main = |doc: &BuildDocument, groups: &[SkillGroup]| {
-            let last = u32::try_from(groups.len().max(1)).unwrap_or(u32::MAX);
-            let number = doc.meta.main_socket_group.min(last);
-            let group = usize::try_from(number)
-                .ok()
-                .and_then(|n| groups.get(n.checked_sub(1)?));
-            (number, weapon_set(doc, group))
-        };
-        let before = &original.skill_sets[self.set_index].groups;
-        main(original, before) != main(&self.doc, self.groups())
-    }
-
-    /// Adds an empty group at the end. Returns its index.
-    fn push_group(&mut self) -> usize {
-        self.groups_mut().push(SkillGroup {
-            enabled: true,
-            main_active_skill: 1,
-            main_active_skill_calcs: 1,
-            ..SkillGroup::default()
-        });
-        self.original_indices.push(None);
-        self.granted.push(false);
-        self.groups().len() - 1
     }
 
     /// Index of the group that the build has for `skill`. An item can grant a skill twice.
     fn group_of(&self, skill: &ItemSkill<'_>) -> Option<usize> {
         let groups = || {
-            self.groups()
-                .iter()
-                .enumerate()
-                .filter_map(|(index, group)| {
-                    (skill.is_source_of(group)
-                        && group.slot.as_deref() == Some(skill.slot)
-                        && skill.is_first_gem_of(group))
-                    .then_some(index)
-                })
+            self.groups.iter().enumerate().filter_map(|(index, group)| {
+                (skill.is_source_of(group)
+                    && group.slot.as_deref() == Some(skill.slot)
+                    && skill.is_first_gem_of(group))
+                .then_some(index)
+            })
         };
         groups()
             .find(|&index| !self.granted[index])
@@ -135,8 +81,8 @@ impl ItemGroups {
         let highest = skill.skill.levels.iter().map(|l| l.level).max();
         let normalized =
             highest.map_or(skill.level, |highest| skill.level.clamp(1, highest.max(1)));
-        (0..self.groups().len()).find(|&index| {
-            let group = &self.groups()[index];
+        (0..self.groups.len()).find(|&index| {
+            let group = &self.groups[index];
             let level = group.gems.first().and_then(|gem| gem.level);
             let matches = if skill.is_default_attack() {
                 let sets = group.weapon_sets;
@@ -151,45 +97,32 @@ impl ItemGroups {
         })
     }
 
-    /// Merges the granted group at `granted_index` into the plain group at `legacy_index`. The
-    /// plain group becomes the main group when the granted group was the main group.
-    fn merge(&mut self, granted_index: usize, legacy_index: usize) {
-        let granted = self.groups()[granted_index].clone();
-        for extra in granted.gems.iter().skip(1) {
-            add_gem(&mut self.groups_mut()[legacy_index], extra);
-        }
-        self.remove(granted_index, Some(legacy_index));
-    }
-
-    /// Removes the group at `index`. Its index in the build becomes the one of the group at
-    /// `merged_into`.
-    fn remove(&mut self, index: usize, merged_into: Option<usize>) {
-        let shifted = |other: usize| other - usize::from(other > index);
-        let remap = |other: usize| {
-            if other == index {
-                merged_into.map(shifted)
-            } else {
-                Some(shifted(other))
-            }
+    /// Gives each skill that an item grants a group, and each default attack of a weapon. A plain
+    /// group that holds the same skill and level takes over the item slot, as upstream does for a
+    /// build that is older than the granted groups. It keeps its own settings, such as its main
+    /// active skill (`CalcSetup.lua:1904-2025`). `original` is the groups of the build.
+    fn grant_item_skills(
+        &mut self,
+        doc: &BuildDocument,
+        original: &[SkillGroup],
+        data: &GameDataBundle,
+        has_flag: &dyn Fn(&str) -> bool,
+    ) {
+        let items = SlotItems {
+            doc,
+            data,
+            has_flag,
         };
-        self.groups_mut().remove(index);
-        self.original_indices.remove(index);
-        self.granted.remove(index);
-        // The number of the main group follows the group. It stays when the group is removed
-        // (`CalcSetup.lua:2134-2150`).
-        self.main = self.main.and_then(remap);
-        if let Some(main) = self.main {
-            self.doc.meta.main_socket_group = u32::try_from(main + 1).unwrap_or(1);
-        }
-    }
-
-    /// Removes the groups of items that no longer grant their skill.
-    fn remove_stale(&mut self) {
-        for index in (0..self.groups().len()).rev() {
-            if is_item_group(&self.groups()[index]) && !self.granted[index] {
-                self.remove(index, None);
+        let mut skills = items.granted_skills();
+        skills.extend(items.default_attacks());
+        let mut slot_supports = SlotSupports::of_groups(original, data);
+        for skill in &skills {
+            let index = self.grant(skill);
+            if !skill.is_default_attack() {
+                slot_supports.add_to(skill, &mut self.groups[index]);
             }
         }
+        slot_supports.clear_slots(self);
     }
 }
 
@@ -231,11 +164,12 @@ impl ItemSkill<'_> {
 }
 
 /// Whether an item or the default attack of a weapon adds `group`.
+#[cfg(test)]
 fn is_item_group(group: &SkillGroup) -> bool {
-    group
-        .source
-        .as_deref()
-        .is_some_and(|source| source.starts_with("Item:") || source == DEFAULT_ATTACK_SOURCE)
+    group.source.as_deref().is_some_and(|source| {
+        source.starts_with("Item:")
+            || source == crate::calc::setup::weapon_sets::DEFAULT_ATTACK_SOURCE
+    })
 }
 
 /// Makes the skill `skill_id` the first gem of `group`, with the settings of a granted skill.
@@ -265,25 +199,6 @@ fn add_gem(group: &mut SkillGroup, gem: &GemSpec) {
     }
 }
 
-/// The weapon set that `group` uses, 1 or 2 (`GetSocketGroupWeaponSet`, `SkillsTab.lua:1398`).
-fn weapon_set(doc: &BuildDocument, group: Option<&SkillGroup>) -> u8 {
-    match group.map_or(SkillWeaponSets::Both, |group| group.weapon_sets) {
-        SkillWeaponSets::Both
-            if active_item_set(doc).is_some_and(|set| set.use_second_weapon_set) =>
-        {
-            2
-        }
-        SkillWeaponSets::Both | SkillWeaponSets::Set1 => 1,
-        SkillWeaponSets::Set2 => 2,
-    }
-}
-
-fn main_group_index(doc: &BuildDocument) -> Option<usize> {
-    usize::try_from(doc.meta.main_socket_group)
-        .ok()
-        .and_then(|main| main.checked_sub(1))
-}
-
 fn active_set_index(doc: &BuildDocument) -> Option<usize> {
     doc.skill_sets
         .iter()
@@ -291,57 +206,20 @@ fn active_set_index(doc: &BuildDocument) -> Option<usize> {
         .or_else(|| (!doc.skill_sets.is_empty()).then_some(0))
 }
 
-/// Returns `doc` with one socket group for each skill that an item grants, and without the groups
-/// of items that grant no skill. A plain group that holds the same skill and level takes over the
-/// item slot, as upstream does for a build that is older than the granted groups. It keeps its own
-/// settings, such as its main active skill (`CalcSetup.lua:1904-2025`, `:2110-2135`).
-///
-/// `has_flag` tells whether the passives set a flag. Returns `None` when no group changes.
+/// Returns `doc` with the groups of the skills that its items grant, and without the groups of
+/// items that grant no skill. `has_flag` tells whether the passives set a flag. `None` when no
+/// group changes.
+#[cfg(test)]
 pub(in crate::calc) fn with_item_groups(
     doc: &BuildDocument,
     data: &GameDataBundle,
     has_flag: impl Fn(&str) -> bool,
-) -> Option<ItemGroups> {
-    item_groups_pass(doc, data, &has_flag, true)
-}
-
-/// One pass of [`with_item_groups`]. Upstream restarts the calculation at most once
-/// (`override.weaponSet`, `CalcSetup.lua:2158`).
-fn item_groups_pass(
-    doc: &BuildDocument,
-    data: &GameDataBundle,
-    has_flag: &dyn Fn(&str) -> bool,
-    may_restart: bool,
-) -> Option<ItemGroups> {
+) -> Option<BuildDocument> {
     let set_index = active_set_index(doc)?;
-    let groups = &doc.skill_sets[set_index].groups;
-    let items = SlotItems {
-        doc,
-        data,
-        has_flag,
-    };
-    let mut skills = items.granted_skills();
-    skills.extend(items.default_attacks());
-    if skills.is_empty() && !groups.iter().any(is_item_group) {
-        return None;
-    }
-    let mut slot_supports = SlotSupports::of_groups(groups, data);
-    let mut result = ItemGroups::new(doc, set_index);
-    for skill in &skills {
-        let index = result.grant(skill);
-        if !skill.is_default_attack() {
-            slot_supports.add_to(skill, &mut result.groups_mut()[index]);
-        }
-    }
-    slot_supports.clear_slots(&mut result);
-    result.remove_stale();
-    // Upstream calculates the build again when the main group has another number or weapon set
-    // (`CalcSetup.lua:2155-2167`).
-    if may_restart && result.restarts(doc) {
-        let again = item_groups_pass(&result.doc, data, has_flag, false);
-        return again.or(Some(result));
-    }
-    (result.groups() != groups).then_some(result)
+    let mut list = GrantedGroups::new(doc, set_index);
+    list.grant_item_skills(doc, &doc.skill_sets[set_index].groups, data, &has_flag);
+    list.remove_unmarked(is_item_group);
+    list.into_doc(doc, set_index)
 }
 
 /// Returns `doc` where the level of the skills of items is one whose level and attribute

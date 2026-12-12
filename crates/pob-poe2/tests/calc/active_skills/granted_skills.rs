@@ -161,3 +161,36 @@ fn hidden_effect_of_a_gem_is_not_an_active_skill() -> Result<(), String> {
     assert!((ratio - 1.0 / 3.0).abs() < 1e-9, "{ratio}");
     Ok(())
 }
+
+#[test]
+fn support_of_one_skill_of_a_gem_raises_the_level_of_every_skill_of_the_gem() -> Result<(), String>
+{
+    // Upstream: Fire Mastery supports Meteor, not Apocalypse, and still raises the level of
+    // Apocalypse, a skill of the same gem, from 28 to 29.
+    let property = json!({ "keyword": "grants_active_skill", "key": "level" });
+    let level =
+        crate::common::builders::mod_json("SupportedGemProperty", "LIST", &property, &json!([]));
+    let mut mastery = crate::common::skill_with_stat_map(
+        "Mastery",
+        None,
+        &[],
+        &[],
+        &json!([{ "key": "level", "value": 1.0 }]),
+        &json!({ "level": { "mods": [level], "groups": [], "div": null, "mult": null,
+                            "value": null, "base": null, "skill_flag": null } }),
+    );
+    mastery["is_support"] = json!(true);
+    mastery["require_skill_types"] = json!(["Fire"]);
+    let skills = [
+        leveled_spell("First", &[]),
+        leveled_spell("Meteor", &["Fire"]),
+        mastery,
+    ];
+    let defs = [gem(&["First", "Meteor"], false)];
+    let group = [("First", LEVEL_1), ("Mastery", LEVEL_1)];
+    let first = eval_group(&skills, &defs, &group, 1)?;
+    assert_eq!(num(&first, "GemLevel")?, 2.0);
+    let meteor = eval_group(&skills, &defs, &group, 2)?;
+    assert_eq!(num(&meteor, "GemLevel")?, 2.0);
+    Ok(())
+}

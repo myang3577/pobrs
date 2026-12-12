@@ -117,14 +117,13 @@ pub fn stat_breakdown(
     let result = calculate_with(build, *data, Some(&mut breakdown), &request);
     offence::capture_output(&mut breakdown, &result.output);
     // An attack has some stats, such as `Accuracy`, only in the output of each weapon.
-    let main_hand = format!("MainHand.{stat_key}");
-    Ok(result
-        .output
-        .number(stat_key)
-        .or_else(|| result.output.number(&main_hand))
-        .filter(|value| value.is_finite())
-        .map(|value| {
-            breakdown.final_value = value;
-            breakdown
-        }))
+    let value = result.output.number(stat_key).or_else(|| {
+        ["MainHand", "OffHand"]
+            .into_iter()
+            .find_map(|hand| result.output.number(&format!("{hand}.{stat_key}")))
+    });
+    Ok(value.filter(|value| value.is_finite()).map(|value| {
+        breakdown.final_value = value;
+        breakdown
+    }))
 }

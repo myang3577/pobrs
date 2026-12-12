@@ -2,7 +2,7 @@
 
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
-use pob_data_gen::game_data::{GameDataBundle, SkillOrigin};
+use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillOrigin};
 use pob_data_gen::tree::PassiveTreeData;
 
 use crate::calc::tests::{constants, game_data, ranger_tree, test_env};
@@ -11,6 +11,58 @@ use crate::calc::{Poe2GameData, buffs, calculate_build, with_changed_gems, with_
 #[test]
 fn tree_granted_virtuous_barrier_scales_with_motes() -> Result<(), String> {
     assert_eq!(barrier_life_inc("")?, 6.0);
+    Ok(())
+}
+
+#[test]
+fn support_gem_that_grants_a_skill_adds_motes() -> Result<(), String> {
+    // Upstream counts the motes of each gem with an active skill, such as Charged Mark, a support
+    // gem with a Dexterity requirement (`CalcSetup.lua:2319-2338`): 3 + 2 + 2.
+    let (tree, mut data, doc) = barrier_build(
+        r#"<Skill enabled="true"><Gem nameSpec="Charger" skillId="Charger" level="1" enabled="true"/></Skill>"#,
+        "Attack",
+        "",
+    )?;
+    let support = data
+        .skills
+        .iter()
+        .find(|skill| skill.id == "Boost")
+        .cloned()
+        .ok_or("no support")?;
+    let granted = data
+        .skills
+        .iter()
+        .find(|skill| skill.id == "Shot")
+        .cloned()
+        .ok_or("no skill")?;
+    let mut gem = data
+        .gems
+        .iter()
+        .find(|gem| gem.id == "G/Boost")
+        .cloned()
+        .ok_or("no gem")?;
+    let ids = |id: &str| (id.to_owned(), format!("G/{id}"));
+    (gem.name, gem.id) = ids("Charger");
+    gem.granted_effect_id = "Charger".to_owned();
+    gem.req_dex = 100;
+    gem.additional_granted_effect_ids = vec!["ChargerSkill".to_owned()];
+    data.skills.push(SkillDef {
+        id: "Charger".to_owned(),
+        name: "Charger".to_owned(),
+        ..support
+    });
+    data.skills.push(SkillDef {
+        id: "ChargerSkill".to_owned(),
+        name: "Charger Skill".to_owned(),
+        ..granted
+    });
+    data.gems.push(gem);
+    let data = game_data(&serde_json::to_string(&data).map_err(|e| e.to_string())?)?;
+    let env = test_env(&doc, &tree, &data)?;
+    assert_eq!(
+        env.db.state.multipliers.get("DexterityMoteSkillCount"),
+        Some(&7.0)
+    );
     Ok(())
 }
 

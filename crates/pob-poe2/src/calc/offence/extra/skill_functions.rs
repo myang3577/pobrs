@@ -1,10 +1,12 @@
 //! Skills whose data depends on their modifiers: the stages of multi-stage skills, the
-//! `preDamageFunc` of `Data/Skills` upstream, and corpse explosions.
+//! `preDamageFunc` of `Data/Skills` upstream, and corpse and monster explosions.
 
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 
 use super::projectiles::projectile_count;
-use crate::calc::skill::{MainSkill, SkillSetup};
+use crate::calc::damage::TYPES;
+use crate::calc::setup::Env;
+use crate::calc::skill::{MainSkill, MonsterExplosion, SkillSetup, explode_sources};
 
 /// Skills whose hit time and channel time are `channelPercentOfAttackTime` of their attack time.
 /// Other skills with that stat, such as Plasma Blast, keep their normal hit rate.
@@ -146,5 +148,203 @@ pub(in crate::calc::offence) fn apply_corpse_explosion(enemy_life: f64, setup: &
     let keys = ["Min", "Max"].map(|bound| format!("{kind}Bonus{bound}"));
     for key in keys {
         setup.data.insert(key, damage);
+    }
+}
+
+/// An `ExplodeMod`: enemies that the player kills explode with `chance` percent, and deal
+/// `amount` percent of their life as damage of `kind`.
+struct ExplodeMod {
+    kind: String,
+    chance: f64,
+    amount: f64,
+}
+
+impl ExplodeMod {
+    fn new(value: &ModValue) -> Option<Self> {
+        let ModValue::ListEntry(fields) = value else {
+            return None;
+        };
+        match (
+            fields.get("type"),
+            fields.get("value"),
+            fields.get("amount"),
+        ) {
+            (
+                Some(ModValue::Text(kind)),
+                Some(ModValue::Number(chance)),
+                Some(ModValue::Number(amount)),
+            ) => Some(Self {
+                kind: kind.clone(),
+                chance: *chance,
+                amount: *amount,
+            }),
+            _ => None,
+        }
+    }
+
+    /// The damage types and the share of each, in percent. A random element is each element for
+    /// a third of the time.
+    fn shares(&self, amount: f64) -> Vec<(&str, f64)> {
+        if self.kind == "RandomElement" {
+            ["Fire", "Cold", "Lightning"]
+                .map(|kind| (kind, amount / 3.0))
+                .to_vec()
+        } else {
+            vec![(self.kind.as_str(), amount)]
+        }
+    }
+}
+
+fn explode_percentage(kind: &str) -> String {
+    format!("{kind}EffectiveExplodePercentage")
+}
+
+/// The explode source of the explosion gem of `main`: the gem at index `n` of its group uses the
+/// source at index `n`.
+fn gem_explode_source(env: &Env, main: &MainSkill<'_>) -> Option<String> {
+    let gem = main.gem?;
+    let index = main
+        .group_gems
+        .iter()
+        .position(|other| std::ptr::eq(other, gem))?;
+    explode_sources(env).into_iter().nth(index)
+}
+
+/// The explosions of `source` only. The last one sets the chance, which the second stat set
+/// ignores.
+fn source_explosion(
+    explode_mods: &[(Option<String>, ExplodeMod)],
+    source: Option<&str>,
+    setup: &mut SkillSetup,
+) -> f64 {
+    let mut chance = 0.0;
+    let own = explode_mods
+        .iter()
+        .filter(|(mod_source, _)| source.is_some() && mod_source.as_deref() == source);
+    for (_, explode) in own {
+        for (kind, share) in explode.shares(explode.amount) {
+            setup.data.insert(explode_percentage(kind), share);
+        }
+        chance = if setup.stat_set_index == 1 {
+            1.0
+        } else {
+            explode.chance / 100.0
+        };
+    }
+    chance
+}
+
+/// The average explosion of all sources. The chances of the explosions with the same type and
+/// amount add up.
+fn average_explosion(explode_mods: &[(Option<String>, ExplodeMod)], setup: &mut SkillSetup) -> f64 {
+    let mut summed: Vec<(&ExplodeMod, f64)> = Vec::new();
+    for (_, explode) in explode_mods {
+        let same = |(other, _): &&mut (&ExplodeMod, f64)| {
+            other.kind == explode.kind && other.amount.total_cmp(&explode.amount).is_eq()
+        };
+        match summed.iter_mut().find(same) {
+            Some((_, total)) => *total += explode.chance / 100.0,
+            None => summed.push((explode, explode.chance / 100.0)),
+        }
+    }
+    let mut chance = 0.0;
+    for (explode, part) in summed {
+        for (kind, share) in explode.shares(explode.amount * part) {
+            *setup.data.entry(explode_percentage(kind)).or_default() += share;
+        }
+        chance = 1.0 - (1.0 - chance) * (1.0 - part);
+    }
+    chance
+}
+
+/// Sets the damage and the chance of the explosion of an enemy that the player kills
+/// (`EnemyExplode`). The first two stat sets use the modifiers of the explode source of the gem;
+/// the second one ignores their chance. The third one averages the modifiers of all sources
+/// (`Data/Skills/other.lua:21147-21196`). The damage is a share of the life of the enemy
+/// (`CalcOffence.lua:2559-2572`).
+pub(in crate::calc::offence) fn apply_monster_explosion(
+    (env, main): (&Env, &MainSkill<'_>),
+    db: (&ModDB<'_>, &EvalConfig),
+    enemy_life: f64,
+    setup: &mut SkillSetup,
+) {
+    if setup.skill_flags.contains("monsterExplode") {
+        explode(db, &|| gem_explode_source(env, main), enemy_life, setup);
+    }
+}
+
+/// [`apply_monster_explosion`] with `source`, which gives the explode source of the gem.
+fn explode(
+    (db, cfg): (&ModDB<'_>, &EvalConfig),
+    source: &dyn Fn() -> Option<String>,
+    enemy_life: f64,
+    setup: &mut SkillSetup,
+) {
+    let explode_mods: Vec<_> = db
+        .tabulate(Some(ModType::List), &["ExplodeMod"], cfg)
+        .into_iter()
+        .filter_map(|entry| Some((entry.source_mod.source, ExplodeMod::new(&entry.value)?)))
+        .collect();
+    let chance = if setup.stat_set_index == 2 {
+        average_explosion(&explode_mods, setup)
+    } else {
+        source_explosion(&explode_mods, source().as_deref(), setup)
+    };
+    let monster_life = setup.data.get("corpseLife").copied().unwrap_or(enemy_life);
+    for kind in TYPES {
+        let share = setup.data.get(&explode_percentage(kind)).copied();
+        let damage = share.unwrap_or(0.0) * monster_life / 100.0;
+        for bound in ["Min", "Max"] {
+            setup.data.insert(format!("{kind}{bound}"), damage);
+        }
+    }
+    setup.monster_explosion = Some(MonsterExplosion {
+        chance: (chance * 100.0).min(100.0),
+        monster_life,
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::mod_db::{EvalConfig, ModDB, ModStore};
+
+    use super::explode;
+    use crate::calc::skill::SkillSetup;
+
+    #[test]
+    fn average_of_all_sources_adds_the_chances_of_equal_explosions() {
+        let mut db = ModDB::new();
+        for (line, source) in [
+            (
+                "Enemies you Kill have a 30% chance to Explode, dealing a tenth of their maximum Life as Fire Damage",
+                "Tree:A",
+            ),
+            (
+                "Enemies you Kill have a 20% chance to Explode, dealing a tenth of their maximum Life as Fire Damage",
+                "Tree:B",
+            ),
+            (
+                "Enemies you Kill have a 50% chance to Explode, dealing a quarter of their maximum Life as Cold Damage",
+                "Tree:C",
+            ),
+        ] {
+            let mods = crate::mod_parser::parse_mod(line).mods;
+            db.add_list(
+                &mods
+                    .into_iter()
+                    .map(|m| m.with_source(source))
+                    .collect::<Vec<_>>(),
+            );
+        }
+        let mut setup = SkillSetup {
+            stat_set_index: 2,
+            ..SkillSetup::default()
+        };
+        explode((&db, &EvalConfig::default()), &|| None, 2000.0, &mut setup);
+        // Fire: 10% of the life at a chance of 0.3 + 0.2. Cold: 25% at a chance of 0.5.
+        assert_eq!(setup.data.get("FireMin"), Some(&100.0));
+        assert_eq!(setup.data.get("ColdMin"), Some(&250.0));
+        let explosion = setup.monster_explosion.map(|explosion| explosion.chance);
+        assert_eq!(explosion, Some(75.0));
     }
 }

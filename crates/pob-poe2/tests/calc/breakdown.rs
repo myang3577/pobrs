@@ -2,11 +2,11 @@
 
 use pob_core::CalcMode;
 use pob_core::breakdown::StatBreakdown;
-use pob_core::build_xml::BuildDocument;
+use pob_core::build_xml::{BuildDocument, SkillSet, Unmodelled};
 use pob_core::mod_db::ModType;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe2::calc::{
-    CalcError, Poe2GameData, SUPPORTED_BREAKDOWN_STATS, calculate_build, stat_breakdown,
+    CalcError, CalcOutput, Poe2GameData, SUPPORTED_BREAKDOWN_STATS, calculate_build, stat_breakdown,
 };
 use serde_json::{Value, json};
 
@@ -94,7 +94,14 @@ Implicits: 0
     let config = format!(
         r#"{NO_QUESTS}<Input name="customMods" string="+7 to maximum Life&#10;+40% to Fire Resistance&#10;+5 to Spirit&#10;15% increased Damage&#10;Gain Deflection Rating equal to 50% of Evasion Rating"/>"#
     );
-    let doc = build(1, "1,2,5,8", "", items, &config)?;
+    let mut doc = build(1, "1,2,5,8", "", items, &config)?;
+    // The mace grants its default attack in a group of the skill set (`CalcSetup.lua:707-716`).
+    doc.skill_sets.push(SkillSet {
+        id: 1,
+        title: None,
+        groups: Vec::new(),
+        unmodelled: Unmodelled::default(),
+    });
     let constants = standard_constants()?;
     let input = Poe2GameData {
         tree: &tree,
@@ -102,21 +109,25 @@ Implicits: 0
         constants: &constants,
     };
     let result = calculate_build(&doc, &tree, &data, &constants);
+    assert_breakdown_totals(&doc, &input, &result.output)?;
+    Ok(())
+}
+
+fn assert_breakdown_totals(
+    doc: &BuildDocument,
+    input: &Poe2GameData<'_>,
+    output: &CalcOutput,
+) -> TestResult {
     for &key in SUPPORTED_BREAKDOWN_STATS {
         if matches!(key, "IgniteDPS" | "BleedDPS" | "PoisonDPS" | "LifeRecharge") {
-            let detail = stat_breakdown(&doc, &input, CalcMode::Effective, key)?;
-            assert_eq!(
-                result.output.number(key),
-                detail.map(|b| b.final_value),
-                "{key}"
-            );
+            let detail = stat_breakdown(doc, input, CalcMode::Effective, key)?;
+            assert_eq!(output.number(key), detail.map(|b| b.final_value), "{key}");
             continue;
         }
-        let detail = required_breakdown(&doc, &input, key)?;
-        let value = result
-            .output
+        let detail = required_breakdown(doc, input, key)?;
+        let value = output
             .number(key)
-            .or_else(|| result.output.number(&format!("MainHand.{key}")));
+            .or_else(|| output.number(&format!("MainHand.{key}")));
         assert_eq!(value, Some(detail.final_value), "{key}");
         if composite_stats().contains(&key) {
             assert!(
@@ -128,8 +139,8 @@ Implicits: 0
             );
         }
     }
-    assert_sources(&doc, &input)?;
-    let deflect = required_breakdown(&doc, &input, "DeflectChance")?;
+    assert_sources(doc, input)?;
+    let deflect = required_breakdown(doc, input, "DeflectChance")?;
     assert!(deflect.entries.iter().any(|entry| entry.source == "Custom"
         && entry.mod_name == "EvasionGainAsDeflection"
         && Some(entry.value) == Some(50.0)));

@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 /// A spell, a support that grants a minion skill to it, and the minion with its attack. The
 /// minion skill gives `increased_damage` to the minion and converts its damage to lightning.
-fn minion_data(increased_damage: f64) -> Value {
+pub(crate) fn minion_data(increased_damage: f64) -> Value {
     let mut support = skill_def("SupportLivingTest", None, &[], &[], &json!([]));
     support["is_support"] = json!(true);
     support["require_skill_types"] = json!(["Spell"]);

@@ -48,7 +48,7 @@ fn other_life_costs<'a>(
             }
             let other = other_set.perform(index, skill_index);
             let speed = other.output.number("ActionSpeedMod").unwrap_or(1.0);
-            let main = resolve_main_skill(&other.env, &other.doc, data)?;
+            let main = resolve_main_skill(&other.doc, data)?;
             life_cost(&other.env, &main, slot, other_set.game, speed)
         })
 }
