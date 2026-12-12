@@ -68,6 +68,7 @@ pub(super) fn apply_consumable_buffs(env: &mut Env) {
 /// Applies buff and enemy debuff effects after passive, item, custom, and persistent skill mods.
 pub(super) fn apply_buff_effects(env: &mut Env, skill_mods: &[Mod], skill_cfg: &EvalConfig) {
     if env.mode.combat() {
+        apply_fortified(env);
         apply_onslaught(env);
         apply_unholy_might(env);
         combat_buffs::apply(env);
@@ -174,6 +175,19 @@ pub(super) fn apply_consecrated_ground(env: &mut Env) {
         Mod::number("CurseEffectOnSelf", ModType::Inc, -50.0 * effect)
             .with_source("Consecrated Ground"),
     ]);
+}
+
+/// A minimum Fortification, or the Fortification that a party member shares, makes the actor
+/// Fortified (`CalcPerform.lua:667-671`).
+fn apply_fortified(env: &mut Env) {
+    let cfg = EvalConfig::default();
+    let allied = env
+        .party_member
+        .shared_stat("PartyMemberFortifyEqualToYours", "FortificationStacks")
+        .unwrap_or_default();
+    if env.db.sum(ModType::Base, &["MinimumFortification"], &cfg) > 0.0 || allied > 0.0 {
+        env.db.state.set_condition("Fortified", true);
+    }
 }
 
 fn apply_unholy_might(env: &mut Env) {

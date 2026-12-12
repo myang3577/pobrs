@@ -2,6 +2,7 @@
 
 mod damage_over_time;
 mod evasion;
+mod party_members;
 mod resistances;
 
 use pob_poe2::calc::CalcOutput;
