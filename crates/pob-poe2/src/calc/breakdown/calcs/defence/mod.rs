@@ -10,6 +10,7 @@ pub(in crate::calc) mod mitigation;
 pub(in crate::calc) mod pools;
 pub(in crate::calc) mod recoup;
 pub(in crate::calc) mod recovery;
+pub(in crate::calc) mod reservations;
 pub(in crate::calc) mod slots;
 pub(in crate::calc) mod stun;
 pub(in crate::calc) mod taken;

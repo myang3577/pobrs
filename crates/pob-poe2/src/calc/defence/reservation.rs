@@ -7,6 +7,8 @@ use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
 
+use crate::calc::breakdown::calcs::defence as calcs;
+use crate::calc::breakdown::calcs::defence::reservations::PoolReservation;
 use crate::calc::buffs::{build_group_skill, skill_cfg};
 use crate::calc::items::find_base;
 use crate::calc::offence::skill_disabled;
@@ -32,21 +34,24 @@ struct PoolBase {
 }
 
 /// Reservation sums of the enabled skills, per pool.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 struct Reserved {
     flat: [f64; 3],
     percent: [f64; 3],
     /// Percent that skills with `HasUncancellableReservation` reserve.
     uncancellable: [f64; 3],
+    /// The reservation of each pool by each skill, for the breakdowns.
+    skills: Vec<[PoolReservation; 3]>,
 }
 
 impl Reserved {
-    fn add(&mut self, other: &Self) {
+    fn add(&mut self, other: Self) {
         for i in 0..POOLS.len() {
             self.flat[i] += other.flat[i];
             self.percent[i] += other.percent[i];
             self.uncancellable[i] += other.uncancellable[i];
         }
+        self.skills.extend(other.skills);
     }
 }
 
@@ -93,14 +98,14 @@ fn convert_pools(bases: &mut [PoolBase; 3], per_spirit: f64, blood_magic: bool) 
     }
 }
 
-/// Flat and percent reservation of one pool after modifiers.
+/// Flat and percent reservation of one pool after modifiers, with the modifiers.
 fn reserve_pool(
     base: &PoolBase,
     pool: &str,
     mult: f64,
     skill_db: &ModDB<'_>,
     cfg: &EvalConfig,
-) -> (f64, f64) {
+) -> PoolReservation {
     let reserved_pool = format!("{pool}Reserved");
     let eff_pool = format!("{pool}ReservationEfficiency");
     let reserved_names = [reserved_pool.as_str(), "Reserved"];
@@ -126,7 +131,19 @@ fn reserve_pool(
             0.0
         }
     });
-    (flat, percent)
+    PoolReservation {
+        skill: String::new(),
+        base_flat: base.flat,
+        base_percent: base.percent,
+        mult,
+        more,
+        inc,
+        efficiency: eff,
+        efficiency_more: eff_more,
+        count: None,
+        flat,
+        percent,
+    }
 }
 
 /// Blasphemy reserves per skill that its support effect supports (`CalcDefence.lua:232-238`).
@@ -167,21 +184,26 @@ fn add_blasphemy_reservation(
 }
 
 /// Replaces the Spirit that a spectre or a companion reserves with the one of its monster.
+/// Returns the name of the skill with the name of the monster, as the breakdown shows it.
 fn set_monster_spirit(
     spirit: &mut PoolBase,
     env: &Env,
     main: &MainSkill<'_>,
     data: &GameDataBundle,
-) {
+) -> Option<String> {
     let choice = main.gem.map(|gem| &gem.minion);
-    let Some(minion) = minion_kind(env, main.skill, choice, data) else {
-        return;
-    };
+    let minion = minion_kind(env, main.skill, choice, data)?;
     let def = minion.def;
     match (minion.origin, def.spectre_reservation, &def.companion) {
-        (Origin::Spectre, Some(flat), _) => spirit.flat = flat,
-        (Origin::Beast, _, Some(beast)) => spirit.percent = beast.reservation,
-        _ => {}
+        (Origin::Spectre, Some(flat), _) => {
+            spirit.flat = flat;
+            Some(format!("Spectre: {}", def.name))
+        }
+        (Origin::Beast, _, Some(beast)) => {
+            spirit.percent = beast.reservation;
+            Some(format!("Companion: {}", def.name))
+        }
+        _ => None,
     }
 }
 
@@ -257,7 +279,7 @@ fn effect_reserved(
     skill_db.add_list(&setup.mods);
     let free = reserves_nothing(env, main, &setup, (group, free_item));
     let mut bases = pool_bases(&setup, lvl.filter(|_| !free));
-    set_monster_spirit(&mut bases[SPIRIT], env, main, data);
+    let name = set_monster_spirit(&mut bases[SPIRIT], env, main, data);
     if setup.types.contains("IsBlasphemy") {
         add_blasphemy_reservation(&mut bases, &setup, effect, &group.gems, data);
     }
@@ -270,21 +292,26 @@ fn effect_reserved(
     );
     let mult = (skill_db.more(&["ReservationMultiplier"], &cfg) * 10000.0).floor() / 10000.0;
     let uncancellable = skill_db.flag(&["HasUncancellableReservation"], &cfg);
-    let count = if setup.types.contains("MultipleReservation") || totem_bond {
+    let (skills, count) = if setup.types.contains("MultipleReservation") || totem_bond {
         let free = skill_db.sum(ModType::Base, &["MinionFreeSpiritCount"], &cfg);
         // `groupCount` overrides the gem count, as in `calcs.getActiveSkillCount`.
         let gem_count = main.gem.map_or(1, |gem| gem.count.max(1));
         let skills = f64::from(group.group_count.unwrap_or(gem_count));
-        (skills - free).max(0.0)
+        (Some(skills), (skills - free).max(0.0))
     } else {
-        1.0
+        (None, 1.0)
     };
-    for (i, pool) in POOLS.iter().enumerate() {
-        let (flat, percent) = reserve_pool(&bases[i], pool, mult, &skill_db, &cfg);
-        result.flat[i] = flat * count;
-        result.percent[i] = percent;
-        result.uncancellable[i] = if uncancellable { percent } else { 0.0 };
-    }
+    let pools = std::array::from_fn(|i| {
+        let mut pool = reserve_pool(&bases[i], POOLS[i], mult, &skill_db, &cfg);
+        pool.flat *= count;
+        result.flat[i] = pool.flat;
+        result.percent[i] = pool.percent;
+        result.uncancellable[i] = if uncancellable { pool.percent } else { 0.0 };
+        pool.skill.clone_from(name.as_ref().unwrap_or(&effect.name));
+        pool.count = skills;
+        pool
+    });
+    result.skills.push(pools);
     result
 }
 
@@ -296,7 +323,7 @@ fn group_reserved(
 ) -> Reserved {
     let mut total = Reserved::default();
     for main in skill::group_active_skills(group, data) {
-        total.add(&effect_reserved(
+        total.add(effect_reserved(
             env,
             &main,
             (group, in_use, free_item),
@@ -328,9 +355,9 @@ fn reserve_groups(
                 let free_item = grants_without_reservation(doc, group, data);
                 let reserved =
                     group_reserved(skill_env, (group, active, free_item), data, constants);
-                total.add(&reserved);
                 entry.flat = reserved.flat[SPIRIT];
                 entry.percent = reserved.percent[SPIRIT];
+                total.add(reserved);
                 entry.active = active || entry.flat + entry.percent > 0.0;
             }
             entry
@@ -350,6 +377,11 @@ pub(in crate::calc) fn calculate(
 ) {
     let total = reserve_groups(env, doc, data, constants, out);
     record_reserved(env, &total, out);
+    if let Some(b) = out.breakdown() {
+        let pools =
+            std::array::from_fn(|i| (POOLS[i], total.skills.iter().map(|s| &s[i]).collect()));
+        calcs::reservations::reservations(b, pools);
+    }
 }
 
 /// Sets the outputs of [`calculate`] for a minion, whose skills do not reserve.
