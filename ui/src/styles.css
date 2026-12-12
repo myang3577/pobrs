@@ -644,6 +644,15 @@ th button {
   margin-top: 0.3rem;
 }
 
+.skill-group-tooltip-separator {
+  margin: 0.3rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.skill-group-tooltip-corruption {
+  color: var(--danger);
+}
+
 .skill-group-actions {
   display: flex;
   align-items: center;

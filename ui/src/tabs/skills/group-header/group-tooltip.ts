@@ -4,6 +4,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type {
+  GemCorruption,
   GemState,
   GroupGemStates,
   InactiveGem,
@@ -11,11 +12,13 @@ import type {
 } from "../../../backend/types/gems";
 import type { GemView, SkillGroupView } from "../../../backend/types";
 
-/** One line of the tooltip. `gem` lines have the gem color. */
+/** One line of the tooltip. `gem` lines have the gem color. A `separator` has no text. */
 interface GroupTooltipLine {
-  readonly kind: "gem" | "header" | "note" | "source";
+  readonly kind: "gem" | "header" | "note" | "separator" | "source";
   readonly text: string;
   readonly color?: string | undefined;
+  /** The corruption of a PoE 2 gem, for example `C+1`, in the color of upstream `NEGATIVE`. */
+  readonly corruption?: string | undefined;
 }
 
 const MIN_LEVEL = 1;
@@ -23,6 +26,7 @@ const NO_QUALITY = 0;
 const NONE = 0;
 // Active skill numbers are 1-based.
 const FIRST_SKILL = 1;
+const LAST = -1;
 
 /** The reason text of upstream after an inactive gem. An inactive group has none. */
 const INACTIVE_REASONS: Readonly<Record<InactiveGem, string>> = {
@@ -33,6 +37,16 @@ const INACTIVE_REASONS: Readonly<Record<InactiveGem, string>> = {
   unsupported: "(Unsupported)",
   unusable: "(Unusable)",
   weapon_set: "",
+};
+
+const SEPARATOR: GroupTooltipLine = { kind: "separator", text: "" };
+
+/** The corruption mark of upstream (` C`, ` C+1`, or ` C-1`). A gem without corruption has none. */
+const CORRUPTION_MARKS: Readonly<Record<GemCorruption, string | undefined>> = {
+  corrupted: "C",
+  level_down: "C-1",
+  level_up: "C+1",
+  none: undefined,
 };
 
 /** `+n` when the effective value is higher than the own value, else nothing. */
@@ -56,11 +70,16 @@ function levelText(name: string, own: Levels, effective: Levels): string {
   return `${name} ${own.level}${levelBonus}/${own.quality}${qualityBonus}`;
 }
 
-/** The line of an effect of an active skill. */
-function effectLine(effect: SkillEffect): GroupTooltipLine {
+/** The line of an effect of an active skill, with the corruption of the gem that gives it. */
+function effectLine(effect: SkillEffect, group: SkillGroupView): GroupTooltipLine {
   const own = { level: effect.base_level, quality: effect.base_quality };
   const text = levelText(effect.name, own, effect);
-  return { color: effect.color ?? undefined, kind: "gem", text };
+  const line: GroupTooltipLine = { color: effect.color ?? undefined, kind: "gem", text };
+  if (effect.gem === null) {
+    return line;
+  }
+  const corruption = group.gems[effect.gem]?.corruption ?? "none";
+  return { ...line, corruption: CORRUPTION_MARKS[corruption] };
 }
 
 /** The line of a gem that does nothing. */
@@ -96,8 +115,9 @@ function skillLines(group: SkillGroupView, states: GroupGemStates): readonly Gro
   const skills = states.active_skills.flatMap((skill, position) => {
     const number = position + FIRST_SKILL;
     const lines: GroupTooltipLine[] = [
+      SEPARATOR,
       { kind: "header", text: `Active Skill #${number}:` },
-      ...skill.effects.map(effectLine),
+      ...skill.effects.map((effect) => effectLine(effect, group)),
     ];
     for (const effect of skill.effects) {
       if (effect.gem !== null) {
@@ -106,8 +126,9 @@ function skillLines(group: SkillGroupView, states: GroupGemStates): readonly Gro
     }
     if (skill.minion !== null) {
       lines.push(
+        SEPARATOR,
         { kind: "header", text: `Active Skill #${number}'s Main Minion Skill:` },
-        effectLine(skill.minion),
+        effectLine(skill.minion, group),
       );
     }
     return lines;
@@ -115,9 +136,27 @@ function skillLines(group: SkillGroupView, states: GroupGemStates): readonly Gro
   const inactive = inactiveLines(group, states.gems, shown);
   const inactiveHeader: GroupTooltipLine[] = [];
   if (inactive.length > NONE) {
-    inactiveHeader.push({ kind: "header", text: "Inactive Gems:" });
+    inactiveHeader.push(SEPARATOR, { kind: "header", text: "Inactive Gems:" });
   }
   return [...skills, ...inactiveHeader, ...inactive];
+}
+
+/**
+ * `lines` without the separators that upstream's tooltip does not draw: a separator needs a line
+ * before it and a text line after it, and two separators do not follow each other.
+ */
+function drawnSeparators(lines: readonly GroupTooltipLine[]): readonly GroupTooltipLine[] {
+  const drawn: GroupTooltipLine[] = [];
+  for (const line of lines) {
+    const last = drawn.at(LAST);
+    if (line.kind !== "separator" || (last !== undefined && last.kind !== "separator")) {
+      drawn.push(line);
+    }
+  }
+  if (drawn.at(LAST)?.kind === "separator") {
+    drawn.pop();
+  }
+  return drawn;
 }
 
 /** The lines of the tooltip of a group, from the states of its gems and its active skills. */
@@ -133,9 +172,9 @@ function groupTooltipLines(
     });
   }
   if (group.granted_by !== null) {
-    lines.push({ kind: "source", text: `Source: ${group.granted_by.name}` });
+    lines.push({ kind: "source", text: `Source: ${group.granted_by.name}` }, SEPARATOR);
   }
-  return [...lines, ...skillLines(group, states)];
+  return drawnSeparators([...lines, ...skillLines(group, states)]);
 }
 
 export { groupTooltipLines };
