@@ -28,7 +28,7 @@ fn tree() -> Result<PassiveTreeData, serde_json::Error> {
         .iter()
         .map(|&(id, kind, _, stat)| {
             let stats: Vec<&str> = [stat].into_iter().filter(|s| !s.is_empty()).collect();
-            json!({"mastery_effect_ids": [], "id": id, "name": "Node", "kind": kind,
+            json!({"mastery_effect_ids": [], "free_allocate": false, "id": id, "name": "Node", "kind": kind,
                    "stats": stats,
                    "in_edges": [], "out_edges": [], "grant_passive_points": 0,
                    "group_id": id, "orbit": 0, "orbit_index": 0})
