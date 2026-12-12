@@ -106,3 +106,15 @@ fn the_skill_data_sets_the_level_of_the_minion() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn a_skill_with_a_hostile_minion_summons_one_per_cast() -> TestResult {
+    // Penance Mark summons hostile phantasms. Upstream still gives the skill a minion
+    // (`CalcActiveSkill.lua:742`) and a count per cast (`CalcOffence.lua:1065`).
+    let mut world = World::new()?;
+    world.minion("HostileMinion", json!({"hostile": true}));
+    world.skill(SUMMON, json!({"minion_list": ["HostileMinion"]}));
+    let out = world.run(&group(SUMMON, "", ""))?;
+    assert_close(out.stat("SummonedMinionsPerCast"), 1.0);
+    Ok(())
+}

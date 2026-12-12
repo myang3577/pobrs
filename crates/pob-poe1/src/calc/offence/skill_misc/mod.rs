@@ -452,7 +452,7 @@ pub(super) fn calculate(
     out: &mut Poe1CalcOutput,
 ) {
     calculate_burst(skill, db, cfg, last_average, out);
-    if skill.summons_minions(env) {
+    if skill.has_minion_kind(env) {
         set_minions_per_cast(db, cfg, out);
     }
     corpse::calculate(env, skill, db, cfg, out);
