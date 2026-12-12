@@ -35,7 +35,12 @@ pub fn character_rune_options<'a>(
 
 /// Adds the modifiers of the runes on the character (`CalcSetup.lua:1215-1228`). Bonded
 /// modifiers do not apply.
-pub(in crate::calc::items) fn apply(env: &mut Env, set: &ItemSet, data: &GameDataBundle) {
+pub(in crate::calc::items) fn apply(
+    env: &mut Env,
+    set: &ItemSet,
+    data: &GameDataBundle,
+    augment_names: &mut Vec<String>,
+) {
     if !env
         .db
         .flag(&["SocketRunesOnCharacter"], &EvalConfig::default())
@@ -48,6 +53,7 @@ pub(in crate::calc::items) fn apply(env: &mut Env, set: &ItemSet, data: &GameDat
         else {
             continue;
         };
+        augment_names.push(rune.clone());
         for line in &mods.lines {
             env.add_line(line, &format!("Rune:{rune}"));
         }

@@ -22,6 +22,12 @@ pub struct RuneSlotMods {
     pub can_socket_in_chakra_slots: bool,
     /// Level that an item with the rune requires.
     pub req_level: u32,
+    /// Maximum number of this augment, or its shared limit group.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<u32>,
+    /// Group that shares the limit. A rune without a group has its own limit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit_id: Option<String>,
 }
 
 /// A rune or soul core and its modifier lines per item type.
@@ -92,6 +98,8 @@ fn rune_line(runes: &mut [RuneDef], line: &str) -> Result<Scope, String> {
             can_socket_in_jewellery: false,
             can_socket_in_chakra_slots: false,
             req_level: 0,
+            limit: None,
+            limit_id: None,
         });
         return Ok(Scope::Slot);
     }
@@ -117,6 +125,15 @@ fn slot_line(runes: &mut [RuneDef], line: &str) -> Result<Scope, String> {
     } else if let Some(value) = line.strip_prefix("levelReq = ") {
         let level = value.trim_end_matches(',');
         slot.req_level = level.parse().map_err(|_| format!("bad levelReq {value}"))?;
+    } else if let Some(value) = line.strip_prefix("limit = ") {
+        let limit = value.trim_end_matches(',');
+        slot.limit = Some(
+            limit
+                .parse()
+                .map_err(|_| format!("bad rune limit {value}"))?,
+        );
+    } else if let Some(value) = line.strip_prefix("limitId = ") {
+        slot.limit_id = quoted_line(value).map(str::to_owned);
     } else if line.starts_with("bonded = {") {
         return Ok(Scope::Bonded);
     } else if line.starts_with('}') {

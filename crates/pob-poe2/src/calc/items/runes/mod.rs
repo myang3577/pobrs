@@ -6,6 +6,7 @@
 
 pub mod character;
 mod infer;
+pub(super) mod limits;
 
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};

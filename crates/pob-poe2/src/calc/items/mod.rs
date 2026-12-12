@@ -110,7 +110,8 @@ pub(super) fn apply_items(
     env.gear.focus_bonus = bonus_effect::increased(env, "Focus");
     let third_ring = env.has_flag("AdditionalRingSlot");
     let disabled = disabled_slots(env, doc, set, data);
-    runes::character::apply(env, set, data);
+    let mut augment_names = Vec::new();
+    runes::character::apply(env, set, data, &mut augment_names);
     for slot in set.slots.iter().filter(|s| s.item_id != 0) {
         if !equipment_slot_available(&slot.name, third_ring)
             || disabled.contains(item_slot(&slot.name))
@@ -133,10 +134,14 @@ pub(super) fn apply_items(
             ));
             continue;
         };
-        if let Some(item) = apply_item(env, set, doc, &slot.name, raw, data) {
+        let item = read_item(raw, data);
+        augment_names.extend(resolved_runes(&item, data).into_iter().flatten());
+        if let Some(item) = apply_item(env, set, doc, &slot.name, item, data) {
             deferred.push(item);
         }
     }
+    env.warnings
+        .extend(runes::limits::warnings(&augment_names, &data.runes));
     deferred
 }
 
@@ -309,10 +314,9 @@ fn apply_item(
     set: &ItemSet,
     doc: &BuildDocument,
     slot: &str,
-    raw: &RawItem,
+    item: Item,
     data: &GameDataBundle,
 ) -> Option<DeferredBondedItem> {
-    let item = read_item(raw, data);
     let mirrored = opposite_ring(slot, set, doc)
         .filter(|_| item.name.contains("Kalandra's Touch"))
         .map(|raw| read_item(raw, data))
