@@ -131,7 +131,7 @@ fn drops_calculated_results() -> TestResult {
         </PathOfBuilding2>"#,
     )?;
     assert_eq!(names(&doc.meta.unmodelled.children), Vec::<&str>::new());
-    assert_eq!(doc.meta.timeless.socket_filter_distance, Some(0));
+    assert_eq!(doc.meta.timeless.socket_filter_distance, 0);
     // The buffs that the build exports are dropped; the imported ones are in their box.
     assert!(doc.party.unmodelled.is_empty());
     assert_eq!(doc.party.text(PartyBox::Aura), "y");

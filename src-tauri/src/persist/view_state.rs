@@ -56,7 +56,7 @@ pub struct TimelessFinderView {
     /// Whether a result sockets the jewel (`Socket Jewel`).
     pub socket_allocate: bool,
     /// Unallocated passives within this many points count too (`Node Distance`).
-    pub socket_filter_distance: Option<u32>,
+    pub socket_filter_distance: u32,
     /// Desired Legion passives, one per line: `id, weight, second weight, minimum weight`.
     pub search_list: Option<String>,
     /// Fallback Legion passives in the format of `search_list`.

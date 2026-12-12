@@ -31,7 +31,6 @@ const TIMELESS_ATTRIBUTES: &[&str] = &[
     "fallbackWeightModeIdx",
     "socketFilter",
     "socketAllocate",
-    "socketFilterDistance",
     "searchList",
     "searchListFallback",
 ];
@@ -95,9 +94,12 @@ fn summary(root: Node<'_, '_>) -> Vec<(String, String)> {
             }
         }
         for node in build.children().filter(|n| n.has_tag_name("TimelessData")) {
+            // Upstream reads an absent distance as 0 everywhere, and a new build has none.
+            let distance = node.attribute("socketFilterDistance").unwrap_or("0");
+            let values = attribute_values(node, TIMELESS_ATTRIBUTES);
             lines.push((
                 "Build/TimelessData".to_owned(),
-                attribute_values(node, TIMELESS_ATTRIBUTES),
+                format!("{values} socketFilterDistance={distance:?}"),
             ));
         }
     }

@@ -239,7 +239,7 @@ fn the_timeless_finder_state_loads_and_saves_as_upstream() -> TestResult {
     assert_eq!(state.devotion_variants, [3, 5]);
     assert_eq!(state.fallback_weight_mode, Some(2));
     assert!(state.socket_filter && state.socket_allocate);
-    assert_eq!(state.socket_filter_distance, Some(4));
+    assert_eq!(state.socket_filter_distance, 4);
     assert_eq!(
         state.search_list.as_deref(),
         Some("templar_notable_devotion, 1, 0, 0\ntemplar_small_devotion, 2, 0, required")
@@ -247,11 +247,12 @@ fn the_timeless_finder_state_loads_and_saves_as_upstream() -> TestResult {
     let xml = export_xml(&doc, None, Ok(None));
     assert!(xml.contains("searchList=\"templar_notable_devotion, 1, 0, 0\ntemplar_small"));
     assert_eq!(BuildDocument::parse(&xml)?.meta.timeless, *state);
-    // A build without the element saves the state of a new build, as upstream does.
+    // A build without the element saves the state of a new build, with the distance 0 that
+    // upstream reads for an absent one.
     let new = BuildDocument::parse("<PathOfBuilding><Build level=\"1\"/></PathOfBuilding>")?;
     assert!(export_xml(&new, None, Ok(None)).contains(
-        "<TimelessData devotionVariant1=\"1\" devotionVariant2=\"1\" searchList=\"\" \
-         searchListFallback=\"\"/>"
+        "<TimelessData devotionVariant1=\"1\" devotionVariant2=\"1\" \
+         socketFilterDistance=\"0\" searchList=\"\" searchListFallback=\"\"/>"
     ));
     Ok(())
 }
@@ -274,7 +275,7 @@ fn a_timeless_finder_change_makes_the_build_unsaved_unless_upstream_keeps_it_sav
     state.set_timeless_finder(&TimelessFinderState {
         devotion_variants: [1, 1],
         fallback_weight_mode: Some(1),
-        socket_filter_distance: Some(0),
+        socket_filter_distance: 0,
         ..saved.clone()
     })?;
     assert!(!state.is_dirty());

@@ -143,7 +143,7 @@ interface SavedTimelessFinder {
   /** Whether a result sockets the jewel. */
   readonly socket_allocate: boolean;
   /** Unallocated passives within this many points count too (`Node Distance`). */
-  readonly socket_filter_distance?: number | undefined;
+  readonly socket_filter_distance: number;
   /** Desired Legion passives, one per line: `id, weight, second weight, minimum weight`. */
   readonly search_list?: string | undefined;
   /** Fallback Legion passives in the format of `search_list`. */

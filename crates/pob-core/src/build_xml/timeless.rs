@@ -29,8 +29,8 @@ pub struct TimelessFinderState {
     /// Whether a double click on a result sockets the jewel (`socketAllocate`). `PoE` 1 only.
     pub socket_allocate: bool,
     /// With `socket_filter`, unallocated passives within this many points count too
-    /// (`socketFilterDistance`). `None` for a build without the element.
-    pub socket_filter_distance: Option<u32>,
+    /// (`socketFilterDistance`). Upstream reads an absent distance as 0 everywhere.
+    pub socket_filter_distance: u32,
     /// Desired Legion passives, one per line: `id, weight, second weight, minimum weight`
     /// (`searchList`). `None` when the element has no such attribute.
     pub search_list: Option<String>,
@@ -52,7 +52,7 @@ impl Default for TimelessFinderState {
             fallback_weight_mode: None,
             socket_filter: false,
             socket_allocate: false,
-            socket_filter_distance: None,
+            socket_filter_distance: 0,
             search_list: Some(String::new()),
             search_list_fallback: Some(String::new()),
             unmodelled: Unmodelled::default(),
@@ -76,7 +76,7 @@ impl TimelessFinderState {
             fallback_weight_mode: number(&mut node, "fallbackWeightModeIdx"),
             socket_filter: node.flag("socketFilter", false),
             socket_allocate: node.flag("socketAllocate", false),
-            socket_filter_distance: Some(number(&mut node, "socketFilterDistance").unwrap_or(0)),
+            socket_filter_distance: number(&mut node, "socketFilterDistance").unwrap_or(0),
             search_list: node.raw_text("searchList"),
             search_list_fallback: node.raw_text("searchListFallback"),
             unmodelled: node.unmodelled()?,

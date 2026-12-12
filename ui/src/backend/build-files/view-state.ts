@@ -21,7 +21,7 @@ const DEFAULT_TIMELESS_FINDER: SavedTimelessFinder = {
   socket: undefined,
   socket_allocate: false,
   socket_filter: false,
-  socket_filter_distance: undefined,
+  socket_filter_distance: 0,
 };
 
 /** The view state of a new build of upstream. */

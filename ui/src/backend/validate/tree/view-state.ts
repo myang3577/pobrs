@@ -42,7 +42,7 @@ function parseSavedTimelessFinder(value: unknown, command: string): SavedTimeles
     socket: optionalNumber(obj, "socket", command),
     socket_allocate: expectBoolean(obj, "socket_allocate", command),
     socket_filter: expectBoolean(obj, "socket_filter", command),
-    socket_filter_distance: optionalNumber(obj, "socket_filter_distance", command),
+    socket_filter_distance: expectNumber(obj, "socket_filter_distance", command),
   };
 }
 

@@ -114,10 +114,7 @@ pub(super) fn timeless_element(game: Game, state: &TimelessFinderState) -> Eleme
         .attr_opt("fallbackWeightModeIdx", state.fallback_weight_mode.as_ref())
         .attr_opt("socketFilter", state.socket_filter.then_some(&true))
         .attr_opt("socketAllocate", allocate)
-        .attr_opt(
-            "socketFilterDistance",
-            state.socket_filter_distance.as_ref(),
-        );
+        .attr("socketFilterDistance", state.socket_filter_distance);
     // Upstream writes the line breaks of the search lists raw.
     for (name, list) in [
         ("searchList", &state.search_list),

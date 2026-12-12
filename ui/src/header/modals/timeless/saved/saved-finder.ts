@@ -48,7 +48,7 @@ function savedSocket(saved: SavedTimelessFinder): number | undefined {
 
 /** The finder options of a saved state. `Any` conqueror and all sockets use the defaults. */
 function savedOptions(saved: SavedTimelessFinder): FinderOptions {
-  const distance = Math.trunc(saved.socket_filter_distance ?? MIN_NODE_DISTANCE);
+  const distance = Math.trunc(saved.socket_filter_distance);
   return {
     allocatedOnly: saved.socket_filter,
     conqueror: "",
