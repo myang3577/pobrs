@@ -351,10 +351,11 @@ fn movement(env: &Env, out: &mut CalcOutput) {
     let action_speed = action_speed_mod(env);
     out.set("MovementSpeedMod", speed);
     out.set("ActionSpeedMod", action_speed);
-    out.set(
-        "EffectiveMovementSpeedMod",
-        round_to(speed * action_speed, 3),
-    );
+    let effective = round_to(speed * action_speed, 3);
+    out.set("EffectiveMovementSpeedMod", effective);
+    if let Some(b) = out.breakdown() {
+        calcs::recovery::movement_speed(b, speed, action_speed, effective);
+    }
 }
 
 fn scaled_converted_defence(
