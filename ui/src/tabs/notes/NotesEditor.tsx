@@ -9,6 +9,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { ColorButtons } from "./ColorButtons";
 import type { ColoredText } from "./color-codes";
 import type { JSX } from "react";
+import { useNotesZoom } from "./use-notes-zoom";
 
 const START = 0;
 
@@ -50,6 +51,7 @@ function toggleLabel(showCodes: boolean): string {
  */
 function NotesEditor({ text, onChange }: NotesEditorProps): JSX.Element {
   const [showCodes, setShowCodes] = useState(true);
+  const { size, zoomTarget } = useNotesZoom();
   const areaRef = useRef<HTMLTextAreaElement>(null);
   // Where the caret goes after a color button changed the text.
   const [caret, setCaret] = useState<number>();
@@ -84,7 +86,7 @@ function NotesEditor({ text, onChange }: NotesEditorProps): JSX.Element {
           {toggleLabel(showCodes)}
         </button>
       </div>
-      <div className="notes-text">
+      <div ref={zoomTarget} className="notes-text" style={{ fontSize: `${size}px` }}>
         <pre aria-hidden={showCodes}>
           {renderColors(text, showCodes)}
           {"\n"}

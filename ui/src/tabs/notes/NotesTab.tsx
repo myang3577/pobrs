@@ -27,7 +27,8 @@ function NotesTab({ notes, onSave, buildGeneration, drafts }: NotesTabProps): JS
       {notes !== undefined && (
         <>
           <p className="muted">
-            Use ^ and a digit, or ^x and a hexadecimal color such as ^x8888FF, to color the text.
+            You can use Ctrl +/- (or Ctrl+Scroll) to zoom in and out and Ctrl+0 to reset. Use ^ and
+            a digit, or ^x and a hexadecimal color such as ^x8888FF, to color the text.
           </p>
           <NotesEditor text={text} onChange={setText} />
         </>
