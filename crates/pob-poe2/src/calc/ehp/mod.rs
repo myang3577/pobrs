@@ -16,7 +16,7 @@ mod reduce;
 mod taken;
 
 use pob_core::breakdown::StatBreakdown;
-use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 
 use self::avoidance::{deflection, evasion};
@@ -85,59 +85,6 @@ fn armour_reduction_fractional(armour: f64, raw: f64) -> f64 {
 /// Whether the enemy only deals damage over time, and has no hits.
 fn damage_over_time(env: &Env) -> bool {
     env.config.text("enemyDamageType") == Some("DamageOverTime")
-}
-
-fn enemy_crit(env: &Env, configured_evade: f64, out: &mut CalcOutput) -> f64 {
-    let c = cfg();
-    let crit_extra_red = env
-        .with_enemy()
-        .sum(ModType::Base, &["ReduceCritExtraDamage"], &c)
-        .min(100.0);
-    out.set("CritExtraDamageReduction", crit_extra_red);
-
-    let mut crit_chance = if env.enemy_db.flag(&["NeverCrit"], &c) {
-        0.0
-    } else if env.enemy_db.flag(&["AlwaysCrit"], &c) {
-        100.0
-    } else {
-        let base = match env.db.override_val(&["enemyCritChance"], &c) {
-            Some(ModValue::Number(n)) => n,
-            _ => env
-                .config
-                .number("enemyCritChance")
-                .unwrap_or(enemy_defaults::CRIT_CHANCE),
-        };
-        let inc = 1.0
-            + env.db.sum(ModType::Inc, &["EnemyCritChance"], &c) / 100.0
-            + env.enemy_db.sum(ModType::Inc, &["CritChance"], &c) / 100.0;
-        (base * inc * (1.0 - configured_evade / 100.0)).clamp(0.0, 100.0)
-    };
-    if env.db.flag(&["EnemyUnluckyCrit"], &c) {
-        crit_chance = crit_chance / 100.0 * crit_chance;
-    }
-
-    let hit_cfg = EvalConfig {
-        flags: ModFlags::HIT,
-        ..EvalConfig::default()
-    };
-    let crit_dmg_base = env
-        .config
-        .number("enemyCritDamage")
-        .unwrap_or(enemy_defaults::CRIT_DAMAGE)
-        + env.enemy_db.sum(ModType::Base, &["CritMultiplier"], &c);
-    let crit_dmg_inc = 1.0
-        + env
-            .enemy_db
-            .sum(ModType::Inc, &["CritMultiplier"], &hit_cfg)
-            / 100.0;
-    let enemy_crit_damage = (crit_dmg_base * crit_dmg_inc).max(0.0);
-    let crit_effect =
-        1.0 + crit_chance / 100.0 * (enemy_crit_damage / 100.0) * (1.0 - crit_extra_red / 100.0);
-    if !damage_over_time(env) {
-        out.set("EnemyCritChance", crit_chance);
-        out.set("EnemyCritEffect", crit_effect);
-    }
-    crit_effect
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -323,7 +270,7 @@ pub(super) fn calculate(
     let (configured_evade, configured_not_hit) =
         evasion(env, enemy_acc, max_evade, out, detail.as_deref_mut());
     let (deflect_multi, effective_deflect_multi) = deflection(env, enemy_acc, out);
-    let crit_effect = enemy_crit(env, configured_evade, out);
+    let crit_effect = taken::enemy_crit(env, configured_evade, out);
 
     let (damages, default_pen) = enemy_damages(env, constants);
     let enemy_dmg_mult: [f64; TYPE_COUNT] = std::array::from_fn(|idx| enemy_damage_mult(env, idx));
@@ -365,6 +312,7 @@ pub(super) fn calculate(
     misc::stun_avoid_chance(env, out, number(out, "totalTakenHit"));
     extra::emit_extra(env, out);
     let pools = &pools_info(env, out);
+    reduce::taken_hit_breakdown(out, pools);
     record_maximum_hits(env, out, pools, &mits, &matrix, &enemy_dmg_mult, detail);
 
     let taken_hits: [f64; TYPE_COUNT] =
@@ -422,7 +370,7 @@ fn record_maximum_hits(
     for src in 0..TYPE_COUNT {
         let key = format!("{}MaximumHitTaken", TYPE_NAMES[src]);
         let b = detail.as_deref_mut().filter(|b| b.stat_key == key);
-        if let Some(mh) = max_hit_for_type(
+        if let Some((mh, approximate)) = max_hit_for_type(
             env,
             out,
             pools,
@@ -432,6 +380,8 @@ fn record_maximum_hits(
             b,
         ) {
             out.set(&key, mh);
+            let hit = (mh, enemy_dmg_mult[src], approximate);
+            reduce::max_hit_breakdown(out, pools, (mits, &matrix[src]), src, hit);
             if mh < min_hit {
                 second_min_hit = min_hit;
                 min_hit = mh;
@@ -440,6 +390,8 @@ fn record_maximum_hits(
             }
         } else {
             out.set_unbounded(&key, f64::INFINITY);
+            let hit = (f64::INFINITY, enemy_dmg_mult[src], false);
+            reduce::max_hit_breakdown(out, pools, (mits, &matrix[src]), src, hit);
         }
     }
     if second_min_hit.is_finite() {

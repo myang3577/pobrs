@@ -2,9 +2,9 @@
 
 mod hit;
 
-use pob_core::mod_db::{ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType, ModValue};
 
-use super::{TYPE_COUNT, TYPE_NAMES, cfg, is_ele, number};
+use super::{TYPE_COUNT, TYPE_NAMES, cfg, damage_over_time, enemy_defaults, is_ele, number};
 use crate::calc::breakdown::calcs::defence as calcs;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
@@ -276,4 +276,58 @@ pub(super) fn taken_damage_breakdown(
             .collect();
         calcs::taken::taken_damage(b, &TYPE_NAMES, &shares, taken);
     }
+}
+
+/// Critical hit chance and effect of the enemy. Returns the effect.
+pub(super) fn enemy_crit(env: &Env, configured_evade: f64, out: &mut CalcOutput) -> f64 {
+    let c = cfg();
+    let crit_extra_red = env
+        .with_enemy()
+        .sum(ModType::Base, &["ReduceCritExtraDamage"], &c)
+        .min(100.0);
+    out.set("CritExtraDamageReduction", crit_extra_red);
+
+    let mut crit_chance = if env.enemy_db.flag(&["NeverCrit"], &c) {
+        0.0
+    } else if env.enemy_db.flag(&["AlwaysCrit"], &c) {
+        100.0
+    } else {
+        let base = match env.db.override_val(&["enemyCritChance"], &c) {
+            Some(ModValue::Number(n)) => n,
+            _ => env
+                .config
+                .number("enemyCritChance")
+                .unwrap_or(enemy_defaults::CRIT_CHANCE),
+        };
+        let inc = 1.0
+            + env.db.sum(ModType::Inc, &["EnemyCritChance"], &c) / 100.0
+            + env.enemy_db.sum(ModType::Inc, &["CritChance"], &c) / 100.0;
+        (base * inc * (1.0 - configured_evade / 100.0)).clamp(0.0, 100.0)
+    };
+    if env.db.flag(&["EnemyUnluckyCrit"], &c) {
+        crit_chance = crit_chance / 100.0 * crit_chance;
+    }
+
+    let hit_cfg = EvalConfig {
+        flags: ModFlags::HIT,
+        ..EvalConfig::default()
+    };
+    let crit_dmg_base = env
+        .config
+        .number("enemyCritDamage")
+        .unwrap_or(enemy_defaults::CRIT_DAMAGE)
+        + env.enemy_db.sum(ModType::Base, &["CritMultiplier"], &c);
+    let crit_dmg_inc = 1.0
+        + env
+            .enemy_db
+            .sum(ModType::Inc, &["CritMultiplier"], &hit_cfg)
+            / 100.0;
+    let enemy_crit_damage = (crit_dmg_base * crit_dmg_inc).max(0.0);
+    let crit_effect =
+        1.0 + crit_chance / 100.0 * (enemy_crit_damage / 100.0) * (1.0 - crit_extra_red / 100.0);
+    if !damage_over_time(env) {
+        out.set("EnemyCritChance", crit_chance);
+        out.set("EnemyCritEffect", crit_effect);
+    }
+    crit_effect
 }
