@@ -44,6 +44,11 @@ pub(crate) enum PartyEdit {
         /// Whether the effects apply.
         enabled: bool,
     },
+    /// Sets whether a save exports the buffs of the build ("Export Support").
+    ExportSupport {
+        /// New value.
+        value: bool,
+    },
 }
 
 impl DesktopState {
@@ -63,6 +68,7 @@ impl DesktopState {
             PartyEdit::Import { input } => state.import_party(&input),
             PartyEdit::Clear => state.clear_party(),
             PartyEdit::Effects { enabled } => state.set_party_effects_enabled(enabled),
+            PartyEdit::ExportSupport { value } => state.set_party_export_support(value),
         })
     }
 }

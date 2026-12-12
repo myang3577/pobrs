@@ -76,6 +76,8 @@ pub struct BuildView {
     pub main_socket_group: u32,
     /// Whether the build was calculated. `false` when no game data is loaded.
     pub evaluated: bool,
+    /// Whether a save exports the buffs of the build for party members ("Export Support").
+    pub export_party: bool,
     /// Messages about input that the calculation could not use.
     pub warnings: Vec<String>,
     /// Finite numeric stats.
@@ -300,6 +302,7 @@ pub(crate) fn build_view(
         ),
         main_socket_group: doc.meta.main_socket_group,
         evaluated,
+        export_party: doc.export_party,
         warnings: output.warnings,
         stats,
         non_finite_stats,

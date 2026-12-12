@@ -91,4 +91,17 @@ impl AppState {
     pub fn set_party_effects_enabled(&mut self, enabled: bool) -> Result<(), AppError> {
         self.edit_party(|party| party.effects_enabled = enabled)
     }
+
+    /// Sets whether the build exports its buffs for party members ("Export Support" of the
+    /// Import/Export tab). A save then writes them.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported.
+    pub fn set_party_export_support(&mut self, export: bool) -> Result<(), AppError> {
+        self.recorded(|state| {
+            state.active_build_mut()?.export_party = export;
+            Ok(())
+        })
+    }
 }

@@ -75,4 +75,20 @@ describe("party tab", () => {
       expect(build?.party.append).toBe(true);
     });
   });
+
+  it("turns on Export Support in the Import/Export tab", async () => {
+    const client = await renderApp();
+    await importBuild(POE1_XML);
+    openTab("Import/Export");
+    const box = screen.getByLabelText("Export Support");
+    expect(box).toHaveProperty("checked", false);
+    fireEvent.click(box);
+    await vi.waitFor(async () => {
+      const build = await client.getBuildView();
+      expect(build?.export_party).toBe(true);
+    });
+    await vi.waitFor(() => {
+      expect(screen.getByLabelText("Export Support")).toHaveProperty("checked", true);
+    });
+  });
 });

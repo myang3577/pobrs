@@ -40,6 +40,7 @@ const PANELS: Readonly<
       }}
       links={workbench}
       onExport={workbench.edits.handleExport}
+      onEditParty={workbench.edits.handleEditParty}
       onImport={onImport}
       onLoadData={workbench.handleLoadData}
     />

@@ -136,6 +136,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
     config_sets: parseSetSummaries(obj, "config_sets", command),
     equipment_slots: parseStringArray(obj, "equipment_slots", command),
     evaluated: expectBoolean(obj, "evaluated", command),
+    export_party: expectBoolean(obj, "export_party", command),
     flags: parseBooleanMap(obj, "flags", command),
     full_dps_skills: parseFullDpsSkillRows(obj, command),
     game: parseGameValue(obj["game"], command, "game"),

@@ -231,6 +231,8 @@ interface BuildView {
   readonly pantheon_minor: string | null;
   readonly main_socket_group: number;
   readonly evaluated: boolean;
+  /** Whether a save exports the buffs of the build for party members ("Export Support"). */
+  readonly export_party: boolean;
   readonly warnings: readonly string[];
   readonly stats: StatMap;
   /** Stats that are `NaN` or infinite, with their kind. They are not in `stats`. */

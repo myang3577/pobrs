@@ -95,7 +95,9 @@ type PartyEdit =
   /** Empties the boxes of the destination. */
   | { readonly type: "clear" }
   /** Turns the effects off ("Disable Party Effects") or on ("Rebuild All"). */
-  | { readonly type: "effects"; readonly enabled: boolean };
+  | { readonly type: "effects"; readonly enabled: boolean }
+  /** Sets whether a save exports the buffs of the build ("Export Support"). */
+  | { readonly type: "exportSupport"; readonly value: boolean };
 
 /** The commands of the Party tab. Each one returns the updated build view. */
 interface PartyCommands {

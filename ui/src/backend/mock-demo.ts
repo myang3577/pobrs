@@ -165,6 +165,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     visible_config_options: mockVisibleOptions(game),
     custom_mod_blocks: [],
     evaluated,
+    export_party: false,
     flags: evaluated ? { Pathfinder: false, ChaosInoculation: false } : {},
     game,
     is_dirty: false,

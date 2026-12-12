@@ -38,6 +38,8 @@ fn party_edits_deserialize_from_ui_json() -> TestResult {
     let edit: PartyEdit =
         serde_json::from_value(json!({"type": "showAdvancedTools", "value": true}))?;
     assert_eq!(edit, PartyEdit::ShowAdvancedTools { value: true });
+    let edit: PartyEdit = serde_json::from_value(json!({"type": "exportSupport", "value": true}))?;
+    assert_eq!(edit, PartyEdit::ExportSupport { value: true });
     let edit: PartyEdit = serde_json::from_value(json!({"type": "clear"}))?;
     assert_eq!(edit, PartyEdit::Clear);
     let edit: PartyEdit =
@@ -68,5 +70,17 @@ fn unknown_boxes_and_destinations_are_errors() -> TestResult {
         destination: "Curse".to_owned(),
     })?;
     assert_eq!(view.party.destination, "Curse");
+    Ok(())
+}
+
+#[test]
+fn export_support_is_saved_and_an_undo_restores_it() -> TestResult {
+    let state = loaded_state()?;
+    let view = state.edit_party(PartyEdit::ExportSupport { value: true })?;
+    assert!(view.export_party);
+    let saved = state.export_build()?.xml;
+    assert!(saved.contains(r#"exportParty="true""#), "{saved}");
+    let view = state.undo_build()?;
+    assert!(!view.export_party);
     Ok(())
 }

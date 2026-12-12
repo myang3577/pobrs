@@ -29,6 +29,7 @@ const VALID_BUILD_VIEW = {
   custom_mod_blocks: [],
   equipment_slots: ["Weapon 1", "Ring 1", "Ring 2", "Head", "Body", "Arm", "Leg"],
   evaluated: true,
+  export_party: false,
   flags: {},
   full_dps_skills: [],
   game: "poe1",

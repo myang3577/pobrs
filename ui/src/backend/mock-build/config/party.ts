@@ -151,6 +151,9 @@ function partyLife(build: BuildView): number {
 
 /** Applies an edit of the Party tab to a mock build. */
 function editParty(build: BuildView, edit: PartyEdit): BuildView {
+  if (edit.type === "exportSupport") {
+    return { ...build, export_party: edit.value };
+  }
   return { ...build, party: editPartyView(build.party, edit) };
 }
 
