@@ -13,7 +13,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn base(name: &str, item_type: &str) -> Value {
     json!({ "name": name, "item_type": item_type, "req_level": 1, "req_str": 0, "req_dex": 0,
-        "req_int": 0, "hidden": false, "tags": [], "implicit_mod_types": [] })
+        "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false, "tags": [], "implicit_mod_types": [] })
 }
 
 /// A build with the items of `items`, as pairs of slot and item text.

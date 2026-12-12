@@ -18,6 +18,7 @@ use super::ailments::{
     flat_ailment_chances, mod_mult, resolve_dmg_type,
 };
 use super::extra::{SkillDot, generic_skill_dot};
+use super::skill_cfg::is_weapon_attack;
 use super::triggers::SourceHits;
 
 /// Aggregated offence output of one skill (used for both main skill output and `FullDPS`).
@@ -87,10 +88,13 @@ pub(super) struct DotPassInputs<'a> {
     pub cull_percent: f64,
 }
 
-fn emit_damaging_ailment(o: &mut CalcOutput, name: &str, d: &DamagingAilmentOut) {
+fn emit_damaging_ailment(o: &mut CalcOutput, name: &str, d: &DamagingAilmentOut, is_attack: bool) {
     o.set(&format!("{name}Chance"), d.chance);
-    o.set(&format!("{name}ChanceOnHit"), d.chance_on_hit);
-    o.set(&format!("{name}ChanceOnCrit"), d.chance_on_crit);
+    // Upstream writes the chances of an attack in the output of each weapon.
+    if !is_attack {
+        o.set(&format!("{name}ChanceOnHit"), d.chance_on_hit);
+        o.set(&format!("{name}ChanceOnCrit"), d.chance_on_crit);
+    }
     o.set(&format!("{name}ChancePerHit"), d.chance_per_hit);
     o.set(&format!("{name}Duration"), d.duration);
     o.set(&format!("{name}StacksMax"), d.stacks_max);
@@ -242,6 +246,7 @@ struct CombinedStats {
     cull_mult: f64,
     reservation_mult: f64,
     show_average: bool,
+    is_attack: bool,
 }
 
 /// `With<Ailment>DPS`: the base DPS and the DPS of the ailment, when the skill applies it.
@@ -278,7 +283,7 @@ fn emit_combined_outputs(
     {
         emit_with_ailment(o, name, res, stacked, stats);
         if let Some(d) = res {
-            emit_damaging_ailment(o, name, d);
+            emit_damaging_ailment(o, name, d, stats.is_attack);
             if stacked > 0.0 && d.can_stack {
                 o.set(&format!("Total{name}DPS"), stacked);
                 o.set(&format!("{name}DPS"), stacked);
@@ -385,6 +390,7 @@ fn record_combined_outputs(
             cull_mult: inputs.cull_mult,
             reservation_mult,
             show_average: inputs.show_average,
+            is_attack: is_weapon_attack(inputs.cfg),
         };
         emit_combined_outputs(o, acc, [bleed_dps, poison_dps, ignite_dps], &stats);
         if let Some(b) = breakdown {

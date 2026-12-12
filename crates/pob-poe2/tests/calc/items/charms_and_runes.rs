@@ -13,7 +13,7 @@ fn silver_charm() -> Value {
     json!({
         "implicit_mod_types": [],
         "name": "Silver Charm", "item_type": "Charm", "tags": [], "req_level": 12,
-        "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+        "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
         "charm": { "life": 0.0, "mana": 0.0, "duration": 4.0, "charges_used": 20.0,
                    "charges_max": 20.0, "buff": [] }
     })
@@ -21,7 +21,7 @@ fn silver_charm() -> Value {
 
 fn belt() -> Value {
     json!({ "implicit_mod_types": [], "name": "Plate Belt", "item_type": "Belt", "tags": [], "req_level": 1,
-            "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false })
+            "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false })
 }
 
 fn charm_items(charm_active: bool, charm_line: &str) -> String {
@@ -110,7 +110,7 @@ pub(crate) fn plain_base(name: &str, item_type: &str, tags: &[&str]) -> Value {
     json!({
         "implicit_mod_types": [],
         "name": name, "item_type": item_type, "tags": tags,
-        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false
+        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false
     })
 }
 
@@ -151,7 +151,7 @@ pub(crate) fn eval_character_runes(
     custom_mods: &str,
 ) -> Result<CalcOutput, String> {
     let bases = json!([{ "implicit_mod_types": [], "name": "Withered Wand", "item_type": "Wand", "tags": ["wand"],
-        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false }]);
+        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false }]);
     let data = serde_json::from_value(rune_data(&bases, extra_runes)).map_err(|e| e.to_string())?;
     let tree = serde_json::from_str(TREE).map_err(|e| e.to_string())?;
     let xml = format!(
@@ -177,7 +177,7 @@ fn wand_text(runes: &str, rune_lines: &str) -> String {
 #[test]
 fn rune_metadata_resolves_empty_explicit_and_inferred_sockets() -> Result<(), String> {
     let wand = json!({ "implicit_mod_types": [], "name": "Withered Wand", "item_type": "Wand", "tags": ["wand"],
-        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false });
+        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false });
     let data = serde_json::from_value(rune_data(&json!([wand]), &[])).map_err(|e| e.to_string())?;
     let sockets = |runes, lines| resolved_runes(&parse_item(&wand_text(runes, lines)), &data);
     let unsocketed = parse_item("Rarity: Normal\nWithered Wand\nRune: Perfect Mind Rune");

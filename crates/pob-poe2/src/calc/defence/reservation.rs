@@ -8,10 +8,13 @@ use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillLevelDef};
 
 use crate::calc::buffs::{build_group_skill, skill_cfg};
+use crate::calc::items::find_base;
+use crate::calc::offence::skill_disabled;
 use crate::calc::output::{CalcOutput, GroupSpiritReservation};
 use crate::calc::setup::{Env, weapon_sets};
 use crate::calc::skill::minions::{Origin, minion_kind};
 use crate::calc::skill::{self, MainSkill, SkillSetup};
+use crate::item::Item;
 
 /// Reservation pools. The index of a pool is the index into the arrays below.
 const POOLS: [&str; 3] = ["Life", "Mana", "Spirit"];
@@ -182,12 +185,52 @@ fn set_monster_spirit(
     }
 }
 
+/// Whether the item that adds `group` has a base whose granted skills reserve nothing
+/// (`grantedSkillsHaveNoReservation`, `Item.lua:2995`).
+fn grants_without_reservation(
+    doc: &BuildDocument,
+    group: &SkillGroup,
+    data: &GameDataBundle,
+) -> bool {
+    let Some(id) = group
+        .source
+        .as_deref()
+        .and_then(|source| source.strip_prefix("Item:"))
+        .and_then(|rest| rest.split(':').next())
+        .and_then(|id| id.parse::<u32>().ok())
+    else {
+        return false;
+    };
+    doc.items
+        .iter()
+        .find(|item| item.id == id)
+        .and_then(|raw| find_base(data, &Item::from_raw_item(raw)))
+        .is_some_and(|base| base.granted_skills_have_no_reservation)
+}
+
+/// Whether `main` is the skill that the item of its group grants, and the item reserves nothing
+/// for it. A disabled skill keeps the reservation of its level, because upstream returns for it
+/// first (`CalcActiveSkill.lua:731` and `827-832`).
+fn reserves_nothing(
+    env: &Env,
+    main: &MainSkill<'_>,
+    setup: &SkillSetup,
+    (group, free_item): (&SkillGroup, bool),
+) -> bool {
+    let granted = main
+        .gem
+        .zip(group.gems.first())
+        .is_some_and(|(gem, first)| std::ptr::eq(gem, first));
+    free_item && granted && !skill_disabled(main.skill, setup, env)
+}
+
 /// Reservation of one skill of `group`. `in_use` is whether the group uses the active weapon set:
-/// most skills only reserve in their own set.
+/// most skills only reserve in their own set. `free_item` is whether the item that adds the group
+/// reserves nothing for the skills that it grants.
 fn effect_reserved(
     env: &Env,
     main: &MainSkill<'_>,
-    (group, in_use): (&SkillGroup, bool),
+    (group, in_use, free_item): (&SkillGroup, bool, bool),
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) -> Reserved {
@@ -212,7 +255,8 @@ fn effect_reserved(
     let cfg = skill_cfg(effect, &setup.types);
     let mut skill_db = ModDB::with_parent(&env.db);
     skill_db.add_list(&setup.mods);
-    let mut bases = pool_bases(&setup, lvl);
+    let free = reserves_nothing(env, main, &setup, (group, free_item));
+    let mut bases = pool_bases(&setup, lvl.filter(|_| !free));
     set_monster_spirit(&mut bases[SPIRIT], env, main, data);
     if setup.types.contains("IsBlasphemy") {
         add_blasphemy_reservation(&mut bases, &setup, effect, &group.gems, data);
@@ -246,8 +290,7 @@ fn effect_reserved(
 
 fn group_reserved(
     env: &Env,
-    group: &SkillGroup,
-    in_use: bool,
+    (group, in_use, free_item): (&SkillGroup, bool, bool),
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) -> Reserved {
@@ -256,7 +299,7 @@ fn group_reserved(
         total.add(&effect_reserved(
             env,
             &main,
-            (group, in_use),
+            (group, in_use, free_item),
             data,
             constants,
         ));
@@ -282,7 +325,9 @@ fn reserve_groups(
             };
             if group.enabled {
                 let skill_env = env.of_group(doc, group);
-                let reserved = group_reserved(skill_env, group, active, data, constants);
+                let free_item = grants_without_reservation(doc, group, data);
+                let reserved =
+                    group_reserved(skill_env, (group, active, free_item), data, constants);
                 total.add(&reserved);
                 entry.flat = reserved.flat[SPIRIT];
                 entry.percent = reserved.percent[SPIRIT];
