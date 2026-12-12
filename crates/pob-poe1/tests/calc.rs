@@ -157,6 +157,7 @@ fn aura_gem(name: &str, is_support: bool) -> Value {
         json!(["aura", "grants_active_skill", "spell"])
     };
     json!({"additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed", "id": format!("Gem{name}"), "name": name, "granted_effect_id": name,
+           "game_id": format!("Gem{name}"),
            "secondary_granted_effect_id": null, "tags": tags, "req_str": 0, "req_dex": 0,
            "req_int": 0, "natural_max_level": 20, "is_support": is_support})
 }
