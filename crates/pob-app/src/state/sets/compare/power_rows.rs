@@ -96,11 +96,11 @@ pub(super) fn support_name(
 }
 
 /// A config value with the absent value of its kind, so that equal states compare equal
-/// (`NormalizeConfigVals`).
+/// (`NormalizeConfigVals`). A list and a `countAllowZero` keep the absent value.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum NormalizedValue {
     Bool(bool),
-    Number(f64),
+    Number(Option<f64>),
     Text(Option<String>),
 }
 
@@ -117,8 +117,9 @@ pub(super) fn normalized(option: &ConfigOption, input: Option<&ConfigInput>) -> 
             NormalizedValue::Text(Some(value.to_string()))
         }
         (ConfigOptionKind::List, _) => NormalizedValue::Text(None),
-        (_, Some(ConfigInput::Number { value, .. })) => NormalizedValue::Number(*value),
-        (_, _) => NormalizedValue::Number(0.0),
+        (_, Some(ConfigInput::Number { value, .. })) => NormalizedValue::Number(Some(*value)),
+        (ConfigOptionKind::CountAllowZero, _) => NormalizedValue::Number(None),
+        (_, _) => NormalizedValue::Number(Some(0.0)),
     }
 }
 

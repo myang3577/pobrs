@@ -10,9 +10,10 @@ use pob_core::compare::item_identity;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use serde::{Deserialize, Serialize};
 
+use super::power_config::config_changes;
 use super::power_rows::{
-    ComparePowerCategory, ComparePowerReport, ComparePowerRow, config_value_text, group_label,
-    group_signature, normalized, support_name,
+    ComparePowerCategory, ComparePowerReport, ComparePowerRow, group_label, group_signature,
+    support_name,
 };
 use crate::evaluate::{active_spec, available_workers, evaluate_parallel};
 use crate::state::edit::{active_skill_set_mut, active_skill_set_ref, active_spec_mut};
@@ -78,7 +79,11 @@ enum ChangeKind {
     },
     Group(Box<pob_core::build_xml::SkillGroup>),
     Support(Box<pob_core::build_xml::GemSpec>),
-    Config(ConfigInput),
+    /// The value of input `name` of the compared build. `None` removes the input.
+    Config {
+        name: String,
+        input: Option<ConfigInput>,
+    },
 }
 
 impl AppState {
@@ -331,47 +336,6 @@ impl ComparePowerSnapshot {
         }
     }
 
-    fn config_changes(&self, changes: &mut Vec<Change>) {
-        let inputs = |doc: &BuildDocument| {
-            let set = doc
-                .config_sets
-                .iter()
-                .find(|set| set.id == doc.active_config_set)
-                .or_else(|| doc.config_sets.first());
-            set.map_or_else(Vec::new, |set| set.inputs.clone())
-        };
-        let (own, other) = (inputs(&self.primary), inputs(&self.compared));
-        let find = |inputs: &[ConfigInput], name: &str| {
-            inputs.iter().find(|input| input.name() == name).cloned()
-        };
-        let mut seen = HashSet::new();
-        let options = self.bundle.data.config_options.iter();
-        for option in options.flat_map(|section| section.options.iter()) {
-            if !seen.insert(option.name.as_str()) {
-                continue;
-            }
-            let (mine, theirs) = (find(&own, &option.name), find(&other, &option.name));
-            if normalized(option, mine.as_ref()) == normalized(option, theirs.as_ref()) {
-                continue;
-            }
-            let Some(input) = theirs.clone() else {
-                // The active build sets a value that the compared build does not set.
-                continue;
-            };
-            let label = option.label.trim_end_matches(':');
-            let from = config_value_text(option, mine.as_ref());
-            let to = config_value_text(option, theirs.as_ref());
-            changes.push(Change {
-                category: ComparePowerCategory::Config,
-                name: format!("{label}  ({from} -> {to})"),
-                kind: ChangeKind::Config(input),
-                points: None,
-                node_id: None,
-                rarity: None,
-            });
-        }
-    }
-
     /// Calculates the report for `stat`, an output name of upstream `data.powerStatList`. Rows
     /// with no change of the stat are left out.
     ///
@@ -399,7 +363,20 @@ impl ComparePowerSnapshot {
             self.gem_changes(categories, &mut changes);
         }
         if categories.config {
-            self.config_changes(&mut changes);
+            let sections = &self.bundle.data.config_options;
+            for change in config_changes(sections, &self.primary, &self.compared) {
+                changes.push(Change {
+                    category: ComparePowerCategory::Config,
+                    name: change.name,
+                    kind: ChangeKind::Config {
+                        name: change.input_name,
+                        input: change.input,
+                    },
+                    points: None,
+                    node_id: None,
+                    rarity: None,
+                });
+            }
         }
         let before = stat_value(&base, stat);
         let indexed: Vec<(usize, &Change)> = changes.iter().enumerate().collect();
@@ -462,10 +439,10 @@ impl ComparePowerSnapshot {
                 set.groups.get_mut(index)?.gems.push((**gem).clone());
                 Some(())
             }),
-            ChangeKind::Config(input) => after(&|doc| {
+            ChangeKind::Config { name, input } => after(&|doc| {
                 let set = crate::state::config::active_config_set_mut(doc);
-                set.inputs.retain(|own| own.name() != input.name());
-                set.inputs.push(input.clone());
+                set.inputs.retain(|own| own.name() != name);
+                set.inputs.extend(input.clone());
                 Some(())
             }),
         }

@@ -8,6 +8,7 @@
 
 mod copy;
 mod power;
+mod power_config;
 mod power_rows;
 
 use std::sync::Arc;
@@ -185,6 +186,8 @@ impl AppState {
 
 #[cfg(test)]
 mod copy_tests;
+#[cfg(test)]
+mod power_config_tests;
 #[cfg(test)]
 mod power_tests;
 #[cfg(test)]
