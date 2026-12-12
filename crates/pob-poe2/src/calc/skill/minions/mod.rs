@@ -19,8 +19,10 @@ use pob_data_gen::constants::{Poe2Constants, register_high_precision_mods};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
 use super::{MainSkill, MinionUse, enabled_groups, group_active_skills};
+use crate::calc::breakdown::calcs::defence::hit_pool;
 use crate::calc::config::equipment::weapon_conditions;
 use crate::calc::offence::{ResolvedSkill, apply_minion_skill_conditions, resolve_skill};
+use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::{defence, ehp};
 pub(in crate::calc) use buffs::{
@@ -104,7 +106,7 @@ impl<'a> Minion<'a> {
 
     /// Gives the minion the buffs and the auras of the player `env`.
     pub(in crate::calc) fn apply_buffs(&mut self, env: &Env) {
-        self.env.effect_names.buffs = buffs::apply_buffs(env, &mut self.env.db);
+        self.env.effects.buffs = buffs::apply_buffs(env, &mut self.env.db);
         buffs::apply_extra_auras(env, self.kind.id, &mut self.env.db);
         env.party_minion_buffs.add_extra_auras(&mut self.env.db);
         buffs::apply_main_hand_damage(env, &mut self.env.db);
@@ -258,8 +260,8 @@ fn enemy_copy(env: &Env) -> ModDB<'static> {
 pub(in crate::calc) fn add_ally_life(
     env: &mut Env,
     doc: &BuildDocument,
-    data: &GameDataBundle,
-    constants: &Poe2Constants,
+    (data, constants): (&GameDataBundle, &Poe2Constants),
+    out: &mut CalcOutput,
 ) {
     let is_spectre = |minion: &Minion<'_>| minion.kind.origin == Origin::Spectre;
     let is_companion = |minion: &Minion<'_>| minion.summon_types.contains("Companion");
@@ -282,21 +284,25 @@ pub(in crate::calc) fn add_ally_life(
         if env.db.has_mod(ModType::Base, names, &cfg)
             && env.db.override_val(&[total], &cfg).is_none()
         {
-            let life = ally_life(env, doc, data, constants, is_ally);
+            let lives = ally_lives(env, doc, data, constants, is_ally);
+            let life = lives.iter().map(|(_, life)| life).sum();
             env.db.add_mod(Mod::number(total, ModType::Base, life));
+            if let Some(b) = out.breakdown() {
+                hit_pool::ally_life(b, total, &lives);
+            }
         }
     }
 }
 
-/// Life of the damageable minions that `is_ally` accepts.
-fn ally_life(
+/// Name and life of each damageable minion that `is_ally` accepts.
+fn ally_lives(
     env: &Env,
     doc: &BuildDocument,
     data: &GameDataBundle,
     constants: &Poe2Constants,
     is_ally: &dyn Fn(&Minion<'_>) -> bool,
-) -> f64 {
-    let mut total = 0.0;
+) -> Vec<(String, f64)> {
+    let mut lives = Vec::new();
     for group in enabled_groups(doc) {
         let group_env = env.of_group(doc, group);
         for entry in group_active_skills(group, data) {
@@ -307,9 +313,10 @@ fn ally_life(
                 continue;
             };
             if is_ally(&minion) && !minion.summon_types.contains("MinionsAreUndamagable") {
-                total += defence::life(&mut minion.env);
+                let name = minion.kind.def.name.clone();
+                lives.push((name, defence::life(&mut minion.env)));
             }
         }
     }
-    total
+    lives
 }

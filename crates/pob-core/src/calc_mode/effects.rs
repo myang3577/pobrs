@@ -1,50 +1,6 @@
-//! Names of the effects of a calculation, which the Calcs tab lists (`Calcs.lua` in `CALCS` mode).
+//! The combat list of the Calcs tab (`Calcs.lua` in `CALCS` mode).
 
-use std::collections::{BTreeMap, BTreeSet};
-
-use crate::mod_db::{EvalConfig, Mod, ModStore, ModType};
-
-/// Names of the effects of a calculation, which the Calcs tab lists (`Calcs.lua` in `CALCS`
-/// mode).
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct EffectNames {
-    /// Buffs on the actor (`env.buffs`).
-    pub buffs: BTreeSet<String>,
-    /// Debuffs on the enemy with their stacks, which are zero for a debuff without stacks
-    /// (`env.debuffs`).
-    pub debuffs: BTreeMap<String, f64>,
-    /// Curses on the enemy, in slot order (`env.curseSlots`).
-    pub curses: Vec<String>,
-}
-
-impl EffectNames {
-    /// The buffs in name order (`BuffList`).
-    #[must_use]
-    pub fn buff_list(&self) -> String {
-        self.buffs
-            .iter()
-            .map(String::as_str)
-            .collect::<Vec<_>>()
-            .join(", ")
-    }
-
-    /// The debuffs in name order with their stacks, then the curses (`CurseList`).
-    #[must_use]
-    pub fn curse_list(&self) -> String {
-        let debuffs = self.debuffs.iter().map(|(name, &stacks)| {
-            if stacks > 0.0 {
-                let plural = if stacks > 1.0 { "s" } else { "" };
-                format!("{name} ({stacks} stack{plural})")
-            } else {
-                name.clone()
-            }
-        });
-        debuffs
-            .chain(self.curses.iter().cloned())
-            .collect::<Vec<_>>()
-            .join(", ")
-    }
-}
+use crate::mod_db::{EvalConfig, ModStore};
 
 /// Charges and other counts that the combat list shows when they are above zero, in upstream
 /// order. Inspiration comes after the charges, and the counts that `PlayerCombat::used` reads
@@ -218,16 +174,6 @@ impl ConditionFlags<'_> {
             .collect::<Vec<_>>()
             .join(", ")
     }
-}
-
-/// The stacks of the debuff `name`: the sum of its `Multiplier:<name>Stack` modifiers.
-#[must_use]
-pub fn stack_total(name: &str, mods: &[Mod]) -> f64 {
-    let stack = format!("Multiplier:{name}Stack");
-    mods.iter()
-        .filter(|m| m.name == stack && m.mod_type == ModType::Base)
-        .filter_map(|m| m.value.as_number())
-        .sum()
 }
 
 /// An entry of the combat list for a count above zero, such as `3 Power Charges` (`%d`).

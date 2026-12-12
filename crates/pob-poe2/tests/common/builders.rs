@@ -3,10 +3,11 @@
 use serde_json::{Value, json};
 
 use pob_core::build_xml::BuildDocument;
+use pob_core::{CalcPurpose, CalcRequest};
 use pob_data_gen::constants::{Poe2Constants, SkillStatMapping};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::{CalcOutput, calculate_build};
+use pob_poe2::calc::{CalcOutput, Poe2GameData, calculate_request};
 
 use crate::common::{skill_with_stat_map, standard_constants};
 
@@ -36,7 +37,8 @@ pub(crate) fn tree_and_constants(
     Ok((tree, constants))
 }
 
-/// Evaluates a build XML document with `(gems, bases, skills)` JSON data.
+/// Evaluates a build with the skills `skills_xml` and the game data `bundle`: the gems, the
+/// bases, and the skills.
 pub(crate) fn eval_fixture(
     tree: &PassiveTreeData,
     constants: &Poe2Constants,
@@ -45,7 +47,28 @@ pub(crate) fn eval_fixture(
     skills_xml: &str,
     config_xml: &str,
 ) -> Result<CalcOutput, String> {
-    let (gems, bases, skills) = bundle;
+    let xml = (items_xml, skills_xml, config_xml);
+    fixture_output(tree, constants, bundle, xml, CalcPurpose::Main)
+}
+
+/// Like [`eval_fixture`], for the Calcs tab, which records the breakdowns.
+pub(crate) fn calcs_fixture(
+    tree: &PassiveTreeData,
+    constants: &Poe2Constants,
+    bundle: (&Value, &Value, &Value),
+    (items_xml, skills_xml, config_xml): (&str, &str, &str),
+) -> Result<CalcOutput, String> {
+    let xml = (items_xml, skills_xml, config_xml);
+    fixture_output(tree, constants, bundle, xml, CalcPurpose::Calcs)
+}
+
+fn fixture_output(
+    tree: &PassiveTreeData,
+    constants: &Poe2Constants,
+    (gems, bases, skills): (&Value, &Value, &Value),
+    (items_xml, skills_xml, config_xml): (&str, &str, &str),
+    purpose: CalcPurpose,
+) -> Result<CalcOutput, String> {
     let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "t",
         "gems": gems, "bases": bases, "skills": skills
@@ -59,7 +82,16 @@ pub(crate) fn eval_fixture(
          </PathOfBuilding2>"
     );
     let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    Ok(calculate_build(&doc, tree, &data, constants).output)
+    let game = Poe2GameData {
+        tree,
+        data: &data,
+        constants,
+    };
+    let request = CalcRequest {
+        purpose,
+        ..CalcRequest::default()
+    };
+    Ok(calculate_request(&doc, &game, &request).output)
 }
 
 /// Builds a `Mod` entry JSON object for `skill_stat_map`.
@@ -98,6 +130,21 @@ pub(crate) fn weapon_base(
         "name": name, "item_type": item_type, "tags": [],
         "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
         "weapon": weapon
+    })
+}
+
+/// Builds an armour base item JSON definition with its armour, evasion, energy shield, and ward.
+pub(crate) fn armour_base(name: &str, item_type: &str, [ar, ev, es, ward]: [f64; 4]) -> Value {
+    json!({
+        "implicit_mod_types": [],
+        "name": name, "item_type": item_type, "tags": [],
+        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+        "granted_skills_have_no_reservation": false,
+        "armour": {
+            "armour_min": ar, "armour_max": ar, "evasion_min": ev, "evasion_max": ev,
+            "energy_shield_min": es, "energy_shield_max": es, "ward_min": ward,
+            "ward_max": ward, "block_chance": 0.0, "movement_penalty": 0.0
+        }
     })
 }
 

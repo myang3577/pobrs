@@ -5,11 +5,12 @@ use pob_data_gen::constants::Poe1Constants;
 use pob_data_gen::game_data::SkillDef;
 
 use super::{lacks_required_item, skill_disabled};
+use crate::calc::breakdown::calcs::defence::reservation as reservation_breakdown;
 use crate::calc::buffs::gems::buff_effect::{build_skill_buff_setup, skill_cfg};
 use crate::calc::buffs::gems::{self, ActiveGem, GemEffect, GemGroup};
 use crate::calc::buffs::reservation::{
-    Reserved, SkillReservation, add_reserved, grant_reserved_auras, output_reservation,
-    reserved_percents, skill_reservation,
+    Reserved, SkillReservation, SkillReserved, add_reserved, grant_reserved_auras,
+    output_reservation, reserved_percents, skill_reservation,
 };
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -22,9 +23,21 @@ pub(super) fn reserve(
     constants: &Poe1Constants,
     out: &mut Poe1CalcOutput,
 ) -> [Reserved; 2] {
-    let reserved: Vec<_> = skills
+    let details: Vec<_> = skills
         .iter()
         .map(|(group, active)| reserved_by(env, &active.effect, group, constants))
+        .collect();
+    if let Some(b) = out.breakdown() {
+        reservation_breakdown::start(b);
+        for ((_, active), detail) in skills.iter().zip(&details) {
+            if let Some((reserved, terms)) = detail {
+                reservation_breakdown::skill(b, &active.effect.skill.name, reserved, terms);
+            }
+        }
+    }
+    let reserved: Vec<_> = details
+        .into_iter()
+        .map(|detail| detail.map(|(reserved, _)| reserved))
         .collect();
     let totals = reserved
         .iter()
@@ -52,7 +65,7 @@ fn reserved_by(
     active: &GemEffect<'_>,
     group: &GemGroup<'_>,
     constants: &Poe1Constants,
-) -> Option<[Reserved; 2]> {
+) -> Option<SkillReserved> {
     let (linked, types) = gems::link_supports(&group.supports, active.skill, &env.gear);
     if !types.contains("HasReservation") {
         return None;
@@ -82,6 +95,6 @@ pub(in crate::calc) fn reserved_percent(
         .find(|(_, active)| active.effect.skill.id == skill.id)
         .map_or([0.0; 2], |(group, active)| {
             reserved_by(env, &active.effect, group, env.constants)
-                .map_or([0.0; 2], |reserved| reserved.map(|pool| pool.percent))
+                .map_or([0.0; 2], |(reserved, _)| reserved.map(|pool| pool.percent))
         })
 }

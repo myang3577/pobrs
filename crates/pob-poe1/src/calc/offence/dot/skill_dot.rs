@@ -3,8 +3,16 @@
 
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModStore, ModType};
 
+use pob_core::breakdown::lua_format::ne;
+
+use super::super::hit::hit_pass::quantity_multiplier;
 use super::super::{skill::MainSkill, timing};
-use super::{DOT_DPS_CAP, dot_effective_mult_with_taken_cfg, dot_multiplier};
+use super::{
+    DOT_DPS_CAP, dot_effective_mult_with_taken_cfg, dot_multiplier, dot_multiplier_percent,
+    dot_resistance,
+};
+use crate::calc::breakdown::calcs::offence::damage as damage_breakdown;
+use crate::calc::breakdown::calcs::offence::dot::{self as breakdown, TotalDot};
 use crate::calc::{
     modlib::{modifier, skill_data_flag, skill_data_num},
     output::Poe1CalcOutput,
@@ -63,6 +71,12 @@ fn without_hit(keywords: KeywordFlags) -> KeywordFlags {
 
 /// Increased and more damage of one type.
 fn damage_mods(db: &dyn ModStore, cfg: &EvalConfig, kind: &str, less_inc: f64) -> f64 {
+    let (inc, more) = damage_mod_parts(db, cfg, kind, less_inc);
+    (1.0 + inc / 100.0) * more
+}
+
+/// Increased damage of one type in percent, and more damage.
+fn damage_mod_parts(db: &dyn ModStore, cfg: &EvalConfig, kind: &str, less_inc: f64) -> (f64, f64) {
     let kind_name = format!("{kind}Damage");
     let names: &[&str] = if is_elemental(kind) {
         &["Damage", &kind_name, "ElementalDamage"]
@@ -71,7 +85,7 @@ fn damage_mods(db: &dyn ModStore, cfg: &EvalConfig, kind: &str, less_inc: f64) -
     };
     let inc = db.sum(ModType::Inc, names, cfg) - less_inc;
     let inc = if less_inc == 0.0 { inc } else { inc.max(0.0) };
-    (1.0 + inc / 100.0) * db.more(names, cfg)
+    (inc, db.more(names, cfg))
 }
 
 /// Damage over time of each type for one instance. Sets `<Type>Dot` and `<Type>DotEffMult`.
@@ -121,8 +135,55 @@ fn dot_instance(
         let dot = base * damage_mods(db, &dot_cfg, kind, hit_inc) * multiplier * aura * effective;
         out.set(&format!("{kind}Dot"), dot);
         total += dot;
+        if out.breakdown().is_some() {
+            let (inc, more) = damage_mod_parts(db, &dot_cfg, kind, hit_inc);
+            let mult = dot_multiplier_percent(db, &dot_cfg, &format!("{kind}DotMultiplier"), true);
+            let names = [format!("{kind}Dot"), format!("{kind}DotEffMult")];
+            let steps = DotSteps {
+                names: [&names[0], &names[1]],
+                kind,
+                damage: (base, inc, more, mult),
+                aura,
+                effective,
+                total: dot,
+            };
+            dot_breakdowns(env, (&dot_cfg, &taken_cfg), &steps, out);
+        }
     }
     total.min(DOT_DPS_CAP)
+}
+
+/// The steps of the damage over time of one type: the names of its breakdown and of its
+/// effective DPS modifier, the type, the base, increased, more, and `DoT` multiplier modifiers,
+/// the aura effect, the effective DPS modifier, and the damage.
+struct DotSteps<'a> {
+    names: [&'a str; 2],
+    kind: &'a str,
+    damage: (f64, f64, f64, f64),
+    aura: f64,
+    effective: f64,
+    total: f64,
+}
+
+/// The breakdowns of damage over time and of its effective DPS modifier.
+fn dot_breakdowns(
+    env: &Env<'_>,
+    (dot_cfg, taken_cfg): (&EvalConfig, &EvalConfig),
+    steps: &DotSteps<'_>,
+    out: &mut Poe1CalcOutput,
+) {
+    let kind = steps.kind;
+    let resistance = (env.mode.effective() && ne(steps.effective, 1.0))
+        .then(|| dot_resistance(env, dot_cfg, taken_cfg, kind));
+    let Some(b) = out.breakdown() else {
+        return;
+    };
+    let [name, eff_name] = steps.names;
+    if let Some(res) = resistance {
+        b.set(eff_name, damage_breakdown::eff_mult(kind, &res));
+    }
+    let factors = (steps.aura, steps.effective);
+    breakdown::dot(b, name, steps.damage, factors, steps.total);
 }
 
 /// Uses per second of a skill whose damage over time stacks.
@@ -165,7 +226,21 @@ pub(in crate::calc::offence) fn calc_skill_dot(
         .find_map(|(flag, stat)| db.flag(&[flag], &global).then_some(*stat));
     let total = if db.flag(&["DotCanStack"], &global) {
         let rate = stack_rate(skill, out) * out.stat("Duration");
-        (instance * rate * timing::dps_multiplier(db, cfg)).min(DOT_DPS_CAP)
+        let total = (instance * rate * timing::dps_multiplier(db, cfg)).min(DOT_DPS_CAP);
+        if out.breakdown().is_some() {
+            let steps = TotalDot {
+                instance,
+                speed: stack_rate(skill, out),
+                duration: out.stat("Duration"),
+                dps_multiplier: timing::dps_multiplier(db, cfg),
+                quantity: quantity_multiplier(db, cfg, out),
+                total,
+            };
+            if let Some(b) = out.breakdown() {
+                breakdown::total_dot(b, &steps);
+            }
+        }
+        total
     } else if let Some(stat) = ground {
         let best = out.stat(stat).max(instance);
         out.set(stat, best);
@@ -244,8 +319,23 @@ fn calc_decay(
         * dot_multiplier(db, &dot_cfg, "ChaosDotMultiplier", false)
         * effective;
     out.set("DecayDPS", damage);
-    out.set(
-        "DecayDuration",
-        DECAY_DURATION * timing::debuff_duration_mult(env, cfg),
-    );
+    let debuff = timing::debuff_duration_mult(env, cfg);
+    let duration = DECAY_DURATION * debuff;
+    out.set("DecayDuration", duration);
+    if out.breakdown().is_some() {
+        let (inc, more) = damage_mod_parts(db, &dot_cfg, "Chaos", 0.0);
+        let mult = dot_multiplier_percent(db, &dot_cfg, "ChaosDotMultiplier", false);
+        let steps = DotSteps {
+            names: ["DecayDPS", "DecayEffMult"],
+            kind: "Chaos",
+            damage: (base, inc, more, mult),
+            aura: 1.0,
+            effective,
+            total: damage,
+        };
+        dot_breakdowns(env, (&dot_cfg, &EvalConfig::default()), &steps, out);
+        if let Some(b) = out.breakdown() {
+            breakdown::decay_duration(b, DECAY_DURATION, (debuff, duration));
+        }
+    }
 }

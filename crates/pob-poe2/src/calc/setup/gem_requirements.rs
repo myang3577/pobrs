@@ -1,7 +1,7 @@
 //! Attribute requirements of gems.
 
 use pob_core::build_xml::GemSpec;
-use pob_data_gen::game_data::{GemDef, SkillDef};
+use pob_data_gen::game_data::{GemColor, GemDef, SkillDef};
 
 use super::Env;
 use crate::calc::skill;
@@ -10,6 +10,8 @@ use crate::calc::skill;
 #[derive(Debug, Clone, PartialEq)]
 pub(in crate::calc) struct GemRequirement {
     pub name: String,
+    /// `<color><name> ^7<level>/<quality>`, as the Calcs tab names the gem.
+    pub label: String,
     pub str_req: f64,
     pub dex_req: f64,
     pub int_req: f64,
@@ -38,8 +40,19 @@ pub(super) fn collect_gem_req(env: &mut Env, gem: &GemSpec, def: &GemDef, sk: Op
     let dex_req = gem_stat_requirement(lvl_req, def.req_dex, false);
     let int_req = gem_stat_requirement(lvl_req, def.req_int, false);
     if str_req > 0.0 || dex_req > 0.0 || int_req > 0.0 {
+        // `gemInstance.color` is the color of the attribute of the skill (`SkillsTab.lua`).
+        let color = sk
+            .and_then(|s| s.color)
+            .map_or("^xC8C8C8", |color| match color {
+                GemColor::Red => "^xE05030",
+                GemColor::Green => "^x70FF70",
+                GemColor::Blue => "^x7070FF",
+                GemColor::White => "^xC8C8C8",
+            });
+        let (level, quality) = (gem.level.unwrap_or(1), gem.quality.unwrap_or(0));
         env.gem_reqs.push(GemRequirement {
             name: gem.name_spec.clone(),
+            label: format!("{color}{} ^7{level}/{quality}", gem.name_spec),
             str_req,
             dex_req,
             int_req,

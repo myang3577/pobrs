@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use pob_core::mod_db::{EvalConfig, ModStore, ModType, ModValue};
 
 use super::{TYPE_NAMES, cfg, modifier, number};
+use crate::calc::breakdown::calcs::defence::recovery as breakdown;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
@@ -119,6 +120,7 @@ fn regeneration(env: &Env, out: &mut CalcOutput, resource: &str, carry: &mut Reg
     let rate_names = [regen_name.as_str(), &format!("{resource}RecoveryRate")];
     let inc = env.db.sum(ModType::Inc, &rate_names, &c);
     let more = env.db.more(&rate_names, &c);
+    let mut regen_base = 0.0;
     let regen_rate = if env.db.flag(
         &[
             &format!("No{resource}Regen"),
@@ -129,13 +131,13 @@ fn regeneration(env: &Env, out: &mut CalcOutput, resource: &str, carry: &mut Reg
         out.set(&regen_name, 0.0);
         0.0
     } else {
-        let base = env.db.sum(ModType::Base, &[&regen_name], &c)
+        regen_base = env.db.sum(ModType::Base, &[&regen_name], &c)
             + pool
                 * env
                     .db
                     .sum(ModType::Base, &[&format!("{resource}RegenPercent")], &c)
                 / 100.0;
-        let regen = base * (1.0 + inc / 100.0) * more;
+        let regen = regen_base * (1.0 + inc / 100.0) * more;
         carry.recover_others(env, resource, regen);
         let rate = round_to(regen, 1);
         out.set(&regen_name, rate);
@@ -178,6 +180,21 @@ fn regeneration(env: &Env, out: &mut CalcOutput, resource: &str, carry: &mut Reg
         total = 0.0;
     }
     out.set(&format!("{resource}RegenRecovery"), total);
+    if let Some(b) = out.breakdown() {
+        let regen = breakdown::Regen {
+            base: regen_base,
+            inc,
+            more,
+            rate: regen_rate,
+            unaffected,
+            degen,
+            recovery,
+            overflow,
+            total,
+            zealots_oath: env.db.flag(&["ZealotsOath"], &c),
+        };
+        breakdown::regen(b, resource, &regen);
+    }
     let percent = if pool > 0.0 {
         round_to(total / pool * 100.0, 1)
     } else {
@@ -208,19 +225,13 @@ fn recharge(env: &Env, out: &mut CalcOutput) {
     }
     let per_second =
         env.misc.energy_shield_recharge_base * modifier(env, &["EnergyShieldRecharge"]);
-    if to_life {
-        let rate = number(out, "LifeRecoveryRateMod");
-        out.set(
-            "LifeRecharge",
-            round_to(number(out, "Life") * per_second * rate, 1),
-        );
-    }
-    if to_energy_shield {
-        let rate = number(out, "EnergyShieldRecoveryRateMod");
-        out.set(
-            "EnergyShieldRecharge",
-            round_to(number(out, "EnergyShield") * per_second * rate, 1),
-        );
+    for (pool, applies) in [("Life", to_life), ("EnergyShield", to_energy_shield)] {
+        if applies {
+            let rate = number(out, &format!("{pool}RecoveryRateMod"));
+            let value = round_to(number(out, pool) * per_second * rate, 1);
+            out.set(&format!("{pool}Recharge"), value);
+            recharge_breakdown(env, out, pool, value);
+        }
     }
     let faster_base = env
         .db
@@ -235,6 +246,25 @@ fn recharge(env: &Env, out: &mut CalcOutput) {
     let denom = 1.0 + faster_inc / 100.0;
     if denom > 0.0 {
         out.set("EnergyShieldRechargeDelay", base / denom);
+        if let Some(b) = out.breakdown() {
+            breakdown::recharge_delay(b, base, denom, base / denom);
+        }
+    }
+}
+
+/// Records the breakdown of the recharge of `pool`.
+fn recharge_breakdown(env: &Env, out: &mut CalcOutput, pool: &str, total: f64) {
+    let c = cfg();
+    let recharge = breakdown::Recharge {
+        pool: number(out, pool),
+        base_rate: env.misc.energy_shield_recharge_base,
+        inc: env.db.sum(ModType::Inc, &["EnergyShieldRecharge"], &c),
+        more: env.db.more(&["EnergyShieldRecharge"], &c),
+        recovery_rate: number(out, &format!("{pool}RecoveryRateMod")),
+        total,
+    };
+    if let Some(b) = out.breakdown() {
+        breakdown::recharge(b, &format!("{pool}Recharge"), &recharge);
     }
 }
 
@@ -254,8 +284,19 @@ fn recoup(env: &Env, out: &mut CalcOutput) {
         {
             *add_to_es += base;
         }
-        let value = base * number(out, &format!("{kind}RecoveryRateMod"));
+        let rate_mod = number(out, &format!("{kind}RecoveryRateMod"));
+        let value = base * rate_mod;
         out.set(&format!("{damage}{kind}Recoup"), value);
+        if let Some(b) = out.breakdown() {
+            let four = [format!("4Second{kind}Recoup"), "4SecondRecoup".to_owned()];
+            let seconds = if env.db.flag(&four.each_ref().map(String::as_str), &c) {
+                4.0
+            } else {
+                8.0
+            };
+            let name = format!("{damage}{kind}Recoup");
+            breakdown::recoup(b, name, (base, rate_mod, value), seconds);
+        }
         any += value;
     };
     let mut base_es_extra = 0.0;
@@ -298,7 +339,15 @@ fn pseudo_recoup(env: &Env, out: &mut CalcOutput, resource: &str) {
     out.set(&format!("{name}Duration"), duration);
     let regen = [format!("{resource}Regen")];
     let names: Vec<&str> = regen.iter().map(String::as_str).collect();
-    let value = base * modifier(env, &names) * number(out, &format!("{resource}RecoveryRateMod"));
+    let rate_mod = number(out, &format!("{resource}RecoveryRateMod"));
+    let value = base * modifier(env, &names) * rate_mod;
     out.set(&name, value);
+    if let Some(b) = out.breakdown() {
+        let regen_mod = (
+            env.db.sum(ModType::Inc, &names, &c),
+            env.db.more(&names, &c),
+        );
+        breakdown::pseudo_recoup(b, resource, (base, regen_mod, rate_mod), (value, duration));
+    }
     out.set("anyRecoup", number(out, "anyRecoup") + value);
 }

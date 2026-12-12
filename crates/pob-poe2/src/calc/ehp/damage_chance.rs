@@ -2,11 +2,14 @@
 
 use super::avoidance::apply_unlucky_worst_of;
 use super::{TYPE_COUNT, TYPE_NAMES, number, unlucky_worst_of};
+use crate::calc::breakdown::calcs::defence::ehp as breakdown;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
 pub(super) struct DamageChanceInfo {
     pub configured_damage_chance: f64,
+    /// Block chance from 0 to 1, suppression multiplier, and average avoid chance.
+    pub parts: (f64, f64, f64),
     pub per_type_mult: [f64; TYPE_COUNT],
     pub gain_on_hit: [f64; 4],
 }
@@ -31,6 +34,7 @@ pub(super) fn configured_damage_chance(
     let avg_avoid = per_type_avoid.iter().sum::<f64>() / 5.0;
     DamageChanceInfo {
         configured_damage_chance: 100.0 * common * (1.0 - avg_avoid / 100.0),
+        parts: (block_chance, supp_mult, avg_avoid),
         per_type_mult: std::array::from_fn(|i| common * (1.0 - per_type_avoid[i] / 100.0)),
         gain_on_hit: gain_on_hit(env, out, cat, block_chance),
     }
@@ -87,4 +91,60 @@ fn per_type_avoidance(env: &Env, out: &CalcOutput, cat: &str) -> [f64; TYPE_COUN
         let avoid = (number(out, &format!("Avoid{}DamageChance", TYPE_NAMES[i])) + extra).min(cap);
         apply_unlucky_worst_of(avoid, worst)
     })
+}
+
+/// Records the breakdowns of the chances to be hit and damaged, the number of hits, and the
+/// effective hit pool.
+pub(super) fn record_breakdowns(
+    env: &Env,
+    out: &mut CalcOutput,
+    info: &DamageChanceInfo,
+    deflection: f64,
+) {
+    let category = env.config.text("enemyDamageType").unwrap_or("Average");
+    let (block, suppression, avoid) = info.parts;
+    let chance = breakdown::DamageChance {
+        category,
+        block,
+        block_effect: (out.flag("ShowBlockEffect") == Some(true))
+            .then(|| number(out, "BlockEffect")),
+        suppression,
+        deflection,
+        avoid,
+        total: info.configured_damage_chance,
+    };
+    let specific = out.flag("specificTypeAvoidance") == Some(true);
+    let not_hit = breakdown::HitAvoidance {
+        category,
+        evade: ["Melee", "Projectile", "Spell", "SpellProjectile"]
+            .map(|kind| number(out, &format!("{kind}EvadeChance"))),
+        spell_misses: ["Spell", "SpellProjectile"]
+            .map(|kind| number(out, &format!("{kind}NotHitChance"))),
+        attack_dodge: number(out, "AttackDodgeChance"),
+        spell_dodge: number(out, "SpellDodgeChance"),
+        avoid_projectiles: if specific {
+            0.0
+        } else {
+            number(out, "AvoidProjectilesChance")
+        },
+        avoid_all: number(out, "AvoidAllDamageFromHitsChance"),
+        worst_of: unlucky_worst_of(env),
+        total: number(out, "ConfiguredNotHitChance"),
+    };
+    let total = number(out, "TotalNumberOfHits");
+    let hits = (
+        number(out, "NumberOfMitigatedDamagingHits"),
+        1.0 - not_hit.total / 100.0,
+        total,
+    );
+    let damage = (number(out, "totalEnemyDamageIn"), number(out, "TotalEHP"));
+    let time = (
+        number(out, "enemySkillTime"),
+        number(out, "EHPSurvivalTime"),
+    );
+    if let Some(b) = out.breakdown() {
+        breakdown::damage_chance(b, &chance);
+        breakdown::not_hit(b, &not_hit);
+        breakdown::hits(b, hits, damage, time);
+    }
 }
