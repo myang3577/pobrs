@@ -4,6 +4,7 @@ mod curses;
 mod extra_auras;
 mod modifier_scaling;
 mod purple_flames;
+mod self_curses;
 mod wither;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -18,6 +19,7 @@ use crate::mod_parser::with_gem_types;
 pub(super) use extra_auras::{apply_extra_auras, apply_extra_auras_to_totems};
 pub(in crate::calc) use modifier_scaling::{merge_mod, scale_in, scale_one};
 pub(in crate::calc) use purple_flames::chaos_gain_per_flame;
+pub(super) use self_curses::apply_self_curses;
 
 use self::curses::{Curse, CurseSource};
 use super::config;

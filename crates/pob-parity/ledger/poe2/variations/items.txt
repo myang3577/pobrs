@@ -1,7 +1,4 @@
-poe2/variations/items/1EHML89Yvo0j/attr
-poe2/variations/items/1oMAVH1Zttgz/attr
 poe2/variations/items/1oMAVH1Zttgz/crit
-poe2/variations/items/B-iYfZBN_50L/attr
 poe2/variations/items/B-iYfZBN_50L/levels
 poe2/variations/items/RPEDNm2Cy5Vy/1 1
 poe2/variations/items/RPEDNm2Cy5Vy/all 2
@@ -9,13 +6,8 @@ poe2/variations/items/RPEDNm2Cy5Vy/colors 1
 poe2/variations/items/RPEDNm2Cy5Vy/levels
 poe2/variations/items/S4dRTgQGATwB/1 1
 poe2/variations/items/S4dRTgQGATwB/all 2
-poe2/variations/items/S4dRTgQGATwB/attr
 poe2/variations/items/S4dRTgQGATwB/colors 1
-poe2/variations/items/S6AEF5Q7kcOr/attr
-poe2/variations/items/X__zHquFYvdW/attr
 poe2/variations/items/X__zHquFYvdW/levels
-poe2/variations/items/_H6Mh7y49_md/attr
-poe2/variations/items/as6dah_NbMuq/attr
 poe2/variations/items/as6dah_NbMuq/crit
 poe2/variations/items/b-PE53yEnGTe/0 1
 poe2/variations/items/b-PE53yEnGTe/13
@@ -24,7 +16,6 @@ poe2/variations/items/b-PE53yEnGTe/3
 poe2/variations/items/b-PE53yEnGTe/6
 poe2/variations/items/b-PE53yEnGTe/7
 poe2/variations/items/b-PE53yEnGTe/all 2
-poe2/variations/items/b-PE53yEnGTe/attr
 poe2/variations/items/b-PE53yEnGTe/bow_mal
 poe2/variations/items/b-PE53yEnGTe/colors 1
 poe2/variations/items/b-PE53yEnGTe/dis4
@@ -37,12 +28,7 @@ poe2/variations/items/b-PE53yEnGTe/swapmaces
 poe2/variations/items/b-PE53yEnGTe/two_disc
 poe2/variations/items/b-PE53yEnGTe/two_mal
 poe2/variations/items/b-PE53yEnGTe/two_shield
-poe2/variations/items/dArRc64TCxWo/attr
-poe2/variations/items/qc817HhnYp_D/attr
 poe2/variations/items/vqrRJJWMme4D/1 1
 poe2/variations/items/vqrRJJWMme4D/all 2
 poe2/variations/items/vqrRJJWMme4D/colors 1
-poe2/variations/items/wS-S5R5EYZfC/attr
 poe2/variations/items/xLtX_75reIyy/2 2
-poe2/variations/items/xLtX_75reIyy/attr
-poe2/variations/items/xaCkR1jc6SCN/attr

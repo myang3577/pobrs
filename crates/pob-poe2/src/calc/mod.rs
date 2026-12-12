@@ -221,6 +221,7 @@ fn perform<'a>(
         env.warcries = offence::warcries(&env, doc, data, constants);
     }
     config::calculate_charges(&mut env, &skill_cfg, &mut out, false);
+    buffs::apply_self_curses(&mut env, data, constants);
     defence::calculate(
         &mut env,
         doc,
