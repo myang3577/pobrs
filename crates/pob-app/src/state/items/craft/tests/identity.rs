@@ -33,9 +33,9 @@ fn catalyst_accepts_jewellery_bases_and_anoint_rejects_ascendancy() -> TestResul
         &mut state,
         json!([
             {"implicit_mod_types": [], "name": "Stygian Vise", "item_type": "Belt", "req_level": 1,
-             "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "tags": ["belt"]},
+             "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false, "tags": ["belt"]},
             {"implicit_mod_types": [], "name": "Plate Vest", "item_type": "Body Armour", "req_level": 1,
-             "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "tags": ["armour"]}
+             "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false, "tags": ["armour"]}
         ]),
     )?;
     apply(&mut state, |p| p.catalyst = Some(Some("Intrinsic".into())))?;
@@ -78,7 +78,7 @@ fn unidentified_base_swap_and_synthesised_rarity_downgrade() -> TestResult {
         json!([{
             "implicit_mod_types": [],
             "name": "Gold Amulet", "item_type": "Amulet", "req_level": 8,
-            "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "tags": ["amulet"]
+            "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false, "tags": ["amulet"]
         }]),
     )?;
     apply(&mut state, |p| p.rarity = Some("NORMAL".into()))?;

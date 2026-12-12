@@ -13,7 +13,7 @@ const VARIANTS: &str = "Variant: Pre 3.0.0\nVariant: Pre 3.12.0\nVariant: Curren
 fn amulet(name: &str) -> Value {
     json!({"name": name, "item_type": "Amulet", "tags": ["amulet", "default"],
         "implicit_mod_types": [], "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0,
-        "hidden": false})
+        "hidden": false, "granted_skills_have_no_reservation": false})
 }
 
 fn bloodgrip(game: Game, body: &str) -> Result<AppState, Box<dyn std::error::Error>> {

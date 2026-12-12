@@ -81,7 +81,8 @@ fn poe1_bases() -> Value {
          "socket_limit": null, "tags": ["ring", "default"],
          "influence_tags": {"shaper": "ring_shaper"},
          "implicit": "Adds (3-4) to (10-14) Physical Damage to Attacks",
-         "req_level": 80, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+         "granted_skills_have_no_reservation": false, "req_level": 80, "req_str": 0, "req_dex": 0,
+         "req_int": 0, "hidden": false,
          "weapon": null, "armour": null, "flask": null, "charm": null, "tincture": null}
     ])
 }
@@ -262,7 +263,7 @@ fn state_with_poe2_affixes() -> Result<DesktopState, Box<dyn std::error::Error>>
         {"implicit_mod_types": [], "name": "Iron Ring", "base_id": null, "item_type": "Ring", "sub_type": null,
          "socket_limit": null, "tags": ["ring", "default"], "influence_tags": {},
          "implicit": "Adds 1 to 4 Physical Damage to Attacks",
-         "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+         "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false,
          "weapon": null, "armour": null, "flask": null, "charm": null, "tincture": null}
     ]);
     raw["item_affixes"] = json!([
