@@ -168,8 +168,7 @@ fn with_changed_gems<'a>(
     if let Some(changed) = skill::without_granted_corruption(&result) {
         result = Cow::Owned(changed);
     }
-    if let Some(changed) = skill::without_unused_thorns(&result, &env.db, game.data, game.constants)
-    {
+    if let Some(changed) = skill::with_thorns(&result, &env.db, game.data, game.constants) {
         result = Cow::Owned(changed);
     }
     result

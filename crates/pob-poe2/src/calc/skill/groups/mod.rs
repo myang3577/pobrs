@@ -20,7 +20,7 @@ use pob_data_gen::game_data::{GameDataBundle, SkillOrigin};
 pub use self::adoption::{AdoptingGroup, adopting_group};
 use self::item_skills::{ItemSkill, SlotItems};
 use self::slot_supports::SlotSupports;
-pub(in crate::calc) use self::thorns::without_unused_thorns;
+pub(in crate::calc) use self::thorns::with_thorns;
 use self::tree::TreeSkill;
 pub(in crate::calc) use self::tree::{with_granted_groups, with_tree_groups};
 use super::{gem_skill, granted_skill_level};
@@ -239,9 +239,12 @@ impl GrantedGroups {
         for mapped in &mut self.group_indices {
             *mapped = mapped.and_then(remap);
         }
-        // The number of the main group follows the group. It stays when the group is removed
-        // (`CalcSetup.lua:2134-2150`).
         self.main = self.main.and_then(remap);
+    }
+
+    /// The selection follows a surviving group after all removals. If the main group was stale,
+    /// upstream keeps its original number (`CalcSetup.lua:2134-2150`).
+    fn update_main_number(&mut self) {
         if let Some(main) = self.main {
             self.doc.meta.main_socket_group = u32::try_from(main + 1).unwrap_or(1);
         }
@@ -401,14 +404,17 @@ fn with_grants(
         }
     }
     slot_supports.clear_slots(result.groups_mut());
+    result.remove_stale();
+    result.update_main_number();
     // Upstream clears the slot of such a group, and loses the group when it calculates the build
     // again with the new groups.
     if result.restarts(doc) {
         for (original, skill) in replaced {
             result.replace(original, skill);
         }
+        result.remove_stale();
+        result.update_main_number();
     }
-    result.remove_stale();
     (result.groups() != groups).then_some(result)
 }
 

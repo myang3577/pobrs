@@ -3,13 +3,5 @@ poe2/variations/items/B-iYfZBN_50L/levels
 poe2/variations/items/RPEDNm2Cy5Vy/levels
 poe2/variations/items/X__zHquFYvdW/levels
 poe2/variations/items/as6dah_NbMuq/crit
-poe2/variations/items/b-PE53yEnGTe/13
-poe2/variations/items/b-PE53yEnGTe/2 2
 poe2/variations/items/b-PE53yEnGTe/3
-poe2/variations/items/b-PE53yEnGTe/7
-poe2/variations/items/b-PE53yEnGTe/dis4
-poe2/variations/items/b-PE53yEnGTe/ringhoi
-poe2/variations/items/b-PE53yEnGTe/solar
-poe2/variations/items/b-PE53yEnGTe/swap_two_disc
-poe2/variations/items/b-PE53yEnGTe/swapmaces
 poe2/variations/items/xLtX_75reIyy/2 2

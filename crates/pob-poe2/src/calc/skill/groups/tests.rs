@@ -395,6 +395,23 @@ fn the_number_of_a_removed_main_group_stays() -> Result<(), String> {
 }
 
 #[test]
+fn earlier_adoption_keeps_the_number_of_a_stale_main_group() -> Result<(), String> {
+    let legacy = r#"<Skill enabled="true"><Gem skillId="SigilOfPowerPlayer" level="7"/></Skill>"#;
+    let granted = r#"<Skill enabled="true" slot="Weapon 1" source="Item:3:Rattling Sceptre">
+        <Gem skillId="SigilOfPowerPlayer" level="7"/></Skill>"#;
+    let stale = r#"<Skill enabled="true" slot="Weapon 1" source="Item:9:Withered Wand">
+        <Gem skillId="WeaponGrantedChaosboltPlayer" level="18"/></Skill>"#;
+    let groups = [legacy, granted, stale].concat();
+    let mut doc = build_with_item("Grants Skill: Level 7 Sigil", &groups)?;
+    doc.meta.main_socket_group = 3;
+    let resolved = item_groups(&doc, &data(20)?).ok_or("no change")?;
+    assert_eq!(resolved.map_group_index(1), Some((0, true)));
+    assert_eq!(resolved.map_group_index(2), None);
+    assert_eq!(resolved.doc.meta.main_socket_group, 3);
+    Ok(())
+}
+
+#[test]
 fn item_skill_has_a_level_that_the_attributes_allow() -> Result<(), String> {
     let mut bundle = data(20)?;
     bundle.gems[0].req_int = 100;

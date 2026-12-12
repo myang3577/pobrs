@@ -6,9 +6,10 @@ use pob_data_gen::constants::{Poe2Constants, StatModTemplate};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
 use crate::calc::damage::TYPES;
-use crate::calc::skill::{active_skill_set, gem_effects};
+use crate::calc::skill::{active_skill_set, active_skill_set_mut, gem_effects};
 
 const SOURCE: &str = "Thorns";
+const SKILL_ID: &str = "ThornsPlayer";
 
 /// Whether `name` is an added damage modifier, for example `PhysicalMin`.
 fn is_added_damage(name: &str) -> bool {
@@ -58,19 +59,17 @@ fn grants_thorns_damage(skill: &SkillDef, constants: &Poe2Constants) -> bool {
     })
 }
 
-/// Returns a copy of `doc` where the Thorns socket groups have no gems, when neither the player nor
-/// a gem of the build has thorns damage (`CalcSetup.lua:2079-2108`). `None` when `doc` stays.
-pub(in crate::calc) fn without_unused_thorns(
+/// Adds the Thorns group when a player or a skill grants thorns damage (`CalcSetup.lua:2079-2127`).
+/// An existing Thorns group loses its skill when neither has thorns damage.
+pub(in crate::calc) fn with_thorns(
     doc: &BuildDocument,
     db: &ModDB<'_>,
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) -> Option<BuildDocument> {
     let is_thorns = |group: &SkillGroup| group.source.as_deref() == Some(SOURCE);
-    let groups = active_skill_set(doc).map_or(&[][..], |set| set.groups.as_slice());
-    if !groups.iter().any(is_thorns) {
-        return None;
-    }
+    let groups = &active_skill_set(doc)?.groups;
+    let saved = groups.iter().position(is_thorns);
     let grants = |gem: &GemSpec| {
         gem_effects(data, gem)
             .into_iter()
@@ -82,16 +81,41 @@ pub(in crate::calc) fn without_unused_thorns(
             .filter(|group| group.enabled && !is_thorns(group))
             .flat_map(|group| &group.gems)
             .any(|gem| gem.enabled && grants(gem));
-    if used {
-        return None;
-    }
-    let mut doc = doc.clone();
-    for group in doc.skill_sets.iter_mut().flat_map(|set| &mut set.groups) {
-        if is_thorns(group) {
-            group.gems.clear();
+    match (saved, used) {
+        (None, true) => {
+            let skill = data.skill_by_id(SKILL_ID)?;
+            let mut doc = doc.clone();
+            active_skill_set_mut(&mut doc)?.groups.push(SkillGroup {
+                source: Some(SOURCE.to_owned()),
+                enabled: true,
+                main_active_skill: 1,
+                main_active_skill_calcs: 1,
+                gems: vec![GemSpec {
+                    skill_id: Some(skill.id.clone()),
+                    name_spec: skill.name.clone(),
+                    level: Some(1),
+                    quality: Some(0),
+                    enabled: true,
+                    count: 1,
+                    ..GemSpec::default()
+                }],
+                ..SkillGroup::default()
+            });
+            Some(doc)
         }
+        (Some(_), false) => {
+            let mut doc = doc.clone();
+            for group in active_skill_set_mut(&mut doc)?
+                .groups
+                .iter_mut()
+                .filter(|group| is_thorns(group))
+            {
+                group.gems.clear();
+            }
+            Some(doc)
+        }
+        _ => None,
     }
-    Some(doc)
 }
 
 #[cfg(test)]
@@ -101,7 +125,7 @@ mod tests {
     use pob_data_gen::game_data::GameDataBundle;
     use serde_json::{Value, json};
 
-    use super::without_unused_thorns;
+    use super::with_thorns;
 
     /// Whether the Thorns group of a build keeps its skill. `stat` is a stat of the other skill.
     fn keeps_thorns(player_mod: Mod, stat: &str) -> Result<bool, String> {
@@ -137,7 +161,7 @@ mod tests {
         let mut db = ModDB::new();
         db.add_mod(player_mod);
         let constants = pob_fixtures::poe2_constants().map_err(|e| e.to_string())?;
-        let changed = without_unused_thorns(&doc, &db, &data, &constants);
+        let changed = with_thorns(&doc, &db, &data, &constants);
         if let Some(changed) = &changed {
             let groups = &changed.skill_sets[0].groups;
             assert_eq!(groups.len(), 2);
@@ -161,6 +185,30 @@ mod tests {
         let conditional = thorns("FireMax", ModType::Base).with_tag(ModTag::condition("Absent"));
         assert!(keeps_thorns(conditional, "added")?);
         assert!(keeps_thorns(other(), "thorns")?);
+        Ok(())
+    }
+
+    #[test]
+    fn a_build_with_thorns_adds_its_level_one_group_after_the_saved_groups() -> Result<(), String> {
+        let data = crate::calc::skill::groups::tests::skill_entry("ThornsPlayer", "Thorns", 1);
+        let data = crate::calc::tests::game_data(
+            &json!({
+                "game": "poe2", "upstream_commit": "t", "skills": [data]
+            })
+            .to_string(),
+        )?;
+        let doc = BuildDocument::parse(
+            r#"<PathOfBuilding2><Build mainSocketGroup="2"/><Skills><Skill enabled="true"/></Skills></PathOfBuilding2>"#,
+        ).map_err(|error| error.to_string())?;
+        let mut db = ModDB::new();
+        db.add_mod(Mod::number("PhysicalMin", ModType::Base, 5.0).with_flags(ModFlags::THORNS));
+        let constants = pob_fixtures::poe2_constants().map_err(|e| e.to_string())?;
+        let changed = with_thorns(&doc, &db, &data, &constants).ok_or("no Thorns group")?;
+        let group = &changed.skill_sets[0].groups[1];
+        assert!(group.enabled);
+        assert!(!group.include_in_full_dps);
+        assert_eq!(group.gems[0].level, Some(1));
+        assert_eq!(group.gems[0].skill_id.as_deref(), Some(super::SKILL_ID));
         Ok(())
     }
 }
