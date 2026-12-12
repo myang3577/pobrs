@@ -267,6 +267,7 @@ fn cast_on_critical_strike_triggers_at_the_crit_rate_of_the_attack() -> TestResu
     let attack = with_sword(&bundle, &[group("", &["TestStrike"])])?;
     let links = ["LinkedSpell", "SupportLinkedTrigger", "TestStrike"];
     let out = with_sword(&bundle, &[group("", &links)])?;
+    assert!(!out.assumes_self_cast);
     assert_close(out.stat("EffectiveSourceRate"), attack.stat("Speed"));
     // 0.15 seconds rounds up to 5 server ticks.
     assert_close(out.stat("TriggerRateCap"), 1.0 / ticks(0.15));
@@ -289,9 +290,10 @@ fn a_linked_trigger_needs_a_skill_in_the_same_group() -> TestResult {
     )?;
     let links = group("", &["LinkedSpell", "SupportLinkedTrigger"]);
     let out = with_sword(&bundle, &[links, group("", &["TestStrike"])])?;
-    // Without a source, the player casts the spell.
+    // Without a source, the player casts the spell ("DPS reported assuming Self-Cast").
     assert!(!out.stats.contains_key("SkillTriggerRate"));
     assert_close(out.stat("Speed"), 1.0);
+    assert!(out.assumes_self_cast);
     Ok(())
 }
 

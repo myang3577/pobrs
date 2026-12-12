@@ -20,12 +20,7 @@ fn raise(
     let mut spectre = fields;
     spectre["limit"] = json!("ActiveSpectreLimit");
     world.minion("TestSpectre", spectre);
-    world.skill(
-        RAISE,
-        json!({"skill_types": ["Spell", "Minion", "CreatesMinion"],
-            "stat_sets": [{"base_flags": ["spell", "minion", "spectre"], "stat_map": {},
-                "stat_keys": [], "constant_stats": [], "levels": []}]}),
-    );
+    world.raise_spectre_skill(RAISE);
     let groups = format!("{groups}{}", group(RAISE, "", ""));
     let spec = Spec {
         groups: &groups,

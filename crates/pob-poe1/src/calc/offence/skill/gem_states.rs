@@ -213,7 +213,8 @@ impl<'e, 'a> GroupGems<'e, 'a> {
         own.peek().is_some() && own.all(|(_, main)| !main.equipment_usable(self.env))
     }
 
-    /// Why a gem that only supports does nothing.
+    /// Why a gem that only supports does nothing. A support whose effect `addBestSupport` did not
+    /// keep, for a better gem, item support, or plus version, is superseded (`CalcSetup.lua:440`).
     fn inactive_support(
         &self,
         spec: &GemSpec,
@@ -222,38 +223,18 @@ impl<'e, 'a> GroupGems<'e, 'a> {
         if skills.iter().any(|(skill, _)| !skill.is_support) {
             return None;
         }
-        let gives = |skill: &SkillDef| {
-            let mut own = skills.iter();
-            own.any(|(own, _)| own.id == skill.id) && self.is_best(spec, skill)
-        };
-        if !self.supports.iter().any(|effect| gives(effect.skill)) {
+        let gives =
+            |effect: &GemEffect<'_>| effect.source.is_some_and(|gem| std::ptr::eq(gem, spec));
+        if !self.supports.iter().any(gives) {
             return Some(InactiveGem::Superseded);
         }
         let applies = self
             .actives
             .iter()
-            .any(|(_, main)| main.supports.iter().any(|effect| gives(effect.skill)))
-            || self
-                .granted
-                .iter()
-                .any(|linked| linked.iter().any(|effect| gives(effect.skill)));
+            .any(|(_, main)| main.supports.iter().any(gives))
+            || self.granted.iter().any(|linked| linked.iter().any(gives));
         let has_skill = !self.actives.is_empty() || !self.granted.is_empty();
         (has_skill && !applies).then_some(InactiveGem::CannotApply)
-    }
-
-    /// Whether `spec` is the gem that counts of the enabled gems that give the support `skill`.
-    fn is_best(&self, spec: &GemSpec, skill: &SkillDef) -> bool {
-        let rank = |gem: &GemSpec| (gem.level.unwrap_or(1), gem.quality.unwrap_or(0));
-        let mut best: Option<&GemSpec> = None;
-        for gem in self.group.gems.iter().filter(|gem| gem.enabled) {
-            let mut skills = gems::resolve_gem_skills(self.env.data, gem).into_iter();
-            if skills.any(|(other, _)| other.id == skill.id)
-                && best.is_none_or(|best| rank(gem) > rank(best))
-            {
-                best = Some(gem);
-            }
-        }
-        best.is_some_and(|best| std::ptr::eq(best, spec))
     }
 }
 

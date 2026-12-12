@@ -9,6 +9,7 @@ mod equipment;
 mod fixtures;
 mod full_dps;
 mod party;
+mod party_export;
 mod player_effects;
 mod spectres;
 mod supports;

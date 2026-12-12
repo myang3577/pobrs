@@ -9,6 +9,7 @@ use super::{BuffPass, scale_buff_mod};
 use crate::calc::buffs::gems::minion_buffs::MinionBuff;
 use crate::calc::buffs::gems::{ActiveGem, GemGroup, GlobalEffectMeta};
 use crate::calc::buffs::merge_mods;
+use crate::calc::buffs::party::export;
 use crate::calc::offence::skill::minions::{MinionCast, spectre_mods, visit_skill_casts};
 use crate::calc::setup::Env;
 
@@ -64,6 +65,9 @@ pub(super) fn add_spectre_mods(env: &mut Env<'_>, pass: &mut BuffPass) {
 
 impl BuffPass {
     fn add_minion_cast(&mut self, env: &Env<'_>, cast: &MinionCast<'_>) {
+        let debuffs = &self.debuffs;
+        let enemy_affected = |name: &str| debuffs.affects(name);
+        export::collect_minion_cast(env, cast, &enemy_affected, self.exports.as_mut());
         // The player takes an aura of a minion only without the same aura of another caster.
         let affected: BTreeSet<String> = self.conditions.iter().cloned().collect();
         let takes_auras = !env
