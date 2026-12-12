@@ -24,7 +24,7 @@ use super::config::ConfigView;
 use super::items::{self, Gear};
 use super::offence::Warcries;
 use super::skill;
-use super::skill::minions::{MinionBuff, RaisedMinions};
+use super::skill::minions::{MinionBuff, PartyMinionBuffs, RaisedMinions};
 use super::{MAX_LEVEL, Poe2GameData, config, tree};
 use crate::mod_parser::{ParseResult, parse_mod_with_source};
 
@@ -72,6 +72,8 @@ pub(super) struct Env<'a> {
     pub raised_minions: RaisedMinions,
     /// Buffs that the skills of the player give to a minion.
     pub minion_buffs: Vec<MinionBuff>,
+    /// Buffs that the party members give to a minion.
+    pub party_minion_buffs: PartyMinionBuffs,
     /// Modifiers of the amulet that the minions get instead of the player.
     pub talisman_mods: Vec<Mod>,
     /// Messages about unusable input.
@@ -113,6 +115,7 @@ impl Env<'_> {
             is_minion: false,
             raised_minions: RaisedMinions::default(),
             minion_buffs: Vec::new(),
+            party_minion_buffs: PartyMinionBuffs::default(),
             talisman_mods: Vec::new(),
             warnings: Vec::new(),
             class_id: None,

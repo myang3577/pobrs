@@ -6,6 +6,7 @@ mod base;
 mod buffs;
 mod items;
 mod kind;
+mod party;
 #[cfg(test)]
 mod tests;
 mod umbral_well;
@@ -29,6 +30,7 @@ use kind::MinionSkill;
 pub(in crate::calc) use kind::{
     MinionKind, Origin, RaisedMinions, minion_kind, minion_kinds, minion_skill, minion_skills,
 };
+pub(in crate::calc) use party::{PartyMinionBuff, PartyMinionBuffs, PartyRule};
 pub(in crate::calc) use umbral_well::apply_umbral_souls;
 
 /// A minion and the skill that it uses.
@@ -83,6 +85,7 @@ impl<'a> Minion<'a> {
     pub(in crate::calc) fn apply_buffs(&mut self, env: &Env) {
         buffs::apply_buffs(env, &mut self.env.db);
         buffs::apply_extra_auras(env, self.kind.id, &mut self.env.db);
+        env.party_minion_buffs.add_extra_auras(&mut self.env.db);
         buffs::apply_main_hand_damage(env, &mut self.env.db);
     }
 

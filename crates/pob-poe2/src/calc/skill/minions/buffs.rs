@@ -137,6 +137,7 @@ pub(super) fn apply_buffs(player: &Env, db: &mut ModDB<'_>) {
         let scaled = scale_in(db, buff.modifier.clone(), mult.max(0.0));
         merge_mod(merged.entry(&buff.name).or_default(), scaled);
     }
+    player.party_minion_buffs.merge_into(db, &mut merged);
     for mods in merged.values() {
         db.add_list(mods);
     }

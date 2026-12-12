@@ -12,6 +12,7 @@ use super::modifier_scaling::{merge_mod, scale_one};
 use crate::calc::config::curses::scale_curse_mod;
 use crate::calc::config::effects::{convert, depends_on_player};
 use crate::calc::setup::Env;
+use crate::calc::skill::minions::{PartyMinionBuff, PartyMinionBuffs, PartyRule};
 
 /// A buff of a party member.
 type AllyBuff = build_xml::AllyBuff<Mod>;
@@ -174,6 +175,33 @@ impl BuffCollector {
             self.curses
                 .push(Curse::of_party(&curse.name, curse.is_mark, mods));
         }
+    }
+}
+
+/// The buffs of the party members for the minions of the player (`CalcPerform.lua:2888-2995`).
+pub(super) fn minion_buffs(env: &Env, party: &PartyEffects) -> PartyMinionBuffs {
+    let shared = party.other_effects.iter().map(|buff| PartyMinionBuff {
+        name: buff.name.clone(),
+        rule: PartyRule::Shared {
+            effect: buff.effect,
+            remnant: buff.remnant,
+        },
+        mods: buff.mods.iter().map(|(m, _)| m.clone()).collect(),
+    });
+    let scaled_buff = |rule: PartyRule| {
+        move |buff: &AllyBuff| PartyMinionBuff {
+            name: buff.name.clone(),
+            rule,
+            mods: scaled(env, buff, buff.effect / 100.0),
+        }
+    };
+    let auras = party.auras.iter().chain(&party.vaal_auras);
+    PartyMinionBuffs {
+        buffs: shared
+            .chain(auras.map(scaled_buff(PartyRule::Aura)))
+            .chain(party.warcries.iter().map(scaled_buff(PartyRule::Warcry)))
+            .collect(),
+        extra_auras: party.extra_auras.clone(),
     }
 }
 

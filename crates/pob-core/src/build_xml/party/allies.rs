@@ -15,6 +15,8 @@ pub struct AllyBuff<M> {
     pub effect: f64,
     /// Whether the curse is a mark.
     pub is_mark: bool,
+    /// Whether a modifier has the `remnant` tag (`isRemnantBuff`).
+    pub remnant: bool,
     /// Modifiers at 100% effect, each with an extra factor of its scale: the `warcryPowerBonus`
     /// of its first tag for a warcry, else 1.
     pub mods: Vec<(M, f64)>,
@@ -93,6 +95,10 @@ impl<M, F: Fn(&FormattedMod) -> Option<M>> Converter<F> {
             name: name.to_owned(),
             effect: buff.effect_mult,
             is_mark: buff.is_mark,
+            remnant: buff
+                .mods
+                .iter()
+                .any(|m| m.tags.iter().any(|tag| tag.contains_key("remnant"))),
             mods: buff
                 .mods
                 .iter()

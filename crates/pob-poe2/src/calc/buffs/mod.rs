@@ -86,6 +86,7 @@ pub(super) fn apply_buffs(
         }
     }
     collector.apply_party(env);
+    env.party_minion_buffs = party::minion_buffs(env, &collector.party);
     commit_buffs(env, collector);
 }
 
