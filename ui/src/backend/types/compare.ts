@@ -1,7 +1,5 @@
-// Structural build comparison payloads, the stat previews of changes, and the loadout selection of
-// `switch_loadout`.
-
-import type { StatNumber } from "./index";
+// Structural build comparison payloads, the stat changes of previews and comparisons, and the
+// Loadout selection of `switch_loadout`.
 
 /** How an entry differs between the base and the target. */
 type DiffKind = "added" | "changed" | "removed";
@@ -140,6 +138,12 @@ interface NamedLoadout {
   readonly config_set: number;
 }
 
+/** The kind of a stat that is not finite. The IPC names it, as JSON has no form for it. */
+type NonFiniteKind = "-inf" | "inf" | "nan";
+
+/** A finite number, or the kind of the value that JSON has no number for. */
+type StatNumber = NonFiniteKind | number;
+
 /** The item of a comparison: an item of the build, or the text of another item. */
 type ComparedItem = { readonly id: number } | { readonly text: string };
 
@@ -180,12 +184,14 @@ interface ItemDiffPreview {
 }
 
 export type {
+  BuildDiff,
   ComparedItem,
   ItemComparison,
   ItemDiffPreview,
   NodeDiffPreview,
+  NonFiniteKind,
   StatDelta,
-  BuildDiff,
+  StatNumber,
   BuildStatDelta,
   ConfigInputDiff,
   DiffKind,

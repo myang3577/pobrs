@@ -11,11 +11,13 @@ import { createElement } from "react";
 const SOCKET_NODE = {
   ascendancy: false,
   ascendancy_name: null,
+  granted_skills: [],
   id: 7,
   kind: "socket" as const,
   mastery_effects: [],
   name: "Jewel Socket",
   stats: [],
+  unsupported_lines: [],
   x: 0,
   y: 0,
 };
@@ -138,7 +140,7 @@ describe(SocketJewelPopover, () => {
     expect(screen.queryByRole("complementary", { name: /Jewel socket/u })).toBeNull();
   });
 
-  it("ignores macOS Ctrl+click and contextmenu-during-press so sockets are not unallocated", () => {
+  it("zooms on macOS Ctrl+click and ignores contextmenu-during-press, so sockets stay allocated", () => {
     const onToggleNode = vi.fn<() => void>();
     render(
       createElement(TreeCanvas, {
@@ -159,9 +161,8 @@ describe(SocketJewelPopover, () => {
     fireEvent.contextMenu(canvas, { clientX: 200, clientY: 300, ctrlKey: true });
     fireEvent.mouseUp(canvas, { button: 0, clientX: 200, clientY: 300, ctrlKey: true });
     expect(onToggleNode).not.toHaveBeenCalled();
-    expect(screen.getByRole("complementary", { name: "Jewel socket Jewel Socket" })).toBeInstanceOf(
-      HTMLElement,
-    );
+    // Like upstream, a Ctrl-click zooms; it opens no jewel picker.
+    expect(screen.queryByRole("complementary", { name: "Jewel socket Jewel Socket" })).toBeNull();
 
     // Webview sequence where contextmenu fires between plain button-0 mousedown and mouseup.
     fireEvent.mouseDown(canvas, { button: 0, clientX: 200, clientY: 300 });

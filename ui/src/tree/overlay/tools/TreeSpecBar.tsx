@@ -3,10 +3,11 @@
 
 import type { Game } from "../../../backend/types";
 import type { JSX } from "react";
-import { SetSelector } from "../../../tabs/sets/SetSelector";
+import type { LoadSpecTooltip } from "../../toolbar/specs/use-spec-tooltip";
 import type { SetSelectorProps } from "../../../tabs/sets/SetSelector";
 import { SpecCompareControl } from "./SpecCompareControl";
 import type { SpecCompareState } from "./use-spec-compare";
+import { SpecSelect } from "../../toolbar/specs/SpecSelect";
 import type { TimelessFinderActions } from "../../../header/modals/timeless/TimelessFinderButton";
 import { TimelessFinderButton } from "../../../header/modals/timeless/TimelessFinderButton";
 import { TreeUrlPopover } from "./TreeUrlPopover";
@@ -32,6 +33,10 @@ interface TreeSpecBarProps {
   readonly onImportTreeUrl?:
     | ((url: string, title: string) => Promise<string | undefined>)
     | undefined;
+  /** Opens the tree spec manager from the last entry of the spec list. */
+  readonly onManageSpecs?: (() => void) | undefined;
+  /** Loads the tooltip of a spec, shown while the pointer is over the spec list. */
+  readonly loadSpecTooltip?: LoadSpecTooltip | undefined;
 }
 
 /** Top bar combining Tree Spec CRUD, spec comparison selector, and Tree URL import/export. */
@@ -45,6 +50,8 @@ function TreeSpecBar({
   compare,
   exportActiveTreeUrl,
   onImportTreeUrl,
+  onManageSpecs,
+  loadSpecTooltip,
 }: TreeSpecBarProps): JSX.Element | undefined {
   const showUrlTool =
     hasBuild && exportActiveTreeUrl !== undefined && onImportTreeUrl !== undefined;
@@ -55,18 +62,11 @@ function TreeSpecBar({
   return (
     <div className="tree-spec-row">
       {specs !== undefined && (
-        <SetSelector
-          kind="tree_spec"
-          label="Tree Spec"
-          sets={specs.sets}
-          active={specs.active}
-          onSelect={specs.handleSelect}
-          onCreate={specs.handleCreate}
-          onDuplicate={specs.handleDuplicate}
-          onRename={specs.handleRename}
-          onDelete={specs.handleDelete}
-          onMove={specs.handleMove}
-          confirmDelete
+        <SpecSelect
+          specs={specs}
+          onManageSpecs={onManageSpecs}
+          loadSpecTooltip={loadSpecTooltip}
+          revision={finderScope}
         />
       )}
       {specs !== undefined && compare !== undefined && (

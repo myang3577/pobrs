@@ -24,11 +24,12 @@ import {
   parseNumberArray,
   parseStringArray,
 } from "../primitives";
-import { parseEdge, parseTreeNodeView } from "./graph";
 import { expectStatNumber } from "../calcs/stat-number";
+import { parseEdge } from "./graph";
 import { parseItemControlsMeta } from "../items";
 import { parseItemCraftState } from "../item-craft";
 import { parseTreeAnnotations } from "./tree-annotations";
+import { parseTreeNodeView } from "./node";
 
 type JsonObject = Readonly<Record<string, unknown>>;
 
@@ -205,6 +206,12 @@ function parseTreeFields(
   };
 }
 
-export { parseItemComparisons, parseItemDiffPreview, parseNodeDiffPreview, parseTreeFields };
+export {
+  parseItemComparisons,
+  parseItemDiffPreview,
+  parseNodeDiffPreview,
+  parseStatDelta,
+  parseTreeFields,
+};
 export { parseOptionalTreeGraphView } from "./graph";
 export { parseTreeChoices } from "./tree-choices";

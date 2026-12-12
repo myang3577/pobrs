@@ -8,6 +8,7 @@ mod calcs_tab;
 mod calcs_target;
 mod display;
 mod granted_groups;
+mod progress;
 mod stat_value;
 #[cfg(test)]
 mod tree_version_tests;
@@ -32,6 +33,7 @@ use pob_data_gen::tree::PassiveTreeData;
 pub use pob_poe2::calc::GroupSpiritReservation;
 use serde::{Deserialize, Serialize};
 
+pub(crate) use allocation::count_nodes;
 pub use allocation::{AllocationCounts, WeaponSetPointCounts, allocation_counts};
 pub(crate) use auto_level::evaluate_with_auto_level;
 pub use calcs_tab::{CalcsView, CellBreakdownPart, CellBreakdownView, calcs_view};
@@ -43,6 +45,7 @@ pub use display::{
     SidebarView, TextSpan, sidebar_view,
 };
 pub(crate) use granted_groups::sync_granted_groups;
+pub use progress::{Labyrinth, PlayerProgress};
 pub use weapon_sets::{FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets};
 
 use crate::{AppError, GameBundle};

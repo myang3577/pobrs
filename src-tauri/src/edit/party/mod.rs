@@ -1,5 +1,8 @@
 //! Tauri command for the edits of the Party tab.
 
+#[cfg(test)]
+mod tests;
+
 use pob_core::build_xml::{PartyBox, PartyDestination};
 use serde::Deserialize;
 use tauri::State;

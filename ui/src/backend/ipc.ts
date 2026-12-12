@@ -28,6 +28,7 @@ import {
   createPassiveCommands,
   createSkillCommands,
   createTreeChoiceCommands,
+  createTreeSpecCommands,
 } from "./ipc-commands";
 import {
   parseAppStatus,
@@ -100,6 +101,7 @@ function createEditCommands(invoke: Invoke): EditCommands {
     ...createPassiveCommands(invoke, edit),
     ...createSkillCommands(invoke, edit),
     ...createTreeChoiceCommands(invoke, edit),
+    ...createTreeSpecCommands(invoke),
     addGem: async (input: AddGemInput) => edit("add_gem", { ...input }),
     addSkillGroup: async (label: string | null, slot: string | null) =>
       edit("add_skill_group", { label, slot }),

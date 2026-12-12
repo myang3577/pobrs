@@ -176,17 +176,31 @@ describe("skill group order and tree reset IPC", () => {
 describe("build view gem colors and point budgets", () => {
   it("reads the gem color and defaults absent budgets", async () => {
     const view = await mockView();
-    const legacy = { ...view, allocation_counts: { ascendancy: 1, points: 7, total: 9 } };
+    const progress = {
+      act: 7,
+      extra_points: 1,
+      labyrinth: "Normal Lab",
+      quest_points: 12,
+      required_level: 50,
+    };
+    const counts = { ascendancy: 1, gold_per_point: 3400, points: 7, progress, total: 9 };
+    const legacy = { ...view, allocation_counts: counts };
     const parsed = parseBuildView(legacy, "get_build_view");
     expect(parsed.skills[0]?.gems[0]?.color).toBe("str");
     expect(parsed.allocation_counts).toStrictEqual({
       ascendancy: 1,
       budget_points: 7,
+      gold_per_point: 3400,
       max_ascendancy: 0,
       max_points: 0,
       points: 7,
+      progress,
       total: 9,
     });
+    const badLab = { ...counts, progress: { ...progress, labyrinth: "Eternal Lab" } };
+    expect(() => parseBuildView({ ...view, allocation_counts: badLab }, "get_build_view")).toThrow(
+      "unknown labyrinth 'Eternal Lab'",
+    );
   });
 
   it("reads the PoE 2 weapon set budgets and rejects a bad gem color", async () => {

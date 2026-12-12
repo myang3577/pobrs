@@ -19,8 +19,6 @@ mod history_tests;
 mod imbued_tests;
 pub(crate) mod items;
 pub(crate) mod party;
-#[cfg(test)]
-mod party_tests;
 pub(crate) mod passive;
 #[cfg(test)]
 mod passive_tests;
@@ -33,6 +31,7 @@ pub(crate) mod skills;
 #[cfg(test)]
 mod skills_tests;
 pub(crate) mod tree_choices;
+pub(crate) mod tree_specs;
 
 pub use config::ConfigValuePayload;
 

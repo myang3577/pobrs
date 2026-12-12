@@ -48,6 +48,7 @@ mod calc {
         mod regeneration;
     }
     mod jewels {
+        mod node_tooltip;
         mod radius_effects;
         mod radius_jewels;
         mod timeless_abyss_jewels;

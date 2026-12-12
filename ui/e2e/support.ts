@@ -191,13 +191,16 @@ async function renameActiveSet(page: Page, label: string, renameTo: string): Pro
   await page.getByRole("button", { exact: true, name: "Save" }).click();
 }
 
+/** The sets in a selector that can also contain a command. */
+const SET_OPTIONS = "option:not([value='manage'])";
+
 /** Deletes the active set and checks that the set count returns to 2. */
 async function deleteActiveSet(page: Page, label: string, sets: Locator): Promise<void> {
   await page.getByRole("button", { name: `Delete ${label}` }).click();
   if (label === "Tree Spec") {
     await page.getByRole("button", { name: "Confirm delete Tree Spec" }).click();
   }
-  await expect(sets.locator("option")).toHaveCount(2);
+  await expect(sets.locator(SET_OPTIONS)).toHaveCount(2);
   await expect(sets).toHaveValue("2");
 }
 
@@ -213,10 +216,10 @@ async function createRenameDelete(
   { sets, options }: { readonly sets: Locator; readonly options: SetCrudOptions },
 ): Promise<void> {
   await page.getByRole("button", { name: `New ${label}` }).click();
-  await expect(sets.locator("option")).toHaveCount(3);
+  await expect(sets.locator(SET_OPTIONS)).toHaveCount(3);
   await expect(sets).toHaveValue("3");
   await renameActiveSet(page, label, options.renameTo);
-  await expect(sets.locator("option").last()).toHaveText(options.renameTo);
+  await expect(sets.locator(SET_OPTIONS).last()).toHaveText(options.renameTo);
   await expect(page.getByText("Unsaved changes")).toBeVisible();
   await deleteActiveSet(page, label, sets);
   await expect(sets).not.toContainText(options.renameTo);
@@ -230,9 +233,9 @@ async function copyDelete(
   { sets, options }: { readonly sets: Locator; readonly options: SetCrudOptions },
 ): Promise<void> {
   await page.getByRole("button", { name: `Copy ${label}` }).click();
-  await expect(sets.locator("option")).toHaveCount(3);
+  await expect(sets.locator(SET_OPTIONS)).toHaveCount(3);
   await expect(sets).toHaveValue("3");
-  await expect(sets.locator("option").last()).toHaveText(/\(Copy\)$/u);
+  await expect(sets.locator(SET_OPTIONS).last()).toHaveText(/\(Copy\)$/u);
   await options.expectSet2();
   await deleteActiveSet(page, label, sets);
   await options.expectSet2();
@@ -245,7 +248,7 @@ async function copyDelete(
  */
 async function exerciseSetCrud(page: Page, label: string, options: SetCrudOptions): Promise<void> {
   const sets = page.getByRole("combobox", { name: new RegExp(`^${escapeRegExp(label)}`, "u") });
-  await expect(sets.locator("option")).toHaveCount(2);
+  await expect(sets.locator(SET_OPTIONS)).toHaveCount(2);
   await createRenameDelete(page, label, { options, sets });
   await copyDelete(page, label, { options, sets });
 }

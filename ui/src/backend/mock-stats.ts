@@ -18,7 +18,7 @@ import type {
   TreeGraphView,
   TreeNodeView,
 } from "./types";
-import { allocateNodes, toggleNode } from "./mock-build/passive";
+import { MOCK_GOLD_PER_POINT, allocateNodes, mockProgress, toggleNode } from "./mock-build/passive";
 import { demoLabel, partyLife, withSidebar } from "./mock-build/stats";
 import { equipCustomItem, extraModBonuses, unequipSlot, updateItemText } from "./mock-build/items";
 import { fullDpsTotal, mainSkillName, mockFullDpsSkills } from "./mock-build/skills";
@@ -94,16 +94,23 @@ function withBudgets(
   build: BuildView,
   counts: Pick<AllocationCounts, "ascendancy" | "points" | "total">,
 ): AllocationCounts {
-  const budgets = { max_ascendancy: MOCK_MAX_ASCENDANCY, max_points: MOCK_MAX_POINTS };
+  const budgets = {
+    gold_per_point: MOCK_GOLD_PER_POINT,
+    max_ascendancy: MOCK_MAX_ASCENDANCY,
+    max_points: MOCK_MAX_POINTS,
+  };
   if (build.game === "poe1") {
-    return { ...counts, ...budgets, budget_points: counts.points };
+    const progress = mockProgress(build.game, counts.points);
+    return { ...counts, ...budgets, budget_points: counts.points, progress };
   }
   const set1 = build.weapon_set1_nodes.length;
   const set2 = build.weapon_set2_nodes.length;
+  const budgetPoints = Math.max(0, counts.points - Math.min(set1, set2));
   return {
     ...counts,
     ...budgets,
-    budget_points: Math.max(0, counts.points - Math.min(set1, set2)),
+    budget_points: budgetPoints,
+    progress: mockProgress(build.game, budgetPoints),
     weapon_sets: { max: MOCK_WEAPON_SET_POINTS, set1, set2 },
   };
 }

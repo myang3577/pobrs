@@ -64,6 +64,7 @@ import type {
   LoadoutSelection,
   NamedLoadout,
   NodeDiffPreview,
+  NonFiniteKind,
   TreeSpecDiff,
 } from "./compare";
 import type {
@@ -122,12 +123,6 @@ interface RestoreError {
 
 /** Numeric stats. Non-finite values arrive as `null`, as JSON has no form for them. */
 type StatMap = Readonly<Record<string, number | null>>;
-
-/** The kind of a stat that is not finite. The IPC names it, as JSON has no form for it. */
-type NonFiniteKind = "-inf" | "inf" | "nan";
-
-/** A finite number, or the kind of the value that JSON has no number for. */
-type StatNumber = NonFiniteKind | number;
 
 interface GemView {
   readonly name_spec: string;
@@ -275,6 +270,8 @@ interface BuildView {
   readonly mastery_effects: Readonly<Record<string, number>>;
   /** Nodes of the active tree spec that show a choice of the user instead of their own text. */
   readonly node_overrides: readonly NodeOverrideView[];
+  /** Author notes of nodes of the active tree spec, by node ID. Empty for `PoE` 1. */
+  readonly node_notes: Readonly<Record<string, string>>;
   /** The attribute that newly allocated `PoE` 2 attribute nodes give. */
   readonly path_attribute: PassiveAttribute;
   /** Nodes allocated for weapon set 1 of the active tree spec. `PoE` 2 only. */
@@ -499,31 +496,31 @@ export type {
   GemView,
   IpcClient,
   NamedSetSummary,
-  NonFiniteKind,
   PickRequest,
   RestoreError,
   SetKind,
   SkillGroupView,
   StatMap,
-  StatNumber,
 };
 export type {
   BuildDiff,
   BuildStatDelta,
   ComparedItem,
+  ItemComparison,
+  ItemDiffPreview,
+  NodeDiffPreview,
+  NonFiniteKind,
+  StatDelta,
+  StatNumber,
   ConfigInputDiff,
   DiffKind,
   GemDiff,
-  ItemComparison,
-  ItemDiffPreview,
   ItemDiffSummary,
   ItemSlotDiff,
   LoadoutSelection,
   MasteryChange,
   NamedLoadout,
-  NodeDiffPreview,
   SkillGroupDiff,
-  StatDelta,
   TreeSpecDiff,
   WeaponSetDiff,
 } from "./compare";

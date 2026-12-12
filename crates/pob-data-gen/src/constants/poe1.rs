@@ -14,6 +14,9 @@ pub struct Poe1Constants {
     pub game: Game,
     /// Upstream commit the bundle was exported from.
     pub upstream_commit: String,
+    /// Upstream `data.goldRespecPrices`: the gold that one passive point refund costs, by
+    /// character level from 1.
+    pub gold_respec_prices: Vec<u32>,
     /// Upstream `data.misc`.
     #[serde(rename = "misc_constants")]
     pub misc: Poe1MiscConstants,

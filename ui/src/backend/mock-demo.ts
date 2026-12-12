@@ -6,11 +6,11 @@
 
 import { BLANK_SETS, DEMO_SETS, EMPTY_TREE_COUNTS } from "./mock-build/sets";
 import type { BuildView, Game, StatMap } from "./types";
+import { MOCK_GOLD_PER_POINT, TREE_VERSIONS, mockProgress } from "./mock-build/passive";
 import { classesForGame, slotsForGame } from "../header/game-metadata";
 import { emptyParty, mockVisibleOptions } from "./mock-build/config";
 import { parseMockItemControls, parseMockItemCraftState } from "./mock-build/item-controls";
 import { supportedBreakdownStatsForGame, withSidebar } from "./mock-build/stats";
-import { TREE_VERSIONS } from "./mock-build/passive/demo-tree";
 import { compatibleSlotsForItem } from "../header/item-slots";
 import { demoSkills } from "./mock-build/gems/choices";
 import { recalculate } from "./mock-stats";
@@ -133,7 +133,13 @@ function demoAllItems(game: Game): BuildView["all_items"] {
 function demoTreeAnnotations(game: Game, evaluated: boolean): BuildView["tree_annotations"] {
   const source = game === "poe1" ? "Glyph Charm, Onyx Amulet" : "Glyph Charm";
   const anointed = evaluated ? [{ node_id: 4, name: "notable 4", source }] : [];
-  return { anointed_nodes: anointed, class_start_paths: [], timeless_nodes: [], jewel_radii: [] };
+  return {
+    anointed_nodes: anointed,
+    class_start_paths: [],
+    jewel_radii: [],
+    threshold_sockets: [],
+    timeless_nodes: [],
+  };
 }
 
 function demoBuild(game: Game, evaluated: boolean): BuildView {
@@ -149,6 +155,8 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
       budget_points: 3,
       max_points: 123,
       max_ascendancy: 8,
+      progress: mockProgress(game, 3),
+      gold_per_point: MOCK_GOLD_PER_POINT,
     },
     ascend_class_name: ascendClassName,
     bandit: null,
@@ -198,6 +206,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     secondary_ascendancy: 0,
     main_socket_group: 1,
     mastery_effects: {},
+    node_notes: {},
     node_overrides: [],
     path_attribute: "strength",
     notes: "Demo build notes.\nPassive points: 120",
@@ -242,6 +251,7 @@ function blankBuild(game: Game, evaluated: boolean): BuildView {
       anointed_nodes: [],
       class_start_paths: [],
       jewel_radii: [],
+      threshold_sockets: [],
       timeless_nodes: [],
     },
     ...BLANK_SETS,

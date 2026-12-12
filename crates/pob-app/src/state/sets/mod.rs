@@ -16,11 +16,15 @@ mod loadout;
 #[cfg(test)]
 mod loadout_tests;
 mod named_loadouts;
+mod spec_rows;
+#[cfg(test)]
+mod spec_rows_tests;
 #[cfg(test)]
 mod tests;
 
 pub use loadout::LoadoutSelection;
 pub use named_loadouts::{NamedLoadout, named_loadouts};
+pub use spec_rows::{SpecRefund, SpecSwitch, TreeSpecRow, TreeSpecTooltip};
 
 /// Which set collection of a build a set-management operation targets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

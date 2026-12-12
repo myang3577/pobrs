@@ -6,12 +6,14 @@ import type { PartyCommands } from "./config";
 import type { SkillCommands } from "./gems";
 import type { TimelessCommands } from "./timeless";
 import type { TreeChoiceCommands } from "./tree";
+import type { TreeSpecCommands } from "./tree/specs";
 
 type TopicCommands = BuildFileCommands &
   CharacterCommands &
   PartyCommands &
   SkillCommands &
   TimelessCommands &
-  TreeChoiceCommands;
+  TreeChoiceCommands &
+  TreeSpecCommands;
 
 export type { TopicCommands };

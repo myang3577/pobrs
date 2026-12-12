@@ -206,6 +206,9 @@ pub struct TreeSpec {
     pub weapon_sets: BTreeMap<u32, Vec<u32>>,
     /// Legacy passive tree URL from `<URL>`.
     pub url: Option<String>,
+    /// Author notes of nodes from `<Notes><Note nodeId>`, by node ID. `PoE` 2 only.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub node_notes: BTreeMap<u32, String>,
     /// XML data of the element that the model does not read.
     #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,

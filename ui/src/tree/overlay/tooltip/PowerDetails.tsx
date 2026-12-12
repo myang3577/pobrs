@@ -1,7 +1,7 @@
-import type { NodePowerEntry, PowerStat } from "../../backend/types";
-import { POWER_STAT_LABELS, formatGain, formatSignedDelta, relativeGain } from "./power-report";
+import type { NodePowerEntry, PowerStat } from "../../../backend/types";
+import { POWER_STAT_LABELS, formatGain, formatSignedDelta, relativeGain } from "../power-report";
 import type { JSX } from "react";
-import { powerScore } from "../draw/node-power";
+import { powerScore } from "../../draw/node-power";
 
 /** The power heatmap entry of one candidate, with its stat and the build baseline. */
 interface NodePowerDetail {

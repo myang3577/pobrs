@@ -7,7 +7,7 @@ import { render, screen } from "@testing-library/react";
 import type { GameAssetManifest } from "../../backend/types";
 import { ItemCard } from "../../tabs/items/card/ItemCard";
 import { OilRecipeChips } from "./OilRecipeChips";
-import { TreeTooltip } from "../../tree/overlay/TreeTooltip";
+import { TreeTooltip } from "../../tree/overlay/tooltip/TreeTooltip";
 
 const POE1_MANIFEST: GameAssetManifest = {
   ascendancy_portraits: {},
@@ -88,12 +88,14 @@ const NOTABLE_HOVER = {
   node: {
     ascendancy: false,
     ascendancy_name: null,
+    granted_skills: [],
     id: 42,
     kind: "notable",
     mastery_effects: [],
     name: "Savagery",
     recipe: ["CrimsonOil", "BlackOil", "VioletOil"],
     stats: ["+1 to Maximum Frenzy Charges"],
+    unsupported_lines: [],
     x: 0,
     y: 0,
   },
