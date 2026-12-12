@@ -1,7 +1,7 @@
 //! The sources of armour, evasion, energy shield, ward, and the converted pools (`breakdown.slot`
 //! of `CalcBreakdown.lua`, `breakdown.slots` of `CalcDefence.lua`).
 
-use super::calc::BreakdownTable;
+use super::calc::{BreakdownTable, CalcBreakdown};
 use super::lua_format::{f, ne, num};
 use crate::mod_db::{EvalConfig, ModStore, ModType};
 
@@ -20,6 +20,8 @@ pub struct SlotRow {
     pub source: String,
     /// Colored name of the item, or the name of the conversion.
     pub name: String,
+    /// Whether an armour item gives the row (`row.item`).
+    pub item: bool,
 }
 
 impl SlotRow {
@@ -40,6 +42,7 @@ impl SlotRow {
             total: total.unwrap_or(base * (1.0 + inc / 100.0) * more),
             source: String::new(),
             name: String::new(),
+            item: false,
         }
     }
 
@@ -49,6 +52,13 @@ impl SlotRow {
         source.clone_into(&mut self.source);
         name.clone_into(&mut self.name);
         self
+    }
+
+    /// Sets the slot and the colored name of the armour item that gives the row.
+    #[must_use]
+    pub fn with_item(mut self, slot: &str, name: &str) -> Self {
+        self.item = true;
+        self.with_source(slot, name)
     }
 
     /// Uses the increased modifiers of `names` instead, and recalculates the total.
@@ -75,6 +85,9 @@ impl SlotRow {
 pub fn slot_table(mut rows: Vec<SlotRow>) -> BreakdownTable {
     rows.sort_by(|a, b| b.base.total_cmp(&a.base));
     let mut table = BreakdownTable::slots();
+    table.gear_rows = (0..rows.len())
+        .filter(|&index| rows[index].item && rows[index].base > 0.0)
+        .collect();
     table.rows = rows
         .into_iter()
         .map(|row| {
@@ -90,4 +103,69 @@ pub fn slot_table(mut rows: Vec<SlotRow>) -> BreakdownTable {
         })
         .collect();
     table
+}
+
+/// The breakdown that a cell of the base from armours shows (`gearOnly`,
+/// `CalcBreakdownControl.lua:244-257`): the slots table has only the armour items with a base,
+/// and their base, source, and name.
+#[must_use]
+pub fn gear_only(breakdown: &CalcBreakdown) -> CalcBreakdown {
+    let slots = BreakdownTable::slots();
+    let tables = breakdown.tables.iter().filter_map(|table| {
+        if table.columns != slots.columns {
+            return Some(table.clone());
+        }
+        let mut gear = BreakdownTable::new(&["Value", "Source", "Name"]);
+        gear.rows = table
+            .gear_rows
+            .iter()
+            .filter_map(|&index| table.rows.get(index))
+            .map(|row| vec![row[0].clone(), row[4].clone(), row[5].clone()])
+            .collect();
+        (!gear.rows.is_empty()).then_some(gear)
+    });
+    CalcBreakdown {
+        tables: tables.collect(),
+        ..breakdown.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CalcBreakdown, SlotRow, gear_only, slot_table};
+    use crate::mod_db::{EvalConfig, ModDB};
+
+    #[test]
+    fn the_gear_only_view_has_the_armour_items_alone() {
+        let db = ModDB::new();
+        let row = |base| SlotRow::new(&db, &EvalConfig::default(), (base, None), &["Armour"]);
+        let table = slot_table(vec![
+            row(120.0).with_item("Helmet", "^xC8C8C8Iron Hat"),
+            row(2300.0).with_source("Global", ""),
+            row(400.0).with_item("Body Armour", "^xFFFF77Plate"),
+            row(50.0).with_source("Conversion", "Evasion to Armour"),
+        ]);
+        let breakdown = CalcBreakdown {
+            lines: Vec::new(),
+            tables: vec![table],
+            radius: None,
+        };
+        // `CalcBreakdownControl.lua:244-257`: the rows with `row.item`, by base.
+        let gear = gear_only(&breakdown);
+        assert_eq!(gear.tables.len(), 1);
+        assert_eq!(gear.tables[0].columns, ["Value", "Source", "Name"]);
+        assert_eq!(
+            gear.tables[0].rows,
+            [
+                ["400", "Body Armour", "^xFFFF77Plate"],
+                ["120", "Helmet", "^xC8C8C8Iron Hat"],
+            ]
+        );
+        // Without an armour item, the cell shows no table.
+        let global = CalcBreakdown {
+            tables: vec![slot_table(vec![row(10.0).with_source("Global", "")])],
+            ..CalcBreakdown::default()
+        };
+        assert!(gear_only(&global).is_empty());
+    }
 }

@@ -97,6 +97,9 @@ pub struct CalcEntry {
     pub breakdown: Option<String>,
     /// Modifiers to list.
     pub mods: Option<ModQuery>,
+    /// Whether the slots table of the breakdown shows only the armour items and their base
+    /// (`gearOnly`).
+    pub gear_only: bool,
     /// When it shows.
     pub condition: DisplayCondition,
 }
@@ -238,6 +241,7 @@ with_condition! {
         enemy: bool,
         actor: Option<String>,
         mod_source: Option<String>,
+        gear_only: bool,
     }
 }
 
@@ -255,6 +259,7 @@ impl TryFrom<EntryFields> for CalcEntry {
             enemy,
             actor,
             mod_source,
+            gear_only,
             ..
         } = fields;
         if breakdown.is_none() && mod_name.as_ref().is_none_or(Vec::is_empty) {
@@ -276,6 +281,7 @@ impl TryFrom<EntryFields> for CalcEntry {
                 actor,
                 source: mod_source,
             }),
+            gear_only,
             condition,
         })
     }

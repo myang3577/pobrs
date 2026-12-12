@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 
 use pob_core::Game;
-use pob_core::breakdown::BreakdownEntry;
+use pob_core::breakdown::{BreakdownEntry, CalcBreakdown, SlotRow, slot_table};
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{ModQuery, ModQueryResult, ModType};
+use pob_core::mod_db::{EvalConfig, ModDB, ModQuery, ModQueryResult, ModType};
 use pob_data_gen::display::DisplayData;
 
 use super::sidebar_tests::pairs;
@@ -202,5 +202,37 @@ fn the_target_selects_the_calculation_mode() -> TestResult {
         let output = calcs_view(&doc, &bundle, &target, None)?.output;
         assert_eq!(output.stat("FortificationStacks"), stacks);
     }
+    Ok(())
+}
+
+#[test]
+fn a_cell_of_the_base_from_armours_shows_the_armour_items_alone() -> TestResult {
+    let mut data = pob_fixtures::display(Game::Poe1)?;
+    let entries = &mut data.calc_sections[1].sub_sections[0].rows[1].cells[0].entries;
+    entries.truncate(1);
+    entries[0].gear_only = true;
+    let db = ModDB::new();
+    let row = |base| SlotRow::new(&db, &EvalConfig::default(), (base, None), &["Life"]);
+    let mut output = UnifiedCalcOutput::poe1_stats([("Life", 100.0)]);
+    output.breakdowns.set_breakdown(
+        "Life",
+        CalcBreakdown {
+            tables: vec![slot_table(vec![
+                row(2300.0).with_source("Global", ""),
+                row(40.0).with_item("Helmet", "^xC8C8C8Iron Hat"),
+            ])],
+            ..CalcBreakdown::default()
+        },
+    );
+    let sections = calc_sections(&output, false, HashMap::new());
+    let cell = sections
+        .cell_breakdown(&data, "1.0.1.0")
+        .ok_or("no breakdown")?;
+    let tables = cell.parts[0].breakdown.as_ref().ok_or("no part")?;
+    // `CalcBreakdownControl.lua:244-257`: Value, Source, and Name of the armour items.
+    assert_eq!(
+        tables.tables[0].rows,
+        [["40", "Helmet", "^xC8C8C8Iron Hat"]]
+    );
     Ok(())
 }

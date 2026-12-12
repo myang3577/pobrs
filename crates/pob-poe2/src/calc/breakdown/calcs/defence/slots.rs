@@ -172,7 +172,7 @@ pub(in crate::calc) fn slots(
         let esa = format!("{name}ESAndArmour");
         let label = item_name(name);
         for (table, row) in defence_rows(db, &rules, (&cfg, Some(&esa)), rules.bases(slot)) {
-            tables.push(table, row.with_source(name, &label));
+            tables.push(table, row.with_item(name, &label));
         }
     }
     let cfg = EvalConfig::default();

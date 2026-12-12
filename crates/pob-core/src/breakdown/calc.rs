@@ -26,6 +26,9 @@ pub struct BreakdownTable {
     pub columns: Vec<String>,
     /// Cells of each row. An empty cell has no value.
     pub rows: Vec<Vec<String>>,
+    /// Indexes of the rows of a slots table that an armour item with a base gives (`row.item`),
+    /// which a cell of the base from armours shows (`gearOnly`).
+    pub gear_rows: Vec<usize>,
 }
 
 impl CalcBreakdown {
@@ -54,6 +57,7 @@ impl BreakdownTable {
             footer: None,
             columns: columns.iter().map(|&column| column.to_owned()).collect(),
             rows: Vec::new(),
+            gear_rows: Vec::new(),
         }
     }
 

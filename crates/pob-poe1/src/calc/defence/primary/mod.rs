@@ -136,15 +136,14 @@ fn gear_defences(env: &Env<'_>, rules: Rules, totals: &mut Totals) {
         let esa = format!("{slot}ESAndArmour");
         let m = |names: &[&str]| modifier(&env.db, &cfg, names);
         let row = |base: f64, names: &[&str]| {
-            SlotRow::new(&env.db, &cfg, (base, None), names)
-                .with_source(slot, &item_name(env, slot))
+            SlotRow::new(&env.db, &cfg, (base, None), names).with_item(slot, &item_name(env, slot))
         };
         if d.ward > 0.0 {
             totals.gear_ward += d.ward;
             totals.ward += d.ward * ward_modifier(env, &cfg, rules);
             totals.slot(
                 |t| &mut t.ward,
-                || ward_row(env, &cfg, d.ward, rules).with_source(slot, &item_name(env, slot)),
+                || ward_row(env, &cfg, d.ward, rules).with_item(slot, &item_name(env, slot)),
             );
         }
         if d.energy_shield > 0.0 {

@@ -1,8 +1,9 @@
 //! Sections of the Calcs tab (`CalcsTab.lua` and `CalcSectionControl.lua`).
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
-use pob_core::breakdown::CalcBreakdown;
+use pob_core::breakdown::{CalcBreakdown, gear_only};
 use pob_core::mod_db::{ModQuery, ModQueryResult, ModType};
 use pob_data_gen::display::{
     CalcCell, CalcEntry, CalcRow, CalcSection, CalcSubSection, CalcText, DisplayCondition,
@@ -74,8 +75,8 @@ pub struct TextSpan {
 pub(crate) struct CellPart<'a> {
     /// Header.
     pub(crate) label: Option<&'a str>,
-    /// Breakdown that the calculation made.
-    pub(crate) breakdown: Option<&'a CalcBreakdown>,
+    /// Breakdown that the calculation made, or its view of the armour items alone.
+    pub(crate) breakdown: Option<Cow<'a, CalcBreakdown>>,
     /// Modifiers that show.
     pub(crate) mods: Option<&'a ModQueryResult>,
 }
@@ -244,6 +245,14 @@ impl<'a> CalcSections<'a> {
             .breakdown
             .as_deref()
             .and_then(|name| self.actor.breakdown(name));
+        let breakdown = if entry.gear_only {
+            breakdown
+                .map(gear_only)
+                .filter(|breakdown| !breakdown.is_empty())
+                .map(Cow::Owned)
+        } else {
+            breakdown.map(Cow::Borrowed)
+        };
         let mods = entry
             .mods
             .as_ref()

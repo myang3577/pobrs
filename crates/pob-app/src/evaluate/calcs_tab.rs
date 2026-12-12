@@ -118,7 +118,7 @@ fn cell_breakdown_view(breakdown: CellBreakdown<'_>) -> Option<CellBreakdownView
         .into_iter()
         .map(|part| CellBreakdownPart {
             label: part.label.map(str::to_owned),
-            breakdown: part.breakdown.map(BreakdownView::from),
+            breakdown: part.breakdown.as_deref().map(BreakdownView::from),
             mods: part.mods.map_or_default(|mods| mods.entries.clone()),
         })
         .filter(|part| part.breakdown.is_some() || !part.mods.is_empty())
