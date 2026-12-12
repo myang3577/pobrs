@@ -353,10 +353,11 @@ pub(super) fn calculate_ailments_and_dots(
     let prefixes = output_prefixes(is_attack, shield_attack);
     for (index, (prefix, pass)) in prefixes.into_iter().zip(inputs.passes).enumerate() {
         let pass_and = eval_shock_and_chill(&ailment_env, inputs.setup, pass);
-        let hand_output = out
-            .as_deref_mut()
-            .filter(|_| is_attack)
-            .map(|out| (out, prefix));
+        // An attack writes Shock and Chill of each weapon in the table of the weapon.
+        let hand_output = out.as_deref_mut().filter(|_| is_attack).map(|out| {
+            pass_and.emit_table(out, prefix, 1.0);
+            (out, prefix)
+        });
         let ailments = pass_ailments(&ailment_env, pass, hand_output);
         if let Some(b) = breakdowns.as_mut() {
             b.pass(index, pass, &ailments, &pass_and);
