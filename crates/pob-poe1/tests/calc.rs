@@ -17,6 +17,7 @@ mod calc {
         mod auras;
         mod curses;
         mod debuffs;
+        mod effect_lists;
         mod flasks;
         mod minion_limits;
         mod named_buffs;
@@ -98,12 +99,15 @@ mod calc {
 
 use std::fmt::Write;
 
+use pob_core::CalcRequest;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::ModType;
 use pob_data_gen::constants::{HighPrecisionMod, Poe1Constants};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe1::calc::{Poe1CalcOutput, calculate_build};
+use pob_poe1::calc::{
+    CalcResponse, Poe1CalcOutput, Poe1GameData, calculate_build, calculate_request,
+};
 use serde_json::{Value, json};
 
 /// Result type of the tests.
@@ -465,4 +469,19 @@ fn run(spec: &Spec<'_>, nodes: &[Node]) -> Result<Poe1CalcOutput, Box<dyn std::e
         &data()?,
         &constants()?,
     )?)
+}
+
+/// Calculates a build against the test tree and game data with `request`.
+fn run_request(
+    spec: &Spec<'_>,
+    nodes: &[Node],
+    request: &CalcRequest<'_>,
+) -> Result<CalcResponse, Box<dyn std::error::Error>> {
+    let (tree, data, constants) = (tree(nodes)?, data()?, constants()?);
+    let game = Poe1GameData {
+        tree: &tree,
+        data: &data,
+        constants: &constants,
+    };
+    Ok(calculate_request(&build_xml(spec)?, &game, request)?)
 }

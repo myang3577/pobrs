@@ -81,7 +81,7 @@ impl<'a> Minion<'a> {
 
     /// Gives the minion the buffs and the auras of the player `env`.
     pub(in crate::calc) fn apply_buffs(&mut self, env: &Env) {
-        buffs::apply_buffs(env, &mut self.env.db);
+        self.env.effect_names.buffs = buffs::apply_buffs(env, &mut self.env.db);
         buffs::apply_extra_auras(env, self.kind.id, &mut self.env.db);
         buffs::apply_main_hand_damage(env, &mut self.env.db);
     }

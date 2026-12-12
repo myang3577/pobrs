@@ -154,3 +154,96 @@ fn slot_label(slot: &str, tree: &PassiveTreeData, spec: &TreeSpec) -> String {
         .len();
     format!("Socket #{position}")
 }
+
+#[cfg(test)]
+mod tests {
+    use pob_core::build_xml::TreeSpec;
+    use pob_data_gen::tree::PassiveTreeData;
+
+    use super::missing_anoints;
+    use crate::item::{ItemBase, ItemBases, ParsedItem};
+
+    fn bases() -> ItemBases {
+        let mut bases = ItemBases::new();
+        for (name, item_type, sub_type) in [
+            ("Onyx Amulet", "Amulet", None),
+            ("Ape Talisman", "Amulet", Some("Talisman")),
+            ("Cord Belt", "Belt", None),
+            ("Putrid Seed", "Jewel", Some("Blightcore")),
+        ] {
+            bases.insert(ItemBase {
+                name: name.to_owned(),
+                item_type: item_type.to_owned(),
+                sub_type: sub_type.map(str::to_owned),
+                ..ItemBase::default()
+            });
+        }
+        bases
+    }
+
+    fn item(base: &str, lines: &[&str], bases: &ItemBases) -> ParsedItem {
+        let text = format!("Rarity: RARE\nTest Item\n{base}\n{}", lines.join("\n"));
+        ParsedItem::parse_with(&text, bases)
+    }
+
+    /// The warnings of `items`, by slot name and item, with a jewel in socket 26725.
+    fn warnings(items: &[(&str, ParsedItem)], bases: &ItemBases) -> Result<Vec<String>, String> {
+        let tree: PassiveTreeData = serde_json::from_value(serde_json::json!({
+            "game": "poe1", "tree_version": "3_30", "upstream_commit": "t", "classes": [],
+            "groups": [], "nodes": [], "mastery_effects": {}
+        }))
+        .map_err(|err| err.to_string())?;
+        let items = items.iter().map(|(slot, item)| (*slot, item));
+        let spec = TreeSpec {
+            nodes: vec![26725],
+            sockets: [(26725, 1)].into(),
+            ..TreeSpec::default()
+        };
+        Ok(missing_anoints(items, bases, &tree, &spec))
+    }
+
+    #[test]
+    fn amulets_and_anointable_items_miss_their_anoints() -> Result<(), String> {
+        let bases = bases();
+        let items = [
+            ("Belt", item("Cord Belt", &["Can be Anointed"], &bases)),
+            ("Amulet", item("Onyx Amulet", &["+10 to Strength"], &bases)),
+        ];
+        // `ItemsTab.lua` `orderedSlots`: the amulet comes before the belt.
+        assert_eq!(warnings(&items, &bases)?, ["Amulet", "Belt"]);
+
+        let anointed = item("Onyx Amulet", &["Allocates Hatchet Master"], &bases);
+        let talisman = item("Ape Talisman", &[], &bases);
+        let extra = item(
+            "Onyx Amulet",
+            &[
+                "Can have 2 additional Enchantment Modifiers",
+                "Allocates Hatchet Master",
+            ],
+            &bases,
+        );
+        let none: [String; 0] = [];
+        assert_eq!(warnings(&[("Amulet", anointed)], &bases)?, none);
+        assert_eq!(warnings(&[("Amulet", talisman)], &bases)?, none);
+        assert_eq!(
+            warnings(&[("Amulet", extra)], &bases)?,
+            ["Amulet (2 missing)"]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn putrid_seeds_take_four_passives() -> Result<(), String> {
+        let bases = bases();
+        let seed = item(
+            "Putrid Seed",
+            &["1 Added Passive Skill is Heavy Hitter"],
+            &bases,
+        );
+        assert_eq!(
+            warnings(&[("Jewel 26725", seed)], &bases)?,
+            ["Socket #1 (3 missing)"]
+        );
+        Ok(())
+    }
+}

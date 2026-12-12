@@ -97,7 +97,11 @@ pub(super) fn augment_limits(augments: &BTreeMap<String, u32>, runes: &[RuneDef]
 
 #[cfg(test)]
 mod tests {
-    use super::count_item;
+    use std::collections::BTreeMap;
+
+    use pob_data_gen::game_data::{RuneDef, RuneSlotMods};
+
+    use super::{augment_limits, count_item};
     use crate::calc::setup::Env;
     use crate::item::{Item, ItemState, Rarity};
 
@@ -117,5 +121,52 @@ mod tests {
         assert_eq!(counts.get("NonCorruptedItem"), Some(&1.0));
         assert_eq!(env.db.state.conditions.get("RareItemInRing 2"), Some(&true));
         Ok(())
+    }
+
+    fn rune(name: &str, limit: Option<u32>, limit_id: Option<&str>) -> RuneDef {
+        RuneDef {
+            name: name.to_owned(),
+            slots: vec![RuneSlotMods {
+                slot: "helmet".to_owned(),
+                kind: "SoulCore".to_owned(),
+                lines: Vec::new(),
+                bonded: Vec::new(),
+                can_socket_in_unique_items: true,
+                can_socket_in_jewellery: true,
+                can_socket_in_chakra_slots: false,
+                req_level: 1,
+                limit,
+                limit_id: limit_id.map(str::to_owned),
+            }],
+        }
+    }
+
+    #[test]
+    fn augments_over_a_shared_limit_warn_once() {
+        let runes = [
+            rune("Soul Core of Jiquani", Some(1), None),
+            rune("Ancient B", Some(1), Some("AncientAugment")),
+            rune("Ancient A", Some(1), Some("AncientAugment")),
+            rune("Desert Rune", None, None),
+        ];
+        let counts = |entries: &[(&str, u32)]| -> BTreeMap<String, u32> {
+            entries
+                .iter()
+                .map(|(name, count)| ((*name).to_owned(), *count))
+                .collect()
+        };
+        let used = counts(&[
+            ("Soul Core of Jiquani", 2),
+            ("Ancient B", 1),
+            ("Ancient A", 1),
+            ("Desert Rune", 5),
+        ]);
+        // `CalcSetup.lua:1786-1806`: the names of a shared limit are sorted and joined.
+        assert_eq!(
+            augment_limits(&used, &runes),
+            ["Ancient A, Ancient B", "Soul Core of Jiquani"]
+        );
+        let within = counts(&[("Soul Core of Jiquani", 1), ("Ancient A", 1)]);
+        assert_eq!(augment_limits(&within, &runes), [] as [String; 0]);
     }
 }

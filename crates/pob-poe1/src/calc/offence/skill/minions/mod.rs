@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pob_core::CalcWarnings;
+use pob_core::calc_mode::EffectNames;
 use pob_core::mod_db::{
     EvalConfig, Mod, ModDB, ModFlags, ModQueries, ModStore, ModValue, StoreState,
 };
@@ -125,7 +126,7 @@ impl<'a> Minion<'a> {
     /// Gives the minion the buffs and the auras of the player `env`.
     pub(in crate::calc) fn apply_buffs(&mut self, env: &Env<'_>) {
         let own = casts::own_buffs(self);
-        buffs::apply_buffs(env, &own, &mut self.env.db);
+        self.env.effect_names.buffs = buffs::apply_buffs(env, &own, &mut self.env.db);
         buffs::apply_extra_auras(env, self.kind.id, &mut self.env.db);
         if self.uses_flasks {
             let flasks = &env.flask_recoveries;
@@ -176,6 +177,7 @@ impl<'a> Minion<'a> {
         if let Some(queries) = queries {
             queries.run_without_skill(&self.env.db, &self.env.enemy_db);
         }
+        crate::calc::buffs::effect_lists::add_minion_lists(&self.env, &mut out);
         (out, total_dps, summary)
     }
 
@@ -311,5 +313,6 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>, gear: Vec<SlotItem>) -> Env<'e
         keystones: Vec::new(),
         is_minion: true,
         calc_warnings: CalcWarnings::default(),
+        effect_names: EffectNames::default(),
     }
 }

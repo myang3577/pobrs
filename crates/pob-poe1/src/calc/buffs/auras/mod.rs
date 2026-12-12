@@ -476,6 +476,7 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
     pass.ailment_sources.commit(env);
     curses::extra::collect(env, &mut pass.curses);
     curses::apply(env, pass.curses, out);
+    let totem_names = pass.totem_auras.names();
     pass.totem_auras.apply(&mut env.db);
     pass.minion_buffs.commit(env);
     // Each merged self buff counts once, except buffs of `thisIsNotABuff` skills
@@ -496,6 +497,7 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
         let added = f64::from(u32::try_from(buff_count).unwrap_or(u32::MAX));
         env.db.state.set_multiplier("BuffOnSelf", prev + added);
     }
+    env.effect_names.buffs = buff_names(&pass.merged, totem_names);
     pass.merged
         .into_values()
         .flatten()
@@ -508,6 +510,19 @@ fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOut
         env.db.add_mod(m);
     }
     super::normalize_impale_stacks(env);
+}
+
+/// The names of the buffs on the player: the merged buffs without their type, and the auras of the
+/// totems (`env.buffs`).
+fn buff_names(merged: &BTreeMap<String, Vec<Mod>>, totems: Vec<String>) -> BTreeSet<String> {
+    let names = merged.keys().map(|key| {
+        key.split_once(':')
+            .map_or(key.as_str(), |(_, name)| name)
+            .to_owned()
+    });
+    names
+        .chain(totems.into_iter().map(|name| format!("Totem {name}")))
+        .collect()
 }
 
 /// Applies active Guard skills (`Vaal Molten Shell` alone, else Vaal guards + one non-Vaal guard).

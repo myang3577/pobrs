@@ -26,6 +26,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
+use pob_core::calc_mode::EffectNames;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, StoreState};
 use pob_core::{CalcMode, CalcWarnings, Game};
 use pob_data_gen::constants::{Poe1Constants, register_high_precision_mods};
@@ -110,6 +111,8 @@ pub(super) struct Env<'a> {
     pub(super) is_minion: bool,
     /// Problems that the calculation finds.
     pub(super) calc_warnings: CalcWarnings,
+    /// Names of the buffs, debuffs, and curses that apply.
+    pub(super) effect_names: EffectNames,
 }
 
 impl Env<'_> {
@@ -517,5 +520,6 @@ pub(super) fn build_env<'a>(
         keystones,
         is_minion: false,
         calc_warnings,
+        effect_names: EffectNames::default(),
     })
 }

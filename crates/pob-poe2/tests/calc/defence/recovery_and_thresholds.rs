@@ -450,7 +450,10 @@ fn a_skill_that_costs_more_than_the_pool_is_in_the_list() -> TestResult {
             constants: &crate::constants()?,
         };
         let request = CalcRequest {
-            lists_unpayable_skills: true,
+            lists: pob_core::CalcLists {
+                unpayable_skills: true,
+                ..pob_core::CalcLists::default()
+            },
             ..CalcRequest::default()
         };
         let out = calculate_request(&doc, &game, &request).output;

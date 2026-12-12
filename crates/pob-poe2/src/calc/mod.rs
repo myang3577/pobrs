@@ -124,8 +124,11 @@ fn calculate_with(
     let mut queries = ModQueries::new(request);
     offence::calculate(&env, &doc, other_set, &mut out, breakdown, &mut queries);
     items::record_slot_flags(&env, &mut out);
-    if request.lists_unpayable_skills {
+    if request.lists.unpayable_skills {
         offence::list_unpayable_skills(&env, &doc, game, &mut out);
+    }
+    if request.lists.effects {
+        buffs::effect_lists::add_player_lists(&env, &doc, game, &mut out);
     }
     let config_usage = request
         .config_usage

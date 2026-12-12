@@ -1917,6 +1917,25 @@ button.danger {
   margin: 0;
 }
 
+.calcs-effect-lists {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0 0 0.75rem;
+}
+
+.calcs-effect-lists div {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.calcs-effect-lists dt {
+  color: var(--muted);
+}
+
+.calcs-effect-lists dd {
+  margin: 0;
+}
+
 .full-dps-skills {
   margin-bottom: 1rem;
 }

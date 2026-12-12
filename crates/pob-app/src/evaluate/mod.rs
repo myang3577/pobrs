@@ -22,7 +22,9 @@ use pob_core::build_xml::{BuildDocument, TreeSpec};
 use pob_core::mod_db::ModQueryResult;
 use pob_core::skills::choices::SkillChoices;
 use pob_core::tree_annotations::PassiveTreeAnnotations;
-use pob_core::{CalcMode, CalcRequest, CalcWarnings, Game, MINION_STAT_PREFIX, SkillState};
+use pob_core::{
+    CalcLists, CalcMode, CalcRequest, CalcWarnings, Game, MINION_STAT_PREFIX, SkillState,
+};
 use pob_data_gen::constants::GameConstants;
 use pob_data_gen::display::DisplayData;
 use pob_data_gen::game_data::ConfigUsage;
@@ -289,7 +291,10 @@ pub fn evaluate_shown_build(
     bundle: &GameBundle,
 ) -> Result<UnifiedCalcOutput, AppError> {
     let request = CalcRequest {
-        lists_unpayable_skills: true,
+        lists: CalcLists {
+            unpayable_skills: true,
+            ..CalcLists::default()
+        },
         config_usage: true,
         ..CalcRequest::default()
     };

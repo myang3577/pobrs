@@ -156,8 +156,11 @@ pub fn calculate_request(
     if env.db.flag(&["AdditionalRingSlot"], &EvalConfig::default()) {
         output.set_flag("AdditionalRingSlot", true);
     }
-    if request.lists_unpayable_skills {
+    if request.lists.unpayable_skills {
         offence::list_unpayable_skills(&env, &mut output);
+    }
+    if request.lists.effects {
+        buffs::effect_lists::add_player_lists(&env, &mut output);
     }
     let config_usage = request.config_usage.then(|| config::usage::of_build(&env));
     output.calc_warnings = std::mem::take(&mut env.calc_warnings);
