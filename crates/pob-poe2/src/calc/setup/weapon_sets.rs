@@ -188,7 +188,14 @@ impl<'a> SetEnvs<'a> {
 
     fn setup(&self, main: &MainSkill<'_>, env: &Env<'_>) -> skill::SkillSetup {
         let game = self.game;
-        skill::build(main, game.data, game.constants, 0.0, env.gemling_quality())
+        skill::build(
+            main,
+            game.data,
+            game.constants,
+            0.0,
+            env.gemling_quality(),
+            &env.db,
+        )
     }
 
     fn reserves_in_all_sets(&self, group: &SkillGroup) -> bool {

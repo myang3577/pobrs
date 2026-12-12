@@ -164,6 +164,7 @@ fn build_skill(
             include_alt_quality: env.gemling_quality(),
             minion: None,
             granted_by_support: main.granted_by_support,
+            level_db: &env.db,
         },
     );
     setup.apply_scalars(&env.db);

@@ -65,6 +65,7 @@ fn apply_curse(
             include_alt_quality: false,
             minion: None,
             granted_by_support: false,
+            level_db: &env.db,
         },
     );
     let mut curse_db = ModDB::new();

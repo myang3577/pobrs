@@ -126,6 +126,7 @@ pub(super) fn apply_crossbow_ammo_mods(
             include_alt_quality,
             minion: None,
             granted_by_support: false,
+            level_db: db,
         },
     );
     for m in ammo_setup.mods {

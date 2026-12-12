@@ -104,7 +104,14 @@ fn prepare_skill_setup<'a>(
     } else {
         base_db.sum(ModType::Base, &["GemLevel"], &level_cfg)
     };
-    let mut setup = skill::build(main, data, constants, level_bonus, env.gemling_quality());
+    let mut setup = skill::build(
+        main,
+        data,
+        constants,
+        level_bonus,
+        env.gemling_quality(),
+        &base_db,
+    );
     setup.level_bonus = level_bonus;
     if setup.skill_flags.contains("totem") {
         let totem = skill::totems::totem_monster(
@@ -361,7 +368,7 @@ pub(super) fn apply_main_skill_form(
         return;
     }
     if let Some(main) = resolve_main_skill(env, doc, data) {
-        let setup = skill::build(&main, data, constants, 0.0, env.gemling_quality());
+        let setup = skill::build(&main, data, constants, 0.0, env.gemling_quality(), &env.db);
         skill::apply_form(env, &setup.types);
     }
 }
@@ -379,7 +386,7 @@ pub(super) fn apply_main_skill_hit_conditions(
     let Some(main) = resolve_main_skill(env, doc, data) else {
         return;
     };
-    let setup = skill::build(&main, data, constants, 0.0, env.gemling_quality());
+    let setup = skill::build(&main, data, constants, 0.0, env.gemling_quality(), &env.db);
     let disabled = skill_disabled(main.skill, &setup, env);
     apply_use_conditions(env, &setup, disabled);
     if any_active_skill_is_totem(doc, data) {

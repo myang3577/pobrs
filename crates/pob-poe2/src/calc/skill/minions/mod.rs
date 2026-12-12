@@ -72,7 +72,7 @@ impl<'a> Minion<'a> {
             summon_types: resolved.setup.types,
             group_gems: summon.group_gems,
         };
-        let setup = super::build(&minion.main_skill(), data, constants, 0.0, false);
+        let setup = super::build(&minion.main_skill(), data, constants, 0.0, false, &env.db);
         apply_minion_skill_conditions(&mut minion.env, &setup);
         super::apply_form(&mut minion.env, &setup.types);
         ehp::apply_proximity_conditions(&mut minion.env);

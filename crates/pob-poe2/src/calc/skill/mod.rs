@@ -39,11 +39,11 @@ pub(super) use saved_gems::with_known_gems;
 pub use stats::gem_instance_stats;
 pub(super) use stats::instance_stats;
 pub(super) use support_colors::{support_color, support_color_mods};
-use supports::support_gem_bonuses;
 pub use supports::{compatible_support_skill_ids, gem_states};
 pub(super) use supports::{
     gem_level, instance_level, link_supports, with_global_quality, without_granted_corruption,
 };
+use supports::{support_gem_bonuses, support_level};
 
 /// The skill that the build marks as main skill, with the gems of its socket group.
 pub(super) struct MainSkill<'a> {
@@ -367,6 +367,8 @@ pub(in crate::calc) struct BuildOptions<'a> {
     pub minion: Option<MinionUse<'a>>,
     /// The gem is a support gem that grants the skill, so supports do not change its level.
     pub granted_by_support: bool,
+    /// The modifiers of the player that change the level of the supports.
+    pub level_db: &'a dyn ModStore,
 }
 
 fn merge_entry_stat_sets(
@@ -517,7 +519,7 @@ pub(super) fn build_skill(
             first_linked.as_ref().unwrap_or(&linked),
             first,
             gem,
-            data,
+            (data, options.level_db),
             constants,
             options.include_alt_quality,
             base,
@@ -536,7 +538,7 @@ pub(super) fn build_skill(
     }
     let mut all = vec![(skill, level, quality, true)];
     for (support, support_gem) in &linked {
-        let sup_level = gem_level(support, Some(support_gem), 0.0);
+        let sup_level = support_level(support, support_gem, data, options.level_db);
         add_support_level_mods(support, sup_level, &mut setup);
         all.push((*support, sup_level, support_gem.quality.unwrap_or(0), false));
     }
@@ -570,6 +572,7 @@ pub(super) fn build(
     constants: &Poe2Constants,
     level_bonus: f64,
     include_alt_quality: bool,
+    level_db: &dyn ModStore,
 ) -> SkillSetup {
     build_skill(
         main.skill,
@@ -583,6 +586,7 @@ pub(super) fn build(
             include_alt_quality,
             minion: main.minion,
             granted_by_support: main.granted_by_support,
+            level_db,
         },
     )
 }
