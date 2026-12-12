@@ -11,7 +11,7 @@ fn tattoo(name: &str, target: &str, value: &str, min_connected: u32, stat: &str)
     json!({
         "name": name, "icon": format!("{name}.png"), "active_effect_image": "bg.png",
         "stats": [stat], "target_type": target, "target_value": value,
-        "min_connected": min_connected, "legacy": false
+        "min_connected": min_connected, "legacy": false, "override_type": "UnknownTattoo"
     })
 }
 

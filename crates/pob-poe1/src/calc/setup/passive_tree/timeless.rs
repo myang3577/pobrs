@@ -236,6 +236,19 @@ impl Conquests {
         Some((jewel.change(data, node, attribute)?, &jewel.name))
     }
 
+    /// Whether a timeless jewel replaces the tattooed node `node` with a substitute passive, which
+    /// is not a tattoo (`PassiveSpec:ReplaceNode`).
+    pub(in crate::calc::setup) fn replaces_tattoo(
+        &self,
+        data: &GameDataBundle,
+        node: &TreeNode,
+    ) -> bool {
+        matches!(
+            self.node_change(data, node, true),
+            Some((Change::Replace(..), _))
+        )
+    }
+
     /// Changes the modifiers of one node when a timeless jewel conquers it. The node can be
     /// unallocated: radius jewels that read nodes in range also see the changed stats.
     pub(in crate::calc::setup) fn apply_node(

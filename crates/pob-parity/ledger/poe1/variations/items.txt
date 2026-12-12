@@ -2,12 +2,9 @@ poe1/variations/items/2vz5a2ZMyfcl/Clayshaper__Tear_of_Purity__Triggers_Level_El
 poe1/variations/items/2vz5a2ZMyfcl/Grants_Level_Sniper_s_Mark__Trigger_Level_Intimidating_Cry_on_Hit
 poe1/variations/items/2vz5a2ZMyfcl/Socketed_Gems_are_Supported_by_Level_Sadism_S__Soulwrest
 poe1/variations/items/2vz5a2ZMyfcl/United_in_Dream
-poe1/variations/items/86IjfvmTtUUY/Trigger_level_Summon_Spirit_of_Tawhanuku_Skil
 poe1/variations/items/8kdqvrLk_OEi/dup
 poe1/variations/items/GlAR21JdjdSZ/gl_gt
 poe1/variations/items/GlAR21JdjdSZ/gl_gt_h
-poe1/variations/items/Hmcsj6oOTu08/Kaom_s_Sign__Trigger_level_Summon_Spirit_of_Kiloava_Skill
-poe1/variations/items/Hmcsj6oOTu08/hm_kiloava
 poe1/variations/items/K8DSF7pAtrUa/dup
 poe1/variations/items/K8DSF7pAtrUa/k8_rose
 poe1/variations/items/K8DSF7pAtrUa/kalandra

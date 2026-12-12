@@ -1,13 +1,15 @@
 //! Effects of the allocated passives that do not come from their own lines: the mastery
-//! effects, the multipliers of allocated notables, keystones, and masteries, and the conditions
-//! of the class starts.
+//! effects, the multipliers of allocated notables, keystones, masteries, and tattoos, and the
+//! conditions of the class starts.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use pob_core::build_xml::TreeSpec;
 use pob_core::mod_db::{Mod, ModDB, ModStore, ModType};
+use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
+use super::Conquests;
 use crate::calc::cluster;
 use crate::calc::setup::add_lines;
 
@@ -16,10 +18,41 @@ pub(in crate::calc::setup) fn add_tree_effects(
     db: &mut ModDB<'_>,
     tree: &PassiveTreeData,
     spec: &TreeSpec,
+    (data, conquests): (&GameDataBundle, &Conquests),
 ) {
     add_masteries(db, tree, spec);
     add_tree_multipliers(db, tree, spec);
+    add_tattoo_multipliers(db, (tree, spec), (data, conquests));
     add_class_start_conditions(db, tree, spec);
+}
+
+/// Multipliers of the allocated tattoos of each kind, such as `ValakoTattoo`
+/// (`CalcSetup.lua:749, 807`). A node that a timeless jewel replaces is no tattoo any more.
+fn add_tattoo_multipliers(
+    db: &mut ModDB<'_>,
+    (tree, spec): (&PassiveTreeData, &TreeSpec),
+    (data, conquests): (&GameDataBundle, &Conquests),
+) {
+    let mut counts: BTreeMap<&str, f64> = BTreeMap::new();
+    for over in spec
+        .overrides
+        .iter()
+        .filter(|over| spec.nodes.contains(&over.node_id))
+    {
+        let Some(node) = tree.node(over.node_id) else {
+            continue;
+        };
+        let tattoo = over
+            .name
+            .as_deref()
+            .and_then(|name| data.tattoos.iter().find(|tattoo| tattoo.name == name));
+        if let Some(tattoo) = tattoo.filter(|_| !conquests.replaces_tattoo(data, node)) {
+            *counts.entry(&tattoo.override_type).or_default() += 1.0;
+        }
+    }
+    for (kind, count) in counts {
+        db.state.set_multiplier(kind, count);
+    }
 }
 
 /// Adds the stats of the selected mastery effects of allocated mastery nodes.

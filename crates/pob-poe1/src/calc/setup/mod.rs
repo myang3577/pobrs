@@ -464,7 +464,7 @@ pub(super) fn build_env<'a>(
     );
     let conquests =
         add_tree_with_jewels(&mut db, (tree, spec, class), data, &item_entries, &granted)?;
-    add_tree_effects(&mut db, tree, spec);
+    add_tree_effects(&mut db, tree, spec, (data, &conquests));
     scale_bonuses(&db, &mut item_entries);
     setup_items::apply_split_personality(&db, tree, spec, class, &mut item_entries);
     cluster::apply(&mut db, &node_index, tree, spec, &item_entries, &granted);
