@@ -1,6 +1,7 @@
 //! Curses and marks applied to the enemy (`CalcPerform.lua` curse loop and slot assignment).
 
 pub(super) mod extra;
+mod party;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -69,6 +70,10 @@ pub(super) struct CursePass {
     minion_limit: f64,
     /// Whether the player casts the curse of the last skill with the name.
     self_cast: BTreeMap<String, bool>,
+    /// Curses of the party members.
+    party_curses: Vec<Curse>,
+    /// Curse limit of the party members.
+    party_limit: f64,
 }
 
 /// The skill whose curse modifiers a [`CursePass`] finishes.
@@ -272,16 +277,17 @@ fn find_slot(slots: &[Curse], curse: &Curse, limit: usize, mark_slotted: bool) -
 fn assign_slots(
     curses: Vec<Curse>,
     limit: usize,
-    minion_curses: &[Curse],
-    minion_limit: usize,
+    others: [(&[Curse], usize); 2],
     extra_limit: usize,
 ) -> Vec<Curse> {
     let mut slots: Vec<Curse> = Vec::new();
     let mut mark_slotted = false;
     let of_player = curses.iter().map(|curse| (curse, limit));
-    let of_minions = minion_curses.iter().map(|curse| (curse, minion_limit));
+    let of_others = others
+        .into_iter()
+        .flat_map(|(source, limit)| source.iter().map(move |curse| (curse, limit)));
     for (curse, limit) in of_player
-        .chain(of_minions)
+        .chain(of_others)
         .filter(|(c, _)| !c.ignore_hex_limit && !c.socketed_limit)
     {
         let Some(i) = find_slot(&slots, curse, limit, mark_slotted) else {
@@ -332,7 +338,7 @@ pub(super) fn apply(env: &mut Env<'_>, pass: CursePass, out: &Poe1CalcOutput) {
         let condition = format!("SelfCast{name}");
         env.db.state.set_condition(&condition, *self_cast);
     }
-    if pass.curses.is_empty() && pass.minion_curses.is_empty() {
+    if pass.curses.is_empty() && pass.minion_curses.is_empty() && pass.party_curses.is_empty() {
         return;
     }
     let limit = curse_limit(&env.db, out).max(0.0).floor();
@@ -345,8 +351,10 @@ pub(super) fn apply(env: &mut Env<'_>, pass: CursePass, out: &Poe1CalcOutput) {
     let slots = assign_slots(
         pass.curses,
         float_to_count(limit),
-        &pass.minion_curses,
-        float_to_count(1.0 + pass.minion_limit),
+        [
+            (&pass.minion_curses, float_to_count(1.0 + pass.minion_limit)),
+            (&pass.party_curses, float_to_count(pass.party_limit)),
+        ],
         float_to_count(socketed),
     );
     env.db.state.set_multiplier(

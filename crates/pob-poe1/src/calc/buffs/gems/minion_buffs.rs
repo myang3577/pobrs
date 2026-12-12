@@ -103,6 +103,11 @@ impl MinionBuffs {
             .any(|buff| buff.aura && buff.name == name)
     }
 
+    /// Whether the minions have a buff or aura of the name.
+    pub(in crate::calc::buffs) fn has_buff(&self, name: &str) -> bool {
+        self.entries.iter().any(|buff| buff.name == name)
+    }
+
     /// Adds a buff that a minion casts.
     pub(in crate::calc::buffs) fn push(&mut self, buff: MinionBuff) {
         self.entries.push(buff);

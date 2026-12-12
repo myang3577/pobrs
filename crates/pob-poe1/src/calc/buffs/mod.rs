@@ -15,6 +15,7 @@ pub(super) mod enemy;
 pub(super) mod flasks;
 pub(super) mod gems;
 mod named;
+pub(super) mod party;
 pub(super) mod reservation;
 pub(super) mod skill_types;
 pub(super) mod stat_map;
@@ -90,6 +91,7 @@ pub(super) fn apply_enemy_effects(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
         apply_covered_effects(env);
     }
     enemy::modifiers::apply(env);
+    party::add_enemy_mods_of_player(env);
     enemy::ailments::apply(env, out);
     if env.mode.combat() {
         named::apply_enemy_states(&mut env.enemy_db);

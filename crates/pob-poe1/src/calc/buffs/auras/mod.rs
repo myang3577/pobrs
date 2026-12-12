@@ -1,7 +1,9 @@
 //! Auras, heralds, banners, and skill buffs (`CalcPerform` buff and reservation stages).
 
+mod commit;
 mod minion_casts;
 mod minion_warcries;
+mod party;
 mod reservation;
 mod usable;
 
@@ -13,7 +15,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, StoreState};
 use pob_data_gen::constants::Poe1Constants;
 
 use super::ailment_sources::{self, AilmentSources};
-use super::curses::{self, CursePass, CurseSource};
+use super::curses::{CursePass, CurseSource};
 use super::enemy::debuffs::DebuffPass;
 use super::gems::buff_effect::{
     ActiveSkillMeta, TotemAuras, aura_scale, buff_scale, build_skill_buff_setup, skill_cfg,
@@ -23,6 +25,7 @@ use super::gems::guardian::Guardian;
 use super::gems::minion_buffs::MinionBuffs;
 use super::gems::{self, GemEffect, GemGroup, GlobalEffectMeta};
 use super::merge_mods;
+use super::party::PartyEffects;
 use super::reservation::{Reserved, set_reserved_stats};
 use crate::calc::modlib::{scale_mod_with, skill_data_flag};
 use crate::calc::offence::skill::groups::keeps_modifiers;
@@ -62,6 +65,8 @@ struct BuffPass {
     active_mine_count: f64,
     totem_auras: TotemAuras,
     minion_buffs: MinionBuffs,
+    /// Buffs of the party members.
+    party: PartyEffects,
 }
 
 impl BuffPass {
@@ -86,6 +91,7 @@ impl BuffPass {
             active_mine_count: 0.0,
             totem_auras: TotemAuras::new(env),
             minion_buffs: MinionBuffs::new(env),
+            party: PartyEffects::new(&env.doc.party),
         }
     }
 
@@ -113,6 +119,34 @@ impl BuffPass {
                     .push(format!("AffectedBy{}", rest.replace(' ', "")));
             }
         }
+    }
+
+    /// Gives an aura to the enemy and the totems, and returns whether it reaches the player.
+    fn aura_reaches_player(
+        &mut self,
+        (buff_name, m, meta): (&str, &Mod, &GlobalEffectMeta),
+        player_db: &ModDB<'_>,
+        skill_db: &ModDB<'_>,
+        cfg: &EvalConfig,
+    ) -> bool {
+        self.debuffs
+            .add_aura_copy(buff_name, m, meta.unscalable, player_db, skill_db, cfg);
+        self.totem_auras
+            .add(buff_name, m, meta.unscalable, skill_db, cfg);
+        let allies_reach =
+            !player_db.flag(&["AlliesAurasCannotAffectSelf"], &EvalConfig::default());
+        !(self.aura_cannot_affect_self
+            || (allies_reach && self.ally_aura_wins(meta, buff_name, aura_scale(skill_db, cfg))))
+    }
+
+    /// Whether a party member has the aura with a greater effect than `mult`, so that it applies
+    /// in place of the aura of the skill (`CalcPerform.lua:2563`).
+    fn ally_aura_wins(&self, meta: &GlobalEffectMeta, name: &str, mult: f64) -> bool {
+        meta.effect_type == "Aura"
+            && self
+                .party
+                .aura_effect(name)
+                .is_some_and(|effect| effect / 100.0 > mult)
     }
 
     /// Remembers buffs of skills that are not buffs (`thisIsNotABuff`, `CalcPerform.lua:2425`).
@@ -210,19 +244,17 @@ impl BuffPass {
             let stores = (player_db, skill_db);
             self.add_minion_warcry(active, stores, cfg, (&m, meta, buff_name));
         }
-        self.minion_buffs
-            .add((player_db, skill_db), cfg, (&m, meta, buff_name), &source);
+        if !self.ally_aura_wins(meta, buff_name, aura_scale(skill_db, cfg)) {
+            self.minion_buffs
+                .add((player_db, skill_db), cfg, (&m, meta, buff_name), &source);
+        }
         if Self::blocked_for_player(meta, &m, &source, player_db, skill_db, cfg) {
             return;
         }
-        if meta.effect_type == "Aura" {
-            self.debuffs
-                .add_aura_copy(buff_name, &m, meta.unscalable, player_db, skill_db, cfg);
-            self.totem_auras
-                .add(buff_name, &m, meta.unscalable, skill_db, cfg);
-            if self.aura_cannot_affect_self {
-                return;
-            }
+        if meta.effect_type == "Aura"
+            && !self.aura_reaches_player((buff_name, &m, meta), player_db, skill_db, cfg)
+        {
+            return;
         }
         let scale = self.effect_scale(active, player_db, skill_db, cfg, meta, buff_name);
         let scaled = scale_buff_mod(m, scale, &player_db.state);
@@ -435,93 +467,13 @@ pub(in crate::calc) fn apply(
         minion_casts::add_skill(env, group, active, &mut pass);
     }
     minion_casts::add_spectre_mods(env, &mut pass);
-    commit_buff_pass(env, pass, out);
+    let party_extra_auras = commit::commit_buff_pass(env, pass, out);
     super::named::share_hallowing_flame(env);
     super::apply_extra_auras(env);
     if let Some(guardian) = guardian.as_ref().filter(|_| env.mode.buffs()) {
         guardian.apply_extra_auras(env);
     }
+    party::apply_party_extra_auras(env, &party_extra_auras);
     super::named::apply_named_buffs(env, out);
     totals
-}
-
-fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOutput) {
-    apply_guards(&mut pass);
-    for cond in pass.conditions {
-        env.db.state.set_condition(&cond, true);
-    }
-    if pass.active_mine_count > 0.0 {
-        let prev = env
-            .enemy_db
-            .state
-            .multipliers
-            .get("ActiveMineCount")
-            .copied()
-            .unwrap_or(0.0);
-        env.enemy_db
-            .state
-            .set_multiplier("ActiveMineCount", prev.max(pass.active_mine_count));
-    }
-    if let Some(limit) = pass.skill_meta.hex_doom_limit {
-        out.set("HexDoomLimit", limit);
-    }
-    if pass.skill_meta.has_bonechill {
-        out.set_flag("HasBonechill", true);
-    }
-    if env.mode.buffs() && !pass.auras_self.is_empty() {
-        let count = f64::from(u32::try_from(pass.auras_self.len()).unwrap_or(u32::MAX));
-        env.db.state.set_multiplier("AuraAffectingSelf", count);
-    }
-    pass.global_db.into_iter().for_each(|m| env.db.add_mod(m));
-    pass.ailment_sources.commit(env);
-    curses::extra::collect(env, &mut pass.curses);
-    curses::apply(env, pass.curses, out);
-    pass.totem_auras.apply(&mut env.db);
-    pass.minion_buffs.commit(env);
-    // Each merged self buff counts once, except buffs of `thisIsNotABuff` skills
-    // (`CalcPerform.lua:3445`).
-    let buff_count = pass
-        .merged
-        .keys()
-        .filter(|k| !pass.not_buff.contains(*k))
-        .count();
-    if buff_count > 0 {
-        let prev = env
-            .db
-            .state
-            .multipliers
-            .get("BuffOnSelf")
-            .copied()
-            .unwrap_or(0.0);
-        let added = f64::from(u32::try_from(buff_count).unwrap_or(u32::MAX));
-        env.db.state.set_multiplier("BuffOnSelf", prev + added);
-    }
-    pass.merged
-        .into_values()
-        .flatten()
-        .for_each(|m| env.db.add_mod(m));
-    // A debuff can depend on the buffs of its skill.
-    pass.debuffs.apply(env);
-    ailment_sources::wither_player(env);
-    // After the buffs, so that chilling areas benefit from them (`CalcPerform.lua:3477`).
-    for m in pass.ailment_sources.chill_overrides(&env.db) {
-        env.db.add_mod(m);
-    }
-    super::normalize_impale_stacks(env);
-}
-
-/// Applies active Guard skills (`Vaal Molten Shell` alone, else Vaal guards + one non-Vaal guard).
-fn apply_guards(pass: &mut BuffPass) {
-    let (selected, non_vaal) = super::select_guard_skills(&pass.guard_order);
-    if non_vaal {
-        pass.conditions
-            .push("AffectedByNonVaalGuardSkill".to_owned());
-    }
-    for name in selected {
-        pass.record_affected_by("Guard", &name);
-        pass.conditions.push("AffectedByGuardSkill".to_owned());
-        if let Some(mods) = pass.guards.remove(&name) {
-            merge_mods(&mut pass.merged, format!("Guard:{name}"), mods);
-        }
-    }
 }

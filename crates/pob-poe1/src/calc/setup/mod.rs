@@ -37,6 +37,7 @@ use super::buffs::enemy::ailments::SkillAilments;
 use super::buffs::flasks;
 use super::buffs::gems::guardian::GuardianEffects;
 use super::buffs::gems::minion_buffs::MinionBuff;
+use super::buffs::party;
 use super::cluster;
 use super::config::Config;
 use super::constants;
@@ -328,6 +329,10 @@ fn build_cached_player_db(
         enemy_db,
         config_mods.enemy.iter().filter(on_enemy),
     );
+    // `CalcSetup.lua:697` adds the modifiers of the Party tab after those of the config. Those
+    // that read the player wait for its buffs (`party::add_enemy_mods_of_player`).
+    let party = party::enemy_mods(&doc.party);
+    config_effects::add_enemy_config(&mut cached, enemy_db, party.iter().filter(on_enemy));
     cached
 }
 
@@ -473,7 +478,7 @@ pub(super) fn build_env<'a>(
     let (items, granted_skills) = add_equipment(&mut db, data, (item_entries, &unworn), &allocated);
     sockets::apply(&mut db, doc, data, &config, &items);
     let keystones = keystones::add(&mut db, tree, data, allocated);
-    config_effects::add_conditional_enemy_config(&mut db, &mut enemy_db, &resolved.mods);
+    config_effects::add_conditional_enemy_config(&mut db, &mut enemy_db, &resolved.mods.enemy);
     let enemy_level = enemy::level(&config, level, constants);
     add_infinite_warcry_power(&mut db);
     condition_effects::add_alchemists_genius(&mut db);
