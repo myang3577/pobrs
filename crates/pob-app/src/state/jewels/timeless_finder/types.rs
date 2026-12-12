@@ -49,6 +49,17 @@ pub struct TimelessSocketOption {
     pub allocated_notables_in_radius: usize,
     /// Name of the jewel in the socket, if any.
     pub current_jewel: Option<String>,
+    /// Allocated notables in the Large radius, by name. Militant Faith can protect them.
+    pub allocated_notables: Vec<TimelessNodeOption>,
+}
+
+/// A passive that the finder can protect.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TimelessNodeOption {
+    /// Tree passive id.
+    pub node_id: u32,
+    /// Name of the passive.
+    pub name: String,
 }
 
 /// One Legion passive that a timeless jewel type can give.
@@ -73,6 +84,9 @@ pub struct TimelessFinderCatalog {
     pub sockets: Vec<TimelessSocketOption>,
     /// Searchable Legion passives of the selected jewel type, sorted by name and id.
     pub searchable_mods: Vec<TimelessModOption>,
+    /// Allocated notables of the active ascendancy, by name. Reclaimed Malevolence can protect
+    /// them.
+    pub ascendancy_notables: Vec<TimelessNodeOption>,
 }
 
 /// One Legion passive that the search looks for.
@@ -80,8 +94,13 @@ pub struct TimelessFinderCatalog {
 pub struct TimelessModFilter {
     /// Legion passive id (`LegionNodeDef::id`).
     pub mod_id: String,
-    /// Score of each passive that gets the Legion passive. Finite and at least zero.
+    /// Score of each passive that gets the Legion passive (`nodeWeight`). Finite and at least
+    /// zero. For Glorious Vanity and the Abyss jewels, the score of each point of the roll of
+    /// the first stat.
     pub weight: f64,
+    /// For Glorious Vanity and the Abyss jewels, the score of each point of the roll of the
+    /// second stat (`nodeWeight2`). Finite and at least zero. Other jewels ignore it.
+    pub second_weight: f64,
     /// Fewest passives that must get the Legion passive. Seeds with fewer are left out.
     pub min_count: usize,
 }
@@ -95,10 +114,29 @@ pub struct TimelessSeedSearchRequest {
     pub socket_node_id: u32,
     /// Conqueror for the item text. Seeds change notables in the same way for each conqueror.
     pub conqueror: String,
-    /// Legion passives to look for. At least one, each id once.
+    /// Legion passives to look for, each id once. With the fallback filters, at least one.
     pub filters: Vec<TimelessModFilter>,
-    /// When true, only the passives that the active spec allocates count.
+    /// Weights of the Legion passives that `filters` leaves out (`Fallback Nodes`), each id once.
+    /// A weight can be negative.
+    pub fallback_filters: Vec<TimelessModFilter>,
+    /// When true, only the passives that the active spec allocates count (`Filter Nodes`).
     pub allocated_only: bool,
+    /// With `allocated_only`, unallocated passives within this many points count too
+    /// (`Node Distance`, 0 to 10).
+    pub node_distance: u32,
+    /// Allocated passives that a seed must not replace. Only Militant Faith and Reclaimed
+    /// Malevolence use it, with `allocated_only`.
+    pub protected_nodes: Vec<u32>,
+}
+
+/// Fallback weights of the searchable Legion passives of a jewel type (`Fallback Weight Mode` and
+/// `Generate`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TimelessFallbackWeightsRequest {
+    /// Jewel type with fixed stat values: 2 to 6.
+    pub jewel_type: u8,
+    /// Power stat of the weights (`data.powerStatList`), for example `Life`.
+    pub stat: String,
 }
 
 /// A tree passive that gets a Legion passive of a filter.
@@ -118,7 +156,8 @@ pub struct TimelessMatchedNode {
     pub stat_lines: Vec<String>,
     /// True when the Legion passive replaces the tree passive.
     pub is_replacement: bool,
-    /// Weight of the filter.
+    /// Score of the match: the weight of the filter, with the rolls of the stats for Glorious
+    /// Vanity and the Abyss jewels.
     pub weight: f64,
 }
 

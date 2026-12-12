@@ -10,12 +10,11 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type {
-  AllocMode,
+  NodePowerRequest,
   NodePowerResult,
-  PowerStat,
   TreeGraphView,
   TreeNodeView,
-} from "../../backend/types";
+} from "../../../backend/types";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { usePowerWithReport } from "./use-power-report";
@@ -35,10 +34,22 @@ const NODE: TreeNodeView = {
 };
 const TREE: TreeGraphView = { edges: [], nodes: [NODE], version: "test" };
 const RESULT: NodePowerResult = {
-  baseline_value: 100,
-  entries: [{ delta: 20, node_id: 7, points: 2 }],
-  max_abs_delta: 20,
-  stat: "life",
+  clusters: [],
+  entries: [
+    {
+      allocated: false,
+      defence: null,
+      mastery_effect: null,
+      node_id: 7,
+      per_point: 10,
+      per_point_text: "10",
+      points: 2,
+      power: 20,
+      power_text: "20",
+    },
+  ],
+  lower_is_better: false,
+  request: { max_depth: null, metric: { kind: "stat", stat: "Life" }, weapon_set: 0 },
 };
 
 interface Props {
@@ -55,20 +66,20 @@ async function renderOpenReport(
   nextResult: NodePowerResult = RESULT,
 ): Promise<ReturnType<typeof renderHook<ReturnType<typeof usePowerWithReport>, Props>>> {
   const compute = vi
-    .fn<(stat: PowerStat, weaponSet: AllocMode) => Promise<NodePowerResult>>()
+    .fn<(request: NodePowerRequest) => Promise<NodePowerResult>>()
     .mockResolvedValueOnce(RESULT)
     .mockResolvedValue(nextResult);
   const onCenter = vi.fn<(node: { readonly x: number; readonly y: number }) => void>();
   const hook = renderHook(
     ({ allocated, buildGeneration, path, revision }: Props) =>
       usePowerWithReport(
-        { allocMode: 0, compute, enabled: true, revision },
+        { allocMode: 0, compute, enabled: true, game: "poe1", revision },
         { allocated, buildGeneration, onCenter, pathTo: () => path, tree: TREE },
       ),
     { initialProps: INITIAL },
   );
   await act(async () => {
-    hook.result.current.power.setStat("life");
+    hook.result.current.power.control?.onMetric({ kind: "stat", stat: "Life" });
     hook.result.current.power.setReportOpen(true);
     await Promise.resolve();
   });
@@ -99,7 +110,7 @@ describe(usePowerWithReport, () => {
     expect(hook.result.current.report.panel).toMatchObject({ error: "", loading: false });
   });
 
-  it("drops the hovered row and the focus when the drawer closes or the stat turns off", async () => {
+  it("drops the hovered row and the focus when the drawer closes or the stat changes", async () => {
     const hook = await renderOpenReport();
     hoverAndFocus(hook);
     act(() => {
@@ -112,7 +123,7 @@ describe(usePowerWithReport, () => {
     });
     hoverAndFocus(hook);
     act(() => {
-      hook.result.current.power.setStat(undefined);
+      hook.result.current.power.control?.onMetric({ kind: "stat", stat: "Mana" });
     });
     expect(selection(hook)).toStrictEqual([undefined, undefined]);
   });
@@ -144,6 +155,16 @@ describe(usePowerWithReport, () => {
     hoverAndFocus(hook);
     hook.rerender({ ...INITIAL, allocated: new Set([7]) });
     expect(hook.result.current.report.focusedId).toBeUndefined();
+
+    hook.rerender({ ...INITIAL, allocated: new Set() });
+    expect(hook.result.current.report.focusedId).toBeUndefined();
+  });
+
+  it("focuses an allocated row until an edit removes its node", async () => {
+    const hook = await renderOpenReport();
+    hook.rerender({ ...INITIAL, allocated: new Set([NODE.id]) });
+    hoverAndFocus(hook);
+    expect(hook.result.current.report.focusedId).toBe(NODE.id);
 
     hook.rerender({ ...INITIAL, allocated: new Set() });
     expect(hook.result.current.report.focusedId).toBeUndefined();

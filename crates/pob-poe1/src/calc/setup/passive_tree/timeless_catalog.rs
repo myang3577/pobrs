@@ -3,7 +3,9 @@
 
 use std::collections::BTreeMap;
 
-use pob_data_gen::game_data::{LegionData, LegionNodeDef, legion_seed_range};
+use pob_data_gen::game_data::{LegionData, LegionNodeDef, LegionStat, legion_seed_range};
+
+use super::timeless::roll_line;
 
 /// One timeless conqueror entry (`conquerorList` in `ModParser.lua`).
 pub(super) struct ConquerorDef {
@@ -240,6 +242,11 @@ pub struct TimelessModRef<'a> {
     pub def: &'a LegionNodeDef,
     /// True when the passive replaces the tree passive, false when it adds stats.
     pub replaces: bool,
+    /// Rolls of the first and second stat that the tree search weighs: Glorious Vanity weighs
+    /// its `sortedStats`, Abyss jewels the stats with index 1 and 2. `None` for the first stat
+    /// counts as a roll of 1, and `None` for the second as no second stat. Other jewels have
+    /// fixed values and no rolls.
+    pub rolls: [Option<f64>; 2],
 }
 
 fn capitalized(name: &str) -> String {
@@ -340,6 +347,7 @@ impl TimelessJewelKind {
                 &def.id,
                 TimelessModRef {
                     def,
+                    rolls: [None, None],
                     replaces: false,
                 },
             );
@@ -349,6 +357,7 @@ impl TimelessJewelKind {
                 &def.id,
                 TimelessModRef {
                     def,
+                    rolls: [None, None],
                     replaces: true,
                 },
             );
@@ -357,4 +366,26 @@ impl TimelessJewelKind {
         mods.sort_by(|a, b| (&a.def.name, &a.def.id).cmp(&(&b.def.name, &b.def.id)));
         mods
     }
+}
+
+/// The stat lines of a Legion passive with the roll of each stat that `roll` gives
+/// (`replaceHelperFunc`). The tree search measures a passive with a roll of 100 for one stat.
+///
+/// With one line for each stat, a line takes only the roll of its stat (`sortedStats` follows the
+/// line order), as two stats can have the same range. Lines that share stats take each roll.
+#[must_use]
+pub fn rolled_legion_lines(def: &LegionNodeDef, roll: impl Fn(&LegionStat) -> f64) -> Vec<String> {
+    let own_stats = def.stat_lines.len() == def.sorted_stats.len();
+    def.stat_lines
+        .iter()
+        .enumerate()
+        .map(|(position, line)| {
+            def.stats
+                .iter()
+                .filter(|stat| !own_stats || def.sorted_stats[position] == stat.key)
+                .fold(line.clone(), |text, stat| {
+                    roll_line(&text, &stat.key, stat, roll(stat))
+                })
+        })
+        .collect()
 }

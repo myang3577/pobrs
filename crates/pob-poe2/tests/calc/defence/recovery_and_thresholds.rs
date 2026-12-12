@@ -16,7 +16,7 @@ fn run(items: &str, config: &str) -> Result<CalcOutput, String> {
     let tree: PassiveTreeData = serde_json::from_value(json!({
         "mastery_effects": {},
         "game": "poe2", "tree_version": "0_5", "upstream_commit": "t", "groups": [],
-        "nodes": [{ "mastery_effect_ids": [], "free_allocate": false, "id": 1, "name": "R", "kind": "normal", "stats": [], "in_edges": [],
+        "nodes": [{ "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 1, "name": "R", "kind": "normal", "stats": [], "in_edges": [],
             "out_edges": [], "grant_passive_points": 0 }],
         "classes": [sorceress_class()]
     }))

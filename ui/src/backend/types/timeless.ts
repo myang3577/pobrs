@@ -25,6 +25,14 @@ interface TimelessSocketOption {
   readonly notables_in_radius: number;
   readonly allocated_notables_in_radius: number;
   readonly current_jewel: string | null;
+  /** Allocated notables in the Large radius, by name. Militant Faith can protect them. */
+  readonly allocated_notables: readonly TimelessNodeOption[];
+}
+
+/** A passive that the finder can protect. */
+interface TimelessNodeOption {
+  readonly node_id: number;
+  readonly name: string;
 }
 
 interface TimelessModOption {
@@ -38,11 +46,16 @@ interface TimelessFinderCatalog {
   readonly jewel_types: readonly TimelessJewelTypeOption[];
   readonly sockets: readonly TimelessSocketOption[];
   readonly searchable_mods: readonly TimelessModOption[];
+  /** Allocated notables of the active ascendancy. Reclaimed Malevolence can protect them. */
+  readonly ascendancy_notables: readonly TimelessNodeOption[];
 }
 
 interface TimelessModFilter {
   readonly mod_id: string;
+  /** Score of each match, or of each point of the first roll for jewels that roll stats. */
   readonly weight: number;
+  /** Score of each point of the second roll (`nodeWeight2`). Jewels with fixed stats ignore it. */
+  readonly second_weight: number;
   readonly min_count: number;
 }
 
@@ -51,7 +64,21 @@ interface TimelessSeedSearchRequest {
   readonly socket_node_id: number;
   readonly conqueror: string;
   readonly filters: readonly TimelessModFilter[];
+  /** Weights of the Legion passives that `filters` leaves out (`Fallback Nodes`). */
+  readonly fallback_filters: readonly TimelessModFilter[];
+  /** Only the allocated passives count (`Filter Nodes`). */
   readonly allocated_only: boolean;
+  /** With `allocated_only`, unallocated passives within this many points count too (0 to 10). */
+  readonly node_distance: number;
+  /** Allocated passives that a seed must not replace (Militant Faith, Reclaimed Malevolence). */
+  readonly protected_nodes: readonly number[];
+}
+
+/** Fallback weights of a jewel type with fixed values (2 to 6) for one power stat. */
+interface TimelessFallbackWeightsRequest {
+  readonly jewel_type: number;
+  /** Power stat, for example `Life`. */
+  readonly stat: string;
 }
 
 interface TimelessMatchedNode {
@@ -91,6 +118,9 @@ interface ApplyTimelessSeedRequest {
 interface TimelessCommands {
   timelessFinderCatalog: (jewelType: number) => Promise<TimelessFinderCatalog>;
   findTimelessSeeds: (request: TimelessSeedSearchRequest) => Promise<TimelessSeedSearchResult>;
+  timelessFallbackWeights: (
+    request: TimelessFallbackWeightsRequest,
+  ) => Promise<readonly TimelessModFilter[]>;
   applyTimelessSeed: (request: ApplyTimelessSeedRequest) => Promise<BuildView>;
 }
 
@@ -98,11 +128,13 @@ export type {
   ApplyTimelessSeedRequest,
   TimelessCommands,
   TimelessConquerorOption,
+  TimelessFallbackWeightsRequest,
   TimelessFinderCatalog,
   TimelessJewelTypeOption,
   TimelessMatchedNode,
   TimelessModFilter,
   TimelessModOption,
+  TimelessNodeOption,
   TimelessSeedMatch,
   TimelessSeedSearchRequest,
   TimelessSeedSearchResult,

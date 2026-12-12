@@ -1,73 +1,72 @@
 //! Bounded cache of node power results for the current build state.
 
-use super::super::spec_and_tree;
-use super::super::weapon_sets::validate_weapon_set;
-use super::types::{NodePowerBatch, NodePowerCacheKey};
+use super::types::NodePowerCacheKey;
+use super::{NodePowerRequest, NodePowerResult, NodePowerSnapshot};
 use crate::state::EvalCache;
-use crate::{AppError, AppState, NodePowerResult, PowerStat};
+use crate::{AppError, AppState};
 
 /// Node power results by key, least recently used first.
-pub(in crate::state) type NodePowerCache =
-    EvalCache<NodePowerCacheKey, NodePowerResult, { PowerStat::ALL.len() }>;
+pub(in crate::state) type NodePowerCache = EvalCache<NodePowerCacheKey, NodePowerResult, 1>;
 
 impl AppState {
-    /// Key of the current build state for `weapon_set`.
-    fn node_power_key(&self, weapon_set: u32) -> Result<NodePowerCacheKey, AppError> {
-        let doc = self.active_build_ref()?;
-        validate_weapon_set(doc.game, weapon_set)?;
-        let bundle = self
-            .bundle(doc.game)
-            .ok_or(AppError::BundleNotLoaded(doc.game))?;
-        let (_, tree) = spec_and_tree(doc, bundle)?;
+    /// Key of `request` for the current build state.
+    fn node_power_key(&self, request: &NodePowerRequest) -> Result<NodePowerCacheKey, AppError> {
         Ok(NodePowerCacheKey {
             build_generation: self.build_generation,
             revision: self.revision,
-            tree_version: tree.tree_version.clone(),
-            weapon_set,
+            tree_version: self.active_tree_version()?,
             attribute: self.path_attribute(),
+            request: request.clone(),
         })
     }
 
-    /// Returns the cached node power of `stat` for the current build, or `None` on a miss.
+    /// Returns the cached node power of `request` for the current build, or `None` on a miss.
     ///
     /// # Errors
     ///
-    /// Returns an error if no build is imported, its game data is not loaded, it has no passive
-    /// spec, or `weapon_set` is invalid.
+    /// Returns an error if no build is imported, its game data is not loaded, or it has no
+    /// passive spec.
     pub fn cached_node_power(
         &mut self,
-        stat: PowerStat,
-        weapon_set: u32,
+        request: &NodePowerRequest,
     ) -> Result<Option<NodePowerResult>, AppError> {
-        let key = self.node_power_key(weapon_set)?;
-        Ok(self.node_power_cache.get(&key, stat.index()))
+        let key = self.node_power_key(request)?;
+        Ok(self.node_power_cache.get(&key, 0))
     }
 
-    /// Caches `batch`. A batch of an older build state is ignored.
-    pub fn store_node_power(&mut self, batch: &NodePowerBatch) {
-        if self.is_current(batch.key.build_generation, batch.key.revision) {
-            self.node_power_cache.put(batch.key.clone(), &batch.results);
+    /// Caches `result`, calculated from `snapshot`. A result of an older build state is ignored.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the build of `snapshot` has no passive spec.
+    pub fn store_node_power(
+        &mut self,
+        snapshot: &NodePowerSnapshot,
+        result: &NodePowerResult,
+    ) -> Result<(), AppError> {
+        let key = snapshot.key(&result.request)?;
+        if self.is_current(key.build_generation, key.revision) {
+            self.node_power_cache.put(key, &[Some(result.clone())]);
         }
+        Ok(())
     }
 
-    /// Returns the cached node power of `stat`, or computes and caches it.
+    /// Returns the cached node power of `request`, or computes and caches it.
     ///
     /// # Errors
     ///
     /// Returns an error if no build is imported, its game data is not loaded, it has no passive
-    /// spec, `weapon_set` is invalid, or the baseline calculation fails.
+    /// spec, the weapon set is invalid, or the baseline calculation fails.
     pub fn compute_node_power(
         &mut self,
-        stat: PowerStat,
-        weapon_set: u32,
+        request: &NodePowerRequest,
     ) -> Result<NodePowerResult, AppError> {
-        if let Some(hit) = self.cached_node_power(stat, weapon_set)? {
+        if let Some(hit) = self.cached_node_power(request)? {
             return Ok(hit);
         }
-        let batch = self
-            .node_power_snapshot()?
-            .compute_batch(stat, weapon_set)?;
-        self.store_node_power(&batch);
-        Ok(batch.into_result(stat))
+        let snapshot = self.node_power_snapshot()?;
+        let result = snapshot.compute(request)?;
+        self.store_node_power(&snapshot, &result)?;
+        Ok(result)
     }
 }

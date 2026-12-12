@@ -29,7 +29,7 @@ pub(super) fn existing_active_config_set_mut(doc: &mut BuildDocument) -> Option<
 }
 
 /// The active config set. It creates an empty set when the build has none.
-pub(super) fn active_config_set_mut(doc: &mut BuildDocument) -> &mut ConfigSet {
+pub(in crate::state) fn active_config_set_mut(doc: &mut BuildDocument) -> &mut ConfigSet {
     if doc.config_sets.is_empty() {
         doc.config_sets.push(ConfigSet {
             id: doc.active_config_set,

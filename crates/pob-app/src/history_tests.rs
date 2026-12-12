@@ -177,20 +177,20 @@ fn mastery_and_cluster_bundle() -> Result<GameBundle, Box<dyn std::error::Error>
             "103": ["+20 to Dexterity"]
         },
         "nodes": [
-            {"mastery_effect_ids": [], "free_allocate": false, "id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
+            {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
              "out_edges": [2, 3], "in_edges": [], "stats": [], "grant_passive_points": 0},
-            {"mastery_effect_ids": [], "free_allocate": false, "id": 2, "name": "Notable", "kind": "notable", "ascendancy_name": null,
+            {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 2, "name": "Notable", "kind": "notable", "ascendancy_name": null,
              "out_edges": [4, 6], "in_edges": [1], "stats": [], "grant_passive_points": 0},
-            {"mastery_effect_ids": [], "free_allocate": false, "id": 3, "name": "AscStart", "kind": "ascendancy_start", "ascendancy_name": "Juggernaut",
+            {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 3, "name": "AscStart", "kind": "ascendancy_start", "ascendancy_name": "Juggernaut",
              "out_edges": [5], "in_edges": [1], "stats": [], "grant_passive_points": 0},
             {"id": 4, "name": "Life Mastery", "kind": "mastery", "ascendancy_name": null,
              "out_edges": [], "in_edges": [2], "stats": [], "grant_passive_points": 0,
-             "mastery_effect_ids": [101, 102], "free_allocate": false},
-            {"mastery_effect_ids": [], "free_allocate": false, "id": 5, "name": "Unbreakable", "kind": "notable", "ascendancy_name": "Juggernaut",
+             "mastery_effect_ids": [101, 102], "unlock_nodes": [], "free_allocate": false},
+            {"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 5, "name": "Unbreakable", "kind": "notable", "ascendancy_name": "Juggernaut",
              "out_edges": [], "in_edges": [3], "stats": [], "grant_passive_points": 0},
             {"id": 6, "name": "Life Mastery 2", "kind": "mastery", "ascendancy_name": null,
              "out_edges": [], "in_edges": [2], "stats": [], "grant_passive_points": 0,
-             "mastery_effect_ids": [101, 102, 103], "free_allocate": false}
+             "mastery_effect_ids": [101, 102, 103], "unlock_nodes": [], "free_allocate": false}
         ]
     });
     tree_bundle(tree)

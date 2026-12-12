@@ -7,7 +7,7 @@ use std::fmt;
 
 use pob_core::build_xml::TreeSpec;
 use pob_data_gen::game_data::{
-    AbyssComponent, AbyssLut, GameDataBundle, LegionLut, TIMELESS_ADDITIONS,
+    AbyssComponent, AbyssLut, GameDataBundle, LegionLut, LegionNodeDef, TIMELESS_ADDITIONS,
 };
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
@@ -63,6 +63,16 @@ pub struct TimelessSeedNode<'a> {
     pub mods: Vec<TimelessModRef<'a>>,
 }
 
+/// Small passives in the radius that a scan reads (`targetSmallNodes`). Every seed of Lethal
+/// Pride, Brutal Restraint, and Militant Faith adds an attribute or Devotion to them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TimelessSmallPassives {
+    /// Passives named `Strength`, `Dexterity`, or `Intelligence`.
+    pub attribute: usize,
+    /// Other small passives.
+    pub other: usize,
+}
+
 /// A conquered tree passive with its lookup table entries of every seed.
 struct RadiusNode<'a> {
     node: &'a TreeNode,
@@ -71,8 +81,9 @@ struct RadiusNode<'a> {
 
 /// Where the passives that a seed changes come from.
 enum Source<'a> {
-    /// Legion jewels: the passives in the Large radius.
-    Radius(Vec<RadiusNode<'a>>),
+    /// Legion jewels: the passives in the Large radius whose change depends on the seed, and
+    /// the small passives that the other Legion jewels change in the same way for each seed.
+    Radius(Vec<RadiusNode<'a>>, TimelessSmallPassives),
     /// Abyss jewels: the passives of the lookup table of the socket, and of the path for Zorath.
     Abyss {
         lut: AbyssLut,
@@ -93,8 +104,8 @@ pub struct TimelessSeedScan<'a> {
 }
 
 impl<'a> TimelessSeedScan<'a> {
-    /// Prepares a scan of `jewel_type` in `socket`. With `allocated_only`, the scan reads only
-    /// the passives that `spec` allocates.
+    /// Prepares a scan of `jewel_type` in `socket`. With `only`, the scan reads only those
+    /// passives (`Filter Nodes`).
     ///
     /// # Errors
     ///
@@ -106,7 +117,7 @@ impl<'a> TimelessSeedScan<'a> {
         spec: &TreeSpec,
         jewel_type: u8,
         socket: u32,
-        allocated_only: bool,
+        only: Option<&HashSet<u32>>,
     ) -> Result<Self, TimelessScanError> {
         let kind = timeless_jewel_kind(jewel_type)
             .ok_or(TimelessScanError::UnknownJewelType(jewel_type))?;
@@ -117,14 +128,17 @@ impl<'a> TimelessSeedScan<'a> {
         }) {
             return Err(TimelessScanError::NotASocket(socket));
         }
-        let allocated: HashSet<u32> = spec.nodes.iter().copied().collect();
         let (seed_range, source) = if kind.has_radius() {
             let lut = data
                 .legion_lut(jewel_type)
                 .map_err(TimelessScanError::Table)?;
-            let source = Source::Radius(radius_nodes(data, tree, &lut, socket, |id| {
-                !allocated_only || allocated.contains(&id)
-            }));
+            let include = |id: u32| only.is_none_or(|only| only.contains(&id));
+            let smalls = if jewel_type == GLORIOUS_VANITY {
+                TimelessSmallPassives::default()
+            } else {
+                small_passives(tree, socket, include)
+            };
+            let source = Source::Radius(radius_nodes(data, tree, &lut, socket, include), smalls);
             (kind.item_seed_range(), source)
         } else {
             let lut = data
@@ -139,7 +153,7 @@ impl<'a> TimelessSeedScan<'a> {
                 lut,
                 socket,
                 path: abyss_path(jewel_type, socket, tree, spec, class_start),
-                allowed: allocated_only.then_some(allocated),
+                allowed: only.cloned(),
                 ascendancy: active_ascendancy(tree, spec),
             };
             (seed_range, source)
@@ -177,8 +191,18 @@ impl<'a> TimelessSeedScan<'a> {
     #[must_use]
     pub fn candidate_count(&self) -> usize {
         match &self.source {
-            Source::Radius(nodes) => nodes.len(),
+            Source::Radius(nodes, _) => nodes.len(),
             Source::Abyss { .. } => 0,
+        }
+    }
+
+    /// Small passives in the radius that the scan reads. Glorious Vanity and Abyss jewels have
+    /// none: their seeds decide the change of each small passive.
+    #[must_use]
+    pub fn small_passives(&self) -> TimelessSmallPassives {
+        match &self.source {
+            Source::Radius(_, smalls) => *smalls,
+            Source::Abyss { .. } => TimelessSmallPassives::default(),
         }
     }
 
@@ -187,7 +211,7 @@ impl<'a> TimelessSeedScan<'a> {
     #[must_use]
     pub fn seed_nodes(&self, seed: u32) -> Vec<TimelessSeedNode<'a>> {
         match &self.source {
-            Source::Radius(nodes) => {
+            Source::Radius(nodes, _) => {
                 let offset = self.seed_offset(seed);
                 nodes
                     .iter()
@@ -208,8 +232,14 @@ impl<'a> TimelessSeedScan<'a> {
                 .filter_map(|(node_id, parts)| {
                     let mods: Vec<_> = parts
                         .iter()
-                        .filter_map(|part| part.resolve(&self.data.legion))
-                        .map(|(def, replaces)| TimelessModRef { def, replaces })
+                        .filter_map(|part| {
+                            let (def, replaces) = part.resolve(&self.data.legion)?;
+                            Some(TimelessModRef {
+                                def,
+                                replaces,
+                                rolls: abyss_rolls(part, def),
+                            })
+                        })
                         .collect();
                     (!mods.is_empty()).then_some(TimelessSeedNode { node_id, mods })
                 })
@@ -222,7 +252,7 @@ impl<'a> TimelessSeedScan<'a> {
     pub fn node_change(&self, seed: u32, node_id: u32) -> Option<TimelessNodeChange> {
         let node = self.tree.node(node_id)?;
         let change = match &self.source {
-            Source::Radius(nodes) => {
+            Source::Radius(nodes, _) => {
                 let radius = nodes.iter().find(|radius| radius.node.id == node_id)?;
                 let entry = radius.entries.get(self.seed_offset(seed)?)?;
                 if node.kind == NodeKind::Notable {
@@ -292,7 +322,9 @@ impl<'a> TimelessSeedScan<'a> {
 
 /// Upstream ascendancy id of `spec` (matching `TreeNode::ascendancy_name` and the `ASCS` table in
 /// `AbyssZorath`), or `None` when no ascendancy is selected.
-fn active_ascendancy<'a>(tree: &'a PassiveTreeData, spec: &TreeSpec) -> Option<&'a str> {
+/// Name of the ascendancy of `spec`, as the ascendancy nodes of `tree` name it.
+#[must_use]
+pub fn active_ascendancy<'a>(tree: &'a PassiveTreeData, spec: &TreeSpec) -> Option<&'a str> {
     let class_id = spec.class_id?;
     let index = usize::try_from(spec.ascend_class_id?.checked_sub(1)?).ok()?;
     let asc = tree
@@ -342,6 +374,32 @@ pub fn timeless_radius_nodes(tree: &PassiveTreeData, socket: u32) -> Vec<u32> {
     timeless_radius_nodes_with(&TreeGeometry::new(tree), tree, socket)
 }
 
+/// The small passives in the Large radius of `socket` that `include` keeps. Keystones and
+/// notables are not small passives.
+fn small_passives(
+    tree: &PassiveTreeData,
+    socket: u32,
+    include: impl Fn(u32) -> bool,
+) -> TimelessSmallPassives {
+    let mut smalls = TimelessSmallPassives::default();
+    for node in timeless_radius_nodes(tree, socket)
+        .into_iter()
+        .filter(|&id| include(id))
+        .filter_map(|id| tree.node(id))
+        .filter(|node| !matches!(node.kind, NodeKind::Notable | NodeKind::Keystone))
+    {
+        if matches!(
+            node.name.as_str(),
+            "Strength" | "Dexterity" | "Intelligence"
+        ) {
+            smalls.attribute += 1;
+        } else {
+            smalls.other += 1;
+        }
+    }
+    smalls
+}
+
 /// The passives in the Large radius of `socket` whose change depends on the seed: notables, and
 /// small passives for Glorious Vanity.
 fn radius_nodes<'a>(
@@ -374,29 +432,33 @@ fn entry_mods<'a>(
     notable: bool,
     entry: &[u32],
 ) -> Vec<TimelessModRef<'a>> {
+    let vanity = jewel_type == GLORIOUS_VANITY;
     let replacement = |id: u32| {
         substitute(data, id).map(|def| TimelessModRef {
             def,
             replaces: true,
+            rolls: if vanity {
+                vanity_rolls(def, entry)
+            } else {
+                [None, None]
+            },
         })
-    };
-    let addition = |id: u32| {
-        data.legion
-            .additions
-            .get(id as usize)
-            .map(|def| TimelessModRef {
-                def,
-                replaces: false,
-            })
     };
     let Some(&first) = entry.first() else {
         return Vec::new();
     };
-    if jewel_type != GLORIOUS_VANITY {
+    if !vanity {
         let found = if first >= TIMELESS_ADDITIONS {
             replacement(first)
         } else {
-            addition(first)
+            data.legion
+                .additions
+                .get(first as usize)
+                .map(|def| TimelessModRef {
+                    def,
+                    replaces: false,
+                    rolls: [None, None],
+                })
         };
         return found.into_iter().collect();
     }
@@ -406,15 +468,54 @@ fn entry_mods<'a>(
     if !matches!(entry.len(), 6 | 8) {
         return Vec::new();
     }
-    let ids = &entry[..entry.len() / 2];
+    let (ids, values) = entry.split_at(entry.len() / 2);
     let mut unique: Vec<u32> = ids.to_vec();
     unique.sort_unstable();
     unique.dedup();
+    // An addition that the entry repeats weighs the sum of its values.
+    let addition = |id: u32| {
+        let roll = ids
+            .iter()
+            .zip(values)
+            .filter(|(each, _)| **each == id)
+            .map(|(_, value)| f64::from(*value))
+            .sum();
+        data.legion
+            .additions
+            .get(id as usize)
+            .map(|def| TimelessModRef {
+                def,
+                replaces: false,
+                rolls: [Some(roll), None],
+            })
+    };
     let base = vaal_base(data, ids).map(|def| TimelessModRef {
         def,
         replaces: true,
+        rolls: [None, None],
     });
     base.into_iter()
         .chain(unique.into_iter().filter_map(addition))
         .collect()
+}
+
+/// Rolls of the first two `sortedStats` of a Glorious Vanity replacement, which the entry
+/// stores after the passive id (`jewelDataTbl[statMod.index + 1]`).
+fn vanity_rolls(def: &LegionNodeDef, entry: &[u32]) -> [Option<f64>; 2] {
+    let roll = |position: usize| {
+        let stat = def.stat(def.sorted_stats.get(position)?)?;
+        let value = entry.get(usize::try_from(stat.index).ok()?)?;
+        Some(f64::from(*value))
+    };
+    [roll(0), roll(1)]
+}
+
+/// Rolls of the stats with index 1 and 2 of an Abyss part. A stat without a stored roll counts
+/// as 1 (`getAbyssJewelComponentRoll`).
+fn abyss_rolls(part: &AbyssComponent, def: &LegionNodeDef) -> [Option<f64>; 2] {
+    let roll = |index: u32| {
+        let stat = def.stats.iter().find(|stat| stat.index == index)?;
+        Some(part.display_roll(stat).map_or(1.0, f64::from))
+    };
+    [roll(1), roll(2)]
 }

@@ -127,7 +127,7 @@ const START: u32 = 1;
 
 fn node_json(node: &Node) -> Value {
     json!({
-        "mastery_effect_ids": [], "free_allocate": false,
+        "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
         "id": node.0, "name": node.1, "kind": node.2, "ascendancy_name": null,
         "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
         "out_edges": [], "in_edges": [], "stats": node.3, "grant_passive_points": 0

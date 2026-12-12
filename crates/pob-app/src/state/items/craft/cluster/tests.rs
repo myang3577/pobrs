@@ -112,13 +112,13 @@ fn state_with_cluster_tree() -> Result<AppState, Box<dyn std::error::Error>> {
         &[],
         vec![
             json!({
-                "mastery_effect_ids": [], "free_allocate": false,
+                "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
                 "id": 9001, "name": "Force Multiplier", "kind": "notable",
                 "stats": ["+100 to maximum Life"], "out_edges": [], "in_edges": [],
                 "grant_passive_points": 0
             }),
             json!({
-                "mastery_effect_ids": [], "free_allocate": false,
+                "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
                 "id": 9002, "name": "Grim Oath", "kind": "notable",
                 "stats": ["+50 to maximum Life"], "out_edges": [], "in_edges": [],
                 "grant_passive_points": 0
@@ -396,13 +396,13 @@ fn state_with_destination_sockets() -> Result<AppState, Box<dyn std::error::Erro
         &[37898],
         vec![
             json!({
-                "mastery_effect_ids": [], "free_allocate": false,
+                "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
                 "id": 5, "name": "Basic Jewel Socket", "kind": "jewel_socket",
                 "group_id": 7, "orbit": 1, "orbit_index": 1,
                 "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0
             }),
             json!({
-                "mastery_effect_ids": [], "free_allocate": false,
+                "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
                 "id": 37898, "name": "Medium Position Proxy", "kind": "normal",
                 "group_id": 7, "orbit": null, "orbit_index": null,
                 "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0

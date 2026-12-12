@@ -35,7 +35,7 @@ pub(crate) fn write_data(dir: &Path, game: Game) -> TestResult {
     let version = pob_data_gen::default_tree_version(game);
     let class = json!({"id": 1, "name": if game == Game::Poe1 { "Marauder" } else { "Sorceress" },
         "base_str": 20, "base_dex": 10, "base_int": 10, "start_node": 1, "ascendancies": []});
-    let node = json!({"mastery_effect_ids": [], "free_allocate": false, "id": 1, "name": "Start", "kind": "normal", "ascendancy_name": null,
+    let node = json!({"mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": 1, "name": "Start", "kind": "normal", "ascendancy_name": null,
         "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
         "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0});
     let tree = json!({"mastery_effects": {}, "game": game, "tree_version": version, "upstream_commit": "test",

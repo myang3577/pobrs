@@ -18,13 +18,12 @@ import {
   drawPowerRings,
   dualPowerColor,
   dualPowerColors,
+  heatmapColors,
   powerColor,
   powerColors,
-  powerScore,
 } from "./node-power";
-import type { NodePowerResult, TreeNodeView } from "../../backend/types";
+import type { NodePowerEntry, NodePowerResult, TreeNodeView } from "../../backend/types";
 import { describe, expect, it, vi } from "vitest";
-import type { PowerMode } from "./node-power";
 
 function makeNode(id: number, x: number): TreeNodeView {
   return {
@@ -57,16 +56,10 @@ describe("node power colors", () => {
 
   it("gives no color to unavailable deltas", () => {
     const colors = powerColors(
-      {
-        baseline_value: 50,
-        entries: [
-          { delta: 5, node_id: 1, points: 1 },
-          { delta: Number.NaN, node_id: 2, points: 1 },
-        ],
-        max_abs_delta: 5,
-        stat: "life",
-      },
-      "total",
+      new Map([
+        [1, 5],
+        [2, Number.NaN],
+      ]),
     );
 
     expect(powerColor(Number.NaN, 10)).toBeUndefined();
@@ -75,19 +68,28 @@ describe("node power colors", () => {
   });
 });
 
-const PER_POINT_RESULT: NodePowerResult = {
-  baseline_value: 100,
-  entries: [
-    { delta: 20, node_id: 1, points: 4 },
-    { delta: 10, node_id: 2, points: 1 },
-    { delta: -6, node_id: 3, points: 0 },
-  ],
-  max_abs_delta: 20,
-  stat: "life",
-};
+function entry(nodeId: number, power: number, overrides: Partial<NodePowerEntry>): NodePowerEntry {
+  return {
+    allocated: false,
+    defence: null,
+    mastery_effect: null,
+    node_id: nodeId,
+    per_point: power,
+    per_point_text: "",
+    points: 1,
+    power,
+    power_text: "",
+    ...overrides,
+  };
+}
 
-function scores(mode: PowerMode): number[] {
-  return PER_POINT_RESULT.entries.map((entry) => powerScore(entry, mode));
+function life(entries: readonly NodePowerEntry[]): NodePowerResult {
+  return {
+    clusters: [],
+    entries,
+    lower_is_better: false,
+    request: { max_depth: null, metric: { kind: "stat", stat: "Life" }, weapon_set: 0 },
+  };
 }
 
 /** A canvas context that logs the color of each stroke. */
@@ -115,24 +117,22 @@ const NODE_BY_ID = new Map([
 const VIEW = { offsetX: 0, offsetY: 100, scale: 1 };
 const SIZE = { height: 200, width: 200 };
 
-describe("power per point", () => {
-  it("divides the delta by the path points, with at least one point", () => {
-    expect(scores("per_point")).toStrictEqual([5, 10, -6]);
-    expect(scores("total")).toStrictEqual([20, 10, -6]);
-  });
+describe("heatmap colors", () => {
+  it("scales the power of the unallocated nodes, and a mastery shows its best effect", () => {
+    const result = life([
+      entry(1, 20, {}),
+      entry(2, -6, {}),
+      entry(3, 5, { mastery_effect: 31 }),
+      entry(3, 10, { mastery_effect: 32 }),
+      entry(4, -50, { allocated: true }),
+    ]);
 
-  it("rescales the rings to the largest score of the mode", () => {
-    expect([...powerColors(PER_POINT_RESULT, "total")]).toStrictEqual([
+    expect([...heatmapColors(result)]).toStrictEqual([
       [1, powerColor(20, 20)],
-      [2, powerColor(10, 20)],
-      [3, powerColor(-6, 20)],
+      [2, powerColor(-6, 20)],
+      [3, powerColor(10, 20)],
     ]);
-    expect([...powerColors(PER_POINT_RESULT, "per_point")]).toStrictEqual([
-      [1, powerColor(5, 10)],
-      [2, powerColor(10, 10)],
-      [3, powerColor(-6, 10)],
-    ]);
-    expect(powerColors(undefined, "per_point").size).toBe(0);
+    expect(heatmapColors(life([])).size).toBe(0);
   });
 });
 
@@ -186,32 +186,23 @@ describe("dual offence and defence power colors", () => {
     ]);
   });
 
-  it("merges offence and defence results across total and per-point modes", () => {
-    const offence: NodePowerResult = {
-      baseline_value: 1000,
-      entries: [
-        { delta: 200, node_id: 1, points: 2 },
-        { delta: 100, node_id: 2, points: 1 },
-        { delta: -50, node_id: 4, points: 1 },
-      ],
-      max_abs_delta: 200,
-      stat: "combined_dps",
+  it("blends the offence and defence of each node of Offence/Defence", () => {
+    const result: NodePowerResult = {
+      ...life([
+        entry(1, 0.2, { defence: 0 }),
+        entry(2, 0.1, { defence: 0.4 }),
+        entry(3, 0, { defence: 0.4 }),
+        entry(4, -0.05, { defence: 0 }),
+      ]),
+      request: { max_depth: null, metric: { kind: "offence_defence" }, weapon_set: 0 },
     };
-    const defence: NodePowerResult = {
-      baseline_value: 5000,
-      entries: [
-        { delta: 400, node_id: 2, points: 1 },
-        { delta: 400, node_id: 3, points: 4 },
-      ],
-      max_abs_delta: 400,
-      stat: "ehp",
-    };
-    const total = dualPowerColors(offence, defence, "total");
-    const perPoint = dualPowerColors(offence, defence, "per_point");
-    expect(total.get(1)).toBe(DUAL_POWER_COLORS.offence);
-    expect(total.get(3)).toBe(DUAL_POWER_COLORS.defence);
-    expect(total.has(4)).toBe(false);
-    expect(perPoint.get(2)).toBe(DUAL_POWER_COLORS.both);
-    expect(perPoint.get(3)).not.toBe(DUAL_POWER_COLORS.defence);
+
+    const colors = heatmapColors(result);
+
+    expect(colors.get(1)).toBe(DUAL_POWER_COLORS.offence);
+    expect(colors.get(3)).toBe(DUAL_POWER_COLORS.defence);
+    expect(colors.has(4)).toBe(false);
+    expect(colors.get(2)).toBe(dualPowerColor(0.1, 0.4, { defence: 0.4, offence: 0.2 }));
+    expect(dualPowerColors(new Map(), new Map()).size).toBe(0);
   });
 });

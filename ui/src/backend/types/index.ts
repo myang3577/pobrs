@@ -23,14 +23,10 @@ import type {
 import type {
   AllocMode,
   AllocationCounts,
-  AnointRankResult,
   ClusterGraphView,
   NodeOverrideView,
-  NodePowerResult,
   PassiveAttribute,
   PassiveTreeAnnotations,
-  PowerStat,
-  RankAnointsInput,
   TreeGraphView,
 } from "./tree";
 import type {
@@ -306,10 +302,6 @@ interface IpcClient extends TopicCommands {
     nodeIds: readonly number[],
     weaponSet: AllocMode,
   ) => Promise<NodeDiffPreview>;
-  /** The stat change of allocating each reachable notable and keystone with its path. */
-  computeNodePower: (stat: PowerStat, weaponSet: AllocMode) => Promise<NodePowerResult>;
-  /** Ranks eligible direct-notable anoints or instills by stat delta. */
-  rankAnoints: (input: RankAnointsInput) => Promise<AnointRankResult>;
   /** Encodes the active passive tree spec into an official passive skill tree URL. */
   exportActiveTreeUrl: () => Promise<string>;
   /** Adds a tree spec from an official passive skill tree URL and makes it the active one. */
@@ -515,17 +507,20 @@ export type {
 export type { ClassChangeInput, SetBuildHeaderInput, SetCharacterChoicesInput } from "./character";
 export type { ExtraTreeImage, GameAssetManifest, SpriteRect } from "./assets";
 export type {
-  AllocMode,
   AllocationCounts,
+  AllocMode,
   AnointRankEntry,
   AnointRankResult,
   AscendancyView,
   ClusterGraphView,
+  ClusterNotablePower,
   MasteryEffectView,
   NodeOverrideView,
   NodePowerEntry,
+  NodePowerRequest,
   NodePowerResult,
   PassiveAttribute,
+  PowerMetric,
   PowerStat,
   RankAnointsInput,
   TattooView,

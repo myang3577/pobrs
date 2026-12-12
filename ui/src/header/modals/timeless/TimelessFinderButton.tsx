@@ -8,7 +8,7 @@ import { useState } from "react";
 
 interface TimelessFinderActions extends Pick<
   IpcClient,
-  "findTimelessSeeds" | "timelessFinderCatalog"
+  "findTimelessSeeds" | "timelessFallbackWeights" | "timelessFinderCatalog"
 > {
   readonly onApply: (request: ApplyTimelessSeedRequest) => Promise<string | undefined>;
 }

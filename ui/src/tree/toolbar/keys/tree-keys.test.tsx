@@ -278,14 +278,14 @@ describe("tree canvas keyboard navigation", () => {
     await renderLoadedPoe1();
     openTab("Tree");
     const canvas = await screen.findByLabelText("Passive tree");
-    const powerSelect = screen.getByLabelText<HTMLSelectElement>("Power");
+    const shown = screen.getByLabelText<HTMLInputElement>("Show Node Power:");
     const point = await nodePoint("keystone");
 
     canvas.focus();
     fireEvent.keyDown(canvas, { key: "p" });
-    expect(powerSelect.value).toBe("offence_defence");
+    expect(shown.checked).toBe(true);
     fireEvent.keyDown(canvas, { key: "p" });
-    expect(powerSelect.value).toBe("off");
+    expect(shown.checked).toBe(false);
 
     fireEvent.mouseMove(canvas, point);
     await screen.findByRole("tooltip");
