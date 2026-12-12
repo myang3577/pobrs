@@ -5,7 +5,6 @@ pub(super) mod pass_speed;
 mod pass_stats;
 
 use super::super::skill::MainSkill;
-use super::hands::Passes;
 use crate::calc::output::Poe1CalcOutput;
 use pass_stats::HAND_STATS;
 
@@ -131,26 +130,23 @@ pub(in crate::calc::offence) fn record(
     out.stats.extend(recorded);
 }
 
-/// Records the stats of the hit passes of an attack in the tables of its weapons. A single weapon
-/// pass has the stats of the attack. Then removes the stats of the damage, which the other stages
-/// do not read, from the attack.
+/// Moves the stats of the damage of an attack, which the other stages do not read, to the table of
+/// its weapon. The ailment passes record the tables of both weapons of a dual wielded attack.
 pub(in crate::calc::offence) fn record_hits(
     skill: &MainSkill<'_>,
-    passes: &Passes<'_, '_>,
+    both_weapons: bool,
     out: &mut Poe1CalcOutput,
 ) {
     if !skill.is_attack() {
         return;
     }
-    if let Some((main, off)) = &passes.hands {
-        record("MainHand", main, &passes.branch_stats, out);
-        record("OffHand", &off.out, &off.branch_stats, out);
-    } else {
-        let recorded = table(single_weapon(skill), out, &passes.branch_stats);
-        out.stats.extend(recorded);
-    }
+    let name = single_weapon(skill);
     for stat in damage_stats() {
-        out.stats.remove(&stat);
+        if let Some(value) = out.stats.remove(&stat)
+            && !both_weapons
+        {
+            out.stats.insert(format!("{name}.{stat}"), value);
+        }
     }
 }
 

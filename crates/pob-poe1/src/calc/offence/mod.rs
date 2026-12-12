@@ -227,7 +227,7 @@ fn calculate_enabled_skill(
     let primary = (skill, &db, &cfg);
     let total_dps = finish_hits(env, primary, &passes, out);
     hit::pvp::apply(env, primary, &mut passes, out);
-    weapons::record_hits(skill, &passes, out);
+    weapons::record_hits(skill, passes.hands.is_some(), out);
     if let Some(queries) = queries {
         let off_hand = passes.hands.as_ref().map(|(_, off)| off);
         hit::mod_queries::run(queries, env, (&db, &cfg), off_hand);
