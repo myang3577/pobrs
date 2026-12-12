@@ -5,7 +5,9 @@ mod timeless_finder;
 #[cfg(test)]
 mod tests;
 
-use pob_core::build_xml::BuildDocument;
+use pob_core::Game;
+use pob_core::build_xml::{BuildDocument, RawItem};
+use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
 pub use timeless_finder::{
@@ -17,11 +19,14 @@ pub use timeless_finder::{
 
 use super::AppState;
 use super::edit::{active_spec_mut, not_found};
-use crate::AppError;
 use crate::evaluate::{CLUSTER_NODE_ID_MIN, active_spec};
+use crate::{AppError, item_craft_state_with_data};
 
 /// Jewel base types whose name does not end with `Jewel`.
 const PLAIN_JEWEL_BASES: [&str; 4] = ["Ruby", "Emerald", "Sapphire", "Diamond"];
+
+/// `PoE` 1 charm jewel bases, which only charm sockets hold. Their names do not end with `Jewel`.
+const CHARM_JEWEL_BASES: [&str; 3] = ["Ursine Charm", "Lupine Charm", "Corvine Charm"];
 
 /// Item type words that follow a plain jewel base word in a non-jewel base name.
 const NON_JEWEL_TYPE_WORDS: [&str; 6] = ["Ring", "Flask", "Charm", "Amulet", "Belt", "Talisman"];
@@ -34,6 +39,7 @@ const NON_JEWEL_TYPE_WORDS: [&str; 6] = ["Ring", "Flask", "Charm", "Amulet", "Be
 fn is_magic_jewel_name(name: &str) -> bool {
     let words: Vec<&str> = name.split_whitespace().collect();
     name.starts_with("Time-Lost ")
+        || is_charm_jewel_name(name)
         || words.iter().enumerate().any(|(index, word)| {
             let is_jewel_word = index > 0 && matches!(*word, "Jewel" | "Jewels");
             let is_plain_base = PLAIN_JEWEL_BASES.contains(word)
@@ -42,6 +48,10 @@ fn is_magic_jewel_name(name: &str) -> bool {
                     .is_some_and(|next| NON_JEWEL_TYPE_WORDS.contains(next));
             is_jewel_word || is_plain_base
         })
+}
+
+fn is_charm_jewel_name(line: &str) -> bool {
+    CHARM_JEWEL_BASES.iter().any(|base| line.contains(base))
 }
 
 /// Whether the raw item text is a jewel.
@@ -79,6 +89,7 @@ pub fn is_jewel_text(text: &str) -> bool {
                 || line.ends_with(" Jewels")
                 || PLAIN_JEWEL_BASES.contains(line)
                 || line.starts_with("Time-Lost ")
+                || is_charm_jewel_name(line)
         })
 }
 
@@ -110,6 +121,36 @@ pub(super) fn validate_socket_node(
     }
 }
 
+/// Charm sockets hold only charms, and charms fit only charm sockets (upstream
+/// `ItemsTabClass:IsItemValidForSlot`). Without game data the base of the item is unknown.
+fn check_charm_socket(
+    game: Game,
+    tree: Option<&PassiveTreeData>,
+    data: Option<&GameDataBundle>,
+    node_id: u32,
+    item: &RawItem,
+) -> Result<(), AppError> {
+    let Some(data) = data else {
+        return Ok(());
+    };
+    let base_name = item_craft_state_with_data(game, item, Some(data)).base_name;
+    let charm = data
+        .base_by_name(&base_name)
+        .is_some_and(|base| base.sub_type.as_deref() == Some("Charm"));
+    let charm_socket = tree
+        .and_then(|tree| tree.node(node_id))
+        .is_some_and(|node| node.name == "Charm Socket");
+    match (charm_socket, charm) {
+        (true, false) => Err(AppError::InvalidInput(format!(
+            "node {node_id} is a charm socket, which holds only charms"
+        ))),
+        (false, true) => Err(AppError::InvalidInput(format!(
+            "a charm fits only a charm socket, and node {node_id} is not one"
+        ))),
+        _ => Ok(()),
+    }
+}
+
 impl AppState {
     /// Sets or clears the jewel in a passive tree socket of the active spec.
     ///
@@ -138,6 +179,8 @@ impl AppState {
                 if !is_jewel_text(&item.text) {
                     return Err(AppError::InvalidInput(format!("item {id} is not a jewel")));
                 }
+                let data = state.bundle(doc.game).map(|bundle| &bundle.data);
+                check_charm_socket(doc.game, state.active_tree()?, data, node_id, item)?;
             }
             let spec = active_spec_mut(state.active_build_mut()?)
                 .ok_or_else(|| not_found("passive tree spec"))?;
