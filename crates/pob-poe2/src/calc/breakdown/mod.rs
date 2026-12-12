@@ -1,5 +1,6 @@
 //! Opt-in breakdowns for the main skill and player defences.
 
+pub(super) mod calcs;
 pub(super) mod defence;
 pub(super) mod offence;
 pub(super) mod survivability;

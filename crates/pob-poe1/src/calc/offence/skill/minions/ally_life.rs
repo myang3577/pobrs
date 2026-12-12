@@ -7,6 +7,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType};
 
 use super::super::MainSkill;
 use super::Minion;
+use crate::calc::breakdown::calcs::defence::ehp::{self, AllyEntry};
 use crate::calc::buffs::gems;
 use crate::calc::modlib;
 use crate::calc::offence::skill_misc::enabled_skills;
@@ -123,13 +124,16 @@ fn pools_of(env: &Env<'_>, summon: &MainSkill<'_>) -> (Vec<AllyPoolDef>, Option<
 }
 
 /// Adds the life of the minions that take damage before the player.
-pub(in crate::calc) fn add_ally_life(env: &mut Env<'_>, out: &Poe1CalcOutput) {
+pub(in crate::calc) fn add_ally_life(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     let redirects = ALLY_REDIRECTS.iter().any(|name| base_sum(env, name) != 0.0);
     if !redirects {
         return;
     }
-    let mods = AllyLife::collect(env, out);
+    let (mods, entries) = AllyLife::collect(env, out);
     env.db.add_list(&mods);
+    if let Some(b) = out.breakdown() {
+        ehp::ally_life(b, &entries);
+    }
 }
 
 struct AllyLife<'a, 'e> {
@@ -141,10 +145,14 @@ struct AllyLife<'a, 'e> {
     first_spectre: Option<f64>,
     spectres: f64,
     mods: Vec<Mod>,
+    /// The minions and totems of each pool (`allyLifeList`).
+    entries: Vec<AllyEntry>,
+    /// The entry of the first spectre.
+    spectre_entry: Option<usize>,
 }
 
 impl<'a> AllyLife<'a, 'a> {
-    fn collect(env: &'a Env<'a>, out: &'a Poe1CalcOutput) -> Vec<Mod> {
+    fn collect(env: &'a Env<'a>, out: &'a Poe1CalcOutput) -> (Vec<Mod>, Vec<AllyEntry>) {
         let mut pools = Self {
             env,
             out,
@@ -152,6 +160,8 @@ impl<'a> AllyLife<'a, 'a> {
             first_spectre: None,
             spectres: 0.0,
             mods: Vec::new(),
+            entries: Vec::new(),
+            spectre_entry: None,
         };
         // The player gives buffs to minions only when the main skill summons one.
         let main = MainSkill::resolve(env);
@@ -163,7 +173,7 @@ impl<'a> AllyLife<'a, 'a> {
         }
         pools.fill_spectres();
         pools.add_totems();
-        pools.mods
+        (pools.mods, pools.entries)
     }
 
     fn spectre_limit(&self) -> f64 {
@@ -215,7 +225,21 @@ impl<'a> AllyLife<'a, 'a> {
                 .limit
                 .map_or(1.0, |limit| self.limit_count(summon, limit));
             self.add_life(pool, life * count);
+            self.add_entry(pool, &minion.kind.def.name, (life * count, count));
         }
+    }
+
+    /// Adds the minions of `name` to the allies of `pool`: their life and count.
+    fn add_entry(&mut self, pool: AllyPoolDef, name: &str, (life, count): (f64, f64)) {
+        if pool.life == SPECTRE_POOL.life && self.spectre_entry.is_none() {
+            self.spectre_entry = Some(self.entries.len());
+        }
+        self.entries.push(AllyEntry {
+            pool: pool.life,
+            name: name.to_owned(),
+            life,
+            count,
+        });
     }
 
     fn limit_count(&self, summon: &MainSkill<'_>, limit: &str) -> f64 {
@@ -233,7 +257,7 @@ impl<'a> AllyLife<'a, 'a> {
 
     /// Adds the life of the nearest totem, which is the totem with the most life.
     fn add_totems(&mut self) {
-        let (mut normal, mut vaal) = (None::<f64>, None::<f64>);
+        let (mut normal, mut vaal) = (None::<(f64, &str)>, None::<(f64, &str)>);
         for (skill, _) in enabled_skills(self.env) {
             if !skill.has_flag("totem") {
                 continue;
@@ -244,7 +268,9 @@ impl<'a> AllyLife<'a, 'a> {
             } else {
                 &mut normal
             };
-            *nearest = Some(nearest.map_or(life, |other| other.max(life)));
+            if nearest.is_none_or(|(other, _)| life > other) {
+                *nearest = Some((life, &skill.skill.name));
+            }
         }
         let global = EvalConfig::default();
         let is_fixed = |pool: &AllyPoolDef| {
@@ -253,16 +279,21 @@ impl<'a> AllyLife<'a, 'a> {
         };
         let fixed = is_fixed(&TOTEM_POOL);
         let redirects = base_sum(self.env, TOTEM_POOL.redirect) != 0.0;
-        let vaal_is_nearest = vaal.is_some_and(|life| normal.is_none_or(|other| life > other));
+        let vaal_is_nearest =
+            vaal.is_some_and(|(life, _)| normal.is_none_or(|(other, _)| life > other));
         let vaal_redirects = base_sum(self.env, VAAL_TOTEM_POOL.redirect) != 0.0
             || (vaal_is_nearest && redirects && !fixed);
         let vaal = vaal.filter(|_| vaal_redirects && !is_fixed(&VAAL_TOTEM_POOL));
         let normal = normal.filter(|_| redirects && !fixed && !vaal_is_nearest);
-        if let Some(life) = normal {
+        if let Some((life, name)) = normal {
             self.add_life(TOTEM_POOL, life);
+            self.entries
+                .push(AllyEntry::single(TOTEM_POOL.life, name, life));
         }
-        if let Some(life) = vaal {
+        if let Some((life, name)) = vaal {
             self.add_life(VAAL_TOTEM_POOL, life);
+            self.entries
+                .push(AllyEntry::single(VAAL_TOTEM_POOL.life, name, life));
         }
     }
 
@@ -271,6 +302,13 @@ impl<'a> AllyLife<'a, 'a> {
         let free = self.spectre_limit() - self.spectres;
         if let Some(life) = self.first_spectre.filter(|_| free > 0.0) {
             self.add_life(SPECTRE_POOL, life * free);
+            if let Some(entry) = self
+                .spectre_entry
+                .and_then(|index| self.entries.get_mut(index))
+            {
+                entry.count += free;
+                entry.life += life * free;
+            }
         }
     }
 }

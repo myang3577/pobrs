@@ -119,7 +119,7 @@ mod tests {
     }
 
     fn modifiers() -> Value {
-        json!({ "mod_name": ["Life"], "mod_type": "INC", "cfg": "skill" })
+        json!({ "mod_name": ["Life"], "mod_type": "INC", "cfg": "skill", "gear_only": false })
     }
 
     #[test]
@@ -149,7 +149,7 @@ mod tests {
 
     #[test]
     fn a_text_names_modifiers_of_its_cell() {
-        let cell = |format: &str| json!({ "format": format, "entries": [modifiers(), { "breakdown": "Life" }] });
+        let cell = |format: &str| json!({ "format": format, "entries": [modifiers(), { "breakdown": "Life", "gear_only": false }] });
         assert_eq!(error_of(lists(&cell("{0:mod:1}%"))), None);
         // The second entry has no modifiers, and there is no third entry.
         for format in ["{0:mod:2}%", "{0:mod:1,3}%"] {
@@ -168,6 +168,7 @@ mod tests {
             ("cfg", json!("unknown")),
             ("mod_name", json!([])),
             ("mod_name", Value::Null),
+            ("gear_only", Value::Null),
         ] {
             let mut entry = modifiers();
             entry[field] = value;

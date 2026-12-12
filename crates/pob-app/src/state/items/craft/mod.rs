@@ -1,13 +1,11 @@
 //! Structured edits and metadata for the active build's item text.
 
-mod affix_apply;
-mod affix_match;
-mod affix_pool;
-#[cfg(test)]
-mod affix_tests;
+mod affix;
 mod anoint;
 mod catalyst;
 mod cluster;
+mod crucible;
+pub use crucible::{CrucibleNode, CrucibleOption};
 mod foulborn;
 pub(in crate::state) mod identity;
 mod properties;
@@ -16,11 +14,12 @@ mod special;
 #[cfg(test)]
 mod tests;
 mod text;
+mod unique_rules;
 
-pub use affix_apply::ApplyAffixRequest;
-pub use affix_pool::{
+pub use affix::pool::{
     AffixGroupOption, AffixQuery, AffixTierOption, DEFAULT_AFFIX_GROUP_LIMIT, ItemAffixPool,
 };
+pub use affix::{ApplyAffixRequest, ItemAffixPreviews};
 pub(super) use cluster::validate_cluster_destination_socket;
 pub use cluster::{
     ClusterJewelAffixPool, ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption,
@@ -37,6 +36,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use serde::{Deserialize, Deserializer, Serialize};
 
+use self::affix::identity::with_affix_identity;
 use self::catalyst::takes_poe2_catalyst;
 use self::identity::{item_class_from_text, resolve_base, resolve_item_type};
 use self::text::CraftText;
@@ -78,6 +78,8 @@ pub struct ItemCraftPatch {
     pub foulborn: Option<FoulbornPatch>,
     /// Enchantments of a cluster jewel.
     pub cluster: Option<ClusterPatch>,
+    /// Modifier IDs at the five Crucible nodes. An empty ID clears a node.
+    pub crucible: Option<crucible::Selections>,
     /// Catalyst for a jewellery item or a `PoE` 2 jewel. An explicit null clears the catalyst and
     /// its quality.
     #[serde(
@@ -292,6 +294,41 @@ fn apply_patch(
     editor.edit_mods(game, patch, notable)
 }
 
+/// Applies `patches` in order to a copy of `raw`, an item that is not in the build.
+pub(in crate::state::items) fn crafted_item(
+    game: Game,
+    raw: &RawItem,
+    patches: &[ItemCraftPatch],
+    data: &GameDataBundle,
+) -> Result<RawItem, AppError> {
+    let mut item = raw.clone();
+    for patch in patches {
+        let mut editor = CraftText::new(game, &item, Some(data));
+        apply_patch(game, &mut editor, patch, Some(data), None)?;
+        item = editor.finish(game, &item, Some(data));
+    }
+    Ok(item)
+}
+
+/// `raw` with `lines` added to its implicit block. Each line keeps its own tags, such as
+/// `{crafted}`.
+pub(in crate::state::items) fn with_implicit_lines(
+    game: Game,
+    raw: &RawItem,
+    lines: &[String],
+    data: &GameDataBundle,
+) -> RawItem {
+    if lines.is_empty() {
+        return raw.clone();
+    }
+    let mut editor = CraftText::new(game, raw, Some(data));
+    for line in lines {
+        editor.insert_mod(line.clone(), true);
+    }
+    editor.refresh_implicit_header();
+    editor.finish(game, raw, Some(data))
+}
+
 impl AppState {
     /// Applies a crafting patch to an equipped or unequipped item and records it for undo.
     ///
@@ -315,7 +352,13 @@ impl AppState {
             let data = state.bundle(game).map(|bundle| &bundle.data);
             let mut editor = CraftText::new(game, raw, data);
             apply_patch(game, &mut editor, &patch, data, state.active_tree()?)?;
-            let updated = editor.finish(game, raw, data);
+            if let Some(nodes) = &patch.crucible {
+                crucible::set_nodes(game, &mut editor, raw, data, state.active_tree()?, nodes)?;
+            }
+            let mut updated = editor.finish(game, raw, data);
+            if let (Some(_), Some(data)) = (patch.remove_mod_index, data) {
+                updated = with_affix_identity(game, updated, data);
+            }
             let changed_base = patch.base_name.is_some();
             let unsocket = changed_base && !is_jewel_text(&updated.text);
             *find_item_mut(state, item_id)? = updated;

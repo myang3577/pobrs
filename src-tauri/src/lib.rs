@@ -191,7 +191,7 @@ fn desktop_builder() -> tauri::Builder<tauri::Wry> {
 
 /// The handler of every desktop command.
 fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    edit::tree_specs::with_tree_spec_commands![
+    edit::items::affixes::with_affix_commands![
         get_app_status,
         switch_game,
         import::build_import::import_build,
@@ -245,6 +245,8 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::unequip_slot,
         edit::toggle_flask,
         edit::items::item_card,
+        edit::items::migrated_item_text,
+        edit::items::toggle_item_mod_line,
         edit::items::compare_item,
         edit::items::preview_equip_item,
         edit::items::preview_update_item_text,
@@ -258,13 +260,9 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::items::set_item_variant_slot,
         edit::items::set_item_mod_range,
         edit::items::update_item_craft,
-        edit::items::affixes::available_item_affixes,
-        edit::items::affixes::apply_item_affix,
-        edit::items::affixes::cluster_jewel_catalog,
-        edit::items::affixes::cluster_jewel_affixes,
-        edit::items::affixes::craft_cluster_jewel,
         edit::items::equip_pool_item,
         edit::items::duplicate_pool_item,
+        edit::items::move_item,
         edit::add_skill_group,
         edit::remove_skill_group,
         edit::add_gem,

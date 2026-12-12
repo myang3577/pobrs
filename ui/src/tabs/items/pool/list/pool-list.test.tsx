@@ -1,14 +1,22 @@
 // Item IDs are small literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
-import { ANDVARIUS, AXE, DOOM_LOOP, PLAIN_SASH, renderPool, rowInfo } from "./pool-list-fixture";
+import {
+  AMULET,
+  ANDVARIUS,
+  AXE,
+  DOOM_LOOP,
+  PLAIN_SASH,
+  renderPool,
+  rowInfo,
+} from "./pool-list-fixture";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 
 function rowTitles(): readonly string[] {
   const list = screen.getByRole("list", { name: "Pool items" });
   return within(list)
-    .getAllByRole("listitem")
+    .queryAllByRole("listitem")
     .map((row) => row.querySelector(".item-pool-info button")?.textContent ?? "");
 }
 
@@ -50,6 +58,23 @@ describe("item pool sort", () => {
       AXE.title,
       PLAIN_SASH.title,
     ]);
+  });
+});
+
+/** The rows that the pool shows for the loadout `value`. */
+function rowsOfLoadout(value: string): readonly string[] {
+  fireEvent.change(screen.getByLabelText("Filter item pool by loadout"), { target: { value } });
+  return rowTitles();
+}
+
+describe("item pool loadout filter", () => {
+  it("shows the items of the current loadout or of a set by its name", () => {
+    renderPool();
+    fireEvent.click(screen.getByRole("button", { name: "All Items" }));
+    expect(rowsOfLoadout("Current Loadout")).toStrictEqual([AMULET.title]);
+    expect(rowsOfLoadout("Mapping")).toStrictEqual([]);
+    expect(rowsOfLoadout("Default")).toStrictEqual([AMULET.title]);
+    expect(rowsOfLoadout("Any Loadout")).toHaveLength(6);
   });
 });
 

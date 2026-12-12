@@ -53,6 +53,10 @@ interface ItemEdits {
   readonly handleDuplicatePoolItem: (itemId: number) => Promise<boolean>;
   readonly handleEquipCustomItem: (slot: string, rawText: string) => Promise<boolean>;
   readonly handleEquipPoolItem: (itemId: number, slot: string) => Promise<boolean>;
+  /** Item text with what it takes from the equipped item of its slot. */
+  readonly handleMigrateItemText: (rawText: string) => Promise<string>;
+  /** Moves an item before item `beforeId` in the item list. */
+  readonly handleMoveItem: (itemId: number, beforeId: number) => Promise<boolean>;
   readonly handlePreviewEquipItem: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
   readonly handlePreviewUpdateItemText: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
   readonly handleSetCharacterRune: (slot: string, runeName: string | null) => Promise<boolean>;
@@ -73,6 +77,7 @@ interface ItemEdits {
     variantId: number,
   ) => Promise<boolean>;
   readonly handleToggleFlask: (slot: string) => Promise<boolean>;
+  readonly handleToggleItemModLine: (itemId: number, line: number) => Promise<boolean>;
   readonly handleUnequipSlot: (slot: string) => Promise<boolean>;
   readonly handleUpdateItemById: (itemId: number, rawText: string) => Promise<boolean>;
   readonly handleUpdateItemCraft: (itemId: number, patch: ItemCraftPatch) => Promise<boolean>;
@@ -101,6 +106,8 @@ function createItemEdits(client: IpcClient, runners: ItemEditRunners): ItemEdits
       edit(async () => client.equipCustomItem(slot, rawText)),
     handleEquipPoolItem: async (itemId, slot) =>
       edit(async () => client.equipPoolItem(itemId, slot)),
+    handleMigrateItemText: async (rawText) => client.migratedItemText(rawText),
+    handleMoveItem: async (itemId, beforeId) => edit(async () => client.moveItem(itemId, beforeId)),
     handlePreviewEquipItem: async (slot, rawText) => client.previewEquipItem(slot, rawText),
     handlePreviewUpdateItemText: async (slot, rawText) =>
       client.previewUpdateItemText(slot, rawText),
@@ -115,6 +122,8 @@ function createItemEdits(client: IpcClient, runners: ItemEditRunners): ItemEdits
     handleSetItemVariantSlot: async (itemId, slot, variantId) =>
       edit(async () => client.setItemVariantSlot(itemId, slot, variantId)),
     handleToggleFlask: async (slot) => edit(async () => client.toggleFlask(slot)),
+    handleToggleItemModLine: async (itemId, line) =>
+      edit(async () => client.toggleItemModLine(itemId, line)),
     handleUnequipSlot: async (slot) => edit(async () => client.unequipSlot(slot)),
     handleUpdateItemById: async (itemId, rawText) =>
       edit(async () => client.updateItemById(itemId, rawText)),

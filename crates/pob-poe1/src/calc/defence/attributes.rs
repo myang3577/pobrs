@@ -1,5 +1,6 @@
 //! Attributes and their inherent bonuses (`doActorAttribsConditions` in `CalcPerform.lua`).
 
+use pob_core::breakdown::simple;
 use pob_core::mod_db::{Mod, ModFlags, ModStore, ModType};
 
 use super::super::breakdown::DefenceStage;
@@ -19,6 +20,16 @@ fn add_bonus(env: &mut Env<'_>, m: Mod, source: &str) {
 fn set(env: &mut Env<'_>, out: &mut Poe1CalcOutput, name: &str, value: f64) {
     out.set(name, value);
     env.db.state.set_stat(name, value);
+}
+
+/// `breakdown[stat] = breakdown.simple(nil, nil, output[stat], stat)` (`CalcPerform.lua:430`).
+fn record_breakdown(env: &Env<'_>, out: &mut Poe1CalcOutput, name: &str, value: f64) {
+    if let Some(b) = out.breakdown() {
+        match simple(&env.db, 0.0, &cfg(), value, &[name]) {
+            Some(lines) => b.set(name, lines),
+            None => b.remove(name),
+        }
+    }
 }
 
 /// Sets the conditions that compare attributes (`CalcPerform.lua:439-448`).
@@ -65,6 +76,10 @@ fn omniscience(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
         add_bonus(env, Mod::number("Omni", mod_type, -duplicate), source);
     }
     for (name, base) in ATTRIBUTES.into_iter().zip(env.class_attributes) {
+        if out.breakdowns.is_some() {
+            let value = round(modlib::value(&env.db, &cfg(), name)).min(base);
+            record_breakdown(env, out, name, value);
+        }
         let own = sum(env, ModType::Base, name) - base;
         let inc = sum(env, ModType::Inc, name);
         let more = sum(env, ModType::More, name);
@@ -75,6 +90,7 @@ fn omniscience(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     }
     let value = round(modlib::value(&env.db, &cfg(), "Omni")).max(0.0);
     set(env, out, "Omni", value);
+    record_breakdown(env, out, "Omni", value);
     set_conditions(env, out);
 }
 
@@ -95,6 +111,7 @@ pub(super) fn calculate(
             for name in ATTRIBUTES {
                 let value = round(modlib::value(&env.db, &cfg(), name)).max(0.0);
                 set(env, out, name, value);
+                record_breakdown(env, out, name, value);
             }
             set_conditions(env, out);
         }

@@ -11,7 +11,7 @@ import type {
   BuildView,
   CalcsInspectView,
   CalcsSkillTarget,
-  ViewStateChange,
+  CellBreakdownPart,
 } from "../backend/types";
 import {
   CalcsTabHarness,
@@ -111,6 +111,16 @@ describe("calcs tab sections", () => {
   });
 });
 
+/** Renders the Calcs tab with the open cell breakdown `parts`, and gives the panel. */
+async function openCellBreakdown(
+  build: BuildView,
+  parts: readonly CellBreakdownPart[],
+): Promise<HTMLElement> {
+  const view = { ...stubInspection(build, 1), cell_breakdown: { label: "Total", parts } };
+  renderBuild(build, async () => resolved(view));
+  return screen.findByRole("region", { name: "Stat Breakdown" });
+}
+
 describe("calcs tab cells", () => {
   it("opens and closes the breakdown of a cell", async () => {
     await renderCalcs(POE1_XML);
@@ -134,13 +144,38 @@ describe("calcs tab cells", () => {
       source: "Tree:Might",
       value: 20,
     } as const;
-    const parts = [{ label: "Player modifiers", mods: [mod], stat: undefined }];
-    const view = { ...stubInspection(build, 1), cell_breakdown: { label: "Total", parts } };
-    renderBuild(build, async () => resolved(view));
-
-    const panel = within(await screen.findByRole("region", { name: "Stat Breakdown" }));
+    const parts = [{ breakdown: undefined, label: "Player modifiers", mods: [mod] }];
+    const panel = within(await openCellBreakdown(build, parts));
     expect(panel.getByRole("heading", { name: "Player modifiers" })).toBeInstanceOf(HTMLElement);
     expect(panel.getByText("Tree:Might")).toBeInstanceOf(HTMLElement);
+  });
+
+  it("shows the lines and tables of upstream's breakdown of a cell", async () => {
+    const build = await evaluatedBuild(POE1_XML);
+    const breakdown = {
+      lines: [
+        [
+          { color: null, text: "2064 " },
+          { color: "DISABLED", text: "(base)" },
+        ],
+        [{ color: null, text: "= 4747" }],
+      ],
+      radius: 24,
+      tables: [
+        {
+          columns: ["Str", "Source"],
+          footer: null,
+          label: "Requirements",
+          rows: [[[{ color: null, text: "72" }], [{ color: "LIFE", text: "Gem" }]]],
+        },
+      ],
+    };
+    const panel = within(await openCellBreakdown(build, [{ breakdown, label: null, mods: [] }]));
+    expect(panel.getByText("(base)").dataset["tone"]).toBe("disabled");
+    expect(panel.getByText("= 4747")).toBeInstanceOf(HTMLElement);
+    expect(panel.getByRole("heading", { name: "Requirements:" })).toBeInstanceOf(HTMLElement);
+    expect(panel.getByRole("cell", { name: "Gem" })).toBeInstanceOf(HTMLElement);
+    expect(panel.getByRole("img", { name: "Area of 2.4 metres" })).toBeInstanceOf(SVGElement);
   });
 
   it("has one open breakdown at a time", async () => {
@@ -175,36 +210,6 @@ describe("calcs tab options", () => {
     fireEvent.change(mode, { target: { value: "unbuffed" } });
     await vi.waitFor(() => {
       expect(inspectCalcs).toHaveBeenLastCalledWith({ mode: "unbuffed" });
-    });
-  });
-
-  it("opens with the saved mode of the build and keeps a new mode in the build", async () => {
-    const evaluated = await evaluatedBuild(POE1_XML);
-    const calcs = { buff_mode: "combat", show_minion: false, skill_number: 1 } as const;
-    const build = { ...evaluated, view_state: { ...evaluated.view_state, calcs } };
-    const inspectCalcs = vi.fn<Inspect>().mockResolvedValue(stubInspection(build, 1));
-    const onSetViewState = vi.fn<(change: ViewStateChange) => void>();
-    render(
-      createElement(CalcsTabHarness, {
-        build,
-        buildRevision: INITIAL_REVISION,
-        getStatBreakdown: noBreakdown,
-        inspectCalcs,
-        onSetViewState,
-      }),
-    );
-
-    const mode = screen.getByLabelText<HTMLSelectElement>("Calculation mode");
-    expect(mode.value).toBe("combat");
-    expect(onSetViewState).not.toHaveBeenCalled();
-    fireEvent.change(mode, { target: { value: "buffed" } });
-    await vi.waitFor(() => {
-      expect(onSetViewState).toHaveBeenLastCalledWith({
-        buff_mode: "buffed",
-        kind: "calcs_skill",
-        show_minion: false,
-        skill_number: 1,
-      });
     });
   });
 

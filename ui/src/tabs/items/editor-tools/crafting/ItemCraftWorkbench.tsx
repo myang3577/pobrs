@@ -131,12 +131,15 @@ function ItemCraftWorkbench({
           )}
           <ItemSections
             game={game}
+            loaded={loaded}
+            itemId={itemId}
             craftState={craftState}
             disabled={disabled}
             onPatch={applyPatch}
           />
           {availableItemAffixes !== undefined && onApplyAffix !== undefined && (
             <AffixPicker
+              game={game}
               loaded={loaded}
               buildRevision={buildRevision ?? INITIAL_REVISION}
               itemId={itemId}

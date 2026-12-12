@@ -95,7 +95,6 @@ local UNUSED = {
 	bgCol = true,
 	colWidth = true,
 	compactValue = true,
-	gearOnly = true,
 	ignoredSections = true,
 	modNames = true,
 	pool = true,
@@ -148,6 +147,7 @@ end
 
 local function encode_entry(entry)
 	local copy = copyTable(entry)
+	copy.gearOnly = entry.gearOnly == true
 	if type(copy.modName) == "string" then
 		copy.modName = { copy.modName }
 	end

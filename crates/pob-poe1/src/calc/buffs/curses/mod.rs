@@ -361,7 +361,10 @@ pub(super) fn apply(env: &mut Env<'_>, pass: CursePass, out: &Poe1CalcOutput) {
         "CurseOnEnemy",
         f64::from(u32::try_from(slots.len()).unwrap_or(u32::MAX)),
     );
-    env.effect_names.curses = slots.iter().map(|curse| curse.name.clone()).collect();
+    env.effects.curses = slots
+        .iter()
+        .map(|curse| (curse.name.clone(), curse.mods.clone()))
+        .collect();
     for curse in slots {
         set_enemy_condition((&mut env.db, &mut env.enemy_db), "Cursed");
         if curse.is_mark {

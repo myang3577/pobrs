@@ -1,4 +1,5 @@
--- Encodes item affix pools (`ModExplicit`, `ModMaster`, `ModJewel*`, `ModFlask`, `ModCharm`)
+-- Encodes item affix pools (`ModExplicit`, `ModMaster`, `ModJewel*`, `ModFlask`, `ModTincture`,
+-- `ModGraft`, `ModCharm`)
 -- and PoE 1 cluster jewel definitions (`ClusterJewels.lua`) as JSON fragments for the game data
 -- bundle, and the value rules of modifier lines (`ModScalability.lua`). Returns a function
 -- `(game, src, codec, array, craft_sources) -> affixes_json, clusters_json, counts, scalability_json`.
@@ -29,6 +30,9 @@ local POE1_MOD_SOURCES = {
 	{ source = "abyss_jewel", file = "ModJewelAbyss.lua", keyed = true },
 	{ source = "cluster_jewel", file = "ModJewelCluster.lua", keyed = true },
 	{ source = "flask", file = "ModFlask.lua", keyed = true },
+	{ source = "tincture", file = "ModTincture.lua", keyed = true },
+	{ source = "graft", file = "ModGraft.lua", keyed = true },
+	{ source = "charm", file = "ModJewelCharm.lua", keyed = true },
 }
 
 local POE2_MOD_SOURCES = {
@@ -134,7 +138,8 @@ local function encode_affix(game, source, key, id, mod, codec, array)
 		return nil
 	end
 	if game == "poe1" and (source == "jewel" or source == "abyss_jewel") and is_delve_affix(mod) then
-		return nil
+		-- Only a fossil gives the Delve modifiers of jewels (`ItemClass:CheckIfModIsDelve`).
+		source = "fossil"
 	end
 	local lines = extract_lines(game, source, key, mod)
 	if #lines == 0 then

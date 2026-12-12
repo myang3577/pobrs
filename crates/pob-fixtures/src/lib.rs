@@ -230,6 +230,8 @@ pub fn complete_game_data(tables: Value) -> Value {
         },
     });
     if tables["game"] == "poe1" {
+        data["crucible"] = json!({"mods": [], "caster_uniques": [], "minion_uniques": []});
+        data["unique_valid_bases"] = json!({});
         data["tattoos"] = json!([{"name": "Acrobatics", "icon": "icon.png",
             "active_effect_image": "effect.png", "stats": ["Acrobatics"],
             "target_type": "Keystone", "target_value": "", "min_connected": 0, "legacy": false,

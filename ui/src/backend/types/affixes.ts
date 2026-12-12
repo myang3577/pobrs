@@ -1,5 +1,7 @@
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
 
+import type { BuildView } from "./index";
+
 /** Slot kind of an item affix. */
 type AffixType =
   | "corrupted"
@@ -28,7 +30,9 @@ type AffixSource =
   | "essence"
   | "explicit"
   | "flask"
+  | "fossil"
   | "glimpse_of_chaos"
+  | "graft"
   | "incursion"
   | "jewel"
   | "master"
@@ -36,6 +40,7 @@ type AffixSource =
   | "rune_influenced"
   | "scourge"
   | "synthesis"
+  | "tincture"
   | "veiled";
 
 /** Filter parameters for `available_item_affixes`. */
@@ -79,6 +84,14 @@ interface ItemAffixPool {
   readonly total_groups: number;
   readonly truncated: boolean;
   readonly groups: readonly AffixGroupOption[];
+}
+
+/** Item texts with one more affix, and the slot that compares them. */
+interface ItemAffixPreviews {
+  /** The slot of the item, or else the first slot that it fits. `null`: each place compares it. */
+  readonly slot: string | null;
+  /** The item text after each affix. `null` when the affix cannot be added. */
+  readonly texts: readonly (string | null)[];
 }
 
 /** Request to add a structured affix on an item. */
@@ -145,7 +158,27 @@ interface ClusterJewelCraftSpec {
   readonly equip_socket_node_id?: number | null | undefined;
 }
 
+interface CrucibleNode {
+  readonly options: readonly { readonly id: string; readonly label: string }[];
+  readonly selected: string;
+}
+
+/** The IPC commands of affix crafts. */
+interface AffixCommands {
+  crucibleNodes: (itemId: number) => Promise<readonly CrucibleNode[]>;
+  cruciblePreview: (itemId: number, selections: readonly string[]) => Promise<string>;
+  /** Texts of item `itemId` with each Crucible modifier of `modIds` added, for hover compares. */
+  crucibleModPreviews: (itemId: number, modIds: readonly string[]) => Promise<ItemAffixPreviews>;
+  /** Lists rollable and bench-craftable affix groups and occupancy counts for an item. */
+  availableItemAffixes: (itemId: number, query?: AffixQuery) => Promise<ItemAffixPool>;
+  /** Applies a structured affix tier from the game data pool to an item in one undo step. */
+  applyItemAffix: (itemId: number, request: ApplyAffixRequest) => Promise<BuildView>;
+  /** Texts of item `itemId` with each affix of `affixIds`, without a change to the build. */
+  itemAffixPreviews: (itemId: number, affixIds: readonly string[]) => Promise<ItemAffixPreviews>;
+}
+
 export type {
+  AffixCommands,
   AffixGroupOption,
   AffixQuery,
   AffixSource,
@@ -158,5 +191,7 @@ export type {
   ClusterJewelDef,
   ClusterJewelNotableOption,
   ClusterJewelSkillDef,
+  CrucibleNode,
   ItemAffixPool,
+  ItemAffixPreviews,
 };

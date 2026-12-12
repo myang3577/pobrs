@@ -1,7 +1,10 @@
 //! Damage reduction, avoidance, and threshold outputs (`CalcDefence.lua:1908-2100`, `2740-2775`).
 
+use pob_core::breakdown::lua_format::{ne, num};
+use pob_core::breakdown::offence;
 use pob_core::mod_db::{ModStore, ModType};
 
+use super::super::breakdown::calcs::defence as calcs;
 use super::super::output::CalcOutput;
 use super::super::setup::Env;
 use super::{TYPE_NAMES, cfg, is_ele, number};
@@ -132,24 +135,39 @@ fn status_immunities(env: &Env, out: &mut CalcOutput) {
 fn stun_threshold(env: &Env, out: &mut CalcOutput) {
     let life = number(out, "Life");
     let es = number(out, "EnergyShield");
-    let mut base = if flag(env, "StunThresholdBasedOnEnergyShieldInsteadOfLife") {
-        es * sum(env, &["StunThresholdEnergyShieldPercent"]) / 100.0
+    let percent = |name: &str| sum(env, &[name]);
+    let (mut base, mut source) = if flag(env, "StunThresholdBasedOnEnergyShieldInsteadOfLife") {
+        let mult = percent("StunThresholdEnergyShieldPercent");
+        (
+            es * mult / 100.0,
+            format!("{}% of Energy Shield", num(mult)),
+        )
     } else if flag(env, "StunThresholdBasedOnManaInsteadOfLife") {
-        number(out, "Mana") * sum(env, &["StunThresholdManaPercent"]) / 100.0
+        let mult = percent("StunThresholdManaPercent");
+        let base = number(out, "Mana") * mult / 100.0;
+        (base, format!("{}% of Mana", num(mult)))
     } else if flag(env, "ChaosInoculation") {
-        sum(env, &["Life"])
+        let source = "Life before Chaos Inoculation";
+        (sum(env, &["Life"]), source.to_owned())
     } else {
-        life
+        (life, "Life".to_owned())
     };
     if flag(env, "AddESToStunThreshold") {
-        base += es * sum(env, &["ESToStunThresholdPercent"]) / 100.0;
+        let mult = percent("ESToStunThresholdPercent");
+        base += es * mult / 100.0;
+        source = format!("{source} and {}% of Energy Shield", num(mult));
     }
     let inc = 1.0 + env.db.sum(ModType::Inc, &["StunThreshold"], &cfg()) / 100.0;
     let more = env.db.more(&["StunThreshold"], &cfg());
-    out.set(
-        "StunThreshold",
-        (base + sum(env, &["StunThreshold"])) * inc * more,
-    );
+    let total = (base + sum(env, &["StunThreshold"])) * inc * more;
+    out.set("StunThreshold", total);
+    if let Some(b) = out.breakdown() {
+        let base = calcs::stun::ThresholdBase {
+            value: base,
+            source,
+        };
+        calcs::stun::threshold(b, &env.db, &base, (inc, more, total));
+    }
 }
 
 /// Effect of Blind on the enemy (`CalcDefence.lua:1940`).
@@ -228,9 +246,24 @@ fn effect_percent(env: &Env, name: &str) -> f64 {
     env.db.more(&[name], &cfg()) * (100.0 + env.db.sum(ModType::Inc, &[name], &cfg()))
 }
 
+/// `breakdown.LightRadiusMod = breakdown.mod(modDB, nil, "LightRadius")`: only when both the
+/// increased and the more modifiers change it.
+fn light_radius_breakdown(env: &Env, out: &mut CalcOutput) {
+    if let Some(b) = out.breakdown() {
+        let inc = env.db.sum(ModType::Inc, &["LightRadius"], &cfg());
+        let more = env.db.more(&["LightRadius"], &cfg());
+        if inc != 0.0 && ne(more, 1.0) {
+            b.set("LightRadiusMod", offence::mod_lines(inc, more));
+        } else {
+            b.remove("LightRadiusMod");
+        }
+    }
+}
+
 /// Ailment duration on self and ailment effect on self (`CalcDefence.lua:2011-2049`).
 fn effects_on_self(env: &Env, out: &mut CalcOutput) {
     out.set("LightRadiusMod", calc_mod(env, &["LightRadius"]));
+    light_radius_breakdown(env, out);
     out.set(
         "CurseEffectOnSelf",
         effect_percent(env, "CurseEffectOnSelf").max(0.0),
@@ -352,6 +385,17 @@ fn calc_buff_radius(env: &Env, out: &mut CalcOutput, key: &str) {
     if radius.base != 0.0 && (radius.scaled / radius.base - 1.0).abs() > f64::EPSILON {
         out.set(&mod_key, radius.scaled / radius.base);
     }
+    if let Some(b) = out.breakdown() {
+        let parts = calcs::attributes::BuffRadius {
+            base: radius.base,
+            inc: env.db.sum(ModType::Inc, &[&radius_key], &cfg()),
+            more: env.db.more(&[&radius_key], &cfg()),
+            scaled: radius.scaled,
+            area_mod: calc_mod(env, &[&format!("{key}Area")]),
+            total: radius.finalized,
+        };
+        calcs::attributes::buff_radius(b, key, &parts);
+    }
 }
 
 /// Curse and mark limits, presence and surrounded radii (`CalcPerform.lua`).
@@ -408,13 +452,23 @@ fn self_stun_chance(env: &Env, out: &mut CalcOutput, not_avoided: f64) {
         0.0
     };
     out.set("SelfStunChance", self_stun);
+    if let Some(b) = out.breakdown() {
+        let stun = pob_core::breakdown::defence::SelfStun {
+            base_mult,
+            damage: eff_dmg,
+            threshold: thresh,
+            base_chance,
+            min_chance: min_needed,
+            not_avoid: not_avoided,
+            chance: self_stun,
+        };
+        pob_core::breakdown::defence::self_stun(b, &stun);
+    }
 }
 
 /// `StunDuration` and `BlockDuration` (`CalcDefence.lua:2800-2815`).
 fn stun_durations(env: &Env, out: &mut CalcOutput, immune: bool) {
-    let (stun, block) = if immune {
-        (0.0, 0.0)
-    } else {
+    let durations = (!immune).then(|| {
         let tick = env.misc.server_tick_rate;
         let base = if env.is_minion {
             let own = env.db.override_val(&["StunDuration"], &cfg());
@@ -432,11 +486,20 @@ fn stun_durations(env: &Env, out: &mut CalcOutput, immune: bool) {
                 f64::INFINITY
             }
         };
-        (
-            ticks(inc(&["StunRecovery"])),
-            ticks(inc(&["StunRecovery", "BlockRecovery"])),
-        )
-    };
-    out.set("StunDuration", stun);
-    out.set("BlockDuration", block);
+        let stun_recovery = inc(&["StunRecovery"]);
+        let block_recovery = inc(&["StunRecovery", "BlockRecovery"]);
+        calcs::stun::Durations {
+            base,
+            duration,
+            stun_recovery,
+            block_recovery,
+            stun: ticks(stun_recovery),
+            block: ticks(block_recovery),
+        }
+    });
+    out.set("StunDuration", durations.as_ref().map_or(0.0, |d| d.stun));
+    out.set("BlockDuration", durations.as_ref().map_or(0.0, |d| d.block));
+    if let Some(b) = out.breakdown() {
+        calcs::stun::durations(b, durations.as_ref());
+    }
 }

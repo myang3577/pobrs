@@ -12,16 +12,18 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { looksLikeItemText, writeItemText } from "./item-clipboard";
+import type { IpcClient } from "../../../../backend/types";
 import type { Mock } from "vitest";
 
 const RING_RAW = "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength";
 const JEWEL_RAW = "Rarity: RARE\nBrood Eye\nCobalt Jewel\n+25 to Strength";
 
-async function openItemsTab(): Promise<void> {
-  await renderApp();
+async function openItemsTab(): Promise<IpcClient> {
+  const client = await renderApp();
   await loadData("PoE 1");
   await importBuild(POE1_XML);
   openTab("Items");
+  return client;
 }
 
 function stubClipboard(): Mock<(text: string) => Promise<void>> {
@@ -78,9 +80,24 @@ describe("items tab clipboard copy and paste", () => {
     await openItemsTab();
     pasteText(document.body, "Rarity: RARE\r\nTitan Cord\r\nLeather Belt\r\n+60 to maximum Life");
 
-    expect(customItemText()).toBe("Rarity: RARE\nTitan Cord\nLeather Belt\n+60 to maximum Life");
+    await vi.waitFor(() => {
+      expect(customItemText()).toBe("Rarity: RARE\nTitan Cord\nLeather Belt\n+60 to maximum Life");
+    });
     expect(screen.getByLabelText<HTMLSelectElement>("Item slot").value).toBe("Belt");
     expect(clipboardStatus()).toBe("Pasted item: Titan Cord");
+  });
+
+  it("gives a pasted item what it takes from the equipped item of its slot", async () => {
+    const client = await openItemsTab();
+    const anointed =
+      "Rarity: RARE\nNew Charm\nAmber Amulet\nImplicits: 1\n{enchant}Allocates Heavy Buffer";
+    const migrate = vi.spyOn(client, "migratedItemText").mockResolvedValue(anointed);
+    pasteText(document.body, "Rarity: RARE\nNew Charm\nAmber Amulet\nImplicits: 0");
+
+    await vi.waitFor(() => {
+      expect(customItemText()).toBe(anointed);
+    });
+    expect(migrate).toHaveBeenCalledWith("Rarity: RARE\nNew Charm\nAmber Amulet\nImplicits: 0");
   });
 
   it("rejects pasted text that is not an item and keeps native paste in text fields", async () => {

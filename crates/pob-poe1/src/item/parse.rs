@@ -13,7 +13,7 @@ use super::modline::{
 };
 use super::scan::has_range_pair;
 use super::store::ModSource;
-use super::text::{non_blank_lines, sanitise_text, spec_to_u32};
+use super::text::{line_numbers, non_blank_lines, sanitise_text, spec_to_u32};
 use super::tools::DEFAULT_ITEM_AFFIX_QUALITY;
 use super::types::{ItemInfluence, ItemModTags, ItemRarity, ParsedItem};
 
@@ -36,6 +36,8 @@ pub(super) struct Parser<'a> {
     pub(super) options: &'a ItemBases,
     pub(super) item: ParsedItem,
     pub(super) lines: Vec<String>,
+    /// Index in the item text of each entry of `lines`.
+    pub(super) line_numbers: Vec<usize>,
     pub(super) pos: usize,
     pub(super) game_mode: bool,
     pub(super) stage: Stage,
@@ -116,6 +118,7 @@ impl<'a> Parser<'a> {
             options,
             item,
             lines,
+            line_numbers: line_numbers(raw),
             pos: 0,
             game_mode: false,
             stage: Stage::FindImplicit,

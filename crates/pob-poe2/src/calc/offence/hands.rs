@@ -1,24 +1,25 @@
 //! Per-hand and offhand shield pass evaluation and dual-wield combination.
 
-use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 use pob_data_gen::game_data::SkillLevelDef;
 
-use super::accuracy::{
-    AttackAccuracy, HitChanceResult, accuracy_rating, attack_hit_chance, enemy_block_chance,
-};
+use super::accuracy::{AttackAccuracy, accuracy_rating};
 use super::burst::{dps_multiplier, repeats};
 use super::extra::has_no_use_time;
 use super::extra::{
     ExertedAttacks, HitTiming, HitTimingInput, exerted_attacks, hit_rate, hit_timing,
     shield_weapon, warcry_cast_time,
 };
-use super::hit::crit::{crit_store, eval_crit};
+use super::hit::chance::{explosion_hit_chance, hit_chance_result};
+use super::hit::crit::{CritChanceParts, crit_store, eval_crit, pass_base_crit};
 use super::hit::hit_damage::evaluate_hit_damage;
 use super::mechanics::{
-    ReloadStats, SpeedInput, crossbow_reload, is_self_cast, skill_cooldown, speed,
+    ReloadStats, SpeedInput, base_time, crossbow_reload, is_self_cast, skill_cooldown, speed,
 };
 use super::skill_cfg::{is_fake_hit, is_weapon_attack, skill_cfg};
 use super::triggers::trigger_rate;
+use crate::calc::breakdown::calcs;
+use crate::calc::breakdown::calcs::offence::PassBreakdowns;
 use crate::calc::damage::{Damage, Enemy, HitPass, TYPES};
 use crate::calc::items::Weapon;
 use crate::calc::setup::Env;
@@ -26,7 +27,7 @@ use crate::calc::skill::{self, MainSkill, SkillSetup};
 
 /// Evaluated offence stats for one weapon/spell hand pass.
 #[derive(Debug, Clone)]
-pub(super) struct HandResult {
+pub(in crate::calc) struct HandResult {
     pub cfg: EvalConfig,
     pub hits: HitPass,
     pub acc_hit_chance: f64,
@@ -60,9 +61,15 @@ pub(super) struct HandResult {
     pub base_dmg: Damage,
     pub summed_dmg: Damage,
     pub exerted: ExertedAttacks,
+    /// Time of one use before the modifiers of speed, when the speed comes from it.
+    pub base_time: Option<f64>,
+    /// The values of the critical hit chance, when modifiers make it.
+    pub crit_parts: Option<CritChanceParts>,
+    /// The breakdowns of the pass, in a calculation of the Calcs tab.
+    pub breakdowns: Option<PassBreakdowns>,
 }
 
-pub(super) struct PassContext<'a> {
+pub(in crate::calc) struct PassContext<'a> {
     pub env: &'a Env<'a>,
     pub db: &'a ModDB<'a>,
     pub main: &'a MainSkill<'a>,
@@ -75,6 +82,8 @@ pub(super) struct PassContext<'a> {
     pub action_speed: f64,
     pub tick_rate: f64,
     pub is_trap_or_mine: bool,
+    /// Whether the calculation makes the breakdowns of the Calcs tab.
+    pub breakdowns: bool,
 }
 
 impl PassContext<'_> {
@@ -85,7 +94,7 @@ impl PassContext<'_> {
     }
 
     /// Base damage multiplier of the skill: the stat set level row, else the skill level row.
-    pub(super) fn skill_base_multiplier(&self) -> Option<f64> {
+    pub(in crate::calc) fn skill_base_multiplier(&self) -> Option<f64> {
         let level_def = self.level_def?;
         skill::base_multiplier(self.main.skill, self.setup.stat_set_index, level_def.level)
     }
@@ -108,6 +117,7 @@ pub(super) struct CombinedHandStats {
 
 struct HandSpeed {
     speed: f64,
+    base_time: Option<f64>,
     /// Speed without the limits of the cooldown, the server tick, and the reload
     /// (`output.CastRate`).
     cast_rate: f64,
@@ -144,6 +154,7 @@ fn eval_hand_speed(
     if has_no_use_time(ctx.main.skill, ctx.setup) {
         return HandSpeed {
             speed: 0.0,
+            base_time: None,
             cast_rate: 0.0,
             skill_cooldown: cooldown,
             pass_cooldown: (!is_attack).then_some(cooldown).flatten(),
@@ -168,6 +179,7 @@ fn eval_hand_speed(
         // cooldown stays `None`, whereas spells share `globalOutput`.
         return HandSpeed {
             speed,
+            base_time: None,
             cast_rate: speed,
             skill_cooldown: cooldown,
             pass_cooldown: (!is_attack).then_some(cooldown).flatten(),
@@ -175,21 +187,18 @@ fn eval_hand_speed(
         };
     }
     let repeats = repeats(ctx.db, cfg, &ctx.setup.types);
-    let mut spd = speed(
-        &SpeedInput {
-            skill: ctx.main.skill,
-            weapon,
-            attack_multiplier: ctx.level_def.and_then(|l| l.attack_speed_multiplier),
-            cast_time_override: cast_time_override(ctx, weapon, is_attack),
-            action_speed: ctx.action_speed,
-            tick_rate: ctx.tick_rate,
-            channelled: ctx.setup.types.contains("Channel"),
-            self_cast: is_self_cast(ctx.setup),
-            repeats,
-        },
-        ctx.db,
-        cfg,
-    );
+    let speed_input = SpeedInput {
+        skill: ctx.main.skill,
+        weapon,
+        attack_multiplier: ctx.level_def.and_then(|l| l.attack_speed_multiplier),
+        cast_time_override: cast_time_override(ctx, weapon, is_attack),
+        action_speed: ctx.action_speed,
+        tick_rate: ctx.tick_rate,
+        channelled: ctx.setup.types.contains("Channel"),
+        self_cast: is_self_cast(ctx.setup),
+        repeats,
+    };
+    let mut spd = speed(&speed_input, ctx.db, cfg);
     let triggered = ctx.setup.data.get("triggered").is_some_and(|v| *v != 0.0);
     if triggered && !is_attack && ctx.main.skill.cast_time == Some(0.0) {
         // Only the cooldown limits a triggered skill without a source (`CalcOffence.lua:2999`).
@@ -228,6 +237,7 @@ fn eval_hand_speed(
     }
     HandSpeed {
         speed: spd,
+        base_time: base_time(&speed_input, ctx.db, cfg),
         cast_rate,
         skill_cooldown: cooldown,
         pass_cooldown: cooldown,
@@ -235,58 +245,20 @@ fn eval_hand_speed(
     }
 }
 
-/// Chance of a hand pass to hit the enemy.
-fn hit_chance_result(ctx: &PassContext<'_>, cfg: &EvalConfig) -> HitChanceResult {
-    let is_attack = is_weapon_attack(cfg);
-    let always_hits = ctx
-        .setup
-        .data
-        .get("cannotBeEvaded")
-        .is_some_and(|v| *v != 0.0);
-    if is_attack && is_fake_hit(cfg) {
-        // A fake hit cannot miss because it is not a hit (`CalcOffence.lua:2914-2916`).
-        HitChanceResult {
-            acc_hit: 100.0,
-            hit_chance: 100.0,
-            uncapped_acc_hit: None,
-            ..attack_hit_chance(ctx.env, ctx.db, cfg, always_hits)
-        }
-    } else if is_attack {
-        attack_hit_chance(ctx.env, ctx.db, cfg, always_hits)
-    } else {
-        let enemy_block = enemy_block_chance(ctx.env, ctx.db, cfg, false);
-        HitChanceResult {
-            acc_hit: 100.0,
-            hit_chance: 100.0 * (1.0 - enemy_block / 100.0),
-            uncapped_acc_hit: None,
-            accuracy: None,
-            enemy_block,
-        }
-    }
-}
-
-/// The chance to hit of the explosion of a killed enemy: its chance to explode
-/// (`CalcOffence.lua:4801-4806`).
-fn explosion_hit_chance(setup: &SkillSetup) -> Option<f64> {
-    let uses_chance = setup
-        .data
-        .get("hitChanceIsExplodeChance")
-        .is_some_and(|value| *value != 0.0);
-    setup
-        .monster_explosion
-        .filter(|_| uses_chance)
-        .map(|explosion| explosion.chance)
-}
-
-/// Base critical hit chance of a weapon. `WeaponBaseCritChance` replaces it
-/// (`CalcOffence.lua:2670-2690`).
-fn weapon_crit_chance(ctx: &PassContext<'_>, weapon: &Weapon) -> f64 {
-    let base_chance = ctx
-        .db
-        .override_val(&["WeaponBaseCritChance"], &EvalConfig::default());
-    match base_chance {
-        Some(ModValue::Number(chance)) if weapon.kind != "None" => chance,
-        _ => weapon.crit_chance,
+/// What the hit timing of a pass depends on.
+fn pass_timing_input(
+    ctx: &PassContext<'_>,
+    cfg: &EvalConfig,
+    (time, cooldown): (f64, Option<f64>),
+    is_attack: bool,
+) -> HitTimingInput {
+    HitTimingInput {
+        time,
+        cooldown,
+        is_attack,
+        channel_release: ctx.setup.skill_flags.contains("channelRelease")
+            || is_attack && ctx.db.flag(&["TriggeredBySnipe"], cfg),
+        tick_rate: ctx.tick_rate,
     }
 }
 
@@ -317,14 +289,7 @@ pub(super) fn eval_hand_pass(
 
     let hit_res = hit_chance_result(ctx, &cfg);
     let hand_db = crit_store(ctx.db, hit_res.uncapped_acc_hit);
-    // The crit chance of the skill level replaces the weapon crit chance
-    // (`CalcOffence.lua:2540-2542`).
-    let base_crit = if is_attack {
-        ctx.skill_crit_chance()
-            .unwrap_or_else(|| weapon.map_or(0.0, |w| weapon_crit_chance(ctx, w)))
-    } else {
-        ctx.skill_crit_chance().unwrap_or(0.0)
-    };
+    let base_crit = pass_base_crit(ctx, weapon, is_attack);
     let crit = eval_crit(ctx.env, &hand_db, &cfg, base_crit, hit_res.acc_hit);
     let (crit_chance, crit_multiplier) = (crit.chance, crit.multiplier);
     let acc_hit_chance = hit_res.acc_hit;
@@ -351,19 +316,11 @@ pub(super) fn eval_hand_pass(
     };
     let average_damage = average_hit * hit_chance / 100.0;
     let dps_multiplier = dps_multiplier(ctx, &cfg);
-    let channel_release = ctx.setup.skill_flags.contains("channelRelease")
-        || is_attack && ctx.db.flag(&["TriggeredBySnipe"], &cfg);
-    let timing_input = HitTimingInput {
-        time,
-        cooldown,
-        is_attack,
-        channel_release,
-        tick_rate: ctx.tick_rate,
-    };
+    let timing_input = pass_timing_input(ctx, &cfg, (time, cooldown), is_attack);
     let timing = hit_timing(ctx.setup, &timing_input);
     let total_dps = average_damage * timing.map_or(spd, |t| t.speed) * dps_multiplier;
 
-    HandResult {
+    let mut result = HandResult {
         cfg,
         hits,
         acc_hit_chance,
@@ -393,7 +350,14 @@ pub(super) fn eval_hand_pass(
         base_dmg: skill_base,
         summed_dmg: summed,
         exerted,
+        base_time: hand_speed.base_time,
+        crit_parts: crit.parts,
+        breakdowns: None,
+    };
+    if ctx.breakdowns {
+        result.breakdowns = Some(calcs::offence::pass(ctx, weapon, &result));
     }
+    result
 }
 
 /// Harmonic mean of the speeds of two hands (`combineStat("Speed", "HARMONICMEAN")`).

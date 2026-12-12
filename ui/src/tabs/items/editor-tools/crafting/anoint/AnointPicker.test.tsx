@@ -110,7 +110,7 @@ describe(AnointPicker, () => {
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Rank anoints by impact" }));
     const list = await screen.findByRole("list", { name: "Ranked anoint options" });
-    expect(rankAnoints).toHaveBeenCalledWith({ query: null, stat: "combined_dps" });
+    expect(rankAnoints).toHaveBeenCalledWith({ anoint: 0, query: null, stat: "combined_dps" });
     expect(within(list).getByText("Crimson • Black • Violet")).toBeDefined();
     expect(within(list).getByText("Amber • Verdant • Azure")).toBeDefined();
     expect(within(list).getByText("+14.2k (+14.2%)")).toBeDefined();
@@ -174,7 +174,7 @@ describe(AnointPicker, () => {
     renderPicker(rankAnoints);
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Rank anoints by impact" }));
-    expect(rankAnoints).toHaveBeenCalledWith({ query: null, stat: "combined_dps" });
+    expect(rankAnoints).toHaveBeenCalledWith({ anoint: 0, query: null, stat: "combined_dps" });
 
     fireEvent.change(screen.getByLabelText("Search anoint notable"), {
       target: { value: "disc" },

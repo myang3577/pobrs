@@ -52,6 +52,12 @@ impl DesktopState {
             .map_err(|err| err.to_string())
     }
 
+    pub(crate) fn migrated_item_text(&self, raw_text: &str) -> Result<String, String> {
+        self.lock()?
+            .migrated_item_text(raw_text)
+            .map_err(|err| err.to_string())
+    }
+
     pub(crate) fn add_item(&self, raw_text: &str) -> Result<BuildView, String> {
         self.edit(|state| state.add_item(raw_text))
     }
@@ -62,6 +68,14 @@ impl DesktopState {
         raw_text: &str,
     ) -> Result<BuildView, String> {
         self.edit(|state| state.update_item_by_id(item_id, raw_text))
+    }
+
+    pub(crate) fn toggle_item_mod_line(
+        &self,
+        item_id: u32,
+        line: usize,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.toggle_item_mod_line(item_id, line))
     }
 
     pub(crate) fn delete_item(&self, item_id: u32) -> Result<BuildView, String> {
@@ -126,6 +140,14 @@ impl DesktopState {
     pub(crate) fn duplicate_pool_item(&self, item_id: u32) -> Result<BuildView, String> {
         self.edit(|state| state.duplicate_pool_item(item_id))
     }
+
+    pub(crate) fn move_item(
+        &self,
+        item_id: u32,
+        before_id: Option<u32>,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.move_item(item_id, before_id))
+    }
 }
 
 #[tauri::command]
@@ -134,6 +156,26 @@ pub(crate) async fn item_card(
     state: State<'_, DesktopState>,
 ) -> Result<ItemCard, String> {
     run_blocking(state, move |desktop| desktop.item_card(&raw_text)).await
+}
+
+#[tauri::command]
+pub(crate) async fn toggle_item_mod_line(
+    item_id: u32,
+    line: usize,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.toggle_item_mod_line(item_id, line)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn migrated_item_text(
+    raw_text: String,
+    state: State<'_, DesktopState>,
+) -> Result<String, String> {
+    run_blocking(state, move |desktop| desktop.migrated_item_text(&raw_text)).await
 }
 
 #[tauri::command]
@@ -293,6 +335,15 @@ pub(crate) async fn equip_pool_item(
         desktop.equip_pool_item(item_id, &slot)
     })
     .await
+}
+
+#[tauri::command]
+pub(crate) async fn move_item(
+    item_id: u32,
+    before_id: Option<u32>,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| desktop.move_item(item_id, before_id)).await
 }
 
 #[tauri::command]

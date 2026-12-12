@@ -4,6 +4,8 @@
 use pob_core::mod_db::{EvalConfig, ModStore, ModTag, ModType, ModValue};
 
 use super::{cfg, modifier};
+use crate::calc::breakdown::calcs::defence as calcs;
+use crate::calc::breakdown::calcs::defence::attributes::RequirementRow as Row;
 use crate::calc::config::{has_condition, shock_stack_count};
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
@@ -402,7 +404,55 @@ fn req_threshold(base: f64, ctx: &ReqCtx, is_melee: bool, attr: &str) -> f64 {
     }
 }
 
+/// The rows of `breakdown["Req"..attr]`: every item, gem, and the support gems that require the
+/// attribute (`CalcPerform.lua:2005-2023`).
+fn requirement_rows(env: &Env, out: &CalcOutput, idx: usize, attr: &str, ctx: &ReqCtx) -> Vec<Row> {
+    let value = out.number(attr).unwrap_or(0.0);
+    let unmet =
+        |req: f64, base: f64, is_melee: bool| req > req_threshold(base, ctx, is_melee, attr);
+    let items = env.gear.item_reqs.iter().filter_map(|item| {
+        let raw = [item.str_req, item.dex_req, item.int_req][idx];
+        let mult = if item.is_weapon {
+            ctx.weapon_mult
+        } else {
+            ctx.item_mult
+        };
+        let req = (raw * mult).floor();
+        (raw > 0.0).then(|| Row {
+            req,
+            unmet: unmet(req, value, item.is_melee_weapon),
+            source: "Item",
+            name: item.label.clone(),
+        })
+    });
+    let gem_value = if ctx.highest_sat {
+        ctx.highest_attr
+    } else {
+        value
+    };
+    let gems = env.gem_reqs.iter().filter_map(|gem| {
+        let raw = [gem.str_req, gem.dex_req, gem.int_req][idx];
+        let req = (raw * ctx.gem_mult).floor();
+        (raw > 0.0).then(|| Row {
+            req,
+            unmet: unmet(req, gem_value, gem.is_melee),
+            source: "Gem",
+            name: gem.label.clone(),
+        })
+    });
+    let supports = env.support_gem_reqs[idx].floor();
+    let supports =
+        (supports > 0.0).then(|| Row::support_gems(attr, supports, unmet(supports, value, false)));
+    items.chain(gems).chain(supports).collect()
+}
+
 fn resolve_attr_req(env: &mut Env, out: &mut CalcOutput, idx: usize, attr: &str, ctx: &ReqCtx) {
+    if out.breakdowns.is_some() {
+        let rows = requirement_rows(env, out, idx, attr, ctx);
+        if let Some(b) = out.breakdown() {
+            calcs::attributes::requirements(b, attr, rows);
+        }
+    }
     let item_max = max_item_req(env, out, idx, attr, ctx);
     let mut max_req = max_gem_req(env, item_max, idx, attr, ctx);
     let supports = env.support_gem_reqs[idx].floor();

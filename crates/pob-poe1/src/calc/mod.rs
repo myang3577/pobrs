@@ -49,9 +49,9 @@ pub use setup::{
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
-use pob_core::CalcRequest;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModQueries, ModQueryResult, ModStore};
+use pob_core::{CalcPurpose, CalcRequest};
 use pob_data_gen::constants::Poe1Constants;
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 use pob_data_gen::tree::PassiveTreeData;
@@ -151,7 +151,10 @@ pub fn calculate_request(
 ) -> Result<CalcResponse, CalcError> {
     let own_doc = OnceCell::new();
     let mut env = setup::build_env(doc, &own_doc, data, request.mode)?;
-    let mut output = Poe1CalcOutput::default();
+    let mut output = Poe1CalcOutput {
+        breakdowns: (request.purpose == CalcPurpose::Calcs).then(Default::default),
+        ..Poe1CalcOutput::default()
+    };
     defence::calculate(&mut env, &mut output);
     if let Some(exports) = env.party_exports.take() {
         output.party_exports = Some(buffs::party::export::finish(&env, &output, exports));

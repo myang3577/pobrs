@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 
 pub use self::enchants::{ClusterPatch, ClusterSkillOption, ClusterState};
 use self::enchants::{available_skills, cluster_enchants};
-use super::affix_pool::{AffixGroupOption, EffectiveItemTags, affix_spawn_weight, group_affixes};
+use super::affix::pool::{AffixGroupOption, EffectiveItemTags, affix_spawn_weight, group_affixes};
 use super::{checked_text, invalid};
 use crate::state::edit::{active_spec_mut, not_found};
 use crate::state::items::{new_raw_item, next_item_id};

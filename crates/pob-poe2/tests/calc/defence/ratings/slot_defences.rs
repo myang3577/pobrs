@@ -1,21 +1,12 @@
 //! Armour and evasion of the slots of the items and the global part.
 
-use crate::common::builders::num;
+use crate::common::builders::{armour_base, num};
 use crate::common::{eval_build, fire_spell, gem_slot};
 use serde_json::{Value, json};
 
 /// An item base of `item_type` with `evasion` evasion.
 fn evasion_base(name: &str, item_type: &str, evasion: f64) -> Value {
-    json!({
-        "implicit_mod_types": [], "name": name, "item_type": item_type, "tags": [],
-        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
-        "granted_skills_have_no_reservation": false,
-        "armour": {
-            "armour_min": 0.0, "armour_max": 0.0, "evasion_min": evasion, "evasion_max": evasion,
-            "energy_shield_min": 0.0, "energy_shield_max": 0.0, "ward_min": 0.0, "ward_max": 0.0,
-            "block_chance": 0.0, "movement_penalty": 0.0
-        }
-    })
+    armour_base(name, item_type, [0.0, evasion, 0.0, 0.0])
 }
 
 #[test]

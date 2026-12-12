@@ -6,6 +6,7 @@ mod hands;
 mod ignite;
 mod poison;
 mod skill_dot;
+mod steps;
 
 pub(super) use self::bleed::calc_bleed;
 pub(super) use self::combined::{finalize_combined_dps, show_average, show_average_flag};
@@ -17,6 +18,10 @@ pub(super) use self::skill_dot::{calc_skill_dot, ground_dots};
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use super::mitigation;
+use crate::calc::breakdown::calcs::offence::damage::Resistance;
+use crate::calc::breakdown::calcs::offence::impale::{
+    self as impale_breakdown, ImpaleHand, ImpaleSteps,
+};
 use crate::calc::{modlib, output::Poe1CalcOutput, setup::Env};
 
 const IMPALE_STORED_BASE: f64 = 0.1;
@@ -35,24 +40,58 @@ fn dot_effective_mult_with_taken_cfg(
     if !env.mode.effective() {
         return 1.0;
     }
-    let taken = mitigation::dot_damage_taken(env, taken_cfg, kind);
-    if kind == "Physical" {
+    dot_resistance(env, resist_cfg, taken_cfg, kind).mult
+}
+
+/// The enemy resistance against damage over time of `kind`, with the steps that
+/// `breakdown.effMult` shows.
+pub(super) fn dot_resistance(
+    env: &Env<'_>,
+    resist_cfg: &EvalConfig,
+    taken_cfg: &EvalConfig,
+    kind: &str,
+) -> Resistance {
+    let (taken_inc, taken_more) = mitigation::dot_damage_taken_mods(env, taken_cfg, kind);
+    let taken = (1.0 + taken_inc / 100.0) * taken_more;
+    let resist = if kind == "Physical" {
         let cap = env.constants.misc.enemy_physical_damage_reduction_cap;
-        let pdr = env
-            .enemy_db
+        env.enemy_db
             .sum(
                 ModType::Base,
                 &["PhysicalDamageReduction"],
                 &EvalConfig::default(),
             )
-            .clamp(0.0, cap);
-        return (1.0 - pdr / 100.0) * taken;
+            .clamp(0.0, cap)
+    } else {
+        mitigation::enemy_resistance(env, resist_cfg, kind)
+    };
+    let yours = format!("Enemy{kind}ResistEqualToYours");
+    let source = (kind != "Physical" && env.db.flag(&[&yours], &EvalConfig::default()))
+        .then(|| format!("Your {kind} Resistance"));
+    Resistance {
+        resist,
+        taken_inc,
+        taken_more,
+        source,
+        use_res: true,
+        effective: resist,
+        inverted: -resist,
+        mult: (1.0 - resist / 100.0) * taken,
+        ..Resistance::default()
     }
-    let resist = mitigation::enemy_resistance(env, resist_cfg, kind);
-    (1.0 - resist / 100.0) * taken
 }
 
 pub(super) fn dot_multiplier(
+    db: &dyn ModStore,
+    dot_cfg: &EvalConfig,
+    specific: &str,
+    force_non_crit: bool,
+) -> f64 {
+    1.0 + dot_multiplier_percent(db, dot_cfg, specific, force_non_crit) / 100.0
+}
+
+/// The `DoT` multiplier in percent.
+fn dot_multiplier_percent(
     db: &dyn ModStore,
     dot_cfg: &EvalConfig,
     specific: &str,
@@ -62,11 +101,9 @@ pub(super) fn dot_multiplier(
     if force_non_crit {
         cfg.conditions.insert("CriticalStrike".to_owned(), false);
     }
-    let val = db
-        .override_val(&["DotMultiplier"], &cfg)
+    db.override_val(&["DotMultiplier"], &cfg)
         .and_then(|v| v.as_number())
-        .unwrap_or_else(|| db.sum(ModType::Base, &["DotMultiplier", specific], &cfg));
-    1.0 + val / 100.0
+        .unwrap_or_else(|| db.sum(ModType::Base, &["DotMultiplier", specific], &cfg))
 }
 
 /// Sets the impale outputs of one hand. Returns the damage that a hit adds to the impales on the
@@ -120,7 +157,28 @@ pub(super) fn impale_hit(
     out.set("ImpaleStacks", stacks);
     out.set("ImpaleStoredDamage", stored_dmg * 100.0);
     out.set("ImpaleModifier", impale_mult);
+    if let Some(b) = out.breakdown() {
+        let steps = ImpaleSteps {
+            effect: eff_inc * eff_more,
+            stored: stored_dmg,
+            stacks,
+            chance: impale_prob,
+            resist,
+            taken,
+            modifier: impale_mult - 1.0,
+        };
+        impale_breakdown::modifier(b, &steps);
+    }
     impale_hit_damage(out)
+}
+
+/// The values of the damage of the impales of the outputs of one weapon.
+pub(super) fn impale_hand(out: &Poe1CalcOutput) -> ImpaleHand {
+    ImpaleHand {
+        stored_hit: out.stat("impaleStoredHitAvg"),
+        hit_chance: out.stat("HitChance"),
+        modifier: out.stats.get("ImpaleModifier").copied().unwrap_or(1.0),
+    }
 }
 
 /// Damage of a hit to the impales of the outputs.

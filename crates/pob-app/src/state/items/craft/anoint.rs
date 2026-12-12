@@ -115,18 +115,19 @@ pub(super) fn anointed_node(text: &str) -> Option<&str> {
         .then_some(name.trim())
 }
 
-/// Rewrites or clears the first `Allocates <Notable>` anoint line on `raw` using the crafting
-/// editor.
+/// Rewrites or clears anoint number `slot` (zero-based, an `Allocates <Notable>` line) on `raw`
+/// using the crafting editor.
 pub(in crate::state) fn rewrite_item_anoint(
     game: Game,
     raw: &RawItem,
     data: Option<&GameDataBundle>,
+    slot: usize,
     notable: Option<&str>,
 ) -> RawItem {
     let mut editor = CraftText::new(game, raw, data);
     let patch = ItemCraftPatch {
         anoint: Some(AnointPatch {
-            slot: 0,
+            slot,
             notable: notable.map(str::to_owned),
         }),
         ..ItemCraftPatch::default()

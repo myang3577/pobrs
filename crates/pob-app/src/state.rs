@@ -49,12 +49,12 @@ pub use items::{
     AffixGroupOption, AffixQuery, AffixTierOption, AltVariantControl, AnointPatch,
     ApplyAffixRequest, CharacterRuneOption, CharacterRuneSlot, ClusterJewelAffixPool,
     ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption, ClusterPatch,
-    ClusterSkillOption, ClusterState, ComparedItem, DEFAULT_AFFIX_GROUP_LIMIT, FoulbornMod,
-    FoulbornPatch, ItemAffixPool, ItemChange, ItemComparison, ItemComparisonSnapshot,
-    ItemControlsMeta, ItemCraftPatch, ItemCraftState, ItemRankingSnapshot, ItemReader,
-    ItemRollableMod, TaggedModLine, VariantSlot, character_rune_slots, compatible_build_item_slots,
-    compatible_item_slots, equipment_slots, item_controls_meta, item_craft_state,
-    item_craft_state_with_data,
+    ClusterSkillOption, ClusterState, ComparedItem, CrucibleNode, CrucibleOption,
+    DEFAULT_AFFIX_GROUP_LIMIT, FoulbornMod, FoulbornPatch, ItemAffixPool, ItemAffixPreviews,
+    ItemChange, ItemComparison, ItemComparisonSnapshot, ItemControlsMeta, ItemCraftPatch,
+    ItemCraftState, ItemRankingSnapshot, ItemReader, ItemRollableMod, TaggedModLine, VariantSlot,
+    character_rune_slots, compatible_build_item_slots, compatible_item_slots, equipment_slots,
+    item_controls_meta, item_craft_state, item_craft_state_with_data,
 };
 pub use jewels::{
     ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFallbackSnapshot,

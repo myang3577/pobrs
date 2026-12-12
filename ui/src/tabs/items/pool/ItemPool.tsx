@@ -12,6 +12,7 @@ import type {
   TreeJewelSocketView,
 } from "../../../backend/types";
 import type { PoolFilter, PoolSort, SetNames } from "./use-pool-actions";
+import { useLoadoutChoice, usePoolView } from "./use-pool-actions";
 import { AddPoolItemForm } from "./AddPoolItemForm";
 import { CardLayout } from "../card/CardLayout";
 import type { ItemEditContext } from "../ItemControls";
@@ -20,7 +21,6 @@ import { PoolItemEditor } from "./PoolItemEditor";
 import { PoolItemRow } from "./list/PoolItemRow";
 import { PoolListToolbar } from "./list/PoolListToolbar";
 import { useExclusiveEdit } from "../editor-tools/item-edit-lock";
-import { usePoolView } from "./use-pool-actions";
 import { useState } from "react";
 
 const FILTER_OPTIONS: readonly { readonly id: PoolFilter; readonly label: string }[] = [
@@ -62,6 +62,8 @@ interface ItemPoolProps extends Omit<
   readonly onDeleteItems: (itemIds: readonly number[]) => Promise<boolean>;
   readonly onEquipPoolItem?: ((itemId: number, slot: string) => Promise<boolean>) | undefined;
   readonly onDuplicatePoolItem?: ((itemId: number) => Promise<boolean>) | undefined;
+  /** Moves an item before another in the item list (`beforeId`), as a drag in the list does. */
+  readonly onMoveItem?: ((itemId: number, beforeId: number) => Promise<boolean>) | undefined;
   readonly onShareItem?: ((itemId: number) => void) | undefined;
 }
 
@@ -85,6 +87,18 @@ function wrapRowAction<Args extends readonly unknown[]>(
   return (...args) => {
     void runExclusive(async () => fn(...args));
   };
+}
+
+/** The move of a dropped item, while a drag can change the list order. */
+function movableOrder(
+  canReorder: boolean,
+  onMoveItem: ItemPoolProps["onMoveItem"],
+  runExclusive: (edit: () => Promise<boolean>) => Promise<boolean>,
+): ((itemId: number, beforeId: number) => void) | undefined {
+  if (!canReorder) {
+    return undefined;
+  }
+  return wrapRowAction(onMoveItem, runExclusive);
 }
 
 function renderFilterButtons(
@@ -116,10 +130,11 @@ function renderFilterButtons(
 function ItemPool(props: ItemPoolProps): JSX.Element {
   const [filter, setFilter] = useState<PoolFilter>("unequipped");
   const [sort, setSort] = useState<PoolSort>("default");
+  const [loadout, setLoadout] = useLoadoutChoice(props.sets);
   const [craftOpen, setCraftOpen] = useState(false);
   const [affixOpen, setAffixOpen] = useState(false);
   const { runExclusive, saving: busy } = useExclusiveEdit();
-  const view = usePoolView(props, { filter, sort });
+  const view = usePoolView(props, { filter, loadout, sort });
   const { actions, hoverDiffs, slots, socketedIds, unusedIds } = view;
   const previewed = previewWhenIdle(actions.editingItem, actions.hoveredItem);
 
@@ -129,6 +144,9 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
         <h2>Item &amp; Jewel Pool</h2>
         {renderFilterButtons(filter, setFilter)}
         <PoolListToolbar
+          loadout={loadout}
+          sets={props.sets}
+          onLoadoutChange={setLoadout}
           sort={sort}
           allIds={view.allIds}
           unusedIds={unusedIds}
@@ -170,6 +188,7 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
               onEdit={actions.handleEdit}
               onEquipToSlot={wrapRowAction(props.onEquipPoolItem, runExclusive)}
               onDuplicate={wrapRowAction(props.onDuplicatePoolItem, runExclusive)}
+              onMoveBefore={movableOrder(view.canReorder, props.onMoveItem, runExclusive)}
               onShare={props.onShareItem}
               onRequestDelete={actions.handleRequestDelete}
               onConfirmDelete={actions.handleConfirmDelete}

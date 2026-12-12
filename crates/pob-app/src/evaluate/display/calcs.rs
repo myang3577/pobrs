@@ -1,8 +1,9 @@
 //! Sections of the Calcs tab (`CalcsTab.lua` and `CalcSectionControl.lua`).
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
-use pob_core::Game;
+use pob_core::breakdown::{CalcBreakdown, gear_only};
 use pob_core::build_xml::calcs_subsection_id;
 use pob_core::mod_db::{ModQuery, ModQueryResult, ModType};
 use pob_data_gen::display::{
@@ -12,7 +13,6 @@ use pob_data_gen::display::{
 use serde::Serialize;
 
 use super::actor::Actor;
-use super::breakdowns::supported_breakdown;
 
 /// A section of the Calcs tab with at least one row.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -73,13 +73,20 @@ pub struct TextSpan {
     pub color: Option<String>,
 }
 
+/// The lists of effects that have a breakdown: its name, which is also the id of the list, and
+/// the label of the list (`CalcsTab.lua:141-143`).
+const EFFECT_LISTS: [(&str, &str); 2] = [
+    ("SkillBuffs", "Aura and Buff Skills"),
+    ("SkillDebuffs", "Curses and Debuffs"),
+];
+
 /// A part of the breakdown of a cell.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct CellPart<'a> {
     /// Header.
     pub(crate) label: Option<&'a str>,
-    /// Output whose breakdown shows.
-    pub(crate) stat: Option<&'static str>,
+    /// Breakdown that the calculation made, or its view of the armour items alone.
+    pub(crate) breakdown: Option<Cow<'a, CalcBreakdown>>,
     /// Modifiers that show.
     pub(crate) mods: Option<&'a ModQueryResult>,
 }
@@ -94,7 +101,6 @@ pub(crate) struct CellBreakdown<'a> {
 
 /// The sections of one actor.
 pub(crate) struct CalcSections<'a> {
-    pub(super) game: Game,
     pub(super) actor: Actor<'a>,
     pub(super) player: Actor<'a>,
     pub(super) has_minion: bool,
@@ -116,12 +122,23 @@ impl<'a> CalcSections<'a> {
         self.has_minion
     }
 
-    /// The breakdown of the cell with the id `id`.
+    /// The breakdown of the cell with the id `id`, or of the list of effects with the id `id`.
     pub(crate) fn cell_breakdown(
         &self,
         data: &'a DisplayData,
         id: &str,
     ) -> Option<CellBreakdown<'a>> {
+        if let Some(&(name, label)) = EFFECT_LISTS.iter().find(|(name, _)| *name == id) {
+            let part = CellPart {
+                label: None,
+                breakdown: self.actor.breakdown(name).map(Cow::Borrowed),
+                mods: None,
+            };
+            return Some(CellBreakdown {
+                label,
+                parts: vec![part],
+            });
+        }
         let path: Vec<usize> = id
             .split('.')
             .map(|part| part.parse().ok())
@@ -241,17 +258,23 @@ impl<'a> CalcSections<'a> {
             .iter()
             .filter(|entry| self.meets(&entry.condition))
             .map(|entry| self.part(entry))
-            .filter(|part| part.stat.is_some() || part.mods.is_some())
+            .filter(|part| part.breakdown.is_some() || part.mods.is_some())
             .collect()
     }
 
     fn part(&self, entry: &'a CalcEntry) -> CellPart<'a> {
-        let is_player = self.actor.key("") == self.player.key("");
-        let stat = entry
+        let breakdown = entry
             .breakdown
             .as_deref()
-            .filter(|_| is_player)
-            .and_then(|name| supported_breakdown(self.game, name));
+            .and_then(|name| self.actor.breakdown(name));
+        let breakdown = if entry.gear_only {
+            breakdown
+                .map(gear_only)
+                .filter(|breakdown| !breakdown.is_empty())
+                .map(Cow::Owned)
+        } else {
+            breakdown.map(Cow::Borrowed)
+        };
         let mods = entry
             .mods
             .as_ref()
@@ -260,7 +283,7 @@ impl<'a> CalcSections<'a> {
             .filter(|result| !result.entries.is_empty());
         CellPart {
             label: entry.label.as_deref(),
-            stat,
+            breakdown,
             mods,
         }
     }

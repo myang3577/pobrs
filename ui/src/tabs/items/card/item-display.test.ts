@@ -238,3 +238,14 @@ describe("catalyst descriptor mapping", () => {
     }
   });
 });
+
+describe("item display line sources", () => {
+  it("gives each mod the index of its line in the item text", () => {
+    const item = parseItemDisplay(RARE);
+    const mods = [...item.implicits, ...item.explicits];
+    const lines = RARE.split("\n");
+    expect(mods.map((mod) => mod.source)).toStrictEqual(
+      mods.map((mod) => lines.findIndex((line) => line.endsWith(mod.text))),
+    );
+  });
+});

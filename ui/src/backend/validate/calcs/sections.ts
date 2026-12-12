@@ -15,18 +15,20 @@ import {
   expectString,
 } from "../primitives";
 
+function parseSpan(value: unknown, command: string, field: string): TextSpan {
+  const span = expectRecord(value, command, field);
+  return {
+    color: expectNullableString(span, "color", command),
+    text: expectString(span, "text", command),
+  };
+}
+
 function parseSpans(
   obj: Readonly<Record<string, unknown>>,
   field: string,
   command: string,
 ): readonly TextSpan[] {
-  return expectArray(obj, field, command).map((value) => {
-    const span = expectRecord(value, command, field);
-    return {
-      color: expectNullableString(span, "color", command),
-      text: expectString(span, "text", command),
-    };
-  });
+  return expectArray(obj, field, command).map((value) => parseSpan(value, command, field));
 }
 
 function parseCell(value: unknown, command: string): CalcCellView {
@@ -81,4 +83,4 @@ function parseSections(
   };
 }
 
-export { parseSections };
+export { parseSections, parseSpan };
