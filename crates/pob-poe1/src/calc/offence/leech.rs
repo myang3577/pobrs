@@ -44,6 +44,8 @@ pub(super) struct Hand<'a> {
     pub(super) cfg: &'a EvalConfig,
     /// Hit stats of the pass before the hands combine. `None` uses the skill output.
     pub(super) hit: Option<&'a Poe1CalcOutput>,
+    /// Name of the table of the weapon of an attack, which keeps the stats of the pass.
+    pub(super) table: Option<&'static str>,
 }
 
 /// Per-hand stats that upstream `combineStat` adds up for a skill that hits with both weapons.
@@ -346,6 +348,13 @@ pub(super) fn calculate(
     out: &mut Poe1CalcOutput,
 ) {
     let per_hand: Vec<_> = hands.iter().map(|h| hand_stats(env, h, out)).collect();
+    for (hand, stats) in hands.iter().zip(&per_hand) {
+        if let Some(table) = hand.table {
+            let recorded = stats.stats.iter();
+            out.stats
+                .extend(recorded.map(|(stat, value)| (format!("{table}.{stat}"), *value)));
+        }
+    }
     let stats = combine_hands(per_hand, double_hits);
     let Some(main) = hands.first() else {
         return;

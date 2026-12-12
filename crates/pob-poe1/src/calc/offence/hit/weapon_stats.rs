@@ -1,7 +1,10 @@
-//! Outputs of each weapon of an attack (upstream `output.MainHand` and `output.OffHand`).
+//! Outputs of each weapon of an attack (upstream `output.MainHand` and `output.OffHand`). Each hit
+//! pass has its own table, with the stats that upstream writes into the output of the pass.
 
 use super::super::skill::MainSkill;
 use super::hands::Passes;
+use super::pass_speed::BRANCH_STATS;
+use super::pass_stats::{is_leech_stat, is_pass_stat};
 use crate::calc::output::Poe1CalcOutput;
 
 const DAMAGE_TYPES: [&str; 5] = ["Physical", "Lightning", "Cold", "Fire", "Chaos"];
@@ -10,25 +13,13 @@ const AILMENTS: [&str; 9] = [
     "Bleed", "Poison", "Ignite", "Chill", "Freeze", "Shock", "Scorch", "Brittle", "Sap",
 ];
 
-/// Stats of a weapon that the output of an attack has too, combined.
-const COMBINED_STATS: &[&str] = &[
-    "AccuracyHitChance",
-    "AverageDamage",
-    "AverageHit",
-    "CritChance",
-    "CritMultiplier",
-    "HitChance",
-    "ImpaleChance",
-    "ImpaleModifier",
-    "ImpaleStoredDamage",
-    "Speed",
-    "enemyBlockChance",
-];
-
 /// Stats that an attack has for its weapons only.
-const WEAPON_STATS: [&str; 11] = [
+const WEAPON_STATS: [&str; 17] = [
     "Accuracy",
+    "CritBifurcates",
+    "CritDamageRolls",
     "CritEffect",
+    "DamageRolls",
     "DoubleDamageChance",
     "DoubleDamageEffect",
     "EnemyStunDuration",
@@ -36,8 +27,11 @@ const WEAPON_STATS: [&str; 11] = [
     "ImpaleChanceOnCrit",
     "KnockbackChance",
     "KnockbackDistance",
+    "PreBifurcateCritChance",
     "PvpAverageHit",
     "ScaledDamageEffect",
+    "allMult",
+    "enemyBlockChance",
 ];
 
 /// Stats of each damage type that an attack has for its weapons only.
@@ -89,36 +83,8 @@ fn damage_stats() -> impl Iterator<Item = String> {
         )
 }
 
-/// Records the stats that an attack has for the weapon `name` only.
-pub(in crate::calc::offence) fn record_own(
-    name: &str,
-    hit: &Poe1CalcOutput,
-    out: &mut Poe1CalcOutput,
-) {
-    let own = hit.stats.iter().filter(|(stat, _)| is_weapon_stat(stat));
-    out.stats
-        .extend(own.map(|(stat, value)| (format!("{name}.{stat}"), *value)));
-}
-
-/// Removes the stats that an attack has for its weapons only from the stats of the attack. The
-/// weapons of a dual wielded attack have them already.
-pub(in crate::calc::offence) fn keep_for_weapons(
-    skill: &MainSkill<'_>,
-    both_weapons: bool,
-    out: &mut Poe1CalcOutput,
-) {
-    if !skill.is_attack() {
-        return;
-    }
-    if !both_weapons {
-        let attack = out.clone();
-        record_own(single_weapon(skill), &attack, out);
-    }
-    out.stats.retain(|stat, _| !is_weapon_stat(stat));
-}
-
 /// Output name of the weapon of an attack with one weapon.
-fn single_weapon(skill: &MainSkill<'_>) -> &'static str {
+pub(in crate::calc::offence) fn single_weapon(skill: &MainSkill<'_>) -> &'static str {
     if skill.has_flag("shieldAttack") {
         "OffHand"
     } else {
@@ -126,9 +92,32 @@ fn single_weapon(skill: &MainSkill<'_>) -> &'static str {
     }
 }
 
-/// Records the stats of each weapon of an attack in `out`. A single weapon has the stats of the
-/// attack.
+/// The stats of the table `name` from the output of a hit pass and the stats that the pass has
+/// apart from its output. The leech calculation records the leech of each pass.
+fn table(name: &str, pass: &Poe1CalcOutput, branch_stats: &Poe1CalcOutput) -> Vec<(String, f64)> {
+    let own = pass.stats.iter().filter(|(stat, _)| {
+        is_pass_stat(stat) && !is_leech_stat(stat) && !BRANCH_STATS.contains(&stat.as_str())
+    });
+    own.chain(&branch_stats.stats)
+        .map(|(stat, value)| (format!("{name}.{stat}"), *value))
+        .collect()
+}
+
+/// Records the stats of the hit pass `pass` in the table `name` of `out`.
 pub(in crate::calc::offence) fn record(
+    name: &str,
+    pass: &Poe1CalcOutput,
+    branch_stats: &Poe1CalcOutput,
+    out: &mut Poe1CalcOutput,
+) {
+    let recorded = table(name, pass, branch_stats);
+    out.stats.extend(recorded);
+}
+
+/// Records the stats of the hit passes of an attack in the tables of its weapons. A single weapon
+/// pass has the stats of the attack. Then removes the stats of the damage, which the other stages
+/// do not read, from the attack.
+pub(in crate::calc::offence) fn record_hits(
     skill: &MainSkill<'_>,
     passes: &Passes<'_, '_>,
     out: &mut Poe1CalcOutput,
@@ -136,38 +125,34 @@ pub(in crate::calc::offence) fn record(
     if !skill.is_attack() {
         return;
     }
-    let single = out.clone();
-    match &passes.hands {
-        Some((main, off)) => record_weapons(&[("MainHand", main), ("OffHand", &off.out)], out),
-        None => record_weapons(&[(single_weapon(skill), &single)], out),
-    }
-}
-
-/// A weapon is its output name and the output of its hit pass. A stat that the hit pass lacks is
-/// the one of the attack.
-fn record_weapons(weapons: &[(&str, &Poe1CalcOutput)], out: &mut Poe1CalcOutput) {
-    let mut recorded = Vec::new();
-    for (name, hit) in weapons {
-        for stat in ["PvpAverageDamage", "PvpTotalDPS"] {
-            recorded.extend(
-                hit.stats
-                    .get(stat)
-                    .map(|&value| (format!("{name}.{stat}"), value)),
-            );
-        }
-        for stat in COMBINED_STATS {
-            let value = hit.stats.get(*stat).or_else(|| out.stats.get(*stat));
-            recorded.extend(value.map(|&value| (format!("{name}.{stat}"), value)));
-        }
-        for stat in damage_stats() {
-            let value = hit.stats.get(&stat);
-            recorded.extend(value.map(|&value| (format!("{name}.{stat}"), value)));
-        }
+    if let Some((main, off)) = &passes.hands {
+        record("MainHand", main, &passes.branch_stats, out);
+        record("OffHand", &off.out, &off.branch_stats, out);
+    } else {
+        let recorded = table(single_weapon(skill), out, &passes.branch_stats);
+        out.stats.extend(recorded);
     }
     for stat in damage_stats() {
         out.stats.remove(&stat);
     }
-    out.stats.extend(recorded);
+}
+
+/// Records the stats of the ailment pass of an attack with one weapon, then removes the stats
+/// that an attack has for its weapons only from the stats of the attack. The weapons of a dual
+/// wielded attack have them already.
+pub(in crate::calc::offence) fn keep_for_weapons(
+    skill: &MainSkill<'_>,
+    single_pass: Option<&Poe1CalcOutput>,
+    out: &mut Poe1CalcOutput,
+) {
+    if !skill.is_attack() {
+        return;
+    }
+    if let Some(branch_stats) = single_pass {
+        let recorded = table(single_weapon(skill), out, branch_stats);
+        out.stats.extend(recorded);
+    }
+    out.stats.retain(|stat, _| !is_weapon_stat(stat));
 }
 
 #[cfg(test)]
@@ -175,23 +160,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn each_weapon_has_its_own_stats() {
-        let mut main = Poe1CalcOutput::default();
-        main.set("Speed", 2.0);
-        main.set("TotalMin", 10.0);
-        let mut off = Poe1CalcOutput::default();
-        off.set("Speed", 4.0);
+    fn each_weapon_has_the_stats_of_its_pass() {
+        let mut pass = Poe1CalcOutput::default();
+        pass.set("Speed", 2.0);
+        pass.set("TotalMin", 10.0);
+        pass.set("Repeats", 1.0);
+        pass.set("LifeLeech", 3.0);
+        pass.set("Life", 100.0);
+        let mut branch_stats = Poe1CalcOutput::default();
+        branch_stats.set("CastRate", 2.5);
         let mut out = Poe1CalcOutput::default();
-        out.set("Speed", 3.0);
-        out.set("TotalMin", 10.0);
-        out.set("HitChance", 90.0);
-        record_weapons(&[("MainHand", &main), ("OffHand", &off)], &mut out);
-        assert_eq!(out.stat("MainHand.Speed"), 2.0);
-        assert_eq!(out.stat("OffHand.Speed"), 4.0);
-        assert_eq!(out.stat("Speed"), 3.0);
-        assert_eq!(out.stat("MainHand.TotalMin"), 10.0);
-        assert_eq!(out.stat("OffHand.HitChance"), 90.0);
-        assert!(!out.stats.contains_key("TotalMin"));
+        record("OffHand", &pass, &branch_stats, &mut out);
+        assert_eq!(out.stat("OffHand.Speed"), 2.0);
+        assert_eq!(out.stat("OffHand.TotalMin"), 10.0);
+        assert_eq!(out.stat("OffHand.CastRate"), 2.5);
+        // Upstream sets `Repeats` of a pass only in the branch of its general speed.
+        assert!(!out.stats.contains_key("OffHand.Repeats"));
+        // The leech calculation records the leech of each pass.
+        assert!(!out.stats.contains_key("OffHand.LifeLeech"));
+        assert!(!out.stats.contains_key("OffHand.Life"));
     }
 
     #[test]
@@ -204,6 +191,7 @@ mod tests {
             "BleedPhysicalMin",
             "IgniteTotalMax",
             "CritPoisonDotMulti",
+            "allMult",
         ] {
             assert!(is_weapon_stat(stat), "{stat}");
         }
@@ -217,16 +205,5 @@ mod tests {
         ] {
             assert!(!is_weapon_stat(stat), "{stat}");
         }
-    }
-
-    #[test]
-    fn each_weapon_keeps_its_own_stats() {
-        let mut hit = Poe1CalcOutput::default();
-        hit.set("Accuracy", 364.0);
-        hit.set("CritChance", 5.0);
-        let mut out = Poe1CalcOutput::default();
-        record_own("OffHand", &hit, &mut out);
-        assert_eq!(out.stat("OffHand.Accuracy"), 364.0);
-        assert!(!out.stats.contains_key("OffHand.CritChance"));
     }
 }

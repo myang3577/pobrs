@@ -366,7 +366,6 @@ fn record_type(
 
 fn eval_hit_pass(
     env: &Env<'_>,
-    skill: &MainSkill<'_>,
     base_calc: &DamageCalc<'_>,
     crit_mult: Option<f64>,
     hit_scale: f64,
@@ -397,7 +396,7 @@ fn eval_hit_pass(
         } else {
             type_average(&calc, env, index, crit_mult, hit_scale)
         };
-        if !skill.is_attack() && !blocked {
+        if !blocked {
             out.set("allMult", base_calc.table.kept[index] * hit_scale);
             out.set("DamageRolls", rolls);
             if crit_mult.is_some() {
@@ -458,9 +457,9 @@ pub(super) fn average_hit(
         base,
     };
     let (crit_total, phys_raw_crit, _, _) =
-        eval_hit_pass(env, skill, &base_calc, Some(crit_mult), hit_scale, out);
+        eval_hit_pass(env, &base_calc, Some(crit_mult), hit_scale, out);
     let (hit_total, phys_raw_hit, hit_min, hit_max) =
-        eval_hit_pass(env, skill, &base_calc, None, hit_scale, out);
+        eval_hit_pass(env, &base_calc, None, hit_scale, out);
     out.set("TotalMin", hit_min);
     out.set("TotalMax", hit_max);
     let chance = crit / 100.0;

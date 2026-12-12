@@ -223,15 +223,15 @@ fn calculate_enabled_skill(
     let primary = (skill, &db, &cfg);
     let total_dps = finish_hits(env, primary, &passes, out);
     hit::pvp::apply(env, primary, &mut passes, out);
-    weapon_stats::record(skill, &passes, out);
+    weapon_stats::record_hits(skill, &passes, out);
     if let Some(queries) = queries {
         let off_hand = passes.hands.as_ref().map(|(_, off)| off);
         hit::mod_queries::run(queries, env, (&db, &cfg), off_hand);
     }
-    let both_weapons = passes.hands.is_some();
+    let single_pass = passes.hands.is_none().then(|| passes.branch_stats.clone());
     let summary = finish_skill_ailments(env, primary, mirage.as_ref(), passes, out, breakdown);
     skill_misc::self_hit::calculate(skill, &db, out);
-    weapon_stats::keep_for_weapons(skill, both_weapons, out);
+    weapon_stats::keep_for_weapons(skill, single_pass.as_ref(), out);
     (total_dps, summary, mirage)
 }
 
@@ -287,17 +287,26 @@ fn finish_hits(
     costs::per_second(skill, db, cfg, repeats, cooldown, out);
     let total_dps = out.stat("TotalDPS");
     hit::misc::calculate(env, skill, db, cfg, out);
+    let both_weapons = passes.hands.is_some();
     let mut hands = vec![leech::Hand {
         skill,
         db,
         cfg,
         hit: passes.hands.as_ref().map(|(main, _)| main),
+        table: skill.is_attack().then(|| {
+            if both_weapons {
+                "MainHand"
+            } else {
+                weapon_stats::single_weapon(skill)
+            }
+        }),
     }];
     hands.extend(passes.hands.as_ref().map(|(_, off)| leech::Hand {
         skill: off.skill,
         db: &off.db,
         cfg: &off.cfg,
         hit: Some(&off.out),
+        table: Some("OffHand"),
     }));
     leech::calculate(env, &hands, passes.double_hits, out);
     // Upstream sets `AverageBurstDamage` inside each hit pass, so dual-wielding keeps the last
@@ -393,6 +402,7 @@ fn run_ailments(
 ) -> HandAilments {
     let table = ailments::conversion(main);
     let hits = (timing::hit_rate(out), out.stat("CritChance"), &table);
+    let main_branch = passes.branch_stats;
     let Some((mut main_out, mut off)) = passes.hands else {
         return ailments::run_hand(env, main, hits, out, breakdown);
     };
@@ -416,8 +426,8 @@ fn run_ailments(
     hit::misc::calculate(env, off.skill, &off.db, &off_hand.cfg, &mut off.out);
     let breakdown = breakdown.filter(|b| b.components.is_empty());
     let off_ailments = ailments::run_hand(env, &mut off_hand, hits, &mut off.out, breakdown);
-    weapon_stats::record_own("MainHand", &main_out, out);
-    weapon_stats::record_own("OffHand", &off.out, out);
+    weapon_stats::record("MainHand", &main_out, &main_branch, out);
+    weapon_stats::record("OffHand", &off.out, &off.branch_stats, out);
     let show_average = dot::show_average(main.skill, main.db, &main.cfg, out);
     let ignites_stack = main.db.flag(&["IgniteCanStack"], &main.cfg);
     dot::combine_hands(

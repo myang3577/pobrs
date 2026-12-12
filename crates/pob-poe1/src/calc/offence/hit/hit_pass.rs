@@ -9,6 +9,7 @@ use super::super::timing::trauma::TraumaRates;
 use super::super::{costs, damage, skill_misc, timing};
 use super::breakdown::SkillStage;
 use super::crit_dot;
+use super::pass_speed::{self, SpeedBranch};
 use crate::calc::modlib::{self, hit_chance, modifier, round, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -138,13 +139,18 @@ fn hit(
     let hit_mod = evasion.map_or(1.0, |_| modifier(db, cfg, &["HitChance"]));
     let accuracy_chance = evasion.map_or(100.0, |ev| hit_chance(ev, versus) * hit_mod);
     let block = env.enemy_db.sum(ModType::Base, &["BlockChance"], cfg);
-    let enemy_block =
-        (block.min(100.0) - db.sum(ModType::Base, &["reduceEnemyBlock"], cfg)).max(0.0);
-    if !skill.is_attack() {
-        out.set("enemyBlockChance", enemy_block);
-        if enemy_block > 0.0 {
-            out.set_flag("enemyHasSpellBlock", true);
-        }
+    let cannot_block = skill.is_attack()
+        && env
+            .enemy_db
+            .flag(&["CannotBlockAttacks"], &EvalConfig::default());
+    let enemy_block = if cannot_block {
+        0.0
+    } else {
+        (block.min(100.0) - db.sum(ModType::Base, &["reduceEnemyBlock"], cfg)).max(0.0)
+    };
+    out.set("enemyBlockChance", enemy_block);
+    if enemy_block > 0.0 && !skill.is_attack() {
+        out.set_flag("enemyHasSpellBlock", true);
     }
     out.set("AccuracyHitChance", accuracy_chance);
     out.set("HitChance", accuracy_chance * (1.0 - enemy_block / 100.0));
@@ -181,11 +187,9 @@ fn record_crit(
         multiplier: 0.0,
         bifurcates: None,
     });
-    if !skill.is_attack() {
-        out.set("PreBifurcateCritChance", crit.pre_bifurcate);
-        if let Some(bifurcates) = crit.bifurcates {
-            out.set("CritBifurcates", bifurcates);
-        }
+    out.set("PreBifurcateCritChance", crit.pre_bifurcate);
+    if let Some(bifurcates) = crit.bifurcates {
+        out.set("CritBifurcates", bifurcates);
     }
     out.set("PreEffectiveCritChance", crit.pre_effective);
     out.set("CritChance", crit.chance);
@@ -222,8 +226,16 @@ pub(in crate::calc::offence) enum HitPass<'p, 'e> {
     Second,
 }
 
+/// Result of a hit pass.
+pub(in crate::calc::offence) struct PassResult {
+    pub(in crate::calc::offence) timing: timing::Timing,
+    /// Modifiers of attacks that warcries exert, which the second pass also gets.
+    pub(in crate::calc::offence) exerted: Vec<Mod>,
+    /// Stats that the pass of an attack has apart from the skill output ([`pass_speed::stats`]).
+    pub(in crate::calc::offence) branch_stats: Poe1CalcOutput,
+}
+
 /// Speed, hit chance, critical strikes, and average damage of one weapon pass. Sets `TotalDPS`.
-/// Returns the modifiers of attacks that warcries exert, which the second pass also gets.
 pub(in crate::calc::offence) fn hit_pass<'a>(
     env: &Env<'a>,
     (skill, pass): (&MainSkill<'a>, HitPass<'_, 'a>),
@@ -231,7 +243,7 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     cfg: &EvalConfig,
     out: &mut Poe1CalcOutput,
     capture: &mut impl FnMut(SkillStage<'_>, &MainSkill<'_>, &ModDB<'_>, &EvalConfig),
-) -> (timing::Timing, Vec<Mod>) {
+) -> PassResult {
     let action_speed = out.stat("ActionSpeedMod").max(f64::EPSILON);
     run_skill_func(skill_funcs::pre_skill_type, env, skill, db, cfg, out);
     let timing = timing::calculate(env, skill, db, cfg, out);
@@ -259,29 +271,9 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     timing::trauma::apply(db, cfg, &rates, out);
     capture(SkillStage::Speed, skill, db, cfg);
     let speeds = (action_speed, totem_action);
-    let skill_speed = record_speed(env, skill, (db, cfg), speeds, &timing, out);
+    let (skill_speed, branch) = record_speed(env, skill, (db, cfg), speeds, &timing, out);
     costs::calculate(skill, db, cfg, out);
-    let shield_protects = env
-        .db
-        .flag(&["EnergyShieldProtectsMana"], &EvalConfig::default());
-    out.set(
-        "ManaCostPayablePool",
-        out.stat("ManaUnreserved")
-            + if shield_protects {
-                out.stat("EnergyShield")
-            } else {
-                0.0
-            },
-    );
-    // Added damage that depends on the cost, and Manaforged Arrows, read these.
-    for stat in [
-        "LifeCost",
-        "LifeUnreserved",
-        "ManaCost",
-        "ManaCostPayablePool",
-    ] {
-        db.state.set_stat(stat, out.stat(stat));
-    }
+    share_costs(env, db, out);
     run_skill_func(skill_funcs::pre_damage, env, skill, db, cfg, out);
     let uses = match pass {
         HitPass::Only => Some(skill_speed),
@@ -325,7 +317,52 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     timing::set_hit_time(skill, db, cfg, out);
     timing::frozen_sweep_timing(env, skill, cfg, out);
     record_total_dps(db, cfg, out);
-    (timing, exerted)
+    let branch_stats = branch_stats((skill, db, cfg), branch, &timing, out);
+    PassResult {
+        timing,
+        exerted,
+        branch_stats,
+    }
+}
+
+/// Stats that the pass of an attack has apart from its output. Upstream sets them only in some
+/// branches. The pass of another skill is the skill output.
+fn branch_stats(
+    store: (&MainSkill<'_>, &dyn ModStore, &EvalConfig),
+    branch: SpeedBranch,
+    timing: &timing::Timing,
+    out: &Poe1CalcOutput,
+) -> Poe1CalcOutput {
+    if store.0.is_attack() {
+        pass_speed::stats(store, branch, timing, out.stat("Time"), out)
+    } else {
+        Poe1CalcOutput::default()
+    }
+}
+
+/// Sets the pool that pays the mana cost, and gives the skill the costs and the pools.
+fn share_costs(env: &Env<'_>, db: &mut ModDB<'_>, out: &mut Poe1CalcOutput) {
+    let shield_protects = env
+        .db
+        .flag(&["EnergyShieldProtectsMana"], &EvalConfig::default());
+    out.set(
+        "ManaCostPayablePool",
+        out.stat("ManaUnreserved")
+            + if shield_protects {
+                out.stat("EnergyShield")
+            } else {
+                0.0
+            },
+    );
+    // Added damage that depends on the cost, and Manaforged Arrows, read these.
+    for stat in [
+        "LifeCost",
+        "LifeUnreserved",
+        "ManaCost",
+        "ManaCostPayablePool",
+    ] {
+        db.state.set_stat(stat, out.stat(stat));
+    }
 }
 
 /// Sets the condition that the accuracy rating of the hand is higher than maximum life.
@@ -353,7 +390,7 @@ pub(super) fn record_total_dps(db: &dyn ModStore, cfg: &EvalConfig, out: &mut Po
 }
 
 /// Sets the uses per second of a skill that the player uses, throws as a trap or a mine, or that
-/// another skill triggers. Returns it.
+/// another skill triggers. Returns it, with the branch that found it.
 fn record_speed(
     env: &Env<'_>,
     skill: &MainSkill<'_>,
@@ -361,19 +398,22 @@ fn record_speed(
     (action_speed, totem_action): (f64, Option<f64>),
     timing: &timing::Timing,
     out: &mut Poe1CalcOutput,
-) -> f64 {
+) -> (f64, SpeedBranch) {
     let mut cast_rate = None;
+    let mut branch = SpeedBranch::Fixed;
     let thrown = timing::traps::throw_time(env, skill, db, cfg, action_speed, out);
     let (skill_speed, time) = if let Some(thrown) = thrown {
         let time = thrown.max(timing.cooldown.unwrap_or(0.0));
         (1.0 / time, time)
     } else if let Some((speed, time)) = timing::triggers::triggered_speed(db, cfg) {
         out.set("TriggerTime", time);
+        branch = SpeedBranch::Triggered(time);
         (speed, time)
     } else {
         let (speed, rate) = speed(db, skill, cfg, action_speed, totem_action, timing);
         if let Some(rate) = rate {
             timing::totems::apply_fire_once(skill, db, cfg, rate, out);
+            branch = SpeedBranch::General(rate, totem_action);
         }
         if let Some(totem) = totem_action {
             out.set("TotemActionSpeed", totem);
@@ -388,7 +428,7 @@ fn record_speed(
     if let Some(rate) = cast_rate.filter(|_| !skill.is_attack()) {
         out.set("CastRate", rate);
     }
-    skill_speed
+    (skill_speed, branch)
 }
 
 /// Number of copies of the skill that hit at the same time (`QuantityMultiplier`).

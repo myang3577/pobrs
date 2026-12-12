@@ -16,6 +16,8 @@ pub(in crate::calc::offence) struct OffHand<'a, 'e> {
     pub(in crate::calc::offence) out: Poe1CalcOutput,
     pub(in crate::calc::offence) db: ModDB<'a>,
     pub(in crate::calc::offence) cfg: EvalConfig,
+    /// Stats that the pass has apart from its output, which upstream sets only in some branches.
+    pub(in crate::calc::offence) branch_stats: Poe1CalcOutput,
 }
 
 /// Results of the hit passes of a skill.
@@ -25,6 +27,8 @@ pub(in crate::calc::offence) struct Passes<'a, 'e> {
     pub(in crate::calc::offence) double_hits: bool,
     /// Outputs of the main hand and the off hand pass of a dual wielded attack.
     pub(in crate::calc::offence) hands: Option<(Poe1CalcOutput, OffHand<'a, 'e>)>,
+    /// Stats that the first pass has apart from its output.
+    pub(in crate::calc::offence) branch_stats: Poe1CalcOutput,
 }
 
 /// Runs the hit passes of a skill. `off_hand` has the base modifiers of the off hand pass.
@@ -36,11 +40,11 @@ pub(in crate::calc::offence) fn run<'a, 'e>(
     capture: &mut impl FnMut(SkillStage<'_>, &MainSkill<'_>, &ModDB<'_>, &EvalConfig),
 ) -> Passes<'a, 'e> {
     let pass = off_hand.map_or(HitPass::Only, |(off, off_db)| HitPass::First(off, off_db));
-    let (timing, exerted) = hit_pass(env, (skill, pass), db, cfg, out, capture);
+    let first = hit_pass(env, (skill, pass), db, cfg, out, capture);
     let double_hits = modlib::skill_data_flag(db, cfg, "doubleHitsWhenDualWielding");
     let hands = off_hand.map(|off_hand| {
         let main = out.clone();
-        let off = off_hand_hit_pass(env, off_hand, db, out, exerted, capture);
+        let off = off_hand_hit_pass(env, off_hand, db, out, first.exerted, capture);
         record_hand("MainHand", &main, out);
         record_hand("OffHand", &off.out, out);
         let off_hand_speed = db.flag(&["UseOffhandAttackSpeed"], cfg);
@@ -50,9 +54,10 @@ pub(in crate::calc::offence) fn run<'a, 'e>(
         (main, off)
     });
     Passes {
-        timing,
+        timing: first.timing,
         double_hits,
         hands,
+        branch_stats: first.branch_stats,
     }
 }
 
@@ -107,12 +112,13 @@ fn off_hand_hit_pass<'a, 'e>(
     let mut off_cfg = off_skill.config();
     off_cfg.distance = off_skill.skill_distance(env);
     let pass = (off_skill, HitPass::Second);
-    hit_pass(env, pass, &mut off_db, &off_cfg, &mut off, capture);
+    let result = hit_pass(env, pass, &mut off_db, &off_cfg, &mut off, capture);
     OffHand {
         skill: off_skill,
         out: off,
         db: off_db,
         cfg: off_cfg,
+        branch_stats: result.branch_stats,
     }
 }
 
