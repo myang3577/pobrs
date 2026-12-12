@@ -42,6 +42,7 @@ mod item_cache_tests;
 pub(crate) mod item_views;
 pub(crate) mod jewel_views;
 pub(crate) mod override_views;
+pub(crate) mod party_view;
 pub(crate) mod session_view;
 pub(crate) mod set_views;
 pub(crate) mod skill_views;
@@ -120,6 +121,8 @@ pub struct BuildView {
     pub custom_mod_blocks: Vec<CustomModBlockView>,
     /// Build notes.
     pub notes: String,
+    /// The Party tab.
+    pub party: party_view::PartyView,
     /// Passive tree version of the active spec. The UI reloads the tree when it changes.
     pub tree_version: Option<String>,
     /// Allocated passive node ids of the active tree spec.
@@ -327,6 +330,7 @@ pub(crate) fn build_view(
         visible_config_options: config_usage.visible_options,
         custom_mod_blocks: custom_mod_blocks_view(doc),
         notes: doc.notes.clone().unwrap_or_default(),
+        party: party_view::party_view(doc),
         tree_version: active_spec(doc).and_then(|spec| spec.tree_version.clone()),
         allocated_nodes: allocated_nodes(doc),
         allocation_counts,

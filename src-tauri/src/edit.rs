@@ -18,6 +18,9 @@ mod history_tests;
 #[cfg(test)]
 mod imbued_tests;
 pub(crate) mod items;
+pub(crate) mod party;
+#[cfg(test)]
+mod party_tests;
 pub(crate) mod passive;
 #[cfg(test)]
 mod passive_tests;

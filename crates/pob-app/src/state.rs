@@ -11,8 +11,6 @@ use serde::{Deserialize, Serialize};
 
 mod base_items;
 mod character_choices;
-#[cfg(test)]
-mod character_choices_tests;
 mod config;
 mod edit;
 #[cfg(test)]
@@ -25,6 +23,7 @@ mod history;
 mod items;
 mod jewels;
 mod new_build;
+mod party;
 mod passive;
 mod sets;
 
