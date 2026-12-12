@@ -182,7 +182,6 @@ pub struct TreeNode {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unlock_constraint: bool,
     /// `PoE 2` ascendancy node that costs no point (upstream `isFreeAllocate`).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub free_allocate: bool,
 }
 

@@ -60,7 +60,7 @@ fn point_budgets_follow_upstream_build_progress() -> TestResult {
 /// A tree node for [`counting_tree`], with the flag `flag` when it has one.
 fn node(id: u32, kind: &str, ascendancy: Option<&str>, flag: Option<&str>) -> serde_json::Value {
     let mut node = serde_json::json!({
-        "mastery_effect_ids": [], "id": id, "name": format!("Node {id}"), "kind": kind,
+        "mastery_effect_ids": [], "free_allocate": false, "id": id, "name": format!("Node {id}"), "kind": kind,
         "ascendancy_name": ascendancy, "out_edges": [], "in_edges": [], "stats": [],
         "grant_passive_points": 0
     });

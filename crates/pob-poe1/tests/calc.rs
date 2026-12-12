@@ -125,7 +125,7 @@ const START: u32 = 1;
 
 fn node_json(node: &Node) -> Value {
     json!({
-        "mastery_effect_ids": [],
+        "mastery_effect_ids": [], "free_allocate": false,
         "id": node.0, "name": node.1, "kind": node.2, "ascendancy_name": null,
         "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
         "out_edges": [], "in_edges": [], "stats": node.3, "grant_passive_points": 0
@@ -166,7 +166,7 @@ fn aura_gem(name: &str, is_support: bool) -> Value {
     };
     json!({"additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed", "id": format!("Gem{name}"), "name": name, "granted_effect_id": name,
            "secondary_granted_effect_id": null, "tags": tags, "req_str": 0, "req_dex": 0,
-           "req_int": 0, "natural_max_level": 20, "is_support": is_support})
+           "req_int": 0, "natural_max_level": 20, "is_lineage": false, "is_support": is_support})
 }
 
 /// Skill flags that upstream skills with these skill types have.
@@ -349,7 +349,7 @@ fn data() -> Result<GameDataBundle, serde_json::Error> {
             {"additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed", "id": "Metadata/Items/Gems/SkillGemTestStrike", "name": "TestStrike",
                   "granted_effect_id": "TestStrike", "secondary_granted_effect_id": null,
                   "tags": ["attack", "grants_active_skill", "melee"], "req_str": 0, "req_dex": 0, "req_int": 0,
-                  "natural_max_level": 20, "is_support": false}],
+                  "natural_max_level": 20, "is_lineage": false, "is_support": false}],
         "skills": [aura_skill(), support_skill(), awakened_support_skill(),
             attack_support("Brutality", "support_more_damage", &[30.0, 30.0]),
             attack_support("Added Fire", "attack_minimum_added_fire_damage", &[10.0, 10.0]), {"quality_stats": [], "alt_quality_stats": [], "id": "TestStrike", "name": "TestStrike", "is_support": false, "cast_time": 1,

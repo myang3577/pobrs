@@ -23,11 +23,11 @@ pub struct RuneSlotMods {
     /// Level that an item with the rune requires.
     pub req_level: u32,
     /// How many of the augment the character can use (`limit`). `None` for no limit.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "Option::deserialize")]
     pub limit: Option<u32>,
     /// Name of the limit that the augment shares with other augments (`limitId`). `None` when
     /// the limit is of this augment only.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "Option::deserialize")]
     pub limit_id: Option<String>,
 }
 

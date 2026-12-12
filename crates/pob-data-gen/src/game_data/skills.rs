@@ -54,7 +54,6 @@ pub struct GemDef {
     pub is_support: bool,
     /// Upstream `isLineage` of the granted effect (`PoE` 2 supports): a lineage support, which
     /// only a limited number of groups can have.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub is_lineage: bool,
     /// Gem lists that offer the gem.
     pub listing: GemListing,

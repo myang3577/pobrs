@@ -143,7 +143,7 @@ fn rejects_poe2_builds_across_catalog_search_and_apply() -> TestResult {
                          "base_int": 15, "start_node": 1, "ascendancies": []}],
             "mastery_effects": {},
             "groups": [{"id": 1, "x": 0.0, "y": 0.0, "orbits": [0], "nodes": [1]}],
-            "nodes": [{"mastery_effect_ids": [], "id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
+            "nodes": [{"mastery_effect_ids": [], "free_allocate": false, "id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
                        "class_start_index": null, "group_id": 1, "orbit": 0, "orbit_index": 0,
                        "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0}],
         }),

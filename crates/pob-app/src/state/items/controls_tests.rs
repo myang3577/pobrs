@@ -47,20 +47,20 @@ fn poe2_rune_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
         {
             "name": "Desert Rune",
             "slots": [
-                {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "slot": "armour", "kind": "Rune", "lines": ["+12% to Fire Resistance"], "bonded": []},
-                {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "slot": "weapon", "kind": "Rune", "lines": ["Adds 7 to 11 Fire Damage"], "bonded": []}
+                {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null, "slot": "armour", "kind": "Rune", "lines": ["+12% to Fire Resistance"], "bonded": []},
+                {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null, "slot": "weapon", "kind": "Rune", "lines": ["Adds 7 to 11 Fire Damage"], "bonded": []}
             ]
         },
         {
             "name": "Storm Rune",
             "slots": [
-                {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "slot": "armour", "kind": "Rune", "lines": ["+12% to Lightning Resistance"], "bonded": []}
+                {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null, "slot": "armour", "kind": "Rune", "lines": ["+12% to Lightning Resistance"], "bonded": []}
             ]
         },
         {
             "name": "Iron Rune",
             "slots": [
-                {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "slot": "weapon", "kind": "Rune", "lines": ["20% increased Physical Damage"], "bonded": []}
+                {"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null, "slot": "weapon", "kind": "Rune", "lines": ["20% increased Physical Damage"], "bonded": []}
             ]
         }
     ]))?;
