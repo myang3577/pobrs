@@ -175,6 +175,8 @@ interface SidebarRow {
   readonly note: string | null;
   /** Line under a Full DPS skill row: the part of the skill, or the minion and its skill. */
   readonly skill_part: string | null;
+  /** The skill that has the best effect of a Full DPS row, shown as "from X" under the row. */
+  readonly source: string | null;
   /** Whether the value is bad, for example a negative resistance. */
   readonly negative: boolean;
   /** Stat whose breakdown explains the value. */

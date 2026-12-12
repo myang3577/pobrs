@@ -1,2 +1,0 @@
-# Penance Mark summons a hostile minion, which upstream calculates with the enemy as its parent
-poe1/output/Minion

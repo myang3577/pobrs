@@ -141,6 +141,30 @@ impl World {
         }
     }
 
+    /// Gives the minion `minion` the skill `MinionCry` with the skill data `data`, which gives
+    /// `given`.
+    pub(super) fn with_cry(&mut self, minion: &str, data: &[&str], given: Value) {
+        let data: Vec<Value> = data
+            .iter()
+            .map(|key| skill_data(key, &json!(true)))
+            .collect();
+        self.skill(
+            "MinionCry",
+            json!({"skill_types": ["Buff"], "base_mods": data, "stat_sets": stat_sets(&[], given)}),
+        );
+        self.minion(minion, json!({"skill_list": ["MinionStrike", "MinionCry"]}));
+    }
+
+    /// Adds the skill `id`, which raises the spectres of the build.
+    pub(super) fn raise_spectre_skill(&mut self, id: &str) {
+        self.skill(
+            id,
+            json!({"skill_types": ["Spell", "Minion", "CreatesMinion"],
+                "stat_sets": [{"base_flags": ["spell", "minion", "spectre"], "stat_map": {},
+                    "stat_keys": [], "constant_stats": [], "levels": []}]}),
+        );
+    }
+
     /// Gives the gem of the skill `id` the second skill `secondary`.
     pub(super) fn secondary_skill(&mut self, id: &str, secondary: &str) {
         let Some(gems) = self.data["gems"].as_array_mut() else {

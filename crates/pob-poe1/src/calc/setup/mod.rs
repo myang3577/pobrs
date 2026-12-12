@@ -334,6 +334,9 @@ fn set_up_enemy(
     (enemy_level, constants): (u32, &Poe1Constants),
 ) -> Enemy {
     add_pinnacle_boss(db, config);
+    // The accuracy of a monster of the level of the enemy (`CalcSetup.lua:689`).
+    let accuracy = constants.monster_tables.accuracy.at_level(enemy_level);
+    enemy_db.add_mod(Mod::number("Accuracy", ModType::Base, accuracy).with_source("Base"));
     boss_skill::apply((db, enemy_db), config, data, (enemy_level, constants));
     let enemy = Enemy::from_config(config, enemy_level, constants);
     for m in enemy.mods() {

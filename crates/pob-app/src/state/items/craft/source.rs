@@ -118,6 +118,16 @@ pub(super) fn is_pool(source: AffixSource) -> bool {
     )
 }
 
+/// Returns true for the modifier tables that upstream crafts an item from (`ItemClass.affixes`).
+/// Bench crafts are not in them: upstream keeps them as crafted lines.
+pub(super) fn is_craft_table(game: Game, source: AffixSource) -> bool {
+    match (game, source) {
+        (_, AffixSource::Master) => false,
+        (Game::Poe1, AffixSource::Fossil) | (Game::Poe2, AffixSource::RuneInfluenced) => true,
+        _ => is_pool(source),
+    }
+}
+
 /// Returns true when the item types of `affix` allow `base`.
 pub(super) fn allows_base(game: Game, affix: &ItemAffixDef, base: &BaseItemDef) -> bool {
     let sub_type = base.sub_type.as_deref();
