@@ -1,6 +1,4 @@
-poe2/variations/items/1oMAVH1Zttgz/crit
 poe2/variations/items/B-iYfZBN_50L/levels
 poe2/variations/items/RPEDNm2Cy5Vy/levels
 poe2/variations/items/X__zHquFYvdW/levels
-poe2/variations/items/as6dah_NbMuq/crit
 poe2/variations/items/xLtX_75reIyy/2 2

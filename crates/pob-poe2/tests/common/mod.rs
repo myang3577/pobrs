@@ -22,6 +22,8 @@ pub(crate) fn standard_constants() -> Result<pob_data_gen::constants::Poe2Consta
     let entries = [
         ("min_fire", "SkillData", "LIST", Some("FireMin"), 0),
         ("max_fire", "SkillData", "LIST", Some("FireMax"), 0),
+        ("min_cold", "SkillData", "LIST", Some("ColdMin"), 0),
+        ("max_cold", "SkillData", "LIST", Some("ColdMax"), 0),
         (
             "min_lightning",
             "SkillData",
