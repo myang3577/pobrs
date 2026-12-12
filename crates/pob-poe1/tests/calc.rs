@@ -26,7 +26,10 @@ mod calc {
             mod limits;
         }
         mod named_buffs;
-        mod party;
+        mod party {
+            mod export;
+            mod members;
+        }
         mod reservation;
         mod self_buffs;
         mod self_debuffs;

@@ -151,6 +151,9 @@ pub fn calculate_request(
     let mut env = setup::build_env(doc, &own_doc, data, request.mode)?;
     let mut output = Poe1CalcOutput::default();
     defence::calculate(&mut env, &mut output);
+    if let Some(exports) = env.party_exports.take() {
+        output.party_exports = Some(buffs::party::export::finish(&env, &output, exports));
+    }
     let mut queries = ModQueries::new(request);
     offence::calculate(&mut env, &mut output, &mut queries);
     if env.db.flag(&["AdditionalRingSlot"], &EvalConfig::default()) {

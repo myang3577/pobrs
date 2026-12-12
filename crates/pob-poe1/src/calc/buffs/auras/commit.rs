@@ -53,6 +53,7 @@ pub(super) fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut 
     let totem_names = pass.totem_auras.names();
     pass.totem_auras.apply(&mut env.db);
     pass.minion_buffs.commit(env);
+    env.party_exports = pass.exports.take();
     // Each merged self buff counts once, except buffs of `thisIsNotABuff` skills
     // (`CalcPerform.lua:3445`).
     let buff_count = pass

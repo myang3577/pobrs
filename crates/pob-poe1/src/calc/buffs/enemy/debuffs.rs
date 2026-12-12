@@ -29,7 +29,11 @@ pub(in crate::calc::buffs) struct DebuffPass {
 
 /// Number of stacks of a debuff, and whether a stack source (`effectStackVar` or `SkillData`
 /// `stackCount`) exists. Without a stack source, upstream applies one stack.
-fn stack_count(skill_db: &dyn ModStore, cfg: &EvalConfig, meta: &GlobalEffectMeta) -> (f64, bool) {
+pub(in crate::calc::buffs) fn stack_count(
+    skill_db: &dyn ModStore,
+    cfg: &EvalConfig,
+    meta: &GlobalEffectMeta,
+) -> (f64, bool) {
     let Some(var) = &meta.stack_var else {
         let data = skill_data_num(skill_db, cfg, "stackCount");
         return (data.unwrap_or(1.0), data.is_some());

@@ -2,6 +2,7 @@
 //! `CalcPerform.lua`.
 
 mod convert;
+pub(in crate::calc) mod export;
 #[cfg(test)]
 mod tests;
 

@@ -2,7 +2,7 @@
 //! `CalcDefence.lua`, and `CalcOffence.lua` read `actor.partyMembers`). The boxes are upstream
 //! exports.
 
-use super::debuffs::aura_debuff;
+use super::super::debuffs::aura_debuff;
 use crate::calc::fixtures::{
     START_NODE, SkillSpec, add_skill, assert_close, eval_bundle, rusted_sword, spell_group,
 };

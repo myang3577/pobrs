@@ -28,6 +28,11 @@ pub(in crate::calc) struct GlobalEffectMeta {
     pub(in crate::calc) stack_limit_var: Option<String>,
     pub(in crate::calc) div: Option<f64>,
     pub(in crate::calc) limit: Option<f64>,
+    /// The fields of the tag, other than `type`, which a party export writes.
+    pub(in crate::calc) fields: BTreeMap<String, serde_json::Value>,
+    /// The stat value of a `FLAG` modifier of the stat map. Upstream keeps it as the value of the
+    /// modifier, which a party export writes.
+    pub(in crate::calc) flag_value: Option<f64>,
 }
 
 impl GlobalEffectMeta {
@@ -62,6 +67,8 @@ impl GlobalEffectMeta {
             stack_limit_var: str_field(tag, "effectStackLimitVar"),
             div: f64_field(tag, "div"),
             limit: f64_field(tag, "limit"),
+            fields: tag.fields.clone(),
+            flag_value: None,
         })
     }
 }
@@ -407,6 +414,21 @@ pub(in crate::calc) fn template_mod(
     Some((converted, global))
 }
 
+/// A modifier of the stat map with the value `value` (`mergeLevelMod`).
+fn level_mod(
+    template: &StatModTemplate,
+    value: f64,
+    source: &str,
+) -> Option<(Mod, Option<GlobalEffectMeta>)> {
+    let (m, mut global) = template_mod(template, value)?;
+    if m.mod_type == ModType::Flag
+        && let Some(meta) = &mut global
+    {
+        meta.flag_value = Some(value);
+    }
+    Some((m.with_source(source), global))
+}
+
 /// Resolves skill stats through the skill's own `stat_map` first, falling back to global
 /// `constants.skill_stat_map`, then appends the fixed `base_mods` of the skill. Returns each
 /// converted mod alongside optional `GlobalEffect` metadata.
@@ -430,8 +452,7 @@ pub(in crate::calc) fn stat_map_entries(
             mapping
                 .mods
                 .iter()
-                .filter_map(|t| template_mod(t, scaled))
-                .map(|(m, g)| (m.with_source(source), g)),
+                .filter_map(|t| level_mod(t, scaled, source)),
         );
         for group in &mapping.groups {
             let scaled = group.scaled_value(*value);
@@ -439,8 +460,7 @@ pub(in crate::calc) fn stat_map_entries(
                 group
                     .mods
                     .iter()
-                    .filter_map(|t| template_mod(t, scaled))
-                    .map(|(m, g)| (m.with_source(source), g)),
+                    .filter_map(|t| level_mod(t, scaled, source)),
             );
         }
     }

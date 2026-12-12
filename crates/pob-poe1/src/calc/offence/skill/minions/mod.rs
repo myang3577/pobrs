@@ -322,6 +322,8 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>, gear: Vec<SlotItem>) -> Env<'e
         applied_enemy_modifiers: Vec::new(),
         flask_recoveries: PendingFlaskRecoveries::default(),
         minion_buffs: Vec::new(),
+        party_exports: None,
+        tree_sources: BTreeMap::new(),
         party_extra_auras: Vec::new(),
         spectre_mods: Vec::new(),
         guardian: None,
