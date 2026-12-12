@@ -9,7 +9,6 @@ use super::parse::Parser;
 use super::scan::has_range_pair;
 use super::spec::CATALYST_LIST;
 use super::store::Target;
-use super::text::{non_blank_lines, sanitise_text};
 use super::{DEFAULT_ITEM_AFFIX_QUALITY, ParsedItem};
 
 /// Effective roll of an item modifier with a numeric range.
@@ -151,14 +150,7 @@ impl ParsedItem {
         parser.mod_sources = Some(Vec::new());
         parser.run();
         let mut sources = parser.mod_sources.take().unwrap_or_default();
-        let indexed: Vec<_> = raw
-            .text
-            .lines()
-            .enumerate()
-            .filter_map(|(index, line)| {
-                (!non_blank_lines(&sanitise_text(line)).is_empty()).then_some(index)
-            })
-            .collect();
+        let indexed = std::mem::take(&mut parser.line_numbers);
         sources.retain(|source| source.target != Target::Class);
         let advanced_copy = parser.has_headers;
         sources.sort_by_key(|source| {

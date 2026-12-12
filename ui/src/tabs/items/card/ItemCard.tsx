@@ -162,7 +162,7 @@ function ItemCard({
   );
   const hasHeaderArt = hasAllHeaderSlices(assets, art.headerKeys);
   const shownDiffs = useShownDiff(diffs);
-  const toggle = useLineToggle(item, itemId, toggleable);
+  const toggle = useLineToggle(itemId, toggleable);
   return (
     <article
       className={cardClassName(item.rarity, item.artRarity === "FOIL", hasHeaderArt)}

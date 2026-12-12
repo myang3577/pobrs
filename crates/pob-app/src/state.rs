@@ -47,7 +47,7 @@ use history::History;
 pub(crate) use items::active_item_set_ref;
 pub use items::{
     AffixGroupOption, AffixQuery, AffixTierOption, AltVariantControl, AnointPatch,
-    ApplyAffixRequest, CardLineRef, CharacterRuneOption, CharacterRuneSlot, ClusterJewelAffixPool,
+    ApplyAffixRequest, CharacterRuneOption, CharacterRuneSlot, ClusterJewelAffixPool,
     ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption, ClusterPatch,
     ClusterSkillOption, ClusterState, ComparedItem, CrucibleNode, CrucibleOption,
     DEFAULT_AFFIX_GROUP_LIMIT, FoulbornMod, FoulbornPatch, ItemAffixPool, ItemAffixPreviews,

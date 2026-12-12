@@ -2,22 +2,11 @@
 //! `ItemsTabClass:ToggleDisplayItemModLine`).
 
 use pob_poe2::item::{LineFlag, parse_mod_line};
-use serde::{Deserialize, Serialize};
 
-use super::controls::{find_item_mut, find_item_ref, item_controls_meta};
+use super::ItemReader;
+use super::controls::{find_item_mut, find_item_ref};
 use crate::state::edit::not_found;
 use crate::{AppError, AppState};
-
-/// A modifier line of an item card.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CardLineRef {
-    /// Text with the rolled values.
-    pub text: String,
-    /// Text with the ranges of the values.
-    pub range_text: String,
-    /// Number of earlier lines of the card with the same text.
-    pub occurrence: usize,
-}
 
 /// `line` with the `disabled` flag added or removed.
 fn toggled(line: &str) -> String {
@@ -30,44 +19,31 @@ fn toggled(line: &str) -> String {
 }
 
 impl AppState {
-    /// Turns a modifier line of `item_id` off, or on when it is off, and records it for undo.
+    /// Turns the modifier line at index `line` of the text of `item_id` off, or on when it is
+    /// off, and records it for undo. Each line of the item card gives its index.
     ///
     /// # Errors
     ///
-    /// Returns an error if no build is active or the item has no such line in its selected
-    /// variant.
-    pub fn toggle_item_mod_line(
-        &mut self,
-        item_id: u32,
-        line: &CardLineRef,
-    ) -> Result<(), AppError> {
+    /// Returns an error if no build is active, the data of its game is not loaded, or no line of
+    /// the item card is at `line`.
+    pub fn toggle_item_mod_line(&mut self, item_id: u32, line: usize) -> Result<(), AppError> {
         self.recorded(|state| {
             let doc = state.active_build_ref()?;
             let game = doc.game;
             let raw = find_item_ref(doc, item_id)?;
-            let meta = item_controls_meta(game, raw, state.bundle(game).map(|bundle| &bundle.data));
-            let selected = meta.selected_variant.filter(|_| !meta.uses_variant_groups);
-            let index = raw
-                .text
-                .lines()
-                .enumerate()
-                .filter(|(_, text)| {
-                    let parsed = parse_mod_line(text.trim());
-                    (parsed.line == line.text || parsed.line == line.range_text)
-                        && match (&parsed.variants, selected) {
-                            (Some(variants), Some(selected)) => variants.contains(&selected),
-                            _ => true,
-                        }
-                })
-                .nth(line.occurrence)
-                .map(|(index, _)| index)
-                .ok_or_else(|| not_found(format_args!("modifier line '{}'", line.text)))?;
+            let bundle = state.bundle(game).ok_or(AppError::BundleNotLoaded(game))?;
+            let card = ItemReader::new(game, Some(&bundle.data))
+                .card(raw, &bundle.constants, doc.meta.level)
+                .ok_or(AppError::BundleNotLoaded(game))?;
+            if !card.lines.iter().any(|shown| shown.source == Some(line)) {
+                return Err(not_found(format_args!("modifier line {line}")));
+            }
             let text: Vec<_> = raw
                 .text
                 .lines()
                 .enumerate()
                 .map(|(at, text)| {
-                    if at == index {
+                    if at == line {
                         toggled(text)
                     } else {
                         text.to_owned()
@@ -84,18 +60,11 @@ impl AppState {
 mod tests {
     use pob_core::Game;
 
-    use super::CardLineRef;
     use crate::edit_tests::{doc, state_with};
     use crate::tests::bundle;
     use crate::{AppState, evaluate_build};
 
-    fn line(text: &str, occurrence: usize) -> CardLineRef {
-        CardLineRef {
-            text: text.to_owned(),
-            range_text: text.to_owned(),
-            occurrence,
-        }
-    }
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
 
     fn strength(state: &AppState) -> Result<f64, Box<dyn std::error::Error>> {
         let build = doc(state)?;
@@ -105,42 +74,78 @@ mod tests {
             .ok_or_else(|| "missing strength".into())
     }
 
-    #[test]
-    fn a_disabled_line_stops_counting_until_it_is_turned_on()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let mut state = state_with(
+    /// A `PoE` 1 build that wears the ring `text`.
+    fn ring_state(text: &str) -> Result<AppState, Box<dyn std::error::Error>> {
+        let mut state = state_with(&format!(
             "<PathOfBuilding><Build level=\"40\" className=\"Marauder\"/>\
              <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree>\
-             <Items activeItemSet=\"1\"><Item id=\"1\">Rarity: RARE\nDoom Loop\nIron Ring\n\
-             +10 to Strength\n{range:0.5}+(20-40) to Strength\n+10 to Strength</Item>\
-             <ItemSet id=\"1\"><Slot name=\"Ring 1\" itemId=\"1\"/></ItemSet></Items></PathOfBuilding>",
-        )?;
+             <Items activeItemSet=\"1\"><Item id=\"1\">{text}</Item>\
+             <ItemSet id=\"1\"><Slot name=\"Ring 1\" itemId=\"1\"/></ItemSet></Items></PathOfBuilding>"
+        ))?;
         state.load_bundle(bundle(Game::Poe1)?);
+        Ok(state)
+    }
+
+    fn item_text(state: &AppState) -> Result<String, Box<dyn std::error::Error>> {
+        Ok(doc(state)?.items[0].text.clone())
+    }
+
+    #[test]
+    fn a_disabled_line_stops_counting_until_it_is_turned_on() -> TestResult {
+        let mut state = ring_state(
+            "Rarity: RARE\nDoom Loop\nIron Ring\n\
+             +10 to Strength\n{range:0.5}+(20-40) to Strength\n+10 to Strength",
+        )?;
         let full = strength(&state)?;
-        state.toggle_item_mod_line(1, &line("+10 to Strength", 1))?;
+        state.toggle_item_mod_line(1, 5)?;
         assert_eq!(
-            doc(&state)?.items[0].text,
+            item_text(&state)?,
             "Rarity: RARE\nDoom Loop\nIron Ring\n+10 to Strength\n{range:0.5}+(20-40) to Strength\n{disabled}+10 to Strength"
         );
         assert!((full - strength(&state)? - 10.0).abs() < f64::EPSILON);
-        let ranged = CardLineRef {
-            text: "+30 to Strength".to_owned(),
-            range_text: "+(20-40) to Strength".to_owned(),
-            occurrence: 0,
-        };
-        state.toggle_item_mod_line(1, &ranged)?;
-        assert!(
-            doc(&state)?.items[0]
-                .text
-                .contains("{disabled}{range:0.5}+(20-40) to Strength")
+        state.toggle_item_mod_line(1, 5)?;
+        assert!(!item_text(&state)?.contains("{disabled}"));
+        // Only the lines of the card can change.
+        assert!(state.toggle_item_mod_line(1, 0).is_err());
+        assert!(state.toggle_item_mod_line(1, 6).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn a_click_turns_off_the_line_it_is_on_when_another_line_has_its_rolled_text() -> TestResult {
+        let mut state = ring_state(
+            "Rarity: RARE\nDoom Loop\nIron Ring\n+30 to Strength\n{range:0.5}+(20-40) to Strength",
+        )?;
+        state.toggle_item_mod_line(1, 4)?;
+        assert_eq!(
+            item_text(&state)?,
+            "Rarity: RARE\nDoom Loop\nIron Ring\n+30 to Strength\n{disabled}{range:0.5}+(20-40) to Strength"
         );
-        state.toggle_item_mod_line(1, &ranged)?;
-        state.toggle_item_mod_line(1, &line("+10 to Strength", 1))?;
-        assert!(!doc(&state)?.items[0].text.contains("{disabled}"));
+        Ok(())
+    }
+
+    #[test]
+    fn a_line_of_an_alternate_variant_turns_off() -> TestResult {
+        let mut state = ring_state(
+            "Rarity: UNIQUE\nTwin Loop\nIron Ring\nVariant: Might\nVariant: Speed\n\
+             Selected Variant: 1\nHas Alt Variant: true\nSelected Alt Variant: 2\nImplicits: 0\n\
+             {variant:1}+10 to Strength\n{variant:2}+20 to Strength",
+        )?;
+        let card = {
+            let build = doc(&state)?;
+            let bundle = state.bundle(Game::Poe1).ok_or("missing bundle")?;
+            crate::ItemReader::new(Game::Poe1, Some(&bundle.data))
+                .card(&build.items[0], &bundle.constants, build.meta.level)
+                .ok_or("missing card")?
+        };
+        let sources: Vec<_> = card.lines.iter().map(|line| line.source).collect();
+        assert_eq!(sources, [Some(9), Some(10)]);
+        state.toggle_item_mod_line(1, 10)?;
         assert!(
-            state
-                .toggle_item_mod_line(1, &line("+99 to Strength", 0))
-                .is_err()
+            item_text(&state)?
+                .ends_with("{variant:1}+10 to Strength\n{disabled}{variant:2}+20 to Strength"),
+            "{}",
+            item_text(&state)?
         );
         Ok(())
     }

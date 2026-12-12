@@ -54,6 +54,7 @@ impl Parser<'_> {
             raw: raw.to_owned(),
             text,
             tags,
+            source: self.line_numbers.get(self.pos).copied(),
         };
         if let Some(sources) = &mut self.mod_sources {
             sources.push(ModSource {

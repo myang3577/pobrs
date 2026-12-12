@@ -37,7 +37,8 @@ function toggleTitle(disabled: boolean): string {
 
 /** The text of `mod`, as a button that turns the line off or on when `onToggle` is given. */
 function modText(mod: ItemMod, onToggle: ModBlockProps["onToggle"]): JSX.Element | string {
-  if (onToggle === undefined) {
+  // A line that the item text does not hold cannot change.
+  if (onToggle === undefined || mod.source === null) {
     return mod.text;
   }
   return (

@@ -139,6 +139,8 @@ interface ItemCardLine {
   /** Whether the calculation reads the whole line. */
   readonly supported: boolean;
   readonly disabled: boolean;
+  /** Index of the line in the item text. `null` when the text does not hold the line. */
+  readonly source: number | null;
 }
 
 /** A line of what a flask, charm, or tincture does when it is used. */

@@ -34,7 +34,6 @@ pub use craft::{
     ItemCraftPatch, ItemCraftState, TaggedModLine, item_craft_state, item_craft_state_with_data,
 };
 pub use item_ranking::ItemRankingSnapshot;
-pub use mod_lines::CardLineRef;
 pub use pool::{
     ComparedItem, ItemChange, ItemComparison, ItemComparisonSnapshot, compatible_build_item_slots,
     compatible_item_slots, equipment_slots,

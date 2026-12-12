@@ -201,6 +201,7 @@ fn rebuild_lines(
     data: &GameDataBundle,
 ) -> Vec<ModLine> {
     let mut disabled = disabled_counts(item);
+    let mut sources = text_rune_sources(item);
     let mut rebuilt: Vec<Rebuilt> = Vec::new();
     let sockets = usize::try_from(item.sockets).unwrap_or(0);
     for name in names.iter().take(sockets).filter(|n| *n != "None") {
@@ -235,13 +236,29 @@ fn rebuild_lines(
                 *count -= 1;
                 flags.insert(LineFlag::Disabled);
             }
+            // A rebuilt line stands for the rune line of the text with the same stripped text.
+            let key = line_parts(&line).0;
+            let source = sources
+                .iter()
+                .position(|(text, _)| *text == key)
+                .map(|at| sources.remove(at).1);
             ModLine {
                 line,
                 flags,
                 augment_kind: Some(r.kind),
+                source,
                 ..ModLine::default()
             }
         })
+        .collect()
+}
+
+/// The stripped text of each rune line of the item text, with its index in the text.
+fn text_rune_sources(item: &Item) -> Vec<(String, usize)> {
+    item.active_lines()
+        .into_iter()
+        .filter(|l| l.has(LineFlag::Rune))
+        .filter_map(|l| Some((line_parts(&l.text()).0, l.source?)))
         .collect()
 }
 

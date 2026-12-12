@@ -27,6 +27,8 @@ interface ItemMod {
   readonly rolledText: string;
   /** Text with the ranges of the values. */
   readonly rangeText: string;
+  /** Index of the line in the item text. `null` when the text does not hold the line. */
+  readonly source: number | null;
 }
 
 interface ItemProperty {
@@ -244,7 +246,7 @@ function recordModBadges(draft: Draft, line: string, tags: string): void {
   }
 }
 
-function addMod(draft: Draft, line: string): void {
+function addMod(draft: Draft, line: string, source: number): void {
   const tags = TAGS.exec(line)?.[0] ?? "";
   const implicit = draft.implicitCount > 0;
   draft.implicitCount = Math.max(0, draft.implicitCount - 1);
@@ -256,6 +258,7 @@ function addMod(draft: Draft, line: string): void {
       kind: modKind(line, tags, implicit),
       rangeText: text,
       rolledText: text,
+      source,
       supported: true,
       tags: variantTagsOf(tags),
       text,
@@ -399,8 +402,8 @@ function addStandaloneHeader(draft: Draft, line: string): boolean {
   return false;
 }
 
-function addLine(draft: Draft, raw: string): void {
-  const line = raw.trim();
+function addLine(draft: Draft, { index, text }: BodyLine): void {
+  const line = text.trim();
   if (line === "" || SEPARATOR.test(line) || addStandaloneHeader(draft, line)) {
     return;
   }
@@ -411,12 +414,18 @@ function addLine(draft: Draft, raw: string): void {
   }
   const keyValue = KEY_VALUE.exec(line);
   if (!addKeyValue(draft, keyValue?.groups?.["key"] ?? "", keyValue?.groups?.["value"] ?? "")) {
-    addMod(draft, line);
+    addMod(draft, line, index);
   }
 }
 
 /** The base of an item as the backend resolves it, with the base lines of the variants. */
 type ResolvedBase = Pick<ItemCraftState, "base_lines" | "base_name">;
+
+/** A line of the item text and its index in the text. */
+interface BodyLine {
+  readonly index: number;
+  readonly text: string;
+}
 
 interface Header {
   readonly artRarity: ItemArtRarity;
@@ -424,7 +433,7 @@ interface Header {
   readonly name: string;
   readonly baseType: string | undefined;
   /** The lines after the name and base lines. */
-  readonly body: readonly string[];
+  readonly body: readonly BodyLine[];
 }
 
 /** Splits the rarity line and the name lines from the rest of the text. */
@@ -443,7 +452,9 @@ function parseHeader(raw: string): Header {
   return {
     artRarity,
     baseType: baseType || undefined,
-    body: afterRarity.slice(nameCount).map((line) => line.trim()),
+    body: afterRarity
+      .slice(nameCount)
+      .map((line, at) => ({ index: rarityIndex + 1 + nameCount + at, text: line.trim() })),
     name,
     rarity,
   };
@@ -482,13 +493,14 @@ function resolvedArtRarity(artRarity: ItemArtRarity, isFoil: boolean): ItemArtRa
  */
 function withVariantBase(header: Header, base: ResolvedBase | undefined): Header {
   const baseLines = base?.base_lines ?? [];
-  if (baseLines.length === 0 || !baseLines.every((line) => header.body.includes(line))) {
+  const texts = new Set(header.body.map(({ text }) => text));
+  if (baseLines.length === 0 || !baseLines.every((line) => texts.has(line))) {
     return header;
   }
   return {
     ...header,
     baseType: base?.base_name,
-    body: header.body.filter((line) => !baseLines.includes(line)),
+    body: header.body.filter(({ text }) => !baseLines.includes(text)),
   };
 }
 

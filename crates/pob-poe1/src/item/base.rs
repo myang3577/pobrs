@@ -151,6 +151,7 @@ impl Parser<'_> {
                     raw: line.clone(),
                     text: line.clone(),
                     tags: ItemModTags::default(),
+                    source: None,
                 })
                 .collect();
             self.pending_buff_lines.clone_from(&base.buff_lines);

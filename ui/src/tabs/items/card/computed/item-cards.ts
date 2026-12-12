@@ -10,7 +10,6 @@ import type {
 } from "../../../../backend/types";
 import { createContext, useContext, useEffect, useState } from "react";
 import type { AffixCommands } from "../../../../backend/types/affixes";
-import type { CardLineRef } from "../../../../backend/types/commands";
 
 interface ItemCardSource {
   /** Cards of the items of the build, by item ID. */
@@ -34,8 +33,8 @@ interface ItemCardSource {
   ) => Promise<readonly (number | null)[]>;
   /** Changes when the build changes. */
   readonly revision: number;
-  /** Turns a modifier line of a build item off, or on when it is off. */
-  readonly onToggleLine: (itemId: number, line: CardLineRef) => Promise<boolean>;
+  /** Turns the line at index `line` of the text of a build item off, or on when it is off. */
+  readonly onToggleLine: (itemId: number, line: number) => Promise<boolean>;
 }
 
 const ItemCards = createContext<ItemCardSource | undefined>(undefined);
@@ -92,7 +91,7 @@ function useItemCard(raw: string, itemId: number | undefined): ItemCardContent |
 }
 
 /** The line toggle of the card of build item `itemId`, when the context can toggle lines. */
-function useLineToggler(itemId: number | undefined): ((line: CardLineRef) => void) | undefined {
+function useLineToggler(itemId: number | undefined): ((line: number) => void) | undefined {
   const toggleLine = useContext(ItemCards)?.onToggleLine;
   if (itemId === undefined || toggleLine === undefined) {
     return undefined;

@@ -16,7 +16,6 @@ import {
   parseItemAffixPool,
 } from "./validate/affixes";
 import { parseItemCard, parseItemComparisons } from "./validate/item-craft/item-queries";
-import type { CardLineRef } from "./types/commands";
 import { parseAffixPreviews } from "./validate/items";
 import { parseCrucibleNodes } from "./validate/affixes/crucible";
 import { parseItemDiffPreview } from "./validate/build-view";
@@ -123,7 +122,7 @@ function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
     setItemVariantSlot: async (itemId: number, slot: VariantSlot, variantId: number) =>
       edit("set_item_variant_slot", { itemId, slot, variantId }),
     toggleFlask: async (slot: string) => edit("toggle_flask", { slot }),
-    toggleItemModLine: async (itemId: number, line: CardLineRef) =>
+    toggleItemModLine: async (itemId: number, line: number) =>
       edit("toggle_item_mod_line", { itemId, line }),
     unequipSlot: async (slot: string) => edit("unequip_slot", { slot }),
     updateItemById: async (itemId: number, rawText: string) =>

@@ -227,6 +227,7 @@ fn lines(item: &Item, data: &GameDataBundle) -> Vec<CardLine> {
             },
             text,
             disabled: line.has(LineFlag::Disabled),
+            source: line.source,
         }
     });
     shown.filter(|line| !is_zero_line(&line.text)).collect()

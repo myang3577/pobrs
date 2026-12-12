@@ -25,12 +25,12 @@ const COMPUTED_LABELS: ReadonlySet<string> = new Set([
 const NONE = 0;
 
 function toMod(line: ItemCardLine, ranges: boolean): ItemMod {
-  const { disabled, kind, supported } = line;
+  const { disabled, kind, source, supported } = line;
   const texts = { rangeText: line.range_text, rolledText: line.text };
   if (ranges) {
-    return { disabled, kind, supported, ...texts, text: line.range_text };
+    return { disabled, kind, source, supported, ...texts, text: line.range_text };
   }
-  return { disabled, kind, supported, ...texts, text: line.text };
+  return { disabled, kind, source, supported, ...texts, text: line.text };
 }
 
 function shownProperties(display: ItemDisplay, card: ItemCardContent): readonly ItemProperty[] {

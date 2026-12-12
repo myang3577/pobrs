@@ -58,7 +58,7 @@ pub use state::{
     ActiveSkillOption, AffixGroupOption, AffixQuery, AffixTierOption, AltVariantControl,
     AnointPatch, AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot,
     AppState, AppStatus, ApplyAffixRequest, ApplyTimelessSeedRequest, BaseItemOption, BuildImport,
-    CardLineRef, CharacterRuneOption, CharacterRuneSlot, ClassChange, ClusterJewelAffixPool,
+    CharacterRuneOption, CharacterRuneSlot, ClassChange, ClusterJewelAffixPool,
     ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption, ClusterPatch,
     ClusterSkillOption, ClusterState, ComparedItem, ConfigChoiceView, ConfigOptionView,
     ConfigSectionView, CrucibleNode, CrucibleOption, CustomModifierInput,

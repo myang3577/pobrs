@@ -231,6 +231,8 @@ pub struct ItemModLine {
     pub text: String,
     /// Flags, range, and variant data.
     pub tags: ItemModTags,
+    /// Index of the line in the item text. `None` for a line of the base.
+    pub source: Option<usize>,
 }
 
 /// A prefix or suffix entry from `Prefix:` / `Suffix:` spec lines.

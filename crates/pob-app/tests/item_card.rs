@@ -85,6 +85,7 @@ fn poe1_weapon_card_shows_local_values_and_rolls() -> TestResult {
     assert_eq!(card.requirements, ["Level 58", "60 Str", "87 Dex"]);
     let first = &card.lines[0];
     assert_eq!(first.text, "Adds 10 to 20 Physical Damage");
+    assert_eq!(first.source, Some(5));
     assert_eq!(first.range_text, "Adds (5-10) to (15-20) Physical Damage");
     assert!(
         card.lines
@@ -150,7 +151,7 @@ fn poe2_cards_show_local_values_and_the_level_of_runes() -> TestResult {
     let tables = json!({ "bases": [bow], "runes": [rune] });
     let bow = card(
         Game::Poe2,
-        tables,
+        tables.clone(),
         "Rarity: RARE\nDoom Core\nGemini Bow\nSockets: S\nRune: Desert Rune\nLevelReq: 60\n\
          Implicits: 0\n120% increased Physical Damage\n+10% to Fire Resistance",
     )?;
@@ -176,6 +177,17 @@ fn poe2_cards_show_local_values_and_the_level_of_runes() -> TestResult {
             "+10% to Fire Resistance",
         ]
     );
+    // The rune tables give the rune line. It stands for the rune line of the text, if any.
+    let sources: Vec<_> = bow.lines.iter().map(|line| line.source).collect();
+    assert_eq!(sources, [None, Some(7), Some(8)]);
+    let saved = card(
+        Game::Poe2,
+        tables,
+        "Rarity: RARE\nDoom Core\nGemini Bow\nSockets: S\nRune: Desert Rune\nLevelReq: 60\n\
+         Implicits: 1\n{rune}Adds 5 to 15 Fire Damage\n120% increased Physical Damage",
+    )?;
+    let sources: Vec<_> = saved.lines.iter().map(|line| line.source).collect();
+    assert_eq!(sources, [Some(7), Some(8)]);
     Ok(())
 }
 

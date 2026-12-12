@@ -7,6 +7,7 @@ import type { ItemCardContent, ItemCardLine } from "../../types";
 import {
   expectArray,
   expectBoolean,
+  expectNullableNumber,
   expectRecord,
   expectString,
   invalidResponse,
@@ -42,6 +43,7 @@ function parseLine(value: unknown, command: string): ItemCardLine {
     kind: parseOneOf(KINDS, obj["kind"], command),
     range_text: expectString(obj, "range_text", command),
     section: parseOneOf(SECTIONS, obj["section"], command),
+    source: expectNullableNumber(obj, "source", command),
     supported: expectBoolean(obj, "supported", command),
     text: expectString(obj, "text", command),
   };

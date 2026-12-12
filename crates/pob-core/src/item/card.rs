@@ -72,6 +72,9 @@ pub struct CardLine {
     pub supported: bool,
     /// Whether the user turned the line off.
     pub disabled: bool,
+    /// Index of the line in the item text. `None` when the text does not hold the line, such as a
+    /// rune line that the rune tables give.
+    pub source: Option<usize>,
 }
 
 /// The computed content of an item card.

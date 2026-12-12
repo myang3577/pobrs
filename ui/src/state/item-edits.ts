@@ -12,7 +12,6 @@ import type {
   VariantSlot,
 } from "../backend/types";
 import { useCallback, useEffect, useRef } from "react";
-import type { CardLineRef } from "../backend/types/commands";
 
 type EditFn = (action: () => Promise<BuildView>) => Promise<boolean>;
 type RunBatchFn = (
@@ -78,7 +77,7 @@ interface ItemEdits {
     variantId: number,
   ) => Promise<boolean>;
   readonly handleToggleFlask: (slot: string) => Promise<boolean>;
-  readonly handleToggleItemModLine: (itemId: number, line: CardLineRef) => Promise<boolean>;
+  readonly handleToggleItemModLine: (itemId: number, line: number) => Promise<boolean>;
   readonly handleUnequipSlot: (slot: string) => Promise<boolean>;
   readonly handleUpdateItemById: (itemId: number, rawText: string) => Promise<boolean>;
   readonly handleUpdateItemCraft: (itemId: number, patch: ItemCraftPatch) => Promise<boolean>;

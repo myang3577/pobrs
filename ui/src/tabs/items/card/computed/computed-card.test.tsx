@@ -1,10 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import type { CardLineRef } from "../../../../backend/types/commands";
 import { ItemCard } from "../ItemCard";
 import type { ItemCardContent } from "../../../../backend/types";
 import type { ItemCardSource } from "./item-cards";
 import { ItemCardsProvider } from "./ItemCardsProvider";
+
+/** Index of the Physical Damage line in `RAW`. */
+const DAMAGE_LINE = 8;
+/** Index of the unknown line in `RAW`. */
+const UNKNOWN_LINE = 9;
+/** Index of a line of the item text, for a line that is off. */
+const DEXTERITY_LINE = 10;
 
 const RAW = [
   "Rarity: RARE",
@@ -26,6 +32,7 @@ const CARD: ItemCardContent = {
       kind: "explicit",
       range_text: "Adds (5-10) to (20-30) Physical Damage",
       section: "explicit",
+      source: DAMAGE_LINE,
       supported: true,
       text: "Adds 7 to 26 Physical Damage",
     },
@@ -34,6 +41,7 @@ const CARD: ItemCardContent = {
       kind: "explicit",
       range_text: "Unknown effect",
       section: "explicit",
+      source: UNKNOWN_LINE,
       supported: false,
       text: "Unknown effect",
     },
@@ -42,6 +50,7 @@ const CARD: ItemCardContent = {
       kind: "crafted",
       range_text: "+20 to Dexterity",
       section: "explicit",
+      source: DEXTERITY_LINE,
       supported: true,
       text: "+20 to Dexterity",
     },
@@ -59,7 +68,7 @@ const NO_CARDS = {};
 
 type ItemCardQuery = (rawText: string) => Promise<ItemCardContent>;
 
-const toggleLine = vi.fn<(itemId: number, line: CardLineRef) => Promise<boolean>>();
+const toggleLine = vi.fn<(itemId: number, line: number) => Promise<boolean>>();
 
 function renderCard(
   cards: Readonly<Record<string, ItemCardContent>>,
@@ -121,11 +130,7 @@ describe("computed item card", () => {
   it("turns a line off or on when the user clicks it", () => {
     renderCard(CARDS, vi.fn<ItemCardQuery>());
     fireEvent.click(screen.getByRole("button", { name: "Adds 7 to 26 Physical Damage" }));
-    expect(toggleLine).toHaveBeenCalledWith(ITEM_ID, {
-      occurrence: 0,
-      range_text: "Adds (5-10) to (20-30) Physical Damage",
-      text: "Adds 7 to 26 Physical Damage",
-    });
+    expect(toggleLine).toHaveBeenCalledWith(ITEM_ID, DAMAGE_LINE);
     const off = screen.getByRole("button", { name: "+20 to Dexterity" });
     expect(off.getAttribute("aria-pressed")).toBe("true");
   });
