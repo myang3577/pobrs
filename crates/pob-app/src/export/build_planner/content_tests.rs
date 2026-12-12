@@ -12,13 +12,15 @@ use crate::tests::bundle_with_tree;
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn node(id: u32, string_id: &str, kind: &str, out_edges: &[u32]) -> Value {
-    json!({"mastery_effect_ids": [], "free_allocate": false, "id": id, "name": string_id,
+    json!({"mastery_effect_ids": [], "free_allocate": false, "unlock_nodes": [], "id": id,
+        "name": string_id,
         "string_id": string_id, "kind": kind, "ascendancy_name": null, "class_start_index": null,
         "group_id": null, "orbit": null, "orbit_index": null, "out_edges": out_edges,
         "in_edges": [], "stats": [], "grant_passive_points": 0})
 }
 
-/// A skill with the levels 1 to `levels` and the defaults of `complete_skill`.
+/// A skill with the levels 1 to `levels`, one empty stat set, and the defaults of
+/// `complete_skill`.
 fn skill(id: &str, is_support: bool, levels: u32) -> Value {
     let levels: Vec<Value> = (1..=levels)
         .map(|level| {
@@ -26,7 +28,11 @@ fn skill(id: &str, is_support: bool, levels: u32) -> Value {
             "cost": {}, "reservation": {}})
         })
         .collect();
-    json!({"id": id, "name": id, "is_support": is_support, "levels": levels})
+    let stat_set = json!({"levels": [{"level": 1, "actor_level": 1.0, "values": [],
+        "stat_interpolation": []}], "stat_map": {}, "constant_stats": [], "stat_keys": [],
+        "base_flags": [], "label": null});
+    json!({"id": id, "name": id, "is_support": is_support, "levels": levels,
+        "stat_sets": [stat_set]})
 }
 
 fn gem(id: &str, name: &str, skill: &str, is_support: bool) -> Value {

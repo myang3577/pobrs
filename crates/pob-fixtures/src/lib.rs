@@ -296,7 +296,7 @@ pub fn complete_skill(mut skill: Value) -> Value {
         "origin": "gem", "color": null, "quality_stats": [], "alt_quality_stats": [],
         "cast_time": null, "base_effectiveness": null, "incremental_effectiveness": null,
         "damage_effectiveness": null, "skill_types": [], "require_skill_types": [],
-        "add_skill_types": [], "exclude_skill_types": [], "stat_sets": []});
+        "add_skill_types": [], "exclude_skill_types": []});
     add_defaults(&mut skill, defaults);
     skill
 }
