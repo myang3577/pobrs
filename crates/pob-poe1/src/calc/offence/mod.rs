@@ -411,7 +411,11 @@ fn run_ailments(
     )
 }
 
-pub(super) fn breakdown(env: &Env<'_>, out: &mut Poe1CalcOutput, breakdown: &mut StatBreakdown) {
+pub(super) fn breakdown(
+    env: &mut Env<'_>,
+    out: &mut Poe1CalcOutput,
+    breakdown: &mut StatBreakdown,
+) {
     out.set("CombinedDPS", 0.0);
     if breakdown.stat_key == "FullDPS" {
         skill_misc::full_dps::calculate(env, out);
@@ -476,7 +480,7 @@ pub(super) fn main_skill_fortify_duration(env: &Env<'_>) -> (f64, Option<f64>) {
 
 /// Sets `Speed`, `Accuracy`, `HitChance`, `CritChance`, `CritMultiplier`, `AverageHit`,
 /// `AverageDamage`, `TotalDPS`, ailments, `CombinedDPS`, and `FullDPS` for the main skill.
-pub(super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput, queries: &mut ModQueries<'_>) {
+pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput, queries: &mut ModQueries<'_>) {
     // Upstream initialises these to zero, so a missing or disabled main skill keeps them.
     out.set("CombinedDPS", 0.0);
     out.set("FullDotDPS", 0.0);

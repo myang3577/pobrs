@@ -20,8 +20,10 @@ pub(super) mod mirage;
 mod pacts;
 pub(super) mod self_hit;
 pub(super) mod skill_state;
+pub(super) mod totems;
 
 pub(super) use pacts::apply_pacts;
+pub(in crate::calc) use totems::totems_summoned;
 
 pub(super) fn enabled_skills<'a, 'e>(
     env: &'e Env<'a>,
@@ -77,30 +79,6 @@ pub(in crate::calc) fn count_brands(env: &Env<'_>) -> Option<BrandCounts> {
             active: a.active.max(b.active),
             attached: a.attached.max(b.attached),
         })
-}
-
-/// The `ActiveTotemLimit` and `TotemsSummoned` outputs, set when any active skill summons a
-/// totem (`CalcPerform.lua:1410`). The limit is the one of the main skill. `None` without a
-/// totem skill.
-pub(in crate::calc) fn totems_summoned(env: &Env<'_>) -> Option<(f64, f64)> {
-    let has_totem = enabled_skills(env).any(|(skill, _)| skill.has_flag("totem"));
-    if !has_totem {
-        return None;
-    }
-    let main = MainSkill::resolve(env)?;
-    let limit = main.mod_db(env).sum(
-        ModType::Base,
-        &["ActiveTotemLimit", "ActiveBallistaLimit"],
-        &main.config(),
-    );
-    Some((limit, configured_totems(env).unwrap_or(limit)))
-}
-
-/// The number of summoned totems that the config sets.
-pub(super) fn configured_totems(env: &Env<'_>) -> Option<f64> {
-    env.db
-        .override_val(&["TotemsSummoned"], &EvalConfig::default())?
-        .as_number()
 }
 
 /// Conditions that the main skill implies while in combat (`CalcPerform.lua:359-398`).
