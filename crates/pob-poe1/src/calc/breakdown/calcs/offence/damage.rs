@@ -3,6 +3,8 @@
 
 use pob_core::breakdown::lua_format::{d, f, g, ne, num};
 use pob_core::breakdown::{Breakdowns, CalcBreakdown, MultiChain};
+use pob_core::calc_mode::tabulated_mods;
+use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 /// Base damage of one type: the damage of the weapon or the skill, and the added damage.
 #[derive(Debug, Clone, Copy)]
@@ -328,9 +330,21 @@ pub(in crate::calc) fn hit_lines(
     }
 }
 
-/// `breakdown[damageType]` of a type that the skill cannot deal (`CalcOffence.lua:3690`).
-pub(in crate::calc) fn cannot_deal(b: &mut Breakdowns, kind: &str) {
-    b.set(kind, vec![format!("You can't deal {kind} damage")]);
+/// `breakdown[damageType]` of a type that the skill cannot deal, with the modifiers that disable
+/// it (`CalcOffence.lua:1955-1961` and `3690-3694`).
+pub(in crate::calc) fn cannot_deal(
+    b: &mut Breakdowns,
+    kind: &str,
+    (db, cfg): (&dyn ModStore, &EvalConfig),
+) {
+    let names = [&format!("DealNo{kind}"), "DealNoDamage"];
+    b.set_breakdown(
+        kind,
+        CalcBreakdown {
+            mods: tabulated_mods(db, cfg, Some(ModType::Flag), &names),
+            ..CalcBreakdown::lines(vec![format!("You can't deal {kind} damage")])
+        },
+    );
 }
 
 /// Adds `Portion of total damage` to `breakdown[damageType]` (`CalcOffence.lua:3757`).

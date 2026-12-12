@@ -85,16 +85,38 @@ impl ActorEffects {
 }
 
 /// The modifiers `mods` with a value other than 0 on `db`, which reads the stats that it lacks
-/// from `cfg` (`Calcs.lua:781-825`), in the order of
-/// the Calcs tab: by name, then by value, each from the highest (`AddModSection`).
+/// from `cfg` (`Calcs.lua:781-825`).
 fn mod_list<'m>(
     db: &dyn ModStore,
     cfg: &EvalConfig,
     mods: impl Iterator<Item = &'m Mod>,
 ) -> CalcBreakdown {
-    let mut entries: Vec<BreakdownEntry> = mods
-        .filter_map(|m| {
-            let value = match db.eval_mod(m, cfg)? {
+    let values = mods.filter_map(|m| Some((m, db.eval_mod(m, cfg)?)));
+    CalcBreakdown {
+        mods: entries(values),
+        ..CalcBreakdown::default()
+    }
+}
+
+/// The modifiers of `names` of the type `mod_type`, or of each type, on `db` with their values
+/// (`ModStore:Tabulate`), for the `modList` of a breakdown.
+#[must_use]
+pub fn tabulated_mods(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    mod_type: Option<ModType>,
+    names: &[&str],
+) -> Vec<BreakdownEntry> {
+    let rows = db.tabulate(mod_type, names, cfg);
+    entries(rows.iter().map(|row| (&row.source_mod, row.value.clone())))
+}
+
+/// The rows of a `modList` with a value other than 0, in the order of the Calcs tab: by name,
+/// then by value, each from the highest (`AddModSection`).
+fn entries<'m>(values: impl Iterator<Item = (&'m Mod, ModValue)>) -> Vec<BreakdownEntry> {
+    let mut entries: Vec<BreakdownEntry> = values
+        .filter_map(|(m, value)| {
+            let value = match value {
                 ModValue::Number(value) if value != 0.0 => value,
                 ModValue::Number(_) | ModValue::Bool(false) => return None,
                 ModValue::Bool(true) => 1.0,
@@ -114,10 +136,7 @@ fn mod_list<'m>(
             .cmp(&a.mod_name)
             .then_with(|| b.value.total_cmp(&a.value))
     });
-    CalcBreakdown {
-        mods: entries,
-        ..CalcBreakdown::default()
-    }
+    entries
 }
 
 /// The stacks of the debuff `name`: the sum of its `Multiplier:<name>Stack` modifiers.

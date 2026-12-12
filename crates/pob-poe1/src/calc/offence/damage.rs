@@ -301,12 +301,17 @@ fn record_type(
 
 /// Writes `breakdown[damageType]` and its effective DPS modifier. Without a trace, the skill cannot
 /// deal the type.
-fn record_trace(out: &mut Poe1CalcOutput, kind: &str, trace: Option<TypeTrace<'_>>) {
+fn record_trace(
+    out: &mut Poe1CalcOutput,
+    kind: &str,
+    trace: Option<TypeTrace<'_>>,
+    skill: (&dyn ModStore, &EvalConfig),
+) {
     let Some(b) = out.breakdown() else {
         return;
     };
     let Some(trace) = trace else {
-        breakdown::cannot_deal(b, kind);
+        breakdown::cannot_deal(b, kind, skill);
         return;
     };
     breakdown::set_type(b, kind, trace.lines, trace.rows);
@@ -369,7 +374,8 @@ fn eval_hit_pass(
             type_average(&calc, env, index, (crit_mult, hit_scale), trace.as_mut())
         };
         if let Some(trace) = trace {
-            record_trace(out, kind, (!blocked).then_some(trace));
+            let skill = (base_calc.db, base_calc.cfg);
+            record_trace(out, kind, (!blocked).then_some(trace), skill);
         }
         if !blocked {
             totals.rolls = rolls;
@@ -414,7 +420,7 @@ pub(super) fn average_hit(
             out.set(&format!("{kind}CritAverage"), 0.0);
             out.set(&format!("{kind}HitAverage"), 0.0);
             if let Some(b) = out.breakdown() {
-                breakdown::cannot_deal(b, kind);
+                breakdown::cannot_deal(b, kind, (db, cfg));
             }
         }
         out.set("impaleStoredHitAvg", 0.0);

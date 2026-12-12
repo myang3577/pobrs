@@ -1,5 +1,6 @@
 //! Skills that trigger when another skill of the player is used or hits (`defaultTriggerHandler`).
 
+use pob_core::breakdown::CalcBreakdown;
 use pob_core::breakdown::lua_format::ne;
 use pob_core::mod_db::{ModStore, ModType};
 use pob_data_gen::game_data::SkillDef;
@@ -313,6 +314,9 @@ impl TriggerContext<'_> {
                 ("EffectiveSourceRate", calcs::source_rate(&source)),
                 ("SkillTriggerRate", calcs::skill_rate(&skill_rate)),
             ]
+            .into_iter()
+            .map(|(name, lines)| (name, CalcBreakdown::lines(lines)))
+            .collect()
         } else {
             Vec::new()
         };

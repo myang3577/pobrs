@@ -4,7 +4,9 @@
 //! skill socketed in it and discards the rest. The maximum is the sum of the Energy costs of the
 //! skills. An Invocation stores Energy up to its own maximum and spends the costs on each trigger.
 
+use pob_core::breakdown::CalcBreakdown;
 use pob_core::build_xml::GemSpec;
+use pob_core::calc_mode::tabulated_mods;
 use pob_core::mod_db::{ModStore, ModType};
 use pob_data_gen::game_data::SkillDef;
 
@@ -210,7 +212,7 @@ impl MetaGem<'_> {
         &self,
         gain: &EnergyGain,
         (events, rate, cap): (f64, f64, Option<f64>),
-    ) -> Vec<(&'static str, Vec<String>)> {
+    ) -> Vec<(&'static str, CalcBreakdown)> {
         let socketed =
             self.is_invocation() || self.skill.data("maxEnergyFromSocketedSkills") != 0.0;
         let max = MaxEnergyText {
@@ -241,10 +243,18 @@ impl MetaGem<'_> {
             rate,
             cap,
         };
+        // The Energy modifiers are on the meta gem, not on the skill (`CalcTriggers.lua:609`).
+        let energy = CalcBreakdown {
+            mods: tabulated_mods(&self.skill.db, &self.skill.cfg, None, &["EnergyGenerated"]),
+            ..CalcBreakdown::lines(calcs::energy_per_second(&energy))
+        };
         vec![
-            ("MaxEnergy", calcs::max_energy(&max)),
-            ("EnergyPerSecond", calcs::energy_per_second(&energy)),
-            ("SkillTriggerRate", calcs::skill_rate(&trigger)),
+            ("MaxEnergy", CalcBreakdown::lines(calcs::max_energy(&max))),
+            ("EnergyPerSecond", energy),
+            (
+                "SkillTriggerRate",
+                CalcBreakdown::lines(calcs::skill_rate(&trigger)),
+            ),
         ]
     }
 }
@@ -304,7 +314,7 @@ impl<'a> TriggerContext<'a> {
                 mods,
                 outputs: vec![("SkillTriggerRate", 0.0)],
                 breakdowns: if breakdowns {
-                    vec![("SkillTriggerRate", lines)]
+                    vec![("SkillTriggerRate", CalcBreakdown::lines(lines))]
                 } else {
                     Vec::new()
                 },
@@ -342,7 +352,7 @@ impl<'a> TriggerContext<'a> {
         outputs.extend(cap.map(|cap| ("TriggerRateCap", cap)));
         let breakdowns = if breakdowns {
             let mut lines = meta.breakdowns(&gain, (events, rate, cap));
-            lines.extend(cap_lines.map(|lines| ("TriggerRateCap", lines)));
+            lines.extend(cap_lines.map(|lines| ("TriggerRateCap", CalcBreakdown::lines(lines))));
             lines
         } else {
             Vec::new()

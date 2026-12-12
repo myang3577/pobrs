@@ -4,7 +4,7 @@ mod actor_effects;
 mod effects;
 mod warnings;
 
-pub use actor_effects::{ActorEffects, stack_total};
+pub use actor_effects::{ActorEffects, stack_total, tabulated_mods};
 pub use effects::{ConditionFlags, PlayerCombat};
 pub use warnings::{CalcWarnings, GemGroupCount, LineageLimit};
 
