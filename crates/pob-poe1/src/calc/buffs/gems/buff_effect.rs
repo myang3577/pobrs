@@ -339,6 +339,11 @@ impl TotemAuras {
         merge_mods(&mut self.mods, name.to_owned(), vec![totem_mod]);
     }
 
+    /// The names of the auras that the totems get.
+    pub(in crate::calc::buffs) fn names(&self) -> Vec<String> {
+        self.mods.keys().cloned().collect()
+    }
+
     pub(in crate::calc::buffs) fn apply(self, db: &mut ModDB<'_>) {
         for m in self.mods.into_values().flatten() {
             db.add_mod(m);

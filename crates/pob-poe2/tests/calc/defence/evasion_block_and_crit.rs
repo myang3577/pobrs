@@ -75,7 +75,7 @@ fn eval_xml(
     cap: f64,
 ) -> Result<CalcOutput, String> {
     let tree: pob_data_gen::tree::PassiveTreeData = serde_json::from_str(
-        r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"mastery_effect_ids": [], "id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#,
+        r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"mastery_effect_ids": [], "free_allocate": false, "id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#,
     ).map_err(|e| e.to_string())?;
     let data: pob_data_gen::game_data::GameDataBundle =
         serde_json::from_value(pob_fixtures::complete_game_data(json!({

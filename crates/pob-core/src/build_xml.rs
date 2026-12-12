@@ -133,11 +133,8 @@ pub struct BuildDocument {
     pub notes: Option<String>,
     /// The `<Party>` section.
     pub party: PartySection,
-    /// Whether the build exports its buffs for party members ("Export Support" of the
-    /// Import/Export tab, `exportParty` of `<Import>`).
-    pub export_party: bool,
     /// XML data of the root element that the model does not read. Its parts are the sections
-    /// `Tree`, `Skills`, `Items`, `Config`, `Notes`, and `Import`.
+    /// `Tree`, `Skills`, `Items`, `Config`, and `Notes`.
     #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,
 }
@@ -653,14 +650,6 @@ fn read_document(mut root: Reader<'_, '_>, game: Game) -> Result<BuildDocument, 
         None => (1, Vec::new()),
     };
     let party_section = party::read_section(&mut root)?;
-    let export_party = match root.child("Import") {
-        Some(mut node) => {
-            let export_party = node.flag("exportParty", false);
-            parts.add_part("Import", node.unmodelled()?);
-            export_party
-        }
-        None => false,
-    };
     let notes = match root.child("Notes") {
         Some(node) => {
             let text = node.own_text();
@@ -683,7 +672,6 @@ fn read_document(mut root: Reader<'_, '_>, game: Game) -> Result<BuildDocument, 
         config_sets,
         notes,
         party: party_section,
-        export_party,
         unmodelled: Unmodelled {
             parts: parts.parts,
             ..root.unmodelled()?

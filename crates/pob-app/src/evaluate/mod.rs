@@ -22,7 +22,9 @@ use pob_core::build_xml::{BuildDocument, PartyExports, TreeSpec};
 use pob_core::mod_db::ModQueryResult;
 use pob_core::skills::choices::SkillChoices;
 use pob_core::tree_annotations::PassiveTreeAnnotations;
-use pob_core::{CalcMode, CalcRequest, Game, MINION_STAT_PREFIX, SkillState};
+use pob_core::{
+    CalcLists, CalcMode, CalcRequest, CalcWarnings, Game, MINION_STAT_PREFIX, SkillState,
+};
 use pob_data_gen::constants::GameConstants;
 use pob_data_gen::display::DisplayData;
 use pob_data_gen::game_data::ConfigUsage;
@@ -97,6 +99,9 @@ pub struct UnifiedCalcOutput {
     /// The buffs that the build exports for party members, with "Export Support" on.
     #[serde(default)]
     pub party_exports: Option<PartyExports>,
+    /// Problems of the build that the sidebar shows.
+    #[serde(default)]
+    pub calc_warnings: CalcWarnings,
 }
 
 impl UnifiedCalcOutput {
@@ -118,6 +123,7 @@ impl UnifiedCalcOutput {
             minion_skill: SkillState::default(),
             config_usage: None,
             party_exports: None,
+            calc_warnings: CalcWarnings::default(),
         }
     }
 
@@ -289,7 +295,10 @@ pub fn evaluate_shown_build(
     bundle: &GameBundle,
 ) -> Result<UnifiedCalcOutput, AppError> {
     let request = CalcRequest {
-        lists_unpayable_skills: true,
+        lists: CalcLists {
+            unpayable_skills: true,
+            ..CalcLists::default()
+        },
         config_usage: true,
         ..CalcRequest::default()
     };
@@ -360,6 +369,7 @@ fn poe1_output(
         minion_skill: out.minion_skill,
         config_usage,
         party_exports: out.party_exports,
+        calc_warnings: out.calc_warnings,
     }
 }
 
@@ -379,6 +389,7 @@ fn poe2_output(result: pob_poe2::calc::CalcResult) -> UnifiedCalcOutput {
         minion_skill: result.output.minion_skill,
         config_usage: result.config_usage,
         party_exports: result.output.party_exports,
+        calc_warnings: result.output.calc_warnings,
     }
 }
 

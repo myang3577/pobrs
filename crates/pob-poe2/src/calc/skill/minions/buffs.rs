@@ -1,7 +1,7 @@
 //! Modifiers and buffs that the player and its skills give to a minion (`addMinionModifiers` and
 //! the buffs of `calcs.perform` in `CalcPerform.lua`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue};
 
@@ -108,8 +108,9 @@ fn effect_on_self(db: &ModDB<'_>, names: &[&str]) -> (f64, f64) {
     (db.sum(ModType::Inc, names, &cfg), db.more(names, &cfg))
 }
 
-/// Gives the buffs of the skills of `player` to the minion with the modifiers `db`.
-pub(super) fn apply_buffs(player: &Env, db: &mut ModDB<'_>) {
+/// Gives the buffs of the skills of `player` to the minion with the modifiers `db`. Returns the
+/// names of the buffs (`env.minionBuffs`).
+pub(super) fn apply_buffs(player: &Env, db: &mut ModDB<'_>) -> BTreeSet<String> {
     let cfg = EvalConfig::default();
     let visible = !db.flag(&["HiddenMonster"], &cfg);
     let takes_remnants = visible || db.flag(&["CanReceiveRemnantBuffs"], &cfg);
@@ -141,6 +142,7 @@ pub(super) fn apply_buffs(player: &Env, db: &mut ModDB<'_>) {
     for mods in merged.values() {
         db.add_list(mods);
     }
+    merged.into_keys().map(str::to_owned).collect()
 }
 
 /// Gives the auras of the modifiers of `player` to the minion `minion_id` with the modifiers `db`

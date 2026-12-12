@@ -11,6 +11,7 @@ use super::super::skill::MainSkill;
 use super::super::skill::minions::Minion;
 use super::super::skill::player::Player;
 use super::super::{calculate_skill, seed_offence_pools, summon_rate};
+use super::totems::FullDpsTotems;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
@@ -43,10 +44,11 @@ struct SkillDamage {
 }
 
 impl FullDpsSums {
-    /// Adds `count` copies of the skill `name`. `dot_count` copies of its `TotalDot` stack.
+    /// Adds `count` copies of the skill `name` with the trigger `trigger` and the line
+    /// `skill_part` under its row. `dot_count` copies of its `TotalDot` stack.
     fn add(
         &mut self,
-        (name, hit_dps): (&str, f64),
+        (name, hit_dps, trigger, skill_part): (&str, f64, Option<&str>, Option<&str>),
         summary: &AilmentSummary,
         ground: [f64; 3],
         counts: [f64; 2],
@@ -55,7 +57,8 @@ impl FullDpsSums {
         let [count, dot_count] = counts;
         let hit_dps = hit_dps.max(0.0);
         self.hit += hit_dps * count;
-        self.parts.push(FullDpsPart::skill(name, count, hit_dps));
+        let part = FullDpsPart::skill(name, count, hit_dps).triggered_by(trigger);
+        self.parts.push(part.with_skill_part(skill_part));
         let poison = summary.total_poison_dps * count;
         self.poison += poison;
         self.impale += summary.impale_dps * count;
@@ -117,34 +120,61 @@ impl FullDpsSums {
 }
 
 /// Records Full DPS and its skill contributions from enabled groups included in Full DPS.
-pub(in super::super) fn calculate(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+pub(in super::super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     let mut sums = FullDpsSums::default();
-    let store = env.full_dps_player_store();
-    let player = Player::new(env, &store, out);
-    for (index, group) in skill_groups(env.doc).filter(|(_, group)| group.include_in_full_dps) {
+    let mut totems = FullDpsTotems::new(env);
+    let doc = env.doc;
+    for (index, group) in skill_groups(doc).filter(|(_, group)| group.include_in_full_dps) {
         let skills = MainSkill::resolve_group_all(env, group);
         let Some((first, _)) = skills.first() else {
             continue;
         };
         let label = FullDpsSkillRow::group_label(group, &first.skill.name);
-        for (skill, count) in skills {
-            add_skill(
-                env,
-                &player,
-                &skill,
-                (index, label, f64::from(count)),
-                &mut sums,
-                out,
-            );
+        for effects in
+            skills.chunk_by(|(left, _), (right, _)| left.gem_index() == right.gem_index())
+        {
+            let mut choice = full_dps_minion_choice(env, effects);
+            for (skill, count) in effects {
+                if let Some(totems) = &mut totems {
+                    totems.apply(env, skill);
+                }
+                let store = env.full_dps_player_store();
+                let player = Player::new(env, &store, out);
+                let selected = skill.minion_choice(env, choice);
+                choice = selected.or(choice);
+                add_skill(
+                    env,
+                    &player,
+                    (skill, selected),
+                    (index, label, f64::from(*count)),
+                    &mut sums,
+                    out,
+                );
+            }
         }
     }
+    if let Some(totems) = totems {
+        totems.restore(env);
+    }
     sums.finish(out);
+}
+
+/// `CalcActiveSkill.lua` writes the choice to `srcInstance.skillMinion`, which the effects of one
+/// gem share. The Full DPS setup starts with the choice left by the main setup.
+fn full_dps_minion_choice<'a>(env: &Env<'a>, effects: &[(MainSkill<'a>, u32)]) -> Option<&'a str> {
+    let mut choice = effects.first()?.0.saved_minion_choice();
+    if effects.len() > 1 {
+        for (skill, _) in effects {
+            choice = skill.minion_choice(env, choice).or(choice);
+        }
+    }
+    choice
 }
 
 fn add_skill(
     env: &Env<'_>,
     player: &Player<'_>,
-    skill: &MainSkill<'_>,
+    (skill, minion_choice): (&MainSkill<'_>, Option<&str>),
     (index, label, count): (usize, &str, f64),
     sums: &mut FullDpsSums,
     out: &Poe1CalcOutput,
@@ -153,11 +183,24 @@ fn add_skill(
     seed_offence_pools(&mut scratch, out);
     let (total_dps, summary, mirage) = calculate_skill(env, player, skill, &mut scratch);
     let rate = summon_rate(&scratch);
-    let minion = add_minion(env, player, skill, (index, label, count, rate), sums);
-    let count = if minion && counts_once(env, skill) {
-        1.0
-    } else {
-        count
+    let trigger = scratch.trigger_name.as_deref();
+    let minion = add_minion(
+        env,
+        player,
+        (skill, minion_choice),
+        (index, label, count, rate, trigger),
+        sums,
+    );
+    let counted_once = minion.is_some() && counts_once(env, skill);
+    let count = if counted_once { 1.0 } else { count };
+    // The minion skill replaces the part name. When the minion deals damage, the player row
+    // shows `infoMessage2` instead (`Calcs.lua:218,262`, `CalcPerform.lua:1325`).
+    let part_name = minion
+        .as_ref()
+        .map_or(skill.part_name(), |m| Some(&m.skill_name));
+    let player_part = match &minion {
+        Some(m) if m.deals_damage => counted_once.then_some("Skill Damage"),
+        _ => part_name,
     };
     let row_index = sums.rows.len();
     sums.rows.push(SkillDamage {
@@ -167,7 +210,7 @@ fn add_skill(
     let dot_count = if summary.dot_can_stack { count } else { 1.0 };
     let dots = ground_dots(&scratch);
     sums.add(
-        (&skill.skill.name, total_dps),
+        (&skill.skill.name, total_dps, trigger, player_part),
         &summary,
         dots,
         [count, dot_count],
@@ -177,7 +220,12 @@ fn add_skill(
         let m_count = m.count * count;
         let m_dot = m.dot_count(&summary, m_count);
         sums.add(
-            (&format!("{} (Mirage)", skill.skill.name), m.total_dps),
+            (
+                &format!("{} (Mirage)", skill.skill.name),
+                m.total_dps,
+                None,
+                part_name,
+            ),
             &m.summary,
             [m.burning_ground_dps, 0.0, 0.0],
             [m_count, m_dot],
@@ -186,29 +234,45 @@ fn add_skill(
     }
 }
 
-/// Adds the minion of `skill`. Returns whether the skill summons one.
+/// The minion of a skill in Full DPS.
+struct FullDpsMinion {
+    /// Name of the main skill of the minion (`skillPartName`).
+    skill_name: String,
+    /// Whether the minion has a `TotalDPS` above zero.
+    deals_damage: bool,
+}
+
+/// Adds the minion of `skill`, when the skill summons one.
 fn add_minion(
     env: &Env<'_>,
     player: &Player<'_>,
-    skill: &MainSkill<'_>,
-    (index, label, count, summon_rate): (usize, &str, f64, f64),
+    (skill, choice): (&MainSkill<'_>, Option<&str>),
+    (index, label, count, summon_rate, trigger): (usize, &str, f64, f64, Option<&str>),
     sums: &mut FullDpsSums,
-) -> bool {
-    let Some(mut minion) = Minion::new(env, player.db, skill) else {
-        return false;
-    };
+) -> Option<FullDpsMinion> {
+    let mut minion = Minion::with_choice(env, player.db, skill, choice)?;
     minion.apply_buffs(env);
     minion.set_summon_rate(summon_rate);
+    let minion_label = minion.label();
     let row_index = sums.rows.len();
     sums.rows.push(SkillDamage {
-        row: FullDpsSkillRow::new(index, label, &minion.label(), count),
+        row: FullDpsSkillRow::new(index, label, &minion_label, count),
         poison: 0.0,
     });
+    let skill_name = minion.skill_name().to_owned();
     let (_, total_dps, summary) = minion.calculate(player, false, None);
     // Upstream adds the minion `TotalDot` once (`Calcs.lua:207-209`).
-    let hits = (skill.skill.name.as_str(), total_dps);
+    let hits = (
+        skill.skill.name.as_str(),
+        total_dps,
+        trigger,
+        Some(minion_label.as_str()),
+    );
     sums.add(hits, &summary, [0.0; 3], [count, 1.0], row_index);
-    true
+    Some(FullDpsMinion {
+        skill_name,
+        deals_damage: total_dps > 0.0,
+    })
 }
 
 /// Whether the hits of the summoning skill itself count once for all its minions
@@ -251,8 +315,20 @@ mod tests {
             ignite_dps: DOT_DPS_CAP,
             ..AilmentSummary::default()
         };
-        sums.add(("Poison", 0.0), &poison, [0.0; 3], [3.0, 1.0], 0);
-        sums.add(("Ignite", 0.0), &ignite, [0.0; 3], [1.0, 1.0], 1);
+        sums.add(
+            ("Poison", 0.0, None, None),
+            &poison,
+            [0.0; 3],
+            [3.0, 1.0],
+            0,
+        );
+        sums.add(
+            ("Ignite", 0.0, None, None),
+            &ignite,
+            [0.0; 3],
+            [1.0, 1.0],
+            1,
+        );
         let mut out = Poe1CalcOutput::default();
         sums.finish(&mut out);
         let [poison, ignite] = out.full_dps_skills.as_slice() else {

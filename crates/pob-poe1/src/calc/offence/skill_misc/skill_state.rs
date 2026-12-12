@@ -4,7 +4,7 @@
 use pob_core::SkillState;
 use pob_core::mod_db::{EvalConfig, ModStore};
 
-use super::super::dot::show_average;
+use super::super::dot::show_average_flag;
 use super::super::skill::{MainSkill, SkillActor};
 use crate::calc::modlib::skill_data_flag;
 use crate::calc::output::Poe1CalcOutput;
@@ -60,7 +60,7 @@ impl CalculatedSkill<'_> {
             }
         }
         self.set_hand_flags(&mut state);
-        let show_average = show_average(self.skill, self.db, self.cfg, out);
+        let show_average = show_average_flag(self.skill, self.db, self.cfg, out);
         state.set_flag("showAverage", show_average);
         state.set_flag("notAverage", !show_average);
         self.set_data_flags(&mut state);

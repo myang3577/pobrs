@@ -65,7 +65,7 @@ pub(super) fn explosive_arrow(func: &mut SkillFunc<'_, '_>) {
             &["ActiveTotemLimit", "ActiveBallistaLimit"],
             func.cfg,
         );
-        rate *= skill_misc::configured_totems(func.env).unwrap_or(limit);
+        rate *= skill_misc::totems::configured_totems(func.env).unwrap_or(limit);
     }
     let configured = func.multiplier("ExplosiveArrowStage");
     let time = if part == 2 || configured >= limit {

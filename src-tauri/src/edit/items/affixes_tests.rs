@@ -226,14 +226,14 @@ fn poe1_bundle_with_affixes() -> Result<pob_app::GameBundle, Box<dyn std::error:
         .push(json!(28650));
     let nodes = raw_tree["nodes"].as_array_mut().ok_or("tree nodes")?;
     nodes.push(json!({
-        "mastery_effect_ids": [],
+        "mastery_effect_ids": [], "free_allocate": false,
         "id": 2491, "name": "Large Jewel Socket", "kind": "jewel_socket",
         "ascendancy_name": null, "class_start_index": null, "group_id": 7,
         "orbit": 1, "orbit_index": 1, "out_edges": [], "in_edges": [],
         "stats": [], "grant_passive_points": 0
     }));
     nodes.push(json!({
-        "mastery_effect_ids": [],
+        "mastery_effect_ids": [], "free_allocate": false,
         "id": 28650, "name": "Position Proxy", "kind": "normal",
         "ascendancy_name": null, "class_start_index": null, "group_id": 7,
         "orbit": null, "orbit_index": null, "out_edges": [], "in_edges": [],

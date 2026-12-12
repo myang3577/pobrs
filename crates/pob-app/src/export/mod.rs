@@ -231,11 +231,7 @@ pub(crate) fn build_to_xml(doc: &BuildDocument) -> String {
     if !notes.is_empty() {
         root = root.child(notes);
     }
-    let import = Element::new("Import")
-        .attr("exportParty", doc.export_party)
-        .unmodelled_part(sections, "Import");
-    root.child(import)
-        .child(party::party_element(&doc.party))
+    root.child(party::party_element(&doc.party))
         .unmodelled(sections)
         .render()
 }

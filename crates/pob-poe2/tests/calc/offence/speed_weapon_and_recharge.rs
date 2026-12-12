@@ -53,6 +53,7 @@ fn tree() -> Result<PassiveTreeData, String> {
             node.insert(key.to_owned(), json!([]));
         }
         node.insert("grant_passive_points".to_owned(), json!(0));
+        node.insert("free_allocate".to_owned(), json!(false));
         Value::Object(node)
     };
     let mut nodes = vec![node(1, &[])];

@@ -7,9 +7,10 @@ pub(super) mod weapon_sets;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use pob_core::CalcMode;
 use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet, PartyMember, SkillGroup};
+use pob_core::calc_mode::EffectNames;
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore};
+use pob_core::{CalcMode, CalcWarnings};
 use pob_data_gen::constants::{
     Poe2Constants, Poe2GameConstants, Poe2MiscConstants, register_high_precision_mods,
 };
@@ -78,6 +79,10 @@ pub(super) struct Env<'a> {
     pub talisman_mods: Vec<Mod>,
     /// Messages about unusable input.
     pub warnings: Vec<String>,
+    /// Problems of the build that the sidebar shows.
+    pub calc_warnings: CalcWarnings,
+    /// Names of the buffs, debuffs, and curses that apply.
+    pub effect_names: EffectNames,
     /// Passive tree class id, which selects the unarmed weapon data.
     pub class_id: Option<u32>,
     /// Increased item rarity before the buffs of flasks and charms. Upstream reads it before it
@@ -118,6 +123,8 @@ impl Env<'_> {
             party_minion_buffs: PartyMinionBuffs::default(),
             talisman_mods: Vec::new(),
             warnings: Vec::new(),
+            calc_warnings: CalcWarnings::default(),
+            effect_names: EffectNames::default(),
             class_id: None,
             loot_rarity_inc: 0.0,
             misc: constants.misc,

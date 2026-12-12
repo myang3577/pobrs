@@ -219,3 +219,41 @@ fn ktash_refunds_souls_and_shortens_the_soul_gain_prevention() -> TestResult {
     assert_close(maximum.stat("SoulGainPreventionDuration"), 3.003);
     Ok(())
 }
+
+/// Outputs of the spell `id` with `types`, without and with Pact of K'Tash.
+fn ktash_outputs(
+    id: &str,
+    types: &'static [&'static str],
+) -> Result<[Poe1CalcOutput; 2], Box<dyn std::error::Error>> {
+    let spell = SkillSpec {
+        types,
+        ..SkillSpec::spell(id, "spell_damage", [100.0, 100.0], "FireMax")
+    };
+    let damage = json!({"mod": {"name": "Damage", "mod_type": "MORE", "value": 40,
+        "flags": 0, "keyword_flags": 0, "tags": []}});
+    let bundle = pact_bundle(spell, "PactOfKtash", &[("KtashPactDamage", "LIST", damage)])?;
+    let [normal, average, _] = pact_outputs(&bundle, id, "PactOfKtash")?;
+    Ok([normal, average])
+}
+
+#[test]
+fn ktash_empowers_only_vaal_spells() -> TestResult {
+    // Upstream scales the damage of Vaal damaging spells by the uptime (`CalcOffence.lua:2933`).
+    // With Vaal Fireball, it gives 6,626.76 in place of 6,496.224 at 8.47% uptime, and the
+    // Fireball part keeps 9,585.576. `pobrs` gives the same.
+    let [normal, average] = ktash_outputs("VaalSpell", &["Spell", "Damage", "Vaal"])?;
+    let uptime = average.stat("KtashUpTimeRatio") / 100.0;
+    assert!(uptime > 0.0, "{uptime}");
+    assert_eq!(normal.stat("FireHitAverage"), 50.0);
+    assert_eq!(
+        average.stat("FireHitAverage"),
+        (100.0 * (1.0 + 0.4 * uptime)).round() / 2.0
+    );
+    let [normal, average] = ktash_outputs("PlainSpell", &["Spell", "Damage"])?;
+    assert!(!average.stats.contains_key("KtashUpTimeRatio"));
+    assert_eq!(
+        average.stat("FireHitAverage"),
+        normal.stat("FireHitAverage")
+    );
+    Ok(())
+}

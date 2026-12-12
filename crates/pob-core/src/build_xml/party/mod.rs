@@ -6,6 +6,7 @@
 mod allies;
 mod buffs;
 mod export;
+mod export_support;
 mod formatted;
 mod import;
 mod labels;

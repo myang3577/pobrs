@@ -129,3 +129,26 @@ fn necromantic_aegis_gives_the_shield_to_the_minion() -> TestResult {
     assert!(given.stat("Minion.BlockChance") > own.stat("Minion.BlockChance"));
     Ok(())
 }
+
+#[test]
+fn a_minion_has_the_defences_of_its_armour_slots() -> TestResult {
+    // Upstream `calcs.defenceForConditionals` runs for the minion too (`CalcPerform.lua:3598`): an
+    // Animate Guardian with a body armour of 284 energy shield has `EnergyShieldOnBody Armour` 284.
+    let mut world = World::new()?;
+    world.skill(SUMMON, json!({"minion_uses": ["Body Armour"]}));
+    let summon = group(SUMMON, "", "");
+    let gear = [Gear {
+        slot: "Body Armour",
+        text: item("Plate Vest", &["Quality: 0"]),
+    }];
+    let spec = Spec {
+        gear: &gear,
+        groups: &summon,
+        config: &ZERO_ENEMY_MITIGATION,
+        ..Spec::default()
+    };
+    let out = world.run_edited(&spec, &[START_NODE], |_| {})?;
+    assert_eq!(out.stat("ArmourOnBody Armour"), 100.0);
+    assert_eq!(out.stat("Minion.ArmourOnBody Armour"), 100.0);
+    Ok(())
+}

@@ -43,6 +43,9 @@ pub(super) fn add(
     keystones
 }
 
+/// Flags that upstream reads when it builds a skill (`CalcActiveSkill.lua:541`).
+const SKILL_BUILD_FLAGS: [&str; 2] = ["DisableSkill", "EnableSkill"];
+
 /// Adds the modifiers of every keystone that a `Keystone` modifier grants, once for each
 /// keystone. `keystones` are those that the tree gives already. Returns all keystones.
 pub(super) fn merge(
@@ -56,7 +59,13 @@ pub(super) fn merge(
         .into_iter()
         .find(|(name, _)| !keystones.contains(name))
     {
+        let late = !source.to_lowercase().contains("tree");
         for m in keystone_mods(tree, data, &name, &source) {
+            // Upstream merges the keystones of items and custom modifiers after it builds the
+            // skills (`CalcPerform.lua:1315`), and reads these flags only then.
+            if late && SKILL_BUILD_FLAGS.contains(&m.name.as_str()) {
+                continue;
+            }
             db.add_mod(m);
         }
         keystones.push(name);

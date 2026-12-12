@@ -37,16 +37,16 @@ fn calculated() -> UnifiedCalcOutput {
 #[test]
 fn export_support_is_the_export_party_attribute_of_import() -> TestResult {
     let doc = BuildDocument::parse(BUILD)?;
-    assert!(doc.export_party);
+    assert!(doc.export_party());
     let saved = export_xml(&doc, None, Ok(None));
     assert!(
         saved.contains(r#"<Import exportParty="true" lastAccountHash="x"/>"#),
         "{saved}"
     );
     let mut off = doc;
-    off.export_party = false;
+    off.set_export_party(false);
     let saved = export_xml(&off, None, Ok(None));
-    assert!(!BuildDocument::parse(&saved)?.export_party);
+    assert!(!BuildDocument::parse(&saved)?.export_party());
     Ok(())
 }
 

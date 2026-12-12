@@ -100,7 +100,7 @@ impl AppState {
     /// Returns an error if no build is imported.
     pub fn set_party_export_support(&mut self, export: bool) -> Result<(), AppError> {
         self.recorded(|state| {
-            state.active_build_mut()?.export_party = export;
+            state.active_build_mut()?.set_export_party(export);
             Ok(())
         })
     }

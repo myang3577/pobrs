@@ -1,7 +1,7 @@
 //! Modifiers and buffs that the player gives to its minions (`addMinionModifiers` in
 //! `CalcPerform.lua:1270-1276`, and the buffs of `CalcPerform.lua:2429-2588` and `3523-3535`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
 
@@ -75,8 +75,12 @@ fn effect_on_self(db: &ModDB<'_>, names: &[&str], cfg: &EvalConfig) -> (f64, f64
 }
 
 /// Gives the buffs and the auras of the skills of `player`, and the buffs `own`, to the minion
-/// with the modifiers `db`.
-pub(super) fn apply_buffs(player: &Env<'_>, own: &[MinionBuff], db: &mut ModDB<'_>) {
+/// with the modifiers `db`. Returns the names of the buffs (`env.minionBuffs`).
+pub(super) fn apply_buffs(
+    player: &Env<'_>,
+    own: &[MinionBuff],
+    db: &mut ModDB<'_>,
+) -> BTreeSet<String> {
     let mut merged: BTreeMap<String, Vec<Mod>> = BTreeMap::new();
     for buff in player.minion_buffs.iter().chain(own) {
         let mut m = buff.m.clone();
@@ -101,6 +105,7 @@ pub(super) fn apply_buffs(player: &Env<'_>, own: &[MinionBuff], db: &mut ModDB<'
         db.add_list(mods);
     }
     db.add_list(&player.spectre_mods);
+    merged.into_keys().collect()
 }
 
 /// Gives the auras of the modifiers of `player`, of its party members, and of its Guardian to the

@@ -16,6 +16,10 @@ use serde::{Deserialize, Serialize};
 use crate::Game;
 use crate::build_xml::TreeSpec;
 
+mod poeplanner;
+
+pub use poeplanner::{PoePlannerTree, decode_poeplanner_url};
+
 /// Binary version written by [`encode_tree_url`].
 pub const TREE_URL_VERSION: u32 = 6;
 
@@ -82,6 +86,8 @@ pub enum TreeUrlError {
     },
     /// The binary format version is newer than [`MAX_TREE_URL_VERSION`].
     UnsupportedVersion(u32),
+    /// A poeplanner link has a tree version ID that upstream does not know.
+    UnknownTreeVersion(u32),
     /// The spec has no `class_id` required by the binary header.
     MissingClassId,
     /// A numeric header field cannot fit in the binary format width.
@@ -106,6 +112,9 @@ impl fmt::Display for TreeUrlError {
                 f,
                 "passive tree URL is truncated in {section}: expected at least {expected} bytes, got {actual}"
             ),
+            Self::UnknownTreeVersion(id) => {
+                write!(f, "invalid tree version {id} found in poeplanner link")
+            }
             Self::UnsupportedVersion(version) => {
                 write!(f, "unsupported passive tree URL version '{version}'")
             }

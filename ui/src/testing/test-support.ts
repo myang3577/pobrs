@@ -112,6 +112,12 @@ function submitImport(input: string): void {
   fireEvent.click(screen.getByRole("button", { name: "Import" }));
 }
 
+/** Chooses the import mode of the import box: "active", "new", or "comparison". */
+function chooseImportMode(mode: string): void {
+  openTab("Import/Export");
+  fireEvent.change(screen.getByLabelText("Import mode"), { target: { value: mode } });
+}
+
 async function importBuild(xml: string): Promise<void> {
   submitImport(xml);
   await screen.findByRole("status");
@@ -203,7 +209,7 @@ async function evaluatedBuild(xml: string): Promise<BuildView> {
   const client = createMockClient();
   await client.loadGameData("poe1", "/data");
   await client.loadGameData("poe2", "/data");
-  await client.importBuild(xml);
+  await client.importBuild(xml, "new");
   return currentBuild(client);
 }
 
@@ -272,6 +278,7 @@ export {
   currentNotes,
   evaluatedBuild,
   findHeader,
+  chooseImportMode,
   importBuild,
   inspectorStatNames,
   loadData,

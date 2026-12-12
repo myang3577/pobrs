@@ -37,7 +37,7 @@ const APPLY_REQUEST = {
 async function loadedMock(game: Game = "poe1"): Promise<IpcClient> {
   const client = createMockClient();
   await client.loadGameData(game, "/data");
-  await client.importBuild(game === "poe1" ? "<PathOfBuilding/>" : "<PathOfBuilding2/>");
+  await client.importBuild(game === "poe1" ? "<PathOfBuilding/>" : "<PathOfBuilding2/>", "new");
   return client;
 }
 

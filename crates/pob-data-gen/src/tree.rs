@@ -181,6 +181,8 @@ pub struct TreeNode {
     /// `PoE 2` node that other allocated nodes must unlock (upstream `unlockConstraint`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unlock_constraint: bool,
+    /// `PoE 2` ascendancy node that costs no point (upstream `isFreeAllocate`).
+    pub free_allocate: bool,
 }
 
 /// What a switchable node becomes for one class or ascendancy.

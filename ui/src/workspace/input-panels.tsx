@@ -25,7 +25,15 @@ const PANELS: Readonly<
       listConfigOptions={workbench.listConfigOptions}
     />
   ),
-  Import: ({ build, workbench, onImport, onImportFile }) => (
+  Import: ({
+    build,
+    workbench,
+    onImport,
+    onCompareImport,
+    onImportFile,
+    focusImport,
+    onImportFocused,
+  }) => (
     <ImportTab
       status={workbench.status}
       build={build}
@@ -42,7 +50,10 @@ const PANELS: Readonly<
       onExport={workbench.edits.handleExport}
       onEditParty={workbench.edits.handleEditParty}
       onImport={onImport}
+      onCompare={onCompareImport}
       onLoadData={workbench.handleLoadData}
+      focusImport={focusImport}
+      onImportFocused={onImportFocused}
     />
   ),
   Notes: ({ build, workbench }) => (

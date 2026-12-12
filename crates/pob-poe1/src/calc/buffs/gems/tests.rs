@@ -292,7 +292,7 @@ fn the_level_of_a_minion_selects_the_value_between_two_skill_levels()
     let level = |level: u32, requirement: u32| {
         json!({"level": level, "level_requirement": requirement, "stat_interpolation": [],
             "cost": {}, "reservation": {}, "vaal_stored_uses": null,
-            "soul_prevention_duration": null})
+            "soul_prevention_duration": null, "pvp_damage_multiplier": null})
     };
     let values = |level: u32, value: f64| json!({"level": level, "stat_interpolation": [2], "values": [value]});
     let mut def = skill(&json!([]));

@@ -48,6 +48,7 @@ pub(in crate::calc::items) fn apply(env: &mut Env, set: &ItemSet, data: &GameDat
         else {
             continue;
         };
+        *env.gear.augments.entry(rune.clone()).or_default() += 1;
         for line in &mods.lines {
             env.add_line(line, &format!("Rune:{rune}"));
         }

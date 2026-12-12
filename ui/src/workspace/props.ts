@@ -1,6 +1,7 @@
 // The tabs of the workspace and the props of their panels.
 
 import type { CalcsTabProps } from "../tabs/CalcsTab";
+import type { ImportTabProps } from "../tabs/import/ImportTab";
 import type { Workbench } from "../state/use-workbench";
 
 /** An imported build. */
@@ -16,7 +17,9 @@ interface WorkspaceProps {
   readonly baseline?: CalcsTabProps["baseline"];
   readonly workbench: Workbench;
   /** Guarded text/code build import handler. */
-  readonly onImport: (input: string) => void;
+  readonly onImport: ImportTabProps["onImport"];
+  /** Pins an imported build as the comparison. */
+  readonly onCompareImport: ImportTabProps["onCompare"];
   /** Guarded XML file build import handler. */
   readonly onImportFile: (path: string) => void;
   /** Stat whose breakdown the Calcs tab shows. */
@@ -24,6 +27,9 @@ interface WorkspaceProps {
   /** Increments when sidebar navigation should reset Calcs back to Main Skill. */
   readonly calcsTargetReset?: number | undefined;
   readonly onCalcsStatChange: (stat?: string) => void;
+  /** Whether the import box of the Import/Export tab takes the focus. */
+  readonly focusImport: boolean;
+  readonly onImportFocused: () => void;
 }
 
 function isGameLoaded({ status }: Workbench): boolean {

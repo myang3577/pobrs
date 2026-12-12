@@ -12,6 +12,7 @@ import { ListToolbar } from "./ListToolbar";
 import { Modal } from "../Modal";
 import { SaveForm } from "./SaveForm";
 import type { SavedBuilds } from "../../../state/saved-builds/use-saved-builds";
+import { useListMoves } from "./moves/use-list-moves";
 import { useRows } from "./use-rows";
 import { useSavedList } from "./use-saved-list";
 
@@ -30,16 +31,20 @@ interface BuildsModalProps {
   readonly onGuardedLoad: (name: string) => void;
   /** Runs after a save from the dialog. */
   readonly onSaved?: (() => void) | undefined;
+  /**
+   * Starts a new build, after the question about unsaved changes: upstream Ctrl+N. Absent where
+   * the dialog saves the build before another action.
+   */
+  readonly onNewBuild?: (() => void) | undefined;
   readonly onClose: () => void;
 }
 
 const EMPTY = 0;
 
-/** Saves the active build by name, and loads, renames, copies, or deletes saved builds. */
-function BuildsModal(props: BuildsModalProps): JSX.Element {
-  const { savedBuilds, canSave, activeBuildName, onSaved, onClose } = props;
-  const saved = useSavedList(savedBuilds.list);
-  const { list, error, busy, change } = saved;
+/** The search, sort, and open folder of the list, and the function that changes them. */
+function useListQuery(
+  activeBuildName: string | null,
+): readonly [ListQuery, (next: Partial<ListQuery>) => void] {
   const [query, setQuery] = useState<ListQuery>({
     folder: folderOf(activeBuildName ?? ""),
     search: "",
@@ -48,8 +53,33 @@ function BuildsModal(props: BuildsModalProps): JSX.Element {
   function changeQuery(next: Partial<ListQuery>): void {
     setQuery((previous) => ({ ...previous, ...next }));
   }
+  return [query, changeQuery];
+}
+
+/** Closes the dialog, then runs `action`. */
+function closingFirst(onClose: () => void, action: () => void): () => void {
+  return () => {
+    onClose();
+    action();
+  };
+}
+
+/** Saves the active build by name, and loads, renames, copies, or deletes saved builds. */
+function BuildsModal(props: BuildsModalProps): JSX.Element {
+  const { savedBuilds, canSave, activeBuildName, onSaved, onClose, onNewBuild } = props;
+  const saved = useSavedList(savedBuilds.list);
+  const { list, error, busy, change } = saved;
+  const [query, changeQuery] = useListQuery(activeBuildName);
   const { actionOn, clearPending, handlers } = useRows(props, saved, (folder) => {
     changeQuery({ folder, search: "" });
+  });
+  const moves = useListMoves({
+    folder: query.folder,
+    handlers,
+    list,
+    onNewBuild: onNewBuild && closingFirst(onClose, onNewBuild),
+    saved,
+    savedBuilds,
   });
   const rows = visibleRows(list, query);
   const folders = useMemo(() => list.folders.map(({ path }) => path), [list]);
@@ -84,6 +114,7 @@ function BuildsModal(props: BuildsModalProps): JSX.Element {
         query={query}
         busy={busy}
         onChange={changeQuery}
+        folderDropProps={moves.folderDropProps}
         onNewFolder={async (path) => change(async () => savedBuilds.createFolder(path))}
       />
       {rows.length === EMPTY && <p className="muted">No saved builds.</p>}
@@ -98,6 +129,7 @@ function BuildsModal(props: BuildsModalProps): JSX.Element {
             action={actionOn(row)}
             folders={folders}
             handlers={handlers}
+            moves={moves}
           />
         ))}
       </ul>

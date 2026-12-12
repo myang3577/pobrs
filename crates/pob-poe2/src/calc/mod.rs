@@ -40,6 +40,7 @@ pub use output::{CalcOutput, CalcResult, GroupSpiritReservation};
 pub use setup::gem_stat_requirement;
 use setup::weapon_sets::{self, OtherWeaponSet};
 pub use setup::weapon_sets::{FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets};
+use skill::GemLimits;
 pub(crate) use skill::skill_type_id;
 pub use skill::{
     compatible_support_skill_ids, gem_instance_stats, gem_states, group_active_skill_entries,
@@ -112,7 +113,7 @@ fn calculate_with(
     }
     let Performed {
         doc,
-        env,
+        mut env,
         output: mut out,
     } = perform(&resolved, env, game, breakdown.as_deref_mut());
     let other_set = OtherWeaponSet {
@@ -123,12 +124,27 @@ fn calculate_with(
     let mut queries = ModQueries::new(request);
     offence::calculate(&env, &doc, other_set, &mut out, breakdown, &mut queries);
     items::record_slot_flags(&env, &mut out);
-    if request.lists_unpayable_skills {
+    if request.lists.unpayable_skills {
         offence::list_unpayable_skills(&env, &doc, game, &mut out);
+    }
+    if request.lists.effects {
+        buffs::effect_lists::add_player_lists(&env, &doc, game, &mut out);
     }
     let config_usage = request
         .config_usage
         .then(|| config::usage::of_build(&env, &doc, game, &out));
+    out.calc_warnings = std::mem::take(&mut env.calc_warnings);
+    // Upstream also checks the augments of the weapon-set context that it evaluates for the
+    // groups of the other set (`CalcSetup.lua:1786-1806`, `2553`).
+    if let Some(other) = &env.other_set {
+        let warnings = &mut out.calc_warnings.augment_limit;
+        for warning in &other.calc_warnings.augment_limit {
+            if !warnings.contains(warning) {
+                warnings.push(warning.clone());
+            }
+        }
+    }
+    skill::add_gem_warnings(&doc, game.data, GemLimits::of(&env), &mut out.calc_warnings);
     CalcResult {
         use_second_weapon_set: setup::active_item_set(&resolved)
             .is_some_and(|set| set.use_second_weapon_set),
@@ -297,12 +313,12 @@ mod tests {
     /// Tree with a Ranger start node (id 5) and, for each stat line, a node with id 6 + index.
     pub(in crate::calc) fn ranger_tree(node_stats: &[&str]) -> Result<PassiveTreeData, String> {
         let mut nodes = vec![
-            serde_json::json!({ "mastery_effect_ids": [], "id": 5, "name": "Start", "kind": "normal",
+            serde_json::json!({ "mastery_effect_ids": [], "free_allocate": false, "id": 5, "name": "Start", "kind": "normal",
             "stats": [], "in_edges": [], "out_edges": [], "grant_passive_points": 0 }),
         ];
         for (index, stat) in node_stats.iter().enumerate() {
             nodes.push(
-                serde_json::json!({ "mastery_effect_ids": [], "id": 6 + index, "name": "Node", "kind": "notable",
+                serde_json::json!({ "mastery_effect_ids": [], "free_allocate": false, "id": 6 + index, "name": "Node", "kind": "notable",
                 "stats": [stat], "in_edges": [], "out_edges": [], "grant_passive_points": 0 }),
             );
         }
@@ -319,7 +335,7 @@ mod tests {
     #[test]
     fn grand_spectrum_adds_minion_modifier_copy() -> Result<(), String> {
         let tree: PassiveTreeData = serde_json::from_str(
-            r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"mastery_effect_ids": [], "id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0},{"mastery_effect_ids": [], "id":10,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#,
+            r#"{"mastery_effects": {}, "game":"poe2","tree_version":"0_5","upstream_commit":"t","groups":[],"nodes":[{"mastery_effect_ids": [], "free_allocate": false, "id":1,"name":"R","kind":"normal","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0},{"mastery_effect_ids": [], "free_allocate": false, "id":10,"name":"Jewel Socket","kind":"jewel_socket","stats":[],"in_edges":[],"out_edges":[],"grant_passive_points":0}],"classes":[{"id":7,"name":"Sorceress","start_node":1,"ascendancies":[],"base_str":7,"base_dex":7,"base_int":15}]}"#,
         )
         .map_err(|e| e.to_string())?;
         let data: GameDataBundle = empty_data()?;

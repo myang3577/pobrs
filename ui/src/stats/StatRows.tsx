@@ -87,6 +87,7 @@ function StatRows({ rows, stats, baseline, selection }: StatRowsProps): JSX.Elem
               {row.note !== null && <span className="stat-note"> ({row.note})</span>}
               {delta !== undefined && <DeltaBadge delta={delta} />}
             </dd>
+            {row.skill_part !== null && <dd className="stat-skill-part">{row.skill_part}</dd>}
           </div>
         );
       })}

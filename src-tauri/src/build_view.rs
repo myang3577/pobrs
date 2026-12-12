@@ -302,7 +302,7 @@ pub(crate) fn build_view(
         ),
         main_socket_group: doc.meta.main_socket_group,
         evaluated,
-        export_party: doc.export_party,
+        export_party: doc.export_party(),
         warnings: output.warnings,
         stats,
         non_finite_stats,

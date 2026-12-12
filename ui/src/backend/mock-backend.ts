@@ -2,7 +2,14 @@
 /* oxlint-disable eslint/no-ternary, eslint/sort-keys, unicorn/no-null */
 /* oxlint-disable typescript/prefer-readonly-parameter-types, typescript/require-await */
 
-import type { AppStatus, BuildImportSummary, BuildView, Game, IpcClient } from "./types";
+import type {
+  AppStatus,
+  BuildImportSummary,
+  BuildView,
+  Game,
+  ImportTarget,
+  IpcClient,
+} from "./types";
 import {
   BASE_STATS,
   GAME_STATS,
@@ -129,8 +136,18 @@ function statusOf(state: MockState): AppStatus {
   };
 }
 
-function importInto(state: MockState, input: string): BuildImportSummary {
-  const build = startBuild(state, importMockBuild(input, state.loaded));
+function importInto(state: MockState, input: string, target: ImportTarget): BuildImportSummary {
+  const name = target === "active" ? state.history.activeName : null;
+  if (target === "active" && name === null) {
+    throw new Error("invalid input: the build has no saved file to import to");
+  }
+  let build = startBuild(state, importMockBuild(input, state.loaded), name);
+  if (target === "active") {
+    // Like upstream, the build keeps its file and is unsaved.
+    state.history.cleanKey = "";
+    build = withFlags(state.history, build);
+    state.build = build;
+  }
   const { class_name, ascend_class_name, level, evaluated, game, stats, warnings } = build;
   return { ascend_class_name, class_name, evaluated, game, level, stats, warnings };
 }
@@ -202,7 +219,7 @@ function createMockClient(): IpcClient {
       activeGame: () => state.build?.game ?? state.activeGame,
       edit,
       history: state.history,
-      importBuild: (input) => importInto(state, input),
+      importBuild: (input) => importInto(state, input, "new"),
       loaded: state.loaded,
       refreshBuild: () => {
         state.build &&= withFlags(state.history, state.build);
@@ -232,7 +249,7 @@ function createMockClient(): IpcClient {
     getAppStatus: async () => statusOf(state),
     getBuildView: async () => state.build,
     getTreeViewportData: async (game) => (state.loaded.has(game) ? demoTree(game) : undefined),
-    importBuild: async (input) => importInto(state, input),
+    importBuild: async (input, target) => importInto(state, input, target),
     exportBuild: async () => exportOf(requireBuild(state)),
     removeConfigInput: async (name) => edit((build) => removeConfig(build, name)),
     setBuildHeader: async (input) => edit((build) => setHeader(build, input)),

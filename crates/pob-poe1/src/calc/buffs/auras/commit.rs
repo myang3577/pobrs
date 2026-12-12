@@ -1,10 +1,12 @@
 //! Puts the buffs of a [`BuffPass`] on the player, the minions, and the enemy.
 
-use pob_core::mod_db::ModStore;
+use std::collections::{BTreeMap, BTreeSet};
+
+use pob_core::mod_db::{Mod, ModStore};
 
 use super::{BuffPass, party};
 use crate::calc::buffs::{
-    ailment_sources, curses, merge_mods, normalize_impale_stacks, select_guard_skills,
+    ailment_sources, curses, flasks, merge_mods, normalize_impale_stacks, select_guard_skills,
 };
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -43,8 +45,12 @@ pub(super) fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut 
     }
     pass.global_db.into_iter().for_each(|m| env.db.add_mod(m));
     pass.ailment_sources.commit(env);
+    // Upstream calculates the flask recovery again before the curses on the player and the
+    // buffs (`CalcPerform.lua:3216`).
+    flasks::apply_recovery(&mut env.db, &env.flask_recoveries);
     curses::extra::collect(env, &mut pass.curses);
     curses::apply(env, pass.curses, out);
+    let totem_names = pass.totem_auras.names();
     pass.totem_auras.apply(&mut env.db);
     pass.minion_buffs.commit(env);
     // Each merged self buff counts once, except buffs of `thisIsNotABuff` skills
@@ -65,6 +71,7 @@ pub(super) fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut 
         let added = f64::from(u32::try_from(buff_count).unwrap_or(u32::MAX));
         env.db.state.set_multiplier("BuffOnSelf", prev + added);
     }
+    env.effect_names.buffs = buff_names(&pass.merged, totem_names);
     pass.merged
         .into_values()
         .flatten()
@@ -80,6 +87,19 @@ pub(super) fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut 
     }
     normalize_impale_stacks(env);
     env.party_extra_auras = party.extra_auras;
+}
+
+/// The names of the buffs on the player: the merged buffs without their type, and the auras of the
+/// totems (`env.buffs`).
+fn buff_names(merged: &BTreeMap<String, Vec<Mod>>, totems: Vec<String>) -> BTreeSet<String> {
+    let names = merged.keys().map(|key| {
+        key.split_once(':')
+            .map_or(key.as_str(), |(_, name)| name)
+            .to_owned()
+    });
+    names
+        .chain(totems.into_iter().map(|name| format!("Totem {name}")))
+        .collect()
 }
 
 /// Applies active Guard skills (`Vaal Molten Shell` alone, else Vaal guards + one non-Vaal guard).
