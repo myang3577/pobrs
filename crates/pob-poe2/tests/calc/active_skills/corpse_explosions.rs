@@ -112,7 +112,7 @@ fn explosion_build(
     constants.monster_tables.life =
         serde_json::from_value(json!([2000.0])).map_err(|e| e.to_string())?;
     let node = |id: u32, stats: &[&str]| {
-        json!({ "mastery_effect_ids": [], "free_allocate": false, "id": id, "name": format!("N{id}"), "kind": "notable",
+        json!({ "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": id, "name": format!("N{id}"), "kind": "notable",
                 "stats": stats, "in_edges": [], "out_edges": [], "grant_passive_points": 0 })
     };
     let tree = serde_json::from_value(json!({
