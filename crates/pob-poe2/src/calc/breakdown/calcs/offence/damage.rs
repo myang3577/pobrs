@@ -6,10 +6,8 @@ use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 
 use crate::calc::damage::{self, Mitigation, TYPES, mitigation_parts};
 use crate::calc::items::Weapon;
-use crate::calc::offence::{
-    DamageEffects, HandResult, PassContext, damage_effects, damage_store, inherent_damage,
-    is_weapon_attack,
-};
+use crate::calc::offence::hit::{DamageEffects, damage_effects, damage_store};
+use crate::calc::offence::{HandResult, PassContext, inherent_damage, is_weapon_attack};
 
 /// Lua's `round`.
 fn round(value: f64) -> f64 {

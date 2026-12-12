@@ -4,7 +4,7 @@ use pob_core::breakdown::lua_format::{d, f, g, ne, num};
 use pob_core::breakdown::{Breakdowns, MultiChain};
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
-use super::{PassBreakdowns, scaled};
+use super::{PassBreakdowns, enemy_level_line, scaled};
 use crate::calc::items::Weapon;
 use crate::calc::offence::{
     HandResult, PassContext, ReloadStats, distance_penalty, enemy_evasion, is_fake_hit,
@@ -83,17 +83,8 @@ fn accuracy_hit_chance(
         (1.0 + db.sum(ModType::Inc, &["HitChance"], cfg) / 100.0) * db.more(&["HitChance"], cfg);
     let exceeds = db.flag(&["Condition:HitChanceCanExceed100"], cfg);
     let no_penalty = db.flag(&["NoAccuracyDistancePenalty"], cfg);
-    let configured = env.config.number("enemyLevel").is_some();
     let mut lines = vec![
-        format!(
-            "Enemy level: {}{}",
-            env.enemy_level,
-            if configured {
-                " ^8(overridden from the Configuration tab"
-            } else {
-                " ^8(can be overridden in the Configuration tab)"
-            }
-        ),
+        enemy_level_line(env),
         format!("Enemy evasion: {}", num(enemy_evasion)),
         String::new(),
         "Approximate hit chance at:".to_owned(),

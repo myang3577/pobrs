@@ -1,17 +1,25 @@
 //! Offence breakdowns of the main skill (`CalcOffence.lua`).
 
+pub(in crate::calc) mod ailments;
 mod average;
 mod combine;
+pub(in crate::calc) mod costs;
 mod crit;
 mod damage;
+pub(in crate::calc) mod durations;
 mod hand;
+pub(in crate::calc) mod skill_types;
+pub(in crate::calc) mod warcries;
 
-use pob_core::breakdown::lua_format::f;
+use pob_core::breakdown::lua_format::{f, ne};
 use pob_core::breakdown::{Breakdowns, MultiChain};
+
+use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use crate::calc::items::Weapon;
 use crate::calc::offence::{HandResult, PassContext};
 use crate::calc::output::CalcOutput;
+use crate::calc::setup::Env;
 
 /// The breakdowns of one pass of a skill (upstream `pass.breakdown`), and those that the pass
 /// writes for the whole skill (`globalBreakdown`).
@@ -109,4 +117,30 @@ fn scaled(chain: MultiChain, inc: f64, more: f64) -> MultiChain {
             1.0 + inc / 100.0,
         )
         .factor(format!("{} ^8(more/less)", f(more, 2)), more)
+}
+
+/// The level of the enemy, and whether the configuration sets it.
+fn enemy_level_line(env: &Env) -> String {
+    format!(
+        "Enemy level: {}{}",
+        env.enemy_level,
+        if env.config.number("enemyLevel").is_some() {
+            " ^8(overridden from the Configuration tab"
+        } else {
+            " ^8(can be overridden in the Configuration tab)"
+        }
+    )
+}
+
+/// Increased and more modifiers of `names` when both change them (`breakdown.mod`).
+fn mod_lines(db: &dyn ModStore, cfg: &EvalConfig, names: &[&str]) -> Option<Vec<String>> {
+    let inc = db.sum(ModType::Inc, names, cfg);
+    let more = db.more(names, cfg);
+    (inc != 0.0 && ne(more, 1.0)).then(|| {
+        vec![
+            format!("{} ^8(increased/reduced)", f(1.0 + inc / 100.0, 2)),
+            format!("x {} ^8(more/less)", f(more, 2)),
+            format!("= {}", f((1.0 + inc / 100.0) * more, 2)),
+        ]
+    })
 }

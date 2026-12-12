@@ -4,7 +4,8 @@ use pob_core::breakdown::Breakdowns;
 use pob_core::breakdown::lua_format::{d, f, g, ne};
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
-use crate::calc::offence::{CritChanceParts, HandResult, PassContext};
+use crate::calc::offence::hit::CritChanceParts;
+use crate::calc::offence::{HandResult, PassContext};
 
 /// `breakdown.CritChance`, `PreEffectiveCritChance`, `CritMultiplier`, `CritBifurcates`, and
 /// `CritEffect` of a pass.

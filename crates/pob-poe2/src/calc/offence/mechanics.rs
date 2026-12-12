@@ -152,6 +152,8 @@ pub(super) struct Cooldown {
     pub unrounded: f64,
     /// The cooldown rounds up to the server tick.
     pub rounded: bool,
+    /// Base cooldown of the skill and added cooldown.
+    pub base: f64,
 }
 
 /// Cooldown of a skill (`calcSkillCooldown`), or `None` for a skill without one.
@@ -200,6 +202,7 @@ pub(super) fn skill_cooldown(
         },
         unrounded: cd,
         rounded,
+        base: base_skill_cd.unwrap_or(0.0) + added,
     })
 }
 

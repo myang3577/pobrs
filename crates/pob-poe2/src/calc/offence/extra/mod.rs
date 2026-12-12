@@ -5,6 +5,7 @@ mod ailment_chances;
 pub(in crate::calc) mod ancestral_boost;
 mod area;
 mod buildup;
+pub(in crate::calc) use buildup::PoiseDamage;
 mod hit_time;
 mod minion;
 mod projectiles;

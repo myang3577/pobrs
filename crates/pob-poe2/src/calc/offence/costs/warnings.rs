@@ -91,6 +91,7 @@ fn skill_costs(
         speed: 0.0,
         cooldown: None,
         totem: false,
+        use_kind: "cast",
     };
     let mut costs = CalcOutput::default();
     calculate(&input, &mut costs);
