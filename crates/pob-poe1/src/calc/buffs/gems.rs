@@ -323,6 +323,20 @@ pub(in crate::calc) fn add_support_level_mods(db: &mut ModDB<'_>, support: &GemE
     }
 }
 
+/// Adds the player versus player damage modifier of the level of an active skill or support
+/// (`CalcActiveSkill.lua`).
+pub(in crate::calc) fn add_pvp_level_mod(db: &mut ModDB<'_>, gem: &GemEffect<'_>) {
+    if let Some(value) = gem
+        .level_def()
+        .and_then(|level| level.pvp_damage_multiplier)
+    {
+        db.add_mod(
+            Mod::number("PvpDamageMultiplier", ModType::More, value)
+                .with_source(&format!("Skill:{}", gem.skill.name)),
+        );
+    }
+}
+
 pub(in crate::calc) fn resolve_gem_skills<'a>(
     data: &'a GameDataBundle,
     spec: &GemSpec,

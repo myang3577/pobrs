@@ -312,6 +312,7 @@ local function encode_skill_level(level, row)
 		{ "damage_effectiveness", opt(row.damageEffectiveness, num) },
 		{ "base_multiplier", opt(row.baseMultiplier, num) },
 		{ "attack_speed_multiplier", opt(row.attackSpeedMultiplier, num) },
+		{ "pvp_damage_multiplier", row.PvPDamageMultiplier ~= nil and num(row.PvPDamageMultiplier) or nil },
 		{ "attack_time", row.attackTime ~= nil and num(row.attackTime) or nil },
 		{ "cooldown", opt(row.cooldown, num) },
 		{ "stored_uses", opt(row.storedUses, num) },

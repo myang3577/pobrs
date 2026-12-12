@@ -4,6 +4,7 @@
 
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModStore, ModType};
 
+use super::super::offence::pvp_scaled_damage;
 use super::super::output::Poe1CalcOutput;
 use super::super::setup::Env;
 use super::cfg;
@@ -127,6 +128,25 @@ pub(super) fn survival_time(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     out.set("enemySkillTime", time);
     let survival = out.stat("TotalNumberOfHits") * time;
     out.set_unbounded("EHPSurvivalTime", survival);
+}
+
+/// `PvPTotalTakenHit`: the hit of the enemy after the scaling of player versus player combat, when
+/// the config has it (`CalcDefence.lua:3146-3160`).
+pub(super) fn pvp_taken(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+    if !env.config.flag("PvpScaling") {
+        return;
+    }
+    let time = out.stats.get("enemySkillTime").copied().unwrap_or(1.0);
+    let multiplier = env
+        .config
+        .input_number("enemyMultiplierPvpDamage")
+        .unwrap_or(100.0)
+        / 100.0;
+    let taken = out.stat("totalTakenHit");
+    let non_elemental = (out.stat("PhysicalTakenHit") + out.stat("ChaosTakenHit")) / taken;
+    let misc = &env.constants.misc;
+    let hit = pvp_scaled_damage(misc, taken, time, non_elemental) * multiplier;
+    out.set("PvPTotalTakenHit", hit);
 }
 
 /// `calcs.actionSpeedMod` of the enemy.

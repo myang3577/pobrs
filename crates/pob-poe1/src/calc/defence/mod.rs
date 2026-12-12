@@ -194,6 +194,7 @@ pub(super) fn calculate_with(
     derived_keys::calculate(env, out);
     derived_keys::survival_time(env, out);
     recoup_degen::calculate(env, out);
+    derived_keys::pvp_taken(env, out);
 }
 
 /// Calculates the attributes of a minion (`CalcPerform.lua:2036`).
@@ -235,6 +236,7 @@ pub(super) fn calculate_minion(env: &mut Env<'_>, with_hit_pool: bool, out: &mut
     derived_keys::calculate(env, out);
     derived_keys::survival_time(env, out);
     recoup_degen::calculate(env, out);
+    derived_keys::pvp_taken(env, out);
 }
 
 #[cfg(test)]

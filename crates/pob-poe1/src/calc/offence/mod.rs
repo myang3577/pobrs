@@ -28,6 +28,7 @@ pub(super) use self::dot::DOT_DPS_CAP;
 use self::hit::breakdown::{SkillStage, capture_skill};
 use self::hit::hands::{self, Passes};
 use self::hit::hit_pass::SERVER_TICK_RATE;
+pub(super) use self::hit::pvp::scaled_damage as pvp_scaled_damage;
 use self::hit::weapon_stats;
 use self::skill::minions::Minion;
 use self::skill::player::Player;
@@ -216,9 +217,10 @@ fn calculate_enabled_skill(
         off_db
     });
     let off_hand = off_hand.as_ref().zip(off_base_db.as_ref());
-    let passes = hands::run(env, (skill, &mut db, &cfg), off_hand, out, &mut capture);
+    let mut passes = hands::run(env, (skill, &mut db, &cfg), off_hand, out, &mut capture);
     let primary = (skill, &db, &cfg);
     let total_dps = finish_hits(env, primary, &passes, out);
+    hit::pvp::apply(env, primary, &mut passes, out);
     weapon_stats::record(skill, &passes, out);
     if let Some(queries) = queries {
         let off_hand = passes.hands.as_ref().map(|(_, off)| off);
