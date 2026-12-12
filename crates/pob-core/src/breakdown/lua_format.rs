@@ -6,13 +6,18 @@ pub fn ne(a: f64, b: f64) -> bool {
     a.partial_cmp(&b) != Some(std::cmp::Ordering::Equal)
 }
 
-/// `%d`: the number without its fraction.
+/// `%d`: the number without its fraction. `LuaJIT` converts the number to a 64-bit integer, which
+/// saturates: NaN gives 0, and a number out of range gives the nearest limit.
 #[must_use]
 pub fn d(value: f64) -> String {
-    if value.is_finite() {
-        format!("{}", value.trunc()).replace("-0", "0")
+    if value.is_nan() {
+        "0".to_owned()
+    } else if value >= 9_223_372_036_854_775_807.0 {
+        i64::MAX.to_string()
+    } else if value <= -9_223_372_036_854_775_808.0 {
+        i64::MIN.to_string()
     } else {
-        special(value)
+        format!("{}", value.trunc()).replace("-0", "0")
     }
 }
 
@@ -94,6 +99,9 @@ mod tests {
         assert_eq!(d(-3.7), "-3");
         assert_eq!(d(-0.2), "0");
         assert_eq!(d(1e10), "10000000000");
+        assert_eq!(d(f64::INFINITY), "9223372036854775807");
+        assert_eq!(d(f64::NEG_INFINITY), "-9223372036854775808");
+        assert_eq!(d(f64::NAN), "0");
         assert_eq!(g(0.1 + 0.2), "0.3");
         assert_eq!(g(1_234_567.0), "1.23457e+06");
         assert_eq!(g(100.0), "100");
