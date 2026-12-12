@@ -9,11 +9,11 @@ import type {
   CalcsSkillTarget,
   ComparedEdit,
 } from "../../../backend/types";
+import { queryTarget, useCalcsInspect } from "../../calcs/inspect/use-calcs-inspect";
+import { useMemo, useState } from "react";
 import type { CalcsOptionValues } from "../../calcs/sections/calcs-options";
 import type { CalcsSkillChoicesInput } from "../../../backend/types/calcs";
 import { DEFAULT_OPTIONS } from "../../calcs/sections/calcs-options";
-import { useCalcsInspect } from "../../calcs/inspect/use-calcs-inspect";
-import { useState } from "react";
 
 type InspectCalcs = (target: CalcsSkillTarget, cell?: string) => Promise<CalcsInspectView>;
 
@@ -21,19 +21,36 @@ interface SideCalcs {
   readonly inspected: ReturnType<typeof useCalcsInspect>;
   readonly options: CalcsOptionValues;
   readonly setOptions: (options: CalcsOptionValues) => void;
+  /** The skill, the mode, and the actor of the calculation. */
+  readonly query: CalcsSkillTarget;
+  readonly revision: number;
 }
 
-/** Calculates `build` with the skill and the options that the side selects. */
-function useSideCalcs(build: BuildView, revision: number, inspectCalcs: InspectCalcs): SideCalcs {
+/** The build of a side, its revision, and the query of its Calcs. */
+interface SideRequest {
+  readonly build: BuildView;
+  readonly revision: number;
+  readonly inspectCalcs: InspectCalcs;
+}
+
+/**
+ * Calculates `build` with the skill and the options that the side selects. `cell` is the cell
+ * whose breakdown shows.
+ */
+function useSideCalcs(
+  { build, inspectCalcs, revision }: SideRequest,
+  cell: string | undefined,
+): SideCalcs {
   const [options, setOptions] = useState(DEFAULT_OPTIONS);
   const inspected = useCalcsInspect({
     build,
     buildRevision: revision,
-    cell: undefined,
+    cell,
     inspectCalcs,
     options,
   });
-  return { inspected, options, setOptions };
+  const query = useMemo(() => queryTarget(inspected.target, options), [inspected.target, options]);
+  return { inspected, options, query, revision, setOptions };
 }
 
 /** The edit of a compared build for a change of the Calcs choices of one of its skills. */

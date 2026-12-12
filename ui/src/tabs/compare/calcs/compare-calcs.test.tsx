@@ -30,6 +30,30 @@ describe("calcs comparison", () => {
     expect(screen.queryByText("No differences.")).toBeNull();
   });
 
+  it("keeps a row with the same value whose breakdown differs", async () => {
+    const client = await renderLoadedPoe1();
+    const differences = vi.spyOn(client, "compareCalcsDifferences").mockResolvedValue(["Life"]);
+    await openCalcsView();
+    const life = await screen.findByRole("region", { name: "Life" });
+    expect(within(life).getByRole("rowheader", { name: "Total" })).toBeInstanceOf(HTMLElement);
+    expect(differences).toHaveBeenLastCalledWith(0, {}, {});
+  });
+
+  it("shows the breakdown of a hovered row for both builds", async () => {
+    await renderLoadedPoe1();
+    await openCalcsView();
+    fireEvent.click(await screen.findByLabelText("Show only differences"));
+    const life = await screen.findByRole("region", { name: "Life" });
+    fireEvent.mouseEnter(within(life).getByRole("button", { name: "Total" }));
+    const panel = await screen.findByRole("region", { name: "Stat Breakdown" });
+    expect(within(panel).getByRole("heading", { name: "Total" })).toBeInstanceOf(HTMLElement);
+    await vi.waitFor(() => {
+      expect(within(panel).getAllByRole("heading", { name: /:$/u })).toHaveLength(2);
+    });
+    fireEvent.mouseLeave(within(life).getByRole("button", { name: "Total" }));
+    expect(screen.queryByRole("region", { name: "Stat Breakdown" })).toBeNull();
+  });
+
   it("calculates each build with its own skill and mode", async () => {
     const client = await renderLoadedPoe1();
     const inspectPrimary = vi.spyOn(client, "inspectCalcs");

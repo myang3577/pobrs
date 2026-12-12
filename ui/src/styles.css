@@ -3165,3 +3165,35 @@ button.danger {
 .compare-config-row[data-differs="true"] {
   background: rgb(46 36 20);
 }
+
+/* The breakdown of a hovered row of the Calcs comparison does not move the rows. */
+.compare-calcs-tooltip {
+  position: fixed;
+  top: auto;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 5;
+  width: min(36rem, 45vw);
+  max-height: 60vh;
+  pointer-events: none;
+}
+
+.calc-row-label {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  background: none;
+  border: 0;
+  cursor: help;
+}
+
+.calc-row-label {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  background: none;
+  border: 0;
+  cursor: help;
+}

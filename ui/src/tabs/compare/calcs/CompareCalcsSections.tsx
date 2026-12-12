@@ -1,6 +1,6 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { CompareCalcSection } from "./calc-rows";
+import type { CompareCalcRow, CompareCalcSection } from "./calc-rows";
 import { CompareCalcsTable } from "./CompareCalcsTable";
 import type { JSX } from "react";
 import { TextSpans } from "../../calcs/sections/TextSpans";
@@ -9,6 +9,8 @@ interface CompareCalcsSectionsProps {
   readonly sections: readonly CompareCalcSection[];
   readonly primaryLabel: string;
   readonly comparedLabel: string;
+  readonly onHover: (row: CompareCalcRow) => void;
+  readonly onHoverEnd: () => void;
 }
 
 /** The section cards of both builds, with the summary of each part for both builds. */
@@ -16,6 +18,8 @@ function CompareCalcsSections({
   sections,
   primaryLabel,
   comparedLabel,
+  onHover,
+  onHoverEnd,
 }: CompareCalcsSectionsProps): JSX.Element {
   return (
     <div className="calc-sections">
@@ -31,6 +35,8 @@ function CompareCalcsSections({
                 rows={sub.rows}
                 primaryLabel={primaryLabel}
                 comparedLabel={comparedLabel}
+                onHover={onHover}
+                onHoverEnd={onHoverEnd}
               />
             </section>
           ))}

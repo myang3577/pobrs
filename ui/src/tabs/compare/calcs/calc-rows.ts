@@ -1,6 +1,9 @@
 // The rows of the Calcs comparison of upstream `CompareTab:DrawCalcs`. The sections are those of
 // The active build, with the first column of each row for both builds.
 
+// The rule takes ReadonlySet and ReadonlyMap for mutable types.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
 // Rows keep the null color of the IPC row views.
 /* oxlint-disable unicorn/no-null */
 
@@ -10,6 +13,8 @@ import type { CalcSubSectionView } from "../../../backend/types/calcs";
 /** A row with the value of each build. `undefined` where the build does not show the row. */
 interface CompareCalcRow {
   readonly label: string;
+  /** ID of the first cell, the same for both builds. `undefined` without a breakdown. */
+  readonly cellId: string | undefined;
   readonly color: string | null;
   readonly primary: readonly TextSpan[] | undefined;
   readonly compared: readonly TextSpan[] | undefined;
@@ -57,6 +62,7 @@ function mergedRows(
     const mine = own.get(label);
     const theirs = other.get(label);
     return {
+      cellId: mine?.cells[NONE]?.id ?? theirs?.cells[NONE]?.id ?? undefined,
       color: mine?.color ?? theirs?.color ?? null,
       compared: theirs?.cells[NONE]?.text,
       label,
@@ -65,22 +71,29 @@ function mergedRows(
   });
 }
 
-/** Whether a row shows the same value in both builds (`calcRowMatchesBetweenBuilds`). */
-function rowMatches(row: CompareCalcRow): boolean {
+/**
+ * Whether a row shows the same value in both builds, and the same modifiers and breakdown
+ * (`calcRowMatchesBetweenBuilds`). `differing` has the cells whose breakdowns differ.
+ */
+function rowMatches(row: CompareCalcRow, differing: ReadonlySet<string>): boolean {
   return (
     row.primary !== undefined &&
     row.compared !== undefined &&
-    plainText(row.primary) === plainText(row.compared)
+    plainText(row.primary) === plainText(row.compared) &&
+    (row.cellId === undefined || !differing.has(row.cellId))
   );
 }
 
 function compareSubSection(
   primary: CalcSubSectionView,
   compared: CalcSubSectionView | undefined,
-  onlyDifferences: boolean,
+  differing: ReadonlySet<string> | undefined,
 ): CompareCalcSubSection | undefined {
   const comparedExtra = compared?.extra ?? NO_SPANS;
-  const rows = mergedRows(primary, compared).filter((row) => !onlyDifferences || !rowMatches(row));
+  const onlyDifferences = differing !== undefined;
+  const rows = mergedRows(primary, compared).filter(
+    (row) => differing === undefined || !rowMatches(row, differing),
+  );
   const extraDiffers = plainText(primary.extra) !== plainText(comparedExtra);
   if (rows.length === NONE && !(onlyDifferences && extraDiffers)) {
     return undefined;
@@ -89,20 +102,21 @@ function compareSubSection(
 }
 
 /**
- * The sections of the active build with the rows of both builds. With `onlyDifferences`, rows
- * that show the same value in both builds are left out, as are parts and sections without rows.
+ * The sections of the active build with the rows of both builds. `differing` shows only the
+ * differences: it has the cells whose modifiers or breakdowns differ. Rows that match in both
+ * builds are left out, as are parts and sections without rows. `undefined` shows every row.
  */
 function compareCalcSections(
   primary: readonly CalcSectionView[],
   compared: readonly CalcSectionView[],
-  onlyDifferences: boolean,
+  differing?: ReadonlySet<string>,
 ): readonly CompareCalcSection[] {
   const comparedById = new Map(compared.map((section) => [section.id, section]));
   return primary.flatMap((section) => {
     const other = comparedById.get(section.id)?.sub_sections ?? [];
     const subSections = section.sub_sections.flatMap((sub) => {
       const match = other.find(({ label }) => label === sub.label);
-      return compareSubSection(sub, match, onlyDifferences) ?? [];
+      return compareSubSection(sub, match, differing) ?? [];
     });
     if (subSections.length === NONE) {
       return [];
