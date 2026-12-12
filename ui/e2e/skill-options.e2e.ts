@@ -38,15 +38,17 @@ test("deletes all skill groups after a confirm", async ({ page }) => {
 test("toggles a group with Ctrl+Click and Full DPS with Ctrl+Right click", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
 
-  const title = page.getByRole("heading", { name: /^Main/u });
+  const title = page.getByRole("heading", { name: /^Enable skill group Main/u });
   const enabled = page.getByLabel("Enable skill group Main");
   await expect(enabled).toBeChecked();
-  await title.getByText("Enabled").click({ modifiers: ["ControlOrMeta"] });
+  await title.getByText("Enabled", { exact: true }).click({ modifiers: ["ControlOrMeta"] });
   await expect(enabled).not.toBeChecked();
 
   const fullDps = page.getByLabel("Include Main in Full DPS");
   await expect(fullDps).not.toBeChecked();
-  await title.getByText("Disabled").click({ button: "right", modifiers: ["ControlOrMeta"] });
+  await title
+    .getByText("Disabled", { exact: true })
+    .click({ button: "right", modifiers: ["ControlOrMeta"] });
   await expect(fullDps).toBeChecked();
 });
 
