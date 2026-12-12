@@ -1,3 +1,6 @@
+// Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
+/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
+
 // Zero groups and 1-based group numbers read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
@@ -7,6 +10,7 @@
 import type { BuildView, Game, GemOption, IpcClient } from "../../../backend/types";
 import type { ComponentProps, JSX } from "react";
 import type { BuildEdits } from "../../../state/use-build-edits";
+import { ConfirmButton } from "../../../shared/ConfirmButton";
 import type { GameList } from "../../use-game-list";
 import { GemTooltipProvider } from "../../../assets/ui-art/gem-tooltip/GemTooltipProvider";
 import { SkillGroupCard } from "../SkillGroupCard";
@@ -24,9 +28,13 @@ interface SkillGroupListProps {
   readonly ranker: ComponentProps<typeof SkillGroupCard>["ranker"];
   readonly edits: BuildEdits;
   readonly getGemTooltip: IpcClient["getGemTooltip"];
+  readonly getSkillGroupGemStates: IpcClient["getSkillGroupGemStates"];
 }
 
-/** Paste Group and the skill group cards, with one gem tooltip cache for all gem hover cards. */
+/**
+ * Paste Group, Delete All, and the skill group cards, with one gem tooltip cache for all gem hover
+ * cards. Delete All asks first, as upstream does.
+ */
 function SkillGroupList({
   assetRevision = 0,
   build,
@@ -36,6 +44,7 @@ function SkillGroupList({
   ranker,
   edits,
   getGemTooltip,
+  getSkillGroupGemStates,
 }: SkillGroupListProps): JSX.Element {
   const groups = build?.skills ?? [];
   const order = useMemo(
@@ -51,7 +60,22 @@ function SkillGroupList({
       getGemTooltip={getGemTooltip}
       revision={`${assetRevision}:${String(loaded)}:${ranker.buildRevision}`}
     >
-      <SkillGroupPasteControl canEdit={build !== undefined} onPaste={edits.handlePasteSkillGroup} />
+      <div className="form-row">
+        <SkillGroupPasteControl
+          canEdit={build !== undefined}
+          onPaste={edits.handlePasteSkillGroup}
+        />
+        <ConfirmButton
+          label="Delete All"
+          ariaLabel="Delete all skill groups"
+          confirmLabel="Delete all socket groups?"
+          confirmAriaLabel="Confirm delete all skill groups"
+          disabled={groups.length === 0}
+          onConfirm={() => {
+            void edits.handleRemoveAllSkillGroups();
+          }}
+        />
+      </div>
       {groups.length === 0 && <p className="muted">No skills.</p>}
       {withKeys(groups, (group) => group.slot ?? "none").map(({ key, item }, groupIndex) => (
         <SkillGroupCard
@@ -64,11 +88,14 @@ function SkillGroupList({
           ranker={ranker}
           slotImbuedElsewhere={hasImbuedElsewhere(groups, groupIndex)}
           onToggleGroup={edits.handleToggleGroup}
+          onSetMain={edits.handleSetMainSocketGroup}
+          loadGemStates={getSkillGroupGemStates}
           onToggleGem={edits.handleToggleGem}
           onSetFullDps={edits.handleSetSkillGroupFullDps}
           onSetImbuedSupport={edits.handleSetImbuedSupport}
           game={game}
           onRemoveGroup={edits.handleRemoveSkillGroup}
+          onOptimiseSockets={edits.handleOptimiseSockets}
           onUpdateGroup={edits.handleUpdateSkillGroup}
           onAddGem={edits.handleAddGem}
           onRemoveGem={edits.handleRemoveGem}

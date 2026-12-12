@@ -54,6 +54,7 @@ const PANELS: Readonly<
       edits={workbench.edits}
       listGems={workbench.listGems}
       getGemTooltip={workbench.getGemTooltip}
+      getSkillGroupGemStates={workbench.getSkillGroupGemStates}
       rankGems={workbench.rankGems}
       buildRevision={workbench.buildRevision}
     />

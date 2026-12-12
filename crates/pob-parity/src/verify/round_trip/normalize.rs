@@ -48,7 +48,18 @@ const RULES: &[(&str, &[(&str, Rule)])] = &[
             ("intNodes", Optional("")),
         ],
     ),
-    ("Skills", &[("activeSkillSet", Optional("1"))]),
+    (
+        "Skills",
+        &[
+            ("activeSkillSet", Optional("1")),
+            ("defaultGemLevel", Optional("normalMaximum")),
+            ("defaultGemQuality", Optional("0")),
+            ("sortGemsByDPS", Flag(true)),
+            ("sortGemsByDPSField", Optional("CombinedDPS")),
+            ("showSupportGemTypes", Optional("ALL")),
+            ("showLegacyGems", Flag(false)),
+        ],
+    ),
     ("Skills/SkillSet", &[("id", Optional("1"))]),
     (
         "Skills/SkillSet/Skill",

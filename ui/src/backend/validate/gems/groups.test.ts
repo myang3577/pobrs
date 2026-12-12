@@ -19,6 +19,7 @@ const GROUP = {
   label: null,
   main_active_skill: 1,
   main_active_skill_calcs: 1,
+  optimise_sockets: "hidden",
   slot: null,
   source: null,
   spirit_reservation_active: null,

@@ -47,7 +47,11 @@ import {
   syncBuildTreeSpecUsage,
 } from "./mock-build/sets";
 import { createNativeMockCommands, exportOf, importMockBuild } from "./mock-build/native";
-import { createSkillMockCommands, withGrantedGroups } from "./mock-build/skill-commands";
+import {
+  createSkillMockCommands,
+  withGrantedGroups,
+  withOptimiseSockets,
+} from "./mock-build/skill-commands";
 import { createItemMockCommands } from "./mock-build/items";
 import { createPassiveMockCommands } from "./mock-build/passive/commands";
 
@@ -72,8 +76,15 @@ function requireBuild(state: MockState): BuildView {
   return state.build;
 }
 
+/** The build with the groups that items grant and the Optimise Sockets buttons. */
+function withViewState(build: BuildView): BuildView {
+  const granted = withGrantedGroups(build);
+  // The set snapshots belong to the build object, so the new object takes them.
+  return copySetSnapshots(granted, withOptimiseSockets(granted));
+}
+
 function recalculateNext(current: BuildView, edited: BuildView): BuildView {
-  const withInherited = copySetSnapshots(current, withGrantedGroups(edited));
+  const withInherited = copySetSnapshots(current, withViewState(edited));
   const baseStats = { ...BASE_STATS, ...GAME_STATS[current.game] };
   // The level in the automatic mode changes the stats, so it goes first.
   const recalculated = recalculate(
@@ -99,7 +110,7 @@ function applyEdit(state: MockState, edit: (build: BuildView) => BuildView): Bui
 
 /** Makes `build` the active build of its game, with a clean history. */
 function startBuild(state: MockState, imported: BuildView, name: string | null = null): BuildView {
-  const build = withGrantedGroups(imported);
+  const build = withViewState(imported);
   clearHistory(state.history);
   markClean(state.history, build, name);
   state.build = withFlags(state.history, build);

@@ -87,6 +87,22 @@ fn shift_main_group_for_insert(doc: &mut BuildDocument, index: usize) {
 }
 
 impl AppState {
+    /// Deletes every skill group of the active skill set, as upstream Delete All does. The groups
+    /// that items or passives grant come back, because the build still has their sources.
+    /// `main_socket_group` stays as upstream leaves it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported.
+    pub fn remove_all_skill_groups(&mut self) -> Result<(), AppError> {
+        self.recorded(|state| {
+            if let Some(set) = active_skill_set_mut(state.active_build_mut()?) {
+                set.groups.clear();
+            }
+            Ok(())
+        })
+    }
+
     /// Moves the skill group at `from_index` of the active skill set to `to_index`, its index
     /// after the move. `main_socket_group` keeps the same group, as upstream does for a drag.
     ///

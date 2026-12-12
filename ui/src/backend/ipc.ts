@@ -111,6 +111,8 @@ function createEditCommands(invoke: Invoke): EditCommands {
     duplicateSet: async (input: DuplicateSetInput) => edit("duplicate_set", { ...input }),
     editParty: async (partyEdit: PartyEdit) => edit("edit_party", { edit: partyEdit }),
     exportBuild: async () => parseExportedBuild(await invoke("export_build"), "export_build"),
+    moveSet: async (kind: SetKind, from: number, to: number) =>
+      edit("move_set", { from, kind, to }),
     newBuild: async (game: Game) => edit("new_build", { game }),
     redoBuild: async () => edit("redo_build", {}),
     removeConfigInput: async (name: string) => edit("remove_config_input", { name }),

@@ -1,9 +1,10 @@
 //! Skill group and gem view types for the desktop UI.
 
 use pob_app::{
-    GemCorruption, GroupSource, GroupSpiritReservation, GroupWeaponSets, gem_is_persistent_buff,
-    gem_is_support, gem_part_count, gem_skill, gem_spec_color, group_active_skill_options,
-    group_source, is_granted_gem, vaal_gem_skills,
+    GemCorruption, GroupSource, GroupSpiritReservation, GroupWeaponSets, OptimiseSockets,
+    gem_is_persistent_buff, gem_is_support, gem_part_count, gem_skill, gem_spec_color,
+    group_active_skill_options, group_source, is_granted_gem, optimise_sockets_states,
+    vaal_gem_skills,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, SkillGroup};
@@ -110,6 +111,8 @@ pub struct SkillGroupView {
     /// [`Self::enabled`], so a disabled buff group stays listed as a buff. `false` when the game
     /// data is not loaded.
     pub is_persistent_buff: bool,
+    /// The Optimise Sockets button of the group (`PoE` 1).
+    pub optimise_sockets: OptimiseSockets,
 }
 
 fn gem_view(
@@ -153,6 +156,7 @@ fn skill_group_view(
     (data, tree): (Option<&GameDataBundle>, Option<&PassiveTreeData>),
     spirit: Option<&GroupSpiritReservation>,
     weapon_sets: Option<GroupWeaponSets>,
+    optimise_sockets: OptimiseSockets,
 ) -> SkillGroupView {
     let game = doc.game;
     let (spirit_reserved_flat, spirit_reserved_percent, spirit_reservation_active) =
@@ -195,6 +199,7 @@ fn skill_group_view(
                 .iter()
                 .any(|gem| gem.enabled && gem_is_persistent_buff(data, gem))
         }),
+        optimise_sockets,
     }
 }
 
@@ -205,14 +210,16 @@ pub(super) fn skills_view(
     spirit: Option<&[GroupSpiritReservation]>,
     weapon_sets: Option<&[GroupWeaponSets]>,
 ) -> Vec<SkillGroupView> {
+    let optimise_sockets = optimise_sockets_states(doc, data.0);
     active_by_id(&doc.skill_sets, doc.active_skill_set, |set| set.id).map_or_default(|set| {
         set.groups
             .iter()
+            .zip(optimise_sockets)
             .enumerate()
-            .map(|(index, group)| {
+            .map(|(index, (group, optimise))| {
                 let row = spirit.and_then(|rows| rows.iter().find(|r| r.group_index == index));
                 let sets = weapon_sets.and_then(|rows| rows.get(index).copied());
-                skill_group_view(doc, group, data, row, sets)
+                skill_group_view(doc, group, data, row, sets, optimise)
             })
             .collect()
     })

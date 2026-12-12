@@ -224,12 +224,30 @@ function moveTreeSpec(build: BuildView, from: number, to: number): BuildView {
   });
 }
 
+/** Moves a set between two 1-based positions. Sets with IDs keep their IDs and snapshots. */
+function moveSet(
+  build: BuildView,
+  kind: SetKind,
+  [from, to]: readonly [number, number],
+): BuildView {
+  const meta = SET_META[kind];
+  if (meta.positional) {
+    return moveTreeSpec(build, from, to);
+  }
+  const sets = [...build[meta.listKey]];
+  if (sets[from - 1] === undefined || sets[to - 1] === undefined) {
+    throw new Error(`${meta.label} at position ${from} or ${to} not found in the active build`);
+  }
+  sets.splice(to - 1, 0, ...sets.splice(from - 1, 1));
+  return { ...build, [meta.listKey]: sets };
+}
+
 type SetMockCommands = Pick<
   IpcClient,
   | "createSet"
   | "deleteSet"
   | "duplicateSet"
-  | "moveTreeSpec"
+  | "moveSet"
   | "renameSet"
   | "setActiveConfigSet"
   | "setActiveItemSet"
@@ -247,7 +265,7 @@ function createSetMockCommands(
       edit((build) => createSet(build, { activate, kind, title })),
     deleteSet: async (kind, setId) => edit((build) => deleteSet(build, kind, setId)),
     duplicateSet: async (input) => edit((build) => duplicateSet(build, input)),
-    moveTreeSpec: async (from, to) => edit((build) => moveTreeSpec(build, from, to)),
+    moveSet: async (kind, from, to) => edit((build) => moveSet(build, kind, [from, to])),
     renameSet: async (kind, setId, title) =>
       edit((build) => renameSet(build, { kind, setId, title })),
     setActiveConfigSet: async (setId) =>

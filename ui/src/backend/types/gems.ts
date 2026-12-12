@@ -2,9 +2,10 @@
 // Rust commands.
 
 import type { BuildView, Game } from "./index";
-import type { GemTooltip, GemTooltipRequest } from "./gem-tooltip";
+import type { GemTooltip, GemTooltipRequest } from "./skills/gem-tooltip";
 import type { MonsterLibrary, MonsterOption, SkillChoicesUpdate } from "./skill-choices";
 import type { CalcsSkillChoicesInput } from "./calcs";
+import type { GroupGemStates } from "./skills/group-states";
 
 /** Attribute color of a gem. `none` means no single highest requirement. */
 type GemColor = "dex" | "int" | "none" | "str";
@@ -15,7 +16,7 @@ type GemColor = "dex" | "int" | "none" | "str";
  */
 type GemListing = "imbued" | "legacy" | "listed";
 
-/** A gem that the gem browser offers. `default_level` is the level that a new gem starts at. */
+/** A gem that the gem browser offers. `default_level` is its natural maximum level. */
 interface GemOption {
   readonly name: string;
   readonly gem_id: string;
@@ -23,6 +24,10 @@ interface GemOption {
   readonly is_support: boolean;
   readonly color: GemColor;
   readonly default_level: number;
+  /** Character level that the first gem level needs. Match Character Level hides the gem below. */
+  readonly level_requirement: number;
+  /** An exceptional or legacy awakened gem (PoE 1), or a lineage gem (PoE 2). */
+  readonly is_exceptional: boolean;
   readonly tags: readonly string[];
   /** Whether the gem can be the imbued support of a skill group (PoE 1). */
   readonly can_imbue: boolean;
@@ -117,8 +122,44 @@ interface AddGemInput {
   readonly gemId?: string;
   /** Skill id of the picked `GemOption`. Used when `gemId` is missing or unknown. */
   readonly skillId?: string;
-  readonly level: number;
-  readonly quality: number;
+  /** Gem level. Absent: the default level of the Gem Options. */
+  readonly level?: number;
+  /** Gem quality. Absent: the default quality of the Gem Options. */
+  readonly quality?: number;
+}
+
+/** The level of a new gem (`defaultGemLevel`). PoE 2 has no `awakenedMaximum` or `levelOne`. */
+type DefaultGemLevel =
+  | "awakenedMaximum"
+  | "characterLevel"
+  | "corruptedMaximum"
+  | "levelOne"
+  | "normalMaximum";
+
+/** The stat that sorts the gem list (`sortGemsByDPSField`): the output name of upstream. */
+type GemSortField =
+  | "AverageDamage"
+  | "BleedDPS"
+  | "CombinedDPS"
+  | "FullDPS"
+  | "IgniteDPS"
+  | "TotalDPS"
+  | "TotalDot"
+  | "TotalEHP"
+  | "TotalPoisonDPS";
+
+/** Which supports the gem list shows. PoE 1 has `EXCEPTIONAL`, PoE 2 has `LINEAGE`. */
+type SupportGemTypes = "ALL" | "EXCEPTIONAL" | "LINEAGE" | "NORMAL";
+
+/** The Gem Options of the Skills tab, saved in the build. */
+interface GemOptions {
+  readonly default_gem_level: DefaultGemLevel;
+  /** `0..=23`. */
+  readonly default_gem_quality: number;
+  readonly sort_gems_by_dps: boolean;
+  readonly sort_gems_by_dps_field: GemSortField;
+  readonly show_support_gem_types: SupportGemTypes;
+  readonly show_legacy_gems: boolean;
 }
 
 /** Parameters for `updateGem`. At least one editable field must be provided. */
@@ -174,6 +215,8 @@ interface SkillGroupPaste {
  */
 interface SkillCommands {
   getGemTooltip: (request: GemTooltipRequest) => Promise<GemTooltip>;
+  /** The states of the gems of a skill group of the active skill set and its active skills. */
+  getSkillGroupGemStates: (groupIndex: number) => Promise<GroupGemStates>;
   /** Changes the choices of the main skill. */
   updateMainSkillChoices: (choices: SkillChoicesUpdate) => Promise<BuildView>;
   /** Changes the choices of the Calcs tab. The main output keeps its choices. */
@@ -188,15 +231,24 @@ interface SkillCommands {
   duplicateSkillGroup: (groupIndex: number) => Promise<BuildView>;
   /** Appends a skill group. */
   pasteSkillGroup: (paste: SkillGroupPaste) => Promise<BuildView>;
+  /** Deletes every skill group of the active skill set. Granted groups come back. */
+  removeAllSkillGroups: () => Promise<BuildView>;
+  /** Rebuilds the sockets of the PoE 1 item of the group's slot from the groups in the slot. */
+  optimiseSockets: (groupIndex: number) => Promise<BuildView>;
+  /** Replaces the Gem Options of the build. */
+  setGemOptions: (options: GemOptions) => Promise<BuildView>;
 }
 
 export type {
   AddGemInput,
+  DefaultGemLevel,
   FixedWeaponSets,
   GemColor,
   GemCorruption,
   GemListing,
   GemOption,
+  GemOptions,
+  GemSortField,
   GroupSource,
   GroupWeaponSets,
   RankGemsInput,
@@ -204,6 +256,7 @@ export type {
   SkillGroupPaste,
   SkillGroupPasteGem,
   SkillWeaponSets,
+  SupportGemTypes,
   GemRankEntry,
   GemRankStat,
   GemRankingResult,
@@ -225,5 +278,7 @@ export type {
   GemTooltip,
   GemTooltipRequest,
   InactiveGem,
-} from "./gem-tooltip";
+} from "./skills/gem-tooltip";
+export type { ActiveSkillEffects, GroupGemStates, SkillEffect } from "./skills/group-states";
 export type { SkillChoices } from "./skill-choices";
+export type { GemView, OptimiseSockets, SkillGroupView } from "./skills/groups";

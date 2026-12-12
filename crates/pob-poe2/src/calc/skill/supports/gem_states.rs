@@ -1,29 +1,34 @@
-//! The level and the quality of the gems of a skill group, and why a gem does nothing.
+//! The level and the quality of the gems of a skill group, why a gem does nothing, and the effects
+//! of each active skill.
+
+use std::iter;
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
+use pob_core::skills::gem_state::{ActiveSkillEffects, GroupGemStates, SkillEffect};
 use pob_core::skills::gem_state::{GemBonusSource, GemState, InactiveGem, gem_bonuses};
 use pob_data_gen::game_data::SkillDef;
 
 use super::super::granted_effects::active_skills;
+use super::super::minions::main_minion_skill;
 use super::super::{MainSkill, active_skill_set, gem_skill};
 use super::{gem_level, link_supports, support_candidates, support_effects};
 use crate::calc::offence::resolve_skill;
 use crate::calc::setup::{Env, weapon_sets};
 use crate::calc::{Poe2GameData, with_changed_gems};
 
-/// The states of the gems of skill group `group_index` of the active skill set. Empty when the
-/// group does not exist.
+/// The states of the gems of skill group `group_index` of the active skill set and the effects of
+/// its active skills. Empty when the group does not exist.
 #[must_use]
 pub fn gem_states(
     doc: &BuildDocument,
     game: Poe2GameData<'_>,
     group_index: usize,
-) -> Vec<GemState> {
+) -> GroupGemStates {
     let (resolved, env) = weapon_sets::resolve(doc, game, pob_core::CalcMode::Effective);
     let changed = with_changed_gems(&resolved, &env, game);
     let group = |doc| active_skill_set(doc).and_then(|set| set.groups.get(group_index));
     let (Some(own), Some(group)) = (group(doc), group(changed.as_ref())) else {
-        return Vec::new();
+        return GroupGemStates::default();
     };
     let gems = GroupGems {
         env: env.of_group(&changed, group),
@@ -32,9 +37,13 @@ pub fn gem_states(
         game,
     };
     let pairs = own.gems.iter().zip(&group.gems).enumerate();
-    pairs
+    let states: Vec<_> = pairs
         .map(|(index, (own, gem))| gems.state(index, own, gem))
-        .collect()
+        .collect();
+    GroupGemStates {
+        active_skills: gems.active_skills(&own.gems, &states),
+        gems: states,
+    }
 }
 
 /// The gems of a skill group, with the skills that they give.
@@ -76,6 +85,9 @@ impl GroupGems<'_, '_> {
         });
         let corruption = i64::from(gem.corrupt_level);
         let modifiers = i64::from(level) - i64::from(own_level) - corruption - support_level;
+        let inactive = self
+            .inactive(gem, skill)
+            .or_else(|| unusable.then_some(InactiveGem::Unusable));
         GemState {
             level,
             quality: quality + support_quality,
@@ -91,10 +103,68 @@ impl GroupGems<'_, '_> {
                 ),
                 (GemBonusSource::Supports, i64::from(support_quality)),
             ]),
-            inactive: self
-                .inactive(gem, skill)
-                .or_else(|| unusable.then_some(InactiveGem::Unusable)),
+            inactive,
         }
+    }
+
+    /// The active skills whose gem does something, each with the active effect and then the
+    /// supports that apply in upstream order (`activeSkill.effectList`). `own` has the gems of
+    /// the group before the modifiers of the build change them.
+    fn active_skills(&self, own: &[GemSpec], states: &[GemState]) -> Vec<ActiveSkillEffects> {
+        let Poe2GameData {
+            data, constants, ..
+        } = self.game;
+        let effect = |skill: &SkillDef, index: usize| {
+            let (own, state) = (own.get(index)?, states.get(index)?);
+            let gem = self.group.gems.get(index)?;
+            let color = skill.color.or_else(|| gem_skill(data, gem)?.color);
+            Some(SkillEffect {
+                name: own.name_spec.clone(),
+                color: color.map(|color| color.attribute().to_owned()),
+                gem: Some(index),
+                base_level: own.level.unwrap_or(1),
+                level: state.level,
+                base_quality: own.quality.unwrap_or(0),
+                quality: state.quality,
+            })
+        };
+        let does_something = |index: usize| states.get(index).is_some_and(|s| s.inactive.is_none());
+        let slot = self.group.slot.as_deref();
+        self.actives
+            .iter()
+            .filter(|(index, _)| does_something(*index))
+            .map(|(index, main)| {
+                let mut types = main.skill.skill_types.iter().cloned().collect();
+                let linked = link_supports(main.group_gems, data, main.skill, &mut types);
+                let supports = linked.into_iter().filter_map(|(skill, gem)| {
+                    let mut gems = self.group.gems.iter();
+                    Some((skill, gems.position(|own| std::ptr::eq(own, gem))?))
+                });
+                let resolved = resolve_skill(self.env, main, slot, data, constants);
+                let minion = main_minion_skill(self.env, main, &resolved, data, constants);
+                ActiveSkillEffects {
+                    effects: iter::once((main.skill, *index))
+                        .chain(supports)
+                        .filter_map(|(skill, index)| effect(skill, index))
+                        .collect(),
+                    minion: minion.map(|(skill, level)| SkillEffect {
+                        name: skill.name.clone(),
+                        color: skill.color.map(|color| color.attribute().to_owned()),
+                        gem: None,
+                        base_level: level,
+                        level,
+                        base_quality: 0,
+                        quality: 0,
+                    }),
+                }
+            })
+            .collect()
+    }
+
+    fn supports(&self, main: &MainSkill<'_>, gem: &GemSpec) -> bool {
+        let mut types = main.skill.skill_types.iter().cloned().collect();
+        let linked = link_supports(main.group_gems, self.game.data, main.skill, &mut types);
+        linked.iter().any(|(_, linked)| std::ptr::eq(*linked, gem))
     }
 
     fn inactive(&self, gem: &GemSpec, skill: Option<&SkillDef>) -> Option<InactiveGem> {
@@ -116,16 +186,12 @@ impl GroupGems<'_, '_> {
             let is_support = !support_effects(data, gem).is_empty();
             return is_support.then_some(InactiveGem::Superseded);
         }
-        let applies = |main: &MainSkill<'_>| {
-            let mut types = main.skill.skill_types.iter().cloned().collect();
-            let linked = link_supports(main.group_gems, data, main.skill, &mut types);
-            linked.iter().any(|(_, linked)| std::ptr::eq(*linked, gem))
-        };
         let mut actives = self
             .actives
             .iter()
             .filter(|(_, main)| !main.granted_by_support);
         let has_skill = !self.actives.is_empty();
-        (has_skill && !actives.any(|(_, main)| applies(main))).then_some(InactiveGem::CannotApply)
+        (has_skill && !actives.any(|(_, main)| self.supports(main, gem)))
+            .then_some(InactiveGem::CannotApply)
     }
 }

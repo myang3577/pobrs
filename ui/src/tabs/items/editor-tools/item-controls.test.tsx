@@ -11,12 +11,12 @@
 /* oxlint-disable eslint/max-statements */
 
 // Each test renders once, so inline prop objects cost nothing.
-/* oxlint-disable react-perf/jsx-no-new-object-as-prop */
 
 import type {
   BuildItemView,
   BuildView,
   Game,
+  GroupGemStates,
   ItemControlsMeta,
   RuneOption,
   SkillGroupView,
@@ -114,6 +114,7 @@ function makeSkillGroup(overrides: Partial<SkillGroupView> = {}): SkillGroupView
     label: "Aura Group",
     main_active_skill: 1,
     main_active_skill_calcs: 1,
+    optimise_sockets: "hidden",
     slot: "Body Armour",
     source: null,
     spirit_reservation_active: true,
@@ -154,6 +155,24 @@ async function mockPoe2BuildView(): Promise<BuildView> {
   return view;
 }
 
+/** A ranker of the mock backend for a build with the Gem Options of a new build. */
+function testRanker(game: Game): Parameters<typeof SkillGroupCard>[0]["ranker"] {
+  const options = {
+    default_gem_level: "normalMaximum",
+    default_gem_quality: 0,
+    show_legacy_gems: false,
+    show_support_gem_types: "ALL",
+    sort_gems_by_dps: true,
+    sort_gems_by_dps_field: "CombinedDPS",
+  } as const;
+  return {
+    buildRevision: 0,
+    game,
+    rank: createMockClient().rankGems,
+    visibility: { characterLevel: 1, options },
+  };
+}
+
 function skillGroupElement(game: Game, group: SkillGroupView): ReturnType<typeof SkillGroupCard> {
   const noop = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
   return (
@@ -162,16 +181,21 @@ function skillGroupElement(game: Game, group: SkillGroupView): ReturnType<typeof
       gems={NO_GEMS}
       group={group}
       groupIndex={0}
-      ranker={{ buildRevision: 0, game, rank: createMockClient().rankGems }}
+      ranker={testRanker(game)}
       slotImbuedElsewhere={false}
       onAddGem={noop}
       onRemoveGem={noop}
       onRemoveGroup={noop}
+      onOptimiseSockets={noop}
       onSetFullDps={noop}
       onSetGemSkillPart={noop}
       onSetImbuedSupport={noop}
       onToggleGem={noop}
       onToggleGroup={noop}
+      onSetMain={noop}
+      loadGemStates={vi
+        .fn<() => Promise<GroupGemStates>>()
+        .mockResolvedValue({ active_skills: [], gems: [] })}
       onUpdateGem={noop}
       onUpdateGroup={noop}
     />
