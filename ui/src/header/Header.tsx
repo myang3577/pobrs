@@ -34,6 +34,9 @@ interface HeaderProps {
   readonly hasUnsavedChanges: () => boolean;
   /** Guarded load callback invoked when loading a saved build over unsaved changes. */
   readonly onGuardedLoad: (name: string) => void;
+  /** Whether the Saved builds dialog is open. */
+  readonly buildsOpen: boolean;
+  readonly onBuildsOpenChange: (open: boolean) => void;
 }
 
 /** The PoE 1 and PoE 2 buttons. Only a click on the other game switches. */
@@ -74,12 +77,13 @@ function Header({
   onNewBuild,
   hasUnsavedChanges,
   onGuardedLoad,
+  buildsOpen,
+  onBuildsOpenChange,
 }: HeaderProps): JSX.Element {
   const game = status?.active_game ?? "poe1";
   const missingData = status !== undefined && !status.loaded_games.includes(game);
   // The modal keeps its own export, so a later edit cannot unmount it or open it again.
   const [modalExport, setModalExport] = useState<ExportedBuild>();
-  const [buildsOpen, setBuildsOpen] = useState(false);
   async function openExport(): Promise<void> {
     setModalExport(await edits.exportBuild());
   }
@@ -100,7 +104,7 @@ function Header({
         savedBuilds={savedBuilds}
         onNewBuild={onNewBuild}
         onOpenBuilds={() => {
-          setBuildsOpen(true);
+          onBuildsOpenChange(true);
         }}
       />
       {build !== undefined && (
@@ -139,7 +143,7 @@ function Header({
           hasUnsavedChanges={hasUnsavedChanges}
           onGuardedLoad={onGuardedLoad}
           onClose={() => {
-            setBuildsOpen(false);
+            onBuildsOpenChange(false);
           }}
         />
       )}

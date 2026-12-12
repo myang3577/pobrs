@@ -5,12 +5,6 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { AppStatus, BuildView, Game, IpcClient } from "./backend/types";
-import {
-  hasUnsavedChanges,
-  hasUnsavedText,
-  hasUnsavedWork,
-  useUnsavedGuard,
-} from "./state/saved-builds/use-unsaved-guard";
 import { useCallback, useState } from "react";
 import { AppSidebar } from "./sidebar/AppSidebar";
 import { AssetManifestProvider } from "./assets/ui-art/AssetManifestProvider";
@@ -19,7 +13,8 @@ import type { JSX } from "react";
 import type { Tab } from "./Workspace";
 import { UnsavedChanges } from "./header/modals/UnsavedChanges";
 import { Workspace } from "./Workspace";
-import { useBaselineComparison } from "./state/use-baseline-comparison";
+import { hasUnsavedChanges } from "./state/saved-builds/use-unsaved-guard";
+import { useShellActions } from "./state/shell/use-shell-actions";
 import { useWorkbench } from "./state/use-workbench";
 
 interface AppProps {
@@ -102,19 +97,10 @@ function App({ client }: AppProps): JSX.Element {
   const workbench = useWorkbench(client);
   const game = workbench.status?.active_game ?? "poe1";
   const build = buildOfGame(workbench.build, game);
-  const comparison = useBaselineComparison(game);
-  const guard = useUnsavedGuard(workbench.build?.is_dirty ?? false);
   const { calcsStat, calcsTargetReset, inspectStat, selectCalcsStat, setTab, sidebarStat, tab } =
     useWorkspaceTab(workbench.status);
-  /** Runs an action that replaces the build, after the question about unsaved changes. */
-  function replaceBuild(action: () => Promise<void>): void {
-    guard.request(() => {
-      void action();
-    }, hasUnsavedText(workbench));
-  }
-  function guardedLoad(name: string): void {
-    replaceBuild(async () => workbench.savedBuilds.loadWithBanner(name));
-  }
+  const shell = useShellActions({ game, setTab, workbench });
+  const { comparison, guard, imports } = shell;
 
   return (
     <AssetManifestProvider
@@ -130,22 +116,15 @@ function App({ client }: AppProps): JSX.Element {
           ascendancies={workbench.tree?.ascendancies}
           edits={workbench.edits}
           savedBuilds={workbench.savedBuilds}
-          onSwitchGame={(next) => {
-            if (next === game) {
-              return;
-            }
-            guard.request(() => {
-              void workbench.handleSwitchGame(next);
-            }, hasUnsavedWork(workbench));
-          }}
+          onSwitchGame={shell.handleSwitchGame}
           onOpenImport={() => {
             setTab("Import");
           }}
-          onNewBuild={() => {
-            replaceBuild(async () => workbench.handleNewBuild(game));
-          }}
+          onNewBuild={shell.handleNewBuild}
           hasUnsavedChanges={() => hasUnsavedChanges(workbench)}
-          onGuardedLoad={guardedLoad}
+          onGuardedLoad={shell.handleGuardedLoad}
+          buildsOpen={shell.buildsOpen}
+          onBuildsOpenChange={shell.handleBuildsOpenChange}
         />
         <div className="app-body">
           <AppSidebar
@@ -171,16 +150,19 @@ function App({ client }: AppProps): JSX.Element {
               calcsStat={calcsStat}
               calcsTargetReset={calcsTargetReset}
               onCalcsStatChange={selectCalcsStat}
-              onImport={(input) => {
-                replaceBuild(async () => workbench.handleImport(input));
-              }}
-              onImportFile={(path) => {
-                replaceBuild(async () => workbench.handleImportFile(path));
-              }}
+              onImport={imports.handleImport}
+              onCompareImport={imports.handleCompareImport}
+              onImportFile={imports.handleImportFile}
+              focusImport={imports.focusImport}
+              onImportFocused={imports.handleImportFocused}
             />
           </main>
         </div>
-        <UnsavedChanges guard={guard} workbench={workbench} onGuardedLoad={guardedLoad} />
+        <UnsavedChanges
+          guard={guard}
+          workbench={workbench}
+          onGuardedLoad={shell.handleGuardedLoad}
+        />
       </div>
     </AssetManifestProvider>
   );

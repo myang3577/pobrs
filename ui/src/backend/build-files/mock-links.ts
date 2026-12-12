@@ -25,7 +25,7 @@ function createMockLinkCommands(): BuildLinkMocks {
       if (id === undefined) {
         throw new Error(UNSUPPORTED);
       }
-      return { site: "pobb.in", url: `https://pobb.in/pob/${id}` };
+      return { link: input.trim(), site: "pobb.in", url: `https://pobb.in/pob/${id}` };
     },
   };
 }

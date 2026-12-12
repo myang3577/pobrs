@@ -165,7 +165,7 @@ describe("ipc client", () => {
     expect(invoke.mock.calls).toStrictEqual([
       ["get_app_status"],
       ["switch_game", { game: "poe2" }],
-      ["import_build", { input: "<PathOfBuilding/>" }],
+      ["import_build", { importLink: undefined, input: "<PathOfBuilding/>", target: "new" }],
       ["load_game_data", { dir: "/data", game: "poe1" }],
       ["get_build_view"],
       ["get_tree_viewport_data", { game: "poe2" }],

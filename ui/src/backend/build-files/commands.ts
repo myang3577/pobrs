@@ -33,7 +33,11 @@ function parseOptionalBuildLink(value: unknown, command: string): BuildLink | un
     return undefined;
   }
   const obj = expectRecord(value, command, "response");
-  return { site: expectString(obj, "site", command), url: expectString(obj, "url", command) };
+  return {
+    link: expectString(obj, "link", command),
+    site: expectString(obj, "site", command),
+    url: expectString(obj, "url", command),
+  };
 }
 
 function parseText(value: unknown, command: string): string {
@@ -114,6 +118,8 @@ function createBuildFileCommands(invoke: Invoke): BuildFileCommands {
     deleteSaved: async (kind, path) => savedList("delete_saved", { kind, path }),
     downloadBuildLink: async (input) =>
       parseText(await invoke("download_build_link", { input }), "download_build_link"),
+    evaluateBuildInput: async (input) =>
+      parseBuildView(await invoke("evaluate_build_input", { input }), "evaluate_build_input"),
     evaluateSavedBuild: async (name) => view("evaluate_saved_build", name),
     exportBuildFile: async (path) => {
       await invoke("export_build_file", { path });
