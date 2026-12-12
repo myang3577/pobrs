@@ -133,3 +133,49 @@ fn a_disabled_chilling_area_still_chills() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn the_aegis_line_disables_primal_aegis_too() -> TestResult {
+    // Upstream enables Primal Aegis with a tag that never matches (`ModParser.lua:2881`), and
+    // reads the level of a skill with only level 20 data as 20 (`calcLib.validateGemLevel`). For
+    // Primal Aegis of Bastion of Elements as the main skill, it gives `GemLevel` 20 and no speed.
+    let mut bundle = crate::data()?;
+    let aegis = SkillSpec {
+        types: &["Spell", "Aegis"],
+        ..SkillSpec::spell(
+            "Primal Aegis",
+            "spell_minimum_base_fire_damage",
+            [10.0, 20.0],
+            "FireMin",
+        )
+    };
+    add_skill(&mut bundle, &aegis)?;
+    let skill = bundle
+        .skills
+        .iter_mut()
+        .find(|skill| skill.id == "Primal Aegis")
+        .ok_or("missing Primal Aegis")?;
+    skill.levels.truncate(1);
+    skill.levels[0].level = 20;
+    let nodes = [
+        START_NODE,
+        Node(
+            2,
+            "Bastion",
+            "notable",
+            &["Other Aegis Skills are Disabled"],
+        ),
+    ];
+    let outputs = |alloc: &[u32]| -> Res<(f64, bool)> {
+        let spec = Spec {
+            nodes: alloc,
+            groups: &group(&["Primal Aegis"]),
+            ..Spec::default()
+        };
+        let out = eval_bundle(&spec, &nodes, &bundle)?;
+        Ok((out.stat("GemLevel"), out.stats.contains_key("Speed")))
+    };
+    assert_eq!(outputs(&[])?, (20.0, true));
+    assert_eq!(outputs(&[2])?, (20.0, false));
+    Ok(())
+}

@@ -89,3 +89,26 @@ fn socketed_gem_level_applies_to_swap_weapon_group() -> TestResult {
     assert_eq!(swap_aura_armour(&["+1 to Level of Socketed Gems"])?, 120.0);
     Ok(())
 }
+
+fn inactive_swap_aura(main: bool) -> Result<(f64, f64), Box<dyn std::error::Error>> {
+    let spec = Spec {
+        groups: SWAP_AURA,
+        // The group of the TestStrike skill comes first and is then the main group.
+        skill: !main,
+        ..Spec::default()
+    };
+    let out = run(&spec, &[Node(1, "Start", "normal", &[])])?;
+    Ok((out.stat("Armour"), out.stat("ManaReserved")))
+}
+
+#[test]
+fn main_group_in_the_other_weapon_set_has_its_buffs() -> TestResult {
+    // Upstream creates the skills of the main group also in the other weapon set
+    // (`CalcSetup.lua:1826`), so its aura applies and reserves mana. With the real Determination
+    // upstream gives 164 armour and 24 mana reserved, and 27 and 0 when it is not the main group.
+    let (armour, reserved) = inactive_swap_aura(true)?;
+    assert_eq!(armour, 100.0);
+    assert!(reserved > 0.0, "{reserved}");
+    assert_eq!(inactive_swap_aura(false)?, (0.0, 0.0));
+    Ok(())
+}

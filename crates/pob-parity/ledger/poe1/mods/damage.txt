@@ -1,2 +1,0 @@
-# upstream error: a hole in its tag list makes the modifier apply without Sacrificial Zeal
-poe1/mods/Hits have #% chance to ignore Enemy Physical Damage Reduction while you have Sacrificial Zeal

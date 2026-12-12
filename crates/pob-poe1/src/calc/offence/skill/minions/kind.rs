@@ -60,13 +60,32 @@ impl<'a> MainSkill<'a> {
 
     /// The minion that the skill summons: the one that the gem selects, or else the first one.
     pub(super) fn minion_kind(&self, env: &Env<'a>) -> Option<MinionKind<'a>> {
+        self.minion_kind_for(env, self.gem.and_then(|gem| gem.minion.minion.as_deref()))
+    }
+
+    pub(super) fn minion_kind_for(
+        &self,
+        env: &Env<'a>,
+        chosen: Option<&str>,
+    ) -> Option<MinionKind<'a>> {
         let kinds = self.minion_kinds(env);
-        let chosen = self.gem.and_then(|gem| gem.minion.minion.as_deref());
         kinds
             .iter()
             .find(|kind| Some(kind.id) == chosen)
             .or_else(|| kinds.first())
             .copied()
+    }
+
+    pub(in crate::calc::offence) fn minion_choice(
+        &self,
+        env: &Env<'a>,
+        chosen: Option<&str>,
+    ) -> Option<&'a str> {
+        self.minion_kind_for(env, chosen).map(|kind| kind.id)
+    }
+
+    pub(in crate::calc::offence) fn saved_minion_choice(&self) -> Option<&'a str> {
+        self.gem.and_then(|gem| gem.minion.minion.as_deref())
     }
 
     /// The skills of the minion `kind`. `summon_db` and `cfg` belong to the skill that summons the
