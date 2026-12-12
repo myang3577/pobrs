@@ -1,6 +1,6 @@
 //! Rows of the stat sidebar (`Build.lua` `RefreshStatList` and `AddDisplayStatList`).
 
-use pob_core::Game;
+use pob_core::{FullDpsPart, Game};
 use pob_data_gen::display::{
     DisplayData, DisplayLine, DisplayNote, DisplayStat, NumberFormat, StatSuffix, group_thousands,
 };
@@ -344,11 +344,7 @@ impl<'a> ActorSidebar<'a> {
             .enumerate()
             .map(|(index, part)| SidebarRow {
                 key: format!("SkillDPS:{index}"),
-                label: if (part.count - 1.0).abs() < f64::EPSILON {
-                    part.name.clone()
-                } else {
-                    format!("{}x {}", part.count, part.name)
-                },
+                label: skill_label(part),
                 color: Some("CUSTOM".to_owned()),
                 text: format.format(part.dps, self.strip_zeros),
                 note: part.source.as_ref().map(|source| format!("from {source}")),
@@ -358,6 +354,20 @@ impl<'a> ActorSidebar<'a> {
                 lower_is_better: false,
             })
             .collect()
+    }
+}
+
+/// The label of a part of Full DPS: the count of two or more, the name, and the trigger.
+fn skill_label(part: &FullDpsPart) -> String {
+    let trigger = part
+        .trigger
+        .as_deref()
+        .filter(|trigger| !trigger.is_empty())
+        .map_or_else(String::new, |trigger| format!(" ({trigger})"));
+    if part.count >= 2.0 {
+        format!("{}x {}{trigger}", part.count, part.name)
+    } else {
+        format!("{}{trigger}", part.name)
     }
 }
 

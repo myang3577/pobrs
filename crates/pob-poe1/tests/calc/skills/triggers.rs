@@ -103,6 +103,12 @@ fn tempest_shield_uses_trigger_timing_and_dps() -> TestResult {
     }
     assert!(out.stat("AverageDamage") > 0.0);
     assert_close(out.stat("CombinedAvg"), out.stat("TotalDPS"));
+    // The trigger rate clears `skillData.showAverage` after the flag is set
+    // (`CalcOffence.lua:362,2326`).
+    assert!(out.skill.has_flag("showAverage"));
+    assert!(!out.skill.has_flag("notAverage"));
+    // Without a trigger support, the trigger has the name of the skill (`calcs.triggers`).
+    assert_eq!(out.trigger_name.as_deref(), Some("Tempest Shield"));
     Ok(())
 }
 
@@ -369,6 +375,7 @@ fn arcanist_brand_triggers_with_triggerbots_brand_speed_and_eye_of_winter_ramp()
     // Non-crit: 100 * 2.0 (Brand Damage) * 0.5 (-50% TriggeredDamage) * 2.0 (ramp) = 200.
     // With 6% spell crit at 1.5x mult: 200 * (1 + 0.06 * 0.5) = 206.
     assert_close(no_bots.stat("AverageHit"), 206.0);
+    assert_eq!(no_bots.trigger_name.as_deref(), Some("Arcanist Brand"));
 
     let with_bots = eval_main(
         &bundle,

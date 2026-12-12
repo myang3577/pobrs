@@ -37,6 +37,8 @@ pub struct FullDpsPart {
     pub dps: f64,
     /// Skill that has the best effect.
     pub source: Option<String>,
+    /// Name of the trigger of the skill (`infoTrigger`).
+    pub trigger: Option<String>,
 }
 
 impl FullDpsPart {
@@ -48,6 +50,16 @@ impl FullDpsPart {
             count,
             dps: dps * count,
             source: None,
+            trigger: None,
+        }
+    }
+
+    /// The same part with the name of the trigger of the skill.
+    #[must_use]
+    pub fn triggered_by(self, trigger: Option<&str>) -> Self {
+        Self {
+            trigger: trigger.map(str::to_owned),
+            ..self
         }
     }
 
@@ -59,6 +71,7 @@ impl FullDpsPart {
             count: 1.0,
             dps,
             source: source.map(str::to_owned),
+            trigger: None,
         }
     }
 

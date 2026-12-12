@@ -254,6 +254,7 @@ fn trigger_mods<'e>(
     let Some(trigger) = trigger else {
         return Some(Vec::new());
     };
+    out.trigger_name = trigger.name;
     cfg.conditions.insert("SkillIsTriggered".to_owned(), true);
     (!trigger.disabled).then_some(trigger.mods)
 }
@@ -362,6 +363,9 @@ fn finish_skill_ailments(
         both_weapons,
     };
     out.skill = calculated.state(out);
+    if let Some(mirage) = mirage {
+        out.skill.set_flag(mirage.flag, true);
+    }
     summary
 }
 

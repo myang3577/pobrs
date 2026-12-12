@@ -8,7 +8,7 @@ mod poison;
 mod skill_dot;
 
 pub(super) use self::bleed::calc_bleed;
-pub(super) use self::combined::{finalize_combined_dps, show_average};
+pub(super) use self::combined::{finalize_combined_dps, show_average, show_average_flag};
 pub(super) use self::hands::combine as combine_hands;
 pub(super) use self::ignite::calc_ignite;
 pub(super) use self::poison::calc_poison;

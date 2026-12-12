@@ -165,8 +165,8 @@ fn a_minion_has_its_own_sections_and_skill_flags() -> TestResult {
 fn skills_in_full_dps_show_with_the_strongest_first() -> TestResult {
     let mut output = UnifiedCalcOutput::poe1_stats([("FullDPS", 350.0)]);
     output.full_dps_parts = vec![
-        FullDpsPart::skill("Arc", 1.0, 100.0),
-        FullDpsPart::skill("Ball", 2.0, 100.0),
+        FullDpsPart::skill("Arc", 1.0, 100.0).triggered_by(Some("Arcanist Brand")),
+        FullDpsPart::skill("Ball", 2.0, 100.0).triggered_by(Some("")),
         FullDpsPart::effect("Best Ignite DPS", 50.0, Some("Arc")),
     ];
     assert_eq!(
@@ -174,7 +174,7 @@ fn skills_in_full_dps_show_with_the_strongest_first() -> TestResult {
         pairs(&[
             ("Full DPS", "350"),
             ("2x Ball", "200"),
-            ("Arc", "100"),
+            ("Arc (Arcanist Brand)", "100"),
             ("Best Ignite DPS", "50 (from Arc)"),
         ])
     );

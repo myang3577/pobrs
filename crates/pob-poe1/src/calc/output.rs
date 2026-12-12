@@ -22,6 +22,8 @@ pub struct Poe1CalcOutput {
     pub full_dps_parts: Vec<FullDpsPart>,
     /// State of the main skill of the player.
     pub skill: SkillState,
+    /// Name of the trigger of the main skill (`infoTrigger`).
+    pub trigger_name: Option<String>,
     /// State of the skill of the minion of the main skill.
     pub minion_skill: SkillState,
     /// Problems that the calculation finds.

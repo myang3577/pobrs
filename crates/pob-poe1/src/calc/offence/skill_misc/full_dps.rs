@@ -43,10 +43,11 @@ struct SkillDamage {
 }
 
 impl FullDpsSums {
-    /// Adds `count` copies of the skill `name`. `dot_count` copies of its `TotalDot` stack.
+    /// Adds `count` copies of the skill `name` with the trigger `trigger`. `dot_count` copies of
+    /// its `TotalDot` stack.
     fn add(
         &mut self,
-        (name, hit_dps): (&str, f64),
+        (name, hit_dps, trigger): (&str, f64, Option<&str>),
         summary: &AilmentSummary,
         ground: [f64; 3],
         counts: [f64; 2],
@@ -55,7 +56,8 @@ impl FullDpsSums {
         let [count, dot_count] = counts;
         let hit_dps = hit_dps.max(0.0);
         self.hit += hit_dps * count;
-        self.parts.push(FullDpsPart::skill(name, count, hit_dps));
+        self.parts
+            .push(FullDpsPart::skill(name, count, hit_dps).triggered_by(trigger));
         let poison = summary.total_poison_dps * count;
         self.poison += poison;
         self.impale += summary.impale_dps * count;
@@ -153,7 +155,14 @@ fn add_skill(
     seed_offence_pools(&mut scratch, out);
     let (total_dps, summary, mirage) = calculate_skill(env, player, skill, &mut scratch);
     let rate = summon_rate(&scratch);
-    let minion = add_minion(env, player, skill, (index, label, count, rate), sums);
+    let trigger = scratch.trigger_name.as_deref();
+    let minion = add_minion(
+        env,
+        player,
+        skill,
+        (index, label, count, rate, trigger),
+        sums,
+    );
     let count = if minion && counts_once(env, skill) {
         1.0
     } else {
@@ -167,7 +176,7 @@ fn add_skill(
     let dot_count = if summary.dot_can_stack { count } else { 1.0 };
     let dots = ground_dots(&scratch);
     sums.add(
-        (&skill.skill.name, total_dps),
+        (&skill.skill.name, total_dps, trigger),
         &summary,
         dots,
         [count, dot_count],
@@ -177,7 +186,7 @@ fn add_skill(
         let m_count = m.count * count;
         let m_dot = m.dot_count(&summary, m_count);
         sums.add(
-            (&format!("{} (Mirage)", skill.skill.name), m.total_dps),
+            (&format!("{} (Mirage)", skill.skill.name), m.total_dps, None),
             &m.summary,
             [m.burning_ground_dps, 0.0, 0.0],
             [m_count, m_dot],
@@ -191,7 +200,7 @@ fn add_minion(
     env: &Env<'_>,
     player: &Player<'_>,
     skill: &MainSkill<'_>,
-    (index, label, count, summon_rate): (usize, &str, f64, f64),
+    (index, label, count, summon_rate, trigger): (usize, &str, f64, f64, Option<&str>),
     sums: &mut FullDpsSums,
 ) -> bool {
     let Some(mut minion) = Minion::new(env, player.db, skill) else {
@@ -206,7 +215,7 @@ fn add_minion(
     });
     let (_, total_dps, summary) = minion.calculate(player, false, None);
     // Upstream adds the minion `TotalDot` once (`Calcs.lua:207-209`).
-    let hits = (skill.skill.name.as_str(), total_dps);
+    let hits = (skill.skill.name.as_str(), total_dps, trigger);
     sums.add(hits, &summary, [0.0; 3], [count, 1.0], row_index);
     true
 }
@@ -251,8 +260,8 @@ mod tests {
             ignite_dps: DOT_DPS_CAP,
             ..AilmentSummary::default()
         };
-        sums.add(("Poison", 0.0), &poison, [0.0; 3], [3.0, 1.0], 0);
-        sums.add(("Ignite", 0.0), &ignite, [0.0; 3], [1.0, 1.0], 1);
+        sums.add(("Poison", 0.0, None), &poison, [0.0; 3], [3.0, 1.0], 0);
+        sums.add(("Ignite", 0.0, None), &ignite, [0.0; 3], [1.0, 1.0], 1);
         let mut out = Poe1CalcOutput::default();
         sums.finish(&mut out);
         let [poison, ignite] = out.full_dps_skills.as_slice() else {
