@@ -45,7 +45,7 @@ function RowLabel({
   return (
     <button
       type="button"
-      className="calc-row-label"
+      className="hover-label"
       onBlur={onHoverEnd}
       onFocus={show}
       onMouseEnter={show}

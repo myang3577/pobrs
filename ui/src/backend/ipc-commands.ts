@@ -21,6 +21,7 @@ import {
 } from "./validate/compare/compare-view";
 import {
   parseCalcsInspectView,
+  parseItemDiffPreview,
   parseNodeDiffPreview,
   parseOptionalPath,
   parseTreeSpecRows,
@@ -249,6 +250,11 @@ function createCompareCommands(invoke: Invoke, edit: EditCommand): CompareComman
         await invoke("compare_power_report", { categories, index, stat }),
         "compare_power_report",
       ),
+    comparedGroupGemStates: async (index, groupIndex) =>
+      parseGroupGemStates(
+        await invoke("compared_group_gem_states", { groupIndex, index }),
+        "compared_group_gem_states",
+      ),
     copyComparedConfig: async (index) => edit("copy_compared_config", { index }),
     copyComparedItem: async (index, place, equip) =>
       edit("copy_compared_item", { equip, index, place }),
@@ -260,6 +266,11 @@ function createCompareCommands(invoke: Invoke, edit: EditCommand): CompareComman
       parseCalcsInspectView(
         await invoke("inspect_compared_calcs", { cell, index, target }),
         "inspect_compared_calcs",
+      ),
+    previewComparedItem: async (index, place) =>
+      parseItemDiffPreview(
+        await invoke("preview_compared_item", { index, place }),
+        "preview_compared_item",
       ),
     removeComparedBuild: async (index) => compared("remove_compared_build", { index }),
     selectComparedBuild: async (index) => compared("select_compared_build", { index }),

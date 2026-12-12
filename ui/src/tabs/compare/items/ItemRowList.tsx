@@ -4,7 +4,9 @@ import type { ItemRow, ItemSide } from "./item-rows";
 import type { BuildView } from "../../../backend/types";
 import { CompareItemBlock } from "./CompareItemBlock";
 import { CompareItemRow } from "./CompareItemRow";
+import type { CopyActions } from "./CopyButtons";
 import type { JSX } from "react";
+import type { SocketHover } from "./CompareItemRow";
 
 interface ItemRowListProps {
   readonly rows: readonly ItemRow[];
@@ -12,14 +14,15 @@ interface ItemRowListProps {
   readonly expanded: boolean;
   readonly primary: BuildView;
   readonly compared: BuildView;
-  readonly onCopy: (row: ItemRow, equip: boolean) => void;
+  readonly copy: CopyActions;
+  readonly socket: SocketHover;
   readonly onPreview: (side: ItemSide, primary: boolean) => void;
   readonly onHide: () => void;
 }
 
 /** The rows of a part of the Items view, compact in a table or expanded in full. */
 function ItemRowList(props: ItemRowListProps): JSX.Element {
-  const { rows, label, expanded, onCopy, onPreview, onHide } = props;
+  const { rows, label, expanded, copy, onPreview, onHide } = props;
   if (expanded) {
     return (
       <div className="compare-item-blocks" aria-label={label}>
@@ -29,7 +32,7 @@ function ItemRowList(props: ItemRowListProps): JSX.Element {
             row={row}
             primary={props.primary}
             compared={props.compared}
-            onCopy={onCopy}
+            copy={copy}
           />
         ))}
       </div>
@@ -42,7 +45,8 @@ function ItemRowList(props: ItemRowListProps): JSX.Element {
           <CompareItemRow
             key={row.key}
             row={row}
-            onCopy={onCopy}
+            copy={copy}
+            socket={props.socket}
             onPreview={onPreview}
             onHide={onHide}
           />

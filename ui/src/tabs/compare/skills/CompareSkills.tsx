@@ -1,8 +1,10 @@
+import { useCallback, useMemo } from "react";
 import type { CompareViewProps } from "../compare-view-props";
+import type { GroupGemStates } from "../../../backend/types";
 import { GroupPairRow } from "./GroupPairRow";
 import type { JSX } from "react";
 import { groupPairs } from "./group-matching";
-import { useMemo } from "react";
+import { useSupportHighlight } from "./use-support-highlight";
 
 /**
  * The Skills view of upstream `CompareTab:DrawSkills`: the socket groups of both builds side by
@@ -13,11 +15,24 @@ function CompareSkills({
   compared,
   primaryLabel,
   comparedLabel,
+  index,
+  workbench,
 }: CompareViewProps): JSX.Element {
   const pairs = useMemo(
     () => groupPairs(primary.skills, compared.skills),
     [primary.skills, compared.skills],
   );
+  const { compare, getSkillGroupGemStates } = workbench;
+  const loadStates = useCallback(
+    async (own: boolean, groupIndex: number): Promise<GroupGemStates> => {
+      if (own) {
+        return getSkillGroupGemStates(groupIndex);
+      }
+      return compare.comparedGroupGemStates(index, groupIndex);
+    },
+    [compare, getSkillGroupGemStates, index],
+  );
+  const highlight = useSupportHighlight(loadStates);
   return (
     <section aria-label="Compared skills" className="compare-skills-view">
       <div className="compare-columns">
@@ -31,6 +46,7 @@ function CompareSkills({
             pair={pair}
             primary={primary.skills}
             compared={compared.skills}
+            highlight={highlight}
           />
         ))}
       </ul>

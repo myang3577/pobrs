@@ -1,4 +1,5 @@
-// Test bodies read as one sequence of user steps.
+// Test bodies read as one sequence of user steps. Node IDs and indexes read clearer as literals.
+/* oxlint-disable eslint/max-statements, eslint/no-magic-numbers */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
@@ -10,6 +11,7 @@ import type { IpcClient } from "../../../backend/types";
 import { compareWithChanged } from "../test-helpers";
 
 const LOOP = "Rarity: RARE\nGale Loop\nSteel Ring\n+20 to Strength\n+5 to Dexterity";
+const JEWEL = "Rarity: UNIQUE\nLioneye's Fall\nViridian Jewel\nRadius: Medium\n+1 to Strength";
 const ONE_COPY = 1;
 const TWO_COPIES = 2;
 
@@ -39,6 +41,15 @@ function ringRow(): HTMLElement {
     throw new Error("no Ring 1 row");
   }
   return row;
+}
+
+/** The first jewel socket label of the table of jewels. */
+function firstSocketLabel(jewels: HTMLElement): HTMLElement {
+  const [label] = within(jewels).getAllByRole("button", { name: /:$/u });
+  if (label === undefined) {
+    throw new Error("no socket label");
+  }
+  return label;
 }
 
 describe("items view of the compare tab", () => {
@@ -97,6 +108,44 @@ describe("items view of the compare tab", () => {
         .getAllByRole("listitem")
         .map((line) => line.textContent),
     ).toStrictEqual(["> +20 to Strength", "+ +5 to Dexterity"]);
+  });
+
+  it("shows the stat changes of Equip on hover", async () => {
+    const client = await openItems();
+    const preview = vi.spyOn(client, "previewComparedItem").mockResolvedValue({
+      deltas: [
+        { after: 30, before: 20, delta: 10, improved: true, line: "+10 Strength", stat: "Str" },
+      ],
+      slot: "Ring 1",
+    });
+    const equip = within(ringRow()).getByRole("button", { name: /^Equip Gale Loop/u });
+    fireEvent.mouseEnter(equip);
+    const tooltip = await screen.findByRole("complementary", { name: "Equip preview" });
+    expect(tooltip.textContent).toContain("Equipping this item in Ring 1 will give you:");
+    expect(tooltip.textContent).toContain("(replacing Doom Bite — Steel Ring)");
+    await within(tooltip).findByText("+10 Strength");
+    expect(preview).toHaveBeenCalledWith(0, { slot: "Ring 1" });
+    fireEvent.mouseLeave(equip);
+    expect(screen.queryByRole("complementary", { name: "Equip preview" })).toBeNull();
+  });
+
+  it("shows the tree around a jewel socket on hover of its label", async () => {
+    const client = await renderLoadedPoe1();
+    await client.allocatePassiveNodes([8], 0);
+    const added = await client.addItem(JEWEL);
+    const jewelId = Math.max(...added.jewel_items.map((item) => item.id));
+    await compareWithChanged(client, async (changed) => changed.setTreeJewel(8, jewelId));
+    const views = screen.getByRole("tablist", { name: "Compare views" });
+    fireEvent.click(within(views).getByRole("tab", { name: "Items" }));
+    const jewels = await screen.findByRole("table", { name: "Jewels" });
+    const label = firstSocketLabel(jewels);
+    fireEvent.mouseEnter(label);
+    const preview = await screen.findByRole("complementary", { name: "Socket preview" });
+    expect(
+      within(preview).getByRole("img", { name: "Passive tree around the socket" }),
+    ).toBeInstanceOf(HTMLCanvasElement);
+    fireEvent.mouseLeave(label);
+    expect(screen.queryByRole("complementary", { name: "Socket preview" })).toBeNull();
   });
 
   it("shows the card of an item on hover", async () => {

@@ -3178,7 +3178,8 @@ button.danger {
   pointer-events: none;
 }
 
-.calc-row-label {
+/* A label that shows a preview on hover or focus. */
+.hover-label {
   padding: 0;
   font: inherit;
   color: inherit;
@@ -3188,12 +3189,7 @@ button.danger {
   cursor: help;
 }
 
-.calc-row-label {
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  text-align: inherit;
-  background: none;
-  border: 0;
-  cursor: help;
+/* A gem that the hovered gem supports, or that supports it (`checkSupporting` of upstream). */
+.compare-gems [data-highlighted="true"] {
+  background: rgb(84 255 84 / 25%);
 }

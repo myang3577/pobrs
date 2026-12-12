@@ -6,6 +6,9 @@
 import type { ItemRow, ItemSide } from "./item-rows";
 import { equipmentRows, jewelRows } from "./item-rows";
 import type { CompareViewProps } from "../compare-view-props";
+import type { CopyActions } from "./CopyButtons";
+import type { SocketHover } from "./CompareItemRow";
+import { useEquipPreview } from "./hover/use-equip-preview";
 import { useState } from "react";
 
 /** The item whose card shows. */
@@ -23,9 +26,15 @@ interface CompareItemsState {
   readonly preview: Preview | undefined;
   readonly handlePreview: (side: ItemSide, primary: boolean) => void;
   readonly handleHidePreview: () => void;
-  readonly handleCopy: (row: ItemRow, equip: boolean) => void;
+  /** The copies of a compared item, and the preview of "Equip". */
+  readonly copy: CopyActions;
   readonly selectItemSet: (primary: boolean, id: number) => void;
   readonly selectTreeSet: (primary: boolean, id: number) => void;
+  /** The stat changes of the hovered "Equip". */
+  readonly equip: ReturnType<typeof useEquipPreview>;
+  /** The jewel socket whose label the user hovers. */
+  readonly socket: number | undefined;
+  readonly socketHover: SocketHover;
 }
 
 const KEEP = { config_set: null, item_set: null, skill_set: null, tree_spec: null } as const;
@@ -34,13 +43,20 @@ function useCompareItems(props: CompareViewProps): CompareItemsState {
   const { primary, compared, index, workbench, onEditCompared } = props;
   const [expanded, setExpanded] = useState(false);
   const [preview, setPreview] = useState<Preview>();
+  const [socket, setSocket] = useState<number>();
+  const equipPreview = useEquipPreview(workbench, index);
   const { edits } = workbench;
   return {
+    copy: {
+      handleCopy: (row, equip) => {
+        void edits.handleCopyComparedItem(index, row.place, equip);
+      },
+      handleEquipHover: equipPreview.handleHover,
+      handleEquipHoverEnd: equipPreview.handleHoverEnd,
+    },
+    equip: equipPreview,
     equipment: equipmentRows(primary, compared),
     expanded,
-    handleCopy: (row, equip) => {
-      void edits.handleCopyComparedItem(index, row.place, equip);
-    },
     handleHidePreview: () => {
       setPreview(undefined);
     },
@@ -65,7 +81,15 @@ function useCompareItems(props: CompareViewProps): CompareItemsState {
       }
     },
     setExpanded,
+    socket,
+    socketHover: {
+      handleHover: setSocket,
+      handleHoverEnd: () => {
+        setSocket(undefined);
+      },
+    },
   };
 }
 
 export { useCompareItems };
+export type { CompareItemsState };

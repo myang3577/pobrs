@@ -4,17 +4,28 @@
 import type { ItemRow } from "./item-rows";
 import type { JSX } from "react";
 
+/** The copies of a compared item, and the preview of "Equip". */
+interface CopyActions {
+  /** Copies the compared item. `equip` also equips it in the active build. */
+  readonly handleCopy: (row: ItemRow, equip: boolean) => void;
+  /** Shows the stat changes of "Equip" (`hoverEquipItem` of upstream). */
+  readonly handleEquipHover: (row: ItemRow) => void;
+  readonly handleEquipHoverEnd: () => void;
+}
+
 interface CopyButtonsProps {
   readonly row: ItemRow;
-  /** Copies the compared item. `equip` also equips it in the active build. */
-  readonly onCopy: (row: ItemRow, equip: boolean) => void;
+  readonly actions: CopyActions;
 }
 
 /** "Copy" and "Equip" of a compared item, or "Missing slot" when the active build lacks it. */
-function CopyButtons({ row, onCopy }: CopyButtonsProps): JSX.Element | undefined {
+function CopyButtons({ row, actions }: CopyButtonsProps): JSX.Element | undefined {
   const item = row.compared;
   if (item === undefined) {
     return undefined;
+  }
+  function showEquip(): void {
+    actions.handleEquipHover(row);
   }
   return (
     <span className="compare-copy-buttons">
@@ -22,7 +33,7 @@ function CopyButtons({ row, onCopy }: CopyButtonsProps): JSX.Element | undefined
         type="button"
         aria-label={`Copy ${item.title} from ${row.label}`}
         onClick={() => {
-          onCopy(row, false);
+          actions.handleCopy(row, false);
         }}
       >
         Copy
@@ -32,9 +43,13 @@ function CopyButtons({ row, onCopy }: CopyButtonsProps): JSX.Element | undefined
         <button
           type="button"
           aria-label={`Equip ${item.title} in ${row.label}`}
+          onBlur={actions.handleEquipHoverEnd}
           onClick={() => {
-            onCopy(row, true);
+            actions.handleCopy(row, true);
           }}
+          onFocus={showEquip}
+          onMouseEnter={showEquip}
+          onMouseLeave={actions.handleEquipHoverEnd}
         >
           Equip
         </button>
@@ -44,3 +59,4 @@ function CopyButtons({ row, onCopy }: CopyButtonsProps): JSX.Element | undefined
 }
 
 export { CopyButtons };
+export type { CopyActions };

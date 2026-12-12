@@ -1,5 +1,6 @@
 import { SLOT_DIFF_TEXT, slotDiff } from "./slot-diff";
 import type { BuildView } from "../../../backend/types";
+import type { CopyActions } from "./CopyButtons";
 import { CopyButtons } from "./CopyButtons";
 import { ExpandedItem } from "./ExpandedItem";
 import type { ItemDetails } from "./item-details";
@@ -12,7 +13,7 @@ interface CompareItemBlockProps {
   readonly row: ItemRow;
   readonly primary: BuildView;
   readonly compared: BuildView;
-  readonly onCopy: (row: ItemRow, equip: boolean) => void;
+  readonly copy: CopyActions;
 }
 
 function detailsOf(build: BuildView, side: ItemRow["primary"]): ItemDetails | undefined {
@@ -23,7 +24,7 @@ function detailsOf(build: BuildView, side: ItemRow["primary"]): ItemDetails | un
 }
 
 /** One slot of the expanded mode: both items in full, with marks on the lines that differ. */
-function CompareItemBlock({ row, primary, compared, onCopy }: CompareItemBlockProps): JSX.Element {
+function CompareItemBlock({ row, primary, compared, copy }: CompareItemBlockProps): JSX.Element {
   const diff = slotDiff(row.primary, row.compared);
   const own = detailsOf(primary, row.primary);
   const other = detailsOf(compared, row.compared);
@@ -34,7 +35,7 @@ function CompareItemBlock({ row, primary, compared, onCopy }: CompareItemBlockPr
         <span className="compare-slot-diff" data-diff={diff}>
           {SLOT_DIFF_TEXT[diff]}
         </span>{" "}
-        <CopyButtons row={row} onCopy={onCopy} />
+        <CopyButtons row={row} actions={copy} />
       </h4>
       <div className="compare-columns">
         <ExpandedItem side={row.primary} details={own} other={modMap(other?.mods ?? [])} />

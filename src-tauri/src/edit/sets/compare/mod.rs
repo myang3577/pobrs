@@ -4,8 +4,8 @@
 
 use pob_app::{
     AppError, AppState, BuildDiff, CalcsSide, CalcsSkillTarget, ComparePowerCategories,
-    ComparePowerReport, ComparedItemPlace, LoadoutSelection, SkillChoicesUpdate, SkillGroupUpdate,
-    calcs_breakdown_differences, import_build_input,
+    ComparePowerReport, ComparedItemPlace, GroupGemStates, ItemDiffPreview, LoadoutSelection,
+    SkillChoicesUpdate, SkillGroupUpdate, calcs_breakdown_differences, import_build_input,
 };
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -28,6 +28,8 @@ macro_rules! with_compare_commands {
             edit::sets::compare::edit_compared_build,
             edit::sets::compare::inspect_compared_calcs,
             edit::sets::compare::compare_calcs_differences,
+            edit::sets::compare::preview_compared_item,
+            edit::sets::compare::compared_group_gem_states,
             edit::sets::compare::copy_compared_spec,
             edit::sets::compare::copy_compared_item,
             edit::sets::compare::copy_compared_config,
@@ -354,6 +356,39 @@ pub(crate) async fn compare_calcs_differences(
 ) -> Result<Vec<String>, String> {
     run_blocking(state, move |desktop| {
         desktop.compare_calcs_differences(index, &primary, &compared)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn preview_compared_item(
+    index: usize,
+    place: ComparedItemPlace,
+    state: State<'_, DesktopState>,
+) -> Result<ItemDiffPreview, String> {
+    run_blocking(state, move |desktop| {
+        desktop
+            .lock()?
+            .preview_compared_item(index, &place)
+            .map_err(|err| err.to_string())
+    })
+    .await
+}
+
+/// The gem states and the skill effects of skill group `group_index` of the compared build at
+/// `index`, for the support highlight of the Skills view.
+#[tauri::command]
+pub(crate) async fn compared_group_gem_states(
+    index: usize,
+    group_index: usize,
+    state: State<'_, DesktopState>,
+) -> Result<GroupGemStates, String> {
+    run_blocking(state, move |desktop| {
+        desktop
+            .lock()?
+            .compared_build(index)
+            .and_then(|compared| compared.skill_group_gem_states(group_index))
+            .map_err(|err| err.to_string())
     })
     .await
 }

@@ -7,6 +7,7 @@
 //! Compare tab for each build.
 
 mod copy;
+mod equip_preview;
 mod power;
 mod power_config;
 mod power_rows;

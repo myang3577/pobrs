@@ -84,3 +84,20 @@ fn copy_config_sets_each_input_of_the_compared_config_set() -> TestResult {
     }));
     Ok(())
 }
+
+#[test]
+fn the_equip_preview_has_the_stat_changes_of_the_compared_item() -> TestResult {
+    let mut state = loaded(&build_xml(10, "1", &items_xml(&ring(20))))?;
+    state.add_compared_build(&build_xml(10, "1", &items_xml(&ring(50))), "Other")?;
+    let before = doc(&state)?.clone();
+    let preview = state.preview_compared_item(0, &ComparedItemPlace::Slot("Ring 1".to_owned()))?;
+    assert_eq!(preview.slot, "Ring 1");
+    let life = preview
+        .deltas
+        .iter()
+        .find(|delta| delta.stat == "Life")
+        .ok_or("no Life change")?;
+    assert_eq!(life.delta, 30.0);
+    assert_eq!(doc(&state)?, &before);
+    Ok(())
+}

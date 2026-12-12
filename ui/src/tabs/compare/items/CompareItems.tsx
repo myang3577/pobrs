@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { CompareViewProps } from "../compare-view-props";
-import { ItemCard } from "../../items/card/ItemCard";
+import { ItemPreviews } from "./hover/ItemPreviews";
 import { ItemRowList } from "./ItemRowList";
 import type { JSX } from "react";
 import { SideSetSelects } from "./SideSetSelects";
@@ -20,7 +20,6 @@ const NO_ROWS = 0;
 function CompareItems(props: CompareViewProps): JSX.Element {
   const { primary, compared, primaryLabel, comparedLabel } = props;
   const state = useCompareItems(props);
-  const { preview } = state;
   return (
     <section aria-label="Compared items" className="compare-items">
       <label className="checkbox">
@@ -60,7 +59,8 @@ function CompareItems(props: CompareViewProps): JSX.Element {
         expanded={state.expanded}
         primary={primary}
         compared={compared}
-        onCopy={state.handleCopy}
+        copy={state.copy}
+        socket={state.socketHover}
         onPreview={state.handlePreview}
         onHide={state.handleHidePreview}
       />
@@ -90,17 +90,14 @@ function CompareItems(props: CompareViewProps): JSX.Element {
             expanded={state.expanded}
             primary={primary}
             compared={compared}
-            onCopy={state.handleCopy}
+            copy={state.copy}
+            socket={state.socketHover}
             onPreview={state.handlePreview}
             onHide={state.handleHidePreview}
           />
         </>
       )}
-      {preview !== undefined && (
-        <aside className="compare-item-preview" aria-label="Item preview">
-          <ItemCard raw={preview.side.raw} itemId={preview.itemId} label={preview.side.title} />
-        </aside>
-      )}
+      <ItemPreviews state={state} build={primary} workbench={props.workbench} />
     </section>
   );
 }

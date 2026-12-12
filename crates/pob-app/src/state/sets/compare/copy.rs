@@ -21,7 +21,10 @@ pub enum ComparedItemPlace {
 }
 
 /// The item of the compared build at `place`.
-fn compared_item<'a>(doc: &'a BuildDocument, place: &ComparedItemPlace) -> Option<&'a RawItem> {
+pub(super) fn compared_item<'a>(
+    doc: &'a BuildDocument,
+    place: &ComparedItemPlace,
+) -> Option<&'a RawItem> {
     let item_id = match place {
         ComparedItemPlace::Slot(slot) => active_item_set_ref(doc)?
             .slots

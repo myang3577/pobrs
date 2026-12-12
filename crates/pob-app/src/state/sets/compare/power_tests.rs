@@ -133,5 +133,10 @@ fn another_cluster_jewel_in_the_socket_keeps_the_subgraph_of_the_active_build() 
     // Only the item modifier of the other jewel counts. Its small passives, which grant
     // Strength, are not in the tree of the active build.
     assert_eq!(rows, [("Bliss, Large Cluster Jewel, Socket #1", 15.0)]);
+    // "Equip" shows the same change.
+    let place = crate::ComparedItemPlace::Socket(2491);
+    let preview = state.preview_compared_item(0, &place)?;
+    let life = preview.deltas.iter().find(|delta| delta.stat == "Life");
+    assert_eq!(life.map(|delta| delta.delta), Some(15.0));
     Ok(())
 }

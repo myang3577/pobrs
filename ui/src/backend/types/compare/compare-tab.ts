@@ -1,9 +1,10 @@
 // The compared builds, the edits, the power report, and the commands of the Compare tab.
 
-import type { BuildDiff, LoadoutSelection } from "./index";
+import type { BuildDiff, ItemDiffPreview, LoadoutSelection } from "./index";
 import type { CalcsInspectView, CalcsSkillTarget } from "../calcs";
 import type { BuildView } from "../index";
 import type { ConfigValue } from "../config";
+import type { GroupGemStates } from "../skills/group-states";
 import type { SkillChoicesUpdate } from "../skill-choices";
 
 /** The compared builds of the Compare tab and the calculated view of the shown one. */
@@ -111,6 +112,16 @@ interface CompareCommands {
     primary: CalcsSkillTarget,
     compared: CalcsSkillTarget,
   ) => Promise<readonly string[]>;
+  /**
+   * The stat changes of the active build when it equips the item at `place` of a compared build.
+   * A jewel changes the items only.
+   */
+  readonly previewComparedItem: (
+    index: number,
+    place: ComparedItemPlace,
+  ) => Promise<ItemDiffPreview>;
+  /** The gem states and skill effects of a skill group of a compared build. */
+  readonly comparedGroupGemStates: (index: number, groupIndex: number) => Promise<GroupGemStates>;
   /** Copies the active tree spec of a compared build to the active build. */
   readonly copyComparedSpec: (index: number, activate: boolean) => Promise<BuildView>;
   /** Copies an item of a compared build to the active build. `equip` also equips it. */

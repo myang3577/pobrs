@@ -8,7 +8,6 @@
 import type {
   BuildView,
   CompareCommands,
-  ComparePowerRow,
   ComparedBuilds,
   ComparedEdit,
   ComparedItemPlace,
@@ -16,6 +15,7 @@ import type {
   Game,
 } from "../types";
 import { addItem, equipPoolItem, nextItemId } from "../mock-build/item-pool";
+import { createCompareQueries, itemText } from "./mock-compare-queries";
 import { createSet, createSetMockCommands, diffBuilds } from "../mock-build/sets";
 import { removeConfig, setCharacterChoices, setConfig, setTreeJewel } from "../mock-edits";
 import type { SetCharacterChoicesInput } from "../types/character";
@@ -60,50 +60,6 @@ function configValue(view: BuildView["config"][number]): ConfigValue {
 
 function savedLabel(name: string): string {
   return (name.split("/").at(-1) ?? name).replace(/\.xml$/u, "");
-}
-
-function percentOf(impact: number, before: number): number {
-  if (before === 0) {
-    return 0;
-  }
-  return (impact / Math.abs(before)) * 100;
-}
-
-/** A stand-in for the power report: the stat change spread over the compared nodes. */
-function mockPowerRows(primary: BuildView, compared: BuildView, stat: string): ComparePowerRow[] {
-  const added = compared.allocated_nodes.filter((node) => !primary.allocated_nodes.includes(node));
-  const before = primary.stats[stat] ?? 0;
-  const change = (compared.stats[stat] ?? 0) - before;
-  if (added.length === 0 || change === 0) {
-    return [];
-  }
-  const impact = change / added.length;
-  return added.map((node) => ({
-    category: "tree",
-    impact,
-    name: `Node ${node}`,
-    node_id: node,
-    per_point: impact,
-    percent: percentOf(impact, before),
-    points: 1,
-    rarity: null,
-  }));
-}
-
-/** The raw text of the item of `compared` at `place`. */
-function itemText(compared: BuildView, place: ComparedItemPlace): string {
-  const socket =
-    "socket" in place
-      ? compared.jewel_sockets.find((entry) => entry.node_id === place.socket)
-      : undefined;
-  const raw =
-    "slot" in place
-      ? compared.items.find((item) => item.slot === place.slot)?.raw
-      : compared.jewel_items.find((jewel) => jewel.id === socket?.item_id)?.raw;
-  if (raw === undefined) {
-    throw new Error("not found: item of the compared build");
-  }
-  return raw;
 }
 
 interface ItemCopy {
@@ -248,17 +204,7 @@ function createMockCompare(context: MockCompareContext): MockCompare {
       entries.length = 0;
       active = 0;
     },
-    // The mock builds have no modifier breakdowns that differ.
-    compareCalcsDifferences: async (index) => {
-      entryAt(index);
-      return [];
-    },
-    comparePowerReport: async (index, stat, categories) => ({
-      rows: categories.tree
-        ? mockPowerRows(context.requireBuild(), entryAt(index).build, stat)
-        : [],
-      stat,
-    }),
+    ...createCompareQueries(context, entryAt),
     copyComparedConfig: async (index) =>
       context.edit((build) => copyConfig(build, entryAt(index).build)),
     copyComparedItem: async (index, place, equip) => {
@@ -269,12 +215,6 @@ function createMockCompare(context: MockCompareContext): MockCompare {
       context.edit((build) => copySpec(build, entryAt(index).build, activate)),
     editComparedBuild: edit,
     getCompareView: async () => view(),
-    inspectComparedCalcs: async (index, target, cell) => {
-      const { build } = entryAt(index);
-      const { loaded } = context;
-      const commands = createSkillMockCommands(() => build, { build: () => build, loaded });
-      return commands.inspectCalcs(target, cell);
-    },
     removeComparedBuild: async (index) => {
       entryAt(index);
       entries.splice(index, 1);
