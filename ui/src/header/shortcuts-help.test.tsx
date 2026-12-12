@@ -36,6 +36,23 @@ describe(ShortcutsHelp, () => {
     expect(dialog()).toBeNull();
   });
 
+  it("toggles with F1, also from a text field", () => {
+    render(
+      createElement(
+        "div",
+        undefined,
+        createElement(ShortcutsHelp),
+        createElement("input", { "aria-label": "Name" }),
+      ),
+    );
+
+    fireEvent.keyDown(screen.getByLabelText("Name"), { key: "F1" });
+    expect(dialog()?.textContent).toContain("Ctrl/Cmd+1 to 6");
+    expect(dialog()?.textContent).toContain("Ctrl+W");
+    fireEvent.keyDown(document.body, { key: "F1" });
+    expect(dialog()).toBeNull();
+  });
+
   it("leaves ? to text fields, modified keys, and other dialogs", () => {
     render(
       createElement(

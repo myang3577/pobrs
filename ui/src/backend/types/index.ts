@@ -60,6 +60,7 @@ import type {
 import type { ConfigSection, ConfigValue, ConfigView, CustomModBlockView } from "./config";
 import type { LoadoutSelection, NamedLoadout, TreeSpecDiff } from "./compare";
 import type { GameAssetManifest } from "./assets";
+import type { ImportBuild } from "./build-files";
 import type { TopicCommands } from "./commands";
 
 /** Supported Path of Exile game variants. */
@@ -359,7 +360,7 @@ interface IpcClient extends TopicCommands {
   readonly isMock: boolean;
   getAppStatus: () => Promise<AppStatus>;
   switchGame: (game: Game) => Promise<AppStatus>;
-  importBuild: (input: string) => Promise<BuildImportSummary>;
+  importBuild: ImportBuild;
   loadGameData: (game: Game, dir: string) => Promise<AppStatus>;
   getBuildView: () => Promise<BuildView | undefined>;
   /**
@@ -605,6 +606,7 @@ export type {
 export type {
   BuildFileCommands,
   BuildLink,
+  ImportTarget,
   SavedBuildEntry,
   SavedBuildList,
   SavedKind,
