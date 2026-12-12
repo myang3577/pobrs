@@ -43,6 +43,7 @@ static LINES: LazyLock<Table<Special>> = LazyLock::new(|| {
             defences::DAMAGE_TAKEN,
             effects::BUFFS,
             effects::DEBUFFS,
+            effects::SELF_CURSES,
             gear::FLASKS,
             gear::ITEMS,
             gear::ITEM_TEXT,

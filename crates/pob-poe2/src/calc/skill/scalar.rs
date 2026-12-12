@@ -38,7 +38,7 @@ impl SkillSetup {
     /// Replaces data of the skill with the `SkillData` modifiers of `db`: the ones that the player
     /// gives it, and the ones of the skill that depend on a condition or a multiplier
     /// (`CalcActiveSkill.lua:913-918`).
-    pub(in crate::calc) fn apply_skill_data(&mut self, db: &ModDB<'_>, cfg: &EvalConfig) {
+    pub(in crate::calc) fn apply_skill_data(&mut self, db: &dyn ModStore, cfg: &EvalConfig) {
         for value in db.list(&["SkillData"], cfg) {
             if let ModValue::ListEntry(entry) = value
                 && let Some(ModValue::Text(key)) = entry.get("key")
