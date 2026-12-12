@@ -7,6 +7,7 @@ mod choice;
 mod damage;
 mod equipment;
 mod fixtures;
+mod party;
 mod player_effects;
 mod spectres;
 mod supports;

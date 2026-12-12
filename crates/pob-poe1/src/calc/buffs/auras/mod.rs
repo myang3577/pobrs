@@ -468,13 +468,13 @@ pub(in crate::calc) fn apply(
         minion_casts::add_skill(env, group, active, &mut pass);
     }
     minion_casts::add_spectre_mods(env, &mut pass);
-    let party_extra_auras = commit::commit_buff_pass(env, pass, out);
+    commit::commit_buff_pass(env, pass, out);
     super::named::share_hallowing_flame(env);
     super::apply_extra_auras(env);
     if let Some(guardian) = guardian.as_ref().filter(|_| env.mode.buffs()) {
         guardian.apply_extra_auras(env);
     }
-    party::apply_party_extra_auras(env, &party_extra_auras);
+    party::apply_party_extra_auras(env);
     super::named::apply_named_buffs(env, out);
     totals
 }

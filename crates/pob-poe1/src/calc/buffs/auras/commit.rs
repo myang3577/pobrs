@@ -1,6 +1,6 @@
 //! Puts the buffs of a [`BuffPass`] on the player, the minions, and the enemy.
 
-use pob_core::mod_db::{Mod, ModStore};
+use pob_core::mod_db::ModStore;
 
 use super::{BuffPass, party};
 use crate::calc::buffs::{
@@ -9,12 +9,8 @@ use crate::calc::buffs::{
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
-/// Applies the buffs of the pass, and returns the extra auras of the party members.
-pub(super) fn commit_buff_pass(
-    env: &mut Env<'_>,
-    mut pass: BuffPass,
-    out: &mut Poe1CalcOutput,
-) -> Vec<Mod> {
+/// Applies the buffs of the pass, and keeps the extra auras of the party members in `env`.
+pub(super) fn commit_buff_pass(env: &mut Env<'_>, mut pass: BuffPass, out: &mut Poe1CalcOutput) {
     apply_guards(&mut pass);
     pass.apply_party(env);
     let party = std::mem::take(&mut pass.party);
@@ -83,7 +79,7 @@ pub(super) fn commit_buff_pass(
         env.db.add_mod(m);
     }
     normalize_impale_stacks(env);
-    party.extra_auras
+    env.party_extra_auras = party.extra_auras;
 }
 
 /// Applies active Guard skills (`Vaal Molten Shell` alone, else Vaal guards + one non-Vaal guard).

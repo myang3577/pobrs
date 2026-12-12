@@ -25,12 +25,10 @@ impl BuffPass {
             || env.db.state.conditions.get(condition) == Some(&true)
     }
 
-    /// Gives a buff to the minions, unless they have a buff of the name. With `inc`, the buff
-    /// scales by `1 + inc / 100` and the effect of buffs on the minion, else it does not scale.
+    /// Gives a buff to the minions. The minions merge it with their buff of the name, which keeps
+    /// the higher value of each modifier (`mergeBuff`). With `inc`, the buff scales by
+    /// `1 + inc / 100` and the effect of buffs on the minion, else it does not scale.
     fn ally_minion_buff(&mut self, name: &str, aura: bool, mods: Vec<Mod>, inc: Option<f64>) {
-        if self.minion_buffs.has_buff(name) {
-            return;
-        }
         for m in mods {
             self.minion_buffs.push(MinionBuff {
                 name: name.to_owned(),
@@ -62,9 +60,6 @@ impl BuffPass {
         for link in &party.links {
             self.party_buff(env, "Link", link);
         }
-        // `applyAlliedExtraAura` gives the extra auras to the minions as well.
-        let extra = party.extra_auras.clone();
-        self.ally_minion_buff("extraAura", true, extra, Some(0.0));
         self.party = party;
     }
 
@@ -102,7 +97,10 @@ impl BuffPass {
                 mods.clone(),
             );
         }
-        self.ally_minion_buff(&aura.name, true, mods, None);
+        // The minions do not take an aura that they have (`AffectedBy<name>`).
+        if !self.minion_buffs.has_buff(&aura.name) {
+            self.ally_minion_buff(&aura.name, true, mods, None);
+        }
     }
 
     /// A warcry or a link of a party member, unless the player has a buff of the name.
@@ -151,13 +149,13 @@ pub(super) fn apply_party_debuffs(env: &mut Env<'_>, debuffs: &[AllyBuff]) {
 }
 
 /// Applies the `extraAura` modifiers of the party members, scaled by the effect of buffs on the
-/// player (`applyAlliedExtraAura`).
-pub(super) fn apply_party_extra_auras(env: &mut Env<'_>, mods: &[Mod]) {
+/// player (`applyAlliedExtraAura`). The minions get them in their own calculation.
+pub(super) fn apply_party_extra_auras(env: &mut Env<'_>) {
     let cfg = EvalConfig::default();
     let names = ["BuffEffectOnSelf", "AuraEffectOnSelf"];
     let scale = (1.0 + env.db.sum(ModType::Inc, &names, &cfg) / 100.0) * env.db.more(&names, &cfg);
-    for m in mods {
-        let m = super::scale_buff_mod(m.clone(), scale, &env.db.state);
+    for m in env.party_extra_auras.clone() {
+        let m = super::scale_buff_mod(m, scale, &env.db.state);
         env.db.add_mod(m);
     }
 }

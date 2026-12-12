@@ -103,8 +103,9 @@ pub(super) fn apply_buffs(player: &Env<'_>, own: &[MinionBuff], db: &mut ModDB<'
     db.add_list(&player.spectre_mods);
 }
 
-/// Gives the auras of the modifiers of `player` and of its Guardian to the minion `minion_id` with
-/// the modifiers `db`.
+/// Gives the auras of the modifiers of `player`, of its party members, and of its Guardian to the
+/// minion `minion_id` with the modifiers `db` (`applyAlliedExtraAura`). Each one adds, without a
+/// merge.
 pub(super) fn apply_extra_auras(player: &Env<'_>, minion_id: &str, db: &mut ModDB<'_>) {
     let global = EvalConfig::default();
     if !player.db.flag(&["SelfAurasCannotAffectAllies"], &global) {
@@ -112,17 +113,17 @@ pub(super) fn apply_extra_auras(player: &Env<'_>, minion_id: &str, db: &mut ModD
         let auras = auras.iter().filter_map(decode_aura_entry);
         add_auras(player, auras.map(|(m, _, _)| m), db);
     }
-    let Some(guardian) = &player.guardian else {
-        return;
-    };
-    let auras = if minion_id == GUARDIAN {
-        guardian.own_auras.clone()
-    } else if guardian.shares_auras && !db.flag(&["AlliesAurasCannotAffectSelf"], &global) {
-        guardian.auras.clone()
-    } else {
-        Vec::new()
-    };
-    add_auras(player, auras.into_iter(), db);
+    if let Some(guardian) = &player.guardian {
+        let auras = if minion_id == GUARDIAN {
+            guardian.own_auras.clone()
+        } else if guardian.shares_auras && !db.flag(&["AlliesAurasCannotAffectSelf"], &global) {
+            guardian.auras.clone()
+        } else {
+            Vec::new()
+        };
+        add_auras(player, auras.into_iter(), db);
+    }
+    add_auras(player, player.party_extra_auras.iter().cloned(), db);
 }
 
 fn add_auras(player: &Env<'_>, auras: impl Iterator<Item = Mod>, db: &mut ModDB<'_>) {

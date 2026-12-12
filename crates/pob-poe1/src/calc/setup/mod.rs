@@ -97,6 +97,8 @@ pub(super) struct Env<'a> {
     pub(super) flask_recoveries: flasks::PendingFlaskRecoveries,
     /// Buffs and auras of the player's skills that affect minions (`minionBuffs`).
     pub(super) minion_buffs: Vec<MinionBuff>,
+    /// `extraAura` modifiers of the party members, which the minions also get.
+    pub(super) party_extra_auras: Vec<Mod>,
     /// Modifiers that the spectres of the player give to its minions.
     pub(super) spectre_mods: Vec<Mod>,
     /// Effects of the items of the Animated Guardian.
@@ -514,6 +516,7 @@ pub(super) fn build_env<'a>(
         applied_enemy_modifiers: Vec::new(),
         flask_recoveries,
         minion_buffs: Vec::new(),
+        party_extra_auras: Vec::new(),
         spectre_mods: Vec::new(),
         guardian: None,
         skill_reservations: BTreeMap::new(),
