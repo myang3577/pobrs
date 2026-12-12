@@ -172,7 +172,7 @@ fn mk_weapon(
     if let Some(rt) = reload {
         w["reload_time_base"] = json!(rt);
     }
-    json!({ "implicit_mod_types": [], "name": name, "item_type": kind, "tags": [], "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "weapon": w })
+    json!({ "implicit_mod_types": [], "name": name, "item_type": kind, "tags": [], "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false, "weapon": w })
 }
 
 #[test]

@@ -48,10 +48,10 @@ fn bundle_with_bases(game: Game) -> Result<Arc<GameBundle>, Box<dyn std::error::
     bundle.data.bases = serde_json::from_value(json!([
         {"implicit_mod_types": [], "name": "Steel Ring", "item_type": "Ring", "tags": ["ring", "default"],
          "implicit": "Adds (3-4) to (10-14) Physical Damage to Attacks",
-         "req_level": 80, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false},
+         "req_level": 80, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false},
         {"implicit_mod_types": [], "name": "Leather Belt", "item_type": "Belt", "tags": ["belt", "default"],
          "implicit": "+(25-40) to maximum Life",
-         "req_level": 8, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false}
+         "req_level": 8, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false}
     ]))?;
     Ok(Arc::new(bundle))
 }
