@@ -11,10 +11,10 @@ use pob_data_gen::game_data::{GameDataBundle, GemDef};
 use pob_data_gen::tree::{PassiveTreeData, TreeClass};
 
 use super::{NECROMANTIC_AEGIS, node_mods, tree_allows_third_ring};
-use crate::calc::cluster::{SubgraphLinks, class_start_id, path_to_class_start, subgraph_links};
+use crate::calc::cluster::{SubgraphLinks, class_start_id, path_to_class_start};
 use crate::calc::config::Config;
 use crate::calc::gear::tables::tables;
-use crate::calc::gear::{self, SlotItem};
+use crate::calc::gear::{self, ReplacedJewel, SlotItem};
 use crate::item::{ItemBases, ItemInfluence, ItemRarity, ParsedItem};
 
 /// An item with its modifiers.
@@ -73,12 +73,13 @@ pub(super) fn usable_items(
     spec: &TreeSpec,
     tree: &PassiveTreeData,
     data: &GameDataBundle,
-    options: &ItemBases,
-    config: &Config,
+    (options, config): (&ItemBases, &Config),
+    replaced: Option<ReplacedJewel<'_>>,
 ) -> UsableItems {
     let allow_ring3 = tree_allows_third_ring(tree, spec);
+    let ignore_limits = config.flag("ignoreJewelLimits");
     let (parsed, over_limit_jewels) =
-        gear::equipped_parsed(doc, spec, options, config.flag("ignoreJewelLimits"));
+        gear::equipped_parsed(doc, spec, options, (ignore_limits, replaced));
     let entries: Vec<_> = parsed
         .into_iter()
         .filter(|(slot, _, _)| equipment_slot_available(slot, &tree.tree_version, allow_ring3))
@@ -399,13 +400,11 @@ pub(super) fn split_personality_sockets(
 
 pub(super) fn apply_split_personality(
     db: &ModDB<'_>,
-    tree: &PassiveTreeData,
-    spec: &TreeSpec,
-    class: &TreeClass,
+    (tree, spec, class): (&PassiveTreeData, &TreeSpec, &TreeClass),
+    links: &SubgraphLinks,
     entries: &mut [(SlotItem, ParsedItem, Vec<Mod>)],
 ) {
     let alloc: HashSet<u32> = spec.nodes.iter().copied().collect();
-    let links = subgraph_links(entries);
     for (slot_item, _, mods) in entries {
         let Some(node_id) = slot_item
             .slot
@@ -417,7 +416,7 @@ pub(super) fn apply_split_personality(
         let Some(inc_per_node) = jewel_data(mods, "jewelIncEffectFromClassStart") else {
             continue;
         };
-        let Some(dist) = distance_to_class_start(tree, &links, &alloc, class, node_id) else {
+        let Some(dist) = distance_to_class_start(tree, links, &alloc, class, node_id) else {
             continue;
         };
         if dist == 0 {

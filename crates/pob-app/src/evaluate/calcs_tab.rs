@@ -71,7 +71,7 @@ impl<'a> Calculation<'a> {
             },
             ..CalcRequest::default()
         };
-        let (output, mods) = evaluate_request(doc, bundle, &request)?;
+        let (output, mods) = evaluate_request(doc, bundle, &request, None)?;
         Ok(Self {
             output,
             queries,

@@ -8,6 +8,7 @@ use std::sync::Arc;
 use pob_core::build_xml::{BuildDocument, ConfigInput, RawItem};
 use pob_core::compare::item_identity;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
+use pob_poe1::calc::ReplacedJewel;
 use serde::{Deserialize, Serialize};
 
 use super::power_config::config_changes;
@@ -15,7 +16,10 @@ use super::power_rows::{
     ComparePowerCategory, ComparePowerReport, ComparePowerRow, group_label, group_signature,
     support_name,
 };
-use crate::evaluate::{active_spec, available_workers, evaluate_parallel};
+use crate::evaluate::{
+    UnifiedCalcOutput, active_spec, available_workers, evaluate_parallel,
+    evaluate_with_replaced_jewel,
+};
 use crate::state::edit::{active_skill_set_mut, active_skill_set_ref, active_spec_mut};
 use crate::state::gems::main_group_index;
 use crate::state::items::{active_item_set_ref, assign_item_slot, next_item_id};
@@ -415,20 +419,17 @@ impl ComparePowerSnapshot {
                 assign_item_slot(doc, slot, id);
                 Some(())
             }),
-            ChangeKind::Jewel { item, sockets } => sockets
-                .iter()
-                .filter_map(|&(node, allocated)| {
-                    after(&|doc| {
-                        let id = add_item(doc, item);
-                        let spec = active_spec_mut(doc)?;
-                        if !allocated {
-                            spec.nodes.push(node);
-                        }
-                        spec.sockets.insert(node, id);
-                        Some(())
-                    })
-                })
-                .reduce(f64::max),
+            ChangeKind::Jewel { item, sockets } => {
+                let item = RawItem {
+                    id: next_item_id(&self.primary),
+                    ..item.clone()
+                };
+                sockets
+                    .iter()
+                    .filter_map(|&(socket, allocated)| self.jewel_impact(socket, allocated, &item))
+                    .map(|after| stat_value(&after, stat) - before)
+                    .reduce(f64::max)
+            }
             ChangeKind::Group(group) => after(&|doc| {
                 active_skill_set_mut(doc)?.groups.push((**group).clone());
                 Some(())
@@ -446,6 +447,29 @@ impl ComparePowerSnapshot {
                 Some(())
             }),
         }
+    }
+}
+
+impl ComparePowerSnapshot {
+    /// The active build with `item` in place of the jewel of `socket`, which the build allocates
+    /// first when it is not `allocated` (`addNodes`). Only the items change, as upstream's
+    /// `calcFunc({ repSlotName, repItem })`: the tree keeps the cluster subgraph of the jewel of
+    /// the active build.
+    fn jewel_impact(
+        &self,
+        socket: u32,
+        allocated: bool,
+        item: &RawItem,
+    ) -> Option<UnifiedCalcOutput> {
+        let mut added = None;
+        if !allocated {
+            let mut doc = self.primary.clone();
+            active_spec_mut(&mut doc)?.nodes.push(socket);
+            added = Some(doc);
+        }
+        let doc = added.as_ref().unwrap_or(&self.primary);
+        let jewel = ReplacedJewel { socket, item };
+        evaluate_with_replaced_jewel(doc, &self.bundle, jewel).ok()
     }
 }
 

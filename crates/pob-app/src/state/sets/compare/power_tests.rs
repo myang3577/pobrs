@@ -1,6 +1,7 @@
 //! The compare power report of upstream `CompareTab:ComparePowerBuilder`.
 
 use super::tests::{build_xml, loaded};
+use crate::state::passive::cluster_tests;
 use crate::{ComparePowerCategories, ComparePowerCategory, ComparePowerRow};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -87,5 +88,50 @@ fn an_item_of_the_same_name_is_not_a_change() -> TestResult {
     state.add_compared_build(&build_xml(10, "1", &items_xml(&ring("Band", 50))), "Other")?;
     let report = state.compare_power_snapshot(0)?.compute("Life", ALL)?;
     assert_eq!(report.rows, []);
+    Ok(())
+}
+
+/// The cluster build of the passive tests with its cluster jewel, whose small passives grant
+/// `grant`, and the two cluster nodes next to the socket allocated.
+fn cluster_xml(name: &str, grant: &str, extra: &str, nodes: [u32; 2]) -> String {
+    let [entrance, second] = nodes;
+    format!(
+        "<PathOfBuilding><Build level=\"40\" className=\"Marauder\"/>\
+         <Tree activeSpec=\"1\"><Spec treeVersion=\"3_30\" classId=\"1\" \
+         nodes=\"1,2,2491,{entrance},{second}\">\
+         <Sockets><Socket nodeId=\"2491\" itemId=\"1\"/></Sockets></Spec></Tree>\
+         <Items activeItemSet=\"1\"><Item id=\"1\">Rarity: RARE\n{name}\nLarge Cluster Jewel\n\
+         Implicits: 0\nAdds 8 Passive Skills\n2 Added Passive Skills are Jewel Sockets\n\
+         Added Small Passive Skills grant: {grant}\n{extra}</Item><ItemSet id=\"1\"/></Items>\
+         </PathOfBuilding>"
+    )
+}
+
+#[test]
+fn another_cluster_jewel_in_the_socket_keeps_the_subgraph_of_the_active_build() -> TestResult {
+    let mut state = crate::AppState::new();
+    state.load_bundle(cluster_tests::cluster_bundle()?);
+    state.import_build(cluster_tests::CLUSTER_XML)?;
+    let (entrance, second) = cluster_tests::mounted_pair(&state)?;
+    let nodes = [entrance, second];
+    state.import_build(&cluster_xml("Shine", "+10 to Maximum Life", "", nodes))?;
+    let other = cluster_xml("Bliss", "+10 to Strength", "+15 to maximum Life\n", nodes);
+    state.add_compared_build(&other, "Other")?;
+    let items = ComparePowerCategories {
+        tree: false,
+        skill_gems: false,
+        support_gems: false,
+        config: false,
+        ..ALL
+    };
+    let report = state.compare_power_snapshot(0)?.compute("Life", items)?;
+    let rows: Vec<_> = report
+        .rows
+        .iter()
+        .map(|row| (row.name.as_str(), row.impact))
+        .collect();
+    // Only the item modifier of the other jewel counts. Its small passives, which grant
+    // Strength, are not in the tree of the active build.
+    assert_eq!(rows, [("Bliss, Large Cluster Jewel, Socket #1", 15.0)]);
     Ok(())
 }

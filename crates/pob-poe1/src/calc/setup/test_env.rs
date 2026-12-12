@@ -28,7 +28,7 @@ impl EmptyInputs {
             data: &self.data,
             constants: &self.constants,
         };
-        build_env(&self.doc, &self.own_doc, &data, CalcMode::Effective)
+        build_env(&self.doc, &self.own_doc, &data, (CalcMode::Effective, None))
     }
 }
 

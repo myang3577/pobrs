@@ -9,6 +9,7 @@ mod calcs_target;
 mod display;
 mod granted_groups;
 mod progress;
+mod replaced_jewel;
 mod stat_value;
 #[cfg(test)]
 mod tree_version_tests;
@@ -30,6 +31,7 @@ use pob_data_gen::constants::GameConstants;
 use pob_data_gen::display::DisplayData;
 use pob_data_gen::game_data::ConfigUsage;
 use pob_data_gen::tree::PassiveTreeData;
+use pob_poe1::calc::ReplacedJewel;
 pub use pob_poe2::calc::GroupSpiritReservation;
 use serde::{Deserialize, Serialize};
 
@@ -46,6 +48,7 @@ pub use display::{
 };
 pub(crate) use granted_groups::sync_granted_groups;
 pub use progress::{Labyrinth, PlayerProgress};
+pub(crate) use replaced_jewel::evaluate_with_replaced_jewel;
 pub use weapon_sets::{FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets};
 
 use crate::{AppError, GameBundle};
@@ -284,7 +287,7 @@ pub fn evaluate_build(
     doc: &BuildDocument,
     bundle: &GameBundle,
 ) -> Result<UnifiedCalcOutput, AppError> {
-    evaluate_request(doc, bundle, &CalcRequest::default()).map(|(output, _)| output)
+    evaluate_request(doc, bundle, &CalcRequest::default(), None).map(|(output, _)| output)
 }
 
 /// Calculates like [`evaluate_build`], with what the app shows besides the stats: the skills that
@@ -305,14 +308,16 @@ pub fn evaluate_shown_build(
         config_usage: true,
         ..CalcRequest::default()
     };
-    evaluate_request(doc, bundle, &request).map(|(output, _)| output)
+    evaluate_request(doc, bundle, &request, None).map(|(output, _)| output)
 }
 
-/// Calculates a build, and returns the results of the queries of `request`.
+/// Calculates a build, and returns the results of the queries of `request`. `replaced` takes the
+/// place of the jewel of its socket.
 fn evaluate_request(
     doc: &BuildDocument,
     bundle: &GameBundle,
     request: &CalcRequest<'_>,
+    replaced: Option<ReplacedJewel<'_>>,
 ) -> Result<(UnifiedCalcOutput, Vec<ModQueryResult>), AppError> {
     let tree = resolve_eval_tree(doc, bundle)?;
     let data = &bundle.data;
@@ -323,8 +328,13 @@ fn evaluate_request(
                 data,
                 constants,
             };
-            let result = pob_poe1::calc::calculate_request(doc, &game, request)
-                .map_err(|err| AppError::Calc(err.to_string()))?;
+            let result = match replaced {
+                Some(jewel) => {
+                    pob_poe1::calc::calculate_with_replaced_jewel(doc, &game, request, jewel)
+                }
+                None => pob_poe1::calc::calculate_request(doc, &game, request),
+            }
+            .map_err(|err| AppError::Calc(err.to_string()))?;
             (
                 poe1_output(
                     result.output,
@@ -340,6 +350,8 @@ fn evaluate_request(
                 data,
                 constants,
             };
+            let socketed = replaced.map(|jewel| replaced_jewel::with_jewel_in_socket(doc, jewel));
+            let doc = socketed.as_ref().unwrap_or(doc);
             let mut result = pob_poe2::calc::calculate_request(doc, &game, request);
             let mods = std::mem::take(&mut result.mods);
             (poe2_output(result), mods)

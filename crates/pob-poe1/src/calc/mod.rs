@@ -34,7 +34,7 @@ pub use cluster::{
 };
 pub use defence::gem_stat_requirement;
 pub use error::{CalcError, CalcResult};
-pub use gear::{equipment_off_hand_compatible, item_card};
+pub use gear::{ReplacedJewel, equipment_off_hand_compatible, item_card};
 pub use offence::skill::{gem_states, group_active_skill_entries};
 pub use output::Poe1CalcOutput;
 use pob_data_gen::game_data::ConfigUsage;
@@ -135,7 +135,7 @@ pub fn with_granted_groups(
     data: &Poe1GameData<'_>,
 ) -> Result<Option<BuildDocument>, CalcError> {
     let own_doc = OnceCell::new();
-    setup::build_env(doc, &own_doc, data, pob_core::CalcMode::Effective)?;
+    setup::build_env(doc, &own_doc, data, (pob_core::CalcMode::Effective, None))?;
     Ok(own_doc.into_inner())
 }
 
@@ -149,8 +149,31 @@ pub fn calculate_request(
     data: &Poe1GameData<'_>,
     request: &CalcRequest<'_>,
 ) -> Result<CalcResponse, CalcError> {
+    calculate_with(doc, data, request, None)
+}
+
+/// Calculates like [`calculate_request`], with `jewel` in place of the jewel of its socket.
+///
+/// # Errors
+///
+/// Returns the errors of [`calculate_build`].
+pub fn calculate_with_replaced_jewel(
+    doc: &BuildDocument,
+    data: &Poe1GameData<'_>,
+    request: &CalcRequest<'_>,
+    jewel: ReplacedJewel<'_>,
+) -> Result<CalcResponse, CalcError> {
+    calculate_with(doc, data, request, Some(jewel))
+}
+
+fn calculate_with(
+    doc: &BuildDocument,
+    data: &Poe1GameData<'_>,
+    request: &CalcRequest<'_>,
+    replaced: Option<ReplacedJewel<'_>>,
+) -> Result<CalcResponse, CalcError> {
     let own_doc = OnceCell::new();
-    let mut env = setup::build_env(doc, &own_doc, data, request.mode)?;
+    let mut env = setup::build_env(doc, &own_doc, data, (request.mode, replaced))?;
     let mut output = Poe1CalcOutput::default();
     defence::calculate(&mut env, &mut output);
     if let Some(exports) = env.party_exports.take() {

@@ -41,12 +41,13 @@ use super::buffs::gems::minion_buffs::MinionBuff;
 use super::buffs::gems::use_second_weapon_set;
 use super::buffs::party;
 use super::cluster;
+use super::cluster::ClusterJewels;
 use super::config::Config;
 use super::constants;
 use super::enemy::{self, Enemy};
 use super::error::CalcError;
 use super::gear::weapon::WeaponData;
-use super::gear::{self, SlotItem};
+use super::gear::{self, ReplacedJewel, SlotItem};
 use crate::item::ItemBases;
 use crate::item::ParsedItem;
 use crate::mod_parser::{parse_line, parse_stats_strings};
@@ -405,14 +406,19 @@ fn add_tree_with_jewels(
     db: &mut ModDB<'_>,
     (tree, spec, class): (&PassiveTreeData, &TreeSpec, &TreeClass),
     data: &GameDataBundle,
-    item_entries: &[ItemEntry],
+    (item_entries, original): (&[ItemEntry], Option<(u32, Option<&ParsedItem>)>),
     granted: &[&TreeNode],
-) -> Result<Conquests, CalcError> {
+) -> Result<(Conquests, ClusterJewels), CalcError> {
     let jewels = gear::jewels_from_entries(item_entries);
+    // A replaced jewel changes the items only. The tree keeps the jewels of the spec.
+    let spec_jewels = original.map_or_else(
+        || jewels.clone(),
+        |(socket, item)| gear::spec_jewels(&jewels, socket, item),
+    );
     let geometry = OnceCell::new();
     let radius = RadiusJewels::collect(&jewels, spec, tree, &geometry, granted);
     let conquests = Conquests::collect(
-        &jewels,
+        &spec_jewels,
         tree,
         data,
         spec,
@@ -420,11 +426,49 @@ fn add_tree_with_jewels(
         &geometry,
     )?;
     add_nodes(db, (tree, spec), radius, &conquests, data);
+    Ok((conquests, ClusterJewels::new(&spec_jewels)))
+}
+
+/// Adds the allocated passives with the effects of the jewels and the cluster subgraphs, and
+/// scales the jewels whose effect grows with the distance to the class start. `replaced` changes
+/// the items only. Returns the passives that the timeless jewels conquer.
+fn add_passive_tree(
+    db: &mut ModDB<'static>,
+    (tree, spec, class): (&PassiveTreeData, &TreeSpec, &TreeClass),
+    (doc, data, options): (&BuildDocument, &GameDataBundle, &ItemBases),
+    item_entries: &mut [ItemEntry],
+    replaced: Option<ReplacedJewel<'_>>,
+) -> Result<Conquests, CalcError> {
+    let node_index = OnceCell::new();
+    let granted = cluster::granted_nodes(
+        &node_index,
+        tree,
+        &class.name,
+        item_entries.iter().map(|(_, parsed, _)| parsed),
+    );
+    let original =
+        replaced.map(|jewel| (jewel.socket, gear::spec_jewel(doc, spec, jewel, options)));
+    let original = original
+        .as_ref()
+        .map(|(socket, item)| (*socket, item.as_ref()));
+    let (conquests, clusters) = add_tree_with_jewels(
+        db,
+        (tree, spec, class),
+        data,
+        (item_entries, original),
+        &granted,
+    )?;
+    add_tree_effects(db, tree, spec, (data, &conquests));
+    scale_bonuses(db, item_entries);
+    let links = cluster::subgraph_links(&clusters);
+    setup_items::apply_split_personality(db, (tree, spec, class), &links, item_entries);
+    cluster::apply(db, &node_index, (tree, spec), &clusters, &granted);
     Ok(conquests)
 }
 
 /// Builds the player environment from the active tree spec, item set, and config set. `own_doc`
-/// keeps the build with the socket groups of granted skills, when it is not `doc`.
+/// keeps the build with the socket groups of granted skills, when it is not `doc`. `replaced`
+/// takes the place of the jewel of its socket.
 pub(super) fn build_env<'a>(
     doc: &'a BuildDocument,
     own_doc: &'a OnceCell<BuildDocument>,
@@ -433,7 +477,7 @@ pub(super) fn build_env<'a>(
         data,
         constants,
     }: &Poe1GameData<'a>,
-    mode: CalcMode,
+    (mode, replaced): (CalcMode, Option<ReplacedJewel<'_>>),
 ) -> Result<Env<'a>, CalcError> {
     if doc.game != Game::Poe1 {
         return Err(CalcError::WrongGame);
@@ -454,22 +498,16 @@ pub(super) fn build_env<'a>(
     );
     let mut db = player_db(&mut cached_db);
     let options = gear::item_bases(data);
-    let usable = usable_items(doc, spec, tree, data, &options, &config);
+    let usable = usable_items(doc, spec, tree, data, (&options, &config), replaced);
     let mut calc_warnings = usable.warnings(&options, tree, spec);
     let (mut item_entries, disabled, unworn) = (usable.entries, usable.disabled, usable.unworn);
-    let node_index = OnceCell::new();
-    let granted = cluster::granted_nodes(
-        &node_index,
-        tree,
-        &class.name,
-        item_entries.iter().map(|(_, parsed, _)| parsed),
-    );
-    let conquests =
-        add_tree_with_jewels(&mut db, (tree, spec, class), data, &item_entries, &granted)?;
-    add_tree_effects(&mut db, tree, spec, (data, &conquests));
-    scale_bonuses(&db, &mut item_entries);
-    setup_items::apply_split_personality(&db, tree, spec, class, &mut item_entries);
-    cluster::apply(&mut db, &node_index, tree, spec, &item_entries, &granted);
+    let conquests = add_passive_tree(
+        &mut db,
+        (tree, spec, class),
+        (doc, data, &options),
+        &mut item_entries,
+        replaced,
+    )?;
     setup_items::record_gem_game_ids(&mut db, data);
     let allocated = keystones::allocated(tree, data, spec, &conquests);
     let (items, granted_skills) =

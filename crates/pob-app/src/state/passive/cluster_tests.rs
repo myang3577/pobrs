@@ -74,18 +74,26 @@ pub(in crate::state) fn mounted_entrance(
     Ok((subgraphs, entrance))
 }
 
+/// The cluster node linked to socket 2491 and the next cluster node of the active build.
+pub(in crate::state) fn mounted_pair(
+    state: &AppState,
+) -> Result<(u32, u32), Box<dyn std::error::Error>> {
+    let (subgraphs, entrance) = mounted_entrance(state)?;
+    let second = *subgraphs
+        .links
+        .get(&entrance)
+        .and_then(|neighbors| neighbors.iter().find(|&&id| id >= 65_536 && id != entrance))
+        .ok_or("missing second cluster node")?;
+    Ok((entrance, second))
+}
+
 #[test]
 fn cluster_nodes_can_be_allocated_and_prune_with_outer_socket() -> TestResult {
     let mut state = AppState::new();
     state.load_bundle(cluster_bundle()?);
     state.import_build(CLUSTER_XML)?;
 
-    let (subgraphs, entrance) = mounted_entrance(&state)?;
-    let second = *subgraphs
-        .links
-        .get(&entrance)
-        .and_then(|neighbors| neighbors.iter().find(|&&id| id >= 65_536 && id != entrance))
-        .ok_or("missing second cluster node")?;
+    let (entrance, second) = mounted_pair(&state)?;
 
     // Unknown high ID is rejected.
     assert!(matches!(
