@@ -129,5 +129,5 @@ pub(super) fn early_life(env: &mut Env) -> f64 {
     }
     let mut db = ModDB::with_parent(&env.db);
     db.add_list(&attribute_bonuses(env, &out));
-    super::pool(&db, "Life")
+    super::pool(&db, "Life").value
 }

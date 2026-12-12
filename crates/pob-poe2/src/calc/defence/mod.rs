@@ -7,6 +7,7 @@ use pob_data_gen::game_data::GameDataBundle;
 
 use self::attributes::attributes;
 use self::resistances::resistances;
+use super::breakdown::calcs::defence as calcs;
 use super::breakdown::defence as breakdown;
 use super::conversion::{self, Resource};
 use super::output::CalcOutput;
@@ -167,14 +168,9 @@ fn calculate_actor(
     runic_ward::ward(env, out, &converted);
 }
 
-/// Maximum of the pool `res`.
-fn pool(db: &dyn ModStore, res: &str) -> f64 {
+/// Maximum of the pool `res`, with its modifiers.
+fn pool(db: &dyn ModStore, res: &str) -> calcs::pools::Pool {
     let c = cfg();
-    let base = db.sum(ModType::Base, &[res], &c);
-    let extra = db.sum(ModType::Base, &[&format!("Extra{res}")], &c);
-    let total = db.sum(ModType::Base, &[&format!("{res}Total")], &c);
-    let inc = db.sum(ModType::Inc, &[res], &c);
-    let more = db.more(&[res], &c);
     let convert = db
         .sum(
             ModType::Base,
@@ -186,11 +182,26 @@ fn pool(db: &dyn ModStore, res: &str) -> f64 {
             &c,
         )
         .min(100.0);
-    match db.override_val(&[res], &c) {
+    let mut pool = calcs::pools::Pool {
+        base: db.sum(ModType::Base, &[res], &c),
+        extra: db.sum(ModType::Base, &[&format!("Extra{res}")], &c),
+        total: db.sum(ModType::Base, &[&format!("{res}Total")], &c),
+        inc: db.sum(ModType::Inc, &[res], &c),
+        more: db.more(&[res], &c),
+        conv: convert,
+        value: 0.0,
+    };
+    pool.value = match db.override_val(&[res], &c) {
         Some(ModValue::Number(n)) => n,
-        _ => round((base * (1.0 - convert / 100.0) + extra) * (1.0 + inc / 100.0) * more + total)
-            .max(1.0),
-    }
+        _ => round(
+            (pool.base * (1.0 - convert / 100.0) + pool.extra)
+                * (1.0 + pool.inc / 100.0)
+                * pool.more
+                + pool.total,
+        )
+        .max(1.0),
+    };
+    pool
 }
 
 /// Life, mana, and spirit (`calcs.doActorLifeManaSpirit`).
@@ -204,8 +215,11 @@ fn pools(
         if let Some(b) = breakdown.as_deref_mut().filter(|b| b.stat_key == res) {
             breakdown::capture_pool(b, env, res, &c);
         }
-        let value = pool(&env.db, res);
-        out.set(res, value);
+        let pool = pool(&env.db, res);
+        if let Some(b) = out.breakdown() {
+            calcs::pools::pool(b, res, &pool);
+        }
+        out.set(res, pool.value);
     }
     let chaos_inoculation = env.db.flag(&["ChaosInoculation"], &cfg());
     out.set_flag("ChaosInoculation", chaos_inoculation);
