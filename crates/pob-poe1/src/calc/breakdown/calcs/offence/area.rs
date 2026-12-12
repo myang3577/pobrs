@@ -105,6 +105,7 @@ pub(in crate::calc) fn molten_tertiary(
             lines,
             tables: vec![table],
             radius: Some(molten.radius),
+            mods: Vec::new(),
         },
     );
 }

@@ -236,3 +236,34 @@ fn a_cell_of_the_base_from_armours_shows_the_armour_items_alone() -> TestResult 
     );
     Ok(())
 }
+
+#[test]
+fn the_lists_of_buffs_and_curses_open_their_modifiers() -> TestResult {
+    let data = pob_fixtures::display(Game::Poe1)?;
+    let armour = BreakdownEntry {
+        mod_name: "Armour".to_owned(),
+        mod_type: ModType::Base,
+        value: 100.0,
+        source: "Skill:Determination".to_owned(),
+        primary: false,
+    };
+    let mut output = UnifiedCalcOutput::poe1_stats([]);
+    output.breakdowns.set_breakdown(
+        "SkillBuffs",
+        CalcBreakdown {
+            mods: vec![armour.clone()],
+            ..CalcBreakdown::default()
+        },
+    );
+    let sections = calc_sections(&output, false, HashMap::new());
+    let cell = sections
+        .cell_breakdown(&data, "SkillBuffs")
+        .ok_or("no breakdown")?;
+    // `CalcsTab.lua:141`: the row of the list shows `breakdown.SkillBuffs`.
+    assert_eq!(cell.label, "Aura and Buff Skills");
+    let mods = cell.parts[0].breakdown.as_ref().map(|b| b.mods.clone());
+    assert_eq!(mods, Some(vec![armour]));
+    let curses = sections.cell_breakdown(&data, "SkillDebuffs");
+    assert!(curses.is_some_and(|cell| cell.parts[0].breakdown.is_none()));
+    Ok(())
+}

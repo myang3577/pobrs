@@ -190,6 +190,7 @@ pub(in crate::calc) fn taken_hit(
             lines,
             tables: vec![table],
             radius: None,
+            mods: Vec::new(),
         },
     );
     for (index, (kind, hit)) in DAMAGE_TYPES.into_iter().zip(hits).enumerate() {
@@ -330,6 +331,7 @@ pub(in crate::calc) fn max_hit(
             lines,
             tables: vec![table],
             radius: None,
+            mods: Vec::new(),
         },
     );
 }

@@ -199,6 +199,7 @@ pub(in crate::calc) fn slots(
                 lines: Vec::new(),
                 tables: vec![table],
                 radius: None,
+                mods: Vec::new(),
             },
         );
     }

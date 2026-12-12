@@ -92,6 +92,7 @@ fn sim_data(b: &mut Breakdowns, sim: &Simulation, line: Option<String>) {
             lines: line.into_iter().collect(),
             tables: vec![table],
             radius: None,
+            mods: Vec::new(),
         },
     );
 }

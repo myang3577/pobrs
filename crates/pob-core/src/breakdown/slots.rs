@@ -149,6 +149,7 @@ mod tests {
             lines: Vec::new(),
             tables: vec![table],
             radius: None,
+            mods: Vec::new(),
         };
         // `CalcBreakdownControl.lua:244-257`: the rows with `row.item`, by base.
         let gear = gear_only(&breakdown);

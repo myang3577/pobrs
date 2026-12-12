@@ -70,6 +70,13 @@ pub struct TextSpan {
     pub color: Option<String>,
 }
 
+/// The lists of effects that have a breakdown: its name, which is also the id of the list, and
+/// the label of the list (`CalcsTab.lua:141-143`).
+const EFFECT_LISTS: [(&str, &str); 2] = [
+    ("SkillBuffs", "Aura and Buff Skills"),
+    ("SkillDebuffs", "Curses and Debuffs"),
+];
+
 /// A part of the breakdown of a cell.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct CellPart<'a> {
@@ -112,12 +119,23 @@ impl<'a> CalcSections<'a> {
         self.has_minion
     }
 
-    /// The breakdown of the cell with the id `id`.
+    /// The breakdown of the cell with the id `id`, or of the list of effects with the id `id`.
     pub(crate) fn cell_breakdown(
         &self,
         data: &'a DisplayData,
         id: &str,
     ) -> Option<CellBreakdown<'a>> {
+        if let Some(&(name, label)) = EFFECT_LISTS.iter().find(|(name, _)| *name == id) {
+            let part = CellPart {
+                label: None,
+                breakdown: self.actor.breakdown(name).map(Cow::Borrowed),
+                mods: None,
+            };
+            return Some(CellBreakdown {
+                label,
+                parts: vec![part],
+            });
+        }
         let path: Vec<usize> = id
             .split('.')
             .map(|part| part.parse().ok())

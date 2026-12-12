@@ -203,6 +203,7 @@ pub(in crate::calc) fn degen_tables(
         lines: Vec::new(),
         tables: vec![table],
         radius: None,
+        mods: Vec::new(),
     };
     b.set_breakdown(total, single(total_table));
     for (kind, table) in DAMAGE_TYPES.into_iter().zip(tables) {
@@ -283,6 +284,7 @@ pub(in crate::calc) fn net_regen(
                 lines,
                 tables: vec![table],
                 radius: None,
+                mods: Vec::new(),
             },
         );
     }

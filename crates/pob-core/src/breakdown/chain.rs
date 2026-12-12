@@ -177,6 +177,7 @@ pub fn area(
         lines: out,
         tables: Vec::new(),
         radius: Some(total),
+        mods: Vec::new(),
     }
 }
 

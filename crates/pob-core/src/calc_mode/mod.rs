@@ -1,9 +1,11 @@
 //! What a calculation includes, and what it gives besides the outputs.
 
+mod actor_effects;
 mod effects;
 mod warnings;
 
-pub use effects::{ConditionFlags, EffectNames, PlayerCombat, stack_total};
+pub use actor_effects::{ActorEffects, stack_total};
+pub use effects::{ConditionFlags, PlayerCombat};
 pub use warnings::{CalcWarnings, GemGroupCount, LineageLimit};
 
 use serde::{Deserialize, Serialize};

@@ -4,7 +4,7 @@ mod defence_breakdowns;
 mod offence_breakdowns;
 
 use pob_core::mod_db::{ModQuery, ModType};
-use pob_core::{CalcLists, CalcMode, CalcRequest};
+use pob_core::{CalcLists, CalcMode, CalcPurpose, CalcRequest};
 use serde_json::json;
 
 use crate::common::{calcs_output, calculate_request, fire_spell, gem_slot, global_mod_skill};
@@ -122,6 +122,28 @@ fn the_lists_name_the_buffs_combat_effects_and_curses() -> Result<(), String> {
         ]
     );
     assert_eq!(lists(false)?, [None, None, None]);
+    // `Calcs.lua:781-825`: the modifiers of each buff on the player and of each curse on the
+    // enemy, with their values.
+    let request = CalcRequest {
+        purpose: CalcPurpose::Calcs,
+        lists: CalcLists {
+            effects: true,
+            ..CalcLists::default()
+        },
+        ..CalcRequest::default()
+    };
+    let out = calculate_request(&data, &groups, &config, &request)?.output;
+    let mods = |name: &str| {
+        let breakdown = out.breakdowns.as_ref().and_then(|b| b.get(name));
+        breakdown.map_or_default(|b| {
+            let rows = b.mods.iter();
+            rows.map(|m| format!("{} {:?} {} {}", m.mod_name, m.mod_type, m.value, m.source))
+                .collect::<Vec<_>>()
+        })
+    };
+    assert_eq!(mods("SkillBuffs"), ["Life Inc 10 Skill:BuffA"]);
+    // The default enemy, a Pinnacle Boss, has 50% less curse effect (`ConfigOptions.lua:2021`).
+    assert_eq!(mods("SkillDebuffs"), ["DamageTaken Inc 5 Skill:HexA"]);
     Ok(())
 }
 

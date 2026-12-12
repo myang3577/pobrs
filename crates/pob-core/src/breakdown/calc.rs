@@ -4,6 +4,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use super::BreakdownEntry;
+
 /// The breakdown of one name, such as `Life` or `MainHand.Physical`.
 #[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq)]
 pub struct CalcBreakdown {
@@ -13,6 +15,8 @@ pub struct CalcBreakdown {
     pub tables: Vec<BreakdownTable>,
     /// Radius of an area, in tenths of a metre, for upstream's picture of the area.
     pub radius: Option<f64>,
+    /// Modifiers that the breakdown lists (`modList`).
+    pub mods: Vec<BreakdownEntry>,
 }
 
 /// A table of a breakdown.
@@ -44,7 +48,9 @@ impl CalcBreakdown {
     /// Whether it shows nothing.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.lines.is_empty() && self.tables.iter().all(|table| table.rows.is_empty())
+        self.lines.is_empty()
+            && self.tables.iter().all(|table| table.rows.is_empty())
+            && self.mods.is_empty()
     }
 }
 

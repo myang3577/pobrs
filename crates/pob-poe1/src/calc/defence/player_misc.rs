@@ -323,6 +323,7 @@ fn requirement_tables(
                 lines: Vec::new(),
                 tables: vec![table],
                 radius: None,
+                mods: Vec::new(),
             },
         );
     }

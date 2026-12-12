@@ -29,6 +29,7 @@ impl SlotTables {
                     lines: Vec::new(),
                     tables: vec![slot_table(rows)],
                     radius: None,
+                    mods: Vec::new(),
                 },
             );
         }

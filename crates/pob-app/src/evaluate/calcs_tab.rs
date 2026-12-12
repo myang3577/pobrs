@@ -116,10 +116,20 @@ fn cell_breakdown_view(breakdown: CellBreakdown<'_>) -> Option<CellBreakdownView
     let parts: Vec<_> = breakdown
         .parts
         .into_iter()
-        .map(|part| CellBreakdownPart {
-            label: part.label.map(str::to_owned),
-            breakdown: part.breakdown.as_deref().map(BreakdownView::from),
-            mods: part.mods.map_or_default(|mods| mods.entries.clone()),
+        .map(|part| {
+            let recorded = part.breakdown.as_deref();
+            let mods = match (part.mods, recorded) {
+                (Some(mods), _) => mods.entries.clone(),
+                (None, Some(breakdown)) => breakdown.mods.clone(),
+                (None, None) => Vec::new(),
+            };
+            let shown = recorded
+                .filter(|b| !b.lines.is_empty() || !b.tables.is_empty() || b.radius.is_some());
+            CellBreakdownPart {
+                label: part.label.map(str::to_owned),
+                breakdown: shown.map(BreakdownView::from),
+                mods,
+            }
         })
         .filter(|part| part.breakdown.is_some() || !part.mods.is_empty())
         .collect();

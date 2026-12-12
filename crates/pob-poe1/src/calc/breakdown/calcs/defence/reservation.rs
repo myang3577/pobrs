@@ -30,6 +30,7 @@ pub(in crate::calc) fn start(b: &mut Breakdowns) {
                 lines: Vec::new(),
                 tables: vec![BreakdownTable::reservations()],
                 radius: None,
+                mods: Vec::new(),
             },
         );
         b.set_breakdown(
@@ -43,6 +44,7 @@ pub(in crate::calc) fn start(b: &mut Breakdowns) {
                     "Efficiency",
                 ])],
                 radius: None,
+                mods: Vec::new(),
             },
         );
     }

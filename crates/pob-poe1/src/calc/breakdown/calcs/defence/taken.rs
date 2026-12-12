@@ -15,6 +15,7 @@ fn table(label: &str, columns: &[&str], rows: Vec<Vec<String>>) -> CalcBreakdown
         lines: Vec::new(),
         tables: vec![table],
         radius: None,
+        mods: Vec::new(),
     }
 }
 
