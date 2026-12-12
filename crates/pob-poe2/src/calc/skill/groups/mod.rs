@@ -16,7 +16,6 @@ use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, SkillWeaponSets};
 use pob_core::mod_db::{EvalConfig, ModStore};
 use pob_data_gen::game_data::{GameDataBundle, SkillOrigin};
 
-pub(in crate::calc) use self::build_groups::with_calculated_groups;
 pub use self::build_groups::with_granted_groups;
 use self::item_skills::{ItemSkill, SlotItems, source_key};
 use self::slot_supports::SlotSupports;
@@ -91,21 +90,6 @@ impl ItemGroups {
         self.original_indices.push(None);
         self.granted.push(false);
         self.groups().len() - 1
-    }
-
-    /// Replaces the group of the original build at `original_index` with a new group of `skill`
-    /// at the end. The old group is removed as a stale group.
-    fn replace(&mut self, original_index: usize, skill: &ItemSkill<'_>) {
-        let index = self
-            .original_indices
-            .iter()
-            .position(|original| *original == Some(original_index));
-        if let Some(index) = index {
-            self.granted[index] = false;
-        }
-        let index = self.push_group();
-        self.granted[index] = true;
-        skill.update(&mut self.groups_mut()[index]);
     }
 
     /// Index of the group that the build has for `skill`. An item can grant a skill twice.
@@ -307,7 +291,6 @@ pub(in crate::calc) fn with_item_groups(
     }
     let mut slot_supports = SlotSupports::of_groups(groups, data);
     let mut result = ItemGroups::new(doc, set_index);
-    let mut replaced = Vec::new();
     for skill in &skills {
         let index = result.grant(skill);
         if skill.is_default_attack() {
@@ -315,18 +298,13 @@ pub(in crate::calc) fn with_item_groups(
         }
         let original = result.original_indices[index];
         let group = &mut result.groups_mut()[index];
+        // Upstream also clears the slot of the group when its own supports were slot supports
+        // (`CalcSetup.lua:2019-2025`). The next calculation then replaces the group.
         if slot_supports.add_to(skill, group, original.map(|original| &groups[original])) {
-            replaced.extend(original.map(|original| (original, skill)));
+            group.slot = None;
         }
     }
     slot_supports.clear_slots(result.groups_mut());
-    result.remove_stale();
-    result.update_main_number();
-    // Upstream clears the slot of such a group (`CalcSetup.lua:2019-2025`). It calculates the
-    // build again before it shows the result, and then the group no longer matches the skill.
-    for (original, skill) in replaced {
-        result.replace(original, skill);
-    }
     result.remove_stale();
     result.update_main_number();
     (result.groups() != groups).then_some(result)

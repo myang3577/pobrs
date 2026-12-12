@@ -3,7 +3,6 @@ poe2/variations/skills/B-iYfZBN_50L/scep_slot
 poe2/variations/skills/CCl49X6lvvaY/ringhoi_slot2
 poe2/variations/skills/CCl49X6lvvaY/scep_slot
 poe2/variations/skills/RPEDNm2Cy5Vy/wand_stale_last
-poe2/variations/skills/S4dRTgQGATwB/wand_plain_slot
 poe2/variations/skills/b-PE53yEnGTe/base
 poe2/variations/skills/b-PE53yEnGTe/dory
 poe2/variations/skills/qc817HhnYp_D/dory
@@ -12,4 +11,3 @@ poe2/variations/skills/wS-S5R5EYZfC/mod121
 poe2/variations/skills/wS-S5R5EYZfC/wand_stale_last
 poe2/variations/skills/xaCkR1jc6SCN/base
 poe2/variations/skills/xaCkR1jc6SCN/dory
-poe2/variations/skills/xaCkR1jc6SCN/wand_stale_last

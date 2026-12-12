@@ -152,13 +152,16 @@ mod tests {
     /// The main group follows the merge, or keeps its number when its group goes.
     #[test]
     fn a_new_calculation_replaces_a_plain_group_in_the_slot() -> Result<(), String> {
-        // Upstream clears the slot of the sigil group (`CalcSetup.lua:2019-2025`) and calculates
-        // again before it shows the result. Then a new group with only the sigil replaces it.
+        // Upstream clears the slot of the sigil group (`CalcSetup.lua:2019-2025`). In the next
+        // calculation a new group with only the sigil replaces it.
         let (data, doc) = sigil_in_the_slot()?;
         for (main, kept) in [(1, 1), (3, 1)] {
             let mut doc = doc.clone();
             doc.meta.main_socket_group = main;
-            let granted = item_groups(&doc, &data).ok_or("no change")?;
+            let first = item_groups(&doc, &data).ok_or("no change")?.doc;
+            let adopted = &first.skill_sets[0].groups[0];
+            assert_eq!((adopted.slot.as_deref(), adopted.gems.len()), (None, 2));
+            let granted = item_groups(&first, &data).ok_or("no change")?;
             let groups = &granted.doc.skill_sets[0].groups;
             let ids: Vec<_> = groups
                 .iter()

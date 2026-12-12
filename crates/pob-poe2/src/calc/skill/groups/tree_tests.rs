@@ -5,7 +5,6 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use pob_data_gen::game_data::{GameDataBundle, SkillOrigin};
 use pob_data_gen::tree::PassiveTreeData;
 
-use crate::calc::skill::groups::with_calculated_groups;
 use crate::calc::tests::{constants, game_data, ranger_tree, test_env};
 use crate::calc::{Poe2GameData, buffs, calculate_build, with_changed_gems, with_granted_groups};
 
@@ -192,31 +191,5 @@ fn a_new_tree_group_comes_after_the_groups_of_the_build() -> Result<(), String> 
     assert_eq!(groups.len(), 2);
     assert_eq!(groups[1].source.as_deref(), Some("Tree:6"));
     assert_eq!(groups[1].gems[0].skill_id.as_deref(), Some("Barrier"));
-    Ok(())
-}
-
-#[test]
-fn the_calculation_keeps_the_number_of_a_removed_last_main_group() -> Result<(), String> {
-    let (tree, data, mut doc) = barrier_build(
-        r#"<Skill enabled="true" slot="Weapon 1" source="Item:9:Withered Wand">
-            <Gem nameSpec="Shot" skillId="Shot" level="1" enabled="true"/></Skill>"#,
-        "Attack",
-        "",
-    )?;
-    doc.specs[0].nodes.clear();
-    doc.meta.main_socket_group = 2;
-    let constants = constants()?;
-    let game = Poe2GameData {
-        tree: &tree,
-        data: &data,
-        constants: &constants,
-    };
-    // The stale item group goes and number 2 stays. Upstream limits it to the list after it adds
-    // the Thorns group (`CalcSetup.lua:2149`, `:2159`), so the build keeps number 1.
-    let calculated = with_calculated_groups(&doc, &game).ok_or("no group changes")?;
-    assert_eq!(calculated.skill_sets[0].groups.len(), 1);
-    assert_eq!(calculated.meta.main_socket_group, 2);
-    let kept = with_granted_groups(&doc, &game).ok_or("no group changes")?;
-    assert_eq!(kept.meta.main_socket_group, 1);
     Ok(())
 }

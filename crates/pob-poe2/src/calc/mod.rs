@@ -98,7 +98,7 @@ fn calculate_with(
 ) -> CalcResult {
     let known = skill::with_known_gems(doc, game.data);
     let doc = known.as_ref().unwrap_or(doc);
-    let granted = skill::with_calculated_groups(doc, &game);
+    let granted = with_granted_groups(doc, &game);
     let doc = granted.as_ref().unwrap_or(doc);
     let (resolved, env) = weapon_sets::resolve(doc, game, request.mode);
     let Performed {
