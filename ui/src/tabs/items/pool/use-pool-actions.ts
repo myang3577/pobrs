@@ -152,6 +152,8 @@ function usePoolView(
   readonly actions: PoolActions;
   /** IDs of all items of the build. */
   readonly allIds: readonly number[];
+  /** Whether a drag can change the list order: the default order of all loadouts, as upstream. */
+  readonly canReorder: boolean;
   readonly hoverDiffs: ReturnType<typeof useItemComparisons>;
   /** Slot that Ctrl+click equips an unequipped item into. */
   readonly quickEquipSlotOf: (item: BuildItemView) => string | undefined;
@@ -182,6 +184,7 @@ function usePoolView(
   return {
     actions,
     allIds: allItems.map((item) => item.id),
+    canReorder: list.sort === "default" && list.loadout === ANY_LOADOUT,
     hoverDiffs,
     quickEquipSlotOf: (item) => quickEquipSlot(item, slotContext),
     slots,

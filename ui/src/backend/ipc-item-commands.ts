@@ -37,6 +37,7 @@ type ItemCommands = Pick<
   | "itemAffixPreviews"
   | "itemCard"
   | "migratedItemText"
+  | "moveItem"
   | "previewEquipItem"
   | "previewUpdateItemText"
   | "setCharacterRune"
@@ -92,6 +93,8 @@ function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
       parseItemCard(await invoke("item_card", { rawText }), "item_card"),
     migratedItemText: async (rawText: string) =>
       parseMigratedItemText(await invoke("migrated_item_text", { rawText })),
+    moveItem: async (itemId: number, beforeId: number | null) =>
+      edit("move_item", { beforeId, itemId }),
     previewEquipItem: async (slot: string, rawText: string) =>
       parseItemDiffPreview(
         await invoke("preview_equip_item", { rawText, slot }),

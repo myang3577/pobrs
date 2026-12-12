@@ -53,6 +53,7 @@ function ItemsTab(props: ItemsTabProps): JSX.Element {
             useSecondWeaponSet={build?.use_second_weapon_set ?? false}
             onSelect={view.handleSelectSlot}
             onToggleFlask={edits.handleToggleFlask}
+            onDropItem={edits.handleEquipPoolItem}
             onUnequip={edits.handleUnequipSlot}
           />
           <SelectedSlot tab={props} view={view} />
@@ -80,6 +81,7 @@ function ItemsTab(props: ItemsTabProps): JSX.Element {
           onDeleteItems={edits.handleDeleteItems}
           onEquipPoolItem={edits.handleEquipPoolItem}
           onDuplicatePoolItem={edits.handleDuplicatePoolItem}
+          onMoveItem={edits.handleMoveItem}
           onShareItem={view.shared.handleShare}
         />
         {build !== undefined && (

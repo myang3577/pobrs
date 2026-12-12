@@ -62,6 +62,8 @@ interface ItemPoolProps extends Omit<
   readonly onDeleteItems: (itemIds: readonly number[]) => Promise<boolean>;
   readonly onEquipPoolItem?: ((itemId: number, slot: string) => Promise<boolean>) | undefined;
   readonly onDuplicatePoolItem?: ((itemId: number) => Promise<boolean>) | undefined;
+  /** Moves an item before another in the item list (`beforeId`), as a drag in the list does. */
+  readonly onMoveItem?: ((itemId: number, beforeId: number) => Promise<boolean>) | undefined;
   readonly onShareItem?: ((itemId: number) => void) | undefined;
 }
 
@@ -85,6 +87,18 @@ function wrapRowAction<Args extends readonly unknown[]>(
   return (...args) => {
     void runExclusive(async () => fn(...args));
   };
+}
+
+/** The move of a dropped item, while a drag can change the list order. */
+function movableOrder(
+  canReorder: boolean,
+  onMoveItem: ItemPoolProps["onMoveItem"],
+  runExclusive: (edit: () => Promise<boolean>) => Promise<boolean>,
+): ((itemId: number, beforeId: number) => void) | undefined {
+  if (!canReorder) {
+    return undefined;
+  }
+  return wrapRowAction(onMoveItem, runExclusive);
 }
 
 function renderFilterButtons(
@@ -174,6 +188,7 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
               onEdit={actions.handleEdit}
               onEquipToSlot={wrapRowAction(props.onEquipPoolItem, runExclusive)}
               onDuplicate={wrapRowAction(props.onDuplicatePoolItem, runExclusive)}
+              onMoveBefore={movableOrder(view.canReorder, props.onMoveItem, runExclusive)}
               onShare={props.onShareItem}
               onRequestDelete={actions.handleRequestDelete}
               onConfirmDelete={actions.handleConfirmDelete}

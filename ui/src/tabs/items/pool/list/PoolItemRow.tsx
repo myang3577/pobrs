@@ -5,7 +5,9 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { JSX, MouseEvent } from "react";
+import { allowItemDrop, endItemDrag, startItemDrag, takeDraggedItem } from "./item-drag";
 import type { BuildItemView } from "../../../../backend/types";
+import type { DraggedItem } from "./item-drag";
 import { PoolRowActions } from "./PoolRowActions";
 import type { PoolRowActionsProps } from "./PoolRowActions";
 import { PreviewButton } from "../../card/PreviewButton";
@@ -21,6 +23,8 @@ interface PoolItemRowProps extends PoolRowActionsProps {
   readonly quickEquipSlot?: string | undefined;
   readonly onHover?: ((item: BuildItemView) => void) | undefined;
   readonly onHoverEnd?: (() => void) | undefined;
+  /** Moves a dropped item before this one. `undefined` while the list order cannot change. */
+  readonly onMoveBefore?: ((itemId: number, beforeId: number) => void) | undefined;
 }
 
 function statusLabelOf({ item, sets, socketedIds }: PoolItemRowProps): string {
@@ -73,11 +77,33 @@ function quickEquipHint(slot: string | undefined): string | undefined {
 function PoolItemRow(props: PoolItemRowProps): JSX.Element {
   const { item, slots, canEdit, confirming, onHover, onHoverEnd } = props;
   const { onEdit, onEquipToSlot, onDuplicate, onRequestDelete, onShare } = props;
-  const { onConfirmDelete, onCancelDelete } = props;
+  const { onConfirmDelete, onCancelDelete, onMoveBefore } = props;
   const setsBadge = setsBadgeOf(props);
   const quickSlot = enabledQuickEquipSlot(props);
+  function acceptsMove(dropped: DraggedItem): boolean {
+    return onMoveBefore !== undefined && dropped.id !== item.id;
+  }
   return (
-    <li className="item-pool-row">
+    // A drag of the row moves or equips the item, as in upstream's list; its buttons stay
+    // Keyboard reachable.
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+    <li
+      className="item-pool-row"
+      draggable={canEdit}
+      onDragStart={(event) => {
+        startItemDrag(event, { id: item.id, slots: item.compatible_slots });
+      }}
+      onDragEnd={endItemDrag}
+      onDragOver={(event) => {
+        allowItemDrop(event, acceptsMove);
+      }}
+      onDrop={(event) => {
+        const dropped = takeDraggedItem(event, acceptsMove);
+        if (dropped !== undefined) {
+          onMoveBefore?.(dropped.id, item.id);
+        }
+      }}
+    >
       <div
         className="item-pool-info"
         title={quickEquipHint(quickSlot)}

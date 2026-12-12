@@ -22,6 +22,7 @@ function EquippedItemNavigator({
   useSecondWeaponSet,
   onSelect,
   onToggleFlask,
+  onDropItem,
   onUnequip,
 }: EquippedItemNavigatorProps): JSX.Element {
   return (
@@ -34,6 +35,7 @@ function EquippedItemNavigator({
         useSecondWeaponSet={useSecondWeaponSet}
         onSelect={onSelect}
         onToggleFlask={onToggleFlask}
+        onDropItem={onDropItem}
       />
       <CharacterRunes slots={characterRunes} onSetRune={onSetCharacterRune} />
       <ItemList

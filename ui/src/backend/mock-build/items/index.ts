@@ -19,6 +19,7 @@ import {
   equipPoolItem,
   isMockJewelText,
   itemTitleFromRaw,
+  moveItem,
   nextItemId,
   syncJewelItems,
   updateItemById,
@@ -378,6 +379,7 @@ type ItemMockCommands = ReturnType<typeof createItemControlMockCommands> &
     | "itemAffixPreviews"
     | "itemCard"
     | "migratedItemText"
+    | "moveItem"
     | "setCharacterRune"
     | "toggleFlask"
     | "toggleItemModLine"
@@ -455,6 +457,7 @@ function createItemMockCommands(
     },
     // The demo has no equipped item data to copy from.
     migratedItemText: async (rawText) => rawText,
+    moveItem: async (itemId, beforeId) => edit((build) => moveItem(build, itemId, beforeId)),
     setCharacterRune: async (slot, runeName) =>
       edit((build) => setCharacterRune(build, slot, runeName)),
     toggleFlask: async (slot) => edit((build) => toggleFlask(build, slot)),

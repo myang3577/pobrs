@@ -271,6 +271,7 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::items::affixes::craft_cluster_jewel,
         edit::items::equip_pool_item,
         edit::items::duplicate_pool_item,
+        edit::items::move_item,
         edit::add_skill_group,
         edit::remove_skill_group,
         edit::add_gem,

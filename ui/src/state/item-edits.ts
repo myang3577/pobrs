@@ -56,6 +56,8 @@ interface ItemEdits {
   readonly handleEquipPoolItem: (itemId: number, slot: string) => Promise<boolean>;
   /** Item text with what it takes from the equipped item of its slot. */
   readonly handleMigrateItemText: (rawText: string) => Promise<string>;
+  /** Moves an item before item `beforeId` in the item list. */
+  readonly handleMoveItem: (itemId: number, beforeId: number) => Promise<boolean>;
   readonly handlePreviewEquipItem: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
   readonly handlePreviewUpdateItemText: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
   readonly handleSetCharacterRune: (slot: string, runeName: string | null) => Promise<boolean>;
@@ -106,6 +108,7 @@ function createItemEdits(client: IpcClient, runners: ItemEditRunners): ItemEdits
     handleEquipPoolItem: async (itemId, slot) =>
       edit(async () => client.equipPoolItem(itemId, slot)),
     handleMigrateItemText: async (rawText) => client.migratedItemText(rawText),
+    handleMoveItem: async (itemId, beforeId) => edit(async () => client.moveItem(itemId, beforeId)),
     handlePreviewEquipItem: async (slot, rawText) => client.previewEquipItem(slot, rawText),
     handlePreviewUpdateItemText: async (slot, rawText) =>
       client.previewUpdateItemText(slot, rawText),

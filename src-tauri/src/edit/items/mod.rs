@@ -142,6 +142,14 @@ impl DesktopState {
     pub(crate) fn duplicate_pool_item(&self, item_id: u32) -> Result<BuildView, String> {
         self.edit(|state| state.duplicate_pool_item(item_id))
     }
+
+    pub(crate) fn move_item(
+        &self,
+        item_id: u32,
+        before_id: Option<u32>,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.move_item(item_id, before_id))
+    }
 }
 
 #[tauri::command]
@@ -329,6 +337,15 @@ pub(crate) async fn equip_pool_item(
         desktop.equip_pool_item(item_id, &slot)
     })
     .await
+}
+
+#[tauri::command]
+pub(crate) async fn move_item(
+    item_id: u32,
+    before_id: Option<u32>,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| desktop.move_item(item_id, before_id)).await
 }
 
 #[tauri::command]

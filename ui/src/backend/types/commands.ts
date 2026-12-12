@@ -18,6 +18,11 @@ interface CardLineRef {
   readonly occurrence: number;
 }
 
+interface ItemListCommands {
+  /** Moves an item before item `beforeId`, or to the end, in the item list that the file saves. */
+  moveItem: (itemId: number, beforeId: number | null) => Promise<BuildView>;
+}
+
 interface ItemLineCommands {
   /** Item text with the anoints, enchantments, implicits, and runes that it takes when pasted. */
   migratedItemText: (rawText: string) => Promise<string>;
@@ -29,6 +34,7 @@ type TopicCommands = AffixCommands &
   BuildFileCommands &
   CharacterCommands &
   ItemLineCommands &
+  ItemListCommands &
   SkillCommands &
   TimelessCommands &
   TreeChoiceCommands;
