@@ -11,7 +11,7 @@ use crate::{AffixQuery, AffixSource, AppError, AppState, ApplyAffixRequest};
 pub(super) fn base(name: &str, item_type: &str, sub_type: Option<&str>, tags: &[&str]) -> Value {
     json!({"name": name, "item_type": item_type, "sub_type": sub_type, "tags": tags,
         "implicit_mod_types": [], "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0,
-        "hidden": false})
+        "hidden": false, "granted_skills_have_no_reservation": false})
 }
 
 pub(super) fn affix(id: &str, source: &str, affix_type: &str, line: &str, fields: &Value) -> Value {

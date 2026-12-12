@@ -89,7 +89,7 @@ fn data() -> Result<GameDataBundle, String> {
         json!({
             "implicit_mod_types": [],
             "name": name, "item_type": kind, "tags": [], "req_level": 1, "req_str": 0,
-            "req_dex": 0, "req_int": 0, "hidden": false, key: stats
+            "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false, key: stats
         })
     };
     let punch = json!({

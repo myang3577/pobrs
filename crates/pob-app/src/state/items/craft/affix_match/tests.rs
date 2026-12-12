@@ -13,7 +13,7 @@ fn sacrificial_garb_bases() -> Value {
          "sub_type": "Armour/Evasion/Energy Shield", "socket_limit": 6,
          "tags": ["str_dex_int_armour", "str_int_armour", "body_armour", "armour", "default"],
          "implicit": "+1 to Level of all Vaal Skill Gems",
-         "req_level": 72, "req_str": 66, "req_dex": 66, "req_int": 66, "hidden": false,
+         "req_level": 72, "req_str": 66, "req_dex": 66, "req_int": 66, "hidden": false, "granted_skills_have_no_reservation": false,
          "weapon": null, "armour": null, "flask": null, "charm": null, "tincture": null}
     ])
 }
@@ -163,7 +163,7 @@ fn corrupted_rare_poe1_abyss_jewel_allows_three_prefixes_and_three_suffixes() ->
          "sub_type": "Abyss", "socket_limit": null,
          "tags": ["abyss_jewel", "abyss_jewel_ranged", "default"],
          "implicit": null, "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0,
-         "hidden": false, "weapon": null, "armour": null, "flask": null, "charm": null,
+         "hidden": false, "granted_skills_have_no_reservation": false, "weapon": null, "armour": null, "flask": null, "charm": null,
          "tincture": null}
     ]);
     let affixes = json!([

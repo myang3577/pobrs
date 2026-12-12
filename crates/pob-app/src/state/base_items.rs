@@ -317,7 +317,7 @@ mod tests {
         let hidden = name.starts_with("Hidden");
         json!({
             "implicit_mod_types": [],
-            "name": name, "item_type": item_type, "req_level": req_level, "hidden": hidden,
+            "name": name, "item_type": item_type, "req_level": req_level, "hidden": hidden, "granted_skills_have_no_reservation": false,
             "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0, "sub_type": "Test",
         })
     }

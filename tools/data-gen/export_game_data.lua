@@ -213,7 +213,7 @@ local function encode_base(key, base)
 		{ "req_int", num(req.int or 0) },
 		{ "hidden", base.hidden and "true" or "false" },
 		-- Only the bases that have it write it.
-		{ "granted_skills_have_no_reservation", base.grantedSkillsHaveNoReservation and "true" or nil },
+		{ "granted_skills_have_no_reservation", base.grantedSkillsHaveNoReservation and "true" or "false" },
 		{ "weapon", opt(base.weapon, encode_weapon) },
 		{ "armour", opt(base.armour, encode_armour) },
 		{ "flask", opt(base.flask, encode_flask) },
