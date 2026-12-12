@@ -512,11 +512,9 @@ pub(super) fn build_skill(
         (0.0, 0)
     } else {
         let first = granted_effects::first_granted_effect(data, gem, skill);
-        let mut types = first.skill_types.iter().cloned().collect();
-        let first_linked =
-            (first.id != skill.id).then(|| link_supports(group_gems, data, first, &mut types));
+        let gem_linked = gem.map(|gem| granted_effects::gem_supports(data, gem, group_gems));
         support_gem_bonuses(
-            first_linked.as_ref().unwrap_or(&linked),
+            gem_linked.as_deref().unwrap_or(&linked),
             first,
             gem,
             (data, options.level_db),

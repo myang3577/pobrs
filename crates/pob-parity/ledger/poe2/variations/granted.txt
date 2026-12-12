@@ -2,7 +2,3 @@ poe2/variations/granted/RPEDNm2Cy5Vy/On Kill Monster Explosion
 poe2/variations/granted/bases/Crumbling Maul/On Kill Monster Explosion
 poe2/variations/granted/bases/Legacy of Deidbell in helmet/On Kill Monster Explosion
 poe2/variations/granted/tree/ascendancy/Warbringer/Warcaller's Bellow/On Kill Monster Explosion
-poe2/variations/granted/xaCkR1jc6SCN/Apocalypse
-poe2/variations/granted/xaCkR1jc6SCN/Crash Lightning
-poe2/variations/granted/xaCkR1jc6SCN/Hailstorm
-poe2/variations/granted/xaCkR1jc6SCN/Meteor
