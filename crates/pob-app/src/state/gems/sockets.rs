@@ -157,7 +157,7 @@ mod tests {
         let helmet = json!({"implicit_mod_types": [], "name": "Iron Hat", "base_id": null,
             "item_type": "Helmet", "sub_type": null, "socket_limit": 4, "tags": ["helmet"],
             "influence_tags": {}, "implicit": null, "req_level": 1, "req_str": 0, "req_dex": 0,
-            "req_int": 0, "hidden": false, "weapon": null, "armour": null, "flask": null,
+            "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false, "weapon": null, "armour": null, "flask": null,
             "charm": null, "tincture": null});
         let mut game_bundle = bundle(Game::Poe1)?;
         game_bundle.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
