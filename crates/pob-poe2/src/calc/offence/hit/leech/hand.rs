@@ -5,6 +5,7 @@ use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 use super::super::super::HandResult;
 use super::super::stats::HitStatsInput;
 use super::{ENERGY_SHIELD, LIFE, MANA, RESOURCES, modifier};
+use crate::calc::breakdown::calcs::offence::leech::LeechTypeRow;
 use crate::calc::damage::{TYPES, is_elemental};
 
 /// Lowest leech speed multiplier. It keeps the duration finite.
@@ -31,6 +32,8 @@ pub(super) struct HandLeech {
     pub duration: f64,
     pub instances: f64,
     pub active: ActiveLeech,
+    /// Hits per second of the pass.
+    pub hit_rate: f64,
 }
 
 /// Expected strongest leech instance of a hand. Only one instance per resource recovers at a time.
@@ -39,6 +42,12 @@ pub(super) struct ActiveLeech {
     pub amount: f64,
     pub instances: f64,
     pub crit_chance: f64,
+    /// Instances of critical hits.
+    pub crit_instances: f64,
+    /// Expected roll amount of critical hits and of hits.
+    pub amounts: (f64, f64),
+    /// Expected roll of critical hits and of hits, between 0 and 1.
+    pub factors: (f64, f64),
 }
 
 /// Expected highest of `instances` uniform rolls between `min` and `max` (`getEffectiveRoll`).
@@ -49,6 +58,17 @@ fn highest_roll(min: f64, max: f64, instances: f64) -> f64 {
         f64::midpoint(min, max)
     } else {
         min + instances / (instances + 1.0) * (max - min)
+    }
+}
+
+/// Expected roll between 0 and 1 of the highest of `instances` rolls (`getEffectiveRoll`).
+fn roll_factor(max: f64, instances: f64) -> f64 {
+    if max <= 0.0 || instances <= 0.0 {
+        0.0
+    } else if instances <= 1.0 {
+        0.5
+    } else {
+        instances / (instances + 1.0)
     }
 }
 
@@ -83,6 +103,9 @@ pub(super) fn active_leech(
         amount: crit_active * crit_amount + (1.0 - crit_active) * hit_amount,
         instances: total,
         crit_chance: crit_active,
+        crit_instances: crits,
+        amounts: (crit_amount, hit_amount),
+        factors: (roll_factor(crit.max, crits), roll_factor(hit.max, total)),
     }
 }
 
@@ -171,6 +194,61 @@ fn type_percents(inp: &HitStatsInput<'_>, hand: &HandResult, cfg: &EvalConfig) -
     percents
 }
 
+/// Damage of a type that leeches under the damage cap, and the share of the type in the hit, when
+/// the type deals `value` and the other types deal their average (`total - average`).
+fn leechable(total: f64, average: f64, value: f64, cap: f64) -> (f64, f64) {
+    let all = total - average + value;
+    if all > 0.0 {
+        (all.min(cap) * value / all, value / all)
+    } else {
+        (0.0, 0.0)
+    }
+}
+
+/// The leech of each damage type of a hit of a pass, for the breakdowns.
+pub(super) fn type_rows(
+    inp: &HitStatsInput<'_>,
+    hand: &HandResult,
+    crit: bool,
+    slot: usize,
+) -> [Option<LeechTypeRow>; 5] {
+    let mut cfg = hand.cfg.clone();
+    cfg.conditions.insert("CriticalStrike".to_owned(), crit);
+    let percents = type_percents(inp, hand, &cfg);
+    let hits = &hand.hits;
+    let cap = inp.env.misc.leech_dmg_cap;
+    let total = if crit {
+        hits.crit_mitigated
+    } else {
+        hits.normal_mitigated
+    };
+    std::array::from_fn(|index| {
+        let damage = if crit {
+            hits.mitigated_crit(index)
+        } else {
+            hits.mitigated_hit(index)
+        };
+        let leeches = cfg.flags.contains(ModFlags::HIT) && hits.can_deal[index];
+        (damage.max > 0.0).then(|| {
+            let row = LeechTypeRow {
+                damage: (damage.min, damage.max),
+                ..LeechTypeRow::default()
+            };
+            if !leeches {
+                return row;
+            }
+            let (min, share_min) = leechable(total, damage.average, damage.min, cap);
+            let (max, share_max) = leechable(total, damage.average, damage.max, cap);
+            LeechTypeRow {
+                share: (share_min, share_max),
+                leechable: (min, max),
+                percent: percents[slot][index],
+                ..row
+            }
+        })
+    })
+}
+
 /// Leech amounts of one hit. The damage cap reduces all the damage types of the hit in
 /// proportion. Upstream assumes that the other types roll their average.
 fn pass_amounts(
@@ -196,14 +274,7 @@ fn pass_amounts(
         if damage.max <= 0.0 {
             continue;
         }
-        let leechable = |value: f64| {
-            let all = total - damage.average + value;
-            if all > 0.0 {
-                all.min(cap) * value / all
-            } else {
-                0.0
-            }
-        };
+        let leechable = |value: f64| leechable(total, damage.average, value, cap).0;
         for (amount, percents) in amounts.iter_mut().zip(percents) {
             let share = percents[index].max(0.0) / 100.0;
             amount.min += leechable(damage.min) * share;
@@ -262,6 +333,7 @@ pub(super) fn hand_leech(
         leech.crit = crit[slot];
         leech.average = crit_chance * crit[slot].average + (1.0 - crit_chance) * hit[slot].average;
         leech.instant_proportion = proportions[slot];
+        leech.hit_rate = hit_rate;
         if leech.instant_proportion < 1.0 {
             let rate = modifier(inp, &format!("{resource}LeechRate"), &cfg).max(MIN_RATE_MOD);
             leech.duration = inp.env.misc.leech_base_duration / rate;

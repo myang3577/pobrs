@@ -3,7 +3,10 @@
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType};
 
 use super::ExtraOffenceInput;
+use crate::calc::breakdown::calcs;
+use crate::calc::breakdown::calcs::offence::stun::StunDuration;
 use crate::calc::damage::TYPES;
+use crate::calc::defence::action_speed_mod;
 use crate::calc::offence::HandResult;
 use crate::calc::offence::ailments::threshold::{
     IGNITE_THRESHOLD, SHOCK_THRESHOLD, threshold_ailment_chances,
@@ -100,8 +103,11 @@ fn record_knockback(inp: &ExtraOffenceInput<'_>, pass: &HandResult, out: &mut Ca
     out.set("KnockbackChanceOnCrit", kb);
     out.set("KnockbackChance", kb_chance);
     if kb_chance > 0.0 {
-        let distance = 4.0 * mod_mult(inp.db, &pass.cfg, &["EnemyKnockbackDistance"]);
-        out.set("KnockbackDistance", distance.round());
+        let distance = (4.0 * mod_mult(inp.db, &pass.cfg, &["EnemyKnockbackDistance"])).round();
+        out.set("KnockbackDistance", distance);
+        if let Some(b) = out.breakdown() {
+            calcs::offence::stun::knockback_distance(b, "KnockbackDistance", distance);
+        }
     }
 }
 
@@ -158,6 +164,8 @@ fn record_chill(
 pub(in crate::calc::offence) struct EnemyStun {
     pub threshold_mod: f64,
     pub duration: f64,
+    /// The parts of the duration, for the breakdowns.
+    pub parts: StunDuration,
 }
 
 /// The stun of the enemy for the hits of `pass` (`CalcOffence.lua`, in the loop of the passes).
@@ -190,16 +198,45 @@ pub(in crate::calc::offence) fn enemy_stun(
     } else {
         0.0
     };
-    if inc_dur_crit != 0.0 && pass.crit_chance != 0.0 {
-        stun_dur *= 1.0 + (inc_dur + inc_dur_crit * pass.crit_chance / 100.0) / 100.0;
+    let (mut min, mut max) = (stun_dur, stun_dur);
+    let crit = pass.crit_chance;
+    if inc_dur_crit != 0.0 && crit != 0.0 {
+        stun_dur *= 1.0 + (inc_dur + inc_dur_crit * crit / 100.0) / 100.0;
+        let min_inc = if crit >= 100.0 {
+            inc_dur + inc_dur_crit
+        } else {
+            inc_dur
+        };
+        min *= 1.0 + min_inc / 100.0;
+        max *= 1.0 + (inc_dur + inc_dur_crit) / 100.0;
     } else {
         stun_dur *= 1.0 + inc_dur / 100.0;
+        min *= 1.0 + inc_dur / 100.0;
+        max = min;
     }
     if double_chance != 0.0 {
         stun_dur *= 1.0 + double_chance / 100.0;
+        if double_chance >= 100.0 {
+            min *= 2.0;
+        }
+        max *= 2.0;
     }
     EnemyStun {
         threshold_mod: stun_thresh_mod,
         duration: stun_dur,
+        parts: StunDuration {
+            base: base_stun,
+            inc: (inc_dur, inc_dur_crit),
+            more: more_dur,
+            double_chance,
+            recovery: inc_recov,
+            crit_chance: crit,
+            duration: stun_dur,
+            range: (min, max),
+            enemy_action_speed: action_speed_mod(
+                &env.enemy_db,
+                env.misc.temporal_chains_effect_cap,
+            ),
+        },
     }
 }

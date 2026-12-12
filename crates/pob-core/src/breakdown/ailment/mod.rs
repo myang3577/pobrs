@@ -1,6 +1,12 @@
 //! Ailment breakdowns that upstream writes the same way for both games (`calcAilmentDamage` and
 //! the non-damaging ailments of `CalcOffence.lua`).
 
+mod enemy;
+#[cfg(test)]
+mod tests;
+
+pub use enemy::{DotMitigation, dot_eff_mult, duration_lines};
+
 use super::calc::{BreakdownTable, Breakdowns, CalcBreakdown};
 use super::lua_format::{d, f, ne, num};
 
@@ -52,6 +58,13 @@ impl Application {
         let (hit, crit) = self.chance_from();
         let total = hit + crit;
         (self.damage.0 * hit / total, self.damage.1 * crit / total)
+    }
+
+    /// Chance that a hit applies the ailment.
+    #[must_use]
+    pub fn chance(&self) -> f64 {
+        let (hit, crit) = self.chance_from();
+        hit + crit
     }
 
     /// The base damage (`baseVal`).

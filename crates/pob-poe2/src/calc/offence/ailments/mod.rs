@@ -1,6 +1,7 @@
 //! `PoE` 2 damaging and non-damaging ailments (`CalcOffence.lua` upstream).
 
-pub(super) mod non_damaging;
+pub(in crate::calc) mod non_damaging;
+pub(super) mod record;
 pub(super) mod threshold;
 
 use std::collections::BTreeMap;
@@ -71,6 +72,29 @@ pub(in crate::calc) struct DamagingAilmentOut {
     pub rate_mod: f64,
     pub applied_stacks: f64,
     pub dot_cfg: EvalConfig,
+    /// The values that the breakdowns show.
+    pub parts: AilmentParts,
+}
+
+/// The values of a damaging ailment that its breakdowns show.
+#[derive(Debug, Clone, Copy, Default)]
+pub(in crate::calc) struct AilmentParts {
+    /// Minimum and maximum source damage of a hit, then of a critical hit.
+    pub source: (f64, f64, f64, f64),
+    /// Average number of ailments on the enemy.
+    pub stacks: f64,
+    /// Chance that a critical hit made one of the ailments on the enemy.
+    pub ailment_crit: f64,
+    /// More multiplier of `<Ailment>AsThoughDealing`.
+    pub source_mult: f64,
+    /// Base duration and duration modifier.
+    pub duration: (f64, f64),
+    /// Index of the damage type of the resistance that mitigates the ailment.
+    pub damage_type: usize,
+    /// Share of the damage per second.
+    pub percent: f64,
+    /// Share in percent of the damage per second that the ground of the ailment deals.
+    pub ground_mult: f64,
 }
 
 #[derive(Clone, Copy)]
@@ -253,6 +277,17 @@ pub(super) fn enemy_dot_eff_mult(enemy: &Enemy<'_>, cfg: &EvalConfig, dmg_idx: u
     if !enemy.mitigates {
         return 1.0;
     }
+    let (resist, inc, more) = enemy_dot_parts(enemy, cfg, dmg_idx);
+    (1.0 - resist / 100.0) * ((1.0 + inc / 100.0) * more).max(0.0)
+}
+
+/// Resistance, increased damage taken, and more damage taken of the enemy from damage over time
+/// of a type.
+pub(in crate::calc) fn enemy_dot_parts(
+    enemy: &Enemy<'_>,
+    cfg: &EvalConfig,
+    dmg_idx: usize,
+) -> (f64, f64, f64) {
     let kind = TYPES[dmg_idx];
     let resist = if dmg_idx == 0 {
         enemy
@@ -272,18 +307,21 @@ pub(super) fn enemy_dot_eff_mult(enemy: &Enemy<'_>, cfg: &EvalConfig, dmg_idx: u
         names.push("ElementalDamageTaken".to_owned());
     }
     let strs: Vec<&str> = names.iter().map(String::as_str).collect();
-    let inc = enemy.db.sum(ModType::Inc, &strs, cfg);
-    let more = enemy.db.more(&strs, cfg);
-    (1.0 - resist / 100.0) * ((1.0 + inc / 100.0) * more).max(0.0)
+    (
+        resist,
+        enemy.db.sum(ModType::Inc, &strs, cfg),
+        enemy.db.more(&strs, cfg),
+    )
 }
 
+/// Rate modifier, duration, base duration, and duration modifier of an ailment.
 fn ailment_rate_and_duration(
     ctx: &AilmentEnv<'_>,
     cfg: &EvalConfig,
     dot_cfg: &EvalConfig,
     spec: &AilmentSpec,
     dmg_idx: usize,
-) -> (f64, f64) {
+) -> (f64, f64, (f64, f64)) {
     let ailment = spec.name;
     let type_mod = if dmg_idx == 0 || dmg_idx == 4 {
         TYPES[dmg_idx]
@@ -324,7 +362,7 @@ fn ailment_rate_and_duration(
         * mod_mult(&ctx.env.enemy_db, cfg, &e_dur_strs))
     .max(0.0);
     let duration = dur_base * dur_mod / rate_mod.max(1e-6) * ctx.debuff_dur_mult;
-    (rate_mod, duration)
+    (rate_mod, duration, (dur_base, dur_mod))
 }
 
 fn ailment_max_stacks(db: &dyn ModStore, cfg: &EvalConfig, ailment: &str) -> (bool, f64) {
@@ -340,28 +378,17 @@ fn ailment_max_stacks(db: &dyn ModStore, cfg: &EvalConfig, ailment: &str) -> (bo
     (can_stack, max_stacks)
 }
 
-fn ailment_ground_dps(
-    ctx: &AilmentEnv<'_>,
-    cfg: &EvalConfig,
-    ailment: &str,
-    unit_dps: f64,
-    dot_cap: f64,
-) -> f64 {
+/// Share in percent of the damage per second of an ailment that its ground deals.
+fn ailment_ground_mult(ctx: &AilmentEnv<'_>, cfg: &EvalConfig, ailment: &str) -> f64 {
     let key = match ailment {
         "Ignite" => "IgniteDpsAsBurningGround",
         "Poison" => "PoisonDpsAsCausticGround",
         _ => return 0.0,
     };
-    let mult = ctx
-        .db
+    ctx.db
         .max_val(&[key], cfg)
         .unwrap_or(0.0)
-        .max(ctx.env.enemy_db.max_val(&[key], cfg).unwrap_or(0.0));
-    if mult > 0.0 {
-        (unit_dps * mult / 100.0).min(dot_cap)
-    } else {
-        0.0
-    }
+        .max(ctx.env.enemy_db.max_val(&[key], cfg).unwrap_or(0.0))
 }
 
 /// Number of active stacks of an ailment. The configured number of stacks replaces it.
@@ -428,7 +455,8 @@ pub(super) fn calc_damaging_ailment(
     let dot_cfg = dot_cfg_for(cfg, spec.name, dmg_idx);
     let ailment = spec.name;
     let (can_stack, max_stacks) = ailment_max_stacks(ctx.db, cfg, ailment);
-    let (rate_mod, duration) = ailment_rate_and_duration(ctx, cfg, &dot_cfg, spec, dmg_idx);
+    let (rate_mod, duration, duration_parts) =
+        ailment_rate_and_duration(ctx, cfg, &dot_cfg, spec, dmg_idx);
 
     let crit_frac = pass.crit_chance / 100.0;
     let chance_per_hit = on_hit * (1.0 - crit_frac) + chance_on_crit * crit_frac;
@@ -469,7 +497,8 @@ pub(super) fn calc_damaging_ailment(
     let unit_dps = base_val * effect_mod * rate_mod * eff_mult;
     let applied_stacks = stacks.min(max_stacks);
     let dps = (unit_dps * applied_stacks).min(dot_cap);
-    let ground_dps = ailment_ground_dps(ctx, cfg, ailment, unit_dps, dot_cap);
+    let ground_mult = ailment_ground_mult(ctx, cfg, ailment);
+    let ground_dps = (unit_dps * ground_mult / 100.0).min(dot_cap);
 
     Some(DamagingAilmentOut {
         chance: denom,
@@ -497,6 +526,16 @@ pub(super) fn calc_damaging_ailment(
         rate_mod,
         applied_stacks,
         dot_cfg,
+        parts: AilmentParts {
+            source,
+            stacks,
+            ailment_crit,
+            source_mult,
+            duration: duration_parts,
+            damage_type: eff_dmg_idx,
+            percent: (spec.percent)(&ctx.env.misc),
+            ground_mult,
+        },
     })
 }
 

@@ -12,6 +12,7 @@ use super::super::setup::Env;
 use super::super::skill::{SkillSetup, totems};
 use super::HandResult;
 use super::ailments::non_damaging::{NonDamagingAilments, eval_shock_and_chill};
+use super::ailments::record::AilmentBreakdowns;
 use super::ailments::threshold::{IGNITE_THRESHOLD, threshold_ailment_chances};
 use super::ailments::{
     AilmentEnv, BLEED_SPEC, DamagingAilmentOut, IGNITE_SPEC, POISON_SPEC, calc_damaging_ailment,
@@ -204,22 +205,16 @@ fn record_ailment_result(
     keep_stronger(best_slot, res);
 }
 
-fn collect_pass_ailments(
+/// The damaging ailments that one pass inflicts.
+fn pass_ailments(
     ctx: &AilmentEnv<'_>,
     pass: &HandResult,
-    pass_count: usize,
-    combines_hits: bool,
-    acc: &mut CollectedAilments,
-) {
+) -> Vec<(&'static str, DamagingAilmentOut)> {
     let pcfg = &pass.cfg;
     let (b_hit, b_crit) = flat_ailment_chances(ctx.env, ctx.db, pcfg, "Bleed", ctx.is_hit);
     let (p_hit, p_crit) = flat_ailment_chances(ctx.env, ctx.db, pcfg, "Poison", ctx.is_hit);
     let (ignite_hit, ignite_crit) = threshold_ailment_chances(ctx, pass, &IGNITE_THRESHOLD);
-    let pass_div = if combines_hits || pass_count <= 1 {
-        1.0
-    } else {
-        f64::from(u8::try_from(pass_count).unwrap_or(2))
-    };
+    let mut ailments = Vec::new();
     for (spec, oh, oc) in [
         (&BLEED_SPEC, b_hit, b_crit),
         (&POISON_SPEC, p_hit, p_crit),
@@ -229,9 +224,10 @@ fn collect_pass_ailments(
             continue;
         };
         if let Some(res) = calc_damaging_ailment(ctx, pass, spec, dmg_idx, oh, oc) {
-            record_ailment_result(acc, spec.name, res, pass_div);
+            ailments.push((spec.name, res));
         }
     }
+    ailments
 }
 
 /// Values of the combined DPS outputs.
@@ -442,19 +438,33 @@ pub(super) fn calculate_ailments_and_dots(
     };
     let mut acc = CollectedAilments::default();
     let mut non_dmg = NonDamagingAilments::default();
-    for pass in inputs.passes {
+    let pass_count = inputs.passes.len();
+    let pass_div = if inputs.combines_hits || pass_count <= 1 {
+        1.0
+    } else {
+        f64::from(u8::try_from(pass_count).unwrap_or(2))
+    };
+    let is_attack = is_weapon_attack(inputs.cfg);
+    let shield_attack = inputs.setup.skill_flags.contains("shieldAttack");
+    let mut breakdowns = out
+        .as_deref_mut()
+        .and_then(|o| AilmentBreakdowns::new(&ailment_env, o, (is_attack, shield_attack)));
+    for (index, pass) in inputs.passes.iter().enumerate() {
         let pass_and = eval_shock_and_chill(&ailment_env, inputs.setup, pass);
+        let ailments = pass_ailments(&ailment_env, pass);
+        if let Some(b) = breakdowns.as_mut() {
+            b.pass(index, pass, &ailments, &pass_and);
+        }
         non_dmg.add(&pass_and);
-        collect_pass_ailments(
-            &ailment_env,
-            pass,
-            inputs.passes.len(),
-            inputs.combines_hits,
-            &mut acc,
-        );
+        for (name, res) in ailments {
+            record_ailment_result(&mut acc, name, res, pass_div);
+        }
     }
     if let Some(o) = out.as_deref_mut() {
-        non_dmg.emit(o, inputs.passes.len());
+        if let Some(b) = breakdowns {
+            b.finish(o);
+        }
+        non_dmg.emit(o, pass_count);
     }
     record_combined_outputs(inputs, &acc, &total_dot, out, breakdown)
 }
