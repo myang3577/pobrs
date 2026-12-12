@@ -2,7 +2,7 @@
 
 use pob_core::Game;
 use pob_core::build_xml::TreeSpec;
-use pob_core::tree_url::{DecodedTreeUrl, TREE_URL_PREFIX, decode_tree_url};
+use pob_core::tree_url::{DecodedTreeUrl, TREE_URL_PREFIX, decode_poeplanner_url, decode_tree_url};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
 use super::class_switch::{spec_class, start_nodes};
@@ -100,6 +100,48 @@ fn url_version(url: &str) -> Option<String> {
     Some(format!("{major}_{minor}"))
 }
 
+/// `url` without the version query of upstream `gsub("/%?v=.+#", "/")`: the link
+/// `https://poeskilltree.com/?v=3.6.0#AAAA` becomes `https://poeskilltree.com/AAAA`.
+fn without_version_query(url: &str) -> String {
+    match (url.find("/?v="), url.rfind('#')) {
+        (Some(start), Some(hash)) if hash > start => {
+            format!("{}/{}", &url[..start], &url[hash + 1..])
+        }
+        _ => url.to_owned(),
+    }
+}
+
+/// The tree version of a poeskilltree.com link, such as `3_6` for `?v=3.6.0#`, with the tree type
+/// of `?v=3.25.0-ruthless#` as upstream reads it.
+fn poeskilltree_version(url: &str) -> Option<String> {
+    let (_, query) = url.split_once("/?v=")?;
+    let (version, _) = query.split_once('#')?;
+    let (number, kind) = version.split_once('-').unwrap_or((version, ""));
+    let mut parts = number.split('.');
+    let major: u32 = parts.next()?.parse().ok()?;
+    let minor: u32 = parts.next()?.parse().ok()?;
+    let suffix = if kind.is_empty() {
+        String::new()
+    } else {
+        format!("_{}", kind.replace('-', "_"))
+    };
+    Some(format!("{major}_{minor}{suffix}"))
+}
+
+/// Decodes a tree link of a site of upstream `TreeTab:OpenImportPopup`, and returns its tree
+/// version when the link has one.
+fn decode_tree_link(game: Game, url: &str) -> Result<(DecodedTreeUrl, Option<String>), AppError> {
+    if url.contains("poeplanner.com/") {
+        let tree = decode_poeplanner_url(game, &without_version_query(url))?;
+        return Ok((tree.decoded, Some(tree.tree_version)));
+    }
+    if url.contains("poeskilltree.com/") {
+        let decoded = decode_tree_url(game, &without_version_query(url))?;
+        return Ok((decoded, poeskilltree_version(url)));
+    }
+    Ok((decode_tree_url(game, url)?, url_version(url)))
+}
+
 /// `url` with the tree version, such as `.../passive-skill-tree/3.30.0/...` for `3_30`.
 fn url_with_version(url: &str, version: &str) -> String {
     let prefix = format!("{TREE_URL_PREFIX}{}.0/", version.replace('_', "."));
@@ -147,8 +189,8 @@ impl AppState {
         self.recorded(|state| {
             let bundle = state.active_bundle()?;
             let title = require_title(title)?;
-            let decoded = decode_tree_url(bundle.game, url)?;
-            let version = url_version(url).or_else(|| {
+            let (decoded, link_version) = decode_tree_link(bundle.game, url)?;
+            let version = link_version.or_else(|| {
                 let spec = active_spec(state.active_build()?)?;
                 spec.tree_version.clone()
             });

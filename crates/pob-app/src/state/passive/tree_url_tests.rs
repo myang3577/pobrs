@@ -98,8 +98,8 @@ fn tree_url_import_drops_cluster_nodes_because_the_new_spec_has_no_jewels() -> T
     Ok(())
 }
 
-#[test]
-fn tree_url_import_adds_a_spec_of_the_tree_version_in_the_url() -> TestResult {
+/// A Marauder build with the trees `test` and `3_28`.
+fn state_with_old_tree() -> Result<AppState, Box<dyn std::error::Error>> {
     let mut state = AppState::new();
     let mut bundle = migration_bundle()?;
     let mut old_tree = bundle.tree.clone();
@@ -107,12 +107,23 @@ fn tree_url_import_adds_a_spec_of_the_tree_version_in_the_url() -> TestResult {
     bundle.trees.insert("3_28".to_owned(), old_tree);
     state.load_bundle(bundle);
     state.import_build(MARAUDER_JUGG_XML)?;
-    let before = state.active_build().cloned().ok_or("missing build")?;
-    let witch = encode_tree_url(&TreeSpec {
+    Ok(state)
+}
+
+/// A tree URL of a Witch (class 3) with node 21.
+fn witch_url() -> Result<String, TreeUrlError> {
+    encode_tree_url(&TreeSpec {
         class_id: Some(3),
         nodes: vec![21],
         ..TreeSpec::default()
-    })?;
+    })
+}
+
+#[test]
+fn tree_url_import_adds_a_spec_of_the_tree_version_in_the_url() -> TestResult {
+    let mut state = state_with_old_tree()?;
+    let before = state.active_build().cloned().ok_or("missing build")?;
+    let witch = witch_url()?;
 
     state.import_tree_url(&witch, " Plan ".to_owned())?;
     let doc = state.active_build().ok_or("missing build")?;
@@ -136,6 +147,41 @@ fn tree_url_import_adds_a_spec_of_the_tree_version_in_the_url() -> TestResult {
     state.undo()?;
     state.undo()?;
     assert_eq!(state.active_build(), Some(&before));
+    Ok(())
+}
+
+/// The poeskilltree.com and poeplanner.com links of upstream `TreeTab:OpenImportPopup`.
+#[test]
+fn tree_links_of_poeskilltree_and_poeplanner_import_as_upstream() -> TestResult {
+    let mut state = state_with_old_tree()?;
+    let witch = witch_url()?;
+    let payload = witch.rsplit('/').next().ok_or("payload")?;
+    let imported = |state: &AppState| -> Result<TreeSpec, Box<dyn std::error::Error>> {
+        Ok(active_spec(state.active_build().ok_or("missing build")?)
+            .ok_or("spec")?
+            .clone())
+    };
+
+    state.import_tree_url(
+        &format!("https://poeskilltree.com/?v=3.28.0#{payload}"),
+        title(),
+    )?;
+    let spec = imported(&state)?;
+    assert_eq!(spec.tree_version.as_deref(), Some("3_28"));
+    assert!(spec.nodes.contains(&21));
+    let ruthless = format!("https://poeskilltree.com/?v=3.28.0-ruthless#{payload}");
+    assert!(matches!(
+        state.import_tree_url(&ruthless, title()),
+        Err(AppError::UnknownTreeVersion { .. })
+    ));
+
+    // Poeplanner tree ID 47 is 3_28. The Witch (class 3) has node 21.
+    let planner = "https://poeplanner.com/AAAAAAAALwADAAABABUAAAAAAAAA";
+    state.import_tree_url(planner, title())?;
+    let spec = imported(&state)?;
+    assert_eq!(spec.tree_version.as_deref(), Some("3_28"));
+    assert_eq!(spec.class_id, Some(3));
+    assert!(spec.nodes.contains(&21));
     Ok(())
 }
 
