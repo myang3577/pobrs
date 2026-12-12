@@ -136,6 +136,7 @@ pub(super) fn apply_items(
             deferred.push(item);
         }
     }
+    env.calc_warnings.augment_limit = item_counts::augment_limits(&env.gear.augments, &data.runes);
     deferred
 }
 
@@ -435,9 +436,11 @@ fn finalize_item(
     });
     // Only allocated passives can forbid the Spirit of items (`CalcSetup.lua:1739`).
     let spirit_value = spirit_value.filter(|_| !env.tree_flag("CannotGainSpiritFromEquipment"));
+    // The source is the title of the item, not an `Item` source, so the "Base from Gear" row
+    // leaves it out (`CalcSetup.lua:1740`).
     if let Some(spirit) = spirit_value {
         env.db
-            .add_mod(Mod::number("Spirit", ModType::Base, spirit).with_source(&ctx.source));
+            .add_mod(Mod::number("Spirit", ModType::Base, spirit).with_source(&item.name));
     }
     if let Some(base_def) = base {
         record_base_equipment(

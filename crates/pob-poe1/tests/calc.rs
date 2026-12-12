@@ -7,7 +7,10 @@ mod calc {
     mod clusters;
     mod dot;
     mod fixtures;
-    mod items;
+    mod items {
+        mod equipment;
+        mod rings;
+    }
     mod masteries_statmap;
     mod setup;
     mod skill_fixtures;
@@ -17,6 +20,7 @@ mod calc {
         mod auras;
         mod curses;
         mod debuffs;
+        mod effect_lists;
         mod flasks;
         mod minion_limits;
         mod named_buffs;
@@ -62,6 +66,7 @@ mod calc {
         mod minions;
         mod mirage;
         mod pipeline;
+        mod projectiles;
         mod recent_conditions;
         mod skill_stats;
         mod totems;
@@ -98,12 +103,15 @@ mod calc {
 
 use std::fmt::Write;
 
+use pob_core::CalcRequest;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::ModType;
 use pob_data_gen::constants::{HighPrecisionMod, Poe1Constants};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe1::calc::{Poe1CalcOutput, calculate_build};
+use pob_poe1::calc::{
+    CalcResponse, Poe1CalcOutput, Poe1GameData, calculate_build, calculate_request,
+};
 use serde_json::{Value, json};
 
 /// Result type of the tests.
@@ -117,7 +125,7 @@ const START: u32 = 1;
 
 fn node_json(node: &Node) -> Value {
     json!({
-        "mastery_effect_ids": [],
+        "mastery_effect_ids": [], "free_allocate": false,
         "id": node.0, "name": node.1, "kind": node.2, "ascendancy_name": null,
         "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
         "out_edges": [], "in_edges": [], "stats": node.3, "grant_passive_points": 0
@@ -159,7 +167,7 @@ fn aura_gem(name: &str, is_support: bool) -> Value {
     json!({"additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed", "id": format!("Gem{name}"), "name": name, "granted_effect_id": name,
            "game_id": format!("Gem{name}"),
            "secondary_granted_effect_id": null, "tags": tags, "req_str": 0, "req_dex": 0,
-           "req_int": 0, "natural_max_level": 20, "is_support": is_support})
+           "req_int": 0, "natural_max_level": 20, "is_lineage": false, "is_support": is_support})
 }
 
 /// Skill flags that upstream skills with these skill types have.
@@ -342,7 +350,7 @@ fn data() -> Result<GameDataBundle, serde_json::Error> {
             {"additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed", "id": "Metadata/Items/Gems/SkillGemTestStrike", "name": "TestStrike",
                   "granted_effect_id": "TestStrike", "secondary_granted_effect_id": null,
                   "tags": ["attack", "grants_active_skill", "melee"], "req_str": 0, "req_dex": 0, "req_int": 0,
-                  "natural_max_level": 20, "is_support": false}],
+                  "natural_max_level": 20, "is_lineage": false, "is_support": false}],
         "skills": [aura_skill(), support_skill(), awakened_support_skill(),
             attack_support("Brutality", "support_more_damage", &[30.0, 30.0]),
             attack_support("Added Fire", "attack_minimum_added_fire_damage", &[10.0, 10.0]), {"quality_stats": [], "alt_quality_stats": [], "id": "TestStrike", "name": "TestStrike", "is_support": false, "cast_time": 1,
@@ -466,4 +474,19 @@ fn run(spec: &Spec<'_>, nodes: &[Node]) -> Result<Poe1CalcOutput, Box<dyn std::e
         &data()?,
         &constants()?,
     )?)
+}
+
+/// Calculates a build against the test tree and game data with `request`.
+fn run_request(
+    spec: &Spec<'_>,
+    nodes: &[Node],
+    request: &CalcRequest<'_>,
+) -> Result<CalcResponse, Box<dyn std::error::Error>> {
+    let (tree, data, constants) = (tree(nodes)?, data()?, constants()?);
+    let game = Poe1GameData {
+        tree: &tree,
+        data: &data,
+        constants: &constants,
+    };
+    Ok(calculate_request(&build_xml(spec)?, &game, request)?)
 }

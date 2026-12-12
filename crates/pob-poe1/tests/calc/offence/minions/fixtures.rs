@@ -80,7 +80,7 @@ pub(super) fn minion_data() -> Result<GameDataBundle, Box<dyn std::error::Error>
         "id": "GemSummonTestMinion", "game_id": "GemSummonTestMinion", "name": "SummonTestMinion",
         "granted_effect_id": "SummonTestMinion", "secondary_granted_effect_id": null,
         "tags": ["minion", "spell"], "req_str": 0, "req_dex": 0, "req_int": 0,
-        "natural_max_level": 20, "is_support": false
+        "natural_max_level": 20, "is_lineage": false, "is_support": false
     }));
     Ok(serde_json::from_value(val)?)
 }
@@ -137,6 +137,16 @@ impl World {
         skills.push(skill);
         if let Some(gems) = self.data["gems"].as_array_mut() {
             gems.push(make_gem_def(id, is_support));
+        }
+    }
+
+    /// Gives the gem of the skill `id` the second skill `secondary`.
+    pub(super) fn secondary_skill(&mut self, id: &str, secondary: &str) {
+        let Some(gems) = self.data["gems"].as_array_mut() else {
+            return;
+        };
+        if let Some(gem) = gems.iter_mut().find(|gem| gem["granted_effect_id"] == id) {
+            gem["secondary_granted_effect_id"] = json!(secondary);
         }
     }
 

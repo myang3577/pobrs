@@ -45,7 +45,7 @@ fn node_slice(node: &Value) -> Value {
         "ascendancy_name": node["ascendancy_name"], "string_id": node["string_id"],
         "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
         "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0,
-        "mastery_effect_ids": [],
+        "mastery_effect_ids": [], "free_allocate": node["free_allocate"],
     })
 }
 

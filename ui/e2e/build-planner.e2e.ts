@@ -26,3 +26,20 @@ test("exports a PoE 2 build to the in-game build planner from the Import/Export 
   await section.getByRole("button", { name: "Overwrite" }).click();
   await expect(section.getByRole("status")).toContainText("Build file exported successfully to:");
 });
+
+test("keeps the build planner form across tabs and edits the note of a gem", async ({ page }) => {
+  await openLoadedPoe2Build(page);
+  await openTab(page, "Import");
+  const section = page.getByRole("region", { name: "Export to in-game build planner" });
+  await section.getByLabel("Build name").fill("Storm");
+
+  await openTab(page, "Skills");
+  await page.getByLabel("Enable gem Cleave").click({ button: "right", modifiers: ["Shift"] });
+  const dialog = page.getByRole("dialog", { name: "Note: Cleave" });
+  await dialog.getByLabel("Note").fill("Use {it}");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+
+  await openTab(page, "Import");
+  await expect(section.getByLabel("Build name")).toHaveValue("Storm");
+});

@@ -19,6 +19,8 @@ interface BaselineComparison {
   readonly pin: (build: BuildView) => void;
   /** Pins the calculated stats of the saved build `name`. */
   readonly pinSaved: (build: BuildView, name: string) => void;
+  /** Pins the calculated stats of a build from the import box. */
+  readonly pinImported: (build: BuildView) => void;
   readonly clear: () => void;
 }
 
@@ -56,6 +58,14 @@ function useBaselineComparison(game: Game): BaselineComparison {
       setPinned({
         game: build.game,
         label: baselineLabel(build),
+        savedName: undefined,
+        stats: snapshotStats(build),
+      });
+    },
+    pinImported: (build) => {
+      setPinned({
+        game: build.game,
+        label: `Imported comparison · ${baselineLabel(build)}`,
         savedName: undefined,
         stats: snapshotStats(build),
       });

@@ -34,6 +34,36 @@ fn visible_options(
     game: Poe2GameData<'_>,
     out: &CalcOutput,
 ) -> Vec<String> {
+    with_visibility(env, doc, game, out, |visibility| {
+        visibility.visible_options(doc, &game.data.config_options)
+    })
+}
+
+/// The multipliers of `names` that a modifier of the player reads (`multipliersUsed`).
+pub(in crate::calc) fn used_multipliers<'n>(
+    env: &Env,
+    doc: &BuildDocument,
+    game: Poe2GameData<'_>,
+    out: &CalcOutput,
+    names: &[&'n str],
+) -> Vec<&'n str> {
+    with_visibility(env, doc, game, out, |visibility| {
+        names
+            .iter()
+            .copied()
+            .filter(|name| visibility.uses_multiplier(name))
+            .collect()
+    })
+}
+
+/// Calls `f` with the use of the skills, conditions, and modifiers of the build.
+fn with_visibility<R>(
+    env: &Env,
+    doc: &BuildDocument,
+    game: Poe2GameData<'_>,
+    out: &CalcOutput,
+    f: impl FnOnce(&ConfigVisibility<'_>) -> R,
+) -> R {
     let Poe2GameData {
         data, constants, ..
     } = game;
@@ -64,7 +94,7 @@ fn visible_options(
         }
         visibility.record_main_skill(&config_skill(&setup));
     }
-    visibility.visible_options(doc, &data.config_options)
+    f(&visibility)
 }
 
 fn config_skill(setup: &SkillSetup) -> ConfigSkill<'_> {

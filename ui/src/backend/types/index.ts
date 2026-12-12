@@ -57,9 +57,16 @@ import type {
   SidebarView,
   StatBreakdown,
 } from "./calcs";
+import type {
+  ComparedItem,
+  ItemComparison,
+  LoadoutSelection,
+  NamedLoadout,
+  TreeSpecDiff,
+} from "./compare";
 import type { ConfigSection, ConfigValue, ConfigView, CustomModBlockView } from "./config";
-import type { LoadoutSelection, NamedLoadout, TreeSpecDiff } from "./compare";
 import type { GameAssetManifest } from "./assets";
+import type { ImportBuild } from "./build-files";
 import type { TopicCommands } from "./commands";
 
 /** Supported Path of Exile game variants. */
@@ -302,19 +309,6 @@ interface BuildImportSummary {
   readonly warnings: readonly string[];
 }
 
-/** The item of a comparison: an item of the build, or the text of another item. */
-type ComparedItem = { readonly id: number } | { readonly text: string };
-
-/** Stat changes of one change of an item. */
-interface ItemComparison {
-  readonly change: "activate" | "deactivate" | "equip" | "remove";
-  /** Name of the equipment slot or jewel socket. */
-  readonly slot: string;
-  /** Name of the item that leaves the slot. */
-  readonly replaced: string | null;
-  readonly deltas: readonly StatDelta[];
-}
-
 /** Stat delta for one headline stat when previewing a passive node toggle. */
 interface StatDelta {
   readonly stat: string;
@@ -361,7 +355,7 @@ interface IpcClient extends TopicCommands {
   readonly isMock: boolean;
   getAppStatus: () => Promise<AppStatus>;
   switchGame: (game: Game) => Promise<AppStatus>;
-  importBuild: (input: string) => Promise<BuildImportSummary>;
+  importBuild: ImportBuild;
   loadGameData: (game: Game, dir: string) => Promise<AppStatus>;
   getBuildView: () => Promise<BuildView | undefined>;
   /**
@@ -528,8 +522,6 @@ export type {
   RestoreError,
   SetKind,
   SkillGroupView,
-  ComparedItem,
-  ItemComparison,
   StatDelta,
   StatMap,
   StatNumber,
@@ -537,9 +529,11 @@ export type {
 export type {
   BuildDiff,
   BuildStatDelta,
+  ComparedItem,
   ConfigInputDiff,
   DiffKind,
   GemDiff,
+  ItemComparison,
   ItemDiffSummary,
   ItemSlotDiff,
   LoadoutSelection,
@@ -607,6 +601,7 @@ export type {
 export type {
   BuildFileCommands,
   BuildLink,
+  ImportTarget,
   SavedBuildEntry,
   SavedBuildList,
   SavedKind,

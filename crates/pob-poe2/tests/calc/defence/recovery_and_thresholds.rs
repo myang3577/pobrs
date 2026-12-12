@@ -16,7 +16,7 @@ fn run(items: &str, config: &str) -> Result<CalcOutput, String> {
     let tree: PassiveTreeData = serde_json::from_value(json!({
         "mastery_effects": {},
         "game": "poe2", "tree_version": "0_5", "upstream_commit": "t", "groups": [],
-        "nodes": [{ "mastery_effect_ids": [], "id": 1, "name": "R", "kind": "normal", "stats": [], "in_edges": [],
+        "nodes": [{ "mastery_effect_ids": [], "free_allocate": false, "id": 1, "name": "R", "kind": "normal", "stats": [], "in_edges": [],
             "out_edges": [], "grant_passive_points": 0 }],
         "classes": [sorceress_class()]
     }))
@@ -450,7 +450,10 @@ fn a_skill_that_costs_more_than_the_pool_is_in_the_list() -> TestResult {
             constants: &crate::constants()?,
         };
         let request = CalcRequest {
-            lists_unpayable_skills: true,
+            lists: pob_core::CalcLists {
+                unpayable_skills: true,
+                ..pob_core::CalcLists::default()
+            },
             ..CalcRequest::default()
         };
         let out = calculate_request(&doc, &game, &request).output;

@@ -171,7 +171,7 @@ describe("calcs inspection invalidation and pending state", () => {
 async function loadedMockClient(): Promise<ReturnType<typeof createMockClient>> {
   const client = createMockClient();
   await client.loadGameData("poe1", "/data");
-  await client.importBuild(POE1_XML);
+  await client.importBuild(POE1_XML, "new");
   return client;
 }
 

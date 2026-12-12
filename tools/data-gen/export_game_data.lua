@@ -276,6 +276,7 @@ local function encode_gem(id, gem, skill)
 		{ "req_int", num(gem.reqInt or 0) },
 		{ "natural_max_level", num(gem.naturalMaxLevel or 1) },
 		{ "is_support", (gem.tags or {}).support == true and "true" or "false" },
+		{ "is_lineage", skill.isLineage and "true" or "false" },
 		{ "listing", str(gem_listing(skill)) },
 	})
 end
@@ -313,6 +314,7 @@ local function encode_skill_level(level, row)
 		{ "damage_effectiveness", opt(row.damageEffectiveness, num) },
 		{ "base_multiplier", opt(row.baseMultiplier, num) },
 		{ "attack_speed_multiplier", opt(row.attackSpeedMultiplier, num) },
+		{ "pvp_damage_multiplier", opt(row.PvPDamageMultiplier, num) },
 		{ "attack_time", row.attackTime ~= nil and num(row.attackTime) or nil },
 		{ "cooldown", opt(row.cooldown, num) },
 		{ "stored_uses", opt(row.storedUses, num) },

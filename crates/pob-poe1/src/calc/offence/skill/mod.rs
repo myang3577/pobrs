@@ -356,7 +356,9 @@ impl<'a> MainSkill<'a> {
         for support in &self.supports {
             add_gem_stat_mods(&mut db, support, env.constants);
             gems::add_support_level_mods(&mut db, support);
+            gems::add_pvp_level_mod(&mut db, support);
         }
+        gems::add_pvp_level_mod(&mut db, &self.effect);
         let cfg = self.config();
         let mut stats = gems::level_stats(&self.effect, env.constants);
         gems::add_extra_stats(&mut stats, &db, &cfg);

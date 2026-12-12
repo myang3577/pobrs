@@ -22,6 +22,7 @@ import {
   expectString,
   invalidResponse,
   parseGameValue,
+  parseStringArray,
 } from "../validate/primitives";
 import { parseBuildImportSummary, parseBuildView } from "../validate/build-view";
 import type { Invoke } from "../ipc-commands";
@@ -34,7 +35,11 @@ function parseOptionalBuildLink(value: unknown, command: string): BuildLink | un
     return undefined;
   }
   const obj = expectRecord(value, command, "response");
-  return { site: expectString(obj, "site", command), url: expectString(obj, "url", command) };
+  return {
+    link: expectString(obj, "link", command),
+    site: expectString(obj, "site", command),
+    url: expectString(obj, "url", command),
+  };
 }
 
 function parseText(value: unknown, command: string): string {
@@ -116,6 +121,8 @@ function createBuildFileCommands(invoke: Invoke): BuildFileCommands {
     deleteSaved: async (kind, path) => savedList("delete_saved", { kind, path }),
     downloadBuildLink: async (input) =>
       parseText(await invoke("download_build_link", { input }), "download_build_link"),
+    evaluateBuildInput: async (input) =>
+      parseBuildView(await invoke("evaluate_build_input", { input }), "evaluate_build_input"),
     evaluateSavedBuild: async (name) => view("evaluate_saved_build", name),
     exportBuildFile: async (path) => {
       await invoke("export_build_file", { path });
@@ -130,6 +137,8 @@ function createBuildFileCommands(invoke: Invoke): BuildFileCommands {
     pickPath: async (request: PickRequest) => invokeDialog(invoke, request),
     renameSaved: async (kind, from, to) => savedList("rename_saved", { from, kind, to }),
     saveBuild: async (name) => savedList("save_build", { name }),
+    takeOpenedLinks: async () =>
+      parseStringArray({ links: await invoke("take_opened_links") }, "links", "take_opened_links"),
   };
 }
 

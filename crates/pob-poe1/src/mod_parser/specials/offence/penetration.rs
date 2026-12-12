@@ -149,27 +149,19 @@ pub(super) static PENETRATION: &[Special] = &[
     ("(%d+)%% reduced enemy chance to block sword attacks", |c| {
         vec![base("reduceEnemyBlock", c.num(1)).flags(MF::SWORD)]
     }),
+    // Upstream passes `nil` before the tag to `modLib.createMod`, which stores the tag at index 2.
+    // `ipairs` never reaches it, so these lines apply without Sacrificial Zeal.
     (
         "hits overwhelm (%d+)%% of physical damage reduction while you have sacrificial zeal",
-        |c| vec![base("EnemyPhysicalDamageReduction", -c.num(1)).tag(cond("SacrificialZeal"))],
+        |c| vec![base("EnemyPhysicalDamageReduction", -c.num(1))],
     ),
     (
         "(%d+)%% chance for hits to ignore enemy physical damage reduction while you have sacrificial zeal",
-        |c| {
-            vec![
-                base("ChanceToIgnoreEnemyPhysicalDamageReduction", c.num(1))
-                    .tag(cond("SacrificialZeal")),
-            ]
-        },
+        |c| vec![base("ChanceToIgnoreEnemyPhysicalDamageReduction", c.num(1))],
     ),
     (
         "hits have (%d+)%% chance to ignore enemy physical damage reduction while you have sacrificial zeal",
-        |c| {
-            vec![
-                base("ChanceToIgnoreEnemyPhysicalDamageReduction", c.num(1))
-                    .tag(cond("SacrificialZeal")),
-            ]
-        },
+        |c| vec![base("ChanceToIgnoreEnemyPhysicalDamageReduction", c.num(1))],
     ),
     (
         "minions attacks overwhelm (%d+)%% physical damage reduction",

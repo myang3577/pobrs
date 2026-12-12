@@ -45,6 +45,7 @@ fn temporary_tree_node(node: &ClusterNode) -> TreeNode {
         flavour_text: Vec::new(),
         unlock_constraint: false,
         string_id: None,
+        free_allocate: false,
     }
 }
 
@@ -119,7 +120,7 @@ mod tests {
 
     fn test_node(id: u32, name: &str, kind: &str, orbit: Option<u32>, out: &[u32]) -> Value {
         json!({
-            "mastery_effect_ids": [],
+            "mastery_effect_ids": [], "free_allocate": false,
             "id": id, "name": name, "kind": kind, "ascendancy_name": null,
             "class_start_index": null, "group_id": 7, "orbit": orbit,
             "orbit_index": orbit.map(|_| 0), "out_edges": out, "in_edges": [],
@@ -139,7 +140,7 @@ mod tests {
                 test_node(1, "Start", "class_start", Some(0), &[2491]),
                 test_node(2491, "Large Socket", "jewel_socket", Some(1), &[]),
                 json!({
-                    "mastery_effect_ids": [],
+                    "mastery_effect_ids": [], "free_allocate": false,
                     "id": 10532, "name": "Medium Socket", "kind": "jewel_socket",
                     "ascendancy_name": null, "class_start_index": null, "group_id": 7,
                     "orbit": 2, "orbit_index": 0, "out_edges": [], "in_edges": [],
@@ -147,7 +148,7 @@ mod tests {
                     "icon": "Art/2DArt/SkillIcons/passives/jewel.png"
                 }),
                 json!({
-                    "mastery_effect_ids": [],
+                    "mastery_effect_ids": [], "free_allocate": false,
                     "id": 40001, "name": "Feed the Fury", "kind": "notable",
                     "ascendancy_name": null, "class_start_index": null, "group_id": null,
                     "orbit": null, "orbit_index": null, "out_edges": [], "in_edges": [],

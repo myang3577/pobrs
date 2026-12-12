@@ -7,7 +7,7 @@ use crate::mod_parser::skill_type::{CHAINS, LIGHTNING, PROJECTILE, RANGED_ATTACK
 use crate::mod_parser::specials::Special;
 use crate::mod_parser::tag::{
     cond, distance_ramp, enemy_cond, mod_flag_or, mult_at_least, not_skill_type, per_stat,
-    skill_type, skills, skills_exact, slot_number, stat_at_least, stat_at_least_stat,
+    skill_type, skills_exact, slot_number, stat_at_least, stat_at_least_stat,
 };
 use crate::mod_parser::text::title;
 
@@ -128,21 +128,23 @@ pub(super) static PROJECTILES: &[Special] = &[
             ]
         },
     ),
+    // Upstream passes `nil` before the tag to `modLib.createMod`, which stores the tag at index 2.
+    // `ipairs` never reaches it, so these lines apply to all skills.
     (
         "essence drain and soulrend fire (%d+) additional projectiles",
-        |c| vec![base("ProjectileCount", c.num(1)).tag(skills(&["Essence Drain", "Soulrend"]))],
+        |c| vec![base("ProjectileCount", c.num(1))],
     ),
     (
         "(%d+)%% reduced essence drain and soulrend projectile speed",
-        |c| vec![inc("ProjectileSpeed", -c.num(1)).tag(skills(&["Essence Drain", "Soulrend"]))],
+        |c| vec![inc("ProjectileSpeed", -c.num(1))],
     ),
     (
         "tornado shot fires an additional secondary projectile",
-        |_| vec![base("tornadoShotSecondaryProjectiles", 1.0).tag(skills_exact(&["Tornado Shot"]))],
+        |_| vec![base("tornadoShotSecondaryProjectiles", 1.0)],
     ),
     (
         "tornado shot fires 2 additional secondary projectiles",
-        |_| vec![base("tornadoShotSecondaryProjectiles", 2.0).tag(skills_exact(&["Tornado Shot"]))],
+        |_| vec![base("tornadoShotSecondaryProjectiles", 2.0)],
     ),
     ("projectiles pierce an additional target", |_| {
         vec![base("PierceCount", 1.0)]

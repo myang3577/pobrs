@@ -54,6 +54,9 @@ pub struct GemDef {
     pub natural_max_level: u32,
     /// True for support gems.
     pub is_support: bool,
+    /// Upstream `isLineage` of the granted effect (`PoE` 2 supports): a lineage support, which
+    /// only a limited number of groups can have.
+    pub is_lineage: bool,
     /// Gem lists that offer the gem.
     pub listing: GemListing,
 }
@@ -73,6 +76,9 @@ pub struct SkillLevelDef {
     pub base_multiplier: Option<f64>,
     /// Attack speed multiplier.
     pub attack_speed_multiplier: Option<f64>,
+    /// More damage modifier of the level in player versus player combat, in percent.
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub pvp_damage_multiplier: Option<f64>,
     /// Fixed attack time in milliseconds (`PoE 2`). Upstream uses it as the base attack time of
     /// shield attacks, in place of the weapon attack time.
     #[serde(default, skip_serializing_if = "Option::is_none")]

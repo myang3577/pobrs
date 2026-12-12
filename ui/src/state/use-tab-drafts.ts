@@ -30,6 +30,8 @@ interface DraftSlot<TValue> {
 interface TabDrafts {
   /** Text of the notes that is on its way to the backend. The scope is the build generation. */
   readonly notes: DraftSlot<string>;
+  /** Text height of the notes. Not unsaved work. The scope is the build generation. */
+  readonly notesZoom: DraftSlot<number>;
   readonly customMods: DraftSlot<readonly KeyedModBlock[]>;
   /**
    * Controls of the build planner export. They are not build data, so they are not unsaved. The
@@ -66,6 +68,7 @@ function useTabDrafts(): TabDrafts {
       buildPlanner: createDraftSlot(),
       customMods: createDraftSlot(),
       notes: createDraftSlot(),
+      notesZoom: createDraftSlot(),
     }),
     [],
   );

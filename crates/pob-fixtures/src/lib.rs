@@ -209,7 +209,7 @@ pub fn display(game: Game) -> Result<DisplayData, serde_json::Error> {
 
 /// Adds a table to the game data JSON `tables` for each table that it lacks: the Legion table with
 /// one passive, the `PoE` 1 tattoos with one entry, the config options that tests use, and the
-/// other tables empty. Also completes the gems, the skills, and the minions.
+/// other tables empty. Also completes the gems, the skills, the minions, and the rune slots.
 #[must_use]
 pub fn complete_game_data(tables: Value) -> Value {
     let game = tables["game"].as_str().unwrap_or_default();
@@ -242,8 +242,14 @@ pub fn complete_game_data(tables: Value) -> Value {
         let game_id = gem["id"].clone();
         add_defaults(
             gem,
-            json!({"granted_effect_display_order": [], "listing": "listed", "game_id": game_id}),
+            json!({"granted_effect_display_order": [], "listing": "listed", "game_id": game_id, "is_lineage": false}),
         );
+    }
+    let runes = data.get_mut("runes").and_then(Value::as_array_mut);
+    for rune in runes.into_iter().flatten() {
+        for slot in rune["slots"].as_array_mut().into_iter().flatten() {
+            add_defaults(slot, json!({"limit": null, "limit_id": null}));
+        }
     }
     for skill in data["skills"].as_array_mut().into_iter().flatten() {
         *skill = complete_skill(skill.take());
@@ -279,7 +285,8 @@ fn complete_minion(minion: &mut Value, is_poe2: bool) {
 pub fn complete_skill(mut skill: Value) -> Value {
     let levels = skill.get_mut("levels").and_then(Value::as_array_mut);
     for level in levels.into_iter().flatten() {
-        let defaults = json!({"vaal_stored_uses": null, "soul_prevention_duration": null});
+        let defaults = json!({"vaal_stored_uses": null, "soul_prevention_duration": null,
+            "pvp_damage_multiplier": null});
         add_defaults(level, defaults);
     }
     let defaults = json!({"add_flags": [], "weapon_types": [], "minion_skill_types": [],

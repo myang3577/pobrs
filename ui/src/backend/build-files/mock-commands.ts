@@ -45,8 +45,12 @@ function mockPickPath(request: PickRequest): string {
   return "/mock/export.xml";
 }
 
-function evaluateSaved(context: BuildFileMockContext, name: string): BuildView {
-  const saved = savedBuild(context.history, name);
+/** Calculates a build to compare with the active build. `name` names it in errors. */
+function evaluateToCompare(
+  context: Pick<BuildFileMockContext, "activeGame" | "loaded">,
+  name: string,
+  saved: BuildView,
+): BuildView {
   if (saved.game !== context.activeGame()) {
     throw new Error(`${name} is a ${GAME_LABELS[saved.game]} build. Switch game to compare.`);
   }
@@ -69,7 +73,14 @@ function evaluateSaved(context: BuildFileMockContext, name: string): BuildView {
   };
 }
 
-function createBuildFileMockCommands(context: BuildFileMockContext): BuildFileCommands {
+function evaluateSaved(context: BuildFileMockContext, name: string): BuildView {
+  return evaluateToCompare(context, name, savedBuild(context.history, name));
+}
+
+/** The commands of build files. `native.ts` adds `evaluateBuildInput`, which parses mock builds. */
+function createBuildFileMockCommands(
+  context: BuildFileMockContext,
+): Omit<BuildFileCommands, "evaluateBuildInput"> {
   const { history } = context;
   /** Runs a change of the saved builds and returns the new list. */
   function changed(change: () => void): SavedBuildList {
@@ -129,5 +140,5 @@ function createBuildFileMockCommands(context: BuildFileMockContext): BuildFileCo
   };
 }
 
-export { createBuildFileMockCommands };
+export { createBuildFileMockCommands, evaluateToCompare };
 export type { BuildFileMockContext };

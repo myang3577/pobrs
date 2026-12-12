@@ -125,7 +125,7 @@ async function mockClientWithControlItem(): Promise<{
 }> {
   const client = createMockClient();
   await client.loadGameData("poe2", "/mock/poe2");
-  await client.importBuild("<PathOfBuilding2/>");
+  await client.importBuild("<PathOfBuilding2/>", "new");
   const added = await client.addItem(MOCK_VARIANT_ITEM);
   const item = added.all_items.at(-1);
   if (item === undefined) {

@@ -8,7 +8,7 @@ mod poison;
 mod skill_dot;
 
 pub(super) use self::bleed::calc_bleed;
-pub(super) use self::combined::{finalize_combined_dps, show_average};
+pub(super) use self::combined::{finalize_combined_dps, show_average, show_average_flag};
 pub(super) use self::hands::combine as combine_hands;
 pub(super) use self::ignite::calc_ignite;
 pub(super) use self::poison::calc_poison;
@@ -79,7 +79,8 @@ pub(super) fn impale_hit(
     out: &mut Poe1CalcOutput,
 ) -> f64 {
     let stored_hit_avg = out.stat("impaleStoredHitAvg");
-    if stored_hit_avg <= 0.0 || (on_hit + on_crit) <= 0.0 {
+    // Upstream needs only a skill that can deal physical damage (`CalcOffence.lua:5647`).
+    if db.flag(&["DealNoPhysical", "DealNoDamage"], cfg) || (on_hit + on_crit) <= 0.0 {
         return 0.0;
     }
     let cc = out.stat("CritChance") / 100.0;

@@ -9,12 +9,25 @@ import { useEffect, useState } from "react";
 import type { JSX } from "react";
 import { Modal } from "./modals/Modal";
 
+/** The keys of the app, in the order of the upstream help file. */
 const SHORTCUTS: readonly { readonly combo: string; readonly action: string }[] = [
+  {
+    action: "Open the Tree, Skills, Items, Calcs, Config, or Notes tab",
+    combo: "Ctrl/Cmd+1 to 6",
+  },
+  { action: "Open the Import/Export tab with the focus in the import box", combo: "Ctrl/Cmd+I" },
+  { action: "New build (in Saved builds)", combo: "Ctrl/Cmd+N" },
+  { action: "Save the build, or name it in Saved builds", combo: "Ctrl/Cmd+S" },
+  { action: "Close the build (asks to save changes) and open Saved builds", combo: "Ctrl+W" },
   { action: "Undo", combo: "Ctrl/Cmd+Z" },
   { action: "Redo", combo: "Ctrl/Cmd+Shift+Z or Ctrl+Y" },
-  { action: "Save the build, or name it in Saved builds", combo: "Ctrl/Cmd+S" },
+  { action: "Copy, cut, or paste the selected build (in Saved builds)", combo: "Ctrl/Cmd+C, X, V" },
+  { action: "Rename the selected build (in Saved builds)", combo: "F2" },
+  { action: "Load or open the selected build (in Saved builds)", combo: "Enter" },
+  { action: "Delete the selected build (in Saved builds)", combo: "Delete" },
+  { action: "Zoom the notes in, out, or back", combo: "Ctrl/Cmd and +, -, 0, or mouse wheel" },
   { action: "Close a dialog", combo: "Escape" },
-  { action: "Show or hide this list", combo: "?" },
+  { action: "Show or hide this list", combo: "F1 or ?" },
   { action: "Pan the passive tree", combo: "Drag" },
   { action: "Zoom the passive tree", combo: "Mouse wheel" },
   { action: "Allocate a path, or unallocate a node", combo: "Click a node" },
@@ -26,8 +39,16 @@ const SHORTCUTS: readonly { readonly combo: string; readonly action: string }[] 
   { action: "Search nodes by name or stat", combo: "Search nodes box" },
 ];
 
-/** Whether the event is a bare `?` key that no text field or dialog uses. */
+/** Whether the event is F1, which upstream uses for its help in each place. */
+function isF1(event: KeyboardEvent): boolean {
+  return event.key === "F1" && !event.ctrlKey && !event.metaKey && !event.altKey;
+}
+
+/** Whether the event is F1, or a bare `?` key that no text field or dialog uses. */
 function isHelpKey(event: KeyboardEvent, open: boolean): boolean {
+  if (isF1(event)) {
+    return open || !isModalOpen();
+  }
   if (event.key !== "?" || event.ctrlKey || event.metaKey || event.altKey) {
     return false;
   }
@@ -54,7 +75,7 @@ function ShortcutsHelp(): JSX.Element {
       <button
         type="button"
         aria-label="Keyboard shortcuts"
-        title="Keyboard shortcuts (?)"
+        title="Keyboard shortcuts (F1 or ?)"
         onClick={() => {
           setOpen(!open);
         }}

@@ -232,7 +232,7 @@ mod tests {
     ) -> Result<GemDef, String> {
         serde_json::from_value(serde_json::json!({
             "additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed", "granted_effect_id": "G", "id": "G", "game_id": "G",
-            "is_support": false, "name": "G", "natural_max_level": 20,
+            "is_support": false, "name": "G", "natural_max_level": 20, "is_lineage": false,
             "req_str": req_str, "req_dex": req_dex, "req_int": req_int,
             "secondary_granted_effect_id": null, "tags": tags
         }))

@@ -26,7 +26,9 @@ pub use export::{
     build_planner_generated_item_text, build_planner_loadout_files, build_planner_loadout_path,
     build_planner_loadouts, build_planner_path, export_xml,
 };
-pub use import::{BuildLink, BuildSummary, find_build_link, import_build_input, is_build_site_url};
+pub use import::{
+    BuildLink, BuildSummary, ImportTarget, find_build_link, import_build_input, is_build_site_url,
+};
 pub use pob_core::SkillState;
 pub use pob_core::breakdown::{
     BreakdownComponent, BreakdownEntry, BreakdownUnit, FullDpsSkillRow, StatBreakdown,

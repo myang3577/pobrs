@@ -135,6 +135,10 @@ fn limited_radius_jewel_applies_once() -> TestResult {
         ..one_copy(line, &nodes)
     };
     assert_eq!(delta(&ignored, &nodes)?.0, 12.0);
+    // The sidebar names the key of the jewel that is over its limit (`CalcSetup.lua:877-883`).
+    assert_eq!(two.run()?.calc_warnings.jewel_limit, ["Test Jewel"]);
+    assert_eq!(one.run()?.calc_warnings.jewel_limit, [] as [String; 0]);
+    assert_eq!(ignored.run()?.calc_warnings.jewel_limit, [] as [String; 0]);
     Ok(())
 }
 

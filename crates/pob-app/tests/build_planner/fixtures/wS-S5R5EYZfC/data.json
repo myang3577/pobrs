@@ -663,6 +663,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportAddedColdDamagePlayer",
         "id": "Metadata/Items/Gems/SkillGemAddedColdDamageSupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Cold Attunement",
@@ -680,6 +681,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportAddedFireDamagePlayer",
         "id": "Metadata/Items/Gems/SkillGemAddedFireDamageSupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Fire Attunement",
@@ -697,6 +699,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportAmanamusTithePlayer",
         "id": "Metadata/Items/Gems/SkillGemAmanamusTitheSupport",
+        "is_lineage": true,
         "is_support": true,
         "listing": "listed",
         "name": "Amanamu's Tithe",
@@ -714,6 +717,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportArmourBreakPlayerThree",
         "id": "Metadata/Items/Gems/SkillGemArmourBreakSupportThree",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Armour Break III",
@@ -731,6 +735,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SummonSandDjinnPlayer",
         "id": "Metadata/Items/Gems/SkillGemAscendancySummonSandDjinn",
+        "is_lineage": false,
         "is_support": false,
         "listing": "hidden",
         "name": "Kelari, the Tainted Sands",
@@ -748,6 +753,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportBiddingPlayerTwo",
         "id": "Metadata/Items/Gems/SkillGemBiddingSupportTwo",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Bidding II",
@@ -765,6 +771,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "BlasphemyPlayer",
         "id": "Metadata/Items/Gems/SkillGemBlasphemy",
+        "is_lineage": false,
         "is_support": false,
         "listing": "listed",
         "name": "Blasphemy",
@@ -790,6 +797,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportClarityPlayerTwo",
         "id": "Metadata/Items/Gems/SkillGemClaritySupportTwo",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Clarity II",
@@ -807,6 +815,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportColdPenetrationPlayer",
         "id": "Metadata/Items/Gems/SkillGemColdPenetrationSupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Cold Penetration",
@@ -824,6 +833,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportConcentratedAreaPlayer",
         "id": "Metadata/Items/Gems/SkillGemConcentratedAreaSupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Concentrated Area",
@@ -841,6 +851,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "ConvalescencePlayer",
         "id": "Metadata/Items/Gems/SkillGemConvalescence",
+        "is_lineage": false,
         "is_support": false,
         "listing": "listed",
         "name": "Convalescence",
@@ -858,6 +869,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportCoolheadedPlayer",
         "id": "Metadata/Items/Gems/SkillGemCoolHeadedSupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Cool Headed",
@@ -875,6 +887,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportCooldownRecoveryPlayerTwo",
         "id": "Metadata/Items/Gems/SkillGemCooldownRecoverySupportTwo",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Cooldown Recovery II",
@@ -892,6 +905,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "CrushingFearPlayer",
         "id": "Metadata/Items/Gems/SkillGemCrushingFear",
+        "is_lineage": false,
         "is_support": false,
         "listing": "hidden",
         "name": "Crushing Fear",
@@ -909,6 +923,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportCullingStrikePlayerTwo",
         "id": "Metadata/Items/Gems/SkillGemCullingStrikeSupportTwo",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Culling Strike II",
@@ -926,6 +941,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportEfficiencyPlayerTwo",
         "id": "Metadata/Items/Gems/SkillGemEfficiencySupportTwo",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Efficiency II",
@@ -943,6 +959,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportElementalArmyPlayer",
         "id": "Metadata/Items/Gems/SkillGemElementalArmySupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Elemental Army",
@@ -960,6 +977,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportFeedingFrenzyPlayer",
         "id": "Metadata/Items/Gems/SkillGemFeedingFrenzySupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Feeding Frenzy I",
@@ -977,6 +995,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportFeedingFrenzyPlayerTwo",
         "id": "Metadata/Items/Gems/SkillGemFeedingFrenzySupportTwo",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Feeding Frenzy II",
@@ -994,6 +1013,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportForkPlayer",
         "id": "Metadata/Items/Gems/SkillGemForkSupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Fork",
@@ -1011,6 +1031,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportHeftPlayer",
         "id": "Metadata/Items/Gems/SkillGemHeftSupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Heft",
@@ -1028,6 +1049,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportHulkingMinionsPlayer",
         "id": "Metadata/Items/Gems/SkillGemHulkingMinionsSupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Hulking Minions",
@@ -1045,6 +1067,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "ImpurityPlayer",
         "id": "Metadata/Items/Gems/SkillGemImpurity",
+        "is_lineage": false,
         "is_support": false,
         "listing": "hidden",
         "name": "Impurity",
@@ -1070,6 +1093,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportInfernalLegionPlayer",
         "id": "Metadata/Items/Gems/SkillGemInfernalLegionSupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Infernal Legion I",
@@ -1087,6 +1111,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportLastGaspPlayer",
         "id": "Metadata/Items/Gems/SkillGemLastGaspSupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Last Gasp",
@@ -1104,6 +1129,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportLightningPenetrationPlayer",
         "id": "Metadata/Items/Gems/SkillGemLightningPenetrationSupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Lightning Penetration",
@@ -1121,6 +1147,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "LightningWarpPlayer",
         "id": "Metadata/Items/Gems/SkillGemLightningWarp",
+        "is_lineage": false,
         "is_support": false,
         "listing": "listed",
         "name": "Lightning Warp",
@@ -1147,6 +1174,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportLivingLightningPlayerTwo",
         "id": "Metadata/Items/Gems/SkillGemLivingLightningSupportTwo",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Living Lightning II",
@@ -1164,6 +1192,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportMagnifiedAreaPlayerTwo",
         "id": "Metadata/Items/Gems/SkillGemMagnifiedAreaSupportTwo",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Magnified Area II",
@@ -1181,6 +1210,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportManaOnCullPlayer",
         "id": "Metadata/Items/Gems/SkillGemManaOnCullSupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Soul Drain",
@@ -1198,6 +1228,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportMeatShieldPlayerTwo",
         "id": "Metadata/Items/Gems/SkillGemMeatShieldSupportTwo",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Meat Shield II",
@@ -1215,6 +1246,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportMinionInstabilityPlayer",
         "id": "Metadata/Items/Gems/SkillGemMinionInstabilitySupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Minion Instability",
@@ -1232,6 +1264,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportMultishotPlayerTwo",
         "id": "Metadata/Items/Gems/SkillGemMultishotSupportTwo",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Multishot II",
@@ -1249,6 +1282,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportMusterPlayer",
         "id": "Metadata/Items/Gems/SkillGemMusterSupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Muster",
@@ -1266,6 +1300,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportMysticismPlayerTwo",
         "id": "Metadata/Items/Gems/SkillGemMysticismSupportTwo",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Mysticism II",
@@ -1283,6 +1318,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportOverchargePlayer",
         "id": "Metadata/Items/Gems/SkillGemOverchargeSupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Overcharge",
@@ -1300,6 +1336,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportPiercePlayerThree",
         "id": "Metadata/Items/Gems/SkillGemPierceSupportThree",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Pierce III",
@@ -1317,6 +1354,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportPietysMercyPlayer",
         "id": "Metadata/Items/Gems/SkillGemPietysMercySupport",
+        "is_lineage": true,
         "is_support": true,
         "listing": "listed",
         "name": "Dominus' Grasp",
@@ -1334,6 +1372,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportProjectileAccelerationPlayerTwo",
         "id": "Metadata/Items/Gems/SkillGemProjectileAccelerationSupportTwo",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Projectile Acceleration II",
@@ -1351,6 +1390,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "ProlongedDurationSupportPlayerTwo",
         "id": "Metadata/Items/Gems/SkillGemProlongedDurationSupportTwo",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Prolonged Duration II",
@@ -1368,6 +1408,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportRakiatasFlowPlayer",
         "id": "Metadata/Items/Gems/SkillGemRakiatasFlowSupport",
+        "is_lineage": true,
         "is_support": true,
         "listing": "listed",
         "name": "Rakiata's Flow",
@@ -1385,6 +1426,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportRapidCastingPlayerTwo",
         "id": "Metadata/Items/Gems/SkillGemRapidCastingSupportTwo",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Rapid Casting II",
@@ -1402,6 +1444,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "CurseOfRepulsionPlayer",
         "id": "Metadata/Items/Gems/SkillGemRepulsion",
+        "is_lineage": false,
         "is_support": false,
         "listing": "listed",
         "name": "Repulsion",
@@ -1429,6 +1472,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportRitualisticCursePlayer",
         "id": "Metadata/Items/Gems/SkillGemRitualisticCurseSupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Ritualistic Curse",
@@ -1446,6 +1490,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportRomirasRequitalPlayer",
         "id": "Metadata/Items/Gems/SkillGemRomirasRequitalSupport",
+        "is_lineage": true,
         "is_support": true,
         "listing": "listed",
         "name": "Romira's Requital",
@@ -1463,6 +1508,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportSecondWindPlayerTwo",
         "id": "Metadata/Items/Gems/SkillGemSecondWindSupportTwo",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Second Wind II",
@@ -1480,6 +1526,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportSeraphsHeartPlayer",
         "id": "Metadata/Items/Gems/SkillGemSeraphsHeartSupport",
+        "is_lineage": true,
         "is_support": true,
         "listing": "listed",
         "name": "Seraph's Heart",
@@ -1497,6 +1544,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportShockPlayer",
         "id": "Metadata/Items/Gems/SkillGemShockSupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Shock",
@@ -1514,6 +1562,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SummonSkeletalArsonistsPlayer",
         "id": "Metadata/Items/Gems/SkillGemSkeletalArsonist",
+        "is_lineage": false,
         "is_support": false,
         "listing": "listed",
         "name": "Skeletal Arsonist",
@@ -1531,6 +1580,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SummonSkeletalFrostMagesPlayer",
         "id": "Metadata/Items/Gems/SkillGemSkeletalFrostMage",
+        "is_lineage": false,
         "is_support": false,
         "listing": "listed",
         "name": "Skeletal Frost Mage",
@@ -1548,6 +1598,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SummonSkeletalSnipersPlayer",
         "id": "Metadata/Items/Gems/SkillGemSkeletalSniper",
+        "is_lineage": false,
         "is_support": false,
         "listing": "listed",
         "name": "Skeletal Sniper",
@@ -1573,6 +1624,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SummonSkeletalStormMagesPlayer",
         "id": "Metadata/Items/Gems/SkillGemSkeletalStormMage",
+        "is_lineage": false,
         "is_support": false,
         "listing": "listed",
         "name": "Skeletal Storm Mage",
@@ -1590,6 +1642,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SummonSkeletalWarriorsPlayer",
         "id": "Metadata/Items/Gems/SkillGemSkeletalWarrior",
+        "is_lineage": false,
         "is_support": false,
         "listing": "hidden",
         "name": "Skeletal Warrior",
@@ -1607,6 +1660,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportTecrodsRevengePlayer",
         "id": "Metadata/Items/Gems/SkillGemTecrodsRevengeSupport",
+        "is_lineage": true,
         "is_support": true,
         "listing": "listed",
         "name": "Tecrod's Revenge",
@@ -1624,6 +1678,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportTulsStillnessPlayer",
         "id": "Metadata/Items/Gems/SkillGemTulsStillnessSupport",
+        "is_lineage": true,
         "is_support": true,
         "listing": "listed",
         "name": "Tul's Stillness",
@@ -1641,6 +1696,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportUpwellingPlayerTwo",
         "id": "Metadata/Items/Gems/SkillGemUpwellingSupportTwo",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Upwelling II",
@@ -1658,6 +1714,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportUulNetolsEmbracePlayer",
         "id": "Metadata/Items/Gems/SkillGemUulNetolsEmbraceSupport",
+        "is_lineage": true,
         "is_support": true,
         "listing": "listed",
         "name": "Uul-Netol's Embrace",
@@ -1675,6 +1732,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportVoranasSiege",
         "id": "Metadata/Items/Gems/SkillGemVoranasSiegeSupport",
+        "is_lineage": true,
         "is_support": true,
         "listing": "listed",
         "name": "Vorana's Siege",
@@ -1692,6 +1750,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "WardboundMinionsPlayer",
         "id": "Metadata/Items/Gems/SkillGemWardboundMinions",
+        "is_lineage": false,
         "is_support": false,
         "listing": "listed",
         "name": "Wardbound Minions",
@@ -1709,6 +1768,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportWildshardsPlayerTwo",
         "id": "Metadata/Items/Gems/SkillGemWildshardsSupportTwo",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Wildshards II",
@@ -1726,6 +1786,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "WolfPackPlayer",
         "id": "Metadata/Items/Gems/SkillGemWolfPack",
+        "is_lineage": false,
         "is_support": false,
         "listing": "listed",
         "name": "Wolf Pack",
@@ -1751,6 +1812,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportZarokhsRevoltPlayer",
         "id": "Metadata/Items/Gems/SkillGemZarokhsRevoltSupport",
+        "is_lineage": true,
         "is_support": true,
         "listing": "listed",
         "name": "Zarokh's Revolt",
@@ -2849,6 +2911,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["16% increased Physical Damage"],
             "req_level": 15,
             "slot": "weapon",
@@ -2863,6 +2927,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["25% increased Spell Damage"],
             "req_level": 15,
             "slot": "wand",
@@ -2877,6 +2943,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["25% increased Spell Damage"],
             "req_level": 15,
             "slot": "staff",
@@ -2889,6 +2957,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["16% increased Armour, Evasion and Energy Shield"],
             "req_level": 15,
             "slot": "armour",
@@ -2906,6 +2976,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["20% increased Physical Damage"],
             "req_level": 50,
             "slot": "weapon",
@@ -2920,6 +2992,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["35% increased Spell Damage"],
             "req_level": 50,
             "slot": "wand",
@@ -2934,6 +3008,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["35% increased Spell Damage"],
             "req_level": 50,
             "slot": "staff",
@@ -2946,6 +3022,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["20% increased Armour, Evasion and Energy Shield"],
             "req_level": 50,
             "slot": "armour",
@@ -2963,6 +3041,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": 1,
+            "limit_id": null,
             "lines": ["+30 to Armour", "+30 to Evasion Rating", "+10 to maximum Energy Shield"],
             "req_level": 15,
             "slot": "body armour",
@@ -2980,6 +3060,8 @@
             "can_socket_in_jewellery": false,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": 1,
+            "limit_id": "AldursLegacyLimit1",
             "lines": ["Culling Strike"],
             "req_level": 65,
             "slot": "gloves",
@@ -2997,6 +3079,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Idol",
+            "limit": 1,
+            "limit_id": null,
             "lines": ["8% increased Reservation Efficiency of Minion Skills"],
             "req_level": 50,
             "slot": "helmet",
@@ -3009,6 +3093,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Idol",
+            "limit": 1,
+            "limit_id": null,
             "lines": [
               "40% increased Armour, Evasion and Energy Shield while your Companion is in your Presence"
             ],
@@ -3028,6 +3114,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Idol",
+            "limit": null,
+            "limit_id": null,
             "lines": ["Minions have 15% increased maximum Life"],
             "req_level": 0,
             "slot": "helmet",
@@ -3040,6 +3128,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Idol",
+            "limit": null,
+            "limit_id": null,
             "lines": ["Allies in your Presence deal 40% increased Damage"],
             "req_level": 0,
             "slot": "sceptre",
@@ -3057,6 +3147,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Idol",
+            "limit": 1,
+            "limit_id": null,
             "lines": ["12% increased Rarity of Items found"],
             "req_level": 0,
             "slot": "body armour",
@@ -3069,6 +3161,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Idol",
+            "limit": 1,
+            "limit_id": null,
             "lines": ["15% increased Spirit"],
             "req_level": 0,
             "slot": "sceptre",
@@ -8380,6 +8474,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 95,
@@ -8396,6 +8491,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 116,
@@ -8412,6 +8508,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 338,
@@ -8428,6 +8525,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 517,
@@ -8444,6 +8542,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 968,
@@ -8460,6 +8559,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 1218,
@@ -8476,6 +8576,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 1433,
@@ -8492,6 +8593,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 1447,
@@ -8508,6 +8610,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 1928,
@@ -8524,6 +8627,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 2254,
@@ -8540,6 +8644,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 3215,
@@ -8556,6 +8661,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 3251,
@@ -8572,6 +8678,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 4345,
@@ -8588,6 +8695,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 5314,
@@ -8604,6 +8712,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 5695,
@@ -8620,6 +8729,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 6006,
@@ -8636,6 +8746,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 6077,
@@ -8652,6 +8763,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 6715,
@@ -8668,6 +8780,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 6752,
@@ -8684,6 +8797,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 7104,
@@ -8700,6 +8814,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 7960,
@@ -8716,6 +8831,7 @@
         {
           "ascendancy_name": "Disciple of Varashta",
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 8305,
@@ -8732,6 +8848,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 8616,
@@ -8748,6 +8865,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 8660,
@@ -8764,6 +8882,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 8737,
@@ -8780,6 +8899,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 8983,
@@ -8796,6 +8916,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 9642,
@@ -8812,6 +8933,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 10131,
@@ -8828,6 +8950,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 11248,
@@ -8844,6 +8967,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 11376,
@@ -8860,6 +8984,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 11672,
@@ -8876,6 +9001,7 @@
         {
           "ascendancy_name": "Disciple of Varashta",
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 13289,
@@ -8892,6 +9018,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 13537,
@@ -8908,6 +9035,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 14258,
@@ -8924,6 +9052,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 14446,
@@ -8940,6 +9069,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 14598,
@@ -8956,6 +9086,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 14666,
@@ -8972,6 +9103,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 14686,
@@ -8988,6 +9120,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 14945,
@@ -9004,6 +9137,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 15408,
@@ -9020,6 +9154,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 15782,
@@ -9036,6 +9171,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 15809,
@@ -9052,6 +9188,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 15885,
@@ -9068,6 +9205,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 17711,
@@ -9084,6 +9222,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 17973,
@@ -9100,6 +9239,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 18160,
@@ -9116,6 +9256,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 18846,
@@ -9132,6 +9273,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 19318,
@@ -9148,6 +9290,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 21206,
@@ -9164,6 +9307,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 21227,
@@ -9180,6 +9324,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 21568,
@@ -9196,6 +9341,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 21984,
@@ -9212,6 +9358,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 22393,
@@ -9228,6 +9375,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 22691,
@@ -9244,6 +9392,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 22783,
@@ -9260,6 +9409,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 22949,
@@ -9276,6 +9426,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 23046,
@@ -9292,6 +9443,7 @@
         {
           "ascendancy_name": "Disciple of Varashta",
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 23265,
@@ -9308,6 +9460,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 25927,
@@ -9324,6 +9477,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 26196,
@@ -9340,6 +9494,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 26926,
@@ -9356,6 +9511,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 26945,
@@ -9372,6 +9528,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 28458,
@@ -9388,6 +9545,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 29009,
@@ -9404,6 +9562,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 29148,
@@ -9420,6 +9579,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 29391,
@@ -9436,6 +9596,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 29800,
@@ -9452,6 +9613,7 @@
         {
           "ascendancy_name": "Disciple of Varashta",
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 30265,
@@ -9468,6 +9630,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 30346,
@@ -9484,6 +9647,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 30523,
@@ -9500,6 +9664,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 30720,
@@ -9516,6 +9681,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 31175,
@@ -9532,6 +9698,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 31238,
@@ -9548,6 +9715,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 32309,
@@ -9564,6 +9732,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 32847,
@@ -9580,6 +9749,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 33180,
@@ -9596,6 +9766,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 33240,
@@ -9612,6 +9783,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 33612,
@@ -9628,6 +9800,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 34006,
@@ -9644,6 +9817,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 34199,
@@ -9660,6 +9834,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 34840,
@@ -9676,6 +9851,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 35171,
@@ -9692,6 +9868,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 35560,
@@ -9708,6 +9885,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 35645,
@@ -9724,6 +9902,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 36290,
@@ -9740,6 +9919,7 @@
         {
           "ascendancy_name": "Disciple of Varashta",
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 36891,
@@ -9756,6 +9936,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 37594,
@@ -9772,6 +9953,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 38105,
@@ -9788,6 +9970,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 38972,
@@ -9804,6 +9987,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 39037,
@@ -9820,6 +10004,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 40200,
@@ -9836,6 +10021,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 40783,
@@ -9852,6 +10038,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 40894,
@@ -9868,6 +10055,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 41372,
@@ -9884,6 +10072,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 41511,
@@ -9900,6 +10089,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 43557,
@@ -9916,6 +10106,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 43979,
@@ -9932,6 +10123,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 44299,
@@ -9948,6 +10140,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 44871,
@@ -9964,6 +10157,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 44872,
@@ -9980,6 +10174,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 45885,
@@ -9996,6 +10191,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 45899,
@@ -10012,6 +10208,7 @@
         {
           "ascendancy_name": "Disciple of Varashta",
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 46091,
@@ -10028,6 +10225,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 46554,
@@ -10044,6 +10242,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 46628,
@@ -10060,6 +10259,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 46819,
@@ -10076,6 +10276,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 46857,
@@ -10092,6 +10293,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 46989,
@@ -10108,6 +10310,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 47168,
@@ -10124,6 +10327,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 47441,
@@ -10140,6 +10344,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 47976,
@@ -10156,6 +10361,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 48030,
@@ -10172,6 +10378,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 48552,
@@ -10188,6 +10395,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 49088,
@@ -10204,6 +10412,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 49455,
@@ -10220,6 +10429,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 49512,
@@ -10236,6 +10446,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 50104,
@@ -10252,6 +10463,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 50715,
@@ -10268,6 +10480,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 50720,
@@ -10284,6 +10497,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 50837,
@@ -10300,6 +10514,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 52971,
@@ -10316,6 +10531,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 53795,
@@ -10332,6 +10548,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 54036,
@@ -10348,6 +10565,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 54447,
@@ -10364,6 +10582,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 54521,
@@ -10380,6 +10599,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 54733,
@@ -10396,6 +10616,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 55180,
@@ -10412,6 +10633,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 56284,
@@ -10428,6 +10650,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 56349,
@@ -10444,6 +10667,7 @@
         {
           "ascendancy_name": "Disciple of Varashta",
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 56783,
@@ -10460,6 +10684,7 @@
         {
           "ascendancy_name": "Disciple of Varashta",
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 56857,
@@ -10476,6 +10701,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 57710,
@@ -10492,6 +10718,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 59070,
@@ -10508,6 +10735,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 59362,
@@ -10524,6 +10752,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 59387,
@@ -10540,6 +10769,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 60269,
@@ -10556,6 +10786,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 61354,
@@ -10572,6 +10803,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 61403,
@@ -10588,6 +10820,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 61419,
@@ -10604,6 +10837,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 61842,
@@ -10620,6 +10854,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 62210,
@@ -10636,6 +10871,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 62436,
@@ -10652,6 +10888,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 62677,
@@ -10668,6 +10905,7 @@
         {
           "ascendancy_name": "Disciple of Varashta",
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 64223,

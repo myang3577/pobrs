@@ -1,4 +1,7 @@
-// Structural build comparison payloads and the loadout selection of `switch_loadout`.
+// Structural build comparison payloads, item comparisons, and the loadout selection of
+// `switch_loadout`.
+
+import type { StatDelta } from "./index";
 
 /** How an entry differs between the base and the target. */
 type DiffKind = "added" | "changed" | "removed";
@@ -137,12 +140,27 @@ interface NamedLoadout {
   readonly config_set: number;
 }
 
+/** The item of a comparison: an item of the build, or the text of another item. */
+type ComparedItem = { readonly id: number } | { readonly text: string };
+
+/** Stat changes of one change of an item. */
+interface ItemComparison {
+  readonly change: "activate" | "deactivate" | "equip" | "remove";
+  /** Name of the equipment slot or jewel socket. */
+  readonly slot: string;
+  /** Name of the item that leaves the slot. */
+  readonly replaced: string | null;
+  readonly deltas: readonly StatDelta[];
+}
+
 export type {
   BuildDiff,
   BuildStatDelta,
+  ComparedItem,
   ConfigInputDiff,
   DiffKind,
   GemDiff,
+  ItemComparison,
   ItemDiffSummary,
   ItemSlotDiff,
   LoadoutSelection,

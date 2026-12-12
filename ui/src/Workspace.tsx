@@ -7,6 +7,7 @@ import { CalcsTab } from "./tabs/CalcsTab";
 import type { CalcsTabProps } from "./tabs/CalcsTab";
 import { ConfigTab } from "./tabs/config/ConfigTab";
 import { ImportTab } from "./tabs/import/ImportTab";
+import type { ImportTabProps } from "./tabs/import/ImportTab";
 import { ItemsTab } from "./tabs/ItemsTab";
 import type { JSX } from "react";
 import { NotesTab } from "./tabs/notes/NotesTab";
@@ -28,7 +29,9 @@ interface WorkspaceProps {
   readonly baseline?: CalcsTabProps["baseline"];
   readonly workbench: Workbench;
   /** Guarded text/code build import handler. */
-  readonly onImport: (input: string) => void;
+  readonly onImport: ImportTabProps["onImport"];
+  /** Pins an imported build as the comparison. */
+  readonly onCompareImport: ImportTabProps["onCompare"];
   /** Guarded XML file build import handler. */
   readonly onImportFile: (path: string) => void;
   /** Stat whose breakdown the Calcs tab shows. */
@@ -36,6 +39,9 @@ interface WorkspaceProps {
   /** Increments when sidebar navigation should reset Calcs back to Main Skill. */
   readonly calcsTargetReset?: number | undefined;
   readonly onCalcsStatChange: (stat?: string) => void;
+  /** Whether the import box of the Import/Export tab takes the focus. */
+  readonly focusImport: boolean;
+  readonly onImportFocused: () => void;
 }
 
 function isGameLoaded({ status }: Workbench): boolean {
@@ -69,7 +75,15 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       listConfigOptions={workbench.listConfigOptions}
     />
   ),
-  Import: ({ build, workbench, onImport, onImportFile }) => (
+  Import: ({
+    build,
+    workbench,
+    onImport,
+    onCompareImport,
+    onImportFile,
+    focusImport,
+    onImportFocused,
+  }) => (
     <ImportTab
       status={workbench.status}
       build={build}
@@ -88,7 +102,10 @@ const PANELS: Readonly<Record<Tab, (props: WorkspaceProps) => JSX.Element>> = {
       onSetPlannerGeneratedItemText={workbench.edits.handleSetBuildPlannerGeneratedItemText}
       onExport={workbench.edits.handleExport}
       onImport={onImport}
+      onCompare={onCompareImport}
       onLoadData={workbench.handleLoadData}
+      focusImport={focusImport}
+      onImportFocused={onImportFocused}
     />
   ),
   Items: ({ build, workbench }) => (

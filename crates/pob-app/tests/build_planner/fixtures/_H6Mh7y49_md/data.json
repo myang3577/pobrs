@@ -599,6 +599,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "VirtuousBarrierPlayer",
         "id": "Metadata/Items/Gems/SkillGemAscendancyGemlingVirtuousBarrier",
+        "is_lineage": false,
         "is_support": false,
         "listing": "hidden",
         "name": "Virtuous Barrier",
@@ -616,6 +617,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportBlazingCriticalPlayer",
         "id": "Metadata/Items/Gems/SkillGemBlazingCriticalSupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Blazing Critical",
@@ -633,6 +635,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportBrutalityPlayerThree",
         "id": "Metadata/Items/Gems/SkillGemBrutalitySupportThree",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Brutality III",
@@ -650,6 +653,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportCloseCombatPlayerTwo",
         "id": "Metadata/Items/Gems/SkillGemCloseCombatSupportTwo",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Close Combat II",
@@ -667,6 +671,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "ClusterGrenadePlayer",
         "id": "Metadata/Items/Gems/SkillGemClusterGrenade",
+        "is_lineage": false,
         "is_support": false,
         "listing": "listed",
         "name": "Cluster Grenade",
@@ -693,6 +698,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportCooldownRecoveryPlayerTwo",
         "id": "Metadata/Items/Gems/SkillGemCooldownRecoverySupportTwo",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Cooldown Recovery II",
@@ -710,6 +716,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportDefyPlayerTwo",
         "id": "Metadata/Items/Gems/SkillGemDefySupportTwo",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Defy II",
@@ -727,6 +734,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "ExplosiveGrenadePlayer",
         "id": "Metadata/Items/Gems/SkillGemExplosiveGrenade",
+        "is_lineage": false,
         "is_support": false,
         "listing": "listed",
         "name": "Explosive Grenade",
@@ -754,6 +762,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportFireMasteryPlayer",
         "id": "Metadata/Items/Gems/SkillGemFireMasterySupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Fire Mastery",
@@ -771,6 +780,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "FlashGrenadePlayer",
         "id": "Metadata/Items/Gems/SkillGemFlashGrenade",
+        "is_lineage": false,
         "is_support": false,
         "listing": "listed",
         "name": "Flash Grenade",
@@ -796,6 +806,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "HeraldOfAshPlayer",
         "id": "Metadata/Items/Gems/SkillGemHeraldOfAsh",
+        "is_lineage": false,
         "is_support": false,
         "listing": "listed",
         "name": "Herald of Ash",
@@ -822,6 +833,7 @@
         "granted_effect_display_order": [1, 0],
         "granted_effect_id": "HighVelocityRoundsAmmoPlayer",
         "id": "Metadata/Items/Gems/SkillGemHighVelocityRounds",
+        "is_lineage": false,
         "is_support": false,
         "listing": "listed",
         "name": "High Velocity Rounds",
@@ -849,6 +861,7 @@
         "granted_effect_display_order": [1, 0],
         "granted_effect_id": "IncendiaryShotAmmoPlayer",
         "id": "Metadata/Items/Gems/SkillGemIncendiaryShot",
+        "is_lineage": false,
         "is_support": false,
         "listing": "listed",
         "name": "Incendiary Shot",
@@ -876,6 +889,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportInevitableCriticalsPlayer",
         "id": "Metadata/Items/Gems/SkillGemInevitableCriticalsSupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Inexorable Critical I",
@@ -893,6 +907,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportMagnifiedAreaPlayer",
         "id": "Metadata/Items/Gems/SkillGemMagnifiedAreaSupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Magnified Area I",
@@ -910,6 +925,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportMagnifiedAreaPlayerTwo",
         "id": "Metadata/Items/Gems/SkillGemMagnifiedAreaSupportTwo",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Magnified Area II",
@@ -927,6 +943,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportMultishotPlayerTwo",
         "id": "Metadata/Items/Gems/SkillGemMultishotSupportTwo",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Multishot II",
@@ -944,6 +961,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "OilGrenadePlayer",
         "id": "Metadata/Items/Gems/SkillGemOilGrenade",
+        "is_lineage": false,
         "is_support": false,
         "listing": "listed",
         "name": "Oil Grenade",
@@ -971,6 +989,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportPersistentGroundPlayerThree",
         "id": "Metadata/Items/Gems/SkillGemPersistentGroundSupportThree",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Persistent Ground III",
@@ -988,6 +1007,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportPinPlayerTwo",
         "id": "Metadata/Items/Gems/SkillGemPinSupportTwo",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Pin II",
@@ -1005,6 +1025,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "MeleeBowPlayer",
         "id": "Metadata/Items/Gems/SkillGemPlayerDefaultBow",
+        "is_lineage": false,
         "is_support": false,
         "listing": "hidden",
         "name": "Bow Shot",
@@ -1022,6 +1043,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "MeleeCrossbowPlayer",
         "id": "Metadata/Items/Gems/SkillGemPlayerDefaultCrossbow",
+        "is_lineage": false,
         "is_support": false,
         "listing": "hidden",
         "name": "Crossbow Shot",
@@ -1039,6 +1061,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportPotentExposurePlayer",
         "id": "Metadata/Items/Gems/SkillGemPotentExposureSupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Potent Exposure",
@@ -1056,6 +1079,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "ProlongedDurationSupportPlayerTwo",
         "id": "Metadata/Items/Gems/SkillGemProlongedDurationSupportTwo",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Prolonged Duration II",
@@ -1073,6 +1097,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "ScavengedPlatingPlayer",
         "id": "Metadata/Items/Gems/SkillGemScavengedPlating",
+        "is_lineage": false,
         "is_support": false,
         "listing": "listed",
         "name": "Scavenged Plating",
@@ -1090,6 +1115,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportShortFusePlayer",
         "id": "Metadata/Items/Gems/SkillGemShortFuseSupport",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Short Fuse I",
@@ -1107,6 +1133,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "SupportStunPlayerThree",
         "id": "Metadata/Items/Gems/SkillGemStunSupportThree",
+        "is_lineage": false,
         "is_support": true,
         "listing": "listed",
         "name": "Stun III",
@@ -1124,6 +1151,7 @@
         "granted_effect_display_order": [],
         "granted_effect_id": "TimeOfNeedPlayer",
         "id": "Metadata/Items/Gems/SkillGemTimeOfNeed",
+        "is_lineage": false,
         "is_support": false,
         "listing": "listed",
         "name": "Time of Need",
@@ -2056,6 +2084,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["Adds 7 to 11 Fire Damage"],
             "req_level": 15,
             "slot": "weapon",
@@ -2068,6 +2098,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["Gain 8% of Damage as Extra Fire Damage"],
             "req_level": 15,
             "slot": "wand",
@@ -2080,6 +2112,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["Gain 8% of Damage as Extra Fire Damage"],
             "req_level": 15,
             "slot": "staff",
@@ -2092,6 +2126,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["+14% to Fire Resistance"],
             "req_level": 15,
             "slot": "armour",
@@ -2109,6 +2145,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["Adds 1 to 20 Lightning Damage"],
             "req_level": 15,
             "slot": "weapon",
@@ -2121,6 +2159,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["Gain 8% of Damage as Extra Lightning Damage"],
             "req_level": 15,
             "slot": "wand",
@@ -2133,6 +2173,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["Gain 8% of Damage as Extra Lightning Damage"],
             "req_level": 15,
             "slot": "staff",
@@ -2145,6 +2187,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["+14% to Lightning Resistance"],
             "req_level": 15,
             "slot": "armour",
@@ -2162,6 +2206,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["16% increased Physical Damage"],
             "req_level": 15,
             "slot": "weapon",
@@ -2176,6 +2222,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["25% increased Spell Damage"],
             "req_level": 15,
             "slot": "wand",
@@ -2190,6 +2238,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["25% increased Spell Damage"],
             "req_level": 15,
             "slot": "staff",
@@ -2202,6 +2252,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["16% increased Armour, Evasion and Energy Shield"],
             "req_level": 15,
             "slot": "armour",
@@ -2219,6 +2271,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["Adds 13 to 16 Fire Damage"],
             "req_level": 30,
             "slot": "weapon",
@@ -2231,6 +2285,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["Gain 10% of Damage as Extra Fire Damage"],
             "req_level": 30,
             "slot": "wand",
@@ -2243,6 +2299,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["Gain 10% of Damage as Extra Fire Damage"],
             "req_level": 30,
             "slot": "staff",
@@ -2255,6 +2313,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["+18% to Fire Resistance"],
             "req_level": 30,
             "slot": "armour",
@@ -2272,6 +2332,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["Adds 1 to 30 Lightning Damage"],
             "req_level": 30,
             "slot": "weapon",
@@ -2284,6 +2346,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["Gain 10% of Damage as Extra Lightning Damage"],
             "req_level": 30,
             "slot": "wand",
@@ -2296,6 +2360,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["Gain 10% of Damage as Extra Lightning Damage"],
             "req_level": 30,
             "slot": "staff",
@@ -2308,6 +2374,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["+18% to Lightning Resistance"],
             "req_level": 30,
             "slot": "armour",
@@ -2325,6 +2393,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["18% increased Physical Damage"],
             "req_level": 30,
             "slot": "weapon",
@@ -2339,6 +2409,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["30% increased Spell Damage"],
             "req_level": 30,
             "slot": "wand",
@@ -2353,6 +2425,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["30% increased Spell Damage"],
             "req_level": 30,
             "slot": "staff",
@@ -2365,6 +2439,8 @@
             "can_socket_in_jewellery": true,
             "can_socket_in_unique_items": true,
             "kind": "Rune",
+            "limit": null,
+            "limit_id": null,
             "lines": ["18% increased Armour, Evasion and Energy Shield"],
             "req_level": 30,
             "slot": "armour",
@@ -5832,6 +5908,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 354,
@@ -5848,6 +5925,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 2397,
@@ -5864,6 +5942,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 2455,
@@ -5880,6 +5959,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 2491,
@@ -5896,6 +5976,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 2814,
@@ -5912,6 +5993,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 2847,
@@ -5928,6 +6010,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 3109,
@@ -5944,6 +6027,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 3365,
@@ -5960,6 +6044,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 3717,
@@ -5976,6 +6061,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 4577,
@@ -5992,6 +6078,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 4948,
@@ -6008,6 +6095,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 7390,
@@ -6024,6 +6112,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 7628,
@@ -6040,6 +6129,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 8493,
@@ -6056,6 +6146,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 9164,
@@ -6072,6 +6163,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 9737,
@@ -6088,6 +6180,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 10271,
@@ -6104,6 +6197,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 11037,
@@ -6120,6 +6214,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 11066,
@@ -6136,6 +6231,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 11257,
@@ -6152,6 +6248,7 @@
         {
           "ascendancy_name": "Gemling Legionnaire",
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 11641,
@@ -6168,6 +6265,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 11916,
@@ -6184,6 +6282,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 13081,
@@ -6200,6 +6299,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 14091,
@@ -6216,6 +6316,7 @@
         {
           "ascendancy_name": "Gemling Legionnaire",
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 14429,
@@ -6232,6 +6333,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 14572,
@@ -6248,6 +6350,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 14997,
@@ -6264,6 +6367,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 16111,
@@ -6280,6 +6384,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 17026,
@@ -6296,6 +6401,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 17150,
@@ -6312,6 +6418,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 17303,
@@ -6328,6 +6435,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 17340,
@@ -6344,6 +6452,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 17825,
@@ -6360,6 +6469,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 17882,
@@ -6376,6 +6486,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 18115,
@@ -6392,6 +6503,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 20350,
@@ -6408,6 +6520,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 20397,
@@ -6424,6 +6537,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 21077,
@@ -6440,6 +6554,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 21274,
@@ -6456,6 +6571,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 21755,
@@ -6472,6 +6588,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 22532,
@@ -6488,6 +6605,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 22556,
@@ -6504,6 +6622,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 23036,
@@ -6520,6 +6639,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 23373,
@@ -6536,6 +6656,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 23428,
@@ -6552,6 +6673,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 23888,
@@ -6568,6 +6690,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 23993,
@@ -6584,6 +6707,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 24766,
@@ -6600,6 +6724,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 24813,
@@ -6616,6 +6741,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 25513,
@@ -6632,6 +6758,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 25711,
@@ -6648,6 +6775,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 26663,
@@ -6664,6 +6792,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 26952,
@@ -6680,6 +6809,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 27853,
@@ -6696,6 +6826,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 28175,
@@ -6712,6 +6843,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 28304,
@@ -6728,6 +6860,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 28370,
@@ -6744,6 +6877,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 28542,
@@ -6760,6 +6894,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 28860,
@@ -6776,6 +6911,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 31626,
@@ -6792,6 +6928,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 32561,
@@ -6808,6 +6945,7 @@
         {
           "ascendancy_name": "Gemling Legionnaire",
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 34882,
@@ -6824,6 +6962,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 35028,
@@ -6840,6 +6979,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 35653,
@@ -6856,6 +6996,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 36169,
@@ -6872,6 +7013,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 36522,
@@ -6888,6 +7030,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 38570,
@@ -6904,6 +7047,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 39298,
@@ -6920,6 +7064,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 40341,
@@ -6936,6 +7081,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 41646,
@@ -6952,6 +7098,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 42981,
@@ -6968,6 +7115,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 44605,
@@ -6984,6 +7132,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 44765,
@@ -7000,6 +7149,7 @@
         {
           "ascendancy_name": "Gemling Legionnaire",
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 45248,
@@ -7016,6 +7166,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 46931,
@@ -7032,6 +7183,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 47363,
@@ -7048,6 +7200,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 47623,
@@ -7064,6 +7217,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 47856,
@@ -7080,6 +7234,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 48429,
@@ -7096,6 +7251,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 48588,
@@ -7112,6 +7268,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 48635,
@@ -7128,6 +7285,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 48856,
@@ -7144,6 +7302,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 49657,
@@ -7160,6 +7319,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 50516,
@@ -7176,6 +7336,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 50609,
@@ -7192,6 +7353,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 50986,
@@ -7208,6 +7370,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 51446,
@@ -7224,6 +7387,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 51825,
@@ -7240,6 +7404,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 52125,
@@ -7256,6 +7421,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 52274,
@@ -7272,6 +7438,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 52684,
@@ -7288,6 +7455,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 52746,
@@ -7304,6 +7472,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 53647,
@@ -7320,6 +7489,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 53895,
@@ -7336,6 +7506,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 54099,
@@ -7352,6 +7523,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 54127,
@@ -7368,6 +7540,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 54148,
@@ -7384,6 +7557,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 54282,
@@ -7400,6 +7574,7 @@
         {
           "ascendancy_name": "Gemling Legionnaire",
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 55536,
@@ -7416,6 +7591,7 @@
         {
           "ascendancy_name": "Gemling Legionnaire",
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 55582,
@@ -7432,6 +7608,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 55802,
@@ -7448,6 +7625,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 57039,
@@ -7464,6 +7642,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 58038,
@@ -7480,6 +7659,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 58109,
@@ -7496,6 +7676,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 58714,
@@ -7512,6 +7693,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 58814,
@@ -7528,6 +7710,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 59289,
@@ -7544,6 +7727,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 59915,
@@ -7560,6 +7744,7 @@
         {
           "ascendancy_name": "Gemling Legionnaire",
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 60287,
@@ -7576,6 +7761,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 62051,
@@ -7592,6 +7778,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 62785,
@@ -7608,6 +7795,7 @@
         {
           "ascendancy_name": "Gemling Legionnaire",
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 63259,
@@ -7624,6 +7812,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 63526,
@@ -7640,6 +7829,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 64471,
@@ -7656,6 +7846,7 @@
         {
           "ascendancy_name": null,
           "class_start_index": null,
+          "free_allocate": false,
           "grant_passive_points": 0,
           "group_id": null,
           "id": 65468,

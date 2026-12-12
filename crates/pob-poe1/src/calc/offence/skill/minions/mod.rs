@@ -12,6 +12,8 @@ mod player_conversion;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use pob_core::CalcWarnings;
+use pob_core::calc_mode::EffectNames;
 use pob_core::mod_db::{
     EvalConfig, Mod, ModDB, ModFlags, ModQueries, ModStore, ModValue, StoreState,
 };
@@ -61,7 +63,18 @@ impl<'a> Minion<'a> {
         player_db: &dyn ModStore,
         summon: &MainSkill<'a>,
     ) -> Option<Self> {
-        let kind = summon.minion_kind(env).filter(|kind| !kind.def.hostile)?;
+        Self::with_choice(env, player_db, summon, summon.saved_minion_choice())
+    }
+
+    pub(in crate::calc::offence) fn with_choice(
+        env: &'a Env<'a>,
+        player_db: &dyn ModStore,
+        summon: &MainSkill<'a>,
+        chosen: Option<&str>,
+    ) -> Option<Self> {
+        let kind = summon
+            .minion_kind_for(env, chosen)
+            .filter(|kind| !kind.def.hostile)?;
         let summon_db = summon.mod_db_with_parent(env, player_db);
         let cfg = summon.config();
         let source: (&dyn ModStore, &EvalConfig) = (&summon_db, &cfg);
@@ -124,7 +137,7 @@ impl<'a> Minion<'a> {
     /// Gives the minion the buffs and the auras of the player `env`.
     pub(in crate::calc) fn apply_buffs(&mut self, env: &Env<'_>) {
         let own = casts::own_buffs(self);
-        buffs::apply_buffs(env, &own, &mut self.env.db);
+        self.env.effect_names.buffs = buffs::apply_buffs(env, &own, &mut self.env.db);
         buffs::apply_extra_auras(env, self.kind.id, &mut self.env.db);
         if self.uses_flasks {
             let flasks = &env.flask_recoveries;
@@ -175,6 +188,7 @@ impl<'a> Minion<'a> {
         if let Some(queries) = queries {
             queries.run_without_skill(&self.env.db, &self.env.enemy_db);
         }
+        crate::calc::buffs::effect_lists::add_minion_lists(&self.env, &mut out);
         (out, total_dps, summary)
     }
 
@@ -195,7 +209,12 @@ impl<'a> Minion<'a> {
 
     /// Display name of the minion and its skill.
     pub(in crate::calc) fn label(&self) -> String {
-        format!("{}: {}", self.kind.def.name, self.skill.skill.name)
+        format!("{}: {}", self.kind.def.name, self.skill_name())
+    }
+
+    /// Name of the main skill of the minion.
+    pub(in crate::calc) fn skill_name(&self) -> &str {
+        &self.skill.skill.name
     }
 }
 
@@ -307,7 +326,11 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>, gear: Vec<SlotItem>) -> Env<'e
         skill_reservations: BTreeMap::new(),
         granted_skills: Vec::new(),
         explode_sources: Vec::new(),
-        keystones: Vec::new(),
+        // Upstream has one `env.keystonesAdded` for every actor.
+        keystones: env.keystones.clone(),
         is_minion: true,
+        calc_warnings: CalcWarnings::default(),
+        effect_names: EffectNames::default(),
+        player_item_multipliers: env.db.state.multipliers.clone(),
     }
 }

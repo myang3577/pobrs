@@ -1,6 +1,0 @@
-# upstream error: a hole in its tag list makes the modifier apply without these skills
-poe1/mods/#% reduced Essence Drain and Soulrend Projectile Speed
-# upstream error: a hole in its tag list makes the modifier apply without these skills
-poe1/mods/Caustic Arrow and Scourge Arrow fire #% more projectiles
-# upstream error: a hole in its tag list makes the modifier apply without these skills
-poe1/mods/Essence Drain and Soulrend fire # additional Projectiles

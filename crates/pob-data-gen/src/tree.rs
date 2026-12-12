@@ -188,6 +188,8 @@ pub struct TreeNode {
     /// have it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub string_id: Option<String>,
+    /// `PoE 2` ascendancy node that costs no point (upstream `isFreeAllocate`).
+    pub free_allocate: bool,
 }
 
 /// What a switchable node becomes for one class or ascendancy.

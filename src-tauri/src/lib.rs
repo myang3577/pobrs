@@ -72,10 +72,7 @@ impl DesktopState {
     }
 
     fn import_build(&self, input: &str) -> Result<BuildImportSummary, String> {
-        let mut state = self.lock()?;
-        let import = state.import_build(input).map_err(|err| err.to_string())?;
-        self.remember_last_build(&state);
-        Ok(import.into())
+        self.import_build_to(input, pob_app::ImportTarget::New, None)
     }
 
     /// Builds the UI view of the active build using an already-calculated output. `state` is
@@ -137,14 +134,6 @@ async fn switch_game(game: Game, state: State<'_, DesktopState>) -> Result<Deskt
 }
 
 #[tauri::command]
-async fn import_build(
-    input: String,
-    state: State<'_, DesktopState>,
-) -> Result<BuildImportSummary, String> {
-    run_blocking(state, move |desktop| desktop.import_build(&input)).await
-}
-
-#[tauri::command]
 async fn load_game_data(
     game: Game,
     dir: String,
@@ -164,6 +153,9 @@ async fn get_build_view(state: State<'_, DesktopState>) -> Result<Option<BuildVi
 fn desktop_builder() -> tauri::Builder<tauri::Wry> {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .manage(import::opened_links::OpenedLinks::from_args(
+            std::env::args().skip(1),
+        ))
         .register_asynchronous_uri_scheme_protocol("pobrs-asset", |ctx, request, responder| {
             let uri = request.uri().to_string();
             let state = ctx
@@ -200,7 +192,9 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
     edit::skills::with_skill_commands![
         get_app_status,
         switch_game,
-        import_build,
+        import::build_import::import_build,
+        import::build_import::evaluate_build_input,
+        import::opened_links::take_opened_links,
         load_game_data,
         assets::get_game_asset_manifest,
         get_build_view,
@@ -299,7 +293,11 @@ pub fn run() -> Result<(), tauri::Error> {
     desktop_builder()
         .invoke_handler(command_handler())
         .build(tauri::generate_context!())?
-        .run(|app, event| close_guard::handle_run_event(app, &event));
+        .run(|app, event| {
+            close_guard::handle_run_event(app, &event);
+            #[cfg(target_os = "macos")]
+            import::opened_links::handle_run_event(app, &event);
+        });
     Ok(())
 }
 
@@ -321,7 +319,7 @@ mod tests {
 
     type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-    const POE1_XML: &str = "<PathOfBuilding><Build level=\"30\" className=\"Marauder\" \
+    pub(crate) const POE1_XML: &str = "<PathOfBuilding><Build level=\"30\" className=\"Marauder\" \
         mainSocketGroup=\"1\"/>\
         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2\"/></Tree>\
         <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\" \
@@ -348,18 +346,18 @@ mod tests {
                          ]}],
             "groups": [{"id": 7, "x": 100.0, "y": 200.0, "orbits": [0, 1], "nodes": [1, 2]}],
             "nodes": [
-                {"mastery_effect_ids": [], "id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
+                {"mastery_effect_ids": [], "free_allocate": false, "id": 1, "name": "Start", "kind": "class_start", "ascendancy_name": null,
                  "class_start_index": null, "group_id": 7, "orbit": 0, "orbit_index": 0,
                  "out_edges": [2], "in_edges": [], "stats": [], "grant_passive_points": 0},
-                {"mastery_effect_ids": [], "id": 2, "name": "Brute", "kind": "notable", "ascendancy_name": null,
+                {"mastery_effect_ids": [], "free_allocate": false, "id": 2, "name": "Brute", "kind": "notable", "ascendancy_name": null,
                  "class_start_index": null, "group_id": 7, "orbit": 1, "orbit_index": 0,
                  "out_edges": [3], "in_edges": [1], "stats": ["+10 to Strength"],
                  "grant_passive_points": 0},
-                {"mastery_effect_ids": [], "id": 5, "name": "Small Jewel Socket", "kind": "jewel_socket",
+                {"mastery_effect_ids": [], "free_allocate": false, "id": 5, "name": "Small Jewel Socket", "kind": "jewel_socket",
                  "ascendancy_name": null, "class_start_index": null, "group_id": null,
                  "orbit": null, "orbit_index": null, "out_edges": [], "in_edges": [],
                  "stats": [], "grant_passive_points": 0},
-                {"mastery_effect_ids": [], "id": 3, "name": "Proxy", "kind": "normal", "ascendancy_name": null,
+                {"mastery_effect_ids": [], "free_allocate": false, "id": 3, "name": "Proxy", "kind": "normal", "ascendancy_name": null,
                  "class_start_index": null, "group_id": null, "orbit": null,
                  "orbit_index": null, "out_edges": [], "in_edges": [2], "stats": [],
                  "grant_passive_points": 0}
