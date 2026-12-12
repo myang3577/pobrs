@@ -2,9 +2,9 @@
 
 use serde_json::{Value, json};
 
-use super::eval_skill;
+use super::{NO_BOSS, eval_skill};
 use crate::common::builders::num;
-use crate::common::{fire_spell, skill_def};
+use crate::common::{eval_build, fire_spell, gem_slot, skill_def};
 
 fn physical_spell() -> Value {
     skill_def(
@@ -90,5 +90,23 @@ fn chill_that_can_stack_adds_up() -> Result<(), String> {
     let line = "Targets can be affected by two of your Chills at the same time";
     let out = eval_skill(&fire_spell("Bolt", 100.0, 100.0), &[line], config)?;
     assert_eq!(num(&out, "CurrentChill")?, 60.0);
+    Ok(())
+}
+
+#[test]
+fn the_chill_of_a_party_member_is_not_the_chill_of_the_player() -> Result<(), String> {
+    // What upstream exports for the enemy of a build that chills it by 30%.
+    let party = r#"<Party destination="All" append="false" ShowAdvanceTools="false"><ImportedBuffs name="EnemyConditions">Condition:AlreadyChilled
+Condition:Chilled</ImportedBuffs><ImportedBuffs name="EnemyMods">Multiplier:ChillEffect
+30||Multiplier:ChillEffect|BASE|-|-|-</ImportedBuffs></Party>"#;
+    let bolt = fire_spell("Bolt", 100.0, 100.0);
+    let gems = gem_slot(bolt["id"].as_str().unwrap_or_default(), false);
+    let skills = json!([bolt]);
+    let out = eval_build(&skills, &json!([]), party, &gems, NO_BOSS)?;
+    // Upstream: `CurrentChill` comes from the Chill of the player only (`CalcPerform.lua:3432`).
+    assert_eq!(num(&out, "CurrentChill")?, 0.0);
+    let chilled = format!(r#"{NO_BOSS}<Input name="conditionEnemyChilled" boolean="true"/>"#);
+    let out = eval_build(&skills, &json!([]), party, &gems, &chilled)?;
+    assert_eq!(num(&out, "CurrentChill")?, 30.0);
     Ok(())
 }

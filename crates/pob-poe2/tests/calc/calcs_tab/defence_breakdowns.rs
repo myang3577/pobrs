@@ -68,3 +68,38 @@ fn defence_slots_list_the_armour_pieces_the_global_base_and_the_conversions() ->
     assert_eq!(rows(&out, "Armour")?, Vec::<Vec<String>>::new());
     Ok(())
 }
+
+fn damage_shift_types(lines: &str) -> Result<Vec<String>, String> {
+    let out = calcs_output(&json!({}), "", "", &custom_mods(lines))?;
+    let rows = rows(&out, "PhysicalMaximumHitTaken")?;
+    let mut types: Vec<String> = rows
+        .into_iter()
+        .filter_map(|row| row.into_iter().next())
+        .collect();
+    types.sort();
+    Ok(types)
+}
+
+#[test]
+fn the_maximum_hit_shows_the_damage_shift_of_upstream() -> Result<(), String> {
+    // Upstream's mod cache keeps a third of 5% as 1.6666666666667, so 94.9999...% is left as
+    // Physical, which `%d` shows as 94.
+    assert_eq!(
+        damage_shift_types("5% of Physical Damage from Hits taken as Damage of a Random Element")?,
+        [
+            "1% as Cold",
+            "1% as Fire",
+            "1% as Lightning",
+            "94% as Physical"
+        ]
+    );
+    // Upstream does not limit the shares to 100% (`CalcDefence.lua:2357-2378`).
+    assert_eq!(
+        damage_shift_types(
+            "60% of Physical Damage from Hits taken as Fire Damage\n\
+             60% of Physical Damage from Hits taken as Cold Damage"
+        )?,
+        ["60% as Cold", "60% as Fire"]
+    );
+    Ok(())
+}

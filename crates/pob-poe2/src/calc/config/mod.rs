@@ -25,7 +25,7 @@ pub(super) use self::charges::calculate as calculate_charges;
 pub(super) use self::enemy::exposure::{record_config_exposure_effect, record_exposure_effect};
 pub(super) use self::enemy::modifiers::apply_enemy_modifiers;
 pub(super) use self::enemy::{
-    boss_skill, boss_tier, defence_level as enemy_defence_level, shock_stack_count,
+    CurrentAilments, boss_skill, boss_tier, defence_level as enemy_defence_level, shock_stack_count,
 };
 pub(super) use self::minions::apply_minion_effects;
 pub(in crate::calc) use self::view::ConfigView;

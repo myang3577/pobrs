@@ -78,16 +78,16 @@ describe(statDelta, () => {
   const NEG_INF = Number.NEGATIVE_INFINITY;
 
   it.each([
-    { current: 50_000, previous: INF, text: "∞ → 50,000" },
-    { current: 50_000, previous: NEG_INF, text: "-∞ → 50,000" },
-    { current: 50_000, previous: Number.NaN, text: "NaN → 50,000" },
-    { current: INF, previous: 50_000, text: "50,000 → ∞" },
-    { current: NEG_INF, previous: -2.5, text: "-2.5 → -∞" },
-    { current: Number.NaN, previous: 50_000, text: "50,000 → NaN" },
-    { current: NEG_INF, previous: INF, text: "∞ → -∞" },
-    { current: Number.NaN, previous: INF, text: "∞ → NaN" },
-    { current: INF, previous: NEG_INF, text: "-∞ → ∞" },
-    { current: INF, previous: Number.NaN, text: "NaN → ∞" },
+    { current: 50_000, previous: INF, text: "inf → 50,000" },
+    { current: 50_000, previous: NEG_INF, text: "-inf → 50,000" },
+    { current: 50_000, previous: Number.NaN, text: "nan → 50,000" },
+    { current: INF, previous: 50_000, text: "50,000 → inf" },
+    { current: NEG_INF, previous: -2.5, text: "-2.5 → -inf" },
+    { current: Number.NaN, previous: 50_000, text: "50,000 → nan" },
+    { current: NEG_INF, previous: INF, text: "inf → -inf" },
+    { current: Number.NaN, previous: INF, text: "inf → nan" },
+    { current: INF, previous: NEG_INF, text: "-inf → inf" },
+    { current: INF, previous: Number.NaN, text: "nan → inf" },
   ])(
     "marks a move from $previous to $current as a neutral transition",
     ({ current, previous, text }) => {

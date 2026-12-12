@@ -75,13 +75,15 @@ impl NumberFormat {
     }
 }
 
+/// The text of upstream's `LuaJIT` `string.format` for a value that is not finite. A `%d` format
+/// casts the value to an integer, which depends on the platform, so it takes the same text.
 const fn non_finite_text(value: f64) -> &'static str {
     if value.is_nan() {
-        "NaN"
+        "nan"
     } else if value > 0.0 {
-        "∞"
+        "inf"
     } else {
-        "-∞"
+        "-inf"
     }
 }
 
@@ -123,7 +125,10 @@ mod tests {
             ("+.1f%%", 12.0, "+12.0%"),
             ("+d%%", -20.0, "-20%"),
             ("d", -0.4, "0"),
-            (".0f", f64::INFINITY, "∞"),
+            // `LuaJIT` 2.1 in the upstream image: `string.format("%+.1f", 0/0)` is `nan`.
+            (".0f", f64::INFINITY, "inf"),
+            ("+.0f", f64::NEG_INFINITY, "-inf"),
+            ("+.1f", f64::NAN, "nan"),
             (".1f", 999.0, "999.0"),
         ] {
             assert_eq!(format(spec, value, false)?, want, "{spec} {value}");
@@ -145,8 +150,9 @@ mod tests {
         let format = NumberFormat::try_from("d%%".to_owned())?;
         assert_eq!(format.format_change(5.0, true), "+5%");
         assert_eq!(format.format_change(-5.0, true), "-5%");
-        assert_eq!(format.format_change(f64::INFINITY, true), "+∞%");
-        assert_eq!(format.format_change(f64::NEG_INFINITY, true), "-∞%");
+        assert_eq!(format.format_change(f64::INFINITY, true), "+inf%");
+        assert_eq!(format.format_change(f64::NEG_INFINITY, true), "-inf%");
+        assert_eq!(format.format_change(f64::NAN, true), "nan%");
         Ok(())
     }
 

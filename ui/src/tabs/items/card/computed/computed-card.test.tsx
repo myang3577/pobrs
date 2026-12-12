@@ -4,6 +4,7 @@ import { ItemCard } from "../ItemCard";
 import type { ItemCardContent } from "../../../../backend/types";
 import type { ItemCardSource } from "./item-cards";
 import { ItemCardsProvider } from "./ItemCardsProvider";
+import { parseItemCard } from "../../../../backend/validate/item-craft/card";
 
 /** Index of the Physical Damage line in `RAW`. */
 const DAMAGE_LINE = 8;
@@ -133,6 +134,19 @@ describe("computed item card", () => {
     expect(toggleLine).toHaveBeenCalledWith(ITEM_ID, DAMAGE_LINE);
     const off = screen.getByRole("button", { name: "+20 to Dexterity" });
     expect(off.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("shows a line that the item text does not hold as text, not as a button", () => {
+    // The backend sends a line without an index as `"source": null`.
+    const rune: unknown = JSON.parse(
+      '{"disabled":false,"kind":"rune","range_text":"+12% to Fire Resistance",' +
+        '"section":"explicit","source":null,"supported":true,"text":"+12% to Fire Resistance"}',
+    );
+    const card = parseItemCard({ ...CARD, lines: [...CARD.lines, rune] }, "item_card");
+    renderCard({ [ITEM_ID]: card }, vi.fn<ItemCardQuery>());
+    expect(screen.getByText("+12% to Fire Resistance").tagName).toBe("LI");
+    expect(screen.queryByRole("button", { name: "+12% to Fire Resistance" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Adds 7 to 26 Physical Damage" })).toBeDefined();
   });
 
   it("asks the backend for other item text and keeps ranges in a database", async () => {

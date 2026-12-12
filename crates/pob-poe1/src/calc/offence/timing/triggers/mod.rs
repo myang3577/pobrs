@@ -110,7 +110,14 @@ impl<'e, 'p> TriggerContext<'e, 'p> {
                     ..trigger
                 })
             }
-            Handler::WhileChannelling => channelling::calculate(self, out),
+            Handler::WhileChannelling => {
+                let trigger = channelling::calculate(self, out);
+                // Without a channelling skill or a skill that it triggers (`CalcTriggers.lua:256`).
+                if trigger.is_none() {
+                    out.assumes_self_cast = true;
+                }
+                trigger
+            }
             Handler::Focus => Some(Trigger {
                 name: Some("Focus".to_owned()),
                 ..focus::calculate(self, out)?

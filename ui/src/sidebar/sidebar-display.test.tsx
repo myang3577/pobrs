@@ -23,6 +23,7 @@ const BASE_ROW: SidebarRow = {
   note: null,
   scale: 1,
   skill_part: null,
+  source: null,
   text: "4,321",
 };
 
@@ -80,6 +81,19 @@ describe("sidebar rows", () => {
     const part = row(sidebar, "SkillDPS:0").querySelector(".stat-skill-part");
     expect(part?.textContent).toBe("Combined Average Projectiles");
     expect(row(sidebar, "Life").querySelector(".stat-skill-part")).toBeNull();
+  });
+
+  it("shows the skill of a best effect on a line under the row, as upstream does", () => {
+    const ignite = { ...BASE_ROW, key: "SkillDPS:1", label: "Best Ignite DPS", source: "Arc" };
+    const sidebar = renderSidebar({ player: [{ blocks: [[ignite]], title: "Offence" }] });
+    const lines = [...row(sidebar, "SkillDPS:1").querySelectorAll("dd")].map((line) => [
+      line.className,
+      line.textContent,
+    ]);
+    expect(lines).toStrictEqual([
+      ["", "4,321"],
+      ["stat-skill-source", "from Arc"],
+    ]);
   });
 
   it("puts the sections of a minion before those of the player", () => {

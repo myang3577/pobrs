@@ -19,7 +19,7 @@ use crate::calc::setup::Env;
 /// The effects of a skill that a minion uses.
 pub(in crate::calc) struct MinionCast<'c> {
     /// Modifiers of the minion.
-    minion_db: &'c ModDB<'c>,
+    pub(in crate::calc) minion_db: &'c ModDB<'c>,
     pub(in crate::calc) skill_db: &'c ModDB<'c>,
     pub(in crate::calc) cfg: &'c EvalConfig,
     pub(in crate::calc) types: &'c BTreeSet<String>,
@@ -27,6 +27,11 @@ pub(in crate::calc) struct MinionCast<'c> {
     /// Modifier source of the skill.
     source: String,
     skill_name: &'c str,
+    /// The sources `Skill:<name>` of the skill and its supports, with upstream's `Skill:<id>`
+    /// (`grantedEffect.modSource`).
+    pub(in crate::calc) skill_ids: Vec<(String, String)>,
+    /// The name of the minion when the player raises it as a spectre (`skillFlags.spectre`).
+    pub(in crate::calc) spectre: Option<&'c str>,
 }
 
 impl MinionCast<'_> {
@@ -49,6 +54,19 @@ impl MinionCast<'_> {
     /// Whether the player gets the buff that `m` belongs to.
     pub(in crate::calc) fn affects_player(&self, m: &Mod) -> bool {
         self.is_from_skill(m) && self.has_data("buffAllies")
+    }
+
+    /// `(1 + inc / 100) * more` of `BuffEffect` of a buff that the player gets: that of the
+    /// skill for a buff of the skill, else that of the minion (`CalcPerform.lua:2894-2914`).
+    pub(in crate::calc) fn ally_buff_effect(&self, m: &Mod) -> f64 {
+        let global = EvalConfig::default();
+        let (store, cfg) = if self.is_from_skill(m) {
+            (self.skill_db, self.cfg)
+        } else {
+            (self.minion_db, &global)
+        };
+        let names = ["BuffEffect"];
+        (1.0 + store.sum(ModType::Inc, &names, cfg) / 100.0) * store.more(&names, cfg)
     }
 
     /// Whether every minion gets the buff that `m` belongs to.
@@ -115,6 +133,10 @@ fn visit_minion(minion: &Minion<'_>, visit: &mut dyn FnMut(&MinionCast<'_>)) {
             condition.is_none_or(|name| db.flag(&[&format!("Condition:{name}")], &cfg))
         };
         let source = format!("Skill:{}", skill.skill.name);
+        let skill_ids = std::iter::once(skill.skill)
+            .chain(skill.supports.iter().map(|support| support.skill))
+            .map(|def| (format!("Skill:{}", def.name), format!("Skill:{}", def.id)))
+            .collect();
         let effects = global_effects(env, skill, &source)
             .into_iter()
             .filter(|(_, meta)| {
@@ -130,6 +152,11 @@ fn visit_minion(minion: &Minion<'_>, visit: &mut dyn FnMut(&MinionCast<'_>)) {
             effects,
             source,
             skill_name: &skill.skill.name,
+            skill_ids,
+            spectre: minion
+                .kind
+                .is_spectre
+                .then_some(minion.kind.def.name.as_str()),
         });
     }
 }

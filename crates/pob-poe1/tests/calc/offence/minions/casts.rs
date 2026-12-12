@@ -13,18 +13,7 @@ use pob_poe1::calc::Poe1CalcOutput;
 /// `given`.
 fn cry(data: &[&str], given: Value) -> Result<Poe1CalcOutput, Box<dyn std::error::Error>> {
     let mut world = World::new()?;
-    let data: Vec<Value> = data
-        .iter()
-        .map(|key| skill_data(key, &json!(true)))
-        .collect();
-    world.skill(
-        "MinionCry",
-        json!({"skill_types": ["Buff"], "base_mods": data, "stat_sets": stat_sets(&[], given)}),
-    );
-    world.minion(
-        "TestMinion",
-        json!({"skill_list": ["MinionStrike", "MinionCry"]}),
-    );
+    world.with_cry("TestMinion", data, given);
     world.run(SUMMON_GROUP)
 }
 

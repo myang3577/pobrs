@@ -1,6 +1,7 @@
 //! `FullDPS` aggregation across enabled skill groups (`CalcOffence.lua`).
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
+use pob_core::mod_db::{EvalConfig, ModStore};
 use pob_core::{FullDpsPart, FullDpsSkillRow};
 
 use super::super::OtherWeaponSet;
@@ -271,14 +272,22 @@ impl GroupEvaluation<'_> {
         if minion.is_some() && !summary.deals_damage() {
             totals.cull = totals.cull.max(summary.cull_multiplier);
         } else {
-            // The minion skill is the part name. When the minion deals damage, the player row
-            // shows `infoMessage2` instead (`Calcs.lua:373-391`, `CalcPerform.lua:1282`).
-            let skill_part = minion
-                .as_ref()
-                .filter(|minion| minion.summary.total_dps <= 0.0)
-                .map(|minion| minion.skill_name.as_str());
+            let counted_once = minion.is_some() && counts_once(self.triggers.env, main);
+            // The minion skill is the part name (`CalcPerform.lua:1282`). When the minion deals
+            // damage, the player row shows `infoMessage2` if the skill has one
+            // (`Calcs.lua:377-391`).
+            let skill_part = match &minion {
+                Some(minion) if counted_once && minion.summary.total_dps > 0.0 => {
+                    Some("Skill Damage")
+                }
+                minion => minion.as_ref().map(|minion| minion.skill_name.as_str()),
+            };
             let name = &main.skill.name;
-            totals.add((name, skill_part), rows.row(name, main.gem), &summary);
+            let mut row = rows.row(name, main.gem);
+            if counted_once {
+                row.count = 1.0;
+            }
+            totals.add((name, skill_part), row, &summary);
         }
     }
 
@@ -313,4 +322,14 @@ impl GroupEvaluation<'_> {
             summary,
         })
     }
+}
+
+/// Whether the hits of Absolution count once for all its minions, with the config option
+/// "Absolution: Count skill damage once" (`Calcs.lua:377-381`).
+fn counts_once(env: &Env, main: &MainSkill<'_>) -> bool {
+    main.skill.name == "Absolution"
+        && env.db.flag(
+            &["Condition:AbsolutionSkillDamageCountedOnce"],
+            &EvalConfig::default(),
+        )
 }
