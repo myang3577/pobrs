@@ -175,21 +175,21 @@ fn enemy_damages(env: &Env, constants: &Poe2Constants) -> ([f64; TYPE_COUNT], f6
     (damages, default_pen)
 }
 
+/// Percent of the damage of type `s_name` that the player takes as `d_name`: the share for all
+/// damage plus the share for hits, each a sum of its own (`CalcDefence.lua:2367-2369`).
 fn taken_as_share(env: &Env, c: &EvalConfig, s_name: &str, d_name: &str, ele: bool) -> f64 {
-    let mut names = vec![
-        format!("{s_name}DamageTakenAs{d_name}"),
-        format!("{s_name}DamageFromHitsTakenAs{d_name}"),
-    ];
-    if ele {
-        names.push(format!("ElementalDamageTakenAs{d_name}"));
-        names.push(format!("ElementalDamageFromHitsTakenAs{d_name}"));
-    }
-    let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-    env.db.sum(ModType::Base, &refs, c).max(0.0)
+    let sum = |kind: &str| {
+        let own = format!("{s_name}{kind}{d_name}");
+        let elemental = format!("Elemental{kind}{d_name}");
+        let names: &[&str] = if ele { &[&own, &elemental] } else { &[&own] };
+        env.db.sum(ModType::Base, names, c)
+    };
+    sum("DamageTakenAs") + sum("DamageFromHitsTakenAs")
 }
 
 /// Shares of each damage type taken as each type, as fractions and in percent
-/// (`damageShiftTable`, `CalcDefence.lua:2357-2378`).
+/// (`damageShiftTable`, `CalcDefence.lua:2357-2378`). The shares to other types are not limited;
+/// the share to the type itself is what they leave of 100%.
 fn taken_as_matrix(
     env: &Env,
 ) -> (
@@ -197,7 +197,6 @@ fn taken_as_matrix(
     [[f64; TYPE_COUNT]; TYPE_COUNT],
 ) {
     let c = cfg();
-    let mut matrix = [[0.0; TYPE_COUNT]; TYPE_COUNT];
     let mut percents = [[0.0; TYPE_COUNT]; TYPE_COUNT];
     for (src, s_name) in TYPE_NAMES.iter().enumerate() {
         let mut total = 0.0;
@@ -207,23 +206,12 @@ fn taken_as_matrix(
                 continue;
             }
             let share = taken_as_share(env, &c, s_name, d_name, ele);
-            matrix[src][dst] = share;
+            percents[src][dst] = share;
             total += share;
         }
-        if total > 100.0 {
-            let scale = 100.0 / total;
-            for cell in &mut matrix[src] {
-                *cell *= scale;
-            }
-            total = 100.0;
-        }
-        percents[src] = matrix[src];
-        percents[src][src] = 100.0 - total;
-        for cell in &mut matrix[src] {
-            *cell /= 100.0;
-        }
-        matrix[src][src] = 1.0 - total / 100.0;
+        percents[src][src] = (100.0 - total).max(0.0);
     }
+    let matrix = percents.map(|row| row.map(|percent| percent / 100.0));
     (matrix, percents)
 }
 
