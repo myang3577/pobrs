@@ -16,6 +16,7 @@ mod spell_hit;
 mod warcry;
 mod weapon;
 
+pub(super) use ailment_chances::enemy_stun;
 pub(super) use hit_time::{
     HitTiming, HitTimingInput, has_fixed_hit_time, has_fixed_use_time, has_no_use_time,
     has_normal_speed, hit_rate, hit_timing,
@@ -103,6 +104,9 @@ pub(super) fn record(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     if !inp.is_attack {
         spell_hit::record_spell_hit_scaling(inp, out);
         ailment_chances::record_spell_ailments(inp, out);
+        // The stun of an attack is in the output of each weapon.
+        let stun = enemy_stun(inp.env, inp.db, inp.setup, &inp.passes[0]);
+        out.set("EnemyStunThresholdMod", stun.threshold_mod);
+        out.set("EnemyStunDuration", stun.duration);
     }
-    ailment_chances::record_stun(inp, &inp.passes[0], out);
 }

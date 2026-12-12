@@ -10,7 +10,7 @@ const WEAPON: &str = r#""weapon": { "phys_min": 10, "phys_max": 20, "fire_min": 
 fn base(name: &str, item_type: &str) -> Value {
     let text = format!(
         r#"{{ "implicit_mod_types": [], "name": "{name}", "item_type": "{item_type}", "tags": [], "req_level": 1,
-            "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, {WEAPON} }}"#
+            "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false, {WEAPON} }}"#
     );
     serde_json::from_str(&text).unwrap_or(Value::Null)
 }

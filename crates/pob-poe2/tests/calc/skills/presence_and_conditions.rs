@@ -3,7 +3,9 @@
 use serde_json::{Value, json};
 
 use crate::common::builders::{mod_json, num};
-use crate::common::{eval_build, eval_simple, fire_spell, gem_slot, skill_with_stat_map};
+use crate::common::{
+    eval_build, eval_simple, fire_spell, gem_slot, skill_def, skill_with_stat_map,
+};
 use pob_poe2::calc::CalcOutput;
 
 const NO_RESIST: &str =
@@ -116,6 +118,48 @@ fn channelling_raises_stun_threshold() -> Result<(), String> {
     )?;
     let base = num(&idle, "StunThreshold")?;
     assert!((num(&channelling, "StunThreshold")? - 2.0 * base).abs() <= 1.0);
+    Ok(())
+}
+
+/// A disabled skill keeps its skill types, so a channelling skill that the equipment cannot use
+/// still sets `Channelling`. Upstream: Parry without a buckler and Focused Channel raise the stun
+/// threshold from 1580 to 2370 (`CalcPerform.lua:460`).
+#[test]
+fn disabled_channelling_skill_still_channels() -> Result<(), String> {
+    let types = ["Attack", "Melee", "Channel", "RequiresShield"];
+    let skill = skill_def(
+        "ChannelTest",
+        Some(1.0),
+        &types,
+        &["attack", "melee"],
+        &json!([]),
+    );
+    let skills = json!([skill]);
+    let gem = gem_slot("ChannelTest", false);
+    let line = custom("50% increased Stun Threshold while Channelling");
+    let idle = eval_build(&skills, &json!([]), "", &gem, "")?;
+    let channelling = eval_build(&skills, &json!([]), "", &gem, &line)?;
+    assert_eq!(num(&channelling, "CombinedDPS")?, 0.0);
+    let base = num(&idle, "StunThreshold")?;
+    assert!((num(&channelling, "StunThreshold")? - 1.5 * base).abs() <= 1.0);
+    Ok(())
+}
+
+/// The main skill of the player sets `UsedMovementSkillRecently` when it is a movement skill
+/// (`CalcPerform.lua:451`).
+#[test]
+fn movement_skill_is_used_recently() -> Result<(), String> {
+    let line = custom("50% increased Stun Threshold if you've used a Movement Skill Recently");
+    let threshold = |types: &[&str]| -> Result<f64, String> {
+        let skill = skill_def("MoveTest", Some(1.0), types, &["spell"], &json!([]));
+        let gem = gem_slot("MoveTest", false);
+        num(
+            &eval_build(&json!([skill]), &json!([]), "", &gem, &line)?,
+            "StunThreshold",
+        )
+    };
+    let still = threshold(&["Spell"])?;
+    assert!((threshold(&["Spell", "Movement"])? - 1.5 * still).abs() <= 1.0);
     Ok(())
 }
 
