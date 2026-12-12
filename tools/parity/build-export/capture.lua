@@ -1,12 +1,14 @@
--- Writes the in-game build planner files (`.build`) of PathOfBuilding-PoE2 for each build.
+-- Writes the in-game build planner files (`.build`) of PathOfBuilding-PoE2 for one build.
 -- Run inside the PoB Docker container with working directory `/pob/src`:
---   LUA_PATH="/tools/?.lua;..." luajit /tools/capture.lua <id>
--- For each `<id>.xml`, it writes to `<id>/`:
+--   LUA_PATH="/tools/?.lua;..." luajit /tools/capture.lua <build xml> <case>
+-- It writes to `/out/<case>/`:
 --   selected.build: the sets and the text that the Import/Export tab selects after the load.
 --   active.build: the active sets, with an author and a description.
 --   loadouts/: the files of "Export All Loadouts".
+--   error.txt: in place of the files, the error when upstream fails on the build.
 
-local id = assert(arg[1], "build ID must be set")
+local xml_path = assert(arg[1], "build XML must be set")
+local case = assert(arg[2], "case must be set")
 
 dofile("HeadlessWrapper.lua")
 
@@ -30,7 +32,6 @@ local function capture(xml_path, dir)
 	file:close()
 	runCallback("OnFrame")
 
-	lfs.mkdir(dir)
 	local importTab = build.importTab
 	export(dir .. "/selected.build", importTab:GetBuildPlannerMetadata(), {
 		specIndex = importTab.exportSpecIndex,
@@ -58,4 +59,19 @@ local function capture(xml_path, dir)
 	assert(#errors == 0, table.concat(errors, "\n"))
 end
 
-capture("/in/" .. id .. ".xml", "/out/" .. id)
+local dir = "/out/" .. case
+lfs.mkdir(dir)
+local ok, err = xpcall(capture, debug.traceback, xml_path, dir)
+if not ok then
+	-- Keep no file of a build that upstream fails on.
+	local loadouts = dir .. "/loadouts"
+	if lfs.attributes(loadouts) then
+		for name in lfs.dir(loadouts) do
+			if name:match("%.build$") then os.remove(loadouts .. "/" .. name) end
+		end
+		lfs.rmdir(loadouts)
+	end
+	os.remove(dir .. "/selected.build")
+	os.remove(dir .. "/active.build")
+	write(dir .. "/error.txt", tostring(err) .. "\n")
+end

@@ -2,6 +2,8 @@
 //! item set of a build as JSON (`Modules/BuildExportPoE2.lua`).
 
 mod content;
+#[cfg(test)]
+mod content_tests;
 mod edits;
 #[cfg(test)]
 mod edits_tests;

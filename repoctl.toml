@@ -43,15 +43,3 @@ reason = "Path of Exile item terminology: implicits are the fixed modifiers of a
 [[words]]
 word = "explicits"
 reason = "Path of Exile item terminology: explicits are the rolled modifiers of an item."
-
-[[words]]
-word = "criticals"
-reason = "Prefix of PoE 2 passive node IDs (`stringId`, for example `criticals51_`) in build planner test fixtures."
-
-[[words]]
-word = "Ingition"
-reason = "Upstream PoE 2 gem variant ID (`ArbitersIngitionSupport`) in build planner test fixtures."
-
-[[words]]
-word = "Encumberance"
-reason = "Upstream PoE 2 gem tag (`Encumberance`) in build planner test fixtures."
