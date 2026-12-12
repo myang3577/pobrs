@@ -188,7 +188,9 @@ fn a_build_whose_sets_are_not_loadouts_has_no_loadout_files() -> TestResult {
 
 #[test]
 fn a_build_with_supports_runes_and_flasks() -> TestResult {
-    check_active("FxGea2RhOoqd")
+    check_selected("FxGea2RhOoqd")?;
+    check_active("FxGea2RhOoqd")?;
+    check_loadouts("FxGea2RhOoqd")
 }
 
 /// An advanced copy of a unique belt lists its modifiers in the stat order of upstream
