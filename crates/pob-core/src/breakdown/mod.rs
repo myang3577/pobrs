@@ -9,11 +9,13 @@ pub mod defence;
 mod full_dps;
 pub mod lua_format;
 pub mod offence;
+mod slots;
 pub mod warcry;
 
 pub use self::calc::{BreakdownTable, Breakdowns, CalcBreakdown};
 pub use self::chain::{AreaBreakpoints, MultiChain, area, crit_dot, dot, simple};
 pub use self::full_dps::{FullDpsPart, FullDpsSkillRow};
+pub use self::slots::{SlotRow, slot_table};
 
 use serde::{Deserialize, Serialize};
 

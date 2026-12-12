@@ -101,6 +101,21 @@ pub(crate) fn weapon_base(
     })
 }
 
+/// Builds an armour base item JSON definition with its armour, evasion, energy shield, and ward.
+pub(crate) fn armour_base(name: &str, item_type: &str, [ar, ev, es, ward]: [f64; 4]) -> Value {
+    json!({
+        "implicit_mod_types": [],
+        "name": name, "item_type": item_type, "tags": [],
+        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+        "granted_skills_have_no_reservation": false,
+        "armour": {
+            "armour_min": ar, "armour_max": ar, "evasion_min": ev, "evasion_max": ev,
+            "energy_shield_min": es, "energy_shield_max": es, "ward_min": ward,
+            "ward_max": ward, "block_chance": 0.0, "movement_penalty": 0.0
+        }
+    })
+}
+
 /// Builds a skill definition with explicit `constant_stats` and `stat_map`.
 pub(crate) fn mapped_skill(
     id: &str,
