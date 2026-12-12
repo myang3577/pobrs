@@ -136,7 +136,7 @@ function lifeBreakdown(build: BuildView, finalValue: number): StatBreakdown {
       mod_name: "Life",
       mod_type: "MORE",
       primary: true,
-      source: "Config:Custom",
+      source: "Custom",
       value: 10,
     },
   ];
@@ -212,7 +212,7 @@ function genericBreakdown(build: BuildView, stat: string, finalValue: number): S
       mod_name: stat,
       mod_type: "MORE",
       primary: true,
-      source: "Config:Custom",
+      source: "Custom",
       value: 20,
     },
   ];

@@ -53,9 +53,11 @@ fn critical_chance_uses_the_base_override_before_scaling() -> TestResult {
     assert_eq!(crit.inc_total, 50.0);
     assert_eq!(crit.override_value, None);
     assert_eq!(crit.final_value, 30.0);
-    assert!(crit.entries.iter().any(|row| row.primary
-        && row.source == "Config:Custom"
-        && row.mod_name == "CritChanceBase"));
+    assert!(
+        crit.entries
+            .iter()
+            .any(|row| row.primary && row.source == "Custom" && row.mod_name == "CritChanceBase")
+    );
     Ok(())
 }
 

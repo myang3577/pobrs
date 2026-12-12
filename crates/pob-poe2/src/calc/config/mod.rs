@@ -80,15 +80,14 @@ pub(super) fn apply_buff_effects(env: &mut Env, skill_mods: &[Mod], skill_cfg: &
 
 /// Adds the modifiers that the user writes in the config.
 pub(super) fn apply_custom_mods(env: &mut Env) {
-    let Some(text) = env.config.strings.get("customMods").cloned() else {
-        return;
-    };
-    for line in text
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty() && !line.starts_with('#') && !line.starts_with('/'))
-    {
-        env.add_line(line, "Config:Custom");
+    for (source, text) in env.config.custom_mods.clone() {
+        for line in text
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && !line.starts_with('#') && !line.starts_with('/'))
+        {
+            env.add_line(line, &source);
+        }
     }
 }
 

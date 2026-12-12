@@ -206,7 +206,7 @@ fn extra_auras_and_enemy_debuffs_export() -> Result<(), String> {
     let exports = exports(&[debuff], &format!("{NO_BOSS}{extra}"))?;
     assert_eq!(
         exports.text(PartyBox::Aura),
-        "extraAura\n10|Config:Custom|FireResist|BASE|-|-|-\n---"
+        "extraAura\n10|Custom|FireResist|BASE|-|-|-\n---"
     );
     assert_eq!(
         exports.text(PartyBox::EnemyMods),

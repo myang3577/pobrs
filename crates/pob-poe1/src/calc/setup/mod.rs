@@ -212,8 +212,8 @@ fn add_nodes(
 /// Adds the custom modifiers of the config set (`ConfigTab:BuildModList`). Lines that the parser
 /// cannot fully read are ignored.
 fn add_custom_mods(db: &mut ModDB<'_>, config: &Config) {
-    for line in config.custom_mods() {
-        let result = parse_line(&line).with_source("Config:Custom");
+    for (source, line) in config.custom_mods() {
+        let result = parse_line(&line).with_source(source);
         if result.is_complete() {
             for m in result.mods {
                 db.add_mod(m);
