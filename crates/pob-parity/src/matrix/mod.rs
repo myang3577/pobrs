@@ -206,9 +206,6 @@ pub(crate) fn diff_case(corpus: &Path, id: &str, bundle: &GameBundle) -> Result<
     let Some(case) = matrix.cases.first().cloned() else {
         return Err(format!("no case {id} in {total_keys} cases"));
     };
-    if let Ok(path) = std::env::var("DBG_DUMP_XML") {
-        let _ = std::fs::write(path, matrix.render(&case)?);
-    }
     let run = evaluate::run(&matrix, bundle);
     let mut text = format!("base: {}\n", case.base);
     for (region, value) in case.regions() {
