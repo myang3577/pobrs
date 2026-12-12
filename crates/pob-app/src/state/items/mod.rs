@@ -14,6 +14,7 @@ mod forbidden_tests;
 mod item_ranking;
 #[cfg(test)]
 mod item_ranking_tests;
+mod migrate;
 mod pool;
 mod reader;
 #[cfg(test)]

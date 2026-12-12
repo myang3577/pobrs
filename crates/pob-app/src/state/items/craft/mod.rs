@@ -292,6 +292,22 @@ fn apply_patch(
     editor.edit_mods(game, patch, notable)
 }
 
+/// Applies `patches` in order to a copy of `raw`, an item that is not in the build.
+pub(in crate::state::items) fn crafted_item(
+    game: Game,
+    raw: &RawItem,
+    patches: &[ItemCraftPatch],
+    data: &GameDataBundle,
+) -> Result<RawItem, AppError> {
+    let mut item = raw.clone();
+    for patch in patches {
+        let mut editor = CraftText::new(game, &item, Some(data));
+        apply_patch(game, &mut editor, patch, Some(data), None)?;
+        item = editor.finish(game, &item, Some(data));
+    }
+    Ok(item)
+}
+
 impl AppState {
     /// Applies a crafting patch to an equipped or unequipped item and records it for undo.
     ///

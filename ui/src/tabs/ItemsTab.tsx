@@ -36,6 +36,7 @@ function ItemsTab(props: ItemsTabProps): JSX.Element {
           onEquip={edits.handleEquipCustomItem}
           onAddToPool={edits.handleAddItem}
           onEquipped={view.handleSelectSlot}
+          onMigrate={edits.handleMigrateItemText}
           onPreviewEquip={edits.handlePreviewEquipItem}
           listRares={props.listRares}
           character={view.character}

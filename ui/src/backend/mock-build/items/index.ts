@@ -374,6 +374,7 @@ type ItemMockCommands = ReturnType<typeof createItemControlMockCommands> &
     | "equipCustomItem"
     | "equipPoolItem"
     | "itemCard"
+    | "migratedItemText"
     | "setCharacterRune"
     | "toggleFlask"
     | "unequipSlot"
@@ -444,6 +445,8 @@ function createItemMockCommands(
     itemCard: async () => {
       throw new Error("the demo does not compute item cards");
     },
+    // The demo has no equipped item data to copy from.
+    migratedItemText: async (rawText) => rawText,
     setCharacterRune: async (slot, runeName) =>
       edit((build) => setCharacterRune(build, slot, runeName)),
     toggleFlask: async (slot) => edit((build) => toggleFlask(build, slot)),

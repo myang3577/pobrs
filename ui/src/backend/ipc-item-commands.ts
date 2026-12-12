@@ -33,6 +33,7 @@ type ItemCommands = Pick<
   | "equipPoolItem"
   | "compareItem"
   | "itemCard"
+  | "migratedItemText"
   | "previewEquipItem"
   | "previewUpdateItemText"
   | "setCharacterRune"
@@ -46,6 +47,13 @@ type ItemCommands = Pick<
   | "updateItemCraft"
   | "updateItemText"
 >;
+
+function parseMigratedItemText(value: unknown): string {
+  if (typeof value !== "string") {
+    throw new TypeError("migrated_item_text: expected item text");
+  }
+  return value;
+}
 
 function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
   return {
@@ -76,6 +84,8 @@ function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
       edit("equip_pool_item", { itemId, slot }),
     itemCard: async (rawText: string) =>
       parseItemCard(await invoke("item_card", { rawText }), "item_card"),
+    migratedItemText: async (rawText: string) =>
+      parseMigratedItemText(await invoke("migrated_item_text", { rawText })),
     previewEquipItem: async (slot: string, rawText: string) =>
       parseItemDiffPreview(
         await invoke("preview_equip_item", { rawText, slot }),

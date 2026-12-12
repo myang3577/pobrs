@@ -52,6 +52,12 @@ impl DesktopState {
             .map_err(|err| err.to_string())
     }
 
+    pub(crate) fn migrated_item_text(&self, raw_text: &str) -> Result<String, String> {
+        self.lock()?
+            .migrated_item_text(raw_text)
+            .map_err(|err| err.to_string())
+    }
+
     pub(crate) fn add_item(&self, raw_text: &str) -> Result<BuildView, String> {
         self.edit(|state| state.add_item(raw_text))
     }
@@ -134,6 +140,14 @@ pub(crate) async fn item_card(
     state: State<'_, DesktopState>,
 ) -> Result<ItemCard, String> {
     run_blocking(state, move |desktop| desktop.item_card(&raw_text)).await
+}
+
+#[tauri::command]
+pub(crate) async fn migrated_item_text(
+    raw_text: String,
+    state: State<'_, DesktopState>,
+) -> Result<String, String> {
+    run_blocking(state, move |desktop| desktop.migrated_item_text(&raw_text)).await
 }
 
 #[tauri::command]

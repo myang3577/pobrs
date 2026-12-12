@@ -13,7 +13,8 @@ fn eval(state: &AppState) -> Result<UnifiedCalcOutput, Box<dyn std::error::Error
     Ok(evaluate_build(doc, game_bundle)?)
 }
 
-fn poe2_rune_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
+pub(in crate::state::items) fn poe2_rune_bundle() -> Result<GameBundle, Box<dyn std::error::Error>>
+{
     let mut game_bundle = bundle(Game::Poe2)?;
     game_bundle.data.bases = serde_json::from_value(json!([
         {
