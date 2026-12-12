@@ -4,6 +4,7 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
 use super::{cfg, flag};
 use crate::calc::breakdown::DefenceStage;
+use crate::calc::breakdown::calcs::defence::avoidance;
 use crate::calc::modlib::{modifier, round};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::{Env, NECROMANTIC_AEGIS};
@@ -11,64 +12,66 @@ use crate::calc::setup::{Env, NECROMANTIC_AEGIS};
 const TEMPORAL_CHAINS_CAP: f64 = 75.0;
 
 /// Block chance of attacks and spells with the amount over the cap.
+#[derive(Clone, Copy)]
 struct Block {
     chance: f64,
     over_cap: f64,
 }
 
-fn attack_block(env: &Env<'_>, max: f64, shield: f64) -> Block {
-    let cfg = cfg();
-    if flag(env, "MaxBlockIfNotBlockedRecently") {
-        return Block {
-            chance: max,
+impl Block {
+    /// A chance without an amount over the cap.
+    fn fixed(chance: f64) -> Self {
+        Self {
+            chance,
             over_cap: 0.0,
-        };
+        }
     }
-    let base = env
-        .db
-        .override_val(&["ReplaceShieldBlock"], &cfg)
+
+    /// A chance of `total` that `max` caps.
+    fn capped(total: f64, max: f64) -> Self {
+        Self {
+            chance: total.min(max),
+            over_cap: (total - max).max(0.0),
+        }
+    }
+}
+
+/// Block chance of the shield, or the chance that replaces it (`baseBlockChance`).
+fn base_block(env: &Env<'_>, shield: f64) -> f64 {
+    env.db
+        .override_val(&["ReplaceShieldBlock"], &cfg())
         .filter(|_| !env.keystones.iter().any(|name| name == NECROMANTIC_AEGIS))
         .and_then(|v| v.as_number())
-        .unwrap_or(shield);
+        .unwrap_or(shield)
+}
+
+fn attack_block(env: &Env<'_>, max: f64, base: f64) -> Block {
+    let cfg = cfg();
+    if flag(env, "MaxBlockIfNotBlockedRecently") {
+        return Block::fixed(max);
+    }
     let inc = env.db.sum(ModType::Inc, &["BlockChance"], &cfg);
     let more = env.db.more(&["BlockChance"], &cfg);
     let total = round(
         (base + env.db.sum(ModType::Base, &["BlockChance"], &cfg)) * (1.0 + inc / 100.0) * more,
     );
-    Block {
-        chance: total.min(max),
-        over_cap: (total - max).max(0.0),
-    }
+    Block::capped(total, max)
 }
 
+/// Spell block chance before `CannotBlockSpells` applies.
 fn spell_block(env: &Env<'_>, max: f64, attack: &Block) -> Block {
     let cfg = cfg();
-    if flag(env, "CannotBlockSpells") {
-        return Block {
-            chance: 0.0,
-            over_cap: 0.0,
-        };
-    }
     if flag(env, "MaxSpellBlockIfNotBlockedRecently") {
-        return Block {
-            chance: max,
-            over_cap: 0.0,
-        };
+        return Block::fixed(max);
     }
     if flag(env, "SpellBlockChanceIsBlockChance") {
-        return Block {
-            chance: attack.chance,
-            over_cap: attack.over_cap,
-        };
+        return *attack;
     }
     let inc = env.db.sum(ModType::Inc, &["BlockChance"], &cfg);
     let more = env.db.more(&["BlockChance"], &cfg);
     let total =
         round(env.db.sum(ModType::Base, &["SpellBlockChance"], &cfg) * (1.0 + inc / 100.0) * more);
-    Block {
-        chance: total.min(max),
-        over_cap: (total - max).max(0.0),
-    }
+    Block::capped(total, max)
 }
 
 fn apply_block_luck(chance: f64, rolls: i32, unexciting: bool) -> f64 {
@@ -238,6 +241,11 @@ fn dodge_and_avoidance(
     } else {
         1.0
     };
+    if let Some(b) = out.breakdown() {
+        let attack = env.db.sum(ModType::Base, &["AttackDodgeChance"], cfg);
+        avoidance::dodge(b, "AttackDodgeChance", (attack, dodge_cap));
+        avoidance::dodge(b, "SpellDodgeChance", (spell_dodge_base, spell_dodge_max));
+    }
     out.set("AttackDodgeChance", atk_dodge);
     out.set("EffectiveAttackDodgeChance", atk_dodge * dodge_factor);
     out.set("SpellDodgeChance", spell_dodge);
@@ -297,15 +305,26 @@ pub(super) fn blocking(
         .into_iter()
         .filter_map(|slot| env.item(slot)?.defences)
         .map(|d| d.block)
-        .sum();
+        // An empty `sum` is -0, which shows as `-0`.
+        .fold(0.0, |total, block| total + block);
     env.db.state.set_stat("ShieldBlockChance", shield);
     capture(DefenceStage::AttackBlock, env);
-    let block = attack_block(env, max, shield);
+    let base = base_block(env, shield);
+    let block = attack_block(env, max, base);
     // Spell block can scale with the overcapped attack block.
     env.db.state.set_stat("BlockChanceOverCap", block.over_cap);
     env.db.state.set_stat("BlockChance", block.chance);
     capture(DefenceStage::SpellBlock, env);
     let spell = spell_block(env, spell_max, &block);
+    if let Some(b) = out.breakdown() {
+        avoidance::block(b, base, max, block.chance + block.over_cap);
+        avoidance::spell_block(b, spell_max, spell.chance + spell.over_cap);
+    }
+    let spell = if flag(env, "CannotBlockSpells") {
+        Block::fixed(0.0)
+    } else {
+        spell
+    };
     let proj_inc = env.db.sum(ModType::Inc, &["BlockChance"], &cfg);
     let proj_more = env.db.more(&["BlockChance"], &cfg);
     let proj_extra = env.db.sum(ModType::Base, &["ProjectileBlockChance"], &cfg);
@@ -374,6 +393,9 @@ pub(super) fn misc(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
     out.set("ActionSpeedMod", action);
     out.set("MovementSpeedMod", movement);
     out.set("EffectiveMovementSpeedMod", movement * action);
+    if let Some(b) = out.breakdown() {
+        avoidance::movement_speed(b, movement, action);
+    }
     let dr_cap = env
         .db
         .override_val(&["DamageReductionMax"], &cfg)

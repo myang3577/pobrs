@@ -1,7 +1,9 @@
 //! Evade chance, physical damage reduction, maximum hit taken, and Total EHP (`CalcDefence`).
 
+mod drain_breakdown;
 mod evasion;
 mod max_hit;
+mod stun;
 mod ward;
 
 use self::evasion::evade_chances;
@@ -16,6 +18,8 @@ use super::pools::{
     enemy_damage_mult,
 };
 use super::{cfg, flag};
+use crate::calc::breakdown::calcs::defence::ehp;
+use crate::calc::breakdown::calcs::defence::taken::{self, HitMitigation};
 use crate::calc::breakdown::defence as breakdown;
 use crate::calc::modlib::round;
 use crate::calc::output::Poe1CalcOutput;
@@ -92,6 +96,28 @@ fn not_hit_chances(env: &Env<'_>, out: &mut Poe1CalcOutput) -> (f64, f64) {
     (cfg_not_hit, cfg_evade)
 }
 
+/// `breakdown.ConfiguredNotHitChance`.
+fn not_hit_breakdown(env: &Env<'_>, out: &mut Poe1CalcOutput, chance: f64) {
+    let cat = env.enemy.damage_type.as_str();
+    if cat == "DamageOverTime" || out.breakdowns.is_none() {
+        return;
+    }
+    let specific = out.flags.get("specificTypeAvoidance") == Some(&true);
+    let hit = ehp::NotHit {
+        melee_evade: out.stat("MeleeEvadeChance"),
+        projectile_evade: out.stat("ProjectileEvadeChance"),
+        attack_dodge: out.stat("AttackDodgeChance"),
+        spell_dodge: out.stat("SpellDodgeChance"),
+        avoid_projectiles: (!specific).then(|| out.stat("AvoidProjectilesChance")),
+        avoid_all: out.stat("AvoidAllDamageFromHitsChance"),
+        worst_of: env.config.input_number("EHPUnluckyWorstOf").unwrap_or(1.0),
+        chance,
+    };
+    if let Some(b) = out.breakdown() {
+        ehp::not_hit_chance(b, cat, &hit);
+    }
+}
+
 fn suppress_multiplier(cat: &str, out: &Poe1CalcOutput) -> f64 {
     let eff_supp = out.stat("EffectiveSpellSuppressionChance");
     if (eff_supp - 100.0).abs() >= f64::EPSILON {
@@ -147,17 +173,19 @@ fn category_taken_mult(ctx: &HitInput<'_>, kind: &str) -> f64 {
     }
 }
 
-/// Armour that applies to hits of one type.
-fn applied_armour(ctx: &HitInput<'_>, kind: &str, out: &Poe1CalcOutput) -> f64 {
+/// Armour that applies to hits of one type, and the percentage of armour that applies, or `None`
+/// when ward replaces armour.
+fn applied_armour(ctx: &HitInput<'_>, kind: &str, out: &Poe1CalcOutput) -> (f64, Option<f64>) {
     if let Some(ward) = ward::armour(ctx.env, kind, out) {
-        return ward;
+        return (ward, None);
     }
     if flag(ctx.env, &format!("ArmourDoesNotApplyTo{kind}DamageTaken")) {
-        return 0.0;
+        return (0.0, Some(0.0));
     }
     let name = format!("ArmourAppliesTo{kind}DamageTaken");
     let percent = ctx.env.db.sum(ModType::Base, &[&name], ctx.cfg).min(100.0);
-    (ctx.armour * percent / 100.0) * (1.0 + ctx.armour_def)
+    let armour = (ctx.armour * percent / 100.0) * (1.0 + ctx.armour_def);
+    (armour, Some(percent))
 }
 
 fn incoming_hit_for_type(
@@ -192,7 +220,7 @@ fn incoming_hit_for_type(
     } else {
         ehp_keys::enemy_overwhelm(ctx.env, ctx.cfg, kind)
     };
-    let eff_armour = applied_armour(ctx, kind, out);
+    let (eff_armour, armour_applies) = applied_armour(ctx, kind, out);
     let reduction_mult = |damage: f64| {
         let armour_reduct = round(armour_reduction_f(eff_armour, damage)).min(ctx.dr_max);
         let total_reduct = (armour_reduct + flat_dr).min(ctx.dr_max);
@@ -209,6 +237,31 @@ fn incoming_hit_for_type(
     out.set(&format!("{kind}DamageReduction"), dr_pct);
     out.set(&format!("{kind}TakenDamage"), taken_dmg);
     out.set(&format!("{kind}TakenHit"), taken_hit);
+    if let Some(b) = out.breakdown() {
+        let hit = HitMitigation {
+            resist,
+            enemy_pen,
+            res_mult,
+            reduction: flat_dr,
+            overwhelm,
+            damage: taken_dmg,
+            armour_reduct: round(armour_reduction_f(eff_armour, taken_dmg * res_mult))
+                .min(ctx.dr_max),
+            armour_applies,
+            reduct_mult,
+            taken_flat,
+            taken_mult,
+            suppress_mult: ctx.suppress_mult,
+            impale,
+            total: if taken_dmg > 0.0 {
+                taken_hit / taken_dmg
+            } else {
+                0.0
+            },
+        };
+        taken::damage_reduction(b, kind, &hit);
+        taken::taken_hit_mult(b, kind, &hit);
+    }
     let info = HitTypeInfo {
         resist_mult: res_mult,
         eff_applied_armour: eff_armour,
@@ -259,6 +312,9 @@ fn compute_incoming_hits(
         suppress_mult: suppress_multiplier(cat, out),
     };
 
+    if let Some(b) = out.breakdown() {
+        taken::taken_damage(b, &enemy_dmg, shift_table, &taken_dmg);
+    }
     let mut total_taken_hit = 0.0;
     let mut taken_hits = [0.0; 5];
     let mut info = [HitTypeInfo::default(); 5];
@@ -273,12 +329,14 @@ fn compute_incoming_hits(
     (total_enemy_in, taken_hits, info)
 }
 
+/// The hits after block, suppression, and avoidance, the chance to take damage, and the average
+/// chance to avoid damage.
 fn apply_ehp_avoidance(
     env: &Env<'_>,
     out: &Poe1CalcOutput,
     taken_hits: [f64; 5],
     factors: &EhpFactors,
-) -> ([f64; 5], f64) {
+) -> ([f64; 5], f64, f64) {
     let (block_effect, suppression_effect, extra_avoid) = (
         factors.block_effect,
         factors.suppression_effect,
@@ -303,7 +361,7 @@ fn apply_ehp_avoidance(
     }
     avg_avoid /= 5.0;
     let dmg_chance = 100.0 * (block_effect * suppression_effect * (1.0 - avg_avoid / 100.0));
-    (mitigated, dmg_chance)
+    (mitigated, dmg_chance, avg_avoid)
 }
 
 fn record_mitigated_drain(
@@ -348,7 +406,7 @@ fn compute_ehp(
     let cannot_be_blocked = env.enemy_db.flag(&["CannotBeBlocked"], &cfg());
     let factors = ehp_mitigation_factors(cat, cannot_be_blocked, out);
     let gain = GainWhenHit::from_env(env, out, cat, &factors, num_damaging);
-    let (mitigated, dmg_chance) = apply_ehp_avoidance(env, out, taken_hits, &factors);
+    let (mitigated, dmg_chance, avg_avoid) = apply_ehp_avoidance(env, out, taken_hits, &factors);
     let limit_mit = track_recoup || track_loss || gain.active;
     let mit_drain = ((dmg_chance - 100.0).abs() > f64::EPSILON || limit_mit)
         .then(|| number_of_hits_to_die(mitigated, spec, limit_mit, gain));
@@ -360,6 +418,15 @@ fn compute_ehp(
         num_mitigated / (1.0 - cfg_not_hit / 100.0)
     };
     out.set("ConfiguredDamageChance", dmg_chance);
+    let show_block_effect = out.flags.get("ShowBlockEffect") == Some(&true);
+    let block_effect = show_block_effect.then(|| out.stat("BlockEffect"));
+    if let Some(b) = out.breakdown() {
+        let block = (factors.block_chance, block_effect);
+        let rest = (factors.suppression_effect, avg_avoid, dmg_chance);
+        ehp::damage_chance(b, cat, block, rest);
+        let hits = (num_mitigated, cfg_not_hit, total_hits);
+        ehp::effective_hit_pool(b, hits, total_enemy_in);
+    }
     if num_damaging.is_finite() {
         out.set("NumberOfDamagingHits", num_damaging);
     }
@@ -383,6 +450,7 @@ pub(super) fn calculate(
             .filter(|b| b.stat_key == "MeleeEvadeChance"),
     );
     let (cfg_not_hit, cfg_evade) = not_hit_chances(env, out);
+    not_hit_breakdown(env, out, cfg_not_hit);
     let shift_table = build_shift_table(env);
     let (total_enemy_in, taken_hits, mut info) =
         compute_incoming_hits(env, out, &shift_table, cfg_evade);
@@ -410,7 +478,7 @@ pub(super) fn calculate(
             ),
         );
     }
-    ehp_keys::record_stun(env, out);
+    stun::record_stun(env, out);
     ehp_keys::record_allies(env, out);
     let (spec, total_pools) = build_pools(env, out);
     for (i, pool) in total_pools.into_iter().enumerate() {
@@ -427,8 +495,12 @@ pub(super) fn calculate(
     for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
         let key = format!("{kind}MaximumHitTaken");
         let row = detail.as_deref_mut().filter(|b| b.stat_key == key);
-        let hit = max_hit_for_type(i, &shift_table, &info, &spec, dr_max, row);
+        let (hit, approximate) = max_hit_for_type(i, &shift_table, &info, &spec, dr_max, row);
         out.set_unbounded(&key, hit);
+        if out.breakdowns.is_some() {
+            let tables = (&shift_table, &info);
+            drain_breakdown::max_hit(i, (hit, approximate), tables, &spec, out);
+        }
         if hit < min_hit {
             second_min = min_hit;
             min_hit = hit;
@@ -438,5 +510,8 @@ pub(super) fn calculate(
     }
     if second_min.is_finite() {
         out.set("SecondMinimalMaximumHitTaken", second_min);
+    }
+    if out.breakdowns.is_some() {
+        drain_breakdown::taken_hit(taken_hits, &spec, out);
     }
 }

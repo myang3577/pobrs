@@ -4,6 +4,7 @@ use pob_core::breakdown::StatBreakdown;
 use pob_core::mod_db::ModStore;
 
 use super::{cfg, inc_sum, more, round, store_flag};
+use crate::calc::breakdown::calcs::defence::recovery as calcs;
 use crate::calc::breakdown::survivability as breakdown;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
@@ -54,10 +55,13 @@ pub(super) fn energy_shield_recharge(
     }
     let recharge = pool * base * (1.0 + inc / 100.0) * more;
     out.set(&stat, round(recharge * rate));
-    let delay = recharge_delay(
-        db,
-        env.constants.misc.energy_shield_recharge_delay,
-        "EnergyShieldRechargeFaster",
-    );
+    let base_delay = env.constants.misc.energy_shield_recharge_delay;
+    let delay = recharge_delay(db, base_delay, "EnergyShieldRechargeFaster");
     out.set("EnergyShieldRechargeDelay", delay);
+    if let Some(b) = out.breakdown() {
+        let total = round(recharge * rate);
+        calcs::recharge(b, key, (pool, base, inc, more), (rate, recharge, total));
+        let faster = inc_sum(db, "EnergyShieldRechargeFaster");
+        calcs::recharge_delay(b, "EnergyShieldRechargeDelay", (base_delay, faster, delay));
+    }
 }

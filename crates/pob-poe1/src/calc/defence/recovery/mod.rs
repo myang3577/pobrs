@@ -1,20 +1,21 @@
 //! Recovery rates, leech caps, regeneration, energy shield recharge, and recoup (`CalcDefence`).
 
 mod recharge;
+mod recoup;
 
 use pob_core::breakdown::StatBreakdown;
-use pob_core::mod_db::{Mod, ModDB, ModStore, ModTag, ModType, ModValue};
+use pob_core::mod_db::{Mod, ModDB, ModStore, ModType, ModValue};
 
 use self::recharge::{energy_shield_recharge, recharge_delay};
+use self::recoup::recoup;
 use super::cfg;
-use super::pools::DAMAGE_TYPES;
+use crate::calc::breakdown::calcs::defence::recovery as calcs;
 use crate::calc::breakdown::survivability as breakdown;
 use crate::calc::modlib::{modifier, round, scale_limit_tag, value};
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
 const RESOURCES: [&str; 4] = ["Mana", "Life", "EnergyShield", "Rage"];
-const RECOUP_TYPES: [&str; 3] = ["Life", "Mana", "EnergyShield"];
 
 /// Runs `f` against the player store with the enemy linked, so recovery can depend on enemy
 /// conditions such as `while a Rare or Unique Enemy is Nearby`.
@@ -159,6 +160,9 @@ fn leech_caps(db: &dyn ModStore, out: &mut Poe1CalcOutput) -> f64 {
             pool * instance / 100.0,
         );
         out.set(&format!("Max{resource}LeechRate"), pool * percent / 100.0);
+        if let Some(b) = out.breakdown() {
+            calcs::leech_cap(b, resource, pool, percent);
+        }
         if resource == "Life" {
             out.set("MaxLifeLeechRatePercent", percent);
             life_percent = percent;
@@ -211,13 +215,21 @@ fn redirect_regen(env: &mut Env<'_>, index: usize, inc: f64) -> f64 {
     remaining_inc
 }
 
-/// Returns the regeneration per second, or `0` when the resource does not regenerate.
+/// Regeneration per second, or `0` when the resource does not regenerate, with its base,
+/// increased, and more modifiers.
+struct RegenParts {
+    regen: f64,
+    base: f64,
+    inc: f64,
+    more: f64,
+}
+
 fn regen_rate(
     env: &mut Env<'_>,
     out: &Poe1CalcOutput,
     index: usize,
     breakdown: Option<&mut StatBreakdown>,
-) -> (f64, f64) {
+) -> RegenParts {
     let resource = RESOURCES[index];
     let key = format!("{resource}Regen");
     let (inc, blocked, zealot) = with_enemy(env, |db| {
@@ -228,9 +240,15 @@ fn regen_rate(
             .then(|| (base_sum(db, "LifeRegen"), base_sum(db, "LifeRegenPercent")));
         (inc, blocked, zealot)
     });
+    let none = |env: &Env<'_>| RegenParts {
+        regen: 0.0,
+        base: 0.0,
+        inc,
+        more: with_enemy(env, |db| more(db, &key)),
+    };
     if blocked {
         breakdown::capture_no_regen(breakdown, "Regeneration disabled");
-        return (0.0, inc);
+        return none(env);
     }
     if let Some((base, percent)) = zealot {
         if base > 0.0 {
@@ -240,7 +258,7 @@ fn regen_rate(
             add_base(env, "EnergyShieldRegenPercent", percent, "Zealot's Oath");
         }
         breakdown::capture_no_regen(breakdown, "Regeneration redirected to energy shield");
-        return (0.0, inc);
+        return none(env);
     }
     let inc = redirect_regen(env, index, inc);
     let pool = out.stat(resource);
@@ -249,7 +267,7 @@ fn regen_rate(
         .get(&format!("{resource}RecoveryRateMod"))
         .copied()
         .unwrap_or(1.0);
-    let (regen, recover_others) = with_enemy(env, |db| {
+    let (regen, recover_others, (base, more)) = with_enemy(env, |db| {
         let flat = base_sum(db, &key);
         let percent = base_sum(db, &format!("{key}Percent"));
         let more = more(db, &key);
@@ -258,6 +276,7 @@ fn regen_rate(
         }
         let base = flat + pool * percent / 100.0;
         let regen = base * (1.0 + inc / 100.0) * more;
+        let parts = (base, more);
         let others: Vec<_> = if regen == 0.0 {
             Vec::new()
         } else {
@@ -267,7 +286,7 @@ fn regen_rate(
                 .filter(|other| store_flag(db, &format!("{resource}RegenerationRecovers{other}")))
                 .collect()
         };
-        (regen, others)
+        (regen, others, parts)
     });
     for other in recover_others {
         add_base(
@@ -277,7 +296,12 @@ fn regen_rate(
             "Regeneration Recovers",
         );
     }
-    (round(regen * rate_mod * 10.0) / 10.0, inc)
+    RegenParts {
+        regen: round(regen * rate_mod * 10.0) / 10.0,
+        base,
+        inc,
+        more,
+    }
 }
 
 fn regeneration_of(
@@ -293,7 +317,8 @@ fn regeneration_of(
         .get(&format!("{resource}RecoveryRateMod"))
         .copied()
         .unwrap_or(1.0);
-    let (regen, inc) = regen_rate(env, out, index, breakdown);
+    let parts = regen_rate(env, out, index, breakdown);
+    let (regen, inc) = (parts.regen, parts.inc);
     out.set(&format!("{resource}Regen"), regen);
     env.db.state.set_stat(&format!("{resource}Regen"), regen);
     out.set(&format!("{resource}RegenInc"), inc);
@@ -320,6 +345,25 @@ fn regeneration_of(
     out.set(&format!("{resource}Recovery"), recovery);
     let total = if unaffected { 0.0 } else { regen } - degen + recovery;
     out.set(&format!("{resource}RegenRecovery"), total);
+    if let Some(b) = out.breakdown() {
+        let lines = calcs::Regen {
+            name: if resource == "EnergyShield" {
+                "Energy Shield"
+            } else {
+                resource
+            },
+            base: parts.base,
+            inc,
+            more: parts.more,
+            rate_mod,
+            per_second: regen,
+            unaffected,
+            degen,
+            recovery,
+            total,
+        };
+        calcs::regen(b, resource, &lines);
+    }
     if total > 0.0 {
         env.db.add_mod(
             Mod::flag(&format!("Condition:CanGain{resource}"))
@@ -332,139 +376,6 @@ fn regeneration_of(
         0.0
     };
     out.set(&format!("{resource}RegenPercent"), percent);
-}
-
-/// Copies recoup from `from` to any target recoup types (`Add<A>RecoupTo<B>Recoup`).
-fn transfer_recoup(env: &mut Env<'_>, prefix: &str, from: &str) {
-    let transfers: Vec<_> = with_enemy(env, |db| {
-        RECOUP_TYPES
-            .iter()
-            .filter(|&&to| to != from && store_flag(db, &format!("Add{from}RecoupTo{to}Recoup")))
-            .map(|&to| {
-                (
-                    format!("{prefix}{to}Recoup"),
-                    base_sum(db, &format!("{prefix}{from}Recoup")),
-                )
-            })
-            .collect()
-    });
-    for (target, amount) in transfers {
-        add_base(env, &target, amount, "Recoup transfer");
-    }
-}
-
-struct RecoupScale {
-    inc: f64,
-    more: f64,
-}
-
-/// Sets one recoup output and returns the value that counts toward `anyRecoup`.
-fn recoup_value(
-    env: &mut Env<'_>,
-    out: &mut Poe1CalcOutput,
-    scale: &RecoupScale,
-    prefix: &str,
-    kind: &str,
-) -> f64 {
-    let name = format!("{prefix}{kind}Recoup");
-    let (base, cannot_recoup, to_es) = with_enemy(env, |db| {
-        (
-            base_sum(db, &name),
-            kind == "Life" && store_flag(db, "CannotRecoupLife"),
-            kind == "Life" && store_flag(db, "EnergyShieldRecoupInsteadOfLife"),
-        )
-    });
-    if cannot_recoup {
-        out.set(&name, 0.0);
-        return 0.0;
-    }
-    if to_es {
-        out.set(&name, 0.0);
-        add_base(
-            env,
-            &format!("{prefix}EnergyShieldRecoup"),
-            base,
-            "Life Recoup Conversion",
-        );
-        return 0.0;
-    }
-    let value = base * out.stat(&format!("{kind}RecoveryRateMod")) * scale.inc * scale.more;
-    out.set(&name, value);
-    value
-}
-
-fn pseudo_recoup(db: &dyn ModStore, out: &mut Poe1CalcOutput) -> f64 {
-    let mut any = 0.0;
-    for resource in RECOUP_TYPES {
-        if store_flag(db, &format!("No{resource}Regen"))
-            || store_flag(db, &format!("CannotGain{resource}"))
-        {
-            continue;
-        }
-        let key = format!("PhysicalDamageMitigated{resource}PseudoRecoup");
-        let base = base_sum(db, &key);
-        if base <= 0.0 {
-            continue;
-        }
-        let mut duration = base_sum(db, &format!("{key}Duration"));
-        if duration == 0.0 {
-            duration = 4.0;
-        }
-        out.set(&format!("{key}Duration"), duration);
-        let regen = format!("{resource}Regen");
-        let amount = base
-            * (1.0 + inc_sum(db, &regen) / 100.0)
-            * more(db, &regen)
-            * out.stat(&format!("{resource}RecoveryRateMod"));
-        out.set(&key, amount);
-        any += amount;
-    }
-    any
-}
-
-/// Elemental energy shield recoup per absorption charge.
-fn add_absorption_recoup(env: &mut Env<'_>) {
-    let amount = with_enemy(env, |db| {
-        (store_flag(db, "UsePowerCharges")
-            && store_flag(db, "PowerChargesConvertToAbsorptionCharges"))
-        .then(|| base_sum(db, "PerAbsorptionElementalEnergyShieldRecoup"))
-    });
-    if let Some(amount) = amount {
-        for element in ["Cold", "Fire", "Lightning"] {
-            env.db.add_mod(
-                Mod::number(
-                    &format!("{element}EnergyShieldRecoup"),
-                    ModType::Base,
-                    amount,
-                )
-                .with_source("Absorption Charges")
-                .with_tag(ModTag::multiplier("AbsorptionCharge")),
-            );
-        }
-    }
-}
-
-fn recoup(env: &mut Env<'_>, out: &mut Poe1CalcOutput) {
-    let scale = with_enemy(env, |db| RecoupScale {
-        inc: 1.0 + inc_sum(db, "RecoupRecoveryAmount") / 100.0,
-        more: more(db, "RecoupRecoveryAmount"),
-    });
-    for kind in RECOUP_TYPES {
-        transfer_recoup(env, "", kind);
-    }
-    let mut any = 0.0;
-    for kind in RECOUP_TYPES {
-        any += recoup_value(env, out, &scale, "", kind);
-    }
-    add_absorption_recoup(env);
-    for kind in RECOUP_TYPES {
-        for damage in DAMAGE_TYPES {
-            any += recoup_value(env, out, &scale, damage, kind);
-            transfer_recoup(env, damage, kind);
-        }
-    }
-    any += with_enemy(env, |db| pseudo_recoup(db, out));
-    out.set("anyRecoup", any);
 }
 
 /// Sets recovery rates, leech caps, regeneration, recharge, recoup, and ward recharge delay.
@@ -495,14 +406,13 @@ pub(super) fn calculate(
             out,
             breakdown.filter(|b| b.stat_key.ends_with("Recharge")),
         );
-        out.set(
-            "WardRechargeDelay",
-            recharge_delay(
-                db,
-                env.constants.misc.ward_recharge_delay,
-                "WardRechargeFaster",
-            ),
-        );
+        let base = env.constants.misc.ward_recharge_delay;
+        let delay = recharge_delay(db, base, "WardRechargeFaster");
+        out.set("WardRechargeDelay", delay);
+        if let Some(b) = out.breakdown() {
+            let faster = inc_sum(db, "WardRechargeFaster");
+            calcs::recharge_delay(b, "WardRechargeDelay", (base, faster, delay));
+        }
     });
     recoup(env, out);
 }

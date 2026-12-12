@@ -1,7 +1,10 @@
 //! Hit pool construction and iterative pool-drain simulation (`CalcDefence.lua`).
 
+mod mind_over_matter;
+
 use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 
+use self::mind_over_matter::{MomPoolInput, compute_mom_pools};
 use super::ehp_keys::{self, MomPools};
 use super::{cfg, flag};
 use crate::calc::{
@@ -123,39 +126,6 @@ pub(super) fn calc_life_hit_pool(
     above_pool + below_pool
 }
 
-fn calc_mom_eb_pool(
-    life_pool: f64,
-    mom_effect: f64,
-    es_bypass: f64,
-    mana_unreserved: f64,
-    es_cap: f64,
-    eb_protects_mana: bool,
-) -> f64 {
-    let life_pool = life_pool.max(0.0);
-    let mana = mana_unreserved.max(0.0);
-    let max_mom = if mom_effect < 1.0 && life_pool.is_finite() {
-        life_pool / (1.0 - mom_effect) - life_pool
-    } else {
-        f64::INFINITY
-    };
-    let max_mana = mana.min(max_mom).floor();
-    let max_es = if eb_protects_mana && es_bypass < 1.0 {
-        let eb_limit = if life_pool.is_finite() {
-            (life_pool + max_mana) / (1.0 - (1.0 - es_bypass) * mom_effect) - (life_pool + max_mana)
-        } else {
-            f64::INFINITY
-        };
-        es_cap
-            .min(max_mom * (1.0 - es_bypass))
-            .min(eb_limit)
-            .floor()
-    } else {
-        0.0
-    };
-    let mana_used = (max_mom - max_es).min(max_mana).floor();
-    life_pool + mana_used + max_es
-}
-
 fn read_aegis(env: &Env<'_>, cfg: &EvalConfig) -> (f64, f64, [f64; 5]) {
     let shared = env.db.max_val(&["AegisValue"], cfg).unwrap_or(0.0).max(0.0);
     let ele = env
@@ -227,62 +197,6 @@ fn read_es_bypass(env: &Env<'_>, cfg: &EvalConfig) -> ([f64; 5], f64) {
         min_bypass = min_bypass.min(val);
     }
     (bypass, min_bypass)
-}
-
-struct MomPoolInput {
-    life_hit_pool: f64,
-    es_bypass: [f64; 5],
-    min_bypass: f64,
-    mana_unreserved: f64,
-    es_cap: f64,
-    eb_protects_mana: bool,
-}
-
-fn compute_mom_pools(
-    env: &Env<'_>,
-    cfg: &EvalConfig,
-    input: &MomPoolInput,
-) -> (f64, [f64; 5], [f64; 5], f64) {
-    let shared_mom = env
-        .db
-        .sum(ModType::Base, &["DamageTakenFromManaBeforeLife"], cfg)
-        .clamp(0.0, 100.0);
-    let shared_mom_pool = if shared_mom > 0.0 {
-        calc_mom_eb_pool(
-            input.life_hit_pool,
-            shared_mom / 100.0,
-            input.min_bypass / 100.0,
-            input.mana_unreserved,
-            input.es_cap,
-            input.eb_protects_mana,
-        )
-    } else {
-        input.life_hit_pool
-    };
-    let mut typed_mom = [0.0; 5];
-    let mut mom_hit_pools = [shared_mom_pool; 5];
-    for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
-        let own = env
-            .db
-            .sum(
-                ModType::Base,
-                &[&format!("{kind}DamageTakenFromManaBeforeLife")],
-                cfg,
-            )
-            .clamp(0.0, 100.0 - shared_mom);
-        typed_mom[i] = own;
-        if own > 0.0 || (input.es_bypass[i] > input.min_bypass && shared_mom > 0.0) {
-            mom_hit_pools[i] = calc_mom_eb_pool(
-                input.life_hit_pool,
-                (own + shared_mom) / 100.0,
-                input.es_bypass[i] / 100.0,
-                input.mana_unreserved,
-                input.es_cap,
-                input.eb_protects_mana,
-            );
-        }
-    }
-    (shared_mom, typed_mom, mom_hit_pools, shared_mom_pool)
 }
 
 pub(super) fn apply_bypass_buffer(pool: f64, buffer: f64, bypass_pct: f64) -> f64 {
@@ -407,9 +321,10 @@ pub(super) fn build_pools(env: &Env<'_>, out: &mut Poe1CalcOutput) -> (PoolSpec,
         es_cap,
         eb_protects_mana,
     };
-    let (shared_mom, typed_mom, mom_hit_pools, shared_hit_pool) =
-        compute_mom_pools(env, &cfg, &input);
-    let (_, _, effective_life, shared_effective_life) = compute_mom_pools(
+    let hit = compute_mom_pools(env, &cfg, &input);
+    let (shared_mom, typed_mom) = (hit.shared_mom, hit.typed_mom);
+    let mom_hit_pools = hit.pools.map(|pool| pool.total);
+    let effective = compute_mom_pools(
         env,
         &cfg,
         &MomPoolInput {
@@ -457,10 +372,12 @@ pub(super) fn build_pools(env: &Env<'_>, out: &mut Poe1CalcOutput) -> (PoolSpec,
         }
     }
     let mom = MomPools {
-        effective_life,
-        shared_effective_life,
+        effective_life: effective.pools.map(|pool| pool.total),
+        shared_effective_life: effective.shared_pool.total,
         hit_pools: mom_hit_pools,
-        shared_hit_pool,
+        shared_hit_pool: hit.shared_pool.total,
+        shared_detail: effective.shared_pool,
+        typed_detail: std::array::from_fn(|i| effective.typed[i].then_some(effective.pools[i])),
     };
     ehp_keys::record_pools(env, &spec, &mom, out);
     (spec, total_hit_pools)

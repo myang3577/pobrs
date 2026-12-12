@@ -3,18 +3,17 @@
 
 use pob_core::mod_db::{Mod, ModFlags, ModStore, ModType};
 
+mod degen;
+
+use self::degen::{calc_build_degen, calc_enemy_degen};
 use super::pools::{DAMAGE_TYPES, is_elemental};
 use super::{cfg, flag};
+use crate::calc::breakdown::calcs::defence::degen::{self as breakdown, RecoupRecovery};
 use crate::calc::modlib::modifier;
 use crate::calc::output::Poe1CalcOutput;
 use crate::calc::setup::Env;
 
 const BASE_FORTIFY_DURATION: f64 = 6.0;
-/// Crit chance of the enemy above which its critical hits count as a source of Ignite.
-const ENEMY_CRIT_THRESHOLD: f64 = 10.1;
-/// Damage per second of Ignite and Poison as a share of the hit damage (`data.misc`).
-const IGNITE_PERCENT_BASE: f64 = 0.9;
-const POISON_PERCENT_BASE: f64 = 0.3;
 const RECOUP_TYPES: [&str; 3] = ["Life", "Mana", "EnergyShield"];
 
 /// Evaluates Rage stacks, effects, and loss (`CalcPerform.lua:930-950`).
@@ -258,18 +257,52 @@ fn calc_recoup(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     for (i, rtype) in RECOUP_TYPES.iter().enumerate() {
         let extra_max = acc.extra_pseudo[i].map_or(0.0, |(v, d)| v / d);
         let extra_avg = acc.extra_pseudo[i].map_or(0.0, |(v, d)| v / (survival + d));
+        let max = acc.totals[i] / acc.times[i] + acc.pseudos[i] / acc.pseudo_durs[i] + extra_max;
+        let avg = acc.totals[i] / (survival + acc.times[i])
+            + acc.pseudos[i] / (survival + acc.pseudo_durs[i])
+            + extra_avg;
         out.set(&format!("Total{rtype}RecoupRecovery"), acc.totals[i]);
         out.set(&format!("Total{rtype}PseudoRecoup"), acc.pseudos[i]);
-        out.set(
-            &format!("{rtype}RecoupRecoveryMax"),
-            acc.totals[i] / acc.times[i] + acc.pseudos[i] / acc.pseudo_durs[i] + extra_max,
-        );
-        out.set(
-            &format!("{rtype}RecoupRecoveryAvg"),
-            acc.totals[i] / (survival + acc.times[i])
-                + acc.pseudos[i] / (survival + acc.pseudo_durs[i])
-                + extra_avg,
-        );
+        out.set(&format!("{rtype}RecoupRecoveryMax"), max);
+        out.set(&format!("{rtype}RecoupRecoveryAvg"), avg);
+        if out.breakdowns.is_some() {
+            let lines = recoup_lines(out, (rtype, i), &acc, &taken, (survival, max, avg));
+            if let Some(b) = out.breakdown() {
+                breakdown::recoup_recovery(b, rtype, &lines);
+            }
+        }
+    }
+}
+
+/// The breakdown of the recoup of `rtype` after the hits of the EHP calculation.
+fn recoup_lines(
+    out: &Poe1CalcOutput,
+    (rtype, i): (&str, usize),
+    acc: &RecoupAccum,
+    taken: &[f64],
+    (survival, max, avg): (f64, f64, f64),
+) -> RecoupRecovery {
+    let elemental = DAMAGE_TYPES
+        .iter()
+        .zip(taken)
+        .filter(|(kind, _)| is_elemental(kind))
+        .map(|(_, value)| value)
+        .sum();
+    RecoupRecovery {
+        damage: (taken.iter().sum(), elemental),
+        recoup: (
+            out.stat(&format!("{rtype}Recoup")),
+            out.stat(&format!("Elemental{rtype}Recoup")),
+            DAMAGE_TYPES.map(|kind| out.stat(&format!("{kind}{rtype}Recoup"))),
+        ),
+        taken: std::array::from_fn(|index| taken.get(index).copied().unwrap_or(0.0)),
+        total: acc.totals[i],
+        time: acc.times[i],
+        pseudo: (acc.pseudos[i], acc.pseudo_durs[i]),
+        extra: acc.extra_pseudo[i],
+        survival,
+        max,
+        avg,
     }
 }
 
@@ -285,6 +318,14 @@ fn calc_prevented_life_loss(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         let survival = out.stat("EHPSurvivalTime");
         out.set("LifeLossLostMax", total_lost / 4.0);
         out.set("LifeLossLostAvg", total_lost / (survival + 4.0));
+        let lost = (
+            out.stat("LifeLossLostOverTime"),
+            out.stat("LifeBelowHalfLossLostOverTime"),
+            lost_pct,
+        );
+        if let Some(b) = out.breakdown() {
+            breakdown::life_loss(b, lost, survival);
+        }
     }
     let rec_avg = out.stat("LifeRecoupRecoveryAvg");
     let prev_total = out.stat("preventedLifeLossTotal");
@@ -299,224 +340,17 @@ fn calc_prevented_life_loss(env: &Env<'_>, out: &mut Poe1CalcOutput) {
         );
         if rec_avg > 0.0 && prev_total > 0.0 {
             out.set_flag("showNetRecoup", true);
-        }
-    }
-}
-
-fn dot_shift_table(env: &Env<'_>) -> [[f64; 5]; 5] {
-    let c = cfg();
-    let mut table = [[0.0; 5]; 5];
-    for (from_i, from) in DAMAGE_TYPES.iter().enumerate() {
-        let mut total = 0.0;
-        let ele = is_elemental(from);
-        for (to_i, to) in DAMAGE_TYPES.iter().enumerate() {
-            if to_i == from_i {
-                continue;
-            }
-            let mut val = env.db.sum(
-                ModType::Base,
-                &[
-                    &format!("{from}DamageTakenAs{to}"),
-                    &format!("{from}DamageTakenOverTimeAs{to}"),
-                ],
-                &c,
+            let max = (
+                out.stat("LifeRecoupRecoveryMax"),
+                out.stat("LifeLossLostMax"),
             );
-            if ele {
-                val += env.db.sum(
-                    ModType::Base,
-                    &[
-                        &format!("ElementalDamageTakenAs{to}"),
-                        &format!("ElementalDamageTakenOverTimeAs{to}"),
-                    ],
-                    &c,
-                );
-            }
-            table[from_i][to_i] = val;
-            total += val;
-        }
-        table[from_i][from_i] = (100.0 - total).max(0.0);
-    }
-    table
-}
-
-fn degen_pool_split(
-    env: &Env<'_>,
-    out: &Poe1CalcOutput,
-    build_degen: &[f64; 5],
-    has_degen: [bool; 5],
-) -> (f64, f64, f64) {
-    let es_regen = out.stat("EnergyShieldRegenRecovery");
-    let eb = flag(env, "EnergyShieldProtectsMana");
-    let (mut life_drain, mut mana_drain, mut shield_drain) = (0.0, 0.0, 0.0);
-    for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
-        if !has_degen[i] {
-            continue;
-        }
-        let d = build_degen[i];
-        let from_mana =
-            (out.stat(&format!("{kind}MindOverMatter")) + out.stat("sharedMindOverMatter")) / 100.0;
-        let bypass = out.stat(&format!("{kind}EnergyShieldBypass")) / 100.0;
-        if es_regen > 0.0 {
-            if eb {
-                life_drain += d * (1.0 - from_mana);
-                shield_drain += d * (1.0 - bypass) * from_mana;
-            } else {
-                life_drain += d * bypass * (1.0 - from_mana);
-                shield_drain += d * (1.0 - bypass);
-            }
-            mana_drain += d * bypass * from_mana;
-        } else {
-            life_drain += d * (1.0 - from_mana);
-            mana_drain += d * from_mana;
-        }
-    }
-    (life_drain, mana_drain, shield_drain)
-}
-
-fn calc_build_degen(env: &Env<'_>, out: &mut Poe1CalcOutput) {
-    let c = cfg();
-    let shift = dot_shift_table(env);
-    let mut build_degen = [0.0; 5];
-    let mut has_degen = [false; 5];
-    let mut total_build_degen = 0.0;
-    for (from_i, from) in DAMAGE_TYPES.iter().enumerate() {
-        let base_val = env.db.sum(ModType::Base, &[&format!("{from}Degen")], &c);
-        if base_val <= 0.0 {
-            continue;
-        }
-        for (to_i, to) in DAMAGE_TYPES.iter().enumerate() {
-            let pct = shift[from_i][to_i];
-            if pct > 0.0 {
-                let total = base_val * (pct / 100.0) * out.stat(&format!("{to}TakenDotMult"));
-                build_degen[to_i] += total;
-                has_degen[to_i] = true;
-                total_build_degen += total;
+            let avg = (rec_avg, out.stat("LifeLossLostAvg"));
+            if let Some(b) = out.breakdown() {
+                breakdown::net_recoup(b, "netLifeRecoupAndLossLostOverTimeMax", max);
+                breakdown::net_recoup(b, "netLifeRecoupAndLossLostOverTimeAvg", avg);
             }
         }
     }
-    if total_build_degen == 0.0 {
-        return;
-    }
-    for (i, to) in DAMAGE_TYPES.iter().enumerate() {
-        if has_degen[i] {
-            out.set(&format!("{to}BuildDegen"), build_degen[i]);
-        }
-    }
-    out.set("TotalBuildDegen", total_build_degen);
-    let (life_drain, mana_drain, shield_drain) =
-        degen_pool_split(env, out, &build_degen, has_degen);
-    let net_life = out.stat("LifeRegenRecovery") - life_drain;
-    let net_mana = out.stat("ManaRegenRecovery") - mana_drain;
-    let net_es = out.stat("EnergyShieldRegenRecovery") - shield_drain;
-    out.set("NetLifeRegen", net_life);
-    out.set("NetManaRegen", net_mana);
-    out.set("NetEnergyShieldRegen", net_es);
-    out.set("TotalNetRegen", net_life + net_mana + net_es);
-}
-
-/// Damage over time from the ailments that the hits of the enemy inflict
-/// (`CalcDefence.lua:3561-3657`).
-fn enemy_ailment_damage(env: &Env<'_>, out: &Poe1CalcOutput) -> [f64; 5] {
-    let c = cfg();
-    let avoided = |ailment: &str| out.stat(&format!("{ailment}AvoidChance"));
-    let effect = |ailment: &str| out.stat(&format!("Self{ailment}Effect"));
-    let crit_chance = out.stat("EnemyCritChance");
-    let crit_effect =
-        1.0 + crit_chance / 100.0 * 0.5 * (1.0 - out.stat("CritExtraDamageReduction") / 100.0);
-    let scale = crit_effect / out.stat("EnemyCritEffect");
-    let taken = |types: &[&str]| -> f64 {
-        types
-            .iter()
-            .map(|kind| out.stat(&format!("{kind}TakenDamage")))
-            .sum()
-    };
-    let base_chance = env.enemy_db.sum(
-        ModType::Base,
-        &["IgniteChance", "ElementalAilmentChance"],
-        &c,
-    );
-    let crits_ignite = (crit_chance > ENEMY_CRIT_THRESHOLD || base_chance > 0.0)
-        && crit_chance > 0.0
-        && !flag(env, "CritsOnYouDontAlwaysApplyElementalAilments");
-    let mut damage = [0.0; 5];
-    for (kind, value) in DAMAGE_TYPES.iter().zip(&mut damage) {
-        *value = match *kind {
-            "Fire"
-                if (base_chance > 0.0 || crits_ignite)
-                    && avoided("Ignite") < 100.0
-                    && out.stat("SelfIgniteDuration") != 0.0 =>
-            {
-                let sources = if env.enemy_db.flag(&["AllDamageIgnites"], &c) {
-                    DAMAGE_TYPES.as_slice()
-                } else {
-                    &["Fire"]
-                };
-                taken(sources) * IGNITE_PERCENT_BASE * scale * effect("Ignite") / 100.0
-            }
-            "Chaos"
-                if env.enemy_db.sum(ModType::Base, &["PoisonChance"], &c) > 0.0
-                    && avoided("Poison") < 100.0
-                    && out.stat("SelfPoisonDuration") != 0.0 =>
-            {
-                taken(&["Physical", "Chaos"]) * POISON_PERCENT_BASE * scale * effect("Poison")
-                    / 100.0
-            }
-            _ => 0.0,
-        };
-    }
-    damage
-}
-
-/// Adds the damage over time of the enemy to `TotalDegen` and the comprehensive net regen.
-fn calc_enemy_degen(env: &Env<'_>, out: &mut Poe1CalcOutput) {
-    let base = if env.enemy.damage_type == "DamageOverTime" {
-        DAMAGE_TYPES.map(|kind| env.enemy.damage(kind))
-    } else {
-        enemy_ailment_damage(env, out)
-    };
-    let shift = dot_shift_table(env);
-    let mut enemy_degen = [0.0; 5];
-    let mut has_enemy_degen = [false; 5];
-    for (from_i, base_val) in base.into_iter().enumerate() {
-        if base_val <= 0.0 {
-            continue;
-        }
-        for (to_i, to) in DAMAGE_TYPES.iter().enumerate() {
-            let pct = shift[from_i][to_i];
-            if pct > 0.0 {
-                enemy_degen[to_i] +=
-                    base_val * (pct / 100.0) * out.stat(&format!("{to}TakenDotMult"));
-                has_enemy_degen[to_i] = true;
-            }
-        }
-    }
-    let total_enemy_degen: f64 = enemy_degen.iter().sum();
-    if total_enemy_degen == 0.0 {
-        return;
-    }
-    let mut type_degen = [0.0; 5];
-    for (i, kind) in DAMAGE_TYPES.iter().enumerate() {
-        if has_enemy_degen[i] {
-            out.set(&format!("{kind}EnemyDegen"), enemy_degen[i]);
-        }
-        type_degen[i] = out.stat(&format!("{kind}BuildDegen")) + enemy_degen[i];
-    }
-    out.set(
-        "TotalDegen",
-        out.stat("TotalBuildDegen") + total_enemy_degen,
-    );
-    let (life_drain, mana_drain, shield_drain) =
-        degen_pool_split(env, out, &type_degen, type_degen.map(|d| d != 0.0));
-    let life = out.stat("LifeRegenRecovery") + out.stat("LifeRecoupRecoveryAvg")
-        - life_drain
-        - out.stat("LifeLossLostAvg");
-    let mana = out.stat("ManaRegenRecovery") + out.stat("ManaRecoupRecoveryAvg") - mana_drain;
-    let shield = out.stat("EnergyShieldRegenRecovery") + out.stat("EnergyShieldRecoupRecoveryAvg")
-        - shield_drain;
-    out.set("ComprehensiveNetLifeRegen", life);
-    out.set("ComprehensiveNetManaRegen", mana);
-    out.set("ComprehensiveNetEnergyShieldRegen", shield);
-    out.set("ComprehensiveTotalNetRegen", life + mana + shield);
 }
 
 /// Runs post-EHP recoup, prevented life loss over time, and build and enemy degen stages.
