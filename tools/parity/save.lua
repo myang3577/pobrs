@@ -10,6 +10,10 @@ dofile("HeadlessWrapper.lua")
 require("inflate")()
 
 local lfs = require("lfs")
+local process = require("matrix.process")
+
+-- Builds that save at the same time.
+local JOBS = 4
 
 local names = {}
 for entry in lfs.dir(in_dir) do
@@ -19,23 +23,24 @@ for entry in lfs.dir(in_dir) do
 end
 table.sort(names)
 
+-- Upstream keeps state between builds, so each build saves in its own copy of a process that has
+-- not loaded a build.
+local _, failed = process.map(names, JOBS, function(name)
+	local f = assert(io.open(in_dir .. "/" .. name, "r"))
+	local xml_text = f:read("*a")
+	f:close()
+	loadBuildFromXML(xml_text, name)
+	runCallback("OnFrame")
+	local saved = assert(build:SaveDB(name), "the save failed")
+	local out = assert(io.open(out_dir .. "/" .. name, "w"))
+	out:write(saved)
+	out:close()
+	return ""
+end)
 local failures = 0
-for _, name in ipairs(names) do
-	local ok, err = pcall(function()
-		local f = assert(io.open(in_dir .. "/" .. name, "r"))
-		local xml_text = f:read("*a")
-		f:close()
-		loadBuildFromXML(xml_text, name)
-		runCallback("OnFrame")
-		local saved = assert(build:SaveDB(name), "the save failed")
-		local out = assert(io.open(out_dir .. "/" .. name, "w"))
-		out:write(saved)
-		out:close()
-	end)
-	if not ok then
-		failures = failures + 1
-		io.stderr:write(string.format("[save] ERROR %s: %s\n", name, tostring(err)))
-	end
+for index, err in pairs(failed) do
+	failures = failures + 1
+	io.stderr:write(string.format("[save] ERROR %s: %s\n", names[index], err))
 end
 if failures > 0 then
 	error(string.format("the save failed for %d/%d builds", failures, #names))
