@@ -108,3 +108,30 @@ fn calculate(
     pass.set("PvpAverageDamage", finite(damage));
     pass.set("PvpTotalDPS", finite(dps));
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn misc() -> Result<Poe1MiscConstants, Box<dyn std::error::Error>> {
+        Ok(pob_fixtures::poe1_constants()?.misc)
+    }
+
+    #[test]
+    fn a_fire_hit_scales_with_the_elemental_constants() -> Result<(), Box<dyn std::error::Error>> {
+        // Upstream: level 1 Fireball with `multiplierPvpTvalueOverride` 1000 hits for 11.7875 and
+        // has `PvpAverageHit` 25.919167289267, after its PvP damage multiplier of -30%.
+        let hit = scaled_damage(&misc()?, 11.7875, 1.0, 0.0) * 0.7;
+        assert!((hit - 25.919_167_289_267).abs() < 1e-9, "{hit}");
+        Ok(())
+    }
+
+    #[test]
+    fn a_physical_hit_scales_with_the_other_constants() -> Result<(), Box<dyn std::error::Error>> {
+        // Upstream: the default enemy hit of 7.105 physical damage every 0.7 seconds has
+        // `PvPTotalTakenHit` 18.159670458159.
+        let hit = scaled_damage(&misc()?, 7.105, 0.7, 1.0);
+        assert!((hit - 18.159_670_458_159).abs() < 1e-9, "{hit}");
+        Ok(())
+    }
+}

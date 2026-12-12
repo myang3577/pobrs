@@ -5,7 +5,7 @@ use serde_json::json;
 use crate::{Gear, Node, Spec, TestResult, item, run};
 
 use crate::calc::fixtures::{
-    START_NODE, SkillSpec, assert_close, eval_bundle, gem, rusted_sword, with_skills,
+    START_NODE, SkillSpec, assert_close, eval, eval_bundle, gem, group, rusted_sword, with_skills,
 };
 
 #[test]
@@ -459,5 +459,28 @@ fn the_mode_of_the_chance_to_ignore_physical_damage_reduction() -> TestResult {
         without < average && average < maximum,
         "{without} {average} {maximum}"
     );
+    Ok(())
+}
+
+#[test]
+fn pvp_scaling_scales_a_hit_by_the_time_of_a_use() -> TestResult {
+    // `CalcOffence.lua:3917-3965`: a fire hit of `h` each second is (h / 150) ^ 0.55 * 150, with
+    // the PvP damage multiplier of the level.
+    let spell = SkillSpec::spell("Bolt", "spell_damage", [100.0, 100.0], "FireMax");
+    let mut bundle = with_skills(&[spell])?;
+    let bolt = bundle.skills.iter_mut().find(|skill| skill.id == "Bolt");
+    bolt.ok_or("missing Bolt")?.levels[0].pvp_damage_multiplier = Some(-30.0);
+    let groups = group(&["Bolt"]);
+    let plain = eval(&bundle, &groups, &[START_NODE], &[])?;
+    assert!(!plain.stats.contains_key("PvpAverageHit"));
+    let pvp = [
+        r#"<Input name="PvpScaling" boolean="true"/>"#,
+        r#"<Input name="multiplierPvpTvalueOverride" number="1000"/>"#,
+    ];
+    let out = eval(&bundle, &groups, &[START_NODE], &pvp)?;
+    assert!(out.stat("AverageHit") > 0.0);
+    let hit = (out.stat("AverageHit") / 150.0).powf(0.55) * 150.0 * 0.7;
+    assert_close(out.stat("PvpAverageHit"), hit);
+    assert!(out.stat("PvPTotalTakenHit") > 0.0);
     Ok(())
 }
