@@ -46,7 +46,7 @@ pub(super) fn minion_data() -> Result<GameDataBundle, Box<dyn std::error::Error>
         "implicit_mod_types": [],
         "name": "Crimson Jewel", "base_id": null, "item_type": "Jewel", "sub_type": null,
         "socket_limit": null, "tags": [], "implicit": null, "req_level": 1, "req_str": 0,
-        "req_dex": 0, "req_int": 0, "hidden": false, "weapon": null, "armour": null,
+        "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false, "weapon": null, "armour": null,
         "flask": null, "charm": null, "tincture": null
     }));
     val["minions"] = json!({

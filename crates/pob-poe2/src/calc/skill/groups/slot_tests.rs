@@ -24,7 +24,7 @@ Grants Skill: Level 7 Sigil</Item>
 fn data() -> Result<GameDataBundle, String> {
     let base = |name: &str, item_type: &str| {
         serde_json::json!({ "name": name, "item_type": item_type, "tags": [], "req_level": 1,
-            "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "implicit_mod_types": [] })
+            "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false, "implicit_mod_types": [] })
     };
     serde_json::from_value(pob_fixtures::complete_game_data(serde_json::json!({
         "game": "poe2", "upstream_commit": "t", "gems": [sigil_gem()],
