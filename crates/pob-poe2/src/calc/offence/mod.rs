@@ -138,10 +138,7 @@ fn prepare_skill_setup<'a>(
         (level_bonus, env.gemling_quality()),
         &mut base_db,
     );
-    base_db.add_list(&skill::support_color_mods(main, data, &base_db));
     apply_minion_damage(&mut base_db, &base_cfg);
-    apply_cast_speed_to_projectile_speed(&mut base_db);
-    apply_projectile_speed_to_damage(&mut base_db);
     apply_far_shot(&mut base_db, &setup);
     apply_barrage_repeats(&mut base_db, &setup, &base_cfg);
     apply_repeats(
@@ -150,15 +147,6 @@ fn prepare_skill_setup<'a>(
         &setup.types,
         env.config.text("repeatMode"),
     );
-    // Upstream gives the bonuses of seals to the main skill of the player (`CalcOffence.lua:1454`).
-    if !env.is_minion {
-        apply_seals(
-            &mut base_db,
-            &base_cfg,
-            main.skill.cast_time,
-            &mut setup.data,
-        );
-    }
     let level = skill::gem_level(
         main.skill,
         main.gem,

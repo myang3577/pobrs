@@ -1,12 +1,6 @@
 poe2/variations/items/1oMAVH1Zttgz/crit
 poe2/variations/items/B-iYfZBN_50L/levels
-poe2/variations/items/RPEDNm2Cy5Vy/1 1
-poe2/variations/items/RPEDNm2Cy5Vy/all 2
-poe2/variations/items/RPEDNm2Cy5Vy/colors 1
 poe2/variations/items/RPEDNm2Cy5Vy/levels
-poe2/variations/items/S4dRTgQGATwB/1 1
-poe2/variations/items/S4dRTgQGATwB/all 2
-poe2/variations/items/S4dRTgQGATwB/colors 1
 poe2/variations/items/X__zHquFYvdW/levels
 poe2/variations/items/as6dah_NbMuq/crit
 poe2/variations/items/b-PE53yEnGTe/13

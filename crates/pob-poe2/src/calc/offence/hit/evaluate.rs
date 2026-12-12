@@ -2,7 +2,7 @@
 
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{Mod, ModQueries, ModStore, ModType};
+use pob_core::mod_db::{Mod, ModDB, ModQueries, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -15,6 +15,7 @@ use super::super::mechanics::ammo_skill;
 use super::super::skill_cfg::{is_fake_hit, is_weapon_attack};
 use super::super::triggers::{SourceHits, TriggerEffect};
 use super::super::{
+    apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_damage, apply_seals,
     average_flags, build_enemy, costs, hands, is_dual_wield, is_trap_or_mine, outputs,
     prepare_skill_setup, skill_cfg, skill_disabled, unarmed_weapon,
 };
@@ -59,6 +60,14 @@ pub(in crate::calc::offence) fn evaluate_skill(
     let main_weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
     let (mut base_db, mut setup, level) =
         prepare_skill_setup(env, main, main_weapon, group_slot, data, constants);
+    apply_offence_modifiers(
+        env,
+        main,
+        (main_weapon, group_slot),
+        data,
+        &mut base_db,
+        &mut setup,
+    );
     if let Some(trigger) = trigger {
         trigger.apply(&mut base_db, &mut setup);
     }
@@ -119,6 +128,31 @@ pub(in crate::calc::offence) fn evaluate_skill(
         },
     );
     (summary, level)
+}
+
+/// Applies bonuses that upstream adds only in the offence pass for the skill being evaluated.
+fn apply_offence_modifiers(
+    env: &Env,
+    main: &MainSkill<'_>,
+    (weapon, group_slot): (&Weapon, Option<&str>),
+    data: &GameDataBundle,
+    db: &mut ModDB<'_>,
+    setup: &mut SkillSetup,
+) {
+    db.add_list(&skill::support_color_mods(main, data, db));
+    apply_cast_speed_to_projectile_speed(db);
+    apply_projectile_speed_to_damage(db);
+    if !env.is_minion {
+        let cfg = skill_cfg(
+            env,
+            main.skill,
+            setup,
+            Some(weapon),
+            None,
+            group_slot.map(str::to_owned),
+        );
+        apply_seals(db, &cfg, main.skill.cast_time, &mut setup.data);
+    }
 }
 
 /// Evaluates the hands of a skill, and then its Ailments and damage over time.

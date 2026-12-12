@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use crate::common::builders::{
     DUAL_MACE_ITEMS, eval_fixture, mod_json, num, tree_and_constants, weapon_base,
 };
-use crate::common::skill_with_stat_map;
+use crate::common::{eval_build_with_gems, skill_def, skill_with_stat_map};
 
 const MACE_ITEMS: &str = r#"<Items activeItemSet="1">
     <Item id="1">Rarity: NORMAL
@@ -153,6 +153,45 @@ fn ancestral_cry_outputs_apply_to_single_target_melee_attacks_only() -> Result<(
     assert!(num(&single, "AncestralCryCastTime")? > 0.0);
     let area = hit(&["Attack", "Melee"])?;
     assert!(num(&area, "AncestralCryCastTime").is_err());
+    Ok(())
+}
+
+#[test]
+fn green_support_speed_applies_only_during_the_warcrys_offence_pass() -> Result<(), String> {
+    let hit = hit_skill(
+        &["Attack", "Melee", "MeleeSingleTarget"],
+        &["attack", "hit", "melee"],
+    );
+    let mut green = skill_def("Green", None, &[], &[], &json!([]));
+    green["is_support"] = json!(true);
+    green["color"] = json!("green");
+    let gem = json!({
+        "id": "G/Green", "name": "Green", "granted_effect_id": "Green",
+        "is_support": true, "natural_max_level": 1,
+        "req_str": 0, "req_dex": 100, "req_int": 0,
+        "additional_granted_effect_ids": [], "secondary_granted_effect_id": null, "tags": []
+    });
+    let mut ancestral = ancestral_cry();
+    ancestral["stat_sets"][0]["base_flags"] = json!(["warcry"]);
+    let skills = json!([hit, ancestral, green]);
+    let hit = r#"<Skill enabled="true"><Gem skillId="Hit" enabled="true"/></Skill>"#;
+    let cry = r#"<Skill enabled="true"><Gem skillId="Ancestral Cry" enabled="true"/>
+        <Gem skillId="Green" enabled="true"/></Skill>"#;
+    let config = r#"<Input name="customMods" string="31% increased Warcry Speed&#10;Skills have 6% increased Skill Speed per Connected Green Support Gem"/>"#;
+    let eval = |groups: [&str; 2]| {
+        eval_build_with_gems(
+            &skills,
+            &json!([gem]),
+            &json!([]),
+            "",
+            &groups.concat(),
+            config,
+        )
+    };
+    let auxiliary = num(&eval([hit, cry])?, "AncestralCryCastTime")?;
+    assert!((auxiliary - 0.8 / 1.31).abs() < 1e-9, "{auxiliary}");
+    let selected = num(&eval([cry, hit])?, "Time")?;
+    assert!((selected - 0.8 / 1.37).abs() < 1e-9, "{selected}");
     Ok(())
 }
 
