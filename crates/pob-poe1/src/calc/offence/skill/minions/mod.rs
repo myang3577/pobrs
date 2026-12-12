@@ -318,7 +318,9 @@ fn actor_env<'e>(env: &'e Env<'_>, db: ModDB<'e>, gear: Vec<SlotItem>) -> Env<'e
         skill_reservations: BTreeMap::new(),
         granted_skills: Vec::new(),
         explode_sources: Vec::new(),
-        keystones: Vec::new(),
+        // Upstream has one `env.keystonesAdded` for every actor.
+        keystones: env.keystones.clone(),
         is_minion: true,
+        player_item_multipliers: env.db.state.multipliers.clone(),
     }
 }

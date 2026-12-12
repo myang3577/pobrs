@@ -385,6 +385,22 @@ pub(in crate::calc::offence) fn weapon_range_for(
     }
 }
 
+/// Every actor has the life flasks of the player (`env.itemModDB`, `CalcOffence.lua:569-570`).
+fn set_flask_scaling(env: &Env<'_>, out: &mut Poe1CalcOutput) {
+    let items = if env.is_minion {
+        &env.player_item_multipliers
+    } else {
+        &env.db.state.multipliers
+    };
+    for key in ["LifeFlaskRecovery", "LifeFlaskCharges"] {
+        if let Some(&val) = items.get(key)
+            && val > 0.0
+        {
+            out.set(key, val);
+        }
+    }
+}
+
 fn calculate_burst(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
@@ -442,13 +458,7 @@ pub(super) fn calculate(
     corpse::calculate(env, skill, db, cfg, out);
     out.set("ReservationDpsMultiplier", 1.0);
     out.set("ReservationDPS", 0.0);
-    for key in ["LifeFlaskRecovery", "LifeFlaskCharges"] {
-        if let Some(&val) = env.db.state.multipliers.get(key)
-            && val > 0.0
-        {
-            out.set(key, val);
-        }
-    }
+    set_flask_scaling(env, out);
     if skill.is_melee() && skill.has_type("MeleeSingleTarget") {
         let mut range = 100.0_f64.min(weapon_range_for(skill, db, cfg));
         if let Some(off_skill) = skill.off_hand_pass(env) {

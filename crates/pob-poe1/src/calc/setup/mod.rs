@@ -22,7 +22,7 @@ pub(super) use items::gem_game_ids;
 pub(super) use sockets::socket_color_mods;
 
 use std::cell::OnceCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec};
@@ -109,6 +109,9 @@ pub(super) struct Env<'a> {
     pub(super) keystones: Vec<String>,
     /// Whether the actor is a minion of the player.
     pub(super) is_minion: bool,
+    /// For a minion, the multipliers of the items of the player (`env.itemModDB.multipliers`).
+    /// The player has them in its own store.
+    pub(super) player_item_multipliers: HashMap<String, f64>,
 }
 
 impl Env<'_> {
@@ -521,5 +524,6 @@ pub(super) fn build_env<'a>(
         explode_sources,
         keystones,
         is_minion: false,
+        player_item_multipliers: HashMap::new(),
     })
 }

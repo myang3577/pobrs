@@ -214,6 +214,7 @@ pub(super) fn minion_life(env: &mut Env<'_>, out: &mut Poe1CalcOutput) -> f64 {
 /// Runs the stages of a minion, whose attributes and buffs are known.
 pub(super) fn calculate_minion(env: &mut Env<'_>, with_hit_pool: bool, out: &mut Poe1CalcOutput) {
     let mut capture = |_: DefenceStage<'_>, _: &Env<'_>| {};
+    primary::slot_outputs(env, out);
     resistances::resistances(env, out, &mut capture);
     life_and_mana(env, out);
     charges::calculate(env, out, true);
