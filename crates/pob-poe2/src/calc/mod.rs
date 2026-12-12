@@ -101,13 +101,9 @@ fn calculate_with(
     let doc = known.as_ref().unwrap_or(doc);
     let clamped = skill::with_main_group_in_list(doc);
     let doc = clamped.as_ref().unwrap_or(doc);
-    let (resolved, env) = weapon_sets::resolve(doc, game, request.mode);
-    // A build that the app synced keeps its groups, so it keeps this environment too.
-    let granted = skill::with_granted_groups_of(doc, &env, &game);
-    let (resolved, env) = match &granted {
-        Some(granted) => weapon_sets::resolve(granted, game, request.mode),
-        None => (resolved, env),
-    };
+    let (resolved, env) = weapon_sets::resolve_granted(doc, game, request.mode, |doc, env| {
+        skill::with_granted_groups_of(doc, env, &game)
+    });
     let Performed {
         doc,
         mut env,

@@ -8,7 +8,7 @@ use pob_core::CalcMode;
 use pob_core::build_xml::{BuildDocument, ItemSet, SkillGroup, SkillWeaponSets};
 use serde::{Deserialize, Serialize};
 
-use super::{Env, active_item_set, build_env};
+use super::{Env, active_item_set, apply_group_gems, build_env};
 use crate::calc::skill::{self, MainSkill};
 use crate::calc::{Performed, Poe2GameData, offence, perform};
 
@@ -160,6 +160,35 @@ impl<'a> SetEnvs<'a> {
         }
     }
 
+    /// The environments of a build whose skill groups changed to the groups of `doc`. `envs` are
+    /// the environments of the build for each weapon set that it has, which count the gems of
+    /// `doc` again.
+    fn with_envs(
+        doc: &'a BuildDocument,
+        game: Poe2GameData<'a>,
+        mode: CalcMode,
+        envs: [Option<Env<'static>>; 2],
+    ) -> Self {
+        let envs = envs.map(|env| {
+            let cell = OnceCell::new();
+            if let Some(mut env) = env {
+                apply_group_gems(&mut env, doc, game.data);
+                cell.set(env).ok();
+            }
+            cell
+        });
+        Self {
+            doc,
+            game,
+            mode,
+            envs,
+        }
+    }
+
+    fn into_envs(self) -> [Option<Env<'static>>; 2] {
+        self.envs.map(OnceCell::into_inner)
+    }
+
     fn build(&self, set: WeaponSet) -> Env<'static> {
         let mut doc = Cow::Borrowed(self.doc);
         if WeaponSet::of_items(self.doc) != set {
@@ -269,8 +298,45 @@ pub(in crate::calc) fn resolve<'a>(
     game: Poe2GameData<'a>,
     mode: CalcMode,
 ) -> (Cow<'a, BuildDocument>, Env<'static>) {
+    resolve_with(doc, SetEnvs::new(doc, game, mode)).0
+}
+
+/// [`resolve`] for `doc` with the skill groups that `grant` gives with the environment of `doc`.
+/// `None` from `grant` keeps the groups. The groups change only the gem counts of the
+/// environments, so the environments of `doc` stay.
+pub(in crate::calc) fn resolve_granted<'a>(
+    doc: &'a BuildDocument,
+    game: Poe2GameData<'a>,
+    mode: CalcMode,
+    grant: impl FnOnce(&BuildDocument, &Env<'_>) -> Option<BuildDocument>,
+) -> (Cow<'a, BuildDocument>, Env<'static>) {
+    let ((resolved, mut env), envs) = resolve_with(doc, SetEnvs::new(doc, game, mode));
+    let Some(granted) = grant(doc, &env) else {
+        return (resolved, env);
+    };
+    let set = WeaponSet::of_items(&resolved);
+    let mut built = envs.into_envs();
+    if let Some(other) = env.other_set.take() {
+        built[set.other().index()] = Some(*other);
+    }
+    built[set.index()] = Some(env);
+    let envs = SetEnvs::with_envs(&granted, game, mode, built);
+    let ((resolved, env), envs) = resolve_with(&granted, envs);
+    let resolved = match resolved {
+        Cow::Owned(resolved) => Some(resolved),
+        Cow::Borrowed(_) => None,
+    };
+    drop(envs);
+    (Cow::Owned(resolved.unwrap_or(granted)), env)
+}
+
+/// [`resolve`] with the environments `envs` of `doc`. Also returns the environments that the
+/// result does not take.
+fn resolve_with<'a>(
+    doc: &'a BuildDocument,
+    mut envs: SetEnvs<'a>,
+) -> ((Cow<'a, BuildDocument>, Env<'static>), SetEnvs<'a>) {
     let items = WeaponSet::of_items(doc);
-    let mut envs = SetEnvs::new(doc, game, mode);
     let main_index = skill::main_group_index(doc);
     let main_set = |choices: &[SkillWeaponSets]| {
         main_index
@@ -286,7 +352,8 @@ pub(in crate::calc) fn resolve<'a>(
                 && (granting_weapon_set(group).is_some() || envs.can_use(group, set))
     });
     if settled && set == items {
-        return (Cow::Borrowed(doc), envs.take(set));
+        let env = envs.take(set);
+        return ((Cow::Borrowed(doc), env), envs);
     }
     let choices: Vec<_> = if settled {
         stored
@@ -308,7 +375,7 @@ pub(in crate::calc) fn resolve<'a>(
     if other_set_affects(&resolved) {
         env.other_set = Some(Box::new(envs.take(set.other())));
     }
-    (Cow::Owned(resolved), env)
+    ((Cow::Owned(resolved), env), envs)
 }
 
 /// Whether the passives of the requested set give a flag that item placement needs.
