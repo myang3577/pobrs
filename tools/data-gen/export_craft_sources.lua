@@ -1,5 +1,5 @@
 -- Modifier lists of the crafting sources that upstream offers besides the item affix pools:
--- essences, corruption, Scourge, eldritch implicits, veiled, delve, and incursion modifiers,
+-- essences, corruption, Scourge, eldritch implicits, veiled, delve, fossil, and incursion modifiers,
 -- enchantments, and the PoE 2 equivalents. Returns a function `(game, src) -> list` of
 -- `{ source = string, id = string, mod = table }` entries. Each `mod` has the fields of an
 -- upstream item modifier.
@@ -179,7 +179,12 @@ local function poe1_sources(src)
 	add_all(list, "beastcraft", load(src, "BeastCraft"), function(mod)
 		return with(mod, { weightKey = {}, weightVal = {} })
 	end)
-	add_drop_only(list, "delve", load(src, "DelveDropOnly"), load(src, "ModDelve"))
+	local delve = load(src, "ModDelve")
+	add_drop_only(list, "delve", load(src, "DelveDropOnly"), delve)
+	-- `ItemClass:CheckIfModIsDelve`: the fossil modifiers.
+	add_all(list, "fossil", delve, function(mod)
+		return (mod.affix == "Subterranean" or mod.affix == "of the Underground") and mod or nil
+	end)
 	add_drop_only(list, "incursion", load(src, "IncursionDropOnly"), explicit)
 	add_all(list, "necropolis", load(src, "ModNecropolis"), function(mod)
 		local keys = {}

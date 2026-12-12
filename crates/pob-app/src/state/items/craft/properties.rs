@@ -37,6 +37,7 @@ pub(super) struct Source {
     pub(super) roll_id: Option<u32>,
     /// Whether this is an active explicit modifier of a `PoE` 1 item.
     pub(super) active_explicit: bool,
+    pub(super) crucible: bool,
 }
 
 #[expect(clippy::struct_excessive_bools, reason = "independent item flags")]
@@ -44,6 +45,8 @@ pub(super) struct ParsedProperties {
     pub(super) rarity: String,
     pub(super) base_name: Option<String>,
     pub(super) enchant_limit: usize,
+    /// Whether upstream crafts the item from its affixes (`Crafted: true` or advanced copy).
+    pub(super) crafted: bool,
     quality: Option<u32>,
     corrupted: bool,
     twice_corrupted: bool,
@@ -86,6 +89,7 @@ impl ParsedProperties {
             rarity: format!("{:?}", item.rarity).to_ascii_uppercase(),
             base_name: item.base_name,
             enchant_limit,
+            crafted: item.crafted,
             quality: item.quality.and_then(|quality| u32::try_from(quality).ok()),
             corrupted: item.corrupted,
             twice_corrupted: false,
@@ -120,6 +124,7 @@ impl ParsedProperties {
             rarity: format!("{:?}", item.rarity).to_ascii_uppercase(),
             base_name,
             enchant_limit,
+            crafted: item.states.contains(&ItemState::Crafted),
             quality,
             corrupted: item.states.contains(&ItemState::Corrupted),
             twice_corrupted: item.states.contains(&ItemState::DoubleCorrupted),
@@ -418,6 +423,7 @@ pub(super) fn parsed_sources(
                     implicit: source.implicit,
                     roll_id: Some(source.roll_id),
                     active_explicit: source.active_explicit,
+                    crucible: source.crucible,
                 })
                 .collect();
             (ParsedProperties::poe1(parsed), sources)
@@ -431,6 +437,7 @@ pub(super) fn parsed_sources(
                     implicit: source.implicit,
                     roll_id: source.roll_id,
                     active_explicit: false,
+                    crucible: false,
                 })
                 .collect();
             (ParsedProperties::poe2(parsed, reader.data()), sources)

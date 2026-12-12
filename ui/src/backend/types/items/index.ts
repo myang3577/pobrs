@@ -1,3 +1,5 @@
+import type { ItemCraftState } from "./craft";
+
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
 
 /** A base item that the item creator offers. `default_slot` is null for items without a slot. */
@@ -108,84 +110,6 @@ interface ItemControlsMeta {
   readonly compatible_runes: readonly string[];
 }
 
-/** Modifier tag supported by structured item crafting. */
-type ModLineTag = "crafted" | "enchant" | "explicit" | "fractured" | "implicit";
-
-/** One modifier and its item text tag. */
-interface TaggedModLine {
-  readonly tag: string;
-  readonly text: string;
-}
-
-/** A modifier of a unique item that has a Foulborn form. */
-interface FoulbornMod {
-  readonly original: string;
-  readonly mutated: string;
-  /** Whether the item has the Foulborn modifier. */
-  readonly active: boolean;
-}
-
-/** The enchantments of a cluster jewel. */
-interface ItemClusterState {
-  readonly passive_count: number;
-  readonly min_passives: number;
-  readonly max_passives: number;
-  /** Enchantment skill, if the item has one of `skills`. */
-  readonly skill_id: string | null;
-  readonly skills: readonly { readonly id: string; readonly name: string }[];
-}
-
-/** Current item properties and modifiers for the structured crafting editor. */
-interface ItemCraftState {
-  readonly rarity: string;
-  readonly name: string;
-  readonly base_name: string;
-  /** The lines that give the base of a variant, when the variants have different bases. */
-  readonly base_lines: readonly string[];
-  readonly quality: number | null;
-  readonly corrupted: boolean;
-  readonly twice_corrupted: boolean;
-  readonly mirrored: boolean;
-  /** Notables that the anoints allocate. */
-  readonly anoints: readonly string[];
-  readonly catalyst: string | null;
-  readonly catalyst_quality: number | null;
-  readonly influences: readonly string[];
-  readonly synthesised: boolean;
-  readonly sockets: string;
-  /** Number of anoints that the item can have. */
-  readonly anoint_slots: number;
-  readonly foulborn: readonly FoulbornMod[];
-  /** Enchantments of a cluster jewel that can be crafted. */
-  readonly cluster: ItemClusterState | null;
-  readonly can_catalyst: boolean;
-  readonly can_influence: boolean;
-  readonly can_socket: boolean;
-  readonly mods: readonly TaggedModLine[];
-}
-
-/** Partial crafting update sent to `update_item_craft`. Omitted fields stay unchanged. */
-interface ItemCraftPatch {
-  readonly rarity?: string;
-  readonly name?: string;
-  readonly base_name?: string;
-  readonly base_type_id?: string;
-  readonly quality?: number;
-  readonly corrupted?: boolean;
-  readonly twice_corrupted?: boolean;
-  readonly mirrored?: boolean;
-  readonly anoint?: { readonly slot: number; readonly notable: string | null };
-  readonly foulborn?: { readonly index: number; readonly active: boolean };
-  readonly cluster?: { readonly skill_id: string; readonly passive_count: number };
-  readonly catalyst?: string | null;
-  readonly catalyst_quality?: number;
-  readonly influences?: readonly string[];
-  readonly synthesised?: boolean;
-  readonly sockets?: string;
-  readonly add_mod?: TaggedModLine;
-  readonly remove_mod_index?: number;
-}
-
 /** Equipped item in a slot of the active item set. */
 interface ItemView {
   readonly id: number;
@@ -215,11 +139,22 @@ interface ItemCardLine {
   /** Whether the calculation reads the whole line. */
   readonly supported: boolean;
   readonly disabled: boolean;
+  /** Index of the line in the item text. `null` when the text does not hold the line. */
+  readonly source: number | null;
+}
+
+/** A line of what a flask, charm, or tincture does when it is used. */
+interface ItemCardUsageLine {
+  readonly text: string;
+  /** Whether the modifiers or the quality of the item change a value of its base. */
+  readonly modified: boolean;
 }
 
 /** Content of an item card that the backend computes. */
 interface ItemCardContent {
   readonly properties: readonly ItemCardProperty[];
+  /** What a flask, charm, or tincture does when it is used. Empty for other items. */
+  readonly usage: readonly ItemCardUsageLine[];
   readonly requirements: readonly string[];
   readonly lines: readonly ItemCardLine[];
 }
@@ -264,8 +199,6 @@ interface JewelItemView {
 type VariantSlot = "base" | "primary" | "version" | { readonly alt: number };
 
 export type {
-  FoulbornMod,
-  ItemClusterState,
   RareItemOption,
   ItemCardContent,
   ItemCardLine,
@@ -275,17 +208,22 @@ export type {
   BaseItemOption,
   BuildItemView,
   ItemControlsMeta,
-  ItemCraftPatch,
-  ItemCraftState,
   ItemRollableMod,
   ItemView,
   JewelItemView,
-  ModLineTag,
   RuneOption,
   RuneSlotOption,
-  TaggedModLine,
   TreeJewelSocketView,
   UniqueItemOption,
   VariantOption,
   VariantSlot,
 };
+
+export type {
+  FoulbornMod,
+  ItemClusterState,
+  ItemCraftPatch,
+  ItemCraftState,
+  ModLineTag,
+  TaggedModLine,
+} from "./craft";

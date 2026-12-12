@@ -6,12 +6,19 @@
 
 import { ConfirmButton } from "../../../../shared/ConfirmButton";
 import type { JSX } from "react";
+import { LoadoutSelect } from "./LoadoutSelect";
 import { POOL_SORT_OPTIONS } from "./pool-order";
 import type { PoolSort } from "./pool-order";
+import type { SetNames } from "./set-names";
 
 const NONE = 0;
 
 interface PoolListToolbarProps {
+  /** The loadout whose items the list shows. */
+  readonly loadout: string;
+  /** The sets and loadouts that the loadout filter lists. */
+  readonly sets: SetNames;
+  readonly onLoadoutChange: (loadout: string) => void;
   readonly sort: PoolSort;
   /** IDs of all items of the build. */
   readonly allIds: readonly number[];
@@ -28,6 +35,9 @@ function parsePoolSort(value: string): PoolSort {
 
 /** Sort selector and delete actions of the item pool, like PoB's item list controls. */
 function PoolListToolbar({
+  loadout,
+  sets,
+  onLoadoutChange,
   sort,
   allIds,
   unusedIds,
@@ -37,6 +47,7 @@ function PoolListToolbar({
 }: PoolListToolbarProps): JSX.Element {
   return (
     <div className="form-row item-pool-toolbar">
+      <LoadoutSelect sets={sets} value={loadout} onChange={onLoadoutChange} />
       <select
         aria-label="Sort item pool"
         value={sort}

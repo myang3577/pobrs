@@ -12,6 +12,7 @@ import {
   loadData,
   openTab,
   renderApp,
+  waitForPickedSlot,
 } from "../test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
@@ -95,8 +96,12 @@ describe("unique item browser", () => {
     await openBrowser();
     fireEvent.click(within(uniques()).getByRole("button", { name: /^Kalandra's Touch/u }));
 
-    const text = screen.getByLabelText<HTMLTextAreaElement>("Custom item text").value;
-    expect(text.startsWith("Rarity: UNIQUE\nKalandra's Touch\nRing")).toBe(true);
+    // The picked item takes what it can from the worn item first.
+    await vi.waitFor(() => {
+      expect(screen.getByLabelText<HTMLTextAreaElement>("Custom item text").value).toMatch(
+        /^Rarity: UNIQUE\nKalandra's Touch\nRing/u,
+      );
+    });
     expect(screen.getByLabelText<HTMLSelectElement>("Item slot").value).toBe("Ring 1");
   });
 
@@ -112,6 +117,7 @@ describe("unique item browser", () => {
     const client = await openBrowser();
     search("Headhunter");
     fireEvent.click(within(uniques()).getByRole("button", { name: /^Headhunter/u }));
+    await waitForPickedSlot("Belt");
     fireEvent.click(screen.getByRole("button", { name: "Equip" }));
 
     await vi.waitFor(async () => {

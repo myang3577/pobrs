@@ -13,14 +13,6 @@ import type {
   UpdateSkillGroupInput,
 } from "./gems";
 import type {
-  AffixQuery,
-  ApplyAffixRequest,
-  ClusterJewelAffixPool,
-  ClusterJewelCatalog,
-  ClusterJewelCraftSpec,
-  ItemAffixPool,
-} from "./affixes";
-import type {
   AllocMode,
   AllocationCounts,
   ClusterGraphView,
@@ -50,6 +42,7 @@ import type {
   SidebarView,
   StatBreakdown,
 } from "./calcs";
+import type { ClusterJewelAffixPool, ClusterJewelCatalog, ClusterJewelCraftSpec } from "./affixes";
 import type {
   ComparedItem,
   ItemComparison,
@@ -373,10 +366,6 @@ interface IpcClient extends TopicCommands {
   setItemModRange: (itemId: number, lineId: number, value: number) => Promise<BuildView>;
   /** Applies a structured crafting patch to an equipped or pool item by ID. */
   updateItemCraft: (itemId: number, patch: ItemCraftPatch) => Promise<BuildView>;
-  /** Lists rollable and bench-craftable affix groups and occupancy counts for an item. */
-  availableItemAffixes: (itemId: number, query?: AffixQuery) => Promise<ItemAffixPool>;
-  /** Applies a structured affix tier from the game data pool to an item in one undo step. */
-  applyItemAffix: (itemId: number, request: ApplyAffixRequest) => Promise<BuildView>;
   /** Returns the `PoE` 1 cluster jewel sizes, node ranges, and enchantment skills catalog. */
   clusterJewelCatalog: () => Promise<ClusterJewelCatalog>;
   /** Returns rollable notables and small-passive prefix/suffix groups for a cluster jewel skill. */
@@ -562,6 +551,7 @@ export type {
   ClusterJewelNotableOption,
   ClusterJewelSkillDef,
   ItemAffixPool,
+  ItemAffixPreviews,
 } from "./affixes";
 export type {
   ApplyTimelessSeedRequest,

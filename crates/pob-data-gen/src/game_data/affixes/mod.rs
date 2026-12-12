@@ -1,5 +1,8 @@
 //! Normalized item affix definitions exported from upstream `PoB` `Data/Mod*.lua` tables.
 
+mod crucible;
+pub use crucible::{CrucibleCatalog, CrucibleMod};
+
 use serde::{Deserialize, Serialize};
 
 /// Slot kind of an item affix.
@@ -44,7 +47,11 @@ pub enum AffixSource {
     ClusterJewel,
     /// Flask modifiers (`ModFlask.lua`).
     Flask,
-    /// Charm modifiers (`ModCharm.lua` in `PoE` 2).
+    /// Tincture modifiers (`ModTincture.lua` in `PoE` 1).
+    Tincture,
+    /// Graft modifiers (`ModGraft.lua` in `PoE` 1).
+    Graft,
+    /// Charm modifiers (`ModJewelCharm.lua` in `PoE` 1, `ModCharm.lua` in `PoE` 2).
     Charm,
     /// Essence modifiers (`Essence.lua`).
     Essence,
@@ -62,6 +69,8 @@ pub enum AffixSource {
     Beastcraft,
     /// Modifiers that only drop in the Azurite Mine (`DelveDropOnly.lua` in `PoE` 1).
     Delve,
+    /// Modifiers that only fossils give (`ModDelve.lua` and the Delve jewel modifiers in `PoE` 1).
+    Fossil,
     /// Modifiers that only drop in the Temple of Atzoatl (`IncursionDropOnly.lua` in `PoE` 1).
     Incursion,
     /// Necropolis modifiers (`ModNecropolis.lua` in `PoE` 1).

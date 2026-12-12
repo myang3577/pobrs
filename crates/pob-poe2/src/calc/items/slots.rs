@@ -9,7 +9,7 @@ use super::{enabled_lines, find_base};
 use crate::calc::Poe2GameData;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::{Env, active_item_set, weapon_sets::passives_have_flag_in_set};
-use crate::item::{Item, Rarity};
+use crate::item::{Item, LineFlag, Rarity};
 
 /// Records which of the slots that a modifier gives the build has.
 pub(in crate::calc) fn record_slot_flags(env: &Env, out: &mut CalcOutput) {
@@ -58,6 +58,31 @@ pub(in crate::calc) fn item_socketed_jewel(
 #[must_use]
 pub fn jewel_socket_count(item: &RawItem) -> u32 {
     Item::from_raw_item(item).jewel_sockets
+}
+
+/// Whether a jewel with base `jewel_base` fits the jewel sockets of `item`.
+///
+/// `You can only Socket <base> Jewels in this item` allows only the named bases (upstream
+/// `canSocketJewelBase` and `IsItemValidForSlot`). An item without such a line takes any base.
+#[must_use]
+pub fn jewel_socket_accepts(item: &RawItem, jewel_base: &str) -> bool {
+    let item = Item::from_raw_item(item);
+    let allowed: Vec<String> = item
+        .active_lines()
+        .into_iter()
+        .filter(|line| !line.has(LineFlag::Disabled))
+        .filter_map(|line| {
+            let text = line.text().trim().to_lowercase();
+            let base = text
+                .strip_prefix("you can only socket ")?
+                .strip_suffix(" jewels in this item")?;
+            Some(base.to_owned())
+        })
+        .collect();
+    allowed.is_empty()
+        || allowed
+            .iter()
+            .any(|base| base.eq_ignore_ascii_case(jewel_base))
 }
 
 /// The slot that a line of an item in `slot` turns off.

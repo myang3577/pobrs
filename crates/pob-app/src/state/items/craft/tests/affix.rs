@@ -3,13 +3,13 @@
 use pob_core::Game;
 use serde_json::{Value, json};
 
-use super::tests::{TestResult, craft_build, life, raw};
+use super::{TestResult, craft_build, life, raw};
 use crate::{
     AffixQuery, AffixSource, AffixType, AppError, AppState, ApplyAffixRequest, ItemCraftPatch,
     item_craft_state_with_data,
 };
 
-fn poe1_bases() -> Value {
+pub(super) fn poe1_bases() -> Value {
     json!([
         {"implicit_mod_types": [], "name": "Diamond Ring", "base_id": null, "item_type": "Ring", "sub_type": null,
          "socket_limit": null, "tags": ["ring", "default"],
@@ -38,7 +38,7 @@ fn poe1_bases() -> Value {
     ])
 }
 
-fn poe1_affixes() -> Value {
+pub(super) fn poe1_affixes() -> Value {
     json!([
         {"id": "IncreasedLife1", "affix_type": "prefix", "source": "explicit",
          "affix_name": "Hale", "lines": ["+(10-19) to maximum Life"], "level": 1,
@@ -72,7 +72,7 @@ fn poe1_affixes() -> Value {
     ])
 }
 
-pub(super) fn load_affix_data(
+pub(in crate::state::items::craft) fn load_affix_data(
     state: &mut AppState,
     game: Game,
     bases: Value,
@@ -174,7 +174,10 @@ fn affix_query_limits_groups_to_200() -> TestResult {
     Ok(())
 }
 
-pub(super) fn apply_id(state: &mut AppState, affix_id: &str) -> Result<(), AppError> {
+pub(in crate::state::items::craft) fn apply_id(
+    state: &mut AppState,
+    affix_id: &str,
+) -> Result<(), AppError> {
     state.apply_item_affix(
         1,
         &ApplyAffixRequest {

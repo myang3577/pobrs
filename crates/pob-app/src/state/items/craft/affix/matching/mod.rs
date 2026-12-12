@@ -6,19 +6,21 @@ use pob_core::Game;
 use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, ItemAffixDef};
 use pob_poe2::item::ModLine;
 
-use super::TaggedModLine;
+use crate::state::items::craft::TaggedModLine;
 
 #[cfg(test)]
 mod tests;
 
 /// Matched affix counts and active mutual-exclusion groups on an item.
-pub(super) struct ExistingModSummary {
+pub(in crate::state::items::craft) struct ExistingModSummary<'a> {
     /// Matched explicit, crafted, or fractured prefix count.
-    pub(super) prefix_count: usize,
+    pub(in crate::state::items::craft) prefix_count: usize,
     /// Matched explicit, crafted, or fractured suffix count.
-    pub(super) suffix_count: usize,
+    pub(in crate::state::items::craft) suffix_count: usize,
     /// Mutual-exclusion modifier group keys already present on the item.
-    pub(super) active_groups: Vec<String>,
+    pub(in crate::state::items::craft) active_groups: Vec<String>,
+    /// Matched prefixes and suffixes, one for each group, in item text order.
+    pub(in crate::state::items::craft) affixes: Vec<&'a ItemAffixDef>,
 }
 
 struct ParsedPattern {
@@ -44,7 +46,7 @@ struct AdvancedHeader {
 }
 
 /// Returns the mutual-exclusion group key for `affix`, falling back to its unique ID.
-pub(super) fn affix_group_key(affix: &ItemAffixDef) -> &str {
+pub(in crate::state::items::craft) fn affix_group_key(affix: &ItemAffixDef) -> &str {
     if affix.group.is_empty() {
         &affix.id
     } else {
@@ -56,7 +58,7 @@ pub(super) fn affix_group_key(affix: &ItemAffixDef) -> &str {
 ///
 /// Matches upstream `Item.lua`: corrupted rare `PoE` 1 Abyss jewels allow 3 prefixes and
 /// 3 suffixes (6 total) instead of the standard 2/2 jewel limit.
-pub(super) fn affix_slot_limits(
+pub(in crate::state::items::craft) fn affix_slot_limits(
     game: Game,
     rarity: &str,
     base: &BaseItemDef,
@@ -149,7 +151,7 @@ fn ranges_fit(line_ranges: &[(f64, f64)], candidate_ranges: &[(f64, f64)]) -> bo
 }
 
 /// Returns the groups of the `candidates` whose lines are all in `lines`.
-pub(super) fn groups_of_lines<'a>(
+pub(in crate::state::items::craft) fn groups_of_lines<'a>(
     lines: &[ModLine],
     candidates: &[&'a ItemAffixDef],
 ) -> HashSet<&'a str> {
@@ -277,9 +279,9 @@ fn find_multiline_match(
     Some(matched)
 }
 
-fn record_affix(
-    affix: &ItemAffixDef,
-    summary: &mut ExistingModSummary,
+fn record_affix<'a>(
+    affix: &'a ItemAffixDef,
+    summary: &mut ExistingModSummary<'a>,
     seen_groups: &mut HashSet<String>,
 ) {
     let group_key = affix_group_key(affix).to_owned();
@@ -288,17 +290,18 @@ fn record_affix(
         match affix.affix_type {
             AffixType::Prefix => summary.prefix_count += 1,
             AffixType::Suffix => summary.suffix_count += 1,
-            _ => {}
+            _ => return,
         }
+        summary.affixes.push(affix);
     }
 }
 
-fn match_multiline_candidates(
-    multiline: &[&CandidatePattern<'_>],
+fn match_multiline_candidates<'a>(
+    multiline: &[&CandidatePattern<'a>],
     eligible: &[EligibleLine],
     used: &mut [bool],
     require_tag_match: bool,
-    summary: &mut ExistingModSummary,
+    summary: &mut ExistingModSummary<'a>,
     seen_groups: &mut HashSet<String>,
 ) {
     for candidate in multiline {
@@ -358,10 +361,10 @@ fn partition_eligible_mods(
     (advanced_groups, plain_lines)
 }
 
-fn match_advanced_groups(
+fn match_advanced_groups<'a>(
     advanced_groups: AdvancedGroups,
-    patterns: &[CandidatePattern<'_>],
-    summary: &mut ExistingModSummary,
+    patterns: &[CandidatePattern<'a>],
+    summary: &mut ExistingModSummary<'a>,
     seen_groups: &mut HashSet<String>,
 ) {
     for (_, (header, group_lines)) in advanced_groups {
@@ -383,10 +386,10 @@ fn match_advanced_groups(
 /// when present. For plain-text lines, multi-line hybrids are matched first only when all lines
 /// match both pattern and numeric bounds, preventing separate high-roll affixes from being merged
 /// into a lower-capped hybrid tier.
-pub(super) fn analyze_existing_mods(
+pub(in crate::state::items::craft) fn analyze_existing_mods<'a>(
     mods: &[(TaggedModLine, Option<(usize, String)>)],
-    candidates: &[&ItemAffixDef],
-) -> ExistingModSummary {
+    candidates: &[&'a ItemAffixDef],
+) -> ExistingModSummary<'a> {
     let (advanced_groups, plain_lines) = partition_eligible_mods(mods);
     let patterns: Vec<CandidatePattern<'_>> = candidates
         .iter()
@@ -405,6 +408,7 @@ pub(super) fn analyze_existing_mods(
         prefix_count: 0,
         suffix_count: 0,
         active_groups: Vec::new(),
+        affixes: Vec::new(),
     };
     match_advanced_groups(advanced_groups, &patterns, &mut summary, &mut seen_groups);
 

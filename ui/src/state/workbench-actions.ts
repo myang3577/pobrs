@@ -23,6 +23,9 @@ type WorkbenchQueries = Pick<
   | "clusterJewelAffixes"
   | "clusterJewelCatalog"
   | "compareItem"
+  | "crucibleNodes"
+  | "crucibleModPreviews"
+  | "cruciblePreview"
   | "compareTreeSpecs"
   | "computeNodePower"
   | "downloadBuildLink"
@@ -49,6 +52,7 @@ type WorkbenchQueries = Pick<
   | "previewNodeAlone"
   | "rankAnoints"
   | "rankGems"
+  | "itemAffixPreviews"
   | "rankItems"
   | "timelessFallbackWeights"
   | "timelessFinderCatalog"
@@ -98,6 +102,9 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     compareItem: async (...args) => client.compareItem(...args),
     compareTreeSpecs: async (...args) => client.compareTreeSpecs(...args),
     computeNodePower: async (...args) => client.computeNodePower(...args),
+    crucibleModPreviews: async (...args) => client.crucibleModPreviews(...args),
+    crucibleNodes: async (...args) => client.crucibleNodes(...args),
+    cruciblePreview: async (...args) => client.cruciblePreview(...args),
     deleteSharedItem: async (...args) => client.deleteSharedItem(...args),
     downloadBuildLink: async (...args) => client.downloadBuildLink(...args),
     evaluateBuildInput: async (...args) => client.evaluateBuildInput(...args),
@@ -111,6 +118,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     getStatBreakdown: async (...args) => client.getStatBreakdown(...args),
     getTreeSpecTooltip: async (...args) => client.getTreeSpecTooltip(...args),
     inspectCalcs: async (...args) => client.inspectCalcs(...args),
+    itemAffixPreviews: async (...args) => client.itemAffixPreviews(...args),
     itemCard: async (...args) => client.itemCard(...args),
     listBaseItems: async (...args) => client.listBaseItems(...args),
     listConfigOptions: async (...args) => client.listConfigOptions(...args),

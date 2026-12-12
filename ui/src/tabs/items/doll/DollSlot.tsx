@@ -5,6 +5,8 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { CSSProperties, JSX } from "react";
+import { allowItemDrop, takeDraggedItem } from "../pool/list/item-drag";
+import type { DraggedItem } from "../pool/list/item-drag";
 import type { ItemView } from "../../../backend/types";
 import { SlotIcon } from "../../../assets/ui-art/SlotIcon";
 import { itemRarity } from "../card/item-display";
@@ -22,6 +24,29 @@ interface DollSlotProps {
   readonly onPreview: (item: ItemView) => void;
   /** Called when the pointer or the focus leaves the slot. */
   readonly onPreviewEnd: () => void;
+  /** Equips a pool item that the user drops on the slot. */
+  readonly onDropItem?: ((itemId: number, slot: string) => Promise<boolean>) | undefined;
+}
+
+/** Drop handlers that equip a dragged pool item that fits `slot`. */
+function dropHandlers(
+  slot: string,
+  onDropItem: DollSlotProps["onDropItem"],
+): Pick<JSX.IntrinsicElements["button"], "onDragOver" | "onDrop"> {
+  function fits(item: DraggedItem): boolean {
+    return onDropItem !== undefined && item.slots.includes(slot);
+  }
+  return {
+    onDragOver: (event) => {
+      allowItemDrop(event, fits);
+    },
+    onDrop: (event) => {
+      const item = takeDraggedItem(event, fits);
+      if (item !== undefined) {
+        void onDropItem?.(item.id, slot);
+      }
+    },
+  };
 }
 
 function inactiveClass(inactive: boolean): string {
@@ -41,7 +66,9 @@ function DollSlot({
   onSelect,
   onPreview,
   onPreviewEnd,
+  onDropItem,
 }: DollSlotProps): JSX.Element {
+  const drop = dropHandlers(slot, onDropItem);
   if (item === undefined) {
     return (
       <button
@@ -50,6 +77,7 @@ function DollSlot({
         style={style}
         aria-label={`${slot}: empty`}
         aria-pressed={selected}
+        {...drop}
         onClick={() => {
           onSelect(slot);
         }}
@@ -70,6 +98,7 @@ function DollSlot({
       style={style}
       aria-label={`${slot}: ${item.title}`}
       aria-pressed={selected}
+      {...drop}
       onClick={() => {
         onSelect(slot);
       }}

@@ -17,6 +17,10 @@ interface AffixGroupRowProps {
   readonly isActive?: boolean | undefined;
   readonly showTags?: boolean | undefined;
   readonly onAdd: (tierId: string, source: AffixSource) => void;
+  /** Called with the selected tier on hover or keyboard focus. */
+  readonly onPreview?: ((tierId: string) => void) | undefined;
+  /** Called when hover or keyboard focus ends. */
+  readonly onPreviewEnd?: (() => void) | undefined;
 }
 
 function resolveTierId(group: AffixGroupOption, selected: string): string {
@@ -35,12 +39,27 @@ function AffixGroupRow({
   isActive = false,
   showTags = true,
   onAdd,
+  onPreview,
+  onPreviewEnd,
 }: AffixGroupRowProps): JSX.Element {
   const [selectedTier, setSelectedTier] = useState(group.tiers[0]?.id ?? "");
   const effectiveTier = resolveTierId(group, selectedTier);
+  function preview(): void {
+    if (effectiveTier !== "") {
+      onPreview?.(effectiveTier);
+    }
+  }
 
   return (
-    <li className="affix-group-row">
+    // Hover or focus anywhere in the row previews the affix; its controls stay keyboard reachable.
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+    <li
+      className="affix-group-row"
+      onMouseEnter={preview}
+      onFocus={preview}
+      onMouseLeave={onPreviewEnd}
+      onBlur={onPreviewEnd}
+    >
       <div className="affix-group-head">
         <span className="affix-group-label">{group.display_label}</span>
         <span className="craft-tag">{affixSlotLabel(group.affix_type)}</span>
@@ -59,6 +78,7 @@ function AffixGroupRow({
           disabled={disabled || group.tiers.length === 0}
           onChange={(event) => {
             setSelectedTier(event.target.value);
+            onPreview?.(event.target.value);
           }}
         >
           {group.tiers.map((tier, index) => (

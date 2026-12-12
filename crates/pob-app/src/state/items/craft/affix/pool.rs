@@ -3,17 +3,20 @@
 use std::collections::{BTreeMap, HashSet};
 
 use pob_core::Game;
+use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, GameDataBundle, ItemAffixDef};
+use pob_poe1::item::ParsedItem;
 use pob_poe2::calc::rune_influences;
 use pob_poe2::item::parse_item;
 use serde::{Deserialize, Serialize};
 
-use super::super::controls::find_item_ref;
-use super::ItemCraftState;
-use super::affix_match::{affix_group_key, affix_slot_limits, analyze_existing_mods};
-use super::identity::resolve_item_base;
-use super::source::{allows_base, is_pool, item_sources};
-use super::text::CraftText;
+use super::matching::{affix_group_key, affix_slot_limits, analyze_existing_mods};
+use crate::state::items::controls::find_item_ref;
+use crate::state::items::craft::ItemCraftState;
+use crate::state::items::craft::identity::resolve_item_base;
+use crate::state::items::craft::source::{allows_base, is_pool, item_sources};
+use crate::state::items::craft::text::CraftText;
+use crate::state::items::craft::unique_rules::ModRules;
 use crate::{AppError, AppState};
 
 /// Default maximum number of affix groups returned by [`AppState::available_item_affixes`].
@@ -96,21 +99,24 @@ pub struct ItemAffixPool {
 
 /// Effective spawn-weight tag sets for an item, tracking influence tags separately for Maven
 /// `Elevated` modifier weight evaluation.
-pub(super) struct EffectiveItemTags {
+pub(in crate::state::items::craft) struct EffectiveItemTags {
     game: Game,
     /// All active tags (base tags, `default`, active influence tags, cluster skill tag).
-    pub(super) all: HashSet<String>,
+    pub(in crate::state::items::craft) all: HashSet<String>,
     /// Subset of `all` contributed by active item influences.
-    pub(super) influence: HashSet<String>,
+    pub(in crate::state::items::craft) influence: HashSet<String>,
+    /// The modifier tags that the lines of the item allow.
+    rules: ModRules,
 }
 
 impl EffectiveItemTags {
     /// Builds an [`EffectiveItemTags`] set with no active influences.
-    pub(super) fn from_tags(game: Game, all: HashSet<String>) -> Self {
+    pub(in crate::state::items::craft) fn from_tags(game: Game, all: HashSet<String>) -> Self {
         Self {
             game,
             all,
             influence: HashSet::new(),
+            rules: ModRules::default(),
         }
     }
 }
@@ -198,7 +204,7 @@ fn insert_influence_tags(base: &BaseItemDef, influences: &[String], tags: &mut E
 }
 
 /// Computes the effective spawn-weight tag set for an item.
-pub(super) fn effective_item_tags(
+pub(in crate::state::items::craft) fn effective_item_tags(
     game: Game,
     base: &BaseItemDef,
     craft: &ItemCraftState,
@@ -215,6 +221,7 @@ pub(super) fn effective_item_tags(
         return tags;
     }
     insert_influence_tags(base, &craft.influences, &mut tags);
+    tags.rules = ModRules::of_poe1(&ParsedItem::parse(raw_text), data);
     if base.sub_type.as_deref() == Some("Cluster")
         && let Some(skill_tag) = cluster_skill_tag(raw_text, &base.name, data)
     {
@@ -233,12 +240,16 @@ fn is_elevated_affix(affix: &ItemAffixDef) -> bool {
 /// the base weight (0 prevents rolling; Maven `Elevated` affixes matched by an active influence
 /// tag receive weight 1000), and the first matching key in `weight_multiplier_keys` scales it by
 /// `multiplier / 100`. Modifiers with `allowed_types` match by the base. Modifiers without both fit
-/// each item of their source.
-pub(super) fn affix_spawn_weight(
+/// each item of their source. A tag that a `Cannot roll …` line of the item names excludes the
+/// modifier first.
+pub(in crate::state::items::craft) fn affix_spawn_weight(
     affix: &ItemAffixDef,
     base: Option<&BaseItemDef>,
     tags: &EffectiveItemTags,
 ) -> Option<u32> {
+    if !tags.rules.allows(&affix.mod_tags) {
+        return None;
+    }
     if !affix.allowed_types.is_empty() {
         return allows_base(tags.game, affix, base?).then_some(1);
     }
@@ -279,7 +290,7 @@ pub(super) fn affix_spawn_weight(
 }
 
 /// Returns all prefix/suffix affix candidates rollable on `base` for `sources` and `tags`.
-pub(super) fn rollable_affix_candidates<'a>(
+pub(in crate::state::items::craft) fn rollable_affix_candidates<'a>(
     data: &'a GameDataBundle,
     base: &BaseItemDef,
     sources: &[AffixSource],
@@ -296,7 +307,7 @@ pub(super) fn rollable_affix_candidates<'a>(
 }
 
 /// Parses `Item Level: <n>` from raw item text.
-pub(super) fn parse_item_level(raw_text: &str) -> Option<u16> {
+pub(in crate::state::items::craft) fn parse_item_level(raw_text: &str) -> Option<u16> {
     raw_text.lines().find_map(|line| {
         line.trim()
             .strip_prefix("Item Level:")
@@ -321,7 +332,7 @@ type AffixGroupKey = (AffixType, AffixSource, String);
 type WeightedAffix<'a> = (&'a ItemAffixDef, u32);
 
 /// Groups weighted affix candidates by `(affix_type, source, group)` and sorts tiers highest first.
-pub(super) fn group_affixes<'a>(
+pub(in crate::state::items::craft) fn group_affixes<'a>(
     entries: impl IntoIterator<Item = WeightedAffix<'a>>,
 ) -> Vec<AffixGroupOption> {
     let mut grouped: BTreeMap<AffixGroupKey, Vec<WeightedAffix<'a>>> = BTreeMap::new();
@@ -387,6 +398,18 @@ fn matches_query_filters(affix: &ItemAffixDef, query: &AffixQuery, search: Optio
 }
 
 impl AppState {
+    /// The active build, its game data, and its item `item_id`.
+    pub(in crate::state::items::craft) fn item_and_data(
+        &self,
+        item_id: u32,
+    ) -> Result<(&BuildDocument, &GameDataBundle, &RawItem), AppError> {
+        let doc = self.active_build_ref()?;
+        let bundle = self
+            .bundle(doc.game)
+            .ok_or(AppError::BundleNotLoaded(doc.game))?;
+        Ok((doc, &bundle.data, find_item_ref(doc, item_id)?))
+    }
+
     /// Returns the rollable and craftable affix groups for `item_id` filtered by `query`.
     ///
     /// # Errors
@@ -398,12 +421,7 @@ impl AppState {
         item_id: u32,
         query: &AffixQuery,
     ) -> Result<ItemAffixPool, AppError> {
-        let doc = self.active_build_ref()?;
-        let bundle = self
-            .bundle(doc.game)
-            .ok_or(AppError::BundleNotLoaded(doc.game))?;
-        let raw = find_item_ref(doc, item_id)?;
-        let data = &bundle.data;
+        let (doc, data, raw) = self.item_and_data(item_id)?;
         let editor = CraftText::new(doc.game, raw, Some(data));
         let craft = &editor.properties;
         let base =

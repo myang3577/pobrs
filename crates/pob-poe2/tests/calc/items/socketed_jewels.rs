@@ -58,3 +58,19 @@ fn jewel_of_the_inactive_weapon_set_does_not_apply() -> Result<(), String> {
     assert_eq!(spirit_with_jewels("Sockets: J", &swap, true)? - base, 7.0);
     Ok(())
 }
+
+#[test]
+fn a_socket_restriction_allows_only_the_named_jewel_bases() {
+    let raw = |text: &str| pob_core::build_xml::RawItem {
+        id: 1,
+        text: text.to_owned(),
+        ..Default::default()
+    };
+    let ring = raw(
+        "Rarity: UNIQUE\nTest Ring\nGold Ring\nSockets: J\nYou can only Socket Ruby Jewels in this item",
+    );
+    assert!(pob_poe2::calc::jewel_socket_accepts(&ring, "Ruby"));
+    assert!(!pob_poe2::calc::jewel_socket_accepts(&ring, "Sapphire"));
+    let plain = raw("Rarity: RARE\nTest Ring\nGold Ring\nSockets: J");
+    assert!(pob_poe2::calc::jewel_socket_accepts(&plain, "Sapphire"));
+}

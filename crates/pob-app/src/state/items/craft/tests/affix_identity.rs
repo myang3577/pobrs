@@ -1,0 +1,156 @@
+//! The name and the level requirement that crafted affixes give (upstream `ItemClass:Craft`).
+
+use pob_core::Game;
+use serde_json::{Value, json};
+
+use super::affix::{apply_id, load_affix_data};
+use super::{TestResult, apply, craft_build, raw};
+use crate::AppState;
+
+fn flask_base(game: Game, name: &str, item_type: &str, req_level: u32) -> Value {
+    let (flask, charm) = match game {
+        Game::Poe1 => (
+            json!({"life": 2400, "mana": 0, "duration": 3.5, "charges_used": 15,
+                              "charges_max": 45, "buff": []}),
+            Value::Null,
+        ),
+        Game::Poe2 => (
+            Value::Null,
+            json!({"life": 0, "mana": 0, "duration": 3.0,
+                                           "charges_used": 20, "charges_max": 40, "buff": []}),
+        ),
+    };
+    json!([{"implicit_mod_types": [], "name": name, "base_id": null, "item_type": item_type,
+            "sub_type": null, "socket_limit": null, "tags": ["flask", "default"],
+            "implicit": null, "req_level": req_level, "req_str": 0, "req_dex": 0, "req_int": 0,
+            "hidden": false, "granted_skills_have_no_reservation": false, "weapon": null, "armour": null, "flask": flask, "charm": charm,
+            "tincture": null}])
+}
+
+fn affix(id: &str, source: &str, affix_type: &str, name: &str, line: &str, level: u32) -> Value {
+    json!({"id": id, "affix_type": affix_type, "source": source, "affix_name": name,
+           "lines": [line], "level": level, "group": id, "mod_tags": [],
+           "weight_keys": ["default"], "weight_vals": [1000]})
+}
+
+fn header(text: &str) -> Vec<&str> {
+    text.lines()
+        .take_while(|line| !line.starts_with("Implicits:"))
+        .collect()
+}
+
+/// A `PoE` 1 Divine Life Flask with a prefix of level 2 and a suffix of level 85.
+fn load_flask_affixes(state: &mut AppState) -> TestResult {
+    load_affix_data(
+        state,
+        Game::Poe1,
+        flask_base(Game::Poe1, "Divine Life Flask", "Flask", 60),
+        json!([
+            affix(
+                "Ample",
+                "flask",
+                "prefix",
+                "Ample",
+                "+(10-15) to Maximum Charges",
+                2
+            ),
+            affix(
+                "Rainbow",
+                "flask",
+                "suffix",
+                "of the Rainbow",
+                "+(25-30)% to all Elemental Resistances during Effect",
+                85
+            ),
+        ]),
+    )
+}
+
+#[test]
+fn affixes_name_a_magic_flask_and_set_its_level_requirement() -> TestResult {
+    let mut state = craft_build(
+        Game::Poe1,
+        "Rarity: NORMAL\nDivine Life Flask\nImplicits: 0",
+    )?;
+    load_flask_affixes(&mut state)?;
+    apply_id(&mut state, "Ample")?;
+    assert_eq!(
+        header(&raw(&state)?.text),
+        [
+            "Rarity: MAGIC",
+            "Ample Divine Life Flask",
+            "LevelReq: 60",
+            "Crafted: true"
+        ]
+    );
+    // 80% of level 85 is 68.
+    apply_id(&mut state, "Rainbow")?;
+    assert_eq!(
+        header(&raw(&state)?.text),
+        [
+            "Rarity: MAGIC",
+            "Ample Divine Life Flask of the Rainbow",
+            "LevelReq: 68",
+            "Crafted: true"
+        ]
+    );
+    apply(&mut state, |patch| patch.remove_mod_index = Some(0))?;
+    assert_eq!(
+        header(&raw(&state)?.text),
+        [
+            "Rarity: MAGIC",
+            "Divine Life Flask of the Rainbow",
+            "LevelReq: 68",
+            "Crafted: true"
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn a_crafted_rare_poe2_item_gets_the_level_requirement_but_keeps_its_name() -> TestResult {
+    let mut state = craft_build(
+        Game::Poe2,
+        "Rarity: RARE\nGrim Bane\nRuby Charm\nCrafted: true\nImplicits: 0",
+    )?;
+    load_affix_data(
+        &mut state,
+        Game::Poe2,
+        flask_base(Game::Poe2, "Ruby Charm", "Charm", 5),
+        json!([affix(
+            "Constant",
+            "charm",
+            "suffix",
+            "of the Constant",
+            "(23-30)% increased Charges gained",
+            46
+        )]),
+    )?;
+    apply_id(&mut state, "Constant")?;
+    assert_eq!(
+        header(&raw(&state)?.text),
+        [
+            "Rarity: RARE",
+            "Grim Bane",
+            "Ruby Charm",
+            "LevelReq: 36",
+            "Crafted: true"
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn an_affix_change_keeps_the_level_requirement_and_the_name_of_an_imported_item() -> TestResult {
+    // Upstream crafts only an item that "Craft item" makes. "Add modifier" keeps `LevelReq`.
+    let text = "Rarity: MAGIC\nAmple Divine Life Flask\nLevelReq: 64\nImplicits: 0\n\
+                +12 to Maximum Charges";
+    let mut state = craft_build(Game::Poe1, text)?;
+    load_flask_affixes(&mut state)?;
+    let imported = ["Rarity: MAGIC", "Ample Divine Life Flask", "LevelReq: 64"];
+    apply(&mut state, |patch| patch.remove_mod_index = Some(0))?;
+    assert_eq!(header(&raw(&state)?.text), imported);
+    apply_id(&mut state, "Rainbow")?;
+    assert_eq!(header(&raw(&state)?.text), imported);
+    Ok(())
+}

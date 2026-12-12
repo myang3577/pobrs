@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { expect, test } from "@playwright/test";
-import { openBuildOnTab } from "./support";
+import { openBuildOnTab } from "../support";
 
 const POOL_RING_TEXT = "Rarity: RARE\nStorm Loop\nIron Ring\n+30 to maximum Life";
 
