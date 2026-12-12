@@ -6,6 +6,8 @@ mod breakdown;
 mod context;
 #[path = "mod_db/flags.rs"]
 mod flags;
+#[path = "mod_db/item_condition.rs"]
+mod item_condition;
 #[path = "mod_db/precision.rs"]
 mod precision;
 #[path = "mod_db/store.rs"]
