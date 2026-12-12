@@ -113,7 +113,10 @@ pub(in crate::calc) fn record_allies(env: &Env<'_>, out: &mut Poe1CalcOutput) {
     for ally in &ALLY_POOLS {
         record_redirect_ally(env, &cfg, category, ally, out);
     }
-    merge_shared_ally_pools(env, &cfg, out);
+    let shared_override = merge_shared_ally_pools(env, &cfg, out);
+    if out.breakdowns.is_some() {
+        ally_life_breakdowns(env, &cfg, shared_override, out);
+    }
     let frost_shield = (
         base_sum(env, &cfg, "FrostGlobeHealth"),
         base_sum(env, &cfg, "FrostGlobeDamageMitigation"),
@@ -174,7 +177,34 @@ fn record_redirect_ally(
     out.set(ally.life, final_life);
 }
 
-fn merge_shared_ally_pools(env: &Env<'_>, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
+/// The breakdowns of the life of the allies: the configured life, or the allies that the
+/// calculation found. `shared_override` is whether the minion life is the configured life of a
+/// pool that shares it.
+fn ally_life_breakdowns(
+    env: &Env<'_>,
+    cfg: &EvalConfig,
+    shared_override: bool,
+    out: &mut Poe1CalcOutput,
+) {
+    for ally in &ALLY_POOLS {
+        let life = out.stats.get(ally.life).copied();
+        let configured = env.db.override_val(&[ally.life], cfg).is_some()
+            || (ally.life == "TotalMinionLife" && shared_override);
+        let Some(b) = out.breakdown() else {
+            return;
+        };
+        match life {
+            Some(life) if configured => ehp::configured_ally_life(b, ally.life, life),
+            Some(_) => {}
+            None => b.remove(ally.life),
+        }
+    }
+}
+
+/// Merges the pools that share the life of a minion with Companionship, and gives whether the
+/// minion life is the configured life of such a pool.
+fn merge_shared_ally_pools(env: &Env<'_>, cfg: &EvalConfig, out: &mut Poe1CalcOutput) -> bool {
+    let mut shared_override = false;
     for ally in &ALLY_POOLS {
         if !env
             .db
@@ -190,6 +220,7 @@ fn merge_shared_ally_pools(env: &Env<'_>, cfg: &EvalConfig, out: &mut Poe1CalcOu
             && let Some(over) = specific_override
         {
             out.set("TotalMinionLife", over);
+            shared_override = true;
         } else if out.stat("TotalMinionLife") == 0.0
             && let Some(&life) = out.stats.get(ally.life)
         {
@@ -210,6 +241,7 @@ fn merge_shared_ally_pools(env: &Env<'_>, cfg: &EvalConfig, out: &mut Poe1CalcOu
         out.set("TotemAllyDamageMitigation", 0.0);
         out.stats.remove("TotalTotemLife");
     }
+    shared_override
 }
 
 /// Active finite ally pools in drain order (`buildAllyLifePools`, `CalcDefence.lua:47-57`).

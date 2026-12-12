@@ -2,7 +2,7 @@
 //! `calcs.buildDefenceEstimations`).
 
 use pob_core::breakdown::Breakdowns;
-use pob_core::breakdown::lua_format::{d, f, ne};
+use pob_core::breakdown::lua_format::{d, f, ne, num};
 
 /// `breakdown.preventedLifeLossTotal` (`CalcDefence.lua:2296-2329`): the life loss that is
 /// prevented, the initial and final loss below half life that Petrified Blood prevents, the share
@@ -372,4 +372,43 @@ pub(in crate::calc) fn survival_time(b: &mut Breakdowns, hits: f64, skill_time: 
             ),
         ],
     );
+}
+
+/// A minion or totem that takes damage before the player (`allyLifeList`).
+pub(in crate::calc) struct AllyEntry {
+    /// The output of the pool, such as `TotalMinionLife`.
+    pub pool: &'static str,
+    pub name: String,
+    pub life: f64,
+    pub count: f64,
+}
+
+impl AllyEntry {
+    /// One ally of `pool`.
+    pub(in crate::calc) fn single(pool: &'static str, name: &str, life: f64) -> Self {
+        Self {
+            pool,
+            name: name.to_owned(),
+            life,
+            count: 1.0,
+        }
+    }
+}
+
+/// `breakdown[ally.life]` of the pools that have allies (`CalcDefence.lua:2574-2589`).
+pub(in crate::calc) fn ally_life(b: &mut Breakdowns, entries: &[AllyEntry]) {
+    for entry in entries {
+        let count = if entry.count > 1.0 {
+            format!("{}x ", num(entry.count))
+        } else {
+            String::new()
+        };
+        let line = format!("{} ^8({count}{})", d(entry.life), entry.name);
+        b.entry(entry.pool).lines.push(line);
+    }
+}
+
+/// `breakdown[ally.life]` of a pool that the configuration sets.
+pub(in crate::calc) fn configured_ally_life(b: &mut Breakdowns, pool: &str, life: f64) {
+    b.set(pool, vec![format!("{} ^8(from config)", d(life))]);
 }
