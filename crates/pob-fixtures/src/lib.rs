@@ -230,6 +230,25 @@ fn poe2_jewel_radii() -> Value {
     ])
 }
 
+/// The `attribute_options` of a `PoE` 2 tree bundle: the three attributes, and the
+/// Traveller's Wisdom options that need node 46454, as in the `0_5` tree.
+#[must_use]
+pub fn poe2_attribute_options() -> Value {
+    let option = |name: &str, stat: &str, unlocked_by: &[u32]| json!({"name": name, "stats": [stat], "unlocked_by": unlocked_by});
+    json!([
+        option("Strength", "+5 to Strength", &[]),
+        option("Dexterity", "+5 to Dexterity", &[]),
+        option("Intelligence", "+5 to Intelligence", &[]),
+        option("Damage", "5% increased Damage", &[46454]),
+        option(
+            "Defences",
+            "5% increased Armour, Evasion and Energy Shield",
+            &[46454]
+        ),
+        option("Cost Efficiency", "5% increased Cost Efficiency", &[46454]),
+    ])
+}
+
 /// Adds a table to the game data JSON `tables` for each table that it lacks: the Legion table with
 /// one passive, the `PoE` 1 tattoos with one entry, the config options that tests use, and the
 /// other tables empty. Also completes the gems, the skills, the minions, and the rune slots.
