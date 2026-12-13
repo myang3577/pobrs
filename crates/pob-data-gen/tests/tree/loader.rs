@@ -1,4 +1,4 @@
-//! Integration tests for the passive tree loader and graph helpers.
+//! The loader and the graph helpers.
 
 use std::fs;
 use std::path::PathBuf;

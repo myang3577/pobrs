@@ -228,9 +228,7 @@ fn reset_tree_clears_weapon_sets_and_attribute_choices_but_keeps_starts() -> Tes
     state.active_build_mut()?.specs[0].attribute_overrides.push(
         pob_core::build_xml::AttributeOverride {
             str_nodes: vec![2],
-            dex_nodes: Vec::new(),
-            int_nodes: Vec::new(),
-            unmodelled: pob_core::build_xml::Unmodelled::default(),
+            ..pob_core::build_xml::AttributeOverride::default()
         },
     );
     let before = state.active_build_ref()?.clone();

@@ -18,6 +18,7 @@ import {
   invalidResponse,
   parseStringArray,
 } from "../primitives";
+import { parseAttributeOptions } from "./node-choices";
 import { parseTreeNodeView } from "./node";
 
 type JsonObject = Readonly<Record<string, unknown>>;
@@ -158,17 +159,17 @@ function parseAscendancy(value: unknown, command: string): AscendancyView {
   };
 }
 
-/** The choices that the tree offers: ascendancies and tattoos. */
+/** The choices that the tree offers: ascendancies, tattoos, and attribute options. */
 function parseTreeChoiceLists(
   obj: JsonObject,
   command: string,
-): Pick<TreeGraphView, "ascendancies" | "tattoo_groups"> {
-  const tattoos = parseTattooGroups(obj, command);
+): Pick<TreeGraphView, "ascendancies" | "attribute_options" | "tattoo_groups"> {
+  const lists = { ...parseTattooGroups(obj, command), ...parseAttributeOptions(obj, command) };
   if (obj["ascendancies"] === undefined) {
-    return tattoos;
+    return lists;
   }
   return {
-    ...tattoos,
+    ...lists,
     ascendancies: expectArray(obj, "ascendancies", command).map((entry) =>
       parseAscendancy(entry, command),
     ),

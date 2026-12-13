@@ -32,8 +32,12 @@ pub use anoint::{
     AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, PowerStat,
     anoint_ranking_workers, rank_anoints,
 };
+pub(crate) use choices::settle_loaded_choices;
 pub use choices::{PassiveAttribute, accepts_tattoos, is_attribute_node, node_tattoos};
-use choices::{choose_attribute, clear_attributes};
+use choices::{
+    choose_attribute, choose_first_variants, clear_attributes, clear_variants, ensure_allocatable,
+    restore_variants_from_allocations, settle_choices,
+};
 pub use class_switch::ClassChange;
 use class_switch::class_start_node;
 pub(crate) use class_switch::is_start_node;
@@ -132,15 +136,19 @@ fn unallocate_node(
         spec.nodes.retain(|id| !removed.contains(id));
     }
     forget_node_choices(spec, &removed);
+    if let Some((tree, _)) = roots {
+        removed.extend(settle_choices(spec, tree, subgraphs));
+    }
     Ok(removed)
 }
 
-/// Removes the weapon sets, mastery effects, and attributes of unallocated nodes.
+/// Removes the weapon sets, mastery effects, attributes, and variants of unallocated nodes.
 fn forget_node_choices(spec: &mut TreeSpec, removed: &[u32]) {
     remove_from_weapon_sets(spec, removed);
     spec.mastery_effects
         .retain(|(mastery, _)| !removed.contains(mastery));
     clear_attributes(spec, removed);
+    clear_variants(spec, removed);
 }
 
 /// Toggles one node. Returns whether it is allocated afterwards and any removed node IDs.
@@ -194,6 +202,9 @@ fn apply_nodes_allocation(
         }
     }
     choose_attribute(spec, tree, &new_ids, mode.attribute);
+    if let Some(tree) = tree {
+        choose_first_variants(spec, tree, &new_ids);
+    }
     if mode.weapon_set == 0 {
         promote_branch(spec, tree, node_ids);
     } else {
@@ -326,6 +337,9 @@ impl AppState {
                 .then(|| tree.and_then(|t| cluster_subgraphs_for(doc, t)))
                 .flatten();
             validate_node_target(tree, subgraphs.as_ref(), node_id)?;
+            if let (Some(tree), Some(spec)) = (tree, active_spec(doc)) {
+                ensure_allocatable(spec, tree, &[node_id])?;
+            }
             let toggled = toggled_spec(
                 doc,
                 tree,
@@ -406,6 +420,9 @@ impl AppState {
             let mut spec = active_spec(doc)
                 .cloned()
                 .ok_or_else(|| not_found("passive tree spec"))?;
+            if let Some(tree) = tree {
+                ensure_allocatable(&spec, tree, node_ids)?;
+            }
             apply_nodes_allocation(&mut spec, tree, node_ids, state.allocation_mode(weapon_set))?;
             *active_spec_mut(state.active_build_mut()?)
                 .ok_or_else(|| not_found("passive tree spec"))? = spec;
@@ -530,9 +547,9 @@ impl AppState {
 
     /// Unallocates every node of the active spec except the class and ascendancy start nodes and
     /// clears the mastery selections and weapon-set lists, like upstream `PassiveSpec:ResetNodes`.
-    /// `PoE` 1 tattoos and socketed jewels stay. `PoE` 2 attribute node choices reset, as the
-    /// upstream `PoE` 2 Reset Tree button wipes `hashOverrides`. Unlike upstream, the reset is one
-    /// undoable edit.
+    /// `PoE` 1 tattoos and socketed jewels stay. `PoE` 2 attribute and variant node choices reset,
+    /// as the upstream `PoE` 2 Reset Tree button wipes `hashOverrides`. Unlike upstream, the reset
+    /// is one undoable edit.
     ///
     /// # Errors
     ///
@@ -559,6 +576,7 @@ impl AppState {
             spec.weapon_sets.clear();
             if game == Game::Poe2 {
                 spec.attribute_overrides.clear();
+                spec.variant_overrides.clear();
             }
             Ok(())
         })

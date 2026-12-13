@@ -61,6 +61,15 @@ Steel Ring
 Line 2 &lt;b&gt; &amp; more</Notes>
 </PathOfBuilding>"#;
 
+/// A `PoE` 2 spec with a chosen variant and attribute nodes of every kind of list.
+const POE2_CHOICES_XML: &str = r#"<PathOfBuilding2><Build level="90" className="Ranger"/>
+<Tree activeSpec="1"><Spec treeVersion="1_0" classId="2" ascendClassId="3" nodes="1,2,3,4">
+  <Overrides>
+    <VariantOverride nodeId="16433" effectId="57253"/>
+    <AttributeOverride strNodes="2" dexNodes="" intNodes="3"><other id="4" dn="Cost Efficiency"/></AttributeOverride>
+  </Overrides>
+</Spec></Tree></PathOfBuilding2>"#;
+
 const MINIMAL_XML: &str = r#"<PathOfBuilding2><Build level="10" className="Sorceress"/>
 <Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree></PathOfBuilding2>"#;
 
@@ -386,7 +395,7 @@ fn edits_and_exports_need_an_active_build() {
 
 #[test]
 fn exported_xml_round_trips_through_parse() -> TestResult {
-    for xml in [RICH_XML, MINIMAL_XML] {
+    for xml in [RICH_XML, POE2_CHOICES_XML, MINIMAL_XML] {
         let state = state_with(xml)?;
         let raw_xml = export::build_to_xml(doc(&state)?, None);
         assert_eq!(BuildDocument::parse(&raw_xml)?, *doc(&state)?, "{raw_xml}");

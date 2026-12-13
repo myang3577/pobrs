@@ -4,10 +4,10 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { currentBuild, nodePoint, openTab, renderLoadedPoe1 } from "../../testing/test-support";
+import { currentBuild, nodePoint, openTab, renderLoadedPoe1 } from "../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
-import type { IpcClient } from "../../backend/types";
+import type { IpcClient } from "../../../backend/types";
 
 const KEYSTONE_NODE = 6;
 

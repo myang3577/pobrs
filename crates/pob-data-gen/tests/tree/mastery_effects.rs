@@ -1,4 +1,4 @@
-//! Integration tests for the `mastery_effects` field of the passive tree bundle.
+//! The `mastery_effects` field of the passive tree bundle.
 
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 

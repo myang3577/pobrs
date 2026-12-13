@@ -53,6 +53,14 @@ local function array(items, fmt)
 	return "[" .. table.concat(parts, ",") .. "]"
 end
 
+-- Encodes an optional non-empty string field on a JSON object.
+local function encode_opt_str_field(key, val)
+	if type(val) ~= "string" or val == "" then
+		return ""
+	end
+	return "," .. str(key) .. ":" .. str(val)
+end
+
 local function sorted_ids(tbl)
 	local ids = {}
 	for id in pairs(tbl) do
@@ -168,6 +176,35 @@ local function collect_mastery_effects(nodes)
 	return effects
 end
 
+-- The options of the PoE 2 attribute nodes (`isAttribute`), in upstream order. Every attribute
+-- node offers the same options. An option with `unlockedBy` needs one of those nodes allocated
+-- (`PassiveSpec:SwitchAttributeNode`).
+local function collect_attribute_options(nodes)
+	local options, first
+	for _, id in ipairs(sorted_ids(nodes)) do
+		local node = nodes[id]
+		if node.isAttribute then
+			local parts = {}
+			for i, option in ipairs(node.options) do
+				parts[i] = string.format(
+					'{"name":%s,"stats":%s,"unlocked_by":%s%s}',
+					str(option.name),
+					array(option.stats or {}, str),
+					array(option.unlockedBy or {}, num),
+					encode_opt_str_field("icon", option.icon)
+				)
+			end
+			local encoded = "[" .. table.concat(parts, ",") .. "]"
+			assert(
+				options == nil or options == encoded,
+				"attribute node " .. id .. " has other options than node " .. tostring(first)
+			)
+			options, first = encoded, id
+		end
+	end
+	return options
+end
+
 local function encode_mastery_effects(effects)
 	local parts = {}
 	for _, id in ipairs(sorted_ids(effects)) do
@@ -210,6 +247,39 @@ local function encode_options(node)
 	return ',"options":{' .. table.concat(parts, ",") .. "}"
 end
 
+-- The choices of a PoE 2 multiple-choice variant node (`isMultipleChoiceVariant`), in upstream
+-- order. The chosen variant replaces the name and the stats of the node (`SwitchVariantNode`).
+local function encode_variants(node)
+	if not node.isMultipleChoiceVariant then
+		return ""
+	end
+	local parts = {}
+	for i, option in ipairs(node.options) do
+		parts[i] = string.format(
+			'{"effect_id":%s,"name":%s,"stats":%s%s}',
+			num(option.effectId),
+			str(option.name),
+			array(option.stats or {}, str),
+			encode_opt_str_field("icon", option.icon)
+		)
+	end
+	return ',"variants":[' .. table.concat(parts, ",") .. "]"
+end
+
+-- The variant that a PoE 2 node needs on a multiple-choice node to show (`variantRequirement`).
+-- A requirement without an effect is a preview that shows only while no variant is chosen.
+local function encode_variant_requirement(node)
+	local requirement = node.variantRequirement
+	if requirement == nil then
+		return ""
+	end
+	return string.format(
+		',"variant_requirement":{"node_id":%s,"effect_id":%s}',
+		num(requirement.nodeId),
+		opt_num(requirement.effectId)
+	)
+end
+
 -- Blight oil (PoE 1) or Distilled Emotion (PoE 2) anoint recipe names, in upstream order.
 local function encode_recipe(node)
 	if type(node.recipe) ~= "table" or #node.recipe == 0 then
@@ -225,14 +295,6 @@ local function encode_recipe(node)
 		return ""
 	end
 	return ',"recipe":' .. array(items, str)
-end
-
--- Encodes an optional non-empty string field on a JSON object.
-local function encode_opt_str_field(key, val)
-	if type(val) ~= "string" or val == "" then
-		return ""
-	end
-	return "," .. str(key) .. ":" .. str(val)
 end
 
 -- Encodes optional PoE 2 class or ascendancy background coordinates and image identifier.
@@ -304,12 +366,18 @@ local function unlock_nodes(node)
 	return node.unlockConstraint and node.unlockConstraint.nodes or {}
 end
 
+-- The ascendancy of an Oracle unlock constraint, which selects the Oracle tooltip art
+-- (`PassiveTreeView:AddNodeName`). Other unlock constraints have none.
+local function unlock_ascendancy(node)
+	return node.unlockConstraint and node.unlockConstraint.ascendancy
+end
+
 local function encode_node(id, node, out_ids, in_ids, groups)
 	return string.format(
 		'{"id":%s,"name":%s,"kind":%s,"ascendancy_name":%s,"class_start_index":%s,'
 			.. '"group_id":%s,"orbit":%s,"orbit_index":%s,"out_edges":%s,"in_edges":%s,'
 			.. '"stats":%s,"grant_passive_points":%s,"mastery_effect_ids":%s,"free_allocate":%s,'
-			.. '"unlock_nodes":%s%s%s%s%s%s%s%s%s%s%s}',
+			.. '"unlock_nodes":%s%s%s%s%s%s%s%s%s%s%s%s%s%s}',
 		num(id),
 		str(node.name or ""),
 		str(node_kind(node)),
@@ -326,8 +394,11 @@ local function encode_node(id, node, out_ids, in_ids, groups)
 		-- PoE 2 ascendancy nodes that cost no point (`PassiveSpec.lua:1081`).
 		node.isFreeAllocate and "true" or "false",
 		array(unlock_nodes(node), num),
+		encode_opt_str_field("unlock_ascendancy", unlock_ascendancy(node)),
 		encode_multiple_choice(node),
 		encode_options(node),
+		encode_variants(node),
+		encode_variant_requirement(node),
 		encode_recipe(node),
 		encode_opt_str_field("icon", node.icon),
 		encode_opt_str_field("inactive_icon", node.inactiveIcon),
@@ -365,16 +436,33 @@ local function class_start_nodes(nodes)
 	return by_index, by_name
 end
 
-local function encode_class(key, class, start_by_index, start_by_name)
+-- PoE 2 ascendancies without nodes of their own, such as Abyssal Lich, by the ascendancy whose
+-- nodes they use. Those nodes switch to them (`ascendancyReplacements` in `passivetree_ggg.lua`).
+local function shared_ascendancy_nodes(nodes)
+	local shared = {}
+	for _, id in ipairs(sorted_ids(nodes)) do
+		local node = nodes[id]
+		for name, option in pairs(node.isSwitchable and node.options or {}) do
+			if type(name) == "string" and option.ascendancyName == name and node.ascendancyName then
+				shared[name] = node.ascendancyName
+			end
+		end
+	end
+	return shared
+end
+
+local function encode_class(key, class, start_by_index, start_by_name, shared)
 	local id = class_id(key, class)
 	local start = start_by_index[id] or start_by_name[class.name]
 	local ascendancies = {}
 	for i, asc in ipairs(class.ascendancies or {}) do
+		local asc_id = asc.id or asc.name
 		ascendancies[i] = string.format(
-			'{"id":%s,"name":%s%s%s}',
-			str(asc.id or asc.name),
+			'{"id":%s,"name":%s%s%s%s}',
+			str(asc_id),
 			str(asc.name),
 			encode_opt_str_field("internal_id", asc.internalId),
+			encode_opt_str_field("node_ascendancy", shared[asc_id]),
 			encode_ascendancy_background(asc.background)
 		)
 	end
@@ -441,8 +529,10 @@ for id, node in pairs(data.nodes) do
 	end
 end
 local mastery_effects = collect_mastery_effects(graph_nodes)
+local attribute_options = collect_attribute_options(graph_nodes)
 local out_edges, in_edges = build_edges(graph_nodes, data.groups)
 local start_by_index, start_by_name = class_start_nodes(graph_nodes)
+local shared_nodes = shared_ascendancy_nodes(graph_nodes)
 
 local function write_section(file, name, ids, source, encode)
 	file:write('"', name, '":[')
@@ -462,7 +552,7 @@ file:write(
 	)
 )
 write_section(file, "classes", sorted_ids(data.classes), data.classes, function(key, class)
-	return encode_class(key, class, start_by_index, start_by_name)
+	return encode_class(key, class, start_by_index, start_by_name, shared_nodes)
 end)
 file:write(",\n")
 if data.alternate_ascendancies ~= nil then
@@ -479,6 +569,9 @@ file:write(",\n")
 write_section(file, "nodes", sorted_ids(graph_nodes), graph_nodes, function(id, node)
 	return encode_node(id, node, out_edges[id], in_edges[id], data.groups)
 end)
+if attribute_options ~= nil then
+	file:write(',\n"attribute_options":', attribute_options)
+end
 file:write(',\n"mastery_effects":', encode_mastery_effects(mastery_effects), "\n}\n")
 file:close()
 

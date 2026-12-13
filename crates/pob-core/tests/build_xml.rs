@@ -420,3 +420,32 @@ fn rejects_invalid_stat_set_index() {
         })
     ));
 }
+
+#[test]
+fn reads_variant_overrides_and_other_attribute_options() -> TestResult {
+    let doc = parse(
+        r#"<PathOfBuilding2><Build level="1"/><Tree activeSpec="1"><Spec classId="2" ascendClassId="3">
+          <Overrides>
+            <VariantOverride nodeId="635" effectId="20051"/>
+            <AttributeOverride strNodes="1" dexNodes="" intNodes="">
+              <other id="7" dn="Damage"/><other id="8" dn="Cost Efficiency"/>
+            </AttributeOverride>
+          </Overrides>
+        </Spec></Tree></PathOfBuilding2>"#,
+    )?;
+    let spec = &doc.specs[0];
+    let variants: Vec<_> = spec
+        .variant_overrides
+        .iter()
+        .map(|v| (v.node_id, v.effect_id))
+        .collect();
+    assert_eq!(variants, [(635, 20051)]);
+    let others: Vec<_> = spec.attribute_overrides[0]
+        .others
+        .iter()
+        .map(|other| (other.node_id, other.name.as_str()))
+        .collect();
+    assert_eq!(others, [(7, "Damage"), (8, "Cost Efficiency")]);
+    assert_eq!(spec.attribute_overrides[0].str_nodes, [1]);
+    Ok(())
+}

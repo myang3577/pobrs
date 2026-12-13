@@ -1,6 +1,6 @@
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
 
-import type { BuildView, NodeOverrideView, PassiveAttribute } from "../../types";
+import type { BuildView, NodeOverrideView } from "../../types";
 import {
   expectArray,
   expectBoolean,
@@ -8,10 +8,10 @@ import {
   expectNumber,
   expectRecord,
   expectString,
-  invalidResponse,
   parseStringArray,
   parseStringMap,
 } from "../primitives";
+import { parsePassiveAttribute } from "./node-choices";
 
 type JsonObject = Readonly<Record<string, unknown>>;
 
@@ -23,14 +23,10 @@ function parseNodeOverride(value: unknown, command: string, index: number): Node
     name: expectString(obj, "name", command),
     node_id: expectNumber(obj, "node_id", command),
     stats: parseStringArray(obj, "stats", command),
+    ...(obj["variant_effect_id"] !== undefined && {
+      variant_effect_id: expectNumber(obj, "variant_effect_id", command),
+    }),
   };
-}
-
-function parsePassiveAttribute(value: unknown, command: string): PassiveAttribute {
-  if (value === "strength" || value === "dexterity" || value === "intelligence") {
-    return value;
-  }
-  throw invalidResponse(command, "expected 'path_attribute' to be an attribute");
 }
 
 /** The fields of a build view that the choices on the passive tree set. */
@@ -53,7 +49,7 @@ function parseTreeChoices(
     node_overrides: expectArray(obj, "node_overrides", command).map((entry, idx) =>
       parseNodeOverride(entry, command, idx),
     ),
-    path_attribute: parsePassiveAttribute(obj["path_attribute"], command),
+    path_attribute: parsePassiveAttribute(obj["path_attribute"], command, "path_attribute"),
     secondary_ascendancy: expectNumber(obj, "secondary_ascendancy", command),
   };
 }

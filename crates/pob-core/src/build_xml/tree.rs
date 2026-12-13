@@ -39,6 +39,31 @@ impl ClusterHashFormat {
     }
 }
 
+/// An `<other>` child of an `<AttributeOverride>`: a node switched to an attribute option that has
+/// no node list of its own, for example `Damage` (`PassiveSpec:Save`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OtherAttribute {
+    /// Switched node ID (`id`).
+    pub node_id: u32,
+    /// Name of the attribute option (`dn`).
+    pub name: String,
+    /// XML data of the element that the model does not read.
+    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
+    pub unmodelled: Unmodelled,
+}
+
+/// A `<VariantOverride>`: the chosen variant of a multiple-choice variant node.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VariantOverride {
+    /// Multiple-choice variant node ID (`nodeId`).
+    pub node_id: u32,
+    /// Effect ID of the chosen variant (`effectId`).
+    pub effect_id: u32,
+    /// XML data of the element that the model does not read.
+    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
+    pub unmodelled: Unmodelled,
+}
+
 /// Reads all `<Spec>` children of a `<Tree>` element.
 pub(super) fn read_specs(tree: &mut Reader<'_, '_>) -> Result<Vec<TreeSpec>, BuildXmlError> {
     tree.children("Spec").into_iter().map(read_spec).collect()
@@ -178,13 +203,29 @@ fn read_overrides(
             unmodelled: node.unmodelled()?,
         });
     }
+    for mut node in overrides.children("VariantOverride") {
+        spec.variant_overrides.push(VariantOverride {
+            node_id: node.required("nodeId")?,
+            effect_id: node.required("effectId")?,
+            unmodelled: node.unmodelled()?,
+        });
+    }
     for mut node in overrides.children("AttributeOverride") {
-        spec.attribute_overrides.push(AttributeOverride {
+        let mut entry = AttributeOverride {
             str_nodes: node.id_list("strNodes")?,
             dex_nodes: node.id_list("dexNodes")?,
             int_nodes: node.id_list("intNodes")?,
-            unmodelled: node.unmodelled()?,
-        });
+            ..AttributeOverride::default()
+        };
+        for mut other in node.children("other") {
+            entry.others.push(OtherAttribute {
+                node_id: other.required("id")?,
+                name: other.text("dn").unwrap_or_default(),
+                unmodelled: other.unmodelled()?,
+            });
+        }
+        entry.unmodelled = node.unmodelled()?;
+        spec.attribute_overrides.push(entry);
     }
     overrides.unmodelled()
 }

@@ -116,10 +116,10 @@ pub(super) fn threshold_sockets(
         }
         let node = switched_node(doc, node);
         if !allocated.contains(&node.id) && !granted.contains(&node.id) {
-            return node_mods(&own_lines(spec, &node, None));
+            return node_mods(&own_lines((spec, tree), &node, None));
         }
         let effects = jewels.effects_for(&node, small_percent, data);
-        let mut mods = node_mods(&own_lines(spec, &node, effects.replacement));
+        let mut mods = node_mods(&own_lines((spec, tree), &node, effects.replacement));
         for (line, source) in &effects.lines {
             let result = parse_mod_with_source(line, source);
             mods.extend(

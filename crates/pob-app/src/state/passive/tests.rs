@@ -1,7 +1,9 @@
 use pob_core::Game;
+use pob_core::build_xml::TreeSpec;
 use pob_data_gen::tree::PassiveTreeData;
 use serde_json::{Value, json};
 
+use crate::evaluate::active_spec;
 use crate::{AppError, AppState, GameBundle};
 
 pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -32,6 +34,20 @@ pub(super) fn test_class(id: u32, name: &str, start_node: u32, ascendancies: &[&
     })
 }
 
+/// The active spec of the active build.
+pub(super) fn spec(state: &AppState) -> Result<&TreeSpec, &'static str> {
+    active_spec(state.active_build().ok_or("no build")?).ok_or("no spec")
+}
+
+/// A `PoE` 2 build of `class_name` (class 1) with the `nodes` and the inner XML of `<Overrides>`.
+pub(super) fn poe2_build(class_name: &str, nodes: &str, overrides: &str) -> String {
+    format!(
+        "<PathOfBuilding2><Build level=\"20\" className=\"{class_name}\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"{nodes}\">\
+         <Overrides>{overrides}</Overrides></Spec></Tree></PathOfBuilding2>"
+    )
+}
+
 pub(super) fn test_bundle(
     game: Game,
     version: &str,
@@ -51,10 +67,14 @@ pub(super) fn test_bundle_with_masteries(
     mastery_effects: &Value,
 ) -> Result<GameBundle, Box<dyn std::error::Error>> {
     let mut bundle = crate::tests::bundle(game)?;
+    let attribute_options = match game {
+        Game::Poe1 => json!([]),
+        Game::Poe2 => pob_fixtures::poe2_attribute_options(),
+    };
     let tree: PassiveTreeData = serde_json::from_value(json!({
         "game": game, "tree_version": version, "upstream_commit": "test",
         "classes": classes, "groups": groups, "nodes": nodes,
-        "mastery_effects": mastery_effects
+        "mastery_effects": mastery_effects, "attribute_options": attribute_options
     }))?;
     bundle.trees.insert(version.to_owned(), tree.clone());
     bundle.tree = tree;

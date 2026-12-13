@@ -75,6 +75,7 @@ function SocketTreePreview({
   socket,
 }: SocketTreePreviewProps): JSX.Element | undefined {
   const scene = useTreeScene({
+    allocated: build.allocated_nodes,
     ascendancyName: build.ascend_class_name,
     assetManifest: workbench.assetManifest,
     assetRevision: workbench.assetRevision,

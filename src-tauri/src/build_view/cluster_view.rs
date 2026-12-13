@@ -36,6 +36,8 @@ fn temporary_tree_node(node: &ClusterNode) -> TreeNode {
         mastery_effect_ids: Vec::new(),
         multiple_choice_option: false,
         options: BTreeMap::new(),
+        variants: Vec::new(),
+        variant_requirement: None,
         recipe: Vec::new(),
         icon: None,
         inactive_icon: None,
@@ -44,6 +46,7 @@ fn temporary_tree_node(node: &ClusterNode) -> TreeNode {
         reminder_text: Vec::new(),
         flavour_text: Vec::new(),
         unlock_nodes: Vec::new(),
+        unlock_ascendancy: None,
         string_id: None,
         free_allocate: false,
     }
@@ -96,6 +99,7 @@ pub(crate) fn cluster_graph_view(
                 unlock_constraint: false,
                 choice: None,
                 is_expansion_socket: false,
+                variant_requirement: None,
             })
         })
         .collect();

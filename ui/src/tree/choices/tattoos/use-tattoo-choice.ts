@@ -1,7 +1,7 @@
 // Props, DOM nodes, and events are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { NodeDiffPreview, TattooView, TreeNodeView } from "../../backend/types";
+import type { NodeDiffPreview, TattooView, TreeNodeView } from "../../../backend/types";
 import { useCallback, useMemo, useState } from "react";
 
 const NO_TATTOOS: readonly TattooView[] = [];

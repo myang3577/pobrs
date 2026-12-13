@@ -1,27 +1,24 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
+import { ATTRIBUTE_LABELS } from "./attribute-labels";
 import { ChoicePanel } from "../ChoicePanel";
 import type { JSX } from "react";
 import type { PassiveAttribute } from "../../../backend/types";
 
-const ATTRIBUTES: readonly { readonly label: string; readonly value: PassiveAttribute }[] = [
-  { label: "Strength", value: "strength" },
-  { label: "Dexterity", value: "dexterity" },
-  { label: "Intelligence", value: "intelligence" },
-];
-
 interface AttributePickerProps {
+  /** The options that the build can choose (`PassiveSpec:GetUnlockedAttributeListForNodeId`). */
+  readonly options: readonly PassiveAttribute[];
   readonly onChoose: (attribute: PassiveAttribute) => void;
   readonly onClose: () => void;
 }
 
 /** Allocates an attribute node with the attribute that the user chooses. */
-function AttributePicker({ onChoose, onClose }: AttributePickerProps): JSX.Element {
+function AttributePicker({ options, onChoose, onClose }: AttributePickerProps): JSX.Element {
   return (
     <ChoicePanel label="Choose attribute" title="Choose attribute" onClose={onClose}>
       <ul className="mastery-options">
-        {ATTRIBUTES.map(({ label, value }) => (
+        {options.map((value) => (
           <li key={value}>
             <button
               type="button"
@@ -30,7 +27,7 @@ function AttributePicker({ onChoose, onClose }: AttributePickerProps): JSX.Eleme
                 onChoose(value);
               }}
             >
-              {label}
+              {ATTRIBUTE_LABELS[value]}
             </button>
           </li>
         ))}

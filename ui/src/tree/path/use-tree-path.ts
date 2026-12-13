@@ -12,6 +12,7 @@ import type {
 import { useCallback, useMemo, useState } from "react";
 import { MAIN_WEAPON_SET } from "../../backend/ipc";
 import type { PreviewAlone } from "./use-alone-preview";
+import { isVariantPreview } from "../choices/variants/variant-visibility";
 import { shortestPathToAllocated } from "./tree-path";
 import { useAlonePreview } from "./use-alone-preview";
 import { useNodeDiff } from "../overlay/use-node-diff";
@@ -24,6 +25,7 @@ function countUnallocatedNodes(path: readonly number[], allocated: ReadonlySet<n
 
 /** A path of this length or more needs `allocate_passive_nodes`. A shorter one is a toggle. */
 const MIN_MULTI_NODE_PATH = 2;
+const NONE = 0;
 const NO_PATH: readonly number[] = [];
 
 /** The path to a node. `undefined` when no valid path exists. */
@@ -72,10 +74,18 @@ function useNodePath(options: NodePathOptions): NodePath {
     () => ({ set1: new Set(weaponSet1), set2: new Set(weaponSet2) }),
     [weaponSet1, weaponSet2],
   );
+  // No path crosses the edges of a variant preview, which a build cannot allocate.
+  const edges = useMemo(() => {
+    const previews = new Set(tree.nodes.filter(isVariantPreview).map((node) => node.id));
+    if (previews.size === NONE) {
+      return tree.edges;
+    }
+    return tree.edges.filter(([from, to]) => !previews.has(from) && !previews.has(to));
+  }, [tree]);
   const pathIn = useCallback<PathIn>(
     (nodeId, mode) =>
-      shortestPathToAllocated(nodeId, allocatedSet, tree.nodes, tree.edges, { ...sets, mode }),
-    [allocatedSet, sets, tree],
+      shortestPathToAllocated(nodeId, allocatedSet, tree.nodes, edges, { ...sets, mode }),
+    [allocatedSet, edges, sets, tree],
   );
   const pathTo = useCallback<PathTo>((nodeId) => pathIn(nodeId, allocMode), [allocMode, pathIn]);
   const handleNodeClick = useCallback(

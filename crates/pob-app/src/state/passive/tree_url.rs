@@ -6,6 +6,7 @@ use pob_core::tree_url::{DecodedTreeUrl, TREE_URL_PREFIX, decode_poeplanner_url,
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
 use super::class_switch::{spec_class, start_nodes};
+use super::restore_variants_from_allocations;
 use crate::evaluate::active_spec;
 use crate::state::edit::not_found;
 use crate::state::sets::{push_tree_spec, require_title};
@@ -109,6 +110,7 @@ fn allocate_decoded(spec: &mut TreeSpec, decoded: &DecodedTreeUrl, tree: &Passiv
         }
     }
     spec.mastery_effects = mastery_effects(decoded, &spec.nodes, tree);
+    restore_variants_from_allocations(spec, tree);
 }
 
 /// The tree version in the URL, such as `3_30` for `.../passive-skill-tree/3.30.0/...`.

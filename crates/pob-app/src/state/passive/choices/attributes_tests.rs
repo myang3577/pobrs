@@ -1,28 +1,37 @@
 use pob_core::Game;
-use pob_core::build_xml::{AttributeOverride, TreeSpec};
+use pob_core::build_xml::AttributeOverride;
 use serde_json::json;
 
-use super::super::tests::{TestResult, test_bundle, test_class, test_node};
+use super::super::tests::{
+    TestResult, asc_node, poe2_build, spec, test_bundle, test_class, test_node,
+};
 use super::PassiveAttribute;
-use crate::evaluate::active_spec;
 use crate::{AppError, AppState, NodePowerRequest, PowerMetric};
 
 const NO_CHOICES: [AttributeOverride; 0] = [];
 const ANY: &[&str] = &["+5 to any Attribute"];
 
-/// `PoE` 2 tree: 1 (start) - 2 (attribute) - 3 (attribute) - 4 (notable) - 5 (attribute).
+/// `PoE` 2 tree: 1 (start) - 2 (attribute) - 3 (attribute) - 4 (notable) - 5 (attribute), and
+/// the Pathfinder start 40 - 46454 (Traveller's Wisdom). Deadeye starts at 41.
 fn state(nodes: &str, overrides: &str) -> Result<AppState, Box<dyn std::error::Error>> {
+    state_of(&poe2_build("Sorceress", nodes, overrides))
+}
+
+fn state_of(xml: &str) -> Result<AppState, Box<dyn std::error::Error>> {
     let mut state = AppState::new();
     state.load_bundle(test_bundle(
         Game::Poe2,
         "test",
         &[
-            test_class(1, "Sorceress", 1, &[]),
+            test_class(1, "Sorceress", 1, &["Pathfinder", "Deadeye"]),
             test_class(2, "Witch", 9, &[]),
         ],
         &json!([]),
         &[
             test_node(1, "Start", "class_start", &[2], &[]),
+            asc_node(40, "Pathfinder", "ascendancy_start", "Pathfinder", &[46454]),
+            asc_node(46454, "Traveller's Wisdom", "notable", "Pathfinder", &[]),
+            asc_node(41, "Deadeye", "ascendancy_start", "Deadeye", &[]),
             test_node(2, "Attribute", "normal", &[3], ANY),
             test_node(3, "Attribute", "normal", &[4], ANY),
             test_node(4, "Notable", "notable", &[5], &["+10 to maximum Life"]),
@@ -30,16 +39,8 @@ fn state(nodes: &str, overrides: &str) -> Result<AppState, Box<dyn std::error::E
             test_node(9, "Other Start", "class_start", &[], &[]),
         ],
     )?);
-    state.import_build(&format!(
-        "<PathOfBuilding2><Build level=\"20\" className=\"Sorceress\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"{nodes}\">\
-         <Overrides>{overrides}</Overrides></Spec></Tree></PathOfBuilding2>"
-    ))?;
+    state.import_build(xml)?;
     Ok(state)
-}
-
-fn spec(state: &AppState) -> Result<&TreeSpec, &'static str> {
-    active_spec(state.active_build().ok_or("no build")?).ok_or("no spec")
 }
 
 /// The strength, dexterity, and intelligence node lists of the active spec.
@@ -173,5 +174,90 @@ fn previews_and_node_power_use_the_path_attribute() -> TestResult {
     state.set_path_attribute(PassiveAttribute::Dexterity);
     assert_eq!(changes(&state)?, ["Dex"]);
     assert!(strength > notable(&mut state)?);
+    Ok(())
+}
+
+#[test]
+fn traveller_s_wisdom_unlocks_the_other_attribute_options() -> TestResult {
+    let mut state = state("1,2,3,46454", "")?;
+    state.set_node_attribute(2, PassiveAttribute::Damage)?;
+    state.set_node_attribute(3, PassiveAttribute::CostEfficiency)?;
+    assert_eq!(
+        PassiveAttribute::chosen(spec(&state)?, 2),
+        Some(PassiveAttribute::Damage)
+    );
+    let xml = state.export_build_xml()?;
+    for element in [
+        r#"<other id="2" dn="Damage"/>"#,
+        r#"<other id="3" dn="Cost Efficiency"/>"#,
+    ] {
+        assert!(xml.contains(element), "{xml}");
+    }
+    // Upstream drops the options that the allocated nodes no longer unlock.
+    state.toggle_passive_node(46454, 0)?;
+    assert_eq!(spec(&state)?.attribute_overrides, NO_CHOICES);
+    assert!(matches!(
+        state.set_node_attribute(2, PassiveAttribute::Defences),
+        Err(AppError::InvalidInput(_))
+    ));
+    Ok(())
+}
+
+#[test]
+fn a_locked_path_attribute_leaves_new_nodes_without_a_choice() -> TestResult {
+    let mut state = state("1", "")?;
+    state.set_path_attribute(PassiveAttribute::Damage);
+    state.allocate_passive_nodes(&[2], 0)?;
+    assert_eq!(spec(&state)?.attribute_overrides, NO_CHOICES);
+    state.allocate_passive_nodes(&[46454], 0)?;
+    state.allocate_passive_nodes(&[3], 0)?;
+    assert_eq!(
+        PassiveAttribute::chosen(spec(&state)?, 3),
+        Some(PassiveAttribute::Damage)
+    );
+    Ok(())
+}
+
+#[test]
+fn a_load_drops_the_attribute_options_that_the_nodes_do_not_unlock() -> TestResult {
+    let overrides = r#"<AttributeOverride strNodes="3" dexNodes="" intNodes="">
+        <other id="2" dn="Defences"/></AttributeOverride>"#;
+    assert_eq!(
+        chosen(&state("1,2,3", overrides)?)?,
+        [vec![3], vec![], vec![]]
+    );
+    assert_eq!(
+        spec(&state("1,2,3", overrides)?)?.attribute_overrides[0].others,
+        []
+    );
+    let unlocked = state("1,2,3,46454", overrides)?;
+    assert_eq!(
+        PassiveAttribute::chosen(spec(&unlocked)?, 2),
+        Some(PassiveAttribute::Defences)
+    );
+    Ok(())
+}
+
+#[test]
+fn an_ascendancy_change_without_traveller_s_wisdom_drops_its_options() -> TestResult {
+    let pathfinder = |ascendancy: &str| -> Result<AppState, Box<dyn std::error::Error>> {
+        let mut state = state_of(
+            "<PathOfBuilding2><Build level=\"20\" className=\"Sorceress\" \
+             ascendClassName=\"Pathfinder\"/><Tree activeSpec=\"1\"><Spec classId=\"1\" \
+             ascendClassId=\"1\" nodes=\"1,2,3,40,46454\"><Overrides>\
+             <AttributeOverride strNodes=\"\" dexNodes=\"3\" intNodes=\"\">\
+             <other id=\"2\" dn=\"Damage\"/></AttributeOverride></Overrides></Spec></Tree>\
+             </PathOfBuilding2>",
+        )?;
+        let ascendancy = Some(ascendancy).filter(|name| !name.is_empty());
+        state.set_build_header(Some(20), "Sorceress", ascendancy, None)?;
+        Ok(state)
+    };
+    for ascendancy in ["Deadeye", ""] {
+        let state = pathfinder(ascendancy)?;
+        assert!(!spec(&state)?.nodes.contains(&46454));
+        assert_eq!(chosen(&state)?, [vec![], vec![3], vec![]]);
+        assert_eq!(spec(&state)?.attribute_overrides[0].others, []);
+    }
     Ok(())
 }

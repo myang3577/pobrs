@@ -148,7 +148,11 @@ fn forwards_tooltip_text_and_unlock_constraint() -> TestResult {
     rich["reminder_text"] = json!(["(Recently refers to the past 4 seconds)"]);
     rich["flavour_text"] = json!(["Line one", "Line two"]);
     rich["unlock_nodes"] = json!([5571]);
-    let tree = tree_with(&[rich], &[])?;
+    rich["unlock_ascendancy"] = json!("Oracle");
+    // Since 1_0, other nodes have unlock constraints too, and keep the plain tooltip art.
+    let mut plain = node(2, Some(7), 0, None);
+    plain["unlock_nodes"] = json!([5571]);
+    let tree = tree_with(&[rich, plain], &[])?;
     let graph = tree_graph_view(&tree);
     let view = graph.nodes.first().ok_or("missing node")?;
     assert_eq!(
@@ -163,6 +167,7 @@ fn forwards_tooltip_text_and_unlock_constraint() -> TestResult {
         json!(["Line one", "Line two"])
     );
     assert_eq!(json["nodes"][0]["unlock_constraint"], json!(true));
+    assert!(json["nodes"][1].get("unlock_constraint").is_none());
     Ok(())
 }
 

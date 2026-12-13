@@ -34,6 +34,16 @@ const TREE_KINDS: readonly TreeNodeKind[] = [
 /** The `PoE` 2 demo node whose attribute the user chooses. */
 const DEMO_ATTRIBUTE_NODE = 7;
 
+/** The attribute options of the `PoE` 2 demo tree. The last ones need the demo ascendancy node. */
+const DEMO_ATTRIBUTE_OPTIONS: NonNullable<TreeGraphView["attribute_options"]> = [
+  { attribute: "strength", unlocked_by: [] },
+  { attribute: "dexterity", unlocked_by: [] },
+  { attribute: "intelligence", unlocked_by: [] },
+  { attribute: "damage", unlocked_by: [9] },
+  { attribute: "defences", unlocked_by: [9] },
+  { attribute: "cost_efficiency", unlocked_by: [9] },
+];
+
 const DEMO_MASTERY_EFFECTS: readonly MasteryEffectView[] = [
   { id: 901, stats: ["+50 to maximum Life"], unsupported_lines: [] },
   { id: 902, stats: ["+30 to Strength"], unsupported_lines: [] },
@@ -115,6 +125,7 @@ function demoTree(game: Game): TreeGraphView {
       ascendancies: DEMO_ASCENDANCIES,
       tattoo_groups: DEMO_TATTOO_GROUPS,
     }),
+    ...(game === "poe2" && { attribute_options: DEMO_ATTRIBUTE_OPTIONS }),
     version: TREE_VERSIONS[game],
   };
 }
