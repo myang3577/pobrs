@@ -4,7 +4,13 @@
 // Short ternaries keep the click rules flat.
 /* oxlint-disable eslint/no-ternary */
 
-import type { AllocMode, PassiveAttribute, TreeNodeView } from "../../../backend/types";
+import type {
+  AllocMode,
+  AttributeOptionView,
+  PassiveAttribute,
+  TreeNodeView,
+} from "../../../backend/types";
+import { nextAttribute, unlockedAttributes } from "./attribute-labels";
 import { useCallback, useMemo, useState } from "react";
 import { useHeldAttribute } from "./attribute-keys";
 
@@ -20,6 +26,8 @@ interface AttributeChoiceOptions {
   /** The allocation mode of the tool bar, which right clicks use. */
   readonly allocMode: AllocMode;
   readonly allocated: ReadonlySet<number>;
+  /** The options of the attribute nodes of the tree. */
+  readonly attributeOptions: readonly AttributeOptionView[] | undefined;
   readonly buildGeneration: number | undefined;
   /** `undefined` when the build has no attribute nodes. */
   readonly choices: AttributeChoices | undefined;
@@ -32,6 +40,8 @@ interface AttributeChoiceOptions {
 interface AttributeChoiceController {
   /** The unallocated attribute node whose picker is open. */
   readonly target: TreeNodeView | undefined;
+  /** The options that the build can choose, in upstream order. */
+  readonly unlocked: readonly PassiveAttribute[];
   readonly handleChoose: (attribute: PassiveAttribute) => void;
   readonly handleClose: () => void;
   /** A left click in an allocation mode: the tool bar mode, or a weapon set for Ctrl+Shift. */
@@ -46,13 +56,6 @@ interface PickerState {
   /** The allocation mode of the click that opened the picker (`ModifyAttributePopup`). */
   readonly mode: AllocMode;
 }
-
-/** The attribute after the one that a node gives now, by the name of the node. */
-const NEXT_ATTRIBUTE: Readonly<Record<string, PassiveAttribute>> = {
-  Dexterity: "intelligence",
-  Intelligence: "strength",
-  Strength: "dexterity",
-};
 
 /** The attribute node whose picker is open, while the user can still allocate it. */
 function pickerTarget(
@@ -124,7 +127,12 @@ function useClickRunner(
  * switches an allocated node to the next attribute, or allocates the node with the last one.
  */
 function useAttributeChoice(options: AttributeChoiceOptions): AttributeChoiceController {
-  const { allocMode, allocated, buildGeneration, choices, nodes, pathIn } = options;
+  const { allocMode, allocated, attributeOptions, buildGeneration, choices, nodes, pathIn } =
+    options;
+  const unlocked = useMemo(
+    () => unlockedAttributes(attributeOptions, allocated),
+    [attributeOptions, allocated],
+  );
   const heldAttribute = useHeldAttribute(choices !== undefined);
   const nodeById = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
   const [picker, setPicker] = useState<PickerState>();
@@ -155,7 +163,8 @@ function useAttributeChoice(options: AttributeChoiceOptions): AttributeChoiceCon
         return false;
       }
       setPicker(undefined);
-      const attribute = heldAttribute() ?? NEXT_ATTRIBUTE[node.name] ?? choices.pathAttribute;
+      const attribute =
+        heldAttribute() ?? nextAttribute(unlocked, node.name) ?? choices.pathAttribute;
       if (allocated.has(node.id)) {
         run(node.id, { attribute, kind: "switch" }, allocMode);
       } else if (pathIn(node.id, allocMode) !== undefined) {
@@ -163,7 +172,7 @@ function useAttributeChoice(options: AttributeChoiceOptions): AttributeChoiceCon
       }
       return true;
     },
-    [allocMode, allocated, choices, heldAttribute, pathIn, run],
+    [allocMode, allocated, choices, heldAttribute, pathIn, run, unlocked],
   );
 
   return {
@@ -179,6 +188,7 @@ function useAttributeChoice(options: AttributeChoiceOptions): AttributeChoiceCon
     handleNodeClick,
     handleNodeContextMenu,
     target,
+    unlocked,
   };
 }
 

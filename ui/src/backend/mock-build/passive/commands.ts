@@ -17,6 +17,7 @@ import { setNodeAttribute, setNodeNote, setNodeTattoo } from "./choices";
 import { createTreeSpecMockCommands } from "./tree-specs";
 import { createTreeToolsMockCommands } from "./tree-tools";
 import { demoTree } from "./demo-tree";
+import { setNodeVariant } from "./variants";
 import { setTreeJewel } from "../../mock-edits";
 
 type PassiveMockCommands = Pick<
@@ -32,6 +33,7 @@ type PassiveMockCommands = Pick<
   | "setNodeAttribute"
   | "setNodeNote"
   | "setNodeTattoo"
+  | "setNodeVariant"
   | "setPathAttribute"
   | "setTreeJewel"
   | "togglePassiveNode"
@@ -93,6 +95,8 @@ function createPassiveMockCommands(
     setNodeNote: async (nodeId, text) => edit((build) => setNodeNote(build, nodeId, text)),
     setNodeTattoo: async (nodeId, name) =>
       edit((build) => setNodeTattoo(build, nodeId, { name, tree: demoTree(build.game) })),
+    setNodeVariant: async (input) =>
+      edit((build) => setNodeVariant(build, input, demoTree(build.game))),
     setPathAttribute: async (attribute) =>
       keepChoice({ ...requireBuild(), path_attribute: attribute }),
     setTreeJewel: async (nodeId, itemId) => edit((build) => setTreeJewel(build, nodeId, itemId)),

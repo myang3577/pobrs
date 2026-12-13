@@ -20,6 +20,9 @@ pub struct NodeOverrideView {
     pub active_effect_image: Option<String>,
     /// Stat lines.
     pub stats: Vec<String>,
+    /// Effect ID of the chosen variant of a multiple-choice variant node (`PoE` 2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variant_effect_id: Option<u32>,
 }
 
 /// The attribute option that the spec chose for an attribute node. An option that the allocated
@@ -42,6 +45,7 @@ fn attribute_view(
         icon: option.icon.clone(),
         active_effect_image: None,
         stats: option.stats.clone(),
+        variant_effect_id: None,
     })
 }
 
@@ -55,6 +59,7 @@ fn variant_view(tree: &PassiveTreeData, choice: &VariantOverride) -> Option<Node
         icon: variant.icon.clone().or_else(|| node.icon.clone()),
         active_effect_image: node.active_effect_image.clone(),
         stats: variant.stats.clone(),
+        variant_effect_id: Some(variant.effect_id),
     })
 }
 
@@ -65,6 +70,7 @@ fn override_view(node: &NodeOverride) -> NodeOverrideView {
         icon: node.icon.clone(),
         active_effect_image: node.active_effect_image.clone(),
         stats: node.lines.clone(),
+        variant_effect_id: None,
     }
 }
 

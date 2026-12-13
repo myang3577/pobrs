@@ -69,6 +69,7 @@ fn the_view_shows_the_chosen_attribute_of_a_node() -> TestResult {
             icon: Some("Art/2DArt/SkillIcons/passives/plusintelligence.dds".to_owned()),
             active_effect_image: None,
             stats: vec!["+5 to Intelligence".to_owned()],
+            variant_effect_id: None,
         }]
     );
     let switched = state.make_tree_choice(&TreeChoice::NodeAttribute {
@@ -136,6 +137,7 @@ fn the_view_shows_the_tattoo_of_a_node() -> TestResult {
             icon: Some("icon.png".to_owned()),
             active_effect_image: Some("bg.png".to_owned()),
             stats: vec!["+20 to maximum Life".to_owned()],
+            variant_effect_id: None,
         }]
     );
     let cleared = state.make_tree_choice(&TreeChoice::RemoveAllTattoos)?;
@@ -280,5 +282,6 @@ fn the_view_offers_the_variants_and_shows_the_chosen_one() -> TestResult {
     assert_eq!(view.allocated_nodes, [1, 2]);
     assert_eq!(view.node_overrides[0].name, "Brinerot");
     assert_eq!(view.node_overrides[0].stats, ["+20 to Dexterity"]);
+    assert_eq!(view.node_overrides[0].variant_effect_id, Some(22));
     Ok(())
 }

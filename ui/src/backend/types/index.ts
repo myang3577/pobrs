@@ -530,6 +530,7 @@ export type { ExtraTreeImage, GameAssetManifest, SpriteRect } from "./assets";
 export type {
   AllocationCounts,
   AllocMode,
+  AttributeOptionView,
   AnointRankEntry,
   AnointRankResult,
   AscendancyView,
@@ -537,6 +538,8 @@ export type {
   ClusterNotablePower,
   MasteryEffectView,
   NodeOverrideView,
+  NodeVariantInput,
+  NodeVariantView,
   NodePowerEntry,
   NodePowerRequest,
   NodePowerResult,
@@ -551,6 +554,7 @@ export type {
   TreeGroupBackgroundView,
   TreeNodeKind,
   TreeNodeView,
+  VariantRequirement,
   WeaponSetCounts,
 } from "./tree";
 export type {

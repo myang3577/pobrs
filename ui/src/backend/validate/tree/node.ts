@@ -12,6 +12,7 @@ import {
   parseNumberArray,
   parseStringArray,
 } from "../primitives";
+import { parseVariantChoice, parseVariantRequirement } from "./node-choices";
 
 type JsonObject = Readonly<Record<string, unknown>>;
 type NodeGrantedSkill = TreeNodeView["granted_skills"][number];
@@ -77,6 +78,9 @@ function parseNodeChoice(value: unknown, command: string): Pick<TreeNodeView, "c
   if (obj["kind"] === "attribute") {
     return { choice: { kind: "attribute" } };
   }
+  if (obj["kind"] === "variant") {
+    return { choice: { kind: "variant", variants: parseVariantChoice(obj, command) } };
+  }
   if (obj["kind"] === "tattoo") {
     return { choice: { group: expectNumber(obj, "group", command), kind: "tattoo" } };
   }
@@ -103,6 +107,7 @@ function parseNodeMetadata(obj: JsonObject, command: string): Partial<TreeNodeVi
     ...(recipe !== undefined && { recipe }),
     ...(reminderText !== undefined && { reminder_text: reminderText }),
     ...(unlockConstraint !== undefined && { unlock_constraint: unlockConstraint }),
+    ...parseVariantRequirement(obj, command),
   };
 }
 

@@ -44,6 +44,7 @@ describe("tree choice commands", () => {
     await client.setNodeAttribute(7, "dexterity");
     await client.setPathAttribute("intelligence");
     await client.setNodeNote(4, "Take first");
+    await client.setNodeVariant({ effectId: 20_051, mode: 1, nodeId: 635, path: [2, 635] });
     expect(invoke.mock.calls).toStrictEqual([
       ["make_tree_choice", { choice: { effect_id: 101, kind: "mastery", node_id: 10 } }],
       ["make_tree_choice", { choice: { item_id: 3, kind: "jewel", node_id: 7 } }],
@@ -54,6 +55,18 @@ describe("tree choice commands", () => {
       ],
       ["make_tree_choice", { choice: { attribute: "intelligence", kind: "path_attribute" } }],
       ["make_tree_choice", { choice: { kind: "node_note", node_id: 4, text: "Take first" } }],
+      [
+        "make_tree_choice",
+        {
+          choice: {
+            effect_id: 20_051,
+            kind: "node_variant",
+            node_id: 635,
+            path: [2, 635],
+            weapon_set: 1,
+          },
+        },
+      ],
     ]);
   });
 
@@ -105,6 +118,9 @@ describe(parseTreeChoices, () => {
   it("reads the node overrides and the path attribute", () => {
     const view = { ...CHOICES, node_overrides: [OVERRIDE] };
     expect(parseTreeChoices(view, "view")).toStrictEqual(view);
+    const variant = { ...OVERRIDE, name: "Brinerot", variant_effect_id: 20_051 };
+    const options = { ...CHOICES, node_overrides: [variant], path_attribute: "cost_efficiency" };
+    expect(parseTreeChoices(options, "view")).toStrictEqual(options);
   });
 
   it("rejects an unknown attribute and an override without stats", () => {
