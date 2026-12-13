@@ -17,7 +17,7 @@ use pob_poe1::calc::ClusterSubgraphs;
 
 use super::cluster::neighbors_with_clusters;
 use super::weapon_sets::reachable_allocated_with;
-use super::{forget_node_choices, root_nodes, root_nodes_for};
+use super::{forget_node_choices, root_nodes, root_nodes_for, settle_choices};
 use crate::evaluate::active_spec;
 
 /// Previous class and ascendancy captured before header updates are applied.
@@ -202,6 +202,9 @@ pub(in crate::state) fn migrate_class_nodes(
     if !removed.is_empty() {
         forget_node_choices(spec, &removed);
     }
+    // Upstream `PassiveSpec:SelectClass` and `SelectAscendClass` rebuild the paths
+    // (`BuildAllDependsAndPaths`), which drops the attribute options that removed nodes unlocked.
+    settle_choices(spec, tree, subgraphs);
 }
 
 /// Returns whether `id` is a class or ascendancy start node in `tree`.

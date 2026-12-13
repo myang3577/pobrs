@@ -2,7 +2,9 @@ use pob_core::Game;
 use pob_core::build_xml::AttributeOverride;
 use serde_json::json;
 
-use super::super::tests::{TestResult, poe2_build, spec, test_bundle, test_class, test_node};
+use super::super::tests::{
+    TestResult, asc_node, poe2_build, spec, test_bundle, test_class, test_node,
+};
 use super::PassiveAttribute;
 use crate::{AppError, AppState, NodePowerRequest, PowerMetric};
 
@@ -10,20 +12,26 @@ const NO_CHOICES: [AttributeOverride; 0] = [];
 const ANY: &[&str] = &["+5 to any Attribute"];
 
 /// `PoE` 2 tree: 1 (start) - 2 (attribute) - 3 (attribute) - 4 (notable) - 5 (attribute), and
-/// 1 - 46454 (Traveller's Wisdom).
+/// the Pathfinder start 40 - 46454 (Traveller's Wisdom). Deadeye starts at 41.
 fn state(nodes: &str, overrides: &str) -> Result<AppState, Box<dyn std::error::Error>> {
+    state_of(&poe2_build("Sorceress", nodes, overrides))
+}
+
+fn state_of(xml: &str) -> Result<AppState, Box<dyn std::error::Error>> {
     let mut state = AppState::new();
     state.load_bundle(test_bundle(
         Game::Poe2,
         "test",
         &[
-            test_class(1, "Sorceress", 1, &[]),
+            test_class(1, "Sorceress", 1, &["Pathfinder", "Deadeye"]),
             test_class(2, "Witch", 9, &[]),
         ],
         &json!([]),
         &[
-            test_node(1, "Start", "class_start", &[2, 46454], &[]),
-            test_node(46454, "Traveller's Wisdom", "notable", &[], &[]),
+            test_node(1, "Start", "class_start", &[2], &[]),
+            asc_node(40, "Pathfinder", "ascendancy_start", "Pathfinder", &[46454]),
+            asc_node(46454, "Traveller's Wisdom", "notable", "Pathfinder", &[]),
+            asc_node(41, "Deadeye", "ascendancy_start", "Deadeye", &[]),
             test_node(2, "Attribute", "normal", &[3], ANY),
             test_node(3, "Attribute", "normal", &[4], ANY),
             test_node(4, "Notable", "notable", &[5], &["+10 to maximum Life"]),
@@ -31,7 +39,7 @@ fn state(nodes: &str, overrides: &str) -> Result<AppState, Box<dyn std::error::E
             test_node(9, "Other Start", "class_start", &[], &[]),
         ],
     )?);
-    state.import_build(&poe2_build("Sorceress", nodes, overrides))?;
+    state.import_build(xml)?;
     Ok(state)
 }
 
@@ -227,5 +235,29 @@ fn a_load_drops_the_attribute_options_that_the_nodes_do_not_unlock() -> TestResu
         PassiveAttribute::chosen(spec(&unlocked)?, 2),
         Some(PassiveAttribute::Defences)
     );
+    Ok(())
+}
+
+#[test]
+fn an_ascendancy_change_without_traveller_s_wisdom_drops_its_options() -> TestResult {
+    let pathfinder = |ascendancy: &str| -> Result<AppState, Box<dyn std::error::Error>> {
+        let mut state = state_of(
+            "<PathOfBuilding2><Build level=\"20\" className=\"Sorceress\" \
+             ascendClassName=\"Pathfinder\"/><Tree activeSpec=\"1\"><Spec classId=\"1\" \
+             ascendClassId=\"1\" nodes=\"1,2,3,40,46454\"><Overrides>\
+             <AttributeOverride strNodes=\"\" dexNodes=\"3\" intNodes=\"\">\
+             <other id=\"2\" dn=\"Damage\"/></AttributeOverride></Overrides></Spec></Tree>\
+             </PathOfBuilding2>",
+        )?;
+        let ascendancy = Some(ascendancy).filter(|name| !name.is_empty());
+        state.set_build_header(Some(20), "Sorceress", ascendancy, None)?;
+        Ok(state)
+    };
+    for ascendancy in ["Deadeye", ""] {
+        let state = pathfinder(ascendancy)?;
+        assert!(!spec(&state)?.nodes.contains(&46454));
+        assert_eq!(chosen(&state)?, [vec![], vec![3], vec![]]);
+        assert_eq!(spec(&state)?.attribute_overrides[0].others, []);
+    }
     Ok(())
 }
