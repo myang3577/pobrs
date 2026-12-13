@@ -234,7 +234,13 @@ fn poe2_jewel_radii() -> Value {
 /// Traveller's Wisdom options that need node 46454, as in the `0_5` tree.
 #[must_use]
 pub fn poe2_attribute_options() -> Value {
-    let option = |name: &str, stat: &str, unlocked_by: &[u32]| json!({"name": name, "stats": [stat], "unlocked_by": unlocked_by});
+    let option = |name: &str, stat: &str, unlocked_by: &[u32]| {
+        let icon = format!(
+            "Art/2DArt/SkillIcons/passives/plus{}.dds",
+            name.to_lowercase()
+        );
+        json!({"name": name, "stats": [stat], "unlocked_by": unlocked_by, "icon": icon})
+    };
     json!([
         option("Strength", "+5 to Strength", &[]),
         option("Dexterity", "+5 to Dexterity", &[]),

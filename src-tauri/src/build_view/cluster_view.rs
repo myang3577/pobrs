@@ -98,6 +98,7 @@ pub(crate) fn cluster_graph_view(
                 unlock_constraint: false,
                 choice: None,
                 is_expansion_socket: false,
+                variant_requirement: None,
             })
         })
         .collect();

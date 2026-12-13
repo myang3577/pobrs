@@ -1,4 +1,5 @@
-//! Choices on passive nodes: attributes and tattoos, which replace the node, and notes.
+//! Choices on passive nodes: attributes, variants, and tattoos, which replace the node, and
+//! notes.
 
 mod attributes;
 #[cfg(test)]
@@ -9,7 +10,14 @@ mod notes_tests;
 mod tattoos;
 #[cfg(test)]
 mod tattoos_tests;
+mod variants;
+#[cfg(test)]
+mod variants_tests;
 
 pub use attributes::{PassiveAttribute, is_attribute_node};
-pub(super) use attributes::{choose_attribute, clear_attributes};
+pub(super) use attributes::{choose_attribute, clear_attributes, clear_locked_attributes};
 pub use tattoos::{accepts_tattoos, node_tattoos};
+pub(crate) use variants::settle_loaded_choices;
+pub(super) use variants::{
+    choose_first_variants, clear_variants, restore_variants_from_allocations, settle_choices,
+};

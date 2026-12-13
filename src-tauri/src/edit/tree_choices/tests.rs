@@ -9,6 +9,15 @@ use crate::tree_view::NodeChoice;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
+/// Makes `tree` the tree of `bundle`.
+fn set_tree(bundle: &mut GameBundle, tree: serde_json::Value) -> Result<(), serde_json::Error> {
+    bundle.tree = serde_json::from_value(tree)?;
+    bundle
+        .trees
+        .insert(bundle.tree.tree_version.clone(), bundle.tree.clone());
+    Ok(())
+}
+
 /// The `PoE` 2 test bundle with node 2 as an attribute node.
 fn attribute_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
     let mut bundle = test_bundle_internal(Game::Poe2)?;
@@ -20,10 +29,8 @@ fn attribute_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
         .ok_or("no node 2")?;
     node["name"] = json!("Attribute");
     node["stats"] = json!(["+5 to any Attribute"]);
-    bundle.tree = serde_json::from_value(tree)?;
-    bundle
-        .trees
-        .insert(bundle.tree.tree_version.clone(), bundle.tree.clone());
+    tree["attribute_options"] = pob_fixtures::poe2_attribute_options();
+    set_tree(&mut bundle, tree)?;
     Ok(bundle)
 }
 
@@ -86,10 +93,7 @@ fn the_view_shows_the_tattoo_of_a_node() -> TestResult {
             node["kind"] = json!("normal");
         }
     }
-    bundle.tree = serde_json::from_value(tree)?;
-    bundle
-        .trees
-        .insert(bundle.tree.tree_version.clone(), bundle.tree.clone());
+    set_tree(&mut bundle, tree)?;
     bundle.data.tattoos = serde_json::from_value(json!([{
         "name": "Tattoo", "icon": "icon.png", "active_effect_image": "bg.png",
         "stats": ["+20 to maximum Life"], "target_type": "Small Strength", "target_value": "",
@@ -148,10 +152,7 @@ fn the_view_shows_the_classes_and_the_bloodline() -> TestResult {
         {"id": 5, "upstream_id": "Oshabi", "name": "Oshabi Bloodline", "start_node": 3},
         {"id": 1, "upstream_id": "Warden", "name": "Warden of the Maji", "start_node": null}
     ]);
-    bundle.tree = serde_json::from_value(tree)?;
-    bundle
-        .trees
-        .insert(bundle.tree.tree_version.clone(), bundle.tree.clone());
+    set_tree(&mut bundle, tree)?;
     state.lock()?.load_bundle(bundle);
     state.import_build(
         "<PathOfBuilding><Build level=\"5\" className=\"Marauder\"/><Tree activeSpec=\"1\">\
@@ -221,5 +222,63 @@ fn a_node_note_shows_in_the_view_of_a_poe2_build() -> TestResult {
         text: String::new(),
     })?;
     assert!(cleared.node_notes.is_empty());
+    Ok(())
+}
+
+#[test]
+fn the_view_offers_the_variants_and_shows_the_chosen_one() -> TestResult {
+    let state = test_state();
+    let mut bundle = attribute_bundle()?;
+    let mut tree = serde_json::to_value(&bundle.tree)?;
+    for node in tree["nodes"].as_array_mut().ok_or("tree has no nodes")? {
+        if node["id"] == 2 {
+            node["name"] = json!("Lessons in War");
+            node["stats"] = json!([]);
+            node["variants"] = json!([
+                {"effect_id": 21, "name": "Redblade", "stats": ["+20 to Strength"]},
+                {"effect_id": 22, "name": "Brinerot", "stats": ["+20 to Dexterity"]}
+            ]);
+        } else if node["id"] == 3 {
+            node["group_id"] = json!(7);
+            node["orbit"] = json!(1);
+            node["orbit_index"] = json!(3);
+            node["variant_requirement"] = json!({"node_id": 2, "effect_id": 22});
+        }
+    }
+    set_tree(&mut bundle, tree)?;
+    state.lock()?.load_bundle(bundle);
+    state.import_build(
+        "<PathOfBuilding2><Build level=\"5\" className=\"Marauder\"/><Tree activeSpec=\"1\">\
+         <Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>",
+    )?;
+    let graph = state.tree_viewport_data(Game::Poe2)?.ok_or("no tree")?;
+    let json = serde_json::to_value(&graph)?;
+    let nodes = json["nodes"].as_array().ok_or("no nodes")?;
+    let node = |id: u32| nodes.iter().find(|node| node["id"] == id);
+    assert_eq!(
+        node(2).map(|node| &node["choice"]),
+        Some(&json!({"kind": "variant", "variants": [
+            {"effect_id": 21, "name": "Redblade", "stats": ["+20 to Strength"]},
+            {"effect_id": 22, "name": "Brinerot", "stats": ["+20 to Dexterity"]}
+        ]}))
+    );
+    assert_eq!(
+        node(3).map(|node| &node["variant_requirement"]),
+        Some(&json!({"node_id": 2, "effect_id": 22}))
+    );
+    assert_eq!(
+        json["attribute_options"][3],
+        json!({"attribute": "damage", "unlocked_by": [46454]})
+    );
+
+    let view = state.make_tree_choice(&TreeChoice::NodeVariant {
+        node_id: 2,
+        effect_id: 22,
+        path: vec![2],
+        weapon_set: 0,
+    })?;
+    assert_eq!(view.allocated_nodes, [1, 2]);
+    assert_eq!(view.node_overrides[0].name, "Brinerot");
+    assert_eq!(view.node_overrides[0].stats, ["+20 to Dexterity"]);
     Ok(())
 }

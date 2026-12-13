@@ -12,13 +12,13 @@ use std::f64::consts::TAU;
 use pob_app::{expansion_socket_max_size, fixed_jewel_radii, is_child_expansion_socket};
 use pob_core::Game;
 use pob_core::tree_annotations::NodeGrantedSkill;
-use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeGroup, TreeNode};
+use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeGroup, TreeNode, VariantRequirement};
 use serde::Serialize;
 use tauri::State;
 
 use self::ascendancies::{AscendancyView, ascendancy_views};
 use self::node_choices::add_node_choices;
-pub(crate) use self::node_choices::{NodeChoice, TattooView};
+pub(crate) use self::node_choices::{AttributeOptionView, NodeChoice, TattooView};
 pub(crate) use self::node_tooltip::add_text_tooltips;
 use crate::{DesktopState, run_blocking};
 
@@ -140,6 +140,9 @@ pub struct TreeNodeView {
     /// Whether the node is an outer cluster (expansion) jewel socket (`PoE` 1).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub is_expansion_socket: bool,
+    /// The variant of a multiple-choice node that the node needs to show (`PoE` 2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variant_requirement: Option<VariantRequirement>,
     /// What the user can choose on the node.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub choice: Option<NodeChoice>,
@@ -220,6 +223,9 @@ pub struct TreeGraphView {
     /// for `PoE` 1), in tree units.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub fixed_jewel_radii: BTreeMap<String, f64>,
+    /// The options of the attribute nodes, in upstream order (`PoE` 2).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attribute_options: Vec<AttributeOptionView>,
 }
 
 fn orbit_angle(slots: u32, index: u32) -> f64 {
@@ -397,6 +403,7 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
                 unlock_constraint: !node.unlock_nodes.is_empty(),
                 is_expansion_socket: tree.game == Game::Poe1
                     && expansion_socket_max_size(node.id).is_some(),
+                variant_requirement: node.variant_requirement,
                 choice: None,
             })
         })
@@ -439,6 +446,7 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
         ascendancies: ascendancy_views(tree),
         tattoo_groups: Vec::new(),
         fixed_jewel_radii: BTreeMap::new(),
+        attribute_options: Vec::new(),
     }
 }
 

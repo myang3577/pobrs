@@ -29,6 +29,14 @@ pub(crate) enum TreeChoice {
         node_id: u32,
         attribute: PassiveAttribute,
     },
+    /// Variant of a multiple-choice variant node (`PoE` 2). An unallocated node is allocated
+    /// with the nodes of `path` in the allocation mode `weapon_set`.
+    NodeVariant {
+        node_id: u32,
+        effect_id: u32,
+        path: Vec<u32>,
+        weapon_set: u32,
+    },
     /// Tattoo or runegraft of a node (`PoE` 1). `None` removes it.
     Tattoo { node_id: u32, name: Option<String> },
     /// Removes every tattoo and runegraft (`PoE` 1).
@@ -76,6 +84,12 @@ impl DesktopState {
             TreeChoice::NodeAttribute { node_id, attribute } => {
                 state.set_node_attribute(node_id, attribute)
             }
+            TreeChoice::NodeVariant {
+                node_id,
+                effect_id,
+                ref path,
+                weapon_set,
+            } => state.set_node_variant(node_id, effect_id, path, weapon_set),
             TreeChoice::Tattoo { node_id, ref name } => {
                 state.set_node_tattoo(node_id, name.as_deref())
             }
