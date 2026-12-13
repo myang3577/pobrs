@@ -155,7 +155,8 @@ fn calculate_skill_with(
     if skill.enabled() {
         calculate_enabled_skill(env, player, skill, usage, out, details)
     } else {
-        out.skill = skill_state::disabled();
+        let db = skill.mod_db_with_parent(env, player.db);
+        out.skill = skill_state::disabled(skill, &db);
         SkillResult::default()
     }
 }

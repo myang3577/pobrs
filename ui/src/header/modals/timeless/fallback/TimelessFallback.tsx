@@ -4,10 +4,16 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { FALLBACK_STATS, rollsStats, useTimelessFallback } from "./use-timeless-fallback";
+import {
+  FALLBACK_STATS,
+  fallbackMode,
+  rollsStats,
+  savedFallbackStat,
+  useTimelessFallback,
+} from "./use-timeless-fallback";
 import type { IpcClient, TimelessModOption } from "../../../../backend/types";
-import type { FallbackFilter } from "./FallbackRow";
 import { FallbackRow } from "./FallbackRow";
+import type { FinderFilter } from "../saved/search-list";
 import type { JSX } from "react";
 
 /** An empty list shows no rows. */
@@ -16,9 +22,12 @@ const NO_ROWS = 0;
 interface TimelessFallbackProps {
   readonly jewelType: number;
   readonly mods: readonly TimelessModOption[];
-  readonly fallback: readonly FallbackFilter[];
+  readonly fallback: readonly FinderFilter[];
   readonly load: IpcClient["timelessFallbackWeights"];
-  readonly onChange: (jewelType: number, fallback: readonly FallbackFilter[]) => void;
+  readonly onChange: (jewelType: number, fallback: readonly FinderFilter[]) => void;
+  /** The saved `Fallback Weight Mode`: the position of its stat in the list, from 1. */
+  readonly mode: number | undefined;
+  readonly onMode: (mode: number) => void;
 }
 
 /**
@@ -30,11 +39,14 @@ function TimelessFallback({
   fallback,
   jewelType,
   load,
+  mode,
   mods,
   onChange,
+  onMode,
 }: TimelessFallbackProps): JSX.Element {
-  const generator = useTimelessFallback(load, jewelType, onChange);
-  function edit(id: string, patch: Partial<FallbackFilter>): void {
+  const selected = savedFallbackStat(mode);
+  const generator = useTimelessFallback(load, { jewelType, stat: selected }, onChange);
+  function edit(id: string, patch: Partial<FinderFilter>): void {
     onChange(
       jewelType,
       fallback.map((entry) => {
@@ -54,9 +66,9 @@ function TimelessFallback({
         <label>
           Fallback Weight Mode
           <select
-            value={generator.stat}
+            value={selected}
             onChange={(event) => {
-              generator.setStat(event.currentTarget.value);
+              onMode(fallbackMode(event.currentTarget.selectedIndex));
             }}
           >
             {FALLBACK_STATS.map(({ label, stat }) => (

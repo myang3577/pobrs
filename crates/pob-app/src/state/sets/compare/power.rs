@@ -76,10 +76,10 @@ enum ChangeKind {
         slot: String,
         item: RawItem,
     },
-    /// A jewel in one socket, or the best of the sockets with `allocate` when it is not allocated.
+    /// A jewel in one socket, or the best of the sockets when it is not allocated.
     Jewel {
         item: RawItem,
-        sockets: Vec<(u32, bool)>,
+        sockets: Vec<u32>,
     },
     Group(Box<pob_core::build_xml::SkillGroup>),
     Support(Box<pob_core::build_xml::GemSpec>),
@@ -241,11 +241,11 @@ impl ComparePowerSnapshot {
             return;
         };
         let allocated: HashSet<u32> = primary.nodes.iter().copied().collect();
-        let primary_sockets: Vec<(u32, bool)> = tree
+        let primary_sockets: Vec<u32> = tree
             .nodes
             .iter()
             .filter(|node| node.kind == NodeKind::JewelSocket)
-            .map(|node| (node.id, allocated.contains(&node.id)))
+            .map(|node| node.id)
             .collect();
         let labels = socket_labels(primary, tree);
         for &node in compared.sockets.keys() {
@@ -262,7 +262,7 @@ impl ComparePowerSnapshot {
                 .find(|(id, _)| *id == node)
                 .map_or_else(|| format!("Jewel {node}"), |(_, label)| label.clone());
             let (label, sockets) = if allocated.contains(&node) {
-                (label, vec![(node, true)])
+                (label, vec![node])
             } else {
                 (format!("{label} (best socket)"), primary_sockets.clone())
             };
@@ -426,7 +426,7 @@ impl ComparePowerSnapshot {
                 };
                 sockets
                     .iter()
-                    .filter_map(|&(socket, allocated)| self.jewel_impact(socket, allocated, &item))
+                    .filter_map(|&socket| self.jewel_impact(socket, &item))
                     .map(|after| stat_value(&after, stat) - before)
                     .reduce(f64::max)
             }
@@ -451,25 +451,10 @@ impl ComparePowerSnapshot {
 }
 
 impl ComparePowerSnapshot {
-    /// The active build with `item` in place of the jewel of `socket`, which the build allocates
-    /// first when it is not `allocated` (`addNodes`). Only the items change, as upstream's
-    /// `calcFunc({ repSlotName, repItem })`: the tree keeps the cluster subgraph of the jewel of
-    /// the active build.
-    fn jewel_impact(
-        &self,
-        socket: u32,
-        allocated: bool,
-        item: &RawItem,
-    ) -> Option<UnifiedCalcOutput> {
-        let mut added = None;
-        if !allocated {
-            let mut doc = self.primary.clone();
-            active_spec_mut(&mut doc)?.nodes.push(socket);
-            added = Some(doc);
-        }
-        let doc = added.as_ref().unwrap_or(&self.primary);
+    /// The active build with `item` in place of the jewel of `socket`.
+    fn jewel_impact(&self, socket: u32, item: &RawItem) -> Option<UnifiedCalcOutput> {
         let jewel = ReplacedJewel { socket, item };
-        evaluate_with_replaced_jewel(doc, &self.bundle, jewel).ok()
+        evaluate_with_replaced_jewel(&self.primary, &self.bundle, jewel).ok()
     }
 }
 

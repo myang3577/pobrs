@@ -28,7 +28,7 @@ import {
   seedMod,
   validateSeed,
 } from "./timeless-jewels";
-import { addItem, nextItemId, updateItemById } from "../item-pool";
+import { addItem, nextItemId } from "../item-pool";
 import type { MockTimelessJewel } from "./timeless-jewels";
 import type { TimelessFallbackWeightsRequest } from "../../types/timeless";
 import type { TimelessNodeAnnotation } from "../../tree-annotations";
@@ -134,26 +134,25 @@ function candidateNodes(
   );
 }
 
-/** Checks the filters. Only a fallback weight can be negative. */
+/** Checks the filters and their weights. */
 function checkedFilters(
   jewel: MockTimelessJewel,
   filters: readonly TimelessModFilter[],
-  fallback: boolean,
 ): readonly Required<TimelessModFilter>[] {
   const seen = new Set<string>();
-  return filters.map(({ min_count, mod_id, second_weight, weight }) => {
+  return filters.map(({ min_weight, mod_id, second_weight, weight }) => {
     if (
-      [weight, second_weight].some((each) => !Number.isFinite(each) || (!fallback && each < 0)) ||
-      !Number.isSafeInteger(min_count) ||
-      min_count < 0
+      [weight, second_weight].some((each) => !Number.isFinite(each)) ||
+      !Number.isFinite(min_weight) ||
+      min_weight < 0
     ) {
-      throw new Error(`invalid weight or minimum count for ${mod_id}`);
+      throw new Error(`invalid weight or minimum weight for ${mod_id}`);
     }
     if (!jewel.mods.some((mod) => mod.id === mod_id) || seen.has(mod_id)) {
       throw new Error(`unknown or repeated filter ${mod_id}`);
     }
     seen.add(mod_id);
-    return { min_count, mod_id, second_weight, weight };
+    return { min_weight, mod_id, second_weight, weight };
   });
 }
 
@@ -162,13 +161,22 @@ function searchFilters(
   jewel: MockTimelessJewel,
   request: TimelessSeedSearchRequest,
 ): readonly Required<TimelessModFilter>[] {
-  const filters = checkedFilters(jewel, request.filters, false);
-  const fallback = checkedFilters(jewel, request.fallback_filters, true).filter(
-    (entry) => !filters.some((filter) => filter.mod_id === entry.mod_id),
-  );
-  if (filters.length + fallback.length === 0) {
+  if (
+    request.filters.length +
+      request.fallback_filters.length +
+      request.unweighted_desired_ids.length ===
+    0
+  ) {
     throw new Error("a timeless jewel search needs at least one filter");
   }
+  const filters = checkedFilters(jewel, request.filters);
+  const desiredIds = new Set([
+    ...request.unweighted_desired_ids,
+    ...filters.map((filter) => filter.mod_id),
+  ]);
+  const fallback = checkedFilters(jewel, request.fallback_filters).filter(
+    (entry) => !desiredIds.has(entry.mod_id),
+  );
   return [...filters, ...fallback];
 }
 
@@ -200,9 +208,13 @@ function scoredSeed(
       },
     ];
   });
+  // Upstream's `minimumWeights`: the matches of a filter must score at least its minimum.
   const enough = filters.every(
-    ({ mod_id, min_count }) =>
-      matches.filter((match) => match.mod_id === mod_id).length >= min_count,
+    ({ mod_id, min_weight }) =>
+      min_weight <= 0 ||
+      matches
+        .filter((match) => match.mod_id === mod_id)
+        .reduce((total, match) => total + match.weight, 0) >= min_weight,
   );
   const totalScore = matches.reduce((total, match) => total + match.weight, 0);
   if (totalScore <= 0 || !enough) {
@@ -314,20 +326,7 @@ function fallbackWeights(request: TimelessFallbackWeightsRequest): readonly Time
   const stat = request.stat.toLowerCase();
   return jewel.mods
     .filter((mod) => mod.stat_lines.some((line) => line.toLowerCase().includes(stat)))
-    .map((mod) => ({ min_count: 0, mod_id: mod.id, second_weight: secondWeight, weight: 10 }));
-}
-
-function existingJewel(
-  build: BuildView,
-  jewel: MockTimelessJewel,
-  socket: number,
-): number | undefined {
-  const held = build.jewel_sockets.find((entry) => entry.node_id === socket)?.item_id;
-  const existing = build.jewel_items.find((item) => item.id === held);
-  if (existing?.title.split(" — ")[0] === jewel.item_name) {
-    return existing.id;
-  }
-  return undefined;
+    .map((mod) => ({ min_weight: 0, mod_id: mod.id, second_weight: secondWeight, weight: 10 }));
 }
 
 function applySeed({ build, tree }: FinderContext, request: ApplyTimelessSeedRequest): BuildView {
@@ -336,11 +335,10 @@ function applySeed({ build, tree }: FinderContext, request: ApplyTimelessSeedReq
   const name = requireConqueror(jewel, request.conqueror);
   const { seed } = request;
   validateSeed(jewel, seed);
-  const existing = request.replace_existing ? existingJewel(build, jewel, socket.id) : undefined;
-  const raw = itemText(jewel, seed, name);
-  const itemId = existing ?? nextItemId(build.all_items);
-  const next = existing === undefined ? addItem(build, raw) : updateItemById(build, itemId, raw);
-  return build.allocated_nodes.includes(socket.id) ? setTreeJewel(next, socket.id, itemId) : next;
+  const itemId = nextItemId(build.all_items);
+  const next = addItem(build, itemText(jewel, seed, name));
+  const socketed = request.socket_jewel && build.allocated_nodes.includes(socket.id);
+  return socketed ? setTreeJewel(next, socket.id, itemId) : next;
 }
 
 function socketAnnotations(

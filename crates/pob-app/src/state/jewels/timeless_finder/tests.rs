@@ -280,12 +280,12 @@ pub(super) fn finder_state(name: &str) -> Result<AppState, Box<dyn std::error::E
     Ok(state)
 }
 
-pub(super) fn filter(mod_id: &str, min_count: usize) -> TimelessModFilter {
+pub(super) fn filter(mod_id: &str, min_weight: f64) -> TimelessModFilter {
     TimelessModFilter {
         mod_id: mod_id.to_owned(),
         weight: 1.0,
         second_weight: 1.0,
-        min_count,
+        min_weight,
     }
 }
 
@@ -299,6 +299,7 @@ pub(super) fn request(
         conqueror: "Kaom".to_owned(),
         filters,
         fallback_filters: Vec::new(),
+        unweighted_desired_ids: Vec::new(),
         allocated_only,
         node_distance: 0,
         protected_nodes: Vec::new(),
@@ -430,7 +431,7 @@ fn catalog_lists_types_sockets_and_searchable_mods() -> TestResult {
 fn search_ranks_by_score_then_matches_then_seed() -> TestResult {
     let state = finder_state("rank")?;
     let result =
-        state.find_timeless_seeds(&request(vec![filter("karui_notable_strength", 0)], false))?;
+        state.find_timeless_seeds(&request(vec![filter("karui_notable_strength", 0.0)], false))?;
     assert_eq!(result.seeds_scanned, SEEDS);
     assert_eq!(result.total_matches, 2);
     assert_eq!(seeds(&result), [(12000, 2), (10500, 1)]);
@@ -442,13 +443,13 @@ fn search_ranks_by_score_then_matches_then_seed() -> TestResult {
     assert_eq!(found.stat_lines, ["+30 to Strength"]);
     // Only notable 15 is allocated, so both seeds score 1 and the lower seed wins.
     let result =
-        state.find_timeless_seeds(&request(vec![filter("karui_notable_strength", 0)], true))?;
+        state.find_timeless_seeds(&request(vec![filter("karui_notable_strength", 0.0)], true))?;
     assert_eq!(seeds(&result), [(10500, 1), (12000, 1)]);
     let result =
-        state.find_timeless_seeds(&request(vec![filter("karui_notable_strength", 2)], false))?;
+        state.find_timeless_seeds(&request(vec![filter("karui_notable_strength", 2.0)], false))?;
     assert_eq!(seeds(&result), [(12000, 2)]);
     let result = state.find_timeless_seeds(&request(
-        vec![filter("karui_notable_add_dexterity", 0)],
+        vec![filter("karui_notable_add_dexterity", 0.0)],
         false,
     ))?;
     assert_eq!(result.total_matches, SEEDS - 1);
@@ -463,14 +464,15 @@ fn applied_top_seed_conquers_the_matched_notable() -> TestResult {
     let bundle = state.bundle_shared(Game::Poe1).ok_or("no bundle")?;
     let before = evaluate_build(state.active_build_ref()?, &bundle)?;
     let result =
-        state.find_timeless_seeds(&request(vec![filter("karui_notable_strength", 0)], false))?;
+        state.find_timeless_seeds(&request(vec![filter("karui_notable_strength", 0.0)], false))?;
     let top = result.results.first().ok_or("no seed")?;
     let applied = state.apply_timeless_seed(&ApplyTimelessSeedRequest {
         jewel_type: 2,
         socket_node_id: 10,
         seed: top.seed,
         conqueror: "Kaom".to_owned(),
-        replace_existing: true,
+        socket_jewel: true,
+        devotion_variants: [1, 1],
     })?;
     assert!(applied.socketed);
     let doc = state.active_build_ref()?;
@@ -507,16 +509,20 @@ fn applied_top_seed_conquers_the_matched_notable() -> TestResult {
         catalog.sockets[0].current_jewel.as_deref(),
         Some("Lethal Pride")
     );
-    // Replacing keeps the item id, and each apply is one undo step.
+    // Each apply adds a new item, which takes the socket (`AddItem`), and is one undo step.
     let replaced = state.apply_timeless_seed(&ApplyTimelessSeedRequest {
         jewel_type: 2,
         socket_node_id: 10,
         seed: 10500,
         conqueror: "Akoya".to_owned(),
-        replace_existing: true,
+        socket_jewel: true,
+        devotion_variants: [1, 1],
     })?;
-    assert_eq!(replaced.item_id, applied.item_id);
-    assert_eq!(state.active_build_ref()?.items.len(), 1);
+    assert_ne!(replaced.item_id, applied.item_id);
+    let doc = state.active_build_ref()?;
+    assert_eq!(doc.items.len(), 2);
+    let socketed = active_spec(doc).and_then(|spec| spec.sockets.get(&10).copied());
+    assert_eq!(socketed, Some(replaced.item_id));
     state.undo()?;
     state.undo()?;
     let doc = state.active_build_ref()?;

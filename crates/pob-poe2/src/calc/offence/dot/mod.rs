@@ -49,6 +49,8 @@ pub(super) struct SkillSummary {
     pub cull_multiplier: f64,
     /// Use and hit rates of the skill.
     pub hits: SourceHits,
+    /// The Saviour triggers the skill (`CalcPerform.lua:1493-1497`).
+    pub triggered_by_saviour: bool,
 }
 
 impl SkillSummary {
@@ -271,6 +273,7 @@ fn record_combined_outputs(
         dot_can_stack: skill_dot.can_stack,
         cull_multiplier: inputs.cull_mult,
         hits: inputs.hits,
+        triggered_by_saviour: false,
     };
     if let Some(o) = out {
         let stats = CombinedStats {

@@ -12,6 +12,24 @@ use crate::{Gear, Node, Spec, TestResult, build_xml, constants, item, tree};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
 
+/// A notable that disables spells.
+const NO_SPELLS: Node = Node(2, "NoSpells", "notable", &["Your Spells are disabled"]);
+
+/// The game data with the spell `Bolt`.
+fn bolt_data() -> Res<GameDataBundle> {
+    let mut bundle = crate::data()?;
+    add_skill(
+        &mut bundle,
+        &SkillSpec::spell(
+            "Bolt",
+            "spell_minimum_base_fire_damage",
+            [10.0, 20.0],
+            "FireMin",
+        ),
+    )?;
+    Ok(bundle)
+}
+
 /// `FortifyDuration` and `TotalDPS` of `TestStrike` linked to a support of 30% increased Fortify
 /// duration, with the weapons `main` and `off`. The strike needs weapons of two types.
 fn fortify_strike(main: &str, off: &str) -> Res<(f64, f64)> {
@@ -57,7 +75,7 @@ fn two_weapons_of_one_type_disable_a_skill_that_needs_two_types() -> TestResult 
 
 #[test]
 fn a_disabled_skill_gets_no_level_from_its_supports() -> TestResult {
-    let mut bundle = crate::data()?;
+    let mut bundle = bolt_data()?;
     let mut level = SkillSpec::support(
         "SpellLevel",
         &[],
@@ -68,19 +86,7 @@ fn a_disabled_skill_gets_no_level_from_its_supports() -> TestResult {
     );
     level.mod_val = json!({"keyword": "grants_active_skill", "key": "level", "value": null});
     add_skill(&mut bundle, &level)?;
-    add_skill(
-        &mut bundle,
-        &SkillSpec::spell(
-            "Bolt",
-            "spell_minimum_base_fire_damage",
-            [10.0, 20.0],
-            "FireMin",
-        ),
-    )?;
-    let nodes = [
-        START_NODE,
-        Node(2, "NoSpells", "notable", &["Your Spells are disabled"]),
-    ];
+    let nodes = [START_NODE, NO_SPELLS];
     let gem_level = |alloc: &[u32]| -> Res<f64> {
         let spec = Spec {
             nodes: alloc,
@@ -121,10 +127,7 @@ fn a_weapon_that_cannot_use_a_buff_disables_it() -> TestResult {
 fn a_disabled_chilling_area_still_chills() -> TestResult {
     // Upstream counts the chill of every active skill (`CalcPerform.lua:1469`).
     let bundle = crate::calc::ailments::skitterbot_bundle()?;
-    let nodes = [
-        START_NODE,
-        Node(2, "NoSpells", "notable", &["Your Spells are disabled"]),
-    ];
+    let nodes = [START_NODE, NO_SPELLS];
     let spec = Spec {
         nodes: &[2],
         groups: &group(&["TestChillArea"]),
@@ -187,21 +190,9 @@ fn the_aegis_line_disables_primal_aegis_too() -> TestResult {
 fn a_disabled_skill_shows_no_gem_level_or_quality_sources() -> TestResult {
     // Upstream's disabled skill has no modifiers, so the Calcs tab shows 0 from each source
     // (`CalcPerform.lua:4054-4099`), also for a gem of level 2 and quality 20.
-    let mut bundle = crate::data()?;
-    add_skill(
-        &mut bundle,
-        &SkillSpec::spell(
-            "Bolt",
-            "spell_minimum_base_fire_damage",
-            [10.0, 20.0],
-            "FireMin",
-        ),
-    )?;
+    let bundle = bolt_data()?;
     let indexed: GameDataBundle = serde_json::from_value(serde_json::to_value(&bundle)?)?;
-    let nodes = [
-        START_NODE,
-        Node(2, "NoSpells", "notable", &["Your Spells are disabled"]),
-    ];
+    let nodes = [START_NODE, NO_SPELLS];
     let game = Poe1GameData {
         tree: &tree(&nodes)?,
         data: &indexed,
@@ -233,5 +224,24 @@ fn a_disabled_skill_shows_no_gem_level_or_quality_sources() -> TestResult {
         lines("GemQuality"),
         owned(&["0 ^8(quality from gem)", "= 0"])
     );
+    Ok(())
+}
+
+#[test]
+fn a_disabled_skill_keeps_the_average_flag_of_its_data() -> TestResult {
+    // Upstream sets `notAverage` before it stops at a disabled skill (`CalcOffence.lua:362`), so
+    // the sidebar and the saved file show `CombinedDPS` 0.
+    let bundle = bolt_data()?;
+    let nodes = [START_NODE, NO_SPELLS];
+    let spec = Spec {
+        nodes: &[2],
+        groups: &group(&["Bolt"]),
+        ..Spec::default()
+    };
+    let out = eval_bundle(&spec, &nodes, &bundle)?;
+    assert!(out.skill.has_flag("disable"));
+    assert!(out.skill.has_flag("notAverage"));
+    assert!(!out.skill.has_flag("showAverage"));
+    assert_eq!(out.stat("CombinedDPS"), 0.0);
     Ok(())
 }

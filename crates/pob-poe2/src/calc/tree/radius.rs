@@ -170,6 +170,20 @@ fn is_non_unique_time_lost_jewel(raw: &RawItem, data: &GameDataBundle) -> bool {
     find_base(data, &item).is_some_and(|base| base.sub_type.as_deref() == Some("Radius"))
 }
 
+/// The jewels of the `active` sockets of `spec`, in socket order.
+pub(super) fn active_jewels<'a>(
+    doc: &'a BuildDocument,
+    spec: &'a TreeSpec,
+    active: &'a BTreeSet<u32>,
+) -> impl Iterator<Item = (u32, &'a RawItem)> {
+    spec.sockets
+        .iter()
+        .filter(|(socket, _)| active.contains(socket))
+        .filter_map(|(&socket, &item_id)| {
+            Some((socket, doc.items.iter().find(|item| item.id == item_id)?))
+        })
+}
+
 /// Returns the jewels in active, positioned sockets that have a radius, in socket order.
 pub(super) fn socketed_radii(
     doc: &BuildDocument,
@@ -179,40 +193,48 @@ pub(super) fn socketed_radii(
     time_lost_radius_inc: f64,
 ) -> Vec<RadiusJewel> {
     let mut geometry = None;
-    let mut jewels = Vec::new();
-    for (&socket, &item_id) in &spec.sockets {
-        let Some(raw) = doc.items.iter().find(|i| i.id == item_id) else {
-            continue;
-        };
-        if !active.contains(&socket) {
-            continue;
-        }
-        let lines: Vec<RadiusLine> = enabled_lines(raw, data)
-            .iter()
-            .filter_map(|text| RadiusLine::parse(text))
-            .collect();
-        let Some(mut radius) =
-            jewel_radius_label(raw).and_then(|label| radius_index(&label, &lines))
-        else {
-            continue;
-        };
-        if time_lost_radius_inc > 0.0 && is_non_unique_time_lost_jewel(raw, data) {
-            radius = resolve_time_lost_radius_index(radius, time_lost_radius_inc);
-        }
-        let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
-        // A socket without a position has no radius.
-        if !geometry.has_position(socket) {
-            continue;
-        }
-        jewels.push(RadiusJewel {
-            socket,
-            item_id,
-            radius,
-            nodes: geometry.nodes_in_radius(tree, socket, radius),
-            lines,
-        });
+    active_jewels(doc, spec, active)
+        .filter_map(|(socket, raw)| {
+            radius_jewel(
+                socket,
+                raw,
+                (tree, data),
+                &mut geometry,
+                time_lost_radius_inc,
+            )
+        })
+        .collect()
+}
+
+/// The radius of the jewel `raw` in `socket`, or `None` when it has no radius or the socket has
+/// no position.
+fn radius_jewel(
+    socket: u32,
+    raw: &RawItem,
+    (tree, data): (&PassiveTreeData, &GameDataBundle),
+    geometry: &mut Option<TreeGeometry>,
+    time_lost_radius_inc: f64,
+) -> Option<RadiusJewel> {
+    let lines: Vec<RadiusLine> = enabled_lines(raw, data)
+        .iter()
+        .filter_map(|text| RadiusLine::parse(text))
+        .collect();
+    let mut radius = jewel_radius_label(raw).and_then(|label| radius_index(&label, &lines))?;
+    if time_lost_radius_inc > 0.0 && is_non_unique_time_lost_jewel(raw, data) {
+        radius = resolve_time_lost_radius_index(radius, time_lost_radius_inc);
     }
-    jewels
+    let geometry = geometry.get_or_insert_with(|| TreeGeometry::new(tree));
+    // A socket without a position has no radius.
+    if !geometry.has_position(socket) {
+        return None;
+    }
+    Some(RadiusJewel {
+        socket,
+        item_id: raw.id,
+        radius,
+        nodes: geometry.nodes_in_radius(tree, socket, radius),
+        lines,
+    })
 }
 
 /// What the radius jewels change on one node.
@@ -226,25 +248,50 @@ pub(super) struct NodeEffects {
     pub(super) replacement: Option<Vec<String>>,
 }
 
+/// The passives that a timeless jewel of the passive tree conquers.
+struct Conquest {
+    socket: u32,
+    nodes: HashSet<u32>,
+    conqueror: Conqueror,
+}
+
 /// Radius jewels of the allocated sockets.
-pub(super) struct RadiusJewels(Vec<RadiusJewel>);
+pub(super) struct RadiusJewels {
+    /// The jewels of the items, with at least one radius line.
+    jewels: Vec<RadiusJewel>,
+    /// The conquests of the timeless jewels of the passive tree, in socket order.
+    conquests: Vec<Conquest>,
+}
 
 impl RadiusJewels {
-    /// Collects the jewels in active sockets that have a radius and at least one radius line.
+    /// Collects the item effects and the passive spec's conquests. During a comparison
+    /// `original` has the spec's own radius jewels, with its original allocation and limits.
     pub(super) fn collect(
         doc: &BuildDocument,
         spec: &TreeSpec,
         (tree, data): (&PassiveTreeData, &GameDataBundle),
-        active: &BTreeSet<u32>,
+        (active, original): (&BTreeSet<u32>, Option<Vec<RadiusJewel>>),
         time_lost_radius_inc: f64,
     ) -> Self {
         let mut jewels = socketed_radii(doc, spec, (tree, data), active, time_lost_radius_inc);
+        let conquests = original
+            .as_ref()
+            .unwrap_or(&jewels)
+            .iter()
+            .filter_map(|jewel| {
+                Some(Conquest {
+                    socket: jewel.socket,
+                    nodes: jewel.nodes.clone(),
+                    conqueror: jewel.lines.iter().find_map(RadiusLine::conqueror)?,
+                })
+            })
+            .collect();
         jewels.retain(|jewel| !jewel.lines.is_empty());
-        Self(jewels)
+        Self { jewels, conquests }
     }
 
     pub(super) fn iter(&self) -> impl Iterator<Item = &RadiusJewel> {
-        self.0.iter()
+        self.jewels.iter()
     }
 
     /// Small nodes in the radius of the jewels that grant the bonuses of unallocated nodes. Each
@@ -254,7 +301,7 @@ impl RadiusJewels {
         tree: &'a PassiveTreeData,
         allocated: &BTreeSet<u32>,
     ) -> Vec<&'a TreeNode> {
-        self.0
+        self.jewels
             .iter()
             .filter(|jewel| jewel.lines.contains(&RadiusLine::GrantUnallocated))
             .flat_map(|jewel| {
@@ -283,8 +330,7 @@ impl RadiusJewels {
             return effects;
         };
         let mut percent = 0.0;
-        let mut conquest = None;
-        for jewel in self.0.iter().filter(|j| j.nodes.contains(&node.id)) {
+        for jewel in self.jewels.iter().filter(|j| j.nodes.contains(&node.id)) {
             let source = format!("Tree:{}", jewel.socket);
             for line in &jewel.lines {
                 match line {
@@ -293,15 +339,15 @@ impl RadiusJewels {
                     }
                     // The last jewel wins, as in upstream.
                     RadiusLine::Effect(c, value) if *c == class => percent = *value,
-                    RadiusLine::Conquered(conqueror) => {
-                        conquest = Some((*conqueror, source.clone()));
-                    }
                     _ => {}
                 }
             }
         }
-        if let Some((conqueror, source)) = conquest {
-            match conquered(conqueror, node, data) {
+        // The last jewel wins, as in upstream.
+        let conquest = self.conquests.iter().rfind(|c| c.nodes.contains(&node.id));
+        if let Some(conquest) = conquest {
+            let source = format!("Tree:{}", conquest.socket);
+            match conquered(conquest.conqueror, node, data) {
                 Some(Conquered::Replace(def)) => {
                     effects.replacement = Some(def.stat_lines.clone());
                 }

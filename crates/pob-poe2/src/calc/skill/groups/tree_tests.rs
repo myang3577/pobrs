@@ -132,6 +132,7 @@ fn barrier_life_inc(extra_group: &str) -> Result<f64, String> {
         tree: &tree,
         data: &data,
         constants: &constants,
+        conquest_source: None,
     };
     let doc = with_changed_gems(&doc, &env, game);
     buffs::apply_buffs(&mut env, &doc, &data, &constants);
@@ -192,6 +193,7 @@ fn synced_barrier_build(
         tree: &tree,
         data: &data,
         constants: &constants,
+        conquest_source: None,
     };
     let synced = with_granted_groups(&doc, &game).ok_or("no group changes")?;
     assert!(

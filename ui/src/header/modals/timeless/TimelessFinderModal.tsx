@@ -3,6 +3,7 @@
 
 import "./timeless.css";
 
+import { seedApplication, useTimelessSearch } from "./use-timeless-search";
 import type { JSX } from "react";
 import { Modal } from "../Modal";
 import { TimelessFallback } from "./fallback/TimelessFallback";
@@ -12,7 +13,6 @@ import { TimelessFinderOptions } from "./TimelessFinderOptions";
 import type { TimelessModOption } from "../../../backend/types";
 import { TimelessResults } from "./TimelessResults";
 import { useTimelessOptions } from "./use-timeless-options";
-import { useTimelessSearch } from "./use-timeless-search";
 
 const NO_MODS: readonly TimelessModOption[] = [];
 
@@ -43,9 +43,13 @@ function TimelessFinderModal({
         <TimelessFinderOptions
           catalog={catalog}
           options={options}
+          saved={selection.saved}
           onChange={(patch) => {
             selection.setOptions(patch);
             operation.clear();
+          }}
+          onSave={(fields) => {
+            selection.save(fields);
           }}
         />
         {showFilters && (
@@ -65,10 +69,14 @@ function TimelessFinderModal({
             fallback={selection.fallback}
             jewelType={options.jewelType}
             load={actions.timelessFallbackWeights}
+            mode={selection.saved.fallback_weight_mode}
             mods={catalog?.searchable_mods ?? NO_MODS}
             onChange={(jewelType, next) => {
               selection.setFallback(jewelType, next);
               operation.clear();
+            }}
+            onMode={(mode) => {
+              selection.save({ fallback_weight_mode: mode });
             }}
           />
         )}
@@ -91,15 +99,9 @@ function TimelessFinderModal({
           conqueror !== undefined && (
             <TimelessResults
               result={operation.result}
-              socketAllocated={socket.allocated}
-              onApply={(seed, replace) => {
-                operation.apply({
-                  conqueror: conqueror.name,
-                  jewel_type: request.jewel_type,
-                  replace_existing: replace,
-                  seed,
-                  socket_node_id: socket.node_id,
-                });
+              socketWarning={selection.saved.socket_allocate && !socket.allocated}
+              onApply={(seed) => {
+                operation.apply(seedApplication(request, selection.saved, seed));
               }}
             />
           )}

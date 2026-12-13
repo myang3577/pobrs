@@ -2,10 +2,10 @@
 //! `calcFunc({ repSlotName, repItem })` does for a jewel slot.
 
 use pob_core::CalcRequest;
-use pob_core::build_xml::{BuildDocument, RawItem};
+use pob_core::build_xml::BuildDocument;
 use pob_poe1::calc::ReplacedJewel;
 
-use super::{UnifiedCalcOutput, active_spec_index, evaluate_request};
+use super::{UnifiedCalcOutput, active_spec, active_spec_index, evaluate_request};
 use crate::{AppError, GameBundle};
 
 /// Calculates `doc` with `jewel` in place of the jewel of its socket. Only the items change: the
@@ -22,13 +22,25 @@ pub(crate) fn evaluate_with_replaced_jewel(
     evaluate_request(doc, bundle, &CalcRequest::default(), Some(jewel)).map(|(output, _)| output)
 }
 
-/// `doc` with the jewel in its socket. `PoE` 2 has no cluster subgraphs.
-pub(super) fn with_jewel_in_socket(doc: &BuildDocument, jewel: ReplacedJewel<'_>) -> BuildDocument {
-    let mut doc = doc.clone();
-    let item: &RawItem = jewel.item;
-    doc.items.push(item.clone());
-    if let Some(spec) = active_spec_index(&doc).and_then(|index| doc.specs.get_mut(index)) {
-        spec.sockets.insert(jewel.socket, item.id);
+/// Adds a temporary allocation for the item calculation when the socket is unallocated.
+pub(super) fn with_allocated_socket(doc: &BuildDocument, socket: u32) -> Option<BuildDocument> {
+    let spec = active_spec(doc)?;
+    if spec.nodes.contains(&socket) {
+        return None;
     }
-    doc
+    let mut allocated = doc.clone();
+    let index = active_spec_index(doc)?;
+    allocated.specs.get_mut(index)?.nodes.push(socket);
+    Some(allocated)
+}
+
+/// `doc` with the jewel in its allocated socket, for the item modifiers of `PoE` 2.
+pub(super) fn with_jewel_in_socket(doc: &BuildDocument, jewel: ReplacedJewel<'_>) -> BuildDocument {
+    let mut socketed = with_allocated_socket(doc, jewel.socket).unwrap_or_else(|| doc.clone());
+    socketed.items.push(jewel.item.clone());
+    if let Some(spec) = active_spec_index(&socketed).and_then(|index| socketed.specs.get_mut(index))
+    {
+        spec.sockets.insert(jewel.socket, jewel.item.id);
+    }
+    socketed
 }

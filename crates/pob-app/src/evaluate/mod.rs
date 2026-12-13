@@ -338,6 +338,8 @@ fn evaluate_request(
             };
             let result = match replaced {
                 Some(jewel) => {
+                    let allocated = replaced_jewel::with_allocated_socket(doc, jewel.socket);
+                    let doc = allocated.as_ref().unwrap_or(doc);
                     pob_poe1::calc::calculate_with_replaced_jewel(doc, &game, request, jewel)
                 }
                 None => pob_poe1::calc::calculate_request(doc, &game, request),
@@ -357,6 +359,7 @@ fn evaluate_request(
                 tree,
                 data,
                 constants,
+                conquest_source: replaced.map(|_| doc),
             };
             let socketed = replaced.map(|jewel| replaced_jewel::with_jewel_in_socket(doc, jewel));
             let doc = socketed.as_ref().unwrap_or(doc);
@@ -508,6 +511,7 @@ fn stat_breakdown_with(
                 tree,
                 data: &bundle.data,
                 constants,
+                conquest_source: None,
             };
             pob_poe2::calc::stat_breakdown_with(doc, &data, target, stat)
                 .map_err(|err| AppError::Calc(err.to_string()))?

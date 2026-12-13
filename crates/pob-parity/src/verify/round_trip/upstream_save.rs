@@ -184,6 +184,30 @@ mod tests {
     }
 
     #[test]
+    fn each_field_of_the_timeless_finder_is_compared() -> Result<(), String> {
+        let timeless = r#"<TimelessData jewelTypeId="4" conquerorTypeId="1" devotionVariant1="15"
+            devotionVariant2="1" jewelSocketId="-1" fallbackWeightModeIdx="2" socketFilter="true"
+            socketAllocate="true" socketFilterDistance="3" searchList="total_devotion, 1, 0, required"
+            searchListFallback="templar_notable_zeal, 2.5, 0, 0"/></Build>"#;
+        let theirs = UPSTREAM.replace("</Build>", timeless);
+        assert_eq!(saved_differences(&theirs, &theirs)?, Vec::<String>::new());
+        let changes = [
+            ("devotionVariant1=\"15\"", "devotionVariant1=\"14\""),
+            ("fallbackWeightModeIdx=\"2\"", "fallbackWeightModeIdx=\"1\""),
+            ("socketAllocate=\"true\"", ""),
+            ("socketFilterDistance=\"3\"", ""),
+            ("1, 0, required", "1, 0, 0"),
+            ("2.5, 0, 0", "2.5, 0, 1"),
+        ];
+        for (from, to) in changes {
+            let ours = theirs.replace(from, to);
+            let differences = saved_differences(&ours, &theirs)?;
+            assert_eq!(differences.len(), 1, "{from}: {differences:?}");
+        }
+        Ok(())
+    }
+
+    #[test]
     fn a_missing_stat_or_section_is_a_difference() -> Result<(), String> {
         let ours = UPSTREAM
             .replace(r#"<PlayerStat stat="Mana" value="5"/>"#, "")

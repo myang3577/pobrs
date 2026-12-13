@@ -3,6 +3,7 @@
 
 import type {
   ApplyTimelessSeedRequest,
+  SavedTimelessFinder,
   TimelessSeedSearchRequest,
   TimelessSeedSearchResult,
 } from "../../../backend/types";
@@ -19,6 +20,21 @@ interface SearchActions {
   readonly search: (request: TimelessSeedSearchRequest) => void;
   readonly apply: (request: ApplyTimelessSeedRequest) => void;
   readonly clear: () => void;
+}
+
+function seedApplication(
+  request: TimelessSeedSearchRequest,
+  saved: SavedTimelessFinder,
+  seed: number,
+): ApplyTimelessSeedRequest {
+  return {
+    conqueror: request.conqueror,
+    devotion_variants: [saved.devotion_variant1, saved.devotion_variant2],
+    jewel_type: request.jewel_type,
+    seed,
+    socket_jewel: saved.socket_allocate,
+    socket_node_id: request.socket_node_id,
+  };
 }
 
 function useTimelessSearch(
@@ -99,4 +115,4 @@ function useTimelessSearch(
   };
 }
 
-export { useTimelessSearch };
+export { seedApplication, useTimelessSearch };

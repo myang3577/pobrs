@@ -21,10 +21,11 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 pub use annotations::passive_tree_annotations;
 pub use class::spec_class;
 pub use node_tooltip::{node_granted_skills, unsupported_stat_lines};
-use radius::RadiusJewels;
 pub(super) use radius::RadiusLine;
+use radius::{RadiusJewels, socketed_radii};
 use timeless::over_limit_sockets;
 
+use super::Poe2GameData;
 use super::buffs::scale_one;
 use super::items::apply_jewel;
 use super::setup::{Env, active_item_set};
@@ -65,12 +66,13 @@ fn active_sockets(
 }
 
 /// Adds the mods of the allocated nodes and the jewels in allocated sockets.
-pub(super) fn apply_tree(
-    env: &mut Env,
-    doc: &BuildDocument,
-    tree: &PassiveTreeData,
-    data: &GameDataBundle,
-) {
+pub(super) fn apply_tree(env: &mut Env, doc: &BuildDocument, game: Poe2GameData<'_>) {
+    let Poe2GameData {
+        tree,
+        data,
+        conquest_source,
+        ..
+    } = game;
     let Some(spec) = active_spec(doc) else {
         env.warnings
             .push("build has no passive tree spec".to_owned());
@@ -79,14 +81,20 @@ pub(super) fn apply_tree(
     count_notables(env, tree, spec);
     let skipped = inactive_weapon_set_nodes(doc, spec);
     let ignore_limits = env.config.flag("ignoreJewelLimits").unwrap_or(false);
-    let (active_sockets, over_limit) = active_sockets(doc, spec, &skipped, ignore_limits);
+    let (item_sockets, over_limit) = active_sockets(doc, spec, &skipped, ignore_limits);
     env.calc_warnings.jewel_limit = over_limit;
     let (small_percent, time_lost_radius_inc) = tree_node_inc_totals(tree, doc, spec, &skipped);
+    let original = conquest_source.and_then(|source| {
+        let spec = active_spec(source)?;
+        let skipped = inactive_weapon_set_nodes(source, spec);
+        let (active, _) = active_sockets(source, spec, &skipped, ignore_limits);
+        Some(socketed_radii(source, spec, (tree, data), &active, 0.0))
+    });
     let jewels = RadiusJewels::collect(
         doc,
         spec,
         (tree, data),
-        &active_sockets,
+        (&item_sockets, original),
         time_lost_radius_inc,
     );
     for id in spec.nodes.iter().filter(|id| !skipped.contains(id)) {
@@ -111,7 +119,7 @@ pub(super) fn apply_tree(
         small_percent,
     );
     for (socket, item_id) in &spec.sockets {
-        if active_sockets.contains(socket) {
+        if item_sockets.contains(socket) {
             apply_jewel(env, doc, data, *item_id);
         }
     }

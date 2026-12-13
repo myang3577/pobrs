@@ -227,6 +227,21 @@ fn skill_name_summon_skill_and_transfigured() {
     };
     assert!(close(sum_with(&db, &cfg), 10.0));
 
+    // A part of a name matches a name that contains it (`partialMatch`), as the options of
+    // the Configuration tab of PoE 2 match the spectres, whose skill is `Spectre: {0} `.
+    db = tagged(ModTag::SkillName(SkillNameTag {
+        name_parts: vec!["Spectre".into()],
+        summon_skill: true,
+        ..SkillNameTag::default()
+    }));
+    let mut cfg = EvalConfig {
+        summon_skill_name: Some("Spectre: {0} ".into()),
+        ..EvalConfig::default()
+    };
+    assert!(close(sum_with(&db, &cfg), 10.0));
+    cfg.summon_skill_name = Some("Companion: {0}".into());
+    assert!(close(sum_with(&db, &cfg), 0.0));
+
     db = tagged(ModTag::SkillName(SkillNameTag {
         skill_names: vec!["Arc".into()],
         include_transfigured: true,

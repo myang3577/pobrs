@@ -4,11 +4,12 @@ mod curses;
 pub(super) mod effect_lists;
 mod export;
 mod extra_auras;
-mod minion_debuffs;
+mod minion_casts;
 mod modifier_scaling;
 mod party;
 mod purple_flames;
 mod self_curses;
+mod stacks;
 mod warcry;
 mod wither;
 
@@ -49,6 +50,10 @@ struct BuffCollector {
     auras: BTreeSet<String>,
     affected: BTreeSet<String>,
     curses: Vec<Curse>,
+    /// Curses of the minions, which take the slots after those of the player.
+    minion_curses: Vec<Curse>,
+    /// The debuffs of the minions on the enemy, without spaces (`AffectedBy<name>`).
+    enemy_affected: BTreeSet<String>,
     debuffs: BTreeMap<String, Vec<Mod>>,
     minions: presence::SummonedMinions,
     exposure_effect: BTreeMap<(String, String), f64>,
@@ -274,12 +279,12 @@ fn collect_skill(
     let level = skill::gem_level(effect, main.gem, bonus + setup.support_level_bonus);
     let level_def = skill::level_def(effect, level);
     if let Some(kind) = &minion {
-        let summon = minion_debuffs::Summon {
+        let summon = minion_casts::Summon {
             main,
             setup: &setup,
             level,
         };
-        minion_debuffs::collect(env, &summon, kind, (data, constants), collector);
+        minion_casts::collect(env, &summon, kind, (data, constants), collector);
     }
     if let Some(exports) = &mut collector.exports {
         let skill = ExportedSkill {
@@ -534,5 +539,12 @@ fn commit_buffs(env: &mut Env, collector: BuffCollector) {
     for mods in collector.debuffs.into_values() {
         env.enemy_db.add_list(&mods);
     }
-    curses::commit(env, collector.curses);
+    for name in collector.enemy_affected {
+        env.enemy_db
+            .state
+            .set_condition(&format!("AffectedBy{name}"), true);
+    }
+    let mut curses = collector.curses;
+    curses.extend(collector.minion_curses);
+    curses::commit(env, curses);
 }

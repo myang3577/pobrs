@@ -86,7 +86,13 @@ pub(super) fn threshold_sockets(
     let Some(radius) = fixed_radius_index(THRESHOLD_RADIUS) else {
         return Vec::new();
     };
-    let jewels = RadiusJewels::collect(doc, spec, (tree, data), active, time_lost_radius_inc);
+    let jewels = RadiusJewels::collect(
+        doc,
+        spec,
+        (tree, data),
+        (active, None),
+        time_lost_radius_inc,
+    );
     let allocated: BTreeSet<u32> = spec
         .nodes
         .iter()

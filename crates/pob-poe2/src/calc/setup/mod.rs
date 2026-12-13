@@ -226,8 +226,8 @@ fn passive_env(
 ) -> Env<'static> {
     let Poe2GameData {
         tree: tree_data,
-        data,
         constants,
+        ..
     } = game;
     let level = doc.meta.level.clamp(1, MAX_LEVEL);
     let view = ConfigView::new(config_set);
@@ -254,7 +254,7 @@ fn passive_env(
     let second_set = active_item_set(doc).is_some_and(|set| set.use_second_weapon_set);
     let weapon_set = format!("Condition:WeaponSet{}", if second_set { 2 } else { 1 });
     env.db.add_mod(Mod::flag(&weapon_set));
-    tree::apply_tree(&mut env, doc, tree_data, data);
+    tree::apply_tree(&mut env, doc, game);
     // The items read the flags of these modifiers.
     config::apply_custom_mods(&mut env);
     env
@@ -270,6 +270,7 @@ pub(super) fn build_env(
         tree: tree_data,
         data,
         constants,
+        ..
     } = game;
     let resolved = resolved_config(doc, data);
     let config_set = resolved.set.as_ref();

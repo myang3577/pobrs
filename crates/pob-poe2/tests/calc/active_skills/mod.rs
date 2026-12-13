@@ -33,7 +33,7 @@ fn spell(id: &str, types: &[&str], base_mods: &[Value]) -> Value {
 }
 
 /// A `SkillData` base modifier.
-fn skill_data(key: &str, value: &Value) -> Value {
+pub(crate) fn skill_data(key: &str, value: &Value) -> Value {
     json!({ "name": "SkillData", "mod_type": "LIST", "value": { "key": key, "value": value },
             "flags": 0, "keyword_flags": 0, "tags": [] })
 }

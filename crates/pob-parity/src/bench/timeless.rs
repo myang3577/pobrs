@@ -95,12 +95,13 @@ fn measure_search(
             mod_id: entry.id,
             weight: 1.0,
             second_weight: 1.0,
-            min_count: 1,
+            min_weight: 0.0,
         }],
         allocated_only: false,
         node_distance: 0,
         protected_nodes: Vec::new(),
         fallback_filters: Vec::new(),
+        unweighted_desired_ids: Vec::new(),
     };
     let mut matches = 0;
     let mut run = || {

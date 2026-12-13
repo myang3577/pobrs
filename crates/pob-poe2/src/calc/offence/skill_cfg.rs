@@ -186,6 +186,7 @@ pub(super) fn skill_cfg(
         flags,
         keyword_flags,
         skill_name: Some(skill.name.clone()),
+        summon_skill_name: setup.summon_name.clone(),
         skill_id: Some(skill.id.clone()),
         skill_part: setup.data.get("skillPart").and_then(|v| {
             #[expect(

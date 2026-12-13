@@ -127,9 +127,10 @@ describe("timeless Jewel Seed Finder", () => {
     expect(weightInput.value).toBe(".5");
     expect(searchButton().disabled).toBe(false);
     change("Weight for Double Damage", "-1");
-    expect(searchButton().disabled).toBe(true);
+    expect(searchButton().disabled).toBe(false);
     change("Weight for Double Damage", "2.5");
-    change("Min Count for Double Damage", "0");
+    // `Required` asks for any positive score (`desiredNode[4] = 0.001`).
+    change("Minimum Node Weight for Double Damage", "Required");
     change("Conqueror", "Rakiata");
     fireEvent.click(screen.getByRole("checkbox", { name: "Only allocated nodes" }));
     fireEvent.click(searchButton());
@@ -138,12 +139,13 @@ describe("timeless Jewel Seed Finder", () => {
       conqueror: "Rakiata",
       fallback_filters: [],
       filters: [
-        { min_count: 0, mod_id: "karui_notable_double_damage", second_weight: 1, weight: 2.5 },
+        { min_weight: 0.001, mod_id: "karui_notable_double_damage", second_weight: 0, weight: 2.5 },
       ],
       jewel_type: 2,
       node_distance: 0,
       protected_nodes: [],
       socket_node_id: 8,
+      unweighted_desired_ids: [],
     });
     await screen.findByText(SUMMARY);
     fireEvent.click(button("Remove Double Damage"));
@@ -165,7 +167,7 @@ describe("timeless Jewel Seed Finder", () => {
 
     expect(search).toHaveBeenCalledWith(
       expect.objectContaining({
-        filters: [{ min_count: 1, mod_id: "vaal_notable_life", second_weight: 3, weight: 1 }],
+        filters: [{ min_weight: 0, mod_id: "vaal_notable_life", second_weight: 3, weight: 1 }],
         jewel_type: 1,
       }),
     );
@@ -192,18 +194,19 @@ describe("timeless Jewel Seed Finder", () => {
     expect(within(row).getByText("Allocated")).toBeDefined();
     expect(within(row).getByText(DOUBLE_DAMAGE)).toBeDefined();
 
-    const replace = screen.getByRole("checkbox", { name: "Replace existing jewel in socket" });
-    expect(replace).toHaveProperty("checked", true);
-    fireEvent.click(replace);
+    const socketJewel = screen.getByRole("checkbox", { name: "Socket Jewel" });
+    expect(socketJewel).toHaveProperty("checked", false);
+    fireEvent.click(socketJewel);
     const apply = within(row).getByRole("button", { name: "Apply Seed" });
     fireEvent.click(apply);
     const error = await screen.findByRole("alert");
     expect(error.textContent).toBe("Cannot apply this seed.");
     expect(onApply).toHaveBeenLastCalledWith({
       conqueror: "Kaom",
+      devotion_variants: [1, 1],
       jewel_type: 2,
-      replace_existing: false,
       seed: 10_500,
+      socket_jewel: true,
       socket_node_id: 8,
     });
     fireEvent.click(apply);
@@ -236,12 +239,13 @@ describe("timeless Jewel Seed Finder", () => {
           conqueror: "Kaom",
           fallback_filters: [],
           filters: [
-            { min_count: 0, mod_id: "karui_notable_double_damage", second_weight: 1, weight: 1 },
+            { min_weight: 0, mod_id: "karui_notable_double_damage", second_weight: 1, weight: 1 },
           ],
           jewel_type: 2,
           node_distance: 0,
           protected_nodes: [],
           socket_node_id: 8,
+          unweighted_desired_ids: [],
         }),
       );
     });

@@ -25,7 +25,7 @@ fn a_fallback_weight_measures_one_point_of_each_roll() -> TestResult {
             mod_id: "vaal_notable_rolls".to_owned(),
             weight,
             second_weight,
-            min_count: 0,
+            min_weight: 0.0,
         }]
     };
     assert_eq!(

@@ -56,7 +56,11 @@ interface TimelessModFilter {
   readonly weight: number;
   /** Score of each point of the second roll (`nodeWeight2`). Jewels with fixed stats ignore it. */
   readonly second_weight: number;
-  readonly min_count: number;
+  /**
+   * Least score of the matches of the filter (`Minimum Node Weight`). Seeds with a lower score are
+   * left out. 0 is no least score.
+   */
+  readonly min_weight: number;
 }
 
 interface TimelessSeedSearchRequest {
@@ -64,7 +68,9 @@ interface TimelessSeedSearchRequest {
   readonly socket_node_id: number;
   readonly conqueror: string;
   readonly filters: readonly TimelessModFilter[];
-  /** Weights of the Legion passives that `filters` leaves out (`Fallback Nodes`). */
+  /** Saved desired IDs without a scoring filter. They still suppress fallback weights. */
+  readonly unweighted_desired_ids: readonly string[];
+  /** Weights of the Legion passives that the desired list leaves out. */
   readonly fallback_filters: readonly TimelessModFilter[];
   /** Only the allocated passives count (`Filter Nodes`). */
   readonly allocated_only: boolean;
@@ -112,7 +118,10 @@ interface ApplyTimelessSeedRequest {
   readonly socket_node_id: number;
   readonly seed: number;
   readonly conqueror: string;
-  readonly replace_existing: boolean;
+  /** Whether the jewel goes into the socket when the tree allocates it (`Socket Jewel`). */
+  readonly socket_jewel: boolean;
+  /** Militant Faith Devotion dropdown positions, 1 to 17. 1 means Any. */
+  readonly devotion_variants: readonly [number, number];
 }
 
 interface TimelessCommands {

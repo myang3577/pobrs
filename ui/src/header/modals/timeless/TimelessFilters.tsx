@@ -5,12 +5,12 @@
 /* oxlint-disable react/no-multi-comp, react-perf/jsx-no-new-function-as-prop */
 /* oxlint-disable eslint/no-ternary, eslint/no-magic-numbers */
 
-import type { TimelessModFilter, TimelessModOption } from "../../../backend/types";
+import type { FinderFilter, MinimumWeight } from "./saved/search-list";
 import type { JSX } from "react";
+import { REQUIRED } from "./saved/search-list";
+import type { TimelessModOption } from "../../../backend/types";
 import { rollsStats } from "./fallback/use-timeless-fallback";
 import { useState } from "react";
-
-type FinderFilter = Required<TimelessModFilter>;
 
 interface TimelessFiltersProps {
   /** The jewel type. A jewel that rolls its stats gives each filter a second weight. */
@@ -30,6 +30,62 @@ function parseWeightDraft(raw: string): number {
     return Number.NaN;
   }
   return Number(trimmed);
+}
+
+function minimumText(value: MinimumWeight): string {
+  if (value === REQUIRED) {
+    return "Required";
+  }
+  return Number.isNaN(value) ? "" : String(value);
+}
+
+/** A number, `Required` in any case, or `NaN` for an empty or other text. */
+function parseMinimum(text: string): MinimumWeight {
+  const trimmed = text.trim();
+  if (trimmed.toLowerCase() === REQUIRED) {
+    return REQUIRED;
+  }
+  return trimmed === "" ? Number.NaN : Number(trimmed);
+}
+
+/**
+ * The `Minimum Node Weight` of a row: seeds whose matches of the passive score less are left out.
+ * `Required` keeps the seeds with a match of any positive score, as upstream's slider at its end.
+ */
+function MinimumWeightInput({
+  label,
+  value,
+  onChange,
+}: {
+  readonly label: string;
+  readonly value: MinimumWeight;
+  readonly onChange: (value: MinimumWeight) => void;
+}): JSX.Element {
+  const [draft, setDraft] = useState({ text: minimumText(value), value });
+  let { text } = draft;
+  // A change from outside the input, such as generated weights, shows the new value.
+  if (!Object.is(draft.value, value) && !Object.is(parseMinimum(text), value)) {
+    text = minimumText(value);
+    setDraft({ text, value });
+  }
+  return (
+    <label>
+      Minimum Node Weight
+      <input
+        type="text"
+        inputMode="decimal"
+        aria-label={label}
+        title="Seeds that do not meet the minimum weight threshold for a desired node are excluded from the search results."
+        value={text}
+        onChange={(event) => {
+          const next = event.currentTarget.value;
+          const parsed = parseMinimum(next);
+          setDraft({ text: next, value: parsed });
+          onChange(parsed);
+        }}
+      />
+    </label>
+  );
 }
 
 function FilterRow({
@@ -81,7 +137,6 @@ function FilterRow({
           <input
             type="number"
             step="any"
-            min="0"
             aria-label={`Second weight for ${mod.name}`}
             value={filterValue(filter.second_weight)}
             onChange={(event) => {
@@ -90,19 +145,13 @@ function FilterRow({
           />
         </label>
       )}
-      <label>
-        Min Count
-        <input
-          type="number"
-          aria-label={`Min Count for ${mod.name}`}
-          min="0"
-          step="1"
-          value={filterValue(filter.min_count)}
-          onChange={(event) => {
-            onEdit({ min_count: event.currentTarget.valueAsNumber });
-          }}
-        />
-      </label>
+      <MinimumWeightInput
+        label={`Minimum Node Weight for ${mod.name}`}
+        value={filter.min_weight}
+        onChange={(min_weight) => {
+          onEdit({ min_weight });
+        }}
+      />
       <button type="button" aria-label={`Remove ${mod.name}`} onClick={onRemove}>
         Remove
       </button>
@@ -124,11 +173,13 @@ function TimelessFilters({
       !filters.some((filter) => filter.mod_id === mod.id) &&
       [mod.name, ...mod.stat_lines].some((line) => line.toLowerCase().includes(term)),
   );
-  function addFilter(mod_id: string): void {
-    if (filters.some((filter) => filter.mod_id === mod_id)) {
+  /** Upstream's sliders start at 1, 1, and 0. The second is 0 for a passive with one stat. */
+  function addFilter(mod: TimelessModOption): void {
+    if (filters.some((filter) => filter.mod_id === mod.id)) {
       return;
     }
-    onChange([...filters, { min_count: 1, mod_id, second_weight: 1, weight: 1 }]);
+    const second_weight = rolls && mod.stat_lines.length > 1 ? 1 : 0;
+    onChange([...filters, { min_weight: 0, mod_id: mod.id, second_weight, weight: 1 }]);
   }
   function editFilter(id: string, patch: Partial<FinderFilter>): void {
     onChange(filters.map((filter) => (filter.mod_id === id ? { ...filter, ...patch } : filter)));
@@ -152,7 +203,7 @@ function TimelessFilters({
               <button
                 type="button"
                 onClick={() => {
-                  addFilter(mod.id);
+                  addFilter(mod);
                 }}
               >
                 {mod.name}
@@ -191,5 +242,4 @@ function TimelessFilters({
   );
 }
 
-export { TimelessFilters };
-export type { FinderFilter };
+export { MinimumWeightInput, TimelessFilters };
