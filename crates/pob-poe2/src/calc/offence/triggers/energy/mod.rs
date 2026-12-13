@@ -311,6 +311,7 @@ impl<'a> TriggerContext<'a> {
                 gain.source.as_deref().unwrap_or_default()
             )];
             return has_source.then(|| TriggerEffect {
+                name: meta.main.skill.name.clone(),
                 mods,
                 outputs: vec![("SkillTriggerRate", 0.0)],
                 breakdowns: if breakdowns {
@@ -358,6 +359,7 @@ impl<'a> TriggerContext<'a> {
             Vec::new()
         };
         Some(TriggerEffect {
+            name: meta.main.skill.name.clone(),
             rate,
             overlaps: None,
             mods,

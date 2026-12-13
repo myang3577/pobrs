@@ -31,6 +31,7 @@ pub use base_items::{
     BaseItemOption, RareItemOption, RuneOption, RuneSlotOption, UniqueItemOption,
 };
 pub use config::{ConfigChoiceView, ConfigOptionView, ConfigSectionView, CustomModifierInput};
+pub(crate) use edit::active_skill_set_ref;
 use gems::GemRankingCache;
 pub use gems::{
     ActiveSkillOption, GemCorruption, GemCost, GemEffectTooltip, GemOption, GemPaste, GemPick,
@@ -69,7 +70,10 @@ pub use passive::{
     is_attribute_node, node_power_workers, node_tattoos, rank_anoints,
 };
 use passive::{AnointRankingCache, NodePowerCache};
-pub(crate) use passive::{drop_nodes_behind_other_weapon_sets, is_start_node};
+pub(crate) use passive::{
+    convert_legacy_cluster_ids, decode_legacy_url, drop_nodes_behind_other_weapon_sets,
+    is_start_node,
+};
 pub use sets::{
     ComparePowerCategories, ComparePowerCategory, ComparePowerReport, ComparePowerRow,
     ComparePowerSnapshot, ComparedBuildList, ComparedItemPlace, LoadoutSelection, NamedLoadout,

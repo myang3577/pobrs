@@ -44,7 +44,8 @@ impl SharedItemsStore {
     }
 
     fn write(&self, doc: &BuildDocument) -> Result<(), AppError> {
-        self.store.save(&doc.game.to_string(), &build_to_xml(doc))
+        self.store
+            .save(&doc.game.to_string(), &build_to_xml(doc, None))
     }
 
     /// Lists the items of a game in the order in which they were added.

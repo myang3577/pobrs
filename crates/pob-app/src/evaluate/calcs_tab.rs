@@ -84,6 +84,29 @@ impl<'a> Calculation<'a> {
     }
 }
 
+/// Calculates `doc` with the skill and the mode of `target`, and the lists of effects, as the
+/// Calcs tab does (`calcsOutput`).
+///
+/// # Errors
+///
+/// Returns the errors of [`calcs_view`].
+pub(crate) fn calcs_output(
+    doc: &BuildDocument,
+    bundle: &GameBundle,
+    target: &CalcsSkillTarget,
+) -> Result<UnifiedCalcOutput, AppError> {
+    let doc = targeted_doc(doc, bundle, target)?;
+    let request = CalcRequest {
+        mode: target.mode,
+        lists: CalcLists {
+            effects: true,
+            ..CalcLists::default()
+        },
+        ..CalcRequest::default()
+    };
+    Ok(evaluate_request(&doc, bundle, &request, None)?.0)
+}
+
 /// Calculates `doc` with the skill of `target` for the Calcs tab, without changing `doc`. `cell` is
 /// the cell whose breakdown is open.
 ///
@@ -102,7 +125,14 @@ pub fn calcs_view(
     let sections = calculation.sections(target);
     let breakdown = cell.and_then(|id| sections.cell_breakdown(&bundle.display, id));
     let cell_breakdown = breakdown.and_then(cell_breakdown_view);
-    let (has_minion, sections) = (sections.has_minion(), sections.view(&bundle.display));
+    let (has_minion, mut sections) = (sections.has_minion(), sections.view(&bundle.display));
+    for section in &mut sections {
+        for sub in &mut section.sub_sections {
+            if let Some(collapsed) = doc.calcs.collapsed(&section.id, &sub.id) {
+                sub.collapsed = collapsed;
+            }
+        }
+    }
     Ok(CalcsView {
         sections,
         has_minion,

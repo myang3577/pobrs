@@ -1,10 +1,11 @@
 use pob_core::Game;
+use pob_core::build_xml::{BuildDocument, ClusterHashFormat, TreeSpec};
 use pob_poe1::calc::{ClusterSubgraphs, cluster_subgraphs};
 use serde_json::{Value, json};
 
 use super::tests::{TestResult, test_bundle, test_class, test_node};
 use crate::evaluate::active_spec;
-use crate::{AppError, AppState, GameBundle};
+use crate::{AppError, AppState, GameBundle, convert_legacy_specs, export_xml};
 
 fn grouped_node(
     id: u32,
@@ -119,5 +120,152 @@ fn cluster_nodes_can_be_allocated_and_prune_with_outer_socket() -> TestResult {
     assert!(!state.toggle_passive_node(2491, 0)?);
     let after = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
     assert_eq!(after.nodes, vec![1, 2]);
+    Ok(())
+}
+
+/// A node of [`socket_bundle`] in the group `group`.
+fn socket_node(id: u32, kind: &str, group: Option<u32>, out: &[u32]) -> Value {
+    let mut node = test_node(id, "Jewel Socket", kind, out, &[]);
+    node["group_id"] = json!(group);
+    node
+}
+
+/// A `PoE` 1 tree with the large socket 7960 and the sockets and proxies of its group, as in
+/// tree 3.28: the medium sockets 29712 and 48679 are in the group of the proxy 43989, and the
+/// small socket 16218 is in the group of the proxy 26661 of 48679.
+fn socket_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
+    let mut proxy = socket_node(43989, "normal", None, &[]);
+    proxy["orbit"] = json!(3);
+    proxy["orbit_index"] = json!(7);
+    test_bundle(
+        Game::Poe1,
+        "3_28",
+        &[test_class(1, "Marauder", 1, &[])],
+        &json!([
+            {"id": 1, "x": 0.0, "y": 0.0, "orbits": [0], "nodes": [1, 7960]},
+            {"id": 2, "x": 0.0, "y": 0.0, "orbits": [3], "nodes": [43989, 29712, 48679]},
+            {"id": 3, "x": 0.0, "y": 0.0, "orbits": [2], "nodes": [26661, 16218]}
+        ]),
+        &[
+            socket_node(1, "class_start", Some(1), &[7960]),
+            socket_node(7960, "jewel_socket", Some(1), &[]),
+            proxy,
+            socket_node(29712, "jewel_socket", Some(2), &[]),
+            socket_node(48679, "jewel_socket", Some(2), &[]),
+            socket_node(26661, "normal", None, &[]),
+            socket_node(16218, "jewel_socket", Some(3), &[]),
+        ],
+    )
+}
+
+/// A build with a Medium Cluster Jewel in the large socket 7960, and a jewel in the socket
+/// 16218 that version 1 gave to the socket of the medium jewel. `version` is the
+/// `clusterHashFormatVersion` attribute.
+fn medium_cluster_build(version: &str) -> String {
+    format!(
+        "<PathOfBuilding><Build level=\"90\" className=\"Marauder\"/>\
+<Tree activeSpec=\"1\"><Spec treeVersion=\"3_28\" {version} classId=\"1\" ascendClassId=\"0\" \
+nodes=\"1,7960,16218,65552,65554,65560,65562\">\
+<Sockets><Socket nodeId=\"7960\" itemId=\"1\"/><Socket nodeId=\"16218\" itemId=\"2\"/></Sockets>\
+</Spec></Tree>\
+<Items activeItemSet=\"1\"><Item id=\"1\">Rarity: RARE\n\
+Plague Bliss\n\
+Medium Cluster Jewel\n\
+Implicits: 3\n\
+{{crafted}}Adds 5 Passive Skills\n\
+{{crafted}}1 Added Passive Skill is a Jewel Socket\n\
+{{crafted}}Added Small Passive Skills grant: Minions have 12% increased maximum Life\n\
+1 Added Passive Skill is Dread March\n\
+1 Added Passive Skill is Renewal\n\
+</Item><Item id=\"2\">Rarity: MAGIC\n\
+Small Cluster Jewel\n\
+Implicits: 0\n\
+Adds 2 Passive Skills\n\
+</Item><ItemSet id=\"1\"/></Items></PathOfBuilding>"
+    )
+}
+
+fn first_spec(doc: &BuildDocument) -> Result<&TreeSpec, Box<dyn std::error::Error>> {
+    Ok(doc.specs.first().ok_or("the build has no spec")?)
+}
+
+/// Upstream at the pinned commit saves this build with 29712 in place of 16218, and the
+/// cluster passives 65552, 65554, 65560, and 65562 as they are.
+#[test]
+fn a_version_1_cluster_socket_moves_to_its_current_id() -> TestResult {
+    let mut state = AppState::new();
+    state.load_bundle(socket_bundle()?);
+    state.import_build(&medium_cluster_build(""))?;
+    let spec = active_spec(state.active_build().ok_or("missing build")?).ok_or("spec")?;
+    assert_eq!(spec.cluster_hash_format, ClusterHashFormat::Current);
+    let mut nodes = spec.nodes.clone();
+    nodes.sort_unstable();
+    assert_eq!(nodes, [1, 7960, 29712, 65552, 65554, 65560, 65562]);
+    assert_eq!(spec.sockets.get(&29712), Some(&2));
+    assert_eq!(spec.sockets.get(&16218), None);
+    Ok(())
+}
+
+#[test]
+fn a_spec_in_the_current_format_keeps_its_ids() -> TestResult {
+    let mut doc = BuildDocument::parse(&medium_cluster_build("clusterHashFormatVersion=\"2\""))?;
+    let before = first_spec(&doc)?.clone();
+    convert_legacy_specs(&mut doc, &socket_bundle()?);
+    assert_eq!(first_spec(&doc)?, &before);
+    Ok(())
+}
+
+/// A build that `pobrs` saved has version 2, so a load with the rule of upstream keeps its
+/// cluster nodes.
+#[test]
+fn a_saved_cluster_build_loads_with_its_ids() -> TestResult {
+    let bundle = socket_bundle()?;
+    let mut doc = BuildDocument::parse(&medium_cluster_build(""))?;
+    assert_eq!(
+        first_spec(&doc)?.cluster_hash_format,
+        ClusterHashFormat::Legacy
+    );
+    convert_legacy_specs(&mut doc, &bundle);
+    let saved = export_xml(&doc, Some(&bundle), Ok(None));
+    assert!(saved.contains("clusterHashFormatVersion=\"2\""), "{saved}");
+    let mut loaded = BuildDocument::parse(&saved)?;
+    assert_eq!(
+        first_spec(&loaded)?.cluster_hash_format,
+        ClusterHashFormat::Current
+    );
+    convert_legacy_specs(&mut loaded, &bundle);
+    assert_eq!(first_spec(&loaded)?.nodes, first_spec(&doc)?.nodes);
+    assert_eq!(first_spec(&loaded)?.sockets, first_spec(&doc)?.sockets);
+    Ok(())
+}
+
+#[test]
+fn the_version_rule_of_upstream_reads_the_attribute_and_the_nodes() -> TestResult {
+    let format = |attributes: &str| -> Result<ClusterHashFormat, Box<dyn std::error::Error>> {
+        let xml = format!(
+            "<PathOfBuilding><Build level=\"1\"/><Tree><Spec {attributes}/></Tree></PathOfBuilding>"
+        );
+        Ok(first_spec(&BuildDocument::parse(&xml)?)?.cluster_hash_format)
+    };
+    assert_eq!(format("nodes=\"1\"")?, ClusterHashFormat::Legacy);
+    assert_eq!(format("")?, ClusterHashFormat::Current);
+    assert_eq!(
+        format("nodes=\"1\" clusterHashFormatVersion=\"1\"")?,
+        ClusterHashFormat::Legacy
+    );
+    assert_eq!(
+        format("nodes=\"1\" clusterHashFormatVersion=\"2\"")?,
+        ClusterHashFormat::Current
+    );
+    Ok(())
+}
+
+#[test]
+fn a_poe2_save_has_no_cluster_hash_version() -> TestResult {
+    let doc = BuildDocument::parse(
+        "<PathOfBuilding2><Build level=\"1\"/><Tree><Spec classId=\"1\" nodes=\"1\"/></Tree>\
+         </PathOfBuilding2>",
+    )?;
+    assert!(!export_xml(&doc, None, Ok(None)).contains("clusterHashFormatVersion"));
     Ok(())
 }

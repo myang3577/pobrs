@@ -246,7 +246,8 @@ test("finds a Timeless Jewel seed, sockets it, and undoes the edit", async ({ pa
   await expect(pool).toContainText("Lethal Pride");
   await undo.click();
   await expect(pool).not.toContainText("Lethal Pride");
-  await expect(page.getByText("Unsaved changes")).toBeHidden();
+  // Undo reverts the jewel, but the finder state that the file saves still differs (`modFlag`).
+  await expect(page.getByText("Unsaved changes")).toBeVisible();
   await openTab(page, "Tree");
   await page.getByText(/^Jewels \(\d+\)$/u).click();
   await expect(socket).toHaveValue("");

@@ -3,16 +3,22 @@
 mod normalize;
 #[cfg(test)]
 mod tests;
+mod upstream_save;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
-use pob_app::{GameBundle, export_xml};
+use pob_app::{GameBundle, convert_legacy_specs, export_xml};
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 
 use normalize::{Normal, normalize};
+pub(super) use upstream_save::check_upstream_save;
+
+/// Elements that a save writes also when the file has none, by name: the URL of each spec, and the
+/// state of the Calcs tab and of the tree view, which have the defaults of upstream.
+const ADDED_BY_SAVE: &[&str] = &["URL", "Calcs", "TreeView"];
 
 /// Number of differences in an error message.
 const SHOWN_DIFFERENCES: usize = 5;
@@ -24,7 +30,8 @@ const SHOWN_DIFFERENCES: usize = 5;
 /// Returns the differences, or a message if the build cannot be read.
 pub(super) fn check_build(build_path: &Path, bundle: &GameBundle) -> Result<(), String> {
     let xml = fs::read_to_string(build_path).map_err(|e| e.to_string())?;
-    let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
+    let mut doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
+    convert_legacy_specs(&mut doc, bundle);
     let saved = export_xml(&doc, Some(bundle), Ok(None));
     let differences = differences(doc.game, &xml, &saved)?;
     if differences.is_empty() {
@@ -69,8 +76,7 @@ fn compare(path: &str, loaded: &Normal, saved: &Normal, out: &mut Vec<String>) {
         };
         let before = loaded.children.get(name).map_or(&[][..], Vec::as_slice);
         let after = saved.children.get(name).map_or(&[][..], Vec::as_slice);
-        // A save writes the URL of each spec, also when the file had none.
-        if name == "URL" && before.is_empty() {
+        if before.is_empty() && ADDED_BY_SAVE.contains(&name.as_str()) {
             continue;
         }
         let counts = (before.len(), after.len());

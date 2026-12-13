@@ -23,7 +23,7 @@ pub(super) fn active_spec_mut(doc: &mut BuildDocument) -> Option<&mut TreeSpec> 
 }
 
 /// The active skill set. An unknown ID selects the first set.
-pub(super) fn active_skill_set_ref(doc: &BuildDocument) -> Option<&SkillSet> {
+pub(crate) fn active_skill_set_ref(doc: &BuildDocument) -> Option<&SkillSet> {
     let index = doc
         .skill_sets
         .iter()
@@ -269,7 +269,8 @@ impl AppState {
         })
     }
 
-    /// Removes a skill group from the active skill set and adjusts `main_socket_group`.
+    /// Removes a skill group from the active skill set and adjusts `main_socket_group` and the
+    /// group of the Calcs tab.
     ///
     /// # Errors
     ///
@@ -290,6 +291,12 @@ impl AppState {
                 doc.meta.main_socket_group = 1;
             } else if group_index < current {
                 doc.meta.main_socket_group = doc.meta.main_socket_group.saturating_sub(1).max(1);
+            }
+            // `SkillListControl:OnSelDelete`: the group of the Calcs tab after the deleted group
+            // moves up.
+            if usize::try_from(doc.calcs.skill_number).is_ok_and(|number| number > group_index + 1)
+            {
+                doc.calcs.skill_number -= 1;
             }
             Ok(())
         })

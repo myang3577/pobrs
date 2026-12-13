@@ -30,7 +30,7 @@ pub use buffs::gems::has_global_effect;
 pub use buffs::gems::{slot_in_active_set, use_second_weapon_set};
 pub use cluster::{
     ClusterNode, ClusterSubgraphs, SubgraphLinks, cluster_subgraphs, expansion_socket_max_size,
-    is_child_expansion_socket,
+    is_child_expansion_socket, legacy_cluster_node_map,
 };
 pub use defence::gem_stat_requirement;
 pub use error::{CalcError, CalcResult};

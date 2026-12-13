@@ -62,11 +62,8 @@ fn parses_poe1_smoke_build() -> TestResult {
     assert_eq!(meta.pantheon_minor_god.as_deref(), Some("Garukhan"));
     assert_eq!(meta.view_mode.as_deref(), Some("IMPORT"));
     assert!(!meta.character_level_auto_mode);
-    assert_eq!(meta.player_stats.len(), 4);
-    assert_eq!(
-        meta.player_stats.get("Speed").map(String::as_str),
-        Some("6.6356024922118")
-    );
+    assert_eq!(meta.results.player_stats.len(), 4);
+    assert_eq!(meta.results.player_stat("Speed"), Some("6.6356024922118"));
     assert_eq!(doc.notes, None);
     Ok(())
 }

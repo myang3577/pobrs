@@ -9,7 +9,12 @@ const PANELS = { ...BUILD_PANELS, ...INPUT_PANELS };
 /** The panel of the selected tab. */
 function Workspace(props: WorkspaceProps): JSX.Element {
   return (
-    <WorkspaceProviders build={props.build} queries={props.workbench}>
+    <WorkspaceProviders
+      build={props.build}
+      tab={props.tab}
+      queries={props.workbench}
+      onSetViewState={props.workbench.viewState.handleSetViewState}
+    >
       {PANELS[props.tab](props)}
     </WorkspaceProviders>
   );

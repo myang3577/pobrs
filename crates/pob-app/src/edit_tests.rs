@@ -388,7 +388,7 @@ fn edits_and_exports_need_an_active_build() {
 fn exported_xml_round_trips_through_parse() -> TestResult {
     for xml in [RICH_XML, MINIMAL_XML] {
         let state = state_with(xml)?;
-        let raw_xml = export::build_to_xml(doc(&state)?);
+        let raw_xml = export::build_to_xml(doc(&state)?, None);
         assert_eq!(BuildDocument::parse(&raw_xml)?, *doc(&state)?, "{raw_xml}");
         let exported = state.export_build_xml()?;
         assert_eq!(

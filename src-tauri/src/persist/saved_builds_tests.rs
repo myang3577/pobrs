@@ -8,6 +8,7 @@ use pob_core::Game;
 use pob_data_gen::default_tree_version;
 
 use crate::DesktopState;
+use crate::persist::view_state::ViewStateChange;
 use crate::tests::test_bundle_internal;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -82,6 +83,29 @@ fn save_and_load_update_active_build_name_and_dirty_state() -> TestResult {
     assert!(!reloaded.session.is_dirty);
     assert_eq!(reloaded.session.active_build_name.as_deref(), Some("Alpha"));
     assert_eq!(reloaded.notes, "Edited");
+    Ok(())
+}
+
+/// A change of the search of the tree reports that the build is unsaved, and a change of the zoom
+/// does not.
+#[test]
+fn a_tree_search_makes_a_saved_build_unsaved() -> TestResult {
+    let dir = TempDir::new("search")?;
+    let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    state.import_build(BUILD_A)?;
+    state.save_build("Alpha")?;
+    let camera = ViewStateChange::TreeCamera {
+        zoom_level: 1.0,
+        zoom_x: 2.0,
+        zoom_y: 3.0,
+    };
+    assert!(!state.set_view_state(camera)?.is_dirty);
+    let search = |search: &str| ViewStateChange::TreeSearch {
+        search: search.to_owned(),
+    };
+    assert!(state.set_view_state(search("life"))?.is_dirty);
+    assert!(state.build_view()?.ok_or("missing view")?.session.is_dirty);
+    assert!(!state.set_view_state(search(""))?.is_dirty);
     Ok(())
 }
 

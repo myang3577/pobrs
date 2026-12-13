@@ -33,6 +33,8 @@ const NO_MATCH_SELECTED = -1;
 const EMPTY_SEARCH: SearchState = { cursor: NO_MATCH_SELECTED, query: "" };
 
 interface TreeSearchOptions extends SearchContext {
+  /** The search of the build when the tree opens. */
+  readonly initialQuery?: string | undefined;
   /** Called with the match that Next or Prev selects, to center the view on it. */
   readonly onSelect?: ((node: TreeNodeView) => void) | undefined;
 }
@@ -50,8 +52,8 @@ function useTreeSearch(
   nodes: readonly TreeNodeView[],
   options: TreeSearchOptions = {},
 ): TreeSearch {
-  const { allocated, clusterSockets, timeless, onSelect } = options;
-  const [state, setState] = useState(EMPTY_SEARCH);
+  const { allocated, clusterSockets, timeless, onSelect, initialQuery } = options;
+  const [state, setState] = useState({ ...EMPTY_SEARCH, query: initialQuery ?? "" });
   const found = useMemo(
     () => findMatchingNodes(nodes, state.query, { allocated, clusterSockets, timeless }),
     [allocated, clusterSockets, nodes, state.query, timeless],

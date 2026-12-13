@@ -321,6 +321,7 @@ impl TriggerContext<'_> {
             Vec::new()
         };
         Some(TriggerEffect {
+            name: triggered.main.skill.name.clone(),
             rate,
             overlaps: config
                 .overlaps

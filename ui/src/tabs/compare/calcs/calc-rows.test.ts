@@ -20,6 +20,7 @@ function section(id: string, rows: readonly CalcRowView[], extra = ""): CalcSect
       {
         collapsed: false,
         extra: [{ color: null, text: extra }],
+        id: "Attack",
         label: "Attack",
         rows: [header, ...rows],
       },

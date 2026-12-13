@@ -1,4 +1,4 @@
-import type { BuildView, IpcClient } from "../backend/types";
+import type { BuildView, IpcClient, ViewStateChange } from "../backend/types";
 import type { BaselineStats } from "../stats/stat-delta";
 import { CalcsOptions } from "./calcs/sections/CalcsOptions";
 import { CalcsSkillBar } from "./calcs/inspect/CalcsSkillBar";
@@ -31,11 +31,14 @@ interface CalcsTabProps {
   readonly targetResetCount?: number | undefined;
   /** Selects a stat. Without a stat, it closes the breakdown. */
   readonly onSelectedStatChange: (stat?: string) => void;
+  /** Keeps the skill, the options, and the collapsed sub-sections in the build for a save. */
+  readonly onSetViewState?: ((change: ViewStateChange) => unknown) | undefined;
 }
 
 function CalcsTab(props: CalcsTabProps): JSX.Element {
   const { build, baseline, onUpdateChoices } = props;
-  const { breakdown, cells, closeCell, inspected, options, setOptions } = useCalcsTab(props);
+  const { breakdown, cells, closeCell, handleCollapse, inspected, options, setOptions } =
+    useCalcsTab(props);
   const { closeBreakdown, selection, state } = breakdown;
   const { setTarget } = inspected;
   return (
@@ -74,6 +77,7 @@ function CalcsTab(props: CalcsTabProps): JSX.Element {
           baseline={baseline}
           cells={cells}
           selection={selection}
+          onCollapse={handleCollapse}
         />
       )}
     </section>

@@ -1,7 +1,12 @@
 // The handlers open and close the modal for the current build.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
-import type { ApplyTimelessSeedRequest, Game, IpcClient } from "../../../backend/types";
+import type {
+  ApplyTimelessSeedRequest,
+  Game,
+  IpcClient,
+  SavedTimelessFinder,
+} from "../../../backend/types";
 import type { JSX } from "react";
 import { TimelessFinderModal } from "./TimelessFinderModal";
 import { useState } from "react";
@@ -11,6 +16,10 @@ interface TimelessFinderActions extends Pick<
   "findTimelessSeeds" | "timelessFallbackWeights" | "timelessFinderCatalog"
 > {
   readonly onApply: (request: ApplyTimelessSeedRequest) => Promise<string | undefined>;
+  /** The finder state of the build (`<TimelessData>`) when the finder opens. */
+  readonly saved: SavedTimelessFinder;
+  /** Saves a change of the finder state in the build. */
+  readonly onSave: (state: SavedTimelessFinder) => void;
 }
 
 interface TimelessFinderButtonProps {

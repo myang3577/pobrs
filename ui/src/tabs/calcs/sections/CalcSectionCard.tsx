@@ -7,6 +7,7 @@
 import type { CalcCellView, CalcRowView, CalcSectionView } from "../../../backend/types";
 import type { JSX } from "react";
 import { TextSpans } from "./TextSpans";
+import { useState } from "react";
 import { withKeys } from "../../../shared/with-keys";
 
 /** The cell whose breakdown is open. */
@@ -15,9 +16,13 @@ interface CellSelection {
   readonly onSelectCell: (cell: string) => void;
 }
 
+/** Keeps the collapsed state of a sub-section in the build, so that a save writes it. */
+type SectionCollapse = (id: string, subsection: string, collapsed: boolean) => void;
+
 interface CalcSectionCardProps {
   readonly section: CalcSectionView;
   readonly selection: CellSelection;
+  readonly onCollapse?: SectionCollapse | undefined;
 }
 
 const ONE_COLUMN = 1;
@@ -80,12 +85,23 @@ function renderRow(row: CalcRowView, selection: CellSelection): JSX.Element {
 }
 
 /** A section of the Calcs tab. Each of its parts collapses. */
-function CalcSectionCard({ section, selection }: CalcSectionCardProps): JSX.Element {
+function CalcSectionCard({ section, selection, onCollapse }: CalcSectionCardProps): JSX.Element {
+  // The collapsed state that the build has, by sub-section, after a toggle of the user.
+  const [known, setKnown] = useState<Readonly<Record<string, boolean>>>({});
   return (
     <div className="calc-card calc-section" data-wide={String(section.width > ONE_COLUMN)}>
       {section.sub_sections.map((sub) => (
         <section key={sub.label} aria-label={sub.label}>
-          <details open={!sub.collapsed}>
+          <details
+            open={!sub.collapsed}
+            onToggle={(event) => {
+              const collapsed = !event.currentTarget.open;
+              if (collapsed !== (known[sub.id] ?? sub.collapsed)) {
+                setKnown((prev) => ({ ...prev, [sub.id]: collapsed }));
+                onCollapse?.(section.id, sub.id, collapsed);
+              }
+            }}
+          >
             <summary>
               <h3 className="stat-group-title">{sub.label}</h3>{" "}
               <span className="calc-extra">
@@ -107,4 +123,4 @@ function CalcSectionCard({ section, selection }: CalcSectionCardProps): JSX.Elem
 }
 
 export { CalcSectionCard };
-export type { CellSelection };
+export type { CellSelection, SectionCollapse };

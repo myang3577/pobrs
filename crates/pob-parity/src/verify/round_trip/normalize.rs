@@ -31,10 +31,29 @@ const RULES: &[(&str, &[(&str, Rule)])] = &[
             ("characterLevelAutoMode", Flag(false)),
         ],
     ),
+    (
+        "Build/TimelessData",
+        &[
+            ("jewelTypeId", Number),
+            ("conquerorTypeId", Number),
+            ("devotionVariant1", Optional("1")),
+            ("devotionVariant2", Optional("1")),
+            ("jewelSocketId", Number),
+            ("fallbackWeightModeIdx", Number),
+            ("socketFilter", Flag(false)),
+            ("socketAllocate", Flag(false)),
+            // A load reads an absent distance as 0.
+            ("socketFilterDistance", Optional("0")),
+            ("searchList", Optional("")),
+            ("searchListFallback", Optional("")),
+        ],
+    ),
     ("Tree", &[("activeSpec", Optional("1"))]),
     (
         "Tree/Spec",
         &[
+            // A load converts a spec without the version to version 2.
+            ("clusterHashFormatVersion", Optional("2")),
             ("secondaryAscendClassId", Optional("0")),
             ("nodes", Optional("")),
             ("masteryEffects", Optional("")),
@@ -104,6 +123,7 @@ const RULES: &[(&str, &[(&str, Rule)])] = &[
         &[
             ("activeItemSet", Optional("1")),
             ("useSecondWeaponSet", Flag(false)),
+            ("showStatDifferences", Flag(true)),
         ],
     ),
     ("Items/Item/ModRange", &[("range", Number)]),
@@ -123,6 +143,18 @@ const RULES: &[(&str, &[(&str, Rule)])] = &[
         "Config/ConfigSet/CustomModifierBlock",
         &[("enabled", Flag(true))],
     ),
+    ("Calcs/Input", &[("number", Number)]),
+    ("Calcs/Section", &[("collapsed", Flag(false))]),
+    (
+        "TreeView",
+        &[
+            ("zoomLevel", Number),
+            ("zoomX", Number),
+            ("zoomY", Number),
+            ("searchStr", Optional("")),
+            ("showStatDifferences", Flag(true)),
+        ],
+    ),
     (
         "Party",
         &[
@@ -135,6 +167,7 @@ const RULES: &[(&str, &[(&str, Rule)])] = &[
 
 /// Elements that a save can add or omit when they have no data.
 const OPTIONAL_WHEN_EMPTY: &[&str] = &[
+    "Build/TimelessData",
     "Tree",
     "Skills",
     "Items",
@@ -146,8 +179,13 @@ const OPTIONAL_WHEN_EMPTY: &[&str] = &[
     "Tree/Spec/URL",
 ];
 
+/// Elements that a save writes again from the current upstream lists, not from the file: the
+/// sub-sections of the Calcs tab.
+const REGENERATED: &[&str] = &["Calcs/Section"];
+
 /// Elements that have a unique key and no order.
 const KEYED: &[(&str, &str)] = &[
+    ("Calcs/Input", "name"),
     ("Tree/Spec/Sockets/Socket", "nodeId"),
     ("Skills/SkillSet/Skill/Gem/StatSetIndex", "grantedEffect"),
     (
@@ -179,6 +217,9 @@ pub(super) fn normalize(game: Game, path: &str, node: Node<'_, '_>) -> Normal {
             continue;
         }
         let path = join(path, name);
+        if REGENERATED.contains(&path.as_str()) {
+            continue;
+        }
         let normal = normalize(game, &path, child);
         if normal != Normal::default() || !OPTIONAL_WHEN_EMPTY.contains(&path.as_str()) {
             children.entry(name.to_owned()).or_default().push(normal);

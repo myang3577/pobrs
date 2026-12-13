@@ -6,9 +6,9 @@
 
 import { BLANK_SETS, DEMO_SETS, EMPTY_TREE_COUNTS } from "./mock-build/sets";
 import type { BuildView, Game, StatMap } from "./types";
+import { DEFAULT_VIEW_STATE, emptyParty, mockVisibleOptions } from "./mock-build/config";
 import { MOCK_GOLD_PER_POINT, TREE_VERSIONS, mockProgress } from "./mock-build/passive";
 import { classesForGame, slotsForGame } from "../header/game-metadata";
-import { emptyParty, mockVisibleOptions } from "./mock-build/config";
 import { parseMockItemControls, parseMockItemCraftState } from "./mock-build/item-controls";
 import { supportedBreakdownStatsForGame, withSidebar } from "./mock-build/stats";
 import { compatibleSlotsForItem } from "../header/item-slots";
@@ -181,6 +181,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     custom_mod_blocks: [],
     evaluated,
     export_party: false,
+    view_state: DEFAULT_VIEW_STATE,
     flags: evaluated ? { Pathfinder: false, ChaosInoculation: false } : {},
     game,
     is_dirty: false,
@@ -260,6 +261,12 @@ function blankBuild(game: Game, evaluated: boolean): BuildView {
   return recalculate(blank, { ...BASE_STATS, ...GAME_STATS[game] });
 }
 
-export { BASE_STATS, GAME_STATS, blankBuild, demoBuild };
+/** The upstream repositories of the games. */
+const UPSTREAM: Readonly<Record<Game, string>> = {
+  poe1: "PathOfBuildingCommunity/PathOfBuilding",
+  poe2: "PathOfBuildingCommunity/PathOfBuilding-PoE2",
+};
+
+export { BASE_STATS, GAME_STATS, UPSTREAM, blankBuild, demoBuild };
 export { TREE_VERSIONS, demoTree } from "./mock-build/passive/demo-tree";
 export { mockConfigOptions } from "./mock-build/config/options";

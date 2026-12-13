@@ -17,6 +17,9 @@ pub(in crate::calc) struct GrantedGroups {
     main_number: u32,
     /// Index of the main group. `None` after its removal.
     main: Option<usize>,
+    /// Index of the group of the Calcs tab (`calcsGroup`). `None` after its removal, or when the
+    /// build has no group of its number.
+    calcs: Option<usize>,
 }
 
 impl GrantedGroups {
@@ -30,12 +33,19 @@ impl GrantedGroups {
         let main = main_number
             .checked_sub(1)
             .and_then(|index| usize::try_from(index).ok());
+        let calcs = doc
+            .calcs
+            .skill_number
+            .checked_sub(1)
+            .and_then(|index| usize::try_from(index).ok())
+            .filter(|&index| index < count);
         Self {
             groups,
             original_indices: (0..count).map(Some).collect(),
             granted: vec![false; count],
             main_number,
             main,
+            calcs,
         }
     }
 
@@ -84,6 +94,7 @@ impl GrantedGroups {
         self.original_indices.remove(index);
         self.granted.remove(index);
         self.main = self.main.and_then(remap);
+        self.calcs = self.calcs.and_then(remap);
     }
 
     /// Removes the unmarked groups that `granted_kind` accepts, then gives the main group its
@@ -100,7 +111,8 @@ impl GrantedGroups {
         }
     }
 
-    /// `doc` with these groups in its skill set at `set_index`. `None` when no group changes.
+    /// `doc` with these groups in its skill set at `set_index`. `None` when no group changes. The
+    /// group of the Calcs tab keeps its group, or its number when its group goes.
     pub(super) fn into_doc(self, doc: &BuildDocument, set_index: usize) -> Option<BuildDocument> {
         if self.groups == doc.skill_sets[set_index].groups {
             return None;
@@ -108,6 +120,9 @@ impl GrantedGroups {
         let mut doc = doc.clone();
         doc.skill_sets[set_index].groups = self.groups;
         doc.meta.main_socket_group = self.main_number;
+        if let Some(calcs) = self.calcs.and_then(|index| u32::try_from(index + 1).ok()) {
+            doc.calcs.skill_number = calcs;
+        }
         Some(doc)
     }
 }
