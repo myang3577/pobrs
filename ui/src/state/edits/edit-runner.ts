@@ -5,9 +5,11 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BuildView, ExportedBuild, IpcClient } from "../../backend/types";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef } from "react";
+import type { BuildSnapshot } from "../use-snapshot";
 import type { MutationQueue } from "../mutation-queue";
 import { errorMessage } from "../../backend/ipc";
+import { useBuildExport } from "./use-build-export";
 
 type EditFn = (action: () => Promise<BuildView>) => Promise<boolean>;
 type RunBatchFn = (
@@ -21,50 +23,9 @@ interface ItemEditRunners {
   readonly editWithError: EditWithErrorFn;
 }
 
-interface ExportEntry {
-  /** The build that was exported. A later build object means the export is stale. */
-  readonly build: BuildView | undefined;
-  readonly exported: ExportedBuild;
-}
-
-/** The export of `build`. `undefined` when the build changed since the export. */
-function currentExport(
-  entry: ExportEntry | undefined,
-  build: BuildView | undefined,
-): ExportedBuild | undefined {
-  if (entry?.build === build) {
-    return entry?.exported;
-  }
-  return undefined;
-}
-
-/** Tracks the latest committed build and applies updates while clearing the notice banner. */
-function useApplyBuild(
-  build: BuildView | undefined,
-  setBuild: (build: BuildView) => void,
-  setNotice: (message: string) => void,
-): {
-  readonly applyBuild: (next: BuildView) => void;
-  readonly latestBuildRef: { readonly current: BuildView | undefined };
-} {
-  const latestBuildRef = useRef(build);
-  useEffect(() => {
-    latestBuildRef.current = build;
-  }, [build]);
-  const applyBuild = useCallback(
-    (next: BuildView) => {
-      latestBuildRef.current = next;
-      setBuild(next);
-      setNotice("");
-    },
-    [setBuild, setNotice],
-  );
-  return { applyBuild, latestBuildRef };
-}
-
-interface BuildEditsContext {
+interface BuildEditsContext extends BuildSnapshot {
   readonly client: IpcClient;
-  readonly build: BuildView | undefined;
+  readonly buildSnapshotRef: { readonly current: BuildSnapshot };
   readonly buildGenerationRef?: { readonly current: number } | undefined;
   /** Runs the mutations of the backend one at a time, in call order. */
   readonly queue: MutationQueue;
@@ -75,15 +36,22 @@ interface BuildEditsContext {
 
 interface EditRunnerState extends ItemEditRunners {
   readonly exportBuild: () => Promise<ExportedBuild | undefined>;
+  readonly exportBuildQuietly: () => Promise<boolean>;
   readonly exported: ExportedBuild | undefined;
 }
 
 /** Serializes build edits and exports through the mutation queue and reports errors. */
 function useEditRunner(context: BuildEditsContext): EditRunnerState {
-  const { client, build, buildGenerationRef, queue, setBuild, setError, setNotice } = context;
-  const [entry, setEntry] = useState<ExportEntry>();
-  const { applyBuild, latestBuildRef } = useApplyBuild(build, setBuild, setNotice);
+  const { buildGenerationRef, queue, setBuild, setError, setNotice } = context;
+  const { exportBuildQuietly, exported, requestExport } = useBuildExport(context);
   const failuresRef = useRef<string[]>([]);
+  const applyBuild = useCallback(
+    (next: BuildView) => {
+      setBuild(next);
+      setNotice("");
+    },
+    [setBuild, setNotice],
+  );
 
   const run = useCallback(
     async <TResult>(action: () => Promise<TResult>): Promise<TResult | undefined> => {
@@ -131,15 +99,12 @@ function useEditRunner(context: BuildEditsContext): EditRunnerState {
 
   const exportBuild = useCallback(
     async (): Promise<ExportedBuild | undefined> =>
-      run(async () =>
-        queue.enqueue(async () => {
-          const exported = await client.exportBuild();
-          setEntry({ build: latestBuildRef.current, exported });
-          setNotice("Exported the active build.");
-          return exported;
-        }),
-      ),
-    [client, latestBuildRef, queue, run, setNotice],
+      run(async () => {
+        const result = await requestExport();
+        setNotice("Exported the active build.");
+        return result;
+      }),
+    [requestExport, run, setNotice],
   );
 
   const editWithError = useCallback(
@@ -157,7 +122,7 @@ function useEditRunner(context: BuildEditsContext): EditRunnerState {
     [applyBuild, queue, setError],
   );
 
-  return { edit, editBatch, editWithError, exportBuild, exported: currentExport(entry, build) };
+  return { edit, editBatch, editWithError, exportBuild, exportBuildQuietly, exported };
 }
 
 export { useEditRunner };

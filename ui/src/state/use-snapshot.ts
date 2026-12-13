@@ -79,26 +79,60 @@ function useAssetSnapshot(
   return { assetManifest, assetRevision, invalidateAssets };
 }
 
-/** Backend status, active build, and asset manifest. `refresh` reloads with stale protection. */
-function useSnapshot(client: IpcClient): {
-  assetManifest: GameAssetManifest | undefined;
-  assetRevision: number;
-  invalidateAssets: (game: Game) => void;
-  status: AppStatus | undefined;
-  build: BuildView | undefined;
-  buildRevision: number;
-  setBuild: (build: BuildView) => void;
+interface BuildSnapshot {
+  readonly build: BuildView | undefined;
+  readonly buildRevision: number;
+}
+
+interface BuildSnapshotState extends BuildSnapshot {
+  /** The latest build, including queued edits that React has yet to render. */
+  readonly buildSnapshotRef: { readonly current: BuildSnapshot };
+  readonly setBuild: (build: BuildView | undefined) => void;
   /** Changes the build without a new revision, for state that no calculation reads. */
-  patchBuild: (patch: (build: BuildView) => BuildView) => void;
-  refresh: (knownBuild?: BuildView) => Promise<AppStatus>;
-} {
-  const [status, setStatus] = useState<AppStatus>();
-  const [build, setBuild] = useState<BuildView>();
-  const [buildRevision, setBuildRevision] = useState(0);
-  const updateBuild = useCallback((next: BuildView | undefined) => {
-    setBuild(next);
-    setBuildRevision((prev) => prev + 1);
+  readonly patchBuild: (patch: (build: BuildView) => BuildView) => void;
+}
+
+interface SnapshotState extends BuildSnapshotState {
+  readonly assetManifest: GameAssetManifest | undefined;
+  readonly assetRevision: number;
+  readonly invalidateAssets: (game: Game) => void;
+  readonly status: AppStatus | undefined;
+  readonly refresh: (knownBuild?: BuildView) => Promise<AppStatus>;
+}
+
+function useBuildSnapshot(initialBuild?: BuildView): BuildSnapshotState {
+  const [snapshot, setSnapshot] = useState<BuildSnapshot>({
+    build: initialBuild,
+    buildRevision: 0,
+  });
+  const buildSnapshotRef = useRef(snapshot);
+  const commit = useCallback((next: BuildSnapshot) => {
+    buildSnapshotRef.current = next;
+    setSnapshot(next);
   }, []);
+  const setBuild = useCallback(
+    (build: BuildView | undefined) => {
+      commit({ build, buildRevision: buildSnapshotRef.current.buildRevision + 1 });
+    },
+    [commit],
+  );
+  const patchBuild = useCallback(
+    (patch: (build: BuildView) => BuildView) => {
+      const { build, buildRevision } = buildSnapshotRef.current;
+      if (build !== undefined) {
+        commit({ build: patch(build), buildRevision });
+      }
+    },
+    [commit],
+  );
+  return { ...snapshot, buildSnapshotRef, patchBuild, setBuild };
+}
+
+/** Backend status, active build, and asset manifest. `refresh` reloads with stale protection. */
+function useSnapshot(client: IpcClient): SnapshotState {
+  const [status, setStatus] = useState<AppStatus>();
+  const buildState = useBuildSnapshot();
+  const { setBuild } = buildState;
   // A refresh that finishes after a newer one started has stale data and must not apply it.
   const sequenceRef = useRef(0);
   const refresh = useCallback(
@@ -108,19 +142,17 @@ function useSnapshot(client: IpcClient): {
       const { statusResult, buildResult } = await fetchSnapshot(client, knownBuild);
       if (sequence === sequenceRef.current) {
         applyFulfilled(statusResult, setStatus);
-        applyFulfilled(buildResult, updateBuild);
+        applyFulfilled(buildResult, setBuild);
       }
       const nextStatus = requireFulfilled(statusResult);
       requireFulfilled(buildResult);
       return nextStatus;
     },
-    [client, updateBuild],
+    [client, setBuild],
   );
-  const patchBuild = useCallback((patch: (build: BuildView) => BuildView) => {
-    setBuild((prev) => prev && patch(prev));
-  }, []);
   const assets = useAssetSnapshot(client, status);
-  return { ...assets, build, buildRevision, patchBuild, refresh, setBuild: updateBuild, status };
+  return { ...assets, ...buildState, refresh, status };
 }
 
-export { useSnapshot };
+export { useBuildSnapshot, useSnapshot };
+export type { BuildSnapshot };

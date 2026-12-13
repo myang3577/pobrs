@@ -2,13 +2,13 @@ import "./preview.css";
 import type { JSX } from "react";
 import { PreviewHeader } from "./PreviewHeader";
 import { PreviewLoadout } from "./loadout/PreviewLoadout";
-import { PreviewShareCode } from "./PreviewShareCode";
+import { PreviewShareCode } from "./share/PreviewShareCode";
 import { PreviewStats } from "./PreviewStats";
 import { PreviewTreeNotes } from "./sections/PreviewTreeNotes";
 import type { Workbench } from "../../state/use-workbench";
 import { buildPreviewHeader } from "./preview-header";
 import { buildPreviewStatGroups } from "./preview-stats";
-import { usePreviewShareCode } from "./use-preview-share-code";
+import { usePreviewShareCode } from "./share/use-preview-share-code";
 
 interface PreviewTabProps {
   readonly build: Workbench["build"];
@@ -17,7 +17,11 @@ interface PreviewTabProps {
 
 /** Read-only at-a-glance summary of the active build, modeled after pobb.in. */
 function PreviewTab({ build, workbench }: PreviewTabProps): JSX.Element {
-  const { loading, shareCode } = usePreviewShareCode(build, workbench.edits);
+  const { loading, shareCode } = usePreviewShareCode(
+    build,
+    workbench.buildRevision,
+    workbench.edits,
+  );
   if (build === undefined) {
     return (
       <section aria-label="Preview" className="tab-panel preview-tab">

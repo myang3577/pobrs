@@ -3,6 +3,7 @@
 /* oxlint-disable vitest/prefer-importing-vitest-globals */
 
 import type { Locator, Page } from "@playwright/test";
+import type { Tab } from "../src/workspace/props";
 import { expect } from "@playwright/test";
 
 const SAMPLE_POE1_XML =
@@ -11,12 +12,8 @@ const SAMPLE_POE1_XML =
 const SAMPLE_POE2_XML =
   '<PathOfBuilding2><Build level="90" className="Sorceress" ascendClassName="Stormweaver"/></PathOfBuilding2>';
 
-const WORKSPACE_TABS = ["Import", "Tree", "Skills", "Items", "Calcs", "Config", "Notes"] as const;
-
-type WorkspaceTab = (typeof WORKSPACE_TABS)[number] | "Compare" | "Party" | "Preview";
-
 /** Opens a workspace tab and confirms it is selected. */
-async function openTab(page: Page, tab: WorkspaceTab): Promise<void> {
+async function openTab(page: Page, tab: Tab): Promise<void> {
   const tabButton = page.getByRole("tab", { name: tab });
   await tabButton.click();
   await expect(tabButton).toHaveAttribute("aria-selected", "true");
@@ -82,7 +79,7 @@ async function openLoadedPoe2Build(page: Page): Promise<void> {
 }
 
 /** Boots a loaded PoE 1 build and navigates directly to `tab`. */
-async function openBuildOnTab(page: Page, tab: WorkspaceTab): Promise<void> {
+async function openBuildOnTab(page: Page, tab: Tab): Promise<void> {
   await openLoadedBuild(page);
   await openTab(page, tab);
 }
@@ -273,7 +270,6 @@ async function readText(locator: Locator): Promise<string> {
 
 export {
   SAMPLE_POE2_XML,
-  WORKSPACE_TABS,
   centerTreeNode,
   discardToNewBuild,
   equipCustomItem,

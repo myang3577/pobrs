@@ -24,15 +24,19 @@ function portraitKeyCandidates(trimmed: string): readonly string[] {
   return [trimmed, lower, slug, compact];
 }
 
-function lookupPortraitPath(
-  portraits: Readonly<Record<string, string>>,
-  rawName: string | null | undefined,
-): string | undefined {
-  if (rawName === null || rawName === undefined) {
+function normalizeAscendancyName(name: string | null | undefined): string | undefined {
+  const trimmed = name?.trim() ?? "";
+  if (EMPTY_ASCENDANCIES.has(trimmed.toLowerCase())) {
     return undefined;
   }
-  const trimmed = rawName.trim();
-  if (EMPTY_ASCENDANCIES.has(trimmed.toLowerCase())) {
+  return trimmed;
+}
+
+function lookupPortraitPath(
+  portraits: Readonly<Record<string, string>>,
+  trimmed: string | undefined,
+): string | undefined {
+  if (trimmed === undefined) {
     return undefined;
   }
   const key = portraitKeyCandidates(trimmed).find((candidate) => {
@@ -58,12 +62,15 @@ function resolvePortraitUrl(
     return undefined;
   }
   const relativePath =
-    lookupPortraitPath(manifest.ascendancy_portraits, names.ascendClassName) ??
-    lookupPortraitPath(manifest.ascendancy_portraits, names.className);
+    lookupPortraitPath(
+      manifest.ascendancy_portraits,
+      normalizeAscendancyName(names.ascendClassName),
+    ) ??
+    lookupPortraitPath(manifest.ascendancy_portraits, normalizeAscendancyName(names.className));
   if (relativePath === undefined) {
     return undefined;
   }
   return assetUrl(assets.game, relativePath, contextAssetVersion(assets));
 }
 
-export { resolvePortraitUrl };
+export { normalizeAscendancyName, resolvePortraitUrl };

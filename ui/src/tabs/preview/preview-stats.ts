@@ -178,14 +178,18 @@ function buildDefenceItems(game: Game, stats: StatMap): readonly PreviewStatItem
 }
 
 function choiceLabel(
-  value: string | null | undefined,
+  value: string | undefined,
   options: readonly ChoiceOption[],
 ): string | undefined {
+  return options.find((option) => option.value === value)?.label ?? value;
+}
+
+function pantheonLabel(value: string | null, options: readonly ChoiceOption[]): string | undefined {
   const clean = nonEmpty(value);
-  if (clean === undefined || clean === "None") {
+  if (clean === "None") {
     return undefined;
   }
-  return options.find((option) => option.value === clean)?.label ?? clean;
+  return choiceLabel(clean, options);
 }
 
 function buildChoiceItems(build: BuildView): readonly PreviewStatItem[] {
@@ -193,13 +197,13 @@ function buildChoiceItems(build: BuildView): readonly PreviewStatItem[] {
     return [];
   }
   const items: PreviewStatItem[] = [];
-  const bandit = choiceLabel(build.bandit, POE1_BANDIT_CHOICES);
+  const bandit = choiceLabel(nonEmpty(build.bandit), POE1_BANDIT_CHOICES);
   if (bandit !== undefined) {
     items.push(statItem({ key: "Bandit", label: "Bandit", text: bandit }));
   }
   const pantheons = [
-    choiceLabel(build.pantheon_major, POE1_MAJOR_GODS),
-    choiceLabel(build.pantheon_minor, POE1_MINOR_GODS),
+    pantheonLabel(build.pantheon_major, POE1_MAJOR_GODS),
+    pantheonLabel(build.pantheon_minor, POE1_MINOR_GODS),
   ].filter((entry): entry is string => entry !== undefined);
   if (pantheons.length > ZERO) {
     items.push(statItem({ key: "Pantheon", label: "Pantheon", text: pantheons.join(", ") }));

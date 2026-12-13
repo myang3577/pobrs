@@ -4,6 +4,10 @@
 /** Runs tasks one at a time, in the order they were added. A failed task does not stop the rest. */
 interface MutationQueue {
   readonly enqueue: <TResult>(task: () => Promise<TResult>) => Promise<TResult>;
+  /**
+   * Creates an enqueue function that shares a pending request until another task enters the queue.
+   */
+  readonly share: <TResult>() => (task: () => Promise<TResult>) => Promise<TResult>;
 }
 
 async function runAfter<TResult>(
@@ -26,13 +30,35 @@ async function settled(promise: Promise<unknown>): Promise<void> {
 /** Creates a queue. The backend commits each mutation in the order that the queue ran it. */
 function createMutationQueue(): MutationQueue {
   let tail = Promise.resolve();
-  return {
-    enqueue: async <TResult>(task: () => Promise<TResult>): Promise<TResult> => {
-      const result = runAfter(tail, task);
-      tail = settled(result);
-      return result;
-    },
-  };
+
+  async function enqueue<TResult>(task: () => Promise<TResult>): Promise<TResult> {
+    const result = runAfter(tail, task);
+    tail = settled(result);
+    return result;
+  }
+
+  function share<TResult>(): (task: () => Promise<TResult>) => Promise<TResult> {
+    const shared: {
+      request?: { readonly result: Promise<TResult>; readonly tail: Promise<void> } | undefined;
+    } = {};
+    return async (task): Promise<TResult> => {
+      if (shared.request?.tail === tail) {
+        return shared.request.result;
+      }
+      const result = enqueue(task);
+      const requestTail = tail;
+      shared.request = { result, tail: requestTail };
+      try {
+        return await result;
+      } finally {
+        if (shared.request?.tail === requestTail) {
+          shared.request = undefined;
+        }
+      }
+    };
+  }
+
+  return { enqueue, share };
 }
 
 export { createMutationQueue };
