@@ -13,12 +13,21 @@ use pob_core::build_xml::BuildDocument;
 use pob_data_gen::default_tree_version;
 use serde_json::Value;
 
+/// One file (or the loadout file list) that differs from upstream.
+pub(super) struct FileDifference {
+    /// Relative path inside the case directory (`selected.build`, `active.build`,
+    /// `loadouts/<name>`, or `loadouts`).
+    pub(super) file: String,
+    /// Summary of how `pobrs` differs from upstream.
+    pub(super) detail: String,
+}
+
 /// The comparison of the files of one build.
 pub(super) struct CaseFiles {
     /// Files that were compared.
     pub(super) compared: usize,
-    /// One line for each file that differs.
-    pub(super) differences: Vec<String>,
+    /// Files that differ from upstream.
+    pub(super) differences: Vec<FileDifference>,
 }
 
 /// The JSON of a file with its passives and item slots sorted. Upstream lists them in hash order.
@@ -215,15 +224,21 @@ pub(super) fn compare_case(
         let loadouts = loadouts.into_iter();
         files.extend(loadouts.map(|(name, text)| (format!("loadouts/{name}"), text)));
     } else {
-        differences.push(format!(
-            "loadouts: pobrs writes [{}], upstream writes [{}]",
-            names.join(", "),
-            upstream_names.join(", ")
-        ));
+        differences.push(FileDifference {
+            file: "loadouts".to_owned(),
+            detail: format!(
+                "pobrs writes [{}], upstream writes [{}]",
+                names.join(", "),
+                upstream_names.join(", ")
+            ),
+        });
     }
     for (name, ours) in &files {
         if let Some(reason) = difference(ours, &read(name)?) {
-            differences.push(format!("{name}: {reason}"));
+            differences.push(FileDifference {
+                file: name.clone(),
+                detail: reason,
+            });
         }
     }
     Ok(CaseFiles {

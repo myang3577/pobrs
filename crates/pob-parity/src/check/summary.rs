@@ -7,8 +7,9 @@ use std::path::Path;
 use std::time::Duration;
 
 use super::CheckOptions;
+use crate::ledger::{self, EntryKind, LedgerReport};
 use crate::matrix::MatrixReport;
-use crate::verify::{CorpusKind, GameVerifyReport, VerifyReport};
+use crate::verify::{CorpusKind, FailureStage, GameVerifyReport, VerifyReport};
 
 /// Lines of a list that the check prints.
 const LIST_LINES: usize = 20;
@@ -17,9 +18,52 @@ fn plural(count: usize, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
 }
 
+/// All ledger reports across builds, build planner files, and effect matrix.
+fn all_ledgers(report: &VerifyReport) -> impl Iterator<Item = &LedgerReport> {
+    report
+        .games
+        .iter()
+        .map(|game| &game.ledger)
+        .chain(report.matrix.iter().map(|matrix| &matrix.ledger))
+        .chain(std::iter::once(&report.build_export.ledger))
+}
+
+/// Ledgered failing builds formatted as `<id>: <detail>`.
+fn ledgered_builds(report: &VerifyReport) -> Vec<String> {
+    let mut lines = Vec::new();
+    for game in &report.games {
+        for id in &game.ledger.ledgered {
+            match game.failure_detail(id) {
+                Some(detail) => lines.push(format!("{id}: {detail}")),
+                None => lines.push(id.clone()),
+            }
+        }
+    }
+    lines
+}
+
+/// Ledgered failing build planner files formatted as `<id>: <detail>`.
+fn ledgered_exports(report: &VerifyReport) -> Vec<String> {
+    report
+        .build_export
+        .ledger
+        .ledgered
+        .iter()
+        .map(|id| match report.build_export.mismatch_details.get(id) {
+            Some(detail) => format!("{id}: {detail}"),
+            None => id.clone(),
+        })
+        .collect()
+}
+
 /// Renders the counts of a check that passes.
 pub(super) fn success(report: &VerifyReport, time: Duration) -> String {
     let builds: usize = report.games.iter().map(|game| game.build_count).sum();
+    let passed_builds: usize = report
+        .games
+        .iter()
+        .map(GameVerifyReport::passed_builds)
+        .sum();
     let scores = report.matrix.iter().flat_map(|matrix| &matrix.kinds);
     // Cases and passing cases of the matrix, then of the variations.
     let mut counts = [(0, 0); 2];
@@ -29,21 +73,52 @@ pub(super) fn success(report: &VerifyReport, time: Duration) -> String {
         count.1 += score.passed;
     }
     let [(cases, passed), (variations, variations_passed)] = counts;
-    let sum = |count: fn(&MatrixReport) -> usize| report.matrix.iter().map(count).sum::<usize>();
-    let with_reason = sum(|matrix| matrix.ledger.with_reason);
-    let without_reason = sum(|matrix| matrix.ledger.without_reason);
+    let with_reason: usize = all_ledgers(report).map(|l| l.with_reason).sum();
+    let without_reason: usize = all_ledgers(report).map(|l| l.without_reason).sum();
     let export = &report.build_export;
-    format!(
-        "Parity check passed in {:.1} s: {builds} builds, {passed} of {cases} matrix cases, \
-         {variations_passed} of {variations} variations, and {} of {} build planner files of {} \
-         match upstream.\n\
+    let mut out = format!(
+        "Parity check passed in {:.1} s: {passed_builds} of {builds} builds, {passed} of {cases} \
+         matrix cases, {variations_passed} of {variations} variations, and {} of {} build planner \
+         files of {} match upstream.\n\
          Ledger: {}, {with_reason} with a reason and {without_reason} without.\n",
         time.as_secs_f64(),
         export.matched,
         export.files,
         plural(export.cases, "build", "builds"),
         plural(with_reason + without_reason, "known gap", "known gaps"),
-    )
+    );
+    out.push_str(&list("Ledgered builds that fail", &ledgered_builds(report)));
+    out.push_str(&list(
+        "Ledgered build planner files that differ from upstream",
+        &ledgered_exports(report),
+    ));
+    out
+}
+
+/// Lists newly added corpus build and build planner file ledger entries for a pin-change branch.
+pub(super) fn added_non_matrix(report: &VerifyReport, added: &BTreeSet<String>) -> String {
+    let mut builds = Vec::new();
+    let mut exports = Vec::new();
+    for id in added {
+        match ledger::entry_kind(id) {
+            EntryKind::RealBuild | EntryKind::SyntheticBuild => {
+                let detail = report.games.iter().find_map(|game| game.failure_detail(id));
+                match detail {
+                    Some(detail) => builds.push(format!("{id}: {detail}")),
+                    None => builds.push(id.clone()),
+                }
+            }
+            EntryKind::BuildExport => match report.build_export.mismatch_details.get(id) {
+                Some(detail) => exports.push(format!("{id}: {detail}")),
+                None => exports.push(id.clone()),
+            },
+            EntryKind::Matrix => {}
+        }
+    }
+    let mut out = String::new();
+    out.push_str(&list("New ledgered builds", &builds));
+    out.push_str(&list("New ledgered build planner files", &exports));
+    out
 }
 
 /// Renders the title of the entries that a branch with new pins adds.
@@ -62,17 +137,28 @@ fn build_path(game: &GameVerifyReport, id: &str) -> String {
     }
 }
 
-/// Builds that fail, with the reason.
+/// Unledgered builds that fail (hard failures plus failing builds absent from the ledger).
 fn failing_builds(report: &VerifyReport) -> Vec<(String, String)> {
     let mut builds = Vec::new();
     for game in &report.games {
+        let new_failures: BTreeSet<&str> = game
+            .ledger
+            .new_failures
+            .iter()
+            .map(String::as_str)
+            .collect();
         for failure in &game.failures {
-            let path = build_path(game, &failure.build_id);
-            builds.push((path, failure.message.clone()));
+            let entry_id = ledger::build_entry_id(game.game, game.corpus, &failure.build_id);
+            if failure.stage != FailureStage::RoundTrip || new_failures.contains(entry_id.as_str())
+            {
+                let path = build_path(game, &failure.build_id);
+                builds.push((path, failure.message.clone()));
+            }
         }
         for build in &game.builds {
+            let entry_id = ledger::build_entry_id(game.game, game.corpus, &build.build_id);
             let (differ, missing) = (build.mismatched_keys, build.unimplemented_keys);
-            if differ + missing > 0 {
+            if differ + missing > 0 && new_failures.contains(entry_id.as_str()) {
                 let path = build_path(game, &build.build_id);
                 builds.push((path, format!("{differ} values differ, {missing} missing")));
             }
@@ -121,12 +207,21 @@ pub(super) fn failure(
         report.matrix.iter().flat_map(ids).cloned().collect()
     };
     let new_failures = matrix(|matrix| &matrix.ledger.new_failures);
-    let stale = matrix(|matrix| &matrix.ledger.stale);
+    let stale: Vec<String> = all_ledgers(report)
+        .flat_map(|ledger| ledger.stale.iter().cloned())
+        .collect();
     let added: Vec<String> = added.iter().cloned().collect();
     let build_lines: Vec<String> = builds
         .iter()
         .map(|(path, reason)| format!("{path}: {reason}"))
         .collect();
+    let mut export_lines = report.build_export.case_failures.clone();
+    export_lines.extend(report.build_export.ledger.new_failures.iter().map(|id| {
+        match report.build_export.mismatch_details.get(id) {
+            Some(detail) => format!("{id}: {detail}"),
+            None => id.clone(),
+        }
+    }));
 
     let mut out = String::from("Parity check failed.\n");
     for (title, lines) in [
@@ -137,7 +232,7 @@ pub(super) fn failure(
         ),
         (
             "Build planner files that differ from upstream",
-            &report.build_export.mismatches,
+            &export_lines,
         ),
         ("Failing cases that the ledger does not have", &new_failures),
         ("Ledger entries that pass. Write the ledger again", &stale),
@@ -149,7 +244,13 @@ pub(super) fn failure(
         out.push_str(&list(title, lines));
     }
     let paths = builds.into_iter().map(|(path, _)| path);
-    if let Some(id) = paths.chain(new_failures).chain(added).next() {
+    let export_ids = report.build_export.ledger.new_failures.iter().cloned();
+    if let Some(id) = paths
+        .chain(export_ids)
+        .chain(new_failures)
+        .chain(added)
+        .next()
+    {
         let diff = command("diff", options);
         let _ = writeln!(out, "\nShow a case:\n{diff} --build {}", shell_word(&id));
     }

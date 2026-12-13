@@ -18,6 +18,7 @@ use pob_core::build_xml::BuildDocument;
 
 use crate::build_export::verify_build_export;
 use crate::diff::{MismatchKind, compare_snapshot};
+use crate::ledger::{self, Entries, EntryKind};
 use crate::matrix::{self, Matrix};
 use crate::parallel::parallel;
 use crate::snapshot::{GoldenSnapshot, StatValue};
@@ -93,35 +94,130 @@ pub fn verify_corpus(options: &VerifyOptions) -> Result<VerifyReport, String> {
     verify_loaded(&GameInputs::load_all(options)?, options)
 }
 
+fn game_index(game: Game) -> usize {
+    match game {
+        Game::Poe1 => 0,
+        Game::Poe2 => 1,
+    }
+}
+
 /// Verifies the corpus with loaded inputs.
 pub(crate) fn verify_loaded(
     inputs: &[GameInputs],
     options: &VerifyOptions,
 ) -> Result<VerifyReport, String> {
+    let entries_by_game = [
+        ledger::load(&options.ledger, Game::Poe1)?,
+        ledger::load(&options.ledger, Game::Poe2)?,
+    ];
+    let mut export_entries = Entries::new();
+    for entries in &entries_by_game {
+        export_entries.extend(ledger::filter_kind(entries, EntryKind::BuildExport));
+    }
+    let games = verify_build_sections(inputs, &options.corpus, &entries_by_game)?;
+    let matrix = inputs
+        .iter()
+        .map(|game| {
+            let entries = ledger::filter_kind(
+                &entries_by_game[game_index(game.bundle.game)],
+                EntryKind::Matrix,
+            );
+            matrix::verify_loaded_with_entries(&game.matrix, &entries, &game.bundle)
+        })
+        .collect();
+    let poe2 = inputs
+        .iter()
+        .find(|game| game.bundle.game == Game::Poe2)
+        .ok_or("no PoE 2 game data")?;
+    let build_export = verify_build_export(&options.corpus, &poe2.bundle, &export_entries)?;
+    Ok(VerifyReport::new(games, matrix, build_export))
+}
+
+/// Evaluates all real and synthetic corpus build sections and compares each against its ledger.
+fn verify_build_sections(
+    inputs: &[GameInputs],
+    corpus: &Path,
+    entries_by_game: &[Entries; 2],
+) -> Result<Vec<GameVerifyReport>, String> {
     let sections = [CorpusKind::Real, CorpusKind::Synthetic]
         .iter()
         .flat_map(|&kind| inputs.iter().map(move |game| (kind, &game.bundle)))
-        .map(|(kind, bundle)| Section::open(kind, bundle, &options.corpus))
+        .map(|(kind, bundle)| Section::open(kind, bundle, corpus))
         .collect::<Result<Vec<_>, _>>()?;
     let builds: Vec<_> = sections
         .iter()
         .flat_map(|section| section.builds.iter().map(move |path| (section, path)))
         .collect();
     let mut results = parallel(&builds, |(section, path)| section.verify(path)).into_iter();
-    let games = sections
+    Ok(sections
         .iter()
-        .map(|section| section.report(results.by_ref()))
-        .collect();
-    let matrix = inputs
-        .iter()
-        .map(|game| matrix::verify_loaded(&game.matrix, &options.ledger, &game.bundle))
-        .collect::<Result<Vec<_>, _>>()?;
+        .map(|section| {
+            let kind = match section.kind {
+                CorpusKind::Real => EntryKind::RealBuild,
+                CorpusKind::Synthetic => EntryKind::SyntheticBuild,
+            };
+            let entries =
+                ledger::filter_kind(&entries_by_game[game_index(section.bundle.game)], kind);
+            section.report(results.by_ref(), &entries)
+        })
+        .collect())
+}
+
+/// Writes the full ledger of both games (corpus builds, build planner files, effect matrix, and
+/// variations), keeping existing `# ` reasons. Returns the number of written entries per game.
+///
+/// # Errors
+///
+/// Returns a message if any build fails to load/parse/calculate, a matrix base build differs, a
+/// build planner case fails to export, or a ledger file cannot be read or written.
+pub fn write_ledger(options: &VerifyOptions) -> Result<Vec<(Game, usize)>, String> {
+    let inputs = GameInputs::load_all(options)?;
+    let empty = [Entries::new(), Entries::new()];
+    let games = verify_build_sections(&inputs, &options.corpus, &empty)?;
+    let mut files_by_game = [BTreeMap::new(), BTreeMap::new()];
+    for section in &games {
+        if let Some(hard) = section
+            .failures
+            .iter()
+            .find(|f| f.stage != FailureStage::RoundTrip)
+        {
+            return Err(format!(
+                "{} build {} failed ({:?}): {}",
+                section.label(),
+                hard.build_id,
+                hard.stage,
+                hard.message
+            ));
+        }
+        let target = &mut files_by_game[game_index(section.game)];
+        let file = format!("{}/builds", section.game);
+        for id in section.failing_ids() {
+            target.insert(id, file.clone());
+        }
+    }
+    for game in &inputs {
+        let matrix_files = matrix::failing_ledger_files(&game.matrix, &game.bundle)?;
+        files_by_game[game_index(game.bundle.game)].extend(matrix_files);
+    }
     let poe2 = inputs
         .iter()
         .find(|game| game.bundle.game == Game::Poe2)
         .ok_or("no PoE 2 game data")?;
-    let build_export = verify_build_export(&options.corpus, &poe2.bundle)?;
-    Ok(VerifyReport::new(games, matrix, build_export))
+    let export = verify_build_export(&options.corpus, &poe2.bundle, &Entries::new())?;
+    if let Some(failure) = export.case_failures.first() {
+        return Err(format!("build planner export failed: {failure}"));
+    }
+    let poe2_files = &mut files_by_game[game_index(Game::Poe2)];
+    for id in export.mismatch_details.into_keys() {
+        poe2_files.insert(id, "poe2/build-export".to_owned());
+    }
+    let mut counts = Vec::new();
+    for game in [Game::Poe1, Game::Poe2] {
+        let files = &files_by_game[game_index(game)];
+        ledger::write_game(&options.ledger, game, files)?;
+        counts.push((game, files.len()));
+    }
+    Ok(counts)
 }
 
 /// The builds of one game in one part of the corpus.
@@ -177,6 +273,7 @@ impl<'a> Section<'a> {
     fn report(
         &self,
         results: impl Iterator<Item = Result<BuildTally, Failure>>,
+        ledger_entries: &Entries,
     ) -> GameVerifyReport {
         let mut report = GameVerifyReport::new(self.bundle.game, self.kind);
         for (path, result) in self.builds.iter().zip(results) {
@@ -185,7 +282,7 @@ impl<'a> Section<'a> {
                 Err(failure) => report.add_failure(file_stem(path), failure),
             }
         }
-        report.finish();
+        report.finish(ledger_entries);
         report
     }
 }

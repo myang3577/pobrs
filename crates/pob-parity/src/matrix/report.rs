@@ -81,6 +81,7 @@ pub(crate) fn render_section(report: &MatrixReport) -> String {
         "Base builds that do not match",
         &report.base_failures,
     ));
+    out.push_str(&id_list("Ledgered failing cases", &report.ledger.ledgered));
     out.push_str(&id_list(
         "Failing cases that the ledger does not have",
         &report.ledger.new_failures,

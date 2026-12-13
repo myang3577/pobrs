@@ -74,11 +74,11 @@ The check uses these inputs:
 
 It fails in these conditions:
 
-- `pob-parity verify` fails: a build, a base build, a matrix case, a variation, or a build planner
-  file does not match.
+- `pob-parity verify` fails: a build fails to load, parse, or calculate; a base build does not
+  match; a failing corpus build, matrix case, variation, or build planner file is not in the
+  ledger; or a ledger entry passes.
 - The ledger has an entry that it did not have when the branch left the local `origin/main`. A
-  branch that changes a commit in `docs/upstream-pins.toml` can add entries. The check lists them by
-  cause.
+  branch that changes a commit in `docs/upstream-pins.toml` can add entries. The check lists them.
 
 The check needs about 5 seconds. The `parity` Cargo profile keeps the build short after a change:
 it is a release build that is incremental.
@@ -112,7 +112,7 @@ Every `pob-parity verify` run emits:
 - Effect matrix and variation case counts per game and kind, and the differences to the ledger.
 
 `verify` also fails when a section has no build, when a golden file has no build, or when a build
-fails the load and save check.
+fails its golden or load-and-save check and is not in the ledger.
 
 ## Current Status
 
@@ -189,13 +189,28 @@ then puts the line on an item.
 cases. The capture fails for any other change that stops upstream, and for a listed change of a
 captured kind that does not stop upstream.
 
+`matrix/excluded.lua` lists cases whose upstream output depends on LuaJIT `pairs` iteration order of
+string keys (random per process). Capture skips them so they do not enter the corpus, and fails if a
+listed entry of a captured kind is no longer generated.
+
 Upstream keeps state between builds in one Lua process. Each case runs in a new process, which is a
 copy of a process that has loaded the data but no build. Thus no case can change another case.
 
 ### Ledger
 
-`crates/pob-parity/ledger/` lists the IDs of the cases that fail, by game, kind, and topic. `verify`
-fails for a failing case that the ledger does not have, and for a ledger entry that passes.
+`crates/pob-parity/ledger/` lists the IDs of all known failures, by game:
+
+- **Effect matrix and variations**: `<game>/<kind>/<name>`, `<game>/variations/<kind>/<name>`, and
+  `<game>/output/<Table>`, split into `<game>/<kind>/<topic>.txt`, `<game>/variations/<kind>.txt`,
+  and `<game>/output.txt`.
+- **Corpus builds** (golden mismatch or load-and-save failure): `<game>/builds/<build_id>` (real)
+  and `<game>/builds/synthetic/<build_id>` (synthetic) in `<game>/builds.txt`. Parse, calculation,
+  and golden-file load errors cannot be ledgered.
+- **Build planner files**: `<game>/build-export/<case>/<file>` in `<game>/build-export.txt`.
+
+`verify` fails for a failing build, build planner file, matrix case, or variation that the ledger
+does not have, and for a ledger entry that passes. The verify scorecard and `check` output list the
+ledgered failures.
 
 - **Only a change of the upstream or parity pins can add entries.** All other branches can only
   remove entries. `task parity` checks this.
@@ -354,7 +369,9 @@ build as the app does, and writes the files of the Import/Export tab after a loa
 - `loadouts/`: the files of "Export All Loadouts".
 
 Upstream lists passives and item slots in hash order, so the check sorts them. A file must also have
-the same lines as the file of upstream. There is no ledger: every file must match.
+the same lines as the file of upstream. Failing files that differ because of an upstream bug go in
+`crates/pob-parity/ledger/<game>/build-export.txt` as `<game>/build-export/<case>/<file>`, with the
+same ledger rules as the effect matrix.
 
 `pobrs-parity/build-export/poe2/edited/` has the edited copies (`<build>.<edit>.xml`), and
 `upstream/<case>/` the files of upstream, or `error.txt` when upstream fails on the build. Each

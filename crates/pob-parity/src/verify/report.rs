@@ -1,11 +1,12 @@
 //! Report types and aggregation for [`verify_corpus`](super::verify_corpus).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
 use crate::build_export::BuildExportReport;
+use crate::ledger::{self, Entries, LedgerReport};
 use crate::matrix::MatrixReport;
 
 /// Stats listed in the per-key accuracy table.
@@ -182,6 +183,9 @@ pub struct GameVerifyReport {
     pub failures: Vec<BuildFailure>,
     /// Evaluated builds in name order.
     pub builds: Vec<BuildVerify>,
+    /// Difference to the build ledger of this section.
+    #[serde(default)]
+    pub ledger: LedgerReport,
     #[serde(skip)]
     key_tally: BTreeMap<String, KeyAccuracy>,
     #[serde(skip)]
@@ -210,6 +214,7 @@ impl GameVerifyReport {
             top_mismatches: Vec::new(),
             failures: Vec::new(),
             builds: Vec::new(),
+            ledger: LedgerReport::default(),
             key_tally: BTreeMap::new(),
             mismatch_tally: BTreeMap::new(),
         }
@@ -275,7 +280,7 @@ impl GameVerifyReport {
     }
 
     /// Computes the derived tables after all builds are added.
-    pub(super) fn finish(&mut self) {
+    pub(super) fn finish(&mut self, ledger_entries: &Entries) {
         let sum: f64 = self.builds.iter().map(|b| b.coverage).sum();
         self.mean_coverage = ratio_f(sum, self.build_count - self.golden_failures);
         self.key_accuracy = CORE_KEYS
@@ -293,6 +298,57 @@ impl GameVerifyReport {
         top.sort_by(|a, b| b.builds.cmp(&a.builds).then_with(|| a.key.cmp(&b.key)));
         top.truncate(TOP_MISMATCH_COUNT);
         self.top_mismatches = top;
+        self.ledger = ledger::compare(&self.failing_ids(), ledger_entries);
+    }
+
+    /// Ledger IDs of builds that failed their golden comparison or load-and-save check.
+    #[must_use]
+    pub(crate) fn failing_ids(&self) -> BTreeSet<String> {
+        let round_trip = self
+            .failures
+            .iter()
+            .filter(|f| f.stage == FailureStage::RoundTrip)
+            .map(|f| ledger::build_entry_id(self.game, self.corpus, &f.build_id));
+        let golden = self
+            .builds
+            .iter()
+            .filter(|b| b.mismatched_keys + b.unimplemented_keys > 0)
+            .map(|b| ledger::build_entry_id(self.game, self.corpus, &b.build_id));
+        round_trip.chain(golden).collect()
+    }
+
+    /// Number of builds that passed both their load-and-save check and golden comparison.
+    #[must_use]
+    pub fn passed_builds(&self) -> usize {
+        self.builds
+            .iter()
+            .filter(|b| b.mismatched_keys == 0 && b.unimplemented_keys == 0)
+            .count()
+    }
+
+    /// Failure message or mismatch summary for a ledger build ID in this section.
+    #[must_use]
+    pub(crate) fn failure_detail(&self, ledger_id: &str) -> Option<String> {
+        for failure in &self.failures {
+            if ledger::build_entry_id(self.game, self.corpus, &failure.build_id) == ledger_id {
+                return Some(failure.message.clone());
+            }
+        }
+        for build in &self.builds {
+            if ledger::build_entry_id(self.game, self.corpus, &build.build_id) == ledger_id {
+                let (differ, missing) = (build.mismatched_keys, build.unimplemented_keys);
+                if differ + missing > 0 {
+                    return Some(format!("{differ} values differ, {missing} missing"));
+                }
+            }
+        }
+        None
+    }
+
+    /// Returns `true` when any build failed to load its golden, parse, or calculate.
+    #[must_use]
+    pub const fn has_hard_failures(&self) -> bool {
+        self.golden_failures > 0 || self.parse_failures > 0 || self.calc_failures > 0
     }
 
     /// Section name: the game, with `-synthetic` for generated builds.
@@ -304,10 +360,11 @@ impl GameVerifyReport {
         }
     }
 
-    /// Returns `true` when every build has a matching golden snapshot.
+    /// Returns `true` when no build failed to load, parse, or calculate, and the ledger has
+    /// exactly the builds that fail their golden or load-and-save check.
     #[must_use]
     pub const fn is_clean(&self) -> bool {
-        self.failures.is_empty() && self.mismatched_keys == 0 && self.unimplemented_keys == 0
+        !self.has_hard_failures() && self.ledger.is_clean()
     }
 }
 
