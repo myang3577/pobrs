@@ -23,6 +23,8 @@ interface NodeChoiceOptions {
   readonly tree: TreeGraphView;
   /** Allocates the path to a node in an allocation mode, or unallocates the node. */
   readonly onNodeClick: (nodeId: number, mode: AllocMode) => unknown;
+  /** Allocates the nodes of a path in an allocation mode. */
+  readonly onAllocatePath?: ((nodeIds: readonly number[], mode: AllocMode) => unknown) | undefined;
   /** Unallocates a mastery. */
   readonly onUnallocate: (nodeId: number) => unknown;
   /** The path to a node in the allocation mode of the tool bar. */
@@ -60,6 +62,7 @@ function useNodeChoices(options: NodeChoiceOptions): NodeChoiceState {
     buildGeneration,
     choices: choices?.attributes,
     nodes: tree.nodes,
+    onAllocatePath: options.onAllocatePath,
     onNodeClick: options.onNodeClick,
     pathIn: options.pathIn,
   });

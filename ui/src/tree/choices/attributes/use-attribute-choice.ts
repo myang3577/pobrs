@@ -34,6 +34,8 @@ interface AttributeChoiceOptions {
   readonly nodes: readonly TreeNodeView[];
   /** Allocates the path to a node in an allocation mode, or unallocates the node. */
   readonly onNodeClick: (nodeId: number, mode: AllocMode) => unknown;
+  /** Allocates the nodes of a path in an allocation mode. */
+  readonly onAllocatePath: ((nodeIds: readonly number[], mode: AllocMode) => unknown) | undefined;
   readonly pathIn: (nodeId: number, mode: AllocMode) => readonly number[] | undefined;
 }
 
@@ -55,6 +57,8 @@ interface PickerState {
   readonly nodeId: number;
   /** The allocation mode of the click that opened the picker (`ModifyAttributePopup`). */
   readonly mode: AllocMode;
+  /** The path to the node when the picker opened, which can be the trace that ends at it. */
+  readonly path: readonly number[] | undefined;
 }
 
 /** The attribute node whose picker is open, while the user can still allocate it. */
@@ -103,6 +107,27 @@ function leftClickAction({ allocated, attributeNode, held }: ClickInput): ClickA
   return attributeNode ? { attribute: held, kind: "switch" } : PLAIN_CLICK;
 }
 
+/**
+ * Allocates the node of the picker with the attribute that the user chose, along the path that
+ * the click that opened the picker had.
+ */
+function allocatePicked(
+  picker: PickerState,
+  attribute: PassiveAttribute,
+  context: {
+    readonly options: AttributeChoiceOptions;
+    readonly run: (nodeId: number, action: ClickAction, mode: AllocMode) => unknown;
+  },
+): void {
+  const { onAllocatePath, choices } = context.options;
+  if (picker.path === undefined || onAllocatePath === undefined) {
+    context.run(picker.nodeId, { attribute, kind: "allocate" }, picker.mode);
+    return;
+  }
+  choices?.onPathAttribute(attribute);
+  onAllocatePath(picker.path, picker.mode);
+}
+
 /** Runs the actions that do not open the picker. */
 function useClickRunner(
   options: AttributeChoiceOptions,
@@ -148,7 +173,7 @@ function useAttributeChoice(options: AttributeChoiceOptions): AttributeChoiceCon
         held: reachable ? heldAttribute() : undefined,
       });
       if (action.kind === "ask") {
-        setPicker({ buildGeneration, mode, nodeId });
+        setPicker({ buildGeneration, mode, nodeId, path: pathIn(nodeId, mode) });
         return false;
       }
       setPicker(undefined);
@@ -179,7 +204,7 @@ function useAttributeChoice(options: AttributeChoiceOptions): AttributeChoiceCon
     handleChoose: (attribute) => {
       setPicker(undefined);
       if (picker !== undefined && target !== undefined) {
-        run(target.id, { attribute, kind: "allocate" }, picker.mode);
+        allocatePicked(picker, attribute, { options, run });
       }
     },
     handleClose: useCallback(() => {
