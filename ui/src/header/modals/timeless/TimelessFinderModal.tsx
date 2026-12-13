@@ -43,9 +43,13 @@ function TimelessFinderModal({
         <TimelessFinderOptions
           catalog={catalog}
           options={options}
+          saved={selection.saved}
           onChange={(patch) => {
             selection.setOptions(patch);
             operation.clear();
+          }}
+          onSave={(fields) => {
+            selection.save(fields);
           }}
         />
         {showFilters && (
@@ -65,10 +69,14 @@ function TimelessFinderModal({
             fallback={selection.fallback}
             jewelType={options.jewelType}
             load={actions.timelessFallbackWeights}
+            mode={selection.saved.fallback_weight_mode}
             mods={catalog?.searchable_mods ?? NO_MODS}
             onChange={(jewelType, next) => {
               selection.setFallback(jewelType, next);
               operation.clear();
+            }}
+            onMode={(mode) => {
+              selection.save({ fallback_weight_mode: mode });
             }}
           />
         )}
@@ -91,13 +99,13 @@ function TimelessFinderModal({
           conqueror !== undefined && (
             <TimelessResults
               result={operation.result}
-              socketAllocated={socket.allocated}
-              onApply={(seed, replace) => {
+              socketWarning={selection.saved.socket_allocate && !socket.allocated}
+              onApply={(seed) => {
                 operation.apply({
                   conqueror: conqueror.name,
                   jewel_type: request.jewel_type,
-                  replace_existing: replace,
                   seed,
+                  socket_jewel: selection.saved.socket_allocate,
                   socket_node_id: socket.node_id,
                 });
               }}

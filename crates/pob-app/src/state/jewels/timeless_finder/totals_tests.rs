@@ -27,7 +27,7 @@ fn militant_faith(
 #[test]
 fn total_strength_counts_the_notables_and_the_small_passives() -> TestResult {
     let state = finder_state("total-strength")?;
-    let result = state.find_timeless_seeds(&request(vec![filter("total_strength", 0)], false))?;
+    let result = state.find_timeless_seeds(&request(vec![filter("total_strength", 0.0)], false))?;
 
     // Seed 13000 adds 20 Strength to notable 16. Each seed adds 2 Strength to small passive 17
     // (`Strength`) and 4 to small passive 18: upstream scores 20 + 2 + 4.
@@ -40,13 +40,13 @@ fn total_strength_counts_the_notables_and_the_small_passives() -> TestResult {
     );
 
     // Only allocated passives count: none gets Strength.
-    let result = state.find_timeless_seeds(&request(vec![filter("total_strength", 0)], true))?;
+    let result = state.find_timeless_seeds(&request(vec![filter("total_strength", 0.0)], true))?;
     assert_eq!(result.total_matches, 0);
     // The total replaces the additions that it sums.
     assert!(
         state
             .find_timeless_seeds(&request(
-                vec![filter("karui_notable_add_strength", 0)],
+                vec![filter("karui_notable_add_strength", 0.0)],
                 false
             ))
             .is_err()
@@ -58,14 +58,15 @@ fn total_strength_counts_the_notables_and_the_small_passives() -> TestResult {
 fn total_devotion_counts_militant_faith_points() -> TestResult {
     let state = finder_state("total-devotion")?;
     let result =
-        state.find_timeless_seeds(&militant_faith(vec![filter("total_devotion", 0)], false))?;
+        state.find_timeless_seeds(&militant_faith(vec![filter("total_devotion", 0.0)], false))?;
 
     // Notables get 5 Devotion, the attribute passive 10, the other small passive 5.
     assert_eq!(result.total_matches, 8001);
     assert_eq!(scores(&result)[0], (2000, 25.0, 2));
-    // Seeds 3000 and 4000 replace a notable, so it gets no Devotion.
+    // Seeds 3000 and 4000 replace a notable, so it gets no Devotion and the seed scores 20, under
+    // the Minimum Node Weight.
     let result =
-        state.find_timeless_seeds(&militant_faith(vec![filter("total_devotion", 2)], false))?;
+        state.find_timeless_seeds(&militant_faith(vec![filter("total_devotion", 25.0)], false))?;
     assert_eq!(result.total_matches, 7999);
     Ok(())
 }
@@ -73,7 +74,7 @@ fn total_devotion_counts_militant_faith_points() -> TestResult {
 #[test]
 fn militant_faith_counts_the_devotion_of_protected_notables() -> TestResult {
     let state = finder_state("protect-devotion")?;
-    let mut search = militant_faith(vec![filter("templar_notable_zeal", 0)], true);
+    let mut search = militant_faith(vec![filter("templar_notable_zeal", 0.0)], true);
     let unprotected = state.find_timeless_seeds(&search)?;
     search.protected_nodes = vec![15];
     let protected = state.find_timeless_seeds(&search)?;
@@ -91,7 +92,7 @@ fn militant_faith_counts_the_devotion_of_protected_notables() -> TestResult {
 fn militant_faith_needs_a_score_of_one_while_it_protects_some_notables() -> TestResult {
     let mut state = finder_state("protect-min")?;
     state.import_build(&BUILD.replace("nodes=\"1,10,15\"", "nodes=\"1,10,15,16\""))?;
-    let mut search = militant_faith(vec![filter("templar_notable_zeal", 0)], true);
+    let mut search = militant_faith(vec![filter("templar_notable_zeal", 0.0)], true);
     search.protected_nodes = vec![15];
     let result = state.find_timeless_seeds(&search)?;
 

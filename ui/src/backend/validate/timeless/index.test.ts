@@ -27,7 +27,9 @@ const REQUEST: TimelessSeedSearchRequest = {
   allocated_only: false,
   conqueror: "Kaom",
   fallback_filters: [],
-  filters: [{ min_count: 1, mod_id: "karui_notable_double_damage", second_weight: 1, weight: 2.5 }],
+  filters: [
+    { min_weight: 0, mod_id: "karui_notable_double_damage", second_weight: 1, weight: 2.5 },
+  ],
   jewel_type: LETHAL_PRIDE,
   node_distance: 0,
   protected_nodes: [],
@@ -36,8 +38,8 @@ const REQUEST: TimelessSeedSearchRequest = {
 const APPLY_REQUEST = {
   conqueror: "Kaom",
   jewel_type: LETHAL_PRIDE,
-  replace_existing: true,
   seed: 10_500,
+  socket_jewel: true,
   socket_node_id: SOCKET,
 };
 
@@ -92,7 +94,7 @@ describe("timeless finder IPC", () => {
 
   it("passes the fallback request and parses negative weights", async () => {
     const weights = [
-      { min_count: 0, mod_id: "karui_notable_strength", second_weight: 1, weight: -1.25 },
+      { min_weight: 0, mod_id: "karui_notable_strength", second_weight: 1, weight: -1.25 },
     ];
     const invoke = vi.fn<Invoke>().mockResolvedValueOnce(weights);
     Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
@@ -105,7 +107,7 @@ describe("timeless finder IPC", () => {
     expect(() => parseTimelessFallbackWeights({}, "fallback")).toThrow("array");
     expect(() =>
       parseTimelessFallbackWeights([{ mod_id: "a", second_weight: 1, weight: 1 }], "fallback"),
-    ).toThrow("min_count");
+    ).toThrow("min_weight");
   });
 
   it("rejects missing nullable values and malformed nested catalog fields", async () => {
@@ -175,13 +177,13 @@ describe("timeless finder IPC", () => {
 });
 
 describe("timeless finder browser backend", () => {
-  it("ranks scores and ties, limits results, and respects minimum counts", async () => {
+  it("ranks scores and ties, limits results, and respects minimum weights", async () => {
     const mock = await loadedMock();
     const result = await mock.findTimelessSeeds({
       ...REQUEST,
       filters: [
-        ...REQUEST.filters.map((filter) => ({ ...filter, min_count: 0 })),
-        { min_count: 0, mod_id: "karui_notable_strength", second_weight: 1, weight: 4 },
+        ...REQUEST.filters,
+        { min_weight: 0, mod_id: "karui_notable_strength", second_weight: 1, weight: 4 },
       ],
     });
     expect(result.results.map(({ seed, total_score }) => [seed, total_score])).toStrictEqual([
@@ -192,7 +194,7 @@ describe("timeless finder browser backend", () => {
     const strict = await mock.findTimelessSeeds({
       ...REQUEST,
       filters: [
-        { min_count: 2, mod_id: "karui_notable_double_damage", second_weight: 1, weight: 1 },
+        { min_weight: 2, mod_id: "karui_notable_double_damage", second_weight: 1, weight: 1 },
       ],
     });
     expect(strict.results).toStrictEqual([]);
@@ -203,7 +205,7 @@ describe("timeless finder browser backend", () => {
     const request = {
       ...REQUEST,
       conqueror: "Doryani",
-      filters: [{ min_count: 0, mod_id: "vaal_notable_life", second_weight: 1, weight: 1 }],
+      filters: [{ min_weight: 0, mod_id: "vaal_notable_life", second_weight: 1, weight: 1 }],
       jewel_type: 1,
     };
     const all = await mock.findTimelessSeeds(request);
@@ -215,7 +217,7 @@ describe("timeless finder browser backend", () => {
     );
   });
 
-  it("adds a pool item for an unallocated socket and replaces a socketed jewel in place", async () => {
+  it("adds a new item each time and sockets it only with Socket Jewel", async () => {
     const mock = await loadedMock();
     const pooled = await mock.applyTimelessSeed(APPLY_REQUEST);
     expect(pooled.jewel_sockets).toStrictEqual([]);
@@ -224,10 +226,15 @@ describe("timeless finder browser backend", () => {
     );
     await mock.undoBuild();
     await mock.togglePassiveNode(SOCKET, 0);
+    const unsocketed = await mock.applyTimelessSeed({ ...APPLY_REQUEST, socket_jewel: false });
+    expect(unsocketed.jewel_sockets.map((entry) => entry.item_id)).toStrictEqual([null]);
+    await mock.undoBuild();
     const socketed = await mock.applyTimelessSeed(APPLY_REQUEST);
     const replaced = await mock.applyTimelessSeed({ ...APPLY_REQUEST, seed: 12_000 });
-    expect(replaced.all_items).toHaveLength(socketed.all_items.length);
-    expect(replaced.jewel_sockets).toStrictEqual(socketed.jewel_sockets);
+    expect(replaced.all_items).toHaveLength(socketed.all_items.length + 1);
+    expect(replaced.jewel_sockets.map((entry) => entry.item_id)).toStrictEqual([
+      replaced.all_items.at(-1)?.id,
+    ]);
     expect(replaced.tree_annotations.timeless_nodes[0]?.stats).toStrictEqual([
       "5% chance to deal Double Damage",
     ]);

@@ -7,13 +7,17 @@ import type {
   TimelessConquerorOption,
   TimelessFinderCatalog,
   TimelessJewelTypeOption,
+  TimelessModFilter,
   TimelessSeedSearchRequest,
   TimelessSocketOption,
 } from "../../../backend/types";
 import { changedSaved, savedConqueror, savedOptions } from "./saved/saved-finder";
-import type { FinderFilter } from "./TimelessFilters";
+import { leastScore, validFilter } from "./saved/search-list";
+import type { FinderFilter } from "./saved/search-list";
 import type { FinderOptions } from "./TimelessFinderOptions";
 import { PROTECTING_TYPES } from "./TimelessNodeFilter";
+import type { SavedFinder } from "./saved/use-saved-finder";
+import { useSavedFinder } from "./saved/use-saved-finder";
 import { useState } from "react";
 import { useTimelessCatalog } from "./use-timeless-catalog";
 
@@ -29,32 +33,18 @@ interface FinderSelection {
   /** The fallback weights of the selected jewel type. */
   readonly fallback: readonly FinderFilter[];
   readonly request: TimelessSeedSearchRequest | undefined;
+  /** The saved state of the finder (`<TimelessData>`). */
+  readonly saved: SavedTimelessFinder;
+  /** Saves `fields` of the finder state that the search does not read. */
+  readonly save: (fields: Partial<SavedTimelessFinder>) => void;
   readonly setOptions: (patch: Partial<FinderOptions>) => void;
   readonly setFilters: (filters: readonly FinderFilter[]) => void;
   readonly setFallback: (jewelType: number, fallback: readonly FinderFilter[]) => void;
 }
 
-/** Fallback weights and the jewel type that they belong to. */
-interface FallbackList {
-  readonly jewelType: number;
-  readonly filters: readonly FinderFilter[];
-}
-
-function validFilter({ min_count, second_weight, weight }: FinderFilter): boolean {
-  return (
-    Number.isSafeInteger(min_count) &&
-    min_count >= 0 &&
-    [weight, second_weight].every((each) => Number.isFinite(each) && each >= 0)
-  );
-}
-
-/** A fallback weight can be negative: a generated weight of a passive that lowers the stat. */
-function validFallback({ min_count, second_weight, weight }: FinderFilter): boolean {
-  return (
-    Number.isSafeInteger(min_count) &&
-    min_count >= 0 &&
-    [weight, second_weight].every((each) => Number.isFinite(each))
-  );
+/** The filter of a search: `required` asks for a score of at least 0.001. */
+function modFilter(filter: FinderFilter): TimelessModFilter {
+  return { ...filter, min_weight: leastScore(filter.min_weight) };
 }
 
 /** The protected passives that the request sends: only with Filter Nodes, as upstream. */
@@ -73,16 +63,16 @@ function searchRequest(
   if (
     options.socketId === undefined ||
     filters.length + fallback.length === 0 ||
-    !filters.every((filter) => validFilter(filter)) ||
-    !fallback.every((filter) => validFallback(filter))
+    !filters.every((filter) => validFilter(filter, false)) ||
+    !fallback.every((filter) => validFilter(filter, true))
   ) {
     return undefined;
   }
   return {
     allocated_only: options.allocatedOnly,
     conqueror: options.conqueror,
-    fallback_filters: fallback,
-    filters,
+    fallback_filters: fallback.map((filter) => modFilter(filter)),
+    filters: filters.map((filter) => modFilter(filter)),
     jewel_type: options.jewelType,
     node_distance: options.nodeDistance,
     protected_nodes: protectedNodes(options),
@@ -101,17 +91,6 @@ function preferredSocket(
   );
 }
 
-/** The fallback weights of `jewelType`. A list of another jewel type is not shown. */
-function useFallbackList(jewelType: number): Pick<FinderSelection, "fallback" | "setFallback"> {
-  const [list, setList] = useState<FallbackList>();
-  return {
-    fallback: list?.jewelType === jewelType ? list.filters : [],
-    setFallback: (type, filters) => {
-      setList({ filters, jewelType: type });
-    },
-  };
-}
-
 /** Whether the catalog is loaded and the conqueror has a lookup table. */
 function canSearch(
   catalogState: Pick<FinderSelection, "error" | "pending">,
@@ -122,47 +101,50 @@ function canSearch(
   );
 }
 
-/** The saved state of the finder, and the save of a change by the user. */
-interface SavedFinder {
-  readonly saved: SavedTimelessFinder;
-  readonly onSave: (state: SavedTimelessFinder) => void;
+/** The conqueror that the user picks, else the saved one, else the first. */
+function pickedConqueror(
+  jewel: TimelessJewelTypeOption | undefined,
+  picks: FinderOptions,
+  saved: SavedTimelessFinder,
+): TimelessConquerorOption | undefined {
+  return (
+    jewel?.conquerors.find((entry) => entry.name === picks.conqueror) ??
+    savedConqueror(jewel, saved) ??
+    jewel?.conquerors[0]
+  );
 }
 
 function useTimelessOptions(
   load: IpcClient["timelessFinderCatalog"],
-  { onSave, saved }: SavedFinder,
+  savedFinder: SavedFinder,
 ): FinderSelection {
-  const [picks, setPicks] = useState(() => savedOptions(saved));
-  const [state, setState] = useState(saved);
-  const [filters, setFilters] = useState<readonly FinderFilter[]>([]);
-  const { fallback, setFallback } = useFallbackList(picks.jewelType);
+  const [picks, setPicks] = useState(() => savedOptions(savedFinder.saved));
   const catalogState = useTimelessCatalog(picks.jewelType, load);
+  const mods = catalogState.pending ? undefined : catalogState.catalog?.searchable_mods;
+  const lists = useSavedFinder(savedFinder, picks.jewelType, mods);
   const jewel = catalogState.catalog?.jewel_types.find((entry) => entry.id === picks.jewelType);
-  const conqueror =
-    jewel?.conquerors.find((entry) => entry.name === picks.conqueror) ??
-    savedConqueror(jewel, state) ??
-    jewel?.conquerors[0];
+  const conqueror = pickedConqueror(jewel, picks, lists.state);
   const socket = preferredSocket(catalogState.catalog?.sockets, picks.socketId);
   const options = { ...picks, conqueror: conqueror?.name ?? "", socketId: socket?.node_id };
   return {
     ...catalogState,
     conqueror,
-    fallback,
-    filters,
+    fallback: lists.fallback,
+    filters: lists.filters,
     jewel,
     options,
     request: canSearch(catalogState, conqueror)
-      ? searchRequest(options, filters, fallback)
+      ? searchRequest(options, lists.filters, lists.fallback)
       : undefined,
-    setFallback,
-    setFilters,
+    save: lists.saveFields,
+    saved: lists.state,
+    setFallback: lists.setFallback,
+    setFilters: lists.setFilters,
     setOptions: (patch) => {
-      const next = changedSaved(state, patch, { jewel, options });
-      setState(next);
-      onSave(next);
+      lists.save((current) => changedSaved(current, patch, { jewel, options }));
       if (patch.jewelType !== undefined) {
         setPicks({ ...picks, ...patch, conqueror: "", protectedNodes: [] });
-        setFilters([]);
+        lists.resetRows();
       } else if (patch.socketId === undefined) {
         setPicks({ ...picks, ...patch });
       } else {

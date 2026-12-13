@@ -56,7 +56,11 @@ interface TimelessModFilter {
   readonly weight: number;
   /** Score of each point of the second roll (`nodeWeight2`). Jewels with fixed stats ignore it. */
   readonly second_weight: number;
-  readonly min_count: number;
+  /**
+   * Least score of the matches of the filter (`Minimum Node Weight`). Seeds with a lower score are
+   * left out. 0 is no least score.
+   */
+  readonly min_weight: number;
 }
 
 interface TimelessSeedSearchRequest {
@@ -112,7 +116,8 @@ interface ApplyTimelessSeedRequest {
   readonly socket_node_id: number;
   readonly seed: number;
   readonly conqueror: string;
-  readonly replace_existing: boolean;
+  /** Whether the jewel goes into the socket when the tree allocates it (`Socket Jewel`). */
+  readonly socket_jewel: boolean;
 }
 
 interface TimelessCommands {

@@ -138,7 +138,7 @@ function parseTimelessFallbackWeights(
   return value.map((entry: unknown, index) => {
     const filter = expectRecord(entry, command, `weights[${index}]`);
     return {
-      min_count: readCount(filter, "min_count", command),
+      min_weight: expectNumber(filter, "min_weight", command),
       mod_id: expectString(filter, "mod_id", command),
       second_weight: expectNumber(filter, "second_weight", command),
       weight: expectNumber(filter, "weight", command),

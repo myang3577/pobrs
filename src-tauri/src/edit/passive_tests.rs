@@ -356,7 +356,7 @@ fn timeless_request() -> TimelessSeedSearchRequest {
             mod_id: DOUBLE_DAMAGE.to_owned(),
             weight: 2.0,
             second_weight: 1.0,
-            min_count: 1,
+            min_weight: 0.0,
         }],
         jewel_type: 2,
         socket_node_id: 5,
@@ -367,7 +367,7 @@ fn timeless_apply() -> ApplyTimelessSeedRequest {
     ApplyTimelessSeedRequest {
         conqueror: "Kaom".to_owned(),
         jewel_type: 2,
-        replace_existing: true,
+        socket_jewel: true,
         seed: 10_500,
         socket_node_id: 5,
     }

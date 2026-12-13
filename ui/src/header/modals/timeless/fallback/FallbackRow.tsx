@@ -4,10 +4,9 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { FinderFilter } from "../saved/search-list";
 import type { JSX } from "react";
-import type { TimelessModFilter } from "../../../../backend/types";
-
-type FallbackFilter = Required<TimelessModFilter>;
+import { MinimumWeightInput } from "../TimelessFilters";
 
 function weightText(weight: number): string {
   if (Number.isNaN(weight)) {
@@ -47,9 +46,9 @@ function FallbackRow({
   onRemove,
 }: {
   readonly name: string;
-  readonly filter: FallbackFilter;
+  readonly filter: FinderFilter;
   readonly rolls: boolean;
-  readonly onEdit: (patch: Partial<FallbackFilter>) => void;
+  readonly onEdit: (patch: Partial<FinderFilter>) => void;
   readonly onRemove: () => void;
 }): JSX.Element {
   return (
@@ -69,6 +68,13 @@ function FallbackRow({
           })}
         </label>
       )}
+      <MinimumWeightInput
+        label={`Fallback minimum node weight for ${name}`}
+        value={filter.min_weight}
+        onChange={(min_weight) => {
+          onEdit({ min_weight });
+        }}
+      />
       <button type="button" aria-label={`Remove fallback ${name}`} onClick={onRemove}>
         Remove
       </button>
@@ -77,4 +83,3 @@ function FallbackRow({
 }
 
 export { FallbackRow };
-export type { FallbackFilter };

@@ -3,7 +3,11 @@
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop, eslint/no-ternary */
 
 import { PROTECTING_TYPES, RECLAIMED_MALEVOLENCE, TimelessNodeFilter } from "./TimelessNodeFilter";
-import type { TimelessFinderCatalog, TimelessSocketOption } from "../../../backend/types";
+import type {
+  SavedTimelessFinder,
+  TimelessFinderCatalog,
+  TimelessSocketOption,
+} from "../../../backend/types";
 import type { JSX } from "react";
 import type { TimelessNodeOption } from "../../../backend/types/timeless";
 
@@ -16,6 +20,81 @@ interface FinderOptions {
   readonly nodeDistance: number;
   /** Allocated passives that a seed must not replace. */
   readonly protectedNodes: readonly number[];
+}
+
+const MILITANT_FAITH = 4;
+/** The saved position of the first entry of a list. */
+const FIRST_POSITION = 1;
+
+/** Upstream's `devotionVariants`, in list order. The build saves the position, from 1. */
+const DEVOTION_MODIFIERS = [
+  "Any",
+  "Totem Damage",
+  "Brand Damage",
+  "Channelling Damage",
+  "Area Damage",
+  "Elemental Damage",
+  "Elemental Resistances",
+  "Effect of non-Damaging Ailments",
+  "Elemental Ailment Duration",
+  "Duration of Curses",
+  "Minion Attack and Cast Speed",
+  "Minions Accuracy Rating",
+  "Mana Regen",
+  "Mana Cost (legacy)",
+  "Mana Cost Efficiency",
+  "Non-Curse Aura Effect",
+  "Defences from Shield",
+] as const;
+
+/** The options that the build saves and the seed search does not read, and their save. */
+interface SavedOptions {
+  readonly saved: SavedTimelessFinder;
+  readonly onSave: (fields: Partial<SavedTimelessFinder>) => void;
+}
+
+/**
+ * A Devotion modifier of Militant Faith. Upstream's trade search reads them; `pobrs` only saves
+ * them.
+ */
+function devotionSelect(
+  label: string,
+  field: "devotion_variant1" | "devotion_variant2",
+  { onSave, saved }: SavedOptions,
+): JSX.Element {
+  return (
+    <label>
+      {label}
+      <select
+        value={saved[field]}
+        onChange={(event) => {
+          onSave({ [field]: Number(event.currentTarget.value) });
+        }}
+      >
+        {DEVOTION_MODIFIERS.map((name, index) => (
+          <option key={name} value={index + FIRST_POSITION}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** `Socket Jewel`: whether an applied seed goes into its socket (`socketAllocate`). */
+function socketJewelBox({ onSave, saved }: SavedOptions): JSX.Element {
+  return (
+    <label title="Applying a seed also equips the jewel in its jewel socket. The socket must be allocated on your current tree; if it isn't, the jewel is only added to your item list. A jewel already in that socket is replaced.">
+      <input
+        type="checkbox"
+        checked={saved.socket_allocate}
+        onChange={(event) => {
+          onSave({ socket_allocate: event.currentTarget.checked });
+        }}
+      />
+      Socket Jewel
+    </label>
+  );
 }
 
 function socketLabel(socket: TimelessSocketOption): string {
@@ -44,11 +123,12 @@ function TimelessFinderOptions({
   catalog,
   options,
   onChange,
+  ...saved
 }: {
   readonly catalog: TimelessFinderCatalog | undefined;
   readonly options: FinderOptions;
   readonly onChange: (patch: Partial<FinderOptions>) => void;
-}): JSX.Element {
+} & SavedOptions): JSX.Element {
   const jewel = catalog?.jewel_types.find((entry) => entry.id === options.jewelType);
   return (
     <>
@@ -109,12 +189,20 @@ function TimelessFinderOptions({
         />
         Only allocated nodes
       </label>
+      {socketJewelBox(saved)}
       {options.allocatedOnly && (
         <TimelessNodeFilter
           protectable={protectable(catalog, options)}
           options={options}
           onChange={onChange}
         />
+      )}
+      {options.jewelType === MILITANT_FAITH && (
+        <fieldset className="timeless-selects">
+          <legend>Devotion modifiers</legend>
+          {devotionSelect("First Devotion modifier", "devotion_variant1", saved)}
+          {devotionSelect("Second Devotion modifier", "devotion_variant2", saved)}
+        </fieldset>
       )}
     </>
   );

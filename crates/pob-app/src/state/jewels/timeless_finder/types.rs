@@ -101,8 +101,10 @@ pub struct TimelessModFilter {
     /// For Glorious Vanity and the Abyss jewels, the score of each point of the roll of the
     /// second stat (`nodeWeight2`). Finite and at least zero. Other jewels ignore it.
     pub second_weight: f64,
-    /// Fewest passives that must get the Legion passive. Seeds with fewer are left out.
-    pub min_count: usize,
+    /// Least score of the matches of the filter (`Minimum Node Weight`, the fourth column of
+    /// `searchList`). Seeds with a lower score are left out. 0 is no least score. Finite and at
+    /// least zero.
+    pub min_weight: f64,
 }
 
 /// Search of the seeds of a timeless jewel in one socket.
@@ -200,9 +202,9 @@ pub struct ApplyTimelessSeedRequest {
     pub seed: u32,
     /// Conqueror of the jewel type.
     pub conqueror: String,
-    /// When true and the socket holds a jewel of the same unique, that item changes in place.
-    /// Else a new item is added.
-    pub replace_existing: bool,
+    /// Whether the jewel goes into the socket when the active spec allocates it (`Socket Jewel`,
+    /// `socketAllocate`). Else it only goes into the item list.
+    pub socket_jewel: bool,
 }
 
 /// Result of putting a timeless jewel into a socket.

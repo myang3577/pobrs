@@ -2,12 +2,8 @@
 /* oxlint-disable react/no-multi-comp, react-perf/jsx-no-new-function-as-prop */
 /* oxlint-disable eslint/no-ternary, eslint/no-magic-numbers */
 
-// The toggle receives a mutable DOM event.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
-
 import type { TimelessSeedMatch, TimelessSeedSearchResult } from "../../../backend/types";
 import type { JSX } from "react";
-import { useState } from "react";
 
 function MatchedPassives({ result }: { readonly result: TimelessSeedMatch }): JSX.Element {
   return (
@@ -78,14 +74,14 @@ function SeedTable({
 
 function TimelessResults({
   result,
-  socketAllocated,
+  socketWarning,
   onApply,
 }: {
   readonly result: TimelessSeedSearchResult;
-  readonly socketAllocated: boolean;
-  readonly onApply: (seed: number, replace: boolean) => void;
+  /** Whether `Socket Jewel` is on and the tree does not allocate the socket. */
+  readonly socketWarning: boolean;
+  readonly onApply: (seed: number) => void;
 }): JSX.Element {
-  const [replace, setReplace] = useState(true);
   return (
     <>
       <p role="status">
@@ -94,27 +90,12 @@ function TimelessResults({
       </p>
       {result.results.length > 0 && (
         <>
-          <label>
-            <input
-              type="checkbox"
-              checked={replace}
-              onChange={(event) => {
-                setReplace(event.currentTarget.checked);
-              }}
-            />
-            Replace existing jewel in socket
-          </label>
-          {!socketAllocated && (
+          {socketWarning && (
             <p className="muted">
-              Apply adds the jewel to the item pool. Allocate this socket to use it.
+              That jewel socket is not allocated, so the jewel will only be added to your items.
             </p>
           )}
-          <SeedTable
-            result={result}
-            onApply={(seed) => {
-              onApply(seed, replace);
-            }}
-          />
+          <SeedTable result={result} onApply={onApply} />
         </>
       )}
     </>

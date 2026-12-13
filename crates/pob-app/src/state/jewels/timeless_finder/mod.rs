@@ -103,9 +103,10 @@ impl AppState {
         })
     }
 
-    /// Adds the unique timeless jewel of `request` to the item list and puts it into the socket
-    /// when the active spec allocates the socket. With `replace_existing`, a jewel of the same
-    /// unique in the socket changes in place. The change is one undo step.
+    /// Adds the unique timeless jewel of `request` to the item list as a new item. With
+    /// `socket_jewel`, it goes into the socket when the active spec allocates the socket, in
+    /// place of the jewel there (`TimelessJewelListControl:OnSelClick`). The change is one undo
+    /// step.
     ///
     /// # Errors
     ///
@@ -132,23 +133,11 @@ impl AppState {
             let doc = state.active_build_mut()?;
             let spec = active_spec(doc).ok_or_else(|| not_found("passive tree spec"))?;
             let socket = request.socket_node_id;
-            let socketed = spec.nodes.contains(&socket);
-            let replaced = spec.sockets.get(&socket).copied().filter(|id| {
-                request.replace_existing
-                    && doc
-                        .items
-                        .iter()
-                        .any(|item| item.id == *id && item_name(&item.text) == Some(kind.item_name))
-            });
-            let item_id = replaced.unwrap_or_else(|| next_item_id(doc));
-            let item = new_raw_item(item_id, &text);
-            match doc.items.iter_mut().find(|item| item.id == item_id) {
-                Some(existing) => *existing = item,
-                None => doc.items.push(item),
-            }
+            let socketed = request.socket_jewel && spec.nodes.contains(&socket);
+            let item_id = next_item_id(doc);
+            doc.items.push(new_raw_item(item_id, &text));
             if socketed {
                 let spec = active_spec_mut(doc).ok_or_else(|| not_found("passive tree spec"))?;
-                spec.sockets.retain(|_, held| *held != item_id);
                 spec.sockets.insert(socket, item_id);
             }
             Ok(TimelessSeedApplied { item_id, socketed })

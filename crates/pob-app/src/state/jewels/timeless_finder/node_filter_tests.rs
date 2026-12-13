@@ -18,7 +18,7 @@ fn matched(result: &TimelessSeedSearchResult, seed: u32) -> Option<usize> {
 #[test]
 fn node_distance_adds_the_unallocated_passives_within_reach() -> TestResult {
     let state = finder_state("distance")?;
-    let mut search = request(vec![filter("karui_notable_strength", 1)], true);
+    let mut search = request(vec![filter("karui_notable_strength", 1.0)], true);
 
     // Seed 12000 replaces both notables, but only notable 15 is allocated.
     let allocated = state.find_timeless_seeds(&search)?;
@@ -39,7 +39,7 @@ fn node_distance_adds_the_unallocated_passives_within_reach() -> TestResult {
 #[test]
 fn only_militant_faith_and_reclaimed_malevolence_protect_allocated_passives() -> TestResult {
     let state = finder_state("protect")?;
-    let mut search = request(vec![filter("karui_notable_strength", 1)], true);
+    let mut search = request(vec![filter("karui_notable_strength", 1.0)], true);
     search.protected_nodes = vec![15];
 
     // Lethal Pride cannot protect a passive.

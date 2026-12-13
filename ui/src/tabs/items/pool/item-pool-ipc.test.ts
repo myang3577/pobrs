@@ -153,8 +153,8 @@ describe("item diff preview and pool CRUD IPC validators and mock backend", () =
     const onSpec2 = await client.applyTimelessSeed({
       conqueror: "Doryani",
       jewel_type: 1,
-      replace_existing: false,
       seed: 100,
+      socket_jewel: true,
       socket_node_id: 8,
     });
     const afterReset = await client.resetTree();

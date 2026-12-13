@@ -48,8 +48,8 @@ impl AppState {
     ///
     /// Returns an error if no `PoE` 1 build is imported, its game data is not loaded, it has no
     /// passive spec, or the request is not valid: an unknown jewel type, socket, or conqueror, no
-    /// filters, a repeated or unknown Legion passive id, a weight that is not finite, or a
-    /// negative weight of a filter.
+    /// filters, a repeated or unknown Legion passive id, a weight that is not finite, a negative
+    /// weight of a filter, or a negative minimum weight.
     pub fn timeless_search_snapshot(
         &self,
         request: &TimelessSeedSearchRequest,
@@ -149,6 +149,12 @@ impl FilterCheck<'_> {
             {
                 return Err(AppError::InvalidInput(format!(
                     "weight of filter {:?} must be finite and at least zero",
+                    filter.mod_id
+                )));
+            }
+            if !filter.min_weight.is_finite() || filter.min_weight < 0.0 {
+                return Err(AppError::InvalidInput(format!(
+                    "minimum weight of filter {:?} must be finite and at least zero",
                     filter.mod_id
                 )));
             }

@@ -233,6 +233,8 @@ test("finds a Timeless Jewel seed, sockets it, and undoes the edit", async ({ pa
   await topSeed.getByText("1 match").click();
   await expect(topSeed.getByText("notable 4 → Double Damage")).toBeVisible();
   await expect(topSeed.getByText("5% chance to deal Double Damage")).toBeVisible();
+  // Upstream sockets a found jewel only with `Socket Jewel`.
+  await finder.getByRole("checkbox", { name: "Socket Jewel" }).check();
   await topSeed.getByRole("button", { name: "Apply Seed" }).click();
 
   await expect(finder).toBeHidden();

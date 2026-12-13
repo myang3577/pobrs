@@ -56,7 +56,7 @@ describe("timeless finder fallback weights", () => {
     expect(search).toHaveBeenCalledWith(
       expect.objectContaining({
         fallback_filters: [
-          { min_count: 0, mod_id: "vaal_notable_life", second_weight: 2.5, weight: 10 },
+          { min_weight: 0, mod_id: "vaal_notable_life", second_weight: 2.5, weight: 10 },
         ],
       }),
     );
@@ -73,18 +73,21 @@ describe("timeless finder fallback weights", () => {
     expect(search).toHaveBeenCalledWith(
       expect.objectContaining({
         fallback_filters: [
-          { min_count: 0, mod_id: "karui_notable_strength", second_weight: 0, weight: -2.5 },
+          { min_weight: 0, mod_id: "karui_notable_strength", second_weight: 0, weight: -2.5 },
         ],
         filters: [],
       }),
     );
 
-    // The list belongs to its jewel type.
+    fireEvent.click(screen.getByRole("button", { name: "Remove fallback Strength" }));
+    expect(screen.queryByRole("list", { name: "Fallback Nodes" })).toBeNull();
+    // A new jewel type clears the list, as upstream's `updateSearchList("", true)`.
+    fireEvent.click(screen.getByRole("button", { name: "Generate" }));
+    await screen.findByLabelText("Fallback weight for Strength");
     change("Jewel Type", "3");
     await screen.findByRole("option", { name: "Sort by Full DPS" });
-    expect(screen.queryByRole("list", { name: "Fallback Nodes" })).toBeNull();
     change("Jewel Type", "2");
-    fireEvent.click(await screen.findByRole("button", { name: "Remove fallback Strength" }));
+    await screen.findByRole("option", { name: "Sort by Full DPS" });
     expect(screen.queryByRole("list", { name: "Fallback Nodes" })).toBeNull();
   });
 
