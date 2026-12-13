@@ -8,8 +8,7 @@ use super::lines::tags_text;
 use super::rules::{SkillContext, calc_mod};
 use super::skill_buffs::SkillBuff;
 use super::{Exported, SkillExports};
-use crate::calc::offence::mechanics::skill_cooldown;
-use crate::calc::offence::skill_stats::primary_duration;
+use crate::calc::buffs::warcry::{WarcrySkill, uptime};
 
 /// Warcry power: its override, or its base with its increase, at least the minimum.
 fn warcry_power(ctx: &SkillContext<'_>) -> f64 {
@@ -21,22 +20,6 @@ fn warcry_power(ctx: &SkillContext<'_>) -> f64 {
     let base = db.sum(ModType::Base, &["WarcryPower"], &cfg)
         * (1.0 + db.sum(ModType::Inc, &["WarcryPower"], &cfg) / 100.0);
     base.max(db.sum(ModType::Base, &["MinimumWarcryPower"], &cfg))
-}
-
-/// The part of the time that the warcry is active.
-fn uptime(ctx: &SkillContext<'_>) -> f64 {
-    if ctx
-        .env
-        .db
-        .flag(&["Condition:WarcryMaxHit"], &EvalConfig::default())
-    {
-        return 1.0;
-    }
-    let duration = primary_duration(ctx.env, ctx.skill_db, ctx.setup, ctx.cfg);
-    let tick_rate = ctx.env.misc.server_tick_rate;
-    let cooldown = skill_cooldown(ctx.skill_db, ctx.cfg, ctx.setup, ctx.level_def, tick_rate)
-        .map_or(0.0, |cooldown| cooldown.value);
-    (duration / cooldown).min(1.0)
 }
 
 pub(super) fn export(exports: &mut SkillExports, ctx: &SkillContext<'_>, buff: &SkillBuff<'_>) {
@@ -65,9 +48,15 @@ pub(super) fn export(exports: &mut SkillExports, ctx: &SkillContext<'_>, buff: &
         );
         m.tags = Some(tags_text(&tags));
     }
+    let skill = WarcrySkill {
+        db: ctx.skill_db,
+        cfg: ctx.cfg,
+        setup: ctx.setup,
+        level_def: ctx.level_def,
+    };
     let mult = calc_mod(ctx.skill_db, ctx.cfg, &["BuffEffect"])
         * calc_mod(ctx.skill_db, ctx.cfg, &["Magnitude"])
-        * uptime(ctx);
+        * uptime(ctx.env, &skill);
     exports
         .warcries
         .insert(buff.name.to_owned(), Exported::new(mult, mods));

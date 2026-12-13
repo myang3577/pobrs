@@ -74,8 +74,8 @@ fn convert_mod_val(kind: ModType, tpl_val: &Value, value: f64) -> Option<ModValu
     }
 }
 
-/// The number that upstream keeps as the value of a `FLAG` modifier, which `pobrs` reads as true.
-/// A modifier of a stat takes the value of the stat (`mergeLevelMod`).
+/// The number that upstream keeps as the value of a `FLAG` modifier, which is true. A modifier of a
+/// stat takes the value of the stat (`mergeLevelMod`).
 fn flag_number(kind: ModType, tpl_val: &Value, stat_value: Option<f64>) -> Option<f64> {
     match tpl_val {
         _ if kind != ModType::Flag => None,
@@ -160,6 +160,10 @@ impl Sink<'_> {
         if info.unscalable {
             tags.push(ModTag::Unscalable);
         }
+        // A buff keeps the number of a flag: the buff lists show it, and a merge of two buffs
+        // keeps the greater one (`mergeBuff`).
+        let mod_val =
+            flag_number(kind, &template.value, stat_value).map_or(mod_val, ModValue::Number);
         let modifier = make_mod(&template.name, kind, mod_val, self.source, template, tags);
         self.setup.global_mods.push(GlobalMod {
             effect_type: info.effect_type,
@@ -171,7 +175,6 @@ impl Sink<'_> {
             modifier,
             scalar,
             raw_tags: template.tags.clone(),
-            flag_number: flag_number(kind, &template.value, stat_value),
         });
     }
 

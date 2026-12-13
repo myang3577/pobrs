@@ -100,6 +100,9 @@ pub struct Poe2MiscConstants {
     pub accuracy_falloff_end: f64,
     /// Highest accuracy penalty from distance in percent.
     pub max_accuracy_range_penalty: f64,
+    /// The scaling of damage in player versus player combat.
+    #[serde(flatten)]
+    pub pvp: super::PvpConstants,
     /// Stun multiplier of physical damage.
     pub physical_stun_mult: f64,
     /// Stun multiplier of melee damage.

@@ -313,6 +313,7 @@ pub(super) fn calculate(
         &taken_hits,
         (configured_not_hit, effective_deflect_multi, total_damage),
     );
+    taken::record_pvp_taken(env, out);
     degen::calculate(env, &damages, out);
 }
 

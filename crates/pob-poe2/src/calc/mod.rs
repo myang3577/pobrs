@@ -30,7 +30,7 @@ use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
-pub use breakdown::{CalcError, SUPPORTED_BREAKDOWN_STATS, stat_breakdown};
+pub use breakdown::{CalcError, SUPPORTED_BREAKDOWN_STATS, stat_breakdown, stat_breakdown_with};
 pub use items::{build_planner_item_text, character_runes, item_card};
 pub use items::{compatible_runes, find_base, resolved_runes, rune_influences};
 pub use items::{
@@ -39,7 +39,7 @@ pub use items::{
 };
 pub use output::{CalcOutput, CalcResult, GroupSpiritReservation};
 pub use setup::gem_stat_requirement;
-use setup::weapon_sets::{self, OtherWeaponSet};
+use setup::weapon_sets::{self, MainGroupChoices, OtherWeaponSet};
 pub use setup::weapon_sets::{
     FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets, skill_groups_listed,
 };
@@ -117,11 +117,21 @@ fn calculate_with(
 ) -> CalcResult {
     let known = skill::with_known_gems(doc, game.data);
     let doc = known.as_ref().unwrap_or(doc);
+    let calcs = request
+        .calcs_group
+        .and_then(|group| doc.with_calcs_group(group));
+    let doc = calcs.as_ref().unwrap_or(doc);
     let clamped = skill::with_main_group_in_list(doc);
     let doc = clamped.as_ref().unwrap_or(doc);
-    let (resolved, env) = weapon_sets::resolve_granted(doc, game, request.mode, |doc, env| {
-        skill::with_granted_groups_of(doc, env, &game)
-    });
+    let choices = if calcs.is_some() {
+        MainGroupChoices::Calcs
+    } else {
+        MainGroupChoices::Main
+    };
+    let (resolved, env) =
+        weapon_sets::resolve_granted(doc, game, (request.mode, choices), |doc, env| {
+            skill::with_granted_groups_of(doc, env, &game)
+        });
     let Performed {
         doc,
         mut env,

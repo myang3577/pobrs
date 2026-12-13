@@ -106,6 +106,34 @@ pub(in crate::calc) fn rate(b: &mut Breakdowns, name: &str, rate: &Rate<'_>) {
     b.set(name, lines);
 }
 
+/// `breakdown.SealGainTime` (`CalcOffence.lua:972-981`): the base gain frequency, with the
+/// increased gain frequency (`inc`, a fraction) and the action speed as factors.
+pub(in crate::calc) fn seal_gain_time(
+    b: &mut Breakdowns,
+    (base, inc): (f64, f64),
+    action_speed: f64,
+    cooldown: f64,
+) {
+    let increased = 1.0 + inc;
+    let mut lines = Vec::new();
+    MultiChain::new(Some((
+        format!("{}s ^8(base gain frequency)", f(base, 2)),
+        base,
+    )))
+    .label("Gain frequency:")
+    .factor(
+        format!("{} ^8(increased/reduced gain frequency)", f(increased, 2)),
+        increased,
+    )
+    .factor(
+        format!("{} ^8(action speed modifier)", f(action_speed, 2)),
+        action_speed,
+    )
+    .total(format!("= {}s ^8per Seal", f(cooldown, 2)))
+    .write(&mut lines);
+    b.set("SealGainTime", lines);
+}
+
 /// A time per throw from a rate and its time modifier, such as `breakdown.TrapThrowingTime`.
 pub(in crate::calc) fn throwing_time(
     b: &mut Breakdowns,

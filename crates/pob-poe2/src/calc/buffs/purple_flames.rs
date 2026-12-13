@@ -56,7 +56,6 @@ pub(super) fn buff(
                 ("unscalable".to_owned(), Value::Bool(true)),
             ]),
         }],
-        flag_number: None,
     })
 }
 

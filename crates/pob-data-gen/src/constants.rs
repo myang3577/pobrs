@@ -8,6 +8,7 @@ mod high_precision;
 mod monster_table;
 mod poe1;
 mod poe2;
+mod pvp;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -27,6 +28,7 @@ pub use poe2::{
     Poe2CharacterConstants, Poe2Constants, Poe2GameConstants, Poe2MiscConstants,
     Poe2MonsterConstants, Poe2MonsterTables,
 };
+pub use pvp::PvpConstants;
 
 /// Tag attached to a [`StatModTemplate`], such as `Condition`, `Multiplier`, or `SkillType`.
 ///
