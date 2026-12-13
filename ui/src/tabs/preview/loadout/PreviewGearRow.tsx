@@ -1,7 +1,7 @@
+import { useCallback, useId } from "react";
 import { ItemCard } from "../../items/card/ItemCard";
 import type { JSX } from "react";
 import type { PreviewGearEntry } from "./preview-gear";
-import { useCallback } from "react";
 
 interface PreviewGearRowProps {
   readonly entry: PreviewGearEntry;
@@ -24,8 +24,17 @@ function inactiveAttr(inactive: boolean): "true" | undefined {
   return undefined;
 }
 
+function describedBy(isPreviewed: boolean, tooltipId: string): string | undefined {
+  if (isPreviewed) {
+    return tooltipId;
+  }
+  return undefined;
+}
+
 /** One gear row: slot name, rarity-colored item button, and hover/focus ItemCard tooltip. */
 function PreviewGearRow({ entry, isPreviewed, onHide, onShow }: PreviewGearRowProps): JSX.Element {
+  const tooltipId = useId();
+
   const handleShow = useCallback(() => {
     onShow(entry.key);
   }, [entry.key, onShow]);
@@ -33,15 +42,6 @@ function PreviewGearRow({ entry, isPreviewed, onHide, onShow }: PreviewGearRowPr
   const handleHide = useCallback(() => {
     onHide(entry.key);
   }, [entry.key, onHide]);
-
-  const handleKeyDown = useCallback(
-    (event: { readonly key: string }) => {
-      if (event.key === "Escape") {
-        onHide(entry.key);
-      }
-    },
-    [entry.key, onHide],
-  );
 
   return (
     <li
@@ -53,16 +53,16 @@ function PreviewGearRow({ entry, isPreviewed, onHide, onShow }: PreviewGearRowPr
       <button
         type="button"
         className={`preview-gear-item item-card-${entry.rarity}`}
+        aria-describedby={describedBy(isPreviewed, tooltipId)}
         onMouseEnter={handleShow}
         onMouseLeave={handleHide}
         onFocus={handleShow}
         onBlur={handleHide}
-        onKeyDown={handleKeyDown}
       >
         {entry.title}
       </button>
       {isPreviewed && (
-        <div className="preview-item-tooltip" role="tooltip">
+        <div id={tooltipId} className="preview-item-tooltip" role="tooltip">
           <ItemCard
             raw={entry.raw}
             base={entry.craftState}

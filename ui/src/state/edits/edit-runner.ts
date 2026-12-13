@@ -99,11 +99,11 @@ function useEditRunner(context: BuildEditsContext): EditRunnerState {
 
   const exportBuild = useCallback(
     async (): Promise<ExportedBuild | undefined> =>
-      run(async () => {
-        const result = await requestExport();
-        setNotice("Exported the active build.");
-        return result;
-      }),
+      run(async () =>
+        requestExport(() => {
+          setNotice("Exported the active build.");
+        }),
+      ),
     [requestExport, run, setNotice],
   );
 

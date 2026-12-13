@@ -49,14 +49,18 @@ function renderEditsHook({
   queue,
 }: RenderEditsOptions): ReturnType<
   typeof renderHook<
-    { readonly build: BuildView | undefined; readonly edits: ReturnType<typeof useBuildEdits> },
+    {
+      readonly build: BuildView | undefined;
+      readonly edits: ReturnType<typeof useBuildEdits>;
+      readonly notice: string;
+    },
     unknown
   >
 > {
   return renderHook(() => {
     const { build, buildRevision, buildSnapshotRef, setBuild } = useBuildSnapshot(initialBuild);
     const [, setError] = useState("");
-    const [, setNotice] = useState("");
+    const [notice, setNotice] = useState("");
     const edits = useBuildEdits({
       build,
       buildGenerationRef,
@@ -68,7 +72,7 @@ function renderEditsHook({
       setError,
       setNotice,
     });
-    return { build, edits };
+    return { build, edits, notice };
   });
 }
 
@@ -115,6 +119,44 @@ describe(createMutationQueue, () => {
     await expect(first).resolves.toBe("committed");
     await expect(second).rejects.toThrow("nothing to undo");
     await expect(third).resolves.toBe("after failure");
+  });
+
+  it("calls the failure listeners before the next task starts", async () => {
+    const queue = createMutationQueue();
+    const events: string[] = [];
+    const removeListener = queue.onFailure(() => {
+      events.push("failure");
+    });
+    const failed = queue.enqueue(async () => {
+      throw new Error("view failed");
+    });
+    const next = queue.enqueue(async () => events.push("next"));
+    await expect(failed).rejects.toThrow("view failed");
+    await next;
+    removeListener();
+    const later = queue.enqueue(async () => {
+      throw new Error("later");
+    });
+    await expect(later).rejects.toThrow("later");
+    expect(events).toStrictEqual(["failure", "next"]);
+  });
+
+  it("applies the export notice in queue order, also when the export is shared", async () => {
+    const client = createMockClient();
+    const initialBuild = await loadInitialBuild(client);
+    const pending = createDeferred<ExportedBuild>();
+    vi.spyOn(client, "exportBuild").mockReturnValueOnce(pending.promise);
+    const { result } = renderEditsHook({ client, initialBuild, queue: createMutationQueue() });
+
+    await act(async () => {
+      const quiet = result.current.edits.exportBuildQuietly();
+      const interactive = result.current.edits.exportBuild();
+      const saved = result.current.edits.handleSaveNotes(() => "after export");
+      pending.resolve({ share_code: "CODE", xml: "<PathOfBuilding/>" });
+      await Promise.all([quiet, interactive, saved]);
+    });
+    expect(result.current.build?.notes).toBe("after export");
+    expect(result.current.notice).toBe("");
   });
 
   it("shares pending exports across callers until an edit enters the queue", async () => {

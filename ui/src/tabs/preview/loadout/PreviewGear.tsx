@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { JSX } from "react";
 import type { PreviewGearEntry } from "./preview-gear";
 import { PreviewGearRow } from "./PreviewGearRow";
@@ -26,6 +26,23 @@ function PreviewGear({ items }: PreviewGearProps): JSX.Element {
       return current;
     });
   }, []);
+
+  useEffect(() => {
+    if (previewKey === NO_PREVIEW) {
+      return (): void => {
+        // No Escape listener while no item card is open.
+      };
+    }
+    function handleKeyDown(event: { readonly key: string }): void {
+      if (event.key === "Escape") {
+        setPreviewKey(NO_PREVIEW);
+      }
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return (): void => {
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [previewKey]);
 
   if (items.length === EMPTY) {
     return (

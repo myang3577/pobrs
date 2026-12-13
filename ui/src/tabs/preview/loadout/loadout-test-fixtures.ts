@@ -1,0 +1,196 @@
+// Test fixtures mirror BuildView payloads from Rust, including null for Option::None.
+/* oxlint-disable unicorn/no-null */
+
+import type {
+  BuildView,
+  Game,
+  GemColor,
+  GemView,
+  ItemView,
+  SkillGroupView,
+} from "../../../backend/types";
+import { demoBuild } from "../../../backend/mock-demo";
+import { parseMockItemCraftState } from "../../../backend/mock-build/item-controls";
+
+const FIRST_INDEX = 0;
+const LEVEL_ONE = 1;
+const LEVEL_TWENTY = 20;
+const QUALITY_TWENTY = 20;
+const QUALITY_ZERO = 0;
+
+function resolveNumber(value: number | null | undefined, fallback: number): number | null {
+  if (value === undefined) {
+    return fallback;
+  }
+  return value;
+}
+
+function makeItem(
+  game: Game,
+  spec: {
+    readonly active?: boolean;
+    readonly id: number;
+    readonly mod?: string;
+    readonly rarity: "MAGIC" | "NORMAL" | "RARE" | "UNIQUE";
+    readonly slot: string;
+    readonly title: string;
+  },
+): ItemView {
+  const modLine = spec.mod ?? "+20 to maximum Life";
+  const raw = `Rarity: ${spec.rarity}\n${spec.title}\n${modLine}`;
+  return {
+    active: spec.active ?? true,
+    craft_state: parseMockItemCraftState(game, raw),
+    id: spec.id,
+    raw,
+    slot: spec.slot,
+    title: spec.title,
+  };
+}
+
+function makeBuild(game: Game, overrides: Partial<BuildView> = {}): BuildView {
+  return {
+    ...demoBuild(game, true),
+    ...overrides,
+  };
+}
+
+function makeRarityBuild(): BuildView {
+  return makeBuild("poe1", {
+    items: [
+      makeItem("poe1", { id: 1, rarity: "NORMAL", slot: "Weapon 1", title: "Rusted Sword" }),
+      makeItem("poe1", { id: 2, rarity: "MAGIC", slot: "Helmet", title: "Sturdy Helm" }),
+      makeItem("poe1", {
+        id: 3,
+        mod: "+88 to maximum Life",
+        rarity: "RARE",
+        slot: "Body Armour",
+        title: "Eagle Coat",
+      }),
+      makeItem("poe1", { id: 4, rarity: "UNIQUE", slot: "Belt", title: "Mageblood" }),
+    ],
+  });
+}
+
+function makeGem(spec: {
+  readonly color?: GemColor | undefined;
+  readonly enabled?: boolean;
+  readonly isGranted?: boolean;
+  readonly isSupport?: boolean;
+  readonly level?: number | null;
+  readonly name: string;
+  readonly quality?: number | null;
+  readonly skillId?: string | null;
+}): GemView {
+  return {
+    color: spec.color,
+    corruption: null,
+    count: 1,
+    enabled: spec.enabled ?? true,
+    is_granted: spec.isGranted ?? false,
+    is_support: spec.isSupport ?? false,
+    level: resolveNumber(spec.level, LEVEL_TWENTY),
+    name_spec: spec.name,
+    part_count: 0,
+    quality: resolveNumber(spec.quality, QUALITY_ZERO),
+    skill_id: spec.skillId ?? null,
+    skill_mine_count: null,
+    skill_part: null,
+    skill_stage_count: null,
+    vaal_skills: [],
+  };
+}
+
+function makeGroup(base: SkillGroupView, overrides: Partial<SkillGroupView>): SkillGroupView {
+  return {
+    ...base,
+    ...overrides,
+  };
+}
+
+function demoBaseGroup(build: BuildView): SkillGroupView {
+  const [first] = build.skills;
+  if (first === undefined) {
+    throw new Error("expected demo build to have a skill group");
+  }
+  return first;
+}
+
+function makeExplodeGem(): GemView {
+  return makeGem({
+    isGranted: true,
+    level: LEVEL_ONE,
+    name: "",
+    quality: QUALITY_ZERO,
+    skillId: "EnemyExplode",
+  });
+}
+
+function makeExplodeGroup(
+  template: SkillGroupView,
+  overrides: Partial<SkillGroupView> = {},
+): SkillGroupView {
+  return makeGroup(template, {
+    active_skill_gems: [FIRST_INDEX],
+    active_skills: ["Enemy Explode"],
+    gems: [makeExplodeGem()],
+    label: "On Kill Monster Explosion",
+    slot: null,
+    source: "Explode",
+    ...overrides,
+  });
+}
+
+function makeMixedGemBuild(): BuildView {
+  const base = demoBuild("poe1", true);
+  const template = demoBaseGroup(base);
+  return {
+    ...base,
+    main_socket_group: 1,
+    skills: [
+      makeGroup(template, {
+        enabled: true,
+        gems: [
+          makeGem({
+            color: "dex",
+            enabled: false,
+            isSupport: true,
+            name: "Hypothermia",
+            quality: QUALITY_TWENTY,
+          }),
+          makeGem({ color: "str", name: "Cleave", quality: QUALITY_TWENTY }),
+          makeGem({ color: "int", isSupport: true, name: "Arcane Surge" }),
+          makeGem({ color: undefined, isSupport: true, name: "Empower" }),
+        ],
+        label: "Main",
+        slot: "Weapon 1",
+      }),
+      makeGroup(template, {
+        enabled: false,
+        gems: [makeGem({ color: "str", name: "Determination" })],
+        label: "Auras",
+        slot: "Helmet",
+      }),
+      makeGroup(template, {
+        enabled: true,
+        gems: [makeGem({ color: "int", isGranted: true, name: "Aspect of the Spider" })],
+        granted_by: { name: "Fenumus' Shroud" },
+        label: null,
+        slot: "Body Armour",
+        source: "Item:9:Fenumus' Shroud",
+      }),
+    ],
+  };
+}
+
+export {
+  demoBaseGroup,
+  makeBuild,
+  makeExplodeGem,
+  makeExplodeGroup,
+  makeGem,
+  makeGroup,
+  makeItem,
+  makeMixedGemBuild,
+  makeRarityBuild,
+};

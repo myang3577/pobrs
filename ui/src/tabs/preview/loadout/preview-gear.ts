@@ -6,6 +6,7 @@ import type {
 } from "../../../backend/types";
 import { isToggleableConsumableSlot, weaponSlotSet } from "../../../header/game-metadata";
 import { consumableSlotsForGame } from "../../items/doll/doll-layout";
+import { equipmentSlots } from "../../items/doll/slots/equipment-slots";
 import { itemRarity } from "../../items/card/item-display";
 import { parseGearSocketSlot } from "../../items/doll/slots/gear-sockets";
 
@@ -96,18 +97,26 @@ function gearSocketsForParent(items: readonly ItemView[], parent: string): reado
   return matched.toSorted((left, right) => left.index - right.index).map((entry) => entry.item);
 }
 
+function hasEquippedParent(slot: string, items: readonly ItemView[]): boolean {
+  const parsed = parseGearSocketSlot(slot);
+  return parsed === undefined || items.some((item) => item.slot === parsed.parent);
+}
+
 function itemsForSlot(items: readonly ItemView[], slot: string): readonly ItemView[] {
   const main = items.find((item) => item.slot === slot);
-  const sockets = gearSocketsForParent(items, slot);
   if (main === undefined) {
-    return sockets;
+    return [];
   }
-  return [main, ...sockets];
+  return [main, ...gearSocketsForParent(items, slot)];
 }
 
 function collectEquippedEntries(build: BuildView): readonly PreviewGearEntry[] {
   const includeThird = usesThirdWeaponSet(build);
-  const allowed = build.items.filter((item) => isAllowedSlot(item.slot, includeThird));
+  const availableSlots = new Set(equipmentSlots(build.game, build));
+  const inAvailableSlots = build.items.filter(
+    (item) => availableSlots.has(item.slot) && isAllowedSlot(item.slot, includeThird),
+  );
+  const allowed = inAvailableSlots.filter((item) => hasEquippedParent(item.slot, inAvailableSlots));
   const ordered = orderedSlots(build, includeThird).flatMap((slot) => itemsForSlot(allowed, slot));
   const placed = new Set(ordered.map((item) => item.slot));
   const extras = allowed.filter((item) => !placed.has(item.slot));
