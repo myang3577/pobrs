@@ -81,6 +81,8 @@ pub(super) fn skill_state(
             state.set_flag(flag, true);
         }
     }
+    state.set_flag("decayInteraction", out.number("DecayUptimeRatio").is_some());
+    state.set_flag("removesDecay", out.number("DecayBonusUptime").is_some());
     set_average_flags(&mut state, average);
     if ctx.main.minion.is_some() {
         state.set_flag("minionSkill", true);

@@ -3,7 +3,7 @@
 use pob_core::mod_db::{EvalConfig, KeywordFlags, ModFlags, ModType, ModValue};
 
 use pob_core::breakdown::ailment::{DotMitigation, dot_eff_mult};
-use pob_core::breakdown::lua_format::ne;
+use pob_core::breakdown::lua_format::{f, ne};
 
 use super::super::ailments::{dmg_dot_keyword, enemy_dot_eff_mult, enemy_dot_parts, mod_mult};
 use super::super::dot::DotPassInputs;
@@ -19,6 +19,8 @@ struct DotType {
     damage: (f64, f64, f64, f64),
     /// Aura effect modifier of an aura skill.
     aura: Option<f64>,
+    /// Extra base damage while the target has Decay, and the fraction of time it applies.
+    decay_bonus: Option<(f64, f64)>,
 }
 
 fn eval_dot_type(
@@ -35,7 +37,13 @@ fn eval_dot_type(
     // Upstream reads only `skillData`. Item lines that set the `DoT` of a granted skill, such as
     // Bloodbarrier, give `<kind>Dot` BASE modifiers with a `SkillId` tag instead, so only that
     // skill sums them. Do not parse other lines to untagged `<kind>Dot` modifiers.
+    let decay_bonus = inputs
+        .setup
+        .data
+        .get(&format!("{key}IfDecay"))
+        .map(|bonus| (*bonus, inputs.env.decay_uptime.unwrap_or_default()));
     let base_val = inputs.setup.data.get(&key).copied().unwrap_or(0.0)
+        + decay_bonus.map_or(0.0, |(bonus, uptime)| bonus * uptime)
         + inputs.db.sum(ModType::Base, &[&key], inputs.cfg);
     if base_val <= 0.0 {
         return None;
@@ -67,6 +75,7 @@ fn eval_dot_type(
         eff_mult,
         damage: (base_val, inc, more, dot_mult),
         aura,
+        decay_bonus,
     })
 }
 
@@ -99,6 +108,15 @@ fn write_breakdowns(
     }
     let (base, inc, more, mult) = dot.damage;
     let mut lines = Vec::new();
+    if let Some((bonus, uptime)) = dot.decay_bonus {
+        lines.extend([
+            "Base damage per second:".to_owned(),
+            format!("{} ^8(base damage)", f(base - bonus * uptime, 1)),
+            format!("+ {} ^8(extra damage while target has Decay)", f(bonus, 1)),
+            format!("x {} ^8(Decay uptime)", f(uptime, 2)),
+            format!("= {}", f(base, 1)),
+        ]);
+    }
     let rest = [1.0, dot.aura.unwrap_or(1.0), dot.eff_mult];
     pob_core::breakdown::dot(base, (inc, more, mult), rest, dot.total).write(&mut lines);
     b.set(format!("{kind}Dot"), lines);
@@ -149,9 +167,15 @@ pub(in crate::calc::offence) fn generic_skill_dot(
     out: &mut Option<&mut CalcOutput>,
 ) -> SkillDot {
     let dot_cap = inputs.env.misc.dot_dps_cap;
-    let (total_instance, deals_dot) = collect_instance(inputs, dot_cap, out);
-    let can_stack = inputs.db.flag(&["DotCanStack"], inputs.cfg);
-    let corrupting_blood = !can_stack && inputs.db.flag(&["dotIsCorruptingBlood"], inputs.cfg);
+    let can_deal_dot = !inputs.db.flag(&["DealNoDamageOverTime"], inputs.cfg);
+    let (total_instance, deals_dot) = if can_deal_dot {
+        collect_instance(inputs, dot_cap, out)
+    } else {
+        (0.0, false)
+    };
+    let can_stack = can_deal_dot && inputs.db.flag(&["DotCanStack"], inputs.cfg);
+    let corrupting_blood =
+        can_deal_dot && !can_stack && inputs.db.flag(&["dotIsCorruptingBlood"], inputs.cfg);
     let total_dot = if can_stack {
         (total_instance * stack_multiplier(inputs, debuff_dur_mult)).min(dot_cap)
     } else if corrupting_blood {
@@ -176,7 +200,11 @@ pub(in crate::calc::offence) fn generic_skill_dot(
         } else {
             0.0
         },
-        decay: decay_dps(inputs, debuff_dur_mult, out),
+        decay: if can_deal_dot {
+            decay_dps(inputs, debuff_dur_mult, out)
+        } else {
+            0.0
+        },
         can_stack,
     }
 }

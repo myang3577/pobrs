@@ -10,6 +10,15 @@ use crate::mod_parser::tags::{
 special_lines! {
     pub(in crate::mod_parser) static FLASKS |c| {
         "flasks do not apply to you" => [flag("FlasksDoNotApplyToPlayer")],
+        "maximum amount of guard is based on maximum energy shield instead" => [
+            flag("GuardMaximumBasedOnEnergyShield"),
+        ],
+        "using a mana flask grants guard equal to (%d+)%% of flask's recovery amount for 4 seconds" => [
+            base("GuardFromManaFlaskRecovery", c.num(1)),
+        ],
+        "life flasks applied to you grant guard for 4 seconds equal to (%d+)%% of the life recovery they apply" => [
+            base("GuardFromLifeFlaskRecovery", c.num(1)),
+        ],
         "flasks apply to your zombies and spectres" => [
             flag("FlasksApplyToMinion")
                 .with_tag(ModTag::skill_name(&["Raise Zombie", "Raise Spectre"])),

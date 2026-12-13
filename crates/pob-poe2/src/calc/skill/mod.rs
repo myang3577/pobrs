@@ -16,7 +16,7 @@ mod support_colors;
 mod supports;
 pub(super) mod totems;
 
-pub(super) use self::stats::{base_crit_chance, base_multiplier, level_def};
+pub(super) use self::stats::{base_crit_chance, base_multiplier, decay, level_def};
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -124,6 +124,8 @@ pub(super) struct SkillSetup {
     pub global_mods: Vec<GlobalMod>,
     /// `SkillData` entries, for example `FireMin`.
     pub data: BTreeMap<String, f64>,
+    /// Decay rates from another stat set, when the selected set has no rates.
+    pub alternate_decay: decay::Rates,
     /// `SkillData` entries with a text value, for example `corpseExplosionDamageType`.
     pub text_data: BTreeMap<String, String>,
     /// Skill types of the active skill, including the types that supports add.
@@ -552,6 +554,7 @@ pub(super) fn build_skill(
             &mut setup,
         );
     }
+    setup.alternate_decay = decay::alternate_rates(skill, (level, quality), &ctx, &setup);
     setup
 }
 
