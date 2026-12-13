@@ -228,6 +228,19 @@ fn rejects_invalid_skills() {
 }
 
 #[test]
+fn accepts_poe2_skill_without_stat_sets() -> Result<(), Box<dyn std::error::Error>> {
+    let mut tables: serde_json::Value = serde_json::from_str(FIXTURE)?;
+    tables["game"] = serde_json::json!("poe2");
+    tables["skills"][0]["stat_sets"] = serde_json::json!([]);
+    let bundle: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(tables))?;
+    let skill = bundle
+        .skill_by_id("Fireball")
+        .ok_or("Fireball missing from loaded bundle")?;
+    assert_eq!(skill.stat_sets, Vec::new());
+    Ok(())
+}
+
+#[test]
 fn rejects_malformed_fields() {
     assert!(load("{").is_err());
     let missing = FIXTURE.replace("\"upstream_commit\": \"abc123\",", "");

@@ -168,6 +168,14 @@ fn filter_support_contexts<'a>(
         .collect()
 }
 
+/// Whether a granted effect can become an active skill of a socket group (`CalcSetup.lua:2336`).
+fn is_active_effect(effect: &SkillDef, enabled: bool) -> bool {
+    enabled
+        && !effect.is_support
+        && effect.side_bar == SideBar::Show
+        && !effect.stat_sets.is_empty()
+}
+
 /// The active skills that the enabled gems of a socket group grant, with the index of the gem:
 /// the skill of each gem, its additional skills, and the skills that support gems grant.
 pub(super) fn active_skills<'a>(
@@ -182,12 +190,7 @@ pub(super) fn active_skills<'a>(
             let granted_by_support = gem_skill(data, gem).is_some_and(|skill| skill.is_support);
             granted_effects(data, gem)
                 .into_iter()
-                .filter(|(effect, enabled)| {
-                    *enabled
-                        && !effect.is_support
-                        && effect.side_bar == SideBar::Show
-                        && !effect.stat_sets.is_empty()
-                })
+                .filter(|(effect, enabled)| is_active_effect(effect, *enabled))
                 .map(move |(skill, _)| {
                     let main = MainSkill {
                         skill,
@@ -214,9 +217,7 @@ pub(super) fn gem_supports<'a>(
     let mut supports: Vec<(&SkillDef, &GemSpec)> = Vec::new();
     let actives = granted_effects(data, gem)
         .into_iter()
-        .filter(|(effect, enabled)| {
-            *enabled && !effect.is_support && effect.side_bar == SideBar::Show
-        });
+        .filter(|(effect, enabled)| is_active_effect(effect, *enabled));
     for (effect, _) in actives {
         let mut types = effect.skill_types.iter().cloned().collect();
         for (support, support_gem) in link_supports(group_gems, data, effect, &mut types) {

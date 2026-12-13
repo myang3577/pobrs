@@ -245,9 +245,13 @@ fn check_references(gems: &[GemDef], skills: &HashMap<String, usize>) -> Result<
     Ok(())
 }
 
-fn check_skills(skills: &[SkillDef], minions: &BTreeMap<String, MinionDef>) -> Result<(), String> {
+fn check_skills(
+    game: Game,
+    skills: &[SkillDef],
+    minions: &BTreeMap<String, MinionDef>,
+) -> Result<(), String> {
     for skill in skills {
-        if skill.stat_sets.is_empty() {
+        if game == Game::Poe1 && skill.stat_sets.is_empty() {
             return Err(format!("skill {} has no stat sets", skill.id));
         }
         let mut seen = HashSet::new();
@@ -313,7 +317,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             "affix id",
             raw.item_affixes.iter().map(|affix| affix.id.as_str()),
         )?;
-        check_skills(&raw.skills, &raw.minions)?;
+        check_skills(raw.game, &raw.skills, &raw.minions)?;
         check_minions(raw.game, &raw.minions)?;
         check_jewel_radii(raw.game, &raw.jewel_radii)?;
         if raw.legion.nodes.is_empty() {
@@ -369,10 +373,11 @@ impl GameDataBundle {
     /// # Errors
     ///
     /// Returns a message if the file cannot be read, is not valid bundle JSON, has duplicate
-    /// bases, gem ids, or skill ids, has a skill without stat sets or with duplicate levels, has a
-    /// gem that grants an unknown skill, or has no Legion passives. Also returns a message if a
-    /// `PoE` 1 bundle lacks its tattoos, or its timeless jewel node index or lookup tables, or if a
-    /// `PoE` 2 bundle lacks jewel radii or a minion lacks the stats of a spectre or of a companion.
+    /// bases, gem ids, or skill ids, has a `PoE` 1 skill without stat sets or a skill with
+    /// duplicate levels, has a gem that grants an unknown skill, or has no Legion passives. Also
+    /// returns a message if a `PoE` 1 bundle lacks its tattoos, or its timeless jewel node index or
+    /// lookup tables, or if a `PoE` 2 bundle lacks jewel radii or a minion lacks the stats of a
+    /// spectre or of a companion.
     pub fn from_path(path: &Path) -> Result<Self, String> {
         let bytes =
             fs::read(path).map_err(|err| format!("failed to read {}: {err}", path.display()))?;

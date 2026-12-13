@@ -262,7 +262,8 @@ skill_def! {
     /// Upstream `altQualityStats` (`PoE 2`): the stats that quality adds instead of or besides
     /// [`SkillDef::quality_stats`] when the build has `GemlingQuality`.
     pub alt_quality_stats: Vec<QualityStatDef>,
-    /// Stat sets of the skill. Never empty.
+    /// Stat sets of the skill. Always non-empty for `PoE 1`; may be empty for `PoE 2` skills
+    /// without stat sets (such as command skills that cannot become active skills).
     pub stat_sets: Vec<StatSetDef>,
     /// Upstream `baseMods` of the granted effect (`PoE 1`): fixed modifiers added to the skill,
     /// for example `flag("auraCannotAffectSelf")` or `skill("buffAllies", true)`. Empty for

@@ -2,11 +2,13 @@
 //! count in Full DPS.
 
 use super::{gem, spell};
-use crate::common::builders::{eval_fixture, num, tree_and_constants};
+use crate::common::builders::{num, tree_and_constants};
 use crate::common::{eval_build_with_gems, map_entry, skill_def};
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe2::calc::{CalcOutput, Poe2GameData, calculate_build, gem_states};
+use pob_poe2::calc::{
+    CalcOutput, Poe2GameData, calculate_build, gem_states, group_active_skill_entries,
+};
 use serde_json::{Value, json};
 
 /// A spell whose damage is 10 at level 1 and 30 at level 2.
@@ -309,9 +311,9 @@ fn support_granted_skill_excludes_corruption_level_of_supported_gem() -> Result<
 }
 
 #[test]
-fn command_skill_with_empty_stat_set_calculates_without_error() -> Result<(), String> {
+fn skill_without_stat_sets_is_excluded_from_active_skills() -> Result<(), String> {
     let (tree, constants) = tree_and_constants(&[])?;
-    let command = skill_def(
+    let mut command = skill_def(
         "CommandSquireShieldWallPlayer",
         Some(1.0),
         &[
@@ -322,18 +324,34 @@ fn command_skill_with_empty_stat_set_calculates_without_error() -> Result<(), St
         &[],
         &json!([]),
     );
-    let xml = r#"<Skill mainActiveSkill="1" enabled="true">
-        <Gem nameSpec="Bolstered Bulwark" skillId="CommandSquireShieldWallPlayer" level="1" enabled="true"/>
-    </Skill>"#;
-    let none = json!([]);
-    let out = eval_fixture(
-        &tree,
-        &constants,
-        (&none, &none, &json!([command])),
-        "",
-        xml,
-        "",
-    )?;
-    assert_eq!(num(&out, "TotalDPS")?, 0.0);
+    command["stat_sets"] = json!([]);
+    let fireball = leveled_spell("Fireball", &["Spell", "Damage"]);
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe2",
+        "upstream_commit": "t",
+        "bases": [],
+        "gems": [],
+        "skills": [command, fireball],
+    })))
+    .map_err(|e| e.to_string())?;
+    let xml = r#"<PathOfBuilding2><Build level="1" className="Sorceress" mainSocketGroup="1"/>
+        <Tree activeSpec="1"><Spec classId="7" nodes=""/></Tree>
+        <Skills activeSkillSet="1"><SkillSet id="1">
+          <Skill mainActiveSkill="1" enabled="true">
+            <Gem nameSpec="Command: Shield Wall" skillId="CommandSquireShieldWallPlayer" level="1" enabled="true"/>
+            <Gem nameSpec="Fireball" skillId="Fireball" level="1" enabled="true"/>
+          </Skill>
+        </SkillSet></Skills></PathOfBuilding2>"#;
+    let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
+    let group = &doc.skill_sets[0].groups[0];
+    let entries: Vec<(usize, &str)> = group_active_skill_entries(&data, group)
+        .into_iter()
+        .map(|(gem_index, skill)| (gem_index, skill.id.as_str()))
+        .collect();
+    assert_eq!(entries, vec![(1, "Fireball")]);
+
+    let out = calculate_build(&doc, &tree, &data, &constants).output;
+    assert_eq!(num(&out, "FireMinBase")?, 10.0);
+    assert!(num(&out, "TotalDPS")? > 0.0);
     Ok(())
 }
