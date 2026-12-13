@@ -127,4 +127,31 @@ describe("preview tab", () => {
       expect(copyButton.textContent).toBe("Copied!");
     });
   });
+
+  it("renders Gear with rarity colors and hover item card", async () => {
+    await renderLoadedPoe1();
+    const gear = within(openPreviewPanel()).getByRole("region", { name: "Gear" });
+    const ringButton = within(gear).getByRole("button", { name: "Doom Bite — Steel Ring" });
+
+    expect(ringButton.className).toContain("item-card-rare");
+    fireEvent.mouseEnter(ringButton);
+    expect(within(gear).getByRole("tooltip").textContent).toContain("+10 to Strength");
+    fireEvent.mouseLeave(ringButton);
+    expect(within(gear).queryByRole("tooltip")).toBeNull();
+  });
+
+  it("renders Gems with main group marker and dimmed disabled supports", async () => {
+    await renderLoadedPoe1();
+    const gems = within(openPreviewPanel()).getByRole("region", { name: "Gems" });
+    const mainGroup = within(gems).getByRole("article", { name: "Main" });
+    const [, supportRow] = within(mainGroup).getAllByRole("listitem");
+
+    expect(mainGroup.dataset["main"]).toBe("true");
+    expect(
+      within(mainGroup)
+        .getAllByRole("listitem")
+        .map((row) => row.textContent),
+    ).toStrictEqual(["Cleave20/20", "Melee Physical Damage20/0"]);
+    expect(supportRow?.dataset["disabled"]).toBe("true");
+  });
 });

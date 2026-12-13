@@ -2,6 +2,7 @@ import "./preview.css";
 import type { BuildView } from "../../backend/types";
 import type { JSX } from "react";
 import { PreviewHeader } from "./PreviewHeader";
+import { PreviewLoadout } from "./loadout/PreviewLoadout";
 import { PreviewShareCode } from "./PreviewShareCode";
 import { PreviewStats } from "./PreviewStats";
 import type { Workbench } from "../../state/use-workbench";
@@ -35,6 +36,7 @@ function PreviewTab({ build, workbench }: PreviewTabProps): JSX.Element {
         </div>
         <PreviewShareCode loading={loading} shareCode={shareCode} />
       </div>
+      <PreviewLoadout build={build} />
     </section>
   );
 }

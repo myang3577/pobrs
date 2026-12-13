@@ -26,4 +26,18 @@ test("opens the Preview tab with header, key stats, and share code", async ({ pa
     await expect(shareBox).not.toHaveValue("");
     await expect(panel.getByRole("button", { name: "Copy share code" })).toBeVisible();
   });
+
+  await test.step("Shows equipped gear with hover item card and skill groups", async () => {
+    const gear = panel.getByRole("region", { name: "Gear" });
+    const ring = gear.getByRole("button", { name: "Doom Bite — Steel Ring" });
+    await expect(ring).toBeVisible();
+    await ring.hover();
+    await expect(gear.getByRole("tooltip")).toContainText("+10 to Strength");
+
+    const gems = panel.getByRole("region", { name: "Gems" });
+    const mainGroup = gems.getByRole("article", { name: "Main" });
+    await expect(mainGroup).toHaveAttribute("data-main", "true");
+    await expect(mainGroup).toContainText("Cleave");
+    await expect(mainGroup).toContainText("Melee Physical Damage");
+  });
 });
