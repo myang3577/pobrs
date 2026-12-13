@@ -298,6 +298,17 @@ pub(crate) fn skill_def(
     skill_with_stat_map(id, cast_time, types, base_flags, constants, &json!({}))
 }
 
+/// A spell that deals `min` to `max` physical damage.
+pub(crate) fn physical_spell(id: &str, min: f64, max: f64) -> Value {
+    skill_def(
+        id,
+        Some(1.0),
+        &["Spell", "Damage", "Physical"],
+        &["spell", "hit"],
+        &json!([{ "key": "min_phys", "value": min }, { "key": "max_phys", "value": max }]),
+    )
+}
+
 pub(crate) fn fire_spell(id: &str, min: f64, max: f64) -> Value {
     skill_def(
         id,

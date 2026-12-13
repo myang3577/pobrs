@@ -325,6 +325,7 @@ fn is_dual_wield(env: &Env, setup: &SkillSetup, main_weapon: &Weapon, is_attack:
         && env.gear.offhand.is_some()
         && !setup.types.contains("MainHandOnly")
         && !setup.skill_flags.contains("forceMainHand")
+        && !extra::uses_main_hand_martial_weapon(setup, env)
         && !is_ranged_weapon(&main_weapon.kind)
 }
 
