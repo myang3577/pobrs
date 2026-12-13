@@ -1,8 +1,8 @@
 //! Damage over time, ailment, hit chance, curse limit, and max hit outputs.
 
 use crate::common::{
-    eval_build, eval_simple, fire_spell, gem_slot, global_mod_skill, map_entry, skill_def,
-    skill_with_stat_map,
+    eval_build, eval_simple, fire_spell, gem_slot, global_mod_skill, map_entry, physical_spell,
+    skill_def, skill_with_stat_map,
 };
 use serde_json::json;
 
@@ -205,13 +205,7 @@ fn interpolated_stat_value_uses_actor_level_regardless_of_levels_len() -> Result
 
 #[test]
 fn broken_enemy_armour_zero_and_neg_armour_cap_100() -> Result<(), String> {
-    let phys_skill = skill_def(
-        "PhysSpell",
-        Some(1.0),
-        &["Spell", "Damage", "Physical"],
-        &["spell", "hit"],
-        &json!([{ "key": "min_phys", "value": 100.0 }, { "key": "max_phys", "value": 100.0 }]),
-    );
+    let phys_skill = physical_spell("PhysSpell", 100.0, 100.0);
     let broken = eval_simple(
         &json!([phys_skill]),
         &gem_slot("PhysSpell", false),

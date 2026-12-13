@@ -5,7 +5,7 @@ use pob_core::mod_db::{EvalConfig, ModStore, ModType};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillOrigin};
 use pob_data_gen::tree::PassiveTreeData;
 
-use crate::calc::tests::{constants, game_data, ranger_tree, test_env};
+use crate::calc::tests::{constants, game_data, ranger_tree, ranger_tree_of, test_env};
 use crate::calc::{Poe2GameData, buffs, calculate_build, with_changed_gems, with_granted_groups};
 
 #[test]
@@ -245,5 +245,50 @@ fn a_new_tree_group_comes_after_the_groups_of_the_build() -> Result<(), String> 
     assert_eq!(groups.len(), 2);
     assert_eq!(groups[1].source.as_deref(), Some("Tree:6"));
     assert_eq!(groups[1].gems[0].skill_id.as_deref(), Some("Barrier"));
+    Ok(())
+}
+
+/// A tree whose node 6 grants Virtuous Barrier only with its variant 1.
+fn variant_tree() -> Result<PassiveTreeData, String> {
+    let node = |id: u32, variants: serde_json::Value| {
+        serde_json::json!({ "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
+            "id": id, "name": "Node", "kind": "notable", "stats": [], "in_edges": [],
+            "out_edges": [], "grant_passive_points": 0, "variants": variants })
+    };
+    let barrier = serde_json::json!([
+        { "effect_id": 1, "name": "Barrier", "stats": ["Grants Skill: Virtuous Barrier"] },
+        { "effect_id": 2, "name": "Life", "stats": ["+10 to maximum Life"] }
+    ]);
+    ranger_tree_of(&[node(5, serde_json::json!([])), node(6, barrier)])
+}
+
+#[test]
+fn the_chosen_variant_of_a_node_grants_its_skill() -> Result<(), String> {
+    let (_, data, _) = barrier_build("", "Attack", "")?;
+    let tree = variant_tree()?;
+    let constants = constants()?;
+    let game = Poe2GameData {
+        tree: &tree,
+        data: &data,
+        constants: &constants,
+        conquest_source: None,
+    };
+    let doc = |effect: u32| {
+        BuildDocument::parse(&format!(
+            "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\" mainSocketGroup=\"1\"/>\
+            <Tree activeSpec=\"1\"><Spec classId=\"2\" nodes=\"6\"><Overrides><VariantOverride nodeId=\"6\" effectId=\"{effect}\"/></Overrides></Spec></Tree>\
+            <Items activeItemSet=\"1\"><ItemSet id=\"1\"/></Items>\
+            <Skills><Skill mainActiveSkill=\"1\" enabled=\"true\"><Gem nameSpec=\"Shot\" skillId=\"Shot\" level=\"1\" enabled=\"true\"/></Skill></Skills>\
+            <Config activeConfigSet=\"1\"><ConfigSet id=\"1\"></ConfigSet></Config></PathOfBuilding2>"
+        ))
+        .map_err(|e| e.to_string())
+    };
+    let synced = with_granted_groups(&doc(1)?, &game).ok_or("no group changes")?;
+    let groups = &synced.skill_sets[0].groups;
+    assert_eq!(groups.len(), 2);
+    assert_eq!(groups[1].source.as_deref(), Some("Tree:6"));
+    assert_eq!(groups[1].gems[0].skill_id.as_deref(), Some("Barrier"));
+    // The other variant grants no skill.
+    assert!(with_granted_groups(&doc(2)?, &game).is_none());
     Ok(())
 }

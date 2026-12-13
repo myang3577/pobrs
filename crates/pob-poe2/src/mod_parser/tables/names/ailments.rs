@@ -31,6 +31,7 @@ phrases! {
             names(&["AilmentMagnitude"]).keywords(KeywordFlags::IGNITE),
         "ignite magnitude" => names(&["AilmentMagnitude"]).keywords(KeywordFlags::IGNITE),
         "bleed magnitude" => names(&["AilmentMagnitude"]).keywords(KeywordFlags::BLEED),
+        "bleeding magnitude" => names(&["AilmentMagnitude"]).keywords(KeywordFlags::BLEED),
         "magnitude of poison" => names(&["AilmentMagnitude"]).keywords(KeywordFlags::POISON),
         "magnitude of poisons" => names(&["AilmentMagnitude"]).keywords(KeywordFlags::POISON),
         "magnitude of poison you inflict" =>

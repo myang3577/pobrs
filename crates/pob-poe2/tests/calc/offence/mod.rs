@@ -2,8 +2,8 @@
 
 mod ailments;
 pub(crate) mod barrage_repeats;
-pub(crate) mod crit_resistance_ignore;
 pub(crate) mod damage_gain_types;
+mod enemy_defences;
 pub(crate) mod leech;
 pub(crate) mod leech_and_crit;
 mod projectile_counts;

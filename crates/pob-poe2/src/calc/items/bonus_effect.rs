@@ -62,16 +62,27 @@ fn changed(env: &Env, mods: &[Mod], scale: f64) -> Vec<Mod> {
 }
 
 /// Adds the change of the bonuses of the equipped items to the modifiers that the items already
-/// give (`CalcSetup.lua:1666-1687`, `1856-1875` and `CalcPerform.lua:1540-1586`).
+/// give (`CalcSetup.lua:1590-1594`, `1672-1677`, `1862-1881` and `CalcPerform.lua:1540-1586`).
 pub(in crate::calc) fn apply(env: &mut Env) {
     for (name, mods) in std::mem::take(&mut env.gear.bonus_mods) {
+        if name == "Wand" {
+            // Only the bonuses of a wand can also be less.
+            let stat = "EffectOfBonusesFromWand";
+            let scale =
+                (1.0 + increased(env, name) / 100.0) * env.db.more(&[stat], &EvalConfig::default());
+            if (scale - 1.0).abs() > f64::EPSILON {
+                let changes = changed(env, &merged(&mods), scale);
+                env.db.add_list(&changes);
+            }
+            continue;
+        }
         let effect = match name {
             "Focus" => env.gear.focus_bonus,
             _ => increased(env, name),
         } / 100.0;
-        // Only wands and foci can have reduced bonuses.
+        // Foci can also have reduced bonuses.
         let applies = match name {
-            "Wand" | "Focus" => effect != 0.0,
+            "Focus" => effect != 0.0,
             _ => effect > 0.0,
         };
         if !applies {
@@ -79,10 +90,6 @@ pub(in crate::calc) fn apply(env: &mut Env) {
         }
         match name {
             "Quiver" | "Amulet" => env.db.scale_add_list(&mods, effect),
-            "Wand" => {
-                let changes = changed(env, &merged(&mods), 1.0 + effect);
-                env.db.add_list(&changes);
-            }
             _ => env.db.scale_add_list(&merged(&mods), effect),
         }
     }
@@ -129,6 +136,29 @@ mod tests {
         // The wand gives 33 * 0.6 = 19.8, which rounds down to 19. The focus loses 13.2.
         assert_eq!(pools("Wand", -40.0)?, (19.0, 12.0));
         assert_eq!(pools("Focus", -40.0)?, (20.0, 14.0));
+        Ok(())
+    }
+
+    #[test]
+    fn less_wand_bonuses_multiply_the_reduced_bonuses() -> Result<(), serde_json::Error> {
+        // Arcane Archery with 20% less and 20% reduced: 100 * 0.8 * 0.5 * 0.8 = 32.
+        let mut env = Env::new(&pob_fixtures::poe2_constants()?);
+        let mods = vec![Mod::number("EnergyShield", ModType::Base, 100.0)];
+        env.db.add_list(&mods);
+        for (mod_type, value) in [
+            (ModType::More, -50.0),
+            (ModType::More, -20.0),
+            (ModType::Inc, -20.0),
+        ] {
+            env.db
+                .add_mod(Mod::number("EffectOfBonusesFromWand", mod_type, value));
+        }
+        env.gear.bonus_mods.insert("Wand", mods);
+        apply(&mut env);
+        let shield = env
+            .db
+            .sum(ModType::Base, &["EnergyShield"], &EvalConfig::default());
+        assert!((shield - 32.0).abs() < 1e-9, "{shield}");
         Ok(())
     }
 

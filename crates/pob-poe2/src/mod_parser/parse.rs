@@ -12,7 +12,7 @@ use super::skill_names::{take_skill_name, take_skill_prefix};
 use super::tables::forms::Form;
 use super::tables::{self, CONDITIONS, FLAG_TYPES, FLAGS, FORMS, NAMES, PENETRATION, PREFIXES};
 use super::tables::{RESOURCES, SUFFIXES};
-use super::tags::{TagFields, condition, global_limit, multiplier, skill_type};
+use super::tags::{TagFields, condition, global_limit, multiplier, percent_stat, skill_type};
 
 /// Whether the scan looks for a skill name before or after the modifier name.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -48,6 +48,8 @@ struct Stats {
     extra: Scope,
     /// The scope of the first modifier only.
     first: Scope,
+    /// A tag of each modifier, in the order of `entries`.
+    own_tags: Vec<ModTag>,
 }
 
 impl Stats {
@@ -176,6 +178,15 @@ fn form_stats(form: Form, captures: &Captures, name: Scope, line: &mut String) -
         Form::Thorns => damage_stats(captures.text(3), added_range(captures), thorns),
         Form::ThornsOfOne => Stats {
             scope: Scope::default().flags(ModFlags::THORNS),
+            ..damage_stats(captures.text(1), (1.0, 1.0), thorns)
+        },
+        // The two percents are the minimum and the maximum, not the range of a roll.
+        Form::ThornsOfLife => Stats {
+            scope: Scope::default().flags(ModFlags::THORNS),
+            own_tags: vec![
+                percent_stat("Life", captures.num(2)),
+                percent_stat("Life", captures.num(3)),
+            ],
             ..damage_stats(captures.text(1), (1.0, 1.0), thorns)
         },
         Form::Immune => immune_stats(line),
@@ -368,6 +379,7 @@ fn immune_stats(line: &mut String) -> Stats {
 fn build(stats: Stats, scope: &Scope) -> Vec<Mod> {
     let suffix = stats.suffix.or(scope.suffix).unwrap_or_default();
     let first_tags = stats.first.tags;
+    let own_tags = stats.own_tags;
     stats
         .entries
         .into_iter()
@@ -380,6 +392,7 @@ fn build(stats: Stats, scope: &Scope) -> Vec<Mod> {
             if index == 0 {
                 modifier.tags.extend(first_tags.iter().cloned());
             }
+            modifier.tags.extend(own_tags.get(index).cloned());
             aim(modifier, scope)
         })
         .collect()

@@ -118,7 +118,10 @@ fn skills_named<'a>(
 
 /// The skill that `Grants Skill: <name>` grants (`gemIdLookup`, `ModParser.lua:2181-2194`). A
 /// support and a triggered version can have the name of another skill.
-fn skill_named<'a>(data: &'a GameDataBundle, name: &str) -> Option<&'a SkillDef> {
+pub(in crate::calc) fn skill_named<'a>(
+    data: &'a GameDataBundle,
+    name: &str,
+) -> Option<&'a SkillDef> {
     skills_named(data, name)
         .rfind(|skill| !skill.is_support && !is_triggered_version(skill))
         .or_else(|| skills_named(data, name).next())

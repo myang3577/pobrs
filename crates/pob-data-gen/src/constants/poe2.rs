@@ -135,6 +135,8 @@ pub struct Poe2MiscConstants {
     pub ignite_duration_base: f64,
     /// Base minion revival time in seconds.
     pub minion_revival_time_base: f64,
+    /// Base companion revival time in seconds.
+    pub companion_revival_time_base: f64,
     /// Base stun duration of minions in seconds.
     pub minion_base_stun_duration: f64,
     /// Damage multiplier of spectres and tamed beasts.

@@ -103,6 +103,7 @@ pub(in crate::mod_parser) static KEYSTONES: &[&str] = &[
     "Resonance",
     "Ritual Cadence",
     "Scarred Faith",
+    "Trarthan Ingenuity",
     "Trusted Kinship",
     "Unwavering Stance",
     "Vaal Pact",

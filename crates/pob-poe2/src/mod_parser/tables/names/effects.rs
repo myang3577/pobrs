@@ -144,6 +144,8 @@ phrases! {
         "amount of mana leeched" => names(&["ManaLeechAmount"]),
         "amount of life leeched" => names(&["LifeLeechAmount"]),
         "amount of energy shield leeched" => names(&["EnergyShieldLeechAmount"]),
+        "amount leeched" =>
+            names(&["LifeLeechAmount", "ManaLeechAmount", "EnergyShieldLeechAmount"]),
         "energy shield leech is instant" => names(&["InstantEnergyShieldLeech"]),
         "leech is instant" =>
             names(&["InstantEnergyShieldLeech", "InstantManaLeech", "InstantLifeLeech"]),

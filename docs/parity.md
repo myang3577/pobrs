@@ -433,10 +433,14 @@ representations:
 - **Skills by name**: `Trigger <skill> on Critical Hit` and `<skill> has no Reservation` select the
   skill by name. Upstream selects it by gem ID.
 - **Bloodbarrier**: The line sets the skill data of Bloodbarrier. Upstream sets skill stats.
+- **Granted skills**: An `ExtraSkill` modifier of a `Grants Skill` line holds the skill name of the
+  line, not a skill id. The parser does not check that the skill exists. The passive tree tooltip
+  finds the skill in the game data, and shows a line of a skill that no gem has as unsupported, as
+  upstream does. The socket groups of the build grant the skill.
 
 The parser does not read these lines, because another module reads them or they belong to removed
-content: `Grants Skill`, the conqueror lines of Timeless Jewels, the radius lines of jewels, and the
-lines about socketed gems, socket colors, and curses that an item casts.
+content: the conqueror lines of Timeless Jewels, the radius lines of jewels, and the lines about
+socketed gems, socket colors, and curses that an item casts.
 
 ## Passive Tree URL Divergences
 

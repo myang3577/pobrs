@@ -64,7 +64,7 @@ fn granted_groups_pass(
     let set_index = active_set_index(doc)?;
     let original = &doc.skill_sets[set_index].groups;
     let mut list = GrantedGroups::new(doc, set_index);
-    list.grant_tree_skills(&tree_skills(env, game.tree, game.data));
+    list.grant_tree_skills(&tree_skills(env, game.data));
     let has_flag = |name: &str| passives_have_flag(doc, *game, name);
     list.grant_item_skills(doc, original, game.data, &has_flag);
     list.grant_explosions(env, game.data);

@@ -45,6 +45,7 @@
     "IgnitePercentBase": 0.2,
     "IgniteDurationBase": 4,
     "MinionRevivalTimeBase": 7.5,
+    "CompanionRevivalTimeBase": 15,
     "MinionBaseStunDuration": 1,
     "SpectreBeastDamageFixup": 1.25,
     "maxHitSmoothingPasses": 8,

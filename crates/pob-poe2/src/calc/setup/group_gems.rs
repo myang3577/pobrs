@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use pob_core::build_xml::{BuildDocument, SkillGroup};
+use pob_core::mod_db::ModDB;
 use pob_data_gen::game_data::{GameDataBundle, GemDef};
 
 use super::gem_requirements::collect_gem_req;
@@ -139,28 +140,59 @@ pub(super) fn apply_group_gems(env: &mut Env, doc: &BuildDocument, data: &GameDa
         .state
         .set_multiplier("BlueSupportGems", f64::from(blue));
     env.support_gem_reqs = counts.map(|c| f64::from(c * 5));
-    let state = &mut env.db.state;
-    for (color, count) in [("Red", red), ("Green", green), ("Blue", blue)] {
-        let most = [red, green, blue].into_iter().max() == Some(count);
-        let only = [red, green, blue]
-            .iter()
-            .filter(|other| **other == count)
-            .count()
-            == 1;
-        if most && only {
-            state.set_condition(&format!("Majority{color}SocketedSupports"), true);
+    set_support_color_conditions(&mut env.db, counts);
+}
+
+/// Sets the conditions of the support colors that are most numerous (`CalcSetup.lua:2717-2731`).
+/// Only a color that has more supports than each other color is the majority, and each of equally
+/// numerous colors is most numerous.
+fn set_support_color_conditions(db: &mut ModDB<'_>, counts: [u32; 3]) {
+    let most = counts.into_iter().max().unwrap_or(0);
+    for (color, count) in ["Red", "Green", "Blue"].into_iter().zip(counts) {
+        if count != most {
+            continue;
+        }
+        let only = counts.iter().filter(|other| **other == count).count() == 1;
+        if only {
+            db.state
+                .set_condition(&format!("Majority{color}SocketedSupports"), true);
+        }
+        if most > 0 {
+            db.state
+                .set_condition(&format!("MostNumerous{color}SocketedSupports"), true);
         }
     }
-    // Of equal numbers, the first color counts.
-    let most_numerous = if red >= green && red >= blue {
-        "Red"
-    } else if green >= blue {
-        "Green"
-    } else {
-        "Blue"
-    };
-    state.set_condition(
-        &format!("MostNumerous{most_numerous}SocketedSupports"),
-        true,
-    );
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::mod_db::{EvalConfig, ModDB, ModStore};
+
+    use super::set_support_color_conditions;
+
+    /// The colors whose `<kind><color>SocketedSupports` condition is set for `counts`.
+    fn colors(counts: [u32; 3], kind: &str) -> Vec<&'static str> {
+        let mut db = ModDB::new();
+        set_support_color_conditions(&mut db, counts);
+        let cfg = EvalConfig::default();
+        ["Red", "Green", "Blue"]
+            .into_iter()
+            .filter(|color| db.get_condition(&format!("{kind}{color}SocketedSupports"), &cfg))
+            .collect()
+    }
+
+    #[test]
+    fn each_equally_numerous_color_is_most_numerous() {
+        assert_eq!(colors([0, 0, 0], "MostNumerous"), [] as [&str; 0]);
+        assert_eq!(colors([1, 0, 1], "MostNumerous"), ["Red", "Blue"]);
+        assert_eq!(colors([1, 2, 1], "MostNumerous"), ["Green"]);
+        assert_eq!(colors([1, 1, 1], "MostNumerous"), ["Red", "Green", "Blue"]);
+    }
+
+    #[test]
+    fn only_a_color_with_more_supports_than_each_other_is_the_majority() {
+        assert_eq!(colors([1, 0, 1], "Majority"), [] as [&str; 0]);
+        assert_eq!(colors([0, 0, 2], "Majority"), ["Blue"]);
+        assert_eq!(colors([0, 0, 0], "Majority"), [] as [&str; 0]);
+    }
 }

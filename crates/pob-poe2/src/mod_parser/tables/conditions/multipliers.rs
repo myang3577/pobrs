@@ -3,7 +3,8 @@
 use crate::mod_parser::modifiers::capitalize;
 use crate::mod_parser::scope::Scope;
 use crate::mod_parser::tags::{
-    TagFields, condition, enemy_condition, global_limit, multiplier, multipliers, skill_type,
+    TagFields, at_least, condition, enemy_condition, global_limit, multiplier, multipliers,
+    skill_type,
 };
 
 phrases! {
@@ -19,6 +20,8 @@ phrases! {
         "for you and nearby allies" => Scope::default().for_aura(),
         "per power charge" => Scope::default().tag(multiplier("PowerCharge")),
         "if you've consumed an? (%D+) charge recently" => Scope::default()
+            .tag(multiplier(&format!("Removable{}Charge", capitalize(c.text(1)))).limit(1.0)),
+        "if you[' ]h?a?ve consumed an? (%a+) charge in the past %d+ seconds?" => Scope::default()
             .tag(multiplier(&format!("Removable{}Charge", capitalize(c.text(1)))).limit(1.0)),
         "per frenzy charge" => Scope::default().tag(multiplier("FrenzyCharge")),
         "per endurance charge" => Scope::default().tag(multiplier("EnduranceCharge")),
@@ -138,6 +141,8 @@ phrases! {
             Scope::default().tag(multiplier("ShockedEnemyKilledRecently")),
         "per enemy killed recently, up to (%d+)%%" =>
             Scope::default().tag(multiplier("EnemyKilledRecently").limit(c.num(1)).limit_total()),
+        "per enemy killed recently, up to a maximum of (%d+)%%" =>
+            Scope::default().tag(multiplier("EnemyKilledRecently").limit(c.num(1)).limit_total()),
         "per (%d+) rampage kills" => Scope::default()
             .tag(multiplier("Rampage").div(c.num(1)).limit(1000.0 / c.num(1)).limit_total()),
         "per minion, up to (%d+)%%" =>
@@ -166,6 +171,10 @@ phrases! {
             Scope::default().tag(multiplier("LifeSpentPast8s").div(c.num(1))),
         "per (%d+) life spent in the past 4 seconds" =>
             Scope::default().tag(multiplier("LifeSpentRecently").div(c.num(1))),
+        "for each hazard triggered in the [lp]ast 8 seconds, up to (%d+)%%" => Scope::default()
+            .tag(multiplier("HazardsTriggeredPast8s").limit(c.num(1)).limit_total()),
+        "per hazard triggered in the [lp]ast 8 seconds, up to (%d+)%%" => Scope::default()
+            .tag(multiplier("HazardsTriggeredPast8s").limit(c.num(1)).limit_total()),
         "for each time you've blocked in the past 10 seconds" =>
             Scope::default().tag(multiplier("BlockedPast10Sec")),
         "per enemy killed by you or your totems recently" => Scope::default()
@@ -174,6 +183,9 @@ phrases! {
             Scope::default().tag(multiplier("NearbyEnemies").limit(c.num(1)).limit_total()),
         "per enemy in close range" =>
             Scope::default().tag(condition("AtCloseRange")).tag(multiplier("NearbyEnemies")),
+        "per enemy within (%d+) ?me?t?r?e?s?" => Scope::default()
+            .tag(at_least("enemyDistance", c.num(1) * 10.0).upper())
+            .tag(multiplier("NearbyEnemies")),
         "to you and allies" => Scope::default(),
         "for each impale on enemy" =>
             Scope::default().tag(multiplier("ImpaleStacks").actor("enemy")),

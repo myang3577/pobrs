@@ -1,7 +1,7 @@
 //! Skills whose data depends on their modifiers: the stages of multi-stage skills, the
 //! `preDamageFunc` of `Data/Skills` upstream, and corpse and monster explosions.
 
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModType, ModValue};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType, ModValue};
 
 use super::projectiles::projectile_count;
 use crate::calc::damage::TYPES;
@@ -107,10 +107,18 @@ pub(in crate::calc::offence) fn apply_skill_functions(
         "ShieldChargePlayer" => set_times(1.0),
         "FlickerStrikePlayer" => {
             let strikes = ["AdditionalFlickersPerPowerCharge"];
-            set(
-                "averageBurstHits",
-                1.0 + base_db.sum(ModType::Base, &strikes, base_cfg),
-            );
+            let additional = base_db.sum(ModType::Base, &strikes, base_cfg);
+            set("averageBurstHits", 1.0 + additional);
+            // Only the additional strikes have 285% more Attack Speed, so the speed is the average
+            // over the whole sequence.
+            if additional > 0.0 {
+                let average_more = (1.0 + additional) / (1.0 + additional / 3.85);
+                base_db.add_mod(
+                    Mod::number("Speed", ModType::More, (average_more - 1.0) * 100.0)
+                        .with_flags(ModFlags::ATTACK)
+                        .with_source("Flicker Strike additional strikes"),
+                );
+            }
         }
         "ChaosFrogExplosionPlayer" => {
             let interval = base_db.sum(ModType::Base, &["ToadSpawnInterval"], base_cfg);
