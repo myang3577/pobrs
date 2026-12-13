@@ -153,6 +153,40 @@ describe(buildPreviewPassives, () => {
       "Ritual of Might",
     ]);
   });
+
+  it("keeps the tattoo name of a node that an additive Timeless Jewel changes", () => {
+    const build = makeBuild({
+      allocated_nodes: [1, 5],
+      node_overrides: [
+        {
+          active_effect_image: null,
+          icon: null,
+          name: "Honoured Tattoo of the Oak",
+          node_id: 5,
+          stats: ["+30 to Strength"],
+        },
+      ],
+      tree_annotations: {
+        anointed_nodes: [],
+        class_start_paths: [],
+        jewel_radii: [],
+        threshold_sockets: [],
+        timeless_nodes: [
+          {
+            display_name: "Born to Fight",
+            jewel_name: "Lethal Pride",
+            node_id: 5,
+            original_name: "Born to Fight",
+            replaced: false,
+            stats: ["+4% to Critical Strike Multiplier"],
+          },
+        ],
+      },
+    });
+
+    const lists = buildPreviewPassives(build, SAMPLE_TREE);
+    expect(lists.notables.map((entry) => entry.name)).toStrictEqual(["Honoured Tattoo of the Oak"]);
+  });
 });
 
 describe(PreviewTree, () => {

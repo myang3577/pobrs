@@ -42,8 +42,11 @@ function indexTreeNodes(
 
 function createNameResolver(build: BuildView): (node: TreeNodeView) => string {
   const overrideById = new Map(build.node_overrides.map((entry) => [entry.node_id, entry.name]));
+  // Additive Timeless Jewels keep the node (and any tattoo) name.
   const timelessById = new Map(
-    build.tree_annotations.timeless_nodes.map((entry) => [entry.node_id, entry.display_name]),
+    build.tree_annotations.timeless_nodes
+      .filter((entry) => entry.replaced)
+      .map((entry) => [entry.node_id, entry.display_name]),
   );
   return (node: TreeNodeView): string => {
     const timelessName = timelessById.get(node.id);
