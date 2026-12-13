@@ -53,12 +53,12 @@ fn differences(
     loaded: &str,
     saved: &str,
 ) -> Result<Vec<String>, String> {
-    let read = |xml: &str| -> Result<Normal, String> {
+    let read = |xml: &str, data: Option<&GameDataBundle>| -> Result<Normal, String> {
         let doc = roxmltree::Document::parse(xml).map_err(|e| e.to_string())?;
         Ok(normalize(game, data, "", doc.root_element()))
     };
     let mut out = Vec::new();
-    compare("", &read(loaded)?, &read(saved)?, &mut out);
+    compare("", &read(loaded, data)?, &read(saved, None)?, &mut out);
     Ok(out)
 }
 

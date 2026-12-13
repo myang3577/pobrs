@@ -177,6 +177,15 @@ fn accepts_renamed_pre_1_0_poe2_item_bases() -> TestResult {
         differences(Game::Poe2, Some(&data), &loaded, &changed)?.len(),
         1
     );
+    // A save that keeps the old name or reverts a 1.0 base back to the old name is a difference.
+    assert_eq!(
+        differences(Game::Poe2, Some(&data), &loaded, &loaded)?.len(),
+        1
+    );
+    assert_eq!(
+        differences(Game::Poe2, Some(&data), &renamed, &loaded)?.len(),
+        1
+    );
     Ok(())
 }
 
