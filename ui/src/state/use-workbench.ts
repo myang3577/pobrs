@@ -122,6 +122,8 @@ function useWorkbench(client: IpcClient): Workbench {
   const edits = useBuildEdits({
     build: snapshot.build,
     buildGenerationRef: banners.buildGenerationRef,
+    buildRevision: snapshot.buildRevision,
+    buildSnapshotRef: snapshot.buildSnapshotRef,
     client,
     queue,
     setBuild: snapshot.setBuild,

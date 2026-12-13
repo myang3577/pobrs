@@ -1,4 +1,5 @@
 import type { BuildView, StatMap } from "../../backend/types";
+import type { SidebarSection, SidebarView } from "../../backend/types/calcs";
 import { formatDps, formatPercent } from "../../stats/format";
 import { readFinite, readFirstFinite, statItem } from "./preview-types";
 import type { PreviewStatItem } from "./preview-types";
@@ -79,7 +80,22 @@ function critItems(stats: StatMap, minion: boolean): PreviewStatItem[] {
   return items;
 }
 
-function speedItem(stats: StatMap, minion: boolean): PreviewStatItem | undefined {
+function sidebarLabel(sections: readonly SidebarSection[], key: string): string | undefined {
+  return sections.flatMap((section) => section.blocks.flat()).find((row) => row.key === key)?.label;
+}
+
+function speedLabel(sidebar: SidebarView, minion: boolean): string | undefined {
+  if (minion) {
+    return sidebarLabel(sidebar.minion, "Minion.Speed");
+  }
+  return sidebarLabel(sidebar.player, "Speed");
+}
+
+function speedItem(
+  stats: StatMap,
+  sidebar: SidebarView,
+  minion: boolean,
+): PreviewStatItem | undefined {
   const speed = actorStat(stats, "Speed", minion);
   if (speed === undefined || speed <= SPEED_MIN) {
     return undefined;
@@ -88,7 +104,7 @@ function speedItem(stats: StatMap, minion: boolean): PreviewStatItem | undefined
     key: "Speed",
     label: "Speed",
     text: SPEED_FORMAT.format(speed),
-    title: "Attack / Cast Rate",
+    title: speedLabel(sidebar, minion),
   });
 }
 
@@ -105,7 +121,7 @@ function buildOffenceItems(build: BuildView, stats: StatMap): readonly PreviewSt
   const minion = hasMinionOffence(build, stats);
   return [
     resolveDpsItem(stats, minion),
-    speedItem(stats, minion),
+    speedItem(stats, build.sidebar, minion),
     ...critItems(stats, minion),
     hitChanceItem(stats, minion),
   ].filter((item): item is PreviewStatItem => item !== undefined);

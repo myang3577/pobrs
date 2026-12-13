@@ -4,9 +4,9 @@
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { Locator, Page } from "@playwright/test";
 import {
   SAMPLE_POE2_XML,
-  WORKSPACE_TABS,
   discardToNewBuild,
   expectHeader,
   loadGameData,
@@ -18,9 +18,51 @@ import {
   switchGame,
 } from "./support";
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Tab } from "../src/workspace/props";
 
-test("boots with mock shell, tabs, and Browse picker fills data dir", async ({ page }) => {
+const WORKSPACE_TABS: readonly Tab[] = [
+  "Import",
+  "Tree",
+  "Skills",
+  "Items",
+  "Calcs",
+  "Config",
+  "Notes",
+  "Preview",
+];
+
+async function expectPreviewLoadout(panel: Locator): Promise<void> {
+  const gear = panel.getByRole("region", { name: "Gear" });
+  const ring = gear.getByRole("button", { name: "Doom Bite — Steel Ring" });
+  await expect(ring).toBeVisible();
+  await ring.hover();
+  await expect(gear.getByRole("tooltip")).toContainText("+10 to Strength");
+
+  const gems = panel.getByRole("region", { name: "Gems" });
+  const mainGroup = gems.getByRole("article", { name: "Main" });
+  await expect(mainGroup).toHaveAttribute("data-main", "true");
+  await expect(mainGroup).toContainText("Cleave");
+  await expect(mainGroup).toContainText("Melee Physical Damage");
+}
+
+async function expectBuildPreview(page: Page): Promise<void> {
+  await openLoadedBuild(page);
+  await openTab(page, "Preview");
+  const panel = page.getByRole("region", { name: "Preview" });
+  await expect(panel.getByRole("heading", { level: 1 })).toHaveText("Level 90 Juggernaut Cleave");
+  await expect(panel.getByText("PoE 1")).toBeVisible();
+  await expect(panel.getByText("3.30")).toBeVisible();
+  await expect(panel.getByRole("region", { name: "Core" })).toContainText("4,210");
+  await expect(panel.getByRole("region", { name: "Defence" })).toContainText("15,200");
+  await expect(panel.getByRole("region", { name: "Offence" })).toContainText("125,430.5");
+  const shareBox = panel.getByRole("textbox", { name: "Share code" });
+  await expect(shareBox).toHaveAttribute("readonly", "");
+  await expect(shareBox).not.toHaveValue("");
+  await expect(panel.getByRole("button", { name: "Copy share code" })).toBeVisible();
+  await expectPreviewLoadout(panel);
+}
+
+test("boots with mock shell, tabs, Browse picker, and build Preview", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("Mock Data")).toBeVisible();
   await expect(page.getByText("Game data: Not Loaded")).toBeVisible();
@@ -32,6 +74,7 @@ test("boots with mock shell, tabs, and Browse picker fills data dir", async ({ p
   await expect(page.getByRole("textbox", { name: "PoE 1 data directory" })).toHaveValue(
     "/mock/poe1-data",
   );
+  await expectBuildPreview(page);
 });
 
 test("tracks dirty badge across Config edit and clears it on Save", async ({ page }) => {

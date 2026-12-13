@@ -16,6 +16,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createMockClient } from "../backend/mock-backend";
 import { createMutationQueue } from "./mutation-queue";
 import { useBuildEdits } from "./edits/use-build-edits";
+import { useBuildSnapshot } from "./use-snapshot";
 import { useState } from "react";
 
 async function loadInitialBuild(client: IpcClient): Promise<BuildView> {
@@ -31,6 +32,7 @@ const FIRST_ITEM_ID = 10;
 const SECOND_ITEM_ID = 11;
 const STALE_ITEM_ID = 12;
 const INITIAL_GEN = 1;
+const EXPORT_COUNT = 2;
 const STALE_RESULT_INDEX = 2;
 
 interface RenderEditsOptions {
@@ -52,12 +54,14 @@ function renderEditsHook({
   >
 > {
   return renderHook(() => {
-    const [build, setBuild] = useState<BuildView | undefined>(initialBuild);
+    const { build, buildRevision, buildSnapshotRef, setBuild } = useBuildSnapshot(initialBuild);
     const [, setError] = useState("");
     const [, setNotice] = useState("");
     const edits = useBuildEdits({
       build,
       buildGenerationRef,
+      buildRevision,
+      buildSnapshotRef,
       client,
       queue,
       setBuild,
@@ -111,6 +115,38 @@ describe(createMutationQueue, () => {
     await expect(first).resolves.toBe("committed");
     await expect(second).rejects.toThrow("nothing to undo");
     await expect(third).resolves.toBe("after failure");
+  });
+
+  it("shares pending exports across callers until an edit enters the queue", async () => {
+    const client = createMockClient();
+    const initialBuild = await loadInitialBuild(client);
+    const updatedBuild = { ...initialBuild, notes: "edited-before-export" };
+    vi.spyOn(client, "updateNotes").mockResolvedValue(updatedBuild);
+    const pending = createDeferred<ExportedBuild>();
+    const before: ExportedBuild = { share_code: "BEFORE", xml: "<PathOfBuilding/>" };
+    const after: ExportedBuild = { share_code: "AFTER", xml: "<PathOfBuilding/>" };
+    const exportBuild = vi
+      .spyOn(client, "exportBuild")
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValueOnce(after);
+    const queue = createMutationQueue();
+    const { result } = renderEditsHook({ client, initialBuild, queue });
+
+    await act(async () => {
+      const quiet = result.current.edits.exportBuildQuietly();
+      const interactive = result.current.edits.exportBuild();
+      const edit = result.current.edits.handleSaveNotes(() => updatedBuild.notes);
+      const edited = result.current.edits.exportBuild();
+      pending.resolve(before);
+      await expect(Promise.all([quiet, interactive, edit, edited])).resolves.toStrictEqual([
+        true,
+        before,
+        true,
+        after,
+      ]);
+    });
+    expect(result.current.edits.exported).toBe(after);
+    expect(exportBuild).toHaveBeenCalledTimes(EXPORT_COUNT);
   });
 
   it("commits setBuild inside the queue and tags exportBuild with the newly committed build", async () => {

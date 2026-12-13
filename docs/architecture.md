@@ -118,9 +118,9 @@ Implemented:
 - **Calculation engines**: PoE 1 and PoE 2 passive specs, item and mod parsers, skill setup, and
   offence and defence calculations, checked against upstream PoB output. See
   [Parity Verification](parity.md) for the current numbers.
-- **Desktop workbench**: Tauri v2 shell with a React, TypeScript, and Vite frontend. It has
-  Import/Export, Tree, Skills, Items, Calcs, Config, and Notes tabs, saved builds, undo and redo, and
-  comparison against a saved build.
+- **Desktop workbench**: Tauri v2 shell with a React, TypeScript, and Vite frontend. Its tabs are
+  Import/Export, Tree, Skills, Items, Calcs, Config, Notes, Party, Compare, and Preview. It supports
+  saved builds, undo and redo, and comparison against a saved build.
 - **Passive tree**: Canvas 2D renderer with search and keyboard navigation, PoE 1 cluster jewel
   subgraphs, PoE 2 weapon-set allocation, a node power heatmap, and anoint and timeless jewel
   annotations.

@@ -99,6 +99,8 @@ interface BuildEdits
   readonly handleExport: () => Promise<boolean>;
   /** Exports the build. Resolves to the export, or `undefined` when it failed. */
   readonly exportBuild: () => Promise<ExportedBuild | undefined>;
+  /** Exports the build without changing the workbench banners. */
+  readonly exportBuildQuietly: () => Promise<boolean>;
   readonly handleUndo: () => Promise<boolean>;
   readonly handleRedo: () => Promise<boolean>;
 }
@@ -106,7 +108,8 @@ interface BuildEdits
 /** Runs the edit commands of the backend and shows their result or error. */
 function useBuildEdits(context: BuildEditsContext): BuildEdits {
   const { client } = context;
-  const { edit, editBatch, editWithError, exportBuild, exported } = useEditRunner(context);
+  const { edit, editBatch, editWithError, exportBuild, exportBuildQuietly, exported } =
+    useEditRunner(context);
 
   return useMemo(
     () => ({
@@ -118,6 +121,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       ...createPlannerNoteEdits(client, edit),
       ...createSetEdits(client, edit),
       exportBuild,
+      exportBuildQuietly,
       exported,
       handleAddGem: async (input) => edit(async () => client.addGem(input)),
       handleAddSkillGroup: async (label, slot) =>
@@ -176,7 +180,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleUpdateGem: async (input) => edit(async () => client.updateGem(input)),
       handleUpdateSkillGroup: async (input) => edit(async () => client.updateSkillGroup(input)),
     }),
-    [client, edit, editBatch, editWithError, exportBuild, exported],
+    [client, edit, editBatch, editWithError, exportBuild, exportBuildQuietly, exported],
   );
 }
 

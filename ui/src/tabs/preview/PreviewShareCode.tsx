@@ -1,9 +1,3 @@
-// Inline focus handler selects the share code cleanly without extra memoization boilerplate.
-/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
-
-// DOM event targets are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
-
 import { CopyButton } from "../../header/CopyButton";
 import type { JSX } from "react";
 
@@ -33,9 +27,6 @@ function PreviewShareCode({ loading, shareCode }: PreviewShareCodeProps): JSX.El
         aria-label="Share code"
         placeholder={placeholderOf(loading)}
         value={shareCode}
-        onFocus={(event) => {
-          event.target.select();
-        }}
       />
     </div>
   );

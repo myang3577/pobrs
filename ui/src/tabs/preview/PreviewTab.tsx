@@ -17,7 +17,11 @@ interface PreviewTabProps {
 
 /** Read-only at-a-glance summary of the active build, modeled after pobb.in. */
 function PreviewTab({ build, workbench }: PreviewTabProps): JSX.Element {
-  const { loading, shareCode } = usePreviewShareCode(build, workbench.edits);
+  const { loading, shareCode } = usePreviewShareCode(
+    build,
+    workbench.buildRevision,
+    workbench.edits,
+  );
   if (build === undefined) {
     return (
       <section aria-label="Preview" className="tab-panel preview-tab">

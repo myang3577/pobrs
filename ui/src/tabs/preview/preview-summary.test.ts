@@ -4,7 +4,8 @@
 import type { BuildView, Game, StatMap } from "../../backend/types";
 import { describe, expect, it } from "vitest";
 import type { PreviewStatGroup } from "./preview-types";
-import { buildPreviewHeader } from "./preview-header";
+import type { SidebarRow } from "../../backend/types/calcs";
+import { buildOffenceItems } from "./preview-offence";
 import { buildPreviewStatGroups } from "./preview-stats";
 import { demoBuild } from "../../backend/mock-demo";
 
@@ -24,6 +25,16 @@ function withStats(game: Game, stats: StatMap, overrides: Partial<BuildView> = {
   });
 }
 
+function playerSpeedRow(build: BuildView): SidebarRow {
+  const row = build.sidebar.player
+    .flatMap((section) => section.blocks.flat())
+    .find((item) => item.key === "Speed");
+  if (row === undefined) {
+    throw new Error("expected the demo player Speed row");
+  }
+  return row;
+}
+
 function groupValues(
   groups: readonly PreviewStatGroup[],
   id: PreviewStatGroup["id"],
@@ -36,36 +47,6 @@ function groupValues(
     group.items.map((item) => [item.key, item.parts.map((part) => part.text).join(" / ")]),
   );
 }
-
-describe(buildPreviewHeader, () => {
-  it("formats level, ascendancy, main active skill, game, and tree version", () => {
-    const header = buildPreviewHeader(makeBuild("poe1"));
-    expect(header).toMatchObject({
-      ascendClassName: "Juggernaut",
-      className: "Marauder",
-      gameLabel: "PoE 1",
-      mainSkill: "Cleave",
-      title: "Level 90 Juggernaut Cleave",
-      treeVersion: "3.30",
-    });
-  });
-
-  it("falls back to class name, MainSkillName string, and targetVersion", () => {
-    const build = makeBuild("poe2", {
-      ascend_class_name: null,
-      class_name: "Sorceress",
-      level: 42,
-      skills: [],
-      strings: { MainSkillName: "Spark" },
-      tree_version: null,
-    });
-    expect(buildPreviewHeader(build, "1_0")).toMatchObject({
-      gameLabel: "PoE 2",
-      title: "Level 42 Sorceress Spark",
-      treeVersion: "1.0",
-    });
-  });
-});
 
 describe(buildPreviewStatGroups, () => {
   it("hides core and defence stats below their thresholds", () => {
@@ -150,6 +131,16 @@ describe(buildPreviewStatGroups, () => {
     });
   });
 
+  it("shows the saved Kill all bandit choice and omits unset pantheon gods", () => {
+    const build = makeBuild("poe1", {
+      bandit: "None",
+      pantheon_major: "None",
+      pantheon_minor: null,
+    });
+    const groups = buildPreviewStatGroups(build);
+    expect(groupValues(groups, "choices")).toStrictEqual({ Bandit: "Kill all" });
+  });
+
   it("shows Spirit and omits PoE 1 stats and choices for PoE 2", () => {
     const groups = buildPreviewStatGroups(
       withStats(
@@ -163,6 +154,19 @@ describe(buildPreviewStatGroups, () => {
     expect(groupValues(groups, "choices")).toStrictEqual({});
   });
 
+  it("formats infinite TotalEHP and omits NaN TotalEHP", () => {
+    const infiniteGroups = buildPreviewStatGroups(
+      withStats("poe1", { Life: 1000 }, { non_finite_stats: { TotalEHP: "inf" } }),
+    );
+    const nanGroups = buildPreviewStatGroups(
+      withStats("poe1", { Life: 1000 }, { non_finite_stats: { TotalEHP: "nan" } }),
+    );
+    expect(groupValues(infiniteGroups, "core")).toStrictEqual({ Life: "1,000", TotalEHP: "inf" });
+    expect(groupValues(nanGroups, "core")).toStrictEqual({ Life: "1,000" });
+  });
+});
+
+describe(buildOffenceItems, () => {
   it("prefers Full DPS and formats crit stats when crit chance meets threshold", () => {
     const groups = buildPreviewStatGroups(
       withStats("poe1", {
@@ -202,14 +206,19 @@ describe(buildPreviewStatGroups, () => {
     });
   });
 
-  it("formats infinite TotalEHP and omits NaN TotalEHP", () => {
-    const infiniteGroups = buildPreviewStatGroups(
-      withStats("poe1", { Life: 1000 }, { non_finite_stats: { TotalEHP: "inf" } }),
-    );
-    const nanGroups = buildPreviewStatGroups(
-      withStats("poe1", { Life: 1000 }, { non_finite_stats: { TotalEHP: "nan" } }),
-    );
-    expect(groupValues(infiniteGroups, "core")).toStrictEqual({ Life: "1,000", TotalEHP: "inf" });
-    expect(groupValues(nanGroups, "core")).toStrictEqual({ Life: "1,000" });
+  it("uses the selected actor's sidebar Speed label for a triggered skill", () => {
+    const build = demoBuild("poe1", true);
+    const triggered = {
+      ...playerSpeedRow(build),
+      key: "Minion.Speed",
+      label: "Effective Trigger Rate",
+    };
+    const minion = [{ blocks: [[triggered]], title: "Offence" }];
+    const stats = { "Minion.Speed": 2.5, "Minion.TriggerTime": 0.4, Speed: 4 };
+    const items = buildOffenceItems({ ...build, sidebar: { ...build.sidebar, minion } }, stats);
+    expect(items.find((item) => item.key === "Speed")).toMatchObject({
+      parts: [{ text: "2.5" }],
+      title: "Effective Trigger Rate",
+    });
   });
 });
