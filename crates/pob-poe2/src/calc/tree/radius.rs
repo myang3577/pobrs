@@ -152,6 +152,12 @@ fn radius_index(label: &str, lines: &[RadiusLine]) -> Option<usize> {
     })
 }
 
+/// Index of the radius of the jewel `raw` with the radius lines `lines` (`item.jewelRadiusIndex`),
+/// or `None` when it has no radius.
+pub(super) fn item_radius(raw: &RawItem, lines: &[RadiusLine]) -> Option<usize> {
+    jewel_radius_label(raw).and_then(|label| radius_index(&label, lines))
+}
+
 /// One jewel in an active socket that has a radius.
 pub(super) struct RadiusJewel {
     pub(super) socket: u32,
@@ -219,7 +225,7 @@ fn radius_jewel(
         .iter()
         .filter_map(|text| RadiusLine::parse(text))
         .collect();
-    let mut radius = jewel_radius_label(raw).and_then(|label| radius_index(&label, &lines))?;
+    let mut radius = item_radius(raw, &lines)?;
     if time_lost_radius_inc > 0.0 && is_non_unique_time_lost_jewel(raw, data) {
         radius = resolve_time_lost_radius_index(radius, time_lost_radius_inc);
     }

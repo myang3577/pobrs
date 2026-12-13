@@ -10,7 +10,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::thread;
 
-use pob_app::{GameBundle, UnifiedCalcOutput, convert_legacy_formats, evaluate_build};
+use pob_app::{
+    GameBundle, UnifiedCalcOutput, convert_legacy_formats, drop_disconnected_nodes, evaluate_build,
+};
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 
@@ -250,10 +252,11 @@ pub(super) fn evaluate_output(
     Ok((actual_values(&output), output.warnings))
 }
 
-/// Calculates a build file.
+/// Calculates a build file without the passive nodes that a load of the file unallocates.
 pub(crate) fn evaluate_xml(xml: &str, bundle: &GameBundle) -> Result<UnifiedCalcOutput, Failure> {
     let mut doc = BuildDocument::parse(xml).map_err(|e| (FailureStage::Parse, e.to_string()))?;
     convert_legacy_formats(&mut doc, bundle);
+    drop_disconnected_nodes(&mut doc, bundle);
     evaluate_build(&doc, bundle).map_err(|e| (FailureStage::Calc, e.to_string()))
 }
 

@@ -109,19 +109,28 @@ impl TreeGeometry {
         socket: u32,
         radius: usize,
     ) -> HashSet<u32> {
-        let (Some((inner, outer)), Some(&(sx, sy))) = (ring(data, radius), self.at.get(&socket))
-        else {
-            return HashSet::new();
-        };
-        let within = |&(x, y): &(f64, f64)| {
-            let distance = (x - sx).hypot(y - sy);
-            (inner..=outer).contains(&distance)
-        };
         tree.nodes
             .iter()
             .filter(|node| node.id != socket && node.kind != NodeKind::Mastery)
-            .filter(|node| self.at.get(&node.id).is_some_and(within))
+            .filter(|node| self.within(data, socket, radius, node.id))
             .map(|node| node.id)
             .collect()
+    }
+
+    /// Whether `node` is inside the jewel radius at `radius` around the node `centre`. A node
+    /// without a position is never inside a radius.
+    pub(super) fn within(
+        &self,
+        data: &GameDataBundle,
+        centre: u32,
+        radius: usize,
+        node: u32,
+    ) -> bool {
+        let (Some((inner, outer)), Some(&(cx, cy)), Some(&(x, y))) =
+            (ring(data, radius), self.at.get(&centre), self.at.get(&node))
+        else {
+            return false;
+        };
+        (inner..=outer).contains(&(x - cx).hypot(y - cy))
     }
 }

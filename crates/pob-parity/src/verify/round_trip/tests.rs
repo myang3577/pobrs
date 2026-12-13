@@ -103,6 +103,20 @@ fn accepts_defaults_only_where_the_model_has_them() -> TestResult {
 }
 
 #[test]
+fn an_attribute_override_without_choices_is_no_data() -> TestResult {
+    let spec = |overrides: &str| format!("<Tree><Spec>{overrides}</Spec></Tree>");
+    let attribute = |nodes: &str| {
+        spec(&format!(
+            r#"<Overrides><AttributeOverride strNodes="{nodes}" dexNodes="" intNodes=""/></Overrides>"#
+        ))
+    };
+    assert_eq!(diff(&attribute(""), &spec(""))?, NONE);
+    assert_eq!(diff(&spec(""), &attribute(""))?, NONE);
+    assert_eq!(diff(&attribute("5"), &spec(""))?.len(), 1);
+    Ok(())
+}
+
+#[test]
 fn ignores_calculated_results_and_the_order_of_url_nodes() -> TestResult {
     assert_eq!(
         diff(

@@ -178,6 +178,8 @@ const OPTIONAL_WHEN_EMPTY: &[&str] = &[
     "Party",
     "Tree/Spec/Sockets",
     "Tree/Spec/Overrides",
+    // Upstream `PassiveSpec:Save` writes one in each spec, also without attribute choices.
+    "Tree/Spec/Overrides/AttributeOverride",
     "Tree/Spec/URL",
 ];
 
