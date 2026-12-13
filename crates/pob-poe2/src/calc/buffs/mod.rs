@@ -202,7 +202,7 @@ fn level_bonus(
         let (setup, bonus) = build_skill(env, &supported, data, constants, false);
         let bonus = bonus + setup.support_level_bonus;
         let level = skill::gem_level(supported.skill, supported.gem, bonus);
-        return f64::from(level) - f64::from(skill::instance_level(gem));
+        return skill::inherited_level_offset(level, supported.gem, gem);
     }
     let mut types: BTreeSet<String> = main.skill.skill_types.iter().cloned().collect();
     let _ = skill::link_supports(main.group_gems, data, main.skill, &mut types);

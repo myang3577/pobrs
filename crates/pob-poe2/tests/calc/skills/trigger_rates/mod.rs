@@ -3,6 +3,8 @@
 mod average;
 mod breakdowns;
 mod full_dps;
+mod support_fixtures;
+mod support_triggers;
 
 use pob_poe2::calc::CalcOutput;
 use serde_json::{Value, json};

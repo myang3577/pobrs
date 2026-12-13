@@ -45,7 +45,8 @@ pub(super) use stats::instance_stats;
 pub(super) use support_colors::{support_color, support_color_mods};
 pub use supports::{compatible_support_skill_ids, gem_states};
 pub(super) use supports::{
-    gem_level, instance_level, link_supports, with_global_quality, without_granted_corruption,
+    gem_level, inherited_level_offset, link_supports, with_global_quality,
+    without_granted_corruption,
 };
 use supports::{support_gem_bonuses, support_level};
 
@@ -202,7 +203,10 @@ pub(crate) fn skill_type_id(name: &str) -> u32 {
 
 /// Resolves the gem definition of a gem instance, if available.
 pub(super) fn gem_def<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a GemDef> {
-    let by_id = gem.gem_id.as_deref().and_then(|id| data.gem_by_id(id));
+    let by_id = gem.gem_id.as_deref().and_then(|id| {
+        data.gem_by_id(id)
+            .or_else(|| data.gems.iter().find(|def| def.game_id == id))
+    });
     // Gems of different variants can have the same game ID.
     let of_variant = |def: &&GemDef| {
         gem.skill_id
@@ -474,6 +478,9 @@ pub(super) fn build_skill(
         setup
             .skill_flags
             .extend(active_set.base_flags.iter().cloned());
+    }
+    if setup.types.contains("Attack") && !setup.skill_flags.contains("nonWeaponAttack") {
+        setup.skill_flags.insert("attack".to_owned());
     }
     let base = constants.game_constants.skill_damage_base_effectiveness;
     let linked = if let Some(minion) = &options.minion {

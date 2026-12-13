@@ -128,6 +128,7 @@ pub(super) struct SourceRule {
 pub(super) enum SourceKind {
     #[default]
     Any,
+    Attack,
     MeleeAttack,
     Spell,
     ProjectileAttack,
@@ -137,6 +138,7 @@ impl SourceKind {
     fn accepts(self, skill: &PreparedSkill<'_>) -> bool {
         match self {
             Self::Any => true,
+            Self::Attack => skill.has_type("Attack"),
             Self::MeleeAttack => skill.has_type("Melee") && skill.has_type("Attack"),
             Self::Spell => skill.has_type("Spell"),
             Self::ProjectileAttack => skill.has_type("Projectile") && skill.has_type("Attack"),

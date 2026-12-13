@@ -421,6 +421,10 @@ end
 
 local function encode_stat_sets(skill)
 	if skill.statSets == nil then
+		-- PoE 2 skills without `statSets` have none (upstream `Data.lua` sets `statSets = {}`).
+		if game == "poe2" then
+			return "[]"
+		end
 		return "[" .. encode_stat_set(skill, skill) .. "]"
 	end
 	local parts = {}
