@@ -144,7 +144,11 @@ return function(codec, game)
 			local seen = {}
 			for _, entry in ipairs(run(input)) do
 				local number, mod = split_number(entry.mod)
-				local source = (mod.source or "Config"):gsub("^%d+ ", "")
+				local raw_source = mod.source or "Config"
+				local prefix = tostring(input) .. " "
+				local source = raw_source:sub(1, #prefix) == prefix
+					and ("{input} " .. raw_source:sub(#prefix + 1))
+					or raw_source
 				mod.source = nil
 				local present = mod.value ~= false or entry.replaces
 				local key = table.concat({ tostring(entry.enemy), tostring(entry.replaces), source, codec.encode(mod) }, "|")

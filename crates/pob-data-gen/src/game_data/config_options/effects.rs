@@ -1,8 +1,9 @@
 //! Modifiers that config options add, recorded from the `apply` functions of upstream.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
-use pob_core::build_xml::{ConfigInput, ConfigSet};
+use pob_core::build_xml::{ConfigInput, ConfigSet, lua_tostring};
 use pob_core::mod_db::{Mod, ModValue};
 use serde::{Deserialize, Serialize};
 
@@ -194,13 +195,13 @@ impl RequiredChoice {
     }
 }
 
-/// Effects of the option that apply, with the number of each modifier. An effect without an amount
-/// has the number 0.
+/// Effects of the option that apply, with the raw input value and the number of each modifier.
+/// An effect without an amount has the number 0.
 fn applied_effects<'a>(
     option: &'a ConfigOption,
     inputs: &Inputs<'_>,
     sections: &[ConfigSection],
-) -> Vec<(&'a ConfigEffect, f64)> {
+) -> Vec<(&'a ConfigEffect, f64, f64)> {
     let name = option.name.as_str();
     let (effects, input) = if option.kind.is_number() {
         let Some(input) = inputs.applied_number(option) else {
@@ -230,14 +231,26 @@ fn applied_effects<'a>(
                 .is_none_or(|choice| choice.is_met(inputs, sections))
         })
         .filter_map(|effect| {
-            let value = match &effect.amount {
-                Some(amount) if amount.input == name => amount.value(input)?,
-                Some(amount) => amount.value(inputs.number(&amount.input).unwrap_or(0.0))?,
-                None => 0.0,
+            let (raw_input, value) = match &effect.amount {
+                Some(amount) if amount.input == name => (input, amount.value(input)?),
+                Some(amount) => {
+                    let raw = inputs.number(&amount.input).unwrap_or(0.0);
+                    (raw, amount.value(raw)?)
+                }
+                None => (input, 0.0),
             };
-            Some((effect, value))
+            Some((effect, raw_input, value))
         })
         .collect()
+}
+
+/// Resolves `{input}` placeholders in a config-effect source using Lua's number formatting.
+fn effect_source(source: &str, raw_input: f64) -> Cow<'_, str> {
+    if source.contains("{input}") {
+        Cow::Owned(source.replace("{input}", &lua_tostring(raw_input)))
+    } else {
+        Cow::Borrowed(source)
+    }
 }
 
 /// Returns the modifiers of the config set `set`, which must hold the defaults (see
@@ -256,11 +269,91 @@ pub fn config_mods(
         if is_calculated(&option.name) {
             continue;
         }
-        for (effect, value) in applied_effects(option, &inputs, sections) {
+        for (effect, raw_input, value) in applied_effects(option, &inputs, sections) {
             if let Some(modifier) = convert(&effect.modifier, value) {
-                mods.add(effect, modifier.with_source(&effect.source));
+                let source = effect_source(&effect.source, raw_input);
+                mods.add(effect, modifier.with_source(&source));
             }
         }
     }
     mods
+}
+
+#[cfg(test)]
+mod tests {
+    use pob_core::build_xml::{ConfigInput, ConfigSet, Unmodelled};
+    use pob_core::mod_db::{Mod, ModType};
+    use serde_json::json;
+
+    use super::{ConfigAmount, ConfigEffect, config_mods};
+    use crate::constants::StatModTemplate;
+    use crate::game_data::{ConfigOption, ConfigOptionKind, ConfigOptionValue, ConfigSection};
+
+    #[test]
+    fn numeric_config_effect_formats_input_in_source() -> Result<(), Box<dyn std::error::Error>> {
+        let modifier: StatModTemplate = serde_json::from_value(json!({
+            "name": "DamageTaken",
+            "mod_type": "INC",
+            "value": null,
+            "flags": 0,
+            "keyword_flags": 0,
+            "tags": []
+        }))?;
+        let sections = vec![ConfigSection {
+            name: "Enemy".to_owned(),
+            options: vec![ConfigOption {
+                id: "1".to_owned(),
+                name: "maniaDebuffsCount".to_owned(),
+                label: "# of Mania Stacks".to_owned(),
+                heading: None,
+                kind: ConfigOptionKind::CountAllowZero,
+                choices: Vec::new(),
+                default: Some(ConfigOptionValue::Number(15.0)),
+                placeholder: None,
+                tooltip: None,
+                visibility: Vec::new(),
+                implies: Vec::new(),
+                hide_if_invalid: false,
+                zero_applies: true,
+                has_apply: true,
+                effects: vec![ConfigEffect {
+                    enemy: true,
+                    replaces: false,
+                    source: "{input} Mania Stacks".to_owned(),
+                    amount: Some(ConfigAmount {
+                        input: "maniaDebuffsCount".to_owned(),
+                        scale: 4.0,
+                        offset: 0.0,
+                        min: None,
+                        max: None,
+                        from: None,
+                        to: Some(15.0),
+                    }),
+                    requires: None,
+                    modifier,
+                }],
+            }],
+        }];
+        let set = ConfigSet {
+            id: 1,
+            title: None,
+            inputs: vec![ConfigInput::Number {
+                name: "maniaDebuffsCount".to_owned(),
+                value: 15.0,
+            }],
+            placeholders: Vec::new(),
+            custom_modifier_blocks: Vec::new(),
+            unmodelled: Unmodelled::default(),
+        };
+        let mods = config_mods(
+            &set,
+            &sections,
+            |_| false,
+            |tpl, value| Some(Mod::number(&tpl.name, ModType::Inc, value)),
+        );
+        assert_eq!(mods.enemy.len(), 1);
+        assert_eq!(mods.enemy[0].source.as_deref(), Some("15 Mania Stacks"));
+        assert_eq!(mods.enemy[0].value.as_number(), Some(60.0));
+        Ok(())
+    }
 }
