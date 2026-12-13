@@ -21,7 +21,7 @@ mod tooltip;
 mod tooltip_tests;
 
 pub use choices::SkillChoicesUpdate;
-pub(crate) use choices::{find_choice_group, main_group_index, swap_calcs_choices};
+pub(crate) use choices::{find_choice_group, main_group_index};
 pub use edits::{GemCorruption, GemUpdate, PatchField, SkillGroupUpdate};
 pub use groups::{GemPaste, SkillGroupPaste};
 pub use monsters::{MonsterLibrary, MonsterOption};

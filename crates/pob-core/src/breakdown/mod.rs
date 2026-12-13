@@ -10,6 +10,7 @@ pub mod degen;
 mod full_dps;
 pub mod lua_format;
 pub mod offence;
+pub mod pvp;
 mod slots;
 pub mod warcry;
 

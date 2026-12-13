@@ -215,7 +215,9 @@ fn evaluate_passes(
         if let Some(trigger) = trigger {
             trigger.record(o);
         }
-        record_breakdowns(ctx, &passes, (is_attack, shield_attack, combines_hits), o);
+        let hands = (is_attack, shield_attack, combines_hits);
+        super::pvp::record(ctx, (&passes, &comb), hands, o);
+        record_breakdowns(ctx, &passes, hands, o);
     }
 
     let dot_inputs = DotPassInputs {

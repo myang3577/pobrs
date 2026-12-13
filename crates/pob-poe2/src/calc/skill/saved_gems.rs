@@ -2,9 +2,28 @@
 //! `SkillsTab:ProcessSocketGroup`).
 
 use pob_core::build_xml::{BuildDocument, GemSpec};
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillOrigin};
 
 use super::{gem_def, gem_skill};
+
+/// The gem of a saved gem that has only a name (`SkillsTab:FindSkillGem`): the one gem with the
+/// name, or `None` when two gems have it, such as the active and the support Unleash. The copy of
+/// a skill that a unique item triggers does not count.
+pub(super) fn gem_of_name<'a>(data: &'a GameDataBundle, name: &str) -> Option<&'a GemDef> {
+    let unique_triggered = |def: &GemDef| {
+        data.skill_for_gem(def).is_some_and(|skill| {
+            skill.origin == SkillOrigin::Item
+                && skill.skill_types.iter().any(|t| t == "InbuiltTrigger")
+        })
+    };
+    let mut found = (data.gems.iter())
+        .filter(|def| def.name.eq_ignore_ascii_case(name) && !unique_triggered(def));
+    match (found.next(), found.next()) {
+        (Some(def), None) => Some(def),
+        (Some(_), Some(_)) => None,
+        (None, _) => data.gem_by_name(name),
+    }
+}
 
 /// Returns `doc` without the skill of each gem whose game ID no gem has, or `None` when no gem
 /// changes. Upstream reads the skill ID of a gem only when the gem has no game ID. So an item

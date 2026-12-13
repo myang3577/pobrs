@@ -1,11 +1,12 @@
 //! The weapon set of each skill group.
 
 use pob_core::build_xml::{BuildDocument, SkillWeaponSets};
+use pob_core::{CalcPurpose, CalcRequest};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use pob_poe2::calc::{
-    CalcOutput, FixedWeaponSets, GroupWeaponSets, Poe2GameData, calculate_build,
+    CalcOutput, FixedWeaponSets, GroupWeaponSets, Poe2GameData, calculate_build, calculate_request,
     skill_group_weapon_sets,
 };
 use serde_json::{Value, json};
@@ -258,5 +259,40 @@ fn unarmed_skill_uses_an_empty_weapon_set() -> Result<(), String> {
     assert_eq!(fixture.weapon_sets()[1].sets, SkillWeaponSets::Set2);
     let rows = fixture.calculate().full_dps_skills;
     assert!(rows.iter().all(|row| row.hit_dps > 0.0), "{rows:?}");
+    Ok(())
+}
+
+/// Upstream chooses the weapon sets of the groups with their main choices, and then calculates
+/// the skill of the Calcs tab with these sets (`CalcsTab.lua:509-516`).
+#[test]
+fn calcs_tab_skill_uses_the_weapon_set_of_the_main_skill_of_its_group() -> Result<(), String> {
+    let calculate = |main: u32, calcs: u32| -> Result<CalcOutput, String> {
+        let group = format!(
+            r#"<Skill enabled="true" mainActiveSkill="{main}" mainActiveSkillCalcs="{calcs}">
+            <Gem nameSpec="Any" skillId="Any" level="1" enabled="true"/>
+            <Gem nameSpec="Shot" skillId="Shot" level="1" enabled="true"/></Skill>"#
+        );
+        let fixture = Fixture::new(&item_set(false, MACE_AND_BOW), 1, &group)?;
+        let game = Poe2GameData {
+            tree: &fixture.tree,
+            data: &fixture.data,
+            constants: &fixture.constants,
+        };
+        let request = CalcRequest {
+            purpose: CalcPurpose::Calcs,
+            calcs_group: Some(0),
+            ..CalcRequest::default()
+        };
+        Ok(calculate_request(&fixture.doc, &game, &request).output)
+    };
+    // The bow of set 2 is the only weapon that the main skill Shot can use.
+    let shot = calculate(2, 2)?;
+    assert_eq!(num(&shot, "Speed")?, 4.0);
+    assert_eq!(num(&shot, "Dex")?, 17.0);
+    // The main skill Any can use both sets, so the group keeps the mace of set 1, which Shot
+    // cannot use.
+    let any = calculate(1, 2)?;
+    assert_eq!(any.number("Speed"), None);
+    assert_eq!(num(&any, "Dex")?, 7.0);
     Ok(())
 }

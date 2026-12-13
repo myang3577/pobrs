@@ -25,13 +25,14 @@ use crate::calc::offence::{ResolvedSkill, apply_minion_skill_conditions, resolve
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::{defence, ehp};
+pub(in crate::calc) use base::minion_level;
 pub(in crate::calc) use buffs::{
     MinionBuff, inner_mods, list_entry_mod, listed_mods, minion_modifiers,
 };
 use kind::MinionSkill;
 pub(in crate::calc) use kind::{
-    MinionKind, Origin, RaisedMinions, active_minion_skills, minion_kind, minion_kinds,
-    minion_skill, minion_skills,
+    MinionKind, Origin, RaisedMinions, minion_kind, minion_kinds, minion_skill, minion_skills,
+    stat_set_index,
 };
 pub(in crate::calc) use party::{PartyMinionBuff, PartyMinionBuffs, PartyRule};
 pub(in crate::calc) use umbral_well::apply_umbral_souls;
@@ -43,8 +44,6 @@ pub(in crate::calc) struct Minion<'a> {
     /// How many of the minions can be active. `None` for a minion without a limit.
     pub limit: Option<f64>,
     skill: MinionSkill<'a>,
-    /// All skills of the minion (`minion.activeSkillList`).
-    skills: Vec<MinionSkill<'a>>,
     summon: &'a SkillDef,
     summon_types: BTreeSet<String>,
     group_gems: &'a [GemSpec],
@@ -70,7 +69,6 @@ impl<'a> Minion<'a> {
             return None;
         }
         let skill = minion_skill(&kind, summon.skill, &resolved.setup, choice, data)?;
-        let skills = active_minion_skills(&kind, summon.skill, &resolved.setup, choice, data);
         let items = items::minion_items(summon.skill, gem, doc, data, constants);
         // A minion at the level of the skill that its support supports takes that level from the
         // calculation of the main skill, also in the other weapon set: upstream reads it from the
@@ -97,7 +95,6 @@ impl<'a> Minion<'a> {
             limit: active_limit(env, &kind, &resolved),
             kind,
             skill,
-            skills,
             summon: summon.skill,
             summon_types: resolved.setup.types,
             group_gems: summon.group_gems,
@@ -119,25 +116,16 @@ impl<'a> Minion<'a> {
 
     /// The skill that the minion uses.
     pub(in crate::calc) fn main_skill(&self) -> MainSkill<'_> {
-        self.use_of(&self.skill)
-    }
-
-    /// All skills of the minion (`minion.activeSkillList`).
-    pub(in crate::calc) fn active_skills(&self) -> impl Iterator<Item = MainSkill<'_>> {
-        self.skills.iter().map(|skill| self.use_of(skill))
-    }
-
-    fn use_of(&self, skill: &MinionSkill<'a>) -> MainSkill<'_> {
         MainSkill {
-            skill: skill.skill,
+            skill: self.skill.skill,
             gem: None,
-            default_level: skill.skill.level_for_minion(self.env.level),
+            default_level: self.skill.skill.level_for_minion(self.env.level),
             group_gems: self.group_gems,
             minion: Some(MinionUse {
                 summon: self.summon,
                 summon_types: &self.summon_types,
                 level: self.env.level,
-                stat_set_index: skill.stat_set_index,
+                stat_set_index: self.skill.stat_set_index,
             }),
             granted_by_support: false,
         }
@@ -167,7 +155,7 @@ pub(in crate::calc) fn main_minion_skill<'a>(
     let choice = summon.gem.map(|gem| &gem.minion);
     let kind = minion_kind(env, summon.skill, choice, data)?;
     let skill = minion_skill(&kind, summon.skill, &resolved.setup, choice, data)?.skill;
-    let level = base::minion_level(env, &resolved.setup, resolved.level, constants);
+    let level = minion_level(env, &resolved.setup, resolved.level, constants);
     Some((skill, skill.level_for_minion(level)))
 }
 
@@ -195,7 +183,7 @@ fn minion_env<'a>(
     items: Option<Env<'static>>,
     constants: &Poe2Constants,
 ) -> Env<'a> {
-    let level = base::minion_level(env, &resolved.setup, skill_level, constants);
+    let level = minion_level(env, &resolved.setup, skill_level, constants);
     let mut db = ModDB::new();
     register_high_precision_mods(&constants.high_precision_mods, &mut db.state);
     db.state.actors.insert("parent".to_owned(), &env.db);
@@ -231,7 +219,8 @@ fn minion_env<'a>(
     if umbral_well::soul_effect(env, kind, resolved).is_some() {
         db.add_mod(Mod::flag("DealNoDamage").with_source("Umbral Well"));
     }
-    if db.flag(&["Gigantic"], &EvalConfig::default()) {
+    // `doActorMisc` applies it in the combat modes only (`CalcPerform.lua:534-537`).
+    if env.mode.combat() && db.flag(&["Gigantic"], &EvalConfig::default()) {
         db.add_list(
             &["Life", "Damage"]
                 .map(|name| Mod::number(name, ModType::More, 20.0).with_source("Gigantic")),

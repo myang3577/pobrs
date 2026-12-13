@@ -5,7 +5,7 @@ use std::fmt::Write;
 use pob_data_gen::game_data::GameDataBundle;
 use serde_json::{Value, json};
 
-use super::{CalcResult, base_mod, bundle_with, calculate, calculate_with};
+use super::{CalcResult, base_mod, breakdown_lines, bundle_with, calculate, calculate_with};
 use crate::TestResult;
 use crate::calc::fixtures::{
     START_NODE, SkillSpec, add_skill, assert_close, eval_bundle, rusted_sword,
@@ -72,17 +72,23 @@ fn momentum_uses_the_average_stacks_unless_the_config_has_a_number() -> TestResu
     Ok(())
 }
 
-#[test]
-fn unleash_repeats_the_spell_with_its_seals() -> TestResult {
-    let bundle = bundle_with("SealSpell", |skill| {
+/// A spell with 3 seals of Unleash, which it gains each 2 seconds, and the modifiers `mods`.
+fn seal_spell(mods: &[Value]) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
+    bundle_with("SealSpell", |skill| {
         skill["skill_types"] = json!(["Spell", "Damage", "CanRapidFire"]);
-        skill["base_mods"] = json!([
+        let mut all = vec![
             base_mod("HasSeals", "FLAG", &json!(true)),
             base_mod("SealGainFrequency", "BASE", &json!(2)),
             base_mod("SealCount", "BASE", &json!(3)),
-            base_mod("SealRepeatPenalty", "MORE", &json!(-50)),
-        ]);
-    })?;
+        ];
+        all.extend_from_slice(mods);
+        skill["base_mods"] = json!(all);
+    })
+}
+
+#[test]
+fn unleash_repeats_the_spell_with_its_seals() -> TestResult {
+    let bundle = seal_spell(&[base_mod("SealRepeatPenalty", "MORE", &json!(-50))])?;
     let out = calculate(&bundle, "SealSpell", 1)?;
     assert_eq!(out.stat("AverageBurstHits"), 3.0);
     assert_close(out.stat("TimeMaxSeals"), 6.0);
@@ -191,5 +197,32 @@ fn a_support_can_change_the_requirements_of_the_gem() -> TestResult {
     let plain = required(&[])?;
     assert!(plain > 0.0);
     assert_close(required(&["Taxes"])?, plain * 2.0);
+    Ok(())
+}
+
+#[test]
+fn the_seal_gain_time_shows_the_gain_frequency_and_the_action_speed() -> TestResult {
+    let bundle = seal_spell(&[])?;
+    let lines = &[
+        "Skills Supported by Unleash have 25% increased Seal gain frequency",
+        "10% increased Action Speed",
+    ];
+    // `CalcOffence.lua:972-981`. Upstream shows Unleash on a spell with these lines as "0.71s
+    // ^8(base gain frequency)", "x 1.25", "x 1.10", and "= 0.57s ^8per Seal". The total is the
+    // seal cooldown, which the action speed does not change.
+    assert_eq!(
+        breakdown_lines(&bundle, "SealSpell", lines, "SealGainTime")?,
+        Some(
+            [
+                "Gain frequency:",
+                "2.00s ^8(base gain frequency)",
+                "x 1.25 ^8(increased/reduced gain frequency)",
+                "x 1.10 ^8(action speed modifier)",
+                "= 1.60s ^8per Seal",
+            ]
+            .map(str::to_owned)
+            .to_vec()
+        )
+    );
     Ok(())
 }

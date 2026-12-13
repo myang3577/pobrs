@@ -1,6 +1,7 @@
 //! Per-damage-type enemy damage and taken-hit outputs (`CalcDefence.lua:2258-2665`).
 
 mod hit;
+mod pvp;
 
 use pob_core::mod_db::{EvalConfig, ModFlags, ModStore, ModType, ModValue};
 
@@ -10,6 +11,7 @@ use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
 pub(super) use self::hit::{applied_defence, resist_multiplier, taken_flat, taken_hits};
+pub(super) use self::pvp::record_taken as record_pvp_taken;
 
 /// Hit sources with their own damage taken modifiers (`hitSourceList`).
 const HIT_SOURCES: [&str; 2] = ["Attack", "Spell"];

@@ -86,9 +86,7 @@ pub(super) fn skill_state(
         state.set_flag("minionSkill", true);
         state.set_flag("haveMinion", true);
     }
-    for (flag, set) in ctx.env.mode.skill_flags() {
-        state.set_flag(flag, set);
-    }
+    set_config_flags(ctx, &mut state);
     for name in DISPLAY_DATA {
         if data_set(name) {
             state.data.insert((*name).to_owned());
@@ -110,4 +108,14 @@ fn set_hand_flags(state: &mut SkillState, dual_wield: bool, shield_attack: bool)
     state.set_flag("weapon1Attack", !shield_attack);
     state.set_flag("weapon2Attack", shield_attack || dual_wield);
     state.set_flag("bothWeaponAttack", dual_wield);
+}
+
+/// The flags of the calculation mode, and of player versus player damage.
+fn set_config_flags(ctx: &PassContext<'_>, state: &mut SkillState) {
+    if super::pvp::enabled(ctx) {
+        state.set_pvp_flags();
+    }
+    for (flag, set) in ctx.env.mode.skill_flags() {
+        state.set_flag(flag, set);
+    }
 }

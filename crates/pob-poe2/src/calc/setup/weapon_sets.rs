@@ -142,20 +142,37 @@ fn use_set(doc: &mut BuildDocument, set: WeaponSet) {
     }
 }
 
+/// The choices that the main group of a build has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::calc) enum MainGroupChoices {
+    /// The main choices.
+    Main,
+    /// The choices of the Calcs tab. Upstream chooses the weapon sets of all groups with their main
+    /// choices, and then calculates the Calcs tab with these sets (`CalcsTab.lua:509-516`).
+    Calcs,
+}
+
 /// Environments of a build with each weapon set.
 struct SetEnvs<'a> {
     doc: &'a BuildDocument,
     game: Poe2GameData<'a>,
     mode: CalcMode,
+    choices: MainGroupChoices,
     envs: [OnceCell<Env<'static>>; 2],
 }
 
 impl<'a> SetEnvs<'a> {
-    fn new(doc: &'a BuildDocument, game: Poe2GameData<'a>, mode: CalcMode) -> Self {
+    fn new(
+        doc: &'a BuildDocument,
+        game: Poe2GameData<'a>,
+        mode: CalcMode,
+        choices: MainGroupChoices,
+    ) -> Self {
         Self {
             doc,
             game,
             mode,
+            choices,
             envs: [OnceCell::new(), OnceCell::new()],
         }
     }
@@ -166,7 +183,7 @@ impl<'a> SetEnvs<'a> {
     fn with_envs(
         doc: &'a BuildDocument,
         game: Poe2GameData<'a>,
-        mode: CalcMode,
+        (mode, choices): (CalcMode, MainGroupChoices),
         envs: [Option<Env<'static>>; 2],
     ) -> Self {
         let envs = envs.map(|env| {
@@ -181,6 +198,7 @@ impl<'a> SetEnvs<'a> {
             doc,
             game,
             mode,
+            choices,
             envs,
         }
     }
@@ -205,6 +223,19 @@ impl<'a> SetEnvs<'a> {
         self.envs[set.index()]
             .take()
             .unwrap_or_else(|| self.build(set))
+    }
+
+    /// The group at `index` with the main choices, with which upstream chooses its weapon sets.
+    fn main_choices<'g>(&self, index: usize, group: &'g SkillGroup) -> Cow<'g, SkillGroup> {
+        if self.choices == MainGroupChoices::Calcs
+            && skill::main_group_index(self.doc) == Some(index)
+        {
+            let mut group = group.clone();
+            group.swap_calcs_choices();
+            Cow::Owned(group)
+        } else {
+            Cow::Borrowed(group)
+        }
     }
 
     /// Whether the weapons of `set` can use the main skill of `group`.
@@ -235,9 +266,10 @@ impl<'a> SetEnvs<'a> {
         })
     }
 
-    /// The weapon sets of `group`. When only one set can use its main skill, the group uses that
-    /// set (`SkillsTab.lua:1458-1495`).
-    fn status(&self, group: &SkillGroup) -> GroupWeaponSets {
+    /// The weapon sets of the group `group` at `index`. When only one set can use its main skill,
+    /// the group uses that set (`SkillsTab.lua:1458-1495`).
+    fn status(&self, index: usize, group: &SkillGroup) -> GroupWeaponSets {
+        let group = &*self.main_choices(index, group);
         let granted = granting_weapon_set(group);
         let fixed = if granted.is_some() {
             let is_default = group.source.as_deref() == Some(DEFAULT_ATTACK_SOURCE);
@@ -287,8 +319,11 @@ pub fn skill_group_weapon_sets(
 ) -> Vec<GroupWeaponSets> {
     let known = skill::with_known_gems(doc, game.data);
     let doc = known.as_ref().unwrap_or(doc);
-    let envs = SetEnvs::new(doc, game, CalcMode::Effective);
-    groups(doc).iter().map(|group| envs.status(group)).collect()
+    let envs = SetEnvs::new(doc, game, CalcMode::Effective, MainGroupChoices::Main);
+    let statuses = groups(doc).iter().enumerate();
+    statuses
+        .map(|(index, group)| envs.status(index, group))
+        .collect()
 }
 
 /// Whether the Skills tab lists the skills of each group of the active skill set. A group lists
@@ -316,19 +351,20 @@ pub(in crate::calc) fn resolve<'a>(
     game: Poe2GameData<'a>,
     mode: CalcMode,
 ) -> (Cow<'a, BuildDocument>, Env<'static>) {
-    resolve_with(doc, SetEnvs::new(doc, game, mode)).0
+    resolve_with(doc, SetEnvs::new(doc, game, mode, MainGroupChoices::Main)).0
 }
 
-/// [`resolve`] for `doc` with the skill groups that `grant` gives with the environment of `doc`.
-/// `None` from `grant` keeps the groups. The groups change only the gem counts of the
-/// environments, so the environments of `doc` stay.
+/// [`resolve`] for `doc`, whose main group has `choices`, with the skill groups that `grant`
+/// gives with the environment of `doc`. `None` from `grant` keeps the groups. The groups change
+/// only the gem counts of the environments, so the environments of `doc` stay.
 pub(in crate::calc) fn resolve_granted<'a>(
     doc: &'a BuildDocument,
     game: Poe2GameData<'a>,
-    mode: CalcMode,
+    (mode, choices): (CalcMode, MainGroupChoices),
     grant: impl FnOnce(&BuildDocument, &Env<'_>) -> Option<BuildDocument>,
 ) -> (Cow<'a, BuildDocument>, Env<'static>) {
-    let ((resolved, mut env), envs) = resolve_with(doc, SetEnvs::new(doc, game, mode));
+    let envs = SetEnvs::new(doc, game, mode, choices);
+    let ((resolved, mut env), envs) = resolve_with(doc, envs);
     let Some(granted) = grant(doc, &env) else {
         return (resolved, env);
     };
@@ -338,7 +374,7 @@ pub(in crate::calc) fn resolve_granted<'a>(
         built[set.other().index()] = Some(*other);
     }
     built[set.index()] = Some(env);
-    let envs = SetEnvs::with_envs(&granted, game, mode, built);
+    let envs = SetEnvs::with_envs(&granted, game, (mode, choices), built);
     let ((resolved, env), envs) = resolve_with(&granted, envs);
     let resolved = match resolved {
         Cow::Owned(resolved) => Some(resolved),
@@ -364,11 +400,16 @@ fn resolve_with<'a>(
     let stored: Vec<_> = groups(doc).iter().map(stored_choice).collect();
     let set = main_set(&stored);
     // The other set matters only when a group uses it, or when a group cannot use this one.
-    let settled = groups(doc).iter().zip(&stored).all(|(group, choice)| {
-        !affects_other_set(group)
-            || selected(*choice, items) == set
-                && (granting_weapon_set(group).is_some() || envs.can_use(group, set))
-    });
+    let settled = groups(doc)
+        .iter()
+        .zip(&stored)
+        .enumerate()
+        .all(|(index, (group, choice))| {
+            !affects_other_set(group)
+                || selected(*choice, items) == set
+                    && (granting_weapon_set(group).is_some()
+                        || envs.can_use(&envs.main_choices(index, group), set))
+        });
     if settled && set == items {
         let env = envs.take(set);
         return ((Cow::Borrowed(doc), env), envs);
@@ -378,7 +419,8 @@ fn resolve_with<'a>(
     } else {
         groups(doc)
             .iter()
-            .map(|group| envs.status(group).sets)
+            .enumerate()
+            .map(|(index, group)| envs.status(index, group).sets)
             .collect()
     };
     let set = main_set(&choices);
@@ -440,7 +482,7 @@ pub(in crate::calc) fn with_main_skill(
         let set = selected(stored_choice(group), items);
         use_set(&mut main, set);
     }
-    let mut envs = SetEnvs::new(&main, game, mode);
+    let mut envs = SetEnvs::new(&main, game, mode, MainGroupChoices::Main);
     let set = WeaponSet::of_items(&main);
     let mut env = envs.take(set);
     if other_set_affects(&main) {

@@ -125,34 +125,6 @@ pub(in crate::calc) fn minion_skills<'a>(
     skills
 }
 
-/// The skills of a minion of `kind`, with the stat sets that `choice` selects
-/// (`minion.activeSkillList`). `setup` belongs to `summon`, the skill that summons the minion.
-pub(in crate::calc) fn active_minion_skills<'a>(
-    kind: &MinionKind<'_>,
-    summon: &SkillDef,
-    setup: &SkillSetup,
-    choice: Option<&MinionChoice>,
-    data: &'a GameDataBundle,
-) -> Vec<MinionSkill<'a>> {
-    let skills = minion_skills(kind, setup, data);
-    skills
-        .into_iter()
-        .enumerate()
-        .map(|(index, skill)| {
-            let stat_set = u32::try_from(index + 1)
-                .ok()
-                .and_then(|number| choice?.stat_set(&summon.id, number))
-                .and_then(|set| usize::try_from(set.checked_sub(1)?).ok())
-                .filter(|set| *set < skill.stat_sets.len());
-            MinionSkill {
-                skill,
-                index,
-                stat_set_index: stat_set.unwrap_or(0),
-            }
-        })
-        .collect()
-}
-
 /// The skill that a minion of `kind` uses. `setup` belongs to `summon`, the skill that summons the
 /// minion.
 pub(in crate::calc) fn minion_skill<'a>(
@@ -162,9 +134,29 @@ pub(in crate::calc) fn minion_skill<'a>(
     choice: Option<&MinionChoice>,
     data: &'a GameDataBundle,
 ) -> Option<MinionSkill<'a>> {
-    let skills = active_minion_skills(kind, summon, setup, choice, data);
+    let skills = minion_skills(kind, setup, data);
     let last = skills.len().checked_sub(1)?;
     let number = choice.and_then(|choice| choice.skill).unwrap_or(1).max(1);
     let index = usize::try_from(number - 1).map_or(last, |index| index.min(last));
-    skills.get(index).copied()
+    let skill = skills[index];
+    Some(MinionSkill {
+        skill,
+        index,
+        stat_set_index: stat_set_index(summon, (index, skill), choice),
+    })
+}
+
+/// The index of the stat set that `choice` selects for the skill `skill` at `index` of the minion
+/// of `summon`.
+pub(in crate::calc) fn stat_set_index(
+    summon: &SkillDef,
+    (index, skill): (usize, &SkillDef),
+    choice: Option<&MinionChoice>,
+) -> usize {
+    u32::try_from(index + 1)
+        .ok()
+        .and_then(|number| choice?.stat_set(&summon.id, number))
+        .and_then(|set| usize::try_from(set.checked_sub(1)?).ok())
+        .filter(|set| *set < skill.stat_sets.len())
+        .unwrap_or(0)
 }

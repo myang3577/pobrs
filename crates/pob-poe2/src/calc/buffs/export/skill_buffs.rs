@@ -37,9 +37,6 @@ pub(super) fn global_tag(tags: &[StatTag]) -> Option<&StatTag> {
 /// The modifier of a buff, with the value that upstream keeps.
 pub(super) fn export_mod(gm: &GlobalMod) -> ExportMod {
     let mut m = gm.modifier.clone();
-    if let Some(number) = gm.flag_number {
-        m.value = ModValue::Number(number);
-    }
     // The data tags replace the typed tags, so the `Unscalable` and `GlobalEffect` tags go.
     m.tags.clear();
     ExportMod {
