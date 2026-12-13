@@ -28,8 +28,8 @@ pub use export::{
     build_planner_loadouts, build_planner_path, export_xml,
 };
 pub use import::{
-    BuildLink, BuildSummary, ImportTarget, convert_legacy_formats, find_build_link,
-    import_build_input, is_build_site_url, settle_imported_build,
+    BuildLink, BuildSummary, ImportTarget, convert_legacy_formats, drop_unconnected_passives,
+    find_build_link, import_build_input, is_build_site_url, settle_imported_build,
 };
 pub use pob_core::SkillState;
 pub use pob_core::breakdown::{

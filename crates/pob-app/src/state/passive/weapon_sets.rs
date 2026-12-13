@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use pob_core::Game;
 use pob_core::build_xml::TreeSpec;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
+use pob_poe2::calc::TreeAnchors;
 
 use super::{forget_node_choices, root_nodes};
 use crate::AppError;
@@ -252,27 +253,36 @@ where
     keep
 }
 
-/// Unallocates the nodes of `spec` that link to a root only through nodes of another weapon set,
-/// such as a main node behind a node of set 2. Upstream unallocates them when it loads a spec, as
-/// they have no path to the start (`PassiveSpec:BuildAllDependsAndPaths`). Nodes that link to no
-/// root at all stay. Returns the removed nodes.
-pub(crate) fn drop_nodes_behind_other_weapon_sets(
+/// Unallocates the nodes of `spec` that have no path to a start, as upstream does when it loads a
+/// spec (`PassiveSpec:BuildAllDependsAndPaths`). A node has a path through the main nodes and the
+/// nodes of its own weapon set (`CanPathThroughAllocMode`). The starts are the class and
+/// ascendancy starts and the alternate starts of `anchors`. The nodes that `anchors` holds, the
+/// free nodes, and the nodes that the tree does not have stay. Returns the removed nodes.
+pub(crate) fn drop_unconnected_nodes(
     spec: &mut TreeSpec,
     tree: &PassiveTreeData,
+    anchors: &TreeAnchors,
 ) -> Vec<u32> {
-    if spec.weapon_sets.is_empty() {
+    let mut roots = root_nodes(tree, spec);
+    if roots.is_empty() {
         return Vec::new();
     }
-    let roots = root_nodes(tree, spec);
-    let linked =
-        tree.validate_allocated_from_roots_with(&roots, &spec.nodes, |id| tree.neighbors(id));
+    roots.extend(&anchors.alternate_starts);
     let connected = reachable_allocated_with(tree, &roots, spec, |id| tree.neighbors(id));
-    let removed: Vec<u32> = linked
-        .into_iter()
-        .filter(|id| !connected.contains(id))
+    let stays = |id: u32| {
+        connected.contains(&id)
+            || anchors.held.contains(&id)
+            || tree.node(id).is_none_or(|node| node.free_allocate)
+    };
+    let removed: Vec<u32> = spec
+        .nodes
+        .iter()
+        .copied()
+        .filter(|&id| !stays(id))
         .collect();
     if !removed.is_empty() {
         spec.nodes.retain(|id| !removed.contains(id));
+        remove_from_weapon_sets(spec, &removed);
         forget_node_choices(spec, &removed);
     }
     removed

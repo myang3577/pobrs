@@ -46,6 +46,9 @@ flowchart TD
   `loadBuildFromXML` and `build.calcsTab.mainOutput` is serialized deterministically as sorted JSON.
 - Every golden file records build ID, game (`poe1` or `poe2`), upstream commit SHA, tree version,
   and all scalar `mainOutput` keys (numbers, booleans, strings).
+- `pob-parity` loads each build as the app import does: it converts the legacy formats, and it
+  unallocates the `PoE` 2 passive nodes that have no path to a start and that no radius jewel
+  holds, as upstream `PassiveSpec:BuildAllDependsAndPaths` does on load.
 
 ## Comparison Tolerances
 

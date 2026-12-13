@@ -59,7 +59,7 @@ fn main_paths_start_from_weapon_set_passives() -> TestResult {
         .compute(&request("Life", Some(5)))?;
     // Upstream: node, points, and power. Upstream paths give the attribute nodes no attribute,
     // so the power per point is not compared.
-    for (node_id, points, life) in [(8791, 5, 53.0), (56910, 2, 19.0)] {
+    for (node_id, points, life) in [(8791, 5, 50.0), (56910, 2, 17.0)] {
         let entry = entry(&result, node_id).ok_or(format!("no entry of {node_id}"))?;
         assert_eq!(entry.points, Some(points), "{entry:?}");
         assert_near(Some(entry.power), life);

@@ -179,7 +179,7 @@ fn previews_and_node_power_use_the_path_attribute() -> TestResult {
 
 #[test]
 fn traveller_s_wisdom_unlocks_the_other_attribute_options() -> TestResult {
-    let mut state = state("1,2,3,46454", "")?;
+    let mut state = state("1,2,3,40,46454", "")?;
     state.set_node_attribute(2, PassiveAttribute::Damage)?;
     state.set_node_attribute(3, PassiveAttribute::CostEfficiency)?;
     assert_eq!(
@@ -230,7 +230,7 @@ fn a_load_drops_the_attribute_options_that_the_nodes_do_not_unlock() -> TestResu
         spec(&state("1,2,3", overrides)?)?.attribute_overrides[0].others,
         []
     );
-    let unlocked = state("1,2,3,46454", overrides)?;
+    let unlocked = state("1,2,3,40,46454", overrides)?;
     assert_eq!(
         PassiveAttribute::chosen(spec(&unlocked)?, 2),
         Some(PassiveAttribute::Defences)

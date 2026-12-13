@@ -71,8 +71,8 @@ pub use passive::{
 };
 use passive::{AnointRankingCache, NodePowerCache};
 pub(crate) use passive::{
-    convert_legacy_cluster_ids, decode_legacy_url, drop_nodes_behind_other_weapon_sets,
-    is_start_node, settle_loaded_choices,
+    convert_legacy_cluster_ids, decode_legacy_url, drop_unconnected_nodes, is_start_node,
+    settle_loaded_choices,
 };
 pub use sets::{
     ComparePowerCategories, ComparePowerCategory, ComparePowerReport, ComparePowerRow,

@@ -195,8 +195,12 @@ fn tree_url_round_trip_keeps_an_older_tree() -> TestResult {
         let class = test_class(1, "Witch", 1, &[]);
         let start = test_node(1, "Start", "class_start", &[2], &[]);
         let small = test_node(2, "Small", "normal", &[], &[]);
-        let mut old_nodes = vec![start.clone(), small.clone()];
-        old_nodes.push(test_node(3, "Old", "normal", &[2], &[]));
+        let old_small = test_node(2, "Small", "normal", &[3], &[]);
+        let old_nodes = [
+            start.clone(),
+            old_small,
+            test_node(3, "Old", "normal", &[], &[]),
+        ];
         let bundle_of = |version, nodes: &[_]| {
             test_bundle(
                 game,
