@@ -6,7 +6,7 @@ use pob_core::build_xml::BuildDocument;
 use super::tree::tree_skills;
 use super::{GrantedGroups, active_set_index};
 use crate::calc::Poe2GameData;
-use crate::calc::setup::{Env, passives_have_flag, weapon_sets};
+use crate::calc::setup::{Env, active_item_set, passives_have_flag, weapon_sets};
 use crate::calc::skill::{active_skill_set, with_known_gems, with_valid_gem_levels};
 
 /// Most passes that [`with_granted_groups_of`] makes. A pass can clear the slot of a group, so the
@@ -65,8 +65,21 @@ fn granted_groups_pass(
     let original = &doc.skill_sets[set_index].groups;
     let mut list = GrantedGroups::new(doc, set_index);
     list.grant_tree_skills(&tree_skills(env, game.data));
-    let has_flag = |name: &str| passives_have_flag(doc, *game, name);
-    list.grant_item_skills(doc, original, game.data, &has_flag);
+    let weapon_set_count = if active_item_set(doc).is_some_and(|set| set.weapon_set == 3)
+        || env.has_flag("AdditionalWeaponSet")
+    {
+        3
+    } else {
+        2
+    };
+    let has_flag = |name: &str| {
+        if name == "AdditionalWeaponSet" {
+            env.has_flag(name)
+        } else {
+            passives_have_flag(doc, *game, name)
+        }
+    };
+    list.grant_item_skills(doc, original, game.data, weapon_set_count, &has_flag);
     list.grant_explosions(env, game.data);
     list.grant_thorns(&env.db, game.data, game.constants);
     list.remove_unmarked(|group| group.source.is_some());

@@ -1,6 +1,9 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
+// Set numbers and indices 1..=3 read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
 import type {
   FixedWeaponSets,
   GroupWeaponSets,
@@ -14,11 +17,14 @@ interface WeaponSetControlsProps {
   readonly onChange: (sets: SkillWeaponSets) => void;
 }
 
+type SetKey = keyof SkillWeaponSets;
+
 interface WeaponSetOption {
-  readonly label: "Set 1" | "Set 2";
+  readonly key: SetKey;
+  readonly label: "Set 1" | "Set 2" | "Set 3";
   readonly checked: boolean;
   readonly valid: boolean;
-  /** The choice after a click on the set. A group always uses at least one set. */
+  /** The choice after a click on the set. */
   readonly toggled: SkillWeaponSets;
 }
 
@@ -26,31 +32,27 @@ const FIXED_REASONS: Readonly<Record<FixedWeaponSets, string>> = {
   default_attack: "Default attack skills can only be used in the weapon set that grants them.",
   item: "Skills granted by items in weapon slots can only be used in that item's weapon set.",
   reserves_in_all_sets:
-    "This skill reserves Spirit in all weapon sets and must be enabled in both sets.",
+    "This skill reserves Spirit in all weapon sets and must be enabled in all sets.",
 };
 
-function toggledSets(sets: SkillWeaponSets, other: "set1" | "set2"): SkillWeaponSets {
-  if (sets === "both") {
-    return other;
-  }
-  return "both";
-}
+const SET_DESCRIPTORS: readonly {
+  readonly index: 0 | 1 | 2;
+  readonly key: SetKey;
+  readonly label: "Set 1" | "Set 2" | "Set 3";
+}[] = [
+  { index: 0, key: "set1", label: "Set 1" },
+  { index: 1, key: "set2", label: "Set 2" },
+  { index: 2, key: "set3", label: "Set 3" },
+];
 
-function optionsOf({ sets, set1_valid, set2_valid }: GroupWeaponSets): readonly WeaponSetOption[] {
-  return [
-    {
-      checked: sets !== "set2",
-      label: "Set 1",
-      toggled: toggledSets(sets, "set2"),
-      valid: set1_valid,
-    },
-    {
-      checked: sets !== "set1",
-      label: "Set 2",
-      toggled: toggledSets(sets, "set1"),
-      valid: set2_valid,
-    },
-  ];
+function optionsOf({ count, sets, valid }: GroupWeaponSets): readonly WeaponSetOption[] {
+  return SET_DESCRIPTORS.slice(0, count).map(({ index, key, label }) => ({
+    checked: sets[key],
+    key,
+    label,
+    toggled: { ...sets, [key]: !sets[key] },
+    valid: valid[index],
+  }));
 }
 
 function labelClass(valid: boolean): string {
@@ -76,10 +78,12 @@ function WeaponSetControls({
   groupTitle,
   onChange,
 }: WeaponSetControlsProps): JSX.Element {
+  const options = optionsOf(weaponSets);
+  const enabledCount = options.filter((option) => option.checked).length;
   return (
     <>
-      {optionsOf(weaponSets).map((option) => {
-        const onlySet = option.checked && weaponSets.sets !== "both";
+      {options.map((option) => {
+        const onlySet = option.checked && enabledCount <= 1;
         return (
           <label
             key={option.label}

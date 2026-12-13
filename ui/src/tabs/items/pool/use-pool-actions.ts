@@ -137,7 +137,7 @@ interface PoolViewInput {
   readonly game: Game;
   readonly jewelSockets: readonly TreeJewelSocketView[];
   readonly sets: SetNames;
-  readonly useSecondWeaponSet?: boolean | undefined;
+  readonly weaponSet?: number | undefined;
   readonly onDeleteItem: (itemId: number) => Promise<boolean>;
 }
 
@@ -178,7 +178,7 @@ function usePoolView(
   const slotContext: PreviewSlotContext = {
     occupiedSlots: collectOccupiedSlots(allItems),
     slots,
-    useSecondWeaponSet: props.useSecondWeaponSet,
+    weaponSet: props.weaponSet,
   };
   const hoverDiffs = useItemComparisons(comparedItem(canEdit, actions.hoveredItem));
   return {

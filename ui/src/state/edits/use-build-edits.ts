@@ -64,7 +64,7 @@ interface BuildEdits
   readonly handleRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly handleRemoveSkillGroup: (groupIndex: number) => Promise<boolean>;
   readonly handleResetTree: () => Promise<boolean>;
-  readonly handleSetWeaponSwap: (useSecondWeaponSet: boolean) => Promise<boolean>;
+  readonly handleSetWeaponSet: (weaponSet: number) => Promise<boolean>;
   /** Selects the sets of a loadout in one undoable edit. */
   readonly handleSwitchLoadout: (selection: LoadoutSelection) => Promise<boolean>;
   readonly handleSetBuildHeader: (input: SetBuildHeaderInput) => Promise<boolean>;
@@ -164,7 +164,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.setSkillGroupFullDps(groupIndex, includeInFullDps)),
       handleSetTreeJewel: async (nodeId, itemId) =>
         edit(async () => client.setTreeJewel(nodeId, itemId)),
-      handleSetWeaponSwap: async (useSecond) => edit(async () => client.setWeaponSwap(useSecond)),
+      handleSetWeaponSet: async (weaponSet) => edit(async () => client.setWeaponSet(weaponSet)),
       handleSwitchLoadout: async (selection) => edit(async () => client.switchLoadout(selection)),
       handleToggleGem: async (groupIndex, gemIndex) =>
         edit(async () => client.toggleGem(groupIndex, gemIndex)),

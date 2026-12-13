@@ -98,10 +98,12 @@ const VALID_BUILD_VIEW = {
     timeless_nodes: [],
   },
   tree_specs: [{ id: 1, title: "Default" }],
-  use_second_weapon_set: false,
   view_state: DEFAULT_VIEW_STATE,
   visible_config_options: [],
   warnings: [],
+  weapon_set: 1,
+  weapon_set_count: 2,
+  weapon_set_nodes: [[], [], []],
 };
 
 export { VALID_BUILD_VIEW };

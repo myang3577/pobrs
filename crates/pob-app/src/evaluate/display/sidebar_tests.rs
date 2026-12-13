@@ -219,8 +219,8 @@ fn points_over_the_budget_give_warnings() -> TestResult {
         budget_points: 124,
         max_points: 123,
         weapon_sets: Some(WeaponSetPointCounts {
-            set1,
-            set2,
+            used: [set1, set2, 0],
+            count: 2,
             max: 24,
         }),
         ..AllocationCounts::default()
@@ -236,6 +236,25 @@ fn points_over_the_budget_give_warnings() -> TestResult {
     assert_eq!(
         warnings(&points(20, 23))?.last().map(String::as_str),
         Some("You have 3 Weapon set 1 passives available")
+    );
+    let three_sets = |used: [usize; 3]| AllocationCounts {
+        budget_points: 100,
+        max_points: 123,
+        weapon_sets: Some(WeaponSetPointCounts {
+            used,
+            count: 3,
+            max: 24,
+        }),
+        ..AllocationCounts::default()
+    };
+    assert_eq!(
+        warnings(&three_sets([3, 3, 1]))?,
+        ["You have 2 Weapon set 3 passives available"]
+    );
+    assert_eq!(warnings(&three_sets([2, 2, 2]))?, Vec::<String>::new());
+    assert_eq!(
+        warnings(&three_sets([20, 20, 25]))?,
+        ["You have allocated 1 too many weapon set 3 passives"]
     );
     Ok(())
 }

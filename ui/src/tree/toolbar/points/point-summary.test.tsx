@@ -80,13 +80,13 @@ describe("tree point summary", () => {
   });
 
   it("hides the ascendancy and weapon set counts when they are zero", () => {
-    renderSummary({ budget_points: 12, weapon_sets: { max: 24, set1: 0, set2: 0 } });
+    renderSummary({ budget_points: 12, weapon_sets: { count: 2, max: 24, used: [0, 0, 0] } });
     expect(summaryTexts()).toStrictEqual(["Allocated: 12"]);
     expect(screen.queryByText(/Weapon Set/u)).toBeNull();
   });
 
   it("shows only the weapon set that has nodes", () => {
-    renderSummary({ budget_points: 5, weapon_sets: { max: 24, set1: 0, set2: 1 } });
+    renderSummary({ budget_points: 5, weapon_sets: { count: 2, max: 24, used: [0, 1, 0] } });
     expect(summaryTexts()).toStrictEqual(["Allocated: 5", "Weapon Set 2: 1 / 24"]);
   });
 });
@@ -108,12 +108,13 @@ describe("tree point budgets", () => {
       budget_points: 100,
       max_points: 123,
       points: 103,
-      weapon_sets: { max: 24, set1: 25, set2: 3 },
+      weapon_sets: { count: 3, max: 24, used: [25, 3, 2] },
     });
     expect(summaryTexts()).toStrictEqual([
       "Allocated: 100 / 123",
       "Weapon Set 1: 25 / 24",
       "Weapon Set 2: 3 / 24",
+      "Weapon Set 3: 2 / 24",
     ]);
     expect(overTexts()).toStrictEqual(["Weapon Set 1: 25 / 24"]);
   });

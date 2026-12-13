@@ -33,8 +33,10 @@ interface PaperDollProps {
   readonly slots: readonly string[];
   readonly items: readonly ItemView[];
   readonly selectedSlot: string;
-  /** Whether weapon set II is active. The swap weapons show in the weapon cells then. */
-  readonly useSecondWeaponSet: boolean;
+  /** Active weapon set (`1..=3`). Its weapons show in the main weapon cells. */
+  readonly weaponSet: number;
+  /** Available weapon sets (`2` or `3`). */
+  readonly weaponSetCount?: number | undefined;
   readonly onSelect: (slot: string) => void;
   /** Toggles an equipped flask or charm. */
   readonly onToggleFlask: (slot: string) => Promise<boolean>;
@@ -88,7 +90,8 @@ function PaperDoll({
   slots,
   items,
   selectedSlot,
-  useSecondWeaponSet,
+  weaponSet,
+  weaponSetCount = 2,
   onSelect,
   onToggleFlask,
   onDropItem,
@@ -96,7 +99,7 @@ function PaperDoll({
   const { preview, handlePreview, handlePreviewEnd } = useDollPreview();
   const bySlot = new Map(items.map((item) => [item.slot, item]));
   const cells = DOLL_CELLS.filter(({ slot }) => slots.includes(slot));
-  const swapSlots = standbyWeaponSlots(useSecondWeaponSet);
+  const swapSlots = standbyWeaponSlots(weaponSet, weaponSetCount);
   const consumableSlots = consumableSlotsForGame(game);
   const gearSockets = gearSocketsByParent(slots);
   const others = slots.filter(
@@ -149,7 +152,7 @@ function PaperDoll({
     <div className="paper-doll" role="group" aria-label="Equipment">
       <div className="doll-grid">
         {cells.map(({ slot, column, row }) =>
-          renderSlot(cellSlot(slot, useSecondWeaponSet), { gridColumn: column, gridRow: row }),
+          renderSlot(cellSlot(slot, weaponSet), { gridColumn: column, gridRow: row }),
         )}
       </div>
       <div className="doll-strip" role="group" aria-label="Weapon swap">

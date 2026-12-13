@@ -11,8 +11,7 @@ import { adjacencyOf, staysMainOf } from "../../../tree/path/path-graph";
 interface PowerPathRequest {
   readonly tree: TreeGraphView;
   readonly allocated: readonly number[];
-  readonly set1: readonly number[];
-  readonly set2: readonly number[];
+  readonly weaponSetNodes: readonly [readonly number[], readonly number[], readonly number[]];
   readonly weaponSet: AllocMode;
 }
 
@@ -33,13 +32,16 @@ interface PowerSearch {
   readonly seen: Set<number>;
 }
 
-/** The weapon set (`1` or `2`) of an allocated node, or `0` for main nodes. */
+/** The weapon set (`1`, `2`, or `3`) of an allocated node, or `0` for main nodes. */
 function nodeSet(request: PowerPathRequest, id: number): AllocMode {
-  if (request.set1.includes(id)) {
+  if (request.weaponSetNodes[0].includes(id)) {
     return 1;
   }
-  if (request.set2.includes(id)) {
+  if (request.weaponSetNodes[1].includes(id)) {
     return 2;
+  }
+  if (request.weaponSetNodes[2].includes(id)) {
+    return 3;
   }
   return 0;
 }

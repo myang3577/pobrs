@@ -34,12 +34,22 @@ type PathTo = (nodeId: number) => readonly number[] | undefined;
 /** The path to a node in an allocation mode. `undefined` when no valid path exists. */
 type PathIn = (nodeId: number, mode: AllocMode) => readonly number[] | undefined;
 
+const EMPTY_WEAPON_SET_NODES: readonly [readonly number[], readonly number[], readonly number[]] = [
+  [],
+  [],
+  [],
+];
+const SET1_INDEX = 0;
+const SET2_INDEX = 1;
+const SET3_INDEX = 2;
+
 interface NodePathOptions {
   readonly tree: TreeGraphView;
   readonly allocated: readonly number[];
   readonly allocMode: AllocMode;
-  readonly weaponSet1?: readonly number[] | undefined;
-  readonly weaponSet2?: readonly number[] | undefined;
+  readonly weaponSetNodes?:
+    | readonly [readonly number[], readonly number[], readonly number[]]
+    | undefined;
   readonly onToggleNode: (nodeId: number, weaponSet: AllocMode) => unknown;
   readonly onAllocatePath:
     | ((nodeIds: readonly number[], weaponSet: AllocMode) => unknown)
@@ -64,15 +74,18 @@ function useNodePath(options: NodePathOptions): NodePath {
     tree,
     allocated,
     allocMode,
-    weaponSet1 = NO_PATH,
-    weaponSet2 = NO_PATH,
+    weaponSetNodes = EMPTY_WEAPON_SET_NODES,
     onToggleNode,
     onAllocatePath,
   } = options;
   const allocatedSet = useMemo(() => new Set(allocated), [allocated]);
   const sets = useMemo(
-    () => ({ set1: new Set(weaponSet1), set2: new Set(weaponSet2) }),
-    [weaponSet1, weaponSet2],
+    () => ({
+      set1: new Set(weaponSetNodes[SET1_INDEX]),
+      set2: new Set(weaponSetNodes[SET2_INDEX]),
+      set3: new Set(weaponSetNodes[SET3_INDEX]),
+    }),
+    [weaponSetNodes],
   );
   // No path crosses the edges of a variant preview, which a build cannot allocate.
   const edges = useMemo(() => {
@@ -172,12 +185,18 @@ function usePathPreview(options: PathPreviewOptions): PathPreview {
 }
 
 /** The allocation mode and its setter. Only `PoE` 2 has weapon sets, so `PoE` 1 stays main. */
-function useAllocMode(game: Game): readonly [AllocMode, (mode: AllocMode) => void] {
+function useAllocMode(
+  game: Game,
+  weaponSetCount: number,
+): readonly [AllocMode, (mode: AllocMode) => void] {
   const [selected, setSelected] = useState<AllocMode>(MAIN_WEAPON_SET);
-  if (game === "poe2") {
-    return [selected, setSelected];
+  if (game !== "poe2") {
+    return [MAIN_WEAPON_SET, setSelected];
   }
-  return [MAIN_WEAPON_SET, setSelected];
+  if (selected > weaponSetCount) {
+    return [MAIN_WEAPON_SET, setSelected];
+  }
+  return [selected, setSelected];
 }
 
 interface TreePreviewAndPowerOptions extends Omit<PathPreviewOptions, "revision"> {

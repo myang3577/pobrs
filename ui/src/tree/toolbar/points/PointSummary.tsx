@@ -80,17 +80,29 @@ function PointSummary({ counts }: { readonly counts: AllocationCounts }): JSX.El
   );
 }
 
+interface WeaponSetUsage {
+  readonly points: number;
+  readonly set: number;
+}
+
 /** The weapon set points of a `PoE` 2 tree. Each count shows only above zero. */
 function WeaponSetPoints({ sets }: { readonly sets: WeaponSetCounts }): JSX.Element {
-  const { max, set1, set2 } = sets;
+  const { count, max, used } = sets;
+  const visible: readonly WeaponSetUsage[] = used
+    .slice(0, count)
+    .map((points, index): WeaponSetUsage => ({ points, set: index + 1 }))
+    .filter((entry: WeaponSetUsage) => entry.points > 0);
   return (
     <>
-      {set1 > 0 && (
-        <Budget label="Weapon Set 1" title="Weapon set 1 points" used={set1} max={max} />
-      )}
-      {set2 > 0 && (
-        <Budget label="Weapon Set 2" title="Weapon set 2 points" used={set2} max={max} />
-      )}
+      {visible.map((entry: WeaponSetUsage) => (
+        <Budget
+          key={entry.set}
+          label={`Weapon Set ${entry.set}`}
+          title={`Weapon set ${entry.set} points`}
+          used={entry.points}
+          max={max}
+        />
+      ))}
     </>
   );
 }

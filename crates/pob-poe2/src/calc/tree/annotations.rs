@@ -18,7 +18,8 @@ use super::{
 };
 use crate::calc::config::ConfigView;
 use crate::calc::items::{
-    allocated_name, enabled_lines, equipment_slot_available, item_socketed_jewel, slot_in_use,
+    SlotUnlocks, allocated_name, enabled_lines, equipment_slot_available, item_socketed_jewel,
+    slot_in_use,
 };
 use crate::calc::setup::active_item_set;
 use crate::item::Item;
@@ -70,15 +71,19 @@ fn anointed_nodes(
     spec: &TreeSpec,
     (tree, bundle): (&PassiveTreeData, &GameDataBundle),
     active: &BTreeSet<u32>,
-    (third_ring, prosperos_coins): (bool, bool),
+    unlocks: SlotUnlocks,
 ) -> Vec<AnointedNode> {
     let gear = active_item_set(doc).into_iter().flat_map(|set| {
-        set.slots.iter().filter_map(|slot| {
-            if !equipment_slot_available(&slot.name, third_ring, prosperos_coins) {
+        let unlocks = SlotUnlocks {
+            third_weapon_set: unlocks.third_weapon_set || set.weapon_set == 3,
+            ..unlocks
+        };
+        set.slots.iter().filter_map(move |slot| {
+            if !equipment_slot_available(&slot.name, unlocks) {
                 return None;
             }
-            let used = slot.item_id != 0 && slot_in_use(&slot.name, set.use_second_weapon_set);
-            item_socketed_jewel(doc, set, slot).or(used.then_some(slot.item_id))
+            let used = slot.item_id != 0 && slot_in_use(&slot.name, set.weapon_set);
+            item_socketed_jewel(doc, set, slot, set.weapon_set).or(used.then_some(slot.item_id))
         })
     });
     let jewels = spec

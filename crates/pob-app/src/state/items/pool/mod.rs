@@ -5,6 +5,7 @@ mod compare;
 mod compare_tests;
 #[cfg(test)]
 mod order_tests;
+mod slot_fit;
 #[cfg(test)]
 mod slot_tests;
 mod slots;
@@ -14,9 +15,10 @@ mod tests;
 use pob_core::build_xml::{BuildDocument, RawItem};
 
 pub use self::compare::{ComparedItem, ItemChange, ItemComparison, ItemComparisonSnapshot};
+pub(super) use self::slot_fit::validate_item_slot;
+pub use self::slot_fit::{compatible_build_item_slots, compatible_item_slots};
 use self::slots::checked_slot;
-pub(super) use self::slots::validate_item_slot;
-pub use self::slots::{compatible_build_item_slots, compatible_item_slots, equipment_slots};
+pub use self::slots::equipment_slots;
 use super::controls::find_item_ref;
 use super::{
     apply_item_text_update, assign_item_slot, equip_item_in_doc, new_raw_item, next_item_id,

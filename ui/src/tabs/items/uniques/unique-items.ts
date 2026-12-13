@@ -88,7 +88,7 @@ function catalogItemMatchesSlot(game: Game, slot: string, unique: CatalogSlotIte
   if (slot === "Jewel") {
     return unique.item_type === "Jewel";
   }
-  const normalized = slot.replace(/ Swap$/u, "");
+  const normalized = slot.replace(/(?: Swap| Set 3)$/u, "");
   if (normalized === "Weapon 1" || normalized === "Weapon 2") {
     return matchesWeaponSlot(game, normalized, unique.item_type);
   }

@@ -5,10 +5,7 @@ import type { TreeGraphView } from "./types";
 
 const EMPTY = 0;
 
-interface MockWeaponSets {
-  readonly set1: readonly number[];
-  readonly set2: readonly number[];
-}
+type MockWeaponSets = readonly [readonly number[], readonly number[], readonly number[]];
 
 /** Neighbors of each node. A mastery is a leaf, so it has none. */
 function walkableNeighbors(tree: TreeGraphView): ReadonlyMap<number, readonly number[]> {
@@ -56,21 +53,21 @@ function addSetReachable(
   }
 }
 
-/** Allocated nodes reachable under their own weapon-set graph (`main`, `set1`, `set2`). */
+/** Allocated nodes reachable under their own weapon-set graph (`main`, `set1`, `set2`, `set3`). */
 function linkedByWeaponSet(
   tree: TreeGraphView,
   allocated: readonly number[],
   sets?: MockWeaponSets,
 ): ReadonlySet<number> {
-  if (sets === undefined || (sets.set1.length === EMPTY && sets.set2.length === EMPTY)) {
+  if (sets === undefined || sets.every((nodes) => nodes.length === EMPTY)) {
     return linkedToStart(tree, new Set(allocated));
   }
-  const set1 = new Set(sets.set1.filter((id) => allocated.includes(id)));
-  const set2 = new Set(sets.set2.filter((id) => allocated.includes(id)));
-  const mainOnly = new Set(allocated.filter((id) => !set1.has(id) && !set2.has(id)));
+  const perSet = sets.map((nodes) => new Set(nodes.filter((id) => allocated.includes(id))));
+  const mainOnly = new Set(allocated.filter((id) => perSet.every((set) => !set.has(id))));
   const keep = new Set(linkedToStart(tree, mainOnly));
-  addSetReachable(tree, { mainOnly, setNodes: set1 }, keep);
-  addSetReachable(tree, { mainOnly, setNodes: set2 }, keep);
+  for (const setNodes of perSet) {
+    addSetReachable(tree, { mainOnly, setNodes }, keep);
+  }
   return keep;
 }
 

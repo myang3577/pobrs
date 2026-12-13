@@ -132,7 +132,7 @@ test("equips a PoE 2 Charm and toggles Weapon Set I/II swap slots", async ({ pag
   await equipCustomItem(page, "Weapon 1 Swap", POE2_SWAP_WEAPON_TEXT);
   await expectSidebarStat(page, "Total Life", "4,210");
 
-  await page.getByRole("button", { name: "Weapon Set I" }).click();
+  await page.getByRole("button", { name: "Weapon Set II" }).click();
   await expect(page.getByRole("button", { name: "Weapon Set II" })).toHaveAttribute(
     "aria-pressed",
     "true",

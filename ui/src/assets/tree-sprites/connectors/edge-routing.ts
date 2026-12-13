@@ -63,7 +63,7 @@ function isRefundEdge(state: EdgeDrawState, from: number, to: number): boolean {
   );
 }
 
-type OverlayKind = "preview" | "set1" | "set2" | undefined;
+type OverlayKind = "preview" | "set1" | "set2" | "set3" | undefined;
 
 function overlayKind(state: EdgeDrawState, from: number, to: number, joined: boolean): OverlayKind {
   if (

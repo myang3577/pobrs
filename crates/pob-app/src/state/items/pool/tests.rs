@@ -465,15 +465,15 @@ fn equip_pool_item_rejects_incompatible_slots_and_reports_compatible_slots() -> 
     let poe2_items = &doc(&poe2)?.items;
     assert_eq!(
         compatible_item_slots(Game::Poe2, &poe2_items[0], None),
-        ["Weapon 2", "Weapon 2 Swap"]
+        ["Weapon 2", "Weapon 2 Swap", "Weapon 2 Set 3"]
     );
     assert_eq!(
         compatible_item_slots(Game::Poe2, &poe2_items[1], None),
-        ["Weapon 1", "Weapon 1 Swap"]
+        ["Weapon 1", "Weapon 1 Swap", "Weapon 1 Set 3"]
     );
     assert_eq!(
         compatible_item_slots(Game::Poe2, &poe2_items[2], None),
-        ["Weapon 1", "Weapon 1 Swap"]
+        ["Weapon 1", "Weapon 1 Swap", "Weapon 1 Set 3"]
     );
     assert!(matches!(
         poe2.equip_pool_item(sceptre_id, "Weapon 1"),
@@ -527,7 +527,7 @@ fn limbs_and_viscera_fit_the_slot_of_their_base() -> TestResult {
     );
     assert_eq!(
         slots(Game::Poe2, "Basket Trap", &data(Game::Poe2, trap)?),
-        ["Weapon 1", "Weapon 1 Swap"]
+        ["Weapon 1", "Weapon 1 Swap", "Weapon 1 Set 3"]
     );
     let coin = base("Prospero's Coin", "Prospero's Coin", None, &["default"]);
     assert_eq!(

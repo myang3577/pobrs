@@ -125,7 +125,7 @@ function drawConnectorScene(scene: ConnectorScene): ReturnType<typeof recordingC
     size: SIZE,
     sprites,
     view: VIEW,
-    weaponSets: { set1: new Set(scene.weaponSet1), set2: emptyIds },
+    weaponSets: { set1: new Set(scene.weaponSet1), set2: emptyIds, set3: emptyIds },
   });
   return canvas;
 }

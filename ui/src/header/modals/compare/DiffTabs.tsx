@@ -26,15 +26,15 @@ function levelText(diff: BuildDiff): string {
   return `Level ${diff.level_base} → ${diff.level_target}`;
 }
 
-function weaponSetLabel(useSecond: boolean): string {
-  return useSecond ? "Weapon Set II" : "Weapon Set I";
+function weaponSetLabel(weaponSet: number): string {
+  return `Weapon Set ${"I".repeat(Math.max(1, weaponSet))}`;
 }
 
 function weaponSwapText(diff: BuildDiff): string {
-  if (diff.use_second_weapon_set_base === diff.use_second_weapon_set_target) {
+  if (diff.weapon_set_base === diff.weapon_set_target) {
     return "";
   }
-  return `Weapon swap: ${weaponSetLabel(diff.use_second_weapon_set_base)} → ${weaponSetLabel(diff.use_second_weapon_set_target)}.`;
+  return `Weapon swap: ${weaponSetLabel(diff.weapon_set_base)} → ${weaponSetLabel(diff.weapon_set_target)}.`;
 }
 
 function nextSectionIndex(current: number, key: string): number | undefined {

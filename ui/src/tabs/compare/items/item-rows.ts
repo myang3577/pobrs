@@ -71,6 +71,9 @@ const BASE_SLOTS: Readonly<Record<Game, readonly string[]>> = {
 /** Where `ShouldShowRing3` puts Ring 3 (`t_insert(baseSlots, 10 or 12, ...)` of upstream). */
 const RING3_POSITION: Readonly<Record<Game, number>> = { poe1: 9, poe2: 11 };
 
+/** Where PoE 2 inserts set 3 weapon slots (`t_insert(baseSlots, 5..6, ...)` of upstream). */
+const SET3_POSITION = 4;
+
 /** Gear whose abyssal sockets upstream `AddAbyssSockets` lists, in order. */
 const ABYSS_PARENTS = [
   "Weapon 1",
@@ -161,6 +164,15 @@ function equipmentRows(primary: BuildView, compared: BuildView): ItemRow[] {
   const { game } = primary;
   const slots = [...BASE_SLOTS[game]];
   slots.splice(RING3_POSITION[game], 0, ...optionalSlots(game, primary, compared));
+  if (
+    game === "poe2" &&
+    (primary.weapon_set_count === 3 ||
+      compared.weapon_set_count === 3 ||
+      primary.equipment_slots.includes("Weapon 1 Set 3") ||
+      compared.equipment_slots.includes("Weapon 1 Set 3"))
+  ) {
+    slots.splice(SET3_POSITION, 0, "Weapon 1 Set 3", "Weapon 2 Set 3");
+  }
   if (game === "poe1") {
     const sockets = gearSockets(primary, compared, ABYSS_PARENTS);
     return [...slots, ...sockets].map((slot) => slotRow(primary, compared, slot));

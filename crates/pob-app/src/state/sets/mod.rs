@@ -1,6 +1,7 @@
 //! Switching and CRUD management of tree specs, item sets, skill sets, config sets, and weapon
 //! swap.
 
+use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ConfigSet, ItemSet, SkillSet, TreeSpec, Unmodelled};
 use pob_data_gen::tree::PassiveTreeData;
 use serde::{Deserialize, Serialize};
@@ -90,7 +91,7 @@ macro_rules! impl_named_set {
 impl_named_set!(ItemSet, "item set", |id, title| Self {
     id,
     title,
-    use_second_weapon_set: false,
+    weapon_set: 1,
     slots: Vec::new(),
     character_runes: Vec::new(),
     unmodelled: Unmodelled::default(),
@@ -383,15 +384,25 @@ impl AppState {
         })
     }
 
-    /// Selects the first or second weapon set of the active item set.
+    /// Selects the active weapon set (`1`, `2`, or `3` in `PoE` 2) of the active item set.
     ///
     /// # Errors
     ///
-    /// Returns an error if no build is imported or the build has no item set.
-    pub fn set_weapon_swap(&mut self, use_second_weapon_set: bool) -> Result<(), AppError> {
+    /// Returns an error if no build is imported, the weapon set is out of range for the game, or
+    /// the build has no item set.
+    pub fn set_weapon_set(&mut self, weapon_set: u32) -> Result<(), AppError> {
         self.edit_document(|doc| {
+            let max = match doc.game {
+                Game::Poe1 => 2,
+                Game::Poe2 => 3,
+            };
+            if !(1..=max).contains(&weapon_set) {
+                return Err(AppError::InvalidInput(format!(
+                    "weapon set {weapon_set} is out of range (expected 1..={max})"
+                )));
+            }
             let set = active_item_set_mut(doc).ok_or_else(|| not_found("item set"))?;
-            set.use_second_weapon_set = use_second_weapon_set;
+            set.weapon_set = weapon_set;
             Ok(())
         })
     }

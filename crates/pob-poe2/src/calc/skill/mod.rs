@@ -601,12 +601,18 @@ pub(super) fn enabled_groups(doc: &BuildDocument) -> impl Iterator<Item = &Skill
         .filter(|group| group.enabled)
 }
 
-/// Skill groups in active-set order and whether they are enabled and use the active weapon set.
+/// Skill groups in active-set order and whether they are enabled and use `weapon_set`.
 pub(super) fn groups_with_activity(
     doc: &BuildDocument,
+    weapon_set: u32,
 ) -> impl Iterator<Item = (&SkillGroup, bool)> {
     active_skill_set(doc)
         .into_iter()
         .flat_map(|set| &set.groups)
-        .map(move |group| (group, group.enabled && weapon_sets::in_use(doc, group)))
+        .map(move |group| {
+            (
+                group,
+                group.enabled && weapon_sets::in_use(doc, group, weapon_set),
+            )
+        })
 }

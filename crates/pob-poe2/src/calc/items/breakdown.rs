@@ -2,16 +2,14 @@
 
 use pob_core::build_xml::BuildDocument;
 
-use super::{active_item_set, slot_in_use};
+use super::{active_item_set, base_weapon_slot_name, slot_in_use};
 use crate::item::{Item, Rarity};
 
-/// The item of the active item set in `slot`.
-fn equipped_item(doc: &BuildDocument, slot: &str) -> Option<Item> {
+/// The item of the active item set in `slot` for `weapon_set`.
+fn equipped_item(doc: &BuildDocument, slot: &str, weapon_set: u32) -> Option<Item> {
     active_item_set(doc).and_then(|set| {
-        let matches = |name: &str| match name.strip_suffix(" Swap") {
-            Some(base) => set.use_second_weapon_set && base == slot,
-            None => slot_in_use(name, set.use_second_weapon_set) && name == slot,
-        };
+        let matches =
+            |name: &str| slot_in_use(name, weapon_set) && base_weapon_slot_name(name) == slot;
         let id = set.slots.iter().find(|entry| matches(&entry.name))?.item_id;
         doc.items
             .iter()
@@ -20,8 +18,12 @@ fn equipped_item(doc: &BuildDocument, slot: &str) -> Option<Item> {
     })
 }
 
-pub(in crate::calc) fn breakdown_item_source(doc: &BuildDocument, slot: &str) -> String {
-    equipped_item(doc, slot).map_or_else(
+pub(in crate::calc) fn breakdown_item_source(
+    doc: &BuildDocument,
+    slot: &str,
+    weapon_set: u32,
+) -> String {
+    equipped_item(doc, slot, weapon_set).map_or_else(
         || format!("Item:{slot}"),
         |item| format!("Item:{}", item.name),
     )
@@ -29,8 +31,12 @@ pub(in crate::calc) fn breakdown_item_source(doc: &BuildDocument, slot: &str) ->
 
 /// `colorCodes[item.rarity]..item.name` of the item in `slot`, as the Calcs tab names an item
 /// source. Empty when the slot has no item.
-pub(in crate::calc) fn colored_item_name(doc: &BuildDocument, slot: &str) -> String {
-    equipped_item(doc, slot).map_or_default(|item| colored_name(&item))
+pub(in crate::calc) fn colored_item_name(
+    doc: &BuildDocument,
+    slot: &str,
+    weapon_set: u32,
+) -> String {
+    equipped_item(doc, slot, weapon_set).map_or_default(|item| colored_name(&item))
 }
 
 /// `colorCodes[item.rarity]..item.name`.

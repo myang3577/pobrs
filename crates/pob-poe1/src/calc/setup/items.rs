@@ -30,6 +30,7 @@ pub fn equipment_slot_available(slot: &str, tree_version: &str, third_ring: bool
         "Ring 3" => third_ring,
         "Graft 1" | "Graft 2" => tree_version.contains("3_27"),
         "Head" | "Body" | "Arm" | "Leg" => tree_version.contains("3_30"),
+        _ if slot.starts_with("Weapon 1 Set 3") || slot.starts_with("Weapon 2 Set 3") => false,
         _ => true,
     }
 }

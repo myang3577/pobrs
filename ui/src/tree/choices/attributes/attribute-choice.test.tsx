@@ -108,13 +108,10 @@ async function openPoe2TreeForWeaponSets(): ReturnType<typeof openPoe2Tree> {
   return opened;
 }
 
-async function expectInWeaponSet(
-  client: IpcClient,
-  set: "weapon_set1_nodes" | "weapon_set2_nodes",
-): Promise<void> {
+async function expectInWeaponSet(client: IpcClient, setIndex: 0 | 1 | 2): Promise<void> {
   await vi.waitFor(async () => {
     const build = await currentBuild(client);
-    expect(build[set]).toContain(ATTRIBUTE_NODE);
+    expect(build.weapon_set_nodes[setIndex]).toContain(ATTRIBUTE_NODE);
   });
 }
 
@@ -190,7 +187,7 @@ describe("poe 2 attribute nodes", () => {
     const { canvas, client, node } = await openPoe2TreeForWeaponSets();
     weaponSetClick(canvas, node, 0);
     await chooseDexterity(client);
-    await expectInWeaponSet(client, "weapon_set1_nodes");
+    await expectInWeaponSet(client, 0);
     expect(screen.queryByRole("complementary", { name: "Choose attribute" })).toBeNull();
   });
 
@@ -201,7 +198,7 @@ describe("poe 2 attribute nodes", () => {
     fireEvent.keyUp(document.body, { code: "KeyI", key: "i" });
 
     await expectChosen(client, "Intelligence");
-    await expectInWeaponSet(client, "weapon_set2_nodes");
+    await expectInWeaponSet(client, 1);
     expect(screen.queryByRole("complementary", { name: "Choose attribute" })).toBeNull();
   });
 

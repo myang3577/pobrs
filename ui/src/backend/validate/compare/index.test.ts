@@ -71,8 +71,8 @@ const DIFF = {
   ],
   stats: [LIFE, { base_value: 0, delta: 10, key: "Mana", relative_delta: null, target_value: 10 }],
   tree: TREE,
-  use_second_weapon_set_base: false,
-  use_second_weapon_set_target: false,
+  weapon_set_base: 1,
+  weapon_set_target: 1,
 };
 
 function withDiff(patch: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {

@@ -28,7 +28,7 @@ fn other_life_costs<'a>(
     main: &'a MainSkill<'a>,
 ) -> impl Iterator<Item = f64> + 'a {
     let data = other_set.game.data;
-    skill::groups_with_activity(doc)
+    skill::groups_with_activity(doc, env.weapon_set)
         .enumerate()
         .filter(|(_, (group, _))| group.enabled)
         .flat_map(move |(index, (group, in_use))| {

@@ -206,9 +206,12 @@ pub(in crate::calc) fn flask_type(
     Some(options.get(&base)?.item_type.clone())
 }
 
-/// Flasks and tree jewel slots are handled elsewhere.
+/// Flasks, tree jewel slots, and `PoE` 2 Set 3 slots are not `PoE` 1 worn slots.
 fn counts_slot(name: &str) -> bool {
-    !(name.starts_with("Flask") || name.starts_with("Jewel "))
+    !(name.starts_with("Flask")
+        || name.starts_with("Jewel ")
+        || name.starts_with("Weapon 1 Set 3")
+        || name.starts_with("Weapon 2 Set 3"))
 }
 
 /// Jewels in allocated tree sockets, with the node id of the socket.

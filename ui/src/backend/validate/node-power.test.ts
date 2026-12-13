@@ -69,9 +69,9 @@ describe("node power IPC", () => {
     expect(() => parseNodePowerResult({ ...VALID, request: metric }, COMMAND)).toThrow(
       "power metric",
     );
-    const set = { ...REQUEST, weapon_set: 3 };
+    const set = { ...REQUEST, weapon_set: 4 };
     expect(() => parseNodePowerResult({ ...VALID, request: set }, COMMAND)).toThrow(
-      "expected 'weapon_set' to be 0, 1, or 2",
+      "expected 'weapon_set' to be 0, 1, 2, or 3",
     );
     const badEntry = { ...VALID, entries: [{ ...ENTRY, power: "big" }] };
     expect(() => parseNodePowerResult(badEntry, COMMAND)).toThrow(

@@ -75,7 +75,11 @@ function SkillsTab({
         onDelete={edits.handleDeleteSet}
         onMove={edits.handleMoveSet}
       />
-      <AddSkillGroupForm canEdit={build !== undefined} onAddGroup={edits.handleAddSkillGroup} />
+      <AddSkillGroupForm
+        canEdit={build !== undefined}
+        game={game}
+        onAddGroup={edits.handleAddSkillGroup}
+      />
       <SkillGroupList
         assetRevision={assetRevision}
         build={build}

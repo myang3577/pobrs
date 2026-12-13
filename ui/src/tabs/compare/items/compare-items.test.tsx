@@ -159,6 +159,36 @@ describe("items view of the compare tab", () => {
     expect(screen.queryByRole("complementary", { name: "Item preview" })).toBeNull();
   });
 
+  it("lists Weapon 1 Set 3 and Weapon 2 Set 3 rows for PoE 2 when either build has 3 weapon sets", async () => {
+    const { parseBuildView } = await import("../../../backend/validate/build-view");
+    const { VALID_BUILD_VIEW } = await import("../../../testing/fixtures/build-view");
+    const base = parseBuildView(
+      {
+        ...VALID_BUILD_VIEW,
+        equipment_slots: ["Weapon 1", "Weapon 2", "Weapon 1 Swap", "Weapon 2 Swap", "Helmet"],
+        game: "poe2",
+        weapon_set: 1,
+        weapon_set_count: 2,
+      },
+      "get_build_view",
+    );
+    expect(equipmentRows(base, base).map((row) => row.label)).not.toContain("Weapon 1 Set 3");
+    const withSet3 = {
+      ...base,
+      equipment_slots: [...base.equipment_slots, "Weapon 1 Set 3", "Weapon 2 Set 3"],
+      weapon_set_count: 3,
+    };
+    const labels = equipmentRows(base, withSet3).map((row) => row.label);
+    expect(labels.slice(0, 6)).toStrictEqual([
+      "Weapon 1",
+      "Weapon 2",
+      "Weapon 1 Swap",
+      "Weapon 2 Swap",
+      "Weapon 1 Set 3",
+      "Weapon 2 Set 3",
+    ]);
+  });
+
   it("shows Prospero's Coins after Ring 3 in PoE 2 only when either build has them", () => {
     const primary = demoBuild("poe2", true);
     const plain = equipmentRows(primary, demoBuild("poe2", true)).map((row) => row.label);

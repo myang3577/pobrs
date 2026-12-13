@@ -201,10 +201,8 @@ interface BuildView {
   readonly node_notes: Readonly<Record<string, string>>;
   /** The attribute that newly allocated `PoE` 2 attribute nodes give. */
   readonly path_attribute: PassiveAttribute;
-  /** Nodes allocated for weapon set 1 of the active tree spec. `PoE` 2 only. */
-  readonly weapon_set1_nodes: readonly number[];
-  /** Nodes allocated for weapon set 2 of the active tree spec. `PoE` 2 only. */
-  readonly weapon_set2_nodes: readonly number[];
+  /** Nodes allocated for each weapon set (`[set1, set2, set3]`) of the active spec (`PoE` 2). */
+  readonly weapon_set_nodes: readonly [readonly number[], readonly number[], readonly number[]];
   /** Allocated jewel sockets of the active tree spec, sorted by node ID. */
   readonly jewel_sockets: readonly TreeJewelSocketView[];
   /** Jewel items of the build. */
@@ -217,8 +215,10 @@ interface BuildView {
   readonly active_spec: number;
   readonly item_sets: readonly NamedSetSummary[];
   readonly active_item_set: number;
-  /** Whether the active item set uses the second (swap) weapon set. */
-  readonly use_second_weapon_set: boolean;
+  /** Active weapon set of the active item set (`1`, `2`, or `3`). */
+  readonly weapon_set: number;
+  /** Number of weapon sets available (`2`, or `3` in `PoE` 2 with `AdditionalWeaponSet`). */
+  readonly weapon_set_count: number;
   readonly skill_sets: readonly NamedSetSummary[];
   readonly active_skill_set: number;
   readonly config_sets: readonly NamedSetSummary[];
@@ -326,8 +326,8 @@ interface IpcClient extends TopicCommands {
   /** Selects the active tree spec by its 1-based position. */
   setActiveSpec: (specIndex: number) => Promise<BuildView>;
   setActiveItemSet: (setId: number) => Promise<BuildView>;
-  /** Selects the first or second weapon set of the active item set. */
-  setWeaponSwap: (useSecondWeaponSet: boolean) => Promise<BuildView>;
+  /** Selects the active weapon set (`1`, `2`, or `3` in `PoE` 2) of the active item set. */
+  setWeaponSet: (weaponSet: number) => Promise<BuildView>;
   setActiveSkillSet: (setId: number) => Promise<BuildView>;
   setActiveConfigSet: (setId: number) => Promise<BuildView>;
   /** Selects the tree spec and item, skill, and config sets in one undoable edit. */

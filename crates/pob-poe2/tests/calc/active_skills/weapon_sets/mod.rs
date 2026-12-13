@@ -1,5 +1,7 @@
 //! The weapon set of each skill group.
 
+mod third_set;
+
 use pob_core::build_xml::{BuildDocument, SkillWeaponSets};
 use pob_core::{CalcPurpose, CalcRequest};
 use pob_data_gen::constants::Poe2Constants;
@@ -30,17 +32,21 @@ struct Fixture {
     constants: Poe2Constants,
 }
 
+fn tree_node(id: u32, stats: &[&str]) -> Value {
+    json!({
+        "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": id,
+        "name": format!("N{id}"), "kind": "normal", "stats": stats,
+        "in_edges": [], "out_edges": [], "grant_passive_points": 0
+    })
+}
+
 impl Fixture {
     /// A build with `groups` as its `<Skill>` elements.
     fn new(slots: &str, main_group: u32, groups: &str) -> Result<Self, String> {
         let err = |e: serde_json::Error| e.to_string();
-        let node = |id: u32, stats: &[&str]| {
-            json!({ "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false, "id": id, "name": format!("N{id}"), "kind": "normal",
-                    "stats": stats, "in_edges": [], "out_edges": [], "grant_passive_points": 0 })
-        };
         let tree = json!({
             "mastery_effects": {}, "game": "poe2", "tree_version": "0_5", "upstream_commit": "t",
-            "groups": [], "nodes": [node(1, &[]), node(SET_2_PASSIVE, &["+10 to Dexterity"])],
+            "groups": [], "nodes": [tree_node(1, &[]), tree_node(SET_2_PASSIVE, &["+10 to Dexterity"])],
             "classes": [{ "id": 7, "name": "Sorceress", "start_node": 1, "ascendancies": [],
                           "base_str": 7, "base_dex": 7, "base_int": 15 }]
         });
@@ -200,13 +206,13 @@ fn skill_reserves_spirit_only_in_its_weapon_set() -> Result<(), String> {
 
 fn status(
     sets: SkillWeaponSets,
-    [set1_valid, set2_valid]: [bool; 2],
+    valid: [bool; 3],
     fixed: Option<FixedWeaponSets>,
 ) -> GroupWeaponSets {
     GroupWeaponSets {
         sets,
-        set1_valid,
-        set2_valid,
+        count: 2,
+        valid,
         fixed,
     }
 }
@@ -214,7 +220,9 @@ fn status(
 #[test]
 fn weapon_sets_of_a_group_show_which_set_can_use_its_skill() -> Result<(), String> {
     use FixedWeaponSets::{DefaultAttack, Item, ReservesInAllSets};
-    use SkillWeaponSets::{Both, Set1, Set2};
+    let all_sets = SkillWeaponSets::ALL;
+    let set1 = SkillWeaponSets::only(1);
+    let set2 = SkillWeaponSets::only(2);
     let groups = [
         group("Any", ""),
         group("Any", SET_2),
@@ -231,17 +239,40 @@ fn weapon_sets_of_a_group_show_which_set_can_use_its_skill() -> Result<(), Strin
     ];
     let set = item_set(false, MACE_AND_BOW);
     let actual = Fixture::new(&set, 1, &groups.concat())?.weapon_sets();
-    let all = [true, true];
-    assert_eq!(actual[0], status(Both, all, None));
-    assert_eq!(actual[1], status(Set2, all, None));
-    assert_eq!(actual[2], status(Both, all, None));
-    assert_eq!(actual[3], status(Set1, [true, false], None));
-    assert_eq!(actual[4], status(Set2, [false, true], None));
-    assert_eq!(actual[5], status(Both, [false, false], None));
-    assert_eq!(actual[6], status(Both, all, Some(ReservesInAllSets)));
-    assert_eq!(actual[9], status(Set2, [false, true], Some(DefaultAttack)));
-    assert_eq!(actual[10], status(Both, all, None));
-    let granted = [(7, Set1, [true, false]), (8, Set2, [false, true])];
+    let all = [true, true, true];
+    assert_eq!(actual[0], status(all_sets, all, None));
+    assert_eq!(actual[1], status(set2, all, None));
+    assert_eq!(actual[2], status(all_sets, all, None));
+    assert_eq!(actual[3], status(set1, [true, false, true], None));
+    // `Shot` starts with all three sets enabled; with 2 sets available, set 3 is untouched.
+    assert_eq!(
+        actual[4],
+        status(
+            SkillWeaponSets::from_flags(false, true, true),
+            [false, true, true],
+            None,
+        )
+    );
+    // `Slash` was saved with `set1="true" set2="false"` (`set3=false`); with neither available set
+    // valid, both available sets are enabled and set 3 stays false.
+    assert_eq!(
+        actual[5],
+        status(
+            SkillWeaponSets::from_flags(true, true, false),
+            [false, false, true],
+            None,
+        )
+    );
+    assert_eq!(actual[6], status(all_sets, all, Some(ReservesInAllSets)));
+    assert_eq!(
+        actual[9],
+        status(set2, [false, true, false], Some(DefaultAttack))
+    );
+    assert_eq!(actual[10], status(all_sets, all, None));
+    let granted = [
+        (7, set1, [true, false, false]),
+        (8, set2, [false, true, false]),
+    ];
     for (index, sets, valid) in granted {
         assert_eq!(actual[index], status(sets, valid, Some(Item)));
     }
@@ -257,7 +288,8 @@ fn unarmed_skill_uses_an_empty_weapon_set() -> Result<(), String> {
     )?;
     let shot = fixture.data.skills.iter_mut().find(|s| s.id == "Shot");
     shot.ok_or("no skill")?.weapon_types = vec!["None".to_owned()];
-    assert_eq!(fixture.weapon_sets()[1].sets, SkillWeaponSets::Set2);
+    let sets = fixture.weapon_sets()[1].sets;
+    assert!(!sets.set1 && sets.set2);
     let rows = fixture.calculate().full_dps_skills;
     assert!(rows.iter().all(|row| row.hit_dps > 0.0), "{rows:?}");
     Ok(())

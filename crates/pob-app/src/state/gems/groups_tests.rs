@@ -173,7 +173,7 @@ fn paste(gems: Vec<GemPaste>) -> SkillGroupPaste {
         slot: Some(" ".to_owned()),
         enabled: true,
         include_in_full_dps: true,
-        weapon_sets: SkillWeaponSets::Set2,
+        weapon_sets: SkillWeaponSets::only(2),
         gems,
     }
 }
@@ -211,7 +211,7 @@ fn paste_appends_a_resolved_group_in_one_undo_step() -> TestResult {
     assert_eq!(group.label.as_deref(), Some("Copied"));
     assert_eq!(group.slot, None);
     assert!(group.include_in_full_dps);
-    assert_eq!(group.weapon_sets, SkillWeaponSets::Set2);
+    assert_eq!(group.weapon_sets, SkillWeaponSets::only(2));
     let fireball = &group.gems[0];
     assert_eq!(fireball.gem_id.as_deref(), Some("Gems/Fireball"));
     assert_eq!(fireball.skill_id.as_deref(), Some("Fireball"));

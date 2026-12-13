@@ -66,10 +66,10 @@ function parsePowerMetric(value: unknown, command: string): PowerMetric {
 
 function parseWeaponSet(obj: Readonly<Record<string, unknown>>, command: string): AllocMode {
   const set = expectNumber(obj, "weapon_set", command);
-  if (set === 0 || set === 1 || set === 2) {
+  if (set === 0 || set === 1 || set === 2 || set === 3) {
     return set;
   }
-  throw invalidResponse(command, "expected 'weapon_set' to be 0, 1, or 2");
+  throw invalidResponse(command, "expected 'weapon_set' to be 0, 1, 2, or 3");
 }
 
 function parseNodePowerRequest(value: unknown, command: string): NodePowerRequest {

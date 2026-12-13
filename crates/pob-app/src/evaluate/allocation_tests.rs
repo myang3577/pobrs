@@ -33,8 +33,8 @@ fn point_budgets_follow_upstream_build_progress() -> TestResult {
     assert_eq!(
         counts.weapon_sets,
         Some(WeaponSetPointCounts {
-            set1: 2,
-            set2: 1,
+            used: [2, 1, 0],
+            count: 2,
             max: 26,
         })
     );

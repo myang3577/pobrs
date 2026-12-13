@@ -221,15 +221,22 @@ function masteryModLines(build: BuildView, tree?: TreeGraphView): string[] {
   });
 }
 
+const WEAPON_SET_1 = 1;
+const WEAPON_SET_2 = 2;
+const WEAPON_SET_3 = 3;
+
 function isSlotActiveForCalc(build: BuildView, slot: string, active: boolean): boolean {
   if (isToggleableConsumableSlot(build.game, slot)) {
     return active;
   }
   if (slot === "Weapon 1" || slot === "Weapon 2") {
-    return !build.use_second_weapon_set;
+    return build.weapon_set === WEAPON_SET_1;
   }
   if (slot === "Weapon 1 Swap" || slot === "Weapon 2 Swap") {
-    return build.use_second_weapon_set;
+    return build.weapon_set === WEAPON_SET_2;
+  }
+  if (slot === "Weapon 1 Set 3" || slot === "Weapon 2 Set 3") {
+    return build.weapon_set === WEAPON_SET_3;
   }
   return true;
 }

@@ -181,11 +181,15 @@ function parseGemTooltip(value: unknown, command: string): GemTooltip {
   };
 }
 
+const WEAPON_SET_VALID_LENGTH = 3;
+
 function parseSkillWeaponSets(value: unknown, command: string): SkillWeaponSets {
-  if (value === "both" || value === "set1" || value === "set2") {
-    return value;
-  }
-  throw invalidResponse(command, "expected 'weapon_sets.sets' to be 'both', 'set1', or 'set2'");
+  const obj = expectRecord(value, command, "weapon_sets.sets");
+  return {
+    set1: expectBoolean(obj, "set1", command),
+    set2: expectBoolean(obj, "set2", command),
+    set3: expectBoolean(obj, "set3", command),
+  };
 }
 
 function parseFixedWeaponSets(value: unknown, command: string): FixedWeaponSets | null {
@@ -200,16 +204,30 @@ function parseFixedWeaponSets(value: unknown, command: string): FixedWeaponSets 
   throw invalidResponse(command, "expected 'weapon_sets.fixed' to be a known reason or null");
 }
 
+function parseValidWeaponSets(
+  obj: JsonObject,
+  command: string,
+): readonly [boolean, boolean, boolean] {
+  const raw = expectArray(obj, "valid", command);
+  if (raw.length !== WEAPON_SET_VALID_LENGTH) {
+    throw invalidResponse(command, "expected 'weapon_sets.valid' to have 3 entries");
+  }
+  const [first = true, second = true, third = true] = raw.map((entry, idx) =>
+    expectBoolean({ entry }, "entry", `${command}.weapon_sets.valid[${idx}]`),
+  );
+  return [first, second, third];
+}
+
 function parseGroupWeaponSets(value: unknown, command: string): GroupWeaponSets | null {
   if (value === null || value === undefined) {
     return null;
   }
   const obj = expectRecord(value, command, "weapon_sets");
   return {
+    count: expectCount(obj, "count", command),
     fixed: parseFixedWeaponSets(obj["fixed"], command),
-    set1_valid: expectBoolean(obj, "set1_valid", command),
-    set2_valid: expectBoolean(obj, "set2_valid", command),
     sets: parseSkillWeaponSets(obj["sets"], command),
+    valid: parseValidWeaponSets(obj, command),
   };
 }
 

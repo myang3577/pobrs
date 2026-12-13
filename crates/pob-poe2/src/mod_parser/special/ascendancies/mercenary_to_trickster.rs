@@ -17,6 +17,7 @@ special_lines! {
         "(%d+) passive skill points become weapon set skill points" => [
             base("PassivePointsToWeaponSetPoints", c.num(1)),
         ],
+        "gain an additional weapon set" => [flag("AdditionalWeaponSet")],
         "your offering skills also affect you" => [
             skill_mod(&skill_data("buffNotPlayer", false.into()))
                 .with_tag(ModTag::skill_name(&["Bone Offering", "Flesh Offering", "Spirit Offering", "Blood Offering"])),
