@@ -169,14 +169,13 @@ pub(super) struct GlobalMod {
     pub remnant: bool,
     /// True when the modifier came from the active skill rather than a linked support.
     pub from_active_skill: bool,
-    /// Converted modifier (including `ModTag::Unscalable` when `unscalable` is true).
+    /// Converted modifier (including `ModTag::Unscalable` when `unscalable` is true). A `FLAG`
+    /// modifier has the number that upstream keeps as its value.
     pub modifier: Mod,
     /// Name of the `scalar` multiplier that scales the modifier value, if any.
     pub scalar: Option<String>,
     /// The tags of the data, which the export of party buffs writes.
     pub raw_tags: Vec<StatTag>,
-    /// The value of a `FLAG` modifier as upstream keeps it: a number.
-    pub flag_number: Option<f64>,
 }
 
 /// Actors that a global effect applies to (`CalcActiveSkill.lua:1094`).
@@ -210,7 +209,10 @@ pub(super) fn gem_def<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a
     by_id.filter(of_variant).or_else(|| {
         let named = data.gem_by_name(&gem.name_spec);
         let Some(skill_id) = gem.skill_id.as_deref() else {
-            return named;
+            return match gem.gem_id {
+                Some(_) => named,
+                None => saved_gems::gem_of_name(data, &gem.name_spec),
+            };
         };
         // An active gem and a support gem can have the same name.
         named
@@ -409,6 +411,17 @@ fn set_stored_uses(lvl: &SkillLevelDef, setup: &mut SkillSetup) {
     }
 }
 
+/// Adds the player versus player damage modifier of the level of an active skill or support
+/// (`CalcActiveSkill.lua:782-784`, `859-861`).
+fn add_pvp_level_mod(skill: &SkillDef, lvl: &SkillLevelDef, setup: &mut SkillSetup) {
+    if let Some(value) = lvl.pvp_damage_multiplier {
+        let source = format!("Skill:{}", skill.id);
+        setup
+            .mods
+            .push(Mod::number("PvpDamageMultiplier", ModType::More, value).with_source(&source));
+    }
+}
+
 fn add_support_level_mods(support: &SkillDef, sup_level: u32, setup: &mut SkillSetup) {
     let Some(lvl) = level_def(support, sup_level) else {
         return;
@@ -425,6 +438,7 @@ fn add_support_level_mods(support: &SkillDef, sup_level: u32, setup: &mut SkillS
             .mods
             .push(Mod::number("CooldownRecovery", ModType::Base, cooldown).with_source(&source));
     }
+    add_pvp_level_mod(support, lvl, setup);
     set_stored_uses(lvl, setup);
     if let Some(extra_spirit) = lvl.reservation.get("spiritReservationFlat").copied() {
         setup
@@ -497,14 +511,18 @@ pub(super) fn build_skill(
     if let Some(lvl) = level_def(skill, level) {
         add_reservation_multiplier(skill, lvl, &mut setup);
     }
-    let mut all = vec![(skill, level, quality, true)];
+    // Upstream merges the modifiers of the supports before those of the active skill
+    // (`CalcActiveSkill.lua:747`, `820`), which orders the buffs and their modifiers.
+    let mut all = Vec::new();
     for (support, support_gem) in &linked {
         let sup_level = support_level(support, support_gem, data, options.level_db);
         add_support_level_mods(support, sup_level, &mut setup);
         all.push((*support, sup_level, support_gem.quality.unwrap_or(0), false));
     }
+    all.push((skill, level, quality, true));
     if let Some(lvl) = level_def(skill, level) {
         set_stored_uses(lvl, &mut setup);
+        add_pvp_level_mod(skill, lvl, &mut setup);
     }
     let ctx = EntryMergeCtx {
         owner_name: &skill.name,

@@ -2,7 +2,7 @@
 
 use pob_core::build_xml::BuildDocument;
 use pob_core::calc_mode::{ConditionFlags, PlayerCombat};
-use pob_core::mod_db::ModStore;
+use pob_core::mod_db::{ModDB, ModStore};
 
 use crate::calc::Poe2GameData;
 use crate::calc::config::usage::used_multipliers;
@@ -63,7 +63,11 @@ pub(in crate::calc) fn add_player_lists(
     }
     out.strings.insert("CurseList".to_owned(), curses);
     if let Some(b) = out.breakdowns.as_mut() {
-        let actors: (&dyn ModStore, &dyn ModStore) = (&env.db, &env.enemy_db);
+        // The enemy reads `actor = "player"` tags from the player (`CalcSetup.lua:905`), such as
+        // the minion count of Predator's Mark.
+        let mut enemy = ModDB::with_parent(&env.enemy_db);
+        enemy.state.actors.insert("player".to_owned(), &env.db);
+        let actors: (&dyn ModStore, &dyn ModStore) = (&env.db, &enemy);
         effects.record_player(b, actors, &out.numbers, has_minion);
     }
 }

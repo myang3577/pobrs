@@ -1,5 +1,6 @@
 //! Tests of the minions that skills summon.
 
+mod gigantic;
 mod items;
 mod party;
 pub(crate) mod summoned;

@@ -50,7 +50,11 @@
     "maxHitSmoothingPasses": 8,
     "ehpCalcMaxIterationsToCalc": 50,
     "ehpCalcMaxDamage": 100000000,
-    "ehpCalcSpeedUp": 8
+    "ehpCalcSpeedUp": 8,
+    "PvpElemental1": 0.55,
+    "PvpElemental2": 150,
+    "PvpNonElemental1": 0.57,
+    "PvpNonElemental2": 90
   },
   "game_constants": {
     "SkillDamageBaseEffectiveness": 3.885209,

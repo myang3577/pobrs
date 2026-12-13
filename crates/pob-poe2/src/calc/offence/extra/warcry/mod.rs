@@ -25,9 +25,10 @@ const NEVER_EXERTED_TYPES: [&str; 4] = [
     "Retaliation",
 ];
 
-/// `1 / WarcryCastTime` of a warcry scaled by its warcry speed.
+/// `1 / WarcryCastTime` of a warcry scaled by its warcry speed. The order of the operations is
+/// upstream's, which keeps its rounding: a rate of 3.075 shows as 3.08.
 fn base_cast_speed(db: &dyn ModStore, cfg: &EvalConfig) -> f64 {
-    mod_mult_full(db, cfg, &["WarcrySpeed"]) / db.sum(ModType::Base, &["WarcryCastTime"], cfg)
+    1.0 / db.sum(ModType::Base, &["WarcryCastTime"], cfg) * mod_mult_full(db, cfg, &["WarcrySpeed"])
 }
 
 /// Whether a warcry takes no time to use.
@@ -336,7 +337,8 @@ impl ExertedAttacks {
 
 /// Copies the warcry `Damage` modifiers to a skill whose stats say that they apply to it
 /// (`CalcOffence.lua:960-967`). It also sets the Corrupted Cry stage multiplier from the
-/// `conditionCorruptingCryStages` config (`ConfigOptions.lua:338-341`).
+/// `conditionCorruptingCryStages` config, which needs the effective mode
+/// (`ConfigOptions.lua:338-341`).
 pub(in crate::calc::offence) fn apply_corrupted_cry_mods(
     env: &Env,
     db: &mut ModDB<'_>,
@@ -345,9 +347,11 @@ pub(in crate::calc::offence) fn apply_corrupted_cry_mods(
     if !db.flag(&["WarcryDamageAppliesToSkill"], cfg) {
         return;
     }
-    let stacks = corrupting_cry_stages(env.config.number("conditionCorruptingCryStages"));
-    db.state
-        .set_multiplier("CorruptingCryStageAfterFirst", (stacks - 1.0).max(0.0));
+    if env.mode.effective() {
+        let stacks = corrupting_cry_stages(env.config.number("conditionCorruptingCryStages"));
+        db.state
+            .set_multiplier("CorruptingCryStageAfterFirst", (stacks - 1.0).max(0.0));
+    }
     let warcry_cfg = EvalConfig {
         keyword_flags: KeywordFlags::WARCRY,
         ..EvalConfig::default()
@@ -373,8 +377,11 @@ fn corrupting_cry_stages(config: Option<f64>) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{ActiveCry, ExertedAttacks, InfernalCry, WarcryTiming, corrupting_cry_stages};
-    use pob_core::mod_db::{ModFlags, ModValue};
+    use super::{
+        ActiveCry, ExertedAttacks, InfernalCry, WarcryTiming, base_cast_speed,
+        corrupting_cry_stages,
+    };
+    use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModType, ModValue};
 
     fn timing() -> WarcryTiming {
         WarcryTiming {
@@ -392,6 +399,18 @@ mod tests {
             empowered_count: 2.0,
             extra_fire_percent: 40.0,
         }
+    }
+
+    #[test]
+    fn the_cast_speed_keeps_the_rounding_of_upstream() {
+        // Upstream's Seismic Cry of a corpus build: 1 / 0.8 x 2.46 = 3.075 + 2e-16, which its
+        // breakdown shows as 3.08.
+        let mut db = ModDB::new();
+        db.add_mod(Mod::number("WarcryCastTime", ModType::Base, 0.8));
+        db.add_mod(Mod::number("WarcrySpeed", ModType::Inc, 146.0));
+        let speed = base_cast_speed(&db, &EvalConfig::default());
+        assert_eq!(speed, 3.075);
+        assert_eq!(format!("{speed:.2}"), "3.08");
     }
 
     #[test]

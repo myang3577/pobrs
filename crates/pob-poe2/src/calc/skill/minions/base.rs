@@ -24,7 +24,7 @@ const ACCURACY_PER_DEX: f64 = 6.0;
     clippy::cast_sign_loss,
     reason = "The minion level is a small positive whole number."
 )]
-pub(super) fn minion_level(
+pub(in crate::calc) fn minion_level(
     env: &Env,
     setup: &SkillSetup,
     skill_level: u32,

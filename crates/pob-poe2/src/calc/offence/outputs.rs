@@ -277,8 +277,10 @@ fn gem_breakdowns(inp: &SkillOutputs<'_>, o: &mut CalcOutput) {
     let total = |name: &str| o.number(name).unwrap_or(0.0);
     let gem = inp.main.gem.filter(|_| !inp.main.granted_by_support);
     let level = calcs::defence::gem::GemLevel {
+        // A skill without its own gem, such as one that a support grants, has the level of the
+        // gem that it inherits as its `GemLevel` (`CalcPerform.lua:3720`).
         gem: gem.map_or_else(
-            || f64::from(skill::gem_level(inp.main.skill, None, 0.0)),
+            || total("GemLevel"),
             |gem| f64::from(gem.level.unwrap_or(1)),
         ),
         support: inp.setup.support_level_bonus,

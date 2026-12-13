@@ -426,6 +426,46 @@ fn gems_of_different_variants_can_have_the_same_game_id() -> Result<(), String> 
     Ok(())
 }
 
+/// `SkillsTab:FindSkillGem` gives "Ambiguous gem name" for the active and the support Unleash,
+/// and skips the copy of Lightning Bolt that a unique item triggers.
+#[test]
+fn a_name_of_two_gems_has_no_gem_but_a_unique_copy_does_not_count() -> Result<(), String> {
+    let gem_of = |name: &str, effect: &str| {
+        let mut gem = sigil_gem();
+        gem["id"] = format!("SkillGem{effect}").into();
+        gem["name"] = name.into();
+        gem["granted_effect_id"] = effect.into();
+        gem
+    };
+    let mut unique = skill_entry("UniqueSigilPlayer", "Sigil", 1);
+    unique["skill_types"] = serde_json::json!(["InbuiltTrigger"]);
+    let skills = [
+        skill_entry("SigilOfPowerPlayer", "Sigil", 1),
+        skill_entry("SupportSigilPlayer", "Sigil", 1),
+        unique,
+    ];
+    let name_of = |gems: serde_json::Value| -> Result<Option<String>, String> {
+        let data: GameDataBundle =
+            serde_json::from_value(pob_fixtures::complete_game_data(serde_json::json!({
+                "game": "poe2", "upstream_commit": "t", "gems": gems, "bases": [],
+                "skills": skills
+            })))
+            .map_err(|e| e.to_string())?;
+        let gem = GemSpec {
+            name_spec: "sigil".to_owned(),
+            ..GemSpec::default()
+        };
+        let def = crate::calc::skill::gem_def(&data, &gem);
+        Ok(def.map(|def| def.granted_effect_id.clone()))
+    };
+    let unique_copy = gem_of("Sigil", "UniqueSigilPlayer");
+    let found = name_of(serde_json::json!([sigil_gem(), unique_copy]))?;
+    assert_eq!(found.as_deref(), Some("SigilOfPowerPlayer"));
+    let support = gem_of("Sigil", "SupportSigilPlayer");
+    assert_eq!(name_of(serde_json::json!([sigil_gem(), support]))?, None);
+    Ok(())
+}
+
 #[test]
 fn a_gem_with_an_unknown_game_id_has_no_item_skill() -> Result<(), String> {
     let data = data_with_skills(&[

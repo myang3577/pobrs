@@ -1,6 +1,7 @@
 //! Rules of support gems: Momentum, Unleash, repeats, Point Blank, and Far Shot.
 
 use super::SkillFunc;
+use crate::calc::breakdown::calcs::offence::skill_stats as breakdown;
 use crate::calc::modlib::modifier;
 use pob_core::mod_db::{EvalConfig, Mod, ModFlags, ModStore, ModTag, ModType};
 
@@ -47,6 +48,14 @@ pub(in super::super) fn unleash(func: &mut SkillFunc<'_, '_>) {
         func.out.set("AverageBurstHits", seals);
     }
     func.out.set("TimeMaxSeals", cooldown * seals);
+    let frequency = (
+        func.base("SealGainFrequency"),
+        func.inc(&["SealGainFrequency"]),
+    );
+    let action_speed = func.out.stat("ActionSpeedMod");
+    if let Some(b) = func.out.skill_breakdown() {
+        breakdown::seal_gain_time(b, frequency, action_speed, cooldown);
+    }
     if func.data_opt("hitTimeOverride").is_some() {
         return;
     }
