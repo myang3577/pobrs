@@ -5,16 +5,16 @@
 use std::collections::BTreeSet;
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
-use pob_core::mod_db::{Mod, ModDB, ModValue};
+use pob_core::mod_db::{Mod, ModDB};
 use pob_core::tree_annotations::{self as annotations, NodeGrantedSkill, ThresholdSocket};
-use pob_data_gen::game_data::{GameDataBundle, SkillDef};
+use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 use super::geometry::{TreeGeometry, fixed_radius_index};
 use super::radius::RadiusJewels;
 use super::{own_lines, switched_node};
 use crate::calc::buffs::scale_in;
-use crate::calc::skill::skill_named;
+use crate::calc::skill::granted_skill;
 use crate::mod_parser::{ParseResult, parse_mod, parse_mod_with_source};
 
 /// Radius of `node.nodesInRadius[2]`, which the threshold line reads.
@@ -152,23 +152,6 @@ pub(super) fn threshold_sockets(
         let nodes = in_radius.into_iter().filter_map(|id| tree.node(id));
         (socket.id, nodes.flat_map(node_mods).collect())
     }))
-}
-
-/// The skill of a gem that an `ExtraSkill` modifier grants, by its id or by its name.
-fn granted_skill<'a>(data: &'a GameDataBundle, modifier: &Mod) -> Option<&'a SkillDef> {
-    let ModValue::ListEntry(fields) = &modifier.value else {
-        return None;
-    };
-    match (fields.get("skillId"), fields.get("skillName")) {
-        (Some(ModValue::Text(id)), _) => data
-            .gems
-            .iter()
-            .any(|gem| gem.granted_effect_id == *id)
-            .then(|| data.skill_by_id(id))
-            .flatten(),
-        (_, Some(ModValue::Text(name))) => skill_named(data, name),
-        _ => None,
-    }
 }
 
 /// The skills of the `ExtraSkill` modifiers of the stat lines of a node that a gem grants, at

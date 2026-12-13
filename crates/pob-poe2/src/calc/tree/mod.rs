@@ -31,7 +31,7 @@ use super::Poe2GameData;
 use super::buffs::scale_one;
 use super::items::apply_jewel;
 use super::setup::{Env, active_item_set};
-use crate::mod_parser::{ParseResult, keystone_mods, parse_mod_with_source};
+use crate::mod_parser::{ParseResult, keystone_mods, parse_mod, parse_mod_with_source};
 
 /// Stat line of a small attribute node before the spec chooses an attribute option.
 const ANY_ATTRIBUTE: &str = "to any Attribute";
@@ -255,11 +255,24 @@ fn apply_node(
         add_keystone_mods(env, &node.name, &source);
     }
     let effective = own_lines(spec, node, effects.replacement);
+    record_granted_skills(env, node.id, &effective);
     add_node_lines(env, &effective, &source, effects.scale);
     for (line, jewel_source) in &effects.lines {
         let result = parse_mod_with_source(line, jewel_source);
         add_scaled(env, &result, line, effects.scale);
     }
+}
+
+/// Records the skills that the lines of node `id` grant (`node.grantedSkills`,
+/// `CalcSetup.lua:309-330`).
+fn record_granted_skills(env: &mut Env, id: u32, lines: &[String]) {
+    let granted = lines
+        .iter()
+        .flat_map(|stat| stat.split('\n'))
+        .flat_map(|line| parse_mod(line).mods)
+        .filter(|modifier| modifier.name == "ExtraSkill")
+        .map(|modifier| (id, modifier));
+    env.tree_granted_skills.extend(granted);
 }
 
 /// The stat lines of a node of the spec: those of the jewel that replaces it, or else those of its

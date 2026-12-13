@@ -198,7 +198,7 @@ fn with_changed_gems<'a>(
     if let Some(changed) = skill::with_usable_item_levels(&result, env, game.data) {
         result = Cow::Owned(changed);
     }
-    if let Some(changed) = skill::with_tree_groups(&result, env, game.tree, game.data) {
+    if let Some(changed) = skill::with_tree_groups(&result, env, game.data) {
         result = Cow::Owned(changed);
     }
     if let Some(changed) = skill::with_global_quality(&result, game.data, quality) {
@@ -347,6 +347,13 @@ mod tests {
                 "stats": [stat], "in_edges": [], "out_edges": [], "grant_passive_points": 0 }),
             );
         }
+        ranger_tree_of(&nodes)
+    }
+
+    /// A Ranger tree with the start node 5 and `nodes`.
+    pub(in crate::calc) fn ranger_tree_of(
+        nodes: &[serde_json::Value],
+    ) -> Result<PassiveTreeData, String> {
         serde_json::from_value(serde_json::json!({
             "mastery_effects": {},
             "game": "poe2", "tree_version": "0_5", "upstream_commit": "t", "groups": [],

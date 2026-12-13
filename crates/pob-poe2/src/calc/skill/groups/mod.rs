@@ -21,12 +21,11 @@ use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillOrigin};
 pub use self::build_groups::with_granted_groups;
 pub(in crate::calc) use self::build_groups::{with_granted_groups_of, with_main_group_in_list};
 pub(in crate::calc) use self::explode::{MonsterExplosion, explode_sources};
-pub(in crate::calc) use self::item_skills::skill_named;
 use self::item_skills::{ItemSkill, SlotItems, source_key};
 use self::list::GrantedGroups;
 use self::slot_supports::SlotSupports;
 pub(in crate::calc) use self::thorns::with_thorns;
-pub(in crate::calc) use self::tree::with_tree_groups;
+pub(in crate::calc) use self::tree::{granted_skill, with_tree_groups};
 use super::{gem_skill, granted_skill_level};
 use crate::calc::setup::{Env, gem_stat_requirement};
 
