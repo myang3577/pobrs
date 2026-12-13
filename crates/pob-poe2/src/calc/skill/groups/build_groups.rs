@@ -7,7 +7,7 @@ use super::tree::tree_skills;
 use super::{GrantedGroups, active_set_index};
 use crate::calc::Poe2GameData;
 use crate::calc::setup::{Env, passives_have_flag, weapon_sets};
-use crate::calc::skill::{active_skill_set, with_valid_gem_levels};
+use crate::calc::skill::{active_skill_set, with_known_gems, with_valid_gem_levels};
 
 /// Most passes that [`with_granted_groups_of`] makes. A pass can clear the slot of a group, so the
 /// next pass replaces the group; then the groups stay as they are.
@@ -21,6 +21,8 @@ const MAX_PASSES: usize = 4;
 /// when no group or level changes.
 #[must_use]
 pub fn with_granted_groups(doc: &BuildDocument, game: &Poe2GameData<'_>) -> Option<BuildDocument> {
+    let known = with_known_gems(doc, game.data);
+    let doc = known.as_ref().unwrap_or(doc);
     let valid = with_valid_gem_levels(doc, game.data);
     let doc = valid.as_ref().unwrap_or(doc);
     let clamped = with_main_group_in_list(doc);
@@ -29,6 +31,7 @@ pub fn with_granted_groups(doc: &BuildDocument, game: &Poe2GameData<'_>) -> Opti
     with_granted_groups_of(doc, &env, game)
         .or(clamped)
         .or(valid)
+        .or(known)
 }
 
 /// [`with_granted_groups`] of a build whose main group number is in the list, with `env`, the
@@ -92,12 +95,10 @@ mod tests {
     use crate::calc::skill::groups::tests::skill_entry;
     use crate::calc::tests::{constants, game_data, ranger_tree};
 
-    #[test]
-    fn the_number_of_a_removed_last_main_group_counts_the_thorns_group() -> Result<(), String> {
-        let skills = [
-            skill_entry("Shot", "Shot", 1),
-            skill_entry("ThornsPlayer", "Thorns", 1),
-        ];
+    fn sync_with_skills(
+        skills: &[serde_json::Value],
+        xml: &str,
+    ) -> Result<(BuildDocument, Option<BuildDocument>), String> {
         let data = game_data(
             &json!({ "game": "poe2", "upstream_commit": "t", "skills": skills }).to_string(),
         )?;
@@ -109,6 +110,18 @@ mod tests {
             constants: &constants,
             conquest_source: None,
         };
+        let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
+        let synced = with_granted_groups(&doc, &game).ok_or("no group changes")?;
+        let again = with_granted_groups(&synced, &game);
+        Ok((synced, again))
+    }
+
+    #[test]
+    fn the_number_of_a_removed_last_main_group_counts_the_thorns_group() -> Result<(), String> {
+        let skills = [
+            skill_entry("Shot", "Shot", 1),
+            skill_entry("ThornsPlayer", "Thorns", 1),
+        ];
         let shot = r#"<Gem nameSpec="Shot" skillId="Shot" level="1" enabled="true"/>"#;
         let xml = format!(
             r#"<PathOfBuilding2><Build level="1" className="Ranger" mainSocketGroup="2"/>
@@ -119,10 +132,9 @@ mod tests {
             <Input name="customMods" string="5 to 10 Physical Thorns damage"/></ConfigSet></Config>
             </PathOfBuilding2>"#
         );
-        let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
         // The stale main group goes and keeps its number. Upstream limits the number after it
         // adds the Thorns group (`CalcSetup.lua:2149`, `:2159`), so it selects the Thorns group.
-        let synced = with_granted_groups(&doc, &game).ok_or("no group changes")?;
+        let (synced, _) = sync_with_skills(&skills, &xml)?;
         let sources: Vec<_> = synced.skill_sets[0]
             .groups
             .iter()
@@ -130,6 +142,47 @@ mod tests {
             .collect();
         assert_eq!(sources, [None, Some("Thorns")]);
         assert_eq!(synced.meta.main_socket_group, 2);
+        Ok(())
+    }
+
+    #[test]
+    fn granted_group_with_unknown_gem_id_is_replaced_without_shifting_main() -> Result<(), String> {
+        let mut barrier = skill_entry("BloodbarrierPlayer", "Bloodbarrier", 1);
+        barrier["origin"] = json!("item");
+        let skills = [
+            skill_entry("Shot", "Shot", 1),
+            skill_entry("Spectre", "Spectre", 1),
+            barrier,
+        ];
+        let xml = r#"<PathOfBuilding2><Build level="1" className="Ranger" mainSocketGroup="2"/>
+            <Tree activeSpec="1"><Spec classId="2" nodes=""/></Tree>
+            <Items activeItemSet="1"><Item id="1">
+Rarity: UNIQUE
+Bloodbarrier
+Iron Buckler
+Implicits: 0
+Inflict Corrupted Blood for 5 seconds on Block, dealing 50% of your maximum Life as Physical damage per second
+            </Item><ItemSet id="1"><Slot name="Weapon 2" itemId="1"/></ItemSet></Items>
+            <Skills><Skill enabled="true"><Gem nameSpec="Shot" skillId="Shot" level="1" enabled="true"/></Skill>
+            <Skill enabled="true" slot="Weapon 2" source="Item:1:Bloodbarrier, Iron Buckler">
+                <Gem nameSpec="Bloodbarrier" gemId="Metadata/Items/Gem/SkillGemBloodbarrier" skillId="BloodbarrierPlayer" level="1" enabled="true"/></Skill>
+            <Skill enabled="true"><Gem nameSpec="Spectre" skillId="Spectre" level="1" enabled="true"/></Skill></Skills>
+            </PathOfBuilding2>"#;
+        let (synced, again) = sync_with_skills(&skills, xml)?;
+        // Upstream drops the stale Bloodbarrier group whose gemId is unknown and appends the
+        // replacement after Spectre, matching what a full calculation does so a second sync is a
+        // no-op.
+        assert_eq!(synced.meta.main_socket_group, 2);
+        assert!(again.is_none());
+        let first_ids: Vec<_> = synced.skill_sets[0]
+            .groups
+            .iter()
+            .map(|group| group.gems[0].skill_id.as_deref())
+            .collect();
+        assert_eq!(
+            first_ids,
+            [Some("Shot"), Some("Spectre"), Some("BloodbarrierPlayer")]
+        );
         Ok(())
     }
 }

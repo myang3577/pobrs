@@ -59,6 +59,23 @@ fn totems_summoned_input_overrides_the_limit() -> Result<(), String> {
 }
 
 #[test]
+fn disabled_totem_skill_emits_no_totem_limit() -> Result<(), String> {
+    // Upstream wipes `skillFlags` on disabled skills (`CalcActiveSkill.lua:731-733`), so
+    // `CalcPerform.lua:1369` does not set `ActiveTotemLimit` or `TotemsSummoned`.
+    let cfg = r#"<Input name="customMods" string="Your Spells are disabled"/>"#;
+    let out = eval_build(
+        &json!([totem_skill(2.0)]),
+        &json!([]),
+        "",
+        &gem_slot("TotemSkill", false),
+        cfg,
+    )?;
+    assert_eq!(out.number("ActiveTotemLimit"), None);
+    assert_eq!(out.number("TotemsSummoned"), None);
+    Ok(())
+}
+
+#[test]
 fn player_per_totem_mods_read_the_summoned_totems_before_defence() -> Result<(), String> {
     let life = |custom: &str| -> Result<f64, String> {
         let cfg = format!(r#"<Input name="customMods" string="{custom}"/>"#);
