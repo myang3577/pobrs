@@ -1,5 +1,6 @@
 //! Trigger rates of skills in meta gems and of skills that other skills trigger.
 
+mod average;
 mod breakdowns;
 mod full_dps;
 

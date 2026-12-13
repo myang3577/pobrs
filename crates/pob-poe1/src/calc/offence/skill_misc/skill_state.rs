@@ -42,10 +42,14 @@ pub(in crate::calc::offence) struct CalculatedSkill<'a> {
     pub both_weapons: bool,
 }
 
-/// State of a skill that cannot be used.
-pub(in crate::calc::offence) fn disabled() -> SkillState {
+/// State of a skill that cannot be used. Upstream sets the average flags from the skill data
+/// before it stops at a disabled skill (`CalcOffence.lua:362`).
+pub(in crate::calc::offence) fn disabled(skill: &MainSkill<'_>, db: &dyn ModStore) -> SkillState {
     let mut state = SkillState::default();
     state.set_flag("disable", true);
+    let show_average = skill_data_flag(db, &skill.config(), "showAverage");
+    state.set_flag("showAverage", show_average);
+    state.set_flag("notAverage", !show_average);
     state
 }
 

@@ -56,9 +56,6 @@ impl TriggerEffect {
         if let Some(overlaps) = self.overlaps {
             set("triggerOverlaps", overlaps);
         }
-        if !super::has_fixed_use_time(setup) {
-            setup.data.insert("showAverage".to_owned(), 0.0);
-        }
     }
 
     /// Writes the outputs of the trigger calculation.
