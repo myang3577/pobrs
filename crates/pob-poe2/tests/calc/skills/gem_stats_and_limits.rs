@@ -288,11 +288,9 @@ fn skill_in_ancestral_warrior_totem_uses_its_life_multiplier() -> Result<(), Str
         &[],
     );
     let slam = skill_with_mods("SlamTest", &["Attack", "Melee", "Area"], &[]);
-    let skills = json!([
-        slam,
-        totem,
-        support("SupportAncestralWarriorTotemPlayer", &["UsedByTotem"])
-    ]);
+    let mut warrior_support = support("SupportAncestralWarriorTotemPlayer", &["UsedByTotem"]);
+    warrior_support["add_flags"] = json!(["totem"]);
+    let skills = json!([slam, totem, warrior_support]);
     let gems = json!([gem(
         "AncestralWarriorTotemPlayer",
         &["SupportAncestralWarriorTotemPlayer"],

@@ -276,7 +276,7 @@ skill_def! {
     pub plus_version_of: Option<String>,
     /// Upstream `gemFamily` (`PoE` 2 supports): only one support of a family applies to a group.
     pub gem_families: Vec<String>,
-    /// Upstream `addFlags` (`PoE 1` supports): sorted skill flags that the support adds to the
+    /// Upstream `addFlags` of supports: sorted skill flags that the support adds to the
     /// supported skill, for example `mine`.
     pub add_flags: Vec<String>,
     /// Upstream `weaponTypes`: sorted item types of the weapons that can use the skill, or that the
