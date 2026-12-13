@@ -5,7 +5,7 @@
 import type { BuildView, TreeGraphView, TreeNodeKind, TreeNodeView } from "../../../backend/types";
 import { buildPreviewPassives, hasAllocatedTree } from "./preview-passives";
 import { describe, expect, it } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { PreviewTree } from "./PreviewTree";
 import type { ReadOnlyTreeWorkbench } from "../../../workspace/ReadOnlyTree";
 import { demoBuild } from "../../../backend/mock-demo";
@@ -241,5 +241,17 @@ describe(PreviewTree, () => {
     const section = screen.getByRole("region", { name: "Passive Tree" });
     expect(within(section).queryByRole("list")).toBeNull();
     expect(within(section).getByLabelText("Passive tree").tagName).toBe("CANVAS");
+  });
+
+  it("leaves arrow keys and Ctrl+M to the page because the read-only tree has no specs", () => {
+    render(
+      <PreviewTree
+        build={makeBuild({ allocated_nodes: [1, 2] })}
+        workbench={makeWorkbench(SAMPLE_TREE)}
+      />,
+    );
+    expect(fireEvent.keyDown(document.body, { key: "ArrowDown" })).toBe(true);
+    expect(fireEvent.keyDown(document.body, { key: "ArrowUp" })).toBe(true);
+    expect(fireEvent.keyDown(document.body, { ctrlKey: true, key: "m" })).toBe(true);
   });
 });

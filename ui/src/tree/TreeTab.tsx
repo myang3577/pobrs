@@ -44,6 +44,14 @@ function useTreeTabView(props: TreeTabProps): TreeTabView {
   return { ...scene, specs };
 }
 
+/** A spec key handler of a tree that has specs. A read-only tree leaves these keys to the page. */
+function withSpecs<Handler>(specs: TreeTabProps["specs"], handler: Handler): Handler | undefined {
+  if (specs === undefined) {
+    return undefined;
+  }
+  return handler;
+}
+
 /**
  * Interactive passive tree. It fills the tab above one bar of controls, like upstream
  * `TreeTab.lua`. A click allocates the path to a node, or unallocates a node.
@@ -102,8 +110,8 @@ function TreeTab(props: TreeTabProps): JSX.Element {
           specCompare={view.specs.compare.overlay}
           nodeChoices={props.nodeChoices}
           toolbarExtras={extras}
-          onManageSpecs={view.specs.manager.handleOpen}
-          onStepSpec={view.specs.manager.handleStep}
+          onManageSpecs={withSpecs(props.specs, view.specs.manager.handleOpen)}
+          onStepSpec={withSpecs(props.specs, view.specs.manager.handleStep)}
         />
       </TreeArtContext>
     </section>
