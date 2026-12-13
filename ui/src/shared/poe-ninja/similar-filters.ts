@@ -1,4 +1,5 @@
 import type { BuildView, Game, GemView, TreeGraphView } from "../../backend/types";
+import { clampOneBased, mainSkillGroup } from "../skill-choices/main-skill";
 import { poeNinjaSupportName, uniqueItemName } from "./ninja-names";
 import type { PoeNinjaSearch } from "./builds-url";
 
@@ -24,6 +25,9 @@ const NO_ASCENDANCY = "None";
 // `main_socket_group` and `main_active_skill` are 1-based.
 const ONE_BASED = 1;
 
+// Synthetic explosion group that PoB generates for on-kill explosions (`EnemyExplode`).
+const EXPLODE_SOURCE = "Explode";
+
 /** `names` without repeats, in first-seen order. */
 function unique(names: readonly string[]): readonly string[] {
   return [...new Set(names)];
@@ -40,28 +44,60 @@ function classFilter(build: BuildView): readonly string[] {
   return [build.class_name];
 }
 
+/** Trimmed gem name, or `undefined` when blank. */
+function gemName(gem: GemView | undefined): string | undefined {
+  const name = gem?.name_spec.trim();
+  if (name === undefined || name === "") {
+    return undefined;
+  }
+  return name;
+}
+
 function mainSkillName(build: BuildView): string | undefined {
-  const group = build.skills[build.main_socket_group - ONE_BASED];
-  const gemIndex = group?.active_skill_gems[group.main_active_skill - ONE_BASED];
+  const main = mainSkillGroup(build);
+  if (main === undefined || main.group.source === EXPLODE_SOURCE) {
+    return undefined;
+  }
+  const active = clampOneBased(main.group.main_active_skill, main.group.active_skill_gems.length);
+  if (active === undefined) {
+    return undefined;
+  }
+  const gemIndex = main.group.active_skill_gems[active - ONE_BASED];
   if (gemIndex === undefined) {
     return undefined;
   }
-  return group?.gems[gemIndex]?.name_spec;
+  return gemName(main.group.gems[gemIndex]);
 }
 
-/** The enabled gems of the enabled groups, in build order. */
+/** The enabled gems of the enabled non-explode groups, in build order. */
 function enabledGems(build: BuildView): readonly GemView[] {
   return build.skills
-    .filter((group) => group.enabled)
+    .filter((group) => group.enabled && group.source !== EXPLODE_SOURCE)
     .flatMap((group) => group.gems.filter((gem) => gem.enabled));
+}
+
+function namedGems(gems: readonly GemView[], isSupport: boolean): readonly string[] {
+  const names: string[] = [];
+  for (const gem of gems) {
+    if (gem.is_support === isSupport) {
+      const name = gemName(gem);
+      if (name !== undefined) {
+        names.push(name);
+      }
+    }
+  }
+  return names;
 }
 
 function keystoneNames(build: BuildView, tree: TreeGraphView): readonly string[] {
   const allocated = new Set(build.allocated_nodes);
+  const timeless = new Map(
+    build.tree_annotations.timeless_nodes.map((node) => [node.node_id, node.display_name]),
+  );
   return unique(
-    tree.nodes
+    [...tree.nodes, ...build.cluster_graph.nodes]
       .filter((node) => node.kind === "keystone" && allocated.has(node.id))
-      .map((node) => node.name),
+      .map((node) => timeless.get(node.id) ?? node.name),
   );
 }
 
@@ -75,10 +111,8 @@ function uniqueNames(build: BuildView): readonly string[] {
 function similarBuildFilters(build: BuildView, tree: TreeGraphView): SimilarBuildFilters {
   const mainSkill = mainSkillName(build);
   const gems = enabledGems(build);
-  const actives = gems.filter((gem) => !gem.is_support).map((gem) => gem.name_spec);
-  const supports = gems
-    .filter((gem) => gem.is_support)
-    .map((gem) => poeNinjaSupportName(build.game, gem.name_spec));
+  const actives = namedGems(gems, false);
+  const supports = namedGems(gems, true).map((name) => poeNinjaSupportName(build.game, name));
   return {
     classes: classFilter(build),
     keystones: keystoneNames(build, tree),
