@@ -21,6 +21,5 @@ return {
 		"poe2/mods/Melee and Melee Weapon Type modifiers in Radius are Transformed to Bow Modifiers",
 		"poe2/mods/Strength from Passives in Radius is Transformed to Dexterity",
 		"poe2/mods/Strength from Passives in Radius is Transformed to Intelligence",
-		"poe2/mods/Your Minions spread Caustic Ground on Death, dealing #% of their maximum Life as Chaos Damage per second",
 	},
 }
