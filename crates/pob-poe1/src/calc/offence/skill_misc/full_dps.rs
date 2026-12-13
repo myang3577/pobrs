@@ -268,7 +268,7 @@ fn add_minion(
         poison: 0.0,
     });
     let skill_name = minion.skill_name().to_owned();
-    let (_, total_dps, summary) = minion.calculate(player, false, None);
+    let (_, total_dps, summary) = minion.calculate(player, false, false, None);
     // Upstream adds the minion `TotalDot` once (`Calcs.lua:207-209`).
     let hits = (
         skill.skill.name.as_str(),

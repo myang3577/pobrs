@@ -1,6 +1,7 @@
 //! The stats that upstream writes into the output of a hit pass (the loops over `passList` in
 //! `CalcOffence.lua`). An attack has them for each weapon, in `MainHand` and `OffHand`.
 
+use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use super::pass_speed::BRANCH_STATS;
@@ -125,6 +126,44 @@ const NON_DAMAGING_STATS: [&str; 2] = ["Duration", "EffectMod"];
 /// Stats of an ailment.
 const AILMENT_STATS: [&str; 3] = ["ChanceOnHit", "ChanceOnCrit", "Chance"];
 
+/// Stats that an attack has for its weapons only (stripped from the top-level skill output).
+const WEAPON_ONLY_FIXED: [&str; 28] = [
+    "Accuracy",
+    "BaseBleedDPS",
+    "ChillChance",
+    "ChillDurationMod",
+    "ChillSourceEffect",
+    "FistOfWarDamageEffect",
+    "RuthlessBlowAilmentEffect",
+    "RuthlessBlowAilmentMultiplier",
+    "RuthlessBlowChance",
+    "RuthlessBlowHitEffect",
+    "RuthlessBlowHitMultiplier",
+    "RuthlessBlowMaxCount",
+    "CritBifurcates",
+    "CritDamageRolls",
+    "CritEffect",
+    "DamageRolls",
+    "DoubleDamageChance",
+    "DoubleDamageEffect",
+    "EnemyStunDuration",
+    "EnemyStunThresholdMod",
+    "ImpaleChanceOnCrit",
+    "KnockbackChance",
+    "KnockbackDistance",
+    "PreBifurcateCritChance",
+    "PvpAverageHit",
+    "ScaledDamageEffect",
+    "allMult",
+    "enemyBlockChance",
+];
+
+/// Stats of each damage type that an attack has for its weapons only.
+const WEAPON_ONLY_TYPE_STATS: [&str; 4] = ["MinBase", "MaxBase", "HitAverage", "CritAverage"];
+
+/// Stats of each ailment that an attack has for its weapons only.
+const WEAPON_ONLY_AILMENT_STATS: [&str; 2] = ["ChanceOnHit", "ChanceOnCrit"];
+
 /// Source damage of a damaging ailment, such as `BleedPhysicalMin` or `IgniteTotalMax`, and its
 /// damage over time multiplier, such as `IgniteDotMulti` or `CritIgniteDotMulti`.
 fn ailment_sources() -> impl Iterator<Item = String> {
@@ -150,34 +189,52 @@ fn each_of<'a>(prefixes: &'a [&str], suffixes: &'a [&str]) -> impl Iterator<Item
     })
 }
 
-/// A stat that upstream writes into the output of a hit pass, with its key in the table of each
-/// weapon.
-pub(in crate::calc::offence) struct HandStat {
-    pub(in crate::calc::offence) stat: String,
-    /// `MainHand.<stat>` and `OffHand.<stat>`.
-    pub(in crate::calc::offence) keys: [String; 2],
+/// Classification of a pass stat for hand table recording and top-level cleanup.
+pub(super) struct StatRule {
+    /// `MainHand.<stat>` and `OffHand.<stat>` when the pass writes this stat into its hand table.
+    pub(super) keys: Option<[String; 2]>,
+    /// Whether an attack keeps this stat on its weapons only (stripped from top-level `out`).
+    pub(super) weapon_only: bool,
 }
 
-/// The stats that the hand tables take from the output of a pass: the stats that upstream writes
-/// into it, without the leech, which the leech calculation records, and without the stats of
-/// [`BRANCH_STATS`].
-pub(in crate::calc::offence) static HAND_STATS: LazyLock<Vec<HandStat>> = LazyLock::new(|| {
-    let fixed = SPEED
+/// Lookup table of every stat that belongs in a hand table or is weapon-only, initialized once.
+pub(super) static STAT_RULES: LazyLock<HashMap<String, StatRule>> = LazyLock::new(|| {
+    let mut map: HashMap<String, StatRule> = HashMap::with_capacity(256);
+    let hand_stats = SPEED
         .into_iter()
         .chain(DAMAGE)
         .chain(AILMENT)
-        .map(str::to_owned);
-    fixed
+        .map(str::to_owned)
         .chain(each_of(&DAMAGE_TYPES, &TYPE_STATS))
         .chain(each_of(&AILMENTS, &AILMENT_STATS))
         .chain(each_of(&NON_DAMAGING_AILMENTS, &NON_DAMAGING_STATS))
         .chain(ailment_sources())
-        .filter(|stat| !BRANCH_STATS.contains(&stat.as_str()))
-        .map(|stat| HandStat {
-            keys: [format!("MainHand.{stat}"), format!("OffHand.{stat}")],
+        .filter(|stat| !BRANCH_STATS.contains(&stat.as_str()));
+    for stat in hand_stats {
+        let keys = [format!("MainHand.{stat}"), format!("OffHand.{stat}")];
+        map.insert(
             stat,
-        })
-        .collect()
+            StatRule {
+                keys: Some(keys),
+                weapon_only: false,
+            },
+        );
+    }
+    let weapon_only = WEAPON_ONLY_FIXED
+        .into_iter()
+        .map(str::to_owned)
+        .chain(each_of(&DAMAGE_TYPES, &WEAPON_ONLY_TYPE_STATS))
+        .chain(each_of(&AILMENTS, &WEAPON_ONLY_AILMENT_STATS))
+        .chain(ailment_sources());
+    for stat in weapon_only {
+        map.entry(stat)
+            .and_modify(|rule| rule.weapon_only = true)
+            .or_insert(StatRule {
+                keys: None,
+                weapon_only: true,
+            });
+    }
+    map
 });
 
 #[cfg(test)]
@@ -185,7 +242,11 @@ mod tests {
     use super::*;
 
     fn is_hand_stat(name: &str) -> bool {
-        HAND_STATS.iter().any(|hand| hand.stat == name)
+        STAT_RULES.get(name).is_some_and(|rule| rule.keys.is_some())
+    }
+
+    fn is_weapon_stat(name: &str) -> bool {
+        STAT_RULES.get(name).is_some_and(|rule| rule.weapon_only)
     }
 
     #[test]
@@ -215,13 +276,36 @@ mod tests {
         ] {
             assert!(!is_hand_stat(stat), "{stat}");
         }
-        let keys = HAND_STATS
-            .iter()
-            .find(|hand| hand.stat == "Speed")
-            .map(|hand| &hand.keys);
+        let keys = STAT_RULES.get("Speed").and_then(|rule| rule.keys.as_ref());
         assert_eq!(
             keys,
             Some(&["MainHand.Speed".to_owned(), "OffHand.Speed".to_owned()])
         );
+    }
+
+    #[test]
+    fn stats_of_the_hits_are_stats_of_a_weapon() {
+        for stat in [
+            "Accuracy",
+            "FireMinBase",
+            "ChaosCritAverage",
+            "BleedChanceOnHit",
+            "BleedPhysicalMin",
+            "IgniteTotalMax",
+            "CritPoisonDotMulti",
+            "allMult",
+        ] {
+            assert!(is_weapon_stat(stat), "{stat}");
+        }
+        for stat in [
+            "CritChance",
+            "BleedChance",
+            "FireMin",
+            "MainHand.Accuracy",
+            "IgniteDPS",
+            "PoisonStacks",
+        ] {
+            assert!(!is_weapon_stat(stat), "{stat}");
+        }
     }
 }

@@ -19,10 +19,10 @@ mod skill_misc;
 mod timing;
 
 use pob_core::breakdown::StatBreakdown;
-use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModQueries, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModQueries, ModStore};
 
 pub(super) use self::ailments::dot_cfg_for;
-use self::ailments::{AilmentSummary, Hand, HandAilments};
+use self::ailments::{AilmentSummary, Hand};
 pub(in crate::calc) use self::costs::list_unpayable_skills;
 pub(super) use self::dot::DOT_DPS_CAP;
 use self::hit::breakdown::{SkillStage, capture_skill};
@@ -32,12 +32,15 @@ pub(super) use self::hit::pvp::scaled_damage as pvp_scaled_damage;
 use self::hit::weapons;
 use self::skill::minions::Minion;
 use self::skill::player::Player;
+pub(super) use self::skill::queries::{
+    main_skill_conditions, main_skill_config, main_skill_fortify_duration, main_skill_is_self_cast,
+    main_skill_is_totem, main_skill_supported_by,
+};
 use self::skill::{MainSkill, SkillActor};
 use self::skill_misc::skill_state::{self, CalculatedSkill};
 pub(in crate::calc) use self::skill_misc::{count_brands, totems_summoned};
 use self::timing::Timing;
 pub(in crate::calc) use self::timing::warcry::exert_mods;
-use super::breakdown::calcs::offence::hands as weapon_breakdowns;
 use super::output::Poe1CalcOutput;
 use super::setup::Env;
 
@@ -79,6 +82,9 @@ struct SkillUse<'m> {
     mirage: bool,
     /// Number of triggered skills that wait for this one.
     waiting: u32,
+    /// Whether to populate the per-hand tables (`MainHand.*` and `OffHand.*`) and strip
+    /// weapon-only keys from top-level `out`.
+    hand_tables: bool,
 }
 
 fn calculate_skill(
@@ -145,7 +151,14 @@ fn calculate_skill_with(
     details: SkillDetails<'_, '_>,
 ) -> SkillResult {
     if !usage.mirage && skill_misc::mirage::is_mirage_skill(skill) {
-        let dps = skill_misc::mirage::use_skill(env, player, skill, usage.waiting, out, details);
+        let dps = skill_misc::mirage::use_skill(
+            env,
+            player,
+            skill,
+            (usage.waiting, usage.hand_tables),
+            out,
+            details,
+        );
         // Upstream records the gem of the main skill after its calculation
         // (`CalcPerform.lua:4050`), not of the skill that the mirage uses.
         record_gem(env, skill, out);
@@ -224,19 +237,38 @@ fn calculate_enabled_skill(
         off_db
     });
     let off_hand = off_hand.as_ref().zip(off_base_db.as_ref());
-    let mut passes = hands::run(env, (skill, &mut db, &cfg), off_hand, out, &mut capture);
+    let mut passes = hands::run(
+        env,
+        (skill, &mut db, &cfg),
+        off_hand,
+        usage.hand_tables,
+        out,
+        &mut capture,
+    );
     let primary = (skill, &db, &cfg);
-    let total_dps = finish_hits(env, primary, &passes, out);
+    let total_dps = finish_hits(env, primary, &passes, usage.hand_tables, out);
     hit::pvp::apply(env, primary, &mut passes, out);
-    weapons::record_hits(skill, passes.hands.is_some(), out);
+    if usage.hand_tables {
+        weapons::record_hits(skill, passes.hands.is_some(), out);
+    }
     if let Some(queries) = queries {
         let off_hand = passes.hands.as_ref().map(|(_, off)| off);
         hit::mod_queries::run(queries, env, (&db, &cfg), off_hand);
     }
-    let single_pass = passes.hands.is_none().then(|| passes.branch_stats.clone());
-    let summary = finish_skill_ailments(env, primary, mirage.as_ref(), passes, out, breakdown);
+    let single_pass = passes.hands.is_none().then_some(passes.branch_stats);
+    let summary = finish_skill_ailments(
+        env,
+        primary,
+        mirage.as_ref(),
+        passes,
+        usage.hand_tables,
+        out,
+        breakdown,
+    );
     skill_misc::self_hit::calculate(skill, &db, out);
-    weapons::keep_for_weapons(skill, single_pass.as_ref(), out);
+    if usage.hand_tables {
+        weapons::keep_for_weapons(skill, single_pass.as_ref(), out);
+    }
     (total_dps, summary, mirage)
 }
 
@@ -286,23 +318,29 @@ fn finish_hits(
     env: &Env<'_>,
     (skill, db, cfg): SkillStore<'_, '_>,
     passes: &Passes<'_, '_>,
+    hand_tables: bool,
     out: &mut Poe1CalcOutput,
 ) -> f64 {
     let Timing { repeats, cooldown } = passes.timing;
     costs::per_second(skill, db, cfg, repeats, cooldown, out);
     let total_dps = out.stat("TotalDPS");
-    hit::misc::calculate(env, skill, db, cfg, out);
     let both_weapons = passes.hands.is_some();
+    let extras = hit::misc::PassExtras {
+        ruthless_and_knockback: !both_weapons
+            && (!skill.is_attack() || hand_tables || out.breakdowns.is_some()),
+        chilling_area: !both_weapons,
+    };
+    hit::misc::calculate(env, skill, db, cfg, extras, out);
     let mut hands = vec![leech::Hand {
         skill,
         db,
         cfg,
         hit: passes.hands.as_ref().map(|(main, _)| main),
-        table: skill.is_attack().then(|| {
-            if both_weapons {
-                "MainHand"
+        table: (hand_tables && skill.is_attack()).then(|| {
+            if both_weapons || weapons::single_weapon(skill) != "OffHand" {
+                leech::HandTable::Main
             } else {
-                weapons::single_weapon(skill)
+                leech::HandTable::Off
             }
         }),
     }];
@@ -311,7 +349,7 @@ fn finish_hits(
         db: &off.db,
         cfg: &off.cfg,
         hit: Some(&off.out),
-        table: Some("OffHand"),
+        table: hand_tables.then_some(leech::HandTable::Off),
     }));
     leech::calculate(env, &hands, passes.double_hits, out);
     // Upstream sets `AverageBurstDamage` inside each hit pass, so dual-wielding keeps the last
@@ -328,6 +366,7 @@ fn finish_skill_ailments(
     (skill, db, cfg): SkillStore<'_, '_>,
     mirage: Option<&skill_misc::mirage::MirageSummary>,
     passes: Passes<'_, '_>,
+    hand_tables: bool,
     out: &mut Poe1CalcOutput,
     mut breakdown: Option<&mut StatBreakdown>,
 ) -> AilmentSummary {
@@ -338,7 +377,14 @@ fn finish_skill_ailments(
         db,
         cfg: cfg.clone(),
     };
-    let inflicted = run_ailments(env, &mut hand, passes, out, breakdown.as_deref_mut());
+    let inflicted = hands::run_ailments(
+        env,
+        &mut hand,
+        passes,
+        hand_tables,
+        out,
+        breakdown.as_deref_mut(),
+    );
     let mut summary = ailments::finish(env, &hand, inflicted, out);
     let show_avg = dot::show_average(skill, db, cfg, out);
     if let Some(b) = breakdown.as_deref_mut() {
@@ -398,62 +444,6 @@ fn finish_skill_ailments(
     summary
 }
 
-/// Runs the ailment passes of a skill, with one pass for each weapon of a dual wielded attack.
-fn run_ailments(
-    env: &Env<'_>,
-    main: &mut Hand<'_, '_>,
-    passes: Passes<'_, '_>,
-    out: &mut Poe1CalcOutput,
-    mut breakdown: Option<&mut StatBreakdown>,
-) -> HandAilments {
-    let table = ailments::conversion(main);
-    let enemy = hit::ailment_effects::EnemyAilments::read(out);
-    let hits = (timing::hit_rate(out), &table, out.stat("CritChance"), enemy);
-    let main_branch = passes.branch_stats;
-    let Some((mut main_out, mut off)) = passes.hands else {
-        let prefix = main
-            .skill
-            .is_attack()
-            .then(|| weapon_breakdowns::prefix(main.skill.is_off_hand()));
-        return weapon_breakdowns::weapon_pass(out, prefix, |out| {
-            ailments::run_hand(env, main, hits, out, breakdown)
-        });
-    };
-    hit::misc::calculate(env, main.skill, main.db, &main.cfg, &mut main_out);
-    let main_ailments =
-        ailments::run_hand(env, main, hits, &mut main_out, breakdown.as_deref_mut());
-    let mut off_hand = Hand {
-        skill: off.skill,
-        db: &off.db,
-        cfg: off.cfg,
-    };
-    // Both hands share the conditions that an ailment sets.
-    for condition in ["SingleBleed", "NonPoisonedOnly"] {
-        if let Some(active) = main.cfg.conditions.get(condition) {
-            off_hand
-                .cfg
-                .conditions
-                .insert(condition.to_owned(), *active);
-        }
-    }
-    hit::misc::calculate(env, off.skill, &off.db, &off_hand.cfg, &mut off.out);
-    let breakdown = breakdown.filter(|b| b.components.is_empty());
-    let off_ailments = ailments::run_hand(env, &mut off_hand, hits, &mut off.out, breakdown);
-    weapon_breakdowns::add_weapon(out, &mut main_out, false);
-    weapon_breakdowns::add_weapon(out, &mut off.out, true);
-    weapons::record("MainHand", &main_out, &main_branch, out);
-    weapons::record("OffHand", &off.out, &off.branch_stats, out);
-    let show_average = dot::show_average(main.skill, main.db, &main.cfg, out);
-    let ignites_stack = main.db.flag(&["IgniteCanStack"], &main.cfg);
-    dot::combine_hands(
-        (&main_out, main_ailments),
-        (&off.out, off_ailments),
-        passes.double_hits,
-        (show_average, ignites_stack),
-        out,
-    )
-}
-
 pub(super) fn breakdown(
     env: &mut Env<'_>,
     out: &mut Poe1CalcOutput,
@@ -467,7 +457,10 @@ pub(super) fn breakdown(
             env,
             &Player::new(env, &env.db, out),
             &skill,
-            SkillUse::default(),
+            SkillUse {
+                hand_tables: true,
+                ..SkillUse::default()
+            },
             out,
             SkillDetails {
                 breakdown: Some(breakdown),
@@ -480,50 +473,14 @@ pub(super) fn breakdown(
     }
 }
 
-/// Returns true when the support gem with `support_id` supports the main skill
-/// (`skillModList:Flag(nil, "SupportedBy...")`).
-pub(super) fn main_skill_supported_by(env: &Env<'_>, support_id: &str) -> bool {
-    MainSkill::resolve(env).is_some_and(|main| main.is_supported_by(support_id))
-}
-
-/// Whether the selected skill is used by a totem.
-pub(super) fn main_skill_is_totem(env: &Env<'_>) -> bool {
-    MainSkill::resolve(env).is_some_and(|main| main.has_flag("totem"))
-}
-
-/// Whether the player itself uses the selected skill.
-pub(super) fn main_skill_is_self_cast(env: &Env<'_>) -> bool {
-    MainSkill::resolve(env)
-        .is_some_and(|main| !main.is_ground_skill() && !main.has_type("Triggered"))
-}
-
-/// The query of the selected skill.
-pub(super) fn main_skill_config(env: &Env<'_>) -> EvalConfig {
-    MainSkill::resolve(env).map_or_default(|main| main.config())
-}
-
-/// Conditions that the main skill implies in combat, such as `AttackedRecently`.
-pub(super) fn main_skill_conditions(env: &Env<'_>) -> Vec<&'static str> {
-    MainSkill::resolve(env).map_or_default(|skill| skill_misc::recent_conditions(&skill))
-}
-
-/// `FortifyDuration` increase and override from the main skill's modifier store
-/// (`CalcPerform.lua:681, 687`), falling back to `env.db` when there is no main skill.
-pub(super) fn main_skill_fortify_duration(env: &Env<'_>) -> (f64, Option<f64>) {
-    let cfg = EvalConfig::default();
-    let read = |store: &dyn ModStore| {
-        let inc = store.sum(ModType::Inc, &["FortifyDuration"], &cfg);
-        let over = store
-            .override_val(&["FortifyDuration"], &cfg)
-            .and_then(|v| v.as_number());
-        (inc, over)
-    };
-    MainSkill::resolve(env).map_or_else(|| read(&env.db), |main| read(&main.mod_db(env)))
-}
-
 /// Sets `Speed`, `Accuracy`, `HitChance`, `CritChance`, `CritMultiplier`, `AverageHit`,
 /// `AverageDamage`, `TotalDPS`, ailments, `CombinedDPS`, and `FullDPS` for the main skill.
-pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput, queries: &mut ModQueries<'_>) {
+pub(super) fn calculate(
+    env: &mut Env<'_>,
+    hand_tables: bool,
+    out: &mut Poe1CalcOutput,
+    queries: &mut ModQueries<'_>,
+) {
     // Upstream initialises these to zero, so a missing or disabled main skill keeps them.
     out.set("CombinedDPS", 0.0);
     out.set("FullDotDPS", 0.0);
@@ -537,7 +494,11 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput, queries: &m
             breakdown: None,
             queries: player_queries,
         };
-        calculate_skill_with(env, &player, skill, SkillUse::default(), out, details);
+        let usage = SkillUse {
+            hand_tables,
+            ..SkillUse::default()
+        };
+        calculate_skill_with(env, &player, skill, usage, out, details);
         if let Some(mut minion) = minion {
             minion.apply_buffs(env);
             minion.set_summon_rate(summon_rate(out));
@@ -545,7 +506,7 @@ pub(super) fn calculate(env: &mut Env<'_>, out: &mut Poe1CalcOutput, queries: &m
                 minion.record_breakdowns();
             }
             let limit = minion.limit;
-            let (minion_out, _, _) = minion.calculate(&player, true, minion_queries);
+            let (minion_out, _, _) = minion.calculate(&player, true, hand_tables, minion_queries);
             out.add_minion(&minion_out);
             if let Some(limit) = limit {
                 out.set("ActiveMinionLimit", limit);

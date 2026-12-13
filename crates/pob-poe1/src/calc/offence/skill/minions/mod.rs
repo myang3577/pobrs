@@ -190,6 +190,7 @@ impl<'a> Minion<'a> {
         mut self,
         player: &Player<'_>,
         with_hit_pool: bool,
+        hand_tables: bool,
         mut queries: Option<&mut ModQueries<'_>>,
     ) -> (Poe1CalcOutput, f64, AilmentSummary) {
         defence::calculate_minion(&mut self.env, with_hit_pool, &mut self.out);
@@ -198,6 +199,7 @@ impl<'a> Minion<'a> {
         let trigger_mods = self.trigger_mods(player, &mut out);
         let usage = SkillUse {
             extra_mods: &trigger_mods,
+            hand_tables,
             ..SkillUse::default()
         };
         let details = SkillDetails {

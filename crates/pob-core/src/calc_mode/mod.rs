@@ -57,6 +57,9 @@ pub enum CalcPurpose {
     Main,
     /// The outputs and the breakdowns of the Calcs tab (`CALCS`).
     Calcs,
+    /// Top-level and minion summary outputs only (no per-hand tables or breakdowns), for batch
+    /// sweeps such as node power and anoint ranking.
+    Summary,
 }
 
 /// Lists that a calculation makes besides the outputs. Each one makes the calculation slower.

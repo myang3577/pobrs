@@ -19,16 +19,85 @@ const KNOCKBACK_DISTANCE: f64 = 4.0;
 const CHILL_BASE: f64 = 10.0;
 const CHILL_CAP: f64 = 30.0;
 
-/// Elemental ailments that `CalcOffence.lua` handles beside ignite:
-/// `(name, associated_damage_type, base_duration, is_alt)`.
-const AILMENTS: [(&str, &str, f64, bool); 6] = [
-    ("Chill", "Cold", 2.0, false),
-    ("Freeze", "Cold", 0.0, false),
-    ("Shock", "Lightning", 2.0, false),
-    ("Scorch", "Fire", 4.0, true),
-    ("Brittle", "Cold", 4.0, true),
-    ("Sap", "Lightning", 4.0, true),
+/// Static base-damage output keys for each damage type in `DAMAGE_TYPES` order.
+const BASE_DAMAGE_KEYS: [(&str, &str); 5] = [
+    ("PhysicalMinBase", "PhysicalMaxBase"),
+    ("LightningMinBase", "LightningMaxBase"),
+    ("ColdMinBase", "ColdMaxBase"),
+    ("FireMinBase", "FireMaxBase"),
+    ("ChaosMinBase", "ChaosMaxBase"),
 ];
+
+/// Static enemy regeneration modifier and output keys.
+const ENEMY_REGEN_KEYS: [(&str, &str); 3] = [
+    ("LifeRegen", "EnemyLifeRegen"),
+    ("ManaRegen", "EnemyManaRegen"),
+    ("EnergyShieldRegen", "EnemyEnergyShieldRegen"),
+];
+
+/// Static modifier and output keys for one non-damaging elemental ailment.
+struct AilmentMeta {
+    name: &'static str,
+    associated: &'static str,
+    base_dur: f64,
+    is_alt: bool,
+    cannot: &'static str,
+    enemy_chance: &'static str,
+    self_chance: &'static str,
+    crits_dont_always: &'static str,
+    chance_on_hit: &'static str,
+    chance_on_crit: &'static str,
+    chance: &'static str,
+    enemy_duration: &'static str,
+    self_duration: &'static str,
+    duration: &'static str,
+    enemy_effect: &'static str,
+    self_effect: &'static str,
+    effect_mod: &'static str,
+}
+
+macro_rules! ailment_meta {
+    ($name:literal, $assoc:literal, $dur:expr, $alt:expr) => {
+        AilmentMeta {
+            name: $name,
+            associated: $assoc,
+            base_dur: $dur,
+            is_alt: $alt,
+            cannot: concat!("Cannot", $name),
+            enemy_chance: concat!("Enemy", $name, "Chance"),
+            self_chance: concat!("Self", $name, "Chance"),
+            crits_dont_always: concat!("CritsDontAlways", $name),
+            chance_on_hit: concat!($name, "ChanceOnHit"),
+            chance_on_crit: concat!($name, "ChanceOnCrit"),
+            chance: concat!($name, "Chance"),
+            enemy_duration: concat!("Enemy", $name, "Duration"),
+            self_duration: concat!("Self", $name, "Duration"),
+            duration: concat!($name, "Duration"),
+            enemy_effect: concat!("Enemy", $name, "Effect"),
+            self_effect: concat!("Self", $name, "Effect"),
+            effect_mod: concat!($name, "EffectMod"),
+        }
+    };
+}
+
+/// Elemental ailments that `CalcOffence.lua` handles beside ignite.
+const AILMENTS: [AilmentMeta; 6] = [
+    ailment_meta!("Chill", "Cold", 2.0, false),
+    ailment_meta!("Freeze", "Cold", 0.0, false),
+    ailment_meta!("Shock", "Lightning", 2.0, false),
+    ailment_meta!("Scorch", "Fire", 4.0, true),
+    ailment_meta!("Brittle", "Cold", 4.0, true),
+    ailment_meta!("Sap", "Lightning", 4.0, true),
+];
+
+/// Controls which pass-only extras [`calculate`] evaluates.
+#[derive(Clone, Copy)]
+pub(in crate::calc::offence) struct PassExtras {
+    /// Whether to calculate Ruthless Blows, Fist of War effect, and Knockback stats.
+    pub(in crate::calc::offence) ruthless_and_knockback: bool,
+    /// Whether to calculate chilling area stats for `ChillingArea`/`NonHitChill` skills.
+    pub(in crate::calc::offence) chilling_area: bool,
+}
 
 /// Effect of an area that chills without a hit.
 fn chilling_area(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut Poe1CalcOutput) {
@@ -94,14 +163,15 @@ pub(in crate::calc::offence) fn calculate(
     skill: &MainSkill<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
+    extras: PassExtras,
     out: &mut Poe1CalcOutput,
 ) {
     let sum = |name: &str| db.sum(ModType::Base, &[name], cfg);
     let hit = cfg.flags.contains(ModFlags::HIT);
-    for (index, kind) in DAMAGE_TYPES.iter().enumerate() {
+    for (index, &(min_key, max_key)) in BASE_DAMAGE_KEYS.iter().enumerate() {
         let (min, max) = base_range(env, skill, db, cfg, index);
-        out.set(&format!("{kind}MinBase"), min);
-        out.set(&format!("{kind}MaxBase"), max);
+        out.set(min_key, min);
+        out.set(max_key, max);
     }
     let crit = out.stat("CritChance") / 100.0;
     out.set("CritEffect", 1.0 - crit + crit * out.stat("CritMultiplier"));
@@ -127,23 +197,23 @@ pub(in crate::calc::offence) fn calculate(
         1.0 + double / 100.0 + 2.0 * triple / 100.0,
     );
     ailment_chances(env, db, cfg, out);
-    let knockback = if hit && !db.flag(&["CannotKnockback"], cfg) {
-        sum("EnemyKnockbackChance")
-    } else {
-        0.0
-    };
-    out.set("KnockbackChanceOnHit", knockback);
-    out.set("KnockbackChanceOnCrit", knockback);
-    ruthless_and_knockback(env, db, cfg, out);
-    if skill.has_type("ChillingArea") || skill.has_type("NonHitChill") {
+    if extras.ruthless_and_knockback {
+        let knockback = if hit && !db.flag(&["CannotKnockback"], cfg) {
+            sum("EnemyKnockbackChance")
+        } else {
+            0.0
+        };
+        out.set("KnockbackChanceOnHit", knockback);
+        out.set("KnockbackChanceOnCrit", knockback);
+        ruthless_and_knockback(env, db, cfg, out);
+    }
+    if extras.chilling_area && (skill.has_type("ChillingArea") || skill.has_type("NonHitChill")) {
         chilling_area(env, db, cfg, out);
     }
     super::stun::enemy_stun(env, db, cfg, out);
-    for resource in ["Life", "Mana", "EnergyShield"] {
-        let regen = env
-            .enemy_db
-            .sum(ModType::Inc, &[&format!("{resource}Regen")], cfg);
-        out.set(&format!("Enemy{resource}Regen"), regen);
+    for &(mod_key, out_key) in &ENEMY_REGEN_KEYS {
+        let regen = env.enemy_db.sum(ModType::Inc, &[mod_key], cfg);
+        out.set(out_key, regen);
     }
 }
 
@@ -151,15 +221,13 @@ pub(in crate::calc::offence) fn calculate(
 fn ailment_source_damage(
     db: &dyn ModStore,
     cfg: &EvalConfig,
-    ailment: &str,
-    associated: &str,
+    ailment: &AilmentMeta,
     out: &Poe1CalcOutput,
 ) -> bool {
     let crit = out.stat("CritChance") / 100.0;
-    let chance = |stat: &str| out.stat(&format!("{ailment}{stat}"));
-    let from_hit = chance("ChanceOnHit") * (1.0 - crit);
-    let from_crit = chance("ChanceOnCrit") * crit;
-    let (hit, crit) = average_source_damage(db, cfg, (ailment, associated), out);
+    let from_hit = out.stat(ailment.chance_on_hit) * (1.0 - crit);
+    let from_crit = out.stat(ailment.chance_on_crit) * crit;
+    let (hit, crit) = average_source_damage(db, cfg, (ailment.name, ailment.associated), out);
     hit * from_hit + crit * from_crit > 0.0
 }
 
@@ -193,11 +261,10 @@ fn set_ailment_timing(
     env: &Env<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
-    ailment: &str,
-    base_dur: f64,
+    ailment: &AilmentMeta,
     out: &mut Poe1CalcOutput,
 ) {
-    if ailment == "Freeze" {
+    if ailment.name == "Freeze" {
         let inc_dur = db.sum(
             ModType::Inc,
             &[
@@ -219,18 +286,16 @@ fn set_ailment_timing(
         out.set("FreezeDurationMod", 1.0 + inc_dur / 100.0);
         return;
     }
-    if base_dur <= 0.0 {
+    if ailment.base_dur <= 0.0 {
         return;
     }
-    let enemy_mod = format!("Enemy{ailment}Duration");
-    let self_mod = format!("Self{ailment}Duration");
     let player_duration = [
-        enemy_mod.as_str(),
+        ailment.enemy_duration,
         "EnemyElementalAilmentDuration",
         "EnemyAilmentDuration",
     ];
     let enemy_duration = [
-        self_mod.as_str(),
+        ailment.self_duration,
         "SelfElementalAilmentDuration",
         "SelfAilmentDuration",
     ];
@@ -241,41 +306,41 @@ fn set_ailment_timing(
         * db.more(&player_duration, cfg)
         * env.enemy_db.more(&enemy_duration, &enemy_cfg);
     out.set(
-        &format!("{ailment}Duration"),
-        base_dur * dur_mod * super::super::timing::debuff_duration_mult(env, cfg),
+        ailment.duration,
+        ailment.base_dur * dur_mod * super::super::timing::debuff_duration_mult(env, cfg),
     );
-    let eff_mod = modifier(db, cfg, &[&format!("Enemy{ailment}Effect")])
+    let eff_mod = modifier(db, cfg, &[ailment.enemy_effect])
         * modifier(
             &env.enemy_db,
             &EvalConfig::default(),
-            &[&format!("Self{ailment}Effect")],
+            &[ailment.self_effect],
         );
-    out.set(&format!("{ailment}EffectMod"), eff_mod);
+    out.set(ailment.effect_mod, eff_mod);
 }
 
 fn ailment_hit_crit(
     env: &Env<'_>,
     db: &dyn ModStore,
     cfg: &EvalConfig,
-    ailment: &str,
-    is_alt: bool,
+    ailment: &AilmentMeta,
     hit: bool,
 ) -> (f64, f64) {
-    let share = elemental_share(env, ailment);
-    if !hit || share == 0.0 || db.flag(&[&format!("Cannot{ailment}")], cfg) {
+    let share = elemental_share(env, ailment.name);
+    if !hit || share == 0.0 || db.flag(&[ailment.cannot], cfg) {
         return (0.0, 0.0);
     }
-    let chance = if ailment == "Chill" {
+    let chance = if ailment.name == "Chill" {
         100.0
     } else {
-        let own = db.sum(ModType::Base, &[&format!("Enemy{ailment}Chance")], cfg);
-        let self_chance = format!("Self{ailment}Chance");
-        own + env
-            .enemy_db
-            .sum(ModType::Base, &[&self_chance], &EvalConfig::default())
+        let own = db.sum(ModType::Base, &[ailment.enemy_chance], cfg);
+        own + env.enemy_db.sum(
+            ModType::Base,
+            &[ailment.self_chance],
+            &EvalConfig::default(),
+        )
     };
     let ignites_scorch =
-        ailment == "Scorch" && env.db.flag(&["IgniteCanScorch"], &EvalConfig::default());
+        ailment.name == "Scorch" && env.db.flag(&["IgniteCanScorch"], &EvalConfig::default());
     let chance = if ignites_scorch {
         let ignite = db.sum(ModType::Base, &["EnemyIgniteChance"], cfg)
             + env
@@ -286,14 +351,14 @@ fn ailment_hit_crit(
         chance
     };
     let on_hit = (chance * share).min(100.0);
-    let fixed = db.flag(&[&format!("CritsDontAlways{ailment}")], cfg)
-        || (is_alt && !db.flag(&["CritAlwaysAltAilments"], cfg));
+    let fixed = db.flag(&[ailment.crits_dont_always], cfg)
+        || (ailment.is_alt && !db.flag(&["CritAlwaysAltAilments"], cfg));
     let on_crit = if fixed && !ignites_scorch {
         on_hit
     } else {
         100.0
     };
-    let rest = final_share(env, ailment);
+    let rest = final_share(env, ailment.name);
     (on_hit * rest, on_crit * rest)
 }
 
@@ -302,26 +367,27 @@ fn ailment_chances(env: &Env<'_>, db: &dyn ModStore, cfg: &EvalConfig, out: &mut
     let hit = cfg.flags.contains(ModFlags::HIT);
     let cc = out.stat("CritChance") / 100.0;
     let only_from_crit = only_from_crit(env, db, cfg);
-    for (ailment, assoc, base_dur, is_alt) in AILMENTS {
-        let (mut on_hit, mut on_crit) = ailment_hit_crit(env, db, cfg, ailment, is_alt, hit);
+    let never_from_crit = db.flag(&["AilmentsAreNeverFromCrit"], cfg);
+    for ailment in &AILMENTS {
+        let (mut on_hit, mut on_crit) = ailment_hit_crit(env, db, cfg, ailment, hit);
         if only_from_crit {
             on_hit = 0.0;
         }
         // Elemental Overload and Perfect Agony (`CalcOffence.lua:4349`).
-        if db.flag(&["AilmentsAreNeverFromCrit"], cfg) {
+        if never_from_crit {
             on_crit = on_hit;
         }
-        out.set(&format!("{ailment}ChanceOnHit"), on_hit);
-        out.set(&format!("{ailment}ChanceOnCrit"), on_crit);
+        out.set(ailment.chance_on_hit, on_hit);
+        out.set(ailment.chance_on_crit, on_crit);
         if on_hit + on_crit <= 0.0 {
             continue;
         }
         let eff_chance = on_hit * (1.0 - cc) + on_crit * cc;
-        out.set(&format!("{ailment}Chance"), eff_chance);
+        out.set(ailment.chance, eff_chance);
         // Upstream divides the source damage by the chance, so a zero chance gives NaN damage and
         // skips the duration and effect.
-        if eff_chance > 0.0 && ailment_source_damage(db, cfg, ailment, assoc, out) {
-            set_ailment_timing(env, db, cfg, ailment, base_dur, out);
+        if eff_chance > 0.0 && ailment_source_damage(db, cfg, ailment, out) {
+            set_ailment_timing(env, db, cfg, ailment, out);
         }
     }
 }

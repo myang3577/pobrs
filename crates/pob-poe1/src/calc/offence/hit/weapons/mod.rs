@@ -6,94 +6,57 @@ mod pass_stats;
 
 use super::super::skill::MainSkill;
 use crate::calc::output::Poe1CalcOutput;
-use pass_stats::HAND_STATS;
+use pass_speed::BranchStats;
+use pass_stats::STAT_RULES;
 
-const DAMAGE_TYPES: [&str; 5] = ["Physical", "Lightning", "Cold", "Fire", "Chaos"];
-
-const AILMENTS: [&str; 9] = [
-    "Bleed", "Poison", "Ignite", "Chill", "Freeze", "Shock", "Scorch", "Brittle", "Sap",
+/// Stats of the damage that the other stages of an attack do not read, paired with their
+/// precomputed `MainHand.` and `OffHand.` keys.
+const DAMAGE_STATS: [(&str, [&str; 2]); 17] = [
+    ("TotalMin", ["MainHand.TotalMin", "OffHand.TotalMin"]),
+    ("TotalMax", ["MainHand.TotalMax", "OffHand.TotalMax"]),
+    (
+        "PhysicalMin",
+        ["MainHand.PhysicalMin", "OffHand.PhysicalMin"],
+    ),
+    (
+        "PhysicalMax",
+        ["MainHand.PhysicalMax", "OffHand.PhysicalMax"],
+    ),
+    (
+        "PhysicalEffMult",
+        ["MainHand.PhysicalEffMult", "OffHand.PhysicalEffMult"],
+    ),
+    (
+        "LightningMin",
+        ["MainHand.LightningMin", "OffHand.LightningMin"],
+    ),
+    (
+        "LightningMax",
+        ["MainHand.LightningMax", "OffHand.LightningMax"],
+    ),
+    (
+        "LightningEffMult",
+        ["MainHand.LightningEffMult", "OffHand.LightningEffMult"],
+    ),
+    ("ColdMin", ["MainHand.ColdMin", "OffHand.ColdMin"]),
+    ("ColdMax", ["MainHand.ColdMax", "OffHand.ColdMax"]),
+    (
+        "ColdEffMult",
+        ["MainHand.ColdEffMult", "OffHand.ColdEffMult"],
+    ),
+    ("FireMin", ["MainHand.FireMin", "OffHand.FireMin"]),
+    ("FireMax", ["MainHand.FireMax", "OffHand.FireMax"]),
+    (
+        "FireEffMult",
+        ["MainHand.FireEffMult", "OffHand.FireEffMult"],
+    ),
+    ("ChaosMin", ["MainHand.ChaosMin", "OffHand.ChaosMin"]),
+    ("ChaosMax", ["MainHand.ChaosMax", "OffHand.ChaosMax"]),
+    (
+        "ChaosEffMult",
+        ["MainHand.ChaosEffMult", "OffHand.ChaosEffMult"],
+    ),
 ];
-
-/// Stats that an attack has for its weapons only.
-const WEAPON_STATS: [&str; 28] = [
-    "Accuracy",
-    "BaseBleedDPS",
-    "ChillChance",
-    "ChillDurationMod",
-    "ChillSourceEffect",
-    "FistOfWarDamageEffect",
-    "RuthlessBlowAilmentEffect",
-    "RuthlessBlowAilmentMultiplier",
-    "RuthlessBlowChance",
-    "RuthlessBlowHitEffect",
-    "RuthlessBlowHitMultiplier",
-    "RuthlessBlowMaxCount",
-    "CritBifurcates",
-    "CritDamageRolls",
-    "CritEffect",
-    "DamageRolls",
-    "DoubleDamageChance",
-    "DoubleDamageEffect",
-    "EnemyStunDuration",
-    "EnemyStunThresholdMod",
-    "ImpaleChanceOnCrit",
-    "KnockbackChance",
-    "KnockbackDistance",
-    "PreBifurcateCritChance",
-    "PvpAverageHit",
-    "ScaledDamageEffect",
-    "allMult",
-    "enemyBlockChance",
-];
-
-/// Stats of each damage type that an attack has for its weapons only.
-const TYPE_STATS: [&str; 4] = ["MinBase", "MaxBase", "HitAverage", "CritAverage"];
-
-/// Stats of each ailment that an attack has for its weapons only.
-const AILMENT_STATS: [&str; 2] = ["ChanceOnHit", "ChanceOnCrit"];
-
-/// Ailments with source damage, which an attack has for its weapons only
-/// (`calcAilmentSourceDamage`).
-const DAMAGING_AILMENTS: [&str; 3] = ["Bleed", "Poison", "Ignite"];
-
-/// The total and the damage types of the source damage of an ailment.
-const SOURCE_KINDS: [&str; 6] = ["Total", "Physical", "Lightning", "Cold", "Fire", "Chaos"];
-
-/// Whether an attack has the stat `name` for its weapons only.
-fn is_weapon_stat(name: &str) -> bool {
-    let is_of = |kinds: &[&str], stats: &[&str]| {
-        let rest = kinds.iter().find_map(|kind| name.strip_prefix(kind));
-        rest.is_some_and(|stat| stats.contains(&stat))
-    };
-    // `BleedPhysicalMin`, `IgniteDotMulti`, or `CritIgniteDotMulti`.
-    let without_crit = name.strip_prefix("Crit").unwrap_or(name);
-    let source = DAMAGING_AILMENTS
-        .iter()
-        .find_map(|ailment| without_crit.strip_prefix(ailment));
-    let is_source = source.is_some_and(|rest| {
-        rest == "DotMulti"
-            || SOURCE_KINDS.iter().any(|kind| {
-                rest.strip_prefix(kind)
-                    .is_some_and(|stat| ["Min", "Max"].contains(&stat))
-            })
-    });
-    WEAPON_STATS.contains(&name)
-        || is_of(&DAMAGE_TYPES, &TYPE_STATS)
-        || is_of(&AILMENTS, &AILMENT_STATS)
-        || is_source
-}
-
-/// Stats of the damage that the other stages of an attack do not read.
-fn damage_stats() -> impl Iterator<Item = String> {
-    ["TotalMin", "TotalMax"]
-        .into_iter()
-        .map(str::to_owned)
-        .chain(
-            DAMAGE_TYPES
-                .iter()
-                .flat_map(|kind| ["Min", "Max", "EffMult"].map(|stat| format!("{kind}{stat}"))),
-        )
-}
 
 /// Output name of the weapon of an attack with one weapon.
 pub(in crate::calc::offence) fn single_weapon(skill: &MainSkill<'_>) -> &'static str {
@@ -104,30 +67,23 @@ pub(in crate::calc::offence) fn single_weapon(skill: &MainSkill<'_>) -> &'static
     }
 }
 
-/// The stats of the table `name` from the output of a hit pass and the stats that the pass has
-/// apart from its output. The leech calculation records the leech of each pass.
-fn table(name: &str, pass: &Poe1CalcOutput, branch_stats: &Poe1CalcOutput) -> Vec<(String, f64)> {
-    let hand = usize::from(name == "OffHand");
-    let own = HAND_STATS.iter().filter_map(|stat| {
-        let value = pass.stats.get(&stat.stat)?;
-        Some((stat.keys[hand].clone(), *value))
-    });
-    let branch = branch_stats
-        .stats
-        .iter()
-        .map(|(stat, value)| (format!("{name}.{stat}"), *value));
-    own.chain(branch).collect()
-}
-
 /// Records the stats of the hit pass `pass` in the table `name` of `out`.
 pub(in crate::calc::offence) fn record(
     name: &str,
     pass: &Poe1CalcOutput,
-    branch_stats: &Poe1CalcOutput,
+    branch_stats: &BranchStats,
     out: &mut Poe1CalcOutput,
 ) {
-    let recorded = table(name, pass, branch_stats);
-    out.stats.extend(recorded);
+    let hand = usize::from(name == "OffHand");
+    let rules = &*STAT_RULES;
+    for (stat, &value) in &pass.stats {
+        if let Some(keys) = rules.get(stat.as_str()).and_then(|rule| rule.keys.as_ref()) {
+            out.stats.insert(keys[hand].clone(), value);
+        }
+    }
+    for (key, value) in branch_stats.entries(hand) {
+        out.stats.insert(key.to_owned(), value);
+    }
 }
 
 /// Moves the stats of the damage of an attack, which the other stages do not read, to the table of
@@ -140,12 +96,12 @@ pub(in crate::calc::offence) fn record_hits(
     if !skill.is_attack() {
         return;
     }
-    let name = single_weapon(skill);
-    for stat in damage_stats() {
-        if let Some(value) = out.stats.remove(&stat)
+    let hand = usize::from(single_weapon(skill) == "OffHand");
+    for &(stat, keys) in &DAMAGE_STATS {
+        if let Some(value) = out.stats.remove(stat)
             && !both_weapons
         {
-            out.stats.insert(format!("{name}.{stat}"), value);
+            out.stats.insert(keys[hand].to_owned(), value);
         }
     }
 }
@@ -155,17 +111,48 @@ pub(in crate::calc::offence) fn record_hits(
 /// wielded attack have them already.
 pub(in crate::calc::offence) fn keep_for_weapons(
     skill: &MainSkill<'_>,
-    single_pass: Option<&Poe1CalcOutput>,
+    single_pass: Option<&BranchStats>,
     out: &mut Poe1CalcOutput,
 ) {
     if !skill.is_attack() {
         return;
     }
     if let Some(branch_stats) = single_pass {
-        let recorded = table(single_weapon(skill), out, branch_stats);
-        out.stats.extend(recorded);
+        let hand = usize::from(single_weapon(skill) == "OffHand");
+        record_and_strip_single_hand(hand, branch_stats, out);
+    } else {
+        strip_weapon_stats(out);
     }
-    out.stats.retain(|stat, _| !is_weapon_stat(stat));
+}
+
+fn record_and_strip_single_hand(hand: usize, branch_stats: &BranchStats, out: &mut Poe1CalcOutput) {
+    let rules = &*STAT_RULES;
+    let mut recorded = Vec::with_capacity(96);
+    out.stats.retain(|stat, &mut value| {
+        // Prefixed keys (e.g. `MainHand.*`) are already in their final table.
+        if stat.as_bytes().contains(&b'.') {
+            return true;
+        }
+        let Some(rule) = rules.get(stat.as_str()) else {
+            return true;
+        };
+        if let Some(keys) = &rule.keys {
+            recorded.push((keys[hand].clone(), value));
+        }
+        !rule.weapon_only
+    });
+    recorded.extend(branch_stats.entries(hand).map(|(k, v)| (k.to_owned(), v)));
+    out.stats.extend(recorded);
+}
+
+fn strip_weapon_stats(out: &mut Poe1CalcOutput) {
+    let rules = &*STAT_RULES;
+    out.stats.retain(|stat, _| {
+        stat.as_bytes().contains(&b'.')
+            || !rules
+                .get(stat.as_str())
+                .is_some_and(|rule| rule.weapon_only)
+    });
 }
 
 #[cfg(test)]
@@ -180,8 +167,8 @@ mod tests {
         pass.set("Repeats", 1.0);
         pass.set("LifeLeech", 3.0);
         pass.set("Life", 100.0);
-        let mut branch_stats = Poe1CalcOutput::default();
-        branch_stats.set("CastRate", 2.5);
+        let mut branch_stats = BranchStats::default();
+        branch_stats.set_cast_rate(2.5);
         let mut out = Poe1CalcOutput::default();
         record("OffHand", &pass, &branch_stats, &mut out);
         assert_eq!(out.stat("OffHand.Speed"), 2.0);
@@ -192,31 +179,5 @@ mod tests {
         // The leech calculation records the leech of each pass.
         assert!(!out.stats.contains_key("OffHand.LifeLeech"));
         assert!(!out.stats.contains_key("OffHand.Life"));
-    }
-
-    #[test]
-    fn stats_of_the_hits_are_stats_of_a_weapon() {
-        for stat in [
-            "Accuracy",
-            "FireMinBase",
-            "ChaosCritAverage",
-            "BleedChanceOnHit",
-            "BleedPhysicalMin",
-            "IgniteTotalMax",
-            "CritPoisonDotMulti",
-            "allMult",
-        ] {
-            assert!(is_weapon_stat(stat), "{stat}");
-        }
-        for stat in [
-            "CritChance",
-            "BleedChance",
-            "FireMin",
-            "MainHand.Accuracy",
-            "IgniteDPS",
-            "PoisonStacks",
-        ] {
-            assert!(!is_weapon_stat(stat), "{stat}");
-        }
     }
 }

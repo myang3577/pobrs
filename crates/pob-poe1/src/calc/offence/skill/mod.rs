@@ -24,6 +24,7 @@ mod gem_states;
 pub(in crate::calc) mod groups;
 pub(in crate::calc) mod minions;
 pub(super) mod player;
+pub(super) mod queries;
 pub(super) mod transfers;
 mod weapons;
 
