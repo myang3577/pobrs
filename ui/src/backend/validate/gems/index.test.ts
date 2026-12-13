@@ -158,7 +158,7 @@ describe("skill group order and tree reset IPC", () => {
       enabled: true,
       gems: [],
       include_in_full_dps: false,
-      weapon_sets: "both",
+      weapon_sets: { set1: true, set2: true, set3: true },
     } as const;
     await client.moveSkillGroup(0, 2);
     await client.duplicateSkillGroup(1);
@@ -205,7 +205,7 @@ describe("build view gem colors and point budgets", () => {
 
   it("reads the PoE 2 weapon set budgets and rejects a bad gem color", async () => {
     const view = await mockView();
-    const weaponSets = { max: 24, set1: 3, set2: 1 };
+    const weaponSets = { count: 3, max: 24, used: [3, 1, 2] };
     const counts = { ...view.allocation_counts, weapon_sets: weaponSets };
     const parsed = parseBuildView({ ...view, allocation_counts: counts }, "get_build_view");
     expect(parsed.allocation_counts.weapon_sets).toStrictEqual(weaponSets);

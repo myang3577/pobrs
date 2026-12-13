@@ -13,21 +13,31 @@ pub(super) fn minion_items(
     summon: &SkillDef,
     gem: Option<&GemSpec>,
     doc: &BuildDocument,
+    weapon_set: u32,
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) -> Option<Env<'static>> {
     if summon.minion_uses.is_empty() {
         return None;
     }
-    let set = match summon.minion_item_source {
-        MinionItemSource::Player => active_item_set(doc),
+    let (set, active_set) = match summon.minion_item_source {
+        MinionItemSource::Player => (active_item_set(doc)?, weapon_set),
         MinionItemSource::ItemSet => {
             let id = gem.and_then(|gem| gem.skill_minion_item_set);
-            doc.item_sets
+            let set = doc
+                .item_sets
                 .iter()
                 .find(|set| Some(set.id) == id)
-                .or_else(|| doc.item_sets.first())
+                .or_else(|| doc.item_sets.first())?;
+            (set, set.weapon_set)
         }
-    }?;
-    Some(worn_items(doc, set, &summon.minion_uses, data, constants))
+    };
+    Some(worn_items(
+        doc,
+        set,
+        active_set,
+        &summon.minion_uses,
+        data,
+        constants,
+    ))
 }

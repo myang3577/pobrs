@@ -30,11 +30,12 @@ use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModTag, ModType, ModValue};
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 use runes::RuneScaling;
 pub use runes::{character as character_runes, compatible_runes, resolved_runes, rune_influences};
-use slots::{disabled_slots, item_slot};
 pub use slots::{
-    equipment_off_hand_compatible, equipment_slot_available, jewel_socket_accepts,
-    jewel_socket_count, weapon_slot_in_use,
+    SlotUnlocks, base_weapon_slot_name, equipment_off_hand_compatible, equipment_slot_available,
+    jewel_socket_accepts, jewel_socket_count, weapon_set_slot_name, weapon_slot_in_use,
+    weapon_slot_set,
 };
+use slots::{disabled_slots, item_slot};
 pub(super) use slots::{
     hands_empty, item_socketed_jewel, record_slot_flags, slot_in_use, valid_slot,
 };
@@ -106,24 +107,27 @@ pub(super) fn apply_items(
             .count(),
     )
     .unwrap_or(0);
-    // At this point, all modifiers come from passive skills. Only they can give extra ring or
-    // Prospero's Coin slots and change the bonuses from a focus.
+    // At this point, all modifiers come from passive skills and custom modifiers. Only they can
+    // give extra ring, weapon set, or Prospero's Coin slots and change the bonuses from a focus.
     env.gear.focus_bonus = bonus_effect::increased(env, "Focus");
-    let third_ring = env.has_flag("AdditionalRingSlot");
-    let prosperos_coins = env.has_flag("EnableProsperosCoins");
+    let unlocks = SlotUnlocks {
+        third_ring: env.has_flag("AdditionalRingSlot"),
+        third_weapon_set: set.weapon_set == 3 || env.has_flag("AdditionalWeaponSet"),
+        prosperos_coins: env.has_flag("EnableProsperosCoins"),
+    };
     let disabled = disabled_slots(env, doc, set, data);
     runes::character::apply(env, set, data);
     for slot in set.slots.iter().filter(|s| s.item_id != 0) {
-        if !equipment_slot_available(&slot.name, third_ring, prosperos_coins)
+        if !equipment_slot_available(&slot.name, unlocks)
             || disabled.contains(item_slot(&slot.name))
         {
             continue;
         }
         record_consumable_slot(env, doc, data, &slot.name, slot.item_id, slot.active);
-        if let Some(jewel) = item_socketed_jewel(doc, set, slot) {
+        if let Some(jewel) = item_socketed_jewel(doc, set, slot, env.weapon_set) {
             apply_jewel(env, doc, data, jewel);
         }
-        if !slot_in_use(&slot.name, set.use_second_weapon_set)
+        if !slot_in_use(&slot.name, env.weapon_set)
             || !valid_slot(doc, set, slot, data, |name| env.has_flag(name))
         {
             continue;
@@ -287,9 +291,9 @@ impl ItemContext {
 }
 
 fn hand_condition_for_slot(slot: &str) -> Option<&'static str> {
-    match slot {
-        "Weapon 1" | "Weapon 1 Swap" => Some("MainHandAttack"),
-        "Weapon 2" | "Weapon 2 Swap" => Some("OffHandAttack"),
+    match base_weapon_slot_name(slot) {
+        "Weapon 1" => Some("MainHandAttack"),
+        "Weapon 2" => Some("OffHandAttack"),
         _ => None,
     }
 }
@@ -334,7 +338,7 @@ fn apply_read_item(
     resist_modifiers::count_item(env, &item);
     let is_kalandra = item.name.contains("Kalandra's Touch");
     let base = find_base(data, &item);
-    let plain_slot = slot.trim_end_matches(" Swap");
+    let plain_slot = base_weapon_slot_name(slot);
     item_counts::count_item(env, &item, base, plain_slot);
     item_counts::count_augments(env, &item, plain_slot, &data.runes);
     env.gear.off_hand_item |= slot.starts_with("Weapon 2");
@@ -352,7 +356,7 @@ fn apply_read_item(
     };
     let ctx = ItemContext {
         source: format!("Item:{}", item.name),
-        slot: slot.trim_end_matches(" Swap").to_owned(),
+        slot: plain_slot.to_owned(),
         sockets: u32::try_from(filled.count()).unwrap_or(0),
         is_armour: base.is_some_and(|b| b.armour.is_some()),
         is_shield: base

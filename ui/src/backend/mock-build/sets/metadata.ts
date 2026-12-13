@@ -17,7 +17,8 @@ type SetFields = Pick<
   | "loadouts"
   | "skill_sets"
   | "tree_specs"
-  | "use_second_weapon_set"
+  | "weapon_set"
+  | "weapon_set_count"
 >;
 
 const DEFAULT_SET: readonly NamedSetSummary[] = [{ id: 1, title: "Default" }];
@@ -28,7 +29,8 @@ const BLANK_SETS: SetFields = {
   active_spec: 1,
   item_sets: DEFAULT_SET,
   active_item_set: 1,
-  use_second_weapon_set: false,
+  weapon_set: 1,
+  weapon_set_count: 2,
   skill_sets: DEFAULT_SET,
   active_skill_set: 1,
   config_sets: DEFAULT_SET,

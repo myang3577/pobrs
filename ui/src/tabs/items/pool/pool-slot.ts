@@ -13,13 +13,15 @@ const NO_OCCUPIED: ReadonlySet<string> = new Set();
 interface PreviewSlotContext {
   readonly occupiedSlots?: ReadonlySet<string> | undefined;
   readonly slots: readonly string[];
-  /** Whether Weapon Set II (`Swap`) is currently active. */
-  readonly useSecondWeaponSet?: boolean | undefined;
+  /** Active weapon set (`1..=3`). Defaults to `1`. */
+  readonly weaponSet?: number | undefined;
 }
 
-/** Whether `slot` is not of the inactive weapon set. */
-function isShownCompareSlot(slot: string, useSecondWeaponSet: boolean): boolean {
-  return !isInactiveWeaponSlot(parseGearSocketSlot(slot)?.parent ?? slot, useSecondWeaponSet);
+const DEFAULT_WEAPON_SET = 1;
+
+/** Whether `slot` is not of an inactive weapon set. */
+function isShownCompareSlot(slot: string, weaponSet: number): boolean {
+  return !isInactiveWeaponSlot(parseGearSocketSlot(slot)?.parent ?? slot, weaponSet);
 }
 
 /** Slots that the row's `Equip to…` selector offers for a pool item. */
@@ -40,9 +42,9 @@ function poolPreviewSlots(
     return NO_SLOTS;
   }
   const occupied = ctx.occupiedSlots ?? NO_OCCUPIED;
-  const useSwap = ctx.useSecondWeaponSet ?? false;
+  const weaponSet = ctx.weaponSet ?? DEFAULT_WEAPON_SET;
   const shown = rowEquipSlots(item, ctx.slots).filter(
-    (slot) => slot !== item.equipped_slot && isShownCompareSlot(slot, useSwap),
+    (slot) => slot !== item.equipped_slot && isShownCompareSlot(slot, weaponSet),
   );
   const empty = shown.filter((slot) => !occupied.has(slot));
   const filled = shown.filter((slot) => occupied.has(slot));

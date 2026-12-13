@@ -17,8 +17,8 @@ impl DesktopState {
         self.edit(|state| state.set_active_item_set(set_id))
     }
 
-    pub(crate) fn set_weapon_swap(&self, use_second_weapon_set: bool) -> Result<BuildView, String> {
-        self.edit(|state| state.set_weapon_swap(use_second_weapon_set))
+    pub(crate) fn set_weapon_set(&self, weapon_set: u32) -> Result<BuildView, String> {
+        self.edit(|state| state.set_weapon_set(weapon_set))
     }
 
     pub(crate) fn set_active_skill_set(&self, set_id: u32) -> Result<BuildView, String> {
@@ -88,14 +88,11 @@ pub(crate) async fn set_active_item_set(
 }
 
 #[tauri::command]
-pub(crate) async fn set_weapon_swap(
-    use_second_weapon_set: bool,
+pub(crate) async fn set_weapon_set(
+    weapon_set: u32,
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
-    run_blocking(state, move |desktop| {
-        desktop.set_weapon_swap(use_second_weapon_set)
-    })
-    .await
+    run_blocking(state, move |desktop| desktop.set_weapon_set(weapon_set)).await
 }
 
 #[tauri::command]

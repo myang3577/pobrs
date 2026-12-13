@@ -12,7 +12,18 @@ import { WeaponSetControls } from "./WeaponSetControls";
 import { createMockClient } from "../../../../backend/mock-backend";
 import { parseBuildView } from "../../../../backend/validate/build-view";
 
-const CHOICE: GroupWeaponSets = { fixed: null, set1_valid: true, set2_valid: true, sets: "both" };
+const ALL_SETS: SkillWeaponSets = { set1: true, set2: true, set3: true };
+const SET1_ONLY: SkillWeaponSets = { set1: true, set2: false, set3: false };
+const SET2_ONLY: SkillWeaponSets = { set1: false, set2: true, set3: false };
+const SET1_AND_3: SkillWeaponSets = { set1: true, set2: false, set3: true };
+const SET2_AND_3: SkillWeaponSets = { set1: false, set2: true, set3: true };
+
+const CHOICE: GroupWeaponSets = {
+  count: 2,
+  fixed: null,
+  sets: ALL_SETS,
+  valid: [true, true, true],
+};
 
 interface Rendered {
   readonly boxes: readonly HTMLInputElement[];
@@ -33,18 +44,26 @@ function states(boxes: readonly HTMLInputElement[]): readonly (readonly [boolean
 
 describe(WeaponSetControls, () => {
   it.each([
-    ["both", "Set 1", "set2"],
-    ["both", "Set 2", "set1"],
-    ["set1", "Set 2", "both"],
-    ["set2", "Set 1", "both"],
-  ] as const)("changes %s with a click on %s to %s", (sets, label, next) => {
+    [ALL_SETS, "Set 1", SET2_AND_3],
+    [ALL_SETS, "Set 2", SET1_AND_3],
+    [SET1_AND_3, "Set 2", ALL_SETS],
+    [SET2_AND_3, "Set 1", ALL_SETS],
+  ] as const)("changes %o with a click on %s to %o", (sets, label, next) => {
     const { onChange } = renderControls({ sets });
     fireEvent.click(screen.getByLabelText(`${label} of Arc`));
     expect(onChange).toHaveBeenCalledExactlyOnceWith(next);
   });
 
+  it("renders Set 3 when count is 3 and allows toggling it", () => {
+    const threeSets = 3;
+    const { boxes, onChange } = renderControls({ count: threeSets, sets: ALL_SETS });
+    expect(boxes).toHaveLength(threeSets);
+    fireEvent.click(screen.getByLabelText("Set 3 of Arc"));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ set1: true, set2: true, set3: false });
+  });
+
   it("keeps the only set of the group", () => {
-    const { boxes } = renderControls({ sets: "set2" });
+    const { boxes } = renderControls({ sets: SET2_ONLY });
     expect(states(boxes)).toStrictEqual([
       [false, false],
       [true, true],
@@ -52,7 +71,7 @@ describe(WeaponSetControls, () => {
   });
 
   it("explains a set whose weapons cannot use the skill", () => {
-    const { boxes } = renderControls({ set2_valid: false, sets: "set1" });
+    const { boxes } = renderControls({ sets: SET1_ONLY, valid: [true, false, true] });
     expect(states(boxes)).toStrictEqual([
       [true, true],
       [false, true],
@@ -94,8 +113,8 @@ function parseWith(view: BuildView | undefined, sets: unknown): unknown {
 describe("skill group weapon sets", () => {
   it("edits the weapon sets of a PoE 2 group in the mock backend", async () => {
     const client = await demoClient();
-    const edited = await client.updateSkillGroup({ groupIndex: 0, weaponSets: "set2" });
-    expect(weaponSetsOf(edited)).toStrictEqual({ ...CHOICE, sets: "set2" });
+    const edited = await client.updateSkillGroup({ groupIndex: 0, weaponSets: SET2_ONLY });
+    expect(weaponSetsOf(edited)).toStrictEqual({ ...CHOICE, sets: SET2_ONLY });
     expect(weaponSetsOf(await client.undoBuild())).toStrictEqual(CHOICE);
   });
 

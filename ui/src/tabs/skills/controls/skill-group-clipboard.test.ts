@@ -112,17 +112,22 @@ describe("skill group clipboard text", () => {
   });
 
   it("copies and reads the weapon sets of a PoE 2 group", () => {
-    const weaponSets = { fixed: null, set1_valid: true, set2_valid: true } as const;
-    for (const [sets, label] of [
-      ["both", "Both"],
-      ["set1", "Set 1"],
-      ["set2", "Set 2"],
-    ] as const) {
-      const text = formatSkillGroup({ ...GROUP, weapon_sets: { ...weaponSets, sets } });
+    const allSets = { set1: true, set2: true, set3: true } as const;
+    const cases = [
+      [2, allSets, "Both"],
+      [3, allSets, "All"],
+      [2, { set1: true, set2: false, set3: false }, "Set 1"],
+      [2, { set1: false, set2: true, set3: false }, "Set 2"],
+      [3, { set1: false, set2: false, set3: true }, "Set 3"],
+      [3, { set1: true, set2: false, set3: true }, "Sets 1, 3"],
+    ] as const;
+    for (const [count, sets, label] of cases) {
+      const weaponSets = { count, fixed: null, sets, valid: [true, true, true] as const };
+      const text = formatSkillGroup({ ...GROUP, weapon_sets: weaponSets });
       expect(text).toContain(`Weapon Set: ${label}\r\n`);
-      expect(parseSkillGroupText(text)?.weapon_sets).toBe(sets);
+      expect(parseSkillGroupText(text)?.weapon_sets).toStrictEqual(sets);
     }
-    expect(parseSkillGroupText("Arc 19/0  1\n")?.weapon_sets).toBe("both");
+    expect(parseSkillGroupText("Arc 19/0  1\n")?.weapon_sets).toStrictEqual(allSets);
   });
 
   it("reads a SkillGroupPaste JSON object", () => {
@@ -149,7 +154,7 @@ describe("skill group clipboard text", () => {
       include_in_full_dps: true,
       label: "Clear",
       slot: null,
-      weapon_sets: "both",
+      weapon_sets: { set1: true, set2: true, set3: true },
     });
   });
 

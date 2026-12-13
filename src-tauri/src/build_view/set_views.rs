@@ -1,6 +1,9 @@
 //! Lists of the tree specs, item sets, skill sets, and config sets of a build.
 
+use std::collections::BTreeMap;
+
 use pob_app::{NamedLoadout, named_loadouts};
+use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use serde::Serialize;
 
@@ -24,8 +27,11 @@ pub struct SetViews {
     pub item_sets: Vec<NamedSetSummary>,
     /// ID of the active item set.
     pub active_item_set: u32,
-    /// Whether the active item set uses the second weapon set.
-    pub use_second_weapon_set: bool,
+    /// Active weapon set of the active item set (`1`, `2`, or `3`).
+    pub weapon_set: u32,
+    /// Number of weapon sets available (`2`, or `3` in `PoE` 2 with `AdditionalWeaponSet` or set 3
+    /// active).
+    pub weapon_set_count: u32,
     /// Skill sets.
     pub skill_sets: Vec<NamedSetSummary>,
     /// ID of the active skill set.
@@ -55,7 +61,7 @@ fn resolved(sets: &[NamedSetSummary], active: u32) -> u32 {
 }
 
 /// Lists the sets of a build.
-pub(crate) fn set_views(doc: &BuildDocument) -> SetViews {
+pub(crate) fn set_views(doc: &BuildDocument, flags: &BTreeMap<String, bool>) -> SetViews {
     let tree_specs: Vec<_> = (1..)
         .zip(&doc.specs)
         .map(|(id, spec)| summary(id, spec.title.as_deref(), "Tree"))
@@ -70,13 +76,22 @@ pub(crate) fn set_views(doc: &BuildDocument) -> SetViews {
         .map(|set| summary(set.id, set.title.as_deref(), "Set"))
         .collect();
     let active_item_set = resolved(&item_sets, doc.active_item_set);
+    let weapon_set = doc
+        .item_sets
+        .iter()
+        .find(|set| set.id == active_item_set)
+        .map_or(1, |set| set.weapon_set);
+    let weapon_set_count = if doc.game == Game::Poe2
+        && (weapon_set == 3 || flags.get("AdditionalWeaponSet") == Some(&true))
+    {
+        3
+    } else {
+        2
+    };
     SetViews {
         active_spec: resolved(&tree_specs, doc.active_spec),
-        use_second_weapon_set: doc
-            .item_sets
-            .iter()
-            .find(|set| set.id == active_item_set)
-            .is_some_and(|set| set.use_second_weapon_set),
+        weapon_set,
+        weapon_set_count,
         active_item_set,
         active_skill_set: resolved(&skill_sets, doc.active_skill_set),
         active_config_set: resolved(&config_sets, doc.active_config_set),

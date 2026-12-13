@@ -84,8 +84,8 @@ function TreeTab(props: TreeTabProps): JSX.Element {
           jewelRadii={view.jewelRadii}
           clusterSockets={view.clusterSockets}
           annotations={view.annotations}
-          weaponSet1Nodes={props.weaponSet1Nodes}
-          weaponSet2Nodes={props.weaponSet2Nodes}
+          weaponSetNodes={props.weaponSetNodes}
+          weaponSetCount={props.weaponSetCount}
           hasBuild={hasBuild}
           buildGeneration={props.buildGeneration}
           savedView={props.savedView}

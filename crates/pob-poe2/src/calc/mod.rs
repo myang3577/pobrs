@@ -32,12 +32,13 @@ use pob_data_gen::tree::PassiveTreeData;
 
 pub use breakdown::{CalcError, SUPPORTED_BREAKDOWN_STATS, stat_breakdown, stat_breakdown_with};
 pub(crate) use items::is_base_skill_implicit;
+pub use items::{
+    SlotUnlocks, base_weapon_slot_name, equipment_off_hand_compatible, equipment_slot_available,
+    jewel_socket_accepts, jewel_socket_count, weapon_set_slot_name, weapon_slot_in_use,
+    weapon_slot_set,
+};
 pub use items::{build_planner_item_text, character_runes, item_card};
 pub use items::{compatible_runes, find_base, resolved_runes, rune_influences};
-pub use items::{
-    equipment_off_hand_compatible, equipment_slot_available, jewel_socket_accepts,
-    jewel_socket_count, weapon_slot_in_use,
-};
 pub use output::{CalcOutput, CalcResult, GroupSpiritReservation};
 pub use setup::gem_stat_requirement;
 use setup::weapon_sets::{self, MainGroupChoices, OtherWeaponSet};
@@ -156,9 +157,9 @@ fn calculate_with(
         .config_usage
         .then(|| config::usage::of_build(&env, &doc, game, &out));
     out.calc_warnings = std::mem::take(&mut env.calc_warnings);
-    // Upstream also checks the augments of the weapon-set context that it evaluates for the
-    // groups of the other set (`CalcSetup.lua:1786-1806`, `2553`).
-    if let Some(other) = &env.other_set {
+    // Upstream also checks the augments of the weapon-set contexts that it evaluates for the
+    // groups of the other sets (`CalcSetup.lua:1786-1806`, `2553`).
+    for other in env.other_sets.iter().flatten() {
         let warnings = &mut out.calc_warnings.augment_limit;
         for warning in &other.calc_warnings.augment_limit {
             if !warnings.contains(warning) {
@@ -168,8 +169,7 @@ fn calculate_with(
     }
     skill::add_gem_warnings(&doc, game.data, GemLimits::of(&env), &mut out.calc_warnings);
     CalcResult {
-        use_second_weapon_set: setup::active_item_set(&resolved)
-            .is_some_and(|set| set.use_second_weapon_set),
+        weapon_set: env.weapon_set,
         output: out,
         warnings: env.warnings,
         mods: queries.finish(),

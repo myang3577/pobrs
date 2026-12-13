@@ -253,7 +253,7 @@ type SetMockCommands = Pick<
   | "setActiveItemSet"
   | "setActiveSkillSet"
   | "setActiveSpec"
-  | "setWeaponSwap"
+  | "setWeaponSet"
   | "switchLoadout"
 >;
 
@@ -274,8 +274,13 @@ function createSetMockCommands(
     setActiveSkillSet: async (setId) => edit((build) => setActiveByKind(build, "skill_set", setId)),
     setActiveSpec: async (specIndex) =>
       edit((build) => setActiveByKind(build, "tree_spec", specIndex)),
-    setWeaponSwap: async (useSecond) =>
-      edit((build) => ({ ...build, use_second_weapon_set: useSecond })),
+    setWeaponSet: async (weaponSet) =>
+      edit((build) => ({
+        ...build,
+        weapon_set: weaponSet,
+        weapon_set_count:
+          build.game === "poe2" && (weaponSet === 3 || build.weapon_set_count === 3) ? 3 : 2,
+      })),
     switchLoadout: async (selection) => edit((build) => switchLoadout(build, selection)),
   };
 }

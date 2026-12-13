@@ -65,8 +65,8 @@ function TreePanel({ build, workbench, compareDiff, comparedJewels }: TreePanelP
         masteryEffects={build?.mastery_effects}
         nodeOverrides={build?.node_overrides}
         nodeChoices={nodeChoicesOf(build, workbench.edits, classChange.request)}
-        weaponSet1Nodes={build?.weapon_set1_nodes}
-        weaponSet2Nodes={build?.weapon_set2_nodes}
+        weaponSetNodes={build?.weapon_set_nodes}
+        weaponSetCount={build?.weapon_set_count}
         jewelSockets={build?.jewel_sockets}
         jewelItems={build?.jewel_items}
         treeAnnotations={evaluatedTreeAnnotations(build)}

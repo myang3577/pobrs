@@ -1,5 +1,8 @@
 // Slot positions of the equipment grid. The grid has four columns, like the PoB item tab.
 
+// Weapon set numbers 1..=3 and 1-based grid positions read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
 import type { Game } from "../../../backend/types";
 
 interface DollCell {
@@ -40,8 +43,18 @@ const POE2_CONSUMABLE_SLOTS: readonly string[] = [
   "Charm 3",
 ];
 
-const PRIMARY_WEAPON_SLOTS: readonly string[] = ["Weapon 1", "Weapon 2"];
-const SWAP_WEAPON_SLOTS: readonly string[] = ["Weapon 1 Swap", "Weapon 2 Swap"];
+const WEAPON_SLOTS_BY_SET: readonly (readonly [string, string])[] = [
+  ["Weapon 1", "Weapon 2"],
+  ["Weapon 1 Swap", "Weapon 2 Swap"],
+  ["Weapon 1 Set 3", "Weapon 2 Set 3"],
+];
+
+const EXTRA_WEAPON_SLOTS: ReadonlySet<string> = new Set([
+  "Weapon 1 Swap",
+  "Weapon 2 Swap",
+  "Weapon 1 Set 3",
+  "Weapon 2 Set 3",
+]);
 
 /** Fixed consumable strip slots for the game: 5 flasks in PoE 1, 2 flasks + 3 charms in PoE 2. */
 function consumableSlotsForGame(game: Game): readonly string[] {
@@ -51,20 +64,36 @@ function consumableSlotsForGame(game: Game): readonly string[] {
   return POE1_CONSUMABLE_SLOTS;
 }
 
-/** The slot that a cell shows. Weapon set II shows the swap weapons in the weapon cells. */
-function cellSlot(slot: string, useSecondWeaponSet: boolean): string {
-  if (useSecondWeaponSet && (slot === "Weapon 1" || slot === "Weapon 2")) {
-    return `${slot} Swap`;
+/** Suffix appended to `Weapon 1` / `Weapon 2` for `weaponSet` (1..=3). */
+function weaponSetSuffix(weaponSet: number): string {
+  if (weaponSet === 2) {
+    return " Swap";
+  }
+  if (weaponSet === 3) {
+    return " Set 3";
+  }
+  return "";
+}
+
+/** The slot that a cell shows. Weapon sets II and III show their weapons in the weapon cells. */
+function cellSlot(slot: string, weaponSet: number): string {
+  if (slot === "Weapon 1" || slot === "Weapon 2") {
+    return `${slot}${weaponSetSuffix(weaponSet)}`;
   }
   return slot;
 }
 
 /** The standby weapon slots shown in the weapon swap strip below the main grid. */
-function standbyWeaponSlots(useSecondWeaponSet: boolean): readonly string[] {
-  if (useSecondWeaponSet) {
-    return PRIMARY_WEAPON_SLOTS;
+function standbyWeaponSlots(weaponSet: number, weaponSetCount = 2): readonly string[] {
+  const count = Math.max(weaponSetCount, weaponSet);
+  const result: string[] = [];
+  for (let set = 1; set <= count; set += 1) {
+    const pair = WEAPON_SLOTS_BY_SET[set - 1];
+    if (set !== weaponSet && pair !== undefined) {
+      result.push(...pair);
+    }
   }
-  return SWAP_WEAPON_SLOTS;
+  return result;
 }
 
 /** Accessible label for the consumable strip of the game. */
@@ -81,7 +110,7 @@ function consumableGroupLabel(game: Game): string {
 function isPlacedSlot(game: Game, slot: string): boolean {
   return (
     DOLL_CELLS.some((cell) => cell.slot === slot) ||
-    SWAP_WEAPON_SLOTS.includes(slot) ||
+    EXTRA_WEAPON_SLOTS.has(slot) ||
     consumableSlotsForGame(game).includes(slot)
   );
 }

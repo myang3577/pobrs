@@ -92,7 +92,7 @@ fn identical_builds_have_empty_diffs() -> Result<(), BuildXmlError> {
     let diff = compare_builds(&doc, &doc, Some(&values), Some(&values));
     assert!(diff.same_game);
     assert_eq!((diff.level_base, diff.level_target), (90, 90));
-    assert!(!diff.use_second_weapon_set_base && !diff.use_second_weapon_set_target);
+    assert_eq!((diff.weapon_set_base, diff.weapon_set_target), (1, 1));
     assert!(diff.tree.is_empty());
     assert_eq!(diff.tree.shared_node_count, 3);
     assert_eq!(diff.items, []);

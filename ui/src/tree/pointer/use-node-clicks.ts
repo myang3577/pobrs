@@ -71,6 +71,7 @@ interface NodeClickOptions {
   readonly socketPopover: ReturnType<typeof useSocketPopover>;
   readonly traceRef: ReturnType<typeof useTraceRef>;
   readonly tree: TreeGraphView;
+  readonly weaponSetCount: number;
 }
 
 /**
@@ -89,11 +90,14 @@ function weaponSetClickMode(tree: TreeGraphView, nodeId: number, weaponSet: Allo
  * `undefined` in `PoE` 1, where Ctrl+Shift-click zooms.
  */
 function weaponSetClickOf(options: NodeClickOptions): NodeClicks["onNodeWeaponSetClick"] {
-  const { choices, game, socketPopover, traceRef, tree } = options;
+  const { choices, game, socketPopover, traceRef, tree, weaponSetCount } = options;
   if (game !== "poe2") {
     return undefined;
   }
   return (nodeId, weaponSet) => {
+    if (weaponSet > weaponSetCount) {
+      return;
+    }
     socketPopover.handleClose();
     if (acceptsTraceClick(traceRef.current, nodeId)) {
       choices.handleNodeClick(nodeId, weaponSetClickMode(tree, nodeId, weaponSet));

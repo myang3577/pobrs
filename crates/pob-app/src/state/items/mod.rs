@@ -54,7 +54,7 @@ fn ensure_active_item_set_mut(doc: &mut BuildDocument) -> &mut ItemSet {
         doc.item_sets.push(ItemSet {
             id: doc.active_item_set,
             title: None,
-            use_second_weapon_set: false,
+            weapon_set: 1,
             slots: Vec::new(),
             character_runes: Vec::new(),
             unmodelled: Unmodelled::default(),

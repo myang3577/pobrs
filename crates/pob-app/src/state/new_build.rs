@@ -85,7 +85,7 @@ fn blank_build(game: Game, bundle: Option<&GameBundle>) -> BuildDocument {
         item_sets: vec![ItemSet {
             id: 1,
             title: None,
-            use_second_weapon_set: false,
+            weapon_set: 1,
             slots: Vec::new(),
             character_runes: Vec::new(),
             unmodelled: Unmodelled::default(),

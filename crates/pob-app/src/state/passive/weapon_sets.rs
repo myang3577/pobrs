@@ -9,14 +9,14 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use super::{forget_node_choices, root_nodes};
 use crate::AppError;
 
-/// Highest valid weapon-set allocation mode (`0` = main, `1` = Set 1, `2` = Set 2).
-const MAX_WEAPON_SET: u32 = 2;
+/// Highest valid weapon-set allocation mode (`0` = main, `1` = Set 1, `2` = Set 2, `3` = Set 3).
+const MAX_WEAPON_SET: u32 = 3;
 
 /// Validates `weapon_set` for `game`.
 pub(super) fn validate_weapon_set(game: Game, weapon_set: u32) -> Result<(), AppError> {
     if weapon_set > MAX_WEAPON_SET {
         return Err(AppError::InvalidInput(format!(
-            "weapon set {weapon_set} is invalid (expected 0, 1, or 2)"
+            "weapon set {weapon_set} is invalid (expected 0, 1, 2, or 3)"
         )));
     }
     if weapon_set > 0 && game != Game::Poe2 {

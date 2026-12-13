@@ -229,7 +229,7 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::tree_choices::preview_tree_choice,
         edit::sets::set_active_spec,
         edit::sets::set_active_item_set,
-        edit::sets::set_weapon_swap,
+        edit::sets::set_weapon_set,
         edit::sets::set_active_skill_set,
         edit::sets::set_active_config_set,
         edit::sets::switch_loadout,

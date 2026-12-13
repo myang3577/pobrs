@@ -139,3 +139,34 @@ fn item_slots_have_their_note_or_the_generated_item_text() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn exports_weapon_set3_slots_and_passives() -> TestResult {
+    let xml = r#"<PathOfBuilding2>
+        <Build level="50" className="Sorceress"/>
+        <Tree activeSpec="1"><Spec classId="1" nodes="1,2,3"><WeaponSet3 nodes="3"/></Spec></Tree>
+        <Items activeItemSet="1">
+          <Item id="1">Rarity: NORMAL
+Iron Hat</Item>
+          <ItemSet id="1" weaponSet="3">
+            <Slot name="Weapon 1 Set 3" itemId="1"/>
+            <Slot name="Weapon 2 Set 3" itemId="0" note="Set 3 note"/>
+          </ItemSet>
+        </Items>
+    </PathOfBuilding2>"#;
+    let exported = file(xml, true)?;
+    let slots = exported["inventory_slots"]
+        .as_array()
+        .ok_or("inventory_slots")?;
+    assert!(slots.iter().any(|entry| entry["inventory_id"] == "Weapon3"));
+    assert!(slots.iter().any(|entry| {
+        entry["inventory_id"] == "Offhand3" && entry["additional_text"] == "Set 3 note"
+    }));
+    let passives = exported["passives"].as_array().ok_or("passives")?;
+    let set3 = passives
+        .iter()
+        .find(|p| p["id"] == "life2")
+        .ok_or("life2")?;
+    assert_eq!(set3["weapon_set"], 3);
+    Ok(())
+}

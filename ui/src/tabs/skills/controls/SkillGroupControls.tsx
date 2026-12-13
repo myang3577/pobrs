@@ -7,7 +7,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { SkillGroupView, UpdateSkillGroupInput } from "../../../backend/types";
+import type { Game, SkillGroupView, UpdateSkillGroupInput } from "../../../backend/types";
 import { useRef, useState } from "react";
 import { ActiveSkillSelect } from "./ActiveSkillSelect";
 import { ConfigNumberInput } from "../../config/ConfigNumberInput";
@@ -21,14 +21,15 @@ const GROUP_COUNT_MIN = 0;
 const GROUP_COUNT_MAX = 999;
 
 interface SkillGroupControlsProps {
+  readonly game: Game;
   readonly group: SkillGroupView;
   readonly groupIndex: number;
   readonly groupTitle: string;
   readonly onUpdateGroup: (input: UpdateSkillGroupInput) => Promise<boolean>;
 }
 
-function slotOptionsForGroup(currentSlot: string | null): readonly string[] {
-  const base = socketableSlots();
+function slotOptionsForGroup(game: Game, currentSlot: string | null): readonly string[] {
+  const base = socketableSlots(game);
   if (currentSlot !== null && !base.includes(currentSlot)) {
     return [...base, currentSlot];
   }
@@ -52,6 +53,7 @@ function formatGroupCount(count: number | null): string {
 
 /** Inline metadata and calculation controls for one skill group. */
 function SkillGroupControls({
+  game,
   group,
   groupIndex,
   groupTitle,
@@ -60,7 +62,7 @@ function SkillGroupControls({
   const savedLabel = group.label ?? "";
   const [labelDraft, setLabelDraft] = useState(savedLabel);
   const pendingLabelRef = useRef<string | null | undefined>(undefined);
-  const slots = slotOptionsForGroup(group.slot);
+  const slots = slotOptionsForGroup(game, group.slot);
   const groupCountText = formatGroupCount(group.group_count);
 
   async function commitLabel(): Promise<void> {

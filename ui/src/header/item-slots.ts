@@ -113,7 +113,7 @@ interface SlotCheck {
 }
 
 function slotAcceptsInferredType(slot: string, check: SlotCheck): boolean {
-  const base = slot.replace(/ Swap$/u, "");
+  const base = slot.replace(/(?: Swap| Set 3)$/u, "");
   if (base === "Weapon 1" || base === "Weapon 2") {
     return acceptsWeaponSlot(check.game, base, check.itemType);
   }

@@ -7,13 +7,20 @@ use super::{BuildXmlError, CharacterRune, ItemSet, ModRange, RawItem, SlotAssign
 /// Items section values: active item set ID, items, and item sets.
 pub(super) type ItemsSection = (u32, Vec<RawItem>, Vec<ItemSet>);
 
+/// Reads `weaponSet`, falling back to legacy `useSecondWeaponSet` (`ItemsTab.lua:loadWeaponSet`).
+fn read_weapon_set(node: &mut Reader<'_, '_>) -> Result<u32, BuildXmlError> {
+    let weapon_set = node.parse::<u32>("weaponSet")?;
+    let use_second = node.flag("useSecondWeaponSet", false);
+    Ok(weapon_set.map_or(if use_second { 2 } else { 1 }, |set| set.clamp(1, 3)))
+}
+
 /// Reads an `<Items>` element.
 ///
 /// Legacy files put `<Slot>` elements directly under `<Items>`. They become item set 1.
 pub(super) fn read_items(items: &mut Reader<'_, '_>) -> Result<ItemsSection, BuildXmlError> {
     let active = items.parse_or("activeItemSet", 1)?;
     // Upstream writes the value of the active item set here, so the export does too.
-    let use_second_weapon_set = items.flag("useSecondWeaponSet", false);
+    let weapon_set = read_weapon_set(items)?;
     let raw = items
         .children("Item")
         .into_iter()
@@ -26,7 +33,7 @@ pub(super) fn read_items(items: &mut Reader<'_, '_>) -> Result<ItemsSection, Bui
             Ok(ItemSet {
                 id: set.parse_or("id", 1)?,
                 title: set.text("title"),
-                use_second_weapon_set: set.flag("useSecondWeaponSet", false),
+                weapon_set: read_weapon_set(&mut set)?,
                 slots: read_slots(&mut set)?,
                 character_runes: read_character_runes(&mut set)?,
                 unmodelled: set.unmodelled()?,
@@ -39,7 +46,7 @@ pub(super) fn read_items(items: &mut Reader<'_, '_>) -> Result<ItemsSection, Bui
             sets.push(ItemSet {
                 id: 1,
                 title: None,
-                use_second_weapon_set,
+                weapon_set,
                 slots,
                 character_runes: Vec::new(),
                 unmodelled: Unmodelled::default(),

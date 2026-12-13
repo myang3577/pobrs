@@ -11,6 +11,7 @@ use pob_data_gen::constants::GameConstants;
 
 use super::progress::{PlayerProgress, estimate_progress};
 use super::{CLUSTER_NODE_ID_MIN, UnifiedCalcOutput, active_spec};
+use crate::state::active_item_set_ref;
 
 /// Passive points from character levels 2 to 100 (upstream `Build.lua` `99`).
 const LEVEL_POINTS: u32 = 99;
@@ -26,10 +27,10 @@ const MAX_ASCENDANCY_POINTS: u32 = 8;
 /// `PoE` 2 weapon set passive point counts and their budget.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WeaponSetPointCounts {
-    /// Allocated weapon set 1 nodes.
-    pub set1: usize,
-    /// Allocated weapon set 2 nodes.
-    pub set2: usize,
+    /// Allocated nodes of each weapon set (`[set1, set2, set3]`).
+    pub used: [usize; 3],
+    /// Number of weapon sets shown (`2`, or `3` when set 3 is available or has allocated nodes).
+    pub count: usize,
     /// Point budget of each weapon set: the quest points plus the calculated
     /// `PassivePointsToWeaponSetPoints`.
     pub max: u32,
@@ -100,25 +101,39 @@ impl AllocationCounts {
 }
 
 impl WeaponSetPointCounts {
+    /// Points shared across weapon sets (`Build.lua:1030-1034`): a weapon set point is spent once
+    /// for a node in every set, so only the most used set costs passive points.
+    fn shared_points(&self) -> usize {
+        let limit = self.count.min(self.used.len());
+        let active = &self.used[..limit];
+        let total: usize = active.iter().sum();
+        let most = active.iter().copied().max().unwrap_or(0);
+        total.saturating_sub(most)
+    }
+
     fn warnings(&self) -> Vec<String> {
         let max = usize::try_from(self.max).unwrap_or(usize::MAX);
-        let counts = [(1, self.set1), (2, self.set2)];
-        let over: Vec<_> = counts
-            .into_iter()
-            .filter(|(_, points)| *points > max)
-            .map(|(set, points)| {
-                let count = points - max;
+        let limit = self.count.min(self.used.len());
+        let over: Vec<_> = (0..limit)
+            .filter(|&index| self.used[index] > max)
+            .map(|index| {
+                let count = self.used[index] - max;
+                let set = index + 1;
                 format!("You have allocated {count} too many weapon set {set} passives")
             })
             .collect();
-        let left = self.set1.abs_diff(self.set2);
-        if !over.is_empty() || left == 0 {
+        if !over.is_empty() {
             return over;
         }
-        let set = if self.set1 < self.set2 { 1 } else { 2 };
-        vec![format!(
-            "You have {left} Weapon set {set} passives available"
-        )]
+        let most = self.used[..limit].iter().copied().max().unwrap_or(0);
+        (0..limit)
+            .filter(|&index| self.used[index] < most)
+            .map(|index| {
+                let available = most - self.used[index];
+                let set = index + 1;
+                format!("You have {available} Weapon set {set} passives available")
+            })
+            .collect()
     }
 }
 
@@ -139,11 +154,12 @@ pub(super) fn point_stat(output: Option<&UnifiedCalcOutput>, name: &str) -> u32 
 
 /// Weapon set point counts of the allocated nodes `allocated` of `spec`.
 fn weapon_set_counts(
+    doc: &BuildDocument,
     spec: &TreeSpec,
     allocated: &HashSet<u32>,
     output: Option<&UnifiedCalcOutput>,
 ) -> WeaponSetPointCounts {
-    let used = |set: u32| {
+    let used_in = |set: u32| {
         spec.weapon_sets.get(&set).map_or(0, |nodes| {
             nodes
                 .iter()
@@ -152,9 +168,13 @@ fn weapon_set_counts(
                 .len()
         })
     };
+    let used = [used_in(1), used_in(2), used_in(3)];
+    let has_third = used[2] > 0
+        || active_item_set_ref(doc).is_some_and(|set| set.weapon_set == 3)
+        || output.is_some_and(|out| out.flags.get("AdditionalWeaponSet") == Some(&true));
     WeaponSetPointCounts {
-        set1: used(1),
-        set2: used(2),
+        used,
+        count: if has_third { 3 } else { 2 },
         max: POE2_QUEST_POINTS.saturating_add(point_stat(output, "PassivePointsToWeaponSetPoints")),
     }
 }
@@ -233,8 +253,8 @@ pub fn allocation_counts(
             counts.max_points = LEVEL_POINTS
                 .saturating_add(POE2_QUEST_POINTS)
                 .saturating_add(extra);
-            let sets = weapon_set_counts(spec, &seen, output);
-            counts.budget_points = counts.points.saturating_sub(sets.set1.min(sets.set2));
+            let sets = weapon_set_counts(doc, spec, &seen, output);
+            counts.budget_points = counts.points.saturating_sub(sets.shared_points());
             counts.weapon_sets = Some(sets);
         }
     }

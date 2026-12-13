@@ -3,18 +3,20 @@
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
-use crate::calc::items::{find_base, unscaled_lines, valid_slot};
+use crate::calc::items::{find_base, unscaled_lines, valid_slot, weapon_slot_set};
 use crate::calc::setup::active_item_set;
 use crate::calc::setup::weapon_sets::DEFAULT_ATTACK_SOURCE;
 use crate::calc::skill::default_attack::{default_attack_level, weapon_attack_ids};
 use crate::item::{Item, Rarity};
 
 /// Slots in the order in which upstream reads the skills of their items.
-const SLOTS: [&str; 20] = [
+const SLOTS: [&str; 22] = [
     "Weapon 1",
     "Weapon 1 Swap",
+    "Weapon 1 Set 3",
     "Weapon 2",
     "Weapon 2 Swap",
+    "Weapon 2 Set 3",
     "Helmet",
     "Body Armour",
     "Gloves",
@@ -34,7 +36,11 @@ const SLOTS: [&str; 20] = [
 ];
 
 /// Weapon slots of each weapon set.
-const WEAPON_SLOTS: [[&str; 2]; 2] = [["Weapon 1", "Weapon 2"], ["Weapon 1 Swap", "Weapon 2 Swap"]];
+const WEAPON_SLOTS: [[&str; 2]; 3] = [
+    ["Weapon 1", "Weapon 2"],
+    ["Weapon 1 Swap", "Weapon 2 Swap"],
+    ["Weapon 1 Set 3", "Weapon 2 Set 3"],
+];
 
 /// A skill that an item grants.
 pub(super) struct ItemSkill<'a> {
@@ -210,6 +216,8 @@ fn can_grant_skills(item: &RawItem) -> bool {
 pub(super) struct SlotItems<'a, 'f> {
     pub doc: &'a BuildDocument,
     pub data: &'a GameDataBundle,
+    /// Number of weapon sets available (`2`, or `3` with `AdditionalWeaponSet` or set 3 active).
+    pub weapon_set_count: usize,
     /// Whether the passives set a flag.
     pub has_flag: &'f dyn Fn(&str) -> bool,
 }
@@ -224,6 +232,11 @@ impl<'a> SlotItems<'a, '_> {
 
     /// Whether the item in `slot` counts.
     fn is_valid(&self, slot: &str) -> bool {
+        if weapon_slot_set(slot)
+            .is_some_and(|set| usize::try_from(set).unwrap_or(0) > self.weapon_set_count)
+        {
+            return false;
+        }
         active_item_set(self.doc).is_some_and(|set| {
             let entry = set.slots.iter().find(|entry| entry.name == slot);
             entry.is_some_and(|entry| valid_slot(self.doc, set, entry, self.data, self.has_flag))
@@ -246,10 +259,10 @@ impl<'a> SlotItems<'a, '_> {
         }
     }
 
-    /// The default attacks of the weapons of both weapon sets (`CalcSetup.lua:1896-1913`).
+    /// The default attacks of the weapons of available weapon sets (`CalcSetup.lua:1905-1922`).
     pub(super) fn default_attacks(&self) -> Vec<ItemSkill<'a>> {
         let mut skills = Vec::new();
-        for [main, off] in WEAPON_SLOTS {
+        for [main, off] in &WEAPON_SLOTS[..self.weapon_set_count.min(WEAPON_SLOTS.len())] {
             let attacks = weapon_attack_ids(self.weapon_class(main), self.weapon_class(off));
             skills.extend(
                 attacks
@@ -266,8 +279,8 @@ impl<'a> SlotItems<'a, '_> {
         skills
     }
 
-    /// The skills that the items of both weapon sets grant. An item that another item turns off
-    /// grants its skills, as upstream.
+    /// The skills that the items of available weapon sets grant. An item that another item turns
+    /// off grants its skills, as upstream.
     pub(super) fn granted_skills(&self) -> Vec<ItemSkill<'a>> {
         let mut skills = Vec::new();
         for slot in SLOTS {

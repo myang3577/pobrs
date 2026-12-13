@@ -85,16 +85,16 @@ fn rejects_unknown_sets_without_recording_history() -> TestResult {
 }
 
 #[test]
-fn weapon_swap_sets_the_active_item_set_only() -> TestResult {
+fn weapon_set_selection_sets_the_active_item_set_only() -> TestResult {
     let mut state = state_with(SETS_XML)?;
     state.set_active_item_set(3)?;
-    state.set_weapon_swap(true)?;
+    state.set_weapon_set(2)?;
     let swapped = doc(&state)?;
-    assert!(swapped.item_sets[1].use_second_weapon_set);
-    assert!(!swapped.item_sets[0].use_second_weapon_set);
+    assert_eq!(swapped.item_sets[1].weapon_set, 2);
+    assert_eq!(swapped.item_sets[0].weapon_set, 1);
 
     state.undo()?;
-    assert!(!doc(&state)?.item_sets[1].use_second_weapon_set);
+    assert_eq!(doc(&state)?.item_sets[1].weapon_set, 1);
     Ok(())
 }
 
@@ -106,7 +106,7 @@ fn edits_need_an_active_build() {
         Err(AppError::NoActiveBuild)
     ));
     assert!(matches!(
-        state.set_weapon_swap(true),
+        state.set_weapon_set(2),
         Err(AppError::NoActiveBuild)
     ));
 }

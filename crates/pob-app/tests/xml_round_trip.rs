@@ -257,21 +257,31 @@ fn an_edited_element_keeps_its_data() -> TestResult {
 }
 
 #[test]
-fn the_second_weapon_set_of_the_items_section_follows_the_active_item_set() -> TestResult {
+fn the_weapon_set_of_the_items_section_follows_the_active_item_set() -> TestResult {
     let mut state = state_with(
         r#"<PathOfBuilding><Build/><Items useSecondWeaponSet="false"><ItemSet id="1" useSecondWeaponSet="false"/></Items></PathOfBuilding>"#,
     )?;
-    state.set_weapon_swap(true)?;
+    state.set_weapon_set(2)?;
     assert_eq!(saved_count(&state, "useSecondWeaponSet=\"true\"")?, 2);
     assert_eq!(saved_count(&state, "useSecondWeaponSet=\"false\"")?, 0);
+
+    let mut poe2 = state_with(
+        r#"<PathOfBuilding2><Build/><Items useSecondWeaponSet="true"><ItemSet id="1" useSecondWeaponSet="true"/></Items></PathOfBuilding2>"#,
+    )?;
+    assert_eq!(saved_count(&poe2, "weaponSet=\"2\"")?, 2);
+    poe2.set_weapon_set(3)?;
+    assert_eq!(saved_count(&poe2, "weaponSet=\"3\"")?, 2);
     Ok(())
 }
 
 #[test]
 fn a_poe2_skill_group_saves_its_weapon_sets() -> TestResult {
-    use SkillWeaponSets::{Both, Set1, Set2};
+    let all = SkillWeaponSets::ALL;
+    let set1 = SkillWeaponSets::only(1);
+    let set2 = SkillWeaponSets::only(2);
+    let set3 = SkillWeaponSets::only(3);
     let groups = r#"<Skill set1="false" set2="true"/><Skill set1="true" set2="false"/><Skill/>
-        <Skill set1="false" set2="false"/>"#;
+        <Skill set1="false" set2="false"/><Skill set1="false" set2="false" set3="true"/>"#;
     let xml = |root: &str| {
         format!("<{root}><Build/><Skills><SkillSet id=\"1\">{groups}</SkillSet></Skills></{root}>")
     };
@@ -281,20 +291,30 @@ fn a_poe2_skill_group_saves_its_weapon_sets() -> TestResult {
         let groups = &doc.skill_sets[0].groups;
         Ok(groups.iter().map(|group| group.weapon_sets).collect())
     };
-    // A group without a set uses both, like upstream.
-    assert_eq!(saved_sets(&state)?, [Set2, Set1, Both, Both]);
-    assert_eq!(saved_count(&state, "set1=\"false\" set2=\"true\"")?, 1);
+    // A group without a set uses all sets; legacy single-set groups keep set3 false.
+    assert_eq!(saved_sets(&state)?, [set2, set1, all, all, set3]);
+    assert_eq!(
+        saved_count(&state, "set1=\"false\" set2=\"true\" set3=\"false\"")?,
+        1
+    );
+    assert_eq!(
+        saved_count(&state, "set1=\"false\" set2=\"false\" set3=\"true\"")?,
+        1
+    );
     state.update_skill_group(
         0,
         SkillGroupUpdate {
-            weapon_sets: Some(Both),
+            weapon_sets: Some(all),
             ..SkillGroupUpdate::default()
         },
     )?;
-    assert_eq!(saved_sets(&state)?, [Both, Set1, Both, Both]);
-    assert_eq!(saved_count(&state, "set1=\"true\" set2=\"true\"")?, 3);
+    assert_eq!(saved_sets(&state)?, [all, set1, all, all, set3]);
+    assert_eq!(
+        saved_count(&state, "set1=\"true\" set2=\"true\" set3=\"true\"")?,
+        3
+    );
     state.undo()?;
-    assert_eq!(saved_sets(&state)?, [Set2, Set1, Both, Both]);
+    assert_eq!(saved_sets(&state)?, [set2, set1, all, all, set3]);
     assert_eq!(
         saved_count(&state_with(&xml("PathOfBuilding"))?, "set1=")?,
         0
@@ -331,5 +351,33 @@ fn the_url_of_a_spec_follows_its_nodes() -> TestResult {
     assert_eq!(before.mastery_effects, [(300, 7)]);
     state.toggle_passive_node(20, 0)?;
     assert_eq!(decoded(&state)?.nodes, [10, 20, 300]);
+    Ok(())
+}
+
+#[test]
+fn saves_and_loads_weapon_set3_and_legacy_use_second_weapon_set() -> TestResult {
+    let xml = r#"<PathOfBuilding2>
+        <Build level="1"/>
+        <Tree activeSpec="1"><Spec classId="1" nodes="1,2,3"><WeaponSet3 nodes="2,3"/></Spec></Tree>
+        <Items activeItemSet="1">
+            <Item id="1">Rarity: NORMAL
+Razor Quarterstaff</Item>
+            <ItemSet id="1" weaponSet="3">
+                <Slot name="Weapon 1 Set 3" itemId="1"/>
+            </ItemSet>
+        </Items>
+    </PathOfBuilding2>"#;
+    let state = state_with(xml)?;
+    let saved = state.export_build_xml()?;
+    assert!(saved.contains(r#"weaponSet="3""#), "{saved}");
+    assert!(saved.contains(r#"<WeaponSet3 nodes="2,3"/>"#), "{saved}");
+    assert!(saved.contains(r#"name="Weapon 1 Set 3""#), "{saved}");
+    let reloaded = BuildDocument::parse(&saved)?;
+    assert_eq!(reloaded.item_sets[0].weapon_set, 3);
+    assert_eq!(reloaded.specs[0].weapon_sets.get(&3), Some(&vec![2, 3]));
+
+    let legacy = saved.replace(r#"weaponSet="3""#, r#"useSecondWeaponSet="true""#);
+    let legacy_doc = BuildDocument::parse(&legacy)?;
+    assert_eq!(legacy_doc.item_sets[0].weapon_set, 2);
     Ok(())
 }

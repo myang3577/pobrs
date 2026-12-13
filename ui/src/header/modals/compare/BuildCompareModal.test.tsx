@@ -81,8 +81,8 @@ const DIFF: BuildDiff = {
     changed_overrides: [],
     removed_nodes: [2],
   },
-  use_second_weapon_set_base: false,
-  use_second_weapon_set_target: false,
+  weapon_set_base: 1,
+  weapon_set_target: 1,
 };
 
 type Compare = (name: string) => Promise<BuildDiff>;

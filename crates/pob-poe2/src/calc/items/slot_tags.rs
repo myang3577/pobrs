@@ -4,9 +4,7 @@ use pob_core::mod_db::{Mod, ModTag};
 
 /// Puts the slot in the tags of `modifier`. Returns `None` for a modifier of another slot number.
 pub(super) fn resolve(mut modifier: Mod, slot: &str) -> Option<Mod> {
-    let number = slot
-        .strip_suffix(" Swap")
-        .unwrap_or(slot)
+    let number = super::base_weapon_slot_name(slot)
         .chars()
         .next_back()
         .and_then(|last| last.to_digit(10))
@@ -75,7 +73,11 @@ mod tests {
         ] {
             for modifier in crate::mod_parser::parse_mod(line).mods {
                 assert!(resolve(modifier.clone(), other).is_none());
-                for slot in [matching.to_owned(), format!("{matching} Swap")] {
+                for slot in [
+                    matching.to_owned(),
+                    format!("{matching} Swap"),
+                    format!("{matching} Set 3"),
+                ] {
                     let resolved = resolve(modifier.clone(), &slot).ok_or("matching hand")?;
                     assert_eq!(resolved.tags, []);
                 }

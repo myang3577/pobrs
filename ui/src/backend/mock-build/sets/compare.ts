@@ -39,8 +39,7 @@ function activeTreeState(build: BuildView): TreeState {
     jewels: socketJewels(build),
     masteries: build.mastery_effects,
     overrides: build.node_overrides,
-    weaponSet1: build.weapon_set1_nodes,
-    weaponSet2: build.weapon_set2_nodes,
+    weaponSetNodes: build.weapon_set_nodes,
   };
 }
 
@@ -63,8 +62,7 @@ function specStateOf(build: BuildView, specIndex: number): TreeState {
     jewels: {},
     masteries: snap.data.mastery_effects,
     overrides: snap.data.node_overrides,
-    weaponSet1: snap.data.weapon_set1_nodes,
-    weaponSet2: snap.data.weapon_set2_nodes,
+    weaponSetNodes: snap.data.weapon_set_nodes,
   };
 }
 
@@ -224,8 +222,8 @@ function diffBuilds(base: BuildView, target: BuildView): BuildDiff {
     skills: diffSkills(base, target),
     stats: diffStats(base, target),
     tree: diffTreeState(activeTreeState(base), activeTreeState(target)),
-    use_second_weapon_set_base: base.use_second_weapon_set,
-    use_second_weapon_set_target: target.use_second_weapon_set,
+    weapon_set_base: base.weapon_set,
+    weapon_set_target: target.weapon_set,
   };
 }
 

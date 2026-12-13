@@ -35,7 +35,7 @@ import { useTreePointer } from "./pointer/use-tree-pointer";
 import { useTreeSearch } from "./search/use-tree-search";
 
 const DEFAULT_BUILD_REVISION = 0;
-const NO_NODES: readonly number[] = [];
+const DEFAULT_WEAPON_SET_COUNT = 2;
 const NO_CLUSTER_SOCKETS: TreeDrawing["clusterSockets"] = new Set();
 
 interface TreeCanvasProps {
@@ -59,8 +59,10 @@ interface TreeCanvasProps {
   readonly clusterSockets?: TreeDrawing["clusterSockets"] | undefined;
   /** Item and jewel annotations by node ID. They draw as halos and show in the tooltip. */
   readonly annotations?: TreeDrawing["annotations"];
-  readonly weaponSet1Nodes?: readonly number[] | undefined;
-  readonly weaponSet2Nodes?: readonly number[] | undefined;
+  readonly weaponSetNodes?:
+    | readonly [readonly number[], readonly number[], readonly number[]]
+    | undefined;
+  readonly weaponSetCount?: number | undefined;
   readonly hasBuild: boolean;
   /** The tree view of the build, which a save writes. */
   readonly savedView?: SavedTreeViewProps | undefined;
@@ -120,13 +122,42 @@ interface TreeInteraction {
   readonly socketPopover: ReturnType<typeof useSocketPopover>;
 }
 
+function useTreeNavigation(
+  props: TreeCanvasProps,
+  view: {
+    readonly allocatedSet: ReadonlySet<number>;
+    readonly controls: ReturnType<typeof useTreeView>;
+    readonly size: { readonly width: number; readonly height: number };
+  },
+): ReturnType<typeof useTreeSearch> {
+  const search = useTreeSearch(props.tree.nodes, {
+    allocated: view.allocatedSet,
+    clusterSockets: props.clusterSockets ?? NO_CLUSTER_SOCKETS,
+    initialQuery: props.savedView?.state.search,
+    onSelect: view.controls.handleCenterOn,
+    timeless: props.annotations?.timeless,
+  });
+  useSavedTreeView({
+    generation: props.buildGeneration,
+    nodes: props.tree.nodes,
+    query: search.query,
+    saved: props.savedView,
+    setQuery: search.handleQuery,
+    setView: view.controls.setView,
+    size: view.size,
+    view: view.controls.view,
+  });
+  return search;
+}
+
 function useTreeInteraction(
   props: TreeCanvasProps,
   stageRef: RefObject<HTMLDivElement | null>,
   canvasRef: RefObject<HTMLCanvasElement | null>,
 ): TreeInteraction {
   const { allocated, buildGeneration, game, hasBuild, tree } = props;
-  const [allocMode, handleAllocMode] = useAllocMode(game);
+  const weaponSetCount = props.weaponSetCount ?? DEFAULT_WEAPON_SET_COUNT;
+  const [allocMode, handleAllocMode] = useAllocMode(game, weaponSetCount);
   const size = useCanvasSize(stageRef);
   const controls = useTreeView(tree.nodes, allocated, size);
   const nodePath = useNodePath({
@@ -135,25 +166,12 @@ function useTreeInteraction(
     onAllocatePath: props.onAllocatePath,
     onToggleNode: props.onToggleNode,
     tree,
-    weaponSet1: props.weaponSet1Nodes ?? NO_NODES,
-    weaponSet2: props.weaponSet2Nodes ?? NO_NODES,
+    weaponSetNodes: props.weaponSetNodes,
   });
-  const search = useTreeSearch(tree.nodes, {
-    allocated: nodePath.allocatedSet,
-    clusterSockets: props.clusterSockets ?? NO_CLUSTER_SOCKETS,
-    initialQuery: props.savedView?.state.search,
-    onSelect: controls.handleCenterOn,
-    timeless: props.annotations?.timeless,
-  });
-  useSavedTreeView({
-    generation: buildGeneration,
-    nodes: tree.nodes,
-    query: search.query,
-    saved: props.savedView,
-    setQuery: search.handleQuery,
-    setView: controls.setView,
+  const search = useTreeNavigation(props, {
+    allocatedSet: nodePath.allocatedSet,
+    controls,
     size,
-    view: controls.view,
   });
   const traceRef = useTraceRef();
   const choices = useTracedChoices(props, { allocMode, ...nodePath }, traceRef);
@@ -162,7 +180,15 @@ function useTreeInteraction(
     buildGeneration,
     enabled: props.onSetTreeJewel !== undefined,
   });
-  const nodeClicks = useNodeClicks({ allocMode, choices, game, socketPopover, traceRef, tree });
+  const nodeClicks = useNodeClicks({
+    allocMode,
+    choices,
+    game,
+    socketPopover,
+    traceRef,
+    tree,
+    weaponSetCount,
+  });
   const hitOptions = useTreeHitOptions(game);
   const pointer = useTreePointer({
     canvasRef,

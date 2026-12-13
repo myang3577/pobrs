@@ -238,16 +238,64 @@ pub(super) fn normalize(
             elements.sort_by(|a, b| a.attributes.get(*key).cmp(&b.attributes.get(*key)));
         }
     }
+    let mut attributes: BTreeMap<String, String> = node
+        .attributes()
+        .filter_map(|attr| {
+            let value = attribute(path, attr.name(), &attribute_text(node, attr))?;
+            Some((attr.name().to_owned(), value))
+        })
+        .collect();
+    if game == Game::Poe2 {
+        normalize_poe2_attributes(path, node, &mut attributes);
+    }
     Normal {
-        attributes: node
-            .attributes()
-            .filter_map(|attr| {
-                let value = attribute(path, attr.name(), &attribute_text(node, attr))?;
-                Some((attr.name().to_owned(), value))
-            })
-            .collect(),
+        attributes,
         text: text(game, data, path, node),
         children,
+    }
+}
+
+/// Normalizes `PoE` 2 weapon-set attributes: `weaponSet` / legacy `useSecondWeaponSet` on `Items`
+/// and `Items/ItemSet`, and `set3` (pre-set-3 default `set1 && set2`) on `Skills/SkillSet/Skill`.
+fn normalize_poe2_attributes(
+    path: &str,
+    node: Node<'_, '_>,
+    attributes: &mut BTreeMap<String, String>,
+) {
+    let raw = |name: &str| {
+        node.attributes()
+            .find(|attr| attr.name() == name)
+            .map(|attr| attribute_text(node, attr))
+    };
+    match path {
+        "Items" | "Items/ItemSet" => {
+            attributes.remove("useSecondWeaponSet");
+            attributes.remove("weaponSet");
+            let weapon_set = raw("weaponSet")
+                .map(|value| value.trim().to_owned())
+                .filter(|value| !value.is_empty() && value != "nil");
+            let canonical = match weapon_set {
+                Some(value) => value
+                    .parse::<u32>()
+                    .map_or(value, |set| set.clamp(1, 3).to_string()),
+                None if raw("useSecondWeaponSet").as_deref() == Some("true") => "2".to_owned(),
+                None => "1".to_owned(),
+            };
+            if canonical != "1" {
+                attributes.insert("weaponSet".to_owned(), canonical);
+            }
+        }
+        "Skills/SkillSet/Skill" => {
+            let s1 = raw("set1").is_none_or(|value| value == "true");
+            let s2 = raw("set2").is_none_or(|value| value == "true");
+            let s3 = raw("set3").map_or(s1 && s2, |value| value == "true");
+            if s3 {
+                attributes.remove("set3");
+            } else {
+                attributes.insert("set3".to_owned(), "false".to_owned());
+            }
+        }
+        _ => {}
     }
 }
 

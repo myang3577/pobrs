@@ -261,7 +261,7 @@ impl AppState {
                 main_active_skill_calcs: 1,
                 include_in_full_dps: false,
                 group_count: None,
-                weapon_sets: SkillWeaponSets::Both,
+                weapon_sets: SkillWeaponSets::ALL,
                 gems: Vec::new(),
                 unmodelled: Unmodelled::default(),
             });

@@ -143,7 +143,7 @@ pub(super) fn compute_full_dps(
         other_set,
         level_env: env,
     };
-    for (index, (group, in_use)) in skill::groups_with_activity(doc).enumerate() {
+    for (index, (group, in_use)) in skill::groups_with_activity(doc, env.weapon_set).enumerate() {
         let is_main = main_group == Some(index);
         if group.include_in_full_dps && (group.enabled || is_main) {
             evaluation.add_group(&mut totals, (index, in_use || is_main), group);

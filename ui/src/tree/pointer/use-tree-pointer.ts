@@ -95,9 +95,9 @@ interface TreePointerOptions {
   readonly onViewportChange?: (() => void) | undefined;
   /**
    * Called on a Ctrl+Shift-click of a node: a left click allocates it in weapon set 1, a right
-   * click in weapon set 2. Absent when the game has no weapon sets, then the click zooms.
+   * click in weapon set 2, a middle click in weapon set 3. Absent when the game has no weapon sets.
    */
-  readonly onNodeWeaponSetClick?: ((nodeId: number, weaponSet: 1 | 2) => void) | undefined;
+  readonly onNodeWeaponSetClick?: ((nodeId: number, weaponSet: 1 | 2 | 3) => void) | undefined;
 }
 
 interface WheelZoomOptions {

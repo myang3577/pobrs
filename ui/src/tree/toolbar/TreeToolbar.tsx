@@ -20,6 +20,7 @@ interface TreeToolbarProps {
   readonly extras?: ReactNode;
   readonly game?: Game | undefined;
   readonly allocMode?: AllocMode | undefined;
+  readonly weaponSetCount?: number | undefined;
   readonly onAllocMode?: ((mode: AllocMode) => void) | undefined;
   readonly query: string;
   /** The search input, so the canvas keyboard shortcut `/` can focus it. */
@@ -117,6 +118,7 @@ function TreeToolbarView(props: TreeToolbarProps): JSX.Element {
         <AllocModeToggle
           game={props.game}
           allocMode={props.allocMode ?? 0}
+          weaponSetCount={props.weaponSetCount}
           onChange={props.onAllocMode}
         />
       )}

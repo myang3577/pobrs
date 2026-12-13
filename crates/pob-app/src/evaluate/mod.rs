@@ -9,6 +9,7 @@ mod calcs_tab;
 mod calcs_target;
 mod display;
 mod granted_groups;
+mod parallel;
 mod progress;
 mod replaced_jewel;
 mod stat_value;
@@ -17,8 +18,6 @@ mod tree_version_tests;
 mod weapon_sets;
 
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::thread;
 
 use pob_core::breakdown::{Breakdowns, FullDpsPart, FullDpsSkillRow, StatBreakdown};
 use pob_core::build_xml::{BuildDocument, PartyExports, TreeSpec};
@@ -52,6 +51,7 @@ pub use display::{
     CalcSubSectionView, SidebarRow, SidebarSection, SidebarView, TextSpan, sidebar_view,
 };
 pub(crate) use granted_groups::sync_granted_groups;
+pub(crate) use parallel::{available_workers, evaluate_parallel};
 pub use progress::{Labyrinth, PlayerProgress};
 pub(crate) use replaced_jewel::evaluate_with_replaced_jewel;
 pub use weapon_sets::{FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets};
@@ -70,12 +70,16 @@ const MINION_DAMAGE_STATS: [&str; 8] = [
     "PoisonDPS",
 ];
 
+const fn default_weapon_set() -> u32 {
+    1
+}
+
 /// Calculated `mainOutput` stats of one build, for either game.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UnifiedCalcOutput {
-    /// Whether the calculation used weapon set II for the main skill.
-    #[serde(default)]
-    pub use_second_weapon_set: bool,
+    /// Weapon set used by the calculation for the main skill (`1`, `2`, or `3`).
+    #[serde(default = "default_weapon_set")]
+    pub weapon_set: u32,
     /// Game the build belongs to.
     pub game: Game,
     /// Numeric stats, for example `Life`.
@@ -123,7 +127,7 @@ impl UnifiedCalcOutput {
     #[must_use]
     pub fn empty(game: Game) -> Self {
         Self {
-            use_second_weapon_set: false,
+            weapon_set: 1,
             game,
             stats: BTreeMap::new(),
             flags: BTreeMap::new(),
@@ -363,7 +367,11 @@ fn evaluate_request(
                 poe1_output(
                     result.output,
                     result.config_usage,
-                    pob_poe1::calc::use_second_weapon_set(doc),
+                    if pob_poe1::calc::use_second_weapon_set(doc) {
+                        2
+                    } else {
+                        1
+                    },
                 ),
                 result.mods,
             )
@@ -392,11 +400,11 @@ fn evaluate_request(
 fn poe1_output(
     out: pob_poe1::calc::Poe1CalcOutput,
     config_usage: Option<ConfigUsage>,
-    use_second_weapon_set: bool,
+    weapon_set: u32,
 ) -> UnifiedCalcOutput {
     UnifiedCalcOutput {
         game: Game::Poe1,
-        use_second_weapon_set,
+        weapon_set,
         stats: out.stats,
         flags: out.flags,
         strings: out.text,
@@ -417,7 +425,7 @@ fn poe1_output(
 fn poe2_output(result: pob_poe2::calc::CalcResult) -> UnifiedCalcOutput {
     UnifiedCalcOutput {
         game: Game::Poe2,
-        use_second_weapon_set: result.use_second_weapon_set,
+        weapon_set: result.weapon_set,
         stats: result.output.numbers,
         flags: result.output.flags,
         strings: result.output.strings,
@@ -580,51 +588,4 @@ fn finite_full_dps_rows(mut rows: Vec<FullDpsSkillRow>) -> Vec<FullDpsSkillRow> 
 fn finite_full_dps_parts(mut parts: Vec<FullDpsPart>) -> Vec<FullDpsPart> {
     parts.retain(|part| part.dps.is_finite() && part.count.is_finite());
     parts
-}
-
-/// Worker threads that one evaluation request uses on this host: the hardware parallelism, at
-/// most `max`.
-pub(crate) fn available_workers(max: usize) -> usize {
-    thread::available_parallelism()
-        .map_or(1, usize::from)
-        .min(max)
-}
-
-/// Evaluates every item on up to `workers` threads that take the next item when they are free.
-/// Each thread makes its own state with `init` once. Items without a result are skipped. The
-/// order of the results depends on the thread scheduling.
-pub(crate) fn evaluate_parallel<'i, T, S, R>(
-    items: &'i [T],
-    workers: usize,
-    init: impl Fn() -> S + Sync,
-    evaluate: impl Fn(&mut S, &'i T) -> Option<R> + Sync,
-) -> Vec<R>
-where
-    T: Sync,
-    R: Send,
-{
-    if items.is_empty() {
-        return Vec::new();
-    }
-    let workers = workers.min(items.len()).max(1);
-    let next = AtomicUsize::new(0);
-    let work = || {
-        let mut state = init();
-        let mut results = Vec::new();
-        while let Some(item) = items.get(next.fetch_add(1, Ordering::Relaxed)) {
-            results.extend(evaluate(&mut state, item));
-        }
-        results
-    };
-    if workers == 1 {
-        return work();
-    }
-    thread::scope(|scope| {
-        let handles: Vec<_> = (0..workers).map(|_| scope.spawn(work)).collect();
-        handles
-            .into_iter()
-            .filter_map(|handle| handle.join().ok())
-            .flatten()
-            .collect()
-    })
 }

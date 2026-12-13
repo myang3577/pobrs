@@ -37,10 +37,11 @@ interface PlayerProgress {
   readonly labyrinth: Labyrinth | null;
 }
 
-/** Points of the two `PoE` 2 weapon sets and the budget of each set. */
+/** Points of the `PoE` 2 weapon sets (`[set1, set2, set3]`) and the budget of each set. */
 interface WeaponSetCounts {
-  readonly set1: number;
-  readonly set2: number;
+  readonly used: readonly [number, number, number];
+  /** Number of weapon sets shown (`2`, or `3` when set 3 is available or has allocated nodes). */
+  readonly count: number;
   readonly max: number;
 }
 

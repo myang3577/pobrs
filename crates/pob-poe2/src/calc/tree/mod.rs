@@ -29,7 +29,7 @@ use timeless::over_limit_sockets;
 
 use super::Poe2GameData;
 use super::buffs::scale_one;
-use super::items::apply_jewel;
+use super::items::{SlotUnlocks, apply_jewel};
 use super::setup::{Env, active_item_set};
 use crate::mod_parser::{ParseResult, keystone_mods, parse_mod, parse_mod_with_source};
 
@@ -81,14 +81,14 @@ pub(super) fn apply_tree(env: &mut Env, doc: &BuildDocument, game: Poe2GameData<
         return;
     };
     count_notables(env, tree, spec);
-    let skipped = inactive_weapon_set_nodes(doc, spec);
+    let skipped = spec.inactive_weapon_set_nodes(env.weapon_set);
     let ignore_limits = env.config.flag("ignoreJewelLimits").unwrap_or(false);
     let (item_sockets, over_limit) = active_sockets(doc, spec, &skipped, ignore_limits);
     env.calc_warnings.jewel_limit = over_limit;
     let (small_percent, time_lost_radius_inc) = tree_node_inc_totals(tree, doc, spec, &skipped);
     let original = conquest_source.and_then(|source| {
         let spec = active_spec(source)?;
-        let skipped = inactive_weapon_set_nodes(source, spec);
+        let skipped = spec.inactive_weapon_set_nodes(env.weapon_set);
         let (active, _) = active_sockets(source, spec, &skipped, ignore_limits);
         Some(socketed_radii(source, spec, (tree, data), &active, 0.0))
     });
@@ -191,9 +191,11 @@ fn for_each_allocated_node_mod(
         .filter(|id| !skipped.contains(id))
         .filter_map(|id| tree.node(*id))
     {
-        for line in &switched_node(doc, node).stats {
-            for m in parse_mod_with_source(line, "").mods {
-                visit(m);
+        for stat in &switched_node(doc, node).stats {
+            for line in stat.split('\n').filter(|line| !line.is_empty()) {
+                for m in parse_mod_with_source(line, "").mods {
+                    visit(m);
+                }
             }
         }
     }
@@ -225,47 +227,32 @@ pub(super) fn tree_node_inc_totals(
     (small, time_lost)
 }
 
-/// Whether allocated passive nodes grant `AdditionalRingSlot` or `EnableProsperosCoins`
-/// (`PassiveSpec.lua:1334-1340`).
+/// Equipment slots unlocked by allocated passive nodes (`PassiveSpec.lua:1334-1340`).
 pub(super) fn tree_slot_flags(
     tree: &PassiveTreeData,
     doc: &BuildDocument,
     spec: &TreeSpec,
     skipped: &BTreeSet<u32>,
-) -> (bool, bool) {
-    let mut third_ring = false;
-    let mut prosperos_coins = false;
+) -> SlotUnlocks {
+    let mut unlocks = SlotUnlocks::default();
     for_each_allocated_node_mod(tree, doc, spec, skipped, |m| {
         if m.mod_type != ModType::Flag || m.value != ModValue::Bool(true) {
             return;
         }
         match m.name.as_str() {
-            "AdditionalRingSlot" => third_ring = true,
-            "EnableProsperosCoins" => prosperos_coins = true,
+            "AdditionalRingSlot" => unlocks.third_ring = true,
+            "AdditionalWeaponSet" => unlocks.third_weapon_set = true,
+            "EnableProsperosCoins" => unlocks.prosperos_coins = true,
             _ => {}
         }
     });
-    (third_ring, prosperos_coins)
+    unlocks
 }
 
-/// Nodes that belong only to the weapon set that the item set does not use.
+/// Nodes that belong only to weapon sets that the item set does not use.
 fn inactive_weapon_set_nodes(doc: &BuildDocument, spec: &TreeSpec) -> BTreeSet<u32> {
-    let second = active_item_set(doc).is_some_and(|set| set.use_second_weapon_set);
-    let (active, other) = if second { (2, 1) } else { (1, 2) };
-    let in_active: BTreeSet<u32> = spec
-        .weapon_sets
-        .get(&active)
-        .into_iter()
-        .flatten()
-        .copied()
-        .collect();
-    spec.weapon_sets
-        .get(&other)
-        .into_iter()
-        .flatten()
-        .copied()
-        .filter(|id| !in_active.contains(id))
-        .collect()
+    let active = active_item_set(doc).map_or(1, |set| set.weapon_set);
+    spec.inactive_weapon_set_nodes(active)
 }
 
 fn add_keystone_mods(env: &mut Env, name: &str, source: &str) {
