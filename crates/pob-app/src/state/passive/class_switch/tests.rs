@@ -278,8 +278,10 @@ fn abyssal_lich_shares_the_lich_start_and_passives() -> TestResult {
     state.set_build_header(Some(30), "Witch", Some("Abyssal Lich"), None)?;
     assert_eq!(nodes(&state)?, [1, 40]);
     state.toggle_passive_node(41, 0)?;
-    // Lich and Abyssal Lich use the same passives.
+    // Lich and Abyssal Lich use the same passives, so a switch in each direction keeps them.
     state.set_build_header(Some(30), "Witch", Some("Lich"), None)?;
+    assert_eq!(nodes(&state)?, [1, 40, 41]);
+    state.set_build_header(Some(30), "Witch", Some("Abyssal Lich"), None)?;
     assert_eq!(nodes(&state)?, [1, 40, 41]);
     state.set_build_header(Some(30), "Witch", None, None)?;
     assert_eq!(nodes(&state)?, [1]);

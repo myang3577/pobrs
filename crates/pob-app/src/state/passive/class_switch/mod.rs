@@ -12,7 +12,7 @@ pub use select::ClassChange;
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, TreeSpec};
-use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass, TreeNode};
+use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeAscendancy, TreeClass, TreeNode};
 use pob_poe1::calc::ClusterSubgraphs;
 
 use super::cluster::neighbors_with_clusters;
@@ -23,7 +23,7 @@ use crate::evaluate::active_spec;
 /// Previous class and ascendancy captured before header updates are applied.
 pub(in crate::state) struct OldClassState {
     class_start: Option<u32>,
-    /// Upstream ID, which names the nodes of the ascendancy.
+    /// Upstream ID of the ascendancy whose nodes the ascendancy uses.
     ascendancy_id: Option<String>,
 }
 
@@ -48,7 +48,7 @@ impl OldClassState {
                 let position = spec?.ascend_class_id?.checked_sub(1)?;
                 ascendancies.get(usize::try_from(position).ok()?)
             })
-            .map(|asc| asc.id.clone());
+            .map(|asc| node_ascendancy(asc).to_owned());
         Self {
             class_start: class.and_then(|class| class.start_node),
             ascendancy_id,
@@ -81,7 +81,12 @@ pub(super) fn class_start_node(tree: &PassiveTreeData, spec: &TreeSpec) -> Optio
 fn ascendancy_id_for<'a>(tree: &'a PassiveTreeData, spec: &TreeSpec) -> Option<&'a str> {
     let position = usize::try_from(spec.ascend_class_id?.checked_sub(1)?).ok()?;
     let asc = spec_class(tree, spec)?.ascendancies.get(position)?;
-    Some(asc.node_ascendancy.as_deref().unwrap_or(&asc.id))
+    Some(node_ascendancy(asc))
+}
+
+/// Upstream ID of the ascendancy whose nodes `asc` uses.
+fn node_ascendancy(asc: &TreeAscendancy) -> &str {
+    asc.node_ascendancy.as_deref().unwrap_or(&asc.id)
 }
 
 fn ascendancy_start_node(tree: &PassiveTreeData, ascendancy_id: &str) -> Option<u32> {
@@ -115,12 +120,13 @@ fn is_bloodline_node(tree: &PassiveTreeData, node: &TreeNode) -> bool {
         .any(|asc| node.ascendancy_name.as_ref() == Some(&asc.upstream_id))
 }
 
-/// Whether an ascendancy change from `old` to `new` removes the ascendancy node.
+/// Whether an ascendancy change from `old` to `new` removes the ascendancy node. Ascendancies
+/// that use the same nodes keep them, as `Lich` and `Abyssal Lich` do.
 fn is_removed_asc_node(node: &TreeNode, old: Option<&str>, new: Option<&str>) -> bool {
     let owner = node.ascendancy_name.as_deref();
     match node.kind {
         NodeKind::AscendancyStart => owner != new,
-        _ => owner.is_some() && owner == old,
+        _ => owner.is_some() && owner == old && owner != new,
     }
 }
 
