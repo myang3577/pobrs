@@ -5,12 +5,11 @@ mod anoint;
 mod choices;
 mod class_switch;
 mod cluster;
+mod disconnected;
 mod node_alone;
 mod node_power;
 mod node_tooltip;
 mod tree_url;
-#[cfg(test)]
-mod tree_url_tests;
 mod weapon_sets;
 
 #[cfg(test)]
@@ -45,13 +44,13 @@ pub(super) use class_switch::{OldClassState, migrate_class_nodes, spec_class, st
 pub(super) use cluster::cluster_subgraphs_for;
 pub(crate) use cluster::convert_legacy_cluster_ids;
 use cluster::{neighbors_with_clusters, validate_node_target};
+pub use disconnected::drop_disconnected_nodes;
 pub use node_power::{
     ClusterNotablePower, NodePowerEntry, NodePowerRequest, NodePowerResult, NodePowerSnapshot,
     PowerMetric, node_power_workers,
 };
 pub(super) use node_power::{NodePowerCache, stat_value, unallocated_within};
 pub(crate) use tree_url::decode_legacy_url;
-pub(crate) use weapon_sets::drop_unconnected_nodes;
 use weapon_sets::{
     assign_weapon_set, promote_branch, reachable_allocated_with, remove_from_weapon_sets,
     validate_weapon_set,

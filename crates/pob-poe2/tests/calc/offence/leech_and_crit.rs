@@ -247,6 +247,21 @@ Gain 20 Life per Enemy Hit</CustomModifierBlock>"#,
     Ok(())
 }
 
+/// A 100-damage physical hit spell with default stat mapping.
+fn phys_spell(id: &str) -> serde_json::Value {
+    mapped_skill(
+        id,
+        Some(1.0),
+        &["Spell", "Damage", "Physical"],
+        &["spell", "hit"],
+        &json!([
+            { "key": "min_phys", "value": 100.0 },
+            { "key": "max_phys", "value": 100.0 }
+        ]),
+        &json!({}),
+    )
+}
+
 /// Evaluates a spell whose skill level row has `row_key` set to `skill_value` and whose stat set
 /// level row has `stat_set_value`. Returns the output `output_key`.
 fn spell_with_row_override(
@@ -256,17 +271,7 @@ fn spell_with_row_override(
 ) -> Result<f64, String> {
     let empty = json!([]);
     let (tree, constants) = tree_and_constants(&[])?;
-    let mut spell = mapped_skill(
-        "StatSetRow",
-        Some(1.0),
-        &["Spell", "Damage", "Physical"],
-        &["spell", "hit"],
-        &json!([
-            { "key": "min_phys", "value": 100.0 },
-            { "key": "max_phys", "value": 100.0 }
-        ]),
-        &json!({}),
-    );
+    let mut spell = phys_spell("StatSetRow");
     spell["levels"][0][row_key] = json!(skill_value);
     if let Some(value) = stat_set_value {
         spell["stat_sets"][0]["levels"][0][row_key] = json!(value);
@@ -296,5 +301,41 @@ fn stat_set_level_base_multiplier_replaces_skill_level_base_multiplier() -> Resu
         |stat_set| spell_with_row_override(("base_multiplier", "PhysicalMinBase"), 2.0, stat_set);
     assert!((spell(Some(3.0))? - 300.0).abs() < 1e-6);
     assert!((spell(None)? - 200.0).abs() < 1e-6);
+    Ok(())
+}
+
+#[test]
+fn inevitable_critical_hits_applies_50_percent_reroll_penalty() -> Result<(), String> {
+    let empty = json!([]);
+    let (tree, constants) = tree_and_constants(&[])?;
+    let mut spell = phys_spell("InevitableSpell");
+    spell["levels"][0]["crit_chance"] = json!(21.0);
+    let config = r#"<Input name="customMods" string="Inevitable Critical Hits"/>"#;
+    let out = eval_fixture(
+        &tree,
+        &constants,
+        (&empty, &empty, &json!([spell])),
+        "",
+        &gem_slot("InevitableSpell", false),
+        config,
+    )?;
+    // p = 0.21, q = 0.79, penalty = -50% per reroll:
+    // bonus = 1.0 * 0.21 + 0.5 * 0.79 * 0.21 = 0.29295 -> round((1 - 0.29295) * -100) = -71%.
+    // Base extra crit damage bonus is 100% -> 1.0 + 1.0 * 0.29 = 1.29.
+    assert!((num(&out, "CritChance")? - 100.0).abs() < 1e-6);
+    assert!((num(&out, "CritMultiplier")? - 1.29).abs() < 1e-6);
+
+    // Changing the exported constant changes the reroll penalty (-30% -> 1.39).
+    let mut legacy = constants;
+    legacy.inevitable_crit_damage_bonus_per_reroll = -30.0;
+    let out = eval_fixture(
+        &tree,
+        &legacy,
+        (&empty, &empty, &json!([spell])),
+        "",
+        &gem_slot("InevitableSpell", false),
+        config,
+    )?;
+    assert!((num(&out, "CritMultiplier")? - 1.39).abs() < 1e-6);
     Ok(())
 }

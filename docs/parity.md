@@ -46,9 +46,6 @@ flowchart TD
   `loadBuildFromXML` and `build.calcsTab.mainOutput` is serialized deterministically as sorted JSON.
 - Every golden file records build ID, game (`poe1` or `poe2`), upstream commit SHA, tree version,
   and all scalar `mainOutput` keys (numbers, booleans, strings).
-- `pob-parity` loads each build as the app import does: it converts the legacy formats, and it
-  unallocates the `PoE` 2 passive nodes that have no path to a start and that no radius jewel
-  holds, as upstream `PassiveSpec:BuildAllDependsAndPaths` does on load.
 
 ## Comparison Tolerances
 
@@ -100,6 +97,8 @@ the same order. These differences are not failures:
   - In a flag, all text except `true` is false.
   - Numbers with the same value are equal, for example `1` and `1.0`.
 - Blank text, blank lines and spaces around an item or the lines of an override, and empty sections.
+  An `<AttributeOverride>` without attribute choices is empty: upstream writes one in each spec.
+- Pre-1.0 `PoE` 2 item base names that a load renames to their 1.0 names, matching upstream.
 - The order of `<Socket>` and `<StatSetIndex>` elements, because each has a unique key.
 - The order of the nodes in a passive tree URL, and a URL that the loaded file does not have.
 

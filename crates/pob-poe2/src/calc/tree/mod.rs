@@ -1,9 +1,9 @@
 //! Passive tree allocation (`PassiveSpec.lua` upstream).
 
-mod anchors;
 mod annotations;
 mod choices;
 mod class;
+mod connection;
 mod extra_radius;
 mod geometry;
 mod node_tooltip;
@@ -20,9 +20,9 @@ use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
-pub use anchors::{TreeAnchors, tree_anchors};
 pub use annotations::passive_tree_annotations;
 pub use class::spec_class;
+pub use connection::disconnected_nodes;
 pub use geometry::fixed_jewel_radii;
 pub use node_tooltip::{node_granted_skills, unsupported_stat_lines};
 pub(super) use radius::RadiusLine;
@@ -47,7 +47,7 @@ pub(super) fn active_spec(doc: &BuildDocument) -> Option<&TreeSpec> {
 /// Allocated sockets of the active weapon set whose jewels are not over their `Limited to`
 /// count, and the limit key of each jewel that is over it. With `ignore_limits`, every allocated
 /// socket of the weapon set.
-pub(super) fn active_sockets(
+fn active_sockets(
     doc: &BuildDocument,
     spec: &TreeSpec,
     skipped: &BTreeSet<u32>,

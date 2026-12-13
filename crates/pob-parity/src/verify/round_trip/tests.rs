@@ -1,4 +1,6 @@
 use pob_core::Game;
+use pob_data_gen::game_data::GameDataBundle;
+use serde_json::json;
 
 use super::differences;
 
@@ -9,7 +11,7 @@ const NONE: [&str; 0] = [];
 /// The differences between builds with these sections.
 fn diff(loaded: &str, saved: &str) -> Result<Vec<String>, String> {
     let build = |sections: &str| format!("<PathOfBuilding>{sections}</PathOfBuilding>");
-    differences(Game::Poe1, &build(loaded), &build(saved))
+    differences(Game::Poe1, None, &build(loaded), &build(saved))
 }
 
 #[test]
@@ -101,6 +103,20 @@ fn accepts_defaults_only_where_the_model_has_them() -> TestResult {
 }
 
 #[test]
+fn an_attribute_override_without_choices_is_no_data() -> TestResult {
+    let spec = |overrides: &str| format!("<Tree><Spec>{overrides}</Spec></Tree>");
+    let attribute = |nodes: &str| {
+        spec(&format!(
+            r#"<Overrides><AttributeOverride strNodes="{nodes}" dexNodes="" intNodes=""/></Overrides>"#
+        ))
+    };
+    assert_eq!(diff(&attribute(""), &spec(""))?, NONE);
+    assert_eq!(diff(&spec(""), &attribute(""))?, NONE);
+    assert_eq!(diff(&attribute("5"), &spec(""))?.len(), 1);
+    Ok(())
+}
+
+#[test]
 fn ignores_calculated_results_and_the_order_of_url_nodes() -> TestResult {
     assert_eq!(
         diff(
@@ -135,10 +151,62 @@ fn a_save_writes_the_default_gem_options() -> TestResult {
     Ok(())
 }
 
+#[test]
+fn accepts_renamed_pre_1_0_poe2_item_bases() -> TestResult {
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe2",
+        "upstream_commit": "test",
+        "bases": [{
+            "id": "Metadata/Items/Armours/Helmets/FourHelmetDex5",
+            "name": "Plumed Cap",
+            "item_type": "Helmet",
+            "tags": ["helmet"],
+            "implicit_lines": [],
+            "implicit_mod_types": [],
+            "req_level": 65,
+            "req_str": 0,
+            "req_dex": 0,
+            "req_int": 0,
+            "hidden": false,
+            "granted_skills_have_no_reservation": false
+        }],
+        "renamed_bases": { "Armoured Cap": "Plumed Cap" },
+        "gems": [],
+        "skills": [],
+    })))?;
+    let build = |base: &str, mod_line: &str| {
+        format!(
+            "<PathOfBuilding2><Items><Item id=\"1\">\nRarity: UNIQUE\nAlpha's Howl\n{base}\n\
+             Implicits: 0\n{mod_line}\n</Item></Items></PathOfBuilding2>"
+        )
+    };
+    let loaded = build("Armoured Cap", "+100 to Spirit");
+    let renamed = build("Plumed Cap", "+100 to Spirit");
+    let changed = build("Plumed Cap", "+90 to Spirit");
+    assert_eq!(
+        differences(Game::Poe2, Some(&data), &loaded, &renamed)?,
+        NONE
+    );
+    assert_eq!(
+        differences(Game::Poe2, Some(&data), &loaded, &changed)?.len(),
+        1
+    );
+    // A save that keeps the old name or reverts a 1.0 base back to the old name is a difference.
+    assert_eq!(
+        differences(Game::Poe2, Some(&data), &loaded, &loaded)?.len(),
+        1
+    );
+    assert_eq!(
+        differences(Game::Poe2, Some(&data), &renamed, &loaded)?.len(),
+        1
+    );
+    Ok(())
+}
+
 /// The differences between `PoE` 2 builds with these sections.
 fn diff_poe2(loaded: &str, saved: &str) -> Result<Vec<String>, String> {
     let build = |sections: &str| format!("<PathOfBuilding2>{sections}</PathOfBuilding2>");
-    differences(Game::Poe2, &build(loaded), &build(saved))
+    differences(Game::Poe2, None, &build(loaded), &build(saved))
 }
 
 #[test]

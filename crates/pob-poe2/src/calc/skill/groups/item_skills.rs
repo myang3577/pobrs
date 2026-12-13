@@ -263,9 +263,11 @@ impl<'a> SlotItems<'a, '_> {
     pub(super) fn default_attacks(&self) -> Vec<ItemSkill<'a>> {
         let mut skills = Vec::new();
         for [main, off] in &WEAPON_SLOTS[..self.weapon_set_count.min(WEAPON_SLOTS.len())] {
-            let attacks = weapon_attack_ids(self.weapon_class(main), self.weapon_class(off));
+            let attacks =
+                weapon_attack_ids(self.data, self.weapon_class(main), self.weapon_class(off));
             skills.extend(
                 attacks
+                    .iter()
                     .filter_map(|id| self.data.skill_by_id(id))
                     .map(|skill| ItemSkill {
                         skill,

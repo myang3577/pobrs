@@ -1,5 +1,5 @@
 use pob_core::Game;
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::tests::{TestResult, asc_node, test_bundle, test_class, test_node};
 use crate::evaluate::active_spec;
@@ -243,88 +243,6 @@ fn unallocating_prunes_a_main_node_left_behind_weapon_set_nodes() -> TestResult 
     let doc = state.active_build().ok_or("missing")?;
     let nodes = active_spec(doc).map(|spec| spec.nodes.clone());
     assert_eq!(nodes, Some(vec![1, 2, 5, 6]));
-    Ok(())
-}
-
-/// A node at `(x, 0)` in a group of its own.
-fn placed(node: Value, x: f64) -> (Value, Value) {
-    let id = node["id"].clone();
-    let mut node = node;
-    node["group_id"] = id.clone();
-    node["orbit"] = json!(0);
-    node["orbit_index"] = json!(0);
-    let group = json!({"id": id, "x": x, "y": 0.0, "orbits": [0], "nodes": [id]});
-    (node, group)
-}
-
-/// Imports a Sorceress whose sockets 8 and 9 hold a Split Personality to the Warrior start and a
-/// small From Nothing jewel of the Resolute Technique keystone 30.
-fn anchored_import(nodes: &str) -> Result<AppState, Box<dyn std::error::Error>> {
-    let (nodes_json, groups): (Vec<Value>, Vec<Value>) = [
-        placed(
-            test_node(1, "SORCERESS", "class_start", &[2, 8, 9], &[]),
-            0.0,
-        ),
-        placed(test_node(2, "Near", "normal", &[3], &[]), 100.0),
-        placed(test_node(3, "Set Node", "normal", &[4], &[]), 200.0),
-        placed(test_node(4, "Behind Set", "normal", &[], &[]), 300.0),
-        placed(test_node(8, "Socket A", "jewel_socket", &[], &[]), -100.0),
-        placed(test_node(9, "Socket B", "jewel_socket", &[], &[]), -200.0),
-        placed(test_node(20, "WARRIOR", "class_start", &[21], &[]), 5000.0),
-        placed(test_node(21, "Warrior Side", "normal", &[], &[]), 5100.0),
-        placed(
-            test_node(30, "Resolute Technique", "keystone", &[], &[]),
-            10000.0,
-        ),
-        placed(test_node(31, "In Radius", "notable", &[], &[]), 10300.0),
-        placed(test_node(32, "Out of Radius", "notable", &[], &[]), 12000.0),
-    ]
-    .into_iter()
-    .unzip();
-    let bundle = test_bundle(
-        Game::Poe2,
-        "test",
-        &[
-            test_class(1, "Sorceress", 1, &[]),
-            test_class(2, "Warrior", 20, &[]),
-        ],
-        &json!(groups),
-        &nodes_json,
-    )?;
-    let mut state = AppState::new();
-    state.load_bundle(bundle);
-    state.import_build(&format!(
-        "<PathOfBuilding2><Build level=\"20\" className=\"Sorceress\"/>\
-         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"{nodes}\">\
-         <WeaponSet1 nodes=\"3\"/><Sockets><Socket nodeId=\"8\" itemId=\"1\"/>\
-         <Socket nodeId=\"9\" itemId=\"2\"/></Sockets></Spec></Tree>\
-         <Items activeItemSet=\"1\"><Item id=\"1\">Rarity: UNIQUE\nSplit Personality\nRuby\n\
-         Implicits: 0\nCan Allocate Passive Skills from the Warrior's starting point</Item>\
-         <Item id=\"2\">Rarity: UNIQUE\nFrom Nothing\nDiamond\nRadius: Small\nImplicits: 0\n\
-         Passives in Radius of Resolute Technique can be Allocated\n\
-         without being connected to your tree</Item><ItemSet id=\"1\"/></Items>\
-         </PathOfBuilding2>"
-    ))?;
-    Ok(state)
-}
-
-/// Upstream unallocates the nodes without a path to a start when it loads a spec. A Split
-/// Personality adds a start, a From Nothing jewel keeps the nodes in the radius of its keystone,
-/// and a main node behind a weapon set node has no path (`PassiveSpec:BuildAllDependsAndPaths`).
-#[test]
-fn an_import_keeps_only_the_nodes_that_a_start_or_a_radius_jewel_anchors() -> TestResult {
-    let state = anchored_import("1,2,3,4,8,9,21,31,32")?;
-    let spec = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
-    assert_eq!(spec.nodes, vec![1, 2, 3, 8, 9, 21, 31]);
-    Ok(())
-}
-
-/// Without the jewels, only the nodes with a path to the class start stay.
-#[test]
-fn an_import_without_anchoring_jewels_drops_the_unconnected_nodes() -> TestResult {
-    let state = anchored_import("1,2,21,31")?;
-    let spec = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
-    assert_eq!(spec.nodes, vec![1, 2]);
     Ok(())
 }
 

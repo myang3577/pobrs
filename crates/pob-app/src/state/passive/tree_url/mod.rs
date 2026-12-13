@@ -1,5 +1,8 @@
 //! Export and import of official passive skill tree URLs.
 
+#[cfg(test)]
+mod tests;
+
 use pob_core::Game;
 use pob_core::build_xml::TreeSpec;
 use pob_core::tree_url::{DecodedTreeUrl, TREE_URL_PREFIX, decode_poeplanner_url, decode_tree_url};

@@ -142,10 +142,10 @@ local fields = {
 	'"misc_constants":' .. number_map(misc_constants),
 	'"high_precision_mods":' .. precision_json,
 }
--- Upstream `data.inevitableCritDamageBonusPerReroll` (PoE 2 only): the change in percent of the
--- Critical Damage Bonus of Inevitable Critical Hits per failed roll.
-if misc.inevitableCritDamageBonusPerReroll then
-	fields[#fields + 1] = '"inevitable_crit_damage_bonus_per_reroll":' .. num(misc.inevitableCritDamageBonusPerReroll)
+if game == "poe2" then
+	local bonus = misc.inevitableCritDamageBonusPerReroll
+	assert(type(bonus) == "number", "missing inevitableCritDamageBonusPerReroll")
+	fields[#fields + 1] = '"inevitable_crit_damage_bonus_per_reroll":' .. num(bonus)
 end
 local out = assert(io.open(out_path, "w"))
 out:write("{", table.concat(fields, ","), "}\n")

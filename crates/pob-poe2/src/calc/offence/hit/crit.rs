@@ -134,19 +134,21 @@ fn pre_effective_crit(
     (chance, Some(parts))
 }
 
-/// The more multiplier of the Critical Damage Bonus of Inevitable Critical Hits: each failed roll
-/// changes the bonus of the next roll by `per_reroll` percent, until no bonus is left
-/// (`CalcOffence.lua:4059-4082`).
-fn inevitable_crit_more(chance: f64, pre_bifurcate: f64, bifurcate: bool, per_reroll: f64) -> f64 {
+fn inevitable_crit_more(
+    chance: f64,
+    pre_bifurcate: f64,
+    bifurcate: bool,
+    bonus_per_reroll: f64,
+) -> f64 {
     let p = chance / 100.0;
     let q = 1.0 - p;
     let mut bonus = 0.0;
-    for rerolls in 0..100_u8 {
-        let roll_bonus = 1.0 + per_reroll / 100.0 * f64::from(rerolls);
-        if roll_bonus <= 0.0 {
+    for rerolls in 0..100 {
+        let stage = 1.0 + bonus_per_reroll / 100.0 * f64::from(rerolls);
+        if stage <= 0.0 {
             break;
         }
-        bonus += roll_bonus * q.powf(f64::from(rerolls)) * p;
+        bonus += stage * q.powi(rerolls) * p;
     }
     if bifurcate {
         bonus *= 2.0 * pre_bifurcate / chance;
@@ -195,7 +197,7 @@ fn eval_crit_roll(
             chance,
             pre_bifurcate,
             bifurcate,
-            env.inevitable_crit_bonus_per_reroll,
+            env.inevitable_crit_damage_bonus_per_reroll,
         )
     } else {
         1.0

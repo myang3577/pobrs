@@ -13,11 +13,10 @@ mod protocol_link;
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use pob_core::codec::decode_share_code;
-use pob_poe2::calc::tree_anchors;
 use serde::{Deserialize, Serialize};
 
 use crate::evaluate::{evaluate_with_auto_level, sync_granted_groups};
-use crate::state::drop_unconnected_nodes;
+use crate::state::drop_disconnected_nodes;
 use crate::{AppError, GameBundle, UnifiedCalcOutput};
 
 pub use build_link::{BuildLink, find_build_link, is_build_site_url};
@@ -72,8 +71,8 @@ pub fn import_build_input(input: &str) -> Result<BuildDocument, AppError> {
 }
 
 /// Gives an imported build the changes that upstream makes when it loads and calculates it: specs
-/// in the current format, no passive nodes without a path to a start, the socket
-/// groups of its granted skills, and the level that its passive points need. Returns the
+/// in the current format, no passive nodes without a path to a start node, the socket groups of its
+/// granted skills, and the level that its passive points need. Returns the
 /// calculation of the build.
 ///
 /// # Errors
@@ -84,29 +83,7 @@ pub fn settle_imported_build(
     bundle: &GameBundle,
 ) -> Result<UnifiedCalcOutput, AppError> {
     convert_legacy_formats(doc, bundle);
-    drop_unconnected_passives(doc, bundle);
+    drop_disconnected_nodes(doc, bundle);
     sync_granted_groups(doc, bundle)?;
     evaluate_with_auto_level(doc, bundle)
-}
-
-/// Unallocates the nodes of each `PoE` 2 spec that have no path to a start and that no radius
-/// effect holds, as upstream does when it loads a build. A spec of a tree that the bundle does not
-/// have stays as it is. A `PoE` 1 build stays as it is.
-pub fn drop_unconnected_passives(doc: &mut BuildDocument, bundle: &GameBundle) {
-    if doc.game != Game::Poe2 {
-        return;
-    }
-    let anchors: Vec<_> = doc
-        .specs
-        .iter()
-        .map(|spec| {
-            let tree = bundle.tree_for_version(spec.tree_version.as_deref()).ok()?;
-            Some((tree, tree_anchors(doc, spec, tree, &bundle.data)))
-        })
-        .collect();
-    for (spec, anchors) in doc.specs.iter_mut().zip(anchors) {
-        if let Some((tree, anchors)) = anchors {
-            drop_unconnected_nodes(spec, tree, &anchors);
-        }
-    }
 }

@@ -20,6 +20,7 @@ const BUNDLE: &str = r#"{
                "stats": [], "target_type": "Keystone", "target_value": "", "min_connected": 0,
                "legacy": false, "override_type": "KeystoneTattoo"}],
   "jewel_radii": [{"label": "Small", "inner": 0.0, "outer": 840.0}],
+  "character_melee_skills": {"Bow": {"Any": ["MeleeBowPlayer"]}},
   "timeless_index": {
     "size": 2, "size_notable": 1,
     "nodes": [{"id": 6, "index": 0, "size": 2}, {"id": 529, "index": 1, "size": 3}],

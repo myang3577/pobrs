@@ -52,8 +52,8 @@ pub use skill::{
     group_active_skill_entries, has_global_effect, with_granted_groups,
 };
 pub use tree::{
-    TreeAnchors, fixed_jewel_radii, node_granted_skills, passive_tree_annotations, spec_class,
-    tree_anchors, unsupported_stat_lines,
+    disconnected_nodes, fixed_jewel_radii, node_granted_skills, passive_tree_annotations,
+    spec_class, unsupported_stat_lines,
 };
 
 /// Highest character level `PoB` calculates.

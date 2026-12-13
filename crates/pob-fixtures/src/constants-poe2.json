@@ -106,6 +106,7 @@
     2427, 2502, 2578, 2657, 2737, 2820, 2904, 3089, 3281, 3480, 3686, 3899, 4120, 4349, 4585, 4829,
     5081, 5509, 5952, 6412, 6889, 7383, 7895, 8425, 8974, 9542, 10129
   ],
+  "inevitable_crit_damage_bonus_per_reroll": -50,
   "monster_tables": {
     "minionLevelTable": [1],
     "monsterDamageTable": [353.67],
@@ -321,6 +322,5 @@
       "mod_type": "BASE",
       "precision": 2
     }
-  ],
-  "inevitable_crit_damage_bonus_per_reroll": -50
+  ]
 }

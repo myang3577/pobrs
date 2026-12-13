@@ -1,7 +1,9 @@
 //! Totem limits, per-totem modifiers, chill magnitude, and blind effect.
 
 use crate::common::builders::num;
-use crate::common::{eval_build, gem_slot, global_mod_skill, skill_with_stat_map};
+use crate::common::{
+    eval_build, eval_build_with_gems, gem_slot, global_mod_skill, skill_with_stat_map,
+};
 use crate::skills::skill_base_mods::base_mod;
 use serde_json::{Value, json};
 
@@ -244,5 +246,64 @@ fn the_used_by_totem_type_alone_does_not_make_a_totem_skill() -> Result<(), Stri
     )?;
     assert_eq!(out.number("ActiveTotemLimit"), None);
     assert_eq!(out.number("TotemsSummoned"), None);
+    Ok(())
+}
+
+#[test]
+fn ballista_and_secondary_projectile_use_0_65_totem_life_multiplier() -> Result<(), String> {
+    let ballista = |id: &str, types: &[&str]| {
+        let mut skill = totem_skill(1.0);
+        skill["id"] = json!(id);
+        skill["name"] = json!(id);
+        skill["skill_types"] = json!(types);
+        skill
+    };
+    let siege = ballista("SiegeBallistaPlayer", &["SummonsTotem"]);
+    let siege_proj = ballista("SiegeBallistaProjectilePlayer", &["UsedByTotem"]);
+    let artillery = ballista("ArtilleryBallistaPlayer", &["SummonsTotem"]);
+    let skills = json!([siege, siege_proj, artillery]);
+    let gems = json!([
+        {
+            "id": "Metadata/Items/Gems/SkillGemArtilleryBallista",
+            "game_id": "Metadata/Items/Gems/SkillGemArtilleryBallista",
+            "name": "Siege Ballista",
+            "granted_effect_id": "SiegeBallistaPlayer",
+            "additional_granted_effect_ids": ["SiegeBallistaProjectilePlayer"],
+            "is_support": false,
+            "tags": ["totem", "attack"],
+            "natural_max_level": 20,
+            "req_str": 50,
+            "req_dex": 50,
+            "req_int": 0
+        },
+        {
+            "id": "Metadata/Items/Gems/SkillGemRipwireBallista",
+            "game_id": "Metadata/Items/Gems/SkillGemRipwireBallista",
+            "name": "Artillery Ballista",
+            "granted_effect_id": "ArtilleryBallistaPlayer",
+            "additional_granted_effect_ids": [],
+            "is_support": false,
+            "tags": ["totem", "attack"],
+            "natural_max_level": 20,
+            "req_str": 50,
+            "req_dex": 50,
+            "req_int": 0
+        }
+    ]);
+    let run = |gem_id: &str, skill_id: &str, main_active: usize| -> Result<f64, String> {
+        let slot = format!(
+            r#"<Skill enabled="true" mainActiveSkill="{main_active}">
+                <Gem skillId="{skill_id}" gemId="{gem_id}" nameSpec="{skill_id}" level="1" quality="0" enabled="true"/>
+               </Skill>"#
+        );
+        let out = eval_build_with_gems(&skills, &gems, &json!([]), "", &slot, "")?;
+        num(&out, "TotemLife")
+    };
+    // Level 1 ally life is 100, multiplied by 0.65 for Siege/Artillery Ballista (`totemLifeMult`).
+    let siege_gem = "Metadata/Items/Gems/SkillGemArtilleryBallista";
+    let artillery_gem = "Metadata/Items/Gems/SkillGemRipwireBallista";
+    assert_eq!(run(siege_gem, "SiegeBallistaPlayer", 1)?, 65.0);
+    assert_eq!(run(siege_gem, "SiegeBallistaPlayer", 2)?, 65.0);
+    assert_eq!(run(artillery_gem, "ArtilleryBallistaPlayer", 1)?, 65.0);
     Ok(())
 }

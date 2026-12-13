@@ -1,4 +1,4 @@
-//! Breakdowns of the critical hit chance and the critical damage bonus.
+//! Breakdown of the critical hit chance.
 
 use pob_core::CalcMode;
 use pob_core::breakdown::StatBreakdown;
@@ -19,16 +19,6 @@ fn crit_breakdown(
 
 fn crit_breakdown_in(
     mode: CalcMode,
-    inputs: &str,
-    custom_mods: &str,
-) -> Result<StatBreakdown, Box<dyn std::error::Error>> {
-    practice_spell_breakdown(mode, "CritChance", inputs, custom_mods)
-}
-
-/// Breakdown of `stat` of the spell of [`crit_breakdown`].
-fn practice_spell_breakdown(
-    mode: CalcMode,
-    stat: &str,
     inputs: &str,
     custom_mods: &str,
 ) -> Result<StatBreakdown, Box<dyn std::error::Error>> {
@@ -54,7 +44,7 @@ fn practice_spell_breakdown(
         constants: &crate::constants()?,
         conquest_source: None,
     };
-    stat_breakdown(&doc, &input, mode, stat)?.ok_or_else(|| format!("no {stat}").into())
+    stat_breakdown(&doc, &input, mode, "CritChance")?.ok_or_else(|| "no CritChance".into())
 }
 
 #[test]
@@ -93,24 +83,5 @@ fn only_effective_dps_includes_the_crit_chance_of_the_enemy() -> TestResult {
     for (mode, chance) in [(CalcMode::Effective, 17.5), (CalcMode::Combat, 7.5)] {
         assert_eq!(crit_breakdown_in(mode, weak, "")?.final_value, chance);
     }
-    Ok(())
-}
-
-#[test]
-fn inevitable_critical_hits_halve_the_bonus_for_each_failed_roll() -> TestResult {
-    let multiplier = practice_spell_breakdown(
-        CalcMode::Effective,
-        "CritMultiplier",
-        "",
-        "Inevitable Critical Hits",
-    )?;
-    // 7.5% crit chance. Upstream 1.0 `data.inevitableCritDamageBonusPerReroll` is -50: the first
-    // roll gives the full bonus, the second half of it, and the third none.
-    // 0.075 + 0.5 x 0.925 x 0.075 = 0.1097, so 89% less Critical Damage Bonus.
-    assert!(
-        (multiplier.final_value - 1.11).abs() < 1e-9,
-        "{}",
-        multiplier.final_value
-    );
     Ok(())
 }
