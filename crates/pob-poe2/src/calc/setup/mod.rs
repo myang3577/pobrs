@@ -106,6 +106,8 @@ pub(super) struct Env<'a> {
     pub(super) misc: Poe2MiscConstants,
     /// `data.gameConstants` constants.
     pub(super) game_constants: Poe2GameConstants,
+    /// Weapon set evaluated by this environment (`env.weaponSet` upstream, `1`, `2`, or `3`).
+    pub(super) weapon_set: u32,
     /// Environments of the other weapon sets, indexed by `set - 1`, when a skill group uses them.
     pub(super) other_sets: [Option<Box<Env<'static>>>; 3],
 }
@@ -149,6 +151,7 @@ impl Env<'_> {
             decay_uptime: None,
             misc: constants.misc,
             game_constants: constants.game_constants,
+            weapon_set: 1,
             other_sets: [None, None, None],
         }
     }
@@ -218,10 +221,28 @@ fn resolved_config(doc: &BuildDocument, data: &GameDataBundle) -> Arc<ResolvedCo
     })
 }
 
-/// Whether the passives of `doc` set the flag `name`.
+/// Whether the passives of `doc` set the flag `name` in the active item set's weapon set.
 pub(super) fn passives_have_flag(doc: &BuildDocument, game: Poe2GameData<'_>, name: &str) -> bool {
+    let weapon_set = active_item_set(doc).map_or(1, |set| set.weapon_set);
+    passives_have_flag_for_set(doc, game, weapon_set, name)
+}
+
+/// Whether the passives of `doc` set the flag `name` when evaluating `weapon_set`.
+pub(super) fn passives_have_flag_for_set(
+    doc: &BuildDocument,
+    game: Poe2GameData<'_>,
+    weapon_set: u32,
+    name: &str,
+) -> bool {
     let config = resolved_config(doc, game.data);
-    passive_env(doc, game, CalcMode::Effective, config.set.as_ref()).has_flag(name)
+    passive_env(
+        doc,
+        game,
+        CalcMode::Effective,
+        config.set.as_ref(),
+        weapon_set,
+    )
+    .has_flag(name)
 }
 
 /// The environment of `doc` with the modifiers of its passives and its custom modifiers only.
@@ -230,6 +251,7 @@ fn passive_env(
     game: Poe2GameData<'_>,
     mode: CalcMode,
     config_set: Option<&ConfigSet>,
+    weapon_set: u32,
 ) -> Env<'static> {
     let Poe2GameData {
         tree: tree_data,
@@ -245,6 +267,7 @@ fn passive_env(
         mode,
         party_member: doc.party.member(),
         raised_minions: RaisedMinions::new(&doc.meta),
+        weapon_set,
         ..Env::new(constants)
     };
     register_high_precision_mods(&constants.high_precision_mods, &mut env.db.state);
@@ -258,20 +281,32 @@ fn passive_env(
     }
     seed_base(&mut env, class, constants);
     config::condition_effects::add_effects(&mut env.db);
-    let active_set = active_item_set(doc).map_or(1, |set| set.weapon_set);
-    let weapon_set = format!("Condition:WeaponSet{active_set}");
-    env.db.add_mod(Mod::flag(&weapon_set));
+    let weapon_set_cond = format!("Condition:WeaponSet{weapon_set}");
+    env.db.add_mod(Mod::flag(&weapon_set_cond));
     tree::apply_tree(&mut env, doc, game);
     // The items read the flags of these modifiers.
     config::apply_custom_mods(&mut env);
     env
 }
 
-/// Builds the environment of the active setup of `doc`.
+/// Builds the environment of `doc` for its active item set's weapon set.
+#[cfg(test)]
 pub(super) fn build_env(
     doc: &BuildDocument,
     game: Poe2GameData<'_>,
     mode: CalcMode,
+) -> Env<'static> {
+    let weapon_set = active_item_set(doc).map_or(1, |set| set.weapon_set);
+    build_env_for_set(doc, game, mode, weapon_set)
+}
+
+/// Builds the environment of `doc` evaluating `weapon_set`, keeping `ItemSet::weapon_set`
+/// unchanged (`env.weaponSet` vs `build.itemsTab.activeItemSet.weaponSet` upstream).
+pub(super) fn build_env_for_set(
+    doc: &BuildDocument,
+    game: Poe2GameData<'_>,
+    mode: CalcMode,
+    weapon_set: u32,
 ) -> Env<'static> {
     let Poe2GameData {
         tree: tree_data,
@@ -281,7 +316,7 @@ pub(super) fn build_env(
     } = game;
     let resolved = resolved_config(doc, data);
     let config_set = resolved.set.as_ref();
-    let mut env = passive_env(doc, game, mode, config_set);
+    let mut env = passive_env(doc, game, mode, config_set, weapon_set);
     let deferred_bonded = items::apply_items(&mut env, doc, data);
     tree::apply_allocates(&mut env, tree_data);
     items::finalize_bonded_items(&mut env, deferred_bonded, data);

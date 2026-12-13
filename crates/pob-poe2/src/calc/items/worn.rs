@@ -12,6 +12,7 @@ use crate::calc::setup::Env;
 pub(in crate::calc) fn worn_items(
     doc: &BuildDocument,
     set: &ItemSet,
+    weapon_set: u32,
     slots: &[String],
     data: &GameDataBundle,
     constants: &Poe2Constants,
@@ -19,7 +20,7 @@ pub(in crate::calc) fn worn_items(
     let mut actor = Env::new(constants);
     for name in slots {
         let name = if name.starts_with("Weapon ") {
-            weapon_set_slot_name(name, set.weapon_set)
+            weapon_set_slot_name(name, weapon_set)
         } else {
             name.clone()
         };

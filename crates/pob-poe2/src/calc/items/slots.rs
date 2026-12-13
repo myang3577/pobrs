@@ -80,10 +80,11 @@ pub(in crate::calc) fn item_socketed_jewel(
     doc: &BuildDocument,
     set: &ItemSet,
     slot: &SlotAssignment,
+    weapon_set: u32,
 ) -> Option<u32> {
     let (parent, number) = slot.name.split_once(" Jewel Socket ")?;
     let number = number.parse::<u32>().ok().filter(|&number| number > 0)?;
-    if slot.item_id == 0 || !slot_in_use(parent, set.weapon_set) {
+    if slot.item_id == 0 || !slot_in_use(parent, weapon_set) {
         return None;
     }
     let item = item_in_slot(doc, Some(set), parent)?;
@@ -145,12 +146,13 @@ pub(super) fn item_slot(name: &str) -> &str {
 fn disabling_items(
     doc: &BuildDocument,
     set: &ItemSet,
+    weapon_set: u32,
     data: &GameDataBundle,
 ) -> BTreeMap<String, &'static str> {
     let mut targets = BTreeMap::new();
     for slot in &set.slots {
         let raw = doc.items.iter().find(|item| item.id == slot.item_id);
-        let Some(raw) = raw.filter(|_| slot_in_use(&slot.name, set.weapon_set)) else {
+        let Some(raw) = raw.filter(|_| slot_in_use(&slot.name, weapon_set)) else {
             continue;
         };
         let text = raw.text.to_lowercase();
@@ -177,7 +179,7 @@ pub(super) fn disabled_slots(
     if env.config.flag("ignoreItemDisablers") == Some(true) {
         return BTreeSet::new();
     }
-    let targets = disabling_items(doc, set, data);
+    let targets = disabling_items(doc, set, env.weapon_set, data);
     // The items that no item disables come first. Then every second item of a chain is disabled.
     let is_start = |slot: &&String| !targets.values().any(|target| target == slot);
     let mut off = BTreeSet::new();
@@ -322,7 +324,7 @@ pub(in crate::calc) fn hands_empty(env: &Env, doc: &BuildDocument, data: &GameDa
     active_item_set(doc).is_none_or(|set| {
         !set.slots.iter().any(|slot| {
             slot.item_id != 0
-                && slot_in_use(&slot.name, set.weapon_set)
+                && slot_in_use(&slot.name, env.weapon_set)
                 && weapon_slot_set(&slot.name).is_some()
                 && doc.items.iter().any(|item| item.id == slot.item_id)
                 && valid_slot(doc, set, slot, data, |name| env.has_flag(name))

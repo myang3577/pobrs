@@ -200,7 +200,7 @@ impl<'a> TriggerContext<'a> {
         let main_group = usize::try_from(doc.meta.main_socket_group)
             .ok()
             .and_then(|index| index.checked_sub(1));
-        skill::groups_with_activity(doc)
+        skill::groups_with_activity(doc, self.env.weapon_set)
             .enumerate()
             .filter(move |(index, (_, active))| *active || Some(*index) == main_group)
             .flat_map(move |(_, (group, _))| {

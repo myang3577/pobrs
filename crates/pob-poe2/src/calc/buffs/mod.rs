@@ -156,7 +156,7 @@ fn visit_indexed_skills(
     visit: &mut dyn FnMut(SkillPos, &Env, &SkillGroup, &MainSkill<'_>),
 ) {
     let selected = skill::main_group_index(doc);
-    for (group_index, (group, _)) in skill::groups_with_activity(doc).enumerate() {
+    for (group_index, (group, _)) in skill::groups_with_activity(doc, env.weapon_set).enumerate() {
         if !group.enabled && selected != Some(group_index) {
             continue;
         }

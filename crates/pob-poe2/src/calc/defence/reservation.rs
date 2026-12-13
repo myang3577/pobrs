@@ -342,7 +342,7 @@ fn reserve_groups(
     out: &mut CalcOutput,
 ) -> Reserved {
     let mut total = Reserved::default();
-    out.group_spirit_reservations = skill::groups_with_activity(doc)
+    out.group_spirit_reservations = skill::groups_with_activity(doc, env.weapon_set)
         .enumerate()
         .map(|(group_index, (group, active))| {
             let mut entry = GroupSpiritReservation {

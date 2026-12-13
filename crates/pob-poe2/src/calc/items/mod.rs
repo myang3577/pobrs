@@ -124,10 +124,10 @@ pub(super) fn apply_items(
             continue;
         }
         record_consumable_slot(env, doc, data, &slot.name, slot.item_id, slot.active);
-        if let Some(jewel) = item_socketed_jewel(doc, set, slot) {
+        if let Some(jewel) = item_socketed_jewel(doc, set, slot, env.weapon_set) {
             apply_jewel(env, doc, data, jewel);
         }
-        if !slot_in_use(&slot.name, set.weapon_set)
+        if !slot_in_use(&slot.name, env.weapon_set)
             || !valid_slot(doc, set, slot, data, |name| env.has_flag(name))
         {
             continue;

@@ -142,7 +142,7 @@ fn calculate_actor(
     energy_shield_armour_evasion(env, doc, out, &converted, breakdown.as_deref_mut());
     if let Some(b) = out.breakdown() {
         calcs::slots::slots(b, env, &converted, |slot| {
-            super::items::colored_item_name(doc, slot)
+            super::items::colored_item_name(doc, slot, env.weapon_set)
         });
     }
     if let Some(b) = breakdown

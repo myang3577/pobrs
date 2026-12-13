@@ -169,7 +169,7 @@ fn calculate_with(
     }
     skill::add_gem_warnings(&doc, game.data, GemLimits::of(&env), &mut out.calc_warnings);
     CalcResult {
-        weapon_set: setup::active_item_set(&resolved).map_or(1, |set| set.weapon_set),
+        weapon_set: env.weapon_set,
         output: out,
         warnings: env.warnings,
         mods: queries.finish(),

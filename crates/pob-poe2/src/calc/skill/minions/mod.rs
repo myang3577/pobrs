@@ -69,7 +69,7 @@ impl<'a> Minion<'a> {
             return None;
         }
         let skill = minion_skill(&kind, summon.skill, &resolved.setup, choice, data)?;
-        let items = items::minion_items(summon.skill, gem, doc, data, constants);
+        let items = items::minion_items(summon.skill, gem, doc, env.weapon_set, data, constants);
         // A minion at the level of the skill that its support supports takes that level from the
         // calculation of the main skill, also in the other weapon set: upstream reads it from the
         // support effect that the `MAIN` environment keeps on the gem (`CalcActiveSkill.lua:975`).

@@ -5,10 +5,10 @@ use std::borrow::Cow;
 use std::cell::OnceCell;
 
 use pob_core::CalcMode;
-use pob_core::build_xml::{BuildDocument, ItemSet, SkillGroup, SkillWeaponSets};
+use pob_core::build_xml::{BuildDocument, SkillGroup, SkillWeaponSets};
 use serde::{Deserialize, Serialize};
 
-use super::{Env, active_item_set, apply_group_gems, build_env};
+use super::{Env, active_item_set, apply_group_gems, build_env_for_set};
 use crate::calc::items::weapon_slot_set;
 use crate::calc::skill::{self, MainSkill};
 use crate::calc::{Performed, Poe2GameData, offence, perform};
@@ -110,9 +110,9 @@ pub(in crate::calc) fn group_set(doc: &BuildDocument, group: &SkillGroup) -> Wea
     selected(stored_choice(group), WeaponSet::of_items(doc))
 }
 
-/// Whether the skills of `group` use the weapon set that the items of `doc` use.
-pub(in crate::calc) fn in_use(doc: &BuildDocument, group: &SkillGroup) -> bool {
-    group_set(doc, group) == WeaponSet::of_items(doc)
+/// Whether the skills of `group` use `active_set`.
+pub(in crate::calc) fn in_use(doc: &BuildDocument, group: &SkillGroup, active_set: u32) -> bool {
+    group_set(doc, group).number() == active_set
 }
 
 /// Disables the sets in `1..=count` that a group cannot use. Valid sets keep their state, unless
@@ -140,21 +140,6 @@ fn affects_other_set(group: &SkillGroup) -> bool {
 
 fn groups(doc: &BuildDocument) -> &[SkillGroup] {
     skill::active_skill_set(doc).map_or(&[], |set| set.groups.as_slice())
-}
-
-/// Makes the items of `doc` use `set`.
-fn use_set(doc: &mut BuildDocument, set: WeaponSet) {
-    let active = doc.active_item_set;
-    if doc.item_sets.is_empty() {
-        doc.item_sets.push(ItemSet {
-            id: active,
-            ..ItemSet::default()
-        });
-    }
-    let index = doc.item_sets.iter().position(|set| set.id == active);
-    if let Some(items) = doc.item_sets.get_mut(index.unwrap_or(0)) {
-        items.weapon_set = set.number();
-    }
 }
 
 /// The choices that the main group of a build has.
@@ -233,11 +218,7 @@ impl<'a> SetEnvs<'a> {
     }
 
     fn build(&self, set: WeaponSet) -> Env<'static> {
-        let mut doc = Cow::Borrowed(self.doc);
-        if WeaponSet::of_items(self.doc) != set {
-            use_set(doc.to_mut(), set);
-        }
-        build_env(&doc, self.game, self.mode)
+        build_env_for_set(self.doc, self.game, self.mode, set.number())
     }
 
     fn get(&self, set: WeaponSet) -> &Env<'static> {
@@ -400,7 +381,7 @@ pub(in crate::calc) fn resolve_granted<'a>(
     let Some(granted) = grant(doc, &env) else {
         return (resolved, env);
     };
-    let set = WeaponSet::of_items(&resolved);
+    let set = WeaponSet::from_number(env.weapon_set);
     let mut built = envs.into_envs();
     for other in WeaponSet::ALL {
         if let Some(other_env) = env.other_sets[other.index()].take() {
@@ -433,17 +414,19 @@ fn resolve_with<'a>(
     };
     let stored: Vec<_> = groups(doc).iter().map(stored_choice).collect();
     let set = main_set(&stored);
+    let count = envs.available_count();
     // The other set matters only when a group uses it, or when a group cannot use this one.
-    let settled = groups(doc)
-        .iter()
-        .zip(&stored)
-        .enumerate()
-        .all(|(index, (group, choice))| {
-            !affects_other_set(group)
-                || selected(*choice, items) == set
-                    && (granting_weapon_set(group).is_some()
-                        || envs.can_use(&envs.main_choices(index, group), set))
-        });
+    let settled = set.number() <= count
+        && groups(doc)
+            .iter()
+            .zip(&stored)
+            .enumerate()
+            .all(|(index, (group, choice))| {
+                !affects_other_set(group)
+                    || selected(*choice, items) == set
+                        && (granting_weapon_set(group).is_some()
+                            || envs.can_use(&envs.main_choices(index, group), set))
+            });
     if settled && set == items {
         let env = envs.take(set);
         return ((Cow::Borrowed(doc), env), envs);
@@ -459,13 +442,11 @@ fn resolve_with<'a>(
     };
     let set = main_set(&choices);
     let mut resolved = doc.clone();
-    use_set(&mut resolved, set);
     if let Some(skills) = skill::active_skill_set_mut(&mut resolved) {
         for (group, choice) in skills.groups.iter_mut().zip(choices) {
             group.weapon_sets = selected(choice, items).choice();
         }
     }
-    let count = envs.available_count();
     let mut env = envs.take(set);
     for other in WeaponSet::ALL {
         if other != set && other.number() <= count && set_affects(&resolved, other) {
@@ -484,11 +465,7 @@ pub(in crate::calc) fn passives_have_flag_in_set(
     name: &str,
 ) -> bool {
     let set = WeaponSet::from_number(weapon_set);
-    let mut doc = Cow::Borrowed(doc);
-    if WeaponSet::of_items(&doc) != set {
-        use_set(doc.to_mut(), set);
-    }
-    super::passives_have_flag(&doc, game, name)
+    super::passives_have_flag_for_set(doc, game, set.number(), name)
 }
 
 fn set_affects(doc: &BuildDocument, target: WeaponSet) -> bool {
@@ -509,16 +486,15 @@ pub(in crate::calc) fn with_main_skill(
     let items = WeaponSet::of_items(doc);
     let number = |index: usize| u32::try_from(index + 1).unwrap_or(1);
     main.meta.main_socket_group = number(group_index);
+    let mut set = items;
     if let Some(group) =
         skill::active_skill_set_mut(&mut main).and_then(|set| set.groups.get_mut(group_index))
     {
         group.main_active_skill = number(skill_index);
-        let set = selected(stored_choice(group), items);
-        use_set(&mut main, set);
+        set = selected(stored_choice(group), items);
     }
     let mut envs = SetEnvs::new(&main, game, mode, MainGroupChoices::Main);
     let count = envs.available_count();
-    let set = WeaponSet::of_items(&main);
     let mut env = envs.take(set);
     for other in WeaponSet::ALL {
         if other != set && other.number() <= count && set_affects(&main, other) {

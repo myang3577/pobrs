@@ -81,14 +81,14 @@ pub(super) fn apply_tree(env: &mut Env, doc: &BuildDocument, game: Poe2GameData<
         return;
     };
     count_notables(env, tree, spec);
-    let skipped = inactive_weapon_set_nodes(doc, spec);
+    let skipped = spec.inactive_weapon_set_nodes(env.weapon_set);
     let ignore_limits = env.config.flag("ignoreJewelLimits").unwrap_or(false);
     let (item_sockets, over_limit) = active_sockets(doc, spec, &skipped, ignore_limits);
     env.calc_warnings.jewel_limit = over_limit;
     let (small_percent, time_lost_radius_inc) = tree_node_inc_totals(tree, doc, spec, &skipped);
     let original = conquest_source.and_then(|source| {
         let spec = active_spec(source)?;
-        let skipped = inactive_weapon_set_nodes(source, spec);
+        let skipped = spec.inactive_weapon_set_nodes(env.weapon_set);
         let (active, _) = active_sockets(source, spec, &skipped, ignore_limits);
         Some(socketed_radii(source, spec, (tree, data), &active, 0.0))
     });
