@@ -163,6 +163,7 @@ function SkillGroupCard({
       </div>
       <SkillGroupControls
         key={`label:${group.label ?? ""}`}
+        game={game}
         group={group}
         groupIndex={groupIndex}
         groupTitle={title}

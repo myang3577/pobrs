@@ -121,7 +121,23 @@ const POE2_SLOTS: readonly string[] = [
   "Prospero's Coin 2",
 ];
 
-const SOCKETABLE_SLOTS: readonly string[] = [
+const POE1_SOCKETABLE_SLOTS: readonly string[] = [
+  "Weapon 1",
+  "Weapon 2",
+  "Weapon 1 Swap",
+  "Weapon 2 Swap",
+  "Helmet",
+  "Body Armour",
+  "Gloves",
+  "Boots",
+  "Amulet",
+  "Ring 1",
+  "Ring 2",
+  "Ring 3",
+  "Belt",
+];
+
+const POE2_SOCKETABLE_SLOTS: readonly string[] = [
   "Weapon 1",
   "Weapon 2",
   "Weapon 1 Swap",
@@ -159,9 +175,12 @@ function slotsForGame(game: Game): readonly string[] {
   return POE1_SLOTS;
 }
 
-/** Equipment slots that can hold socketed skill groups. */
-function socketableSlots(): readonly string[] {
-  return SOCKETABLE_SLOTS;
+/** Equipment slots that can hold socketed skill groups in `game`. */
+function socketableSlots(game: Game): readonly string[] {
+  if (game === "poe2") {
+    return POE2_SOCKETABLE_SLOTS;
+  }
+  return POE1_SOCKETABLE_SLOTS;
 }
 
 const POE1_TOGGLEABLE_SLOTS: ReadonlySet<string> = new Set([
