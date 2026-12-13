@@ -1,5 +1,5 @@
 import type { BuildView, ExportedBuild, IpcClient } from "../../backend/types";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { BuildSnapshot } from "../use-snapshot";
 import type { MutationQueue } from "../mutation-queue";
 
@@ -15,9 +15,15 @@ interface ExportEntry {
 }
 
 interface BuildExport {
-  /** Queues an export. The caller reports success or failure. */
-  readonly requestExport: () => Promise<ExportedBuild>;
+  /**
+   * Queues an export that reads the backend. `onExported` runs in queue order. The caller reports
+   * success or failure.
+   */
+  readonly requestExport: (
+    onExported?: (exported: ExportedBuild) => void,
+  ) => Promise<ExportedBuild>;
   readonly exportBuildQuietly: () => Promise<boolean>;
+  /** The last export, while the build has not changed and no mutation failed after it. */
   readonly exported: ExportedBuild | undefined;
 }
 
@@ -32,26 +38,27 @@ function currentExport(
   return undefined;
 }
 
-/** Shares the export of the committed build between Preview and explicit export actions. */
+/** Exports the committed build and keeps the last export for Preview. */
 function useBuildExport(context: BuildExportContext): BuildExport {
   const { build, buildRevision, buildSnapshotRef, client, queue } = context;
   const [entry, setEntry] = useState<ExportEntry>();
-  const entryRef = useRef<ExportEntry>(undefined);
   const enqueueExport = useMemo(() => queue.share<ExportedBuild>(), [queue]);
+  // A failed mutation can commit before it fails, so the last export can be stale.
+  useEffect(
+    () =>
+      queue.onFailure(() => {
+        setEntry(undefined);
+      }),
+    [queue],
+  );
   const requestExport = useCallback(
-    async (): Promise<ExportedBuild> =>
+    async (onExported?: (exported: ExportedBuild) => void): Promise<ExportedBuild> =>
       enqueueExport(async () => {
         const snapshot = buildSnapshotRef.current;
-        const cached = currentExport(entryRef.current, snapshot.build, snapshot.buildRevision);
-        if (cached !== undefined) {
-          return cached;
-        }
         const exported = await client.exportBuild();
-        const next = { exported, snapshot };
-        entryRef.current = next;
-        setEntry(next);
+        setEntry({ exported, snapshot });
         return exported;
-      }),
+      }, onExported),
     [buildSnapshotRef, client, enqueueExport],
   );
   const exportBuildQuietly = useCallback(async (): Promise<boolean> => {
