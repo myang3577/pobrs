@@ -4,10 +4,12 @@ mod curses;
 pub(super) mod effect_lists;
 mod export;
 mod extra_auras;
+mod minion_casts;
 mod modifier_scaling;
 mod party;
 mod purple_flames;
 mod self_curses;
+mod stacks;
 mod warcry;
 mod wither;
 
@@ -48,6 +50,10 @@ struct BuffCollector {
     auras: BTreeSet<String>,
     affected: BTreeSet<String>,
     curses: Vec<Curse>,
+    /// Curses of the minions, which take the slots after those of the player.
+    minion_curses: Vec<Curse>,
+    /// The debuffs of the minions on the enemy, without spaces (`AffectedBy<name>`).
+    enemy_affected: BTreeSet<String>,
     debuffs: BTreeMap<String, Vec<Mod>>,
     minions: presence::SummonedMinions,
     exposure_effect: BTreeMap<(String, String), f64>,
@@ -80,6 +86,8 @@ pub(super) fn apply_buffs(
             skill: skill_env,
         };
         collect_skill(envs, (group, main), data, constants, &mut collector);
+        let slot = group.slot.as_deref();
+        minion_casts::collect(envs, (main, slot), doc, (data, constants), &mut collector);
     });
     let main_is_totem = offence::main_skill_is_totem(env, doc, data, constants);
     let mut totems = Vec::new();
@@ -511,5 +519,12 @@ fn commit_buffs(env: &mut Env, collector: BuffCollector) {
     for mods in collector.debuffs.into_values() {
         env.enemy_db.add_list(&mods);
     }
-    curses::commit(env, collector.curses);
+    for name in collector.enemy_affected {
+        env.enemy_db
+            .state
+            .set_condition(&format!("AffectedBy{name}"), true);
+    }
+    let mut curses = collector.curses;
+    curses.extend(collector.minion_curses);
+    curses::commit(env, curses);
 }

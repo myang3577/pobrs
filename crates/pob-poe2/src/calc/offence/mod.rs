@@ -87,6 +87,7 @@ fn prepare_skill_setup<'a>(
 ) -> (ModDB<'a>, SkillSetup, u32) {
     let base_setup = SkillSetup {
         types: main.skill.skill_types.iter().cloned().collect(),
+        summon_name: main.minion.map(|minion| minion.summon.name.clone()),
         ..SkillSetup::default()
     };
     let mut base_db = env.with_enemy();

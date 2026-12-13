@@ -217,6 +217,7 @@ fn convert_skill_tag(tag: &StatTag) -> Option<ModTag> {
                 neg: bool_field(tag, "neg"),
                 summon_skill: bool_field(tag, "summonSkill"),
                 include_transfigured: bool_field(tag, "includeTransfigured"),
+                ..SkillNameTag::default()
             }))
         }
         "SkillId" => Some(ModTag::SkillId {

@@ -33,6 +33,18 @@ pub(super) struct Curse {
 }
 
 impl Curse {
+    /// A curse of a minion (`determineCursePriority` of a skill without a socket group).
+    pub(super) fn of_minion(name: &str, is_aura: bool, mods: Vec<Mod>) -> Self {
+        let source = if is_aura { 20 } else { 0 };
+        Self {
+            name: name.to_owned(),
+            priority: source * 1000 + 100 + rank(NAMES, name),
+            is_mark: false,
+            ignores_limit: false,
+            mods,
+        }
+    }
+
     /// A curse of a party member. It has the lowest priority, so it only takes a free slot.
     pub(super) fn of_party(name: &str, is_mark: bool, mods: Vec<Mod>) -> Self {
         Self {
