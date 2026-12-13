@@ -15,6 +15,7 @@ type Tab =
   | "Items"
   | "Notes"
   | "Party"
+  | "Preview"
   | "Skills"
   | "Tree";
 

@@ -9,11 +9,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { ImbuedSupportField } from "./ImbuedSupportField";
-import { SkillGroupCard } from "./SkillGroupCard";
-import type { SkillGroupView } from "../../backend/types";
+import { SkillGroupCard } from "../SkillGroupCard";
+import type { SkillGroupView } from "../../../backend/types";
 import { hasImbuedElsewhere } from "./imbued-slot";
-import { noGemStates } from "../../testing/fixtures/gems";
-import { stubRanker } from "../../testing/test-support";
+import { noGemStates } from "../../../testing/fixtures/gems";
+import { stubRanker } from "../../../testing/test-support";
 
 function group(slot: string | null, imbuedSupport: string | null): SkillGroupView {
   return {

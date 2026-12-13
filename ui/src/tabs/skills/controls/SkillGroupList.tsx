@@ -15,7 +15,7 @@ import type { GameList } from "../../use-game-list";
 import { GemTooltipProvider } from "../../../assets/ui-art/gem-tooltip/GemTooltipProvider";
 import { SkillGroupCard } from "../SkillGroupCard";
 import { SkillGroupPasteControl } from "./SkillGroupPasteControl";
-import { hasImbuedElsewhere } from "../imbued-slot";
+import { hasImbuedElsewhere } from "../imbued/imbued-slot";
 import { useMemo } from "react";
 import { withKeys } from "../../../shared/with-keys";
 

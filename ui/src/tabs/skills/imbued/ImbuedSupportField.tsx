@@ -10,8 +10,8 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { GameList } from "../use-game-list";
-import type { GemOption } from "../../backend/types";
+import type { GameList } from "../../use-game-list";
+import type { GemOption } from "../../../backend/types";
 import type { JSX } from "react";
 import { useState } from "react";
 

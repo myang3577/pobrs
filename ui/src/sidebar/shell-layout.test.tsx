@@ -13,6 +13,7 @@ const TABS = [
   "Calcs",
   "Party",
   "Compare",
+  "Preview",
 ];
 
 describe("shell layout", () => {

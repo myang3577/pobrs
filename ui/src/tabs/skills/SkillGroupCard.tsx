@@ -16,7 +16,7 @@ import type { ComponentProps, JSX } from "react";
 import { AddGemForm } from "./AddGemForm";
 import { GemList } from "./gem-row/GemList";
 import type { GemRow } from "./gem-row/GemRow";
-import { ImbuedSupportField } from "./ImbuedSupportField";
+import { ImbuedSupportField } from "./imbued/ImbuedSupportField";
 import { SkillGroupActions } from "./controls/SkillGroupActions";
 import { SkillGroupControls } from "./controls/SkillGroupControls";
 import type { SkillGroupOrder } from "./controls/SkillGroupActions";

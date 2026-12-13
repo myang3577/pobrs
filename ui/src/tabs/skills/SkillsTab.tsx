@@ -6,16 +6,16 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { BuildView, Game, GemOption, IpcClient } from "../backend/types";
-import type { GemRanker, RankGems } from "./skills/ranking/format-rank";
-import { AddSkillGroupForm } from "./skills/AddSkillGroupForm";
-import type { BuildEdits } from "../state/edits/use-build-edits";
-import { GemOptionsSection } from "./skills/options/GemOptionsSection";
+import type { BuildView, Game, GemOption, IpcClient } from "../../backend/types";
+import type { GemRanker, RankGems } from "./ranking/format-rank";
+import { AddSkillGroupForm } from "./AddSkillGroupForm";
+import type { BuildEdits } from "../../state/edits/use-build-edits";
+import { GemOptionsSection } from "./options/GemOptionsSection";
 import type { JSX } from "react";
-import { NEW_TAB_GEM_OPTIONS } from "./skills/options/gem-option-choices";
-import { SetSelector } from "./sets/SetSelector";
-import { SkillGroupList } from "./skills/controls/SkillGroupList";
-import { useGameList } from "./use-game-list";
+import { NEW_TAB_GEM_OPTIONS } from "./options/gem-option-choices";
+import { SetSelector } from "../sets/SetSelector";
+import { SkillGroupList } from "./controls/SkillGroupList";
+import { useGameList } from "../use-game-list";
 import { useMemo } from "react";
 
 interface SkillsTabProps {

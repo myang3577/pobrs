@@ -6,7 +6,7 @@ import type { Tab } from "../workspace/Workspace";
 const TAB_ROWS: readonly (readonly Tab[])[] = [
   ["Import", "Notes", "Config"],
   ["Tree", "Skills", "Items", "Calcs"],
-  ["Party", "Compare"],
+  ["Party", "Compare", "Preview"],
 ];
 
 const TAB_LABELS: Readonly<Record<Tab, string>> = {
@@ -17,6 +17,7 @@ const TAB_LABELS: Readonly<Record<Tab, string>> = {
   Items: "Items",
   Notes: "Notes",
   Party: "Party",
+  Preview: "Preview",
   Skills: "Skills",
   Tree: "Tree",
 };
