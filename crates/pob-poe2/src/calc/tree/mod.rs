@@ -294,16 +294,22 @@ fn add_scaled(env: &mut Env, result: &ParseResult, line: &str, scale: f64) {
     }
 }
 
-/// Adds the stat lines of a node. A line that the parser cannot fully read is joined with the
-/// lines after it, because the tree data wraps long stats (`PassiveTree.lua:495`).
-fn add_node_lines(env: &mut Env, lines: &[String], source: &str, scale: f64) {
+/// Adds the stat lines of a node. A stat with line breaks gives one line for each part
+/// (`PassiveTree.lua:483-491`). A line that the parser cannot fully read is joined with the lines
+/// after it, because the tree data wraps long stats (`PassiveTree.lua:495`).
+fn add_node_lines(env: &mut Env, stats: &[String], source: &str, scale: f64) {
+    let lines: Vec<&str> = stats
+        .iter()
+        .flat_map(|stat| stat.split('\n'))
+        .filter(|line| !line.is_empty())
+        .collect();
     let mut index = 0;
     while index < lines.len() {
-        let line = &lines[index];
+        let line = lines[index];
         let result = parse_mod_with_source(line, source);
         index += 1;
         if !result.is_complete() {
-            let mut combined = line.clone();
+            let mut combined = line.to_owned();
             let joined = lines[index..]
                 .iter()
                 .enumerate()
@@ -410,6 +416,28 @@ mod tests {
             .map(|modifier| (modifier.name, modifier.value))
             .collect();
         assert_eq!(values, [("Life".to_owned(), ModValue::Number(30.0))]);
+        Ok(())
+    }
+
+    #[test]
+    fn each_line_of_a_stat_with_line_breaks_is_read() -> Result<(), serde_json::Error> {
+        let mut env = Env::new(&pob_fixtures::poe2_constants()?);
+        let stats = [
+            "You can use Grenade Skills with any Main Hand Martial Weapon\n\nGrenade Skills require consuming 10 Mana Flask charges",
+            // Mana Flask nodes of the 1.0 tree wrap the condition onto the next line.
+            "20% of Damage is taken from Mana before Life if you've\nused a Mana Flask in the past 8 seconds",
+        ]
+        .map(str::to_owned);
+        add_node_lines(&mut env, &stats, "Tree:1", 1.0);
+        let cfg = EvalConfig::default();
+        assert!(env.db.flag(&["GrenadesUseMainHandMartialWeapon"], &cfg));
+        let taken = |env: &Env| {
+            env.db
+                .sum(ModType::Base, &["DamageTakenFromManaBeforeLife"], &cfg)
+        };
+        assert_eq!(taken(&env), 0.0);
+        env.db.state.set_condition("UsingManaFlask", true);
+        assert_eq!(taken(&env), 20.0);
         Ok(())
     }
 }
