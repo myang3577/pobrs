@@ -10,7 +10,7 @@ use crate::calc::skill::default_attack::{default_attack_level, weapon_attack_ids
 use crate::item::{Item, Rarity};
 
 /// Slots in the order in which upstream reads the skills of their items.
-const SLOTS: [&str; 18] = [
+const SLOTS: [&str; 20] = [
     "Weapon 1",
     "Weapon 1 Swap",
     "Weapon 2",
@@ -29,6 +29,8 @@ const SLOTS: [&str; 18] = [
     "Charm 3",
     "Flask 1",
     "Flask 2",
+    "Prospero's Coin 1",
+    "Prospero's Coin 2",
 ];
 
 /// Weapon slots of each weapon set.

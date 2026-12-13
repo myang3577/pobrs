@@ -170,6 +170,28 @@ fn switched_node<'a>(doc: &BuildDocument, node: &'a TreeNode) -> Cow<'a, TreeNod
     }
 }
 
+/// Visits each parsed modifier of every allocated passive node in the active weapon set.
+fn for_each_allocated_node_mod(
+    tree: &PassiveTreeData,
+    doc: &BuildDocument,
+    spec: &TreeSpec,
+    skipped: &BTreeSet<u32>,
+    mut visit: impl FnMut(Mod),
+) {
+    for node in spec
+        .nodes
+        .iter()
+        .filter(|id| !skipped.contains(id))
+        .filter_map(|id| tree.node(*id))
+    {
+        for line in &switched_node(doc, node).stats {
+            for m in parse_mod_with_source(line, "").mods {
+                visit(m);
+            }
+        }
+    }
+}
+
 /// Sums of `SmallPassiveSkillEffect` and `NonUniqueTimeLostJewelRadius` (`INC`) from allocated
 /// passive nodes (`CalcSetup.lua:422`, `CalcSetup.lua:1299`).
 pub(super) fn tree_node_inc_totals(
@@ -180,29 +202,43 @@ pub(super) fn tree_node_inc_totals(
 ) -> (f64, f64) {
     let mut small = 0.0;
     let mut time_lost = 0.0;
-    for node in spec
-        .nodes
-        .iter()
-        .filter(|id| !skipped.contains(id))
-        .filter_map(|id| tree.node(*id))
-    {
-        for line in &switched_node(doc, node).stats {
-            for m in parse_mod_with_source(line, "").mods {
-                if m.mod_type != ModType::Inc {
-                    continue;
-                }
-                let Some(val) = m.value.as_number() else {
-                    continue;
-                };
-                match m.name.as_str() {
-                    "SmallPassiveSkillEffect" => small += val,
-                    "NonUniqueTimeLostJewelRadius" => time_lost += val,
-                    _ => {}
-                }
-            }
+    for_each_allocated_node_mod(tree, doc, spec, skipped, |m| {
+        if m.mod_type != ModType::Inc {
+            return;
         }
-    }
+        let Some(val) = m.value.as_number() else {
+            return;
+        };
+        match m.name.as_str() {
+            "SmallPassiveSkillEffect" => small += val,
+            "NonUniqueTimeLostJewelRadius" => time_lost += val,
+            _ => {}
+        }
+    });
     (small, time_lost)
+}
+
+/// Whether allocated passive nodes grant `AdditionalRingSlot` or `EnableProsperosCoins`
+/// (`PassiveSpec.lua:1334-1340`).
+pub(super) fn tree_slot_flags(
+    tree: &PassiveTreeData,
+    doc: &BuildDocument,
+    spec: &TreeSpec,
+    skipped: &BTreeSet<u32>,
+) -> (bool, bool) {
+    let mut third_ring = false;
+    let mut prosperos_coins = false;
+    for_each_allocated_node_mod(tree, doc, spec, skipped, |m| {
+        if m.mod_type != ModType::Flag || m.value != ModValue::Bool(true) {
+            return;
+        }
+        match m.name.as_str() {
+            "AdditionalRingSlot" => third_ring = true,
+            "EnableProsperosCoins" => prosperos_coins = true,
+            _ => {}
+        }
+    });
+    (third_ring, prosperos_coins)
 }
 
 /// Nodes that belong only to the weapon set that the item set does not use.

@@ -310,3 +310,121 @@ fn unidentified_line_is_not_a_mod() {
     assert_eq!(item.base_name.as_deref(), Some("Iron Ring"));
     assert!(item.implicit_lines.is_empty() && item.explicit_lines.is_empty());
 }
+
+fn has_line_containing(lines: &[pob_poe2::item::ModLine], needle: &str) -> bool {
+    lines.iter().any(|m| m.line.contains(needle))
+}
+
+fn has_line_anywhere(item: &pob_poe2::item::Item, needle: &str) -> bool {
+    has_line_containing(&item.rune_lines, needle)
+        || has_line_containing(&item.implicit_lines, needle)
+        || has_line_containing(&item.explicit_lines, needle)
+}
+
+#[test]
+fn keeps_unsupported_explicits_after_granted_skill_section() {
+    let header = "\
+Item Class: Sceptres
+Rarity: Unique
+Sylvan's Effigy
+Stoic Sceptre
+--------
+Quality: +20% (augmented)
+Spirit: 172 (augmented)
+--------
+Requires: Level 62, 12 Int
+--------
+Sockets: S S
+--------
+Item Level: 84
+--------
+Allies in your Presence deal 80% increased Damage (rune)
+--------
+Grants Skill: Level 19 Discipline
+Grants Skill: Level 19 Azmerian Wolf
+--------";
+    let footer = "\
+--------
+Darkness howls through ancient bones, a wistful cry
+on hollow winds. The moon listens. The pack gathers.
+--------
+Corrupted";
+    let plain_body = "\
+72% increased Spirit
+Allies in your Presence Regenerate 95.7 Life per second
++9 to all Attributes
+Companions deal 83% increased damage to your Marked targets
+You can have any number of Companions of different types";
+    let advanced_body = "\
+{ Unique Modifier }
+72(50-75)% increased Spirit
+{ Unique Modifier — Life }
+Allies in your Presence Regenerate 95.7(50-100) Life per second
+{ Unique Modifier — Attribute }
++9(6-12) to all Attributes
+{ Unique Modifier }
+Companions deal 83(50-100)% increased damage to your Marked targets
+{ Unique Modifier }
+You can have any number of Companions of different types — Unscalable Value";
+    for body in [plain_body, advanced_body] {
+        let item = parse_item(&format!("{header}\n{body}\n{footer}"));
+        assert!(has_line_containing(
+            &item.explicit_lines,
+            "You can have any number of Companions of different types"
+        ));
+        assert!(!has_line_anywhere(&item, "Darkness howls"));
+        assert!(!has_line_anywhere(&item, "The moon listens"));
+        assert_eq!(
+            item.implicit_lines.first().map(|m| m.line.as_str()),
+            Some("Grants Skill: Level 19 Discipline")
+        );
+    }
+}
+
+fn rare_sceptre_with_explicits(explicits: &str, trailer: &str) -> pob_poe2::item::Item {
+    parse_item(&format!(
+        "Item Class: Sceptres\nRarity: Rare\nDoom Song\nStoic Sceptre\n--------\n\
+         Spirit: 100\n--------\nRequires: Level 62, 12 Int\n--------\nItem Level: 80\n\
+         --------\nGrants Skill: Level 19 Discipline\n--------\n{explicits}\n--------\n{trailer}"
+    ))
+}
+
+#[test]
+fn sceptre_with_only_supported_mods_after_granted_skill_section() {
+    let item =
+        rare_sceptre_with_explicits("+30 to Intelligence\n20% increased Spirit", "Corrupted");
+    assert_eq!(
+        lines(&item.implicit_lines),
+        ["Grants Skill: Level 19 Discipline"]
+    );
+    assert_eq!(
+        lines(&item.explicit_lines),
+        ["+30 to Intelligence", "20% increased Spirit"]
+    );
+}
+
+#[test]
+fn keeps_granted_skill_inside_explicit_block_explicit() {
+    let item = rare_sceptre_with_explicits(
+        "Grants Skill: Level 10 Fireball\n+30 to Intelligence\n\
+         You can have any number of Companions of different types",
+        "A line of flavour text",
+    );
+    assert_eq!(
+        lines(&item.implicit_lines),
+        ["Grants Skill: Level 19 Discipline"]
+    );
+    assert!(has_line_containing(
+        &item.explicit_lines,
+        "Grants Skill: Level 10 Fireball"
+    ));
+    assert!(has_line_containing(
+        &item.explicit_lines,
+        "+30 to Intelligence"
+    ));
+    assert!(has_line_containing(
+        &item.explicit_lines,
+        "You can have any number of Companions of different types"
+    ));
+    assert!(!has_line_anywhere(&item, "A line of flavour text"));
+}

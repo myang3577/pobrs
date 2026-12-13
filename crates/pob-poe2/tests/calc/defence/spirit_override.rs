@@ -1,9 +1,9 @@
 //! The minimum and the `OVERRIDE` of the Spirit pool, the zero-Spirit guard, and the Spirit of
 //! equipment.
 
-use pob_core::CalcRequest;
 use pob_core::mod_db::{ModQuery, ModType};
-use pob_poe2::calc::{Poe2GameData, calculate_request};
+use pob_core::{CalcMode, CalcRequest};
+use pob_poe2::calc::{Poe2GameData, calculate_request, stat_breakdown};
 
 use crate::{NO_QUESTS, build, constants, data, num, run, tree};
 
@@ -43,7 +43,7 @@ Implicits: 0</Item><ItemSet id="1"><Slot name="Body Armour" itemId="1"/></ItemSe
 }
 
 #[test]
-fn the_spirit_of_an_item_is_not_base_spirit_from_gear() -> Result<(), String> {
+fn the_spirit_of_an_item_is_base_spirit_from_gear() -> Result<(), String> {
     let items = r#"<Item id="1">Rarity: NORMAL
 Test Robe
 Spirit: 40
@@ -73,9 +73,18 @@ Implicits: 0
         ..CalcRequest::default()
     };
     let result = calculate_request(&doc, &game, &request);
-    // The Spirit of the robe has the title of the robe as its source, so only the line of the
-    // ring counts (`CalcSetup.lua:1740`).
-    assert_eq!(result.mods[0].total, 10.0);
+    assert_eq!(result.mods[0].total, 50.0);
     assert_eq!(num(&result.output, "Spirit"), 50.0);
+    let breakdown = stat_breakdown(&doc, &game, CalcMode::Effective, "Spirit")
+        .map_err(|e| e.to_string())?
+        .ok_or("missing Spirit breakdown")?;
+    assert!(
+        breakdown
+            .entries
+            .iter()
+            .any(|e| e.source == "Item:Test Robe" && (e.value - 40.0).abs() < 1e-9),
+        "expected Item:Test Robe in breakdown: {:?}",
+        breakdown.entries
+    );
     Ok(())
 }

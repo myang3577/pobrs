@@ -52,6 +52,40 @@ pub fn spec_number(value: &str) -> Option<f64> {
     value.get(..end)?.parse().ok()
 }
 
+use super::Requirements;
+
+/// Parses requirement text such as `Level 52, 65 (augmented) Str, Dex 20`.
+pub(super) fn parse_requirements(text: &str, req: &mut Requirements) {
+    for part in text.split(',') {
+        let words: Vec<&str> = part
+            .split_whitespace()
+            .filter(|w| !w.starts_with('('))
+            .collect();
+        let number = words
+            .iter()
+            .find_map(|w| w.parse::<f64>().ok())
+            .map_or(0, |value| {
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "saturating cast of a parsed requirement value"
+                )]
+                {
+                    value as u32
+                }
+            });
+        for word in &words {
+            match *word {
+                "Level" => req.level = number,
+                "Str" => req.strength = number,
+                "Dex" => req.dexterity = number,
+                "Int" => req.intelligence = number,
+                _ => {}
+            }
+        }
+    }
+}
+
 /// Parses every `min-max` pair of a damage value such as `10-20 (augmented), 5-9`.
 #[must_use]
 pub fn spec_damage_pairs(value: &str) -> Vec<(f64, f64)> {

@@ -197,12 +197,15 @@ impl ComparePowerSnapshot {
         Ok(())
     }
 
-    fn item_changes(&self, ring3: bool, changes: &mut Vec<Change>) {
+    fn item_changes(&self, ring3: bool, prosperos_coins: bool, changes: &mut Vec<Change>) {
         let slots = match self.primary.game {
             pob_core::Game::Poe1 => &POE1_SLOTS[..],
             pob_core::Game::Poe2 => &POE2_SLOTS[..],
         };
-        for slot in slots.iter().filter(|slot| ring3 || **slot != "Ring 3") {
+        for slot in slots.iter().filter(|slot| {
+            (ring3 || **slot != "Ring 3")
+                && (prosperos_coins || !slot.starts_with("Prospero's Coin"))
+        }) {
             let Some(item) = slot_item(&self.compared, slot) else {
                 continue;
             };
@@ -356,12 +359,15 @@ impl ComparePowerSnapshot {
         let ring3 = [&base, &compared]
             .iter()
             .any(|output| output.flags.get("AdditionalRingSlot") == Some(&true));
+        let prosperos_coins = [&base, &compared]
+            .iter()
+            .any(|output| output.flags.get("EnableProsperosCoins") == Some(&true));
         let mut changes = Vec::new();
         if categories.tree {
             self.tree_changes(&mut changes)?;
         }
         if categories.items {
-            self.item_changes(ring3, &mut changes);
+            self.item_changes(ring3, prosperos_coins, &mut changes);
         }
         if categories.skill_gems || categories.support_gems {
             self.gem_changes(categories, &mut changes);
@@ -523,7 +529,7 @@ const POE1_SLOTS: [&str; 16] = [
     "Flask 4",
     "Flask 5",
 ];
-const POE2_SLOTS: [&str; 16] = [
+const POE2_SLOTS: [&str; 18] = [
     "Weapon 1",
     "Weapon 2",
     "Helmet",
@@ -534,6 +540,8 @@ const POE2_SLOTS: [&str; 16] = [
     "Ring 1",
     "Ring 2",
     "Ring 3",
+    "Prospero's Coin 1",
+    "Prospero's Coin 2",
     "Belt",
     "Flask 1",
     "Flask 2",

@@ -37,6 +37,7 @@ type AffixSource =
   | "jewel"
   | "master"
   | "necropolis"
+  | "prosperos_coin"
   | "rune_influenced"
   | "scourge"
   | "synthesis"

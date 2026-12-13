@@ -105,14 +105,15 @@ pub(super) fn apply_items(
             .count(),
     )
     .unwrap_or(0);
-    // At this point, all modifiers come from passive skills. Only they can give the third ring
-    // slot and change the bonuses from a focus.
+    // At this point, all modifiers come from passive skills. Only they can give extra ring or
+    // Prospero's Coin slots and change the bonuses from a focus.
     env.gear.focus_bonus = bonus_effect::increased(env, "Focus");
     let third_ring = env.has_flag("AdditionalRingSlot");
+    let prosperos_coins = env.has_flag("EnableProsperosCoins");
     let disabled = disabled_slots(env, doc, set, data);
     runes::character::apply(env, set, data);
     for slot in set.slots.iter().filter(|s| s.item_id != 0) {
-        if !equipment_slot_available(&slot.name, third_ring)
+        if !equipment_slot_available(&slot.name, third_ring, prosperos_coins)
             || disabled.contains(item_slot(&slot.name))
         {
             continue;
@@ -435,13 +436,11 @@ fn finalize_item(
         let inc = locals.get("Spirit", ModType::Inc);
         Some((base_spirit * (1.0 + inc / 100.0)).round())
     });
-    // Only allocated passives can forbid the Spirit of items (`CalcSetup.lua:1739`).
+    // Only allocated passives can forbid the Spirit of items (`CalcSetup.lua:1749`).
     let spirit_value = spirit_value.filter(|_| !env.tree_flag("CannotGainSpiritFromEquipment"));
-    // The source is the title of the item, not an `Item` source, so the "Base from Gear" row
-    // leaves it out (`CalcSetup.lua:1740`).
     if let Some(spirit) = spirit_value {
         env.db
-            .add_mod(Mod::number("Spirit", ModType::Base, spirit).with_source(&item.name));
+            .add_mod(Mod::number("Spirit", ModType::Base, spirit).with_source(&ctx.source));
     }
     if let Some(base_def) = base {
         record_base_equipment(

@@ -14,8 +14,9 @@ use super::skill_cfg::is_weapon_attack;
 
 /// Attack rate of an unarmed character (`data.unarmedWeaponData`).
 const UNARMED_ATTACK_RATE: f64 = 1.65;
-/// Highest unarmed physical damage by class id. Other classes have 5.
-const UNARMED_MAX_DAMAGE: [(u32, f64); 4] = [(0, 6.0), (6, 8.0), (9, 6.0), (11, 6.0)];
+/// Highest unarmed physical damage by class id (Scion 0, Duelist 3, Warrior 6, Mercenary 9,
+/// Druid 11). Other classes (including Shadow 4) have 5.
+const UNARMED_MAX_DAMAGE: [(u32, f64); 5] = [(0, 6.0), (3, 6.0), (6, 8.0), (9, 6.0), (11, 6.0)];
 /// Lowest unarmed physical damage.
 const UNARMED_MIN_DAMAGE: f64 = 2.0;
 /// Number of damage types of a weapon.

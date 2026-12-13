@@ -7,9 +7,9 @@ use pob_core::item::variant::parse_group_selection;
 use crate::mod_parser::parse_shared;
 
 use super::line::parse_mod_line;
-use super::spec::{parse_spec, spec_damage_pairs, spec_number};
-use super::stage::StageTracker;
-use super::{Affix, CATALYSTS, Catalyst, Item, ItemState, LineFlag, ModLine, Rarity, Requirements};
+use super::spec::{parse_requirements, parse_spec, spec_damage_pairs, spec_number};
+use super::stage::{StageTracker, is_granted_skill_section};
+use super::{Affix, CATALYSTS, Catalyst, Item, ItemState, LineFlag, ModLine, Rarity};
 
 /// Line between item sections in the in-game copy format.
 const SEPARATOR: &str = "--------";
@@ -71,6 +71,7 @@ pub(super) fn parse_with_sources(
         pos: 0,
         item: seed,
         stage: StageTracker::new(),
+        in_granted_skill_section: false,
         item_level_seen: false,
         implicit_count: None,
         skipped_runes: 0,
@@ -89,6 +90,8 @@ struct Parser<'a, 's> {
     pos: usize,
     item: Item,
     stage: StageTracker,
+    /// Currently parsing a section whose lines are all `Grants Skill:` (in-game copy format).
+    in_granted_skill_section: bool,
     /// The text uses `--------` separators (in-game copy format).
     sections: bool,
     item_level_seen: bool,
@@ -165,7 +168,16 @@ impl<'a> Parser<'a, '_> {
             self.skip_reminder_text(line);
             return;
         }
-        self.stage.on_content_line(line, self.item_level_seen);
+        let start = self.pos - 1;
+        if self.sections
+            && self
+                .stage
+                .on_granted_skill_section(|| is_granted_skill_section(self.lines, start, SEPARATOR))
+        {
+            self.in_granted_skill_section = true;
+        } else {
+            self.stage.on_content_line(line, self.item_level_seen);
+        }
         if line == "Prefixes:" {
             self.stage.on_explicit_marker();
         }
@@ -173,8 +185,11 @@ impl<'a> Parser<'a, '_> {
             if self.apply_spec(name, value) {
                 return;
             }
-            // Upstream treats any other `Name: value` line as an explicit modifier.
-            self.stage.on_explicit_marker();
+            // Upstream treats any other `Name: value` line as an explicit modifier, except inside
+            // a granted skill section.
+            if !self.in_granted_skill_section {
+                self.stage.on_explicit_marker();
+            }
         }
         self.add_mod_line(line);
     }
@@ -203,6 +218,7 @@ impl<'a> Parser<'a, '_> {
             }
             SEPARATOR => {
                 self.stage.on_separator();
+                self.in_granted_skill_section = false;
                 true
             }
             "Requirements:" | "Unidentified" => true,
@@ -450,7 +466,10 @@ impl<'a> Parser<'a, '_> {
             ModSection::Rune
         } else if line.has(LineFlag::Enchant) {
             ModSection::Enchant
-        } else if line.has(LineFlag::Implicit) || self.implicit_count.is_some_and(|n| placed < n) {
+        } else if self.in_granted_skill_section
+            || line.has(LineFlag::Implicit)
+            || self.implicit_count.is_some_and(|n| placed < n)
+        {
             ModSection::Implicit
         } else {
             ModSection::Explicit
@@ -532,28 +551,5 @@ fn parse_affix(value: &str) -> Affix {
         mod_id: mod_id.to_owned(),
         range: range.or((mod_id != "None").then_some(DEFAULT_AFFIX_RANGE)),
         fractured,
-    }
-}
-
-/// Parses requirement text such as `Level 52, 65 (augmented) Str, Dex 20`.
-fn parse_requirements(text: &str, req: &mut Requirements) {
-    for part in text.split(',') {
-        let words: Vec<&str> = part
-            .split_whitespace()
-            .filter(|w| !w.starts_with('('))
-            .collect();
-        let number = words
-            .iter()
-            .find_map(|w| w.parse::<f64>().ok())
-            .map_or(0, to_u32);
-        for word in &words {
-            match *word {
-                "Level" => req.level = number,
-                "Str" => req.strength = number,
-                "Dex" => req.dexterity = number,
-                "Int" => req.intelligence = number,
-                _ => {}
-            }
-        }
     }
 }

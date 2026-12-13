@@ -674,6 +674,8 @@ local affixes_json, clusters_json, affix_count, cluster_count, scalability_json 
 file:write(',\n"item_affixes":', affixes_json)
 file:write(',\n"mod_scalability":', scalability_json)
 if game == "poe2" then
+	local renamed_bases = dofile(src .. "/Data/RenamedBases_1_0.lua")
+	file:write(',\n"renamed_bases":', string_map(renamed_bases))
 	file:write(',\n"planner_mod_order":', dofile(script_dir .. "/export_planner_mod_order.lua")(src, codec))
 	file:write(',\n"jewel_radii":', dofile(script_dir .. "/export_jewel_radii.lua")(src, codec, array))
 end

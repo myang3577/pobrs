@@ -152,3 +152,70 @@ fn fossils_add_the_delve_modifiers_of_jewels_and_gear_but_not_of_cluster_jewels(
     assert!(!sources.contains(&Fossil));
     Ok(())
 }
+
+#[test]
+fn prosperos_coins_roll_coin_pool_and_stay_magic() -> TestResult {
+    let mut app = craft_build(Game::Poe2, "Rarity: NORMAL\nProspero's Coin\nImplicits: 0")?;
+    let coin_bases = json!([{
+        "name": "Prospero's Coin",
+        "base_id": "Metadata/Items/AssassinCoins/AssassinCoin1",
+        "item_type": "Prospero's Coin",
+        "sub_type": null,
+        "socket_limit": null,
+        "tags": ["default"],
+        "implicit": null,
+        "implicit_mod_types": [],
+        "req_level": 0,
+        "req_str": 0,
+        "req_dex": 0,
+        "req_int": 0,
+        "hidden": false,
+        "granted_skills_have_no_reservation": false,
+        "weapon": null,
+        "armour": null,
+        "flask": null,
+        "charm": null,
+        "tincture": null
+    }]);
+    let coin_affixes = json!([
+        affix(
+            "CoinLife1",
+            "prosperos_coin",
+            "prefix",
+            "(3-5)% increased maximum Life",
+            &weighted("default")
+        ),
+        affix(
+            "CoinRes1",
+            "prosperos_coin",
+            "suffix",
+            "+(10-12)% to all Elemental Resistances",
+            &weighted("default")
+        ),
+        affix(
+            "ExplicitLife1",
+            "explicit",
+            "prefix",
+            "+10 to maximum Life",
+            &weighted("default")
+        ),
+    ]);
+    load_affix_data(&mut app, Game::Poe2, coin_bases, coin_affixes)?;
+    let pool = app.available_item_affixes(1, &AffixQuery::default())?;
+    assert_eq!(pool.sources, [AffixSource::ProsperosCoin]);
+    assert!(
+        pool.groups
+            .iter()
+            .all(|g| g.source == AffixSource::ProsperosCoin)
+    );
+    app.apply_item_affix(
+        1,
+        &crate::ApplyAffixRequest {
+            affix_id: "CoinLife1".to_owned(),
+            tag: None,
+        },
+    )?;
+    let text = &app.active_build().ok_or("no build")?.items[0].text;
+    assert!(text.contains("Rarity: MAGIC"), "expected MAGIC: {text}");
+    Ok(())
+}

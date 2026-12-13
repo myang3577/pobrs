@@ -42,7 +42,10 @@ fn gear_slot(game: Game, slot: &str) -> bool {
             slot,
             "Graft 1" | "Graft 2" | "Head" | "Body" | "Arm" | "Leg"
         ),
-        Game::Poe2 => matches!(slot, "Arm 1" | "Arm 2" | "Leg 1" | "Leg 2"),
+        Game::Poe2 => matches!(
+            slot,
+            "Arm 1" | "Arm 2" | "Leg 1" | "Leg 2" | "Prospero's Coin 1" | "Prospero's Coin 2"
+        ),
     }
 }
 
@@ -86,7 +89,7 @@ const POE1_EQUIP_SLOTS: [&str; 24] = [
     "Leg",
 ];
 
-const POE2_EQUIP_SLOTS: [&str; 22] = [
+const POE2_EQUIP_SLOTS: [&str; 24] = [
     "Weapon 1",
     "Weapon 2",
     "Weapon 1 Swap",
@@ -109,6 +112,8 @@ const POE2_EQUIP_SLOTS: [&str; 22] = [
     "Arm 2",
     "Leg 1",
     "Leg 2",
+    "Prospero's Coin 1",
+    "Prospero's Coin 2",
 ];
 
 fn slot_accepts_poe2_flask(slot: &str, base_name: &str) -> bool {
@@ -144,6 +149,9 @@ fn slot_accepts_type(
         "Graft 1" | "Graft 2" => game == Game::Poe1 && item_type == "Graft",
         "Arm 1" | "Arm 2" => limb_matches(item_type, base, base_name, "Arm"),
         "Leg 1" | "Leg 2" => limb_matches(item_type, base, base_name, "Leg"),
+        "Prospero's Coin 1" | "Prospero's Coin 2" => {
+            game == Game::Poe2 && item_type == "Prospero's Coin"
+        }
         "Head" | "Body" | "Arm" | "Leg" if item_type == "Viscera" => {
             let tag = format!("viscera_{}", slot.to_ascii_lowercase());
             base.is_some_and(|base| base.tags.contains(&tag))
@@ -189,9 +197,10 @@ pub fn equipment_slots(
         .or_else(|| bundle.map(|bundle| bundle.tree.tree_version.as_str()))
         .unwrap_or_default();
     let third_ring = output.flags.get("AdditionalRingSlot") == Some(&true);
+    let prosperos_coins = output.flags.get("EnableProsperosCoins") == Some(&true);
     let mut slots: Vec<_> = equip_slots(doc.game)
         .iter()
-        .filter(|slot| available(doc.game, slot, version, third_ring))
+        .filter(|slot| available(doc.game, slot, version, third_ring, prosperos_coins))
         .map(|slot| (*slot).to_owned())
         .collect();
     let sockets = gear_socket_slots(doc, bundle, &slots);
@@ -258,10 +267,16 @@ fn socket_exists(
     item.is_some_and(|item| number <= socket_count(doc, bundle, reader.as_ref(), item))
 }
 
-fn available(game: Game, slot: &str, version: &str, third_ring: bool) -> bool {
+fn available(
+    game: Game,
+    slot: &str,
+    version: &str,
+    third_ring: bool,
+    prosperos_coins: bool,
+) -> bool {
     match game {
         Game::Poe1 => pob_poe1::calc::equipment_slot_available(slot, version, third_ring),
-        Game::Poe2 => pob_poe2::calc::equipment_slot_available(slot, third_ring),
+        Game::Poe2 => pob_poe2::calc::equipment_slot_available(slot, third_ring, prosperos_coins),
     }
 }
 
@@ -277,13 +292,21 @@ pub(in crate::state::items) fn check_slot_available(
         .and_then(|spec| spec.tree_version.as_deref())
         .or_else(|| bundle.map(|bundle| bundle.tree.tree_version.as_str()))
         .unwrap_or_default();
-    let third_ring = match (parent, bundle) {
-        ("Ring 3", Some(bundle)) => {
-            evaluate_build(doc, bundle)?.flags.get("AdditionalRingSlot") == Some(&true)
-        }
-        _ => false,
+    let (third_ring, prosperos_coins) = match (parent, bundle) {
+        ("Ring 3", Some(bundle)) => (
+            evaluate_build(doc, bundle)?.flags.get("AdditionalRingSlot") == Some(&true),
+            false,
+        ),
+        (slot, Some(bundle)) if slot.starts_with("Prospero's Coin") => (
+            false,
+            evaluate_build(doc, bundle)?
+                .flags
+                .get("EnableProsperosCoins")
+                == Some(&true),
+        ),
+        _ => (false, false),
     };
-    if !available(doc.game, parent, version, third_ring)
+    if !available(doc.game, parent, version, third_ring, prosperos_coins)
         || socket.is_some_and(|(parent, number)| !socket_exists(doc, bundle, parent, number))
     {
         return Err(AppError::InvalidInput(format!(
@@ -444,7 +467,7 @@ fn weapon_type(item_type: &str) -> bool {
         || item_type.starts_with("One Hand")
         || matches!(
             item_type,
-            "Claw" | "Dagger" | "Rune Dagger" | "Flail" | "Sceptre" | "Spear" | "Wand" | "TrapTool"
+            "Claw" | "Dagger" | "Rune Dagger" | "Flail" | "Sceptre" | "Spear" | "Wand"
         )
 }
 
@@ -452,7 +475,7 @@ fn two_handed(item_type: &str) -> bool {
     item_type.starts_with("Two Hand")
         || matches!(
             item_type,
-            "Bow" | "Crossbow" | "Staff" | "Warstaff" | "Fishing Rod" | "Talisman"
+            "Bow" | "Crossbow" | "Staff" | "Warstaff" | "Fishing Rod" | "Talisman" | "Trap"
         )
 }
 

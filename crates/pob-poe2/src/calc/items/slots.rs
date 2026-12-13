@@ -13,7 +13,11 @@ use crate::item::{Item, LineFlag, Rarity};
 
 /// Records which of the slots that a modifier gives the build has.
 pub(in crate::calc) fn record_slot_flags(env: &Env, out: &mut CalcOutput) {
-    for name in ["AdditionalRingSlot", "SocketRunesOnCharacter"] {
+    for name in [
+        "AdditionalRingSlot",
+        "EnableProsperosCoins",
+        "SocketRunesOnCharacter",
+    ] {
         if env.has_flag(name) {
             out.set_flag(name, true);
         }
@@ -159,8 +163,14 @@ pub(super) fn disabled_slots(
 
 /// Whether the passives make an equipment slot available.
 #[must_use]
-pub fn equipment_slot_available(slot: &str, third_ring: bool) -> bool {
-    slot != "Ring 3" || third_ring
+pub fn equipment_slot_available(slot: &str, third_ring: bool, prosperos_coins: bool) -> bool {
+    if slot == "Ring 3" {
+        third_ring
+    } else if slot.starts_with("Prospero's Coin") {
+        prosperos_coins
+    } else {
+        true
+    }
 }
 
 /// Whether the item in `slot` counts. `has_flag` tells whether the passives set a flag.
@@ -172,7 +182,9 @@ pub(in crate::calc) fn valid_slot(
     has_flag: impl FnOnce(&str) -> bool,
 ) -> bool {
     if slot.name == "Ring 3" {
-        equipment_slot_available(&slot.name, has_flag("AdditionalRingSlot"))
+        has_flag("AdditionalRingSlot")
+    } else if slot.name.starts_with("Prospero's Coin") {
+        has_flag("EnableProsperosCoins")
     } else {
         valid_off_hand(doc, set, slot, data, has_flag)
     }

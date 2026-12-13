@@ -22,6 +22,7 @@ fn base_pools(game: Game, base: &BaseItemDef) -> &'static [AffixSource] {
             Game::Poe2 => &[AffixSource::Flask],
         },
         "Charm" => &[AffixSource::Charm],
+        "Prospero's Coin" => &[AffixSource::ProsperosCoin],
         _ => match game {
             Game::Poe1 => &[AffixSource::Explicit, AffixSource::Master],
             Game::Poe2 => &[AffixSource::Explicit],
@@ -115,6 +116,7 @@ pub(super) fn is_pool(source: AffixSource) -> bool {
             | AffixSource::Tincture
             | AffixSource::Graft
             | AffixSource::Charm
+            | AffixSource::ProsperosCoin
     )
 }
 
