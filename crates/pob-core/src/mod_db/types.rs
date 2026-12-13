@@ -192,4 +192,15 @@ impl Mod {
         self.tags.push(tag);
         self
     }
+
+    /// Returns true when two modifiers target the same stat, type, flags, and tags
+    /// (`modLib.compareModParams`).
+    #[must_use]
+    pub fn same_params(&self, other: &Self) -> bool {
+        self.name == other.name
+            && self.mod_type == other.mod_type
+            && self.flags == other.flags
+            && self.keyword_flags == other.keyword_flags
+            && self.tags == other.tags
+    }
 }

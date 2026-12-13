@@ -1,5 +1,6 @@
 //! Persistent Spirit buffs, heralds, auras, and active-skill self-buffs (`CalcPerform.lua`).
 
+mod apply;
 mod curses;
 pub(super) mod effect_lists;
 mod export;
@@ -30,13 +31,21 @@ pub(super) use party::{add_enemy_mods as add_party_enemy_mods, apply_party_extra
 pub(in crate::calc) use purple_flames::chaos_gain_per_flame;
 pub(super) use self_curses::apply_self_curses;
 
+use self::apply::{BuffSkip, apply_global_mod, meets_effect_condition, minion_buff};
 use self::curses::{Curse, CurseSource};
 use super::config;
 use super::offence;
 use super::setup::Env;
-use super::skill::minions::{MinionBuff, minion_kind};
+use super::skill::minions::{MinionBuff, MinionCastBuffs, minion_kind};
 use super::skill::presence;
-use super::skill::{self, GlobalMod, MainSkill, totems};
+use super::skill::{self, MainSkill};
+
+/// Position of an active skill within the active skill set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct SkillPos {
+    pub(super) group: usize,
+    pub(super) skill: usize,
+}
 
 /// Buffs collected across enabled skill groups, keyed by buff name.
 #[derive(Default)]
@@ -58,8 +67,12 @@ struct BuffCollector {
     minions: presence::SummonedMinions,
     exposure_effect: BTreeMap<(String, String), f64>,
     totem_auras: BTreeMap<String, Vec<Mod>>,
-    /// Buffs of minions.
+    /// Buffs of minions from player skills.
     minion_buffs: Vec<MinionBuff>,
+    /// Buffs and auras of minion skills on the main minion (`minionBuffs`).
+    minion_cast_buffs: MinionCastBuffs,
+    /// Buffs and auras already affecting the main minion (`AffectedBy<name>`).
+    minion_affected: BTreeSet<String>,
     /// Highest effect of one Withered stack. 0 when no skill inflicts Withered.
     wither_effect: f64,
     /// Buffs of the party members.
@@ -80,13 +93,23 @@ pub(super) fn apply_buffs(
         exports: doc.export_party().then(SkillExports::default),
         ..BuffCollector::default()
     };
-    visit_skills(env, doc, data, &mut |skill_env, group, main| {
-        let envs = BuffEnvs {
-            apply: env,
-            skill: skill_env,
-        };
-        collect_skill(envs, (group, main), data, constants, &mut collector);
-    });
+    {
+        let main_minion = minion_casts::main_minion(env, doc, data, constants);
+        visit_indexed_skills(env, doc, data, &mut |pos, skill_env, group, main| {
+            let envs = BuffEnvs {
+                apply: env,
+                skill: skill_env,
+            };
+            collect_skill(
+                envs,
+                (group, main, pos),
+                main_minion.as_ref(),
+                data,
+                constants,
+                &mut collector,
+            );
+        });
+    }
     let main_is_totem = offence::main_skill_is_totem(env, doc, data, constants);
     let mut totems = Vec::new();
     if main_is_totem
@@ -121,14 +144,29 @@ pub(super) fn visit_skills(
     data: &GameDataBundle,
     visit: &mut dyn FnMut(&Env, &SkillGroup, &MainSkill<'_>),
 ) {
+    visit_indexed_skills(env, doc, data, &mut |_, skill_env, group, main| {
+        visit(skill_env, group, main);
+    });
+}
+
+fn visit_indexed_skills(
+    env: &Env,
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    visit: &mut dyn FnMut(SkillPos, &Env, &SkillGroup, &MainSkill<'_>),
+) {
     let selected = skill::main_group_index(doc);
-    for (index, (group, _)) in skill::groups_with_activity(doc).enumerate() {
-        if !group.enabled && selected != Some(index) {
+    for (group_index, (group, _)) in skill::groups_with_activity(doc).enumerate() {
+        if !group.enabled && selected != Some(group_index) {
             continue;
         }
         let env = env.of_group(doc, group);
-        for main in skill::group_active_skills(group, data) {
-            visit(env, group, &main);
+        for (skill_index, main) in skill::group_active_skills(group, data).enumerate() {
+            let pos = SkillPos {
+                group: group_index,
+                skill: skill_index,
+            };
+            visit(pos, env, group, &main);
         }
     }
 }
@@ -208,35 +246,10 @@ fn build_skill(
     (setup, bonus)
 }
 
-struct BuffSkip {
-    buff_not_player: bool,
-    aura_cannot_affect_self: bool,
-    /// The Remnants of the skill affect allies instead of the player.
-    remnants_affect_allies: bool,
-}
-
-impl BuffSkip {
-    fn of(setup: &skill::SkillSetup, skill_db: &ModDB<'_>, cfg: &EvalConfig) -> Self {
-        let data = |key: &str| setup.data.get(key).is_some_and(|v| *v != 0.0);
-        Self {
-            buff_not_player: data("buffNotPlayer"),
-            aura_cannot_affect_self: data("auraCannotAffectSelf"),
-            remnants_affect_allies: skill_db.flag(&["RemnantsAffectAllies"], cfg),
-        }
-    }
-
-    /// Whether the player does not get the buff or aura.
-    fn skips(&self, gm: &GlobalMod) -> bool {
-        gm.scope.not_player
-            || (gm.effect_type == "Buff" && gm.from_active_skill && self.buff_not_player)
-            || (gm.effect_type == "Aura" && self.aura_cannot_affect_self)
-            || (gm.remnant && self.remnants_affect_allies)
-    }
-}
-
 fn collect_skill(
     envs: BuffEnvs<'_>,
-    (group, main): (&SkillGroup, &MainSkill<'_>),
+    (group, main, pos): (&SkillGroup, &MainSkill<'_>, SkillPos),
+    main_minion: Option<&minion_casts::MainMinion<'_>>,
     data: &GameDataBundle,
     constants: &Poe2Constants,
     collector: &mut BuffCollector,
@@ -278,14 +291,6 @@ fn collect_skill(
     let flames = purple_flames::buff(effect, &setup.types, &skill_db, &cfg);
     let level = skill::gem_level(effect, main.gem, bonus + setup.support_level_bonus);
     let level_def = skill::level_def(effect, level);
-    if let Some(kind) = &minion {
-        let summon = minion_casts::Summon {
-            main,
-            setup: &setup,
-            level,
-        };
-        minion_casts::collect(env, &summon, kind, (data, constants), collector);
-    }
     if let Some(exports) = &mut collector.exports {
         let skill = ExportedSkill {
             skill_db: &skill_db,
@@ -296,23 +301,58 @@ fn collect_skill(
         exports.add_skill(env, &skill, &setup.global_mods, flames.as_ref());
     }
     setup.global_mods.extend(flames);
-    if setup.global_mods.is_empty() {
-        return;
+    if !setup.global_mods.is_empty() {
+        apply_skill_globals(
+            env,
+            group,
+            (&skill_db, &cfg, &mut setup, level_def),
+            data,
+            collector,
+        );
     }
-    let skip = BuffSkip::of(&setup, &skill_db, &cfg);
+    if let Some(kind) = &minion {
+        let summon = minion_casts::Summon {
+            main,
+            setup: &setup,
+            level,
+            pos,
+        };
+        minion_casts::collect(
+            env,
+            &summon,
+            kind,
+            main_minion,
+            (data, constants),
+            collector,
+        );
+    }
+}
+
+fn apply_skill_globals(
+    env: &Env,
+    group: &SkillGroup,
+    (skill_db, cfg, setup, level_def): (
+        &ModDB<'_>,
+        &EvalConfig,
+        &mut skill::SkillSetup,
+        Option<&pob_data_gen::game_data::SkillLevelDef>,
+    ),
+    data: &GameDataBundle,
+    collector: &mut BuffCollector,
+) {
+    let skip = BuffSkip::of(setup, skill_db, cfg);
     let source = CurseSource {
         env,
         group,
-        skill_db: &skill_db,
-        cfg: &cfg,
+        skill_db,
+        cfg,
         types: &setup.types,
         data,
     };
     collector.curses.extend(source.curses(&setup.global_mods));
     let global_mods = std::mem::take(&mut setup.global_mods);
-    let (db, cfg, setup) = (&skill_db, &cfg, &setup);
     let warcry = warcry::WarcrySkill {
-        db,
+        db: skill_db,
         cfg,
         setup,
         level_def,
@@ -322,10 +362,13 @@ fn collect_skill(
             gm = warcry::scaled(env, &warcry, gm);
         }
         config::record_exposure_effect(&setup.mods, &gm.modifier, &mut collector.exposure_effect);
-        collector
-            .minion_buffs
-            .extend(minion_buff(env, &skill_db, cfg, setup, &gm));
-        apply_global_mod(env, &skill_db, cfg, &setup.types, gm, &skip, collector);
+        if let Some(mb) = minion_buff(env, skill_db, cfg, setup, &gm) {
+            collector
+                .minion_affected
+                .insert(gm.effect_name.replace(' ', ""));
+            collector.minion_buffs.push(mb);
+        }
+        apply_global_mod(env, skill_db, cfg, &setup.types, gm, &skip, collector);
     }
 }
 
@@ -344,122 +387,6 @@ fn count_herald_or_aura(effect: &SkillDef, setup: &skill::SkillSetup, c: &mut Bu
     }
 }
 
-/// Scales a debuff that affects the enemy. An aura debuff also scales with the aura effect and
-/// does not apply when auras only affect the player (`CalcPerform.lua:2422-2470`).
-fn apply_enemy_debuff(
-    env: &Env,
-    skill_db: &ModDB<'_>,
-    cfg: &EvalConfig,
-    gm: GlobalMod,
-    collector: &mut BuffCollector,
-) {
-    let magnitude = (1.0 + skill_db.sum(ModType::Inc, &["Magnitude"], cfg) / 100.0)
-        * skill_db.more(&["Magnitude"], cfg);
-    let mult = if gm.effect_type == "AuraDebuff" {
-        if env.db.flag(&["SelfAurasOnlyAffectYou"], cfg) {
-            return;
-        }
-        let names = ["AuraEffect", "BuffEffect", "DebuffEffect"];
-        (1.0 + skill_db.sum(ModType::Inc, &names, cfg) / 100.0)
-            * skill_db.more(&names, cfg)
-            * magnitude
-    } else {
-        // `<Name>Magnitude` scales only the debuff of that name (`CalcPerform.lua:2477-2482`).
-        let specific = format!("{}Magnitude", gm.effect_name.replace(' ', ""));
-        (1.0 + skill_db.sum(ModType::Inc, &["DebuffEffect"], cfg) / 100.0)
-            * skill_db.more(&["DebuffEffect"], cfg)
-            * magnitude
-            * (1.0 + skill_db.sum(ModType::Inc, &[specific.as_str()], cfg) / 100.0)
-            * skill_db.more(&[specific.as_str()], cfg)
-    };
-    let scaled = scale_one(env, gm.modifier, mult.max(0.0));
-    let entry = collector.debuffs.entry(gm.effect_name).or_default();
-    merge_mod(entry, scaled);
-}
-
-fn meets_effect_condition(env: &Env, gm: &GlobalMod, cfg: &EvalConfig) -> bool {
-    gm.effect_cond.as_deref().is_none_or(|cond| {
-        config::has_condition(env, cond, cfg)
-            || env.enemy_db.state.conditions.get(cond) == Some(&true)
-            || env.enemy_db.flag(&[&format!("Condition:{cond}")], cfg)
-    })
-}
-
-/// The buff that minions get from a global modifier.
-fn minion_buff(
-    env: &Env,
-    skill_db: &ModDB<'_>,
-    cfg: &EvalConfig,
-    setup: &skill::SkillSetup,
-    gm: &GlobalMod,
-) -> Option<MinionBuff> {
-    (env.mode.buffs()
-        && matches!(gm.effect_type.as_str(), "Buff" | "Aura")
-        && meets_effect_condition(env, gm, cfg))
-    .then(|| MinionBuff::new(env, skill_db, cfg, setup, gm))
-    .flatten()
-}
-
-fn apply_global_mod(
-    env: &Env,
-    skill_db: &ModDB<'_>,
-    cfg: &EvalConfig,
-    types: &BTreeSet<String>,
-    gm: GlobalMod,
-    skip: &BuffSkip,
-    collector: &mut BuffCollector,
-) {
-    let applies = match gm.effect_type.as_str() {
-        "Buff" | "Aura" | "Warcry" => env.mode.buffs(),
-        // Upstream applies marks in every mode (`CalcPerform.lua:2558`).
-        "Curse" if types.contains("Mark") => true,
-        _ => env.mode.effective(),
-    };
-    if !applies || !meets_effect_condition(env, &gm, cfg) {
-        return;
-    }
-    match gm.effect_type.as_str() {
-        "Buff" | "Aura" => {
-            // The totem copy does not depend on `auraCannotAffectSelf` (`CalcPerform.lua:2349`).
-            if gm.effect_type == "Aura" && !gm.scope.not_player {
-                let dest = collector
-                    .totem_auras
-                    .entry(gm.effect_name.clone())
-                    .or_default();
-                totems::merge_totem_aura(&env.db, skill_db, cfg, &gm.modifier, dest);
-            }
-            if skip.skips(&gm) {
-                return;
-            }
-            let mult = buff_multiplier(env, skill_db, cfg, &gm);
-            if gm.effect_type == "Aura" && ally_aura_wins(env, collector, &gm.effect_name, mult) {
-                return;
-            }
-            let scaled = scale_one(env, gm.modifier, mult);
-            let entry = collector.by_name.entry(gm.effect_name.clone()).or_default();
-            merge_mod(entry, scaled);
-            collector.affected.insert(gm.effect_name.replace(' ', ""));
-            if gm.effect_type == "Aura" && !types.contains("AuraAffectsEnemies") {
-                collector.auras.insert(gm.effect_name);
-            }
-        }
-        "Debuff" | "AuraDebuff" => apply_enemy_debuff(env, skill_db, cfg, gm, collector),
-        "Warcry" => warcry::apply(env, skill_db, gm, collector),
-        _ => {}
-    }
-}
-
-/// Whether a party member has the aura with a greater effect than `mult`, so that it applies in
-/// place of the aura of the skill (`CalcPerform.lua:2373`).
-fn ally_aura_wins(env: &Env, collector: &BuffCollector, name: &str, mult: f64) -> bool {
-    !env.db
-        .flag(&["AlliesAurasCannotAffectSelf"], &EvalConfig::default())
-        && collector
-            .party
-            .aura_effect(name)
-            .is_some_and(|effect| effect / 100.0 > mult)
-}
-
 pub(super) fn skill_cfg(skill: &SkillDef, types: &BTreeSet<String>) -> EvalConfig {
     EvalConfig {
         keyword_flags: skill::keyword_flags_for_types(types),
@@ -470,44 +397,10 @@ pub(super) fn skill_cfg(skill: &SkillDef, types: &BTreeSet<String>) -> EvalConfi
     }
 }
 
-fn buff_multiplier(env: &Env, skill_db: &ModDB<'_>, cfg: &EvalConfig, gm: &GlobalMod) -> f64 {
-    let magnitude = |db: &ModDB<'_>, cfg: &EvalConfig| {
-        (1.0 + db.sum(ModType::Inc, &["Magnitude"], cfg) / 100.0) * db.more(&["Magnitude"], cfg)
-    };
-    if gm.effect_type == "Aura" {
-        let names = [
-            "AuraEffect",
-            "BuffEffect",
-            "BuffEffectOnSelf",
-            "AuraEffectOnSelf",
-            "AuraBuffEffect",
-            "SkillAuraEffectOnSelf",
-        ];
-        let inc = skill_db.sum(ModType::Inc, &names, cfg);
-        let more = skill_db.more(&names, cfg);
-        return ((1.0 + inc / 100.0) * more * magnitude(skill_db, cfg)).max(0.0);
-    }
-    // Only the buff of the active skill reads the modifiers of the skill. The buff of a support
-    // reads those of the player, without a skill (`CalcPerform.lua:2205-2212`).
-    let none = EvalConfig::default();
-    let (store, cfg) = if gm.from_active_skill {
-        (skill_db, cfg)
-    } else {
-        (&env.db, &none)
-    };
-    let effect_key = format!("{}Effect", gm.effect_name.replace(' ', ""));
-    let inc = store.sum(
-        ModType::Inc,
-        &["BuffEffect", "BuffEffectOnSelf", "BuffEffectOnPlayer"],
-        cfg,
-    ) + skill_db.sum(ModType::Inc, &[effect_key.as_str()], cfg);
-    let more = store.more(&["BuffEffect", "BuffEffectOnSelf"], cfg);
-    ((1.0 + inc / 100.0) * more * magnitude(store, cfg)).max(0.0)
-}
-
 fn commit_buffs(env: &mut Env, collector: BuffCollector) {
     env.skill_exposure_effect = collector.exposure_effect;
     env.minion_buffs = collector.minion_buffs;
+    env.minion_cast_buffs = collector.minion_cast_buffs;
     env.party_exports = collector.exports;
     collector.minions.apply(env);
     wither::commit(env, collector.wither_effect);
