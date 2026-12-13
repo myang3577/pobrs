@@ -24,10 +24,10 @@ fn write_multi_tree_dir(prefix: &str) -> Result<(TempDir, GameBundle), Box<dyn s
         serde_json::to_string(&data)?,
     )?;
     fs::write(
-        dir.0.join("tree-poe2-0_5.json"),
+        dir.0.join("tree-poe2-1_0.json"),
         serde_json::to_string(&tree_fixture(
             Game::Poe2,
-            "0_5",
+            "1_0",
             "Sorceress",
             "+10 to Intelligence",
         ))?,
@@ -53,9 +53,9 @@ fn loads_multiple_tree_versions_and_normalizes_lookup() -> TestResult {
     for (version, expected) in [
         (Some("0_3"), "0_3"),
         (Some("0.3"), "0_3"),
-        (Some("0_5"), "0_5"),
-        (Some(" "), "0_5"),
-        (None, "0_5"),
+        (Some("1_0"), "1_0"),
+        (Some(" "), "1_0"),
+        (None, "1_0"),
     ] {
         assert_eq!(bundle.tree_for_version(version)?.tree_version, expected);
     }
@@ -70,7 +70,7 @@ fn unknown_tree_version_error_names_the_version_and_the_available_versions() -> 
             .tree_for_version(Some("0_2"))
             .map(|tree| &tree.tree_version)
             .map_err(|err| err.to_string()),
-        Err("Path of Exile 2 passive tree 0_2 is not available (available: 0_3, 0_5)".to_owned())
+        Err("Path of Exile 2 passive tree 0_2 is not available (available: 0_3, 1_0)".to_owned())
     );
     Ok(())
 }
@@ -81,14 +81,14 @@ fn evaluates_against_spec_tree_version() -> TestResult {
     let xml_03 = "<PathOfBuilding2><Build level=\"10\" className=\"Sorceress\"/>\
         <Tree activeSpec=\"1\"><Spec treeVersion=\"0_3\" classId=\"1\" nodes=\"1,2\"/></Tree>\
         </PathOfBuilding2>";
-    let xml_05 = "<PathOfBuilding2><Build level=\"10\" className=\"Sorceress\"/>\
-        <Tree activeSpec=\"1\"><Spec treeVersion=\"0_5\" classId=\"1\" nodes=\"1,2\"/></Tree>\
+    let xml_10 = "<PathOfBuilding2><Build level=\"10\" className=\"Sorceress\"/>\
+        <Tree activeSpec=\"1\"><Spec treeVersion=\"1_0\" classId=\"1\" nodes=\"1,2\"/></Tree>\
         </PathOfBuilding2>";
 
     let out_03 = evaluate_build(&import_build_input(xml_03)?, &bundle)?;
-    let out_05 = evaluate_build(&import_build_input(xml_05)?, &bundle)?;
+    let out_10 = evaluate_build(&import_build_input(xml_10)?, &bundle)?;
     assert_eq!(out_03.stat("Int"), Some(50.0));
-    assert_eq!(out_05.stat("Int"), Some(20.0));
+    assert_eq!(out_10.stat("Int"), Some(20.0));
     Ok(())
 }
 

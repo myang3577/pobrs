@@ -480,7 +480,7 @@ fn new_build_creates_clean_level_one_build_for_each_game() -> TestResult {
     assert_eq!(fresh.game, Game::Poe2);
     assert_eq!(fresh.meta.level, 1);
     assert_eq!(fresh.meta.class_name.as_deref(), Some("Warrior"));
-    assert_eq!(fresh.specs[0].tree_version.as_deref(), Some("0_5"));
+    assert_eq!(fresh.specs[0].tree_version.as_deref(), Some("1_0"));
     assert_eq!(
         fresh.specs[0].nodes,
         Vec::<u32>::new(),

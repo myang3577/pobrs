@@ -210,10 +210,6 @@ pub struct Poe2GameConstants {
 pub struct Poe2CharacterConstants {
     /// Base presence radius.
     pub base_presence_radius: f64,
-    /// Base trap limit.
-    pub base_number_of_traps_allowed: f64,
-    /// Base mine limit.
-    pub base_number_of_remote_mines_allowed: f64,
     /// Maximum power charges.
     pub max_power_charges: f64,
     /// Maximum frenzy charges.

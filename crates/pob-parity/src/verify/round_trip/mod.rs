@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
-use pob_app::{GameBundle, convert_legacy_specs, export_xml};
+use pob_app::{GameBundle, convert_legacy_formats, export_xml};
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 
@@ -31,7 +31,7 @@ const SHOWN_DIFFERENCES: usize = 5;
 pub(super) fn check_build(build_path: &Path, bundle: &GameBundle) -> Result<(), String> {
     let xml = fs::read_to_string(build_path).map_err(|e| e.to_string())?;
     let mut doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    convert_legacy_specs(&mut doc, bundle);
+    convert_legacy_formats(&mut doc, bundle);
     let saved = export_xml(&doc, Some(bundle), Ok(None));
     let differences = differences(doc.game, &xml, &saved)?;
     if differences.is_empty() {

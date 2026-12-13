@@ -93,8 +93,8 @@ Ultimate Life Flask</Item>
     let usable = eval(&[])?;
     let disabled = eval(&["One Hand Mace"])?;
     for (stat, value) in [
-        ("ActiveTrapLimit", 15.0),
-        ("ActiveMineLimit", 15.0),
+        ("ActiveTrapLimit", 0.0),
+        ("ActiveMineLimit", 0.0),
         ("LifeFlaskRecovery", 920.0),
         ("LifeFlask1MaxCharges", 75.0),
     ] {

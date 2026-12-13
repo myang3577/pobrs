@@ -3,7 +3,8 @@
 mod build_link;
 mod build_sites;
 mod import_link;
-mod legacy_specs;
+mod legacy_config;
+mod legacy_formats;
 mod protocol_link;
 
 use pob_core::Game;
@@ -18,8 +19,8 @@ use crate::{AppError, GameBundle, UnifiedCalcOutput};
 pub use build_link::{BuildLink, find_build_link, is_build_site_url};
 pub use import_link::ImportTarget;
 pub(crate) use import_link::set_import_link;
-pub use legacy_specs::convert_legacy_specs;
-pub(crate) use legacy_specs::is_url_only;
+pub use legacy_formats::convert_legacy_formats;
+pub(crate) use legacy_formats::is_url_only;
 
 /// Identifying metadata of an imported build.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -77,7 +78,7 @@ pub fn settle_imported_build(
     doc: &mut BuildDocument,
     bundle: &GameBundle,
 ) -> Result<UnifiedCalcOutput, AppError> {
-    convert_legacy_specs(doc, bundle);
+    convert_legacy_formats(doc, bundle);
     for spec in &mut doc.specs {
         // A spec of a tree that the bundle does not have stays as it is.
         if let Ok(tree) = bundle.tree_for_version(spec.tree_version.as_deref()) {

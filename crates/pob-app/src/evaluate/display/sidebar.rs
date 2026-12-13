@@ -16,7 +16,7 @@ use crate::evaluate::{AllocationCounts, UnifiedCalcOutput};
 const SECTION_STARTS: &[(&str, &str)] = &[
     ("Str", "Attributes"),
     ("TotalEHP", "Survivability"),
-    ("Darkness", "Pools"),
+    ("Nightguard", "Pools"),
     ("Spirit", "Pools"),
     ("Life", "Pools"),
     ("Evasion", "Defences"),

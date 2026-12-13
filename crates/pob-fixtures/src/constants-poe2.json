@@ -83,8 +83,6 @@
   },
   "character_constants": {
     "base_presence_radius": 40,
-    "base_number_of_traps_allowed": 15,
-    "base_number_of_remote_mines_allowed": 15,
     "max_power_charges": 3,
     "max_frenzy_charges": 3,
     "max_endurance_charges": 3,

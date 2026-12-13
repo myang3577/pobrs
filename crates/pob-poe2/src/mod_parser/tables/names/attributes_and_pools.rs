@@ -15,7 +15,7 @@ phrases! {
         "all attributes" => names(&["Str", "Dex", "Int", "All"]),
         "devotion" => names(&["Devotion"]),
         "tribute" => names(&["Tribute"]),
-        "maximum darkness" => names(&["Darkness"]),
+        "maximum nightguard" => names(&["Nightguard"]),
         "spirit" => names(&["Spirit"]),
         "maximum spirit" => names(&["Spirit"]),
         "life" => names(&["Life"]),

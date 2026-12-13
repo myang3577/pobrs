@@ -14,7 +14,7 @@ use pob_core::Game;
 pub const fn default_tree_version(game: Game) -> &'static str {
     match game {
         Game::Poe1 => "3_30",
-        Game::Poe2 => "0_5",
+        Game::Poe2 => "1_0",
     }
 }
 

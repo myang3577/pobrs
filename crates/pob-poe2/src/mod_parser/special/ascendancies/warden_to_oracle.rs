@@ -86,7 +86,7 @@ special_lines! {
             base("AdditionalCooldownUses", c.num(1))
                 .with_tag(any_skill_type(&["Cold", "Fire", "Lightning"])),
         ],
-        "base maximum darkness is (%d+)" => [flag("PlayerHasDarkness"), base("Darkness", c.num(1))],
+        "base maximum nightguard is (%d+)" => [flag("PlayerHasNightguard"), base("Nightguard", c.num(1))],
         "removes all spirit" => [set("Spirit", 0.0)],
         "(%d+)%% chance to gain (%d+)%% of damage with hits as extra (%a+) damage" => [
             base(&format!("DamageGainAs{}", capitalize(c.text(3))), c.num(2) * (c.num(1) / 100.0))

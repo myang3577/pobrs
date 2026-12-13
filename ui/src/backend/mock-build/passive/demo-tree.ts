@@ -12,7 +12,7 @@ import type {
   TreeNodeView,
 } from "../../types";
 
-const TREE_VERSIONS: Readonly<Record<Game, string>> = { poe1: "3_30", poe2: "0_5" };
+const TREE_VERSIONS: Readonly<Record<Game, string>> = { poe1: "3_30", poe2: "1_0" };
 
 const TREE_KINDS: readonly TreeNodeKind[] = [
   "start",

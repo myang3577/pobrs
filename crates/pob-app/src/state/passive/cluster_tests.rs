@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use super::tests::{TestResult, test_bundle, test_class, test_node};
 use crate::evaluate::active_spec;
-use crate::{AppError, AppState, GameBundle, convert_legacy_specs, export_xml};
+use crate::{AppError, AppState, GameBundle, convert_legacy_formats, export_xml};
 
 fn grouped_node(
     id: u32,
@@ -210,7 +210,7 @@ fn a_version_1_cluster_socket_moves_to_its_current_id() -> TestResult {
 fn a_spec_in_the_current_format_keeps_its_ids() -> TestResult {
     let mut doc = BuildDocument::parse(&medium_cluster_build("clusterHashFormatVersion=\"2\""))?;
     let before = first_spec(&doc)?.clone();
-    convert_legacy_specs(&mut doc, &socket_bundle()?);
+    convert_legacy_formats(&mut doc, &socket_bundle()?);
     assert_eq!(first_spec(&doc)?, &before);
     Ok(())
 }
@@ -225,7 +225,7 @@ fn a_saved_cluster_build_loads_with_its_ids() -> TestResult {
         first_spec(&doc)?.cluster_hash_format,
         ClusterHashFormat::Legacy
     );
-    convert_legacy_specs(&mut doc, &bundle);
+    convert_legacy_formats(&mut doc, &bundle);
     let saved = export_xml(&doc, Some(&bundle), Ok(None));
     assert!(saved.contains("clusterHashFormatVersion=\"2\""), "{saved}");
     let mut loaded = BuildDocument::parse(&saved)?;
@@ -233,7 +233,7 @@ fn a_saved_cluster_build_loads_with_its_ids() -> TestResult {
         first_spec(&loaded)?.cluster_hash_format,
         ClusterHashFormat::Current
     );
-    convert_legacy_specs(&mut loaded, &bundle);
+    convert_legacy_formats(&mut loaded, &bundle);
     assert_eq!(first_spec(&loaded)?.nodes, first_spec(&doc)?.nodes);
     assert_eq!(first_spec(&loaded)?.sockets, first_spec(&doc)?.sockets);
     Ok(())

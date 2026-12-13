@@ -58,8 +58,8 @@ phrases! {
         "per (%d+) spirit" => Scope::default().tag(per_stat("Spirit").div(c.num(1))),
         "per (%d+) spirit, up to a maximum of (%d+)%%" =>
             Scope::default().tag(per_stat("Spirit").div(c.num(1)).limit(c.num(2)).limit_total()),
-        "per (%d+) unreserved darkness" =>
-            Scope::default().tag(per_stat("UnreservedDarkness").div(c.num(1))),
+        "per (%d+) unreserved nightguard" =>
+            Scope::default().tag(per_stat("UnreservedNightguard").div(c.num(1))),
         "per (%d+) accuracy rating" => Scope::default().tag(per_stat("Accuracy").div(c.num(1))),
         "per (%d+) accuracy rating, up to (%d+)%%" =>
             Scope::default().tag(per_stat("Accuracy").div(c.num(1)).limit(c.num(2)).limit_total()),
