@@ -168,10 +168,6 @@
   border-bottom: none;
 }
 
-.preview-gear-row-inactive {
-  opacity: 0.55;
-}
-
 .preview-gear-slot {
   font-size: 0.82rem;
   color: var(--muted);
@@ -197,6 +193,11 @@
 .preview-gear-item:hover,
 .preview-gear-item:focus-visible {
   text-decoration: underline;
+}
+
+.preview-gear-row-inactive > .preview-gear-slot,
+.preview-gear-row-inactive > .preview-gear-item {
+  opacity: 0.55;
 }
 
 .preview-item-tooltip {
