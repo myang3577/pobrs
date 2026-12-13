@@ -222,8 +222,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     strings: evaluated ? DEMO_STRINGS : {},
     supported_breakdown_stats: supportedBreakdownStatsForGame(game),
     warnings: [],
-    weapon_set1_nodes: [],
-    weapon_set2_nodes: [],
+    weapon_set_nodes: [[], [], []],
     ...DEMO_SETS,
   });
 }

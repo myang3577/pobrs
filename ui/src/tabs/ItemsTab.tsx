@@ -51,7 +51,8 @@ function ItemsTab(props: ItemsTabProps): JSX.Element {
             onSetCharacterRune={edits.handleSetCharacterRune}
             items={view.items}
             selectedSlot={view.selectedSlot}
-            useSecondWeaponSet={build?.use_second_weapon_set ?? false}
+            weaponSet={build?.weapon_set ?? 1}
+            weaponSetCount={build?.weapon_set_count ?? 2}
             onSelect={view.handleSelectSlot}
             onToggleFlask={edits.handleToggleFlask}
             onDropItem={edits.handleEquipPoolItem}
@@ -68,7 +69,7 @@ function ItemsTab(props: ItemsTabProps): JSX.Element {
           allItems={view.allItems}
           jewelSockets={build?.jewel_sockets ?? []}
           sets={view.setNames}
-          useSecondWeaponSet={build?.use_second_weapon_set ?? false}
+          weaponSet={build?.weapon_set ?? 1}
           tree={props.tree}
           listBaseItems={listBaseItems}
           availableItemAffixes={props.availableItemAffixes}

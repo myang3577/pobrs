@@ -14,8 +14,7 @@ interface TreeState {
   readonly overrides: BuildView["node_overrides"];
   /** The text of the jewel in each socket, by node ID. */
   readonly jewels: Readonly<Record<number, string>>;
-  readonly weaponSet1: readonly number[];
-  readonly weaponSet2: readonly number[];
+  readonly weaponSetNodes: BuildView["weapon_set_nodes"];
   readonly className: string | null;
   readonly ascendClassName: string | null;
 }
@@ -42,16 +41,15 @@ function nodeChanges(
 }
 
 function weaponSetDiffs(base: TreeState, target: TreeState): readonly WeaponSetDiff[] {
-  const sets = [
-    { base: base.weaponSet1, set_number: 1, target: target.weaponSet1 },
-    { base: base.weaponSet2, set_number: 2, target: target.weaponSet2 },
-  ];
-  return sets.flatMap((set) => {
-    const { added, removed } = nodeChanges(set.base, set.target);
+  return [0, 1, 2].flatMap((index) => {
+    const { added, removed } = nodeChanges(
+      base.weaponSetNodes[index] ?? [],
+      target.weaponSetNodes[index] ?? [],
+    );
     if (added.length === 0 && removed.length === 0) {
       return [];
     }
-    return [{ added_nodes: added, removed_nodes: removed, set_number: set.set_number }];
+    return [{ added_nodes: added, removed_nodes: removed, set_number: index + 1 }];
   });
 }
 

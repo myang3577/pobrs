@@ -155,7 +155,7 @@ describe("item diff previews, swap slots, and jewel/item pool", () => {
     });
 
     const beforeLife = await currentLife(client);
-    fireEvent.click(screen.getByRole("button", { name: "Weapon Set I" }));
+    fireEvent.click(screen.getByRole("button", { name: "Weapon Set II" }));
     await vi.waitFor(async () => {
       await expect(currentLife(client)).resolves.toBe(beforeLife + 80);
     });

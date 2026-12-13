@@ -69,7 +69,7 @@ fn anointed_nodes(
 ) -> Vec<AnointedNode> {
     let gear = active_item_set(doc).into_iter().flat_map(|set| {
         set.slots.iter().filter_map(|slot| {
-            let used = slot.item_id != 0 && slot_in_use(&slot.name, set.use_second_weapon_set);
+            let used = slot.item_id != 0 && slot_in_use(&slot.name, set.weapon_set);
             item_socketed_jewel(doc, set, slot).or(used.then_some(slot.item_id))
         })
     });

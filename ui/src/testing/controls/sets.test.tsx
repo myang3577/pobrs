@@ -155,20 +155,29 @@ describe("set selectors", () => {
     });
   });
 
-  it("toggles the weapon set of the active item set", async () => {
+  it("switches the weapon set of the active item set", async () => {
     const client = await openWithBuild("Items");
-    const toggle = screen.getByRole("button", { name: "Weapon Set I" });
-    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    const set1 = screen.getByRole("button", { name: "Weapon Set I" });
+    const set2 = screen.getByRole("button", { name: "Weapon Set II" });
+    expect(set1.getAttribute("aria-pressed")).toBe("true");
+    expect(set2.getAttribute("aria-pressed")).toBe("false");
     expect(screen.queryByText("Weapon 1 / Weapon 2")).not.toBeNull();
 
-    fireEvent.click(toggle);
-    const swapped = await screen.findByRole("button", { name: "Weapon Set II" });
-    expect(swapped.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(set2);
+    await vi.waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Weapon Set II" }).getAttribute("aria-pressed"),
+      ).toBe("true");
+    });
     expect(screen.queryByText("Weapon 1 Swap / Weapon 2 Swap")).not.toBeNull();
-    await expect(currentBuild(client)).resolves.toMatchObject({ use_second_weapon_set: true });
+    await expect(currentBuild(client)).resolves.toMatchObject({ weapon_set: 2 });
 
-    fireEvent.click(swapped);
-    await screen.findByRole("button", { name: "Weapon Set I" });
+    fireEvent.click(screen.getByRole("button", { name: "Weapon Set I" }));
+    await vi.waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "Weapon Set I" }).getAttribute("aria-pressed"),
+      ).toBe("true");
+    });
   });
 
   it.each([

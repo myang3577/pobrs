@@ -42,7 +42,7 @@ interface ItemPoolProps extends Omit<
   readonly jewelSockets: readonly TreeJewelSocketView[];
   /** The item sets and tree specs of the build, for their names. */
   readonly sets: SetNames;
-  readonly useSecondWeaponSet?: boolean | undefined;
+  readonly weaponSet?: number | undefined;
   readonly canEdit: boolean;
   readonly clusterCrafter?:
     | {

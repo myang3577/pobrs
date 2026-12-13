@@ -4,7 +4,7 @@ use pob_core::build_xml::{BuildDocument, ItemSet};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
-use super::{apply_item, finalize_bonded_items};
+use super::{apply_item, finalize_bonded_items, weapon_set_slot_name};
 use crate::calc::setup::Env;
 
 /// An actor that has only the items of `set` in the slots `slots`. A weapon slot stands for the
@@ -18,9 +18,8 @@ pub(in crate::calc) fn worn_items(
 ) -> Env<'static> {
     let mut actor = Env::new(constants);
     for name in slots {
-        let swapped = set.use_second_weapon_set && name.starts_with("Weapon ");
-        let name = if swapped {
-            format!("{name} Swap")
+        let name = if name.starts_with("Weapon ") {
+            weapon_set_slot_name(name, set.weapon_set)
         } else {
             name.clone()
         };

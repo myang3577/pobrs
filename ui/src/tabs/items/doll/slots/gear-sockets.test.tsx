@@ -81,7 +81,7 @@ function doll(
       slots={slots}
       items={items}
       selectedSlot=""
-      useSecondWeaponSet={false}
+      weaponSet={1}
       onSelect={onSelect}
       onToggleFlask={vi.fn<(slot: string) => Promise<boolean>>()}
     />

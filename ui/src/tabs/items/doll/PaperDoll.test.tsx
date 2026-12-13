@@ -48,7 +48,8 @@ interface DollOptions {
   readonly items?: readonly ItemView[];
   readonly slots?: readonly string[];
   readonly selectedSlot?: string;
-  readonly useSecondWeaponSet?: boolean;
+  readonly weaponSet?: number;
+  readonly weaponSetCount?: number;
   readonly onToggleFlask?: (slot: string) => Promise<boolean>;
 }
 
@@ -65,7 +66,8 @@ function renderDoll(options: DollOptions): Mock<(slot: string) => void> {
       slots={options.slots ?? OLD_TREE_SLOTS}
       items={options.items ?? POE1_ITEMS}
       selectedSlot={options.selectedSlot ?? ""}
-      useSecondWeaponSet={options.useSecondWeaponSet ?? false}
+      weaponSet={options.weaponSet ?? 1}
+      weaponSetCount={options.weaponSetCount ?? 2}
       onSelect={onSelect}
       onToggleFlask={options.onToggleFlask ?? vi.fn<(slot: string) => Promise<boolean>>()}
     />,
@@ -145,7 +147,7 @@ describe(PaperDoll, () => {
   });
 
   it("shows swap weapons in the weapon swap strip while weapon set I is active", () => {
-    const onSelect = renderDoll({ game: "poe1", useSecondWeaponSet: false });
+    const onSelect = renderDoll({ game: "poe1", weaponSet: 1 });
     expect(buttonLabelsIn("Weapon swap")).toStrictEqual([
       "Weapon 1 Swap: Swap Axe",
       "Weapon 2 Swap: empty",
@@ -155,7 +157,7 @@ describe(PaperDoll, () => {
   });
 
   it("swaps weapon cells in the grid and moves primary weapons to the swap strip on set II", () => {
-    renderDoll({ game: "poe1", useSecondWeaponSet: true });
+    renderDoll({ game: "poe1", weaponSet: 2 });
     const grid = screen.getByRole("group", { name: "Equipment" });
     const swap = within(grid).getByRole("button", { name: "Weapon 1 Swap: Swap Axe" });
     const empty = within(grid).getByRole("button", { name: "Weapon 2 Swap: empty" });
@@ -166,6 +168,28 @@ describe(PaperDoll, () => {
     expect(buttonLabelsIn("Weapon swap")).toStrictEqual([
       "Weapon 1: Death's Hand",
       "Weapon 2: empty",
+    ]);
+  });
+
+  it("shows set 3 weapons in the main grid and sets I and II in the swap strip on set III", () => {
+    renderDoll({
+      game: "poe2",
+      items: withIds([
+        item("Weapon 1", "UNIQUE", "Death's Hand"),
+        item("Weapon 1 Swap", "RARE", "Swap Axe"),
+        item("Weapon 1 Set 3", "RARE", "Third Bow"),
+      ]),
+      weaponSet: 3,
+      weaponSetCount: 3,
+    });
+    const grid = screen.getByRole("group", { name: "Equipment" });
+    expect(within(grid).getByRole("button", { name: "Weapon 1 Set 3: Third Bow" })).toBeDefined();
+    expect(within(grid).getByRole("button", { name: "Weapon 2 Set 3: empty" })).toBeDefined();
+    expect(buttonLabelsIn("Weapon swap")).toStrictEqual([
+      "Weapon 1: Death's Hand",
+      "Weapon 2: empty",
+      "Weapon 1 Swap: Swap Axe",
+      "Weapon 2 Swap: empty",
     ]);
   });
 

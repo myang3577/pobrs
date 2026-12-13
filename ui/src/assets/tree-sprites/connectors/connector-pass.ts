@@ -45,6 +45,7 @@ interface EdgeBuckets {
   readonly preview: Path2D;
   readonly set1: Path2D;
   readonly set2: Path2D;
+  readonly set3: Path2D;
   readonly sprites: Readonly<Record<ConnectorState, QueuedConnector[]>>;
 }
 
@@ -150,6 +151,7 @@ function collectEdges(
     previewEnds: new Set(),
     set1: new Path2D(),
     set2: new Path2D(),
+    set3: new Path2D(),
     sprites: { Active: [], Intermediate: [], Normal: [] },
   };
   const arcs = arcIndex(state.graph);
@@ -194,6 +196,12 @@ function flushSpriteLayer(
   }
 }
 
+function strokeWeaponSetEdges(ctx: CanvasRenderingContext2D, buckets: EdgeBuckets): void {
+  strokePath(ctx, buckets.set1, WEAPON_SET_COLORS[1].edge, 2.5);
+  strokePath(ctx, buckets.set2, WEAPON_SET_COLORS[2].edge, 2.5);
+  strokePath(ctx, buckets.set3, WEAPON_SET_COLORS[3].edge, 2.5);
+}
+
 /**
  * Draws all visible passive tree edges: exported connector sprites when ready, colored fallback
  * strokes when sprites are absent or pending, and overlay strokes for weapon sets and hover paths.
@@ -209,8 +217,7 @@ function drawTreeEdges(
   strokePath(ctx, buckets.plain, colors.edge, 1);
   flushSpriteLayer(ctx, sprites, buckets.sprites.Active, { path: buckets.lit, view });
   strokePath(ctx, buckets.lit, colors.allocatedEdge, 2.5);
-  strokePath(ctx, buckets.set1, WEAPON_SET_COLORS[1].edge, 2.5);
-  strokePath(ctx, buckets.set2, WEAPON_SET_COLORS[2].edge, 2.5);
+  strokeWeaponSetEdges(ctx, buckets);
   flushSpriteLayer(ctx, sprites, buckets.sprites.Intermediate, { path: buckets.preview, view });
   strokePath(ctx, buckets.preview, colors.path, 3);
 }

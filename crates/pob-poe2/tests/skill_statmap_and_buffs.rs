@@ -332,7 +332,7 @@ fn gem_entry(skill_id: &str, quality: u32) -> GemSpec {
 
 fn skill_group(skill_id: &str, quality: u32) -> SkillGroup {
     SkillGroup {
-        weapon_sets: pob_core::build_xml::SkillWeaponSets::Both,
+        weapon_sets: pob_core::build_xml::SkillWeaponSets::ALL,
         slot: None,
         enabled: true,
         label: None,

@@ -179,6 +179,25 @@ function parseClusterGraph(
   };
 }
 
+const WEAPON_SET_TUPLE_LENGTH = 3;
+
+function parseWeaponSetNodes(
+  obj: Readonly<Record<string, unknown>>,
+  command: string,
+): BuildView["weapon_set_nodes"] {
+  if (obj["weapon_set_nodes"] === undefined) {
+    return [[], [], []];
+  }
+  const sets = expectArray(obj, "weapon_set_nodes", command);
+  if (sets.length !== WEAPON_SET_TUPLE_LENGTH) {
+    throw invalidResponse(command, "expected 'weapon_set_nodes' to have 3 entries");
+  }
+  const [first = [], second = [], third = []] = sets.map((entry, idx) =>
+    parseNumberArray({ entry }, "entry", `${command}.weapon_set_nodes[${idx}]`),
+  );
+  return [first, second, third];
+}
+
 /** The item pool, custom modifier blocks, jewel, and weapon set fields of a build view. */
 function parseTreeFields(
   obj: Readonly<Record<string, unknown>>,
@@ -191,8 +210,7 @@ function parseTreeFields(
   | "jewel_items"
   | "jewel_sockets"
   | "tree_annotations"
-  | "weapon_set1_nodes"
-  | "weapon_set2_nodes"
+  | "weapon_set_nodes"
 > {
   return {
     all_items: parseAllItems(obj, command),
@@ -201,8 +219,7 @@ function parseTreeFields(
     jewel_items: parseJewelItems(obj, command),
     jewel_sockets: parseJewelSockets(obj, command),
     tree_annotations: parseTreeAnnotations(obj, command),
-    weapon_set1_nodes: parseOptionalNumberArray(obj, "weapon_set1_nodes", command),
-    weapon_set2_nodes: parseOptionalNumberArray(obj, "weapon_set2_nodes", command),
+    weapon_set_nodes: parseWeaponSetNodes(obj, command),
   };
 }
 

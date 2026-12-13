@@ -284,14 +284,14 @@ impl ItemComparisonSnapshot {
         let Some(item) = self.item(self.item_id) else {
             return Vec::new();
         };
-        let second_set = baseline.use_second_weapon_set;
+        let weapon_set = baseline.weapon_set;
         let mut candidates = equipment_slots(&self.doc, Some(&self.bundle), baseline);
         candidates.retain(|slot| {
             let name =
                 equipment_socket(self.doc.game, slot).map_or(slot.as_str(), |(parent, _)| parent);
             match self.doc.game {
-                Game::Poe1 => pob_poe1::calc::slot_in_active_set(Some(name), second_set),
-                Game::Poe2 => pob_poe2::calc::weapon_slot_in_use(name, second_set),
+                Game::Poe1 => pob_poe1::calc::slot_in_active_set(Some(name), weapon_set == 2),
+                Game::Poe2 => pob_poe2::calc::weapon_slot_in_use(name, weapon_set),
             }
         });
         accepted_build_slots(

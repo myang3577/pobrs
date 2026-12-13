@@ -38,8 +38,7 @@ interface TreeDrawing {
   readonly specCompare?: SpecCompareOverlay | undefined;
   /** The power heatmap ring color of each candidate node. */
   readonly power?: ReadonlyMap<number, string> | undefined;
-  readonly weaponSet1: readonly number[];
-  readonly weaponSet2: readonly number[];
+  readonly weaponSetNodes: readonly [readonly number[], readonly number[], readonly number[]];
   readonly view: ViewTransform;
   readonly size: Size;
 }
@@ -71,7 +70,7 @@ type BaseDrawState = Omit<
 
 /** The base draw state. Its identity changes only when the base layer must draw again. */
 function useBaseDrawState(drawing: TreeDrawing): BaseDrawState {
-  const { tree, allocated, game, jewelRadii, view, size, weaponSet1, weaponSet2 } = drawing;
+  const { tree, allocated, game, jewelRadii, view, size, weaponSetNodes } = drawing;
   const { annotations, clusterSockets, power, specCompare } = drawing;
   const { ascendancyName, assetVersion, className, manifest, socketJewels } =
     useContext(TreeArtContext);
@@ -79,8 +78,12 @@ function useBaseDrawState(drawing: TreeDrawing): BaseDrawState {
   const nodeById = useMemo(() => new Map(tree.nodes.map((node) => [node.id, node])), [tree]);
   const allocatedSet = useMemo(() => new Set(allocated), [allocated]);
   const weaponSets = useMemo(
-    () => ({ set1: new Set(weaponSet1), set2: new Set(weaponSet2) }),
-    [weaponSet1, weaponSet2],
+    () => ({
+      set1: new Set(weaponSetNodes[0]),
+      set2: new Set(weaponSetNodes[1]),
+      set3: new Set(weaponSetNodes[2]),
+    }),
+    [weaponSetNodes],
   );
   return useMemo(
     () => ({

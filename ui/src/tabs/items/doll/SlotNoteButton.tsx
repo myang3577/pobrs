@@ -25,8 +25,8 @@ const PLANNER_SLOTS: ReadonlySet<string> = new Set([
   "Weapon 2 Swap",
   "Trinket",
   "Ring 3",
-  "Weapon3",
-  "Offhand3",
+  "Weapon 1 Set 3",
+  "Weapon 2 Set 3",
   "Body Armour",
 ]);
 

@@ -16,8 +16,7 @@ interface TreeSpecSnapshot {
   readonly mastery_effects: BuildView["mastery_effects"];
   readonly node_notes: BuildView["node_notes"];
   readonly node_overrides: BuildView["node_overrides"];
-  readonly weapon_set1_nodes: readonly number[];
-  readonly weapon_set2_nodes: readonly number[];
+  readonly weapon_set_nodes: BuildView["weapon_set_nodes"];
 }
 
 /** A slot of an item set that refers to an item of the shared pool by ID. */
@@ -30,7 +29,7 @@ interface ItemSlotRef {
 /** Item sets keep slot-to-item references, so pool item edits show in every set. */
 interface ItemSetSnapshot {
   readonly items: readonly ItemSlotRef[];
-  readonly use_second_weapon_set: boolean;
+  readonly weapon_set: number;
 }
 
 interface SkillSetSnapshot {
@@ -102,8 +101,7 @@ function emptyTreeSpec(): TreeSpecSnapshot {
     mastery_effects: {},
     node_notes: {},
     node_overrides: [],
-    weapon_set1_nodes: [],
-    weapon_set2_nodes: [],
+    weapon_set_nodes: [[], [], []],
   };
 }
 
@@ -112,7 +110,7 @@ function emptySnapshotOf(kind: SetKind): SetSnapshot {
     return { data: emptyTreeSpec(), kind };
   }
   if (kind === "item_set") {
-    return { data: { items: [], use_second_weapon_set: false }, kind };
+    return { data: { items: [], weapon_set: 1 }, kind };
   }
   if (kind === "skill_set") {
     return { data: { main_socket_group: 1, skills: [] }, kind };
@@ -130,15 +128,14 @@ function captureSnapshot(build: BuildView, kind: SetKind): SetSnapshot {
         mastery_effects: build.mastery_effects,
         node_notes: build.node_notes,
         node_overrides: build.node_overrides,
-        weapon_set1_nodes: build.weapon_set1_nodes,
-        weapon_set2_nodes: build.weapon_set2_nodes,
+        weapon_set_nodes: build.weapon_set_nodes,
       },
       kind,
     };
   }
   if (kind === "item_set") {
     const items = build.items.map(({ active, id, slot }) => ({ active, id, slot }));
-    return { data: { items, use_second_weapon_set: build.use_second_weapon_set }, kind };
+    return { data: { items, weapon_set: build.weapon_set }, kind };
   }
   if (kind === "skill_set") {
     return { data: { main_socket_group: build.main_socket_group, skills: build.skills }, kind };
@@ -274,7 +271,7 @@ function applySnapshot(build: BuildView, snapshot: SetSnapshot): BuildView {
     return {
       ...build,
       items: resolveItems(build, snapshot.data.items),
-      use_second_weapon_set: snapshot.data.use_second_weapon_set,
+      weapon_set: snapshot.data.weapon_set,
     };
   }
   if (snapshot.kind === "skill_set") {

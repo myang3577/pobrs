@@ -10,6 +10,7 @@ import { compatibleSlotsForItem } from "../../../header/item-slots";
 import { equipmentSlots } from "../../../tabs/items/doll/slots/equipment-slots";
 import { isMockJewelText } from "../item-pool";
 import { parseMockItemCraftState } from "../item-controls";
+import { weaponSlotSet } from "../../../header/game-metadata";
 
 interface ItemChangeInput {
   readonly mode: "equip" | "remove";
@@ -37,11 +38,10 @@ function usableSlots(build: BuildView, raw: string): readonly string[] {
     game: build.game,
     isJewel: isMockJewelText(raw),
     raw,
-  }).filter(
-    (slot) =>
-      usable.includes(slot) &&
-      (!slot.startsWith("Weapon ") || slot.endsWith(" Swap") === build.use_second_weapon_set),
-  );
+  }).filter((slot) => {
+    const weaponSet = weaponSlotSet(slot);
+    return usable.includes(slot) && (weaponSet === undefined || weaponSet === build.weapon_set);
+  });
 }
 
 /** Empty slots come first. `deltasOf` calculates the stat changes of one change. */

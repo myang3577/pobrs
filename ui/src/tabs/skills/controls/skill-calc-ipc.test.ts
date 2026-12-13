@@ -110,7 +110,7 @@ describe("skill and gem calc IPC validators and mock backend", () => {
       label: "Boss",
       mainActiveSkill: 2,
       slot: null,
-      weaponSets: "set2",
+      weaponSets: { set1: false, set2: true, set3: false },
     });
 
     expect(invoke.mock.calls).toStrictEqual([
@@ -132,7 +132,7 @@ describe("skill and gem calc IPC validators and mock backend", () => {
             label: "Boss",
             mainActiveSkill: 2,
             slot: null,
-            weaponSets: "set2",
+            weaponSets: { set1: false, set2: true, set3: false },
           },
         },
       ],

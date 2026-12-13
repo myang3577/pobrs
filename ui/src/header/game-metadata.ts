@@ -93,7 +93,20 @@ const POE1_SLOTS: readonly string[] = [
 ];
 
 const POE2_SLOTS: readonly string[] = [
-  ...CORE_SLOTS,
+  "Weapon 1",
+  "Weapon 2",
+  "Weapon 1 Swap",
+  "Weapon 2 Swap",
+  "Weapon 1 Set 3",
+  "Weapon 2 Set 3",
+  "Helmet",
+  "Body Armour",
+  "Gloves",
+  "Boots",
+  "Amulet",
+  "Ring 1",
+  "Ring 2",
+  "Ring 3",
   "Belt",
   "Charm 1",
   "Charm 2",
@@ -106,7 +119,23 @@ const POE2_SLOTS: readonly string[] = [
   "Leg 2",
 ];
 
-const SOCKETABLE_SLOTS: readonly string[] = [...CORE_SLOTS, "Belt"];
+const SOCKETABLE_SLOTS: readonly string[] = [
+  "Weapon 1",
+  "Weapon 2",
+  "Weapon 1 Swap",
+  "Weapon 2 Swap",
+  "Weapon 1 Set 3",
+  "Weapon 2 Set 3",
+  "Helmet",
+  "Body Armour",
+  "Gloves",
+  "Boots",
+  "Amulet",
+  "Ring 1",
+  "Ring 2",
+  "Ring 3",
+  "Belt",
+];
 
 function classesForGame(game: Game): readonly ClassMetadata[] {
   if (game === "poe2") {
@@ -156,6 +185,24 @@ function isToggleableConsumableSlot(game: Game, slot: string): boolean {
   return POE1_TOGGLEABLE_SLOTS.has(slot);
 }
 
+const WEAPON_SET_1 = 1;
+const WEAPON_SET_2 = 2;
+const WEAPON_SET_3 = 3;
+
+/** Weapon set (`1..=3`) of a weapon slot, or `undefined` for non-weapon slots. */
+function weaponSlotSet(slot: string): number | undefined {
+  if (slot === "Weapon 1" || slot === "Weapon 2") {
+    return WEAPON_SET_1;
+  }
+  if (slot === "Weapon 1 Swap" || slot === "Weapon 2 Swap") {
+    return WEAPON_SET_2;
+  }
+  if (slot === "Weapon 1 Set 3" || slot === "Weapon 2 Set 3") {
+    return WEAPON_SET_3;
+  }
+  return undefined;
+}
+
 export {
   ascendanciesForClass,
   classesForGame,
@@ -165,5 +212,6 @@ export {
   POE1_MINOR_GODS,
   slotsForGame,
   socketableSlots,
+  weaponSlotSet,
 };
 export type { ChoiceOption };

@@ -212,24 +212,10 @@ pub(super) fn tree_node_inc_totals(
     (small, time_lost)
 }
 
-/// Nodes that belong only to the weapon set that the item set does not use.
+/// Nodes that belong only to weapon sets that the item set does not use.
 fn inactive_weapon_set_nodes(doc: &BuildDocument, spec: &TreeSpec) -> BTreeSet<u32> {
-    let second = active_item_set(doc).is_some_and(|set| set.use_second_weapon_set);
-    let (active, other) = if second { (2, 1) } else { (1, 2) };
-    let in_active: BTreeSet<u32> = spec
-        .weapon_sets
-        .get(&active)
-        .into_iter()
-        .flatten()
-        .copied()
-        .collect();
-    spec.weapon_sets
-        .get(&other)
-        .into_iter()
-        .flatten()
-        .copied()
-        .filter(|id| !in_active.contains(id))
-        .collect()
+    let active = active_item_set(doc).map_or(1, |set| set.weapon_set);
+    spec.inactive_weapon_set_nodes(active)
 }
 
 fn add_keystone_mods(env: &mut Env, name: &str, source: &str) {
@@ -294,17 +280,23 @@ fn add_scaled(env: &mut Env, result: &ParseResult, line: &str, scale: f64) {
     }
 }
 
-/// Adds the stat lines of a node. A line that the parser cannot fully read is joined with the
-/// lines after it, because the tree data wraps long stats (`PassiveTree.lua:495`).
+/// Adds the stat lines of a node. Embedded newlines are split first, then a line that the parser
+/// cannot fully read is joined with the lines after it, because the tree data wraps long stats
+/// (`PassiveTree.lua:483-500`).
 fn add_node_lines(env: &mut Env, lines: &[String], source: &str, scale: f64) {
+    let split: Vec<&str> = lines
+        .iter()
+        .flat_map(|line| line.split('\n'))
+        .filter(|line| !line.is_empty())
+        .collect();
     let mut index = 0;
-    while index < lines.len() {
-        let line = &lines[index];
+    while index < split.len() {
+        let line = split[index];
         let result = parse_mod_with_source(line, source);
         index += 1;
         if !result.is_complete() {
-            let mut combined = line.clone();
-            let joined = lines[index..]
+            let mut combined = line.to_owned();
+            let joined = split[index..]
                 .iter()
                 .enumerate()
                 .find_map(|(offset, next)| {

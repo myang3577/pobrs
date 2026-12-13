@@ -102,8 +102,8 @@ pub(super) struct Env<'a> {
     pub(super) misc: Poe2MiscConstants,
     /// `data.gameConstants` constants.
     pub(super) game_constants: Poe2GameConstants,
-    /// The environment of the other weapon set, when a skill group uses that set.
-    pub(super) other_set: Option<Box<Env<'static>>>,
+    /// Environments of the other weapon sets, indexed by `set - 1`, when a skill group uses them.
+    pub(super) other_sets: [Option<Box<Env<'static>>>; 3],
 }
 
 impl Env<'_> {
@@ -143,7 +143,7 @@ impl Env<'_> {
             current_ailments: config::CurrentAilments::default(),
             misc: constants.misc,
             game_constants: constants.game_constants,
-            other_set: None,
+            other_sets: [None, None, None],
         }
     }
 
@@ -157,10 +157,8 @@ impl Env<'_> {
 
     /// The environment of the weapon set that `group` uses.
     pub(super) fn of_group(&self, doc: &BuildDocument, group: &SkillGroup) -> &Env<'_> {
-        self.other_set
-            .as_deref()
-            .filter(|_| !weapon_sets::in_use(doc, group))
-            .unwrap_or(self)
+        let set = weapon_sets::group_set(doc, group);
+        self.other_sets[set.index()].as_deref().unwrap_or(self)
     }
 
     /// Returns a child `ModDB` that resolves `actor = "enemy"` against `self.enemy_db`.
@@ -254,8 +252,8 @@ fn passive_env(
     }
     seed_base(&mut env, class, constants);
     config::condition_effects::add_effects(&mut env.db);
-    let second_set = active_item_set(doc).is_some_and(|set| set.use_second_weapon_set);
-    let weapon_set = format!("Condition:WeaponSet{}", if second_set { 2 } else { 1 });
+    let active_set = active_item_set(doc).map_or(1, |set| set.weapon_set);
+    let weapon_set = format!("Condition:WeaponSet{active_set}");
     env.db.add_mod(Mod::flag(&weapon_set));
     tree::apply_tree(&mut env, doc, game);
     // The items read the flags of these modifiers.

@@ -4,8 +4,7 @@ use std::collections::BTreeMap;
 
 use pob_core::Game;
 use pob_core::build_xml::{
-    BuildDocument, GemSpec, MinionChoice, MinionChoiceNames, SkillGroup, SkillSet, SkillWeaponSets,
-    part_key,
+    BuildDocument, GemSpec, MinionChoice, MinionChoiceNames, SkillGroup, SkillSet, part_key,
 };
 
 use crate::element::Element;
@@ -53,8 +52,9 @@ fn group_element(game: Game, group: &SkillGroup) -> Element {
         .attr("mainActiveSkillCalcs", group.main_active_skill_calcs)
         .attr("includeInFullDPS", group.include_in_full_dps)
         .attr_opt("groupCount", group.group_count.as_ref())
-        .attr_opt("set1", sets.map(SkillWeaponSets::set1).as_ref())
-        .attr_opt("set2", sets.map(SkillWeaponSets::set2).as_ref())
+        .attr_opt("set1", sets.map(|s| s.set1).as_ref())
+        .attr_opt("set2", sets.map(|s| s.set2).as_ref())
+        .attr_opt("set3", sets.map(|s| s.set3).as_ref())
         .children(group.gems.iter().map(gem_element))
         .unmodelled(&group.unmodelled)
 }

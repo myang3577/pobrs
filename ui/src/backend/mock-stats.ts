@@ -90,6 +90,25 @@ const MOCK_MAX_ASCENDANCY = 8;
 const MOCK_WEAPON_SET_POINTS = 24;
 
 /** Adds the point budgets. `PoE` 2 does not count the smaller weapon set against the budget. */
+function mockWeaponSetCounts(build: BuildView): {
+  readonly count: number;
+  readonly shared: number;
+  readonly used: readonly [number, number, number];
+} {
+  const used: readonly [number, number, number] = [
+    build.weapon_set_nodes[0].length,
+    build.weapon_set_nodes[1].length,
+    build.weapon_set_nodes[2].length,
+  ];
+  let count = 2;
+  if (used[2] > 0 || build.weapon_set_count === 3) {
+    count = 3;
+  }
+  const active = used.slice(0, count);
+  const shared = active.reduce((sum, value) => sum + value, 0) - Math.max(...active);
+  return { count, shared, used };
+}
+
 function withBudgets(
   build: BuildView,
   counts: Pick<AllocationCounts, "ascendancy" | "points" | "total">,
@@ -103,15 +122,14 @@ function withBudgets(
     const progress = mockProgress(build.game, counts.points);
     return { ...counts, ...budgets, budget_points: counts.points, progress };
   }
-  const set1 = build.weapon_set1_nodes.length;
-  const set2 = build.weapon_set2_nodes.length;
-  const budgetPoints = Math.max(0, counts.points - Math.min(set1, set2));
+  const { count, shared, used } = mockWeaponSetCounts(build);
+  const budgetPoints = Math.max(0, counts.points - shared);
   return {
     ...counts,
     ...budgets,
     budget_points: budgetPoints,
     progress: mockProgress(build.game, budgetPoints),
-    weapon_sets: { max: MOCK_WEAPON_SET_POINTS, set1, set2 },
+    weapon_sets: { count, max: MOCK_WEAPON_SET_POINTS, used },
   };
 }
 

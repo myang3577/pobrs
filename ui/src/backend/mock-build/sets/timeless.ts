@@ -241,10 +241,9 @@ function nearNodes(
   }
   const paths = powerPaths({
     allocated: context.build.allocated_nodes,
-    set1: [],
-    set2: [],
     tree: context.tree,
     weaponSet: 0,
+    weaponSetNodes: [[], [], []],
   });
   return new Set(
     [...paths].filter(([, path]) => path.length <= request.node_distance).map(([id]) => id),

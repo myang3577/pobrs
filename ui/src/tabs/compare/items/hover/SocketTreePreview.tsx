@@ -55,8 +55,7 @@ function SocketCanvas({ build, scene, tree, socket }: SocketCanvasProps): JSX.El
     size: SIZE,
     tree,
     view,
-    weaponSet1: build.weapon_set1_nodes,
-    weaponSet2: build.weapon_set2_nodes,
+    weaponSetNodes: build.weapon_set_nodes,
   });
   return (
     <canvas

@@ -8,6 +8,7 @@
 
 import type {
   GemCorruption,
+  GroupWeaponSets,
   SkillGroupPaste,
   SkillGroupPasteGem,
   SkillWeaponSets,
@@ -28,8 +29,43 @@ const LABEL_LINE = /^Label: (?<value>.+)$/u;
 const SLOT_LINE = /^Slot: (?<value>.+)$/u;
 const WEAPON_SET_LINE = /^Weapon Set: (?<value>.+)$/u;
 
-/** Upstream `GetSocketGroupWeaponSetLabel` text of each choice. */
-const WEAPON_SET_LABELS = { both: "Both", set1: "Set 1", set2: "Set 2" } as const;
+const WEAPON_SET_NUMBERS = /^Sets? (?<sets>[\d, ]+)$/u;
+
+const ALL_WEAPON_SETS: SkillWeaponSets = { set1: true, set2: true, set3: true };
+
+function enabledWeaponSets(flags: readonly boolean[], limit: number): readonly number[] {
+  const result: number[] = [];
+  for (let index = 0; index < limit; index += 1) {
+    if (flags[index] === true) {
+      result.push(index + 1);
+    }
+  }
+  return result;
+}
+
+function formatEnabledSets(enabled: readonly number[]): string {
+  if (enabled.length === 1) {
+    return `Set ${enabled[0]}`;
+  }
+  return `Sets ${enabled.join(", ")}`;
+}
+
+/** Upstream `GetSocketGroupWeaponSetLabel` text of a group's weapon sets. */
+function weaponSetLabel({ count, sets }: GroupWeaponSets): string {
+  const flags = [sets.set1, sets.set2, sets.set3];
+  const activeCount = Math.max(2, Math.min(3, count));
+  if (flags.slice(0, activeCount).every(Boolean)) {
+    if (activeCount === 3) {
+      return "All";
+    }
+    return "Both";
+  }
+  const enabled = enabledWeaponSets(flags, activeCount);
+  if (enabled.length === 0) {
+    return formatEnabledSets(enabledWeaponSets(flags, 3));
+  }
+  return formatEnabledSets(enabled);
+}
 
 function stateText(enabled: boolean): string {
   if (enabled) {
@@ -71,7 +107,7 @@ function groupLines(group: SkillGroupView): string[] {
     lines.push(`Slot: ${group.slot}`);
   }
   if (group.weapon_sets !== null) {
-    lines.push(`Weapon Set: ${WEAPON_SET_LABELS[group.weapon_sets.sets]}`);
+    lines.push(`Weapon Set: ${weaponSetLabel(group.weapon_sets)}`);
   }
   return lines;
 }
@@ -106,15 +142,49 @@ function stringOrNull(value: unknown): string | null {
   return null;
 }
 
-/** The choice of a `SkillWeaponSets` value or of its upstream label. Other values mean both. */
+const SINGLE_WEAPON_SET_LABELS: Readonly<Record<string, SkillWeaponSets>> = {
+  set1: { set1: true, set2: false, set3: false },
+  set2: { set1: false, set2: true, set3: false },
+  set3: { set1: false, set2: false, set3: true },
+};
+
+function weaponSetsFromLabel(value: string): SkillWeaponSets {
+  const legacy = SINGLE_WEAPON_SET_LABELS[value];
+  if (legacy !== undefined) {
+    return legacy;
+  }
+  const match = WEAPON_SET_NUMBERS.exec(value)?.groups?.["sets"];
+  if (match === undefined) {
+    return ALL_WEAPON_SETS;
+  }
+  const parsed: SkillWeaponSets = {
+    set1: match.includes("1"),
+    set2: match.includes("2"),
+    set3: match.includes("3"),
+  };
+  if (parsed.set1 || parsed.set2 || parsed.set3) {
+    return parsed;
+  }
+  return ALL_WEAPON_SETS;
+}
+
+/** The choice of a `SkillWeaponSets` value or of its upstream label. Other values mean all sets. */
 function weaponSets(value: unknown): SkillWeaponSets {
-  if (value === "set1" || value === WEAPON_SET_LABELS.set1) {
-    return "set1";
+  if (isRecord(value)) {
+    const parsed: SkillWeaponSets = {
+      set1: value["set1"] !== false,
+      set2: value["set2"] !== false,
+      set3: value["set3"] !== false,
+    };
+    if (parsed.set1 || parsed.set2 || parsed.set3) {
+      return parsed;
+    }
+    return ALL_WEAPON_SETS;
   }
-  if (value === "set2" || value === WEAPON_SET_LABELS.set2) {
-    return "set2";
+  if (typeof value === "string") {
+    return weaponSetsFromLabel(value);
   }
-  return "both";
+  return ALL_WEAPON_SETS;
 }
 
 function jsonGem(value: unknown): SkillGroupPasteGem | undefined {

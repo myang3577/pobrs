@@ -59,7 +59,7 @@ function renderPoolAndDoll(): {
         slots={DOLL_SLOTS}
         items={NO_EQUIPPED}
         selectedSlot=""
-        useSecondWeaponSet={false}
+        weaponSet={1}
         onSelect={vi.fn<(slot: string) => void>()}
         onToggleFlask={vi.fn<(slot: string) => Promise<boolean>>()}
         onDropItem={equip}

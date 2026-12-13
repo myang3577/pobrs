@@ -69,7 +69,7 @@ describe("mock skill group order commands", () => {
       ],
       include_in_full_dps: true,
       label: "Pasted",
-      weapon_sets: "both",
+      weapon_sets: { set1: true, set2: true, set3: true },
     });
     const pasted = view.skills.at(-1);
     expect(pasted?.label).toBe("Pasted");
@@ -80,7 +80,7 @@ describe("mock skill group order commands", () => {
         enabled: true,
         gems: [],
         include_in_full_dps: false,
-        weapon_sets: "both",
+        weapon_sets: { set1: true, set2: true, set3: true },
       }),
     ).rejects.toThrow("pasted skill group has no gems");
   });

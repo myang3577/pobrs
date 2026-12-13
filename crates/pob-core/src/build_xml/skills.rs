@@ -2,10 +2,134 @@
 
 use std::collections::BTreeMap;
 
+use serde::{Deserialize, Serialize};
+
 use super::minion::MinionChoiceNames;
 use super::reader::Reader;
 use super::unmodelled::{Unmodelled, part_key};
-use super::{BuildXmlError, CalcsChoices, GemSpec, SkillGroup, SkillSet, SkillWeaponSets};
+use super::{BuildXmlError, CalcsChoices, GemSpec, SkillGroup, SkillSet};
+
+/// The weapon sets that a skill group can use (`set1`, `set2`, `set3`). `PoE` 2 only.
+///
+/// At least one set is always enabled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillWeaponSets {
+    /// Whether the group can use weapon set 1.
+    pub set1: bool,
+    /// Whether the group can use weapon set 2.
+    pub set2: bool,
+    /// Whether the group can use weapon set 3.
+    pub set3: bool,
+}
+
+impl Default for SkillWeaponSets {
+    fn default() -> Self {
+        Self::ALL
+    }
+}
+
+impl SkillWeaponSets {
+    /// All three weapon sets enabled.
+    pub const ALL: Self = Self {
+        set1: true,
+        set2: true,
+        set3: true,
+    };
+
+    /// Returns the choice of `set1`, `set2`, and `set3`. A group always uses at least one set, so
+    /// disabling all three enables all three.
+    #[must_use]
+    pub const fn from_flags(set1: bool, set2: bool, set3: bool) -> Self {
+        if set1 || set2 || set3 {
+            Self { set1, set2, set3 }
+        } else {
+            Self::ALL
+        }
+    }
+
+    /// Reads optional XML attributes (`set1`, `set2`, `set3`), matching `SkillsTab:LoadSkill`.
+    /// Groups saved before set 3 existed join set 3 only when both previous sets were enabled.
+    #[must_use]
+    pub const fn from_xml(set1: Option<bool>, set2: Option<bool>, set3: Option<bool>) -> Self {
+        let s1 = match set1 {
+            Some(value) => value,
+            None => true,
+        };
+        let s2 = match set2 {
+            Some(value) => value,
+            None => true,
+        };
+        let s3 = match set3 {
+            Some(value) => value,
+            None => s1 && s2,
+        };
+        Self::from_flags(s1, s2, s3)
+    }
+
+    /// Returns a choice restricted to a single weapon set (`1`, `2`, or `3`).
+    #[must_use]
+    pub const fn only(set: u32) -> Self {
+        match set {
+            1 => Self {
+                set1: true,
+                set2: false,
+                set3: false,
+            },
+            2 => Self {
+                set1: false,
+                set2: true,
+                set3: false,
+            },
+            3 => Self {
+                set1: false,
+                set2: false,
+                set3: true,
+            },
+            _ => Self::ALL,
+        }
+    }
+
+    /// Returns whether the group can use weapon set `set` (`1`, `2`, or `3`).
+    #[must_use]
+    pub const fn contains(self, set: u32) -> bool {
+        match set {
+            1 => self.set1,
+            2 => self.set2,
+            3 => self.set3,
+            _ => false,
+        }
+    }
+
+    /// Returns `[set1, set2, set3]`.
+    #[must_use]
+    pub const fn as_array(self) -> [bool; 3] {
+        [self.set1, self.set2, self.set3]
+    }
+
+    /// Returns whether every available weapon set in `1..=count` is enabled.
+    #[must_use]
+    pub const fn is_all_in(self, count: u32) -> bool {
+        self.set1 && self.set2 && (count < 3 || self.set3)
+    }
+
+    /// Returns the weapon set that the group uses when `item_weapon_set` is active: the active set
+    /// if enabled, otherwise the first enabled set (`SkillsTab:GetSocketGroupWeaponSet`).
+    #[must_use]
+    pub const fn active_set(self, item_weapon_set: u32) -> u32 {
+        if self.contains(item_weapon_set) {
+            return item_weapon_set;
+        }
+        if self.set1 {
+            1
+        } else if self.set2 {
+            2
+        } else if self.set3 {
+            3
+        } else {
+            item_weapon_set
+        }
+    }
+}
 
 /// Skills section values: active skill set ID and skill sets.
 pub(super) type SkillsSection = (u32, Vec<SkillSet>);
@@ -64,6 +188,9 @@ fn read_group(mut node: Reader<'_, '_>) -> Result<SkillGroup, BuildXmlError> {
     if let (Some(part), Some(gem)) = (legacy_skill_part, gems.first_mut()) {
         gem.skill_part = Some(part);
     }
+    let set1 = node.attribute("set1").map(|value| value == "true");
+    let set2 = node.attribute("set2").map(|value| value == "true");
+    let set3 = node.attribute("set3").map(|value| value == "true");
     Ok(SkillGroup {
         slot: node.text("slot"),
         enabled: node.flag("enabled", false) || legacy_enabled,
@@ -74,7 +201,7 @@ fn read_group(mut node: Reader<'_, '_>) -> Result<SkillGroup, BuildXmlError> {
         main_active_skill_calcs: node.parse_or("mainActiveSkillCalcs", 1)?,
         include_in_full_dps: node.flag("includeInFullDPS", false),
         group_count: node.parse("groupCount")?,
-        weapon_sets: SkillWeaponSets::from_flags(node.flag("set1", true), node.flag("set2", true)),
+        weapon_sets: SkillWeaponSets::from_xml(set1, set2, set3),
         gems,
         unmodelled: node.unmodelled()?,
     })

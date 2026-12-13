@@ -1,5 +1,7 @@
 //! Reader for `<Spec>` passive tree elements.
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
 use super::reader::Reader;
@@ -228,4 +230,24 @@ fn read_overrides(
         spec.attribute_overrides.push(entry);
     }
     overrides.unmodelled()
+}
+
+impl TreeSpec {
+    /// Returns nodes allocated only in weapon sets other than `active_weapon_set`.
+    #[must_use]
+    pub fn inactive_weapon_set_nodes(&self, active_weapon_set: u32) -> BTreeSet<u32> {
+        let in_active: BTreeSet<u32> = self
+            .weapon_sets
+            .get(&active_weapon_set)
+            .into_iter()
+            .flatten()
+            .copied()
+            .collect();
+        self.weapon_sets
+            .iter()
+            .filter(|&(&set, _)| set != active_weapon_set)
+            .flat_map(|(_, nodes)| nodes.iter().copied())
+            .filter(|id| !in_active.contains(id))
+            .collect()
+    }
 }

@@ -42,7 +42,10 @@ fn gear_slot(game: Game, slot: &str) -> bool {
             slot,
             "Graft 1" | "Graft 2" | "Head" | "Body" | "Arm" | "Leg"
         ),
-        Game::Poe2 => matches!(slot, "Arm 1" | "Arm 2" | "Leg 1" | "Leg 2"),
+        Game::Poe2 => matches!(
+            slot,
+            "Weapon 1 Set 3" | "Weapon 2 Set 3" | "Arm 1" | "Arm 2" | "Leg 1" | "Leg 2"
+        ),
     }
 }
 
@@ -86,11 +89,13 @@ const POE1_EQUIP_SLOTS: [&str; 24] = [
     "Leg",
 ];
 
-const POE2_EQUIP_SLOTS: [&str; 22] = [
+const POE2_EQUIP_SLOTS: [&str; 24] = [
     "Weapon 1",
     "Weapon 2",
     "Weapon 1 Swap",
     "Weapon 2 Swap",
+    "Weapon 1 Set 3",
+    "Weapon 2 Set 3",
     "Helmet",
     "Body Armour",
     "Gloves",
@@ -132,7 +137,11 @@ fn slot_accepts_type(
     if equipment_socket(game, slot).is_some() {
         return item_type == "Jewel" && (game == Game::Poe2 || base_name.ends_with("Eye Jewel"));
     }
-    match slot.trim_end_matches(" Swap") {
+    let base_slot = slot
+        .strip_suffix(" Swap")
+        .or_else(|| slot.strip_suffix(" Set 3"))
+        .unwrap_or(slot);
+    match base_slot {
         "Weapon 1" => weapon_type(item_type) && !(game == Game::Poe2 && item_type == "Sceptre"),
         "Weapon 2" => {
             matches!(item_type, "Shield" | "Quiver" | "Focus")
@@ -189,9 +198,11 @@ pub fn equipment_slots(
         .or_else(|| bundle.map(|bundle| bundle.tree.tree_version.as_str()))
         .unwrap_or_default();
     let third_ring = output.flags.get("AdditionalRingSlot") == Some(&true);
+    let third_weapon_set = active_item_set_ref(doc).is_some_and(|set| set.weapon_set == 3)
+        || output.flags.get("AdditionalWeaponSet") == Some(&true);
     let mut slots: Vec<_> = equip_slots(doc.game)
         .iter()
-        .filter(|slot| available(doc.game, slot, version, third_ring))
+        .filter(|slot| available(doc.game, slot, version, third_ring, third_weapon_set))
         .map(|slot| (*slot).to_owned())
         .collect();
     let sockets = gear_socket_slots(doc, bundle, &slots);
@@ -258,10 +269,16 @@ fn socket_exists(
     item.is_some_and(|item| number <= socket_count(doc, bundle, reader.as_ref(), item))
 }
 
-fn available(game: Game, slot: &str, version: &str, third_ring: bool) -> bool {
+fn available(
+    game: Game,
+    slot: &str,
+    version: &str,
+    third_ring: bool,
+    third_weapon_set: bool,
+) -> bool {
     match game {
         Game::Poe1 => pob_poe1::calc::equipment_slot_available(slot, version, third_ring),
-        Game::Poe2 => pob_poe2::calc::equipment_slot_available(slot, third_ring),
+        Game::Poe2 => pob_poe2::calc::equipment_slot_available(slot, third_ring, third_weapon_set),
     }
 }
 
@@ -283,7 +300,13 @@ pub(in crate::state::items) fn check_slot_available(
         }
         _ => false,
     };
-    if !available(doc.game, parent, version, third_ring)
+    let third_weapon_set = matches!(parent, "Weapon 1 Set 3" | "Weapon 2 Set 3")
+        && (active_item_set_ref(doc).is_some_and(|set| set.weapon_set == 3)
+            || bundle.is_some_and(|bundle| {
+                evaluate_build(doc, bundle)
+                    .is_ok_and(|out| out.flags.get("AdditionalWeaponSet") == Some(&true))
+            }));
+    if !available(doc.game, parent, version, third_ring, third_weapon_set)
         || socket.is_some_and(|(parent, number)| !socket_exists(doc, bundle, parent, number))
     {
         return Err(AppError::InvalidInput(format!(
@@ -400,6 +423,7 @@ fn off_hand_compatible(
     let main_slot = match slot {
         "Weapon 2" => "Weapon 1",
         "Weapon 2 Swap" => "Weapon 1 Swap",
+        "Weapon 2 Set 3" => "Weapon 1 Set 3",
         _ => return None,
     };
     let data = &bundle.data;

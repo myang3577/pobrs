@@ -449,3 +449,41 @@ fn reads_variant_overrides_and_other_attribute_options() -> TestResult {
     assert_eq!(spec.attribute_overrides[0].str_nodes, [1]);
     Ok(())
 }
+
+#[test]
+fn parses_three_weapon_sets_and_legacy_attributes() -> TestResult {
+    let doc = parse(
+        r#"<PathOfBuilding2>
+            <Build level="1"/>
+            <Tree activeSpec="1"><Spec classId="1" nodes="1,2,3"><WeaponSet3 nodes="2,3"/></Spec></Tree>
+            <Items activeItemSet="1">
+                <ItemSet id="1" weaponSet="3"/>
+                <ItemSet id="2" useSecondWeaponSet="true"/>
+            </Items>
+            <Skills activeSkillSet="1">
+                <SkillSet id="1">
+                    <Skill enabled="true" set1="true" set2="false"/>
+                    <Skill enabled="true" set1="false" set2="false"/>
+                    <Skill enabled="true" set1="false" set2="false" set3="true"/>
+                </SkillSet>
+            </Skills>
+        </PathOfBuilding2>"#,
+    )?;
+    assert_eq!(doc.specs[0].weapon_sets.get(&3), Some(&vec![2, 3]));
+    assert_eq!(doc.item_sets[0].weapon_set, 3);
+    assert_eq!(doc.item_sets[1].weapon_set, 2);
+    let groups = &doc.skill_sets[0].groups;
+    assert_eq!(
+        groups[0].weapon_sets,
+        pob_core::build_xml::SkillWeaponSets::from_flags(true, false, false)
+    );
+    assert_eq!(
+        groups[1].weapon_sets,
+        pob_core::build_xml::SkillWeaponSets::ALL
+    );
+    assert_eq!(
+        groups[2].weapon_sets,
+        pob_core::build_xml::SkillWeaponSets::only(3)
+    );
+    Ok(())
+}

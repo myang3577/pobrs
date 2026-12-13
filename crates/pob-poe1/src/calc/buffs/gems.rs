@@ -462,7 +462,7 @@ pub fn use_second_weapon_set(doc: &pob_core::build_xml::BuildDocument) -> bool {
         .iter()
         .find(|set| set.id == doc.active_item_set)
         .or_else(|| doc.item_sets.first())
-        .is_some_and(|set| set.use_second_weapon_set)
+        .is_some_and(|set| set.weapon_set == 2)
 }
 
 /// Collects the groups whose skills upstream creates, including gem level and quality bonuses:

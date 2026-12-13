@@ -33,7 +33,8 @@ fn view_lists_sets_with_title_fallbacks() -> TestResult {
     assert_eq!(titles(&view.sets.skill_sets), ["Default", "Alt"]);
     assert_eq!(titles(&view.sets.config_sets), ["Default", "Power"]);
     assert_eq!(view.sets.active_spec, 1);
-    assert!(!view.sets.use_second_weapon_set);
+    assert_eq!(view.sets.weapon_set, 1);
+    assert_eq!(view.sets.weapon_set_count, 2);
     Ok(())
 }
 
@@ -64,10 +65,10 @@ fn switching_sets_changes_view_and_stats_and_can_be_undone() -> TestResult {
             .any(|input| input.name == "usePowerCharges")
     );
 
-    let swapped = state.set_weapon_swap(true)?;
-    assert!(swapped.sets.use_second_weapon_set);
+    let swapped = state.set_weapon_set(2)?;
+    assert_eq!(swapped.sets.weapon_set, 2);
     let undone = state.undo_build()?;
-    assert!(!undone.sets.use_second_weapon_set);
+    assert_eq!(undone.sets.weapon_set, 1);
     assert_eq!(undone.sets.active_config_set, 2);
     Ok(())
 }

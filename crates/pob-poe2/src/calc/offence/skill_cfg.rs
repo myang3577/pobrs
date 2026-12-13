@@ -204,7 +204,14 @@ pub(super) fn skill_cfg(
             .iter()
             .map(|t| skill::skill_type_id(t))
             .collect(),
-        slot_name: slot_name.map(|slot| slot.trim_end_matches(" Swap").to_owned()),
+        slot_name: slot_name.map(|slot| {
+            let base = crate::calc::items::base_weapon_slot_name(&slot);
+            if base.len() == slot.len() {
+                slot
+            } else {
+                base.to_owned()
+            }
+        }),
         base_flags: skill_flags,
         // `CalcActiveSkill.lua:688,702`: the effective mode uses the enemy distance.
         distance: env.mode.effective().then(|| env.enemy_distance()),

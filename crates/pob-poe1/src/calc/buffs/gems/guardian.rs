@@ -114,7 +114,7 @@ pub(in crate::calc) fn item_set(doc: &BuildDocument, id: Option<u32>) -> Option<
 }
 
 fn slot_item<'a>(doc: &'a BuildDocument, set: &ItemSet, slot: &str) -> Option<&'a RawItem> {
-    let name = if set.use_second_weapon_set && slot.starts_with("Weapon") {
+    let name = if set.weapon_set == 2 && slot.starts_with("Weapon") {
         format!("{slot} Swap")
     } else {
         slot.to_owned()

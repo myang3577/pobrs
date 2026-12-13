@@ -252,7 +252,7 @@ fn inactive_weapon_swap_socket_groups_are_excluded() -> TestResult {
         groups,
         ..Spec::default()
     })?;
-    swap_doc.item_sets[0].use_second_weapon_set = true;
+    swap_doc.item_sets[0].weapon_set = 2;
     let swap_out = calculate_build(
         &swap_doc,
         &tree(&[START_NODE])?,

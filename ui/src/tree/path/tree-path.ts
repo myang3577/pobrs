@@ -15,6 +15,7 @@ interface WeaponSetPathOptions {
   readonly mode: AllocMode;
   readonly set1: ReadonlySet<number>;
   readonly set2: ReadonlySet<number>;
+  readonly set3?: ReadonlySet<number> | undefined;
 }
 
 interface Graph {
@@ -43,6 +44,9 @@ function setOf(sets: WeaponSetPathOptions | undefined, id: number): AllocMode {
   }
   if (sets.set2.has(id)) {
     return 2;
+  }
+  if (sets.set3?.has(id) === true) {
+    return 3;
   }
   return 0;
 }

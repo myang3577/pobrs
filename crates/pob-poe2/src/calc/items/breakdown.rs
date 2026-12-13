@@ -2,16 +2,14 @@
 
 use pob_core::build_xml::BuildDocument;
 
-use super::{active_item_set, slot_in_use};
+use super::{active_item_set, base_weapon_slot_name, slot_in_use};
 use crate::item::{Item, Rarity};
 
 /// The item of the active item set in `slot`.
 fn equipped_item(doc: &BuildDocument, slot: &str) -> Option<Item> {
     active_item_set(doc).and_then(|set| {
-        let matches = |name: &str| match name.strip_suffix(" Swap") {
-            Some(base) => set.use_second_weapon_set && base == slot,
-            None => slot_in_use(name, set.use_second_weapon_set) && name == slot,
-        };
+        let matches =
+            |name: &str| slot_in_use(name, set.weapon_set) && base_weapon_slot_name(name) == slot;
         let id = set.slots.iter().find(|entry| matches(&entry.name))?.item_id;
         doc.items
             .iter()

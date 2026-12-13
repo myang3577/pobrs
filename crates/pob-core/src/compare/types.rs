@@ -205,10 +205,10 @@ pub struct BuildDiff {
     pub level_base: u32,
     /// Character level of the target.
     pub level_target: u32,
-    /// Whether the base active item set uses the second weapon set.
-    pub use_second_weapon_set_base: bool,
-    /// Whether the target active item set uses the second weapon set.
-    pub use_second_weapon_set_target: bool,
+    /// Active weapon set of the base active item set (`1`, `2`, or `3`).
+    pub weapon_set_base: u32,
+    /// Active weapon set of the target active item set (`1`, `2`, or `3`).
+    pub weapon_set_target: u32,
     /// Differences between the active tree specs.
     pub tree: TreeSpecDiff,
     /// Active item set slots and tree jewel sockets that differ, by slot name.

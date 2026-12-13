@@ -219,8 +219,8 @@ function parseBuildDiff(value: unknown, command: string): BuildDiff {
     skills: parseList({ command, key: "skills", obj }, parseSkillGroupDiff),
     stats: parseList({ command, key: "stats", obj }, parseStatDelta),
     tree: parseTreeSpecDiff(obj["tree"], command),
-    use_second_weapon_set_base: expectBoolean(obj, "use_second_weapon_set_base", command),
-    use_second_weapon_set_target: expectBoolean(obj, "use_second_weapon_set_target", command),
+    weapon_set_base: expectCount(obj, "weapon_set_base", command),
+    weapon_set_target: expectCount(obj, "weapon_set_target", command),
   };
 }
 

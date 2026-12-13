@@ -86,7 +86,7 @@ impl CurseSource<'_> {
         let from_item = self.group.source.is_some();
         let slot = match self.group.slot.as_deref().unwrap_or_default() {
             "Ring 2" | "Ring 3" => "Ring 1",
-            slot => slot.trim_end_matches(" Swap"),
+            slot => crate::calc::items::base_weapon_slot_name(slot),
         };
         let source = match (self.types.contains("Aura"), from_item) {
             (true, _) => 20,

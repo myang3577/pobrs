@@ -159,10 +159,9 @@ pub struct BuildView {
     pub node_overrides: Vec<NodeOverrideView>,
     /// Author notes of nodes of the active tree spec, by node ID. Empty for `PoE` 1.
     pub node_notes: BTreeMap<u32, String>,
-    /// Nodes allocated for weapon set 1 in the active tree spec (`PoE` 2).
-    pub weapon_set1_nodes: Vec<u32>,
-    /// Nodes allocated for weapon set 2 in the active tree spec (`PoE` 2).
-    pub weapon_set2_nodes: Vec<u32>,
+    /// Nodes allocated for each weapon set (`[set1, set2, set3]`) in the active tree spec
+    /// (`PoE` 2).
+    pub weapon_set_nodes: [Vec<u32>; 3],
     /// Allocated jewel sockets of the active tree spec and their jewels.
     pub jewel_sockets: Vec<TreeJewelSocketView>,
     /// Jewel items of the build, for the jewel socket choices.
@@ -198,12 +197,15 @@ fn allocated_nodes(doc: &BuildDocument) -> Vec<u32> {
     active_tree_spec(doc).map_or_default(|spec| spec.nodes.clone())
 }
 
-/// The nodes of one passive tree weapon set of the active spec. The set number is 1 or 2.
-fn weapon_set_nodes(doc: &BuildDocument, set: u32) -> Vec<u32> {
-    active_tree_spec(doc)
-        .and_then(|spec| spec.weapon_sets.get(&set))
-        .cloned()
-        .unwrap_or_default()
+/// The nodes of all three passive tree weapon sets of the active spec (`[set1, set2, set3]`).
+fn all_weapon_set_nodes(doc: &BuildDocument) -> [Vec<u32>; 3] {
+    let nodes = |set| {
+        active_tree_spec(doc)
+            .and_then(|spec| spec.weapon_sets.get(&set))
+            .cloned()
+            .unwrap_or_default()
+    };
+    [nodes(1), nodes(2), nodes(3)]
 }
 
 fn mastery_effects(doc: &BuildDocument) -> BTreeMap<u32, u32> {
@@ -310,6 +312,7 @@ pub(crate) fn build_view(
     let equipment_slots = equipment_slots(doc, bundle.map(Arc::as_ref), &output);
     let (stats, non_finite_stats) = split_stats(output.stats);
     let config_usage = output.config_usage.unwrap_or_default();
+    let sets = set_views(doc, &output.flags);
     let weapon_sets = bundle
         .map(|bundle| skill_group_weapon_sets(doc, bundle))
         .transpose()?
@@ -378,8 +381,7 @@ pub(crate) fn build_view(
         node_notes: active_tree_spec(doc)
             .filter(|_| doc.game == Game::Poe2)
             .map_or_default(|spec| spec.node_notes.clone()),
-        weapon_set1_nodes: weapon_set_nodes(doc, 1),
-        weapon_set2_nodes: weapon_set_nodes(doc, 2),
+        weapon_set_nodes: all_weapon_set_nodes(doc),
         jewel_sockets: jewel_sockets(doc, tree),
         jewel_items: jewel_items(doc),
         cluster_graph: cluster_graph_view(doc, tree, bundle.map(Arc::as_ref)),
@@ -387,7 +389,7 @@ pub(crate) fn build_view(
             .map(|bundle| passive_tree_annotations(doc, bundle))
             .transpose()?
             .unwrap_or_default(),
-        sets: set_views(doc),
+        sets,
         session,
     })
 }
@@ -488,8 +490,8 @@ mod tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let doc = BuildDocument::parse(
             "<PathOfBuilding2><Build level=\"1\" className=\"Witch\"/>\
-             <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2,3,4\">\
-             <WeaponSet1 nodes=\"2,3\"/><WeaponSet2 nodes=\"4\"/></Spec>\
+             <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1,2,3,4,5\">\
+             <WeaponSet1 nodes=\"2,3\"/><WeaponSet2 nodes=\"4\"/><WeaponSet3 nodes=\"5\"/></Spec>\
              <Spec classId=\"1\"/></Tree></PathOfBuilding2>",
         )?;
         let view = build_view(
@@ -501,10 +503,12 @@ mod tests {
             SessionView::default(),
             &mut ItemViewCache::default(),
         )?;
-        assert_eq!(view.weapon_set1_nodes, [2, 3]);
-        assert_eq!(view.weapon_set2_nodes, [4]);
+        assert_eq!(view.weapon_set_nodes, [vec![2, 3], vec![4], vec![5]]);
         let json = serde_json::to_value(&view)?;
-        assert_eq!(json["weapon_set2_nodes"], serde_json::json!([4]));
+        assert_eq!(
+            json["weapon_set_nodes"],
+            serde_json::json!([[2, 3], [4], [5]])
+        );
 
         let mut other = doc;
         other.active_spec = 2;
@@ -517,7 +521,7 @@ mod tests {
             SessionView::default(),
             &mut ItemViewCache::default(),
         )?;
-        assert!(view.weapon_set1_nodes.is_empty() && view.weapon_set2_nodes.is_empty());
+        assert!(view.weapon_set_nodes.iter().all(Vec::is_empty));
         Ok(())
     }
 }

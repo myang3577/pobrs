@@ -32,8 +32,8 @@ pub(super) const INVENTORY_SLOTS: [(&str, &str, u32); 21] = [
     ("Weapon 2 Swap", "Offhand2", 0),
     ("Trinket", "Trinket1", 0),
     ("Ring 3", "Ring3", 0),
-    ("Weapon3", "Weapon3", 0),
-    ("Offhand3", "Offhand3", 0),
+    ("Weapon 1 Set 3", "Weapon3", 0),
+    ("Weapon 2 Set 3", "Offhand3", 0),
     ("Body Armour", "BodyArmour1", 0),
 ];
 

@@ -143,9 +143,9 @@ interface TreeArcView {
   readonly radius: number;
 }
 
-/** Passive tree allocation mode: `0` = main tree, `1` = weapon set 1, `2` = weapon set 2. */
+/** Passive tree allocation mode: `0` = main tree, `1..=3` = weapon sets 1..=3. */
 // oxlint-disable-next-line eslint/no-magic-numbers
-type AllocMode = 0 | 1 | 2;
+type AllocMode = 0 | 1 | 2 | 3;
 
 /** Positioned cluster jewel subgraph nodes and straight edges for the active `PoE` 1 build. */
 interface ClusterGraphView {

@@ -9,50 +9,55 @@ use pob_core::build_xml::{BuildDocument, ItemSet, SkillGroup, SkillWeaponSets};
 use serde::{Deserialize, Serialize};
 
 use super::{Env, active_item_set, apply_group_gems, build_env};
+use crate::calc::items::weapon_slot_set;
 use crate::calc::skill::{self, MainSkill};
 use crate::calc::{Performed, Poe2GameData, offence, perform};
 
 /// Source of the group of a weapon's default attack.
 pub(in crate::calc) const DEFAULT_ATTACK_SOURCE: &str = "Default Attack";
 
-/// One of the two weapon sets.
+/// One of the three weapon sets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum WeaponSet {
+pub(in crate::calc) enum WeaponSet {
     First,
     Second,
+    Third,
 }
 
 impl WeaponSet {
-    const ALL: [Self; 2] = [Self::First, Self::Second];
+    const ALL: [Self; 3] = [Self::First, Self::Second, Self::Third];
+
+    const fn from_number(number: u32) -> Self {
+        match number {
+            2 => Self::Second,
+            3 => Self::Third,
+            _ => Self::First,
+        }
+    }
 
     /// The set that the active item set of `doc` uses.
     fn of_items(doc: &BuildDocument) -> Self {
-        if active_item_set(doc).is_some_and(|set| set.use_second_weapon_set) {
-            Self::Second
-        } else {
-            Self::First
-        }
+        Self::from_number(active_item_set(doc).map_or(1, |set| set.weapon_set))
     }
 
-    const fn other(self) -> Self {
+    pub(in crate::calc) const fn number(self) -> u32 {
         match self {
-            Self::First => Self::Second,
-            Self::Second => Self::First,
+            Self::First => 1,
+            Self::Second => 2,
+            Self::Third => 3,
         }
     }
 
-    const fn index(self) -> usize {
+    pub(in crate::calc) const fn index(self) -> usize {
         match self {
             Self::First => 0,
             Self::Second => 1,
+            Self::Third => 2,
         }
     }
 
     const fn choice(self) -> SkillWeaponSets {
-        match self {
-            Self::First => SkillWeaponSets::Set1,
-            Self::Second => SkillWeaponSets::Set2,
-        }
+        SkillWeaponSets::only(self.number())
     }
 }
 
@@ -64,7 +69,7 @@ pub enum FixedWeaponSets {
     Item,
     /// The skill is the default attack of a weapon.
     DefaultAttack,
-    /// The skill reserves Spirit in both sets.
+    /// The skill reserves Spirit in all sets.
     ReservesInAllSets,
 }
 
@@ -73,10 +78,10 @@ pub enum FixedWeaponSets {
 pub struct GroupWeaponSets {
     /// The sets that the group uses.
     pub sets: SkillWeaponSets,
-    /// Whether the main skill of the group can use the weapons of set 1.
-    pub set1_valid: bool,
-    /// Whether the main skill of the group can use the weapons of set 2.
-    pub set2_valid: bool,
+    /// Number of available weapon sets (`2`, or `3` with `AdditionalWeaponSet` or set 3 active).
+    pub count: u32,
+    /// Whether the main skill of the group can use the weapons of each set (`[set1, set2, set3]`).
+    pub valid: [bool; 3],
     /// Reason that the user cannot choose the sets.
     pub fixed: Option<FixedWeaponSets>,
 }
@@ -87,11 +92,7 @@ fn granting_weapon_set(group: &SkillGroup) -> Option<WeaponSet> {
     if !source.starts_with("Item:") && source != DEFAULT_ATTACK_SOURCE {
         return None;
     }
-    match group.slot.as_deref()? {
-        "Weapon 1" | "Weapon 2" => Some(WeaponSet::First),
-        "Weapon 1 Swap" | "Weapon 2 Swap" => Some(WeaponSet::Second),
-        _ => None,
-    }
+    weapon_slot_set(group.slot.as_deref()?).map(WeaponSet::from_number)
 }
 
 /// The sets that `group` uses, without the automatic choice.
@@ -101,17 +102,31 @@ fn stored_choice(group: &SkillGroup) -> SkillWeaponSets {
 
 /// The set that a choice selects. `items` is the set that the items use.
 const fn selected(choice: SkillWeaponSets, items: WeaponSet) -> WeaponSet {
-    match choice {
-        SkillWeaponSets::Both => items,
-        SkillWeaponSets::Set1 => WeaponSet::First,
-        SkillWeaponSets::Set2 => WeaponSet::Second,
-    }
+    WeaponSet::from_number(choice.active_set(items.number()))
+}
+
+/// The weapon set that `group` uses with `doc`.
+pub(in crate::calc) fn group_set(doc: &BuildDocument, group: &SkillGroup) -> WeaponSet {
+    selected(stored_choice(group), WeaponSet::of_items(doc))
 }
 
 /// Whether the skills of `group` use the weapon set that the items of `doc` use.
 pub(in crate::calc) fn in_use(doc: &BuildDocument, group: &SkillGroup) -> bool {
-    let items = WeaponSet::of_items(doc);
-    selected(stored_choice(group), items) == items
+    group_set(doc, group) == WeaponSet::of_items(doc)
+}
+
+/// Disables the sets in `1..=count` that a group cannot use. Valid sets keep their state, unless
+/// that would leave none enabled (`SkillsTab:ApplySocketGroupWeaponSetValidity`).
+fn apply_validity(stored: SkillWeaponSets, valid: [bool; 3], count: u32) -> SkillWeaponSets {
+    let limit = usize::try_from(count).unwrap_or(2).min(3);
+    let current = stored.as_array();
+    let any_valid = valid[..limit].iter().any(|&ok| ok);
+    let any_valid_enabled = (0..limit).any(|index| valid[index] && current[index]);
+    let mut next = current;
+    for index in 0..limit {
+        next[index] = !any_valid || (valid[index] && (current[index] || !any_valid_enabled));
+    }
+    SkillWeaponSets::from_flags(next[0], next[1], next[2])
 }
 
 /// Whether the skills of `group` affect skills of the other weapon set. A default attack without
@@ -138,7 +153,7 @@ fn use_set(doc: &mut BuildDocument, set: WeaponSet) {
     }
     let index = doc.item_sets.iter().position(|set| set.id == active);
     if let Some(items) = doc.item_sets.get_mut(index.unwrap_or(0)) {
-        items.use_second_weapon_set = set == WeaponSet::Second;
+        items.weapon_set = set.number();
     }
 }
 
@@ -158,7 +173,7 @@ struct SetEnvs<'a> {
     game: Poe2GameData<'a>,
     mode: CalcMode,
     choices: MainGroupChoices,
-    envs: [OnceCell<Env<'static>>; 2],
+    envs: [OnceCell<Env<'static>>; 3],
 }
 
 impl<'a> SetEnvs<'a> {
@@ -173,7 +188,7 @@ impl<'a> SetEnvs<'a> {
             game,
             mode,
             choices,
-            envs: [OnceCell::new(), OnceCell::new()],
+            envs: [OnceCell::new(), OnceCell::new(), OnceCell::new()],
         }
     }
 
@@ -184,7 +199,7 @@ impl<'a> SetEnvs<'a> {
         doc: &'a BuildDocument,
         game: Poe2GameData<'a>,
         (mode, choices): (CalcMode, MainGroupChoices),
-        envs: [Option<Env<'static>>; 2],
+        envs: [Option<Env<'static>>; 3],
     ) -> Self {
         let envs = envs.map(|env| {
             let cell = OnceCell::new();
@@ -203,8 +218,18 @@ impl<'a> SetEnvs<'a> {
         }
     }
 
-    fn into_envs(self) -> [Option<Env<'static>>; 2] {
+    fn into_envs(self) -> [Option<Env<'static>>; 3] {
         self.envs.map(OnceCell::into_inner)
+    }
+
+    /// Number of weapon sets available to the build (`ItemsTab:GetWeaponSetCount`).
+    fn available_count(&self) -> u32 {
+        let items = WeaponSet::of_items(self.doc);
+        if items == WeaponSet::Third || self.get(items).has_flag("AdditionalWeaponSet") {
+            3
+        } else {
+            2
+        }
     }
 
     fn build(&self, set: WeaponSet) -> Env<'static> {
@@ -266,9 +291,10 @@ impl<'a> SetEnvs<'a> {
         })
     }
 
-    /// The weapon sets of the group `group` at `index`. When only one set can use its main skill,
-    /// the group uses that set (`SkillsTab.lua:1458-1495`).
+    /// The weapon sets of the group `group` at `index`. Sets that cannot use its main skill are
+    /// disabled (`SkillsTab:ApplySocketGroupWeaponSetValidity`).
     fn status(&self, index: usize, group: &SkillGroup) -> GroupWeaponSets {
+        let count = self.available_count();
         let group = &*self.main_choices(index, group);
         let granted = granting_weapon_set(group);
         let fixed = if granted.is_some() {
@@ -282,22 +308,22 @@ impl<'a> SetEnvs<'a> {
             (group.enabled && self.reserves_in_all_sets(group))
                 .then_some(FixedWeaponSets::ReservesInAllSets)
         };
-        let [set1_valid, set2_valid] = match (granted, fixed) {
+        let valid = match (granted, fixed) {
             (Some(granted), _) => WeaponSet::ALL.map(|set| set == granted),
-            (None, Some(_)) => [true, true],
-            (None, None) => WeaponSet::ALL.map(|set| self.can_use(group, set)),
+            (None, Some(_)) => [true, true, true],
+            (None, None) => {
+                WeaponSet::ALL.map(|set| set.number() > count || self.can_use(group, set))
+            }
         };
         let sets = match fixed {
-            Some(FixedWeaponSets::ReservesInAllSets) => SkillWeaponSets::Both,
-            None if group.enabled && !(set1_valid && set2_valid) => {
-                SkillWeaponSets::from_flags(set1_valid, set2_valid)
-            }
+            Some(FixedWeaponSets::ReservesInAllSets) => SkillWeaponSets::ALL,
+            None if group.enabled => apply_validity(stored_choice(group), valid, count),
             _ => stored_choice(group),
         };
         GroupWeaponSets {
             sets,
-            set1_valid,
-            set2_valid,
+            count,
+            valid,
             fixed,
         }
     }
@@ -335,12 +361,18 @@ pub fn skill_groups_listed(doc: &BuildDocument) -> Vec<bool> {
     let items = WeaponSet::of_items(doc);
     let groups = groups(doc);
     let main = skill::main_group_index(doc).and_then(|index| groups.get(index));
-    let set = main.map_or(items, |group| selected(stored_choice(group), items));
-    let uses_set = |group: &SkillGroup| selected(stored_choice(group), items) == set;
-    let other_set = (groups.iter()).any(|group| affects_other_set(group) && !uses_set(group));
+    let main_set = main.map_or(items, |group| selected(stored_choice(group), items));
+    let mut active_sets = [false; 3];
+    active_sets[main_set.index()] = true;
+    for group in groups {
+        if affects_other_set(group) {
+            let group_set = selected(stored_choice(group), items);
+            active_sets[group_set.index()] = true;
+        }
+    }
     groups
         .iter()
-        .map(|group| other_set || uses_set(group))
+        .map(|group| active_sets[selected(stored_choice(group), items).index()])
         .collect()
 }
 
@@ -370,8 +402,10 @@ pub(in crate::calc) fn resolve_granted<'a>(
     };
     let set = WeaponSet::of_items(&resolved);
     let mut built = envs.into_envs();
-    if let Some(other) = env.other_set.take() {
-        built[set.other().index()] = Some(*other);
+    for other in WeaponSet::ALL {
+        if let Some(other_env) = env.other_sets[other.index()].take() {
+            built[other.index()] = Some(*other_env);
+        }
     }
     built[set.index()] = Some(env);
     let envs = SetEnvs::with_envs(&granted, game, (mode, choices), built);
@@ -431,25 +465,25 @@ fn resolve_with<'a>(
             group.weapon_sets = selected(choice, items).choice();
         }
     }
+    let count = envs.available_count();
     let mut env = envs.take(set);
-    if other_set_affects(&resolved) {
-        env.other_set = Some(Box::new(envs.take(set.other())));
+    for other in WeaponSet::ALL {
+        if other != set && other.number() <= count && set_affects(&resolved, other) {
+            env.other_sets[other.index()] = Some(Box::new(envs.take(other)));
+        }
     }
     ((Cow::Owned(resolved), env), envs)
 }
 
-/// Whether the passives of the requested set give a flag that item placement needs.
+/// Whether the passives of the requested set (`1`, `2`, or `3`) give a flag that item placement
+/// needs.
 pub(in crate::calc) fn passives_have_flag_in_set(
     doc: &BuildDocument,
     game: Poe2GameData<'_>,
-    second: bool,
+    weapon_set: u32,
     name: &str,
 ) -> bool {
-    let set = if second {
-        WeaponSet::Second
-    } else {
-        WeaponSet::First
-    };
+    let set = WeaponSet::from_number(weapon_set);
     let mut doc = Cow::Borrowed(doc);
     if WeaponSet::of_items(&doc) != set {
         use_set(doc.to_mut(), set);
@@ -457,10 +491,10 @@ pub(in crate::calc) fn passives_have_flag_in_set(
     super::passives_have_flag(&doc, game, name)
 }
 
-fn other_set_affects(doc: &BuildDocument) -> bool {
+fn set_affects(doc: &BuildDocument, target: WeaponSet) -> bool {
     groups(doc)
         .iter()
-        .any(|group| affects_other_set(group) && !in_use(doc, group))
+        .any(|group| affects_other_set(group) && group_set(doc, group) == target)
 }
 
 /// Returns the build `doc`, which [`resolve`] gives, with the skill at `skill_index` of the group
@@ -483,10 +517,13 @@ pub(in crate::calc) fn with_main_skill(
         use_set(&mut main, set);
     }
     let mut envs = SetEnvs::new(&main, game, mode, MainGroupChoices::Main);
+    let count = envs.available_count();
     let set = WeaponSet::of_items(&main);
     let mut env = envs.take(set);
-    if other_set_affects(&main) {
-        env.other_set = Some(Box::new(envs.take(set.other())));
+    for other in WeaponSet::ALL {
+        if other != set && other.number() <= count && set_affects(&main, other) {
+            env.other_sets[other.index()] = Some(Box::new(envs.take(other)));
+        }
     }
     (main, env)
 }

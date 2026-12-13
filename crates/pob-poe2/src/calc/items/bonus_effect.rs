@@ -3,13 +3,14 @@
 
 use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
 
+use super::base_weapon_slot_name;
 use crate::calc::buffs::scale_one;
 use crate::calc::setup::Env;
 
 /// Name of the `EffectOfBonusesFrom<name>` modifier of an item of `item_type` in `slot`.
 pub(super) fn bonus_name(slot: &str, item_type: &str) -> Option<&'static str> {
-    match (slot, item_type) {
-        ("Weapon 2" | "Weapon 2 Swap", "Quiver") => Some("Quiver"),
+    match (base_weapon_slot_name(slot), item_type) {
+        ("Weapon 2", "Quiver") => Some("Quiver"),
         ("Amulet", _) => Some("Amulet"),
         ("Ring 1", _) => Some("Ring 1"),
         ("Ring 2", _) => Some("Ring 2"),
