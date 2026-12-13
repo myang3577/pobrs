@@ -55,13 +55,16 @@ pub(super) fn pass_ailments(
     let (b_hit, b_crit) = flat_ailment_chances(ctx.env, ctx.db, pcfg, "Bleed", ctx.is_hit);
     let (p_hit, p_crit) = flat_ailment_chances(ctx.env, ctx.db, pcfg, "Poison", ctx.is_hit);
     let (ignite_hit, ignite_crit) = threshold_ailment_chances(ctx, pass, &IGNITE_THRESHOLD);
+    let can_deal_dot = !ctx.db.flag(&["DealNoDamageOverTime"], pcfg);
     let mut ailments = Vec::new();
     for (spec, oh, oc) in [
         (&BLEED_SPEC, b_hit, b_crit),
         (&POISON_SPEC, p_hit, p_crit),
         (&IGNITE_SPEC, ignite_hit, ignite_crit),
     ] {
-        let result = resolve_dmg_type(ctx.db, pcfg, pass.hits.can_deal, spec)
+        let result = can_deal_dot
+            .then(|| resolve_dmg_type(ctx.db, pcfg, pass.hits.can_deal, spec))
+            .flatten()
             .and_then(|index| calc_damaging_ailment(ctx, pass, spec, index, oh, oc));
         if let Some((out, prefix)) = hand_output.as_mut() {
             let on_hit = if ctx.ailment_mode_crit { 0.0 } else { oh };

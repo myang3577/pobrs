@@ -98,6 +98,8 @@ pub(super) struct Env<'a> {
     pub loot_rarity_inc: f64,
     /// The Chill and Shock of the player on the enemy.
     pub current_ailments: config::CurrentAilments,
+    /// Fraction of time the enemy has Decay, when this build interacts with it.
+    pub decay_uptime: Option<f64>,
     /// `data.misc` constants.
     pub(super) misc: Poe2MiscConstants,
     /// `data.gameConstants` constants.
@@ -141,6 +143,7 @@ impl Env<'_> {
             class_id: None,
             loot_rarity_inc: 0.0,
             current_ailments: config::CurrentAilments::default(),
+            decay_uptime: None,
             misc: constants.misc,
             game_constants: constants.game_constants,
             other_set: None,

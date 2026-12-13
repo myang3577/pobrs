@@ -66,6 +66,8 @@ phrases! {
         "effect of shrine buffs on you" => names(&["ShrineBuffEffect"]),
         "effect of withered" => names(&["WitherEffect"]),
         "withered magnitude" => names(&["WitherEffect"]),
+        "decay inflicted" => names(&["DecayInflicted"]),
+        "amount of decay inflicted" => names(&["DecayInflicted"]),
         "effect of fully broken armour" => names(&["FullyBrokenArmourEffect"]),
         "warcry effect" => names(&["BuffEffect"]).keywords(KeywordFlags::WARCRY),
         "aspect of the avian buff effect" =>

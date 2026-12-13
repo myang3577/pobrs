@@ -1,6 +1,7 @@
 //! Generic skill `DoT`, culling, combined DPS, and ailment output aggregation (`CalcOffence.lua`).
 
 mod ailment_passes;
+pub(in crate::calc) mod decay;
 
 use pob_core::BreakdownUnit::PerSecond;
 use pob_core::breakdown::StatBreakdown;

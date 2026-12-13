@@ -32,6 +32,7 @@ pub(in crate::calc) use self::ailments::non_damaging::NonDamagingParts;
 use self::burst::{apply_repeats, apply_seals};
 pub(in crate::calc) use self::burst::{repeat_penalty, repeats};
 pub(in crate::calc) use self::costs::list_unpayable_skills;
+pub(super) use self::dot::decay;
 pub(in crate::calc) use self::extra::PoiseDamage;
 pub(super) use self::extra::ancestral_boost::base_mods as ancestral_boost_mods;
 use self::extra::calculate_minion;

@@ -9,6 +9,7 @@ use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
 mod allies;
+mod guard;
 
 /// Highest `LifeLossPrevented` and mind over matter shares in percent.
 const PERCENT_CAP: f64 = 100.0;
@@ -268,15 +269,7 @@ fn mom_breakdown(env: &Env, out: &mut CalcOutput, name: String, source: (f64, f6
 /// Guard absorb rates and aegis values; returns whether a specific type has one.
 fn guard_and_aegis(env: &Env, out: &mut CalcOutput) -> bool {
     let mut specific = false;
-    let shared_rate = sum(env, "GuardAbsorbRate").min(PERCENT_CAP);
-    out.set("sharedGuardAbsorbRate", shared_rate);
-    if shared_rate > 0.0 {
-        let limit = env.db.combine(&["GuardAbsorbLimit"], &cfg());
-        out.set("sharedGuardAbsorb", limit);
-        if let Some(b) = out.breakdown() {
-            breakdown::absorb(b, "sharedGuardAbsorb", "guard", (limit, shared_rate));
-        }
-    }
+    guard::calculate_shared(env, out);
     let mut any_guard = false;
     for name in TYPE_NAMES {
         let rate = sum(env, &format!("{name}GuardAbsorbRate")).min(PERCENT_CAP);
@@ -294,6 +287,9 @@ fn guard_and_aegis(env: &Env, out: &mut CalcOutput) -> bool {
         }
     }
     out.set_flag("AnyGuard", any_guard);
+    if any_guard {
+        out.set_flag("OnlySharedGuard", false);
+    }
     let shared = max_of(env, "AegisValue");
     let shared_elemental = max_of(env, "ElementalAegisValue");
     out.set("sharedAegis", shared);
