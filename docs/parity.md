@@ -143,10 +143,13 @@ calculate the same build file, and every key must match.
 | `uniques` | Each unique item in its slot                                                      |
 | `bases`   | Each item base in its slot, and each rune in each item type that it fits          |
 | `config`  | Each value of a configuration option that is not the default                      |
-| `tree`    | Each keystone, ascendancy node, and mastery effect                                |
+| `tree`    | Each keystone, ascendancy node, ascendancy node variant, and mastery effect       |
 
 Two lines that differ only in their numbers have the same wording. The case ID is
-`<game>/<kind>/<name>`, for example `poe1/mods/#% increased maximum Life`.
+`<game>/<kind>/<name>`, for example `poe1/mods/#% increased maximum Life`. A variant of a PoE 2
+multiple-choice node is a case of its own, such as
+`poe2/tree/ascendancy/Pathfinder/Brew Concoction/Acidic Concoction`. Its build has a
+`<VariantOverride>`, and its control is the build without the node.
 
 ### Files
 
@@ -169,8 +172,11 @@ differs. The scorecard counts a case that changes only missing nested values as 
 ### Capture
 
 ```sh
-tools/parity/capture_matrix.sh <poe1|poe2> <pob_repo> <pobrs-parity>/matrix <jobs>
+tools/parity/capture_matrix.sh <poe1|poe2> <pob_repo> <pobrs-parity>/matrix <jobs> [kind...]
 ```
+
+Without kinds, the capture writes the files of all kinds. With kinds, such as `tree`, it writes only
+the files of those kinds and keeps the files of the other kinds. It always writes the base goldens.
 
 `tools/parity/matrix/` generates the cases from the upstream data. For each change it tries every
 base, and takes the one on which the most values change. If no base changes, it adds an option that
@@ -178,7 +184,8 @@ the line depends on, then the skill that the line names, then the skills of othe
 then puts the line on an item.
 
 `matrix/upstream_errors.lua` lists the changes that stop upstream with an error in Lua. They are not
-cases. The capture fails for any other change that stops upstream.
+cases. The capture fails for any other change that stops upstream, and for a listed change of a
+captured kind that does not stop upstream.
 
 Upstream keeps state between builds in one Lua process. Each case runs in a new process, which is a
 copy of a process that has loaded the data but no build. Thus no case can change another case.

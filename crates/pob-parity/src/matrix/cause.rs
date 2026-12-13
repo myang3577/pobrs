@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use pob_app::GameBundle;
 use pob_core::Game;
+use pob_data_gen::tree::PassiveTreeData;
 
 use super::case::{Change, Matrix, MatrixCase};
 use super::evaluate::Outcome;
@@ -71,22 +72,39 @@ fn item_lines(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// Stat lines of the nodes and mastery effects of a `<Spec>` element.
-fn tree_lines(text: &str, bundle: &GameBundle) -> Vec<String> {
-    let attribute = |name: &str| {
-        text.split_once(&format!(" {name}=\""))
-            .and_then(|(_, rest)| rest.split_once('"'))
-            .map_or("", |(value, _)| value)
+/// Stat lines of the nodes, the chosen variants, and the mastery effects of a `<Spec>` element.
+fn tree_lines(text: &str, tree: &PassiveTreeData) -> Vec<String> {
+    let Ok(doc) = roxmltree::Document::parse(text.trim()) else {
+        return Vec::new();
     };
-    let node_lines = attribute("nodes")
+    let spec = doc.root_element();
+    let variants: Vec<(u32, u32)> = spec
+        .descendants()
+        .filter(|element| element.has_tag_name("VariantOverride"))
+        .filter_map(|element| {
+            let number = |name| element.attribute(name)?.parse().ok();
+            Some((number("nodeId")?, number("effectId")?))
+        })
+        .collect();
+    let node_lines = spec
+        .attribute("nodes")
+        .unwrap_or_default()
         .split(',')
-        .filter_map(|id| bundle.tree.node(id.parse().ok()?))
-        .flat_map(|node| node.stats.iter());
-    let effect = attribute("masteryEffects")
+        .filter_map(|id| tree.node(id.parse().ok()?))
+        .flat_map(|node| {
+            let variant = variants
+                .iter()
+                .find(|(id, _)| *id == node.id)
+                .and_then(|&(_, effect)| node.variant(effect));
+            variant.map_or(&node.stats, |variant| &variant.stats).iter()
+        });
+    let effect = spec
+        .attribute("masteryEffects")
+        .unwrap_or_default()
         .trim_end_matches('}')
         .rsplit(',')
         .next()
-        .and_then(|id| bundle.tree.mastery_effect_stats(id.parse().ok()?))
+        .and_then(|id| tree.mastery_effect_stats(id.parse().ok()?))
         .unwrap_or_default();
     node_lines
         .chain(effect)
@@ -147,7 +165,7 @@ impl<'a> Causes<'a> {
         let wordings: BTreeSet<String> = case
             .regions()
             .flat_map(|(region, text)| match region {
-                "Tree" => tree_lines(text, self.bundle),
+                "Tree" => tree_lines(text, &self.bundle.tree),
                 _ if text.contains("<Item ") => item_lines(text),
                 _ => Vec::new(),
             })
@@ -213,6 +231,30 @@ mod tests {
             assert!(!is_parsed(game, "Unknown text"));
         }
         assert!(is_parsed(Game::Poe2, "Grants Skill: Level 5 Blink"));
+    }
+
+    #[test]
+    fn reads_the_lines_of_the_chosen_variant() -> Result<(), serde_json::Error> {
+        let node = |id: u32, variants: serde_json::Value| {
+            serde_json::json!({
+                "id": id, "name": format!("Node {id}"), "kind": "notable", "stats": [format!("Node {id}")],
+                "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
+                "out_edges": [], "in_edges": [], "grant_passive_points": 0, "variants": variants
+            })
+        };
+        let tree: PassiveTreeData = serde_json::from_value(serde_json::json!({
+            "game": "poe2", "tree_version": "1_0", "upstream_commit": "t", "groups": [],
+            "classes": [], "mastery_effects": {},
+            "nodes": [
+                node(1, serde_json::json!([])),
+                node(2, serde_json::json!([{"effect_id": 7, "name": "Seven", "stats": ["Seven"]}])),
+            ]
+        }))?;
+        let spec = |overrides: &str| format!(r#"<Spec nodes="1,2">{overrides}</Spec>"#);
+        assert_eq!(tree_lines(&spec(""), &tree), ["Node 1", "Node 2"]);
+        let chosen = spec(r#"<Overrides><VariantOverride nodeId="2" effectId="7"/></Overrides>"#);
+        assert_eq!(tree_lines(&chosen, &tree), ["Node 1", "Seven"]);
+        Ok(())
     }
 
     #[test]
