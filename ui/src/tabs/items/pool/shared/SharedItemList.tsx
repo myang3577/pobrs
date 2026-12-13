@@ -6,7 +6,7 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import { ConfirmButton } from "../../../../shared/ConfirmButton";
+import { ConfirmButton } from "../../../../shared/confirm-button/ConfirmButton";
 import type { JSX } from "react";
 import type { SharedItems } from "./use-shared-items";
 

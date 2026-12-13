@@ -11,7 +11,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { DuplicateSetInput, NamedSetSummary, SetKind } from "../../backend/types";
-import { ConfirmButton } from "../../shared/ConfirmButton";
+import { ConfirmButton } from "../../shared/confirm-button/ConfirmButton";
 import type { JSX } from "react";
 import { SetRenameForm } from "./SetRenameForm";
 import { useState } from "react";

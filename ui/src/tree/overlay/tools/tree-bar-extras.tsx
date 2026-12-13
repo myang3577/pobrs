@@ -11,7 +11,7 @@ import type {
   TreeJewelSocketView,
 } from "../../../backend/types";
 import type { TreeSpecBarProps, TreeSpecHandlers } from "./TreeSpecBar";
-import { ConfirmButton } from "../../../shared/ConfirmButton";
+import { ConfirmButton } from "../../../shared/confirm-button/ConfirmButton";
 import type { JSX } from "react";
 import { JewelSockets } from "./JewelSockets";
 import { ResetTreeControl } from "./ResetTreeControl";

@@ -10,7 +10,7 @@
 import type { BuildView, Game, GemOption, IpcClient } from "../../../backend/types";
 import type { ComponentProps, JSX } from "react";
 import type { BuildEdits } from "../../../state/edits/use-build-edits";
-import { ConfirmButton } from "../../../shared/ConfirmButton";
+import { ConfirmButton } from "../../../shared/confirm-button/ConfirmButton";
 import type { GameList } from "../../use-game-list";
 import { GemTooltipProvider } from "../../../assets/ui-art/gem-tooltip/GemTooltipProvider";
 import { SkillGroupCard } from "../SkillGroupCard";

@@ -4,7 +4,7 @@
 // Positions of the list read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
-import { ConfirmButton } from "../../../shared/ConfirmButton";
+import { ConfirmButton } from "../../../shared/confirm-button/ConfirmButton";
 import type { JSX } from "react";
 import { SetRenameForm } from "../../../tabs/sets/SetRenameForm";
 import type { TreeSpecHandlers } from "../../overlay/tools/TreeSpecBar";

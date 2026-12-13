@@ -1,4 +1,4 @@
-import { ConfirmButton } from "../../../shared/ConfirmButton";
+import { ConfirmButton } from "../../../shared/confirm-button/ConfirmButton";
 import type { JSX } from "react";
 
 /** The Reset Tree button with its inline confirm step. Undo restores the tree. */
