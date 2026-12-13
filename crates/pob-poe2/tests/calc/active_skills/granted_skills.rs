@@ -2,12 +2,13 @@
 //! count in Full DPS.
 
 use super::{gem, spell};
-use crate::common::builders::{num, tree_and_constants};
+use crate::common::builders::{num, tree_and_constants, weapon_base};
 use crate::common::{eval_build_with_gems, map_entry, skill_def};
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe2::calc::{
     CalcOutput, Poe2GameData, calculate_build, gem_states, group_active_skill_entries,
+    with_granted_groups,
 };
 use serde_json::{Value, json};
 
@@ -353,5 +354,113 @@ fn skill_without_stat_sets_is_excluded_from_active_skills() -> Result<(), String
     let out = calculate_build(&doc, &tree, &data, &constants).output;
     assert_eq!(num(&out, "FireMinBase")?, 10.0);
     assert!(num(&out, "TotalDPS")? > 0.0);
+    Ok(())
+}
+
+fn default_attack_skill_ids(
+    game: &Poe2GameData<'_>,
+    weapon1: Option<&str>,
+    weapon2: Option<&str>,
+) -> Result<Vec<String>, String> {
+    let item = |id: u32, base: Option<&str>| {
+        base.map_or_else(String::new, |base| {
+            format!("<Item id=\"{id}\">\nRarity: NORMAL\n{base}\n</Item>")
+        })
+    };
+    let slot = |id: u32, name: &str, base: Option<&str>| {
+        base.map_or_else(String::new, |_| {
+            format!("<Slot name=\"{name}\" itemId=\"{id}\"/>")
+        })
+    };
+    let items = format!("{}{}", item(1, weapon1), item(2, weapon2));
+    let slots = format!(
+        "{}{}",
+        slot(1, "Weapon 1", weapon1),
+        slot(2, "Weapon 2", weapon2)
+    );
+    let xml = format!(
+        "<PathOfBuilding2><Build level=\"1\" className=\"Ranger\" mainSocketGroup=\"1\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree>\
+         <Items activeItemSet=\"1\">{items}<ItemSet id=\"1\">{slots}</ItemSet></Items>\
+         <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"/></Skills></PathOfBuilding2>"
+    );
+    let doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
+    let synced = with_granted_groups(&doc, game).unwrap_or(doc);
+    Ok(synced.skill_sets[0]
+        .groups
+        .iter()
+        .filter(|g| g.source.as_deref() == Some("Default Attack"))
+        .flat_map(|g| g.gems.iter().filter_map(|gem| gem.skill_id.clone()))
+        .collect())
+}
+
+#[test]
+fn equipped_weapons_grant_default_attacks_from_game_data() -> Result<(), String> {
+    let (tree, constants) = tree_and_constants(&[])?;
+    let attack = |id: &str| skill_def(id, Some(1.0), &["Attack"], &["attack"], &json!([]));
+    let buckler_base = json!({
+        "name": "Leather Buckler", "item_type": "Shield", "sub_type": "Evasion",
+        "tags": ["shield", "buckler"], "implicit_mod_types": [],
+        "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+        "granted_skills_have_no_reservation": false,
+        "armour": {"armour_min": 0, "armour_max": 0, "evasion_min": 10, "evasion_max": 10,
+            "energy_shield_min": 0, "energy_shield_max": 0, "ward_min": 0, "ward_max": 0,
+            "block_chance": 20, "movement_penalty": 0}
+    });
+    let bases = json!([
+        weapon_base("Glass Shank", "Dagger", 10.0, 5.0, 1.5, None),
+        weapon_base("Longsword", "Two Hand Sword", 20.0, 5.0, 1.2, None),
+        weapon_base("Short Bow", "Bow", 15.0, 5.0, 1.3, None),
+        weapon_base("Broadsword", "One Hand Sword", 12.0, 5.0, 1.4, None),
+        buckler_base,
+    ]);
+    let skills = json!([
+        attack("MeleeDaggerPlayer"),
+        attack("Melee2HSwordPlayer"),
+        attack("MeleeBowPlayer"),
+        attack("MeleeSwordShieldPlayer"),
+        attack("Melee1HSwordPlayer"),
+        attack("ParryPlayer"),
+    ]);
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe2",
+        "upstream_commit": "t",
+        "bases": bases,
+        "gems": [],
+        "skills": skills,
+    })))
+    .map_err(|e| e.to_string())?;
+    let game = Poe2GameData {
+        tree: &tree,
+        data: &data,
+        constants: &constants,
+        conquest_source: None,
+    };
+
+    assert_eq!(
+        default_attack_skill_ids(&game, Some("Glass Shank"), None)?,
+        ["MeleeDaggerPlayer"]
+    );
+    assert_eq!(
+        default_attack_skill_ids(&game, Some("Longsword"), None)?,
+        ["Melee2HSwordPlayer"]
+    );
+    assert_eq!(
+        default_attack_skill_ids(&game, Some("Short Bow"), None)?,
+        ["MeleeBowPlayer"]
+    );
+    assert_eq!(
+        default_attack_skill_ids(&game, Some("Broadsword"), Some("Leather Buckler"))?,
+        ["MeleeSwordShieldPlayer"]
+    );
+    assert_eq!(
+        default_attack_skill_ids(&game, Some("Broadsword"), None)?,
+        ["Melee1HSwordPlayer"]
+    );
+    // Main-hand `"Any"` is never used as a fallback for an unarmed off-hand buckler.
+    assert_eq!(
+        default_attack_skill_ids(&game, None, Some("Leather Buckler"))?,
+        [] as [&str; 0]
+    );
     Ok(())
 }

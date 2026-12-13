@@ -7,36 +7,25 @@ use super::MainSkill;
 /// Skill that a build without an active skill uses (`MeleeUnarmedPlayer` upstream).
 pub(super) const DEFAULT_ATTACK: &str = "MeleeUnarmedPlayer";
 
-/// Default attacks of each pair of main-hand and off-hand class (`CharacterMeleeSkills.lua`).
-/// Upstream has no gem for the other pairs, so they grant nothing (`Data.lua:1117-1125`).
-const CHARACTER_MELEE_SKILLS: [(&str, &str, &str); 15] = [
-    ("Bow", "Unarmed", "MeleeBowPlayer"),
-    ("Crossbow", "Unarmed", "MeleeCrossbowPlayer"),
-    ("One Hand Mace", "One Hand Mace", "MeleeMaceMacePlayer"),
-    ("One Hand Mace", "Two Hand Mace", "MeleeMaceMacePlayer"),
-    ("One Hand Mace", "Unarmed", "Melee1HMacePlayer"),
-    ("Spear", "Buckler", "MeleeSpearOffHandPlayer"),
-    ("Spear", "Buckler", "SpearThrowPlayer"),
-    ("Spear", "Unarmed", "MeleeSpearPlayer"),
-    ("Spear", "Unarmed", "SpearThrowPlayer"),
-    ("Two Hand Mace", "One Hand Mace", "MeleeMaceMacePlayer"),
-    ("Two Hand Mace", "Two Hand Mace", "MeleeMaceMacePlayer"),
-    ("Two Hand Mace", "Unarmed", "Melee2HMacePlayer"),
-    ("Unarmed", "One Hand Mace", "Melee1HMacePlayer"),
-    ("Unarmed", "Two Hand Mace", "Melee1HMacePlayer"),
-    ("Warstaff", "Unarmed", "MeleeQuarterstaffPlayer"),
-];
-
 /// Ids of the default attacks that the classes of a main hand and an off hand grant
-/// (`getCharacterMeleeSkillClass`, `CalcSetup.lua:707-716`).
-pub(super) fn weapon_attack_ids(
+/// (`CharacterMeleeSkills.lua`, `CalcSetup.lua:707-716, 1915-1916`). Falls back to
+/// `(main_class, "Any")` when no exact off-hand entry exists, and never falls back to a main hand
+/// of `"Any"`.
+pub(super) fn weapon_attack_ids<'a>(
+    data: &'a GameDataBundle,
     main_class: &str,
     off_class: &str,
-) -> impl Iterator<Item = &'static str> {
-    CHARACTER_MELEE_SKILLS
-        .iter()
-        .filter(move |(main, off, _)| *main == main_class && *off == off_class)
-        .map(|(_, _, id)| *id)
+) -> &'a [String] {
+    if main_class == "Any" {
+        return &[];
+    }
+    let Some(off_hands) = data.character_melee_skills.get(main_class) else {
+        return &[];
+    };
+    off_hands
+        .get(off_class)
+        .or_else(|| off_hands.get("Any"))
+        .map_or(&[], Vec::as_slice)
 }
 
 /// Highest level up to `max_level` whose level requirement `meets` accepts. Some granted skills
@@ -75,22 +64,56 @@ pub(in crate::calc) fn unarmed_attack(data: &GameDataBundle) -> Option<MainSkill
 
 #[cfg(test)]
 mod tests {
+    use pob_data_gen::game_data::GameDataBundle;
+    use serde_json::json;
+
     use super::weapon_attack_ids;
 
-    fn attacks(main: &str, off: &str) -> Vec<&'static str> {
-        weapon_attack_ids(main, off).collect()
+    fn bundle() -> Result<GameDataBundle, serde_json::Error> {
+        serde_json::from_value(pob_fixtures::complete_game_data(json!({
+            "game": "poe2",
+            "upstream_commit": "test",
+        })))
     }
 
     #[test]
-    fn only_the_classes_of_both_hands_grant_a_default_attack() {
-        assert_eq!(attacks("Warstaff", "Unarmed"), ["MeleeQuarterstaffPlayer"]);
+    fn weapon_attack_lookup_uses_exact_pair_then_any_offhand_never_any_main_hand()
+    -> Result<(), serde_json::Error> {
+        let data = bundle()?;
+        let attacks = |main: &str, off: &str| -> Vec<&str> {
+            weapon_attack_ids(&data, main, off)
+                .iter()
+                .map(String::as_str)
+                .collect()
+        };
+        assert_eq!(attacks("Dagger", "Unarmed"), ["MeleeDaggerPlayer"]);
+        assert_eq!(attacks("Two Hand Sword", "Unarmed"), ["Melee2HSwordPlayer"]);
+        assert_eq!(attacks("Bow", "Unarmed"), ["MeleeBowPlayer"]);
+        assert_eq!(
+            attacks("One Hand Sword", "Buckler"),
+            ["MeleeSwordShieldPlayer"]
+        );
+        // Exact off-hand entries take precedence over `"Any"`.
+        assert_eq!(attacks("One Hand Sword", "Unarmed"), ["Melee1HSwordPlayer"]);
+        assert_eq!(
+            attacks("One Hand Sword", "One Hand Sword"),
+            ["MeleeSwordSwordPlayer", "ParrySwordPlayer"]
+        );
+        assert_eq!(attacks("Dagger", "Dagger"), ["MeleeDaggerDaggerPlayer"]);
+        assert_eq!(
+            attacks("Spear", "Unarmed"),
+            ["MeleeSpearPlayer", "SpearThrowPlayer"]
+        );
         assert_eq!(
             attacks("Spear", "Buckler"),
             ["MeleeSpearOffHandPlayer", "SpearThrowPlayer"]
         );
-        // A shield is not a weapon, so its hand is unarmed. A buckler is no hand for a mace.
+        assert_eq!(attacks("Warstaff", "Unarmed"), ["MeleeQuarterstaffPlayer"]);
         assert_eq!(attacks("One Hand Mace", "Unarmed"), ["Melee1HMacePlayer"]);
-        assert_eq!(attacks("Two Hand Mace", "Buckler"), [] as [&str; 0]);
-        assert_eq!(attacks("One Hand Sword", "Unarmed"), [] as [&str; 0]);
+        // Never fall back to a main hand of `"Any"` (shields/bucklers grant skills via implicits).
+        assert_eq!(attacks("Unarmed", "Buckler"), [] as [&str; 0]);
+        assert_eq!(attacks("Any", "Buckler"), [] as [&str; 0]);
+        assert_eq!(attacks("One Hand Axe", "Unarmed"), [] as [&str; 0]);
+        Ok(())
     }
 }
