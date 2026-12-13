@@ -1,3 +1,2 @@
+# only the case poe2/variations/skills/wS-S5R5EYZfC/wand_stale_last, which fails on its own, misses values of the table
 poe2/output/MainHand
-poe2/output/Minion
-poe2/output/OffHand

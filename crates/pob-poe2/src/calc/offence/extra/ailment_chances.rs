@@ -15,7 +15,6 @@ use crate::calc::offence::ailments::{
     AilmentEnv, BLEED_SPEC, POISON_SPEC, buildup_more_and_hit_override, can_do_ailment,
     flat_ailment_chances, mod_mult,
 };
-use crate::calc::offence::hit::hands::output_prefixes;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::skill::SkillSetup;
@@ -30,8 +29,14 @@ fn set_chances(out: &mut CalcOutput, ailment: &str, chances: (f64, f64), crit_on
     out.set(&format!("{ailment}ChanceOnCrit"), on_crit);
 }
 
-pub(super) fn record_spell_ailments(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
-    let pass = &inp.passes[0];
+/// Writes the ailment chances and source damages, knockback, and the chill threshold of the hits
+/// of `pass` in the output table `prefix`.
+pub(super) fn record_pass_ailments(
+    inp: &ExtraOffenceInput<'_>,
+    pass: &HandResult,
+    prefix: &str,
+    out: &mut CalcOutput,
+) {
     let cfg = &pass.cfg;
     let crit_only = inp.env.config.text("ailmentMode") == Some("CRIT");
 
@@ -42,9 +47,9 @@ pub(super) fn record_spell_ailments(inp: &ExtraOffenceInput<'_>, out: &mut CalcO
         "SappedChance",
         "ChaosPoisonChance",
     ] {
-        out.set(name, 0.0);
+        out.set(&format!("{prefix}{name}"), 0.0);
     }
-    record_knockback(inp, pass, out);
+    record_knockback(inp, pass, prefix, out);
 
     let threshold_base = inp
         .constants
@@ -69,19 +74,29 @@ pub(super) fn record_spell_ailments(inp: &ExtraOffenceInput<'_>, out: &mut CalcO
     for spec in [&BLEED_SPEC, &POISON_SPEC] {
         let ailment = spec.name;
         let chances = flat_ailment_chances(inp.env, inp.db, cfg, ailment, ailment_env.is_hit);
-        set_chances(out, ailment, chances, crit_only);
+        set_chances(out, &format!("{prefix}{ailment}"), chances, crit_only);
     }
     for ailment in [&IGNITE_THRESHOLD, &SHOCK_THRESHOLD] {
         let chances = threshold_ailment_chances(&ailment_env, pass, ailment);
-        set_chances(out, ailment.name, chances, crit_only);
+        set_chances(
+            out,
+            &format!("{prefix}{}", ailment.name),
+            chances,
+            crit_only,
+        );
     }
-    record_source_damages(inp, pass, "", out);
-    record_chill(inp, pass, enemy_threshold, crit_only, out);
-    out.set("FreezeChanceOnHit", 0.0);
-    out.set("FreezeChanceOnCrit", 0.0);
+    record_source_damages(inp, pass, prefix, out);
+    record_chill(inp, pass, (prefix, enemy_threshold), crit_only, out);
+    out.set(&format!("{prefix}FreezeChanceOnHit"), 0.0);
+    out.set(&format!("{prefix}FreezeChanceOnCrit"), 0.0);
 }
 
-fn record_knockback(inp: &ExtraOffenceInput<'_>, pass: &HandResult, out: &mut CalcOutput) {
+fn record_knockback(
+    inp: &ExtraOffenceInput<'_>,
+    pass: &HandResult,
+    prefix: &str,
+    out: &mut CalcOutput,
+) {
     let kb = if inp.db.flag(&["Knockback"], &pass.cfg) {
         100.0
     } else {
@@ -95,24 +110,19 @@ fn record_knockback(inp: &ExtraOffenceInput<'_>, pass: &HandResult, out: &mut Ca
     let kb_chance =
         (kb * (1.0 - pass.crit_chance / 100.0) + kb * pass.crit_chance / 100.0 + self_chance)
             .min(100.0);
-    out.set("KnockbackChanceOnHit", kb);
-    out.set("KnockbackChanceOnCrit", kb);
-    out.set("KnockbackChance", kb_chance);
+    out.set(&format!("{prefix}KnockbackChanceOnHit"), kb);
+    out.set(&format!("{prefix}KnockbackChanceOnCrit"), kb);
+    out.set(&format!("{prefix}KnockbackChance"), kb_chance);
     if kb_chance > 0.0 {
         let distance = (4.0 * mod_mult(inp.db, &pass.cfg, &["EnemyKnockbackDistance"])).round();
-        out.set("KnockbackDistance", distance);
+        out.set(&format!("{prefix}KnockbackDistance"), distance);
         if let Some(b) = out.breakdown() {
-            calcs::offence::stun::knockback_distance(b, "KnockbackDistance", distance);
+            calcs::offence::stun::knockback_distance(
+                b,
+                &format!("{prefix}KnockbackDistance"),
+                distance,
+            );
         }
-    }
-}
-
-/// Writes the source damage of the ailments of each weapon of an attack, which upstream
-/// calculates with the output of the weapon (`calcMinMaxUnmitigatedAilmentSourceDamage`).
-pub(super) fn record_weapon_source_damages(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
-    let shield = inp.setup.skill_flags.contains("shieldAttack");
-    for (prefix, pass) in output_prefixes(true, shield).into_iter().zip(inp.passes) {
-        record_source_damages(inp, pass, prefix, out);
     }
 }
 
@@ -165,12 +175,12 @@ fn record_ailment_source_damage(
 fn record_chill(
     inp: &ExtraOffenceInput<'_>,
     pass: &HandResult,
-    enemy_threshold: f64,
+    (prefix, enemy_threshold): (&str, f64),
     crit_only: bool,
     out: &mut CalcOutput,
 ) {
     let chill_thresh = enemy_threshold / inp.env.game_constants.chill_effect_multiplier;
-    out.set("chillMinimumThreshold", chill_thresh);
+    out.set(&format!("{prefix}chillMinimumThreshold"), chill_thresh);
     let scales_from = [false, false, true, false, false];
     let chill_dmg: f64 = (0..TYPES.len())
         .filter(|&idx| {
@@ -186,7 +196,8 @@ fn record_chill(
         .map(|idx| pass.hits.stored_hit_avg[idx] * pass.hits.normal_mult[idx])
         .sum();
     let chill_chance = if chill_dmg > chill_thresh { 100.0 } else { 0.0 };
-    set_chances(out, "Chill", (chill_chance, chill_chance), crit_only);
+    let chances = (chill_chance, chill_chance);
+    set_chances(out, &format!("{prefix}Chill"), chances, crit_only);
 }
 
 /// Stun threshold modifier and stun duration of the enemy for the hits of `pass`.

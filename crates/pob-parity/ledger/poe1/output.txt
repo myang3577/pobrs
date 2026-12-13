@@ -1,2 +1,0 @@
-poe1/output/MainHand
-poe1/output/OffHand

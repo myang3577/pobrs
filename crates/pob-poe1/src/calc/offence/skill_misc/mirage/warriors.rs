@@ -48,7 +48,7 @@ pub(in super::super::super) fn use_skill(
     env: &Env<'_>,
     player: &Player<'_>,
     skill: &MainSkill<'_>,
-    waiting: u32,
+    (waiting, hand_tables): (u32, bool),
     out: &mut Poe1CalcOutput,
     details: SkillDetails<'_, '_>,
 ) -> Option<SkillResult> {
@@ -90,6 +90,7 @@ pub(in super::super::super) fn use_skill(
         extra_mods: &mods,
         mirage: true,
         waiting,
+        hand_tables,
     };
     Some(calculate_skill_with(
         env, player, &copy, usage, out, details,

@@ -9,8 +9,9 @@ use super::super::timing::trauma::TraumaRates;
 use super::super::{costs, damage, skill_misc, timing};
 use super::breakdown::SkillStage;
 use super::crit_dot;
-use crate::calc::breakdown::calcs::offence::crit::{self as crit_breakdown, CritSteps};
-use crate::calc::breakdown::calcs::offence::damage as damage_breakdown;
+use super::hands::{average_damage_breakdown, crit_breakdowns, speed_breakdown};
+use super::weapons::pass_speed::{self, BranchStats, SpeedBranch};
+use crate::calc::breakdown::calcs::offence::crit::CritSteps;
 use crate::calc::breakdown::calcs::offence::hit::{self as breakdown, Rating};
 use crate::calc::modlib::{self, hit_chance, modifier, round, skill_data_flag};
 use crate::calc::output::Poe1CalcOutput;
@@ -153,14 +154,10 @@ fn hit(
     };
     let hit_mod = evasion.map_or(1.0, |_| modifier(db, cfg, &["HitChance"]));
     let accuracy_chance = evasion.map_or(100.0, |ev| hit_chance(ev, versus) * hit_mod);
-    let block = env.enemy_db.sum(ModType::Base, &["BlockChance"], cfg);
-    let enemy_block =
-        (block.min(100.0) - db.sum(ModType::Base, &["reduceEnemyBlock"], cfg)).max(0.0);
-    if !skill.is_attack() {
-        out.set("enemyBlockChance", enemy_block);
-        if enemy_block > 0.0 {
-            out.set_flag("enemyHasSpellBlock", true);
-        }
+    let enemy_block = enemy_block_chance(db, skill, env, cfg);
+    out.set("enemyBlockChance", enemy_block);
+    if enemy_block > 0.0 && !skill.is_attack() {
+        out.set_flag("enemyHasSpellBlock", true);
     }
     out.set("AccuracyHitChance", accuracy_chance);
     let chance = accuracy_chance * (1.0 - enemy_block / 100.0);
@@ -179,6 +176,24 @@ fn hit(
         accuracy_chance,
         enemy_block,
     }
+}
+
+/// Chance that the enemy blocks the hit (`CalcOffence.lua:2270-2274`).
+fn enemy_block_chance(
+    db: &dyn ModStore,
+    skill: &MainSkill<'_>,
+    env: &Env<'_>,
+    cfg: &EvalConfig,
+) -> f64 {
+    let cannot_block = skill.is_attack()
+        && env
+            .enemy_db
+            .flag(&["CannotBlockAttacks"], &EvalConfig::default());
+    if cannot_block {
+        return 0.0;
+    }
+    let block = env.enemy_db.sum(ModType::Base, &["BlockChance"], cfg);
+    (block.min(100.0) - db.sum(ModType::Base, &["reduceEnemyBlock"], cfg)).max(0.0)
 }
 
 pub(in crate::calc::offence) struct HitAccuracy {
@@ -210,11 +225,9 @@ fn record_crit(
         bifurcate_rolls: None,
     });
     crit_breakdowns(&crit, out);
-    if !skill.is_attack() {
-        out.set("PreBifurcateCritChance", crit.pre_bifurcate);
-        if let Some(bifurcates) = crit.bifurcates {
-            out.set("CritBifurcates", bifurcates);
-        }
+    out.set("PreBifurcateCritChance", crit.pre_bifurcate);
+    if let Some(bifurcates) = crit.bifurcates {
+        out.set("CritBifurcates", bifurcates);
     }
     out.set("PreEffectiveCritChance", crit.pre_effective);
     out.set("CritChance", crit.chance);
@@ -251,16 +264,24 @@ pub(in crate::calc::offence) enum HitPass<'p, 'e> {
     Second,
 }
 
+/// Result of a hit pass.
+pub(in crate::calc::offence) struct PassResult {
+    pub(in crate::calc::offence) timing: timing::Timing,
+    /// Modifiers of attacks that warcries exert, which the second pass also gets.
+    pub(in crate::calc::offence) exerted: Vec<Mod>,
+    /// Stats that the pass of an attack has apart from the skill output ([`pass_speed::stats`]).
+    pub(in crate::calc::offence) branch_stats: BranchStats,
+}
+
 /// Speed, hit chance, critical strikes, and average damage of one weapon pass. Sets `TotalDPS`.
-/// Returns the modifiers of attacks that warcries exert, which the second pass also gets.
 pub(in crate::calc::offence) fn hit_pass<'a>(
     env: &Env<'a>,
-    (skill, pass): (&MainSkill<'a>, HitPass<'_, 'a>),
+    (skill, pass, hand_tables): (&MainSkill<'a>, HitPass<'_, 'a>, bool),
     db: &mut ModDB<'_>,
     cfg: &EvalConfig,
     out: &mut Poe1CalcOutput,
     capture: &mut impl FnMut(SkillStage<'_>, &MainSkill<'_>, &ModDB<'_>, &EvalConfig),
-) -> (timing::Timing, Vec<Mod>) {
+) -> PassResult {
     let action_speed = out.stat("ActionSpeedMod").max(f64::EPSILON);
     run_skill_func(skill_funcs::pre_skill_type, env, skill, db, cfg, out);
     let timing = timing::calculate(env, skill, db, cfg, out);
@@ -288,7 +309,7 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     timing::trauma::apply(db, cfg, &rates, out);
     capture(SkillStage::Speed, skill, db, cfg);
     let speeds = (action_speed, totem_action);
-    let skill_speed = record_speed(env, skill, (db, cfg), speeds, &timing, out);
+    let (skill_speed, branch) = record_speed(env, skill, (db, cfg), speeds, &timing, out);
     costs::calculate(skill, db, cfg, out);
     record_payable_pool(env, out);
     // Added damage that depends on the cost, and Manaforged Arrows, read these.
@@ -342,9 +363,33 @@ pub(in crate::calc::offence) fn hit_pass<'a>(
     out.set("AverageDamage", average);
     average_damage_breakdown(skill, average_hit, out);
     timing::set_hit_time(skill, db, cfg, out);
-    timing::frozen_sweep_timing(env, skill, cfg, out);
+    let statues = timing::frozen_sweep_timing(env, skill, cfg, out);
     record_total_dps(db, cfg, out);
-    (timing, exerted)
+    let branch_stats =
+        collect_branch_stats((skill, db, cfg), branch, &timing, statues, hand_tables, out);
+    PassResult {
+        timing,
+        exerted,
+        branch_stats,
+    }
+}
+
+fn collect_branch_stats(
+    store: (&MainSkill<'_>, &dyn ModStore, &EvalConfig),
+    branch: SpeedBranch,
+    timing: &timing::Timing,
+    statues: Option<f64>,
+    hand_tables: bool,
+    out: &Poe1CalcOutput,
+) -> BranchStats {
+    if !hand_tables {
+        return BranchStats::default();
+    }
+    let mut branch_stats = pass_speed::branch_stats(store, branch, timing, out);
+    if let Some(statues) = statues {
+        pass_speed::frozen_sweep(statues, out, &mut branch_stats);
+    }
+    branch_stats
 }
 
 /// Sets the pool that pays the mana cost.
@@ -387,8 +432,22 @@ pub(super) fn record_total_dps(db: &dyn ModStore, cfg: &EvalConfig, out: &mut Po
     out.set("TotalDPS", hits * multiplier);
 }
 
+/// Sets `TotalDPS` of a weapon pass of a dual wielded attack, with the hit rate of the attack
+/// (`globalOutput.HitSpeed or globalOutput.Speed`, `CalcOffence.lua:3850`).
+pub(super) fn record_pass_dps(
+    db: &dyn ModStore,
+    cfg: &EvalConfig,
+    out: &Poe1CalcOutput,
+    pass: &mut Poe1CalcOutput,
+) {
+    let quantity = db.sum(ModType::Base, &["QuantityMultiplier"], cfg).max(1.0);
+    let multiplier = timing::dps_multiplier(db, cfg) * quantity;
+    let hits = pass.stat("AverageDamage") * timing::hit_rate(out);
+    pass.set("TotalDPS", hits * multiplier);
+}
+
 /// Sets the uses per second of a skill that the player uses, throws as a trap or a mine, or that
-/// another skill triggers. Returns it.
+/// another skill triggers. Returns it, with the branch that found it.
 fn record_speed(
     env: &Env<'_>,
     skill: &MainSkill<'_>,
@@ -396,20 +455,23 @@ fn record_speed(
     (action_speed, totem_action): (f64, Option<f64>),
     timing: &timing::Timing,
     out: &mut Poe1CalcOutput,
-) -> f64 {
+) -> (f64, SpeedBranch) {
     let mut cast_rate = None;
+    let mut branch = SpeedBranch::Fixed;
     let thrown = timing::traps::throw_time(env, skill, db, cfg, action_speed, out);
     let (skill_speed, time) = if let Some(thrown) = thrown {
         let time = thrown.max(timing.cooldown.unwrap_or(0.0));
         (1.0 / time, time)
     } else if let Some((speed, time)) = timing::triggers::triggered_speed(db, cfg) {
         out.set("TriggerTime", time);
+        branch = SpeedBranch::Triggered(time);
         (speed, time)
     } else {
         let (speed, rate) = speed(db, skill, cfg, action_speed, totem_action, timing);
         let time = if speed == 0.0 { 0.0 } else { 1.0 / speed };
         if let Some(rate) = rate {
             timing::totems::apply_fire_once(skill, db, cfg, rate, out);
+            branch = SpeedBranch::General(rate, totem_action);
             let rates = (action_speed, totem_action, rate);
             speed_breakdown(skill, (db, cfg), rates, timing, (speed, time), out);
         }
@@ -426,71 +488,7 @@ fn record_speed(
     if let Some(rate) = cast_rate.filter(|_| !skill.is_attack()) {
         out.set("CastRate", rate);
     }
-    skill_speed
-}
-
-/// `breakdown.Speed` and `breakdown.Time` of a skill that the player uses.
-fn speed_breakdown(
-    skill: &MainSkill<'_>,
-    (db, cfg): (&ModDB<'_>, &EvalConfig),
-    (action_speed, totem_action, cast_rate): (f64, Option<f64>, f64),
-    timing: &timing::Timing,
-    (speed, time): (f64, f64),
-    out: &mut Poe1CalcOutput,
-) {
-    let Some(b) = out.breakdown() else {
-        return;
-    };
-    let self_cast = !skill.is_ground_skill() && !skill.has_type("Triggered");
-    let action = if self_cast {
-        action_speed
-    } else {
-        totem_action.unwrap_or(1.0)
-    };
-    let steps = breakdown::SpeedSteps {
-        base_time: skill.base_time(db, cfg),
-        inc: db.sum(ModType::Inc, &["Speed"], cfg),
-        more: db.more(&["Speed"], cfg),
-        action,
-        cast_rate,
-        cooldown: timing.cooldown.filter(|cooldown| *cooldown > 0.0),
-        repeats: timing.repeats,
-        speed,
-        time,
-        attack_time_mod: modifier(db, cfg, &["SkillAttackTime"]),
-    };
-    breakdown::speed(b, &steps);
-}
-
-/// `breakdown.AverageDamage` of one pass.
-fn average_damage_breakdown(skill: &MainSkill<'_>, average_hit: f64, out: &mut Poe1CalcOutput) {
-    let (hit_chance, average) = (out.stat("HitChance"), out.stat("AverageDamage"));
-    let Some(b) = out.breakdown() else {
-        return;
-    };
-    let label = match (skill.is_attack(), skill.is_off_hand()) {
-        (false, _) => "Skill",
-        (true, false) => "Main Hand",
-        (true, true) => "Off Hand",
-    };
-    damage_breakdown::average_damage(b, label, (average_hit, hit_chance, average));
-}
-
-/// Breakdowns of the critical strikes of one pass.
-fn crit_breakdowns(crit: &Crit, out: &mut Poe1CalcOutput) {
-    let Some(b) = out.breakdown() else {
-        return;
-    };
-    crit_breakdown::chance(b, &crit.steps);
-    if let Some((added, enemy_inc, extra)) = crit.enemy_extra {
-        crit_breakdown::multiplier(b, added, enemy_inc, extra);
-    }
-    if let (Some(rolls), Some(bifurcates)) = (crit.bifurcate_rolls, crit.bifurcates) {
-        crit_breakdown::bifurcates(b, rolls, crit.chance, bifurcates);
-    }
-    let chance = crit.chance / 100.0;
-    let effect = 1.0 - chance + chance * crit.multiplier;
-    crit_breakdown::effect(b, crit.chance, crit.multiplier, effect);
+    (skill_speed, branch)
 }
 
 /// Number of copies of the skill that hit at the same time (`QuantityMultiplier`).

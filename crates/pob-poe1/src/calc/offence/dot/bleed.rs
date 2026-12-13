@@ -242,6 +242,7 @@ pub(in crate::calc::offence) fn calc_bleed(
     }
     let uncapped = base_dps * effect_mod * rate_mod * applied_stacks * eff_mult;
     let dps = uncapped.min(DOT_DPS_CAP);
+    out.set("BaseBleedDPS", uncapped);
     out.set("BleedDPS", dps);
     out.set("BleedDamage", uncapped * stack.duration());
     if out.breakdown().is_some() {
