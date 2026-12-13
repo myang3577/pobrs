@@ -134,10 +134,20 @@ fn pre_effective_crit(
     (chance, Some(parts))
 }
 
+/// Additive critical damage bonus penalty per inevitable-crit reroll (`Misc.lua:521`).
+const INEVITABLE_CRIT_BONUS_PER_REROLL: f64 = -50.0;
+
 fn inevitable_crit_more(chance: f64, pre_bifurcate: f64, bifurcate: bool) -> f64 {
     let p = chance / 100.0;
     let q = 1.0 - p;
-    let mut bonus = p + 0.7 * q * p + 0.4 * q * q * p + 0.1 * q * q * q * p;
+    let mut bonus = 0.0;
+    for rerolls in 0..100 {
+        let stage = 1.0 + INEVITABLE_CRIT_BONUS_PER_REROLL / 100.0 * f64::from(rerolls);
+        if stage <= 0.0 {
+            break;
+        }
+        bonus += stage * q.powi(rerolls) * p;
+    }
     if bifurcate {
         bonus *= 2.0 * pre_bifurcate / chance;
     }

@@ -8,13 +8,18 @@ use super::MainSkill;
 pub(super) const DEFAULT_ATTACK: &str = "MeleeUnarmedPlayer";
 
 /// Default attacks of each pair of main-hand and off-hand class (`CharacterMeleeSkills.lua`).
-/// Upstream has no gem for the other pairs, so they grant nothing (`Data.lua:1117-1125`).
-const CHARACTER_MELEE_SKILLS: [(&str, &str, &str); 15] = [
+/// Upstream has no gem for the other pairs, so they grant nothing (`Data.lua:1132-1139`).
+const CHARACTER_MELEE_SKILLS: [(&str, &str, &str); 26] = [
     ("Bow", "Unarmed", "MeleeBowPlayer"),
     ("Crossbow", "Unarmed", "MeleeCrossbowPlayer"),
+    ("Dagger", "Dagger", "MeleeDaggerDaggerPlayer"),
     ("One Hand Mace", "One Hand Mace", "MeleeMaceMacePlayer"),
     ("One Hand Mace", "Two Hand Mace", "MeleeMaceMacePlayer"),
     ("One Hand Mace", "Unarmed", "Melee1HMacePlayer"),
+    ("One Hand Sword", "One Hand Sword", "MeleeSwordSwordPlayer"),
+    ("One Hand Sword", "One Hand Sword", "ParrySwordPlayer"),
+    ("One Hand Sword", "Two Hand Sword", "MeleeSwordSwordPlayer"),
+    ("One Hand Sword", "Unarmed", "Melee1HSwordPlayer"),
     ("Spear", "Buckler", "MeleeSpearOffHandPlayer"),
     ("Spear", "Buckler", "SpearThrowPlayer"),
     ("Spear", "Unarmed", "MeleeSpearPlayer"),
@@ -22,8 +27,14 @@ const CHARACTER_MELEE_SKILLS: [(&str, &str, &str); 15] = [
     ("Two Hand Mace", "One Hand Mace", "MeleeMaceMacePlayer"),
     ("Two Hand Mace", "Two Hand Mace", "MeleeMaceMacePlayer"),
     ("Two Hand Mace", "Unarmed", "Melee2HMacePlayer"),
+    ("Two Hand Sword", "One Hand Sword", "MeleeSwordSwordPlayer"),
+    ("Two Hand Sword", "One Hand Sword", "ParrySwordPlayer"),
+    ("Two Hand Sword", "Two Hand Sword", "MeleeSwordSwordPlayer"),
+    ("Unarmed", "Dagger", "MeleeDaggerPlayer"),
     ("Unarmed", "One Hand Mace", "Melee1HMacePlayer"),
+    ("Unarmed", "One Hand Sword", "Melee1HSwordPlayer"),
     ("Unarmed", "Two Hand Mace", "Melee1HMacePlayer"),
+    ("Unarmed", "Two Hand Sword", "Melee1HSwordPlayer"),
     ("Warstaff", "Unarmed", "MeleeQuarterstaffPlayer"),
 ];
 
@@ -91,6 +102,12 @@ mod tests {
         // A shield is not a weapon, so its hand is unarmed. A buckler is no hand for a mace.
         assert_eq!(attacks("One Hand Mace", "Unarmed"), ["Melee1HMacePlayer"]);
         assert_eq!(attacks("Two Hand Mace", "Buckler"), [] as [&str; 0]);
-        assert_eq!(attacks("One Hand Sword", "Unarmed"), [] as [&str; 0]);
+        assert_eq!(attacks("One Hand Sword", "Unarmed"), ["Melee1HSwordPlayer"]);
+        assert_eq!(
+            attacks("One Hand Sword", "One Hand Sword"),
+            ["MeleeSwordSwordPlayer", "ParrySwordPlayer"]
+        );
+        assert_eq!(attacks("Dagger", "Dagger"), ["MeleeDaggerDaggerPlayer"]);
+        assert_eq!(attacks("One Hand Axe", "Unarmed"), [] as [&str; 0]);
     }
 }

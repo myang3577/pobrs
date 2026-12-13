@@ -87,14 +87,19 @@ pub(in crate::calc) fn publish_summoned(
     }
 }
 
-/// Upstream `skillTotemId` 15 (`act_str.lua:406`): the only totem type with a life multiplier
-/// other than 1 in `data.totemLifeMult` (`Misc.lua:290`).
-const ANCESTRAL_WARRIOR_TOTEM: &str = "AncestralWarriorTotemPlayer";
+/// `data.totemLifeMult[activeSkill.skillTotemId]` (`Data/Misc.lua:429`) for totem skills whose
+/// life multiplier differs from 1.0.
+fn totem_life_mult(skill_id: &str) -> Option<f64> {
+    match skill_id {
+        // skillTotemId 15
+        "AncestralWarriorTotemPlayer" => Some(1.2),
+        // skillTotemId 19 and 22
+        "SiegeBallistaPlayer" | "ArtilleryBallistaPlayer" => Some(0.65),
+        _ => None,
+    }
+}
 
-/// Life multiplier of the Ancestral Warrior Totem type (`data.totemLifeMult[15]`).
-const ANCESTRAL_WARRIOR_TOTEM_LIFE_MULT: f64 = 1.2;
-
-/// Totem monster of a totem skill (`getTotemBaseStats`, `CalcActiveSkill.lua:358,671`).
+/// Totem monster of a totem skill (`getTotemBaseStats`, `CalcActiveSkill.lua:365,687`).
 pub(in crate::calc) struct TotemMonster {
     /// Monster level (`skillData.totemLevel`). Defaults to 1.
     pub level: f64,
@@ -137,13 +142,23 @@ pub(in crate::calc) fn totem_monster(
     item_levels: f64,
     include_alt_quality: bool,
 ) -> TotemMonster {
-    let own = ["SummonsTotem", "UsedByTotem"]
-        .iter()
-        .any(|kind| main.skill.skill_types.iter().any(|t| t == kind));
-    let (level, base, limit) = if own {
+    let has_type = |kind: &str| main.skill.skill_types.iter().any(|t| t == kind);
+    let (level, base, limit) = if has_type("SummonsTotem") {
         (
             Some(gem_level(main.skill, main.gem, item_levels)),
             None,
+            None,
+        )
+    } else if has_type("UsedByTotem") {
+        // Secondary skills of a totem gem (such as `SiegeBallistaProjectilePlayer`) inherit the
+        // `skillTotemId` of their gem's primary granted effect (`CalcActiveSkill.lua:373-376`).
+        let base = main
+            .gem
+            .and_then(|gem| gem_skill(data, gem))
+            .map(|skill| skill.id.as_str());
+        (
+            Some(gem_level(main.skill, main.gem, item_levels)),
+            base,
             None,
         )
     } else {
@@ -168,18 +183,15 @@ pub(in crate::calc) fn totem_monster(
                 (Some(level), Some(source.id.as_str()), limit)
             })
     };
-    let is_ancestral_warrior =
-        main.skill.id == ANCESTRAL_WARRIOR_TOTEM || base == Some(ANCESTRAL_WARRIOR_TOTEM);
+    let life_mult = totem_life_mult(&main.skill.id)
+        .or_else(|| base.and_then(totem_life_mult))
+        .unwrap_or(1.0);
     TotemMonster {
         // A skill without a totem of a known level gives a totem of monster level 1.
         level: level.map_or(1.0, |level| {
             constants.monster_tables.minion_level.at_level(level)
         }),
-        life_mult: if is_ancestral_warrior {
-            ANCESTRAL_WARRIOR_TOTEM_LIFE_MULT
-        } else {
-            1.0
-        },
+        life_mult,
         limit,
     }
 }

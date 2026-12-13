@@ -97,6 +97,7 @@ the same order. These differences are not failures:
   - In a flag, all text except `true` is false.
   - Numbers with the same value are equal, for example `1` and `1.0`.
 - Blank text, blank lines and spaces around an item or the lines of an override, and empty sections.
+- Pre-1.0 `PoE` 2 item base names that a load renames to their 1.0 names, matching upstream.
 - The order of `<Socket>` and `<StatSetIndex>` elements, because each has a unique key.
 - The order of the nodes in a passive tree URL, and a URL that the loaded file does not have.
 

@@ -12,6 +12,7 @@ use std::path::Path;
 use pob_app::{GameBundle, convert_legacy_formats, export_xml};
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
+use pob_data_gen::game_data::GameDataBundle;
 
 use normalize::{Normal, normalize};
 pub(super) use upstream_save::check_upstream_save;
@@ -33,7 +34,7 @@ pub(super) fn check_build(build_path: &Path, bundle: &GameBundle) -> Result<(), 
     let mut doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
     convert_legacy_formats(&mut doc, bundle);
     let saved = export_xml(&doc, Some(bundle), Ok(None));
-    let differences = differences(doc.game, &xml, &saved)?;
+    let differences = differences(doc.game, Some(&bundle.data), &xml, &saved)?;
     if differences.is_empty() {
         return Ok(());
     }
@@ -46,10 +47,15 @@ pub(super) fn check_build(build_path: &Path, bundle: &GameBundle) -> Result<(), 
 }
 
 /// Lists the data that differs between a build file and the file that a save of it writes.
-fn differences(game: Game, loaded: &str, saved: &str) -> Result<Vec<String>, String> {
+fn differences(
+    game: Game,
+    data: Option<&GameDataBundle>,
+    loaded: &str,
+    saved: &str,
+) -> Result<Vec<String>, String> {
     let read = |xml: &str| -> Result<Normal, String> {
         let doc = roxmltree::Document::parse(xml).map_err(|e| e.to_string())?;
-        Ok(normalize(game, "", doc.root_element()))
+        Ok(normalize(game, data, "", doc.root_element()))
     };
     let mut out = Vec::new();
     compare("", &read(loaded)?, &read(saved)?, &mut out);
