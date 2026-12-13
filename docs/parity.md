@@ -97,6 +97,7 @@ the same order. These differences are not failures:
   - In a flag, all text except `true` is false.
   - Numbers with the same value are equal, for example `1` and `1.0`.
 - Blank text, blank lines and spaces around an item or the lines of an override, and empty sections.
+  An `<AttributeOverride>` without attribute choices is empty: upstream writes one in each spec.
 - The order of `<Socket>` and `<StatSetIndex>` elements, because each has a unique key.
 - The order of the nodes in a passive tree URL, and a URL that the loaded file does not have.
 

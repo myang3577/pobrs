@@ -13,9 +13,9 @@ mod defence;
 mod equipment;
 mod items;
 mod offence;
+mod passive_tree;
 mod skills;
 mod survivability;
-mod switchable_nodes;
 
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::constants::Poe2Constants;

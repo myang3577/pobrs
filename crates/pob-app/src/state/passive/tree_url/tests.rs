@@ -5,9 +5,9 @@ use pob_core::build_xml::TreeSpec;
 use pob_core::tree_url::{TreeUrlError, decode_tree_url, encode_tree_url};
 use serde_json::json;
 
-use super::class_switch::tests::{MARAUDER_JUGG_XML, migration_bundle};
-use super::cluster_tests::{CLUSTER_XML, cluster_bundle, mounted_entrance};
-use super::tests::{
+use super::super::class_switch::tests::{MARAUDER_JUGG_XML, migration_bundle};
+use super::super::cluster_tests::{CLUSTER_XML, cluster_bundle, mounted_entrance};
+use super::super::tests::{
     TestResult, asc_node, test_bundle, test_bundle_with_masteries, test_class, test_node,
 };
 use crate::evaluate::active_spec;
@@ -195,8 +195,11 @@ fn tree_url_round_trip_keeps_an_older_tree() -> TestResult {
         let class = test_class(1, "Witch", 1, &[]);
         let start = test_node(1, "Start", "class_start", &[2], &[]);
         let small = test_node(2, "Small", "normal", &[], &[]);
-        let mut old_nodes = vec![start.clone(), small.clone()];
-        old_nodes.push(test_node(3, "Old", "normal", &[2], &[]));
+        let old_nodes = [
+            start.clone(),
+            test_node(2, "Small", "normal", &[3], &[]),
+            test_node(3, "Old", "normal", &[2], &[]),
+        ];
         let bundle_of = |version, nodes: &[_]| {
             test_bundle(
                 game,

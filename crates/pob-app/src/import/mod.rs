@@ -16,7 +16,7 @@ use pob_core::codec::decode_share_code;
 use serde::{Deserialize, Serialize};
 
 use crate::evaluate::{evaluate_with_auto_level, sync_granted_groups};
-use crate::state::drop_nodes_behind_other_weapon_sets;
+use crate::state::drop_disconnected_nodes;
 use crate::{AppError, GameBundle, UnifiedCalcOutput};
 
 pub use build_link::{BuildLink, find_build_link, is_build_site_url};
@@ -71,8 +71,8 @@ pub fn import_build_input(input: &str) -> Result<BuildDocument, AppError> {
 }
 
 /// Gives an imported build the changes that upstream makes when it loads and calculates it: specs
-/// in the current format, no passive nodes behind the nodes of another weapon set, the socket
-/// groups of its granted skills, and the level that its passive points need. Returns the
+/// in the current format, no passive nodes without a path to a start node, the socket groups of its
+/// granted skills, and the level that its passive points need. Returns the
 /// calculation of the build.
 ///
 /// # Errors
@@ -83,12 +83,7 @@ pub fn settle_imported_build(
     bundle: &GameBundle,
 ) -> Result<UnifiedCalcOutput, AppError> {
     convert_legacy_formats(doc, bundle);
-    for spec in &mut doc.specs {
-        // A spec of a tree that the bundle does not have stays as it is.
-        if let Ok(tree) = bundle.tree_for_version(spec.tree_version.as_deref()) {
-            drop_nodes_behind_other_weapon_sets(spec, tree);
-        }
-    }
+    drop_disconnected_nodes(doc, bundle);
     sync_granted_groups(doc, bundle)?;
     evaluate_with_auto_level(doc, bundle)
 }

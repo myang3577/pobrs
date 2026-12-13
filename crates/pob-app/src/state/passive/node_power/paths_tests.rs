@@ -41,14 +41,16 @@ fn a_path_from_the_main_tree_wins_over_one_of_the_same_length_from_a_weapon_set(
     Ok(())
 }
 
-/// `PoE` 2 tree: 1 (start) - 2 (+10 life, locked by the Oracle node 9) - 3 (+30 life notable).
-fn locked_tree() -> [serde_json::Value; 4] {
+/// `PoE` 2 tree: 1 (start) - 2 (+10 life, locked by the Oracle node 9) - 3 (+30 life notable),
+/// and the Oracle start 8 - 9.
+fn locked_tree() -> [serde_json::Value; 5] {
     let mut locked = test_node(2, "Locked", "normal", &[3], &["+10 to maximum Life"]);
     locked["unlock_nodes"] = json!([9]);
     [
         test_node(1, "Start", "class_start", &[2], &[]),
         locked,
         test_node(3, "Notable", "notable", &[], &["+30 to maximum Life"]),
+        asc_node(8, "Oracle", "ascendancy_start", "Oracle", &[9]),
         asc_node(9, "Oracle Unlock", "notable", "Oracle", &[]),
     ]
 }
@@ -61,7 +63,7 @@ fn a_node_behind_a_locked_ascendancy_node_gets_no_power_and_no_path() -> TestRes
     assert_eq!(entry_ids(&result), vec![3]);
     assert_eq!(entry(&result, 3)?.points, None);
 
-    let state = poe2_state_with(&locked_tree(), "1,9", "")?;
+    let state = poe2_state_with(&locked_tree(), "1,8,9", "")?;
     let result = state.node_power_snapshot()?.compute(&life(None))?;
     assert_eq!(entry(&result, 2)?.points, Some(1));
     assert_eq!(entry(&result, 3)?.points, Some(2));
