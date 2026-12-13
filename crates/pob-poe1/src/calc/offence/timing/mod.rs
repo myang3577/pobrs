@@ -410,35 +410,31 @@ pub(super) fn set_hit_time(
     }
 }
 
-/// Frozen Sweep hits once per available Frozen Legion cooldown use.
+/// Frozen Sweep hits once per available Frozen Legion cooldown use. Returns the number of statues
+/// that it waits for (`averageBurstHits`).
 pub(super) fn frozen_sweep_timing(
     env: &Env<'_>,
     skill: &MainSkill<'_>,
     cfg: &EvalConfig,
     out: &mut Poe1CalcOutput,
-) {
+) -> Option<f64> {
     let parent_id = match skill.skill.id.as_str() {
         "FrozenSweep" => "FrozenLegion",
         "FrozenSweepAltX" => "FrozenLegionAltX",
-        _ => return,
+        _ => return None,
     };
-    let Some((parent, _)) = skill_groups(env.doc)
+    let (parent, _) = skill_groups(env.doc)
         .filter(|(_, group)| group.slot.as_deref().map(gems::effective_slot) == cfg.slot_name)
         .flat_map(|(_, group)| MainSkill::resolve_group_all(env, group))
-        .find(|(candidate, _)| candidate.skill.id == parent_id)
-    else {
-        return;
-    };
+        .find(|(candidate, _)| candidate.skill.id == parent_id)?;
     let parent_db = parent.mod_db(env);
     let parent_cfg = parent.config();
     if parent_db.flag(&["DisableSkill"], &parent_cfg)
         && !parent_db.flag(&["EnableSkill"], &parent_cfg)
     {
-        return;
+        return None;
     }
-    let Some(cooldown) = raw_cooldown(&parent, &parent_db, &parent_cfg) else {
-        return;
-    };
+    let cooldown = raw_cooldown(&parent, &parent_db, &parent_cfg)?;
     let hit_time = tick_round(cooldown);
     out.set("Cooldown", hit_time);
     out.set("HitTime", hit_time);
@@ -453,10 +449,11 @@ pub(super) fn frozen_sweep_timing(
         );
     }
     if cfg.skill_part == Some(2) {
-        out.set(
-            "AverageBurstHits",
-            super::skill_misc::stored_cooldown_uses(&parent, &parent_db, &parent_cfg),
-        );
+        let statues = super::skill_misc::stored_cooldown_uses(&parent, &parent_db, &parent_cfg);
+        out.set("AverageBurstHits", statues);
+        Some(statues)
+    } else {
+        Some(1.0)
     }
 }
 

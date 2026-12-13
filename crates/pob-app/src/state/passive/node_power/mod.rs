@@ -35,7 +35,9 @@ use super::{
     AllocationMode, PassiveAttribute, apply_nodes_allocation, choose_attribute,
     cluster_subgraphs_for, forget_node_choices, spec_and_tree,
 };
-use crate::evaluate::{available_workers, evaluate_parallel, passive_tree_annotations};
+use crate::evaluate::{
+    available_workers, evaluate_parallel, evaluate_summary, passive_tree_annotations,
+};
 use crate::state::edit::active_spec_mut;
 use crate::{AppError, AppState, GameBundle, UnifiedCalcOutput, evaluate_build};
 pub(in crate::state) use cache::NodePowerCache;
@@ -193,7 +195,7 @@ impl NodePowerSnapshot {
         if stat.is_some() {
             candidates.extend(source.cluster_candidates());
         }
-        let base = evaluate_build(&self.doc, &self.bundle)?;
+        let base = evaluate_for_stat(&self.doc, &self.bundle, stat)?;
         let measure = Measure {
             snapshot: self,
             spec,
@@ -309,7 +311,7 @@ impl Measure<'_> {
                 .retain(|(node, _)| *node != candidate.node_id);
             spec.mastery_effects.push((candidate.node_id, effect));
         }
-        let output = evaluate_build(doc, &self.snapshot.bundle).ok()?;
+        let output = evaluate_for_stat(doc, &self.snapshot.bundle, self.stat).ok()?;
         let Some(stat) = self.stat else {
             let (offence, defence) = offence_defence(&output, self.base);
             return Some(Power {
@@ -461,4 +463,18 @@ fn finite_or_zero(value: f64) -> f64 {
 
 fn sort_entries(entries: &mut [NodePowerEntry]) {
     entries.sort_by_key(|entry| (entry.node_id, entry.mastery_effect));
+}
+
+fn evaluate_for_stat(
+    doc: &BuildDocument,
+    bundle: &GameBundle,
+    stat: Option<&str>,
+) -> Result<UnifiedCalcOutput, AppError> {
+    let needs_hands =
+        stat.is_some_and(|key| key.starts_with("MainHand.") || key.starts_with("OffHand."));
+    if needs_hands {
+        evaluate_build(doc, bundle)
+    } else {
+        evaluate_summary(doc, bundle)
+    }
 }

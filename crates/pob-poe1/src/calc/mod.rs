@@ -187,7 +187,8 @@ fn calculate_with(
         output.party_exports = Some(buffs::party::export::finish(&env, &output, exports));
     }
     let mut queries = ModQueries::new(request);
-    offence::calculate(&mut env, &mut output, &mut queries);
+    let hand_tables = request.purpose != CalcPurpose::Summary;
+    offence::calculate(&mut env, hand_tables, &mut output, &mut queries);
     if env.db.flag(&["AdditionalRingSlot"], &EvalConfig::default()) {
         output.set_flag("AdditionalRingSlot", true);
     }

@@ -25,12 +25,14 @@ use types::{AnointRankSlots, anoint_deltas, matches_query, normalized_query, sor
 pub(in crate::state) use types::{AnointRankingCache, AnointRankingCacheKey};
 
 use super::spec_and_tree;
-use crate::evaluate::{available_workers, evaluate_parallel, passive_tree_annotations};
+use crate::evaluate::{
+    available_workers, evaluate_parallel, evaluate_summary, passive_tree_annotations,
+};
 use crate::state::items::{
     active_item_set_ref, assign_item_slot, item_craft_state, new_raw_item, next_item_id,
     rewrite_item_anoint,
 };
-use crate::{AppError, AppState, GameBundle, evaluate_build};
+use crate::{AppError, AppState, GameBundle};
 use power_stat::{PowerValues, ResolvedBaselines, normalize_zero, read_resolved};
 
 /// Equipment slot modified when ranking anoints.
@@ -434,7 +436,7 @@ impl AnointRankingSnapshot {
         let target = prepare_target(&self.doc, &self.bundle, self.anoint)?;
         let excluded = self.excluded_ids(spec, &target);
         let (used_recipe_filter, candidates) = eligible_notables(tree, &excluded, Some(&needle));
-        let baseline = evaluate_build(&self.doc, &self.bundle)?;
+        let baseline = evaluate_summary(&self.doc, &self.bundle)?;
         let mut baselines: ResolvedBaselines = [None; PowerStat::ALL.len()];
         baselines[stat.index()] = stat.resolve(&baseline);
         let Some((_, before)) = baselines[stat.index()] else {
@@ -469,7 +471,7 @@ impl AnointRankingSnapshot {
         let target = prepare_target(&self.doc, &self.bundle, self.anoint)?;
         let excluded = self.excluded_ids(spec, &target);
         let (used_recipe_filter, candidates) = eligible_notables(tree, &excluded, None);
-        let baseline = evaluate_build(&self.doc, &self.bundle)?;
+        let baseline = evaluate_summary(&self.doc, &self.bundle)?;
         let baselines = PowerStat::resolve_all(&baseline);
         let mut results = AnointRankSlots::default();
         if baselines[stat.index()].is_none() {
@@ -576,7 +578,7 @@ impl AnointRankingSnapshot {
                 );
             }
         }
-        let after = evaluate_build(doc, &self.bundle).ok()?;
+        let after = evaluate_summary(doc, &self.bundle).ok()?;
         Some(CandidateRow {
             node,
             after: read_resolved(&after, baselines),

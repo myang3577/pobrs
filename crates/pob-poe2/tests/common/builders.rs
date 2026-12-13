@@ -200,3 +200,20 @@ Fast Mace
 </Item>
     <ItemSet id="1"><Slot name="Weapon 1" itemId="1"/><Slot name="Weapon 2" itemId="2"/></ItemSet>
 </Items>"#;
+
+/// Bases (1.0 APS main hand, 3.0 APS off hand) and `DualStrike` skill for [`DUAL_MACE_ITEMS`].
+pub(crate) fn dual_mace_data() -> (Value, Value) {
+    let skill = mapped_skill(
+        "DualStrike",
+        None,
+        &["Attack", "Melee"],
+        &["attack", "hit", "melee"],
+        &json!([]),
+        &json!({}),
+    );
+    let bases = json!([
+        weapon_base("Slow Mace", "One Hand Mace", 50.0, 50.0, 1.0, None),
+        weapon_base("Fast Mace", "One Hand Mace", 50.0, 50.0, 3.0, None)
+    ]);
+    (bases, json!([skill]))
+}

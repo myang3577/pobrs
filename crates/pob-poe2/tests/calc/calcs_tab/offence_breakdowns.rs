@@ -3,7 +3,7 @@
 use pob_poe2::calc::CalcOutput;
 use serde_json::json;
 
-use crate::common::builders::mod_json;
+use crate::common::builders::{DUAL_MACE_ITEMS, dual_mace_data, mod_json};
 use crate::common::{calcs_output, fire_dot_spell, gem_slot, global_mod_skill};
 
 pub(super) fn lines(out: &CalcOutput, name: &str) -> Result<Vec<String>, String> {
@@ -84,5 +84,36 @@ fn aura_effect_and_projectile_speed_show_their_modifiers() -> Result<(), String>
             "= 1.43"
         ]
     );
+    Ok(())
+}
+
+#[test]
+fn attack_emits_per_hand_stun_duration_and_knockback_distance_breakdowns() -> Result<(), String> {
+    let (bases, skills) = dual_mace_data();
+    let config = r#"<CustomModifierBlock title="T" enabled="true">50% increased Stun Duration
+Knocks Enemies Back on Hit
+50% increased Knockback Distance</CustomModifierBlock>"#;
+    let out = calcs_output(
+        &json!({ "bases": bases, "skills": skills }),
+        DUAL_MACE_ITEMS,
+        &gem_slot("DualStrike", false),
+        config,
+    )?;
+    for hand in ["MainHand", "OffHand"] {
+        assert_eq!(
+            lines(&out, &format!("{hand}.EnemyStunDuration"))?,
+            [
+                "0.35s ^8(base duration)",
+                "x 1.50 ^8(increased/reduced stun duration)",
+                "= 0.52s",
+            ]
+        );
+        let kb = out
+            .breakdowns
+            .as_ref()
+            .and_then(|b| b.get(&format!("{hand}.KnockbackDistance")))
+            .ok_or_else(|| format!("no {hand}.KnockbackDistance breakdown"))?;
+        assert_eq!(kb.radius, Some(6.0));
+    }
     Ok(())
 }

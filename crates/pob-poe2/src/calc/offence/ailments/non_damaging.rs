@@ -61,21 +61,33 @@ impl NonDamagingAilments {
 
     pub(in crate::calc::offence) fn emit(self, out: &mut CalcOutput, pass_count: usize) {
         let div = f64::from(u8::try_from(pass_count.max(1)).unwrap_or(2));
+        self.emit_table(out, "", div);
+    }
+
+    /// Writes Shock and Chill in the output table `prefix`, with the sums of the passes divided
+    /// by `div`.
+    pub(in crate::calc::offence) fn emit_table(
+        &self,
+        out: &mut CalcOutput,
+        prefix: &str,
+        div: f64,
+    ) {
+        let mut set = |name: &str, value: f64| out.set(&format!("{prefix}{name}"), value);
         if let Some(chance) = self.shock_chance {
-            out.set("ShockChance", chance / div);
+            set("ShockChance", chance / div);
         }
         if self.shock_active {
-            out.set("ShockDuration", self.shock_dur_sum / div);
-            out.set("ShockEffectMod", self.shock_eff_sum / div);
+            set("ShockDuration", self.shock_dur_sum / div);
+            set("ShockEffectMod", self.shock_eff_sum / div);
         }
         if let Some(chance) = self.chill_chance {
-            out.set("ChillChance", chance / div);
+            set("ChillChance", chance / div);
         }
         if self.chill_dur_active {
-            out.set("ChillDuration", self.chill_dur_sum / div);
+            set("ChillDuration", self.chill_dur_sum / div);
         }
         if self.chill_eff_active {
-            out.set("ChillEffectMod", self.chill_eff_sum / div);
+            set("ChillEffectMod", self.chill_eff_sum / div);
         }
     }
 }

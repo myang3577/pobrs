@@ -320,7 +320,7 @@ fn record_trace(
     }
 }
 
-/// Sets `allMult` and the rolls of a type of the hit of a skill that is not an attack.
+/// Sets `allMult` and the rolls of a type of the hit.
 fn record_rolls(out: &mut Poe1CalcOutput, all_mult: f64, rolls: f64, crit_mult: Option<f64>) {
     out.set("allMult", all_mult);
     out.set("DamageRolls", rolls);
@@ -338,7 +338,6 @@ struct PassTrace<'t> {
 /// Totals of one pass, and the unmitigated average physical damage.
 fn eval_hit_pass(
     env: &Env<'_>,
-    skill: &MainSkill<'_>,
     base_calc: &DamageCalc<'_>,
     (crit_mult, hit_scale): (Option<f64>, f64),
     out: &mut Poe1CalcOutput,
@@ -379,14 +378,12 @@ fn eval_hit_pass(
         }
         if !blocked {
             totals.rolls = rolls;
-            if !skill.is_attack() {
-                record_rolls(
-                    out,
-                    base_calc.table.kept[index] * hit_scale,
-                    rolls,
-                    crit_mult,
-                );
-            }
+            record_rolls(
+                out,
+                base_calc.table.kept[index] * hit_scale,
+                rolls,
+                crit_mult,
+            );
         }
         let range = (min, max);
         let effective = env.mode.effective().then_some(raw_avg);
@@ -424,10 +421,8 @@ pub(super) fn average_hit(
             }
         }
         out.set("impaleStoredHitAvg", 0.0);
-        if !skill.is_attack() {
-            out.set("TotalMin", 0.0);
-            out.set("TotalMax", 0.0);
-        }
+        out.set("TotalMin", 0.0);
+        out.set("TotalMax", 0.0);
         // Upstream also shows the average hit of a skill without hits (`CalcOffence.lua:3852`).
         if out.breakdowns.is_some() {
             let none = Totals::default();
@@ -463,10 +458,10 @@ pub(super) fn average_hit(
         base,
     };
     let crit_pass = (Some(crit_mult), hit_scale);
-    let (crit_totals, phys_raw_crit) = eval_hit_pass(env, skill, &base_calc, crit_pass, out, None);
+    let (crit_totals, phys_raw_crit) = eval_hit_pass(env, &base_calc, crit_pass, out, None);
     let hit_pass = (None, hit_scale);
     let (hit_totals, phys_raw_hit) =
-        eval_hit_pass(env, skill, &base_calc, hit_pass, out, pass_trace.as_ref());
+        eval_hit_pass(env, &base_calc, hit_pass, out, pass_trace.as_ref());
     out.set("TotalMin", hit_totals.min);
     out.set("TotalMax", hit_totals.max);
     let chance = crit / 100.0;

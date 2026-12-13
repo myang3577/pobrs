@@ -4,6 +4,7 @@ mod casts;
 mod gigantic;
 mod items;
 mod party;
+mod player_effects;
 pub(crate) mod summoned;
 pub(crate) mod support_granted;
 mod support_granted_weapon_sets;

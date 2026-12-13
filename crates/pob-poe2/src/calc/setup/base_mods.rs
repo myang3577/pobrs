@@ -168,7 +168,6 @@ pub(in crate::calc) fn actor_base_mods(env: &Env, constants: &Poe2Constants) -> 
         base("FrenzyChargesMax", character.max_frenzy_charges),
         base("EnduranceChargesMax", character.max_endurance_charges),
         base("MaximumRage", env.game_constants.base_maximum_rage),
-        base("MaximumFortification", character.base_max_fortification),
         base("WarcryCastTime", 0.8),
         Mod::flag("ColdCannotHeavyStun").with_source("Base"),
         Mod::flag("Condition:CanSprint")
@@ -217,6 +216,11 @@ pub(super) fn seed_base(env: &mut Env, class: Option<&TreeClass>, constants: &Po
         per_level("Accuracy", ACCURACY_PER_LEVEL, -ACCURACY_PER_LEVEL),
         base("CritMultiplier", BASE_CRIT_BONUS),
         base("ChaosResist", 0.0),
+        // Only the player has it, minions do not (`CalcSetup.lua:995`).
+        base(
+            "MaximumFortification",
+            constants.character.base_max_fortification,
+        ),
         base("Multiplier:DemonFlameMaximum", 10.0),
         base("EnemyCurseLimit", 1.0),
         base("EnemyMarkLimit", 1.0),

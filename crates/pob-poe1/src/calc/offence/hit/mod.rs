@@ -12,4 +12,4 @@ pub(super) mod mod_queries;
 pub(super) mod pvp;
 pub(super) mod ruthless;
 pub(super) mod stun;
-pub(super) mod weapon_stats;
+pub(super) mod weapons;

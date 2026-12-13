@@ -385,12 +385,9 @@ pub(super) fn combine_hand_passes(
         let (a, b) = (&passes[0], &passes[1]);
         let spd = combined_speed(a.speed, b.speed);
         let timing = combined_hit_timing(setup, a.timing_input, spd);
-        // Each hand uses the combined hit rate (`CalcOffence.lua:4576`).
-        let hand_dps = |h: &HandResult| {
-            timing.map_or(h.total_dps, |t| {
-                h.average_damage * t.speed * h.dps_multiplier
-            })
-        };
+        let hit_rate = timing.map_or(spd, |t| t.speed);
+        // Each hand uses the combined hit rate (`CalcOffence.lua:4812`).
+        let hand_dps = |h: &HandResult| h.average_damage * hit_rate * h.dps_multiplier;
         let crit = if combines_hits {
             a.crit_chance + b.crit_chance - a.crit_chance * b.crit_chance / 100.0
         } else {
@@ -482,11 +479,11 @@ pub(super) fn build_hand_passes(
     passes
 }
 
-/// Hits per second for ailment stack potential (`CalcOffence.lua:5257-5261`).
-pub(super) fn ailment_hit_rate(hand: &HandResult) -> f64 {
+/// Hits per second for ailment stack potential (`CalcOffence.lua:5602-5607`).
+pub(super) fn ailment_hit_rate(hand: &HandResult, combined_hit_speed: f64) -> f64 {
     hit_rate(
         hand.cooldown,
-        (hand.speed, hand.hit_speed),
+        (combined_hit_speed, None),
         (hand.hit_time, hand.hit_time_override),
     )
 }

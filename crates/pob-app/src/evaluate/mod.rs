@@ -26,7 +26,8 @@ use pob_core::mod_db::ModQueryResult;
 use pob_core::skills::choices::SkillChoices;
 use pob_core::tree_annotations::PassiveTreeAnnotations;
 use pob_core::{
-    CalcLists, CalcMode, CalcRequest, CalcWarnings, Game, MINION_STAT_PREFIX, SkillState,
+    CalcLists, CalcMode, CalcPurpose, CalcRequest, CalcWarnings, Game, MINION_STAT_PREFIX,
+    SkillState,
 };
 use pob_data_gen::constants::GameConstants;
 use pob_data_gen::display::DisplayData;
@@ -296,6 +297,19 @@ pub fn evaluate_build(
     bundle: &GameBundle,
 ) -> Result<UnifiedCalcOutput, AppError> {
     evaluate_request(doc, bundle, &CalcRequest::default(), None).map(|(output, _)| output)
+}
+
+/// Calculates top-level and minion summary stats without per-hand tables or breakdowns, for batch
+/// sweeps such as node power and anoint ranking.
+pub(crate) fn evaluate_summary(
+    doc: &BuildDocument,
+    bundle: &GameBundle,
+) -> Result<UnifiedCalcOutput, AppError> {
+    let request = CalcRequest {
+        purpose: CalcPurpose::Summary,
+        ..CalcRequest::default()
+    };
+    evaluate_request(doc, bundle, &request, None).map(|(output, _)| output)
 }
 
 /// Calculates like [`evaluate_build`], with what the app shows besides the stats: the skills that
