@@ -1,6 +1,7 @@
 //! Trigger rates of skills in meta gems and of skills that other skills trigger.
 
 mod breakdowns;
+mod full_dps;
 
 use pob_poe2::calc::CalcOutput;
 use serde_json::{Value, json};
@@ -119,7 +120,7 @@ fn eval_meta_with(
         |id: &str| format!(r#"<Gem nameSpec="{id}" skillId="{id}" level="1" enabled="true"/>"#);
     let group: String = socketed.iter().map(|id| gem(id)).collect();
     let xml = format!(
-        r#"<Skill mainActiveSkill="2" enabled="true">{}{group}</Skill><Skill enabled="true">{}</Skill>"#,
+        r#"<Skill mainActiveSkill="2" enabled="true" includeInFullDPS="true">{}{group}</Skill><Skill enabled="true">{}</Skill>"#,
         gem("Meta"),
         gem("Source"),
     );
@@ -267,7 +268,7 @@ fn triggered_skills(id: &str, cooldown: Option<f64>, crit_chance: f64) -> (Value
     }
     let source = with_level(spell("Source"), "crit_chance", crit_chance);
     let xml = format!(
-        r#"<Skill mainActiveSkill="1" enabled="true"><Gem nameSpec="{id}" skillId="{id}" level="1" enabled="true"/></Skill>
+        r#"<Skill mainActiveSkill="1" enabled="true" includeInFullDPS="true"><Gem nameSpec="{id}" skillId="{id}" level="1" enabled="true"/></Skill>
         <Skill enabled="true"><Gem nameSpec="Source" skillId="Source" level="1" enabled="true"/></Skill>"#
     );
     (json!([triggered, source]), xml)

@@ -1,5 +1,9 @@
 //! Undo and redo history of the active build.
 
+mod view_state;
+#[cfg(test)]
+mod view_state_tests;
+
 use pob_core::build_xml::BuildDocument;
 
 use super::AppState;
@@ -62,6 +66,21 @@ impl History {
 
     pub(super) fn is_clean(&self, doc: &BuildDocument) -> bool {
         self.clean.as_ref() == Some(doc)
+    }
+
+    /// Changes the undo and redo snapshots, so that undo and redo do not revert the change.
+    fn change_steps(&mut self, change: &impl Fn(&mut BuildDocument)) {
+        for doc in self.undo.iter_mut().chain(&mut self.redo) {
+            change(doc);
+        }
+    }
+
+    /// Changes the snapshot of the saved build, so that the change does not make the build
+    /// unsaved.
+    fn change_clean(&mut self, change: &impl Fn(&mut BuildDocument)) {
+        if let Some(doc) = &mut self.clean {
+            change(doc);
+        }
     }
 }
 

@@ -6,8 +6,8 @@
 
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DiffVisibilityProvider } from "../../../shared/diff-visibility/DiffVisibilityContext";
 import type { NodeDiffPreview } from "../../../backend/types";
+import { TestDiffVisibility } from "../../../testing/fixtures/diff-visibility";
 import type { TimelessNodeAnnotation } from "../../../backend/tree-annotations";
 import { TreeOverlay } from "../TreeOverlay";
 import { TreeTooltip } from "./TreeTooltip";
@@ -288,7 +288,7 @@ describe(useNodeDiff, () => {
     });
     const { result } = renderHook(
       () => useNodeDiff({ canPreview: true, hoveredNodeId: 2, load, revision: 1 }),
-      { wrapper: DiffVisibilityProvider },
+      { wrapper: TestDiffVisibility },
     );
     fireEvent.keyDown(document.body, { ctrlKey: true, key: "d" });
     await act(async () => {

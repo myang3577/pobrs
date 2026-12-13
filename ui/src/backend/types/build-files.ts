@@ -2,6 +2,8 @@
 
 import type { BuildImportSummary, BuildView, Game, PickRequest } from "./index";
 import type { BuildDiff } from "./compare";
+import type { CalcMode } from "./calcs";
+import type { SavedTimelessFinder } from "./timeless";
 
 /** A link to a build on a build site. */
 interface BuildLink {
@@ -196,7 +198,79 @@ interface BuildPlannerNoteCommands {
   setBuildPlannerGeneratedItemText: (on: boolean) => Promise<BuildView>;
 }
 
+/** The view of the passive tree that a save writes (`<TreeView>`). */
+interface SavedTreeView {
+  /** Zoom step of upstream: the zoom is `1.2 ** zoom_level`. */
+  readonly zoom_level: number;
+  /** Offset of the tree center from the view center, in pixels. */
+  readonly zoom_x: number;
+  readonly zoom_y: number;
+  /** Text of the search box. */
+  readonly search: string;
+  /** Whether node previews show the stat differences. Ctrl+D toggles it on the Tree tab. */
+  readonly show_stat_differences: boolean;
+}
+
+/** The skill and the options of the Calcs tab that a save writes (`<Calcs>`). */
+interface SavedCalcsSkill {
+  /** 1-based skill group. */
+  readonly skill_number: number;
+  readonly buff_mode: CalcMode;
+  readonly show_minion: boolean;
+}
+
+/**
+ * The view state of a build that a save writes. A change is not an undo step. A change of the tree
+ * search, of the Calcs skill, or of most finder options makes the build unsaved, while it differs
+ * from the saved build.
+ */
+interface SavedViewState {
+  readonly tree_view: SavedTreeView;
+  /** Whether item previews show the stat differences. Ctrl+D toggles it on the Items tab. */
+  readonly show_item_stat_differences: boolean;
+  readonly calcs: SavedCalcsSkill;
+  readonly timeless: SavedTimelessFinder;
+}
+
+/** A change of the view state of the build. */
+type ViewStateChange =
+  | {
+      readonly kind: "tree_camera";
+      readonly zoom_level: number;
+      readonly zoom_x: number;
+      readonly zoom_y: number;
+    }
+  | { readonly kind: "tree_search"; readonly search: string }
+  | { readonly kind: "tree_stat_differences"; readonly show: boolean }
+  | { readonly kind: "item_stat_differences"; readonly show: boolean }
+  | ({ readonly kind: "calcs_skill" } & SavedCalcsSkill)
+  | ({ readonly kind: "timeless_finder" } & SavedTimelessFinder)
+  | {
+      readonly kind: "calcs_section";
+      /** Section ID, such as `HitDamage`. */
+      readonly id: string;
+      /** Sub-section ID: the label without the characters that are not letters or digits. */
+      readonly subsection: string;
+      readonly collapsed: boolean;
+    };
+
+/** The state of the active build after a change of its view state. */
+interface ViewStateChanged {
+  /** Whether the build differs from its saved file. */
+  readonly is_dirty: boolean;
+}
+
+interface ViewStateCommands {
+  /** Changes the view state of the active build. Undo skips it. */
+  setViewState: (change: ViewStateChange) => Promise<ViewStateChanged>;
+}
+
 export type {
+  SavedTreeView,
+  SavedViewState,
+  ViewStateChange,
+  ViewStateChanged,
+  ViewStateCommands,
   BuildFileCommands,
   BuildPlannerCommands,
   BuildPlannerNoteCommands,

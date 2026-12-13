@@ -8,10 +8,11 @@ use serde::{Deserialize, Serialize};
 use super::tree::weapon_set_number;
 use super::{BuildDocument, BuildXmlError, ConfigInput, MinionChoiceNames, attribute_text};
 
-/// Calculated results that a save does not write back, as `(parent, element)` names.
+/// Calculated results that are not kept as unmodelled data, as `(parent, element)` names.
 ///
-/// They are stale after an edit, and upstream `PoB` does not read them when it loads a build.
-/// `pobrs` writes its own `<PlayerStat>` elements.
+/// They are stale after an edit, and upstream `PoB` does not read them when it loads a build. A
+/// save writes them from the calculation (see [`super::CalculatedResults`] and
+/// [`super::PartyExports`]).
 pub const CALCULATED_RESULTS: &[(&str, &str)] = &[
     ("Build", "PlayerStat"),
     ("Build", "MinionStat"),

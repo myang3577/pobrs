@@ -2,10 +2,10 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BuildView, CalcSectionView } from "../../../backend/types";
+import type { CellSelection, SectionCollapse } from "../sections/CalcSectionCard";
 import type { ComponentProps, JSX } from "react";
 import type { BaselineStats } from "../../../stats/stat-delta";
 import { CalcSections } from "../sections/CalcSections";
-import type { CellSelection } from "../sections/CalcSectionCard";
 import { EffectLists } from "../sections/EffectLists";
 import { FullDpsSkillsTable } from "./FullDpsSkillsTable";
 import { StatInspector } from "../StatInspector";
@@ -23,6 +23,7 @@ interface InspectedCalcsProps {
   readonly baseline: BaselineStats | undefined;
   readonly cells: CellSelection;
   readonly selection: StatSelection;
+  readonly onCollapse?: SectionCollapse | undefined;
 }
 
 const NO_ROWS = 0;
@@ -40,6 +41,7 @@ function InspectedCalcs({
   baseline,
   cells,
   selection,
+  onCollapse,
 }: InspectedCalcsProps): JSX.Element {
   return (
     <>
@@ -51,7 +53,7 @@ function InspectedCalcs({
           selection={cells}
         />
       )}
-      <CalcSections sections={sections} selection={cells} />
+      <CalcSections sections={sections} selection={cells} onCollapse={onCollapse} />
       {build !== undefined && build.full_dps_skills.length > NO_ROWS && (
         <FullDpsSkillsTable rows={build.full_dps_skills} />
       )}

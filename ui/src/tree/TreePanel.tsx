@@ -78,6 +78,12 @@ function TreePanel({ build, workbench, compareDiff, comparedJewels }: TreePanelP
         }}
         onRemoveTattoos={removeTattoosOf(build, workbench.edits)}
         hasBuild={build !== undefined}
+        savedView={
+          build && {
+            onChange: workbench.viewState.handleSetViewState,
+            state: build.view_state.tree_view,
+          }
+        }
         buildGeneration={workbench.buildGeneration}
         buildRevision={workbench.buildRevision}
         onToggleNode={workbench.edits.handleToggleNode}
@@ -97,12 +103,18 @@ function TreePanel({ build, workbench, compareDiff, comparedJewels }: TreePanelP
         compareTreeSpecs={workbench.compareTreeSpecs}
         compareDiff={compareDiff}
         comparedJewels={comparedJewels}
-        timelessFinder={{
-          findTimelessSeeds: workbench.findTimelessSeeds,
-          onApply: workbench.edits.handleApplyTimelessSeed,
-          timelessFallbackWeights: workbench.timelessFallbackWeights,
-          timelessFinderCatalog: workbench.timelessFinderCatalog,
-        }}
+        timelessFinder={
+          build && {
+            findTimelessSeeds: workbench.findTimelessSeeds,
+            onApply: workbench.edits.handleApplyTimelessSeed,
+            onSave: (state) => {
+              void workbench.viewState.handleSetViewState({ kind: "timeless_finder", ...state });
+            },
+            saved: build.view_state.timeless,
+            timelessFallbackWeights: workbench.timelessFallbackWeights,
+            timelessFinderCatalog: workbench.timelessFinderCatalog,
+          }
+        }
       />
       <ClassChangeModal flow={classChange} />
     </GemTooltipProvider>

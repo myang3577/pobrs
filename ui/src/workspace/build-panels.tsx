@@ -23,6 +23,7 @@ const PANELS: Readonly<
       selectedStat={calcsStat}
       targetResetCount={calcsTargetReset}
       onSelectedStatChange={onCalcsStatChange}
+      onSetViewState={workbench.viewState.handleSetViewState}
     />
   ),
   Compare: ({ build, workbench }) => <CompareTab build={build} workbench={workbench} />,

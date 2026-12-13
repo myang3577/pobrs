@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use pob_app::{AppError, AppState, GameBundle, decode_tree_url, evaluate_build};
 use pob_core::Game;
+use pob_core::build_xml::{CalculatedResults, lua_tostring};
 use pob_data_gen::tree::PassiveTreeData;
 use serde_json::json;
 
@@ -125,8 +126,8 @@ fn verify_game_roundtrip(game: Game) -> TestResult {
         .stat("Life")
         .ok_or("missing calculated Life before export")?;
     assert_eq!(
-        reimported_doc.meta.player_stats.get("Life"),
-        Some(&life.to_string()),
+        reimported_doc.meta.results.player_stat("Life"),
+        Some(lua_tostring(life).as_str()),
         "expected the exported Life PlayerStat to match the calculated Life"
     );
     let url = reimported_doc
@@ -137,7 +138,9 @@ fn verify_game_roundtrip(game: Game) -> TestResult {
     // The URL lists the allocated nodes without the class start node.
     assert_eq!(decode_tree_url(game, url)?.nodes, vec![2]);
     let mut normalized = reimported_doc.clone();
-    normalized.meta.player_stats.clear();
+    normalized.meta.results = CalculatedResults::default();
+    // A save writes the default state of every sub-section of the Calcs tab, as upstream does.
+    normalized.calcs.sections.clear();
     for spec in &mut normalized.specs {
         spec.url = None;
     }

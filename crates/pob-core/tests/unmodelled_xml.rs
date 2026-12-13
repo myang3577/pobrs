@@ -34,7 +34,7 @@ fn keeps_unread_attributes_and_elements_on_their_element() -> TestResult {
             <Gem nameSpec="Spark" pvpOnly="Zombie"><StatSetIndex grantedEffect="A" index="1" note="x"/>
               <Future grantedEffect="A" index="2"/></Gem>
             <Gem nameSpec="Arc"/></Skill></SkillSet></Skills>
-        <Calcs><Input name="skill_number" number="2"/></Calcs>
+        <Import lastAccountHash="x"/>
         <Party destination="All"/>"#,
     )?;
     let group = &doc.skill_sets[0].groups[0];
@@ -52,7 +52,7 @@ fn keeps_unread_attributes_and_elements_on_their_element() -> TestResult {
         [("note", "skills")]
     );
     // The Party tab reads `<Party>`.
-    assert_eq!(names(&doc.unmodelled.children), ["Calcs"]);
+    assert_eq!(names(&doc.unmodelled.children), ["Import"]);
     Ok(())
 }
 
@@ -130,7 +130,8 @@ fn drops_calculated_results() -> TestResult {
         <Party><ExportedBuffs name="Aura">x</ExportedBuffs><ImportedBuffs name="Aura">y</ImportedBuffs></Party>
         </PathOfBuilding2>"#,
     )?;
-    assert_eq!(names(&doc.meta.unmodelled.children), ["TimelessData"]);
+    assert_eq!(names(&doc.meta.unmodelled.children), Vec::<&str>::new());
+    assert_eq!(doc.meta.timeless.socket_filter_distance, 0);
     // The buffs that the build exports are dropped; the imported ones are in their box.
     assert!(doc.party.unmodelled.is_empty());
     assert_eq!(doc.party.text(PartyBox::Aura), "y");

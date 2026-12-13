@@ -1,8 +1,43 @@
 //! Reader for `<Spec>` passive tree elements.
 
+use serde::{Deserialize, Serialize};
+
 use super::reader::Reader;
 use super::unmodelled::{Unmodelled, part_key};
 use super::{AttributeOverride, BuildXmlError, NodeOverride, TreeSpec};
+
+/// Format of the node IDs of cluster jewel passives in a spec (`clusterHashFormatVersion`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ClusterHashFormat {
+    /// Version 1: upstream saved the spec before the format had a version. A load converts the
+    /// IDs to the current format.
+    Legacy,
+    /// Version 2.
+    #[default]
+    Current,
+}
+
+impl ClusterHashFormat {
+    /// The `clusterHashFormatVersion` value.
+    #[must_use]
+    pub const fn version(self) -> u32 {
+        match self {
+            Self::Legacy => 1,
+            Self::Current => 2,
+        }
+    }
+
+    /// The format of a spec: the attribute, or version 1 when the spec has a `nodes` attribute
+    /// and no version (`PassiveSpec:Load`).
+    fn read(node: &mut Reader<'_, '_>) -> Self {
+        let version = node
+            .text("clusterHashFormatVersion")
+            .and_then(|text| text.trim().parse::<f64>().ok());
+        let legacy = version.map_or_else(|| node.attribute("nodes").is_some(), |v| v < 2.0);
+        if legacy { Self::Legacy } else { Self::Current }
+    }
+}
 
 /// Reads all `<Spec>` children of a `<Tree>` element.
 pub(super) fn read_specs(tree: &mut Reader<'_, '_>) -> Result<Vec<TreeSpec>, BuildXmlError> {
@@ -13,6 +48,7 @@ fn read_spec(mut node: Reader<'_, '_>) -> Result<TreeSpec, BuildXmlError> {
     let mut spec = TreeSpec {
         title: node.text("title"),
         tree_version: node.text("treeVersion"),
+        cluster_hash_format: ClusterHashFormat::read(&mut node),
         class_id: node.parse("classId")?,
         ascend_class_id: node.parse("ascendClassId")?,
         secondary_ascend_class_id: node.parse("secondaryAscendClassId")?.unwrap_or(0),

@@ -41,3 +41,4 @@ function setCustomModBlocks(build: BuildView, blocks: readonly CustomModBlockVie
 export { removeConfig, setConfig, setCustomModBlocks };
 export { editParty, emptyParty } from "./party";
 export { mockVisibleOptions } from "./options";
+export { DEFAULT_VIEW_STATE } from "../../build-files/view-state";

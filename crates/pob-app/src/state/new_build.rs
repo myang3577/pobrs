@@ -66,7 +66,8 @@ fn blank_build(game: Game, bundle: Option<&GameBundle>) -> BuildDocument {
             view_mode: None,
             spectres: Vec::new(),
             beast_companions: Vec::new(),
-            player_stats: std::collections::BTreeMap::new(),
+            results: pob_core::build_xml::CalculatedResults::default(),
+            timeless: pob_core::build_xml::TimelessFinderState::default(),
             unmodelled: Unmodelled::default(),
         },
         active_spec: 1,
@@ -100,6 +101,9 @@ fn blank_build(game: Game, bundle: Option<&GameBundle>) -> BuildDocument {
         }],
         notes: None,
         party: pob_core::build_xml::PartySection::default(),
+        calcs: pob_core::build_xml::CalcsTabState::default(),
+        tree_view: pob_core::build_xml::TreeViewState::default(),
+        show_item_stat_differences: true,
         unmodelled: Unmodelled::default(),
     }
 }

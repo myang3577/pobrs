@@ -348,3 +348,25 @@ fn tree_url_import_rejects_invalid_input_and_missing_game_data() -> TestResult {
     assert!(!state.can_undo());
     Ok(())
 }
+
+/// A legacy spec with only a `<URL>` gets the class, the start node, and the nodes of the URL
+/// on load (`PassiveSpec:DecodeURL`), and a save writes them.
+#[test]
+fn a_spec_with_only_a_url_gets_its_class_and_nodes() -> TestResult {
+    let url = encode_tree_url(&TreeSpec {
+        class_id: Some(1),
+        nodes: vec![2, 2491],
+        ..TreeSpec::default()
+    })?;
+    let mut state = AppState::new();
+    state.load_bundle(cluster_bundle()?);
+    state.import_build(&format!(
+        "<PathOfBuilding><Build level=\"1\"/><Tree><Spec title=\"Old\"><URL>{url}</URL></Spec>\
+         </Tree></PathOfBuilding>"
+    ))?;
+    assert_eq!(sorted_spec_nodes(&state)?, [1, 2, 2491]);
+    let spec = active_spec(state.active_build().ok_or("missing build")?).ok_or("spec")?;
+    assert_eq!(spec.class_id, Some(1));
+    assert!(state.export_build_xml()?.contains("nodes=\"1,2,2491\""));
+    Ok(())
+}

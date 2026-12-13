@@ -2,6 +2,7 @@
 /* oxlint-disable react-perf/jsx-no-new-object-as-prop */
 
 import { fireEvent, render, screen } from "@testing-library/react";
+import { DEFAULT_TIMELESS_FINDER } from "../../../backend/build-files/view-state";
 import type { IpcClient } from "../../../backend/types";
 import type { TimelessFinderActions } from "./TimelessFinderButton";
 import { TimelessFinderButton } from "./TimelessFinderButton";
@@ -27,6 +28,8 @@ async function openFinder(
   const actions: TimelessFinderActions = {
     findTimelessSeeds: search,
     onApply: vi.fn<TimelessFinderActions["onApply"]>().mockResolvedValue(APPLIED),
+    onSave: vi.fn<TimelessFinderActions["onSave"]>(),
+    saved: DEFAULT_TIMELESS_FINDER,
     timelessFallbackWeights: weights ?? mock.timelessFallbackWeights,
     timelessFinderCatalog: mock.timelessFinderCatalog,
   };

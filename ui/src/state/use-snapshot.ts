@@ -88,6 +88,8 @@ function useSnapshot(client: IpcClient): {
   build: BuildView | undefined;
   buildRevision: number;
   setBuild: (build: BuildView) => void;
+  /** Changes the build without a new revision, for state that no calculation reads. */
+  patchBuild: (patch: (build: BuildView) => BuildView) => void;
   refresh: (knownBuild?: BuildView) => Promise<AppStatus>;
 } {
   const [status, setStatus] = useState<AppStatus>();
@@ -114,8 +116,11 @@ function useSnapshot(client: IpcClient): {
     },
     [client, updateBuild],
   );
+  const patchBuild = useCallback((patch: (build: BuildView) => BuildView) => {
+    setBuild((prev) => prev && patch(prev));
+  }, []);
   const assets = useAssetSnapshot(client, status);
-  return { ...assets, build, buildRevision, refresh, setBuild: updateBuild, status };
+  return { ...assets, build, buildRevision, patchBuild, refresh, setBuild: updateBuild, status };
 }
 
 export { useSnapshot };

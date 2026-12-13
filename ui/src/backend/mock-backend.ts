@@ -14,6 +14,7 @@ import {
   BASE_STATS,
   GAME_STATS,
   TREE_VERSIONS,
+  UPSTREAM,
   blankBuild,
   demoBuild,
   demoTree,
@@ -28,6 +29,7 @@ import {
   recordEdit,
   stepHistory,
   withFlags,
+  withViewStateChange,
 } from "./build-files/mock-history";
 import {
   changeClass,
@@ -54,11 +56,6 @@ import {
 } from "./mock-build/skill-commands";
 import { createItemMockCommands } from "./mock-build/items";
 import { createPassiveMockCommands } from "./mock-build/passive/commands";
-
-const UPSTREAM: Readonly<Record<Game, string>> = {
-  poe1: "PathOfBuildingCommunity/PathOfBuilding",
-  poe2: "PathOfBuildingCommunity/PathOfBuilding-PoE2",
-};
 
 interface MockState {
   activeGame: Game;
@@ -282,6 +279,10 @@ function createMockClient(): IpcClient {
     updateNotes: async (notes) => edit((build) => ({ ...build, notes })),
     editParty: async (partyEdit) => edit((build) => editParty(build, partyEdit)),
     loadGameData: async (game, dir) => loadInto(state, game, dir),
+    setViewState: async (change) => {
+      state.build = withViewStateChange(state.history, requireBuild(state), change);
+      return { is_dirty: state.build.is_dirty };
+    },
     redoBuild: async () => stepBuild(state, "redo"),
     undoBuild: async () => stepBuild(state, "undo"),
     switchGame: async (game) => {

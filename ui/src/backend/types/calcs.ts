@@ -73,9 +73,12 @@ interface CalcRowView {
 
 /** A part of a section that collapses on its own. */
 interface CalcSubSectionView {
+  /** ID in the section: the label without the characters that are not letters or digits. */
+  readonly id: string;
   readonly label: string;
   /** Summary next to the label. */
   readonly extra: readonly TextSpan[];
+  /** Whether it is collapsed: the state of the build, or the default of the sub-section. */
   readonly collapsed: boolean;
   readonly rows: readonly CalcRowView[];
 }

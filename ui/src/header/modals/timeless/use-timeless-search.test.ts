@@ -6,6 +6,7 @@
 import type { IpcClient, TimelessSeedSearchResult } from "../../../backend/types";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { DEFAULT_TIMELESS_FINDER } from "../../../backend/build-files/view-state";
 import type { TimelessFinderActions } from "./TimelessFinderButton";
 import { createDeferred } from "../../../testing/test-support";
 import { createMockClient } from "../../../backend/mock-backend";
@@ -28,6 +29,8 @@ describe(useTimelessSearch, () => {
     const actions: TimelessFinderActions = {
       findTimelessSeeds,
       onApply: vi.fn<TimelessFinderActions["onApply"]>().mockResolvedValue(NO_ERROR),
+      onSave: vi.fn<TimelessFinderActions["onSave"]>(),
+      saved: DEFAULT_TIMELESS_FINDER,
       timelessFallbackWeights: mock.timelessFallbackWeights,
       timelessFinderCatalog: mock.timelessFinderCatalog,
     };

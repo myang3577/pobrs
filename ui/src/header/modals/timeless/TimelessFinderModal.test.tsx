@@ -11,6 +11,7 @@ import type {
 } from "../../../backend/types";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { DEFAULT_TIMELESS_FINDER } from "../../../backend/build-files/view-state";
 import type { TimelessFinderActions } from "./TimelessFinderButton";
 import { TimelessFinderButton } from "./TimelessFinderButton";
 import { createDeferred } from "../../../testing/test-support";
@@ -45,6 +46,8 @@ async function finderActions(): Promise<TimelessFinderActions> {
   return {
     findTimelessSeeds: mock.findTimelessSeeds,
     onApply: vi.fn<TimelessFinderActions["onApply"]>().mockResolvedValue(APPLIED),
+    onSave: vi.fn<TimelessFinderActions["onSave"]>(),
+    saved: DEFAULT_TIMELESS_FINDER,
     timelessFallbackWeights: mock.timelessFallbackWeights,
     timelessFinderCatalog: mock.timelessFinderCatalog,
   };

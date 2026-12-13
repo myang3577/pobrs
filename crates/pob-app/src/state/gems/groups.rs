@@ -78,11 +78,13 @@ fn set_with_group(doc: &mut BuildDocument, index: usize) -> Result<&mut SkillSet
         .ok_or_else(|| AppError::NotFound(format!("skill group {index}")))
 }
 
-/// Shifts `main_socket_group` up by one when a group is inserted at 0-based `index` before it.
+/// Shifts `main_socket_group` and the group of the Calcs tab up by one when a group is inserted
+/// at 0-based `index` before them, so that they keep their groups.
 fn shift_main_group_for_insert(doc: &mut BuildDocument, index: usize) {
-    let main = doc.meta.main_socket_group;
-    if usize::try_from(main).is_ok_and(|main| main > index) {
-        doc.meta.main_socket_group = main.saturating_add(1);
+    for group in [&mut doc.meta.main_socket_group, &mut doc.calcs.skill_number] {
+        if usize::try_from(*group).is_ok_and(|number| number > index) {
+            *group = group.saturating_add(1);
+        }
     }
 }
 
@@ -104,7 +106,8 @@ impl AppState {
     }
 
     /// Moves the skill group at `from_index` of the active skill set to `to_index`, its index
-    /// after the move. `main_socket_group` keeps the same group, as upstream does for a drag.
+    /// after the move. `main_socket_group` and the group of the Calcs tab keep the same groups, as
+    /// upstream does for a drag.
     ///
     /// # Errors
     ///
@@ -120,6 +123,8 @@ impl AppState {
             set.groups.insert(to_index, group);
             doc.meta.main_socket_group =
                 main_group_after_move(doc.meta.main_socket_group, from_index, to_index);
+            doc.calcs.skill_number =
+                main_group_after_move(doc.calcs.skill_number, from_index, to_index);
             Ok(())
         })
     }

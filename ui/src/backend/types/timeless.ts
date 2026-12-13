@@ -124,8 +124,35 @@ interface TimelessCommands {
   applyTimelessSeed: (request: ApplyTimelessSeedRequest) => Promise<BuildView>;
 }
 
+/** The state of the timeless jewel seed finder that a save writes (`<TimelessData>`). */
+interface SavedTimelessFinder {
+  /** Jewel type, 1 to 11. Absent until the finder opens. */
+  readonly jewel_type?: number | undefined;
+  /** Conqueror in the list of the jewel type, from 1. For jewel types 1 to 6, 1 is `Any`. */
+  readonly conqueror?: number | undefined;
+  /** The first Devotion modifier of Militant Faith, from 1. */
+  readonly devotion_variant1: number;
+  /** The second Devotion modifier of Militant Faith, from 1. */
+  readonly devotion_variant2: number;
+  /** Jewel socket node. -1 is all sockets. */
+  readonly socket?: number | undefined;
+  /** Power stat of the fallback weights, from 1. */
+  readonly fallback_weight_mode?: number | undefined;
+  /** Whether only allocated passives count (`Filter Nodes`). */
+  readonly socket_filter: boolean;
+  /** Whether a result sockets the jewel. */
+  readonly socket_allocate: boolean;
+  /** Unallocated passives within this many points count too (`Node Distance`). */
+  readonly socket_filter_distance: number;
+  /** Desired Legion passives, one per line: `id, weight, second weight, minimum weight`. */
+  readonly search_list?: string | undefined;
+  /** Fallback Legion passives in the format of `search_list`. */
+  readonly search_list_fallback?: string | undefined;
+}
+
 export type {
   ApplyTimelessSeedRequest,
+  SavedTimelessFinder,
   TimelessCommands,
   TimelessConquerorOption,
   TimelessFallbackWeightsRequest,

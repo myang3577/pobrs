@@ -27,6 +27,8 @@ use crate::calc::skill::{self, MainSkill, SkillSetup};
 /// How a trigger changes the calculation of the triggered skill.
 #[derive(Debug, Default)]
 pub(super) struct TriggerEffect {
+    /// Name of the trigger (`infoTrigger`): the meta gem, or the triggered skill itself.
+    name: String,
     /// Triggers per second (`skillData.triggerRate`).
     rate: f64,
     /// Average number of earlier triggers that still hit, for a skill whose triggers overlap.
@@ -40,6 +42,11 @@ pub(super) struct TriggerEffect {
 }
 
 impl TriggerEffect {
+    /// Name of the trigger (`infoTrigger`).
+    pub(super) fn name(&self) -> &str {
+        &self.name
+    }
+
     /// Applies the trigger to the modifiers and data of the triggered skill.
     pub(super) fn apply(&self, db: &mut ModDB<'_>, setup: &mut SkillSetup) {
         db.add_list(&self.mods);

@@ -30,6 +30,7 @@ use self::override_views::{NodeOverrideView, node_overrides};
 pub use self::session_view::SessionView;
 use self::set_views::{SetViews, set_views};
 use self::skill_views::{SkillGroupView, skills_view};
+use crate::persist::view_state::ViewStateView;
 
 pub(crate) mod breakdown;
 #[cfg(test)]
@@ -93,6 +94,8 @@ pub struct BuildView {
     pub evaluated: bool,
     /// Whether a save exports the buffs of the build for party members ("Export Support").
     pub export_party: bool,
+    /// The view state that a save writes.
+    pub view_state: ViewStateView,
     /// Messages about input that the calculation could not use.
     pub warnings: Vec<String>,
     /// Finite numeric stats.
@@ -271,6 +274,18 @@ fn character_choice(doc: &BuildDocument, saved: Option<&String>, input: &str) ->
     saved.cloned().or_else(|| active_config_text(doc, input))
 }
 
+/// The sidebar of a calculation. It is empty without a calculation or game data.
+fn sidebar_of(
+    output: Option<&UnifiedCalcOutput>,
+    bundle: Option<&Arc<GameBundle>>,
+    counts: &AllocationCounts,
+) -> SidebarView {
+    match (output, bundle) {
+        (Some(output), Some(bundle)) => sidebar_view(&bundle.display, output, counts),
+        _ => SidebarView::default(),
+    }
+}
+
 /// Builds the UI view of a build. `output` is `None` when the build was not calculated. `tree` and
 /// `bundle` are `None` when the game data is not loaded. `item_cache` keeps the item metadata for
 /// the next view.
@@ -289,10 +304,7 @@ pub(crate) fn build_view(
 ) -> Result<BuildView, AppError> {
     let evaluated = output.is_some();
     let data = bundle.map(|bundle| &bundle.data);
-    let sidebar = match (&output, bundle) {
-        (Some(output), Some(bundle)) => sidebar_view(&bundle.display, output, &allocation_counts),
-        _ => SidebarView::default(),
-    };
+    let sidebar = sidebar_of(output.as_ref(), bundle, &allocation_counts);
     let item_metas = item_cache.item_metas(doc, bundle);
     let output = output.unwrap_or_else(|| UnifiedCalcOutput::empty(doc.game));
     let equipment_slots = equipment_slots(doc, bundle.map(Arc::as_ref), &output);
@@ -324,6 +336,7 @@ pub(crate) fn build_view(
         main_socket_group: doc.meta.main_socket_group,
         evaluated,
         export_party: doc.export_party(),
+        view_state: ViewStateView::of(doc),
         warnings: output.warnings,
         stats,
         non_finite_stats,
