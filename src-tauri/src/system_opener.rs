@@ -1,38 +1,37 @@
-//! Opens folders and web pages with the default app of the operating system.
+//! Opens poe.ninja pages in the browser of the system.
+
+use url::Url;
 
 /// The only web site that the app opens. The link holds only names that the user checked.
-const POE_NINJA: &str = "https://poe.ninja/";
+const POE_NINJA_HOST: &str = "poe.ninja";
 
-/// Opens `target`, a path or a URL, with the default app of the system.
-pub(crate) fn open_with_system(target: &str) -> Result<(), String> {
-    let opener = if cfg!(target_os = "macos") {
-        "open"
-    } else if cfg!(target_os = "windows") {
-        "explorer"
-    } else {
-        "xdg-open"
-    };
-    std::process::Command::new(opener)
-        .arg(target)
-        .spawn()
-        .map(|_| ())
-        .map_err(|err| err.to_string())
-}
+/// The paths of the poe.ninja builds pages of the two games.
+const BUILDS_PATHS: [&str; 2] = ["/builds/", "/poe2/builds/"];
 
-/// An error when the app does not open `url`.
-fn check_external_url(url: &str) -> Result<(), String> {
-    if url.starts_with(POE_NINJA) {
-        Ok(())
+/// The URL of a poe.ninja builds page, or an error when the app does not open `url`.
+fn poe_ninja_builds_url(url: &str) -> Result<Url, String> {
+    let rejected = || format!("the app opens only poe.ninja builds pages, not {url}");
+    let parsed = Url::parse(url).map_err(|_| rejected())?;
+    let builds_page = parsed.scheme() == "https"
+        && parsed.host_str() == Some(POE_NINJA_HOST)
+        && parsed.username().is_empty()
+        && parsed.password().is_none()
+        && parsed.port().is_none()
+        && BUILDS_PATHS
+            .iter()
+            .any(|path| parsed.path().starts_with(path));
+    if builds_page {
+        Ok(parsed)
     } else {
-        Err(format!("the app opens only {POE_NINJA} links, not {url}"))
+        Err(rejected())
     }
 }
 
-/// Opens a poe.ninja page in the browser of the system. Other URLs are an error.
+/// Opens a poe.ninja builds page in the browser of the system. Other URLs are an error.
 #[tauri::command]
 pub(crate) async fn open_external_url(url: String) -> Result<(), String> {
-    check_external_url(&url)?;
-    open_with_system(&url)
+    let url = poe_ninja_builds_url(&url)?;
+    open::that_detached(url.as_str()).map_err(|err| err.to_string())
 }
 
 #[cfg(test)]
@@ -40,20 +39,48 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_poe_ninja_pages_open() {
-        assert_eq!(
-            check_external_url("https://poe.ninja/builds/settlers?class=Juggernaut"),
-            Ok(())
-        );
+    fn poe_ninja_builds_pages_open() {
+        for (url, opened) in [
+            (
+                "https://poe.ninja/builds/settlers?class=Juggernaut",
+                "https://poe.ninja/builds/settlers?class=Juggernaut",
+            ),
+            (
+                "https://poe.ninja/poe2/builds/dawn?class=Warbringer&skills=Boneshatter,Herald%20of%20Ash",
+                "https://poe.ninja/poe2/builds/dawn?class=Warbringer&skills=Boneshatter,Herald%20of%20Ash",
+            ),
+            (
+                "HTTPS://POE.NINJA/builds/settlers",
+                "https://poe.ninja/builds/settlers",
+            ),
+        ] {
+            assert_eq!(
+                poe_ninja_builds_url(url).map(String::from),
+                Ok(opened.to_owned()),
+                "{url}"
+            );
+        }
+    }
+
+    #[test]
+    fn other_urls_do_not_open() {
         for url in [
             "http://poe.ninja/builds/settlers",
-            "https://poe.ninja.example.com/builds",
-            "https://example.com/?https://poe.ninja/",
-            "file:///etc/passwd",
+            "https://poe.ninja.example.com/builds/settlers",
+            "https://example.com/?https://poe.ninja/builds/",
+            "https://poe.ninja@evil.com/builds/settlers",
+            "https://user:pass@poe.ninja/builds/settlers",
+            "https://poe.ninja:8443/builds/settlers",
+            "https://poe.ninja/,C:\\Windows\\System32\\calc.exe",
+            "https://poe.ninja/",
+            "https://poe.ninja/economy/settlers/currency",
+            "https://poe.ninja/poe2/economy/dawn",
+            "https://poe.ninja/buildsx/settlers",
             "https://poe.ninja",
+            "file:///etc/passwd",
             "",
         ] {
-            assert!(check_external_url(url).is_err(), "{url}");
+            assert!(poe_ninja_builds_url(url).is_err(), "{url}");
         }
     }
 }

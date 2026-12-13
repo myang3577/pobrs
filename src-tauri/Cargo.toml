@@ -11,6 +11,7 @@ name = "pobrs_desktop_lib"
 tauri-build.workspace = true
 
 [dependencies]
+open.workspace = true
 pob-app.workspace = true
 pob-core.workspace = true
 pob-data-gen.workspace = true
@@ -19,6 +20,7 @@ serde_json.workspace = true
 tauri = { workspace = true, features = ["custom-protocol"] }
 tauri-plugin-dialog.workspace = true
 ureq.workspace = true
+url.workspace = true
 
 [dev-dependencies]
 pob-fixtures.workspace = true

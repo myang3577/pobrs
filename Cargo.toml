@@ -26,6 +26,7 @@ pob-poe2 = { version = "0.1.0", path = "crates/pob-poe2" }
 base64 = "0.23.1"
 bcn-decode = "0.1.0"
 flate2 = "1.1.11"
+open = { version = "5.4.5", features = ["shellexecute-on-windows"] }
 png = "0.18.1"
 roxmltree = "0.21.2"
 rustc-hash = "2.1.3"
@@ -36,6 +37,7 @@ tauri = "2"
 tauri-build = "2"
 tauri-plugin-dialog = "2"
 ureq = { version = "3.5.2", default-features = false, features = ["gzip", "native-tls-no-default"] }
+url = "2.5.9"
 
 [workspace.lints.rust]
 missing_docs = "deny"

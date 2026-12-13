@@ -182,7 +182,7 @@ pub(crate) async fn export_build_planner_loadouts(
 #[tauri::command]
 pub(crate) async fn open_build_planner_folder(path: String) -> Result<(), String> {
     let dir = path.rfind(['/', '\\']).map_or(".", |at| &path[..=at]);
-    crate::system_opener::open_with_system(dir)
+    open::that_detached(dir).map_err(|err| err.to_string())
 }
 
 #[cfg(test)]
