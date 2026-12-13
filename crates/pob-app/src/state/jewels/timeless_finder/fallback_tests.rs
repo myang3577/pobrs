@@ -66,8 +66,8 @@ fn fallback_filters_weigh_the_passives_that_the_filters_leave_out() -> TestResul
     assert_eq!(result.results[0].seed, 12000);
     assert_eq!(result.results[0].total_score, 100.0);
 
-    // Only a fallback weight can be negative.
+    // A negative desired weight overrides the stronger positive fallback.
     search.filters = vec![weight("karui_notable_strength", -1.0)];
-    assert!(state.find_timeless_seeds(&search).is_err());
+    assert_eq!(state.find_timeless_seeds(&search)?.total_matches, 0);
     Ok(())
 }

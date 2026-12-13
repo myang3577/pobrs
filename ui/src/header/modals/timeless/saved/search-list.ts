@@ -19,8 +19,6 @@ const MISSING_WEIGHT = 0.001;
 /** The weight of a passive with one weight and no number (`... or 1`). */
 const SINGLE_WEIGHT = 1;
 const NO_WEIGHT = 0;
-/** A row needs a passive and a weight (`#desiredNode > 1`). */
-const SHORTEST_ROW = 2;
 const NOT_FOUND = -1;
 /** The first jewel type whose additions roll their stats, and the first with fixed values. */
 const FIRST_ABYSS_TYPE = 7;
@@ -45,15 +43,41 @@ function luaText(value: number): string {
   return String(Number(value.toPrecision(LUA_DIGITS)));
 }
 
-/**
- * The rows of a search list (`parseSearchList`): one row for each line, its tokens split at commas
- * and spaces.
- */
-function searchRows(text: string): readonly (readonly string[])[] {
-  return text
-    .split(/[\r\n]+/u)
-    .filter((line) => line !== "")
-    .map((line) => line.match(TOKEN) ?? []);
+/** Nonempty lines of the upstream search list. */
+function searchLines(text: string): readonly string[] {
+  return text.split(/[\r\n]+/u).filter((line) => line !== "");
+}
+
+/** Tokens of a row, split at commas and spaces as in `parseSearchList`. */
+function rowTokens(line: string): readonly string[] {
+  return line.match(TOKEN) ?? [];
+}
+
+function visibleMod(
+  [id, first]: readonly string[],
+  mods: readonly TimelessModOption[],
+): TimelessModOption | undefined {
+  if (first === undefined) {
+    return undefined;
+  }
+  return mods.find((entry) => entry.id === id);
+}
+
+/** Rows that the UI cannot edit, including an ID with no weights. */
+function hiddenLines(text: string, mods: readonly TimelessModOption[]): readonly string[] {
+  return searchLines(text).filter((line) => visibleMod(rowTokens(line), mods) === undefined);
+}
+
+/** Every hidden desired ID still excludes a fallback for the same passive. */
+function hiddenDesiredIds(text: string, mods: readonly TimelessModOption[]): readonly string[] {
+  const ids = new Set<string>();
+  for (const line of hiddenLines(text, mods)) {
+    const [id] = rowTokens(line);
+    if (id !== undefined) {
+      ids.add(id);
+    }
+  }
+  return [...ids];
 }
 
 /**
@@ -150,31 +174,23 @@ function searchListFilters(
   jewelType: number,
 ): readonly FinderFilter[] {
   let filters: readonly FinderFilter[] = [];
-  for (const row of searchRows(text)) {
-    const [id] = row;
-    const mod = mods.find((entry) => entry.id === id);
-    if (mod !== undefined && row.length >= SHORTEST_ROW) {
+  for (const line of searchLines(text)) {
+    const row = rowTokens(line);
+    const mod = visibleMod(row, mods);
+    if (mod !== undefined) {
       filters = withRow(filters, rowFilter(row, mod, jewelType));
     }
   }
   return filters;
 }
 
-/**
- * Whether the weights of a row are numbers. Only a fallback weight can be negative: a generated
- * weight of a passive that lowers the stat.
- */
-function validFilter(
-  { min_weight, second_weight, weight }: FinderFilter,
-  fallback: boolean,
-): boolean {
+/** Weights can be signed. The minimum score must be nonnegative. */
+function validFilter({ min_weight, second_weight, weight }: FinderFilter): boolean {
   const minimum = leastScore(min_weight);
   return (
     Number.isFinite(minimum) &&
     minimum >= NO_WEIGHT &&
-    [weight, second_weight].every(
-      (each) => Number.isFinite(each) && (fallback || each >= NO_WEIGHT),
-    )
+    [weight, second_weight].every((each) => Number.isFinite(each))
   );
 }
 
@@ -186,13 +202,20 @@ function minimumText(minimum: MinimumWeight): string {
 }
 
 /** The text of a search list: one `id, weight, second weight, minimum weight` line for each row. */
-function searchListText(filters: readonly FinderFilter[]): string {
-  return filters
-    .map(({ min_weight, mod_id, second_weight, weight }) =>
-      [mod_id, luaText(weight), luaText(second_weight), minimumText(min_weight)].join(", "),
-    )
-    .join("\n");
+function searchListText(filters: readonly FinderFilter[], hidden: readonly string[]): string {
+  const visible = filters.map(({ min_weight, mod_id, second_weight, weight }) =>
+    [mod_id, luaText(weight), luaText(second_weight), minimumText(min_weight)].join(", "),
+  );
+  return [...visible, ...hidden].join("\n");
 }
 
-export { REQUIRED, leastScore, searchListFilters, searchListText, validFilter };
+export {
+  REQUIRED,
+  hiddenDesiredIds,
+  hiddenLines,
+  leastScore,
+  searchListFilters,
+  searchListText,
+  validFilter,
+};
 export type { FinderFilter, MinimumWeight };

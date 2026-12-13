@@ -3,6 +3,7 @@
 //! a found seed makes.
 
 mod fallback;
+mod militant_faith;
 mod score;
 mod search;
 mod totals;
@@ -14,6 +15,8 @@ mod fallback_tests;
 mod node_filter_tests;
 #[cfg(test)]
 mod rolls_tests;
+#[cfg(test)]
+mod saved_search_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -128,7 +131,16 @@ impl AppState {
                 kind.name
             )));
         }
-        let text = kind.item_text(request.seed, &request.conqueror);
+        let text = if kind.id == totals::MILITANT_FAITH {
+            militant_faith::item_text(
+                kind,
+                request.seed,
+                &request.conqueror,
+                request.devotion_variants,
+            )?
+        } else {
+            kind.item_text(request.seed, &request.conqueror)
+        };
         self.recorded(|state| {
             let doc = state.active_build_mut()?;
             let spec = active_spec(doc).ok_or_else(|| not_found("passive tree spec"))?;

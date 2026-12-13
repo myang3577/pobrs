@@ -3,6 +3,7 @@
 /* oxlint-disable unicorn/no-null, vitest/max-expects */
 
 import type {
+  ApplyTimelessSeedRequest,
   Game,
   IpcClient,
   TimelessFinderCatalog,
@@ -34,9 +35,11 @@ const REQUEST: TimelessSeedSearchRequest = {
   node_distance: 0,
   protected_nodes: [],
   socket_node_id: SOCKET,
+  unweighted_desired_ids: [],
 };
-const APPLY_REQUEST = {
+const APPLY_REQUEST: ApplyTimelessSeedRequest = {
   conqueror: "Kaom",
+  devotion_variants: [1, 1],
   jewel_type: LETHAL_PRIDE,
   seed: 10_500,
   socket_jewel: true,
@@ -198,6 +201,17 @@ describe("timeless finder browser backend", () => {
       ],
     });
     expect(strict.results).toStrictEqual([]);
+  });
+
+  it("uses a signed desired weight as a penalty", async () => {
+    const mock = await loadedMock();
+    const positive = await mock.findTimelessSeeds(REQUEST);
+    expect(positive.total_matches).toBeGreaterThan(0);
+    const penalty = await mock.findTimelessSeeds({
+      ...REQUEST,
+      filters: REQUEST.filters.map((filter) => ({ ...filter, weight: -filter.weight })),
+    });
+    expect(penalty.total_matches).toBe(0);
   });
 
   it("counts only allocated hits without changing which passives roll the mod", async () => {

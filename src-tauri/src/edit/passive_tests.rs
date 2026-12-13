@@ -351,6 +351,7 @@ fn timeless_request() -> TimelessSeedSearchRequest {
         node_distance: 0,
         protected_nodes: Vec::new(),
         fallback_filters: Vec::new(),
+        unweighted_desired_ids: Vec::new(),
         conqueror: "Kaom".to_owned(),
         filters: vec![TimelessModFilter {
             mod_id: DOUBLE_DAMAGE.to_owned(),
@@ -368,6 +369,7 @@ fn timeless_apply() -> ApplyTimelessSeedRequest {
         conqueror: "Kaom".to_owned(),
         jewel_type: 2,
         socket_jewel: true,
+        devotion_variants: [1, 1],
         seed: 10_500,
         socket_node_id: 5,
     }

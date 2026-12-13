@@ -9,7 +9,6 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 use super::ANY_ATTRIBUTE;
 use super::geometry::{TreeGeometry, fixed_radius_index, resolve_time_lost_radius_index};
 use super::timeless::{Conquered, Conqueror, conquered};
-use crate::calc::SpecJewel;
 use crate::calc::items::{enabled_lines, find_base, jewel_radius_label};
 use crate::item::{Item, Rarity};
 
@@ -265,29 +264,20 @@ pub(super) struct RadiusJewels {
 }
 
 impl RadiusJewels {
-    /// Collects the jewels in active sockets that have a radius and at least one radius line.
-    /// The conquests come from the jewels of the passive tree: `spec_jewel` takes the place of the
-    /// jewel of its socket, as upstream conquers passives with the spec
-    /// (`PassiveSpec:BuildAllDependsAndPaths`) and not with the items of a calculation.
+    /// Collects the item effects and the passive spec's conquests. During a comparison
+    /// `original` has the spec's own radius jewels, with its original allocation and limits.
     pub(super) fn collect(
         doc: &BuildDocument,
         spec: &TreeSpec,
         (tree, data): (&PassiveTreeData, &GameDataBundle),
-        (active, spec_jewel): (&BTreeSet<u32>, Option<SpecJewel<'_>>),
+        (active, original): (&BTreeSet<u32>, Option<Vec<RadiusJewel>>),
         time_lost_radius_inc: f64,
     ) -> Self {
         let mut jewels = socketed_radii(doc, spec, (tree, data), active, time_lost_radius_inc);
-        let replaced = spec_jewel.map(|jewel| jewel.socket);
-        let tree_jewel = spec_jewel
-            .filter(|jewel| active.contains(&jewel.socket))
-            .and_then(|jewel| {
-                let raw = jewel.item?;
-                radius_jewel(jewel.socket, raw, (tree, data), &mut None, 0.0)
-            });
-        let mut conquests: Vec<Conquest> = jewels
+        let conquests = original
+            .as_ref()
+            .unwrap_or(&jewels)
             .iter()
-            .filter(|jewel| Some(jewel.socket) != replaced)
-            .chain(&tree_jewel)
             .filter_map(|jewel| {
                 Some(Conquest {
                     socket: jewel.socket,
@@ -296,7 +286,6 @@ impl RadiusJewels {
                 })
             })
             .collect();
-        conquests.sort_by_key(|conquest| conquest.socket);
         jewels.retain(|jewel| !jewel.lines.is_empty());
         Self { jewels, conquests }
     }

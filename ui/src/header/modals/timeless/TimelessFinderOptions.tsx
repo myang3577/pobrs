@@ -53,10 +53,7 @@ interface SavedOptions {
   readonly onSave: (fields: Partial<SavedTimelessFinder>) => void;
 }
 
-/**
- * A Devotion modifier of Militant Faith. Upstream's trade search reads them; `pobrs` only saves
- * them.
- */
+/** A Devotion modifier of the Militant Faith jewel made from a seed. */
 function devotionSelect(
   label: string,
   field: "devotion_variant1" | "devotion_variant2",

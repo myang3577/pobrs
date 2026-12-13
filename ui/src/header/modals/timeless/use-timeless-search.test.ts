@@ -47,6 +47,7 @@ describe(useTimelessSearch, () => {
       node_distance: 0,
       protected_nodes: [],
       socket_node_id: 8,
+      unweighted_desired_ids: [],
     };
     const stalePayload: TimelessSeedSearchResult = {
       jewel_type: 2,

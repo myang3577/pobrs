@@ -107,7 +107,7 @@ Implicits: 0
         tree: &tree,
         data: &data,
         constants: &constants,
-        spec_jewel: None,
+        conquest_source: None,
     };
     let result = calculate_build(&doc, &tree, &data, &constants);
     assert_breakdown_totals(&doc, &input, &result.output)?;
@@ -216,7 +216,7 @@ fn life_total_is_added_after_pool_scaling() -> TestResult {
         tree: &tree,
         data: &data,
         constants: &crate::constants()?,
-        spec_jewel: None,
+        conquest_source: None,
     };
     let base = required_breakdown(&doc, &input, "Life")?;
     set_skill(&mut doc, "LifeBuff", true)?;
@@ -243,7 +243,7 @@ fn chaos_inoculation_overrides_life_breakdown() -> TestResult {
         tree: &tree,
         data: &data,
         constants: &crate::constants()?,
-        spec_jewel: None,
+        conquest_source: None,
     };
     let life = required_breakdown(&doc, &input, "Life")?;
     assert_eq!(life.final_value, 1.0);
@@ -279,7 +279,7 @@ fn rating_separates_per_slot_bases_and_post_scaling_modifiers() -> TestResult {
         tree: &tree,
         data: &data,
         constants: &crate::constants()?,
-        spec_jewel: None,
+        conquest_source: None,
     };
     let shield = required_breakdown(&doc, &input, "EnergyShield")?;
     assert_eq!(shield.base_total, 100.0);
@@ -311,7 +311,7 @@ fn cannot_have_energy_shield_explains_zero_and_invalid_class_is_an_error() -> Te
         tree: &tree,
         data: &data()?,
         constants: &constants,
-        spec_jewel: None,
+        conquest_source: None,
     };
     let shield = required_breakdown(&doc, &input, "EnergyShield")?;
     assert_eq!(shield.final_value, 0.0);
@@ -388,7 +388,7 @@ fn conditional_ailment_and_life_recharge_breakdowns_match_the_output() -> TestRe
         tree: &tree,
         data: &data,
         constants: &constants,
-        spec_jewel: None,
+        conquest_source: None,
     };
     let result = calculate_build(&build, &tree, &data, &constants);
     for key in ["IgniteDPS", "BleedDPS", "PoisonDPS", "LifeRecharge"] {
@@ -423,7 +423,7 @@ fn physical_reduction_breakdown_uses_the_when_hit_inputs() -> TestResult {
         tree: &tree,
         data: &data,
         constants: &constants,
-        spec_jewel: None,
+        conquest_source: None,
     };
     let mut doc = build(
         1,
@@ -485,7 +485,7 @@ fn effective_movement_speed_uses_the_override_before_action_speed() -> TestResul
         tree: &tree,
         data: &data,
         constants: &crate::constants()?,
-        spec_jewel: None,
+        conquest_source: None,
     };
     let movement = required_breakdown(&doc, &input, "MovementSpeedMod")?;
     let effective = required_breakdown(&doc, &input, "EffectiveMovementSpeedMod")?;

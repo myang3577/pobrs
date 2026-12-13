@@ -7,9 +7,7 @@ use pob_core::CalcRequest;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::{
-    Poe2GameData, SpecJewel, calculate_build, calculate_request, passive_tree_annotations,
-};
+use pob_poe2::calc::{Poe2GameData, calculate_build, calculate_request, passive_tree_annotations};
 use serde_json::{Value, json};
 
 use crate::common::builders::sorceress_class;
@@ -225,21 +223,17 @@ fn annotations_list_the_conquered_passives() -> Result<(), String> {
     Ok(())
 }
 
-/// `(Str, Dex)` of the build with the jewels of `items` while the passive tree keeps `spec` in
-/// socket 2, as a compare power row of upstream calculates another jewel.
-fn stats_with_spec_jewel(items: &[(u32, &str)], spec: Option<&str>) -> Result<[f64; 2], String> {
+/// `(Str, Dex)` of the build with the jewels of `items` while the tree keeps the spec's jewels.
+fn stats_with_spec_jewels(items: &[(u32, &str)], spec: &[(u32, &str)]) -> Result<[f64; 2], String> {
     let tree = tree().map_err(|e| e.to_string())?;
     let data = data().map_err(|e| e.to_string())?;
     let constants = crate::constants()?;
-    let spec_doc = spec.map(|text| doc(&[(2, text)], "")).transpose()?;
+    let spec_doc = doc(spec, "")?;
     let game = Poe2GameData {
         tree: &tree,
         data: &data,
         constants: &constants,
-        spec_jewel: Some(SpecJewel {
-            socket: 2,
-            item: spec_doc.as_ref().and_then(|spec| spec.items.first()),
-        }),
+        conquest_source: Some(&spec_doc),
     };
     let output = calculate_request(&doc(items, "")?, &game, &CalcRequest::default()).output;
     Ok(["Str", "Dex"].map(|stat| output.number(stat).unwrap_or_default()))
@@ -247,17 +241,29 @@ fn stats_with_spec_jewel(items: &[(u32, &str)], spec: Option<&str>) -> Result<[f
 
 #[test]
 fn another_jewel_in_the_socket_keeps_the_conquests_of_the_spec() -> Result<(), String> {
-    // Upstream conquers the passives with the jewels of the spec, and a calculation with another
-    // jewel changes only the item modifiers.
-    let undying = stats_with_spec_jewel(&[(2, HEROIC_TRAGEDY)], Some(UNDYING_HATE))?;
-    assert_eq!(undying, [37.0, 8.0]);
     assert_eq!(
-        stats_with_spec_jewel(&[(2, HEROIC_TRAGEDY)], None)?,
+        stats_with_spec_jewels(&[(2, HEROIC_TRAGEDY)], &[(2, UNDYING_HATE)])?,
+        [37.0, 8.0]
+    );
+    assert_eq!(
+        stats_with_spec_jewels(&[(2, HEROIC_TRAGEDY)], &[])?,
         [57.0, 7.0]
     );
     assert_eq!(
-        stats_with_spec_jewel(&[], Some(HEROIC_TRAGEDY))?,
+        stats_with_spec_jewels(&[], &[(2, HEROIC_TRAGEDY)])?,
         [47.0, 7.0]
+    );
+    Ok(())
+}
+
+#[test]
+fn historic_limit_uses_the_original_socket_order_for_conquests() -> Result<(), String> {
+    // Item calculation takes the new Heroic Tragedy in socket 2. The tree still has
+    // Undying Hate's conquests, since socket 9 was within the Historic limit of the spec.
+    let candidate = format!("{HEROIC_TRAGEDY}\n+4 to Strength");
+    assert_eq!(
+        stats_with_spec_jewels(&[(2, &candidate), (9, UNDYING_HATE)], &[(9, UNDYING_HATE)])?,
+        [41.0, 8.0]
     );
     Ok(())
 }

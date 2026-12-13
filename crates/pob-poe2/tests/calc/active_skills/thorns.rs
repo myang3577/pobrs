@@ -89,7 +89,7 @@ fn synced_groups(doc: &BuildDocument, (tree, data, constants): &Poe2Data) -> (Ve
         tree,
         data,
         constants,
-        spec_jewel: None,
+        conquest_source: None,
     };
     let synced = with_granted_groups(doc, &game).unwrap_or_else(|| doc.clone());
     let sources = synced.skill_sets[0]

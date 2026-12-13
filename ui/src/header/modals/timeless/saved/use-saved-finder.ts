@@ -1,5 +1,11 @@
 import type { SavedTimelessFinder, TimelessModOption } from "../../../../backend/types";
-import { searchListFilters, searchListText, validFilter } from "./search-list";
+import {
+  hiddenDesiredIds,
+  hiddenLines,
+  searchListFilters,
+  searchListText,
+  validFilter,
+} from "./search-list";
 import { useRef, useState } from "react";
 import type { FinderFilter } from "./search-list";
 import { savedWith } from "./saved-finder";
@@ -25,6 +31,7 @@ interface SavedLists {
   readonly saveFields: (fields: Partial<SavedTimelessFinder>) => void;
   /** The `Desired Nodes` rows (`searchList`). */
   readonly filters: readonly FinderFilter[];
+  readonly hiddenDesiredIds: readonly string[];
   /** The `Fallback Nodes` rows of the jewel type (`searchListFallback`). */
   readonly fallback: readonly FinderFilter[];
   readonly setFilters: (filters: readonly FinderFilter[]) => void;
@@ -41,7 +48,7 @@ interface SavedLists {
 function useSavedFinder(
   { onSave, saved }: SavedFinder,
   jewelType: number,
-  mods: readonly TimelessModOption[] | undefined,
+  mods: readonly TimelessModOption[],
 ): SavedLists {
   const [state, setState] = useState(saved);
   // A generated list arrives later; it must not undo the changes that the user made meanwhile.
@@ -49,9 +56,6 @@ function useSavedFinder(
   const [edited, setEdited] = useState<readonly FinderFilter[]>();
   const [generated, setGenerated] = useState<FallbackList>();
   function rows(text: string | undefined): readonly FinderFilter[] {
-    if (mods === undefined) {
-      return [];
-    }
     return searchListFilters(text ?? "", mods, jewelType);
   }
   function save(change: (state: SavedTimelessFinder) => SavedTimelessFinder): void {
@@ -72,6 +76,7 @@ function useSavedFinder(
   return {
     fallback: fallbackRows(),
     filters: edited ?? rows(state.search_list),
+    hiddenDesiredIds: hiddenDesiredIds(state.search_list ?? "", mods),
     resetRows: () => {
       setEdited(undefined);
       setGenerated(undefined);
@@ -82,14 +87,16 @@ function useSavedFinder(
       setGenerated({ filters, jewelType: type });
       // The jewel type can change while the weights generate.
       const currentType = latest.current.jewel_type ?? jewelType;
-      if (type === currentType && filters.every((filter) => validFilter(filter, true))) {
-        saveFields({ search_list_fallback: searchListText(filters) });
+      if (type === currentType && filters.every((filter) => validFilter(filter))) {
+        const hidden = hiddenLines(latest.current.search_list_fallback ?? "", mods);
+        saveFields({ search_list_fallback: searchListText(filters, hidden) });
       }
     },
     setFilters: (filters) => {
       setEdited(filters);
-      if (filters.every((filter) => validFilter(filter, false))) {
-        saveFields({ search_list: searchListText(filters) });
+      if (filters.every((filter) => validFilter(filter))) {
+        const hidden = hiddenLines(latest.current.search_list ?? "", mods);
+        saveFields({ search_list: searchListText(filters, hidden) });
       }
     },
     state,
@@ -97,4 +104,4 @@ function useSavedFinder(
 }
 
 export { useSavedFinder };
-export type { SavedFinder };
+export type { SavedFinder, SavedLists };

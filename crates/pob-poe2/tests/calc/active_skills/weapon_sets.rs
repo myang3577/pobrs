@@ -84,7 +84,7 @@ Bow</Item>{slots}</Items>
             tree: &self.tree,
             data: &self.data,
             constants: &self.constants,
-            spec_jewel: None,
+            conquest_source: None,
         };
         skill_group_weapon_sets(&self.doc, game)
     }
@@ -278,7 +278,7 @@ fn calcs_tab_skill_uses_the_weapon_set_of_the_main_skill_of_its_group() -> Resul
             tree: &fixture.tree,
             data: &fixture.data,
             constants: &fixture.constants,
-            spec_jewel: None,
+            conquest_source: None,
         };
         let request = CalcRequest {
             purpose: CalcPurpose::Calcs,

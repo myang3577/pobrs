@@ -127,7 +127,7 @@ describe("timeless Jewel Seed Finder", () => {
     expect(weightInput.value).toBe(".5");
     expect(searchButton().disabled).toBe(false);
     change("Weight for Double Damage", "-1");
-    expect(searchButton().disabled).toBe(true);
+    expect(searchButton().disabled).toBe(false);
     change("Weight for Double Damage", "2.5");
     // `Required` asks for any positive score (`desiredNode[4] = 0.001`).
     change("Minimum Node Weight for Double Damage", "Required");
@@ -145,6 +145,7 @@ describe("timeless Jewel Seed Finder", () => {
       node_distance: 0,
       protected_nodes: [],
       socket_node_id: 8,
+      unweighted_desired_ids: [],
     });
     await screen.findByText(SUMMARY);
     fireEvent.click(button("Remove Double Damage"));
@@ -202,6 +203,7 @@ describe("timeless Jewel Seed Finder", () => {
     expect(error.textContent).toBe("Cannot apply this seed.");
     expect(onApply).toHaveBeenLastCalledWith({
       conqueror: "Kaom",
+      devotion_variants: [1, 1],
       jewel_type: 2,
       seed: 10_500,
       socket_jewel: true,
@@ -243,6 +245,7 @@ describe("timeless Jewel Seed Finder", () => {
           node_distance: 0,
           protected_nodes: [],
           socket_node_id: 8,
+          unweighted_desired_ids: [],
         }),
       );
     });

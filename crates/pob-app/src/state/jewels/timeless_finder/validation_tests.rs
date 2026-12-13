@@ -50,8 +50,7 @@ fn search_rejects_invalid_requests_and_missing_tables() -> TestResult {
     };
     assert!(invalid(&|r| r.filters.clear()));
     assert!(invalid(&|r| r.filters[0].weight = f64::NAN));
-    assert!(invalid(&|r| r.filters[0].weight = -1.0));
-    assert!(invalid(&|r| r.filters[0].second_weight = -1.0));
+    assert!(invalid(&|r| r.filters[0].second_weight = f64::NEG_INFINITY));
     assert!(invalid(
         &|r| r.filters[0].mod_id = "vaal_small_life".to_owned()
     ));
@@ -82,6 +81,7 @@ fn apply_rejects_invalid_seeds_and_skips_unallocated_sockets() -> TestResult {
         seed,
         conqueror: conqueror.to_owned(),
         socket_jewel: true,
+        devotion_variants: [1, 1],
     };
     assert!(
         state
@@ -143,6 +143,7 @@ fn without_socket_jewel_the_jewel_only_goes_into_the_item_list() -> TestResult {
         seed: 10000,
         conqueror: "Kaom".to_owned(),
         socket_jewel: false,
+        devotion_variants: [1, 1],
     })?;
     assert!(!applied.socketed);
     let doc = state.active_build_ref()?;
@@ -200,6 +201,7 @@ fn rejects_poe2_builds_across_catalog_search_and_apply() -> TestResult {
             seed: 10000,
             conqueror: "Kaom".to_owned(),
             socket_jewel: false,
+            devotion_variants: [1, 1],
         }),
         Err(AppError::InvalidInput(_))
     ));

@@ -3,6 +3,7 @@
 
 import "./timeless.css";
 
+import { seedApplication, useTimelessSearch } from "./use-timeless-search";
 import type { JSX } from "react";
 import { Modal } from "../Modal";
 import { TimelessFallback } from "./fallback/TimelessFallback";
@@ -12,7 +13,6 @@ import { TimelessFinderOptions } from "./TimelessFinderOptions";
 import type { TimelessModOption } from "../../../backend/types";
 import { TimelessResults } from "./TimelessResults";
 import { useTimelessOptions } from "./use-timeless-options";
-import { useTimelessSearch } from "./use-timeless-search";
 
 const NO_MODS: readonly TimelessModOption[] = [];
 
@@ -101,13 +101,7 @@ function TimelessFinderModal({
               result={operation.result}
               socketWarning={selection.saved.socket_allocate && !socket.allocated}
               onApply={(seed) => {
-                operation.apply({
-                  conqueror: conqueror.name,
-                  jewel_type: request.jewel_type,
-                  seed,
-                  socket_jewel: selection.saved.socket_allocate,
-                  socket_node_id: socket.node_id,
-                });
+                operation.apply(seedApplication(request, selection.saved, seed));
               }}
             />
           )}

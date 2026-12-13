@@ -101,6 +101,7 @@ fn measure_search(
         node_distance: 0,
         protected_nodes: Vec::new(),
         fallback_filters: Vec::new(),
+        unweighted_desired_ids: Vec::new(),
     };
     let mut matches = 0;
     let mut run = || {

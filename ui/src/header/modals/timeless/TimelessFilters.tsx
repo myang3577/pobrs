@@ -137,7 +137,6 @@ function FilterRow({
           <input
             type="number"
             step="any"
-            min="0"
             aria-label={`Second weight for ${mod.name}`}
             value={filterValue(filter.second_weight)}
             onChange={(event) => {

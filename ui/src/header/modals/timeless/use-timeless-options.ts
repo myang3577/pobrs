@@ -11,12 +11,12 @@ import type {
   TimelessSeedSearchRequest,
   TimelessSocketOption,
 } from "../../../backend/types";
+import type { SavedFinder, SavedLists } from "./saved/use-saved-finder";
 import { changedSaved, savedConqueror, savedOptions } from "./saved/saved-finder";
 import { leastScore, validFilter } from "./saved/search-list";
 import type { FinderFilter } from "./saved/search-list";
 import type { FinderOptions } from "./TimelessFinderOptions";
 import { PROTECTING_TYPES } from "./TimelessNodeFilter";
-import type { SavedFinder } from "./saved/use-saved-finder";
 import { useSavedFinder } from "./saved/use-saved-finder";
 import { useState } from "react";
 import { useTimelessCatalog } from "./use-timeless-catalog";
@@ -57,14 +57,17 @@ function protectedNodes(options: FinderOptions): readonly number[] {
 
 function searchRequest(
   options: FinderOptions,
-  filters: readonly FinderFilter[],
-  fallback: readonly FinderFilter[],
+  {
+    fallback,
+    filters,
+    hiddenDesiredIds,
+  }: Pick<SavedLists, "fallback" | "filters" | "hiddenDesiredIds">,
 ): TimelessSeedSearchRequest | undefined {
   if (
     options.socketId === undefined ||
-    filters.length + fallback.length === 0 ||
-    !filters.every((filter) => validFilter(filter, false)) ||
-    !fallback.every((filter) => validFilter(filter, true))
+    filters.length + fallback.length + hiddenDesiredIds.length === 0 ||
+    !filters.every((filter) => validFilter(filter)) ||
+    !fallback.every((filter) => validFilter(filter))
   ) {
     return undefined;
   }
@@ -77,6 +80,7 @@ function searchRequest(
     node_distance: options.nodeDistance,
     protected_nodes: protectedNodes(options),
     socket_node_id: options.socketId,
+    unweighted_desired_ids: hiddenDesiredIds,
   };
 }
 
@@ -121,7 +125,7 @@ function useTimelessOptions(
   const [picks, setPicks] = useState(() => savedOptions(savedFinder.saved));
   const catalogState = useTimelessCatalog(picks.jewelType, load);
   const mods = catalogState.pending ? undefined : catalogState.catalog?.searchable_mods;
-  const lists = useSavedFinder(savedFinder, picks.jewelType, mods);
+  const lists = useSavedFinder(savedFinder, picks.jewelType, mods ?? []);
   const jewel = catalogState.catalog?.jewel_types.find((entry) => entry.id === picks.jewelType);
   const conqueror = pickedConqueror(jewel, picks, lists.state);
   const socket = preferredSocket(catalogState.catalog?.sockets, picks.socketId);
@@ -133,9 +137,7 @@ function useTimelessOptions(
     filters: lists.filters,
     jewel,
     options,
-    request: canSearch(catalogState, conqueror)
-      ? searchRequest(options, lists.filters, lists.fallback)
-      : undefined,
+    request: canSearch(catalogState, conqueror) ? searchRequest(options, lists) : undefined,
     save: lists.saveFields,
     saved: lists.state,
     setFallback: lists.setFallback,

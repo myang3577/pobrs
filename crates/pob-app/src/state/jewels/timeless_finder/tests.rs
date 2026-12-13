@@ -299,6 +299,7 @@ pub(super) fn request(
         conqueror: "Kaom".to_owned(),
         filters,
         fallback_filters: Vec::new(),
+        unweighted_desired_ids: Vec::new(),
         allocated_only,
         node_distance: 0,
         protected_nodes: Vec::new(),
@@ -471,6 +472,7 @@ fn applied_top_seed_conquers_the_matched_notable() -> TestResult {
         seed: top.seed,
         conqueror: "Kaom".to_owned(),
         socket_jewel: true,
+        devotion_variants: [1, 1],
     })?;
     assert!(applied.socketed);
     let doc = state.active_build_ref()?;
@@ -514,6 +516,7 @@ fn applied_top_seed_conquers_the_matched_notable() -> TestResult {
         seed: 10500,
         conqueror: "Akoya".to_owned(),
         socket_jewel: true,
+        devotion_variants: [1, 1],
     })?;
     assert_ne!(replaced.item_id, applied.item_id);
     let doc = state.active_build_ref()?;

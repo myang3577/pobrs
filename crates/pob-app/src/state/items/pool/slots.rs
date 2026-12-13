@@ -417,7 +417,7 @@ fn off_hand_compatible(
                 tree,
                 data,
                 constants,
-                spec_jewel: None,
+                conquest_source: None,
             };
             pob_poe2::calc::equipment_off_hand_compatible(doc, slot, raw, game)
         }

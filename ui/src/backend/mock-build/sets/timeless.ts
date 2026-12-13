@@ -134,16 +134,15 @@ function candidateNodes(
   );
 }
 
-/** Checks the filters. Only a fallback weight can be negative. */
+/** Checks the filters and their weights. */
 function checkedFilters(
   jewel: MockTimelessJewel,
   filters: readonly TimelessModFilter[],
-  fallback: boolean,
 ): readonly Required<TimelessModFilter>[] {
   const seen = new Set<string>();
   return filters.map(({ min_weight, mod_id, second_weight, weight }) => {
     if (
-      [weight, second_weight].some((each) => !Number.isFinite(each) || (!fallback && each < 0)) ||
+      [weight, second_weight].some((each) => !Number.isFinite(each)) ||
       !Number.isFinite(min_weight) ||
       min_weight < 0
     ) {
@@ -162,13 +161,22 @@ function searchFilters(
   jewel: MockTimelessJewel,
   request: TimelessSeedSearchRequest,
 ): readonly Required<TimelessModFilter>[] {
-  const filters = checkedFilters(jewel, request.filters, false);
-  const fallback = checkedFilters(jewel, request.fallback_filters, true).filter(
-    (entry) => !filters.some((filter) => filter.mod_id === entry.mod_id),
-  );
-  if (filters.length + fallback.length === 0) {
+  if (
+    request.filters.length +
+      request.fallback_filters.length +
+      request.unweighted_desired_ids.length ===
+    0
+  ) {
     throw new Error("a timeless jewel search needs at least one filter");
   }
+  const filters = checkedFilters(jewel, request.filters);
+  const desiredIds = new Set([
+    ...request.unweighted_desired_ids,
+    ...filters.map((filter) => filter.mod_id),
+  ]);
+  const fallback = checkedFilters(jewel, request.fallback_filters).filter(
+    (entry) => !desiredIds.has(entry.mod_id),
+  );
   return [...filters, ...fallback];
 }
 

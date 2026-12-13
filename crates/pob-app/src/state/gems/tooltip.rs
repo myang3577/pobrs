@@ -511,7 +511,7 @@ impl AppState {
                     tree,
                     data,
                     constants,
-                    spec_jewel: None,
+                    conquest_source: None,
                 };
                 Ok(pob_poe2::calc::gem_states(doc, game, group_index))
             }

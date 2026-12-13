@@ -29,7 +29,7 @@ describe("the search lists of upstream's timeless finder", () => {
       { min_weight: 0, mod_id: "karui_notable_strength", second_weight: 0, weight: 1 },
       { min_weight: "required", mod_id: "total_strength", second_weight: 0.001, weight: 2.5 },
     ]);
-    expect(searchListText(filters)).toBe(text);
+    expect(searchListText(filters, [])).toBe(text);
   });
 
   it("splits rows at line ends, commas, and spaces, as `parseSearchList`", () => {
@@ -66,17 +66,17 @@ describe("the search lists of upstream's timeless finder", () => {
 
   it("writes numbers as Lua's `tostring`", () => {
     const filter = { min_weight: 0, mod_id: "karui_notable_strength", second_weight: 0 };
-    expect(searchListText([{ ...filter, weight: TENTH + TWO_TENTHS }])).toBe(
+    expect(searchListText([{ ...filter, weight: TENTH + TWO_TENTHS }], [])).toBe(
       "karui_notable_strength, 0.3, 0, 0",
     );
-    expect(searchListText([])).toBe("");
+    expect(searchListText([], [])).toBe("");
   });
 
-  it("accepts a negative weight only in the fallback list", () => {
-    const filter = { min_weight: 0, mod_id: "karui_notable_strength", second_weight: 0 };
-    expect(validFilter({ ...filter, weight: -1 }, true)).toBe(true);
-    expect(validFilter({ ...filter, weight: -1 }, false)).toBe(false);
-    expect(validFilter({ ...filter, min_weight: -1, weight: 1 }, true)).toBe(false);
-    expect(validFilter({ ...filter, min_weight: "required", weight: 1 }, false)).toBe(true);
+  it("accepts finite signed weights and a nonnegative minimum", () => {
+    const filter = { min_weight: 0, mod_id: "karui_notable_strength", second_weight: -1 };
+    expect(validFilter({ ...filter, weight: -1 })).toBe(true);
+    expect(validFilter({ ...filter, weight: Number.NEGATIVE_INFINITY })).toBe(false);
+    expect(validFilter({ ...filter, min_weight: -1, weight: 1 })).toBe(false);
+    expect(validFilter({ ...filter, min_weight: "required", weight: 1 })).toBe(true);
   });
 });

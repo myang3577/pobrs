@@ -107,7 +107,7 @@ mod tests {
             tree: &tree,
             data: &data,
             constants: &constants,
-            spec_jewel: None,
+            conquest_source: None,
         };
         let shot = r#"<Gem nameSpec="Shot" skillId="Shot" level="1" enabled="true"/>"#;
         let xml = format!(

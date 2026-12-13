@@ -152,6 +152,7 @@ describe("item diff preview and pool CRUD IPC validators and mock backend", () =
     await client.allocatePassiveNodes([8], 0);
     const onSpec2 = await client.applyTimelessSeed({
       conqueror: "Doryani",
+      devotion_variants: [1, 1],
       jewel_type: 1,
       seed: 100,
       socket_jewel: true,

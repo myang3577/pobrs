@@ -1,4 +1,8 @@
-import type { SavedTimelessFinder, TimelessJewelTypeOption } from "../../../../backend/types";
+import type {
+  IpcClient,
+  SavedTimelessFinder,
+  TimelessJewelTypeOption,
+} from "../../../../backend/types";
 import { changedSaved, savedConqueror, savedOptions } from "./saved-finder";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -9,6 +13,7 @@ import { finderMock } from "../finder-test-support";
 
 const GLORIOUS_VANITY = 1;
 const KARUI = 2;
+const BRUTAL_RESTRAINT = 3;
 const ABYSS_TECROD = 7;
 const MILITANT_FAITH = 4;
 const RAKIATA = 3;
@@ -40,12 +45,15 @@ const KARUI_JEWEL = jewel(KARUI, ["Kaom", "Rakiata", "Akoya"]);
 const WITH_LISTS: SavedTimelessFinder = {
   ...LETHAL_PRIDE,
   search_list: "karui_notable_strength, 2, 0, 250\nkarui_notable_unknown, 1, 0, 0",
-  search_list_fallback: "karui_notable_double_damage, -1.5, 0, 0",
+  search_list_fallback:
+    "karui_notable_double_damage, -1.5, 0, 0\nunknown_fallback, 1, 0, 0\nkarui_notable_strength",
 };
 /** The changes of the list test that the finder saves. */
 const SAVES = 2;
 const MANA_COST_EFFICIENCY = 15;
 const BRAND_DAMAGE = 3;
+const NON_CURSE_AURA_EFFECT = 16;
+const DEVOTION_SEED = 5469;
 /** The index of the saved fallback weight mode 2. */
 const SECOND_STAT = 1;
 const MILITANT_FAITH_SAVED: SavedTimelessFinder = {
@@ -71,11 +79,15 @@ async function savedFinder(saved: SavedTimelessFinder): Promise<TimelessFinderAc
   };
 }
 
+function openFinder(actions: TimelessFinderActions): void {
+  render(<TimelessFinderButton actions={actions} buildScope="first" game="poe1" />);
+  fireEvent.click(screen.getByRole("button", { name: "Find Timeless Jewel" }));
+}
+
 /** Opens the finder of a build with the saved state `saved`, and returns its actions. */
 async function openSaved(saved: SavedTimelessFinder): Promise<TimelessFinderActions> {
   const actions = await savedFinder(saved);
-  render(<TimelessFinderButton actions={actions} buildScope="first" game="poe1" />);
-  fireEvent.click(screen.getByRole("button", { name: "Find Timeless Jewel" }));
+  openFinder(actions);
   return actions;
 }
 
@@ -150,18 +162,79 @@ describe("the saved state of the timeless finder", () => {
     const actions = await openSaved(WITH_LISTS);
     const minimum = await screen.findByLabelText("Minimum Node Weight for Strength");
     fireEvent.change(minimum, { target: { value: "Required" } });
-    // The row of a passive that the jewel cannot give is left out, as the search leaves it out.
-    const required = { ...WITH_LISTS, search_list: "karui_notable_strength, 2, 0, required" };
+    const required = {
+      ...WITH_LISTS,
+      search_list: "karui_notable_strength, 2, 0, required\nkarui_notable_unknown, 1, 0, 0",
+    };
     expect(actions.onSave).toHaveBeenLastCalledWith(required);
     const fallback = screen.getByLabelText("Fallback weight for Double Damage");
     fireEvent.change(fallback, { target: { value: "4" } });
     expect(actions.onSave).toHaveBeenLastCalledWith({
       ...required,
-      search_list_fallback: "karui_notable_double_damage, 4, 0, 0",
+      search_list_fallback:
+        "karui_notable_double_damage, 4, 0, 0\nunknown_fallback, 1, 0, 0\nkarui_notable_strength",
     });
     // A weight that is not a number is not saved.
     fireEvent.change(minimum, { target: { value: "" } });
     expect(actions.onSave).toHaveBeenCalledTimes(SAVES);
+  });
+
+  it("keeps an incomplete desired ID and suppresses the matching fallback", async () => {
+    await openSaved({
+      ...DEFAULT_TIMELESS_FINDER,
+      search_list: "vaal_notable_life",
+      search_list_fallback: "vaal_notable_life, 2, 0, 1",
+    });
+    await screen.findByLabelText("Fallback weight for Cult of Blood");
+    fireEvent.click(screen.getByRole("button", { name: "Search Seeds" }));
+    await expect(screen.findByText(/ · 0 matches/u)).resolves.toBeDefined();
+  });
+
+  it("searches and saves a signed desired weight from a saved list", async () => {
+    const actions = await openSaved({
+      ...DEFAULT_TIMELESS_FINDER,
+      jewel_type: BRUTAL_RESTRAINT,
+      search_list: "total_dexterity, 1, 0, 0\nmaraketh_notable_add_movement_speed, -0.25, 0, 0",
+    });
+    await screen.findByRole("option", { name: "Brutal Restraint" });
+    const search = screen.getByRole("button", { name: "Search Seeds" });
+    expect(search).toHaveProperty("disabled", false);
+    fireEvent.click(search);
+    await screen.findByText(/Scanned/u);
+    fireEvent.change(screen.getByLabelText("Weight for Movement Speed"), {
+      target: { value: "-0.5" },
+    });
+    expect(actions.onSave).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        search_list: "total_dexterity, 1, 0, 0\nmaraketh_notable_add_movement_speed, -0.5, 0, 0",
+      }),
+    );
+  });
+
+  it("passes both saved Devotion selections to Apply Seed", async () => {
+    const actions = await savedFinder({
+      ...MILITANT_FAITH_SAVED,
+      devotion_variant1: NON_CURSE_AURA_EFFECT,
+      devotion_variant2: BRAND_DAMAGE,
+      search_list: "templar_notable_devotion, 1, 0, 0",
+    });
+    const findTimelessSeeds = vi.fn<IpcClient["findTimelessSeeds"]>().mockResolvedValue({
+      jewel_type: MILITANT_FAITH,
+      results: [{ matched_count: 0, matches: [], seed: DEVOTION_SEED, total_score: 1 }],
+      seeds_scanned: 1,
+      socket_node_id: SOCKET,
+      total_matches: 1,
+    });
+    openFinder({ ...actions, findTimelessSeeds });
+    await screen.findByRole("option", { name: "Militant Faith" });
+    fireEvent.click(screen.getByRole("button", { name: "Search Seeds" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Apply Seed" }));
+    expect(actions.onApply).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        devotion_variants: [NON_CURSE_AURA_EFFECT, BRAND_DAMAGE],
+        seed: DEVOTION_SEED,
+      }),
+    );
   });
 
   it("shows the Devotion modifiers, the fallback weight mode, and Socket Jewel", async () => {

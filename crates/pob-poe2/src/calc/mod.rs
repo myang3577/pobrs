@@ -23,7 +23,7 @@ mod tree;
 use std::borrow::Cow;
 
 use pob_core::breakdown::StatBreakdown;
-use pob_core::build_xml::{BuildDocument, RawItem};
+use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModQueries, ModStore, ModType};
 use pob_core::{CalcPurpose, CalcRequest};
 use pob_data_gen::constants::Poe2Constants;
@@ -63,20 +63,9 @@ pub struct Poe2GameData<'a> {
     pub data: &'a GameDataBundle,
     /// Character, monster, and skill stat constants.
     pub constants: &'a Poe2Constants,
-    /// The jewel that the passive tree keeps in a socket whose item the calculation replaces.
-    /// `None` when the tree and the items have the same jewels.
-    pub spec_jewel: Option<SpecJewel<'a>>,
-}
-
-/// The jewel of the passive tree in one socket while a calculation puts another jewel there, as
-/// upstream's `calcFunc({ repSlotName, repItem })` keeps the spec: the conquered passives come
-/// from this jewel, and the item modifiers from the jewel of the socket.
-#[derive(Debug, Clone, Copy)]
-pub struct SpecJewel<'a> {
-    /// Node ID of the socket.
-    pub socket: u32,
-    /// The jewel of the spec. `None` is an empty socket.
-    pub item: Option<&'a RawItem>,
+    /// The original build when an item comparison changes socket allocation or jewels.
+    /// Conquests still use its passive spec and jewel limits.
+    pub conquest_source: Option<&'a BuildDocument>,
 }
 
 /// Calculates the `mainOutput` stats of the active setup of `doc`.
@@ -94,7 +83,7 @@ pub fn calculate_build(
         tree,
         data,
         constants,
-        spec_jewel: None,
+        conquest_source: None,
     };
     calculate_request(doc, &game, &CalcRequest::default())
 }
@@ -325,7 +314,7 @@ mod tests {
             tree,
             data,
             constants,
-            spec_jewel: None,
+            conquest_source: None,
         };
         Ok(setup::build_env(doc, game, CalcMode::Effective))
     }
