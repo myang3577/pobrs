@@ -2,10 +2,11 @@
 //! and the Calcs tab read them.
 
 use pob_core::SkillState;
-use pob_core::mod_db::ModStore;
+use pob_core::mod_db::{EvalConfig, ModStore};
 
 use super::super::hands::{HandResult, PassContext};
 use crate::calc::output::CalcOutput;
+use crate::calc::skill::SkillSetup;
 
 /// Outputs that set a skill flag when they are above zero (`CalcOffence.lua`).
 const OUTPUT_FLAGS: &[(&str, &str)] = &[
@@ -31,10 +32,16 @@ const OUTPUT_FLAGS: &[(&str, &str)] = &[
 /// Skill data that the display lists read.
 const DISPLAY_DATA: &[&str] = &["BleedToFire", "IgniteToChaos"];
 
-/// State of a skill that cannot be used.
-pub(super) fn disabled() -> SkillState {
+/// State of a skill that cannot be used. Upstream sets the average flags from the skill data
+/// before it stops at a disabled skill (`CalcOffence.lua:687`). The data of a disabled skill has
+/// only the `SkillData` modifiers of the player.
+pub(super) fn disabled(player_db: &dyn ModStore, cfg: &EvalConfig) -> SkillState {
+    let mut data = SkillSetup::default();
+    data.apply_skill_data(player_db, cfg);
+    let show_average = data.data.get("showAverage").is_some_and(|v| *v != 0.0);
     let mut state = SkillState::default();
     state.set_flag("disable", true);
+    set_average_flags(&mut state, (show_average, show_average));
     state
 }
 
@@ -42,7 +49,8 @@ pub(super) fn disabled() -> SkillState {
 pub(super) fn skill_state(
     ctx: &PassContext<'_>,
     passes: &[HandResult],
-    (is_attack, shield_attack, show_average): (bool, bool, bool),
+    (is_attack, shield_attack): (bool, bool),
+    average: (bool, bool),
     out: &CalcOutput,
 ) -> SkillState {
     let cfg = &passes[0].cfg;
@@ -54,8 +62,6 @@ pub(super) fn skill_state(
     if is_attack {
         set_hand_flags(&mut state, passes.len() > 1, shield_attack);
     }
-    state.set_flag("showAverage", show_average);
-    state.set_flag("notAverage", !show_average);
     for (data, flag) in [
         ("triggered", "triggered"),
         ("chanceToTriggerOnFocus", "focused"),
@@ -75,6 +81,7 @@ pub(super) fn skill_state(
             state.set_flag(flag, true);
         }
     }
+    set_average_flags(&mut state, average);
     if ctx.main.minion.is_some() {
         state.set_flag("minionSkill", true);
         state.set_flag("haveMinion", true);
@@ -86,6 +93,15 @@ pub(super) fn skill_state(
         }
     }
     state
+}
+
+/// `showAverage` and `notAverage` from `(data, flag)`: `skillData.showAverage` at the end of the
+/// calculation, and the flag. Impale DPS without the average of the data sets `notAverage` again
+/// (`CalcOffence.lua:6729`).
+fn set_average_flags(state: &mut SkillState, (data, flag): (bool, bool)) {
+    state.set_flag("showAverage", flag);
+    let impale_dps = state.has_flag("impale") && !data;
+    state.set_flag("notAverage", !flag || impale_dps);
 }
 
 fn set_hand_flags(state: &mut SkillState, dual_wield: bool, shield_attack: bool) {

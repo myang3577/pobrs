@@ -24,6 +24,19 @@ use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::skill::{self, MainSkill, SkillSetup};
 
+/// Trigger name (`infoTrigger`) of a skill that The Saviour triggers.
+pub(super) const SAVIOUR: &str = "Saviour";
+
+/// Whether The Saviour triggers the skill: a skill named Reflection, or one with the skill data of
+/// `display_mirage_warriors_no_spirit_strikes` (`CalcPerform.lua:1493-1497`).
+pub(super) fn triggered_by_saviour(skill: &SkillDef, setup: &SkillSetup) -> bool {
+    skill.name == "Reflection"
+        || setup
+            .data
+            .get("triggeredBySaviour")
+            .is_some_and(|value| *value != 0.0)
+}
+
 /// How a trigger changes the calculation of the triggered skill.
 #[derive(Debug, Default)]
 pub(super) struct TriggerEffect {
@@ -55,9 +68,6 @@ impl TriggerEffect {
         set("triggerRate", self.rate);
         if let Some(overlaps) = self.overlaps {
             set("triggerOverlaps", overlaps);
-        }
-        if !super::has_fixed_use_time(setup) {
-            setup.data.insert("showAverage".to_owned(), 0.0);
         }
     }
 
