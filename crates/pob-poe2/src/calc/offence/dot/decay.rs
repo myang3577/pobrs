@@ -6,12 +6,16 @@ use pob_core::mod_db::{EvalConfig, Mod, ModStore, ModType};
 
 use super::super::ailments::mod_mult;
 use super::super::hands::PassContext;
-use super::super::{prepare_skill_setup, skill_cfg, skill_disabled, unarmed_weapon};
+use super::super::{
+    main_group_slot, prepare_skill_setup, resolve_main_skill, skill_cfg, skill_disabled,
+    unarmed_weapon,
+};
+use crate::calc::Poe2GameData;
 use crate::calc::buffs::visit_skills;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
+use crate::calc::skill::MainSkill;
 use crate::calc::skill::decay::{Rates, has_rates};
-use crate::calc::{Poe2GameData, skill};
 
 const INFLICTED: &str = "DecayInflicted";
 const BONUS_UPTIME: &str = "DecayBonusUptime";
@@ -20,12 +24,6 @@ struct Source {
     id: String,
     name: String,
     rates: Rates,
-}
-
-fn scaled_rates(setup: &skill::SkillSetup, db: &dyn ModStore, cfg: &EvalConfig) -> Rates {
-    let mut rates = Rates::of(setup);
-    rates.inflicted *= mod_mult(db, cfg, &[INFLICTED]);
-    rates
 }
 
 pub(in crate::calc) fn calculate(
@@ -63,6 +61,11 @@ pub(in crate::calc) fn calculate(
     } else {
         0.0
     };
+    if let Some(main) = resolve_main_skill(doc, game.data)
+        && let Some(rates) = skill_rates(env, &main, main_group_slot(doc, &main), game)
+    {
+        out.set(INFLICTED, rates.inflicted);
+    }
     env.decay_uptime = Some(uptime);
     if uptime > 0.0 {
         env.enemy_db.state.set_condition("Decayed", true);
@@ -72,31 +75,43 @@ pub(in crate::calc) fn calculate(
     record_totals(out, &sources, totals, extra, uptime, always);
 }
 
-fn collect_sources(env: &Env, doc: &BuildDocument, game: Poe2GameData<'_>) -> Vec<Source> {
+fn skill_rates(
+    env: &Env,
+    main: &MainSkill<'_>,
+    slot: Option<&str>,
+    game: Poe2GameData<'_>,
+) -> Option<Rates> {
+    if !has_rates(main.skill) {
+        return None;
+    }
     let Poe2GameData {
         data, constants, ..
     } = game;
+    let unarmed = unarmed_weapon(env, constants);
+    let weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
+    let (db, setup, _) = prepare_skill_setup(env, main, weapon, slot, data, constants);
+    if skill_disabled(main.skill, &setup, env) {
+        return None;
+    }
+    let cfg = skill_cfg(
+        env,
+        main.skill,
+        &setup,
+        Some(weapon),
+        None,
+        slot.map(str::to_owned),
+    );
+    let mut rates = Rates::of(&setup);
+    rates.inflicted *= mod_mult(&db, &cfg, &[INFLICTED]);
+    Some(rates)
+}
+
+fn collect_sources(env: &Env, doc: &BuildDocument, game: Poe2GameData<'_>) -> Vec<Source> {
     let mut sources: Vec<Source> = Vec::new();
-    visit_skills(env, doc, data, &mut |env, group, main| {
-        if !has_rates(main.skill) {
+    visit_skills(env, doc, game.data, &mut |env, group, main| {
+        let Some(rates) = skill_rates(env, main, group.slot.as_deref(), game) else {
             return;
-        }
-        let unarmed = unarmed_weapon(env, constants);
-        let weapon = env.gear.weapon.as_ref().unwrap_or(&unarmed);
-        let slot = group.slot.as_deref();
-        let (db, setup, _) = prepare_skill_setup(env, main, weapon, slot, data, constants);
-        if skill_disabled(main.skill, &setup, env) {
-            return;
-        }
-        let cfg = skill_cfg(
-            env,
-            main.skill,
-            &setup,
-            Some(weapon),
-            None,
-            group.slot.clone(),
-        );
-        let rates = scaled_rates(&setup, &db, &cfg);
+        };
         let id = main.skill.id.as_str();
         if let Some(source) = sources.iter_mut().find(|s| s.id == id) {
             source.rates.inflicted = source.rates.inflicted.max(rates.inflicted);
@@ -169,10 +184,6 @@ pub(in crate::calc::offence) fn record_skill(
     cfg: &EvalConfig,
     out: &mut CalcOutput,
 ) {
-    let uptime = ctx.env.decay_uptime;
-    if uptime.is_some() && has_rates(ctx.main.skill) {
-        out.set(INFLICTED, scaled_rates(ctx.setup, ctx.db, cfg).inflicted);
-    }
     if ctx
         .setup
         .data
@@ -180,6 +191,6 @@ pub(in crate::calc::offence) fn record_skill(
         .filter_map(|key| key.strip_suffix("DotIfDecay"))
         .any(|kind| !ctx.db.flag(&[&format!("DealNo{kind}")], cfg))
     {
-        out.set(BONUS_UPTIME, uptime.unwrap_or_default());
+        out.set(BONUS_UPTIME, ctx.env.decay_uptime.unwrap_or_default());
     }
 }

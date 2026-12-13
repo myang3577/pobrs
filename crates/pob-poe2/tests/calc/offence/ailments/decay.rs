@@ -144,6 +144,14 @@ fn decay_inflicted_scales_separately_from_damage() -> Result<(), String> {
         "",
     )?;
     assert_eq!(num(&decay, "DecayInflictedTotal")?, 300.0);
+    let per_life = evaluate(
+        &dot,
+        "+500 to maximum Life\n3% increased Decay inflicted per 100 maximum Life",
+        "",
+    )?;
+    assert!(num(&per_life, "Life")? > 500.0);
+    assert_eq!(num(&per_life, "DecayInflicted")?, 100.0);
+    assert_eq!(num(&per_life, "DecayInflictedTotal")?, 100.0);
     let support =
         r#"<Gem nameSpec="Decay" skillId="SupportDecayPlayer" level="1" enabled="true"/>"#;
     let with_support = evaluate(&group("EssenceDrainPlayer", 2, support), "", "")?;
