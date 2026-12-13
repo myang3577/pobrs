@@ -232,7 +232,7 @@ fn radius_jewel(
         socket,
         item_id: raw.id,
         radius,
-        nodes: geometry.nodes_in_radius(tree, socket, radius),
+        nodes: geometry.nodes_in_radius(tree, data, socket, radius),
         lines,
     })
 }

@@ -98,6 +98,7 @@ function jewelRadiusHighlights(
   const nodes = tree?.nodes ?? [];
   const radii = socketRadii(build.game, {
     clusterSockets: clusterSocketIds(build.cluster_graph),
+    fixedRadii: tree?.fixed_jewel_radii,
     items: build.jewel_items,
     sockets: build.jewel_sockets,
   });

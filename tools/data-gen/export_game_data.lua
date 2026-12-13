@@ -24,9 +24,13 @@ dofile(src .. "/Data/Global.lua")
 local script_dir = assert(arg[0]:match("^(.*)/[^/]*$"), "cannot find script directory")
 local codec = dofile(script_dir .. "/stat_map_codec.lua")
 local str, num = codec.str, codec.num
+-- Sort names so PoE 2 `SkillType` aliases (such as `Damage`/`Hit` for 7) pick one stable name.
 codec.skill_type_names = {}
-for name, value in pairs(SkillType) do
-	codec.skill_type_names[value] = name
+for _, name in ipairs(codec.sorted_string_keys(SkillType)) do
+	local value = SkillType[name]
+	if codec.skill_type_names[value] == nil then
+		codec.skill_type_names[value] = name
+	end
 end
 
 local function skill_type_name(value)
@@ -674,6 +678,7 @@ file:write(',\n"item_affixes":', affixes_json)
 file:write(',\n"mod_scalability":', scalability_json)
 if game == "poe2" then
 	file:write(',\n"planner_mod_order":', dofile(script_dir .. "/export_planner_mod_order.lua")(src, codec))
+	file:write(',\n"jewel_radii":', dofile(script_dir .. "/export_jewel_radii.lua")(src, codec, array))
 end
 if clusters_json then
 	file:write(',\n"cluster_jewels":', clusters_json)

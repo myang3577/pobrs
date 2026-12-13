@@ -18,8 +18,8 @@ pub use evaluate::{
     Labyrinth, NodeDiffPreview, PlayerProgress, SidebarRow, SidebarSection, SidebarView, StatDelta,
     TextSpan, UnifiedCalcOutput, WeaponSetPointCounts, active_spec, active_spec_index,
     allocation_counts, calcs_breakdown_differences, calcs_view, evaluate_build,
-    evaluate_shown_build, passive_tree_annotations, sidebar_view, skill_group_weapon_sets,
-    stat_breakdown, stat_breakdown_for_target, supported_breakdown_stats,
+    evaluate_shown_build, fixed_jewel_radii, passive_tree_annotations, sidebar_view,
+    skill_group_weapon_sets, stat_breakdown, stat_breakdown_for_target, supported_breakdown_stats,
 };
 pub use export::{
     BuildPlannerFile, BuildPlannerLoadout, BuildPlannerSets, BuildPlannerText, PlannerNote,

@@ -459,6 +459,15 @@ pub fn passive_tree_annotations(
     }
 }
 
+/// Returns the fixed jewel radii (size label to outer radius in tree units) for `bundle`.
+#[must_use]
+pub fn fixed_jewel_radii(bundle: &GameBundle) -> BTreeMap<String, f64> {
+    match bundle.game {
+        Game::Poe1 => pob_poe1::calc::fixed_jewel_radii(),
+        Game::Poe2 => pob_poe2::calc::fixed_jewel_radii(&bundle.data),
+    }
+}
+
 /// Returns the calculated output stat keys that support modifier breakdowns for `game`.
 #[must_use]
 pub const fn supported_breakdown_stats(game: Game) -> &'static [&'static str] {

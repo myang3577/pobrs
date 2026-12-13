@@ -207,6 +207,29 @@ pub fn display(game: Game) -> Result<DisplayData, serde_json::Error> {
     serde_json::from_value(display_json(game)?)
 }
 
+/// Returns the `PoE` 2 jewel radii exported from `data.jewelRadii["0_1"]`, scaled by
+/// `PassiveTreeJewelDistanceMultiplier` (`0.84`).
+fn poe2_jewel_radii() -> Value {
+    json!([
+        {"label": "Small", "inner": 0.0, "outer": 840.0},
+        {"label": "Medium", "inner": 0.0, "outer": 966.0},
+        {"label": "Large", "inner": 0.0, "outer": 1092.0},
+        {"label": "Very Large", "inner": 0.0, "outer": 1260.0},
+        {"label": "Variable", "inner": 546.0, "outer": 798.0},
+        {"label": "Variable", "inner": 672.0, "outer": 924.0},
+        {"label": "Variable", "inner": 798.0, "outer": 1050.0},
+        {"label": "Variable", "inner": 924.0, "outer": 1176.0},
+        {"label": "Variable", "inner": 1050.0, "outer": 1302.0},
+        {"label": "Variable", "inner": 1176.0, "outer": 1428.0},
+        {"label": "Variable", "inner": 1386.0, "outer": 1638.0},
+        {"label": "Variable", "inner": 1512.0, "outer": 1764.0},
+        {"label": "Increased Small", "inner": 0.0, "outer": 1176.0},
+        {"label": "Increased Medium", "inner": 0.0, "outer": 1352.4},
+        {"label": "Increased Large", "inner": 0.0, "outer": 1528.8},
+        {"label": "Increased Very Large", "inner": 0.0, "outer": 1764.0},
+    ])
+}
+
 /// Adds a table to the game data JSON `tables` for each table that it lacks: the Legion table with
 /// one passive, the `PoE` 1 tattoos with one entry, the config options that tests use, and the
 /// other tables empty. Also completes the gems, the skills, the minions, and the rune slots.
@@ -236,6 +259,9 @@ pub fn complete_game_data(tables: Value) -> Value {
             "active_effect_image": "effect.png", "stats": ["Acrobatics"],
             "target_type": "Keystone", "target_value": "", "min_connected": 0, "legacy": false,
             "override_type": "KeystoneTattoo"}]);
+    }
+    if tables["game"] == "poe2" {
+        data["jewel_radii"] = poe2_jewel_radii();
     }
     if let (Value::Object(data), Value::Object(tables)) = (&mut data, tables) {
         data.extend(tables);
