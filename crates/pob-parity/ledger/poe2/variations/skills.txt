@@ -1,1 +1,2 @@
+# Upstream only selects Punch on its first calculation after tree load: CalcSetup.lua checks CanExplode before mutating WeaponSet1 onto node.modList and restarts initEnv without re-clamping mainSocketGroup; later calculations select CrushingFearPlayer.
 poe2/variations/skills/wS-S5R5EYZfC/wand_stale_last
