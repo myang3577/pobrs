@@ -67,6 +67,10 @@ pub struct TreeAscendancy {
     /// Stable upstream id (`internalId`), for example `Ranger1`. `PoE` 2 only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub internal_id: Option<String>,
+    /// The ascendancy whose nodes this one uses, for a `PoE` 2 ascendancy without nodes of its
+    /// own: `Lich` for `Abyssal Lich`. Upstream switches those nodes to this ascendancy.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub node_ascendancy: Option<String>,
     /// Optional ascendancy background placement on the tree canvas (`PoE 2`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<AscendancyBackground>,

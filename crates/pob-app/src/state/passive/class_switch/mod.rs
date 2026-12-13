@@ -75,14 +75,13 @@ pub(super) fn class_start_node(tree: &PassiveTreeData, spec: &TreeSpec) -> Optio
     spec_class(tree, spec)?.start_node
 }
 
-/// Upstream ID of the ascendancy of `spec`, which names its nodes. Its display name can be the ID
-/// of a bloodline: the `PoE` 1 ascendancy `Raider` has the name `Warden`.
+/// Upstream ID of the ascendancy that names the nodes of the ascendancy of `spec`. Its display
+/// name can be the ID of a bloodline: the `PoE` 1 ascendancy `Raider` has the name `Warden`. The
+/// `PoE` 2 ascendancy `Abyssal Lich` uses the nodes of `Lich`.
 fn ascendancy_id_for<'a>(tree: &'a PassiveTreeData, spec: &TreeSpec) -> Option<&'a str> {
     let position = usize::try_from(spec.ascend_class_id?.checked_sub(1)?).ok()?;
-    spec_class(tree, spec)?
-        .ascendancies
-        .get(position)
-        .map(|asc| asc.id.as_str())
+    let asc = spec_class(tree, spec)?.ascendancies.get(position)?;
+    Some(asc.node_ascendancy.as_deref().unwrap_or(&asc.id))
 }
 
 fn ascendancy_start_node(tree: &PassiveTreeData, ascendancy_id: &str) -> Option<u32> {

@@ -115,3 +115,23 @@ fn attribute_options_need_one_of_their_unlocking_nodes() -> Result<(), String> {
     assert!(json.get("attribute_options").is_none());
     Ok(())
 }
+
+#[test]
+fn an_ascendancy_can_use_the_nodes_of_another_one() -> Result<(), String> {
+    let mut json = tree_json(&json!({"node_id": 1, "effect_id": 11}));
+    json["classes"] = json!([{
+        "id": 1, "name": "Witch", "base_str": 7, "base_dex": 7, "base_int": 15, "start_node": null,
+        "ascendancies": [
+            {"id": "Lich", "name": "Lich"},
+            {"id": "Abyssal Lich", "name": "Abyssal Lich", "node_ascendancy": "Lich"}
+        ]
+    }]);
+    let tree = load(json)?;
+    let owners: Vec<_> = tree.classes[0]
+        .ascendancies
+        .iter()
+        .map(|asc| asc.node_ascendancy.as_deref())
+        .collect();
+    assert_eq!(owners, [None, Some("Lich")]);
+    Ok(())
+}

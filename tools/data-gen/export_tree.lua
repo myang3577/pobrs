@@ -429,16 +429,33 @@ local function class_start_nodes(nodes)
 	return by_index, by_name
 end
 
-local function encode_class(key, class, start_by_index, start_by_name)
+-- PoE 2 ascendancies without nodes of their own, such as Abyssal Lich, by the ascendancy whose
+-- nodes they use. Those nodes switch to them (`ascendancyReplacements` in `passivetree_ggg.lua`).
+local function shared_ascendancy_nodes(nodes)
+	local shared = {}
+	for _, id in ipairs(sorted_ids(nodes)) do
+		local node = nodes[id]
+		for name, option in pairs(node.isSwitchable and node.options or {}) do
+			if type(name) == "string" and option.ascendancyName == name and node.ascendancyName then
+				shared[name] = node.ascendancyName
+			end
+		end
+	end
+	return shared
+end
+
+local function encode_class(key, class, start_by_index, start_by_name, shared)
 	local id = class_id(key, class)
 	local start = start_by_index[id] or start_by_name[class.name]
 	local ascendancies = {}
 	for i, asc in ipairs(class.ascendancies or {}) do
+		local asc_id = asc.id or asc.name
 		ascendancies[i] = string.format(
-			'{"id":%s,"name":%s%s%s}',
-			str(asc.id or asc.name),
+			'{"id":%s,"name":%s%s%s%s}',
+			str(asc_id),
 			str(asc.name),
 			encode_opt_str_field("internal_id", asc.internalId),
+			encode_opt_str_field("node_ascendancy", shared[asc_id]),
 			encode_ascendancy_background(asc.background)
 		)
 	end
@@ -508,6 +525,7 @@ local mastery_effects = collect_mastery_effects(graph_nodes)
 local attribute_options = collect_attribute_options(graph_nodes)
 local out_edges, in_edges = build_edges(graph_nodes, data.groups)
 local start_by_index, start_by_name = class_start_nodes(graph_nodes)
+local shared_nodes = shared_ascendancy_nodes(graph_nodes)
 
 local function write_section(file, name, ids, source, encode)
 	file:write('"', name, '":[')
@@ -527,7 +545,7 @@ file:write(
 	)
 )
 write_section(file, "classes", sorted_ids(data.classes), data.classes, function(key, class)
-	return encode_class(key, class, start_by_index, start_by_name)
+	return encode_class(key, class, start_by_index, start_by_name, shared_nodes)
 end)
 file:write(",\n")
 if data.alternate_ascendancies ~= nil then

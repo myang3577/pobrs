@@ -29,11 +29,9 @@ function isSelected(tree: TreeGraphView, clicked: ClassAscendancy, choices: Clas
   if (clicked.class_name !== choices.className) {
     return false;
   }
-  // An ascendancy without nodes, such as Abyssal Lich, uses the nodes of another one of its class.
+  // An ascendancy such as Abyssal Lich uses the nodes of another one of its class.
   const current = tree.ascendancies?.find((entry) => entry.name === choices.ascendancyName);
-  return (
-    current !== undefined && !tree.nodes.some((node) => node.ascendancy_name === current.node_name)
-  );
+  return current?.node_name === clicked.node_name;
 }
 
 /** Selects the class of a `PoE` 1 class start. */
