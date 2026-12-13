@@ -5,8 +5,8 @@ use pob_core::build_xml::RawItem;
 use pob_poe1::calc::ReplacedJewel;
 
 use super::copy::{ComparedItemPlace, compared_item};
-use crate::evaluate::{evaluate_with_replaced_jewel, stat_deltas};
-use crate::state::edit::{active_spec_mut, not_found};
+use crate::evaluate::{active_spec, evaluate_with_replaced_jewel, stat_deltas};
+use crate::state::edit::not_found;
 use crate::state::items::{assign_item_slot, next_item_id};
 use crate::{AppError, AppState, ItemDiffPreview, evaluate_build};
 
@@ -36,23 +36,20 @@ impl AppState {
                 .ok_or_else(|| not_found("item of the compared build"))?
         };
         let before = evaluate_build(doc, bundle)?;
-        let mut after_doc = doc.clone();
         let (after, slot) = match place {
             ComparedItemPlace::Slot(slot) => {
+                let mut after_doc = doc.clone();
                 after_doc.items.push(item.clone());
                 assign_item_slot(&mut after_doc, slot, item.id);
                 (evaluate_build(&after_doc, bundle)?, slot.clone())
             }
             ComparedItemPlace::Socket(socket) => {
-                let spec = active_spec_mut(&mut after_doc).ok_or_else(|| not_found("tree spec"))?;
-                if !spec.nodes.contains(socket) {
-                    spec.nodes.push(*socket);
-                }
+                active_spec(doc).ok_or_else(|| not_found("tree spec"))?;
                 let jewel = ReplacedJewel {
                     socket: *socket,
                     item: &item,
                 };
-                let after = evaluate_with_replaced_jewel(&after_doc, bundle, jewel)?;
+                let after = evaluate_with_replaced_jewel(doc, bundle, jewel)?;
                 (after, format!("Jewel {socket}"))
             }
         };

@@ -155,7 +155,7 @@ impl TimelessFallbackSnapshot {
                 mod_id: fallback.id.clone(),
                 weight,
                 second_weight,
-                min_count: 0,
+                min_weight: 0.0,
             })
             .collect())
     }

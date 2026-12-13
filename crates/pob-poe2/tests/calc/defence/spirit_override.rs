@@ -58,6 +58,7 @@ Implicits: 0
         tree: &tree,
         data: &data,
         constants: &constants,
+        conquest_source: None,
     };
     let gear = ModQuery {
         names: vec!["Spirit".to_owned()],

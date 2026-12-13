@@ -16,9 +16,8 @@ pub(super) struct Wanted {
     pub(super) mod_id: String,
     pub(super) weight: f64,
     second_weight: f64,
-    min_count: usize,
-    /// Least score (`minimumWeights`), if any.
-    min_score: Option<f64>,
+    /// Least score of the filter (`minimumWeights`). 0 is none.
+    min_weight: f64,
     /// The rule of a total filter, and the small passives that the scan reads.
     total: Option<(&'static TotalStat, TimelessSmallPassives)>,
 }
@@ -29,8 +28,7 @@ impl Wanted {
             mod_id: filter.mod_id.clone(),
             weight: filter.weight,
             second_weight: filter.second_weight,
-            min_count: filter.min_count,
-            min_score: None,
+            min_weight: filter.min_weight,
             total: total_stat(jewel_type)
                 .filter(|total| total.id == filter.mod_id)
                 .map(|total| (total, scan.small_passives())),
@@ -86,7 +84,7 @@ pub(super) fn wanted_filters(
     }
     if protection.protected < protection.allocated && wanted.len() < protection.allocated {
         for filter in &mut wanted {
-            filter.min_score = Some(PROTECTED_MIN_SCORE);
+            filter.min_weight = filter.min_weight.max(PROTECTED_MIN_SCORE);
         }
     }
     if let Some(devotion) = total_stat(jewel_type)
@@ -96,8 +94,7 @@ pub(super) fn wanted_filters(
             mod_id: devotion.id.to_owned(),
             weight: PROTECTED_DEVOTION_WEIGHT,
             second_weight: 0.0,
-            min_count: 0,
-            min_score: None,
+            min_weight: 0.0,
             total: Some((devotion, TimelessSmallPassives::default())),
         });
     }
@@ -143,9 +140,8 @@ impl Protection {
     }
 }
 
-/// Matches of one seed, or `None` when its score is not positive, a filter has fewer matches
-/// than its `min_count` or a lower score than its least score, or the seed changes a protected
-/// passive.
+/// Matches of one seed, or `None` when its score is not positive, a filter has a lower score than
+/// its least score, or the seed changes a protected passive.
 pub(super) fn score_seed<'a>(
     scan: &TimelessSeedScan<'a>,
     (wanted, protection): (&[Wanted], &Protection),
@@ -175,7 +171,7 @@ pub(super) fn score_seed<'a>(
     let mut total_score = 0.0;
     for (want, &(count, sum)) in wanted.iter().zip(&counts) {
         let score = want.score(count, sum);
-        if count < want.min_count || want.min_score.is_some_and(|least| score < least) {
+        if want.min_weight > 0.0 && score < want.min_weight {
             return None;
         }
         total_score += score;

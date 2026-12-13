@@ -3,6 +3,7 @@
 //! exported game data, and they pass without a check when one of them is missing.
 
 mod corpus;
+mod jewel_comparison;
 mod node_power;
 mod timeless;
 

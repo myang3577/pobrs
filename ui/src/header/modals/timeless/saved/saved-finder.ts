@@ -83,21 +83,33 @@ function pickedConqueror(
 }
 
 /**
- * The saved state after the user changes `patch` of the options. Upstream sets the jewel type,
- * `Any` conqueror, and all sockets when the finder opens, and a new jewel type clears the search
- * lists and selects the first conqueror.
+ * The saved state with `fields`. Upstream sets the jewel type, `Any` conqueror, and all sockets
+ * when the finder opens; `pobrs` writes them with the first change.
+ */
+function savedWith(
+  saved: SavedTimelessFinder,
+  fields: Partial<SavedTimelessFinder>,
+  jewelType: number,
+): SavedTimelessFinder {
+  return {
+    ...saved,
+    conqueror: saved.conqueror ?? FIRST,
+    jewel_type: jewelType,
+    socket: saved.socket ?? ALL_SOCKETS,
+    ...fields,
+  };
+}
+
+/**
+ * The saved state after the user changes `patch` of the options. A new jewel type clears the
+ * search lists and selects the first conqueror.
  */
 function changedSaved(
   saved: SavedTimelessFinder,
   patch: Partial<FinderOptions>,
   context: ChangeContext,
 ): SavedTimelessFinder {
-  const next: SavedTimelessFinder = {
-    ...saved,
-    conqueror: saved.conqueror ?? FIRST,
-    jewel_type: context.options.jewelType,
-    socket: saved.socket ?? ALL_SOCKETS,
-  };
+  const next = savedWith(saved, {}, context.options.jewelType);
   if (patch.jewelType !== undefined && patch.jewelType !== saved.jewel_type) {
     return {
       ...next,
@@ -116,4 +128,4 @@ function changedSaved(
   };
 }
 
-export { changedSaved, savedConqueror, savedOptions };
+export { changedSaved, savedConqueror, savedOptions, savedWith };

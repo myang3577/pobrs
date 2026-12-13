@@ -9,7 +9,7 @@ use pob_core::tree_annotations::TimelessNodeAnnotation;
 use pob_data_gen::game_data::{GameDataBundle, LegionNodeDef};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
-use super::radius::{RadiusLine, socketed_radii};
+use super::radius::{RadiusLine, active_jewels, socketed_radii};
 use crate::item::Item;
 
 /// Stat that conquered attribute passives gain (`PassiveSpec.lua:1781`).
@@ -114,11 +114,8 @@ pub(super) fn over_limit_sockets(
     active: &BTreeSet<u32>,
 ) -> BTreeMap<u32, String> {
     let mut used: BTreeMap<String, usize> = BTreeMap::new();
-    spec.sockets
-        .iter()
-        .filter(|(socket, _)| active.contains(socket))
-        .filter_map(|(&socket, &item_id)| {
-            let raw = doc.items.iter().find(|item| item.id == item_id)?;
+    active_jewels(doc, spec, active)
+        .filter_map(|(socket, raw)| {
             let (key, limit) = jewel_limit(raw)?;
             let count = used.entry(key.clone()).or_default();
             if *count >= limit {

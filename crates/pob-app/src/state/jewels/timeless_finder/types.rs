@@ -94,15 +94,16 @@ pub struct TimelessFinderCatalog {
 pub struct TimelessModFilter {
     /// Legion passive id (`LegionNodeDef::id`).
     pub mod_id: String,
-    /// Score of each passive that gets the Legion passive (`nodeWeight`). Finite and at least
-    /// zero. For Glorious Vanity and the Abyss jewels, the score of each point of the roll of
-    /// the first stat.
+    /// Finite score of each passive that gets the Legion passive (`nodeWeight`). For Glorious
+    /// Vanity and the Abyss jewels, this scores each point of the first stat roll.
     pub weight: f64,
     /// For Glorious Vanity and the Abyss jewels, the score of each point of the roll of the
-    /// second stat (`nodeWeight2`). Finite and at least zero. Other jewels ignore it.
+    /// second stat (`nodeWeight2`). Finite. Other jewels ignore it.
     pub second_weight: f64,
-    /// Fewest passives that must get the Legion passive. Seeds with fewer are left out.
-    pub min_count: usize,
+    /// Least score of the matches of the filter (`Minimum Node Weight`, the fourth column of
+    /// `searchList`). Seeds with a lower score are left out. 0 is no least score. Finite and at
+    /// least zero.
+    pub min_weight: f64,
 }
 
 /// Search of the seeds of a timeless jewel in one socket.
@@ -116,8 +117,9 @@ pub struct TimelessSeedSearchRequest {
     pub conqueror: String,
     /// Legion passives to look for, each id once. With the fallback filters, at least one.
     pub filters: Vec<TimelessModFilter>,
-    /// Weights of the Legion passives that `filters` leaves out (`Fallback Nodes`), each id once.
-    /// A weight can be negative.
+    /// Saved desired IDs without a scoring filter. They still suppress fallback weights.
+    pub unweighted_desired_ids: Vec<String>,
+    /// Weights of the Legion passives that the desired list leaves out, each id once.
     pub fallback_filters: Vec<TimelessModFilter>,
     /// When true, only the passives that the active spec allocates count (`Filter Nodes`).
     pub allocated_only: bool,
@@ -200,9 +202,11 @@ pub struct ApplyTimelessSeedRequest {
     pub seed: u32,
     /// Conqueror of the jewel type.
     pub conqueror: String,
-    /// When true and the socket holds a jewel of the same unique, that item changes in place.
-    /// Else a new item is added.
-    pub replace_existing: bool,
+    /// Whether the jewel goes into the socket when the active spec allocates it (`Socket Jewel`,
+    /// `socketAllocate`). Else it only goes into the item list.
+    pub socket_jewel: bool,
+    /// Militant Faith Devotion dropdown positions, 1 to 17. 1 means Any.
+    pub devotion_variants: [u32; 2],
 }
 
 /// Result of putting a timeless jewel into a socket.

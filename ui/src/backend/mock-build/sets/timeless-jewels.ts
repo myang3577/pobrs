@@ -123,7 +123,11 @@ const TIMELESS_JEWELS: readonly MockTimelessJewel[] = [
     {
       faction: "Maraketh",
       id: 3,
-      mods: [mod("maraketh_notable_dexterity", "Dexterity", "+20 to Dexterity")],
+      mods: [
+        mod("maraketh_notable_dexterity", "Dexterity", "+20 to Dexterity"),
+        mod("total_dexterity", "Total Dexterity", "Dexterity in radius"),
+        mod("maraketh_notable_add_movement_speed", "Movement Speed", "5% increased Movement Speed"),
+      ],
       name: "Brutal Restraint",
       seed_text: ["Denoted service of ", " dekhara in the akhara of "],
     },

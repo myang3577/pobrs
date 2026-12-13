@@ -63,6 +63,9 @@ pub struct Poe2GameData<'a> {
     pub data: &'a GameDataBundle,
     /// Character, monster, and skill stat constants.
     pub constants: &'a Poe2Constants,
+    /// The original build when an item comparison changes socket allocation or jewels.
+    /// Conquests still use its passive spec and jewel limits.
+    pub conquest_source: Option<&'a BuildDocument>,
 }
 
 /// Calculates the `mainOutput` stats of the active setup of `doc`.
@@ -80,6 +83,7 @@ pub fn calculate_build(
         tree,
         data,
         constants,
+        conquest_source: None,
     };
     calculate_request(doc, &game, &CalcRequest::default())
 }
@@ -217,6 +221,7 @@ fn perform<'a>(
         tree: tree_data,
         data,
         constants,
+        ..
     } = game;
     let changed = with_changed_gems(doc, &env, game);
     let doc = changed.as_ref();
@@ -309,6 +314,7 @@ mod tests {
             tree,
             data,
             constants,
+            conquest_source: None,
         };
         Ok(setup::build_env(doc, game, CalcMode::Effective))
     }

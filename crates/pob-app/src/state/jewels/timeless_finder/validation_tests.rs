@@ -9,7 +9,7 @@ use crate::tests::bundle_with_tree;
 
 #[test]
 fn finder_requests_require_fields() -> TestResult {
-    let search = serde_json::to_value(request(vec![filter("karui_notable_strength", 0)], false))?;
+    let search = serde_json::to_value(request(vec![filter("karui_notable_strength", 0.0)], false))?;
     for field in ["conqueror", "allocated_only"] {
         let mut missing = search.clone();
         missing
@@ -21,7 +21,7 @@ fn finder_requests_require_fields() -> TestResult {
             "{field}"
         );
     }
-    for field in ["weight", "min_count"] {
+    for field in ["weight", "min_weight"] {
         let mut missing = search.clone();
         missing["filters"][0]
             .as_object_mut()
@@ -41,7 +41,7 @@ fn finder_requests_require_fields() -> TestResult {
 fn search_rejects_invalid_requests_and_missing_tables() -> TestResult {
     let state = finder_state("invalid")?;
     let invalid = |change: &dyn Fn(&mut TimelessSeedSearchRequest)| {
-        let mut request = request(vec![filter("karui_notable_strength", 0)], false);
+        let mut request = request(vec![filter("karui_notable_strength", 0.0)], false);
         change(&mut request);
         matches!(
             state.timeless_search_snapshot(&request),
@@ -50,20 +50,19 @@ fn search_rejects_invalid_requests_and_missing_tables() -> TestResult {
     };
     assert!(invalid(&|r| r.filters.clear()));
     assert!(invalid(&|r| r.filters[0].weight = f64::NAN));
-    assert!(invalid(&|r| r.filters[0].weight = -1.0));
-    assert!(invalid(&|r| r.filters[0].second_weight = -1.0));
+    assert!(invalid(&|r| r.filters[0].second_weight = f64::NEG_INFINITY));
     assert!(invalid(
         &|r| r.filters[0].mod_id = "vaal_small_life".to_owned()
     ));
     assert!(invalid(&|r| r
         .filters
-        .push(filter("karui_notable_strength", 1))));
+        .push(filter("karui_notable_strength", 1.0))));
     assert!(invalid(&|r| r.socket_node_id = 15));
     assert!(invalid(&|r| r.socket_node_id = 29712));
     assert!(invalid(&|r| r.socket_node_id = 99));
     assert!(invalid(&|r| r.conqueror = "Doryani".to_owned()));
     assert!(invalid(&|r| r.jewel_type = 0));
-    let mut brutal = request(vec![filter("maraketh_notable_dexterity", 0)], false);
+    let mut brutal = request(vec![filter("maraketh_notable_dexterity", 0.0)], false);
     brutal.jewel_type = 3;
     brutal.conqueror = "Asenath".to_owned();
     let missing = state.find_timeless_seeds(&brutal);
@@ -81,7 +80,8 @@ fn apply_rejects_invalid_seeds_and_skips_unallocated_sockets() -> TestResult {
         socket_node_id,
         seed,
         conqueror: conqueror.to_owned(),
-        replace_existing: false,
+        socket_jewel: true,
+        devotion_variants: [1, 1],
     };
     assert!(
         state
@@ -134,6 +134,35 @@ fn apply_rejects_invalid_seeds_and_skips_unallocated_sockets() -> TestResult {
 }
 
 #[test]
+fn without_socket_jewel_the_jewel_only_goes_into_the_item_list() -> TestResult {
+    // Upstream sockets a found jewel only with `Socket Jewel` (`socketAllocate`).
+    let mut state = finder_state("apply-no-socket")?;
+    let applied = state.apply_timeless_seed(&ApplyTimelessSeedRequest {
+        jewel_type: 2,
+        socket_node_id: 10,
+        seed: 10000,
+        conqueror: "Kaom".to_owned(),
+        socket_jewel: false,
+        devotion_variants: [1, 1],
+    })?;
+    assert!(!applied.socketed);
+    let doc = state.active_build_ref()?;
+    assert_eq!(doc.items.len(), 1);
+    assert!(active_spec(doc).is_some_and(|spec| spec.sockets.is_empty()));
+    Ok(())
+}
+
+#[test]
+fn a_minimum_weight_must_be_finite_and_at_least_zero() -> TestResult {
+    let state = finder_state("min-weight")?;
+    for min_weight in [-1.0, f64::NAN, f64::INFINITY] {
+        let search = request(vec![filter("karui_notable_strength", min_weight)], false);
+        assert!(state.find_timeless_seeds(&search).is_err(), "{min_weight}");
+    }
+    Ok(())
+}
+
+#[test]
 fn rejects_poe2_builds_across_catalog_search_and_apply() -> TestResult {
     let mut state = AppState::new();
     let bundle = bundle_with_tree(
@@ -161,7 +190,8 @@ fn rejects_poe2_builds_across_catalog_search_and_apply() -> TestResult {
         Err(AppError::InvalidInput(_))
     ));
     assert!(matches!(
-        state.timeless_search_snapshot(&request(vec![filter("karui_notable_strength", 0)], false)),
+        state
+            .timeless_search_snapshot(&request(vec![filter("karui_notable_strength", 0.0)], false)),
         Err(AppError::InvalidInput(_))
     ));
     assert!(matches!(
@@ -170,7 +200,8 @@ fn rejects_poe2_builds_across_catalog_search_and_apply() -> TestResult {
             socket_node_id: 10,
             seed: 10000,
             conqueror: "Kaom".to_owned(),
-            replace_existing: false,
+            socket_jewel: false,
+            devotion_variants: [1, 1],
         }),
         Err(AppError::InvalidInput(_))
     ));

@@ -135,6 +135,7 @@ pub(crate) fn calculate_request(
         tree: &tree,
         data: &data,
         constants: &standard_constants()?,
+        conquest_source: None,
     };
     Ok(pob_poe2::calc::calculate_request(&doc, &game, request))
 }
@@ -169,6 +170,7 @@ pub(crate) fn calcs_output(
         tree: &tree,
         data: &data,
         constants: &standard_constants()?,
+        conquest_source: None,
     };
     let request = pob_core::CalcRequest {
         purpose: pob_core::CalcPurpose::Calcs,
