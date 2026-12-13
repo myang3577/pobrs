@@ -342,3 +342,41 @@ fn the_view_marks_unsupported_lines_and_granted_skills() -> TestResult {
     assert_eq!(notable.granted_skills, []);
     Ok(())
 }
+
+#[test]
+fn tree_viewport_data_sends_fixed_jewel_radii_from_bundle() -> TestResult {
+    let state = crate::tests::test_state();
+    state
+        .lock()?
+        .load_bundle(crate::tests::test_bundle_internal(Game::Poe2)?);
+    let poe2_graph = state
+        .tree_viewport_data(Game::Poe2)?
+        .ok_or("missing PoE 2 tree graph")?;
+    assert_eq!(
+        poe2_graph.fixed_jewel_radii,
+        BTreeMap::from([
+            ("Large".to_owned(), 1092.0),
+            ("Medium".to_owned(), 966.0),
+            ("Small".to_owned(), 840.0),
+            ("Very Large".to_owned(), 1260.0),
+        ])
+    );
+
+    state
+        .lock()?
+        .load_bundle(crate::tests::test_bundle_internal(Game::Poe1)?);
+    let poe1_graph = state
+        .tree_viewport_data(Game::Poe1)?
+        .ok_or("missing PoE 1 tree graph")?;
+    assert_eq!(
+        poe1_graph.fixed_jewel_radii,
+        BTreeMap::from([
+            ("Large".to_owned(), 1800.0),
+            ("Massive".to_owned(), 2880.0),
+            ("Medium".to_owned(), 1440.0),
+            ("Small".to_owned(), 960.0),
+            ("Very Large".to_owned(), 2400.0),
+        ])
+    );
+    Ok(())
+}

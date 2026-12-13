@@ -63,8 +63,8 @@ const GRANT: &str = "Small Passive Skills in Radius also grant +5 to Strength";
 
 #[test]
 fn upgrades_radius_overrides_the_label_without_a_warning() -> Result<(), String> {
-    // Small reaches 1200, Medium reaches 1380.
-    let nodes = [(3, "Far", "normal", "+10 to Dexterity", 1300.0)];
+    // Small reaches 840 (1000 * 0.84), Medium reaches 966 (1150 * 0.84).
+    let nodes = [(3, "Far", "normal", "+10 to Dexterity", 900.0)];
     assert_eq!(strength(&nodes, GRANT, "Small")?, 7.0);
     let lines = format!("{GRANT}\nUpgrades Radius to Medium");
     let result = calc(&nodes, &lines, "Small")?;
@@ -74,6 +74,30 @@ fn upgrades_radius_overrides_the_label_without_a_warning() -> Result<(), String>
         "{:?}",
         result.warnings
     );
+    Ok(())
+}
+
+#[test]
+fn radius_uses_exported_distance_multiplier() -> Result<(), String> {
+    // Small is 1000 * 0.84 = 840. A node at 840 is inside; a node just outside (841, inside the
+    // old 1.2 multiplier reach of 1200) is not.
+    let inside = [(3, "Edge", "normal", "+10 to Dexterity", 840.0)];
+    let outside = [(3, "Outside", "normal", "+10 to Dexterity", 841.0)];
+    assert_eq!(strength(&inside, GRANT, "Small")?, 12.0);
+    assert_eq!(strength(&outside, GRANT, "Small")?, 7.0);
+
+    // Changing the bundle's exported jewel_radii changes radius membership directly.
+    let (tree, allocated) = test_tree(&outside)?;
+    let doc = jewel_build(&allocated, GRANT, "Small", "")?;
+    let data: pob_data_gen::game_data::GameDataBundle =
+        serde_json::from_value(pob_fixtures::complete_game_data(json!({
+            "game": "poe2",
+            "upstream_commit": "t",
+            "jewel_radii": [{"label": "Small", "inner": 0.0, "outer": 900.0}]
+        })))
+        .map_err(|e| e.to_string())?;
+    let widened = pob_poe2::calc::calculate_build(&doc, &tree, &data, &crate::constants()?);
+    assert_eq!(widened.output.number("Str"), Some(12.0));
     Ok(())
 }
 
@@ -93,11 +117,11 @@ fn jewel_can_grant_the_unallocated_small_nodes() -> Result<(), String> {
 
 #[test]
 fn variable_ring_has_an_inner_radius() -> Result<(), String> {
-    // Very Small ring: 650..950, scaled by 1.2 to 780..1140.
+    // Very Small ring: 650..950, scaled by 0.84 to 546..798.
     let nodes = [
         (3, "Inner", "normal", "+10 to Dexterity", 100.0),
-        (4, "Ring", "normal", "+10 to Dexterity", 900.0),
-        (5, "Outer", "normal", "+10 to Dexterity", 1300.0),
+        (4, "Ring", "normal", "+10 to Dexterity", 700.0),
+        (5, "Outer", "normal", "+10 to Dexterity", 900.0),
     ];
     let lines = format!("{GRANT}\nOnly affects Passives in Very Small Ring");
     assert_eq!(strength(&nodes, &lines, "Variable")?, 12.0);
@@ -231,13 +255,13 @@ fn baryanic_leylines_upgrades_only_non_unique_time_lost_jewel_radius() -> Result
     assert_eq!(parsed.mods[0].mod_type, ModType::Inc);
     assert_eq!(parsed.mods[0].value, ModValue::Number(40.0));
 
-    // Small base reaches 1200 (1000 * 1.2); +40% reaches 1680 (1400 * 1.2).
+    // Small base reaches 840 (1000 * 0.84); +40% reaches 1176 (1400 * 0.84).
     let tree: PassiveTreeData = serde_json::from_value(json!({
         "mastery_effects": {},
         "game":"poe2","tree_version":"0_5","upstream_commit":"t",
         "groups":[
             {"id":1,"x":0.0,"y":0.0,"orbits":[0],"nodes":[1,2]},
-            {"id":3,"x":1500.0,"y":0.0,"orbits":[0],"nodes":[3]},
+            {"id":3,"x":1000.0,"y":0.0,"orbits":[0],"nodes":[3]},
             {"id":4,"x":4000.0,"y":0.0,"orbits":[0],"nodes":[4]}
         ],
         "nodes":[
@@ -275,23 +299,17 @@ Radius: Small
         Ok((str_val, ring.outer_radius, ring.affected_nodes.clone()))
     };
 
-    // Rare Time-Lost without Baryanic Leylines: base Small (1200), node 3 out of range.
+    // Rare Time-Lost without Baryanic Leylines: base Small (840), node 3 out of range.
     let (str_base, outer_base, affected_base) = eval_case("2,3", "RARE")?;
-    assert_eq!(
-        (str_base, outer_base, affected_base),
-        (7.0, 1200.0, vec![1])
-    );
+    assert_eq!((str_base, outer_base, affected_base), (7.0, 840.0, vec![1]));
 
-    // Rare Time-Lost with Baryanic Leylines: upgraded Small +40% (1680), node 3 in range.
+    // Rare Time-Lost with Baryanic Leylines: upgraded Small +40% (1176), node 3 in range.
     let (str_up, outer_up, affected_up) = eval_case("2,3,4", "RARE")?;
-    assert_eq!((str_up, outer_up, affected_up), (12.0, 1680.0, vec![1, 3]));
+    assert_eq!((str_up, outer_up, affected_up), (12.0, 1176.0, vec![1, 3]));
 
-    // Unique Time-Lost with Baryanic Leylines: stays at base Small (1200).
+    // Unique Time-Lost with Baryanic Leylines: stays at base Small (840).
     let (str_uniq, outer_uniq, affected_uniq) = eval_case("2,3,4", "UNIQUE")?;
-    assert_eq!(
-        (str_uniq, outer_uniq, affected_uniq),
-        (7.0, 1200.0, vec![1])
-    );
+    assert_eq!((str_uniq, outer_uniq, affected_uniq), (7.0, 840.0, vec![1]));
     Ok(())
 }
 

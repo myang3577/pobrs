@@ -21,7 +21,7 @@ pub(super) use node_mods::{final_node_mods, node_mods};
 pub use node_tooltip::{node_granted_skills, unsupported_stat_lines};
 pub(super) use radius::RadiusJewels;
 pub(in crate::calc) use radius::is_jewel_line;
-pub use radius_geometry::TreeGeometry;
+pub use radius_geometry::{TreeGeometry, fixed_jewel_radii};
 pub(super) use timeless::Conquests;
 pub use timeless_catalog::{
     TimelessConqueror, TimelessJewelKind, TimelessModRef, rolled_legion_lines, timeless_jewel_kind,

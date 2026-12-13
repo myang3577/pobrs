@@ -49,7 +49,10 @@ pub use skill::{
     compatible_support_skill_ids, gem_data, gem_instance_stats, gem_states,
     group_active_skill_entries, has_global_effect, with_granted_groups,
 };
-pub use tree::{node_granted_skills, passive_tree_annotations, spec_class, unsupported_stat_lines};
+pub use tree::{
+    fixed_jewel_radii, node_granted_skills, passive_tree_annotations, spec_class,
+    unsupported_stat_lines,
+};
 
 /// Highest character level `PoB` calculates.
 const MAX_LEVEL: u32 = 100;

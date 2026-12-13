@@ -1,7 +1,7 @@
 -- Shared JSON encoding for upstream `statMap` and `baseMods` tables, used by export_constants.lua and
 -- export_game_data.lua. Load it with `dofile` from the directory of the running script.
 --
--- Callers set `codec.skill_type_names` (numeric `SkillType` value -> name) before encoding.
+-- Callers build `codec.skill_type_names` from upstream `SkillType` before encoding.
 -- Exported skill types use names, so values stay stable if upstream renumbers them.
 
 local codec = { skill_type_names = {}, normalized_count = 0, dropped_count = 0, invalid_count = 0 }
@@ -42,6 +42,33 @@ function codec.sorted_string_keys(tbl)
 end
 
 local sorted_string_keys = codec.sorted_string_keys
+
+-- PoE 2 1.0 renamed these skill types. The engines still use the older names.
+local SKILL_TYPE_ALIASES = {
+	Hit = "Damage",
+	ShieldSkill = "RequiresShield",
+	Strike = "MeleeSingleTarget",
+	TriggersOtherSkill = "Triggers",
+	TriggeredByTrap = "Trapped",
+}
+
+function codec.build_skill_type_names(skill_types)
+	local names = {}
+	for _, name in ipairs(sorted_string_keys(skill_types)) do
+		local value = skill_types[name]
+		local canonical = SKILL_TYPE_ALIASES[name] or name
+		assert(
+			skill_types[canonical] == nil or skill_types[canonical] == value,
+			"SkillType alias " .. name .. " has a different value from " .. canonical
+		)
+		local previous = names[value]
+		if previous ~= nil and previous ~= canonical then
+			error("duplicate SkillType value " .. value .. " for " .. previous .. " and " .. name)
+		end
+		names[value] = canonical
+	end
+	return names
+end
 
 function codec.is_array(tbl)
 	local count = 0

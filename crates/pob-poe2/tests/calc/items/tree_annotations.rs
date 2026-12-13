@@ -15,8 +15,8 @@ const NODES: [(u32, &str, &str, f64); 7] = [
     (2, "Jewel Socket", "jewel_socket", 0.0),
     (3, "Heavy Buffer", "notable", 500.0),
     (4, "Far", "normal", 5000.0),
-    (5, "Ring", "normal", 900.0),
-    (6, "Edge", "normal", 1300.0),
+    (5, "Ring", "normal", 700.0),
+    (6, "Edge", "normal", 900.0),
     (7, "Swap Socket", "jewel_socket", -5000.0),
 ];
 
@@ -109,7 +109,7 @@ fn unknown_instilled_notable_is_left_out() -> Result<(), String> {
 
 #[test]
 fn radius_jewels_list_their_ring_and_nodes() -> Result<(), String> {
-    // Small reaches 1000, scaled by 1.2 to 1200.
+    // Small reaches 1000, scaled by 0.84 to 840.
     let small = annotations("", "Radius: Small\n+5 to Strength")?;
     let [jewel] = small.jewel_radii.as_slice() else {
         return Err(format!(
@@ -119,9 +119,9 @@ fn radius_jewels_list_their_ring_and_nodes() -> Result<(), String> {
     };
     assert_eq!(jewel.socket_id, 2);
     assert_eq!(jewel.item_name, "Test Jewel");
-    assert_eq!((jewel.inner_radius, jewel.outer_radius), (0.0, 1200.0));
+    assert_eq!((jewel.inner_radius, jewel.outer_radius), (0.0, 840.0));
     assert_eq!(jewel.affected_nodes, [3, 5]);
-    // Medium reaches 1150, scaled to 1380.
+    // Medium reaches 1150, scaled to 966.
     let upgraded = annotations("", "Radius: Small\nUpgrades Radius to Medium")?;
     let [jewel] = upgraded.jewel_radii.as_slice() else {
         return Err(format!(
@@ -129,9 +129,9 @@ fn radius_jewels_list_their_ring_and_nodes() -> Result<(), String> {
             upgraded.jewel_radii
         ));
     };
-    assert!((jewel.outer_radius - 1380.0).abs() < 1e-9);
+    assert!((jewel.outer_radius - 966.0).abs() < 1e-9);
     assert_eq!(jewel.affected_nodes, [3, 5, 6]);
-    // Very Small ring: 650 to 950, scaled to 780 to 1140.
+    // Very Small ring: 650 to 950, scaled to 546 to 798.
     let ring = annotations(
         "",
         "Radius: Variable\nOnly affects Passives in Very Small Ring",
@@ -139,8 +139,8 @@ fn radius_jewels_list_their_ring_and_nodes() -> Result<(), String> {
     let [jewel] = ring.jewel_radii.as_slice() else {
         return Err(format!("expected one jewel radius: {:?}", ring.jewel_radii));
     };
-    assert!((jewel.inner_radius - 780.0).abs() < 1e-9);
-    assert!((jewel.outer_radius - 1140.0).abs() < 1e-9);
+    assert!((jewel.inner_radius - 546.0).abs() < 1e-9);
+    assert!((jewel.outer_radius - 798.0).abs() < 1e-9);
     assert_eq!(jewel.affected_nodes, [5]);
     Ok(())
 }

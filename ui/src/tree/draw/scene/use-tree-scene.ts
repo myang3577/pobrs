@@ -62,7 +62,12 @@ function useTreeScene(input: TreeSceneInput): TreeScene {
   const clusterSockets = useMemo(() => clusterSocketIds(clusterGraph), [clusterGraph]);
   const jewelRadii = useJewelRadii(
     game,
-    { clusterSockets, items: jewelItems, sockets: jewelSockets },
+    {
+      clusterSockets,
+      fixedRadii: tree?.fixed_jewel_radii,
+      items: jewelItems,
+      sockets: jewelSockets,
+    },
     treeAnnotations?.jewel_radii,
   );
   const annotations = useMemo(() => indexAnnotations(treeAnnotations), [treeAnnotations]);

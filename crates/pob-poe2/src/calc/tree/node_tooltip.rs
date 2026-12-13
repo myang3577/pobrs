@@ -140,7 +140,7 @@ pub(super) fn threshold_sockets(
         .iter()
         .filter(|n| n.kind == NodeKind::JewelSocket);
     annotations::threshold_sockets(sockets.map(|socket| {
-        let in_radius = geometry.nodes_in_radius(tree, socket.id, radius);
+        let in_radius = geometry.nodes_in_radius(tree, data, socket.id, radius);
         let nodes = in_radius.into_iter().filter_map(|id| tree.node(id));
         (socket.id, nodes.flat_map(node_mods).collect())
     }))

@@ -159,4 +159,25 @@ describe(parseOptionalTreeGraphView, () => {
       ),
     ).toThrow("expected 'flavour_text'");
   });
+
+  it("validates fixed_jewel_radii when present", () => {
+    const fixed = { Large: 1092, Medium: 966, Small: 840, "Very Large": 1260 };
+    const graph = parseOptionalTreeGraphView(
+      { edges: [], fixed_jewel_radii: fixed, nodes: [BASE_NODE], version: "1_0" },
+      COMMAND,
+    );
+    expect(graph?.fixed_jewel_radii).toStrictEqual(fixed);
+    expect(() =>
+      parseOptionalTreeGraphView(
+        { edges: [], fixed_jewel_radii: { Small: 0 }, nodes: [BASE_NODE], version: "1_0" },
+        COMMAND,
+      ),
+    ).toThrow("fixed_jewel_radii.Small");
+    expect(() =>
+      parseOptionalTreeGraphView(
+        { edges: [], fixed_jewel_radii: "bad", nodes: [BASE_NODE], version: "1_0" },
+        COMMAND,
+      ),
+    ).toThrow("fixed_jewel_radii");
+  });
 });

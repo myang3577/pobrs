@@ -76,7 +76,11 @@ const NO_JEWEL_RADII: ReadonlyMap<number, JewelRadius> = new Map();
 
 /** Draws only the fixed radius rings of a hovered socket, without the rings of socketed jewels. */
 function drawHoverJewelRings(ctx: CanvasRenderingContext2D, state: SpritePassState): void {
-  const rings = jewelRings({ ...state, jewelRadii: NO_JEWEL_RADII });
+  const rings = jewelRings({
+    ...state,
+    fixedJewelRadii: state.fixedJewelRadii ?? state.graph.fixed_jewel_radii,
+    jewelRadii: NO_JEWEL_RADII,
+  });
   if (rings.length > 0) {
     drawJewelRings(ctx, rings, state.nodeById, state.view, state.size);
   }
@@ -84,7 +88,10 @@ function drawHoverJewelRings(ctx: CanvasRenderingContext2D, state: SpritePassSta
 
 /** Draws the jewel radius rings: the textured art with sprites, then the crisp outlines. */
 function drawJewelLayer(ctx: CanvasRenderingContext2D, state: SpritePassState): void {
-  const rings = jewelRings(state);
+  const rings = jewelRings({
+    ...state,
+    fixedJewelRadii: state.fixedJewelRadii ?? state.graph.fixed_jewel_radii,
+  });
   if (state.sprites !== undefined) {
     drawJewelRingArt(ctx, state.sprites, rings, state, state.size);
   }

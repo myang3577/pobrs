@@ -111,7 +111,7 @@ fn jewel_radii(
     socketed_radii(doc, spec, (tree, bundle), active, time_lost_radius_inc)
         .into_iter()
         .filter_map(|jewel| {
-            let (inner_radius, outer_radius) = ring(jewel.radius)?;
+            let (inner_radius, outer_radius) = ring(bundle, jewel.radius)?;
             let mut affected_nodes: Vec<u32> = jewel.nodes.into_iter().collect();
             affected_nodes.sort_unstable();
             Some(JewelRadiusHighlight {
