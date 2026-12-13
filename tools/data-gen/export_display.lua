@@ -204,6 +204,7 @@ end
 local stats = lua_functions.load(src .. "/Modules/BuildDisplayStats.lua")
 local sections = dofile(src .. "/Modules/CalcSections.lua")
 assert(#stats.displayStats > 0 and #stats.minionDisplayStats > 0 and #sections > 0, "empty display list")
+assert(#stats.extraSaveStats > 0, "no extra save stats")
 
 local out = assert(io.open(out_path, "wb"))
 out:write(object({
@@ -211,6 +212,7 @@ out:write(object({
 	'"upstream_commit":' .. str(upstream_commit),
 	'"sidebar":' .. map(stats.displayStats, encode_line),
 	'"minion_sidebar":' .. map(stats.minionDisplayStats, encode_line),
+	'"extra_save_stats":' .. map(stats.extraSaveStats, str),
 	'"calc_sections":' .. map(sections, encode_section),
 }))
 out:close()

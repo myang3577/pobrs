@@ -3,7 +3,7 @@
 
 import type { BuildView, Game } from "../../backend/types";
 import { gameListNotice, noticeRole, useGameList } from "../use-game-list";
-import type { BuildEdits } from "../../state/use-build-edits";
+import type { BuildEdits } from "../../state/edits/use-build-edits";
 import { ConfigCatalog } from "./catalog/ConfigCatalog";
 import type { ConfigSection } from "../../backend/types/config";
 import type { JSX } from "react";

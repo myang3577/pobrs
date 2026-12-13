@@ -10,6 +10,7 @@ import { ClassChangeModal } from "../header/character/ClassChangeModal";
 import { GemTooltipProvider } from "../assets/ui-art/gem-tooltip/GemTooltipProvider";
 import type { JSX } from "react";
 import { TreeTab } from "./TreeTab";
+import type { TreeTabProps } from "./TreeTab";
 import type { Workbench } from "../state/use-workbench";
 import { useClassChange } from "../header/character/use-class-change";
 
@@ -19,6 +20,10 @@ interface TreePanelProps {
   /** The build of the active game. */
   readonly build: Build | undefined;
   readonly workbench: Workbench;
+  /** What a compared build of the Compare tab changes. */
+  readonly compareDiff?: TreeTabProps["compareDiff"];
+  /** The jewels of the compared build. Socket tooltips show them. */
+  readonly comparedJewels?: TreeTabProps["comparedJewels"];
 }
 
 /**
@@ -33,7 +38,7 @@ function evaluatedTreeAnnotations(build: Build | undefined): Build["tree_annotat
 }
 
 /** The Tree tab of the workbench. */
-function TreePanel({ build, workbench }: TreePanelProps): JSX.Element {
+function TreePanel({ build, workbench, compareDiff, comparedJewels }: TreePanelProps): JSX.Element {
   const classChange = useClassChange(build, workbench.edits.handleChangeClass);
   return (
     <GemTooltipProvider getGemTooltip={workbench.getGemTooltip} revision={workbench.assetRevision}>
@@ -73,6 +78,12 @@ function TreePanel({ build, workbench }: TreePanelProps): JSX.Element {
         }}
         onRemoveTattoos={removeTattoosOf(build, workbench.edits)}
         hasBuild={build !== undefined}
+        savedView={
+          build && {
+            onChange: workbench.viewState.handleSetViewState,
+            state: build.view_state.tree_view,
+          }
+        }
         buildGeneration={workbench.buildGeneration}
         buildRevision={workbench.buildRevision}
         onToggleNode={workbench.edits.handleToggleNode}
@@ -90,12 +101,20 @@ function TreePanel({ build, workbench }: TreePanelProps): JSX.Element {
         exportActiveTreeUrl={workbench.exportActiveTreeUrl}
         onImportTreeUrl={workbench.edits.handleImportTreeUrl}
         compareTreeSpecs={workbench.compareTreeSpecs}
-        timelessFinder={{
-          findTimelessSeeds: workbench.findTimelessSeeds,
-          onApply: workbench.edits.handleApplyTimelessSeed,
-          timelessFallbackWeights: workbench.timelessFallbackWeights,
-          timelessFinderCatalog: workbench.timelessFinderCatalog,
-        }}
+        compareDiff={compareDiff}
+        comparedJewels={comparedJewels}
+        timelessFinder={
+          build && {
+            findTimelessSeeds: workbench.findTimelessSeeds,
+            onApply: workbench.edits.handleApplyTimelessSeed,
+            onSave: (state) => {
+              void workbench.viewState.handleSetViewState({ kind: "timeless_finder", ...state });
+            },
+            saved: build.view_state.timeless,
+            timelessFallbackWeights: workbench.timelessFallbackWeights,
+            timelessFinderCatalog: workbench.timelessFinderCatalog,
+          }
+        }
       />
       <ClassChangeModal flow={classChange} />
     </GemTooltipProvider>

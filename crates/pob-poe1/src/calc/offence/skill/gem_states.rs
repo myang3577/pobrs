@@ -30,7 +30,7 @@ pub fn gem_states(
     group_index: usize,
 ) -> Result<GroupGemStates, CalcError> {
     let own_doc = OnceCell::new();
-    let env = setup::build_env(doc, &own_doc, &game, CalcMode::Effective)?;
+    let env = setup::build_env(doc, &own_doc, &game, (CalcMode::Effective, None))?;
     let group_of = |doc| gems::active_skill_set(doc)?.groups.get(group_index);
     // The calculation has no gems in a group that nothing grants any more.
     let group = group_of(env.doc).filter(|group| !group.gems.is_empty());

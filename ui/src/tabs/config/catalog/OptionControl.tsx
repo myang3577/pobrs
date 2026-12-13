@@ -15,6 +15,8 @@ import type { OptionRow } from "./options";
 const NON_NEGATIVE = 0;
 
 interface OptionControlProps extends OptionRow {
+  /** Hides the label on screen, where a column shows it. Screen readers still read it. */
+  readonly hideLabel?: boolean | undefined;
   readonly onChange: (value: ConfigScalar) => Promise<boolean>;
   /** Restores the default. */
   readonly onClear: () => Promise<boolean>;
@@ -29,6 +31,20 @@ function lowestNumber(option: ConfigOption): number | undefined {
 }
 
 const NOT_SET: ConfigChoice = { label: "Not set", tooltip: "", value: "" };
+
+/** The label text, hidden on screen when `hidden`. */
+function LabelText({
+  text,
+  hidden,
+}: {
+  readonly text: string;
+  readonly hidden: boolean;
+}): JSX.Element {
+  if (hidden) {
+    return <span className="visually-hidden">{text}</span>;
+  }
+  return <span>{text}</span>;
+}
 
 /**
  * The choices of a list. A list without a default has an entry that applies no choice, and a saved
@@ -48,12 +64,13 @@ function listChoices({ option, value }: OptionRow): readonly ConfigChoice[] {
 function ListControl({
   option,
   value,
+  hideLabel = false,
   onChange,
 }: Omit<OptionControlProps, "onClear">): JSX.Element {
   const choices = listChoices({ option, value });
   return (
     <label>
-      {option.label}
+      <LabelText text={option.label} hidden={hideLabel} />
       <select
         value={value.shown}
         onChange={(event) => {
@@ -77,10 +94,16 @@ function ListControl({
   );
 }
 
-function NumberControl({ option, value, onChange, onClear }: OptionControlProps): JSX.Element {
+function NumberControl({
+  option,
+  value,
+  hideLabel = false,
+  onChange,
+  onClear,
+}: OptionControlProps): JSX.Element {
   return (
     <div className="field">
-      <span>{option.label}</span>
+      <LabelText text={option.label} hidden={hideLabel} />
       <ConfigNumberInput
         key={value.shown}
         name={option.label}
@@ -96,12 +119,21 @@ function NumberControl({ option, value, onChange, onClear }: OptionControlProps)
 }
 
 /** The control of a config option: a checkbox, a select, or a number field. */
-function OptionControl({ option, value, onChange, onClear }: OptionControlProps): JSX.Element {
+function OptionControl(props: OptionControlProps): JSX.Element {
+  const { option, value, hideLabel = false, onChange, onClear } = props;
   if (option.kind === "list") {
-    return <ListControl option={option} value={value} onChange={onChange} />;
+    return <ListControl option={option} value={value} hideLabel={hideLabel} onChange={onChange} />;
   }
   if (option.kind !== "check") {
-    return <NumberControl option={option} value={value} onChange={onChange} onClear={onClear} />;
+    return (
+      <NumberControl
+        option={option}
+        value={value}
+        hideLabel={hideLabel}
+        onChange={onChange}
+        onClear={onClear}
+      />
+    );
   }
   return (
     <label className="check">
@@ -112,7 +144,7 @@ function OptionControl({ option, value, onChange, onClear }: OptionControlProps)
           void onChange(event.target.checked);
         }}
       />
-      {option.label}
+      <LabelText text={option.label} hidden={hideLabel} />
     </label>
   );
 }

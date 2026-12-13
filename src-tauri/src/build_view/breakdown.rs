@@ -4,9 +4,10 @@
 use std::collections::BTreeMap;
 
 use pob_app::{
-    AppError, CalcSectionView, CalcsSkillTarget, CellBreakdownView, FullDpsSkillRow, SkillChoices,
-    StatBreakdown,
+    AppError, CalcSectionView, CalcsSkillTarget, CellBreakdownView, FullDpsSkillRow, GameBundle,
+    SkillChoices, StatBreakdown,
 };
+use pob_core::build_xml::BuildDocument;
 use serde::Serialize;
 use tauri::State;
 
@@ -68,22 +69,33 @@ impl DesktopState {
         let bundle = state
             .bundle(doc.game)
             .ok_or_else(|| AppError::BundleNotLoaded(doc.game).to_string())?;
-        let view = pob_app::calcs_view(doc, bundle, target, cell).map_err(|err| err.to_string())?;
-        let out = view.output;
-        let (finite_stats, non_finite_stats) = split_stats(out.stats);
-        Ok(CalcsInspectView {
-            stats: finite_stats,
-            non_finite_stats,
-            flags: out.flags,
-            strings: out.strings,
-            full_dps_skills: out.full_dps_skills,
-            skill_choices: out.skill_choices,
-            warnings: out.warnings,
-            sections: view.sections,
-            has_minion: view.has_minion,
-            cell_breakdown: view.cell_breakdown,
-        })
+        calcs_inspect_view(doc, bundle, target, cell)
     }
+}
+
+/// Calculates `doc` with the main skill of `target` for the Calcs sections. `cell` is the cell
+/// whose breakdown is open.
+pub(crate) fn calcs_inspect_view(
+    doc: &BuildDocument,
+    bundle: &GameBundle,
+    target: &CalcsSkillTarget,
+    cell: Option<&str>,
+) -> Result<CalcsInspectView, String> {
+    let view = pob_app::calcs_view(doc, bundle, target, cell).map_err(|err| err.to_string())?;
+    let out = view.output;
+    let (finite_stats, non_finite_stats) = split_stats(out.stats);
+    Ok(CalcsInspectView {
+        stats: finite_stats,
+        non_finite_stats,
+        flags: out.flags,
+        strings: out.strings,
+        full_dps_skills: out.full_dps_skills,
+        skill_choices: out.skill_choices,
+        warnings: out.warnings,
+        sections: view.sections,
+        has_minion: view.has_minion,
+        cell_breakdown: view.cell_breakdown,
+    })
 }
 
 /// Returns the modifier breakdown of one calculated `mainOutput` stat for the active build. A

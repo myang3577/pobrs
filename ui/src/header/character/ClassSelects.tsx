@@ -11,7 +11,7 @@
 
 import type { AscendancyView, BuildView } from "../../backend/types";
 import { ascendanciesForClass, classesForGame } from "../game-metadata";
-import type { BuildEdits } from "../../state/use-build-edits";
+import type { BuildEdits } from "../../state/edits/use-build-edits";
 import { ClassChangeModal } from "./ClassChangeModal";
 import { HeaderSelect } from "../HeaderSelect";
 import type { JSX } from "react";

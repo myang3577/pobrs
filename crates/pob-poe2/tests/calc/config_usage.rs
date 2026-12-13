@@ -73,7 +73,7 @@ fn every_active_skill_shows_its_options() -> Result<(), String> {
         json!({ "id": condition, "name": condition, "label": condition, "kind": "check",
             "choices": [], "default": null, "heading": null, "placeholder": null, "tooltip": null,
             "visibility": [{ "kind": "ifCond", "values": [condition] }], "implies": [],
-            "hide_if_invalid": false, "zero_applies": false, "effects": [] })
+            "hide_if_invalid": false, "zero_applies": false, "has_apply": true, "effects": [] })
     };
     let options: Vec<Value> = ["OnFire", "Asleep", "Absent"].map(rule).into();
     let data = json!({

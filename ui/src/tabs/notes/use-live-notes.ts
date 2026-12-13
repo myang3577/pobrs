@@ -1,7 +1,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
 import { useRef, useState } from "react";
-import type { BuildEdits } from "../../state/use-build-edits";
+import type { BuildEdits } from "../../state/edits/use-build-edits";
 import type { TabDrafts } from "../../state/use-tab-drafts";
 
 interface LiveNotesOptions {

@@ -1,29 +1,15 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type {
-  BuildView,
-  ClusterGraphView,
-  GameAssetManifest,
-  IpcClient,
-  JewelItemView,
-  NodeOverrideView,
-  TreeGraphView,
-  TreeJewelSocketView,
-} from "../backend/types";
-import { TreeArtContext, useJewelRadii, useTreeArt } from "../assets/tree-sprites/tree-art";
-import { clusterSocketIds, mergeClusterGraph } from "./path/merge-cluster-graph";
+import type { IpcClient, TreeGraphView, TreeSpecDiff } from "../backend/types";
+import type { TreeScene, TreeSceneInput } from "./draw/scene/use-tree-scene";
 import type { JSX } from "react";
+import { TreeArtContext } from "../assets/tree-sprites/tree-art";
 import type { TreeBarExtrasProps } from "./overlay/tools/tree-bar-extras";
 import { TreeCanvas } from "./TreeCanvas";
 import type { TreeCanvasProps } from "./use-tree-interaction";
-import { applyNodeOverrides } from "./choices/node-overrides";
-import { indexAnnotations } from "./draw/annotations";
 import { treeBarExtras } from "./overlay/tools/tree-bar-extras";
-import { useMemo } from "react";
+import { useTreeScene } from "./draw/scene/use-tree-scene";
 import { useTreeSpecs } from "./toolbar/specs/use-tree-specs";
-
-const NO_SOCKETS: readonly TreeJewelSocketView[] = [];
-const NO_JEWELS: readonly JewelItemView[] = [];
 
 interface TreeTabProps
   extends
@@ -39,76 +25,23 @@ interface TreeTabProps
       | "toolbarExtras"
       | "tree"
     >,
-    Omit<TreeBarExtrasProps, "specCompare" | "specManager"> {
+    Omit<TreeBarExtrasProps, "specCompare" | "specManager">,
+    TreeSceneInput {
   readonly tree: TreeGraphView | undefined;
-  /**
-   * Item and jewel annotations of the active tree. Absent when the engine did not evaluate the
-   * build: the jewel rings then come from the jewel text.
-   */
-  readonly treeAnnotations?: BuildView["tree_annotations"] | undefined;
-  /** Positioned cluster jewel nodes and edges for the active `PoE` 1 build. */
-  readonly clusterGraph?: ClusterGraphView | undefined;
-  /** Nodes that show a choice of the user instead of their own text. */
-  readonly nodeOverrides?: readonly NodeOverrideView[] | undefined;
-  /** The visual assets of the game. Nodes draw as sprites with it, as plain shapes without. */
-  readonly assetManifest?: GameAssetManifest | undefined;
-  /** Increments on data reload so sheet URLs and caches refresh. */
-  readonly assetRevision?: number | undefined;
-  /** Active build base class name (used to select `PoE` 2 class wheel art). */
-  readonly className?: string | null | undefined;
-  /** Active build ascendancy name (used to select `PoE` 2 ascendancy center art). */
-  readonly ascendancyName?: string | null | undefined;
+  /** What a compared build of the Compare tab changes. It replaces the spec compare. */
+  readonly compareDiff?: TreeSpecDiff | undefined;
   /** Lists the rows of the tree spec manager. */
   readonly listTreeSpecRows?: IpcClient["listTreeSpecRows"] | undefined;
 }
 
-interface TreeTabView {
-  readonly annotations: ReturnType<typeof indexAnnotations>;
-  readonly art: ReturnType<typeof useTreeArt>;
-  readonly clusterSockets: ReturnType<typeof clusterSocketIds>;
-  readonly jewelItems: readonly JewelItemView[];
-  readonly jewelRadii: ReturnType<typeof useJewelRadii>;
-  readonly jewelSockets: readonly TreeJewelSocketView[];
-  readonly mergedTree: TreeGraphView | undefined;
+interface TreeTabView extends TreeScene {
   readonly specs: ReturnType<typeof useTreeSpecs>;
 }
 
 function useTreeTabView(props: TreeTabProps): TreeTabView {
-  const { clusterGraph, game, nodeOverrides, tree, treeAnnotations } = props;
-  const jewelSockets = props.jewelSockets ?? NO_SOCKETS;
-  const jewelItems = props.jewelItems ?? NO_JEWELS;
-  const clusterSockets = useMemo(() => clusterSocketIds(clusterGraph), [clusterGraph]);
-  const jewelRadii = useJewelRadii(
-    game,
-    { clusterSockets, items: jewelItems, sockets: jewelSockets },
-    treeAnnotations?.jewel_radii,
-  );
-  const annotations = useMemo(() => indexAnnotations(treeAnnotations), [treeAnnotations]);
-  const art = useTreeArt({
-    ascendancyName: props.ascendancyName,
-    assetRevision: props.assetRevision,
-    className: props.className,
-    items: jewelItems,
-    manifest: props.assetManifest,
-    sockets: jewelSockets,
-  });
-  const mergedTree = useMemo((): TreeGraphView | undefined => {
-    if (tree === undefined) {
-      return undefined;
-    }
-    return applyNodeOverrides(mergeClusterGraph(tree, clusterGraph), nodeOverrides);
-  }, [tree, clusterGraph, nodeOverrides]);
-  const specs = useTreeSpecs(props, mergedTree);
-  return {
-    annotations,
-    art,
-    clusterSockets,
-    jewelItems,
-    jewelRadii,
-    jewelSockets,
-    mergedTree,
-    specs,
-  };
+  const scene = useTreeScene(props);
+  const specs = useTreeSpecs(props, scene.mergedTree);
+  return { ...scene, specs };
 }
 
 /**
@@ -147,6 +80,7 @@ function TreeTab(props: TreeTabProps): JSX.Element {
           game={game}
           jewelSockets={view.jewelSockets}
           jewelItems={view.jewelItems}
+          comparedJewels={props.comparedJewels}
           jewelRadii={view.jewelRadii}
           clusterSockets={view.clusterSockets}
           annotations={view.annotations}
@@ -154,6 +88,7 @@ function TreeTab(props: TreeTabProps): JSX.Element {
           weaponSet2Nodes={props.weaponSet2Nodes}
           hasBuild={hasBuild}
           buildGeneration={props.buildGeneration}
+          savedView={props.savedView}
           buildRevision={props.buildRevision}
           onToggleNode={props.onToggleNode}
           onAllocatePath={props.onAllocatePath}
@@ -176,3 +111,4 @@ function TreeTab(props: TreeTabProps): JSX.Element {
 }
 
 export { TreeTab };
+export type { TreeTabProps };

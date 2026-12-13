@@ -1,4 +1,5 @@
 import { CalcsTab } from "../tabs/CalcsTab";
+import { CompareTab } from "../tabs/compare/CompareTab";
 import { ItemsTab } from "../tabs/ItemsTab";
 import type { JSX } from "react";
 import { SkillsTab } from "../tabs/SkillsTab";
@@ -6,9 +7,9 @@ import { TreePanel } from "../tree/TreePanel";
 import type { WorkspaceProps } from "./props";
 import { isGameLoaded } from "./props";
 
-/** The panels of the tabs that show and edit the parts of a build. */
+/** The panels of the tabs that show and edit the parts of a build, and the Compare tab. */
 const PANELS: Readonly<
-  Record<"Calcs" | "Items" | "Skills" | "Tree", (props: WorkspaceProps) => JSX.Element>
+  Record<"Calcs" | "Compare" | "Items" | "Skills" | "Tree", (props: WorkspaceProps) => JSX.Element>
 > = {
   Calcs: ({ build, baseline, workbench, calcsStat, calcsTargetReset, onCalcsStatChange }) => (
     <CalcsTab
@@ -22,8 +23,10 @@ const PANELS: Readonly<
       selectedStat={calcsStat}
       targetResetCount={calcsTargetReset}
       onSelectedStatChange={onCalcsStatChange}
+      onSetViewState={workbench.viewState.handleSetViewState}
     />
   ),
+  Compare: ({ build, workbench }) => <CompareTab build={build} workbench={workbench} />,
   Items: ({ build, workbench }) => (
     <ItemsTab
       key={workbench.buildGeneration}

@@ -7,7 +7,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
 import type { AscendancyView, BuildView, SetBuildHeaderInput } from "../../backend/types";
-import type { BuildEdits } from "../../state/use-build-edits";
+import type { BuildEdits } from "../../state/edits/use-build-edits";
 import { ClassPortrait } from "../../assets/ui-art/ClassPortrait";
 import { ClassSelects } from "./ClassSelects";
 import type { JSX } from "react";

@@ -29,7 +29,7 @@ import {
 import { parseBuildGemOptions, parseSkillChoices, parseSkillGroupView } from "./gems/groups";
 import { parseConfigView, parsePartyView } from "./config";
 import { parseFullDpsSkillRows, parseNonFiniteStats } from "./calcs/breakdown";
-import { parseTreeChoices, parseTreeFields } from "./tree";
+import { parseSavedViewState, parseTreeChoices, parseTreeFields } from "./tree";
 import { parseAllocationCounts } from "./tree/allocation-counts";
 import { parseEquipment } from "./items";
 import { parseLoadouts } from "./compare/loadouts";
@@ -172,6 +172,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
     tree_specs: parseSetSummaries(obj, "tree_specs", command),
     tree_version: expectNullableString(obj, "tree_version", command),
     use_second_weapon_set: expectBoolean(obj, "use_second_weapon_set", command),
+    view_state: parseSavedViewState(obj["view_state"], command),
     visible_config_options: parseStringArray(obj, "visible_config_options", command),
     warnings: parseStringArray(obj, "warnings", command),
     ...parseEquipment(obj, command),
@@ -205,5 +206,10 @@ export {
 export { parseOptionalPath } from "./primitives";
 export { parseCalcsInspectView, parseOptionalStatBreakdown } from "./calcs/breakdown";
 export { parseConfigSections } from "./config";
-export { parseItemDiffPreview, parseNodeDiffPreview, parseOptionalTreeGraphView } from "./tree";
+export {
+  parseItemDiffPreview,
+  parseNodeDiffPreview,
+  parseOptionalTreeGraphView,
+  parseViewStateChanged,
+} from "./tree";
 export { parseTreeSpecRows, parseTreeSpecTooltip } from "./tree/specs";

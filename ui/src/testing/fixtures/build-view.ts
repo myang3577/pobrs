@@ -4,6 +4,8 @@
 // Tauri payloads use null for Option::None.
 /* oxlint-disable unicorn/no-null */
 
+import { DEFAULT_VIEW_STATE } from "../../backend/build-files/view-state";
+
 /** The smallest build view that the client accepts from the backend. */
 const VALID_BUILD_VIEW = {
   active_build_name: null,
@@ -97,6 +99,7 @@ const VALID_BUILD_VIEW = {
   },
   tree_specs: [{ id: 1, title: "Default" }],
   use_second_weapon_set: false,
+  view_state: DEFAULT_VIEW_STATE,
   visible_config_options: [],
   warnings: [],
 };

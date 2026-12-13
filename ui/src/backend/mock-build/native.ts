@@ -8,6 +8,7 @@ import { BASE_STATS, GAME_STATS, demoBuild, demoTree, mockConfigOptions } from "
 import type {
   BuildFileCommands,
   BuildView,
+  CompareCommands,
   ExportedBuild,
   Game,
   GameAssetManifest,
@@ -16,11 +17,16 @@ import type {
   RankGemsInput,
 } from "../types";
 import { attachSetSnapshots, copySetSnapshots, getSetSnapshots, parseSetSnapshots } from "./sets";
-import { createBuildFileMockCommands, evaluateToCompare } from "../build-files/mock-commands";
+import {
+  createBuildFileMockCommands,
+  evaluateSaved,
+  evaluateToCompare,
+} from "../build-files/mock-commands";
 import { mockBaseItems, mockRares, mockUniques } from "./base-items";
 import { mockGemRanking, mockGems } from "./gems";
 import type { BuildFileMockContext } from "../build-files/mock-commands";
 import type { SetSnapshots } from "./sets";
+import { createMockCompare } from "../build-files/mock-compare";
 import { mockRunes } from "./item-controls";
 import { parseBuildView } from "../validate/build-view";
 import { recalculate } from "../mock-stats";
@@ -174,6 +180,7 @@ function importMockBuild(input: string, loaded: ReadonlySet<Game>): BuildView {
 type NativeMockCommands = Pick<
   IpcClient,
   | keyof BuildFileCommands
+  | keyof CompareCommands
   | "getGameAssetManifest"
   | "listBaseItems"
   | "listConfigOptions"
@@ -186,6 +193,10 @@ type NativeMockCommands = Pick<
 
 interface NativeMockContext extends BuildFileMockContext {
   readonly activeGame: () => Game;
+  /** Recalculates `edited`, an edit of `current`. */
+  readonly recalculate: (current: BuildView, edited: BuildView) => BuildView;
+  /** Registers what a new active build removes: the compared builds. */
+  readonly onBuildReplaced: (clear: () => void) => void;
 }
 
 function rankGems(context: NativeMockContext, input: RankGemsInput): GemRankingResult {
@@ -208,10 +219,19 @@ function listLoaded<TItem>(
 const NO_ASSET_MANIFEST: GameAssetManifest | undefined = undefined;
 
 function createNativeMockCommands(context: NativeMockContext): NativeMockCommands {
+  const { clear, ...compare } = createMockCompare({
+    edit: context.edit,
+    evaluateInput: (input) =>
+      evaluateToCompare(context, "The imported comparison", importMockBuild(input, context.loaded)),
+    evaluateSaved: (name) => evaluateSaved(context, name),
+    loaded: context.loaded,
+    recalculate: context.recalculate,
+    requireBuild: context.requireBuild,
+  });
+  context.onBuildReplaced(clear);
   return {
     ...createBuildFileMockCommands(context),
-    evaluateBuildInput: async (input: string) =>
-      evaluateToCompare(context, "The imported comparison", importMockBuild(input, context.loaded)),
+    ...compare,
     getGameAssetManifest: async () => NO_ASSET_MANIFEST,
     listBaseItems: async (game: Game) => listLoaded(context, game, mockBaseItems),
     listConfigOptions: async (game: Game) => listLoaded(context, game, mockConfigOptions),

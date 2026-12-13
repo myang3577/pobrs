@@ -83,7 +83,12 @@ describe("calcs tab sections", () => {
   it("shows column headers, colors, summaries, and collapsed parts", async () => {
     const build = await evaluatedBuild(POE1_XML);
     const header = { color: "FIRE", text: "Fire:" };
-    const part = { collapsed: true, extra: [{ color: null, text: "50% x1.5" }], label: "Crits" };
+    const part = {
+      collapsed: true,
+      extra: [{ color: null, text: "50% x1.5" }],
+      id: "Crits",
+      label: "Crits",
+    };
     const rows = [
       { cells: [{ id: null, text: [header] }], color: null, label: null },
       { cells: [{ id: null, text: [] }], color: "LIFE", label: "Total" },

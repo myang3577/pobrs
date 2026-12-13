@@ -19,7 +19,7 @@ fn sections(rules: &[(&str, &str)]) -> Result<Vec<ConfigSection>, serde_json::Er
             json!({"id": name, "name": name, "label": name, "kind": "check", "choices": [],
                 "default": null, "heading": null, "placeholder": null, "tooltip": null, "implies": [],
                 "visibility": [{"kind": kind, "values": [value]}], "hide_if_invalid": false,
-                "zero_applies": false, "effects": []})
+                "zero_applies": false, "has_apply": true, "effects": []})
         })
         .collect();
     serde_json::from_value(json!([{"name": "Section", "options": options}]))

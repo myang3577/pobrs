@@ -3,6 +3,7 @@
 mod build_link;
 mod build_sites;
 mod import_link;
+mod legacy_specs;
 mod protocol_link;
 
 use pob_core::Game;
@@ -17,6 +18,8 @@ use crate::{AppError, GameBundle, UnifiedCalcOutput};
 pub use build_link::{BuildLink, find_build_link, is_build_site_url};
 pub use import_link::ImportTarget;
 pub(crate) use import_link::set_import_link;
+pub use legacy_specs::convert_legacy_specs;
+pub(crate) use legacy_specs::is_url_only;
 
 /// Identifying metadata of an imported build.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,9 +65,10 @@ pub fn import_build_input(input: &str) -> Result<BuildDocument, AppError> {
     Ok(BuildDocument::parse(&xml)?)
 }
 
-/// Gives an imported build the changes that upstream makes when it loads and calculates it: no
-/// passive nodes behind the nodes of another weapon set, the socket groups of its granted skills,
-/// and the level that its passive points need. Returns the calculation of the build.
+/// Gives an imported build the changes that upstream makes when it loads and calculates it: specs
+/// in the current format, no passive nodes behind the nodes of another weapon set, the socket
+/// groups of its granted skills, and the level that its passive points need. Returns the
+/// calculation of the build.
 ///
 /// # Errors
 ///
@@ -73,6 +77,7 @@ pub fn settle_imported_build(
     doc: &mut BuildDocument,
     bundle: &GameBundle,
 ) -> Result<UnifiedCalcOutput, AppError> {
+    convert_legacy_specs(doc, bundle);
     for spec in &mut doc.specs {
         // A spec of a tree that the bundle does not have stays as it is.
         if let Ok(tree) = bundle.tree_for_version(spec.tree_version.as_deref()) {

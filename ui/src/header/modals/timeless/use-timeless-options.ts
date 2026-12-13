@@ -3,26 +3,19 @@
 
 import type {
   IpcClient,
+  SavedTimelessFinder,
   TimelessConquerorOption,
   TimelessFinderCatalog,
   TimelessJewelTypeOption,
   TimelessSeedSearchRequest,
   TimelessSocketOption,
 } from "../../../backend/types";
+import { changedSaved, savedConqueror, savedOptions } from "./saved/saved-finder";
 import type { FinderFilter } from "./TimelessFilters";
 import type { FinderOptions } from "./TimelessFinderOptions";
 import { PROTECTING_TYPES } from "./TimelessNodeFilter";
 import { useState } from "react";
 import { useTimelessCatalog } from "./use-timeless-catalog";
-
-const INITIAL_OPTIONS: FinderOptions = {
-  allocatedOnly: false,
-  conqueror: "",
-  jewelType: 1,
-  nodeDistance: 0,
-  protectedNodes: [],
-  socketId: undefined,
-};
 
 interface FinderSelection {
   readonly options: FinderOptions;
@@ -119,18 +112,38 @@ function useFallbackList(jewelType: number): Pick<FinderSelection, "fallback" | 
   };
 }
 
-function useTimelessOptions(load: IpcClient["timelessFinderCatalog"]): FinderSelection {
-  const [picks, setPicks] = useState(INITIAL_OPTIONS);
+/** Whether the catalog is loaded and the conqueror has a lookup table. */
+function canSearch(
+  catalogState: Pick<FinderSelection, "error" | "pending">,
+  conqueror: TimelessConquerorOption | undefined,
+): boolean {
+  return (
+    !catalogState.pending && catalogState.error === undefined && conqueror?.lut_available === true
+  );
+}
+
+/** The saved state of the finder, and the save of a change by the user. */
+interface SavedFinder {
+  readonly saved: SavedTimelessFinder;
+  readonly onSave: (state: SavedTimelessFinder) => void;
+}
+
+function useTimelessOptions(
+  load: IpcClient["timelessFinderCatalog"],
+  { onSave, saved }: SavedFinder,
+): FinderSelection {
+  const [picks, setPicks] = useState(() => savedOptions(saved));
+  const [state, setState] = useState(saved);
   const [filters, setFilters] = useState<readonly FinderFilter[]>([]);
   const { fallback, setFallback } = useFallbackList(picks.jewelType);
   const catalogState = useTimelessCatalog(picks.jewelType, load);
   const jewel = catalogState.catalog?.jewel_types.find((entry) => entry.id === picks.jewelType);
   const conqueror =
-    jewel?.conquerors.find((entry) => entry.name === picks.conqueror) ?? jewel?.conquerors[0];
+    jewel?.conquerors.find((entry) => entry.name === picks.conqueror) ??
+    savedConqueror(jewel, state) ??
+    jewel?.conquerors[0];
   const socket = preferredSocket(catalogState.catalog?.sockets, picks.socketId);
   const options = { ...picks, conqueror: conqueror?.name ?? "", socketId: socket?.node_id };
-  const searchable =
-    !catalogState.pending && catalogState.error === undefined && conqueror?.lut_available === true;
   return {
     ...catalogState,
     conqueror,
@@ -138,10 +151,15 @@ function useTimelessOptions(load: IpcClient["timelessFinderCatalog"]): FinderSel
     filters,
     jewel,
     options,
-    request: searchable ? searchRequest(options, filters, fallback) : undefined,
+    request: canSearch(catalogState, conqueror)
+      ? searchRequest(options, filters, fallback)
+      : undefined,
     setFallback,
     setFilters,
     setOptions: (patch) => {
+      const next = changedSaved(state, patch, { jewel, options });
+      setState(next);
+      onSave(next);
       if (patch.jewelType !== undefined) {
         setPicks({ ...picks, ...patch, conqueror: "", protectedNodes: [] });
         setFilters([]);

@@ -5,7 +5,7 @@ import type { BuildView, IpcClient } from "../backend/types";
 import { TAB_LABELS, TAB_ROWS } from "../shared/workspace-tabs";
 import type { BaselineComparison } from "../state/use-baseline-comparison";
 import { BaselineControls } from "../header/baseline/BaselineControls";
-import type { BuildEdits } from "../state/use-build-edits";
+import type { BuildEdits } from "../state/edits/use-build-edits";
 import type { JSX } from "react";
 import { MainSkillChoices } from "../shared/skill-choices/MainSkillChoices";
 import { MainSkillSelect } from "./MainSkillSelect";

@@ -44,14 +44,14 @@ pub struct CellBreakdownPart {
 }
 
 /// A calculation and the modifiers that its display lists ask for.
-struct Calculation<'a> {
+pub(super) struct Calculation<'a> {
     output: UnifiedCalcOutput,
     queries: Vec<&'a ModQuery>,
     mods: Vec<ModQueryResult>,
 }
 
 impl<'a> Calculation<'a> {
-    fn run(
+    pub(super) fn run(
         doc: &BuildDocument,
         bundle: &'a GameBundle,
         target: &CalcsSkillTarget,
@@ -71,7 +71,7 @@ impl<'a> Calculation<'a> {
             },
             ..CalcRequest::default()
         };
-        let (output, mods) = evaluate_request(doc, bundle, &request)?;
+        let (output, mods) = evaluate_request(doc, bundle, &request, None)?;
         Ok(Self {
             output,
             queries,
@@ -79,10 +79,34 @@ impl<'a> Calculation<'a> {
         })
     }
 
-    fn sections(&self, target: &CalcsSkillTarget) -> CalcSections<'_> {
+    pub(super) fn sections(&self, target: &CalcsSkillTarget) -> CalcSections<'_> {
         let mods = self.queries.iter().copied().zip(&self.mods).collect();
         calc_sections(&self.output, target.show_minion, mods)
     }
+}
+
+/// Calculates `doc` with the skill and the mode of `target`, and the lists of effects, as the
+/// Calcs tab does (`calcsOutput`).
+///
+/// # Errors
+///
+/// Returns the errors of [`calcs_view`].
+pub(crate) fn calcs_output(
+    doc: &BuildDocument,
+    bundle: &GameBundle,
+    target: &CalcsSkillTarget,
+) -> Result<UnifiedCalcOutput, AppError> {
+    check_target(doc, bundle, target)?;
+    let request = CalcRequest {
+        mode: target.mode,
+        calcs_group: target.group_index,
+        lists: CalcLists {
+            effects: true,
+            ..CalcLists::default()
+        },
+        ..CalcRequest::default()
+    };
+    Ok(evaluate_request(doc, bundle, &request, None)?.0)
 }
 
 /// Calculates `doc` with the skill of `target` for the Calcs tab, without changing `doc`. `cell` is
@@ -103,7 +127,14 @@ pub fn calcs_view(
     let sections = calculation.sections(target);
     let breakdown = cell.and_then(|id| sections.cell_breakdown(&bundle.display, id));
     let cell_breakdown = breakdown.and_then(cell_breakdown_view);
-    let (has_minion, sections) = (sections.has_minion(), sections.view(&bundle.display));
+    let (has_minion, mut sections) = (sections.has_minion(), sections.view(&bundle.display));
+    for section in &mut sections {
+        for sub in &mut section.sub_sections {
+            if let Some(collapsed) = doc.calcs.collapsed(&section.id, &sub.id) {
+                sub.collapsed = collapsed;
+            }
+        }
+    }
     Ok(CalcsView {
         sections,
         has_minion,

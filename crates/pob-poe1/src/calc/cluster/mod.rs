@@ -7,6 +7,7 @@ mod anoints;
 mod data;
 mod graph;
 mod layout;
+mod legacy;
 mod small_passives;
 mod sockets;
 
@@ -24,9 +25,10 @@ use self::data::{CLUSTER_KEYSTONES, notable_sort_order};
 pub use self::graph::SubgraphLinks;
 pub(super) use self::graph::{class_start_id, path_to_class_start, subgraph_links};
 pub use self::layout::{ClusterNode, ClusterSubgraphs, cluster_subgraphs};
+pub use self::legacy::legacy_cluster_node_map;
 use self::sockets::{ExpansionSocket, child_socket, expansion_socket};
 pub use self::sockets::{expansion_socket_max_size, is_child_expansion_socket};
-use super::gear::{SlotItem, active_item_lines};
+use super::gear::active_item_lines;
 use crate::item::ParsedItem;
 
 #[derive(Debug, Clone, Copy)]
@@ -455,13 +457,14 @@ fn cluster_specs(
         .collect()
 }
 
-fn equipped_cluster_specs(
-    entries: &[(SlotItem, ParsedItem, Vec<Mod>)],
-) -> HashMap<u32, ClusterSpec> {
-    cluster_specs(entries.iter().filter_map(|(slot, parsed, _)| {
-        let socket = slot.slot.strip_prefix("Jewel ")?.parse().ok()?;
-        Some((socket, parsed))
-    }))
+/// The cluster jewels that the tree of the spec mounts, by socket node ID.
+pub(in crate::calc) struct ClusterJewels(HashMap<u32, ClusterSpec>);
+
+impl ClusterJewels {
+    /// The cluster jewels of `jewels`, which are `(socket, jewel)` pairs.
+    pub(in crate::calc) fn new(jewels: &[(u32, &ParsedItem)]) -> Self {
+        Self(cluster_specs(jewels.iter().copied()))
+    }
 }
 
 /// Applies cluster jewel subgraph nodes (`node_id >= 65536`) and item anoints
@@ -469,18 +472,16 @@ fn equipped_cluster_specs(
 pub(super) fn apply<'a>(
     db: &mut ModDB<'static>,
     index: &OnceCell<NodeIndex<'a>>,
-    tree: &'a PassiveTreeData,
-    spec: &TreeSpec,
-    entries: &[(SlotItem, ParsedItem, Vec<Mod>)],
+    (tree, spec): (&'a PassiveTreeData, &TreeSpec),
+    ClusterJewels(clusters): &ClusterJewels,
     granted: &[&TreeNode],
 ) {
     let alloc_nodes: HashSet<u32> = spec.nodes.iter().copied().collect();
 
-    let clusters = equipped_cluster_specs(entries);
     if !clusters.is_empty() {
         let ctx = SubgraphCtx {
             alloc_nodes: &alloc_nodes,
-            clusters: &clusters,
+            clusters,
             nodes: index.get_or_init(|| index_tree_nodes(tree)),
         };
         for &socket_id in clusters.keys() {

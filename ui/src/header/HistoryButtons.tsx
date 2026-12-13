@@ -3,7 +3,7 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { BuildEdits } from "../state/use-build-edits";
+import type { BuildEdits } from "../state/edits/use-build-edits";
 import type { BuildView } from "../backend/types";
 import type { JSX } from "react";
 import { useHistoryShortcuts } from "../state/use-history-shortcuts";

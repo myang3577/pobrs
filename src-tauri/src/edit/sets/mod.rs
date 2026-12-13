@@ -1,4 +1,7 @@
-//! Tauri commands that switch and manage tree specs, item sets, skill sets, and config sets.
+//! Tauri commands that switch and manage tree specs, item sets, skill sets, and config sets, and
+//! the commands of the compared builds of the Compare tab.
+
+pub(crate) mod compare;
 
 use pob_app::{LoadoutSelection, SetKind};
 use tauri::State;
@@ -177,3 +180,6 @@ pub(crate) async fn delete_set(
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| desktop.delete_set(kind, set_id)).await
 }
+
+#[cfg(test)]
+mod tests;

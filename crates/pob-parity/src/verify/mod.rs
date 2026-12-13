@@ -10,7 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::thread;
 
-use pob_app::{GameBundle, UnifiedCalcOutput, evaluate_build};
+use pob_app::{GameBundle, UnifiedCalcOutput, convert_legacy_specs, evaluate_build};
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 
@@ -128,6 +128,8 @@ struct Section<'a> {
     bundle: &'a GameBundle,
     builds: Vec<PathBuf>,
     golden_dir: PathBuf,
+    /// Upstream saves of the builds, which `tools/parity/save.sh` writes. A build may have none.
+    saved_dir: PathBuf,
 }
 
 impl<'a> Section<'a> {
@@ -157,13 +159,16 @@ impl<'a> Section<'a> {
             bundle,
             builds,
             golden_dir,
+            saved_dir: dir.join("saved"),
         })
     }
 
     /// Verifies one build. A build without a golden file fails.
     fn verify(&self, path: &Path) -> Result<BuildTally, Failure> {
         let golden_path = self.golden_dir.join(format!("{}.json", file_stem(path)));
-        verify_build(path, &golden_path, self.bundle)
+        let saved_path = self.saved_dir.join(format!("{}.xml", file_stem(path)));
+        let saved = saved_path.is_file().then_some(saved_path.as_path());
+        verify_build(path, (&golden_path, saved), self.bundle)
     }
 
     /// Takes the results of the builds of the section.
@@ -214,14 +219,19 @@ fn list_files(dir: &Path, extension: &str) -> Result<Vec<PathBuf>, String> {
 /// Stage and message of a build that could not be compared.
 pub(crate) type Failure = (FailureStage, String);
 
+/// Verifies a build with its golden file and, when the corpus has one, the upstream save of it.
 fn verify_build(
     build_path: &Path,
-    golden_path: &Path,
+    (golden_path, saved_path): (&Path, Option<&Path>),
     bundle: &GameBundle,
 ) -> Result<BuildTally, Failure> {
     let golden = GoldenSnapshot::from_path(golden_path).map_err(|e| (FailureStage::Golden, e))?;
     let (actual, warnings) = evaluate_output(build_path, bundle)?;
     round_trip::check_build(build_path, bundle).map_err(|e| (FailureStage::RoundTrip, e))?;
+    if let Some(saved_path) = saved_path {
+        round_trip::check_upstream_save(build_path, saved_path, bundle)
+            .map_err(|e| (FailureStage::RoundTrip, e))?;
+    }
     Ok(compare_output(&golden, &actual, warnings.len()))
 }
 
@@ -242,7 +252,8 @@ pub(super) fn evaluate_output(
 
 /// Calculates a build file.
 pub(crate) fn evaluate_xml(xml: &str, bundle: &GameBundle) -> Result<UnifiedCalcOutput, Failure> {
-    let doc = BuildDocument::parse(xml).map_err(|e| (FailureStage::Parse, e.to_string()))?;
+    let mut doc = BuildDocument::parse(xml).map_err(|e| (FailureStage::Parse, e.to_string()))?;
+    convert_legacy_specs(&mut doc, bundle);
     evaluate_build(&doc, bundle).map_err(|e| (FailureStage::Calc, e.to_string()))
 }
 

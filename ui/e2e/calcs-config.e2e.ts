@@ -120,7 +120,7 @@ test("collapses sections and selects the calculation mode", async ({ page }) => 
   await expect(section).toBeVisible();
 });
 
-test("shows Full DPS per-skill table and inspects skills in Calcs without dirtying build", async ({
+test("shows Full DPS per-skill table, and a Calcs skill change makes the build unsaved", async ({
   page,
 }) => {
   await openBuildOnTab(page, "Skills");
@@ -144,10 +144,13 @@ test("shows Full DPS per-skill table and inspects skills in Calcs without dirtyi
   await expect(fullDpsTable).toContainText("Cleave");
   await expect(fullDpsTable).toContainText("Arc");
 
-  // Switch independent Calcs skill picker without dirtying the build.
+  // Like upstream's `modFlag`, the build is unsaved while the Calcs skill differs from the file.
   const skillPicker = page.getByLabel("Calcs skill group");
+  await expect(skillPicker).toHaveValue("main");
   await skillPicker.selectOption("1");
   await expect(page.getByLabel("Calcs active skill")).toBeVisible();
+  await expect(page.getByText("Unsaved changes")).toBeVisible();
+  await skillPicker.selectOption("main");
   await expect(page.getByText("Unsaved changes")).toBeHidden();
 });
 

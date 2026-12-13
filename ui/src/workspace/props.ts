@@ -7,7 +7,16 @@ import type { Workbench } from "../state/use-workbench";
 /** An imported build. */
 type Build = NonNullable<Workbench["build"]>;
 
-type Tab = "Calcs" | "Config" | "Import" | "Items" | "Notes" | "Party" | "Skills" | "Tree";
+type Tab =
+  | "Calcs"
+  | "Compare"
+  | "Config"
+  | "Import"
+  | "Items"
+  | "Notes"
+  | "Party"
+  | "Skills"
+  | "Tree";
 
 interface WorkspaceProps {
   readonly tab: Tab;
@@ -18,7 +27,7 @@ interface WorkspaceProps {
   readonly workbench: Workbench;
   /** Guarded text/code build import handler. */
   readonly onImport: ImportTabProps["onImport"];
-  /** Pins an imported build as the comparison. */
+  /** Adds an imported build to the Compare tab. */
   readonly onCompareImport: ImportTabProps["onCompare"];
   /** Guarded XML file build import handler. */
   readonly onImportFile: (path: string) => void;

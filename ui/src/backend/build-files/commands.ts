@@ -121,8 +121,6 @@ function createBuildFileCommands(invoke: Invoke): BuildFileCommands {
     deleteSaved: async (kind, path) => savedList("delete_saved", { kind, path }),
     downloadBuildLink: async (input) =>
       parseText(await invoke("download_build_link", { input }), "download_build_link"),
-    evaluateBuildInput: async (input) =>
-      parseBuildView(await invoke("evaluate_build_input", { input }), "evaluate_build_input"),
     evaluateSavedBuild: async (name) => view("evaluate_saved_build", name),
     exportBuildFile: async (path) => {
       await invoke("export_build_file", { path });

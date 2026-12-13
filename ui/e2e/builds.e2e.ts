@@ -119,3 +119,37 @@ test("shares an item with another build", async ({ page }) => {
     page.getByRole("list", { name: "Pool items" }).getByText("Doom Bite — Steel Ring"),
   ).toBeVisible();
 });
+
+test("saves and loads the stat diff toggles and the Calcs mode of the build", async ({ page }) => {
+  const hidden = page.getByText("Diffs hidden (Ctrl+D)");
+  await openLoadedBuild(page);
+  await openTab(page, "Tree");
+  await page.keyboard.press("Control+d");
+  await expect(hidden).toBeVisible();
+  // The Items tab has its own toggle.
+  await openTab(page, "Items");
+  await expect(hidden).toBeHidden();
+  await openTab(page, "Calcs");
+  await page.getByLabel("Calculation mode").selectOption("combat");
+  await saveBuildAs(page, "Views");
+
+  await page.getByRole("button", { name: "New Build" }).click();
+  await expectHeader(page, { className: "Marauder", level: 1 });
+  await openTab(page, "Tree");
+  await expect(hidden).toBeHidden();
+
+  const dialog = await openBuilds(page);
+  await dialog.getByRole("button", { name: "Load Views" }).click();
+  await openTab(page, "Tree");
+  await expect(hidden).toBeVisible();
+  await openTab(page, "Items");
+  await expect(hidden).toBeHidden();
+  await openTab(page, "Calcs");
+  await expect(page.getByLabel("Calculation mode")).toHaveValue("combat");
+
+  // Like upstream's `modFlag`, a change of the Calcs mode makes the build unsaved.
+  const buildName = page.locator(".build-name");
+  await expect(buildName).toHaveAttribute("data-dirty", "false");
+  await page.getByLabel("Calculation mode").selectOption("buffed");
+  await expect(buildName).toHaveAttribute("data-dirty", "true");
+});

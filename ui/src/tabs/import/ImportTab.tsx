@@ -20,7 +20,7 @@ import type { BuildPlannerCommands } from "../../backend/types/build-files";
 import { BuildPlannerSection } from "./planner/BuildPlannerSection";
 import { DataDirForm } from "./DataDirForm";
 import { ExportSection } from "./ExportSection";
-import { WarningList } from "../WarningList";
+import { WarningList } from "../../shared/WarningList";
 import { errorMessage } from "../../backend/ipc";
 import { useState } from "react";
 

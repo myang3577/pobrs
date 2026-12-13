@@ -128,7 +128,7 @@ mod tests {
                 "choices": [{"label": "First", "value": "A", "tooltip": null,
                     "effects": choice_effects}],
                 "default": default, "placeholder": null, "tooltip": null, "visibility": [],
-                "implies": [], "hide_if_invalid": false, "zero_applies": false, "effects": []}))
+                "implies": [], "hide_if_invalid": false, "zero_applies": false, "has_apply": true, "effects": []}))
             .map(|option| ConfigOptionView::from(&option).default)
         };
         let text = |value: &str| Some(ConfigOptionValue::Text(value.to_owned()));

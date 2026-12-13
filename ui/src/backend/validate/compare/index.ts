@@ -125,6 +125,7 @@ function parseTreeSpecDiff(value: unknown, command: string): TreeSpecDiff {
     added_masteries: parseMasteryPairs(obj, "added_masteries", command),
     added_nodes: parseNumberArray(obj, "added_nodes", command),
     ascendancy_changed: expectBoolean(obj, "ascendancy_changed", command),
+    changed_jewels: parseNumberArray(obj, "changed_jewels", command),
     changed_masteries: parseList({ command, key: "changed_masteries", obj }, parseMasteryChange),
     changed_overrides: parseNumberArray(obj, "changed_overrides", command),
     class_changed: expectBoolean(obj, "class_changed", command),

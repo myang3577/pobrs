@@ -60,8 +60,8 @@ import type {
   CustomModBlockView,
   PartyView,
 } from "./config";
+import type { ImportBuild, SavedViewState } from "./build-files";
 import type { GameAssetManifest } from "./assets";
-import type { ImportBuild } from "./build-files";
 import type { TopicCommands } from "./commands";
 
 /** Supported Path of Exile game variants. */
@@ -147,6 +147,8 @@ interface BuildView {
   readonly evaluated: boolean;
   /** Whether a save exports the buffs of the build for party members ("Export Support"). */
   readonly export_party: boolean;
+  /** The view state that a save writes. */
+  readonly view_state: SavedViewState;
   readonly warnings: readonly string[];
   readonly stats: StatMap;
   /** Stats that are `NaN` or infinite, with their kind. They are not in `stats`. */
@@ -440,6 +442,16 @@ export type {
   WeaponSetDiff,
 } from "./compare";
 export type {
+  CompareCommands,
+  ComparedBuilds,
+  ComparedEdit,
+  ComparedItemPlace,
+  ComparePowerCategories,
+  ComparePowerCategory,
+  ComparePowerReport,
+  ComparePowerRow,
+} from "./compare/compare-tab";
+export type {
   BreakdownComponent,
   BreakdownEntry,
   BreakdownModType,
@@ -506,8 +518,12 @@ export type {
   SavedBuildEntry,
   SavedBuildList,
   SavedKind,
+  SavedTreeView,
+  SavedViewState,
   SharedItem,
   SharedItemCommands,
+  ViewStateChange,
+  ViewStateChanged,
 } from "./build-files";
 export type { ClassChangeInput, SetBuildHeaderInput, SetCharacterChoicesInput } from "./character";
 export type { ExtraTreeImage, GameAssetManifest, SpriteRect } from "./assets";
@@ -555,6 +571,7 @@ export type {
 } from "./affixes";
 export type {
   ApplyTimelessSeedRequest,
+  SavedTimelessFinder,
   TimelessConquerorOption,
   TimelessFinderCatalog,
   TimelessJewelTypeOption,

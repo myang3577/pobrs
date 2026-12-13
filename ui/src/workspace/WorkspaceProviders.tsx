@@ -1,13 +1,16 @@
+import type { BuildView, ViewStateChange } from "../backend/types";
 import type { JSX, ReactNode } from "react";
-import type { BuildView } from "../backend/types";
-import { DiffVisibilityProvider } from "../shared/diff-visibility/DiffVisibilityContext";
+import { BuildDiffVisibility } from "../shared/diff-visibility/BuildDiffVisibility";
 import type { ItemCardSource } from "../tabs/items/card/computed/item-cards";
 import { ItemCardsProvider } from "../tabs/items/card/computed/ItemCardsProvider";
+import type { Tab } from "./props";
 import { ToastProvider } from "../shared/toasts/ToastProvider";
 import type { Workbench } from "../state/use-workbench";
 
 interface WorkspaceProvidersProps {
   readonly build: BuildView | undefined;
+  /** The tab of the panel. */
+  readonly tab: Tab;
   readonly queries: Pick<
     Workbench,
     | "buildRevision"
@@ -20,6 +23,7 @@ interface WorkspaceProvidersProps {
     | "itemCard"
     | "rankItems"
   >;
+  readonly onSetViewState: (change: ViewStateChange) => unknown;
   readonly children: ReactNode;
 }
 
@@ -29,9 +33,20 @@ const NO_CARDS: ItemCardSource["cards"] = {};
  * State that the parts of all panels share. Ctrl or Cmd+D hides the stat diffs of previews. The
  * panels show toasts at the bottom left.
  */
-function WorkspaceProviders({ build, children, queries }: WorkspaceProvidersProps): JSX.Element {
+function WorkspaceProviders({
+  build,
+  children,
+  onSetViewState,
+  queries,
+  tab,
+}: WorkspaceProvidersProps): JSX.Element {
   return (
-    <DiffVisibilityProvider>
+    <BuildDiffVisibility
+      key={tab}
+      build={build}
+      tree={tab === "Tree"}
+      onSetViewState={onSetViewState}
+    >
       <ToastProvider>
         <ItemCardsProvider
           cards={build?.item_cards ?? NO_CARDS}
@@ -48,7 +63,7 @@ function WorkspaceProviders({ build, children, queries }: WorkspaceProvidersProp
           {children}
         </ItemCardsProvider>
       </ToastProvider>
-    </DiffVisibilityProvider>
+    </BuildDiffVisibility>
   );
 }
 

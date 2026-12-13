@@ -65,29 +65,50 @@ fn mastery_effects(
 /// The tree spec that `decoded` describes. As in upstream, it has no jewels, so it cannot have
 /// cluster jewel nodes.
 fn spec_of(decoded: &DecodedTreeUrl, tree: &PassiveTreeData, title: String) -> TreeSpec {
-    let class_id = u32::from(decoded.class_id);
     let mut spec = TreeSpec {
         title: Some(title),
         tree_version: Some(tree.tree_version.clone()),
-        class_id: Some(class_id),
-        ascend_class_id: Some(u32::from(decoded.ascend_class_id)),
         ..TreeSpec::default()
     };
+    allocate_decoded(&mut spec, decoded, tree);
+    spec.url = crate::export::encode_spec_url(&spec, Some(tree)).ok();
+    spec
+}
+
+/// Decodes the `<URL>` of a legacy spec that has no `nodes` attribute, as a load of upstream
+/// does (`PassiveSpec:DecodeURL`). Cluster jewel nodes are not allocated, because the subgraphs do
+/// not exist yet. A URL that does not decode, or that has an unknown class, changes nothing.
+pub(crate) fn decode_legacy_url(spec: &mut TreeSpec, game: Game, tree: &PassiveTreeData) {
+    let Some(Ok(decoded)) = spec.url.as_deref().map(|url| decode_tree_url(game, url)) else {
+        return;
+    };
+    if tree
+        .classes
+        .iter()
+        .any(|class| class.id == u32::from(decoded.class_id))
+    {
+        allocate_decoded(spec, &decoded, tree);
+    }
+}
+
+/// Sets the class, the ascendancies, the nodes, and the mastery effects of `decoded` on `spec`.
+fn allocate_decoded(spec: &mut TreeSpec, decoded: &DecodedTreeUrl, tree: &PassiveTreeData) {
+    let class_id = u32::from(decoded.class_id);
+    spec.class_id = Some(class_id);
+    spec.ascend_class_id = Some(u32::from(decoded.ascend_class_id));
     match tree.game {
         Game::Poe1 => {
             spec.secondary_ascend_class_id = u32::from(decoded.secondary_ascend_class_id);
         }
         Game::Poe2 => spec.class_internal_id = Some(class_id),
     }
-    spec.nodes = start_nodes(tree, &spec);
+    spec.nodes = start_nodes(tree, spec);
     for &id in &decoded.nodes {
         if tree.node(id).is_some() && !spec.nodes.contains(&id) {
             spec.nodes.push(id);
         }
     }
     spec.mastery_effects = mastery_effects(decoded, &spec.nodes, tree);
-    spec.url = crate::export::encode_spec_url(&spec, Some(tree)).ok();
-    spec
 }
 
 /// The tree version in the URL, such as `3_30` for `.../passive-skill-tree/3.30.0/...`.

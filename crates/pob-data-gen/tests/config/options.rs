@@ -17,7 +17,7 @@ fn effect(name: &str, amount: &Value) -> Value {
 fn option(name: &str, kind: &str, effects: &Value) -> Value {
     json!({"id": name, "name": name, "label": name, "kind": kind, "choices": [],
         "default": null, "heading": null, "placeholder": null, "tooltip": null, "visibility": [], "implies": [],
-        "hide_if_invalid": false, "zero_applies": false, "effects": effects})
+        "hide_if_invalid": false, "zero_applies": false, "has_apply": true, "effects": effects})
 }
 
 fn sections(options: &[Value]) -> Result<Vec<ConfigSection>, serde_json::Error> {

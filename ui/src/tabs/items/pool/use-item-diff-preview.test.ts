@@ -8,9 +8,9 @@
 
 import { act, fireEvent, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DiffVisibilityProvider } from "../../../shared/diff-visibility/DiffVisibilityContext";
 import type { ItemDiffPreview } from "../../../backend/types";
 import type { PreviewEquipFn } from "./use-item-diff-preview";
+import { TestDiffVisibility } from "../../../testing/fixtures/diff-visibility";
 import { createDeferred } from "../../../testing/test-support";
 import { useItemDiffPreviews } from "./use-item-diff-preview";
 
@@ -196,7 +196,7 @@ describe(useItemDiffPreviews, () => {
     const { result } = renderHook(
       () =>
         useItemDiffPreviews(fn, { rawText: "Rarity: RARE\nBelt", revision: 1, slots: ["Belt"] }),
-      { wrapper: DiffVisibilityProvider },
+      { wrapper: TestDiffVisibility },
     );
     fireEvent.keyDown(document.body, { ctrlKey: true, key: "d" });
 

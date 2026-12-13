@@ -25,6 +25,8 @@ interface CalcsInspectRequest {
   readonly cell: string | undefined;
   /** Increments when external navigation resets the selection back to Main Skill. */
   readonly targetResetCount?: number | undefined;
+  /** The skill that the tab shows when it opens. `undefined` shows the main skill. */
+  readonly initialTarget?: CalcsSkillTarget | undefined;
 }
 
 interface CalcsInspectState {
@@ -251,7 +253,9 @@ function useValidTarget(
  */
 function useCalcsInspect(request: CalcsInspectRequest): CalcsInspectController {
   const { build, buildRevision, cell, inspectCalcs, options, targetResetCount = ZERO } = request;
-  const [stored, setStored] = useState<StoredSelection>();
+  const [stored, setStored] = useState<StoredSelection | undefined>(() =>
+    createSelection(build, request.initialTarget, targetResetCount),
+  );
   const setTarget = useCallback(
     (next?: CalcsSkillTarget) => {
       setStored(createSelection(build, next, targetResetCount));
@@ -271,4 +275,4 @@ function useCalcsInspect(request: CalcsInspectRequest): CalcsInspectController {
   };
 }
 
-export { useCalcsInspect };
+export { queryTarget, useCalcsInspect };

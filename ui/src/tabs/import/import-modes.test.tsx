@@ -61,13 +61,15 @@ describe("import modes of the import box", () => {
     });
   });
 
-  it("pins an imported comparison without a change of the build", async () => {
+  it("adds an imported comparison to the Compare tab without a change of the build", async () => {
     const client = await renderLoadedPoe1();
     const before = await currentBuild(client);
     chooseImportMode("comparison");
     submitImport(OTHER_XML);
-    await screen.findByText(/Pinned the imported build/u);
-    expect(screen.getByText(/Comparing vs Imported comparison/u)).toBeInstanceOf(HTMLElement);
+    const select = await screen.findByLabelText<HTMLSelectElement>("Compare with");
+    expect(within(select).getByRole("option", { name: "Imported comparison" })).toBeInstanceOf(
+      HTMLOptionElement,
+    );
     await expect(currentBuild(client)).resolves.toStrictEqual(before);
   });
 

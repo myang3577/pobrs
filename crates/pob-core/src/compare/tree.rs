@@ -94,7 +94,32 @@ fn changed_overrides(base: &TreeSpec, target: &TreeSpec) -> Vec<u32> {
         .collect()
 }
 
-/// Compares the allocations, masteries, node overrides, weapon sets, and class of two tree specs.
+/// Jewel sockets that both specs allocate, with another jewel or with a jewel in one spec only
+/// (`compareJewelsEqual` of upstream `PassiveTreeView.lua`). `same` tells whether two item IDs are
+/// the same jewel.
+pub(super) fn changed_jewels(
+    base: &TreeSpec,
+    target: &TreeSpec,
+    same: impl Fn(u32, u32) -> bool,
+) -> Vec<u32> {
+    let sockets: BTreeSet<u32> = base
+        .sockets
+        .keys()
+        .chain(target.sockets.keys())
+        .copied()
+        .collect();
+    sockets
+        .into_iter()
+        .filter(|id| base.nodes.contains(id) && target.nodes.contains(id))
+        .filter(|id| match (base.sockets.get(id), target.sockets.get(id)) {
+            (Some(&from), Some(&to)) => !same(from, to),
+            (from, to) => from.is_some() != to.is_some(),
+        })
+        .collect()
+}
+
+/// Compares the allocations, masteries, jewels, node overrides, weapon sets, and class of two tree
+/// specs of one build.
 ///
 /// The result lists what `target` adds to and removes from `base`. Node order and duplicate
 /// node IDs in the specs do not change the result.
@@ -106,6 +131,7 @@ pub fn compare_tree_specs(base: &TreeSpec, target: &TreeSpec) -> TreeSpecDiff {
         removed_nodes,
         shared_node_count,
         changed_overrides: changed_overrides(base, target),
+        changed_jewels: changed_jewels(base, target, |from, to| from == to),
         weapon_set_diffs: weapon_set_diffs(&base.weapon_sets, &target.weapon_sets),
         class_changed: base.class_id != target.class_id,
         ascendancy_changed: base.ascend_class_id.unwrap_or(0)
