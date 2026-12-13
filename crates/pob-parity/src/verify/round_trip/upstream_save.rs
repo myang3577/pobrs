@@ -13,6 +13,8 @@ use pob_app::{GameBundle, export_xml, settle_imported_build};
 use pob_core::build_xml::BuildDocument;
 use roxmltree::{Document, Node};
 
+use crate::verify::{Failure, FailureStage};
+
 /// Attributes of the calculated results that must be the same, by element of `<Build>`.
 const RESULT_ATTRIBUTES: &[(&str, &[&str])] = &[
     ("PlayerStat", &["stat"]),
@@ -37,37 +39,44 @@ const TIMELESS_ATTRIBUTES: &[&str] = &[
 
 /// Loads a build as upstream does, saves it, and compares the save with the save of upstream.
 ///
+/// Returns `Ok(None)` when the saves match and `Ok(Some(detail))` when they differ.
+///
 /// # Errors
 ///
-/// Returns the differences, or a message if a file cannot be read or the build cannot be
-/// calculated.
+/// Returns `(FailureStage::Parse, _)` if a file cannot be read or parsed as XML, and
+/// `(FailureStage::Calc, _)` if settling or calculating the build fails.
 pub(in crate::verify) fn check_upstream_save(
     build_path: &Path,
     saved_path: &Path,
     bundle: &GameBundle,
-) -> Result<(), String> {
-    let read =
-        |path: &Path| fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()));
-    let mut doc = BuildDocument::parse(&read(build_path)?).map_err(|e| e.to_string())?;
-    let output = settle_imported_build(&mut doc, bundle).map_err(|e| e.to_string())?;
+) -> Result<Option<String>, Failure> {
+    let read = |path: &Path| {
+        fs::read_to_string(path)
+            .map_err(|e| (FailureStage::Parse, format!("{}: {e}", path.display())))
+    };
+    let mut doc = BuildDocument::parse(&read(build_path)?)
+        .map_err(|e| (FailureStage::Parse, e.to_string()))?;
+    let output =
+        settle_imported_build(&mut doc, bundle).map_err(|e| (FailureStage::Calc, e.to_string()))?;
     let ours = export_xml(&doc, Some(bundle), Ok(Some(output)));
     let theirs = read(saved_path)?;
-    let differences = saved_differences(&ours, &theirs)?;
+    let differences = saved_differences(&ours, &theirs).map_err(|e| (FailureStage::Parse, e))?;
     if differences.is_empty() {
-        return Ok(());
+        return Ok(None);
     }
     let shown = &differences[..differences.len().min(super::SHOWN_DIFFERENCES)];
-    Err(format!(
+    Ok(Some(format!(
         "a save differs from the save of upstream in {} values: {}",
         differences.len(),
         shown.join("; ")
-    ))
+    )))
 }
 
 /// The differences between the save of `pobrs` and the save of upstream.
 fn saved_differences(ours: &str, theirs: &str) -> Result<Vec<String>, String> {
-    let ours = Document::parse(ours).map_err(|e| e.to_string())?;
-    let theirs = Document::parse(theirs).map_err(|e| e.to_string())?;
+    let ours = Document::parse(ours).map_err(|e| format!("pobrs saved XML is invalid: {e}"))?;
+    let theirs =
+        Document::parse(theirs).map_err(|e| format!("upstream saved XML is invalid: {e}"))?;
     let (ours, theirs) = (summary(ours.root_element()), summary(theirs.root_element()));
     let mut out = Vec::new();
     for (index, (name, value)) in theirs.iter().enumerate() {
@@ -224,5 +233,19 @@ mod tests {
             "{differences:?}"
         );
         Ok(())
+    }
+
+    #[test]
+    fn invalid_xml_on_either_side_is_an_error() {
+        let ours_err = saved_differences("<PathOfBuilding>", UPSTREAM).err();
+        assert!(
+            ours_err.is_some_and(|e| e.contains("pobrs saved XML is invalid")),
+            "expected error for invalid pobrs XML"
+        );
+        let theirs_err = saved_differences(UPSTREAM, "<PathOfBuilding>").err();
+        assert!(
+            theirs_err.is_some_and(|e| e.contains("upstream saved XML is invalid")),
+            "expected error for invalid upstream XML"
+        );
     }
 }

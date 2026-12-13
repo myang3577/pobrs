@@ -6,8 +6,10 @@ use std::path::{Path, PathBuf};
 use pob_app::GameBundle;
 use pob_core::Game;
 
-use super::evaluate_output;
+use super::{evaluate_output, round_trip};
+use crate::build_export::diff_build_export;
 use crate::diff::{BuildParityReport, MismatchKind, compare_snapshot};
+use crate::ledger::{self, EntryKind};
 use crate::matrix::{diff_case, is_case_id};
 use crate::snapshot::{GoldenSnapshot, StatValue};
 
@@ -25,8 +27,8 @@ pub struct DiffOptions {
 fn locate_build(corpus: &Path, build_id: &str) -> Result<(Game, PathBuf, String), String> {
     let parts: Vec<_> = build_id.split('/').collect();
     let (synthetic, game, id) = match parts.as_slice() {
-        [game, id] => (false, *game, *id),
-        ["synthetic", game, id] => (true, *game, *id),
+        [game, id] | [game, "builds" | "saved", id] => (false, *game, *id),
+        ["synthetic", game, id] | [game, "builds" | "saved", "synthetic", id] => (true, *game, *id),
         _ => return Err(format!("invalid build path '{build_id}'")),
     };
     if id.is_empty()
@@ -59,13 +61,28 @@ fn locate_build(corpus: &Path, build_id: &str) -> Result<(Game, PathBuf, String)
     Ok((game, dir, id.to_owned()))
 }
 
-/// Calculates one build or matrix case and lists its mismatched and unimplemented keys.
+/// Calculates one build, build planner file, or matrix case and lists its differences from
+/// upstream.
 ///
 /// # Errors
 ///
 /// Returns a message if the build, its golden file, or the game data cannot be loaded, or if the
 /// calculation fails.
 pub fn diff_build(options: &DiffOptions) -> Result<String, String> {
+    if ledger::entry_kind(&options.build_id) == EntryKind::BuildExport {
+        let game = match options.build_id.split('/').next() {
+            Some("poe1") => Game::Poe1,
+            Some("poe2") => Game::Poe2,
+            _ => {
+                return Err(format!(
+                    "invalid build planner entry '{}'",
+                    options.build_id
+                ));
+            }
+        };
+        let bundle = GameBundle::load_from_dir(game, &options.data).map_err(|e| e.to_string())?;
+        return diff_build_export(&options.corpus, &options.build_id, &bundle);
+    }
     if is_case_id(&options.build_id) {
         let game = match options.build_id.split('/').next() {
             Some("poe1") => Game::Poe1,
@@ -83,6 +100,19 @@ pub fn diff_build(options: &DiffOptions) -> Result<String, String> {
         evaluate_output(&build_path, &bundle).map_err(|(_, message)| message)?;
     let report = compare_snapshot(&golden, &actual);
     let mut text = format_diff(&report);
+    if let Err((_, err)) = round_trip::check_build(&build_path, &bundle) {
+        let _ = write!(text, "\nround-trip: {err}");
+    }
+    let saved_path = dir.join("saved").join(format!("{id}.xml"));
+    if saved_path.exists() {
+        match round_trip::check_upstream_save(&build_path, &saved_path, &bundle) {
+            Ok(Some(diff)) => {
+                let _ = write!(text, "\nupstream-save: {diff}");
+            }
+            Ok(None) => {}
+            Err((_, err)) => return Err(err),
+        }
+    }
     for warning in &warnings {
         let _ = write!(text, "\nwarning: {warning}");
     }
@@ -178,6 +208,17 @@ mod tests {
             let (game, found, id) = locate_build(&root, &path)?;
             assert_eq!(found, root.join(dir));
             assert_eq!(game.as_str(), dir.rsplit('/').next().ok_or("missing game")?);
+            assert_eq!(id, "example.v1");
+        }
+        for (ledger_id, expected_dir) in [
+            ("poe2/builds/example.v1", "poe2"),
+            ("poe2/saved/example.v1", "poe2"),
+            ("poe2/builds/synthetic/example.v1", "synthetic/poe2"),
+            ("poe2/saved/synthetic/example.v1", "synthetic/poe2"),
+        ] {
+            let (game, found, id) = locate_build(&root, ledger_id)?;
+            assert_eq!(game, Game::Poe2);
+            assert_eq!(found, root.join(expected_dir));
             assert_eq!(id, "example.v1");
         }
         assert!(locate_build(&root, "poe1/missing").is_err());

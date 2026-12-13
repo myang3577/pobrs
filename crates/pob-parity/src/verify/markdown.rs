@@ -2,6 +2,7 @@
 
 use std::fmt::Write as _;
 
+use crate::build_export::BuildExportReport;
 use crate::matrix::render_section;
 
 use super::report::{GameVerifyReport, VerifyReport, ratio};
@@ -14,6 +15,7 @@ pub fn render_markdown(report: &VerifyReport) -> String {
     for game in &report.games {
         out.push_str(&game_section(game));
     }
+    out.push_str(&build_export_section(&report.build_export));
     for matrix in &report.matrix {
         out.push_str(&render_section(matrix));
     }
@@ -61,6 +63,64 @@ fn game_section(g: &GameVerifyReport) -> String {
     out.push_str(&accuracy_table(g));
     out.push_str(&mismatch_table(g));
     out.push_str(&build_table(g));
+    let ledgered: Vec<String> = g
+        .ledger
+        .ledgered
+        .iter()
+        .map(|id| match g.failure_detail(id) {
+            Some(detail) => format!("`{id}`: {detail}"),
+            None => format!("`{id}`"),
+        })
+        .collect();
+    out.push_str(&bullet_list("Ledgered failing builds", &ledgered));
+    out.push_str(&id_list(
+        "Failing builds that the ledger does not have",
+        &g.ledger.new_failures,
+    ));
+    out.push_str(&id_list("Ledger entries that do not fail", &g.ledger.stale));
+    out
+}
+
+fn bullet_list(title: &str, items: &[String]) -> String {
+    if items.is_empty() {
+        return String::new();
+    }
+    let mut out = format!("\n### {title}: {}\n\n", items.len());
+    for item in items {
+        let _ = writeln!(out, "- {item}");
+    }
+    out
+}
+
+fn id_list(title: &str, ids: &[String]) -> String {
+    let items: Vec<String> = ids.iter().map(|id| format!("`{id}`")).collect();
+    bullet_list(title, &items)
+}
+
+fn build_export_section(export: &BuildExportReport) -> String {
+    let differing = export.files.saturating_sub(export.matched);
+    let mut out = format!(
+        "\n## build-export\n\n\
+         Cases: {}. Files: {}. Matched: {}. Differing: {}.\n",
+        export.cases, export.files, export.matched, differing,
+    );
+    out.push_str(&id_list("Upstream failures", &export.upstream_failures));
+    out.push_str(&bullet_list("Case failures", &export.case_failures));
+    let detail_line = |id: &String| match export.mismatch_details.get(id) {
+        Some(detail) => format!("`{id}`: {detail}"),
+        None => format!("`{id}`"),
+    };
+    let ledgered: Vec<String> = export.ledger.ledgered.iter().map(detail_line).collect();
+    let new_failures: Vec<String> = export.ledger.new_failures.iter().map(detail_line).collect();
+    out.push_str(&bullet_list("Ledgered failing files", &ledgered));
+    out.push_str(&bullet_list(
+        "Failing files that the ledger does not have",
+        &new_failures,
+    ));
+    out.push_str(&id_list(
+        "Ledger entries that do not fail",
+        &export.ledger.stale,
+    ));
     out
 }
 

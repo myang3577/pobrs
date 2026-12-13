@@ -9,6 +9,7 @@ use pob_parity::cli;
 use pob_parity::verify::{CorpusKind, FailureStage, VerifyOptions, render_markdown, verify_corpus};
 
 mod build_export;
+mod build_ledger;
 mod case_fixture;
 mod check;
 #[path = "../common/mod.rs"]

@@ -1,2 +1,176 @@
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/B-iYfZBN_50L/3
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/B-iYfZBN_50L/base
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/B-iYfZBN_50L/dory
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/variations/skills/FxGea2RhOoqd/wand_stale_last
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/variations/skills/Gzc3q_zSVl34/bow_mal
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/variations/skills/X__zHquFYvdW/wand_stale_last
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/as6dah_NbMuq/as_6
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/as6dah_NbMuq/as_6_base
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/as6dah_NbMuq/as_6_main
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/variations/skills/dArRc64TCxWo/wand_stale_last
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/variations/skills/vqrRJJWMme4D/wand_stale_last
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/10
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/10_base
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/9
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/9_base
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/base 1
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/base 2
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/dory
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/m10
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/m9
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod001
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod006
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod014
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod018
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod022
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod028
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod029
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod032
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod039
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod041
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod043
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod047
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod048
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod050
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod054
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod055
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod059
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod060
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod061
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod062
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod063
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod064
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod065
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod066
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod070
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod073
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod074
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod076
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod077
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod082
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod089
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod090
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod091
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod092
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod093
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod094
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod095
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod103
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod108
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod109
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod110
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod111
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod113
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod114
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod115
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod116
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod117
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod118
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod119
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod120
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod121
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod125
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/mod127
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/talisman2
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/wS-S5R5EYZfC/talisman3
 # Upstream only selects Punch on its first calculation after tree load: CalcSetup.lua checks CanExplode before mutating WeaponSet1 onto node.modList and restarts initEnv without re-clamping mainSocketGroup; later calculations select CrushingFearPlayer.
 poe2/variations/skills/wS-S5R5EYZfC/wand_stale_last
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/variations/skills/xLtX_75reIyy/wand_stale_last
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/xaCkR1jc6SCN/base
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/skills/xaCkR1jc6SCN/dory
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/variations/skills/zR53CdqLtKa4/10
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/variations/skills/zR53CdqLtKa4/2
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/variations/skills/zR53CdqLtKa4/4
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/variations/skills/zR53CdqLtKa4/5
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/variations/skills/zR53CdqLtKa4/9
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/variations/skills/zR53CdqLtKa4/base
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/variations/skills/zR53CdqLtKa4/bow_mal
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/variations/skills/zR53CdqLtKa4/dory
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/variations/skills/zR53CdqLtKa4/zr_Hateforge

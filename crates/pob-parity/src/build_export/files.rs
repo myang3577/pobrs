@@ -13,12 +13,21 @@ use pob_core::build_xml::BuildDocument;
 use pob_data_gen::default_tree_version;
 use serde_json::Value;
 
+/// One file (or the loadout file list) that differs from upstream.
+pub(super) struct FileDifference {
+    /// Relative path inside the case directory (`selected.build`, `active.build`,
+    /// `loadouts/<name>`, or `loadouts`).
+    pub(super) file: String,
+    /// Summary of how `pobrs` differs from upstream.
+    pub(super) detail: String,
+}
+
 /// The comparison of the files of one build.
 pub(super) struct CaseFiles {
     /// Files that were compared.
     pub(super) compared: usize,
-    /// One line for each file that differs.
-    pub(super) differences: Vec<String>,
+    /// Files that differ from upstream.
+    pub(super) differences: Vec<FileDifference>,
 }
 
 /// The JSON of a file with its passives and item slots sorted. Upstream lists them in hash order.
@@ -87,12 +96,12 @@ fn key_difference(key: &str, ours: &Value, theirs: &Value) -> String {
 }
 
 /// Why `ours` is not the file of upstream: how the top-level values differ, or the text format.
-/// `None` when it is the same.
-fn difference(ours: &str, theirs: &str) -> Option<String> {
-    let (ours_value, theirs_value) = match (normalized(ours), normalized(theirs)) {
-        (Ok(ours), Ok(theirs)) => (ours, theirs),
-        (Err(err), _) | (_, Err(err)) => return Some(format!("invalid JSON: {err}")),
-    };
+/// `Ok(None)` when it is the same, and `Err` when either side is invalid JSON.
+fn difference(ours: &str, theirs: &str) -> Result<Option<String>, String> {
+    let ours_value =
+        normalized(ours).map_err(|err| format!("invalid pobrs planner JSON: {err}"))?;
+    let theirs_value =
+        normalized(theirs).map_err(|err| format!("invalid upstream planner JSON: {err}"))?;
     if ours_value != theirs_value {
         let empty = serde_json::Map::new();
         let ours_keys = ours_value.as_object().unwrap_or(&empty);
@@ -103,10 +112,11 @@ fn difference(ours: &str, theirs: &str) -> Option<String> {
             .filter(|key| ours_keys.get(*key) != theirs_keys.get(*key))
             .map(|key| key_difference(key, &ours_value, &theirs_value))
             .collect();
-        return Some(differences.join("; "));
+        return Ok(Some(differences.join("; ")));
     }
     // The same content with other orders of keys or other spaces has other lines.
-    (sorted_lines(ours) != sorted_lines(theirs)).then(|| "differs in the text format".to_owned())
+    Ok((sorted_lines(ours) != sorted_lines(theirs))
+        .then(|| "differs in the text format".to_owned()))
 }
 
 /// The texts of the Import/Export tab after a load: the placeholders, and the setting of the
@@ -215,19 +225,46 @@ pub(super) fn compare_case(
         let loadouts = loadouts.into_iter();
         files.extend(loadouts.map(|(name, text)| (format!("loadouts/{name}"), text)));
     } else {
-        differences.push(format!(
-            "loadouts: pobrs writes [{}], upstream writes [{}]",
-            names.join(", "),
-            upstream_names.join(", ")
-        ));
+        differences.push(FileDifference {
+            file: "loadouts".to_owned(),
+            detail: format!(
+                "pobrs writes [{}], upstream writes [{}]",
+                names.join(", "),
+                upstream_names.join(", ")
+            ),
+        });
     }
     for (name, ours) in &files {
-        if let Some(reason) = difference(ours, &read(name)?) {
-            differences.push(format!("{name}: {reason}"));
+        let theirs = read(name)?;
+        if let Some(reason) = difference(ours, &theirs).map_err(|err| format!("{name}: {err}"))? {
+            differences.push(FileDifference {
+                file: name.clone(),
+                detail: reason,
+            });
         }
     }
     Ok(CaseFiles {
         compared: files.len(),
         differences,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::difference;
+
+    #[test]
+    fn invalid_json_on_either_side_is_an_error() {
+        let valid = r#"{"name": "Active Sets"}"#;
+        let ours_err = difference("{not json", valid).err();
+        assert!(
+            ours_err.is_some_and(|e| e.contains("invalid pobrs planner JSON")),
+            "expected error for invalid pobrs JSON"
+        );
+        let theirs_err = difference(valid, "{not json").err();
+        assert!(
+            theirs_err.is_some_and(|e| e.contains("invalid upstream planner JSON")),
+            "expected error for invalid upstream JSON"
+        );
+    }
 }

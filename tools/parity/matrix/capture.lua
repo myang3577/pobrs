@@ -49,19 +49,42 @@ for _, name in ipairs(bases.names) do
 	output.write_base(dir .. "/base-golden/" .. name .. ".json", upstream_commit, bases[name].flat)
 end
 
+local excluded = {}
+for _, id in ipairs(require("matrix.excluded")[game]) do
+	excluded[id] = true
+end
+local seen_excluded = {}
+
 local builder = case_builder.new(game, bases, catalog.load(bases), slot_ids(bases[bases.names[1]].text))
 for _, kind in ipairs(KINDS) do
-	local found, no_effect = finder.run(builder[kind]())
+	local candidates = {}
+	for _, case in ipairs(builder[kind]()) do
+		if excluded[case.id] then
+			seen_excluded[case.id] = true
+		else
+			candidates[#candidates + 1] = case
+		end
+	end
+	local found, no_effect = finder.run(candidates)
 	output.write_cases(dir .. "/cases/" .. kind .. ".jsonl", dir .. "/golden/" .. kind .. ".jsonl", found)
 	output.write_ids(dir .. "/no-effect/" .. kind .. ".txt", no_effect)
 	io.stderr:write(string.format("[matrix:%s] %s: %d cases, %d without effect\n", game, kind, #found, #no_effect))
 end
 
--- Only the known cases of the captured kinds may stop upstream.
+-- Only the known cases of the captured kinds may be excluded or stop upstream.
 local captured = {}
 for _, kind in ipairs(KINDS) do
 	captured[kind] = true
 end
+local missing_excluded = 0
+for id in pairs(excluded) do
+	if captured[id:match("^[^/]+/([^/]+)/")] and not seen_excluded[id] then
+		missing_excluded = missing_excluded + 1
+		io.stderr:write(id, " in excluded.lua was not generated\n")
+	end
+end
+assert(missing_excluded == 0, missing_excluded .. " stale entries in excluded.lua")
+
 local expected, unexpected = {}, 0
 for _, id in ipairs(require("matrix.upstream_errors")[game]) do
 	if captured[id:match("^[^/]+/([^/]+)/")] then

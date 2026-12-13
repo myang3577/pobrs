@@ -9,9 +9,11 @@ use pob_core::Game;
 
 use crate::bench::{BenchOptions, run_bench};
 use crate::check::{CheckOptions, check};
-use crate::matrix::{list_gaps, write_ledger};
+use crate::matrix::list_gaps;
 use crate::synthetic;
-use crate::verify::{DiffOptions, VerifyOptions, diff_build, render_markdown, verify_corpus};
+use crate::verify::{
+    DiffOptions, VerifyOptions, diff_build, render_markdown, verify_corpus, write_ledger,
+};
 
 const USAGE: &str = "usage: pob-parity verify --corpus <dir> --data <dir> --ledger <dir>\n\
     pob-parity check --repository <dir> --corpus <dir> --data <dir>\n\
@@ -106,10 +108,13 @@ pub fn run(args: &[OsString]) -> Result<CliOutcome, String> {
             true,
         ),
         "write-ledger" => {
+            let counts = write_ledger(&VerifyOptions {
+                corpus: path("--corpus"),
+                data: path("--data"),
+                ledger: path("--ledger"),
+            })?;
             let mut text = String::new();
-            for game in [Game::Poe1, Game::Poe2] {
-                let bundle = load_bundle(game, &path("--data"))?;
-                let count = write_ledger(&path("--corpus"), &path("--ledger"), &bundle)?;
+            for (game, count) in counts {
                 let _ = writeln!(text, "{game}: {count} entries");
             }
             (text, true)

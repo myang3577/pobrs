@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use crate::TestResult;
 use crate::case_fixture::{CaseFixture as Fixture, Error};
-use crate::fixture::{case_id, matrix_dir, write_case_golden, write_json};
+use crate::fixture::{case_id, make_clean, matrix_dir, write_case_golden, write_json};
 
 fn mods(report: &MatrixReport) -> Result<[usize; 3], Error> {
     let score = report
@@ -121,6 +121,7 @@ fn ledger_text(ledger: &Path, file: &str) -> Result<String, Error> {
 #[test]
 fn write_ledger_records_the_failing_cases_by_topic() -> TestResult {
     let fixture = Fixture::new("matrix-write")?;
+    make_clean(&fixture.corpus)?;
     let game = Game::Poe1;
     fixture.write_entry(game, "poe1/mods/old\n")?;
     write_case_golden(&fixture.corpus, game, &json!({"Str": 1.0}))?;
