@@ -89,6 +89,59 @@ describe(similarBuildFilters, () => {
     expect(similarBuildFilters(build, TREE).mainSkill).toBeUndefined();
   });
 
+  it("clamps out-of-range main_socket_group and main_active_skill", () => {
+    const groups = [
+      skillGroup([plainGem("Herald of Ash")]),
+      skillGroup([plainGem("Flame Dash"), plainGem("Cyclone")], { main_active_skill: 5 }),
+    ];
+    const highGroup = buildWith({ main_socket_group: 6, skills: groups });
+    const lowGroup = buildWith({ main_socket_group: 0, skills: groups });
+    const lowActiveGroup = skillGroup([plainGem("Flame Dash"), plainGem("Cyclone")], {
+      main_active_skill: 0,
+    });
+    const lowActive = buildWith({ main_socket_group: 1, skills: [lowActiveGroup] });
+    const empty = buildWith({ main_socket_group: 1, skills: [] });
+    expect(similarBuildFilters(highGroup, TREE).mainSkill).toBe("Cyclone");
+    expect(similarBuildFilters(lowGroup, TREE).mainSkill).toBe("Herald of Ash");
+    expect(similarBuildFilters(lowActive, TREE).mainSkill).toBe("Flame Dash");
+    expect(similarBuildFilters(empty, TREE).mainSkill).toBeUndefined();
+  });
+
+  it("skips gems with blank name_spec", () => {
+    const group = skillGroup([plainGem("Cyclone"), plainGem(""), plainGem("   "), supportGem("")]);
+    const filters = similarBuildFilters(buildWith({ main_socket_group: 1, skills: [group] }), TREE);
+    expect(filters.mainSkill).toBe("Cyclone");
+    expect(filters.skills).toStrictEqual([]);
+    expect(filters.supports).toStrictEqual([]);
+
+    const mainBlank = buildWith({ skills: [skillGroup([plainGem("  ")])] });
+    expect(similarBuildFilters(mainBlank, TREE).mainSkill).toBeUndefined();
+  });
+
+  it("skips synthetic explosion groups", () => {
+    const poe1Explode = skillGroup([{ ...plainGem(""), is_granted: true }, supportGem("   ")], {
+      label: "On Kill Monster Explosion",
+      source: "Explode",
+    });
+    const poe2Explode = skillGroup(
+      [
+        { ...plainGem("On Kill Monster Explosion"), is_granted: true },
+        supportGem("Concentrated Effect"),
+      ],
+      { source: "Explode" },
+    );
+    const cyclone = skillGroup([plainGem("Cyclone")]);
+    const filters = similarBuildFilters(
+      buildWith({ main_socket_group: 1, skills: [cyclone, poe1Explode, poe2Explode] }),
+      TREE,
+    );
+    expect(filters.skills).toStrictEqual([]);
+    expect(filters.supports).toStrictEqual([]);
+
+    const mainExplode = buildWith({ main_socket_group: 2, skills: [cyclone, poe2Explode] });
+    expect(similarBuildFilters(mainExplode, TREE).mainSkill).toBeUndefined();
+  });
+
   it("lists the other enabled skills and supports of enabled groups once, in build order", () => {
     const granted: GemView = { ...plainGem("Herald of Thunder"), is_granted: true };
     const build = buildWith({
@@ -112,7 +165,9 @@ describe(similarBuildFilters, () => {
     };
     expect(similarBuildFilters(build, demoTree("poe2")).supports).toStrictEqual(["Brutality"]);
   });
+});
 
+describe("similarBuildFilters keystones and uniques", () => {
   it("lists the allocated keystones of the tree", () => {
     const tree = {
       ...TREE,
@@ -127,6 +182,47 @@ describe(similarBuildFilters, () => {
     expect(similarBuildFilters(build, tree).keystones).toStrictEqual([
       "keystone 6",
       "Elemental Overload",
+    ]);
+  });
+
+  it("uses Timeless Jewel keystone names and includes allocated cluster keystones", () => {
+    const base = demoBuild("poe1", true);
+    const tree = {
+      ...TREE,
+      nodes: [
+        ...TREE.nodes,
+        treeNodeView({ id: 30, kind: "keystone", name: "Pain Attunement" }),
+        treeNodeView({ id: 31, kind: "keystone", name: "Zealot's Oath" }),
+      ],
+    };
+    const build = buildWith({
+      allocated_nodes: [30, 31, 65_536, 65_538],
+      cluster_graph: {
+        edges: [],
+        nodes: [
+          treeNodeView({ id: 65_536, kind: "keystone", name: "Hollow Palm Technique" }),
+          treeNodeView({ id: 65_537, kind: "keystone", name: "Lone Messenger" }),
+          treeNodeView({ id: 65_538, kind: "notable", name: "Fettle" }),
+        ],
+      },
+      tree_annotations: {
+        ...base.tree_annotations,
+        timeless_nodes: [
+          {
+            display_name: "Divine Flesh",
+            jewel_name: "Glorious Vanity",
+            node_id: 30,
+            original_name: "Pain Attunement",
+            replaced: true,
+            stats: ["50% of Elemental Damage taken as Chaos Damage"],
+          },
+        ],
+      },
+    });
+    expect(similarBuildFilters(build, tree).keystones).toStrictEqual([
+      "Divine Flesh",
+      "Zealot's Oath",
+      "Hollow Palm Technique",
     ]);
   });
 
