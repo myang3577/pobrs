@@ -324,5 +324,18 @@ fn inevitable_critical_hits_applies_50_percent_reroll_penalty() -> Result<(), St
     // Base extra crit damage bonus is 100% -> 1.0 + 1.0 * 0.29 = 1.29.
     assert!((num(&out, "CritChance")? - 100.0).abs() < 1e-6);
     assert!((num(&out, "CritMultiplier")? - 1.29).abs() < 1e-6);
+
+    // Changing the exported constant changes the reroll penalty (-30% -> 1.39).
+    let mut legacy = constants;
+    legacy.inevitable_crit_damage_bonus_per_reroll = -30.0;
+    let out = eval_fixture(
+        &tree,
+        &legacy,
+        (&empty, &empty, &json!([spell])),
+        "",
+        &gem_slot("InevitableSpell", false),
+        config,
+    )?;
+    assert!((num(&out, "CritMultiplier")? - 1.39).abs() < 1e-6);
     Ok(())
 }
