@@ -31,8 +31,15 @@ pub(in crate::state::items::craft) fn with_affix_identity(
     let tags = effective_item_tags(game, base, craft, &raw.text, data);
     let candidates = rollable_affix_candidates(data, base, &sources, &tags);
     let existing = analyze_existing_mods(&editor.affix_match_lines(), &candidates);
-    editor.write_affix_identity(base, &existing.affixes);
-    editor.write_affix_slots(game, base, &existing.affixes);
+    // Upstream crafts from the affix slots only. A bench craft stays a crafted line, so it gives
+    // no name and no level requirement.
+    let slotted: Vec<MatchedAffix<'_>> = existing
+        .affixes
+        .into_iter()
+        .filter(|matched| is_craft_table(game, matched.affix.source))
+        .collect();
+    editor.write_affix_identity(base, &slotted);
+    editor.write_affix_slots(game, base, &slotted);
     editor.finish(game, &raw, Some(data))
 }
 
@@ -86,10 +93,7 @@ impl CraftText {
         let slots = |affix_type, label| {
             let mut lines: Vec<String> = affixes
                 .iter()
-                .filter(|matched| {
-                    matched.affix.affix_type == affix_type
-                        && is_craft_table(game, matched.affix.source)
-                })
+                .filter(|matched| matched.affix.affix_type == affix_type)
                 .map(|matched| {
                     let fractured = if matched.fractured { "{fractured}" } else { "" };
                     format!("{label}: {fractured}{}", matched.affix.id)

@@ -187,7 +187,8 @@ fn a_promoted_item_saves_its_affix_slots_as_upstream_does() -> TestResult {
             "Rarity: RARE",
             "Crafted Diamond Ring",
             "Diamond Ring",
-            "LevelReq: 40",
+            // The bench craft of level 50 does not count: upstream `Craft()` reads the slots.
+            "LevelReq: 20",
             "Crafted: true",
             "Prefix: None",
             "Prefix: None",
@@ -198,5 +199,49 @@ fn a_promoted_item_saves_its_affix_slots_as_upstream_does() -> TestResult {
         ]
     );
     assert!(text.contains("{crafted}+(45-55) to maximum Life"), "{text}");
+    Ok(())
+}
+
+#[test]
+fn a_bench_craft_gives_no_name_and_no_level_requirement() -> TestResult {
+    // Upstream `Craft()` reads only the affix slots, and a bench craft is not in them.
+    let mut state = craft_build(
+        Game::Poe1,
+        "Rarity: NORMAL\nDivine Life Flask\nImplicits: 0",
+    )?;
+    load_affix_data(
+        &mut state,
+        Game::Poe1,
+        flask_base(Game::Poe1, "Divine Life Flask", "Flask", 60),
+        json!([
+            affix(
+                "Ample",
+                "flask",
+                "prefix",
+                "Ample",
+                "+(10-15) to Maximum Charges",
+                2
+            ),
+            {"id": "master_flask", "affix_type": "suffix", "source": "master",
+             "affix_name": "of Crafting", "lines": ["(20-25)% increased Charge Recovery"],
+             "level": 85, "group": "FlaskChargeRecovery", "mod_tags": [],
+             "weight_keys": [], "weight_vals": [], "allowed_types": ["Flask"]},
+        ]),
+    )?;
+    apply_id(&mut state, "Ample")?;
+    apply_id(&mut state, "master_flask")?;
+    let text = &raw(&state)?.text;
+    assert_eq!(
+        header(text),
+        [
+            "Rarity: MAGIC",
+            "Ample Divine Life Flask",
+            "LevelReq: 60",
+            "Crafted: true",
+            "Prefix: Ample",
+            "Suffix: None"
+        ]
+    );
+    assert!(text.contains("{crafted}"), "{text}");
     Ok(())
 }
