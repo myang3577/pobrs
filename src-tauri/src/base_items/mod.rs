@@ -85,3 +85,6 @@ pub(crate) async fn rank_items(
     })
     .await
 }
+
+#[cfg(test)]
+mod tests;

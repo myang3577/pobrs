@@ -303,8 +303,6 @@ pub fn run() -> Result<(), tauri::Error> {
 }
 
 #[cfg(test)]
-mod base_items_tests;
-#[cfg(test)]
 pub(crate) mod edit_tests;
 
 #[cfg(test)]
