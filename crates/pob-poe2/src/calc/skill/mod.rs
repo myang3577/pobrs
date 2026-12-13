@@ -493,9 +493,13 @@ pub(super) fn build_skill(
     for (support, _) in &linked {
         setup.supports.push(support.name.clone());
     }
-    // Totem supports add the `totem` flag together with the `UsedByTotem` type (`addFlags`).
-    if options.minion.is_none() && setup.types.contains("UsedByTotem") {
-        setup.skill_flags.insert("totem".to_owned());
+    // Supports add their flags, such as `totem`, to the skills they support, but not to the skills
+    // of minions (`addFlags`, `CalcActiveSkill.lua:227`).
+    if options.minion.is_none() {
+        let added = linked
+            .iter()
+            .flat_map(|(support, _)| support.add_flags.iter());
+        setup.skill_flags.extend(added.cloned());
     }
     let (supp_lvl, supp_qual) = if options.granted_by_support {
         (0.0, 0)

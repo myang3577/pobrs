@@ -7,7 +7,6 @@ use crate::calc::breakdown::calcs::offence::skill_kinds;
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 
-use super::supports::enabled_supports;
 use super::{
     MainSkill, SkillSetup, gem_def, gem_level, gem_skill, instance_stats, link_supports,
     selected_stat_set_index,
@@ -33,24 +32,22 @@ pub(in crate::calc) fn active_limit(db: &dyn ModStore, cfg: &EvalConfig) -> f64 
     }
 }
 
-/// Whether the player uses the skill `main` through a totem. This is the `totem` flag of its setup.
+/// Whether the player uses the skill `main` through a totem. This is the `totem` flag of its setup:
+/// a `totem` base flag of its stat set, or a linked support that adds the flag (`addFlags`).
 pub(in crate::calc) fn is_totem(main: &MainSkill<'_>, data: &GameDataBundle) -> bool {
-    const USED_BY_TOTEM: &str = "UsedByTotem";
+    const TOTEM: &str = "totem";
     let set = main
         .skill
         .stat_sets
         .get(selected_stat_set_index(main.skill, main.gem));
     let flags = set.map_or(&[][..], |set| &set.base_flags);
-    let has_type = |types: &[String]| types.iter().any(|name| name == USED_BY_TOTEM);
-    if flags.iter().any(|flag| flag == "totem") || has_type(&main.skill.skill_types) {
+    if flags.iter().any(|flag| flag == TOTEM) {
         return true;
     }
-    enabled_supports(main.group_gems, data).any(|(support, _)| has_type(&support.add_skill_types))
-        && {
-            let mut types = main.skill.skill_types.iter().cloned().collect();
-            link_supports(main.group_gems, data, main.skill, &mut types);
-            types.contains(USED_BY_TOTEM)
-        }
+    let mut types = main.skill.skill_types.iter().cloned().collect();
+    link_supports(main.group_gems, data, main.skill, &mut types)
+        .iter()
+        .any(|(support, _)| support.add_flags.iter().any(|flag| flag == TOTEM))
 }
 
 /// Number of summoned totems. The configuration input overrides the totem limit.

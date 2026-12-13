@@ -66,6 +66,7 @@ fn totem_support_base_mod_sets_the_totem_limit() -> Result<(), String> {
         &[base_mod("ActiveTotemLimit", "OVERRIDE", 2.0)],
     );
     totem["add_skill_types"] = json!(["UsedByTotem"]);
+    totem["add_flags"] = json!(["totem"]);
     let block = linked_group("BaseModSpell", "SupportMetaTotemSpellTotemPlayer");
     let out = eval_build(&json!([spell, totem]), &json!([]), "", &block, "")?;
     assert_eq!(num(&out, "ActiveTotemLimit")?, 2.0);

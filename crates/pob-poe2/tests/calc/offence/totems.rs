@@ -230,6 +230,26 @@ fn auras_for_allies_also_affect_the_totems_of_the_main_skill() -> Result<(), Str
 }
 
 #[test]
+fn the_used_by_totem_type_alone_does_not_make_a_totem_skill() -> Result<(), String> {
+    // Molten Effusion has the `UsedByTotem` type but no `totem` base flag. Upstream reads the flag
+    // only from the base flags and the `addFlags` of supports, so the skill has no totem limit
+    // that would scale its ailments to zero.
+    let mut skill = totem_skill(2.0);
+    skill["skill_types"] = json!(["Spell", "Damage", "Fire", "UsedByTotem"]);
+    skill["stat_sets"][0]["base_flags"] = json!(["spell", "hit"]);
+    let out = eval_build(
+        &json!([skill]),
+        &json!([]),
+        "",
+        &gem_slot("TotemSkill", false),
+        "",
+    )?;
+    assert_eq!(out.number("ActiveTotemLimit"), None);
+    assert_eq!(out.number("TotemsSummoned"), None);
+    Ok(())
+}
+
+#[test]
 fn ballista_and_secondary_projectile_use_0_65_totem_life_multiplier() -> Result<(), String> {
     let ballista = |id: &str, types: &[&str]| {
         let mut skill = totem_skill(1.0);
