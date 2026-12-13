@@ -9,7 +9,7 @@ use super::passive_tree_annotations;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-/// Socket 10 at the origin. 1380 is the medium radius (1150 times the distance multiplier).
+/// Socket 10 at the origin. 966 is the medium radius (1150 times the distance multiplier 0.84).
 fn tree() -> Result<PassiveTreeData, serde_json::Error> {
     let nodes = [
         (1, "class_start", -9000.0, ""),

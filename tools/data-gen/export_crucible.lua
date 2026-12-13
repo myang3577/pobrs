@@ -17,8 +17,10 @@ return function(src, codec, array)
 		ids[#ids + 1] = id
 	end
 	table.sort(ids, function(a, b)
-		if mods[a].type ~= mods[b].type then
-			return mods[a].type == "Spawn"
+		local a_spawns = mods[a].type == "Spawn"
+		local b_spawns = mods[b].type == "Spawn"
+		if a_spawns ~= b_spawns then
+			return a_spawns
 		end
 		return a < b
 	end)

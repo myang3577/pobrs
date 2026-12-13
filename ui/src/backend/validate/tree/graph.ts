@@ -25,6 +25,7 @@ type JsonObject = Readonly<Record<string, unknown>>;
 const EDGE_TUPLE_LEN = 2;
 const EDGE_FROM_INDEX = 0;
 const EDGE_TO_INDEX = 1;
+const MIN_RADIUS = 0;
 
 function parseEdge(value: unknown, command: string, index: number): readonly [number, number] {
   if (!Array.isArray(value) || value.length !== EDGE_TUPLE_LEN) {
@@ -174,6 +175,27 @@ function parseTreeChoiceLists(
   };
 }
 
+function parseFixedJewelRadii(
+  obj: JsonObject,
+  command: string,
+): Pick<TreeGraphView, "fixed_jewel_radii"> {
+  if (obj["fixed_jewel_radii"] === undefined) {
+    return {};
+  }
+  const map = expectRecord(obj["fixed_jewel_radii"], command, "'fixed_jewel_radii'");
+  const parsed: Record<string, number> = {};
+  for (const [label, radius] of Object.entries(map)) {
+    if (typeof radius !== "number" || !Number.isFinite(radius) || radius <= MIN_RADIUS) {
+      throw invalidResponse(
+        command,
+        `expected 'fixed_jewel_radii.${label}' to be a positive finite number`,
+      );
+    }
+    parsed[label] = radius;
+  }
+  return { fixed_jewel_radii: parsed };
+}
+
 function parseOptionalTreeGraphView(value: unknown, command: string): TreeGraphView | undefined {
   if (value === null || value === undefined) {
     return undefined;
@@ -192,6 +214,7 @@ function parseOptionalTreeGraphView(value: unknown, command: string): TreeGraphV
     ),
     version: expectString(obj, "version", command),
     ...parseTreeChoiceLists(obj, command),
+    ...parseFixedJewelRadii(obj, command),
   };
 }
 

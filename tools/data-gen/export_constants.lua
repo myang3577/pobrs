@@ -24,10 +24,7 @@ dofile(src .. "/Data/Global.lua")
 local script_dir = assert(arg[0]:match("^(.*)/[^/]*$"), "cannot find script directory")
 local codec = dofile(script_dir .. "/stat_map_codec.lua")
 local str, num, sorted_string_keys, is_array = codec.str, codec.num, codec.sorted_string_keys, codec.is_array
-codec.skill_type_names = {}
-for name, value in pairs(SkillType) do
-	codec.skill_type_names[value] = name
-end
+codec.skill_type_names = codec.build_skill_type_names(SkillType)
 
 local function count_keys(tbl)
 	local count = 0

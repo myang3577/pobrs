@@ -56,6 +56,18 @@ pub use uniques::{FoulbornModDef, RareTemplateDef, UniqueItemDef};
 
 use crate::engine_tables::EngineTables;
 
+/// One `PoE` 2 jewel radius entry in upstream `data.jewelRadii["0_1"]` order, in tree units.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct JewelRadiusDef {
+    /// Upstream radius label, such as `Small`, `Medium`, `Large`, `Very Large`, `Variable`, or
+    /// `Increased Small`.
+    pub label: String,
+    /// Inner distance from the socket, with `PassiveTreeJewelDistanceMultiplier` applied.
+    pub inner: f64,
+    /// Outer distance from the socket, with `PassiveTreeJewelDistanceMultiplier` applied.
+    pub outer: f64,
+}
+
 /// Wire format. Converted to [`GameDataBundle`], which adds lookup indexes.
 #[derive(Deserialize)]
 struct RawGameDataBundle {
@@ -68,6 +80,9 @@ struct RawGameDataBundle {
     /// Only `PoE` 2 has runes.
     #[serde(default)]
     runes: Vec<RuneDef>,
+    /// Only `PoE` 2 has exported jewel radii.
+    #[serde(default)]
+    jewel_radii: Vec<JewelRadiusDef>,
     uniques: Vec<UniqueItemDef>,
     rares: Vec<RareTemplateDef>,
     /// Only `PoE` 1 has Foulborn modifiers.
@@ -116,6 +131,10 @@ pub struct GameDataBundle {
     /// Runes and soul cores with their modifier lines. Only `PoE` 2 has them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub runes: Vec<RuneDef>,
+    /// Jewel radii in upstream `data.jewelRadii["0_1"]` order, with
+    /// `PassiveTreeJewelDistanceMultiplier` applied. Only `PoE` 2 has them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub jewel_radii: Vec<JewelRadiusDef>,
     /// Unique items as item text.
     pub uniques: Vec<UniqueItemDef>,
     /// Templates of rare items.
@@ -262,6 +281,27 @@ fn check_minions(game: Game, minions: &BTreeMap<String, MinionDef>) -> Result<()
     Ok(())
 }
 
+/// Checks that a `PoE` 2 bundle has valid exported jewel radii.
+fn check_jewel_radii(game: Game, radii: &[JewelRadiusDef]) -> Result<(), String> {
+    if game != Game::Poe2 {
+        return Ok(());
+    }
+    if radii.is_empty() {
+        return Err("PoE 2 data has no jewel_radii".to_owned());
+    }
+    for (index, radius) in radii.iter().enumerate() {
+        if !radius.inner.is_finite()
+            || !radius.outer.is_finite()
+            || radius.inner < 0.0
+            || radius.outer <= 0.0
+            || radius.inner > radius.outer
+        {
+            return Err(format!("invalid jewel_radii[{index}]"));
+        }
+    }
+    Ok(())
+}
+
 impl TryFrom<RawGameDataBundle> for GameDataBundle {
     type Error = String;
 
@@ -275,6 +315,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
         )?;
         check_skills(&raw.skills, &raw.minions)?;
         check_minions(raw.game, &raw.minions)?;
+        check_jewel_radii(raw.game, &raw.jewel_radii)?;
         if raw.legion.nodes.is_empty() {
             return Err("no Legion passives".to_owned());
         }
@@ -295,6 +336,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             skills: raw.skills,
             minions: raw.minions,
             runes: raw.runes,
+            jewel_radii: raw.jewel_radii,
             uniques: raw.uniques,
             rares: raw.rares,
             foulborn: raw.foulborn,
@@ -330,7 +372,7 @@ impl GameDataBundle {
     /// bases, gem ids, or skill ids, has a skill without stat sets or with duplicate levels, has a
     /// gem that grants an unknown skill, or has no Legion passives. Also returns a message if a
     /// `PoE` 1 bundle lacks its tattoos, or its timeless jewel node index or lookup tables, or if a
-    /// minion of a `PoE` 2 bundle lacks the stats of a spectre or of a companion.
+    /// `PoE` 2 bundle lacks jewel radii or a minion lacks the stats of a spectre or of a companion.
     pub fn from_path(path: &Path) -> Result<Self, String> {
         let bytes =
             fs::read(path).map_err(|err| format!("failed to read {}: {err}", path.display()))?;

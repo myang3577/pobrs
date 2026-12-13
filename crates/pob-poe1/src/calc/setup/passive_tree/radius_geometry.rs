@@ -1,6 +1,6 @@
 //! Passive tree node positions and jewel radius membership (`PassiveTree.lua`, `Data.lua`).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeGroup, TreeNode};
 
@@ -33,6 +33,15 @@ const VARIABLE_RINGS: [(&str, f64, f64); 5] = [
     ("very large", 2040.0, 2400.0),
     ("massive", 2400.0, 2880.0),
 ];
+
+/// Fixed jewel radii (`Small` through `Massive`) in tree units (`data.jewelRadii["3_16"]`).
+#[must_use]
+pub fn fixed_jewel_radii() -> BTreeMap<String, f64> {
+    JEWEL_RADII
+        .iter()
+        .map(|&(label, _, outer)| (label.to_owned(), outer))
+        .collect()
+}
 
 /// Returns the inner and outer radius of a jewel. A fixed label names its ring. A `Variable`
 /// jewel takes the ring of its `Only affects Passives in <size> Ring` line (`ModParser.lua:5338`).

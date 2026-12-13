@@ -12,12 +12,19 @@ import type { Point, Size, ViewTransform } from "../tree-geometry";
 import { isOffscreen, project } from "../tree-geometry";
 import type { JewelRadiusHighlight } from "../../backend/tree-annotations";
 
-/** Fixed jewel radii by size name, in tree units. Upstream `Data.lua` `jewelRadii`. */
-const JEWEL_RADII: Readonly<Record<Game, Readonly<Record<string, number>>>> = {
-  poe1: { Large: 1800, Massive: 2880, Medium: 1440, Small: 960, "Very Large": 2400 },
-  // The `PoE` 2 radii are the upstream tree radii times `PassiveTreeJewelDistanceMultiplier` (1.2).
-  poe2: { Large: 1560, Medium: 1380, Small: 1200, "Very Large": 1800 },
+/** Fixed jewel radii by size label, in tree units. */
+type FixedJewelRadii = Readonly<Record<string, number>>;
+
+/** `PoE` 1 fixed jewel radii by size name, in tree units. Upstream `Data.lua` `jewelRadii`. */
+const POE1_JEWEL_RADII: FixedJewelRadii = {
+  Large: 1800,
+  Massive: 2880,
+  Medium: 1440,
+  Small: 960,
+  "Very Large": 2400,
 };
+
+const NO_FIXED_RADII: FixedJewelRadii = {};
 
 const RADIUS_LINE = /^Radius:\s*(?<size>Small|Medium|Large|Very Large|Massive)\s*$/mu;
 
@@ -39,18 +46,32 @@ interface JewelRing extends JewelRadius {
   readonly hovered: boolean;
 }
 
+/**
+ * Fixed jewel radii for a game. `PoE` 2 reads them only from backend data; `PoE` 1 also keeps
+ * defaults.
+ */
+function radiiByLabel(game: Game, fixed?: FixedJewelRadii): FixedJewelRadii {
+  if (fixed !== undefined) {
+    return fixed;
+  }
+  if (game === "poe1") {
+    return POE1_JEWEL_RADII;
+  }
+  return NO_FIXED_RADII;
+}
+
 /** The fixed jewel radii of a game, from small to large. */
-function fixedRadii(game: Game): readonly number[] {
-  return Object.values(JEWEL_RADII[game]).toSorted((low, high) => low - high);
+function fixedRadii(game: Game, fixed?: FixedJewelRadii): readonly number[] {
+  return Object.values(radiiByLabel(game, fixed)).toSorted((low, high) => low - high);
 }
 
 /** The radius of a jewel from its item text. Undefined when the text has no known radius. */
-function jewelRadiusOf(game: Game, raw: string): number | undefined {
+function jewelRadiusOf(game: Game, raw: string, fixed?: FixedJewelRadii): number | undefined {
   const size = RADIUS_LINE.exec(raw)?.groups?.["size"];
   if (size === undefined) {
     return undefined;
   }
-  return JEWEL_RADII[game][size];
+  return radiiByLabel(game, fixed)[size];
 }
 
 /** The first synthetic node ID of `PoE` 1 cluster jewel nodes. Upstream `PassiveSpec.lua`. */
@@ -76,6 +97,8 @@ interface SocketJewels {
   readonly items: readonly JewelItemView[];
   /** The mounted cluster jewel child sockets. Their jewels give no ring. */
   readonly clusterSockets: ReadonlySet<number>;
+  /** Fixed jewel radii from the backend tree graph, by size label. */
+  readonly fixedRadii?: FixedJewelRadii | undefined;
 }
 
 /** The radius of the jewel text in each socket. Cluster child sockets give no ring. */
@@ -83,7 +106,7 @@ function textRadii(game: Game, jewels: SocketJewels): Map<number, JewelRadius> {
   const radii = new Map<number, JewelRadius>();
   for (const socket of jewels.sockets) {
     const raw = jewels.items.find((item) => item.id === socket.item_id)?.raw;
-    const radius = jewelRadiusOf(game, raw ?? "");
+    const radius = jewelRadiusOf(game, raw ?? "", jewels.fixedRadii);
     if (
       radius !== undefined &&
       !isClusterChildSocket(game, jewels.clusterSockets, socket.node_id)
@@ -126,6 +149,8 @@ interface JewelRingState {
   readonly clusterSockets: ReadonlySet<number>;
   /** The radius of the jewel in each socket node, by node ID. */
   readonly jewelRadii: ReadonlyMap<number, JewelRadius>;
+  /** Fixed jewel radii from the backend tree graph, by size label. */
+  readonly fixedJewelRadii?: FixedJewelRadii | undefined;
   readonly hoverId: number | undefined;
 }
 
@@ -135,14 +160,14 @@ interface JewelRingState {
  * follows, so it is on top, like upstream `PassiveTreeView.lua`.
  */
 function jewelRings(state: JewelRingState): readonly JewelRing[] {
-  const { game, nodeById, clusterSockets, jewelRadii, hoverId } = state;
+  const { game, nodeById, clusterSockets, fixedJewelRadii, jewelRadii, hoverId } = state;
   const rings: JewelRing[] = [];
   if (
     hoverId !== undefined &&
     nodeById.get(hoverId)?.kind === "socket" &&
     !isClusterChildSocket(game, clusterSockets, hoverId)
   ) {
-    for (const outer of fixedRadii(game)) {
+    for (const outer of fixedRadii(game, fixedJewelRadii)) {
       rings.push({ hovered: true, inner: 0, nodeId: hoverId, outer });
     }
   }
@@ -224,4 +249,4 @@ function drawJewelRings(
 }
 
 export { CLUSTER_NODE_ID_MIN, drawJewelRings, fixedRadii, jewelRadiusOf, jewelRings, socketRadii };
-export type { JewelRadius, JewelRingState };
+export type { FixedJewelRadii, JewelRadius, JewelRingState };

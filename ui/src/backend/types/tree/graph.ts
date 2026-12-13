@@ -147,6 +147,8 @@ interface TreeGraphView {
   readonly ascendancies?: readonly AscendancyView[];
   /** The lists of tattoos that nodes accept (`PoE` 1). Absent when empty. */
   readonly tattoo_groups?: readonly (readonly TattooView[])[];
+  /** Fixed jewel radii by size label, in tree units. Absent when empty. */
+  readonly fixed_jewel_radii?: Readonly<Record<string, number>>;
 }
 
 /** The attribute that a `PoE` 2 attribute node gives. */

@@ -34,6 +34,7 @@ fn game_data() -> Value {
             "monster_tags": [], "skill_list": []}},
         "runes": [{"name": "Rune", "slots": [{"slot": "boots", "kind": "Rune", "lines": [],
             "bonded": [], "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null}]}],
+        "jewel_radii": [{"label": "Small", "inner": 0.0, "outer": 840.0}],
         "uniques": [], "rares": [],
         "config_options": [],
         "boss_skills": {},
@@ -199,6 +200,7 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
                     "limit_id",
                 ],
             ),
+            ("/jewel_radii/0", &["label", "inner", "outer"]),
             (
                 "/item_affixes/0",
                 &[
@@ -307,5 +309,33 @@ fn support_without_its_added_minion_does_not_load() -> TestResult {
         message,
         "skill SupportSummonPhantasm adds unknown minion SummonedPhantasm"
     );
+    Ok(())
+}
+
+#[test]
+fn poe2_bundle_without_jewel_radii_does_not_load() -> TestResult {
+    let load = |data: &Value| serde_json::from_value::<GameDataBundle>(data.clone());
+    let mut data = game_data();
+    data["game"] = json!("poe2");
+    data["minions"] = json!({});
+    load(&data)?;
+
+    let mut missing = data.clone();
+    missing
+        .as_object_mut()
+        .ok_or("not an object")?
+        .remove("jewel_radii");
+    let err = load(&missing).err().map_or_default(|err| err.to_string());
+    assert!(err.contains("jewel_radii"), "{err}");
+
+    let mut empty = data.clone();
+    empty["jewel_radii"] = json!([]);
+    let err = load(&empty).err().map_or_default(|err| err.to_string());
+    assert!(err.contains("jewel_radii"), "{err}");
+
+    let mut inverted = data;
+    inverted["jewel_radii"] = json!([{"label": "Bad", "inner": 900.0, "outer": 800.0}]);
+    let err = load(&inverted).err().map_or_default(|err| err.to_string());
+    assert!(err.contains("jewel_radii[0]"), "{err}");
     Ok(())
 }
