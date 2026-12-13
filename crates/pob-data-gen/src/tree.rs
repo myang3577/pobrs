@@ -201,6 +201,10 @@ pub struct TreeNode {
     /// Nodes that must all be allocated before a path can reach this `PoE 2` node (upstream
     /// `unlockConstraint.nodes`). Empty for a node without the constraint.
     pub unlock_nodes: Vec<u32>,
+    /// Ascendancy of an Oracle unlock constraint (upstream `unlockConstraint.ascendancy`). Other
+    /// unlock constraints have none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unlock_ascendancy: Option<String>,
     /// Stable upstream id (`stringId`), for example `dexterity31`. Only `PoE` 2 trees from 0.4
     /// have it.
     #[serde(default, skip_serializing_if = "Option::is_none")]

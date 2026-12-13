@@ -46,6 +46,7 @@ fn temporary_tree_node(node: &ClusterNode) -> TreeNode {
         reminder_text: Vec::new(),
         flavour_text: Vec::new(),
         unlock_nodes: Vec::new(),
+        unlock_ascendancy: None,
         string_id: None,
         free_allocate: false,
     }

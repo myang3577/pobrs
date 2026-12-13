@@ -134,7 +134,8 @@ pub struct TreeNodeView {
     /// Flavour lines shown at the end of the node tooltip.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub flavour_text: Vec<String>,
-    /// Whether the node has a `PoE` 2 unlock constraint.
+    /// Whether the node has a `PoE` 2 Oracle unlock constraint, which selects the Oracle tooltip
+    /// art (`PassiveTreeView:AddNodeName`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unlock_constraint: bool,
     /// Whether the node is an outer cluster (expansion) jewel socket (`PoE` 1).
@@ -400,7 +401,8 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
                 active_effect_image: node.active_effect_image.clone(),
                 reminder_text: node.reminder_text.clone(),
                 flavour_text: node.flavour_text.clone(),
-                unlock_constraint: !node.unlock_nodes.is_empty(),
+                unlock_constraint: !node.unlock_nodes.is_empty()
+                    && node.unlock_ascendancy.is_some(),
                 is_expansion_socket: tree.game == Game::Poe1
                     && expansion_socket_max_size(node.id).is_some(),
                 variant_requirement: node.variant_requirement,
