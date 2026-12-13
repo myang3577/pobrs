@@ -56,6 +56,8 @@ pub(super) struct Env<'a> {
     pub allocates: Vec<String>,
     /// Passive node IDs already allocated by the tree or granted by `Allocates`.
     pub allocated_nodes: BTreeSet<u32>,
+    /// The `ExtraSkill` modifiers of the lines of the allocated passive nodes, with the node ID.
+    pub tree_granted_skills: Vec<(u32, Mod)>,
     /// Sources of the unallocated nodes in the radius of a jewel that let enemies explode.
     pub radius_explode_sources: Vec<String>,
     /// Keystones whose tree node stats have already been merged.
@@ -98,6 +100,8 @@ pub(super) struct Env<'a> {
     pub loot_rarity_inc: f64,
     /// The Chill and Shock of the player on the enemy.
     pub current_ailments: config::CurrentAilments,
+    /// Fraction of time the enemy has Decay, when this build interacts with it.
+    pub decay_uptime: Option<f64>,
     /// `data.misc` constants.
     pub(super) misc: Poe2MiscConstants,
     /// `data.gameConstants` constants.
@@ -121,6 +125,7 @@ impl Env<'_> {
             gear: Gear::default(),
             allocates: Vec::new(),
             allocated_nodes: BTreeSet::new(),
+            tree_granted_skills: Vec::new(),
             radius_explode_sources: Vec::new(),
             applied_keystones: BTreeSet::new(),
             skill_exposure_effect: BTreeMap::new(),
@@ -141,6 +146,7 @@ impl Env<'_> {
             class_id: None,
             loot_rarity_inc: 0.0,
             current_ailments: config::CurrentAilments::default(),
+            decay_uptime: None,
             misc: constants.misc,
             game_constants: constants.game_constants,
             other_sets: [None, None, None],

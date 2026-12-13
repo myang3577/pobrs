@@ -1,5 +1,7 @@
 //! Stat values of a skill instance at a gem level and quality (`calcLib.buildSkillInstanceStats`).
 
+pub(in crate::calc) mod decay;
+
 use std::collections::BTreeMap;
 
 use pob_data_gen::constants::Poe2Constants;

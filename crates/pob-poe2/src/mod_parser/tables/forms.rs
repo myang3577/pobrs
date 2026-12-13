@@ -13,6 +13,8 @@ pub(in crate::mod_parser) enum Form {
     Thorns,
     /// Thorns damage from 1 to 1.
     ThornsOfOne,
+    /// Thorns damage with a minimum and a maximum that are percents of maximum Life.
+    ThornsOfLife,
     Immune,
 }
 
@@ -55,6 +57,10 @@ static FORMS: &[(&str, Form)] = &[
     ),
     ("(%d+) to (%d+) (%a+) thorns damage", Form::Thorns),
     ("gain (%a+) thorns damage", Form::ThornsOfOne),
+    (
+        "gain (%a+) thorns damage equal to (%d+)%% %- (%d+)%% of maximum life",
+        Form::ThornsOfLife,
+    ),
     ("^immunity to ", Form::Immune),
     ("^immune to being ", Form::Immune),
     ("^immune to ", Form::Immune),

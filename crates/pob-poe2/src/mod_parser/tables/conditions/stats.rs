@@ -18,6 +18,8 @@ phrases! {
         "per intelligence" => Scope::default().tag(per_stat("Int")),
         "per (%d+) strength" => Scope::default().tag(per_stat("Str").div(c.num(1))),
         "per (%d+) dexterity" => Scope::default().tag(per_stat("Dex").div(c.num(1))),
+        "per (%d+) dexterity, up to a maximum of (%d+)%%" =>
+            Scope::default().tag(per_stat("Dex").div(c.num(1)).limit(c.num(2)).limit_total()),
         "per (%d+) intelligence" => Scope::default().tag(per_stat("Int").div(c.num(1))),
         "for every (%d+) intelligence" => Scope::default().tag(per_stat("Int").div(c.num(1))),
         "per (%d+) total attributes" =>

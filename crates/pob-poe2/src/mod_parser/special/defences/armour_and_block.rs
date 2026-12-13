@@ -154,6 +154,16 @@ special_lines! {
             flag(&format!("{}Immune", capitalize(c.text(1))))
                 .with_tag(condition(&format!("Majority{}SocketedSupports", capitalize(c.text(2))))),
         ],
+        "gain immunity to an elemental ailment if you have more socketed support gems of one colour than any other:" => [],
+        "red: ignite" => [
+            flag("IgniteImmune").with_tag(condition("MajorityRedSocketedSupports")),
+        ],
+        "green: shock" => [
+            flag("ShockImmune").with_tag(condition("MajorityGreenSocketedSupports")),
+        ],
+        "blue: chill" => [
+            flag("ChillImmune").with_tag(condition("MajorityBlueSocketedSupports")),
+        ],
         "gain (%d+)%% of maximum energy shield as additional (%a+) threshold" => [
             base(&format!("{}Threshold", capitalize(c.text(2))), 1.0)
                 .with_tag(percent_stat("EnergyShield", c.num(1))),
@@ -161,6 +171,10 @@ special_lines! {
         "gain additional (%a+) threshold equal to (%d+)%% of maximum energy shield" => [
             base(&format!("{}Threshold", capitalize(c.text(1))), 1.0)
                 .with_tag(percent_stat("EnergyShield", c.num(2))),
+        ],
+        "add (%d+)%% of maximum energy shield to your (%a+) threshold" => [
+            base(&format!("{}Threshold", capitalize(c.text(2))), 1.0)
+                .with_tag(percent_stat("EnergyShield", c.num(1))),
         ],
         "(%d+)%% increased maximum life, mana and energy shield" => [
             inc("Life", c.num(1)),

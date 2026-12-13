@@ -32,6 +32,7 @@ pub(in crate::calc) use self::ailments::non_damaging::NonDamagingParts;
 use self::burst::{apply_repeats, apply_seals};
 pub(in crate::calc) use self::burst::{repeat_penalty, repeats};
 pub(in crate::calc) use self::costs::list_unpayable_skills;
+pub(super) use self::dot::decay;
 pub(in crate::calc) use self::extra::PoiseDamage;
 pub(super) use self::extra::ancestral_boost::base_mods as ancestral_boost_mods;
 use self::extra::calculate_minion;
@@ -324,6 +325,7 @@ fn is_dual_wield(env: &Env, setup: &SkillSetup, main_weapon: &Weapon, is_attack:
         && env.gear.offhand.is_some()
         && !setup.types.contains("MainHandOnly")
         && !setup.skill_flags.contains("forceMainHand")
+        && !extra::uses_main_hand_martial_weapon(setup, env)
         && !is_ranged_weapon(&main_weapon.kind)
 }
 

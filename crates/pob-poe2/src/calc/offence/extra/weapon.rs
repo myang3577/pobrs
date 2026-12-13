@@ -36,6 +36,18 @@ fn unarmed_as_though(env: &Env) -> Option<&'static str> {
     }
 }
 
+/// Whether a grenade attack of the player uses any martial weapon in the main hand, and only the
+/// main hand, as Trarthan Ingenuity gives (`CalcActiveSkill.lua:521-552`).
+pub(in crate::calc) fn uses_main_hand_martial_weapon(setup: &SkillSetup, env: &Env) -> bool {
+    !env.is_minion
+        && setup.types.contains("Grenade")
+        && setup.types.contains("Attack")
+        && env.db.flag(
+            &["GrenadesUseMainHandMartialWeapon"],
+            &EvalConfig::default(),
+        )
+}
+
 /// True when the equipped weapons and shield cannot use the skill, so upstream disables it.
 pub(in crate::calc) fn weapon_disabled(skill: &SkillDef, setup: &SkillSetup, env: &Env) -> bool {
     let has_type = |name: &str| setup.types.contains(name);
@@ -45,6 +57,9 @@ pub(in crate::calc) fn weapon_disabled(skill: &SkillDef, setup: &SkillSetup, env
     }
     if shield_attack {
         return false;
+    }
+    if uses_main_hand_martial_weapon(setup, env) {
+        return env.gear.weapon.is_none();
     }
     let as_though = unarmed_as_though(env);
     let main_hand = env

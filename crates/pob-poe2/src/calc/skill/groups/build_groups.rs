@@ -64,7 +64,7 @@ fn granted_groups_pass(
     let set_index = active_set_index(doc)?;
     let original = &doc.skill_sets[set_index].groups;
     let mut list = GrantedGroups::new(doc, set_index);
-    list.grant_tree_skills(&tree_skills(env, game.tree, game.data));
+    list.grant_tree_skills(&tree_skills(env, game.data));
     let weapon_set_count = if active_item_set(doc).is_some_and(|set| set.weapon_set == 3)
         || env.has_flag("AdditionalWeaponSet")
     {

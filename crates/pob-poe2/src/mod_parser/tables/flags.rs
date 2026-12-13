@@ -108,6 +108,8 @@ phrases! {
         "with melee critical hits" =>
             Scope::default().flags(ModFlags::MELEE).tag(condition("CriticalStrike")),
         "with melee skills" => Scope::default().tag(skill_type("Melee")),
+        "which use melee attacks" =>
+            Scope::default().tag(skill_type("Melee")).tag(skill_type("Attack")),
         "with bow skills" => Scope::default().keywords(KeywordFlags::BOW),
         "on melee hit" => Scope::default().flags(ModFlags::MELEE | ModFlags::HIT),
         "on hit" => Scope::default().flags(ModFlags::HIT),
@@ -166,6 +168,7 @@ phrases! {
             Scope::default().tag(skill_type("Herald")).keywords(KeywordFlags::HIT),
         "minion skills" => Scope::default().tag(skill_type("Minion")),
         "of minion skills" => Scope::default().tag(skill_type("Minion")),
+        "of non-minion skills" => Scope::default().tag(skill_type("Minion").negated()),
         "of command skills" => Scope::default().tag(condition("CommandableSkill")),
         "of companion skills" => Scope::default().tag(skill_type("CreatesCompanion")),
         "of non-companion skills" => Scope::default().tag(skill_type("CreatesCompanion").negated()),

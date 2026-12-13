@@ -3,14 +3,7 @@
 
 use pob_core::mod_db::{KeywordFlags, ModTag, ModType, ModValue, MultiplierThresholdTag};
 
-use crate::single;
-
-/// The 32-bit FNV-1a id that the calculation uses for a skill type name.
-fn skill_type_id(name: &str) -> u32 {
-    name.bytes().fold(0x811c_9dc5, |hash: u32, byte| {
-        (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193)
-    })
-}
+use crate::{single, skill_type_id};
 
 #[test]
 fn ignore_warcry_cooldowns_overrides_the_cooldown_of_warcries() {

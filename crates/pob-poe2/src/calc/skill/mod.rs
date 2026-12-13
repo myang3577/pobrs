@@ -16,7 +16,7 @@ mod support_colors;
 mod supports;
 pub(super) mod totems;
 
-pub(super) use self::stats::{base_crit_chance, base_multiplier, level_def};
+pub(super) use self::stats::{base_crit_chance, base_multiplier, decay, level_def};
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -37,8 +37,8 @@ pub use granted_effects::{gem_data, has_global_effect};
 pub(super) use granted_effects::{gem_effects, supported_skill};
 pub use groups::with_granted_groups;
 pub(super) use groups::{MonsterExplosion, explode_sources};
+pub(super) use groups::{granted_skill, with_thorns, with_tree_groups, with_usable_item_levels};
 pub(super) use groups::{with_granted_groups_of, with_main_group_in_list};
-pub(super) use groups::{with_thorns, with_tree_groups, with_usable_item_levels};
 pub(super) use saved_gems::{with_known_gems, with_valid_gem_levels};
 pub use stats::gem_instance_stats;
 pub(super) use stats::instance_stats;
@@ -124,6 +124,8 @@ pub(super) struct SkillSetup {
     pub global_mods: Vec<GlobalMod>,
     /// `SkillData` entries, for example `FireMin`.
     pub data: BTreeMap<String, f64>,
+    /// Decay rates from another stat set, when the selected set has no rates.
+    pub alternate_decay: decay::Rates,
     /// `SkillData` entries with a text value, for example `corpseExplosionDamageType`.
     pub text_data: BTreeMap<String, String>,
     /// Skill types of the active skill, including the types that supports add.
@@ -552,6 +554,7 @@ pub(super) fn build_skill(
             &mut setup,
         );
     }
+    setup.alternate_decay = decay::alternate_rates(skill, (level, quality), &ctx, &setup);
     setup
 }
 

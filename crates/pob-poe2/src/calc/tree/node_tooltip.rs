@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use pob_core::build_xml::{BuildDocument, TreeSpec};
-use pob_core::mod_db::{Mod, ModDB, ModValue};
+use pob_core::mod_db::{Mod, ModDB};
 use pob_core::tree_annotations::{self as annotations, NodeGrantedSkill, ThresholdSocket};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
@@ -14,6 +14,7 @@ use super::geometry::{TreeGeometry, fixed_radius_index};
 use super::radius::RadiusJewels;
 use super::{own_lines, switched_node};
 use crate::calc::buffs::scale_in;
+use crate::calc::skill::granted_skill;
 use crate::mod_parser::{ParseResult, parse_mod, parse_mod_with_source};
 
 /// Radius of `node.nodesInRadius[2]`, which the threshold line reads.
@@ -46,10 +47,11 @@ fn parse_node_lines(lines: &[&str], mut on_line: impl FnMut(usize, Option<ParseR
 }
 
 /// Indexes of the entries of `stats` that upstream shows in red: a line that does not parse
-/// completely, also when joined with the lines after it. A line that a joined parse uses is
-/// supported. An entry with line breaks is red when one of its lines is.
+/// completely, also when joined with the lines after it, or that grants a skill that no gem has.
+/// A line that a joined parse uses is supported. An entry with line breaks is red when one of its
+/// lines is.
 #[must_use]
-pub fn unsupported_stat_lines(stats: &[String]) -> Vec<usize> {
+pub fn unsupported_stat_lines(data: &GameDataBundle, stats: &[String]) -> Vec<usize> {
     let (owners, lines): (Vec<usize>, Vec<&str>) = stats
         .iter()
         .enumerate()
@@ -57,7 +59,13 @@ pub fn unsupported_stat_lines(stats: &[String]) -> Vec<usize> {
         .unzip();
     let mut red = Vec::new();
     parse_node_lines(&lines, |line, result| {
-        if result.is_none() {
+        let grants_unknown_skill = |result: &ParseResult| {
+            result
+                .mods
+                .iter()
+                .any(|m| m.name == "ExtraSkill" && granted_skill(data, m).is_none())
+        };
+        if result.as_ref().is_none_or(grants_unknown_skill) {
             red.push(owners[line]);
         }
     });
@@ -153,16 +161,9 @@ pub fn node_granted_skills(data: &GameDataBundle, stats: &[String]) -> Vec<NodeG
     node_mods(stats)
         .iter()
         .filter(|m| m.name == "ExtraSkill")
-        .filter_map(|m| match &m.value {
-            ModValue::ListEntry(fields) => match fields.get("skillId")? {
-                ModValue::Text(id) => Some(id),
-                _ => None,
-            },
-            _ => None,
-        })
-        .filter(|id| data.gems.iter().any(|gem| &&gem.granted_effect_id == id))
-        .map(|id| NodeGrantedSkill {
-            skill_id: id.clone(),
+        .filter_map(|m| granted_skill(data, m))
+        .map(|skill| NodeGrantedSkill {
+            skill_id: skill.id.clone(),
             level: 1,
         })
         .collect()
