@@ -4,6 +4,9 @@
 import type { BuildView, NodeOverrideView, PassiveAttribute, TreeGraphView } from "../../types";
 
 const ATTRIBUTE_NAMES: Readonly<Record<PassiveAttribute, string>> = {
+  cost_efficiency: "Cost Efficiency",
+  damage: "Damage",
+  defences: "Defences",
   dexterity: "Dexterity",
   intelligence: "Intelligence",
   strength: "Strength",

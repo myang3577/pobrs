@@ -89,19 +89,16 @@ fn flask_recovery_per_sec(
         total_rate_inc: flask_total_rate_inc,
         ..
     } = inputs;
-    let rec_stat = format!("Flask{kind}Recovery");
     let rate_stat = format!("Flask{kind}RecoveryRate");
-    let flask_rec_inc = env.db.sum(ModType::Inc, &[&rec_stat], cfg);
-    let flask_rec_more = env.db.more(&[&rec_stat], cfg);
     let flask_rate_inc = env.db.sum(ModType::Inc, &[&rate_stat], cfg);
-    let base =
-        flask.base_recovery * (1.0 + flask.quality / 100.0) * (1.0 + flask.recovery_inc / 100.0);
     let dur_local = local_duration(flask);
-    let mut total = base
-        * (1.0 - flask.instant_perc / 100.0)
-        * (1.0 + flask_rec_inc / 100.0)
-        * flask_rec_more
-        * (1.0 + flask_dur_inc / 100.0);
+    let mut total = flask_recovery_total(
+        env,
+        flask,
+        kind,
+        (flask_dur_inc, 1.0 - flask.instant_perc / 100.0),
+        cfg,
+    );
     let dur = (dur_local * (1.0 + flask_dur_inc / 100.0)
         / (1.0 + flask_total_rate_inc / 100.0).max(1e-6)
         / (1.0 + flask_rate_inc / 100.0).max(1e-6))
@@ -113,6 +110,42 @@ fn flask_recovery_per_sec(
         }
     }
     total / dur
+}
+
+fn flask_recovery_total(
+    env: &Env,
+    flask: &ActiveConsumable,
+    kind: &str,
+    (duration_inc, portion): (f64, f64),
+    cfg: &EvalConfig,
+) -> f64 {
+    let stat = format!("Flask{kind}Recovery");
+    flask.base_recovery
+        * (1.0 + flask.quality / 100.0)
+        * (1.0 + flask.recovery_inc / 100.0)
+        * portion
+        * (1.0 + env.db.sum(ModType::Inc, &[&stat], cfg) / 100.0)
+        * env.db.more(&[&stat], cfg)
+        * (1.0 + duration_inc / 100.0)
+}
+
+/// Guard uses the flask's full recovery, including its instant portion.
+fn add_flask_guard(env: &mut Env, flask: &ActiveConsumable, duration_inc: f64) {
+    let Some(kind) = recovery_kind_name(flask) else {
+        return;
+    };
+    let cfg = EvalConfig::default();
+    let stat = format!("GuardFrom{kind}FlaskRecovery");
+    let percent = env.db.sum(ModType::Base, &[&stat], &cfg);
+    if percent > 0.0 {
+        let recovery = flask_recovery_total(env, flask, kind, (duration_inc, 1.0), &cfg);
+        let source = format!("Item:{}", flask.title);
+        env.db.add_list(&[
+            Mod::number("GuardAbsorbRate", ModType::Base, 100.0).with_source(&source),
+            Mod::number("GuardAbsorbLimit", ModType::Max, recovery * percent / 100.0)
+                .with_source(&source),
+        ]);
+    }
 }
 
 fn flask_recovery_mods(env: &Env, flask: &ActiveConsumable, inputs: FlaskInputs) -> Vec<Mod> {
@@ -259,6 +292,7 @@ pub(super) fn apply_active_flasks_buffs(env: &mut Env) {
     let Some(FlaskInputs {
         effect_inc,
         effect_inc_magic,
+        duration_inc,
         ..
     }) = inputs
     else {
@@ -270,6 +304,9 @@ pub(super) fn apply_active_flasks_buffs(env: &mut Env) {
     let mut conditions = Vec::new();
     let mut buffs: BTreeMap<String, Vec<Mod>> = BTreeMap::new();
     for flask in &sorted_flasks(env) {
+        if flask.kind != ConsumableKind::Life || !cannot_life {
+            add_flask_guard(env, flask, duration_inc);
+        }
         collect_flask_buffs(
             env,
             flask,

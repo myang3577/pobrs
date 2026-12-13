@@ -5,7 +5,8 @@ import { AttributePicker } from "./attributes/AttributePicker";
 import type { JSX } from "react";
 import type { NodeChoices } from "./tree-choice-edits";
 import { NodeNoteModal } from "./notes/NodeNoteModal";
-import { TattooPicker } from "./TattooPicker";
+import { TattooPicker } from "./tattoos/TattooPicker";
+import { VariantPicker } from "./variants/VariantPicker";
 import type { useNodeChoices } from "./use-node-choices";
 
 interface NodeChoicePickersProps {
@@ -15,12 +16,26 @@ interface NodeChoicePickersProps {
 
 /** The open picker of a choice on a passive node. */
 function NodeChoicePickers({ choices, state }: NodeChoicePickersProps): JSX.Element {
-  const { attribute, note, tattoo } = state;
+  const { attribute, note, tattoo, variant } = state;
   const handleSaveNote = choices?.notes?.onSetNote;
   return (
     <>
       {attribute.target !== undefined && (
-        <AttributePicker onChoose={attribute.handleChoose} onClose={attribute.handleClose} />
+        <AttributePicker
+          options={attribute.unlocked}
+          onChoose={attribute.handleChoose}
+          onClose={attribute.handleClose}
+        />
+      )}
+      {variant.target !== undefined && (
+        <VariantPicker
+          key={variant.target.node.id}
+          nodeName={variant.target.node.name}
+          variants={variant.target.variants}
+          chosen={variant.target.chosen}
+          onChoose={variant.handleChoose}
+          onClose={variant.handleClose}
+        />
       )}
       {tattoo.target !== undefined && choices?.tattoos !== undefined && (
         <TattooPicker

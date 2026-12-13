@@ -119,6 +119,7 @@ special_lines! {
             flag("DealNoFire"),
         ],
         "deal no chaos damage" => [flag("DealNoChaos")],
+        "you deal no damage over time" => [flag("DealNoDamageOverTime")],
         "deal no damage" => [
             flag("DealNoLightning"),
             flag("DealNoCold"),

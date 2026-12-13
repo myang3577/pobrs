@@ -136,6 +136,10 @@ special_lines! {
         "cannot be heavy stunned while sprinting" => [
             flag("StunImmune").with_tag(condition("Sprinting")),
         ],
+        // Traveller's Wisdom: the attribute nodes offer the options (`PassiveSpec.lua`).
+        "attribute passive skills can instead grant (%d+)%% increased damage" => [],
+        "attribute passive skills can instead grant (%d+)%% increased defences" => [],
+        "attribute passive skills can instead grant (%d+)%% increased cost efficiency" => [],
         "nearby enemies have (%d+)%% less accuracy rating while you have phasing" => [
             enemy(&more("Accuracy", -c.num(1))).with_tag(condition("Phasing")),
         ],

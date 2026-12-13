@@ -1,6 +1,5 @@
 //! Tests of the defence outputs of the calculation.
 
-pub(crate) mod ailments_and_max_hit;
 pub(crate) mod boss_skills;
 pub(crate) mod companion_life;
 pub(crate) mod condition_effects;
@@ -13,4 +12,5 @@ pub(crate) mod self_slow;
 pub(crate) mod shield_block_replacement;
 pub(crate) mod shock_stun_and_ehp;
 pub(crate) mod spirit_override;
+mod survivability;
 pub(crate) mod tree_totals;

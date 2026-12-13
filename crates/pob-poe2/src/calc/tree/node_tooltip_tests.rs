@@ -37,6 +37,7 @@ fn tree() -> Result<PassiveTreeData, serde_json::Error> {
         .collect();
     serde_json::from_value(json!({
         "mastery_effects": {}, "game": "poe2", "tree_version": "0_5", "upstream_commit": "t",
+        "attribute_options": pob_fixtures::poe2_attribute_options(),
         "groups": groups, "nodes": nodes, "classes": [{ "id": 7, "name": "Sorceress",
             "start_node": 1, "ascendancies": [], "base_str": 7, "base_dex": 7, "base_int": 15 }]
     }))

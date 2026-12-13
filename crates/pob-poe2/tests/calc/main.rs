@@ -36,6 +36,7 @@ fn tree() -> Result<PassiveTreeData, String> {
     };
     let bundle = json!({
         "mastery_effects": {},
+        "attribute_options": pob_fixtures::poe2_attribute_options(),
         "game": "poe2", "tree_version": "0_5", "upstream_commit": "test",
         "classes": [{
             "id": 7, "name": "Sorceress", "base_str": 7, "base_dex": 7, "base_int": 15,
@@ -63,7 +64,11 @@ fn tree() -> Result<PassiveTreeData, String> {
             node(16, "Surrounded Evasion", &["30% increased Evasion Rating while Surrounded"]),
             node(17, "Crowd Seeker", &["Require 4 fewer enemies to be Surrounded"]),
             node(18, "Grace", &["Cannot gain Spirit from Equipment"]),
+            node(46454, "Traveller's Wisdom", &[]),
             switchable_node(),
+            variant_node(),
+            variant_requirement(31, "Banner", Some(102), "+10 to maximum Life"),
+            variant_requirement(32, "Banner Preview", None, "+99 to maximum Life"),
         ]
     });
     serde_json::from_value(bundle).map_err(|e| e.to_string())
@@ -82,6 +87,31 @@ fn switchable_node() -> serde_json::Value {
             "Druid": { "name": "Natural Essence", "stats": ["+99 to Spirit"] },
             "Chronomancer": { "name": "Time Pact", "stats": ["+45 to Spirit"] }
         }
+    })
+}
+
+/// Multiple-choice variant node with two variants (`isMultipleChoiceVariant`).
+fn variant_node() -> serde_json::Value {
+    json!({
+        "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
+        "id": 30, "name": "Bannerlord", "kind": "notable", "ascendancy_name": null,
+        "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
+        "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0,
+        "variants": [
+            {"effect_id": 101, "name": "Bannerlord of the Vaal", "stats": ["+20 to Spirit"]},
+            {"effect_id": 102, "name": "Bannerlord of the Karui", "stats": ["+40 to Spirit"]}
+        ]
+    })
+}
+
+/// Node that needs a variant of node 30 (`variantRequirement`).
+fn variant_requirement(id: u32, name: &str, effect: Option<u32>, stat: &str) -> serde_json::Value {
+    json!({
+        "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
+        "id": id, "name": name, "kind": "notable", "ascendancy_name": null,
+        "class_start_index": null, "group_id": null, "orbit": null, "orbit_index": null,
+        "out_edges": [], "in_edges": [], "stats": [stat], "grant_passive_points": 0,
+        "variant_requirement": {"node_id": 30, "effect_id": effect}
     })
 }
 

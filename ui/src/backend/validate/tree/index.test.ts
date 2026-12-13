@@ -38,6 +38,19 @@ describe(parseOptionalTreeGraphView, () => {
     });
   });
 
+  it("reads the attribute options and rejects an unknown attribute", () => {
+    const attributeOptions = [
+      { attribute: "strength", unlocked_by: [] },
+      { attribute: "defences", unlocked_by: [46_454] },
+    ];
+    const tree = { attribute_options: attributeOptions, edges: [], nodes: [], version: "0_5" };
+    expect(parseOptionalTreeGraphView(tree, COMMAND)?.attribute_options).toStrictEqual(
+      attributeOptions,
+    );
+    const luck = { ...tree, attribute_options: [{ attribute: "luck", unlocked_by: [] }] };
+    expect(() => parseOptionalTreeGraphView(luck, COMMAND)).toThrow("attribute");
+  });
+
   it("validates optional node icons and group/class backgrounds", () => {
     const groupBg: TreeGroupBackgroundView = {
       image: "PSGroupBackground3",

@@ -9,6 +9,10 @@ use std::path::Path;
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
+mod choices;
+
+pub use choices::{AttributeOption, NodeVariant, VariantRequirement};
+
 /// Classification of a passive tree node.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -63,6 +67,10 @@ pub struct TreeAscendancy {
     /// Stable upstream id (`internalId`), for example `Ranger1`. `PoE` 2 only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub internal_id: Option<String>,
+    /// The ascendancy whose nodes this one uses, for a `PoE` 2 ascendancy without nodes of its
+    /// own: `Lich` for `Abyssal Lich`. Upstream switches those nodes to this ascendancy.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub node_ascendancy: Option<String>,
     /// Optional ascendancy background placement on the tree canvas (`PoE 2`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<AscendancyBackground>,
@@ -159,6 +167,15 @@ pub struct TreeNode {
     /// (`PassiveSpec.lua:1518`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub options: BTreeMap<String, SwitchOption>,
+    /// Choices of a `PoE` 2 multiple-choice variant node (`isMultipleChoiceVariant`), in upstream
+    /// order. The chosen variant replaces the name and the stats of the node. Empty for other
+    /// nodes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub variants: Vec<NodeVariant>,
+    /// The variant that a `PoE` 2 node needs on a multiple-choice node to show and to be
+    /// allocatable (upstream `variantRequirement`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variant_requirement: Option<VariantRequirement>,
     /// Blight oil (`PoE 1`) or Distilled Emotion (`PoE 2`) recipe names for anointing or
     /// instilling this node. Empty when the node has no recipe or the bundle predates recipes.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -184,6 +201,10 @@ pub struct TreeNode {
     /// Nodes that must all be allocated before a path can reach this `PoE 2` node (upstream
     /// `unlockConstraint.nodes`). Empty for a node without the constraint.
     pub unlock_nodes: Vec<u32>,
+    /// Ascendancy of an Oracle unlock constraint (upstream `unlockConstraint.ascendancy`). Other
+    /// unlock constraints have none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unlock_ascendancy: Option<String>,
     /// Stable upstream id (`stringId`), for example `dexterity31`. Only `PoE` 2 trees from 0.4
     /// have it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -212,6 +233,8 @@ struct RawPassiveTreeData {
     alternate_ascendancies: Vec<TreeAlternateAscendancy>,
     groups: Vec<TreeGroup>,
     nodes: Vec<TreeNode>,
+    #[serde(default)]
+    attribute_options: Vec<AttributeOption>,
     mastery_effects: BTreeMap<u32, Vec<String>>,
 }
 
@@ -235,6 +258,9 @@ pub struct PassiveTreeData {
     pub groups: Vec<TreeGroup>,
     /// All nodes.
     pub nodes: Vec<TreeNode>,
+    /// Options of the `PoE` 2 attribute nodes, in upstream order. Empty for `PoE` 1.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attribute_options: Vec<AttributeOption>,
     /// Stat lines of each mastery effect by effect id. Effect ids are unique in a tree, and several
     /// mastery nodes can offer the same effect. Empty for `PoE 2` and for older bundles.
     pub mastery_effects: BTreeMap<u32, Vec<String>>,
@@ -273,7 +299,7 @@ impl TryFrom<RawPassiveTreeData> for PassiveTreeData {
                 "node {node} offers unknown mastery effect {effect}"
             ));
         }
-        Ok(Self {
+        let tree = Self {
             game: raw.game,
             tree_version: raw.tree_version,
             upstream_commit: raw.upstream_commit,
@@ -281,9 +307,14 @@ impl TryFrom<RawPassiveTreeData> for PassiveTreeData {
             alternate_ascendancies: raw.alternate_ascendancies,
             groups: raw.groups,
             nodes: raw.nodes,
+            attribute_options: raw.attribute_options,
             mastery_effects: raw.mastery_effects,
             index,
-        })
+        };
+        if let Some(node) = choices::unknown_variant_requirement(&tree) {
+            return Err(format!("node {node} needs an unknown variant"));
+        }
+        Ok(tree)
     }
 }
 
@@ -293,7 +324,8 @@ impl PassiveTreeData {
     /// # Errors
     ///
     /// Returns a message if the file cannot be read, is not valid bundle JSON, has duplicate
-    /// node ids, has edges to unknown nodes, or has mastery nodes with unknown effect ids.
+    /// node ids, has edges to unknown nodes, has mastery nodes with unknown effect ids, or has
+    /// nodes that need an unknown variant.
     pub fn from_path(path: &Path) -> Result<Self, String> {
         let text = fs::read_to_string(path)
             .map_err(|err| format!("failed to read {}: {err}", path.display()))?;

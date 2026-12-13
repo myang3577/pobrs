@@ -11,6 +11,7 @@ use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModFlags, ModStore, ModTag, ModTy
 use pob_data_gen::constants::Poe2Constants;
 
 pub(in crate::calc) use self::ailments::{CurrentAilments, shock_stack_count};
+use crate::calc::buffs::apply_withered;
 use crate::calc::setup::Env;
 
 #[expect(
@@ -178,23 +179,6 @@ pub(super) fn apply_enemy_debuffs(env: &mut Env, skill_mods: &[Mod], skill_cfg: 
     super::self_slows::apply_self_slows(env);
     mark_slowed(env, &cfg);
     exposure::apply_exposure_debuffs(env, &cfg);
-}
-
-fn apply_withered(env: &mut Env, cfg: &EvalConfig) {
-    let stacks = env
-        .enemy_db
-        .get_multiplier("WitheredStack", cfg)
-        .clamp(0.0, 10.0);
-    if stacks <= 0.0 {
-        return;
-    }
-    let Some(per_stack) = env.db.max_val(&["WitherEffectStack"], cfg) else {
-        return;
-    };
-    env.enemy_db.add_mod(
-        Mod::number("DamageTakenOverTime", ModType::Inc, per_stack * stacks)
-            .with_source("Withered"),
-    );
 }
 
 pub(super) fn apply_armour_break(env: &mut Env, cfg: &EvalConfig) {

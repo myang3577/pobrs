@@ -1,6 +1,7 @@
 //! Passive tree allocation (`PassiveSpec.lua` upstream).
 
 mod annotations;
+mod choices;
 mod class;
 mod extra_radius;
 mod geometry;
@@ -32,7 +33,7 @@ use super::items::apply_jewel;
 use super::setup::{Env, active_item_set};
 use crate::mod_parser::{ParseResult, keystone_mods, parse_mod_with_source};
 
-/// Stat line of a small attribute node before an `AttributeOverride` picks the attribute.
+/// Stat line of a small attribute node before the spec chooses an attribute option.
 const ANY_ATTRIBUTE: &str = "to any Attribute";
 
 /// Returns the active spec of `doc`.
@@ -99,18 +100,19 @@ pub(super) fn apply_tree(env: &mut Env, doc: &BuildDocument, game: Poe2GameData<
         time_lost_radius_inc,
     );
     for id in spec.nodes.iter().filter(|id| !skipped.contains(id)) {
-        let Some(node) = tree.node(*id).map(|node| switched_node(doc, node)) else {
+        let Some(node) = tree.node(*id) else {
             env.warnings
                 .push(format!("allocated node {id} is not in the tree"));
             continue;
         };
-        if env.allocated_nodes.insert(*id) {
-            apply_node(env, spec, &node, (&jewels, data), small_percent);
+        if choices::counts(spec, tree, node) && env.allocated_nodes.insert(*id) {
+            let node = switched_node(doc, node);
+            apply_node(env, (spec, tree), &node, (&jewels, data), small_percent);
         }
     }
     for node in jewels.granted_nodes(tree, &env.allocated_nodes) {
         let node = switched_node(doc, node);
-        apply_node(env, spec, &node, (&jewels, data), small_percent);
+        apply_node(env, (spec, tree), &node, (&jewels, data), small_percent);
     }
     env.radius_explode_sources = extra_radius::radius_explode_sources(
         doc,
@@ -154,16 +156,21 @@ fn count_notables(env: &mut Env, tree: &PassiveTreeData, spec: &TreeSpec) {
 }
 
 /// Returns the node with the stats of its class or ascendancy option, if it is switchable
-/// (`PassiveSpec.lua:1518-1522`). The class option wins over the ascendancy option.
+/// (`PassiveSpec.lua:1518-1522`), or of the variant that the spec chose for it. The class option
+/// wins over the ascendancy option.
 fn switched_node<'a>(doc: &BuildDocument, node: &'a TreeNode) -> Cow<'a, TreeNode> {
     let option = [&doc.meta.class_name, &doc.meta.ascend_class_name]
         .into_iter()
         .flatten()
-        .find_map(|name| node.options.get(name));
-    match option {
-        Some(option) => Cow::Owned(TreeNode {
-            name: option.name.clone(),
-            stats: option.stats.clone(),
+        .find_map(|name| node.options.get(name))
+        .map(|option| (&option.name, &option.stats));
+    let variant = active_spec(doc)
+        .and_then(|spec| choices::chosen_variant(spec, node))
+        .map(|variant| (&variant.name, &variant.stats));
+    match variant.or(option) {
+        Some((name, stats)) => Cow::Owned(TreeNode {
+            name: name.clone(),
+            stats: stats.clone(),
             ..node.clone()
         }),
         None => Cow::Borrowed(node),
@@ -273,7 +280,7 @@ fn add_keystone_mods(env: &mut Env, name: &str, source: &str) {
 
 fn apply_node(
     env: &mut Env,
-    spec: &TreeSpec,
+    spec: (&TreeSpec, &PassiveTreeData),
     node: &TreeNode,
     (jewels, data): (&RadiusJewels, &GameDataBundle),
     small: f64,
@@ -292,21 +299,23 @@ fn apply_node(
 }
 
 /// The stat lines of a node of the spec: those of the jewel that replaces it, or else those of its
-/// tattoo or of the tree, with the attribute that the spec chose (`node.modList`).
-fn own_lines(spec: &TreeSpec, node: &TreeNode, replacement: Option<Vec<String>>) -> Vec<String> {
+/// tattoo, of the attribute option that the spec chose, or of the tree (`node.modList`). An
+/// attribute node without an option has no effect.
+fn own_lines(
+    (spec, tree): (&TreeSpec, &PassiveTreeData),
+    node: &TreeNode,
+    replacement: Option<Vec<String>>,
+) -> Vec<String> {
     if let Some(lines) = replacement {
         return lines;
     }
-    let replaced = spec.overrides.iter().find(|o| o.node_id == node.id);
-    let lines = replaced.map_or(&node.stats, |o| &o.lines);
-    lines
-        .iter()
-        .filter_map(|line| match attribute_line(spec, node.id, line) {
-            AttributeLine::Set(text) => Some(text),
-            AttributeLine::Unset => None,
-            AttributeLine::Other => Some(line.clone()),
-        })
-        .collect()
+    if let Some(replaced) = spec.overrides.iter().find(|o| o.node_id == node.id) {
+        return replaced.lines.clone();
+    }
+    if !choices::is_attribute_node(node) {
+        return node.stats.clone();
+    }
+    choices::attribute_option(spec, tree, node).map_or_else(Vec::new, |option| option.stats.clone())
 }
 
 /// Adds a parse result with its numbers scaled by `scale` (`ModStore:ScaleAddList`).
@@ -347,40 +356,6 @@ fn add_node_lines(env: &mut Env, lines: &[String], source: &str, scale: f64) {
         }
         add_scaled(env, &result, line, scale);
     }
-}
-
-/// Result of reading a node line as a `+N to any Attribute` line.
-enum AttributeLine {
-    /// The line has another wording.
-    Other,
-    /// No override picks an attribute, so the line has no effect.
-    Unset,
-    /// The line, with the attribute that the override picked.
-    Set(String),
-}
-
-fn attribute_line(spec: &TreeSpec, node: u32, line: &str) -> AttributeLine {
-    let amount = line
-        .trim_start_matches('+')
-        .split_once(' ')
-        .map(|(amount, _)| amount);
-    let Some(amount) = amount.filter(|_| line.contains(ANY_ATTRIBUTE)) else {
-        return AttributeLine::Other;
-    };
-    let name = spec.attribute_overrides.iter().find_map(|o| {
-        if o.str_nodes.contains(&node) {
-            Some("Strength")
-        } else if o.dex_nodes.contains(&node) {
-            Some("Dexterity")
-        } else if o.int_nodes.contains(&node) {
-            Some("Intelligence")
-        } else {
-            None
-        }
-    });
-    name.map_or(AttributeLine::Unset, |name| {
-        AttributeLine::Set(format!("+{amount} to {name}"))
-    })
 }
 
 /// The regular notable or keystone that an `Allocates <name>` line allocates.

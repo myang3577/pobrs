@@ -42,7 +42,7 @@ pub use self::party::{
 use self::reader::Reader;
 pub use self::results::{CalculatedResults, SavedBuffs, SavedFullDpsSkill, SavedStat};
 pub use self::timeless::TimelessFinderState;
-pub use self::tree::ClusterHashFormat;
+pub use self::tree::{ClusterHashFormat, OtherAttribute, VariantOverride};
 pub use self::unmodelled::{CALCULATED_RESULTS, Unmodelled, XmlContent, XmlElement, part_key};
 pub use self::view_state::{
     CalcsSectionState, CalcsTabState, TreeViewState, buff_mode_name, calcs_subsection_id,
@@ -233,6 +233,9 @@ pub struct TreeSpec {
     pub overrides: Vec<NodeOverride>,
     /// Attribute node overrides. `PoE` 2 only.
     pub attribute_overrides: Vec<AttributeOverride>,
+    /// Chosen variants of multiple-choice variant nodes (`<VariantOverride>`). `PoE` 2 only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub variant_overrides: Vec<VariantOverride>,
     /// Weapon set node lists keyed by set number (`<WeaponSet1>`). `PoE` 2 only.
     pub weapon_sets: BTreeMap<u32, Vec<u32>>,
     /// Legacy passive tree URL from `<URL>`.
@@ -272,6 +275,9 @@ pub struct AttributeOverride {
     pub dex_nodes: Vec<u32>,
     /// Nodes switched to Intelligence.
     pub int_nodes: Vec<u32>,
+    /// Nodes switched to another attribute option (`<other>` children), for example `Damage`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub others: Vec<OtherAttribute>,
     /// XML data of the element that the model does not read.
     #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
     pub unmodelled: Unmodelled,

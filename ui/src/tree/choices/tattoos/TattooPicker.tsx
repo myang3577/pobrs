@@ -7,10 +7,10 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { TattooView, TreeNodeView } from "../../backend/types";
+import type { TattooView, TreeNodeView } from "../../../backend/types";
 import { useCallback, useState } from "react";
-import { ChoiceList } from "./ChoiceList";
-import { ChoicePanel } from "./ChoicePanel";
+import { ChoiceList } from "../ChoiceList";
+import { ChoicePanel } from "../ChoicePanel";
 import type { JSX } from "react";
 import type { TattooChoices } from "./use-tattoo-choice";
 

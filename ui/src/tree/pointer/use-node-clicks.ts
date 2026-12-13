@@ -27,7 +27,9 @@ interface TracedChoiceProps {
 
 /**
  * The node choices. A node click allocates the Shift trace when the trace ends at the node, like
- * upstream, and follows the path to the node otherwise.
+ * upstream, and follows the path to the node otherwise. The path of a node is the trace that ends
+ * at it, so that a picker keeps the trace after the user leaves the tree
+ * (`TreeTab:ModifyAttributePopup`).
  */
 function useTracedChoices(
   props: TracedChoiceProps,
@@ -41,6 +43,7 @@ function useTracedChoices(
     buildGeneration: props.buildGeneration,
     choices: props.nodeChoices,
     hasBuild: props.hasBuild,
+    onAllocatePath: props.onAllocatePath,
     onNodeClick: (nodeId, mode) => {
       const trace = traceRef.current;
       if (trace !== undefined && traceEndsAt(trace, nodeId) && props.onAllocatePath !== undefined) {
@@ -49,7 +52,13 @@ function useTracedChoices(
       return path.handleNodeClick(nodeId, mode);
     },
     onUnallocate: (nodeId) => props.onToggleNode(nodeId, MAIN_WEAPON_SET),
-    pathIn: path.pathIn,
+    pathIn: (nodeId, mode) => {
+      const trace = traceRef.current;
+      if (trace !== undefined && traceEndsAt(trace, nodeId)) {
+        return trace;
+      }
+      return path.pathIn(nodeId, mode);
+    },
     pathTo: path.pathTo,
     tree: props.tree,
   });
