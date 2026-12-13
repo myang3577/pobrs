@@ -140,9 +140,18 @@ pub(super) fn config(skill_id: &str) -> Option<TriggerConfig> {
             ..ON_HIT
         },
         "TriggeredManaFlarePlayer" => TriggerConfig {
+            best: Best::Critical,
+            kind: SourceKind::Spell,
             from_support: true,
             allow_triggered: false,
-            ..ON_CRIT
+            ..ON_HIT
+        },
+        "TriggeredManaFlareAttackPlayer" => TriggerConfig {
+            best: Best::Critical,
+            kind: SourceKind::Attack,
+            from_support: true,
+            allow_triggered: false,
+            ..ON_HIT
         },
         "DoomBlastPlayer" => TriggerConfig {
             allow_triggered: false,
@@ -166,7 +175,16 @@ pub(super) fn config(skill_id: &str) -> Option<TriggerConfig> {
             condition: Condition::Kill,
             ..ON_SUPPORTED_HIT
         },
-        "TriggeredFanTheFlamesPlayer" | "TriggeredFanTheFlamesPlayerTwo" => ON_SUPPORTED_HIT,
+        "TriggeredFanTheFlamesPlayer" | "TriggeredFanTheFlamesPlayerTwo" => TriggerConfig {
+            kind: SourceKind::Attack,
+            ..ON_SUPPORTED_HIT
+        },
+        "TriggeredFanTheFlamesSpellPlayer" | "TriggeredFanTheFlamesSpellPlayerTwo" => {
+            TriggerConfig {
+                kind: SourceKind::Spell,
+                ..ON_SUPPORTED_HIT
+            }
+        }
         _ => return None,
     })
 }
@@ -190,7 +208,9 @@ impl TriggerConfig {
                 .db
                 .sum(ModType::Base, &["TriggerChance"], &triggered.cfg)
         });
-        let on_crit = self.event == Event::CriticalHit || triggered.data("triggerOnCrit") != 0.0;
+        let on_crit = self.event == Event::CriticalHit
+            || triggered.data("triggerOnCrit") != 0.0
+            || triggered.db.flag(&["TriggerOnCrit"], &triggered.cfg);
         let attack = source.skill.has_type("Melee") || source.skill.has_type("Attack");
         let mut chance = TriggerChance {
             chance: 100.0,

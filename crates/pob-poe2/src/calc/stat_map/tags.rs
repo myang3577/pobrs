@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use pob_core::mod_db::{
     ModFlags, ModTag, MultiplierTag, MultiplierThresholdTag, PerStatTag, PercentStatTag,
-    StatThresholdTag,
+    SkillNameTag, StatThresholdTag,
 };
 use pob_data_gen::constants::{StatModTemplate, StatTag};
 use serde_json::Value;
@@ -199,6 +199,26 @@ fn convert_skill_type_tag(
     TagOut::Drop
 }
 
+fn convert_skill_name_tag(tag: &StatTag, neg: bool) -> TagOut {
+    let mut values = names(tag, "skillNameList");
+    values.extend(text(tag, "skillName").map(str::to_owned));
+    if values.is_empty() {
+        return TagOut::Reject;
+    }
+    let (skill_names, name_parts) = if flag_field(tag, "partialMatch") {
+        (Vec::new(), values)
+    } else {
+        (values, Vec::new())
+    };
+    TagOut::Keep(ModTag::SkillName(SkillNameTag {
+        skill_names,
+        neg,
+        summon_skill: flag_field(tag, "summonSkill"),
+        include_transfigured: flag_field(tag, "includeTransfigured"),
+        name_parts,
+    }))
+}
+
 fn convert_distance_ramp(tag: &StatTag) -> TagOut {
     let Some(arr) = tag.fields.get("ramp").and_then(Value::as_array) else {
         return TagOut::Reject;
@@ -252,6 +272,7 @@ fn convert_tag(
             _ => TagOut::Reject,
         },
         "SkillType" => convert_skill_type_tag(tag, types, defer_skill_types, extra),
+        "SkillName" => convert_skill_name_tag(tag, neg),
         "ActorCondition" => match (text(tag, "actor"), text(tag, "var")) {
             (Some(actor), Some(var)) => TagOut::Keep(ModTag::ActorCondition {
                 actor: Some(actor.to_owned()),

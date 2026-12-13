@@ -1,5 +1,7 @@
 //! Gem and granted effect (skill) types of a game data bundle.
 
+mod support_context;
+
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -191,13 +193,47 @@ pub enum SideBar {
     Hide,
 }
 
-/// A granted effect: an active skill or a support.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SkillDef {
+macro_rules! skill_def {
+    ($($(#[$meta:meta])* pub $field:ident : $ty:ty,)*) => {
+        /// A granted effect: an active skill or a support.
+        #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+        #[serde(from = "RawSkillDef")]
+        pub struct SkillDef {
+            $(
+                $(#[$meta])*
+                pub $field: $ty,
+            )*
+        }
+
+        #[derive(Deserialize)]
+        struct RawSkillDef {
+            $(
+                $(#[$meta])*
+                $field: $ty,
+            )*
+        }
+
+        impl From<RawSkillDef> for SkillDef {
+            fn from(raw: RawSkillDef) -> Self {
+                let mut skill = Self {
+                    $( $field: raw.$field, )*
+                };
+                support_context::normalize(&mut skill);
+                skill
+            }
+        }
+    };
+}
+
+skill_def! {
     /// Upstream granted effect id. Unique in a bundle.
     pub id: String,
     /// Display name.
     pub name: String,
+    /// Upstream `supportContext` (`PoE` 2): `"attack"` or `"spell"` for supports that grant both
+    /// versions of a skill. Extracted from the `(<<support_context_...>>)` suffix when loading.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub support_context: Option<String>,
     /// True for support effects.
     pub is_support: bool,
     /// Upstream `color`: the socket color of the effect. `None` for effects without a color.
@@ -350,6 +386,13 @@ pub enum SkillOrigin {
 }
 
 impl SkillDef {
+    /// Display name of the skill, appending `(Attack)` or `(Spell)` when the skill has a
+    /// [`SkillDef::support_context`] (`calcs.getActiveSkillDisplayName`).
+    #[must_use]
+    pub fn display_name(&self) -> String {
+        support_context::display_name(&self.name, self.support_context.as_deref())
+    }
+
     /// Number of parts of a multi-part skill.
     #[must_use]
     pub fn part_count(&self) -> u32 {

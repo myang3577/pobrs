@@ -362,7 +362,7 @@ pub fn group_active_skill_options(
             name: if skill.name.is_empty() {
                 group.gems[gem_index].name_spec.clone()
             } else {
-                skill.name.clone()
+                skill.display_name()
             },
             gem_index,
             skill_id: Some(skill.id.clone()),

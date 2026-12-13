@@ -89,6 +89,9 @@ pub(super) fn resolve_skill_flags(setup: &SkillSetup, weapon: Option<&Weapon>) -
     if has_type("Attack") || has_type("Damage") || has_type("Projectile") {
         flags.insert("hit".to_owned());
     }
+    if has_type("Attack") && !flags.contains("nonWeaponAttack") {
+        flags.insert("attack".to_owned());
+    }
     disambiguate_weapon_range(&mut flags, weapon, has_type("Attack"));
     flags
 }

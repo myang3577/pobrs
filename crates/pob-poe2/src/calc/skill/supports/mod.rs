@@ -315,6 +315,20 @@ pub(in crate::calc) fn instance_level(gem: &GemSpec) -> i32 {
     (gem.level.unwrap_or(1).cast_signed() + gem.corrupt_level).max(1)
 }
 
+/// Difference between the level that a support-granted skill inherits from its supported skill
+/// (excluding the supported gem's corruption level, with a floor of 1) and the level of the
+/// granting support gem (`CalcActiveSkill.lua:457`).
+pub(in crate::calc) fn inherited_level_offset(
+    supported_level: u32,
+    supported_gem: Option<&GemSpec>,
+    support_gem: &GemSpec,
+) -> f64 {
+    let corrupt = supported_gem.map_or(0, |gem| gem.corrupt_level);
+    let inherited = (i64::from(supported_level) - i64::from(corrupt)).max(1);
+    let inherited = i32::try_from(inherited).unwrap_or(i32::MAX);
+    f64::from(inherited) - f64::from(instance_level(support_gem))
+}
+
 /// Level of a support effect: the gem level modifiers of the player apply when they match the gem
 /// that grants the support (`CalcSetup.lua:647`), such as the Blasphemy support of the Blasphemy
 /// gem with `+3 to Level of all Blasphemy Skills`.

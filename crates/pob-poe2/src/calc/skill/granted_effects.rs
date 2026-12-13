@@ -1,5 +1,7 @@
 //! The effects that a gem grants, and the active skills of a socket group.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use pob_core::build_xml::GemSpec;
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SideBar, SkillDef};
 
@@ -94,13 +96,86 @@ fn granted_effects<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Vec<(&'a Skil
         .collect()
 }
 
+/// Attack and spell contexts supported by each support gem instance in a socket group
+/// (`CalcSetup.lua:2433-2445`).
+#[derive(Default, Clone, Copy)]
+struct SupportedContexts {
+    attack: bool,
+    spell: bool,
+}
+
+impl SupportedContexts {
+    fn has_any(self) -> bool {
+        self.attack || self.spell
+    }
+
+    fn matches(self, context: &str) -> bool {
+        match context {
+            "attack" => self.attack,
+            "spell" => self.spell,
+            _ => false,
+        }
+    }
+}
+
+/// Filters support-granted skills with a `support_context` so a support that grants both an attack
+/// and a spell version only grants the versions matching the skills it supports, or its first
+/// version if it supports neither (`CalcSetup.lua:2431-2477`).
+fn filter_support_contexts<'a>(
+    candidates: Vec<(usize, MainSkill<'a>)>,
+    gems: &'a [GemSpec],
+    data: &'a GameDataBundle,
+) -> Vec<(usize, MainSkill<'a>)> {
+    if !candidates
+        .iter()
+        .any(|(_, main)| main.skill.support_context.is_some())
+    {
+        return candidates;
+    }
+    let mut supported: BTreeMap<*const GemSpec, SupportedContexts> = BTreeMap::new();
+    for (_, main) in &candidates {
+        if main.skill.support_context.is_some() {
+            continue;
+        }
+        let mut types = main.skill.skill_types.iter().cloned().collect();
+        let linked = link_supports(gems, data, main.skill, &mut types);
+        let is_attack = types.contains("Attack");
+        let is_spell = types.contains("Spell");
+        for (_, support_gem) in linked {
+            let entry = supported
+                .entry(std::ptr::from_ref(support_gem))
+                .or_default();
+            entry.attack |= is_attack;
+            entry.spell |= is_spell;
+        }
+    }
+    let mut seen_context: BTreeSet<usize> = BTreeSet::new();
+    candidates
+        .into_iter()
+        .filter(|(index, main)| {
+            let Some(context) = main.skill.support_context.as_deref() else {
+                return true;
+            };
+            let first = seen_context.insert(*index);
+            let contexts = main
+                .gem
+                .and_then(|gem| supported.get(&std::ptr::from_ref(gem)).copied());
+            match contexts {
+                Some(contexts) if contexts.has_any() => contexts.matches(context),
+                _ => first,
+            }
+        })
+        .collect()
+}
+
 /// The active skills that the enabled gems of a socket group grant, with the index of the gem:
 /// the skill of each gem, its additional skills, and the skills that support gems grant.
 pub(super) fn active_skills<'a>(
     gems: &'a [GemSpec],
     data: &'a GameDataBundle,
 ) -> impl Iterator<Item = (usize, MainSkill<'a>)> {
-    gems.iter()
+    let candidates: Vec<_> = gems
+        .iter()
         .enumerate()
         .filter(|(_, gem)| gem.enabled)
         .flat_map(move |(index, gem)| {
@@ -108,7 +183,10 @@ pub(super) fn active_skills<'a>(
             granted_effects(data, gem)
                 .into_iter()
                 .filter(|(effect, enabled)| {
-                    *enabled && !effect.is_support && effect.side_bar == SideBar::Show
+                    *enabled
+                        && !effect.is_support
+                        && effect.side_bar == SideBar::Show
+                        && !effect.stat_sets.is_empty()
                 })
                 .map(move |(skill, _)| {
                     let main = MainSkill {
@@ -122,6 +200,8 @@ pub(super) fn active_skills<'a>(
                     (index, main)
                 })
         })
+        .collect();
+    filter_support_contexts(candidates, gems, data).into_iter()
 }
 
 /// The supports of the group that support any active skill of `gem`. Their supported gem

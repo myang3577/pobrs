@@ -6,35 +6,52 @@ use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillOrigin};
 
 use super::{gem_def, gem_skill};
 
-/// The gem of a saved gem that has only a name (`SkillsTab:FindSkillGem`): the one gem with the
-/// name, or `None` when two gems have it, such as the active and the support Unleash. The copy of
-/// a skill that a unique item triggers does not count.
+/// The gem of a saved gem that has only a name (`SkillsTab:FindSkillGem`): the one socketable gem
+/// with the name, or `None` when two gems have it, such as the active and the support Unleash.
+/// Skills granted by items or the passive tree do not count.
 pub(super) fn gem_of_name<'a>(data: &'a GameDataBundle, name: &str) -> Option<&'a GemDef> {
-    let unique_triggered = |def: &GemDef| {
-        data.skill_for_gem(def).is_some_and(|skill| {
-            skill.origin == SkillOrigin::Item
-                && skill.skill_types.iter().any(|t| t == "InbuiltTrigger")
-        })
+    let socketable = |def: &GemDef| {
+        data.skill_for_gem(def)
+            .is_some_and(|skill| skill.origin == SkillOrigin::Gem)
     };
-    let mut found = (data.gems.iter())
-        .filter(|def| def.name.eq_ignore_ascii_case(name) && !unique_triggered(def));
+    let mut found = data
+        .gems
+        .iter()
+        .filter(|def| def.name.eq_ignore_ascii_case(name) && socketable(def));
     match (found.next(), found.next()) {
         (Some(def), None) => Some(def),
-        (Some(_), Some(_)) => None,
-        (None, _) => data.gem_by_name(name),
+        _ => None,
     }
 }
 
 /// Returns `doc` without the skill of each gem whose game ID no gem has, or `None` when no gem
-/// changes. Upstream reads the skill ID of a gem only when the gem has no game ID. So an item
-/// skill that the build saved with a game ID has no skill: no gem grants it.
+/// changes. Upstream reads the skill ID of a gem only when the gem has no game ID. So an item or
+/// passive skill that the build saved with an unknown game ID falls back to name lookup, which
+/// excludes item- and passive-granted skills (`SkillsTab.lua:329-351`, `:1266`).
 pub(in crate::calc) fn with_known_gems(
     doc: &BuildDocument,
     data: &GameDataBundle,
 ) -> Option<BuildDocument> {
     let unknown = |gem: &GemSpec| {
-        let (Some(gem_id), Some(skill_id)) = (gem.gem_id.as_deref(), gem.skill_id.as_deref())
-        else {
+        let Some(gem_id) = gem.gem_id.as_deref() else {
+            return false;
+        };
+        if data.gems.iter().any(|def| def.game_id == gem_id) {
+            return false;
+        }
+        let skill_origin = gem
+            .skill_id
+            .as_deref()
+            .and_then(|id| data.skill_by_id(id))
+            .or_else(|| {
+                data.gem_by_id(gem_id)
+                    .and_then(|def| data.skill_for_gem(def))
+            })
+            .map(|skill| skill.origin);
+        if skill_origin.is_some_and(|origin| origin != SkillOrigin::Gem) {
+            return true;
+        }
+        let Some(skill_id) = gem.skill_id.as_deref() else {
             return false;
         };
         // A gem of a variant has the game ID of another gem, which the data does not keep.
@@ -59,6 +76,7 @@ pub(in crate::calc) fn with_known_gems(
         .flat_map(|group| &mut group.gems)
         .filter(|gem| unknown(gem))
     {
+        gem.gem_id = None;
         gem.skill_id = None;
     }
     Some(doc)
