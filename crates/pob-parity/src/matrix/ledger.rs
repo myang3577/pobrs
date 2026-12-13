@@ -79,11 +79,16 @@ fn files(dir: &Path) -> Result<Vec<PathBuf>, String> {
 /// # Errors
 ///
 /// Returns a message for an unreadable file, and for entries that are repeated, not in order, or of
-/// another game.
+/// another game. A game without a folder has no entries.
 pub(super) fn load(ledger: &Path, game: Game) -> Result<Entries, String> {
     let mut entries = Entries::new();
     let prefix = format!("{game}/");
-    for path in files(&ledger.join(game.as_str()))? {
+    let dir = ledger.join(game.as_str());
+    // Git keeps no empty folder, so a game without known gaps has no folder.
+    if !dir.exists() {
+        return Ok(entries);
+    }
+    for path in files(&dir)? {
         let error = |message: String| format!("{}: {message}", path.display());
         let mut previous = "";
         let text = read(&path)?;
@@ -185,5 +190,18 @@ mod tests {
         );
         assert!(parse("# one\n# two\npoe1/mods/b\n").is_err());
         assert!(parse("poe1/mods/b\n# one\n").is_err());
+    }
+
+    #[test]
+    fn a_game_without_a_folder_has_no_entries() -> Result<(), String> {
+        let dir = std::env::temp_dir().join(format!("pob-parity-ledger-{}", std::process::id()));
+        fs::create_dir_all(dir.join("poe2")).map_err(|err| err.to_string())?;
+        fs::write(dir.join("poe2/mods.txt"), "poe2/mods/a\n").map_err(|err| err.to_string())?;
+        let poe1 = load(&dir, Game::Poe1);
+        let poe2 = load(&dir, Game::Poe2);
+        fs::remove_dir_all(&dir).map_err(|err| err.to_string())?;
+        assert_eq!(poe1?, Entries::new());
+        assert_eq!(poe2?.len(), 1);
+        Ok(())
     }
 }
