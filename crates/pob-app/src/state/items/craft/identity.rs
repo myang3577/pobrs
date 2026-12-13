@@ -2,7 +2,7 @@
 
 use pob_core::Game;
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
-use pob_poe2::item::parse_mod_line;
+use pob_poe2::item::{parse_item_with_data, parse_mod_line};
 
 use super::properties::is_property;
 use super::text::CraftText;
@@ -242,7 +242,7 @@ pub(in crate::state::items) fn resolve_item_base<'a>(
 ) -> Option<&'a BaseItemDef> {
     match game {
         Game::Poe1 => resolve_base(base_name, data),
-        Game::Poe2 => pob_poe2::calc::find_base(data, &pob_poe2::item::parse_item(raw_text))
+        Game::Poe2 => pob_poe2::calc::find_base(data, &parse_item_with_data(raw_text, data))
             .or_else(|| resolve_base(base_name, data)),
     }
 }

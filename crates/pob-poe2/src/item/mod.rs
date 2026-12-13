@@ -1,9 +1,9 @@
 //! `PoE` 2 item text parser (`Item.lua` `ParseRaw` upstream).
 //!
-//! The parser reads both the in-game copy format and the `PoB` export format. It does not read
-//! game data, so it cannot resolve magic item bases or rebuild rune lines, and it does not port
-//! advanced copy (`{ Prefix Modifier ... }`) headers. [`Item::resolve_values`] resolves the rolls
-//! with game data.
+//! The parser reads both the in-game copy format and the `PoB` export format. It uses game data
+//! only to find the base implicits of in-game text, so it cannot resolve magic item bases or
+//! rebuild rune lines, and it does not port advanced copy (`{ Prefix Modifier ... }`) headers.
+//! [`Item::resolve_values`] resolves the rolls with game data.
 
 mod controls;
 mod line;
@@ -22,7 +22,7 @@ use pob_core::item::variant::VariantSelection;
 
 pub use controls::{ItemControlMeta, RollableModLine};
 pub use line::{LineFlag, ModLine, parse_id_list, parse_mod_line};
-pub use parse::parse_item;
+pub use parse::{parse_item, parse_item_with_data};
 pub use pob_core::item::variant::VariantOption;
 pub use range::apply_range;
 pub use raw::CraftModSource;

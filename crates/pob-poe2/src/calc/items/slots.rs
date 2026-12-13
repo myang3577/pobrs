@@ -61,7 +61,7 @@ pub(in crate::calc) fn item_socketed_jewel(
 /// Number of sockets of an equipment item that can hold jewels.
 #[must_use]
 pub fn jewel_socket_count(item: &RawItem) -> u32 {
-    Item::from_raw_item(item).jewel_sockets
+    Item::from_raw_item(item, None).jewel_sockets
 }
 
 /// Whether a jewel with base `jewel_base` fits the jewel sockets of `item`.
@@ -70,7 +70,7 @@ pub fn jewel_socket_count(item: &RawItem) -> u32 {
 /// `canSocketJewelBase` and `IsItemValidForSlot`). An item without such a line takes any base.
 #[must_use]
 pub fn jewel_socket_accepts(item: &RawItem, jewel_base: &str) -> bool {
-    let item = Item::from_raw_item(item);
+    let item = Item::from_raw_item(item, None);
     let allowed: Vec<String> = item
         .active_lines()
         .into_iter()
@@ -251,9 +251,9 @@ fn off_hand_compatible(
     data: &GameDataBundle,
     has_flag: impl FnOnce(&str) -> bool,
 ) -> Option<bool> {
-    let off = Item::from_raw_item(off);
+    let off = Item::from_raw_item(off, Some(data));
     let off_base = find_base(data, &off)?;
-    let Some(main) = main.map(Item::from_raw_item) else {
+    let Some(main) = main.map(|main| Item::from_raw_item(main, Some(data))) else {
         return Some(fits_main_hand(None, off_base, off.rarity));
     };
     Some(find_base(data, &main).is_none_or(|main| {

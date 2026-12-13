@@ -16,6 +16,7 @@ mod slots;
 mod worn;
 
 pub use base::find_base;
+pub(crate) use base::is_base_skill_implicit;
 pub(super) use bonus_effect::apply as apply_bonus_effects;
 pub(super) use breakdown::{breakdown_item_source, colored_item_name};
 pub use card::{build_planner_item_text, item_card};
@@ -214,7 +215,7 @@ pub(super) fn allocated_name(text: &str) -> Option<&str> {
 
 /// Enabled modifier lines of an item. Catalysts, magnitudes, and runes do not scale their values.
 pub(super) fn unscaled_lines(raw: &RawItem) -> Vec<String> {
-    Item::from_raw_item(raw)
+    Item::from_raw_item(raw, None)
         .active_lines()
         .into_iter()
         .filter(|line| !line.has(LineFlag::Disabled))
@@ -244,7 +245,7 @@ pub(super) fn jewel_radius_label(raw: &RawItem) -> Option<String> {
 }
 
 fn read_item(raw: &RawItem, data: &GameDataBundle) -> Item {
-    let mut item = Item::from_raw_item(raw);
+    let mut item = Item::from_raw_item(raw, Some(data));
     item.resolve_values(&data.mod_scalability);
     item
 }

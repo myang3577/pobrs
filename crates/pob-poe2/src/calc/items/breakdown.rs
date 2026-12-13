@@ -16,7 +16,7 @@ fn equipped_item(doc: &BuildDocument, slot: &str) -> Option<Item> {
         doc.items
             .iter()
             .find(|raw| raw.id == id)
-            .map(Item::from_raw_item)
+            .map(|raw| Item::from_raw_item(raw, None))
     })
 }
 

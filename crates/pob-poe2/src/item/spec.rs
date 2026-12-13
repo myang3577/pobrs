@@ -54,6 +54,28 @@ pub fn spec_number(value: &str) -> Option<f64> {
 
 use super::Requirements;
 
+/// Truncates a spec number to `u32`. Negative and huge values become 0 or `u32::MAX`.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "saturating cast of a parsed spec value"
+)]
+pub(super) const fn to_u32(value: f64) -> u32 {
+    value as u32
+}
+
+pub(super) const fn to_usize(value: f64) -> usize {
+    to_u32(value) as usize
+}
+
+pub(super) fn spec_to_id(value: &str) -> Option<u32> {
+    spec_number(value).map(to_u32)
+}
+
+pub(super) fn to_u32_or_zero(value: &str) -> u32 {
+    spec_number(value).map_or(0, to_u32)
+}
+
 /// Parses requirement text such as `Level 52, 65 (augmented) Str, Dex 20`.
 pub(super) fn parse_requirements(text: &str, req: &mut Requirements) {
     for part in text.split(',') {
@@ -64,16 +86,7 @@ pub(super) fn parse_requirements(text: &str, req: &mut Requirements) {
         let number = words
             .iter()
             .find_map(|w| w.parse::<f64>().ok())
-            .map_or(0, |value| {
-                #[expect(
-                    clippy::cast_possible_truncation,
-                    clippy::cast_sign_loss,
-                    reason = "saturating cast of a parsed requirement value"
-                )]
-                {
-                    value as u32
-                }
-            });
+            .map_or(0, to_u32);
         for word in &words {
             match *word {
                 "Level" => req.level = number,

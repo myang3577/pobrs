@@ -1,6 +1,8 @@
 //! Item parser tests, ported from `TestItemParse_spec.lua` and real `PoE` 2 builds.
 
-use pob_poe2::item::{ItemState, LineFlag, Rarity};
+use pob_data_gen::game_data::GameDataBundle;
+use pob_poe2::item::{ItemState, LineFlag, Rarity, parse_item_with_data};
+use serde_json::json;
 
 /// Parses item text. `@IMPL_COUNT@` stands for the spec name, which the `typos` fixer rewrites when
 /// it is written whole.
@@ -321,8 +323,21 @@ fn has_line_anywhere(item: &pob_poe2::item::Item, needle: &str) -> bool {
         || has_line_containing(&item.explicit_lines, needle)
 }
 
+/// Game data with the base `Stoic Sceptre`, whose implicit grants Discipline.
+fn stoic_sceptre_data() -> Result<GameDataBundle, serde_json::Error> {
+    serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe2", "upstream_commit": "test", "gems": [], "skills": [],
+        "bases": [{"implicit_mod_types": [], "name": "Stoic Sceptre", "item_type": "Sceptre",
+            "tags": ["sceptre"], "implicit": "Grants Skill: Level (1-20) Discipline",
+            "req_level": 1, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false,
+            "granted_skills_have_no_reservation": false}],
+    })))
+}
+
+/// A granted skill section makes only the base implicit an implicit (`baseHasImplicitLine`).
 #[test]
-fn keeps_unsupported_explicits_after_granted_skill_section() {
+fn keeps_unsupported_explicits_after_granted_skill_section() -> Result<(), serde_json::Error> {
+    let data = stoic_sceptre_data()?;
     let header = "\
 Item Class: Sceptres
 Rarity: Unique
@@ -367,7 +382,7 @@ Companions deal 83(50-100)% increased damage to your Marked targets
 { Unique Modifier }
 You can have any number of Companions of different types — Unscalable Value";
     for body in [plain_body, advanced_body] {
-        let item = parse_item(&format!("{header}\n{body}\n{footer}"));
+        let item = parse_item_with_data(&format!("{header}\n{body}\n{footer}"), &data);
         assert!(has_line_containing(
             &item.explicit_lines,
             "You can have any number of Companions of different types"
@@ -375,24 +390,36 @@ You can have any number of Companions of different types — Unscalable Value";
         assert!(!has_line_anywhere(&item, "Darkness howls"));
         assert!(!has_line_anywhere(&item, "The moon listens"));
         assert_eq!(
-            item.implicit_lines.first().map(|m| m.line.as_str()),
-            Some("Grants Skill: Level 19 Discipline")
+            lines(&item.implicit_lines),
+            ["Grants Skill: Level 19 Discipline"]
+        );
+        assert_eq!(
+            item.explicit_lines.first().map(|m| m.line.as_str()),
+            Some("Grants Skill: Level 19 Azmerian Wolf")
         );
     }
+    Ok(())
 }
 
-fn rare_sceptre_with_explicits(explicits: &str, trailer: &str) -> pob_poe2::item::Item {
-    parse_item(&format!(
-        "Item Class: Sceptres\nRarity: Rare\nDoom Song\nStoic Sceptre\n--------\n\
-         Spirit: 100\n--------\nRequires: Level 62, 12 Int\n--------\nItem Level: 80\n\
-         --------\nGrants Skill: Level 19 Discipline\n--------\n{explicits}\n--------\n{trailer}"
+fn rare_sceptre_with_explicits(
+    explicits: &str,
+    trailer: &str,
+) -> Result<pob_poe2::item::Item, serde_json::Error> {
+    Ok(parse_item_with_data(
+        &format!(
+            "Item Class: Sceptres\nRarity: Rare\nDoom Song\nStoic Sceptre\n--------\n\
+             Spirit: 100\n--------\nRequires: Level 62, 12 Int\n--------\nItem Level: 80\n\
+             --------\nGrants Skill: Level 19 Discipline\n--------\n{explicits}\n--------\n\
+             {trailer}"
+        ),
+        &stoic_sceptre_data()?,
     ))
 }
 
 #[test]
-fn sceptre_with_only_supported_mods_after_granted_skill_section() {
+fn sceptre_with_only_supported_mods_after_granted_skill_section() -> Result<(), serde_json::Error> {
     let item =
-        rare_sceptre_with_explicits("+30 to Intelligence\n20% increased Spirit", "Corrupted");
+        rare_sceptre_with_explicits("+30 to Intelligence\n20% increased Spirit", "Corrupted")?;
     assert_eq!(
         lines(&item.implicit_lines),
         ["Grants Skill: Level 19 Discipline"]
@@ -401,15 +428,16 @@ fn sceptre_with_only_supported_mods_after_granted_skill_section() {
         lines(&item.explicit_lines),
         ["+30 to Intelligence", "20% increased Spirit"]
     );
+    Ok(())
 }
 
 #[test]
-fn keeps_granted_skill_inside_explicit_block_explicit() {
+fn keeps_granted_skill_inside_explicit_block_explicit() -> Result<(), serde_json::Error> {
     let item = rare_sceptre_with_explicits(
         "Grants Skill: Level 10 Fireball\n+30 to Intelligence\n\
          You can have any number of Companions of different types",
         "A line of flavour text",
-    );
+    )?;
     assert_eq!(
         lines(&item.implicit_lines),
         ["Grants Skill: Level 19 Discipline"]
@@ -427,4 +455,5 @@ fn keeps_granted_skill_inside_explicit_block_explicit() {
         "You can have any number of Companions of different types"
     ));
     assert!(!has_line_anywhere(&item, "A line of flavour text"));
+    Ok(())
 }

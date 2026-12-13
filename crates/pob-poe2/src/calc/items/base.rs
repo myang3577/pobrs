@@ -25,6 +25,19 @@ pub fn find_base<'a>(data: &'a GameDataBundle, item: &Item) -> Option<&'a BaseIt
         .copied()
 }
 
+/// Whether `line` is a `Grants Skill` implicit of a base that the item can have
+/// (`baseHasImplicitLine`). A range of the implicit matches any value.
+pub(crate) fn is_base_skill_implicit(data: &GameDataBundle, item: &Item, line: &str) -> bool {
+    let Some(name) = base_name(data, item) else {
+        return false;
+    };
+    let key = match_key(line);
+    data.bases_by_name(name)
+        .flat_map(|base| base.implicit.iter().flat_map(|text| text.lines()))
+        .filter(|implicit| implicit.starts_with("Grants Skill:"))
+        .any(|implicit| implicit == line || match_key(implicit) == key)
+}
+
 fn base_name<'a>(data: &'a GameDataBundle, item: &'a Item) -> Option<&'a str> {
     let known = |name: &&str| data.base_by_name(name).is_some();
     let written = item.base_name.as_deref();

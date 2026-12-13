@@ -3,11 +3,16 @@
 use std::ops::Range;
 
 use pob_core::item::variant::parse_group_selection;
+use pob_data_gen::game_data::GameDataBundle;
 
+use crate::calc::is_base_skill_implicit;
 use crate::mod_parser::parse_shared;
 
 use super::line::parse_mod_line;
-use super::spec::{parse_requirements, parse_spec, spec_damage_pairs, spec_number};
+use super::spec::{
+    parse_requirements, parse_spec, spec_damage_pairs, spec_number, spec_to_id, to_u32,
+    to_u32_or_zero, to_usize,
+};
 use super::stage::{StageTracker, is_granted_skill_section};
 use super::{Affix, CATALYSTS, Catalyst, Item, ItemState, LineFlag, ModLine, Rarity};
 
@@ -42,21 +47,30 @@ const IGNORED_SPECS: &[&str] = &[
     "Reload Time",
 ];
 
-/// Parses `PoE` 2 item text, in the in-game copy format or the `PoB` export format.
+/// Parses `PoE` 2 item text, in the in-game copy format or the `PoB` export format. Without game
+/// data, no line of in-game text is a base implicit (see [`parse_item_with_data`]).
 #[must_use]
 pub fn parse_item(raw: &str) -> Item {
-    parse_item_seeded(raw, Item::default())
+    parse_item_seeded(raw, Item::default(), None)
+}
+
+/// Parses `PoE` 2 item text. A `Grants Skill` line of in-game text that is an implicit of the base
+/// goes to the implicits (`baseHasImplicitLine` upstream).
+#[must_use]
+pub fn parse_item_with_data(raw: &str, data: &GameDataBundle) -> Item {
+    parse_item_seeded(raw, Item::default(), Some(data))
 }
 
 /// Parses item text into `seed`, which holds selections from outside the text.
-pub(super) fn parse_item_seeded(raw: &str, seed: Item) -> Item {
-    parse_with_sources(raw, seed, None)
+pub(super) fn parse_item_seeded(raw: &str, seed: Item, data: Option<&GameDataBundle>) -> Item {
+    parse_with_sources(raw, seed, None, data)
 }
 
 pub(super) fn parse_with_sources(
     raw: &str,
     seed: Item,
     sources: Option<&mut Vec<ModSource>>,
+    data: Option<&GameDataBundle>,
 ) -> Item {
     let (line_numbers, lines): (Vec<usize>, Vec<&str>) = raw
         .lines()
@@ -76,6 +90,7 @@ pub(super) fn parse_with_sources(
         implicit_count: None,
         skipped_runes: 0,
         sources,
+        data,
     };
     parser.parse_header();
     parser.parse_body();
@@ -99,6 +114,8 @@ struct Parser<'a, 's> {
     implicit_count: Option<usize>,
     skipped_runes: usize,
     sources: Option<&'s mut Vec<ModSource>>,
+    /// Game data to find the implicits of the base.
+    data: Option<&'a GameDataBundle>,
 }
 
 impl<'a> Parser<'a, '_> {
@@ -181,17 +198,29 @@ impl<'a> Parser<'a, '_> {
         if line == "Prefixes:" {
             self.stage.on_explicit_marker();
         }
+        let base_implicit = self.is_base_implicit(line);
         if let Some((name, value)) = parse_spec(line) {
             if self.apply_spec(name, value) {
                 return;
             }
-            // Upstream treats any other `Name: value` line as an explicit modifier, except inside
-            // a granted skill section.
-            if !self.in_granted_skill_section {
+            // Upstream treats any other `Name: value` line as an explicit modifier, except a base
+            // implicit or a line of a granted skill section.
+            if !base_implicit && !self.in_granted_skill_section {
                 self.stage.on_explicit_marker();
             }
         }
-        self.add_mod_line(line);
+        self.add_mod_line(line, base_implicit);
+    }
+
+    /// Whether a line of in-game text is a `Grants Skill` implicit of the base
+    /// (`lineIsBaseImplicit` upstream).
+    fn is_base_implicit(&self, line: &str) -> bool {
+        self.sections
+            && !self.item.states.contains(&ItemState::Crafted)
+            && line.starts_with("Grants Skill:")
+            && self
+                .data
+                .is_some_and(|data| is_base_skill_implicit(data, &self.item, line))
     }
 
     /// Skips a reminder text block `(...)` that can span lines.
@@ -392,7 +421,7 @@ impl<'a> Parser<'a, '_> {
         !self.sections || self.item_level_seen || self.implicit_count.is_some()
     }
 
-    fn add_mod_line(&mut self, raw: &str) {
+    fn add_mod_line(&mut self, raw: &str, base_implicit: bool) {
         let mut line = parse_mod_line(raw);
         if line.line.is_empty() || (line.flags.is_empty() && !self.can_be_mod_line()) {
             return;
@@ -412,7 +441,7 @@ impl<'a> Parser<'a, '_> {
                 self.item.states.insert(state);
             }
         }
-        let section = self.section_for(&line);
+        let section = self.section_for(&line, base_implicit);
         if let Some(sources) = self.sources.as_mut() {
             sources.push(ModSource {
                 lines: start..self.pos,
@@ -456,7 +485,7 @@ impl<'a> Parser<'a, '_> {
     }
 
     /// Picks the list for a line. The implicit count includes enchant and rune lines.
-    fn section_for(&self, line: &ModLine) -> ModSection {
+    fn section_for(&self, line: &ModLine, base_implicit: bool) -> ModSection {
         let item = &self.item;
         let placed = item.rune_lines.len()
             + self.skipped_runes
@@ -466,7 +495,7 @@ impl<'a> Parser<'a, '_> {
             ModSection::Rune
         } else if line.has(LineFlag::Enchant) {
             ModSection::Enchant
-        } else if self.in_granted_skill_section
+        } else if base_implicit
             || line.has(LineFlag::Implicit)
             || self.implicit_count.is_some_and(|n| placed < n)
         {
@@ -512,28 +541,6 @@ pub(super) enum ModSection {
 pub(super) struct ModSource {
     pub(super) lines: Range<usize>,
     pub(super) section: ModSection,
-}
-
-/// Truncates a spec number to `u32`. Negative and huge values become 0 or `u32::MAX`.
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "saturating cast of a parsed spec value"
-)]
-fn to_u32(value: f64) -> u32 {
-    value as u32
-}
-
-fn to_usize(value: f64) -> usize {
-    to_u32(value) as usize
-}
-
-fn spec_to_id(value: &str) -> Option<u32> {
-    spec_number(value).map(to_u32)
-}
-
-fn to_u32_or_zero(value: &str) -> u32 {
-    spec_number(value).map_or(0, to_u32)
 }
 
 /// Parses a `Prefix:` or `Suffix:` value such as `{range:0.5}IncreasedLife3`.

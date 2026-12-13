@@ -161,7 +161,7 @@ fn skills_of_lines<'a>(
 /// Whether the item can have a [`SkillLine::Grants`] line. Reading the lines of an item is slow.
 /// Source of the socket group of a skill of `item` (`modSource`, `Item.lua:1427-1429`).
 fn item_source(item: &RawItem) -> String {
-    let parsed = Item::from_raw_item(item);
+    let parsed = Item::from_raw_item(item, None);
     let without_variant = |name: &str| match name.split_once(" (") {
         Some((name, rest)) if rest.ends_with(')') => name.to_owned(),
         _ => name.to_owned(),
@@ -233,7 +233,7 @@ impl<'a> SlotItems<'a, '_> {
         let base = self
             .equipped(slot)
             .filter(|_| self.is_valid(slot))
-            .and_then(|item| find_base(self.data, &Item::from_raw_item(item)));
+            .and_then(|item| find_base(self.data, &Item::from_raw_item(item, Some(self.data))));
         match base {
             Some(base) if base.tags.iter().any(|tag| tag == "buckler") => "Buckler",
             Some(base) if base.weapon.is_some() => {

@@ -98,7 +98,7 @@ fn anointed_nodes(
         if nodes.is_empty() {
             continue;
         }
-        let source = Item::from_raw_item(raw).name;
+        let source = Item::from_raw_item(raw, None).name;
         anointed.extend(nodes.into_iter().map(|node| AnointedNode {
             node_id: node.id,
             name: node.name.clone(),
@@ -124,7 +124,7 @@ fn jewel_radii(
             affected_nodes.sort_unstable();
             Some(JewelRadiusHighlight {
                 socket_id: jewel.socket,
-                item_name: Item::from_raw_item(find_item(doc, jewel.item_id)?).name,
+                item_name: Item::from_raw_item(find_item(doc, jewel.item_id)?, None).name,
                 inner_radius,
                 outer_radius,
                 affected_nodes,
