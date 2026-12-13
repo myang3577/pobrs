@@ -14,9 +14,12 @@ use super::radius::socketed_radii;
 use super::timeless::timeless_annotations;
 use super::{
     active_sockets, active_spec, allocated_node, inactive_weapon_set_nodes, tree_node_inc_totals,
+    tree_slot_flags,
 };
 use crate::calc::config::ConfigView;
-use crate::calc::items::{allocated_name, enabled_lines, item_socketed_jewel, slot_in_use};
+use crate::calc::items::{
+    allocated_name, enabled_lines, equipment_slot_available, item_socketed_jewel, slot_in_use,
+};
 use crate::calc::setup::active_item_set;
 use crate::item::Item;
 
@@ -41,9 +44,10 @@ pub fn passive_tree_annotations(
     let (active, _) = active_sockets(doc, spec, &skipped, ignore_limits);
     let inc_totals = tree_node_inc_totals(tree, doc, spec, &skipped);
     let (_, time_lost_radius_inc) = inc_totals;
+    let slot_flags = tree_slot_flags(tree, doc, spec, &skipped);
     PassiveTreeAnnotations {
         class_start_paths: Vec::new(),
-        anointed_nodes: anointed_nodes(doc, spec, (tree, bundle), &active),
+        anointed_nodes: anointed_nodes(doc, spec, (tree, bundle), &active, slot_flags),
         timeless_nodes: timeless_annotations(doc, spec, tree, bundle, &active),
         jewel_radii: jewel_radii(doc, spec, (tree, bundle), &active, time_lost_radius_inc),
         threshold_sockets: threshold_sockets(
@@ -66,9 +70,13 @@ fn anointed_nodes(
     spec: &TreeSpec,
     (tree, bundle): (&PassiveTreeData, &GameDataBundle),
     active: &BTreeSet<u32>,
+    (third_ring, prosperos_coins): (bool, bool),
 ) -> Vec<AnointedNode> {
     let gear = active_item_set(doc).into_iter().flat_map(|set| {
         set.slots.iter().filter_map(|slot| {
+            if !equipment_slot_available(&slot.name, third_ring, prosperos_coins) {
+                return None;
+            }
             let used = slot.item_id != 0 && slot_in_use(&slot.name, set.use_second_weapon_set);
             item_socketed_jewel(doc, set, slot).or(used.then_some(slot.item_id))
         })
@@ -90,7 +98,7 @@ fn anointed_nodes(
         if nodes.is_empty() {
             continue;
         }
-        let source = Item::from_raw_item(raw).name;
+        let source = Item::from_raw_item(raw, None).name;
         anointed.extend(nodes.into_iter().map(|node| AnointedNode {
             node_id: node.id,
             name: node.name.clone(),
@@ -116,7 +124,7 @@ fn jewel_radii(
             affected_nodes.sort_unstable();
             Some(JewelRadiusHighlight {
                 socket_id: jewel.socket,
-                item_name: Item::from_raw_item(find_item(doc, jewel.item_id)?).name,
+                item_name: Item::from_raw_item(find_item(doc, jewel.item_id)?, None).name,
                 inner_radius,
                 outer_radius,
                 affected_nodes,

@@ -13,7 +13,11 @@ use crate::item::{Item, LineFlag, Rarity};
 
 /// Records which of the slots that a modifier gives the build has.
 pub(in crate::calc) fn record_slot_flags(env: &Env, out: &mut CalcOutput) {
-    for name in ["AdditionalRingSlot", "SocketRunesOnCharacter"] {
+    for name in [
+        "AdditionalRingSlot",
+        "EnableProsperosCoins",
+        "SocketRunesOnCharacter",
+    ] {
         if env.has_flag(name) {
             out.set_flag(name, true);
         }
@@ -57,7 +61,7 @@ pub(in crate::calc) fn item_socketed_jewel(
 /// Number of sockets of an equipment item that can hold jewels.
 #[must_use]
 pub fn jewel_socket_count(item: &RawItem) -> u32 {
-    Item::from_raw_item(item).jewel_sockets
+    Item::from_raw_item(item, None).jewel_sockets
 }
 
 /// Whether a jewel with base `jewel_base` fits the jewel sockets of `item`.
@@ -66,7 +70,7 @@ pub fn jewel_socket_count(item: &RawItem) -> u32 {
 /// `canSocketJewelBase` and `IsItemValidForSlot`). An item without such a line takes any base.
 #[must_use]
 pub fn jewel_socket_accepts(item: &RawItem, jewel_base: &str) -> bool {
-    let item = Item::from_raw_item(item);
+    let item = Item::from_raw_item(item, None);
     let allowed: Vec<String> = item
         .active_lines()
         .into_iter()
@@ -159,8 +163,14 @@ pub(super) fn disabled_slots(
 
 /// Whether the passives make an equipment slot available.
 #[must_use]
-pub fn equipment_slot_available(slot: &str, third_ring: bool) -> bool {
-    slot != "Ring 3" || third_ring
+pub fn equipment_slot_available(slot: &str, third_ring: bool, prosperos_coins: bool) -> bool {
+    if slot == "Ring 3" {
+        third_ring
+    } else if slot.starts_with("Prospero's Coin") {
+        prosperos_coins
+    } else {
+        true
+    }
 }
 
 /// Whether the item in `slot` counts. `has_flag` tells whether the passives set a flag.
@@ -172,7 +182,9 @@ pub(in crate::calc) fn valid_slot(
     has_flag: impl FnOnce(&str) -> bool,
 ) -> bool {
     if slot.name == "Ring 3" {
-        equipment_slot_available(&slot.name, has_flag("AdditionalRingSlot"))
+        has_flag("AdditionalRingSlot")
+    } else if slot.name.starts_with("Prospero's Coin") {
+        has_flag("EnableProsperosCoins")
     } else {
         valid_off_hand(doc, set, slot, data, has_flag)
     }
@@ -239,9 +251,9 @@ fn off_hand_compatible(
     data: &GameDataBundle,
     has_flag: impl FnOnce(&str) -> bool,
 ) -> Option<bool> {
-    let off = Item::from_raw_item(off);
+    let off = Item::from_raw_item(off, Some(data));
     let off_base = find_base(data, &off)?;
-    let Some(main) = main.map(Item::from_raw_item) else {
+    let Some(main) = main.map(|main| Item::from_raw_item(main, Some(data))) else {
         return Some(fits_main_hand(None, off_base, off.rarity));
     };
     Some(find_base(data, &main).is_none_or(|main| {

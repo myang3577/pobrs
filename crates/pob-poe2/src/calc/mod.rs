@@ -31,6 +31,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
 pub use breakdown::{CalcError, SUPPORTED_BREAKDOWN_STATS, stat_breakdown, stat_breakdown_with};
+pub(crate) use items::is_base_skill_implicit;
 pub use items::{build_planner_item_text, character_runes, item_card};
 pub use items::{compatible_runes, find_base, resolved_runes, rune_influences};
 pub use items::{

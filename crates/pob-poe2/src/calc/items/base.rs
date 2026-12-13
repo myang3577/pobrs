@@ -25,6 +25,60 @@ pub fn find_base<'a>(data: &'a GameDataBundle, item: &Item) -> Option<&'a BaseIt
         .copied()
 }
 
+/// Whether `line` is a `Grants Skill` implicit of a base that the item can have
+/// (`baseHasImplicitLine`). A range of the implicit matches any value.
+pub(crate) fn is_base_skill_implicit(data: &GameDataBundle, item: &Item, line: &str) -> bool {
+    let Some(name) = base_name(data, item) else {
+        return false;
+    };
+    data.bases_by_name(name)
+        .flat_map(|base| base.implicit.iter().flat_map(|text| text.lines()))
+        .filter(|implicit| implicit.starts_with("Grants Skill:"))
+        .any(|implicit| matches_implicit(implicit, line))
+}
+
+/// Whether `line` is the text of `implicit`, where each `(min-max)` range of the implicit
+/// matches one or more digits. Other numbers and the letters must be the same, as upstream
+/// matches the implicit with each range replaced by `%d+`.
+fn matches_implicit(implicit: &str, line: &str) -> bool {
+    let mut rest = line;
+    let mut pattern = implicit;
+    while !pattern.is_empty() {
+        if let Some(len) = range_len(pattern) {
+            let digits = rest
+                .find(|c: char| !c.is_ascii_digit())
+                .unwrap_or(rest.len());
+            if digits == 0 {
+                return false;
+            }
+            rest = &rest[digits..];
+            pattern = &pattern[len..];
+        } else {
+            let Some(first) = pattern.chars().next() else {
+                break;
+            };
+            let Some(stripped) = rest.strip_prefix(first) else {
+                return false;
+            };
+            rest = stripped;
+            pattern = &pattern[first.len_utf8()..];
+        }
+    }
+    rest.is_empty()
+}
+
+/// Byte length of the `(min-max)` range of whole numbers at the start of `text`.
+fn range_len(text: &str) -> Option<usize> {
+    let inner = text.strip_prefix('(')?;
+    let min = inner.find(|c: char| !c.is_ascii_digit())?;
+    let after_min = inner[min..].strip_prefix('-').filter(|_| min > 0)?;
+    let max = after_min.find(|c: char| !c.is_ascii_digit())?;
+    after_min[max..]
+        .starts_with(')')
+        .then_some(1 + min + 1 + max + 1)
+        .filter(|_| max > 0)
+}
+
 fn base_name<'a>(data: &'a GameDataBundle, item: &'a Item) -> Option<&'a str> {
     let known = |name: &&str| data.base_by_name(name).is_some();
     let written = item.base_name.as_deref();
@@ -150,4 +204,40 @@ fn value_len(text: &str) -> Option<usize> {
     (range.starts_with(|c: char| c.is_ascii_digit() || c == '-')
         && range.chars().all(|c| number(c) || c == '-'))
     .then(|| range.len() + 2)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::matches_implicit;
+
+    #[test]
+    fn a_range_of_the_implicit_matches_any_level() {
+        let implicit = "Grants Skill: Level (1-20) Discipline";
+        assert!(matches_implicit(
+            implicit,
+            "Grants Skill: Level 15 Discipline"
+        ));
+        assert!(!matches_implicit(
+            implicit,
+            "Grants Skill: Level Discipline"
+        ));
+        assert!(!matches_implicit(
+            implicit,
+            "Grants Skill: Level 15 Purity of Fire"
+        ));
+    }
+
+    #[test]
+    fn a_fixed_level_of_the_implicit_must_be_the_same() {
+        let implicit = "Grants Skill: Level 11 Discipline";
+        assert!(matches_implicit(implicit, implicit));
+        assert!(!matches_implicit(
+            implicit,
+            "Grants Skill: Level 15 Discipline"
+        ));
+        assert!(!matches_implicit(
+            implicit,
+            "grants skill: level 11 discipline"
+        ));
+    }
 }

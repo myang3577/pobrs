@@ -193,7 +193,10 @@ fn item_can_socket(
         return def.socket_limit.is_some_and(|limit| limit > 0);
     }
     match item_type {
-        Some("Jewel" | "Flask" | "Tincture" | "Charm" | "Graft" | "Amulet" | "Quiver") => false,
+        Some(
+            "Jewel" | "Flask" | "Tincture" | "Charm" | "Graft" | "Amulet" | "Quiver"
+            | "Prospero's Coin",
+        ) => false,
         Some("Ring") => contains_word(base_name, "unset"),
         Some("Belt") => contains_word(base_name, "stygian") || contains_word(base_name, "vise"),
         _ => true,
@@ -218,7 +221,7 @@ pub(super) fn compute_capabilities(
     let can_influence = game == Game::Poe1
         && !matches!(
             item_type.as_deref(),
-            Some("Jewel" | "Flask" | "Tincture" | "Charm" | "Graft")
+            Some("Jewel" | "Flask" | "Tincture" | "Charm" | "Graft" | "Prospero's Coin")
         );
     let can_socket = item_can_socket(base_name, sockets, item_type.as_deref(), base, mods);
     CraftCapabilities {

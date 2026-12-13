@@ -373,3 +373,30 @@ fn parallel_power_matches_sequential_evaluation() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn poe2_max_hit_power_stats_compute_ehp() -> TestResult {
+    let tree = [
+        test_node(1, "Start", "class_start", &[2], &[]),
+        test_node(2, "Vigor", "notable", &[], &["+50 to maximum Life"]),
+    ];
+    let snapshot = poe2_state_with(&tree, "1", "")?.node_power_snapshot()?;
+    for stat in [
+        "PhysicalMaximumHitTaken",
+        "LightningMaximumHitTaken",
+        "ColdMaximumHitTaken",
+        "FireMaximumHitTaken",
+        "ChaosMaximumHitTaken",
+    ] {
+        let result = snapshot.compute(&NodePowerRequest {
+            metric: PowerMetric::Stat(stat.to_owned()),
+            max_depth: None,
+            weapon_set: 0,
+        })?;
+        assert!(
+            entry(&result, 2)?.power > 0.0,
+            "expected positive {stat} power for +50 Life node"
+        );
+    }
+    Ok(())
+}

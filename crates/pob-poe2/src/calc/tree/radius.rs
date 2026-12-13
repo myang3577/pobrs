@@ -163,7 +163,7 @@ pub(super) struct RadiusJewel {
 }
 
 fn is_non_unique_time_lost_jewel(raw: &RawItem, data: &GameDataBundle) -> bool {
-    let item = Item::from_raw_item(raw);
+    let item = Item::from_raw_item(raw, Some(data));
     if matches!(item.rarity, Rarity::Unique | Rarity::Relic) {
         return false;
     }

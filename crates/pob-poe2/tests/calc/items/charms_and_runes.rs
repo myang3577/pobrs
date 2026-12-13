@@ -206,9 +206,12 @@ fn rune_catalog_matches_broad_specific_and_overridden_slots() -> Result<(), Stri
     let mut focus = plain_base("Antler Focus", "Focus", &["armour", "focus"]);
     focus["armour"] = armour;
     let sword = weapon_base("Broadsword", "One Handed Sword", 1.0, 5.0, 1.2, None);
-    let mut buckler = plain_base("Leather Buckler", "Shield", &["armour", "shield"]);
-    buckler["sub_type"] = json!("Evasion");
-    buckler["armour"] = body["armour"].clone();
+    let shield = |name: &str, sub_type: &str| {
+        let mut base = plain_base(name, "Shield", &["armour", "shield"]);
+        base["sub_type"] = json!(sub_type);
+        base["armour"] = body["armour"].clone();
+        base
+    };
     let wand = plain_base("Withered Wand", "Wand", &["wand"]);
     let slots = [
         "weapon",
@@ -216,7 +219,10 @@ fn rune_catalog_matches_broad_specific_and_overridden_slots() -> Result<(), Stri
         "body armour",
         "caster",
         "focus",
+        "tower shield",
         "buckler",
+        "targe",
+        "crest shield",
         "shield",
     ];
     let runes = slots.map(|slot| {
@@ -224,7 +230,16 @@ fn rune_catalog_matches_broad_specific_and_overridden_slots() -> Result<(), Stri
             "name": slot, "slots": [{ "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "slot": slot, "kind": "Rune", "lines": [], "bonded": [] }]
         })
     });
-    let bases = json!([sword, body, focus, buckler, wand]);
+    let bases = json!([
+        sword,
+        body,
+        focus,
+        shield("Splintered Tower Shield", "Armour"),
+        shield("Leather Buckler", "Evasion"),
+        shield("Hardwood Targe", "Armour/Evasion"),
+        shield("Blazon Crest Shield", "Armour/Energy Shield"),
+        wand,
+    ]);
     let data = serde_json::from_value(rune_data(&bases, &runes)).map_err(|e| e.to_string())?;
     let compatible = |base| {
         let item = parse_item(&format!("Rarity: Normal\n{base}\nSockets: S"));
@@ -243,7 +258,16 @@ fn rune_catalog_matches_broad_specific_and_overridden_slots() -> Result<(), Stri
         ),
         ["armour", "focus"],
     );
+    assert_eq!(
+        compatible("Splintered Tower Shield"),
+        ["armour", "tower shield"]
+    );
     assert_eq!(compatible("Leather Buckler"), ["armour", "buckler"]);
+    assert_eq!(compatible("Hardwood Targe"), ["armour", "targe"]);
+    assert_eq!(
+        compatible("Blazon Crest Shield"),
+        ["armour", "crest shield"]
+    );
     assert_eq!(compatible("Unknown Base"), Vec::<&str>::new());
     // A known rune that does not fit the slot keeps its name.
     let misfit = parse_item("Rarity: Normal\nWithered Wand\nSockets: S\nRune: weapon");

@@ -5,6 +5,9 @@ mod build_sites;
 mod import_link;
 mod legacy_config;
 mod legacy_formats;
+mod legacy_items;
+#[cfg(test)]
+mod legacy_items_tests;
 mod protocol_link;
 
 use pob_core::Game;
@@ -21,6 +24,7 @@ pub use import_link::ImportTarget;
 pub(crate) use import_link::set_import_link;
 pub use legacy_formats::convert_legacy_formats;
 pub(crate) use legacy_formats::is_url_only;
+pub(crate) use legacy_items::current_item_text;
 
 /// Identifying metadata of an imported build.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

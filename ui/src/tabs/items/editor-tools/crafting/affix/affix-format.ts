@@ -29,6 +29,7 @@ const SOURCE_LABELS: Readonly<Record<AffixSource, string>> = {
   jewel: "Jewel",
   master: "Bench Craft",
   necropolis: "Necropolis",
+  prosperos_coin: "Prospero's Coin",
   rune_influenced: "Rune-Influenced",
   scourge: "Scourge",
   synthesis: "Synthesis Implicit",

@@ -74,6 +74,9 @@ struct RawGameDataBundle {
     game: Game,
     upstream_commit: String,
     bases: Vec<BaseItemDef>,
+    /// Old pre-1.0 base names mapped to their renamed 1.0 base names (`PoE` 2).
+    #[serde(default)]
+    renamed_bases: BTreeMap<String, String>,
     gems: Vec<GemDef>,
     skills: Vec<SkillDef>,
     minions: BTreeMap<String, MinionDef>,
@@ -122,6 +125,10 @@ pub struct GameDataBundle {
     pub upstream_commit: String,
     /// All base items.
     pub bases: Vec<BaseItemDef>,
+    /// Old pre-1.0 base names mapped to their renamed 1.0 base names (`PoE` 2). Old names resolve
+    /// via [`Self::base_by_name`] and [`Self::bases_by_name`], but stay out of [`Self::bases`].
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub renamed_bases: BTreeMap<String, String>,
     /// All gems.
     pub gems: Vec<GemDef>,
     /// All granted effects.
@@ -310,7 +317,12 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
     type Error = String;
 
     fn try_from(raw: RawGameDataBundle) -> Result<Self, Self::Error> {
-        let base_index = index_bases(raw.game, &raw.bases)?;
+        let mut base_index = index_bases(raw.game, &raw.bases)?;
+        for (old_name, new_name) in &raw.renamed_bases {
+            if let Some(positions) = base_index.get(new_name).cloned() {
+                base_index.insert(old_name.clone(), positions);
+            }
+        }
         let gem_id_index = index_unique("gem id", raw.gems.iter().map(|g| g.id.as_str()))?;
         let skill_index = index_unique("skill id", raw.skills.iter().map(|s| s.id.as_str()))?;
         let affix_index = index_unique(
@@ -332,10 +344,11 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
         check_references(&raw.gems, &skill_index)?;
         let gem_name_index = index_first_names(&raw.gems);
         Ok(Self {
-            base_names: BaseNames::new(&raw.bases),
+            base_names: BaseNames::new(base_index.keys().map(String::as_str)),
             game: raw.game,
             upstream_commit: raw.upstream_commit,
             bases: raw.bases,
+            renamed_bases: raw.renamed_bases,
             gems: raw.gems,
             skills: raw.skills,
             minions: raw.minions,
@@ -474,7 +487,7 @@ impl GameDataBundle {
     /// Returns the longest base name that `text` contains.
     #[must_use]
     pub fn longest_base_name_in(&self, text: &str) -> Option<&str> {
-        self.base_names.longest_in(&self.bases, text)
+        self.base_names.longest_in(text)
     }
 
     /// Returns the gem with the given display name.

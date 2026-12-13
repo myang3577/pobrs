@@ -97,7 +97,7 @@ fn jewel_limit(raw: &RawItem) -> Option<(String, usize)> {
         let rest = line.trim().strip_prefix("Limited to:")?;
         rest.split_whitespace().next()?.parse().ok()
     })?;
-    let item = Item::from_raw_item(raw);
+    let item = Item::from_raw_item(raw, None);
     let key = if item.base_name.as_deref() == Some("Timeless Jewel") {
         HISTORIC.to_owned()
     } else {
@@ -145,7 +145,7 @@ pub(super) fn timeless_annotations(
             .items
             .iter()
             .find(|item| item.id == jewel.item_id)
-            .map_or_default(|raw| Item::from_raw_item(raw).name);
+            .map_or_default(|raw| Item::from_raw_item(raw, None).name);
         for id in jewel.nodes {
             conquests.insert(id, (conqueror, name.clone()));
         }

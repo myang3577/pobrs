@@ -2,7 +2,7 @@
 
 use pob_core::Game;
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
-use pob_poe2::item::parse_mod_line;
+use pob_poe2::item::{parse_item_with_data, parse_mod_line};
 
 use super::properties::is_property;
 use super::text::CraftText;
@@ -242,7 +242,7 @@ pub(in crate::state::items) fn resolve_item_base<'a>(
 ) -> Option<&'a BaseItemDef> {
     match game {
         Game::Poe1 => resolve_base(base_name, data),
-        Game::Poe2 => pob_poe2::calc::find_base(data, &pob_poe2::item::parse_item(raw_text))
+        Game::Poe2 => pob_poe2::calc::find_base(data, &parse_item_with_data(raw_text, data))
             .or_else(|| resolve_base(base_name, data)),
     }
 }
@@ -278,7 +278,7 @@ fn item_type_from_class(game: Game, class: &str) -> Option<&'static str> {
         "body armours" | "body armour" => Some("Body Armour"),
         "gloves" => Some("Gloves"),
         "boots" => Some("Boots"),
-        "shields" | "shield" | "bucklers" | "buckler" => Some("Shield"),
+        "shields" | "shield" | "bucklers" | "buckler" | "targes" | "targe" => Some("Shield"),
         "quivers" | "quiver" => Some("Quiver"),
         "foci" | "focus" => Some("Focus"),
         "bows" | "bow" => Some("Bow"),
@@ -312,7 +312,9 @@ fn item_type_from_class(game: Game, class: &str) -> Option<&'static str> {
         } else {
             "Amulet"
         }),
+        "traps" | "trap" => Some("Trap"),
         "transcendent limbs" | "transcendent limb" => Some("Transcendent Limb"),
+        "prospero's coins" | "prospero's coin" => Some("Prospero's Coin"),
         _ => None,
     }
 }
@@ -329,7 +331,8 @@ fn weapon_type_from_word(word: &str, two_hand_hint: bool) -> Option<&'static str
         "dagger" => Some("Dagger"),
         "flail" => Some("Flail"),
         "rod" => Some("Fishing Rod"),
-        "shield" | "buckler" => Some("Shield"),
+        "shield" | "buckler" | "targe" => Some("Shield"),
+        "trap" => Some("Trap"),
         "quiver" => Some("Quiver"),
         "focus" => Some("Focus"),
         "greatsword" => Some("Two Hand Sword"),
@@ -385,6 +388,9 @@ fn gear_type_from_word(game: Game, word: &str) -> Option<&'static str> {
 
 fn item_type_from_words(game: Game, base_name: &str) -> Option<&'static str> {
     let lower = base_name.to_ascii_lowercase();
+    if lower.contains("prospero's coin") {
+        return Some("Prospero's Coin");
+    }
     let words: Vec<&str> = lower
         .split(|c: char| !c.is_ascii_alphabetic())
         .filter(|word| !word.is_empty())

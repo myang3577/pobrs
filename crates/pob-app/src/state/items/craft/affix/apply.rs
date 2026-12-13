@@ -62,7 +62,10 @@ fn resolved_tag(affix: &ItemAffixDef, requested: Option<&str>) -> Result<String,
 }
 
 fn promoted_rarity(base: &BaseItemDef) -> &'static str {
-    let is_magic_only = matches!(base.item_type.as_str(), "Flask" | "Charm" | "Tincture");
+    let is_magic_only = matches!(
+        base.item_type.as_str(),
+        "Flask" | "Charm" | "Tincture" | "Prospero's Coin"
+    );
     if is_magic_only { "MAGIC" } else { "RARE" }
 }
 

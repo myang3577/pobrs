@@ -11,7 +11,7 @@ use super::super::setup::Env;
 use super::super::skill::{self, SkillSetup};
 
 pub(super) fn is_ranged_weapon(kind: &str) -> bool {
-    matches!(kind, "Bow" | "Crossbow" | "Wand")
+    matches!(kind, "Bow" | "Crossbow" | "Wand" | "Trap")
 }
 
 /// Whether the skill only inflicts Ailments as though it hits. Such a hit cannot be avoided and
@@ -31,7 +31,7 @@ fn weapon_flags(kind: &str) -> ModFlags {
     const RANGED: u64 = 0x2_0000_0000;
     const ONE_HAND: u64 = 0x4_0000_0000;
     const TWO_HAND: u64 = 0x8_0000_0000;
-    let kinds: [(&str, u64); 14] = [
+    let kinds: [(&str, u64); 15] = [
         ("Sword", 0x40_0000),
         ("Axe", 0x1_0000),
         ("Mace", 0x10_0000),
@@ -45,6 +45,7 @@ fn weapon_flags(kind: &str) -> ModFlags {
         ("Staff", 0x20_0000),
         ("Quarterstaff", 0x20_0000),
         ("Talisman", 0x4000_0000),
+        ("Trap", 0x8000_0000),
         ("Wand", 0x80_0000),
     ];
     let mut bits = kinds
@@ -54,7 +55,7 @@ fn weapon_flags(kind: &str) -> ModFlags {
     let two = kind.starts_with("Two Hand")
         || matches!(
             kind,
-            "Bow" | "Crossbow" | "Quarterstaff" | "Talisman" | "Staff" | "Warstaff"
+            "Bow" | "Crossbow" | "Quarterstaff" | "Talisman" | "Staff" | "Warstaff" | "Trap"
         );
     bits |= if two { TWO_HAND } else { ONE_HAND };
     bits |= if is_ranged_weapon(kind) {

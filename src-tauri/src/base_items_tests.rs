@@ -31,7 +31,7 @@ fn lists_sorted_visible_bases_of_the_requested_game() -> TestResult {
         base("Coral Ring", "Ring", 1, false),
         base("Chaos Graft", "Graft", 1, false),
         base("Wooden Rod", "Fishing Rod", 1, false),
-        base("Spike Trap", "TrapTool", 1, false)
+        base("Spike Trap", "Trap", 1, false)
     ]))?;
     state.lock()?.load_bundle(bundle);
 

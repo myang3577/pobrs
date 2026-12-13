@@ -123,14 +123,16 @@ describe(PaperDoll, () => {
     ]);
   });
 
-  it("renders PoE 2 with Ring 3, limbs, 2 flasks, and 3 charms", () => {
+  it("renders PoE 2 with Ring 3, limbs, Prospero's Coins, 2 flasks, and 3 charms", () => {
     const slots = slotsForGame("poe2");
     renderDoll({ game: "poe2", items: POE2_ITEMS, slots });
-    expect(buttonLabelsIn("Limbs")).toStrictEqual([
+    expect(buttonLabelsIn("Other slots")).toStrictEqual([
       "Arm 1: empty",
       "Arm 2: empty",
       "Leg 1: empty",
       "Leg 2: empty",
+      "Prospero's Coin 1: empty",
+      "Prospero's Coin 2: empty",
     ]);
     const grid = screen.getByRole("group", { name: "Equipment" });
     const ring3 = within(grid).getByRole("button", { name: "Ring 3: Third Band" });
