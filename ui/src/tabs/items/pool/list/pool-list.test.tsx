@@ -99,7 +99,7 @@ describe("item pool Ctrl+click quick-equip", () => {
   });
 
   it("equips weapons into the active weapon set", async () => {
-    const { handleEquipPoolItem: onEquipPoolItem } = renderPool({ useSecondWeaponSet: true });
+    const { handleEquipPoolItem: onEquipPoolItem } = renderPool({ weaponSet: 2 });
     fireEvent.click(screen.getByRole("button", { name: AXE.title }), { ctrlKey: true });
     await vi.waitFor(() => {
       expect(onEquipPoolItem).toHaveBeenCalledWith(6, "Weapon 1 Swap");

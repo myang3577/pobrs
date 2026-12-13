@@ -7,7 +7,8 @@ import { selectClassOf } from "./class-click";
 import { useAttributeChoice } from "./attributes/use-attribute-choice";
 import { useMasterySelection } from "../overlay/use-mastery-selection";
 import { useNodeNote } from "./notes/use-node-note";
-import { useTattooChoice } from "./use-tattoo-choice";
+import { useTattooChoice } from "./tattoos/use-tattoo-choice";
+import { useVariantChoice } from "./variants/use-variant-choice";
 
 const NO_TATTOO_GROUPS: NonNullable<TreeGraphView["tattoo_groups"]> = [];
 
@@ -22,6 +23,8 @@ interface NodeChoiceOptions {
   readonly tree: TreeGraphView;
   /** Allocates the path to a node in an allocation mode, or unallocates the node. */
   readonly onNodeClick: (nodeId: number, mode: AllocMode) => unknown;
+  /** Allocates the nodes of a path in an allocation mode. */
+  readonly onAllocatePath?: ((nodeIds: readonly number[], mode: AllocMode) => unknown) | undefined;
   /** Unallocates a mastery. */
   readonly onUnallocate: (nodeId: number) => unknown;
   /** The path to a node in the allocation mode of the tool bar. */
@@ -34,6 +37,7 @@ interface NodeChoiceState {
   readonly mastery: ReturnType<typeof useMasterySelection>;
   readonly tattoo: ReturnType<typeof useTattooChoice>;
   readonly note: ReturnType<typeof useNodeNote>;
+  readonly variant: ReturnType<typeof useVariantChoice>;
   readonly handleClose: () => void;
   /**
    * A left click in an allocation mode: the tool bar mode, or a weapon set for one Ctrl+Shift
@@ -44,16 +48,21 @@ interface NodeChoiceState {
   readonly handleNodeContextMenu: (node: TreeNodeView, shift: boolean) => boolean;
 }
 
-/** The choices on passive nodes: masteries, attributes, tattoos, classes, and ascendancies. */
+/**
+ * The choices on passive nodes: masteries, attributes, variants, tattoos, classes, and
+ * ascendancies.
+ */
 function useNodeChoices(options: NodeChoiceOptions): NodeChoiceState {
   const { allocMode, allocated, allocatedSet, buildGeneration, choices, hasBuild, pathTo, tree } =
     options;
   const attribute = useAttributeChoice({
     allocMode,
     allocated: allocatedSet,
+    attributeOptions: tree.attribute_options,
     buildGeneration,
     choices: choices?.attributes,
     nodes: tree.nodes,
+    onAllocatePath: options.onAllocatePath,
     onNodeClick: options.onNodeClick,
     pathIn: options.pathIn,
   });
@@ -74,6 +83,13 @@ function useNodeChoices(options: NodeChoiceOptions): NodeChoiceState {
     nodes: tree.nodes,
     onOpenMastery: mastery.handleCanvasNodeClick,
   });
+  const variant = useVariantChoice({
+    allocated: allocatedSet,
+    buildGeneration,
+    choices: choices?.variants,
+    nodes: tree.nodes,
+    pathIn: options.pathIn,
+  });
   const note = useNodeNote(choices?.notes);
   return {
     attribute,
@@ -81,6 +97,7 @@ function useNodeChoices(options: NodeChoiceOptions): NodeChoiceState {
       attribute.handleClose();
       mastery.handleCloseMastery();
       tattoo.handleClose();
+      variant.handleClose();
       note.handleClose();
     },
     handleNodeClick: (nodeId, mode) => {
@@ -98,7 +115,7 @@ function useNodeChoices(options: NodeChoiceOptions): NodeChoiceState {
       // Only `PoE` 1 has masteries, and only `PoE` 2 has weapon sets.
       if (node?.kind === "mastery") {
         mastery.handleCanvasNodeClick(nodeId);
-      } else {
+      } else if (!variant.handleNodeClick(nodeId, mode)) {
         attribute.handleNodeClick(nodeId, mode);
       }
     },
@@ -106,11 +123,16 @@ function useNodeChoices(options: NodeChoiceOptions): NodeChoiceState {
       if (shift) {
         return note.handleOpen(node);
       }
-      return attribute.handleNodeContextMenu(node) || tattoo.handleNodeContextMenu(node);
+      return (
+        attribute.handleNodeContextMenu(node) ||
+        variant.handleNodeContextMenu(node) ||
+        tattoo.handleNodeContextMenu(node)
+      );
     },
     mastery,
     note,
     tattoo,
+    variant,
   };
 }
 

@@ -5,12 +5,11 @@ mod anoint;
 mod choices;
 mod class_switch;
 mod cluster;
+mod disconnected;
 mod node_alone;
 mod node_power;
 mod node_tooltip;
 mod tree_url;
-#[cfg(test)]
-mod tree_url_tests;
 mod weapon_sets;
 
 #[cfg(test)]
@@ -32,8 +31,12 @@ pub use anoint::{
     AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot, PowerStat,
     anoint_ranking_workers, rank_anoints,
 };
+pub(crate) use choices::settle_loaded_choices;
 pub use choices::{PassiveAttribute, accepts_tattoos, is_attribute_node, node_tattoos};
-use choices::{choose_attribute, clear_attributes};
+use choices::{
+    choose_attribute, choose_first_variants, clear_attributes, clear_variants, ensure_allocatable,
+    restore_variants_from_allocations, settle_choices,
+};
 pub use class_switch::ClassChange;
 use class_switch::class_start_node;
 pub(crate) use class_switch::is_start_node;
@@ -41,13 +44,13 @@ pub(super) use class_switch::{OldClassState, migrate_class_nodes, spec_class, st
 pub(super) use cluster::cluster_subgraphs_for;
 pub(crate) use cluster::convert_legacy_cluster_ids;
 use cluster::{neighbors_with_clusters, validate_node_target};
+pub use disconnected::drop_disconnected_nodes;
 pub use node_power::{
     ClusterNotablePower, NodePowerEntry, NodePowerRequest, NodePowerResult, NodePowerSnapshot,
     PowerMetric, node_power_workers,
 };
 pub(super) use node_power::{NodePowerCache, stat_value, unallocated_within};
 pub(crate) use tree_url::decode_legacy_url;
-pub(crate) use weapon_sets::drop_nodes_behind_other_weapon_sets;
 use weapon_sets::{
     assign_weapon_set, promote_branch, reachable_allocated_with, remove_from_weapon_sets,
     validate_weapon_set,
@@ -132,15 +135,19 @@ fn unallocate_node(
         spec.nodes.retain(|id| !removed.contains(id));
     }
     forget_node_choices(spec, &removed);
+    if let Some((tree, _)) = roots {
+        removed.extend(settle_choices(spec, tree, subgraphs));
+    }
     Ok(removed)
 }
 
-/// Removes the weapon sets, mastery effects, and attributes of unallocated nodes.
+/// Removes the weapon sets, mastery effects, attributes, and variants of unallocated nodes.
 fn forget_node_choices(spec: &mut TreeSpec, removed: &[u32]) {
     remove_from_weapon_sets(spec, removed);
     spec.mastery_effects
         .retain(|(mastery, _)| !removed.contains(mastery));
     clear_attributes(spec, removed);
+    clear_variants(spec, removed);
 }
 
 /// Toggles one node. Returns whether it is allocated afterwards and any removed node IDs.
@@ -194,6 +201,9 @@ fn apply_nodes_allocation(
         }
     }
     choose_attribute(spec, tree, &new_ids, mode.attribute);
+    if let Some(tree) = tree {
+        choose_first_variants(spec, tree, &new_ids);
+    }
     if mode.weapon_set == 0 {
         promote_branch(spec, tree, node_ids);
     } else {
@@ -326,6 +336,9 @@ impl AppState {
                 .then(|| tree.and_then(|t| cluster_subgraphs_for(doc, t)))
                 .flatten();
             validate_node_target(tree, subgraphs.as_ref(), node_id)?;
+            if let (Some(tree), Some(spec)) = (tree, active_spec(doc)) {
+                ensure_allocatable(spec, tree, &[node_id])?;
+            }
             let toggled = toggled_spec(
                 doc,
                 tree,
@@ -406,6 +419,9 @@ impl AppState {
             let mut spec = active_spec(doc)
                 .cloned()
                 .ok_or_else(|| not_found("passive tree spec"))?;
+            if let Some(tree) = tree {
+                ensure_allocatable(&spec, tree, node_ids)?;
+            }
             apply_nodes_allocation(&mut spec, tree, node_ids, state.allocation_mode(weapon_set))?;
             *active_spec_mut(state.active_build_mut()?)
                 .ok_or_else(|| not_found("passive tree spec"))? = spec;
@@ -530,9 +546,9 @@ impl AppState {
 
     /// Unallocates every node of the active spec except the class and ascendancy start nodes and
     /// clears the mastery selections and weapon-set lists, like upstream `PassiveSpec:ResetNodes`.
-    /// `PoE` 1 tattoos and socketed jewels stay. `PoE` 2 attribute node choices reset, as the
-    /// upstream `PoE` 2 Reset Tree button wipes `hashOverrides`. Unlike upstream, the reset is one
-    /// undoable edit.
+    /// `PoE` 1 tattoos and socketed jewels stay. `PoE` 2 attribute and variant node choices reset,
+    /// as the upstream `PoE` 2 Reset Tree button wipes `hashOverrides`. Unlike upstream, the reset
+    /// is one undoable edit.
     ///
     /// # Errors
     ///
@@ -559,6 +575,7 @@ impl AppState {
             spec.weapon_sets.clear();
             if game == Game::Poe2 {
                 spec.attribute_overrides.clear();
+                spec.variant_overrides.clear();
             }
             Ok(())
         })

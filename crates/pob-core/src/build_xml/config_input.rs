@@ -38,6 +38,15 @@ impl ConfigInput {
         }
     }
 
+    /// Sets the option name.
+    pub fn set_name(&mut self, new_name: String) {
+        match self {
+            Self::Bool { name, .. } | Self::Number { name, .. } | Self::Text { name, .. } => {
+                *name = new_name;
+            }
+        }
+    }
+
     /// Returns the value as text: `true` or `false`, the number, or the string.
     #[must_use]
     pub fn value_text(&self) -> String {

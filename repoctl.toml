@@ -43,3 +43,7 @@ reason = "Path of Exile item terminology: implicits are the fixed modifiers of a
 [[words]]
 word = "explicits"
 reason = "Path of Exile item terminology: explicits are the rolled modifiers of an item."
+
+[[words]]
+word = "prosperos"
+reason = "Path of Exile 2 item and modifier identifier: Prospero's Coin and EnableProsperosCoins."

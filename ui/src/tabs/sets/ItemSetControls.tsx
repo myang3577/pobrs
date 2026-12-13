@@ -35,9 +35,10 @@ function ItemSetControls({ build, edits }: ItemSetControlsProps): JSX.Element {
       />
       {build !== undefined && (
         <WeaponSwapToggle
-          useSecondWeaponSet={build.use_second_weapon_set}
+          weaponSet={build.weapon_set}
+          weaponSetCount={build.weapon_set_count}
           disabled={false}
-          onToggle={edits.handleSetWeaponSwap}
+          onSelect={edits.handleSetWeaponSet}
         />
       )}
     </div>

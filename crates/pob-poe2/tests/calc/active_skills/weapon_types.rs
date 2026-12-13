@@ -93,8 +93,8 @@ Ultimate Life Flask</Item>
     let usable = eval(&[])?;
     let disabled = eval(&["One Hand Mace"])?;
     for (stat, value) in [
-        ("ActiveTrapLimit", 15.0),
-        ("ActiveMineLimit", 15.0),
+        ("ActiveTrapLimit", 0.0),
+        ("ActiveMineLimit", 0.0),
         ("LifeFlaskRecovery", 920.0),
         ("LifeFlask1MaxCharges", 75.0),
     ] {
@@ -200,5 +200,45 @@ fn a_disabled_skill_keeps_the_average_flag_of_its_data() -> Result<(), String> {
     assert!(out.skill.has_flag("notAverage"));
     assert!(!out.skill.has_flag("showAverage"));
     assert_eq!(out.number("CombinedDPS"), Some(0.0));
+    Ok(())
+}
+
+const MARTIAL_GRENADES: &str = "You can use Grenade Skills with any Main Hand Martial Weapon";
+
+/// A crossbow grenade attack with the custom modifier lines `lines`, with two maces or no items.
+fn eval_grenade(maces: bool, lines: &str) -> Result<CalcOutput, String> {
+    let mut grenade = skill_def(
+        "AttackTest",
+        Some(1.0),
+        &["Attack", "Grenade", "Projectile"],
+        &["attack", "projectile"],
+        &json!([]),
+    );
+    grenade["weapon_types"] = json!(["Crossbow"]);
+    let bases = json!([
+        weapon_base("Slow Mace", "One Hand Mace", 10.0, 5.0, 1.0, None),
+        weapon_base("Fast Mace", "One Hand Mace", 10.0, 5.0, 2.0, None)
+    ]);
+    let config = format!(r#"<Input name="customMods" string="{lines}"/>"#);
+    let items = if maces { DUAL_MACE_ITEMS } else { "" };
+    eval_build(
+        &json!([grenade]),
+        &bases,
+        items,
+        &gem_slot("AttackTest", false),
+        &config,
+    )
+}
+
+#[test]
+fn grenades_can_use_any_main_hand_martial_weapon() -> Result<(), String> {
+    assert!(is_disabled(&eval_grenade(true, "")?));
+    // Trarthan Ingenuity: the grenade uses the main hand mace, and not the off hand.
+    let maces = eval_grenade(true, MARTIAL_GRENADES)?;
+    assert!(num(&maces, "CombinedDPS")? > 0.0);
+    assert_eq!(num(&maces, "Speed")?, 1.0);
+    assert_eq!(maces.number("OffHand.Speed"), None);
+    // A grenade still needs a weapon in the main hand.
+    assert!(is_disabled(&eval_grenade(false, MARTIAL_GRENADES)?));
     Ok(())
 }

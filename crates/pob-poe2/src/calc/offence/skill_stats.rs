@@ -148,8 +148,18 @@ fn record_effect_mods(
     }
 }
 
+/// Base revival time of the minions of a skill: `data.misc.CompanionRevivalTimeBase` for a skill
+/// that creates a companion, else `data.misc.MinionRevivalTimeBase`.
+fn revival_time_base(env: &Env, setup: &SkillSetup) -> f64 {
+    if setup.types.contains("CreatesCompanion") {
+        env.misc.companion_revival_time_base
+    } else {
+        env.misc.minion_revival_time_base
+    }
+}
+
 /// Emits the revival time of the minions of a skill whose minions revive
-/// (`CalcOffence.lua:1614-1617`). `default_base` is `data.misc.MinionRevivalTimeBase`.
+/// (`CalcOffence.lua:1760-1764`). `default_base` is the [`revival_time_base`] of the skill.
 fn record_minion_revival(
     db: &dyn ModStore,
     cfg: &EvalConfig,
@@ -232,8 +242,7 @@ pub(super) fn record(
         }
     }
     record_effect_mods(db, cfg, setup, out);
-    let revival_base = env.misc.minion_revival_time_base;
-    record_minion_revival(db, cfg, revival_base, out);
+    record_minion_revival(db, cfg, revival_time_base(env, setup), out);
     record_summoned_minions(env, db, cfg, setup, out);
     let tick = env.misc.server_tick_rate;
     for spec in [

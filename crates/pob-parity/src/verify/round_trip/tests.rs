@@ -1,4 +1,6 @@
 use pob_core::Game;
+use pob_data_gen::game_data::GameDataBundle;
+use serde_json::json;
 
 use super::differences;
 
@@ -9,7 +11,7 @@ const NONE: [&str; 0] = [];
 /// The differences between builds with these sections.
 fn diff(loaded: &str, saved: &str) -> Result<Vec<String>, String> {
     let build = |sections: &str| format!("<PathOfBuilding>{sections}</PathOfBuilding>");
-    differences(Game::Poe1, &build(loaded), &build(saved))
+    differences(Game::Poe1, None, &build(loaded), &build(saved))
 }
 
 #[test]
@@ -101,6 +103,20 @@ fn accepts_defaults_only_where_the_model_has_them() -> TestResult {
 }
 
 #[test]
+fn an_attribute_override_without_choices_is_no_data() -> TestResult {
+    let spec = |overrides: &str| format!("<Tree><Spec>{overrides}</Spec></Tree>");
+    let attribute = |nodes: &str| {
+        spec(&format!(
+            r#"<Overrides><AttributeOverride strNodes="{nodes}" dexNodes="" intNodes=""/></Overrides>"#
+        ))
+    };
+    assert_eq!(diff(&attribute(""), &spec(""))?, NONE);
+    assert_eq!(diff(&spec(""), &attribute(""))?, NONE);
+    assert_eq!(diff(&attribute("5"), &spec(""))?.len(), 1);
+    Ok(())
+}
+
+#[test]
 fn ignores_calculated_results_and_the_order_of_url_nodes() -> TestResult {
     assert_eq!(
         diff(
@@ -132,5 +148,197 @@ fn a_save_writes_the_default_gem_options() -> TestResult {
     assert_eq!(diff("<Skills/>", saved)?, NONE);
     let quality = r#"<Skills defaultGemQuality="20"/>"#;
     assert_eq!(diff(quality, "<Skills/>")?.len(), 1);
+    Ok(())
+}
+
+#[test]
+fn accepts_renamed_pre_1_0_poe2_item_bases() -> TestResult {
+    let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe2",
+        "upstream_commit": "test",
+        "bases": [{
+            "id": "Metadata/Items/Armours/Helmets/FourHelmetDex5",
+            "name": "Plumed Cap",
+            "item_type": "Helmet",
+            "tags": ["helmet"],
+            "implicit_lines": [],
+            "implicit_mod_types": [],
+            "req_level": 65,
+            "req_str": 0,
+            "req_dex": 0,
+            "req_int": 0,
+            "hidden": false,
+            "granted_skills_have_no_reservation": false
+        }],
+        "renamed_bases": { "Armoured Cap": "Plumed Cap" },
+        "gems": [],
+        "skills": [],
+    })))?;
+    let build = |base: &str, mod_line: &str| {
+        format!(
+            "<PathOfBuilding2><Items><Item id=\"1\">\nRarity: UNIQUE\nAlpha's Howl\n{base}\n\
+             Implicits: 0\n{mod_line}\n</Item></Items></PathOfBuilding2>"
+        )
+    };
+    let loaded = build("Armoured Cap", "+100 to Spirit");
+    let renamed = build("Plumed Cap", "+100 to Spirit");
+    let changed = build("Plumed Cap", "+90 to Spirit");
+    assert_eq!(
+        differences(Game::Poe2, Some(&data), &loaded, &renamed)?,
+        NONE
+    );
+    assert_eq!(
+        differences(Game::Poe2, Some(&data), &loaded, &changed)?.len(),
+        1
+    );
+    // A save that keeps the old name or reverts a 1.0 base back to the old name is a difference.
+    assert_eq!(
+        differences(Game::Poe2, Some(&data), &loaded, &loaded)?.len(),
+        1
+    );
+    assert_eq!(
+        differences(Game::Poe2, Some(&data), &renamed, &loaded)?.len(),
+        1
+    );
+    Ok(())
+}
+
+/// The differences between `PoE` 2 builds with these sections.
+fn diff_poe2(loaded: &str, saved: &str) -> Result<Vec<String>, String> {
+    let build = |sections: &str| format!("<PathOfBuilding2>{sections}</PathOfBuilding2>");
+    differences(Game::Poe2, None, &build(loaded), &build(saved))
+}
+
+#[test]
+fn normalizes_poe2_weapon_set_and_legacy_use_second_weapon_set() -> TestResult {
+    let items = |attrs: &str, set_attrs: &str| {
+        format!(r#"<Items activeItemSet="1" {attrs}><ItemSet id="1" {set_attrs}/></Items>"#)
+    };
+    // Default set 1 matches absent, legacy `useSecondWeaponSet="false"`, and `weaponSet="1"`.
+    assert_eq!(
+        diff_poe2(
+            &items(
+                r#"useSecondWeaponSet="false""#,
+                r#"useSecondWeaponSet="false""#
+            ),
+            &items(r#"weaponSet="1""#, r#"weaponSet="1""#),
+        )?,
+        NONE
+    );
+    assert_eq!(
+        diff_poe2(
+            &items("", ""),
+            &items(r#"weaponSet="1""#, r#"weaponSet="1""#)
+        )?,
+        NONE
+    );
+    // Legacy `useSecondWeaponSet="true"` canonicalizes to `weaponSet="2"`.
+    assert_eq!(
+        diff_poe2(
+            &items(
+                r#"useSecondWeaponSet="true""#,
+                r#"useSecondWeaponSet="true""#
+            ),
+            &items(r#"weaponSet="2""#, r#"weaponSet="2""#),
+        )?,
+        NONE
+    );
+    // Explicit `weaponSet` takes precedence over legacy `useSecondWeaponSet`.
+    assert_eq!(
+        diff_poe2(
+            &items(
+                r#"weaponSet="3" useSecondWeaponSet="false""#,
+                r#"weaponSet="3""#
+            ),
+            &items(r#"weaponSet="3""#, r#"weaponSet="3""#),
+        )?,
+        NONE
+    );
+    // Different weapon sets still report a difference.
+    assert_eq!(
+        diff_poe2(
+            &items(
+                r#"useSecondWeaponSet="true""#,
+                r#"useSecondWeaponSet="true""#
+            ),
+            &items(r#"weaponSet="1""#, r#"weaponSet="1""#),
+        )?
+        .len(),
+        2
+    );
+    assert_eq!(
+        diff_poe2(
+            &items(r#"weaponSet="3""#, r#"weaponSet="3""#),
+            &items(r#"weaponSet="2""#, r#"weaponSet="2""#),
+        )?
+        .len(),
+        2
+    );
+    // PoE 1 does not normalize `weaponSet`.
+    assert_eq!(
+        diff(
+            &items(
+                r#"useSecondWeaponSet="false""#,
+                r#"useSecondWeaponSet="false""#
+            ),
+            &items(r#"weaponSet="1""#, r#"weaponSet="1""#),
+        )?
+        .len(),
+        2
+    );
+    Ok(())
+}
+
+#[test]
+fn normalizes_poe2_skill_set3_with_pre_set3_default() -> TestResult {
+    let skill =
+        |attrs: &str| format!("<Skills><SkillSet id=\"1\"><Skill {attrs}/></SkillSet></Skills>");
+    // Both sets enabled: absent `set3` defaults to `true`.
+    assert_eq!(
+        diff_poe2(&skill(""), &skill(r#"set1="true" set2="true" set3="true""#))?,
+        NONE
+    );
+    // Single-set pre-set-3 skill: absent `set3` defaults to `set1 && set2` (`false`).
+    assert_eq!(
+        diff_poe2(
+            &skill(r#"set1="true" set2="false""#),
+            &skill(r#"set1="true" set2="false" set3="false""#),
+        )?,
+        NONE
+    );
+    assert_eq!(
+        diff_poe2(
+            &skill(r#"set1="false" set2="true""#),
+            &skill(r#"set1="false" set2="true" set3="false""#),
+        )?,
+        NONE
+    );
+    // Explicit `set3` values that disagree are reported.
+    assert_eq!(
+        diff_poe2(
+            &skill(r#"set1="true" set2="false""#),
+            &skill(r#"set1="true" set2="false" set3="true""#),
+        )?
+        .len(),
+        1
+    );
+    assert_eq!(
+        diff_poe2(
+            &skill(r#"set1="true" set2="true" set3="false""#),
+            &skill(r#"set1="true" set2="true" set3="true""#),
+        )?
+        .len(),
+        1
+    );
+    // Set 3 only round-trips cleanly.
+    assert_eq!(
+        diff_poe2(
+            &skill(r#"set1="false" set2="false" set3="true""#),
+            &skill(r#"set1="false" set2="false" set3="true""#),
+        )?,
+        NONE
+    );
+    // PoE 1 does not normalize `set3`.
+    assert_eq!(diff(&skill(""), &skill(r#"set3="true""#))?.len(), 1);
     Ok(())
 }

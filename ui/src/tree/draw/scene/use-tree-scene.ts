@@ -16,6 +16,7 @@ import { useJewelRadii, useTreeArt } from "../../../assets/tree-sprites/tree-art
 import { applyNodeOverrides } from "../../choices/node-overrides";
 import { indexAnnotations } from "../annotations";
 import { useMemo } from "react";
+import { withVisibleVariants } from "../../choices/variants/variant-visibility";
 
 const NO_SOCKETS: readonly TreeJewelSocketView[] = [];
 const NO_JEWELS: readonly JewelItemView[] = [];
@@ -35,6 +36,8 @@ interface TreeSceneInput {
   readonly clusterGraph?: ClusterGraphView | undefined;
   /** Nodes that show a choice of the user instead of their own text. */
   readonly nodeOverrides?: readonly NodeOverrideView[] | undefined;
+  /** Allocated node IDs. The nodes of variants that the build did not choose do not show. */
+  readonly allocated: readonly number[];
   /** The visual assets of the game. Nodes draw as sprites with it, as plain shapes without. */
   readonly assetManifest?: GameAssetManifest | undefined;
   /** Increments on data reload so sheet URLs and caches refresh. */
@@ -56,13 +59,18 @@ interface TreeScene {
 }
 
 function useTreeScene(input: TreeSceneInput): TreeScene {
-  const { clusterGraph, game, nodeOverrides, tree, treeAnnotations } = input;
+  const { allocated, clusterGraph, game, nodeOverrides, tree, treeAnnotations } = input;
   const jewelSockets = input.jewelSockets ?? NO_SOCKETS;
   const jewelItems = input.jewelItems ?? NO_JEWELS;
   const clusterSockets = useMemo(() => clusterSocketIds(clusterGraph), [clusterGraph]);
   const jewelRadii = useJewelRadii(
     game,
-    { clusterSockets, items: jewelItems, sockets: jewelSockets },
+    {
+      clusterSockets,
+      fixedRadii: tree?.fixed_jewel_radii,
+      items: jewelItems,
+      sockets: jewelSockets,
+    },
     treeAnnotations?.jewel_radii,
   );
   const annotations = useMemo(() => indexAnnotations(treeAnnotations), [treeAnnotations]);
@@ -78,8 +86,9 @@ function useTreeScene(input: TreeSceneInput): TreeScene {
     if (tree === undefined) {
       return undefined;
     }
-    return applyNodeOverrides(mergeClusterGraph(tree, clusterGraph), nodeOverrides);
-  }, [tree, clusterGraph, nodeOverrides]);
+    const visible = withVisibleVariants(tree, allocated, nodeOverrides);
+    return applyNodeOverrides(mergeClusterGraph(visible, clusterGraph), nodeOverrides);
+  }, [tree, allocated, clusterGraph, nodeOverrides]);
   return {
     annotations,
     art,

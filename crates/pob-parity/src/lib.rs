@@ -5,6 +5,7 @@ pub mod build_export;
 pub mod check;
 pub mod cli;
 pub mod diff;
+pub mod ledger;
 pub mod matrix;
 mod parallel;
 pub mod snapshot;

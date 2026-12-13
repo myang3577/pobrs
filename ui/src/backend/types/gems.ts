@@ -85,8 +85,12 @@ interface RankGemsInput {
   readonly quality: number | null;
 }
 
-/** Weapon sets that a skill group uses. PoE 2 only. */
-type SkillWeaponSets = "both" | "set1" | "set2";
+/** Weapon sets that a skill group uses (`set1`, `set2`, `set3`). PoE 2 only. */
+interface SkillWeaponSets {
+  readonly set1: boolean;
+  readonly set2: boolean;
+  readonly set3: boolean;
+}
 
 /** Reason that the user cannot choose the weapon sets of a skill group. */
 type FixedWeaponSets = "default_attack" | "item" | "reserves_in_all_sets";
@@ -94,8 +98,9 @@ type FixedWeaponSets = "default_attack" | "item" | "reserves_in_all_sets";
 /** The weapon sets of a skill group, and which sets can use its main skill. */
 interface GroupWeaponSets {
   readonly sets: SkillWeaponSets;
-  readonly set1_valid: boolean;
-  readonly set2_valid: boolean;
+  /** Number of available weapon sets (`2` or `3`). */
+  readonly count: number;
+  readonly valid: readonly [boolean, boolean, boolean];
   /** `null` when the user can choose the sets. */
   readonly fixed: FixedWeaponSets | null;
 }

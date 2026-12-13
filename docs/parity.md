@@ -74,20 +74,36 @@ The check uses these inputs:
 
 It fails in these conditions:
 
-- `pob-parity verify` fails: a build, a base build, a matrix case, a variation, or a build planner
-  file does not match.
+- `pob-parity verify` fails: a build fails to load, parse, calculate, or keep its data on a
+  load-and-save; a base build does not match; a build planner case fails to export or has invalid
+  JSON; a failing corpus build, upstream save, matrix case, variation, or build planner file is not
+  in the ledger; or a ledger entry passes.
 - The ledger has an entry that it did not have when the branch left the local `origin/main`. A
-  branch that changes a commit in `docs/upstream-pins.toml` can add entries. The check lists them by
-  cause.
+  branch that changes a commit in `docs/upstream-pins.toml` can add entries. The check lists them.
 
 The check needs about 5 seconds. The `parity` Cargo profile keeps the build short after a change:
 it is a release build that is incremental.
 
 ## Load and Save Check
 
-`pob-parity verify` also loads and saves each corpus build, and compares the two XML files. A build
-fails if the saved file has lost, changed, or additional data. Elements with the same name must have
-the same order. These differences are not failures:
+`pob-parity verify` runs three independent checks on each corpus build:
+
+1. **Golden stat comparison**: compares calculated output with `<game>/golden/<id>.json`. A mismatch
+   caused by an upstream bug can be ledgered under `<game>/builds/<id>` (or
+   `<game>/builds/synthetic/<id>`).
+2. **`pobrs` self load-and-save check**: loads and saves the build XML and compares the two files.
+   This check does not depend on upstream and is **never ledgerable**: a failure is a `pobrs` bug.
+3. **Upstream save comparison**: when `<game>/saved/<id>.xml` exists, settles and saves the build
+   and compares the save metadata against upstream's saved XML. A genuine comparison difference
+   caused by an upstream bug can be ledgered under `<game>/saved/<id>` (or
+   `<game>/saved/synthetic/<id>`). I/O, XML parse, and calculation errors inside either save check
+   are hard failures and cannot be ledgered.
+
+The golden comparison always runs even when the upstream save differs, so a ledgered upstream-save
+difference does not hide a golden stat regression.
+
+For the self load-and-save check, a build fails if the saved file has lost, changed, or additional
+data. Elements with the same name must have the same order. These differences are not failures:
 
 - The calculated results that a save does not keep. See [Build Files](architecture.md#build-files).
 - The spelling of a modelled attribute, for the attributes in `RULES` of
@@ -97,6 +113,8 @@ the same order. These differences are not failures:
   - In a flag, all text except `true` is false.
   - Numbers with the same value are equal, for example `1` and `1.0`.
 - Blank text, blank lines and spaces around an item or the lines of an override, and empty sections.
+  An `<AttributeOverride>` without attribute choices is empty: upstream writes one in each spec.
+- Pre-1.0 `PoE` 2 item base names that a load renames to their 1.0 names, matching upstream.
 - The order of `<Socket>` and `<StatSetIndex>` elements, because each has a unique key.
 - The order of the nodes in a passive tree URL, and a URL that the loaded file does not have.
 
@@ -109,26 +127,29 @@ Every `pob-parity verify` run emits:
 - Top mismatching stat keys across the corpus to guide the next engineering task.
 - Effect matrix and variation case counts per game and kind, and the differences to the ledger.
 
-`verify` also fails when a section has no build, when a golden file has no build, or when a build
-fails the load and save check.
+`verify` also fails when a section has no build, when a golden file has no build, when a build
+fails its self load-and-save check or hits a hard error, or when a build's golden output or
+upstream save differs and is not in the ledger.
 
 ## Current Status
 
-Scores of the 96-build corpus in `pobrs-parity` at `4594012`. The match rate is
+Scores of the 120-build corpus in `pobrs-parity` at `aa54c96`. The match rate is
 the mean over the builds of a set. Run the following command to reproduce them:
 
 ```sh
 pob-parity verify --corpus <pobrs-parity> --data <dir> --ledger crates/pob-parity/ledger
 ```
 
-| Corpus               | Builds | Match rate                                            |
-| -------------------- | -----: | ----------------------------------------------------- |
-| `poe1-synthetic`     |     17 | 100.0% (10,872 exact, 136 in tolerance, 0 mismatched) |
-| `poe2-synthetic`     |     40 | 100.0% (30,251 exact, 727 in tolerance, 0 mismatched) |
-| `poe1` (real builds) |     19 | 100.0% (13,479 exact, 327 in tolerance, 0 mismatched) |
-| `poe2` (real builds) |     20 | 100.0% (15,755 exact, 360 in tolerance, 0 mismatched) |
+| Corpus               | Builds | Match rate                                               |
+| -------------------- | -----: | -------------------------------------------------------- |
+| `poe1-synthetic`     |     17 | 100.0% (10,872 exact, 136 in tolerance, 0 mismatched)    |
+| `poe2-synthetic`     |     64 | 100.0% (45,239 exact, 1,172 in tolerance, 13 mismatched) |
+| `poe1` (real builds) |     19 | 100.0% (13,479 exact, 327 in tolerance, 0 mismatched)    |
+| `poe2` (real builds) |     20 | 99.9% (15,719 exact, 351 in tolerance, 10 mismatched)    |
 
-No build has an unimplemented key.
+The mismatched and unimplemented keys are in two ledgered builds: `poe2/pobbin_zR53CdqLtKa4` (10
+mismatched, 4 unimplemented) and `synthetic/poe2/tree_1_0_warrior_smith_of_kitava` (13 mismatched).
+Both come from upstream bugs; see [Ledger Entries of Upstream Bugs](#ledger-entries-of-upstream-bugs).
 
 ## Effect Matrix
 
@@ -143,10 +164,13 @@ calculate the same build file, and every key must match.
 | `uniques` | Each unique item in its slot                                                      |
 | `bases`   | Each item base in its slot, and each rune in each item type that it fits          |
 | `config`  | Each value of a configuration option that is not the default                      |
-| `tree`    | Each keystone, ascendancy node, and mastery effect                                |
+| `tree`    | Each keystone, ascendancy node, ascendancy node variant, and mastery effect       |
 
 Two lines that differ only in their numbers have the same wording. The case ID is
-`<game>/<kind>/<name>`, for example `poe1/mods/#% increased maximum Life`.
+`<game>/<kind>/<name>`, for example `poe1/mods/#% increased maximum Life`. A variant of a PoE 2
+multiple-choice node is a case of its own, such as
+`poe2/tree/ascendancy/Pathfinder/Brew Concoction/Acidic Concoction`. Its build has a
+`<VariantOverride>`, and its control is the build without the node.
 
 ### Files
 
@@ -169,8 +193,11 @@ differs. The scorecard counts a case that changes only missing nested values as 
 ### Capture
 
 ```sh
-tools/parity/capture_matrix.sh <poe1|poe2> <pob_repo> <pobrs-parity>/matrix <jobs>
+tools/parity/capture_matrix.sh <poe1|poe2> <pob_repo> <pobrs-parity>/matrix <jobs> [kind...]
 ```
+
+Without kinds, the capture writes the files of all kinds. With kinds, such as `tree`, it writes only
+the files of those kinds and keeps the files of the other kinds. It always writes the base goldens.
 
 `tools/parity/matrix/` generates the cases from the upstream data. For each change it tries every
 base, and takes the one on which the most values change. If no base changes, it adds an option that
@@ -178,15 +205,35 @@ the line depends on, then the skill that the line names, then the skills of othe
 then puts the line on an item.
 
 `matrix/upstream_errors.lua` lists the changes that stop upstream with an error in Lua. They are not
-cases. The capture fails for any other change that stops upstream.
+cases. The capture fails for any other change that stops upstream, and for a listed change of a
+captured kind that does not stop upstream.
+
+`matrix/excluded.lua` lists cases whose upstream output depends on LuaJIT `pairs` iteration order of
+string keys (random per process). Capture skips them so they do not enter the corpus, and fails if a
+listed entry of a captured kind is no longer generated.
 
 Upstream keeps state between builds in one Lua process. Each case runs in a new process, which is a
 copy of a process that has loaded the data but no build. Thus no case can change another case.
 
 ### Ledger
 
-`crates/pob-parity/ledger/` lists the IDs of the cases that fail, by game, kind, and topic. `verify`
-fails for a failing case that the ledger does not have, and for a ledger entry that passes.
+`crates/pob-parity/ledger/` lists the IDs of all known failures, by game:
+
+- **Effect matrix and variations**: `<game>/<kind>/<name>`, `<game>/variations/<kind>/<name>`, and
+  `<game>/output/<Table>`, split into `<game>/<kind>/<topic>.txt`, `<game>/variations/<kind>.txt`,
+  and `<game>/output.txt`.
+- **Corpus builds (golden output)**: `<game>/builds/<build_id>` (real) and
+  `<game>/builds/synthetic/<build_id>` (synthetic) in `<game>/builds.txt`.
+- **Corpus builds (upstream save)**: `<game>/saved/<build_id>` (real) and
+  `<game>/saved/synthetic/<build_id>` (synthetic) in `<game>/saved.txt`.
+  Parse, calculation, golden-file load, self load-and-save, and save I/O/XML errors cannot be
+  ledgered.
+- **Build planner files**: `<game>/build-export/<case>/<file>` in `<game>/build-export.txt`. Export
+  errors and invalid planner JSON cannot be ledgered.
+
+`verify` fails for a failing build, build planner file, matrix case, or variation that the ledger
+does not have, and for a ledger entry that passes. The verify scorecard and `check` output list the
+ledgered failures.
 
 - **Only a change of the upstream or parity pins can add entries.** All other branches can only
   remove entries. `task parity` checks this.
@@ -234,13 +281,13 @@ Each failing case is in the ledger.
 | poe1 | `tree`    |   535 |   535 |    0 |            0 |       254 |
 | poe1 | `uniques` | 1,344 | 1,344 |    0 |            0 |         0 |
 | poe1 | All       | 9,167 | 9,146 |    0 |           21 |     4,409 |
-| poe2 | `bases`   | 2,422 | 2,422 |    0 |            0 |        24 |
-| poe2 | `config`  |   274 |   262 |    0 |           12 |       355 |
-| poe2 | `mods`    | 2,555 | 2,555 |    0 |            0 |     1,760 |
-| poe2 | `skills`  | 1,203 | 1,203 |    0 |            0 |         8 |
-| poe2 | `tree`    |   248 |   248 |    0 |            0 |       131 |
+| poe2 | `bases`   | 2,571 | 2,570 |    1 |            0 |        25 |
+| poe2 | `config`  |   279 |   267 |    0 |           12 |       362 |
+| poe2 | `mods`    | 1,988 | 1,988 |    0 |            0 |     1,741 |
+| poe2 | `skills`  | 1,617 | 1,608 |    9 |            0 |        11 |
+| poe2 | `tree`    |   268 |   268 |    0 |            0 |       211 |
 | poe2 | `uniques` |   430 |   430 |    0 |            0 |        13 |
-| poe2 | All       | 7,132 | 7,120 |    0 |           12 |     2,291 |
+| poe2 | All       | 7,153 | 7,131 |   10 |           12 |     2,363 |
 
 ## Variations
 
@@ -319,20 +366,28 @@ the engine does not emit.
 | poe1 | All        | 1,756 | 1,732 |    0 |           24 |
 | poe2 | `config`   |    35 |    31 |    0 |            4 |
 | poe2 | `disabled` |     7 |     7 |    0 |            0 |
-| poe2 | `granted`  |   231 |   231 |    0 |            0 |
-| poe2 | `items`    |   650 |   632 |    0 |           18 |
-| poe2 | `party`    |     6 |     6 |    0 |            0 |
-| poe2 | `skills`   |   620 |   598 |    1 |           21 |
-| poe2 | All        | 1,549 | 1,505 |    1 |           43 |
+| poe2 | `granted`  |   245 |   243 |    2 |            0 |
+| poe2 | `items`    |   650 |   626 |    7 |           17 |
+| poe2 | `party`    |     6 |     5 |    1 |            0 |
+| poe2 | `skills`   |   620 |   497 |   88 |           35 |
+| poe2 | All        | 1,563 | 1,409 |   98 |           56 |
 
-Only two entries remain in `crates/pob-parity/ledger/` (PoE 1 has no ledger entries):
+### Ledger Entries of Upstream Bugs
 
-- `poe2/variations/skills/wS-S5R5EYZfC/wand_stale_last` (`poe2/variations/skills.txt`): Upstream
-  selects `Punch` only on its first calculation after tree load because `CalcSetup.lua` checks
-  `CanExplode` before mutating `WeaponSet1` onto `node.modList` and restarts `initEnv` without
-  re-clamping `mainSocketGroup`. Later calculations select `CrushingFearPlayer`, as `pobrs` does.
-- `poe2/output/MainHand` (`poe2/output.txt`): Only `poe2/variations/skills/wS-S5R5EYZfC/wand_stale_last`
-  misses values in `MainHand`, because of that differing active skill selection.
+`crates/pob-parity/ledger/` has 147 entries, each with a reason; PoE 1 has none. Each comes from
+an upstream bug at the pinned commit, or from a first-calculation quirk of upstream:
+
+| Upstream bug                                                                                                                                                                                                                                            | Entries |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------: |
+| `CharacterMeleeSkills.lua` keys many off hands as `"Any"`, which `CalcSetup.lua` never looks up, so upstream grants no default attack for bows, crossbows, maces, quarterstaves, and spears with a buckler. `pobrs` falls back to `(main hand, "Any")`. |      68 |
+| Living Lightning II shows its minion skills on the player, where their `timeOverride` is 0, so upstream computes an infinite speed. `pobrs` ignores a `timeOverride` of 0.                                                                              |      75 |
+| `ItemsTab.lua` `IsItemValidForSlot` matches `"Mana Flask"` in the base name, so upstream unequips `Anemic Flask`.                                                                                                                                       |       1 |
+| The `1_0` tree has no `applyToArmour` node, so Smith's Masterwork counts no notable upstream. `pobrs` reads the stat text.                                                                                                                              |       1 |
+| Upstream selects `Punch` only on its first calculation after a tree load (`wS-S5R5EYZfC/wand_stale_last` and its `MainHand` table).                                                                                                                     |       2 |
+
+The effect matrix leaves out `Acidic Concoction stat set 2` and `Earthquake stat set 2`
+(`tools/parity/matrix/excluded.lua`): upstream applies their two radius stats in `pairs` order, which
+LuaJIT changes for each process.
 
 ## Build Planner Files
 
@@ -345,7 +400,10 @@ build as the app does, and writes the files of the Import/Export tab after a loa
 - `loadouts/`: the files of "Export All Loadouts".
 
 Upstream lists passives and item slots in hash order, so the check sorts them. A file must also have
-the same lines as the file of upstream. There is no ledger: every file must match.
+the same lines as the file of upstream. Invalid JSON on either side is a hard failure and cannot be
+ledgered. Failing files that differ because of an upstream bug go in
+`crates/pob-parity/ledger/<game>/build-export.txt` as `<game>/build-export/<case>/<file>`, with the
+same ledger rules as the effect matrix.
 
 `pobrs-parity/build-export/poe2/edited/` has the edited copies (`<build>.<edit>.xml`), and
 `upstream/<case>/` the files of upstream, or `error.txt` when upstream fails on the build. Each
@@ -433,10 +491,14 @@ representations:
 - **Skills by name**: `Trigger <skill> on Critical Hit` and `<skill> has no Reservation` select the
   skill by name. Upstream selects it by gem ID.
 - **Bloodbarrier**: The line sets the skill data of Bloodbarrier. Upstream sets skill stats.
+- **Granted skills**: An `ExtraSkill` modifier of a `Grants Skill` line holds the skill name of the
+  line, not a skill id. The parser does not check that the skill exists. The passive tree tooltip
+  finds the skill in the game data, and shows a line of a skill that no gem has as unsupported, as
+  upstream does. The socket groups of the build grant the skill.
 
 The parser does not read these lines, because another module reads them or they belong to removed
-content: `Grants Skill`, the conqueror lines of Timeless Jewels, the radius lines of jewels, and the
-lines about socketed gems, socket colors, and curses that an item casts.
+content: the conqueror lines of Timeless Jewels, the radius lines of jewels, and the lines about
+socketed gems, socket colors, and curses that an item casts.
 
 ## Passive Tree URL Divergences
 

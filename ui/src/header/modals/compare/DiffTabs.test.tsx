@@ -30,8 +30,8 @@ const EMPTY_DIFF: BuildDiff = {
     shared_node_count: 0,
     weapon_set_diffs: [],
   },
-  use_second_weapon_set_base: false,
-  use_second_weapon_set_target: false,
+  weapon_set_base: 1,
+  weapon_set_target: 1,
 };
 
 function tabAt(tabs: readonly HTMLElement[], index: number): HTMLElement {
@@ -75,14 +75,14 @@ function tabState(tab: HTMLElement): {
 
 const SWAPPED_DIFF: BuildDiff = {
   ...EMPTY_DIFF,
-  use_second_weapon_set_base: false,
-  use_second_weapon_set_target: true,
+  weapon_set_base: 1,
+  weapon_set_target: 3,
 };
 
 describe("diff tabs", () => {
   it("displays weapon swap differences in the header summary", () => {
     render(<DiffTabs diff={SWAPPED_DIFF} name="Alpha" />);
-    expect(screen.getByText(/Weapon swap: Weapon Set I → Weapon Set II\./u)).toBeInstanceOf(
+    expect(screen.getByText(/Weapon swap: Weapon Set I → Weapon Set III\./u)).toBeInstanceOf(
       HTMLElement,
     );
   });

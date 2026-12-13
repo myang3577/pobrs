@@ -11,14 +11,15 @@ const ITEM_TYPE_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/\btincture\b/iu, "Tincture"],
   [/\bflask\b/iu, "Flask"],
   [/\bcharm\b/iu, "Charm"],
+  [/prospero's coin/iu, "Prospero's Coin"],
   [/\bgraft\b/iu, "Graft"],
-  [/\b(?:shield|buckler)\b/iu, "Shield"],
+  [/\b(?:shield|buckler|targe)\b/iu, "Shield"],
   [/\bquiver\b/iu, "Quiver"],
   [/\bfocus\b/iu, "Focus"],
   [/\bsceptre\b/iu, "Sceptre"],
   [/\bspear\b/iu, "Spear"],
   [/\b(?:quarterstaff|warstaff|staff)\b/iu, "Staff"],
-  [/\b(?:crossbow|bow|greatsword|greataxe|maul|two[- ]hand)\b/iu, "Two Hand"],
+  [/\b(?:crossbow|bow|greatsword|greataxe|maul|two[- ]hand|trap)\b/iu, "Two Hand"],
   [/\b(?:sword|axe|mace|wand|claw|dagger|flail)\b/iu, "One Hand"],
   [
     /\b(?:body armour|plate|regalia|robe|cuirass|jacket|vest|coat|garb|doublet|brigandine|tunic|mail)\b/iu,
@@ -26,13 +27,21 @@ const ITEM_TYPE_PATTERNS: readonly (readonly [RegExp, string])[] = [
   ],
 ];
 
-const NO_INFLUENCE_TYPES = new Set(["Charm", "Flask", "Graft", "Jewel", "Tincture"]);
+const NO_INFLUENCE_TYPES = new Set([
+  "Charm",
+  "Flask",
+  "Graft",
+  "Jewel",
+  "Prospero's Coin",
+  "Tincture",
+]);
 const NO_SOCKET_TYPES = new Set([
   "Amulet",
   "Charm",
   "Flask",
   "Graft",
   "Jewel",
+  "Prospero's Coin",
   "Quiver",
   "Tincture",
 ]);
@@ -104,11 +113,15 @@ interface SlotCheck {
 }
 
 function slotAcceptsInferredType(slot: string, check: SlotCheck): boolean {
-  const base = slot.replace(/ Swap$/u, "");
+  const base = slot.replace(/(?: Swap| Set 3)$/u, "");
   if (base === "Weapon 1" || base === "Weapon 2") {
     return acceptsWeaponSlot(check.game, base, check.itemType);
   }
-  if (base.startsWith("Ring ") || base.startsWith("Graft ")) {
+  if (
+    base.startsWith("Ring ") ||
+    base.startsWith("Graft ") ||
+    base.startsWith("Prospero's Coin ")
+  ) {
     return base.startsWith(`${check.itemType} `);
   }
   if (base.startsWith("Flask ") || base.startsWith("Charm ")) {

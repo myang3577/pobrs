@@ -13,41 +13,78 @@ use crate::item::{Item, LineFlag, Rarity};
 
 /// Records which of the slots that a modifier gives the build has.
 pub(in crate::calc) fn record_slot_flags(env: &Env, out: &mut CalcOutput) {
-    for name in ["AdditionalRingSlot", "SocketRunesOnCharacter"] {
+    for name in [
+        "AdditionalRingSlot",
+        "AdditionalWeaponSet",
+        "EnableProsperosCoins",
+        "SocketRunesOnCharacter",
+    ] {
         if env.has_flag(name) {
             out.set_flag(name, true);
         }
     }
 }
 
+/// Returns the weapon set number (`1`, `2`, or `3`) of a weapon slot (or its jewel socket), or
+/// `None` for non-weapon slots.
+#[must_use]
+pub fn weapon_slot_set(name: &str) -> Option<u32> {
+    let parent = name.split(" Jewel Socket ").next().unwrap_or_default();
+    match parent {
+        "Weapon 1" | "Weapon 2" => Some(1),
+        "Weapon 1 Swap" | "Weapon 2 Swap" => Some(2),
+        "Weapon 1 Set 3" | "Weapon 2 Set 3" => Some(3),
+        _ => None,
+    }
+}
+
+/// Strips the `" Swap"` or `" Set 3"` weapon set suffix from a slot name
+/// (`Common.lua:baseWeaponSlotName` for a gear slot).
+#[must_use]
+pub fn base_weapon_slot_name(slot: &str) -> &str {
+    slot.strip_suffix(" Swap")
+        .or_else(|| slot.strip_suffix(" Set 3"))
+        .unwrap_or(slot)
+}
+
+/// Formats a weapon slot for `weapon_set` (`1`, `2`, or `3`), matching
+/// `Common.lua:weaponSetSlotName`.
+#[must_use]
+pub fn weapon_set_slot_name(slot: &str, weapon_set: u32) -> String {
+    let base = base_weapon_slot_name(slot);
+    match weapon_set {
+        2 => format!("{base} Swap"),
+        3 => format!("{base} Set 3"),
+        _ => base.to_owned(),
+    }
+}
+
 /// Returns whether a slot counts for the active weapon set.
-pub(in crate::calc) fn slot_in_use(name: &str, second_set: bool) -> bool {
+pub(in crate::calc) fn slot_in_use(name: &str, weapon_set: u32) -> bool {
     if name.contains("Jewel Socket") || name.starts_with("Flask") || name.starts_with("Charm") {
         return false;
     }
-    weapon_slot_in_use(name, second_set)
+    weapon_slot_in_use(name, weapon_set)
 }
 
-/// Whether a gear slot belongs to the selected weapon set.
+/// Whether a gear slot belongs to the selected weapon set (`1`, `2`, or `3`).
 #[must_use]
-pub fn weapon_slot_in_use(name: &str, second_set: bool) -> bool {
-    if name.ends_with("Swap") {
-        return second_set;
-    }
-    !(second_set && matches!(name, "Weapon 1" | "Weapon 2"))
+pub fn weapon_slot_in_use(name: &str, weapon_set: u32) -> bool {
+    weapon_slot_set(name).is_none_or(|set| set == weapon_set)
 }
 
 /// Returns the id of the jewel in a `<slot> Jewel Socket <n>` slot if the item in the parent slot
 /// has at least `n` jewel sockets (`CalcSetup.lua:1445-1453`). Jewels in the sockets of an item of
-/// the inactive weapon set do not apply (`ItemsTab.lua:219-223`, `CalcSetup.lua:1255`).
+/// an inactive weapon set do not apply (`ItemsTab.lua:219-223`, `CalcSetup.lua:1255`).
 pub(in crate::calc) fn item_socketed_jewel(
     doc: &BuildDocument,
     set: &ItemSet,
     slot: &SlotAssignment,
+    weapon_set: u32,
 ) -> Option<u32> {
     let (parent, number) = slot.name.split_once(" Jewel Socket ")?;
     let number = number.parse::<u32>().ok().filter(|&number| number > 0)?;
-    if slot.item_id == 0 || !slot_in_use(parent, set.use_second_weapon_set) {
+    if slot.item_id == 0 || !slot_in_use(parent, weapon_set) {
         return None;
     }
     let item = item_in_slot(doc, Some(set), parent)?;
@@ -57,7 +94,7 @@ pub(in crate::calc) fn item_socketed_jewel(
 /// Number of sockets of an equipment item that can hold jewels.
 #[must_use]
 pub fn jewel_socket_count(item: &RawItem) -> u32 {
-    Item::from_raw_item(item).jewel_sockets
+    Item::from_raw_item(item, None).jewel_sockets
 }
 
 /// Whether a jewel with base `jewel_base` fits the jewel sockets of `item`.
@@ -66,7 +103,7 @@ pub fn jewel_socket_count(item: &RawItem) -> u32 {
 /// `canSocketJewelBase` and `IsItemValidForSlot`). An item without such a line takes any base.
 #[must_use]
 pub fn jewel_socket_accepts(item: &RawItem, jewel_base: &str) -> bool {
-    let item = Item::from_raw_item(item);
+    let item = Item::from_raw_item(item, None);
     let allowed: Vec<String> = item
         .active_lines()
         .into_iter()
@@ -102,19 +139,20 @@ fn disabled_by_line(line: &str, slot: &str) -> Option<&'static str> {
 /// The slot of an item, without the weapon set. A jewel in an item has the slot of that item.
 pub(super) fn item_slot(name: &str) -> &str {
     let slot = name.split(" Jewel Socket ").next().unwrap_or_default();
-    slot.trim_end_matches(" Swap")
+    base_weapon_slot_name(slot)
 }
 
 /// The slots of the items that turn off another slot, each with that slot.
 fn disabling_items(
     doc: &BuildDocument,
     set: &ItemSet,
+    weapon_set: u32,
     data: &GameDataBundle,
 ) -> BTreeMap<String, &'static str> {
     let mut targets = BTreeMap::new();
     for slot in &set.slots {
         let raw = doc.items.iter().find(|item| item.id == slot.item_id);
-        let Some(raw) = raw.filter(|_| slot_in_use(&slot.name, set.use_second_weapon_set)) else {
+        let Some(raw) = raw.filter(|_| slot_in_use(&slot.name, weapon_set)) else {
             continue;
         };
         let text = raw.text.to_lowercase();
@@ -141,7 +179,7 @@ pub(super) fn disabled_slots(
     if env.config.flag("ignoreItemDisablers") == Some(true) {
         return BTreeSet::new();
     }
-    let targets = disabling_items(doc, set, data);
+    let targets = disabling_items(doc, set, env.weapon_set, data);
     // The items that no item disables come first. Then every second item of a chain is disabled.
     let is_start = |slot: &&String| !targets.values().any(|target| target == slot);
     let mut off = BTreeSet::new();
@@ -157,10 +195,29 @@ pub(super) fn disabled_slots(
     off
 }
 
+/// Equipment slots unlocked by passive tree modifiers or the active item set.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SlotUnlocks {
+    /// `AdditionalRingSlot` unlocks `Ring 3`.
+    pub third_ring: bool,
+    /// `AdditionalWeaponSet` (or an active `weapon_set == 3`) unlocks `Weapon 1/2 Set 3`.
+    pub third_weapon_set: bool,
+    /// `EnableProsperosCoins` unlocks `Prospero's Coin 1/2`.
+    pub prosperos_coins: bool,
+}
+
 /// Whether the passives make an equipment slot available.
 #[must_use]
-pub fn equipment_slot_available(slot: &str, third_ring: bool) -> bool {
-    slot != "Ring 3" || third_ring
+pub fn equipment_slot_available(slot: &str, unlocks: SlotUnlocks) -> bool {
+    if slot == "Ring 3" {
+        unlocks.third_ring
+    } else if slot.starts_with("Prospero's Coin") {
+        unlocks.prosperos_coins
+    } else if weapon_slot_set(slot) == Some(3) {
+        unlocks.third_weapon_set
+    } else {
+        true
+    }
 }
 
 /// Whether the item in `slot` counts. `has_flag` tells whether the passives set a flag.
@@ -169,13 +226,21 @@ pub(in crate::calc) fn valid_slot(
     set: &ItemSet,
     slot: &SlotAssignment,
     data: &GameDataBundle,
-    has_flag: impl FnOnce(&str) -> bool,
+    has_flag: impl Fn(&str) -> bool,
 ) -> bool {
     if slot.name == "Ring 3" {
-        equipment_slot_available(&slot.name, has_flag("AdditionalRingSlot"))
-    } else {
-        valid_off_hand(doc, set, slot, data, has_flag)
+        return has_flag("AdditionalRingSlot");
     }
+    if slot.name.starts_with("Prospero's Coin") {
+        return has_flag("EnableProsperosCoins");
+    }
+    if weapon_slot_set(&slot.name) == Some(3)
+        && set.weapon_set != 3
+        && !has_flag("AdditionalWeaponSet")
+    {
+        return false;
+    }
+    valid_off_hand(doc, set, slot, data, has_flag)
 }
 
 /// Returns whether the item in an off-hand slot goes with the weapon in the main hand
@@ -205,6 +270,7 @@ fn main_hand_slot(off_slot: &str) -> Option<&'static str> {
     match off_slot {
         "Weapon 2" => Some("Weapon 1"),
         "Weapon 2 Swap" => Some("Weapon 1 Swap"),
+        "Weapon 2 Set 3" => Some("Weapon 1 Set 3"),
         _ => None,
     }
 }
@@ -228,8 +294,9 @@ pub fn equipment_off_hand_compatible(
     game: Poe2GameData<'_>,
 ) -> Option<bool> {
     let main = item_in_slot(doc, active_item_set(doc), main_hand_slot(slot)?);
+    let set = weapon_slot_set(slot).unwrap_or(1);
     off_hand_compatible(main, off, game.data, |name| {
-        passives_have_flag_in_set(doc, game, slot == "Weapon 2 Swap", name)
+        passives_have_flag_in_set(doc, game, set, name)
     })
 }
 
@@ -239,9 +306,9 @@ fn off_hand_compatible(
     data: &GameDataBundle,
     has_flag: impl FnOnce(&str) -> bool,
 ) -> Option<bool> {
-    let off = Item::from_raw_item(off);
+    let off = Item::from_raw_item(off, Some(data));
     let off_base = find_base(data, &off)?;
-    let Some(main) = main.map(Item::from_raw_item) else {
+    let Some(main) = main.map(|main| Item::from_raw_item(main, Some(data))) else {
         return Some(fits_main_hand(None, off_base, off.rarity));
     };
     Some(find_base(data, &main).is_none_or(|main| {
@@ -257,11 +324,8 @@ pub(in crate::calc) fn hands_empty(env: &Env, doc: &BuildDocument, data: &GameDa
     active_item_set(doc).is_none_or(|set| {
         !set.slots.iter().any(|slot| {
             slot.item_id != 0
-                && slot_in_use(&slot.name, set.use_second_weapon_set)
-                && matches!(
-                    slot.name.as_str(),
-                    "Weapon 1" | "Weapon 2" | "Weapon 1 Swap" | "Weapon 2 Swap"
-                )
+                && slot_in_use(&slot.name, env.weapon_set)
+                && weapon_slot_set(&slot.name).is_some()
                 && doc.items.iter().any(|item| item.id == slot.item_id)
                 && valid_slot(doc, set, slot, data, |name| env.has_flag(name))
         })

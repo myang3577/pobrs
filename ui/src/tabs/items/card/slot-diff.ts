@@ -4,6 +4,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { ItemComparison, ItemDiffPreview, StatDelta } from "../../../backend/types";
+import { weaponSlotSet } from "../../../header/game-metadata";
 
 /** One stat-diff section of an item tooltip, such as `Equip in Ring 2 (replacing Ruby Ring)`. */
 interface ItemSlotDiff {
@@ -79,12 +80,12 @@ function equippedTitlesBySlot(
   return new Map(items.map((item) => [item.slot, item.title]));
 }
 
-/** Whether `slot` belongs to the inactive weapon set. */
-function isInactiveWeaponSlot(slot: string, useSecondWeaponSet = false): boolean {
-  if (useSecondWeaponSet) {
-    return slot === "Weapon 1" || slot === "Weapon 2";
-  }
-  return slot.endsWith(" Swap");
+const WEAPON_SET_1 = 1;
+
+/** Whether `slot` belongs to an inactive weapon set. */
+function isInactiveWeaponSlot(slot: string, weaponSet = WEAPON_SET_1): boolean {
+  const slotSet = weaponSlotSet(slot);
+  return slotSet !== undefined && slotSet !== weaponSet;
 }
 
 /** Whether any section of `diffs` has a stat change to show. */

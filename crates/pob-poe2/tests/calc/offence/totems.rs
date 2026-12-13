@@ -1,7 +1,9 @@
 //! Totem limits, per-totem modifiers, chill magnitude, and blind effect.
 
 use crate::common::builders::num;
-use crate::common::{eval_build, gem_slot, global_mod_skill, skill_with_stat_map};
+use crate::common::{
+    eval_build, eval_build_with_gems, gem_slot, global_mod_skill, skill_with_stat_map,
+};
 use crate::skills::skill_base_mods::base_mod;
 use serde_json::{Value, json};
 
@@ -224,5 +226,84 @@ fn auras_for_allies_also_affect_the_totems_of_the_main_skill() -> Result<(), Str
     let aura = "You and Allies in your Presence have +10% to all Elemental Resistances";
     assert_eq!(resist(aura)? - resist("")?, 10.0);
     assert_eq!(resist("+10% to all Elemental Resistances")?, resist("")?);
+    Ok(())
+}
+
+#[test]
+fn the_used_by_totem_type_alone_does_not_make_a_totem_skill() -> Result<(), String> {
+    // Molten Effusion has the `UsedByTotem` type but no `totem` base flag. Upstream reads the flag
+    // only from the base flags and the `addFlags` of supports, so the skill has no totem limit
+    // that would scale its ailments to zero.
+    let mut skill = totem_skill(2.0);
+    skill["skill_types"] = json!(["Spell", "Damage", "Fire", "UsedByTotem"]);
+    skill["stat_sets"][0]["base_flags"] = json!(["spell", "hit"]);
+    let out = eval_build(
+        &json!([skill]),
+        &json!([]),
+        "",
+        &gem_slot("TotemSkill", false),
+        "",
+    )?;
+    assert_eq!(out.number("ActiveTotemLimit"), None);
+    assert_eq!(out.number("TotemsSummoned"), None);
+    Ok(())
+}
+
+#[test]
+fn ballista_and_secondary_projectile_use_0_65_totem_life_multiplier() -> Result<(), String> {
+    let ballista = |id: &str, types: &[&str]| {
+        let mut skill = totem_skill(1.0);
+        skill["id"] = json!(id);
+        skill["name"] = json!(id);
+        skill["skill_types"] = json!(types);
+        skill
+    };
+    let siege = ballista("SiegeBallistaPlayer", &["SummonsTotem"]);
+    let siege_proj = ballista("SiegeBallistaProjectilePlayer", &["UsedByTotem"]);
+    let artillery = ballista("ArtilleryBallistaPlayer", &["SummonsTotem"]);
+    let skills = json!([siege, siege_proj, artillery]);
+    let gems = json!([
+        {
+            "id": "Metadata/Items/Gems/SkillGemArtilleryBallista",
+            "game_id": "Metadata/Items/Gems/SkillGemArtilleryBallista",
+            "name": "Siege Ballista",
+            "granted_effect_id": "SiegeBallistaPlayer",
+            "additional_granted_effect_ids": ["SiegeBallistaProjectilePlayer"],
+            "is_support": false,
+            "tags": ["totem", "attack"],
+            "natural_max_level": 20,
+            "req_str": 50,
+            "req_dex": 50,
+            "req_int": 0
+        },
+        {
+            "id": "Metadata/Items/Gems/SkillGemRipwireBallista",
+            "game_id": "Metadata/Items/Gems/SkillGemRipwireBallista",
+            "name": "Artillery Ballista",
+            "granted_effect_id": "ArtilleryBallistaPlayer",
+            "additional_granted_effect_ids": [],
+            "is_support": false,
+            "tags": ["totem", "attack"],
+            "natural_max_level": 20,
+            "req_str": 50,
+            "req_dex": 50,
+            "req_int": 0
+        }
+    ]);
+    let run = |gem_id: &str, skill_id: &str, main_active: usize| -> Result<f64, String> {
+        let slot = format!(
+            r#"<Skill enabled="true" mainActiveSkill="{main_active}">
+                <Gem skillId="{skill_id}" gemId="{gem_id}" nameSpec="{skill_id}" level="1" quality="0" enabled="true"/>
+               </Skill>"#
+        );
+        let out = eval_build_with_gems(&skills, &gems, &json!([]), "", &slot, "")?;
+        num(&out, "TotemLife")
+    };
+    // Level 1 ally life is 100, multiplied by 0.65 for Siege/Artillery Ballista (`totemLifeMult`).
+    let siege_gem = "Metadata/Items/Gems/SkillGemArtilleryBallista";
+    let artillery_gem = "Metadata/Items/Gems/SkillGemRipwireBallista";
+    assert_eq!(run(siege_gem, "SiegeBallistaPlayer", 1)?, 65.0);
+    assert_eq!(run(siege_gem, "SiegeBallistaPlayer", 2)?, 65.0);
+    assert_eq!(run(artillery_gem, "ArtilleryBallistaPlayer", 1)?, 65.0);
     Ok(())
 }

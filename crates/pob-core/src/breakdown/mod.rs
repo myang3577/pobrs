@@ -336,6 +336,7 @@ impl StatBreakdown {
                 source: entry
                     .source_mod
                     .source
+                    .filter(|s| !s.is_empty())
                     .unwrap_or_else(|| "Unknown".to_owned()),
                 primary,
             };

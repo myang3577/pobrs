@@ -4,12 +4,31 @@ import type { BuildView, NodeDiffPreview } from "../index";
 
 type TreeNodeKind = "normal" | "notable" | "keystone" | "mastery" | "socket" | "start";
 
+/** A variant of a `PoE` 2 multiple-choice variant node. */
+interface NodeVariantView {
+  /** Effect ID that the build saves. */
+  readonly effect_id: number;
+  readonly name: string;
+  readonly stats: readonly string[];
+}
+
 /**
- * A choice that a node offers: the attribute that a `PoE` 2 node gives, the class of a `PoE` 1
- * class start, or a `PoE` 1 tattoo of one of the groups of the tree.
+ * The variant of a multiple-choice node that a `PoE` 2 node needs to show. A preview node has no
+ * effect: it shows while its variant node has no variant, and the user cannot allocate it.
+ */
+interface VariantRequirement {
+  readonly node_id: number;
+  readonly effect_id: number | null;
+}
+
+/**
+ * A choice that a node offers: the attribute that a `PoE` 2 node gives, the variant of a `PoE` 2
+ * multiple-choice node, the class of a `PoE` 1 class start, or a `PoE` 1 tattoo of one of the
+ * groups of the tree.
  */
 type NodeChoice =
   | { readonly kind: "attribute" }
+  | { readonly kind: "variant"; readonly variants: readonly NodeVariantView[] }
   | { readonly class_name: string; readonly kind: "class" }
   | { readonly group: number; readonly kind: "tattoo" };
 
@@ -89,6 +108,8 @@ interface TreeNodeView {
   readonly replaced?: boolean | undefined;
   /** Whether a `PoE` 2 node has an Oracle unlock constraint (selects Oracle header art). */
   readonly unlock_constraint?: boolean | undefined;
+  /** The variant that the node needs to show (`PoE` 2). */
+  readonly variant_requirement?: VariantRequirement | undefined;
 }
 
 /** Decorative background art drawn behind a passive tree group (`PoE` 1). */
@@ -122,9 +143,9 @@ interface TreeArcView {
   readonly radius: number;
 }
 
-/** Passive tree allocation mode: `0` = main tree, `1` = weapon set 1, `2` = weapon set 2. */
+/** Passive tree allocation mode: `0` = main tree, `1..=3` = weapon sets 1..=3. */
 // oxlint-disable-next-line eslint/no-magic-numbers
-type AllocMode = 0 | 1 | 2;
+type AllocMode = 0 | 1 | 2 | 3;
 
 /** Positioned cluster jewel subgraph nodes and straight edges for the active `PoE` 1 build. */
 interface ClusterGraphView {
@@ -147,10 +168,27 @@ interface TreeGraphView {
   readonly ascendancies?: readonly AscendancyView[];
   /** The lists of tattoos that nodes accept (`PoE` 1). Absent when empty. */
   readonly tattoo_groups?: readonly (readonly TattooView[])[];
+  /** Fixed jewel radii by size label, in tree units. Absent when empty. */
+  readonly fixed_jewel_radii?: Readonly<Record<string, number>>;
+  /** The options of the attribute nodes, in upstream order (`PoE` 2). Absent when empty. */
+  readonly attribute_options?: readonly AttributeOptionView[];
 }
 
-/** The attribute that a `PoE` 2 attribute node gives. */
-type PassiveAttribute = "dexterity" | "intelligence" | "strength";
+/** The attribute option that a `PoE` 2 attribute node gives. */
+type PassiveAttribute =
+  | "cost_efficiency"
+  | "damage"
+  | "defences"
+  | "dexterity"
+  | "intelligence"
+  | "strength";
+
+/** An option of the `PoE` 2 attribute nodes. */
+interface AttributeOptionView {
+  readonly attribute: PassiveAttribute;
+  /** Nodes of which one must be allocated to choose the option. Empty when every build can. */
+  readonly unlocked_by: readonly number[];
+}
 
 /** The text and art that a node shows instead of its own after a choice of the user. */
 interface NodeOverrideView {
@@ -159,6 +197,18 @@ interface NodeOverrideView {
   readonly icon: string | null;
   readonly active_effect_image: string | null;
   readonly stats: readonly string[];
+  /** Effect ID of the chosen variant of a multiple-choice variant node (`PoE` 2). */
+  readonly variant_effect_id?: number | undefined;
+}
+
+/** A variant to choose on a `PoE` 2 multiple-choice variant node. */
+interface NodeVariantInput {
+  readonly nodeId: number;
+  readonly effectId: number;
+  /** The nodes that allocate an unallocated variant node. */
+  readonly path: readonly number[];
+  /** The allocation mode of the path. */
+  readonly mode: AllocMode;
 }
 
 /** The choice commands of the passive tree. Each one returns the updated build view. */
@@ -175,15 +225,20 @@ interface TreeChoiceCommands {
   setNodeAttribute: (nodeId: number, attribute: PassiveAttribute) => Promise<BuildView>;
   /** Sets the author note of a `PoE` 2 node. Blank text removes the note. */
   setNodeNote: (nodeId: number, text: string) => Promise<BuildView>;
+  /** Chooses the variant of a `PoE` 2 multiple-choice variant node, and allocates the node. */
+  setNodeVariant: (input: NodeVariantInput) => Promise<BuildView>;
 }
 
 export type {
   NodeGrantedSkill,
   AllocMode,
+  AttributeOptionView,
   AscendancyView,
   ClusterGraphView,
   MasteryEffectView,
   NodeOverrideView,
+  NodeVariantInput,
+  NodeVariantView,
   PassiveAttribute,
   TattooView,
   TreeArcView,
@@ -193,4 +248,5 @@ export type {
   TreeGroupBackgroundView,
   TreeNodeKind,
   TreeNodeView,
+  VariantRequirement,
 };

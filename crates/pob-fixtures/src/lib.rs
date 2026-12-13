@@ -207,6 +207,106 @@ pub fn display(game: Game) -> Result<DisplayData, serde_json::Error> {
     serde_json::from_value(display_json(game)?)
 }
 
+/// Returns the `PoE` 2 default weapon attack table resolved from `Data/CharacterMeleeSkills.lua`.
+fn poe2_character_melee_skills() -> Value {
+    json!({
+        "Any": {
+            "Buckler": ["ParryPlayer"],
+            "CrestShield": ["ShieldBlockPlayer"],
+            "Targe": ["ParryPlayer"],
+            "TowerShield": ["ShieldBlockPlayer"],
+        },
+        "Bow": { "Any": ["MeleeBowPlayer"] },
+        "Crossbow": { "Any": ["MeleeCrossbowPlayer"] },
+        "Dagger": {
+            "Any": ["MeleeDaggerPlayer"],
+            "Dagger": ["MeleeDaggerDaggerPlayer"],
+        },
+        "One Hand Mace": {
+            "Any": ["Melee1HMacePlayer"],
+            "One Hand Mace": ["MeleeMaceMacePlayer"],
+            "Two Hand Mace": ["MeleeMaceMacePlayer"],
+        },
+        "One Hand Sword": {
+            "Any": ["MeleeSwordShieldPlayer"],
+            "One Hand Sword": ["MeleeSwordSwordPlayer", "ParrySwordPlayer"],
+            "Two Hand Sword": ["MeleeSwordSwordPlayer"],
+            "Unarmed": ["Melee1HSwordPlayer"],
+        },
+        "Spear": {
+            "Any": ["MeleeSpearOffHandPlayer", "SpearThrowPlayer"],
+            "Unarmed": ["MeleeSpearPlayer", "SpearThrowPlayer"],
+        },
+        "TrapTool": { "Any": ["ShrapnelTrapThrowPlayer"] },
+        "Two Hand Mace": {
+            "Any": ["Melee2HMacePlayer"],
+            "One Hand Mace": ["MeleeMaceMacePlayer"],
+            "Two Hand Mace": ["MeleeMaceMacePlayer"],
+        },
+        "Two Hand Sword": {
+            "Any": ["Melee2HSwordPlayer"],
+            "One Hand Sword": ["MeleeSwordSwordPlayer", "ParrySwordPlayer"],
+            "Two Hand Sword": ["MeleeSwordSwordPlayer"],
+        },
+        "Unarmed": {
+            "Dagger": ["MeleeDaggerPlayer"],
+            "One Hand Mace": ["Melee1HMacePlayer"],
+            "One Hand Sword": ["Melee1HSwordPlayer"],
+            "Two Hand Mace": ["Melee1HMacePlayer"],
+            "Two Hand Sword": ["Melee1HSwordPlayer"],
+        },
+        "Warstaff": { "Any": ["MeleeQuarterstaffPlayer"] },
+    })
+}
+
+/// Returns the `PoE` 2 jewel radii exported from `data.jewelRadii["0_1"]`, scaled by
+/// `PassiveTreeJewelDistanceMultiplier` (`0.84`).
+fn poe2_jewel_radii() -> Value {
+    json!([
+        {"label": "Small", "inner": 0.0, "outer": 840.0},
+        {"label": "Medium", "inner": 0.0, "outer": 966.0},
+        {"label": "Large", "inner": 0.0, "outer": 1092.0},
+        {"label": "Very Large", "inner": 0.0, "outer": 1260.0},
+        {"label": "Variable", "inner": 546.0, "outer": 798.0},
+        {"label": "Variable", "inner": 672.0, "outer": 924.0},
+        {"label": "Variable", "inner": 798.0, "outer": 1050.0},
+        {"label": "Variable", "inner": 924.0, "outer": 1176.0},
+        {"label": "Variable", "inner": 1050.0, "outer": 1302.0},
+        {"label": "Variable", "inner": 1176.0, "outer": 1428.0},
+        {"label": "Variable", "inner": 1386.0, "outer": 1638.0},
+        {"label": "Variable", "inner": 1512.0, "outer": 1764.0},
+        {"label": "Increased Small", "inner": 0.0, "outer": 1176.0},
+        {"label": "Increased Medium", "inner": 0.0, "outer": 1352.4},
+        {"label": "Increased Large", "inner": 0.0, "outer": 1528.8},
+        {"label": "Increased Very Large", "inner": 0.0, "outer": 1764.0},
+    ])
+}
+
+/// The `attribute_options` of a `PoE` 2 tree bundle: the three attributes, and the
+/// Traveller's Wisdom options that need node 46454, as in the `0_5` tree.
+#[must_use]
+pub fn poe2_attribute_options() -> Value {
+    let option = |name: &str, stat: &str, unlocked_by: &[u32]| {
+        let icon = format!(
+            "Art/2DArt/SkillIcons/passives/plus{}.dds",
+            name.to_lowercase()
+        );
+        json!({"name": name, "stats": [stat], "unlocked_by": unlocked_by, "icon": icon})
+    };
+    json!([
+        option("Strength", "+5 to Strength", &[]),
+        option("Dexterity", "+5 to Dexterity", &[]),
+        option("Intelligence", "+5 to Intelligence", &[]),
+        option("Damage", "5% increased Damage", &[46454]),
+        option(
+            "Defences",
+            "5% increased Armour, Evasion and Energy Shield",
+            &[46454]
+        ),
+        option("Cost Efficiency", "5% increased Cost Efficiency", &[46454]),
+    ])
+}
+
 /// Adds a table to the game data JSON `tables` for each table that it lacks: the Legion table with
 /// one passive, the `PoE` 1 tattoos with one entry, the config options that tests use, and the
 /// other tables empty. Also completes the gems, the skills, the minions, and the rune slots.
@@ -236,6 +336,10 @@ pub fn complete_game_data(tables: Value) -> Value {
             "active_effect_image": "effect.png", "stats": ["Acrobatics"],
             "target_type": "Keystone", "target_value": "", "min_connected": 0, "legacy": false,
             "override_type": "KeystoneTattoo"}]);
+    }
+    if tables["game"] == "poe2" {
+        data["character_melee_skills"] = poe2_character_melee_skills();
+        data["jewel_radii"] = poe2_jewel_radii();
     }
     if let (Value::Object(data), Value::Object(tables)) = (&mut data, tables) {
         data.extend(tables);

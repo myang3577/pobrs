@@ -1,0 +1,2 @@
+# Upstream ItemsTab.lua:2691-2696 matches "Mana Flask" in baseName instead of subType == "Mana", unequipping Anemic Flask from Flask 2.
+poe2/bases/Anemic Flask

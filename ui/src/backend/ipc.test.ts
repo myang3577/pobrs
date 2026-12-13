@@ -199,7 +199,7 @@ describe("ipc client", () => {
     await client.setMainSocketGroup(2);
     await client.setActiveSpec(2);
     await client.setActiveItemSet(3);
-    await client.setWeaponSwap(true);
+    await client.setWeaponSet(2);
     await client.setActiveSkillSet(4);
     await client.setActiveConfigSet(5);
     await client.equipCustomItem("Ring 2", "Rarity: RARE\nRing");
@@ -241,7 +241,7 @@ describe("ipc client", () => {
       ["set_main_socket_group", { mainSocketGroup: 2 }],
       ["set_active_spec", { specIndex: 2 }],
       ["set_active_item_set", { setId: 3 }],
-      ["set_weapon_swap", { useSecondWeaponSet: true }],
+      ["set_weapon_set", { weaponSet: 2 }],
       ["set_active_skill_set", { setId: 4 }],
       ["set_active_config_set", { setId: 5 }],
       ["equip_custom_item", { rawText: "Rarity: RARE\nRing", slot: "Ring 2" }],
@@ -448,18 +448,17 @@ describe("ipc client", () => {
 
     invoke.mockResolvedValueOnce(VALID_BUILD_VIEW);
     const absent = await client.getBuildView();
-    expect([absent?.weapon_set1_nodes, absent?.weapon_set2_nodes]).toStrictEqual([[], []]);
+    expect(absent?.weapon_set_nodes).toStrictEqual([[], [], []]);
 
     invoke.mockResolvedValueOnce({
       ...VALID_BUILD_VIEW,
-      weapon_set1_nodes: [1, 2],
-      weapon_set2_nodes: [3],
+      weapon_set_nodes: [[1, 2], [3], [4]],
     });
     const present = await client.getBuildView();
-    expect([present?.weapon_set1_nodes, present?.weapon_set2_nodes]).toStrictEqual([[1, 2], [3]]);
+    expect(present?.weapon_set_nodes).toStrictEqual([[1, 2], [3], [4]]);
 
-    invoke.mockResolvedValueOnce({ ...VALID_BUILD_VIEW, weapon_set1_nodes: ["x"] });
-    await expect(client.getBuildView()).rejects.toThrow("weapon_set1_nodes[0]");
+    invoke.mockResolvedValueOnce({ ...VALID_BUILD_VIEW, weapon_set_nodes: [["x"], [], []] });
+    await expect(client.getBuildView()).rejects.toThrow("weapon_set_nodes[0]");
   });
 
   it("falls back to the mock outside Tauri", async () => {

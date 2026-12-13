@@ -43,7 +43,7 @@ fn modifier_group(line: &ModLine) -> u8 {
 }
 
 pub(super) fn planner_item(raw: &RawItem, data: &GameDataBundle) -> Item {
-    let mut item = Item::parse_raw_item(raw);
+    let mut item = Item::parse_raw_item(raw, Some(data));
     let advanced = raw.text.contains("{range:") || raw.text.lines().any(|l| l.starts_with("{ "));
     if advanced {
         let use_order = matches!(item.rarity, Rarity::Unique | Rarity::Relic)

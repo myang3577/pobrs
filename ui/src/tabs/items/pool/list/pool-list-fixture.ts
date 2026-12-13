@@ -119,7 +119,7 @@ interface PoolHandlers {
 interface PoolOptions {
   readonly items?: readonly BuildItemView[];
   readonly canEdit?: boolean;
-  readonly useSecondWeaponSet?: boolean;
+  readonly weaponSet?: number;
 }
 
 function renderPool(options: PoolOptions = {}): PoolHandlers {
@@ -137,7 +137,7 @@ function renderPool(options: PoolOptions = {}): PoolHandlers {
       onDeleteItems: handleDeleteItems,
       onEquipPoolItem: handleEquipPoolItem,
       sets: SETS,
-      useSecondWeaponSet: opts.useSecondWeaponSet ?? false,
+      weaponSet: opts.weaponSet ?? 1,
     });
   }
   const { rerender } = render(element(options));

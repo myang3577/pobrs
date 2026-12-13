@@ -112,10 +112,16 @@ fn poe2_weapon_flags_fill_the_weapon_mask() {
         | ModFlags::POE2_WEAPON_2H;
     assert_eq!(ModFlags::CROSSBOW.bits(), 0x0400_0000);
     assert_eq!(ModFlags::TALISMAN.bits(), 0x4000_0000);
+    assert_eq!(ModFlags::TRAP.bits(), 0x8000_0000);
+    assert_eq!(
+        ModFlags::from_upstream_name(pob_core::Game::Poe2, "Trap"),
+        Some(ModFlags::TRAP)
+    );
     assert_eq!(ModFlags::POE2_WEAPON_2H.bits(), 0x8_0000_0000);
-    // Upstream `WeaponMask` has no Warstaff bit.
+    // Upstream `WeaponMask` has no Warstaff or Trap bit.
     assert!(ModFlags::POE2_WEAPON_MASK.contains(types));
     assert!(!ModFlags::POE2_WEAPON_MASK.intersects(ModFlags::WARSTAFF));
+    assert!(!ModFlags::POE2_WEAPON_MASK.intersects(ModFlags::TRAP));
     assert!(ModFlags::POE2_WEAPON_MASK.contains(classes));
 }
 
@@ -125,10 +131,20 @@ fn source_filter_matches_text_before_colon() {
         base("Life", 10.0).with_source("Item:Helmet"),
         base("Life", 5.0).with_source("Tree:Node"),
         base("Life", 1.0),
+        base("Life", 2.0).with_source(""),
     ]);
     let cfg = EvalConfig {
         source: Some("Item".into()),
         ..EvalConfig::default()
     };
     assert!(close(db.sum(ModType::Base, &["Life"], &cfg), 10.0));
+    let mut breakdown = pob_core::breakdown::StatBreakdown::new("Life");
+    breakdown.add_entries(&db, ModType::Base, &["Life"], &EvalConfig::default());
+    let unknown: Vec<f64> = breakdown
+        .entries
+        .iter()
+        .filter(|e| e.source == "Unknown")
+        .map(|e| e.value)
+        .collect();
+    assert_eq!(unknown, [1.0, 2.0]);
 }

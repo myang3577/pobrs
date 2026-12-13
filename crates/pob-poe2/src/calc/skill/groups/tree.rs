@@ -1,9 +1,10 @@
 //! Socket groups of the skills that passive nodes grant.
 
 use pob_core::build_xml::{BuildDocument, SkillGroup};
+use pob_core::mod_db::{Mod, ModValue};
 use pob_data_gen::game_data::{GameDataBundle, GemDef, SkillDef, SkillOrigin};
-use pob_data_gen::tree::PassiveTreeData;
 
+use super::item_skills::skill_named;
 use super::{GrantedGroups, active_set_index, grant_first_gem, has_first_skill};
 use crate::calc::setup::Env;
 use crate::calc::skill::granted_skill_level;
@@ -60,20 +61,40 @@ impl GrantedGroups {
     }
 }
 
-/// The skills that the allocated passive nodes of `env` grant (`Grants Skill: <name>`), such as
-/// the Virtuous Barrier of the Gemling Legionnaire.
-pub(super) fn tree_skills<'a>(
-    env: &Env<'_>,
-    tree: &PassiveTreeData,
+/// The skill of a gem that an `ExtraSkill` modifier grants, by its id or by its name.
+pub(in crate::calc) fn granted_skill<'a>(
     data: &'a GameDataBundle,
-) -> Vec<TreeSkill<'a>> {
-    env.allocated_nodes
-        .iter()
-        .filter_map(|id| tree.node(*id).map(|node| (*id, node)))
-        .flat_map(|(id, node)| node.stats.iter().map(move |line| (id, line)))
-        .filter_map(|(id, line)| {
-            let gem = data.gem_by_name(line.strip_prefix("Grants Skill: ")?)?;
-            let skill = data.skill_for_gem(gem)?;
+    modifier: &Mod,
+) -> Option<&'a SkillDef> {
+    let ModValue::ListEntry(fields) = &modifier.value else {
+        return None;
+    };
+    match (fields.get("skillId"), fields.get("skillName")) {
+        (Some(ModValue::Text(id)), _) => data
+            .gems
+            .iter()
+            .any(|gem| gem.granted_effect_id == *id)
+            .then(|| data.skill_by_id(id))
+            .flatten(),
+        (_, Some(ModValue::Text(name))) => skill_named(data, name),
+        _ => None,
+    }
+}
+
+/// The skills that the allocated passive nodes of `env` grant (`Grants Skill: <name>`), such as
+/// the Virtuous Barrier of the Gemling Legionnaire. The lines of a node are those that the
+/// calculation applies, such as those of its chosen variant (`CalcSetup.lua:309-330`).
+pub(super) fn tree_skills<'a>(env: &Env<'_>, data: &'a GameDataBundle) -> Vec<TreeSkill<'a>> {
+    let mut granted: Vec<&(u32, Mod)> = env.tree_granted_skills.iter().collect();
+    granted.sort_by_key(|(id, _)| *id);
+    granted
+        .into_iter()
+        .filter_map(|(id, modifier)| {
+            let skill = granted_skill(data, modifier)?;
+            let gem = data
+                .gems
+                .iter()
+                .find(|gem| gem.granted_effect_id == skill.id)?;
             let level = granted_skill_level(skill, gem.natural_max_level, |requirement| {
                 requirement <= env.level
             });
@@ -96,11 +117,10 @@ pub(super) fn tree_skills<'a>(
 pub(in crate::calc) fn with_tree_groups(
     doc: &BuildDocument,
     env: &Env<'_>,
-    tree: &PassiveTreeData,
     data: &GameDataBundle,
 ) -> Option<BuildDocument> {
     let set_index = active_set_index(doc)?;
-    let skills = tree_skills(env, tree, data);
+    let skills = tree_skills(env, data);
     if skills.is_empty() && !doc.skill_sets[set_index].groups.iter().any(is_tree_group) {
         return None;
     }

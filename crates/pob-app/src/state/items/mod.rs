@@ -46,6 +46,7 @@ use pob_core::build_xml::{BuildDocument, ItemSet, RawItem, SlotAssignment, Unmod
 use super::AppState;
 use super::edit::not_found;
 use crate::AppError;
+use crate::import::current_item_text;
 
 /// The active item set, creating an empty one if the build has none.
 fn ensure_active_item_set_mut(doc: &mut BuildDocument) -> &mut ItemSet {
@@ -53,7 +54,7 @@ fn ensure_active_item_set_mut(doc: &mut BuildDocument) -> &mut ItemSet {
         doc.item_sets.push(ItemSet {
             id: doc.active_item_set,
             title: None,
-            use_second_weapon_set: false,
+            weapon_set: 1,
             slots: Vec::new(),
             character_runes: Vec::new(),
             unmodelled: Unmodelled::default(),
@@ -179,18 +180,6 @@ pub(super) fn validate_item_text(raw_text: &str) -> Result<&str, AppError> {
     Ok(trimmed_text)
 }
 
-pub(super) fn validate_slot_and_text<'a>(
-    slot: &'a str,
-    raw_text: &'a str,
-) -> Result<(&'a str, &'a str), AppError> {
-    let trimmed_slot = slot.trim();
-    if trimmed_slot.is_empty() {
-        return Err(AppError::InvalidInput("item slot is empty".to_owned()));
-    }
-    let trimmed_text = validate_item_text(raw_text)?;
-    Ok((trimmed_slot, trimmed_text))
-}
-
 pub(in crate::state) fn next_item_id(doc: &BuildDocument) -> u32 {
     doc.items
         .iter()
@@ -265,6 +254,28 @@ pub(super) fn update_equipped_item_in_doc(
 }
 
 impl AppState {
+    /// Trims item text that the user enters and gives it the 1.0 names of renamed bases, as
+    /// upstream writes an item after it parses it.
+    pub(super) fn entered_item_text(&self, raw_text: &str) -> Result<String, AppError> {
+        let trimmed_text = validate_item_text(raw_text)?;
+        let game = self.active_build_ref()?.game;
+        let data = self.bundle(game).map(|bundle| &bundle.data);
+        Ok(current_item_text(game, trimmed_text, data).into_owned())
+    }
+
+    /// The trimmed slot and the entered item text (see [`Self::entered_item_text`]).
+    pub(super) fn entered_slot_and_text<'s>(
+        &self,
+        slot: &'s str,
+        raw_text: &str,
+    ) -> Result<(&'s str, String), AppError> {
+        let trimmed_slot = slot.trim();
+        if trimmed_slot.is_empty() {
+            return Err(AppError::InvalidInput("item slot is empty".to_owned()));
+        }
+        Ok((trimmed_slot, self.entered_item_text(raw_text)?))
+    }
+
     /// Adds a custom item from raw text and equips it into `slot` in the active item set.
     ///
     /// # Errors
@@ -272,16 +283,16 @@ impl AppState {
     /// Returns an error if no build is imported or `slot` or `raw_text` is empty.
     pub fn equip_custom_item(&mut self, slot: &str, raw_text: &str) -> Result<(), AppError> {
         self.recorded(|state| {
-            let (trimmed_slot, trimmed_text) = validate_slot_and_text(slot, raw_text)?;
+            let (trimmed_slot, trimmed_text) = state.entered_slot_and_text(slot, raw_text)?;
             let doc = state.active_build_ref()?;
             pool::validate_item_slot(
                 doc,
                 trimmed_slot,
-                &new_raw_item(0, trimmed_text),
+                &new_raw_item(0, &trimmed_text),
                 state.bundle(doc.game),
             )?;
             let doc = state.active_build_mut()?;
-            equip_item_in_doc(doc, trimmed_slot, trimmed_text);
+            equip_item_in_doc(doc, trimmed_slot, &trimmed_text);
             Ok(())
         })
     }
@@ -297,9 +308,9 @@ impl AppState {
     /// equipped in `slot`.
     pub fn update_item_text(&mut self, slot: &str, raw_text: &str) -> Result<(), AppError> {
         self.recorded(|state| {
-            let (trimmed_slot, trimmed_text) = validate_slot_and_text(slot, raw_text)?;
+            let (trimmed_slot, trimmed_text) = state.entered_slot_and_text(slot, raw_text)?;
             let doc = state.active_build_mut()?;
-            update_equipped_item_in_doc(doc, trimmed_slot, trimmed_text)
+            update_equipped_item_in_doc(doc, trimmed_slot, &trimmed_text)
         })
     }
 

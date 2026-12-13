@@ -10,7 +10,8 @@ use std::time::Instant;
 use pob_core::Game;
 
 use crate::cli::CliOutcome;
-use crate::matrix::{ledger_ids, list_entries};
+use crate::ledger::{self, EntryKind};
+use crate::matrix::list_entries;
 use crate::verify::{GameInputs, VerifyOptions, verify_loaded};
 use branch::{Branch, Pins};
 
@@ -44,7 +45,7 @@ pub fn check(options: &CheckOptions) -> Result<CliOutcome, String> {
     };
     let mut entries = BTreeSet::new();
     for game in [Game::Poe1, Game::Poe2] {
-        entries.extend(ledger_ids(&verify.ledger, game)?);
+        entries.extend(ledger::ids(&verify.ledger, game)?);
     }
     let added = branch.added(&entries);
     let inputs = GameInputs::load_all(&verify)?;
@@ -66,11 +67,12 @@ pub fn check(options: &CheckOptions) -> Result<CliOutcome, String> {
     let mut text = summary::success(&report, start.elapsed());
     if !added.is_empty() {
         text.push_str(&summary::new_entries(added.len()));
+        text.push_str(&summary::added_non_matrix(&report, &added));
         for game in &inputs {
             let prefix = format!("{}/", game.bundle.game);
             let ids: BTreeSet<String> = added
                 .iter()
-                .filter(|id| id.starts_with(&prefix))
+                .filter(|id| id.starts_with(&prefix) && ledger::entry_kind(id) == EntryKind::Matrix)
                 .cloned()
                 .collect();
             if !ids.is_empty() {

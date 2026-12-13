@@ -1,0 +1,66 @@
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_FxGea2RhOoqd.activelast/active.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_FxGea2RhOoqd.activelast/selected.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_FxGea2RhOoqd.combo/active.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_FxGea2RhOoqd.combo/selected.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_FxGea2RhOoqd.gemoff/active.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_FxGea2RhOoqd.gemoff/selected.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_FxGea2RhOoqd.nodenote/active.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_FxGea2RhOoqd.nodenote/selected.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_FxGea2RhOoqd.slotnote/active.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_FxGea2RhOoqd.slotnote/selected.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_FxGea2RhOoqd/active.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_FxGea2RhOoqd/selected.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_S4dRTgQGATwB/active.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_S4dRTgQGATwB/loadouts/Unnamed Build - [0_4] Default [0.4].build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_S4dRTgQGATwB/selected.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_X__zHquFYvdW/active.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_X__zHquFYvdW/loadouts/Unnamed Build - [0_5] Default [0.5].build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_X__zHquFYvdW/selected.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin__H6Mh7y49_md/active.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin__H6Mh7y49_md/loadouts/Unnamed Build - [0_5] Default [0.5].build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin__H6Mh7y49_md/selected.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_dArRc64TCxWo/active.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_dArRc64TCxWo/loadouts/Unnamed Build - [0_5] Default [0.5].build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_dArRc64TCxWo/selected.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_vqrRJJWMme4D/active.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_vqrRJJWMme4D/loadouts/Unnamed Build - [0_5] Default [0.5].build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_vqrRJJWMme4D/selected.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_xLtX_75reIyy/active.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_xLtX_75reIyy/loadouts/Unnamed Build - [0_5] Default [0.5].build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_xLtX_75reIyy/selected.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_zR53CdqLtKa4/active.build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_zR53CdqLtKa4/loadouts/Unnamed Build - [0_5] Default [0.5].build
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/build-export/pobbin_zR53CdqLtKa4/selected.build

@@ -302,15 +302,29 @@ fn overrides_element(spec: &TreeSpec) -> Element {
             .text(node.lines.join("\n"))
             .unmodelled(&node.unmodelled)
     });
+    let variants = spec.variant_overrides.iter().map(|node| {
+        Element::new("VariantOverride")
+            .attr("nodeId", node.node_id)
+            .attr("effectId", node.effect_id)
+            .unmodelled(&node.unmodelled)
+    });
     let attributes = spec.attribute_overrides.iter().map(|node| {
+        let others = node.others.iter().map(|other| {
+            Element::new("other")
+                .attr("id", other.node_id)
+                .attr("dn", &other.name)
+                .unmodelled(&other.unmodelled)
+        });
         Element::new("AttributeOverride")
             .attr("strNodes", join_ids(&node.str_nodes))
             .attr("dexNodes", join_ids(&node.dex_nodes))
             .attr("intNodes", join_ids(&node.int_nodes))
+            .children(others)
             .unmodelled(&node.unmodelled)
     });
     Element::new("Overrides")
         .children(overrides)
+        .children(variants)
         .children(attributes)
         .unmodelled_part(&spec.unmodelled, "Overrides")
 }

@@ -24,10 +24,7 @@ dofile(src .. "/Data/Global.lua")
 local script_dir = assert(arg[0]:match("^(.*)/[^/]*$"), "cannot find script directory")
 local codec = dofile(script_dir .. "/stat_map_codec.lua")
 local str, num = codec.str, codec.num
-codec.skill_type_names = {}
-for name, value in pairs(SkillType) do
-	codec.skill_type_names[value] = name
-end
+codec.skill_type_names = codec.build_skill_type_names(SkillType)
 
 local function skill_type_name(value)
 	return assert(codec.skill_type_names[value], "unknown skill type " .. tostring(value))
@@ -424,6 +421,10 @@ end
 
 local function encode_stat_sets(skill)
 	if skill.statSets == nil then
+		-- PoE 2 skills without `statSets` have none (upstream `Data.lua` sets `statSets = {}`).
+		if game == "poe2" then
+			return "[]"
+		end
 		return "[" .. encode_stat_set(skill, skill) .. "]"
 	end
 	local parts = {}
@@ -673,7 +674,14 @@ local affixes_json, clusters_json, affix_count, cluster_count, scalability_json 
 file:write(',\n"item_affixes":', affixes_json)
 file:write(',\n"mod_scalability":', scalability_json)
 if game == "poe2" then
+	local renamed_bases = dofile(src .. "/Data/RenamedBases_1_0.lua")
+	file:write(',\n"renamed_bases":', string_map(renamed_bases))
+	file:write(
+		',\n"character_melee_skills":',
+		dofile(script_dir .. "/export_character_melee_skills.lua")(src, codec, array, gems)
+	)
 	file:write(',\n"planner_mod_order":', dofile(script_dir .. "/export_planner_mod_order.lua")(src, codec))
+	file:write(',\n"jewel_radii":', dofile(script_dir .. "/export_jewel_radii.lua")(src, codec, array))
 end
 if clusters_json then
 	file:write(',\n"cluster_jewels":', clusters_json)

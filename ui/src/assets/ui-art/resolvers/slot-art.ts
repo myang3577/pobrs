@@ -62,7 +62,7 @@ function offhandWeaponKeys(isSwap: boolean, hint: string): readonly string[] {
 }
 
 function resolveWeaponSlotKeys(slot: string, hint: string): readonly string[] {
-  const isSwap = slot.endsWith(" Swap");
+  const isSwap = slot.endsWith(" Swap") || slot.endsWith(" Set 3");
   if (slot.startsWith("Weapon 1")) {
     return primaryWeaponKeys(isSwap, hint);
   }

@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 use pob_core::Game;
 use pob_core::build_xml::{CALCULATED_RESULTS, attribute_text};
 use pob_core::tree_url::decode_tree_url;
+use pob_data_gen::game_data::GameDataBundle;
+use pob_poe2::item::with_current_base_names;
 use roxmltree::Node;
 
 use Rule::{Flag, Number, Optional};
@@ -176,6 +178,8 @@ const OPTIONAL_WHEN_EMPTY: &[&str] = &[
     "Party",
     "Tree/Spec/Sockets",
     "Tree/Spec/Overrides",
+    // Upstream `PassiveSpec:Save` writes one in each spec, also without attribute choices.
+    "Tree/Spec/Overrides/AttributeOverride",
     "Tree/Spec/URL",
 ];
 
@@ -209,7 +213,12 @@ pub(super) struct Normal {
 }
 
 /// Reads the normal form of `node`, the element at `path` below the root of a build of `game`.
-pub(super) fn normalize(game: Game, path: &str, node: Node<'_, '_>) -> Normal {
+pub(super) fn normalize(
+    game: Game,
+    data: Option<&GameDataBundle>,
+    path: &str,
+    node: Node<'_, '_>,
+) -> Normal {
     let mut children: BTreeMap<String, Vec<Normal>> = BTreeMap::new();
     for child in node.children().filter(Node::is_element) {
         let name = child.tag_name().name();
@@ -220,7 +229,7 @@ pub(super) fn normalize(game: Game, path: &str, node: Node<'_, '_>) -> Normal {
         if REGENERATED.contains(&path.as_str()) {
             continue;
         }
-        let normal = normalize(game, &path, child);
+        let normal = normalize(game, data, &path, child);
         if normal != Normal::default() || !OPTIONAL_WHEN_EMPTY.contains(&path.as_str()) {
             children.entry(name.to_owned()).or_default().push(normal);
         }
@@ -231,16 +240,64 @@ pub(super) fn normalize(game: Game, path: &str, node: Node<'_, '_>) -> Normal {
             elements.sort_by(|a, b| a.attributes.get(*key).cmp(&b.attributes.get(*key)));
         }
     }
+    let mut attributes: BTreeMap<String, String> = node
+        .attributes()
+        .filter_map(|attr| {
+            let value = attribute(path, attr.name(), &attribute_text(node, attr))?;
+            Some((attr.name().to_owned(), value))
+        })
+        .collect();
+    if game == Game::Poe2 {
+        normalize_poe2_attributes(path, node, &mut attributes);
+    }
     Normal {
-        attributes: node
-            .attributes()
-            .filter_map(|attr| {
-                let value = attribute(path, attr.name(), &attribute_text(node, attr))?;
-                Some((attr.name().to_owned(), value))
-            })
-            .collect(),
-        text: text(game, path, node),
+        attributes,
+        text: text(game, data, path, node),
         children,
+    }
+}
+
+/// Normalizes `PoE` 2 weapon-set attributes: `weaponSet` / legacy `useSecondWeaponSet` on `Items`
+/// and `Items/ItemSet`, and `set3` (pre-set-3 default `set1 && set2`) on `Skills/SkillSet/Skill`.
+fn normalize_poe2_attributes(
+    path: &str,
+    node: Node<'_, '_>,
+    attributes: &mut BTreeMap<String, String>,
+) {
+    let raw = |name: &str| {
+        node.attributes()
+            .find(|attr| attr.name() == name)
+            .map(|attr| attribute_text(node, attr))
+    };
+    match path {
+        "Items" | "Items/ItemSet" => {
+            attributes.remove("useSecondWeaponSet");
+            attributes.remove("weaponSet");
+            let weapon_set = raw("weaponSet")
+                .map(|value| value.trim().to_owned())
+                .filter(|value| !value.is_empty() && value != "nil");
+            let canonical = match weapon_set {
+                Some(value) => value
+                    .parse::<u32>()
+                    .map_or(value, |set| set.clamp(1, 3).to_string()),
+                None if raw("useSecondWeaponSet").as_deref() == Some("true") => "2".to_owned(),
+                None => "1".to_owned(),
+            };
+            if canonical != "1" {
+                attributes.insert("weaponSet".to_owned(), canonical);
+            }
+        }
+        "Skills/SkillSet/Skill" => {
+            let s1 = raw("set1").is_none_or(|value| value == "true");
+            let s2 = raw("set2").is_none_or(|value| value == "true");
+            let s3 = raw("set3").map_or(s1 && s2, |value| value == "true");
+            if s3 {
+                attributes.remove("set3");
+            } else {
+                attributes.insert("set3".to_owned(), "false".to_owned());
+            }
+        }
+        _ => {}
     }
 }
 
@@ -280,7 +337,7 @@ fn attribute(path: &str, name: &str, value: &str) -> Option<String> {
 }
 
 /// The normal form of the text of an element. Blank text is no text.
-fn text(game: Game, path: &str, node: Node<'_, '_>) -> String {
+fn text(game: Game, data: Option<&GameDataBundle>, path: &str, node: Node<'_, '_>) -> String {
     let text: String = node
         .children()
         .filter(Node::is_text)
@@ -290,7 +347,17 @@ fn text(game: Game, path: &str, node: Node<'_, '_>) -> String {
         return String::new();
     }
     match path {
-        "Items/Item" | "Party/ImportedBuffs" => text.trim().to_owned(),
+        "Items/Item" => {
+            let trimmed = text.trim();
+            // A load renames pre-1.0 PoE 2 base names to their 1.0 names, as upstream does.
+            match (game, data) {
+                (Game::Poe2, Some(data)) => {
+                    with_current_base_names(trimmed, data).unwrap_or_else(|| trimmed.to_owned())
+                }
+                _ => trimmed.to_owned(),
+            }
+        }
+        "Party/ImportedBuffs" => text.trim().to_owned(),
         "Tree/Spec/Overrides/Override" => {
             let lines: Vec<&str> = text
                 .lines()

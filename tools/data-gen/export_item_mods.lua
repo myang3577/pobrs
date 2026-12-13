@@ -40,6 +40,7 @@ local POE2_MOD_SOURCES = {
 	{ source = "jewel", file = "ModJewel.lua", keyed = true },
 	{ source = "flask", file = "ModFlask.lua", keyed = true },
 	{ source = "charm", file = "ModCharm.lua", keyed = true },
+	{ source = "prosperos_coin", file = "ModAssassinCoin.lua", keyed = true },
 }
 
 local CLUSTER_LIMITS = {

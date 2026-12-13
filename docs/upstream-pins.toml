@@ -10,10 +10,10 @@ trees = ["3_28", "3_29", "3_30"]
 
 [poe2]
 repo = "PathOfBuildingCommunity/PathOfBuilding-PoE2"
-commit = "b2daddb68760058a2011ce7d49307ce256b8f713"
-target_tree = "0_5"
-trees = ["0_3", "0_4", "0_5"]
+commit = "868135ae474ee4014a32e3bd6a4a1d7a6e1ad4e9"
+target_tree = "1_0"
+trees = ["0_3", "0_4", "0_5", "1_0"]
 
 [parity]
 repo = "myang3577/pobrs-parity"
-commit = "45940120846448cd607a088bf184a13b227359fb"
+commit = "aa54c960f68cff7f72f7441b5cf1f033ae140959"

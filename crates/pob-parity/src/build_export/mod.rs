@@ -8,13 +8,14 @@
 
 mod files;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use pob_app::{GameBundle, import_build_input, settle_imported_build};
 use serde::{Deserialize, Serialize};
 
+use crate::ledger::{self, Entries, LedgerReport};
 use crate::parallel::parallel;
 use crate::verify::list_builds;
 
@@ -32,15 +33,24 @@ pub struct BuildExportReport {
     pub matched: usize,
     /// Cases that upstream fails on. They have no files to compare.
     pub upstream_failures: Vec<String>,
+    /// Cases that `pobrs` failed to load or export.
+    #[serde(default)]
+    pub case_failures: Vec<String>,
     /// One line for each file that differs, or each case that `pobrs` fails on.
     pub mismatches: Vec<String>,
+    /// Difference details keyed by ledger ID (`<game>/build-export/<case>/<file>`).
+    #[serde(default)]
+    pub mismatch_details: BTreeMap<String, String>,
+    /// Difference to the ledger.
+    #[serde(default)]
+    pub ledger: LedgerReport,
 }
 
 impl BuildExportReport {
-    /// Returns `true` when every file is the same as that of upstream.
+    /// Returns `true` when no case errored and the ledger has exactly the differing files.
     #[must_use]
     pub const fn is_clean(&self) -> bool {
-        self.mismatches.is_empty()
+        self.case_failures.is_empty() && self.ledger.is_clean()
     }
 }
 
@@ -137,24 +147,69 @@ fn check_case(case: &Case, bundle: &GameBundle) -> Outcome {
 pub(crate) fn verify_build_export(
     corpus: &Path,
     bundle: &GameBundle,
+    ledger_entries: &Entries,
 ) -> Result<BuildExportReport, String> {
     let cases = list_cases(corpus)?;
     let outcomes = parallel(&cases, |case| check_case(case, bundle));
     let mut report = BuildExportReport::default();
+    let mut failing = BTreeSet::new();
     for (case, outcome) in cases.iter().zip(outcomes) {
         match outcome {
             Outcome::UpstreamFails => report.upstream_failures.push(case.id.clone()),
-            Outcome::Fails(err) => report.mismatches.push(format!("{}: {err}", case.id)),
+            Outcome::Fails(err) => {
+                let message = format!("{}: {err}", case.id);
+                report.case_failures.push(message.clone());
+                report.mismatches.push(message);
+            }
             Outcome::Compared(files) => {
                 report.cases += 1;
                 report.files += files.compared;
                 report.matched += files.compared - files.differences.len();
-                let differences = files.differences.into_iter();
-                report
-                    .mismatches
-                    .extend(differences.map(|line| format!("{} {line}", case.id)));
+                for diff in files.differences {
+                    let id = ledger::build_export_entry_id(bundle.game, &case.id, &diff.file);
+                    let line = format!("{} {}: {}", case.id, diff.file, diff.detail);
+                    report.mismatches.push(line);
+                    report.mismatch_details.insert(id.clone(), diff.detail);
+                    failing.insert(id);
+                }
             }
         }
     }
+    report.ledger = ledger::compare(&failing, ledger_entries);
     Ok(report)
+}
+
+/// Describes how one build planner file (`<game>/build-export/<case>/<file>`) differs from
+/// upstream.
+///
+/// # Errors
+///
+/// Returns a message if the ID is invalid, the case is not found, or the case fails to load.
+pub(crate) fn diff_build_export(
+    corpus: &Path,
+    id: &str,
+    bundle: &GameBundle,
+) -> Result<String, String> {
+    let prefix = format!("{}/build-export/", bundle.game);
+    let rest = id
+        .strip_prefix(&prefix)
+        .ok_or_else(|| format!("invalid build planner entry '{id}'"))?;
+    let (case_id, file) = rest
+        .split_once('/')
+        .ok_or_else(|| format!("invalid build planner entry '{id}'"))?;
+    let case = list_cases(corpus)?
+        .into_iter()
+        .find(|c| c.id == case_id)
+        .ok_or_else(|| format!("build planner case '{case_id}' not found"))?;
+    match check_case(&case, bundle) {
+        Outcome::UpstreamFails => Ok(format!("{case_id}: upstream fails on this build")),
+        Outcome::Fails(err) => Err(format!("{case_id}: {err}")),
+        Outcome::Compared(files) => {
+            if let Some(diff) = files.differences.into_iter().find(|d| d.file == file) {
+                Ok(format!("{case_id} {}: {}", diff.file, diff.detail))
+            } else {
+                Ok(format!("{case_id} {file}: matches upstream"))
+            }
+        }
+    }
 }

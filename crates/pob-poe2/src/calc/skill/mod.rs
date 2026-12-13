@@ -16,7 +16,7 @@ mod support_colors;
 mod supports;
 pub(super) mod totems;
 
-pub(super) use self::stats::{base_crit_chance, base_multiplier, level_def};
+pub(super) use self::stats::{base_crit_chance, base_multiplier, decay, level_def};
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -37,15 +37,16 @@ pub use granted_effects::{gem_data, has_global_effect};
 pub(super) use granted_effects::{gem_effects, supported_skill};
 pub use groups::with_granted_groups;
 pub(super) use groups::{MonsterExplosion, explode_sources};
+pub(super) use groups::{granted_skill, with_thorns, with_tree_groups, with_usable_item_levels};
 pub(super) use groups::{with_granted_groups_of, with_main_group_in_list};
-pub(super) use groups::{with_thorns, with_tree_groups, with_usable_item_levels};
 pub(super) use saved_gems::{with_known_gems, with_valid_gem_levels};
 pub use stats::gem_instance_stats;
 pub(super) use stats::instance_stats;
 pub(super) use support_colors::{support_color, support_color_mods};
 pub use supports::{compatible_support_skill_ids, gem_states};
 pub(super) use supports::{
-    gem_level, instance_level, link_supports, with_global_quality, without_granted_corruption,
+    gem_level, inherited_level_offset, link_supports, with_global_quality,
+    without_granted_corruption,
 };
 use supports::{support_gem_bonuses, support_level};
 
@@ -123,6 +124,8 @@ pub(super) struct SkillSetup {
     pub global_mods: Vec<GlobalMod>,
     /// `SkillData` entries, for example `FireMin`.
     pub data: BTreeMap<String, f64>,
+    /// Decay rates from another stat set, when the selected set has no rates.
+    pub alternate_decay: decay::Rates,
     /// `SkillData` entries with a text value, for example `corpseExplosionDamageType`.
     pub text_data: BTreeMap<String, String>,
     /// Skill types of the active skill, including the types that supports add.
@@ -202,7 +205,10 @@ pub(crate) fn skill_type_id(name: &str) -> u32 {
 
 /// Resolves the gem definition of a gem instance, if available.
 pub(super) fn gem_def<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a GemDef> {
-    let by_id = gem.gem_id.as_deref().and_then(|id| data.gem_by_id(id));
+    let by_id = gem.gem_id.as_deref().and_then(|id| {
+        data.gem_by_id(id)
+            .or_else(|| data.gems.iter().find(|def| def.game_id == id))
+    });
     // Gems of different variants can have the same game ID.
     let of_variant = |def: &&GemDef| {
         gem.skill_id
@@ -475,6 +481,9 @@ pub(super) fn build_skill(
             .skill_flags
             .extend(active_set.base_flags.iter().cloned());
     }
+    if setup.types.contains("Attack") && !setup.skill_flags.contains("nonWeaponAttack") {
+        setup.skill_flags.insert("attack".to_owned());
+    }
     let base = constants.game_constants.skill_damage_base_effectiveness;
     let linked = if let Some(minion) = &options.minion {
         supports::link_minion_supports(group_gems, data, minion, &mut setup.types)
@@ -484,9 +493,13 @@ pub(super) fn build_skill(
     for (support, _) in &linked {
         setup.supports.push(support.name.clone());
     }
-    // Totem supports add the `totem` flag together with the `UsedByTotem` type (`addFlags`).
-    if options.minion.is_none() && setup.types.contains("UsedByTotem") {
-        setup.skill_flags.insert("totem".to_owned());
+    // Supports add their flags, such as `totem`, to the skills they support, but not to the skills
+    // of minions (`addFlags`, `CalcActiveSkill.lua:227`).
+    if options.minion.is_none() {
+        let added = linked
+            .iter()
+            .flat_map(|(support, _)| support.add_flags.iter());
+        setup.skill_flags.extend(added.cloned());
     }
     let (supp_lvl, supp_qual) = if options.granted_by_support {
         (0.0, 0)
@@ -545,6 +558,7 @@ pub(super) fn build_skill(
             &mut setup,
         );
     }
+    setup.alternate_decay = decay::alternate_rates(skill, (level, quality), &ctx, &setup);
     setup
 }
 
@@ -591,12 +605,18 @@ pub(super) fn enabled_groups(doc: &BuildDocument) -> impl Iterator<Item = &Skill
         .filter(|group| group.enabled)
 }
 
-/// Skill groups in active-set order and whether they are enabled and use the active weapon set.
+/// Skill groups in active-set order and whether they are enabled and use `weapon_set`.
 pub(super) fn groups_with_activity(
     doc: &BuildDocument,
+    weapon_set: u32,
 ) -> impl Iterator<Item = (&SkillGroup, bool)> {
     active_skill_set(doc)
         .into_iter()
         .flat_map(|set| &set.groups)
-        .map(move |group| (group, group.enabled && weapon_sets::in_use(doc, group)))
+        .map(move |group| {
+            (
+                group,
+                group.enabled && weapon_sets::in_use(doc, group, weapon_set),
+            )
+        })
 }

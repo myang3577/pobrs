@@ -145,8 +145,7 @@ function createEditCommands(invoke: Invoke): EditCommands {
       edit("set_skill_group_full_dps", { groupIndex, includeInFullDps }),
     setViewState: async (change) =>
       parseViewStateChanged(await invoke("set_view_state", { change })),
-    setWeaponSwap: async (useSecondWeaponSet: boolean) =>
-      edit("set_weapon_swap", { useSecondWeaponSet }),
+    setWeaponSet: async (weaponSet: number) => edit("set_weapon_set", { weaponSet }),
     switchLoadout: async (selection: LoadoutSelection) => edit("switch_loadout", { selection }),
     toggleGem: async (groupIndex: number, gemIndex: number) =>
       edit("toggle_gem", { gemIndex, groupIndex }),

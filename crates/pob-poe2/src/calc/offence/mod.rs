@@ -32,6 +32,7 @@ pub(in crate::calc) use self::ailments::non_damaging::NonDamagingParts;
 use self::burst::{apply_repeats, apply_seals};
 pub(in crate::calc) use self::burst::{repeat_penalty, repeats};
 pub(in crate::calc) use self::costs::list_unpayable_skills;
+pub(super) use self::dot::decay;
 pub(in crate::calc) use self::extra::PoiseDamage;
 pub(super) use self::extra::ancestral_boost::base_mods as ancestral_boost_mods;
 use self::extra::calculate_minion;
@@ -74,7 +75,25 @@ fn inherited_level_offset(
         return 0.0;
     };
     let level = resolve_skill(env, &supported, group_slot, data, constants).level;
-    f64::from(level) - f64::from(skill::instance_level(gem))
+    skill::inherited_level_offset(level, supported.gem, gem)
+}
+
+fn base_skill_setup(main: &MainSkill<'_>) -> SkillSetup {
+    let active_set_idx = main.minion.map_or_else(
+        || skill::selected_stat_set_index(main.skill, main.gem),
+        |minion| minion.stat_set_index,
+    );
+    let skill_flags = main
+        .skill
+        .stat_sets
+        .get(active_set_idx)
+        .map_or_default(|set| set.base_flags.iter().cloned().collect());
+    SkillSetup {
+        types: main.skill.skill_types.iter().cloned().collect(),
+        skill_flags,
+        summon_name: main.minion.map(|minion| minion.summon.name.clone()),
+        ..SkillSetup::default()
+    }
 }
 
 fn prepare_skill_setup<'a>(
@@ -85,11 +104,7 @@ fn prepare_skill_setup<'a>(
     data: &GameDataBundle,
     constants: &Poe2Constants,
 ) -> (ModDB<'a>, SkillSetup, u32) {
-    let base_setup = SkillSetup {
-        types: main.skill.skill_types.iter().cloned().collect(),
-        summon_name: main.minion.map(|minion| minion.summon.name.clone()),
-        ..SkillSetup::default()
-    };
+    let base_setup = base_skill_setup(main);
     let mut base_db = env.with_enemy();
     let base_cfg = skill_cfg(
         env,
@@ -310,6 +325,7 @@ fn is_dual_wield(env: &Env, setup: &SkillSetup, main_weapon: &Weapon, is_attack:
         && env.gear.offhand.is_some()
         && !setup.types.contains("MainHandOnly")
         && !setup.skill_flags.contains("forceMainHand")
+        && !extra::uses_main_hand_martial_weapon(setup, env)
         && !is_ranged_weapon(&main_weapon.kind)
 }
 

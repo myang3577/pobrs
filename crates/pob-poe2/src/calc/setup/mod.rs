@@ -56,6 +56,8 @@ pub(super) struct Env<'a> {
     pub allocates: Vec<String>,
     /// Passive node IDs already allocated by the tree or granted by `Allocates`.
     pub allocated_nodes: BTreeSet<u32>,
+    /// The `ExtraSkill` modifiers of the lines of the allocated passive nodes, with the node ID.
+    pub tree_granted_skills: Vec<(u32, Mod)>,
     /// Sources of the unallocated nodes in the radius of a jewel that let enemies explode.
     pub radius_explode_sources: Vec<String>,
     /// Keystones whose tree node stats have already been merged.
@@ -98,12 +100,18 @@ pub(super) struct Env<'a> {
     pub loot_rarity_inc: f64,
     /// The Chill and Shock of the player on the enemy.
     pub current_ailments: config::CurrentAilments,
+    /// Fraction of time the enemy has Decay, when this build interacts with it.
+    pub decay_uptime: Option<f64>,
     /// `data.misc` constants.
     pub(super) misc: Poe2MiscConstants,
     /// `data.gameConstants` constants.
     pub(super) game_constants: Poe2GameConstants,
-    /// The environment of the other weapon set, when a skill group uses that set.
-    pub(super) other_set: Option<Box<Env<'static>>>,
+    /// Upstream `data.inevitableCritDamageBonusPerReroll`.
+    pub(super) inevitable_crit_damage_bonus_per_reroll: f64,
+    /// Weapon set evaluated by this environment (`env.weaponSet` upstream, `1`, `2`, or `3`).
+    pub(super) weapon_set: u32,
+    /// Environments of the other weapon sets, indexed by `set - 1`, when a skill group uses them.
+    pub(super) other_sets: [Option<Box<Env<'static>>>; 3],
 }
 
 impl Env<'_> {
@@ -121,6 +129,7 @@ impl Env<'_> {
             gear: Gear::default(),
             allocates: Vec::new(),
             allocated_nodes: BTreeSet::new(),
+            tree_granted_skills: Vec::new(),
             radius_explode_sources: Vec::new(),
             applied_keystones: BTreeSet::new(),
             skill_exposure_effect: BTreeMap::new(),
@@ -141,9 +150,13 @@ impl Env<'_> {
             class_id: None,
             loot_rarity_inc: 0.0,
             current_ailments: config::CurrentAilments::default(),
+            decay_uptime: None,
             misc: constants.misc,
             game_constants: constants.game_constants,
-            other_set: None,
+            inevitable_crit_damage_bonus_per_reroll: constants
+                .inevitable_crit_damage_bonus_per_reroll,
+            weapon_set: 1,
+            other_sets: [None, None, None],
         }
     }
 
@@ -157,10 +170,8 @@ impl Env<'_> {
 
     /// The environment of the weapon set that `group` uses.
     pub(super) fn of_group(&self, doc: &BuildDocument, group: &SkillGroup) -> &Env<'_> {
-        self.other_set
-            .as_deref()
-            .filter(|_| !weapon_sets::in_use(doc, group))
-            .unwrap_or(self)
+        let set = weapon_sets::group_set(doc, group);
+        self.other_sets[set.index()].as_deref().unwrap_or(self)
     }
 
     /// Returns a child `ModDB` that resolves `actor = "enemy"` against `self.enemy_db`.
@@ -214,10 +225,28 @@ fn resolved_config(doc: &BuildDocument, data: &GameDataBundle) -> Arc<ResolvedCo
     })
 }
 
-/// Whether the passives of `doc` set the flag `name`.
+/// Whether the passives of `doc` set the flag `name` in the active item set's weapon set.
 pub(super) fn passives_have_flag(doc: &BuildDocument, game: Poe2GameData<'_>, name: &str) -> bool {
+    let weapon_set = active_item_set(doc).map_or(1, |set| set.weapon_set);
+    passives_have_flag_for_set(doc, game, weapon_set, name)
+}
+
+/// Whether the passives of `doc` set the flag `name` when evaluating `weapon_set`.
+pub(super) fn passives_have_flag_for_set(
+    doc: &BuildDocument,
+    game: Poe2GameData<'_>,
+    weapon_set: u32,
+    name: &str,
+) -> bool {
     let config = resolved_config(doc, game.data);
-    passive_env(doc, game, CalcMode::Effective, config.set.as_ref()).has_flag(name)
+    passive_env(
+        doc,
+        game,
+        CalcMode::Effective,
+        config.set.as_ref(),
+        weapon_set,
+    )
+    .has_flag(name)
 }
 
 /// The environment of `doc` with the modifiers of its passives and its custom modifiers only.
@@ -226,6 +255,7 @@ fn passive_env(
     game: Poe2GameData<'_>,
     mode: CalcMode,
     config_set: Option<&ConfigSet>,
+    weapon_set: u32,
 ) -> Env<'static> {
     let Poe2GameData {
         tree: tree_data,
@@ -241,6 +271,7 @@ fn passive_env(
         mode,
         party_member: doc.party.member(),
         raised_minions: RaisedMinions::new(&doc.meta),
+        weapon_set,
         ..Env::new(constants)
     };
     register_high_precision_mods(&constants.high_precision_mods, &mut env.db.state);
@@ -254,20 +285,32 @@ fn passive_env(
     }
     seed_base(&mut env, class, constants);
     config::condition_effects::add_effects(&mut env.db);
-    let second_set = active_item_set(doc).is_some_and(|set| set.use_second_weapon_set);
-    let weapon_set = format!("Condition:WeaponSet{}", if second_set { 2 } else { 1 });
-    env.db.add_mod(Mod::flag(&weapon_set));
+    let weapon_set_cond = format!("Condition:WeaponSet{weapon_set}");
+    env.db.add_mod(Mod::flag(&weapon_set_cond));
     tree::apply_tree(&mut env, doc, game);
     // The items read the flags of these modifiers.
     config::apply_custom_mods(&mut env);
     env
 }
 
-/// Builds the environment of the active setup of `doc`.
+/// Builds the environment of `doc` for its active item set's weapon set.
+#[cfg(test)]
 pub(super) fn build_env(
     doc: &BuildDocument,
     game: Poe2GameData<'_>,
     mode: CalcMode,
+) -> Env<'static> {
+    let weapon_set = active_item_set(doc).map_or(1, |set| set.weapon_set);
+    build_env_for_set(doc, game, mode, weapon_set)
+}
+
+/// Builds the environment of `doc` evaluating `weapon_set`, keeping `ItemSet::weapon_set`
+/// unchanged (`env.weaponSet` vs `build.itemsTab.activeItemSet.weaponSet` upstream).
+pub(super) fn build_env_for_set(
+    doc: &BuildDocument,
+    game: Poe2GameData<'_>,
+    mode: CalcMode,
+    weapon_set: u32,
 ) -> Env<'static> {
     let Poe2GameData {
         tree: tree_data,
@@ -277,7 +320,7 @@ pub(super) fn build_env(
     } = game;
     let resolved = resolved_config(doc, data);
     let config_set = resolved.set.as_ref();
-    let mut env = passive_env(doc, game, mode, config_set);
+    let mut env = passive_env(doc, game, mode, config_set, weapon_set);
     let deferred_bonded = items::apply_items(&mut env, doc, data);
     tree::apply_allocates(&mut env, tree_data);
     items::finalize_bonded_items(&mut env, deferred_bonded, data);

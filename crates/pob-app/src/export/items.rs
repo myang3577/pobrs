@@ -1,18 +1,29 @@
 //! The `<Items>` element.
 
+use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ItemSet, RawItem, part_key};
 
 use crate::element::Element;
 use crate::state::active_item_set_ref;
 
 pub(super) fn items_element(doc: &BuildDocument) -> Element {
-    let use_second_weapon_set = active_item_set_ref(doc).map(|set| set.use_second_weapon_set);
-    Element::new("Items")
-        .attr("activeItemSet", doc.active_item_set)
-        .attr_opt("useSecondWeaponSet", use_second_weapon_set.as_ref())
+    let active_weapon_set = active_item_set_ref(doc).map(|set| set.weapon_set);
+    let mut element = Element::new("Items").attr("activeItemSet", doc.active_item_set);
+    element = match doc.game {
+        Game::Poe1 => element.attr_opt(
+            "useSecondWeaponSet",
+            active_weapon_set.map(|set| set == 2).as_ref(),
+        ),
+        Game::Poe2 => element.attr_opt("weaponSet", active_weapon_set.as_ref()),
+    };
+    element
         .attr("showStatDifferences", doc.show_item_stat_differences)
         .children(doc.items.iter().map(item_element))
-        .children(doc.item_sets.iter().map(item_set_element))
+        .children(
+            doc.item_sets
+                .iter()
+                .map(|set| item_set_element(doc.game, set)),
+        )
 }
 
 fn item_element(item: &RawItem) -> Element {
@@ -34,11 +45,15 @@ fn item_element(item: &RawItem) -> Element {
         .unmodelled(&item.unmodelled)
 }
 
-fn item_set_element(set: &ItemSet) -> Element {
-    Element::new("ItemSet")
+fn item_set_element(game: Game, set: &ItemSet) -> Element {
+    let element = Element::new("ItemSet")
         .attr("id", set.id)
-        .attr_opt("title", set.title.as_ref())
-        .attr("useSecondWeaponSet", set.use_second_weapon_set)
+        .attr_opt("title", set.title.as_ref());
+    let element = match game {
+        Game::Poe1 => element.attr("useSecondWeaponSet", set.weapon_set == 2),
+        Game::Poe2 => element.attr("weaponSet", set.weapon_set),
+    };
+    element
         .children(set.slots.iter().map(|slot| {
             Element::new("Slot")
                 .attr("name", &slot.name)

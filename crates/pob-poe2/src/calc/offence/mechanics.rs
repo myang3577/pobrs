@@ -14,8 +14,9 @@ use super::skill_cfg::is_weapon_attack;
 
 /// Attack rate of an unarmed character (`data.unarmedWeaponData`).
 const UNARMED_ATTACK_RATE: f64 = 1.65;
-/// Highest unarmed physical damage by class id. Other classes have 5.
-const UNARMED_MAX_DAMAGE: [(u32, f64); 4] = [(0, 6.0), (6, 8.0), (9, 6.0), (11, 6.0)];
+/// Highest unarmed physical damage by class id (Scion 0, Duelist 3, Warrior 6, Mercenary 9,
+/// Druid 11). Other classes (including Shadow 4) have 5.
+const UNARMED_MAX_DAMAGE: [(u32, f64); 5] = [(0, 6.0), (3, 6.0), (6, 8.0), (9, 6.0), (11, 6.0)];
 /// Lowest unarmed physical damage.
 const UNARMED_MIN_DAMAGE: f64 = 2.0;
 /// Number of damage types of a weapon.
@@ -324,10 +325,7 @@ pub(in crate::calc) fn inherent_damage(
 
 pub(super) fn build_enemy<'a>(env: &'a Env<'a>, constants: &Poe2Constants) -> Enemy<'a> {
     let cfg = EvalConfig::default();
-    let armour = match env.enemy_db.override_val(&["Armour"], &cfg) {
-        Some(ModValue::Number(n)) => n,
-        _ => env.enemy_db.combine(&["Armour"], &cfg).max(0.0),
-    };
+    let armour = enemy_armour(env, &cfg);
     // Only a minion has another actor as the player (`CalcOffence.lua:833`).
     let player = env.db.state.actors.get("player");
     let player = player.copied().unwrap_or_else(|| env.db.as_dyn());
@@ -349,6 +347,27 @@ pub(super) fn build_enemy<'a>(env: &'a Env<'a>, constants: &Poe2Constants) -> En
             }
         }),
     }
+}
+
+/// Armour of the enemy against hits (`CalcOffence.lua:4451-4459`). An actor that can break armour
+/// below zero can lower it to the negative of the configured armour, and fully broken armour is
+/// that minimum. The minimum applies to this calculation only.
+fn enemy_armour(env: &Env<'_>, cfg: &EvalConfig) -> f64 {
+    if let Some(ModValue::Number(armour)) = env.enemy_db.override_val(&["Armour"], cfg) {
+        return armour;
+    }
+    if !env.db.get_condition("CanArmourBreakBelowZero", cfg) {
+        return env.enemy_db.combine(&["Armour"], cfg).max(0.0);
+    }
+    let configured = EvalConfig {
+        source: Some("Config".to_owned()),
+        ..EvalConfig::default()
+    };
+    let minimum = -env.enemy_db.sum(ModType::Base, &["Armour"], &configured);
+    if env.enemy_db.get_condition("ArmourBrokenBelowZeroMax", cfg) {
+        return minimum;
+    }
+    env.enemy_db.combine(&["Armour"], cfg).max(minimum)
 }
 
 /// Time of one use before the modifiers of speed (`baseTime`). `None` when the weapon cannot

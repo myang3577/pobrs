@@ -164,7 +164,8 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     can_undo: false,
     character_runes: [],
     equipment_slots: slotsForGame(game).filter(
-      (slot) => !["Graft 1", "Graft 2", "Ring 3"].includes(slot),
+      (slot) =>
+        !["Graft 1", "Graft 2", "Prospero's Coin 1", "Prospero's Coin 2", "Ring 3"].includes(slot),
     ),
     item_cards: {},
     class_name: className,
@@ -222,8 +223,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     strings: evaluated ? DEMO_STRINGS : {},
     supported_breakdown_stats: supportedBreakdownStatsForGame(game),
     warnings: [],
-    weapon_set1_nodes: [],
-    weapon_set2_nodes: [],
+    weapon_set_nodes: [[], [], []],
     ...DEMO_SETS,
   });
 }

@@ -436,8 +436,18 @@ fn poe2_groups_show_the_weapon_sets_that_the_calculation_uses() -> TestResult {
     assert_eq!(
         serde_json::to_value(sets)?,
         json!([
-            {"sets": "set2", "set1_valid": true, "set2_valid": true, "fixed": null},
-            {"sets": "set1", "set1_valid": true, "set2_valid": false, "fixed": "item"}
+            {
+                "sets": {"set1": false, "set2": true, "set3": false},
+                "count": 2,
+                "valid": [true, true, true],
+                "fixed": null
+            },
+            {
+                "sets": {"set1": true, "set2": false, "set3": false},
+                "count": 2,
+                "valid": [true, false, false],
+                "fixed": "item"
+            }
         ])
     );
     let poe1 = view_for_xml(&xml("PathOfBuilding"), &buff_data("poe1")?)?;

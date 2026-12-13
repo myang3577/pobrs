@@ -1,0 +1,4 @@
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/granted/B-iYfZBN_50L/Living Bolt (Attack)
+# Upstream Gems.lua:18448, 18450 exposes Living Lightning II minion skills on the player with timeOverride = 0, so CalcOffence.lua:3004-3006 computes Speed = 1 / 0 = inf.
+poe2/variations/granted/B-iYfZBN_50L/Living Bolt (Spell)

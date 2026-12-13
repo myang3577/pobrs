@@ -10,6 +10,7 @@ const TWO_HANDED_TYPES = new Set([
   "Fishing Rod",
   "Staff",
   "Talisman",
+  "Trap",
   "Warstaff",
 ]);
 
@@ -20,7 +21,6 @@ const ONE_HANDED_TYPES = new Set([
   "Rune Dagger",
   "Sceptre",
   "Spear",
-  "TrapTool",
   "Wand",
 ]);
 
@@ -61,18 +61,21 @@ function matchesFlaskSlot(game: Game, normalized: string, unique: CatalogSlotIte
   return unique.item_type === "Flask" || unique.item_type === "Tincture";
 }
 
+const PREFIX_SLOT_TYPES: readonly (readonly [prefix: string, itemType: string])[] = [
+  ["Ring ", "Ring"],
+  ["Graft ", "Graft"],
+  ["Charm ", "Charm"],
+  ["Prospero's Coin ", "Prospero's Coin"],
+];
+
 function matchesPrefixSlot(game: Game, normalized: string, unique: CatalogSlotItem): boolean {
-  if (normalized.startsWith("Ring ")) {
-    return unique.item_type === "Ring";
-  }
-  if (normalized.startsWith("Graft ")) {
-    return unique.item_type === "Graft";
-  }
   if (normalized.startsWith("Flask ")) {
     return matchesFlaskSlot(game, normalized, unique);
   }
-  if (normalized.startsWith("Charm ")) {
-    return unique.item_type === "Charm";
+  const prefixed = PREFIX_SLOT_TYPES.find(([prefix]) => normalized.startsWith(prefix));
+  if (prefixed !== undefined) {
+    const [, expectedType] = prefixed;
+    return unique.item_type === expectedType;
   }
   return unique.item_type === normalized;
 }
@@ -85,7 +88,7 @@ function catalogItemMatchesSlot(game: Game, slot: string, unique: CatalogSlotIte
   if (slot === "Jewel") {
     return unique.item_type === "Jewel";
   }
-  const normalized = slot.replace(/ Swap$/u, "");
+  const normalized = slot.replace(/(?: Swap| Set 3)$/u, "");
   if (normalized === "Weapon 1" || normalized === "Weapon 2") {
     return matchesWeaponSlot(game, normalized, unique.item_type);
   }

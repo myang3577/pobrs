@@ -1,11 +1,12 @@
 //! Report types and aggregation for [`verify_corpus`](super::verify_corpus).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
 use crate::build_export::BuildExportReport;
+use crate::ledger::{self, Entries, LedgerReport};
 use crate::matrix::MatrixReport;
 
 /// Stats listed in the per-key accuracy table.
@@ -82,6 +83,17 @@ pub(super) struct BuildTally {
     pub(super) extra: usize,
     pub(super) warnings: usize,
     pub(super) keys: BTreeMap<String, KeyTally>,
+}
+
+/// Outcomes of all checks on one evaluated build.
+#[derive(Debug)]
+pub(super) struct BuildOutcome {
+    pub(super) tally: BuildTally,
+    /// Hard failures from self load-and-save or upstream save checks
+    /// (`Parse`, `Calc`, `RoundTrip`).
+    pub(super) hard_failures: Vec<super::Failure>,
+    /// Genuine XML-comparison difference against the upstream save, if any.
+    pub(super) upstream_save_diff: Option<String>,
 }
 
 /// Comparison counts of one evaluated build.
@@ -182,6 +194,12 @@ pub struct GameVerifyReport {
     pub failures: Vec<BuildFailure>,
     /// Evaluated builds in name order.
     pub builds: Vec<BuildVerify>,
+    /// Builds whose save differs from the upstream save, keyed by build ID.
+    #[serde(default)]
+    pub saved_mismatches: BTreeMap<String, String>,
+    /// Difference to the build and saved ledgers of this section.
+    #[serde(default)]
+    pub ledger: LedgerReport,
     #[serde(skip)]
     key_tally: BTreeMap<String, KeyAccuracy>,
     #[serde(skip)]
@@ -210,17 +228,14 @@ impl GameVerifyReport {
             top_mismatches: Vec::new(),
             failures: Vec::new(),
             builds: Vec::new(),
+            saved_mismatches: BTreeMap::new(),
+            ledger: LedgerReport::default(),
             key_tally: BTreeMap::new(),
             mismatch_tally: BTreeMap::new(),
         }
     }
 
-    pub(super) fn add_failure(
-        &mut self,
-        build_id: String,
-        (stage, message): (FailureStage, String),
-    ) {
-        self.build_count += 1;
+    fn record_failure(&mut self, build_id: String, (stage, message): (FailureStage, String)) {
         match stage {
             FailureStage::Golden => self.golden_failures += 1,
             FailureStage::Parse => self.parse_failures += 1,
@@ -234,7 +249,13 @@ impl GameVerifyReport {
         });
     }
 
-    pub(super) fn add_build(&mut self, build_id: String, tally: &BuildTally) {
+    pub(super) fn add_failure(&mut self, build_id: String, failure: (FailureStage, String)) {
+        self.build_count += 1;
+        self.record_failure(build_id, failure);
+    }
+
+    pub(super) fn add_build(&mut self, build_id: String, outcome: &BuildOutcome) {
+        let tally = &outcome.tally;
         self.build_count += 1;
         self.evaluated_builds += 1;
         self.golden_keys += tally.golden_keys;
@@ -243,7 +264,7 @@ impl GameVerifyReport {
         self.mismatched_keys += tally.mismatched;
         self.unimplemented_keys += tally.unimplemented;
         self.extra_keys += tally.extra;
-        for (key, outcome) in &tally.keys {
+        for (key, key_outcome) in &tally.keys {
             let entry = self
                 .key_tally
                 .entry(key.clone())
@@ -254,15 +275,15 @@ impl GameVerifyReport {
                     matched_builds: 0,
                 });
             entry.golden_builds += 1;
-            entry.emitted_builds += usize::from(outcome.emitted);
-            entry.matched_builds += usize::from(outcome.matched);
-            if outcome.emitted && !outcome.matched {
+            entry.emitted_builds += usize::from(key_outcome.emitted);
+            entry.matched_builds += usize::from(key_outcome.matched);
+            if key_outcome.emitted && !key_outcome.matched {
                 *self.mismatch_tally.entry(key.clone()).or_insert(0) += 1;
             }
         }
         let matched = tally.exact + tally.within_tolerance;
         self.builds.push(BuildVerify {
-            build_id,
+            build_id: build_id.clone(),
             golden_keys: tally.golden_keys,
             exact_keys: tally.exact,
             within_tolerance_keys: tally.within_tolerance,
@@ -272,10 +293,16 @@ impl GameVerifyReport {
             warnings: tally.warnings,
             coverage: ratio(matched, tally.golden_keys),
         });
+        for failure in &outcome.hard_failures {
+            self.record_failure(build_id.clone(), failure.clone());
+        }
+        if let Some(detail) = &outcome.upstream_save_diff {
+            self.saved_mismatches.insert(build_id, detail.clone());
+        }
     }
 
     /// Computes the derived tables after all builds are added.
-    pub(super) fn finish(&mut self) {
+    pub(super) fn finish(&mut self, ledger_entries: &Entries) {
         let sum: f64 = self.builds.iter().map(|b| b.coverage).sum();
         self.mean_coverage = ratio_f(sum, self.build_count - self.golden_failures);
         self.key_accuracy = CORE_KEYS
@@ -293,6 +320,66 @@ impl GameVerifyReport {
         top.sort_by(|a, b| b.builds.cmp(&a.builds).then_with(|| a.key.cmp(&b.key)));
         top.truncate(TOP_MISMATCH_COUNT);
         self.top_mismatches = top;
+        self.ledger = ledger::compare(&self.failing_ids(), ledger_entries);
+    }
+
+    /// Ledger IDs of builds that failed their golden comparison or differed from the upstream save.
+    #[must_use]
+    pub(crate) fn failing_ids(&self) -> BTreeSet<String> {
+        let golden = self
+            .builds
+            .iter()
+            .filter(|b| b.mismatched_keys + b.unimplemented_keys > 0)
+            .map(|b| ledger::build_entry_id(self.game, self.corpus, &b.build_id));
+        let saved = self
+            .saved_mismatches
+            .keys()
+            .map(|id| ledger::saved_entry_id(self.game, self.corpus, id));
+        golden.chain(saved).collect()
+    }
+
+    /// Number of builds that passed their golden comparison, self load-and-save check, and
+    /// upstream save check.
+    #[must_use]
+    pub fn passed_builds(&self) -> usize {
+        let failed: BTreeSet<&str> = self.failures.iter().map(|f| f.build_id.as_str()).collect();
+        self.builds
+            .iter()
+            .filter(|b| {
+                b.mismatched_keys == 0
+                    && b.unimplemented_keys == 0
+                    && !self.saved_mismatches.contains_key(&b.build_id)
+                    && !failed.contains(b.build_id.as_str())
+            })
+            .count()
+    }
+
+    /// Failure message or mismatch summary for a ledger build or saved ID in this section.
+    #[must_use]
+    pub(crate) fn failure_detail(&self, ledger_id: &str) -> Option<String> {
+        for (build_id, detail) in &self.saved_mismatches {
+            if ledger::saved_entry_id(self.game, self.corpus, build_id) == ledger_id {
+                return Some(detail.clone());
+            }
+        }
+        for build in &self.builds {
+            if ledger::build_entry_id(self.game, self.corpus, &build.build_id) == ledger_id {
+                let (differ, missing) = (build.mismatched_keys, build.unimplemented_keys);
+                if differ + missing > 0 {
+                    return Some(format!("{differ} values differ, {missing} missing"));
+                }
+            }
+        }
+        None
+    }
+
+    /// Returns `true` when any build failed to load its golden, parse, calculate, or round-trip.
+    #[must_use]
+    pub const fn has_hard_failures(&self) -> bool {
+        self.golden_failures > 0
+            || self.parse_failures > 0
+            || self.calc_failures > 0
+            || self.round_trip_failures > 0
     }
 
     /// Section name: the game, with `-synthetic` for generated builds.
@@ -304,10 +391,11 @@ impl GameVerifyReport {
         }
     }
 
-    /// Returns `true` when every build has a matching golden snapshot.
+    /// Returns `true` when no build had a hard failure and the ledger has exactly the builds whose
+    /// golden output or upstream save differs.
     #[must_use]
     pub const fn is_clean(&self) -> bool {
-        self.failures.is_empty() && self.mismatched_keys == 0 && self.unimplemented_keys == 0
+        !self.has_hard_failures() && self.ledger.is_clean()
     }
 }
 

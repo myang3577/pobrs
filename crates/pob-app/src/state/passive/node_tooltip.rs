@@ -13,7 +13,7 @@ impl GameBundle {
     pub fn unsupported_stat_lines(&self, stats: &[String]) -> Vec<usize> {
         match self.game {
             Game::Poe1 => pob_poe1::calc::unsupported_stat_lines(stats),
-            Game::Poe2 => pob_poe2::calc::unsupported_stat_lines(stats),
+            Game::Poe2 => pob_poe2::calc::unsupported_stat_lines(&self.data, stats),
         }
     }
 

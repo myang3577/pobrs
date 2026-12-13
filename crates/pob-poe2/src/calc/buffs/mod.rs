@@ -30,6 +30,7 @@ pub(in crate::calc) use modifier_scaling::{merge_mod, scale_in, scale_one};
 pub(super) use party::{add_enemy_mods as add_party_enemy_mods, apply_party_extra_auras};
 pub(in crate::calc) use purple_flames::chaos_gain_per_flame;
 pub(super) use self_curses::apply_self_curses;
+pub(super) use wither::apply_debuff as apply_withered;
 
 use self::apply::{BuffSkip, apply_global_mod, meets_effect_condition, minion_buff};
 use self::curses::{Curse, CurseSource};
@@ -73,8 +74,7 @@ struct BuffCollector {
     minion_cast_buffs: MinionCastBuffs,
     /// Buffs and auras already affecting the main minion (`AffectedBy<name>`).
     minion_affected: BTreeSet<String>,
-    /// Highest effect of one Withered stack. 0 when no skill inflicts Withered.
-    wither_effect: f64,
+    wither: wither::Effects,
     /// Buffs of the party members.
     party: party::PartyEffects,
     /// The buffs that the skills export, with "Export Support" on.
@@ -156,7 +156,7 @@ fn visit_indexed_skills(
     visit: &mut dyn FnMut(SkillPos, &Env, &SkillGroup, &MainSkill<'_>),
 ) {
     let selected = skill::main_group_index(doc);
-    for (group_index, (group, _)) in skill::groups_with_activity(doc).enumerate() {
+    for (group_index, (group, _)) in skill::groups_with_activity(doc, env.weapon_set).enumerate() {
         if !group.enabled && selected != Some(group_index) {
             continue;
         }
@@ -202,7 +202,7 @@ fn level_bonus(
         let (setup, bonus) = build_skill(env, &supported, data, constants, false);
         let bonus = bonus + setup.support_level_bonus;
         let level = skill::gem_level(supported.skill, supported.gem, bonus);
-        return f64::from(level) - f64::from(skill::instance_level(gem));
+        return skill::inherited_level_offset(level, supported.gem, gem);
     }
     let mut types: BTreeSet<String> = main.skill.skill_types.iter().cloned().collect();
     let _ = skill::link_supports(main.group_gems, data, main.skill, &mut types);
@@ -283,11 +283,9 @@ fn collect_skill(
         &cfg,
         &mut collector.exposure_effect,
     );
-    if let Some(wither) =
-        wither::effect(env, minion.map(|minion| minion.id), &setup, &skill_db, &cfg)
-    {
-        collector.wither_effect = collector.wither_effect.max(wither);
-    }
+    collector
+        .wither
+        .record(env, minion.map(|minion| minion.id), &setup, &skill_db, &cfg);
     let flames = purple_flames::buff(effect, &setup.types, &skill_db, &cfg);
     let level = skill::gem_level(effect, main.gem, bonus + setup.support_level_bonus);
     let level_def = skill::level_def(effect, level);
@@ -403,7 +401,7 @@ fn commit_buffs(env: &mut Env, collector: BuffCollector) {
     env.minion_cast_buffs = collector.minion_cast_buffs;
     env.party_exports = collector.exports;
     collector.minions.apply(env);
-    wither::commit(env, collector.wither_effect);
+    collector.wither.apply(env);
     let buffs = collector.by_name.len() + extra_auras::on_self(env);
     let buffs = f64::from(u32::try_from(buffs).unwrap_or(u32::MAX));
     env.db.state.set_multiplier("BuffOnSelf", buffs);

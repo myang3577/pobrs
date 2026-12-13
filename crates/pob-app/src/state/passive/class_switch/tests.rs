@@ -246,3 +246,44 @@ fn class_switch_prunes_mounted_cluster_nodes_while_ascendancy_switch_keeps_them(
     assert_eq!(after_class.nodes, vec![20, 30]);
     Ok(())
 }
+
+#[test]
+fn abyssal_lich_shares_the_lich_start_and_passives() -> TestResult {
+    let mut witch = test_class(1, "Witch", 1, &["Lich", "Abyssal Lich"]);
+    witch["ascendancies"][1]["node_ascendancy"] = json!("Lich");
+    let bundle = test_bundle_with_masteries(
+        Game::Poe2,
+        "test",
+        &[witch],
+        &json!([]),
+        &[
+            test_node(1, "Witch Start", "class_start", &[], &[]),
+            asc_node(40, "Lich", "ascendancy_start", "Lich", &[41]),
+            asc_node(41, "Eternal Life", "notable", "Lich", &[]),
+        ],
+        &json!({}),
+    )?;
+    let mut state = AppState::new();
+    state.load_bundle(bundle);
+    state.import_build(
+        "<PathOfBuilding2><Build level=\"30\" className=\"Witch\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" ascendClassId=\"0\" nodes=\"1\"/>\
+         </Tree></PathOfBuilding2>",
+    )?;
+    let nodes = |state: &AppState| -> Result<Vec<u32>, &'static str> {
+        let doc = state.active_build().ok_or("missing")?;
+        Ok(active_spec(doc).ok_or("spec")?.nodes.clone())
+    };
+
+    state.set_build_header(Some(30), "Witch", Some("Abyssal Lich"), None)?;
+    assert_eq!(nodes(&state)?, [1, 40]);
+    state.toggle_passive_node(41, 0)?;
+    // Lich and Abyssal Lich use the same passives, so a switch in each direction keeps them.
+    state.set_build_header(Some(30), "Witch", Some("Lich"), None)?;
+    assert_eq!(nodes(&state)?, [1, 40, 41]);
+    state.set_build_header(Some(30), "Witch", Some("Abyssal Lich"), None)?;
+    assert_eq!(nodes(&state)?, [1, 40, 41]);
+    state.set_build_header(Some(30), "Witch", None, None)?;
+    assert_eq!(nodes(&state)?, [1]);
+    Ok(())
+}

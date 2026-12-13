@@ -71,6 +71,9 @@ const BASE_SLOTS: Readonly<Record<Game, readonly string[]>> = {
 /** Where `ShouldShowRing3` puts Ring 3 (`t_insert(baseSlots, 10 or 12, ...)` of upstream). */
 const RING3_POSITION: Readonly<Record<Game, number>> = { poe1: 9, poe2: 11 };
 
+/** Where PoE 2 inserts set 3 weapon slots (`t_insert(baseSlots, 5..6, ...)` of upstream). */
+const SET3_POSITION = 4;
+
 /** Gear whose abyssal sockets upstream `AddAbyssSockets` lists, in order. */
 const ABYSS_PARENTS = [
   "Weapon 1",
@@ -138,12 +141,37 @@ function gearSockets(
   );
 }
 
-/** The equipment rows: base slots, Ring 3 when either build has it, and gear sockets. */
+/** Optional slots shown when either build has them: Ring 3, and PoE 2 Prospero's Coins. */
+function optionalSlots(game: Game, primary: BuildView, compared: BuildView): string[] {
+  function has(slot: string): boolean {
+    return primary.equipment_slots.includes(slot) || compared.equipment_slots.includes(slot);
+  }
+  const extra: string[] = [];
+  if (has("Ring 3")) {
+    extra.push("Ring 3");
+  }
+  if (game === "poe2" && has("Prospero's Coin 1")) {
+    extra.push("Prospero's Coin 1", "Prospero's Coin 2");
+  }
+  return extra;
+}
+
+/**
+ * The equipment rows: base slots, Ring 3 and Prospero's Coins when either build has them, and
+ * gear sockets.
+ */
 function equipmentRows(primary: BuildView, compared: BuildView): ItemRow[] {
   const { game } = primary;
   const slots = [...BASE_SLOTS[game]];
-  if (primary.equipment_slots.includes("Ring 3") || compared.equipment_slots.includes("Ring 3")) {
-    slots.splice(RING3_POSITION[game], 0, "Ring 3");
+  slots.splice(RING3_POSITION[game], 0, ...optionalSlots(game, primary, compared));
+  if (
+    game === "poe2" &&
+    (primary.weapon_set_count === 3 ||
+      compared.weapon_set_count === 3 ||
+      primary.equipment_slots.includes("Weapon 1 Set 3") ||
+      compared.equipment_slots.includes("Weapon 1 Set 3"))
+  ) {
+    slots.splice(SET3_POSITION, 0, "Weapon 1 Set 3", "Weapon 2 Set 3");
   }
   if (game === "poe1") {
     const sockets = gearSockets(primary, compared, ABYSS_PARENTS);

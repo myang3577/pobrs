@@ -6,17 +6,17 @@ use pob_core::Game;
 use pob_core::build_xml::TreeSpec;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
-use super::{forget_node_choices, root_nodes};
+use super::root_nodes;
 use crate::AppError;
 
-/// Highest valid weapon-set allocation mode (`0` = main, `1` = Set 1, `2` = Set 2).
-const MAX_WEAPON_SET: u32 = 2;
+/// Highest valid weapon-set allocation mode (`0` = main, `1` = Set 1, `2` = Set 2, `3` = Set 3).
+const MAX_WEAPON_SET: u32 = 3;
 
 /// Validates `weapon_set` for `game`.
 pub(super) fn validate_weapon_set(game: Game, weapon_set: u32) -> Result<(), AppError> {
     if weapon_set > MAX_WEAPON_SET {
         return Err(AppError::InvalidInput(format!(
-            "weapon set {weapon_set} is invalid (expected 0, 1, or 2)"
+            "weapon set {weapon_set} is invalid (expected 0, 1, 2, or 3)"
         )));
     }
     if weapon_set > 0 && game != Game::Poe2 {
@@ -250,30 +250,4 @@ where
     keep.sort_unstable();
     keep.dedup();
     keep
-}
-
-/// Unallocates the nodes of `spec` that link to a root only through nodes of another weapon set,
-/// such as a main node behind a node of set 2. Upstream unallocates them when it loads a spec, as
-/// they have no path to the start (`PassiveSpec:BuildAllDependsAndPaths`). Nodes that link to no
-/// root at all stay. Returns the removed nodes.
-pub(crate) fn drop_nodes_behind_other_weapon_sets(
-    spec: &mut TreeSpec,
-    tree: &PassiveTreeData,
-) -> Vec<u32> {
-    if spec.weapon_sets.is_empty() {
-        return Vec::new();
-    }
-    let roots = root_nodes(tree, spec);
-    let linked =
-        tree.validate_allocated_from_roots_with(&roots, &spec.nodes, |id| tree.neighbors(id));
-    let connected = reachable_allocated_with(tree, &roots, spec, |id| tree.neighbors(id));
-    let removed: Vec<u32> = linked
-        .into_iter()
-        .filter(|id| !connected.contains(id))
-        .collect();
-    if !removed.is_empty() {
-        spec.nodes.retain(|id| !removed.contains(id));
-        forget_node_choices(spec, &removed);
-    }
-    removed
 }

@@ -1,6 +1,6 @@
 //! Skill levels, skill limits, and energy.
 
-use pob_core::mod_db::{KeywordFlags, ModTag};
+use pob_core::mod_db::{KeywordFlags, Mod, ModTag};
 
 use crate::mod_parser::modifiers::{base, capitalize, entry, flag, inc, list, more};
 use crate::mod_parser::special::captured::{bloodbarrier, trigger_on_crit};
@@ -67,6 +67,8 @@ special_lines! {
             list("ScoldsBridleSelfDamage", entry(&[("dmgMult", c.num(1).into()), ("damageType", c.text(2).into())])),
         ],
         "grants skill: spear throw" => [],
+        "grants skill: (%D+)" => [granted_skill(c.text(1), 1.0)],
+        "grants skill: level (%d+) (.+)" => [granted_skill(c.text(2), c.num(1))],
         "trigger (.+) on melee critical hit" => { trigger_on_crit(c.text(1)) },
         "trigger (.+) on critical hit with spells" => { trigger_on_crit(c.text(1)) },
         // The item grants the skill.
@@ -89,4 +91,14 @@ special_lines! {
             base("ElementalPenetrationMinimum", -c.num(1)).with_keyword_flags(KeywordFlags::HIT),
         ],
     }
+}
+
+/// A skill that a line grants, by its name (`grantedExtraSkill` upstream). The game data resolves
+/// the name, and the socket groups of the build grant the skill.
+fn granted_skill(name: &str, level: f64) -> Mod {
+    let name = name.replace(" skill", "");
+    list(
+        "ExtraSkill",
+        entry(&[("skillName", name.as_str().into()), ("level", level.into())]),
+    )
 }

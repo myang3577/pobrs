@@ -17,6 +17,9 @@ pub struct Poe2Constants {
     /// Upstream `data.goldRespecPrices`: the gold that one passive point refund costs, by
     /// character level from 1.
     pub gold_respec_prices: Vec<u32>,
+    /// Upstream `data.inevitableCritDamageBonusPerReroll`: additive critical damage bonus penalty
+    /// per reroll of Inevitable Critical Hits, in percent.
+    pub inevitable_crit_damage_bonus_per_reroll: f64,
     /// Upstream `data.misc`.
     #[serde(rename = "misc_constants")]
     pub misc: Poe2MiscConstants,
@@ -135,6 +138,8 @@ pub struct Poe2MiscConstants {
     pub ignite_duration_base: f64,
     /// Base minion revival time in seconds.
     pub minion_revival_time_base: f64,
+    /// Base companion revival time in seconds.
+    pub companion_revival_time_base: f64,
     /// Base stun duration of minions in seconds.
     pub minion_base_stun_duration: f64,
     /// Damage multiplier of spectres and tamed beasts.
@@ -210,10 +215,6 @@ pub struct Poe2GameConstants {
 pub struct Poe2CharacterConstants {
     /// Base presence radius.
     pub base_presence_radius: f64,
-    /// Base trap limit.
-    pub base_number_of_traps_allowed: f64,
-    /// Base mine limit.
-    pub base_number_of_remote_mines_allowed: f64,
     /// Maximum power charges.
     pub max_power_charges: f64,
     /// Maximum frenzy charges.

@@ -17,6 +17,7 @@ special_lines! {
         "(%d+) passive skill points become weapon set skill points" => [
             base("PassivePointsToWeaponSetPoints", c.num(1)),
         ],
+        "gain an additional weapon set" => [flag("AdditionalWeaponSet")],
         "your offering skills also affect you" => [
             skill_mod(&skill_data("buffNotPlayer", false.into()))
                 .with_tag(ModTag::skill_name(&["Bone Offering", "Flesh Offering", "Spirit Offering", "Blood Offering"])),
@@ -136,6 +137,10 @@ special_lines! {
         "cannot be heavy stunned while sprinting" => [
             flag("StunImmune").with_tag(condition("Sprinting")),
         ],
+        // Traveller's Wisdom: the attribute nodes offer the options (`PassiveSpec.lua`).
+        "attribute passive skills can instead grant (%d+)%% increased damage" => [],
+        "attribute passive skills can instead grant (%d+)%% increased defences" => [],
+        "attribute passive skills can instead grant (%d+)%% increased cost efficiency" => [],
         "nearby enemies have (%d+)%% less accuracy rating while you have phasing" => [
             enemy(&more("Accuracy", -c.num(1))).with_tag(condition("Phasing")),
         ],

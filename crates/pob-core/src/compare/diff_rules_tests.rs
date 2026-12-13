@@ -283,7 +283,7 @@ fn slot_active_toggle_and_weapon_swap_are_diffed() -> Result<(), BuildXmlError> 
     });
 
     let mut target = base.clone();
-    target.item_sets[0].use_second_weapon_set = true;
+    target.item_sets[0].weapon_set = 2;
     for slot in &mut target.item_sets[0].slots {
         if slot.name == "Flask 1" {
             slot.active = false;
@@ -291,7 +291,7 @@ fn slot_active_toggle_and_weapon_swap_are_diffed() -> Result<(), BuildXmlError> 
     }
 
     let diff = compare_builds(&base, &target, None, None);
-    assert!(!diff.use_second_weapon_set_base && diff.use_second_weapon_set_target);
+    assert_eq!((diff.weapon_set_base, diff.weapon_set_target), (1, 2));
     assert_eq!(diff.items.len(), 1);
     let flask = &diff.items[0];
     assert_eq!(

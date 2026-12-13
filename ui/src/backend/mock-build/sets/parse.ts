@@ -27,8 +27,8 @@ function parseItemSetSnapshot(value: unknown): SetSnapshot {
       slot: expectString(slotRef, "slot", COMMAND),
     };
   });
-  const useSecond = expectBoolean(entry, "use_second_weapon_set", COMMAND);
-  return { data: { items, use_second_weapon_set: useSecond }, kind: "item_set" };
+  const weaponSet = expectNumber(entry, "weapon_set", COMMAND);
+  return { data: { items, weapon_set: weaponSet }, kind: "item_set" };
 }
 
 /** Validates one snapshot by overlaying its fields on the build and parsing the result. */

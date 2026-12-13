@@ -1,0 +1,6 @@
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/skills/active/Bow Shot
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/skills/active/Rain of Blades
+# Upstream CalcSetup.lua:708-717, 1915-1916 does not look up off-hand "Any" in CharacterMeleeSkills.lua, granting no default attack for bows, crossbows, maces, quarterstaves, and spear+buckler.
+poe2/skills/active/Rain of Blades skill 2

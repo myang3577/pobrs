@@ -1,7 +1,9 @@
 //! Passive tree allocation (`PassiveSpec.lua` upstream).
 
 mod annotations;
+mod choices;
 mod class;
+mod connection;
 mod extra_radius;
 mod geometry;
 mod node_tooltip;
@@ -20,6 +22,8 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
 pub use annotations::passive_tree_annotations;
 pub use class::spec_class;
+pub use connection::disconnected_nodes;
+pub use geometry::fixed_jewel_radii;
 pub use node_tooltip::{node_granted_skills, unsupported_stat_lines};
 pub(super) use radius::RadiusLine;
 use radius::{RadiusJewels, socketed_radii};
@@ -27,11 +31,11 @@ use timeless::over_limit_sockets;
 
 use super::Poe2GameData;
 use super::buffs::scale_one;
-use super::items::apply_jewel;
+use super::items::{SlotUnlocks, apply_jewel};
 use super::setup::{Env, active_item_set};
-use crate::mod_parser::{ParseResult, keystone_mods, parse_mod_with_source};
+use crate::mod_parser::{ParseResult, keystone_mods, parse_mod, parse_mod_with_source};
 
-/// Stat line of a small attribute node before an `AttributeOverride` picks the attribute.
+/// Stat line of a small attribute node before the spec chooses an attribute option.
 const ANY_ATTRIBUTE: &str = "to any Attribute";
 
 /// Returns the active spec of `doc`.
@@ -79,14 +83,14 @@ pub(super) fn apply_tree(env: &mut Env, doc: &BuildDocument, game: Poe2GameData<
         return;
     };
     count_notables(env, tree, spec);
-    let skipped = inactive_weapon_set_nodes(doc, spec);
+    let skipped = spec.inactive_weapon_set_nodes(env.weapon_set);
     let ignore_limits = env.config.flag("ignoreJewelLimits").unwrap_or(false);
     let (item_sockets, over_limit) = active_sockets(doc, spec, &skipped, ignore_limits);
     env.calc_warnings.jewel_limit = over_limit;
     let (small_percent, time_lost_radius_inc) = tree_node_inc_totals(tree, doc, spec, &skipped);
     let original = conquest_source.and_then(|source| {
         let spec = active_spec(source)?;
-        let skipped = inactive_weapon_set_nodes(source, spec);
+        let skipped = spec.inactive_weapon_set_nodes(env.weapon_set);
         let (active, _) = active_sockets(source, spec, &skipped, ignore_limits);
         Some(socketed_radii(source, spec, (tree, data), &active, 0.0))
     });
@@ -98,18 +102,19 @@ pub(super) fn apply_tree(env: &mut Env, doc: &BuildDocument, game: Poe2GameData<
         time_lost_radius_inc,
     );
     for id in spec.nodes.iter().filter(|id| !skipped.contains(id)) {
-        let Some(node) = tree.node(*id).map(|node| switched_node(doc, node)) else {
+        let Some(node) = tree.node(*id) else {
             env.warnings
                 .push(format!("allocated node {id} is not in the tree"));
             continue;
         };
-        if env.allocated_nodes.insert(*id) {
-            apply_node(env, spec, &node, (&jewels, data), small_percent);
+        if choices::counts(spec, tree, node) && env.allocated_nodes.insert(*id) {
+            let node = switched_node(doc, node);
+            apply_node(env, (spec, tree), &node, (&jewels, data), small_percent);
         }
     }
     for node in jewels.granted_nodes(tree, &env.allocated_nodes) {
         let node = switched_node(doc, node);
-        apply_node(env, spec, &node, (&jewels, data), small_percent);
+        apply_node(env, (spec, tree), &node, (&jewels, data), small_percent);
     }
     env.radius_explode_sources = extra_radius::radius_explode_sources(
         doc,
@@ -153,19 +158,48 @@ fn count_notables(env: &mut Env, tree: &PassiveTreeData, spec: &TreeSpec) {
 }
 
 /// Returns the node with the stats of its class or ascendancy option, if it is switchable
-/// (`PassiveSpec.lua:1518-1522`). The class option wins over the ascendancy option.
+/// (`PassiveSpec.lua:1518-1522`), or of the variant that the spec chose for it. The class option
+/// wins over the ascendancy option.
 fn switched_node<'a>(doc: &BuildDocument, node: &'a TreeNode) -> Cow<'a, TreeNode> {
     let option = [&doc.meta.class_name, &doc.meta.ascend_class_name]
         .into_iter()
         .flatten()
-        .find_map(|name| node.options.get(name));
-    match option {
-        Some(option) => Cow::Owned(TreeNode {
-            name: option.name.clone(),
-            stats: option.stats.clone(),
+        .find_map(|name| node.options.get(name))
+        .map(|option| (&option.name, &option.stats));
+    let variant = active_spec(doc)
+        .and_then(|spec| choices::chosen_variant(spec, node))
+        .map(|variant| (&variant.name, &variant.stats));
+    match variant.or(option) {
+        Some((name, stats)) => Cow::Owned(TreeNode {
+            name: name.clone(),
+            stats: stats.clone(),
             ..node.clone()
         }),
         None => Cow::Borrowed(node),
+    }
+}
+
+/// Visits each parsed modifier of every allocated passive node in the active weapon set.
+fn for_each_allocated_node_mod(
+    tree: &PassiveTreeData,
+    doc: &BuildDocument,
+    spec: &TreeSpec,
+    skipped: &BTreeSet<u32>,
+    mut visit: impl FnMut(Mod),
+) {
+    for node in spec
+        .nodes
+        .iter()
+        .filter(|id| !skipped.contains(id))
+        .filter_map(|id| tree.node(*id))
+    {
+        for stat in &switched_node(doc, node).stats {
+            for line in stat.split('\n').filter(|line| !line.is_empty()) {
+                for m in parse_mod_with_source(line, "").mods {
+                    visit(m);
+                }
+            }
+        }
     }
 }
 
@@ -179,49 +213,48 @@ pub(super) fn tree_node_inc_totals(
 ) -> (f64, f64) {
     let mut small = 0.0;
     let mut time_lost = 0.0;
-    for node in spec
-        .nodes
-        .iter()
-        .filter(|id| !skipped.contains(id))
-        .filter_map(|id| tree.node(*id))
-    {
-        for line in &switched_node(doc, node).stats {
-            for m in parse_mod_with_source(line, "").mods {
-                if m.mod_type != ModType::Inc {
-                    continue;
-                }
-                let Some(val) = m.value.as_number() else {
-                    continue;
-                };
-                match m.name.as_str() {
-                    "SmallPassiveSkillEffect" => small += val,
-                    "NonUniqueTimeLostJewelRadius" => time_lost += val,
-                    _ => {}
-                }
-            }
+    for_each_allocated_node_mod(tree, doc, spec, skipped, |m| {
+        if m.mod_type != ModType::Inc {
+            return;
         }
-    }
+        let Some(val) = m.value.as_number() else {
+            return;
+        };
+        match m.name.as_str() {
+            "SmallPassiveSkillEffect" => small += val,
+            "NonUniqueTimeLostJewelRadius" => time_lost += val,
+            _ => {}
+        }
+    });
     (small, time_lost)
 }
 
-/// Nodes that belong only to the weapon set that the item set does not use.
+/// Equipment slots unlocked by allocated passive nodes (`PassiveSpec.lua:1334-1340`).
+pub(super) fn tree_slot_flags(
+    tree: &PassiveTreeData,
+    doc: &BuildDocument,
+    spec: &TreeSpec,
+    skipped: &BTreeSet<u32>,
+) -> SlotUnlocks {
+    let mut unlocks = SlotUnlocks::default();
+    for_each_allocated_node_mod(tree, doc, spec, skipped, |m| {
+        if m.mod_type != ModType::Flag || m.value != ModValue::Bool(true) {
+            return;
+        }
+        match m.name.as_str() {
+            "AdditionalRingSlot" => unlocks.third_ring = true,
+            "AdditionalWeaponSet" => unlocks.third_weapon_set = true,
+            "EnableProsperosCoins" => unlocks.prosperos_coins = true,
+            _ => {}
+        }
+    });
+    unlocks
+}
+
+/// Nodes that belong only to weapon sets that the item set does not use.
 fn inactive_weapon_set_nodes(doc: &BuildDocument, spec: &TreeSpec) -> BTreeSet<u32> {
-    let second = active_item_set(doc).is_some_and(|set| set.use_second_weapon_set);
-    let (active, other) = if second { (2, 1) } else { (1, 2) };
-    let in_active: BTreeSet<u32> = spec
-        .weapon_sets
-        .get(&active)
-        .into_iter()
-        .flatten()
-        .copied()
-        .collect();
-    spec.weapon_sets
-        .get(&other)
-        .into_iter()
-        .flatten()
-        .copied()
-        .filter(|id| !in_active.contains(id))
-        .collect()
+    let active = active_item_set(doc).map_or(1, |set| set.weapon_set);
+    spec.inactive_weapon_set_nodes(active)
 }
 
 fn add_keystone_mods(env: &mut Env, name: &str, source: &str) {
@@ -236,7 +269,7 @@ fn add_keystone_mods(env: &mut Env, name: &str, source: &str) {
 
 fn apply_node(
     env: &mut Env,
-    spec: &TreeSpec,
+    spec: (&TreeSpec, &PassiveTreeData),
     node: &TreeNode,
     (jewels, data): (&RadiusJewels, &GameDataBundle),
     small: f64,
@@ -247,6 +280,7 @@ fn apply_node(
         add_keystone_mods(env, &node.name, &source);
     }
     let effective = own_lines(spec, node, effects.replacement);
+    record_granted_skills(env, node.id, &effective);
     add_node_lines(env, &effective, &source, effects.scale);
     for (line, jewel_source) in &effects.lines {
         let result = parse_mod_with_source(line, jewel_source);
@@ -254,22 +288,36 @@ fn apply_node(
     }
 }
 
+/// Records the skills that the lines of node `id` grant (`node.grantedSkills`,
+/// `CalcSetup.lua:309-330`).
+fn record_granted_skills(env: &mut Env, id: u32, lines: &[String]) {
+    let granted = lines
+        .iter()
+        .flat_map(|stat| stat.split('\n'))
+        .flat_map(|line| parse_mod(line).mods)
+        .filter(|modifier| modifier.name == "ExtraSkill")
+        .map(|modifier| (id, modifier));
+    env.tree_granted_skills.extend(granted);
+}
+
 /// The stat lines of a node of the spec: those of the jewel that replaces it, or else those of its
-/// tattoo or of the tree, with the attribute that the spec chose (`node.modList`).
-fn own_lines(spec: &TreeSpec, node: &TreeNode, replacement: Option<Vec<String>>) -> Vec<String> {
+/// tattoo, of the attribute option that the spec chose, or of the tree (`node.modList`). An
+/// attribute node without an option has no effect.
+fn own_lines(
+    (spec, tree): (&TreeSpec, &PassiveTreeData),
+    node: &TreeNode,
+    replacement: Option<Vec<String>>,
+) -> Vec<String> {
     if let Some(lines) = replacement {
         return lines;
     }
-    let replaced = spec.overrides.iter().find(|o| o.node_id == node.id);
-    let lines = replaced.map_or(&node.stats, |o| &o.lines);
-    lines
-        .iter()
-        .filter_map(|line| match attribute_line(spec, node.id, line) {
-            AttributeLine::Set(text) => Some(text),
-            AttributeLine::Unset => None,
-            AttributeLine::Other => Some(line.clone()),
-        })
-        .collect()
+    if let Some(replaced) = spec.overrides.iter().find(|o| o.node_id == node.id) {
+        return replaced.lines.clone();
+    }
+    if !choices::is_attribute_node(node) {
+        return node.stats.clone();
+    }
+    choices::attribute_option(spec, tree, node).map_or_else(Vec::new, |option| option.stats.clone())
 }
 
 /// Adds a parse result with its numbers scaled by `scale` (`ModStore:ScaleAddList`).
@@ -284,16 +332,22 @@ fn add_scaled(env: &mut Env, result: &ParseResult, line: &str, scale: f64) {
     }
 }
 
-/// Adds the stat lines of a node. A line that the parser cannot fully read is joined with the
-/// lines after it, because the tree data wraps long stats (`PassiveTree.lua:495`).
-fn add_node_lines(env: &mut Env, lines: &[String], source: &str, scale: f64) {
+/// Adds the stat lines of a node. A stat with line breaks gives one line for each part
+/// (`PassiveTree.lua:483-491`). A line that the parser cannot fully read is joined with the lines
+/// after it, because the tree data wraps long stats (`PassiveTree.lua:495`).
+fn add_node_lines(env: &mut Env, stats: &[String], source: &str, scale: f64) {
+    let lines: Vec<&str> = stats
+        .iter()
+        .flat_map(|stat| stat.split('\n'))
+        .filter(|line| !line.is_empty())
+        .collect();
     let mut index = 0;
     while index < lines.len() {
-        let line = &lines[index];
+        let line = lines[index];
         let result = parse_mod_with_source(line, source);
         index += 1;
         if !result.is_complete() {
-            let mut combined = line.clone();
+            let mut combined = line.to_owned();
             let joined = lines[index..]
                 .iter()
                 .enumerate()
@@ -310,40 +364,6 @@ fn add_node_lines(env: &mut Env, lines: &[String], source: &str, scale: f64) {
         }
         add_scaled(env, &result, line, scale);
     }
-}
-
-/// Result of reading a node line as a `+N to any Attribute` line.
-enum AttributeLine {
-    /// The line has another wording.
-    Other,
-    /// No override picks an attribute, so the line has no effect.
-    Unset,
-    /// The line, with the attribute that the override picked.
-    Set(String),
-}
-
-fn attribute_line(spec: &TreeSpec, node: u32, line: &str) -> AttributeLine {
-    let amount = line
-        .trim_start_matches('+')
-        .split_once(' ')
-        .map(|(amount, _)| amount);
-    let Some(amount) = amount.filter(|_| line.contains(ANY_ATTRIBUTE)) else {
-        return AttributeLine::Other;
-    };
-    let name = spec.attribute_overrides.iter().find_map(|o| {
-        if o.str_nodes.contains(&node) {
-            Some("Strength")
-        } else if o.dex_nodes.contains(&node) {
-            Some("Dexterity")
-        } else if o.int_nodes.contains(&node) {
-            Some("Intelligence")
-        } else {
-            None
-        }
-    });
-    name.map_or(AttributeLine::Unset, |name| {
-        AttributeLine::Set(format!("+{amount} to {name}"))
-    })
 }
 
 /// The regular notable or keystone that an `Allocates <name>` line allocates.
@@ -434,6 +454,28 @@ mod tests {
             .map(|modifier| (modifier.name, modifier.value))
             .collect();
         assert_eq!(values, [("Life".to_owned(), ModValue::Number(30.0))]);
+        Ok(())
+    }
+
+    #[test]
+    fn each_line_of_a_stat_with_line_breaks_is_read() -> Result<(), serde_json::Error> {
+        let mut env = Env::new(&pob_fixtures::poe2_constants()?);
+        let stats = [
+            "You can use Grenade Skills with any Main Hand Martial Weapon\n\nGrenade Skills require consuming 10 Mana Flask charges",
+            // Mana Flask nodes of the 1.0 tree wrap the condition onto the next line.
+            "20% of Damage is taken from Mana before Life if you've\nused a Mana Flask in the past 8 seconds",
+        ]
+        .map(str::to_owned);
+        add_node_lines(&mut env, &stats, "Tree:1", 1.0);
+        let cfg = EvalConfig::default();
+        assert!(env.db.flag(&["GrenadesUseMainHandMartialWeapon"], &cfg));
+        let taken = |env: &Env| {
+            env.db
+                .sum(ModType::Base, &["DamageTakenFromManaBeforeLife"], &cfg)
+        };
+        assert_eq!(taken(&env), 0.0);
+        env.db.state.set_condition("UsingManaFlask", true);
+        assert_eq!(taken(&env), 20.0);
         Ok(())
     }
 }

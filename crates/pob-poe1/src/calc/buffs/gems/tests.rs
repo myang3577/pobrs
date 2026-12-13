@@ -321,3 +321,28 @@ fn the_level_of_a_minion_selects_the_value_between_two_skill_levels()
     assert_eq!(damage(11), 30.0);
     Ok(())
 }
+
+#[test]
+fn poe2_set3_slots_are_never_active_in_poe1() {
+    for use_second in [false, true] {
+        assert!(!slot_in_active_set(Some("Weapon 1 Set 3"), use_second));
+        assert!(!slot_in_active_set(Some("Weapon 2 Set 3"), use_second));
+        assert!(!slot_in_active_set(
+            Some("Weapon 1 Set 3 Abyssal Socket 1"),
+            use_second,
+        ));
+    }
+    assert!(slot_in_active_set(Some("Weapon 1"), false));
+    assert!(!slot_in_active_set(Some("Weapon 1"), true));
+    assert!(slot_in_active_set(Some("Weapon 1 Swap"), true));
+    assert!(!crate::calc::equipment_slot_available(
+        "Weapon 1 Set 3",
+        "3_30",
+        true,
+    ));
+    assert!(!crate::calc::equipment_slot_available(
+        "Weapon 2 Set 3",
+        "3_30",
+        true,
+    ));
+}

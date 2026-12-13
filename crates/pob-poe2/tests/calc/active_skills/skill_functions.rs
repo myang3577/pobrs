@@ -2,6 +2,7 @@
 
 use super::{eval_skill, skill_data, spell};
 use crate::common::builders::num;
+use crate::common::skill_def;
 use crate::skills::skill_base_mods::base_mod;
 use pob_poe2::calc::CalcOutput;
 use serde_json::{Value, json};
@@ -72,6 +73,29 @@ fn flicker_strike_hits_once_more_for_each_charge() -> Result<(), String> {
     assert_eq!(num(&out, "AverageBurstHits")?, 7.0);
     let single = eval_skill(&spell("FlickerStrikePlayer", &[], &[]))?;
     assert_eq!(num(&single, "AverageBurstHits")?, 1.0);
+    Ok(())
+}
+
+#[test]
+fn only_the_additional_flicker_strikes_attack_faster() -> Result<(), String> {
+    let speed = |mods: &[Value]| -> Result<f64, String> {
+        let mut attack = skill_def(
+            "FlickerStrikePlayer",
+            Some(1.0),
+            &["Attack", "Melee"],
+            &["attack", "melee", "hit"],
+            &json!([]),
+        );
+        attack["stat_sets"][0]["base_mods"] = json!(mods);
+        num(&eval_skill(&attack)?, "Speed")
+    };
+    let single = speed(&[])?;
+    let strikes = base_mod("AdditionalFlickersPerPowerCharge", "BASE", 4.0);
+    // Four strikes with 285% more Attack Speed after the first strike. The more multiplier
+    // rounds to two places.
+    let expected = 5.0 / (1.0 + 4.0 / 3.85);
+    let ratio = speed(&[strikes])? / single;
+    assert!((ratio - expected).abs() < 0.01, "{ratio} != {expected}");
     Ok(())
 }
 

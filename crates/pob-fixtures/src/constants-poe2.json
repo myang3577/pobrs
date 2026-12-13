@@ -45,6 +45,7 @@
     "IgnitePercentBase": 0.2,
     "IgniteDurationBase": 4,
     "MinionRevivalTimeBase": 7.5,
+    "CompanionRevivalTimeBase": 15,
     "MinionBaseStunDuration": 1,
     "SpectreBeastDamageFixup": 1.25,
     "maxHitSmoothingPasses": 8,
@@ -83,8 +84,6 @@
   },
   "character_constants": {
     "base_presence_radius": 40,
-    "base_number_of_traps_allowed": 15,
-    "base_number_of_remote_mines_allowed": 15,
     "max_power_charges": 3,
     "max_frenzy_charges": 3,
     "max_endurance_charges": 3,
@@ -107,6 +106,7 @@
     2427, 2502, 2578, 2657, 2737, 2820, 2904, 3089, 3281, 3480, 3686, 3899, 4120, 4349, 4585, 4829,
     5081, 5509, 5952, 6412, 6889, 7383, 7895, 8425, 8974, 9542, 10129
   ],
+  "inevitable_crit_damage_bonus_per_reroll": -50,
   "monster_tables": {
     "minionLevelTable": [1],
     "monsterDamageTable": [353.67],

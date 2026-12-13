@@ -156,14 +156,18 @@ function renderGemRow(
 }
 
 const NON_SOCKETABLE_SLOT = /^(?:Flask|Charm|Graft)/u;
+const POE1_EXCLUDED_SLOT = /^(?:Flask|Charm|Graft)|Set 3$/u;
 
 describe(socketableSlots, () => {
-  it("lists socketable slots including weapon swaps and Ring 3 without consumables", () => {
-    const slots = socketableSlots();
-    expect(slots).toStrictEqual(
+  it("lists socketable slots with Set 3 only for PoE 2 and without consumables", () => {
+    const poe1 = socketableSlots("poe1");
+    expect(poe1).toStrictEqual(
       expect.arrayContaining(["Weapon 1 Swap", "Weapon 2 Swap", "Ring 3", "Belt"]),
     );
-    expect(slots.filter((slot) => NON_SOCKETABLE_SLOT.test(slot))).toStrictEqual([]);
+    expect(poe1.filter((slot) => POE1_EXCLUDED_SLOT.test(slot))).toStrictEqual([]);
+    const poe2 = socketableSlots("poe2");
+    expect(poe2).toStrictEqual(expect.arrayContaining(["Weapon 1 Set 3", "Weapon 2 Set 3"]));
+    expect(poe2.filter((slot) => NON_SOCKETABLE_SLOT.test(slot))).toStrictEqual([]);
   });
 });
 
@@ -224,7 +228,11 @@ describe("skillGroupCard calc controls", () => {
     fireEvent.blur(label);
 
     const slot = screen.getByLabelText<HTMLSelectElement>("Slot of Main");
-    expect(screen.queryByRole("option", { name: "Flask 1" })).toBeNull();
+    expect(
+      ["Flask 1", "Weapon 1 Set 3", "Weapon 2 Set 3"].filter((name) =>
+        [...slot.options].some((option) => option.value === name),
+      ),
+    ).toStrictEqual([]);
     fireEvent.change(slot, { target: { value: "Weapon 1 Swap" } });
 
     const groupCount = screen.getByLabelText<HTMLInputElement>("Group count of Main");

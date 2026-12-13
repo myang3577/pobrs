@@ -3,7 +3,11 @@
 mod build_link;
 mod build_sites;
 mod import_link;
-mod legacy_specs;
+mod legacy_config;
+mod legacy_formats;
+mod legacy_items;
+#[cfg(test)]
+mod legacy_items_tests;
 mod protocol_link;
 
 use pob_core::Game;
@@ -12,14 +16,15 @@ use pob_core::codec::decode_share_code;
 use serde::{Deserialize, Serialize};
 
 use crate::evaluate::{evaluate_with_auto_level, sync_granted_groups};
-use crate::state::drop_nodes_behind_other_weapon_sets;
+use crate::state::drop_disconnected_nodes;
 use crate::{AppError, GameBundle, UnifiedCalcOutput};
 
 pub use build_link::{BuildLink, find_build_link, is_build_site_url};
 pub use import_link::ImportTarget;
 pub(crate) use import_link::set_import_link;
-pub use legacy_specs::convert_legacy_specs;
-pub(crate) use legacy_specs::is_url_only;
+pub use legacy_formats::convert_legacy_formats;
+pub(crate) use legacy_formats::is_url_only;
+pub(crate) use legacy_items::current_item_text;
 
 /// Identifying metadata of an imported build.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -66,8 +71,8 @@ pub fn import_build_input(input: &str) -> Result<BuildDocument, AppError> {
 }
 
 /// Gives an imported build the changes that upstream makes when it loads and calculates it: specs
-/// in the current format, no passive nodes behind the nodes of another weapon set, the socket
-/// groups of its granted skills, and the level that its passive points need. Returns the
+/// in the current format, no passive nodes without a path to a start node, the socket groups of its
+/// granted skills, and the level that its passive points need. Returns the
 /// calculation of the build.
 ///
 /// # Errors
@@ -77,13 +82,8 @@ pub fn settle_imported_build(
     doc: &mut BuildDocument,
     bundle: &GameBundle,
 ) -> Result<UnifiedCalcOutput, AppError> {
-    convert_legacy_specs(doc, bundle);
-    for spec in &mut doc.specs {
-        // A spec of a tree that the bundle does not have stays as it is.
-        if let Ok(tree) = bundle.tree_for_version(spec.tree_version.as_deref()) {
-            drop_nodes_behind_other_weapon_sets(spec, tree);
-        }
-    }
+    convert_legacy_formats(doc, bundle);
+    drop_disconnected_nodes(doc, bundle);
     sync_granted_groups(doc, bundle)?;
     evaluate_with_auto_level(doc, bundle)
 }

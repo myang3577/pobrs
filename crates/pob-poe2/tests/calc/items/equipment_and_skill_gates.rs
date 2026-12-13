@@ -350,8 +350,8 @@ fn disabled_main_skill_has_no_limits_or_flask_values() -> Result<(), String> {
     let shield = "<Slot name=\"Weapon 2\" itemId=\"2\"/>";
     let enabled = eval_build(&skills, &bases, &items(shield), &skill, "")?;
     // Upstream values of the matrix base builds.
-    assert_eq!(num(&enabled, "ActiveTrapLimit")?, 15.0);
-    assert_eq!(num(&enabled, "ActiveMineLimit")?, 15.0);
+    assert_eq!(num(&enabled, "ActiveTrapLimit")?, 0.0);
+    assert_eq!(num(&enabled, "ActiveMineLimit")?, 0.0);
     assert_eq!(num(&enabled, "LifeFlaskRecovery")?, 920.0);
     assert_eq!(num(&enabled, "LifeFlask1MaxCharges")?, 75.0);
     Ok(())

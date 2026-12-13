@@ -148,7 +148,11 @@ fn forwards_tooltip_text_and_unlock_constraint() -> TestResult {
     rich["reminder_text"] = json!(["(Recently refers to the past 4 seconds)"]);
     rich["flavour_text"] = json!(["Line one", "Line two"]);
     rich["unlock_nodes"] = json!([5571]);
-    let tree = tree_with(&[rich], &[])?;
+    rich["unlock_ascendancy"] = json!("Oracle");
+    // Since 1_0, other nodes have unlock constraints too, and keep the plain tooltip art.
+    let mut plain = node(2, Some(7), 0, None);
+    plain["unlock_nodes"] = json!([5571]);
+    let tree = tree_with(&[rich, plain], &[])?;
     let graph = tree_graph_view(&tree);
     let view = graph.nodes.first().ok_or("missing node")?;
     assert_eq!(
@@ -163,6 +167,7 @@ fn forwards_tooltip_text_and_unlock_constraint() -> TestResult {
         json!(["Line one", "Line two"])
     );
     assert_eq!(json["nodes"][0]["unlock_constraint"], json!(true));
+    assert!(json["nodes"][1].get("unlock_constraint").is_none());
     Ok(())
 }
 
@@ -340,5 +345,43 @@ fn the_view_marks_unsupported_lines_and_granted_skills() -> TestResult {
         .ok_or("no node 11")?;
     assert_eq!(notable.unsupported_lines, [1]);
     assert_eq!(notable.granted_skills, []);
+    Ok(())
+}
+
+#[test]
+fn tree_viewport_data_sends_fixed_jewel_radii_from_bundle() -> TestResult {
+    let state = crate::tests::test_state();
+    state
+        .lock()?
+        .load_bundle(crate::tests::test_bundle_internal(Game::Poe2)?);
+    let poe2_graph = state
+        .tree_viewport_data(Game::Poe2)?
+        .ok_or("missing PoE 2 tree graph")?;
+    assert_eq!(
+        poe2_graph.fixed_jewel_radii,
+        BTreeMap::from([
+            ("Large".to_owned(), 1092.0),
+            ("Medium".to_owned(), 966.0),
+            ("Small".to_owned(), 840.0),
+            ("Very Large".to_owned(), 1260.0),
+        ])
+    );
+
+    state
+        .lock()?
+        .load_bundle(crate::tests::test_bundle_internal(Game::Poe1)?);
+    let poe1_graph = state
+        .tree_viewport_data(Game::Poe1)?
+        .ok_or("missing PoE 1 tree graph")?;
+    assert_eq!(
+        poe1_graph.fixed_jewel_radii,
+        BTreeMap::from([
+            ("Large".to_owned(), 1800.0),
+            ("Massive".to_owned(), 2880.0),
+            ("Medium".to_owned(), 1440.0),
+            ("Small".to_owned(), 960.0),
+            ("Very Large".to_owned(), 2400.0),
+        ])
+    );
     Ok(())
 }

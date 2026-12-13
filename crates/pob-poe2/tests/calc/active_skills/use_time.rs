@@ -40,13 +40,26 @@ fn attack_explosion_of_a_herald_hits() -> Result<(), String> {
 }
 
 #[test]
-fn skill_types_do_not_make_a_stat_set_an_attack() -> Result<(), String> {
-    // Elemental Sundering has the `Attack` type, and no stat set flags.
+fn attack_type_derives_attack_flag_unless_non_weapon_attack() -> Result<(), String> {
+    // A stat set with empty base_flags derives `attack` from SkillType.Attack so weapon/unarmed
+    // attack stats apply (`CalcActiveSkill.lua:182`).
     let skill = skill_def("UtilityTest", Some(1.0), &["Attack"], &[], &json!([]));
     let out = eval_skill(&skill)?;
-    assert_eq!(num(&out, "AverageHit")?, 0.0);
-    assert_eq!(num(&out, "AccuracyHitChance")?, 100.0);
-    assert_eq!(num(&out, "LifeLeechFromPhysical")?, 0.0);
+    assert!(num(&out, "PhysicalStoredCombinedAvg")? > 0.0);
+    assert!(num(&out, "AverageDamage")? > 0.0);
+    assert_eq!(num(&out, "Speed")?, 1.65);
+
+    // Skills with `nonWeaponAttack` do not derive `attack` and keep their own damage.
+    let non_weapon = skill_def(
+        "NonWeaponTest",
+        Some(1.0),
+        &["Attack", "NonWeaponAttack"],
+        &["nonWeaponAttack", "area"],
+        &json!([{ "key": "min_fire", "value": 50.0 }, { "key": "max_fire", "value": 50.0 }]),
+    );
+    let out = eval_skill(&non_weapon)?;
+    assert_eq!(num(&out, "FireMinBase")?, 50.0);
+    assert_eq!(num(&out, "PhysicalMinBase")?, 0.0);
     Ok(())
 }
 

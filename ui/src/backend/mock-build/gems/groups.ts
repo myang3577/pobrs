@@ -92,7 +92,7 @@ function pasteSkillGroup(build: BuildView, paste: SkillGroupPaste): BuildView {
       enabled: paste.enabled,
       gems,
       include_in_full_dps: paste.include_in_full_dps,
-      weapon_sets: mockWeaponSets(build.game, paste.weapon_sets),
+      weapon_sets: mockWeaponSets(build.game, paste.weapon_sets, build.weapon_set_count),
     };
   });
 }

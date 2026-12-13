@@ -1,5 +1,7 @@
 //! Reader for `<Spec>` passive tree elements.
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
 use super::reader::Reader;
@@ -37,6 +39,31 @@ impl ClusterHashFormat {
         let legacy = version.map_or_else(|| node.attribute("nodes").is_some(), |v| v < 2.0);
         if legacy { Self::Legacy } else { Self::Current }
     }
+}
+
+/// An `<other>` child of an `<AttributeOverride>`: a node switched to an attribute option that has
+/// no node list of its own, for example `Damage` (`PassiveSpec:Save`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OtherAttribute {
+    /// Switched node ID (`id`).
+    pub node_id: u32,
+    /// Name of the attribute option (`dn`).
+    pub name: String,
+    /// XML data of the element that the model does not read.
+    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
+    pub unmodelled: Unmodelled,
+}
+
+/// A `<VariantOverride>`: the chosen variant of a multiple-choice variant node.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VariantOverride {
+    /// Multiple-choice variant node ID (`nodeId`).
+    pub node_id: u32,
+    /// Effect ID of the chosen variant (`effectId`).
+    pub effect_id: u32,
+    /// XML data of the element that the model does not read.
+    #[serde(default, skip_serializing_if = "Unmodelled::is_empty")]
+    pub unmodelled: Unmodelled,
 }
 
 /// Reads all `<Spec>` children of a `<Tree>` element.
@@ -178,13 +205,49 @@ fn read_overrides(
             unmodelled: node.unmodelled()?,
         });
     }
-    for mut node in overrides.children("AttributeOverride") {
-        spec.attribute_overrides.push(AttributeOverride {
-            str_nodes: node.id_list("strNodes")?,
-            dex_nodes: node.id_list("dexNodes")?,
-            int_nodes: node.id_list("intNodes")?,
+    for mut node in overrides.children("VariantOverride") {
+        spec.variant_overrides.push(VariantOverride {
+            node_id: node.required("nodeId")?,
+            effect_id: node.required("effectId")?,
             unmodelled: node.unmodelled()?,
         });
     }
+    for mut node in overrides.children("AttributeOverride") {
+        let mut entry = AttributeOverride {
+            str_nodes: node.id_list("strNodes")?,
+            dex_nodes: node.id_list("dexNodes")?,
+            int_nodes: node.id_list("intNodes")?,
+            ..AttributeOverride::default()
+        };
+        for mut other in node.children("other") {
+            entry.others.push(OtherAttribute {
+                node_id: other.required("id")?,
+                name: other.text("dn").unwrap_or_default(),
+                unmodelled: other.unmodelled()?,
+            });
+        }
+        entry.unmodelled = node.unmodelled()?;
+        spec.attribute_overrides.push(entry);
+    }
     overrides.unmodelled()
+}
+
+impl TreeSpec {
+    /// Returns nodes allocated only in weapon sets other than `active_weapon_set`.
+    #[must_use]
+    pub fn inactive_weapon_set_nodes(&self, active_weapon_set: u32) -> BTreeSet<u32> {
+        let in_active: BTreeSet<u32> = self
+            .weapon_sets
+            .get(&active_weapon_set)
+            .into_iter()
+            .flatten()
+            .copied()
+            .collect();
+        self.weapon_sets
+            .iter()
+            .filter(|&(&set, _)| set != active_weapon_set)
+            .flat_map(|(_, nodes)| nodes.iter().copied())
+            .filter(|id| !in_active.contains(id))
+            .collect()
+    }
 }

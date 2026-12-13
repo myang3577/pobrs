@@ -1,2 +1,4 @@
-# only the case poe2/variations/skills/wS-S5R5EYZfC/wand_stale_last, which fails on its own, misses values of the table
+# Only failing skills/items variations miss MainHand values due to differing active skill selection (wS-S5R5EYZfC/wand_stale_last and CalcSetup.lua:708-717, 1915-1916).
 poe2/output/MainHand
+# Upstream CalcSetup.lua:708-717, 1915-1916 grants no default attack for 2H maces, so b-PE53yEnGTe/two_shield selects a skill with OffHand output upstream while pobrs selects Mace Strike.
+poe2/output/OffHand

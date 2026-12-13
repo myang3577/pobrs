@@ -212,7 +212,7 @@ pub(super) fn item_requirement(
     base: &BaseItemDef,
     l: &Locals,
 ) -> ItemRequirement {
-    let clean_slot = slot.strip_suffix(" Swap").unwrap_or(slot).to_owned();
+    let clean_slot = super::base_weapon_slot_name(slot).to_owned();
     let is_weapon = base.weapon.is_some();
     let is_melee_weapon = is_weapon
         && matches!(
@@ -308,7 +308,7 @@ pub(super) fn add_armour(
     };
     let defence = SlotDefence {
         // Upstream keeps swapped weapons in the plain `Weapon 1` and `Weapon 2` slots.
-        slot: slot.strip_suffix(" Swap").unwrap_or(slot).to_owned(),
+        slot: super::base_weapon_slot_name(slot).to_owned(),
         armour: value(
             armour,
             "Armour",

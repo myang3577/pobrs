@@ -3,18 +3,20 @@
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef};
 
-use crate::calc::items::{find_base, unscaled_lines, valid_slot};
+use crate::calc::items::{find_base, unscaled_lines, valid_slot, weapon_slot_set};
 use crate::calc::setup::active_item_set;
 use crate::calc::setup::weapon_sets::DEFAULT_ATTACK_SOURCE;
 use crate::calc::skill::default_attack::{default_attack_level, weapon_attack_ids};
 use crate::item::{Item, Rarity};
 
 /// Slots in the order in which upstream reads the skills of their items.
-const SLOTS: [&str; 18] = [
+const SLOTS: [&str; 22] = [
     "Weapon 1",
     "Weapon 1 Swap",
+    "Weapon 1 Set 3",
     "Weapon 2",
     "Weapon 2 Swap",
+    "Weapon 2 Set 3",
     "Helmet",
     "Body Armour",
     "Gloves",
@@ -29,10 +31,16 @@ const SLOTS: [&str; 18] = [
     "Charm 3",
     "Flask 1",
     "Flask 2",
+    "Prospero's Coin 1",
+    "Prospero's Coin 2",
 ];
 
 /// Weapon slots of each weapon set.
-const WEAPON_SLOTS: [[&str; 2]; 2] = [["Weapon 1", "Weapon 2"], ["Weapon 1 Swap", "Weapon 2 Swap"]];
+const WEAPON_SLOTS: [[&str; 2]; 3] = [
+    ["Weapon 1", "Weapon 2"],
+    ["Weapon 1 Swap", "Weapon 2 Swap"],
+    ["Weapon 1 Set 3", "Weapon 2 Set 3"],
+];
 
 /// A skill that an item grants.
 pub(super) struct ItemSkill<'a> {
@@ -118,7 +126,10 @@ fn skills_named<'a>(
 
 /// The skill that `Grants Skill: <name>` grants (`gemIdLookup`, `ModParser.lua:2181-2194`). A
 /// support and a triggered version can have the name of another skill.
-fn skill_named<'a>(data: &'a GameDataBundle, name: &str) -> Option<&'a SkillDef> {
+pub(in crate::calc) fn skill_named<'a>(
+    data: &'a GameDataBundle,
+    name: &str,
+) -> Option<&'a SkillDef> {
     skills_named(data, name)
         .rfind(|skill| !skill.is_support && !is_triggered_version(skill))
         .or_else(|| skills_named(data, name).next())
@@ -159,7 +170,7 @@ fn skills_of_lines<'a>(
 /// Whether the item can have a [`SkillLine::Grants`] line. Reading the lines of an item is slow.
 /// Source of the socket group of a skill of `item` (`modSource`, `Item.lua:1427-1429`).
 fn item_source(item: &RawItem) -> String {
-    let parsed = Item::from_raw_item(item);
+    let parsed = Item::from_raw_item(item, None);
     let without_variant = |name: &str| match name.split_once(" (") {
         Some((name, rest)) if rest.ends_with(')') => name.to_owned(),
         _ => name.to_owned(),
@@ -205,6 +216,8 @@ fn can_grant_skills(item: &RawItem) -> bool {
 pub(super) struct SlotItems<'a, 'f> {
     pub doc: &'a BuildDocument,
     pub data: &'a GameDataBundle,
+    /// Number of weapon sets available (`2`, or `3` with `AdditionalWeaponSet` or set 3 active).
+    pub weapon_set_count: usize,
     /// Whether the passives set a flag.
     pub has_flag: &'f dyn Fn(&str) -> bool,
 }
@@ -219,6 +232,11 @@ impl<'a> SlotItems<'a, '_> {
 
     /// Whether the item in `slot` counts.
     fn is_valid(&self, slot: &str) -> bool {
+        if weapon_slot_set(slot)
+            .is_some_and(|set| usize::try_from(set).unwrap_or(0) > self.weapon_set_count)
+        {
+            return false;
+        }
         active_item_set(self.doc).is_some_and(|set| {
             let entry = set.slots.iter().find(|entry| entry.name == slot);
             entry.is_some_and(|entry| valid_slot(self.doc, set, entry, self.data, self.has_flag))
@@ -231,7 +249,7 @@ impl<'a> SlotItems<'a, '_> {
         let base = self
             .equipped(slot)
             .filter(|_| self.is_valid(slot))
-            .and_then(|item| find_base(self.data, &Item::from_raw_item(item)));
+            .and_then(|item| find_base(self.data, &Item::from_raw_item(item, Some(self.data))));
         match base {
             Some(base) if base.tags.iter().any(|tag| tag == "buckler") => "Buckler",
             Some(base) if base.weapon.is_some() => {
@@ -241,13 +259,15 @@ impl<'a> SlotItems<'a, '_> {
         }
     }
 
-    /// The default attacks of the weapons of both weapon sets (`CalcSetup.lua:1896-1913`).
+    /// The default attacks of the weapons of available weapon sets (`CalcSetup.lua:1905-1922`).
     pub(super) fn default_attacks(&self) -> Vec<ItemSkill<'a>> {
         let mut skills = Vec::new();
-        for [main, off] in WEAPON_SLOTS {
-            let attacks = weapon_attack_ids(self.weapon_class(main), self.weapon_class(off));
+        for [main, off] in &WEAPON_SLOTS[..self.weapon_set_count.min(WEAPON_SLOTS.len())] {
+            let attacks =
+                weapon_attack_ids(self.data, self.weapon_class(main), self.weapon_class(off));
             skills.extend(
                 attacks
+                    .iter()
                     .filter_map(|id| self.data.skill_by_id(id))
                     .map(|skill| ItemSkill {
                         skill,
@@ -261,8 +281,8 @@ impl<'a> SlotItems<'a, '_> {
         skills
     }
 
-    /// The skills that the items of both weapon sets grant. An item that another item turns off
-    /// grants its skills, as upstream.
+    /// The skills that the items of available weapon sets grant. An item that another item turns
+    /// off grants its skills, as upstream.
     pub(super) fn granted_skills(&self) -> Vec<ItemSkill<'a>> {
         let mut skills = Vec::new();
         for slot in SLOTS {

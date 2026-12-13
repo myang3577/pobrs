@@ -230,7 +230,7 @@ fn compares_and_ranks_weapons_in_the_set_selected_by_the_main_skill() -> TestRes
     let build = state.active_build_mut()?;
     build.skill_sets = skills.skill_sets;
     build.meta.main_socket_group = 1;
-    assert!(!build.item_sets[0].use_second_weapon_set);
+    assert_eq!(build.item_sets[0].weapon_set, 1);
 
     let worn = compare(&state, &ComparedItem::Id(2), None)?;
     assert_eq!(

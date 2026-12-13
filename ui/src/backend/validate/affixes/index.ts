@@ -107,6 +107,7 @@ const AFFIX_SOURCES: ReadonlySet<string> = new Set<AffixSource>([
   "jewel",
   "master",
   "necropolis",
+  "prosperos_coin",
   "rune_influenced",
   "scourge",
   "synthesis",

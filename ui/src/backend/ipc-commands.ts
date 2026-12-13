@@ -154,6 +154,14 @@ function createTreeChoiceCommands(invoke: Invoke, edit: EditCommand): TreeChoice
       choose({ attribute, kind: "node_attribute", node_id: nodeId }),
     setNodeNote: async (nodeId, text) => choose({ kind: "node_note", node_id: nodeId, text }),
     setNodeTattoo: async (nodeId, name) => choose({ kind: "tattoo", name, node_id: nodeId }),
+    setNodeVariant: async ({ effectId, mode, nodeId, path }) =>
+      choose({
+        effect_id: effectId,
+        kind: "node_variant",
+        node_id: nodeId,
+        path,
+        weapon_set: mode,
+      }),
     setPathAttribute: async (attribute) => choose({ attribute, kind: "path_attribute" }),
     setSecondaryAscendancy: async (id, nodeId) =>
       choose({ id, kind: "secondary_ascendancy", node_id: nodeId }),

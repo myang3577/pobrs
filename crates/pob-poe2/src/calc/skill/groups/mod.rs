@@ -14,7 +14,7 @@ mod tree;
 #[cfg(test)]
 mod tree_tests;
 
-use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup, SkillWeaponSets};
+use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_core::mod_db::{EvalConfig, ModStore};
 use pob_data_gen::game_data::{GameDataBundle, SkillDef, SkillOrigin};
 
@@ -25,9 +25,10 @@ use self::item_skills::{ItemSkill, SlotItems, source_key};
 use self::list::GrantedGroups;
 use self::slot_supports::SlotSupports;
 pub(in crate::calc) use self::thorns::with_thorns;
-pub(in crate::calc) use self::tree::with_tree_groups;
+pub(in crate::calc) use self::tree::{granted_skill, with_tree_groups};
 use super::{gem_skill, granted_skill_level};
-use crate::calc::setup::{Env, gem_stat_requirement};
+use crate::calc::items::weapon_slot_set;
+use crate::calc::setup::{Env, active_item_set, gem_stat_requirement};
 
 /// A gem of level 1 and quality 0 with `skill`, which the groups that upstream adds have.
 fn level_1_gem(skill: &SkillDef) -> GemSpec {
@@ -45,8 +46,11 @@ fn level_1_gem(skill: &SkillDef) -> GemSpec {
 impl GrantedGroups {
     /// Adds the group of `skill`, or updates the group that the build has for it. Returns the
     /// index of the group.
-    fn grant(&mut self, skill: &ItemSkill<'_>) -> usize {
-        let index = match (self.group_of(skill), self.legacy_group_of(skill)) {
+    fn grant(&mut self, skill: &ItemSkill<'_>, active_weapon_set: u32, set_count: u32) -> usize {
+        let index = match (
+            self.group_of(skill),
+            self.legacy_group_of(skill, active_weapon_set, set_count),
+        ) {
             (Some(own), Some(legacy)) => self.merge(own, legacy),
             (Some(index), None) | (None, Some(index)) => index,
             (None, None) => self.push_group(),
@@ -74,7 +78,12 @@ impl GrantedGroups {
     /// Index of the plain group whose first gem is `skill` at the same level, or at the
     /// normalized level when the exact level does not match. A gem that the user can socket is not
     /// the skill of the item.
-    fn legacy_group_of(&self, skill: &ItemSkill<'_>) -> Option<usize> {
+    fn legacy_group_of(
+        &self,
+        skill: &ItemSkill<'_>,
+        active_weapon_set: u32,
+        set_count: u32,
+    ) -> Option<usize> {
         if skill.skill.origin != SkillOrigin::Item {
             return None;
         }
@@ -86,7 +95,8 @@ impl GrantedGroups {
             let level = group.gems.first().and_then(|gem| gem.level);
             let matches = if skill.is_default_attack() {
                 let sets = group.weapon_sets;
-                sets == SkillWeaponSets::Both || sets == skill.weapon_sets()
+                sets.is_all_in(set_count)
+                    || Some(sets.active_set(active_weapon_set)) == skill.weapon_set()
             } else {
                 level == Some(skill.level) || level == Some(normalized)
             };
@@ -106,18 +116,21 @@ impl GrantedGroups {
         doc: &BuildDocument,
         original: &[SkillGroup],
         data: &GameDataBundle,
+        weapon_set_count: u32,
         has_flag: &dyn Fn(&str) -> bool,
     ) {
+        let active_weapon_set = active_item_set(doc).map_or(1, |set| set.weapon_set);
         let items = SlotItems {
             doc,
             data,
+            weapon_set_count: usize::try_from(weapon_set_count).unwrap_or(2),
             has_flag,
         };
         let mut skills = items.granted_skills();
         skills.extend(items.default_attacks());
         let mut slot_supports = SlotSupports::of_groups(original, data);
         for skill in &skills {
-            let index = self.grant(skill);
+            let index = self.grant(skill, active_weapon_set, weapon_set_count);
             if !skill.is_default_attack() {
                 slot_supports.add_to(skill, &mut self.groups[index]);
             }
@@ -142,12 +155,8 @@ impl ItemSkill<'_> {
     }
 
     /// The weapon set of the slot of the skill.
-    fn weapon_sets(&self) -> SkillWeaponSets {
-        if self.slot.ends_with("Swap") {
-            SkillWeaponSets::Set2
-        } else {
-            SkillWeaponSets::Set1
-        }
+    fn weapon_set(&self) -> Option<u32> {
+        weapon_slot_set(self.slot)
     }
 
     /// Makes the skill the first gem of `group`.
@@ -216,8 +225,21 @@ pub(in crate::calc) fn with_item_groups(
     has_flag: impl Fn(&str) -> bool,
 ) -> Option<BuildDocument> {
     let set_index = active_set_index(doc)?;
+    let weapon_set_count = if active_item_set(doc).is_some_and(|set| set.weapon_set == 3)
+        || has_flag("AdditionalWeaponSet")
+    {
+        3
+    } else {
+        2
+    };
     let mut list = GrantedGroups::new(doc, set_index);
-    list.grant_item_skills(doc, &doc.skill_sets[set_index].groups, data, &has_flag);
+    list.grant_item_skills(
+        doc,
+        &doc.skill_sets[set_index].groups,
+        data,
+        weapon_set_count,
+        &has_flag,
+    );
     list.remove_unmarked(is_item_group);
     list.into_doc(doc, set_index)
 }

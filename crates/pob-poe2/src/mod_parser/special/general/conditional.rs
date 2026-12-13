@@ -435,8 +435,17 @@ special_lines! {
         "(%d+)%% reduced movement speed penalty from using skills while moving" => [
             inc("MovementSpeedPenalty", -c.num(1)),
         ],
+        "(%d+)%% reduced movement speed penalty from using (%D+) skills while moving" => [
+            inc("MovementSpeedPenalty", -c.num(1)).with_tag(skill_type(&capitalize(c.text(2)))),
+        ],
         "(%d+)%% reduced movement speed penalty while actively blocking" => [
             inc("MovementSpeedPenalty", -c.num(1)).with_tag(skill_type("ActiveBlock")),
+        ],
+        "(%d+)%% reduced movement speed penalty while blocking" => [
+            inc("MovementSpeedPenalty", -c.num(1)).with_tag(skill_type("ActiveBlock")),
+        ],
+        "(%d+)%% reduced movement speed penalty while readied" => [
+            inc("MovementSpeedPenalty", -c.num(1)).with_tag(condition("Readied")),
         ],
         "(%d+)%% less movement speed penalty from using skills while moving" => [
             more("MovementSpeedPenalty", -c.num(1)),

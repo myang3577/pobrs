@@ -9,10 +9,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
-use pob_app::{GameBundle, convert_legacy_specs, export_xml};
+use pob_app::{GameBundle, convert_legacy_formats, export_xml};
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
+use pob_data_gen::game_data::GameDataBundle;
 
+use super::{Failure, FailureStage};
 use normalize::{Normal, normalize};
 pub(super) use upstream_save::check_upstream_save;
 
@@ -27,32 +29,53 @@ const SHOWN_DIFFERENCES: usize = 5;
 ///
 /// # Errors
 ///
-/// Returns the differences, or a message if the build cannot be read.
-pub(super) fn check_build(build_path: &Path, bundle: &GameBundle) -> Result<(), String> {
-    let xml = fs::read_to_string(build_path).map_err(|e| e.to_string())?;
-    let mut doc = BuildDocument::parse(&xml).map_err(|e| e.to_string())?;
-    convert_legacy_specs(&mut doc, bundle);
+/// Returns `(FailureStage::Parse, _)` if the build cannot be read or parsed (or the saved XML is
+/// invalid), and `(FailureStage::RoundTrip, _)` if loading and saving loses or changes data.
+pub(super) fn check_build(build_path: &Path, bundle: &GameBundle) -> Result<(), Failure> {
+    let xml = fs::read_to_string(build_path).map_err(|e| {
+        (
+            FailureStage::Parse,
+            format!("{}: {e}", build_path.display()),
+        )
+    })?;
+    let mut doc = BuildDocument::parse(&xml).map_err(|e| (FailureStage::Parse, e.to_string()))?;
+    convert_legacy_formats(&mut doc, bundle);
     let saved = export_xml(&doc, Some(bundle), Ok(None));
-    let differences = differences(doc.game, &xml, &saved)?;
+    let differences = differences(doc.game, Some(&bundle.data), &xml, &saved)
+        .map_err(|e| (FailureStage::Parse, e))?;
     if differences.is_empty() {
         return Ok(());
     }
     let shown = &differences[..differences.len().min(SHOWN_DIFFERENCES)];
-    Err(format!(
-        "a load and save changes {} values: {}",
-        differences.len(),
-        shown.join("; ")
+    Err((
+        FailureStage::RoundTrip,
+        format!(
+            "a load and save changes {} values: {}",
+            differences.len(),
+            shown.join("; ")
+        ),
     ))
 }
 
 /// Lists the data that differs between a build file and the file that a save of it writes.
-fn differences(game: Game, loaded: &str, saved: &str) -> Result<Vec<String>, String> {
-    let read = |xml: &str| -> Result<Normal, String> {
-        let doc = roxmltree::Document::parse(xml).map_err(|e| e.to_string())?;
-        Ok(normalize(game, "", doc.root_element()))
+fn differences(
+    game: Game,
+    data: Option<&GameDataBundle>,
+    loaded: &str,
+    saved: &str,
+) -> Result<Vec<String>, String> {
+    let read = |label: &str, xml: &str, data: Option<&GameDataBundle>| -> Result<Normal, String> {
+        let doc =
+            roxmltree::Document::parse(xml).map_err(|e| format!("{label} XML is invalid: {e}"))?;
+        Ok(normalize(game, data, "", doc.root_element()))
     };
     let mut out = Vec::new();
-    compare("", &read(loaded)?, &read(saved)?, &mut out);
+    compare(
+        "",
+        &read("loaded", loaded, data)?,
+        &read("saved", saved, None)?,
+        &mut out,
+    );
     Ok(out)
 }
 

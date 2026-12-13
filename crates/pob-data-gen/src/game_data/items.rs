@@ -156,31 +156,37 @@ impl BaseItemDef {
     }
 }
 
-/// Positions of the bases by the first two bytes of their names. The calculation of each build
-/// searches the names of its magic items.
+/// Base names indexed by their first two bytes, including old names from `renamed_bases`. The
+/// calculation of each build searches the names of its magic items.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(super) struct BaseNames(HashMap<[u8; 2], Vec<usize>>);
+pub(super) struct BaseNames(HashMap<[u8; 2], Vec<String>>);
 
 impl BaseNames {
-    pub(super) fn new(bases: &[BaseItemDef]) -> Self {
-        let mut starts: HashMap<_, Vec<_>> = HashMap::new();
-        for (position, base) in bases.iter().enumerate() {
-            if let Some(start) = base.name.as_bytes().first_chunk() {
-                starts.entry(*start).or_default().push(position);
+    pub(super) fn new<'a>(names: impl IntoIterator<Item = &'a str>) -> Self {
+        let mut starts: HashMap<[u8; 2], Vec<String>> = HashMap::new();
+        for name in names {
+            if let Some(start) = name.as_bytes().first_chunk() {
+                starts.entry(*start).or_default().push(name.to_owned());
             }
+        }
+        for entries in starts.values_mut() {
+            entries.sort();
         }
         Self(starts)
     }
 
     /// The longest base name that `text` contains.
-    pub(super) fn longest_in<'a>(&self, bases: &'a [BaseItemDef], text: &str) -> Option<&'a str> {
+    pub(super) fn longest_in<'a>(&'a self, text: &str) -> Option<&'a str> {
         let bytes = text.as_bytes();
         (0..bytes.len())
             .flat_map(|at| {
                 let rest = &bytes[at..];
-                let positions = rest.first_chunk().and_then(|start| self.0.get(start));
-                let names = positions.into_iter().flatten().map(|&at| &*bases[at].name);
-                names.filter(move |name| rest.starts_with(name.as_bytes()))
+                let names = rest.first_chunk().and_then(|start| self.0.get(start));
+                names
+                    .into_iter()
+                    .flatten()
+                    .map(String::as_str)
+                    .filter(move |name| rest.starts_with(name.as_bytes()))
             })
             .max_by_key(|name| name.len())
     }

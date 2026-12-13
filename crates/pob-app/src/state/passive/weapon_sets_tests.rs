@@ -57,19 +57,19 @@ fn poe2_state_with_sets(
 fn weapon_set_validation_rejects_invalid_numbers_and_poe1() -> TestResult {
     let mut poe2 = poe2_state("1,2")?;
     assert!(matches!(
-        poe2.toggle_passive_node(3, 3),
+        poe2.toggle_passive_node(3, 4),
         Err(AppError::InvalidInput(_))
     ));
     assert!(matches!(
-        poe2.allocate_passive_nodes(&[3], 3),
+        poe2.allocate_passive_nodes(&[3], 4),
         Err(AppError::InvalidInput(_))
     ));
     assert!(matches!(
-        poe2.preview_node_toggle(3, 3),
+        poe2.preview_node_toggle(3, 4),
         Err(AppError::InvalidInput(_))
     ));
     assert!(matches!(
-        poe2.preview_nodes_allocation(&[3], 3),
+        poe2.preview_nodes_allocation(&[3], 4),
         Err(AppError::InvalidInput(_))
     ));
 
@@ -104,6 +104,32 @@ fn set1_and_set2_allocation_excludes_keystone_socket_and_ascendancy() -> TestRes
     assert!(spec.nodes.contains(&7));
     assert!(spec.nodes.contains(&8));
     assert!(spec.nodes.contains(&11));
+    Ok(())
+}
+
+#[test]
+fn set3_allocation_pruning_and_promotion_work_independently() -> TestResult {
+    let mut state = poe2_state("1,2")?;
+    state.allocate_passive_nodes(&[3, 4], 3)?;
+    state.allocate_passive_nodes(&[5, 6], 2)?;
+    let spec = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
+    assert_eq!(spec.weapon_sets.get(&3), Some(&vec![3, 4]));
+    assert_eq!(spec.weapon_sets.get(&2), Some(&vec![5, 6]));
+
+    // Removing 3(set3) prunes 4(set3) without crossing into 6(set2).
+    assert!(!state.toggle_passive_node(3, 0)?);
+    let spec = active_spec(state.active_build().ok_or("missing")?).ok_or("spec")?;
+    assert!(!spec.weapon_sets.contains_key(&3));
+    assert_eq!(spec.weapon_sets.get(&2), Some(&vec![5, 6]));
+
+    // Undo restores set 3, then Main allocation promotes set 3 back to main.
+    state.undo()?;
+    let mut promote = poe2_state("1,2")?;
+    promote.allocate_passive_nodes(&[3, 4], 3)?;
+    promote.toggle_passive_node(6, 0)?;
+    let spec = active_spec(promote.active_build().ok_or("missing")?).ok_or("spec")?;
+    assert!(spec.nodes.contains(&6));
+    assert!(spec.weapon_sets.is_empty());
     Ok(())
 }
 
@@ -228,9 +254,7 @@ fn reset_tree_clears_weapon_sets_and_attribute_choices_but_keeps_starts() -> Tes
     state.active_build_mut()?.specs[0].attribute_overrides.push(
         pob_core::build_xml::AttributeOverride {
             str_nodes: vec![2],
-            dex_nodes: Vec::new(),
-            int_nodes: Vec::new(),
-            unmodelled: pob_core::build_xml::Unmodelled::default(),
+            ..pob_core::build_xml::AttributeOverride::default()
         },
     );
     let before = state.active_build_ref()?.clone();

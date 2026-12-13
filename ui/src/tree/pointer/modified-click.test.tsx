@@ -43,13 +43,20 @@ interface Handlers {
   readonly onToggleNode: (nodeId: number, weaponSet: AllocMode) => void;
 }
 
-function renderCanvas(game: Game): Handlers {
+function renderCanvas(game: Game, weaponSetCount?: number): Handlers {
   const handlers: Handlers = {
     onAllocatePath: vi.fn<Handlers["onAllocatePath"]>(),
     onToggleNode: vi.fn<Handlers["onToggleNode"]>(),
   };
   render(
-    createElement(TreeCanvas, { allocated: [1], game, hasBuild: true, tree: GRAPH, ...handlers }),
+    createElement(TreeCanvas, {
+      allocated: [1],
+      game,
+      hasBuild: true,
+      tree: GRAPH,
+      weaponSetCount,
+      ...handlers,
+    }),
   );
   return handlers;
 }
@@ -97,16 +104,19 @@ describe("modified clicks on the tree", () => {
     expect(handlers.onAllocatePath).not.toHaveBeenCalled();
   });
 
-  it("allocates in weapon set 1 or 2 with PoE 2 Ctrl+Shift-click", () => {
-    const handlers = renderCanvas("poe2");
+  it("allocates in weapon set 1, 2, or 3 with PoE 2 Ctrl+Shift-click", () => {
+    const handlers = renderCanvas("poe2", 3);
     const canvas = screen.getByLabelText("Passive tree");
 
     click(canvas, pointOf(2), { ctrlKey: true, shiftKey: true });
     fireEvent.mouseDown(canvas, { ...pointOf(3), button: 2, ctrlKey: true, shiftKey: true });
     fireEvent.mouseUp(canvas, { ...pointOf(3), button: 2, ctrlKey: true, shiftKey: true });
+    fireEvent.mouseDown(canvas, { ...pointOf(4), button: 1, ctrlKey: true, shiftKey: true });
+    fireEvent.mouseUp(canvas, { ...pointOf(4), button: 1, ctrlKey: true, shiftKey: true });
 
     expect(handlers.onToggleNode).toHaveBeenCalledWith(2, 1);
     expect(handlers.onAllocatePath).toHaveBeenCalledWith([2, 3], 2);
+    expect(handlers.onToggleNode).toHaveBeenCalledWith(4, 3);
   });
 
   it("allocates the path that the user traces with Shift held", () => {

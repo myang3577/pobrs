@@ -145,11 +145,13 @@ fn desktop_poe2_weapon_set_allocation_updates_view() -> TestResult {
 
     let after = state.allocate_passive_nodes(&[2, 3], 1)?;
     assert_eq!(after.allocated_nodes, vec![1, 2, 3]);
-    assert_eq!(after.weapon_set1_nodes, vec![2, 3]);
-    assert_eq!(after.weapon_set2_nodes, Vec::<u32>::new());
+    assert_eq!(after.weapon_set_nodes, [vec![2, 3], vec![], vec![]]);
 
     let promoted = state.allocate_passive_nodes(&[2, 3], 0)?;
-    assert_eq!(promoted.weapon_set1_nodes, Vec::<u32>::new());
+    assert_eq!(
+        promoted.weapon_set_nodes,
+        [Vec::<u32>::new(), vec![], vec![]]
+    );
     Ok(())
 }
 

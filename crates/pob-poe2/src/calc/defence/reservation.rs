@@ -226,7 +226,7 @@ fn grants_without_reservation(
     doc.items
         .iter()
         .find(|item| item.id == id)
-        .and_then(|raw| find_base(data, &Item::from_raw_item(raw)))
+        .and_then(|raw| find_base(data, &Item::from_raw_item(raw, Some(data))))
         .is_some_and(|base| base.granted_skills_have_no_reservation)
 }
 
@@ -342,7 +342,7 @@ fn reserve_groups(
     out: &mut CalcOutput,
 ) -> Reserved {
     let mut total = Reserved::default();
-    out.group_spirit_reservations = skill::groups_with_activity(doc)
+    out.group_spirit_reservations = skill::groups_with_activity(doc, env.weapon_set)
         .enumerate()
         .map(|(group_index, (group, active))| {
             let mut entry = GroupSpiritReservation {

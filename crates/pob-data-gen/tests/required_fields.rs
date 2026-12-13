@@ -34,6 +34,8 @@ fn game_data() -> Value {
             "monster_tags": [], "skill_list": []}},
         "runes": [{"name": "Rune", "slots": [{"slot": "boots", "kind": "Rune", "lines": [],
             "bonded": [], "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null}]}],
+        "jewel_radii": [{"label": "Small", "inner": 0.0, "outer": 840.0}],
+        "character_melee_skills": {"Bow": {"Any": ["MeleeBowPlayer"]}},
         "uniques": [], "rares": [],
         "config_options": [],
         "boss_skills": {},
@@ -199,6 +201,7 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
                     "limit_id",
                 ],
             ),
+            ("/jewel_radii/0", &["label", "inner", "outer"]),
             (
                 "/item_affixes/0",
                 &[
@@ -308,4 +311,49 @@ fn support_without_its_added_minion_does_not_load() -> TestResult {
         "skill SupportSummonPhantasm adds unknown minion SummonedPhantasm"
     );
     Ok(())
+}
+
+fn poe2_game_data() -> Value {
+    let mut data = game_data();
+    data["game"] = json!("poe2");
+    data["minions"] = json!({});
+    data
+}
+
+fn assert_poe2_table_required(field: &str, empty_value: Value) -> TestResult {
+    let load = |data: &Value| serde_json::from_value::<GameDataBundle>(data.clone());
+    let data = poe2_game_data();
+    load(&data)?;
+
+    let mut missing = data.clone();
+    missing
+        .as_object_mut()
+        .ok_or("not an object")?
+        .remove(field);
+    let err = load(&missing).err().map_or_default(|err| err.to_string());
+    assert!(err.contains(field), "{err}");
+
+    let mut empty = data;
+    empty[field] = empty_value;
+    let err = load(&empty).err().map_or_default(|err| err.to_string());
+    assert!(err.contains(field), "{err}");
+    Ok(())
+}
+
+#[test]
+fn poe2_bundle_without_jewel_radii_does_not_load() -> TestResult {
+    assert_poe2_table_required("jewel_radii", json!([]))?;
+
+    let mut inverted = poe2_game_data();
+    inverted["jewel_radii"] = json!([{"label": "Bad", "inner": 900.0, "outer": 800.0}]);
+    let err = serde_json::from_value::<GameDataBundle>(inverted)
+        .err()
+        .map_or_default(|err| err.to_string());
+    assert!(err.contains("jewel_radii[0]"), "{err}");
+    Ok(())
+}
+
+#[test]
+fn poe2_bundle_without_character_melee_skills_does_not_load() -> TestResult {
+    assert_poe2_table_required("character_melee_skills", json!({}))
 }

@@ -12,7 +12,12 @@ import type {
   TreeNodeView,
 } from "../../types";
 
-const TREE_VERSIONS: Readonly<Record<Game, string>> = { poe1: "3_30", poe2: "0_5" };
+const TREE_VERSIONS: Readonly<Record<Game, string>> = { poe1: "3_30", poe2: "1_0" };
+
+const DEMO_FIXED_JEWEL_RADII: Readonly<Record<Game, Readonly<Record<string, number>>>> = {
+  poe1: { Large: 1800, Massive: 2880, Medium: 1440, Small: 960, "Very Large": 2400 },
+  poe2: { Large: 1092, Medium: 966, Small: 840, "Very Large": 1260 },
+};
 
 const TREE_KINDS: readonly TreeNodeKind[] = [
   "start",
@@ -28,6 +33,16 @@ const TREE_KINDS: readonly TreeNodeKind[] = [
 
 /** The `PoE` 2 demo node whose attribute the user chooses. */
 const DEMO_ATTRIBUTE_NODE = 7;
+
+/** The attribute options of the `PoE` 2 demo tree. The last ones need the demo ascendancy node. */
+const DEMO_ATTRIBUTE_OPTIONS: NonNullable<TreeGraphView["attribute_options"]> = [
+  { attribute: "strength", unlocked_by: [] },
+  { attribute: "dexterity", unlocked_by: [] },
+  { attribute: "intelligence", unlocked_by: [] },
+  { attribute: "damage", unlocked_by: [9] },
+  { attribute: "defences", unlocked_by: [9] },
+  { attribute: "cost_efficiency", unlocked_by: [9] },
+];
 
 const DEMO_MASTERY_EFFECTS: readonly MasteryEffectView[] = [
   { id: 901, stats: ["+50 to maximum Life"], unsupported_lines: [] },
@@ -104,11 +119,13 @@ function demoTree(game: Game): TreeGraphView {
   return {
     arcs,
     edges,
+    fixed_jewel_radii: DEMO_FIXED_JEWEL_RADII[game],
     nodes,
     ...(game === "poe1" && {
       ascendancies: DEMO_ASCENDANCIES,
       tattoo_groups: DEMO_TATTOO_GROUPS,
     }),
+    ...(game === "poe2" && { attribute_options: DEMO_ATTRIBUTE_OPTIONS }),
     version: TREE_VERSIONS[game],
   };
 }

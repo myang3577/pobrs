@@ -152,10 +152,10 @@ impl CalcOutput {
 }
 
 /// Output of [`calculate_build`](super::calculate_build).
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CalcResult {
-    /// Whether the calculation selected weapon set II for the main skill.
-    pub use_second_weapon_set: bool,
+    /// Weapon set selected for the main skill (`1`, `2`, or `3`).
+    pub weapon_set: u32,
     /// Calculated stats.
     pub output: CalcOutput,
     /// Messages about input that the calculation could not use.
@@ -164,4 +164,16 @@ pub struct CalcResult {
     pub mods: Vec<ModQueryResult>,
     /// How the build uses the config options, if the request asks for it.
     pub config_usage: Option<ConfigUsage>,
+}
+
+impl Default for CalcResult {
+    fn default() -> Self {
+        Self {
+            weapon_set: 1,
+            output: CalcOutput::default(),
+            warnings: Vec::new(),
+            mods: Vec::new(),
+            config_usage: None,
+        }
+    }
 }

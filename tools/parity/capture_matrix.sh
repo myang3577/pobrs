@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Capture the effect matrix of a game from a pinned PathOfBuilding / PathOfBuilding-PoE2 repo via
-# Docker. Needs zstd. Reads the base builds in <matrix_dir>/<game>/builds and replaces all other files there.
+# Docker. Needs zstd. Reads the base builds in <matrix_dir>/<game>/builds and replaces the base goldens and
+# the files of the captured kinds there. Without kinds it captures every kind.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -8,8 +9,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../data-gen/pins.sh"
 IMAGE="pobrs-lua-parity:latest"
 
-if [[ $# -ne 4 ]]; then
-  echo "Usage: $0 <poe1|poe2> <pob_repo_path> <matrix_dir> <jobs>" >&2
+if [[ $# -lt 4 ]]; then
+  echo "Usage: $0 <poe1|poe2> <pob_repo_path> <matrix_dir> <jobs> [kind...]" >&2
   exit 2
 fi
 
@@ -17,6 +18,7 @@ GAME="$1"
 POB_REPO="$(cd "$2" && pwd)"
 GAME_DIR="$(cd "$3" && pwd)/$GAME"
 JOBS="$4"
+KINDS="${*:5}"
 
 if [[ ! -d "$GAME_DIR/builds" ]]; then
   echo "ERROR: no base builds in $GAME_DIR/builds" >&2
@@ -39,6 +41,7 @@ docker run --rm \
   -e "POB_COMMIT=$(git -C "$POB_REPO" rev-parse HEAD)" \
   -e "MATRIX_DIR=/matrix" \
   -e "MATRIX_JOBS=$JOBS" \
+  -e "MATRIX_KINDS=$KINDS" \
   "$IMAGE" \
   luajit /tools/matrix/capture.lua >/dev/null
 

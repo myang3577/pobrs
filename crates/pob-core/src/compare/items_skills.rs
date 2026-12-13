@@ -16,9 +16,9 @@ fn active_item_set(doc: &BuildDocument) -> Option<&ItemSet> {
     super::active_set(&doc.item_sets, doc.active_item_set, |set| set.id)
 }
 
-/// Returns whether the active item set selects the second weapon set.
-pub(super) fn use_second_weapon_set(doc: &BuildDocument) -> bool {
-    active_item_set(doc).is_some_and(|set| set.use_second_weapon_set)
+/// Returns the selected weapon set of the active item set (`1`, `2`, or `3`).
+pub(super) fn active_weapon_set(doc: &BuildDocument) -> u32 {
+    active_item_set(doc).map_or(1, |set| set.weapon_set)
 }
 
 /// Returns the active item set slots and tree jewel sockets with an item, by slot name.

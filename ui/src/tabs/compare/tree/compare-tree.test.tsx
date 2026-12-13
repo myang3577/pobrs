@@ -80,8 +80,8 @@ describe("compare tree", () => {
       skills: [],
       stats: [],
       tree,
-      use_second_weapon_set_base: false,
-      use_second_weapon_set_target: false,
+      weapon_set_base: 1,
+      weapon_set_target: 1,
     };
     expect(compareTreeDiff(diff)).toStrictEqual({
       ...tree,

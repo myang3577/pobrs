@@ -6,12 +6,15 @@ import type {
   ClassChangeInput,
   IpcClient,
   NodeDiffPreview,
+  NodeVariantInput,
   PassiveAttribute,
 } from "../../backend/types";
 import type { AttributeChoices } from "./attributes/use-attribute-choice";
 import type { ClassChoices } from "./class-click";
 import type { NoteChoices } from "./notes/use-node-note";
-import type { TattooChoices } from "./use-tattoo-choice";
+import type { TattooChoices } from "./tattoos/use-tattoo-choice";
+import type { VariantChoices } from "./variants/use-variant-choice";
+import { chosenVariants } from "./variants/variant-visibility";
 
 const NONE = 0;
 
@@ -20,6 +23,7 @@ interface NodeChoices {
   readonly attributes?: AttributeChoices | undefined;
   readonly classes?: ClassChoices | undefined;
   readonly tattoos?: TattooChoices | undefined;
+  readonly variants?: VariantChoices | undefined;
   /** The `PoE` 2 build notes of the nodes. */
   readonly notes?: NoteChoices | undefined;
 }
@@ -35,6 +39,7 @@ interface TreeChoiceEdits {
   ) => Promise<boolean>;
   readonly handleSetNodeTattoo: (nodeId: number, name: string | null) => Promise<boolean>;
   readonly handleSetNodeNote: (nodeId: number, text: string) => Promise<boolean>;
+  readonly handleSetNodeVariant: (input: NodeVariantInput) => Promise<boolean>;
   readonly handleSetPathAttribute: (attribute: PassiveAttribute) => Promise<boolean>;
   readonly handleSetSecondaryAscendancy: (id: number, nodeId: number | null) => Promise<boolean>;
 }
@@ -52,6 +57,7 @@ function createTreeChoiceEdits(
     handleSetNodeNote: async (nodeId, text) => edit(async () => client.setNodeNote(nodeId, text)),
     handleSetNodeTattoo: async (nodeId, name) =>
       edit(async () => client.setNodeTattoo(nodeId, name)),
+    handleSetNodeVariant: async (input) => edit(async () => client.setNodeVariant(input)),
     handleSetPathAttribute: async (attribute) =>
       edit(async () => client.setPathAttribute(attribute)),
     handleSetSecondaryAscendancy: async (id, nodeId) =>
@@ -68,6 +74,15 @@ function attributeChoicesOf(build: BuildView, edits: TreeChoiceEdits): Attribute
       void edits.handleSetPathAttribute(attribute);
     },
     pathAttribute: build.path_attribute,
+  };
+}
+
+function variantChoicesOf(build: BuildView, edits: TreeChoiceEdits): VariantChoices {
+  return {
+    chosen: chosenVariants(build.node_overrides),
+    onChoose: (input) => {
+      void edits.handleSetNodeVariant(input);
+    },
   };
 }
 
@@ -106,7 +121,10 @@ function classChoicesOf(
   };
 }
 
-/** The choices of the build. Only `PoE` 2 has attribute nodes, and only `PoE` 1 has tattoos. */
+/**
+ * The choices of the build. Only `PoE` 2 has attribute and variant nodes, and only `PoE` 1 has
+ * tattoos.
+ */
 function nodeChoicesOf(
   build: BuildView | undefined,
   edits: TreeChoiceEdits,
@@ -121,6 +139,7 @@ function nodeChoicesOf(
       attributes: attributeChoicesOf(build, edits),
       classes,
       notes: noteChoicesOf(build, edits),
+      variants: variantChoicesOf(build, edits),
     };
   }
   return { classes, tattoos: tattooChoicesOf(build, edits) };

@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use pob_app::{SavedBuildList, SavedKind};
+use pob_app::{GameBundle, SavedBuildList, SavedKind};
 use pob_core::Game;
 use pob_data_gen::default_tree_version;
 
@@ -416,5 +416,40 @@ fn compare_saved_build_matches_with_uncached_and_cached_active_output() -> TestR
         .lock()?
         .compare_with_document(&target_doc, Some(&target_output))?;
     assert_eq!(cached_diff, direct_diff);
+    Ok(())
+}
+
+/// A `PoE` 2 bundle in which node 3, linked only from node 2, gives Strength.
+fn poe2_bundle_with_strength_on_node_3() -> Result<GameBundle, Box<dyn std::error::Error>> {
+    let mut bundle = test_bundle_internal(Game::Poe2)?;
+    for tree in std::iter::once(&mut bundle.tree).chain(bundle.trees.values_mut()) {
+        let node = tree.nodes.iter_mut().find(|node| node.id == 3);
+        node.ok_or("no node 3")?.stats = vec!["+10 to Strength".to_owned()];
+    }
+    Ok(bundle)
+}
+
+/// Like upstream `CompareEntry:LoadFromXML`, a compared or previewed saved build drops the
+/// passive nodes without a path to a start node, as a load does.
+#[test]
+fn compared_and_previewed_saved_builds_drop_the_nodes_without_a_path() -> TestResult {
+    let dir = TempDir::new("disconnected_compare")?;
+    let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));
+    let disconnected = POE2_BUILD.replace("nodes=\"1\"", "nodes=\"1,3\"");
+    state.builds.save("Disconnected", &disconnected)?;
+    state
+        .lock()?
+        .load_bundle(poe2_bundle_with_strength_on_node_3()?);
+    state.import_build(POE2_BUILD)?;
+    let active = state.build_view()?.ok_or("missing view")?;
+
+    let preview = state.evaluate_saved_build("Disconnected")?;
+    assert_eq!(preview.stats.get("Str"), active.stats.get("Str"));
+    let diff = state.compare_saved_build("Disconnected")?;
+    assert_eq!(diff.tree.added_nodes, [] as [u32; 0]);
+    assert_eq!(
+        state.load_saved_build("Disconnected")?.stats.get("Str"),
+        active.stats.get("Str")
+    );
     Ok(())
 }

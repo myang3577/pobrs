@@ -53,6 +53,8 @@ pub enum AffixSource {
     Graft,
     /// Charm modifiers (`ModJewelCharm.lua` in `PoE` 1, `ModCharm.lua` in `PoE` 2).
     Charm,
+    /// Prospero's Coin modifiers (`ModAssassinCoin.lua` in `PoE` 2).
+    ProsperosCoin,
     /// Essence modifiers (`Essence.lua`).
     Essence,
     /// Corruption implicit modifiers (`PoE` 1) or enchantments (`PoE` 2).

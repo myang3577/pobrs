@@ -255,12 +255,12 @@ mod tests {
     fn a_poe2_spec_of_an_old_tree_shows_the_version_as_upstream() -> TestResult {
         let doc = BuildDocument::parse(
             "<PathOfBuilding2><Build level=\"1\" className=\"Witch\"/><Tree activeSpec=\"1\">\
-             <Spec treeVersion=\"0_4\"/><Spec treeVersion=\"0_5\"/></Tree>\
+             <Spec treeVersion=\"0_5\"/><Spec treeVersion=\"1_0\"/></Tree>\
              <Items><ItemSet id=\"1\"/></Items><Skills><SkillSet id=\"1\"/></Skills>\
              <Config><ConfigSet id=\"1\"/></Config></PathOfBuilding2>",
         )?;
         let names: Vec<_> = named_loadouts(&doc).into_iter().map(|l| l.name).collect();
-        assert_eq!(names, ["[0_4] Default", "Default"]);
+        assert_eq!(names, ["[0_5] Default", "Default"]);
         Ok(())
     }
 

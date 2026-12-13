@@ -187,23 +187,8 @@ fn active_tree_nodes(doc: &BuildDocument, spec: &TreeSpec) -> HashSet<u32> {
     if doc.game == Game::Poe1 {
         return spec.nodes.iter().copied().collect();
     }
-    let second = active_item_set_ref(doc).is_some_and(|set| set.use_second_weapon_set);
-    let (active, other) = if second { (2, 1) } else { (1, 2) };
-    let in_active: HashSet<u32> = spec
-        .weapon_sets
-        .get(&active)
-        .into_iter()
-        .flatten()
-        .copied()
-        .collect();
-    let skipped: HashSet<u32> = spec
-        .weapon_sets
-        .get(&other)
-        .into_iter()
-        .flatten()
-        .copied()
-        .filter(|id| !in_active.contains(id))
-        .collect();
+    let active = active_item_set_ref(doc).map_or(1, |set| set.weapon_set);
+    let skipped = spec.inactive_weapon_set_nodes(active);
     spec.nodes
         .iter()
         .copied()

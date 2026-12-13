@@ -46,6 +46,13 @@ function ids(query: string): number[] {
 }
 
 describe("tree node search", () => {
+  it("reads quoted phrases as text, also with pattern characters", () => {
+    // Upstream `PassiveTreeView.lua` reads quoted phrases as plain text.
+    const bracketed = node(4, "Bracketed", ["[Life] 10% increased Attack Speed"]);
+    const matches = findMatchingNodes([...NODES, bracketed], 'Life "[" "10%" "Attack Speed"');
+    expect(matches.map((match) => match.id)).toStrictEqual([4]);
+  });
+
   it("matches names and stat lines without regard to case", () => {
     expect(ids("HEART")).toStrictEqual([1]);
     expect(ids("fire damage")).toStrictEqual([2]);

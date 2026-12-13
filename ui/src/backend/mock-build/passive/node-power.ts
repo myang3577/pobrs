@@ -131,10 +131,9 @@ function candidates(measure: Measure): readonly Candidate[] {
   const { build, request, context } = measure;
   const paths = powerPaths({
     allocated: build.allocated_nodes,
-    set1: build.weapon_set1_nodes,
-    set2: build.weapon_set2_nodes,
     tree: context.tree,
     weaponSet: request.weapon_set,
+    weaponSetNodes: build.weapon_set_nodes,
   });
   const allocated = new Set(build.allocated_nodes);
   return context.tree.nodes.flatMap((node): readonly Candidate[] => {

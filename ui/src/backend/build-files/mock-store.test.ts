@@ -134,7 +134,7 @@ describe("mock export and import round-trip", () => {
     await client.importBuild('<PathOfBuilding><Build level="90"/></PathOfBuilding>', "new");
     const build = await client.updateNotes("Tampered");
     const emptySets = { config_set: {}, item_set: {}, skill_set: {}, tree_spec: {} };
-    const badItemSet = { "2": { items: "Ring 1", use_second_weapon_set: false } };
+    const badItemSet = { "2": { items: "Ring 1", weapon_set: 1 } };
     await expect(
       client.importBuild(mockXml({ build, sets: emptySets }), "new"),
     ).resolves.toMatchObject({

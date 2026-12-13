@@ -66,6 +66,7 @@ phrases! {
             .tag(condition("UsingTwoHandedWeapon"))
             .tag(condition("UsingMeleeWeapon")),
         "while wielding a wand" => Scope::default().tag(condition("UsingWand")),
+        "while wielding a martial weapon" => Scope::default().tag(condition("UsingMartialWeapon")),
         "while wielding two different weapon types" =>
             Scope::default().tag(condition("WieldingDifferentWeaponTypes")),
         "while unarmed" => Scope::default().tag(condition("Unarmed")),

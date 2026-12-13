@@ -33,4 +33,15 @@ describe(parseTreeNodeView, () => {
       "unsupported_lines",
     );
   });
+
+  it("reads the variants of a node and the variant that a node needs", () => {
+    const variants = [{ effect_id: 19_007, name: "Redblade", stats: ["Grants Skill: Forge"] }];
+    const choice = { ...SOCKET, choice: { kind: "variant", variants } };
+    expect(parseTreeNodeView(choice, COMMAND, 0)).toStrictEqual(choice);
+    const needs = { ...SOCKET, variant_requirement: { effect_id: null, node_id: 635 } };
+    expect(parseTreeNodeView(needs, COMMAND, 0)).toStrictEqual(needs);
+    expect(() =>
+      parseTreeNodeView({ ...SOCKET, variant_requirement: { effect_id: 1 } }, COMMAND, 0),
+    ).toThrow("node_id");
+  });
 });

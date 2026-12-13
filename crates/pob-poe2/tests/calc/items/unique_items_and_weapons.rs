@@ -243,3 +243,240 @@ fn rakiata_invert_res_and_parser_mods() -> Result<(), String> {
     assert!((num(&partial, "AverageHit")? - 65.0).abs() < 1e-6);
     Ok(())
 }
+
+fn test_tree_node(
+    id: u32,
+    name: &str,
+    kind: &str,
+    stats: &[&str],
+    class_start_index: Option<u32>,
+) -> serde_json::Value {
+    let mut node = json!({
+        "id": id, "name": name, "kind": kind, "stats": stats,
+        "in_edges": [], "out_edges": [], "mastery_effect_ids": [],
+        "unlock_nodes": [], "free_allocate": false, "grant_passive_points": 0,
+    });
+    if let Some(index) = class_start_index {
+        node["class_start_index"] = json!(index);
+    }
+    node
+}
+
+fn test_attack_skill(
+    id: &str,
+    name: &str,
+    extra_types: &[&str],
+    extra_flags: &[&str],
+) -> serde_json::Value {
+    let mut types = vec!["Attack", "Damage", "Hit"];
+    types.extend(extra_types);
+    let mut flags = vec!["attack", "hit"];
+    flags.extend(extra_flags);
+    json!({
+        "quality_stats": [], "alt_quality_stats": [],
+        "id": id, "name": name, "is_support": false, "cast_time": 1.0,
+        "skill_types": types, "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
+        "levels": [{"stat_interpolation": [], "level": 1, "level_requirement": 1, "cost": {}, "reservation": {}}],
+        "stat_sets": [{ "base_flags": flags, "stat_keys": [], "constant_stats": [], "levels": [], "stat_map": {} }]
+    })
+}
+
+fn custom_tree(
+    classes: &serde_json::Value,
+    nodes: &[serde_json::Value],
+) -> Result<PassiveTreeData, String> {
+    serde_json::from_value(json!({
+        "mastery_effects": {}, "game": "poe2", "tree_version": "1_0",
+        "upstream_commit": "t", "groups": [], "classes": classes, "nodes": nodes,
+    }))
+    .map_err(|e| e.to_string())
+}
+
+fn custom_data(
+    bases: &serde_json::Value,
+    skills: &serde_json::Value,
+) -> Result<GameDataBundle, String> {
+    serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe2", "upstream_commit": "t", "gems": [],
+        "bases": bases, "skills": skills,
+    })))
+    .map_err(|e| e.to_string())
+}
+
+fn eval_xml(
+    xml: &str,
+    tree: &PassiveTreeData,
+    data: &GameDataBundle,
+) -> Result<pob_poe2::calc::CalcOutput, String> {
+    let constants = standard_constants()?;
+    let doc = BuildDocument::parse(xml).map_err(|e| e.to_string())?;
+    Ok(calculate_build(&doc, tree, data, &constants).output)
+}
+
+#[test]
+fn prosperos_coins_require_passive_and_apply_stats_and_annotations() -> Result<(), String> {
+    let tree = custom_tree(
+        &json!([{ "id": 4, "name": "Shadow", "start_node": 1, "base_str": 10, "base_dex": 15, "base_int": 15, "ascendancies": [] }]),
+        &[
+            test_tree_node(1, "Shadow", "class_start", &[], Some(4)),
+            test_tree_node(
+                2,
+                "Prospero's Blade",
+                "notable",
+                &["You can equip up to 2 Prospero's Coins"],
+                None,
+            ),
+            test_tree_node(3, "Coin Notable", "notable", &["+25 to maximum Life"], None),
+        ],
+    )?;
+    let data = custom_data(
+        &json!([{
+            "name": "Prospero's Coin", "base_id": "Metadata/Items/AssassinCoins/AssassinCoin1",
+            "item_type": "Prospero's Coin", "tags": ["default"], "implicit_mod_types": [],
+            "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0,
+            "hidden": false, "granted_skills_have_no_reservation": false
+        }]),
+        &json!([]),
+    )?;
+    let coin_xml = |nodes: &str| {
+        let no_quests = crate::NO_QUESTS;
+        format!(
+            "<PathOfBuilding2><Build level=\"1\" className=\"Shadow\"/>\
+            <Tree activeSpec=\"1\"><Spec treeVersion=\"1_0\" classId=\"4\" nodes=\"{nodes}\"/></Tree>\
+            <Items activeItemSet=\"1\">\
+            <Item id=\"1\">Rarity: MAGIC\nProspero's Coin\n+40 to maximum Mana\nAllocates Coin Notable</Item>\
+            <Item id=\"2\">Rarity: MAGIC\nProspero's Coin\n+30 to maximum Mana</Item>\
+            <ItemSet id=\"1\"><Slot name=\"Prospero's Coin 1\" itemId=\"1\"/><Slot name=\"Prospero's Coin 2\" itemId=\"2\"/></ItemSet>\
+            </Items><Config activeConfigSet=\"1\"><ConfigSet id=\"1\">{no_quests}</ConfigSet></Config></PathOfBuilding2>"
+        )
+    };
+    let xml_without = coin_xml("1");
+    let xml_with = coin_xml("1,2");
+    let out_without = eval_xml(&xml_without, &tree, &data)?;
+    let out_with = eval_xml(&xml_with, &tree, &data)?;
+    assert_eq!(out_without.flag("EnableProsperosCoins"), None);
+    assert_eq!(out_with.flag("EnableProsperosCoins"), Some(true));
+    // Coin 1 (+40 Mana) + Coin 2 (+30 Mana) = +70 Mana, and Coin Notable grants +25 Life.
+    assert_eq!(num(&out_with, "Mana")? - num(&out_without, "Mana")?, 70.0);
+    assert_eq!(num(&out_with, "Life")? - num(&out_without, "Life")?, 25.0);
+    let doc_without = BuildDocument::parse(&xml_without).map_err(|e| e.to_string())?;
+    let doc_with = BuildDocument::parse(&xml_with).map_err(|e| e.to_string())?;
+    assert_eq!(
+        pob_poe2::calc::passive_tree_annotations(&doc_without, &tree, &data)
+            .anointed_nodes
+            .len(),
+        0
+    );
+    assert_eq!(
+        pob_poe2::calc::passive_tree_annotations(&doc_with, &tree, &data)
+            .anointed_nodes
+            .len(),
+        1
+    );
+    Ok(())
+}
+
+#[test]
+fn trap_weapon_is_two_handed_ranged_and_blocks_offhand() -> Result<(), String> {
+    let tree = simple_tree()?;
+    let data = custom_data(
+        &json!([
+            {
+                "name": "Basket Trap", "item_type": "Trap",
+                "tags": ["default", "ranged", "trap", "two_hand_weapon", "twohand", "weapon"],
+                "implicit_mod_types": [], "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0,
+                "hidden": false, "granted_skills_have_no_reservation": false,
+                "weapon": { "phys_min": 6, "phys_max": 9, "fire_min": 0, "fire_max": 0,
+                    "cold_min": 0, "cold_max": 0, "lightning_min": 0, "lightning_max": 0,
+                    "chaos_min": 0, "chaos_max": 0, "crit_chance_base": 10.0,
+                    "attack_rate_base": 1.8, "range": 120.0 }
+            },
+            {
+                "name": "Splintered Tower Shield", "item_type": "Shield", "sub_type": "Armour",
+                "tags": ["armour", "default", "shield"], "implicit_mod_types": [],
+                "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0,
+                "hidden": false, "granted_skills_have_no_reservation": false,
+                "armour": { "armour_min": 18, "armour_max": 18, "evasion_min": 0, "evasion_max": 0,
+                    "energy_shield_min": 0, "energy_shield_max": 0, "ward_min": 0, "ward_max": 0,
+                    "block_chance": 26.0, "movement_penalty": 0.03 }
+            }
+        ]),
+        &json!([test_attack_skill("TrapAtk", "Trap Attack", &[], &[])]),
+    )?;
+    let eval_with = |custom_mods: &str,
+                     with_shield: bool|
+     -> Result<pob_poe2::calc::CalcOutput, String> {
+        let shield = if with_shield {
+            "<Slot name=\"Weapon 2\" itemId=\"2\"/>"
+        } else {
+            ""
+        };
+        let xml = format!(
+            "<PathOfBuilding2><Build level=\"1\" className=\"Warrior\" mainSocketGroup=\"1\"/>\
+            <Tree activeSpec=\"1\"><Spec treeVersion=\"1_0\" classId=\"6\" nodes=\"1\"/></Tree>\
+            <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\"><Gem skillId=\"TrapAtk\" level=\"1\" enabled=\"true\"/></Skill></SkillSet></Skills>\
+            <Items activeItemSet=\"1\"><Item id=\"1\">Rarity: NORMAL\nBasket Trap</Item>\
+            <Item id=\"2\">Rarity: NORMAL\nSplintered Tower Shield\n+100 to maximum Life</Item>\
+            <ItemSet id=\"1\"><Slot name=\"Weapon 1\" itemId=\"1\"/>{shield}</ItemSet></Items>\
+            <Config activeConfigSet=\"1\"><ConfigSet id=\"1\"><Input name=\"enemyArmour\" number=\"0\"/><Input name=\"customMods\" string=\"{custom_mods}\"/></ConfigSet></Config></PathOfBuilding2>"
+        );
+        eval_xml(&xml, &tree, &data)
+    };
+    let plain = eval_with("", false)?;
+    let with_2h = eval_with("100% increased Damage with Two Handed Weapons", false)?;
+    let with_melee = eval_with("50% increased Damage while wielding a Melee Weapon", false)?;
+    let with_shield = eval_with("", true)?;
+    // Two-handed Trap scales with Two Handed Weapons (2x) and NOT Melee Weapon (1x).
+    assert!(
+        (num(&with_2h, "MainHand.AverageDamage")? - 2.0 * num(&plain, "MainHand.AverageDamage")?)
+            .abs()
+            < 1e-6
+    );
+    assert!(
+        (num(&with_melee, "MainHand.AverageDamage")? - num(&plain, "MainHand.AverageDamage")?)
+            .abs()
+            < 1e-6
+    );
+    // Shield in Weapon 2 is rejected with a two-handed Trap, so its +100 Life does not apply.
+    assert_eq!(num(&with_shield, "Life")?, num(&plain, "Life")?);
+    Ok(())
+}
+
+#[test]
+fn duelist_and_shadow_unarmed_weapon_damage() -> Result<(), String> {
+    let tree = custom_tree(
+        &json!([
+            { "id": 3, "name": "Duelist", "start_node": 1, "base_str": 10, "base_dex": 10, "base_int": 10, "ascendancies": [] },
+            { "id": 4, "name": "Shadow", "start_node": 2, "base_str": 10, "base_dex": 10, "base_int": 10, "ascendancies": [] }
+        ]),
+        &[
+            test_tree_node(1, "Duelist", "class_start", &[], Some(3)),
+            test_tree_node(2, "Shadow", "class_start", &[], Some(4)),
+        ],
+    )?;
+    let data = custom_data(
+        &json!([]),
+        &json!([test_attack_skill(
+            "UnarmedAtk",
+            "Unarmed Attack",
+            &["Melee"],
+            &["melee"]
+        )]),
+    )?;
+    let eval_class = |id: u32, name: &str, node: u32| -> Result<(f64, f64), String> {
+        let xml = format!(
+            "<PathOfBuilding2><Build level=\"1\" className=\"{name}\" mainSocketGroup=\"1\"/>\
+            <Tree activeSpec=\"1\"><Spec treeVersion=\"1_0\" classId=\"{id}\" nodes=\"{node}\"/></Tree>\
+            <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\"><Gem skillId=\"UnarmedAtk\" level=\"1\" enabled=\"true\"/></Skill></SkillSet></Skills>\
+            <Config activeConfigSet=\"1\"><ConfigSet id=\"1\"><Input name=\"enemyArmour\" number=\"0\"/></ConfigSet></Config></PathOfBuilding2>"
+        );
+        let out = eval_xml(&xml, &tree, &data)?;
+        Ok((
+            num(&out, "MainHand.PhysicalMin")?,
+            num(&out, "MainHand.PhysicalMax")?,
+        ))
+    };
+    assert_eq!(eval_class(3, "Duelist", 1)?, (2.0, 6.0));
+    assert_eq!(eval_class(4, "Shadow", 2)?, (2.0, 5.0));
+    Ok(())
+}

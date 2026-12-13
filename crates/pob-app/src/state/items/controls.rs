@@ -238,7 +238,7 @@ fn current_runes(
 }
 
 pub(super) fn poe2_controls_meta(raw: &RawItem, data: Option<&GameDataBundle>) -> ItemControlsMeta {
-    let parsed = Poe2Item::from_raw_item(raw);
+    let parsed = Poe2Item::from_raw_item(raw, data);
     let meta = parsed.control_meta();
     let rollable_mods = meta
         .rollable_mods
@@ -337,7 +337,7 @@ impl AppState {
                 ));
             }
             let raw = find_item_ref(doc, item_id)?;
-            let parsed = Poe2Item::from_raw_item(raw);
+            let parsed = Poe2Item::from_raw_item(raw, None);
             let sockets = usize::try_from(parsed.sockets).unwrap_or(0);
             if socket_index >= sockets {
                 return Err(AppError::InvalidInput(format!(
@@ -448,7 +448,7 @@ impl AppState {
                         Game::Poe1 => {
                             ParsedItem::from_raw_item(raw, &ItemBases::default()).variant_selection
                         }
-                        Game::Poe2 => Poe2Item::from_raw_item(raw).variant_selection,
+                        Game::Poe2 => Poe2Item::from_raw_item(raw, None).variant_selection,
                     };
                     groups.groups.contains_key(&u32::from(slot))
                 }

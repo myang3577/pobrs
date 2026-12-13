@@ -31,12 +31,14 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
 pub use breakdown::{CalcError, SUPPORTED_BREAKDOWN_STATS, stat_breakdown, stat_breakdown_with};
+pub(crate) use items::is_base_skill_implicit;
+pub use items::{
+    SlotUnlocks, base_weapon_slot_name, equipment_off_hand_compatible, equipment_slot_available,
+    jewel_socket_accepts, jewel_socket_count, weapon_set_slot_name, weapon_slot_in_use,
+    weapon_slot_set,
+};
 pub use items::{build_planner_item_text, character_runes, item_card};
 pub use items::{compatible_runes, find_base, resolved_runes, rune_influences};
-pub use items::{
-    equipment_off_hand_compatible, equipment_slot_available, jewel_socket_accepts,
-    jewel_socket_count, weapon_slot_in_use,
-};
 pub use output::{CalcOutput, CalcResult, GroupSpiritReservation};
 pub use setup::gem_stat_requirement;
 use setup::weapon_sets::{self, MainGroupChoices, OtherWeaponSet};
@@ -49,7 +51,10 @@ pub use skill::{
     compatible_support_skill_ids, gem_data, gem_instance_stats, gem_states,
     group_active_skill_entries, has_global_effect, with_granted_groups,
 };
-pub use tree::{node_granted_skills, passive_tree_annotations, spec_class, unsupported_stat_lines};
+pub use tree::{
+    disconnected_nodes, fixed_jewel_radii, node_granted_skills, passive_tree_annotations,
+    spec_class, unsupported_stat_lines,
+};
 
 /// Highest character level `PoB` calculates.
 const MAX_LEVEL: u32 = 100;
@@ -152,9 +157,9 @@ fn calculate_with(
         .config_usage
         .then(|| config::usage::of_build(&env, &doc, game, &out));
     out.calc_warnings = std::mem::take(&mut env.calc_warnings);
-    // Upstream also checks the augments of the weapon-set context that it evaluates for the
-    // groups of the other set (`CalcSetup.lua:1786-1806`, `2553`).
-    if let Some(other) = &env.other_set {
+    // Upstream also checks the augments of the weapon-set contexts that it evaluates for the
+    // groups of the other sets (`CalcSetup.lua:1786-1806`, `2553`).
+    for other in env.other_sets.iter().flatten() {
         let warnings = &mut out.calc_warnings.augment_limit;
         for warning in &other.calc_warnings.augment_limit {
             if !warnings.contains(warning) {
@@ -164,8 +169,7 @@ fn calculate_with(
     }
     skill::add_gem_warnings(&doc, game.data, GemLimits::of(&env), &mut out.calc_warnings);
     CalcResult {
-        use_second_weapon_set: setup::active_item_set(&resolved)
-            .is_some_and(|set| set.use_second_weapon_set),
+        weapon_set: env.weapon_set,
         output: out,
         warnings: env.warnings,
         mods: queries.finish(),
@@ -195,7 +199,7 @@ fn with_changed_gems<'a>(
     if let Some(changed) = skill::with_usable_item_levels(&result, env, game.data) {
         result = Cow::Owned(changed);
     }
-    if let Some(changed) = skill::with_tree_groups(&result, env, game.tree, game.data) {
+    if let Some(changed) = skill::with_tree_groups(&result, env, game.data) {
         result = Cow::Owned(changed);
     }
     if let Some(changed) = skill::with_global_quality(&result, game.data, quality) {
@@ -244,13 +248,15 @@ fn perform<'a>(
     let (skill_mods, skill_cfg) = offence::main_skill_mods(&env, doc, data, constants);
     // The enemy modifiers include the exposure that the buff effects read (`CalcPerform.lua:3457`).
     config::apply_enemy_modifiers(&mut env);
-    defence::set_early_life(&mut env);
-    config::apply_buff_effects(&mut env, &skill_mods, &skill_cfg);
-    tree::apply_pending_keystones(&mut env, tree_data);
     let mut out = CalcOutput {
         breakdowns: breakdowns.then(Default::default),
         ..CalcOutput::default()
     };
+    // Decay reads its modifiers before defence publishes stats such as Life.
+    offence::decay::calculate(&mut env, doc, game, &mut out);
+    defence::set_early_life(&mut env);
+    config::apply_buff_effects(&mut env, &skill_mods, &skill_cfg);
+    tree::apply_pending_keystones(&mut env, tree_data);
     for (name, limit) in &env.minion_limits {
         out.set(name, *limit);
     }
@@ -342,6 +348,13 @@ mod tests {
                 "stats": [stat], "in_edges": [], "out_edges": [], "grant_passive_points": 0 }),
             );
         }
+        ranger_tree_of(&nodes)
+    }
+
+    /// A Ranger tree with the start node 5 and `nodes`.
+    pub(in crate::calc) fn ranger_tree_of(
+        nodes: &[serde_json::Value],
+    ) -> Result<PassiveTreeData, String> {
         serde_json::from_value(serde_json::json!({
             "mastery_effects": {},
             "game": "poe2", "tree_version": "0_5", "upstream_commit": "t", "groups": [],

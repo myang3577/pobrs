@@ -2,11 +2,14 @@
 
 export type {
   AllocMode,
+  AttributeOptionView,
   AscendancyView,
   ClusterGraphView,
   MasteryEffectView,
   NodeGrantedSkill,
   NodeOverrideView,
+  NodeVariantInput,
+  NodeVariantView,
   PassiveAttribute,
   TattooView,
   TreeArcView,
@@ -16,6 +19,7 @@ export type {
   TreeGroupBackgroundView,
   TreeNodeKind,
   TreeNodeView,
+  VariantRequirement,
 } from "./graph";
 export type { AllocationCounts, Labyrinth, PlayerProgress, WeaponSetCounts } from "./points";
 export type { PassiveTreeAnnotations } from "../../tree-annotations";

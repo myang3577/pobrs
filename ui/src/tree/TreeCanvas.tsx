@@ -14,7 +14,11 @@ import { useTreeDrawing } from "./use-tree-drawing";
 import { useTreeInteraction } from "./use-tree-interaction";
 
 const EMPTY_MASTERY_EFFECTS: Readonly<Record<string, number>> = {};
-const NO_NODES: readonly number[] = [];
+const EMPTY_WEAPON_SET_NODES: readonly [readonly number[], readonly number[], readonly number[]] = [
+  [],
+  [],
+  [],
+];
 const NO_JEWEL_RADII: TreeDrawing["jewelRadii"] = new Map();
 const NO_CLUSTER_SOCKETS: TreeDrawing["clusterSockets"] = new Set();
 
@@ -50,8 +54,7 @@ function useCanvasDrawing(
     specCompare: props.specCompare,
     tree: props.tree,
     view: state.controls.view,
-    weaponSet1: props.weaponSet1Nodes ?? NO_NODES,
-    weaponSet2: props.weaponSet2Nodes ?? NO_NODES,
+    weaponSetNodes: props.weaponSetNodes ?? EMPTY_WEAPON_SET_NODES,
   });
 }
 
@@ -131,6 +134,7 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
         extras={props.toolbarExtras}
         game={props.game}
         allocMode={state.allocMode}
+        weaponSetCount={props.weaponSetCount}
         onAllocMode={state.handleAllocMode}
         query={search.query}
         searchInputRef={searchRef}

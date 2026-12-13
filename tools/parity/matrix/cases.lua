@@ -47,7 +47,7 @@ local MECHANIC_SKILLS = {
 		"Raise Zombie",
 		"Wolf Pack",
 		"Furious Slam",
-		"Galvanic Shards",
+		"Permafrost Bolts",
 		"Explosive Grenade",
 		"Infernal Cry",
 		"Enfeeble",

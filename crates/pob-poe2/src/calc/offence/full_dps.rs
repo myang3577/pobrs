@@ -143,7 +143,7 @@ pub(super) fn compute_full_dps(
         other_set,
         level_env: env,
     };
-    for (index, (group, in_use)) in skill::groups_with_activity(doc).enumerate() {
+    for (index, (group, in_use)) in skill::groups_with_activity(doc, env.weapon_set).enumerate() {
         let is_main = main_group == Some(index);
         if group.include_in_full_dps && (group.enabled || is_main) {
             evaluation.add_group(&mut totals, (index, in_use || is_main), group);
@@ -270,7 +270,7 @@ impl GroupEvaluation<'_> {
             .map(TriggerEffect::name)
             .or_else(|| summary.triggered_by_saviour.then_some(SAVIOUR));
         let minion = self.minion(main, slot);
-        let skill_name = active_skill_display_name(&main.skill.name, minion.as_ref());
+        let skill_name = active_skill_display_name(main.skill, minion.as_ref());
         if let Some(minion) = &minion {
             let part = (
                 skill_name.as_str(),
@@ -341,17 +341,20 @@ impl GroupEvaluation<'_> {
 }
 
 /// Display name of an active skill in Full DPS (`calcs.getActiveSkillDisplayName`,
-/// `CalcActiveSkill.lua:265-276`).
-fn active_skill_display_name(skill_name: &str, minion: Option<&FullDpsMinion>) -> String {
+/// `CalcActiveSkill.lua:265-281`).
+fn active_skill_display_name(
+    skill: &pob_data_gen::game_data::SkillDef,
+    minion: Option<&FullDpsMinion>,
+) -> String {
     if let Some(minion) = minion {
-        if skill_name.starts_with("Companion:") {
+        if skill.name.starts_with("Companion:") {
             return format!("Companion: {}", minion.minion_name);
         }
-        if skill_name.starts_with("Spectre:") {
+        if skill.name.starts_with("Spectre:") {
             return format!("Spectre: {}", minion.minion_name);
         }
     }
-    skill_name.to_owned()
+    skill.display_name()
 }
 
 /// Whether the hits of Absolution count once for all its minions, with the config option

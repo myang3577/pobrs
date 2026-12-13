@@ -56,18 +56,39 @@ pub use uniques::{FoulbornModDef, RareTemplateDef, UniqueItemDef};
 
 use crate::engine_tables::EngineTables;
 
+/// One `PoE` 2 jewel radius entry in upstream `data.jewelRadii["0_1"]` order, in tree units.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct JewelRadiusDef {
+    /// Upstream radius label, such as `Small`, `Medium`, `Large`, `Very Large`, `Variable`, or
+    /// `Increased Small`.
+    pub label: String,
+    /// Inner distance from the socket, with `PassiveTreeJewelDistanceMultiplier` applied.
+    pub inner: f64,
+    /// Outer distance from the socket, with `PassiveTreeJewelDistanceMultiplier` applied.
+    pub outer: f64,
+}
+
 /// Wire format. Converted to [`GameDataBundle`], which adds lookup indexes.
 #[derive(Deserialize)]
 struct RawGameDataBundle {
     game: Game,
     upstream_commit: String,
     bases: Vec<BaseItemDef>,
+    /// Old pre-1.0 base names mapped to their renamed 1.0 base names (`PoE` 2).
+    #[serde(default)]
+    renamed_bases: BTreeMap<String, String>,
+    /// Default weapon attack skill IDs by main-hand and off-hand weapon class (`PoE` 2).
+    #[serde(default)]
+    character_melee_skills: BTreeMap<String, BTreeMap<String, Vec<String>>>,
     gems: Vec<GemDef>,
     skills: Vec<SkillDef>,
     minions: BTreeMap<String, MinionDef>,
     /// Only `PoE` 2 has runes.
     #[serde(default)]
     runes: Vec<RuneDef>,
+    /// Only `PoE` 2 has exported jewel radii.
+    #[serde(default)]
+    jewel_radii: Vec<JewelRadiusDef>,
     uniques: Vec<UniqueItemDef>,
     rares: Vec<RareTemplateDef>,
     /// Only `PoE` 1 has Foulborn modifiers.
@@ -107,6 +128,14 @@ pub struct GameDataBundle {
     pub upstream_commit: String,
     /// All base items.
     pub bases: Vec<BaseItemDef>,
+    /// Old pre-1.0 base names mapped to their renamed 1.0 base names (`PoE` 2). Old names resolve
+    /// via [`Self::base_by_name`] and [`Self::bases_by_name`], but stay out of [`Self::bases`].
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub renamed_bases: BTreeMap<String, String>,
+    /// Default weapon attack skill IDs by main-hand and off-hand weapon class
+    /// (`Data/CharacterMeleeSkills.lua`). Only `PoE` 2 has them.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub character_melee_skills: BTreeMap<String, BTreeMap<String, Vec<String>>>,
     /// All gems.
     pub gems: Vec<GemDef>,
     /// All granted effects.
@@ -116,6 +145,10 @@ pub struct GameDataBundle {
     /// Runes and soul cores with their modifier lines. Only `PoE` 2 has them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub runes: Vec<RuneDef>,
+    /// Jewel radii in upstream `data.jewelRadii["0_1"]` order, with
+    /// `PassiveTreeJewelDistanceMultiplier` applied. Only `PoE` 2 has them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub jewel_radii: Vec<JewelRadiusDef>,
     /// Unique items as item text.
     pub uniques: Vec<UniqueItemDef>,
     /// Templates of rare items.
@@ -226,9 +259,13 @@ fn check_references(gems: &[GemDef], skills: &HashMap<String, usize>) -> Result<
     Ok(())
 }
 
-fn check_skills(skills: &[SkillDef], minions: &BTreeMap<String, MinionDef>) -> Result<(), String> {
+fn check_skills(
+    game: Game,
+    skills: &[SkillDef],
+    minions: &BTreeMap<String, MinionDef>,
+) -> Result<(), String> {
     for skill in skills {
-        if skill.stat_sets.is_empty() {
+        if game == Game::Poe1 && skill.stat_sets.is_empty() {
             return Err(format!("skill {} has no stat sets", skill.id));
         }
         let mut seen = HashSet::new();
@@ -262,19 +299,58 @@ fn check_minions(game: Game, minions: &BTreeMap<String, MinionDef>) -> Result<()
     Ok(())
 }
 
+/// Checks that a `PoE` 2 bundle has valid exported jewel radii.
+fn check_jewel_radii(game: Game, radii: &[JewelRadiusDef]) -> Result<(), String> {
+    if game != Game::Poe2 {
+        return Ok(());
+    }
+    if radii.is_empty() {
+        return Err("PoE 2 data has no jewel_radii".to_owned());
+    }
+    for (index, radius) in radii.iter().enumerate() {
+        if !radius.inner.is_finite()
+            || !radius.outer.is_finite()
+            || radius.inner < 0.0
+            || radius.outer <= 0.0
+            || radius.inner > radius.outer
+        {
+            return Err(format!("invalid jewel_radii[{index}]"));
+        }
+    }
+    Ok(())
+}
+
+/// Checks that a `PoE` 2 bundle has exported default weapon attacks.
+fn check_character_melee_skills(
+    game: Game,
+    skills: &BTreeMap<String, BTreeMap<String, Vec<String>>>,
+) -> Result<(), String> {
+    if game == Game::Poe2 && skills.is_empty() {
+        return Err("PoE 2 data has no character_melee_skills".to_owned());
+    }
+    Ok(())
+}
+
 impl TryFrom<RawGameDataBundle> for GameDataBundle {
     type Error = String;
 
     fn try_from(raw: RawGameDataBundle) -> Result<Self, Self::Error> {
-        let base_index = index_bases(raw.game, &raw.bases)?;
+        let mut base_index = index_bases(raw.game, &raw.bases)?;
+        for (old_name, new_name) in &raw.renamed_bases {
+            if let Some(positions) = base_index.get(new_name).cloned() {
+                base_index.insert(old_name.clone(), positions);
+            }
+        }
         let gem_id_index = index_unique("gem id", raw.gems.iter().map(|g| g.id.as_str()))?;
         let skill_index = index_unique("skill id", raw.skills.iter().map(|s| s.id.as_str()))?;
         let affix_index = index_unique(
             "affix id",
             raw.item_affixes.iter().map(|affix| affix.id.as_str()),
         )?;
-        check_skills(&raw.skills, &raw.minions)?;
+        check_skills(raw.game, &raw.skills, &raw.minions)?;
         check_minions(raw.game, &raw.minions)?;
+        check_jewel_radii(raw.game, &raw.jewel_radii)?;
+        check_character_melee_skills(raw.game, &raw.character_melee_skills)?;
         if raw.legion.nodes.is_empty() {
             return Err("no Legion passives".to_owned());
         }
@@ -287,14 +363,17 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
         check_references(&raw.gems, &skill_index)?;
         let gem_name_index = index_first_names(&raw.gems);
         Ok(Self {
-            base_names: BaseNames::new(&raw.bases),
+            base_names: BaseNames::new(base_index.keys().map(String::as_str)),
             game: raw.game,
             upstream_commit: raw.upstream_commit,
             bases: raw.bases,
+            renamed_bases: raw.renamed_bases,
+            character_melee_skills: raw.character_melee_skills,
             gems: raw.gems,
             skills: raw.skills,
             minions: raw.minions,
             runes: raw.runes,
+            jewel_radii: raw.jewel_radii,
             uniques: raw.uniques,
             rares: raw.rares,
             foulborn: raw.foulborn,
@@ -327,10 +406,11 @@ impl GameDataBundle {
     /// # Errors
     ///
     /// Returns a message if the file cannot be read, is not valid bundle JSON, has duplicate
-    /// bases, gem ids, or skill ids, has a skill without stat sets or with duplicate levels, has a
-    /// gem that grants an unknown skill, or has no Legion passives. Also returns a message if a
-    /// `PoE` 1 bundle lacks its tattoos, or its timeless jewel node index or lookup tables, or if a
-    /// minion of a `PoE` 2 bundle lacks the stats of a spectre or of a companion.
+    /// bases, gem ids, or skill ids, has a `PoE` 1 skill without stat sets or a skill with
+    /// duplicate levels, has a gem that grants an unknown skill, or has no Legion passives. Also
+    /// returns a message if a `PoE` 1 bundle lacks its tattoos, or its timeless jewel node index or
+    /// lookup tables, or if a `PoE` 2 bundle lacks jewel radii or a minion lacks the stats of a
+    /// spectre or of a companion.
     pub fn from_path(path: &Path) -> Result<Self, String> {
         let bytes =
             fs::read(path).map_err(|err| format!("failed to read {}: {err}", path.display()))?;
@@ -427,7 +507,7 @@ impl GameDataBundle {
     /// Returns the longest base name that `text` contains.
     #[must_use]
     pub fn longest_base_name_in(&self, text: &str) -> Option<&str> {
-        self.base_names.longest_in(&self.bases, text)
+        self.base_names.longest_in(text)
     }
 
     /// Returns the gem with the given display name.

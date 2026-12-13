@@ -29,7 +29,8 @@ fn data() -> Result<GameDataBundle, String> {
     serde_json::from_value(pob_fixtures::complete_game_data(serde_json::json!({
         "game": "poe2", "upstream_commit": "t", "gems": [sigil_gem()],
         "bases": [base("Crude Bow", "Bow"), base("Rattling Sceptre", "Sceptre"),
-            base("Withered Wand", "Wand"), base("Iron Ring", "Ring")],
+            base("Withered Wand", "Wand"), base("Iron Ring", "Ring"),
+            base("Prospero's Coin", "Prospero's Coin")],
         "skills": [skill_entry("SigilOfPowerPlayer", "Sigil", 20)]
     })))
     .map_err(|e| e.to_string())
@@ -57,5 +58,14 @@ fn third_ring_grants_its_skill_only_with_the_passive() -> Result<(), String> {
     assert!(grants("Iron Ring", "Ring 2", &[])?);
     assert!(!grants("Iron Ring", "Ring 3", &[])?);
     assert!(grants("Iron Ring", "Ring 3", &["AdditionalRingSlot"])?);
+    Ok(())
+}
+
+#[test]
+fn prosperos_coins_grant_skills_only_with_the_passive() -> Result<(), String> {
+    for slot in ["Prospero's Coin 1", "Prospero's Coin 2"] {
+        assert!(!grants("Prospero's Coin", slot, &[])?);
+        assert!(grants("Prospero's Coin", slot, &["EnableProsperosCoins"])?);
+    }
     Ok(())
 }

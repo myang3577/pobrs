@@ -37,22 +37,29 @@ interface WeaponSetAssignInput {
 function applyWeaponSetOnAdd(
   build: BuildView,
   input: WeaponSetAssignInput,
-): Pick<BuildView, "weapon_set1_nodes" | "weapon_set2_nodes"> {
+): Pick<BuildView, "weapon_set_nodes"> {
   if (input.weaponSet === 0) {
     const promoted = new Set(input.allIds);
     return {
-      weapon_set1_nodes: build.weapon_set1_nodes.filter((id) => !promoted.has(id)),
-      weapon_set2_nodes: build.weapon_set2_nodes.filter((id) => !promoted.has(id)),
+      weapon_set_nodes: [
+        build.weapon_set_nodes[0].filter((id) => !promoted.has(id)),
+        build.weapon_set_nodes[1].filter((id) => !promoted.has(id)),
+        build.weapon_set_nodes[2].filter((id) => !promoted.has(id)),
+      ],
     };
   }
   const eligible = input.added.filter((id) => !staysMain(input.tree, id));
   const eligibleSet = new Set(eligible);
-  const set1 = build.weapon_set1_nodes.filter((id) => !eligibleSet.has(id));
-  const set2 = build.weapon_set2_nodes.filter((id) => !eligibleSet.has(id));
-  if (input.weaponSet === 1) {
-    return { weapon_set1_nodes: [...set1, ...eligible], weapon_set2_nodes: set2 };
+  const next: [number[], number[], number[]] = [
+    build.weapon_set_nodes[0].filter((id) => !eligibleSet.has(id)),
+    build.weapon_set_nodes[1].filter((id) => !eligibleSet.has(id)),
+    build.weapon_set_nodes[2].filter((id) => !eligibleSet.has(id)),
+  ];
+  const target = next[input.weaponSet - 1];
+  if (target !== undefined) {
+    target.push(...eligible);
   }
-  return { weapon_set1_nodes: set1, weapon_set2_nodes: [...set2, ...eligible] };
+  return { weapon_set_nodes: next };
 }
 
 /** Allocates a list of passive nodes in the mock build under `weaponSet`. */
@@ -94,7 +101,7 @@ function toggleNode(
   validateWeaponSet(build.game, weaponSet);
   if (build.allocated_nodes.includes(nodeId)) {
     const allocated_nodes = unallocateNodeWithSets(build.allocated_nodes, nodeId, {
-      sets: { set1: build.weapon_set1_nodes, set2: build.weapon_set2_nodes },
+      sets: build.weapon_set_nodes,
       tree: context.tree,
     });
     const allocatedSet = new Set(allocated_nodes);
@@ -106,8 +113,11 @@ function toggleNode(
       allocated_nodes,
       mastery_effects,
       node_overrides: withoutUnallocatedAttributes(build, allocated_nodes, context.tree),
-      weapon_set1_nodes: build.weapon_set1_nodes.filter((id) => allocatedSet.has(id)),
-      weapon_set2_nodes: build.weapon_set2_nodes.filter((id) => allocatedSet.has(id)),
+      weapon_set_nodes: [
+        build.weapon_set_nodes[0].filter((id) => allocatedSet.has(id)),
+        build.weapon_set_nodes[1].filter((id) => allocatedSet.has(id)),
+        build.weapon_set_nodes[2].filter((id) => allocatedSet.has(id)),
+      ],
     };
   }
   return allocateNodes(build, [nodeId], context);
@@ -175,8 +185,7 @@ function resetTree(build: BuildView, tree: TreeGraphView): BuildView {
     allocated_nodes,
     mastery_effects: {},
     node_overrides: withoutUnallocatedAttributes(build, allocated_nodes, tree),
-    weapon_set1_nodes: [],
-    weapon_set2_nodes: [],
+    weapon_set_nodes: [[], [], []],
   };
 }
 

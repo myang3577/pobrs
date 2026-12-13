@@ -112,8 +112,8 @@ interface BuildDiff {
   readonly same_game: boolean;
   readonly level_base: number;
   readonly level_target: number;
-  readonly use_second_weapon_set_base: boolean;
-  readonly use_second_weapon_set_target: boolean;
+  readonly weapon_set_base: number;
+  readonly weapon_set_target: number;
   readonly tree: TreeSpecDiff;
   readonly items: readonly ItemSlotDiff[];
   readonly skills: readonly SkillGroupDiff[];

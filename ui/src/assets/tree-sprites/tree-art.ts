@@ -1,6 +1,7 @@
 // Node sets are read-only here, but the rule does not accept `ReadonlySet`.
 /* oxlint-disable typescript/prefer-readonly-parameter-types, unicorn/no-null */
 
+import type { FixedJewelRadii, JewelRadius } from "../../tree/draw/jewel-radius";
 import type {
   Game,
   GameAssetManifest,
@@ -9,7 +10,6 @@ import type {
   TreeNodeKind,
 } from "../../backend/types";
 import { createContext, useContext, useMemo } from "react";
-import type { JewelRadius } from "../../tree/draw/jewel-radius";
 import type { JewelRadiusHighlight } from "../../backend/tree-annotations";
 import { NODE_RADIUS } from "../../tree/tree-geometry";
 import { SPRITE_NODE_RADII } from "./node-sprites";
@@ -90,6 +90,7 @@ function useTreeArt({
 /** The jewels of the tree: the sockets, the jewel items, and the mounted cluster sockets. */
 interface TreeJewels {
   readonly clusterSockets: ReadonlySet<number>;
+  readonly fixedRadii?: FixedJewelRadii | undefined;
   readonly items: readonly JewelItemView[];
   readonly sockets: readonly TreeJewelSocketView[];
 }
@@ -100,10 +101,10 @@ function useJewelRadii(
   jewels: TreeJewels,
   radii: readonly JewelRadiusHighlight[] | undefined,
 ): ReadonlyMap<number, JewelRadius> {
-  const { clusterSockets, items, sockets } = jewels;
+  const { clusterSockets, fixedRadii, items, sockets } = jewels;
   return useMemo(
-    () => socketRadii(game, { clusterSockets, items, sockets }, radii),
-    [game, clusterSockets, items, sockets, radii],
+    () => socketRadii(game, { clusterSockets, fixedRadii, items, sockets }, radii),
+    [game, clusterSockets, fixedRadii, items, sockets, radii],
   );
 }
 

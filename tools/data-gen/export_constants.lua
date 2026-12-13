@@ -24,10 +24,7 @@ dofile(src .. "/Data/Global.lua")
 local script_dir = assert(arg[0]:match("^(.*)/[^/]*$"), "cannot find script directory")
 local codec = dofile(script_dir .. "/stat_map_codec.lua")
 local str, num, sorted_string_keys, is_array = codec.str, codec.num, codec.sorted_string_keys, codec.is_array
-codec.skill_type_names = {}
-for name, value in pairs(SkillType) do
-	codec.skill_type_names[value] = name
-end
+codec.skill_type_names = codec.build_skill_type_names(SkillType)
 
 local function count_keys(tbl)
 	local count = 0
@@ -133,8 +130,7 @@ local stat_map_source = assert(loadfile(src .. "/Data/SkillStatMap.lua"))
 local stat_map_json, stat_count =
 	codec.encode_stat_map(stat_map_source()(codec.make_mod, codec.make_flag, codec.make_skill_data))
 
-local out = assert(io.open(out_path, "w"))
-out:write("{", table.concat({
+local fields = {
 	'"game":' .. str(game),
 	'"upstream_commit":' .. str(upstream_commit),
 	'"character_constants":' .. number_map(misc.characterConstants),
@@ -145,7 +141,14 @@ out:write("{", table.concat({
 	'"skill_stat_map":' .. stat_map_json,
 	'"misc_constants":' .. number_map(misc_constants),
 	'"high_precision_mods":' .. precision_json,
-}, ","), "}\n")
+}
+if game == "poe2" then
+	local bonus = misc.inevitableCritDamageBonusPerReroll
+	assert(type(bonus) == "number", "missing inevitableCritDamageBonusPerReroll")
+	fields[#fields + 1] = '"inevitable_crit_damage_bonus_per_reroll":' .. num(bonus)
+end
+local out = assert(io.open(out_path, "w"))
+out:write("{", table.concat(fields, ","), "}\n")
 out:close()
 io.stderr:write(string.format(
 	"exported %d skill stats, %d misc constants, %d high precision mods (%d misplaced tags moved, "

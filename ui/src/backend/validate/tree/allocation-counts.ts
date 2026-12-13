@@ -21,15 +21,24 @@ function optionalCount(obj: JsonObject, key: string, command: string): number | 
   return expectNumber(obj, key, command);
 }
 
+const WEAPON_SET_COUNT_LENGTH = 3;
+
 function parseWeaponSetCounts(value: unknown, command: string): WeaponSetCounts | undefined {
   if (value === undefined || value === null) {
     return undefined;
   }
   const obj = expectRecord(value, command, "weapon_sets");
+  const rawUsed = obj["used"];
+  if (!Array.isArray(rawUsed) || rawUsed.length !== WEAPON_SET_COUNT_LENGTH) {
+    throw invalidResponse(command, "expected 'weapon_sets.used' to be a 3-number tuple");
+  }
+  const [first = NO_BUDGET, second = NO_BUDGET, third = NO_BUDGET] = rawUsed.map((entry, idx) =>
+    expectNumber({ entry }, "entry", `${command}.weapon_sets.used[${idx}]`),
+  );
   return {
+    count: expectNumber(obj, "count", command),
     max: expectNumber(obj, "max", command),
-    set1: expectNumber(obj, "set1", command),
-    set2: expectNumber(obj, "set2", command),
+    used: [first, second, third],
   };
 }
 

@@ -352,6 +352,9 @@ special_lines! {
         "(%d+)%% chance to inflict withered for (%d+) seconds on hit" => [
             flag("Condition:CanWither"),
         ],
+        "withered you inflict also increase[sd] chaos hit damage taken" => [
+            flag("WitheredAddsChaosHitDamageTaken"),
+        ],
         "melee weapon hits inflict (%d+) withered debuffs for (%d+) seconds" => [
             flag("Condition:CanWither"),
         ],

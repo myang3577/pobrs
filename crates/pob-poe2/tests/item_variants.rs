@@ -138,7 +138,7 @@ fn from_raw_item_applies_variant_attributes() {
              {variant:1}+1 to Strength\n{variant:2}+2 to Strength\n{variant:3}+3 to Strength",
         )
     };
-    let item = Item::from_raw_item(&raw);
+    let item = Item::from_raw_item(&raw, None);
     assert_eq!(active(&item), ["+1 to Strength", "+3 to Strength"]);
     assert_eq!(item.control_meta().selected_variant, Some(1));
     let overridden = RawItem {
@@ -147,17 +147,20 @@ fn from_raw_item_applies_variant_attributes() {
             .replace("Variant: c\n", "Variant: c\nSelected Variant: 2\n"),
         ..raw.clone()
     };
-    let controls = Item::from_raw_item(&overridden).control_meta();
+    let controls = Item::from_raw_item(&overridden, None).control_meta();
     assert_eq!(controls.selected_variant, Some(2));
     assert!(controls.has_alt_variant[0]);
     assert_eq!(controls.selected_variant_alt[0], Some(3));
     assert_eq!(controls.variant_options[1].id, 2);
     assert_eq!(controls.variant_options[1].label, "b");
     // Without a `variantAlt` attribute the alternate stays off.
-    let plain = Item::from_raw_item(&RawItem {
-        variant_alt: None,
-        ..raw
-    });
+    let plain = Item::from_raw_item(
+        &RawItem {
+            variant_alt: None,
+            ..raw
+        },
+        None,
+    );
     assert_eq!(active(&plain), ["+1 to Strength"]);
 }
 
@@ -176,7 +179,7 @@ fn from_raw_item_applies_mod_ranges_in_list_order() {
                 .as_str(),
         )
     };
-    let item = Item::from_raw_item(&raw);
+    let item = Item::from_raw_item(&raw, None);
     assert_eq!(item.implicit_lines[0].range, Some(0.0));
     assert_eq!(item.explicit_lines[0].range, Some(1.0));
     assert_eq!(item.explicit_lines[1].range, Some(0.25));
@@ -194,7 +197,7 @@ fn control_rolls_use_poe2_mod_range_ids_and_skip_rune_lines() {
              {range:0.5}+(10-20) to maximum Life",
         )
     };
-    let item = Item::from_raw_item(&raw);
+    let item = Item::from_raw_item(&raw, None);
     assert_eq!(item.rune_lines.len(), 1);
     let rolls = item.control_meta().rollable_mods;
     assert_eq!(rolls.len(), 2);
@@ -238,7 +241,7 @@ fn mod_ranges_ignore_zero_and_out_of_range_ids() {
         ],
         ..raw_item("Rarity: Rare\nName\nJade Amulet\n+(10-20) to Strength\n+(5-9) to Dexterity")
     };
-    let item = Item::from_raw_item(&raw);
+    let item = Item::from_raw_item(&raw, None);
     assert_eq!(item.explicit_lines[0].range, None);
     assert_eq!(item.explicit_lines[1].range, None);
     let rolls = item.control_meta().rollable_mods;
@@ -257,7 +260,7 @@ fn selected_alt_variant_text_overrides_the_attribute() {
              {variant:3}+3 to Strength",
         )
     };
-    let item = Item::from_raw_item(&raw);
+    let item = Item::from_raw_item(&raw, None);
     assert_eq!(item.control_meta().selected_variant_alt[0], Some(2));
     assert_eq!(active(&item), ["+1 to Strength", "+2 to Strength"]);
 }

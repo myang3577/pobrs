@@ -72,6 +72,9 @@ special_lines! {
                 .with_flags(ModFlags::PROJECTILE)
                 .with_tag(skill_type("Grenade")),
         ],
+        "you can use grenade skills with any main hand martial weapon" => [
+            flag("GrenadesUseMainHandMartialWeapon"),
+        ],
         "grenades have (%d+)%% chance to activate a second time" => [
             base("GrenadeActivateTwice", c.num(1)).with_tag(skill_type("Grenade")),
         ],
@@ -273,6 +276,11 @@ special_lines! {
                 .with_keyword_flags(KeywordFlags::ARROW)
                 .with_tag(distance_ramp(&[(35.0, 0.0), (70.0, 1.0)])),
         ],
+        "arrows gain critical damage bonus as they travel farther, up to (%d+)%% increased critical damage bonus after 7 metres" => [
+            inc("CritMultiplier", c.num(1))
+                .with_keyword_flags(KeywordFlags::ARROW)
+                .with_tag(distance_ramp(&[(35.0, 0.0), (70.0, 1.0)])),
+        ],
         "projectiles deal (%d+)%% increased damage with hits to targets at the start of their movement, reducing to (%d+)%% as they travel farther" => [
             inc("Damage", c.num(1))
                 .with_flags(ModFlags::HIT | ModFlags::PROJECTILE)
@@ -295,6 +303,9 @@ special_lines! {
         ],
         "(%d+)%% reduced bonuses gained from equipped wand" => [
             inc("EffectOfBonusesFromWand", -c.num(1)),
+        ],
+        "(%d+)%% less bonuses gained from equipped wand" => [
+            more("EffectOfBonusesFromWand", -c.num(1)),
         ],
         "(%d+)%% reduced bonuses gained from equipped focus" => [
             inc("EffectOfBonusesFromFocus", -c.num(1)),

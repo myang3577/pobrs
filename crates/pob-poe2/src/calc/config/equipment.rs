@@ -12,7 +12,7 @@ fn is_two_handed(weapon: &str) -> bool {
     weapon.starts_with("Two Hand ")
         || matches!(
             weapon,
-            "Bow" | "Crossbow" | "Staff" | "Warstaff" | "Talisman" | "Fishing Rod"
+            "Bow" | "Crossbow" | "Staff" | "Warstaff" | "Talisman" | "Trap" | "Fishing Rod"
         )
 }
 
@@ -26,7 +26,7 @@ pub(in crate::calc) fn weapon_conditions(weapon: &str) -> Vec<String> {
         .or_else(|| weapon.strip_prefix("Two Hand "))
         .unwrap_or(weapon);
     let mut conditions = vec![format!("Using{name}")];
-    if !matches!(weapon, "Bow" | "Crossbow" | "Wand") {
+    if !matches!(weapon, "Bow" | "Crossbow" | "Wand" | "Trap") {
         conditions.push("UsingMeleeWeapon".to_owned());
     }
     let hands = if is_two_handed(weapon) {

@@ -55,7 +55,10 @@ pub(super) fn ascendancy_views(tree: &PassiveTreeData) -> Vec<AscendancyView> {
         .iter()
         .flat_map(|class| {
             class.ascendancies.iter().map(|asc| AscendancyView {
-                node_name: asc.id.clone(),
+                node_name: asc
+                    .node_ascendancy
+                    .clone()
+                    .unwrap_or_else(|| asc.id.clone()),
                 name: asc.name.clone(),
                 owner: AscendancyOwner::Class {
                     class_name: class.name.clone(),
