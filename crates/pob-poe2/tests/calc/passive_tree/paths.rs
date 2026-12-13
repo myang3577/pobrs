@@ -156,27 +156,87 @@ fn from_nothing_keeps_the_nodes_in_the_radius_of_the_keystone() -> Result<(), St
 #[test]
 fn a_node_can_open_the_starting_point_of_another_class() -> Result<(), String> {
     // 1 - 3 (allows the Warrior start), and the Warrior start 40 - 41.
-    let warrior = |id: u32, kind: &str, links: &[u32]| {
-        json!({
-            "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
-            "id": id, "name": "Warrior", "kind": kind, "stats": [], "grant_passive_points": 0,
-            "out_edges": links, "in_edges": [],
-        })
-    };
-    let mut nodes: Vec<Value> = vec![
-        warrior(40, "class_start", &[41]),
-        warrior(41, "normal", &[]),
-    ];
-    nodes[1]["in_edges"] = json!([40]);
-    let mut opener = warrior(3, "notable", &[]);
-    opener["stats"] = json!(["Can Allocate Passive Skills from the Warrior's starting point"]);
-    opener["in_edges"] = json!([1]);
-    nodes.push(opener);
+    let mut nodes = warrior_start();
+    nodes.push(json!({
+        "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
+        "id": 3, "name": "Opener", "kind": "notable", "grant_passive_points": 0,
+        "stats": ["Can Allocate Passive Skills from the Warrior's starting point"],
+        "out_edges": [], "in_edges": [1],
+    }));
     let tree = tree(&[], &nodes)?;
     assert_eq!(disconnected(&tree, &build("1,41", "", "")?)?, [41]);
     assert_eq!(
         disconnected(&tree, &build("1,3,41", "", "")?)?,
         Vec::<u32>::new()
+    );
+    Ok(())
+}
+
+/// Nodes of the Warrior start 40 - 41, which no node of the Sorceress tree links to.
+fn warrior_start() -> Vec<Value> {
+    let warrior = |id: u32, kind: &str, links: &[u32], from: &[u32]| {
+        json!({
+            "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
+            "id": id, "name": "Warrior", "kind": kind, "stats": [], "grant_passive_points": 0,
+            "out_edges": links, "in_edges": from,
+        })
+    };
+    vec![
+        warrior(40, "class_start", &[41], &[]),
+        warrior(41, "normal", &[], &[40]),
+    ]
+}
+
+#[test]
+fn a_jewel_can_open_the_starting_point_of_another_class() -> Result<(), String> {
+    // Split Personality in socket 2, which links to the start through node 3.
+    let tree = tree(
+        &[(3, "Socket Path", "normal", &[2], 100.0)],
+        &warrior_start(),
+    )?;
+    let line = "Can Allocate Passive Skills from the Warrior's starting point";
+    assert_eq!(
+        disconnected(&tree, &build("1,2,3,41", "", line)?)?,
+        Vec::<u32>::new()
+    );
+    // The socket must be allocated.
+    assert_eq!(disconnected(&tree, &build("1,3,41", "", line)?)?, [41]);
+    Ok(())
+}
+
+#[test]
+fn entwined_realities_keeps_the_nodes_in_medium_radius_of_any_keystone() -> Result<(), String> {
+    // Entwined Realities (3) is an Oracle node. Vaal Pact at 3000 is not allocated: like
+    // upstream, any keystone counts. Medium reaches 966: node 7 is inside, node 8 is not.
+    let mut entwined = json!({
+        "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
+        "id": 3, "name": "Entwined Realities", "kind": "notable", "ascendancy_name": "Oracle",
+        "stats": ["Non-Keystone Passive Skills in Medium Radius of allocated Keystone Passive \
+                   Skills can be allocated without being connected to your tree"],
+        "grant_passive_points": 0, "out_edges": [], "in_edges": [1],
+    });
+    let oracle_tree = |entwined: &Value| {
+        tree(
+            &[
+                (10, "Vaal Pact", "keystone", &[], 3000.0),
+                (7, "Inside", "normal", &[8], 3900.0),
+                (8, "Outside", "notable", &[], 4000.0),
+            ],
+            std::slice::from_ref(entwined),
+        )
+    };
+    let with_oracle = oracle_tree(&entwined)?;
+    assert_eq!(disconnected(&with_oracle, &build("1,3,7,8", "", "")?)?, [8]);
+    assert_eq!(
+        disconnected(&with_oracle, &build("1,7,8", "", "")?)?,
+        [7, 8]
+    );
+    // Only an ascendancy node gives the exception.
+    entwined["ascendancy_name"] = Value::Null;
+    let without_oracle = oracle_tree(&entwined)?;
+    assert_eq!(
+        disconnected(&without_oracle, &build("1,3,7,8", "", "")?)?,
+        [7, 8]
     );
     Ok(())
 }
