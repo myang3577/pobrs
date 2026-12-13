@@ -7,57 +7,40 @@ interface PreviewShareCodeState {
   readonly shareCode: string;
 }
 
-interface FetchedShareCode {
+interface FailedExport {
   readonly build: BuildView;
-  readonly shareCode: string;
+  readonly revision: number;
 }
 
-function resolveState(
-  build: BuildView | undefined,
-  existing: string | undefined,
-  fetched: FetchedShareCode | undefined,
-): PreviewShareCodeState {
-  if (build === undefined) {
-    return { loading: false, shareCode: "" };
-  }
-  if (existing !== undefined) {
-    return { loading: false, shareCode: existing };
-  }
-  if (fetched?.build === build) {
-    return { loading: false, shareCode: fetched.shareCode };
-  }
-  return { loading: true, shareCode: "" };
-}
-
-/**
- * Loads the active build's share code using the same export path as the Export modal, reusing
- * `edits.exported` when the current build has already been exported.
- */
+/** Loads the current share code without changing the workbench banners. */
 function usePreviewShareCode(
   build: BuildView | undefined,
-  edits: Pick<Workbench["edits"], "exportBuild" | "exported">,
+  revision: number,
+  edits: Pick<Workbench["edits"], "exportBuildQuietly" | "exported">,
 ): PreviewShareCodeState {
-  const { exportBuild, exported } = edits;
-  const [fetched, setFetched] = useState<FetchedShareCode>();
-  const existing = exported?.share_code;
+  const { exportBuildQuietly, exported } = edits;
+  const [failed, setFailed] = useState<FailedExport>();
 
   useEffect(() => {
     let current = true;
     async function load(target: BuildView): Promise<void> {
-      const result = await exportBuild();
-      if (current) {
-        setFetched({ build: target, shareCode: result?.share_code ?? "" });
+      if (!(await exportBuildQuietly()) && current) {
+        setFailed({ build: target, revision });
       }
     }
-    if (build !== undefined && existing === undefined) {
+    if (build !== undefined && exported === undefined) {
       void load(build);
     }
     return (): void => {
       current = false;
     };
-  }, [build, existing, exportBuild]);
+  }, [build, revision, exported, exportBuildQuietly]);
 
-  return resolveState(build, existing, fetched);
+  const exportFailed = failed?.build === build && failed?.revision === revision;
+  return {
+    loading: build !== undefined && exported === undefined && !exportFailed,
+    shareCode: exported?.share_code ?? "",
+  };
 }
 
 export { usePreviewShareCode };

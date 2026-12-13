@@ -4,7 +4,8 @@
 // 1-based positions and one option, which is no choice, read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
-import type { BuildView, IpcClient, SkillGroupView } from "../../backend/types";
+import type { BuildView, IpcClient } from "../../backend/types";
+import { mainActiveSkill, mainGroup } from "./main-skill";
 import type { BuildEdits } from "../../state/edits/use-build-edits";
 import { HeaderSelect } from "../../header/HeaderSelect";
 import type { JSX } from "react";
@@ -18,16 +19,6 @@ interface MainSkillChoicesProps {
   readonly build: BuildView;
   readonly edits: BuildEdits;
   readonly listMonsters: IpcClient["listMonsters"];
-}
-
-/** The main skill group and its index. The calculation uses the last group for a high index. */
-function mainGroup(build: BuildView): { group: SkillGroupView; groupIndex: number } | undefined {
-  const groupIndex = Math.min(build.main_socket_group, build.skills.length) - 1;
-  const group = build.skills[groupIndex];
-  if (group === undefined) {
-    return undefined;
-  }
-  return { group, groupIndex };
 }
 
 function libraryIds(build: BuildView, library: MonsterLibrary): readonly string[] {
@@ -49,7 +40,7 @@ function MainSkillChoices({
     return undefined;
   }
   const { group, groupIndex } = main;
-  const active = Math.min(Math.max(group.main_active_skill, 1), group.active_skills.length);
+  const active = mainActiveSkill(group);
   return (
     <div className="skill-choices" role="group" aria-label="Main skill choices">
       {group.active_skills.length > 1 && (

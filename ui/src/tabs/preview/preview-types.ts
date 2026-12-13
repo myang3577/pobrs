@@ -34,7 +34,7 @@ interface PreviewStatGroup {
 }
 
 interface PreviewHeaderData {
-  readonly ascendClassName: string | null;
+  readonly ascendClassName: string | undefined;
   readonly className: string | null;
   readonly gameLabel: string;
   readonly mainSkill: string | undefined;

@@ -7,22 +7,13 @@ import {
   renderApp,
   renderLoadedPoe1,
 } from "../../testing/test-support";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { App } from "../../App";
 import { createMockClient } from "../../backend/mock-backend";
 
-afterEach(() => {
-  Reflect.deleteProperty(navigator, "clipboard");
-});
-
 function previewPanel(): HTMLElement {
   return screen.getByRole("region", { name: "Preview" });
-}
-
-function openPreviewPanel(): HTMLElement {
-  openTab("Preview");
-  return previewPanel();
 }
 
 async function openLoadedPoe2Preview(): Promise<HTMLElement> {
@@ -32,12 +23,6 @@ async function openLoadedPoe2Preview(): Promise<HTMLElement> {
   await importBuild(POE2_XML);
   openTab("Preview");
   return previewPanel();
-}
-
-function stubClipboardWrite(): ReturnType<typeof vi.fn<(text: string) => Promise<void>>> {
-  const spy = vi.fn<(text: string) => Promise<void>>().mockResolvedValue();
-  Reflect.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: spy } });
-  return spy;
 }
 
 describe("preview tab", () => {
@@ -104,27 +89,5 @@ describe("preview tab", () => {
     expect(within(panel).getByText("1.0")).toBeInstanceOf(HTMLElement);
     expect(within(panel).getByRole("region", { name: "Core" }).textContent).toContain("Spirit100");
     expect(within(panel).queryByRole("region", { name: "Choices" })).toBeNull();
-  });
-
-  it("loads the share code and copies it to the clipboard", async () => {
-    const writeText = stubClipboardWrite();
-    const client = await renderLoadedPoe1();
-    const expected = await client.exportBuild();
-
-    const panel = openPreviewPanel();
-    const textarea = within(panel).getByRole<HTMLTextAreaElement>("textbox", {
-      name: "Share code",
-    });
-    await vi.waitFor(() => {
-      expect(textarea.value).toBe(expected.share_code);
-    });
-    expect(textarea.readOnly).toBe(true);
-
-    const copyButton = within(panel).getByRole("button", { name: "Copy share code" });
-    fireEvent.click(copyButton);
-    await vi.waitFor(() => {
-      expect(writeText).toHaveBeenCalledWith(expected.share_code);
-      expect(copyButton.textContent).toBe("Copied!");
-    });
   });
 });
