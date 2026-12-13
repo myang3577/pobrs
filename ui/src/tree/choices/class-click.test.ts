@@ -72,4 +72,35 @@ describe(selectClassOf, () => {
     expect(selectClassOf(lichNode, tree, choices)).toBe(false);
     expect(choices.onChangeClass).not.toHaveBeenCalled();
   });
+
+  it("changes the ascendancy of a preview node without the node", () => {
+    const preview: TreeNodeView = {
+      ...TREE_NODE,
+      ascendancy: true,
+      ascendancy_name: "Master at Arms",
+      id: 65_349,
+      kind: "notable",
+      variant_requirement: { effect_id: null, node_id: 635 },
+    };
+    const tree: TreeGraphView = {
+      ascendancies: [
+        {
+          class_name: "Duelist",
+          kind: "class",
+          name: "Master at Arms",
+          node_name: "Master at Arms",
+        },
+      ],
+      edges: [],
+      nodes: [preview],
+      version: "1_0",
+    };
+    const choices = choicesOf("Duelist");
+    expect(selectClassOf(preview, tree, choices)).toBe(true);
+    expect(choices.onChangeClass).toHaveBeenCalledExactlyOnceWith({
+      ascendancyName: "Master at Arms",
+      className: "Duelist",
+      nodeId: null,
+    });
+  });
 });

@@ -19,5 +19,6 @@ pub(super) use attributes::{choose_attribute, clear_attributes, clear_locked_att
 pub use tattoos::{accepts_tattoos, node_tattoos};
 pub(crate) use variants::settle_loaded_choices;
 pub(super) use variants::{
-    choose_first_variants, clear_variants, restore_variants_from_allocations, settle_choices,
+    choose_first_variants, clear_variants, ensure_allocatable, restore_variants_from_allocations,
+    settle_choices,
 };

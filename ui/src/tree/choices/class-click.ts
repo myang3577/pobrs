@@ -7,6 +7,7 @@ import type {
   TreeGraphView,
   TreeNodeView,
 } from "../../backend/types";
+import { isVariantPreview } from "./variants/variant-visibility";
 
 /** The class of the build and the edits that change it. */
 interface ClassChoices {
@@ -43,6 +44,17 @@ function selectStartClass({ choice }: TreeNodeView, choices: ClassChoices): bool
   return true;
 }
 
+/**
+ * The clicked node that a class change allocates. As in upstream, the ascendancy changes, but a
+ * preview node has no path to allocate.
+ */
+function allocatedAfterChange(node: TreeNodeView): number | null {
+  if (isVariantPreview(node)) {
+    return null;
+  }
+  return node.id;
+}
+
 /** Selects the ascendancy of an ascendancy node, with its class, or the bloodline of its node. */
 function selectAscendancyOf(
   node: TreeNodeView,
@@ -58,7 +70,7 @@ function selectAscendancyOf(
     choices.onChangeClass({
       ascendancyName: clicked.name,
       className: clicked.class_name,
-      nodeId: node.id,
+      nodeId: allocatedAfterChange(node),
     });
     return true;
   }

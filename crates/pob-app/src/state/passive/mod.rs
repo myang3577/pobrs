@@ -35,7 +35,7 @@ pub use anoint::{
 pub(crate) use choices::settle_loaded_choices;
 pub use choices::{PassiveAttribute, accepts_tattoos, is_attribute_node, node_tattoos};
 use choices::{
-    choose_attribute, choose_first_variants, clear_attributes, clear_variants,
+    choose_attribute, choose_first_variants, clear_attributes, clear_variants, ensure_allocatable,
     restore_variants_from_allocations, settle_choices,
 };
 pub use class_switch::ClassChange;
@@ -337,6 +337,9 @@ impl AppState {
                 .then(|| tree.and_then(|t| cluster_subgraphs_for(doc, t)))
                 .flatten();
             validate_node_target(tree, subgraphs.as_ref(), node_id)?;
+            if let (Some(tree), Some(spec)) = (tree, active_spec(doc)) {
+                ensure_allocatable(spec, tree, &[node_id])?;
+            }
             let toggled = toggled_spec(
                 doc,
                 tree,
@@ -417,6 +420,9 @@ impl AppState {
             let mut spec = active_spec(doc)
                 .cloned()
                 .ok_or_else(|| not_found("passive tree spec"))?;
+            if let Some(tree) = tree {
+                ensure_allocatable(&spec, tree, node_ids)?;
+            }
             apply_nodes_allocation(&mut spec, tree, node_ids, state.allocation_mode(weapon_set))?;
             *active_spec_mut(state.active_build_mut()?)
                 .ok_or_else(|| not_found("passive tree spec"))? = spec;

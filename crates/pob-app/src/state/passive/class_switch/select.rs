@@ -10,7 +10,7 @@ use super::{class_start_node, is_start_node, push_unique, spec_class};
 use crate::evaluate::{active_spec, allocation_counts};
 use crate::state::edit::{active_spec_mut, not_found};
 use crate::state::passive::cluster::{cluster_subgraphs_for, neighbors_with_clusters};
-use crate::state::passive::{apply_nodes_allocation, forget_node_choices};
+use crate::state::passive::{apply_nodes_allocation, ensure_allocatable, forget_node_choices};
 use crate::{AppError, AppState};
 
 /// A class and ascendancy that the user selects.
@@ -176,6 +176,7 @@ impl AppState {
             .ok_or_else(|| not_found("passive tree spec"))?;
         let tree = bundle.tree_for_version(spec.tree_version.as_deref())?;
         let path = path(tree, spec)?;
+        ensure_allocatable(spec, tree, &path)?;
         apply_nodes_allocation(spec, Some(tree), &path, mode)
     }
 

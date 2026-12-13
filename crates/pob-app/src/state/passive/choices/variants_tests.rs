@@ -1,9 +1,11 @@
 use pob_core::Game;
 use serde_json::{Value, json};
 
-use super::super::tests::{TestResult, poe2_build, spec, test_bundle, test_class, test_node};
+use super::super::tests::{
+    TestResult, asc_node, poe2_build, spec, test_bundle, test_class, test_node,
+};
 use super::variants::chosen_variant;
-use crate::{AppError, AppState};
+use crate::{AppError, AppState, ClassChange};
 
 /// A node of variant node 10 that needs the variant `effect`, or a preview without one.
 fn needs(id: u32, effect: Option<u32>, out: &[u32]) -> Value {
@@ -71,8 +73,10 @@ fn choosing_a_variant_allocates_the_node_in_one_edit() -> TestResult {
 #[test]
 fn an_allocation_without_a_choice_takes_the_first_variant() -> TestResult {
     let mut state = state("1", "")?;
-    state.allocate_passive_nodes(&[10, 11], 0)?;
+    state.allocate_passive_nodes(&[10], 0)?;
     assert_eq!(variant(&state)?, Some(101));
+    state.allocate_passive_nodes(&[11], 0)?;
+    assert_eq!(nodes(&state)?, [1, 10, 11]);
     Ok(())
 }
 
@@ -116,5 +120,94 @@ fn a_reset_clears_the_variants() -> TestResult {
     let mut state = state("1,10,12", BRINEROT)?;
     state.reset_tree()?;
     assert_eq!((nodes(&state)?, variant(&state)?), (vec![1], None));
+    Ok(())
+}
+
+#[test]
+fn a_click_never_allocates_a_preview_or_a_node_of_another_variant() -> TestResult {
+    let mut unchosen = state("1", "")?;
+    for nodes in [&[14][..], &[10, 14], &[10, 11]] {
+        let result = unchosen.allocate_passive_nodes(nodes, 0);
+        assert!(
+            matches!(result, Err(AppError::InvalidInput(_))),
+            "{nodes:?}"
+        );
+    }
+    assert!(matches!(
+        unchosen.toggle_passive_node(14, 0),
+        Err(AppError::InvalidInput(_))
+    ));
+
+    let mut chosen = state("1,10", BRINEROT)?;
+    for node in [11, 14] {
+        assert!(matches!(
+            chosen.toggle_passive_node(node, 0),
+            Err(AppError::InvalidInput(_))
+        ));
+    }
+    assert!(!chosen.can_undo());
+    chosen.toggle_passive_node(12, 0)?;
+    assert_eq!(nodes(&chosen)?, [1, 10, 12]);
+    Ok(())
+}
+
+#[test]
+fn a_click_on_a_node_of_another_ascendancy_allocates_no_preview() -> TestResult {
+    // The Master at Arms start 20 - 10 (variant 101), 10 - 11 (needs 101), and 10 - 14 (preview).
+    let mut variant_node = asc_node(
+        10,
+        "Lessons in War",
+        "notable",
+        "Master at Arms",
+        &[20, 11, 14],
+    );
+    variant_node["variants"] = json!([{"effect_id": 101, "name": "Redblade", "stats": []}]);
+    let ascendancy_node = |mut node: Value| {
+        node["ascendancy_name"] = json!("Master at Arms");
+        node
+    };
+    let mut state = AppState::new();
+    state.load_bundle(test_bundle(
+        Game::Poe2,
+        "test",
+        &[test_class(1, "Duelist", 1, &["Master at Arms"])],
+        &json!([]),
+        &[
+            test_node(1, "Start", "class_start", &[], &[]),
+            asc_node(
+                20,
+                "Master at Arms",
+                "ascendancy_start",
+                "Master at Arms",
+                &[10],
+            ),
+            variant_node,
+            ascendancy_node(needs(11, Some(101), &[10])),
+            ascendancy_node(needs(14, None, &[10])),
+        ],
+    )?);
+    state.import_build(&poe2_build("Duelist", "1", ""))?;
+    let click = |node_id| ClassChange {
+        class_name: "Duelist",
+        ascendancy_name: Some("Master at Arms"),
+        connect: false,
+        node_id: Some(node_id),
+    };
+    // Node 11 shows only after node 10 has its variant.
+    for node in [14, 11] {
+        let result = state.change_class(&click(node));
+        assert!(
+            matches!(&result, Err(AppError::InvalidInput(message)) if message.contains("variant")),
+            "{result:?}"
+        );
+    }
+    assert_eq!(nodes(&state)?, [1]);
+    state.change_class(&click(10))?;
+    assert_eq!(
+        (nodes(&state)?, variant(&state)?),
+        (vec![1, 10, 20], Some(101))
+    );
+    state.toggle_passive_node(11, 0)?;
+    assert_eq!(nodes(&state)?, [1, 10, 11, 20]);
     Ok(())
 }

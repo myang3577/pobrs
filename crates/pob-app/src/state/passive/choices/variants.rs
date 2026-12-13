@@ -89,6 +89,25 @@ fn can_allocate(spec: &TreeSpec, node: &TreeNode) -> bool {
         && is_variant_visible(spec, node)
 }
 
+/// Rejects the unallocated nodes among `ids` that `spec` cannot allocate: preview nodes, and
+/// nodes that need a variant that `spec` did not choose. Upstream gives them no path
+/// (`PassiveSpec:GetAllocationPath`), so `PassiveSpec:AllocNode` does not allocate them.
+pub(in crate::state::passive) fn ensure_allocatable(
+    spec: &TreeSpec,
+    tree: &PassiveTreeData,
+    ids: &[u32],
+) -> Result<(), AppError> {
+    let blocked = ids.iter().find(|&&id| {
+        !spec.nodes.contains(&id) && tree.node(id).is_some_and(|node| !can_allocate(spec, node))
+    });
+    match blocked {
+        Some(id) => Err(AppError::InvalidInput(format!(
+            "node {id} needs a variant that the spec did not choose"
+        ))),
+        None => Ok(()),
+    }
+}
+
 /// The allocated nodes that need a variant that `spec` did not choose
 /// (`PassiveSpec:BuildAllDependsAndPaths`).
 pub(in crate::state::passive) fn hidden_allocated(
@@ -219,6 +238,7 @@ impl AppState {
             let mut spec = active_spec(state.active_build_ref()?)
                 .cloned()
                 .ok_or_else(|| not_found("passive tree spec"))?;
+            ensure_allocatable(&spec, tree, path)?;
             set_variant(&mut spec, node_id, effect_id);
             if !spec.nodes.contains(&node_id) {
                 let mut ids = path.to_vec();
