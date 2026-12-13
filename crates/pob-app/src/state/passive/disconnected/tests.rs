@@ -25,15 +25,52 @@ fn state(game: Game, xml: &str) -> Result<AppState, Box<dyn std::error::Error>> 
     Ok(state)
 }
 
-/// Upstream unallocates the nodes without a path to the start when it loads a spec, with their
-/// attribute choices (`PassiveSpec:BuildAllDependsAndPaths`).
+/// Upstream unallocates the nodes without a path to the start when it loads a spec
+/// (`PassiveSpec:BuildAllDependsAndPaths`). It applies the Str/Dex/Int choices after the first
+/// prune without a check of the allocation, so the choice of a removed node stays and a save
+/// writes it.
 #[test]
 fn an_import_drops_the_nodes_without_a_path_to_the_start() -> TestResult {
     let overrides = r#"<AttributeOverride strNodes="2,3" dexNodes="" intNodes=""/>"#;
     let state = state(Game::Poe2, &poe2_build("Sorceress", "1,2,3,4", overrides))?;
     assert_eq!(spec(&state)?.nodes, [1, 2]);
-    assert_eq!(spec(&state)?.attribute_overrides[0].str_nodes, [2]);
+    assert_eq!(spec(&state)?.attribute_overrides[0].str_nodes, [2, 3]);
     assert!(!state.is_dirty());
+    Ok(())
+}
+
+/// Upstream prunes twice on load, and each pass reads the class start openers of the nodes that
+/// are allocated when it starts. Node 5 opens the Warrior start and has no path: the first pass
+/// drops it. Node 41 opens the Ranger start and has a path only from the Warrior start: the
+/// second pass drops it. Node 51 has a path from the Ranger start, which node 41 still opened
+/// when the second pass started, so it stays.
+#[test]
+fn an_import_prunes_twice_as_upstream_does() -> TestResult {
+    let opener = |id: u32, class: &str| {
+        let line = format!("Can Allocate Passive Skills from the {class}'s starting point");
+        test_node(id, "Opener", "notable", &[], &[line.as_str()])
+    };
+    let mut state = AppState::new();
+    state.load_bundle(test_bundle(
+        Game::Poe2,
+        "test",
+        &[
+            test_class(1, "Sorceress", 1, &[]),
+            test_class(2, "Warrior", 40, &[]),
+            test_class(3, "Ranger", 50, &[]),
+        ],
+        &json!([]),
+        &[
+            test_node(1, "Start", "class_start", &[], &[]),
+            opener(5, "Warrior"),
+            test_node(40, "Warrior", "class_start", &[41], &[]),
+            opener(41, "Ranger"),
+            test_node(50, "Ranger", "class_start", &[51], &[]),
+            test_node(51, "Ranger Node", "normal", &[], ANY),
+        ],
+    )?);
+    state.import_build(&poe2_build("Sorceress", "1,5,41,51", ""))?;
+    assert_eq!(spec(&state)?.nodes, [1, 51]);
     Ok(())
 }
 
