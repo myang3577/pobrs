@@ -190,3 +190,15 @@ fn a_disabled_channelling_skill_still_channels() -> Result<(), String> {
     assert!((usable / without - 1.5).abs() < 1e-9);
     Ok(())
 }
+
+#[test]
+fn a_disabled_skill_keeps_the_average_flag_of_its_data() -> Result<(), String> {
+    // Upstream sets `notAverage` before it stops at a disabled skill (`CalcOffence.lua:687`), so
+    // the sidebar and the saved file show `CombinedDPS` 0.
+    let out = eval_skill(&attack(&["One Hand Mace"]))?;
+    assert!(out.skill.has_flag("disable"));
+    assert!(out.skill.has_flag("notAverage"));
+    assert!(!out.skill.has_flag("showAverage"));
+    assert_eq!(out.number("CombinedDPS"), Some(0.0));
+    Ok(())
+}

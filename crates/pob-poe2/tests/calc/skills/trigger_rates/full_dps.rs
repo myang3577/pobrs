@@ -2,8 +2,11 @@
 //! writes as the `source` of a `FullDPSSkill` (`Build.lua:1211`).
 
 use pob_poe2::calc::CalcOutput;
+use serde_json::{Value, json};
 
 use super::{DODGE_SUPPORT, eval_meta, eval_triggered};
+use crate::common::builders::{eval_fixture, mod_json, tree_and_constants};
+use crate::common::skill_def;
 
 fn triggers(out: &CalcOutput) -> Vec<(&str, Option<&str>)> {
     out.full_dps_parts
@@ -37,5 +40,49 @@ fn a_skill_that_assumes_self_cast_has_no_trigger() -> Result<(), String> {
     // `assumeSelfCast` sets an empty `infoTrigger` (`CalcTriggers.lua:435`).
     let out = eval_meta("SupportMetaCastOnMinionDeathPlayer", &["First"], "")?;
     assert_eq!(triggers(&out), [("First", None)]);
+    Ok(())
+}
+
+/// The trigger names of a skill `name` with the stat of The Saviour, which upstream maps to
+/// `skill("triggeredBySaviour", true, { type = "SkillType", skillType = SkillType.Attack })`.
+fn saviour_triggers(name: &str, kind: &str) -> Result<Vec<Option<String>>, String> {
+    let saviour = "display_mirage_warriors_no_spirit_strikes";
+    let data = json!({ "key": "triggeredBySaviour", "value": true });
+    let attacks = json!([{ "type": "SkillType", "skillType": "Attack" }]);
+    let (tree, constants) = tree_and_constants(&[(
+        saviour,
+        json!([mod_json("SkillData", "LIST", &data, &attacks)]),
+    )])?;
+    let stats = json!([
+        { "key": saviour, "value": 1.0 },
+        { "key": "min_fire", "value": 10.0 },
+        { "key": "max_fire", "value": 10.0 }
+    ]);
+    let flag = kind.to_lowercase();
+    let mut skill = skill_def(
+        "Skill",
+        Some(1.0),
+        &[kind, "Damage"],
+        &[&flag, "hit"],
+        &stats,
+    );
+    skill["name"] = Value::from(name);
+    let xml = r#"<Skill mainActiveSkill="1" enabled="true" includeInFullDPS="true"><Gem nameSpec="Skill" skillId="Skill" level="1" enabled="true"/></Skill>"#;
+    let (skills, none) = (json!([skill]), json!([]));
+    let out = eval_fixture(&tree, &constants, (&none, &none, &skills), "", xml, "")?;
+    Ok(triggers(&out)
+        .into_iter()
+        .map(|(_, trigger)| trigger.map(str::to_owned))
+        .collect())
+}
+
+#[test]
+fn the_saviour_triggers_attacks_and_reflection() -> Result<(), String> {
+    // Upstream sets `infoTrigger` to "Saviour" for Reflection and for a skill with
+    // `skillData.triggeredBySaviour` (`CalcPerform.lua:1493-1497`).
+    let saviour = [Some("Saviour".to_owned())];
+    assert_eq!(saviour_triggers("Strike", "Attack")?, saviour);
+    assert_eq!(saviour_triggers("Bolt", "Spell")?, [None]);
+    assert_eq!(saviour_triggers("Reflection", "Spell")?, saviour);
     Ok(())
 }

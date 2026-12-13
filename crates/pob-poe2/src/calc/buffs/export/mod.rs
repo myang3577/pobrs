@@ -3,6 +3,7 @@
 
 mod finish;
 mod lines;
+mod minion;
 mod rules;
 mod skill_buffs;
 mod warcry;

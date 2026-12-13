@@ -3,10 +3,10 @@
 use pob_core::mod_db::{EvalConfig, ModDB, ModStore, ModType};
 
 use super::lines::ExportMod;
-use super::skill_buffs::SkillBuff;
+use super::skill_buffs::{SkillBuff, global_tag};
 use super::warcry;
 use super::{Exported, SkillExports};
-use crate::calc::buffs::{meets_effect_condition, scale_one};
+use crate::calc::buffs::{meets_effect_condition, scale_one, stacks};
 use crate::calc::setup::Env;
 use crate::calc::skill::SkillSetup;
 use crate::calc::skill::minions::list_entry_mod;
@@ -253,23 +253,10 @@ fn enemy_cond_holds(ctx: &SkillContext<'_>, buff: &SkillBuff<'_>) -> bool {
 
 /// The number of stacks of a debuff (`CalcPerform.lua:2479-2489`).
 fn stack_count(ctx: &SkillContext<'_>, buff: &SkillBuff<'_>) -> f64 {
-    let text = |name: &str| buff.field(name).and_then(serde_json::Value::as_str);
-    let Some(var) = text("effectStackVar") else {
-        return ctx.setup.data.get("stackCount").copied().unwrap_or(1.0);
-    };
-    let multiplier = |var: &str| {
+    let tag = global_tag(&buff.first.raw_tags);
+    let data_count = ctx.setup.data.get("stackCount").copied();
+    stacks::stack_count(tag, data_count, |var| {
         let name = format!("Multiplier:{var}");
         ctx.skill_db.sum(ModType::Base, &[name.as_str()], ctx.cfg)
-    };
-    let count = multiplier(var);
-    if let Some(limit) = buff
-        .field("effectStackLimit")
-        .and_then(serde_json::Value::as_f64)
-    {
-        count.min(limit)
-    } else if let Some(limit_var) = text("effectStackLimitVar") {
-        count.min(multiplier(limit_var))
-    } else {
-        count
-    }
+    })
 }

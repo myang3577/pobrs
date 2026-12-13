@@ -139,9 +139,16 @@ pub(crate) fn skill_name(ctx: &dyn ModStore, tag: &SkillNameTag, cfg: &EvalConfi
             .any(|name| game_id(ctx, name) == Some(wanted))
     } else {
         let current = current.to_lowercase();
+        let lower = |name: &String| name.to_lowercase();
         tag.skill_names
             .iter()
-            .any(|name| name.to_lowercase() == current)
+            .map(lower)
+            .any(|name| name == current)
+            || tag
+                .name_parts
+                .iter()
+                .map(lower)
+                .any(|part| current.contains(&part))
     };
     matched != tag.neg
 }

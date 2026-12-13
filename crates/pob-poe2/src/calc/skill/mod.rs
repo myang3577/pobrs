@@ -152,6 +152,9 @@ pub(super) struct SkillSetup {
     pub extra_minion_skills: Vec<String>,
     /// The explosion of the enemies that the player kills, for the skill `EnemyExplode`.
     pub monster_explosion: Option<MonsterExplosion>,
+    /// Name of the skill that summons the minion that uses the skill (`summonSkillName`). `None`
+    /// for a skill of the player.
+    pub summon_name: Option<String>,
 }
 
 /// One converted modifier tagged with a `GlobalEffect`.
@@ -464,6 +467,7 @@ pub(super) fn build_skill(
     let mut setup = SkillSetup {
         types: skill.skill_types.iter().cloned().collect(),
         stat_set_index: active_set_idx,
+        summon_name: options.minion.map(|minion| minion.summon.name.clone()),
         ..SkillSetup::default()
     };
     if let Some(active_set) = skill.stat_sets.get(active_set_idx) {

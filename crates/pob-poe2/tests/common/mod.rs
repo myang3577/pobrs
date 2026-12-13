@@ -140,6 +140,24 @@ pub(crate) fn calculate_request(
     Ok(pob_poe2::calc::calculate_request(&doc, &game, request))
 }
 
+/// The output of the Calcs tab with the lists of its buffs, combat effects, and curses, for a
+/// build with the game data `data`.
+pub(crate) fn effect_lists_output(
+    data: &Value,
+    skill_block: &str,
+    config_block: &str,
+) -> Result<pob_poe2::calc::CalcOutput, String> {
+    let request = pob_core::CalcRequest {
+        purpose: pob_core::CalcPurpose::Calcs,
+        lists: pob_core::CalcLists {
+            effects: true,
+            ..pob_core::CalcLists::default()
+        },
+        ..pob_core::CalcRequest::default()
+    };
+    Ok(calculate_request(data, skill_block, config_block, &request)?.output)
+}
+
 /// The output of the Calcs tab, with its breakdowns, for a build with the game data `data`.
 pub(crate) fn calcs_output(
     data: &Value,

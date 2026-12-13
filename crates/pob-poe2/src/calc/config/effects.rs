@@ -133,11 +133,17 @@ fn convert_tag(tag: &StatTag) -> TagOut {
         "IgnoreCond" | "GlobalEffect" | "Global" => return TagOut::Drop,
         "SkillId" => text("skillId").map(|skill_id| ModTag::SkillId { skill_id }),
         "SkillName" => text("skillName").map(|name| {
+            let (skill_names, name_parts) = if tags::flag_field(tag, "partialMatch") {
+                (Vec::new(), vec![name])
+            } else {
+                (vec![name], Vec::new())
+            };
             ModTag::SkillName(SkillNameTag {
-                skill_names: vec![name],
+                skill_names,
                 neg,
                 summon_skill: tags::flag_field(tag, "summonSkill"),
                 include_transfigured: tags::flag_field(tag, "includeTransfigured"),
+                name_parts,
             })
         }),
         "SkillType" => text("skillType").map(|name| ModTag::SkillType {

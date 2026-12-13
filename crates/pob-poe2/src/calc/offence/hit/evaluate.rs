@@ -2,7 +2,7 @@
 
 use pob_core::breakdown::StatBreakdown;
 use pob_core::build_xml::BuildDocument;
-use pob_core::mod_db::{Mod, ModDB, ModQueries, ModStore, ModType};
+use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModQueries, ModStore, ModType};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::GameDataBundle;
 
@@ -11,10 +11,10 @@ use super::super::extra::{publish_projectiles, shows_max_hit};
 use super::super::hands::{CombinedHandStats, HandResult, PassContext, build_hand_passes};
 use super::super::mechanics::ammo_skill;
 use super::super::skill_cfg::{is_fake_hit, is_weapon_attack};
-use super::super::triggers::{SourceHits, TriggerEffect};
+use super::super::triggers::{self, SourceHits, TriggerEffect};
 use super::super::{
     apply_cast_speed_to_projectile_speed, apply_projectile_speed_to_damage, apply_seals,
-    apply_spell_damage_to_attacks, average_flags, build_enemy, costs, hands, is_dual_wield,
+    apply_spell_damage_to_attacks, average, build_enemy, costs, hands, is_dual_wield,
     is_trap_or_mine, outputs, prepare_skill_setup, skill_cfg, skill_disabled, unarmed_weapon,
 };
 use super::cull::{Cull, cull_multiplier};
@@ -88,9 +88,14 @@ pub(in crate::calc::offence) fn evaluate_skill(
     publish_projectiles(&mut base_db, &mh_cfg, &setup, env);
     let is_attack = is_weapon_attack(&mh_cfg);
     let shield_attack = is_attack && setup.skill_flags.contains("shieldAttack");
+    let triggered_by_saviour = triggers::triggered_by_saviour(main.skill, &setup);
     if main.minion.is_none() && skill_disabled(main.skill, &setup, env) {
-        record_unusable_skill(main, out, breakdown);
-        return (SkillSummary::default(), level);
+        record_unusable_skill(main, (env, &mh_cfg), out, breakdown);
+        let summary = SkillSummary {
+            triggered_by_saviour,
+            ..SkillSummary::default()
+        };
+        return (summary, level);
     }
     let dual_wield = !shield_attack && is_dual_wield(env, &setup, main_weapon, is_attack);
     if dual_wield && double_hits_when_dual_wielding(&setup) {
@@ -113,7 +118,7 @@ pub(in crate::calc::offence) fn evaluate_skill(
         is_trap_or_mine: is_trap_or_mine(&setup),
         breakdowns: out.as_ref().is_some_and(|o| o.breakdowns.is_some()),
     };
-    let summary = evaluate_passes(
+    let mut summary = evaluate_passes(
         &pass_ctx,
         main_weapon,
         (is_attack, dual_wield, shield_attack),
@@ -125,6 +130,7 @@ pub(in crate::calc::offence) fn evaluate_skill(
             queries,
         },
     );
+    summary.triggered_by_saviour = triggered_by_saviour;
     (summary, level)
 }
 
@@ -168,9 +174,10 @@ fn evaluate_passes(
     }: SkillEvaluation<'_, '_>,
 ) -> SkillSummary {
     let passes = build_hand_passes(ctx, main_weapon, is_attack, dual_wield, shield_attack);
-    let (combines_hits, show_average) = average_flags(ctx.main, ctx.setup, &passes[0]);
+    let average = average(ctx.main, ctx.setup, &passes[0]);
+    let combines_hits = average.combines_hits;
     let max_hit = passes[0].reload.is_none() && shows_max_hit(ctx, &passes[0].cfg);
-    let show_average = show_average || max_hit;
+    let show_average = average.data || max_hit;
     if let Some((doc, breakdown)) = breakdown.as_mut() {
         breakdown::capture(
             breakdown,
@@ -239,8 +246,9 @@ fn evaluate_passes(
         if dual_wield {
             record_dual_wield_outputs(out);
         }
+        let averages = (show_average, average.flag || max_hit);
         out.skill =
-            skill_state::skill_state(ctx, &passes, (is_attack, shield_attack, show_average), out);
+            skill_state::skill_state(ctx, &passes, (is_attack, shield_attack), averages, out);
     }
     if let Some(queries) = queries {
         mod_queries::run(queries, ctx, &passes);
@@ -303,11 +311,12 @@ const AVERAGED_HAND_STATS: [&str; 11] = [
 /// Outputs of a skill that the equipment cannot use. Its gem has no level modifiers.
 fn record_unusable_skill(
     main: &MainSkill<'_>,
+    (env, cfg): (&Env, &EvalConfig),
     out: Option<&mut CalcOutput>,
     breakdown: Option<(&BuildDocument, &mut StatBreakdown)>,
 ) {
     if let Some(o) = out {
-        o.skill = skill_state::disabled();
+        o.skill = skill_state::disabled(&env.db, cfg);
         o.set("CombinedDPS", 0.0);
         if main.has_source() {
             o.set_flag("GemHasLevel", true);

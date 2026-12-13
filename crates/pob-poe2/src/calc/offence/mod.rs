@@ -87,6 +87,7 @@ fn prepare_skill_setup<'a>(
 ) -> (ModDB<'a>, SkillSetup, u32) {
     let base_setup = SkillSetup {
         types: main.skill.skill_types.iter().cloned().collect(),
+        summon_name: main.minion.map(|minion| minion.summon.name.clone()),
         ..SkillSetup::default()
     };
     let mut base_db = env.with_enemy();
@@ -270,19 +271,36 @@ fn is_trap_or_mine(setup: &SkillSetup) -> bool {
         || setup.types.contains("Mine")
 }
 
-/// Returns `(combinesHitsWhenDualWielding, showAverage)` of the skill. A fixed hit time hides the
-/// average in the normal speed branch only (`CalcOffence.lua:3011`).
-fn average_flags(main: &MainSkill<'_>, setup: &SkillSetup, first: &HandResult) -> (bool, bool) {
+/// Whether a skill shows its average hit instead of its DPS.
+struct Average {
+    /// `skillData.combinesHitsWhenDualWielding`.
+    combines_hits: bool,
+    /// `skillData.showAverage` at the end of the calculation.
+    data: bool,
+    /// `skillFlags.showAverage`.
+    flag: bool,
+}
+
+/// The average of the skill. A fixed hit time hides the average in the normal speed branch only
+/// (`CalcOffence.lua:3011`). A trigger rate clears only the data: upstream sets the skill flags
+/// from it before (`CalcOffence.lua:687`, `3021`).
+fn average(main: &MainSkill<'_>, setup: &SkillSetup, first: &HandResult) -> Average {
     let flag = |name: &str| setup.data.get(name).is_some_and(|v| *v != 0.0);
     let normal_speed = has_normal_speed(main.skill, setup);
     let fixed_hit_time = normal_speed && has_fixed_hit_time(setup);
-    (
-        flag("combinesHitsWhenDualWielding"),
-        flag("showAverage")
-            && first.reload.is_none()
-            && (!normal_speed || first.cooldown.is_none() || !is_self_cast(setup))
-            && !fixed_hit_time,
-    )
+    let shown = flag("showAverage")
+        && first.reload.is_none()
+        && (!normal_speed || first.cooldown.is_none() || !is_self_cast(setup))
+        && !fixed_hit_time;
+    let by_trigger_rate = flag("triggered")
+        && flag("triggerRate")
+        && !flag("triggerTime")
+        && !has_fixed_use_time(setup);
+    Average {
+        combines_hits: flag("combinesHitsWhenDualWielding"),
+        data: shown && !by_trigger_rate,
+        flag: shown,
+    }
 }
 
 /// Whether an attack hits with both hands.

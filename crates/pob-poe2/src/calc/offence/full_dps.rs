@@ -11,7 +11,7 @@ use super::super::skill::minions::Minion;
 use super::super::skill::{self, MainSkill};
 use super::dot::SkillSummary;
 use super::extra::calculate_minion;
-use super::triggers::{TriggerContext, TriggerEffect};
+use super::triggers::{SAVIOUR, TriggerContext, TriggerEffect};
 use super::{SkillEvaluation, evaluate_skill};
 
 /// Names of the effects of [`FullDpsTotals::best_dot`].
@@ -262,7 +262,12 @@ impl GroupEvaluation<'_> {
     fn add_skill(&self, totals: &mut FullDpsTotals, rows: &GroupRows<'_>, main: &MainSkill<'_>) {
         let slot = rows.group.slot.as_deref();
         let trigger = self.triggers.resolve(main, slot);
-        let trigger_name = trigger.as_ref().map(TriggerEffect::name);
+        let mut summary = self.evaluate(main, slot, trigger.as_ref());
+        // A trigger replaces the name that The Saviour sets before (`CalcTriggers.lua`).
+        let trigger_name = trigger
+            .as_ref()
+            .map(TriggerEffect::name)
+            .or_else(|| summary.triggered_by_saviour.then_some(SAVIOUR));
         let minion = self.minion(main, slot);
         if let Some(minion) = &minion {
             let part = (
@@ -272,7 +277,6 @@ impl GroupEvaluation<'_> {
             );
             totals.add(part, rows.row(&minion.label, main.gem), &minion.summary);
         }
-        let mut summary = self.evaluate(main, slot, trigger.as_ref());
         if main.skill.id.starts_with("TriggeredCorruptingCry") {
             summary = SkillSummary {
                 corrupting_blood_dps: summary.corrupting_blood_dps,

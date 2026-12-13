@@ -123,6 +123,9 @@ pub struct SkillNameTag {
     /// Also accept transfigured and Vaal versions of a skill (`includeTransfigured`). It needs
     /// [`StoreState::gem_game_ids`](super::StoreState::gem_game_ids).
     pub include_transfigured: bool,
+    /// Parts of skill names, compared ignoring case: a skill name that contains one also
+    /// matches (`partialMatch`).
+    pub name_parts: Vec<String>,
 }
 
 /// How a [`SocketedInTag`] counts sockets (`sockets`).
