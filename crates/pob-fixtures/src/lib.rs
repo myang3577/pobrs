@@ -207,6 +207,58 @@ pub fn display(game: Game) -> Result<DisplayData, serde_json::Error> {
     serde_json::from_value(display_json(game)?)
 }
 
+/// Returns the `PoE` 2 default weapon attack table resolved from `Data/CharacterMeleeSkills.lua`.
+fn poe2_character_melee_skills() -> Value {
+    json!({
+        "Any": {
+            "Buckler": ["ParryPlayer"],
+            "CrestShield": ["ShieldBlockPlayer"],
+            "Targe": ["ParryPlayer"],
+            "TowerShield": ["ShieldBlockPlayer"],
+        },
+        "Bow": { "Any": ["MeleeBowPlayer"] },
+        "Crossbow": { "Any": ["MeleeCrossbowPlayer"] },
+        "Dagger": {
+            "Any": ["MeleeDaggerPlayer"],
+            "Dagger": ["MeleeDaggerDaggerPlayer"],
+        },
+        "One Hand Mace": {
+            "Any": ["Melee1HMacePlayer"],
+            "One Hand Mace": ["MeleeMaceMacePlayer"],
+            "Two Hand Mace": ["MeleeMaceMacePlayer"],
+        },
+        "One Hand Sword": {
+            "Any": ["MeleeSwordShieldPlayer"],
+            "One Hand Sword": ["MeleeSwordSwordPlayer", "ParrySwordPlayer"],
+            "Two Hand Sword": ["MeleeSwordSwordPlayer"],
+            "Unarmed": ["Melee1HSwordPlayer"],
+        },
+        "Spear": {
+            "Any": ["MeleeSpearOffHandPlayer", "SpearThrowPlayer"],
+            "Unarmed": ["MeleeSpearPlayer", "SpearThrowPlayer"],
+        },
+        "TrapTool": { "Any": ["ShrapnelTrapThrowPlayer"] },
+        "Two Hand Mace": {
+            "Any": ["Melee2HMacePlayer"],
+            "One Hand Mace": ["MeleeMaceMacePlayer"],
+            "Two Hand Mace": ["MeleeMaceMacePlayer"],
+        },
+        "Two Hand Sword": {
+            "Any": ["Melee2HSwordPlayer"],
+            "One Hand Sword": ["MeleeSwordSwordPlayer", "ParrySwordPlayer"],
+            "Two Hand Sword": ["MeleeSwordSwordPlayer"],
+        },
+        "Unarmed": {
+            "Dagger": ["MeleeDaggerPlayer"],
+            "One Hand Mace": ["Melee1HMacePlayer"],
+            "One Hand Sword": ["Melee1HSwordPlayer"],
+            "Two Hand Mace": ["Melee1HMacePlayer"],
+            "Two Hand Sword": ["Melee1HSwordPlayer"],
+        },
+        "Warstaff": { "Any": ["MeleeQuarterstaffPlayer"] },
+    })
+}
+
 /// Returns the `PoE` 2 jewel radii exported from `data.jewelRadii["0_1"]`, scaled by
 /// `PassiveTreeJewelDistanceMultiplier` (`0.84`).
 fn poe2_jewel_radii() -> Value {
@@ -286,6 +338,7 @@ pub fn complete_game_data(tables: Value) -> Value {
             "override_type": "KeystoneTattoo"}]);
     }
     if tables["game"] == "poe2" {
+        data["character_melee_skills"] = poe2_character_melee_skills();
         data["jewel_radii"] = poe2_jewel_radii();
     }
     if let (Value::Object(data), Value::Object(tables)) = (&mut data, tables) {

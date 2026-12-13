@@ -77,6 +77,9 @@ struct RawGameDataBundle {
     /// Old pre-1.0 base names mapped to their renamed 1.0 base names (`PoE` 2).
     #[serde(default)]
     renamed_bases: BTreeMap<String, String>,
+    /// Default weapon attack skill IDs by main-hand and off-hand weapon class (`PoE` 2).
+    #[serde(default)]
+    character_melee_skills: BTreeMap<String, BTreeMap<String, Vec<String>>>,
     gems: Vec<GemDef>,
     skills: Vec<SkillDef>,
     minions: BTreeMap<String, MinionDef>,
@@ -129,6 +132,10 @@ pub struct GameDataBundle {
     /// via [`Self::base_by_name`] and [`Self::bases_by_name`], but stay out of [`Self::bases`].
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub renamed_bases: BTreeMap<String, String>,
+    /// Default weapon attack skill IDs by main-hand and off-hand weapon class
+    /// (`Data/CharacterMeleeSkills.lua`). Only `PoE` 2 has them.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub character_melee_skills: BTreeMap<String, BTreeMap<String, Vec<String>>>,
     /// All gems.
     pub gems: Vec<GemDef>,
     /// All granted effects.
@@ -313,6 +320,17 @@ fn check_jewel_radii(game: Game, radii: &[JewelRadiusDef]) -> Result<(), String>
     Ok(())
 }
 
+/// Checks that a `PoE` 2 bundle has exported default weapon attacks.
+fn check_character_melee_skills(
+    game: Game,
+    skills: &BTreeMap<String, BTreeMap<String, Vec<String>>>,
+) -> Result<(), String> {
+    if game == Game::Poe2 && skills.is_empty() {
+        return Err("PoE 2 data has no character_melee_skills".to_owned());
+    }
+    Ok(())
+}
+
 impl TryFrom<RawGameDataBundle> for GameDataBundle {
     type Error = String;
 
@@ -332,6 +350,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
         check_skills(raw.game, &raw.skills, &raw.minions)?;
         check_minions(raw.game, &raw.minions)?;
         check_jewel_radii(raw.game, &raw.jewel_radii)?;
+        check_character_melee_skills(raw.game, &raw.character_melee_skills)?;
         if raw.legion.nodes.is_empty() {
             return Err("no Legion passives".to_owned());
         }
@@ -349,6 +368,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             upstream_commit: raw.upstream_commit,
             bases: raw.bases,
             renamed_bases: raw.renamed_bases,
+            character_melee_skills: raw.character_melee_skills,
             gems: raw.gems,
             skills: raw.skills,
             minions: raw.minions,
