@@ -1,17 +1,17 @@
 import "./preview.css";
-import type { BuildView } from "../../backend/types";
 import type { JSX } from "react";
 import { PreviewHeader } from "./PreviewHeader";
 import { PreviewLoadout } from "./loadout/PreviewLoadout";
 import { PreviewShareCode } from "./PreviewShareCode";
 import { PreviewStats } from "./PreviewStats";
+import { PreviewTreeNotes } from "./sections/PreviewTreeNotes";
 import type { Workbench } from "../../state/use-workbench";
 import { buildPreviewHeader } from "./preview-header";
 import { buildPreviewStatGroups } from "./preview-stats";
 import { usePreviewShareCode } from "./use-preview-share-code";
 
 interface PreviewTabProps {
-  readonly build: BuildView | undefined;
+  readonly build: Workbench["build"];
   readonly workbench: Workbench;
 }
 
@@ -37,6 +37,7 @@ function PreviewTab({ build, workbench }: PreviewTabProps): JSX.Element {
         <PreviewShareCode loading={loading} shareCode={shareCode} />
       </div>
       <PreviewLoadout build={build} />
+      <PreviewTreeNotes build={build} workbench={workbench} />
     </section>
   );
 }

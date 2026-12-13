@@ -54,7 +54,7 @@ describe("preview tab", () => {
     );
   });
 
-  it("shows a hint when game data is not loaded yet", async () => {
+  it("shows a hint when game data is not loaded yet and hides empty tree and notes", async () => {
     await renderApp();
     openTab("Preview");
     const panel = previewPanel();
@@ -62,6 +62,8 @@ describe("preview tab", () => {
     expect(within(panel).getByText("Load game data to calculate build stats.")).toBeInstanceOf(
       HTMLElement,
     );
+    expect(within(panel).queryByRole("region", { name: "Passive Tree" })).toBeNull();
+    expect(within(panel).queryByRole("region", { name: "Notes" })).toBeNull();
   });
 
   it("renders the PoE 1 header and thresholded core, defence, and offence stats", async () => {
@@ -153,5 +155,22 @@ describe("preview tab", () => {
         .map((row) => row.textContent),
     ).toStrictEqual(["Cleave20/20", "Melee Physical Damage20/0"]);
     expect(supportRow?.dataset["disabled"]).toBe("true");
+  });
+
+  it("renders Passive Tree with allocated notables and read-only Notes", async () => {
+    await renderLoadedPoe1();
+    const panel = openPreviewPanel();
+    const treeSection = within(panel).getByRole("region", { name: "Passive Tree" });
+
+    expect(within(treeSection).getByLabelText("Passive tree").tagName).toBe("CANVAS");
+    expect(
+      within(within(treeSection).getByRole("list", { name: "Notables" }))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toStrictEqual(["notable 4"]);
+
+    const notesSection = within(panel).getByRole("region", { name: "Notes" });
+    expect(notesSection.textContent).toContain("Demo build notes.");
+    expect(notesSection.textContent).toContain("Passive points: 120");
   });
 });

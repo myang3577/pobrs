@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { expect, test } from "@playwright/test";
-import { openBuildOnTab } from "./support";
+import { isCanvasPainted, openBuildOnTab } from "./support";
 
 test("opens the Preview tab with header, key stats, and share code", async ({ page }) => {
   await openBuildOnTab(page, "Preview");
@@ -39,5 +39,16 @@ test("opens the Preview tab with header, key stats, and share code", async ({ pa
     await expect(mainGroup).toHaveAttribute("data-main", "true");
     await expect(mainGroup).toContainText("Cleave");
     await expect(mainGroup).toContainText("Melee Physical Damage");
+  });
+
+  await test.step("Shows read-only passive tree canvas, allocated notables, and notes", async () => {
+    const treeSection = panel.getByRole("region", { name: "Passive Tree" });
+    await expect(treeSection.getByRole("list", { name: "Notables" })).toContainText("notable 4");
+    const canvas = treeSection.getByLabel("Passive tree");
+    await expect(canvas).toBeVisible();
+    await expect.poll(async () => isCanvasPainted(canvas)).toBe(true);
+
+    const notes = panel.getByRole("region", { name: "Notes" });
+    await expect(notes).toContainText("Demo build notes.");
   });
 });
