@@ -2,13 +2,10 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 
-use pob_core::mod_db::Mod;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeClass};
 
 use super::sockets::{ExpansionSocket, expansion_socket, is_child_expansion_socket};
-use super::{ClusterSpec, Placement, equipped_cluster_specs, place, subgraph_ids};
-use crate::calc::gear::SlotItem;
-use crate::item::ParsedItem;
+use super::{ClusterJewels, ClusterSpec, Placement, place, subgraph_ids};
 
 /// Neighbours of each subgraph node and of the socket that holds each cluster jewel.
 pub type SubgraphLinks = HashMap<u32, Vec<u32>>;
@@ -90,16 +87,13 @@ pub(super) fn link(links: &mut SubgraphLinks, a: u32, b: u32) {
 }
 
 /// Builds the links of every cluster jewel subgraph. Nodes that no spec allocates are included.
-pub(in crate::calc) fn subgraph_links(
-    entries: &[(SlotItem, ParsedItem, Vec<Mod>)],
-) -> SubgraphLinks {
-    let clusters = equipped_cluster_specs(entries);
+pub(in crate::calc) fn subgraph_links(ClusterJewels(clusters): &ClusterJewels) -> SubgraphLinks {
     let mut links = SubgraphLinks::new();
     for &socket_id in clusters.keys() {
         if let Some(exp) = expansion_socket(socket_id)
             && exp.size == 2
         {
-            link_subgraph(&clusters, &mut links, socket_id, exp, 0x10000);
+            link_subgraph(clusters, &mut links, socket_id, exp, 0x10000);
         }
     }
     links

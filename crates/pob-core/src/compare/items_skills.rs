@@ -80,7 +80,8 @@ fn is_item_header_or_separator(line: &str) -> bool {
 }
 
 /// Reads `(rarity, name, base name)` from the head of item text.
-fn item_identity(text: &str) -> (Option<String>, Option<String>, Option<String>) {
+#[must_use]
+pub fn item_identity(text: &str) -> (Option<String>, Option<String>, Option<String>) {
     let mut lines = text
         .lines()
         .map(str::trim)

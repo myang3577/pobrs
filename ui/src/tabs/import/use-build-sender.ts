@@ -6,14 +6,14 @@ import { useState } from "react";
 /** The start of a pasted link or protocol link. The backend decides if it is a link to a build. */
 const LINK_START = /^[\s?]*(?:https?:\/\/|pob2?:)/iu;
 
-const COMPARED = "Pinned the imported build as the comparison baseline of the stats.";
+const COMPARED = "Added the imported build to the Compare tab.";
 
 interface BuildLinkSender {
   readonly links: Pick<BuildFileCommands, "downloadBuildLink" | "findBuildLink">;
   readonly onError: (message: string) => void;
   /** Imports a build. `importLink` is the build site link that it came from. */
   readonly onImport: (input: string, target: ImportTarget, importLink: string | undefined) => void;
-  /** Calculates a build and pins it as the comparison. */
+  /** Adds a build to the Compare tab. */
   readonly onCompare: (input: string) => Promise<void>;
 }
 

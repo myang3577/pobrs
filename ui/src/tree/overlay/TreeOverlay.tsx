@@ -49,6 +49,7 @@ interface TreeOverlayProps {
   readonly jewelSockets?: readonly TreeJewelSocketView[] | undefined;
   /** Jewel items of the active build. */
   readonly jewelItems?: readonly JewelItemView[] | undefined;
+  readonly comparedJewels?: ComponentProps<typeof TreeTooltip>["comparedJewels"];
   /** The active power heatmap. Its nodes show their power in the tooltip. */
   readonly power?: HeatmapPower | undefined;
   /** The power report drawer. Hidden when `undefined`. */
@@ -225,6 +226,7 @@ function TreeOverlay({
   annotations,
   jewelSockets,
   jewelItems,
+  comparedJewels,
   power,
   report,
   masteryEffects,
@@ -254,6 +256,7 @@ function TreeOverlay({
           note={noteOf(hover, notes)}
           socketedJewel={hoveredSocketedJewel(hover, jewelSockets, jewelItems)}
           isAllocatedSocket={isHoveredAllocatedSocket(hover, jewelSockets)}
+          comparedJewels={comparedJewels}
           canEditJewel={onSetTreeJewel !== undefined}
           anointed={annotations?.anointed.get(hover.node.id)}
           timeless={annotations?.timeless.get(hover.node.id)}

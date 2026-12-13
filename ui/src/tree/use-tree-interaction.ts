@@ -46,6 +46,13 @@ interface TreeCanvasProps {
   readonly game: Game;
   readonly jewelSockets?: readonly TreeJewelSocketView[] | undefined;
   readonly jewelItems?: readonly JewelItemView[] | undefined;
+  /** The jewel sockets and jewels of a compared build. Their tooltips show its jewels. */
+  readonly comparedJewels?:
+    | {
+        readonly sockets: readonly TreeJewelSocketView[];
+        readonly items: readonly JewelItemView[];
+      }
+    | undefined;
   /** The radius of the jewel in each socket node, by node ID. Hovered sockets draw it as a ring. */
   readonly jewelRadii?: TreeDrawing["jewelRadii"] | undefined;
   /** The mounted `PoE` 1 cluster jewel child sockets. A hover on one draws no jewel rings. */

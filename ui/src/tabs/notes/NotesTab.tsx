@@ -1,4 +1,4 @@
-import type { BuildEdits } from "../../state/use-build-edits";
+import type { BuildEdits } from "../../state/edits/use-build-edits";
 import type { JSX } from "react";
 import { NotesEditor } from "./NotesEditor";
 import type { TabDrafts } from "../../state/use-tab-drafts";

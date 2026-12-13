@@ -25,7 +25,7 @@ use actor::Actor;
 
 pub use breakdown_view::{BreakdownTableView, BreakdownView};
 pub use calcs::{CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView, TextSpan};
-pub(super) use calcs::{CalcSections, CellBreakdown};
+pub(super) use calcs::{CalcSections, CellBreakdown, CellPart};
 pub(crate) use comparison::stat_deltas;
 pub use sidebar::{SidebarRow, SidebarSection, SidebarView, sidebar_view};
 

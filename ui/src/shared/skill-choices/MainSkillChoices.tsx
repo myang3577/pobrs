@@ -5,7 +5,7 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 import type { BuildView, IpcClient, SkillGroupView } from "../../backend/types";
-import type { BuildEdits } from "../../state/use-build-edits";
+import type { BuildEdits } from "../../state/edits/use-build-edits";
 import { HeaderSelect } from "../../header/HeaderSelect";
 import type { JSX } from "react";
 import type { MonsterLibrary } from "../../backend/types/skill-choices";

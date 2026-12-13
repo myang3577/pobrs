@@ -5,38 +5,45 @@ import type {
   AddGemInput,
   AllocMode,
   ApplyTimelessSeedRequest,
-  BuildView,
   ConfigValue,
   CustomModBlockView,
-  DuplicateSetInput,
   ExportedBuild,
-  IpcClient,
   LoadoutSelection,
   NodeDiffPreview,
   PartyEdit,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
-  SetKind,
   UpdateGemInput,
   UpdateSkillGroupInput,
-} from "../backend/types";
-import type { ExportEntry, ItemEditRunners, ItemEdits } from "./item-edits";
-import { createItemEdits, currentExport, useApplyBuild } from "./item-edits";
-import { useCallback, useMemo, useRef, useState } from "react";
-import type { MutationQueue } from "./mutation-queue";
-import type { PlannerNoteBuildEdits } from "../shared/planner-note/planner-note-edits";
-import type { SkillChoiceEdits } from "../shared/skill-choices/skill-choice-edits";
-import type { SkillGroupEdits } from "../tabs/skills/controls/skill-group-edits";
-import type { TreeChoiceEdits } from "../tree/choices/tree-choice-edits";
-import { createPlannerNoteEdits } from "../shared/planner-note/planner-note-edits";
-import { createSkillChoiceEdits } from "../shared/skill-choices/skill-choice-edits";
-import { createSkillGroupEdits } from "../tabs/skills/controls/skill-group-edits";
-import { createTreeChoiceEdits } from "../tree/choices/tree-choice-edits";
-import { errorMessage } from "../backend/ipc";
+} from "../../backend/types";
+import type { BuildEditsContext } from "./edit-runner";
+import type { CompareEdits } from "../../tabs/compare/compare-edits";
+import type { ItemEdits } from "./item-edits";
+import type { PlannerNoteBuildEdits } from "../../shared/planner-note/planner-note-edits";
+import type { SetEdits } from "../../tabs/sets/set-edits";
+import type { SkillChoiceEdits } from "../../shared/skill-choices/skill-choice-edits";
+import type { SkillGroupEdits } from "../../tabs/skills/controls/skill-group-edits";
+import type { TreeChoiceEdits } from "../../tree/choices/tree-choice-edits";
+import { createCompareEdits } from "../../tabs/compare/compare-edits";
+import { createItemEdits } from "./item-edits";
+import { createPlannerNoteEdits } from "../../shared/planner-note/planner-note-edits";
+import { createSetEdits } from "../../tabs/sets/set-edits";
+import { createSkillChoiceEdits } from "../../shared/skill-choices/skill-choice-edits";
+import { createSkillGroupEdits } from "../../tabs/skills/controls/skill-group-edits";
+import { createTreeChoiceEdits } from "../../tree/choices/tree-choice-edits";
+import { useEditRunner } from "./edit-runner";
+import { useMemo } from "react";
 
 /** Edits of the active build and its export. Each edit updates the whole workbench. */
 interface BuildEdits
-  extends ItemEdits, PlannerNoteBuildEdits, SkillChoiceEdits, SkillGroupEdits, TreeChoiceEdits {
+  extends
+    CompareEdits,
+    ItemEdits,
+    PlannerNoteBuildEdits,
+    SetEdits,
+    SkillChoiceEdits,
+    SkillGroupEdits,
+    TreeChoiceEdits {
   readonly handleAllocateNodes: (
     nodeIds: readonly number[],
     weaponSet: AllocMode,
@@ -52,24 +59,11 @@ interface BuildEdits
   readonly handleApplyTimelessSeed: (
     request: ApplyTimelessSeedRequest,
   ) => Promise<string | undefined>;
-  readonly handleCreateSet: (
-    kind: SetKind,
-    title: string | null,
-    activate: boolean,
-  ) => Promise<boolean>;
-  readonly handleDeleteSet: (kind: SetKind, setId: number) => Promise<boolean>;
-  readonly handleDuplicateSet: (input: DuplicateSetInput) => Promise<boolean>;
   readonly handleImportTreeUrl: (url: string, title: string) => Promise<string | undefined>;
-  readonly handleMoveSet: (kind: SetKind, from: number, to: number) => Promise<boolean>;
   readonly handlePreviewNode: (nodeId: number, weaponSet: AllocMode) => Promise<NodeDiffPreview>;
   readonly handleRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly handleRemoveSkillGroup: (groupIndex: number) => Promise<boolean>;
-  readonly handleRenameSet: (kind: SetKind, setId: number, title: string) => Promise<boolean>;
   readonly handleResetTree: () => Promise<boolean>;
-  readonly handleSetActiveConfigSet: (setId: number) => Promise<boolean>;
-  readonly handleSetActiveItemSet: (setId: number) => Promise<boolean>;
-  readonly handleSetActiveSkillSet: (setId: number) => Promise<boolean>;
-  readonly handleSetActiveSpec: (specIndex: number) => Promise<boolean>;
   readonly handleSetWeaponSwap: (useSecondWeaponSet: boolean) => Promise<boolean>;
   /** Selects the sets of a loadout in one undoable edit. */
   readonly handleSwitchLoadout: (selection: LoadoutSelection) => Promise<boolean>;
@@ -109,104 +103,6 @@ interface BuildEdits
   readonly handleRedo: () => Promise<boolean>;
 }
 
-interface BuildEditsContext {
-  readonly client: IpcClient;
-  readonly build: BuildView | undefined;
-  readonly buildGenerationRef?: { readonly current: number } | undefined;
-  /** Runs the mutations of the backend one at a time, in call order. */
-  readonly queue: MutationQueue;
-  readonly setBuild: (build: BuildView) => void;
-  readonly setError: (message: string) => void;
-  readonly setNotice: (message: string) => void;
-}
-
-interface EditRunnerState extends ItemEditRunners {
-  readonly exportBuild: () => Promise<ExportedBuild | undefined>;
-  readonly exported: ExportedBuild | undefined;
-}
-
-/** Serializes build edits and exports through the mutation queue and reports errors. */
-function useEditRunner(context: BuildEditsContext): EditRunnerState {
-  const { client, build, buildGenerationRef, queue, setBuild, setError, setNotice } = context;
-  const [entry, setEntry] = useState<ExportEntry>();
-  const { applyBuild, latestBuildRef } = useApplyBuild(build, setBuild, setNotice);
-  const failuresRef = useRef<string[]>([]);
-
-  const run = useCallback(
-    async <TResult>(action: () => Promise<TResult>): Promise<TResult | undefined> => {
-      failuresRef.current = [];
-      setError("");
-      try {
-        return await action();
-      } catch (error) {
-        failuresRef.current.push(errorMessage(error));
-        setNotice("");
-        setError(failuresRef.current.join("\n"));
-        return undefined;
-      }
-    },
-    [setError, setNotice],
-  );
-
-  const edit = useCallback(
-    async (action: () => Promise<BuildView>): Promise<boolean> =>
-      (await run(async () =>
-        queue.enqueue(async () => {
-          applyBuild(await action());
-          return true;
-        }),
-      )) === true,
-    [applyBuild, queue, run],
-  );
-
-  const editBatch = useCallback(
-    async (action: (apply: (next: BuildView) => void) => Promise<boolean>): Promise<boolean> => {
-      const expectedGen = buildGenerationRef?.current;
-      return (
-        (await run(async () =>
-          queue.enqueue(async () => {
-            if (buildGenerationRef !== undefined && buildGenerationRef.current !== expectedGen) {
-              return false;
-            }
-            return action(applyBuild);
-          }),
-        )) === true
-      );
-    },
-    [applyBuild, buildGenerationRef, queue, run],
-  );
-
-  const exportBuild = useCallback(
-    async (): Promise<ExportedBuild | undefined> =>
-      run(async () =>
-        queue.enqueue(async () => {
-          const exported = await client.exportBuild();
-          setEntry({ build: latestBuildRef.current, exported });
-          setNotice("Exported the active build.");
-          return exported;
-        }),
-      ),
-    [client, latestBuildRef, queue, run, setNotice],
-  );
-
-  const editWithError = useCallback(
-    async (action: () => Promise<BuildView>): Promise<string | undefined> => {
-      try {
-        await queue.enqueue(async () => {
-          applyBuild(await action());
-          setError("");
-        });
-        return undefined;
-      } catch (error) {
-        return errorMessage(error);
-      }
-    },
-    [applyBuild, queue, setError],
-  );
-
-  return { edit, editBatch, editWithError, exportBuild, exported: currentExport(entry, build) };
-}
-
 /** Runs the edit commands of the backend and shows their result or error. */
 function useBuildEdits(context: BuildEditsContext): BuildEdits {
   const { client } = context;
@@ -214,11 +110,13 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
 
   return useMemo(
     () => ({
+      ...createCompareEdits(client, edit),
       ...createItemEdits(client, { edit, editBatch, editWithError }),
       ...createSkillChoiceEdits(client, { edit, editWithError }),
       ...createSkillGroupEdits(client, edit),
       ...createTreeChoiceEdits(client, edit),
       ...createPlannerNoteEdits(client, edit),
+      ...createSetEdits(client, edit),
       exportBuild,
       exported,
       handleAddGem: async (input) => edit(async () => client.addGem(input)),
@@ -228,15 +126,10 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.allocatePassiveNodes(nodeIds, weaponSet)),
       handleApplyTimelessSeed: async (request) =>
         editWithError(async () => client.applyTimelessSeed(request)),
-      handleCreateSet: async (kind, title, activate) =>
-        edit(async () => client.createSet(kind, title, activate)),
-      handleDeleteSet: async (kind, setId) => edit(async () => client.deleteSet(kind, setId)),
-      handleDuplicateSet: async (input) => edit(async () => client.duplicateSet(input)),
       handleEditParty: async (partyEdit) => edit(async () => client.editParty(partyEdit)),
       handleExport: async () => (await exportBuild()) !== undefined,
       handleImportTreeUrl: async (url, title) =>
         editWithError(async () => client.importTreeUrl(url, title)),
-      handleMoveSet: async (kind, from, to) => edit(async () => client.moveSet(kind, from, to)),
       handlePreviewNode: async (nodeId, weaponSet) => client.previewNodeToggle(nodeId, weaponSet),
       handlePreviewNodes: async (nodeIds, weaponSet) =>
         client.previewNodesAllocation(nodeIds, weaponSet),
@@ -246,8 +139,6 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.removeGem(groupIndex, gemIndex)),
       handleRemoveSkillGroup: async (groupIndex) =>
         edit(async () => client.removeSkillGroup(groupIndex)),
-      handleRenameSet: async (kind, setId, title) =>
-        edit(async () => client.renameSet(kind, setId, title)),
       handleResetTree: async () => edit(async () => client.resetTree()),
       // The notes of a build that a load replaced first must not go to the new build.
       handleSaveNotes: async (read) =>
@@ -255,10 +146,6 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
           apply(await client.updateNotes(read()));
           return true;
         }),
-      handleSetActiveConfigSet: async (setId) => edit(async () => client.setActiveConfigSet(setId)),
-      handleSetActiveItemSet: async (setId) => edit(async () => client.setActiveItemSet(setId)),
-      handleSetActiveSkillSet: async (setId) => edit(async () => client.setActiveSkillSet(setId)),
-      handleSetActiveSpec: async (specIndex) => edit(async () => client.setActiveSpec(specIndex)),
       handleSetBuildHeader: async (input) => edit(async () => client.setBuildHeader(input)),
       handleSetCharacterChoices: async (input) =>
         edit(async () => client.setCharacterChoices(input)),

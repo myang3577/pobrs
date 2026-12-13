@@ -135,25 +135,27 @@ describe(drawRefundNodes, () => {
     vi.unstubAllGlobals();
   });
 
-  it("draws rings for added, removed, and moved nodes", () => {
+  it("draws rings for added, removed, moved, and changed nodes", () => {
     const { arcs, ctx, dashes, strokeColors } = makeCtx();
     drawSpecCompare(ctx, {
       nodeById,
       size: base.size,
       specCompare: {
         addedNodes: new Set([2]),
+        changedNodes: new Set([1]),
         movedNodes: new Set([1]),
         removedNodes: new Set([3]),
       },
       view: base.view,
     });
-    expect(arcs).toHaveBeenCalledTimes(3);
+    expect(arcs).toHaveBeenCalledTimes(4);
     expect(strokeColors).toStrictEqual([
       COMPARE_COLORS.added,
       COMPARE_COLORS.removed,
       COMPARE_COLORS.moved,
+      COMPARE_COLORS.changed,
     ]);
-    expect(dashes.mock.calls).toStrictEqual([[[5, 3]], [[]], [[2, 3]]]);
+    expect(dashes.mock.calls).toStrictEqual([[[5, 3]], [[]], [[2, 3]], [[]]]);
   });
 
   it("skips spec compare drawing when overlay is absent or empty", () => {
@@ -162,7 +164,12 @@ describe(drawRefundNodes, () => {
     drawSpecCompare(ctx, {
       nodeById,
       size: base.size,
-      specCompare: { addedNodes: new Set(), movedNodes: new Set(), removedNodes: new Set() },
+      specCompare: {
+        addedNodes: new Set(),
+        changedNodes: new Set(),
+        movedNodes: new Set(),
+        removedNodes: new Set(),
+      },
       view: base.view,
     });
     expect(arcs).not.toHaveBeenCalled();

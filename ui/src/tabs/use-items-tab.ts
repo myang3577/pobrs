@@ -20,7 +20,7 @@ import type {
 } from "../backend/types";
 import type { SharedItemQueries, SharedItems } from "./items/pool/shared/use-shared-items";
 import { useMemo, useState } from "react";
-import type { BuildEdits } from "../state/use-build-edits";
+import type { BuildEdits } from "../state/edits/use-build-edits";
 import type { CharacterLimits } from "./items/uniques/unique-filters";
 import { NO_SETS } from "./items/pool/list/set-names";
 import type { SetNames } from "./items/pool/list/set-names";
