@@ -74,9 +74,10 @@ The check uses these inputs:
 
 It fails in these conditions:
 
-- `pob-parity verify` fails: a build fails to load, parse, or calculate; a base build does not
-  match; a failing corpus build, matrix case, variation, or build planner file is not in the
-  ledger; or a ledger entry passes.
+- `pob-parity verify` fails: a build fails to load, parse, calculate, or keep its data on a
+  load-and-save; a base build does not match; a build planner case fails to export or has invalid
+  JSON; a failing corpus build, upstream save, matrix case, variation, or build planner file is not
+  in the ledger; or a ledger entry passes.
 - The ledger has an entry that it did not have when the branch left the local `origin/main`. A
   branch that changes a commit in `docs/upstream-pins.toml` can add entries. The check lists them.
 
@@ -85,9 +86,24 @@ it is a release build that is incremental.
 
 ## Load and Save Check
 
-`pob-parity verify` also loads and saves each corpus build, and compares the two XML files. A build
-fails if the saved file has lost, changed, or additional data. Elements with the same name must have
-the same order. These differences are not failures:
+`pob-parity verify` runs three independent checks on each corpus build:
+
+1. **Golden stat comparison**: compares calculated output with `<game>/golden/<id>.json`. A mismatch
+   caused by an upstream bug can be ledgered under `<game>/builds/<id>` (or
+   `<game>/builds/synthetic/<id>`).
+2. **`pobrs` self load-and-save check**: loads and saves the build XML and compares the two files.
+   This check does not depend on upstream and is **never ledgerable**: a failure is a `pobrs` bug.
+3. **Upstream save comparison**: when `<game>/saved/<id>.xml` exists, settles and saves the build
+   and compares the save metadata against upstream's saved XML. A genuine comparison difference
+   caused by an upstream bug can be ledgered under `<game>/saved/<id>` (or
+   `<game>/saved/synthetic/<id>`). I/O, XML parse, and calculation errors inside either save check
+   are hard failures and cannot be ledgered.
+
+The golden comparison always runs even when the upstream save differs, so a ledgered upstream-save
+difference does not hide a golden stat regression.
+
+For the self load-and-save check, a build fails if the saved file has lost, changed, or additional
+data. Elements with the same name must have the same order. These differences are not failures:
 
 - The calculated results that a save does not keep. See [Build Files](architecture.md#build-files).
 - The spelling of a modelled attribute, for the attributes in `RULES` of
@@ -111,8 +127,9 @@ Every `pob-parity verify` run emits:
 - Top mismatching stat keys across the corpus to guide the next engineering task.
 - Effect matrix and variation case counts per game and kind, and the differences to the ledger.
 
-`verify` also fails when a section has no build, when a golden file has no build, or when a build
-fails its golden or load-and-save check and is not in the ledger.
+`verify` also fails when a section has no build, when a golden file has no build, when a build
+fails its self load-and-save check or hits a hard error, or when a build's golden output or
+upstream save differs and is not in the ledger.
 
 ## Current Status
 
@@ -203,10 +220,14 @@ copy of a process that has loaded the data but no build. Thus no case can change
 - **Effect matrix and variations**: `<game>/<kind>/<name>`, `<game>/variations/<kind>/<name>`, and
   `<game>/output/<Table>`, split into `<game>/<kind>/<topic>.txt`, `<game>/variations/<kind>.txt`,
   and `<game>/output.txt`.
-- **Corpus builds** (golden mismatch or load-and-save failure): `<game>/builds/<build_id>` (real)
-  and `<game>/builds/synthetic/<build_id>` (synthetic) in `<game>/builds.txt`. Parse, calculation,
-  and golden-file load errors cannot be ledgered.
-- **Build planner files**: `<game>/build-export/<case>/<file>` in `<game>/build-export.txt`.
+- **Corpus builds (golden output)**: `<game>/builds/<build_id>` (real) and
+  `<game>/builds/synthetic/<build_id>` (synthetic) in `<game>/builds.txt`.
+- **Corpus builds (upstream save)**: `<game>/saved/<build_id>` (real) and
+  `<game>/saved/synthetic/<build_id>` (synthetic) in `<game>/saved.txt`.
+  Parse, calculation, golden-file load, self load-and-save, and save I/O/XML errors cannot be
+  ledgered.
+- **Build planner files**: `<game>/build-export/<case>/<file>` in `<game>/build-export.txt`. Export
+  errors and invalid planner JSON cannot be ledgered.
 
 `verify` fails for a failing build, build planner file, matrix case, or variation that the ledger
 does not have, and for a ledger entry that passes. The verify scorecard and `check` output list the
@@ -369,7 +390,8 @@ build as the app does, and writes the files of the Import/Export tab after a loa
 - `loadouts/`: the files of "Export All Loadouts".
 
 Upstream lists passives and item slots in hash order, so the check sorts them. A file must also have
-the same lines as the file of upstream. Failing files that differ because of an upstream bug go in
+the same lines as the file of upstream. Invalid JSON on either side is a hard failure and cannot be
+ledgered. Failing files that differ because of an upstream bug go in
 `crates/pob-parity/ledger/<game>/build-export.txt` as `<game>/build-export/<case>/<file>`, with the
 same ledger rules as the effect matrix.
 

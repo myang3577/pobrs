@@ -176,6 +176,9 @@ pub fn write_ledger(
             EntryKind::RealBuild | EntryKind::SyntheticBuild => {
                 format!("{}/builds", bundle.game)
             }
+            EntryKind::RealSaved | EntryKind::SyntheticSaved => {
+                format!("{}/saved", bundle.game)
+            }
             EntryKind::BuildExport => format!("{}/build-export", bundle.game),
             EntryKind::Matrix => continue,
         };

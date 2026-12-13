@@ -6,7 +6,7 @@ use std::path::Path;
 
 use pob_parity::check::{CheckOptions, check};
 use pob_parity::cli;
-use pob_parity::verify::{DiffOptions, diff_build, render_markdown, verify_corpus};
+use pob_parity::verify::{DiffOptions, FailureStage, diff_build, render_markdown, verify_corpus};
 use serde_json::{Value, json};
 
 use crate::fixture::{both_games_fixture, make_clean, write_json};
@@ -47,14 +47,7 @@ fn run_write_ledger(
     Ok(cli::run(&args)?.text)
 }
 
-#[test]
-fn real_and_synthetic_builds_use_the_ledger_for_golden_and_round_trip_failures() -> TestResult {
-    let (dir, corpus, data) = both_games_fixture("build-ledger-golden-rt")?;
-    make_clean(&corpus)?;
-    let ledger = dir.0.join("ledger");
-
-    // Break the golden of the synthetic PoE 2 build and the upstream save of the real PoE 2 build.
-    break_golden(&corpus.join("synthetic/poe2/golden/a_good.json"))?;
+fn write_differing_upstream_save(corpus: &Path) -> TestResult {
     let saved_dir = corpus.join("poe2/saved");
     fs::create_dir_all(&saved_dir)?;
     fs::write(
@@ -63,22 +56,36 @@ fn real_and_synthetic_builds_use_the_ledger_for_golden_and_round_trip_failures()
          <PlayerStat stat=\"Life\" value=\"999999\"/></Build>\
          <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree></PathOfBuilding2>",
     )?;
+    Ok(())
+}
+
+#[test]
+fn real_and_synthetic_builds_use_separate_golden_and_saved_ledgers() -> TestResult {
+    let (dir, corpus, data) = both_games_fixture("build-ledger-golden-saved")?;
+    make_clean(&corpus)?;
+    let ledger = dir.0.join("ledger");
+
+    // Break the golden of the synthetic PoE 2 build and the upstream save of the real PoE 2 build.
+    break_golden(&corpus.join("synthetic/poe2/golden/a_good.json"))?;
+    write_differing_upstream_save(&corpus)?;
 
     let report = verify_corpus(&options(&corpus, &data))?;
     assert!(!report.is_clean());
-    assert_eq!(report.games[1].ledger.new_failures, ["poe2/builds/a_good"]);
+    assert_eq!(report.games[1].ledger.new_failures, ["poe2/saved/a_good"]);
+    assert_eq!(report.games[1].evaluated_builds, 1);
+    assert_eq!(report.games[1].builds[0].mismatched_keys, 0);
     assert_eq!(
         report.games[3].ledger.new_failures,
         ["poe2/builds/synthetic/a_good"]
     );
 
-    // `diff_build` resolves build ledger IDs and reports round-trip differences.
+    // `diff_build` resolves saved and build ledger IDs and prints upstream-save differences.
     let diff = diff_build(&DiffOptions {
         corpus: corpus.clone(),
         data: data.clone(),
-        build_id: "poe2/builds/a_good".to_owned(),
+        build_id: "poe2/saved/a_good".to_owned(),
     })?;
-    assert!(diff.contains("round-trip:"), "{diff}");
+    assert!(diff.contains("upstream-save:"), "{diff}");
     let synth_diff = diff_build(&DiffOptions {
         corpus: corpus.clone(),
         data: data.clone(),
@@ -86,26 +93,30 @@ fn real_and_synthetic_builds_use_the_ledger_for_golden_and_round_trip_failures()
     })?;
     assert!(synth_diff.contains("Life |"), "{synth_diff}");
 
-    // `write-ledger` records both failing builds in `poe2/builds.txt`.
+    // `write-ledger` splits golden (`poe2/builds.txt`) and save diffs (`poe2/saved.txt`).
     let out = run_write_ledger(&corpus, &data, &ledger)?;
     assert_eq!(out, "poe1: 0 entries\npoe2: 2 entries\n");
     let builds_txt = ledger.join("poe2/builds.txt");
+    let saved_txt = ledger.join("poe2/saved.txt");
     assert_eq!(
         fs::read_to_string(&builds_txt)?,
-        "poe2/builds/a_good\npoe2/builds/synthetic/a_good\n"
+        "poe2/builds/synthetic/a_good\n"
     );
+    assert_eq!(fs::read_to_string(&saved_txt)?, "poe2/saved/a_good\n");
 
-    // Add reasons and verify `write-ledger` preserves them.
-    let annotated = "# upstream save differs\npoe2/builds/a_good\n\
-                     # upstream tree flag missing\npoe2/builds/synthetic/a_good\n";
-    fs::write(&builds_txt, annotated)?;
+    // Add reasons and verify `write-ledger` preserves them in both files.
+    let annotated_builds = "# upstream tree flag missing\npoe2/builds/synthetic/a_good\n";
+    let annotated_saved = "# upstream save differs\npoe2/saved/a_good\n";
+    fs::write(&builds_txt, annotated_builds)?;
+    fs::write(&saved_txt, annotated_saved)?;
     let _ = run_write_ledger(&corpus, &data, &ledger)?;
-    assert_eq!(fs::read_to_string(&builds_txt)?, annotated);
+    assert_eq!(fs::read_to_string(&builds_txt)?, annotated_builds);
+    assert_eq!(fs::read_to_string(&saved_txt)?, annotated_saved);
 
-    // `verify` passes and the Markdown report lists the ledgered failing builds.
+    // `verify` passes and the Markdown report lists both ledgered entries.
     let report = verify_corpus(&options(&corpus, &data))?;
     assert!(report.is_clean(), "{report:?}");
-    assert_eq!(report.games[1].ledger.ledgered, ["poe2/builds/a_good"]);
+    assert_eq!(report.games[1].ledger.ledgered, ["poe2/saved/a_good"]);
     assert_eq!(
         report.games[3].ledger.ledgered,
         ["poe2/builds/synthetic/a_good"]
@@ -114,14 +125,131 @@ fn real_and_synthetic_builds_use_the_ledger_for_golden_and_round_trip_failures()
     assert_eq!(report.games[3].ledger.with_reason, 1);
     let md = render_markdown(&report);
     assert!(md.contains("### Ledgered failing builds: 1"), "{md}");
-    assert!(md.contains("`poe2/builds/a_good`"), "{md}");
+    assert!(md.contains("`poe2/saved/a_good`"), "{md}");
     assert!(md.contains("`poe2/builds/synthetic/a_good`"), "{md}");
 
-    // Fixing the round-trip failure makes the ledger entry stale and fails `verify`.
-    fs::remove_dir_all(&saved_dir)?;
+    // Fixing the upstream-save difference makes the ledger entry stale and fails `verify`.
+    fs::remove_dir_all(corpus.join("poe2/saved"))?;
     let stale_report = verify_corpus(&options(&corpus, &data))?;
     assert!(!stale_report.is_clean());
-    assert_eq!(stale_report.games[1].ledger.stale, ["poe2/builds/a_good"]);
+    assert_eq!(stale_report.games[1].ledger.stale, ["poe2/saved/a_good"]);
+    Ok(())
+}
+
+#[test]
+fn ledgered_upstream_save_does_not_hide_golden_regression() -> TestResult {
+    let (dir, corpus, data) = both_games_fixture("saved-guards-golden")?;
+    make_clean(&corpus)?;
+    let ledger = dir.0.join("ledger");
+
+    write_differing_upstream_save(&corpus)?;
+    fs::write(ledger.join("poe2/saved.txt"), "poe2/saved/a_good\n")?;
+    let clean = verify_corpus(&options(&corpus, &data))?;
+    assert!(clean.is_clean(), "{clean:?}");
+    assert_eq!(clean.games[1].evaluated_builds, 1);
+    assert_eq!(clean.games[1].passed_builds(), 0);
+
+    // A golden regression on the same build must still fail under `poe2/builds/a_good`.
+    break_golden(&corpus.join("poe2/golden/a_good.json"))?;
+    let regressed = verify_corpus(&options(&corpus, &data))?;
+    assert!(!regressed.is_clean());
+    assert_eq!(
+        regressed.games[1].ledger.new_failures,
+        ["poe2/builds/a_good"]
+    );
+    assert_eq!(regressed.games[1].ledger.ledgered, ["poe2/saved/a_good"]);
+
+    // Ledgering both entries passes cleanly.
+    fs::write(ledger.join("poe2/builds.txt"), "poe2/builds/a_good\n")?;
+    let both = verify_corpus(&options(&corpus, &data))?;
+    assert!(both.is_clean(), "{both:?}");
+    assert_eq!(
+        both.games[1].ledger.ledgered,
+        ["poe2/builds/a_good", "poe2/saved/a_good"]
+    );
+    Ok(())
+}
+
+fn assert_poe2_hard_failure(
+    corpus: &Path,
+    data: &Path,
+    ledger: &Path,
+    stage: FailureStage,
+) -> TestResult {
+    let report = verify_corpus(&options(corpus, data))?;
+    assert!(!report.is_clean());
+    assert!(report.games[1].has_hard_failures());
+    assert_eq!(report.games[1].failures[0].stage, stage);
+    assert!(run_write_ledger(corpus, data, ledger).is_err());
+    Ok(())
+}
+
+#[test]
+fn self_round_trip_failure_fails_even_when_build_is_ledgered() -> TestResult {
+    let (dir, corpus, data) = both_games_fixture("self-rt-unledgerable")?;
+    make_clean(&corpus)?;
+    let ledger = dir.0.join("ledger");
+
+    // Put an unknown dropdown value in `<Skills>` so `export_xml` rewrites it and
+    // `round_trip::check_build` fails with `FailureStage::RoundTrip`.
+    let build_path = corpus.join("poe2/builds/a_good.xml");
+    let xml = fs::read_to_string(&build_path)?.replace(
+        "</PathOfBuilding2>",
+        "<Skills sortGemsByDPSField=\"UnknownField\"/></PathOfBuilding2>",
+    );
+    fs::write(&build_path, xml)?;
+    break_golden(&corpus.join("poe2/golden/a_good.json"))?;
+    write_differing_upstream_save(&corpus)?;
+    fs::write(ledger.join("poe2/builds.txt"), "poe2/builds/a_good\n")?;
+    fs::write(ledger.join("poe2/saved.txt"), "poe2/saved/a_good\n")?;
+
+    assert_poe2_hard_failure(&corpus, &data, &ledger, FailureStage::RoundTrip)
+}
+
+#[test]
+fn hard_error_in_upstream_save_check_cannot_be_ledgered() -> TestResult {
+    let (dir, corpus, data) = both_games_fixture("saved-hard-error")?;
+    make_clean(&corpus)?;
+    let ledger = dir.0.join("ledger");
+    let saved_dir = corpus.join("poe2/saved");
+    fs::create_dir_all(&saved_dir)?;
+    fs::write(saved_dir.join("a_good.xml"), "<PathOfBuilding2>")?;
+    fs::write(ledger.join("poe2/saved.txt"), "poe2/saved/a_good\n")?;
+
+    assert_poe2_hard_failure(&corpus, &data, &ledger, FailureStage::Parse)?;
+
+    // An I/O error reading `saved/<id>.xml` (directory in its place) is also a hard parse error.
+    fs::remove_file(saved_dir.join("a_good.xml"))?;
+    fs::create_dir_all(saved_dir.join("a_good.xml"))?;
+    assert_poe2_hard_failure(&corpus, &data, &ledger, FailureStage::Parse)
+}
+
+#[test]
+fn invalid_build_planner_json_is_a_hard_failure() -> TestResult {
+    let (dir, corpus, data) = both_games_fixture("planner-invalid-json")?;
+    make_clean(&corpus)?;
+    let ledger = dir.0.join("ledger");
+
+    let active = corpus.join("build-export/poe2/upstream/a_good.level/active.build");
+    fs::write(&active, "{invalid json")?;
+    fs::write(
+        ledger.join("poe2/build-export.txt"),
+        "poe2/build-export/a_good.level/active.build\n",
+    )?;
+
+    let report = verify_corpus(&options(&corpus, &data))?;
+    assert!(!report.is_clean());
+    assert!(!report.build_export.is_clean());
+    assert!(
+        report
+            .build_export
+            .case_failures
+            .iter()
+            .any(|msg| msg.contains("invalid upstream planner JSON")),
+        "{:?}",
+        report.build_export.case_failures
+    );
+    assert!(run_write_ledger(&corpus, &data, &ledger).is_err());
     Ok(())
 }
 
@@ -210,12 +338,18 @@ fn check_enforces_pin_gate_and_lists_ledgered_builds_and_planner_files() -> Test
     )?;
 
     break_golden(&corpus.join("synthetic/poe2/golden/a_good.json"))?;
+    write_differing_upstream_save(&corpus)?;
     break_build_export(&corpus)?;
     let build_id = "poe2/builds/synthetic/a_good";
+    let saved_id = "poe2/saved/a_good";
     let export_id = "poe2/build-export/a_good.level/active.build";
     write_repo(
         "crates/pob-parity/ledger/poe2/builds.txt",
         &format!("# missing upstream flag\n{build_id}\n"),
+    )?;
+    write_repo(
+        "crates/pob-parity/ledger/poe2/saved.txt",
+        &format!("# upstream save order\n{saved_id}\n"),
     )?;
     write_repo(
         "crates/pob-parity/ledger/poe2/build-export.txt",
@@ -228,7 +362,7 @@ fn check_enforces_pin_gate_and_lists_ledgered_builds_and_planner_files() -> Test
         data: data.clone(),
     };
 
-    // Without a pin change, adding build or build-export ledger entries fails `check`.
+    // Without a pin change, adding build, saved, or build-export ledger entries fails `check`.
     let blocked = check(&check_options)?;
     assert!(!blocked.success, "{}", blocked.text);
     assert!(
@@ -239,22 +373,23 @@ fn check_enforces_pin_gate_and_lists_ledgered_builds_and_planner_files() -> Test
         blocked.text
     );
     assert!(blocked.text.contains(build_id), "{}", blocked.text);
+    assert!(blocked.text.contains(saved_id), "{}", blocked.text);
     assert!(blocked.text.contains(export_id), "{}", blocked.text);
 
-    // With a pin change, `check` passes, counts both reasons, and lists the ledgered failures.
+    // With a pin change, `check` passes, counts all reasons, and lists the ledgered failures.
     write_pins("test", "b")?;
     let passed = check(&check_options)?;
     assert!(passed.success, "{}", passed.text);
-    assert!(passed.text.contains("3 of 4 builds"), "{}", passed.text);
+    assert!(passed.text.contains("2 of 4 builds"), "{}", passed.text);
     assert!(
         passed
             .text
-            .contains("2 known gaps, 2 with a reason and 0 without"),
+            .contains("3 known gaps, 3 with a reason and 0 without"),
         "{}",
         passed.text
     );
     assert!(
-        passed.text.contains("Ledgered builds that fail: 1"),
+        passed.text.contains("Ledgered builds that fail: 2"),
         "{}",
         passed.text
     );
@@ -268,7 +403,7 @@ fn check_enforces_pin_gate_and_lists_ledgered_builds_and_planner_files() -> Test
     assert!(
         passed
             .text
-            .contains("2 new ledger entries for the new pins"),
+            .contains("3 new ledger entries for the new pins"),
         "{}",
         passed.text
     );

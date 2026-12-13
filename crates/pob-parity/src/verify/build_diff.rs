@@ -27,8 +27,8 @@ pub struct DiffOptions {
 fn locate_build(corpus: &Path, build_id: &str) -> Result<(Game, PathBuf, String), String> {
     let parts: Vec<_> = build_id.split('/').collect();
     let (synthetic, game, id) = match parts.as_slice() {
-        [game, id] | [game, "builds", id] => (false, *game, *id),
-        ["synthetic", game, id] | [game, "builds", "synthetic", id] => (true, *game, *id),
+        [game, id] | [game, "builds" | "saved", id] => (false, *game, *id),
+        ["synthetic", game, id] | [game, "builds" | "saved", "synthetic", id] => (true, *game, *id),
         _ => return Err(format!("invalid build path '{build_id}'")),
     };
     if id.is_empty()
@@ -100,14 +100,17 @@ pub fn diff_build(options: &DiffOptions) -> Result<String, String> {
         evaluate_output(&build_path, &bundle).map_err(|(_, message)| message)?;
     let report = compare_snapshot(&golden, &actual);
     let mut text = format_diff(&report);
-    if let Err(err) = round_trip::check_build(&build_path, &bundle) {
+    if let Err((_, err)) = round_trip::check_build(&build_path, &bundle) {
         let _ = write!(text, "\nround-trip: {err}");
-    } else {
-        let saved_path = dir.join("saved").join(format!("{id}.xml"));
-        if saved_path.is_file()
-            && let Err(err) = round_trip::check_upstream_save(&build_path, &saved_path, &bundle)
-        {
-            let _ = write!(text, "\nround-trip: {err}");
+    }
+    let saved_path = dir.join("saved").join(format!("{id}.xml"));
+    if saved_path.exists() {
+        match round_trip::check_upstream_save(&build_path, &saved_path, &bundle) {
+            Ok(Some(diff)) => {
+                let _ = write!(text, "\nupstream-save: {diff}");
+            }
+            Ok(None) => {}
+            Err((_, err)) => return Err(err),
         }
     }
     for warning in &warnings {
@@ -205,6 +208,17 @@ mod tests {
             let (game, found, id) = locate_build(&root, &path)?;
             assert_eq!(found, root.join(dir));
             assert_eq!(game.as_str(), dir.rsplit('/').next().ok_or("missing game")?);
+            assert_eq!(id, "example.v1");
+        }
+        for (ledger_id, expected_dir) in [
+            ("poe2/builds/example.v1", "poe2"),
+            ("poe2/saved/example.v1", "poe2"),
+            ("poe2/builds/synthetic/example.v1", "synthetic/poe2"),
+            ("poe2/saved/synthetic/example.v1", "synthetic/poe2"),
+        ] {
+            let (game, found, id) = locate_build(&root, ledger_id)?;
+            assert_eq!(game, Game::Poe2);
+            assert_eq!(found, root.join(expected_dir));
             assert_eq!(id, "example.v1");
         }
         assert!(locate_build(&root, "poe1/missing").is_err());

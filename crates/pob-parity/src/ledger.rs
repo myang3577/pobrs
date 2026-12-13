@@ -46,22 +46,35 @@ impl LedgerReport {
 /// Which verification section owns a ledger entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum EntryKind {
-    /// A real corpus build: `<game>/builds/<build_id>`.
+    /// A real corpus build golden mismatch: `<game>/builds/<build_id>`.
     RealBuild,
-    /// A synthetic corpus build: `<game>/builds/synthetic/<build_id>`.
+    /// A synthetic corpus build golden mismatch: `<game>/builds/synthetic/<build_id>`.
     SyntheticBuild,
+    /// A real corpus build upstream-save difference: `<game>/saved/<build_id>`.
+    RealSaved,
+    /// A synthetic corpus build upstream-save difference: `<game>/saved/synthetic/<build_id>`.
+    SyntheticSaved,
     /// A build planner file: `<game>/build-export/<case>/<file>`.
     BuildExport,
     /// An effect matrix case, variation, or missing nested output table.
     Matrix,
 }
 
-/// Ledger ID of a corpus build.
+/// Ledger ID of a corpus build's golden comparison.
 #[must_use]
 pub(crate) fn build_entry_id(game: Game, corpus: CorpusKind, build_id: &str) -> String {
     match corpus {
         CorpusKind::Real => format!("{game}/builds/{build_id}"),
         CorpusKind::Synthetic => format!("{game}/builds/synthetic/{build_id}"),
+    }
+}
+
+/// Ledger ID of a corpus build's upstream-save comparison.
+#[must_use]
+pub(crate) fn saved_entry_id(game: Game, corpus: CorpusKind, build_id: &str) -> String {
+    match corpus {
+        CorpusKind::Real => format!("{game}/saved/{build_id}"),
+        CorpusKind::Synthetic => format!("{game}/saved/synthetic/{build_id}"),
     }
 }
 
@@ -81,6 +94,12 @@ pub(crate) fn entry_kind(id: &str) -> EntryKind {
         } else {
             EntryKind::RealBuild
         }
+    } else if let Some(after_saved) = rest.strip_prefix("saved/") {
+        if after_saved.starts_with("synthetic/") {
+            EntryKind::SyntheticSaved
+        } else {
+            EntryKind::RealSaved
+        }
     } else if rest.starts_with("build-export/") {
         EntryKind::BuildExport
     } else {
@@ -93,6 +112,21 @@ pub(crate) fn filter_kind(entries: &Entries, kind: EntryKind) -> Entries {
     entries
         .iter()
         .filter(|(id, _)| entry_kind(id) == kind)
+        .map(|(id, reason)| (id.clone(), reason.clone()))
+        .collect()
+}
+
+/// Returns the entries that belong to the real or synthetic build section (golden and saved).
+pub(crate) fn filter_section(entries: &Entries, corpus: CorpusKind) -> Entries {
+    let matches = |kind| match corpus {
+        CorpusKind::Real => matches!(kind, EntryKind::RealBuild | EntryKind::RealSaved),
+        CorpusKind::Synthetic => {
+            matches!(kind, EntryKind::SyntheticBuild | EntryKind::SyntheticSaved)
+        }
+    };
+    entries
+        .iter()
+        .filter(|(id, _)| matches(entry_kind(id)))
         .map(|(id, reason)| (id.clone(), reason.clone()))
         .collect()
 }
@@ -309,6 +343,11 @@ mod tests {
         assert_eq!(
             entry_kind("poe2/builds/synthetic/tree_1_0_a"),
             EntryKind::SyntheticBuild
+        );
+        assert_eq!(entry_kind("poe2/saved/pobbin_a"), EntryKind::RealSaved);
+        assert_eq!(
+            entry_kind("poe2/saved/synthetic/tree_1_0_a"),
+            EntryKind::SyntheticSaved
         );
         assert_eq!(
             entry_kind("poe2/build-export/pobbin_a/selected.build"),

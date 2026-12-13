@@ -9,7 +9,7 @@ use std::time::Duration;
 use super::CheckOptions;
 use crate::ledger::{self, EntryKind, LedgerReport};
 use crate::matrix::MatrixReport;
-use crate::verify::{CorpusKind, FailureStage, GameVerifyReport, VerifyReport};
+use crate::verify::{CorpusKind, GameVerifyReport, VerifyReport};
 
 /// Lines of a list that the check prints.
 const LIST_LINES: usize = 20;
@@ -101,7 +101,10 @@ pub(super) fn added_non_matrix(report: &VerifyReport, added: &BTreeSet<String>) 
     let mut exports = Vec::new();
     for id in added {
         match ledger::entry_kind(id) {
-            EntryKind::RealBuild | EntryKind::SyntheticBuild => {
+            EntryKind::RealBuild
+            | EntryKind::SyntheticBuild
+            | EntryKind::RealSaved
+            | EntryKind::SyntheticSaved => {
                 let detail = report.games.iter().find_map(|game| game.failure_detail(id));
                 match detail {
                     Some(detail) => builds.push(format!("{id}: {detail}")),
@@ -148,12 +151,8 @@ fn failing_builds(report: &VerifyReport) -> Vec<(String, String)> {
             .map(String::as_str)
             .collect();
         for failure in &game.failures {
-            let entry_id = ledger::build_entry_id(game.game, game.corpus, &failure.build_id);
-            if failure.stage != FailureStage::RoundTrip || new_failures.contains(entry_id.as_str())
-            {
-                let path = build_path(game, &failure.build_id);
-                builds.push((path, failure.message.clone()));
-            }
+            let path = build_path(game, &failure.build_id);
+            builds.push((path, failure.message.clone()));
         }
         for build in &game.builds {
             let entry_id = ledger::build_entry_id(game.game, game.corpus, &build.build_id);
@@ -161,6 +160,12 @@ fn failing_builds(report: &VerifyReport) -> Vec<(String, String)> {
             if differ + missing > 0 && new_failures.contains(entry_id.as_str()) {
                 let path = build_path(game, &build.build_id);
                 builds.push((path, format!("{differ} values differ, {missing} missing")));
+            }
+        }
+        for (build_id, detail) in &game.saved_mismatches {
+            let entry_id = ledger::saved_entry_id(game.game, game.corpus, build_id);
+            if new_failures.contains(entry_id.as_str()) {
+                builds.push((entry_id, detail.clone()));
             }
         }
     }

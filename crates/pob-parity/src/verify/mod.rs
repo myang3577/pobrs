@@ -30,7 +30,7 @@ pub use report::{
     KeyMismatchCount, VerifyReport,
 };
 
-use report::{BuildTally, KeyTally};
+use report::{BuildOutcome, BuildTally, KeyTally};
 
 /// Inputs of [`verify_corpus`].
 #[derive(Debug, Clone)]
@@ -152,12 +152,10 @@ fn verify_build_sections(
     Ok(sections
         .iter()
         .map(|section| {
-            let kind = match section.kind {
-                CorpusKind::Real => EntryKind::RealBuild,
-                CorpusKind::Synthetic => EntryKind::SyntheticBuild,
-            };
-            let entries =
-                ledger::filter_kind(&entries_by_game[game_index(section.bundle.game)], kind);
+            let entries = ledger::filter_section(
+                &entries_by_game[game_index(section.bundle.game)],
+                section.kind,
+            );
             section.report(results.by_ref(), &entries)
         })
         .collect())
@@ -176,11 +174,7 @@ pub fn write_ledger(options: &VerifyOptions) -> Result<Vec<(Game, usize)>, Strin
     let games = verify_build_sections(&inputs, &options.corpus, &empty)?;
     let mut files_by_game = [BTreeMap::new(), BTreeMap::new()];
     for section in &games {
-        if let Some(hard) = section
-            .failures
-            .iter()
-            .find(|f| f.stage != FailureStage::RoundTrip)
-        {
+        if let Some(hard) = section.failures.first() {
             return Err(format!(
                 "{} build {} failed ({:?}): {}",
                 section.label(),
@@ -190,9 +184,14 @@ pub fn write_ledger(options: &VerifyOptions) -> Result<Vec<(Game, usize)>, Strin
             ));
         }
         let target = &mut files_by_game[game_index(section.game)];
-        let file = format!("{}/builds", section.game);
         for id in section.failing_ids() {
-            target.insert(id, file.clone());
+            let file = match ledger::entry_kind(&id) {
+                EntryKind::RealSaved | EntryKind::SyntheticSaved => {
+                    format!("{}/saved", section.game)
+                }
+                _ => format!("{}/builds", section.game),
+            };
+            target.insert(id, file);
         }
     }
     for game in &inputs {
@@ -262,23 +261,23 @@ impl<'a> Section<'a> {
     }
 
     /// Verifies one build. A build without a golden file fails.
-    fn verify(&self, path: &Path) -> Result<BuildTally, Failure> {
+    fn verify(&self, path: &Path) -> Result<BuildOutcome, Failure> {
         let golden_path = self.golden_dir.join(format!("{}.json", file_stem(path)));
         let saved_path = self.saved_dir.join(format!("{}.xml", file_stem(path)));
-        let saved = saved_path.is_file().then_some(saved_path.as_path());
+        let saved = saved_path.exists().then_some(saved_path.as_path());
         verify_build(path, (&golden_path, saved), self.bundle)
     }
 
     /// Takes the results of the builds of the section.
     fn report(
         &self,
-        results: impl Iterator<Item = Result<BuildTally, Failure>>,
+        results: impl Iterator<Item = Result<BuildOutcome, Failure>>,
         ledger_entries: &Entries,
     ) -> GameVerifyReport {
         let mut report = GameVerifyReport::new(self.bundle.game, self.kind);
         for (path, result) in self.builds.iter().zip(results) {
             match result {
-                Ok(tally) => report.add_build(file_stem(path), &tally),
+                Ok(outcome) => report.add_build(file_stem(path), &outcome),
                 Err(failure) => report.add_failure(file_stem(path), failure),
             }
         }
@@ -318,20 +317,35 @@ fn list_files(dir: &Path, extension: &str) -> Result<Vec<PathBuf>, String> {
 /// Stage and message of a build that could not be compared.
 pub(crate) type Failure = (FailureStage, String);
 
-/// Verifies a build with its golden file and, when the corpus has one, the upstream save of it.
+/// Verifies a build with its golden file, its self load-and-save check, and when the corpus has
+/// one, the upstream save of it.
 fn verify_build(
     build_path: &Path,
     (golden_path, saved_path): (&Path, Option<&Path>),
     bundle: &GameBundle,
-) -> Result<BuildTally, Failure> {
+) -> Result<BuildOutcome, Failure> {
     let golden = GoldenSnapshot::from_path(golden_path).map_err(|e| (FailureStage::Golden, e))?;
     let (actual, warnings) = evaluate_output(build_path, bundle)?;
-    round_trip::check_build(build_path, bundle).map_err(|e| (FailureStage::RoundTrip, e))?;
-    if let Some(saved_path) = saved_path {
-        round_trip::check_upstream_save(build_path, saved_path, bundle)
-            .map_err(|e| (FailureStage::RoundTrip, e))?;
+    let tally = compare_output(&golden, &actual, warnings.len());
+    let mut hard_failures = Vec::new();
+    if let Err(failure) = round_trip::check_build(build_path, bundle) {
+        hard_failures.push(failure);
     }
-    Ok(compare_output(&golden, &actual, warnings.len()))
+    let upstream_save_diff = match saved_path {
+        Some(saved_path) => match round_trip::check_upstream_save(build_path, saved_path, bundle) {
+            Ok(diff) => diff,
+            Err(failure) => {
+                hard_failures.push(failure);
+                None
+            }
+        },
+        None => None,
+    };
+    Ok(BuildOutcome {
+        tally,
+        hard_failures,
+        upstream_save_diff,
+    })
 }
 
 /// Calculates a build. It returns the stat values and the calculation warnings.
