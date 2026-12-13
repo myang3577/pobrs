@@ -1,4 +1,4 @@
-import { mainActiveSkill, mainGroup } from "../../shared/skill-choices/main-skill";
+import { clampOneBased, mainSkillGroup } from "../../shared/skill-choices/main-skill";
 import type { BuildView } from "../../backend/types";
 import { GAME_LABELS } from "../../shared/game-labels";
 import type { PreviewHeaderData } from "./preview-types";
@@ -16,11 +16,15 @@ function formatTreeVersion(version: string | null | undefined): string | undefin
 }
 
 function resolveMainSkill(build: BuildView): string | undefined {
-  const main = mainGroup(build);
+  const main = mainSkillGroup(build);
   if (main === undefined) {
     return undefined;
   }
-  return nonEmpty(main.group.active_skills[mainActiveSkill(main.group) - FIRST_POSITION]);
+  const active = clampOneBased(main.group.main_active_skill, main.group.active_skills.length);
+  if (active === undefined) {
+    return undefined;
+  }
+  return nonEmpty(main.group.active_skills[active - FIRST_POSITION]);
 }
 
 /** Header metadata derived from `build` and an optional fallback `targetVersion`. */

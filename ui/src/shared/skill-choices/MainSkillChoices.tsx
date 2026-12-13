@@ -5,7 +5,7 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 import type { BuildView, IpcClient } from "../../backend/types";
-import { mainActiveSkill, mainGroup } from "./main-skill";
+import { clampOneBased, mainSkillGroup } from "./main-skill";
 import type { BuildEdits } from "../../state/edits/use-build-edits";
 import { HeaderSelect } from "../../header/HeaderSelect";
 import type { JSX } from "react";
@@ -35,15 +35,15 @@ function MainSkillChoices({
   listMonsters,
 }: MainSkillChoicesProps): JSX.Element | undefined {
   const [library, setLibrary] = useState<MonsterLibrary>();
-  const main = mainGroup(build);
+  const main = mainSkillGroup(build);
   if (main === undefined) {
     return undefined;
   }
   const { group, groupIndex } = main;
-  const active = mainActiveSkill(group);
+  const active = clampOneBased(group.main_active_skill, group.active_skills.length);
   return (
     <div className="skill-choices" role="group" aria-label="Main skill choices">
-      {group.active_skills.length > 1 && (
+      {active !== undefined && group.active_skills.length > 1 && (
         <HeaderSelect
           label="Active Skill"
           ariaLabel="Main active skill"
