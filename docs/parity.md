@@ -133,21 +133,23 @@ upstream save differs and is not in the ledger.
 
 ## Current Status
 
-Scores of the 96-build corpus in `pobrs-parity` at `4594012`. The match rate is
+Scores of the 120-build corpus in `pobrs-parity` at `6d9177c`. The match rate is
 the mean over the builds of a set. Run the following command to reproduce them:
 
 ```sh
 pob-parity verify --corpus <pobrs-parity> --data <dir> --ledger crates/pob-parity/ledger
 ```
 
-| Corpus               | Builds | Match rate                                            |
-| -------------------- | -----: | ----------------------------------------------------- |
-| `poe1-synthetic`     |     17 | 100.0% (10,872 exact, 136 in tolerance, 0 mismatched) |
-| `poe2-synthetic`     |     40 | 100.0% (30,251 exact, 727 in tolerance, 0 mismatched) |
-| `poe1` (real builds) |     19 | 100.0% (13,479 exact, 327 in tolerance, 0 mismatched) |
-| `poe2` (real builds) |     20 | 100.0% (15,755 exact, 360 in tolerance, 0 mismatched) |
+| Corpus               | Builds | Match rate                                               |
+| -------------------- | -----: | -------------------------------------------------------- |
+| `poe1-synthetic`     |     17 | 100.0% (10,872 exact, 136 in tolerance, 0 mismatched)    |
+| `poe2-synthetic`     |     64 | 100.0% (45,239 exact, 1,172 in tolerance, 13 mismatched) |
+| `poe1` (real builds) |     19 | 100.0% (13,479 exact, 327 in tolerance, 0 mismatched)    |
+| `poe2` (real builds) |     20 | 99.9% (15,719 exact, 351 in tolerance, 10 mismatched)    |
 
-No build has an unimplemented key.
+The mismatched and unimplemented keys are in two ledgered builds: `poe2/pobbin_zR53CdqLtKa4` (10
+mismatched, 4 unimplemented) and `synthetic/poe2/tree_1_0_warrior_smith_of_kitava` (13 mismatched).
+Both come from upstream bugs; see [Ledger Entries of Upstream Bugs](#ledger-entries-of-upstream-bugs).
 
 ## Effect Matrix
 
@@ -279,13 +281,13 @@ Each failing case is in the ledger.
 | poe1 | `tree`    |   535 |   535 |    0 |            0 |       254 |
 | poe1 | `uniques` | 1,344 | 1,344 |    0 |            0 |         0 |
 | poe1 | All       | 9,167 | 9,146 |    0 |           21 |     4,409 |
-| poe2 | `bases`   | 2,422 | 2,422 |    0 |            0 |        24 |
-| poe2 | `config`  |   274 |   262 |    0 |           12 |       355 |
-| poe2 | `mods`    | 2,555 | 2,555 |    0 |            0 |     1,760 |
-| poe2 | `skills`  | 1,203 | 1,203 |    0 |            0 |         8 |
-| poe2 | `tree`    |   248 |   248 |    0 |            0 |       131 |
+| poe2 | `bases`   | 2,571 | 2,570 |    1 |            0 |        25 |
+| poe2 | `config`  |   279 |   267 |    0 |           12 |       362 |
+| poe2 | `mods`    | 1,988 | 1,988 |    0 |            0 |     1,741 |
+| poe2 | `skills`  | 1,617 | 1,608 |    9 |            0 |        11 |
+| poe2 | `tree`    |   268 |   268 |    0 |            0 |       211 |
 | poe2 | `uniques` |   430 |   430 |    0 |            0 |        13 |
-| poe2 | All       | 7,132 | 7,120 |    0 |           12 |     2,291 |
+| poe2 | All       | 7,153 | 7,131 |   10 |           12 |     2,363 |
 
 ## Variations
 
@@ -364,20 +366,28 @@ the engine does not emit.
 | poe1 | All        | 1,756 | 1,732 |    0 |           24 |
 | poe2 | `config`   |    35 |    31 |    0 |            4 |
 | poe2 | `disabled` |     7 |     7 |    0 |            0 |
-| poe2 | `granted`  |   231 |   231 |    0 |            0 |
-| poe2 | `items`    |   650 |   632 |    0 |           18 |
-| poe2 | `party`    |     6 |     6 |    0 |            0 |
-| poe2 | `skills`   |   620 |   598 |    1 |           21 |
-| poe2 | All        | 1,549 | 1,505 |    1 |           43 |
+| poe2 | `granted`  |   245 |   243 |    2 |            0 |
+| poe2 | `items`    |   650 |   626 |    7 |           17 |
+| poe2 | `party`    |     6 |     5 |    1 |            0 |
+| poe2 | `skills`   |   620 |   497 |   88 |           35 |
+| poe2 | All        | 1,563 | 1,409 |   98 |           56 |
 
-Only two entries remain in `crates/pob-parity/ledger/` (PoE 1 has no ledger entries):
+### Ledger Entries of Upstream Bugs
 
-- `poe2/variations/skills/wS-S5R5EYZfC/wand_stale_last` (`poe2/variations/skills.txt`): Upstream
-  selects `Punch` only on its first calculation after tree load because `CalcSetup.lua` checks
-  `CanExplode` before mutating `WeaponSet1` onto `node.modList` and restarts `initEnv` without
-  re-clamping `mainSocketGroup`. Later calculations select `CrushingFearPlayer`, as `pobrs` does.
-- `poe2/output/MainHand` (`poe2/output.txt`): Only `poe2/variations/skills/wS-S5R5EYZfC/wand_stale_last`
-  misses values in `MainHand`, because of that differing active skill selection.
+`crates/pob-parity/ledger/` has 147 entries, each with a reason; PoE 1 has none. Each comes from
+an upstream bug at the pinned commit, or from a first-calculation quirk of upstream:
+
+| Upstream bug                                                                                                                                                                                                                                            | Entries |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------: |
+| `CharacterMeleeSkills.lua` keys many off hands as `"Any"`, which `CalcSetup.lua` never looks up, so upstream grants no default attack for bows, crossbows, maces, quarterstaves, and spears with a buckler. `pobrs` falls back to `(main hand, "Any")`. |      68 |
+| Living Lightning II shows its minion skills on the player, where their `timeOverride` is 0, so upstream computes an infinite speed. `pobrs` ignores a `timeOverride` of 0.                                                                              |      75 |
+| `ItemsTab.lua` `IsItemValidForSlot` matches `"Mana Flask"` in the base name, so upstream unequips `Anemic Flask`.                                                                                                                                       |       1 |
+| The `1_0` tree has no `applyToArmour` node, so Smith's Masterwork counts no notable upstream. `pobrs` reads the stat text.                                                                                                                              |       1 |
+| Upstream selects `Punch` only on its first calculation after a tree load (`wS-S5R5EYZfC/wand_stale_last` and its `MainHand` table).                                                                                                                     |       2 |
+
+The effect matrix leaves out `Acidic Concoction stat set 2` and `Earthquake stat set 2`
+(`tools/parity/matrix/excluded.lua`): upstream applies their two radius stats in `pairs` order, which
+LuaJIT changes for each process.
 
 ## Build Planner Files
 
