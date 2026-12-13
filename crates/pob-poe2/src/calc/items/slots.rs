@@ -16,6 +16,7 @@ pub(in crate::calc) fn record_slot_flags(env: &Env, out: &mut CalcOutput) {
     for name in [
         "AdditionalRingSlot",
         "AdditionalWeaponSet",
+        "EnableProsperosCoins",
         "SocketRunesOnCharacter",
     ] {
         if env.has_flag(name) {
@@ -92,7 +93,7 @@ pub(in crate::calc) fn item_socketed_jewel(
 /// Number of sockets of an equipment item that can hold jewels.
 #[must_use]
 pub fn jewel_socket_count(item: &RawItem) -> u32 {
-    Item::from_raw_item(item).jewel_sockets
+    Item::from_raw_item(item, None).jewel_sockets
 }
 
 /// Whether a jewel with base `jewel_base` fits the jewel sockets of `item`.
@@ -101,7 +102,7 @@ pub fn jewel_socket_count(item: &RawItem) -> u32 {
 /// `canSocketJewelBase` and `IsItemValidForSlot`). An item without such a line takes any base.
 #[must_use]
 pub fn jewel_socket_accepts(item: &RawItem, jewel_base: &str) -> bool {
-    let item = Item::from_raw_item(item);
+    let item = Item::from_raw_item(item, None);
     let allowed: Vec<String> = item
         .active_lines()
         .into_iter()
@@ -192,13 +193,29 @@ pub(super) fn disabled_slots(
     off
 }
 
+/// Equipment slots unlocked by passive tree modifiers or the active item set.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SlotUnlocks {
+    /// `AdditionalRingSlot` unlocks `Ring 3`.
+    pub third_ring: bool,
+    /// `AdditionalWeaponSet` (or an active `weapon_set == 3`) unlocks `Weapon 1/2 Set 3`.
+    pub third_weapon_set: bool,
+    /// `EnableProsperosCoins` unlocks `Prospero's Coin 1/2`.
+    pub prosperos_coins: bool,
+}
+
 /// Whether the passives make an equipment slot available.
 #[must_use]
-pub fn equipment_slot_available(slot: &str, third_ring: bool, third_weapon_set: bool) -> bool {
+pub fn equipment_slot_available(slot: &str, unlocks: SlotUnlocks) -> bool {
     if slot == "Ring 3" {
-        return third_ring;
+        unlocks.third_ring
+    } else if slot.starts_with("Prospero's Coin") {
+        unlocks.prosperos_coins
+    } else if weapon_slot_set(slot) == Some(3) {
+        unlocks.third_weapon_set
+    } else {
+        true
     }
-    weapon_slot_set(slot) != Some(3) || third_weapon_set
 }
 
 /// Whether the item in `slot` counts. `has_flag` tells whether the passives set a flag.
@@ -210,7 +227,10 @@ pub(in crate::calc) fn valid_slot(
     has_flag: impl Fn(&str) -> bool,
 ) -> bool {
     if slot.name == "Ring 3" {
-        return equipment_slot_available(&slot.name, has_flag("AdditionalRingSlot"), true);
+        return has_flag("AdditionalRingSlot");
+    }
+    if slot.name.starts_with("Prospero's Coin") {
+        return has_flag("EnableProsperosCoins");
     }
     if weapon_slot_set(&slot.name) == Some(3)
         && set.weapon_set != 3
@@ -284,9 +304,9 @@ fn off_hand_compatible(
     data: &GameDataBundle,
     has_flag: impl FnOnce(&str) -> bool,
 ) -> Option<bool> {
-    let off = Item::from_raw_item(off);
+    let off = Item::from_raw_item(off, Some(data));
     let off_base = find_base(data, &off)?;
-    let Some(main) = main.map(Item::from_raw_item) else {
+    let Some(main) = main.map(|main| Item::from_raw_item(main, Some(data))) else {
         return Some(fits_main_hand(None, off_base, off.rarity));
     };
     Some(find_base(data, &main).is_none_or(|main| {

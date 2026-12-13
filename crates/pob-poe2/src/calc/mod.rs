@@ -31,8 +31,9 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
 pub use breakdown::{CalcError, SUPPORTED_BREAKDOWN_STATS, stat_breakdown, stat_breakdown_with};
+pub(crate) use items::is_base_skill_implicit;
 pub use items::{
-    base_weapon_slot_name, equipment_off_hand_compatible, equipment_slot_available,
+    SlotUnlocks, base_weapon_slot_name, equipment_off_hand_compatible, equipment_slot_available,
     jewel_socket_accepts, jewel_socket_count, weapon_set_slot_name, weapon_slot_in_use,
     weapon_slot_set,
 };

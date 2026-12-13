@@ -226,7 +226,7 @@ fn grants_without_reservation(
     doc.items
         .iter()
         .find(|item| item.id == id)
-        .and_then(|raw| find_base(data, &Item::from_raw_item(raw)))
+        .and_then(|raw| find_base(data, &Item::from_raw_item(raw, Some(data))))
         .is_some_and(|base| base.granted_skills_have_no_reservation)
 }
 

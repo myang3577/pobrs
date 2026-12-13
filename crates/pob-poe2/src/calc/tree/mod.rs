@@ -29,7 +29,7 @@ use timeless::over_limit_sockets;
 
 use super::Poe2GameData;
 use super::buffs::scale_one;
-use super::items::apply_jewel;
+use super::items::{SlotUnlocks, apply_jewel};
 use super::setup::{Env, active_item_set};
 use crate::mod_parser::{ParseResult, keystone_mods, parse_mod, parse_mod_with_source};
 
@@ -177,6 +177,30 @@ fn switched_node<'a>(doc: &BuildDocument, node: &'a TreeNode) -> Cow<'a, TreeNod
     }
 }
 
+/// Visits each parsed modifier of every allocated passive node in the active weapon set.
+fn for_each_allocated_node_mod(
+    tree: &PassiveTreeData,
+    doc: &BuildDocument,
+    spec: &TreeSpec,
+    skipped: &BTreeSet<u32>,
+    mut visit: impl FnMut(Mod),
+) {
+    for node in spec
+        .nodes
+        .iter()
+        .filter(|id| !skipped.contains(id))
+        .filter_map(|id| tree.node(*id))
+    {
+        for stat in &switched_node(doc, node).stats {
+            for line in stat.split('\n').filter(|line| !line.is_empty()) {
+                for m in parse_mod_with_source(line, "").mods {
+                    visit(m);
+                }
+            }
+        }
+    }
+}
+
 /// Sums of `SmallPassiveSkillEffect` and `NonUniqueTimeLostJewelRadius` (`INC`) from allocated
 /// passive nodes (`CalcSetup.lua:422`, `CalcSetup.lua:1299`).
 pub(super) fn tree_node_inc_totals(
@@ -187,29 +211,42 @@ pub(super) fn tree_node_inc_totals(
 ) -> (f64, f64) {
     let mut small = 0.0;
     let mut time_lost = 0.0;
-    for node in spec
-        .nodes
-        .iter()
-        .filter(|id| !skipped.contains(id))
-        .filter_map(|id| tree.node(*id))
-    {
-        for line in &switched_node(doc, node).stats {
-            for m in parse_mod_with_source(line, "").mods {
-                if m.mod_type != ModType::Inc {
-                    continue;
-                }
-                let Some(val) = m.value.as_number() else {
-                    continue;
-                };
-                match m.name.as_str() {
-                    "SmallPassiveSkillEffect" => small += val,
-                    "NonUniqueTimeLostJewelRadius" => time_lost += val,
-                    _ => {}
-                }
-            }
+    for_each_allocated_node_mod(tree, doc, spec, skipped, |m| {
+        if m.mod_type != ModType::Inc {
+            return;
         }
-    }
+        let Some(val) = m.value.as_number() else {
+            return;
+        };
+        match m.name.as_str() {
+            "SmallPassiveSkillEffect" => small += val,
+            "NonUniqueTimeLostJewelRadius" => time_lost += val,
+            _ => {}
+        }
+    });
     (small, time_lost)
+}
+
+/// Equipment slots unlocked by allocated passive nodes (`PassiveSpec.lua:1334-1340`).
+pub(super) fn tree_slot_flags(
+    tree: &PassiveTreeData,
+    doc: &BuildDocument,
+    spec: &TreeSpec,
+    skipped: &BTreeSet<u32>,
+) -> SlotUnlocks {
+    let mut unlocks = SlotUnlocks::default();
+    for_each_allocated_node_mod(tree, doc, spec, skipped, |m| {
+        if m.mod_type != ModType::Flag || m.value != ModValue::Bool(true) {
+            return;
+        }
+        match m.name.as_str() {
+            "AdditionalRingSlot" => unlocks.third_ring = true,
+            "AdditionalWeaponSet" => unlocks.third_weapon_set = true,
+            "EnableProsperosCoins" => unlocks.prosperos_coins = true,
+            _ => {}
+        }
+    });
+    unlocks
 }
 
 /// Nodes that belong only to weapon sets that the item set does not use.

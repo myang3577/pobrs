@@ -16,6 +16,7 @@ mod slots;
 mod worn;
 
 pub use base::find_base;
+pub(crate) use base::is_base_skill_implicit;
 pub(super) use bonus_effect::apply as apply_bonus_effects;
 pub(super) use breakdown::{breakdown_item_source, colored_item_name};
 pub use card::{build_planner_item_text, item_card};
@@ -30,7 +31,7 @@ use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 use runes::RuneScaling;
 pub use runes::{character as character_runes, compatible_runes, resolved_runes, rune_influences};
 pub use slots::{
-    base_weapon_slot_name, equipment_off_hand_compatible, equipment_slot_available,
+    SlotUnlocks, base_weapon_slot_name, equipment_off_hand_compatible, equipment_slot_available,
     jewel_socket_accepts, jewel_socket_count, weapon_set_slot_name, weapon_slot_in_use,
     weapon_slot_set,
 };
@@ -107,14 +108,17 @@ pub(super) fn apply_items(
     )
     .unwrap_or(0);
     // At this point, all modifiers come from passive skills and custom modifiers. Only they can
-    // give the third ring slot, the third weapon set, and change the bonuses from a focus.
+    // give extra ring, weapon set, or Prospero's Coin slots and change the bonuses from a focus.
     env.gear.focus_bonus = bonus_effect::increased(env, "Focus");
-    let third_ring = env.has_flag("AdditionalRingSlot");
-    let third_weapon_set = set.weapon_set == 3 || env.has_flag("AdditionalWeaponSet");
+    let unlocks = SlotUnlocks {
+        third_ring: env.has_flag("AdditionalRingSlot"),
+        third_weapon_set: set.weapon_set == 3 || env.has_flag("AdditionalWeaponSet"),
+        prosperos_coins: env.has_flag("EnableProsperosCoins"),
+    };
     let disabled = disabled_slots(env, doc, set, data);
     runes::character::apply(env, set, data);
     for slot in set.slots.iter().filter(|s| s.item_id != 0) {
-        if !equipment_slot_available(&slot.name, third_ring, third_weapon_set)
+        if !equipment_slot_available(&slot.name, unlocks)
             || disabled.contains(item_slot(&slot.name))
         {
             continue;
@@ -215,7 +219,7 @@ pub(super) fn allocated_name(text: &str) -> Option<&str> {
 
 /// Enabled modifier lines of an item. Catalysts, magnitudes, and runes do not scale their values.
 pub(super) fn unscaled_lines(raw: &RawItem) -> Vec<String> {
-    Item::from_raw_item(raw)
+    Item::from_raw_item(raw, None)
         .active_lines()
         .into_iter()
         .filter(|line| !line.has(LineFlag::Disabled))
@@ -245,7 +249,7 @@ pub(super) fn jewel_radius_label(raw: &RawItem) -> Option<String> {
 }
 
 fn read_item(raw: &RawItem, data: &GameDataBundle) -> Item {
-    let mut item = Item::from_raw_item(raw);
+    let mut item = Item::from_raw_item(raw, Some(data));
     item.resolve_values(&data.mod_scalability);
     item
 }
@@ -437,13 +441,11 @@ fn finalize_item(
         let inc = locals.get("Spirit", ModType::Inc);
         Some((base_spirit * (1.0 + inc / 100.0)).round())
     });
-    // Only allocated passives can forbid the Spirit of items (`CalcSetup.lua:1739`).
+    // Only allocated passives can forbid the Spirit of items (`CalcSetup.lua:1749`).
     let spirit_value = spirit_value.filter(|_| !env.tree_flag("CannotGainSpiritFromEquipment"));
-    // The source is the title of the item, not an `Item` source, so the "Base from Gear" row
-    // leaves it out (`CalcSetup.lua:1740`).
     if let Some(spirit) = spirit_value {
         env.db
-            .add_mod(Mod::number("Spirit", ModType::Base, spirit).with_source(&item.name));
+            .add_mod(Mod::number("Spirit", ModType::Base, spirit).with_source(&ctx.source));
     }
     if let Some(base_def) = base {
         record_base_equipment(

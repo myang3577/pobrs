@@ -3,6 +3,7 @@
 use std::ops::Range;
 
 use pob_core::build_xml::RawItem;
+use pob_data_gen::game_data::GameDataBundle;
 
 use super::Item;
 use super::parse::{ModSection, parse_item_seeded, parse_with_sources};
@@ -20,16 +21,17 @@ pub struct CraftModSource {
 impl Item {
     /// Parses a build XML item. The `variant` and `variantAlt*` attributes seed the selection,
     /// and `Selected Variant` lines in the text override them. `<ModRange>` values are applied
-    /// like upstream.
+    /// like upstream. With game data, the base implicits of in-game text are implicits (see
+    /// [`super::parse_item_with_data`]).
     #[must_use]
-    pub fn from_raw_item(raw: &RawItem) -> Self {
-        let mut item = Self::parse_raw_item(raw);
+    pub fn from_raw_item(raw: &RawItem, data: Option<&GameDataBundle>) -> Self {
+        let mut item = Self::parse_raw_item(raw, data);
         item.apply_mod_ranges(&raw.mod_ranges);
         item
     }
 
-    pub(crate) fn parse_raw_item(raw: &RawItem) -> Self {
-        parse_item_seeded(&raw.text, Self::variant_seed(raw))
+    pub(crate) fn parse_raw_item(raw: &RawItem, data: Option<&GameDataBundle>) -> Self {
+        parse_item_seeded(&raw.text, Self::variant_seed(raw), data)
     }
 
     fn variant_seed(raw: &RawItem) -> Self {
@@ -53,9 +55,13 @@ impl Item {
 
     /// Parses the item and locates its modifier lines for text editing.
     #[must_use]
-    pub fn craft_sources(raw: &RawItem) -> (Self, Vec<CraftModSource>) {
+    pub fn craft_sources(
+        raw: &RawItem,
+        data: Option<&GameDataBundle>,
+    ) -> (Self, Vec<CraftModSource>) {
         let mut sources = Vec::new();
-        let parsed = parse_with_sources(&raw.text, Self::variant_seed(raw), Some(&mut sources));
+        let parsed =
+            parse_with_sources(&raw.text, Self::variant_seed(raw), Some(&mut sources), data);
         let indexed: Vec<_> = raw
             .text
             .lines()

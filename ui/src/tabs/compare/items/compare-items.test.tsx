@@ -9,6 +9,8 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 import type { IpcClient } from "../../../backend/types";
 import { compareWithChanged } from "../test-helpers";
+import { demoBuild } from "../../../backend/mock-demo";
+import { equipmentRows } from "./item-rows";
 
 const LOOP = "Rarity: RARE\nGale Loop\nSteel Ring\n+20 to Strength\n+5 to Dexterity";
 const JEWEL = "Rarity: UNIQUE\nLioneye's Fall\nViridian Jewel\nRadius: Medium\n+1 to Strength";
@@ -158,7 +160,6 @@ describe("items view of the compare tab", () => {
   });
 
   it("lists Weapon 1 Set 3 and Weapon 2 Set 3 rows for PoE 2 when either build has 3 weapon sets", async () => {
-    const { equipmentRows } = await import("./item-rows");
     const { parseBuildView } = await import("../../../backend/validate/build-view");
     const { VALID_BUILD_VIEW } = await import("../../../testing/fixtures/build-view");
     const base = parseBuildView(
@@ -185,6 +186,30 @@ describe("items view of the compare tab", () => {
       "Weapon 2 Swap",
       "Weapon 1 Set 3",
       "Weapon 2 Set 3",
+    ]);
+  });
+
+  it("shows Prospero's Coins after Ring 3 in PoE 2 only when either build has them", () => {
+    const primary = demoBuild("poe2", true);
+    const plain = equipmentRows(primary, demoBuild("poe2", true)).map((row) => row.label);
+    expect(plain).not.toContain("Prospero's Coin 1");
+    expect(plain).not.toContain("Prospero's Coin 2");
+    const withCoins = {
+      ...demoBuild("poe2", true),
+      equipment_slots: [
+        ...primary.equipment_slots,
+        "Ring 3",
+        "Prospero's Coin 1",
+        "Prospero's Coin 2",
+      ],
+    };
+    const labels = equipmentRows(primary, withCoins).map((row) => row.label);
+    const ring3Index = labels.indexOf("Ring 3");
+    expect(labels.slice(ring3Index, ring3Index + 4)).toStrictEqual([
+      "Ring 3",
+      "Prospero's Coin 1",
+      "Prospero's Coin 2",
+      "Belt",
     ]);
   });
 });

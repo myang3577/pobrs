@@ -56,13 +56,28 @@ impl StageTracker {
             Stage::FindImplicit
                 if item_level_seen
                     && !line.contains(" (implicit)")
-                    && !line.contains(" (enchant)") =>
+                    && !line.contains(" (enchant)")
+                    && !line.contains(" (rune)") =>
             {
                 self.found_explicit = true;
                 Stage::Explicit
             }
             other => other,
         };
+    }
+
+    /// Enters the implicit stage when a new section before explicits holds only granted skills.
+    pub(super) fn on_granted_skill_section(&mut self, is_section: impl FnOnce() -> bool) -> bool {
+        if !self.check_section || matches!(self.stage, Stage::Explicit | Stage::Done) {
+            return false;
+        }
+        if !is_section() {
+            return false;
+        }
+        self.check_section = false;
+        self.stage = Stage::Implicit;
+        self.found_implicit = true;
+        true
     }
 
     /// An `Implicit: N` spec enters the explicit stage without marking an explicit section seen.
@@ -105,4 +120,39 @@ impl StageTracker {
             Stage::Done => false,
         }
     }
+}
+
+/// Copied items list granted skills in their own section, without an `(implicit)` tag
+/// (`isGrantedSkillSection` in upstream `Item.lua`).
+pub(super) fn is_granted_skill_section(lines: &[&str], start: usize, separator: &str) -> bool {
+    let mut found_skill = false;
+    for &raw in &lines[start..] {
+        if raw == separator {
+            break;
+        }
+        let cleaned = strip_brace_blocks(raw);
+        let trimmed = cleaned.trim();
+        if !trimmed.is_empty() {
+            if !trimmed.starts_with("Grants Skill:") {
+                return false;
+            }
+            found_skill = true;
+        }
+    }
+    found_skill
+}
+
+/// Removes balanced `{...}` blocks from a line, matching Lua `gsub("%b{}", "")`.
+fn strip_brace_blocks(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut depth = 0usize;
+    for ch in text.chars() {
+        match ch {
+            '{' => depth += 1,
+            '}' if depth > 0 => depth -= 1,
+            _ if depth == 0 => out.push(ch),
+            _ => {}
+        }
+    }
+    out
 }

@@ -10,7 +10,8 @@ use pob_data_gen::game_data::BaseItemDef;
 use pob_data_gen::tree::NodeKind;
 use serde::{Deserialize, Serialize};
 
-use super::slots::{accepted_build_slots, equipment_slots, equipment_socket, is_unique};
+use super::slot_fit::{accepted_build_slots, is_unique};
+use super::slots::{equipment_slots, equipment_socket};
 use crate::evaluate::{available_workers, evaluate_parallel, stat_deltas};
 use crate::state::AppState;
 use crate::state::edit::{active_spec_mut, not_found};

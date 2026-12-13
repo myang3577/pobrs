@@ -429,7 +429,7 @@ pub(super) fn parsed_sources(
             (ParsedProperties::poe1(parsed), sources)
         }
         Game::Poe2 => {
-            let (parsed, sources) = Item::craft_sources(raw);
+            let (parsed, sources) = Item::craft_sources(raw, reader.data());
             let sources = sources
                 .into_iter()
                 .map(|source| Source {

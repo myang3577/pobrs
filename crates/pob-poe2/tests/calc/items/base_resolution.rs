@@ -140,3 +140,34 @@ fn variant_selects_the_base() -> Result<(), String> {
     assert_base(&text(1), "Hammer/Crit")?;
     assert_base(&text(2), "Sceptre/Fire")
 }
+
+#[test]
+fn renamed_pre_1_0_bases_resolve_without_joining_the_base_list() -> Result<(), String> {
+    let bundle: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe2",
+        "upstream_commit": "test",
+        "bases": [
+            base("Body/Adorned", "Adorned Coat", "Body Armour", &[("req_level", json!(30))]),
+            base("Boots/Studded", "Studded Boots", "Boots", &[("req_level", json!(20))]),
+        ],
+        "renamed_bases": {
+            "Armoured Vest": "Adorned Coat",
+            "Steeltoe Boots": "Studded Boots",
+        },
+        "gems": [],
+        "skills": [],
+    })))
+    .map_err(|e| e.to_string())?;
+    assert!(bundle.bases.iter().all(|b| b.name != "Armoured Vest"));
+    let rare = parse_item("Rarity: RARE\nDoom Shell\nArmoured Vest\nImplicits: 0");
+    assert_eq!(
+        find_base(&bundle, &rare).and_then(|b| b.base_id.as_deref()),
+        Some("Body/Adorned")
+    );
+    let magic = parse_item("Rarity: MAGIC\nSturdy Steeltoe Boots of the Fox\nImplicits: 0");
+    assert_eq!(
+        find_base(&bundle, &magic).and_then(|b| b.base_id.as_deref()),
+        Some("Boots/Studded")
+    );
+    Ok(())
+}

@@ -117,6 +117,8 @@ const POE2_SLOTS: readonly string[] = [
   "Arm 2",
   "Leg 1",
   "Leg 2",
+  "Prospero's Coin 1",
+  "Prospero's Coin 2",
 ];
 
 const SOCKETABLE_SLOTS: readonly string[] = [

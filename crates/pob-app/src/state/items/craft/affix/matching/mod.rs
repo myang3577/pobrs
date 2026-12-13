@@ -83,7 +83,7 @@ pub(in crate::state::items::craft) fn affix_slot_limits(
                 }
             }
             "Graft" => (2, 2),
-            "Flask" | "Charm" | "Tincture" => (1, 1),
+            "Flask" | "Charm" | "Tincture" | "Prospero's Coin" => (1, 1),
             _ => (3, 3),
         },
         _ => (0, 0),

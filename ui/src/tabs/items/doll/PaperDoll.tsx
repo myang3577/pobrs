@@ -44,11 +44,8 @@ interface PaperDollProps {
   readonly onDropItem?: ((itemId: number, slot: string) => Promise<boolean>) | undefined;
 }
 
-/** Slots below the grid. Limbs of PoE 2, and Grafts or the Wickerman of PoE 1. */
-const OTHER_SLOTS_LABEL: Readonly<Record<Game, string>> = {
-  poe1: "Other slots",
-  poe2: "Limbs",
-};
+/** Slots below the grid: PoE 2 limbs and Prospero's Coins, and PoE 1 grafts or Wickerman. */
+const OTHER_SLOTS_LABEL = "Other slots";
 const NO_STYLE: CSSProperties = {};
 const NO_SOCKETS: readonly string[] = [];
 
@@ -165,7 +162,7 @@ function PaperDoll({
         {consumableSlots.map((slot) => renderSlot(slot, NO_STYLE))}
       </div>
       {others.length > 0 && (
-        <div className="doll-strip" role="group" aria-label={OTHER_SLOTS_LABEL[game]}>
+        <div className="doll-strip" role="group" aria-label={OTHER_SLOTS_LABEL}>
           {others.map((slot) => renderSlot(slot, NO_STYLE))}
         </div>
       )}
