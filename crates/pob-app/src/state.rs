@@ -33,6 +33,7 @@ pub use base_items::{
 pub use config::{ConfigChoiceView, ConfigOptionView, ConfigSectionView, CustomModifierInput};
 pub(crate) use edit::active_skill_set_ref;
 use gems::GemRankingCache;
+pub(crate) use gems::find_choice_group;
 pub use gems::{
     ActiveSkillOption, GemCorruption, GemCost, GemEffectTooltip, GemOption, GemPaste, GemPick,
     GemRankEntry, GemRankStat, GemRankingBatch, GemRankingResult, GemRankingSnapshot,
@@ -42,7 +43,6 @@ pub use gems::{
     gem_ranking_workers, gem_skill, gem_spec_color, group_active_skill_options, group_source,
     is_granted_gem, optimise_sockets_states, vaal_gem_skills,
 };
-pub(crate) use gems::{find_choice_group, swap_calcs_choices};
 use history::History;
 pub(crate) use items::active_item_set_ref;
 pub use items::{

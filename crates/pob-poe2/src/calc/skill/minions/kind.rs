@@ -139,14 +139,24 @@ pub(in crate::calc) fn minion_skill<'a>(
     let number = choice.and_then(|choice| choice.skill).unwrap_or(1).max(1);
     let index = usize::try_from(number - 1).map_or(last, |index| index.min(last));
     let skill = skills[index];
-    let stat_set = u32::try_from(index + 1)
-        .ok()
-        .and_then(|number| choice?.stat_set(&summon.id, number))
-        .and_then(|set| usize::try_from(set.checked_sub(1)?).ok())
-        .filter(|set| *set < skill.stat_sets.len());
     Some(MinionSkill {
         skill,
         index,
-        stat_set_index: stat_set.unwrap_or(0),
+        stat_set_index: stat_set_index(summon, (index, skill), choice),
     })
+}
+
+/// The index of the stat set that `choice` selects for the skill `skill` at `index` of the minion
+/// of `summon`.
+pub(in crate::calc) fn stat_set_index(
+    summon: &SkillDef,
+    (index, skill): (usize, &SkillDef),
+    choice: Option<&MinionChoice>,
+) -> usize {
+    u32::try_from(index + 1)
+        .ok()
+        .and_then(|number| choice?.stat_set(&summon.id, number))
+        .and_then(|set| usize::try_from(set.checked_sub(1)?).ok())
+        .filter(|set| *set < skill.stat_sets.len())
+        .unwrap_or(0)
 }

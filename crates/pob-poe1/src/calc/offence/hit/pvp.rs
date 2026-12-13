@@ -22,18 +22,10 @@ pub(in crate::calc) fn scaled_damage(
     time: f64,
     non_elemental: f64,
 ) -> f64 {
-    let portion = |exponent: f64, divisor: f64, share: f64| {
-        (damage / time / divisor).powf(exponent) * time * divisor * share
-    };
-    portion(
-        misc.pvp_non_elemental_exponent,
-        misc.pvp_non_elemental_divisor,
-        non_elemental,
-    ) + portion(
-        misc.pvp_elemental_exponent,
-        misc.pvp_elemental_divisor,
-        1.0 - non_elemental,
-    )
+    misc.pvp
+        .scaling()
+        .hit(damage, time, non_elemental, 1.0)
+        .total
 }
 
 /// Sets the player versus player damage of each hit pass of a skill when the config has its

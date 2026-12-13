@@ -101,6 +101,24 @@ pub fn stat_breakdown(
     mode: CalcMode,
     stat_key: &str,
 ) -> Result<Option<StatBreakdown>, CalcError> {
+    stat_breakdown_with(build, data, (mode, None), stat_key)
+}
+
+/// Calculates the modifier breakdown of a supported `PoE` 2 `mainOutput` stat in `mode`, with
+/// the group `calcs_group` of the active skill set and its Calcs tab choices as the main group, or
+/// with the main group when it is `None`.
+///
+/// Returns `Ok(None)` for an unsupported stat or an absent numeric output.
+///
+/// # Errors
+///
+/// Returns an error when a supported stat is requested for another game or an unknown class.
+pub fn stat_breakdown_with(
+    build: &BuildDocument,
+    data: &Poe2GameData<'_>,
+    (mode, calcs_group): (CalcMode, Option<usize>),
+    stat_key: &str,
+) -> Result<Option<StatBreakdown>, CalcError> {
     if !SUPPORTED_BREAKDOWN_STATS.contains(&stat_key) {
         return Ok(None);
     }
@@ -113,6 +131,7 @@ pub fn stat_breakdown(
     let mut breakdown = StatBreakdown::new(stat_key);
     let request = CalcRequest {
         mode,
+        calcs_group,
         ..CalcRequest::default()
     };
     let result = calculate_with(build, *data, Some(&mut breakdown), &request);

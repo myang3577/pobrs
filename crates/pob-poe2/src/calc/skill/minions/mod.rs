@@ -25,12 +25,14 @@ use crate::calc::offence::{ResolvedSkill, apply_minion_skill_conditions, resolve
 use crate::calc::output::CalcOutput;
 use crate::calc::setup::Env;
 use crate::calc::{defence, ehp};
+pub(in crate::calc) use base::minion_level;
 pub(in crate::calc) use buffs::{
     MinionBuff, inner_mods, list_entry_mod, listed_mods, minion_modifiers,
 };
 use kind::MinionSkill;
 pub(in crate::calc) use kind::{
     MinionKind, Origin, RaisedMinions, minion_kind, minion_kinds, minion_skill, minion_skills,
+    stat_set_index,
 };
 pub(in crate::calc) use party::{PartyMinionBuff, PartyMinionBuffs, PartyRule};
 pub(in crate::calc) use umbral_well::apply_umbral_souls;
@@ -153,7 +155,7 @@ pub(in crate::calc) fn main_minion_skill<'a>(
     let choice = summon.gem.map(|gem| &gem.minion);
     let kind = minion_kind(env, summon.skill, choice, data)?;
     let skill = minion_skill(&kind, summon.skill, &resolved.setup, choice, data)?.skill;
-    let level = base::minion_level(env, &resolved.setup, resolved.level, constants);
+    let level = minion_level(env, &resolved.setup, resolved.level, constants);
     Some((skill, skill.level_for_minion(level)))
 }
 
@@ -181,7 +183,7 @@ fn minion_env<'a>(
     items: Option<Env<'static>>,
     constants: &Poe2Constants,
 ) -> Env<'a> {
-    let level = base::minion_level(env, &resolved.setup, skill_level, constants);
+    let level = minion_level(env, &resolved.setup, skill_level, constants);
     let mut db = ModDB::new();
     register_high_precision_mods(&constants.high_precision_mods, &mut db.state);
     db.state.actors.insert("parent".to_owned(), &env.db);
@@ -221,7 +223,8 @@ fn minion_env<'a>(
     if umbral_well::soul_effect(env, kind, resolved).is_some() {
         db.add_mod(Mod::flag("DealNoDamage").with_source("Umbral Well"));
     }
-    if db.flag(&["Gigantic"], &EvalConfig::default()) {
+    // `doActorMisc` applies it in the combat modes only (`CalcPerform.lua:534-537`).
+    if env.mode.combat() && db.flag(&["Gigantic"], &EvalConfig::default()) {
         db.add_list(
             &["Life", "Damage"]
                 .map(|name| Mod::number(name, ModType::More, 20.0).with_source("Gigantic")),
