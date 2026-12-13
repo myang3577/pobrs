@@ -400,7 +400,7 @@ fn ailment_stacks(
     duration: f64,
 ) -> f64 {
     let mut stacks = (pass.hit_chance / 100.0) * (chance_per_hit / 100.0) * pass.dps_multiplier;
-    let rate = ailment_hit_rate(pass);
+    let rate = ailment_hit_rate(pass, ctx.hit_speed);
     if rate > 0.0 {
         stacks *= duration * rate;
         if let Some(totems) = ctx.summoned_totems {

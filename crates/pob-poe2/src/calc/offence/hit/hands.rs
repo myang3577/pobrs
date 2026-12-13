@@ -151,6 +151,9 @@ fn is_triggered_at_a_rate(inp: &HitStatsInput<'_>) -> bool {
 fn record_weapon(inp: &HitStatsInput<'_>, prefix: &str, hand: &HandResult, out: &mut CalcOutput) {
     let accuracy = inp.db.combine(&["Accuracy"], &hand.cfg).floor().max(0.0);
     let crit = hand.crit_chance / 100.0;
+    // Upstream computes each pass's TotalDPS with the combined hit rate (`CalcOffence.lua:4812`).
+    let hit_speed = inp.comb.hit_speed.unwrap_or(inp.comb.speed);
+    let total_dps = hand.average_damage * hit_speed * hand.dps_multiplier;
     for (stat, value) in [
         ("Accuracy", accuracy),
         ("AccuracyHitChance", hand.acc_hit_chance),
@@ -160,7 +163,7 @@ fn record_weapon(inp: &HitStatsInput<'_>, prefix: &str, hand: &HandResult, out: 
         ("CritEffect", 1.0 + crit * (hand.crit_multiplier - 1.0)),
         ("CritMultiplier", hand.crit_multiplier),
         ("HitChance", hand.hit_chance),
-        ("TotalDPS", hand.total_dps),
+        ("TotalDPS", total_dps),
         ("enemyBlockChance", hand.enemy_block),
     ] {
         out.set(&format!("{prefix}{stat}"), value);

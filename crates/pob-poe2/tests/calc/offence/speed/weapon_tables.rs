@@ -83,13 +83,16 @@ fn each_weapon_has_its_own_leech() -> Result<(), String> {
     Ok(())
 }
 
-/// Each weapon has its own stored damage, ailment chances, and hit effects.
+/// Each weapon has its own stored damage, ailment chances, and hit effects, while per-hand and
+/// combined `TotalDPS` use the combined harmonic-mean hit rate (`CalcOffence.lua:4812`).
 #[test]
 fn each_weapon_has_its_damage_and_ailment_stats() -> Result<(), String> {
     let out = dual_wield("")?;
     let main = num(&out, "MainHand.PhysicalStoredHitAvg")?;
     assert!(main > 0.0);
     assert_eq!(num(&out, "OffHand.PhysicalStoredHitAvg")?, main);
+    let combined_speed = num(&out, "Speed")?;
+    assert!((combined_speed - 1.5).abs() < 1e-9);
     for hand in ["MainHand", "OffHand"] {
         assert_eq!(num(&out, &format!("{hand}.ScaledDamageEffect"))?, 1.0);
         assert_eq!(num(&out, &format!("{hand}.FreezeDurationMod"))?, 1.0);
@@ -97,7 +100,50 @@ fn each_weapon_has_its_damage_and_ailment_stats() -> Result<(), String> {
             out.number(&format!("{hand}.chillMinimumThreshold"))
                 .is_some()
         );
-        assert!(out.number(&format!("{hand}.TotalDPS")).is_some());
+        let avg_dmg = num(&out, &format!("{hand}.AverageDamage"))?;
+        let hand_dps = num(&out, &format!("{hand}.TotalDPS"))?;
+        assert!(
+            (hand_dps - avg_dmg * combined_speed).abs() < 1e-9,
+            "{hand}.TotalDPS = {hand_dps}, expected {}",
+            avg_dmg * combined_speed
+        );
     }
+    let expected_total = f64::midpoint(
+        num(&out, "MainHand.TotalDPS")?,
+        num(&out, "OffHand.TotalDPS")?,
+    );
+    let total_dps = num(&out, "TotalDPS")?;
+    assert!(
+        (total_dps - expected_total).abs() < 1e-9,
+        "TotalDPS = {total_dps}, expected {expected_total}"
+    );
+    Ok(())
+}
+
+/// Damaging ailment stacks and per-hand ailment DPS use the combined hit rate
+/// (`CalcOffence.lua:5602-5607`), not each weapon's individual speed.
+#[test]
+fn dual_wield_ailment_dps_uses_combined_speed() -> Result<(), String> {
+    let out = dual_wield("10% chance to inflict Bleeding on Hit")?;
+    let combined_speed = num(&out, "Speed")?;
+    assert!((combined_speed - 1.5).abs() < 1e-9);
+    let hit_chance = num(&out, "MainHand.HitChance")? / 100.0;
+    let duration = num(&out, "BleedDuration")?;
+    let expected_stacks = hit_chance * 0.1 * duration * combined_speed;
+    assert!(expected_stacks < 1.0, "expected partial stack uptime");
+    assert!(
+        (num(&out, "BleedStackPotential")? - expected_stacks).abs() < 1e-9,
+        "BleedStackPotential = {}, expected {expected_stacks}",
+        num(&out, "BleedStackPotential")?
+    );
+    let main_bleed = num(&out, "MainHand.BleedDPS")?;
+    let off_bleed = num(&out, "OffHand.BleedDPS")?;
+    let total_bleed = num(&out, "BleedDPS")?;
+    assert!(main_bleed > 0.0);
+    assert!(
+        (main_bleed - off_bleed).abs() < 1e-9,
+        "MainHand.BleedDPS ({main_bleed}) should equal OffHand.BleedDPS ({off_bleed})"
+    );
+    assert!((total_bleed - main_bleed).abs() < 1e-9);
     Ok(())
 }
