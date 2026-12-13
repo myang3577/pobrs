@@ -27,7 +27,7 @@ use crate::calc::setup::Env;
 use crate::calc::{defence, ehp};
 pub(in crate::calc) use base::minion_level;
 pub(in crate::calc) use buffs::{
-    MinionBuff, inner_mods, list_entry_mod, listed_mods, minion_modifiers,
+    MinionBuff, MinionCastBuffs, inner_mods, list_entry_mod, listed_mods, minion_modifiers,
 };
 use kind::MinionSkill;
 pub(in crate::calc) use kind::{

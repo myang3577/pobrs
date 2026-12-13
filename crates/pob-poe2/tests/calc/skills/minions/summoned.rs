@@ -247,3 +247,69 @@ fn absolution_can_count_its_hits_once() -> Result<(), String> {
     );
     Ok(())
 }
+
+#[test]
+fn spectre_and_companion_full_dps_and_bleed_source_name_the_minion() -> Result<(), String> {
+    // Upstream `calcs.getActiveSkillDisplayName`
+    // (`CalcActiveSkill.lua:265-276`, `Calcs.lua:361-376`).
+    let mut data = minion_data();
+    data["skills"][3]["stat_sets"][0]["base_mods"] = json!([{
+        "name": "BleedChance",
+        "mod_type": "BASE",
+        "value": 100.0,
+        "flags": 0,
+        "keyword_flags": 0,
+        "tags": []
+    }]);
+    let group = |skill: &str| {
+        format!(
+            r#"<Skill mainActiveSkill="1" enabled="true" includeInFullDPS="true">
+                <Gem nameSpec="{skill}" skillId="{skill}" level="1" enabled="true" skillMinion="Strong"/></Skill>"#
+        )
+    };
+    let spectre = eval_build_with_raised_minions(
+        &data,
+        r#"<Spectre id="Strong"/>"#,
+        "",
+        &group("SpectreTest"),
+        "",
+    )?;
+    let parts: Vec<_> = spectre
+        .full_dps_parts
+        .iter()
+        .map(|part| {
+            (
+                part.name.as_str(),
+                part.skill_part.as_deref(),
+                part.source.as_deref(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        parts,
+        [
+            ("Spectre: Strong", Some("Strong: Bite"), None),
+            ("Best Bleed DPS", None, Some("Spectre: Strong")),
+        ]
+    );
+    let beast = eval_build_with_raised_minions(
+        &data,
+        r#"<BeastCompanion id="Strong"/>"#,
+        "",
+        &group("BeastTest"),
+        "",
+    )?;
+    let beast_parts: Vec<_> = beast
+        .full_dps_parts
+        .iter()
+        .map(|part| (part.name.as_str(), part.source.as_deref()))
+        .collect();
+    assert_eq!(
+        beast_parts,
+        [
+            ("Companion: Strong", None),
+            ("Best Bleed DPS", Some("Companion: Strong")),
+        ]
+    );
+    Ok(())
+}

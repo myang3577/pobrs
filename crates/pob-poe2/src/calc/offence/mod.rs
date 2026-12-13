@@ -370,10 +370,30 @@ pub(super) fn main_skill_setup(
     Some((resolved.setup, resolved.cfg))
 }
 
-/// Whether any enabled active skill of the build is a totem skill (`CalcPerform.lua:1281-1303`).
-fn any_active_skill_is_totem(doc: &BuildDocument, data: &GameDataBundle) -> bool {
+/// Whether any enabled, non-disabled active skill of the build is a totem skill
+/// (`CalcPerform.lua:1369`, `CalcActiveSkill.lua:731-733`).
+fn any_active_skill_is_totem(
+    env: &Env,
+    doc: &BuildDocument,
+    data: &GameDataBundle,
+    constants: &Poe2Constants,
+) -> bool {
     skill::enabled_groups(doc).any(|group| {
-        skill::group_active_skills(group, data).any(|main| skill::totems::is_totem(&main, data))
+        let group_env = env.of_group(doc, group);
+        skill::group_active_skills(group, data).any(|main| {
+            if !skill::totems::is_totem(&main, data) {
+                return false;
+            }
+            let setup = skill::build(
+                &main,
+                data,
+                constants,
+                0.0,
+                group_env.gemling_quality(),
+                &group_env.db,
+            );
+            !skill_disabled(main.skill, &setup, group_env)
+        })
     })
 }
 
@@ -410,7 +430,7 @@ pub(super) fn apply_main_skill_hit_conditions(
     let setup = skill::build(&main, data, constants, 0.0, env.gemling_quality(), &env.db);
     let disabled = skill_disabled(main.skill, &setup, env);
     apply_use_conditions(env, &setup, disabled);
-    if any_active_skill_is_totem(doc, data) {
+    if any_active_skill_is_totem(env, doc, data, constants) {
         publish_totems_summoned(env, &main, data, constants, out);
     }
 }

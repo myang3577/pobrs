@@ -51,13 +51,7 @@ fn scale_numeric(parent: &ModDB<'_>, modifier: Mod, mult: f64) -> Mod {
 
 pub(in crate::calc) fn merge_mod(dest: &mut Vec<Mod>, candidate: Mod) {
     if candidate.mod_type != ModType::List
-        && let Some(existing) = dest.iter_mut().find(|m| {
-            m.name == candidate.name
-                && m.mod_type == candidate.mod_type
-                && m.flags == candidate.flags
-                && m.keyword_flags == candidate.keyword_flags
-                && m.tags == candidate.tags
-        })
+        && let Some(existing) = dest.iter_mut().find(|m| m.same_params(&candidate))
     {
         if let (ModValue::Number(cur), ModValue::Number(new)) = (&existing.value, &candidate.value)
             && *new > *cur

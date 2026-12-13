@@ -27,7 +27,7 @@ use super::buffs::SkillExports;
 use super::config::ConfigView;
 use super::items::{self, Gear};
 use super::offence::Warcries;
-use super::skill::minions::{MinionBuff, PartyMinionBuffs, RaisedMinions};
+use super::skill::minions::{MinionBuff, MinionCastBuffs, PartyMinionBuffs, RaisedMinions};
 use super::{MAX_LEVEL, Poe2GameData, config, tree};
 use crate::mod_parser::{ParseResult, parse_mod_with_source};
 
@@ -77,6 +77,8 @@ pub(super) struct Env<'a> {
     pub raised_minions: RaisedMinions,
     /// Buffs that the skills of the player give to a minion.
     pub minion_buffs: Vec<MinionBuff>,
+    /// Buffs and auras cast by minion skills that apply to the main minion.
+    pub minion_cast_buffs: MinionCastBuffs,
     /// Buffs that the party members give to a minion.
     pub party_minion_buffs: PartyMinionBuffs,
     /// The buffs that the skills export for party members, with "Export Support" on.
@@ -129,6 +131,7 @@ impl Env<'_> {
             is_minion: false,
             raised_minions: RaisedMinions::default(),
             minion_buffs: Vec::new(),
+            minion_cast_buffs: MinionCastBuffs::default(),
             party_minion_buffs: PartyMinionBuffs::default(),
             party_exports: None,
             talisman_mods: Vec::new(),

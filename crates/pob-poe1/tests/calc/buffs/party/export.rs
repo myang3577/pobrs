@@ -278,3 +278,69 @@ fn an_aura_debuff_goes_to_the_auras() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn numeric_config_source_keeps_the_stack_count_in_party_export() -> TestResult {
+    let mut bundle = data()?;
+    let mania_effect = |name: &str, scale: f64| {
+        json!({
+            "enemy": true,
+            "replaces": false,
+            "source": "{input} Mania Stacks",
+            "amount": { "input": "maniaDebuffsCount", "scale": scale, "offset": 0.0, "to": 15.0 },
+            "requires": null,
+            "modifier": {
+                "name": name,
+                "mod_type": "INC",
+                "value": null,
+                "flags": 0,
+                "keyword_flags": 0,
+                "tags": [
+                    { "type": "GlobalEffect", "effectType": "Debuff" },
+                    { "type": "Condition", "var": "AfflictedByMania" }
+                ]
+            }
+        })
+    };
+    let section: pob_data_gen::game_data::ConfigSection = serde_json::from_value(json!({
+        "name": "Enemy",
+        "options": [{
+            "id": "mania",
+            "name": "maniaDebuffsCount",
+            "label": "# of Mania Stacks",
+            "heading": null,
+            "kind": "countAllowZero",
+            "choices": [],
+            "default": 15.0,
+            "placeholder": null,
+            "tooltip": null,
+            "visibility": [],
+            "implies": [],
+            "hide_if_invalid": false,
+            "zero_applies": true,
+            "has_apply": true,
+            "effects": [
+                mania_effect("DamageTaken", 4.0),
+                mania_effect("ActionSpeed", -2.0)
+            ]
+        }]
+    }))?;
+    bundle.config_options.push(section);
+    let spec = Spec {
+        config: &[r#"<Input name="maniaDebuffsCount" number="15"/>"#],
+        party: EXPORT,
+        ..Spec::default()
+    };
+    let out = eval_bundle(&spec, &[START_NODE], &bundle)?;
+    let exports = out.party_exports.ok_or("no export")?;
+    assert_eq!(
+        exports.text(PartyBox::EnemyMods),
+        "ActionSpeed\n\
+         -30|15 Mania Stacks|ActionSpeed|INC|-|-|\
+         type=GlobalEffect/effectType=Debuff,type=Condition/var=AfflictedByMania\n\
+         DamageTaken\n\
+         60|15 Mania Stacks|DamageTaken|INC|-|-|\
+         type=GlobalEffect/effectType=Debuff,type=Condition/var=AfflictedByMania"
+    );
+    Ok(())
+}

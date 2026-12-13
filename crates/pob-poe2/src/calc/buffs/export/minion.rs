@@ -1,8 +1,10 @@
 //! The auras and the aura debuffs of the skills of the minions (`CalcPerform.lua:2776-2784` and
 //! `2856-2860`).
 
+use pob_core::mod_db::Mod;
+
 use super::skill_buffs::export_mod;
-use super::{Exported, SkillExports};
+use super::{ExportMod, Exported, SkillExports};
 use crate::calc::skill::GlobalMod;
 
 impl SkillExports {
@@ -12,18 +14,22 @@ impl SkillExports {
         &mut self,
         name: &str,
         mult: f64,
-        (globals, source): (&[GlobalMod], Option<&str>),
+        (globals, extra, source): (&[GlobalMod], &[Mod], Option<&str>),
     ) {
         if let Some(old) = self.auras.remove(name) {
             self.auras.insert(format!("{name}_Debuff"), old);
         }
-        let mods = globals.iter().map(|gm| {
-            let mut exported = export_mod(gm);
+        let with_source = |mut exported: ExportMod| {
             if let Some(source) = source {
                 exported.m.source = Some(source.to_owned());
             }
             exported
-        });
+        };
+        let mods = globals
+            .iter()
+            .map(export_mod)
+            .chain(extra.iter().cloned().map(|m| ExportMod { m, tags: None }))
+            .map(with_source);
         let exported = Exported::new(mult, mods.collect());
         self.auras.insert(name.to_owned(), exported);
     }

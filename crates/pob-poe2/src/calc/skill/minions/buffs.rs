@@ -1,7 +1,7 @@
 //! Modifiers and buffs that the player and its skills give to a minion (`addMinionModifiers` and
 //! the buffs of `calcs.perform` in `CalcPerform.lua`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use pob_core::mod_db::{EvalConfig, Mod, ModDB, ModStore, ModTag, ModType, ModValue};
 
@@ -18,6 +18,16 @@ enum Receiver {
     Visible,
     /// Minions that can take Remnants.
     RemnantTaker,
+}
+
+/// Buffs and auras cast by minion skills that apply to the main minion
+/// (`CalcPerform.lua:2704-2773`, `2869-2871`).
+#[derive(Debug, Clone, Default)]
+pub(in crate::calc) struct MinionCastBuffs {
+    /// Pre-scaled modifiers by buff name (`minionBuffs`).
+    pub by_name: BTreeMap<String, Vec<Mod>>,
+    /// Conditions to set on the main minion (`AffectedBy<name>`, `AffectedByAura`).
+    pub conditions: BTreeSet<String>,
 }
 
 /// A modifier of a buff or an aura that a skill of the player gives to a minion.
@@ -137,6 +147,15 @@ pub(super) fn apply_buffs(player: &Env, db: &mut ModDB<'_>) -> BTreeMap<String, 
         let mult = (1.0 + (buff.inc + inc) / 100.0) * buff.more * more;
         let scaled = scale_in(db, buff.modifier.clone(), mult.max(0.0));
         merge_mod(merged.entry(&buff.name).or_default(), scaled);
+    }
+    for (name, mods) in &player.minion_cast_buffs.by_name {
+        let entry = merged.entry(name.as_str()).or_default();
+        for m in mods {
+            merge_mod(entry, m.clone());
+        }
+    }
+    for condition in &player.minion_cast_buffs.conditions {
+        db.state.set_condition(condition, true);
     }
     player.party_minion_buffs.merge_into(db, &mut merged);
     for mods in merged.values() {

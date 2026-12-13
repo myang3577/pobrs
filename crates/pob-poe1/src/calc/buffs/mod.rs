@@ -27,11 +27,7 @@ pub use supports::compatible_support_skill_ids;
 /// Returns true when two modifiers target the same stat, type, flags, and tags
 /// (`compareModParams`).
 pub(in crate::calc) fn same_mod_params(a: &Mod, b: &Mod) -> bool {
-    a.name == b.name
-        && a.mod_type == b.mod_type
-        && a.flags == b.flags
-        && a.keyword_flags == b.keyword_flags
-        && a.tags == b.tags
+    a.same_params(b)
 }
 
 /// Merges a buff's modifier list into `table` under `key`, keeping the highest numeric value for
