@@ -4,6 +4,7 @@ mod curses;
 pub(super) mod effect_lists;
 mod export;
 mod extra_auras;
+mod minion_debuffs;
 mod modifier_scaling;
 mod party;
 mod purple_flames;
@@ -210,6 +211,15 @@ struct BuffSkip {
 }
 
 impl BuffSkip {
+    fn of(setup: &skill::SkillSetup, skill_db: &ModDB<'_>, cfg: &EvalConfig) -> Self {
+        let data = |key: &str| setup.data.get(key).is_some_and(|v| *v != 0.0);
+        Self {
+            buff_not_player: data("buffNotPlayer"),
+            aura_cannot_affect_self: data("auraCannotAffectSelf"),
+            remnants_affect_allies: skill_db.flag(&["RemnantsAffectAllies"], cfg),
+        }
+    }
+
     /// Whether the player does not get the buff or aura.
     fn skips(&self, gm: &GlobalMod) -> bool {
         gm.scope.not_player
@@ -263,6 +273,14 @@ fn collect_skill(
     let flames = purple_flames::buff(effect, &setup.types, &skill_db, &cfg);
     let level = skill::gem_level(effect, main.gem, bonus + setup.support_level_bonus);
     let level_def = skill::level_def(effect, level);
+    if let Some(kind) = &minion {
+        let summon = minion_debuffs::Summon {
+            main,
+            setup: &setup,
+            level,
+        };
+        minion_debuffs::collect(env, &summon, kind, (data, constants), collector);
+    }
     if let Some(exports) = &mut collector.exports {
         let skill = ExportedSkill {
             skill_db: &skill_db,
@@ -276,14 +294,7 @@ fn collect_skill(
     if setup.global_mods.is_empty() {
         return;
     }
-    let skip = BuffSkip {
-        buff_not_player: setup.data.get("buffNotPlayer").is_some_and(|v| *v != 0.0),
-        aura_cannot_affect_self: setup
-            .data
-            .get("auraCannotAffectSelf")
-            .is_some_and(|v| *v != 0.0),
-        remnants_affect_allies: skill_db.flag(&["RemnantsAffectAllies"], &cfg),
-    };
+    let skip = BuffSkip::of(&setup, &skill_db, &cfg);
     let source = CurseSource {
         env,
         group,
@@ -293,25 +304,23 @@ fn collect_skill(
         data,
     };
     collector.curses.extend(source.curses(&setup.global_mods));
-    for mut gm in std::mem::take(&mut setup.global_mods) {
+    let global_mods = std::mem::take(&mut setup.global_mods);
+    let (db, cfg, setup) = (&skill_db, &cfg, &setup);
+    let warcry = warcry::WarcrySkill {
+        db,
+        cfg,
+        setup,
+        level_def,
+    };
+    for mut gm in global_mods {
         if gm.effect_type == "Warcry" {
-            let (db, cfg, setup) = (&skill_db, &cfg, &setup);
-            gm = warcry::scaled(
-                env,
-                &warcry::WarcrySkill {
-                    db,
-                    cfg,
-                    setup,
-                    level_def,
-                },
-                gm,
-            );
+            gm = warcry::scaled(env, &warcry, gm);
         }
         config::record_exposure_effect(&setup.mods, &gm.modifier, &mut collector.exposure_effect);
         collector
             .minion_buffs
-            .extend(minion_buff(env, &skill_db, &cfg, &setup, &gm));
-        apply_global_mod(env, &skill_db, &cfg, &setup.types, gm, &skip, collector);
+            .extend(minion_buff(env, &skill_db, cfg, setup, &gm));
+        apply_global_mod(env, &skill_db, cfg, &setup.types, gm, &skip, collector);
     }
 }
 
