@@ -74,6 +74,7 @@ phrases! {
         "inflicted on shocked enemies" => Scope::default().tag(enemy_condition("Shocked")),
         "enemies which are shocked" => Scope::default().tag(enemy_condition("Shocked")),
         "against frozen enemies" => Scope::default().tag(enemy_condition("Frozen")),
+        "against frozen targets" => Scope::default().tag(enemy_condition("Frozen")),
         "to frozen enemies" => Scope::default().tag(enemy_condition("Frozen")),
         "against chilled enemies" => Scope::default().tag(enemy_condition("Chilled")),
         "you inflict on chilled enemies" => Scope::default().tag(enemy_condition("Chilled")),
@@ -110,6 +111,8 @@ phrases! {
         "against enemies further than (%d+)m" =>
             Scope::default().tag(at_least("enemyDistance", c.num(1) * 10.0)),
         "against enemies within (%d+) ?me?t?r?e?s?" =>
+            Scope::default().tag(at_least("enemyDistance", c.num(1) * 10.0).upper()),
+        "on targets within (%d+) ?me?t?r?e?s?" =>
             Scope::default().tag(at_least("enemyDistance", c.num(1) * 10.0).upper()),
         "against slowed enemies" => Scope::default().tag(enemy_condition("Slowed")),
         "per freeze, shock [ao][nr]d? ignite on enemy" =>

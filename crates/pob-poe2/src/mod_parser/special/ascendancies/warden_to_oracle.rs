@@ -67,7 +67,7 @@ special_lines! {
                 .with_tag(condition("MostNumerousRedSocketedSupports")),
         ],
         "blue: skills have (%d+)%% less cost" => [
-            more("ManaCost", -c.num(1)).with_tag(condition("MostNumerousBlueSocketedSupports")),
+            more("Cost", -c.num(1)).with_tag(condition("MostNumerousBlueSocketedSupports")),
         ],
         "green: (%d+)%% less movement speed penalty from using skills while moving" => [
             more("MovementSpeedPenalty", -c.num(1))

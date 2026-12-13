@@ -2,16 +2,13 @@
 
 mod ailments;
 mod buff_and_movement_wordings;
-mod cost_and_presence_wordings;
 mod damage_gain_wordings;
 mod defence_wordings;
 mod distance_ramp_wordings;
 mod flask_charge_wordings;
-mod gem_level_and_totem_wordings;
 mod leech_wordings;
-mod meta_skill_wordings;
-mod minion_and_ally_wordings;
-mod reservation_wordings;
+mod passives;
+mod skills;
 mod unique_modifier_wordings;
 mod warcry_and_distance_wordings;
 
@@ -19,6 +16,13 @@ use pob_core::mod_db::{
     EvalConfig, KeywordFlags, Mod, ModDB, ModFlags, ModStore, ModTag, ModType, ModValue,
 };
 use pob_poe2::mod_parser::{ParseResult, keystone_mods, parse_mod, parse_mod_with_source};
+
+/// The 32-bit FNV-1a id that the calculation uses for a skill type name.
+fn skill_type_id(name: &str) -> u32 {
+    name.bytes().fold(0x811c_9dc5, |hash: u32, byte| {
+        (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193)
+    })
+}
 
 /// Parses a line and asserts that the parser read all of it.
 fn parse_ok(line: &str) -> Vec<Mod> {

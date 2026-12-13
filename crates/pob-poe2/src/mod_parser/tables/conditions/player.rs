@@ -98,6 +98,12 @@ phrases! {
             Scope::default().tag(at_least("NearbyAlly", 1.0)),
         "while your companion is in your presence" =>
             Scope::default().tag(condition("CompanionInPresence")),
+        "while a buried blade is in your presence" =>
+            Scope::default().tag(at_least("BuriedBladesInPresence", 1.0)),
+        "while at least (%d+) buried blades are in your presence" =>
+            Scope::default().tag(at_least("BuriedBladesInPresence", c.num(1))),
+        "per buried blade in your presence" =>
+            Scope::default().tag(multiplier("BuriedBladesInPresence")),
         "while you have a linked target" => Scope::default().tag(at_least("LinkedTargets", 1.0)),
         "while you have fortify" => Scope::default().tag(condition("Fortified")),
         "while you have phasing" => Scope::default().tag(condition("Phasing")),
@@ -115,6 +121,9 @@ phrases! {
         "gain elusive" => Scope::default().tag(any_condition(&["CanBeElusive", "Elusive"])),
         "while you have arcane surge" => Scope::default().tag(condition("AffectedByArcaneSurge")),
         "while you have cat's stealth" => Scope::default().tag(condition("AffectedByCat'sStealth")),
+        "while in stealth" => Scope::default().tag(condition("InStealth")),
+        "if stealth has broken recently" =>
+            Scope::default().tag(condition("StealthBrokenRecently")),
         "while you have cat's agility" => Scope::default().tag(condition("AffectedByCat'sAgility")),
         "while you have avian's might" => Scope::default().tag(condition("AffectedByAvian'sMight")),
         "while you have avian's flight" =>
@@ -148,11 +157,14 @@ phrases! {
         "during any mana flask effect" => Scope::default().tag(condition("UsingManaFlask")),
         "during effect of any life flask" => Scope::default().tag(condition("UsingLifeFlask")),
         "during any life flask effect" => Scope::default().tag(condition("UsingLifeFlask")),
-        "if you've used a life flask in the past 10 seconds" =>
+        "if you[' ]h?a?ve used a flask in the past %d+ seconds?" =>
+            Scope::default().tag(condition("UsingFlask")),
+        "if you[' ]h?a?ve used a life flask in the past %d+ seconds?" =>
             Scope::default().tag(condition("UsingLifeFlask")),
-        "if you've used a mana flask in the past 10 seconds" =>
+        "if you[' ]h?a?ve used a mana flask in the past %d+ seconds?" =>
             Scope::default().tag(condition("UsingManaFlask")),
-        "if you've used a mana flask recently" => Scope::default().tag(condition("UsingManaFlask")),
+        "if you[' ]h?a?ve used a mana flask recently" =>
+            Scope::default().tag(condition("UsingManaFlask")),
         "while you have no life flask uses left" =>
             Scope::default().tag(condition("NoLifeFlaskUsesLeft")),
         "during effect of any life or mana flask" =>

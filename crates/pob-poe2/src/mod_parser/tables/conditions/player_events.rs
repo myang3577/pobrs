@@ -137,6 +137,8 @@ phrases! {
             Scope::default().tag(condition("TauntedEnemyRecently")),
         "if you[' ]h?a?ve used a skill recently" =>
             Scope::default().tag(condition("UsedSkillRecently")),
+        "if you[' ]h?a?ve used a skill from ready stance recently" =>
+            Scope::default().tag(condition("UsedSkillFromReadyStanceRecently")),
         "if you[' ]h?a?ve used a travel skill recently" =>
             Scope::default().tag(condition("UsedTravelSkillRecently")),
         "if you[' ]h?a?ve reloaded recently" => Scope::default().tag(condition("ReloadedRecently")),

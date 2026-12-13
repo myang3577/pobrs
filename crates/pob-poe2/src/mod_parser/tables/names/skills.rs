@@ -22,6 +22,8 @@ phrases! {
         "maximum number of summoned totems." => names(&["ActiveTotemLimit"]),
         "maximum number of summoned ballista totems" =>
             names(&["ActiveBallistaLimit"]).tag(skill_type("TotemsAreBallistae")),
+        "ballista totem limit" =>
+            names(&["ActiveBallistaLimit"]).tag(skill_type("TotemsAreBallistae")),
         "trap throwing speed" => names(&["TrapThrowingSpeed"]),
         "trap and mine throwing speed" => names(&["TrapThrowingSpeed", "MineLayingSpeed"]),
         "trap trigger area of effect" => names(&["TrapTriggerAreaOfEffect"]),
@@ -63,6 +65,7 @@ phrases! {
         "area of effect" => names(&["AreaOfEffect"]),
         "area of effect of skills" => names(&["AreaOfEffect"]),
         "area of effect of area skills" => names(&["AreaOfEffect"]),
+        "attack area of effect" => names(&["AreaOfEffect"]).flags(ModFlags::ATTACK),
         "aspect of the spider area of effect" =>
             names(&["AreaOfEffect"]).tag(ModTag::skill_name(&["Aspect of the Spider"])),
         "firestorm explosion area of effect" =>

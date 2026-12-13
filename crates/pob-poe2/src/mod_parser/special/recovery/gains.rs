@@ -98,6 +98,11 @@ special_lines! {
                 .with_flags(ModFlags::ATTACK | ModFlags::HIT)
                 .with_tag(enemy_condition("Cursed")),
         ],
+        "gain (%d+) life on dealing an opening blow" => [
+            base("LifeOnHit", c.num(1))
+                .with_flags(ModFlags::HIT)
+                .with_tag(condition("OpeningBlow")),
+        ],
         "gain (%d+) life per blinded enemy hit with this weapon" => [
             base("LifeOnHit", c.num(1))
                 .with_flags(ModFlags::HIT)
@@ -149,6 +154,11 @@ special_lines! {
             base("LifeOnKill", 1.0)
                 .with_tag(percent_stat("Life", c.num(1)))
                 .with_tag(at_least("LifeSpentRecently", 1.0)),
+        ],
+        "recover (%d+)%% of ?m?a?x?i?m?u?m? life on kill if you[' ]h?a?ve used a life flask in the past %d+ seconds?" => [
+            base("LifeOnKill", 1.0)
+                .with_tag(percent_stat("Life", c.num(1)))
+                .with_tag(condition("UsingLifeFlask")),
         ],
         "(%d+)%% chance to recover all life when you kill an enemy" => [
             base("LifeOnKill", 1.0)

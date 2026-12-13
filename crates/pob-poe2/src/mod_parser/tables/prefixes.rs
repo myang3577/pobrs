@@ -21,6 +21,7 @@ phrases! {
         "^dagger attacks [hd][ae][va][el] " => Scope::default().flags(ModFlags::DAGGER),
         "^staff attacks [hd][ae][va][el] " => Scope::default().flags(ModFlags::STAFF),
         "^sword attacks [hd][ae][va][el] " => Scope::default().flags(ModFlags::SWORD),
+        "^sword skills [hd][ae][va][el] " => Scope::default().flags(ModFlags::SWORD),
         "^wand attacks [hd][ae][va][el] " => Scope::default().flags(ModFlags::WAND),
         "^unarmed attacks [hd][ae][va][el] " => Scope::default().flags(ModFlags::UNARMED),
         "^attacks with one[ %-]handed weapons [hd][ae][va][el] " =>
@@ -355,6 +356,12 @@ phrases! {
             Scope::default().tag(condition("SupportedBySpellslinger")),
         "^skills that have dealt a critical hit in the past 8 seconds deal " =>
             Scope::default().tag(condition("CritInPast8Sec")),
+        "^skills used while readied [hd][ae][va][el] " =>
+            Scope::default().tag(condition("Readied")),
+        "^skills used while readied gain " => Scope::default().tag(condition("Readied")),
+        "^opening blows [hd][ae][va][el] " => Scope::default()
+            .keywords(KeywordFlags::HIT)
+            .tag(condition("OpeningBlow")),
         "^blink arrow and mirror arrow have " =>
             Scope::default().tag(ModTag::skill_name(&["Blink Arrow", "Mirror Arrow"])),
         "attacks with energy blades " =>
