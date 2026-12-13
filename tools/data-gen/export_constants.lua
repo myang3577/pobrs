@@ -130,8 +130,7 @@ local stat_map_source = assert(loadfile(src .. "/Data/SkillStatMap.lua"))
 local stat_map_json, stat_count =
 	codec.encode_stat_map(stat_map_source()(codec.make_mod, codec.make_flag, codec.make_skill_data))
 
-local out = assert(io.open(out_path, "w"))
-out:write("{", table.concat({
+local fields = {
 	'"game":' .. str(game),
 	'"upstream_commit":' .. str(upstream_commit),
 	'"character_constants":' .. number_map(misc.characterConstants),
@@ -142,7 +141,14 @@ out:write("{", table.concat({
 	'"skill_stat_map":' .. stat_map_json,
 	'"misc_constants":' .. number_map(misc_constants),
 	'"high_precision_mods":' .. precision_json,
-}, ","), "}\n")
+}
+-- Upstream `data.inevitableCritDamageBonusPerReroll` (PoE 2 only): the change in percent of the
+-- Critical Damage Bonus of Inevitable Critical Hits per failed roll.
+if misc.inevitableCritDamageBonusPerReroll then
+	fields[#fields + 1] = '"inevitable_crit_damage_bonus_per_reroll":' .. num(misc.inevitableCritDamageBonusPerReroll)
+end
+local out = assert(io.open(out_path, "w"))
+out:write("{", table.concat(fields, ","), "}\n")
 out:close()
 io.stderr:write(string.format(
 	"exported %d skill stats, %d misc constants, %d high precision mods (%d misplaced tags moved, "

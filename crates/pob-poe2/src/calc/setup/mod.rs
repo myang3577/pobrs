@@ -106,6 +106,8 @@ pub(super) struct Env<'a> {
     pub(super) misc: Poe2MiscConstants,
     /// `data.gameConstants` constants.
     pub(super) game_constants: Poe2GameConstants,
+    /// `data.inevitableCritDamageBonusPerReroll`.
+    pub(super) inevitable_crit_bonus_per_reroll: f64,
     /// Weapon set evaluated by this environment (`env.weaponSet` upstream, `1`, `2`, or `3`).
     pub(super) weapon_set: u32,
     /// Environments of the other weapon sets, indexed by `set - 1`, when a skill group uses them.
@@ -151,6 +153,7 @@ impl Env<'_> {
             decay_uptime: None,
             misc: constants.misc,
             game_constants: constants.game_constants,
+            inevitable_crit_bonus_per_reroll: constants.inevitable_crit_damage_bonus_per_reroll,
             weapon_set: 1,
             other_sets: [None, None, None],
         }

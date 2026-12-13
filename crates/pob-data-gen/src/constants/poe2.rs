@@ -34,6 +34,9 @@ pub struct Poe2Constants {
     pub skill_stat_map: BTreeMap<String, SkillStatMapping>,
     /// Upstream `data.highPrecisionMods`.
     pub high_precision_mods: Vec<HighPrecisionMod>,
+    /// Upstream `data.inevitableCritDamageBonusPerReroll`: the change in percent of the Critical
+    /// Damage Bonus of Inevitable Critical Hits for each failed critical roll.
+    pub inevitable_crit_damage_bonus_per_reroll: f64,
 }
 
 /// Entries of upstream `data.misc`.

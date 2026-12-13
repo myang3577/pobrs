@@ -321,5 +321,6 @@
       "mod_type": "BASE",
       "precision": 2
     }
-  ]
+  ],
+  "inevitable_crit_damage_bonus_per_reroll": -50
 }
