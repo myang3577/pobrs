@@ -10,6 +10,7 @@ mod line;
 mod parse;
 mod range;
 mod raw;
+mod renamed_bases;
 mod spec;
 mod stage;
 mod value;
@@ -25,6 +26,7 @@ pub use parse::parse_item;
 pub use pob_core::item::variant::VariantOption;
 pub use range::apply_range;
 pub use raw::CraftModSource;
+pub use renamed_bases::with_current_base_names;
 pub use spec::{parse_spec, spec_damage_pairs, spec_number};
 pub use value::{CATALYSTS, Catalyst};
 
