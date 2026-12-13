@@ -114,7 +114,7 @@ fails the load and save check.
 
 ## Current Status
 
-Scores of the 91-build corpus in `pobrs-parity` at `0e2a0e1`. The match rate is
+Scores of the 96-build corpus in `pobrs-parity` at `4594012`. The match rate is
 the mean over the builds of a set. Run the following command to reproduce them:
 
 ```sh
@@ -123,10 +123,10 @@ pob-parity verify --corpus <pobrs-parity> --data <dir> --ledger crates/pob-parit
 
 | Corpus               | Builds | Match rate                                            |
 | -------------------- | -----: | ----------------------------------------------------- |
-| `poe1-synthetic`     |     16 | 100.0% (10,139 exact, 131 in tolerance, 0 mismatched) |
-| `poe2-synthetic`     |     36 | 100.0% (27,235 exact, 754 in tolerance, 0 mismatched) |
-| `poe1` (real builds) |     19 | 100.0% (13,464 exact, 342 in tolerance, 0 mismatched) |
-| `poe2` (real builds) |     20 | 100.0% (15,671 exact, 444 in tolerance, 0 mismatched) |
+| `poe1-synthetic`     |     17 | 100.0% (10,872 exact, 136 in tolerance, 0 mismatched) |
+| `poe2-synthetic`     |     40 | 100.0% (30,251 exact, 727 in tolerance, 0 mismatched) |
+| `poe1` (real builds) |     19 | 100.0% (13,479 exact, 327 in tolerance, 0 mismatched) |
+| `poe2` (real builds) |     20 | 100.0% (15,755 exact, 360 in tolerance, 0 mismatched) |
 
 No build has an unimplemented key.
 
@@ -228,19 +228,19 @@ Each failing case is in the ledger.
 | Game | Kind      | Cases |  Pass | Fail | Not compared | No effect |
 | ---- | --------- | ----: | ----: | ---: | -----------: | --------: |
 | poe1 | `bases`   | 1,088 | 1,088 |    0 |            0 |       183 |
-| poe1 | `config`  |   517 |   494 |    2 |           21 |       261 |
-| poe1 | `mods`    | 4,557 | 4,545 |    5 |            7 |     3,708 |
-| poe1 | `skills`  | 1,126 | 1,125 |    1 |            0 |         3 |
+| poe1 | `config`  |   517 |   496 |    0 |           21 |       261 |
+| poe1 | `mods`    | 4,557 | 4,557 |    0 |            0 |     3,708 |
+| poe1 | `skills`  | 1,126 | 1,126 |    0 |            0 |         3 |
 | poe1 | `tree`    |   535 |   535 |    0 |            0 |       254 |
-| poe1 | `uniques` | 1,344 | 1,343 |    1 |            0 |         0 |
-| poe1 | All       | 9,167 | 9,130 |    9 |           28 |     4,409 |
+| poe1 | `uniques` | 1,344 | 1,344 |    0 |            0 |         0 |
+| poe1 | All       | 9,167 | 9,146 |    0 |           21 |     4,409 |
 | poe2 | `bases`   | 2,422 | 2,422 |    0 |            0 |        24 |
 | poe2 | `config`  |   274 |   262 |    0 |           12 |       355 |
-| poe2 | `mods`    | 2,555 | 2,552 |    2 |            1 |     1,760 |
-| poe2 | `skills`  | 1,203 | 1,185 |   18 |            0 |         8 |
+| poe2 | `mods`    | 2,555 | 2,555 |    0 |            0 |     1,760 |
+| poe2 | `skills`  | 1,203 | 1,203 |    0 |            0 |         8 |
 | poe2 | `tree`    |   248 |   248 |    0 |            0 |       131 |
 | poe2 | `uniques` |   430 |   430 |    0 |            0 |        13 |
-| poe2 | All       | 7,132 | 7,099 |   20 |           13 |     2,291 |
+| poe2 | All       | 7,132 | 7,120 |    0 |           12 |     2,291 |
 
 ## Variations
 
@@ -312,18 +312,27 @@ the engine does not emit.
 | Game | Kind       | Cases |  Pass | Fail | Not compared |
 | ---- | ---------- | ----: | ----: | ---: | -----------: |
 | poe1 | `disabled` |     8 |     8 |    0 |            0 |
-| poe1 | `granted`  |   263 |   257 |    6 |            0 |
-| poe1 | `items`    |   826 |   800 |    5 |           21 |
+| poe1 | `granted`  |   263 |   263 |    0 |            0 |
+| poe1 | `items`    |   826 |   805 |    0 |           21 |
 | poe1 | `party`    |    11 |    11 |    0 |            0 |
-| poe1 | `skills`   |   648 |   631 |   14 |            3 |
-| poe1 | All        | 1,756 | 1,707 |   25 |           24 |
-| poe2 | `config`   |    30 |    25 |    1 |            4 |
+| poe1 | `skills`   |   648 |   645 |    0 |            3 |
+| poe1 | All        | 1,756 | 1,732 |    0 |           24 |
+| poe2 | `config`   |    35 |    31 |    0 |            4 |
 | poe2 | `disabled` |     7 |     7 |    0 |            0 |
-| poe2 | `granted`  |   231 |   214 |   17 |            0 |
-| poe2 | `items`    |   648 |   587 |   42 |           19 |
-| poe2 | `party`    |     6 |     5 |    1 |            0 |
-| poe2 | `skills`   |   620 |   553 |   46 |           21 |
-| poe2 | All        | 1,542 | 1,391 |  107 |           44 |
+| poe2 | `granted`  |   231 |   231 |    0 |            0 |
+| poe2 | `items`    |   650 |   632 |    0 |           18 |
+| poe2 | `party`    |     6 |     6 |    0 |            0 |
+| poe2 | `skills`   |   620 |   598 |    1 |           21 |
+| poe2 | All        | 1,549 | 1,505 |    1 |           43 |
+
+Only two entries remain in `crates/pob-parity/ledger/` (PoE 1 has no ledger entries):
+
+- `poe2/variations/skills/wS-S5R5EYZfC/wand_stale_last` (`poe2/variations/skills.txt`): Upstream
+  selects `Punch` only on its first calculation after tree load because `CalcSetup.lua` checks
+  `CanExplode` before mutating `WeaponSet1` onto `node.modList` and restarts `initEnv` without
+  re-clamping `mainSocketGroup`. Later calculations select `CrushingFearPlayer`, as `pobrs` does.
+- `poe2/output/MainHand` (`poe2/output.txt`): Only `poe2/variations/skills/wS-S5R5EYZfC/wand_stale_last`
+  misses values in `MainHand`, because of that differing active skill selection.
 
 ## Build Planner Files
 
