@@ -26,6 +26,8 @@ const BEST_DOTS: [&str; 6] = [
 
 /// The minion of a skill in Full DPS.
 struct FullDpsMinion {
+    /// Name of the minion monster (`minionData.name`), such as `Serpent Shaman`.
+    minion_name: String,
     /// The minion and its main skill, such as `Skeletal Warrior: Default Attack`.
     label: String,
     /// Name of the main skill of the minion (`skillPartName`).
@@ -90,7 +92,6 @@ impl FullDpsTotals {
         out.full_dps_parts = FullDpsPart::list(
             std::mem::take(&mut self.parts),
             (&BEST_DOTS, &self.best_dot),
-            &self.rows,
             &[
                 ("Full Decay DPS", self.decay),
                 ("Full DoT DPS", self.dot - self.decay),
@@ -269,9 +270,10 @@ impl GroupEvaluation<'_> {
             .map(TriggerEffect::name)
             .or_else(|| summary.triggered_by_saviour.then_some(SAVIOUR));
         let minion = self.minion(main, slot);
+        let skill_name = active_skill_display_name(&main.skill.name, minion.as_ref());
         if let Some(minion) = &minion {
             let part = (
-                main.skill.name.as_str(),
+                skill_name.as_str(),
                 trigger_name,
                 Some(minion.label.as_str()),
             );
@@ -296,12 +298,11 @@ impl GroupEvaluation<'_> {
                 }
                 minion => minion.as_ref().map(|minion| minion.skill_name.as_str()),
             };
-            let name = &main.skill.name;
-            let mut row = rows.row(name, main.gem);
+            let mut row = rows.row(&skill_name, main.gem);
             if counted_once {
                 row.count = 1.0;
             }
-            totals.add((name, trigger_name, skill_part), row, &summary);
+            totals.add((&skill_name, trigger_name, skill_part), row, &summary);
         }
     }
 
@@ -331,11 +332,26 @@ impl GroupEvaluation<'_> {
         // Upstream adds minion `TotalDot` with `dotScale = 1`.
         summary.dot_can_stack = false;
         Some(FullDpsMinion {
+            minion_name: minion.kind.def.name.clone(),
             label: minion.label(),
             skill_name: minion.skill_name().to_owned(),
             summary,
         })
     }
+}
+
+/// Display name of an active skill in Full DPS (`calcs.getActiveSkillDisplayName`,
+/// `CalcActiveSkill.lua:265-276`).
+fn active_skill_display_name(skill_name: &str, minion: Option<&FullDpsMinion>) -> String {
+    if let Some(minion) = minion {
+        if skill_name.starts_with("Companion:") {
+            return format!("Companion: {}", minion.minion_name);
+        }
+        if skill_name.starts_with("Spectre:") {
+            return format!("Spectre: {}", minion.minion_name);
+        }
+    }
+    skill_name.to_owned()
 }
 
 /// Whether the hits of Absolution count once for all its minions, with the config option

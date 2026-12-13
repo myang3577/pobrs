@@ -33,6 +33,8 @@ struct FullDpsSums {
     dot: f64,
     decay: f64,
     best_dot: [(f64, usize); 5],
+    /// Best effect and its index in `parts`, which names the source of the Full DPS row.
+    best_part_dot: [(f64, usize); 5],
     rows: Vec<SkillDamage>,
     parts: Vec<FullDpsPart>,
     max_cull: f64,
@@ -57,6 +59,7 @@ impl FullDpsSums {
         let [count, dot_count] = counts;
         let hit_dps = hit_dps.max(0.0);
         self.hit += hit_dps * count;
+        let part_index = self.parts.len();
         let part = FullDpsPart::skill(name, count, hit_dps).triggered_by(trigger);
         self.parts.push(part.with_skill_part(skill_part));
         let poison = summary.total_poison_dps * count;
@@ -73,8 +76,14 @@ impl FullDpsSums {
         let best_dots = [summary.bleed_dps, summary.ignite_dps]
             .into_iter()
             .chain(ground);
-        for (best, value) in self.best_dot.iter_mut().zip(best_dots) {
+        for ((best, best_part), value) in self
+            .best_dot
+            .iter_mut()
+            .zip(&mut self.best_part_dot)
+            .zip(best_dots)
+        {
             FullDpsSkillRow::track_best_dot(best, value, row_index);
+            FullDpsSkillRow::track_best_dot(best_part, value, part_index);
         }
     }
 
@@ -102,8 +111,7 @@ impl FullDpsSums {
             .collect();
         out.full_dps_parts = FullDpsPart::list(
             self.parts,
-            (&BEST_DOTS, &self.best_dot),
-            &rows,
+            (&BEST_DOTS, &self.best_part_dot),
             &[
                 ("Full Poison DPS", capped_poison),
                 ("Full Impale DPS", self.impale),

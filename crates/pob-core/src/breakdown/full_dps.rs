@@ -90,19 +90,23 @@ impl FullDpsPart {
     }
 
     /// The parts of Full DPS with a DPS above zero: the `skills`, the `best` effects that `names`
-    /// names, and the `sums` of effects of all skills. `best` has the index of the row in `rows` of
-    /// the skill that has the effect.
+    /// names, and the `sums` of effects of all skills. `best` holds the index in `skills` of the
+    /// part that has the effect.
     #[must_use]
     pub fn list(
         mut skills: Vec<Self>,
         (names, best): (&[&str], &[(f64, usize)]),
-        rows: &[FullDpsSkillRow],
         sums: &[(&str, f64)],
     ) -> Vec<Self> {
-        skills.extend(names.iter().zip(best).map(|(name, (dps, index))| {
-            let source = rows.get(*index).map(|row| row.skill_name.as_str());
-            Self::effect(name, *dps, source)
-        }));
+        let effects: Vec<Self> = names
+            .iter()
+            .zip(best)
+            .map(|(name, (dps, index))| {
+                let source = skills.get(*index).map(|part| part.name.as_str());
+                Self::effect(name, *dps, source)
+            })
+            .collect();
+        skills.extend(effects);
         skills.extend(
             sums.iter()
                 .map(|(name, dps)| Self::effect(name, *dps, None)),
