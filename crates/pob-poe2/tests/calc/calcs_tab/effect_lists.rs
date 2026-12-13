@@ -2,9 +2,7 @@
 
 use serde_json::{Value, json};
 
-use pob_core::{CalcLists, CalcPurpose, CalcRequest};
-
-use crate::common::{calculate_request, fire_spell, gem_slot, stat_mods_skill};
+use crate::common::{effect_lists_output, fire_spell, gem_slot, stat_mods_skill};
 use crate::skills::minions::summoned::minion_data;
 
 #[test]
@@ -148,15 +146,7 @@ fn the_skills_of_a_minion_inflict_the_debuffs_of_its_supports() -> Result<(), St
             .to_owned(),
     ]
     .concat();
-    let request = CalcRequest {
-        purpose: CalcPurpose::Calcs,
-        lists: CalcLists {
-            effects: true,
-            ..CalcLists::default()
-        },
-        ..CalcRequest::default()
-    };
-    let out = calculate_request(&data, &groups, "", &request)?.output;
+    let out = effect_lists_output(&data, &groups, "")?;
     // The summoner has the debuff of its support as well, as Living Lightning in upstream.
     let curses = out.strings.get("CurseList").map(String::as_str);
     assert_eq!(curses, Some("Bite, Slam, SummonTest"));
