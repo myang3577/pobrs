@@ -10,6 +10,8 @@ const COPIED_RESET_MS = 2000;
 interface CopyButtonProps {
   readonly label: string;
   readonly text: string;
+  /** `true` while there is nothing to copy. */
+  readonly disabled?: boolean;
 }
 
 type CopyStatus = "idle" | "copied" | "failed";
@@ -37,7 +39,7 @@ function nextCopyStatus(copied: boolean): CopyStatus {
 }
 
 /** Copies `text` to the clipboard and shows `Copied!` for a short time. */
-function CopyButton({ label, text }: CopyButtonProps): JSX.Element {
+function CopyButton({ label, text, disabled = false }: CopyButtonProps): JSX.Element {
   const [copyState, setCopyState] = useState<CopyState>({ attempt: 0, status: "idle" });
 
   useEffect(() => {
@@ -71,6 +73,7 @@ function CopyButton({ label, text }: CopyButtonProps): JSX.Element {
     <button
       type="button"
       aria-label={`Copy ${label}`}
+      disabled={disabled}
       onClick={() => {
         void copy();
       }}

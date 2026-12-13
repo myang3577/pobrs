@@ -182,18 +182,7 @@ pub(crate) async fn export_build_planner_loadouts(
 #[tauri::command]
 pub(crate) async fn open_build_planner_folder(path: String) -> Result<(), String> {
     let dir = path.rfind(['/', '\\']).map_or(".", |at| &path[..=at]);
-    let opener = if cfg!(target_os = "macos") {
-        "open"
-    } else if cfg!(target_os = "windows") {
-        "explorer"
-    } else {
-        "xdg-open"
-    };
-    std::process::Command::new(opener)
-        .arg(dir)
-        .spawn()
-        .map(|_| ())
-        .map_err(|err| err.to_string())
+    crate::system_opener::open_with_system(dir)
 }
 
 #[cfg(test)]

@@ -113,7 +113,7 @@ function App({ client }: AppProps): JSX.Element {
           status={workbench.status}
           isMock={workbench.isMock}
           build={build}
-          ascendancies={workbench.tree?.ascendancies}
+          tree={workbench.tree}
           edits={workbench.edits}
           savedBuilds={workbench.savedBuilds}
           onSwitchGame={shell.handleSwitchGame}
@@ -125,6 +125,7 @@ function App({ client }: AppProps): JSX.Element {
           onGuardedLoad={shell.handleGuardedLoad}
           buildsOpen={shell.buildsOpen}
           onBuildsOpenChange={shell.handleBuildsOpenChange}
+          onOpenUrl={async (url) => workbench.openExternalUrl(url)}
         />
         <div className="app-body">
           <AppSidebar

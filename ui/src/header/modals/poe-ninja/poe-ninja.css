@@ -1,0 +1,24 @@
+.poe-ninja-league {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.poe-ninja-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.5rem;
+}
+
+.poe-ninja-filters fieldset {
+  display: grid;
+  align-content: start;
+  gap: 0.2rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.poe-ninja-filters label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}

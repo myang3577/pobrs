@@ -21,8 +21,8 @@ interface HeaderProps {
   /** `true` when the app runs on the demo backend and not on the Rust engine. */
   readonly isMock: boolean;
   readonly build: BuildView | undefined;
-  /** Ascendancies and bloodlines of the active tree. */
-  readonly ascendancies?: TreeGraphView["ascendancies"];
+  /** The passive tree of the active game. `undefined` before the game data loads. */
+  readonly tree: TreeGraphView | undefined;
   readonly edits: BuildEdits;
   readonly savedBuilds: SavedBuilds;
   readonly onSwitchGame: (game: Game) => void;
@@ -37,6 +37,8 @@ interface HeaderProps {
   /** Whether the Saved builds dialog is open. */
   readonly buildsOpen: boolean;
   readonly onBuildsOpenChange: (open: boolean) => void;
+  /** Opens a poe.ninja page in the browser of the system. */
+  readonly onOpenUrl: (url: string) => Promise<void>;
 }
 
 /** The PoE 1 and PoE 2 buttons. Only a click on the other game switches. */
@@ -69,7 +71,7 @@ function Header({
   status,
   isMock,
   build,
-  ascendancies,
+  tree,
   edits,
   savedBuilds,
   onSwitchGame,
@@ -79,6 +81,7 @@ function Header({
   onGuardedLoad,
   buildsOpen,
   onBuildsOpenChange,
+  onOpenUrl,
 }: HeaderProps): JSX.Element {
   const game = status?.active_game ?? "poe1";
   const missingData = status !== undefined && !status.loaded_games.includes(game);
@@ -100,15 +103,17 @@ function Header({
       )}
       <HeaderActions
         build={build}
+        tree={tree}
         edits={edits}
         savedBuilds={savedBuilds}
         onNewBuild={onNewBuild}
         onOpenBuilds={() => {
           onBuildsOpenChange(true);
         }}
+        onOpenUrl={onOpenUrl}
       />
       {build !== undefined && (
-        <BuildHeaderControls build={build} edits={edits} ascendancies={ascendancies} />
+        <BuildHeaderControls build={build} edits={edits} ascendancies={tree?.ascendancies} />
       )}
       <div className="header-end">
         {missingData && (

@@ -8,6 +8,7 @@ mod gems;
 mod import;
 #[macro_use]
 mod persist;
+mod system_opener;
 mod tree_view;
 
 use std::path::{Path, PathBuf};
@@ -282,6 +283,7 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::undo_build,
         edit::redo_build,
         edit::export_build,
+        system_opener::open_external_url,
     ]
 }
 

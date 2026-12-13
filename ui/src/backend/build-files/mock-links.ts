@@ -1,13 +1,15 @@
-// Links to build sites in the in-memory backend. It has one site and downloads nothing. A
-// `?open=pob://pobbin/<id>` query of the page stands for a link that opened the app.
+// Links in the in-memory backend. It has one build site, downloads nothing, and opens no browser.
+// A `?open=pob://pobbin/<id>` query of the page stands for a link that opened the app.
 /* oxlint-disable typescript/require-await */
 
 import type { BuildFileCommands } from "../types";
 
 type BuildLinkMocks = Pick<
   BuildFileCommands,
-  "downloadBuildLink" | "findBuildLink" | "takeOpenedLinks"
+  "downloadBuildLink" | "findBuildLink" | "openExternalUrl" | "takeOpenedLinks"
 >;
+
+const POE_NINJA = "https://poe.ninja/";
 
 const SITE_LINK = /^(?:https:\/\/pobb\.in|pob2?:\/\/pobbin)\/(?<id>\w+)$/iu;
 
@@ -49,6 +51,11 @@ function createMockLinkCommands(): BuildLinkMocks {
         throw new Error(UNSUPPORTED);
       }
       return { link: `https://pobb.in/${id}`, site: "pobb.in", url: `https://pobb.in/pob/${id}` };
+    },
+    openExternalUrl: async (url) => {
+      if (!url.startsWith(POE_NINJA)) {
+        throw new Error(`the app opens only ${POE_NINJA} links, not ${url}`);
+      }
     },
     takeOpenedLinks: async () => takeLinks(),
   };

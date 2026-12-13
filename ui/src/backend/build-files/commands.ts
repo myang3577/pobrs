@@ -132,6 +132,9 @@ function createBuildFileCommands(invoke: Invoke): BuildFileCommands {
     listSavedBuilds: async () =>
       parseSavedBuildList(await invoke("list_saved_builds"), "list_saved_builds"),
     loadSavedBuild: async (name) => view("load_saved_build", name),
+    openExternalUrl: async (url) => {
+      await invoke("open_external_url", { url });
+    },
     pickPath: async (request: PickRequest) => invokeDialog(invoke, request),
     renameSaved: async (kind, from, to) => savedList("rename_saved", { from, kind, to }),
     saveBuild: async (name) => savedList("save_build", { name }),

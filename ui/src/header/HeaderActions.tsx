@@ -1,21 +1,26 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
+import type { BuildView, TreeGraphView } from "../backend/types";
 import type { BuildEdits } from "../state/edits/use-build-edits";
-import type { BuildView } from "../backend/types";
 import { HistoryButtons } from "./HistoryButtons";
 import type { JSX } from "react";
 import { NewBuildButton } from "./NewBuildButton";
+import { PoeNinjaButton } from "./modals/poe-ninja/PoeNinjaButton";
 import type { SavedBuilds } from "../state/saved-builds/use-saved-builds";
 import { nameOf } from "./modals/builds/list-rules";
 import { useQuickSave } from "./use-quick-save";
 
 interface HeaderActionsProps {
   readonly build: BuildView | undefined;
+  /** The passive tree of the active game. `undefined` before the game data loads. */
+  readonly tree: TreeGraphView | undefined;
   readonly edits: BuildEdits;
   readonly savedBuilds: SavedBuilds;
   readonly onNewBuild: () => void;
   readonly onOpenBuilds: () => void;
+  /** Opens a poe.ninja page in the browser of the system. */
+  readonly onOpenUrl: (url: string) => Promise<void>;
 }
 
 /** The build name. It is orange with a dot while the build has unsaved changes. */
@@ -38,10 +43,12 @@ function buildNameBadge(build: BuildView): JSX.Element {
 /** The file actions and the build name in the top bar, and the Ctrl or Cmd+S shortcut. */
 function HeaderActions({
   build,
+  tree,
   edits,
   savedBuilds,
   onNewBuild,
   onOpenBuilds,
+  onOpenUrl,
 }: HeaderActionsProps): JSX.Element {
   const { notice, save } = useQuickSave(build, savedBuilds, onOpenBuilds);
   const isNamed = typeof build?.active_build_name === "string";
@@ -64,6 +71,7 @@ function HeaderActions({
           Save
         </button>
         <HistoryButtons build={build} edits={edits} />
+        <PoeNinjaButton build={build} tree={tree} onOpenUrl={onOpenUrl} />
         {notice !== "" && (
           <span role="status" className="badge ok saved-notice">
             {notice}

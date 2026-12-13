@@ -92,3 +92,16 @@ describe("shared item commands", () => {
     ]);
   });
 });
+
+describe("external link commands", () => {
+  it("send the URL to open", async () => {
+    const invoke = vi.fn<Invoke>().mockResolvedValue(null);
+    const client = createBuildFileCommands(invoke);
+
+    await client.openExternalUrl("https://poe.ninja/builds/settlers");
+
+    expect(invoke.mock.calls).toStrictEqual([
+      ["open_external_url", { url: "https://poe.ninja/builds/settlers" }],
+    ]);
+  });
+});

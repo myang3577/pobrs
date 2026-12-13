@@ -86,6 +86,8 @@ interface BuildFileCommands
   downloadBuildLink: (input: string) => Promise<string>;
   /** Takes the `pob:` and `pob2:` links that opened the app since the last call. */
   takeOpenedLinks: () => Promise<readonly string[]>;
+  /** Opens a poe.ninja page in the browser of the system. Other URLs are an error. */
+  openExternalUrl: (url: string) => Promise<void>;
   listSavedBuilds: () => Promise<SavedBuildList>;
   /** Saves the active build at the path. Returns the list, like all commands that change it. */
   saveBuild: (name: string) => Promise<SavedBuildList>;

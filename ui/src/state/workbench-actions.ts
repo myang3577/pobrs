@@ -46,6 +46,7 @@ type WorkbenchQueries = Pick<
   | "listRares"
   | "listTreeSpecRows"
   | "listUniques"
+  | "openExternalUrl"
   | "pickPath"
   | "previewMasteryEffect"
   | "previewNodeAlone"
@@ -133,6 +134,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     listTreeSpecRows: async () => client.listTreeSpecRows(),
     listUniques: async (...args) => client.listUniques(...args),
     openBuildPlannerFolder: async (...args) => client.openBuildPlannerFolder(...args),
+    openExternalUrl: async (...args) => client.openExternalUrl(...args),
     pickPath: async (...args) => client.pickPath(...args),
     previewMasteryEffect: async (...args) => client.previewMasteryEffect(...args),
     previewNodeAlone: async (...args) => client.previewNodeAlone(...args),
