@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 use pob_core::Game;
 use pob_core::build_xml::{CALCULATED_RESULTS, attribute_text};
 use pob_core::tree_url::decode_tree_url;
+use pob_data_gen::game_data::GameDataBundle;
+use pob_poe2::item::with_current_base_names;
 use roxmltree::Node;
 
 use Rule::{Flag, Number, Optional};
@@ -209,7 +211,12 @@ pub(super) struct Normal {
 }
 
 /// Reads the normal form of `node`, the element at `path` below the root of a build of `game`.
-pub(super) fn normalize(game: Game, path: &str, node: Node<'_, '_>) -> Normal {
+pub(super) fn normalize(
+    game: Game,
+    data: Option<&GameDataBundle>,
+    path: &str,
+    node: Node<'_, '_>,
+) -> Normal {
     let mut children: BTreeMap<String, Vec<Normal>> = BTreeMap::new();
     for child in node.children().filter(Node::is_element) {
         let name = child.tag_name().name();
@@ -220,7 +227,7 @@ pub(super) fn normalize(game: Game, path: &str, node: Node<'_, '_>) -> Normal {
         if REGENERATED.contains(&path.as_str()) {
             continue;
         }
-        let normal = normalize(game, &path, child);
+        let normal = normalize(game, data, &path, child);
         if normal != Normal::default() || !OPTIONAL_WHEN_EMPTY.contains(&path.as_str()) {
             children.entry(name.to_owned()).or_default().push(normal);
         }
@@ -243,7 +250,7 @@ pub(super) fn normalize(game: Game, path: &str, node: Node<'_, '_>) -> Normal {
     }
     Normal {
         attributes,
-        text: text(game, path, node),
+        text: text(game, data, path, node),
         children,
     }
 }
@@ -328,7 +335,7 @@ fn attribute(path: &str, name: &str, value: &str) -> Option<String> {
 }
 
 /// The normal form of the text of an element. Blank text is no text.
-fn text(game: Game, path: &str, node: Node<'_, '_>) -> String {
+fn text(game: Game, data: Option<&GameDataBundle>, path: &str, node: Node<'_, '_>) -> String {
     let text: String = node
         .children()
         .filter(Node::is_text)
@@ -338,7 +345,17 @@ fn text(game: Game, path: &str, node: Node<'_, '_>) -> String {
         return String::new();
     }
     match path {
-        "Items/Item" | "Party/ImportedBuffs" => text.trim().to_owned(),
+        "Items/Item" => {
+            let trimmed = text.trim();
+            // A load renames pre-1.0 PoE 2 base names to their 1.0 names, as upstream does.
+            match (game, data) {
+                (Game::Poe2, Some(data)) => {
+                    with_current_base_names(trimmed, data).unwrap_or_else(|| trimmed.to_owned())
+                }
+                _ => trimmed.to_owned(),
+            }
+        }
+        "Party/ImportedBuffs" => text.trim().to_owned(),
         "Tree/Spec/Overrides/Override" => {
             let lines: Vec<&str> = text
                 .lines()
