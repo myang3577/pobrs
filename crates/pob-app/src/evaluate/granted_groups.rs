@@ -35,6 +35,7 @@ pub(crate) fn sync_granted_groups(
                 tree,
                 data,
                 constants,
+                spec_jewel: None,
             };
             pob_poe2::calc::with_granted_groups(doc, &game)
         }

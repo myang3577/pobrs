@@ -147,6 +147,7 @@ fn explosion_gems(nodes: &str, config: &str) -> Result<Vec<String>, String> {
         tree: &tree,
         data: &data,
         constants: &constants,
+        spec_jewel: None,
     };
     let granted = with_granted_groups(&doc, &game).unwrap_or(doc);
     let groups = &granted.skill_sets[0].groups;
@@ -211,6 +212,7 @@ fn an_explosion_group_without_a_source_leaves_the_build() -> Result<(), String> 
         tree: &tree,
         data: &data,
         constants: &constants,
+        spec_jewel: None,
     };
     let synced = with_granted_groups(&doc, &game).ok_or("no group changes")?;
     assert_eq!(synced.skill_sets[0].groups.len(), 1);

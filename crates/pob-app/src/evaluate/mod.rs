@@ -357,6 +357,7 @@ fn evaluate_request(
                 tree,
                 data,
                 constants,
+                spec_jewel: replaced.map(|jewel| replaced_jewel::spec_jewel(doc, jewel)),
             };
             let socketed = replaced.map(|jewel| replaced_jewel::with_jewel_in_socket(doc, jewel));
             let doc = socketed.as_ref().unwrap_or(doc);
@@ -507,6 +508,7 @@ fn stat_breakdown_in_mode(
                 tree,
                 data: &bundle.data,
                 constants,
+                spec_jewel: None,
             };
             pob_poe2::calc::stat_breakdown(doc, &data, mode, stat)
                 .map_err(|err| AppError::Calc(err.to_string()))?

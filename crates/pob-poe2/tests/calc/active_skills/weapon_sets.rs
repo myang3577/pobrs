@@ -83,6 +83,7 @@ Bow</Item>{slots}</Items>
             tree: &self.tree,
             data: &self.data,
             constants: &self.constants,
+            spec_jewel: None,
         };
         skill_group_weapon_sets(&self.doc, game)
     }

@@ -25,6 +25,7 @@ pub fn skill_group_weapon_sets(
         tree: resolve_eval_tree(doc, bundle)?,
         data: &bundle.data,
         constants,
+        spec_jewel: None,
     };
     Ok(Some(pob_poe2::calc::skill_group_weapon_sets(doc, game)))
 }

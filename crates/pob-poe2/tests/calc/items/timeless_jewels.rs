@@ -3,10 +3,13 @@
 
 use std::fmt::Write;
 
+use pob_core::CalcRequest;
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
-use pob_poe2::calc::{calculate_build, passive_tree_annotations};
+use pob_poe2::calc::{
+    Poe2GameData, SpecJewel, calculate_build, calculate_request, passive_tree_annotations,
+};
 use serde_json::{Value, json};
 
 use crate::common::builders::sorceress_class;
@@ -219,5 +222,42 @@ fn annotations_list_the_conquered_passives() -> Result<(), String> {
         .map(|n| n.node_id)
         .collect();
     assert_eq!(ids, [3]);
+    Ok(())
+}
+
+/// `(Str, Dex)` of the build with the jewels of `items` while the passive tree keeps `spec` in
+/// socket 2, as a compare power row of upstream calculates another jewel.
+fn stats_with_spec_jewel(items: &[(u32, &str)], spec: Option<&str>) -> Result<[f64; 2], String> {
+    let tree = tree().map_err(|e| e.to_string())?;
+    let data = data().map_err(|e| e.to_string())?;
+    let constants = crate::constants()?;
+    let spec_doc = spec.map(|text| doc(&[(2, text)], "")).transpose()?;
+    let game = Poe2GameData {
+        tree: &tree,
+        data: &data,
+        constants: &constants,
+        spec_jewel: Some(SpecJewel {
+            socket: 2,
+            item: spec_doc.as_ref().and_then(|spec| spec.items.first()),
+        }),
+    };
+    let output = calculate_request(&doc(items, "")?, &game, &CalcRequest::default()).output;
+    Ok(["Str", "Dex"].map(|stat| output.number(stat).unwrap_or_default()))
+}
+
+#[test]
+fn another_jewel_in_the_socket_keeps_the_conquests_of_the_spec() -> Result<(), String> {
+    // Upstream conquers the passives with the jewels of the spec, and a calculation with another
+    // jewel changes only the item modifiers.
+    let undying = stats_with_spec_jewel(&[(2, HEROIC_TRAGEDY)], Some(UNDYING_HATE))?;
+    assert_eq!(undying, [37.0, 8.0]);
+    assert_eq!(
+        stats_with_spec_jewel(&[(2, HEROIC_TRAGEDY)], None)?,
+        [57.0, 7.0]
+    );
+    assert_eq!(
+        stats_with_spec_jewel(&[], Some(HEROIC_TRAGEDY))?,
+        [47.0, 7.0]
+    );
     Ok(())
 }

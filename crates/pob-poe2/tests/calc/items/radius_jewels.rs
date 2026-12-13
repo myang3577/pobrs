@@ -322,6 +322,7 @@ fn radius_explosion_gems(jewel_lines: &str) -> Result<usize, String> {
         tree: &tree,
         data: &data,
         constants: &constants,
+        spec_jewel: None,
     };
     let synced = with_granted_groups(&doc, &game).unwrap_or(doc);
     Ok(synced.skill_sets[0]

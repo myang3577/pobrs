@@ -86,6 +86,7 @@ fn fixture_output(
         tree,
         data: &data,
         constants,
+        spec_jewel: None,
     };
     let request = CalcRequest {
         purpose,

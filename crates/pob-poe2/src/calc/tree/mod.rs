@@ -25,6 +25,7 @@ use radius::RadiusJewels;
 pub(super) use radius::RadiusLine;
 use timeless::over_limit_sockets;
 
+use super::Poe2GameData;
 use super::buffs::scale_one;
 use super::items::apply_jewel;
 use super::setup::{Env, active_item_set};
@@ -65,12 +66,13 @@ fn active_sockets(
 }
 
 /// Adds the mods of the allocated nodes and the jewels in allocated sockets.
-pub(super) fn apply_tree(
-    env: &mut Env,
-    doc: &BuildDocument,
-    tree: &PassiveTreeData,
-    data: &GameDataBundle,
-) {
+pub(super) fn apply_tree(env: &mut Env, doc: &BuildDocument, game: Poe2GameData<'_>) {
+    let Poe2GameData {
+        tree,
+        data,
+        spec_jewel,
+        ..
+    } = game;
     let Some(spec) = active_spec(doc) else {
         env.warnings
             .push("build has no passive tree spec".to_owned());
@@ -86,7 +88,7 @@ pub(super) fn apply_tree(
         doc,
         spec,
         (tree, data),
-        &active_sockets,
+        (&active_sockets, spec_jewel),
         time_lost_radius_inc,
     );
     for id in spec.nodes.iter().filter(|id| !skipped.contains(id)) {

@@ -42,6 +42,7 @@ fn crit_breakdown_in(
         tree: &tree,
         data: &data,
         constants: &crate::constants()?,
+        spec_jewel: None,
     };
     stat_breakdown(&doc, &input, mode, "CritChance")?.ok_or_else(|| "no CritChance".into())
 }

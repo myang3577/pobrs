@@ -448,6 +448,7 @@ fn a_skill_that_costs_more_than_the_pool_is_in_the_list() -> TestResult {
             tree: &tree,
             data: &data_with_skill(spell)?,
             constants: &crate::constants()?,
+            spec_jewel: None,
         };
         let request = CalcRequest {
             lists: pob_core::CalcLists {
