@@ -24,14 +24,7 @@ dofile(src .. "/Data/Global.lua")
 local script_dir = assert(arg[0]:match("^(.*)/[^/]*$"), "cannot find script directory")
 local codec = dofile(script_dir .. "/stat_map_codec.lua")
 local str, num = codec.str, codec.num
--- Sort names so PoE 2 `SkillType` aliases (such as `Damage`/`Hit` for 7) pick one stable name.
-codec.skill_type_names = {}
-for _, name in ipairs(codec.sorted_string_keys(SkillType)) do
-	local value = SkillType[name]
-	if codec.skill_type_names[value] == nil then
-		codec.skill_type_names[value] = name
-	end
-end
+codec.skill_type_names = codec.build_skill_type_names(SkillType)
 
 local function skill_type_name(value)
 	return assert(codec.skill_type_names[value], "unknown skill type " .. tostring(value))
