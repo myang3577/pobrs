@@ -4,7 +4,7 @@
 use serde_json::json;
 
 use crate::common::builders::{
-    DUAL_MACE_ITEMS, eval_fixture, mapped_skill, num, tree_and_constants, weapon_base,
+    DUAL_MACE_ITEMS, dual_mace_data, eval_fixture, num, tree_and_constants,
 };
 use crate::common::gem_slot;
 use pob_poe2::calc::CalcOutput;
@@ -12,23 +12,12 @@ use pob_poe2::calc::CalcOutput;
 /// An attack with a main hand of 1 and an off hand of 3 attacks per second, and `mods`.
 fn dual_wield(mods: &str) -> Result<CalcOutput, String> {
     let (tree, constants) = tree_and_constants(&[])?;
-    let skill = mapped_skill(
-        "DualStrike",
-        None,
-        &["Attack", "Melee"],
-        &["attack", "hit", "melee"],
-        &json!([]),
-        &json!({}),
-    );
-    let bases = json!([
-        weapon_base("Slow Mace", "One Hand Mace", 50.0, 50.0, 1.0, None),
-        weapon_base("Fast Mace", "One Hand Mace", 50.0, 50.0, 3.0, None)
-    ]);
+    let (bases, skills) = dual_mace_data();
     let config = format!(r#"<Input name="customMods" string="{mods}"/>"#);
     eval_fixture(
         &tree,
         &constants,
-        (&json!([]), &bases, &json!([skill])),
+        (&json!([]), &bases, &skills),
         DUAL_MACE_ITEMS,
         &gem_slot("DualStrike", false),
         &config,

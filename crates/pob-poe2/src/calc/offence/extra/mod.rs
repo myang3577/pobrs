@@ -120,10 +120,6 @@ pub(super) fn record(inp: &ExtraOffenceInput<'_>, out: &mut CalcOutput) {
     }
     if !inp.is_attack {
         hit_effects::record_spell_block(inp, out);
-        if let Some(b) = out.breakdown() {
-            let stun = enemy_stun(inp.env, inp.db, inp.setup, &inp.passes[0]);
-            calcs::offence::stun::enemy_stun_duration(b, "EnemyStunDuration", &stun.parts);
-        }
     }
 }
 
@@ -138,4 +134,11 @@ fn record_pass(inp: &ExtraOffenceInput<'_>, pass: &HandResult, prefix: &str, out
         stun.threshold_mod,
     );
     out.set(&format!("{prefix}EnemyStunDuration"), stun.duration);
+    if let Some(b) = out.breakdown() {
+        calcs::offence::stun::enemy_stun_duration(
+            b,
+            &format!("{prefix}EnemyStunDuration"),
+            &stun.parts,
+        );
+    }
 }

@@ -116,8 +116,12 @@ fn record_knockback(
     if kb_chance > 0.0 {
         let distance = (4.0 * mod_mult(inp.db, &pass.cfg, &["EnemyKnockbackDistance"])).round();
         out.set(&format!("{prefix}KnockbackDistance"), distance);
-        if let Some(b) = out.breakdown().filter(|_| prefix.is_empty()) {
-            calcs::offence::stun::knockback_distance(b, "KnockbackDistance", distance);
+        if let Some(b) = out.breakdown() {
+            calcs::offence::stun::knockback_distance(
+                b,
+                &format!("{prefix}KnockbackDistance"),
+                distance,
+            );
         }
     }
 }
