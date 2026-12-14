@@ -1,8 +1,8 @@
-/** Modifier tag supported by structured item crafting. */
-type ModLineTag = "crafted" | "enchant" | "explicit" | "fractured" | "implicit";
+import type { ItemAffixSlot } from "../affixes";
 
 /** One modifier and its item text tag. */
 interface TaggedModLine {
+  /** `explicit`, `crafted`, `fractured`, `custom`, `crucible`, `implicit`, or `enchant`. */
   readonly tag: string;
   readonly text: string;
 }
@@ -59,6 +59,8 @@ interface ItemCraftState {
   readonly cluster: ItemClusterState | null;
   /** The notables of a crafted Large Cluster Jewel or of Megalomaniac, with their places. */
   readonly cluster_notable_positions: readonly ClusterNotablePosition[];
+  /** The prefix slots, then the suffix slots, of a crafted magic or rare item. */
+  readonly affix_slots: readonly ItemAffixSlot[];
   readonly can_catalyst: boolean;
   /** The influences that the influence drop-downs offer, in upstream order. */
   readonly influence_options: readonly string[];
@@ -91,6 +93,5 @@ export type {
   ItemClusterState,
   ItemCraftPatch,
   ItemCraftState,
-  ModLineTag,
   TaggedModLine,
 };

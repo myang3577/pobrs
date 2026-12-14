@@ -23,10 +23,10 @@ pub use controls::{
 pub(in crate::state) use craft::identity::variant_base_lines;
 pub(in crate::state) use craft::rewrite_item_anoint;
 pub use craft::{
-    AffixGroupOption, AffixQuery, AffixTierOption, AnointPatch, ApplyAffixRequest,
+    AffixGroupOption, AffixQuery, AffixSlotPatch, AffixTierOption, AnointPatch, ApplyAffixRequest,
     ClusterNotablePlace, ClusterNotablePosition, ClusterPatch, ClusterSkillOption, ClusterState,
     CrucibleNode, CrucibleOption, DEFAULT_AFFIX_GROUP_LIMIT, FoulbornMod, FoulbornPatch,
-    ItemAffixPool, ItemAffixPreviews, ItemCraftPatch, ItemCraftState, TaggedModLine,
+    ItemAffixPool, ItemAffixPreviews, ItemAffixSlot, ItemCraftPatch, ItemCraftState, TaggedModLine,
     item_craft_state, item_craft_state_with_data,
 };
 pub use display::{DISPLAY_ITEM_ID, DisplayItem};

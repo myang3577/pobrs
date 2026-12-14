@@ -3,7 +3,7 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { BaseItemOption, Game, RareItemOption, UniqueItemOption } from "../types";
+import type { BaseItemOption, Game, RareItemOption, RuneOption, UniqueItemOption } from "../types";
 
 /** Equipment slot of each item type. It mirrors the Rust mapping for the sample types. */
 const SLOT_OF_TYPE: Readonly<Record<string, string>> = {
@@ -240,4 +240,53 @@ function mockViscera(game: Game): readonly RareItemOption[] {
   return MOCK_VISCERA;
 }
 
-export { mockBaseItems, mockRares, mockUniques, mockViscera };
+const POE2_RUNES: readonly RuneOption[] = [
+  {
+    name: "Desert Rune",
+    slots: [
+      { bonded: [], kind: "Rune", lines: ["+12% to Fire Resistance"], slot: "armour" },
+      { bonded: [], kind: "Rune", lines: ["Adds 7 to 11 Fire Damage"], slot: "weapon" },
+    ],
+  },
+  {
+    name: "Iron Rune",
+    slots: [
+      {
+        bonded: [],
+        kind: "Rune",
+        lines: ["20% increased Armour, Evasion and Energy Shield"],
+        slot: "armour",
+      },
+      { bonded: [], kind: "Rune", lines: ["20% increased Physical Damage"], slot: "weapon" },
+    ],
+  },
+  {
+    name: "Soul Core of Azcapa",
+    slots: [
+      {
+        bonded: [],
+        kind: "SoulCore",
+        lines: ["10% increased Rarity of Items found"],
+        slot: "armour",
+      },
+      { bonded: [], kind: "SoulCore", lines: ["+15 to Spirit"], slot: "weapon" },
+    ],
+  },
+  {
+    name: "Storm Rune",
+    slots: [
+      { bonded: [], kind: "Rune", lines: ["+12% to Lightning Resistance"], slot: "armour" },
+      { bonded: [], kind: "Rune", lines: ["Adds 1 to 20 Lightning Damage"], slot: "weapon" },
+    ],
+  },
+];
+
+/** Sample `PoE` 2 rune catalog for mock mode; empty for `PoE` 1. */
+function mockRunes(game: Game): readonly RuneOption[] {
+  if (game !== "poe2") {
+    return [];
+  }
+  return POE2_RUNES;
+}
+
+export { mockBaseItems, mockRares, mockRunes, mockUniques, mockViscera };

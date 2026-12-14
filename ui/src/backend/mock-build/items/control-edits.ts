@@ -22,6 +22,7 @@ import type {
   VariantSlot,
 } from "../../types";
 import { compatibleSlotsForItem, itemCapabilitiesOf } from "../../../header/item-slots";
+import { affixSlotLines } from "./affix-matching";
 import { itemTitleFromRaw } from "../item-pool";
 
 function findItemOrThrow(build: BuildView, itemId: number): BuildItemView {
@@ -311,7 +312,10 @@ function formatHeaderLines(state: BuildItemView["craft_state"]): string[] {
 }
 
 function formatPropertyLines(state: BuildItemView["craft_state"]): string[] {
-  const lines = state.influences.map((influence) => `${influence} Item`);
+  const lines = [
+    ...state.influences.map((influence) => `${influence} Item`),
+    ...affixSlotLines(state.affix_slots),
+  ];
   if (state.synthesised) {
     lines.push("Synthesised Item");
   }
@@ -474,6 +478,7 @@ function updateMockItemCraft(build: BuildView, itemId: number, patch: MockCraftP
   const mods = nextCraftMods(build.game, prev.mods, patch);
   const nextState: BuildItemView["craft_state"] = {
     ...nextCaps,
+    affix_slots: prev.affix_slots,
     anoints: parseAnoints(mods),
     base_lines: prev.base_lines,
     base_name: prev.base_name,
@@ -522,4 +527,10 @@ function createItemControlMockCommands(
   };
 }
 
-export { createItemControlMockCommands, findItemOrThrow, updateMockItemCraft };
+export {
+  buildCraftedRaw,
+  createItemControlMockCommands,
+  findItemOrThrow,
+  updateMockItemCraft,
+  updateRawById,
+};

@@ -153,26 +153,31 @@ describe(DisplayItemControls, () => {
     expect(onUpdateCraft).toHaveBeenCalledWith(7, { sockets: "R-G-B B" });
   });
 
-  it("adds and removes tagged custom modifiers", async () => {
-    const onUpdateCraft = renderControls();
-
-    fireEvent.change(screen.getByLabelText("New modifier tag"), { target: { value: "crafted" } });
-    fireEvent.change(screen.getByLabelText("New modifier text"), {
-      target: { value: "+55 to maximum Life" },
+  it("lists the crafted, Crucible, and custom modifiers, each with Remove", () => {
+    const onUpdateCraft = renderControls({
+      craft: {
+        mods: [
+          { tag: "explicit", text: "+10 to Strength" },
+          { tag: "crafted", text: "+20 to Dexterity" },
+          { tag: "crucible", text: "+5% to Fire Resistance" },
+          { tag: "custom", text: "+55 to maximum Life" },
+          { tag: "enchant", text: "Allocates Beef" },
+        ],
+      },
     });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Add mod" }));
-      await Promise.resolve();
-    });
-    expect(onUpdateCraft).toHaveBeenCalledWith(7, {
-      add_mod: { tag: "crafted", text: "+55 to maximum Life" },
-    });
-
-    const modList = screen.getByRole("list", { name: "Item modifiers" });
-    fireEvent.click(
-      within(modList).getByRole("button", { name: /Remove modifier \+10 to Strength/u }),
-    );
-    expect(onUpdateCraft).toHaveBeenCalledWith(7, { remove_mod_index: 0 });
+    const modList = screen.getByRole("list", { name: "Custom modifiers" });
+    expect(
+      within(modList)
+        .getAllByRole("listitem")
+        .map((row) => row.textContent),
+    ).toStrictEqual([
+      "RemoveCrafted:+20 to Dexterity",
+      "RemoveCrucible:+5% to Fire Resistance",
+      "RemoveCustom:+55 to maximum Life",
+    ]);
+    fireEvent.click(within(modList).getByRole("button", { name: "Remove +55 to maximum Life" }));
+    expect(onUpdateCraft).toHaveBeenCalledWith(7, { remove_mod_index: 3 });
+    expect(screen.getByRole("button", { name: "Add modifier..." })).toBeDefined();
   });
 
   it("renders PoE 2 Twice Corrupted, catalysts, and the S and J socket boxes", () => {

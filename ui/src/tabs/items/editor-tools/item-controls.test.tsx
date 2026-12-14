@@ -98,6 +98,7 @@ function makeHandlers(): {
     handleSetItemVariant,
     handlers: {
       handleApplyItemAffix: vi.fn<ItemControlHandlers["handleApplyItemAffix"]>(),
+      handleSetItemAffixSlot: vi.fn<ItemControlHandlers["handleSetItemAffixSlot"]>(),
       handleSetItemModRange,
       handleSetItemRune,
       handleSetItemVariant,
@@ -211,6 +212,7 @@ function skillGroupElement(game: Game, group: SkillGroupView): ReturnType<typeof
 }
 
 const CRAFT_STATE: ItemCraftState = {
+  affix_slots: [],
   anoint_slots: 0,
   anoints: [],
   base_lines: [],

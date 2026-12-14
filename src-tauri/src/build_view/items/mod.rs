@@ -17,7 +17,7 @@ use self::cache::ItemMeta;
 use super::active_by_id;
 
 /// An item assigned to a slot of the active item set.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ItemView {
     /// Stable item ID in the build document.
     pub id: u32,

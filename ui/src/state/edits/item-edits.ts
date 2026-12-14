@@ -2,6 +2,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type {
+  AffixSlotPatch,
   ApplyAffixRequest,
   IpcClient,
   ItemCraftPatch,
@@ -35,6 +36,7 @@ interface ItemEdits {
   readonly handleSetCharacterRune: (slot: string, runeName: string | null) => Promise<boolean>;
   /** Replaces the text of the display item. */
   readonly handleSetDisplayItemText: (rawText: string) => Promise<boolean>;
+  readonly handleSetItemAffixSlot: (itemId: number, patch: AffixSlotPatch) => Promise<boolean>;
   readonly handleSetItemModRange: (
     itemId: number,
     lineId: number,
@@ -86,6 +88,8 @@ function createItemEdits(client: IpcClient, runners: ItemEditRunners): ItemEdits
       edit(async () => client.setCharacterRune(slot, runeName)),
     handleSetDisplayItemText: async (rawText) =>
       edit(async () => client.setDisplayItemText(rawText)),
+    handleSetItemAffixSlot: async (itemId, patch) =>
+      edit(async () => client.setItemAffixSlot(itemId, patch)),
     handleSetItemModRange: async (itemId, lineId, value) =>
       edit(async () => client.setItemModRange(itemId, lineId, value)),
     handleSetItemRune: async (itemId, socketIndex, runeName) =>

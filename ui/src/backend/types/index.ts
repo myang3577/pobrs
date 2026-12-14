@@ -506,7 +506,6 @@ export type {
   ClusterNotablePosition,
   ItemClusterState,
   JewelItemView,
-  ModLineTag,
   RareItemOption,
   RuneOption,
   RuneSlotOption,
@@ -565,12 +564,14 @@ export type {
 export type {
   AffixGroupOption,
   AffixQuery,
+  AffixSlotPatch,
   AffixSource,
   AffixTierOption,
   AffixType,
   ApplyAffixRequest,
   ItemAffixPool,
   ItemAffixPreviews,
+  ItemAffixSlot,
 } from "./affixes";
 export type {
   ApplyTimelessSeedRequest,

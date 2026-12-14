@@ -27,6 +27,7 @@ type ItemIdCommands = Pick<
   | "crucibleNodes"
   | "cruciblePreview"
   | "itemAffixPreviews"
+  | "setItemAffixSlot"
   | "setItemModRange"
   | "setItemRune"
   | "setItemVariant"
@@ -66,6 +67,7 @@ function routeDisplayItem(items: ItemIdCommands, display: ItemIdCommands): ItemI
       target(itemId).cruciblePreview(itemId, selections),
     itemAffixPreviews: async (itemId, affixIds) =>
       target(itemId).itemAffixPreviews(itemId, affixIds),
+    setItemAffixSlot: async (itemId, patch) => target(itemId).setItemAffixSlot(itemId, patch),
     setItemModRange: async (itemId, lineId, value) =>
       target(itemId).setItemModRange(itemId, lineId, value),
     setItemRune: async (itemId, socketIndex, runeName) =>

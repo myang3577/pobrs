@@ -7,11 +7,12 @@ import type {
   ItemControlsMeta,
   ItemCraftState,
   ItemRollableMod,
-  RuneOption,
   TaggedModLine,
   VariantOption,
 } from "../types";
 import { itemCapabilitiesOf } from "../../header/item-slots";
+import { mockRunes } from "./base-items";
+import { parseMockAffixSlots } from "./items/affix-matching";
 
 const DEFAULT_ROLL = 0.5;
 const RANGE_PATTERN = /\(-?\d+(?:\.\d+)?--?\d+(?:\.\d+)?\)/u;
@@ -38,6 +39,9 @@ const NON_MOD_PREFIXES: readonly string[] = [
   "Twice Corrupted",
   "Mirrored",
   "Synthesised Item",
+  "Crafted:",
+  "Prefix:",
+  "Suffix:",
 ];
 
 /** The influences in upstream `itemLib.influenceInfo.all` order. */
@@ -63,55 +67,6 @@ const ALT_SLOT_HEADERS: readonly (readonly [number, readonly string[], readonly 
   [4, ["Has Alt Variant Four:"], ["Selected Alt Variant Four:"]],
   [5, ["Has Alt Variant Five:"], ["Selected Alt Variant Five:"]],
 ];
-
-const POE2_RUNES: readonly RuneOption[] = [
-  {
-    name: "Desert Rune",
-    slots: [
-      { bonded: [], kind: "Rune", lines: ["+12% to Fire Resistance"], slot: "armour" },
-      { bonded: [], kind: "Rune", lines: ["Adds 7 to 11 Fire Damage"], slot: "weapon" },
-    ],
-  },
-  {
-    name: "Iron Rune",
-    slots: [
-      {
-        bonded: [],
-        kind: "Rune",
-        lines: ["20% increased Armour, Evasion and Energy Shield"],
-        slot: "armour",
-      },
-      { bonded: [], kind: "Rune", lines: ["20% increased Physical Damage"], slot: "weapon" },
-    ],
-  },
-  {
-    name: "Soul Core of Azcapa",
-    slots: [
-      {
-        bonded: [],
-        kind: "SoulCore",
-        lines: ["10% increased Rarity of Items found"],
-        slot: "armour",
-      },
-      { bonded: [], kind: "SoulCore", lines: ["+15 to Spirit"], slot: "weapon" },
-    ],
-  },
-  {
-    name: "Storm Rune",
-    slots: [
-      { bonded: [], kind: "Rune", lines: ["+12% to Lightning Resistance"], slot: "armour" },
-      { bonded: [], kind: "Rune", lines: ["Adds 1 to 20 Lightning Damage"], slot: "weapon" },
-    ],
-  },
-];
-
-/** Sample `PoE` 2 rune catalog for mock mode; empty for `PoE` 1. */
-function mockRunes(game: Game): readonly RuneOption[] {
-  if (game !== "poe2") {
-    return [];
-  }
-  return POE2_RUNES;
-}
 
 function stripTags(line: string): string {
   return line.replaceAll(/\{[^}]+\}/gu, "").trim();
@@ -173,9 +128,32 @@ function parseSocketsAndRunes(
   const runes = Array.from({ length: runeSockets }, (_unused, idx) => rawRunes[idx] ?? null);
   let compatibleRunes: readonly string[] = [];
   if (runeSockets > 0) {
-    compatibleRunes = POE2_RUNES.map((rune) => rune.name);
+    compatibleRunes = mockRunes("poe2").map((rune) => rune.name);
   }
   return { compatibleRunes, runeSockets, runes };
+}
+
+function linesForRuneLine(rawLine: string, runeSlot: string): readonly string[] {
+  const trimmed = rawLine.trim();
+  if (!trimmed.startsWith("Rune:")) {
+    return [];
+  }
+  const name = trimmed.slice("Rune:".length).trim();
+  const entry = mockRunes("poe2").find((rune) => rune.name === name);
+  const slotEntry = entry?.slots.find((item) => item.slot === runeSlot) ?? entry?.slots[0];
+  return slotEntry?.lines ?? [];
+}
+
+/** The modifier lines that the runes of a `PoE` 2 item in `slot` give. */
+function runeModLines(game: Game, slot: string, raw: string): string[] {
+  if (game !== "poe2") {
+    return [];
+  }
+  let runeSlot = "armour";
+  if (slot.startsWith("Weapon ")) {
+    runeSlot = "weapon";
+  }
+  return raw.split("\n").flatMap((line) => linesForRuneLine(line, runeSlot));
 }
 
 interface ParsedVariants {
@@ -409,15 +387,18 @@ function parseHeaderIdentity(lines: readonly string[]): {
   return { baseName: name, bodyStart: idx + 1, name, rarity };
 }
 
+/** The tag of a modifier line. A crafted line of the implicit block is an enchantment. */
 function parseModTag(line: string, isImplicit: boolean): string {
-  if (line.includes("{enchant}")) {
+  if (line.includes("{crucible}")) {
+    return "crucible";
+  }
+  if (line.includes("{enchant}") || (isImplicit && line.includes("{crafted}"))) {
     return "enchant";
   }
-  if (line.includes("{crafted}")) {
-    return "crafted";
-  }
-  if (line.includes("{fractured}")) {
-    return "fractured";
+  for (const tag of ["crafted", "fractured", "custom"]) {
+    if (line.includes(`{${tag}}`)) {
+      return tag;
+    }
   }
   if (line.includes("{implicit}") || isImplicit) {
     return "implicit";
@@ -508,6 +489,7 @@ function parseMockItemCraftState(game: Game, raw: string): ItemCraftState {
   return {
     ...parsePoe1CraftFields(game, body, baseName),
     ...itemCapabilitiesOf({ baseName, game, raw, sockets }),
+    affix_slots: parseMockAffixSlots(body, rarity, /\bjewel\b/iu.test(baseName)),
     anoints: parseAnoints(mods),
     base_lines: [],
     base_name: baseName,
@@ -526,11 +508,11 @@ function parseMockItemCraftState(game: Game, raw: string): ItemCraftState {
 }
 
 export {
+  runeModLines,
   ALT_SLOT_HEADERS,
   INFLUENCE_NAMES,
   RANGE_TAG_PATTERN,
   isModCandidate,
-  mockRunes,
   parseMockItemControls,
   parseMockItemCraftState,
   parseAnoints,

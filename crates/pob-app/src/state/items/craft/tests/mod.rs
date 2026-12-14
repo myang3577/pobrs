@@ -5,6 +5,7 @@ pub(super) mod affix;
 mod affix_identity;
 mod affix_preview;
 mod anoint;
+mod custom_mods;
 mod foulborn;
 mod identity;
 mod pools;

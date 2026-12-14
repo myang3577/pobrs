@@ -5,14 +5,20 @@ use std::ops::Range;
 use pob_core::Game;
 use pob_core::build_xml::RawItem;
 use pob_data_gen::game_data::GameDataBundle;
-use pob_poe2::item::{LineFlag, parse_mod_line};
 
 use super::super::reader::ItemReader;
 use super::anoint::anointed_node;
 use super::identity::Identity;
 use super::properties::{Source, is_property, parsed_sources};
-use super::{ItemCraftPatch, ItemCraftState, TaggedModLine, checked_text, invalid};
+use super::{ItemCraftPatch, ItemCraftState, TaggedModLine, invalid};
 use crate::AppError;
+
+mod tags;
+
+use self::tags::{checked_mod, tagged_mod_from_raw};
+
+/// A modifier line and its advanced-copy header `(line, text)`, if it has one.
+pub(super) type AffixMatchLine = (TaggedModLine, Option<(usize, String)>);
 
 const IMPLICIT_HEADER: &str = concat!("Implicit", "s:");
 /// An advanced copy header that sets no modifier flags or tags in the item parsers.
@@ -89,6 +95,7 @@ impl CraftText {
         editor.properties.foulborn = editor.foulborn_mods(data);
         editor.properties.cluster = editor.cluster_state(data);
         editor.properties.cluster_notable_positions = editor.cluster_notable_positions(game);
+        editor.properties.affix_slots = editor.affix_slots(game, data);
         editor
     }
 
@@ -261,6 +268,14 @@ impl CraftText {
 
     /// Returns active modifier lines paired with any governing advanced-copy header `(line, text)`.
     pub(super) fn affix_match_lines(&self) -> Vec<(TaggedModLine, Option<(usize, String)>)> {
+        self.affix_match_entries()
+            .into_iter()
+            .map(|(line, _)| line)
+            .collect()
+    }
+
+    /// The lines of [`Self::affix_match_lines`], each with its current text position.
+    pub(super) fn affix_match_entries(&self) -> Vec<(AffixMatchLine, usize)> {
         self.sources
             .iter()
             .filter_map(|source| {
@@ -269,8 +284,16 @@ impl CraftText {
                 let header = self
                     .header_above(start)
                     .map(|(index, text)| (index, text.to_owned()));
-                Some((line, header))
+                Some(((line, header), start))
             })
+            .collect()
+    }
+
+    /// The original lines of the modifiers that start at the current text `positions`.
+    pub(super) fn sources_at(&self, positions: &[usize]) -> Vec<Range<usize>> {
+        self.source_lines()
+            .filter(|(index, _)| positions.contains(index))
+            .map(|(_, lines)| lines)
             .collect()
     }
 
@@ -285,7 +308,7 @@ impl CraftText {
     fn current_mod_at(&self, source: &Source, start: usize) -> Option<TaggedModLine> {
         source.roll_id?;
         let raw = self.lines.get(start)?.text.trim();
-        let mut line = tagged_mod_from_raw(raw, source.implicit);
+        let mut line = tagged_mod_from_raw(raw, source);
         for orig in source.lines.start + 1..source.lines.end {
             if let Some(pos) = self.index_of_original(orig) {
                 line.text.push(' ');
@@ -346,6 +369,25 @@ impl CraftText {
             self.insert_line(position, NEUTRAL_HEADER.to_owned());
             position += 1;
         }
+        self.insert_mod_at(position, text, implicit);
+    }
+
+    /// Inserts explicit modifier `lines` at the current text `position`, or else after the other
+    /// modifiers.
+    pub(super) fn insert_explicit_lines(
+        &mut self,
+        position: Option<usize>,
+        lines: impl IntoIterator<Item = String>,
+    ) {
+        for (offset, text) in lines.into_iter().enumerate() {
+            match position {
+                Some(position) => self.insert_mod_at(position + offset, text, false),
+                None => self.insert_mod(text, false),
+            }
+        }
+    }
+
+    fn insert_mod_at(&mut self, position: usize, text: String, implicit: bool) {
         let index = self.next_source_index;
         self.next_source_index += 1;
         self.lines.insert(
@@ -477,51 +519,13 @@ impl CraftText {
     }
 }
 
-fn tagged_mod_from_raw(raw: &str, implicit: bool) -> TaggedModLine {
-    let parsed = parse_mod_line(raw);
-    let tag = [
-        (LineFlag::Enchant, "enchant"),
-        (LineFlag::Crafted, "crafted"),
-        (LineFlag::Fractured, "fractured"),
-    ]
-    .into_iter()
-    .find_map(|(flag, tag)| parsed.has(flag).then_some(tag))
-    .unwrap_or(if implicit { "implicit" } else { "explicit" });
-    TaggedModLine {
-        tag: tag.to_owned(),
-        text: parsed.line,
-    }
-}
-
 fn mod_at(lines: &[TextLine], source: &Source) -> Option<TaggedModLine> {
     source.roll_id?;
     let raw = lines.get(source.lines.start)?.text.trim();
-    let mut line = tagged_mod_from_raw(raw, source.implicit);
+    let mut line = tagged_mod_from_raw(raw, source);
     for extra in &lines[source.lines.start + 1..source.lines.end] {
         line.text.push(' ');
         line.text.push_str(extra.text.trim());
     }
     Some(line)
-}
-
-fn checked_mod(line: &TaggedModLine) -> Result<(String, bool), AppError> {
-    let text = checked_text(&line.text)?;
-    if is_property(text)
-        || text.starts_with('{')
-        || text
-            .strip_prefix('(')
-            .is_some_and(|rest| rest.starts_with(char::is_alphabetic))
-        || parse_mod_line(text).line != text
-    {
-        return Err(invalid(
-            "expected modifier text without item properties or tags",
-        ));
-    }
-    let tag = line.tag.trim().to_ascii_lowercase();
-    Ok(match tag.as_str() {
-        "explicit" => (text.to_owned(), false),
-        "crafted" | "fractured" => (format!("{{{tag}}}{text}"), false),
-        "implicit" | "enchant" => (format!("{{{tag}}}{text}"), true),
-        _ => return Err(invalid(format!("unknown modifier tag '{tag}'"))),
-    })
 }

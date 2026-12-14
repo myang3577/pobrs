@@ -19,7 +19,7 @@ mod unique_rules;
 pub use affix::pool::{
     AffixGroupOption, AffixQuery, AffixTierOption, DEFAULT_AFFIX_GROUP_LIMIT, ItemAffixPool,
 };
-pub use affix::{ApplyAffixRequest, ItemAffixPreviews};
+pub use affix::{AffixSlotPatch, ApplyAffixRequest, ItemAffixPreviews, ItemAffixSlot};
 pub(super) use cluster::validate_cluster_destination_socket;
 pub use cluster::{
     ClusterNotablePlace, ClusterNotablePosition, ClusterPatch, ClusterSkillOption, ClusterState,
@@ -47,7 +47,7 @@ use crate::{AppError, AppState};
 /// A modifier and its item text tag.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaggedModLine {
-    /// One of `explicit`, `crafted`, `fractured`, `implicit`, or `enchant`.
+    /// One of `explicit`, `crafted`, `fractured`, `custom`, `crucible`, `implicit`, or `enchant`.
     pub tag: String,
     /// Modifier text.
     pub text: String,
@@ -102,7 +102,7 @@ fn nullable<'de, D: Deserializer<'de>>(value: D) -> Result<Option<Option<String>
 }
 
 /// Current item properties and modifiers for the crafting editor.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[expect(clippy::struct_excessive_bools, reason = "independent item flags")]
 pub struct ItemCraftState {
     /// Uppercase rarity name as used in item text.
@@ -142,6 +142,9 @@ pub struct ItemCraftState {
     pub cluster: Option<ClusterState>,
     /// The notables of a crafted Large Cluster Jewel or of Megalomaniac, with their positions.
     pub cluster_notable_positions: Vec<ClusterNotablePosition>,
+    /// The prefix slots, then the suffix slots, of a crafted magic or rare item. Empty for an
+    /// item that is not crafted.
+    pub affix_slots: Vec<ItemAffixSlot>,
     /// Whether this item can receive a catalyst.
     pub can_catalyst: bool,
     /// The influences that the influence drop-downs offer, in upstream order. Empty when the item

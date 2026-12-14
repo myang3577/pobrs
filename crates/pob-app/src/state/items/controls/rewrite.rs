@@ -156,7 +156,7 @@ fn alt_alias(name: &str, number: u8) -> bool {
     }
 }
 
-fn format_range_value(value: f64) -> String {
+pub(in crate::state::items) fn format_range_value(value: f64) -> String {
     let rounded = (value * 10_000.0).round() / 10_000.0;
     let clamped = if rounded == 0.0 { 0.0 } else { rounded };
     let text = format!("{clamped:.4}");

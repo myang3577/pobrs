@@ -192,6 +192,7 @@ impl ParsedProperties {
             foulborn: Vec::new(),
             cluster: None,
             cluster_notable_positions: Vec::new(),
+            affix_slots: Vec::new(),
             can_catalyst: capabilities.can_catalyst,
             influence_options: capabilities.influence_options,
             can_socket: capabilities.can_socket,

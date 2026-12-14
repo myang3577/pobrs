@@ -9,7 +9,7 @@ use crate::{
     item_craft_state_with_data,
 };
 
-pub(super) fn poe1_bases() -> Value {
+pub(in crate::state::items::craft) fn poe1_bases() -> Value {
     json!([
         {"implicit_mod_types": [], "name": "Diamond Ring", "base_id": null, "item_type": "Ring", "sub_type": null,
          "socket_limit": null, "tags": ["ring", "default"],
@@ -38,7 +38,7 @@ pub(super) fn poe1_bases() -> Value {
     ])
 }
 
-pub(super) fn poe1_affixes() -> Value {
+pub(in crate::state::items::craft) fn poe1_affixes() -> Value {
     json!([
         {"id": "IncreasedLife1", "affix_type": "prefix", "source": "explicit",
          "affix_name": "Hale", "lines": ["+(10-19) to maximum Life"], "level": 1,

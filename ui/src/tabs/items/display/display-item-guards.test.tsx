@@ -92,15 +92,15 @@ describe("display item capability gates, rejected edits, and the in-flight lock"
     renderControls(
       {
         mods: [
-          { tag: "explicit", text: "+10 to Strength" },
-          { tag: "explicit", text: "+50 to maximum Life" },
+          { tag: "crafted", text: "+10 to Strength" },
+          { tag: "custom", text: "+50 to maximum Life" },
         ],
       },
       onUpdateCraft,
     );
 
     const removeBtn = screen.getByRole<HTMLButtonElement>("button", {
-      name: "Remove modifier +10 to Strength",
+      name: "Remove +10 to Strength",
     });
     fireEvent.click(removeBtn);
     fireEvent.click(removeBtn);

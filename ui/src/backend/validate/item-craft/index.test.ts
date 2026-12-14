@@ -19,6 +19,7 @@ afterEach(() => {
 describe("item craft validators and item ranking IPC", () => {
   it("validates ItemCraftState payloads", () => {
     const craft = {
+      affix_slots: [{ affix_id: "IncreasedLife8", affix_type: "prefix", range: 0.25 }],
       anoint_slots: 0,
       anoints: ["Beef"],
       base_lines: [],
@@ -45,6 +46,13 @@ describe("item craft validators and item ranking IPC", () => {
     expect(parseItemCraftState(craft, "get_build_view", "craft_state")).toStrictEqual(craft);
     expect(() => parseItemCraftState({}, "get_build_view", "craft_state")).toThrow(
       "get_build_view",
+    );
+    const badSlot = {
+      ...craft,
+      affix_slots: [{ affix_id: null, affix_type: "implicit", range: 0 }],
+    };
+    expect(() => parseItemCraftState(badSlot, "get_build_view", "craft_state")).toThrow(
+      "prefix or suffix",
     );
     const badPlace = { ...craft, cluster_notable_positions: [{ name: "Wizardry", place: "Side" }] };
     expect(() => parseItemCraftState(badPlace, "get_build_view", "craft_state")).toThrow(

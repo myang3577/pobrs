@@ -38,6 +38,7 @@ const NO_CONTROLS: ItemControlsMeta = {
 /** The craft state of a rare PoE 1 ring. */
 function makeCraftState(overrides: Partial<ItemCraftState> = {}): ItemCraftState {
   return {
+    affix_slots: [],
     anoint_slots: 0,
     anoints: [],
     base_lines: [],
@@ -68,6 +69,7 @@ function makeCraftState(overrides: Partial<ItemCraftState> = {}): ItemCraftState
 function controlHandlers(onUpdateCraft: CraftEdit): ItemControlHandlers {
   return {
     handleApplyItemAffix: vi.fn<ItemControlHandlers["handleApplyItemAffix"]>(),
+    handleSetItemAffixSlot: vi.fn<ItemControlHandlers["handleSetItemAffixSlot"]>(),
     handleSetItemModRange: vi.fn<ItemControlHandlers["handleSetItemModRange"]>(),
     handleSetItemRune: vi.fn<ItemControlHandlers["handleSetItemRune"]>(),
     handleSetItemVariant: vi.fn<ItemControlHandlers["handleSetItemVariant"]>(),

@@ -1,6 +1,8 @@
 //! Tauri commands for structured item affix pool queries and affix crafting.
 
-use pob_app::{AffixQuery, ApplyAffixRequest, CrucibleNode, ItemAffixPool, ItemAffixPreviews};
+use pob_app::{
+    AffixQuery, AffixSlotPatch, ApplyAffixRequest, CrucibleNode, ItemAffixPool, ItemAffixPreviews,
+};
 use tauri::State;
 
 use crate::{BuildView, DesktopState, run_blocking};
@@ -15,6 +17,7 @@ macro_rules! with_affix_commands {
             edit::items::affixes::crucible_preview,
             edit::items::affixes::crucible_mod_previews,
             edit::items::affixes::apply_item_affix,
+            edit::items::affixes::set_item_affix_slot,
             edit::items::affixes::item_affix_previews,
         ]
     };
@@ -38,6 +41,14 @@ impl DesktopState {
         request: &ApplyAffixRequest,
     ) -> Result<BuildView, String> {
         self.edit(|state| state.apply_item_affix(item_id, request))
+    }
+
+    pub(crate) fn set_item_affix_slot(
+        &self,
+        item_id: u32,
+        patch: &AffixSlotPatch,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.set_item_affix_slot(item_id, patch))
     }
 
     pub(crate) fn item_affix_previews(
@@ -71,6 +82,18 @@ pub(crate) async fn apply_item_affix(
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
         desktop.apply_item_affix(item_id, &request)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn set_item_affix_slot(
+    item_id: u32,
+    patch: AffixSlotPatch,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.set_item_affix_slot(item_id, &patch)
     })
     .await
 }

@@ -240,6 +240,5 @@ export type {
   ItemClusterState,
   ItemCraftPatch,
   ItemCraftState,
-  ModLineTag,
   TaggedModLine,
 } from "./craft";

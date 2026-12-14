@@ -2,6 +2,7 @@
 
 import type {
   AffixQuery,
+  AffixSlotPatch,
   ApplyAffixRequest,
   ComparedItem,
   IpcClient,
@@ -37,6 +38,7 @@ type ItemCommands = Pick<
   | "saveDisplayItem"
   | "setCharacterRune"
   | "setDisplayItemText"
+  | "setItemAffixSlot"
   | "setItemModRange"
   | "setItemRune"
   | "setItemVariant"
@@ -100,6 +102,8 @@ function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
     setCharacterRune: async (slot: string, runeName: string | null) =>
       edit("set_character_rune", { runeName, slot }),
     setDisplayItemText: async (rawText: string) => edit("set_display_item_text", { rawText }),
+    setItemAffixSlot: async (itemId: number, patch: AffixSlotPatch) =>
+      edit("set_item_affix_slot", { itemId, patch }),
     setItemModRange: async (itemId: number, lineId: number, value: number) =>
       edit("set_item_mod_range", { itemId, lineId, value }),
     setItemRune: async (itemId: number, socketIndex: number, runeName: string | null) =>

@@ -106,9 +106,17 @@ function baseLines(base: BaseItemOption): readonly string[] {
   return lines;
 }
 
+/** Upstream crafts a new magic or rare item from its affix drop-downs. */
+function craftedLines(rarity: Rarity): readonly string[] {
+  if (rarity === "MAGIC" || rarity === "RARE") {
+    return ["Crafted: true"];
+  }
+  return [];
+}
+
 /**
  * The item text of a new item of the base: its rarity, name ("New Item" when empty), base, quality,
- * and implicit modifiers.
+ * the crafted flag of a magic or rare item, and implicit modifiers.
  */
 function craftedItemText(base: BaseItemOption, rarity: Rarity, name: string): string {
   const shown = craftedRarity(base, rarity);
@@ -117,6 +125,7 @@ function craftedItemText(base: BaseItemOption, rarity: Rarity, name: string): st
     ...titleLines(shown, name),
     base.name,
     ...baseLines(base),
+    ...craftedLines(shown),
     ...base.lines,
   ].join("\n");
 }

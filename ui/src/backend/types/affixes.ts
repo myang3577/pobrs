@@ -95,6 +95,25 @@ interface ItemAffixPreviews {
   readonly texts: readonly (string | null)[];
 }
 
+/** An affix slot of a crafted item: upstream's "Prefix:" or "Suffix:" drop-down. */
+interface ItemAffixSlot {
+  readonly affix_type: Extract<AffixType, "prefix" | "suffix">;
+  /** The affix tier in the slot. `null` for an empty slot. */
+  readonly affix_id: string | null;
+  /** The roll of the affix in its tier, from 0 to 1. */
+  readonly range: number;
+}
+
+/** A new affix for a slot of a crafted item. */
+interface AffixSlotPatch {
+  /** Index in `ItemCraftState.affix_slots`. */
+  readonly slot: number;
+  /** The new affix tier. `null` empties the slot. */
+  readonly affix_id: string | null;
+  /** The roll of the new affix in its tier, from 0 to 1. */
+  readonly range: number;
+}
+
 /** Request to add a structured affix on an item. */
 interface ApplyAffixRequest {
   readonly affix_id: string;
@@ -116,6 +135,8 @@ interface AffixCommands {
   availableItemAffixes: (itemId: number, query?: AffixQuery) => Promise<ItemAffixPool>;
   /** Applies a structured affix tier from the game data pool to an item in one undo step. */
   applyItemAffix: (itemId: number, request: ApplyAffixRequest) => Promise<BuildView>;
+  /** Puts an affix in a slot of a crafted item, or empties the slot. */
+  setItemAffixSlot: (itemId: number, patch: AffixSlotPatch) => Promise<BuildView>;
   /** Texts of item `itemId` with each affix of `affixIds`, without a change to the build. */
   itemAffixPreviews: (itemId: number, affixIds: readonly string[]) => Promise<ItemAffixPreviews>;
 }
@@ -124,6 +145,7 @@ export type {
   AffixCommands,
   AffixGroupOption,
   AffixQuery,
+  AffixSlotPatch,
   AffixSource,
   AffixTierOption,
   AffixType,
@@ -131,4 +153,5 @@ export type {
   CrucibleNode,
   ItemAffixPool,
   ItemAffixPreviews,
+  ItemAffixSlot,
 };

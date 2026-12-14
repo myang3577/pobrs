@@ -20,16 +20,19 @@ describe("craft item", () => {
     ]);
   });
 
-  it("writes a named rare item with its implicits and no quality for a ring", () => {
+  it("writes a named, crafted rare item with its implicits and no quality for a ring", () => {
     expect(craftedItemText(RING, "RARE", "")).toBe(
-      "Rarity: RARE\nNew Item\nSteel Ring\nImplicits: 1\nAdds (1-4) to (5-9) Physical Damage to Attacks",
+      "Rarity: RARE\nNew Item\nSteel Ring\nCrafted: true\nImplicits: 1\nAdds (1-4) to (5-9) Physical Damage to Attacks",
     );
-    expect(craftedItemText(RING, "UNIQUE", " Doom Bite ")).toContain("Rarity: UNIQUE\nDoom Bite\n");
+    const unique = craftedItemText(RING, "UNIQUE", " Doom Bite ");
+    expect(unique).toContain("Rarity: UNIQUE\nDoom Bite\n");
+    expect(unique).not.toContain("Crafted: true");
+    expect(craftedItemText(RING, "NORMAL", "")).not.toContain("Crafted: true");
   });
 
-  it("gives a weapon quality 20 and a magic item no name", () => {
+  it("gives a weapon quality 20 and a crafted magic item no name", () => {
     expect(craftedItemText(SWORD, "MAGIC", "Ignored")).toBe(
-      "Rarity: MAGIC\nRusted Sword\nQuality: 20\nImplicits: 0",
+      "Rarity: MAGIC\nRusted Sword\nQuality: 20\nCrafted: true\nImplicits: 0",
     );
   });
 
