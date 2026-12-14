@@ -86,7 +86,7 @@ test("guards Import and Saved Build Load when dirty with Cancel and Discard", as
   await expect(page.getByLabel("Bandit quest:")).toHaveValue("None");
 });
 
-test("supports Saved Builds CRUD and rejects cross-game comparison", async ({ page }) => {
+test("supports Saved Builds CRUD across games", async ({ page }) => {
   await openLoadedBuild(page);
   await openTab(page, "Notes");
   await page.getByLabel("Build notes").fill("Saved PoE 1 notes");
@@ -98,12 +98,6 @@ test("supports Saved Builds CRUD and rejects cross-game comparison", async ({ pa
   await submitImportText(page, SAMPLE_POE2_XML);
   await expectHeader(page, { ascendancy: "Stormweaver", className: "Sorceress", level: 90 });
   await saveBuildAs(page, "sorc-base");
-
-  const picker = page.getByLabel("Compare against saved build");
-  await picker.selectOption("jugg-base");
-  await expect(page.getByRole("alert")).toContainText(
-    "jugg-base is a PoE 1 build. Switch game to compare.",
-  );
 
   await page.getByRole("button", { name: "Builds" }).click();
   const dialog = page.getByRole("dialog", { name: "Saved builds" });

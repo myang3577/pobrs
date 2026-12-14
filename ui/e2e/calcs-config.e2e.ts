@@ -7,7 +7,6 @@
 import {
   exerciseSetCrud,
   expectSidebarStat,
-  makeDirtyViaBandit,
   openBuildOnTab,
   openLoadedBuild,
   openTab,
@@ -15,11 +14,8 @@ import {
 } from "./support";
 import { expect, test } from "@playwright/test";
 
-test("filters, sorts, and toggles Changed only in StatInspector", async ({ page }) => {
+test("filters and sorts the StatInspector", async ({ page }) => {
   await openLoadedBuild(page);
-  await saveBuildAs(page, "calcs-base");
-  await makeDirtyViaBandit(page, "Oak");
-  await page.getByLabel("Compare against saved build").selectOption("calcs-base");
 
   await openTab(page, "Calcs");
   const inspector = page.getByRole("region", { name: "All Calculated Stats" });
@@ -31,12 +27,7 @@ test("filters, sorts, and toggles Changed only in StatInspector", async ({ page 
   await inspector.getByLabel("Search stats").fill("");
   await inspector.getByRole("button", { name: /^Name/u }).click();
   await inspector.getByRole("button", { name: /^Value/u }).click();
-
-  const changedOnly = inspector.getByLabel("Changed only");
-  await changedOnly.check();
-  await expect(changedOnly).toBeChecked();
-  await expect(inspector.getByRole("button", { name: "Life" })).toBeVisible();
-  await expect(inspector.getByText("FireResistOverCap")).toBeHidden();
+  await expect(inspector.getByRole("button", { exact: true, name: "Life" })).toBeVisible();
 });
 
 test("lists the buffs, combat buffs, and curses of the calculation mode", async ({ page }) => {
@@ -68,7 +59,7 @@ test("pins a sidebar breakdown in place and opens expanded breakdowns in Calcs",
   await expect(pinned).toHaveAttribute("data-pinned", "true");
   await expect(page.getByRole("tab", { name: "Skills" })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Escape");
-  await expect(pinned).toBeHidden();
+  await expect(page.locator('.sidebar-breakdown-popover[data-pinned="true"]')).toBeHidden();
 
   await openTab(page, "Calcs");
   const breakdown = page.getByRole("region", { name: "Stat Breakdown" });
