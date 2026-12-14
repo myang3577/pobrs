@@ -158,6 +158,8 @@ pub(crate) struct DesktopStatus {
     /// Status of the engines and the active build.
     #[serde(flatten)]
     pub(crate) status: AppStatus,
+    /// Desktop application version (`CARGO_PKG_VERSION`).
+    pub(crate) app_version: String,
     /// Remembered data directory of `PoE` 1.
     pub(crate) poe1_data_dir: Option<String>,
     /// Remembered data directory of `PoE` 2.
@@ -173,6 +175,7 @@ impl DesktopStatus {
         let settings = store.snapshot();
         Self {
             status,
+            app_version: env!("CARGO_PKG_VERSION").to_owned(),
             poe1_data_dir: settings.data_dir(Game::Poe1).map(str::to_owned),
             poe2_data_dir: settings.data_dir(Game::Poe2).map(str::to_owned),
             restore_errors: store.restore_errors(),

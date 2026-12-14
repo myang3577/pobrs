@@ -44,8 +44,8 @@ describe("tree pointer", () => {
       expect(screen.queryByRole("tooltip")).toBeNull();
     });
 
-    // Reset view, then consecutive mousemove drag events accumulate pan deltas (+120px).
-    fireEvent.click(screen.getByRole("button", { name: "Reset view" }));
+    // Reset the view with 0, then consecutive mousemove drag events accumulate pan deltas (+120px).
+    fireEvent.keyDown(canvas, { key: "0" });
     fireEvent.mouseDown(canvas, { button: 0, clientX: 200, clientY: 200 });
     fireEvent.mouseMove(canvas, { clientX: 260, clientY: 200 });
     fireEvent.mouseMove(canvas, { clientX: 320, clientY: 200 });

@@ -9,8 +9,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { CopyButton } from "./CopyButton";
 import type { JSX } from "react";
 import { Modal } from "./modals/Modal";
-import { NewBuildButton } from "./NewBuildButton";
-import { SavedBuildDeleteButtons } from "./modals/builds/SavedBuildDeleteButtons";
 import { UnsavedChangesModal } from "./modals/UnsavedChangesModal";
 
 afterEach(() => {
@@ -19,14 +17,7 @@ afterEach(() => {
   Reflect.deleteProperty(document, "execCommand");
 });
 
-describe("newBuildButton and unsavedChangesModal", () => {
-  it("invokes onNewBuild directly when clicked", () => {
-    const onNewBuild = vi.fn<() => void>();
-    render(<NewBuildButton onNewBuild={onNewBuild} />);
-    fireEvent.click(screen.getByRole("button", { name: "New Build" }));
-    expect(onNewBuild).toHaveBeenCalledExactlyOnceWith();
-  });
-
+describe("unsavedChangesModal", () => {
   it("names the active build or Untitled and invokes save, discard, or cancel", () => {
     const onSave = vi.fn<() => void>();
     const onDiscard = vi.fn<() => void>();
@@ -98,35 +89,5 @@ describe("modal focusable selector", () => {
 
     fireEvent.keyDown(document, { key: "Tab" });
     expect(document.activeElement).toBe(closeBtn);
-  });
-});
-
-describe(SavedBuildDeleteButtons, () => {
-  it("asks for confirmation before a saved build is deleted", () => {
-    const onRequest = vi.fn<() => void>();
-    const onConfirm = vi.fn<() => void>();
-    const onCancel = vi.fn<() => void>();
-    function buttons(confirming: boolean): JSX.Element {
-      return (
-        <SavedBuildDeleteButtons
-          busy={false}
-          confirming={confirming}
-          name="Alpha"
-          onCancel={onCancel}
-          onConfirm={onConfirm}
-          onRequest={onRequest}
-        />
-      );
-    }
-    const { rerender } = render(buttons(false));
-    fireEvent.click(screen.getByRole("button", { name: "Delete Alpha" }));
-    expect(onRequest).toHaveBeenCalledExactlyOnceWith(expect.anything());
-    expect(screen.queryByRole("button", { name: "Confirm delete Alpha" })).toBeNull();
-
-    rerender(buttons(true));
-    fireEvent.click(screen.getByRole("button", { name: "Cancel delete Alpha" }));
-    fireEvent.click(screen.getByRole("button", { name: "Confirm delete Alpha" }));
-    expect([onCancel.mock.calls.length, onConfirm.mock.calls.length]).toStrictEqual([1, 1]);
-    expect(screen.queryByRole("button", { name: "Delete Alpha" })).toBeNull();
   });
 });

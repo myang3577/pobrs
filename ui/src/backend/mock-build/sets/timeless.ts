@@ -290,7 +290,8 @@ function scanSeeds(
       return [];
     }
     const result = scoredSeed({ jewel, seed }, nodes, filters);
-    return result === undefined ? [] : [result];
+    const least = request.total_minimum_weight ?? Number.NEGATIVE_INFINITY;
+    return result === undefined || result.total_score < least ? [] : [result];
   });
   return {
     jewel_type: jewel.id,

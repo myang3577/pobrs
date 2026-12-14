@@ -93,7 +93,7 @@ pub struct DisplayStat {
     pub suffix_cond_func: Option<StatCondition>,
     /// Output name of the amount over the cap.
     pub over_cap_stat: Option<String>,
-    /// Whether the amount over the cap shows. Upstream does not read it.
+    /// Whether the amount over the cap shows (`PoE` 1).
     pub over_cap_stat_cond_func: Option<StatCondition>,
     /// Shows the change of the stat in percent too.
     #[serde(default)]

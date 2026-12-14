@@ -4,10 +4,13 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import type { RefObject } from "react";
 import type { Size } from "./tree-geometry";
 
+/** The size before the first measurement. A view of zero size waits for the real size. */
+const UNMEASURED_SIZE: Size = { height: 0, width: 0 };
+/** The size of a container without layout, as in tests without a browser. */
 const DEFAULT_SIZE: Size = { height: 600, width: 800 };
 
 function observeElement(
@@ -32,10 +35,22 @@ function observeElement(
   };
 }
 
-/** Tracks the CSS size of the canvas container using `ResizeObserver` with a safe fallback. */
+/** The size of the container, or the default size when it has no layout. */
+function firstSize(element: HTMLElement | null): Size {
+  if (element === null || element.clientWidth <= 0 || element.clientHeight <= 0) {
+    return DEFAULT_SIZE;
+  }
+  return { height: element.clientHeight, width: element.clientWidth };
+}
+
+/**
+ * Tracks the CSS size of the canvas container using `ResizeObserver` with a safe fallback. The
+ * first measurement is before the first paint, so that no input sees a size other than the real
+ * one.
+ */
 function useCanvasSize(container: RefObject<HTMLElement | null>): Size {
-  const [size, setSize] = useState<Size>(DEFAULT_SIZE);
-  useEffect(() => {
+  const [size, setSize] = useState<Size>(UNMEASURED_SIZE);
+  useLayoutEffect(() => {
     function applySize(width: number, height: number): void {
       if (width > 0 && height > 0) {
         setSize((prev) => {
@@ -52,11 +67,12 @@ function useCanvasSize(container: RefObject<HTMLElement | null>): Size {
         applySize(element.clientWidth, element.clientHeight);
       }
     }
-    const frame = requestAnimationFrame(measure);
+    const element = container.current;
+    const first = firstSize(element);
+    applySize(first.width, first.height);
     window.addEventListener("resize", measure);
-    const disconnect = observeElement(container.current, applySize, measure);
+    const disconnect = observeElement(element, applySize, measure);
     return (): void => {
-      cancelAnimationFrame(frame);
       window.removeEventListener("resize", measure);
       disconnect?.();
     };

@@ -52,6 +52,9 @@ pub struct EvalConfig {
     pub keyword_flags: KeywordFlags,
     /// Only modifiers whose source (text before the first `:`) equals this apply.
     pub source: Option<String>,
+    /// Ignores `source` when checking `FLAG` modifiers (`PoE` 2 `ignoreSourceInCheckConditions`),
+    /// so condition flags from Config still apply to source-filtered breakdown queries.
+    pub ignore_source_in_check_conditions: bool,
     /// Name of the skill being evaluated.
     pub skill_name: Option<String>,
     /// Id of the skill being evaluated.

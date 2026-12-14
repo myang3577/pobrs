@@ -17,7 +17,7 @@ import type { IpcClient } from "../../../backend/types";
 async function openSkills(): Promise<IpcClient> {
   const client = await renderLoadedPoe1();
   openTab("Skills");
-  await screen.findByText("Cleave");
+  await screen.findByText("Cleave", { selector: "span" });
   return client;
 }
 

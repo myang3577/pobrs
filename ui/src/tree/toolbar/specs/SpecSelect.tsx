@@ -4,11 +4,12 @@ import type { LoadSpecTooltip } from "./use-spec-tooltip";
 import { SetSelector } from "../../../tabs/sets/SetSelector";
 import type { SpecSelection } from "./use-spec-select";
 import { SpecTooltip } from "./SpecTooltip";
+import { specListText } from "./spec-row";
 import { useId } from "react";
 import { useSpecSelect } from "./use-spec-select";
 import { useSpecTooltip } from "./use-spec-tooltip";
 
-const MANAGE_LABEL = "Manage trees... (Ctrl+M)";
+const MANAGE_LABEL = "Manage trees... (ctrl-m)";
 const OPTION_TAB_INDEX = -1;
 
 interface SpecSelectProps extends SpecSelection {
@@ -51,14 +52,16 @@ function openId(open: boolean, id: string): string | undefined {
 }
 
 function SpecSelect(props: SpecSelectProps): JSX.Element {
-  const state = useSpecSelect(props);
+  const { bindAnchor, ...state } = useSpecSelect(props);
   const tooltip = useSpecTooltip(props.loadSpecTooltip, state.tooltipSpec, props.revision);
   const id = useId();
   const list = { active: state.activeIndex, id, pointed: state.pointed };
   const popupId = openId(state.open, id);
+  const activeSpec = props.sets[state.activeIndex];
   return (
-    <SetSelector label="Tree Spec">
+    <SetSelector label="">
       <div
+        ref={bindAnchor}
         className="spec-select-anchor"
         onBlur={state.handleBlur}
         onMouseLeave={state.handleLeave}
@@ -75,30 +78,37 @@ function SpecSelect(props: SpecSelectProps): JSX.Element {
           onClick={state.handleClick}
           onKeyDown={state.handleKey}
         >
-          {props.sets[state.activeIndex]?.title}
+          {activeSpec !== undefined && specListText(activeSpec)}
         </button>
         {state.open && (
-          <div
-            id={id}
-            className="spec-options"
-            role="listbox"
-            tabIndex={OPTION_TAB_INDEX}
-            aria-label="Tree Spec"
-            onMouseOver={state.handleHoverOption}
-            onFocus={state.handleHoverOption}
-            onKeyDown={state.handleKey}
-            onMouseDown={keepFocus}
-            onClick={state.handlePickOption}
-          >
-            <ul role="presentation">
-              {props.sets.map((set, index) => renderOption(set.title, index, list))}
-              {props.onManageSpecs !== undefined &&
-                renderOption(MANAGE_LABEL, props.sets.length, list)}
-            </ul>
+          <div className="spec-dropdown">
+            <div
+              id={id}
+              className="spec-options"
+              role="listbox"
+              tabIndex={OPTION_TAB_INDEX}
+              aria-label="Tree Spec"
+              onMouseOver={state.handleHoverOption}
+              onFocus={state.handleHoverOption}
+              onKeyDown={state.handleKey}
+              onMouseDown={keepFocus}
+              onClick={state.handlePickOption}
+            >
+              <ul role="presentation">
+                {props.sets.map((set, index) => renderOption(specListText(set), index, list))}
+                {props.onManageSpecs !== undefined &&
+                  renderOption(MANAGE_LABEL, props.sets.length, list)}
+              </ul>
+            </div>
+            {tooltip !== undefined && (
+              <div className="spec-select-tooltip" data-open="true" role="tooltip">
+                <SpecTooltip tooltip={tooltip} />
+              </div>
+            )}
           </div>
         )}
-        {tooltip !== undefined && (
-          <div className="spec-select-tooltip" data-open={state.open} role="tooltip">
+        {!state.open && tooltip !== undefined && (
+          <div className="spec-select-tooltip" data-open="false" role="tooltip">
             <SpecTooltip tooltip={tooltip} />
           </div>
         )}
@@ -107,4 +117,4 @@ function SpecSelect(props: SpecSelectProps): JSX.Element {
   );
 }
 
-export { SpecSelect };
+export { MANAGE_LABEL, SpecSelect };

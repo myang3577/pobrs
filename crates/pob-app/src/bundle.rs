@@ -30,7 +30,8 @@ pub struct GameBundle {
     pub display: DisplayData,
 }
 
-fn normalize_version(version: &str) -> String {
+/// `version` written as `3_29`, for `3_29` or `3.29`.
+pub(crate) fn normalize_version(version: &str) -> String {
     version.trim().replace('.', "_")
 }
 

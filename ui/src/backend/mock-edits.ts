@@ -126,18 +126,19 @@ function setMainSocketGroup(build: BuildView, mainSocketGroup: number): BuildVie
 }
 
 function addSkillGroup(build: BuildView, label: string | null, slot: string | null): BuildView {
+  const normalizedLabel = normalizeOptional(label);
   const nextGroup: SkillGroupView = {
     active_skill_gems: [],
     active_skill_part_counts: [],
     active_skills: [],
+    display_label: normalizedLabel ?? "<No active skills>",
     enabled: true,
     gems: [],
     granted_by: null,
     group_count: null,
     imbued_support: null,
     include_in_full_dps: false,
-    is_persistent_buff: false,
-    label: normalizeOptional(label),
+    label: normalizedLabel,
     main_active_skill: 1,
     main_active_skill_calcs: 1,
     optimise_sockets: "hidden",
@@ -284,6 +285,7 @@ export {
   toggleGroup,
 };
 export { setTreeJewel } from "./mock-build/jewels";
-export { editParty, removeConfig, setConfig, setCustomModBlocks } from "./mock-build/config";
+export { removeConfig, setConfig } from "./mock-build/config";
+export { createConfigMockCommands } from "./mock-build/config/commands";
 export { setImbuedSupport, updateSkillGroup } from "./mock-build/skill-groups";
 export { updateGem } from "./mock-build/gem-edits";

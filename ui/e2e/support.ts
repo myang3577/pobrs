@@ -4,6 +4,7 @@
 
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { expectHeader } from "./helpers/saved-builds";
 
 const SAMPLE_POE1_XML =
   '<PathOfBuilding><Build level="90" className="Marauder" ascendClassName="Juggernaut"/></PathOfBuilding>';
@@ -11,7 +12,15 @@ const SAMPLE_POE1_XML =
 const SAMPLE_POE2_XML =
   '<PathOfBuilding2><Build level="90" className="Sorceress" ascendClassName="Stormweaver"/></PathOfBuilding2>';
 
-const WORKSPACE_TABS = ["Import", "Tree", "Skills", "Items", "Calcs", "Config", "Notes"] as const;
+const WORKSPACE_TABS = [
+  "Import",
+  "Tree",
+  "Skills",
+  "Items",
+  "Calcs",
+  "Configuration",
+  "Notes",
+] as const;
 
 type WorkspaceTab = (typeof WORKSPACE_TABS)[number] | "Compare" | "Party";
 
@@ -29,24 +38,6 @@ async function switchGame(page: Page, game: "PoE 1" | "PoE 2"): Promise<void> {
   await expect(button).toHaveAttribute("aria-pressed", "true");
 }
 
-/** The character that the top bar shows. */
-interface HeaderCharacter {
-  readonly className: string;
-  /** Absent for no ascendancy. */
-  readonly ascendancy?: string;
-  readonly level: number;
-}
-
-/** Waits until the top bar shows the class, ascendancy, and level of `expected`. */
-async function expectHeader(page: Page, expected: HeaderCharacter): Promise<void> {
-  const header = page.getByRole("banner");
-  await expect(header.getByLabel("Character class")).toHaveValue(expected.className);
-  await expect(header.getByLabel("Ascendancy", { exact: true })).toHaveValue(
-    expected.ascendancy ?? "",
-  );
-  await expect(header.getByLabel("Character level")).toHaveValue(String(expected.level));
-}
-
 /** Loads mock game data for `game` from the Import tab. */
 async function loadGameData(page: Page, game: "PoE 1" | "PoE 2"): Promise<void> {
   let slug = "poe1";
@@ -60,7 +51,7 @@ async function loadGameData(page: Page, game: "PoE 1" | "PoE 2"): Promise<void> 
 
 /** Imports build XML or a share code on the Import tab. */
 async function submitImportText(page: Page, input: string): Promise<void> {
-  await page.getByLabel("Build share code, link, or XML").fill(input);
+  await page.getByLabel("To import a build, enter URL or code here:").fill(input);
   await page.getByRole("button", { exact: true, name: "Import" }).click();
 }
 
@@ -87,20 +78,19 @@ async function openBuildOnTab(page: Page, tab: WorkspaceTab): Promise<void> {
   await openTab(page, tab);
 }
 
-/** Saves the active build under `name` through the Saved builds modal and closes it. */
-async function saveBuildAs(page: Page, name: string): Promise<void> {
-  await page.getByRole("button", { name: "Builds" }).click();
-  const dialog = page.getByRole("dialog", { name: "Saved builds" });
-  await dialog.getByLabel("Build name").fill(name);
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog.getByText("(active)")).toBeVisible();
-  await dialog.getByRole("button", { name: "Close" }).click();
+/** Selects the entry named `entry` in the drop-down list of the config option `label`. */
+async function chooseConfigEntry(page: Page, label: string, entry: string): Promise<void> {
+  await page.getByRole("combobox", { name: label }).click();
+  await page
+    .getByRole("listbox", { name: label })
+    .getByRole("option", { exact: true, name: entry })
+    .click();
 }
 
-/** Makes the active PoE 1 build dirty by changing the Bandit quest in Config. */
+/** Makes the active PoE 1 build dirty by changing the Bandit quest in Configuration. */
 async function makeDirtyViaBandit(page: Page, bandit = "Oak"): Promise<void> {
-  await openTab(page, "Config");
-  await page.getByLabel("Bandit quest:").selectOption(bandit);
+  await openTab(page, "Configuration");
+  await chooseConfigEntry(page, "Bandit quest:", `Help ${bandit}`);
   await expect(page.getByText("Unsaved changes")).toBeVisible();
 }
 
@@ -157,8 +147,9 @@ async function centerTreeNode(
 ): Promise<{ readonly x: number; readonly y: number }> {
   const canvas = page.getByLabel("Passive tree");
   await expect(canvas).toBeVisible();
-  await page.getByPlaceholder("Search nodes...").fill(query);
-  await page.getByRole("button", { name: "Next" }).click();
+  const search = page.getByRole("searchbox", { name: "Search nodes" });
+  await search.fill(query);
+  await search.press("Enter");
   return expectCenteredNode(canvas, tooltipName);
 }
 
@@ -177,22 +168,20 @@ function escapeRegExp(text: string): string {
   return text.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`);
 }
 
-/** Confirms discarding unsaved changes via New Build and asserts the blank Lv 1 build loads. */
-async function discardToNewBuild(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "New Build" }).click();
-  await page.getByRole("button", { name: "Don't Save" }).click();
-  await expectHeader(page, { className: "Marauder", level: 1 });
-  await expect(page.getByText("Unsaved changes")).toBeHidden();
+/** Checks the passive points of the top bar. */
+async function expectPassivePoints(page: Page, points: number): Promise<void> {
+  const pointsDisplay = page.getByRole("banner").locator('[data-point-kind="passive"]');
+  await expect(pointsDisplay).toHaveText(new RegExp(`^${points} /`, "u"));
 }
 
-/** Checks that the sidebar stat `label` (an exact label) shows exactly `value`. */
+/** Checks that the sidebar stat `label` (an exact label, without its colon) shows `value`. */
 async function expectSidebarStat(page: Page, label: string, value: string): Promise<void> {
   const sidebar = page.getByRole("complementary", { name: "Build stats" });
   const term = page.getByRole("term").filter({
-    hasText: new RegExp(`^${escapeRegExp(label)}$`, "u"),
+    hasText: new RegExp(`^${escapeRegExp(label)}:$`, "u"),
   });
   const row = sidebar.locator(".stat-row").filter({ has: term });
-  // A delta badge may follow the value, but no further digit may extend it.
+  // A note may follow the value, but no further digit may extend it.
   await expect(row.getByRole("definition")).toHaveText(
     new RegExp(`^${escapeRegExp(value)}(?![\\d,.%])`, "u"),
   );
@@ -207,11 +196,11 @@ export {
   SAMPLE_POE2_XML,
   WORKSPACE_TABS,
   centerTreeNode,
-  discardToNewBuild,
+  chooseConfigEntry,
   equipCustomItem,
-  expectHeader,
   escapeRegExp,
   expectCenteredNode,
+  expectPassivePoints,
   expectSidebarStat,
   isCanvasPainted,
   loadGameData,
@@ -221,8 +210,8 @@ export {
   openLoadedPoe2Build,
   openTab,
   readText,
-  saveBuildAs,
   searchAndClickTreeNode,
   submitImportText,
   switchGame,
 };
+export { discardToNewBuild, expectHeader, triggerNewBuild } from "./helpers/saved-builds";

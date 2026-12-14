@@ -8,12 +8,14 @@ import type { CustomModBlockView, IpcClient } from "../../../backend/types";
 import {
   POE1_XML,
   POE2_XML,
+  chooseListEntry,
   currentBuild,
   importBuild,
   loadData,
   openConfigTab,
   openTab,
   renderApp,
+  startNewBuild,
 } from "../../../testing/test-support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
@@ -48,12 +50,9 @@ async function expectSaved(
   });
 }
 
-function choose(label: string, value: string): void {
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
-}
-
-function search(query: string): void {
-  fireEvent.change(screen.getByLabelText("Search config options"), { target: { value: query } });
+/** The label of the selected entry of the list `label`. */
+function shownEntry(label: string): string | null {
+  return screen.getByRole("combobox", { name: label }).textContent;
 }
 
 async function expectBlocks(
@@ -82,20 +81,6 @@ describe("config options", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Rage:").value).toBe("");
   });
 
-  it("shows the skill of options that have the same label", async () => {
-    const client = await openConfig();
-    expect(screen.getAllByLabelText("Bypass CD?")).toHaveLength(2);
-    const flicker = screen.getByRole("group", { name: "Flicker Strike:" });
-    fireEvent.click(within(flicker).getByLabelText("Bypass CD?"));
-    await expectSaved(client, "FlickerStrikeBypassCD", ["true"]);
-    await expectSaved(client, "SnipeBypassCD", []);
-    const other = screen.getByLabelText("Added Damage?");
-    expect(other.closest("[role=group]")).toBeNull();
-
-    search("flicker");
-    expect(screen.getAllByLabelText("Bypass CD?")).toHaveLength(1);
-  });
-
   it("saves only values that are not the default", async () => {
     const client = await openConfig("PoE 2");
     const beira = screen.getByLabelText<HTMLInputElement>("Act 1: Clearfell");
@@ -105,7 +90,7 @@ describe("config options", () => {
     await vi.waitFor(() => {
       expect(beira.checked).toBe(false);
     });
-    expect(beira.closest(".config-option")?.textContent).toContain("Changed");
+    expect(beira.closest(".config-option")).toHaveProperty("dataset.changed", "true");
     fireEvent.click(beira);
     await expectSaved(client, "questAct 1ClearfellBeira", []);
   });
@@ -114,81 +99,48 @@ describe("config options", () => {
     const client = await openConfig("PoE 2");
     const label = "Act 2: Valley of the Titans";
     const gain = "30% increased Charm Charges Gained\n\t+1 Charm Slot";
-    const medallion = screen.getByLabelText<HTMLSelectElement>(label);
-    expect(medallion.value).toBe("None");
-    fireEvent.change(medallion, { target: { value: gain } });
+    expect(shownEntry(label)).toBe("Nothing");
+    chooseListEntry(label, "30% increased Charm Charges Gained +1 Charm Slot");
     await expectSaved(client, "questAct 2Valley of the TitansMedallion", [gain]);
-    fireEvent.change(screen.getByLabelText(label), { target: { value: "None" } });
+    chooseListEntry(label, "Nothing");
     await expectSaved(client, "questAct 2Valley of the TitansMedallion", []);
   });
 
   it("saves each choice of a list without a default", async () => {
     const client = await openConfig();
-    expect(screen.getByLabelText<HTMLSelectElement>("Augyre:").value).toBe("");
-    for (const value of ["EleOverload", "ResTechnique", "EleOverload"]) {
-      choose("Augyre:", value);
+    const entries = { EleOverload: "Elemental Overload", ResTechnique: "Resolute Technique" };
+    expect(shownEntry("Augyre:")).toBe("Not set");
+    for (const value of ["EleOverload", "ResTechnique", "EleOverload"] as const) {
+      chooseListEntry("Augyre:", entries[value]);
       // Each choice starts from the saved value before it.
       // oxlint-disable-next-line eslint/no-await-in-loop
       await expectSaved(client, "conditionHaveAugyre", [value]);
     }
-    choose("Augyre:", "");
+    chooseListEntry("Augyre:", "Not set");
     await expectSaved(client, "conditionHaveAugyre", []);
-  });
-
-  it("shows the options that the build does not use with Show all options", async () => {
-    await openConfig();
-    expect(screen.queryByLabelText("Do you use Brine Charges?")).toBeNull();
-    fireEvent.click(screen.getByLabelText("Show all options"));
-    expect(screen.getByLabelText("Do you use Brine Charges?")).toBeInstanceOf(HTMLInputElement);
-  });
-
-  it("shows the tooltip of an option", async () => {
-    await openConfig();
-    const onslaught = screen.getByLabelText("Do you have Onslaught?");
-    expect(onslaught.closest(".config-option")?.getAttribute("title")).toBe(
-      "This will enable the Onslaught buff.",
-    );
-  });
-
-  it("finds options by label, and clears the search", async () => {
-    await openConfig();
-    search("FRENZY");
-    expect(screen.getByLabelText("Do you use Frenzy Charges?")).toBeInstanceOf(HTMLInputElement);
-    expect(screen.queryByLabelText("Do you have Onslaught?")).toBeNull();
-    expect(screen.queryByRole("group", { name: "Custom modifiers" })).toBeNull();
-
-    search("no such option");
-    expect(screen.getByText('No config options match "no such option".')).toBeInstanceOf(
-      HTMLElement,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
-    expect(screen.getByLabelText("Do you have Onslaught?")).toBeInstanceOf(HTMLInputElement);
   });
 });
 
 describe("custom modifiers of the config tab", () => {
-  it("edits multi-block custom modifiers without flattening untouched blocks", async () => {
+  it("edits multi-block custom modifiers live without flattening untouched blocks", async () => {
     const client = await openConfig();
-    const apply = screen.getByRole<HTMLButtonElement>("button", { name: "Apply modifiers" });
-    expect(apply.disabled).toBe(true);
 
-    fireEvent.change(screen.getByLabelText("Block 1 title"), { target: { value: "Core" } });
-    fireEvent.change(screen.getByLabelText("Custom modifier lines"), {
+    fireEvent.change(screen.getByLabelText("Group 1 title"), { target: { value: "Core" } });
+    fireEvent.change(screen.getByLabelText("Core modifiers"), {
       target: { value: "+50 to maximum Life" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Add block" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add Mod Group" }));
 
     const second = screen.getByTestId("custom-mod-block-1");
-    fireEvent.change(within(second).getByLabelText("Block 2 title"), {
+    expect(within(second).getByLabelText<HTMLInputElement>("Group 2 title").value).toBe("Group 2");
+    fireEvent.change(within(second).getByLabelText("Group 2 title"), {
       target: { value: "Disabled Group" },
     });
     fireEvent.click(within(second).getByRole("checkbox", { name: "Enable Disabled Group" }));
-    fireEvent.change(within(second).getByLabelText("Custom modifier lines"), {
+    fireEvent.change(within(second).getByLabelText("Disabled Group modifiers"), {
       target: { value: "+999 to maximum Life" },
     });
 
-    expect(apply.disabled).toBe(false);
-    fireEvent.click(apply);
     await expectBlocks(client, [
       { enabled: true, text: "+50 to maximum Life", title: "Core" },
       { enabled: false, text: "+999 to maximum Life", title: "Disabled Group" },
@@ -200,12 +152,17 @@ describe("custom modifiers of the config tab", () => {
 
     // Removing the second block keeps the first block intact.
     const updatedSecond = screen.getByTestId("custom-mod-block-1");
-    fireEvent.click(within(updatedSecond).getByRole("button", { name: "Remove Disabled Group" }));
-    fireEvent.click(screen.getByRole("button", { name: "Apply modifiers" }));
+    fireEvent.click(within(updatedSecond).getByRole("button", { name: "Delete Disabled Group" }));
     await expectBlocks(client, [{ enabled: true, text: "+50 to maximum Life", title: "Core" }]);
+
+    // Deleting the last remaining block resets it to an empty Default block.
+    fireEvent.click(screen.getByRole("button", { name: "Delete Core" }));
+    await expectBlocks(client, []);
+    expect(screen.getByLabelText<HTMLInputElement>("Group 1 title").value).toBe("Default");
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Default modifiers").value).toBe("");
   });
 
-  it("forwards removeConfigInput and setCustomModBlocks over Tauri IPC and validates payloads", async () => {
+  it("forwards config and mod browser commands over Tauri IPC and validates payloads", async () => {
     const validBuild = {
       ...demoBuild("poe1", true),
       custom_mod_blocks: [{ enabled: true, text: "+10 to Strength", title: "Default" }],
@@ -221,43 +178,52 @@ describe("custom modifiers of the config tab", () => {
 
     const invoke = vi
       .fn<(cmd: string, args?: Record<string, unknown>) => Promise<unknown>>()
-      .mockResolvedValue(validBuild);
+      .mockResolvedValueOnce(validBuild)
+      .mockResolvedValueOnce(validBuild)
+      .mockResolvedValueOnce([true, false])
+      .mockResolvedValueOnce([{ sources: ["Notable Node"], text: "+50 to maximum Life" }])
+      .mockResolvedValueOnce([]);
     Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
     const client = createIpcClient();
 
     await client.removeConfigInput("enemyLevel");
     await client.setCustomModBlocks(validBuild.custom_mod_blocks);
-
+    const results = await Promise.all([
+      client.checkCustomModLines("poe1", ["+10 to Strength", "bad"]),
+      client.listModBrowserEntries("poe1"),
+      client.previewCustomModBlock(0, false),
+    ]);
+    expect(results).toStrictEqual([
+      [true, false],
+      [{ sources: ["Notable Node"], text: "+50 to maximum Life" }],
+      [],
+    ]);
     expect(invoke.mock.calls).toStrictEqual([
       ["remove_config_input", { name: "enemyLevel" }],
       ["set_custom_modifier_blocks", { blocks: validBuild.custom_mod_blocks }],
+      ["check_custom_mod_lines", { game: "poe1", lines: ["+10 to Strength", "bad"] }],
+      ["list_mod_browser_entries", { game: "poe1" }],
+      ["preview_custom_mod_block", { enabled: false, index: 0 }],
     ]);
   });
 
-  it("keeps an unsaved custom modifier draft across tab switches until it is applied", async () => {
+  it("persists custom modifiers across tab switches and resets on New Build", async () => {
     const client = await openConfig();
-    fireEvent.change(screen.getByLabelText("Custom modifier lines"), {
+    fireEvent.change(screen.getByLabelText("Default modifiers"), {
       target: { value: "+7 to Strength" },
     });
-    expect(screen.getByText("Unsaved draft")).toBeInstanceOf(HTMLElement);
+    await expectBlocks(client, [{ enabled: true, text: "+7 to Strength", title: "Default" }]);
 
     openTab("Tree");
     await openConfigTab();
-    expect(screen.getByLabelText<HTMLTextAreaElement>("Custom modifier lines").value).toBe(
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Default modifiers").value).toBe(
       "+7 to Strength",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Apply modifiers" }));
-    await expectBlocks(client, [{ enabled: true, text: "+7 to Strength", title: "Default" }]);
-    expect(screen.queryByText("Unsaved draft")).toBeNull();
 
-    fireEvent.change(screen.getByLabelText("Custom modifier lines"), {
-      target: { value: "+8 to Strength" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "New Build" }));
+    await startNewBuild();
     fireEvent.click(await screen.findByRole("button", { name: "Don't Save" }));
     await vi.waitFor(() => {
-      expect(screen.getByLabelText<HTMLTextAreaElement>("Custom modifier lines").value).toBe("");
+      expect(screen.getByLabelText<HTMLTextAreaElement>("Default modifiers").value).toBe("");
     });
-    expect(screen.queryByText("Unsaved draft")).toBeNull();
   });
 });

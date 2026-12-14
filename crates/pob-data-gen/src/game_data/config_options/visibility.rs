@@ -288,7 +288,7 @@ impl<'a> ConfigVisibility<'a> {
             .get(usize::try_from(doc.active_spec.saturating_sub(1)).unwrap_or(0))
             .or_else(|| doc.specs.first())
             .map_or(&[][..], |spec| spec.nodes.as_slice());
-        sections
+        let options = sections
             .iter()
             .flat_map(|section| &section.options)
             .filter(|option| {
@@ -314,8 +314,18 @@ impl<'a> ConfigVisibility<'a> {
                             )
                 })
             })
-            .map(|option| option.id.clone())
-            .collect()
+            .map(|option| option.id.clone());
+        let headings = sections
+            .iter()
+            .flat_map(|section| &section.headings)
+            .filter(|heading| {
+                heading
+                    .visibility
+                    .iter()
+                    .all(|rule| self.matches(rule, &enabled, nodes))
+            })
+            .map(|heading| heading.id.clone());
+        options.chain(headings).collect()
     }
 
     fn matches(&self, rule: &ConfigVisibilityRule, enabled: &HashSet<&str>, nodes: &[u32]) -> bool {

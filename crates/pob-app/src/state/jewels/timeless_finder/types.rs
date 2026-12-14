@@ -129,6 +129,9 @@ pub struct TimelessSeedSearchRequest {
     /// Allocated passives that a seed must not replace. Only Militant Faith and Reclaimed
     /// Malevolence use it, with `allocated_only`.
     pub protected_nodes: Vec<u32>,
+    /// Least total score of a seed (`Total Minimum Weight`). `None` keeps every seed that scores.
+    /// Finite and at least zero.
+    pub total_minimum_weight: Option<f64>,
 }
 
 /// Fallback weights of the searchable Legion passives of a jewel type (`Fallback Weight Mode` and

@@ -139,6 +139,7 @@ fn omits_empty_visual_metadata_in_json() -> TestResult {
     assert!(first_node.get("reminder_text").is_none());
     assert!(first_node.get("flavour_text").is_none());
     assert!(first_node.get("unlock_constraint").is_none());
+    assert!(first_node.get("unlock_nodes").is_none());
     Ok(())
 }
 
@@ -161,6 +162,7 @@ fn forwards_tooltip_text_and_unlock_constraint() -> TestResult {
     );
     assert_eq!(view.flavour_text, ["Line one", "Line two"]);
     assert!(view.unlock_constraint);
+    assert_eq!(view.unlock_nodes, [5571]);
     let json = serde_json::to_value(&graph)?;
     assert_eq!(
         json["nodes"][0]["flavour_text"],
@@ -168,6 +170,7 @@ fn forwards_tooltip_text_and_unlock_constraint() -> TestResult {
     );
     assert_eq!(json["nodes"][0]["unlock_constraint"], json!(true));
     assert!(json["nodes"][1].get("unlock_constraint").is_none());
+    assert_eq!(json["nodes"][1]["unlock_nodes"], json!([5571]));
     Ok(())
 }
 
