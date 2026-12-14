@@ -6,6 +6,7 @@
 
 import type { ItemClusterState, ItemCraftPatch } from "../../../../../backend/types";
 import type { JSX } from "react";
+import { useState } from "react";
 
 interface ClusterSectionProps {
   readonly cluster: ItemClusterState;
@@ -21,9 +22,25 @@ const NO_SKILL = "";
  */
 function ClusterSection({ cluster, disabled, onPatch }: ClusterSectionProps): JSX.Element {
   const skillId = cluster.skill_id ?? NO_SKILL;
+  const [draft, setDraft] = useState({
+    committed: cluster.passive_count,
+    value: cluster.passive_count,
+  });
+  let passiveCount = cluster.passive_count;
+  if (draft.committed === cluster.passive_count) {
+    passiveCount = draft.value;
+  } else {
+    setDraft({ committed: cluster.passive_count, value: cluster.passive_count });
+  }
 
-  function enchant(skill: string, passiveCount: number): void {
-    void onPatch({ cluster: { passive_count: passiveCount, skill_id: skill } });
+  function enchant(skill: string, count: number): void {
+    void onPatch({ cluster: { passive_count: count, skill_id: skill } });
+  }
+
+  function commitCount(): void {
+    if (!disabled && skillId !== NO_SKILL && passiveCount !== cluster.passive_count) {
+      enchant(skillId, passiveCount);
+    }
   }
 
   return (
@@ -51,11 +68,14 @@ function ClusterSection({ cluster, disabled, onPatch }: ClusterSectionProps): JS
           min={cluster.min_passives}
           max={cluster.max_passives}
           step={1}
-          value={cluster.passive_count}
+          value={passiveCount}
           disabled={disabled || skillId === NO_SKILL}
           onChange={(event) => {
-            enchant(skillId, Number(event.target.value));
+            setDraft({ committed: cluster.passive_count, value: Number(event.target.value) });
           }}
+          onPointerUp={commitCount}
+          onKeyUp={commitCount}
+          onBlur={commitCount}
         />
       </label>
     </div>
