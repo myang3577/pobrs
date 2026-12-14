@@ -1,5 +1,5 @@
-//! Tauri commands for the skill gem browser: the gem list, gem tooltips, and the gem
-//! ranking.
+//! Tauri commands for the skill gem browser: the gem list, gem tooltips, the level of a chosen
+//! gem, and the gem ranking.
 
 #[cfg(test)]
 pub(crate) mod tests;
@@ -130,6 +130,18 @@ pub(crate) async fn get_gem_tooltip(
             skill_id: request.skill_id.as_deref(),
         };
         desktop.gem_tooltip(request.game, &pick, request.level, request.quality)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn get_chosen_gem_level(
+    gem_id: String,
+    state: State<'_, DesktopState>,
+) -> Result<u32, String> {
+    run_blocking(state, move |desktop| {
+        let app = desktop.lock()?;
+        app.chosen_gem_level(&gem_id).map_err(|err| err.to_string())
     })
     .await
 }

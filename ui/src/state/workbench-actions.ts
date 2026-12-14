@@ -34,6 +34,7 @@ type WorkbenchQueries = Pick<
   | "exportActiveTreeUrl"
   | "findBuildLink"
   | "findTimelessSeeds"
+  | "getChosenGemLevel"
   | "getGemTooltip"
   | "getSkillGroupGemStates"
   | "getStatBreakdown"
@@ -120,6 +121,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     exportBuildPlannerLoadouts: async (...args) => client.exportBuildPlannerLoadouts(...args),
     findBuildLink: async (...args) => client.findBuildLink(...args),
     findTimelessSeeds: async (...args) => client.findTimelessSeeds(...args),
+    getChosenGemLevel: async (...args) => client.getChosenGemLevel(...args),
     getGemTooltip: async (...args) => client.getGemTooltip(...args),
     getSkillGroupGemStates: async (...args) => client.getSkillGroupGemStates(...args),
     getStatBreakdown: async (...args) => client.getStatBreakdown(...args),

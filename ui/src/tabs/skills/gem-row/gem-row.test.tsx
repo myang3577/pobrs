@@ -37,7 +37,9 @@ const LOSS: StatDelta = {
 function withPreview(children: ReactNode): ReactNode {
   const load = vi.fn<PreviewSkillEdit>().mockResolvedValue([LOSS]);
   return (
-    <SkillEditPreviewContext value={{ load, revision: 1 }}>{children}</SkillEditPreviewContext>
+    <SkillEditPreviewContext value={{ load, loadGemLevel: undefined, revision: 1 }}>
+      {children}
+    </SkillEditPreviewContext>
   );
 }
 

@@ -321,6 +321,8 @@ interface IpcClient extends TopicCommands {
   compareTreeSpecs: (baseSpecIndex: number, targetSpecIndex: number) => Promise<TreeSpecDiff>;
   /** The stat change of adding each compatible support gem to a skill group. */
   rankGems: (input: RankGemsInput) => Promise<GemRankingResult>;
+  /** The level that a gem takes when a gem slot chooses it (`ProcessGemLevel`). */
+  getChosenGemLevel: (gemId: string) => Promise<number>;
   /** Replaces the active build with a clean level 1 build of the game. */
   newBuild: (game: Game) => Promise<BuildView>;
   setMainSocketGroup: (mainSocketGroup: number) => Promise<BuildView>;

@@ -20,6 +20,7 @@ macro_rules! with_skill_commands {
             gems::list_monsters,
             gems::rank_gems,
             gems::get_gem_tooltip,
+            gems::get_chosen_gem_level,
             gems::get_skill_group_gem_states,
             edit::skills::update_gem,
             edit::skills::update_main_skill_choices,

@@ -59,6 +59,7 @@ const PANELS: Readonly<
       getGemTooltip={workbench.getGemTooltip}
       getSkillGroupGemStates={workbench.getSkillGroupGemStates}
       previewSkillEdit={workbench.previewSkillEdit}
+      getChosenGemLevel={workbench.getChosenGemLevel}
       rankGems={workbench.rankGems}
       buildRevision={workbench.buildRevision}
     />

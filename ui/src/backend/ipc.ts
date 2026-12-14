@@ -51,13 +51,13 @@ import {
   parseRuneOptions,
   parseUniqueItemOptions,
 } from "./validate/item-craft/item-lists";
+import { parseGemLevel, parseGemRankingResult } from "./validate/gems";
 import type { Invoke } from "./ipc-commands";
 import { createBuildFileCommands } from "./build-files/commands";
 import { createItemCommands } from "./ipc-item-commands";
 import { createMockClient } from "./mock-backend";
 import { parseGameAssetManifest } from "./validate/assets";
 import { parseGemOptions } from "./validate/primitives";
-import { parseGemRankingResult } from "./validate/gems";
 
 interface TauriGlobal {
   readonly __TAURI_INTERNALS__?: { readonly invoke: Invoke };
@@ -74,6 +74,7 @@ type EditCommands = Omit<
   | keyof BuildFileCommands
   | "getAppStatus"
   | "getBuildView"
+  | "getChosenGemLevel"
   | "getGameAssetManifest"
   | "getStatBreakdown"
   | "getTreeViewportData"
@@ -165,6 +166,8 @@ function createTauriClient(invoke: Invoke): IpcClient {
     getAppStatus: async () => parseAppStatus(await invoke("get_app_status"), "get_app_status"),
     getBuildView: async () =>
       parseOptionalBuildView(await invoke("get_build_view"), "get_build_view"),
+    getChosenGemLevel: async (gemId: string) =>
+      parseGemLevel(await invoke("get_chosen_gem_level", { gemId }), "get_chosen_gem_level"),
     getGameAssetManifest: async (game: Game) =>
       parseGameAssetManifest(
         await invoke("get_game_asset_manifest", { game }),

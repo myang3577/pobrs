@@ -19,12 +19,12 @@ import type {
   RankGemsInput,
   StatDelta,
 } from "../../../backend/types";
+import type { LoadChosenGemLevel, PreviewSkillEdit } from "../preview/skill-edit-preview";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { GemRanker } from "../ranking/format-rank";
 import { GemSelect } from "./GemSelect";
 import { NEW_TAB_VISIBILITY } from "../ranking/format-rank";
-import type { PreviewSkillEdit } from "../preview/skill-edit-preview";
 import { SkillEditPreviewContext } from "../preview/skill-edit-preview";
 import { createDeferred } from "../../../testing/test-support";
 import { plainGem } from "../../../testing/fixtures/gems";
@@ -108,8 +108,9 @@ function renderSelect(options: RenderOptions = {}): Rendered {
     visibility: NEW_TAB_VISIBILITY,
   };
   const [label, gemIndex] = slotOf(options.gem);
+  const loadGemLevel = vi.fn<LoadChosenGemLevel>().mockResolvedValue(20);
   render(
-    <SkillEditPreviewContext value={{ load: options.preview, revision: 1 }}>
+    <SkillEditPreviewContext value={{ load: options.preview, loadGemLevel, revision: 1 }}>
       <GemSelect
         label={label}
         groupIndex={0}
