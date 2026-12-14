@@ -6,16 +6,21 @@
 
 import type { Locator, Page } from "@playwright/test";
 import {
+  clickBuildsToolbar,
+  openSavedBuild,
+  saveBuildAs,
+  savedBuildRow,
+} from "./helpers/saved-builds";
+import {
   discardToNewBuild,
   expectHeader,
   makeDirtyViaBandit,
   openLoadedBuild,
   openTab,
-  saveBuildAs,
   submitImportText,
 } from "./support";
 import { expect, test } from "@playwright/test";
-import { renameActiveSet, selectTreeSpec, treeSpecSelect } from "./set-support";
+import { renameActiveSet, selectTreeSpec, treeSpecSelect } from "./helpers/set-support";
 
 async function openBuilds(page: Page): Promise<Locator> {
   await page.getByRole("button", { name: "Builds" }).click();
@@ -45,28 +50,35 @@ test("puts builds in folders, finds them, and deletes a folder after a question"
   await openLoadedBuild(page);
   await saveBuildAs(page, "Starter");
   const dialog = await openBuilds(page);
-  await dialog.getByLabel("New folder name").fill("Bosses");
-  await dialog.getByRole("button", { name: "Create folder" }).click();
+  await clickBuildsToolbar(dialog, "New Folder");
+  const folderForm = dialog.getByRole("form", { name: "New Folder" });
+  await folderForm.getByLabel("Enter folder name:").fill("Bosses");
+  await folderForm.getByRole("button", { name: "Create" }).click();
 
-  await dialog.getByRole("button", { name: "Copy Starter" }).click();
-  const form = dialog.getByRole("form", { name: "Copy Starter" });
-  await form.getByLabel("New name").fill("Uber");
+  await savedBuildRow(dialog, "Starter").click();
+  await clickBuildsToolbar(dialog, "Copy");
+  const form = dialog.getByRole("form", { name: "Copy Build" });
+  await form.getByLabel("Enter the new name for this build:").fill("Uber");
   await form.getByLabel("Folder").selectOption("Bosses");
-  await form.getByRole("button", { name: "Copy" }).click();
+  await form.getByRole("button", { name: "Save" }).click();
   await expect(form).toBeHidden();
 
-  await dialog.getByRole("button", { name: "Open folder Bosses" }).click();
-  await expect(dialog.getByRole("listitem")).toHaveText(/^UberLevel 90 Juggernaut/u);
-  await dialog.getByRole("button", { name: "All builds" }).click();
-  await dialog.getByLabel("Search builds").fill("class:jugg uber");
-  await expect(dialog.getByRole("listitem")).toHaveText(/^Bosses\/Uber/u);
-  await dialog.getByLabel("Search builds").fill("");
+  await savedBuildRow(dialog, "folder Bosses").dblclick();
+  const rows = dialog.getByRole("listbox", { name: "Saved builds list" }).getByRole("option");
+  await expect(rows).toHaveText(["UberLevel 90 Juggernaut"]);
+  await dialog.getByRole("button", { exact: true, name: "Builds" }).click();
+  await expect(rows).toHaveText([">> Bosses", "StarterLevel 90 Juggernaut"]);
+  await dialog.getByLabel("Search").fill("class:jugg uber");
+  await expect(rows).toHaveText([/^Bosses\/Uber/u]);
+  await dialog.getByLabel("Search").fill("");
   await dialog.getByLabel("Sort builds").selectOption("level");
 
-  await dialog.getByRole("button", { name: "Delete folder Bosses" }).click();
-  await expect(dialog).toContainText("and all builds in it");
-  await dialog.getByRole("button", { name: "Confirm delete folder Bosses" }).click();
-  await expect(dialog.getByRole("listitem")).toHaveText(/^Starter/u);
+  await savedBuildRow(dialog, "folder Bosses").click();
+  await clickBuildsToolbar(dialog, "Delete");
+  const question = dialog.getByRole("group", { name: "Confirm Folder Delete" });
+  await expect(question).toContainText("The folder is not empty.");
+  await question.getByRole("button", { name: "Delete" }).click();
+  await expect(rows).toHaveText([/^Starter/u]);
 });
 
 test("saves unsaved changes before a new build", async ({ page }) => {
@@ -82,7 +94,7 @@ test("saves unsaved changes before a new build", async ({ page }) => {
   await expectHeader(page, { className: "Marauder", level: 1 });
 
   const builds = await openBuilds(page);
-  await builds.getByRole("button", { name: "Load Kept" }).click();
+  await openSavedBuild(builds, "Kept");
   await expectHeader(page, { ascendancy: "Juggernaut", className: "Marauder", level: 90 });
   await openTab(page, "Configuration");
   await expect(page.getByRole("combobox", { name: "Bandit quest:" })).toHaveText("Help Oak");
@@ -138,7 +150,7 @@ test("saves and loads the stat diff toggles and the Calcs mode of the build", as
   await expect(hidden).toBeHidden();
 
   const dialog = await openBuilds(page);
-  await dialog.getByRole("button", { name: "Load Views" }).click();
+  await openSavedBuild(dialog, "Views");
   await openTab(page, "Tree");
   await expect(hidden).toBeVisible();
   await openTab(page, "Items");

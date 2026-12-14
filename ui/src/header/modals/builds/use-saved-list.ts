@@ -5,12 +5,23 @@ import { errorMessage } from "../../../backend/ipc";
 
 const EMPTY_LIST: SavedBuildList = { builds: [], folders: [] };
 
+/** A result or failure shown in the Saved builds dialog banner. */
+interface DialogBanner {
+  readonly kind: "error" | "notice";
+  readonly message: string;
+}
+
 interface SavedList {
   readonly list: SavedBuildList;
-  readonly error: string;
+  readonly banner: DialogBanner | undefined;
   readonly busy: boolean;
   /** Runs an action and shows its error. Resolves to whether the action succeeded. */
   readonly attempt: (action: () => Promise<void>) => Promise<boolean>;
+  /**
+   * Runs an action and shows its result notice or error in the banner. An empty string leaves no
+   * notice. Resolves to whether the action succeeded.
+   */
+  readonly report: (action: () => Promise<string>) => Promise<boolean>;
   /** Like `attempt`, for an action that resolves to the new list. */
   readonly change: (action: () => Promise<SavedBuildList>) => Promise<boolean>;
   /** Shows the error of an action that the list refuses before it runs. */
@@ -69,26 +80,44 @@ function useFirstList(
   }, [list]);
 }
 
-/** The saved builds and folders, an error message, and a runner that shows failures. */
-function useSavedList(list: SavedBuilds["list"]): SavedList {
+/** The saved builds and folders, a banner message, and a runner that shows results and failures. */
+function useSavedList(list: SavedBuilds["list"], initialBanner?: DialogBanner): SavedList {
   const [current, setCurrent] = useState<SavedBuildList>();
-  const [error, setError] = useState("");
+  const [banner, setBanner] = useState<DialogBanner | undefined>(initialBanner);
   const [busy, run] = useOneAtATime();
-  const attempt = useCallback(
-    async (action: () => Promise<void>): Promise<boolean> => {
+  const showError = useCallback((message: string) => {
+    if (message === "") {
+      setBanner(undefined);
+    } else {
+      setBanner({ kind: "error", message });
+    }
+  }, []);
+  const report = useCallback(
+    async (action: () => Promise<string>): Promise<boolean> => {
       let succeeded = false;
       await run(async () => {
-        setError("");
+        setBanner(undefined);
         try {
-          await action();
+          const message = await action();
+          if (message !== "") {
+            setBanner({ kind: "notice", message });
+          }
           succeeded = true;
         } catch (error_) {
-          setError(errorMessage(error_));
+          setBanner({ kind: "error", message: errorMessage(error_) });
         }
       });
       return succeeded;
     },
     [run],
+  );
+  const attempt = useCallback(
+    async (action: () => Promise<void>): Promise<boolean> =>
+      report(async () => {
+        await action();
+        return "";
+      }),
+    [report],
   );
   const change = useCallback(
     async (action: () => Promise<SavedBuildList>): Promise<boolean> =>
@@ -103,10 +132,10 @@ function useSavedList(list: SavedBuilds["list"]): SavedList {
       // The list of an action that ended before this answer is newer.
       setCurrent((newer) => newer ?? first);
     },
-    setError,
+    showError,
   );
-  return { attempt, busy, change, error, list: current ?? EMPTY_LIST, showError: setError };
+  return { attempt, banner, busy, change, list: current ?? EMPTY_LIST, report, showError };
 }
 
 export { useSavedList };
-export type { SavedList };
+export type { DialogBanner, SavedList };

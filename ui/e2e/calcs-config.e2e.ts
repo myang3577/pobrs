@@ -4,15 +4,10 @@
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import {
-  chooseConfigEntry,
-  expectSidebarStat,
-  openBuildOnTab,
-  openTab,
-  saveBuildAs,
-} from "./support";
+import { chooseConfigEntry, expectSidebarStat, openBuildOnTab, openTab } from "./support";
 import { expect, test } from "@playwright/test";
-import { exerciseSetCrud } from "./set-support";
+import { exerciseSetCrud } from "./helpers/set-support";
+import { saveBuildAs } from "./helpers/saved-builds";
 
 const NONE = 0;
 

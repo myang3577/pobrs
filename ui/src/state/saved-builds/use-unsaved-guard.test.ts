@@ -104,7 +104,7 @@ describe("game switch guard", () => {
     const builds = await screen.findByRole("dialog", { name: "Saved builds" });
     typeInto("Build name", "Imported");
     fireEvent.click(within(builds).getByRole("button", { name: "Save" }));
-    await within(builds).findByText("(active)");
+    await within(builds).findByRole("option", { name: "Imported", selected: true });
     fireEvent.click(within(builds).getByRole("button", { name: "Close" }));
     switchGame("PoE 2");
     await expect(findActiveGame("PoE 2")).resolves.toBeInstanceOf(HTMLElement);

@@ -10,10 +10,10 @@ import {
   makeDirtyViaBandit,
   openBuildOnTab,
   openLoadedBuild,
-  saveBuildAs,
   searchAndClickTreeNode,
 } from "./support";
-import { openSetManager, renameActiveSet, selectTreeSpec } from "./set-support";
+import { openSetManager, renameActiveSet, selectTreeSpec } from "./helpers/set-support";
+import { saveBuildAs } from "./helpers/saved-builds";
 
 /** The default desktop window width. */
 const DEFAULT_WIDTH = 1280;

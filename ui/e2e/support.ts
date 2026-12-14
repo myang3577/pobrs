@@ -95,16 +95,6 @@ async function openBuildOnTab(page: Page, tab: WorkspaceTab): Promise<void> {
   await openTab(page, tab);
 }
 
-/** Saves the active build under `name` through the Saved builds modal and closes it. */
-async function saveBuildAs(page: Page, name: string): Promise<void> {
-  await page.getByRole("button", { name: "Builds" }).click();
-  const dialog = page.getByRole("dialog", { name: "Saved builds" });
-  await dialog.getByLabel("Build name").fill(name);
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog.getByText("(active)")).toBeVisible();
-  await dialog.getByRole("button", { name: "Close" }).click();
-}
-
 /** Selects the entry named `entry` in the drop-down list of the config option `label`. */
 async function chooseConfigEntry(page: Page, label: string, entry: string): Promise<void> {
   await page.getByRole("combobox", { name: label }).click();
@@ -239,7 +229,6 @@ export {
   openLoadedPoe2Build,
   openTab,
   readText,
-  saveBuildAs,
   searchAndClickTreeNode,
   submitImportText,
   switchGame,

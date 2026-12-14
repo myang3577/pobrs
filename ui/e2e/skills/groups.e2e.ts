@@ -6,7 +6,7 @@
 
 import { equipCustomItem, escapeRegExp, openBuildOnTab, openTab, readText } from "../support";
 import { expect, test } from "@playwright/test";
-import { exerciseSetCrud } from "../set-support";
+import { exerciseSetCrud } from "../helpers/set-support";
 
 test("adds and removes a skill group with custom label and slot", async ({ page }) => {
   await openBuildOnTab(page, "Skills");

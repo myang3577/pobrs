@@ -5,13 +5,13 @@
 /* oxlint-disable unicorn/no-null */
 
 import type { AppStatus, BuildView, ExportedBuild, Game, TreeGraphView } from "../backend/types";
+import type { ComponentProps, JSX } from "react";
 import { GAMES, GAME_LABELS } from "../shared/game-labels";
 import type { BuildEdits } from "../state/edits/use-build-edits";
 import { BuildHeaderControls } from "./character/BuildHeaderControls";
 import { BuildsModal } from "./modals/builds/BuildsModal";
 import { ExportModal } from "./modals/ExportModal";
 import { HeaderActions } from "./HeaderActions";
-import type { JSX } from "react";
 import type { SavedBuilds } from "../state/saved-builds/use-saved-builds";
 import { ShortcutsHelp } from "./ShortcutsHelp";
 import { useState } from "react";
@@ -36,7 +36,11 @@ interface HeaderProps {
   readonly onGuardedLoad: (name: string) => void;
   /** Whether the Saved builds dialog is open. */
   readonly buildsOpen: boolean;
+  /** Banner to show when the Saved builds dialog opens after a guarded XML open. */
+  readonly buildsBanner?: ComponentProps<typeof BuildsModal>["initialBanner"];
   readonly onBuildsOpenChange: (open: boolean) => void;
+  /** The build XML files of the Saved builds dialog. */
+  readonly xmlFiles: NonNullable<ComponentProps<typeof BuildsModal>["xmlFiles"]>;
 }
 
 /** The PoE 1 and PoE 2 buttons. Only a click on the other game switches. */
@@ -78,7 +82,9 @@ function Header({
   hasUnsavedChanges,
   onGuardedLoad,
   buildsOpen,
+  buildsBanner,
   onBuildsOpenChange,
+  xmlFiles,
 }: HeaderProps): JSX.Element {
   const game = status?.active_game ?? "poe1";
   const missingData = status !== undefined && !status.loaded_games.includes(game);
@@ -137,12 +143,15 @@ function Header({
       )}
       {buildsOpen && (
         <BuildsModal
+          game={game}
           savedBuilds={savedBuilds}
           canSave={build !== undefined}
           activeBuildName={build?.active_build_name ?? null}
           hasUnsavedChanges={hasUnsavedChanges}
           onGuardedLoad={onGuardedLoad}
           onNewBuild={onNewBuild}
+          xmlFiles={xmlFiles}
+          initialBanner={buildsBanner}
           onClose={() => {
             onBuildsOpenChange(false);
           }}

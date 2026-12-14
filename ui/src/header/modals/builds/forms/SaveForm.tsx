@@ -6,7 +6,7 @@
 
 import type { JSX } from "react";
 import { NameHint } from "./NameHint";
-import { hasSeparator } from "./list-rules";
+import { hasSeparator } from "../list-rules";
 import { useState } from "react";
 
 interface SaveFormProps {
