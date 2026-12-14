@@ -66,8 +66,8 @@ function outputKey(stat: string): string {
 /** The scale and direction of the stat from the sidebar row of the active build. */
 function statFormat(primary: BuildView, stat: string): PowerStatFormat {
   const key = outputKey(stat);
-  const sections = [...primary.sidebar.player, ...primary.sidebar.minion];
-  const row = sections.flatMap((section) => section.blocks.flat()).find((each) => each.key === key);
+  const blocks = [...primary.sidebar.player, ...(primary.sidebar.minion ?? [])];
+  const row = blocks.flat().find((each) => each.key === key);
   return {
     before: primary.stats[key] ?? 0,
     lowerIsBetter: row?.lower_is_better ?? false,

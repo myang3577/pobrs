@@ -17,6 +17,7 @@ type WorkbenchQueries = Pick<
   | keyof BuildPlannerCommands
   | Exclude<keyof SharedItemSetCommands, "addSharedItemSet">
   | "availableItemAffixes"
+  | "checkBuildInput"
   | "closeApp"
   | "deleteSharedItem"
   | "listSharedItems"
@@ -35,6 +36,7 @@ type WorkbenchQueries = Pick<
   | "findBuildLink"
   | "findTimelessSeeds"
   | "getGemTooltip"
+  | "getSidebarBreakdown"
   | "getSkillGroupGemStates"
   | "getStatBreakdown"
   | "getTreeSpecTooltip"
@@ -68,9 +70,12 @@ interface WorkbenchActions extends WorkbenchQueries {
     "copyComparedConfig" | "copyComparedItem" | "copyComparedSpec"
   >;
   readonly handleSwitchGame: (game: Game) => Promise<void>;
-  readonly handleImport: (...args: Parameters<IpcClient["importBuild"]>) => Promise<void>;
-  readonly handleImportFile: (path: string) => Promise<void>;
-  readonly handleExportFile: (path: string) => Promise<void>;
+  /** Imports a build. Resolves to its summary, or `undefined` when the import failed. */
+  readonly handleImport: (
+    ...args: Parameters<IpcClient["importBuild"]>
+  ) => Promise<BuildImportSummary | undefined>;
+  readonly handleImportFile: (path: string) => Promise<string>;
+  readonly handleExportFile: (path: string) => Promise<string>;
   readonly handleNewBuild: (game: Game) => Promise<void>;
   readonly handleLoadData: (game: Game, dir: string) => Promise<void>;
 }
@@ -103,6 +108,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     availableItemAffixes: async (...args) => client.availableItemAffixes(...args),
     buildPlannerDisplayPath: async (...args) => client.buildPlannerDisplayPath(...args),
     buildPlannerFilePath: async (...args) => client.buildPlannerFilePath(...args),
+    checkBuildInput: async (...args) => client.checkBuildInput(...args),
     closeApp: async () => client.closeApp(),
     clusterJewelAffixes: async (...args) => client.clusterJewelAffixes(...args),
     clusterJewelCatalog: async () => client.clusterJewelCatalog(),
@@ -121,6 +127,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     findBuildLink: async (...args) => client.findBuildLink(...args),
     findTimelessSeeds: async (...args) => client.findTimelessSeeds(...args),
     getGemTooltip: async (...args) => client.getGemTooltip(...args),
+    getSidebarBreakdown: async (...args) => client.getSidebarBreakdown(...args),
     getSkillGroupGemStates: async (...args) => client.getSkillGroupGemStates(...args),
     getStatBreakdown: async (...args) => client.getStatBreakdown(...args),
     getTreeSpecTooltip: async (...args) => client.getTreeSpecTooltip(...args),
@@ -174,23 +181,36 @@ function useActions(
   banners: Pick<Banners, "run" | "runOrThrow">,
   invalidateAssets: (game: Game) => void,
 ): WorkbenchActions {
-  const { run } = banners;
+  const { run, runOrThrow } = banners;
   const savedBuilds = useSavedBuilds(client, banners);
   return useMemo(
     () => ({
       ...createQueries(client),
       compare: compareCommands(client),
       handleExportFile: async (path: string) => {
-        await run(async () => {
+        const notice = `Exported build XML to "${path}".`;
+        await runOrThrow(async () => {
           await client.exportBuildFile(path);
-          return { notice: `Exported build XML to "${path}".` };
+          return { notice };
         });
+        return notice;
       },
       handleImport: async (...args) => {
-        await run(async () => importOutcome(await client.importBuild(...args)));
+        const imported: { summary?: BuildImportSummary } = {};
+        await run(async () => {
+          imported.summary = await client.importBuild(...args);
+          return importOutcome(imported.summary);
+        });
+        return imported.summary;
       },
       handleImportFile: async (path: string) => {
-        await run(async () => importOutcome(await client.importBuildFile(path)));
+        let notice = "";
+        await runOrThrow(async () => {
+          const outcome = importOutcome(await client.importBuildFile(path));
+          ({ notice } = outcome);
+          return outcome;
+        });
+        return notice;
       },
       handleLoadData: async (game: Game, dir: string) => {
         await run(async () => {
@@ -218,7 +238,7 @@ function useActions(
       },
       savedBuilds,
     }),
-    [client, invalidateAssets, run, savedBuilds],
+    [client, invalidateAssets, run, runOrThrow, savedBuilds],
   );
 }
 

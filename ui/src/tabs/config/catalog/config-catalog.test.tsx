@@ -15,6 +15,7 @@ import {
   openConfigTab,
   openTab,
   renderApp,
+  startNewBuild,
 } from "../../../testing/test-support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
@@ -207,7 +208,7 @@ describe("custom modifiers of the config tab", () => {
     fireEvent.change(screen.getByLabelText("Custom modifier lines"), {
       target: { value: "+8 to Strength" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "New Build" }));
+    await startNewBuild();
     fireEvent.click(await screen.findByRole("button", { name: "Don't Save" }));
     await vi.waitFor(() => {
       expect(screen.getByLabelText<HTMLTextAreaElement>("Custom modifier lines").value).toBe("");

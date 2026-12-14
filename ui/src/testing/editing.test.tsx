@@ -27,8 +27,7 @@ async function expectChecked(label: string, checked: boolean): Promise<void> {
 }
 
 function lifeText(): string | null | undefined {
-  // The tree Power selector also has a Life option.
-  return screen.getByText("Total Life", { ignore: "option" }).closest(".stat-row")?.textContent;
+  return screen.getByText("Total Life:").closest(".stat-row")?.textContent;
 }
 
 describe("interactive editing", () => {
@@ -132,18 +131,41 @@ describe("interactive editing", () => {
     );
   });
 
-  it("exports the active build as a share code and XML", async () => {
+  it("exports the active build as a share code", async () => {
     await renderApp();
     await importBuild(POE1_XML);
-    fireEvent.click(screen.getByRole("button", { name: "Generate Share Code" }));
-    const code = await screen.findByLabelText<HTMLTextAreaElement>("Share code");
+    const code = screen.getByLabelText<HTMLInputElement>("Code");
+    expect(code.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Generate" }));
+    await vi.waitFor(() => {
+      expect(code.value).not.toBe("");
+    });
     const xml = atob(code.value.replaceAll("-", "+").replaceAll("_", "/"));
-    expect(xml).toContain("<PathOfBuilding>");
     expect(xml).toContain('nodes="1,2,3,4"');
-    expect(screen.getByLabelText<HTMLTextAreaElement>("Build XML").value).toBe(xml);
+    expect(screen.queryByLabelText("Build XML")).toBeNull();
 
     // A later import makes the export stale.
     await importBuild(POE1_XML);
-    expect(screen.queryByLabelText("Share code")).toBeNull();
+    expect(screen.getByLabelText<HTMLInputElement>("Code").value).toBe("");
+  });
+
+  it("copies the share code and empties the box, as upstream", async () => {
+    await renderApp();
+    await importBuild(POE1_XML);
+    const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue();
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    const code = screen.getByLabelText<HTMLInputElement>("Code");
+    fireEvent.click(screen.getByRole("button", { name: "Generate" }));
+    await vi.waitFor(() => {
+      expect(code.value).not.toBe("");
+    });
+    const generated = code.value;
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    await vi.waitFor(() => {
+      expect(code.value).toBe("");
+    });
+    expect(writeText).toHaveBeenCalledWith(generated);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Copy" }).disabled).toBe(true);
+    Reflect.deleteProperty(navigator, "clipboard");
   });
 });

@@ -20,9 +20,17 @@ function selectedTab(): string | undefined {
 }
 
 describe("keys of the build view", () => {
-  it("opens the tabs of Ctrl+1 to Ctrl+6 and the import box of Ctrl+I", async () => {
+  it("opens the tabs of Ctrl+1 to Ctrl+7 and the import box of Ctrl+I", async () => {
     await renderLoadedPoe1();
-    const tabs = { 1: "Tree", 2: "Skills", 3: "Items", 4: "Calcs", 5: "Configuration", 6: "Notes" };
+    const tabs = {
+      1: "Tree",
+      2: "Skills",
+      3: "Items",
+      4: "Calcs",
+      5: "Configuration",
+      6: "Notes",
+      7: "Party",
+    };
     for (const [number, tab] of Object.entries(tabs)) {
       press(`Digit${number}`, number);
       expect(selectedTab()).toBe(tab);
@@ -31,8 +39,10 @@ describe("keys of the build view", () => {
     expect(selectedTab()).toBe("Skills");
 
     press("KeyI", "i");
-    expect(selectedTab()).toBe("Import/Export");
-    expect(document.activeElement).toBe(screen.getByLabelText("Build share code, link, or XML"));
+    expect(selectedTab()).toBe("Import/Export Build");
+    expect(document.activeElement).toBe(
+      screen.getByLabelText("To import a build, enter URL or code here:"),
+    );
   });
 
   it("closes the build with Ctrl+W after the question about unsaved changes", async () => {
@@ -49,6 +59,6 @@ describe("keys of the build view", () => {
     fireEvent.click(within(question).getByRole("button", { name: "Don't Save" }));
     const builds = await screen.findByRole("dialog", { name: "Saved builds" });
     expect(builds).toBeInstanceOf(HTMLElement);
-    expect(screen.getByText("Untitled")).toBeInstanceOf(HTMLElement);
+    expect(screen.getByText("Unnamed build")).toBeInstanceOf(HTMLElement);
   });
 });

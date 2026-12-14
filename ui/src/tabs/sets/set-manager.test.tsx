@@ -79,14 +79,47 @@ describe("set managers", () => {
     );
   });
 
-  it("opens config rename and delete prompts from the selected row's keys", () => {
+  it("targets the selected row for F2 even when another row has focus", () => {
     renderSets("config_set", "Config Set");
-    const list = manager("Manage Config Sets");
-    fireEvent.keyDown(within(list).getByRole("option", { name: "B" }), { key: "F2" });
-    expect(manager("Rename Config Set")).toBeDefined();
+    const rowA = within(manager("Manage Config Sets")).getByRole("option", { name: "A (Current)" });
+    const rowB = within(manager("Manage Config Sets")).getByRole("option", { name: "B" });
+    fireEvent.keyDown(rowB, { key: "F2" });
+    expect(screen.queryByRole("dialog", { name: "Rename Config Set" })).toBeNull();
+    fireEvent.click(rowA);
+    expect(document.activeElement).toBe(rowA);
+    rowB.focus();
+    fireEvent.keyDown(rowB, { key: "F2" });
+    expect(screen.getByLabelText<HTMLInputElement>("Enter name for this config set:").value).toBe(
+      "A",
+    );
+  });
+
+  it("restores selected-row focus after Cancel and handles Backspace from pane actions", () => {
+    renderSets("config_set", "Config Set");
+    fireEvent.click(
+      within(manager("Manage Config Sets")).getByRole("option", { name: "A (Current)" }),
+    );
+    fireEvent.click(button("Rename"));
     fireEvent.click(button("Cancel"));
     const reopened = manager("Manage Config Sets");
-    fireEvent.keyDown(within(reopened).getByRole("option", { name: "B" }), { key: "Delete" });
+    expect(document.activeElement).toBe(
+      within(reopened).getByRole("option", { name: "A (Current)" }),
+    );
+    fireEvent.keyDown(within(reopened).getByRole("button", { name: "Copy" }), {
+      key: "Backspace",
+    });
+    expect(screen.getByText("Are you sure you want to delete 'A'?")).toBeDefined();
+  });
+
+  it("moves selection with ArrowDown and deletes the newly selected row", () => {
+    renderSets("config_set", "Config Set");
+    const list = manager("Manage Config Sets");
+    const first = within(list).getByRole("option", { name: "A (Current)" });
+    fireEvent.click(first);
+    fireEvent.keyDown(first, { key: "ArrowDown" });
+    const second = within(list).getByRole("option", { name: "B" });
+    expect(document.activeElement).toBe(second);
+    fireEvent.keyDown(second, { key: "Delete" });
     expect(screen.getByText("Are you sure you want to delete 'B'?")).toBeDefined();
   });
 

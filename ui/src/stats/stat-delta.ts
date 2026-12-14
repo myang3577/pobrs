@@ -4,7 +4,10 @@
 import type { StatMap } from "../backend/types";
 import { nonFiniteText } from "./format";
 
-/** Stat values of a pinned baseline. A non-finite stat is `Infinity`, `-Infinity`, or `NaN`. */
+/**
+ * Stat values of the build that a change starts from. A non-finite stat is `Infinity`,
+ * `-Infinity`, or `NaN`.
+ */
 type BaselineStats = Readonly<Record<string, number>>;
 
 type DeltaDirection = "negative" | "neutral" | "positive";

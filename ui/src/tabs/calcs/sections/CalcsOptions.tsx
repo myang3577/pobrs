@@ -4,7 +4,7 @@
 // Props and callback signatures are readonly at the interface level.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { CalcMode } from "../../../backend/types";
+import { CALC_MODES } from "./calcs-options";
 import type { CalcsOptionValues } from "./calcs-options";
 import type { JSX } from "react";
 
@@ -14,13 +14,6 @@ interface CalcsOptionsProps {
   readonly hasMinion: boolean;
   readonly onChange: (values: CalcsOptionValues) => void;
 }
-
-const MODES: readonly { readonly mode: CalcMode; readonly label: string }[] = [
-  { label: "Unbuffed", mode: "unbuffed" },
-  { label: "Buffed", mode: "buffed" },
-  { label: "In Combat", mode: "combat" },
-  { label: "Effective DPS", mode: "effective" },
-];
 
 const MODE_HELP = `Unbuffed: no auras, buffs, or other effects. This is your character in town.
 Buffed: auras and buffs apply.
@@ -38,13 +31,13 @@ function CalcsOptions({ values, hasMinion, onChange }: CalcsOptionsProps): JSX.E
           aria-label="Calculation mode"
           value={values.mode}
           onChange={(event) => {
-            const next = MODES.find(({ mode }) => mode === event.target.value);
+            const next = CALC_MODES.find(({ mode }) => mode === event.target.value);
             if (next !== undefined) {
               onChange({ ...values, mode: next.mode });
             }
           }}
         >
-          {MODES.map(({ label, mode }) => (
+          {CALC_MODES.map(({ label, mode }) => (
             <option key={mode} value={mode}>
               {label}
             </option>

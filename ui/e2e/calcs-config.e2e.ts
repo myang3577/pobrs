@@ -4,80 +4,75 @@
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import {
-  chooseConfigEntry,
-  expectSidebarStat,
-  makeDirtyViaBandit,
-  openBuildOnTab,
-  openLoadedBuild,
-  openTab,
-  saveBuildAs,
-} from "./support";
+import { chooseConfigEntry, expectSidebarStat, openBuildOnTab, openTab } from "./support";
 import { expect, test } from "@playwright/test";
-import { exerciseSetCrud } from "./set-support";
+import { exerciseSetCrud } from "./helpers/set-support";
+import { saveBuildAs } from "./helpers/saved-builds";
 
-test("filters, sorts, and toggles Changed only in StatInspector", async ({ page }) => {
-  await openLoadedBuild(page);
-  await saveBuildAs(page, "calcs-base");
-  await makeDirtyViaBandit(page, "Oak");
-  await page.getByLabel("Compare against saved build").selectOption("calcs-base");
+const NONE = 0;
 
-  await openTab(page, "Calcs");
-  const inspector = page.getByRole("region", { name: "All Calculated Stats" });
+test("highlights labels with Calcs Search and pops out a section overlay across tabs", async ({
+  page,
+}) => {
+  await openBuildOnTab(page, "Calcs");
 
-  await inspector.getByLabel("Search stats").fill("overcap");
-  await expect(inspector.getByText("FireResistOverCap")).toBeVisible();
-  await expect(inspector.getByText("1 rows")).toBeVisible();
+  const search = page.getByLabel("Search");
+  await search.fill("skill.*dps");
+  await expect(page.locator('[data-search-match="true"]')).toContainText(["Skill DPS:"]);
 
-  await inspector.getByLabel("Search stats").fill("");
-  await inspector.getByRole("button", { name: /^Name/u }).click();
-  await inspector.getByRole("button", { name: /^Value/u }).click();
+  await page.locator(".calcs-search").hover();
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(search).toHaveValue("");
+  await expect(page.locator('[data-search-match="true"]')).toHaveCount(NONE);
 
-  const changedOnly = inspector.getByLabel("Changed only");
-  await changedOnly.check();
-  await expect(changedOnly).toBeChecked();
-  await expect(inspector.getByRole("button", { name: "Life" })).toBeVisible();
-  await expect(inspector.getByText("FireResistOverCap")).toBeHidden();
+  // Pop out the Life section and confirm the floating overlay stays open on another tab.
+  await page.getByRole("button", { name: "Pop out Life" }).click();
+  const overlay = page.getByRole("dialog", { name: "Life overlay" });
+  await expect(overlay).toBeVisible();
+  await openTab(page, "Items");
+  await expect(overlay).toBeVisible();
+  await overlay.getByRole("button", { name: "Close Life overlay" }).click();
+  await expect(overlay).toBeHidden();
 });
 
 test("lists the buffs, combat buffs, and curses of the calculation mode", async ({ page }) => {
   await openBuildOnTab(page, "Calcs");
-  const effects = page.getByLabel("Effects", { exact: true });
-  await expect(effects).toContainText("Aura and Buff Skills:Blood Rage, Herald of Ash");
-  await expect(effects).toContainText("Combat Buffs:3 Frenzy Charges, Onslaught");
-  await expect(effects).toContainText("Curses and Debuffs:Vulnerability");
+  const details = page.getByRole("region", { name: "View Skill Details" });
+  await expect(details).toContainText("Aura and Buff Skills:Blood Rage, Herald of Ash");
+  await expect(details).toContainText("Combat Buffs:3 Frenzy Charges, Onslaught");
+  await expect(details).toContainText("Curses and Debuffs:Vulnerability");
 
   // Upstream shows the curses in Effective DPS only, and no list without buffs.
-  const mode = page.getByLabel("Calculation mode");
+  const mode = page.getByLabel("Calculation Mode");
   await mode.selectOption("combat");
-  await expect(effects).toContainText("Combat Buffs:");
-  await expect(effects).not.toContainText("Curses and Debuffs:");
+  await expect(details).toContainText("Combat Buffs:");
+  await expect(details).not.toContainText("Curses and Debuffs:");
   await mode.selectOption("unbuffed");
-  await expect(effects).not.toContainText("Aura and Buff Skills:");
+  await expect(details).not.toContainText("Aura and Buff Skills:");
 });
 
-test("opens expanded breakdowns and supports Sidebar click-to-breakdown navigation", async ({
+test("pins a sidebar breakdown in place and opens expanded breakdowns in Calcs", async ({
   page,
 }) => {
   await openBuildOnTab(page, "Skills");
   await page.getByLabel("Include Main in Full DPS").check();
 
-  // Click a Sidebar stat to jump straight to Calcs and open its breakdown.
+  // A click on a sidebar stat pins its breakdown beside the sidebar, on the same tab.
   const sidebar = page.getByRole("complementary", { name: "Build stats" });
-  await sidebar.getByRole("button", { name: "Effective Hit Pool" }).click();
+  await sidebar.locator('.stat-row[data-stat="TotalEHP"]').getByRole("button").click();
+  const pinned = page.getByRole("region", { name: "Effective Hit Pool breakdown" });
+  await expect(pinned).toHaveAttribute("data-pinned", "true");
+  await expect(page.getByRole("tab", { name: "Skills" })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Escape");
+  await expect(pinned).toBeHidden();
 
-  await expect(page.getByRole("tab", { name: "Calcs" })).toHaveAttribute("aria-selected", "true");
+  await openTab(page, "Calcs");
   const breakdown = page.getByRole("region", { name: "Stat Breakdown" });
-  await expect(breakdown).toBeVisible();
-  await expect(breakdown).toContainText("Total EHP");
 
   const damageTaken = page.getByRole("region", { name: "Damage Taken" });
   await damageTaken.getByRole("button", { name: /^Physical Max Hit/u }).click();
-  await expect(breakdown).toContainText("Physical Max Hit");
-
-  const inspector = page.getByRole("region", { name: "All Calculated Stats" });
-  await inspector.getByRole("button", { name: "FullDPS" }).click();
-  await expect(breakdown).toContainText("FullDPS");
+  await expect(breakdown).toBeVisible();
+  await expect(breakdown).toHaveAttribute("data-pinned", "true");
 });
 
 test("shows the table of gear slots in the breakdown of Armour", async ({ page }) => {
@@ -99,12 +94,13 @@ test("shows upstream's breakdown lines and modifiers of a Calcs cell", async ({ 
   await life.getByRole("button", { name: /^Total/u }).click();
 
   const breakdown = page.getByRole("region", { name: "Stat Breakdown" });
-  await expect(breakdown.getByRole("heading", { name: "Total" })).toBeVisible();
+  await expect(breakdown).toBeVisible();
   await expect(breakdown.getByText("(base)")).toBeVisible();
   await expect(breakdown.getByText("(increased/reduced)")).toBeVisible();
-  await expect(breakdown.getByRole("heading", { name: "Modifiers" })).toBeVisible();
+  await expect(breakdown.getByRole("columnheader", { name: "Value" })).toBeVisible();
 
-  await breakdown.getByRole("button", { name: "Close stat breakdown" }).click();
+  // Clicking outside dismisses the pinned breakdown popup.
+  await page.getByLabel("Search").click();
   await expect(breakdown).toBeHidden();
 });
 
@@ -112,46 +108,37 @@ test("collapses sections and selects the calculation mode", async ({ page }) => 
   await openBuildOnTab(page, "Calcs");
   const section = page.getByRole("region", { name: "Skill Hit Damage" });
   await expect(section.getByRole("row", { name: /^Skill DPS/u })).toBeVisible();
-  await section.getByText("Skill Hit Damage").click();
+  await section.getByRole("button", { name: "Collapse Skill Hit Damage" }).click();
   await expect(section.getByRole("row", { name: /^Skill DPS/u })).toBeHidden();
 
-  const mode = page.getByLabel("Calculation mode");
+  const mode = page.getByLabel("Calculation Mode");
   await mode.selectOption("In Combat");
   await expect(mode).toHaveValue("combat");
   await expect(section).toBeVisible();
 });
 
-test("shows Full DPS per-skill table, and a Calcs skill change makes the build unsaved", async ({
-  page,
-}) => {
+test("tracks Calcs skill selection in unsaved build state", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
-  await page.getByLabel("Include Main in Full DPS").check();
   await page.getByLabel("New group label").fill("Secondary");
   await page.getByRole("button", { name: "+ Add Skill Group" }).click();
   await page.getByLabel("Gem name for Secondary").fill("Arc");
   await page.getByRole("button", { name: "+ Add Gem" }).last().click();
   await page.getByLabel("Gem name for Secondary").fill("Fireball");
   await page.getByRole("button", { name: "+ Add Gem" }).last().click();
-  await page.getByLabel("Include Secondary in Full DPS").check();
 
-  await saveBuildAs(page, "full-dps-clean");
+  await saveBuildAs(page, "calcs-skill-clean");
   await expect(page.getByText("Unsaved changes")).toBeHidden();
 
   await openTab(page, "Calcs");
-  const fullDpsTable = page.getByRole("table", { name: "Full DPS Skills" });
-  await expect(fullDpsTable).toBeVisible();
-  await expect(fullDpsTable).toContainText("1: Main");
-  await expect(fullDpsTable).toContainText("2: Secondary");
-  await expect(fullDpsTable).toContainText("Cleave");
-  await expect(fullDpsTable).toContainText("Arc");
+  await expect(page.getByRole("table", { name: "Full DPS Skills" })).toHaveCount(NONE);
 
   // Like upstream's `modFlag`, the build is unsaved while the Calcs skill differs from the file.
-  const skillPicker = page.getByLabel("Calcs skill group");
-  await expect(skillPicker).toHaveValue("main");
+  const skillPicker = page.getByLabel("Socket Group");
+  await expect(skillPicker).toHaveValue("0");
   await skillPicker.selectOption("1");
-  await expect(page.getByLabel("Calcs active skill")).toBeVisible();
+  await expect(page.getByLabel("Active Skill", { exact: true })).toBeVisible();
   await expect(page.getByText("Unsaved changes")).toBeVisible();
-  await skillPicker.selectOption("main");
+  await skillPicker.selectOption("0");
   await expect(page.getByText("Unsaved changes")).toBeHidden();
 });
 

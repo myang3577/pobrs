@@ -10,11 +10,10 @@ import type {
   BuildView,
   DuplicateSetInput,
   IpcClient,
-  LoadoutSelection,
   NamedSetSummary,
   SetKind,
 } from "../../types";
-import { SET_META, nextId, requireSet, resolvePostDelete, trimmedTitle } from "./metadata";
+import { SET_META, nextId, requireSet, resolvePostDelete, trimmedTitle } from "./loadouts/metadata";
 import type { SetSnapshot, SetSnapshots } from "./snapshots";
 import {
   applySnapshot,
@@ -27,6 +26,7 @@ import {
   reindexTreeSnapshots,
   storeSnapshot,
 } from "./snapshots";
+import { editLoadout, switchLoadout } from "./loadouts/edit";
 import { syncItemsPool, syncTreeSpecUsage } from "./pool-sync";
 
 function commitSetUpdate(
@@ -180,29 +180,6 @@ function setActiveByKind(build: BuildView, kind: SetKind, id: number): BuildView
   });
 }
 
-const LOADOUT_KINDS: readonly (readonly [SetKind, keyof LoadoutSelection])[] = [
-  ["tree_spec", "tree_spec"],
-  ["item_set", "item_set"],
-  ["skill_set", "skill_set"],
-  ["config_set", "config_set"],
-];
-
-/** Selects all sets of a loadout. Every set is checked before any set changes. */
-function switchLoadout(build: BuildView, selection: LoadoutSelection): BuildView {
-  const picks = LOADOUT_KINDS.flatMap(([kind, key]) => {
-    const id = selection[key];
-    return id === null ? [] : [{ id, kind }];
-  });
-  for (const { id, kind } of picks) {
-    requireSet(SET_META[kind].label, build[SET_META[kind].listKey], id);
-  }
-  let next = build;
-  for (const { id, kind } of picks) {
-    next = setActiveByKind(next, kind, id);
-  }
-  return next;
-}
-
 /** Moves a tree spec. The specs have positions as IDs, so their snapshots move with them. */
 function moveTreeSpec(build: BuildView, from: number, to: number): BuildView {
   const order = build.tree_specs.map((spec) => spec.id);
@@ -247,6 +224,7 @@ type SetMockCommands = Pick<
   | "createSet"
   | "deleteSet"
   | "duplicateSet"
+  | "editLoadout"
   | "moveSet"
   | "renameSet"
   | "setActiveConfigSet"
@@ -260,11 +238,13 @@ type SetMockCommands = Pick<
 function createSetMockCommands(
   edit: (fn: (build: BuildView) => BuildView) => BuildView,
 ): SetMockCommands {
+  const ops = { createSet, deleteSet, duplicateSet, moveSet, renameSet, setActiveByKind };
   return {
     createSet: async (kind, title, activate) =>
       edit((build) => createSet(build, { activate, kind, title })),
     deleteSet: async (kind, setId) => edit((build) => deleteSet(build, kind, setId)),
     duplicateSet: async (input) => edit((build) => duplicateSet(build, input)),
+    editLoadout: async (loadoutEdit) => edit((build) => editLoadout(build, ops, loadoutEdit)),
     moveSet: async (kind, from, to) => edit((build) => moveSet(build, kind, [from, to])),
     renameSet: async (kind, setId, title) =>
       edit((build) => renameSet(build, { kind, setId, title })),
@@ -281,20 +261,21 @@ function createSetMockCommands(
         weapon_set_count:
           build.game === "poe2" && (weaponSet === 3 || build.weapon_set_count === 3) ? 3 : 2,
       })),
-    switchLoadout: async (selection) => edit((build) => switchLoadout(build, selection)),
+    switchLoadout: async (selection) =>
+      edit((build) => switchLoadout(build, selection, setActiveByKind)),
   };
 }
 
 export { createSet, createSetMockCommands };
 export { diffBuilds, mockCompareTreeSpecs } from "./compare";
 export { createTimelessMockCommands } from "./timeless";
-export { BLANK_SETS, DEMO_SETS } from "./metadata";
+export { BLANK_SETS, DEMO_SETS } from "./loadouts/metadata";
 export {
   EMPTY_TREE_COUNTS,
   attachSetSnapshots,
   copySetSnapshots,
   getSetSnapshots,
 } from "./snapshots";
-export { forgetPoolItem, syncBuildTreeSpecUsage } from "./pool-sync";
+export { forgetPoolItem, syncBuildItemSetSlots, syncBuildTreeSpecUsage } from "./pool-sync";
 export { parseSetSnapshots } from "./parse";
 export type { SetSnapshots } from "./snapshots";

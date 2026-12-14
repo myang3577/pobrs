@@ -178,6 +178,7 @@ describe("set selectors", () => {
       await vi.waitFor(() => {
         expect(chooseRow(tab, 3).textContent).toContain("Fourth set");
       });
+      fireEvent.click(chooseRow(tab, 3));
       fireEvent.keyDown(chooseRow(tab, 3), { key: "F2" });
       fillPrompt("Endgame");
       await vi.waitFor(() => {
@@ -207,6 +208,7 @@ describe("set selectors", () => {
   it("cancels the delete of a tree spec", async () => {
     await openWithBuild("Tree");
     openManager("Tree");
+    fireEvent.click(chooseRow("Tree", 1));
     fireEvent.keyDown(chooseRow("Tree", 1), { key: "Delete" });
     const confirm = screen.getByRole("dialog", { name: "Delete Tree" });
     fireEvent.click(within(confirm).getByRole("button", { name: "Cancel" }));

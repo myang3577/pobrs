@@ -47,7 +47,7 @@ type CalcsTabHarnessProps = Omit<
   CalcsTabProps,
   "inspectCalcs" | "onSelectedStatChange" | "onUpdateChoices" | "selectedStat"
 > &
-  Partial<Pick<CalcsTabProps, "inspectCalcs" | "onUpdateChoices">>;
+  Partial<Pick<CalcsTabProps, "inspectCalcs" | "onUpdateChoices" | "selectedStat">>;
 
 async function noUpdate(): Promise<boolean> {
   await Promise.resolve();
@@ -56,7 +56,12 @@ async function noUpdate(): Promise<boolean> {
 
 /** The Calcs tab with the selected stat state that the app owns. */
 function CalcsTabHarness(props: CalcsTabHarnessProps): JSX.Element {
-  const [selectedStat, setSelectedStat] = useState<string>();
+  const [selectedStat, setSelectedStat] = useState<string | undefined>(props.selectedStat);
+  const [prevProp, setPrevProp] = useState<string | undefined>(props.selectedStat);
+  if (props.selectedStat !== prevProp) {
+    setPrevProp(props.selectedStat);
+    setSelectedStat(props.selectedStat);
+  }
   const { build } = props;
   const inspectMain = useCallback(
     async (target: CalcsSkillTarget, cell?: string): Promise<CalcsInspectView> => {
@@ -99,27 +104,47 @@ async function openConfigTab(): Promise<void> {
   await screen.findByRole("button", { name: "Show All Configurations" });
 }
 
-function submitImport(input: string): void {
-  openTab("Import/Export");
-  fireEvent.change(screen.getByLabelText("Build share code, link, or XML"), {
-    target: { value: input },
-  });
+/** The label of the import box of the Import/Export tab. */
+const IMPORT_BOX = "To import a build, enter URL or code here:";
+
+/** Types into the import box of the Import/Export tab and waits for the check of the text. */
+async function enterImportCode(input: string): Promise<void> {
+  openTab("Import/Export Build");
+  fireEvent.change(screen.getByLabelText(IMPORT_BOX), { target: { value: input } });
+  await screen.findByText(/is valid|^Invalid input$/u);
+}
+
+/** Imports a valid build code, link, or XML with the import box of the Import/Export tab. */
+async function submitImport(input: string): Promise<void> {
+  await enterImportCode(input);
   fireEvent.click(screen.getByRole("button", { name: "Import" }));
 }
 
 /** Chooses the import mode of the import box: "active", "new", or "comparison". */
 function chooseImportMode(mode: string): void {
-  openTab("Import/Export");
+  openTab("Import/Export Build");
   fireEvent.change(screen.getByLabelText("Import mode"), { target: { value: mode } });
 }
 
+/**
+ * Imports a build and waits until it is the active build. An import to a build with a saved file
+ * answers the warning of upstream. As upstream, a calculated build opens the Tree tab.
+ */
 async function importBuild(xml: string): Promise<void> {
-  submitImport(xml);
-  await screen.findByRole("status");
+  await submitImport(xml);
+  await vi.waitFor(() => {
+    const warning = screen.queryByRole("dialog", { name: "Build Import" });
+    if (warning !== null) {
+      fireEvent.click(within(warning).getByRole("button", { name: "Import" }));
+    }
+    const treeTab = screen.getByRole("tab", { name: "Tree" });
+    const imported = screen.queryByText(/^Imported /u) !== null;
+    expect(imported || treeTab.getAttribute("aria-selected") === "true").toBe(true);
+  });
 }
 
 async function loadData(label: string): Promise<void> {
-  openTab("Import/Export");
+  openTab("Import/Export Build");
   fireEvent.change(screen.getByLabelText(`${label} data directory`), {
     target: { value: "/data" },
   });
@@ -193,17 +218,10 @@ function statValues(scope: HTMLElement): Record<string, string> {
   const rows = [...scope.querySelectorAll(".stat-row")];
   return Object.fromEntries(
     rows.map((entry) => [
-      entry.querySelector("dt")?.textContent ?? "",
+      // Upstream ends each label with a colon.
+      (entry.querySelector("dt")?.textContent ?? "").replace(/:$/u, ""),
       entry.querySelector("dd")?.textContent ?? "",
     ]),
-  );
-}
-
-/** Names in the All Calculated Stats table of the Calcs tab. */
-function inspectorStatNames(): string[] {
-  const region = screen.getByRole("region", { name: "All Calculated Stats" });
-  return [...region.querySelectorAll("tbody tr td:first-child")].map(
-    (cell) => cell.textContent ?? "",
   );
 }
 
@@ -236,6 +254,13 @@ async function nodePoint(kind: string): Promise<{ clientX: number; clientY: numb
   };
 }
 
+/** Opens Saved builds and presses `Ctrl+N` to start a new build. */
+async function startNewBuild(): Promise<void> {
+  fireEvent.click(screen.getByRole("button", { name: "Builds" }));
+  await screen.findByRole("dialog", { name: "Saved builds" });
+  fireEvent.keyDown(document, { ctrlKey: true, key: "n" });
+}
+
 export {
   CalcsTabHarness,
   POE1_XML,
@@ -248,15 +273,16 @@ export {
   chooseImportMode,
   chooseListEntry,
   importBuild,
-  inspectorStatNames,
   loadData,
   nodePoint,
   openConfigTab,
   openTab,
   renderApp,
   renderLoadedPoe1,
+  startNewBuild,
   statValues,
   submitImport,
+  enterImportCode,
   waitForPickedSlot,
 };
 

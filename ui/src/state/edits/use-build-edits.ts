@@ -8,6 +8,7 @@ import type {
   ConfigValue,
   CustomModBlockView,
   ExportedBuild,
+  LoadoutEdit,
   LoadoutSelection,
   NodeDiffPreview,
   PartyEdit,
@@ -67,6 +68,8 @@ interface BuildEdits
   readonly handleSetWeaponSet: (weaponSet: number) => Promise<boolean>;
   /** Selects the sets of a loadout in one undoable edit. */
   readonly handleSwitchLoadout: (selection: LoadoutSelection) => Promise<boolean>;
+  /** Creates, renames, copies, customizes, deletes, or reorders a loadout in one undoable edit. */
+  readonly handleEditLoadout: (edit: LoadoutEdit) => Promise<string | undefined>;
   readonly handleSetBuildHeader: (input: SetBuildHeaderInput) => Promise<boolean>;
   readonly handleSetCharacterChoices: (input: SetCharacterChoicesInput) => Promise<boolean>;
   readonly handleSetMainSocketGroup: (mainSocketGroup: number) => Promise<boolean>;
@@ -126,6 +129,8 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.allocatePassiveNodes(nodeIds, weaponSet)),
       handleApplyTimelessSeed: async (request) =>
         editWithError(async () => client.applyTimelessSeed(request)),
+      handleEditLoadout: async (loadoutEdit) =>
+        editWithError(async () => client.editLoadout(loadoutEdit)),
       handleEditParty: async (partyEdit) => edit(async () => client.editParty(partyEdit)),
       handleExport: async () => (await exportBuild()) !== undefined,
       handleImportTreeUrl: async (url, title) =>
