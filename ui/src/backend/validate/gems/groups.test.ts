@@ -15,7 +15,6 @@ const GROUP = {
   group_count: null,
   imbued_support: null,
   include_in_full_dps: false,
-  is_persistent_buff: false,
   label: null,
   main_active_skill: 1,
   main_active_skill_calcs: 1,
@@ -61,7 +60,9 @@ describe("skill group validator", () => {
 
   it("reads what grants the group", () => {
     const granted_by = { name: "Doom Crown" };
-    expect(parse({ granted_by }).granted_by).toStrictEqual(granted_by);
+    const parsed = parse({ granted_by });
+    expect(parsed.granted_by).toStrictEqual(granted_by);
+    expect("is_persistent_buff" in parsed).toBe(false);
     expect(() => parse({ granted_by: {} })).toThrow("name");
   });
 });

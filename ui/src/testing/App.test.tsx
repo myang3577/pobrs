@@ -76,15 +76,15 @@ describe("workbench", () => {
 
     await importBuild(POE1_XML);
     const sidebar = await screen.findByRole("complementary", { name: "Build stats" });
-    await within(sidebar).findByText("Hit DPS");
-    expect(within(sidebar).queryByText("Total Spirit")).toBeNull();
-    expect(within(sidebar).getByText("Spell Block Chance")).toBeInstanceOf(HTMLElement);
+    await within(sidebar).findByText("Hit DPS:");
+    expect(within(sidebar).queryByText("Total Spirit:")).toBeNull();
+    expect(within(sidebar).getByText("Spell Block Chance:")).toBeInstanceOf(HTMLElement);
 
     await importBuild(POE2_XML);
-    const spirit = await within(sidebar).findByText("Total Spirit");
+    const spirit = await within(sidebar).findByText("Total Spirit:");
     expect(spirit).toBeInstanceOf(HTMLElement);
-    expect(within(sidebar).getByText("Deflect Chance")).toBeInstanceOf(HTMLElement);
-    expect(within(sidebar).queryByText("Spell Block Chance")).toBeNull();
+    expect(within(sidebar).getByText("Deflect Chance:")).toBeInstanceOf(HTMLElement);
+    expect(within(sidebar).queryByText("Spell Block Chance:")).toBeNull();
   });
 
   it("formats sidebar stats and overcap", async () => {
@@ -92,10 +92,12 @@ describe("workbench", () => {
     await loadData("PoE 1");
     await importBuild(POE1_XML);
 
-    const fire = await screen.findByText("Fire Resistance");
+    const fire = await screen.findByText("Fire Resistance:");
     expect(fire.closest(".stat-row")?.textContent).toContain("75% (+12%)");
-    expect(screen.getByText("Crit Multiplier").closest(".stat-row")?.textContent).toContain("250%");
-    expect(screen.getByText("Total Life").closest(".stat-row")?.textContent).toContain("4,210");
+    expect(screen.getByText("Crit Multiplier:").closest(".stat-row")?.textContent).toContain(
+      "250%",
+    );
+    expect(screen.getByText("Total Life:").closest(".stat-row")?.textContent).toContain("4,210");
   });
 
   it("starts a blank build of the other game on a game switch", async () => {

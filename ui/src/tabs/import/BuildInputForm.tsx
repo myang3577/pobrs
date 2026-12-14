@@ -20,7 +20,6 @@ interface BuildInputFormProps extends BuildLinkSender {
   readonly focus: boolean;
   readonly onFocused: () => void;
   readonly onClearError: () => void;
-  readonly onOpenXmlFile: () => Promise<void>;
 }
 
 /** Puts the focus in the import box when `focus` asks for it. */
@@ -38,12 +37,9 @@ function useFocusRequest(
   return ref;
 }
 
-/**
- * The box for a pasted share code, link, or XML, its import mode, and the button that opens an
- * XML file.
- */
+/** The box for a pasted share code, link, or XML, and its import mode. */
 function BuildInputForm(props: BuildInputFormProps): JSX.Element {
-  const { hasSavedFile, focus, onFocused, onClearError, onOpenXmlFile } = props;
+  const { hasSavedFile, focus, onFocused, onClearError } = props;
   const [input, setInput] = useState("");
   const [mode, setMode] = useImportMode(hasSavedFile);
   const sender = useBuildSender(props, mode);
@@ -73,14 +69,6 @@ function BuildInputForm(props: BuildInputFormProps): JSX.Element {
           <ImportModeSelect mode={mode} hasSavedFile={hasSavedFile} onChange={setMode} />
           <button type="submit" disabled={input.trim() === ""}>
             Import
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              void onOpenXmlFile();
-            }}
-          >
-            Open XML file…
           </button>
         </div>
       </form>

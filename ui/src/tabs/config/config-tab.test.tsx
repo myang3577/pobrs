@@ -102,7 +102,7 @@ describe("config tab", () => {
       ]);
     });
     await vi.waitFor(() => {
-      expect(sidebar.getByText("Total Life").closest(".stat-row")?.textContent).toContain("4,310");
+      expect(sidebar.getByText("Total Life:").closest(".stat-row")?.textContent).toContain("4,310");
     });
   });
 

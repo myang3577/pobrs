@@ -1,18 +1,42 @@
+// Weapon sets are numbered 0 (Main), 1, 2, and 3, matching the build file.
+/* oxlint-disable eslint/no-magic-numbers */
+
+import type { AllocMode, Game } from "../../backend/types";
 import {
   hasUnsavedChanges,
   hasUnsavedText,
   hasUnsavedWork,
   useUnsavedGuard,
 } from "../saved-builds/use-unsaved-guard";
-import type { BaselineComparison } from "../use-baseline-comparison";
-import type { Game } from "../../backend/types";
+import { useCallback, useState } from "react";
+import type { DialogBanner } from "../../header/modals/builds/use-saved-list";
 import type { ImportTabProps } from "../../tabs/import/ImportTab";
 import type { Tab } from "../../workspace/Workspace";
 import type { UnsavedGuard } from "../saved-builds/use-unsaved-guard";
 import type { Workbench } from "../use-workbench";
+import { errorMessage } from "../../backend/ipc";
+import { useAllocMode } from "../../tree/path/use-tree-path";
 import { useAppShortcuts } from "./use-app-shortcuts";
-import { useBaselineComparison } from "../use-baseline-comparison";
-import { useState } from "react";
+
+const DEFAULT_WEAPON_SET_COUNT = 2;
+const ALLOC_MODES: readonly AllocMode[] = [0, 1, 2, 3];
+
+/** Next `PoE` 2 allocation mode in the upstream cycle (`Main -> Set 1 -> ... -> Main`). */
+function nextAllocMode(current: AllocMode, weaponSetCount: number): AllocMode {
+  const limit = Math.max(weaponSetCount, current) + 1;
+  return ALLOC_MODES[(current + 1) % limit] ?? 0;
+}
+
+function useShellAllocMode(
+  game: Game,
+  weaponSetCount: number,
+): Pick<ShellActions, "allocMode" | "handleAllocMode" | "handleCycleAllocMode"> {
+  const [allocMode, handleAllocMode] = useAllocMode(game, weaponSetCount);
+  const handleCycleAllocMode = useCallback(() => {
+    handleAllocMode(nextAllocMode(allocMode, weaponSetCount));
+  }, [allocMode, handleAllocMode, weaponSetCount]);
+  return { allocMode, handleAllocMode, handleCycleAllocMode };
+}
 
 interface ShellContext {
   readonly workbench: Workbench;
@@ -20,29 +44,34 @@ interface ShellContext {
   readonly setTab: (tab: Tab) => void;
 }
 
-interface ShellState {
-  readonly guard: UnsavedGuard;
-  readonly comparison: BaselineComparison;
-}
-
 /** The actions of the import box. */
 interface ImportActions {
   readonly handleImport: ImportTabProps["onImport"];
   readonly handleCompareImport: ImportTabProps["onCompare"];
-  readonly handleImportFile: (path: string) => void;
   /** Whether the import box takes the focus when the Import/Export tab shows. */
   readonly focusImport: boolean;
   readonly handleImportFocused: () => void;
 }
 
-interface ShellActions extends ShellState {
+interface ShellActions {
+  readonly guard: UnsavedGuard;
+  /** Active passive allocation mode (`PoE` 2 weapon sets). */
+  readonly allocMode: AllocMode;
+  readonly handleAllocMode: (mode: AllocMode) => void;
+  readonly handleCycleAllocMode: () => void;
   /** Runs an action that replaces the build, after the question about unsaved changes. */
   readonly replaceBuild: (action: () => Promise<void>) => void;
   readonly handleGuardedLoad: (name: string) => void;
+  /**
+   * Opens a build XML file after the unsaved-changes question, then reopens Builds with its result.
+   */
+  readonly handleGuardedImportFile: (path: string) => void;
   readonly handleSwitchGame: (game: Game) => void;
   readonly handleNewBuild: () => void;
   /** Whether the Saved builds dialog is open. */
   readonly buildsOpen: boolean;
+  /** Banner to show when the Saved builds dialog opens after a guarded XML open. */
+  readonly buildsBanner: DialogBanner | undefined;
   readonly handleBuildsOpenChange: (open: boolean) => void;
   /** Whether a load drops changes of the active build. */
   readonly hasUnsavedChanges: () => boolean;
@@ -75,22 +104,32 @@ function importActions(
         replaceBuild(run);
       }
     },
-    handleImportFile: (path) => {
-      replaceBuild(async () => workbench.handleImportFile(path));
-    },
     handleImportFocused: () => {
       setFocusImport(false);
     },
   };
 }
 
+/** Imports a build XML file and returns the banner to show in the Saved builds dialog. */
+async function importXmlBanner(workbench: Workbench, path: string): Promise<DialogBanner> {
+  try {
+    return { kind: "notice", message: await workbench.handleImportFile(path) };
+  } catch (error_) {
+    return { kind: "error", message: errorMessage(error_) };
+  }
+}
+
 /** The build file actions of the app shell and the keys of upstream `Build.lua`. */
 function useShellActions(context: ShellContext): ShellActions {
   const { workbench, game, setTab } = context;
-  const comparison = useBaselineComparison(game);
   const guard = useUnsavedGuard(workbench.build?.is_dirty ?? false);
   const [buildsOpen, setBuildsOpen] = useState(false);
+  const [buildsBanner, setBuildsBanner] = useState<DialogBanner>();
   const [focusImport, setFocusImport] = useState(false);
+  const alloc = useShellAllocMode(
+    game,
+    workbench.build?.weapon_set_count ?? DEFAULT_WEAPON_SET_COUNT,
+  );
   function replaceBuild(action: () => Promise<void>): void {
     guard.request(() => {
       void action();
@@ -110,10 +149,22 @@ function useShellActions(context: ShellContext): ShellActions {
     onTab: setTab,
   });
   return {
+    ...alloc,
+    buildsBanner,
     buildsOpen,
-    comparison,
     guard,
-    handleBuildsOpenChange: setBuildsOpen,
+    handleBuildsOpenChange: (open) => {
+      if (!open) {
+        setBuildsBanner(undefined);
+      }
+      setBuildsOpen(open);
+    },
+    handleGuardedImportFile: (path) => {
+      replaceBuild(async () => {
+        setBuildsBanner(await importXmlBanner(workbench, path));
+        setBuildsOpen(true);
+      });
+    },
     handleGuardedLoad: (name) => {
       replaceBuild(async () => workbench.savedBuilds.loadWithBanner(name));
     },

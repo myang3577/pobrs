@@ -19,23 +19,23 @@ import {
 import { fireEvent, screen, within } from "@testing-library/react";
 import type { IpcClient } from "../../backend/types";
 
-type SetTab = "Tree" | "Items" | "Skills" | "Config";
+type SetTab = "Tree" | "Items" | "Skills" | "Configuration";
 
 const NAMES = {
-  Config: { bar: "Config Set", list: "Config Sets", manager: "Manage Config Sets" },
+  Configuration: { bar: "Config Set", list: "Config Sets", manager: "Manage Config Sets" },
   Items: { bar: "Item Set", list: "Item Sets", manager: "Manage Item Sets" },
   Skills: { bar: "Skill set:", list: "Skill Sets", manager: "Manage Skill Sets" },
   Tree: { bar: "Tree Spec", list: "Passive Trees", manager: "Manage Passive Trees" },
 } as const;
 
 const ACTIVE_FIELDS = {
-  Config: "active_config_set",
+  Configuration: "active_config_set",
   Items: "active_item_set",
   Skills: "active_skill_set",
   Tree: "active_spec",
 } as const;
 
-const SET_TABS: readonly SetTab[] = ["Tree", "Items", "Skills", "Config"];
+const SET_TABS: readonly SetTab[] = ["Tree", "Items", "Skills", "Configuration"];
 
 async function openWithBuild(tab: string): Promise<IpcClient> {
   const client = await renderApp();

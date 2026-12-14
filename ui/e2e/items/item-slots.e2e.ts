@@ -6,7 +6,7 @@
 
 import { discardToNewBuild, openBuildOnTab, openTab } from "../support";
 import { expect, test } from "@playwright/test";
-import { openSetManager } from "../set-support";
+import { openSetManager } from "../helpers/set-support";
 
 const POOL_RING_TEXT = "Rarity: RARE\nStorm Loop\nIron Ring\n+30 to maximum Life";
 

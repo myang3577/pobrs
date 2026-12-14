@@ -29,7 +29,6 @@ import type { Invoke } from "../ipc-commands";
 import { createBuildPlannerCommands } from "./planner-commands";
 import { createSharedItemSetCommands } from "./item-sets/commands";
 import { invokeDialog } from "../ipc-commands";
-import { parseBuildDiff } from "../validate/compare";
 
 function parseOptionalBuildLink(value: unknown, command: string): BuildLink | undefined {
   if (value === null || value === undefined) {
@@ -116,14 +115,11 @@ function createBuildFileCommands(invoke: Invoke): BuildFileCommands {
     closeApp: async () => {
       await invoke("close_app");
     },
-    compareSavedBuild: async (name) =>
-      parseBuildDiff(await invoke("compare_saved_build", { name }), "compare_saved_build"),
     copySaved: async (kind, from, to) => savedList("copy_saved", { from, kind, to }),
     createSavedFolder: async (path) => savedList("create_saved_folder", { path }),
     deleteSaved: async (kind, path) => savedList("delete_saved", { kind, path }),
     downloadBuildLink: async (input) =>
       parseText(await invoke("download_build_link", { input }), "download_build_link"),
-    evaluateSavedBuild: async (name) => view("evaluate_saved_build", name),
     exportBuildFile: async (path) => {
       await invoke("export_build_file", { path });
     },

@@ -92,9 +92,8 @@ function recalculateNext(current: BuildView, edited: BuildView): BuildView {
     baseStats,
     demoTree(current.game),
   );
-  return syncBuildItemSetSlots(
-    syncBuildTreeSpecUsage(copySetSnapshots(withInherited, recalculated)),
-  );
+  const synced = syncBuildTreeSpecUsage(copySetSnapshots(withInherited, recalculated));
+  return syncBuildItemSetSlots(synced);
 }
 
 /** Applies an edit to the active build, recalculates it, and returns the new view. */
@@ -140,6 +139,7 @@ function statusOf(state: MockState): AppStatus {
             target_version: null,
           },
     active_game: state.activeGame,
+    app_version: "0.1.0",
     loaded_games: [...state.loaded],
     poe1_data_dir: state.dirs.get("poe1") ?? null,
     poe2_data_dir: state.dirs.get("poe2") ?? null,
