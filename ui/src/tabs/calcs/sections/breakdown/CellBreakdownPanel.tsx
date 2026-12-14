@@ -6,10 +6,8 @@
 
 import type { BuildView, CellBreakdown, TreeGraphView } from "../../../../backend/types";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { BreakdownTableBody } from "./BreakdownTableBody";
-import { BreakdownText } from "./BreakdownText";
+import { CellBreakdownParts } from "./CellBreakdownParts";
 import type { JSX } from "react";
-import { withKeys } from "../../../../shared/with-keys";
 
 interface CellBreakdownPanelProps {
   readonly breakdown: CellBreakdown;
@@ -160,16 +158,7 @@ function CellBreakdownPanel({
       data-pinned={String(pinned)}
       style={style}
     >
-      {withKeys(breakdown.parts, (part) => part.label ?? "").map(({ item, key }) => (
-        <div key={key} className="calc-breakdown-part">
-          {item.breakdown !== undefined && (
-            <BreakdownText breakdown={item.breakdown} build={build} tree={tree} />
-          )}
-          {item.mod_table !== undefined && (
-            <BreakdownTableBody table={item.mod_table} build={build} tree={tree} />
-          )}
-        </div>
-      ))}
+      <CellBreakdownParts breakdown={breakdown} build={build} tree={tree} />
     </section>
   );
 }

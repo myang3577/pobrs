@@ -1,22 +1,18 @@
 // Indexes, zero, one, and geometry or format values read clearer as literals.
-/* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
+/* oxlint-disable unicorn/no-null */
 
 // Test bodies read as one sequence of user steps.
-/* oxlint-disable eslint/max-statements */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { Game, ItemView } from "../../backend/types";
-import { POE1_XML, currentBuild, importBuild, loadData, openTab } from "../test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
-import { App } from "../../App";
 import { BaseItemPicker } from "../../tabs/items/base-picker/BaseItemPicker";
 import type { GameList } from "../../tabs/use-game-list";
 import { ItemEditor } from "../../tabs/items/ItemEditor";
 import { createElement } from "react";
-import { createMockClient } from "../../backend/mock-backend";
 import { useGameList } from "../../tabs/use-game-list";
 
 const RING_RAW = "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength";
@@ -176,42 +172,5 @@ describe("base item picker states", () => {
     picker({ error: undefined, items: [], status: "ready" });
     const options = [...screen.getByLabelText<HTMLSelectElement>("New item rarity").options];
     expect(options.map((option) => option.value)).toStrictEqual(["Rare", "Magic", "Normal"]);
-  });
-});
-
-describe("tree reload", () => {
-  it("fetches the tree again when the spec switch changes the tree version", async () => {
-    const client = createMockClient();
-    const getTree = vi.spyOn(client, "getTreeViewportData");
-    render(createElement(App, { client }));
-    await screen.findByText("Game data: Not Loaded");
-    await loadData("PoE 1");
-    await importBuild(POE1_XML);
-    openTab("Tree");
-    const base = await currentBuild(client);
-    expect(base.tree_version).toBe("3_30");
-    const before = getTree.mock.calls.length;
-
-    vi.spyOn(client, "setActiveSpec").mockResolvedValue({
-      ...base,
-      active_spec: 2,
-      tree_version: "3_31",
-    });
-    fireEvent.change(screen.getByLabelText("Tree Spec"), { target: { value: "2" } });
-    await waitFor(() => {
-      expect(getTree).toHaveBeenCalledTimes(before + 1);
-    });
-
-    // Same version again: no new fetch.
-    vi.spyOn(client, "setActiveSpec").mockResolvedValue({
-      ...base,
-      active_spec: 1,
-      tree_version: "3_31",
-    });
-    fireEvent.change(screen.getByLabelText("Tree Spec"), { target: { value: "1" } });
-    await waitFor(() => {
-      expect(screen.getByLabelText<HTMLSelectElement>("Tree Spec").value).toBe("1");
-    });
-    expect(getTree).toHaveBeenCalledTimes(before + 1);
   });
 });

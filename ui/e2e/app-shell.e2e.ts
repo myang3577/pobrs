@@ -11,9 +11,9 @@ import {
   makeDirtyViaBandit,
   openLoadedBuild,
   openTab,
-  saveBuildAs,
   submitImportText,
 } from "./support";
+import { saveBuildAs } from "./helpers/saved-builds";
 
 const OTHER_XML = '<PathOfBuilding><Build level="42" className="Marauder"/></PathOfBuilding>';
 
@@ -29,7 +29,7 @@ async function pressForTab(page: Page, digit: string, tab: string): Promise<void
 }
 
 function row(dialog: Locator, name: string): Locator {
-  return dialog.getByRole("listitem", { exact: true, name });
+  return dialog.getByRole("option", { exact: true, name });
 }
 
 test("opens the tabs, the import box, and the help with the keys of upstream", async ({ page }) => {
@@ -46,8 +46,8 @@ test("opens the tabs, the import box, and the help with the keys of upstream", a
   await expect(page.getByLabel("Build share code, link, or XML")).toBeFocused();
 
   await page.keyboard.press("F1");
-  const help = page.getByRole("dialog", { name: "Keyboard shortcuts" });
-  await expect(help).toContainText("Ctrl/Cmd+1 to 6");
+  const help = page.getByRole("dialog", { name: "About" });
+  await expect(help).toContainText("Ctrl/Cmd+1 to 7");
   await expect(help).toContainText("Ctrl+W");
   await page.keyboard.press("F1");
   await expect(help).toBeHidden();
@@ -60,7 +60,7 @@ test("closes the build with Ctrl+W after the question about unsaved changes", as
   const question = page.getByRole("dialog", { name: "Save changes" });
   await question.getByRole("button", { name: "Don't Save" }).click();
   await expect(page.getByRole("dialog", { name: "Saved builds" })).toBeVisible();
-  await expect(page.locator(".build-name")).toHaveText("Untitled");
+  await expect(page.locator(".build-name")).toHaveText("Unnamed build");
 });
 
 test("imports to this build, to a new build, or as comparison", async ({ page }) => {
@@ -92,7 +92,7 @@ test("imports to this build, to a new build, or as comparison", async ({ page })
     .getByRole("dialog", { name: "Save changes" })
     .getByRole("button", { name: "Don't Save" })
     .click();
-  await expect(page.locator(".build-name")).toHaveText("Untitled");
+  await expect(page.locator(".build-name")).toHaveText("Unnamed build");
 });
 
 test("imports the build of a pob: link that opened the app", async ({ page }) => {
@@ -108,22 +108,23 @@ test("moves saved builds with cut and paste, and with drag and drop", async ({ p
   await openLoadedBuild(page);
   await saveBuildAs(page, "Starter");
   const dialog = await openBuilds(page);
-  await dialog.getByLabel("New folder name").fill("Acts");
-  await dialog.getByRole("button", { name: "Create folder" }).click();
+  await dialog.getByRole("button", { exact: true, name: "New Folder" }).click();
+  await dialog.getByLabel("Enter folder name:").fill("Acts");
+  await dialog.getByRole("button", { name: "Create" }).click();
 
   await row(dialog, "Starter").dragTo(row(dialog, "folder Acts"));
-  await dialog.getByRole("button", { name: "Open folder Acts" }).click();
+  await row(dialog, "folder Acts").dblclick();
   const moved = row(dialog, "Acts/Starter");
   await expect(moved).toBeVisible();
 
   await moved.press("Control+x");
   await expect(moved).toHaveAttribute("data-cut", "true");
-  await dialog.getByRole("button", { name: "All builds" }).click();
+  await dialog.getByRole("button", { exact: true, name: "Builds" }).click();
   await page.keyboard.press("Control+v");
   await expect(row(dialog, "Starter")).toBeVisible();
 
   await row(dialog, "Starter").press("F2");
-  await expect(dialog.getByRole("form", { name: "Rename Starter" })).toBeVisible();
+  await expect(dialog.getByRole("form", { name: "Rename Build" })).toBeVisible();
 });
 
 test("zooms the notes with Ctrl and +, -, and 0", async ({ page }) => {

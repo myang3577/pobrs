@@ -3,7 +3,7 @@
 
 import type { BuildView, IpcClient, MonsterLibrary } from "../../backend/types";
 import type { JSX } from "react";
-import { MonsterLibraryModal } from "../../shared/skill-choices/MonsterLibraryModal";
+import { MonsterLibraryModal } from "../../shared/skill-choices/monster-library/MonsterLibraryModal";
 
 interface CalcsLibraryModalProps {
   readonly library: MonsterLibrary | undefined;

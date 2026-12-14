@@ -9,7 +9,7 @@ use serde::Serialize;
 
 use super::display::{
     BreakdownTableView, BreakdownView, CalcSectionView, CalcSections, CellBreakdown, ModTableSpec,
-    calc_sections, mod_section_table,
+    breakdown_cell, calc_sections, mod_section_table,
 };
 use super::{CalcsSkillTarget, UnifiedCalcOutput, check_target, evaluate_request};
 use crate::{AppError, GameBundle};
@@ -165,6 +165,43 @@ pub fn calcs_view(
     check_target(doc, bundle, target)?;
     let calculation = Calculation::run(doc, bundle, target)?;
     Ok(calculation.view(doc, bundle, target, cell))
+}
+
+/// The breakdown that the sidebar shows for a stat: the whole breakdown of the first Calcs cell of
+/// the breakdown `key` in the main output, or the actor's breakdown of `key` when no Calcs cell
+/// indexes it (`GetSidebarBreakdown`). A `Minion.` prefix names a breakdown of the minion. `None`
+/// when the breakdown is missing or empty.
+///
+/// # Errors
+///
+/// Returns the errors of [`evaluate_build`](super::evaluate_build).
+pub fn sidebar_breakdown(
+    doc: &BuildDocument,
+    bundle: &GameBundle,
+    key: &str,
+) -> Result<Option<CellBreakdownView>, AppError> {
+    let (key, show_minion) = match key.strip_prefix("Minion.") {
+        Some(key) => (key, true),
+        None => (key, false),
+    };
+    if key.is_empty() {
+        return Ok(None);
+    }
+    let cell = breakdown_cell(&bundle.display, key);
+    let target = CalcsSkillTarget {
+        show_minion,
+        ..CalcsSkillTarget::default()
+    };
+    let calculation = Calculation::run(doc, bundle, &target)?;
+    let sections = calculation.sections(&bundle.display, &target);
+    if show_minion && !sections.has_minion() {
+        return Ok(None);
+    }
+    let breakdown = match cell {
+        Some(cell) => sections.cell_breakdown(&bundle.display, &cell),
+        None => sections.direct_breakdown(&bundle.display, key, show_minion),
+    };
+    Ok(breakdown.and_then(|b| cell_breakdown_view(b, doc, bundle)))
 }
 
 /// The parts of the breakdown of a cell. `None` when all of them are empty.

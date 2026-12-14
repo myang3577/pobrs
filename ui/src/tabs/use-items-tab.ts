@@ -24,6 +24,7 @@ import type { BuildEdits } from "../state/edits/use-build-edits";
 import type { CharacterLimits } from "./items/uniques/unique-filters";
 import { NO_SETS } from "./items/pool/list/set-names";
 import type { SetNames } from "./items/pool/list/set-names";
+import type { SharedSetQueries } from "./sets/shared/use-shared-item-sets";
 import { equipmentSlots } from "./items/doll/slots/equipment-slots";
 import { useAnointRankSettings } from "./items/editor-tools/crafting/anoint/anoint-rank-settings";
 import { useGameList } from "./use-game-list";
@@ -37,7 +38,7 @@ interface ItemsTabProps {
   readonly loaded: boolean;
   readonly tree?: TreeGraphView | undefined;
   readonly edits: BuildEdits;
-  readonly sharedItems: SharedItemQueries;
+  readonly sharedItems: SharedItemQueries & SharedSetQueries;
   readonly availableItemAffixes?:
     | ((itemId: number, query?: AffixQuery) => Promise<ItemAffixPool>)
     | undefined;

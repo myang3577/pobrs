@@ -16,7 +16,7 @@ import {
 } from "../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
-import { openBuilds, saveBuildWithNotes } from "../../header/modals/builds/test-helpers";
+import { openBuilds, openSaved, saveBuildWithNotes } from "../../header/modals/builds/test-helpers";
 
 const NO_SELECTION = 0;
 
@@ -121,7 +121,7 @@ describe("live notes", () => {
       return load(name);
     });
     const dialog = await openBuilds();
-    fireEvent.click(await within(dialog).findByRole("button", { name: "Load Alpha" }));
+    await openSaved(dialog, "Alpha");
     const question = await screen.findByRole("dialog", { name: "Save changes" });
     fireEvent.click(within(question).getByRole("button", { name: "Don't Save" }));
     await vi.waitFor(() => {

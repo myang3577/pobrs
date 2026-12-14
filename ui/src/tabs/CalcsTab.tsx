@@ -45,8 +45,6 @@ interface CalcsTabProps {
   readonly onUpdateChoices: ViewSkillDetailsCardProps["onUpdateChoices"];
   /** Stat whose breakdown is open (from sidebar). */
   readonly selectedStat: string | undefined;
-  /** Increments when external navigation (e.g. Sidebar) resets Calcs mode & target. */
-  readonly targetResetCount?: number | undefined;
   /** Selects a stat. Without a stat, it closes the breakdown. */
   readonly onSelectedStatChange: (stat?: string) => void;
   /** Keeps the skill, the options, and the collapsed sub-sections in the build for a save. */

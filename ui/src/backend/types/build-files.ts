@@ -1,9 +1,9 @@
 // Payloads and commands of saved builds, build files, and links to build sites.
 
 import type { BuildImportSummary, BuildView, Game, PickRequest } from "./index";
-import type { BuildDiff } from "./compare";
 import type { CalcMode } from "./calcs";
 import type { SavedTimelessFinder } from "./timeless";
+import type { SharedItemSetCommands } from "../build-files/item-sets/types";
 
 /** A link to a build on a build site. */
 interface BuildLink {
@@ -77,7 +77,11 @@ interface SharedItemCommands {
 
 /** The commands of saved builds, build files, and links to build sites. */
 interface BuildFileCommands
-  extends SharedItemCommands, BuildPlannerCommands, BuildPlannerNoteCommands {
+  extends
+    SharedItemCommands,
+    SharedItemSetCommands,
+    BuildPlannerCommands,
+    BuildPlannerNoteCommands {
   /** Quits the desktop app. It asks first when the build has unsaved changes. */
   closeApp: () => Promise<void>;
   /** The build site link in pasted text. `undefined` when it is not a link. Downloads nothing. */
@@ -97,10 +101,6 @@ interface BuildFileCommands
   deleteSaved: (kind: SavedKind, path: string) => Promise<SavedBuildList>;
   /** Makes a saved build the active build. It clears the undo history. */
   loadSavedBuild: (name: string) => Promise<BuildView>;
-  /** Evaluates a saved build for comparison without modifying the active build or history. */
-  evaluateSavedBuild: (name: string) => Promise<BuildView>;
-  /** Structural diff from the active build to a saved build. Changes nothing. */
-  compareSavedBuild: (name: string) => Promise<BuildDiff>;
   /** Opens a native OS picker dialog. Returns `undefined` when the user cancels. */
   pickPath: (request: PickRequest) => Promise<string | undefined>;
   /** Imports a build from an XML or share-code file on disk. */

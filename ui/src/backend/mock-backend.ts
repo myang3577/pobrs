@@ -46,6 +46,7 @@ import {
   copySetSnapshots,
   createSetMockCommands,
   createTimelessMockCommands,
+  syncBuildItemSetSlots,
   syncBuildTreeSpecUsage,
 } from "./mock-build/sets";
 import { createNativeMockCommands, exportOf, importMockBuild } from "./mock-build/native";
@@ -79,7 +80,7 @@ function requireBuild(state: MockState): BuildView {
 function withViewState(build: BuildView): BuildView {
   const granted = withGrantedGroups(build);
   // The set snapshots belong to the build object, so the new object takes them.
-  return copySetSnapshots(granted, withOptimiseSockets(granted));
+  return syncBuildItemSetSlots(copySetSnapshots(granted, withOptimiseSockets(granted)));
 }
 
 function recalculateNext(current: BuildView, edited: BuildView): BuildView {
@@ -91,7 +92,8 @@ function recalculateNext(current: BuildView, edited: BuildView): BuildView {
     baseStats,
     demoTree(current.game),
   );
-  return syncBuildTreeSpecUsage(copySetSnapshots(withInherited, recalculated));
+  const synced = syncBuildTreeSpecUsage(copySetSnapshots(withInherited, recalculated));
+  return syncBuildItemSetSlots(synced);
 }
 
 /** Applies an edit to the active build, recalculates it, and returns the new view. */
@@ -137,6 +139,7 @@ function statusOf(state: MockState): AppStatus {
             target_version: null,
           },
     active_game: state.activeGame,
+    app_version: "0.1.0",
     loaded_games: [...state.loaded],
     poe1_data_dir: state.dirs.get("poe1") ?? null,
     poe2_data_dir: state.dirs.get("poe2") ?? null,

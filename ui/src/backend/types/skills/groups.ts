@@ -65,12 +65,6 @@ interface SkillGroupView {
   readonly spirit_reservation_active: boolean | null;
   /** Weapon sets (`PoE` 2 only; `null` for `PoE` 1 or without loaded game data). */
   readonly weapon_sets: GroupWeaponSets | null;
-  /**
-   * Whether an enabled gem of the group grants an aura, herald, banner, stance, guard, reserving,
-   * or Spirit buff skill, from the game data. It does not depend on `enabled`. `false` when the
-   * game data is not loaded.
-   */
-  readonly is_persistent_buff: boolean;
   readonly optimise_sockets: OptimiseSockets;
 }
 

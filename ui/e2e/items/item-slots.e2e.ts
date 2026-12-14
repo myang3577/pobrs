@@ -4,8 +4,9 @@
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { discardToNewBuild, openBuildOnTab, openTab } from "../support";
 import { expect, test } from "@playwright/test";
-import { openBuildOnTab } from "../support";
+import { openSetManager } from "../helpers/set-support";
 
 const POOL_RING_TEXT = "Rarity: RARE\nStorm Loop\nIron Ring\n+30 to maximum Life";
 
@@ -60,5 +61,34 @@ test("adds a rare template and deletes all items after a question", async ({ pag
   await expect(page.getByRole("button", { name: "Ring 1: empty" })).toBeVisible();
 
   await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("button", { name: "Ring 1: Doom Bite — Steel Ring" })).toBeVisible();
+});
+
+const EXPECTED_SET_COUNT = 2;
+
+test("shares a whole item set with another build", async ({ page }) => {
+  await openBuildOnTab(page, "Items");
+  const manager = await openSetManager(page, "Item Set");
+  const buildSets = manager.getByRole("listbox", { exact: true, name: "Item Sets" });
+  const sharedSets = manager.getByRole("listbox", { name: "Shared item sets" });
+  await expect(sharedSets.getByText(/shared between all of your builds/u)).toBeVisible();
+  await buildSets.getByRole("option", { name: "Default (Current)" }).dragTo(sharedSets);
+  await expect(sharedSets.getByRole("option", { name: "Default" })).toHaveAttribute(
+    "title",
+    /Ring 1: Doom Bite/u,
+  );
+  await manager.getByRole("button", { name: "Done" }).click();
+
+  await page.getByRole("button", { name: "Ring 1: Doom Bite — Steel Ring" }).click();
+  await page.getByRole("button", { name: "Unequip Ring 1" }).click();
+  await discardToNewBuild(page);
+  await openTab(page, "Items");
+  await openSetManager(page, "Item Set");
+
+  await sharedSets.getByRole("option", { name: "Default" }).dragTo(buildSets);
+  await expect(buildSets.getByRole("option")).toHaveCount(EXPECTED_SET_COUNT);
+  await buildSets.getByRole("option").last().dblclick();
+  await expect(buildSets.getByRole("option").last()).toContainText("(Current)");
+  await manager.getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("button", { name: "Ring 1: Doom Bite — Steel Ring" })).toBeVisible();
 });

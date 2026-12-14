@@ -4,14 +4,10 @@
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import {
-  exerciseSetCrud,
-  expectSidebarStat,
-  openBuildOnTab,
-  openTab,
-  saveBuildAs,
-} from "./support";
 import { expect, test } from "@playwright/test";
+import { expectSidebarStat, openBuildOnTab, openTab } from "./support";
+import { exerciseSetCrud } from "./helpers/set-support";
+import { saveBuildAs } from "./helpers/saved-builds";
 
 const NONE = 0;
 
@@ -55,20 +51,23 @@ test("lists the buffs, combat buffs, and curses of the calculation mode", async 
   await expect(details).not.toContainText("Aura and Buff Skills:");
 });
 
-test("opens expanded breakdowns and supports Sidebar click-to-breakdown navigation", async ({
+test("pins a sidebar breakdown in place and opens expanded breakdowns in Calcs", async ({
   page,
 }) => {
   await openBuildOnTab(page, "Skills");
   await page.getByLabel("Include Main in Full DPS").check();
 
-  // Click a Sidebar stat to jump straight to Calcs and open its breakdown.
+  // A click on a sidebar stat pins its breakdown beside the sidebar, on the same tab.
   const sidebar = page.getByRole("complementary", { name: "Build stats" });
-  await sidebar.getByRole("button", { name: "Effective Hit Pool" }).click();
+  await sidebar.locator('.stat-row[data-stat="TotalEHP"]').getByRole("button").click();
+  const pinned = page.getByRole("region", { name: "Effective Hit Pool breakdown" });
+  await expect(pinned).toHaveAttribute("data-pinned", "true");
+  await expect(page.getByRole("tab", { name: "Skills" })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Escape");
+  await expect(pinned).toBeHidden();
 
-  await expect(page.getByRole("tab", { name: "Calcs" })).toHaveAttribute("aria-selected", "true");
+  await openTab(page, "Calcs");
   const breakdown = page.getByRole("region", { name: "Stat Breakdown" });
-  await expect(breakdown).toBeVisible();
-  await expect(breakdown).toContainText("Total EHP");
 
   const damageTaken = page.getByRole("region", { name: "Damage Taken" });
   await damageTaken.getByRole("button", { name: /^Physical Max Hit/u }).click();
@@ -137,7 +136,7 @@ test("tracks Calcs skill selection in unsaved build state", async ({ page }) => 
   const skillPicker = page.getByLabel("Socket Group");
   await expect(skillPicker).toHaveValue("0");
   await skillPicker.selectOption("1");
-  await expect(page.getByLabel("Active Skill")).toBeVisible();
+  await expect(page.getByLabel("Active Skill", { exact: true })).toBeVisible();
   await expect(page.getByText("Unsaved changes")).toBeVisible();
   await skillPicker.selectOption("0");
   await expect(page.getByText("Unsaved changes")).toBeHidden();

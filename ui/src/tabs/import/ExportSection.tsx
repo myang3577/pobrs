@@ -14,7 +14,6 @@ interface ExportSectionProps {
   readonly exportSupport: boolean;
   readonly onExport: () => Promise<boolean>;
   readonly onExportSupport: (value: boolean) => void;
-  readonly onSaveXmlFile: () => Promise<void>;
 }
 
 /** Export of the active build as a share code and as XML. */
@@ -24,7 +23,6 @@ function ExportSection({
   exportSupport,
   onExport,
   onExportSupport,
-  onSaveXmlFile,
 }: ExportSectionProps): JSX.Element {
   return (
     <>
@@ -38,15 +36,6 @@ function ExportSection({
           }}
         >
           Generate Share Code
-        </button>
-        <button
-          type="button"
-          disabled={!hasBuild}
-          onClick={() => {
-            void onSaveXmlFile();
-          }}
-        >
-          Save XML file…
         </button>
         <label title="This is for party play, to export support character, it enables the exporting of auras, curses and modifiers to the enemy">
           <input

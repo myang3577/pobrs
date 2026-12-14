@@ -14,6 +14,7 @@ use pob_data_gen::display::{
 use serde::Serialize;
 
 use super::actor::Actor;
+use super::breakdown_index::sidebar_breakdown_label;
 
 /// A section of the Calcs tab with at least one row.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -162,6 +163,28 @@ impl<'a> CalcSections<'a> {
         Some(CellBreakdown {
             label: row.label.as_deref().unwrap_or(&sub.label),
             parts: self.parts(cell),
+        })
+    }
+
+    /// Single-part breakdown of `key` directly from the actor, when no Calcs cell indexes it
+    /// (`Build.lua` `GetSidebarBreakdown` fallback).
+    pub(crate) fn direct_breakdown(
+        &self,
+        data: &'a DisplayData,
+        key: &'a str,
+        show_minion: bool,
+    ) -> Option<CellBreakdown<'a>> {
+        let breakdown = self.actor.breakdown(key)?;
+        let label = sidebar_breakdown_label(data, show_minion, key).unwrap_or(key);
+        Some(CellBreakdown {
+            label,
+            parts: vec![CellPart {
+                label: None,
+                breakdown: Some(Cow::Borrowed(breakdown)),
+                mods: None,
+                explicit_mod_type: None,
+                multi_stat: true,
+            }],
         })
     }
 

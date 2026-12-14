@@ -33,7 +33,6 @@ async function noBreakdown(): Promise<undefined> {
 function tab(params: {
   readonly build: BuildView;
   readonly getStatBreakdown: GetBreakdown;
-  readonly sidebarClicks?: number;
   readonly selectedStat?: string;
 }): JSX.Element {
   return (
@@ -41,7 +40,6 @@ function tab(params: {
       build={params.build}
       buildRevision={1}
       getStatBreakdown={params.getStatBreakdown}
-      targetResetCount={params.sidebarClicks ?? 0}
       selectedStat={params.selectedStat}
     />
   );
@@ -61,16 +59,6 @@ describe("calcs tab mode and breakdowns", () => {
     expect(getStatBreakdown).toHaveBeenLastCalledWith("Armour", { mode: "unbuffed" });
     selectMode("combat");
     expect(getStatBreakdown).toHaveBeenLastCalledWith("Armour", { mode: "combat" });
-  });
-
-  it("opens the breakdown of a sidebar stat in Effective DPS", async () => {
-    const build = await evaluatedBuild(POE1_XML);
-    const getStatBreakdown = vi.fn<GetBreakdown>(noBreakdown);
-    const { rerender } = render(tab({ build, getStatBreakdown, selectedStat: "Armour" }));
-    selectMode("unbuffed");
-    rerender(tab({ build, getStatBreakdown, selectedStat: "Armour", sidebarClicks: 1 }));
-    expect(screen.getByLabelText<HTMLSelectElement>(MODE).value).toBe("effective");
-    expect(getStatBreakdown.mock.lastCall).toStrictEqual(["Armour", undefined]);
   });
 });
 

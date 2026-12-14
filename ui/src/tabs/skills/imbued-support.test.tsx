@@ -27,7 +27,6 @@ function group(slot: string | null, imbuedSupport: string | null): SkillGroupVie
     group_count: null,
     imbued_support: imbuedSupport,
     include_in_full_dps: false,
-    is_persistent_buff: false,
     label: null,
     main_active_skill: 1,
     main_active_skill_calcs: 1,
