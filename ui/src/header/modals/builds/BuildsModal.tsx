@@ -23,16 +23,35 @@ interface BuildsModalProps extends BuildsDialogContext {
   readonly xmlFiles?: BuildXmlFiles | undefined;
 }
 
+/** Renders an error or result banner inside the Saved builds dialog. */
+function dialogBanner({
+  kind,
+  message,
+}: NonNullable<BuildsDialogContext["initialBanner"]>): JSX.Element {
+  if (kind === "error") {
+    return (
+      <p role="alert" className="banner error">
+        {message}
+      </p>
+    );
+  }
+  return (
+    <p role="status" className="banner info">
+      {message}
+    </p>
+  );
+}
+
 /**
  * The saved build list of upstream `BuildList.lua`: New, New Folder, the actions on the selected
  * row, the sort, the search, the folder path, and the list. Below them, the save of the active
  * build by name and the build XML files.
  */
 function BuildsModal(props: BuildsModalProps): JSX.Element {
-  const { game, canSave, activeBuildName, onClose, xmlFiles } = props;
+  const { game, canSave, activeBuildName, hasUnsavedChanges, onClose, xmlFiles } = props;
   const { saved, query, changeQuery, rows, folders, selection, moves, startNewBuild, save } =
     useBuildsDialog(props);
-  const { busy, error } = saved;
+  const { busy, banner } = saved;
   const { pending, handlers, pendingHandlers } = selection;
   return (
     <Modal title="Saved builds" onClose={onClose}>
@@ -48,11 +67,7 @@ function BuildsModal(props: BuildsModalProps): JSX.Element {
           pendingHandlers.onNewFolder();
         }}
       />
-      {error !== "" && (
-        <p role="alert" className="banner error">
-          {error}
-        </p>
-      )}
+      {banner !== undefined && dialogBanner(banner)}
       {pending !== undefined && (
         <ActionPanel
           pending={pending}
@@ -89,7 +104,8 @@ function BuildsModal(props: BuildsModalProps): JSX.Element {
           files={xmlFiles}
           canSave={canSave}
           busy={busy}
-          showError={saved.showError}
+          hasUnsavedChanges={hasUnsavedChanges}
+          report={saved.report}
           onClose={onClose}
         />
       )}

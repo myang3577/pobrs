@@ -1,9 +1,6 @@
 // Test bodies read as one sequence of user steps.
 /* oxlint-disable eslint/max-statements */
 
-// Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
-
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
@@ -66,21 +63,32 @@ function savedBuilds(): SavedBuilds {
 
 interface Options {
   readonly game?: Game;
+  readonly hasUnsavedChanges?: () => boolean;
   readonly onNewBuild?: () => void;
   readonly xmlFiles?: BuildXmlFiles;
   readonly onClose?: () => void;
 }
 
+function noUnsavedChanges(): boolean {
+  return false;
+}
+
 /** Renders the dialog and waits for its list. */
 async function renderDialog(options: Options = {}): Promise<HTMLElement> {
-  const { game = "poe1", onNewBuild, xmlFiles: files, onClose = vi.fn<() => void>() } = options;
+  const {
+    game = "poe1",
+    hasUnsavedChanges = noUnsavedChanges,
+    onNewBuild,
+    xmlFiles: files,
+    onClose = vi.fn<() => void>(),
+  } = options;
   render(
     <BuildsModal
       game={game}
       savedBuilds={savedBuilds()}
       canSave
       activeBuildName={null}
-      hasUnsavedChanges={() => false}
+      hasUnsavedChanges={hasUnsavedChanges}
       onGuardedLoad={vi.fn<(name: string) => void>()}
       onNewBuild={onNewBuild}
       xmlFiles={files}
@@ -112,11 +120,12 @@ function toolbarControls(dialog: HTMLElement): readonly string[] {
 
 function xmlFiles(): BuildXmlFiles {
   return {
-    onOpen: vi.fn<(path: string) => void>(),
+    onGuardedOpen: vi.fn<(path: string) => void>(),
+    onOpen: vi.fn<(path: string) => Promise<string>>(async (path) => `Imported "${path}".`),
     onPickPath: vi.fn<BuildXmlFiles["onPickPath"]>(async ({ kind }) => `/picked/${kind}.xml`),
-    onSave: vi.fn<(path: string) => Promise<void>>(async () => {
-      await Promise.resolve();
-    }),
+    onSave: vi.fn<(path: string) => Promise<string>>(
+      async (path) => `Exported build XML to "${path}".`,
+    ),
   };
 }
 
@@ -166,25 +175,67 @@ describe("saved build list of upstream BuildList.lua", () => {
   });
 });
 
+function xmlButton(
+  dialog: HTMLElement,
+  name: "Open XML file…" | "Save XML file…",
+): HTMLButtonElement {
+  return within(dialog).getByRole<HTMLButtonElement>("button", { name });
+}
+
 describe("build XML files", () => {
-  it("opens and saves build XML files with native dialogs, then closes", async () => {
+  it("keeps the dialog open and shows the result banner after Open and Save XML file", async () => {
     const files = xmlFiles();
     const onClose = vi.fn<() => void>();
     const dialog = await renderDialog({ onClose, xmlFiles: files });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Open XML file…" }));
+    fireEvent.click(xmlButton(dialog, "Open XML file…"));
+    const openNotice = await within(dialog).findByRole("status");
+    expect(openNotice.textContent).toBe('Imported "/picked/open-xml.xml".');
+    expect(files.onOpen).toHaveBeenCalledWith("/picked/open-xml.xml");
+
+    fireEvent.click(xmlButton(dialog, "Save XML file…"));
     await vi.waitFor(() => {
-      expect(files.onOpen).toHaveBeenCalledWith("/picked/open-xml.xml");
+      expect(within(dialog).getByRole("status").textContent).toBe(
+        'Exported build XML to "/picked/save-xml.xml".',
+      );
     });
+    expect(files.onSave).toHaveBeenCalledWith("/picked/save-xml.xml");
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("shows Open and Save XML file errors in the dialog banner without closing", async () => {
+    const files = xmlFiles();
+    vi.mocked(files.onOpen).mockRejectedValueOnce(new Error("invalid build XML"));
+    vi.mocked(files.onSave).mockRejectedValueOnce(new Error("permission denied"));
+    const onClose = vi.fn<() => void>();
+    const dialog = await renderDialog({ onClose, xmlFiles: files });
+
+    fireEvent.click(xmlButton(dialog, "Open XML file…"));
+    const openError = await within(dialog).findByRole("alert");
+    expect(openError.textContent).toBe("invalid build XML");
+    expect(within(dialog).queryByRole("status")).toBeNull();
+
+    fireEvent.click(xmlButton(dialog, "Save XML file…"));
     await vi.waitFor(() => {
-      expect(
-        within(dialog).getByRole<HTMLButtonElement>("button", { name: "Save XML file…" }).disabled,
-      ).toBe(false);
+      expect(within(dialog).getByRole("alert").textContent).toBe("permission denied");
     });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save XML file…" }));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("closes and delegates Open XML file to the unsaved-changes guard when dirty", async () => {
+    const files = xmlFiles();
+    const onClose = vi.fn<() => void>();
+    const dialog = await renderDialog({
+      hasUnsavedChanges: () => true,
+      onClose,
+      xmlFiles: files,
+    });
+    fireEvent.click(xmlButton(dialog, "Open XML file…"));
     await vi.waitFor(() => {
-      expect(files.onSave).toHaveBeenCalledWith("/picked/save-xml.xml");
+      expect(files.onGuardedOpen).toHaveBeenCalledWith("/picked/open-xml.xml");
     });
-    expect(onClose).toHaveBeenCalledTimes(2);
+    expect([onClose.mock.calls.length, vi.mocked(files.onOpen).mock.calls.length]).toStrictEqual([
+      1, 0,
+    ]);
   });
 
   it("does nothing when the user cancels, and shows a failed file dialog", async () => {
@@ -194,8 +245,8 @@ describe("build XML files", () => {
       .mockRejectedValueOnce(new Error("dialog unavailable"));
     const onClose = vi.fn<() => void>();
     const dialog = await renderDialog({ onClose, xmlFiles: files });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Open XML file…" }));
-    const save = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Save XML file…" });
+    fireEvent.click(xmlButton(dialog, "Open XML file…"));
+    const save = xmlButton(dialog, "Save XML file…");
     await vi.waitFor(() => {
       expect([vi.mocked(files.onPickPath).mock.calls.length, save.disabled]).toStrictEqual([
         1,
@@ -206,8 +257,10 @@ describe("build XML files", () => {
     const alert = await within(dialog).findByRole("alert");
     expect(alert.textContent).toBe("The file dialog failed: dialog unavailable");
     expect(
-      [files.onOpen, files.onSave, onClose].map((spy) => vi.mocked(spy).mock.calls),
-    ).toStrictEqual([[], [], []]);
+      [files.onOpen, files.onGuardedOpen, files.onSave, onClose].map(
+        (spy) => vi.mocked(spy).mock.calls,
+      ),
+    ).toStrictEqual([[], [], [], []]);
   });
 
   it("has no XML file buttons where the dialog saves before another action", async () => {

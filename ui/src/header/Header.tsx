@@ -36,6 +36,8 @@ interface HeaderProps {
   readonly onGuardedLoad: (name: string) => void;
   /** Whether the Saved builds dialog is open. */
   readonly buildsOpen: boolean;
+  /** Banner to show when the Saved builds dialog opens after a guarded XML open. */
+  readonly buildsBanner?: ComponentProps<typeof BuildsModal>["initialBanner"];
   readonly onBuildsOpenChange: (open: boolean) => void;
   /** The build XML files of the Saved builds dialog. */
   readonly xmlFiles: NonNullable<ComponentProps<typeof BuildsModal>["xmlFiles"]>;
@@ -80,6 +82,7 @@ function Header({
   hasUnsavedChanges,
   onGuardedLoad,
   buildsOpen,
+  buildsBanner,
   onBuildsOpenChange,
   xmlFiles,
 }: HeaderProps): JSX.Element {
@@ -148,6 +151,7 @@ function Header({
           onGuardedLoad={onGuardedLoad}
           onNewBuild={onNewBuild}
           xmlFiles={xmlFiles}
+          initialBanner={buildsBanner}
           onClose={() => {
             onBuildsOpenChange(false);
           }}

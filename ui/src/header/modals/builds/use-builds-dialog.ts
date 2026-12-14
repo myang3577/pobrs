@@ -1,9 +1,9 @@
+import type { DialogBanner, SavedList } from "./use-saved-list";
 import type { ListQuery, ListRow } from "./list-rules";
 import { folderOf, joinPath, visibleRows } from "./list-rules";
 import { useMemo, useState } from "react";
 import type { ListMoves } from "./moves/use-list-moves";
 import type { SavedBuilds } from "../../../state/saved-builds/use-saved-builds";
-import type { SavedList } from "./use-saved-list";
 import { useListMoves } from "./moves/use-list-moves";
 import { useRows } from "./use-rows";
 import { useSavedList } from "./use-saved-list";
@@ -27,6 +27,8 @@ interface BuildsDialogContext {
    * where the dialog saves the build before another action.
    */
   readonly onNewBuild?: (() => void) | undefined;
+  /** Banner to show when the dialog opens, such as the result of a guarded XML open. */
+  readonly initialBanner?: DialogBanner | undefined;
   readonly onClose: () => void;
 }
 
@@ -71,8 +73,8 @@ function closingFirst(onClose: () => void, action: () => void): () => void {
 
 /** The state and the actions of the Saved builds dialog. */
 function useBuildsDialog(context: BuildsDialogContext): BuildsDialog {
-  const { savedBuilds, onSaved, onClose, onNewBuild } = context;
-  const saved = useSavedList(savedBuilds.list);
+  const { savedBuilds, onSaved, onClose, onNewBuild, initialBanner } = context;
+  const saved = useSavedList(savedBuilds.list, initialBanner);
   const [query, changeQuery] = useListQuery(context.activeBuildName);
   const selection = useRows(context, saved, (folder) => {
     changeQuery({ folder, search: "" });

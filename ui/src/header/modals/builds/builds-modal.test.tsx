@@ -100,7 +100,7 @@ describe("saving under a name that is taken", () => {
 });
 
 describe("build XML files of the dialog", () => {
-  it("guards Open XML file when dirty and saves an XML file without clearing dirty state", async () => {
+  it("guards Open XML file when dirty and shows XML results in the dialog outside Import/Export", async () => {
     const client = await renderApp();
     await importBuild(POE1_XML);
     openTab("Notes");
@@ -108,15 +108,16 @@ describe("build XML files of the dialog", () => {
     await screen.findByText("Unsaved changes");
 
     const exportSpy = vi.spyOn(client, "exportBuildFile");
-    fireEvent.click(button(await openBuilds(), "Save XML file…"));
+    const dialog = await openBuilds();
+    fireEvent.click(button(dialog, "Save XML file…"));
     await vi.waitFor(() => {
       expect(exportSpy).toHaveBeenCalledWith("/mock/export.xml");
     });
-    openTab("Import/Export");
-    await screen.findByText('Exported build XML to "/mock/export.xml".');
+    const saveStatus = await within(dialog).findByRole("status");
+    expect(saveStatus.textContent).toBe('Exported build XML to "/mock/export.xml".');
     expect(screen.getByText("Unsaved changes")).toBeInstanceOf(HTMLElement);
 
-    fireEvent.click(button(await openBuilds(), "Open XML file…"));
+    fireEvent.click(button(dialog, "Open XML file…"));
     const saveChanges = await screen.findByRole("dialog", { name: "Save changes" });
     fireEvent.click(within(saveChanges).getByRole("button", { name: "Cancel" }));
     const afterCancel = await currentBuild(client);
@@ -125,8 +126,24 @@ describe("build XML files of the dialog", () => {
     fireEvent.click(button(await openBuilds(), "Open XML file…"));
     const asked = await screen.findByRole("dialog", { name: "Save changes" });
     fireEvent.click(within(asked).getByRole("button", { name: "Don't Save" }));
-    await vi.waitFor(() => {
-      expect(screen.queryByText("Unsaved changes")).toBeNull();
-    });
+    const reopened = await screen.findByRole("dialog", { name: "Saved builds" });
+    const importStatus = await within(reopened).findByRole("status");
+    expect(importStatus.textContent).toMatch(/^Imported PoE 1 /u);
+    expect(screen.queryByText("Unsaved changes")).toBeNull();
+  });
+
+  it("keeps the dialog open with its result after a clean Open XML file and clears it on close", async () => {
+    await renderApp();
+    await importBuild(POE1_XML);
+    openTab("Notes");
+
+    const dialog = await openBuilds();
+    fireEvent.click(button(dialog, "Open XML file…"));
+    const status = await within(dialog).findByRole("status");
+    expect(status.textContent).toMatch(/^Imported PoE 1 /u);
+
+    fireEvent.click(button(dialog, "Close"));
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(within(await openBuilds()).queryByRole("status")).toBeNull();
   });
 });

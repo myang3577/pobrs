@@ -124,9 +124,11 @@ function App({ client }: AppProps): JSX.Element {
           hasUnsavedChanges={shell.hasUnsavedChanges}
           onGuardedLoad={shell.handleGuardedLoad}
           buildsOpen={shell.buildsOpen}
+          buildsBanner={shell.buildsBanner}
           onBuildsOpenChange={shell.handleBuildsOpenChange}
           xmlFiles={{
-            onOpen: imports.handleImportFile,
+            onGuardedOpen: shell.handleGuardedImportFile,
+            onOpen: workbench.handleImportFile,
             onPickPath: workbench.pickPath,
             onSave: workbench.handleExportFile,
           }}
