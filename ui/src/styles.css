@@ -387,21 +387,25 @@ th button {
   font-size: 0.85rem;
 }
 
-/* The save confirmation shows over the page, so the top bar does not change its height. */
-.saved-notice {
-  position: absolute;
-  top: calc(100% + 0.6rem);
-  left: 0;
-  z-index: 30;
-  background: var(--panel);
+/* A long name shrinks, so the top bar stays on one row. */
+.header-build-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: 1 1 9rem;
+  min-width: 0;
+  max-width: max-content;
+  font-size: 0.85rem;
+}
+
+.header-build-name > .muted {
+  flex-shrink: 0;
   white-space: nowrap;
 }
 
-/* A long name shrinks, so the top bar stays on one row. */
 .build-name {
-  flex: 1 1 5rem;
-  min-width: 0;
-  max-width: max-content;
+  flex: 0 1 auto;
+  min-width: 4rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -478,6 +482,65 @@ th button {
   min-height: 0;
   overflow-y: auto;
   padding: 0 0.75rem 0.75rem;
+}
+
+.sidebar-footer {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.5rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+
+.sidebar-footer-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.about-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-bottom: 0.75rem;
+}
+
+.save-as-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.save-as-name {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.save-as-folder-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.35rem;
+}
+
+.save-as-folder-bar select {
+  margin-left: auto;
+}
+
+.save-as-new-folder {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.35rem;
+}
+
+.save-as-folder-list {
+  min-height: 6rem;
+  max-height: 14rem;
+  overflow-y: auto;
 }
 
 .stat-group h3 {
@@ -1266,6 +1329,26 @@ td {
 .tree-points {
   align-self: center;
   font-variant-numeric: tabular-nums;
+}
+
+.point-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.15rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.point-summary-button {
+  cursor: pointer;
+}
+
+.point-summary-ascendancy {
+  margin-left: 0.35rem;
 }
 
 .notes-toolbar,
@@ -2832,7 +2915,7 @@ button.danger {
   flex-shrink: 0;
 }
 
-.app-header > .build-name,
+.app-header > .header-build-name,
 .app-header > .header-editors,
 .header-editors > label.header-field {
   flex-shrink: 1;

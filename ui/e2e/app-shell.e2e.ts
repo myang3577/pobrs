@@ -46,7 +46,7 @@ test("opens the tabs, the import box, and the help with the keys of upstream", a
   await expect(page.getByLabel("Build share code, link, or XML")).toBeFocused();
 
   await page.keyboard.press("F1");
-  const help = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  const help = page.getByRole("dialog", { name: "About" });
   await expect(help).toContainText("Ctrl/Cmd+1 to 6");
   await expect(help).toContainText("Ctrl+W");
   await page.keyboard.press("F1");
@@ -60,7 +60,7 @@ test("closes the build with Ctrl+W after the question about unsaved changes", as
   const question = page.getByRole("dialog", { name: "Save changes" });
   await question.getByRole("button", { name: "Don't Save" }).click();
   await expect(page.getByRole("dialog", { name: "Saved builds" })).toBeVisible();
-  await expect(page.locator(".build-name")).toHaveText("Untitled");
+  await expect(page.locator(".build-name")).toHaveText("Unnamed build");
 });
 
 test("imports to this build, to a new build, or as comparison", async ({ page }) => {
@@ -92,7 +92,7 @@ test("imports to this build, to a new build, or as comparison", async ({ page })
     .getByRole("dialog", { name: "Save changes" })
     .getByRole("button", { name: "Don't Save" })
     .click();
-  await expect(page.locator(".build-name")).toHaveText("Untitled");
+  await expect(page.locator(".build-name")).toHaveText("Unnamed build");
 });
 
 test("imports the build of a pob: link that opened the app", async ({ page }) => {

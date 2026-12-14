@@ -12,7 +12,6 @@ import type { JSX, KeyboardEvent, ReactNode, RefObject } from "react";
 import { AllocModeToggle } from "./AllocModeToggle";
 import { NodePowerControl } from "./power/NodePowerControl";
 import type { NodePowerState } from "./power/NodePowerControl";
-import { WeaponSetPoints } from "./points/PointSummary";
 import { memo } from "react";
 
 interface TreeToolbarProps {
@@ -121,9 +120,6 @@ function TreeToolbarView(props: TreeToolbarProps): JSX.Element {
           weaponSetCount={props.weaponSetCount}
           onChange={props.onAllocMode}
         />
-      )}
-      {allocationCounts?.weapon_sets !== undefined && (
-        <WeaponSetPoints sets={allocationCounts.weapon_sets} />
       )}
       {power !== undefined && <NodePowerControl power={power} />}
       <span className="muted">

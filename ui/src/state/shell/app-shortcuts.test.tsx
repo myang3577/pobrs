@@ -49,6 +49,6 @@ describe("keys of the build view", () => {
     fireEvent.click(within(question).getByRole("button", { name: "Don't Save" }));
     const builds = await screen.findByRole("dialog", { name: "Saved builds" });
     expect(builds).toBeInstanceOf(HTMLElement);
-    expect(screen.getByText("Untitled")).toBeInstanceOf(HTMLElement);
+    expect(screen.getByText("Unnamed build")).toBeInstanceOf(HTMLElement);
   });
 });

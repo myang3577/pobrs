@@ -14,6 +14,7 @@ import {
   renameActiveSet,
   saveBuildAs,
   submitImportText,
+  triggerNewBuild,
 } from "./support";
 import { expect, test } from "@playwright/test";
 
@@ -72,7 +73,7 @@ test("puts builds in folders, finds them, and deletes a folder after a question"
 test("saves unsaved changes before a new build", async ({ page }) => {
   await openLoadedBuild(page);
   await makeDirtyViaBandit(page);
-  await page.getByRole("button", { name: "New Build" }).click();
+  await triggerNewBuild(page);
   const question = page.getByRole("dialog", { name: "Save changes" });
   await question.getByRole("button", { exact: true, name: "Save" }).click();
   const dialog = page.getByRole("dialog", { name: "Saved builds" });
@@ -133,7 +134,7 @@ test("saves and loads the stat diff toggles and the Calcs mode of the build", as
   await page.getByLabel("Calculation mode").selectOption("combat");
   await saveBuildAs(page, "Views");
 
-  await page.getByRole("button", { name: "New Build" }).click();
+  await triggerNewBuild(page);
   await expectHeader(page, { className: "Marauder", level: 1 });
   await openTab(page, "Tree");
   await expect(hidden).toBeHidden();

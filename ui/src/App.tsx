@@ -116,6 +116,8 @@ function App({ client }: AppProps): JSX.Element {
           ascendancies={workbench.tree?.ascendancies}
           edits={workbench.edits}
           savedBuilds={workbench.savedBuilds}
+          allocMode={shell.allocMode}
+          onCycleAllocMode={shell.handleCycleAllocMode}
           onSwitchGame={shell.handleSwitchGame}
           onOpenImport={() => {
             setTab("Import");
@@ -147,6 +149,8 @@ function App({ client }: AppProps): JSX.Element {
               build={build}
               baseline={comparison.baseline?.stats}
               workbench={workbench}
+              allocMode={shell.allocMode}
+              onAllocMode={shell.handleAllocMode}
               calcsStat={calcsStat}
               calcsTargetReset={calcsTargetReset}
               onCalcsStatChange={selectCalcsStat}
