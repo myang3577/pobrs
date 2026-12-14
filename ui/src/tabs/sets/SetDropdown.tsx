@@ -12,6 +12,12 @@ interface SetDropdownProps extends SetSelection {
   readonly disabled?: boolean | undefined;
   readonly manageLabel?: string | undefined;
   readonly renderTooltip?: ((id: number) => ReactNode) | undefined;
+  /**
+   * Whether the tooltip of the active set also shows on hover while the list is closed, as
+   * upstream's tree spec drop-down. The item set drop-down shows it only for the entries of the
+   * open list.
+   */
+  readonly closedTooltip: boolean;
 }
 
 function renderOption(
@@ -56,11 +62,15 @@ function placementOf(manageLabel: string | undefined): "above" | "below" {
   return "above";
 }
 
-function tooltipOf(props: SetDropdownProps, setId: number | undefined): ReactNode {
-  if (setId === undefined) {
+/** Upstream's `DropDownControl` draws no tooltip while it is disabled. */
+function tooltipOf(
+  props: SetDropdownProps,
+  { open, tooltipSet }: { readonly open: boolean; readonly tooltipSet: number | undefined },
+): ReactNode {
+  if (tooltipSet === undefined || props.disabled === true || (!open && !props.closedTooltip)) {
     return undefined;
   }
-  return props.renderTooltip?.(setId);
+  return props.renderTooltip?.(tooltipSet);
 }
 
 /**
@@ -69,7 +79,7 @@ function tooltipOf(props: SetDropdownProps, setId: number | undefined): ReactNod
  */
 function SetDropdown(props: SetDropdownProps): JSX.Element {
   const state = useSetDropdown(props);
-  const tooltip = tooltipOf(props, state.tooltipSet);
+  const tooltip = tooltipOf(props, state);
   const id = useId();
   const list = { active: state.activeIndex, id, pointed: state.pointed };
   const popupId = openId(state.open, id);

@@ -34,6 +34,7 @@ function SpecSelect({
     <SetSelector label="Tree Spec">
       <SetDropdown
         active={active}
+        closedTooltip
         label="Tree Spec"
         manageLabel="Manage trees... (Ctrl+M)"
         sets={sets}

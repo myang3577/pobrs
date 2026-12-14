@@ -7,16 +7,11 @@
 import type { BuildItemView, ItemView } from "../../../backend/types";
 import type { JSX, ReactNode } from "react";
 import { allowItemDrop, takeDraggedItem } from "../pool/list/item-drag";
-import {
-  clearHoveredItemText,
-  setHoveredItemText,
-  useHoveredItemCleanup,
-} from "../card/clipboard/item-clipboard";
 import type { DraggedItem } from "../pool/list/item-drag";
 import type { SlotChoice } from "./SlotSelectRow";
-import { SlotItemTooltip } from "./SlotItemTooltip";
+import { SlotItemTooltip } from "./hover/SlotItemTooltip";
 import { SlotSelectRow } from "./SlotSelectRow";
-import { useState } from "react";
+import { useItemHover } from "./hover/use-item-hover";
 
 interface SlotItemSelectProps {
   readonly slot: string;
@@ -49,14 +44,6 @@ function slotChoices(
     });
 }
 
-/** The text of the hovered item, which the copy shortcut copies. */
-function hoveredText(hovered: boolean, item: ItemView | undefined): string | undefined {
-  if (hovered) {
-    return item?.raw;
-  }
-  return undefined;
-}
-
 /** The labelled item drop-down of one equipment slot, with the card of its item on hover. */
 function SlotItemSelect({
   slot,
@@ -70,8 +57,7 @@ function SlotItemSelect({
   onEquip,
   onUnequip,
 }: SlotItemSelectProps): JSX.Element {
-  const [hovered, setHovered] = useState(false);
-  useHoveredItemCleanup(hoveredText(hovered, item));
+  const { hovered, hover } = useItemHover(item?.raw);
 
   function change(value: string): void {
     onSelect(slot);
@@ -84,18 +70,6 @@ function SlotItemSelect({
   function fits(dragged: DraggedItem): boolean {
     return dragged.slots.includes(slot);
   }
-  function hover(entered: boolean): void {
-    setHovered(entered);
-    if (item === undefined) {
-      return;
-    }
-    if (entered) {
-      setHoveredItemText(item.raw);
-    } else {
-      clearHoveredItemText(item.raw);
-    }
-  }
-
   return (
     <div
       className="slot-row"

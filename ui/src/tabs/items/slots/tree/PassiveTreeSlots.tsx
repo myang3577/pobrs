@@ -6,6 +6,7 @@ import { TreeSocketRow } from "./TreeSocketRow";
 import type { TreeSpecHandlers } from "../../../../tree/overlay/tools/TreeSpecBar";
 import { TreeSpecManager } from "../../../../tree/toolbar/specs/TreeSpecManager";
 import type { TreeUrlTools } from "../../../../tree/toolbar/specs/TreeSpecManager";
+import { itemsTabSockets } from "./tree-sockets";
 import { setOperations } from "../../../sets/set-edits";
 import { useSpecManager } from "../../../../tree/toolbar/specs/use-spec-manager";
 
@@ -49,7 +50,7 @@ function hasOneSpec(sets: readonly NamedSetSummary[]): boolean {
 
 /**
  * Upstream's "Passive tree:" drop-down with "Manage...", and a "Socket #N:" row for each allocated
- * jewel socket of the tree, in node ID order.
+ * jewel socket of the base tree, in node ID order.
  */
 function PassiveTreeSlots({ build, tab }: PassiveTreeSlotsProps): JSX.Element {
   const { edits, treeTools } = tab;
@@ -66,7 +67,7 @@ function PassiveTreeSlots({ build, tab }: PassiveTreeSlotsProps): JSX.Element {
         onSelect={specs.handleSelect}
         onManage={manager.handleOpen}
       />
-      {build.jewel_sockets.map((socket, index) => (
+      {itemsTabSockets(build.jewel_sockets).map((socket, index) => (
         <TreeSocketRow
           key={socket.node_id}
           build={build}

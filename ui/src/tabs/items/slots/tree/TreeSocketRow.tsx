@@ -7,12 +7,14 @@
 // Props, DOM nodes, and events are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildView, TreeJewelSocketView } from "../../../../backend/types";
+import type { BuildItemView, BuildView, TreeJewelSocketView } from "../../../../backend/types";
 import type { ItemsTabProps, TreeSlotTools } from "../../layout/items-tab-props";
 import type { JSX } from "react";
 import type { SlotChoice } from "../SlotSelectRow";
+import { SlotItemCard } from "../hover/SlotItemCard";
 import { SlotSelectRow } from "../SlotSelectRow";
 import { SocketTreePreview } from "../../../../tree/draw/scene/SocketTreePreview";
+import { useItemHover } from "../hover/use-item-hover";
 import { useState } from "react";
 
 interface TreeSocketRowProps {
@@ -45,6 +47,10 @@ function socketChoices(
   return [...choices, { id: socket.item_id, title: socket.item_title ?? `Item ${socket.item_id}` }];
 }
 
+function socketedJewel(build: BuildView, socket: TreeJewelSocketView): BuildItemView | undefined {
+  return build.all_items.find((item) => item.id === socket.item_id);
+}
+
 function itemIdOf(value: string): number | null {
   if (value === "") {
     return null;
@@ -54,7 +60,7 @@ function itemIdOf(value: string): number | null {
 
 /**
  * The "Socket #N:" row of a jewel socket of the passive tree, with a view of the tree around the
- * socket on hover (upstream `ItemSlotControl` with a node ID).
+ * socket and the card of its jewel on hover (upstream `ItemSlotControl` with a node ID).
  */
 function TreeSocketRow({
   build,
@@ -64,17 +70,20 @@ function TreeSocketRow({
   treeTools,
   onSetJewel,
 }: TreeSocketRowProps): JSX.Element {
-  const [hovered, setHovered] = useState(false);
+  const jewel = socketedJewel(build, socket);
+  const { hovered, hover } = useItemHover(jewel?.raw);
   const [focused, setFocused] = useState(false);
   const label = `Socket #${index}`;
+  const preview = (hovered || focused) && treeTools.tree !== undefined;
+  const card = hovered && jewel !== undefined;
   return (
     <div
       className="slot-row"
       onMouseEnter={() => {
-        setHovered(true);
+        hover(true);
       }}
       onMouseLeave={() => {
-        setHovered(false);
+        hover(false);
       }}
       onBlur={() => {
         setFocused(false);
@@ -92,9 +101,12 @@ function TreeSocketRow({
           void onSetJewel(socket.node_id, itemIdOf(value));
         }}
       />
-      {(hovered || focused) && treeTools.tree !== undefined && (
+      {(preview || card) && (
         <div className="slot-tooltip" role="tooltip">
-          <SocketTreePreview build={build} socket={socket.node_id} workbench={treeTools} />
+          {preview && (
+            <SocketTreePreview build={build} socket={socket.node_id} workbench={treeTools} />
+          )}
+          {card && <SlotItemCard item={jewel} />}
         </div>
       )}
     </div>
