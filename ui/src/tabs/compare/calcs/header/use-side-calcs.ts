@@ -8,12 +8,13 @@ import type {
   CalcsInspectView,
   CalcsSkillTarget,
   ComparedEdit,
-} from "../../../backend/types";
+} from "../../../../backend/types";
+import { savedOptions, targetFromGroup } from "../../../calcs/use-calcs-tab";
 import { useCallback, useMemo } from "react";
-import type { CalcsOptionValues } from "../../calcs/sections/calcs-options";
-import type { CalcsSkillChoicesInput } from "../../../backend/types/calcs";
-import { queryTarget } from "../../calcs/inspect/inspect-target";
-import { useCalcsInspect } from "../../calcs/inspect/use-calcs-inspect";
+import type { CalcsOptionValues } from "../../../calcs/sections/calcs-options";
+import type { CalcsSkillChoicesInput } from "../../../../backend/types/calcs";
+import { queryTarget } from "../../../calcs/inspect/inspect-target";
+import { useCalcsInspect } from "../../../calcs/inspect/use-calcs-inspect";
 
 type InspectCalcs = (target: CalcsSkillTarget, cell?: string) => Promise<CalcsInspectView>;
 
@@ -31,25 +32,29 @@ interface SideRequest {
   readonly build: BuildView;
   readonly revision: number;
   readonly inspectCalcs: InspectCalcs;
-  readonly options: CalcsOptionValues;
+  /** The options of the side. `undefined` uses the options that the build saved. */
+  readonly options: CalcsOptionValues | undefined;
   readonly setOptions: (options: CalcsOptionValues) => void;
+  /** The skill of the side. `undefined` uses the group that the build saved for its Calcs tab. */
   readonly target: CalcsSkillTarget | undefined;
   readonly setTarget: (target: CalcsSkillTarget | undefined) => void;
 }
 
 /**
  * Calculates `build` with the skill and the options that the side selects. `cell` is the cell
- * whose breakdown shows.
+ * whose breakdown shows. As upstream, the side starts at the socket group and the options of the
+ * Calcs tab of the build, and falls back to its main socket group.
  */
-function useSideCalcs(
-  { build, inspectCalcs, options, revision, setOptions, setTarget, target }: SideRequest,
-  cell: string | undefined,
-): SideCalcs {
+function useSideCalcs(request: SideRequest, cell: string | undefined): SideCalcs {
+  const { build, inspectCalcs, revision, setOptions, setTarget, target } = request;
+  const saved = useMemo(() => savedOptions(build), [build]);
+  const options = request.options ?? saved;
   const inspected = useCalcsInspect({
     build,
     buildRevision: revision,
     cell,
-    initialTarget: target,
+    fallbackTarget: useMemo(() => targetFromGroup(build, build.main_socket_group), [build]),
+    initialTarget: target ?? targetFromGroup(build, build.view_state.calcs.skill_number),
     inspectCalcs,
     options,
   });

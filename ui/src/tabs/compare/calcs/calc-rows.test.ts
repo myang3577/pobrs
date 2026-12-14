@@ -4,7 +4,7 @@
 import type { CalcRowView, CalcSectionView } from "../../../backend/types";
 import { describe, expect, it } from "vitest";
 import { compareCalcSections } from "./calc-rows";
-import { comparedCalcsEdit } from "./use-side-calcs";
+import { comparedCalcsEdit } from "./header/use-side-calcs";
 
 const NO_DIFFERENCES: ReadonlySet<string> = new Set();
 

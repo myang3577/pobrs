@@ -2434,18 +2434,6 @@ button.danger {
   background: rgba(212, 175, 55, 0.12);
 }
 
-.calcs-skill-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  align-items: center;
-  margin-bottom: 0.75rem;
-}
-
-.calcs-skill-bar .error {
-  margin: 0;
-}
-
 .calc-breakdown-popup {
   position: fixed;
   z-index: 60;

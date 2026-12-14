@@ -2,11 +2,12 @@
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { CALC_MODES } from "../sections/calcs-options";
+import { CALC_MODE_OPTIONS, calcModeOf } from "../sections/calcs-options";
 import type { CalcMode } from "../../../backend/types";
 import type { CalcsOptionValues } from "../sections/calcs-options";
 import type { CellInteraction } from "../sections/cell-interaction";
 import type { JSX } from "react";
+import { SelectRow } from "./IndexedSelectRow";
 import { searchMatchAttr } from "../sections/lua-pattern";
 
 interface EffectDetailRowsProps {
@@ -111,31 +112,21 @@ function EffectDetailRows({
 
   return (
     <>
-      <tr>
-        <th scope="row" data-search-match={searchMatchAttr("Calculation Mode", search)}>
-          Calculation Mode:
-        </th>
-        <td>
-          <select
-            aria-label="Calculation Mode"
-            className="calcs-select calcs-select-mode"
-            title={MODE_HELP}
-            value={options.mode}
-            onChange={(event) => {
-              const next = CALC_MODES.find(({ mode }) => mode === event.target.value);
-              if (next !== undefined) {
-                onChangeOptions({ ...options, mode: next.mode });
-              }
-            }}
-          >
-            {CALC_MODES.map(({ label, mode }) => (
-              <option key={mode} value={mode}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </td>
-      </tr>
+      <SelectRow
+        label="Calculation Mode"
+        className="calcs-select calcs-select-mode"
+        options={CALC_MODE_OPTIONS}
+        value={options.mode}
+        disabled={false}
+        title={MODE_HELP}
+        search={search}
+        onChange={(value) => {
+          const mode = calcModeOf(value);
+          if (mode !== undefined) {
+            onChangeOptions({ ...options, mode });
+          }
+        }}
+      />
       {visible.map((row) => {
         const text = strings[`${prefix}${row.output}`] ?? "";
         const id = breakdownIdOf(row, text);

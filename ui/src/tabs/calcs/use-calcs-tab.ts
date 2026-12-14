@@ -239,4 +239,4 @@ function useCalcsTab(props: CalcsTabProps): CalcsTabController {
   };
 }
 
-export { useCalcsTab };
+export { savedOptions, targetFromGroup, useCalcsTab };

@@ -16,5 +16,14 @@ const CALC_MODES: readonly { readonly mode: CalcMode; readonly label: string }[]
   { label: "Effective DPS", mode: "effective" },
 ];
 
-export { CALC_MODES, DEFAULT_OPTIONS };
+/** The entries of the drop-down of the modes. */
+const CALC_MODE_OPTIONS: readonly { readonly value: string; readonly label: string }[] =
+  CALC_MODES.map(({ label, mode }) => ({ label, value: mode }));
+
+/** The mode whose value is `value`. `undefined` for no mode. */
+function calcModeOf(value: string): CalcMode | undefined {
+  return CALC_MODES.find(({ mode }) => mode === value)?.mode;
+}
+
+export { CALC_MODE_OPTIONS, DEFAULT_OPTIONS, calcModeOf };
 export type { CalcsOptionValues };

@@ -6,16 +6,20 @@
 
 import type { BuildView, CalcsSkillTarget, SkillGroupView } from "../../../backend/types";
 import type { SkillChoices, SkillChoicesUpdate } from "../../../backend/types/skill-choices";
+import { CALCS_TAB_LABELS } from "./skill-select-labels";
 import type { CalcsSkillChoicesInput } from "../../../backend/types/calcs";
 import { IndexedSelectRow } from "./IndexedSelectRow";
 import { IntegerStepInput } from "./IntegerStepInput";
 import type { JSX } from "react";
 import type { LoadGemStates } from "../../skills/group-header/SkillGroupTooltip";
+import type { SkillSelectLabels } from "./skill-select-labels";
 import { SocketGroupRow } from "./SocketGroupRow";
 import { searchMatchAttr } from "../sections/lua-pattern";
 
 interface SkillSelectRowsProps {
   readonly build: BuildView;
+  /** Labels of the rows. `undefined` shows those of the Calcs tab. */
+  readonly labels?: SkillSelectLabels | undefined;
   readonly buildRevision: number;
   readonly groupIndex: number;
   readonly choices: SkillChoices | null | undefined;
@@ -44,6 +48,7 @@ function minesText(mines: number): string {
 /** Socket Group, Active Skill, PoE 2 Stat Set, Skill Part, Skill Stages, and Active Mines rows. */
 function SkillSelectRows({
   build,
+  labels = CALCS_TAB_LABELS,
   buildRevision,
   groupIndex,
   choices,
@@ -59,6 +64,7 @@ function SkillSelectRows({
   return (
     <>
       <SocketGroupRow
+        label={labels.socketGroup}
         build={build}
         buildRevision={buildRevision}
         groupIndex={groupIndex}
@@ -107,26 +113,26 @@ function SkillSelectRows({
       )}
       {hasChoices && choices.stages !== null && (
         <tr>
-          <th scope="row" data-search-match={searchMatchAttr("Skill Stages", search)}>
-            Skill Stages:
+          <th scope="row" data-search-match={searchMatchAttr(labels.stages, search)}>
+            {labels.stages}:
           </th>
           <td>
             <IntegerStepInput
-              ariaLabel="Skill Stages"
+              ariaLabel={labels.stages}
               value={String(choices.stages)}
               onCommit={async (value) => onChoiceUpdate({ stages: value })}
             />
           </td>
         </tr>
       )}
-      {hasChoices && choices.mines !== null && (
+      {hasChoices && choices.mines !== null && labels.mines !== undefined && (
         <tr>
-          <th scope="row" data-search-match={searchMatchAttr("Active Mines", search)}>
-            Active Mines:
+          <th scope="row" data-search-match={searchMatchAttr(labels.mines, search)}>
+            {labels.mines}:
           </th>
           <td>
             <IntegerStepInput
-              ariaLabel="Active Mines"
+              ariaLabel={labels.mines}
               value={minesText(choices.mines)}
               onCommit={async (value) => onChoiceUpdate({ mines: value })}
             />

@@ -15,6 +15,8 @@ import { useState } from "react";
 import { withKeys } from "../../../shared/with-keys";
 
 interface SocketGroupRowProps {
+  /** Label of the row. `undefined` shows the Calcs tab label, which names the PoE 2 weapon sets. */
+  readonly label?: string | undefined;
   readonly build: BuildView;
   readonly buildRevision: number;
   readonly groupIndex: number;
@@ -25,6 +27,7 @@ interface SocketGroupRowProps {
 
 /** Socket Group selector row with hover tooltip inside `View Skill Details`. */
 function SocketGroupRow({
+  label,
   build,
   buildRevision,
   groupIndex,
@@ -35,7 +38,7 @@ function SocketGroupRow({
   const [groupHover, setGroupHover] = useState(false);
   const group = build.skills[groupIndex];
   const hasGroups = build.skills.length > 0;
-  const groupLabel = socketGroupRowLabel(build.game, group, build.weapon_set_count);
+  const groupLabel = label ?? socketGroupRowLabel(build.game, group, build.weapon_set_count);
   let selectValue = "";
   if (hasGroups) {
     selectValue = String(groupIndex);
