@@ -6,6 +6,9 @@
 
 // Test helpers branch on the DOM state that they wait for.
 
+// The IPC client is a mutable type that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
 import {
   POE1_XML,
   currentBuild,
@@ -19,6 +22,7 @@ import {
 } from "./test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
+import type { IpcClient } from "../backend/types";
 
 async function expectChecked(label: string, checked: boolean): Promise<void> {
   await vi.waitFor(() => {
@@ -26,31 +30,42 @@ async function expectChecked(label: string, checked: boolean): Promise<void> {
   });
 }
 
+/** Waits until the build allocates `count` nodes, the class start included. */
+async function expectAllocated(client: IpcClient, count: number): Promise<void> {
+  await vi.waitFor(async () => {
+    const build = await currentBuild(client);
+    expect(build.allocated_nodes).toHaveLength(count);
+  });
+}
+
 function lifeText(): string | null | undefined {
-  // The tree Power selector also has a Life option.
-  return screen.getByText("Total Life", { ignore: "option" }).closest(".stat-row")?.textContent;
+  return screen.getByText("Total Life:").closest(".stat-row")?.textContent;
 }
 
 describe("interactive editing", () => {
   it("allocates and unallocates a node with a click and recalculates stats", async () => {
-    await renderLoadedPoe1();
+    const client = await renderLoadedPoe1();
     expect(lifeText()).toContain("4,210");
     openTab("Tree");
     const canvas = await screen.findByLabelText("Passive tree");
-    expect(screen.getByText(/9 nodes · 4 allocated/u)).toBeInstanceOf(HTMLElement);
+    await expectAllocated(client, 4);
 
     // The demo build allocates nodes 1 to 4. The keystone, node 6, is not allocated. A click
     // Allocates the path 5, 6.
     const point = await nodePoint("keystone");
     fireEvent.mouseDown(canvas, point);
     fireEvent.mouseUp(canvas, point);
-    await screen.findByText(/9 nodes · 6 allocated/u);
-    expect(lifeText()).toContain("4,230");
+    await expectAllocated(client, 6);
+    await vi.waitFor(() => {
+      expect(lifeText()).toContain("4,230");
+    });
 
     fireEvent.mouseDown(canvas, point);
     fireEvent.mouseUp(canvas, point);
-    await screen.findByText(/9 nodes · 5 allocated/u);
-    expect(lifeText()).toContain("4,220");
+    await expectAllocated(client, 5);
+    await vi.waitFor(() => {
+      expect(lifeText()).toContain("4,220");
+    });
   });
 
   it("does not toggle a node when the pointer drags", async () => {
@@ -128,21 +143,46 @@ describe("interactive editing", () => {
       value: "90",
     });
     expect(config.find((input) => input.name === "useFrenzyCharges")?.value).toBe("true");
-    expect(screen.getByLabelText<HTMLSelectElement>("Is the enemy a Boss?").value).toBe("Pinnacle");
+    expect(screen.getByRole("combobox", { name: "Is the enemy a Boss?" }).textContent).toBe(
+      "Guardian/Pinnacle Boss",
+    );
   });
 
-  it("exports the active build as a share code and XML", async () => {
+  it("exports the active build as a share code", async () => {
     await renderApp();
     await importBuild(POE1_XML);
-    fireEvent.click(screen.getByRole("button", { name: "Generate Share Code" }));
-    const code = await screen.findByLabelText<HTMLTextAreaElement>("Share code");
+    const code = screen.getByLabelText<HTMLInputElement>("Code");
+    expect(code.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Generate" }));
+    await vi.waitFor(() => {
+      expect(code.value).not.toBe("");
+    });
     const xml = atob(code.value.replaceAll("-", "+").replaceAll("_", "/"));
-    expect(xml).toContain("<PathOfBuilding>");
     expect(xml).toContain('nodes="1,2,3,4"');
-    expect(screen.getByLabelText<HTMLTextAreaElement>("Build XML").value).toBe(xml);
+    expect(screen.queryByLabelText("Build XML")).toBeNull();
 
     // A later import makes the export stale.
     await importBuild(POE1_XML);
-    expect(screen.queryByLabelText("Share code")).toBeNull();
+    expect(screen.getByLabelText<HTMLInputElement>("Code").value).toBe("");
+  });
+
+  it("copies the share code and empties the box, as upstream", async () => {
+    await renderApp();
+    await importBuild(POE1_XML);
+    const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue();
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    const code = screen.getByLabelText<HTMLInputElement>("Code");
+    fireEvent.click(screen.getByRole("button", { name: "Generate" }));
+    await vi.waitFor(() => {
+      expect(code.value).not.toBe("");
+    });
+    const generated = code.value;
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    await vi.waitFor(() => {
+      expect(code.value).toBe("");
+    });
+    expect(writeText).toHaveBeenCalledWith(generated);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Copy" }).disabled).toBe(true);
+    Reflect.deleteProperty(navigator, "clipboard");
   });
 });

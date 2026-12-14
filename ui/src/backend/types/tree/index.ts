@@ -22,6 +22,7 @@ export type {
   VariantRequirement,
 } from "./graph";
 export type { AllocationCounts, Labyrinth, PlayerProgress, WeaponSetCounts } from "./points";
+export type { TreeVersionOption, TreeVersions } from "./versions";
 export type { PassiveTreeAnnotations } from "../../tree-annotations";
 export type {
   AnointRankEntry,

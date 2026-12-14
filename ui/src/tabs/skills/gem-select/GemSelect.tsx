@@ -133,6 +133,7 @@ function GemSelect(props: GemSelectProps): JSX.Element {
           id={listId}
           label={`${props.label} gems`}
           list={list.list}
+          query={view.query}
           sort={list.sort}
           selected={selected}
           onHover={state.handleHover}

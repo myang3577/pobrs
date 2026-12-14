@@ -1,6 +1,9 @@
 // E2E tests use Playwright's test/expect API with mutable page handles.
 /* oxlint-disable eslint/max-statements, vitest/prefer-importing-vitest-globals */
 
+// Wheel deltas read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
@@ -15,6 +18,7 @@ import {
   searchAndClickTreeNode,
 } from "./support";
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 const POE2_CHARM_TEXT = "Rarity: MAGIC\nStone Charm\n+250 to Armour";
 const POE2_SWAP_WEAPON_TEXT = "Rarity: RARE\nSwap Staff\nChiming Staff\n+80 to maximum Life";
@@ -53,7 +57,7 @@ test("displays PoE 2 Spirit, Deflect, and toggles Campaign Quests", async ({ pag
   const spirit = page.getByRole("region", { exact: true, name: "Spirit" });
   await expect(spirit.getByRole("row", { name: /^Total/u })).toContainText("100");
 
-  await openTab(page, "Config");
+  await openTab(page, "Configuration");
   const quests = page.getByRole("group").filter({ hasText: "Quest Rewards" });
   await expect(quests).toBeVisible();
   const beira = quests.getByRole("checkbox", { name: "Act 1: Clearfell" });
@@ -63,46 +67,74 @@ test("displays PoE 2 Spirit, Deflect, and toggles Campaign Quests", async ({ pag
   await expect(page.getByLabel("Is enemy Armour Broken?")).toBeVisible();
 });
 
-test("allocates Main, Weapon Set 1, and Weapon Set 2 passives on Canvas 2D", async ({ page }) => {
+/** Turns the wheel over the tree with Alt down, which steps the allocation mode. */
+async function wheelAllocMode(page: Page, deltaY: number): Promise<void> {
+  await page.getByLabel("Passive tree").hover();
+  await page.keyboard.down("Alt");
+  await page.mouse.wheel(0, deltaY);
+  await page.keyboard.up("Alt");
+}
+
+/** Waits until the tooltip of the centered node says that it is allocated. */
+async function expectAllocatedNode(page: Page): Promise<void> {
+  await expect(page.getByRole("tooltip")).toContainText(/Unallocating this node/u);
+}
+
+test("allocates Main and weapon set passives and keeps keystones on the main tree", async ({
+  page,
+}) => {
   await openLoadedPoe2Build(page);
   await openTab(page, "Tree");
 
   const canvas = page.getByLabel("Passive tree");
   await expect(canvas).toBeVisible();
   await expect(isCanvasPainted(canvas)).resolves.toBe(true);
+  const band = page.getByRole("status").filter({ hasText: /^Allocating Weapon set/u });
+  await expect(band).toBeHidden();
 
-  const allocGroup = page.getByRole("group", { name: "Passive allocation mode" });
-  await expect(allocGroup.getByRole("button", { name: "Main" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  const pointDisplay = page.getByRole("banner").getByRole("button", { name: /Passive points/u });
+  const setOne = pointDisplay.locator('[data-point-kind="weapon-set-1"]');
+  const setTwo = pointDisplay.locator('[data-point-kind="weapon-set-2"]');
 
-  // Allocate normal 5 on Set 1, keystone 6 on Main, and attribute node 7 on Set 2.
-  await allocGroup.getByRole("button", { name: "Set 1" }).click();
+  await wheelAllocMode(page, -100);
+  await expect(band).toHaveText("Allocating Weapon set 1 Mode");
   await searchAndClickTreeNode(page, "normal 5", "normal 5");
-  await expect(page.getByText("Weapon Set 1: 1")).toBeVisible();
+  await expectAllocatedNode(page);
+  await expect(setOne).toHaveText("1 / 24");
 
-  await allocGroup.getByRole("button", { name: "Main" }).click();
+  // The global keystone cannot be allocated while connected to a weapon set node.
+  await searchAndClickTreeNode(page, "normal 5", "normal 5");
+  await expect(setOne).toHaveText("0 / 24");
+  await wheelAllocMode(page, 100);
+  await expect(band).toBeHidden();
   await searchAndClickTreeNode(page, "keystone 6", "keystone 6");
-  await expect(page.getByText(/9 nodes · 6 allocated/u)).toBeVisible();
+  await expectAllocatedNode(page);
 
-  await allocGroup.getByRole("button", { name: "Set 2" }).click();
+  await wheelAllocMode(page, -100);
+  await wheelAllocMode(page, -100);
+  await expect(band).toHaveText("Allocating Weapon set 2 Mode");
   await searchAndClickTreeNode(page, "Attribute", "Attribute");
-  await page
-    .getByRole("complementary", { name: "Choose attribute" })
-    .getByRole("button", { name: "Strength" })
-    .click();
-  await expect(page.getByText("Weapon Set 2: 1")).toBeVisible();
+  const attributePopup = page.getByRole("dialog", { name: "Choose Attribute" });
+  await attributePopup.getByLabel("Attribute").selectOption({ label: "Strength" });
+  await attributePopup.getByRole("button", { name: "Allocate" }).click();
+  await expect(setTwo).toHaveText("1 / 24");
+
+  await searchAndClickTreeNode(page, "keystone 6", "keystone 6");
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Cannot deallocate global keystones from weapon set 2",
+  );
+  await expectAllocatedNode(page);
 });
 
 test("chooses and switches the attribute of a PoE 2 attribute node", async ({ page }) => {
   await openLoadedPoe2Build(page);
   await openTab(page, "Tree");
-  const picker = page.getByRole("complementary", { name: "Choose attribute" });
+  const picker = page.getByRole("dialog", { name: "Choose Attribute" });
 
   // A click asks for the attribute.
   await searchAndClickTreeNode(page, "Attribute", "Attribute");
-  await picker.getByRole("button", { name: "Strength" }).click();
+  await picker.getByLabel("Attribute").selectOption({ label: "Strength" });
+  await picker.getByRole("button", { name: "Allocate" }).click();
   await expect(picker).toBeHidden();
   await expectSidebarStat(page, "Strength", "225");
 
@@ -122,11 +154,9 @@ test("equips a PoE 2 Charm and toggles Weapon Set I/II swap slots", async ({ pag
   await openTab(page, "Items");
 
   await equipCustomItem(page, "Charm 1", POE2_CHARM_TEXT);
-  const consumables = page.getByRole("region", { name: "Active Flasks & Charms" });
-  await expect(consumables).toBeVisible();
   await expectSidebarStat(page, "Armour", "15,450");
 
-  await consumables.getByRole("checkbox", { name: "Toggle Charm 1" }).uncheck();
+  await page.getByRole("checkbox", { name: "Active Charm 1" }).uncheck();
   await expectSidebarStat(page, "Armour", "15,200");
 
   await equipCustomItem(page, "Weapon 1 Swap", POE2_SWAP_WEAPON_TEXT);

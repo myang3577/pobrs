@@ -303,6 +303,7 @@ pub(super) fn request(
         allocated_only,
         node_distance: 0,
         protected_nodes: Vec::new(),
+        total_minimum_weight: None,
     }
 }
 

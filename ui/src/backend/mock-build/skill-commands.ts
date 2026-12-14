@@ -11,6 +11,12 @@
 
 import type { BuildView, Game, IpcClient } from "../types";
 import {
+  EMPTY_MONSTER_CATALOG,
+  mockMonsters,
+  setMonsterLibrary,
+  updateSkillChoices,
+} from "./gems/choices";
+import {
   addGem,
   addSkillGroup,
   removeGem,
@@ -27,24 +33,31 @@ import {
 import {
   buildForTarget,
   mockInspectCalcs,
+  mockSidebarBreakdown,
   updateCalcsSkillChoices,
   withCellBreakdown,
 } from "./skills";
-import { mockGemStates, removeAllSkillGroups, setGemOptions } from "./gems/options";
-import { mockMonsters, setMonsterLibrary, updateSkillChoices } from "./gems/choices";
+import { findMockGem, mockSkillEditPreview } from "./gems";
+import {
+  mockDefaultGemLevel,
+  mockGemStates,
+  removeAllSkillGroups,
+  setGemOptions,
+} from "./gems/options";
 import { moveSkillGroup, pasteSkillGroup } from "./gems/groups";
 import { demoStatBreakdown } from "./stats/breakdown";
 import { mockGemTooltip } from "./gems/tooltip";
 import { mockOptimiseSockets } from "./gems/sockets";
-import { mockSkillEditPreview } from "./gems";
 
 type SkillMockCommands = Pick<
   IpcClient,
   | "addGem"
   | "replaceGem"
   | "addSkillGroup"
+  | "getChosenGemLevel"
   | "getGemTooltip"
   | "getSkillGroupGemStates"
+  | "getSidebarBreakdown"
   | "getStatBreakdown"
   | "inspectCalcs"
   | "listMonsters"
@@ -75,6 +88,23 @@ interface SkillMockContext {
   readonly loaded: ReadonlySet<Game>;
 }
 
+/** The active build. A preview needs one. */
+function previewBuild(build: BuildView | undefined): BuildView {
+  if (build === undefined) {
+    throw new Error("no build is imported");
+  }
+  return build;
+}
+
+/** Mirrors desktop `get_chosen_gem_level`. */
+function chosenGemLevel(build: BuildView, gemId: string): number {
+  const gem = findMockGem(build.game, { gemId, nameSpec: "" });
+  if (gem === undefined) {
+    throw new Error(`invalid input: unknown gem ${gemId}`);
+  }
+  return mockDefaultGemLevel(build, gem);
+}
+
 /**
  * The skill group, gem, gem tooltip, and skill target calculation commands of the mock backend.
  * `edit` applies and records an edit.
@@ -84,27 +114,25 @@ function createSkillMockCommands(
   { build: currentBuild, loaded }: SkillMockContext,
 ): SkillMockCommands {
   return {
+    getSidebarBreakdown: async (key) => mockSidebarBreakdown(currentBuild(), loaded, key),
     getStatBreakdown: async (stat, target) =>
       demoStatBreakdown(buildForTarget(currentBuild(), loaded, target), loaded, stat),
     inspectCalcs: async (target, cell) =>
       withCellBreakdown(currentBuild(), mockInspectCalcs(currentBuild(), loaded, target), cell),
     addGem: async (input) => edit((build) => addGem(build, input)),
     addSkillGroup: async (label, slot) => edit((build) => addSkillGroup(build, label, slot)),
+    getChosenGemLevel: async (gemId) => chosenGemLevel(previewBuild(currentBuild()), gemId),
     getGemTooltip: async (request) => mockGemTooltip(loaded, request),
     getSkillGroupGemStates: async (groupIndex) => mockGemStates(currentBuild(), groupIndex),
-    listMonsters: async (game, library) => (loaded.has(game) ? mockMonsters(library) : []),
+    listMonsters: async (game, library) =>
+      loaded.has(game) ? mockMonsters(game, library) : EMPTY_MONSTER_CATALOG,
     moveSkillGroup: async (fromIndex, toIndex) =>
       edit((build) => moveSkillGroup(build, fromIndex, toIndex)),
     // The mock items have no socket model, so the mock keeps the build.
     optimiseSockets: async (groupIndex) => edit((build) => mockOptimiseSockets(build, groupIndex)),
     pasteSkillGroup: async (paste) => edit((build) => pasteSkillGroup(build, paste)),
-    previewSkillEdit: async (skillEdit) => {
-      const build = currentBuild();
-      if (build === undefined) {
-        throw new Error("no build is imported");
-      }
-      return mockSkillEditPreview(build, skillEdit);
-    },
+    previewSkillEdit: async (skillEdit) =>
+      mockSkillEditPreview(previewBuild(currentBuild()), skillEdit),
     removeAllSkillGroups: async () => edit(removeAllSkillGroups),
     removeGem: async (groupIndex, gemIndex) =>
       edit((build) => removeGem(build, groupIndex, gemIndex)),

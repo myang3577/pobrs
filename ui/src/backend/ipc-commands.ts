@@ -37,7 +37,7 @@ import type { SkillCommands } from "./types/gems";
 import type { TreeChoiceCommands } from "./types/tree";
 import { parseGemTooltip } from "./validate/gems";
 import { parseGroupGemStates } from "./validate/gems/group-states";
-import { parseMonsterOptions } from "./validate/gems/choices";
+import { parseMonsterLibraryCatalog } from "./validate/gems/choices";
 
 type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
 
@@ -147,7 +147,6 @@ function createTreeChoiceCommands(invoke: Invoke, edit: EditCommand): TreeChoice
       }),
     previewMasteryEffect: async (nodeId, effectId) =>
       preview({ effect_id: effectId, kind: "mastery", node_id: nodeId }),
-    previewNodeTattoo: async (nodeId, name) => preview({ kind: "tattoo", name, node_id: nodeId }),
     removeAllTattoos: async () => choose({ kind: "remove_all_tattoos" }),
     setMasteryEffect: async (nodeId, effectId) =>
       choose({ effect_id: effectId, kind: "mastery", node_id: nodeId }),
@@ -202,7 +201,7 @@ function createSkillCommands(invoke: Invoke, edit: EditCommand): SkillCommands {
         "get_skill_group_gem_states",
       ),
     listMonsters: async (game, library) =>
-      parseMonsterOptions(await invoke("list_monsters", { game, library }), "list_monsters"),
+      parseMonsterLibraryCatalog(await invoke("list_monsters", { game, library }), "list_monsters"),
     moveSkillGroup: async (fromIndex: number, toIndex: number) =>
       edit("move_skill_group", { fromIndex, toIndex }),
     optimiseSockets: async (groupIndex) => edit("optimise_sockets", { groupIndex }),

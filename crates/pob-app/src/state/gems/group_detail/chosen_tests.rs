@@ -1,5 +1,7 @@
 //! Tests for choosing the gem of a gem slot.
 
+use pob_core::build_xml::{DefaultGemLevel, GemOptions};
+
 use super::super::GemPick;
 use super::super::edits_tests::calc_state;
 use crate::AppError;
@@ -67,5 +69,25 @@ fn rejects_an_unknown_gem_or_a_missing_gem() -> TestResult {
         ));
     }
     assert!(!state.can_undo());
+    Ok(())
+}
+
+#[test]
+fn a_chosen_gem_takes_the_level_of_the_gem_options() -> TestResult {
+    let mut state = calc_state(GROUP)?;
+    assert_eq!(state.chosen_gem_level("Gems/BigBolt")?, 20);
+    state.set_gem_options(GemOptions {
+        default_gem_level: DefaultGemLevel::LevelOne,
+        ..GemOptions::default()
+    })?;
+    assert_eq!(state.chosen_gem_level("Gems/BigBolt")?, 1);
+    state.replace_gem(0, 0, &big_bolt())?;
+    let doc = state.active_build_ref()?;
+    let gem = &active_skill_set_ref(doc).ok_or("no set")?.groups[0].gems[0];
+    assert_eq!(gem.level, Some(1), "the edit takes the same level");
+    assert!(matches!(
+        state.chosen_gem_level("Gems/Unknown"),
+        Err(AppError::InvalidInput(_))
+    ));
     Ok(())
 }

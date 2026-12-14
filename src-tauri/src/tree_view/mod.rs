@@ -138,6 +138,10 @@ pub struct TreeNodeView {
     /// art (`PassiveTreeView:AddNodeName`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unlock_constraint: bool,
+    /// Nodes that a path to this `PoE` 2 node needs allocated first (upstream
+    /// `unlockConstraint.nodes`). The tooltip names the ones that the spec lacks.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unlock_nodes: Vec<u32>,
     /// Whether the node is an outer cluster (expansion) jewel socket (`PoE` 1).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub is_expansion_socket: bool,
@@ -403,6 +407,7 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
                 flavour_text: node.flavour_text.clone(),
                 unlock_constraint: !node.unlock_nodes.is_empty()
                     && node.unlock_ascendancy.is_some(),
+                unlock_nodes: node.unlock_nodes.clone(),
                 is_expansion_socket: tree.game == Game::Poe1
                     && expansion_socket_max_size(node.id).is_some(),
                 variant_requirement: node.variant_requirement,

@@ -352,6 +352,7 @@ fn timeless_request() -> TimelessSeedSearchRequest {
         allocated_only: true,
         node_distance: 0,
         protected_nodes: Vec::new(),
+        total_minimum_weight: None,
         fallback_filters: Vec::new(),
         unweighted_desired_ids: Vec::new(),
         conqueror: "Kaom".to_owned(),

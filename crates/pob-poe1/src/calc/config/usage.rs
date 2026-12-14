@@ -1,5 +1,7 @@
 //! How a build uses the config options.
 
+use std::collections::BTreeMap;
+
 use pob_core::Game;
 use pob_data_gen::game_data::{ConfigUsage, ConfigVisibility};
 
@@ -12,6 +14,8 @@ pub(in crate::calc) fn of_build(env: &Env<'_>) -> ConfigUsage {
     ConfigUsage {
         visible_options: visible_options(env),
         enemy_defaults: enemy_defaults(env),
+        // Upstream PoE 1 does not mark options whose conditions other sources grant.
+        condition_sources: BTreeMap::new(),
     }
 }
 

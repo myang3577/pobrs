@@ -7,11 +7,11 @@
 import "./skills/list/skills.css";
 import type { BuildView, Game, GemOption, IpcClient } from "../backend/types";
 import type { GemRanker, RankGems } from "./skills/ranking/format-rank";
+import type { LoadChosenGemLevel, PreviewSkillEdit } from "./skills/preview/skill-edit-preview";
 import { useEffect, useMemo, useRef } from "react";
 import type { BuildEdits } from "../state/edits/use-build-edits";
 import { GemTooltipProvider } from "../assets/ui-art/gem-tooltip/GemTooltipProvider";
 import type { JSX } from "react";
-import type { PreviewSkillEdit } from "./skills/preview/skill-edit-preview";
 import { SkillEditPreviewContext } from "./skills/preview/skill-edit-preview";
 import { SkillGroupCard } from "./skills/SkillGroupCard";
 import { SkillsSideColumn } from "./skills/list/SkillsSideColumn";
@@ -30,6 +30,8 @@ interface SkillsTabProps {
   readonly getSkillGroupGemStates: IpcClient["getSkillGroupGemStates"];
   /** The stat changes of a skill edit, for the stat comparisons of the tooltips. */
   readonly previewSkillEdit?: PreviewSkillEdit | undefined;
+  /** The level of a gem that a gem slot chooses, for the gem tooltips of the gem list. */
+  readonly getChosenGemLevel: LoadChosenGemLevel;
   readonly rankGems: RankGems;
   /** Changes with each build edit. */
   readonly buildRevision: number;
@@ -70,8 +72,12 @@ function SkillsTab(props: SkillsTabProps): JSX.Element {
     [buildRevision, characterLevel, game, rankGems, tab.options],
   );
   const previewSource = useMemo(
-    () => ({ load: props.previewSkillEdit, revision: buildRevision }),
-    [buildRevision, props.previewSkillEdit],
+    () => ({
+      load: props.previewSkillEdit,
+      loadGemLevel: props.getChosenGemLevel,
+      revision: buildRevision,
+    }),
+    [buildRevision, props.getChosenGemLevel, props.previewSkillEdit],
   );
 
   return (

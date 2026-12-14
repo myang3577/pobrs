@@ -96,6 +96,25 @@ impl AppState {
             .map(|def| chosen_gem_spec(doc, data, def, group.gems.get(gem_index))))
     }
 
+    /// The level that gem `gem_id` takes when the user chooses it in a gem slot
+    /// (`SkillsTab:ProcessGemLevel`), for the gem tooltip of the gem combobox list.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, the game data is not loaded, or the gem is
+    /// unknown.
+    pub fn chosen_gem_level(&self, gem_id: &str) -> Result<u32, AppError> {
+        let doc = self.active_build_ref()?;
+        let data = &self
+            .bundle(doc.game)
+            .ok_or(AppError::BundleNotLoaded(doc.game))?
+            .data;
+        let def = data
+            .gem_by_id(gem_id)
+            .ok_or_else(|| AppError::InvalidInput(format!("unknown gem {gem_id}")))?;
+        Ok(new_gem_defaults(doc, data, def).level)
+    }
+
     /// Replaces gem `gem_index` of a skill group of the active skill set with the gem `pick`,
     /// which resolves by `pick.gem_id`, then `pick.skill_id`, then `pick.name`.
     ///

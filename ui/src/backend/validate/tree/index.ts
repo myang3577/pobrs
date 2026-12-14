@@ -1,4 +1,5 @@
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
+/* oxlint-disable unicorn/no-null */
 
 import type {
   BuildItemView,
@@ -11,6 +12,7 @@ import type {
   NodeDiffPreview,
   StatDelta,
   TreeJewelSocketView,
+  TreeVersions,
 } from "../../types";
 import {
   expectArray,
@@ -198,7 +200,33 @@ function parseWeaponSetNodes(
   return [first, second, third];
 }
 
-/** The item pool, custom modifier blocks, jewel, and weapon set fields of a build view. */
+/** The `tree_versions` of a build view. `null` without game data. */
+function parseTreeVersions(
+  obj: Readonly<Record<string, unknown>>,
+  command: string,
+): TreeVersions | null {
+  const value = obj["tree_versions"];
+  if (value === null) {
+    return null;
+  }
+  const versions = expectRecord(value, command, "tree_versions");
+  return {
+    active: expectString(versions, "active", command),
+    options: expectArray(versions, "options", command).map((entry, idx) => {
+      const option = expectRecord(entry, command, `tree_versions.options[${idx}]`);
+      return {
+        label: expectString(option, "label", command),
+        version: expectString(option, "version", command),
+      };
+    }),
+    target: expectString(versions, "target", command),
+  };
+}
+
+/**
+ * The item pool, custom modifier blocks, jewel, weapon set, and tree version fields of a build
+ * view.
+ */
 function parseTreeFields(
   obj: Readonly<Record<string, unknown>>,
   command: string,
@@ -210,6 +238,7 @@ function parseTreeFields(
   | "jewel_items"
   | "jewel_sockets"
   | "tree_annotations"
+  | "tree_versions"
   | "weapon_set_nodes"
 > {
   return {
@@ -219,6 +248,7 @@ function parseTreeFields(
     jewel_items: parseJewelItems(obj, command),
     jewel_sockets: parseJewelSockets(obj, command),
     tree_annotations: parseTreeAnnotations(obj, command),
+    tree_versions: parseTreeVersions(obj, command),
     weapon_set_nodes: parseWeaponSetNodes(obj, command),
   };
 }

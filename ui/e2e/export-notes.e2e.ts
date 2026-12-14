@@ -5,6 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import {
+  chooseConfigEntry,
   discardToNewBuild,
   equipCustomItem,
   expectHeader,
@@ -13,49 +14,19 @@ import {
   openLoadedPoe2Build,
   openTab,
   submitImportText,
+  triggerNewBuild,
 } from "./support";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-const MIN_SHARE_CODE_LENGTH = 20;
-
-async function readClipboard(page: Page): Promise<string> {
-  return page.evaluate(async () => navigator.clipboard.readText());
-}
-
 /** Generates a share code on the Import tab and returns it. */
 async function generateShareCode(page: Page): Promise<string> {
   await openTab(page, "Import");
-  await page.getByRole("button", { name: "Generate Share Code" }).click();
-  return page.getByRole("textbox", { exact: true, name: "Share code" }).inputValue();
+  await page.getByRole("button", { exact: true, name: "Generate" }).click();
+  const code = page.getByRole("textbox", { exact: true, name: "Code" });
+  await expect(code).not.toHaveValue("");
+  return code.inputValue();
 }
-
-test("opens Export modal with share code, collapsible XML, and copy buttons", async ({
-  context,
-  page,
-}) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await openLoadedBuild(page);
-
-  await page.getByRole("button", { name: "Export" }).click();
-  const dialog = page.getByRole("dialog", { name: "Export build" });
-  await expect(dialog).toBeVisible();
-
-  const shareCode = await dialog.getByLabel("Share code", { exact: true }).inputValue();
-  expect(shareCode.length).toBeGreaterThan(MIN_SHARE_CODE_LENGTH);
-
-  await dialog.getByRole("button", { name: "Copy share code" }).click();
-  await expect.poll(async () => readClipboard(page)).toBe(shareCode);
-
-  await dialog.getByText("Build XML").click();
-  const xml = await dialog.getByRole("textbox", { name: "Build XML" }).inputValue();
-  expect(xml).toContain("<PathOfBuilding>");
-  await dialog.getByRole("button", { name: "Copy build XML" }).click();
-  await expect.poll(async () => readClipboard(page)).toBe(xml);
-
-  await dialog.getByRole("button", { name: "Close" }).click();
-  await expect(dialog).toBeHidden();
-});
 
 // The mock export embeds the build view as JSON, so these round trips cover the UI flow only. The
 // Rust share code tests in `pob-app` cover the real XML and share code codec.
@@ -66,8 +37,8 @@ test("round-trips edited build state through share code export and re-import", a
   const level = page.getByLabel("Character level");
   await level.fill("96");
   await level.press("Enter");
-  await openTab(page, "Config");
-  await page.getByLabel("Bandit quest:").selectOption("Oak");
+  await openTab(page, "Configuration");
+  await chooseConfigEntry(page, "Bandit quest:", "Help Oak");
 
   await openTab(page, "Items");
   await equipCustomItem(
@@ -94,8 +65,8 @@ test("round-trips edited build state through share code export and re-import", a
   await expectHeader(page, { ascendancy: "Juggernaut", className: "Marauder", level: 96 });
   await expectSidebarStat(page, "Total Life", "4,372");
 
-  await openTab(page, "Config");
-  await expect(page.getByLabel("Bandit quest:")).toHaveValue("Oak");
+  await openTab(page, "Configuration");
+  await expect(page.getByRole("combobox", { name: "Bandit quest:" })).toHaveText("Help Oak");
 
   await openTab(page, "Skills");
   const skillList = page.getByRole("listbox", { name: "Socket Groups:" });
@@ -124,7 +95,7 @@ test("round-trips an edited PoE 2 build through share code export and re-import"
   await page.getByLabel("Build notes").fill("PoE 2 round-trip notes");
 
   const shareCode = await generateShareCode(page);
-  await page.getByRole("button", { name: "New Build" }).click();
+  await triggerNewBuild(page);
   await page.getByRole("button", { name: "Don't Save" }).click();
   await expectHeader(page, { className: "Warrior", level: 1 });
 
@@ -139,12 +110,16 @@ test("round-trips an edited PoE 2 build through share code export and re-import"
   await expect(page.getByLabel("Build notes")).toHaveValue("PoE 2 round-trip notes");
 });
 
-test("shows clear error banners on invalid share code and malformed XML", async ({ page }) => {
+test("shows invalid input and clear error banners on invalid share code and malformed XML", async ({
+  page,
+}) => {
   await openLoadedBuild(page);
   await openTab(page, "Import");
 
-  await submitImportText(page, "short");
-  await expect(page.getByRole("alert")).toContainText("not build XML or a share code");
+  // As upstream, the box tells that the text is not valid, and Import stays off.
+  await page.getByLabel("To import a build, enter URL or code here:").fill("short");
+  await expect(page.getByText("Invalid input")).toBeVisible();
+  await expect(page.getByRole("button", { exact: true, name: "Import" })).toBeDisabled();
 
   await submitImportText(page, "YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo=");
   await expect(page.getByRole("alert")).toContainText("invalid share code");
@@ -167,7 +142,7 @@ test("makes notes part of the build while typing, colors them, and supports Undo
   await notes.fill("Bossing checklist:\n- Swap to Ruby Flask");
   await expect(page.getByText("Unsaved changes")).toBeVisible();
 
-  await openTab(page, "Config");
+  await openTab(page, "Configuration");
   await openTab(page, "Notes");
   await expect(notes).toHaveValue("Bossing checklist:\n- Swap to Ruby Flask");
 
@@ -176,10 +151,17 @@ test("makes notes part of the build while typing, colors them, and supports Undo
   await page.getByRole("button", { name: "Redo" }).click();
   await expect(notes).toHaveValue("Bossing checklist:\n- Swap to Ruby Flask");
 
+  // As upstream, the codes are hidden at first and the colored text stays editable.
   await notes.fill("Ruby");
   await notes.selectText();
   await page.getByRole("button", { exact: true, name: "FIRE" }).click();
+  await expect(notes).toHaveValue("Ruby");
+  await expect(page.locator(".notes-text pre").getByText("Ruby", { exact: true })).toHaveCSS(
+    "color",
+    "rgb(185, 113, 35)",
+  );
+  await page.getByRole("button", { name: "Show Color Codes" }).click();
   await expect(notes).toHaveValue("^xB97123Ruby^7");
-  await page.getByRole("button", { name: "Hide Color Codes" }).click();
-  await expect(page.getByText("Ruby", { exact: true })).toHaveCSS("color", "rgb(185, 113, 35)");
+  await notes.press("ControlOrMeta+z");
+  await expect(notes).toHaveValue("Ruby");
 });

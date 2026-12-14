@@ -1,8 +1,8 @@
 //! The buffs, combat effects, and curses that the Calcs tab lists (`Calcs.lua` in `CALCS` mode),
 //! and the warning about more than one Aspect (`Build.lua` `AddDisplayStatList`).
 
-use pob_core::breakdown::BreakdownEntry;
-use pob_core::mod_db::ModType;
+use pob_core::breakdown::{BreakdownEntry, ModMetadata};
+use pob_core::mod_db::{KeywordFlags, ModFlags, ModTag, ModType};
 use pob_core::{CalcLists, CalcPurpose, CalcRequest};
 use pob_poe1::calc::Poe1CalcOutput;
 
@@ -90,6 +90,15 @@ fn the_buff_list_has_the_modifiers_of_each_buff() -> TestResult {
         value: 100.0,
         source: "Skill:Determination".to_owned(),
         primary: false,
+        meta: Some(ModMetadata {
+            flags: ModFlags::NONE,
+            keyword_flags: KeywordFlags::NONE,
+            tags: vec![ModTag::GlobalEffect {
+                effect_type: "Aura".to_owned(),
+                effect_name: String::new(),
+            }],
+            raw_value: Some(100.0),
+        }),
     };
     assert_eq!(mods("SkillBuffs"), [armour]);
     assert_eq!(mods("SkillDebuffs"), []);

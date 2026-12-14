@@ -87,13 +87,13 @@ function demoSkillGroups(game: Game, evaluated: boolean): readonly SkillGroupVie
     {
       ...mockActiveSkills(gems),
       ...demoSpirit(game, evaluated),
+      display_label: "Main",
       enabled: true,
       gems,
       granted_by: null,
       group_count: null,
       imbued_support: null,
       include_in_full_dps: false,
-      is_persistent_buff: false,
       item_sockets: null,
       label: "Main",
       main_active_skill: 1,
@@ -201,6 +201,19 @@ function resolveNextLabel(current: string | null, label: string | null | undefin
   return trimmedOrNull(label);
 }
 
+function computeDisplayLabel(label: string | null, gems: SkillGroupView["gems"]): string {
+  if (label !== null && label.trim() !== "") {
+    return label;
+  }
+  const active = gems
+    .filter((gem) => gem.enabled && !gem.is_support && gem.name_spec !== "")
+    .map((gem) => gem.name_spec);
+  if (active.length > 0) {
+    return active.join(", ");
+  }
+  return "<No active skills>";
+}
+
 function applySkillGroupPatch(
   build: BuildView,
   group: SkillGroupView,
@@ -211,11 +224,13 @@ function applySkillGroupPatch(
   if (input.slot !== undefined && shouldClearImbued(build.skills, input.groupIndex, nextSlot)) {
     nextImbued = null;
   }
+  const nextLabel = resolveNextLabel(group.label, input.label);
   return {
     ...group,
+    display_label: computeDisplayLabel(nextLabel, group.gems),
     group_count: resolveOptionalField(group.group_count, input.groupCount),
     imbued_support: nextImbued,
-    label: resolveNextLabel(group.label, input.label),
+    label: nextLabel,
     main_active_skill: input.mainActiveSkill ?? group.main_active_skill,
     slot: nextSlot,
     weapon_sets:

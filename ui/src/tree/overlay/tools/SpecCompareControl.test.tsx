@@ -1,14 +1,20 @@
-// Test bodies read as one sequence of user steps.
+// Spec IDs and node IDs read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
-import type { NamedSetSummary, TreeGraphView, TreeSpecDiff } from "../../../backend/types";
+// Tauri payloads use null for Option::None.
+/* oxlint-disable unicorn/no-null */
+
+// Props and mock functions are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import type { TreeSpecDiff, TreeSpecSummary } from "../../../backend/types";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { CompareTreeSpecsFn } from "./use-spec-compare";
 import type { JSX } from "react";
 import { SpecCompareControl } from "./SpecCompareControl";
 import { createDeferred } from "../../../testing/test-support";
-import { treeNodeView } from "../../../testing/fixtures/tree-node";
+import { createElement } from "react";
 import { useSpecCompare } from "./use-spec-compare";
 
 const DIFF: TreeSpecDiff = {
@@ -25,52 +31,31 @@ const DIFF: TreeSpecDiff = {
   weapon_set_diffs: [],
 };
 
-const ONE_SPEC: readonly NamedSetSummary[] = [{ id: 1, title: "Default" }];
-const ONLY_SECOND_SPEC: readonly NamedSetSummary[] = [{ id: 2, title: "Leveling" }];
-const TWO_SPECS: readonly NamedSetSummary[] = [
-  { id: 1, title: "Endgame" },
-  { id: 2, title: "Leveling" },
-];
-
-const THREE_SPECS: readonly NamedSetSummary[] = [
-  { id: 1, title: "A" },
-  { id: 2, title: "B" },
-  { id: 3, title: "C" },
-];
-/** `THREE_SPECS` after deleting A. The IDs are positions, so C now has ID 2. */
-const AFTER_DELETING_FIRST: readonly NamedSetSummary[] = [
-  { id: 1, title: "B" },
-  { id: 2, title: "C" },
-];
-
-function treeWith(ids: readonly number[]): TreeGraphView {
-  return {
-    edges: [],
-    nodes: ids.map((id) => treeNodeView({ id })),
-    version: "3_30",
-  };
+function spec(id: number, title: string, olderVersion: string | null = null): TreeSpecSummary {
+  return { id, older_version: olderVersion, title };
 }
 
-function Harness({
-  activeSpec,
-  sets,
-  compareTreeSpecs,
-  buildRevision = 1,
-  tree,
-}: {
+const TWO_SPECS = [spec(1, "Endgame"), spec(2, "Leveling", "3.29")];
+const THREE_SPECS = [spec(1, "A"), spec(2, "B"), spec(3, "C")];
+/** `THREE_SPECS` after deleting C. */
+const AFTER_DELETING_LAST = [spec(1, "A"), spec(2, "B")];
+
+interface HarnessProps {
   readonly activeSpec: number;
-  readonly sets: readonly NamedSetSummary[];
+  readonly sets: readonly TreeSpecSummary[];
   readonly compareTreeSpecs: CompareTreeSpecsFn;
-  readonly buildRevision?: number;
-  readonly tree?: TreeGraphView;
-}): JSX.Element {
+  readonly buildGeneration?: number | undefined;
+  readonly buildRevision?: number | undefined;
+  readonly onManageSpecs?: (() => void) | undefined;
+}
+
+function Harness(props: HarnessProps): JSX.Element {
   const state = useSpecCompare({
-    activeSpec,
-    buildGeneration: 1,
-    buildRevision,
-    compareTreeSpecs,
-    sets,
-    tree,
+    activeSpec: props.activeSpec,
+    buildGeneration: props.buildGeneration ?? 1,
+    buildRevision: props.buildRevision ?? 1,
+    compareTreeSpecs: props.compareTreeSpecs,
+    sets: props.sets,
   });
   let overlayLabel = "none";
   if (state.overlay !== undefined) {
@@ -78,123 +63,142 @@ function Harness({
   }
   return (
     <div>
-      <SpecCompareControl activeSpec={activeSpec} sets={sets} state={state} />
+      <SpecCompareControl sets={props.sets} state={state} onManageSpecs={props.onManageSpecs} />
       <output aria-label="Overlay state">{overlayLabel}</output>
     </div>
   );
 }
 
-/** Tree that draws every node of `DIFF` except added node 6. */
-const TREE_WITHOUT_NODE_6 = treeWith([2, 3, 4, 5]);
+function overlayState(): string | null {
+  return screen.getByLabelText("Overlay state").textContent;
+}
 
-async function compareFirstWithSecond(
-  compare: CompareTreeSpecsFn,
-): Promise<ReturnType<typeof render>> {
-  const view = render(<Harness activeSpec={1} sets={TWO_SPECS} compareTreeSpecs={compare} />);
-  fireEvent.change(screen.getByLabelText("Compare spec"), { target: { value: "2" } });
-  await screen.findByLabelText("Spec compare summary");
-  return view;
+function compareCheck(): HTMLElement {
+  return screen.getByLabelText("Compare:");
+}
+
+function compareSelect(): HTMLSelectElement {
+  return screen.getByLabelText<HTMLSelectElement>("Compared tree");
+}
+
+type Rerender = (next: Partial<HarnessProps>) => void;
+
+/** Renders the compare with the two specs and the first spec active, and returns a rerender. */
+function renderCompare(
+  compareTreeSpecs: CompareTreeSpecsFn,
+  props?: Partial<HarnessProps>,
+): Rerender {
+  const initial: HarnessProps = { activeSpec: 1, compareTreeSpecs, sets: TWO_SPECS, ...props };
+  const view = render(createElement(Harness, initial));
+  return (next) => {
+    view.rerender(createElement(Harness, { ...initial, ...next }));
+  };
+}
+
+/** Checks Compare, picks the spec, and waits for the overlay. */
+async function compareWith(specId: string, overlay: string): Promise<void> {
+  fireEvent.click(compareCheck());
+  fireEvent.change(compareSelect(), { target: { value: specId } });
+  await vi.waitFor(() => {
+    expect(overlayState()).toBe(overlay);
+  });
+}
+
+function resolvedCompare(diff: TreeSpecDiff = DIFF): ReturnType<typeof vi.fn<CompareTreeSpecsFn>> {
+  return vi.fn<CompareTreeSpecsFn>().mockResolvedValue(diff);
 }
 
 describe(SpecCompareControl, () => {
-  it("hides the selector when fewer than two specs exist", () => {
-    const compare = vi.fn<CompareTreeSpecsFn>().mockResolvedValue(DIFF);
-    render(<Harness activeSpec={1} sets={ONE_SPEC} compareTreeSpecs={compare} />);
-    expect(screen.queryByLabelText("Compare spec")).toBeNull();
+  it("lists all specs and the manager while Compare is checked", () => {
+    const compare = resolvedCompare();
+    renderCompare(compare, { onManageSpecs: vi.fn<() => void>() });
+    expect(screen.queryByLabelText("Compared tree")).toBeNull();
+
+    fireEvent.click(compareCheck());
+    expect([...compareSelect().options].map((option) => option.text)).toStrictEqual([
+      "Endgame",
+      "[3.29] Leveling",
+      "Manage trees... (ctrl-m)",
+    ]);
+    // The first spec is the compared spec, so the active first spec shows no difference.
+    expect([compareSelect().value, compare.mock.calls]).toStrictEqual(["1", []]);
+
+    fireEvent.click(compareCheck());
+    expect(screen.queryByLabelText("Compared tree")).toBeNull();
   });
 
-  it("loads spec diff, shows +N / -M legend, and clears on active spec switch", async () => {
-    const compare = vi.fn<CompareTreeSpecsFn>().mockResolvedValue(DIFF);
-    const { rerender } = await compareFirstWithSecond(compare);
+  it("opens the spec manager from the last entry", () => {
+    const onManageSpecs = vi.fn<() => void>();
+    renderCompare(resolvedCompare(), { onManageSpecs });
+    fireEvent.click(compareCheck());
+    fireEvent.change(compareSelect(), { target: { value: "manage" } });
+    expect(onManageSpecs).toHaveBeenCalledExactlyOnceWith();
+    expect(compareSelect().value).toBe("1");
+  });
 
-    expect(screen.getByLabelText("Spec compare summary").textContent).toBe("+2 / -3 nodes");
+  it("draws the diff of the compared spec while Compare is checked", async () => {
+    const compare = resolvedCompare();
+    const rerender = renderCompare(compare);
+    await compareWith("2", "2/3/0");
     expect(compare).toHaveBeenCalledWith(1, 2);
-    expect(screen.getByLabelText("Overlay state").textContent).toBe("2/3/0");
 
-    rerender(<Harness activeSpec={2} sets={TWO_SPECS} compareTreeSpecs={compare} />);
-    expect(screen.queryByLabelText("Spec compare summary")).toBeNull();
-    expect(screen.getByLabelText("Overlay state").textContent).toBe("none");
+    // The compared spec stays when the active spec changes, as upstream keeps it.
+    rerender({ activeSpec: 2 });
+    expect([overlayState(), compareSelect().value]).toStrictEqual(["none", "2"]);
+
+    fireEvent.click(compareCheck());
+    rerender({ activeSpec: 1 });
+    expect(overlayState()).toBe("none");
   });
 
-  it("clears comparison cleanly when the compared spec is deleted", async () => {
-    const compare = vi.fn<CompareTreeSpecsFn>().mockResolvedValue(DIFF);
-    const { rerender } = render(
-      <Harness activeSpec={2} sets={TWO_SPECS} compareTreeSpecs={compare} />,
-    );
+  it("compares the last spec when the compared spec is deleted", async () => {
+    const compare = resolvedCompare();
+    const rerender = renderCompare(compare, { sets: THREE_SPECS });
+    await compareWith("3", "2/3/0");
 
-    fireEvent.change(screen.getByLabelText("Compare spec"), { target: { value: "1" } });
-    const summary = await screen.findByLabelText("Spec compare summary");
-    expect(summary.textContent).toBe("+2 / -3 nodes");
-
-    rerender(<Harness activeSpec={2} sets={ONLY_SECOND_SPEC} compareTreeSpecs={compare} />);
-    expect(screen.queryByLabelText("Compare spec")).toBeNull();
-    expect(screen.getByLabelText("Overlay state").textContent).toBe("none");
+    rerender({ buildRevision: 2, sets: AFTER_DELETING_LAST });
+    expect(compareSelect().value).toBe("2");
+    await vi.waitFor(() => {
+      expect(compare).toHaveBeenLastCalledWith(1, 2);
+    });
   });
 
-  it("clears comparison when deleting the active spec gives other specs new IDs", async () => {
-    const compare = vi.fn<CompareTreeSpecsFn>().mockResolvedValue(DIFF);
-    const { rerender } = render(
-      <Harness activeSpec={1} sets={THREE_SPECS} compareTreeSpecs={compare} />,
-    );
-
-    fireEvent.change(screen.getByLabelText("Compare spec"), { target: { value: "2" } });
-    await screen.findByLabelText("Spec compare summary");
-    expect(compare.mock.calls).toStrictEqual([[1, 2]]);
-
-    rerender(<Harness activeSpec={1} sets={AFTER_DELETING_FIRST} compareTreeSpecs={compare} />);
-    expect(screen.getByLabelText<HTMLSelectElement>("Compare spec").value).toBe("");
-    expect(screen.queryByLabelText("Spec compare summary")).toBeNull();
-    expect(screen.getByLabelText("Overlay state").textContent).toBe("none");
-    expect(compare.mock.calls).toStrictEqual([[1, 2]]);
+  it("starts unchecked for another build", () => {
+    const rerender = renderCompare(resolvedCompare());
+    fireEvent.click(compareCheck());
+    rerender({ buildGeneration: 2 });
+    expect(screen.queryByLabelText("Compared tree")).toBeNull();
   });
 
   it("keeps the overlay of the same spec pair while a build edit refetches it", async () => {
     const refetch = createDeferred<TreeSpecDiff>();
-    const compare = vi
-      .fn<CompareTreeSpecsFn>()
-      .mockResolvedValueOnce(DIFF)
-      .mockReturnValueOnce(refetch.promise);
-    const { rerender } = await compareFirstWithSecond(compare);
+    const compare = resolvedCompare();
+    compare.mockResolvedValueOnce(DIFF).mockReturnValueOnce(refetch.promise);
+    const rerender = renderCompare(compare);
+    await compareWith("2", "2/3/0");
 
-    rerender(
-      <Harness activeSpec={1} sets={TWO_SPECS} compareTreeSpecs={compare} buildRevision={2} />,
-    );
-    expect(compare).toHaveBeenCalledTimes(2);
-    expect(screen.getByText("Comparing...")).toBeDefined();
-    expect(screen.getByLabelText("Overlay state").textContent).toBe("2/3/0");
+    rerender({ buildRevision: 2 });
+    expect([compare.mock.calls.length, overlayState()]).toStrictEqual([2, "2/3/0"]);
 
     await act(async () => {
       refetch.resolve({ ...DIFF, added_nodes: [5] });
       await Promise.resolve();
     });
-    expect(screen.queryByText("Comparing...")).toBeNull();
-    expect(screen.getByLabelText("Overlay state").textContent).toBe("1/3/0");
+    expect(overlayState()).toBe("1/3/0");
   });
 
-  it("counts added nodes missing from the active tree and lists weapon-set changes", async () => {
-    const compare = vi.fn<CompareTreeSpecsFn>().mockResolvedValue({
-      ...DIFF,
-      weapon_set_diffs: [
-        { added_nodes: [], removed_nodes: [], set_number: 1 },
-        // Node 5 is new and node 2 is gone, so only 7, 8, and 9 move between sets.
-        { added_nodes: [5, 8, 9], removed_nodes: [2, 7], set_number: 2 },
-      ],
-    });
-    render(
-      <Harness
-        activeSpec={1}
-        sets={TWO_SPECS}
-        compareTreeSpecs={compare}
-        tree={TREE_WITHOUT_NODE_6}
-      />,
+  it("draws the nodes that move between weapon sets", async () => {
+    renderCompare(
+      resolvedCompare({
+        ...DIFF,
+        weapon_set_diffs: [
+          { added_nodes: [], removed_nodes: [], set_number: 1 },
+          // Node 5 is new and node 2 is gone, so only 7, 8, and 9 move between sets.
+          { added_nodes: [5, 8, 9], removed_nodes: [2, 7], set_number: 2 },
+        ],
+      }),
     );
-    fireEvent.change(screen.getByLabelText("Compare spec"), { target: { value: "2" } });
-
-    const summary = await screen.findByLabelText("Spec compare summary");
-    expect(summary.textContent).toBe("+2 / -3 nodes (1 not on active tree)");
-    expect(screen.getByLabelText("Weapon set compare summary").textContent).toBe(
-      "Weapon set 2: +3 / -2",
-    );
-    expect(screen.getByLabelText("Overlay state").textContent).toBe("2/3/3");
+    await compareWith("2", "2/3/3");
+    expect(overlayState()).toBe("2/3/3");
   });
 });

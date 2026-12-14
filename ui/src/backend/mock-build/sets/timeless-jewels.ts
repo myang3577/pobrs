@@ -211,11 +211,18 @@ const TIMELESS_JEWELS: readonly MockTimelessJewel[] = [
     "Amanamu",
     "The Loyal Few",
   ),
-  abyss(
-    { base: "Assembled Eye Jewel", id: 11, item_name: "Reclaimed Malevolence" },
-    "Zorath",
-    null,
-  ),
+  {
+    ...abyss(
+      { base: "Assembled Eye Jewel", id: 11, item_name: "Reclaimed Malevolence" },
+      "Zorath",
+      null,
+    ),
+    mods: [
+      mod("abyss_special_ascendancy_notable_2", "Unholy Might", "+5 to Strength", true),
+      mod("abyss_special_ascendancy_notable_1", "Profane Bloom", "+5 to Intelligence", true),
+      mod("abyss_special_notable_1", "Blasphemy", "10% increased Damage", false),
+    ],
+  },
 ];
 
 const FIXTURE_ROLLS: ReadonlyMap<number, number> = new Map([

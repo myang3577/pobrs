@@ -10,6 +10,7 @@ import { useEffect, useRef } from "react";
 interface ModalProps {
   readonly title: string;
   readonly children: ReactNode;
+  readonly className?: string | undefined;
   readonly onClose: () => void;
   readonly closeButton?: boolean | undefined;
 }
@@ -97,6 +98,10 @@ function focusInitialTarget(dialog: HTMLElement | null): void {
   if (dialog === null) {
     return;
   }
+  const active = document.activeElement;
+  if (active instanceof Node && dialog.contains(active)) {
+    return;
+  }
   const [first] = focusablesIn(dialog);
   (first ?? dialog).focus();
 }
@@ -109,7 +114,13 @@ function activeHtmlElement(): HTMLElement | undefined {
 }
 
 /** Dialog with a title and a Close button. Traps Tab focus and restores focus on close. */
-function Modal({ title, children, onClose, closeButton = true }: ModalProps): JSX.Element {
+function Modal({
+  title,
+  children,
+  className,
+  onClose,
+  closeButton = true,
+}: ModalProps): JSX.Element {
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
 
@@ -138,6 +149,7 @@ function Modal({ title, children, onClose, closeButton = true }: ModalProps): JS
     };
   }, []);
 
+  const modalClass = ["modal", className].filter(Boolean).join(" ");
   return (
     <div className="modal-backdrop">
       <div
@@ -146,7 +158,7 @@ function Modal({ title, children, onClose, closeButton = true }: ModalProps): JS
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className="modal"
+        className={modalClass}
       >
         <div className="modal-head">
           <h2>{title}</h2>

@@ -100,17 +100,8 @@ fn a_node_accepts_the_tattoos_of_its_kind() -> TestResult {
 fn a_tattoo_replaces_the_stats_of_a_node_and_undoes() -> TestResult {
     let mut state = state()?;
     let before = life(&state)?;
-    let preview = state.preview_node_tattoo(2, "Str")?;
-    assert!(preview.allocated);
-    let gain = preview
-        .deltas
-        .iter()
-        .find(|delta| delta.stat == "Life")
-        .ok_or("no Life delta")?
-        .delta;
     // The tattoo gives 20 life and takes 10 strength, which is 5 life.
-    assert_eq!(gain, 15.0);
-    assert_eq!(overrides(&state)?, []);
+    let gain = 15.0;
 
     state.set_node_tattoo(2, Some("Str"))?;
     assert_eq!(life(&state)?, before + gain);
@@ -146,7 +137,6 @@ fn a_node_rejects_a_tattoo_of_another_kind() -> TestResult {
             state.set_node_tattoo(node, Some(name)),
             Err(AppError::InvalidInput(_))
         ));
-        assert!(state.preview_node_tattoo(node, name).is_err());
     }
     assert!(state.set_node_tattoo(99, Some("Any")).is_err());
     assert!(!state.can_undo());

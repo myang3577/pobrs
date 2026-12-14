@@ -3,7 +3,7 @@
 
 import type { BuildView, Game } from "./index";
 import type { GemTooltip, GemTooltipRequest } from "./skills/gem-tooltip";
-import type { MonsterLibrary, MonsterOption, SkillChoicesUpdate } from "./skill-choices";
+import type { MonsterLibrary, MonsterLibraryCatalog, SkillChoicesUpdate } from "./skill-choices";
 import type { CalcsSkillChoicesInput } from "./calcs";
 import type { GroupGemStates } from "./skills/group-states";
 import type { StatDelta } from "./compare";
@@ -236,8 +236,8 @@ interface SkillCommands {
   updateMainSkillChoices: (choices: SkillChoicesUpdate) => Promise<BuildView>;
   /** Changes the choices of the Calcs tab. The main output keeps its choices. */
   updateCalcsSkillChoices: (input: CalcsSkillChoicesInput) => Promise<BuildView>;
-  /** The monsters that a library offers, sorted by name. Empty when the data is not loaded. */
-  listMonsters: (game: Game, library: MonsterLibrary) => Promise<readonly MonsterOption[]>;
+  /** The monsters that a library offers and their per-gem-level base tables. */
+  listMonsters: (game: Game, library: MonsterLibrary) => Promise<MonsterLibraryCatalog>;
   /** Replaces the monsters of a library of the build. */
   setMonsterLibrary: (library: MonsterLibrary, ids: readonly string[]) => Promise<BuildView>;
   /** Moves a group by 0-based index. `toIndex` is the index after the move. */
@@ -291,3 +291,4 @@ export type {
 export type { ActiveSkillEffects, GroupGemStates, SkillEffect } from "./skills/group-states";
 export type { SkillChoices } from "./skill-choices";
 export type { GemView, ItemSockets, OptimiseSockets, SkillGroupView } from "./skills/groups";
+export type { GemSelectionCommands } from "./skills/selection-commands";

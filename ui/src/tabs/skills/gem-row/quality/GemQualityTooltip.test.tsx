@@ -39,7 +39,7 @@ function renderTooltip(): void {
   const load = vi.fn<PreviewSkillEdit>().mockResolvedValue([GAIN]);
   render(
     <GemTooltipProvider getGemTooltip={fetch}>
-      <SkillEditPreviewContext value={{ load, revision: 1 }}>
+      <SkillEditPreviewContext value={{ load, loadGemLevel: undefined, revision: 1 }}>
         <GemQualityTooltip gem={plainGem("Spark")} level={20} groupIndex={0} gemIndex={1} />
       </SkillEditPreviewContext>
     </GemTooltipProvider>,

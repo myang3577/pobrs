@@ -1,4 +1,5 @@
-// Validators of the gem tooltip, gem ranking, and skill group weapon set payloads.
+// Validators of the gem tooltip, gem ranking, chosen gem level, and skill group weapon set
+// Payloads.
 
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
 /* oxlint-disable unicorn/no-null */
@@ -225,8 +226,20 @@ function parseGroupSource(value: unknown, command: string): GroupSource | null {
   };
 }
 
+/** The lowest gem level. */
+const MIN_GEM_LEVEL = 1;
+
+/** Validates the level of a chosen gem (`get_chosen_gem_level`): a whole number of 1 or more. */
+function parseGemLevel(value: unknown, command: string): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < MIN_GEM_LEVEL) {
+    throw invalidResponse(command, "expected a gem level of 1 or more");
+  }
+  return value;
+}
+
 export {
   parseGemCorruption,
+  parseGemLevel,
   parseGemTooltip,
   parseGroupSource,
   parseGroupWeaponSets,

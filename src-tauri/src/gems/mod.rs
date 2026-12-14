@@ -1,12 +1,12 @@
-//! Tauri commands for the skill gem browser: the gem list, gem tooltips, and the gem
-//! ranking.
+//! Tauri commands for the skill gem browser: the gem list, gem tooltips, the level of a chosen
+//! gem, and the gem ranking.
 
 #[cfg(test)]
 pub(crate) mod tests;
 
 use pob_app::{
     GemOption, GemPick, GemRankStat, GemRankingResult, GemTooltip, GroupGemStates, MonsterLibrary,
-    MonsterOption,
+    MonsterLibraryCatalog,
 };
 use pob_core::Game;
 use serde::Deserialize;
@@ -41,12 +41,12 @@ impl DesktopState {
         Ok(self.lock()?.list_gems(game))
     }
 
-    /// Lists the monsters of a library. The list is empty when no data is loaded.
+    /// Lists the monsters of a library and its per-gem-level base stat tables.
     pub(crate) fn list_monsters(
         &self,
         game: Game,
         library: MonsterLibrary,
-    ) -> Result<Vec<MonsterOption>, String> {
+    ) -> Result<MonsterLibraryCatalog, String> {
         Ok(self.lock()?.list_monsters(game, library))
     }
 
@@ -111,7 +111,7 @@ pub(crate) async fn list_monsters(
     game: Game,
     library: MonsterLibrary,
     state: State<'_, DesktopState>,
-) -> Result<Vec<MonsterOption>, String> {
+) -> Result<MonsterLibraryCatalog, String> {
     run_blocking(state, move |desktop| desktop.list_monsters(game, library)).await
 }
 
@@ -130,6 +130,18 @@ pub(crate) async fn get_gem_tooltip(
             skill_id: request.skill_id.as_deref(),
         };
         desktop.gem_tooltip(request.game, &pick, request.level, request.quality)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn get_chosen_gem_level(
+    gem_id: String,
+    state: State<'_, DesktopState>,
+) -> Result<u32, String> {
+    run_blocking(state, move |desktop| {
+        let app = desktop.lock()?;
+        app.chosen_gem_level(&gem_id).map_err(|err| err.to_string())
     })
     .await
 }
