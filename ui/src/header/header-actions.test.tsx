@@ -3,7 +3,7 @@
 
 import { POE1_XML, importBuild, openTab, renderApp } from "../testing/test-support";
 import { closeBuilds, openBuilds, saveAs } from "./modals/builds/test-helpers";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 
 describe("top bar actions and Save As modal", () => {
@@ -44,7 +44,10 @@ describe("top bar actions and Save As modal", () => {
     });
     expect(saveButton.disabled).toBe(false);
     fireEvent.click(saveButton);
-    await screen.findByRole("button", { name: "Save build" });
+    await vi.waitFor(() => {
+      expect(saveButton.disabled).toBe(true);
+    });
+    expect(screen.queryByText("Unsaved changes")).toBeNull();
     expect(within(header).queryByText(/Saved "Starter"/u)).toBeNull();
   });
 
