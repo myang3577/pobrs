@@ -1,7 +1,7 @@
 import type { ComparedJewels } from "./compared-jewel";
-import { ItemCard } from "../../../tabs/items/card/ItemCard";
+import { ItemCard } from "../../../../tabs/items/card/ItemCard";
 import type { JSX } from "react";
-import type { JewelItemView } from "../../../backend/types";
+import type { JewelItemView } from "../../../../backend/types";
 import { comparedSocket } from "./compared-jewel";
 
 interface ComparedJewelProps {

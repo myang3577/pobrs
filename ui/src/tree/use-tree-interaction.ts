@@ -18,6 +18,7 @@ import type { SavedTreeViewProps, SpecStep } from "./toolbar/use-tree-view";
 import {
   useAllocMode,
   useNodePath,
+  useNodeWarnings,
   usePowerReportToast,
   useSocketPopover,
   useTraceRef,
@@ -117,6 +118,8 @@ interface TreeInteraction {
   readonly search: ReturnType<typeof useTreeSearch>;
   readonly size: { readonly width: number; readonly height: number };
   readonly socketPopover: ReturnType<typeof useSocketPopover>;
+  /** The `PoE` 2 weapon set and unlock lines of the hovered node. */
+  readonly warnings: ReturnType<typeof useNodeWarnings>;
 }
 
 function useTreeNavigation(
@@ -226,6 +229,7 @@ function useTreeInteraction(
     previewNodeAlone: props.previewNodeAlone,
     tree,
   });
+  const warnings = useNodeWarnings(hover?.node, nodePath, allocMode);
   // Upstream PoE 2 shows no toast for the power report.
   usePowerReportToast(game === "poe1" && previewAndPower.power.loading);
   return {
@@ -240,6 +244,7 @@ function useTreeInteraction(
     size,
     socketPopover,
     trace: trace.nodes,
+    warnings,
   };
 }
 

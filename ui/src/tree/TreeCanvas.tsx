@@ -6,7 +6,7 @@ import { TREE_KEY_HELP, useTreeShortcuts } from "./toolbar/use-tree-view";
 import type { TreeCanvasProps, TreeInteraction } from "./use-tree-interaction";
 import { AllocModeBand } from "./overlay/AllocModeBand";
 import { NodeChoicePickers } from "./choices/NodeChoicePickers";
-import type { NodePowerResult } from "../backend/types";
+import { PowerReportPanel } from "./overlay/power/PowerReportPanel";
 import type { TreeDrawing } from "./use-tree-drawing";
 import { TreeOverlay } from "./overlay/TreeOverlay";
 import { TreeToolbar } from "./toolbar/TreeToolbar";
@@ -28,16 +28,6 @@ const EMPTY_WEAPON_SET_NODES: readonly [readonly number[], readonly number[], re
 ];
 const NO_JEWEL_RADII: TreeDrawing["jewelRadii"] = new Map();
 const NO_CLUSTER_SOCKETS: TreeDrawing["clusterSockets"] = new Set();
-
-/** The heatmap result and the label of its stat, for the tooltip. */
-function heatmapPower(
-  power: TreeInteraction["power"],
-): { readonly result: NodePowerResult; readonly label: string } | undefined {
-  if (power.result === undefined) {
-    return undefined;
-  }
-  return { label: power.label, result: power.result };
-}
 
 function useCanvasDrawing(
   canvasRef: RefObject<HTMLCanvasElement | null>,
@@ -67,7 +57,8 @@ function useCanvasDrawing(
 
 /**
  * Canvas with pan, zoom, search highlight, hover diff tooltip, mastery selector, and socket jewel
- * picker.
+ * picker. Like upstream `TreeTab`, the bar is under the tree and the power report drawer under
+ * the bar.
  */
 function TreeCanvas(props: TreeCanvasViewProps): JSX.Element {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -122,8 +113,8 @@ function TreeCanvas(props: TreeCanvasViewProps): JSX.Element {
           jewelSockets={props.jewelSockets}
           jewelItems={props.jewelItems}
           comparedJewels={props.comparedJewels}
-          power={heatmapPower(state.power)}
-          report={report.panel}
+          comparedMasteries={props.specCompare?.comparedMasteries}
+          warnings={state.warnings}
           masteryEffects={props.masteryEffects ?? EMPTY_MASTERY_EFFECTS}
           selectedMastery={choices.mastery.selectedMastery}
           onSetMasteryEffect={props.onSetMasteryEffect}
@@ -146,6 +137,7 @@ function TreeCanvas(props: TreeCanvasViewProps): JSX.Element {
         onNext={search.handleNext}
         onPrev={search.handlePrev}
       />
+      {report.panel !== undefined && <PowerReportPanel report={report.panel} />}
     </div>
   );
 }

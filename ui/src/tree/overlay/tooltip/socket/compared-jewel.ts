@@ -1,6 +1,6 @@
 // The jewel that a compared build of the Compare tab has in the hovered socket.
 
-import type { JewelItemView, TreeJewelSocketView } from "../../../backend/types";
+import type { JewelItemView, TreeJewelSocketView } from "../../../../backend/types";
 
 /** The jewels of a compared build. */
 interface ComparedJewels {

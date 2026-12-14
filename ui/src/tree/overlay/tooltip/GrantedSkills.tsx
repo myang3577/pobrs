@@ -22,8 +22,8 @@ function GrantedSkillCard({ skill }: { readonly skill: NodeGrantedSkill }): JSX.
 }
 
 /**
- * The tooltips of the skills that the node grants, like the child tooltip of upstream
- * `PassiveTreeView:AddNodeTooltip`.
+ * The tooltips of the skills that the node grants, in a box next to the node tooltip like the
+ * skill tooltip of upstream `PassiveTreeView:AddNodeTooltip`.
  */
 function GrantedSkills({
   skills,
@@ -34,7 +34,7 @@ function GrantedSkills({
     return undefined;
   }
   return (
-    <div className="tree-tooltip-skills" aria-label="Granted skills">
+    <div className="tree-tooltip tree-tooltip-skills" aria-label="Granted skills">
       {skills.map((skill) => (
         <GrantedSkillCard key={`${skill.skill_id}:${skill.level}`} skill={skill} />
       ))}

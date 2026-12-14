@@ -80,7 +80,9 @@ async function expectAllocatedNode(page: Page): Promise<void> {
   await expect(page.getByRole("tooltip")).toContainText(/Unallocating this node/u);
 }
 
-test("allocates Main, Weapon Set 1, and Weapon Set 2 passives on Canvas 2D", async ({ page }) => {
+test("allocates Main and weapon set passives and keeps keystones on the main tree", async ({
+  page,
+}) => {
   await openLoadedPoe2Build(page);
   await openTab(page, "Tree");
 
@@ -90,26 +92,27 @@ test("allocates Main, Weapon Set 1, and Weapon Set 2 passives on Canvas 2D", asy
   const band = page.getByRole("status").filter({ hasText: /^Allocating Weapon set/u });
   await expect(band).toBeHidden();
 
-  // Allocate normal 5 on Set 1, keystone 6 on Main, and attribute node 7 on Set 2.
-  await wheelAllocMode(page, -100);
-  await expect(band).toHaveText("Allocating Weapon set 1 Mode");
-  await searchAndClickTreeNode(page, "normal 5", "normal 5");
-  await expectAllocatedNode(page);
-
-  await wheelAllocMode(page, 100);
-  await expect(band).toBeHidden();
+  // Allocate keystone 6 on Main and attribute node 7 on Set 1.
   await searchAndClickTreeNode(page, "keystone 6", "keystone 6");
   await expectAllocatedNode(page);
 
   await wheelAllocMode(page, -100);
-  await wheelAllocMode(page, -100);
-  await expect(band).toHaveText("Allocating Weapon set 2 Mode");
+  await expect(band).toHaveText("Allocating Weapon set 1 Mode");
   await searchAndClickTreeNode(page, "Attribute", "Attribute");
   await page
     .getByRole("complementary", { name: "Choose attribute" })
     .getByRole("button", { name: "Strength" })
     .click();
+  await expect(band).toHaveText("Allocating Weapon set 1 Mode");
+
+  // Like upstream, a weapon set cannot remove a keystone of the main tree.
+  await wheelAllocMode(page, -100);
   await expect(band).toHaveText("Allocating Weapon set 2 Mode");
+  await searchAndClickTreeNode(page, "keystone 6", "keystone 6");
+  await expect(page.getByRole("tooltip")).toContainText(
+    "Cannot deallocate global keystones from weapon set 2",
+  );
+  await expectAllocatedNode(page);
 });
 
 test("chooses and switches the attribute of a PoE 2 attribute node", async ({ page }) => {

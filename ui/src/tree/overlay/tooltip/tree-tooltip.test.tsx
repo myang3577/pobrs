@@ -1,16 +1,14 @@
 // Indexes, zero, one, and geometry or format values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
-// Tauri payloads use null for Option::None.
-/* oxlint-disable unicorn/no-null */
-
+import { LIFE_CHANGE, NODE, POINT, noop, renderTooltip } from "./tooltip-fixtures";
+import type { NodeDiffPreview, TreeNodeView } from "../../../backend/types";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { NodeDiffPreview } from "../../../backend/types";
 import { TestDiffVisibility } from "../../../testing/fixtures/diff-visibility";
 import type { TimelessNodeAnnotation } from "../../../backend/tree-annotations";
+import type { TooltipProps } from "./tooltip-fixtures";
 import { TreeOverlay } from "../TreeOverlay";
-import { TreeTooltip } from "./TreeTooltip";
 import { createElement } from "react";
 import { indexAnnotations } from "../../draw/annotations";
 import { useNodeDiff } from "../use-node-diff";
@@ -19,31 +17,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const LIFE_CHANGE = {
-  after: 110,
-  before: 100,
-  delta: 10,
-  improved: true,
-  line: "+10 Life",
-  stat: "Life",
-};
-
-const HOVER = {
-  node: {
-    ascendancy: false,
-    ascendancy_name: null,
-    granted_skills: [],
-    id: 2,
-    kind: "notable",
-    mastery_effects: [],
-    name: "Heavy Buffer",
-    stats: ["+10 to Strength"],
-    unsupported_lines: [],
-    x: 0,
-    y: 0,
-  },
-  point: { x: 10, y: 10 },
-} as const;
+const HOVER = { node: NODE, point: POINT };
 
 const TIMELESS_CHANGE: TimelessNodeAnnotation = {
   display_name: "Ritual of Might",
@@ -54,118 +28,155 @@ const TIMELESS_CHANGE: TimelessNodeAnnotation = {
   stats: ["+20 to Strength", "4% increased Attack Damage"],
 };
 
-function renderTimeless(timeless: TimelessNodeAnnotation): void {
-  render(
-    createElement(TreeTooltip, {
-      containerSize: { height: 600, width: 800 },
-      hover: HOVER,
-      pathLength: 0,
-      preview: undefined,
-      timeless,
-    }),
-  );
+function nodeTooltip(node: Partial<TreeNodeView>, props: Partial<TooltipProps>): HTMLElement {
+  return renderTooltip({ hover: { node: { ...NODE, ...node }, point: POINT }, ...props });
 }
 
-function noop(): void {
-  // The overlay test does not use the mastery handlers.
+/** The positions of `parts` in `text`, which must all be present. */
+function positions(text: string, parts: readonly string[]): readonly number[] {
+  return parts.map((part) => {
+    const index = text.indexOf(part);
+    if (index === -1) {
+      throw new Error(`missing ${part} in ${text}`);
+    }
+    return index;
+  });
 }
 
-describe("tree tooltip annotations", () => {
-  it("names the item that anoints or instills the node", () => {
-    render(
-      createElement(TreeTooltip, {
-        anointed: { name: "Heavy Buffer", node_id: 2, source: "Glyph Charm, Onyx Amulet" },
-        containerSize: { height: 600, width: 800 },
-        hover: HOVER,
-        pathLength: 0,
-        preview: undefined,
-      }),
+function isAscending(values: readonly number[]): boolean {
+  return values.every((value, index) => index === 0 || (values[index - 1] ?? 0) < value);
+}
+
+const ALLOCATE: NodeDiffPreview = {
+  allocated: true,
+  deltas: [LIFE_CHANGE],
+  node_id: 2,
+  removed_nodes: [],
+};
+
+describe("tree tooltip order", () => {
+  it("lists the lines in the order of upstream", () => {
+    const tooltip = nodeTooltip(
+      {
+        choice: { group: 1, kind: "tattoo" },
+        flavour_text: ["Forged in the crucible of war."],
+        reminder_text: ["(Does not apply to minions)"],
+      },
+      {
+        pathLength: 3,
+        preview: ALLOCATE,
+        warnings: {
+          globalBlock: undefined,
+          requiredNodes: ["Oracle"],
+        },
+      },
     );
-    expect(screen.getByText("Granted by: Glyph Charm, Onyx Amulet")).toBeInstanceOf(HTMLElement);
+
+    expect(
+      isAscending(
+        positions(tooltip.textContent, [
+          "Heavy Buffer",
+          "+10 to Strength",
+          "(Does not apply to minions)",
+          "Forged in the crucible of war.",
+          "Tip: Right click to edit the tattoo for this node",
+          "Allocating this node and all nodes leading to it will give you:",
+          "Tip: Press Ctrl+D to disable the display of stat differences.",
+          "3 points to node",
+          "Tip: To reach this node by a different path",
+          "Requires allocation of node: Oracle",
+          "Tip: Hold Ctrl to hide this tooltip.",
+          "Tip: Press Ctrl+C to copy this node's text.",
+        ]),
+      ),
+    ).toBe(true);
   });
 
-  it("shows the timeless jewel, the changed name, and the replaced stats", () => {
-    renderTimeless(TIMELESS_CHANGE);
-    const text = screen.getByRole("tooltip").textContent;
-    expect(text).toContain("Timeless jewel: Lethal Pride");
-    expect(text).toContain("Becomes: Ritual of Might");
-    expect(text).toContain("Replaced stats:+20 to Strength4% increased Attack Damage");
-    expect(text).not.toContain("Granted by");
+  it("shows the recipe on the title line", () => {
+    const tooltip = nodeTooltip({ recipe: ["GoldenOil", "SilverOil", "AzureOil"] }, {});
+
+    expect(
+      tooltip.querySelector(".tree-tooltip-header [aria-label='Anoint recipe']"),
+    ).not.toBeNull();
   });
 
-  it("shows None for a replacement without stats", () => {
-    // Elegant Hubris turns small passives into Price of Glory, which has no stats.
-    renderTimeless({
-      ...TIMELESS_CHANGE,
-      display_name: "Price of Glory",
-      jewel_name: "Elegant Hubris",
-      stats: [],
-    });
-    expect(screen.getByRole("tooltip").textContent).toContain("Replaced stats:None");
+  it("counts the trace path in place of the points", () => {
+    const tooltip = renderTooltip({ pathLength: 3, tracedNodes: 5 });
+
+    expect(tooltip.textContent).toContain("5 nodes in trace path");
+    expect(tooltip.textContent).not.toContain("points to node");
   });
 
-  it("shows duplicate stat lines once each", () => {
-    renderTimeless({ ...TIMELESS_CHANGE, stats: ["+5", "+5"] });
-    expect(screen.getAllByText("+5").map((row) => row.textContent)).toStrictEqual(["+5", "+5"]);
+  it("shows the skill that a node grants in a box next to the node tooltip", () => {
+    const tooltip = nodeTooltip({ granted_skills: [{ level: 20, skill_id: "Fireball" }] }, {});
+
+    const skills = tooltip.querySelector(".tree-tooltip-skills");
+    expect([skills?.parentElement, skills?.previousElementSibling?.className]).toStrictEqual([
+      tooltip,
+      "tree-tooltip",
+    ]);
   });
 
-  it("shows added stats without a new name", () => {
-    renderTimeless({
-      ...TIMELESS_CHANGE,
-      display_name: "Heavy Buffer",
-      replaced: false,
-      stats: ["+5"],
-    });
-    const text = screen.getByRole("tooltip").textContent;
-    expect(text).toContain("Added stats:+5");
-    expect(text).not.toContain("Becomes");
+  it("shows the weapon set warning of a global node", () => {
+    const tooltip = nodeTooltip(
+      { kind: "keystone" },
+      {
+        warnings: {
+          globalBlock: {
+            tip: "Tip: Switch to main tree (Alt+scroll) to allocate keystones",
+            warning: "Cannot allocate keystones while weapon set 1 is selected",
+          },
+          requiredNodes: [],
+        },
+      },
+    );
+
+    expect(tooltip.textContent).toContain(
+      "Cannot allocate keystones while weapon set 1 is selectedTip: Switch to main tree",
+    );
   });
 });
 
-/** The overlay over `HOVER` with a power heatmap that has one candidate, `nodeId`. */
-function powerOverlay(nodeId: number): ReturnType<typeof createElement> {
-  return createElement(TreeOverlay, {
-    containerSize: { height: 600, width: 800 },
-    hover: HOVER,
-    masteryEffects: {},
-    onCloseMastery: noop,
-    onSetMasteryEffect: undefined,
-    onUnallocateMastery: noop,
-    pathLength: 4,
-    power: {
-      label: "Full DPS",
-      result: {
-        clusters: [],
-        entries: [
-          {
-            allocated: false,
-            defence: null,
-            mastery_effect: null,
-            node_id: nodeId,
-            per_point: 5,
-            per_point_text: "5.0",
-            points: 4,
-            power: 20,
-            power_text: "20.0",
-          },
-        ],
-        lower_is_better: false,
-        request: { max_depth: null, metric: { kind: "stat", stat: "FullDPS" }, weapon_set: 0 },
-      },
-    },
-    preview: undefined,
-    selectedMastery: undefined,
+describe("timeless jewel changes in the tooltip", () => {
+  it("shows the conquered name and replaced stats in place", () => {
+    const tooltip = renderTooltip({ timeless: TIMELESS_CHANGE });
+
+    expect(tooltip.querySelector(".tree-tooltip-header strong")?.textContent).toBe(
+      "Ritual of Might",
+    );
+    expect(tooltip.textContent).toContain("+20 to Strength4% increased Attack Damage");
+    expect(tooltip.textContent).not.toMatch(/\+10 to Strength|Timeless jewel|Lethal Pride/u);
   });
-}
+
+  it("adds the stats after the stats of the node", () => {
+    const tooltip = renderTooltip({
+      timeless: {
+        ...TIMELESS_CHANGE,
+        display_name: "Heavy Buffer",
+        replaced: false,
+        stats: ["+5"],
+      },
+    });
+
+    expect(tooltip.textContent).toContain("Heavy Buffer");
+    expect(tooltip.textContent).toContain("+10 to Strength+5");
+  });
+
+  it("shows duplicate stat lines once each", () => {
+    renderTooltip({ timeless: { ...TIMELESS_CHANGE, stats: ["+5", "+5"] } });
+
+    expect(screen.getAllByText("+5").map((row) => row.textContent)).toStrictEqual(["+5", "+5"]);
+  });
+});
 
 describe(TreeOverlay, () => {
-  it("passes the annotations of the hovered node to the tooltip", () => {
+  it("passes the timeless change of the hovered node to the tooltip", () => {
     const annotations = indexAnnotations({
       anointed_nodes: [{ name: "Heavy Buffer", node_id: 2, source: "Glyph Charm" }],
       class_start_paths: [],
       jewel_radii: [],
       threshold_sockets: [],
-      timeless_nodes: [],
+      timeless_nodes: [TIMELESS_CHANGE],
     });
     render(
       createElement(TreeOverlay, {
@@ -181,97 +192,26 @@ describe(TreeOverlay, () => {
         selectedMastery: undefined,
       }),
     );
-    expect(screen.getByRole("tooltip").textContent).toContain("Granted by: Glyph Charm");
-  });
 
-  it("shows the power of the hovered node alone and of its path per point", () => {
-    const { rerender } = render(powerOverlay(HOVER.node.id));
     const text = screen.getByRole("tooltip").textContent;
-    rerender(powerOverlay(HOVER.node.id + 1));
-
-    expect(text).toContain("Power (Full DPS):This node: 20.0Per point: 5.0 (4 pts)");
-    expect(screen.getByRole("tooltip").textContent).not.toContain("Power (");
-  });
-});
-
-const MASTERY_HOVER = {
-  node: {
-    ascendancy: false,
-    ascendancy_name: null,
-    granted_skills: [],
-    id: 50,
-    kind: "mastery" as const,
-    mastery_effects: [
-      { id: 101, stats: ["+50 to maximum Life"], unsupported_lines: [] },
-      {
-        id: 102,
-        stats: ["10% increased maximum Life", "10% reduced Life Recovery rate"],
-        unsupported_lines: [],
-      },
-    ],
-    name: "Life Mastery",
-    stats: [],
-    unsupported_lines: [],
-    x: 0,
-    y: 0,
-  },
-  point: { x: 10, y: 10 },
-};
-
-function renderMasteryOverlay(masteryEffects: Readonly<Record<string, number>>): string {
-  render(
-    createElement(TreeOverlay, {
-      containerSize: { height: 600, width: 800 },
-      hover: MASTERY_HOVER,
-      masteryEffects,
-      onCloseMastery: noop,
-      onSetMasteryEffect: undefined,
-      onUnallocateMastery: noop,
-      pathLength: 0,
-      preview: undefined,
-      selectedMastery: undefined,
-    }),
-  );
-  return screen.getByRole("tooltip").textContent;
-}
-
-describe("mastery hover tooltip", () => {
-  it("lists available mastery options and hides effects taken elsewhere", () => {
-    const text = renderMasteryOverlay({ "99": 101 });
-    expect(text).toContain("Available Mastery options:");
-    expect(text).toContain("10% increased maximum Life");
-    expect(text).not.toContain("+50 to maximum Life");
-  });
-
-  it("shows only the active mastery once a choice is allocated on the node", () => {
-    const text = renderMasteryOverlay({ "50": 101 });
-    expect(text).toContain("Active mastery:");
-    expect(text).toContain("+50 to maximum Life");
-    expect(text).not.toContain("Available Mastery options:");
+    expect(text).toContain("Ritual of Might");
+    expect(text).not.toContain("Glyph Charm");
   });
 });
 
 describe("reminder_text and flavour_text in TreeTooltip", () => {
   it("renders reminder_text and flavour_text with distinct classes", () => {
-    const { container } = render(
-      createElement(TreeTooltip, {
-        containerSize: { height: 600, width: 800 },
-        hover: {
-          ...HOVER,
-          node: {
-            ...HOVER.node,
-            flavour_text: ["Forged in the crucible of war."],
-            reminder_text: ["(Does not apply to minions)"],
-          },
-        },
-        pathLength: 0,
-        preview: undefined,
-      }),
+    const tooltip = nodeTooltip(
+      {
+        flavour_text: ["Forged in the crucible of war."],
+        reminder_text: ["(Does not apply to minions)"],
+      },
+      {},
     );
-    expect(container.querySelector(".tree-tooltip-reminder")?.textContent).toBe(
+    expect(tooltip.querySelector(".tree-tooltip-reminder")?.textContent).toBe(
       "(Does not apply to minions)",
     );
-    expect(container.querySelector(".tree-tooltip-flavour")?.textContent).toBe(
+    expect(tooltip.querySelector(".tree-tooltip-flavour")?.textContent).toBe(
       "Forged in the crucible of war.",
     );
   });
@@ -280,12 +220,7 @@ describe("reminder_text and flavour_text in TreeTooltip", () => {
 describe(useNodeDiff, () => {
   it("skips node preview IPC requests while Ctrl+D hides diffs", async () => {
     vi.useFakeTimers();
-    const load = vi.fn<() => Promise<NodeDiffPreview>>().mockResolvedValue({
-      allocated: true,
-      deltas: [LIFE_CHANGE],
-      node_id: 2,
-      removed_nodes: [],
-    });
+    const load = vi.fn<() => Promise<NodeDiffPreview>>().mockResolvedValue(ALLOCATE);
     const { result } = renderHook(
       () => useNodeDiff({ canPreview: true, hoveredNodeId: 2, load, revision: 1 }),
       { wrapper: TestDiffVisibility },

@@ -81,7 +81,7 @@ describe("ctrl+D diff visibility", () => {
     fireEvent.keyDown(document.body, { ctrlKey: true, key: "d" });
     expect(itemDiff()).toBeNull();
     expect(treeDiff()).toBeNull();
-    expect(screen.getByText("Path: 1 point")).toBeDefined();
+    expect(screen.getByText("1 points to node")).toBeDefined();
     fireEvent.keyDown(document.body, { key: "D", metaKey: true });
     expect(itemDiff()).not.toBeNull();
   });

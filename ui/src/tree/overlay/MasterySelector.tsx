@@ -68,6 +68,7 @@ function EffectList(props: EffectListProps): JSX.Element {
         onSelectEffect(node.id, Number(id));
       }}
       preview={preview}
+      previewHeading="Reallocating this node will give you"
     />
   );
 }

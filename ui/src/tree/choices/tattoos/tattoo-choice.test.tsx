@@ -60,7 +60,7 @@ describe("poe 1 tattoos", () => {
     await vi.waitFor(() => {
       const tooltip = screen.getByRole("tooltip").textContent;
       expect(tooltip).toContain("+30 to maximum Life");
-      expect(tooltip).toContain("Right-click to edit the tattoo");
+      expect(tooltip).toContain("Tip: Right click to edit the tattoo for this node");
     });
 
     fireEvent.contextMenu(canvas, keystone);

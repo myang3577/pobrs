@@ -151,7 +151,7 @@ describe("tree path allocation", () => {
     const { canvas, previewPath } = renderTree();
     fireEvent.mouseMove(screen.getByLabelText("Passive tree"), pointOf(3));
 
-    expect(screen.getByRole("tooltip").textContent).toContain("Path: 2 points");
+    expect(screen.getByRole("tooltip").textContent).toContain("2 points to node");
     const rings = canvas.rings.filter((ring) => ring.color === COLORS.path);
     expect(rings.length).toBeGreaterThanOrEqual(2);
     await vi.waitFor(() => {
@@ -167,7 +167,7 @@ describe("tree path allocation", () => {
     const { previewNode, previewPath } = renderTree();
     fireEvent.mouseMove(screen.getByLabelText("Passive tree"), pointOf(2));
 
-    expect(screen.getByRole("tooltip").textContent).toContain("Path: 1 point");
+    expect(screen.getByRole("tooltip").textContent).toContain("1 points to node");
     await vi.waitFor(() => {
       expect(previewNode).toHaveBeenCalledWith(2, 0);
     });
