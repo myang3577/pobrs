@@ -80,8 +80,16 @@ fn gem(name: &str, attributes: &str) -> String {
 }
 
 fn gem_state(state: &AppState, group: usize, gem: usize) -> Result<GemState, Failure> {
+    let states = state.skill_group_gem_states(group)?;
+    Ok(states.gems.into_iter().nth(gem).ok_or("no state")?)
+}
+
+/// The text of the lines of the tooltip of a gem of the build.
+fn tooltip_texts(state: &AppState, group: usize, gem: usize) -> Result<Vec<String>, Failure> {
     let tooltip = state.socketed_gem_tooltip(group, gem)?;
-    Ok(tooltip.state.ok_or("no state")?)
+    let line_text =
+        |line: &crate::GemTooltipLine| line.spans.iter().map(|span| span.text.as_str()).collect();
+    Ok(tooltip.lines.iter().map(line_text).collect())
 }
 
 #[test]
@@ -92,12 +100,27 @@ fn a_gem_level_has_the_bonuses_of_modifiers() -> Result<(), Failure> {
             gem("Firebolt", "level=\"12\" quality=\"5\"")
         );
         let state = state(game, &group)?;
-        let tooltip = state.socketed_gem_tooltip(0, 0)?;
-        assert_eq!((tooltip.level, tooltip.quality), (12, 5), "{game}");
-        let gem = tooltip.state.ok_or("no state")?;
+        let lines = tooltip_texts(&state, 0, 0)?;
+        let level_lines = [
+            "Level: 14",
+            "12 Levels from Gem",
+            "+2 Levels from Global Modifiers",
+        ];
+        let start = lines.iter().position(|line| line == "Level: 14");
+        let shown = start.and_then(|start| lines.get(start..start + level_lines.len()));
+        assert_eq!(
+            shown,
+            Some(&level_lines.map(str::to_owned)[..]),
+            "{game}: {lines:?}"
+        );
+        assert!(
+            lines.contains(&"Quality: +5%".to_owned()),
+            "{game}: {lines:?}"
+        );
+        let gem = gem_state(&state, 0, 0)?;
         assert_eq!((gem.level, gem.quality), (14, 5), "{game}");
         let bonus = GemBonus {
-            source: GemBonusSource::Modifiers,
+            source: GemBonusSource::Global,
             amount: 2,
         };
         assert_eq!(gem.level_bonuses, [bonus], "{game}");
@@ -127,7 +150,7 @@ fn a_corrupted_poe2_gem_has_the_level_of_its_corruption() -> Result<(), Failure>
         sources,
         [
             (GemBonusSource::Corruption, -1),
-            (GemBonusSource::Modifiers, 2)
+            (GemBonusSource::Global, 2)
         ]
     );
     Ok(())

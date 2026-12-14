@@ -14,7 +14,7 @@ fn gem(name: &str, support: bool, req: [u32; 3], max_level: u32) -> serde_json::
         "id": format!("Gems/{name}{support}"), "game_id": format!("Gems/{name}{support}"),
         "name": name, "granted_effect_id": format!("{name}Id"), "tags": ["fire", "spell"],
         "req_str": req[0], "req_dex": req[1], "req_int": req[2],
-        "natural_max_level": max_level, "is_lineage": false, "is_support": support,
+        "natural_max_level": max_level, "tag_string": "", "is_lineage": false, "is_support": support,
     })
 }
 

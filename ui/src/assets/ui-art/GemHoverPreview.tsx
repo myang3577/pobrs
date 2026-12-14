@@ -13,7 +13,10 @@ const GEM_PREVIEW_WIDTH = 212;
 const GEM_PREVIEW_HEIGHT = 112;
 const GEM_PREVIEW_ICON_SIZE = 32;
 
-/** The `PoE` 2 `gem_backgrounds` artwork banner of a gem, or nothing without art. */
+/**
+ * The `PoE` 2 `gem_backgrounds` artwork banner of a gem with its icon, or nothing without art. The
+ * gem name is the first line of the tooltip below it, as upstream.
+ */
 interface GemArtBannerProps {
   readonly nameSpec: string;
   readonly skillId: string | null | undefined;
@@ -44,7 +47,6 @@ function GemArtBanner({ nameSpec, skillId }: GemArtBannerProps): JSX.Element | u
             className="gem-hover-icon"
           />
         )}
-        <span className="gem-hover-title">{nameSpec}</span>
       </div>
     </div>
   );

@@ -80,38 +80,19 @@ function installInvoke(response: unknown): ReturnType<typeof vi.fn<Invoke>> {
   return invoke;
 }
 
+const LINE = { spans: [{ color: "label", text: "Cast Time: " }], style: "body" };
+
 const TOOLTIP = {
   color: "int",
-  effects: [
-    {
-      attack_damage_percent: null,
-      attack_speed_percent: null,
-      attack_time_secs: null,
-      cast_time_secs: 0.75,
-      cooldown_secs: null,
-      cost_multiplier: null,
-      costs: [{ amount: 12, resource: "Mana" }],
-      crit_chance: 6,
-      damage_effectiveness_percent: 240,
-      is_support: false,
-      name: "Arc",
-      quality_stats: [{ stat: "chain_count", value: 1 }],
-      reservations: [],
-      skill_id: "ArcPlayer",
-      stat_sets: [{ label: null, stats: [{ stat: "base_chance_to_shock_%", value: 10 }] }],
-      stored_uses: null,
-    },
-  ],
   gem_id: null,
-  is_support: false,
-  level: 20,
-  max_level: 20,
+  lines: [
+    { spans: [{ color: "gem", text: "Arc" }], style: "title" },
+    { spans: [], style: "separator" },
+    LINE,
+  ],
   name: "Arc",
-  quality: 20,
-  requirements: { dex: 0, int: 155, level: 70, str: 0 },
+  quality_lines: [{ spans: [{ color: "magic", text: "+1 Chain" }], style: "body" }],
   skill_id: "ArcPlayer",
-  state: null,
-  tags: ["lightning", "spell"],
 };
 
 describe("gem tooltip IPC", () => {
@@ -132,9 +113,12 @@ describe("gem tooltip IPC", () => {
 
   it.each([
     [{ ...TOOLTIP, color: "red" }, "expected 'color' to be str, dex, int, or none"],
-    [{ ...TOOLTIP, requirements: null }, "expected requirements to be an object"],
-    [{ ...TOOLTIP, effects: [{ ...TOOLTIP.effects[0], costs: [{}] }] }, "expected 'amount'"],
-    [{ ...TOOLTIP, level: -1 }, "expected 'level' to be a non-negative integer"],
+    [{ ...TOOLTIP, lines: null }, "expected 'lines'"],
+    [{ ...TOOLTIP, lines: [{ ...LINE, style: "bold" }] }, "expected 'lines[0].style'"],
+    [
+      { ...TOOLTIP, quality_lines: [{ spans: [{ color: "red", text: "" }], style: "body" }] },
+      "expected 'quality_lines[0].spans[0].color' to be a text color",
+    ],
   ])("rejects an invalid tooltip %#", (payload, message) => {
     expect(() => parseGemTooltip(payload, "get_gem_tooltip")).toThrow(message);
   });

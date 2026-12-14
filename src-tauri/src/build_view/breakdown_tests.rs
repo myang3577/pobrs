@@ -338,7 +338,7 @@ fn adopted_group_state() -> Result<DesktopState, Box<dyn std::error::Error>> {
         "is_support": false,
         "secondary_granted_effect_id": null, "additional_granted_effect_ids": [],
         "granted_effect_display_order": [], "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0,
-        "natural_max_level": 1, "is_lineage": false, "listing": "listed"
+        "natural_max_level": 1, "tag_string": "", "is_lineage": false, "listing": "listed"
     }]);
     bundle.data = serde_json::from_value(raw)?;
     let state = test_state();

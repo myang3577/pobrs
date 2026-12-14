@@ -14,7 +14,7 @@ fn gem(name: &str, is_support: bool, req_int: u32) -> serde_json::Value {
         "id": format!("Gems/{name}"), "game_id": format!("Gems/{name}"), "name": name,
         "granted_effect_id": format!("{name}Id"),
         "tags": [], "req_str": 0, "req_dex": 0, "req_int": req_int,
-        "natural_max_level": 20, "is_lineage": false, "is_support": is_support,
+        "natural_max_level": 20, "tag_string": "", "is_lineage": false, "is_support": is_support,
     })
 }
 
@@ -256,13 +256,11 @@ fn gem_tooltip_and_gem_view_color_come_from_the_game_data() -> TestResult {
         (tooltip.name.as_str(), tooltip.color.as_str()),
         ("Fireball", "int")
     );
-    assert_eq!(tooltip.effects[0].cast_time_secs, Some(1.0));
     let json = serde_json::to_value(&tooltip)?;
-    assert_eq!(json["requirements"]["level"], 1);
-    assert_eq!(
-        json["effects"][0]["stat_sets"][0]["stats"][0]["value"],
-        10.0
-    );
+    assert_eq!(json["lines"][0]["style"], "title");
+    assert_eq!(json["lines"][0]["spans"][0]["color"], "gem");
+    assert_eq!(json["lines"][0]["spans"][0]["text"], "Fireball");
+    assert!(json["quality_lines"].is_array());
 
     state.import_build(
         r#"<PathOfBuilding><Build level="1" className="Marauder"/><Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree><Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true"><Gem nameSpec="Fireball" level="1" quality="0" enabled="true" count="1"/><Gem nameSpec="Item Skill" level="1" quality="0" enabled="true" count="1"/></Skill></SkillSet></Skills></PathOfBuilding>"#,

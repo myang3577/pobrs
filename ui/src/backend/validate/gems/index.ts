@@ -6,12 +6,11 @@
 import type {
   FixedWeaponSets,
   GemCorruption,
-  GemCost,
-  GemEffectTooltip,
-  GemReservation,
-  GemStatSet,
-  GemStatValue,
+  GemLineStyle,
+  GemTextColor,
+  GemTextSpan,
   GemTooltip,
+  GemTooltipLine,
   GroupSource,
   GroupWeaponSets,
   SkillWeaponSets,
@@ -24,15 +23,12 @@ import {
   expectCount,
   expectNullableNumber,
   expectNullableString,
-  expectNumber,
   expectRecord,
   expectString,
   invalidResponse,
   parseGemColor,
-  parseStringArray,
 } from "../primitives";
 import type { JsonObject } from "../primitives";
-import { parseGemState } from "./state";
 
 const RANK_STATS: ReadonlySet<string> = new Set<GemRankStat>([
   "average_hit",
@@ -83,7 +79,7 @@ interface RecordField {
   readonly key: string;
 }
 
-/** Validates each record of an array field of a gem tooltip with `parse`. */
+/** Validates each record of an array field with `parse`. */
 function parseRecords<TItem>(
   obj: JsonObject,
   field: RecordField,
@@ -94,82 +90,55 @@ function parseRecords<TItem>(
   );
 }
 
-function parseStatValue(obj: JsonObject, command: string): GemStatValue {
-  return {
-    stat: expectString(obj, "stat", command),
-    value: expectNumber(obj, "value", command),
-  };
+const LINE_STYLES: readonly GemLineStyle[] = ["body", "italic", "separator", "title"];
+
+const TEXT_COLORS: readonly GemTextColor[] = [
+  "description",
+  "gem",
+  "label",
+  "magic",
+  "negative",
+  "normal",
+  "tip",
+  "unique",
+  "unsupported",
+  "warning",
+];
+
+function parseSpan(value: unknown, command: string, path: string): GemTextSpan {
+  const obj = expectRecord(value, command, path);
+  const color = TEXT_COLORS.find((each) => each === obj["color"]);
+  if (color === undefined) {
+    throw invalidResponse(command, `expected '${path}.color' to be a text color`);
+  }
+  return { color, text: expectString(obj, "text", command) };
 }
 
-function parseCost(obj: JsonObject, command: string): GemCost {
-  return {
-    amount: expectNumber(obj, "amount", command),
-    resource: expectString(obj, "resource", command),
-  };
-}
-
-function parseReservation(obj: JsonObject, command: string): GemReservation {
-  return {
-    amount: expectNumber(obj, "amount", command),
-    percent: expectBoolean(obj, "percent", command),
-    resource: expectString(obj, "resource", command),
-  };
-}
-
-function parseStatSet(obj: JsonObject, command: string): GemStatSet {
-  return {
-    label: expectNullableString(obj, "label", command),
-    stats: parseRecords(obj, { command, key: "stats" }, parseStatValue),
-  };
-}
-
-function optional(obj: JsonObject, key: string, command: string): number | null {
-  return expectNullableNumber(obj, key, command);
-}
-
-function parseEffect(obj: JsonObject, command: string): GemEffectTooltip {
-  return {
-    attack_damage_percent: optional(obj, "attack_damage_percent", command),
-    attack_speed_percent: optional(obj, "attack_speed_percent", command),
-    attack_time_secs: optional(obj, "attack_time_secs", command),
-    cast_time_secs: optional(obj, "cast_time_secs", command),
-    cooldown_secs: optional(obj, "cooldown_secs", command),
-    cost_multiplier: optional(obj, "cost_multiplier", command),
-    costs: parseRecords(obj, { command, key: "costs" }, parseCost),
-    crit_chance: optional(obj, "crit_chance", command),
-    damage_effectiveness_percent: optional(obj, "damage_effectiveness_percent", command),
-    is_support: expectBoolean(obj, "is_support", command),
-    name: expectString(obj, "name", command),
-    quality_stats: parseRecords(obj, { command, key: "quality_stats" }, parseStatValue),
-    reservations: parseRecords(obj, { command, key: "reservations" }, parseReservation),
-    skill_id: expectString(obj, "skill_id", command),
-    stat_sets: parseRecords(obj, { command, key: "stat_sets" }, parseStatSet),
-    stored_uses: optional(obj, "stored_uses", command),
-  };
+function parseLines(obj: JsonObject, key: string, command: string): readonly GemTooltipLine[] {
+  return expectArray(obj, key, command).map((entry, index) => {
+    const path = `${key}[${index}]`;
+    const line = expectRecord(entry, command, path);
+    const style = LINE_STYLES.find((each) => each === line["style"]);
+    if (style === undefined) {
+      throw invalidResponse(command, `expected '${path}.style' to be a line style`);
+    }
+    const spans = expectArray(line, "spans", command).map((span, spanIndex) =>
+      parseSpan(span, command, `${path}.spans[${spanIndex}]`),
+    );
+    return { spans, style };
+  });
 }
 
 /** Validates the response of `get_gem_tooltip`. */
 function parseGemTooltip(value: unknown, command: string): GemTooltip {
   const obj = expectRecord(value, command, "response");
-  const requirements = expectRecord(obj["requirements"], command, "requirements");
   return {
     color: parseGemColor(obj, command),
-    effects: parseRecords(obj, { command, key: "effects" }, parseEffect),
     gem_id: expectNullableString(obj, "gem_id", command),
-    is_support: expectBoolean(obj, "is_support", command),
-    level: expectCount(obj, "level", command),
-    max_level: expectCount(obj, "max_level", command),
+    lines: parseLines(obj, "lines", command),
     name: expectString(obj, "name", command),
-    quality: expectCount(obj, "quality", command),
-    requirements: {
-      dex: expectCount(requirements, "dex", command),
-      int: expectCount(requirements, "int", command),
-      level: expectCount(requirements, "level", command),
-      str: expectCount(requirements, "str", command),
-    },
+    quality_lines: parseLines(obj, "quality_lines", command),
     skill_id: expectString(obj, "skill_id", command),
-    state: parseGemState(obj["state"], command),
-    tags: parseStringArray(obj, "tags", command),
   };
 }
 

@@ -2,21 +2,14 @@
 /* oxlint-disable typescript/require-await */
 
 // Demo fixtures mirror the JSON that the Rust commands return, including null and field order.
-/* oxlint-disable eslint/no-ternary, eslint/sort-keys, unicorn/no-null */
+/* oxlint-disable eslint/no-ternary, eslint/sort-keys */
 
 // Demo levels, requirements, and stat values read clearer as literals.
-/* oxlint-disable eslint/no-magic-numbers */
 
 // BuildView objects and mock callbacks are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildView, Game, GemOption, IpcClient } from "../types";
-import type {
-  GemEffectTooltip,
-  GemRequirements,
-  GemTooltip,
-  GemTooltipRequest,
-} from "../types/gems";
+import type { BuildView, Game, IpcClient } from "../types";
 import {
   addGem,
   addSkillGroup,
@@ -37,110 +30,13 @@ import {
   updateCalcsSkillChoices,
   withCellBreakdown,
 } from "./skills";
-import { findMockGem, mockSkillEditPreview } from "./gems";
 import { mockGemStates, removeAllSkillGroups, setGemOptions } from "./gems/options";
 import { mockMonsters, setMonsterLibrary, updateSkillChoices } from "./gems/choices";
 import { moveSkillGroup, pasteSkillGroup } from "./gems/groups";
 import { demoStatBreakdown } from "./stats/breakdown";
+import { mockGemTooltip } from "./gems/tooltip";
 import { mockOptimiseSockets } from "./gems/sockets";
-
-/** Sample requirements. A support needs half of the attribute, like `PoE` 1 upstream. */
-function mockRequirements(gem: GemOption, level: number): GemRequirements {
-  const factor = Number(gem.color !== "none") * (gem.is_support ? 0.5 : 1);
-  const attribute = Math.round(level * 7.75 * factor);
-  return {
-    level: Math.min(100, Math.round(level * 3.5)),
-    str: Number(gem.color === "str") * attribute,
-    dex: Number(gem.color === "dex") * attribute,
-    int: Number(gem.color === "int") * attribute,
-  };
-}
-
-const EMPTY_EFFECT: Omit<GemEffectTooltip, "is_support" | "name" | "skill_id"> = {
-  cost_multiplier: null,
-  costs: [],
-  reservations: [],
-  cast_time_secs: null,
-  attack_speed_percent: null,
-  attack_time_secs: null,
-  attack_damage_percent: null,
-  cooldown_secs: null,
-  stored_uses: null,
-  crit_chance: null,
-  damage_effectiveness_percent: null,
-  quality_stats: [],
-  stat_sets: [],
-};
-
-/** A `PoE` 2 persistent buff reserves flat Spirit. A `PoE` 1 aura reserves a Mana percentage. */
-function reservationFields(gem: GemOption): Partial<GemEffectTooltip> {
-  if (gem.tags.includes("persistent")) {
-    return { reservations: [{ resource: "Spirit", amount: 30, percent: false }] };
-  }
-  return { reservations: [{ resource: "Mana", amount: 50, percent: true }] };
-}
-
-/** Sample effect fields by gem kind: support, aura or buff, attack, or spell. */
-function kindFields(gem: GemOption, level: number): Partial<GemEffectTooltip> {
-  if (gem.is_support) {
-    return { cost_multiplier: 130 };
-  }
-  if (gem.tags.includes("aura") || gem.tags.includes("persistent")) {
-    return reservationFields(gem);
-  }
-  const costs = [{ resource: "Mana", amount: 6 + level }];
-  if (gem.tags.includes("attack")) {
-    return { attack_damage_percent: 150, attack_speed_percent: 100, costs };
-  }
-  const damage = [
-    { stat: "spell_minimum_base_fire_damage", value: level * 6 },
-    { stat: "spell_maximum_base_fire_damage", value: level * 9 },
-  ];
-  return {
-    cast_time_secs: 0.75,
-    costs,
-    crit_chance: 6,
-    damage_effectiveness_percent: 240,
-    stat_sets: [{ label: null, stats: damage }],
-  };
-}
-
-function mockEffect(gem: GemOption, request: GemTooltipRequest): GemEffectTooltip {
-  const quality = Math.trunc(request.quality * 0.5);
-  return {
-    ...EMPTY_EFFECT,
-    skill_id: gem.skill_id,
-    name: gem.name,
-    is_support: gem.is_support,
-    quality_stats: quality === 0 ? [] : [{ stat: "base_skill_area_of_effect_+%", value: quality }],
-    ...kindFields(gem, request.level),
-  };
-}
-
-/** Sample tooltip of a sample gem. Errors like the Rust command without data or a match. */
-function mockGemTooltip(loaded: ReadonlySet<Game>, request: GemTooltipRequest): GemTooltip {
-  if (!loaded.has(request.game)) {
-    throw new Error(`no game data loaded for ${request.game}`);
-  }
-  const gem = findMockGem(request.game, request);
-  if (gem === undefined) {
-    throw new Error(`not found: gem '${request.nameSpec}'`);
-  }
-  return {
-    name: gem.name,
-    gem_id: gem.gem_id,
-    skill_id: gem.skill_id,
-    color: gem.color,
-    is_support: gem.is_support,
-    tags: gem.tags.toSorted(),
-    level: request.level,
-    max_level: 20,
-    quality: request.quality,
-    requirements: mockRequirements(gem, request.level),
-    state: null,
-    effects: [mockEffect(gem, request)],
-  };
-}
+import { mockSkillEditPreview } from "./gems";
 
 type SkillMockCommands = Pick<
   IpcClient,

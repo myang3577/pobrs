@@ -92,7 +92,7 @@ impl GroupGems<'_, '_> {
             (levels, resolved.setup.support_quality_bonus)
         });
         let corruption = i64::from(gem.corrupt_level);
-        let modifiers = i64::from(level) - i64::from(own_level) - corruption - support_level;
+        let global = i64::from(level) - i64::from(own_level) - corruption - support_level;
         let inactive = self
             .inactive(gem, skill)
             .or_else(|| unusable.then_some(InactiveGem::Unusable));
@@ -101,12 +101,12 @@ impl GroupGems<'_, '_> {
             quality: quality + support_quality,
             level_bonuses: gem_bonuses(&[
                 (GemBonusSource::Corruption, corruption),
-                (GemBonusSource::Modifiers, modifiers),
+                (GemBonusSource::Global, global),
                 (GemBonusSource::Supports, support_level),
             ]),
             quality_bonuses: gem_bonuses(&[
                 (
-                    GemBonusSource::Modifiers,
+                    GemBonusSource::Global,
                     i64::from(quality) - i64::from(own_quality),
                 ),
                 (GemBonusSource::Supports, i64::from(support_quality)),

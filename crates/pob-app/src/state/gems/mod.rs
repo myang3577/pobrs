@@ -17,8 +17,6 @@ mod source_groups;
 #[cfg(test)]
 mod tests;
 mod tooltip;
-#[cfg(test)]
-mod tooltip_tests;
 
 pub use choices::SkillChoicesUpdate;
 pub(crate) use choices::{find_choice_group, main_group_index};
@@ -37,10 +35,7 @@ pub use ranking::{
     gem_ranking_workers,
 };
 pub use source_groups::{GroupSource, group_source, is_granted_gem};
-pub use tooltip::{
-    GemCost, GemEffectTooltip, GemRequirements, GemReservation, GemStatSet, GemStatValue,
-    GemTooltip,
-};
+pub use tooltip::{GemLineStyle, GemTextColor, GemTextSpan, GemTooltip, GemTooltipLine};
 
 use pob_core::Game;
 use pob_core::build_xml::{GemSpec, SkillGroup};

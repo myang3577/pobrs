@@ -280,19 +280,13 @@ export type {
   VaalSkill,
 };
 export type {
-  GemBonus,
-  GemBonusSource,
-  GemCost,
-  GemEffectTooltip,
-  GemRequirements,
-  GemReservation,
+  GemLineStyle,
   GemSocket,
-  GemStatSet,
-  GemStatValue,
-  GemState,
+  GemTextColor,
+  GemTextSpan,
   GemTooltip,
+  GemTooltipLine,
   GemTooltipRequest,
-  InactiveGem,
 } from "./skills/gem-tooltip";
 export type { ActiveSkillEffects, GroupGemStates, SkillEffect } from "./skills/group-states";
 export type { SkillChoices } from "./skill-choices";

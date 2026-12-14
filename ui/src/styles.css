@@ -2479,35 +2479,61 @@ button.danger {
   font-weight: 600;
 }
 
-.gem-tooltip-tags {
-  color: var(--muted);
-}
-
-.gem-tooltip-req {
-  color: #c8c8c8;
-}
-
-.gem-tooltip-effect {
-  border-top: 1px solid var(--border);
-  margin-top: 0.3rem;
-  padding-top: 0.3rem;
-}
-
-.gem-tooltip-effect-name,
-.gem-tooltip-subhead {
+.gem-tooltip-effect-name {
   color: var(--accent);
   font-size: 0.8rem;
   margin: 0.2rem 0 0.1rem;
 }
 
 .gem-tooltip-lines {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+  overflow-wrap: anywhere;
 }
 
-.gem-tooltip-lines li {
-  overflow-wrap: anywhere;
+.gem-tooltip-lines p {
+  margin: 0.1rem 0;
+}
+
+.gem-tooltip-italic {
+  font-style: italic;
+}
+
+.gem-tooltip-separator {
+  margin: 0.3rem 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+/* Upstream color codes of gem tooltip text. */
+.gem-tooltip-lines [data-color="label"] {
+  color: var(--muted);
+}
+
+.gem-tooltip-lines [data-color="magic"] {
+  color: #8888ff;
+}
+
+.gem-tooltip-lines [data-color="unsupported"] {
+  color: var(--stat-negative);
+}
+
+.gem-tooltip-lines [data-color="warning"] {
+  color: #ff9922;
+}
+
+.gem-tooltip-lines [data-color="unique"] {
+  color: #af6025;
+}
+
+.gem-tooltip-lines [data-color="description"] {
+  color: #baad85;
+}
+
+.gem-tooltip-lines [data-color="negative"] {
+  color: #dd0022;
+}
+
+.gem-tooltip-lines [data-color="tip"] {
+  color: #80a080;
 }
 
 /* Passive point budgets: over-budget counts show in red like upstream. */
