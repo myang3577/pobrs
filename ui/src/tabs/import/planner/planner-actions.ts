@@ -15,8 +15,9 @@ import type {
 } from "../../../backend/types/build-files";
 import { errorMessage } from "../../../backend/ipc";
 
-/** A message of the last action, and the export that an `Overwrite` button runs. */
+/** A popup of upstream about the last action, and the export that an `Overwrite` button runs. */
 interface PlannerMessage {
+  readonly title: string;
   readonly text: string;
   readonly isError: boolean;
   readonly overwrite?: () => Promise<void>;
@@ -81,14 +82,20 @@ function plannerActions(inputs: PlannerActionInputs): PlannerActions {
           isError: false,
           overwrite: async () => exportSelected(true),
           text: `A file already exists at:\n${target}\n\nOverwrite it?`,
+          title: "Overwrite?",
         });
         return;
       }
-      setMessage({ isError: false, text: `Build file exported successfully to:\n${target}` });
+      setMessage({
+        isError: false,
+        text: `Build file exported successfully to:\n${target}`,
+        title: "Success",
+      });
     } catch (error) {
       setMessage({
         isError: true,
         text: `Couldn't save the build file to:\n${target}\n\n${errorMessage(error)}\nMake sure the save folder exists and is writable.`,
+        title: "Error",
       });
     }
   }
@@ -102,12 +109,17 @@ function plannerActions(inputs: PlannerActionInputs): PlannerActions {
           isError: false,
           overwrite: async () => exportLoadouts(true),
           text: `${result.files.length} file(s) already exist:\n${names}\n\nOverwrite them?`,
+          title: "Overwrite?",
         });
         return;
       }
-      setMessage({ isError: result.errors.length > 0, text: writtenText(result, shown) });
+      setMessage({
+        isError: result.errors.length > 0,
+        text: writtenText(result, shown),
+        title: "Loadout export",
+      });
     } catch (error) {
-      setMessage({ isError: true, text: errorMessage(error) });
+      setMessage({ isError: true, text: errorMessage(error), title: "Loadout export" });
     }
   }
 
@@ -115,10 +127,11 @@ function plannerActions(inputs: PlannerActionInputs): PlannerActions {
     try {
       await commands.openBuildPlannerFolder(path);
     } catch (error) {
-      const dir = shown({ display_path: inputs.displayPath, path: directory(path) });
+      const dir = shown({ display_path: directory(inputs.displayPath), path: directory(path) });
       setMessage({
         isError: true,
         text: `Couldn't open the folder:\n${dir}\n\n${errorMessage(error)}`,
+        title: "Error",
       });
     }
   }

@@ -134,4 +134,19 @@ describe("tree search bar", () => {
     expect(new Set(rounds.slice(0, 3)).size).toBe(3);
     expect(rounds[3]).toBe(rounds[0]);
   });
+
+  it("centers a match for the real canvas size when Enter comes right after the tree mounts", () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+    const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(700);
+    try {
+      const canvas = renderTree();
+      fireEvent.change(screen.getByRole("searchbox"), { target: { value: "anchor" } });
+      fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Enter" });
+      const current = ringsOf(canvas, COLORS.matchCurrent).at(-1);
+      expect([current?.x, current?.y]).toStrictEqual([500, 350]);
+    } finally {
+      width.mockRestore();
+      height.mockRestore();
+    }
+  });
 });

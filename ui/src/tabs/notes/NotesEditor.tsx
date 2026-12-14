@@ -4,15 +4,14 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { colorSelection, coloredParts } from "./color-codes";
-import { useLayoutEffect, useRef, useState } from "react";
 import { ColorButtons } from "./ColorButtons";
 import type { ColoredText } from "./color-codes";
 import type { JSX } from "react";
 import type { TabDrafts } from "../../state/use-tab-drafts";
+import { coloredParts } from "./color-codes";
+import { useNotesEditing } from "./use-notes-editing";
 import { useNotesZoom } from "./use-notes-zoom";
-
-const START = 0;
+import { useState } from "react";
 
 interface NotesEditorProps {
   readonly text: string;
@@ -51,36 +50,21 @@ function toggleLabel(showCodes: boolean): string {
 
 /**
  * The notes with their colors. The text area lies over the colored text, and its own text is
- * transparent, so both must have the same font and size.
+ * transparent, so both must have the same font and size. As upstream, the color codes are hidden
+ * at first.
  */
 function NotesEditor({ text, onChange, drafts, buildGeneration }: NotesEditorProps): JSX.Element {
-  const [showCodes, setShowCodes] = useState(true);
+  const [showCodes, setShowCodes] = useState(false);
   const { size, zoomTarget } = useNotesZoom({ buildGeneration, drafts });
-  const areaRef = useRef<HTMLTextAreaElement>(null);
-  // Where the caret goes after a color button changed the text.
-  const [caret, setCaret] = useState<number>();
-  useLayoutEffect(() => {
-    if (caret !== undefined) {
-      areaRef.current?.focus();
-      areaRef.current?.setSelectionRange(caret, caret);
-    }
-  }, [caret, text]);
-
-  function color(code: string): void {
-    const area = areaRef.current;
-    if (area === null) {
-      return;
-    }
-    const { selectionStart, selectionEnd } = area;
-    const colored = colorSelection(text.slice(selectionStart, selectionEnd), code);
-    onChange(text.slice(START, selectionStart) + colored + text.slice(selectionEnd));
-    setCaret(selectionStart + colored.length);
-  }
-
+  const { areaRef, handleColor, handleEdit, handleKeyDown, shown } = useNotesEditing({
+    onChange,
+    showCodes,
+    text,
+  });
   return (
     <>
       <div className="notes-toolbar">
-        <ColorButtons disabled={!showCodes} onColor={color} />
+        <ColorButtons onColor={handleColor} />
         <button
           type="button"
           onClick={() => {
@@ -91,21 +75,20 @@ function NotesEditor({ text, onChange, drafts, buildGeneration }: NotesEditorPro
         </button>
       </div>
       <div ref={zoomTarget} className="notes-text" style={{ fontSize: `${size}px` }}>
-        <pre aria-hidden={showCodes}>
+        <pre aria-hidden>
           {renderColors(text, showCodes)}
           {"\n"}
         </pre>
-        {showCodes && (
-          <textarea
-            ref={areaRef}
-            aria-label="Build notes"
-            value={text}
-            onChange={(event) => {
-              setCaret(undefined);
-              onChange(event.target.value);
-            }}
-          />
-        )}
+        <textarea
+          ref={areaRef}
+          aria-label="Build notes"
+          wrap="off"
+          value={shown}
+          onKeyDown={handleKeyDown}
+          onChange={(event) => {
+            handleEdit(event.target);
+          }}
+        />
       </div>
     </>
   );

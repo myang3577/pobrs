@@ -46,7 +46,7 @@ describe("zoom of the notes", () => {
     await importBuild(POE1_XML);
     openTab("Notes");
     expect(sizeAfter(keyZoom("="), keyZoom("="))).toBe("18px");
-    openTab("Config");
+    openTab("Configuration");
     openTab("Notes");
     expect(sizeAfter()).toBe("18px");
   });

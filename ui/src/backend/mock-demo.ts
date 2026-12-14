@@ -184,6 +184,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     ],
     config_placeholders: [],
     visible_config_options: mockVisibleOptions(game),
+    config_condition_sources: {},
     custom_mod_blocks: [],
     evaluated,
     export_party: false,

@@ -74,7 +74,7 @@ describe("workbench items, skills, header, and tree polish", () => {
     const edited = await currentBuild(client);
     expect(edited.level).toBe(95);
 
-    submitImport(POE2_XML);
+    await submitImport(POE2_XML);
     fireEvent.click(await screen.findByRole("button", { name: "Don't Save" }));
     await screen.findByRole("button", { name: "PoE 2", pressed: true });
     fireEvent.change(screen.getByLabelText("Character class"), { target: { value: "Monk" } });
@@ -101,7 +101,7 @@ describe("workbench items, skills, header, and tree polish", () => {
     await vi.waitFor(() => {
       expect(screen.getByLabelText("Item text").textContent).toContain("Titan Sash");
     });
-    expect(screen.getByText("Total Life").closest(".stat-row")?.textContent).toContain("4,300");
+    expect(screen.getByText("Total Life:").closest(".stat-row")?.textContent).toContain("4,300");
 
     fireEvent.click(screen.getByRole("button", { name: "Unequip Belt" }));
     await vi.waitFor(async () => {
@@ -109,7 +109,7 @@ describe("workbench items, skills, header, and tree polish", () => {
       expect(build.items.some((item) => item.slot === "Belt")).toBe(false);
     });
     await vi.waitFor(() => {
-      expect(screen.getByText("Total Life").closest(".stat-row")?.textContent).toContain("4,210");
+      expect(screen.getByText("Total Life:").closest(".stat-row")?.textContent).toContain("4,210");
     });
   });
 

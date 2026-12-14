@@ -1,141 +1,66 @@
 // DOM nodes and events are mutable browser types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { IpcClient, StatBreakdown } from "../backend/types";
-import { useCallback, useEffect, useState } from "react";
-import type { RefObject } from "react";
+import type { BreakdownRefs, StatTarget } from "./use-stat-targets";
+import type { CellBreakdown, IpcClient } from "../backend/types";
+import { useEffect, useState } from "react";
+import { useStatTargets, useUnpinOutside } from "./use-stat-targets";
 
 /** Hover time before the sidebar asks for a breakdown. */
 const HOVER_DELAY_MS = 180;
-/** Gap between the sidebar edge and the popover. */
-const POPOVER_GAP_PX = 8;
-/** Matches the `width` of `.sidebar-breakdown-popover`. */
-const POPOVER_WIDTH_PX = 300;
-/** Matches the `max-height` of `.sidebar-breakdown-popover`. */
-const POPOVER_MAX_HEIGHT_PX = 320;
+/** A pinned breakdown loads at once. */
+const PIN_DELAY_MS = 0;
 
-type GetStatBreakdown = IpcClient["getStatBreakdown"];
+type GetSidebarBreakdown = IpcClient["getSidebarBreakdown"];
 
-interface PopoverAnchor {
-  readonly left: number;
-  readonly top: number;
-}
-
-interface HoveredStat {
-  readonly anchor: PopoverAnchor;
-  readonly element: Element;
-  readonly stat: string;
-}
-
-/** The hovered stat and its loaded breakdown. */
-interface ShownBreakdown extends HoveredStat {
-  readonly breakdown: StatBreakdown;
+/** The breakdown that shows and whether a click pinned it. */
+interface ShownBreakdown extends StatTarget {
+  readonly breakdown: CellBreakdown;
+  readonly pinned: boolean;
 }
 
 /** Loaded breakdowns of one build revision. `undefined` marks a stat without a breakdown. */
 interface BreakdownCache {
   readonly revision: number;
-  readonly entries: ReadonlyMap<string, StatBreakdown | undefined>;
+  readonly entries: ReadonlyMap<string, CellBreakdown | undefined>;
 }
 
-interface BreakdownCacheState {
-  readonly cache: BreakdownCache;
-  readonly setCache: (update: (prev: BreakdownCache) => BreakdownCache) => void;
+/** A breakdown to load. */
+interface FetchRequest {
+  readonly key: string;
+  readonly pinned: boolean;
 }
 
-/** The stat of the breakdown button that contains the target. */
-function statButtonOf(
-  target: EventTarget | null,
-): { readonly stat: string; readonly button: Element } | undefined {
-  if (!(target instanceof Element)) {
-    return undefined;
+function delayOf(target: FetchRequest | undefined): number {
+  if (target?.pinned === true) {
+    return PIN_DELAY_MS;
   }
-  const button = target.closest(".stat-select-btn");
-  const stat = button?.closest<HTMLElement>(".stat-row")?.dataset["breakdown"];
-  if (button === null || stat === undefined) {
-    return undefined;
-  }
-  return { button, stat };
+  return HOVER_DELAY_MS;
 }
 
-/** Beside the right edge of the sidebar, level with the row, and inside the window. */
-function anchorOf(button: Element, sidebar: Element): PopoverAnchor {
-  const row = button.getBoundingClientRect();
-  const rightMost = window.innerWidth - POPOVER_WIDTH_PX - POPOVER_GAP_PX;
-  const lowest = window.innerHeight - POPOVER_MAX_HEIGHT_PX - POPOVER_GAP_PX;
-  return {
-    left: Math.max(
-      POPOVER_GAP_PX,
-      Math.min(sidebar.getBoundingClientRect().right + POPOVER_GAP_PX, rightMost),
-    ),
-    top: Math.max(POPOVER_GAP_PX, Math.min(row.top, lowest)),
-  };
-}
-
-/** The stat under the pointer. The hover of the same stat keeps its anchor. */
-function nextHover(
-  prev: HoveredStat | undefined,
-  found: ReturnType<typeof statButtonOf>,
-  sidebar: Element,
-): HoveredStat | undefined {
-  if (found === undefined) {
-    return undefined;
-  }
-  if (prev?.stat === found.stat && prev.element === found.button) {
-    return prev;
-  }
-  return { anchor: anchorOf(found.button, sidebar), element: found.button, stat: found.stat };
-}
-
-function shownBreakdown(
-  hovered: HoveredStat | undefined,
-  cache: BreakdownCache,
-): ShownBreakdown | undefined {
-  if (hovered === undefined || !hovered.element.isConnected) {
-    return undefined;
-  }
-  const breakdown = cache.entries.get(hovered.stat);
-  if (breakdown === undefined) {
-    return undefined;
-  }
-  return { ...hovered, breakdown };
-}
-
-async function loadBreakdown(
-  getStatBreakdown: GetStatBreakdown,
-  hovered: HoveredStat,
-  store: (breakdown?: StatBreakdown) => void,
-): Promise<void> {
-  if (!hovered.element.isConnected) {
-    return;
-  }
-  try {
-    store(await getStatBreakdown(hovered.stat));
-  } catch {
-    // Without loaded game data or a breakdown, the hover shows no popover.
-    store();
-  }
-}
-
-/** Asks for the breakdown of the hovered stat after the hover delay, once per build revision. */
+/** Loads the breakdown of `target` once per build revision. A hover waits for the hover delay. */
 function useBreakdownFetch(
-  getStatBreakdown: GetStatBreakdown,
-  hovered: HoveredStat | undefined,
-  { cache, setCache }: BreakdownCacheState,
+  getSidebarBreakdown: GetSidebarBreakdown,
+  target: FetchRequest | undefined,
+  [cache, setCache]: readonly [
+    BreakdownCache,
+    (update: (prev: BreakdownCache) => BreakdownCache) => void,
+  ],
 ): void {
   const { revision } = cache;
-  const stat = hovered?.stat;
-  const known = stat !== undefined && cache.entries.has(stat);
+  const key = target?.key;
+  const delay = delayOf(target);
+  const known = key !== undefined && cache.entries.has(key);
   useEffect(() => {
-    if (hovered === undefined || !hovered.element.isConnected || known) {
+    if (key === undefined || known) {
       return (): void => {
         // Nothing to load.
       };
     }
-    const target = hovered;
+    const loadKey = key;
     let current = true;
-    function store(breakdown?: StatBreakdown): void {
-      // A result of an older hover or build revision is stale.
+    function store(breakdown?: CellBreakdown): void {
+      // A result of an older target or build revision is stale.
       if (!current) {
         return;
       }
@@ -143,77 +68,108 @@ function useBreakdownFetch(
         if (prev.revision !== revision) {
           return prev;
         }
-        return { entries: new Map(prev.entries).set(target.stat, breakdown), revision };
+        return { entries: new Map(prev.entries).set(loadKey, breakdown), revision };
       });
     }
+    async function load(): Promise<void> {
+      try {
+        store(await getSidebarBreakdown(loadKey));
+      } catch {
+        // Without loaded game data or a breakdown, the stat shows no breakdown.
+        store();
+      }
+    }
     const timer = setTimeout(() => {
-      void loadBreakdown(getStatBreakdown, target, store);
-    }, HOVER_DELAY_MS);
+      void load();
+    }, delay);
     return (): void => {
       current = false;
       clearTimeout(timer);
     };
-  }, [getStatBreakdown, hovered, known, revision, setCache]);
+  }, [delay, getSidebarBreakdown, key, known, revision, setCache]);
 }
 
-function bindSidebarListeners(
-  container: HTMLElement,
-  onHover: (event: Event) => void,
-  onHoverEnd: () => void,
-): () => void {
-  container.addEventListener("mouseover", onHover);
-  container.addEventListener("focusin", onHover);
-  container.addEventListener("mouseleave", onHoverEnd);
-  container.addEventListener("focusout", onHoverEnd);
-  container.addEventListener("scroll", onHoverEnd);
-  globalThis.addEventListener("blur", onHoverEnd);
-  return (): void => {
-    container.removeEventListener("mouseover", onHover);
-    container.removeEventListener("focusin", onHover);
-    container.removeEventListener("mouseleave", onHoverEnd);
-    container.removeEventListener("focusout", onHoverEnd);
-    container.removeEventListener("scroll", onHoverEnd);
-    globalThis.removeEventListener("blur", onHoverEnd);
-  };
+function shownBreakdown(
+  target: StatTarget | undefined,
+  pinned: boolean,
+  cache: BreakdownCache,
+): ShownBreakdown | undefined {
+  if (target === undefined || !target.row.isConnected) {
+    return undefined;
+  }
+  const breakdown = cache.entries.get(target.key);
+  if (breakdown === undefined) {
+    return undefined;
+  }
+  return { ...target, breakdown, pinned };
 }
 
-/** Follows the hover and keyboard focus of the breakdown buttons in the sidebar. */
-function useHoveredStat(sidebarRef: RefObject<HTMLElement | null>): HoveredStat | undefined {
-  const [hovered, setHovered] = useState<HoveredStat>();
-  const handleHoverEnd = useCallback(() => {
-    setHovered(undefined);
-  }, []);
-  useEffect(() => {
-    const sidebar = sidebarRef.current;
-    if (sidebar === null) {
-      return handleHoverEnd;
-    }
-    const container = sidebar;
-    function onHover(event: Event): void {
-      setHovered((prev) => nextHover(prev, statButtonOf(event.target), container));
-    }
-    return bindSidebarListeners(container, onHover, handleHoverEnd);
-  }, [handleHoverEnd, sidebarRef]);
-  return hovered;
+/** What to load for `target`. A pinned breakdown loads at once. */
+function fetchRequest(target: StatTarget | undefined, pinned: boolean): FetchRequest | undefined {
+  if (target === undefined) {
+    return undefined;
+  }
+  return { key: target.key, pinned };
+}
+
+interface SidebarBreakdown {
+  /** The breakdown that shows: the pinned one, else the hovered one. */
+  readonly shown: ShownBreakdown | undefined;
+  /** The breakdown key of the pinned row. */
+  readonly pinnedKey: string | undefined;
+}
+
+/** Whether a pinned stat can no longer show: its row unmounted or its breakdown is empty. */
+function isStalePin(pinned: StatTarget | undefined, cache: BreakdownCache): boolean {
+  if (pinned === undefined) {
+    return false;
+  }
+  if (!pinned.row.isConnected) {
+    return true;
+  }
+  return cache.entries.has(pinned.key) && cache.entries.get(pinned.key) === undefined;
+}
+
+/** Returns `pinned` while its row is connected and its breakdown is not known to be empty. */
+function activePin(pinned: StatTarget | undefined, cache: BreakdownCache): StatTarget | undefined {
+  if (isStalePin(pinned, cache)) {
+    return undefined;
+  }
+  return pinned;
 }
 
 /**
- * The hovered or focused sidebar stat and its breakdown, loaded after the hover delay and cached
- * per build revision. A failed or missing breakdown shows nothing.
+ * The breakdown of the hovered or pinned sidebar stat, as upstream's sidebar breakdown: a hover
+ * shows it, a click pins it, and a click outside it clears it. Breakdowns load after the hover
+ * delay and stay cached for a build revision.
  */
 function useSidebarBreakdown(
-  sidebarRef: RefObject<HTMLElement | null>,
-  getStatBreakdown: GetStatBreakdown,
+  refs: BreakdownRefs,
+  getSidebarBreakdown: GetSidebarBreakdown,
   revision: number,
-): ShownBreakdown | undefined {
-  const hovered = useHoveredStat(sidebarRef);
+): SidebarBreakdown {
+  const { clearPin, hovered, pinned, unpin } = useStatTargets(refs.sidebarRef);
   const [cache, setCache] = useState<BreakdownCache>({ entries: new Map(), revision });
   if (cache.revision !== revision) {
     setCache({ entries: new Map(), revision });
   }
-  useBreakdownFetch(getStatBreakdown, hovered, { cache, setCache });
-  return shownBreakdown(hovered, cache);
+  const activePinned = activePin(pinned, cache);
+  useUnpinOutside(activePinned !== undefined, unpin, refs);
+  useEffect(() => {
+    if (isStalePin(pinned, cache)) {
+      clearPin();
+    }
+  });
+  const target = activePinned ?? hovered;
+  useBreakdownFetch(getSidebarBreakdown, fetchRequest(target, activePinned !== undefined), [
+    cache,
+    setCache,
+  ]);
+  return {
+    pinnedKey: activePinned?.key,
+    shown: shownBreakdown(target, activePinned !== undefined, cache),
+  };
 }
 
 export { HOVER_DELAY_MS, useSidebarBreakdown };
-export type { GetStatBreakdown };
+export type { ShownBreakdown };

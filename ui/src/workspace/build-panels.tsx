@@ -11,17 +11,19 @@ import { isGameLoaded } from "./props";
 const PANELS: Readonly<
   Record<"Calcs" | "Compare" | "Items" | "Skills" | "Tree", (props: WorkspaceProps) => JSX.Element>
 > = {
-  Calcs: ({ build, baseline, workbench, calcsStat, calcsTargetReset, onCalcsStatChange }) => (
+  Calcs: ({ build, workbench, calcsStat, onCalcsStatChange }) => (
     <CalcsTab
       key={workbench.buildGeneration}
       build={build}
-      baseline={baseline}
+      tree={workbench.tree}
       buildRevision={workbench.buildRevision}
       getStatBreakdown={workbench.getStatBreakdown}
       inspectCalcs={workbench.inspectCalcs}
+      loadGemStates={workbench.getSkillGroupGemStates}
+      listMonsters={workbench.listMonsters}
+      onSetMonsterLibrary={workbench.edits.handleSetMonsterLibrary}
       onUpdateChoices={workbench.edits.handleUpdateCalcsSkillChoices}
       selectedStat={calcsStat}
-      targetResetCount={calcsTargetReset}
       onSelectedStatChange={onCalcsStatChange}
       onSetViewState={workbench.viewState.handleSetViewState}
     />
@@ -62,7 +64,14 @@ const PANELS: Readonly<
       buildRevision={workbench.buildRevision}
     />
   ),
-  Tree: ({ build, workbench }) => <TreePanel build={build} workbench={workbench} />,
+  Tree: ({ allocMode, build, onAllocMode, workbench }) => (
+    <TreePanel
+      build={build}
+      workbench={workbench}
+      allocMode={allocMode}
+      onAllocMode={onAllocMode}
+    />
+  ),
 };
 
 export { PANELS };

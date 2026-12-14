@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createIpcClient } from "../../ipc";
 import { parseBuildDiff } from ".";
 
-const COMMAND = "compare_saved_build";
+const COMMAND = "get_compare_view";
 const TREE = {
   added_masteries: [[10, 5]],
   added_nodes: [3],
@@ -84,13 +84,8 @@ afterEach(() => {
 });
 
 describe("build compare IPC", () => {
-  it("sends the saved build name and reads the diff", async () => {
-    const invoke = vi.fn<(cmd: string, args?: Record<string, unknown>) => Promise<unknown>>();
-    invoke.mockResolvedValue(DIFF);
-    Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
-
-    await expect(createIpcClient().compareSavedBuild("Alpha")).resolves.toStrictEqual(DIFF);
-    expect(invoke).toHaveBeenCalledExactlyOnceWith(COMMAND, { name: "Alpha" });
+  it("reads a valid diff", () => {
+    expect(parseBuildDiff(DIFF, COMMAND)).toStrictEqual(DIFF);
   });
 
   it("sends the loadout selection with null for kept sets", async () => {

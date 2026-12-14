@@ -10,6 +10,7 @@ import { UnsavedChangesModal } from "./UnsavedChangesModal";
 import type { UnsavedGuard } from "../../state/saved-builds/use-unsaved-guard";
 import type { Workbench } from "../../state/use-workbench";
 import { customModsScope } from "../../state/use-tab-drafts";
+import { toPayload } from "../../tabs/config/custom-mods/use-live-custom-mods";
 import { useState } from "react";
 
 interface UnsavedQuestionProps {
@@ -24,9 +25,7 @@ async function saveDrafts({ build, buildGeneration, drafts, edits }: Workbench):
   if (draft === undefined) {
     return true;
   }
-  return edits.handleSetCustomModBlocks(
-    draft.map(({ enabled, text, title }) => ({ enabled, text, title })),
-  );
+  return edits.handleSetCustomModBlocks(toPayload(draft));
 }
 
 /**
@@ -56,6 +55,7 @@ function UnsavedQuestion({ guard, workbench, onGuardedLoad }: UnsavedQuestionPro
   if (naming) {
     return (
       <BuildsModal
+        game={workbench.status?.active_game ?? "poe1"}
         savedBuilds={workbench.savedBuilds}
         canSave={workbench.build !== undefined}
         activeBuildName={name}

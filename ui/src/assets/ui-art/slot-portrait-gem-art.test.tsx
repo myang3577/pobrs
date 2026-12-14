@@ -3,9 +3,8 @@
 
 import type { GameAssetManifest, GemOption, GemView, ItemView } from "../../backend/types";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { imageSrcs, withManifest } from "./resolvers/test-helpers";
-import { ClassPortrait } from "./ClassPortrait";
 import { DollSlot } from "../../tabs/items/doll/DollSlot";
 import { GemPicker } from "../../tabs/skills/picker/GemPicker";
 import { GemRow } from "../../tabs/skills/gem-row/GemRow";
@@ -112,22 +111,7 @@ const POE2_RANKER = {
   },
 };
 
-describe("classPortrait and slot silhouette icons", () => {
-  it("renders portrait frame when loaded and hides when manifest is absent", () => {
-    const { container: withArt } = withManifest(
-      "poe1",
-      POE1_MANIFEST,
-      <ClassPortrait ascendClassName="Juggernaut" className="Marauder" />,
-    );
-    expect(imageSrcs(withArt, ".header-portrait-img")).toStrictEqual([
-      "pobrs-asset://localhost/poe1/ascendants/juggernaut.jpeg?v=abc123",
-    ]);
-    const { container: withoutArt } = render(
-      <ClassPortrait ascendClassName="Juggernaut" className="Marauder" />,
-    );
-    expect(withoutArt.querySelector(".header-portrait-img")).toBeNull();
-  });
-
+describe("slot silhouette icons", () => {
   it("renders slot silhouette icons in ItemList and DollSlot without changing labels", () => {
     const onSelect = vi.fn<(slot: string) => void>();
     const onAction = vi.fn<(slot: string) => Promise<boolean>>().mockResolvedValue(true);

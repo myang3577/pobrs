@@ -39,6 +39,7 @@ import type {
 import type {
   CalcsInspectView,
   CalcsSkillTarget,
+  CellBreakdown,
   FullDpsSkillRow,
   SidebarView,
   StatBreakdown,
@@ -48,17 +49,21 @@ import type {
   ComparedItem,
   ItemComparison,
   ItemDiffPreview,
+  LoadoutEdit,
   LoadoutSelection,
   NamedLoadout,
   NodeDiffPreview,
   NonFiniteKind,
+  StatDelta,
   TreeSpecDiff,
 } from "./compare";
 import type {
+  ConfigScalar,
   ConfigSection,
   ConfigValue,
   ConfigView,
   CustomModBlockView,
+  ModBrowserEntry,
   PartyView,
 } from "./config";
 import type { ImportBuild, SavedViewState } from "./build-files";
@@ -87,6 +92,8 @@ interface BuildSummary {
 /** Snapshot of unified application state. */
 interface AppStatus {
   readonly active_game: Game;
+  /** Desktop application version reported by the backend. */
+  readonly app_version: string;
   readonly poe1: GameInfo;
   readonly poe2: GameInfo;
   readonly loaded_games: readonly Game[];
@@ -134,6 +141,11 @@ interface TreeSpecSummary extends NamedSetSummary {
    * before the title as `[version] `. `null` for the target tree or without game data.
    */
   readonly older_version: string | null;
+}
+
+/** One selectable item set of a build, with its equipped slot lines for tooltips. */
+interface ItemSetSummary extends NamedSetSummary {
+  readonly slots: readonly string[];
 }
 
 /** Everything the UI shows about the active build. */
@@ -193,6 +205,8 @@ interface BuildView {
   readonly config_placeholders: readonly ConfigView[];
   /** Ids of the config options that the build uses. */
   readonly visible_config_options: readonly string[];
+  /** Sources outside each checkbox that already grant all its conditions, by option ID. */
+  readonly config_condition_sources: Readonly<Record<string, readonly string[]>>;
   readonly custom_mod_blocks: readonly CustomModBlockView[];
   readonly notes: string;
   /** The setting of the build planner files that the build keeps. */
@@ -223,7 +237,7 @@ interface BuildView {
   readonly tree_specs: readonly TreeSpecSummary[];
   /** 1-based position of the active tree spec. */
   readonly active_spec: number;
-  readonly item_sets: readonly NamedSetSummary[];
+  readonly item_sets: readonly ItemSetSummary[];
   readonly active_item_set: number;
   /** Active weapon set of the active item set (`1`, `2`, or `3`). */
   readonly weapon_set: number;
@@ -283,6 +297,11 @@ interface IpcClient extends TopicCommands {
    * `target` calculates the stat with another main skill without changing the build.
    */
   getStatBreakdown: (stat: string, target?: CalcsSkillTarget) => Promise<StatBreakdown | undefined>;
+  /**
+   * The breakdown that the sidebar shows for the stat with the breakdown `key`: that of its Calcs
+   * cell. `undefined` when the build has none.
+   */
+  getSidebarBreakdown: (key: string) => Promise<CellBreakdown | undefined>;
   /** Calculates the build with the main skill of `target` without changing the build. */
   inspectCalcs: (target: CalcsSkillTarget, cell?: string) => Promise<CalcsInspectView>;
   getTreeViewportData: (game: Game) => Promise<TreeGraphView | undefined>;
@@ -303,6 +322,14 @@ interface IpcClient extends TopicCommands {
   /** The `PoE` 2 runes and soul cores, sorted by name. Empty for `PoE` 1 or unloaded data. */
   /** Lists the config options of a game. The list is empty when no data is loaded. */
   listConfigOptions: (game: Game) => Promise<readonly ConfigSection[]>;
+  /** Lists the supported modifiers of a game for the Mod Browser popup. */
+  listModBrowserEntries: (game: Game) => Promise<readonly ModBrowserEntry[]>;
+  /** Checks whether the mod parser of `game` understands each custom modifier line. */
+  checkCustomModLines: (game: Game, lines: readonly string[]) => Promise<readonly boolean[]>;
+  /** The stat change of setting a config checkbox or list entry, without a change to the build. */
+  previewConfigValue: (id: string, value: ConfigScalar) => Promise<readonly StatDelta[]>;
+  /** The stat change of toggling the custom modifier block at `index` to `enabled`. */
+  previewCustomModBlock: (index: number, enabled: boolean) => Promise<readonly StatDelta[]>;
   listRunes: (game: Game) => Promise<readonly RuneOption[]>;
   /** The gems of the game, sorted by name. Empty when its data is not loaded. */
   listGems: (game: Game) => Promise<readonly GemOption[]>;
@@ -344,6 +371,8 @@ interface IpcClient extends TopicCommands {
   setActiveConfigSet: (setId: number) => Promise<BuildView>;
   /** Selects the tree spec and item, skill, and config sets in one undoable edit. */
   switchLoadout: (selection: LoadoutSelection) => Promise<BuildView>;
+  /** Creates, renames, copies, customizes, deletes, or reorders a loadout in one undoable edit. */
+  editLoadout: (edit: LoadoutEdit) => Promise<BuildView>;
   createSet: (kind: SetKind, title: string | null, activate: boolean) => Promise<BuildView>;
   duplicateSet: (input: DuplicateSetInput) => Promise<BuildView>;
   renameSet: (kind: SetKind, setId: number, title: string) => Promise<BuildView>;
@@ -425,6 +454,7 @@ export type {
   Game,
   GameInfo,
   IpcClient,
+  ItemSetSummary,
   NamedSetSummary,
   TreeSpecSummary,
   PickRequest,
@@ -447,6 +477,7 @@ export type {
   GemDiff,
   ItemDiffSummary,
   ItemSlotDiff,
+  LoadoutEdit,
   LoadoutSelection,
   MasteryChange,
   NamedLoadout,
@@ -465,15 +496,19 @@ export type {
   ComparePowerRow,
 } from "./compare/compare-tab";
 export type {
+  BreakdownCellTooltip,
+  BreakdownCellView,
   BreakdownComponent,
   BreakdownEntry,
   BreakdownModType,
+  BreakdownTableView,
   BreakdownUnit,
   BreakdownView,
   CalcCellView,
   CalcMode,
   CalcRowView,
   CalcSectionView,
+  CalcSubSectionView,
   CalcsInspectView,
   CalcsSkillTarget,
   CellBreakdown,
@@ -482,7 +517,7 @@ export type {
   StatBreakdown,
   TextSpan,
 } from "./calcs";
-export type { ConfigValue, CustomModBlockView, PartyEdit } from "./config";
+export type { ConfigValue, CustomModBlockView, ModBrowserEntry, PartyEdit } from "./config";
 export type {
   AddGemInput,
   GemColor,
@@ -526,6 +561,7 @@ export type {
 } from "./items";
 export type {
   BuildFileCommands,
+  BuildInputKind,
   BuildLink,
   ImportTarget,
   SavedBuildEntry,
@@ -540,6 +576,7 @@ export type {
 } from "./build-files";
 export type { ClassChangeInput, SetBuildHeaderInput, SetCharacterChoicesInput } from "./character";
 export type { ExtraTreeImage, GameAssetManifest, SpriteRect } from "./assets";
+export type { MonsterLibrary, SkillChoices, SkillChoicesUpdate } from "./skill-choices";
 export type {
   AllocationCounts,
   AllocMode,

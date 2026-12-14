@@ -44,4 +44,12 @@ describe(parseTreeNodeView, () => {
       parseTreeNodeView({ ...SOCKET, variant_requirement: { effect_id: 1 } }, COMMAND, 0),
     ).toThrow("node_id");
   });
+
+  it("reads the class that a PoE 1 class start offers", () => {
+    const start = { ...SOCKET, choice: { class_name: "Shadow", kind: "class" }, kind: "start" };
+    expect(parseTreeNodeView(start, COMMAND, 0)).toStrictEqual(start);
+    expect(() => parseTreeNodeView({ ...start, choice: { kind: "class" } }, COMMAND, 0)).toThrow(
+      "class_name",
+    );
+  });
 });

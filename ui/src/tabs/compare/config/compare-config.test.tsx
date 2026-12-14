@@ -17,8 +17,8 @@ function row(name: string): HTMLElement {
   return screen.getByRole("group", { name });
 }
 
-function bandit(side: string): HTMLSelectElement {
-  return within(row("Bandit quest:")).getByLabelText<HTMLSelectElement>(side);
+function bandit(side: string): HTMLElement {
+  return within(row("Bandit quest:")).getByRole("combobox", { name: side });
 }
 
 function toggle(name: string, side: string): void {
@@ -69,12 +69,13 @@ describe("config comparison", () => {
   it("changes the bandit of the compared build only", async () => {
     const client = await renderLoadedPoe1();
     await openConfigView();
-    fireEvent.change(bandit("Compared build"), { target: { value: "Oak" } });
+    fireEvent.click(bandit("Compared build"));
+    fireEvent.click(screen.getByRole("option", { name: "Help Oak" }));
     await vi.waitFor(() => {
-      expect(bandit("Compared build").value).toBe("Oak");
+      expect(bandit("Compared build").textContent).toBe("Help Oak");
     });
     expect(row("Bandit quest:").dataset["differs"]).toBe("true");
-    expect(bandit("Your build").value).toBe("None");
+    expect(bandit("Your build").textContent).toBe("Kill all");
     const active = await currentBuild(client);
     expect(active.bandit).toBeNull();
   });

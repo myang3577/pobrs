@@ -127,6 +127,7 @@ function treeBarControls(props: TreeBarControlsProps): TreeBarControls {
         )}
         {hasBuild && tree !== undefined && onResetTree !== undefined && (
           <ResetTreeControl
+            key={`${props.buildGeneration}:${specs?.active}`}
             game={props.game}
             onReset={onResetTree}
             onRemoveTattoos={props.onRemoveTattoos}
