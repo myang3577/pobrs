@@ -13,7 +13,7 @@ use pob_data_gen::display::{
 };
 use serde::Serialize;
 
-use super::actor::Actor;
+use super::actor::{Actor, MINION_PREFIX};
 
 /// A section of the Calcs tab with at least one row.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -76,8 +76,9 @@ pub struct TextSpan {
     pub color: Option<String>,
 }
 
-/// The lists of effects that have a breakdown: its name, which is also the id of the list, and
-/// the label of the list (`CalcsTab.lua:141-143`).
+/// The lists of effects that have a breakdown: its name, which is also the id of the list of the
+/// player, and the label of the list (`CalcsTab.lua:141-143`). The id of the list of the minion
+/// has the prefix `Minion.`, as its text output.
 const EFFECT_LISTS: [(&str, &str); 2] = [
     ("SkillBuffs", "Aura and Buff Skills"),
     ("SkillDebuffs", "Curses and Debuffs"),
@@ -111,7 +112,7 @@ pub(crate) struct CalcSections<'a> {
     pub(super) game: Game,
     pub(super) actor: Actor<'a>,
     pub(super) player: Actor<'a>,
-    pub(super) has_minion: bool,
+    pub(super) minion: Option<Actor<'a>>,
     pub(super) mods: HashMap<&'a ModQuery, &'a ModQueryResult>,
 }
 
@@ -127,19 +128,32 @@ impl<'a> CalcSections<'a> {
 
     /// Whether the skill has a minion.
     pub(crate) const fn has_minion(&self) -> bool {
-        self.has_minion
+        self.minion.is_some()
     }
 
-    /// The breakdown of the cell with the id `id`, or of the list of effects with the id `id`.
+    /// The actor and the list of effects of the id `id`: `SkillBuffs` of the player, or
+    /// `Minion.SkillBuffs` of the minion.
+    fn effect_list(&self, id: &str) -> Option<(Actor<'a>, &'static (&'static str, &'static str))> {
+        let (actor, name) = match id.strip_prefix(MINION_PREFIX) {
+            Some(name) => (self.minion?, name),
+            None => (self.player, id),
+        };
+        let list = EFFECT_LISTS.iter().find(|(list, _)| *list == name)?;
+        Some((actor, list))
+    }
+
+    /// The breakdown of the cell with the id `id`, or of the list of effects with the id `id`. The
+    /// list belongs to the actor that its id names, not to the shown actor: the Calcs comparison
+    /// shows the lists of the player when it shows the minion (`DrawSkillBreakdownPanel`).
     pub(crate) fn cell_breakdown(
         &self,
         data: &'a DisplayData,
         id: &str,
     ) -> Option<CellBreakdown<'a>> {
-        if let Some(&(name, label)) = EFFECT_LISTS.iter().find(|(name, _)| *name == id) {
+        if let Some((actor, &(name, label))) = self.effect_list(id) {
             let part = CellPart {
                 label: None,
-                breakdown: self.actor.breakdown(name).map(Cow::Borrowed),
+                breakdown: actor.breakdown(name).map(Cow::Borrowed),
                 mods: None,
                 explicit_mod_type: None,
                 multi_stat: true,

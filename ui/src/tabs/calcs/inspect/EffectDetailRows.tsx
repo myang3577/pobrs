@@ -57,9 +57,10 @@ function activeAttr(active: boolean): "true" | undefined {
   return undefined;
 }
 
-function breakdownIdOf(row: EffectRowSpec, text: string): string | undefined {
+/** The id of the breakdown of a row. As the text, it has the prefix of the shown actor. */
+function breakdownIdOf(row: EffectRowSpec, prefix: string, text: string): string | undefined {
   if (row.breakdown !== undefined && text !== "") {
-    return row.breakdown;
+    return `${prefix}${row.breakdown}`;
   }
   return undefined;
 }
@@ -129,7 +130,7 @@ function EffectDetailRows({
       />
       {visible.map((row) => {
         const text = strings[`${prefix}${row.output}`] ?? "";
-        const id = breakdownIdOf(row, text);
+        const id = breakdownIdOf(row, prefix, text);
         const active =
           id !== undefined &&
           (cells.pinnedCell === id || (cells.pinnedCell === undefined && cells.hoveredCell === id));
