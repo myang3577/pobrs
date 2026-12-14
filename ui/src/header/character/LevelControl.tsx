@@ -9,6 +9,7 @@
 import type { BuildView } from "../../backend/types";
 import { ConfigNumberInput } from "../../tabs/config/ConfigNumberInput";
 import type { JSX } from "react";
+import { experienceMultiplierTooltip } from "./experience-multiplier";
 
 const MIN_LEVEL = 1;
 const MAX_LEVEL = 100;
@@ -34,21 +35,10 @@ function modeLabel(auto: boolean): string {
   return "Manual";
 }
 
-/** The character level, and whether it follows the allocated passive points. */
+/** The level mode button and character level input, in upstream `Build.lua` order. */
 function LevelControl({ build, onSetLevel }: LevelControlProps): JSX.Element {
   return (
     <div className="header-field">
-      <span className="muted">Lv</span>
-      <ConfigNumberInput
-        key={`${build.game}:${build.level}`}
-        name="Character level"
-        className="header-level"
-        min={MIN_LEVEL}
-        max={MAX_LEVEL}
-        integer
-        value={String(build.level)}
-        onCommit={onSetLevel}
-      />
       <button
         type="button"
         aria-label="Automatic level"
@@ -60,6 +50,18 @@ function LevelControl({ build, onSetLevel }: LevelControlProps): JSX.Element {
       >
         {modeLabel(build.level_auto)}
       </button>
+      <span className="muted">Level</span>
+      <ConfigNumberInput
+        key={`${build.game}:${build.level}`}
+        name="Character level"
+        className="header-level"
+        min={MIN_LEVEL}
+        max={MAX_LEVEL}
+        integer
+        title={experienceMultiplierTooltip(build.level)}
+        value={String(build.level)}
+        onCommit={onSetLevel}
+      />
     </div>
   );
 }

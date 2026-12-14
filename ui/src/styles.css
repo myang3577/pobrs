@@ -110,12 +110,16 @@ label.check {
 }
 
 .config-sections {
-  columns: 20rem;
-  column-gap: 0.75rem;
+  display: grid;
+  grid-auto-columns: min(100%, 360px);
+  column-gap: 10px;
+  align-items: start;
 }
 
 .config-section {
   display: block;
+  grid-row: 1;
+  min-width: 0;
 }
 
 .config-section summary {
@@ -124,62 +128,181 @@ label.check {
 }
 
 .config-heading {
-  break-inside: avoid;
-}
-
-.config-heading h4 {
   margin: 0.4rem 0 0.1rem;
 }
 
 .config-option {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  position: relative;
   padding: 0.2rem 0;
-  break-inside: avoid;
 }
 
-.config-heading .config-option {
-  padding-left: 0.75rem;
+.config-option > :is(label, .field) {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.config-option > :where(label, .field) > span {
+  text-align: right;
+}
+
+.config-option input[type="checkbox"] {
+  justify-self: start;
+}
+
+.config-option[data-changed="true"] :is(input, .config-list-button) {
+  outline: 1px solid var(--accent);
+}
+
+.config-option[data-invalid="true"] :is(input, .config-list-button) {
+  outline-color: var(--danger);
+}
+
+.config-option[data-active-source="true"] > :is(label, .field) {
+  color: var(--ok);
+}
+
+.config-option[data-invalid="true"] > :is(label, .field) {
+  color: var(--danger);
+}
+
+.config-option-tooltip {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 20;
+  min-width: 18rem;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.85rem;
+  white-space: pre-line;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+/* An open list covers the space below the row. */
+.config-option-tooltip[data-list-open="true"] {
+  top: 0;
+  left: calc(100% + 0.5rem);
+}
+
+.config-option-tooltip [data-tone="tip"] {
+  color: var(--ok);
+}
+
+.config-option-tooltip [data-tone="danger"] {
+  color: var(--danger);
+}
+
+.config-option-diff {
+  margin-top: 0.3rem;
+  padding-top: 0.3rem;
+  border-top: 1px solid var(--border);
 }
 
 .custom-mods {
-  flex-direction: column;
-  flex-wrap: nowrap;
-  align-items: flex-start;
+  display: block;
 }
 
-.calc-sections {
-  margin-bottom: 1rem;
+.calcs-tab-panel {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
 }
 
-.calc-columns {
-  columns: 17rem;
-  column-gap: 0.75rem;
-  margin-bottom: 0.75rem;
+.calcs-scroll-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.calcs-search {
+  position: absolute;
+  left: 4px;
+  top: 5px;
+  width: 260px;
+  height: 20px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+}
+
+.calcs-search-input {
+  width: 100%;
+  height: 20px;
+  padding: 0 20px 0 6px;
+  font-size: 0.8rem;
+  box-sizing: border-box;
+}
+
+.calcs-search-clear {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  line-height: 1;
+  font-size: 0.72rem;
+}
+
+.calc-sections-canvas {
+  position: relative;
+}
+
+.calc-section-slot {
+  position: absolute;
+  box-sizing: border-box;
 }
 
 .calc-section {
-  margin-bottom: 0.75rem;
-  break-inside: avoid;
+  padding: 0;
+  overflow: hidden;
 }
 
-.calc-section[data-wide="true"] {
-  column-span: all;
-  overflow-x: auto;
+.calc-subsection + .calc-subsection {
+  border-top: 1px solid var(--border);
 }
 
-.calc-section section + section {
-  margin-top: 0.5rem;
+.calc-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 2px 3px 2px 4px;
+  min-height: 20px;
+  border-bottom: 1px solid var(--border);
 }
 
-.calc-section summary {
-  cursor: pointer;
+.calc-section-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.calc-section-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.calc-toggle-btn,
+.calc-popout-btn {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  line-height: 1;
+  font-size: 0.75rem;
 }
 
 .calc-extra {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -190,11 +313,122 @@ label.check {
   border-radius: 4px;
 }
 
-.calc-card h3,
-.stat-inspector h3 {
-  margin: 0 0 0.25rem;
-  font-size: 0.9rem;
+.calc-card.calc-section {
+  padding: 0;
+  border-radius: 2px;
+}
+
+.calc-card h3 {
+  margin: 0;
+  font-size: 0.85rem;
   color: var(--accent);
+}
+
+[data-search-match="true"] {
+  color: #ffe066;
+}
+
+.calcs-int-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.calcs-int-input {
+  width: 52px;
+  height: 18px;
+  padding: 0 4px;
+  font-size: 0.8rem;
+  box-sizing: border-box;
+}
+
+.calcs-int-step {
+  width: 16px;
+  height: 18px;
+  padding: 0;
+  line-height: 1;
+  font-size: 0.75rem;
+}
+
+.calcs-select {
+  height: 20px;
+  padding: 0 4px;
+  font-size: 0.8rem;
+}
+
+.calcs-select-wide {
+  width: 300px;
+  max-width: 100%;
+}
+
+.calcs-select-part {
+  width: 250px;
+  max-width: 100%;
+}
+
+.calcs-select-minion {
+  width: 160px;
+  max-width: 100%;
+}
+
+.calcs-select-minion-skill {
+  width: 200px;
+  max-width: 100%;
+}
+
+.calcs-select-mode {
+  width: 120px;
+  max-width: 100%;
+}
+
+.calcs-group-select-wrap {
+  position: relative;
+  display: inline-block;
+}
+
+.calcs-group-tooltip-anchor {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  margin-top: 2px;
+  z-index: 30;
+}
+
+.calcs-library-btn {
+  height: 20px;
+  padding: 0 6px;
+  font-size: 0.78rem;
+}
+
+.calc-section-overlay {
+  position: fixed;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.65);
+}
+
+.calc-overlay-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 22px;
+  padding: 0 3px;
+  background: rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--border);
+  cursor: move;
+  user-select: none;
+}
+
+.calc-overlay-grip {
+  flex: 1;
+}
+
+.calc-overlay-close {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  line-height: 1;
+  font-size: 0.8rem;
 }
 
 [data-tone="life"],
@@ -364,21 +598,25 @@ th button {
   font-size: 0.85rem;
 }
 
-/* The save confirmation shows over the page, so the top bar does not change its height. */
-.saved-notice {
-  position: absolute;
-  top: calc(100% + 0.6rem);
-  left: 0;
-  z-index: 30;
-  background: var(--panel);
+/* A long name shrinks, so the top bar stays on one row. */
+.header-build-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: 1 1 9rem;
+  min-width: 0;
+  max-width: max-content;
+  font-size: 0.85rem;
+}
+
+.header-build-name > .muted {
+  flex-shrink: 0;
   white-space: nowrap;
 }
 
-/* A long name shrinks, so the top bar stays on one row. */
 .build-name {
-  flex: 1 1 5rem;
-  min-width: 0;
-  max-width: max-content;
+  flex: 0 1 auto;
+  min-width: 4rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -438,16 +676,16 @@ th button {
   gap: 0.25rem;
 }
 
+/* Upstream's rows of tab buttons: 134, 58, and 100 px wide on the first row, and four buttons of
+   72 px on the other rows. */
 .sidebar-tab-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
   gap: 0.25rem;
 }
 
-.sidebar-compare {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.3rem;
+.sidebar-tab-row:first-child {
+  grid-template-columns: 134fr 58fr 100fr;
 }
 
 .sidebar {
@@ -455,6 +693,65 @@ th button {
   min-height: 0;
   overflow-y: auto;
   padding: 0 0.75rem 0.75rem;
+}
+
+.sidebar-footer {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.5rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+
+.sidebar-footer-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.about-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-bottom: 0.75rem;
+}
+
+.save-as-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.save-as-name {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.save-as-folder-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.35rem;
+}
+
+.save-as-folder-bar select {
+  margin-left: auto;
+}
+
+.save-as-new-folder {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.35rem;
+}
+
+.save-as-folder-list {
+  min-height: 6rem;
+  max-height: 14rem;
+  overflow-y: auto;
 }
 
 .stat-group h3 {
@@ -477,8 +774,23 @@ th button {
   display: inline-block;
 }
 
-.config-search input[type="search"] {
-  flex: 1;
+.config-search-field {
+  position: relative;
+  flex: 0 1 360px;
+}
+
+.config-search-field input {
+  width: 100%;
+  padding-right: 2rem;
+}
+
+.config-search-field input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.config-search-field button {
+  position: absolute;
+  inset: 0 0 0 auto;
 }
 
 .stat-row {
@@ -514,12 +826,6 @@ th button {
 
 .stat-group dl + dl {
   margin-top: 0.4rem;
-}
-
-.build-warnings ul {
-  margin: 0;
-  padding-left: 1rem;
-  color: var(--warn);
 }
 
 .stat-row dd {
@@ -1233,48 +1539,222 @@ td {
   font-variant-numeric: tabular-nums;
 }
 
-.notes-toolbar,
-.notes-color-buttons {
+.point-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.15rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.point-summary-button {
+  cursor: pointer;
+}
+
+.point-summary-ascendancy {
+  margin-left: 0.35rem;
+}
+
+.custom-mod-add-group {
+  margin: 0.4rem 0;
+}
+
+.custom-mod-block {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 0.4rem;
+}
+
+.custom-mod-header {
+  display: flex;
+  align-items: center;
   gap: 0.35rem;
 }
 
-.notes-text {
+.custom-mod-delete {
+  color: var(--danger);
+  padding: 0.1rem 0.4rem;
+}
+
+.custom-mod-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.custom-mod-add {
+  white-space: nowrap;
+}
+
+.custom-mod-enable {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.custom-mod-tooltip {
+  left: auto;
+  right: 0;
+}
+
+.custom-mod-editor {
   display: grid;
-  max-height: 65vh;
-  min-height: 16rem;
+  height: 80px;
+  min-height: 40px;
+  max-height: 600px;
   overflow-y: auto;
+  resize: vertical;
   border: 1px solid var(--border);
+  border-radius: 3px;
   background: var(--panel);
 }
 
-/* The text area lies over the colored text. Both must wrap the text at the same places. */
-.notes-text > pre,
-.notes-text > textarea {
+.custom-mod-editor > pre,
+.custom-mod-editor > textarea {
   grid-area: 1 / 1;
   margin: 0;
-  padding: 0.5rem;
+  padding: 0.3rem 0.45rem;
   overflow: hidden;
   border: 0;
   background: transparent;
-  color: #fff;
   font: inherit;
+  font-size: 0.85rem;
   letter-spacing: normal;
-  line-height: 1.4;
+  line-height: 1.35;
   overflow-wrap: break-word;
   resize: none;
   tab-size: 4;
   white-space: pre-wrap;
 }
 
-.notes-text > textarea {
+.custom-mod-editor > textarea {
   color: transparent;
-  caret-color: #fff;
+  caret-color: var(--text);
 }
 
-.notes-code {
-  opacity: 0.55;
+.custom-mod-line[data-status="supported"] {
+  color: var(--stat-mana);
+}
+
+.custom-mod-line[data-status="unsupported"] {
+  color: var(--stat-negative);
+}
+
+.mod-browser-list-wrap {
+  position: relative;
+}
+
+.mod-browser-list {
+  height: 454px;
+  max-height: 55vh;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+}
+
+.mod-browser-spacer {
+  position: relative;
+  width: 100%;
+}
+
+.mod-browser-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: block;
+  width: 100%;
+  padding: 0 0.5rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--stat-mana);
+  font-size: 0.85rem;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mod-browser-row:hover {
+  background: var(--panel-2);
+}
+
+.mod-browser-row[aria-selected="true"] {
+  background: var(--panel-2);
+  outline: 1px solid var(--accent);
+}
+
+.mod-browser-empty {
+  padding: 0.5rem;
+  color: var(--muted);
+}
+
+.mod-browser-sources {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  z-index: 20;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.8rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.mod-browser-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.mod-browser-search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.mod-browser-search-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.mod-browser-search-field > input {
+  flex: 1;
+}
+
+.mod-browser-actions {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.mod-browser-help {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
+.mod-browser-help-tooltip {
+  position: absolute;
+  bottom: calc(100% + 0.35rem);
+  z-index: 20;
+  width: min(32rem, 85vw);
+  padding: 0.5rem 0.7rem;
+  font-size: 0.85rem;
+  white-space: pre-line;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  pointer-events: none;
 }
 
 .builds-save {
@@ -1296,26 +1776,35 @@ td {
 .builds-list {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  max-height: 50vh;
   margin: 0;
   padding: 0;
+  overflow-y: auto;
   list-style: none;
+  border: 1px solid var(--border);
 }
 
-.builds-list li {
+/* The two columns of upstream `BuildListControl`: the name, and the level and class. */
+.builds-list > [role="option"] {
   display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.5rem;
+  padding: 0.2rem 0.4rem;
+  border-bottom: 1px solid var(--border);
+  cursor: default;
 }
 
-.builds-list li[data-kind="folder"] .builds-row > span::before {
-  content: "📁 ";
+.builds-list > [role="option"] > span:first-child {
+  flex: 1;
+  overflow-wrap: anywhere;
 }
 
-.builds-row,
+.builds-list > [aria-selected="true"] {
+  background: var(--border);
+}
+
 .builds-entry-form,
 .builds-toolbar,
-.builds-new-folder,
+.builds-files,
 .builds-path {
   display: flex;
   flex-wrap: wrap;
@@ -1329,21 +1818,27 @@ td {
   border: 1px solid var(--border);
 }
 
-.builds-path {
+.builds-entry-form p {
   flex-basis: 100%;
+  margin: 0;
 }
 
 .builds-path [aria-current="true"] {
   font-weight: bold;
 }
 
-.builds-row > span {
+.builds-search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.builds-search input {
   flex: 1;
-  overflow-wrap: anywhere;
 }
 
 /* Upstream greys the label of a cut entry until the paste. */
-.builds-list li[data-cut="true"] .builds-row > span {
+.builds-list > [data-cut="true"] > span:first-child {
   color: #c0b0b0;
 }
 
@@ -1590,22 +2085,6 @@ button.danger {
   font-variant-numeric: tabular-nums;
 }
 
-.sidebar-flasks {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.sidebar-flasks .check {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.85rem;
-}
-
 /* The name of a gem that has no enabled control to focus. */
 .gem-name {
   margin-left: 0.4rem;
@@ -1654,40 +2133,6 @@ button.danger {
 
 .stat-delta[data-direction="negative"] {
   color: var(--danger);
-}
-
-.baseline-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.baseline-picker {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-/* A long build name stays inside the sidebar. */
-.sidebar-compare .baseline-chip,
-.sidebar-compare .baseline-picker {
-  flex-wrap: wrap;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.sidebar-compare .baseline-chip {
-  border-radius: 8px;
-}
-
-.baseline-picker select {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.baseline-error {
-  margin: 0;
-  padding: 0.15rem 0.5rem;
 }
 
 .gem-picker {
@@ -1915,8 +2360,7 @@ button.danger {
   color: var(--accent);
 }
 
-.stat-row[data-selected="true"],
-.stat-inspector tr[data-selected="true"] {
+.stat-row[data-selected="true"] {
   background: rgba(212, 175, 55, 0.12);
 }
 
@@ -1932,32 +2376,66 @@ button.danger {
   margin: 0;
 }
 
-.calcs-effect-lists {
-  display: grid;
-  gap: 0.25rem;
-  margin: 0 0 0.75rem;
+.calc-breakdown-popup {
+  position: fixed;
+  z-index: 60;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  max-height: 100vh;
+  overflow-y: auto;
+  padding: 4px 6px;
+  background: var(--panel);
+  border: 2px solid #55aa55;
+  box-sizing: border-box;
 }
 
-.calcs-effect-lists div {
-  display: flex;
-  gap: 0.5rem;
+.calc-breakdown-popup[data-pinned="true"] {
+  border-color: #40ff40;
 }
 
-.calcs-effect-lists dt {
-  color: var(--muted);
+.calc-breakdown-part + .calc-breakdown-part {
+  margin-top: 8px;
 }
 
-.calcs-effect-lists dd {
-  margin: 0;
+.breakdown-cell-tooltip {
+  position: fixed;
+  z-index: 80;
+  padding: 4px 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+  pointer-events: none;
+  white-space: nowrap;
 }
 
-.full-dps-skills {
-  margin-bottom: 1rem;
-}
-
-.full-dps-skills summary {
-  cursor: pointer;
+.breakdown-cell-tooltip-title {
   font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.breakdown-cell-tooltip-item,
+.breakdown-cell-tooltip-node {
+  padding: 0;
+  white-space: normal;
+}
+
+.passive-node-preview {
+  width: 304px;
+  background: var(--panel);
+  border: 2px solid var(--text);
+  box-sizing: border-box;
+}
+
+.passive-node-preview-canvas {
+  display: block;
+  width: 300px;
+  height: 300px;
+}
+
+.passive-node-preview-label {
+  padding: 2px 4px;
+  font-size: 0.78rem;
+  text-align: center;
 }
 
 /* It stays in view, as a cell far down the tab opens it. */
@@ -2042,24 +2520,46 @@ button.danger {
 
 .calc-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
+}
+
+.calc-label-col {
+  width: 134px;
 }
 
 .calc-table th,
 .calc-table td {
-  padding: 0.1rem 0.5rem 0.1rem 0;
+  padding: 1px 4px;
   text-align: left;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.calc-table td {
+  border-left: 1px solid var(--border);
+}
+
+.calc-table td[data-active="true"] {
+  outline: 1px solid #40ff40;
+  outline-offset: -1px;
 }
 
 .calc-table th[scope="row"] {
-  width: 9.5rem;
+  width: 134px;
+  text-align: right;
+  padding-right: 4px;
 }
 
-.calc-table th[scope="row"]:not([data-tone]) {
+.calc-table th[scope="row"]:not([data-tone]):not([data-search-match="true"]) {
   color: var(--muted);
+}
+
+.calcs-skill-details-table td {
+  overflow: visible;
 }
 
 .breakdown-table {
@@ -2068,11 +2568,25 @@ button.danger {
   font-size: 0.85rem;
 }
 
+.breakdown-table-fit {
+  width: auto;
+}
+
 .breakdown-table th,
 .breakdown-table td {
-  padding: 0.25rem 0.5rem;
+  padding: 0.2rem 0.45rem;
   border-bottom: 1px solid var(--border);
   text-align: left;
+  white-space: nowrap;
+}
+
+.breakdown-table-fit td[data-align="right"] {
+  text-align: right;
+}
+
+.breakdown-table-fit td[data-interactive="true"]:hover {
+  outline: 1px solid #40ff40;
+  outline-offset: -1px;
 }
 
 .breakdown-lines {
@@ -2286,30 +2800,51 @@ button.danger {
   padding-left: 1rem;
 }
 
-.loadout-pickers {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.loadouts-select {
+  max-width: 12rem;
+}
+
+.loadout-manage-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.loadout-manage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-height: 11rem;
+  max-height: 16rem;
+  margin: 0.4rem 0;
+  padding: 0.25rem;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+}
+
+.loadout-row-button,
+.monster-row-button {
+  width: 100%;
+  text-align: left;
+}
+
+.loadout-manage-list li.selected .loadout-row-button,
+.monster-library-list li.selected .monster-row-button {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.loadout-dialog-form {
+  display: flex;
+  flex-direction: column;
   gap: 0.5rem;
 }
 
-.loadout-presets h3 {
-  margin: 0;
-}
-
-.loadout-presets ul {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
+.loadout-help ol {
   margin: 0.4rem 0;
-  padding: 0;
-  list-style: none;
-}
-
-.loadout-presets li,
-.loadout-preset-form {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
+  padding-left: 1.25rem;
 }
 
 .anoint-ranked-option {
@@ -2663,13 +3198,14 @@ button.danger {
   opacity: 1;
 }
 
-/* Fixed beside the sidebar: no layout shift, no clipping, and no blocked clicks. */
+/* Fixed beside the sidebar, level with the stat. A hover breakdown blocks no clicks; a pinned one
+   takes the pointer, so it scrolls. */
 .sidebar-breakdown-popover {
   position: fixed;
   z-index: 40;
-  width: 300px;
-  max-height: 320px;
-  overflow: hidden;
+  max-width: calc(100vw - 316px);
+  max-height: calc(100vh - 16px);
+  overflow: auto;
   padding: 0.5rem 0.6rem;
   border: 1px solid var(--border);
   border-radius: 4px;
@@ -2679,44 +3215,13 @@ button.danger {
   pointer-events: none;
 }
 
-.sidebar-breakdown-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  color: var(--accent);
+.sidebar-breakdown-popover[data-pinned="true"] {
+  border-color: var(--accent);
+  pointer-events: auto;
 }
 
-.sidebar-breakdown-formula {
-  margin-top: 0.2rem;
-}
-
-.sidebar-breakdown-lines {
-  margin: 0.35rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.sidebar-breakdown-lines li {
-  display: flex;
-  gap: 0.5rem;
-  white-space: nowrap;
-}
-
-.sidebar-breakdown-value {
-  flex: none;
-  min-width: 4.5rem;
-  font-family: monospace;
-  text-align: right;
-}
-
-.sidebar-breakdown-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.sidebar-breakdown-more {
-  margin-top: 0.3rem;
-  font-style: italic;
+.sidebar-breakdown-popover h3 {
+  margin: 0 0 0.25rem;
 }
 
 /* Compact controls of the top bar, the sidebar tabs, and the tree bar. They come last, so the
@@ -2738,7 +3243,7 @@ button.danger {
   flex-shrink: 0;
 }
 
-.app-header > .build-name,
+.app-header > .header-build-name,
 .app-header > .header-editors,
 .header-editors > label.header-field {
   flex-shrink: 1;
@@ -2769,7 +3274,6 @@ button.danger {
 }
 
 .sidebar-tab-row button {
-  flex: 1;
   padding: 0.2rem 0.3rem;
 }
 
@@ -2794,8 +3298,217 @@ button.danger {
   gap: 0.25rem;
 }
 
-.monster-details {
-  display: block;
+/* "Main Skill:" over a list of the full width of the sidebar. */
+.main-skill-field {
+  position: relative;
+}
+
+.main-skill-label {
+  display: grid;
+  gap: 0.15rem;
+  font-size: 0.85rem;
+}
+
+/* The minion list and its library button on one row (178 and 120 px upstream). */
+.minion-choice-row {
+  display: grid;
+  grid-template-columns: 178fr 120fr;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+/* Upstream draws a gap of 6 px between two blocks of stats. */
+.stat-actor dl + dl {
+  margin-top: 0.4rem;
+}
+
+.stat-actor-title,
+.skill-disabled {
+  margin: 0.4rem 0 0.2rem;
+  font-size: 0.9rem;
+  font-weight: normal;
+}
+
+/* Upstream's "N Warnings" line under the stat list. Its hover shows the warnings above it. */
+.sidebar-warnings {
+  position: relative;
+  flex: none;
+  padding: 0.2rem 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.sidebar-warnings-count {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--stat-negative);
+  font: inherit;
+}
+
+.sidebar-warnings-list {
+  position: absolute;
+  bottom: 100%;
+  left: 0.5rem;
+  z-index: 30;
+  width: max-content;
+  max-width: 40rem;
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel);
+}
+
+.modal.modal-monster-library {
+  width: min(56rem, 96vw);
+  max-width: 96vw;
+}
+
+.monster-library-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.15fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.monster-library-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.monster-library-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.monster-library-col-head h3 {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.monster-library-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  height: 15rem;
+  margin: 0;
+  padding: 0.25rem;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+}
+
+.monster-search-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.monster-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem;
+}
+
+.monster-filter-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.monster-filter-flags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.monster-category-checks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.monster-stats-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.monster-stats-banner {
+  padding: 0.35rem 0.5rem;
+  font-weight: 600;
+  text-align: center;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+}
+
+.monster-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.monster-stat-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.25rem 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+}
+
+.monster-stat-box-wide {
+  grid-column: 1 / -1;
+}
+
+.monster-stat-box-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.monster-stat-box-value {
+  min-height: 1.15em;
+  font-size: 0.85rem;
+}
+
+.monster-gem-level {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.monster-gem-level input {
+  width: 4rem;
+}
+
+.monster-spawns h4 {
+  margin: 0 0 0.2rem;
+  font-size: 0.85rem;
+}
+
+.monster-spawn-list {
+  height: 4.5rem;
+  margin: 0;
+  padding: 0.25rem 0.4rem;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+  font-size: 0.82rem;
+}
+
+.monster-library-note {
+  margin: 0.25rem 0;
+  text-align: center;
 }
 
 .tree-toolbar .node-power {

@@ -6,6 +6,7 @@
 /* oxlint-disable react-perf/jsx-no-new-object-as-prop */
 
 import { nodeChoicesOf, removeTattoosOf } from "./choices/tree-choice-edits";
+import type { AllocMode } from "../backend/types";
 import { ClassChangeModal } from "../header/character/ClassChangeModal";
 import { GemTooltipProvider } from "../assets/ui-art/gem-tooltip/GemTooltipProvider";
 import type { JSX } from "react";
@@ -25,6 +26,9 @@ interface TreePanelProps {
   readonly compareDiff?: TreeTabProps["compareDiff"];
   /** The jewels of the compared build. Socket tooltips show them. */
   readonly comparedJewels?: TreeTabProps["comparedJewels"];
+  /** Controlled passive allocation mode (`PoE` 2 weapon sets). */
+  readonly allocMode?: AllocMode | undefined;
+  readonly onAllocMode?: ((mode: AllocMode) => void) | undefined;
 }
 
 /**
@@ -56,7 +60,14 @@ function treeVersionControls(
 }
 
 /** The Tree tab of the workbench. */
-function TreePanel({ build, workbench, compareDiff, comparedJewels }: TreePanelProps): JSX.Element {
+function TreePanel({
+  allocMode,
+  build,
+  workbench,
+  compareDiff,
+  comparedJewels,
+  onAllocMode,
+}: TreePanelProps): JSX.Element {
   const classChange = useClassChange(build, workbench.edits.handleChangeClass);
   return (
     <GemTooltipProvider getGemTooltip={workbench.getGemTooltip} revision={workbench.assetRevision}>
@@ -85,6 +96,8 @@ function TreePanel({ build, workbench, compareDiff, comparedJewels }: TreePanelP
         nodeChoices={nodeChoicesOf(build, workbench.edits, classChange.request)}
         weaponSetNodes={build?.weapon_set_nodes}
         weaponSetCount={build?.weapon_set_count}
+        allocMode={allocMode}
+        onAllocMode={onAllocMode}
         jewelSockets={build?.jewel_sockets}
         jewelItems={build?.jewel_items}
         treeAnnotations={evaluatedTreeAnnotations(build)}

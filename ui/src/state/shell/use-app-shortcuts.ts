@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import type { Tab } from "../../workspace/Workspace";
 import { isModalOpen } from "../use-history-shortcuts";
 
-/** The tabs of Ctrl+1 to Ctrl+6, in the order of upstream `Build.lua`. */
+/** The tabs of Ctrl+1 to Ctrl+7, in the order of upstream `Build.lua`. */
 const NUMBERED_TABS: Readonly<Record<string, Tab>> = {
   Digit1: "Tree",
   Digit2: "Skills",
@@ -13,6 +13,7 @@ const NUMBERED_TABS: Readonly<Record<string, Tab>> = {
   Digit4: "Calcs",
   Digit5: "Config",
   Digit6: "Notes",
+  Digit7: "Party",
 };
 
 type AppShortcut =

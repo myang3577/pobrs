@@ -9,6 +9,7 @@ import type {
 import {
   expectArray,
   expectBoolean,
+  expectNullableNumber,
   expectNullableString,
   expectNumber,
   expectRecord,
@@ -50,7 +51,9 @@ function parseRow(value: unknown, command: string): CalcRowView {
 
 function parseSubSection(value: unknown, command: string): CalcSubSectionView {
   const obj = expectRecord(value, command, "sub section");
+  const hasColWidth = obj["col_width"] !== undefined;
   return {
+    ...(hasColWidth && { col_width: expectNullableNumber(obj, "col_width", command) }),
     collapsed: expectBoolean(obj, "collapsed", command),
     extra: parseSpans(obj, "extra", command),
     id: expectString(obj, "id", command),
@@ -61,7 +64,10 @@ function parseSubSection(value: unknown, command: string): CalcSubSectionView {
 
 function parseSection(value: unknown, command: string): CalcSectionView {
   const obj = expectRecord(value, command, "section");
+  const hasColor = obj["color"] !== undefined;
   return {
+    ...(hasColor && { color: expectString(obj, "color", command) }),
+    group: expectNumber(obj, "group", command),
     id: expectString(obj, "id", command),
     sub_sections: expectArray(obj, "sub_sections", command).map((sub) =>
       parseSubSection(sub, command),

@@ -30,9 +30,10 @@ pub use affixes::{AffixSource, AffixType, CrucibleCatalog, CrucibleMod, ItemAffi
 pub use boss_skills::{BossSkillDamage, BossSkillDef, BossSkillVersion};
 pub use cluster_jewels::{ClusterJewelDef, ClusterJewelSkillDef};
 pub use config_options::{
-    ConfigAmount, ConfigCache, ConfigChoice, ConfigEffect, ConfigMods, ConfigOption,
-    ConfigOptionKind, ConfigOptionValue, ConfigSection, ConfigSkill, ConfigUsage, ConfigVisibility,
-    ConfigVisibilityRule, RequiredChoice, ResolvedConfig, config_mods, config_with_defaults,
+    ConfigAmount, ConfigCache, ConfigChoice, ConfigEffect, ConfigHeading, ConfigMods, ConfigOption,
+    ConfigOptionKind, ConfigOptionValue, ConfigSection, ConfigShowAll, ConfigSkill, ConfigUsage,
+    ConfigVisibility, ConfigVisibilityRule, RequiredChoice, ResolvedConfig,
+    config_condition_sources, config_mods, config_with_defaults,
 };
 use items::BaseNames;
 pub use items::{

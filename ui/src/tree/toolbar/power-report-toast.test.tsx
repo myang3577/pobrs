@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import type { JSX } from "react";
 import { ToastProvider } from "../../shared/toasts/ToastProvider";
@@ -32,6 +32,23 @@ describe("power report toast", () => {
     await waitFor(() => {
       expect(screen.queryByRole("status")).toBeNull();
     });
+  });
+
+  it("leaves no toast timer when the provider unmounts while a report builds", () => {
+    vi.useFakeTimers();
+    try {
+      const initialTimers = vi.getTimerCount();
+      const { unmount } = render(
+        <ToastProvider>
+          <Probe building />
+        </ToastProvider>,
+      );
+      expect(screen.getByRole("status").textContent).toContain("Building Power Report...");
+      unmount();
+      expect(vi.getTimerCount()).toBe(initialTimers);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows nothing while no report builds", () => {

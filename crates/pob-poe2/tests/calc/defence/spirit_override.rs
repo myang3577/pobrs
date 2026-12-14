@@ -62,6 +62,7 @@ Implicits: 0
     };
     let gear = ModQuery {
         names: vec!["Spirit".to_owned()],
+        is_list: false,
         mod_type: Some(ModType::Base),
         cfg: None,
         enemy: false,

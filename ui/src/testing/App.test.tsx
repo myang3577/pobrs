@@ -11,7 +11,6 @@
 
 import {
   POE1_XML,
-  currentBuild,
   findHeader,
   importBuild,
   loadData,
@@ -19,9 +18,7 @@ import {
   openConfigTab,
   openTab,
   renderApp,
-  submitImport,
 } from "./test-support";
-import { calcRows, visibleCalcRows } from "../tabs/calcs/calc-rows";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { App } from "../App";
@@ -32,13 +29,6 @@ const POE2_XML = '<PathOfBuilding2><Build level="90"/></PathOfBuilding2>';
 
 function pressed(name: string): string | null {
   return screen.getByRole("button", { name }).getAttribute("aria-pressed");
-}
-
-function calcNames(): string[] {
-  return screen
-    .getAllByRole("row")
-    .slice(1)
-    .map((row) => row.firstElementChild?.textContent ?? "");
 }
 
 describe("workbench", () => {
@@ -62,13 +52,6 @@ describe("workbench", () => {
     expect(screen.getByText(/Load game data for this game/u)).toBeInstanceOf(HTMLElement);
   });
 
-  it("shows an error banner for invalid input", async () => {
-    await renderApp();
-    submitImport("x");
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("not build XML");
-  });
-
   it("shows Spirit for PoE 2 only", async () => {
     await renderApp();
     await loadData("PoE 1");
@@ -76,15 +59,15 @@ describe("workbench", () => {
 
     await importBuild(POE1_XML);
     const sidebar = await screen.findByRole("complementary", { name: "Build stats" });
-    await within(sidebar).findByText("Hit DPS");
-    expect(within(sidebar).queryByText("Total Spirit")).toBeNull();
-    expect(within(sidebar).getByText("Spell Block Chance")).toBeInstanceOf(HTMLElement);
+    await within(sidebar).findByText("Hit DPS:");
+    expect(within(sidebar).queryByText("Total Spirit:")).toBeNull();
+    expect(within(sidebar).getByText("Spell Block Chance:")).toBeInstanceOf(HTMLElement);
 
     await importBuild(POE2_XML);
-    const spirit = await within(sidebar).findByText("Total Spirit");
+    const spirit = await within(sidebar).findByText("Total Spirit:");
     expect(spirit).toBeInstanceOf(HTMLElement);
-    expect(within(sidebar).getByText("Deflect Chance")).toBeInstanceOf(HTMLElement);
-    expect(within(sidebar).queryByText("Spell Block Chance")).toBeNull();
+    expect(within(sidebar).getByText("Deflect Chance:")).toBeInstanceOf(HTMLElement);
+    expect(within(sidebar).queryByText("Spell Block Chance:")).toBeNull();
   });
 
   it("formats sidebar stats and overcap", async () => {
@@ -92,10 +75,12 @@ describe("workbench", () => {
     await loadData("PoE 1");
     await importBuild(POE1_XML);
 
-    const fire = await screen.findByText("Fire Resistance");
+    const fire = await screen.findByText("Fire Resistance:");
     expect(fire.closest(".stat-row")?.textContent).toContain("75% (+12%)");
-    expect(screen.getByText("Crit Multiplier").closest(".stat-row")?.textContent).toContain("250%");
-    expect(screen.getByText("Total Life").closest(".stat-row")?.textContent).toContain("4,210");
+    expect(screen.getByText("Crit Multiplier:").closest(".stat-row")?.textContent).toContain(
+      "250%",
+    );
+    expect(screen.getByText("Total Life:").closest(".stat-row")?.textContent).toContain("4,210");
   });
 
   it("starts a blank build of the other game on a game switch", async () => {
@@ -152,28 +137,19 @@ describe("workbench", () => {
     );
   });
 
-  it("filters and sorts the calcs table", async () => {
+  it("highlights matching labels in the Calcs tab with Search", async () => {
     await renderApp();
     await loadData("PoE 1");
     await importBuild(POE1_XML);
     openTab("Calcs");
 
-    expect(calcNames()).toContain("Pathfinder");
-    expect(calcNames()).toContain("MainSkillName");
-
-    fireEvent.change(screen.getByLabelText("Search stats"), { target: { value: "resist" } });
-    expect(calcNames()).toStrictEqual([
-      "ChaosResist",
-      "ColdResist",
-      "FireResist",
-      "FireResistOverCap",
-      "LightningResist",
-    ]);
-
-    fireEvent.click(screen.getByRole("button", { name: "Name" }));
-    expect(calcNames()[0]).toBe("LightningResist");
-    fireEvent.click(screen.getByRole("button", { name: "Value" }));
-    expect(calcNames()[0]).toBe("ChaosResist");
+    await screen.findByRole("region", { name: "Skill Hit Damage" });
+    const search = screen.getByLabelText("Search");
+    fireEvent.change(search, { target: { value: "skill dps" } });
+    const highlighted = [...document.querySelectorAll('[data-search-match="true"]')].map(
+      (el) => el.textContent,
+    );
+    expect(highlighted).toContain("Skill DPS:");
   });
 
   it("asks for game data before showing the tree", async () => {
@@ -195,15 +171,6 @@ describe("workbench", () => {
 
     fireEvent.mouseLeave(canvas);
     expect(screen.queryByRole("tooltip")).toBeNull();
-  });
-
-  it("sorts null calc values deterministically", async () => {
-    const client = createMockClient();
-    await client.importBuild(POE1_XML, "new");
-    const build = await currentBuild(client);
-    const withNulls = { ...build, stats: { Alpha: null, Beta: 10, Gamma: null } };
-    const asc = visibleCalcRows(calcRows(withNulls), "", { descending: false, key: "value" });
-    expect(asc.map((row) => row.name)).toStrictEqual(["Alpha", "Gamma", "Beta"]);
   });
 
   it("updates app status even when getBuildView fails", async () => {

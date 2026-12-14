@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { TreeSpecSummary } from "../../../backend/types";
 
 interface SpecSelection {
@@ -19,13 +19,18 @@ interface FocusEvent {
   readonly relatedTarget: EventTarget | null;
 }
 
+interface ClickEvent {
+  readonly currentTarget: { readonly focus: () => void };
+}
+
 interface SelectState {
   readonly activeIndex: number;
+  readonly bindAnchor: (element: Element | null) => void;
   readonly open: boolean;
   readonly pointed: number;
   readonly tooltipSpec: number | undefined;
   readonly handleKey: (event: KeyEvent) => void;
-  readonly handleClick: () => void;
+  readonly handleClick: (event: ClickEvent) => void;
   readonly handleBlur: (event: FocusEvent) => void;
   readonly handleLeave: () => void;
   readonly handleHoverCurrent: () => void;
@@ -82,6 +87,7 @@ function handleDropdownKey(event: KeyEvent, actions: KeyActions): void {
     event.preventDefault();
     actions.toggle();
   } else if (event.key === "Escape" && actions.open) {
+    event.preventDefault();
     event.stopPropagation();
     actions.close();
   }
@@ -165,13 +171,18 @@ function useSelectActions(
     },
     [close, options],
   );
-  const handleClick = useCallback(() => {
-    if (open) {
-      close();
-    } else {
-      setOpen(true);
-    }
-  }, [close, open, setOpen]);
+  const handleClick = useCallback(
+    (event: ClickEvent) => {
+      if (open) {
+        close();
+      } else {
+        // WebKit does not move focus to a clicked button, so keyboard keys would miss the menu.
+        event.currentTarget.focus();
+        setOpen(true);
+      }
+    },
+    [close, open, setOpen],
+  );
   const handleBlur = useCallback(
     (event: FocusEvent) => {
       if (
@@ -224,6 +235,27 @@ function lastOptionIndex(selection: SpecSelection): number {
   return selection.sets.length;
 }
 
+function useOutsideClose(open: boolean, close: () => void): (element: Element | null) => void {
+  const anchor = useRef<Element>(undefined);
+  const bindAnchor = useCallback((element: Element | null) => {
+    anchor.current = element ?? undefined;
+  }, []);
+  useEffect(() => {
+    function onMouseDown(event: { readonly target: EventTarget | null }): void {
+      if (event.target instanceof Node && anchor.current?.contains(event.target) === false) {
+        close();
+      }
+    }
+    if (open) {
+      document.addEventListener("mousedown", onMouseDown);
+    }
+    return (): void => {
+      document.removeEventListener("mousedown", onMouseDown);
+    };
+  }, [close, open]);
+  return bindAnchor;
+}
+
 function useSpecSelect(selection: SpecSelection): SelectState {
   const [open, setOpen] = useState(false);
   const [hoveredIndex, setHoveredIndex] = useState<number>();
@@ -233,15 +265,16 @@ function useSpecSelect(selection: SpecSelection): SelectState {
     selection.sets.findIndex((set) => set.id === selection.active),
   );
   const pointed = hoveredIndex ?? activeIndex;
-  const lastIndex = lastOptionIndex(selection);
   const actions = useSelectActions(selection, { open, setClosedHover, setHoveredIndex, setOpen });
+  const bindAnchor = useOutsideClose(open, actions.close);
   const handleKey = useDropdownKeys(
-    { activeIndex, lastIndex, open, pointed },
+    { activeIndex, lastIndex: lastOptionIndex(selection), open, pointed },
     { ...actions, setHoveredIndex, setOpen },
   );
   return {
     ...actions,
     activeIndex,
+    bindAnchor,
     handleKey,
     open,
     pointed,

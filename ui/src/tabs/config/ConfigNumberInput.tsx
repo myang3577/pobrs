@@ -15,6 +15,7 @@ interface ConfigNumberInputProps {
   readonly max?: number | undefined;
   readonly integer?: boolean | undefined;
   readonly placeholder?: string | undefined;
+  readonly title?: string | undefined;
   readonly onCommit: (value: number) => Promise<boolean>;
   /** When set, committing a blank field calls `onClear` instead of reverting to `value`. */
   readonly onClear?: (() => Promise<boolean>) | undefined;
@@ -29,6 +30,16 @@ function clampBound(value: number, min: number | undefined, max: number | undefi
     result = Math.min(max, result);
   }
   return result;
+}
+
+const INTEGER_STEP = 1;
+
+/** The step of the field. A decimal field takes any decimal, as upstream does. */
+function stepOf(integer: boolean): number | "any" {
+  if (integer) {
+    return INTEGER_STEP;
+  }
+  return "any";
 }
 
 interface DraftBounds {
@@ -83,6 +94,7 @@ function ConfigNumberInput({
   max,
   integer = false,
   placeholder,
+  title,
   onCommit,
   onClear,
 }: ConfigNumberInputProps): JSX.Element {
@@ -128,8 +140,10 @@ function ConfigNumberInput({
       aria-label={name}
       className={className}
       min={min}
+      step={stepOf(integer)}
       max={max}
       placeholder={placeholder}
+      title={title}
       value={draft}
       onChange={(event) => {
         setDraft(event.target.value);

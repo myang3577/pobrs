@@ -17,6 +17,7 @@ import {
   nodePoint,
   openTab,
   renderApp,
+  submitImport,
 } from "../test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -29,9 +30,7 @@ const PANEL_NAME = "Mastery effects for mastery 9";
 
 async function waitForStat(label: string, expected: string): Promise<void> {
   await vi.waitFor(() => {
-    // The tree Power selector also has stat options.
-    const text =
-      screen.getByText(label, { ignore: "option" }).closest(".stat-row")?.textContent ?? "";
+    const text = screen.getByText(`${label}:`).closest(".stat-row")?.textContent ?? "";
     expect(text).toContain(expected);
   });
 }
@@ -123,11 +122,14 @@ describe("passive tree mastery effect selector", () => {
     // Open again, then import a build allocating mastery 9: buildGeneration closes it.
     await clickCanvasPoint(canvas, masteryPoint);
 
-    openTab("Import/Export");
-    await importBuild(
+    await submitImport(
       '<PathOfBuilding><Build level="80" className="Marauder"/><Tree activeSpec="1"><Spec classId="1" nodes="1,2,3,5,9"/></Tree></PathOfBuilding>',
     );
-    openTab("Tree");
+    fireEvent.click(await screen.findByRole("button", { name: "Don't Save" }));
+    // As upstream, the import of a calculated build opens the Tree tab.
+    await vi.waitFor(() => {
+      expect(screen.getByRole("tab", { name: "Tree" }).getAttribute("aria-selected")).toBe("true");
+    });
     expect(screen.queryByRole("complementary", { name: PANEL_NAME })).toBeNull();
   });
 

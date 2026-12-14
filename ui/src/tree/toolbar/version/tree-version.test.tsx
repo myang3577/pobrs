@@ -87,6 +87,7 @@ interface BarHandlers {
     typeof vi.fn<(version: string, keep: boolean) => Promise<boolean>>
   >;
   readonly onConvertAll: ReturnType<typeof vi.fn<(version: string) => void>>;
+  readonly onConverted: ReturnType<typeof vi.fn<(label: string) => void>>;
 }
 
 function renderBar(active: string): BarHandlers {
@@ -95,6 +96,7 @@ function renderBar(active: string): BarHandlers {
       .fn<(version: string, keep: boolean) => Promise<boolean>>()
       .mockResolvedValue(true),
     onConvertAll: vi.fn<(version: string) => void>(),
+    onConverted: vi.fn<(label: string) => void>(),
   };
   render(createElement(TreeConvertBar, { versions: versions(active), ...handlers }));
   return handlers;
@@ -117,10 +119,9 @@ describe(TreeConvertBar, () => {
     expect(buttonNames(bar)).toStrictEqual(["Convert to 3.30", "Convert all trees to 3.30"]);
     fireEvent.click(within(bar).getByRole("button", { name: "Convert to 3.30" }));
     expect(handlers.onConvert).toHaveBeenCalledExactlyOnceWith("3_30", true);
-    const message = await screen.findByRole("dialog", { name: "Tree Converted" });
-    expect(within(message).getByText(/The tree has been converted to 3\.30\./u)).toBeDefined();
-    fireEvent.click(within(message).getByRole("button", { name: "Ok" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    await vi.waitFor(() => {
+      expect(handlers.onConverted).toHaveBeenCalledExactlyOnceWith("3.30");
+    });
   });
 
   it("converts all trees from the Convert all to Version popup", () => {

@@ -1,7 +1,10 @@
 // Mock lists mirror the JSON that the Rust commands return, including null.
 /* oxlint-disable unicorn/no-null */
 
-import type { ConfigOption, ConfigSection } from "../../types/config";
+// The positions of the headings read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
+import type { ConfigHeading, ConfigOption, ConfigSection } from "../../types/config";
 import {
   POE1_BANDIT_CHOICES,
   POE1_MAJOR_GODS,
@@ -16,11 +19,12 @@ type OptionBase = Pick<ConfigOption, "kind" | "label" | "name">;
 function mockOption(base: OptionBase, extra: Partial<ConfigOption> = {}): ConfigOption {
   return {
     choices: [],
+    compare_show_all_excluded: false,
     default: null,
-    heading: null,
     hide_if_invalid: false,
     id: base.name,
     placeholder: null,
+    show_all_excluded: false,
     tooltip: null,
     ...base,
     ...extra,
@@ -38,8 +42,16 @@ function list(
 ): ConfigOption {
   return mockOption(
     { kind: "list", label, name },
-    { choices: choices.map((choice) => ({ ...choice, tooltip: null })), default: defaultValue },
+    {
+      choices: choices.map((choice) => ({ ...choice, boss_damage_type: null, tooltip: null })),
+      default: defaultValue,
+    },
   );
+}
+
+/** A heading above the option at `before`. Its id is its label. */
+function heading(label: string, before: number): ConfigHeading {
+  return { before, id: label, label, show_all_excluded: true };
 }
 
 const BOSS_TIERS: readonly ChoiceOption[] = [
@@ -53,6 +65,8 @@ const CHARM_GAIN = "30% increased Charm Charges Gained\n\t+1 Charm Slot";
 const CHARM_DURATION = "30% increased Charm Effect Duration\n\t+1 Charm Slot";
 
 const ENEMY_STATS: ConfigSection = {
+  column: 3,
+  headings: [],
   name: "Enemy Stats",
   options: [
     mockOption({ kind: "count", label: "Enemy Level:", name: "enemyLevel" }),
@@ -73,8 +87,17 @@ const COMBAT: readonly ConfigOption[] = [
   }),
 ];
 
+const CUSTOM_MODIFIERS: ConfigSection = {
+  column: 1,
+  headings: [],
+  name: "Custom Modifiers",
+  options: [],
+};
+
 const POE1_SECTIONS: readonly ConfigSection[] = [
   {
+    column: 1,
+    headings: [],
     name: "General",
     options: [
       list(["bandit", "Bandit quest:"], POE1_BANDIT_CHOICES, "None"),
@@ -84,10 +107,12 @@ const POE1_SECTIONS: readonly ConfigSection[] = [
     ],
   },
   {
+    column: 2,
+    headings: [heading("Flicker Strike:", 0), heading("Snipe:", 1)],
     name: "Skill Options",
     options: [
-      check("FlickerStrikeBypassCD", "Bypass CD?", { heading: "Flicker Strike:" }),
-      check("SnipeBypassCD", "Bypass CD?", { heading: "Snipe:" }),
+      check("FlickerStrikeBypassCD", "Bypass CD?"),
+      check("SnipeBypassCD", "Bypass CD?"),
       check("flameWallAddedDamage", "Added Damage?"),
       list(
         ["conditionHaveAugyre", "Augyre:"],
@@ -100,6 +125,8 @@ const POE1_SECTIONS: readonly ConfigSection[] = [
     ],
   },
   {
+    column: 1,
+    headings: [],
     name: "When In Combat",
     options: [
       ...COMBAT,
@@ -108,11 +135,14 @@ const POE1_SECTIONS: readonly ConfigSection[] = [
     ],
   },
   ENEMY_STATS,
+  CUSTOM_MODIFIERS,
 ];
 
 const POE2_SECTIONS: readonly ConfigSection[] = [
-  { name: "When In Combat", options: COMBAT },
+  { column: 1, headings: [], name: "When In Combat", options: COMBAT },
   {
+    column: 1,
+    headings: [],
     name: "For Effective DPS",
     options: [
       check("conditionEnemyArmourBroken", "Is enemy Armour Broken?"),
@@ -122,8 +152,11 @@ const POE2_SECTIONS: readonly ConfigSection[] = [
       ),
     ],
   },
-  ENEMY_STATS,
+  { ...ENEMY_STATS, column: 2 },
+  CUSTOM_MODIFIERS,
   {
+    column: 3,
+    headings: [],
     name: "Quest Rewards",
     options: [
       check("questAct 1ClearfellBeira", "Act 1: Clearfell", { default: true }),
@@ -153,10 +186,10 @@ function mockConfigOptions(game: Game): readonly ConfigSection[] {
   return SECTIONS[game];
 }
 
-/** The ids of the options that the demo build of a game uses. */
+/** The ids of the options and headings that the demo build of a game uses. */
 function mockVisibleOptions(game: Game): readonly string[] {
   return mockConfigOptions(game)
-    .flatMap(({ options }) => options.map(({ id }) => id))
+    .flatMap(({ headings, options }) => [...headings, ...options].map(({ id }) => id))
     .filter((id) => !UNUSED.has(id));
 }
 

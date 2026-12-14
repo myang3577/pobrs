@@ -1,8 +1,12 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BuildView, ConfigValue, SetCharacterChoicesInput } from "../../../backend/types";
-import type { ConfigOption, ConfigScalar, ConfigSection } from "../../../backend/types/config";
+import type {
+  ConfigChoice,
+  ConfigOption,
+  ConfigScalar,
+  ConfigSection,
+} from "../../../backend/types/config";
 
 /** The value of a config option in the build. */
 interface OptionValue {
@@ -20,29 +24,10 @@ interface OptionRow {
   readonly value: OptionValue;
 }
 
-interface VisibleSection {
-  readonly name: string;
-  readonly rows: readonly OptionRow[];
-}
-
-/** Successive rows below the same heading, or without a heading. */
-interface RowGroup {
-  /** Id of the first option. */
-  readonly id: string;
-  readonly heading: string | null;
-  readonly rows: readonly OptionRow[];
-}
-
-interface OptionFilter {
-  readonly query: string;
-  /** Whether the options that the build does not use show as well. */
-  readonly showAll: boolean;
-}
-
-const NONE = 0;
-const LAST = -1;
-
 type CharacterChoice = keyof SetCharacterChoicesInput;
+
+const BOSS_PRESET = "presetBossSkills";
+const NO_PRESET = "None";
 
 /** Options that the build keeps outside the config set. */
 const CHARACTER_CHOICES: ReadonlyMap<string, CharacterChoice> = new Map<string, CharacterChoice>([
@@ -129,67 +114,29 @@ function optionValue(
   return { changed: shown !== unchanged, placeholder, saved: shown, shown };
 }
 
-function matchesQuery(section: ConfigSection, option: ConfigOption, query: string): boolean {
-  const needle = query.trim().toLowerCase();
-  return [
-    section.name,
-    option.name,
-    option.label,
-    option.heading ?? "",
-    ...option.choices.map(({ label }) => label),
-  ].some((text) => text.toLowerCase().includes(needle));
-}
-
-/** Every option of the sections with its value in the build, in the order of the sections. */
-function sectionRows(
-  sections: readonly ConfigSection[],
-  build: BuildView,
-  query: string,
-): readonly VisibleSection[] {
+/** The rows of the options of a section, with their values in the build. */
+function optionRows(section: ConfigSection, build: BuildView): readonly OptionRow[] {
   const saved = savedValues(build);
   const hints = new Map(build.config_placeholders.map(({ name, value }) => [name, value]));
-  function rowOf(option: ConfigOption): OptionRow {
+  return section.options.map((option) => {
     const placeholder = hints.get(option.name) ?? String(option.placeholder ?? "");
     return { option, value: optionValue(option, saved.get(option.name), placeholder) };
-  }
-  return sections.map((section) => ({
-    name: section.name,
-    rows: section.options
-      .filter((option) => matchesQuery(section, option, query))
-      .map((option) => rowOf(option)),
-  }));
+  });
 }
 
-/**
- * The sections with the options that show: those that the build uses or that have a changed value,
- * or all. Sections without such options are left out.
- */
-function visibleSections(
+/** The selected boss skill preset. Upstream locks the enemy damage type while one is selected. */
+function selectedBossPreset(
   sections: readonly ConfigSection[],
   build: BuildView,
-  { query, showAll }: OptionFilter,
-): readonly VisibleSection[] {
-  const used = new Set(build.visible_config_options);
-  function isShown({ option, value }: OptionRow): boolean {
-    return used.has(option.id) || (!option.hide_if_invalid && (showAll || value.changed));
+): ConfigChoice | undefined {
+  const value = build.config.find(({ name }) => name === BOSS_PRESET)?.value;
+  if (value === undefined || value === NO_PRESET) {
+    return undefined;
   }
-  return sectionRows(sections, build, query)
-    .map((section) => ({ name: section.name, rows: section.rows.filter((row) => isShown(row)) }))
-    .filter(({ rows }) => rows.length > NONE);
-}
-
-/** The rows of a section in their order, by heading. */
-function groupRows(rows: readonly OptionRow[]): readonly RowGroup[] {
-  const groups: { heading: string | null; id: string; rows: OptionRow[] }[] = [];
-  for (const row of rows) {
-    const last = groups.at(LAST);
-    if (last?.heading === row.option.heading) {
-      last.rows.push(row);
-    } else {
-      groups.push({ heading: row.option.heading, id: row.option.id, rows: [row] });
-    }
-  }
-  return groups;
+  const option = sections
+    .flatMap(({ options }) => options)
+    .find(({ name }) => name === BOSS_PRESET);
+  return option?.choices.find((choice) => String(choice.value) === value);
 }
 
 function configValue(value: ConfigScalar): ConfigValue {
@@ -202,5 +149,5 @@ function configValue(value: ConfigScalar): ConfigValue {
   return { type: "text", value };
 }
 
-export { CHARACTER_CHOICES, configValue, defaultText, groupRows, sectionRows, visibleSections };
-export type { OptionRow, RowGroup, VisibleSection };
+export { CHARACTER_CHOICES, configValue, defaultText, optionRows, selectedBossPreset };
+export type { OptionRow, OptionValue };

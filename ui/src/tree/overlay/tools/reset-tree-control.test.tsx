@@ -8,6 +8,7 @@ import type { Game } from "../../../backend/types";
 import { ResetTreeControl } from "./ResetTreeControl";
 import { createElement } from "react";
 import { installFakeCanvas } from "../../../testing/fake-canvas";
+import { selectTreeSpec } from "../../../tabs/sets/set-test-support";
 
 interface Handlers {
   readonly onReset: ReturnType<typeof vi.fn<() => void>>;
@@ -81,5 +82,20 @@ describe("tree reset", () => {
     });
     const restored = await client.undoBuild();
     expect(restored.allocated_nodes).toStrictEqual(before.allocated_nodes);
+  });
+
+  it("dismisses the reset confirmation when switching tree specs", async () => {
+    installFakeCanvas();
+    await renderLoadedPoe1();
+    openTab("Tree");
+    const name = "Reset Tree/Tattoos";
+    fireEvent.click(await screen.findByRole("button", { name }));
+    expect(screen.getByRole("dialog", { name })).toBeDefined();
+
+    selectTreeSpec("second");
+    await vi.waitFor(() => {
+      expect(screen.queryByRole("dialog", { name })).toBeNull();
+    });
+    expect(screen.getByRole("button", { name })).toBeDefined();
   });
 });

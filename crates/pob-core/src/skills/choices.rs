@@ -14,7 +14,7 @@ pub struct SkillChoices {
     pub stages: Option<u32>,
     /// Number of active mines, where 0 is not set. `None` for a skill without mines.
     pub mines: Option<u32>,
-    /// Labels of the stat sets (`PoE` 2). Empty for a skill without a choice of stat sets.
+    /// Labels of the stat sets (`PoE` 2), also of one set. Empty for `PoE` 1.
     pub stat_sets: Vec<String>,
     /// Selected 1-based stat set.
     pub stat_set: u32,
@@ -49,7 +49,8 @@ pub struct MinionChoices {
     pub skills: Vec<String>,
     /// Selected 1-based skill of the minion.
     pub skill: u32,
-    /// Labels of the stat sets of the minion skill (`PoE` 2). Empty without a choice.
+    /// Labels of the stat sets of the minion skill (`PoE` 2), also of one set. Empty for `PoE` 1
+    /// and without a minion skill.
     pub stat_sets: Vec<String>,
     /// Selected 1-based stat set of the minion skill.
     pub stat_set: u32,

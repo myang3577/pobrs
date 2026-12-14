@@ -29,7 +29,7 @@ async function saveActiveBuild(name: string): Promise<void> {
 describe("import modes of the import box", () => {
   it("imports to a new build while the build has no saved file", async () => {
     await renderLoadedPoe1();
-    openTab("Import/Export");
+    openTab("Import/Export Build");
     expect(modeSelect().value).toBe("new");
     const option = within(modeSelect()).getByRole<HTMLOptionElement>("option", {
       name: "Import to this build",
@@ -41,16 +41,16 @@ describe("import modes of the import box", () => {
     const client = await renderLoadedPoe1();
     await saveActiveBuild("Main");
     const importBuild = vi.spyOn(client, "importBuild");
-    openTab("Import/Export");
+    openTab("Import/Export Build");
     expect(modeSelect().value).toBe("active");
 
-    submitImport(OTHER_XML);
+    await submitImport(OTHER_XML);
     const warning = await screen.findByRole("dialog", { name: "Build Import" });
     expect(warning.textContent).toContain("will erase ALL existing data for this build");
     fireEvent.click(within(warning).getByRole("button", { name: "Cancel" }));
     expect(importBuild).not.toHaveBeenCalled();
 
-    submitImport(OTHER_XML);
+    await submitImport(OTHER_XML);
     const confirm = await screen.findByRole("dialog", { name: "Build Import" });
     fireEvent.click(within(confirm).getByRole("button", { name: "Import" }));
     await vi.waitFor(async () => {
@@ -65,7 +65,7 @@ describe("import modes of the import box", () => {
     const client = await renderLoadedPoe1();
     const before = await currentBuild(client);
     chooseImportMode("comparison");
-    submitImport(OTHER_XML);
+    await submitImport(OTHER_XML);
     const select = await screen.findByLabelText<HTMLSelectElement>("Compare with");
     expect(within(select).getByRole("option", { name: "Imported comparison" })).toBeInstanceOf(
       HTMLOptionElement,
@@ -77,15 +77,22 @@ describe("import modes of the import box", () => {
     const client = await renderLoadedPoe1();
     const importBuild = vi.spyOn(client, "importBuild");
     chooseImportMode("new");
-    submitImport("https://pobb.in/abc123");
-    const dialog = await screen.findByRole("dialog", { name: "Import from pobb.in" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Download" }));
+    await submitImport("https://pobb.in/abc123");
     await vi.waitFor(() => {
       expect(importBuild).toHaveBeenCalledWith(
         expect.stringContaining("<PathOfBuilding>"),
         "new",
         "https://pobb.in/abc123",
       );
+    });
+  });
+
+  it("opens the Tree tab after the import of a calculated build, as upstream", async () => {
+    await renderLoadedPoe1();
+    chooseImportMode("new");
+    await submitImport(OTHER_XML);
+    await vi.waitFor(() => {
+      expect(screen.getByRole("tab", { name: "Tree" }).getAttribute("aria-selected")).toBe("true");
     });
   });
 });

@@ -6,7 +6,7 @@
 
 import type { BuildView, ViewStateChange } from "../types";
 import { copySetSnapshots, getSetSnapshots } from "../mock-build/sets";
-import { loadoutsOf } from "../mock-build/sets/metadata";
+import { loadoutsOf } from "../mock-build/sets/loadouts/metadata";
 import { withViewChange } from "./view-state";
 
 const HISTORY_LIMIT = 50;
