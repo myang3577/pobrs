@@ -43,7 +43,7 @@ test("opens the tabs, the import box, and the help with the keys of upstream", a
 
   await page.keyboard.press("Control+i");
   await expect(page.getByRole("tab", { name: "Import" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByLabel("Build share code, link, or XML")).toBeFocused();
+  await expect(page.getByLabel("To import a build, enter URL or code here:")).toBeFocused();
 
   await page.keyboard.press("F1");
   const help = page.getByRole("dialog", { name: "Keyboard shortcuts" });

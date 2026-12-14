@@ -1,32 +1,10 @@
 // Payloads and commands of saved builds, build files, and links to build sites.
 
-import type { BuildImportSummary, BuildView, Game, PickRequest } from "./index";
-import type { BuildDiff } from "./compare";
-import type { CalcMode } from "./calcs";
-import type { SavedTimelessFinder } from "./timeless";
-
-/** A link to a build on a build site. */
-interface BuildLink {
-  /** Name of the build site. */
-  readonly site: string;
-  /** Address that the app downloads. */
-  readonly url: string;
-  /** The link of the build page, which a save writes as `importLink`. */
-  readonly link: string;
-}
-
-/** Where an import goes: the active build, which keeps its saved file, or a new build. */
-type ImportTarget = "active" | "new";
-
-/**
- * Imports a share code or XML to `target`. `importLink` is the build site link that it came from,
- * absent for a code or XML that the user pasted.
- */
-type ImportBuild = (
-  input: string,
-  target: ImportTarget,
-  importLink?: string,
-) => Promise<BuildImportSummary>;
+import type { BuildImportSummary, BuildView, Game, PickRequest } from "../index";
+import type { BuildInputKind, BuildLink } from "./links";
+import type { BuildDiff } from "../compare";
+import type { CalcMode } from "../calcs";
+import type { SavedTimelessFinder } from "../timeless";
 
 /** The kind of an entry in the saved build list. */
 type SavedKind = "build" | "folder";
@@ -82,6 +60,8 @@ interface BuildFileCommands
   closeApp: () => Promise<void>;
   /** The build site link in pasted text. `undefined` when it is not a link. Downloads nothing. */
   findBuildLink: (input: string) => Promise<BuildLink | undefined>;
+  /** Tells what the text of an import box is. Downloads nothing. */
+  checkBuildInput: (input: string) => Promise<BuildInputKind>;
   /** Downloads the build code of a build site link. Changes nothing. */
   downloadBuildLink: (input: string) => Promise<string>;
   /** Takes the `pob:` and `pob2:` links that opened the app since the last call. */
@@ -280,12 +260,10 @@ export type {
   BuildPlannerSets,
   BuildPlannerText,
   BuildPlannerWrite,
-  BuildLink,
-  ImportBuild,
-  ImportTarget,
   SavedBuildEntry,
   SavedBuildList,
   SavedKind,
   SharedItem,
   SharedItemCommands,
 };
+export type { BuildInputKind, BuildLink, ImportBuild, ImportTarget } from "./links";

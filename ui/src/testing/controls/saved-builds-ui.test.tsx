@@ -10,6 +10,7 @@
 import {
   POE1_XML,
   POE2_XML,
+  chooseImportMode,
   createDeferred,
   currentBuild,
   currentNotes,
@@ -60,7 +61,7 @@ describe("saved builds modal", () => {
     });
     expect(getBuildSpy).not.toHaveBeenCalled();
     getBuildSpy.mockRestore();
-    openTab("Import/Export");
+    openTab("Import/Export Build");
     await screen.findByText('Loaded saved build "My build".');
     await expect(currentNotes(client)).resolves.toBe("Saved notes");
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Undo" }).disabled).toBe(true);
@@ -72,6 +73,7 @@ describe("saved builds modal", () => {
     const dialog = await openBuilds();
     await saveAs(dialog, "Sorc");
     closeBuilds(dialog);
+    chooseImportMode("new");
     await importBuild(POE1_XML);
 
     const reopened = await openBuilds();

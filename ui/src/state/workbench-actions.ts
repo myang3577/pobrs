@@ -15,6 +15,7 @@ type WorkbenchQueries = Pick<
   IpcClient,
   | keyof BuildPlannerCommands
   | "availableItemAffixes"
+  | "checkBuildInput"
   | "closeApp"
   | "deleteSharedItem"
   | "listSharedItems"
@@ -65,7 +66,10 @@ interface WorkbenchActions extends WorkbenchQueries {
     "copyComparedConfig" | "copyComparedItem" | "copyComparedSpec"
   >;
   readonly handleSwitchGame: (game: Game) => Promise<void>;
-  readonly handleImport: (...args: Parameters<IpcClient["importBuild"]>) => Promise<void>;
+  /** Imports a build. Resolves to its summary, or `undefined` when the import failed. */
+  readonly handleImport: (
+    ...args: Parameters<IpcClient["importBuild"]>
+  ) => Promise<BuildImportSummary | undefined>;
   readonly handleImportFile: (path: string) => Promise<void>;
   readonly handleExportFile: (path: string) => Promise<void>;
   readonly handleNewBuild: (game: Game) => Promise<void>;
@@ -100,6 +104,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     availableItemAffixes: async (...args) => client.availableItemAffixes(...args),
     buildPlannerDisplayPath: async (...args) => client.buildPlannerDisplayPath(...args),
     buildPlannerFilePath: async (...args) => client.buildPlannerFilePath(...args),
+    checkBuildInput: async (...args) => client.checkBuildInput(...args),
     closeApp: async () => client.closeApp(),
     clusterJewelAffixes: async (...args) => client.clusterJewelAffixes(...args),
     clusterJewelCatalog: async () => client.clusterJewelCatalog(),
@@ -180,7 +185,12 @@ function useActions(
         });
       },
       handleImport: async (...args) => {
-        await run(async () => importOutcome(await client.importBuild(...args)));
+        const imported: { summary?: BuildImportSummary } = {};
+        await run(async () => {
+          imported.summary = await client.importBuild(...args);
+          return importOutcome(imported.summary);
+        });
+        return imported.summary;
       },
       handleImportFile: async (path: string) => {
         await run(async () => importOutcome(await client.importBuildFile(path)));

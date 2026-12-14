@@ -245,5 +245,5 @@ test("handles Ctrl/Cmd+Z undo/redo, suppresses inside inputs, and toggles ? shor
   await expect(modal).toBeHidden();
 
   await openTab(page, "Import");
-  await expect(page.getByLabel("Build share code, link, or XML")).toBeVisible();
+  await expect(page.getByLabel("To import a build, enter URL or code here:")).toBeVisible();
 });

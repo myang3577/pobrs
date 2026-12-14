@@ -26,8 +26,10 @@ async function readClipboard(page: Page): Promise<string> {
 /** Generates a share code on the Import tab and returns it. */
 async function generateShareCode(page: Page): Promise<string> {
   await openTab(page, "Import");
-  await page.getByRole("button", { name: "Generate Share Code" }).click();
-  return page.getByRole("textbox", { exact: true, name: "Share code" }).inputValue();
+  await page.getByRole("button", { exact: true, name: "Generate" }).click();
+  const code = page.getByRole("textbox", { exact: true, name: "Code" });
+  await expect(code).not.toHaveValue("");
+  return code.inputValue();
 }
 
 test("opens Export modal with share code, collapsible XML, and copy buttons", async ({
@@ -172,10 +174,14 @@ test("makes notes part of the build while typing, colors them, and supports Undo
   await page.getByRole("button", { name: "Redo" }).click();
   await expect(notes).toHaveValue("Bossing checklist:\n- Swap to Ruby Flask");
 
+  // As upstream, the codes are hidden at first and the colored text stays editable.
   await notes.fill("Ruby");
   await notes.selectText();
   await page.getByRole("button", { exact: true, name: "FIRE" }).click();
-  await expect(notes).toHaveValue("^xB97123Ruby^7");
-  await page.getByRole("button", { name: "Hide Color Codes" }).click();
+  await expect(notes).toHaveValue("Ruby");
   await expect(page.getByText("Ruby", { exact: true })).toHaveCSS("color", "rgb(185, 113, 35)");
+  await page.getByRole("button", { name: "Show Color Codes" }).click();
+  await expect(notes).toHaveValue("^xB97123Ruby^7");
+  await notes.press("ControlOrMeta+z");
+  await expect(notes).toHaveValue("Ruby");
 });

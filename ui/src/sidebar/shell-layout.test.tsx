@@ -4,7 +4,7 @@ import { screen, within } from "@testing-library/react";
 
 /** The sidebar tabs in display order. */
 const TABS = [
-  "Import/Export",
+  "Import/Export Build",
   "Notes",
   "Config",
   "Tree",

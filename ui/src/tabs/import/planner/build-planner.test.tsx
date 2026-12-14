@@ -15,7 +15,7 @@ import { createBuildPlannerCommands } from "../../../backend/build-files/planner
 const DEFAULT_PATH = ".../Path of Exile 2/BuildPlanner/Unnamed Build [0.5].build";
 
 async function openPlanner(): Promise<HTMLElement> {
-  openTab("Import/Export");
+  openTab("Import/Export Build");
   const section = await screen.findByRole("region", { name: "Export to in-game build planner" });
   await within(section).findByText(`Save location: ${DEFAULT_PATH}`);
   return section;
@@ -84,7 +84,7 @@ describe("build planner export", () => {
     });
 
     openTab("Notes");
-    openTab("Import/Export");
+    openTab("Import/Export Build");
     section = await screen.findByRole("region", { name: "Export to in-game build planner" });
     expect(within(section).getByLabelText<HTMLInputElement>("Build name").value).toBe("Spark");
     expect(within(section).getByLabelText<HTMLInputElement>("Author name").value).toBe("Me");
@@ -126,7 +126,7 @@ describe("build planner export", () => {
   it("is not on the tab of a PoE 1 build", async () => {
     await renderApp();
     await importBuild(POE1_XML);
-    openTab("Import/Export");
+    openTab("Import/Export Build");
     expect(screen.queryByRole("region", { name: "Export to in-game build planner" })).toBeNull();
   });
 

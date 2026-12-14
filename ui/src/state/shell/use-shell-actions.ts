@@ -66,7 +66,11 @@ function importActions(
     },
     handleImport: (input, target, importLink) => {
       async function run(): Promise<void> {
-        await workbench.handleImport(input, target, importLink);
+        const summary = await workbench.handleImport(input, target, importLink);
+        // Upstream opens the Tree tab. Without game data, the tab has no tree to show.
+        if (summary?.evaluated === true) {
+          setTab("Tree");
+        }
       }
       // Upstream asks its own question before an import to the active build.
       if (target === "active") {

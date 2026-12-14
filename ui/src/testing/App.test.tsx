@@ -19,7 +19,6 @@ import {
   openConfigTab,
   openTab,
   renderApp,
-  submitImport,
 } from "./test-support";
 import { calcRows, visibleCalcRows } from "../tabs/calcs/calc-rows";
 import { describe, expect, it, vi } from "vitest";
@@ -60,13 +59,6 @@ describe("workbench", () => {
     expect(screen.getByRole("status").textContent).toContain("Imported PoE 1 Juggernaut");
     await findHeader({ ascendancy: "Juggernaut", className: "Marauder", level: 90 });
     expect(screen.getByText(/Load game data for this game/u)).toBeInstanceOf(HTMLElement);
-  });
-
-  it("shows an error banner for invalid input", async () => {
-    await renderApp();
-    submitImport("x");
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("not build XML");
   });
 
   it("shows Spirit for PoE 2 only", async () => {

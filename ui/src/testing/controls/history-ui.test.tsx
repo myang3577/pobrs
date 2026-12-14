@@ -98,7 +98,7 @@ describe("undo and redo shortcuts", () => {
     expect(button("Redo").disabled).toBe(true);
   });
 
-  it("leave Ctrl+Z to native editing in a text area, input, and select box", async () => {
+  it("leave Ctrl+Z to the undo of a text area, input, and select box", async () => {
     const client = await renderApp();
     await importBuild(POE1_XML);
     await saveNotes("First");
@@ -120,7 +120,8 @@ describe("undo and redo shortcuts", () => {
       return event.defaultPrevented;
     });
 
-    expect(prevented).toStrictEqual([false, false, false]);
+    // The notes have their own undo, as upstream. The input and select box keep native editing.
+    expect(prevented).toStrictEqual([true, false, false]);
     expect(undo).not.toHaveBeenCalled();
   });
 
