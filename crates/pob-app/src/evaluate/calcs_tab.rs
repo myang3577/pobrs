@@ -4,9 +4,13 @@ use pob_core::breakdown::BreakdownEntry;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{ModQuery, ModQueryResult};
 use pob_core::{CalcLists, CalcPurpose, CalcRequest};
+use pob_data_gen::display::DisplayData;
 use serde::Serialize;
 
-use super::display::{BreakdownView, CalcSectionView, CalcSections, CellBreakdown, calc_sections};
+use super::display::{
+    BreakdownTableView, BreakdownView, CalcSectionView, CalcSections, CellBreakdown, ModTableSpec,
+    calc_sections, mod_section_table,
+};
 use super::{CalcsSkillTarget, UnifiedCalcOutput, check_target, evaluate_request};
 use crate::{AppError, GameBundle};
 
@@ -39,26 +43,34 @@ pub struct CellBreakdownPart {
     pub label: Option<String>,
     /// Breakdown that the calculation made.
     pub breakdown: Option<BreakdownView>,
-    /// Modifiers.
+    /// Raw modifier entries (used by Calcs comparison diffing).
     pub mods: Vec<BreakdownEntry>,
+    /// Modifier table (`Value`, `Stat`, `Skill types`, `Notes`, `Source`, `Source Name`).
+    pub mod_table: Option<BreakdownTableView>,
+}
+
+/// Unique modifier queries of `display` in deterministic display order.
+fn unique_mod_queries(display: &DisplayData) -> Vec<&ModQuery> {
+    let mut queries: Vec<_> = display.mod_queries().collect();
+    let mut seen = std::collections::HashSet::new();
+    queries.retain(|query| seen.insert(*query));
+    queries
 }
 
 /// A calculation and the modifiers that its display lists ask for.
-pub(super) struct Calculation<'a> {
+#[derive(Debug)]
+pub(crate) struct Calculation {
     output: UnifiedCalcOutput,
-    queries: Vec<&'a ModQuery>,
     mods: Vec<ModQueryResult>,
 }
 
-impl<'a> Calculation<'a> {
-    pub(super) fn run(
+impl Calculation {
+    pub(crate) fn run(
         doc: &BuildDocument,
-        bundle: &'a GameBundle,
+        bundle: &GameBundle,
         target: &CalcsSkillTarget,
     ) -> Result<Self, AppError> {
-        let mut queries: Vec<_> = bundle.display.mod_queries().collect();
-        let mut seen = std::collections::HashSet::new();
-        queries.retain(|query| seen.insert(*query));
+        let queries = unique_mod_queries(&bundle.display);
         let request = CalcRequest {
             mode: target.mode,
             queries: &queries,
@@ -72,16 +84,44 @@ impl<'a> Calculation<'a> {
             ..CalcRequest::default()
         };
         let (output, mods) = evaluate_request(doc, bundle, &request, None)?;
-        Ok(Self {
-            output,
-            queries,
-            mods,
-        })
+        Ok(Self { output, mods })
     }
 
-    pub(super) fn sections(&self, target: &CalcsSkillTarget) -> CalcSections<'_> {
-        let mods = self.queries.iter().copied().zip(&self.mods).collect();
+    pub(super) fn sections<'a>(
+        &'a self,
+        display: &'a DisplayData,
+        target: &CalcsSkillTarget,
+    ) -> CalcSections<'a> {
+        let queries = unique_mod_queries(display);
+        let mods = queries.into_iter().zip(&self.mods).collect();
         calc_sections(&self.output, target.show_minion, mods)
+    }
+
+    /// Builds a [`CalcsView`] from this calculation without re-running the engine.
+    pub(crate) fn view(
+        &self,
+        doc: &BuildDocument,
+        bundle: &GameBundle,
+        target: &CalcsSkillTarget,
+        cell: Option<&str>,
+    ) -> CalcsView {
+        let sections = self.sections(&bundle.display, target);
+        let breakdown = cell.and_then(|id| sections.cell_breakdown(&bundle.display, id));
+        let cell_breakdown = breakdown.and_then(|b| cell_breakdown_view(b, doc, bundle));
+        let (has_minion, mut sections) = (sections.has_minion(), sections.view(&bundle.display));
+        for section in &mut sections {
+            for sub in &mut section.sub_sections {
+                if let Some(collapsed) = doc.calcs.collapsed(&section.id, &sub.id) {
+                    sub.collapsed = collapsed;
+                }
+            }
+        }
+        CalcsView {
+            sections,
+            has_minion,
+            cell_breakdown,
+            output: self.output.clone(),
+        }
     }
 }
 
@@ -124,27 +164,15 @@ pub fn calcs_view(
 ) -> Result<CalcsView, AppError> {
     check_target(doc, bundle, target)?;
     let calculation = Calculation::run(doc, bundle, target)?;
-    let sections = calculation.sections(target);
-    let breakdown = cell.and_then(|id| sections.cell_breakdown(&bundle.display, id));
-    let cell_breakdown = breakdown.and_then(cell_breakdown_view);
-    let (has_minion, mut sections) = (sections.has_minion(), sections.view(&bundle.display));
-    for section in &mut sections {
-        for sub in &mut section.sub_sections {
-            if let Some(collapsed) = doc.calcs.collapsed(&section.id, &sub.id) {
-                sub.collapsed = collapsed;
-            }
-        }
-    }
-    Ok(CalcsView {
-        sections,
-        has_minion,
-        cell_breakdown,
-        output: calculation.output,
-    })
+    Ok(calculation.view(doc, bundle, target, cell))
 }
 
 /// The parts of the breakdown of a cell. `None` when all of them are empty.
-fn cell_breakdown_view(breakdown: CellBreakdown<'_>) -> Option<CellBreakdownView> {
+fn cell_breakdown_view(
+    breakdown: CellBreakdown<'_>,
+    doc: &BuildDocument,
+    bundle: &GameBundle,
+) -> Option<CellBreakdownView> {
     let parts: Vec<_> = breakdown
         .parts
         .into_iter()
@@ -152,18 +180,44 @@ fn cell_breakdown_view(breakdown: CellBreakdown<'_>) -> Option<CellBreakdownView
             let recorded = part.breakdown.as_deref();
             let mods = match (part.mods, recorded) {
                 (Some(mods), _) => mods.entries.clone(),
-                (None, Some(breakdown)) => breakdown.mods.clone(),
+                (None, Some(recorded)) => recorded.mods.clone(),
                 (None, None) => Vec::new(),
+            };
+            let mod_table = match (part.mods, recorded) {
+                (Some(mods), _) => mod_section_table(
+                    &mods.entries,
+                    &ModTableSpec {
+                        label: part.label,
+                        explicit_mod_type: part.explicit_mod_type,
+                        show_stat_column: part.multi_stat,
+                        source_totals: Some(&mods.source_totals),
+                    },
+                    doc,
+                    bundle,
+                ),
+                (None, Some(recorded)) if !recorded.mods.is_empty() => mod_section_table(
+                    &recorded.mods,
+                    &ModTableSpec {
+                        label: part.label,
+                        explicit_mod_type: part.explicit_mod_type,
+                        show_stat_column: true,
+                        source_totals: None,
+                    },
+                    doc,
+                    bundle,
+                ),
+                _ => None,
             };
             let shown = recorded
                 .filter(|b| !b.lines.is_empty() || !b.tables.is_empty() || b.radius.is_some());
             CellBreakdownPart {
                 label: part.label.map(str::to_owned),
-                breakdown: shown.map(BreakdownView::from),
+                breakdown: shown.map(|b| BreakdownView::from_breakdown(b, doc)),
                 mods,
+                mod_table,
             }
         })
-        .filter(|part| part.breakdown.is_some() || !part.mods.is_empty())
+        .filter(|part| part.breakdown.is_some() || part.mod_table.is_some())
         .collect();
     (!parts.is_empty()).then(|| CellBreakdownView {
         label: breakdown.label.to_owned(),

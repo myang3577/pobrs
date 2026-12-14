@@ -2,7 +2,7 @@ import { RADIUS_PICTURE_HEIGHT, RADIUS_PICTURE_WIDTH, circleOutline } from "./ra
 import {
   resolveUiIconUrl,
   useAssetManifest,
-} from "../../../assets/ui-art/resolvers/asset-context-state";
+} from "../../../../assets/ui-art/resolvers/asset-context-state";
 import type { JSX } from "react";
 
 /** Radii are in tenths of a metre. */

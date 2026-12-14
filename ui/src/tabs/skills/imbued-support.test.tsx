@@ -20,6 +20,7 @@ function group(slot: string | null, imbuedSupport: string | null): SkillGroupVie
     active_skill_gems: [],
     active_skill_part_counts: [],
     active_skills: [],
+    display_label: "<No active skills>",
     enabled: true,
     gems: [],
     granted_by: null,

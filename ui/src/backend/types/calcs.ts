@@ -80,6 +80,8 @@ interface CalcSubSectionView {
   readonly extra: readonly TextSpan[];
   /** Whether it is collapsed: the state of the build, or the default of the sub-section. */
   readonly collapsed: boolean;
+  /** Fixed pixel width of each value column (`colWidth`), or `null` for default width. */
+  readonly col_width?: number | null | undefined;
   readonly rows: readonly CalcRowView[];
 }
 
@@ -88,6 +90,10 @@ interface CalcSectionView {
   readonly id: string;
   /** Width in columns. */
   readonly width: number;
+  /** Column group: 1 is offence / 3-wide, 2 is pools, 3 is defence. */
+  readonly group: number;
+  /** Upstream color name of the section border/header. */
+  readonly color?: string | undefined;
   readonly sub_sections: readonly CalcSubSectionView[];
 }
 
@@ -101,7 +107,10 @@ interface CellBreakdownPart {
   readonly label: string | null;
   /** Breakdown that the calculation made, as upstream shows it. */
   readonly breakdown: BreakdownView | undefined;
+  /** Raw modifier entries (used by Calcs comparison diffing). */
   readonly mods: readonly BreakdownEntry[];
+  /** Modifier table (`Value`, `Stat`, `Skill types`, `Notes`, `Source`, `Source Name`). */
+  readonly mod_table?: BreakdownTableView | undefined;
 }
 
 /** A breakdown of the Calcs tab: text lines and tables of upstream. */
@@ -112,14 +121,33 @@ interface BreakdownView {
   readonly radius: number | null;
 }
 
+/** Column header metadata of a breakdown table. */
+interface BreakdownColumnView {
+  readonly label: string;
+  /** Whether numeric cells right-align (`col.right`). */
+  readonly right: boolean;
+}
+
+/** Hover interaction anchored to a breakdown table cell. */
+type BreakdownCellTooltip =
+  | { readonly kind: "lines"; readonly lines: readonly string[] }
+  | { readonly kind: "item"; readonly item_id: number }
+  | { readonly kind: "passive_node"; readonly node_id: number };
+
+/** One cell of a breakdown table. */
+interface BreakdownCellView {
+  readonly spans: readonly TextSpan[];
+  readonly tooltip?: BreakdownCellTooltip | undefined;
+}
+
 /** A table of a breakdown. */
 interface BreakdownTableView {
   readonly label: string | null;
   /** Text under the table. */
   readonly footer: string | null;
-  readonly columns: readonly string[];
-  /** Cells of each row. An empty cell has no value. */
-  readonly rows: readonly (readonly (readonly TextSpan[])[])[];
+  readonly columns: readonly BreakdownColumnView[];
+  /** Cells of each row. An empty cell has no spans. */
+  readonly rows: readonly (readonly BreakdownCellView[])[];
 }
 
 /** Calculated stats of the build with the main skill of a `CalcsSkillTarget`. */
@@ -206,6 +234,9 @@ interface SidebarView {
 }
 
 export type {
+  BreakdownCellTooltip,
+  BreakdownCellView,
+  BreakdownColumnView,
   BreakdownTableView,
   BreakdownView,
   CalcCellView,

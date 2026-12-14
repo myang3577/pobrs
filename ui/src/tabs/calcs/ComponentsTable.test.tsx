@@ -7,7 +7,7 @@
 import { CalcsTabHarness, POE1_XML } from "../../testing/test-support";
 import type { IpcClient, StatBreakdown } from "../../backend/types";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { StatBreakdownPanel } from "./StatBreakdownPanel";
 import { createElement } from "react";
 import { createMockClient } from "../../backend/mock-backend";
@@ -92,11 +92,10 @@ describe("formula components", () => {
         build,
         buildRevision: 1,
         getStatBreakdown: async (stat: string) => client.getStatBreakdown(stat),
+        selectedStat: "FullDPS",
       }),
     );
 
-    const offence = within(screen.getByRole("region", { name: "All Calculated Stats" }));
-    fireEvent.click(offence.getByRole("button", { name: "FullDPS" }));
     const panel = within(await screen.findByRole("region", { name: "Stat Breakdown" }));
     const table = await panel.findByRole("table", { name: "Formula components" });
     expect(table.textContent).toContain("Cleave");

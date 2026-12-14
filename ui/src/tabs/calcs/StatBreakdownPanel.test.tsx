@@ -1,5 +1,5 @@
 // Indexes, numeric fixture values, and test step sequences read clearer inline.
-/* oxlint-disable eslint/max-statements, eslint/no-magic-numbers */
+/* oxlint-disable eslint/no-magic-numbers */
 
 // Breakdown payloads use null for Rust Option::None.
 /* oxlint-disable unicorn/no-null */
@@ -57,16 +57,16 @@ async function loadedMockBuild(xml: string): Promise<{
 }
 
 describe("calcs stat breakdown", () => {
-  it("opens breakdown from a stat row with Base/Inc/More summary and sources", async () => {
+  it("opens breakdown for a selected stat with Base/Inc/More summary and sources", async () => {
     const { build, getStatBreakdown } = await loadedMockBuild(POE1_XML);
-    render(<CalcsTabHarness build={build} buildRevision={1} getStatBreakdown={getStatBreakdown} />);
-
-    const defence = within(screen.getByRole("region", { name: "All Calculated Stats" }));
-    const lifeButton = defence.getByRole("button", { name: "Life" });
-    expect(lifeButton.getAttribute("aria-pressed")).toBe("false");
-
-    fireEvent.click(lifeButton);
-    expect(lifeButton.getAttribute("aria-pressed")).toBe("true");
+    render(
+      <CalcsTabHarness
+        build={build}
+        buildRevision={1}
+        getStatBreakdown={getStatBreakdown}
+        selectedStat="Life"
+      />,
+    );
 
     const panel = await screen.findByRole("region", { name: "Stat Breakdown" });
     const summary = await within(panel).findByLabelText("Breakdown formula summary");
@@ -75,17 +75,16 @@ describe("calcs stat breakdown", () => {
     expect(panel.textContent).toContain("Item:Doom Bite — Steel Ring");
   });
 
-  it("opens breakdown from StatInspector, shows supporting rows, and closes cleanly", async () => {
+  it("shows supporting rows and closes cleanly", async () => {
     const { build, getStatBreakdown } = await loadedMockBuild(POE1_XML);
-    render(<CalcsTabHarness build={build} buildRevision={1} getStatBreakdown={getStatBreakdown} />);
-
-    const inspector = within(screen.getByRole("region", { name: "All Calculated Stats" }));
-    expect([
-      inspector.queryByRole("button", { name: "FireResistOverCap" }),
-      inspector.queryByRole("button", { name: "ChaosInoculation" }),
-    ]).toStrictEqual([null, null]);
-
-    fireEvent.click(inspector.getByRole("button", { name: "FireResist" }));
+    render(
+      <CalcsTabHarness
+        build={build}
+        buildRevision={1}
+        getStatBreakdown={getStatBreakdown}
+        selectedStat="FireResist"
+      />,
+    );
 
     const panel = await screen.findByRole("region", { name: "Stat Breakdown" });
     await within(panel).findByText("Supporting contributors");
@@ -132,10 +131,13 @@ describe("calcs stat breakdown", () => {
       });
 
     const { rerender } = render(
-      <CalcsTabHarness build={build} buildRevision={1} getStatBreakdown={getStatBreakdown} />,
+      <CalcsTabHarness
+        build={build}
+        buildRevision={1}
+        getStatBreakdown={getStatBreakdown}
+        selectedStat="Life"
+      />,
     );
-    const defence = within(screen.getByRole("region", { name: "All Calculated Stats" }));
-    fireEvent.click(defence.getByRole("button", { name: "Life" }));
 
     const panel = within(await screen.findByRole("region", { name: "Stat Breakdown" }));
     await expect(panel.findByText("+100")).resolves.toBeInstanceOf(HTMLElement);
@@ -145,6 +147,7 @@ describe("calcs stat breakdown", () => {
         build={buildWithLife(build, 250)}
         buildRevision={2}
         getStatBreakdown={getStatBreakdown}
+        selectedStat="Life"
       />,
     );
 
@@ -152,16 +155,19 @@ describe("calcs stat breakdown", () => {
     expect(getStatBreakdown).toHaveBeenCalledTimes(2);
   });
 
-  it("highlights PoE 2 supported breakdown stats accurately", async () => {
+  it("loads PoE 2 supported breakdown stats accurately", async () => {
     const { build, getStatBreakdown } = await loadedMockBuild(POE2_XML);
-    render(<CalcsTabHarness build={build} buildRevision={1} getStatBreakdown={getStatBreakdown} />);
-
-    const defence = within(screen.getByRole("region", { name: "All Calculated Stats" }));
-    fireEvent.click(defence.getByRole("button", { name: "Spirit" }));
+    render(
+      <CalcsTabHarness
+        build={build}
+        buildRevision={1}
+        getStatBreakdown={getStatBreakdown}
+        selectedStat="Spirit"
+      />,
+    );
 
     const panel = within(await screen.findByRole("region", { name: "Stat Breakdown" }));
     await expect(panel.findByText("100")).resolves.toBeInstanceOf(HTMLElement);
-    expect(defence.queryByRole("button", { name: "SpellBlockChance" })).toBeNull();
   });
 
   it("renders override, error, and unsupported states in StatBreakdownPanel", () => {

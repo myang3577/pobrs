@@ -40,15 +40,15 @@ pub(crate) use allocation::count_nodes;
 pub use allocation::{AllocationCounts, WeaponSetPointCounts, allocation_counts};
 pub(crate) use auto_level::evaluate_with_auto_level;
 pub use calcs_compare::{CalcsSide, calcs_breakdown_differences};
-pub(crate) use calcs_tab::calcs_output;
 pub use calcs_tab::{CalcsView, CellBreakdownPart, CellBreakdownView, calcs_view};
+pub(crate) use calcs_tab::{Calculation, calcs_output};
 pub use calcs_target::CalcsSkillTarget;
-pub(crate) use calcs_target::calcs_skill_number;
-use calcs_target::check_target;
+pub(crate) use calcs_target::{calcs_skill_number, check_target};
 pub(crate) use display::stat_deltas;
 pub use display::{
-    BreakdownTableView, BreakdownView, CalcCellView, CalcRowView, CalcSectionView,
-    CalcSubSectionView, SidebarRow, SidebarSection, SidebarView, TextSpan, sidebar_view,
+    BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView, BreakdownTableView,
+    BreakdownView, CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView, SidebarRow,
+    SidebarSection, SidebarView, TextSpan, sidebar_view,
 };
 pub(crate) use granted_groups::sync_granted_groups;
 pub(crate) use parallel::{available_workers, evaluate_parallel};

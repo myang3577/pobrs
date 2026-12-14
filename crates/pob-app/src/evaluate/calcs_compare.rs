@@ -75,11 +75,11 @@ pub fn calcs_breakdown_differences(
     check_target(compared.doc, bundle, compared.target)?;
     let own = Calculation::run(primary.doc, bundle, primary.target)?;
     let other = Calculation::run(compared.doc, bundle, compared.target)?;
-    let (own, other) = (
-        own.sections(primary.target),
-        other.sections(compared.target),
-    );
     let display = &bundle.display;
+    let (own, other) = (
+        own.sections(display, primary.target),
+        other.sections(display, compared.target),
+    );
     let other_cells = first_cells(&other.view(display));
     let differing = first_cells(&own.view(display))
         .into_iter()

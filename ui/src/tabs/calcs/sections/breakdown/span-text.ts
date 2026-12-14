@@ -1,4 +1,4 @@
-import type { TextSpan } from "../../../backend/types";
+import type { TextSpan } from "../../../../backend/types";
 
 /** The text of some spans without their colors. */
 function spanText(spans: readonly TextSpan[]): string {

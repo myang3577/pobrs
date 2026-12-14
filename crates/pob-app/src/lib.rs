@@ -12,8 +12,9 @@ mod state;
 pub use bundle::GameBundle;
 pub use error::AppError;
 pub use evaluate::{
-    AllocationCounts, BreakdownTableView, BreakdownView, CalcCellView, CalcRowView,
-    CalcSectionView, CalcSubSectionView, CalcsSide, CalcsSkillTarget, CalcsView, CellBreakdownPart,
+    AllocationCounts, BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView,
+    BreakdownTableView, BreakdownView, CalcCellView, CalcRowView, CalcSectionView,
+    CalcSubSectionView, CalcsSide, CalcsSkillTarget, CalcsView, CellBreakdownPart,
     CellBreakdownView, FixedWeaponSets, GroupSpiritReservation, GroupWeaponSets, ItemDiffPreview,
     Labyrinth, NodeDiffPreview, PlayerProgress, SidebarRow, SidebarSection, SidebarView, StatDelta,
     TextSpan, UnifiedCalcOutput, WeaponSetPointCounts, active_spec, active_spec_index,

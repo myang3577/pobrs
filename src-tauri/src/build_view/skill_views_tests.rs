@@ -454,3 +454,37 @@ fn poe2_groups_show_the_weapon_sets_that_the_calculation_uses() -> TestResult {
     assert!(poe1.skills.iter().all(|group| group.weapon_sets.is_none()));
     Ok(())
 }
+
+#[test]
+fn skill_groups_compute_upstream_display_label_and_view_state_tracks_skill_select_collapse()
+-> TestResult {
+    let xml = "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/>\
+        <Calcs><Section id=\"SkillSelect\" subsection=\"ViewSkillDetails\" collapsed=\"true\"/></Calcs>\
+        <Skills><SkillSet id=\"1\">\
+        <Skill enabled=\"true\" label=\"Bossing\"><Gem enabled=\"true\" nameSpec=\"Cleave\"/></Skill>\
+        <Skill enabled=\"true\">\
+            <Gem enabled=\"true\" nameSpec=\"Spark\"/>\
+            <Gem enabled=\"true\" nameSpec=\"Archmage\"/>\
+            <Gem enabled=\"true\" nameSpec=\"Blasphemy Support\"/>\
+        </Skill>\
+        <Skill enabled=\"true\"><Gem enabled=\"true\" nameSpec=\"UnknownSkill\"/></Skill>\
+        <Skill enabled=\"true\"/>\
+        </SkillSet></Skills></PathOfBuilding>";
+    let view = view_for_xml(xml, &buff_data("poe1")?)?;
+    let labels: Vec<&str> = view
+        .skills
+        .iter()
+        .map(|group| group.display_label.as_str())
+        .collect();
+    assert_eq!(
+        labels,
+        vec![
+            "Bossing",
+            "Spark, Archmage",
+            "<No active skills>",
+            "<No active skills>"
+        ]
+    );
+    assert!(view.view_state.calcs.skill_select_collapsed);
+    Ok(())
+}
