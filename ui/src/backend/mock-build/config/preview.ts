@@ -1,6 +1,8 @@
 import type { BuildView, StatDelta, StatMap, TreeGraphView } from "../../types";
 import { deltasBetween, recalculate } from "../../mock-stats";
 import { setConfig, setCustomModBlocks } from "./index";
+import type { ConfigScalar } from "../../types/config";
+import { configValue } from "../../../tabs/config/catalog/options";
 
 interface PreviewContext {
   readonly build: BuildView;
@@ -8,17 +10,13 @@ interface PreviewContext {
   readonly tree: TreeGraphView;
 }
 
-/** The stat change of setting a mock checkbox, whose id is its name. */
-function previewMockConfigCheck(
+/** The stat change of setting a mock checkbox or list, whose id is its name. */
+function previewMockConfigValue(
   ctx: PreviewContext,
   id: string,
-  value: boolean,
+  value: ConfigScalar,
 ): readonly StatDelta[] {
-  const after = recalculate(
-    setConfig(ctx.build, id, { type: "bool", value }),
-    ctx.baseStats,
-    ctx.tree,
-  );
+  const after = recalculate(setConfig(ctx.build, id, configValue(value)), ctx.baseStats, ctx.tree);
   return deltasBetween(ctx.build, after);
 }
 
@@ -42,4 +40,4 @@ function previewMockCustomModBlock(
   return deltasBetween(ctx.build, after);
 }
 
-export { previewMockConfigCheck, previewMockCustomModBlock };
+export { previewMockConfigValue, previewMockCustomModBlock };

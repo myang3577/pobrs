@@ -105,10 +105,19 @@ async function saveBuildAs(page: Page, name: string): Promise<void> {
   await dialog.getByRole("button", { name: "Close" }).click();
 }
 
+/** Selects the entry named `entry` in the drop-down list of the config option `label`. */
+async function chooseConfigEntry(page: Page, label: string, entry: string): Promise<void> {
+  await page.getByRole("combobox", { name: label }).click();
+  await page
+    .getByRole("listbox", { name: label })
+    .getByRole("option", { exact: true, name: entry })
+    .click();
+}
+
 /** Makes the active PoE 1 build dirty by changing the Bandit quest in Configuration. */
 async function makeDirtyViaBandit(page: Page, bandit = "Oak"): Promise<void> {
   await openTab(page, "Configuration");
-  await page.getByLabel("Bandit quest:").selectOption(bandit);
+  await chooseConfigEntry(page, "Bandit quest:", `Help ${bandit}`);
   await expect(page.getByText("Unsaved changes")).toBeVisible();
 }
 
@@ -215,6 +224,7 @@ export {
   SAMPLE_POE2_XML,
   WORKSPACE_TABS,
   centerTreeNode,
+  chooseConfigEntry,
   discardToNewBuild,
   equipCustomItem,
   expectHeader,

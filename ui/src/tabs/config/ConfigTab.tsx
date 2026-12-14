@@ -19,7 +19,7 @@ interface ConfigTabProps {
   /** Increments when New, Import, or Load replaces the build. */
   readonly buildGeneration: number;
   readonly drafts: TabDrafts;
-  readonly previewConfigCheck: IpcClient["previewConfigCheck"];
+  readonly previewConfigValue: IpcClient["previewConfigValue"];
   readonly previewCustomModBlock: IpcClient["previewCustomModBlock"];
   readonly checkCustomModLines: IpcClient["checkCustomModLines"];
   readonly listModBrowserEntries: IpcClient["listModBrowserEntries"];
@@ -38,7 +38,7 @@ function ConfigTab(props: ConfigTabProps): JSX.Element {
     buildGeneration,
     drafts,
     listConfigOptions,
-    previewConfigCheck,
+    previewConfigValue,
     previewCustomModBlock,
     checkCustomModLines,
     listModBrowserEntries,
@@ -72,7 +72,7 @@ function ConfigTab(props: ConfigTabProps): JSX.Element {
           edits={edits}
           buildGeneration={buildGeneration}
           drafts={drafts}
-          preview={previewConfigCheck}
+          preview={previewConfigValue}
           previewCustomModBlock={previewCustomModBlock}
           checkCustomModLines={checkCustomModLines}
           listModBrowserEntries={listModBrowserEntries}

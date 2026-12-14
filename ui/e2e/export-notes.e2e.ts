@@ -5,6 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import {
+  chooseConfigEntry,
   discardToNewBuild,
   equipCustomItem,
   expectHeader,
@@ -67,7 +68,7 @@ test("round-trips edited build state through share code export and re-import", a
   await level.fill("96");
   await level.press("Enter");
   await openTab(page, "Configuration");
-  await page.getByLabel("Bandit quest:").selectOption("Oak");
+  await chooseConfigEntry(page, "Bandit quest:", "Help Oak");
 
   await openTab(page, "Items");
   await equipCustomItem(
@@ -93,7 +94,7 @@ test("round-trips edited build state through share code export and re-import", a
   await expectSidebarStat(page, "Total Life", "4,372");
 
   await openTab(page, "Configuration");
-  await expect(page.getByLabel("Bandit quest:")).toHaveValue("Oak");
+  await expect(page.getByRole("combobox", { name: "Bandit quest:" })).toHaveText("Help Oak");
 
   await openTab(page, "Skills");
   await expect(page.getByLabel("Enable skill group Roundtrip Aura")).toBeVisible();

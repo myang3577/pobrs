@@ -213,7 +213,7 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         build_view::config_views::list_config_options,
         build_view::config_views::list_mod_browser_entries,
         build_view::config_views::check_custom_mod_lines,
-        edit::config::preview_config_check,
+        edit::config::preview_config_value,
         edit::config::preview_custom_mod_block,
         edit::passive::toggle_passive_node,
         edit::passive::preview_node_toggle,

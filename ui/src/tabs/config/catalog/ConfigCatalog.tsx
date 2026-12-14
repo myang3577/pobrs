@@ -27,7 +27,7 @@ interface ConfigCatalogProps {
   readonly edits: BuildEdits;
   readonly buildGeneration: number;
   readonly drafts: TabDrafts;
-  readonly preview: IpcClient["previewConfigCheck"];
+  readonly preview: IpcClient["previewConfigValue"];
   readonly previewCustomModBlock: IpcClient["previewCustomModBlock"];
   readonly checkCustomModLines: IpcClient["checkCustomModLines"];
   readonly listModBrowserEntries: IpcClient["listModBrowserEntries"];

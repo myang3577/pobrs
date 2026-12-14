@@ -127,7 +127,9 @@ describe("interactive editing", () => {
       value: "90",
     });
     expect(config.find((input) => input.name === "useFrenzyCharges")?.value).toBe("true");
-    expect(screen.getByLabelText<HTMLSelectElement>("Is the enemy a Boss?").value).toBe("Pinnacle");
+    expect(screen.getByRole("combobox", { name: "Is the enemy a Boss?" }).textContent).toBe(
+      "Guardian/Pinnacle Boss",
+    );
   });
 
   it("exports the active build as a share code and XML", async () => {

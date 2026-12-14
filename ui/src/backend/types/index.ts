@@ -55,6 +55,7 @@ import type {
   TreeSpecDiff,
 } from "./compare";
 import type {
+  ConfigScalar,
   ConfigSection,
   ConfigValue,
   ConfigView,
@@ -299,8 +300,8 @@ interface IpcClient extends TopicCommands {
   listModBrowserEntries: (game: Game) => Promise<readonly ModBrowserEntry[]>;
   /** Checks whether the mod parser of `game` understands each custom modifier line. */
   checkCustomModLines: (game: Game, lines: readonly string[]) => Promise<readonly boolean[]>;
-  /** The stat change of setting the config checkbox `id` to `value`. */
-  previewConfigCheck: (id: string, value: boolean) => Promise<readonly StatDelta[]>;
+  /** The stat change of setting a config checkbox or list entry, without a change to the build. */
+  previewConfigValue: (id: string, value: ConfigScalar) => Promise<readonly StatDelta[]>;
   /** The stat change of toggling the custom modifier block at `index` to `enabled`. */
   previewCustomModBlock: (index: number, enabled: boolean) => Promise<readonly StatDelta[]>;
   listRunes: (game: Game) => Promise<readonly RuneOption[]>;

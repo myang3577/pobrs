@@ -86,7 +86,7 @@ type EditCommands = Omit<
   | "listBaseItems"
   | "listConfigOptions"
   | "listModBrowserEntries"
-  | "previewConfigCheck"
+  | "previewConfigValue"
   | "previewCustomModBlock"
   | "listGems"
   | "listRunes"
@@ -223,10 +223,10 @@ function createTauriClient(invoke: Invoke): IpcClient {
       parseUniqueItemOptions(await invoke("list_uniques", { game }), "list_uniques"),
     loadGameData: async (game: Game, dir: string) =>
       parseAppStatus(await invoke("load_game_data", { dir, game }), "load_game_data"),
-    previewConfigCheck: async (id, value) =>
+    previewConfigValue: async (id, value) =>
       parseConfigPreview(
-        await invoke("preview_config_check", { id, value }),
-        "preview_config_check",
+        await invoke("preview_config_value", { id, value }),
+        "preview_config_value",
       ),
     previewCustomModBlock: async (index, enabled) =>
       parseConfigPreview(

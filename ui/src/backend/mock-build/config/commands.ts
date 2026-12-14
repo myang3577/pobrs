@@ -4,7 +4,7 @@
 import type { BuildView, Game, IpcClient, StatMap, TreeGraphView } from "../../types";
 import { editParty, removeConfig, setConfig, setCustomModBlocks } from "./index";
 import { mockCheckCustomModLines, mockModBrowserEntries } from "./mod-browser";
-import { previewMockConfigCheck, previewMockCustomModBlock } from "./preview";
+import { previewMockConfigValue, previewMockCustomModBlock } from "./preview";
 
 interface PreviewContext {
   readonly baseStats: StatMap;
@@ -23,7 +23,7 @@ type ConfigMockCommands = Pick<
   | "checkCustomModLines"
   | "editParty"
   | "listModBrowserEntries"
-  | "previewConfigCheck"
+  | "previewConfigValue"
   | "previewCustomModBlock"
   | "removeConfigInput"
   | "setConfigInput"
@@ -45,8 +45,8 @@ function createConfigMockCommands({
       }
       return [];
     },
-    previewConfigCheck: async (id, value) =>
-      runPreview((ctx) => previewMockConfigCheck(ctx, id, value)),
+    previewConfigValue: async (id, value) =>
+      runPreview((ctx) => previewMockConfigValue(ctx, id, value)),
     previewCustomModBlock: async (index, enabled) =>
       runPreview((ctx) => previewMockCustomModBlock(ctx, index, enabled)),
     removeConfigInput: async (name) => edit((build) => removeConfig(build, name)),

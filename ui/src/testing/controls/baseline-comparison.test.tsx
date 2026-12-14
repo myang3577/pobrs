@@ -9,6 +9,7 @@ import {
   POE1_XML,
   POE2_XML,
   chooseImportMode,
+  chooseListEntry,
   currentBuild,
   findHeader,
   importBuild,
@@ -50,7 +51,7 @@ function sidebarDelta(label: string): string | undefined {
 
 async function raiseLifeWithOakBandit(): Promise<void> {
   await openConfigTab();
-  fireEvent.change(screen.getByLabelText("Bandit quest:"), { target: { value: "Oak" } });
+  chooseListEntry("Bandit quest:", "Help Oak");
   await screen.findByText("Comparing vs Marauder / Juggernaut · Lv 90");
   await within(sidebar()).findByText("+40 (+1%)");
 }
@@ -237,7 +238,7 @@ describe("baseline comparison against saved builds", () => {
 
     // Edit active build (+40 Life via Oak) so it becomes dirty and diverges from SavedBase.
     await openConfigTab();
-    fireEvent.change(screen.getByLabelText("Bandit quest:"), { target: { value: "Oak" } });
+    chooseListEntry("Bandit quest:", "Help Oak");
     await screen.findByText("Unsaved changes");
 
     const picker = screen.getByLabelText<HTMLSelectElement>("Compare against saved build");

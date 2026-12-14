@@ -7,6 +7,7 @@
 import {
   POE1_XML,
   POE2_XML,
+  chooseListEntry,
   currentBuild,
   importBuild,
   loadData,
@@ -40,8 +41,21 @@ async function expectConfig(client: IpcClient, name: string, value: string): Pro
   });
 }
 
-function choice(label: string): HTMLSelectElement {
-  return screen.getByLabelText<HTMLSelectElement>(label);
+/** The label of the selected entry of the list `label`. */
+function shownEntry(label: string): string | null {
+  return screen.getByRole("combobox", { name: label }).textContent;
+}
+
+/** The labels of the entries of the list `label`. It opens the list and closes it again. */
+function entries(label: string): readonly (string | null)[] {
+  const button = screen.getByRole("combobox", { name: label });
+  fireEvent.click(button);
+  const list = screen.getByRole("listbox", { name: label });
+  const labels = within(list)
+    .getAllByRole("option")
+    .map((option) => option.textContent);
+  fireEvent.click(button);
+  return labels;
 }
 
 async function lifeOf(client: IpcClient): Promise<number | null | undefined> {
@@ -49,24 +63,22 @@ async function lifeOf(client: IpcClient): Promise<number | null | undefined> {
   return build.stats["Life"];
 }
 
-function bossTier(): HTMLSelectElement {
-  return screen.getByLabelText<HTMLSelectElement>("Is the enemy a Boss?");
-}
+const BOSS_TIER = "Is the enemy a Boss?";
 
 describe("config tab", () => {
   it("sets the boss tier", async () => {
     const client = await openConfig();
 
-    expect([...bossTier().options].map((option) => option.value)).toStrictEqual([
-      "None",
-      "Boss",
-      "Pinnacle",
-      "Uber",
+    expect(entries(BOSS_TIER)).toStrictEqual([
+      "No",
+      "Standard Boss",
+      "Guardian/Pinnacle Boss",
+      "Uber Pinnacle Boss",
     ]);
-    fireEvent.change(bossTier(), { target: { value: "Uber" } });
+    chooseListEntry(BOSS_TIER, "Uber Pinnacle Boss");
     await expectConfig(client, "enemyIsBoss", "Uber");
     await vi.waitFor(() => {
-      expect(bossTier().value).toBe("Uber");
+      expect(shownEntry(BOSS_TIER)).toBe("Uber Pinnacle Boss");
     });
   });
 
@@ -114,8 +126,8 @@ describe("config tab", () => {
     const client = await openConfig();
     const base = await lifeOf(client);
 
-    expect(choice("Bandit quest:").value).toBe("None");
-    fireEvent.change(choice("Bandit quest:"), { target: { value: "Oak" } });
+    expect(shownEntry("Bandit quest:")).toBe("Kill all");
+    chooseListEntry("Bandit quest:", "Help Oak");
     await vi.waitFor(async () => {
       expect(Number(await lifeOf(client)) - Number(base)).toBe(40);
     });
@@ -124,22 +136,22 @@ describe("config tab", () => {
   it("sets pantheon gods and undoes them", async () => {
     const client = await openConfig();
 
-    expect([...choice("Major God:").options].map((option) => option.value)).toStrictEqual([
-      "None",
-      "TheBrineKing",
-      "Lunaris",
-      "Solaris",
-      "Arakaali",
+    expect(entries("Major God:")).toStrictEqual([
+      "Nothing",
+      "Soul of the Brine King",
+      "Soul of Lunaris",
+      "Soul of Solaris",
+      "Soul of Arakaali",
     ]);
-    fireEvent.change(choice("Major God:"), { target: { value: "Lunaris" } });
+    chooseListEntry("Major God:", "Soul of Lunaris");
     await vi.waitFor(() => {
-      expect(choice("Major God:").value).toBe("Lunaris");
+      expect(shownEntry("Major God:")).toBe("Soul of Lunaris");
     });
-    fireEvent.change(choice("Minor God:"), { target: { value: "Gruthkul" } });
+    chooseListEntry("Minor God:", "Soul of Gruthkul");
     await vi.waitFor(async () => {
       const build = await currentBuild(client);
       expect(build).toMatchObject({ pantheon_major: "Lunaris", pantheon_minor: "Gruthkul" });
-      expect(choice("Minor God:").value).toBe("Gruthkul");
+      expect(shownEntry("Minor God:")).toBe("Soul of Gruthkul");
     });
 
     fireEvent.click(screen.getByRole("button", { name: /undo/iu }));
@@ -153,8 +165,8 @@ describe("config tab", () => {
     const client = await openConfig();
     const choicesSpy = vi.spyOn(client, "setCharacterChoices");
 
-    fireEvent.change(choice("Bandit quest:"), { target: { value: "Oak" } });
-    fireEvent.change(choice("Major God:"), { target: { value: "Lunaris" } });
+    chooseListEntry("Bandit quest:", "Help Oak");
+    chooseListEntry("Major God:", "Soul of Lunaris");
 
     await vi.waitFor(async () => {
       const build = await currentBuild(client);

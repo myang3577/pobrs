@@ -18,7 +18,7 @@ interface ConfigCatalogView {
   readonly visible: readonly CatalogSection[];
   /** Whether a section shows its rows. A search opens every section, as upstream does. */
   readonly isOpen: (name: string) => boolean;
-  /** Collapses or expands a section. A search keeps the sections open. */
+  /** Collapses or expands a section. A search shows its rows until the search is cleared. */
   readonly toggleSection: (name: string) => void;
 }
 
@@ -50,9 +50,7 @@ function useConfigCatalog(
     query,
     showAll,
     toggleSection: (name) => {
-      if (!searching) {
-        setCollapsed((names) => toggled(names, name));
-      }
+      setCollapsed((names) => toggled(names, name));
     },
     visible: visibleSections(sections, build, { query, showAll }),
   };

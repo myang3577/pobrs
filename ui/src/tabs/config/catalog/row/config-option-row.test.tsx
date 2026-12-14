@@ -70,11 +70,11 @@ interface RowSetup {
   readonly invalid?: boolean;
   readonly build?: Partial<BuildView>;
   readonly bossPreset?: ConfigChoice;
-  readonly preview?: IpcClient["previewConfigCheck"];
+  readonly preview?: IpcClient["previewConfigValue"];
 }
 
-function noDeltas(): IpcClient["previewConfigCheck"] {
-  return vi.fn<IpcClient["previewConfigCheck"]>().mockResolvedValue([]);
+function noDeltas(): IpcClient["previewConfigValue"] {
+  return vi.fn<IpcClient["previewConfigValue"]>().mockResolvedValue([]);
 }
 
 function saved(): () => Promise<boolean> {
@@ -108,7 +108,7 @@ function hover(label: string): void {
 
 describe(ConfigOptionRow, () => {
   it("shows the stat change of toggling a checkbox", async () => {
-    const preview = vi.fn<IpcClient["previewConfigCheck"]>().mockResolvedValue([DELTA]);
+    const preview = vi.fn<IpcClient["previewConfigValue"]>().mockResolvedValue([DELTA]);
     renderRow({ preview });
     hover("Do you have Onslaught?");
     await expect(screen.findByText("Toggling this option will give you:")).resolves.toBeInstanceOf(
@@ -120,7 +120,7 @@ describe(ConfigOptionRow, () => {
 
   it("warns of an invalid option and does not preview it", () => {
     vi.useFakeTimers();
-    const preview = vi.fn<IpcClient["previewConfigCheck"]>().mockResolvedValue([DELTA]);
+    const preview = vi.fn<IpcClient["previewConfigValue"]>().mockResolvedValue([DELTA]);
     renderRow({ invalid: true, preview, shown: "true" });
     expect(
       screen.getByLabelText("Do you have Onslaught?").closest(".config-option"),
@@ -143,33 +143,60 @@ describe(ConfigOptionRow, () => {
     );
   });
 
+  it("shows the stat change of selecting the pointed entry of a list", async () => {
+    const preview = vi.fn<IpcClient["previewConfigValue"]>().mockResolvedValue([DELTA]);
+    renderRow({ option: DAMAGE_TYPE, preview, shown: "Average" });
+    hover("Enemy Damage Type:");
+    fireEvent.click(screen.getByRole("combobox", { name: "Enemy Damage Type:" }));
+    fireEvent.mouseOver(screen.getByRole("option", { name: "Spell" }));
+    await expect(screen.findByText("Selecting this option will give you:")).resolves.toBeInstanceOf(
+      HTMLElement,
+    );
+    expect(screen.getByText("+20 Total DPS")).toBeInstanceOf(HTMLElement);
+    expect(preview.mock.calls).toStrictEqual([["40", "Spell"]]);
+  });
+
+  it("does not preview the selected entry of a list", () => {
+    vi.useFakeTimers();
+    const preview = vi.fn<IpcClient["previewConfigValue"]>().mockResolvedValue([DELTA]);
+    renderRow({ option: DAMAGE_TYPE, preview, shown: "Average" });
+    hover("Enemy Damage Type:");
+    fireEvent.click(screen.getByRole("combobox", { name: "Enemy Damage Type:" }));
+    fireEvent.mouseOver(screen.getByRole("option", { name: "Average" }));
+    vi.runAllTimers();
+    expect(preview).not.toHaveBeenCalled();
+  });
+
   it("locks the enemy damage type to the one of a boss skill preset", () => {
     renderRow({ bossPreset: PRESET, option: DAMAGE_TYPE, shown: "Physical" });
-    const select = screen.getByLabelText<HTMLSelectElement>("Enemy Damage Type:");
-    expect(select.disabled).toBe(true);
-    expect(select.value).toBe("Spell");
+    const list = screen.getByRole<HTMLButtonElement>("combobox", { name: "Enemy Damage Type:" });
+    expect(list.disabled).toBe(true);
+    expect(list.textContent).toBe("Spell");
   });
 
   it("leaves the enemy damage type free without a preset", () => {
     renderRow({ option: DAMAGE_TYPE, shown: "Physical" });
-    const select = screen.getByLabelText<HTMLSelectElement>("Enemy Damage Type:");
-    expect(select.disabled).toBe(false);
-    expect(select.value).toBe("Physical");
+    const list = screen.getByRole<HTMLButtonElement>("combobox", { name: "Enemy Damage Type:" });
+    expect(list.disabled).toBe(false);
+    expect(list.textContent).toBe("Physical");
   });
 
   it("forwards the preview over Tauri IPC and validates the deltas", async () => {
     const invoke = vi
       .fn<(cmd: string, args?: Record<string, unknown>) => Promise<unknown>>()
       .mockResolvedValueOnce([DELTA])
+      .mockResolvedValueOnce([DELTA])
       .mockResolvedValueOnce({});
     Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
     const client = createIpcClient();
 
-    await expect(client.previewConfigCheck("12", true)).resolves.toStrictEqual([DELTA]);
-    await expect(client.previewConfigCheck("12", false)).rejects.toThrow("preview_config_check");
+    await expect(client.previewConfigValue("12", true)).resolves.toStrictEqual([DELTA]);
+    await expect(client.previewConfigValue("40", "Spell")).resolves.toStrictEqual([DELTA]);
+    await expect(client.previewConfigValue("12", false)).rejects.toThrow("preview_config_value");
     expect(invoke.mock.calls).toStrictEqual([
-      ["preview_config_check", { id: "12", value: true }],
-      ["preview_config_check", { id: "12", value: false }],
+      ["preview_config_value", { id: "12", value: true }],
+      ["preview_config_value", { id: "40", value: "Spell" }],
+      ["preview_config_value", { id: "12", value: false }],
     ]);
   });
 });
