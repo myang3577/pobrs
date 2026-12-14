@@ -46,12 +46,16 @@ pub use gems::{
 use history::History;
 pub(crate) use items::active_item_set_ref;
 pub use items::{
-    AffixGroupOption, AffixQuery, AffixSlotPatch, AffixTierOption, AltVariantControl, AnointPatch,
-    ApplyAffixRequest, CharacterRuneOption, CharacterRuneSlot, ClusterNotablePlace,
-    ClusterNotablePosition, ClusterPatch, ClusterSkillOption, ClusterState, ComparedItem,
-    CrucibleNode, CrucibleOption, DEFAULT_AFFIX_GROUP_LIMIT, DISPLAY_ITEM_ID, DisplayItem,
-    FoulbornMod, FoulbornPatch, ItemAffixPool, ItemAffixPreviews, ItemAffixSlot, ItemChange,
-    ItemComparison, ItemComparisonSnapshot, ItemControlsMeta, ItemCraftPatch, ItemCraftState,
+    AddImplicitRequest, AffixGroupOption, AffixQuery, AffixSlotPatch, AffixTierOption,
+    AltVariantControl, AnointPatch, ApplyAffixRequest, CharacterRuneOption, CharacterRuneSlot,
+    ClusterNotablePlace, ClusterNotablePosition, ClusterPatch, ClusterSkillOption, ClusterState,
+    ComparedItem, CorruptItemRequest, CorruptModOption, CorruptMode, CorruptRollRangeEdit,
+    CorruptRollRangeLine, CorruptSourceOptions, CrucibleNode, CrucibleOption,
+    DEFAULT_AFFIX_GROUP_LIMIT, DISPLAY_ITEM_ID, DisplayItem, EnchantmentSkillGroup,
+    EnchantmentSourceEntry, FoulbornMod, FoulbornPatch, ImplicitGroupOption, ImplicitModOption,
+    ImplicitSourceId, ImplicitSourceOptions, ItemAffixPool, ItemAffixPreviews, ItemAffixSlot,
+    ItemChange, ItemComparison, ItemComparisonSnapshot, ItemControlsMeta, ItemCorruptOptions,
+    ItemCraftPatch, ItemCraftState, ItemEnchantmentCatalog, ItemImplicitOptions,
     ItemRankingSnapshot, ItemReader, ItemRollableMod, TaggedModLine, VariantSlot,
     character_rune_slots, compatible_build_item_slots, compatible_item_slots, equipment_slots,
     item_controls_meta, item_craft_state, item_craft_state_with_data,

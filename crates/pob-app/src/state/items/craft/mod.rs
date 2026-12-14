@@ -34,6 +34,12 @@ use pob_core::build_xml::RawItem;
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 use serde::{Deserialize, Deserializer, Serialize};
+pub use special::{
+    AddImplicitRequest, CorruptItemRequest, CorruptModOption, CorruptMode, CorruptRollRangeEdit,
+    CorruptRollRangeLine, CorruptSourceOptions, EnchantmentSkillGroup, EnchantmentSourceEntry,
+    ImplicitGroupOption, ImplicitModOption, ImplicitSourceId, ImplicitSourceOptions,
+    ItemCorruptOptions, ItemEnchantmentCatalog, ItemImplicitOptions,
+};
 
 use self::affix::identity::with_affix_identity;
 use self::catalyst::takes_poe2_catalyst;
@@ -62,12 +68,6 @@ pub struct ItemCraftPatch {
     pub name: Option<String>,
     /// Item quality from 0 to 30.
     pub quality: Option<u32>,
-    /// Whether the item is corrupted. Clearing this flag also clears twice corrupted.
-    pub corrupted: Option<bool>,
-    /// Whether a `PoE` 2 item is twice corrupted.
-    pub twice_corrupted: Option<bool>,
-    /// Whether the item is mirrored.
-    pub mirrored: Option<bool>,
     /// Anoint to set or clear.
     pub anoint: Option<AnointPatch>,
     /// Modifier of a unique item to swap with its Foulborn form.
@@ -118,10 +118,6 @@ pub struct ItemCraftState {
     pub quality: Option<u32>,
     /// Whether the item is corrupted.
     pub corrupted: bool,
-    /// Whether the item is twice corrupted.
-    pub twice_corrupted: bool,
-    /// Whether the item is mirrored.
-    pub mirrored: bool,
     /// Notables allocated by the anoints of the item.
     pub anoints: Vec<String>,
     /// Current catalyst name.
@@ -136,6 +132,12 @@ pub struct ItemCraftState {
     pub sockets: String,
     /// Number of anoints (`PoE` 1) or instilled modifiers (`PoE` 2) that this item can have.
     pub anoint_slots: usize,
+    /// Number of enchantments (`PoE` 1 only) that this item can have (0, 1, or 2).
+    pub enchant_slots: usize,
+    /// Whether the item can be corrupted via the Corrupt dialog.
+    pub can_corrupt: bool,
+    /// Whether the item can receive implicits via the Add Implicit dialog (`PoE` 1 only).
+    pub can_add_implicit: bool,
     /// Modifiers of a unique item that have a Foulborn form.
     pub foulborn: Vec<FoulbornMod>,
     /// Enchantments of a cluster jewel that can be crafted.
@@ -156,11 +158,19 @@ pub struct ItemCraftState {
     pub mods: Vec<TaggedModLine>,
 }
 
+/// Dialog availability flags derived from an item's base and modifiers.
+pub(super) struct CraftDialogCapabilities {
+    pub(super) can_enchant: bool,
+    pub(super) can_corrupt: bool,
+    pub(super) can_add_implicit: bool,
+}
+
 /// Capabilities derived from an item's base, class, and modifier lines.
 pub(super) struct CraftCapabilities {
     pub(super) can_catalyst: bool,
     pub(super) influence_options: Vec<String>,
     pub(super) can_socket: bool,
+    pub(super) dialogs: CraftDialogCapabilities,
 }
 
 fn contains_word(text: &str, target: &str) -> bool {
@@ -203,12 +213,41 @@ fn item_can_socket(
     }
 }
 
+fn is_poe1_enchantable_type(item_type: &str) -> bool {
+    matches!(
+        item_type,
+        "Helmet"
+            | "Boots"
+            | "Gloves"
+            | "Belt"
+            | "Body Armour"
+            | "Flask"
+            | "Bow"
+            | "Claw"
+            | "Dagger"
+            | "Staff"
+            | "Wand"
+            | "One Handed Axe"
+            | "One Handed Mace"
+            | "One Handed Sword"
+            | "Sceptre"
+            | "Thrusting One Handed Sword"
+            | "Fishing Rod"
+            | "Two Handed Axe"
+            | "Two Handed Mace"
+            | "Two Handed Sword"
+    )
+}
+
+#[expect(clippy::too_many_arguments, reason = "item capability inputs")]
 pub(super) fn compute_capabilities(
     game: Game,
     base_name: &str,
     raw_text: &str,
     sockets: &str,
     mods: &[TaggedModLine],
+    sanctified: bool,
+    implicit_mods_locked: bool,
     data: Option<&GameDataBundle>,
 ) -> CraftCapabilities {
     let item_class = item_class_from_text(raw_text);
@@ -219,10 +258,44 @@ pub(super) fn compute_capabilities(
         Game::Poe2 => takes_poe2_catalyst(item_type.as_deref(), raw_text),
     };
     let can_socket = item_can_socket(base_name, sockets, item_type.as_deref(), base, mods);
+    let can_enchant = game == Game::Poe1
+        && item_type
+            .as_deref()
+            .is_some_and(|kind| match data.map(|bundle| &bundle.enchantments) {
+                Some(catalog) if !catalog.sources.is_empty() => {
+                    (kind == "Helmet" && !catalog.helmet.is_empty())
+                        || catalog.by_type.contains_key(kind)
+                        || (catalog.helmet.is_empty()
+                            && catalog.by_type.is_empty()
+                            && is_poe1_enchantable_type(kind))
+                }
+                _ => is_poe1_enchantable_type(kind),
+            });
+    let can_corrupt = match game {
+        Game::Poe1 => !matches!(item_type.as_deref(), Some("Flask" | "Viscera")),
+        Game::Poe2 => {
+            !sanctified
+                && !matches!(
+                    item_type.as_deref(),
+                    Some("Flask" | "Charm" | "Transcendent Limb")
+                )
+        }
+    };
+    let can_add_implicit = game == Game::Poe1
+        && !implicit_mods_locked
+        && !matches!(
+            item_type.as_deref(),
+            Some("Flask" | "Tincture" | "Graft" | "Viscera")
+        );
     CraftCapabilities {
         can_catalyst,
         influence_options: influence_options(game, item_type.as_deref(), raw_text),
         can_socket,
+        dialogs: CraftDialogCapabilities {
+            can_enchant,
+            can_corrupt,
+            can_add_implicit,
+        },
     }
 }
 
@@ -291,9 +364,6 @@ pub(super) fn checked_text(text: &str) -> Result<&str, AppError> {
 }
 
 fn validate_game(game: Game, patch: &ItemCraftPatch) -> Result<(), AppError> {
-    if game == Game::Poe1 && patch.twice_corrupted.is_some() {
-        return Err(invalid("twice corrupted requires PoE 2"));
-    }
     if game == Game::Poe2 && patch.influences.is_some() {
         return Err(invalid("influences require PoE 1"));
     }

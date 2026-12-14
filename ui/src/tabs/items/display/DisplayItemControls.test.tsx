@@ -77,13 +77,17 @@ describe(DisplayItemControls, () => {
     expect(onUpdateCraft).toHaveBeenCalledWith(5, { quality: 28 });
   });
 
-  it("toggles Corrupted and Mirrored flags on PoE 1 without showing Twice Corrupted", () => {
-    const onUpdateCraft = renderControls({ itemId: 5 });
+  it("renders Corrupt... and Add Implicit... buttons without Corrupted/Mirrored checkboxes", () => {
+    renderControls({
+      craft: { can_add_implicit: true, can_corrupt: true, enchant_slots: 1 },
+      itemId: 5,
+    });
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Corrupted" }));
-    expect(onUpdateCraft).toHaveBeenCalledWith(5, { corrupted: true });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Mirrored" }));
-    expect(onUpdateCraft).toHaveBeenCalledWith(5, { mirrored: true });
+    expect(screen.getByRole("button", { name: "Change Enchantment..." })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Corrupt..." })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Add Implicit..." })).toBeDefined();
+    expect(screen.queryByRole("checkbox", { name: "Corrupted" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Mirrored" })).toBeNull();
     expect(screen.queryByRole("checkbox", { name: "Twice Corrupted" })).toBeNull();
   });
 
@@ -180,9 +184,14 @@ describe(DisplayItemControls, () => {
     expect(screen.getByRole("button", { name: "Add modifier..." })).toBeDefined();
   });
 
-  it("renders PoE 2 Twice Corrupted, catalysts, and the S and J socket boxes", () => {
+  it("renders PoE 2 Corrupt..., catalysts, and the S and J socket boxes without Add Implicit...", () => {
     const onUpdateCraft = renderControls({
-      craft: { influence_options: [], sockets: "S S J" },
+      craft: {
+        can_add_implicit: false,
+        can_corrupt: true,
+        influence_options: [],
+        sockets: "S S J",
+      },
       game: "poe2",
       itemId: 9,
     });
@@ -190,9 +199,9 @@ describe(DisplayItemControls, () => {
     fireEvent.change(screen.getByLabelText("Item catalyst"), { target: { value: "Xoph's" } });
     expect(onUpdateCraft).toHaveBeenCalledWith(9, { catalyst: "Xoph's", catalyst_quality: 20 });
     expect(screen.queryByRole("group", { name: "Influence controls" })).toBeNull();
-
-    fireEvent.click(screen.getByRole("checkbox", { name: "Twice Corrupted" }));
-    expect(onUpdateCraft).toHaveBeenCalledWith(9, { twice_corrupted: true });
+    expect(screen.getByRole("button", { name: "Corrupt..." })).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Add Implicit..." })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Twice Corrupted" })).toBeNull();
 
     expect(screen.getByLabelText<HTMLInputElement>("S sockets").value).toBe("2");
     fireEvent.change(screen.getByLabelText("S sockets"), { target: { value: "6" } });

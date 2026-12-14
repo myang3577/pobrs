@@ -25,12 +25,21 @@ import {
   updateItemById,
 } from "../item-pool";
 import {
+  mockAddImplicitText,
   mockAffixPreviews,
   mockApplyItemAffix,
   mockAvailableItemAffixes,
+  mockCorruptItemText,
+  mockCorruptModPreviews,
   mockCrucibleModTexts,
   mockCrucibleNodes,
   mockCrucibleText,
+  mockEnchantItemText,
+  mockEnchantPreviews,
+  mockImplicitModPreviews,
+  mockItemCorruptOptions,
+  mockItemEnchantments,
+  mockItemImplicitOptions,
   mockSetItemAffixSlot,
 } from "./affixes";
 import { parseMockItemControls, parseMockItemCraftState, runeModLines } from "../item-controls";
@@ -361,18 +370,28 @@ type ItemMockCommands = ReturnType<typeof createItemControlMockCommands> &
   Pick<
     IpcClient,
     | "addItem"
+    | "addItemImplicit"
     | "applyItemAffix"
     | "availableItemAffixes"
+    | "corruptItem"
+    | "corruptItemPreview"
+    | "corruptModPreviews"
     | "crucibleNodes"
     | "crucibleModPreviews"
     | "cruciblePreview"
     | "deleteItem"
     | "deleteItems"
+    | "enchantItem"
+    | "enchantItemPreviews"
     | "equipCustomItem"
     | "equipPoolItem"
+    | "implicitModPreviews"
     | "itemAffixPreviews"
     | "setItemAffixSlot"
     | "itemCard"
+    | "itemCorruptOptions"
+    | "itemEnchantments"
+    | "itemImplicitOptions"
     | "migratedItemText"
     | "moveItem"
     | "setCharacterRune"
@@ -404,6 +423,12 @@ function createItemMockCommands(
   return {
     ...controls,
     addItem: async (rawText) => edit((build) => addItem(build, rawText)),
+    addItemImplicit: async (itemId, request) => {
+      ranking.loadedContext();
+      return edit((build) =>
+        updateItemById(build, itemId, mockAddImplicitText(build, itemId, request)),
+      );
+    },
     applyItemAffix: async (itemId, request) => {
       ranking.loadedContext();
       return edit((build) => mockApplyItemAffix(build, itemId, request));
@@ -412,6 +437,16 @@ function createItemMockCommands(
       const { build } = ranking.loadedContext();
       return mockAvailableItemAffixes(build, itemId, query);
     },
+    corruptItem: async (itemId, request) => {
+      ranking.loadedContext();
+      return edit((build) =>
+        updateItemById(build, itemId, mockCorruptItemText(build, itemId, request)),
+      );
+    },
+    corruptItemPreview: async (itemId, request) =>
+      mockCorruptItemText(ranking.loadedContext().build, itemId, request),
+    corruptModPreviews: async (itemId, source, affixIds) =>
+      mockCorruptModPreviews(ranking.loadedContext().build, itemId, { affixIds, source }),
     crucibleModPreviews: async (itemId, modIds) =>
       mockCrucibleModTexts(ranking.loadedContext().build, itemId, modIds),
     crucibleNodes: async (itemId) => mockCrucibleNodes(ranking.loadedContext().build, itemId),
@@ -426,9 +461,19 @@ function createItemMockCommands(
         }
         return next;
       }),
+    enchantItem: async (itemId, slot, line) => {
+      ranking.loadedContext();
+      return edit((build) =>
+        updateItemById(build, itemId, mockEnchantItemText(build, itemId, { line, slot })),
+      );
+    },
+    enchantItemPreviews: async (itemId, slot, lines) =>
+      mockEnchantPreviews(ranking.loadedContext().build, itemId, { lines, slot }),
     equipCustomItem: async (slot, rawText) =>
       edit((build) => equipCustomItem(build, slot, rawText)),
     equipPoolItem: async (itemId, slot) => edit((build) => equipPoolItem(build, itemId, slot)),
+    implicitModPreviews: async (itemId, source, modIds) =>
+      mockImplicitModPreviews(ranking.loadedContext().build, itemId, { modIds, source }),
     itemAffixPreviews: async (itemId, affixIds) => {
       const { build } = ranking.loadedContext();
       return mockAffixPreviews(build, itemId, affixIds);
@@ -436,6 +481,11 @@ function createItemMockCommands(
     itemCard: async () => {
       throw new Error("the demo does not compute item cards");
     },
+    itemCorruptOptions: async (itemId) =>
+      mockItemCorruptOptions(ranking.loadedContext().build, itemId),
+    itemEnchantments: async (itemId) => mockItemEnchantments(ranking.loadedContext().build, itemId),
+    itemImplicitOptions: async (itemId) =>
+      mockItemImplicitOptions(ranking.loadedContext().build, itemId),
     // The demo has no equipped item data to copy from.
     migratedItemText: async (rawText) => rawText,
     moveItem: async (itemId, beforeId) => edit((build) => moveItem(build, itemId, beforeId)),

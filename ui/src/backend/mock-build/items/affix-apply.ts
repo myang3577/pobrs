@@ -20,7 +20,7 @@ import {
   updateRawById,
 } from "./control-edits";
 import { AFFIX_GROUPS_BY_GAME } from "./affix-catalog";
-import { mockCrucibleText } from "./crucible";
+import { mockCrucibleText } from "./dialogs/crucible";
 
 const NOT_FOUND = -1;
 const ONE = 1;

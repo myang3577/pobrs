@@ -21,12 +21,22 @@ import { createItemMockCommands } from "./index";
 /** The item commands that take the ID of the item that they read or edit first. */
 type ItemIdCommands = Pick<
   IpcClient,
+  | "addItemImplicit"
   | "applyItemAffix"
   | "availableItemAffixes"
+  | "corruptItem"
+  | "corruptItemPreview"
+  | "corruptModPreviews"
   | "crucibleModPreviews"
   | "crucibleNodes"
   | "cruciblePreview"
+  | "enchantItem"
+  | "enchantItemPreviews"
+  | "implicitModPreviews"
   | "itemAffixPreviews"
+  | "itemCorruptOptions"
+  | "itemEnchantments"
+  | "itemImplicitOptions"
   | "setItemAffixSlot"
   | "setItemModRange"
   | "setItemRune"
@@ -57,16 +67,30 @@ function routeDisplayItem(items: ItemIdCommands, display: ItemIdCommands): ItemI
     return items;
   }
   return {
+    addItemImplicit: async (itemId, request) => target(itemId).addItemImplicit(itemId, request),
     applyItemAffix: async (itemId, request) => target(itemId).applyItemAffix(itemId, request),
     availableItemAffixes: async (itemId, query) =>
       target(itemId).availableItemAffixes(itemId, query),
+    corruptItem: async (itemId, request) => target(itemId).corruptItem(itemId, request),
+    corruptItemPreview: async (itemId, request) =>
+      target(itemId).corruptItemPreview(itemId, request),
+    corruptModPreviews: async (itemId, source, affixIds) =>
+      target(itemId).corruptModPreviews(itemId, source, affixIds),
     crucibleModPreviews: async (itemId, modIds) =>
       target(itemId).crucibleModPreviews(itemId, modIds),
     crucibleNodes: async (itemId) => target(itemId).crucibleNodes(itemId),
     cruciblePreview: async (itemId, selections) =>
       target(itemId).cruciblePreview(itemId, selections),
+    enchantItem: async (itemId, slot, line) => target(itemId).enchantItem(itemId, slot, line),
+    enchantItemPreviews: async (itemId, slot, lines) =>
+      target(itemId).enchantItemPreviews(itemId, slot, lines),
+    implicitModPreviews: async (itemId, source, modIds) =>
+      target(itemId).implicitModPreviews(itemId, source, modIds),
     itemAffixPreviews: async (itemId, affixIds) =>
       target(itemId).itemAffixPreviews(itemId, affixIds),
+    itemCorruptOptions: async (itemId) => target(itemId).itemCorruptOptions(itemId),
+    itemEnchantments: async (itemId) => target(itemId).itemEnchantments(itemId),
+    itemImplicitOptions: async (itemId) => target(itemId).itemImplicitOptions(itemId),
     setItemAffixSlot: async (itemId, patch) => target(itemId).setItemAffixSlot(itemId, patch),
     setItemModRange: async (itemId, lineId, value) =>
       target(itemId).setItemModRange(itemId, lineId, value),

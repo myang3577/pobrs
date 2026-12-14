@@ -65,6 +65,7 @@ struct Poe1Copy {
 
 fn poe1_copy(
     new: &ItemCraftState,
+    mirrored: bool,
     new_enchants: usize,
     base: &BaseItemDef,
     current: &ItemCraftState,
@@ -86,7 +87,7 @@ fn poe1_copy(
     {
         return copy;
     }
-    let modifiable = !(new.corrupted || new.mirrored);
+    let modifiable = !(new.corrupted || mirrored);
     let armour = matches!(
         base.item_type.as_str(),
         "Helmet" | "Body Armour" | "Gloves" | "Boots"
@@ -123,9 +124,8 @@ fn poe1_copy(
 fn poe2_patches(
     new: &ItemCraftState,
     current: &ItemCraftState,
-    sanctified: bool,
+    modifiable: bool,
 ) -> Vec<ItemCraftPatch> {
-    let modifiable = !(new.corrupted || new.mirrored || sanctified);
     if new.anoint_slots > 0 && lines_of(new, "enchant").count() == 0 && modifiable {
         lines_of(current, "enchant").map(add).collect()
     } else {
@@ -201,11 +201,13 @@ impl AppState {
             return Ok(item.text);
         };
         let current_state = item_craft_state_with_data(game, current, Some(data));
+        let mirrored = item.text.lines().any(|line| line.trim() == "Mirrored");
         let migrated = match game {
             Game::Poe1 => {
                 let new_enchants = poe1_enchants(&item, data).len();
                 let copy = poe1_copy(
                     &new,
+                    mirrored,
                     new_enchants,
                     base,
                     &current_state,
@@ -221,11 +223,11 @@ impl AppState {
                     return Ok(item.text);
                 }
                 let sanctified = item.text.lines().any(|line| line.trim() == "Sanctified");
-                let modifiable = !(new.corrupted || new.mirrored || sanctified);
+                let modifiable = !(new.corrupted || mirrored || sanctified);
                 let anointed = crafted_item(
                     game,
                     &item,
-                    &poe2_patches(&new, &current_state, sanctified),
+                    &poe2_patches(&new, &current_state, modifiable),
                     data,
                 )?;
                 with_augments(anointed, base, current, modifiable, data)?

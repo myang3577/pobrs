@@ -688,6 +688,8 @@ if clusters_json then
 end
 if game == "poe1" then
 	file:write(',\n"crucible":', dofile(script_dir .. "/export_crucible.lua")(src, codec, array))
+	file:write(',\n"enchantments":', dofile(script_dir .. "/export_enchantments.lua")(src, codec, array))
+	file:write(',\n"vestigial_mods":', dofile(script_dir .. "/export_vestigial.lua")(src, codec, array))
 	file:write(',\n"unique_valid_bases":', dofile(script_dir .. "/export_unique_bases.lua")(src, codec, array, bases))
 	file:write(',\n"tattoos":', dofile(script_dir .. "/export_tattoos.lua")(src, codec, array))
 end

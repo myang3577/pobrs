@@ -116,7 +116,7 @@ test("filters item database, previews hover diff, sorts, and Ctrl+clicks to equi
   await expect(slotSelect(page, "Belt")).not.toHaveValue("");
 });
 
-test("crafts an item in the display item across quality, flags, influences, anoint, catalyst, and mods", async ({
+test("crafts an item in the display item across quality, influences, anoint, catalyst, and mods", async ({
   page,
 }) => {
   await openBuildOnTab(page, "Items");
@@ -130,9 +130,6 @@ test("crafts an item in the display item across quality, flags, influences, anoi
 
   await panel.getByLabel("Influence 1").selectOption("Shaper");
   await expect(panel.getByLabel("Influence 1")).toHaveValue("Shaper");
-
-  await panel.getByRole("checkbox", { name: "Corrupted" }).check();
-  await expect(panel.getByRole("checkbox", { name: "Corrupted" })).toBeChecked();
 
   await panel.getByLabel("Item catalyst").selectOption("Fertile");
   await expect(panel.getByLabel("Item catalyst")).toHaveValue("Fertile");
@@ -335,4 +332,61 @@ test("browses PoE 1 Viscera database and uses PoE 2 database buttons", async ({ 
   await expect(page.getByRole("button", { exact: true, name: "Uniques" })).toBeVisible();
   await expect(page.getByRole("button", { exact: true, name: "Rare Templates" })).toBeVisible();
   await expect(page.getByLabel("Import from:")).toBeHidden();
+});
+
+test("uses Enchant Item, Corrupt Item, and Add Implicit dialogs in PoE 1 and PoE 2", async ({
+  page,
+}) => {
+  await openBuildOnTab(page, "Items");
+
+  // PoE 1 Helmet: Enchant Item, Add Implicit, and Corrupt Item dialogs.
+  await equipCustomItem(
+    page,
+    "Helmet",
+    "Rarity: RARE\nEmber Crown\nHubris Circlet\nImplicits: 0\n+50 to maximum Life",
+  );
+  await editSlot(page, "Helmet");
+  const panel = displayItem(page);
+  await expect(panel.getByRole("checkbox", { name: "Corrupted" })).toBeHidden();
+
+  await panel.getByRole("button", { name: "Change Enchantment..." }).click();
+  const enchantDialog = page.getByRole("dialog", { name: "Enchant Item" });
+  await enchantDialog.getByLabel("Skill:").selectOption("Fireball");
+  await enchantDialog.getByRole("button", { exact: true, name: "Enchant" }).click();
+  await expect(enchantDialog).toBeHidden();
+  await expectDisplayText(page, /\{crafted\}40% increased Fireball Damage/u);
+
+  await panel.getByLabel("Influence 1").selectOption("Searing Exarch");
+  await panel.getByRole("button", { name: "Add Implicit..." }).click();
+  const implicitDialog = page.getByRole("dialog", { name: "Add Implicit to Item" });
+  await implicitDialog.getByLabel("Source:").selectOption("custom");
+  await implicitDialog.getByLabel("Modifier:").fill("+12% to Lightning Resistance");
+  await implicitDialog.getByRole("button", { exact: true, name: "Add" }).click();
+  await expect(implicitDialog).toBeHidden();
+  await expectDisplayText(page, /\{custom\}\+12% to Lightning Resistance/u);
+
+  await panel.getByRole("button", { name: "Corrupt..." }).click();
+  const corruptDialog = page.getByRole("dialog", { name: "Corrupt Item" });
+  await corruptDialog.getByLabel("Implicit #1:").selectOption("MockCorruptLife");
+  await corruptDialog.getByRole("button", { exact: true, name: "Corrupt" }).click();
+  await expect(corruptDialog).toBeHidden();
+  await expectDisplayText(page, /\+\(20-30\) to maximum Life/u);
+  await expectDisplayText(page, /^Corrupted$/mu);
+  await panel.getByRole("button", { name: "Cancel" }).click();
+
+  // PoE 2 Helmet: Corrupted Item dialog replaces enchants and uses "Corrupted" button.
+  await openLoadedPoe2Build(page);
+  await openTab(page, "Items");
+  await equipCustomItem(
+    page,
+    "Helmet",
+    "Rarity: RARE\nBone Helm\nTwig Circlet\nImplicits: 0\n+40 to maximum Life",
+  );
+  await editSlot(page, "Helmet");
+  await panel.getByRole("button", { name: "Corrupt..." }).click();
+  const poe2Dialog = page.getByRole("dialog", { name: "Corrupted Item" });
+  await poe2Dialog.getByLabel("Enchant #1:").selectOption("MockPoe2CorruptSpirit");
+  await poe2Dialog.getByRole("button", { exact: true, name: "Corrupted" }).click();
+  await expect(poe2Dialog).toBeHidden();
+  await expectDisplayText(page, /\{enchant\}\+10 to Spirit/u);
 });

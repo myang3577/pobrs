@@ -6,6 +6,7 @@ mod affixes_tests;
 pub(crate) mod display;
 #[cfg(test)]
 mod display_tests;
+pub(crate) mod mod_dialogs;
 #[cfg(test)]
 mod tests;
 

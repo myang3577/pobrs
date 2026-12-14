@@ -15,12 +15,19 @@ interface WorkspaceProvidersProps {
     Workbench,
     | "buildRevision"
     | "compareItem"
+    | "corruptItemPreview"
+    | "corruptModPreviews"
     | "crucibleNodes"
     | "crucibleModPreviews"
     | "cruciblePreview"
     | "edits"
+    | "enchantItemPreviews"
+    | "implicitModPreviews"
     | "itemAffixPreviews"
     | "itemCard"
+    | "itemCorruptOptions"
+    | "itemEnchantments"
+    | "itemImplicitOptions"
     | "rankItems"
   >;
   readonly onSetViewState: (change: ViewStateChange) => unknown;
@@ -51,11 +58,18 @@ function WorkspaceProviders({
         <ItemCardsProvider
           cards={build?.item_cards ?? NO_CARDS}
           compareItem={queries.compareItem}
+          corruptItemPreview={queries.corruptItemPreview}
+          corruptModPreviews={queries.corruptModPreviews}
           crucibleNodes={queries.crucibleNodes}
           crucibleModPreviews={queries.crucibleModPreviews}
           cruciblePreview={queries.cruciblePreview}
+          enchantItemPreviews={queries.enchantItemPreviews}
+          implicitModPreviews={queries.implicitModPreviews}
           itemAffixPreviews={queries.itemAffixPreviews}
           itemCard={queries.itemCard}
+          itemCorruptOptions={queries.itemCorruptOptions}
+          itemEnchantments={queries.itemEnchantments}
+          itemImplicitOptions={queries.itemImplicitOptions}
           rankItems={queries.rankItems}
           revision={queries.buildRevision}
           onToggleLine={queries.edits.handleToggleItemModLine}

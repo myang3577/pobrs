@@ -242,3 +242,21 @@ export type {
   ItemCraftState,
   TaggedModLine,
 } from "./craft";
+export type {
+  AddImplicitRequest,
+  CorruptItemRequest,
+  CorruptModOption,
+  CorruptMode,
+  CorruptRollRangeLine,
+  CorruptSourceOptions,
+  EnchantmentSkillGroup,
+  EnchantmentSourceEntry,
+  ImplicitGroupOption,
+  ImplicitModOption,
+  ImplicitSourceId,
+  ImplicitSourceOptions,
+  ItemCorruptOptions,
+  ItemEnchantmentCatalog,
+  ItemImplicitOptions,
+  ItemModDialogCommands,
+} from "./mod-dialogs";

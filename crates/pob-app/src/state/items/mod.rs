@@ -23,11 +23,15 @@ pub use controls::{
 pub(in crate::state) use craft::identity::variant_base_lines;
 pub(in crate::state) use craft::rewrite_item_anoint;
 pub use craft::{
-    AffixGroupOption, AffixQuery, AffixSlotPatch, AffixTierOption, AnointPatch, ApplyAffixRequest,
-    ClusterNotablePlace, ClusterNotablePosition, ClusterPatch, ClusterSkillOption, ClusterState,
-    CrucibleNode, CrucibleOption, DEFAULT_AFFIX_GROUP_LIMIT, FoulbornMod, FoulbornPatch,
-    ItemAffixPool, ItemAffixPreviews, ItemAffixSlot, ItemCraftPatch, ItemCraftState, TaggedModLine,
-    item_craft_state, item_craft_state_with_data,
+    AddImplicitRequest, AffixGroupOption, AffixQuery, AffixSlotPatch, AffixTierOption, AnointPatch,
+    ApplyAffixRequest, ClusterNotablePlace, ClusterNotablePosition, ClusterPatch,
+    ClusterSkillOption, ClusterState, CorruptItemRequest, CorruptModOption, CorruptMode,
+    CorruptRollRangeEdit, CorruptRollRangeLine, CorruptSourceOptions, CrucibleNode, CrucibleOption,
+    DEFAULT_AFFIX_GROUP_LIMIT, EnchantmentSkillGroup, EnchantmentSourceEntry, FoulbornMod,
+    FoulbornPatch, ImplicitGroupOption, ImplicitModOption, ImplicitSourceId, ImplicitSourceOptions,
+    ItemAffixPool, ItemAffixPreviews, ItemAffixSlot, ItemCorruptOptions, ItemCraftPatch,
+    ItemCraftState, ItemEnchantmentCatalog, ItemImplicitOptions, TaggedModLine, item_craft_state,
+    item_craft_state_with_data,
 };
 pub use display::{DISPLAY_ITEM_ID, DisplayItem};
 pub use item_ranking::ItemRankingSnapshot;

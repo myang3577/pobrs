@@ -7,7 +7,10 @@ import type { ItemEdits } from "../../../state/edits/item-edits";
 /** The edits of the structured controls of the display item. */
 type ItemControlHandlers = Pick<
   ItemEdits,
+  | "handleAddItemImplicit"
   | "handleApplyItemAffix"
+  | "handleCorruptItem"
+  | "handleEnchantItem"
   | "handleSetItemAffixSlot"
   | "handleSetItemModRange"
   | "handleSetItemRune"
@@ -47,8 +50,12 @@ function guardControlHandlers(
   run: (edit: () => Promise<boolean>) => Promise<boolean>,
 ): ItemControlHandlers {
   return {
+    handleAddItemImplicit: async (...args) =>
+      run(async () => handlers.handleAddItemImplicit(...args)),
     handleApplyItemAffix: async (...args) =>
       run(async () => handlers.handleApplyItemAffix(...args)),
+    handleCorruptItem: async (...args) => run(async () => handlers.handleCorruptItem(...args)),
+    handleEnchantItem: async (...args) => run(async () => handlers.handleEnchantItem(...args)),
     handleSetItemAffixSlot: async (...args) =>
       run(async () => handlers.handleSetItemAffixSlot(...args)),
     handleSetItemModRange: async (...args) =>

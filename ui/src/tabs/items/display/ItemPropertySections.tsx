@@ -1,7 +1,6 @@
 import type { Game, ItemCraftPatch, ItemCraftState } from "../../../backend/types";
 import { CatalystSection } from "../editor-tools/crafting/sections/CatalystSection";
 import { ClusterSection } from "../editor-tools/crafting/sections/ClusterSection";
-import { FlagsSection } from "../editor-tools/crafting/FlagsSection";
 import { InfluenceSection } from "../editor-tools/crafting/sections/InfluenceSection";
 import type { JSX } from "react";
 import { QualitySection } from "../editor-tools/crafting/QualitySection";
@@ -28,7 +27,6 @@ function ItemPropertySections({
         <InfluenceSection craftState={craftState} disabled={disabled} onPatch={onPatch} />
       )}
       <QualitySection quality={craftState.quality} disabled={disabled} onPatch={onPatch} />
-      <FlagsSection game={game} craftState={craftState} disabled={disabled} onPatch={onPatch} />
       {craftState.can_catalyst && (
         <CatalystSection
           game={game}

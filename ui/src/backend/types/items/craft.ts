@@ -43,8 +43,6 @@ interface ItemCraftState {
   readonly base_lines: readonly string[];
   readonly quality: number | null;
   readonly corrupted: boolean;
-  readonly twice_corrupted: boolean;
-  readonly mirrored: boolean;
   /** Notables that the anoints allocate. */
   readonly anoints: readonly string[];
   readonly catalyst: string | null;
@@ -54,6 +52,12 @@ interface ItemCraftState {
   readonly sockets: string;
   /** Number of anoints that the item can have. */
   readonly anoint_slots: number;
+  /** Number of enchantments (`PoE` 1 only) that the item can have (0, 1, or 2). */
+  readonly enchant_slots: number;
+  /** Whether the item can be corrupted via the Corrupt dialog. */
+  readonly can_corrupt: boolean;
+  /** Whether the item can receive implicits via the Add Implicit dialog (`PoE` 1 only). */
+  readonly can_add_implicit: boolean;
   readonly foulborn: readonly FoulbornMod[];
   /** Enchantments of a cluster jewel that can be crafted. */
   readonly cluster: ItemClusterState | null;
@@ -71,9 +75,6 @@ interface ItemCraftState {
 /** Partial crafting update sent to `update_item_craft`. Omitted fields stay unchanged. */
 interface ItemCraftPatch {
   readonly quality?: number;
-  readonly corrupted?: boolean;
-  readonly twice_corrupted?: boolean;
-  readonly mirrored?: boolean;
   readonly anoint?: { readonly slot: number; readonly notable: string | null };
   readonly foulborn?: { readonly index: number; readonly active: boolean };
   readonly cluster?: { readonly skill_id: string; readonly passive_count: number };

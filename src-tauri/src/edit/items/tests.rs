@@ -201,7 +201,6 @@ fn desktop_update_item_craft_surfaces_craft_state_and_supports_undo() -> TestRes
         1,
         pob_app::ItemCraftPatch {
             quality: Some(20),
-            corrupted: Some(true),
             catalyst: Some(Some("Fertile".to_owned())),
             catalyst_quality: Some(20),
             influences: Some(vec!["Shaper".to_owned()]),
@@ -214,7 +213,6 @@ fn desktop_update_item_craft_surfaces_craft_state_and_supports_undo() -> TestRes
     )?;
     let craft = &crafted.items[0].craft_state;
     assert_eq!(craft.quality, Some(20));
-    assert!(craft.corrupted);
     assert_eq!(craft.catalyst.as_deref(), Some("Fertile"));
     assert_eq!(craft.catalyst_quality, Some(20));
     assert_eq!(craft.influences, vec!["Shaper"]);
@@ -226,7 +224,7 @@ fn desktop_update_item_craft_surfaces_craft_state_and_supports_undo() -> TestRes
     );
 
     let undone = state.undo_build()?;
-    assert!(!undone.items[0].craft_state.corrupted);
+    assert_ne!(undone.items[0].craft_state.quality, Some(20));
     Ok(())
 }
 

@@ -19,6 +19,16 @@ macro_rules! with_affix_commands {
             edit::items::affixes::apply_item_affix,
             edit::items::affixes::set_item_affix_slot,
             edit::items::affixes::item_affix_previews,
+            edit::items::mod_dialogs::item_enchantments,
+            edit::items::mod_dialogs::enchant_item,
+            edit::items::mod_dialogs::enchant_item_previews,
+            edit::items::mod_dialogs::item_corrupt_options,
+            edit::items::mod_dialogs::corrupt_item,
+            edit::items::mod_dialogs::corrupt_mod_previews,
+            edit::items::mod_dialogs::corrupt_item_preview,
+            edit::items::mod_dialogs::item_implicit_options,
+            edit::items::mod_dialogs::add_item_implicit,
+            edit::items::mod_dialogs::implicit_mod_previews,
         ]
     };
 }

@@ -2,8 +2,10 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type {
+  AddImplicitRequest,
   AffixSlotPatch,
   ApplyAffixRequest,
+  CorruptItemRequest,
   IpcClient,
   ItemCraftPatch,
   VariantSlot,
@@ -12,13 +14,20 @@ import type { ItemEditRunners } from "./edit-runner";
 
 interface ItemEdits {
   readonly handleAddItem: (rawText: string) => Promise<boolean>;
+  readonly handleAddItemImplicit: (itemId: number, request: AddImplicitRequest) => Promise<boolean>;
   readonly handleAddSharedItem: (id: number) => Promise<boolean>;
   readonly handleApplyItemAffix: (itemId: number, request: ApplyAffixRequest) => Promise<boolean>;
   /** Hides the display item without a change to the build. */
   readonly handleCloseDisplayItem: () => Promise<boolean>;
+  readonly handleCorruptItem: (itemId: number, request: CorruptItemRequest) => Promise<boolean>;
   readonly handleDeleteItem: (itemId: number) => Promise<boolean>;
   /** Deletes `itemIds` sequentially in one queued batch, stopping on failure or build replace. */
   readonly handleDeleteItems: (itemIds: readonly number[]) => Promise<boolean>;
+  readonly handleEnchantItem: (
+    itemId: number,
+    slot: number,
+    line: string | null,
+  ) => Promise<boolean>;
   readonly handleEquipCustomItem: (slot: string, rawText: string) => Promise<boolean>;
   readonly handleEquipPoolItem: (itemId: number, slot: string) => Promise<boolean>;
   /** Sorts the build's item list by primary slot, equipped status, and item name. */
@@ -64,10 +73,14 @@ function createItemEdits(client: IpcClient, runners: ItemEditRunners): ItemEdits
   const { edit, editBatch } = runners;
   return {
     handleAddItem: async (rawText) => edit(async () => client.addItem(rawText)),
+    handleAddItemImplicit: async (itemId, request) =>
+      edit(async () => client.addItemImplicit(itemId, request)),
     handleAddSharedItem: async (id) => edit(async () => client.addSharedItem(id)),
     handleApplyItemAffix: async (itemId, request) =>
       edit(async () => client.applyItemAffix(itemId, request)),
     handleCloseDisplayItem: async () => edit(async () => client.closeDisplayItem()),
+    handleCorruptItem: async (itemId, request) =>
+      edit(async () => client.corruptItem(itemId, request)),
     handleDeleteItem: async (itemId) => edit(async () => client.deleteItem(itemId)),
     handleDeleteItems: async (itemIds) =>
       // A batch does not run after another build replaced the build of the IDs.
@@ -75,6 +88,8 @@ function createItemEdits(client: IpcClient, runners: ItemEditRunners): ItemEdits
         apply(await client.deleteItems(itemIds));
         return true;
       }),
+    handleEnchantItem: async (itemId, slot, line) =>
+      edit(async () => client.enchantItem(itemId, slot, line)),
     handleEquipCustomItem: async (slot, rawText) =>
       edit(async () => client.equipCustomItem(slot, rawText)),
     handleEquipPoolItem: async (itemId, slot) =>
