@@ -8,6 +8,10 @@ macro_rules! with_build_file_commands {
             import::link::find_build_link,
             import::link::download_build_link,
             close_guard::close_app,
+            shared_item_sets::list_shared_item_sets,
+            shared_item_sets::share_item_set,
+            shared_item_sets::add_shared_item_set,
+            shared_item_sets::edit_shared_item_set,
             shared_items::list_shared_items,
             shared_items::share_item,
             shared_items::add_shared_item,
@@ -39,6 +43,7 @@ pub(crate) mod bundled_data;
 pub(crate) mod close_guard;
 pub(crate) mod saved_builds;
 pub(crate) mod settings;
+pub(crate) mod shared_item_sets;
 pub(crate) mod shared_items;
 #[cfg(test)]
 mod shared_items_tests;

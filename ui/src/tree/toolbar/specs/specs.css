@@ -1,44 +1,44 @@
-.spec-manager-actions,
-.spec-manager-naming {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
+.spec-select-anchor {
+  position: relative;
 }
 
-.spec-manager-body {
-  display: flex;
-  gap: 0.6rem;
-  align-items: flex-start;
+.spec-select-button::after {
+  content: "▾";
+  margin-inline-start: 0.5rem;
 }
 
-.spec-manager-list {
-  flex: 1;
-  min-height: 12rem;
-  max-height: 50vh;
+.spec-options {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  z-index: 5;
+  min-width: max-content;
+  max-height: 40vh;
+  overflow-y: auto;
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
-  border: 1px solid var(--border);
-}
-
-.spec-manager-row {
-  padding: 0.15rem 0.4rem;
-  cursor: pointer;
-}
-
-.spec-manager-row.selected {
-  background: rgb(232 184 74 / 20%);
-}
-
-.spec-manager-tooltip,
-.spec-select-tooltip {
-  min-width: 16rem;
-  padding: 0.4rem 0.6rem;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 4px;
+}
+
+.spec-options ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.spec-option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+}
+
+.spec-option[data-pointed="true"],
+.spec-option[aria-selected="true"] {
+  background: rgb(232 184 74 / 20%);
 }
 
 .spec-select-tooltip {
@@ -46,10 +46,16 @@
   bottom: 100%;
   left: 0;
   z-index: 5;
+  min-width: 16rem;
+  padding: 0.4rem 0.6rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  pointer-events: none;
 }
 
-.spec-select-anchor {
-  position: relative;
+.spec-select-tooltip[data-open="true"] {
+  left: calc(100% + 0.5rem);
 }
 
 .spec-tooltip-indent {

@@ -4,8 +4,8 @@
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { expect, test } from "@playwright/test";
 import {
-  exerciseSetCrud,
   expectSidebarStat,
   makeDirtyViaBandit,
   openBuildOnTab,
@@ -13,7 +13,7 @@ import {
   openTab,
   saveBuildAs,
 } from "./support";
-import { expect, test } from "@playwright/test";
+import { exerciseSetCrud } from "./set-support";
 
 test("filters, sorts, and toggles Changed only in StatInspector", async ({ page }) => {
   await openLoadedBuild(page);

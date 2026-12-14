@@ -11,6 +11,7 @@ interface ModalProps {
   readonly title: string;
   readonly children: ReactNode;
   readonly onClose: () => void;
+  readonly closeButton?: boolean | undefined;
 }
 
 const FOCUSABLE_SELECTOR = [
@@ -108,7 +109,7 @@ function activeHtmlElement(): HTMLElement | undefined {
 }
 
 /** Dialog with a title and a Close button. Traps Tab focus and restores focus on close. */
-function Modal({ title, children, onClose }: ModalProps): JSX.Element {
+function Modal({ title, children, onClose, closeButton = true }: ModalProps): JSX.Element {
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
 
@@ -149,9 +150,11 @@ function Modal({ title, children, onClose }: ModalProps): JSX.Element {
       >
         <div className="modal-head">
           <h2>{title}</h2>
-          <button type="button" onClick={onClose}>
-            Close
-          </button>
+          {closeButton && (
+            <button type="button" onClick={onClose}>
+              Close
+            </button>
+          )}
         </div>
         {children}
       </div>

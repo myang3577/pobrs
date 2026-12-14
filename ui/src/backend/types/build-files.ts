@@ -4,6 +4,7 @@ import type { BuildImportSummary, BuildView, Game, PickRequest } from "./index";
 import type { BuildDiff } from "./compare";
 import type { CalcMode } from "./calcs";
 import type { SavedTimelessFinder } from "./timeless";
+import type { SharedItemSetCommands } from "../build-files/item-sets/types";
 
 /** A link to a build on a build site. */
 interface BuildLink {
@@ -77,7 +78,11 @@ interface SharedItemCommands {
 
 /** The commands of saved builds, build files, and links to build sites. */
 interface BuildFileCommands
-  extends SharedItemCommands, BuildPlannerCommands, BuildPlannerNoteCommands {
+  extends
+    SharedItemCommands,
+    SharedItemSetCommands,
+    BuildPlannerCommands,
+    BuildPlannerNoteCommands {
   /** Quits the desktop app. It asks first when the build has unsaved changes. */
   closeApp: () => Promise<void>;
   /** The build site link in pasted text. `undefined` when it is not a link. Downloads nothing. */

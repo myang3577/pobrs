@@ -9,8 +9,33 @@
 
 import { POE1_XML, currentBuild, importBuild, loadData, openTab, renderApp } from "../test-support";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, screen } from "@testing-library/react";
+import {
+  dragSet,
+  manageTrees,
+  selectTreeSpec,
+  treeOptions,
+  treeSets,
+} from "../../tabs/sets/set-test-support";
+import { fireEvent, screen, within } from "@testing-library/react";
 import type { IpcClient } from "../../backend/types";
+
+type SetTab = "Tree" | "Items" | "Skills" | "Config";
+
+const NAMES = {
+  Config: { bar: "Config Set", list: "Config Sets", manager: "Manage Config Sets" },
+  Items: { bar: "Item Set", list: "Item Sets", manager: "Manage Item Sets" },
+  Skills: { bar: "Skill set:", list: "Skill Sets", manager: "Manage Skill Sets" },
+  Tree: { bar: "Tree Spec", list: "Passive Trees", manager: "Manage Passive Trees" },
+} as const;
+
+const ACTIVE_FIELDS = {
+  Config: "active_config_set",
+  Items: "active_item_set",
+  Skills: "active_skill_set",
+  Tree: "active_spec",
+} as const;
+
+const SET_TABS: readonly SetTab[] = ["Tree", "Items", "Skills", "Config"];
 
 async function openWithBuild(tab: string): Promise<IpcClient> {
   const client = await renderApp();
@@ -20,135 +45,178 @@ async function openWithBuild(tab: string): Promise<IpcClient> {
   return client;
 }
 
-function select(label: string): HTMLSelectElement {
-  return screen.getByLabelText<HTMLSelectElement>(label);
+function select(tab: SetTab): HTMLSelectElement {
+  return screen.getByLabelText<HTMLSelectElement>(NAMES[tab].bar);
 }
 
-/** The titles of the sets. The entry that opens the tree spec manager is not a set. */
-function optionTexts(label: string): string[] {
-  return [...select(label).options]
-    .filter((option) => option.value !== "manage")
-    .map((option) => option.text);
+function manager(tab: SetTab): HTMLElement {
+  return screen.getByRole("dialog", { name: NAMES[tab].manager });
 }
 
-async function deleteActiveAndExpect(label: string, expectedCount: number): Promise<void> {
-  fireEvent.click(screen.getByRole("button", { name: `Delete ${label}` }));
-  if (label === "Tree Spec") {
-    fireEvent.click(screen.getByRole("button", { name: "Confirm delete Tree Spec" }));
+function rows(tab: SetTab): readonly HTMLElement[] {
+  const list = within(manager(tab)).getByRole("listbox", { name: NAMES[tab].list });
+  return within(list).getAllByRole("option");
+}
+
+function openManager(tab: SetTab): void {
+  if (tab === "Tree") {
+    manageTrees();
+  } else {
+    fireEvent.click(screen.getByRole("button", { name: "Manage..." }));
   }
+}
+
+function closeManager(tab: SetTab): void {
+  fireEvent.click(within(manager(tab)).getByRole("button", { name: "Done" }));
+}
+
+function chooseRow(tab: SetTab, position: number): HTMLElement {
+  const row = rows(tab)[position];
+  if (row === undefined) {
+    throw new Error(`Missing set at ${position}`);
+  }
+  return row;
+}
+
+function optionTexts(tab: SetTab): readonly (string | null)[] {
+  if (tab !== "Tree") {
+    return [...select(tab).options].map((option) => option.text);
+  }
+  const combo = treeSets();
+  fireEvent.click(combo);
+  const names = within(treeOptions())
+    .getAllByRole("option")
+    .slice(0, -1)
+    .map((option) => option.textContent);
+  fireEvent.keyDown(combo, { key: "Escape" });
+  return names;
+}
+
+function selectSet(tab: SetTab, position: "first" | "second"): void {
+  if (tab === "Tree") {
+    selectTreeSpec(position);
+  } else {
+    const values = { first: "1", second: "2" };
+    fireEvent.change(select(tab), { target: { value: values[position] } });
+  }
+}
+
+function deleteButton(tab: SetTab): HTMLButtonElement | undefined {
+  return within(manager(tab)).getAllByRole<HTMLButtonElement>("button", { name: "Delete" }).at(0);
+}
+
+async function deleteLastAndExpect(tab: SetTab, expectedCount: number): Promise<void> {
+  const last = chooseRow(tab, expectedCount);
+  fireEvent.click(last);
+  fireEvent.keyDown(last, { key: "Delete" });
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: /^Delete /u })).getByRole("button", {
+      name: "Delete",
+    }),
+  );
   await vi.waitFor(() => {
-    expect(optionTexts(label)).toHaveLength(expectedCount);
+    expect(rows(tab)).toHaveLength(expectedCount);
   });
 }
 
-async function createThirdSet(tab: string, label: string): Promise<IpcClient> {
+function fillPrompt(title: string): void {
+  const popup = screen.getByRole("dialog");
+  fireEvent.change(within(popup).getByRole("textbox"), { target: { value: title } });
+  fireEvent.click(within(popup).getByRole("button", { name: "Save" }));
+}
+
+async function createThirdSet(tab: SetTab): Promise<IpcClient> {
   const client = await openWithBuild(tab);
-  fireEvent.click(screen.getByRole("button", { name: `New ${label}` }));
+  openManager(tab);
+  fireEvent.click(within(manager(tab)).getByRole("button", { name: "New" }));
+  fillPrompt("Third set");
   await vi.waitFor(() => {
-    expect(optionTexts(label)).toHaveLength(3);
+    expect(rows(tab)).toHaveLength(3);
   });
-  expect(select(label).value).toBe("3");
+  fireEvent.doubleClick(chooseRow(tab, 2));
+  await vi.waitFor(async () => {
+    const build = await currentBuild(client);
+    expect(build[ACTIVE_FIELDS[tab]]).toBe(3);
+  });
   return client;
 }
 
-function moveButton(direction: "down" | "up"): HTMLButtonElement {
-  return screen.getByRole("button", { name: `Move Tree Spec ${direction}` });
-}
-
 describe("set selectors", () => {
-  it.each([
-    ["Tree", "Tree Spec", "active_spec"],
-    ["Items", "Item Set", "active_item_set"],
-    ["Skills", "Skill Set", "active_skill_set"],
-    ["Config", "Config Set", "active_config_set"],
-  ] as const)("switches the %s set and undoes it", async (tab, label, field) => {
+  it.each(SET_TABS)("switches the %s set and undoes it", async (tab) => {
+    const field = ACTIVE_FIELDS[tab];
     const client = await openWithBuild(tab);
-    expect(optionTexts(label)).toStrictEqual([
-      "Default",
-      expect.stringMatching(/^(?:Tree|Set) 2$/u),
-    ]);
-    expect(select(label).value).toBe("1");
+    expect(optionTexts(tab)).toStrictEqual(["Default", expect.stringMatching(/^(?:Tree|Set) 2$/u)]);
+    await expect(currentBuild(client)).resolves.toMatchObject({ [field]: 1 });
 
-    fireEvent.change(select(label), { target: { value: "2" } });
-    await vi.waitFor(() => {
-      expect(select(label).value).toBe("2");
+    selectSet(tab, "second");
+    await vi.waitFor(async () => {
+      await expect(currentBuild(client)).resolves.toMatchObject({ can_undo: true, [field]: 2 });
     });
-    await expect(currentBuild(client)).resolves.toMatchObject({ can_undo: true, [field]: 2 });
-
     await client.undoBuild();
     await expect(currentBuild(client)).resolves.toMatchObject({ [field]: 1 });
   });
 
-  it.each([
-    ["Tree", "Tree Spec"],
-    ["Items", "Item Set"],
-    ["Skills", "Skill Set"],
-    ["Config", "Config Set"],
-  ] as const)(
+  it.each(SET_TABS)(
     "creates, copies, renames, deletes, guards last set, and undoes on %s",
-    async (tab, label) => {
-      await createThirdSet(tab, label);
+    async (tab) => {
+      await createThirdSet(tab);
 
-      fireEvent.click(screen.getByRole("button", { name: `Copy ${label}` }));
+      fireEvent.click(chooseRow(tab, 2));
+      fireEvent.click(within(manager(tab)).getByRole("button", { name: "Copy" }));
+      expect(within(screen.getByRole("dialog")).getByRole<HTMLInputElement>("textbox").value).toBe(
+        "Third set",
+      );
+      fillPrompt("Fourth set");
       await vi.waitFor(() => {
-        expect(optionTexts(label)).toHaveLength(4);
+        expect(chooseRow(tab, 3).textContent).toContain("Fourth set");
       });
-      expect(optionTexts(label)[3]).toMatch(/\(Copy\)$/u);
-
-      fireEvent.click(screen.getByRole("button", { name: `Rename ${label}` }));
-      const titleInput = screen.getByLabelText<HTMLInputElement>(`New title for ${label}`);
-      fireEvent.change(titleInput, { target: { value: "Endgame" } });
-      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      fireEvent.keyDown(chooseRow(tab, 3), { key: "F2" });
+      fillPrompt("Endgame");
       await vi.waitFor(() => {
-        expect(optionTexts(label)[3]).toBe("Endgame");
+        expect(chooseRow(tab, 3).textContent).toContain("Endgame");
       });
+      fireEvent.click(chooseRow(tab, 3));
+      expect(deleteButton(tab)?.disabled).toBe(false);
 
-      const deleteButton = screen.getByRole<HTMLButtonElement>("button", {
-        name: `Delete ${label}`,
-      });
-      expect(deleteButton.disabled).toBe(false);
+      await deleteLastAndExpect(tab, 3);
+      await deleteLastAndExpect(tab, 2);
+      await deleteLastAndExpect(tab, 1);
+      fireEvent.click(chooseRow(tab, 0));
+      expect(deleteButton(tab)?.disabled).toBe(true);
 
-      // Delete down to a single set, then verify the last-set guard disables Delete.
-      await deleteActiveAndExpect(label, 3);
-      await deleteActiveAndExpect(label, 2);
-      await deleteActiveAndExpect(label, 1);
-      expect(
-        screen.getByRole<HTMLButtonElement>("button", { name: `Delete ${label}` }).disabled,
-      ).toBe(true);
-
-      // Undo restores the deleted set and re-enables Delete.
+      closeManager(tab);
       fireEvent.click(screen.getByRole("button", { name: "Undo" }));
       await vi.waitFor(() => {
-        expect(optionTexts(label)).toHaveLength(2);
+        expect(optionTexts(tab)).toHaveLength(2);
       });
-      expect(
-        screen.getByRole<HTMLButtonElement>("button", { name: `Delete ${label}` }).disabled,
-      ).toBe(false);
+      openManager(tab);
+      fireEvent.click(chooseRow(tab, 1));
+      expect(deleteButton(tab)?.disabled).toBe(false);
     },
   );
 
   it("cancels the delete of a tree spec", async () => {
     await openWithBuild("Tree");
-    fireEvent.click(screen.getByRole("button", { name: "Delete Tree Spec" }));
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("button", { name: "Confirm delete Tree Spec" })).toBeNull();
-    expect(optionTexts("Tree Spec")).toHaveLength(2);
+    openManager("Tree");
+    fireEvent.keyDown(chooseRow("Tree", 1), { key: "Delete" });
+    const confirm = screen.getByRole("dialog", { name: "Delete Tree" });
+    fireEvent.click(within(confirm).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog", { name: "Delete Tree" })).toBeNull();
+    expect(rows("Tree")).toHaveLength(2);
   });
 
   it("moves the active tree spec and keeps its nodes", async () => {
-    const client = await createThirdSet("Tree", "Tree Spec");
-    expect(moveButton("down").disabled).toBe(true);
+    const client = await createThirdSet("Tree");
     const before = await currentBuild(client);
-
-    fireEvent.click(screen.getByRole("button", { name: "Move Tree Spec up" }));
+    dragSet(chooseRow("Tree", 2), chooseRow("Tree", 1));
     await vi.waitFor(() => {
-      expect(optionTexts("Tree Spec")).toStrictEqual(["Default", "Tree 3", "Tree 2"]);
+      expect(chooseRow("Tree", 1).textContent).toMatch(/Third set .*\(Current\)$/u);
     });
-    expect(moveButton("down").disabled).toBe(false);
+    closeManager("Tree");
+    expect(optionTexts("Tree")).toStrictEqual(["Default", "Third set", "Tree 2"]);
     const after = await currentBuild(client);
     expect(after.allocated_nodes).toStrictEqual(before.allocated_nodes);
-
-    fireEvent.change(select("Tree Spec"), { target: { value: "1" } });
+    selectTreeSpec("first");
     await vi.waitFor(async () => {
       const first = await currentBuild(client);
       expect(first.allocated_nodes).toStrictEqual([1, 2, 3, 4]);
@@ -180,19 +248,13 @@ describe("set selectors", () => {
     });
   });
 
-  it.each([
-    ["Tree", "Tree Spec", "active_spec"],
-    ["Items", "Item Set", "active_item_set"],
-    ["Skills", "Skill Set", "active_skill_set"],
-    ["Config", "Config Set", "active_config_set"],
-  ] as const)(
+  it.each(SET_TABS)(
     "activates the previous middle set when deleting the active third %s set",
-    async (tab, label, field) => {
-      const client = await createThirdSet(tab, label);
-
-      await deleteActiveAndExpect(label, 2);
-      expect(select(label).value).toBe("2");
-      await expect(currentBuild(client)).resolves.toMatchObject({ [field]: 2 });
+    async (tab) => {
+      const client = await createThirdSet(tab);
+      await deleteLastAndExpect(tab, 2);
+      expect(chooseRow(tab, 1).textContent).toContain("(Current)");
+      await expect(currentBuild(client)).resolves.toMatchObject({ [ACTIVE_FIELDS[tab]]: 2 });
     },
   );
 

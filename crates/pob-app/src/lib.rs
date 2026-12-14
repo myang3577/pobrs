@@ -61,6 +61,7 @@ pub use saved_builds::{
     SavedBuildEntry, SavedBuildList, SavedBuildsStore, SavedFolderEntry, SavedKind,
     SharedItemsStore,
 };
+pub use state::SharedItemSet;
 pub use state::{
     ActiveSkillOption, AffixGroupOption, AffixQuery, AffixTierOption, AltVariantControl,
     AnointPatch, AnointRankEntry, AnointRankResult, AnointRankingBatch, AnointRankingSnapshot,

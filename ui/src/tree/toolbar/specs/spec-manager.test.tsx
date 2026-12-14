@@ -1,11 +1,11 @@
 // Spec IDs, points, and gold read clearer as literals. Absent ascendancies are JSON null.
 /* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
-import type { TreeSpecRow, TreeSpecTooltip } from "../../../backend/types/tree/specs";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { TreeSpecHandlers } from "../../overlay/tools/TreeSpecBar";
 import { TreeSpecManager } from "./TreeSpecManager";
+import type { TreeSpecRow } from "../../../backend/types/tree/specs";
 import { createElement } from "react";
 
 const LEVELING: TreeSpecRow = {
@@ -48,21 +48,10 @@ function handlers(): TreeSpecHandlers {
   };
 }
 
-const SWITCH_TOOLTIP: TreeSpecTooltip = {
-  jewel_sockets: 0,
-  row: LEVELING,
-  switch: {
-    deltas: [],
-    refund: { ascendancy_nodes: 2, gold: 12_345, passive_nodes: 1 },
-  },
-};
-
 function renderManager(specs: TreeSpecHandlers): void {
   render(
     createElement(TreeSpecManager, {
-      loadTooltip: vi.fn<() => Promise<TreeSpecTooltip>>().mockResolvedValue(SWITCH_TOOLTIP),
       onClose: vi.fn<() => void>(),
-      revision: "0:0",
       rows: ROWS,
       specs,
       urlTools: undefined,
@@ -71,9 +60,9 @@ function renderManager(specs: TreeSpecHandlers): void {
 }
 
 describe(TreeSpecManager, () => {
-  it("lists the specs like upstream and shows the respec gold of a switch", async () => {
+  it("lists the specs with points and current status, without tooltips", () => {
     renderManager(handlers());
-    const list = screen.getByRole("listbox", { name: "Passive trees" });
+    const list = screen.getByRole("listbox", { name: "Passive Trees" });
     const rows = within(list).getAllByRole("option");
 
     expect(rows.map((row) => row.textContent)).toStrictEqual([
@@ -83,11 +72,7 @@ describe(TreeSpecManager, () => {
     fireEvent.mouseEnter(
       within(list).getByRole("option", { name: "Leveling (Marauder, 12 points)" }),
     );
-    const tooltip = await screen.findByRole("tooltip");
-    expect(tooltip.textContent).toContain("12,345 Gold required to switch to this tree.");
-    expect(tooltip.textContent).toContain("1 Passive node to be refunded.");
-    expect(tooltip.textContent).toContain("2 Ascendancy nodes to be refunded.");
-    expect(tooltip.textContent).toContain("Game Version: 3.30");
+    expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
   it("copies, renames, and activates the selected spec", async () => {
@@ -97,14 +82,14 @@ describe(TreeSpecManager, () => {
 
     fireEvent.click(leveling);
     fireEvent.click(screen.getByRole("button", { name: "Copy" }));
-    fireEvent.change(screen.getByLabelText("New title for Tree"), {
+    fireEvent.change(screen.getByLabelText("Enter name for this passive tree:"), {
       target: { value: "Leveling 2" },
     });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
       await Promise.resolve();
     });
-    fireEvent.doubleClick(leveling);
+    fireEvent.doubleClick(screen.getByRole("option", { name: "Leveling (Marauder, 12 points)" }));
 
     expect(specs.handleDuplicate).toHaveBeenCalledWith({
       activate: false,

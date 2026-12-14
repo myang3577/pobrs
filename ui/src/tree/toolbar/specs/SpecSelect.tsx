@@ -1,88 +1,109 @@
-// Inline handlers are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
-
-// Props, DOM nodes, and events are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
-
-import { useMemo, useState } from "react";
+import "./specs.css";
 import type { JSX } from "react";
 import type { LoadSpecTooltip } from "./use-spec-tooltip";
 import { SetSelector } from "../../../tabs/sets/SetSelector";
-import type { SetSelectorProps } from "../../../tabs/sets/SetSelector";
+import type { SpecSelection } from "./use-spec-select";
 import { SpecTooltip } from "./SpecTooltip";
-import type { TreeSpecHandlers } from "../../overlay/tools/TreeSpecBar";
+import { useId } from "react";
+import { useSpecSelect } from "./use-spec-select";
 import { useSpecTooltip } from "./use-spec-tooltip";
 
 const MANAGE_LABEL = "Manage trees... (Ctrl+M)";
+const OPTION_TAB_INDEX = -1;
 
-function manageEntryOf(onOpen: (() => void) | undefined): SetSelectorProps["manage"] {
-  if (onOpen === undefined) {
-    return undefined;
-  }
-  return { label: MANAGE_LABEL, onOpen };
-}
-
-function hoveredSpec(hovered: boolean, specs: TreeSpecHandlers): number | undefined {
-  if (!hovered) {
-    return undefined;
-  }
-  return specs.active;
-}
-
-/**
- * The spec list with the tooltip of the active spec while the pointer is over the list, like the
- * hover tooltip of upstream's tree drop-down.
- */
-function SpecSelect({
-  specs,
-  onManageSpecs,
-  loadSpecTooltip,
-  revision,
-}: {
-  readonly specs: TreeSpecHandlers;
-  readonly onManageSpecs: (() => void) | undefined;
+interface SpecSelectProps extends SpecSelection {
   readonly loadSpecTooltip: LoadSpecTooltip | undefined;
   readonly revision: string;
-}): JSX.Element {
-  const [hovered, setHovered] = useState(false);
-  const tooltip = useSpecTooltip(loadSpecTooltip, hoveredSpec(hovered, specs), revision);
-  const manage = useMemo(() => manageEntryOf(onManageSpecs), [onManageSpecs]);
+}
+
+function renderOption(
+  title: string,
+  index: number,
+  list: { readonly id: string; readonly pointed: number; readonly active: number },
+): JSX.Element {
   return (
-    <div
-      className="spec-select-anchor"
-      onMouseOver={(event) => {
-        setHovered(event.target instanceof HTMLSelectElement);
-      }}
-      onFocus={(event) => {
-        setHovered(event.target instanceof HTMLSelectElement);
-      }}
-      onMouseLeave={() => {
-        setHovered(false);
-      }}
-      onBlur={() => {
-        setHovered(false);
-      }}
-    >
-      <SetSelector
-        kind="tree_spec"
-        label="Tree Spec"
-        sets={specs.sets}
-        active={specs.active}
-        onSelect={specs.handleSelect}
-        onCreate={specs.handleCreate}
-        onDuplicate={specs.handleDuplicate}
-        onRename={specs.handleRename}
-        onDelete={specs.handleDelete}
-        onMove={specs.handleMove}
-        confirmDelete
-        manage={manage}
-      />
-      {hovered && tooltip !== undefined && (
-        <div className="spec-select-tooltip" role="tooltip">
-          <SpecTooltip tooltip={tooltip} />
-        </div>
-      )}
-    </div>
+    <li key={index} role="presentation">
+      <button
+        type="button"
+        id={`${list.id}-${index}`}
+        role="option"
+        aria-selected={index === list.active}
+        className="spec-option"
+        data-pointed={index === list.pointed}
+        data-spec-index={index}
+        tabIndex={OPTION_TAB_INDEX}
+      >
+        {title}
+      </button>
+    </li>
+  );
+}
+
+function keepFocus(event: { readonly preventDefault: () => void }): void {
+  event.preventDefault();
+}
+
+function openId(open: boolean, id: string): string | undefined {
+  if (open) {
+    return id;
+  }
+  return undefined;
+}
+
+function SpecSelect(props: SpecSelectProps): JSX.Element {
+  const state = useSpecSelect(props);
+  const tooltip = useSpecTooltip(props.loadSpecTooltip, state.tooltipSpec, props.revision);
+  const id = useId();
+  const list = { active: state.activeIndex, id, pointed: state.pointed };
+  const popupId = openId(state.open, id);
+  return (
+    <SetSelector label="Tree Spec">
+      <div
+        className="spec-select-anchor"
+        onBlur={state.handleBlur}
+        onMouseLeave={state.handleLeave}
+      >
+        <button
+          type="button"
+          role="combobox"
+          aria-label="Tree Spec"
+          aria-expanded={state.open}
+          aria-controls={popupId}
+          aria-activedescendant={openId(state.open, `${id}-${state.pointed}`)}
+          className="spec-select-button"
+          onMouseEnter={state.handleHoverCurrent}
+          onClick={state.handleClick}
+          onKeyDown={state.handleKey}
+        >
+          {props.sets[state.activeIndex]?.title}
+        </button>
+        {state.open && (
+          <div
+            id={id}
+            className="spec-options"
+            role="listbox"
+            tabIndex={OPTION_TAB_INDEX}
+            aria-label="Tree Spec"
+            onMouseOver={state.handleHoverOption}
+            onFocus={state.handleHoverOption}
+            onKeyDown={state.handleKey}
+            onMouseDown={keepFocus}
+            onClick={state.handlePickOption}
+          >
+            <ul role="presentation">
+              {props.sets.map((set, index) => renderOption(set.title, index, list))}
+              {props.onManageSpecs !== undefined &&
+                renderOption(MANAGE_LABEL, props.sets.length, list)}
+            </ul>
+          </div>
+        )}
+        {tooltip !== undefined && (
+          <div className="spec-select-tooltip" data-open={state.open} role="tooltip">
+            <SpecTooltip tooltip={tooltip} />
+          </div>
+        )}
+      </div>
+    </SetSelector>
   );
 }
 

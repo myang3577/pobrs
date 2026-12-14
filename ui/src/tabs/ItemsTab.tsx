@@ -25,7 +25,9 @@ function ItemsTab(props: ItemsTabProps): JSX.Element {
   return (
     <EquipmentSlots.Provider value={view.equipmentSlots}>
       <section aria-label="Items" className="tab-panel">
-        <ItemSetControls build={build} edits={edits} />
+        {build !== undefined && (
+          <ItemSetControls build={build} edits={edits} sharedSets={props.sharedItems} />
+        )}
         <EquipCustomItemForm
           buildRevision={buildRevision}
           game={view.activeGame}

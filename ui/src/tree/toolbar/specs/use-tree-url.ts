@@ -5,11 +5,9 @@ interface ExportedTreeUrlState {
   /** URL of the current build revision, or `""` while it loads. */
   readonly url: string;
   readonly error: string;
-  readonly copied: boolean;
   /** Message of a failed clipboard write, or `""`. */
   readonly copyError: string;
   readonly handleCopy: () => Promise<void>;
-  readonly resetCopied: () => void;
 }
 
 /** Export result and copy outcome. Each belongs to the build revision it was made for. */
@@ -32,11 +30,9 @@ interface TreeUrlImportState {
   readonly title: string;
   readonly importing: boolean;
   readonly error: string;
-  readonly notice: string;
   readonly setInput: (value: string) => void;
   readonly setTitle: (value: string) => void;
   readonly handleImport: () => Promise<boolean>;
-  readonly resetMessages: () => void;
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -80,11 +76,10 @@ function copyErrorOf(copy: CopyOutcome | undefined): string {
 }
 
 /**
- * Loads and copies the exported official passive tree URL while the popover is open. A URL or copy
+ * Loads and copies the exported official passive tree URL while the dialog is open. A URL or copy
  * outcome of an older build revision is never shown or copied.
  */
 function useExportedTreeUrl(
-  open: boolean,
   buildRevision: number,
   onExportUrl: () => Promise<string>,
 ): ExportedTreeUrlState {
@@ -101,34 +96,22 @@ function useExportedTreeUrl(
         setExported(next);
       }
     }
-    if (open) {
-      void load();
-    }
+    void load();
     return (): void => {
       live = false;
     };
-  }, [buildRevision, onExportUrl, open]);
+  }, [buildRevision, onExportUrl]);
 
   async function handleCopy(): Promise<void> {
-    let url = current?.url ?? "";
-    if (url === "") {
-      const next = await fetchTreeUrl(onExportUrl, buildRevision);
-      setExported(next);
-      ({ url } = next);
-    }
-    if (url !== "") {
-      setCopy({ ok: await copyText(url), revision: buildRevision });
+    if (current !== undefined && current.url !== "") {
+      setCopy({ ok: await copyText(current.url), revision: buildRevision });
     }
   }
 
   return {
-    copied: currentCopy?.ok ?? false,
     copyError: copyErrorOf(currentCopy),
     error: current?.error ?? "",
     handleCopy,
-    resetCopied: () => {
-      setCopy(undefined);
-    },
     url: current?.url ?? "",
   };
 }
@@ -141,11 +124,9 @@ function useTreeUrlImport(
   const [title, setTitle] = useState("");
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
 
   function resetMessages(): void {
     setError("");
-    setNotice("");
   }
 
   function finishImport(err: string | undefined): boolean {
@@ -156,7 +137,6 @@ function useTreeUrlImport(
     }
     setInput("");
     setTitle("");
-    setNotice("Imported passive tree URL as a new tree spec.");
     return true;
   }
 
@@ -169,7 +149,6 @@ function useTreeUrlImport(
     }
     setImporting(true);
     setError("");
-    setNotice("");
     return finishImport(await onImportUrl(trimmed, name));
   }
 
@@ -178,8 +157,6 @@ function useTreeUrlImport(
     handleImport,
     importing,
     input,
-    notice,
-    resetMessages,
     setInput: (value) => {
       setInput(value);
       resetMessages();
@@ -193,4 +170,3 @@ function useTreeUrlImport(
 }
 
 export { useExportedTreeUrl, useTreeUrlImport };
-export type { TreeUrlImportState };

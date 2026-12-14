@@ -10,10 +10,10 @@ import type { BuildView, Game, GemOption, IpcClient } from "../backend/types";
 import type { GemRanker, RankGems } from "./skills/ranking/format-rank";
 import { AddSkillGroupForm } from "./skills/AddSkillGroupForm";
 import type { BuildEdits } from "../state/edits/use-build-edits";
+import { BuildSetControls } from "./sets/BuildSetControls";
 import { GemOptionsSection } from "./skills/options/GemOptionsSection";
 import type { JSX } from "react";
 import { NEW_TAB_GEM_OPTIONS } from "./skills/options/gem-option-choices";
-import { SetSelector } from "./sets/SetSelector";
 import { SkillGroupList } from "./skills/controls/SkillGroupList";
 import { useGameList } from "./use-game-list";
 import { useMemo } from "react";
@@ -63,17 +63,13 @@ function SkillsTab({
   );
   return (
     <section aria-label="Skills" className="tab-panel">
-      <SetSelector
+      <BuildSetControls
         kind="skill_set"
-        label="Skill Set"
+        label="Skill set:"
         sets={build?.skill_sets ?? []}
         active={build?.active_skill_set ?? 1}
         onSelect={edits.handleSetActiveSkillSet}
-        onCreate={edits.handleCreateSet}
-        onDuplicate={edits.handleDuplicateSet}
-        onRename={edits.handleRenameSet}
-        onDelete={edits.handleDeleteSet}
-        onMove={edits.handleMoveSet}
+        edits={edits}
       />
       <AddSkillGroupForm
         canEdit={build !== undefined}

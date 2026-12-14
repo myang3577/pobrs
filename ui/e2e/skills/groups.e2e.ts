@@ -4,15 +4,9 @@
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import {
-  equipCustomItem,
-  escapeRegExp,
-  exerciseSetCrud,
-  openBuildOnTab,
-  openTab,
-  readText,
-} from "../support";
+import { equipCustomItem, escapeRegExp, openBuildOnTab, openTab, readText } from "../support";
 import { expect, test } from "@playwright/test";
+import { exerciseSetCrud } from "../set-support";
 
 test("adds and removes a skill group with custom label and slot", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
@@ -161,7 +155,7 @@ test("toggles group, gem, Full DPS, and PoE 1 Imbued Support", async ({ page }) 
 test("manages Skill Set CRUD with independent per-set groups", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
 
-  const sets = page.getByRole("combobox", { name: /^Skill Set/u });
+  const sets = page.getByRole("combobox", { name: /^Skill set:/u });
   await sets.selectOption("2");
   await expect(page.getByLabel("Enable skill group Main")).toBeHidden();
 

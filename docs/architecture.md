@@ -100,7 +100,11 @@ all of its data, also the data that `pobrs` does not use.
   path that exists is an error, as in upstream. No operation leaves the directory or follows a
   symlink in it. The app opens the last saved build again at launch.
 - **Shared items**: `SharedItemsStore` keeps one file for each game. It is a build that has only
-  items, so a shared item keeps all of its data.
+  items, so a shared item keeps all of its data. The Items tab also has a shared item-set list
+  in Manage Item Sets. It keeps copies of slotted equipment in an app-data file for each game.
+  Dragging a shared set into a build adds fresh item IDs in one undoable edit.
+- **Set controls**: The tree, item, skill, and config set selectors open managers for naming,
+  copying, deleting, and reordering sets. Manage Passive Trees also opens the tree-link dialogs.
 - **Build site links**: `pob_app::find_build_link` has the sites of upstream `BuildSiteTools.lua`. The
   desktop app downloads a build only after the user confirms the address. Each request, also after a
   redirect, must go to an HTTPS address of these sites.

@@ -1660,8 +1660,7 @@ button.danger {
 .set-controls,
 .weapon-swap,
 .set-selector-bar,
-.set-actions,
-.set-rename-form {
+.set-actions {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
@@ -1674,8 +1673,7 @@ button.danger {
   gap: 0.5rem;
 }
 
-.set-actions button,
-.set-rename-form button {
+.set-actions button {
   padding: 0.15rem 0.5rem;
   font-size: 0.85rem;
 }
@@ -2397,29 +2395,6 @@ button.danger {
   gap: 0.5rem 1rem;
 }
 
-.tree-url-tool {
-  display: inline-flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.tree-url-popover {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  padding: 0.55rem 0.75rem;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-}
-
-.tree-url-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.45rem;
-}
-
 .tree-url-field {
   display: flex;
   flex-direction: column;
@@ -2902,20 +2877,12 @@ button.danger {
 }
 
 /* Popovers open upward from the bar, not from their button, so they fit when the bar wraps. */
-.tree-jewels-panel,
-.tree-url-popover {
+.tree-jewels-panel {
   position: absolute;
   bottom: calc(100% + 0.4rem);
   z-index: 20;
   max-width: calc(100% - 1rem);
-}
-
-.tree-jewels-panel {
   right: 0.5rem;
-}
-
-.tree-url-popover {
-  left: 0.5rem;
 }
 
 .tree-jewels > summary {

@@ -11,11 +11,11 @@ import {
   makeDirtyViaBandit,
   openLoadedBuild,
   openTab,
-  renameActiveSet,
   saveBuildAs,
   submitImportText,
 } from "./support";
 import { expect, test } from "@playwright/test";
+import { renameActiveSet, selectTreeSpec, treeSpecSelect } from "./set-support";
 
 async function openBuilds(page: Page): Promise<Locator> {
   await page.getByRole("button", { name: "Builds" }).click();
@@ -91,10 +91,9 @@ test("saves unsaved changes before a new build", async ({ page }) => {
 test("switches to a loadout of sets with the same title", async ({ page }) => {
   await openLoadedBuild(page);
   await openTab(page, "Tree");
-  const specs = page.getByRole("combobox", { name: /^Tree Spec/u });
-  await specs.selectOption("2");
+  await selectTreeSpec(page, "second");
   await renameActiveSet(page, "Tree Spec", "Set 2");
-  await specs.selectOption("1");
+  await selectTreeSpec(page, "first");
 
   await page.getByRole("button", { name: "Loadout" }).click();
   const dialog = page.getByRole("dialog", { name: "Loadout" });
@@ -102,7 +101,7 @@ test("switches to a loadout of sets with the same title", async ({ page }) => {
   await dialog.getByRole("button", { name: "Switch to loadout Set 2" }).click();
   await expect(dialog.getByLabel("Item Set")).toHaveValue("2");
   await dialog.getByRole("button", { name: "Close" }).click();
-  await expect(specs).toHaveValue("2");
+  await expect(treeSpecSelect(page)).toHaveText("Set 2");
 });
 
 test("shares an item with another build", async ({ page }) => {
