@@ -34,7 +34,9 @@ pub use cluster::{
 };
 pub use defence::gem_stat_requirement;
 pub use error::{CalcError, CalcResult};
-pub use gear::{ReplacedJewel, equipment_off_hand_compatible, item_card};
+pub use gear::{
+    ReplacedJewel, SocketLayout, equipment_off_hand_compatible, item_card, item_socket_layout,
+};
 pub use offence::skill::{gem_states, group_active_skill_entries};
 pub use output::Poe1CalcOutput;
 use pob_data_gen::game_data::ConfigUsage;

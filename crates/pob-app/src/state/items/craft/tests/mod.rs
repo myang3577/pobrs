@@ -10,6 +10,7 @@ mod identity;
 mod pools;
 mod round_trip;
 mod shared_bases;
+mod sockets;
 pub(super) mod sources;
 mod special_sources;
 mod variant_bases;

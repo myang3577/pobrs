@@ -508,6 +508,7 @@ export type {
   RareItemOption,
   RuneOption,
   RuneSlotOption,
+  SocketLimits,
   TaggedModLine,
   TreeJewelSocketView,
   UniqueItemOption,

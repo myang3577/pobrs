@@ -26,7 +26,7 @@ pub use craft::{
     AffixGroupOption, AffixQuery, AffixTierOption, AnointPatch, ApplyAffixRequest, ClusterPatch,
     ClusterSkillOption, ClusterState, CrucibleNode, CrucibleOption, DEFAULT_AFFIX_GROUP_LIMIT,
     FoulbornMod, FoulbornPatch, ItemAffixPool, ItemAffixPreviews, ItemCraftPatch, ItemCraftState,
-    TaggedModLine, item_craft_state, item_craft_state_with_data,
+    SocketLimits, TaggedModLine, item_craft_state, item_craft_state_with_data,
 };
 pub use display::{DISPLAY_ITEM_ID, DisplayItem};
 pub use item_ranking::ItemRankingSnapshot;

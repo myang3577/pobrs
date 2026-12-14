@@ -3,6 +3,8 @@
 
 // Socket layouts of item text: `R-G-B B` in `PoE` 1, `S S J` in `PoE` 2.
 
+import type { SocketLimits } from "../../../../../backend/types";
+
 /** A socket of a `PoE` 1 item: its colour and the linked group that it is in. */
 interface Socket {
   readonly color: string;
@@ -12,7 +14,7 @@ interface Socket {
 /** The colours of the socket drop-downs of upstream `ItemsTab` (`socketDropList`). */
 const SOCKET_COLORS: readonly string[] = ["R", "G", "B", "W"];
 
-/** Most sockets of an item. */
+/** Most sockets of a `PoE` 2 item of each kind. */
 const MAX_SOCKETS = 6;
 
 const ABYSSAL = "A";
@@ -84,12 +86,15 @@ function withLink(sockets: readonly Socket[], index: number, linked: boolean): r
   return sockets.map((socket, at) => shift(socket, at));
 }
 
-/** `sockets` with a new unlinked socket after the coloured sockets, as the "+" button adds it. */
-function withNewSocket(sockets: readonly Socket[]): readonly Socket[] {
-  const insertAt = sockets.filter((socket) => isColored(socket)).length;
+/**
+ * `sockets` with a new unlinked socket of the base colour before the abyssal sockets, as the "+"
+ * button adds it.
+ */
+function withNewSocket(sockets: readonly Socket[], limits: SocketLimits): readonly Socket[] {
+  const insertAt = sockets.length - limits.abyssal;
   const previous = sockets[insertAt - NEXT];
   const added: Socket = {
-    color: previous?.color ?? SOCKET_COLORS.at(FIRST_GROUP) ?? "R",
+    color: limits.new_color,
     group: (previous?.group ?? FIRST_GROUP - NEXT) + NEXT,
   };
   const after = sockets
@@ -98,9 +103,9 @@ function withNewSocket(sockets: readonly Socket[]): readonly Socket[] {
   return [...sockets.slice(FIRST_GROUP, insertAt), added, ...after];
 }
 
-/** Whether the "+" button can add a socket. */
-function canAddSocket(sockets: readonly Socket[]): boolean {
-  return sockets.filter((socket) => isColored(socket)).length < MAX_SOCKETS;
+/** Whether the "+" button can add a socket: the item has fewer sockets than its limit. */
+function canAddSocket(sockets: readonly Socket[], limits: SocketLimits): boolean {
+  return sockets.length < limits.selectable + limits.abyssal;
 }
 
 /** The rune (`S`) and jewel (`J`) socket counts of a `PoE` 2 layout. */

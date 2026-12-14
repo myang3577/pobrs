@@ -1,5 +1,7 @@
 //! Item identity, properties, and validation for structured crafting.
 
+mod sockets;
+
 use std::ops::Range;
 
 use pob_core::Game;
@@ -8,6 +10,8 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::item::{ItemInfluence, ParsedItem};
 use pob_poe2::item::{CATALYSTS, Item, ItemState};
 
+pub use self::sockets::SocketLimits;
+use self::sockets::poe1_sockets;
 use super::super::is_variant_line;
 use super::super::reader::ItemReader;
 use super::anoint::{enchant_limit, instill_limit, item_can_anoint};
@@ -55,11 +59,14 @@ pub(super) struct ParsedProperties {
     catalyst_quality: Option<u32>,
     influences: Vec<String>,
     synthesised: bool,
+    /// The `PoE` 1 socket layout. `PoE` 2 reads its socket counts in `state`.
+    socket_layout: String,
+    socket_limits: Option<SocketLimits>,
     rune_sockets: u32,
 }
 
 impl ParsedProperties {
-    pub(super) fn poe1(item: ParsedItem) -> Self {
+    pub(super) fn poe1(item: ParsedItem, data: Option<&GameDataBundle>) -> Self {
         let enchant_limit = enchant_limit(
             [
                 &item.enchants,
@@ -85,6 +92,7 @@ impl ParsedProperties {
             })
             .map(str::to_owned)
             .collect();
+        let (socket_layout, socket_limits) = poe1_sockets(&item, data);
         Self {
             rarity: format!("{:?}", item.rarity).to_ascii_uppercase(),
             base_name: item.base_name,
@@ -100,6 +108,8 @@ impl ParsedProperties {
             catalyst,
             influences,
             synthesised: item.influences.contains(&ItemInfluence::Synthesised),
+            socket_layout,
+            socket_limits,
             rune_sockets: 0,
         }
     }
@@ -136,6 +146,8 @@ impl ParsedProperties {
             }),
             influences: Vec::new(),
             synthesised: false,
+            socket_layout: String::new(),
+            socket_limits: None,
             rune_sockets: item.sockets,
         }
     }
@@ -150,12 +162,7 @@ impl ParsedProperties {
         data: Option<&GameDataBundle>,
     ) -> ItemCraftState {
         let sockets = if game == Game::Poe1 {
-            text.lines()
-                .filter_map(|line| line.trim().strip_prefix("Sockets:"))
-                .next_back()
-                .unwrap_or_default()
-                .trim()
-                .to_owned()
+            self.socket_layout
         } else {
             format_socket_counts(self.rune_sockets, jewel_sockets(text))
         };
@@ -185,6 +192,7 @@ impl ParsedProperties {
             influences: self.influences,
             synthesised: game == Game::Poe1 && (self.synthesised || identity.synthesised_prefix),
             sockets,
+            socket_limits: self.socket_limits,
             anoint_slots,
             foulborn: Vec::new(),
             cluster: None,
@@ -444,7 +452,7 @@ pub(super) fn parsed_sources(
                     crucible: source.crucible,
                 })
                 .collect();
-            (ParsedProperties::poe1(parsed), sources)
+            (ParsedProperties::poe1(parsed, reader.data()), sources)
         }
         Game::Poe2 => {
             let (parsed, sources) = Item::craft_sources(raw, reader.data());

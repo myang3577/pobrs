@@ -9,6 +9,7 @@ pub use crucible::{CrucibleNode, CrucibleOption};
 mod foulborn;
 pub(in crate::state) mod identity;
 mod properties;
+pub use properties::SocketLimits;
 mod source;
 mod special;
 #[cfg(test)]
@@ -135,8 +136,12 @@ pub struct ItemCraftState {
     pub influences: Vec<String>,
     /// Whether the item is synthesised.
     pub synthesised: bool,
-    /// Socket layout in item text syntax.
+    /// Socket layout in item text syntax. In `PoE` 1, it has the sockets that the base and the
+    /// modifiers give to an item without a "Sockets:" line.
     pub sockets: String,
+    /// The limits of the `PoE` 1 socket controls. `None` for `PoE` 2, whose sockets have no colour,
+    /// and without game data.
+    pub socket_limits: Option<SocketLimits>,
     /// Number of anoints (`PoE` 1) or instilled modifiers (`PoE` 2) that this item can have.
     pub anoint_slots: usize,
     /// Modifiers of a unique item that have a Foulborn form.

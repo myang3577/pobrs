@@ -23,6 +23,7 @@ import type {
 } from "../../types";
 import { compatibleSlotsForItem, itemCapabilitiesOf } from "../../../header/item-slots";
 import { itemTitleFromRaw } from "../item-pool";
+import { mockSocketLimits } from "./gear-sockets";
 
 function findItemOrThrow(build: BuildView, itemId: number): BuildItemView {
   const item = build.all_items.find((entry) => entry.id === itemId);
@@ -486,6 +487,7 @@ function updateMockItemCraft(build: BuildView, itemId: number, patch: ItemCraftP
     name: patch.name ?? prev.name,
     quality: patch.quality ?? prev.quality,
     rarity: (patch.rarity ?? prev.rarity).toUpperCase(),
+    socket_limits: mockSocketLimits(build.game, patch.sockets ?? prev.sockets),
     sockets: patch.sockets ?? prev.sockets,
     synthesised: patch.synthesised ?? prev.synthesised,
     twice_corrupted: twiceCorrupted,

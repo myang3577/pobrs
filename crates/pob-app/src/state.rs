@@ -51,9 +51,9 @@ pub use items::{
     ClusterState, ComparedItem, CrucibleNode, CrucibleOption, DEFAULT_AFFIX_GROUP_LIMIT,
     DISPLAY_ITEM_ID, DisplayItem, FoulbornMod, FoulbornPatch, ItemAffixPool, ItemAffixPreviews,
     ItemChange, ItemComparison, ItemComparisonSnapshot, ItemControlsMeta, ItemCraftPatch,
-    ItemCraftState, ItemRankingSnapshot, ItemReader, ItemRollableMod, TaggedModLine, VariantSlot,
-    character_rune_slots, compatible_build_item_slots, compatible_item_slots, equipment_slots,
-    item_controls_meta, item_craft_state, item_craft_state_with_data,
+    ItemCraftState, ItemRankingSnapshot, ItemReader, ItemRollableMod, SocketLimits, TaggedModLine,
+    VariantSlot, character_rune_slots, compatible_build_item_slots, compatible_item_slots,
+    equipment_slots, item_controls_meta, item_craft_state, item_craft_state_with_data,
 };
 pub use jewels::{
     ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFallbackSnapshot,

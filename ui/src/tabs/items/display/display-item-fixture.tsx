@@ -57,6 +57,7 @@ function makeCraftState(overrides: Partial<ItemCraftState> = {}): ItemCraftState
     name: "Doom Bite",
     quality: 10,
     rarity: "RARE",
+    socket_limits: { abyssal: 0, new_color: "G", selectable: 4 },
     sockets: "R-G-B",
     synthesised: false,
     twice_corrupted: false,

@@ -239,5 +239,6 @@ export type {
   ItemCraftPatch,
   ItemCraftState,
   ModLineTag,
+  SocketLimits,
   TaggedModLine,
 } from "./craft";

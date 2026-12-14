@@ -230,6 +230,7 @@ const CRAFT_STATE: ItemCraftState = {
   name: "Ember Mantle",
   quality: null,
   rarity: "UNIQUE",
+  socket_limits: null,
   sockets: "S S",
   synthesised: false,
   twice_corrupted: false,
