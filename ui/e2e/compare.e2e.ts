@@ -134,12 +134,17 @@ test("shows the calcs and the config of both builds and copies the config", asyn
   await openTab(page, "Compare");
   await importCompared(page, RIVAL_XML, "Rival");
   await compareView(page, "Calcs");
+  const own = page.getByRole("region", { name: "Your build" });
+  await expect(own.getByLabel("Socket Group")).toBeVisible();
+  await expect(own.getByLabel("Calc Mode")).toBeVisible();
   const differences = page.getByRole("checkbox", { name: "Show only differences" });
   await expect(differences).toBeChecked();
   await differences.uncheck();
   await expect(differences).not.toBeChecked();
 
   await compareView(page, "Config");
+  await page.keyboard.press("Control+f");
+  await expect(page.getByLabel("Search config options")).toBeFocused();
   await page.getByLabel("Search config options").fill("charges");
   await expect(page.getByRole("button", { name: "Show All Configurations" })).toBeVisible();
   await page.getByRole("button", { name: "Copy Config from Compare Build" }).click();
