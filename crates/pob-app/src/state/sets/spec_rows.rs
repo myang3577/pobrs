@@ -71,6 +71,14 @@ fn version_label(version: &str) -> String {
     version.trim().replace('_', ".")
 }
 
+/// Display of the tree version of `spec` when it is not the target tree, which upstream
+/// `TreeTab:GetSpecList` puts before the spec title as `[version] `. `None` for the target tree.
+#[must_use]
+pub fn older_tree_version(spec: &TreeSpec, bundle: &GameBundle) -> Option<String> {
+    let version = version_label(spec.tree_version.as_deref()?);
+    (version != version_label(&bundle.tree.tree_version)).then_some(version)
+}
+
 /// `doc` with the spec at `index` active, and the class names of that spec.
 fn with_active_spec(doc: &BuildDocument, index: usize, tree: &PassiveTreeData) -> BuildDocument {
     let mut copy = doc.clone();

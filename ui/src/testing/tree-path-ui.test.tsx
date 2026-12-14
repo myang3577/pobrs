@@ -151,7 +151,7 @@ describe("tree path allocation", () => {
     const { canvas, previewPath } = renderTree();
     fireEvent.mouseMove(screen.getByLabelText("Passive tree"), pointOf(3));
 
-    expect(screen.getByRole("tooltip").textContent).toContain("Path: 2 points");
+    expect(screen.getByRole("tooltip").textContent).toContain("2 points to node");
     const rings = canvas.rings.filter((ring) => ring.color === COLORS.path);
     expect(rings.length).toBeGreaterThanOrEqual(2);
     await vi.waitFor(() => {
@@ -167,7 +167,7 @@ describe("tree path allocation", () => {
     const { previewNode, previewPath } = renderTree();
     fireEvent.mouseMove(screen.getByLabelText("Passive tree"), pointOf(2));
 
-    expect(screen.getByRole("tooltip").textContent).toContain("Path: 1 point");
+    expect(screen.getByRole("tooltip").textContent).toContain("1 points to node");
     await vi.waitFor(() => {
       expect(previewNode).toHaveBeenCalledWith(2, 0);
     });
@@ -192,19 +192,30 @@ describe("tree path allocation", () => {
     expect(allocatePath).not.toHaveBeenCalled();
   });
 
-  it("shows PoE 2 weapon-set toggle and passes selected allocMode to clicks and previews", async () => {
-    const { allocatePath, previewPath, toggleNode } = renderTree("poe2");
-    const set1Button = screen.getByRole("button", { name: "Set 1" });
-    const set2Button = screen.getByRole("button", { name: "Set 2" });
-    expect(set1Button.getAttribute("aria-pressed")).toBe("false");
+  it("shows the band of the PoE 2 allocation mode that Alt+wheel steps", () => {
+    const { toggleNode } = renderTree("poe2");
+    const canvas = screen.getByLabelText("Passive tree");
+    expect(screen.queryByRole("status")).toBeNull();
 
-    fireEvent.click(set1Button);
-    expect(set1Button.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.wheel(canvas, { altKey: true, deltaY: -100 });
+    expect(screen.getByRole("status").textContent).toBe("Allocating Weapon set 1 Mode");
     click(2);
     expect(toggleNode).toHaveBeenCalledWith(2, 1);
 
-    fireEvent.click(set2Button);
-    fireEvent.mouseMove(screen.getByLabelText("Passive tree"), pointOf(3));
+    fireEvent.wheel(canvas, { altKey: true, deltaY: 100 });
+    fireEvent.wheel(canvas, { altKey: true, deltaY: 100 });
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("passes the allocation mode of Alt+wheel to previews and path clicks", async () => {
+    const { allocatePath, previewPath } = renderTree("poe2");
+    const canvas = screen.getByLabelText("Passive tree");
+    fireEvent.wheel(canvas, { altKey: true, deltaY: -100 });
+    fireEvent.wheel(canvas, { altKey: true, deltaY: -100 });
+    fireEvent.wheel(canvas, { altKey: true, deltaY: -100 });
+    // The build has two weapon sets, so the third step stays in weapon set 2.
+    expect(screen.getByRole("status").textContent).toBe("Allocating Weapon set 2 Mode");
+    fireEvent.mouseMove(canvas, pointOf(3));
     await vi.waitFor(() => {
       expect(previewPath).toHaveBeenCalledWith([2, 3], 2);
     });

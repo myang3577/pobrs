@@ -12,7 +12,7 @@ import {
   stubInspection,
 } from "../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { createElement } from "react";
 
 type SetViewState = (change: ViewStateChange) => void;
@@ -49,7 +49,7 @@ async function combatBuild(): Promise<BuildView> {
 describe("the saved state of the Calcs tab", () => {
   it("opens with the saved mode of the build and keeps a new mode in the build", async () => {
     const onSetViewState = renderSavedCalcs(await combatBuild());
-    const mode = screen.getByLabelText<HTMLSelectElement>("Calculation mode");
+    const mode = screen.getByLabelText<HTMLSelectElement>("Calculation Mode");
     expect(mode.value).toBe("combat");
     expect(onSetViewState).not.toHaveBeenCalled();
     fireEvent.change(mode, { target: { value: "buffed" } });
@@ -63,17 +63,22 @@ describe("the saved state of the Calcs tab", () => {
     });
   });
 
-  it("keeps the collapsed state of a sub-section that the user toggles", async () => {
+  it("keeps the collapsed state of a sub-section and View Skill Details", async () => {
     const onSetViewState = renderSavedCalcs(await combatBuild());
-    const region = await screen.findByRole("region", { name: "Skill Hit Damage" });
-    const details = within(region).getByRole<HTMLDetailsElement>("group");
-    details.open = false;
-    fireEvent(details, new Event("toggle"));
-    // A toggle event without a change sends nothing more.
-    fireEvent(details, new Event("toggle"));
-    const collapse = { collapsed: true, id: "HitDamage", kind: "calcs_section" };
+    const toggle = await screen.findByRole("button", { name: "Collapse Skill Hit Damage" });
+    fireEvent.click(toggle);
+    const detailsToggle = screen.getByRole("button", { name: "Collapse View Skill Details" });
+    fireEvent.click(detailsToggle);
     expect(onSetViewState.mock.calls).toStrictEqual([
-      [{ ...collapse, subsection: "SkillHitDamage" }],
+      [{ collapsed: true, id: "HitDamage", kind: "calcs_section", subsection: "SkillHitDamage" }],
+      [
+        {
+          collapsed: true,
+          id: "SkillSelect",
+          kind: "calcs_section",
+          subsection: "ViewSkillDetails",
+        },
+      ],
     ]);
   });
 });

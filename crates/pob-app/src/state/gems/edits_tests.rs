@@ -10,7 +10,7 @@ use crate::{AppError, AppState, evaluate_build};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-pub(in crate::state) fn spell_skill(
+pub(crate) fn spell_skill(
     id: &str,
     damage: f64,
     extra_types: &[&str],

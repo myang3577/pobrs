@@ -12,7 +12,7 @@ import {
   openTab,
 } from "../support";
 import { expect, test } from "@playwright/test";
-import { exerciseSetCrud } from "../set-support";
+import { exerciseSetCrud } from "../helpers/set-support";
 
 const CUSTOM_BELT_TEXT = "Rarity: RARE\nTitan Sash\nHeavy Belt\n+90 to maximum Life";
 const DUPLICATED_POOL_COUNT = 2;
@@ -247,7 +247,7 @@ test("toggles Flasks and runs Item Set CRUD with independent per-set equipment",
   await page.getByRole("checkbox", { name: "Active Flask 1" }).uncheck();
   await expectSidebarStat(page, "Armour", "15,200");
 
-  await page.getByRole("checkbox", { name: "Toggle Flask 1" }).check();
+  await page.getByRole("checkbox", { name: "Active Flask 1" }).check();
   await expectSidebarStat(page, "Armour", "16,700");
 
   // Verify independent equipment per Item Set.

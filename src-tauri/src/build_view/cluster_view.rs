@@ -97,6 +97,7 @@ pub(crate) fn cluster_graph_view(
                 reminder_text: Vec::new(),
                 flavour_text: Vec::new(),
                 unlock_constraint: false,
+                unlock_nodes: Vec::new(),
                 choice: None,
                 is_expansion_socket: false,
                 variant_requirement: None,

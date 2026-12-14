@@ -19,12 +19,16 @@ test("exports a PoE 2 build to the in-game build planner from the Import/Export 
     section.getByText("Save location: .../Path of Exile 2/BuildPlanner/Storm [0.5].build"),
   ).toBeVisible();
   await section.getByRole("button", { name: "Export Selected Sets" }).click();
-  await expect(section.getByRole("status")).toContainText("Build file exported successfully to:");
+  const success = page.getByRole("dialog", { name: "Success" });
+  await expect(success).toContainText("Build file exported successfully to:");
+  await success.getByRole("button", { name: "Ok" }).click();
+  await expect(success).toBeHidden();
 
   await section.getByRole("button", { name: "Export Selected Sets" }).click();
-  await expect(section.getByRole("status")).toContainText("A file already exists at:");
-  await section.getByRole("button", { name: "Overwrite" }).click();
-  await expect(section.getByRole("status")).toContainText("Build file exported successfully to:");
+  const question = page.getByRole("dialog", { name: "Overwrite?" });
+  await expect(question).toContainText("A file already exists at:");
+  await question.getByRole("button", { name: "Overwrite" }).click();
+  await expect(success).toContainText("Build file exported successfully to:");
 });
 
 test("keeps the build planner form across tabs and edits the note of a gem", async ({ page }) => {

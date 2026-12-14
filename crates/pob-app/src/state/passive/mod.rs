@@ -45,6 +45,7 @@ pub(super) use cluster::cluster_subgraphs_for;
 pub(crate) use cluster::convert_legacy_cluster_ids;
 use cluster::{neighbors_with_clusters, validate_node_target};
 pub use disconnected::drop_disconnected_nodes;
+pub(in crate::state) use disconnected::drop_disconnected_spec_nodes;
 pub use node_power::{
     ClusterNotablePower, NodePowerEntry, NodePowerRequest, NodePowerResult, NodePowerSnapshot,
     PowerMetric, node_power_workers,

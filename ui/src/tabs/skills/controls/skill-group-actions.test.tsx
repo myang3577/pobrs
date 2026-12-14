@@ -17,7 +17,7 @@ import type { IpcClient } from "../../../backend/types";
 async function openSkills(): Promise<IpcClient> {
   const client = await renderLoadedPoe1();
   openTab("Skills");
-  await screen.findByText("Cleave");
+  await screen.findByRole("button", { name: "Cleave" });
   return client;
 }
 
@@ -173,7 +173,7 @@ describe("socket group list controls", () => {
   });
 
   it("supports Ctrl+Click, Ctrl+Right click, and Right click on list rows", async () => {
-    await openSkills();
+    const client = await openSkills();
     const mainRow = rowAt(0);
     fireEvent.click(mainRow, { ctrlKey: true });
     await vi.waitFor(() => {
@@ -183,6 +183,16 @@ describe("socket group list controls", () => {
     await vi.waitFor(() => {
       expect(mainRow.textContent).toContain("(FullDPS)");
     });
+
+    await addBlankGroup(2);
+    fireEvent.contextMenu(rowAt(1), { button: 2 });
+    await vi.waitFor(async () => {
+      expect(rowAt(1).textContent).toContain("(Active)");
+      const build = await currentBuild(client);
+      expect(build.main_socket_group).toBe(2);
+    });
+    expect(rowAt(0).textContent).not.toContain("(Forced Active)");
+    expect(rowAt(0).textContent).not.toContain("(Active)");
   });
 
   it("disables Delete and shows a message modal when pressing Delete on an item-granted group", async () => {

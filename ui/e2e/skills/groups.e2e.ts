@@ -6,7 +6,7 @@
 
 import { equipCustomItem, escapeRegExp, openBuildOnTab, openTab, readText } from "../support";
 import { expect, test } from "@playwright/test";
-import { exerciseSetCrud } from "../set-support";
+import { exerciseSetCrud } from "../helpers/set-support";
 
 test("adds and removes a skill group with custom label and slot", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
@@ -202,9 +202,9 @@ test("selects the skill of an item as the main skill, and loses its group with t
   );
 
   const mainSkill = page.getByLabel("Main skill", { exact: true });
-  const envy = mainSkill.getByRole("option", { name: "Envy (Helmet)" });
+  const envy = mainSkill.getByRole("option", { exact: true, name: "Envy" });
   await expect(envy).toBeAttached();
-  await mainSkill.selectOption({ label: "Envy (Helmet)" });
+  await mainSkill.selectOption({ label: "Envy" });
   await expect(envy).toHaveJSProperty("selected", true);
 
   await openTab(page, "Skills");

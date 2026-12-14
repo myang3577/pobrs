@@ -6,7 +6,6 @@
 import type { BuildView, IpcClient, StatMap, TreeGraphView } from "../../types";
 import { allocateNodes, mockNodePower, toggleNode } from "./index";
 import {
-  previewChoice,
   previewMasteryEffect,
   previewNodeDiff,
   previewNodesAllocation,
@@ -25,7 +24,6 @@ type PassiveMockCommands = Pick<
   | "allocatePassiveNodes"
   | "computeNodePower"
   | "previewMasteryEffect"
-  | "previewNodeTattoo"
   | "previewNodeToggle"
   | "previewNodesAllocation"
   | "removeAllTattoos"
@@ -73,11 +71,6 @@ function createPassiveMockCommands(
     previewMasteryEffect: async (nodeId, effectId) => {
       const loaded = loadedContext();
       return previewMasteryEffect(loaded.build, { effectId, nodeId }, loaded);
-    },
-    previewNodeTattoo: async (nodeId, name) => {
-      const loaded = loadedContext();
-      const next = setNodeTattoo(loaded.build, nodeId, { name, tree: loaded.tree });
-      return previewChoice(loaded.build, next, { ...loaded, nodeId });
     },
     previewNodeToggle: async (nodeId, weaponSet) => {
       const loaded = loadedContext();

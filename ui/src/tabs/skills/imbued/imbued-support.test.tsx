@@ -20,13 +20,13 @@ function group(slot: string | null, imbuedSupport: string | null): SkillGroupVie
     active_skill_gems: [],
     active_skill_part_counts: [],
     active_skills: [],
+    display_label: "<No active skills>",
     enabled: true,
     gems: [],
     granted_by: null,
     group_count: null,
     imbued_support: imbuedSupport,
     include_in_full_dps: false,
-    is_persistent_buff: false,
     item_sockets: null,
     label: null,
     main_active_skill: 1,
@@ -143,7 +143,11 @@ describe(ImbuedSupportField, () => {
   });
 });
 
-const USER_GROUP: SkillGroupView = { ...group("Helmet", null), label: "Granted" };
+const USER_GROUP: SkillGroupView = {
+  ...group("Helmet", null),
+  display_label: "Granted",
+  label: "Granted",
+};
 const ITEM_GROUP: SkillGroupView = { ...USER_GROUP, source: "Item:3:Skull" };
 
 describe(SkillGroupCard, () => {

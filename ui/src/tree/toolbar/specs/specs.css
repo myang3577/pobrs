@@ -7,11 +7,19 @@
   margin-inline-start: 0.5rem;
 }
 
-.spec-options {
+.spec-dropdown {
   position: absolute;
   bottom: 100%;
   left: 0;
   z-index: 5;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+.spec-options {
+  flex: 0 0 auto;
   min-width: max-content;
   max-height: 40vh;
   overflow-y: auto;
@@ -20,6 +28,7 @@
   list-style: none;
   background: var(--panel);
   border: 1px solid var(--border);
+  pointer-events: auto;
 }
 
 .spec-options ul {
@@ -42,10 +51,7 @@
 }
 
 .spec-select-tooltip {
-  position: absolute;
-  bottom: 100%;
-  left: 0;
-  z-index: 5;
+  flex: 0 0 auto;
   min-width: 16rem;
   padding: 0.4rem 0.6rem;
   background: var(--panel);
@@ -54,8 +60,11 @@
   pointer-events: none;
 }
 
-.spec-select-tooltip[data-open="true"] {
-  left: calc(100% + 0.5rem);
+.spec-select-tooltip[data-open="false"] {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  z-index: 5;
 }
 
 .spec-tooltip-indent {

@@ -21,7 +21,7 @@ pub use self::slots::{SlotRow, gear_only, slot_table};
 
 use serde::{Deserialize, Serialize};
 
-use crate::mod_db::{EvalConfig, ModStore, ModType};
+use crate::mod_db::{EvalConfig, KeywordFlags, Mod, ModFlags, ModStore, ModTag, ModType};
 
 /// Modifier contributors and the calculated value of one output stat.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -75,6 +75,38 @@ pub struct BreakdownComponent {
     pub detail: Option<String>,
 }
 
+/// Modifier flag, tag, and raw-value metadata displayed in Calcs breakdown tables.
+#[derive(Serialize, Deserialize, Debug, Clone, Default, PartialEq)]
+pub struct ModMetadata {
+    /// Required modifier flags (`ModFlag`).
+    pub flags: ModFlags,
+    /// Required skill keyword flags (`KeywordFlag`).
+    pub keyword_flags: KeywordFlags,
+    /// Modifier condition/scaling tags.
+    pub tags: Vec<ModTag>,
+    /// Unscaled numeric value of the modifier before tags apply.
+    pub raw_value: Option<f64>,
+}
+
+impl ModMetadata {
+    /// Extracts display metadata from `source_mod`, or `None` when no flags or tags are set.
+    #[must_use]
+    pub fn from_mod(source_mod: &Mod) -> Option<Self> {
+        if source_mod.flags.is_empty()
+            && source_mod.keyword_flags.is_empty()
+            && source_mod.tags.is_empty()
+        {
+            return None;
+        }
+        Some(Self {
+            flags: source_mod.flags,
+            keyword_flags: source_mod.keyword_flags,
+            tags: source_mod.tags.clone(),
+            raw_value: source_mod.value.as_number(),
+        })
+    }
+}
+
 /// One evaluated numeric modifier or inherent base value.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct BreakdownEntry {
@@ -88,6 +120,9 @@ pub struct BreakdownEntry {
     pub source: String,
     /// Whether this row contributes to the primary totals or override.
     pub primary: bool,
+    /// Optional flag and tag metadata for Calcs breakdown modifier tables.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub meta: Option<ModMetadata>,
 }
 
 impl StatBreakdown {
@@ -329,6 +364,7 @@ impl StatBreakdown {
             let Some(value) = entry.value.as_number() else {
                 continue;
             };
+            let meta = ModMetadata::from_mod(&entry.source_mod);
             let row = BreakdownEntry {
                 mod_name: entry.source_mod.name,
                 mod_type: kind,
@@ -339,6 +375,7 @@ impl StatBreakdown {
                     .filter(|s| !s.is_empty())
                     .unwrap_or_else(|| "Unknown".to_owned()),
                 primary,
+                meta,
             };
             next.push(row);
         }
@@ -395,6 +432,7 @@ impl StatBreakdown {
             value,
             source: source.to_owned(),
             primary,
+            meta: None,
         });
     }
 }

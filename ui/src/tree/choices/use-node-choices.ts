@@ -25,8 +25,8 @@ interface NodeChoiceOptions {
   readonly onNodeClick: (nodeId: number, mode: AllocMode) => unknown;
   /** Allocates the nodes of a path in an allocation mode. */
   readonly onAllocatePath?: ((nodeIds: readonly number[], mode: AllocMode) => unknown) | undefined;
-  /** Unallocates a mastery. */
-  readonly onUnallocate: (nodeId: number) => unknown;
+  /** Sets the effect of an allocated mastery. */
+  readonly onSetMasteryEffect: ((nodeId: number, effectId: number) => void) | undefined;
   /** The path to a node in the allocation mode of the tool bar. */
   readonly pathTo: (nodeId: number) => readonly number[] | undefined;
   readonly pathIn: (nodeId: number, mode: AllocMode) => readonly number[] | undefined;
@@ -71,7 +71,7 @@ function useNodeChoices(options: NodeChoiceOptions): NodeChoiceState {
     buildGeneration,
     hasBuild,
     onPathNodeClick: (nodeId) => attribute.handleNodeClick(nodeId, allocMode),
-    onToggleNode: options.onUnallocate,
+    onSetEffect: options.onSetMasteryEffect,
     pathTo,
     tree,
   });
@@ -81,7 +81,7 @@ function useNodeChoices(options: NodeChoiceOptions): NodeChoiceState {
     choices: choices?.tattoos,
     groups: tree.tattoo_groups ?? NO_TATTOO_GROUPS,
     nodes: tree.nodes,
-    onOpenMastery: mastery.handleCanvasNodeClick,
+    onOpenMastery: mastery.handleOpenMastery,
   });
   const variant = useVariantChoice({
     allocated: allocatedSet,

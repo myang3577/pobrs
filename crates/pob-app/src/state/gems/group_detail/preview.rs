@@ -4,10 +4,9 @@
 use pob_core::build_xml::GemSpec;
 use serde::{Deserialize, Serialize};
 
-use crate::evaluate::stat_deltas;
 use crate::state::AppState;
 use crate::state::edit::{not_found, skill_group_mut};
-use crate::{AppError, StatDelta, evaluate_build};
+use crate::{AppError, StatDelta};
 
 /// The quality that the stat comparison of the gem quality tooltip sets.
 const PREVIEW_GEM_QUALITY: u32 = 20;
@@ -56,33 +55,28 @@ impl AppState {
     /// Returns an error if no build is imported, the game data is not loaded, the group or the gem
     /// does not exist, or the calculation fails.
     pub fn preview_skill_edit(&self, edit: SkillEditPreview) -> Result<Vec<StatDelta>, AppError> {
-        let doc = self.active_build_ref()?;
-        let bundle = self
-            .bundle(doc.game)
-            .ok_or(AppError::BundleNotLoaded(doc.game))?;
-        let mut preview = doc.clone();
-        match edit {
-            SkillEditPreview::ToggleGroup { group_index } => {
-                let group = skill_group_mut(&mut preview, group_index)?;
-                group.enabled = !group.enabled;
+        self.preview_edit(|_bundle, candidate| {
+            match edit {
+                SkillEditPreview::ToggleGroup { group_index } => {
+                    let group = skill_group_mut(candidate, group_index)?;
+                    group.enabled = !group.enabled;
+                }
+                SkillEditPreview::ToggleGem {
+                    group_index,
+                    gem_index,
+                } => {
+                    let gem = gem_mut(skill_group_mut(candidate, group_index)?, gem_index)?;
+                    gem.enabled = !gem.enabled;
+                }
+                SkillEditPreview::GemQuality {
+                    group_index,
+                    gem_index,
+                } => {
+                    let gem = gem_mut(skill_group_mut(candidate, group_index)?, gem_index)?;
+                    gem.quality = Some(PREVIEW_GEM_QUALITY);
+                }
             }
-            SkillEditPreview::ToggleGem {
-                group_index,
-                gem_index,
-            } => {
-                let gem = gem_mut(skill_group_mut(&mut preview, group_index)?, gem_index)?;
-                gem.enabled = !gem.enabled;
-            }
-            SkillEditPreview::GemQuality {
-                group_index,
-                gem_index,
-            } => {
-                let gem = gem_mut(skill_group_mut(&mut preview, group_index)?, gem_index)?;
-                gem.quality = Some(PREVIEW_GEM_QUALITY);
-            }
-        }
-        let before = self.evaluate_cached_output(doc, bundle)?;
-        let after = evaluate_build(&preview, bundle)?;
-        Ok(stat_deltas(&bundle.display, &before, &after))
+            Ok(true)
+        })
     }
 }

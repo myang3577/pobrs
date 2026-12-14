@@ -155,7 +155,7 @@ pub(super) fn write(
         }
         let keep = tables.keep[index];
         let mut lines = base_lines(ctx, weapon, hand, index, (converted, gained), keep);
-        let mut table = BreakdownTable::damage_types();
+        let mut table = BreakdownTable::damage_types_poe2();
         table.rows.extend(table_row(&dmg_db, &hit_cfg, hand, index));
         let (hit_min, hit_max) = modified[index];
         lines.push("Hit damage:".to_owned());
@@ -225,7 +225,6 @@ fn table_row(
             num(round(summed_min * inc * more)),
             num(round(summed_max * inc * more))
         ),
-        String::new(),
         String::new(),
     ])
 }

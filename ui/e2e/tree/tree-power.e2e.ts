@@ -14,11 +14,10 @@ test("shows node power, ranks nodes in the power report, and filters it as upstr
 }) => {
   await openBuildOnTab(page, "Tree");
   await expect(page.getByLabel("Passive tree")).toBeVisible();
-  const legend = page.getByRole("list", { name: "Power legend" });
   const report = page.getByRole("complementary", { name: "Power report" });
 
+  await expect(page.getByRole("button", { name: "Show Power Report" })).toBeHidden();
   await page.getByLabel("Show Node Power:").check();
-  await expect(legend).toContainText("Offence");
   await page.getByRole("button", { name: "Show Power Report" }).click();
   await expect(report).toContainText('"Offence/Defence" not supported.');
 
@@ -55,7 +54,7 @@ test("shows node power, ranks nodes in the power report, and filters it as upstr
   // Hiding node power hides the report too.
   await page.getByLabel("Show Node Power:").uncheck();
   await expect(report).toBeHidden();
-  await expect(legend).toBeHidden();
+  await expect(page.getByRole("button", { name: "Show Power Report" })).toBeHidden();
 });
 
 test("limits the timeless finder to nodes within the node distance and protects notables", async ({
@@ -64,12 +63,12 @@ test("limits the timeless finder to nodes within the node distance and protects 
   await openBuildOnTab(page, "Tree");
   const finder = await openLethalPrideSearch(page);
 
-  await finder.getByRole("checkbox", { name: "Only allocated nodes" }).check();
-  await finder.getByLabel("Node Distance").fill("2");
-  await finder.getByRole("button", { name: "Search Seeds" }).click();
+  await finder.getByRole("checkbox", { name: "Filter Nodes:" }).check();
+  await finder.getByLabel("Node Distance:").fill("2");
+  await finder.getByRole("button", { exact: true, name: "Search" }).click();
   await expect(finder.getByRole("status")).toContainText("Scanned 4 seeds");
 
-  await finder.getByLabel("Jewel Type").selectOption({ label: "Militant Faith" });
+  await finder.getByLabel("Jewel Type:").selectOption({ label: "Militant Faith" });
   const protect = finder.getByRole("group", { name: /Protect allocated nodes/u });
   await protect.getByRole("checkbox", { name: "notable 4" }).check();
   await expect(protect.getByRole("checkbox", { name: "notable 4" })).toBeChecked();
@@ -79,13 +78,14 @@ test("generates timeless fallback weights and searches with them", async ({ page
   await openBuildOnTab(page, "Tree");
   const finder = await openLethalPrideSearch(page);
 
-  await finder.getByLabel("Fallback Weight Mode").selectOption({ label: "Sort by Strength" });
+  await finder.getByLabel("Fallback Weight Mode:").selectOption({ label: "Sort by Strength" });
   await finder.getByRole("button", { name: "Generate" }).click();
-  const fallback = finder.getByRole("list", { name: "Fallback Nodes" });
-  await expect(fallback.getByLabel("Fallback weight for Strength")).toHaveValue("10");
+  await finder.getByRole("button", { name: "Fallback Nodes" }).click();
+  const fallback = finder.getByLabel("Fallback Nodes");
+  await expect(fallback).toHaveValue("karui_notable_strength, 10, 0, 0");
 
-  await finder.getByRole("button", { name: "Search Seeds" }).click();
+  await finder.getByRole("button", { exact: true, name: "Search" }).click();
   await expect(finder.getByRole("status")).toContainText("Scanned");
-  await fallback.getByRole("button", { name: "Remove fallback Strength" }).click();
-  await expect(fallback).toBeHidden();
+  await finder.getByRole("button", { name: "Reset" }).click();
+  await expect(fallback).toHaveValue("");
 });

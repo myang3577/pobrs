@@ -11,6 +11,12 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BuildView, Game, GemOption, IpcClient } from "../types";
+import {
+  EMPTY_MONSTER_CATALOG,
+  mockMonsters,
+  setMonsterLibrary,
+  updateSkillChoices,
+} from "./gems/choices";
 import type {
   GemEffectTooltip,
   GemRequirements,
@@ -33,12 +39,12 @@ import {
 import {
   buildForTarget,
   mockInspectCalcs,
+  mockSidebarBreakdown,
   updateCalcsSkillChoices,
   withCellBreakdown,
 } from "./skills";
 import { findMockGem, mockSkillEditPreview } from "./gems";
 import { mockGemStates, removeAllSkillGroups, setGemOptions } from "./gems/options";
-import { mockMonsters, setMonsterLibrary, updateSkillChoices } from "./gems/choices";
 import { moveSkillGroup, pasteSkillGroup } from "./gems/groups";
 import { demoStatBreakdown } from "./stats/breakdown";
 import { mockOptimiseSockets } from "./gems/sockets";
@@ -147,6 +153,7 @@ type SkillMockCommands = Pick<
   | "addSkillGroup"
   | "getGemTooltip"
   | "getSkillGroupGemStates"
+  | "getSidebarBreakdown"
   | "getStatBreakdown"
   | "inspectCalcs"
   | "listMonsters"
@@ -186,6 +193,7 @@ function createSkillMockCommands(
   { build: currentBuild, loaded }: SkillMockContext,
 ): SkillMockCommands {
   return {
+    getSidebarBreakdown: async (key) => mockSidebarBreakdown(currentBuild(), loaded, key),
     getStatBreakdown: async (stat, target) =>
       demoStatBreakdown(buildForTarget(currentBuild(), loaded, target), loaded, stat),
     inspectCalcs: async (target, cell) =>
@@ -194,7 +202,8 @@ function createSkillMockCommands(
     addSkillGroup: async (label, slot) => edit((build) => addSkillGroup(build, label, slot)),
     getGemTooltip: async (request) => mockGemTooltip(loaded, request),
     getSkillGroupGemStates: async (groupIndex) => mockGemStates(currentBuild(), groupIndex),
-    listMonsters: async (game, library) => (loaded.has(game) ? mockMonsters(library) : []),
+    listMonsters: async (game, library) =>
+      loaded.has(game) ? mockMonsters(game, library) : EMPTY_MONSTER_CATALOG,
     moveSkillGroup: async (fromIndex, toIndex) =>
       edit((build) => moveSkillGroup(build, fromIndex, toIndex)),
     // The mock items have no socket model, so the mock keeps the build.

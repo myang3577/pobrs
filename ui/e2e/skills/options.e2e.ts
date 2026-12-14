@@ -6,7 +6,7 @@
 
 import { expect, test } from "@playwright/test";
 import { openBuildOnTab, readText } from "../support";
-import { openSetManager } from "../set-support";
+import { openSetManager } from "../helpers/set-support";
 
 test("adds a gem at the default quality of the Gem Options", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
