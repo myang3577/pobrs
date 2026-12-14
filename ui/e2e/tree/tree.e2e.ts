@@ -8,10 +8,8 @@
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { chooseSocketJewel, expectSocketJewel } from "./socket-support";
-import { exerciseSetCrud, openSetManager, selectTreeSpec } from "../set-support";
-import { expect, test } from "@playwright/test";
 import {
+  centerTreeNode,
   expectCenteredNode,
   expectPassivePoints,
   expectSidebarStat,
@@ -23,6 +21,9 @@ import {
   saveBuildAs,
   searchAndClickTreeNode,
 } from "../support";
+import { chooseSocketJewel, expectSocketJewel } from "./socket-support";
+import { exerciseSetCrud, openSetManager, selectTreeSpec } from "../set-support";
+import { expect, test } from "@playwright/test";
 import { openLethalPrideSearch } from "./timeless-support";
 
 const RADIUS_JEWEL_TEXT = [
@@ -92,26 +93,25 @@ test("filters nodes with PoB search syntax, negation, regex, and keyboard naviga
   await expect(canvas).toBeFocused();
 });
 
-test("allocates a Mastery node and selects, clears, and unallocates its mastery effect", async ({
+test("allocates a Mastery node with an effect, switches the effect, and unallocates it", async ({
   page,
 }) => {
   await openBuildOnTab(page, "Tree");
+  const canvas = page.getByLabel("Passive tree");
+  const mastery = await centerTreeNode(page, "mastery", "mastery 9");
+  const popup = page.getByRole("dialog", { name: "mastery 9" });
 
-  await searchAndClickTreeNode(page, "mastery", "mastery 9");
-  const panel = page.getByRole("complementary", { name: "Mastery effects for mastery 9" });
-  await expect(panel).toBeVisible();
-
-  await panel.getByRole("button", { name: "+50 to maximum Life" }).click();
+  await canvas.click({ position: mastery });
+  await popup.getByRole("button", { name: "+50 to maximum Life" }).click();
+  await expect(popup).toBeHidden();
   await expectSidebarStat(page, "Total Life", "4,270");
 
-  await panel.getByRole("button", { name: "+30 to Strength" }).click();
+  await canvas.click({ button: "right", position: mastery });
+  await popup.getByRole("button", { name: "+30 to Strength" }).click();
   await expectSidebarStat(page, "Strength", "250");
 
-  await panel.getByRole("button", { name: "Clear effect" }).click();
-  await expectSidebarStat(page, "Strength", "220");
-
-  await panel.getByRole("button", { name: "Unallocate mastery" }).click();
-  await expect(panel).toBeHidden();
+  await canvas.click({ position: mastery });
+  await expect(popup).toBeHidden();
   await expectSidebarStat(page, "Total Life", "4,210");
 });
 

@@ -146,7 +146,6 @@ function createTreeChoiceCommands(invoke: Invoke, edit: EditCommand): TreeChoice
       }),
     previewMasteryEffect: async (nodeId, effectId) =>
       preview({ effect_id: effectId, kind: "mastery", node_id: nodeId }),
-    previewNodeTattoo: async (nodeId, name) => preview({ kind: "tattoo", name, node_id: nodeId }),
     removeAllTattoos: async () => choose({ kind: "remove_all_tattoos" }),
     setMasteryEffect: async (nodeId, effectId) =>
       choose({ effect_id: effectId, kind: "mastery", node_id: nodeId }),

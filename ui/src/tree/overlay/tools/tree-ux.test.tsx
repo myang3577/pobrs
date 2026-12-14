@@ -57,9 +57,8 @@ function socketOverlay(options: OverlayTestOptions = {}): JSX.Element {
     jewelSockets: options.jewelSockets,
     masteryEffects: {},
     onCloseMastery: noop,
-    onSetMasteryEffect: undefined,
+    onSelectMasteryEffect: undefined,
     onSetTreeJewel: options.onSetTreeJewel,
-    onUnallocateMastery: noop,
     pathLength: options.pathLength ?? 0,
     preview: undefined,
     selectedMastery: undefined,
@@ -187,11 +186,12 @@ type PreviewFn = (nodeId: number, effectId: number) => Promise<NodeDiffPreview>;
 function masteryElement(activeEffectId: number | undefined, previewEffect: PreviewFn): JSX.Element {
   return createElement(MasterySelector, {
     activeEffectId,
+    allocated: true,
     node: LIFE_MASTERY_NODE,
     onClose: noop,
     onSelectEffect: noop,
-    onUnallocate: noop,
     previewEffect,
+    takenEffectIds: [],
   });
 }
 

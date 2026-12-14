@@ -19,31 +19,35 @@ import { expect, test } from "@playwright/test";
 test("puts a tattoo on a keystone, replaces it, and removes all tattoos", async ({ page }) => {
   await openBuildOnTab(page, "Tree");
   const canvas = page.getByLabel("Passive tree");
-  const picker = page.getByRole("complementary", { name: /^Tattoos for/u });
+  const picker = page.getByRole("dialog", { name: "Replace Modifier of Node" });
+  const modifier = picker.getByLabel("Modifier:");
 
   const keystone = await centerTreeNode(page, "keystone 6", "keystone 6");
   await canvas.click({ button: "right", position: keystone });
-  await expect(picker).toContainText("Tattoos: 0/50");
-  await expect(picker.getByRole("button", { name: /^Old Keystone/u })).toBeHidden();
-  await picker.getByLabel("Show legacy tattoos").check();
-  await expect(picker.getByRole("button", { name: /^Old Keystone/u })).toBeVisible();
-  await picker.getByRole("button", { name: /^Acrobatics/u }).click();
+  await expect(picker.getByRole("button", { name: "Tattoo Count: 0/50" })).toBeVisible();
+  await expect(modifier.locator("option", { hasText: "Old Keystone" })).toHaveCount(0);
+  await picker.getByLabel("Show Legacy Tattoos:").check();
+  await expect(modifier.locator("option", { hasText: "Old Keystone" })).toHaveCount(1);
+  await modifier.selectOption("Acrobatics");
+  await expect(picker).toContainText("+30 to maximum Life");
+  await picker.getByRole("button", { name: "Add" }).click();
   await expect(picker).toBeHidden();
 
   await canvas.click({ button: "right", position: keystone });
-  await expect(picker).toContainText("Tattoos: 1/50");
-  await picker.getByRole("button", { name: /^Blood Magic/u }).click();
+  await expect(picker.getByRole("button", { name: "Tattoo Count: 1/50" })).toBeVisible();
+  await modifier.selectOption("Blood Magic");
+  await picker.getByRole("button", { name: "Add" }).click();
 
   await page.getByRole("button", { name: "Reset Tree/Tattoos" }).click();
   const reset = page.getByRole("dialog", { name: "Reset Tree/Tattoos" });
   await reset.getByRole("button", { name: "Remove All Tattoos" }).click();
   await expect(reset).toBeHidden();
   await canvas.click({ button: "right", position: keystone });
-  await expect(picker).toContainText("Tattoos: 0/50");
-  await picker.getByRole("button", { name: "Close" }).click();
+  await expect(picker.getByRole("button", { name: "Tattoo Count: 0/50" })).toBeVisible();
+  await picker.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("button", { name: "Undo" }).click();
   await canvas.click({ button: "right", position: keystone });
-  await expect(picker).toContainText("Tattoos: 1/50");
+  await expect(picker.getByRole("button", { name: "Tattoo Count: 1/50" })).toBeVisible();
 });
 
 test("asks about the path when the class changes", async ({ page }) => {

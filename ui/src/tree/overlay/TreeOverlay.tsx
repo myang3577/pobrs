@@ -7,16 +7,12 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { ComponentProps, JSX } from "react";
-import type {
-  JewelItemView,
-  NodeDiffPreview,
-  TreeJewelSocketView,
-  TreeNodeView,
-} from "../../backend/types";
+import type { JewelItemView, NodeDiffPreview, TreeJewelSocketView } from "../../backend/types";
 import { useEffect, useState } from "react";
 import type { Hover } from "../pointer/use-tree-pointer";
 import { MasterySelector } from "./MasterySelector";
 import type { NodeWarnings } from "./tooltip/tooltip-props";
+import type { SelectedMastery } from "./use-mastery-selection";
 import type { Size } from "../tree-geometry";
 import { SocketJewelPopover } from "./tools/SocketJewelPopover";
 import type { SocketPopoverTarget } from "./tools/SocketJewelPopover";
@@ -47,12 +43,13 @@ interface TreeOverlayProps {
   /** The `PoE` 2 weapon set and unlock lines of the hovered node. */
   readonly warnings?: NodeWarnings | undefined;
   readonly masteryEffects: Readonly<Record<string, number>>;
-  readonly selectedMastery: TreeNodeView | undefined;
-  readonly onSetMasteryEffect: ((nodeId: number, effectId: number | null) => void) | undefined;
+  /** The mastery of the open mastery popup. */
+  readonly selectedMastery: SelectedMastery | undefined;
+  /** Chooses the effect of the mastery of the popup. Absent when the build cannot change it. */
+  readonly onSelectMasteryEffect: ((nodeId: number, effectId: number) => void) | undefined;
   readonly previewMasteryEffect?:
     | ((nodeId: number, effectId: number) => Promise<NodeDiffPreview>)
     | undefined;
-  readonly onUnallocateMastery: (nodeId: number) => void;
   readonly onCloseMastery: () => void;
   /** Right-clicked allocated jewel socket popover, if open. */
   readonly socketPopover?: SocketPopoverTarget | undefined;
@@ -133,18 +130,25 @@ function hoveredMasteryEffect(
   return masteryEffects[String(hover.node.id)];
 }
 
+/** The effects that the masteries other than `nodeId` have. */
+function effectsOfOtherMasteries(
+  nodeId: number,
+  masteryEffects: Readonly<Record<string, number>>,
+): readonly number[] {
+  const key = String(nodeId);
+  return Object.entries(masteryEffects)
+    .filter(([id]) => id !== key)
+    .map(([, effectId]) => effectId);
+}
+
 function takenOtherMasteryIds(
   hover: Hover | undefined,
   masteryEffects: Readonly<Record<string, number>>,
 ): readonly number[] | undefined {
-  const hoverNode = hover?.node;
-  if (hoverNode === undefined || hoverNode.kind !== "mastery") {
+  if (hover?.node.kind !== "mastery") {
     return undefined;
   }
-  const hoverKey = String(hoverNode.id);
-  return Object.entries(masteryEffects)
-    .filter(([nodeId]) => nodeId !== hoverKey)
-    .map(([, effectId]) => effectId);
+  return effectsOfOtherMasteries(hover.node.id, masteryEffects);
 }
 
 function hoveredSocketedJewel(
@@ -202,9 +206,8 @@ function TreeOverlay({
   warnings,
   masteryEffects,
   selectedMastery,
-  onSetMasteryEffect,
+  onSelectMasteryEffect,
   previewMasteryEffect,
-  onUnallocateMastery,
   onCloseMastery,
   socketPopover,
   onSetTreeJewel,
@@ -238,18 +241,17 @@ function TreeOverlay({
           warnings={warnings}
         />
       )}
-      {selectedMastery !== undefined &&
-        selectedMastery.kind === "mastery" &&
-        onSetMasteryEffect !== undefined && (
-          <MasterySelector
-            node={selectedMastery}
-            activeEffectId={masteryEffects[String(selectedMastery.id)]}
-            onSelectEffect={onSetMasteryEffect}
-            previewEffect={previewMasteryEffect}
-            onUnallocate={onUnallocateMastery}
-            onClose={onCloseMastery}
-          />
-        )}
+      {selectedMastery !== undefined && onSelectMasteryEffect !== undefined && (
+        <MasterySelector
+          node={selectedMastery.node}
+          allocated={selectedMastery.allocated}
+          activeEffectId={masteryEffects[String(selectedMastery.node.id)]}
+          takenEffectIds={effectsOfOtherMasteries(selectedMastery.node.id, masteryEffects)}
+          onSelectEffect={onSelectMasteryEffect}
+          previewEffect={previewMasteryEffect}
+          onClose={onCloseMastery}
+        />
+      )}
       {socketPopover !== undefined &&
         onSetTreeJewel !== undefined &&
         onCloseSocketPopover !== undefined && (

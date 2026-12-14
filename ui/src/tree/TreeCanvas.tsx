@@ -117,9 +117,8 @@ function TreeCanvas(props: TreeCanvasViewProps): JSX.Element {
           warnings={state.warnings}
           masteryEffects={props.masteryEffects ?? EMPTY_MASTERY_EFFECTS}
           selectedMastery={choices.mastery.selectedMastery}
-          onSetMasteryEffect={props.onSetMasteryEffect}
+          onSelectMasteryEffect={choices.mastery.handleSelectEffect}
           previewMasteryEffect={props.previewMasteryEffect}
-          onUnallocateMastery={choices.mastery.handleUnallocateMastery}
           onCloseMastery={choices.mastery.handleCloseMastery}
           socketPopover={socketPopover.target}
           onSetTreeJewel={props.onSetTreeJewel}
