@@ -55,6 +55,19 @@ test("shows active and inactive gems in the group tooltip", async ({ page }) => 
   await expect(tooltip).toContainText("Melee Physical Damage 20/0 (Disabled)");
 });
 
+test("shows the gem tooltip lines in the upstream order", async ({ page }) => {
+  await openBuildOnTab(page, "Skills");
+  await page.getByRole("combobox", { name: "Gem name of Cleave" }).hover();
+  const tooltip = page.getByRole("tooltip");
+  await expect(tooltip).toContainText("Attack Damage: 150% of base");
+  const text = await readText(tooltip);
+  const order = ["Cleave", "Level: ", "Cost: ", "Attack Damage: ", "Requires Level "];
+  const found = order.filter((part) => text.includes(part));
+  const positions = found.map((part) => text.indexOf(part));
+  expect(found).toStrictEqual(order);
+  expect(positions).toStrictEqual(positions.toSorted((left, right) => left - right));
+});
+
 test("shows only the active gems after A and adds a searched gem", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
 
