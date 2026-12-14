@@ -65,6 +65,7 @@ function MonsterLibraryModal({
     <Modal title={TITLES[library]} className="modal-monster-library" onClose={onClose}>
       <div className="monster-library-columns">
         <ChosenMonsters
+          game={game}
           library={library}
           ids={selection.chosen}
           monsters={catalog.monsters}

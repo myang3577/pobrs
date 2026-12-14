@@ -5,9 +5,13 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { MonsterLibrary, MonsterOption } from "../../../backend/types/skill-choices";
+import type { Game } from "../../../backend/types";
 import type { JSX } from "react";
+import { MonsterTooltip } from "./tooltip/MonsterTooltip";
+import { useHoveredMonster } from "./tooltip/use-hovered-monster";
 
 interface ChosenMonstersProps {
+  readonly game: Game;
   readonly library: MonsterLibrary;
   readonly ids: readonly string[];
   readonly monsters: readonly MonsterOption[];
@@ -23,6 +27,7 @@ const LABELS: Readonly<Record<MonsterLibrary, string>> = {
 
 /** Left column of the Monster Library (`MinionListControl` destination list). */
 function ChosenMonsters({
+  game,
   library,
   ids,
   monsters,
@@ -31,6 +36,7 @@ function ChosenMonsters({
   onRemove,
 }: ChosenMonstersProps): JSX.Element {
   const canRemove = selectedId !== undefined && ids.includes(selectedId);
+  const { hovered, rowHandlers } = useHoveredMonster();
   return (
     <section className="monster-library-col" aria-label={LABELS[library]}>
       <div className="monster-library-col-head">
@@ -61,6 +67,7 @@ function ChosenMonsters({
                 type="button"
                 className="monster-row-button"
                 aria-pressed={isSelected}
+                {...rowHandlers(id)}
                 onClick={() => {
                   onSelect(id);
                 }}
@@ -77,6 +84,7 @@ function ChosenMonsters({
           );
         })}
       </ul>
+      <MonsterTooltip game={game} monsters={monsters} hovered={hovered} />
     </section>
   );
 }

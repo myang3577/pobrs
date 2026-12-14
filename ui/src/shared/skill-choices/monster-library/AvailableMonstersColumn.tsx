@@ -68,6 +68,7 @@ function AvailableMonstersColumn({
         </p>
       )}
       <MonsterChoiceList
+        game={game}
         monsters={monsters}
         selectedId={selectedId}
         onSelect={onSelect}

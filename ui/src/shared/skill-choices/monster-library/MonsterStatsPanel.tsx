@@ -16,8 +16,9 @@ interface MonsterStatsPanelProps {
   readonly game: Game;
   readonly monster: MonsterOption | undefined;
   readonly catalog: MonsterLibraryCatalog;
-  readonly gemLevel: number;
-  readonly onGemLevelChange: (level: number) => void;
+  /** Text of the `Gem Level:` field: digits only, as upstream `EditControl` with `%D`. */
+  readonly gemLevel: string;
+  readonly onGemLevelChange: (text: string) => void;
 }
 
 interface StatBoxProps {
@@ -43,18 +44,14 @@ function formatResists(monster: MonsterOption | undefined): string {
   return `${monster.fire_resist} / ${monster.cold_resist} / ${monster.lightning_resist} / ${monster.chaos_resist}`;
 }
 
+/** Upstream allows three digits; `computeMonsterStats` clamps the level. */
+const GEM_LEVEL_DIGITS = 3;
+
 function statText(value: number | undefined): string {
   if (value === undefined) {
     return "";
   }
   return String(value);
-}
-
-function maxGemLevel(game: Game): number {
-  if (game === "poe1") {
-    return 40;
-  }
-  return 50;
 }
 
 /**
@@ -69,7 +66,8 @@ function MonsterStatsPanel({
   gemLevel,
   onGemLevelChange,
 }: MonsterStatsPanelProps): JSX.Element {
-  const stats = monster && computeMonsterStats(monster, { catalog, game, gemLevel });
+  const stats =
+    monster && computeMonsterStats(monster, { catalog, game, gemLevel: Number(gemLevel) });
 
   return (
     <section className="monster-stats-panel" aria-label="Minion Stats">
@@ -90,16 +88,13 @@ function MonsterStatsPanel({
       <label className="monster-gem-level">
         <span>Gem Level:</span>
         <input
-          type="number"
+          type="text"
+          inputMode="numeric"
           aria-label="Gem Level"
-          min={1}
-          max={maxGemLevel(game)}
+          maxLength={GEM_LEVEL_DIGITS}
           value={gemLevel}
           onChange={(event) => {
-            const parsed = Math.trunc(Number(event.target.value));
-            if (Number.isFinite(parsed) && event.target.value !== "") {
-              onGemLevelChange(parsed);
-            }
+            onGemLevelChange(event.target.value.replaceAll(/\D/gu, "").slice(0, GEM_LEVEL_DIGITS));
           }}
         />
       </label>

@@ -65,11 +65,11 @@ interface MonsterSelectionState {
   readonly selectedChosenId: string | undefined;
   readonly selectedSourceId: string | undefined;
   readonly inspectedMonster: MonsterOption | undefined;
-  readonly gemLevel: number;
+  readonly gemLevel: string;
   readonly shown: readonly MonsterOption[];
   readonly canAdd: boolean;
   readonly handleFilterChange: (filter: MonsterFilter) => void;
-  readonly handleGemLevelChange: (level: number) => void;
+  readonly handleGemLevelChange: (text: string) => void;
   readonly handleSelectChosen: (id: string) => void;
   readonly handleSelectSource: (id: string) => void;
   readonly handleAddMonster: (id: string) => void;
@@ -82,7 +82,7 @@ interface DraftState {
   readonly selectedChosenId: string | undefined;
   readonly selectedSourceId: string | undefined;
   readonly inspectedId: string | undefined;
-  readonly gemLevel: number;
+  readonly gemLevel: string;
 }
 
 /** Draft selection, filter, and inspected-minion state of `MonsterLibraryModal`. */
@@ -94,7 +94,7 @@ function useMonsterSelection(
   const [draft, setDraft] = useState<DraftState>({
     chosen: initialIds,
     filter: INITIAL_MONSTER_FILTER,
-    gemLevel: DEFAULT_GEM_LEVEL,
+    gemLevel: String(DEFAULT_GEM_LEVEL),
     inspectedId: undefined,
     selectedChosenId: undefined,
     selectedSourceId: undefined,

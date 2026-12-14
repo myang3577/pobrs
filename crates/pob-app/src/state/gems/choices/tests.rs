@@ -246,7 +246,7 @@ fn libraries_list_monsters_and_feed_the_spectre_choices() -> TestResult {
     assert_eq!(beast_catalog.level_tables.len(), 50);
     assert_eq!(beast_catalog.es_ratio, 100.0);
     let boar = &beast_catalog.monsters[0];
-    assert_eq!((boar.fire_resist, boar.reservation), (30.0, Some(40.0)));
+    assert_eq!(boar.fire_resist, 30.0);
     assert_eq!(boar.skill_names, ["Bite", "Roar"]);
     assert_eq!(boar.spectre_reservation, Some(50.0));
     assert_eq!(boar.companion_reservation, Some(40.0));

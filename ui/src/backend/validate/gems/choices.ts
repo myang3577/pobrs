@@ -106,7 +106,6 @@ function parseMonsterOption(obj: JsonObject, command: string): MonsterOption {
     lightning_resist: expectNumber(obj, "lightning_resist", command),
     name: expectString(obj, "name", command),
     recommended: expectBoolean(obj, "recommended", command),
-    reservation: expectNullableNumber(obj, "reservation", command),
     skill_names: parseStringArray(obj, "skill_names", command),
     spawn_locations: parseStringArray(obj, "spawn_locations", command),
     spectre_reservation: expectNullableNumber(obj, "spectre_reservation", command),

@@ -1,11 +1,10 @@
 // Test fixtures and sequential interaction steps read clearer inline.
-/* oxlint-disable eslint/max-statements, eslint/no-magic-numbers, unicorn/no-null */
+/* oxlint-disable eslint/max-statements, eslint/no-magic-numbers */
 
 // Props and choices are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { ALL_CATEGORIES, INITIAL_MONSTER_FILTER, filterMonsters } from "./monster-filter";
-import type { MonsterLibraryCatalog, MonsterOption } from "../../../backend/types/skill-choices";
 import {
   POE2_XML,
   currentBuild,
@@ -17,8 +16,10 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { IpcClient } from "../../../backend/types";
 import type { MonsterFilter } from "./monster-filter";
+import type { MonsterLibraryCatalog } from "../../../backend/types/skill-choices";
 import { MonsterLibraryModal } from "./MonsterLibraryModal";
 import { computeMonsterStats } from "./monster-stats";
+import { makeMonster } from "./monster-test-fixtures";
 
 const EMPTY_IDS: readonly string[] = [];
 
@@ -50,35 +51,6 @@ async function addCinderWolf(): Promise<HTMLElement> {
   fireEvent.click(await within(available).findByRole("button", { name: "Cinder Wolf" }));
   fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
   return dialog;
-}
-
-function makeMonster(overrides: Partial<MonsterOption>): MonsterOption {
-  return {
-    armour: 0.5,
-    attack_time: 1,
-    base_movement_speed: 35,
-    block_chance: 0,
-    category: "Beast",
-    chaos_resist: 0,
-    cold_resist: 0,
-    companion_reservation: 30,
-    damage: 1,
-    energy_shield: null,
-    evasion: 0.2,
-    fire_resist: 0,
-    id: "wolf",
-    itemised_corpse: false,
-    life: 2,
-    lightning_resist: 0,
-    name: "Great Wolf",
-    recommended: true,
-    reservation: 50,
-    skill_names: ["Bite"],
-    spawn_locations: ["The Den"],
-    spectre_reservation: 50,
-    spell_block_chance: 0,
-    ...overrides,
-  };
 }
 
 describe("monster library", () => {
@@ -115,6 +87,24 @@ describe("monster library", () => {
     const saved = await currentBuild(client);
     const undone = await client.undoBuild();
     expect([saved.spectres.length, undone.spectres.length]).toStrictEqual([2, 0]);
+  });
+
+  it("lets the user clear Gem Level and type a new level of up to three digits", async () => {
+    await renderLoadedPoe2();
+    const dialog = within(await addCinderWolf());
+    const statsPanel = dialog.getByRole("region", { name: "Minion Stats" });
+    const gemLevel = dialog.getByLabelText<HTMLInputElement>("Gem Level");
+    const statsAt20 = textOf(statsPanel);
+
+    fireEvent.change(gemLevel, { target: { value: "" } });
+    expect(gemLevel.value).toBe("");
+    fireEvent.change(gemLevel, { target: { value: "8" } });
+    expect(gemLevel.value).toBe("8");
+    const statsAt8 = textOf(statsPanel);
+    fireEvent.change(gemLevel, { target: { value: "2x01" } });
+    expect(gemLevel.value).toBe("201");
+    fireEvent.change(gemLevel, { target: { value: "20" } });
+    expect([statsAt8 === statsAt20, textOf(statsPanel)]).toStrictEqual([false, statsAt20]);
   });
 
   it("keeps the chosen monsters after a failed save, so that the user can save again", async () => {

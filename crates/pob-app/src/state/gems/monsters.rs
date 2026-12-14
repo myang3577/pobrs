@@ -101,8 +101,6 @@ pub struct MonsterOption {
     pub lightning_resist: f64,
     /// Base chaos resistance.
     pub chaos_resist: f64,
-    /// Reserved Spirit (`PoE` 2): flat for a spectre, in percent for a companion.
-    pub reservation: Option<f64>,
     /// Flat Spirit reserved as a spectre (`PoE` 2).
     pub spectre_reservation: Option<f64>,
     /// Percent Spirit reserved as a companion (`PoE` 2).
@@ -165,7 +163,6 @@ impl MonsterOption {
             cold_resist: minion.cold_resist,
             lightning_resist: minion.lightning_resist,
             chaos_resist: minion.chaos_resist,
-            reservation: minion.spectre_reservation,
             spectre_reservation: minion.spectre_reservation,
             companion_reservation: minion.companion.map(|companion| companion.reservation),
         };
@@ -178,7 +175,6 @@ impl MonsterOption {
             option.cold_resist = companion.cold_resist;
             option.lightning_resist = companion.lightning_resist;
             option.chaos_resist = companion.chaos_resist;
-            option.reservation = Some(companion.reservation);
         }
         Some(option)
     }

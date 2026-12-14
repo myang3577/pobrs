@@ -90,8 +90,6 @@ interface MonsterOption {
   readonly cold_resist: number;
   readonly lightning_resist: number;
   readonly chaos_resist: number;
-  /** Reserved Spirit (PoE 2): flat for a spectre, in percent for a companion. */
-  readonly reservation: number | null;
   readonly spectre_reservation: number | null;
   readonly companion_reservation: number | null;
 }

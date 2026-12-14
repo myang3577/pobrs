@@ -40,7 +40,6 @@ function monster(
     lightning_resist: 0,
     name,
     recommended: true,
-    reservation: 50,
     skill_names: ["Melee Attack"],
     spawn_locations: ["Demo Area (Act 1)"],
     spectre_reservation: 50,
