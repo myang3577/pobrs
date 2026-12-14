@@ -4,8 +4,8 @@
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { expect, test } from "@playwright/test";
 import {
+  chooseConfigEntry,
   expectSidebarStat,
   makeDirtyViaBandit,
   openBuildOnTab,
@@ -13,6 +13,7 @@ import {
   openTab,
   saveBuildAs,
 } from "./support";
+import { expect, test } from "@playwright/test";
 import { exerciseSetCrud } from "./set-support";
 
 test("filters, sorts, and toggles Changed only in StatInspector", async ({ page }) => {
@@ -157,19 +158,19 @@ test("shows Full DPS per-skill table, and a Calcs skill change makes the build u
 test("edits Config Enemy Preset, Pantheon, and Combat Toggles", async ({ page }) => {
   await openBuildOnTab(page, "Configuration");
 
-  const bossTier = page.getByLabel("Is the enemy a Boss?");
-  await expect(bossTier).toHaveValue("Pinnacle");
-  await bossTier.selectOption("Uber");
-  await expect(bossTier).toHaveValue("Uber");
+  const bossTier = page.getByRole("combobox", { name: "Is the enemy a Boss?" });
+  await expect(bossTier).toHaveText("Guardian/Pinnacle Boss");
+  await chooseConfigEntry(page, "Is the enemy a Boss?", "Uber Pinnacle Boss");
+  await expect(bossTier).toHaveText("Uber Pinnacle Boss");
 
   const enemyLevel = page.getByLabel("Enemy Level:");
   await enemyLevel.fill("85");
   await enemyLevel.press("Enter");
   await expect(enemyLevel).toHaveValue("85");
 
-  await page.getByLabel("Bandit quest:").selectOption("Alira");
-  await page.getByLabel("Major God:").selectOption({ label: "Soul of the Brine King" });
-  await page.getByLabel("Minor God:").selectOption({ label: "Soul of Abberath" });
+  await chooseConfigEntry(page, "Bandit quest:", "Help Alira");
+  await chooseConfigEntry(page, "Major God:", "Soul of the Brine King");
+  await chooseConfigEntry(page, "Minor God:", "Soul of Abberath");
   await expectSidebarStat(page, "Fire Resistance", "90%");
 
   const powerCharges = page.getByLabel("Do you use Power Charges?");

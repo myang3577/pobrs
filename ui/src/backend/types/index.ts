@@ -55,6 +55,7 @@ import type {
   TreeSpecDiff,
 } from "./compare";
 import type {
+  ConfigScalar,
   ConfigSection,
   ConfigValue,
   ConfigView,
@@ -294,8 +295,8 @@ interface IpcClient extends TopicCommands {
   /** The `PoE` 2 runes and soul cores, sorted by name. Empty for `PoE` 1 or unloaded data. */
   /** Lists the config options of a game. The list is empty when no data is loaded. */
   listConfigOptions: (game: Game) => Promise<readonly ConfigSection[]>;
-  /** The stat change of setting the config checkbox `id` to `value`. */
-  previewConfigCheck: (id: string, value: boolean) => Promise<readonly StatDelta[]>;
+  /** The stat change of setting a config checkbox or list entry, without a change to the build. */
+  previewConfigValue: (id: string, value: ConfigScalar) => Promise<readonly StatDelta[]>;
   listRunes: (game: Game) => Promise<readonly RuneOption[]>;
   /** The gems of the game, sorted by name. Empty when its data is not loaded. */
   listGems: (game: Game) => Promise<readonly GemOption[]>;

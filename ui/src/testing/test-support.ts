@@ -8,7 +8,7 @@
 import type { BuildView, CalcsInspectView, CalcsSkillTarget, IpcClient } from "../backend/types";
 import { createElement, useCallback, useState } from "react";
 import { expect, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { mockInspectCalcs, withCellBreakdown } from "../backend/mock-build/skills";
 import { App } from "../App";
 import { CalcsTab } from "../tabs/CalcsTab";
@@ -144,6 +144,14 @@ async function currentBuild(client: IpcClient): Promise<BuildView> {
   return build;
 }
 
+/** Selects the entry named `entry` in the drop-down list of the config option `label`. */
+function chooseListEntry(label: string, entry: string): void {
+  fireEvent.click(screen.getByRole("combobox", { name: label }));
+  fireEvent.click(
+    within(screen.getByRole("listbox", { name: label })).getByRole("option", { name: entry }),
+  );
+}
+
 function selectedValue(label: string): string {
   return screen.getByLabelText<HTMLSelectElement>(label).value;
 }
@@ -238,6 +246,7 @@ export {
   evaluatedBuild,
   findHeader,
   chooseImportMode,
+  chooseListEntry,
   importBuild,
   inspectorStatNames,
   loadData,

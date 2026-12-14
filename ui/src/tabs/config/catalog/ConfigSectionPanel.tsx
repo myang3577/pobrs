@@ -15,7 +15,7 @@ import { isHeading } from "./visible-sections";
 interface ConfigSectionPanelProps {
   readonly section: CatalogSection;
   readonly build: BuildView;
-  readonly preview: IpcClient["previewConfigCheck"];
+  readonly preview: IpcClient["previewConfigValue"];
   readonly bossPreset: ConfigChoice | undefined;
   /** Whether the section shows its rows. */
   readonly open: boolean;

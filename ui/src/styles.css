@@ -151,11 +151,11 @@ label.check {
   justify-self: start;
 }
 
-.config-option[data-changed="true"] :is(input, select) {
+.config-option[data-changed="true"] :is(input, .config-list-button) {
   outline: 1px solid var(--accent);
 }
 
-.config-option[data-invalid="true"] :is(input, select) {
+.config-option[data-invalid="true"] :is(input, .config-list-button) {
   outline-color: var(--danger);
 }
 
@@ -180,6 +180,12 @@ label.check {
   border: 1px solid var(--border);
   border-radius: 4px;
   pointer-events: none;
+}
+
+/* An open list covers the space below the row. */
+.config-option-tooltip[data-list-open="true"] {
+  top: 0;
+  left: calc(100% + 0.5rem);
 }
 
 .config-option-tooltip [data-tone="tip"] {

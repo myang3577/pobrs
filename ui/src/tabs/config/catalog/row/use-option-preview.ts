@@ -2,31 +2,33 @@
 
 import type { BuildView, IpcClient, StatDelta } from "../../../../backend/types";
 import { useEffect, useState } from "react";
+import type { ConfigScalar } from "../../../../backend/types/config";
 import { useShowDiffs } from "../../../../shared/diff-visibility/diff-visibility";
 
 const PREVIEW_DEBOUNCE_MS = 80;
 
-interface CheckPreviewRequest {
-  readonly load: IpcClient["previewConfigCheck"];
-  readonly build: BuildView;
-  /** The hovered checkbox, or `undefined` without a preview. */
-  readonly id: string | undefined;
-  /** The value that a click on the checkbox sets. */
-  readonly value: boolean;
+/** A value of a config option to preview. */
+interface PreviewTarget {
+  readonly id: string;
+  readonly value: ConfigScalar;
 }
 
-interface PreviewEntry {
+interface OptionPreviewRequest {
+  readonly load: IpcClient["previewConfigValue"];
   readonly build: BuildView;
-  readonly id: string;
-  readonly value: boolean;
+  /** The value that a click sets, or `undefined` without a preview. */
+  readonly target: PreviewTarget | undefined;
+}
+
+interface PreviewEntry extends PreviewTarget {
+  readonly build: BuildView;
   readonly deltas: readonly StatDelta[];
 }
 
 /** The deltas, or none when the backend cannot calculate them. */
 async function loadDeltas(
-  load: IpcClient["previewConfigCheck"],
-  id: string,
-  value: boolean,
+  load: IpcClient["previewConfigValue"],
+  { id, value }: PreviewTarget,
 ): Promise<readonly StatDelta[]> {
   try {
     return await load(id, value);
@@ -36,25 +38,30 @@ async function loadDeltas(
 }
 
 /**
- * The stat change of a click on the hovered checkbox, as the tooltip of upstream shows it. Ctrl+D
- * hides it.
+ * The stat change of a click on the hovered checkbox or list entry, as the tooltip of upstream
+ * shows it. Ctrl+D hides it.
  */
-function useCheckPreview(request: CheckPreviewRequest): readonly StatDelta[] | undefined {
-  const { load, build, id, value } = request;
+function useOptionPreview({
+  load,
+  build,
+  target,
+}: OptionPreviewRequest): readonly StatDelta[] | undefined {
+  const id = target?.id;
+  const value = target?.value;
   const showDiffs = useShowDiffs();
   const [entry, setEntry] = useState<PreviewEntry>();
 
   useEffect(() => {
     let active = true;
-    async function update(target: string): Promise<void> {
-      const deltas = await loadDeltas(load, target, value);
+    async function update(next: PreviewTarget): Promise<void> {
+      const deltas = await loadDeltas(load, next);
       if (active) {
-        setEntry({ build, deltas, id: target, value });
+        setEntry({ ...next, build, deltas });
       }
     }
     const timer = globalThis.setTimeout(() => {
-      if (showDiffs && id !== undefined) {
-        void update(id);
+      if (showDiffs && id !== undefined && value !== undefined) {
+        void update({ id, value });
       }
     }, PREVIEW_DEBOUNCE_MS);
     return (): void => {
@@ -63,14 +70,18 @@ function useCheckPreview(request: CheckPreviewRequest): readonly StatDelta[] | u
     };
   }, [build, id, load, showDiffs, value]);
 
-  // A preview of another checkbox, value, or build does not match.
-  if (!showDiffs || entry === undefined) {
-    return undefined;
-  }
-  if (entry.id !== id || entry.value !== value || entry.build !== build) {
+  // A preview of another option, value, or build does not match.
+  if (
+    !showDiffs ||
+    entry === undefined ||
+    entry.id !== id ||
+    entry.value !== value ||
+    entry.build !== build
+  ) {
     return undefined;
   }
   return entry.deltas;
 }
 
-export { useCheckPreview };
+export { useOptionPreview };
+export type { PreviewTarget };

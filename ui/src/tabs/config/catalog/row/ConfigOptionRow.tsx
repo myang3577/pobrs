@@ -4,13 +4,14 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
 import type { BuildView, IpcClient } from "../../../../backend/types";
-import type { ConfigChoice, ConfigScalar } from "../../../../backend/types/config";
+import type { ConfigChoice, ConfigOption, ConfigScalar } from "../../../../backend/types/config";
 import type { OptionRow, OptionValue } from "../options";
 import type { JSX } from "react";
 import { OptionControl } from "../OptionControl";
+import type { PreviewTarget } from "./use-option-preview";
 import { StatDiffSection } from "../../../../shared/StatDiffSection";
 import type { VisibleOption } from "../visible-sections";
-import { useCheckPreview } from "./use-option-preview";
+import { useOptionPreview } from "./use-option-preview";
 import { useState } from "react";
 
 const FULL_PERCENT = 100;
@@ -33,7 +34,7 @@ interface ShownValue {
 interface ConfigOptionRowProps {
   readonly row: VisibleOption;
   readonly build: BuildView;
-  readonly preview: IpcClient["previewConfigCheck"];
+  readonly preview: IpcClient["previewConfigValue"];
   /** The selected boss skill preset, which sets the enemy damage type. */
   readonly bossPreset: ConfigChoice | undefined;
   readonly onChange: (row: OptionRow, value: ConfigScalar) => Promise<boolean>;
@@ -63,10 +64,16 @@ function lineIf(shown: boolean, line: TooltipLine): readonly TooltipLine[] {
   return [];
 }
 
-/** The lines of the tooltip of upstream, without the stat change. */
-function tooltipLines(row: VisibleOption, build: BuildView, shown: string): readonly TooltipLine[] {
+/**
+ * The lines of the tooltip of upstream, without the stat change. An open list shows the help of the
+ * pointed entry.
+ */
+function tooltipLines(
+  row: VisibleOption,
+  build: BuildView,
+  choice: ConfigChoice | undefined,
+): readonly TooltipLine[] {
   const { option, invalid } = row;
-  const choice = option.choices.find(({ value }) => String(value) === shown);
   const help = helpText(choice?.tooltip ?? option.tooltip, build) ?? "";
   const sources = build.config_condition_sources[option.id] ?? [];
   return [
@@ -79,30 +86,52 @@ function tooltipLines(row: VisibleOption, build: BuildView, shown: string): read
   ];
 }
 
-/** The checkbox to preview. Upstream previews no invalid option. */
-function previewId({ option, invalid }: VisibleOption, hovered: boolean): string | undefined {
-  if (hovered && option.kind === "check" && !invalid) {
-    return option.id;
+/**
+ * The value to preview: the other state of a checkbox, or the pointed entry of an open list when it
+ * is not the selected one, while the pointer is over the row. Upstream previews no invalid option.
+ */
+function previewTarget(
+  { option, invalid }: VisibleOption,
+  hovered: boolean,
+  { shown, pointed }: { readonly shown: string; readonly pointed: ConfigChoice | undefined },
+): PreviewTarget | undefined {
+  if (!hovered || invalid) {
+    return undefined;
+  }
+  if (option.kind === "check") {
+    return { id: option.id, value: shown !== "true" };
+  }
+  if (pointed !== undefined && String(pointed.value) !== shown) {
+    return { id: option.id, value: pointed.value };
   }
   return undefined;
+}
+
+function diffHeading(option: ConfigOption): string {
+  if (option.kind === "check") {
+    return "Toggling this option will give you";
+  }
+  return "Selecting this option will give you";
 }
 
 /**
  * An option of a section. A hover shows the tooltip of upstream: the help text, the sources that
  * already grant the conditions of a checkbox, the invalid warning, and the stat change of a click
- * on a checkbox.
+ * on a checkbox or on the pointed entry of a list.
  */
 function ConfigOptionRow(props: ConfigOptionRowProps): JSX.Element {
   const { row, build, onChange, onClear } = props;
   const [hovered, setHovered] = useState(false);
+  const [pointed, setPointed] = useState<ConfigChoice>();
   const shown = shownValue(row, props.bossPreset);
-  const deltas = useCheckPreview({
+  const choice =
+    pointed ?? row.option.choices.find(({ value }) => String(value) === shown.value.shown);
+  const deltas = useOptionPreview({
     build,
-    id: previewId(row, hovered),
     load: props.preview,
-    value: shown.value.shown !== "true",
+    target: previewTarget(row, hovered, { pointed, shown: shown.value.shown }),
   });
-  const lines = tooltipLines(row, build, shown.value.shown);
+  const lines = tooltipLines(row, build, choice);
   return (
     <div
       className="config-option"
@@ -126,11 +155,16 @@ function ConfigOptionRow(props: ConfigOptionRowProps): JSX.Element {
         option={row.option}
         value={shown.value}
         disabled={shown.locked}
+        onPointChoice={setPointed}
         onChange={async (next) => onChange(row, next)}
         onClear={async () => onClear(row)}
       />
       {hovered && (lines.length > NONE || (deltas?.length ?? NONE) > NONE) && (
-        <div className="config-option-tooltip" role="tooltip">
+        <div
+          className="config-option-tooltip"
+          role="tooltip"
+          data-list-open={pointed !== undefined}
+        >
           {lines.map(({ text, tone }) => (
             <div key={text} data-tone={tone}>
               {text}
@@ -138,7 +172,7 @@ function ConfigOptionRow(props: ConfigOptionRowProps): JSX.Element {
           ))}
           {deltas !== undefined && (
             <StatDiffSection
-              heading="Toggling this option will give you"
+              heading={diffHeading(row.option)}
               deltas={deltas}
               className="config-option-diff"
             />

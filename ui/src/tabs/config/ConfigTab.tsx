@@ -19,7 +19,7 @@ interface ConfigTabProps {
   /** Increments when New, Import, or Load replaces the build. */
   readonly buildGeneration: number;
   readonly drafts: TabDrafts;
-  readonly previewConfigCheck: IpcClient["previewConfigCheck"];
+  readonly previewConfigValue: IpcClient["previewConfigValue"];
   readonly listConfigOptions: (game: Game) => Promise<readonly ConfigSection[]>;
 }
 
@@ -35,7 +35,7 @@ function ConfigTab(props: ConfigTabProps): JSX.Element {
     buildGeneration,
     drafts,
     listConfigOptions,
-    previewConfigCheck,
+    previewConfigValue,
   } = props;
   const sections = useGameList(listConfigOptions, game, {
     enabled: build !== undefined,
@@ -64,7 +64,7 @@ function ConfigTab(props: ConfigTabProps): JSX.Element {
           edits={edits}
           buildGeneration={buildGeneration}
           drafts={drafts}
-          preview={previewConfigCheck}
+          preview={previewConfigValue}
         />
       )}
     </section>

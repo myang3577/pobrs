@@ -2,6 +2,7 @@
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ConfigInput};
+use pob_data_gen::game_data::ConfigOptionValue;
 
 use crate::edit_tests::{doc, state_with};
 use crate::{AppError, AppState, CustomModifierInput, evaluate_build};
@@ -239,12 +240,32 @@ fn a_config_preview_leaves_the_build_unchanged() -> TestResult {
     let mut state = state_with(CONFIG_XML)?;
     state.load_bundle(crate::tests::bundle(Game::Poe1)?);
     let before = doc(&state)?.clone();
-    state.preview_config_check("usePowerCharges", false)?;
+    state.preview_config_value("usePowerCharges", ConfigOptionValue::Bool(false))?;
+    state.preview_config_value(
+        "resourceGainMode",
+        ConfigOptionValue::Text("MAX".to_owned()),
+    )?;
     assert_eq!(doc(&state)?, &before);
     assert!(!state.can_undo());
     assert!(matches!(
-        state.preview_config_check("unknownOption", true),
+        state.preview_config_value("unknownOption", ConfigOptionValue::Bool(true)),
         Err(AppError::InvalidInput(_))
     ));
+    Ok(())
+}
+
+#[test]
+fn a_config_preview_takes_a_checkbox_value_or_a_list_entry() -> TestResult {
+    let mut state = state_with(CONFIG_XML)?;
+    state.load_bundle(crate::tests::bundle(Game::Poe1)?);
+    for (id, value) in [
+        ("usePowerCharges", ConfigOptionValue::Text("MAX".to_owned())),
+        ("conditionStationary", ConfigOptionValue::Number(1.0)),
+    ] {
+        assert!(matches!(
+            state.preview_config_value(id, value),
+            Err(AppError::InvalidInput(_))
+        ));
+    }
     Ok(())
 }

@@ -85,7 +85,7 @@ test("saves unsaved changes before a new build", async ({ page }) => {
   await builds.getByRole("button", { name: "Load Kept" }).click();
   await expectHeader(page, { ascendancy: "Juggernaut", className: "Marauder", level: 90 });
   await openTab(page, "Configuration");
-  await expect(page.getByLabel("Bandit quest")).toHaveValue("Oak");
+  await expect(page.getByRole("combobox", { name: "Bandit quest:" })).toHaveText("Help Oak");
 });
 
 test("switches to a loadout of sets with the same title", async ({ page }) => {

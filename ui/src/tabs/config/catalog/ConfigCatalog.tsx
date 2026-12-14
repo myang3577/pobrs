@@ -23,7 +23,7 @@ interface ConfigCatalogProps {
   readonly edits: BuildEdits;
   readonly buildGeneration: number;
   readonly drafts: TabDrafts;
-  readonly preview: IpcClient["previewConfigCheck"];
+  readonly preview: IpcClient["previewConfigValue"];
 }
 
 /**

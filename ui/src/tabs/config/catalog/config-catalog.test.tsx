@@ -8,6 +8,7 @@ import type { CustomModBlockView, IpcClient } from "../../../backend/types";
 import {
   POE1_XML,
   POE2_XML,
+  chooseListEntry,
   currentBuild,
   importBuild,
   loadData,
@@ -48,8 +49,9 @@ async function expectSaved(
   });
 }
 
-function choose(label: string, value: string): void {
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+/** The label of the selected entry of the list `label`. */
+function shownEntry(label: string): string | null {
+  return screen.getByRole("combobox", { name: label }).textContent;
 }
 
 async function expectBlocks(
@@ -96,24 +98,24 @@ describe("config options", () => {
     const client = await openConfig("PoE 2");
     const label = "Act 2: Valley of the Titans";
     const gain = "30% increased Charm Charges Gained\n\t+1 Charm Slot";
-    const medallion = screen.getByLabelText<HTMLSelectElement>(label);
-    expect(medallion.value).toBe("None");
-    fireEvent.change(medallion, { target: { value: gain } });
+    expect(shownEntry(label)).toBe("Nothing");
+    chooseListEntry(label, "30% increased Charm Charges Gained +1 Charm Slot");
     await expectSaved(client, "questAct 2Valley of the TitansMedallion", [gain]);
-    fireEvent.change(screen.getByLabelText(label), { target: { value: "None" } });
+    chooseListEntry(label, "Nothing");
     await expectSaved(client, "questAct 2Valley of the TitansMedallion", []);
   });
 
   it("saves each choice of a list without a default", async () => {
     const client = await openConfig();
-    expect(screen.getByLabelText<HTMLSelectElement>("Augyre:").value).toBe("");
-    for (const value of ["EleOverload", "ResTechnique", "EleOverload"]) {
-      choose("Augyre:", value);
+    const entries = { EleOverload: "Elemental Overload", ResTechnique: "Resolute Technique" };
+    expect(shownEntry("Augyre:")).toBe("Not set");
+    for (const value of ["EleOverload", "ResTechnique", "EleOverload"] as const) {
+      chooseListEntry("Augyre:", entries[value]);
       // Each choice starts from the saved value before it.
       // oxlint-disable-next-line eslint/no-await-in-loop
       await expectSaved(client, "conditionHaveAugyre", [value]);
     }
-    choose("Augyre:", "");
+    chooseListEntry("Augyre:", "Not set");
     await expectSaved(client, "conditionHaveAugyre", []);
   });
 });

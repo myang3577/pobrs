@@ -34,7 +34,7 @@ import {
 import {
   changeClass,
   editParty,
-  previewMockConfigCheck,
+  previewMockConfigValue,
   removeConfig,
   setCharacterChoices,
   setConfig,
@@ -261,8 +261,8 @@ function createMockClient(): IpcClient {
       runPreview((ctx) => compareItem(ctx.build, { item, slot }, ctx)),
     rankItems: async (stat, texts, slot) =>
       runPreview((ctx) => rankItems(ctx.build, { slot, stat, texts }, ctx)),
-    previewConfigCheck: async (id, value) =>
-      runPreview((ctx) => previewMockConfigCheck(ctx, id, value)),
+    previewConfigValue: async (id, value) =>
+      runPreview((ctx) => previewMockConfigValue(ctx, id, value)),
     previewEquipItem: async (slot, rawText) =>
       runPreview((ctx) => previewItemDiff(ctx.build, { mode: "equip", rawText, slot }, ctx)),
     previewUpdateItemText: async (slot, rawText) =>

@@ -82,7 +82,7 @@ type EditCommands = Omit<
   | "isMock"
   | "listBaseItems"
   | "listConfigOptions"
-  | "previewConfigCheck"
+  | "previewConfigValue"
   | "listGems"
   | "listRunes"
   | "listRares"
@@ -208,10 +208,10 @@ function createTauriClient(invoke: Invoke): IpcClient {
       parseUniqueItemOptions(await invoke("list_uniques", { game }), "list_uniques"),
     loadGameData: async (game: Game, dir: string) =>
       parseAppStatus(await invoke("load_game_data", { dir, game }), "load_game_data"),
-    previewConfigCheck: async (id, value) =>
+    previewConfigValue: async (id, value) =>
       parseConfigPreview(
-        await invoke("preview_config_check", { id, value }),
-        "preview_config_check",
+        await invoke("preview_config_value", { id, value }),
+        "preview_config_value",
       ),
     rankGems: async ({ groupIndex, level, quality, stat }: RankGemsInput) =>
       parseGemRankingResult(
