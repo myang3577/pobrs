@@ -25,7 +25,7 @@ interface CompareCalcsState {
   readonly loaded: boolean;
   readonly onlyDifferences: boolean;
   readonly setOnlyDifferences: (only: boolean) => void;
-  /** The row whose breakdown shows: the hovered row, or else the pinned row. */
+  /** The row whose breakdown shows: the pinned row, or else the hovered row. */
   readonly shown: CompareCalcRow | undefined;
   readonly pinned: CompareCalcRow | undefined;
   readonly handleHover: (row: CompareCalcRow) => void;
@@ -102,7 +102,7 @@ function useCompareCalcs(props: CompareViewProps): CompareCalcsState {
   const [hovered, handleHover, handleHoverEnd] = useHover<CompareCalcRow>();
   const [pinned, handlePin] = usePinnedRow(primary.game === "poe2");
   const [effect, handleEffectHover, handleEffectHoverEnd] = useHover<EffectHover>();
-  const shown = hovered ?? pinned;
+  const shown = pinned ?? hovered;
   const [inspectCompared, fetchDifferences] = useComparedQueries(props);
   const primaryCalcs = useSideCalcs(
     {

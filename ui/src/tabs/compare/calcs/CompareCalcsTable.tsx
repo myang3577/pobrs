@@ -10,6 +10,7 @@
 import type { CompareCalcRow } from "./calc-rows";
 import type { JSX } from "react";
 import { TextSpans } from "../../calcs/sections/breakdown/TextSpans";
+import { sameRow } from "./breakdown/use-pinned-row";
 
 /** The hover and the click of the rows whose breakdown shows (`DrawCalcsTooltip`). */
 interface RowHover {
@@ -21,7 +22,7 @@ interface RowHover {
 
 interface CompareCalcsTableProps extends RowHover {
   readonly rows: readonly CompareCalcRow[];
-  /** The pinned row. */
+  /** The pinned row, which has the border of PoE 2. */
   readonly pinned: CompareCalcRow | undefined;
 }
 
@@ -79,7 +80,7 @@ function CompareCalcsTable({
         {rows.map((row) => (
           <tr
             key={row.label}
-            data-pinned={pinned?.label === row.label}
+            data-pinned={sameRow(pinned, row)}
             onMouseEnter={() => {
               if (row.cellId !== undefined) {
                 onHover(row);

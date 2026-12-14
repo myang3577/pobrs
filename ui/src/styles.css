@@ -3789,6 +3789,12 @@ button.danger {
   background: rgb(46 36 20);
 }
 
+/* The pinned row of the Calcs comparison of PoE 2 has the green border of upstream. */
+.calc-table tr[data-pinned="true"] {
+  outline: 1px solid #40ff40;
+  outline-offset: -1px;
+}
+
 /* The breakdown of a hovered row of the Calcs comparison does not move the rows. */
 .compare-calcs-tooltip {
   position: fixed;

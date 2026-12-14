@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CompareCalcRow } from "../calc-rows";
 
+/** Whether `left` is the row `right`. Rows of other sections can have the same label. */
 function sameRow(left: CompareCalcRow | undefined, right: CompareCalcRow): boolean {
   return left?.label === right.label && left.cellId === right.cellId;
 }
@@ -57,4 +58,4 @@ function usePinnedRow(
   return [pinned, handlePin];
 }
 
-export { usePinnedRow };
+export { sameRow, usePinnedRow };

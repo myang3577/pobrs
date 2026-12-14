@@ -8,10 +8,18 @@
 /* oxlint-disable unicorn/no-null */
 
 import type { CellBreakdown, IpcClient } from "../../../backend/types";
+import {
+  POE2_XML,
+  chooseImportMode,
+  importBuild,
+  loadData,
+  renderApp,
+  renderLoadedPoe1,
+  submitImport,
+} from "../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { openComparedView } from "../test-helpers";
-import { renderLoadedPoe1 } from "../../../testing/test-support";
 
 const BUFF_BREAKDOWN: CellBreakdown = {
   label: "Aura/Buff Skills",
@@ -57,6 +65,25 @@ function withBuffBreakdown(client: IpcClient): void {
     }
     return { ...view, cell_breakdown: BUFF_BREAKDOWN };
   });
+}
+
+/** Compares a PoE 2 build with a copy of it and opens the Calcs view with all rows. */
+async function openPoe2CalcsView(): Promise<void> {
+  await renderApp();
+  await loadData("PoE 2");
+  await importBuild(POE2_XML);
+  chooseImportMode("comparison");
+  submitImport(POE2_XML);
+  await screen.findByRole("group", { name: "Compared build sets" });
+  const views = screen.getByRole("tablist", { name: "Compare views" });
+  fireEvent.click(within(views).getByRole("tab", { name: "Calcs" }));
+  fireEvent.click(await screen.findByLabelText("Show only differences"));
+}
+
+/** The heading of the shown breakdown. */
+async function breakdownHeading(): Promise<string> {
+  const panel = await screen.findByRole("region", { name: "Stat Breakdown" });
+  return within(panel).getAllByRole("heading")[0]?.textContent ?? "";
 }
 
 /** The buff line of the active build. */
@@ -118,6 +145,18 @@ describe("calcs comparison", () => {
     const life = await screen.findByRole("region", { name: "Life" });
     fireEvent.click(calcRow(life, "Total"));
     expect(screen.queryByRole("region", { name: "Stat Breakdown" })).toBeNull();
+  });
+
+  it("keeps the breakdown and the border of the pinned row in PoE 2 on a hover of another row", async () => {
+    await openPoe2CalcsView();
+    const life = await screen.findByRole("region", { name: "Life" });
+    const spirit = screen.getByRole("region", { name: "Spirit" });
+    fireEvent.click(calcRow(life, "Total"));
+    fireEvent.mouseEnter(calcRow(life, "Regen"));
+    await expect(breakdownHeading()).resolves.toBe("Total");
+    // Only the pinned row has the border, not the rows of other sections with its label.
+    expect(calcRow(life, "Total").dataset["pinned"]).toBe("true");
+    expect(calcRow(spirit, "Total").dataset["pinned"]).toBe("false");
   });
 
   it("lists the skill rows of each build with the labels and the order of upstream", async () => {
