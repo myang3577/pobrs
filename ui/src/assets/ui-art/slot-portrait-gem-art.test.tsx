@@ -4,12 +4,12 @@
 import type { GameAssetManifest, GemOption, GemView, ItemView } from "../../backend/types";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { gemRowTable, withChosenGemLevel } from "../../testing/fixtures/gem-row";
 import { imageSrcs, withManifest } from "./resolvers/test-helpers";
 import { ClassPortrait } from "./ClassPortrait";
 import { DollSlot } from "../../tabs/items/doll/DollSlot";
 import { GemSelect } from "../../tabs/skills/gem-select/GemSelect";
 import { ItemList } from "../../tabs/items/ItemList";
-import { gemRowTable } from "../../testing/fixtures/gem-row";
 import { parseMockItemCraftState } from "../../backend/mock-build/item-controls";
 
 const POE1_MANIFEST: GameAssetManifest = {
@@ -176,30 +176,34 @@ describe("poE 2 gem hover artwork", () => {
     expect(container.querySelector(".gem-hover-preview")).toBeNull();
   });
 
-  it("shows the gem artwork in the hover preview of a gem of the gem list", () => {
+  it("shows the gem artwork in the hover preview of a gem of the gem list", async () => {
     const { container } = withManifest(
       "poe2",
       POE2_MANIFEST,
-      <GemSelect
-        label="Gem name for Main"
-        groupIndex={0}
-        gemIndex={0}
-        gem={undefined}
-        gems={ARC_LIST}
-        ranker={POE2_RANKER}
-        disabled={false}
-        newGroupFocus={false}
-        onChoose={vi.fn<(gem: GemOption) => Promise<boolean>>()}
-        onRemove={vi.fn<() => void>()}
-        onHover={vi.fn<() => void>()}
-        onHoverEnd={vi.fn<() => void>()}
-        onNote={undefined}
-      />,
+      withChosenGemLevel(
+        <GemSelect
+          label="Gem name for Main"
+          groupIndex={0}
+          gemIndex={0}
+          gem={undefined}
+          gems={ARC_LIST}
+          ranker={POE2_RANKER}
+          disabled={false}
+          newGroupFocus={false}
+          onChoose={vi.fn<(gem: GemOption) => Promise<boolean>>()}
+          onRemove={vi.fn<() => void>()}
+          onHover={vi.fn<() => void>()}
+          onHoverEnd={vi.fn<() => void>()}
+          onNote={undefined}
+        />,
+      ),
     );
     fireEvent.focus(screen.getByRole("combobox", { name: "Gem name for Main" }));
     const arc = screen.getByRole("option", { name: "Arc" });
     fireEvent.mouseEnter(arc);
-    expect(container.querySelector(".gem-hover-preview .gem-hover-art")).not.toBeNull();
+    await vi.waitFor(() => {
+      expect(container.querySelector(".gem-hover-preview .gem-hover-art")).not.toBeNull();
+    });
     fireEvent.mouseLeave(arc);
     expect(container.querySelector(".gem-hover-preview")).toBeNull();
   });

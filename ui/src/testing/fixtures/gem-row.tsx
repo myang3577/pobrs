@@ -1,12 +1,16 @@
-// A gem row of the Skills tab for tests.
+// A gem row of the Skills tab and the level of chosen gems for tests.
 
 import type { Game, GemView, UpdateGemInput } from "../../backend/types";
+import type { JSX, ReactNode } from "react";
 import { GemRow } from "../../tabs/skills/gem-row/GemRow";
-import type { JSX } from "react";
+import { SkillEditPreviewContext } from "../../tabs/skills/preview/skill-edit-preview";
 import { stubGemSlotSource } from "./gem-ranker";
 import { vi } from "vitest";
 
 const FIRST_GROUP = 0;
+/** The level of every chosen gem: the natural maximum level of most gems. */
+const CHOSEN_GEM_LEVEL = 20;
+const BUILD_REVISION = 1;
 
 interface GemRowOptions {
   readonly game: Game;
@@ -40,4 +44,20 @@ function gemRowTable(gem: GemView, options: GemRowOptions): JSX.Element {
   );
 }
 
-export { gemRowTable };
+async function chosenGemLevel(): Promise<number> {
+  await Promise.resolve();
+  return CHOSEN_GEM_LEVEL;
+}
+
+const CHOSEN_GEM_PREVIEW = {
+  load: undefined,
+  loadGemLevel: chosenGemLevel,
+  revision: BUILD_REVISION,
+};
+
+/** `children` with the level of chosen gems, which the gem tooltips of the gem list show. */
+function withChosenGemLevel(children: ReactNode): JSX.Element {
+  return <SkillEditPreviewContext value={CHOSEN_GEM_PREVIEW}>{children}</SkillEditPreviewContext>;
+}
+
+export { gemRowTable, withChosenGemLevel };
