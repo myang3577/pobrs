@@ -263,6 +263,15 @@ fn reorder_loadout_inner(state: &mut AppState, from: u32, to: u32) -> Result<(),
         .iter()
         .map(|loadout| spec_pos(&doc.specs, loadout.tree_spec))
         .collect::<Result<_, _>>()?;
+    // A spec in two slots would leave another spec out of the new order.
+    let mut unique_slots = slots.clone();
+    unique_slots.sort_unstable();
+    unique_slots.dedup();
+    if unique_slots.len() != len {
+        return Err(AppError::InvalidInput(
+            "two loadouts share a tree spec".to_owned(),
+        ));
+    }
     let mut moved_slots = slots.clone();
     let moved = moved_slots.remove(from_idx);
     moved_slots.insert(to_idx, moved);

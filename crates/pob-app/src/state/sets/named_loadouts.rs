@@ -160,8 +160,15 @@ pub fn named_loadouts(doc: &BuildDocument) -> Vec<NamedLoadout> {
         }
     }
     by_title.append(&mut by_tag);
-    by_title.dedup();
-    by_title
+    // Specs with the same title resolve to the same sets, also when they are not adjacent. A
+    // repeated loadout would make a reorder move one spec to two positions.
+    let mut unique = Vec::with_capacity(by_title.len());
+    for loadout in by_title {
+        if !unique.contains(&loadout) {
+            unique.push(loadout);
+        }
+    }
+    unique
 }
 
 #[cfg(test)]
@@ -238,6 +245,17 @@ mod tests {
         assert_eq!(
             loadouts([&["Other"], &["A", "B"], &["s"], &["c"]])?,
             Vec::<String>::new()
+        );
+        Ok(())
+    }
+
+    /// Upstream lists such a title once per spec. Here a loadout is its sets, and both specs
+    /// resolve to the first one, so the list has it once.
+    #[test]
+    fn specs_with_the_same_title_are_one_loadout_also_when_not_adjacent() -> TestResult {
+        assert_eq!(
+            loadouts([&["-", "Boss", "-"], &["-", "Boss"], &["s"], &["c"]])?,
+            ["Default | 1 10 10 10", "Boss | 2 20 10 10"]
         );
         Ok(())
     }

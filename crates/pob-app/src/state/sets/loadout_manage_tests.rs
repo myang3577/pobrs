@@ -139,6 +139,44 @@ fn reorders_loadouts_while_preserving_unmatched_specs_and_active_spec() -> TestR
 }
 
 #[test]
+fn reorder_keeps_every_spec_when_specs_that_are_not_adjacent_share_a_title() -> TestResult {
+    let mut state = AppState::new();
+    state.load_bundle(bundle(Game::Poe1)?);
+    state.import_build(
+        r#"<PathOfBuilding>
+  <Build level="30" className="Marauder"/>
+  <Tree activeSpec="1"><Spec classId="1" nodes="1"/><Spec title="Boss" classId="1" nodes="1"/><Spec classId="1" nodes="2"/></Tree>
+  <Items activeItemSet="1"><ItemSet id="1"/><ItemSet id="2" title="Boss"/></Items>
+  <Skills activeSkillSet="1"><SkillSet id="1"/></Skills>
+  <Config activeConfigSet="1"><ConfigSet id="1"/></Config>
+</PathOfBuilding>"#,
+    )?;
+    assert_eq!(loadout_names(&state)?, ["Default", "Boss"]);
+
+    state.edit_loadout(LoadoutEdit::Reorder { from: 2, to: 1 })?;
+    let specs: Vec<_> = doc(&state)?
+        .specs
+        .iter()
+        .map(|spec| {
+            (
+                spec.title.as_deref().unwrap_or("Default"),
+                spec.nodes.clone(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        specs,
+        [
+            ("Boss", vec![1]),
+            ("Default", vec![1]),
+            ("Default", vec![2])
+        ]
+    );
+    assert_eq!(loadout_names(&state)?, ["Boss", "Default"]);
+    Ok(())
+}
+
+#[test]
 fn rejects_duplicate_blank_unknown_and_last_loadout_delete() -> TestResult {
     let mut state = loaded_state()?;
     assert!(matches!(
