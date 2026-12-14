@@ -3756,6 +3756,28 @@ button.danger {
   gap: 2rem;
 }
 
+/* Upstream lays out the header in 2 rows: the config set and the copy, then the search and the
+   toggle. */
+.compare-config-header {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  align-items: center;
+  gap: 0.3rem 0.6rem;
+}
+
+.compare-config-sections {
+  grid-auto-columns: min(100%, 560px);
+}
+
+.compare-config-section-title {
+  margin: 0 0 0.3rem;
+}
+
+.compare-config-option {
+  position: relative;
+}
+
 .compare-config-row {
   display: grid;
   grid-template-columns: 1fr 10rem 10rem;

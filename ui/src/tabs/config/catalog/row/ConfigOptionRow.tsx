@@ -11,19 +11,13 @@ import { OptionControl } from "../OptionControl";
 import type { PreviewTarget } from "./use-option-preview";
 import { StatDiffSection } from "../../../../shared/StatDiffSection";
 import type { VisibleOption } from "../visible-sections";
+import { tooltipLines } from "./option-tooltip";
 import { useOptionPreview } from "./use-option-preview";
+import { useRowHover } from "./use-row-hover";
 import { useState } from "react";
 
-const FULL_PERCENT = 100;
-const LOW_LIFE_PERCENT = 50;
 const NONE = 0;
 const DAMAGE_TYPE = "enemyDamageType";
-const INVALID = "This config option is conditional with missing source and is invalid.";
-
-interface TooltipLine {
-  readonly text: string;
-  readonly tone: "danger" | "plain" | "tip";
-}
 
 /** The value that the control shows, and whether a boss skill preset locks it. */
 interface ShownValue {
@@ -41,49 +35,11 @@ interface ConfigOptionRowProps {
   readonly onClear: (row: OptionRow) => Promise<boolean>;
 }
 
-/** The help text with the life thresholds of the build. */
-function helpText(tooltip: string | null, build: BuildView): string | undefined {
-  const fullLife = build.stats["FullLifePercentage"] ?? FULL_PERCENT;
-  const lowLife = build.stats["LowLifePercentage"] ?? LOW_LIFE_PERCENT;
-  return tooltip
-    ?.replace("{full_life}", String(fullLife))
-    .replace("{low_life_reserved}", String(FULL_PERCENT - lowLife));
-}
-
 function shownValue({ option, value }: VisibleOption, bossPreset?: ConfigChoice): ShownValue {
   if (option.name !== DAMAGE_TYPE || bossPreset === undefined) {
     return { locked: false, value };
   }
   return { locked: true, value: { ...value, shown: bossPreset.boss_damage_type ?? value.shown } };
-}
-
-function lineIf(shown: boolean, line: TooltipLine): readonly TooltipLine[] {
-  if (shown) {
-    return [line];
-  }
-  return [];
-}
-
-/**
- * The lines of the tooltip of upstream, without the stat change. An open list shows the help of the
- * pointed entry.
- */
-function tooltipLines(
-  row: VisibleOption,
-  build: BuildView,
-  choice: ConfigChoice | undefined,
-): readonly TooltipLine[] {
-  const { option, invalid } = row;
-  const help = helpText(choice?.tooltip ?? option.tooltip, build) ?? "";
-  const sources = build.config_condition_sources[option.id] ?? [];
-  return [
-    ...lineIf(help !== "", { text: help, tone: "plain" }),
-    ...lineIf(sources.length > NONE, {
-      text: `Already active from: ${sources.join(", ")}`,
-      tone: "tip",
-    }),
-    ...lineIf(invalid, { text: INVALID, tone: "danger" }),
-  ];
 }
 
 /**
@@ -121,7 +77,7 @@ function diffHeading(option: ConfigOption): string {
  */
 function ConfigOptionRow(props: ConfigOptionRowProps): JSX.Element {
   const { row, build, onChange, onClear } = props;
-  const [hovered, setHovered] = useState(false);
+  const { hovered, handleHover, handleHoverEnd } = useRowHover();
   const [pointed, setPointed] = useState<ConfigChoice>();
   const shown = shownValue(row, props.bossPreset);
   const choice =
@@ -138,18 +94,10 @@ function ConfigOptionRow(props: ConfigOptionRowProps): JSX.Element {
       data-changed={row.value.changed}
       data-invalid={row.invalid}
       data-active-source={row.option.id in build.config_condition_sources}
-      onMouseEnter={() => {
-        setHovered(true);
-      }}
-      onMouseLeave={() => {
-        setHovered(false);
-      }}
-      onFocus={() => {
-        setHovered(true);
-      }}
-      onBlur={() => {
-        setHovered(false);
-      }}
+      onMouseEnter={handleHover}
+      onMouseLeave={handleHoverEnd}
+      onFocus={handleHover}
+      onBlur={handleHoverEnd}
     >
       <OptionControl
         option={row.option}

@@ -16,7 +16,7 @@ describe(sectionPositions, () => {
       { column: 1, height: 100 },
       { column: 3, height: 50 },
     ];
-    expect(sectionPositions(sections, THREE_COLUMNS, 1000)).toStrictEqual([
+    expect(sectionPositions(sections, { height: 1000, width: THREE_COLUMNS })).toStrictEqual([
       { column: 1, offset: 0 },
       { column: 2, offset: 0 },
       { column: 1, offset: 218 },
@@ -30,10 +30,22 @@ describe(sectionPositions, () => {
       { column: 1, height: 400 },
       { column: 3, height: 100 },
     ];
-    expect(sectionPositions(sections, 740, 800)).toStrictEqual([
+    expect(sectionPositions(sections, { height: 800, width: 740 })).toStrictEqual([
       { column: 1, offset: 0 },
       { column: 2, offset: 0 },
       { column: 2, offset: 418 },
+    ]);
+  });
+
+  it("uses the wider sections of the Compare tab", () => {
+    const sections = [
+      { column: 1, height: 200 },
+      { column: 3, height: 100 },
+    ];
+    const compare = { sectionGap: 24, sectionWidth: 560 };
+    expect(sectionPositions(sections, { height: 1000, width: 1150 }, compare)).toStrictEqual([
+      { column: 1, offset: 0 },
+      { column: 2, offset: 0 },
     ]);
   });
 });
