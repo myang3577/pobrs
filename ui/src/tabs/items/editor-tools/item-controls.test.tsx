@@ -110,11 +110,13 @@ function makeSkillGroup(overrides: Partial<SkillGroupView> = {}): SkillGroupView
     imbued_support: null,
     include_in_full_dps: false,
     is_persistent_buff: false,
+    item_sockets: null,
     label: "Aura Group",
     main_active_skill: 1,
     main_active_skill_calcs: 1,
     optimise_sockets: "hidden",
     slot: "Body Armour",
+    socket_matches: [],
     source: null,
     spirit_reservation_active: true,
     spirit_reserved_flat: 30,
@@ -186,7 +188,6 @@ function skillGroupElement(game: Game, group: SkillGroupView): ReturnType<typeof
       onRemoveGem={noop}
       onOptimiseSockets={noop}
       onSetFullDps={noop}
-      onSetGemSkillPart={noop}
       onSetImbuedSupport={noop}
       onToggleGem={noop}
       onToggleGroup={noop}

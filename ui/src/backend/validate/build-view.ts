@@ -211,6 +211,7 @@ export {
   parseItemDiffPreview,
   parseNodeDiffPreview,
   parseOptionalTreeGraphView,
+  parseStatDeltas,
   parseViewStateChanged,
 } from "./tree";
 export { parseTreeSpecRows, parseTreeSpecTooltip } from "./tree/specs";

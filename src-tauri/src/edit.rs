@@ -23,8 +23,6 @@ pub(crate) mod passive;
 #[cfg(test)]
 mod passive_tests;
 pub(crate) mod sets;
-#[cfg(test)]
-mod skill_part_tests;
 pub(crate) mod skills;
 #[cfg(test)]
 mod skills_tests;
@@ -138,15 +136,6 @@ impl DesktopState {
         gem_index: usize,
     ) -> Result<BuildView, String> {
         self.edit(|state| state.remove_gem(group_index, gem_index))
-    }
-
-    pub(crate) fn set_gem_skill_part(
-        &self,
-        group_index: usize,
-        gem_index: usize,
-        skill_part: u32,
-    ) -> Result<BuildView, String> {
-        self.edit(|state| state.set_gem_skill_part(group_index, gem_index, skill_part))
     }
 
     pub(crate) fn set_skill_group_full_dps(
@@ -339,19 +328,6 @@ pub(crate) async fn remove_gem(
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
         desktop.remove_gem(group_index, gem_index)
-    })
-    .await
-}
-
-#[tauri::command]
-pub(crate) async fn set_gem_skill_part(
-    group_index: usize,
-    gem_index: usize,
-    skill_part: u32,
-    state: State<'_, DesktopState>,
-) -> Result<BuildView, String> {
-    run_blocking(state, move |desktop| {
-        desktop.set_gem_skill_part(group_index, gem_index, skill_part)
     })
     .await
 }

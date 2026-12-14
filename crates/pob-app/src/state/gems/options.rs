@@ -115,9 +115,10 @@ mod tests {
     use pob_core::build_xml::{DefaultGemLevel, GemOptions, GemSpec, SupportGemTypes};
     use serde_json::json;
 
+    use super::super::GemPick;
     use super::super::edits_tests::{active_gem, spell_skill, support_skill};
-    use super::super::{GemPick, active_skill_set_ref};
     use crate::AppState;
+    use crate::state::edit::active_skill_set_ref;
     use crate::tests::bundle;
 
     type Failure = Box<dyn std::error::Error>;

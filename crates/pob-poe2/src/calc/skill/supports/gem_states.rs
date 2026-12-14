@@ -50,6 +50,7 @@ pub fn gem_states(
         active_skills: gems.active_skills(&own.gems, &states),
         gems: states,
         explode_sources: explode,
+        no_supports: false,
     }
 }
 

@@ -34,9 +34,9 @@ async function selectGroupSlot(label: string, slot: string): Promise<void> {
   if (slot === "") {
     return;
   }
-  fireEvent.change(screen.getByLabelText(`Slot of ${label}`), { target: { value: slot } });
+  fireEvent.change(screen.getByLabelText(`Socketed in of ${label}`), { target: { value: slot } });
   await vi.waitFor(() => {
-    expect(screen.getByLabelText<HTMLSelectElement>(`Slot of ${label}`).value).toBe(slot);
+    expect(screen.getByLabelText<HTMLSelectElement>(`Socketed in of ${label}`).value).toBe(slot);
   });
 }
 
@@ -214,40 +214,33 @@ describe("workbench items, skills, header, and tree polish", () => {
     await addGroupInSkillsTab("Aura", "Helmet");
 
     const input = await screen.findByLabelText<HTMLInputElement>("Imbued support of Aura");
-    const set = screen.getByRole<HTMLButtonElement>("button", {
-      name: "Set imbued support of Aura",
-    });
-    const clear = screen.getByRole<HTMLButtonElement>("button", {
-      name: "Clear imbued support of Aura",
-    });
-    expect([set.disabled, clear.disabled]).toStrictEqual([true, true]);
+    expect(screen.queryByRole("button", { name: "Set imbued support of Aura" })).toBeNull();
 
-    fireEvent.change(input, { target: { value: "Arrogance" } });
-    fireEvent.click(set);
+    fireEvent.change(input, { target: { value: "Added Fire Damage Support" } });
     await vi.waitFor(async () => {
-      await expect(imbuedSupportOfGroup(client, "Aura")).resolves.toBe("Arrogance");
+      await expect(imbuedSupportOfGroup(client, "Aura")).resolves.toBe("Added Fire Damage Support");
     });
-    expect(input.value).toBe("Arrogance");
+    expect(input.value).toBe("Added Fire Damage Support");
 
-    fireEvent.click(await screen.findByRole("button", { name: "Clear imbued support of Aura" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove imbued support of Aura" }));
     await vi.waitFor(async () => {
       await expect(imbuedSupportOfGroup(client, "Aura")).resolves.toBeNull();
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await vi.waitFor(async () => {
-      await expect(imbuedSupportOfGroup(client, "Aura")).resolves.toBe("Arrogance");
+      await expect(imbuedSupportOfGroup(client, "Aura")).resolves.toBe("Added Fire Damage Support");
     });
   });
 
-  it("shows the imbued support control only for slotted groups of PoE 1", async () => {
+  it("disables the imbued support control without a slot and has none in PoE 2", async () => {
     await openLoadedBuild();
     await addGroupInSkillsTab("Loose", "");
-    expect(screen.queryByLabelText("Imbued support of Loose")).toBeNull();
+    expect(screen.getByLabelText<HTMLInputElement>("Imbued support of Loose").disabled).toBe(true);
     cleanup();
 
     await openLoadedBuild(POE2_XML);
-    await addGroupInSkillsTab("Spark", "Helmet");
+    await addGroupInSkillsTab("Spark", "");
     expect(screen.queryByLabelText("Imbued support of Spark")).toBeNull();
   });
 

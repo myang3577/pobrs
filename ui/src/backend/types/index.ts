@@ -384,8 +384,6 @@ interface IpcClient extends TopicCommands {
   removeGem: (groupIndex: number, gemIndex: number) => Promise<BuildView>;
   updateGem: (input: UpdateGemInput) => Promise<BuildView>;
   updateSkillGroup: (input: UpdateSkillGroupInput) => Promise<BuildView>;
-  /** Selects the 1-based skill part of a multi-part skill gem. */
-  setGemSkillPart: (groupIndex: number, gemIndex: number, skillPart: number) => Promise<BuildView>;
   setSkillGroupFullDps: (groupIndex: number, includeInFullDps: boolean) => Promise<BuildView>;
   /** Sets or clears (`null`) the imbued support of a slotted PoE 1 skill group. */
   setImbuedSupport: (groupIndex: number, imbuedSupport: string | null) => Promise<BuildView>;
@@ -480,7 +478,9 @@ export type {
   GemRankStat,
   GemRankingResult,
   GroupGemStates,
+  ItemSockets,
   OptimiseSockets,
+  SkillEditPreview,
   SkillGroupView,
   UpdateGemInput,
   UpdateSkillGroupInput,

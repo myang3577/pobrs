@@ -51,6 +51,7 @@ type WorkbenchQueries = Pick<
   | "pickPath"
   | "previewMasteryEffect"
   | "previewNodeAlone"
+  | "previewSkillEdit"
   | "rankAnoints"
   | "rankGems"
   | "itemAffixPreviews"
@@ -140,6 +141,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     pickPath: async (...args) => client.pickPath(...args),
     previewMasteryEffect: async (...args) => client.previewMasteryEffect(...args),
     previewNodeAlone: async (...args) => client.previewNodeAlone(...args),
+    previewSkillEdit: async (...args) => client.previewSkillEdit(...args),
     rankAnoints: async (...args) => client.rankAnoints(...args),
     rankGems: async (...args) => client.rankGems(...args),
     rankItems: async (...args) => client.rankItems(...args),

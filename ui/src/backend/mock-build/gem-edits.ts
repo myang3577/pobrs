@@ -37,8 +37,6 @@ function hasGemPatchField(input: UpdateGemInput): boolean {
     input.level !== undefined ||
     input.quality !== undefined ||
     input.count !== undefined ||
-    input.skillMineCount !== undefined ||
-    input.skillStageCount !== undefined ||
     input.enableGlobal1 !== undefined ||
     input.enableGlobal2 !== undefined ||
     input.corruption !== undefined
@@ -46,7 +44,7 @@ function hasGemPatchField(input: UpdateGemInput): boolean {
 }
 
 function validateGemUpdate(input: UpdateGemInput): void {
-  const { count, level, quality, skillMineCount, skillStageCount } = input;
+  const { count, level, quality } = input;
   if (!hasGemPatchField(input)) {
     throw new Error("gem update requires at least one field");
   }
@@ -57,24 +55,12 @@ function validateGemUpdate(input: UpdateGemInput): void {
     throw new Error(`gem quality ${quality} is not in 0..=100`);
   }
   assertCountRange("gem count", count);
-  assertCountRange("skill mine count", skillMineCount);
-  assertCountRange("skill stage count", skillStageCount);
 }
 
-function resolveOptionalCount(
-  current: number | null,
-  next: number | null | undefined,
-): number | null {
-  if (next === undefined) {
-    return current;
-  }
-  return next;
-}
-
-/** Mirrors desktop `update_gem`: updates level, quality, count, mine count, and stage count. */
+/** Mirrors desktop `update_gem`: updates level, quality, count, Vaal skills, and corruption. */
 function updateGem(build: BuildView, input: UpdateGemInput): BuildView {
   validateGemUpdate(input);
-  const { count, gemIndex, groupIndex, level, quality, skillMineCount, skillStageCount } = input;
+  const { count, gemIndex, groupIndex, level, quality } = input;
   const enabled = [input.enableGlobal1, input.enableGlobal2];
   return updateGemAt(build, [groupIndex, gemIndex], (gem) => ({
     ...gem,
@@ -82,8 +68,6 @@ function updateGem(build: BuildView, input: UpdateGemInput): BuildView {
     count: count ?? gem.count,
     level: level ?? gem.level,
     quality: quality ?? gem.quality,
-    skill_mine_count: resolveOptionalCount(gem.skill_mine_count, skillMineCount),
-    skill_stage_count: resolveOptionalCount(gem.skill_stage_count, skillStageCount),
     vaal_skills: gem.vaal_skills.map((skill, index) => ({
       ...skill,
       enabled: enabled[index] ?? skill.enabled,

@@ -615,21 +615,6 @@ th button {
   border-radius: 4px;
 }
 
-.skill-group-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.skill-group h3 {
-  position: relative;
-  display: flex;
-  gap: 0.5rem;
-  margin: 0;
-}
-
 .skill-group-tooltip {
   position: absolute;
   top: 100%;
@@ -658,12 +643,6 @@ th button {
   color: var(--danger);
 }
 
-.skill-group-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
 .skill-group-controls {
   display: flex;
   flex-wrap: wrap;
@@ -673,10 +652,6 @@ th button {
 
 label.weapon-set-invalid {
   color: var(--danger);
-}
-
-.group-label-input {
-  width: 9rem;
 }
 
 .add-gem-form {
@@ -1393,13 +1368,6 @@ td {
   font-family: monospace;
 }
 
-.gem-fields {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
-}
-
 .gem-field {
   display: inline-flex;
   align-items: center;
@@ -1408,12 +1376,6 @@ td {
 
 .gem-number {
   width: 4.5rem;
-}
-
-.gem-part {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
 }
 
 .confirm-new-group {
@@ -1636,7 +1598,7 @@ button.danger {
   font-size: 0.85rem;
 }
 
-/* The name of a gem that has no enabled control to focus. */
+/* The name of a gem in its row, which shows the gem tooltip on hover or focus. */
 .gem-name {
   margin-left: 0.4rem;
   padding: 0;
@@ -1644,12 +1606,6 @@ button.danger {
   background: none;
   font: inherit;
   cursor: default;
-}
-
-.gem-remove {
-  margin-left: 0.35rem;
-  padding: 0.1rem 0.45rem;
-  font-size: 0.85rem;
 }
 
 .set-controls,
@@ -2577,26 +2533,6 @@ button.danger {
 }
 
 /* Gem hover card: optional PoE 2 art banner above the tooltip details. */
-.skill-group li {
-  position: relative;
-}
-
-.skill-group li.warn > label,
-.skill-group li.warn > .gem-name,
-.skill-group li.warn > .gem-fields,
-.skill-group li.warn > .muted,
-.skill-group li.warn > .gem-remove {
-  opacity: 0.6;
-}
-
-.skill-group li > .gem-hover-preview {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  z-index: 20;
-  pointer-events: none;
-}
-
 .gem-hover-art {
   position: relative;
 }

@@ -1,0 +1,14 @@
+//! The data of the selected skill group of the Skills tab: the item sockets of its slot and
+//! Optimise Sockets (`PoE` 1), the error of each gem, and the stat changes of a group or gem edit.
+
+mod gem_errors;
+mod preview;
+#[cfg(test)]
+mod preview_tests;
+mod slot_sockets;
+mod sockets;
+
+pub use gem_errors::gem_error;
+pub use preview::SkillEditPreview;
+pub use slot_sockets::{GroupSockets, ItemSockets, group_sockets};
+pub use sockets::{OptimiseSockets, optimise_sockets_states};

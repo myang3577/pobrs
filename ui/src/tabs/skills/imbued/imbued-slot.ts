@@ -1,4 +1,4 @@
-import type { SkillGroupView } from "../../backend/types";
+import type { SkillGroupView } from "../../../backend/types";
 
 /**
  * Whether another group in the same slot holds the imbued support, so this group (with none) cannot

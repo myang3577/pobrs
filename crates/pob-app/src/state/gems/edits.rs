@@ -75,12 +75,6 @@ pub struct GemUpdate {
     pub quality: Option<u32>,
     /// New gem count (`0..=999`).
     pub count: Option<u32>,
-    /// Active mine count (`0..=999`). [`PatchField::Clear`] clears it.
-    #[serde(default)]
-    pub skill_mine_count: PatchField<u32>,
-    /// Active stage count (`0..=999`). [`PatchField::Clear`] clears it.
-    #[serde(default)]
-    pub skill_stage_count: PatchField<u32>,
     /// Whether the first skill of the gem is enabled, if it has a global effect.
     pub enable_global1: Option<bool>,
     /// Whether the second skill of the gem is enabled, if it has a global effect.
@@ -130,8 +124,6 @@ impl GemUpdate {
         self.level.is_none()
             && self.quality.is_none()
             && self.count.is_none()
-            && self.skill_mine_count.is_keep()
-            && self.skill_stage_count.is_keep()
             && self.enable_global1.is_none()
             && self.enable_global2.is_none()
             && self.corruption.is_none()
@@ -168,12 +160,6 @@ impl GemUpdate {
         if let Some(count) = self.count {
             validate_count("gem count", count)?;
         }
-        if let PatchField::Set(mines) = self.skill_mine_count {
-            validate_count("skill mine count", mines)?;
-        }
-        if let PatchField::Set(stages) = self.skill_stage_count {
-            validate_count("skill stage count", stages)?;
-        }
         Ok(())
     }
 
@@ -181,8 +167,6 @@ impl GemUpdate {
         gem.level = self.level.or(gem.level);
         gem.quality = self.quality.or(gem.quality);
         gem.count = self.count.unwrap_or(gem.count);
-        self.skill_mine_count.apply_to(&mut gem.skill_mine_count);
-        self.skill_stage_count.apply_to(&mut gem.skill_stage_count);
         gem.enable_global1 = self.enable_global1.unwrap_or(gem.enable_global1);
         gem.enable_global2 = self.enable_global2.unwrap_or(gem.enable_global2);
         if let Some(corruption) = self.corruption {

@@ -223,11 +223,20 @@ function parseTreeFields(
   };
 }
 
+/** Validates a list of stat changes. */
+function parseStatDeltas(value: unknown, command: string): readonly StatDelta[] {
+  if (!Array.isArray(value)) {
+    throw invalidResponse(command, "expected an array of stat changes");
+  }
+  return value.map((entry: unknown, index) => parseStatDelta(entry, command, index));
+}
+
 export {
   parseItemComparisons,
   parseItemDiffPreview,
   parseNodeDiffPreview,
   parseStatDelta,
+  parseStatDeltas,
   parseTreeFields,
 };
 export { parseOptionalTreeGraphView } from "./graph";

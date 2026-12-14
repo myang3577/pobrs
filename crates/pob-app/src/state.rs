@@ -37,11 +37,12 @@ pub(crate) use gems::find_choice_group;
 pub use gems::{
     ActiveSkillOption, GemCorruption, GemCost, GemEffectTooltip, GemOption, GemPaste, GemPick,
     GemRankEntry, GemRankStat, GemRankingBatch, GemRankingResult, GemRankingSnapshot,
-    GemRequirements, GemReservation, GemStatSet, GemStatValue, GemTooltip, GemUpdate, GroupSource,
-    MonsterLibrary, MonsterOption, OptimiseSockets, PatchField, SkillChoicesUpdate,
-    SkillGroupPaste, SkillGroupUpdate, gem_is_persistent_buff, gem_is_support, gem_part_count,
-    gem_ranking_workers, gem_skill, gem_spec_color, group_active_skill_options, group_source,
-    is_granted_gem, optimise_sockets_states, vaal_gem_skills,
+    GemRequirements, GemReservation, GemStatSet, GemStatValue, GemTooltip, GemUpdate, GroupSockets,
+    GroupSource, ItemSockets, MonsterLibrary, MonsterOption, OptimiseSockets, PatchField,
+    SkillChoicesUpdate, SkillEditPreview, SkillGroupPaste, SkillGroupUpdate, gem_error,
+    gem_is_persistent_buff, gem_is_support, gem_ranking_workers, gem_skill, gem_spec_color,
+    group_active_skill_options, group_sockets, group_source, is_granted_gem,
+    optimise_sockets_states, vaal_gem_skills,
 };
 use history::History;
 pub(crate) use items::active_item_set_ref;

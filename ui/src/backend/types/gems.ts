@@ -6,6 +6,7 @@ import type { GemTooltip, GemTooltipRequest } from "./skills/gem-tooltip";
 import type { MonsterLibrary, MonsterOption, SkillChoicesUpdate } from "./skill-choices";
 import type { CalcsSkillChoicesInput } from "./calcs";
 import type { GroupGemStates } from "./skills/group-states";
+import type { StatDelta } from "./compare";
 
 /** Attribute color of a gem. `none` means no single highest requirement. */
 type GemColor = "dex" | "int" | "none" | "str";
@@ -174,8 +175,6 @@ interface UpdateGemInput {
   readonly level?: number;
   readonly quality?: number;
   readonly count?: number;
-  readonly skillMineCount?: number | null;
-  readonly skillStageCount?: number | null;
   readonly enableGlobal1?: boolean;
   readonly enableGlobal2?: boolean;
   readonly corruption?: GemCorruption;
@@ -215,10 +214,21 @@ interface SkillGroupPaste {
 }
 
 /**
+ * An edit of the active skill set whose stat changes a Skills tab tooltip shows: the toggle of a
+ * group or a gem, or the quality of a gem set to 20.
+ */
+type SkillEditPreview =
+  | { readonly kind: "toggle_group"; readonly group_index: number }
+  | { readonly kind: "toggle_gem"; readonly group_index: number; readonly gem_index: number }
+  | { readonly kind: "gem_quality"; readonly group_index: number; readonly gem_index: number };
+
+/**
  * Gem tooltip, skill choice, monster library, and skill group order commands. Each edit is one
  * undo entry.
  */
 interface SkillCommands {
+  /** The stat changes of an edit of the active skill set. It does not change the build. */
+  previewSkillEdit: (edit: SkillEditPreview) => Promise<readonly StatDelta[]>;
   getGemTooltip: (request: GemTooltipRequest) => Promise<GemTooltip>;
   /** The states of the gems of a skill group of the active skill set and its active skills. */
   getSkillGroupGemStates: (groupIndex: number) => Promise<GroupGemStates>;
@@ -256,6 +266,7 @@ export type {
   GroupWeaponSets,
   RankGemsInput,
   SkillCommands,
+  SkillEditPreview,
   SkillGroupPaste,
   SkillGroupPasteGem,
   SkillWeaponSets,
@@ -284,4 +295,4 @@ export type {
 } from "./skills/gem-tooltip";
 export type { ActiveSkillEffects, GroupGemStates, SkillEffect } from "./skills/group-states";
 export type { SkillChoices } from "./skill-choices";
-export type { GemView, OptimiseSockets, SkillGroupView } from "./skills/groups";
+export type { GemView, ItemSockets, OptimiseSockets, SkillGroupView } from "./skills/groups";

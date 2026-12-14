@@ -1,10 +1,10 @@
 //! Skill group and gem view types for the desktop UI.
 
 use pob_app::{
-    GemCorruption, GroupSource, GroupSpiritReservation, GroupWeaponSets, OptimiseSockets,
-    gem_is_persistent_buff, gem_is_support, gem_part_count, gem_skill, gem_spec_color,
-    group_active_skill_options, group_source, is_granted_gem, optimise_sockets_states,
-    vaal_gem_skills,
+    GemCorruption, GroupSockets, GroupSource, GroupSpiritReservation, GroupWeaponSets, ItemSockets,
+    OptimiseSockets, gem_error, gem_is_persistent_buff, gem_is_support, gem_skill, gem_spec_color,
+    group_active_skill_options, group_sockets, group_source, is_granted_gem,
+    optimise_sockets_states, vaal_gem_skills,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, SkillGroup};
@@ -36,15 +36,6 @@ pub struct GemView {
     pub enabled: bool,
     /// Gem count.
     pub count: u32,
-    /// Selected 1-based skill part of a multi-part skill. `None` selects the first part.
-    pub skill_part: Option<u32>,
-    /// Number of parts of the skill that the gem grants. Zero when the skill has no parts or the
-    /// game data is not loaded.
-    pub part_count: u32,
-    /// Active mine count (`skillMineCount`).
-    pub skill_mine_count: Option<u32>,
-    /// Active stage count for multi-stage skills (`skillStageCount`).
-    pub skill_stage_count: Option<u32>,
     /// Whether the gem is a support gem.
     pub is_support: bool,
     /// Granted effect id of the resolved skill (for example `"FireballPlayer"`). `None` when the
@@ -61,6 +52,9 @@ pub struct GemView {
     pub corruption: Option<GemCorruption>,
     /// Whether an item or a passive grants the gem, so the user cannot change it.
     pub is_granted: bool,
+    /// Why the game data cannot use the gem (`errMsg`). `None` for a gem without an error or
+    /// when the game data is not loaded.
+    pub err_msg: Option<String>,
 }
 
 /// A skill group of the active skill set.
@@ -113,6 +107,11 @@ pub struct SkillGroupView {
     pub is_persistent_buff: bool,
     /// The Optimise Sockets button of the group (`PoE` 1).
     pub optimise_sockets: OptimiseSockets,
+    /// The sockets of the item in the slot of the group (`Item sockets:`, `PoE` 1). `None` when
+    /// no item is in the slot.
+    pub item_sockets: Option<ItemSockets>,
+    /// Whether each gem is in a socket of its color (`matchesSocket`, `PoE` 1), in gem order.
+    pub socket_matches: Vec<bool>,
 }
 
 fn gem_view(
@@ -129,10 +128,6 @@ fn gem_view(
         quality: gem.quality,
         enabled: gem.enabled,
         count: gem.count,
-        skill_part: gem.skill_part,
-        part_count: data.map_or(0, |data| gem_part_count(data, gem)),
-        skill_mine_count: gem.skill_mine_count,
-        skill_stage_count: gem.skill_stage_count,
         is_support,
         vaal_skills: data
             .map_or_else(Vec::new, |data| vaal_gem_skills(data, gem))
@@ -147,6 +142,7 @@ fn gem_view(
         color: data
             .and_then(|data| gem_spec_color(data, gem))
             .map(str::to_owned),
+        err_msg: data.and_then(|data| gem_error(data, gem)),
     }
 }
 
@@ -156,7 +152,7 @@ fn skill_group_view(
     (data, tree): (Option<&GameDataBundle>, Option<&PassiveTreeData>),
     spirit: Option<&GroupSpiritReservation>,
     weapon_sets: Option<GroupWeaponSets>,
-    optimise_sockets: OptimiseSockets,
+    (optimise_sockets, sockets): (OptimiseSockets, GroupSockets),
 ) -> SkillGroupView {
     let game = doc.game;
     let (spirit_reserved_flat, spirit_reserved_percent, spirit_reservation_active) =
@@ -200,6 +196,8 @@ fn skill_group_view(
                 .any(|gem| gem.enabled && gem_is_persistent_buff(data, gem))
         }),
         optimise_sockets,
+        item_sockets: sockets.item_sockets,
+        socket_matches: sockets.matches,
     }
 }
 
@@ -211,15 +209,16 @@ pub(super) fn skills_view(
     weapon_sets: Option<&[GroupWeaponSets]>,
 ) -> Vec<SkillGroupView> {
     let optimise_sockets = optimise_sockets_states(doc, data.0);
+    let sockets = group_sockets(doc, data.0);
     active_by_id(&doc.skill_sets, doc.active_skill_set, |set| set.id).map_or_default(|set| {
         set.groups
             .iter()
-            .zip(optimise_sockets)
+            .zip(optimise_sockets.into_iter().zip(sockets))
             .enumerate()
-            .map(|(index, (group, optimise))| {
+            .map(|(index, (group, socket_state))| {
                 let row = spirit.and_then(|rows| rows.iter().find(|r| r.group_index == index));
                 let sets = weapon_sets.and_then(|rows| rows.get(index).copied());
-                skill_group_view(doc, group, data, row, sets, optimise)
+                skill_group_view(doc, group, data, row, sets, socket_state)
             })
             .collect()
     })
