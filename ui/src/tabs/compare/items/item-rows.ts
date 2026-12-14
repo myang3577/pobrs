@@ -13,6 +13,8 @@ interface ItemSide {
   readonly raw: string;
   /** Rarity in lower case, for example `rare`. */
   readonly rarity: string;
+  /** Whether the item is in a tree socket that the build does not allocate. */
+  readonly unallocated: boolean;
 }
 
 /** A slot or a jewel socket with the item of each build. */
@@ -94,21 +96,28 @@ function rarityOf(raw: string): string {
   return (RARITY_LINE.exec(raw)?.groups?.["rarity"] ?? "normal").toLowerCase();
 }
 
+function sideOf(item: Pick<ItemSide, "id" | "raw" | "title">, unallocated: boolean): ItemSide {
+  return { id: item.id, rarity: rarityOf(item.raw), raw: item.raw, title: item.title, unallocated };
+}
+
 function slotItem(build: BuildView, slot: string): ItemSide | undefined {
   const item = build.items.find((entry) => entry.slot === slot);
   if (item === undefined) {
     return undefined;
   }
-  return { id: item.id, rarity: rarityOf(item.raw), raw: item.raw, title: item.title };
+  return sideOf(item, false);
 }
 
+/** The jewel in the tree socket `node` of `build`, allocated or not. */
 function socketItem(build: BuildView, node: number): ItemSide | undefined {
-  const itemId = build.jewel_sockets.find((socket) => socket.node_id === node)?.item_id;
-  const item = build.jewel_items.find((jewel) => jewel.id === itemId);
+  const allocated = build.jewel_sockets.find((socket) => socket.node_id === node);
+  const socket =
+    allocated ?? build.unallocated_jewel_sockets.find((entry) => entry.node_id === node);
+  const item = build.jewel_items.find((jewel) => jewel.id === socket?.item_id);
   if (item === undefined) {
     return undefined;
   }
-  return { id: item.id, rarity: rarityOf(item.raw), raw: item.raw, title: item.title };
+  return sideOf(item, allocated === undefined);
 }
 
 function slotRow(primary: BuildView, compared: BuildView, slot: string): ItemRow {
@@ -194,10 +203,19 @@ function socketLabel(build: BuildView, node: number): string | undefined {
   return `Socket #${position + 1}`;
 }
 
-/** The tree jewel rows of `GetJewelComparisonSlots`: sockets with a jewel in either build. */
+/**
+ * The tree jewel rows of `GetJewelComparisonSlots`: sockets with a jewel in either build, allocated
+ * or not.
+ */
 function jewelRows(primary: BuildView, compared: BuildView): ItemRow[] {
   const nodes = new Set(
-    [...primary.jewel_sockets, ...compared.jewel_sockets]
+    [
+      primary.jewel_sockets,
+      primary.unallocated_jewel_sockets,
+      compared.jewel_sockets,
+      compared.unallocated_jewel_sockets,
+    ]
+      .flat()
       .filter((socket) => socket.item_id !== null)
       .map((socket) => socket.node_id),
   );

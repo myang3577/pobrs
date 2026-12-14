@@ -3728,10 +3728,32 @@ button.danger {
   border-top: 1px solid var(--border);
 }
 
+/* A hover preview of the Items view floats next to the hovered element, as upstream tooltips. */
 .compare-item-preview {
-  position: sticky;
-  bottom: 0;
+  position: fixed;
+  z-index: 50;
   max-width: 28rem;
+  pointer-events: none;
+}
+
+.compare-item-preview.item-diff-preview {
+  padding: 0.4rem 0.6rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.compare-item-warning {
+  color: var(--warn);
+  white-space: pre;
+}
+
+.compare-item-expanded > .compare-copy-buttons {
+  float: right;
+}
+
+.compare-item-expanded [role="group"] > .compare-item-mods + .compare-item-mods {
+  margin-top: 0.3rem;
 }
 
 .compare-sides {

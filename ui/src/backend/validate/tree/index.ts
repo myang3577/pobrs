@@ -95,9 +95,13 @@ function parseItemComparisons(value: unknown, command: string): readonly ItemCom
   });
 }
 
-function parseJewelSockets(response: JsonObject, command: string): readonly TreeJewelSocketView[] {
-  return expectArray(response, "jewel_sockets", command).map((entry, index) => {
-    const obj = expectRecord(entry, command, `jewel_sockets[${index}]`);
+function parseJewelSockets(
+  response: JsonObject,
+  key: "jewel_sockets" | "unallocated_jewel_sockets",
+  command: string,
+): readonly TreeJewelSocketView[] {
+  return expectArray(response, key, command).map((entry, index) => {
+    const obj = expectRecord(entry, command, `${key}[${index}]`);
     return {
       item_id: expectNullableNumber(obj, "item_id", command),
       item_title: expectNullableString(obj, "item_title", command),
@@ -210,6 +214,7 @@ function parseTreeFields(
   | "jewel_items"
   | "jewel_sockets"
   | "tree_annotations"
+  | "unallocated_jewel_sockets"
   | "weapon_set_nodes"
 > {
   return {
@@ -217,8 +222,9 @@ function parseTreeFields(
     cluster_graph: parseClusterGraph(obj, command),
     custom_mod_blocks: parseCustomModBlocks(obj, command),
     jewel_items: parseJewelItems(obj, command),
-    jewel_sockets: parseJewelSockets(obj, command),
+    jewel_sockets: parseJewelSockets(obj, "jewel_sockets", command),
     tree_annotations: parseTreeAnnotations(obj, command),
+    unallocated_jewel_sockets: parseJewelSockets(obj, "unallocated_jewel_sockets", command),
     weapon_set_nodes: parseWeaponSetNodes(obj, command),
   };
 }

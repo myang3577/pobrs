@@ -99,6 +99,7 @@ const VALID_BUILD_VIEW = {
     timeless_nodes: [],
   },
   tree_specs: [{ id: 1, title: "Default" }],
+  unallocated_jewel_sockets: [],
   view_state: DEFAULT_VIEW_STATE,
   visible_config_options: [],
   warnings: [],

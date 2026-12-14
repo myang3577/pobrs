@@ -189,6 +189,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     is_dirty: false,
     jewel_items: DEMO_JEWELS,
     jewel_sockets: [],
+    unallocated_jewel_sockets: [],
     all_items: demoAllItems(game),
     items: [
       {
