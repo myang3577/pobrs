@@ -1,5 +1,5 @@
 import type { BuildFileCommands, BuildInputKind } from "../../../backend/types";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { errorMessage } from "../../../backend/ipc";
 
 type ImportCodeLinks = Pick<BuildFileCommands, "checkBuildInput" | "downloadBuildLink">;
@@ -76,6 +76,108 @@ const INVALID: BuildInputKind = { kind: "invalid" };
 /** A text that is a link to a build site. */
 type SiteLink = Extract<BuildInputKind, { readonly kind: "link" }>;
 
+/** Mutable mount, input, and active-download state behind readonly guard methods. */
+interface ImportCodeGuard {
+  readonly beginDownload: (startedInput: string) => symbol;
+  readonly isActiveDownload: (request: symbol, startedInput: string) => boolean;
+  readonly isCurrentInput: (text: string) => boolean;
+  readonly isLatestDownload: (request: symbol) => boolean;
+  readonly setLatestInput: (text: string) => void;
+}
+
+/** Tracks mount status, newest input, and active download across async calls. */
+function useImportGuard(): ImportCodeGuard {
+  const mountedRef = useRef(true);
+  const inputRef = useRef("");
+  const downloadRef = useRef<symbol | undefined>(undefined);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return (): void => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  return {
+    beginDownload: (startedInput) => {
+      const request = Symbol(startedInput);
+      downloadRef.current = request;
+      return request;
+    },
+    isActiveDownload: (request, startedInput) =>
+      mountedRef.current && downloadRef.current === request && inputRef.current === startedInput,
+    isCurrentInput: (text) => mountedRef.current && inputRef.current === text,
+    isLatestDownload: (request) => mountedRef.current && downloadRef.current === request,
+    setLatestInput: (text) => {
+      inputRef.current = text;
+      downloadRef.current = undefined;
+    },
+  };
+}
+
+interface CheckOptions {
+  readonly checkBuildInput: ImportCodeLinks["checkBuildInput"];
+  readonly guard: ImportCodeGuard;
+  readonly setResult: (result: CheckResult) => void;
+}
+
+/** Checks a text with the backend and stores the result if it is still current. */
+async function checkInput(
+  text: string,
+  { checkBuildInput, guard, setResult }: CheckOptions,
+): Promise<void> {
+  let kind = INVALID;
+  try {
+    kind = await checkBuildInput(text);
+  } catch {
+    // A text that the backend cannot check is not valid.
+  }
+  if (guard.isCurrentInput(text)) {
+    setResult({ input: text, kind });
+  }
+}
+
+interface DownloadOptions {
+  readonly downloadBuildLink: ImportCodeLinks["downloadBuildLink"];
+  readonly guard: ImportCodeGuard;
+  readonly setFetching: (fetching: boolean) => void;
+  readonly setResult: (result: CheckResult) => void;
+}
+
+/** Clears `fetching` only when the finished request is still the latest active download. */
+function clearFetching(
+  guard: ImportCodeGuard,
+  request: symbol,
+  setFetching: (fetching: boolean) => void,
+): void {
+  if (guard.isLatestDownload(request)) {
+    setFetching(false);
+  }
+}
+
+/** Downloads a build site link, ignoring stale results after edits, restarts, or unmount. */
+async function downloadLink(
+  startedInput: string,
+  link: SiteLink,
+  { downloadBuildLink, guard, setFetching, setResult }: DownloadOptions,
+): Promise<ImportedCode | undefined> {
+  const request = guard.beginDownload(startedInput);
+  setFetching(true);
+  try {
+    const code = await downloadBuildLink(startedInput);
+    if (guard.isActiveDownload(request, startedInput)) {
+      return { code, importLink: link.link };
+    }
+  } catch (error_) {
+    if (guard.isActiveDownload(request, startedInput)) {
+      setResult({ error: errorMessage(error_), input: startedInput, kind: link });
+    }
+  } finally {
+    clearFetching(guard, request, setFetching);
+  }
+  return undefined;
+}
+
 /**
  * The text of an import box of upstream `ImportTab.lua` and `PartyTab.lua`. The backend checks
  * each change, and the box tells if the text is valid.
@@ -84,58 +186,34 @@ function useImportCode(links: ImportCodeLinks): ImportCode {
   const [input, setInput] = useState("");
   const [result, setResult] = useState<CheckResult>();
   const [fetching, setFetching] = useState(false);
-  // The newest text: the answer for an older text comes too late.
-  const inputRef = useRef("");
-
-  async function check(text: string): Promise<void> {
-    let kind = INVALID;
-    try {
-      kind = await links.checkBuildInput(text);
-    } catch {
-      // A text that the backend cannot check is not valid.
-    }
-    if (inputRef.current === text) {
-      setResult({ input: text, kind });
-    }
-  }
-
+  const guard = useImportGuard();
   const current = checkOf(result, input);
-
-  async function download(link: SiteLink): Promise<ImportedCode | undefined> {
-    setFetching(true);
-    try {
-      return { code: await links.downloadBuildLink(input), importLink: link.link };
-    } catch (error_) {
-      setResult({ error: errorMessage(error_), input, kind: link });
-      return undefined;
-    } finally {
-      setFetching(false);
-    }
-  }
 
   async function read(): Promise<ImportedCode | undefined> {
     if (current === undefined || checkState(current)?.valid !== true) {
       return undefined;
     }
     if (current.kind.kind === "link") {
-      return download(current.kind);
+      return downloadLink(input, current.kind, {
+        downloadBuildLink: links.downloadBuildLink,
+        guard,
+        setFetching,
+        setResult,
+      });
     }
     return { code: input, importLink: undefined };
   }
 
-  return {
-    fetching,
-    input,
-    read,
-    setInput: (text) => {
-      inputRef.current = text;
-      setInput(text);
-      if (text !== "") {
-        void check(text);
-      }
-    },
-    state: checkState(current),
-  };
+  function handleInput(text: string): void {
+    guard.setLatestInput(text);
+    setFetching(false);
+    setInput(text);
+    if (text !== "") {
+      void checkInput(text, { checkBuildInput: links.checkBuildInput, guard, setResult });
+    }
+  }
+
+  return { fetching, input, read, setInput: handleInput, state: checkState(current) };
 }
 
 export { useImportCode };

@@ -14,8 +14,9 @@ import {
   renderApp,
   submitImport,
 } from "../../../testing/test-support";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, within } from "@testing-library/react";
+import type { IpcClient } from "../../../backend/types";
 import { createIpcClient } from "../../../backend/ipc";
 
 const LINK = "https://pobb.in/abc123";
@@ -24,6 +25,21 @@ function importButton(): HTMLButtonElement {
   return screen.getByRole<HTMLButtonElement>("button", {
     name: /^Import$|^Retrieving paste\.\.$/u,
   });
+}
+
+async function startPendingDownload(link = LINK): Promise<{
+  readonly client: IpcClient;
+  readonly pending: ReturnType<typeof createDeferred<string>>;
+}> {
+  const client = await renderApp();
+  vi.spyOn(client, "importBuild");
+  const pending = createDeferred<string>();
+  vi.spyOn(client, "downloadBuildLink").mockReturnValueOnce(pending.promise);
+  await submitImport(link);
+  await vi.waitFor(() => {
+    expect(importButton().textContent).toBe("Retrieving paste..");
+  });
+  return { client, pending };
 }
 
 afterEach(() => {
@@ -87,6 +103,44 @@ describe("import from a build site link", () => {
     await screen.findByText("pobb.in: the site does not have this build");
     expect(importButton().disabled).toBe(true);
     await expect(currentBuild(client)).resolves.toBe(before);
+  });
+
+  it("ignores a stale download error after the user enters a newer valid URL", async () => {
+    const { pending } = await startPendingDownload("https://pobb.in/missing");
+
+    await enterImportCode("https://pobb.in/valid");
+    expect(importButton().textContent).toBe("Import");
+
+    await act(async () => {
+      pending.reject(new Error("pobb.in: the site does not have this build"));
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText("URL is valid (pobb.in)")).toBeInstanceOf(HTMLElement);
+    expect(screen.queryByText("pobb.in: the site does not have this build")).toBeNull();
+    expect(importButton().disabled).toBe(false);
+  });
+
+  it("does not import an abandoned download after editing the input", async () => {
+    const { client, pending } = await startPendingDownload();
+    fireEvent.change(screen.getByLabelText("To import a build, enter URL or code here:"), {
+      target: { value: "" },
+    });
+    await act(async () => {
+      pending.resolve(POE1_XML);
+      await Promise.resolve();
+    });
+    expect(client.importBuild).not.toHaveBeenCalled();
+  });
+
+  it("does not import an abandoned download after switching tabs", async () => {
+    const { client, pending } = await startPendingDownload();
+    openTab("Notes");
+    await act(async () => {
+      pending.resolve(POE1_XML);
+      await Promise.resolve();
+    });
+    expect(client.importBuild).not.toHaveBeenCalled();
   });
 
   it("guards unsaved changes after the download", async () => {
