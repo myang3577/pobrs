@@ -8,18 +8,17 @@ import type { GemOption, GemView, SkillGroupView } from "../../../backend/types"
 import { POE1_XML, evaluatedBuild, stubRanker } from "../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { noGemStates, plainGem } from "../../../testing/fixtures/gems";
 import type { GameList } from "../../use-game-list";
 import { GemRow } from "./GemRow";
 import type { Mock } from "vitest";
 import { SkillGroupCard } from "../SkillGroupCard";
+import { plainGem } from "../../../testing/fixtures/gems";
 
 async function ok(): Promise<boolean> {
   await Promise.resolve();
   return true;
 }
 
-const ORDER = { count: 2, onDuplicate: ok, onMove: ok };
 const NO_GEMS: GameList<GemOption> = { error: undefined, items: [], status: "ready" };
 
 function renderGem(gem: GemView): Mock {
@@ -111,16 +110,12 @@ async function renderGroup(
       groupIndex={0}
       game={game}
       gems={NO_GEMS}
-      order={ORDER}
       ranker={stubRanker(game)}
       slotImbuedElsewhere={false}
       onToggleGroup={ok}
-      onSetMain={ok}
-      loadGemStates={noGemStates}
       onToggleGem={ok}
       onSetFullDps={ok}
       onSetImbuedSupport={ok}
-      onRemoveGroup={ok}
       onOptimiseSockets={ok}
       onUpdateGroup={ok}
       onAddGem={ok}
@@ -131,14 +126,10 @@ async function renderGroup(
   );
 }
 
-const DELETE = { name: "Delete skill group Doom" };
-
 describe("skill group of an item", () => {
-  it("shows its source and cannot be deleted or copied", async () => {
+  it("shows its source and cannot take gems in PoE 1", async () => {
     await renderGroup("poe1", { name: "Doom Crown" });
     expect(screen.getByText(/Source: Doom Crown\./u).textContent).toContain("un-equip the item");
-    expect(screen.queryByRole("button", DELETE)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Duplicate skill group Doom" })).toBeNull();
     expect(screen.queryByLabelText("Gem name for Doom")).toBeNull();
   });
 
@@ -150,6 +141,6 @@ describe("skill group of an item", () => {
   it("is like any other group for a group of the user", async () => {
     await renderGroup("poe1", null);
     expect(screen.queryByText(/Source:/u)).toBeNull();
-    expect(screen.getByRole("button", DELETE)).toBeDefined();
+    expect(screen.getByLabelText("Gem name for Doom")).toBeDefined();
   });
 });

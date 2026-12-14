@@ -151,6 +151,7 @@ function AddGemForm({
       >
         <input
           type="text"
+          data-gem-name-input="true"
           aria-label={`Gem name for ${groupTitle}`}
           value={name}
           placeholder="Gem name"

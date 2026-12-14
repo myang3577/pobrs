@@ -77,8 +77,10 @@ test("round-trips edited build state through share code export and re-import", a
   );
 
   await openTab(page, "Skills");
-  await page.getByLabel("New group label").fill("Roundtrip Aura");
-  await page.getByRole("button", { name: "+ Add Skill Group" }).click();
+  await page.getByRole("button", { exact: true, name: "New" }).click();
+  const labelInput = page.getByLabel("Label of <No active skills>");
+  await labelInput.fill("Roundtrip Aura");
+  await labelInput.press("Enter");
 
   await openTab(page, "Notes");
   await page.getByLabel("Build notes").fill("Persisted round-trip notes");
@@ -96,6 +98,8 @@ test("round-trips edited build state through share code export and re-import", a
   await expect(page.getByLabel("Bandit quest:")).toHaveValue("Oak");
 
   await openTab(page, "Skills");
+  const skillList = page.getByRole("listbox", { name: "Socket Groups:" });
+  await skillList.getByRole("option", { name: /^Roundtrip Aura/u }).click();
   await expect(page.getByLabel("Enable skill group Roundtrip Aura")).toBeVisible();
 
   await openTab(page, "Items");

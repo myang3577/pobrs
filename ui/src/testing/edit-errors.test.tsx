@@ -113,11 +113,8 @@ describe("failed form submits", () => {
     expect(itemBox.value).toContain("Test Belt");
 
     openTab("Skills");
-    const groupInput = screen.getByLabelText<HTMLInputElement>("New group label");
-    fireEvent.change(groupInput, { target: { value: "Aura Setup" } });
-    fireEvent.click(screen.getByRole("button", { name: "+ Add Skill Group" }));
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
     await screen.findByRole("alert");
-    expect(groupInput.value).toBe("Aura Setup");
 
     const gemInput = screen.getByLabelText<HTMLInputElement>("Gem name for Main");
     fireEvent.change(gemInput, { target: { value: "Determination" } });

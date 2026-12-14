@@ -11,15 +11,17 @@ import { exerciseSetCrud } from "../set-support";
 test("adds and removes a skill group with custom label and slot", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
 
-  await page.getByLabel("New group label").fill("Auras");
-  await page.getByLabel("New group slot").selectOption("Gloves");
-  await page.getByRole("button", { name: "+ Add Skill Group" }).click();
+  await page.getByRole("button", { exact: true, name: "New" }).click();
+  const labelInput = page.getByLabel("Label of <No active skills>");
+  await labelInput.fill("Auras");
+  await labelInput.press("Enter");
+  await page.getByLabel("Slot of Auras").selectOption("Gloves");
 
   await expect(page.getByLabel("Enable skill group Auras")).toBeChecked();
   await expect(page.getByLabel("Slot of Auras")).toHaveValue("Gloves");
   await expect(page.getByRole("button", { name: "Optimise sockets of Auras" })).toBeHidden();
 
-  await page.getByRole("button", { name: "Delete skill group Auras" }).click();
+  await page.getByRole("button", { exact: true, name: "Delete" }).click();
   await expect(page.getByLabel("Enable skill group Auras")).toBeHidden();
 });
 
@@ -45,7 +47,8 @@ test("optimises the equipped item's sockets and can undo the edit", async ({ pag
 
 test("shows active and inactive gems in the group tooltip", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
-  await page.getByRole("heading", { name: /^Enable skill group Main/u }).hover();
+  const list = page.getByRole("listbox", { name: "Socket Groups:" });
+  await list.getByRole("option", { name: /^Main /u }).hover();
   const tooltip = page.getByRole("tooltip");
   await expect(tooltip).toContainText("Cleave");
   await expect(tooltip).toContainText("Inactive Gems:");
@@ -55,7 +58,7 @@ test("shows active and inactive gems in the group tooltip", async ({ page }) => 
 test("browses, filters, and adds a gem to the skill group", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
 
-  await page.getByRole("checkbox", { name: "Sort gems by DPS" }).uncheck();
+  await page.getByRole("checkbox", { name: "Sort gems by DPS:" }).uncheck();
   await page.getByRole("button", { name: "Browse gems for Main" }).click();
   await page.getByLabel("Gem kind for Main").selectOption("active");
   await page.getByLabel("Gem color for Main").selectOption("dex");
@@ -159,8 +162,10 @@ test("manages Skill Set CRUD with independent per-set groups", async ({ page }) 
   await sets.selectOption("2");
   await expect(page.getByLabel("Enable skill group Main")).toBeHidden();
 
-  await page.getByLabel("New group label").fill("Bossing");
-  await page.getByRole("button", { name: "+ Add Skill Group" }).click();
+  await page.getByRole("button", { exact: true, name: "New" }).click();
+  const labelInput = page.getByLabel("Label of <No active skills>");
+  await labelInput.fill("Bossing");
+  await labelInput.press("Enter");
   await expect(page.getByLabel("Enable skill group Bossing")).toBeVisible();
 
   await sets.selectOption("1");
@@ -196,12 +201,15 @@ test("selects the skill of an item as the main skill, and loses its group with t
   await expect(envy).toHaveJSProperty("selected", true);
 
   await openTab(page, "Skills");
-  await expect(page.getByText(/^Source: Cold Crown/u)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Delete skill group Envy" })).toBeHidden();
+  const list = page.getByRole("listbox", { name: "Socket Groups:" });
+  await list.getByRole("option", { name: /^Envy/u }).click();
+  await expect(page.getByRole("article").getByText(/^Source: Cold Crown/u)).toBeVisible();
+  await expect(page.getByRole("button", { exact: true, name: "Delete" })).toBeDisabled();
 
   await openTab(page, "Items");
   await page.getByRole("button", { name: "Unequip Helmet" }).click();
   await expect(envy).not.toBeAttached();
   await openTab(page, "Skills");
+  await expect(list.getByRole("option", { name: /^Envy/u })).toBeHidden();
   await expect(page.getByText(/^Source: Cold Crown/u)).toBeHidden();
 });

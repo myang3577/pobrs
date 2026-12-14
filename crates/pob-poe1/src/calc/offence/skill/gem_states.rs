@@ -8,7 +8,7 @@ use pob_core::CalcMode;
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_core::skills::gem_state::{
     ActiveSkillEffects, GemBonusSource, GemState, GroupGemStates, InactiveGem, SkillEffect,
-    gem_bonuses,
+    explode_source_names, gem_bonuses,
 };
 use pob_data_gen::game_data::SkillDef;
 
@@ -41,9 +41,14 @@ pub fn gem_states(
     let states: Vec<_> = (0..group.gems.len())
         .map(|index| gems.state(index))
         .collect();
+    let explode_sources =
+        explode_source_names(group.source.as_deref(), &env.explode_sources, |id| {
+            game.tree.node(id).map(|node| node.name.as_str())
+        });
     Ok(GroupGemStates {
         active_skills: gems.active_skills(&states),
         gems: states,
+        explode_sources,
     })
 }
 

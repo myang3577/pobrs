@@ -48,6 +48,21 @@ function parseActiveSkill(value: unknown, command: string, index: number): Activ
   };
 }
 
+function parseExplodeSources(
+  obj: Readonly<Record<string, unknown>>,
+  command: string,
+): readonly string[] | undefined {
+  if (obj["explode_sources"] === undefined) {
+    return undefined;
+  }
+  return expectArray(obj, "explode_sources", command).map((entry) => {
+    if (typeof entry !== "string") {
+      throw invalidResponse(command, "expected an explode source name");
+    }
+    return entry;
+  });
+}
+
 /** Validates the gem states and the active skills of a skill group. */
 function parseGroupGemStates(value: unknown, command: string): GroupGemStates {
   const obj = expectRecord(value, command, "gem states");
@@ -59,8 +74,10 @@ function parseGroupGemStates(value: unknown, command: string): GroupGemStates {
     return state;
   });
   const skills = expectArray(obj, "active_skills", command);
+  const explodeSources = parseExplodeSources(obj, command);
   return {
     active_skills: skills.map((skill, index) => parseActiveSkill(skill, command, index)),
+    ...(explodeSources !== undefined && { explode_sources: explodeSources }),
     gems,
   };
 }

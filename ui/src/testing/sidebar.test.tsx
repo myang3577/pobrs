@@ -134,10 +134,10 @@ async function setupAlternateCalcsSkill(): Promise<Awaited<ReturnType<typeof ren
     quality: 0,
     skillId: "Fireball",
   });
+  // Trigger a UI edit so the workbench refreshes with the added Spells group.
   openTab("Skills");
-  fireEvent.change(screen.getByLabelText("New group label"), { target: { value: "Extra" } });
-  fireEvent.click(screen.getByRole("button", { name: "+ Add Skill Group" }));
-  await screen.findByLabelText("Enable skill group Extra");
+  fireEvent.click(screen.getByRole("button", { name: "New" }));
+  await screen.findByLabelText("Enable skill group <No active skills>");
   openTab("Calcs");
   return client;
 }

@@ -16,7 +16,6 @@ import type {
   BuildItemView,
   BuildView,
   Game,
-  GroupGemStates,
   ItemControlsMeta,
   RuneOption,
   SkillGroupView,
@@ -185,17 +184,12 @@ function skillGroupElement(game: Game, group: SkillGroupView): ReturnType<typeof
       slotImbuedElsewhere={false}
       onAddGem={noop}
       onRemoveGem={noop}
-      onRemoveGroup={noop}
       onOptimiseSockets={noop}
       onSetFullDps={noop}
       onSetGemSkillPart={noop}
       onSetImbuedSupport={noop}
       onToggleGem={noop}
       onToggleGroup={noop}
-      onSetMain={noop}
-      loadGemStates={vi
-        .fn<() => Promise<GroupGemStates>>()
-        .mockResolvedValue({ active_skills: [], gems: [] })}
       onUpdateGem={noop}
       onUpdateGroup={noop}
     />
@@ -459,41 +453,15 @@ describe(PoolItemEditor, () => {
 });
 
 describe("skillGroupCard PoE 2 Spirit display", () => {
-  it("shows flat, percent, combined, inactive, and unavailable states for PoE 2 only", () => {
+  it("omits per-group Spirit badges in PoE 2 and PoE 1", () => {
     const { rerender } = render(
       skillGroupElement(
         "poe2",
         makeSkillGroup({ spirit_reserved_flat: 30, spirit_reserved_percent: 15 }),
       ),
     );
-    expect(screen.getByText("Spirit: 30 + 15%")).toBeDefined();
+    expect(screen.queryByText(/Spirit:/u)).toBeNull();
     rerender(
-      skillGroupElement(
-        "poe2",
-        makeSkillGroup({
-          enabled: false,
-          spirit_reservation_active: false,
-          spirit_reserved_flat: 0,
-          spirit_reserved_percent: 0,
-        }),
-      ),
-    );
-    expect(screen.getByText("Spirit: inactive")).toBeDefined();
-    rerender(
-      skillGroupElement(
-        "poe2",
-        makeSkillGroup({
-          spirit_reservation_active: null,
-          spirit_reserved_flat: null,
-          spirit_reserved_percent: null,
-        }),
-      ),
-    );
-    expect(screen.getByText("Spirit: unavailable")).toBeDefined();
-  });
-
-  it("hides Spirit display on PoE 1", () => {
-    render(
       skillGroupElement(
         "poe1",
         makeSkillGroup({

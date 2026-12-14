@@ -35,6 +35,8 @@ interface GroupGemStates {
   readonly gems: readonly GemState[];
   /** The active skills that do something, in skill order. */
   readonly active_skills: readonly ActiveSkillEffects[];
+  /** Display names of the sources that grant enemy explosions (`explodeSources`). */
+  readonly explode_sources?: readonly string[] | undefined;
 }
 
 export type { ActiveSkillEffects, GroupGemStates, SkillEffect };

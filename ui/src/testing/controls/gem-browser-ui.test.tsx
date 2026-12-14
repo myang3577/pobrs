@@ -30,7 +30,7 @@ async function browseGems(client: IpcClient): Promise<IpcClient> {
   await loadData("PoE 1");
   await importBuild(POE1_XML);
   openTab("Skills");
-  const sort = screen.getByRole<HTMLInputElement>("checkbox", { name: "Sort gems by DPS" });
+  const sort = screen.getByRole<HTMLInputElement>("checkbox", { name: "Sort gems by DPS:" });
   fireEvent.click(sort);
   await vi.waitFor(() => {
     expect(sort.checked).toBe(false);
@@ -188,7 +188,7 @@ describe("gem browser", () => {
       target: { value: "awakened" },
     });
     expect(screen.getByText("No matching gems.").tagName).toBe("P");
-    fireEvent.click(screen.getByRole("checkbox", { name: "Show legacy gems" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show legacy gems:" }));
     await vi.waitFor(() => {
       expect(gemNames()).toHaveLength(1);
     });

@@ -37,9 +37,9 @@ import {
   updateCalcsSkillChoices,
   withCellBreakdown,
 } from "./skills";
-import { duplicateSkillGroup, moveSkillGroup, pasteSkillGroup } from "./gems/groups";
 import { mockGemStates, removeAllSkillGroups, setGemOptions } from "./gems/options";
 import { mockMonsters, setMonsterLibrary, updateSkillChoices } from "./gems/choices";
+import { moveSkillGroup, pasteSkillGroup } from "./gems/groups";
 import { demoStatBreakdown } from "./stats/breakdown";
 import { findMockGem } from "./gems";
 import { mockOptimiseSockets } from "./gems/sockets";
@@ -146,7 +146,6 @@ type SkillMockCommands = Pick<
   IpcClient,
   | "addGem"
   | "addSkillGroup"
-  | "duplicateSkillGroup"
   | "getGemTooltip"
   | "getSkillGroupGemStates"
   | "getStatBreakdown"
@@ -194,8 +193,6 @@ function createSkillMockCommands(
       withCellBreakdown(currentBuild(), mockInspectCalcs(currentBuild(), loaded, target), cell),
     addGem: async (input) => edit((build) => addGem(build, input)),
     addSkillGroup: async (label, slot) => edit((build) => addSkillGroup(build, label, slot)),
-    duplicateSkillGroup: async (groupIndex) =>
-      edit((build) => duplicateSkillGroup(build, groupIndex)),
     getGemTooltip: async (request) => mockGemTooltip(loaded, request),
     getSkillGroupGemStates: async (groupIndex) => mockGemStates(currentBuild(), groupIndex),
     listMonsters: async (game, library) => (loaded.has(game) ? mockMonsters(library) : []),

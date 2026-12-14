@@ -56,7 +56,7 @@ describe("gem ranking", () => {
     expect(expected).not.toContain("Melee Physical Damage Support");
     expect(screen.queryByRole("list", { name: "Gems for Main" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Sort gems by DPS" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Sort gems by DPS:" }));
     await vi.waitFor(() => {
       expect(screen.queryByRole("list", { name: "Ranked gems for Main" })).toBeNull();
     });

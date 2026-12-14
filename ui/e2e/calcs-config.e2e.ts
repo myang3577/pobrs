@@ -125,8 +125,10 @@ test("shows Full DPS per-skill table, and a Calcs skill change makes the build u
 }) => {
   await openBuildOnTab(page, "Skills");
   await page.getByLabel("Include Main in Full DPS").check();
-  await page.getByLabel("New group label").fill("Secondary");
-  await page.getByRole("button", { name: "+ Add Skill Group" }).click();
+  await page.getByRole("button", { exact: true, name: "New" }).click();
+  const labelInput = page.getByLabel("Label of <No active skills>");
+  await labelInput.fill("Secondary");
+  await labelInput.press("Enter");
   await page.getByLabel("Gem name for Secondary").fill("Arc");
   await page.getByRole("button", { name: "+ Add Gem" }).last().click();
   await page.getByLabel("Gem name for Secondary").fill("Fireball");

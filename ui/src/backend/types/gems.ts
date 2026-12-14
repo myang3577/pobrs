@@ -232,8 +232,6 @@ interface SkillCommands {
   setMonsterLibrary: (library: MonsterLibrary, ids: readonly string[]) => Promise<BuildView>;
   /** Moves a group by 0-based index. `toIndex` is the index after the move. */
   moveSkillGroup: (fromIndex: number, toIndex: number) => Promise<BuildView>;
-  /** Inserts a copy of the group at `groupIndex + 1`. */
-  duplicateSkillGroup: (groupIndex: number) => Promise<BuildView>;
   /** Appends a skill group. */
   pasteSkillGroup: (paste: SkillGroupPaste) => Promise<BuildView>;
   /** Deletes every skill group of the active skill set. Granted groups come back. */

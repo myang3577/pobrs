@@ -45,14 +45,6 @@ describe("mock skill group order commands", () => {
     await expect(client.moveSkillGroup(0, 5)).rejects.toThrow("not found: skill group 5");
   });
 
-  it("duplicates a group after itself and shifts a later main group", async () => {
-    const client = await threeGroups();
-    await client.duplicateSkillGroup(0);
-    await expect(groupOrder(client)).resolves.toStrictEqual([["Main", "Main", "B", "C"], 3]);
-    await client.undoBuild();
-    await expect(groupOrder(client)).resolves.toStrictEqual([["Main", "B", "C"], 2]);
-  });
-
   it("appends a pasted group with its gem state and count", async () => {
     const client = await threeGroups();
     const view = await client.pasteSkillGroup({

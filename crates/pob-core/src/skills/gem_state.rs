@@ -110,4 +110,86 @@ pub struct GroupGemStates {
     pub gems: Vec<GemState>,
     /// The active skills that do something, in skill order.
     pub active_skills: Vec<ActiveSkillEffects>,
+    /// Display names of the sources that grant enemy explosions (`explodeSources`). Non-empty only
+    /// for the generated explosion group.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub explode_sources: Vec<String>,
+}
+
+/// Display name of an explode source (`Item:<id>:<name>`, `Tree:<id>`, `Flask:<name>`,
+/// `Tincture:<name>`).
+#[must_use]
+pub fn explode_source_name<'a>(
+    source: &str,
+    tree_node_name: impl FnOnce(u32) -> Option<&'a str>,
+) -> String {
+    if let Some((_, name)) = source
+        .strip_prefix("Item:")
+        .and_then(|item| item.split_once(':'))
+    {
+        return name.to_owned();
+    }
+    if let Some(id) = source
+        .strip_prefix("Tree:")
+        .and_then(|id| id.parse::<u32>().ok())
+        && let Some(name) = tree_node_name(id)
+    {
+        return name.to_owned();
+    }
+    if let Some(name) = source
+        .strip_prefix("Flask:")
+        .or_else(|| source.strip_prefix("Tincture:"))
+    {
+        return name.to_owned();
+    }
+    if source.is_empty() {
+        "???".to_owned()
+    } else {
+        source.to_owned()
+    }
+}
+
+/// Resolves display names of explode sources when `group_source` is `Some("Explode")`.
+#[must_use]
+pub fn explode_source_names<'a>(
+    group_source: Option<&str>,
+    sources: &[String],
+    tree_node_name: impl Fn(u32) -> Option<&'a str>,
+) -> Vec<String> {
+    if group_source != Some("Explode") {
+        return Vec::new();
+    }
+    sources
+        .iter()
+        .map(|source| explode_source_name(source, &tree_node_name))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{explode_source_name, explode_source_names};
+
+    #[test]
+    fn resolves_item_tree_flask_and_tincture_explode_source_names() {
+        let lookup = |id| (id == 42).then_some("Profane Bloom");
+        assert_eq!(
+            explode_source_name("Item:7:Inpulsa's Broken Heart", lookup),
+            "Inpulsa's Broken Heart"
+        );
+        assert_eq!(explode_source_name("Tree:42", lookup), "Profane Bloom");
+        assert_eq!(
+            explode_source_name("Flask:Oriath's End", lookup),
+            "Oriath's End"
+        );
+        assert_eq!(explode_source_name("Tincture:Sap", lookup), "Sap");
+        assert_eq!(explode_source_name("", lookup), "???");
+        assert_eq!(
+            explode_source_names(Some("Explode"), &["Tree:42".to_owned()], lookup),
+            vec!["Profane Bloom"]
+        );
+        assert_eq!(
+            explode_source_names(None, &["Tree:42".to_owned()], lookup),
+            Vec::<String>::new()
+        );
+    }
 }

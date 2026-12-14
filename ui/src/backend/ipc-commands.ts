@@ -193,8 +193,6 @@ async function invokeDialog(invoke: Invoke, request: PickRequest): Promise<strin
 /** The gem tooltip, skill choice, monster library, and skill group order commands. */
 function createSkillCommands(invoke: Invoke, edit: EditCommand): SkillCommands {
   return {
-    duplicateSkillGroup: async (groupIndex: number) =>
-      edit("duplicate_skill_group", { groupIndex }),
     getGemTooltip: async (request) =>
       parseGemTooltip(await invoke("get_gem_tooltip", { request }), "get_gem_tooltip"),
     getSkillGroupGemStates: async (groupIndex) =>
