@@ -66,20 +66,35 @@ function nextHover(
   return next;
 }
 
-/** A click pins the breakdown of a row, and a click while one is pinned clears it. */
-function togglePin(
-  prev: StatTarget | undefined,
-  next: StatTarget | undefined,
-): StatTarget | undefined {
-  if (prev === undefined) {
-    return next;
+interface TargetState {
+  readonly hovered: StatTarget | undefined;
+  readonly pinned: StatTarget | undefined;
+}
+
+const EMPTY_TARGETS: TargetState = { hovered: undefined, pinned: undefined };
+
+/** A click pins the breakdown of a row, and a click while one is pinned clears it and the hover. */
+function togglePin(prev: TargetState, next: StatTarget | undefined): TargetState {
+  if (prev.pinned !== undefined) {
+    return EMPTY_TARGETS;
   }
-  return undefined;
+  return { hovered: prev.hovered, pinned: next };
+}
+
+function updateHover(prev: TargetState, next: StatTarget | undefined): TargetState {
+  const hovered = nextHover(prev.hovered, next);
+  if (hovered === prev.hovered) {
+    return prev;
+  }
+  return { ...prev, hovered };
 }
 
 interface SidebarTargets {
   readonly hovered: StatTarget | undefined;
   readonly pinned: StatTarget | undefined;
+  /** Clears only the pinned target, keeping any active hover. */
+  readonly clearPin: () => void;
+  /** Clears both the pinned and hovered targets, dismissing the breakdown completely. */
   readonly unpin: () => void;
 }
 
@@ -113,11 +128,27 @@ function bindSidebarListeners(container: HTMLElement, listeners: SidebarListener
  * The hovered and the pinned stat rows of the sidebar. A click on a row pins its breakdown, and a
  * click while a breakdown is pinned clears it, as upstream's `SetDisplayStat`.
  */
+function clearPinned(prev: TargetState): TargetState {
+  if (prev.pinned === undefined) {
+    return prev;
+  }
+  return { ...prev, pinned: undefined };
+}
+
+function clearHovered(prev: TargetState): TargetState {
+  if (prev.hovered === undefined) {
+    return prev;
+  }
+  return { ...prev, hovered: undefined };
+}
+
 function useStatTargets(sidebarRef: RefObject<HTMLElement | null>): SidebarTargets {
-  const [hovered, setHovered] = useState<StatTarget>();
-  const [pinned, setPinned] = useState<StatTarget>();
+  const [targets, setTargets] = useState<TargetState>(EMPTY_TARGETS);
+  const clearPin = useCallback(() => {
+    setTargets(clearPinned);
+  }, []);
   const unpin = useCallback(() => {
-    setPinned(undefined);
+    setTargets(EMPTY_TARGETS);
   }, []);
   useEffect(() => {
     const sidebar = sidebarRef.current;
@@ -128,17 +159,18 @@ function useStatTargets(sidebarRef: RefObject<HTMLElement | null>): SidebarTarge
     return bindSidebarListeners(container, {
       onClick: (event) => {
         const target = targetOf(event, container);
-        setPinned((prev) => togglePin(prev, target));
+        setTargets((prev) => togglePin(prev, target));
       },
       onHover: (event) => {
-        setHovered((prev) => nextHover(prev, targetOf(event, container)));
+        const target = targetOf(event, container);
+        setTargets((prev) => updateHover(prev, target));
       },
       onHoverEnd: () => {
-        setHovered(undefined);
+        setTargets(clearHovered);
       },
     });
   }, [sidebarRef, unpin]);
-  return { hovered, pinned, unpin };
+  return { clearPin, hovered: targets.hovered, pinned: targets.pinned, unpin };
 }
 
 /**

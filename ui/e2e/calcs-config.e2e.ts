@@ -59,7 +59,7 @@ test("pins a sidebar breakdown in place and opens expanded breakdowns in Calcs",
   await expect(pinned).toHaveAttribute("data-pinned", "true");
   await expect(page.getByRole("tab", { name: "Skills" })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Escape");
-  await expect(page.locator('.sidebar-breakdown-popover[data-pinned="true"]')).toBeHidden();
+  await expect(pinned).toBeHidden();
 
   await openTab(page, "Calcs");
   const breakdown = page.getByRole("region", { name: "Stat Breakdown" });

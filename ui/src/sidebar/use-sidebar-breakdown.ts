@@ -119,6 +119,25 @@ interface SidebarBreakdown {
   readonly pinnedKey: string | undefined;
 }
 
+/** Whether a pinned stat can no longer show: its row unmounted or its breakdown is empty. */
+function isStalePin(pinned: StatTarget | undefined, cache: BreakdownCache): boolean {
+  if (pinned === undefined) {
+    return false;
+  }
+  if (!pinned.row.isConnected) {
+    return true;
+  }
+  return cache.entries.has(pinned.key) && cache.entries.get(pinned.key) === undefined;
+}
+
+/** Returns `pinned` while its row is connected and its breakdown is not known to be empty. */
+function activePin(pinned: StatTarget | undefined, cache: BreakdownCache): StatTarget | undefined {
+  if (isStalePin(pinned, cache)) {
+    return undefined;
+  }
+  return pinned;
+}
+
 /**
  * The breakdown of the hovered or pinned sidebar stat, as upstream's sidebar breakdown: a hover
  * shows it, a click pins it, and a click outside it clears it. Breakdowns load after the hover
@@ -129,20 +148,26 @@ function useSidebarBreakdown(
   getSidebarBreakdown: GetSidebarBreakdown,
   revision: number,
 ): SidebarBreakdown {
-  const { hovered, pinned, unpin } = useStatTargets(refs.sidebarRef);
-  useUnpinOutside(pinned !== undefined, unpin, refs);
+  const { clearPin, hovered, pinned, unpin } = useStatTargets(refs.sidebarRef);
   const [cache, setCache] = useState<BreakdownCache>({ entries: new Map(), revision });
   if (cache.revision !== revision) {
     setCache({ entries: new Map(), revision });
   }
-  const target = pinned ?? hovered;
-  useBreakdownFetch(getSidebarBreakdown, fetchRequest(target, pinned !== undefined), [
+  const activePinned = activePin(pinned, cache);
+  useUnpinOutside(activePinned !== undefined, unpin, refs);
+  useEffect(() => {
+    if (isStalePin(pinned, cache)) {
+      clearPin();
+    }
+  });
+  const target = activePinned ?? hovered;
+  useBreakdownFetch(getSidebarBreakdown, fetchRequest(target, activePinned !== undefined), [
     cache,
     setCache,
   ]);
   return {
-    pinnedKey: pinned?.key,
-    shown: shownBreakdown(target, pinned !== undefined, cache),
+    pinnedKey: activePinned?.key,
+    shown: shownBreakdown(target, activePinned !== undefined, cache),
   };
 }
 

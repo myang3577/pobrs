@@ -112,6 +112,16 @@ async function pin(key: string): Promise<void> {
   await settle(0);
 }
 
+/** Hovers, focuses, and clicks the value button of `key` to pin its breakdown. */
+async function hoverFocusAndPin(key: string): Promise<HTMLElement> {
+  const value = within(row(key)).getByRole("button");
+  fireEvent.mouseOver(value);
+  fireEvent.focus(value);
+  fireEvent.click(value);
+  await settle(0);
+  return value;
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
 });
@@ -166,6 +176,30 @@ describe("sidebar breakdown", () => {
     expect(breakdown()).toBeNull();
   });
 
+  it("dismisses a hovered breakdown on sidebar scroll and on window blur", async () => {
+    renderSidebar(LIFE_BREAKDOWN);
+    await hover("Life");
+    fireEvent.scroll(sidebar());
+    expect(breakdown()).toBeNull();
+    fireEvent.mouseOver(row("Life"));
+    expect(breakdown()).not.toBeNull();
+    act(() => {
+      globalThis.dispatchEvent(new Event("blur"));
+    });
+    expect(breakdown()).toBeNull();
+  });
+
+  it("places the breakdown beside the sidebar, level with the row", async () => {
+    renderSidebar(LIFE_BREAKDOWN);
+    vi.spyOn(sidebar(), "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 300, 600));
+    vi.spyOn(row("Life"), "getBoundingClientRect").mockReturnValue(new DOMRect(0, 120, 300, 16));
+    await hover("Life");
+    const { style } = shownBreakdown();
+    expect([style.left, style.top]).toStrictEqual(["308px", "120px"]);
+  });
+});
+
+describe("sidebar breakdown pinning", () => {
   it("pins the breakdown on a click of its value", async () => {
     renderSidebar(LIFE_BREAKDOWN);
     const value = within(row("Life")).getByRole("button", { name: "504" });
@@ -194,32 +228,43 @@ describe("sidebar breakdown", () => {
     expect(breakdown()).toBeNull();
   });
 
-  it("clears the pinned breakdown on Escape", async () => {
+  it("clears the pinned breakdown on Escape even while hovered and focused", async () => {
     renderSidebar(LIFE_BREAKDOWN);
-    await pin("Life");
+    await hoverFocusAndPin("Life");
+    expect(shownBreakdown().dataset["pinned"]).toBe("true");
     fireEvent.keyDown(document, { key: "Escape" });
     expect(breakdown()).toBeNull();
   });
 
-  it("dismisses a hovered breakdown on sidebar scroll and on window blur", async () => {
+  it("clears the pinned breakdown on a second click while hovered and focused", async () => {
     renderSidebar(LIFE_BREAKDOWN);
-    await hover("Life");
-    fireEvent.scroll(sidebar());
-    expect(breakdown()).toBeNull();
-    fireEvent.mouseOver(row("Life"));
-    expect(breakdown()).not.toBeNull();
-    act(() => {
-      globalThis.dispatchEvent(new Event("blur"));
-    });
+    const value = await hoverFocusAndPin("Life");
+    expect(shownBreakdown().dataset["pinned"]).toBe("true");
+    fireEvent.click(value);
     expect(breakdown()).toBeNull();
   });
 
-  it("places the breakdown beside the sidebar, level with the row", async () => {
-    renderSidebar(LIFE_BREAKDOWN);
-    vi.spyOn(sidebar(), "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 300, 600));
-    vi.spyOn(row("Life"), "getBoundingClientRect").mockReturnValue(new DOMRect(0, 120, 300, 16));
+  it("clears a pin with an empty breakdown so other rows still hover and pin", async () => {
+    const { getSidebarBreakdown } = renderSidebar();
+    await pin("Minion.Life");
+    expect(breakdown()).toBeNull();
+    expect(within(row("Minion.Life")).getByRole("button").getAttribute("aria-pressed")).toBe(
+      "false",
+    );
+    getSidebarBreakdown.mockResolvedValue(LIFE_BREAKDOWN);
     await hover("Life");
-    const { style } = shownBreakdown();
-    expect([style.left, style.top]).toStrictEqual(["308px", "120px"]);
+    expect(shownBreakdown().dataset["pinned"]).toBe("false");
+    await pin("Life");
+    expect(shownBreakdown().dataset["pinned"]).toBe("true");
+  });
+
+  it("clears a pin whose row unmounts so remaining rows still hover", async () => {
+    const { rerender } = renderSidebar(LIFE_BREAKDOWN);
+    await pin("Minion.Life");
+    expect(shownBreakdown().dataset["pinned"]).toBe("true");
+    rerender(2, { ...BUILD, sidebar: { ...SIDEBAR, minion: null } });
+    expect(breakdown()).toBeNull();
+    await hover("Life");
+    expect(shownBreakdown().dataset["pinned"]).toBe("false");
   });
 });
