@@ -252,4 +252,4 @@ export {
 };
 
 export { statChange, stubInspection } from "./fixtures/calc-inspection";
-export { stubRanker } from "./fixtures/gem-ranker";
+export { stubGemSlotSource, stubRanker } from "./fixtures/gem-ranker";

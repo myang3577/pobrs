@@ -268,6 +268,7 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::add_skill_group,
         edit::remove_skill_group,
         edit::add_gem,
+        edit::replace_gem,
         edit::remove_gem,
         edit::set_skill_group_full_dps,
         edit::set_imbued_support,

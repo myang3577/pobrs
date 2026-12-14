@@ -122,6 +122,7 @@ function renderGroupCard(
       onUpdateGroup={onUpdateGroup}
       onAddGem={noop}
       onRemoveGem={noop}
+      onReplaceGem={noop}
       onUpdateGem={noop}
     />,
   );

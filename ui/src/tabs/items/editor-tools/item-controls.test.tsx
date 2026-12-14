@@ -186,6 +186,7 @@ function skillGroupElement(game: Game, group: SkillGroupView): ReturnType<typeof
       slotImbuedElsewhere={false}
       onAddGem={noop}
       onRemoveGem={noop}
+      onReplaceGem={noop}
       onOptimiseSockets={noop}
       onSetFullDps={noop}
       onSetImbuedSupport={noop}

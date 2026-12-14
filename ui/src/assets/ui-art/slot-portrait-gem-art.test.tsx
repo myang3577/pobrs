@@ -1,5 +1,5 @@
 // Test fixtures mirror Rust SpriteRect fields (`x`, `y`, `w`, `h`) and Option::None `null`.
-/* oxlint-disable eslint/id-length, eslint/no-magic-numbers, unicorn/no-null */
+/* oxlint-disable eslint/id-length, unicorn/no-null */
 
 import type { GameAssetManifest, GemOption, GemView, ItemView } from "../../backend/types";
 import { describe, expect, it, vi } from "vitest";
@@ -7,7 +7,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { imageSrcs, withManifest } from "./resolvers/test-helpers";
 import { ClassPortrait } from "./ClassPortrait";
 import { DollSlot } from "../../tabs/items/doll/DollSlot";
-import { GemPicker } from "../../tabs/skills/picker/GemPicker";
+import { GemSelect } from "../../tabs/skills/gem-select/GemSelect";
 import { ItemList } from "../../tabs/items/ItemList";
 import { gemRowTable } from "../../testing/fixtures/gem-row";
 import { parseMockItemCraftState } from "../../backend/mock-build/item-controls";
@@ -77,7 +77,7 @@ const ARC_OPTION: GemOption = {
   skill_id: "ArcPlayer",
   tags: ["Lightning", "Spell"],
 };
-const ARC_LIST = { error: "", items: [ARC_OPTION], status: "ready" } as const;
+const ARC_LIST = { error: undefined, items: [ARC_OPTION], status: "ready" } as const;
 const ARC_GEM_VIEW: GemView = {
   corruption: null,
   count: 1,
@@ -161,46 +161,46 @@ describe("classPortrait and slot silhouette icons", () => {
   });
 });
 
-function labelOfGem(name: string): HTMLElement {
-  const textNode = screen.getByText(name);
-  return textNode.closest("label") ?? textNode;
-}
-
-describe("poE 2 gem icons and hover artwork", () => {
-  it("renders PoE 2 gem sprite icon and toggles hover preview on GemRow mouse hover", () => {
+describe("poE 2 gem hover artwork", () => {
+  it("shows the gem artwork in the hover preview of a gem row", () => {
     const { container } = withManifest(
       "poe2",
       POE2_MANIFEST,
       gemRowTable(ARC_GEM_VIEW, { game: "poe2" }),
     );
-    expect(container.querySelectorAll(".gem-art-tile")).toHaveLength(1);
     expect(container.querySelector(".gem-hover-preview")).toBeNull();
-    const rowLabel = labelOfGem("Arc");
-    fireEvent.mouseEnter(rowLabel);
-    expect(container.querySelector(".gem-hover-preview")).not.toBeNull();
-    fireEvent.mouseLeave(rowLabel);
+    const name = screen.getByRole("combobox", { name: "Gem name of Arc" });
+    fireEvent.mouseEnter(name);
+    expect(container.querySelector(".gem-hover-preview .gem-hover-art")).not.toBeNull();
+    fireEvent.mouseLeave(name);
     expect(container.querySelector(".gem-hover-preview")).toBeNull();
   });
 
-  it("renders PoE 2 gem sprite icon and toggles hover preview on GemPicker", () => {
+  it("shows the gem artwork in the hover preview of a gem of the gem list", () => {
     const { container } = withManifest(
       "poe2",
       POE2_MANIFEST,
-      <GemPicker
+      <GemSelect
+        label="Gem name for Main"
         groupIndex={0}
-        groupTitle="Main"
+        gemIndex={0}
+        gem={undefined}
         gems={ARC_LIST}
         ranker={POE2_RANKER}
-        onPick={vi.fn<(gem: GemOption) => void>()}
-        addingRanked={false}
-        onAddRanked={vi.fn<() => void>()}
+        disabled={false}
+        newGroupFocus={false}
+        onChoose={vi.fn<(gem: GemOption) => Promise<boolean>>()}
+        onRemove={vi.fn<() => void>()}
+        onHover={vi.fn<() => void>()}
+        onHoverEnd={vi.fn<() => void>()}
+        onNote={undefined}
       />,
     );
-    expect(container.querySelectorAll(".gem-art-tile")).toHaveLength(1);
-    expect(container.querySelector(".gem-hover-preview")).toBeNull();
-    fireEvent.mouseEnter(screen.getByRole("button", { name: /^Arc/u }));
-    expect(container.querySelector(".gem-hover-preview")).not.toBeNull();
-    fireEvent.mouseLeave(screen.getByRole("button", { name: /^Arc/u }));
+    fireEvent.focus(screen.getByRole("combobox", { name: "Gem name for Main" }));
+    const arc = screen.getByRole("option", { name: "Arc" });
+    fireEvent.mouseEnter(arc);
+    expect(container.querySelector(".gem-hover-preview .gem-hover-art")).not.toBeNull();
+    fireEvent.mouseLeave(arc);
     expect(container.querySelector(".gem-hover-preview")).toBeNull();
   });
 });

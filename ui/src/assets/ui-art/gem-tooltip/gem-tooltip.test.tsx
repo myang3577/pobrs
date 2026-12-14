@@ -86,7 +86,7 @@ describe("gem hover tooltip", () => {
   it("shows the mock tooltip of a hovered gem in the Skills tab", async () => {
     await renderLoadedPoe1();
     openTab("Skills");
-    const name = await screen.findByText("Cleave");
+    const name = await screen.findByRole("combobox", { name: "Gem name of Cleave" });
     expect(name.className).toContain("gem-color-str");
     fireEvent.mouseEnter(name);
     const tooltip = await screen.findByRole("tooltip");

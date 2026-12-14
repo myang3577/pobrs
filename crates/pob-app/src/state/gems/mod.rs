@@ -27,6 +27,7 @@ pub use group_detail::{
     GroupSockets, ItemSockets, OptimiseSockets, SkillEditPreview, gem_error, group_sockets,
     optimise_sockets_states,
 };
+pub(crate) use group_detail::{chosen_gem_spec, place_gem, unplace_gem};
 pub use groups::{GemPaste, SkillGroupPaste};
 pub use monsters::{MonsterLibrary, MonsterOption};
 pub(crate) use options::new_gem_defaults;

@@ -9,9 +9,12 @@ use pob_core::build_xml::{
 use pob_core::codec::encode_share_code;
 
 use super::AppState;
-use super::gems::{GemPick, MAX_FORM_LEVEL, new_gem_defaults};
+use super::gems::GemPick;
 use crate::export::export_xml;
 use crate::{AppError, GameBundle};
+
+/// The level of a new gem that the game data does not know.
+const UNKNOWN_GEM_LEVEL: u32 = 20;
 
 /// The active spec. Spec IDs are 1-based positions. An unknown ID selects the first spec.
 pub(super) fn active_spec_mut(doc: &mut BuildDocument) -> Option<&mut TreeSpec> {
@@ -303,62 +306,42 @@ impl AppState {
     }
 
     /// Adds a gem to a skill group of the active skill set. The gem is resolved by
-    /// `pick.gem_id`, then `pick.skill_id`, then `pick.name`. A missing level or quality is the
-    /// default of the Gem Options of the build, which for `PoE` 2 can also corrupt the gem.
+    /// `pick.gem_id`, then `pick.skill_id`, then `pick.name`. It has the default level and
+    /// quality of the Gem Options of the build, which for `PoE` 2 can also corrupt the gem. A gem
+    /// that the game data does not know keeps its name, at level 20.
     ///
     /// # Errors
     ///
     /// Returns an error if no build is imported, the gem name is empty, the group does not exist,
     /// or an item or a passive grants the group (`PoE` 1).
-    pub fn add_gem(
-        &mut self,
-        group_index: usize,
-        pick: &GemPick<'_>,
-        level: Option<u32>,
-        quality: Option<u32>,
-    ) -> Result<(), AppError> {
+    pub fn add_gem(&mut self, group_index: usize, pick: &GemPick<'_>) -> Result<(), AppError> {
         self.recorded(|state| {
             let trimmed = pick.name.trim();
             if trimmed.is_empty() {
                 return Err(AppError::InvalidInput("gem name is empty".to_owned()));
             }
             let doc = state.active_build_ref()?;
-            let game = doc.game;
             let next_gem = active_skill_set_ref(doc)
                 .and_then(|set| set.groups.get(group_index))
                 .map_or(0, |group| group.gems.len());
             state.check_gem_editable(group_index, next_gem)?;
-            let ids = state.resolve_gem(
-                game,
-                &GemPick {
-                    name: trimmed,
-                    ..*pick
+            let pick = GemPick {
+                name: trimmed,
+                ..*pick
+            };
+            let gem = match state.chosen_gem(group_index, next_gem, &pick)? {
+                Some(gem) => gem,
+                None => GemSpec {
+                    name_spec: trimmed.to_owned(),
+                    level: Some(UNKNOWN_GEM_LEVEL),
+                    quality: Some(doc.gem_options.default_gem_quality),
+                    enabled: true,
+                    count: 1,
+                    enable_global1: true,
+                    enable_global2: true,
+                    ..GemSpec::default()
                 },
-            );
-            let defaults = ids.as_ref().and_then(|(gem_id, _)| {
-                let data = &state.bundle(game)?.data;
-                Some(new_gem_defaults(doc, data, data.gem_by_id(gem_id)?))
-            });
-            let (gem_id, skill_id) = match ids {
-                Some((gem, skill)) => (Some(gem), Some(skill)),
-                None => (None, None),
             };
-            let mut gem = GemSpec {
-                name_spec: trimmed.to_owned(),
-                skill_id,
-                gem_id,
-                enabled: true,
-                count: 1,
-                enable_global1: true,
-                enable_global2: true,
-                ..GemSpec::default()
-            };
-            if let Some(defaults) = defaults {
-                defaults.apply(&mut gem);
-            }
-            let fallback_quality = doc.gem_options.default_gem_quality;
-            gem.level = Some(level.or(gem.level).unwrap_or(20).clamp(1, MAX_FORM_LEVEL));
-            gem.quality = Some(quality.unwrap_or(fallback_quality).clamp(0, 100));
             skill_group_mut(state.active_build_mut()?, group_index)?
                 .gems
                 .push(gem);

@@ -1,10 +1,10 @@
 // The hover card and its optional art banner are one unit.
 /* oxlint-disable react/no-multi-comp */
 
+import type { JSX, ReactNode } from "react";
 import { resolveGemBackground, resolveGemIcon } from "./resolvers/gem-art";
 import { GemTooltipCard } from "./gem-tooltip/GemTooltipCard";
 import type { GemTooltipTarget } from "./gem-tooltip/gem-tooltip-loader";
-import type { JSX } from "react";
 import { SpriteIcon } from "./SpriteIcon";
 import { useAssetManifest } from "./resolvers/asset-context-state";
 import { useGemTooltip } from "./gem-tooltip/gem-tooltip-loader";
@@ -50,17 +50,23 @@ function GemArtBanner({ nameSpec, skillId }: GemArtBannerProps): JSX.Element | u
   );
 }
 
+interface GemHoverPreviewProps extends GemTooltipTarget {
+  /** Lines below the gem tooltip, such as the stat changes of choosing the gem. */
+  readonly children?: ReactNode | undefined;
+}
+
 /**
  * The hover card of a hovered or focused gem in `PoE` 1 and `PoE` 2: the `PoE` 2 artwork banner
  * when available, and the gem tooltip of the active game.
  */
-function GemHoverPreview(target: GemTooltipTarget): JSX.Element {
+function GemHoverPreview({ children, ...target }: GemHoverPreviewProps): JSX.Element {
   const { game } = useAssetManifest();
   const state = useGemTooltip(game, target);
   return (
     <div className="gem-hover-preview" role="tooltip">
       <GemArtBanner nameSpec={target.nameSpec} skillId={target.skillId} />
       <GemTooltipCard nameSpec={target.nameSpec} state={state} />
+      {children}
     </div>
   );
 }

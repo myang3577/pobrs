@@ -7,6 +7,7 @@ import type {
   GemOptions,
   GemRankingResult,
   RankGemsInput,
+  ReplaceGemInput,
   SkillChoices,
   SkillGroupView,
   UpdateGemInput,
@@ -381,6 +382,8 @@ interface IpcClient extends TopicCommands {
   addSkillGroup: (label: string | null, slot: string | null) => Promise<BuildView>;
   removeSkillGroup: (groupIndex: number) => Promise<BuildView>;
   addGem: (input: AddGemInput) => Promise<BuildView>;
+  /** Replaces a gem of a group with another gem. It keeps the quality, count, and states. */
+  replaceGem: (input: ReplaceGemInput) => Promise<BuildView>;
   removeGem: (groupIndex: number, gemIndex: number) => Promise<BuildView>;
   updateGem: (input: UpdateGemInput) => Promise<BuildView>;
   updateSkillGroup: (input: UpdateSkillGroupInput) => Promise<BuildView>;
@@ -474,6 +477,7 @@ export type {
   GemOption,
   GemView,
   RankGemsInput,
+  ReplaceGemInput,
   GemRankEntry,
   GemRankStat,
   GemRankingResult,

@@ -129,9 +129,7 @@ async function setupAlternateCalcsSkill(): Promise<Awaited<ReturnType<typeof ren
   await client.addGem({
     gemId: "Gems/Fireball",
     groupIndex: 1,
-    level: 20,
     nameSpec: "Fireball",
-    quality: 0,
     skillId: "Fireball",
   });
   // Trigger a UI edit so the workbench refreshes with the added Spells group.
@@ -204,9 +202,7 @@ describe("sidebar persistent buff toggles", () => {
     await client.addGem({
       gemId: "Gems/HeraldOfAsh",
       groupIndex: 1,
-      level: 20,
       nameSpec: "Herald of Ash",
-      quality: 0,
       skillId: "HeraldOfAsh",
     });
     // A UI edit refreshes the build view with the new group.

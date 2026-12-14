@@ -75,20 +75,19 @@ impl DesktopState {
     pub(crate) fn rank_gems(
         &self,
         group_index: usize,
+        gem_index: usize,
         stat: GemRankStat,
-        level: Option<u32>,
-        quality: Option<u32>,
     ) -> Result<GemRankingResult, String> {
         let snapshot = {
             let mut state = self.lock()?;
             if let Some(hit) = state
-                .cached_gem_ranking(group_index, stat, level, quality)
+                .cached_gem_ranking(group_index, gem_index, stat)
                 .map_err(|err| err.to_string())?
             {
                 return Ok(hit);
             }
             state
-                .gem_ranking_snapshot(group_index, level, quality)
+                .gem_ranking_snapshot(group_index, gem_index)
                 .map_err(|err| err.to_string())?
         };
         let batch = snapshot
@@ -151,13 +150,12 @@ pub(crate) async fn get_skill_group_gem_states(
 #[tauri::command]
 pub(crate) async fn rank_gems(
     group_index: usize,
+    gem_index: usize,
     stat: GemRankStat,
-    level: Option<u32>,
-    quality: Option<u32>,
     state: State<'_, DesktopState>,
 ) -> Result<GemRankingResult, String> {
     run_blocking(state, move |desktop| {
-        desktop.rank_gems(group_index, stat, level, quality)
+        desktop.rank_gems(group_index, gem_index, stat)
     })
     .await
 }

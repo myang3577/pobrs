@@ -22,6 +22,7 @@ import {
   addSkillGroup,
   removeGem,
   removeSkillGroup,
+  replaceGem,
   setImbuedSupport,
   setMainSocketGroup,
   setSkillGroupFullDps,
@@ -144,6 +145,7 @@ function mockGemTooltip(loaded: ReadonlySet<Game>, request: GemTooltipRequest): 
 type SkillMockCommands = Pick<
   IpcClient,
   | "addGem"
+  | "replaceGem"
   | "addSkillGroup"
   | "getGemTooltip"
   | "getSkillGroupGemStates"
@@ -210,6 +212,7 @@ function createSkillMockCommands(
     removeAllSkillGroups: async () => edit(removeAllSkillGroups),
     removeGem: async (groupIndex, gemIndex) =>
       edit((build) => removeGem(build, groupIndex, gemIndex)),
+    replaceGem: async (input) => edit((build) => replaceGem(build, input)),
     removeSkillGroup: async (groupIndex) => edit((build) => removeSkillGroup(build, groupIndex)),
     setGemOptions: async (options) => edit((build) => setGemOptions(build, options)),
     setImbuedSupport: async (groupIndex, imbuedSupport) =>

@@ -290,7 +290,7 @@ fn a_group_of_an_item_cannot_be_deleted_or_changed() -> TestResult {
 
     // The user can use the group, and in PoE 2 can add supports to it.
     state.set_skill_group_full_dps(1, true)?;
-    state.add_gem(1, &GemPick::named("Wolves"), Some(1), Some(0))?;
+    state.add_gem(1, &GemPick::named("Wolves"))?;
     state.remove_gem(1, 1)?;
     Ok(())
 }

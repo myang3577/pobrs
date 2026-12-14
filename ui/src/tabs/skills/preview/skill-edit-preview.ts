@@ -22,13 +22,17 @@ interface Loaded {
   readonly deltas: readonly StatDelta[];
 }
 
+/** The edit of `kind`. `gemId` is the gem of a gem choice. */
 function editOf(
   kind: SkillEditPreview["kind"],
-  groupIndex: number,
-  gemIndex: number,
+  [groupIndex, gemIndex]: readonly [number, number],
+  gemId: string,
 ): SkillEditPreview {
   if (kind === "toggle_group") {
     return { group_index: groupIndex, kind };
+  }
+  if (kind === "choose_gem") {
+    return { gem_id: gemId, gem_index: gemIndex, group_index: groupIndex, kind };
   }
   return { gem_index: gemIndex, group_index: groupIndex, kind };
 }
@@ -48,20 +52,21 @@ async function deltasOrNone(
 
 /**
  * The stat changes of an edit, once they load. A failed preview has no changes. A new build
- * revision loads them again, so the changes of an older build do not show.
+ * revision loads them again, so the changes of an older build do not show. `gemId` is the gem of
+ * a gem choice.
  */
 function useSkillEditPreview(
   kind: SkillEditPreview["kind"],
-  groupIndex: number,
-  gemIndex: number,
+  [groupIndex, gemIndex]: readonly [number, number],
+  gemId = "",
 ): readonly StatDelta[] | undefined {
   const { load, revision } = useContext(SkillEditPreviewContext);
-  const key = `${revision}:${kind}:${groupIndex}:${gemIndex}`;
+  const key = `${revision}:${kind}:${groupIndex}:${gemIndex}:${gemId}`;
   const [loaded, setLoaded] = useState<Loaded>();
   useEffect(() => {
     let live = true;
     async function fetchDeltas(source: PreviewSkillEdit): Promise<void> {
-      const deltas = await deltasOrNone(source, editOf(kind, groupIndex, gemIndex));
+      const deltas = await deltasOrNone(source, editOf(kind, [groupIndex, gemIndex], gemId));
       if (live) {
         setLoaded({ deltas, key });
       }
@@ -72,7 +77,7 @@ function useSkillEditPreview(
     return (): void => {
       live = false;
     };
-  }, [gemIndex, groupIndex, key, kind, load]);
+  }, [gemId, gemIndex, groupIndex, key, kind, load]);
   if (loaded?.key !== key) {
     return undefined;
   }

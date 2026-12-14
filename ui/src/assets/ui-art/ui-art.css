@@ -199,26 +199,7 @@
   object-position: center top;
 }
 
-/* PoE 2 Skill & Support Gem icon tiles and hover preview artwork. */
-.gem-art-tile {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  margin-right: 0.35rem;
-  vertical-align: middle;
-  border-radius: 3px;
-  overflow: hidden;
-  background: #0d0f14;
-}
-
-.gem-art-frame {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
+/* PoE 2 gem hover preview artwork. */
 .gem-hover-preview {
   position: relative;
   display: inline-block;

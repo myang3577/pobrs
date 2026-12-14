@@ -2,16 +2,16 @@
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { Game, GemView, UpdateGemInput } from "../../../backend/types";
-import type { JSX, MouseEventHandler } from "react";
 import { GemCorruptionSelect } from "./GemCorruptionSelect";
 import { GemCountField } from "./GemCountField";
 import { GemEnabledToggle } from "./GemEnabledToggle";
 import { GemLevelQualityField } from "./GemLevelQualityField";
-import { GemNameCell } from "./GemNameCell";
+import { GemNameCell } from "../gem-select/GemNameCell";
 import { GemQualityField } from "./GemQualityField";
+import type { GemSlotSource } from "../gem-select/GemNameCell";
+import type { JSX } from "react";
 import { VaalSkillToggles } from "./VaalSkillToggles";
 
 const GEM_LEVEL_MIN = 1;
@@ -25,6 +25,7 @@ const POE2_COLUMNS = 8;
 
 interface GemRowProps {
   readonly game: Game;
+  readonly source: GemSlotSource;
   readonly gem: GemView;
   readonly groupIndex: number;
   readonly gemIndex: number;
@@ -44,21 +45,38 @@ interface GemRowProps {
   readonly onEditNote?: ((groupIndex: number, gemIndex: number) => void) | undefined;
 }
 
-/** Opens the note editor on Shift + right-click, when the gem has a note. */
-function noteMenu(
+/** Opens the note editor of the gem, when the gem has a note. */
+function noteOpener(
   onEditNote: GemRowProps["onEditNote"],
   groupIndex: number,
   gemIndex: number,
-): MouseEventHandler | undefined {
+): (() => void) | undefined {
   if (onEditNote === undefined) {
     return undefined;
   }
-  return (event) => {
-    if (event.shiftKey) {
-      event.preventDefault();
-      onEditNote(groupIndex, gemIndex);
-    }
+  return () => {
+    onEditNote(groupIndex, gemIndex);
   };
+}
+
+/** The `x` of the gem, which removes it (`Remove this gem.`). */
+function renderRemoveCell({ gem, gemIndex, groupIndex, onRemoveGem }: GemRowProps): JSX.Element {
+  return (
+    <td>
+      <button
+        type="button"
+        className="gem-delete"
+        aria-label={`Remove gem ${gem.name_spec}`}
+        title="Remove this gem."
+        disabled={gem.is_granted}
+        onClick={() => {
+          void onRemoveGem(groupIndex, gemIndex);
+        }}
+      >
+        x
+      </button>
+    </td>
+  );
 }
 
 function columnCount(game: Game): number {
@@ -88,30 +106,20 @@ function GemRow(props: GemRowProps): JSX.Element {
   return (
     <>
       <tr className={rowClass(gem)}>
-        <td>
-          <button
-            type="button"
-            className="gem-delete"
-            aria-label={`Remove gem ${gem.name_spec}`}
-            title="Remove this gem."
-            disabled={gem.is_granted}
-            onClick={() => {
-              void props.onRemoveGem(groupIndex, gemIndex);
-            }}
-          >
-            x
-          </button>
-        </td>
+        {renderRemoveCell(props)}
         <GemNameCell
+          source={props.source}
           gem={gem}
-          level={level}
-          quality={quality}
+          label={`Gem name of ${gem.name_spec}`}
           groupIndex={groupIndex}
           gemIndex={gemIndex}
           highlighted={props.highlighted}
           onHover={props.onHover}
           onHoverEnd={props.onHoverEnd}
-          onContextMenu={noteMenu(props.onEditNote, groupIndex, gemIndex)}
+          onRemove={() => {
+            void props.onRemoveGem(groupIndex, gemIndex);
+          }}
+          onNote={noteOpener(props.onEditNote, groupIndex, gemIndex)}
         />
         <td>
           <GemLevelQualityField

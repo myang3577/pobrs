@@ -18,6 +18,7 @@ import type {
   LoadoutSelection,
   PartyEdit,
   RankGemsInput,
+  ReplaceGemInput,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
   SetKind,
@@ -124,6 +125,7 @@ function createEditCommands(invoke: Invoke): EditCommands {
     removeSkillGroup: async (groupIndex: number) => edit("remove_skill_group", { groupIndex }),
     renameSet: async (kind: SetKind, setId: number, title: string) =>
       edit("rename_set", { kind, setId, title }),
+    replaceGem: async (input: ReplaceGemInput) => edit("replace_gem", { ...input }),
     setActiveConfigSet: async (setId: number) => edit("set_active_config_set", { setId }),
     setActiveItemSet: async (setId: number) => edit("set_active_item_set", { setId }),
     setActiveSkillSet: async (setId: number) => edit("set_active_skill_set", { setId }),
@@ -204,11 +206,8 @@ function createTauriClient(invoke: Invoke): IpcClient {
       parseUniqueItemOptions(await invoke("list_uniques", { game }), "list_uniques"),
     loadGameData: async (game: Game, dir: string) =>
       parseAppStatus(await invoke("load_game_data", { dir, game }), "load_game_data"),
-    rankGems: async ({ groupIndex, level, quality, stat }: RankGemsInput) =>
-      parseGemRankingResult(
-        await invoke("rank_gems", { groupIndex, level, quality, stat }),
-        "rank_gems",
-      ),
+    rankGems: async ({ gemIndex, groupIndex, stat }: RankGemsInput) =>
+      parseGemRankingResult(await invoke("rank_gems", { gemIndex, groupIndex, stat }), "rank_gems"),
     rankItems: async (stat: string, texts: readonly string[], slot: string | null) =>
       parseRanking(await invoke("rank_items", { slot, stat, texts }), "rank_items"),
     switchGame: async (game: Game) =>

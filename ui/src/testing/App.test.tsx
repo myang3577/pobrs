@@ -140,7 +140,9 @@ describe("workbench", () => {
     await importBuild(POE1_XML);
 
     openTab("Skills");
-    expect(screen.getByText("Melee Physical Damage")).toBeInstanceOf(HTMLElement);
+    expect(
+      screen.getByRole("combobox", { name: "Gem name of Melee Physical Damage" }),
+    ).toHaveProperty("value", "Melee Physical Damage");
     expect(screen.getByLabelText<HTMLSelectElement>("Socketed in of Main").value).toBe("Weapon 1");
     openTab("Items");
     expect(screen.getByLabelText("Item text").textContent).toContain("+10 to Strength");

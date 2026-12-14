@@ -3,6 +3,7 @@
 import type { Game, GemView, UpdateGemInput } from "../../backend/types";
 import { GemRow } from "../../tabs/skills/gem-row/GemRow";
 import type { JSX } from "react";
+import { stubGemSlotSource } from "./gem-ranker";
 import { vi } from "vitest";
 
 const FIRST_GROUP = 0;
@@ -21,6 +22,7 @@ function gemRowTable(gem: GemView, options: GemRowOptions): JSX.Element {
       <tbody>
         <GemRow
           game={options.game}
+          source={stubGemSlotSource(options.game)}
           gem={gem}
           groupIndex={options.groupIndex ?? FIRST_GROUP}
           gemIndex={0}

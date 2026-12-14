@@ -38,8 +38,36 @@ fn reports_the_stat_changes_without_changing_the_build() -> TestResult {
         gem_index: 0,
     };
     assert_eq!(state.preview_skill_edit(quality)?, []);
+    let replace = SkillEditPreview::ChooseGem {
+        group_index: 0,
+        gem_index: 0,
+        gem_id: "Gems/BigBolt".to_owned(),
+    };
+    assert!((delta_of(&state.preview_skill_edit(replace)?, "TotalDPS")? - 150.0).abs() < 1e-6);
+    // A second active gem in the main group does not change its main skill.
+    let add = SkillEditPreview::ChooseGem {
+        group_index: 0,
+        gem_index: 1,
+        gem_id: "Gems/BigBolt".to_owned(),
+    };
+    assert!(delta_of(&state.preview_skill_edit(add)?, "TotalDPS").is_err());
     assert_eq!(state.active_build_ref()?, &before);
     assert!(!state.can_undo());
+    Ok(())
+}
+
+#[test]
+fn rejects_an_unknown_gem() -> TestResult {
+    let state = calc_state(GROUPS)?;
+    let unknown = SkillEditPreview::ChooseGem {
+        group_index: 0,
+        gem_index: 0,
+        gem_id: "Gems/Unknown".to_owned(),
+    };
+    assert!(matches!(
+        state.preview_skill_edit(unknown),
+        Err(AppError::InvalidInput(_))
+    ));
     Ok(())
 }
 
@@ -51,6 +79,11 @@ fn rejects_a_missing_group_or_gem() -> TestResult {
         SkillEditPreview::ToggleGem {
             group_index: 0,
             gem_index: 1,
+        },
+        SkillEditPreview::ChooseGem {
+            group_index: 0,
+            gem_index: 2,
+            gem_id: "Gems/BigBolt".to_owned(),
         },
     ];
     for edit in missing {

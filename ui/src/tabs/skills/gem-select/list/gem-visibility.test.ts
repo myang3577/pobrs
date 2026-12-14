@@ -5,10 +5,10 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { describe, expect, it } from "vitest";
-import type { GemOption } from "../../../backend/types";
-import type { GemOptions } from "../../../backend/types/gems";
-import { NEW_TAB_GEM_OPTIONS } from "../options/gem-option-choices";
-import { isListed } from "./gem-filters";
+import type { GemOption } from "../../../../backend/types";
+import type { GemOptions } from "../../../../backend/types/gems";
+import { NEW_TAB_GEM_OPTIONS } from "../../options/gem-option-choices";
+import { isListed } from "./gem-search";
 
 type Listed = Pick<GemOption, "is_exceptional" | "is_support" | "level_requirement" | "listing">;
 

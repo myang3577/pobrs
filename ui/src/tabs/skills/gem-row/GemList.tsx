@@ -5,6 +5,8 @@ import type { ComponentProps, JSX } from "react";
 import type { Game, GemView, GroupGemStates } from "../../../backend/types";
 import { useCallback, useState } from "react";
 import { GemRow } from "./GemRow";
+import type { GemSlotSource } from "../gem-select/GemNameCell";
+import { NewGemRow } from "./NewGemRow";
 import type { PlannerNoteEdits } from "../../../shared/planner-note/use-planner-note";
 import { supportHighlight } from "./support-highlight";
 import { usePlannerNoteEditor } from "../../../shared/planner-note/use-planner-note";
@@ -18,6 +20,8 @@ type EditNote = NonNullable<ComponentProps<typeof GemRow>["onEditNote"]>;
 
 interface GemListProps extends GemRowHandlers {
   readonly game: Game;
+  readonly source: GemSlotSource;
+  readonly groupTitle: string;
   readonly gems: readonly GemView[];
   readonly groupIndex: number;
   /** Whether each gem is in a socket of its color (`PoE` 1). */
@@ -45,7 +49,10 @@ function noteHandler(
   };
 }
 
-/** The gem slots of the selected group under the upstream column headers. */
+/**
+ * The gem slots of the selected group under the upstream column headers, and the slot after the
+ * last gem, which adds a gem.
+ */
 function GemList(props: GemListProps): JSX.Element {
   const { game, gems, groupIndex } = props;
   const notes = usePlannerNoteEditor(props.noteEdits);
@@ -75,6 +82,7 @@ function GemList(props: GemListProps): JSX.Element {
             <GemRow
               key={key}
               game={game}
+              source={props.source}
               gem={gem}
               groupIndex={groupIndex}
               gemIndex={gemIndex}
@@ -88,6 +96,13 @@ function GemList(props: GemListProps): JSX.Element {
               onEditNote={handleEditNote}
             />
           ))}
+          <NewGemRow
+            game={game}
+            source={props.source}
+            groupIndex={groupIndex}
+            gemIndex={gems.length}
+            groupTitle={props.groupTitle}
+          />
         </tbody>
       </table>
       {notes.element}

@@ -37,6 +37,7 @@ function renderSkillGroupCard(group: SkillGroupView, options: CardOptions = {}):
       onOptimiseSockets={action}
       onUpdateGroup={action}
       onAddGem={action}
+      onReplaceGem={action}
       onRemoveGem={action}
       onUpdateGem={action}
     />,

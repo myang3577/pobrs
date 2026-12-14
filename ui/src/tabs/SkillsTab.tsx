@@ -111,6 +111,7 @@ function SkillsTab(props: SkillsTabProps): JSX.Element {
                   onOptimiseSockets={edits.handleOptimiseSockets}
                   onUpdateGroup={edits.handleUpdateSkillGroup}
                   onAddGem={edits.handleAddGem}
+                  onReplaceGem={edits.handleReplaceGem}
                   onRemoveGem={edits.handleRemoveGem}
                   onUpdateGem={edits.handleUpdateGem}
                   noteEdits={edits}

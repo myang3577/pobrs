@@ -29,7 +29,6 @@ import {
   expectString,
   invalidResponse,
   parseGemColor,
-  parseGemListing,
   parseStringArray,
 } from "../primitives";
 import type { JsonObject } from "../primitives";
@@ -55,17 +54,10 @@ function isGemRankStat(value: unknown): value is GemRankStat {
 function parseGemRankEntry(value: unknown, command: string, index: number): GemRankEntry {
   const obj = expectRecord(value, command, `entries[${index}]`);
   return {
-    color: parseGemColor(obj, command),
-    delta: expectNumber(obj, "delta", command),
+    delta: expectNullableNumber(obj, "delta", command),
     gem_id: expectString(obj, "gem_id", command),
     is_support: expectBoolean(obj, "is_support", command),
-    level: expectCount(obj, "level", command),
-    listing: parseGemListing(obj, command),
     name: expectString(obj, "name", command),
-    quality: expectCount(obj, "quality", command),
-    relative_delta: expectNumber(obj, "relative_delta", command),
-    skill_id: expectString(obj, "skill_id", command),
-    tags: parseStringArray(obj, "tags", command),
   };
 }
 
@@ -77,10 +69,10 @@ function parseGemRankingResult(value: unknown, command: string): GemRankingResul
     throw invalidResponse(command, "expected 'stat' to be a gem rank stat");
   }
   return {
-    baseline_value: expectNumber(obj, "baseline_value", command),
     entries: expectArray(obj, "entries", command).map((entry, idx) =>
       parseGemRankEntry(entry, command, idx),
     ),
+    gem_index: expectCount(obj, "gem_index", command),
     group_index: expectCount(obj, "group_index", command),
     stat,
   };

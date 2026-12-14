@@ -7,6 +7,7 @@ import type {
   AddGemInput,
   BuildView,
   ClassChangeInput,
+  ReplaceGemInput,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
   SkillGroupView,
@@ -172,8 +173,6 @@ function addGem(build: BuildView, input: AddGemInput): BuildView {
   }
   const known = findMockGem(build.game, { ...input, nameSpec: trimmed });
   const isSupport = known?.is_support ?? trimmed.endsWith(" Support");
-  const level = input.level ?? mockDefaultGemLevel(build, known);
-  const quality = input.quality ?? build.gem_options.default_gem_quality;
   return updateGroup(build, input.groupIndex, (group) => {
     const gems = [
       ...group.gems,
@@ -185,14 +184,33 @@ function addGem(build: BuildView, input: AddGemInput): BuildView {
         err_msg: null,
         is_granted: false,
         is_support: isSupport,
-        level: Math.min(40, Math.max(1, Math.round(level))),
-        name_spec: trimmed,
-        quality: Math.min(100, Math.max(0, Math.round(quality))),
+        level: mockDefaultGemLevel(build, known),
+        name_spec: known?.name ?? trimmed,
+        quality: build.gem_options.default_gem_quality,
         vaal_skills: [],
       },
     ];
     return { ...group, ...mockActiveSkills(gems), gems };
   });
+}
+
+/** Mirrors desktop `replace_gem`: the new gem keeps the quality, count, and states of the gem. */
+function replaceGem(build: BuildView, input: ReplaceGemInput): BuildView {
+  const known = findMockGem(build.game, input);
+  if (known === undefined) {
+    throw new Error(`invalid input: unknown gem ${input.nameSpec}`);
+  }
+  const replaced = updateGemAt(build, [input.groupIndex, input.gemIndex], (gem) => ({
+    ...gem,
+    color: known.color,
+    is_support: known.is_support,
+    level: mockDefaultGemLevel(build, known),
+    name_spec: known.name,
+  }));
+  return updateGroup(replaced, input.groupIndex, (group) => ({
+    ...group,
+    ...mockActiveSkills(group.gems),
+  }));
 }
 
 function setSkillGroupFullDps(
@@ -257,6 +275,7 @@ export {
   changeClass,
   withClassState,
   addGem,
+  replaceGem,
   addSkillGroup,
   removeGem,
   removeSkillGroup,

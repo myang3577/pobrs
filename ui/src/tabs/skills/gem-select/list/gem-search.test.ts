@@ -1,29 +1,29 @@
 // Search positions read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
+import { NAME_SORT, orderGems } from "./gem-list";
 import { describe, expect, it } from "vitest";
-import type { GemOption } from "../../../backend/types";
-import { filterGems } from "../picker/gem-filters";
+import type { GemOption } from "../../../../backend/types";
 
-type SearchGem = Pick<GemOption, "color" | "listing" | "is_support" | "name" | "tags">;
+type SearchGem = Pick<GemOption, "gem_id" | "name" | "tags">;
 
-function gem(name: string, tags: readonly string[], isSupport = false): SearchGem {
-  return { color: "int", is_support: isSupport, listing: "listed", name, tags };
+function gem(name: string, tags: readonly string[]): SearchGem {
+  return { gem_id: `Gems/${name}`, name, tags };
 }
 
 const GEMS: readonly SearchGem[] = [
   gem("Anger", ["aura", "fire", "grants_active_skill", "intelligence"]),
   gem("Arc", ["grants_active_skill", "intelligence", "lightning", "spell"]),
   gem("Arctic Armour", ["cold", "grants_active_skill"]),
-  gem("Cold to Fire", ["cold", "fire", "support"], true),
+  gem("Cold to Fire", ["cold", "fire", "support"]),
   gem("Dark Pact", ["area", "grants_active_skill", "spell"]),
   gem("Fireball", ["fire", "grants_active_skill", "spell"]),
-  gem("Hypothermia", ["cold", "support"], true),
+  gem("Hypothermia", ["cold", "support"]),
   gem("Wall of Force", ["area", "grants_active_skill"]),
 ];
 
 function search(query: string): readonly string[] {
-  return filterGems(GEMS, { color: "all", kind: "all", query }).map(({ name }) => name);
+  return orderGems(GEMS, query, NAME_SORT).map(({ name }) => name);
 }
 
 describe("gem search", () => {

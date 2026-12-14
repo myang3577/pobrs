@@ -18,6 +18,7 @@ import type { PreviewSkillEdit } from "../preview/skill-edit-preview";
 import type { ReactNode } from "react";
 import { SkillEditPreviewContext } from "../preview/skill-edit-preview";
 import { plainGem } from "../../../testing/fixtures/gems";
+import { stubGemSlotSource } from "../../../testing/test-support";
 
 async function ok(): Promise<boolean> {
   await Promise.resolve();
@@ -56,8 +57,12 @@ function headers(): string[] {
   return screen.getAllByRole("columnheader").map((header) => header.textContent);
 }
 
+function nameBox(name: string): HTMLElement {
+  return screen.getByRole("combobox", { name: `Gem name of ${name}` });
+}
+
 function nameCell(name: string): HTMLElement | null {
-  return screen.getByRole("button", { name }).closest("td");
+  return nameBox(name).closest("td");
 }
 
 function renderGem(gem: GemView, game: Game = "poe2", matchesSocket = false): Mock {
@@ -68,6 +73,7 @@ function renderGem(gem: GemView, game: Game = "poe2", matchesSocket = false): Mo
         <tbody>
           <GemRow
             game={game}
+            source={stubGemSlotSource(game)}
             gem={gem}
             groupIndex={0}
             gemIndex={1}
@@ -96,7 +102,7 @@ describe("gem row", () => {
     });
     expect(cellSummary()).toStrictEqual([
       "Remove gem Spark",
-      "Spark",
+      "Gem name of Spark",
       "Level of Spark",
       "Quality of Spark",
       "Enable gem Spark",
@@ -147,8 +153,15 @@ describe("gem row", () => {
       screen.getByLabelText("Level of Doom Blast"),
       screen.getByLabelText("Quality of Doom Blast"),
       screen.getByRole("button", { name: "Remove gem Doom Blast" }),
+      nameBox("Doom Blast"),
     ];
-    expect(controls.map((control) => isDisabled(control))).toStrictEqual([true, true, true, true]);
+    expect(controls.map((control) => isDisabled(control))).toStrictEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
     expect(screen.queryByLabelText("Count of Doom Blast")).toBeNull();
   });
 
@@ -161,12 +174,12 @@ describe("gem row", () => {
 });
 
 describe("gem row tooltips", () => {
-  it("opens the gem tooltip with keyboard focus on the gem name", () => {
+  it("shows the gem tooltip while the pointer is on the closed gem name", () => {
     renderGem(plainGem("Doom Blast"));
-    const name = screen.getByRole("button", { name: "Doom Blast" });
-    fireEvent.focus(name);
+    const name = nameBox("Doom Blast");
+    fireEvent.mouseEnter(name);
     expect(screen.getByRole("tooltip").textContent).toContain("Doom Blast");
-    fireEvent.blur(name);
+    fireEvent.mouseLeave(name);
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
@@ -227,6 +240,8 @@ function renderList(game: Game, gems: readonly GemView[], states?: GroupGemState
   render(
     <GemList
       game={game}
+      source={stubGemSlotSource(game)}
+      groupTitle="Main"
       gems={gems}
       groupIndex={0}
       socketMatches={NO_MATCHES}
@@ -249,11 +264,11 @@ describe("gem list", () => {
 
   it("highlights the gems that the hovered gem supports or that support it", () => {
     renderList("poe1", LINKED, STATES);
-    fireEvent.mouseEnter(screen.getByRole("button", { name: "Arc" }));
+    fireEvent.mouseEnter(nameBox("Arc"));
     expect(nameCell("Spell Echo Support")?.className).toContain("gem-supporting");
     expect(nameCell("Spark")?.className).not.toContain("gem-supporting");
     expect(nameCell("Arc")?.className).not.toContain("gem-supporting");
-    fireEvent.mouseLeave(screen.getByRole("button", { name: "Arc" }));
+    fireEvent.mouseLeave(nameBox("Arc"));
     expect(nameCell("Spell Echo Support")?.className).not.toContain("gem-supporting");
   });
 });
