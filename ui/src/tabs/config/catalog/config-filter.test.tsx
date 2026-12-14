@@ -127,4 +127,25 @@ describe("search and Show All of the configuration tab", () => {
     search("");
     expect(section?.open).toBe(false);
   });
+
+  it("keeps a collapse made while a search is active for when the search is cleared", async () => {
+    await openConfig();
+    const summary = screen.getByText("When In Combat");
+    const section = summary.closest("details");
+    search("frenzy");
+    fireEvent.click(summary);
+    expect(section?.open).toBe(true);
+    search("");
+    expect(section?.open).toBe(false);
+  });
+
+  it("keeps an expansion made while a search is active for when the search is cleared", async () => {
+    await openConfig();
+    const summary = screen.getByText("When In Combat");
+    fireEvent.click(summary);
+    search("frenzy");
+    fireEvent.click(summary);
+    search("");
+    expect(summary.closest("details")?.open).toBe(true);
+  });
 });
