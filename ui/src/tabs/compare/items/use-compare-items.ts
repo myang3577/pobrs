@@ -40,8 +40,8 @@ interface CompareItemsState {
 const KEEP = { config_set: null, item_set: null, skill_set: null, tree_spec: null } as const;
 
 function useCompareItems(props: CompareViewProps): CompareItemsState {
-  const { primary, compared, index, workbench, onEditCompared } = props;
-  const [expanded, setExpanded] = useState(false);
+  const { primary, compared, index, viewState, workbench, onEditCompared } = props;
+  const { itemsExpanded: expanded, setItemsExpanded: setExpanded } = viewState;
   const [preview, setPreview] = useState<Preview>();
   const [socket, setSocket] = useState<number>();
   const equipPreview = useEquipPreview(workbench, index);

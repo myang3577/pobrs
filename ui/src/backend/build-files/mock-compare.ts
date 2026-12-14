@@ -15,11 +15,14 @@ import type {
   Game,
 } from "../types";
 import { addItem, equipPoolItem, nextItemId } from "../mock-build/item-pool";
+import { allocateNodes, toggleNode } from "../mock-build/passive";
 import { createCompareQueries, itemText } from "./mock-compare-queries";
 import { createSet, createSetMockCommands, diffBuilds } from "../mock-build/sets";
 import { removeConfig, setCharacterChoices, setConfig, setTreeJewel } from "../mock-edits";
 import type { SetCharacterChoicesInput } from "../types/character";
 import { createSkillMockCommands } from "../mock-build/skill-commands";
+import { demoTree } from "../mock-demo";
+import { setMasteryEffect } from "../mock-stats";
 
 interface CompareEntry {
   readonly label: string;
@@ -116,7 +119,33 @@ function characterInput(
   };
 }
 
-/** A config or character edit of a compared build. `undefined` for the edits of other commands. */
+function treeEdit(change: ComparedEdit): ((build: BuildView) => BuildView) | undefined {
+  if (change.kind === "toggle_node") {
+    return (build) =>
+      toggleNode(build, change.node_id, {
+        tree: demoTree(build.game),
+        weaponSet: change.weapon_set,
+      });
+  }
+  if (change.kind === "allocate_nodes") {
+    return (build) =>
+      allocateNodes(build, change.node_ids, {
+        tree: demoTree(build.game),
+        weaponSet: change.weapon_set,
+      });
+  }
+  if (change.kind === "set_mastery_effect") {
+    return (build) =>
+      setMasteryEffect(
+        build,
+        { effectId: change.effect_id, nodeId: change.node_id },
+        demoTree(build.game),
+      );
+  }
+  return undefined;
+}
+
+/** A config, character, or tree edit of a compared build. `undefined` for other commands. */
 function directEdit(change: ComparedEdit): ((build: BuildView) => BuildView) | undefined {
   if (change.kind === "config") {
     return (build) => setConfig(build, change.name, change.value);
@@ -127,7 +156,7 @@ function directEdit(change: ComparedEdit): ((build: BuildView) => BuildView) | u
   if (change.kind === "character_choices") {
     return (build) => setCharacterChoices(build, characterInput(change));
   }
-  return undefined;
+  return treeEdit(change);
 }
 
 /** Applies an edit of the sets or the skills of a compared build with the mock commands. */

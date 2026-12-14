@@ -11,17 +11,12 @@ import type { BuildView, ComparedEdit } from "../../../backend/types";
 import { HeaderSelect } from "../../../header/HeaderSelect";
 import type { JSX } from "react";
 import { SkillChoiceControls } from "../../../shared/skill-choices/SkillChoiceControls";
+import { groupDisplayLabel } from "../skills/group-display-label";
 import { numberedOptions } from "../../../shared/skill-choices/numbered-options";
 
 interface CompareSkillBarProps {
   readonly build: BuildView;
   readonly onEdit: (edit: ComparedEdit) => Promise<boolean>;
-}
-
-function groupLabel(group: BuildView["skills"][number], index: number): string {
-  const label = group.label?.trim() ?? "";
-  const title = label === "" ? (group.gems[0]?.name_spec ?? `Group ${index + 1}`) : label;
-  return group.slot === null || group.slot === "" ? title : `${title} (${group.slot})`;
 }
 
 /** The main skill of the compared build: its socket group, active skill, and choices. */
@@ -39,9 +34,9 @@ function CompareSkillBar({ build, onEdit }: CompareSkillBarProps): JSX.Element {
         value={build.skills.length === 0 ? "" : String(build.main_socket_group)}
         options={
           build.skills.length === 0
-            ? [{ label: "None", value: "" }]
+            ? [{ label: "<No skills added yet>", value: "" }]
             : build.skills.map((skill, index) => ({
-                label: groupLabel(skill, index),
+                label: groupDisplayLabel(skill, index),
                 value: String(index + 1),
               }))
         }
@@ -68,6 +63,7 @@ function CompareSkillBar({ build, onEdit }: CompareSkillBarProps): JSX.Element {
       {build.skill_choices !== null && (
         <SkillChoiceControls
           choices={build.skill_choices}
+          compact
           name="Compared skill"
           onChange={async (choices) => onEdit({ choices, kind: "main_skill" })}
         />

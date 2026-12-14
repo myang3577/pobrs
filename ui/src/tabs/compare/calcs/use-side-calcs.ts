@@ -10,10 +10,9 @@ import type {
   ComparedEdit,
 } from "../../../backend/types";
 import { queryTarget, useCalcsInspect } from "../../calcs/inspect/use-calcs-inspect";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import type { CalcsOptionValues } from "../../calcs/sections/calcs-options";
 import type { CalcsSkillChoicesInput } from "../../../backend/types/calcs";
-import { DEFAULT_OPTIONS } from "../../calcs/sections/calcs-options";
 
 type InspectCalcs = (target: CalcsSkillTarget, cell?: string) => Promise<CalcsInspectView>;
 
@@ -26,11 +25,15 @@ interface SideCalcs {
   readonly revision: number;
 }
 
-/** The build of a side, its revision, and the query of its Calcs. */
+/** The build of a side, its revision, its persisted options/target, and the query of its Calcs. */
 interface SideRequest {
   readonly build: BuildView;
   readonly revision: number;
   readonly inspectCalcs: InspectCalcs;
+  readonly options: CalcsOptionValues;
+  readonly setOptions: (options: CalcsOptionValues) => void;
+  readonly target: CalcsSkillTarget | undefined;
+  readonly setTarget: (target: CalcsSkillTarget | undefined) => void;
 }
 
 /**
@@ -38,19 +41,30 @@ interface SideRequest {
  * whose breakdown shows.
  */
 function useSideCalcs(
-  { build, inspectCalcs, revision }: SideRequest,
+  { build, inspectCalcs, options, revision, setOptions, setTarget, target }: SideRequest,
   cell: string | undefined,
 ): SideCalcs {
-  const [options, setOptions] = useState(DEFAULT_OPTIONS);
   const inspected = useCalcsInspect({
     build,
     buildRevision: revision,
     cell,
+    initialTarget: target,
     inspectCalcs,
     options,
   });
+  const handleSetTarget = useCallback(
+    (next?: CalcsSkillTarget) => {
+      inspected.setTarget(next);
+      setTarget(next);
+    },
+    [inspected, setTarget],
+  );
+  const persisted = useMemo(
+    () => ({ ...inspected, setTarget: handleSetTarget }),
+    [handleSetTarget, inspected],
+  );
   const query = useMemo(() => queryTarget(inspected.target, options), [inspected.target, options]);
-  return { inspected, options, query, revision, setOptions };
+  return { inspected: persisted, options, query, revision, setOptions };
 }
 
 /** The edit of a compared build for a change of the Calcs choices of one of its skills. */

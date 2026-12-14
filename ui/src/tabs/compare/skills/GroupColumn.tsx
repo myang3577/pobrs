@@ -4,14 +4,18 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { Game, ItemView, SkillGroupView } from "../../../backend/types";
 import type { GemEntry } from "./group-matching";
 import { GemList } from "./GemList";
 import type { JSX } from "react";
-import type { SkillGroupView } from "../../../backend/types";
+import { SlotIcon } from "../../../assets/ui-art/SlotIcon";
 import type { SupportHighlight } from "./use-support-highlight";
+import { groupDisplayLabel } from "./group-display-label";
 
 interface GroupColumnProps {
+  readonly game: Game;
   readonly groups: readonly SkillGroupView[];
+  readonly items: readonly ItemView[];
   /** 0-based position of the group. `undefined` leaves the column empty. */
   readonly index: number | undefined;
   readonly gems: readonly GemEntry[];
@@ -20,37 +24,64 @@ interface GroupColumnProps {
   readonly highlight: SupportHighlight;
 }
 
-const FIRST_GROUP = 1;
-const NO_GEM = 0;
-
-/** `Label (Slot)`, else the first gem or `Group <n>`, as upstream names a group. */
-function groupLabel(group: SkillGroupView, index: number): string {
-  const label = group.label?.trim() ?? "";
-  const name = [label, group.gems[NO_GEM]?.name_spec ?? ""].find((text) => text !== "");
-  const title = name ?? `Group ${index + FIRST_GROUP}`;
+/** `DisplayLabel (Slot)`, matching upstream `CompareTab:DrawSkills`. */
+function groupHeading(group: SkillGroupView, index: number): string {
+  const title = groupDisplayLabel(group, index);
   if (group.slot === null || group.slot === "") {
     return title;
   }
   return `${title} (${group.slot})`;
 }
 
+/** The non-empty slot of a group and the item equipped in it, if any. */
+function slotDetails(
+  group: SkillGroupView,
+  items: readonly ItemView[],
+): { readonly slot: string; readonly item: ItemView | undefined } | undefined {
+  const { slot } = group;
+  if (slot === null || slot === "") {
+    return undefined;
+  }
+  return { item: items.find((entry) => entry.slot === slot), slot };
+}
+
 /** The name and the aligned gems of one group of a pair. */
-function GroupColumn({ groups, index, gems, side, highlight }: GroupColumnProps): JSX.Element {
+function GroupColumn({
+  game,
+  groups,
+  items,
+  index,
+  gems,
+  side,
+  highlight,
+}: GroupColumnProps): JSX.Element {
   const group = groups.at(index ?? groups.length);
   if (group === undefined || index === undefined) {
     return <div />;
   }
-  const label = groupLabel(group, index);
+  const label = groupHeading(group, index);
+  const equipped = slotDetails(group, items);
   function hover(entry: GemEntry): void {
     if (group !== undefined && index !== undefined) {
-      const primary = side === "Primary";
-      highlight.handleHover({ entries: gems, entry, group, groupIndex: index, primary });
+      highlight.handleHover({
+        entries: gems,
+        entry,
+        group,
+        groupIndex: index,
+        primary: side === "Primary",
+      });
     }
   }
   return (
     <div data-enabled={group.enabled}>
-      <h4>{label}</h4>
+      <h4 className="compare-group-heading">
+        {game === "poe1" && equipped !== undefined && (
+          <SlotIcon slot={equipped.slot} item={equipped.item} />
+        )}
+        {label}
+      </h4>
       <GemList
+        game={game}
         gems={gems}
         label={`${side} gems of ${label}`}
         highlighted={highlight.highlighted}

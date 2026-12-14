@@ -60,6 +60,7 @@ function parseRow(value: unknown, command: string): ComparePowerRow {
   return {
     category,
     impact: expectNumber(obj, "impact", command),
+    item_id: expectNullableNumber(obj, "item_id", command),
     name: expectString(obj, "name", command),
     node_id: expectNullableNumber(obj, "node_id", command),
     per_point: expectNullableNumber(obj, "per_point", command),

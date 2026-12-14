@@ -3264,6 +3264,11 @@ button.danger {
   border-bottom: 1px solid var(--border);
 }
 
+.compare-stats tbody + tbody tr:first-child th,
+.compare-stats tbody + tbody tr:first-child td {
+  padding-top: 0.6rem;
+}
+
 .compare-primary {
   color: var(--ok);
 }
@@ -3284,6 +3289,12 @@ button.danger {
 
 .compare-power-report h3 {
   margin: 0.8rem 0 0.4rem;
+}
+
+.compare-power-tooltip {
+  position: relative;
+  margin-top: 0.4rem;
+  max-width: 26rem;
 }
 
 .compare-import,
@@ -3318,6 +3329,63 @@ button.danger {
   flex: 1;
   flex-direction: column;
   min-height: 0;
+}
+
+.compare-tree-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.compare-tree-header-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem 1rem;
+}
+
+.compare-tree-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.compare-tree-build-name {
+  font-weight: 600;
+}
+
+.compare-tree-side-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.compare-tree-overlay-row {
+  display: flex;
+  align-items: center;
+}
+
+.compare-tree-search {
+  display: flex;
+  flex: 1;
+}
+
+.compare-tree-search input {
+  width: 100%;
+}
+
+.compare-group-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.compare-group-heading .slot-silhouette-icon {
+  width: 16px;
+  height: 16px;
 }
 
 .compare-tree-sides {

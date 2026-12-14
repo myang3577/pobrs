@@ -18,6 +18,8 @@ import { memo } from "react";
 interface TreeToolbarProps {
   /** Tree spec, compare, reset, jewel, and finder controls at the start of the bar. */
   readonly extras?: ReactNode;
+  /** Renders only the search input (Compare Tree footer of upstream `CompareTab.lua`). */
+  readonly searchOnly?: boolean | undefined;
   readonly game?: Game | undefined;
   readonly allocMode?: AllocMode | undefined;
   readonly weaponSetCount?: number | undefined;
@@ -64,6 +66,45 @@ function handleSearchKey(
   }
 }
 
+interface TreeSearchInputProps {
+  readonly className?: string | undefined;
+  readonly placeholder: string;
+  readonly query: string;
+  readonly searchInputRef?: RefObject<HTMLInputElement | null> | undefined;
+  readonly onQuery: (query: string) => void;
+  readonly onNext: () => void;
+  readonly onPrev: () => void;
+}
+
+function renderSearchInput({
+  className,
+  placeholder,
+  query,
+  searchInputRef,
+  onQuery,
+  onNext,
+  onPrev,
+}: TreeSearchInputProps): JSX.Element {
+  return (
+    <label className={className}>
+      <span className="visually-hidden">Search nodes</span>
+      <input
+        ref={searchInputRef}
+        type="search"
+        placeholder={placeholder}
+        title={SEARCH_HELP}
+        value={query}
+        onChange={(event) => {
+          onQuery(event.target.value);
+        }}
+        onKeyDown={(event) => {
+          handleSearchKey(event, { onNext, onPrev });
+        }}
+      />
+    </label>
+  );
+}
+
 /**
  * The bar under the passive tree, like the bottom bar of upstream `TreeTab.lua`: the extras, node
  * search with Prev, Next, and Clear, zoom, view reset, allocation mode and weapon
@@ -74,25 +115,32 @@ function TreeToolbarView(props: TreeToolbarProps): JSX.Element {
   const allocatedTotal = allocationCounts?.total ?? allocated.length;
   const { onQuery, onClear, onNext, onPrev, onReset, onFitAllocated, onZoomIn, onZoomOut } = props;
   const { searchInputRef, power } = props;
+  if (props.searchOnly === true) {
+    return (
+      <div className="tree-toolbar compare-tree-footer">
+        {renderSearchInput({
+          className: "compare-tree-search",
+          onNext,
+          onPrev,
+          onQuery,
+          placeholder: "Search",
+          query,
+          searchInputRef,
+        })}
+      </div>
+    );
+  }
   return (
     <div className="tree-toolbar">
       {props.extras}
-      <label>
-        <span className="visually-hidden">Search nodes</span>
-        <input
-          ref={searchInputRef}
-          type="search"
-          placeholder="Search nodes..."
-          title={SEARCH_HELP}
-          value={query}
-          onChange={(event) => {
-            onQuery(event.target.value);
-          }}
-          onKeyDown={(event) => {
-            handleSearchKey(event, { onNext, onPrev });
-          }}
-        />
-      </label>
+      {renderSearchInput({
+        onNext,
+        onPrev,
+        onQuery,
+        placeholder: "Search nodes...",
+        query,
+        searchInputRef,
+      })}
       <button type="button" disabled={matchCount === 0} onClick={onPrev}>
         Prev
       </button>

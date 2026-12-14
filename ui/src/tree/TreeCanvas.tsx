@@ -132,6 +132,7 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
       </div>
       <TreeToolbar
         extras={props.toolbarExtras}
+        searchOnly={props.searchOnlyToolbar}
         game={props.game}
         allocMode={state.allocMode}
         weaponSetCount={props.weaponSetCount}

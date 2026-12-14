@@ -24,6 +24,8 @@ interface TreePanelProps {
   readonly compareDiff?: TreeTabProps["compareDiff"];
   /** The jewels of the compared build. Socket tooltips show them. */
   readonly comparedJewels?: TreeTabProps["comparedJewels"];
+  /** Search-only footer for Compare Tree (`CompareTab.lua:763-920`). */
+  readonly searchOnlyToolbar?: boolean | undefined;
 }
 
 /**
@@ -38,7 +40,13 @@ function evaluatedTreeAnnotations(build: Build | undefined): Build["tree_annotat
 }
 
 /** The Tree tab of the workbench. */
-function TreePanel({ build, workbench, compareDiff, comparedJewels }: TreePanelProps): JSX.Element {
+function TreePanel({
+  build,
+  workbench,
+  compareDiff,
+  comparedJewels,
+  searchOnlyToolbar,
+}: TreePanelProps): JSX.Element {
   const classChange = useClassChange(build, workbench.edits.handleChangeClass);
   return (
     <GemTooltipProvider getGemTooltip={workbench.getGemTooltip} revision={workbench.assetRevision}>
@@ -103,6 +111,7 @@ function TreePanel({ build, workbench, compareDiff, comparedJewels }: TreePanelP
         compareTreeSpecs={workbench.compareTreeSpecs}
         compareDiff={compareDiff}
         comparedJewels={comparedJewels}
+        searchOnlyToolbar={searchOnlyToolbar}
         timelessFinder={
           build && {
             findTimelessSeeds: workbench.findTimelessSeeds,

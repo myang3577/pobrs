@@ -93,6 +93,8 @@ interface TreeCanvasProps {
   readonly nodeChoices?: NodeChoices | undefined;
   /** Controls of the tab at the start of the bar under the tree. */
   readonly toolbarExtras?: ReactNode;
+  /** Renders only the search input in the footer, as in Compare Tree. */
+  readonly searchOnlyToolbar?: boolean | undefined;
   /** Activates the previous (`-1`) or next (`1`) tree spec. Absent without specs. */
   readonly onStepSpec?: ((step: SpecStep) => void) | undefined;
   /** Opens the tree spec manager. Absent without specs. */

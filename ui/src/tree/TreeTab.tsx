@@ -1,4 +1,5 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { IpcClient, TreeGraphView, TreeSpecDiff } from "../backend/types";
 import type { TreeScene, TreeSceneInput } from "./draw/scene/use-tree-scene";
@@ -32,6 +33,8 @@ interface TreeTabProps
   readonly compareDiff?: TreeSpecDiff | undefined;
   /** Lists the rows of the tree spec manager. */
   readonly listTreeSpecRows?: IpcClient["listTreeSpecRows"] | undefined;
+  /** Renders only the search input in the footer, as in Compare Tree. */
+  readonly searchOnlyToolbar?: boolean | undefined;
 }
 
 interface TreeTabView extends TreeScene {
@@ -44,6 +47,20 @@ function useTreeTabView(props: TreeTabProps): TreeTabView {
   return { ...scene, specs };
 }
 
+function extrasOf(
+  props: TreeTabProps,
+  specs: TreeTabView["specs"],
+): ReturnType<typeof treeBarExtras> | undefined {
+  if (props.searchOnlyToolbar === true) {
+    return undefined;
+  }
+  return treeBarExtras({
+    ...props,
+    specCompare: specs.compare,
+    specManager: specs.manager,
+  });
+}
+
 /**
  * Interactive passive tree. It fills the tab above one bar of controls, like upstream
  * `TreeTab.lua`. A click allocates the path to a node, or unallocates a node.
@@ -51,11 +68,7 @@ function useTreeTabView(props: TreeTabProps): TreeTabView {
 function TreeTab(props: TreeTabProps): JSX.Element {
   const { game, hasBuild, onSetTreeJewel, tree } = props;
   const view = useTreeTabView(props);
-  const extras = treeBarExtras({
-    ...props,
-    specCompare: view.specs.compare,
-    specManager: view.specs.manager,
-  });
+  const extras = extrasOf(props, view.specs);
   if (tree === undefined || view.mergedTree === undefined) {
     return (
       <section aria-label="Tree" className="tab-panel tree-panel">
@@ -102,6 +115,7 @@ function TreeTab(props: TreeTabProps): JSX.Element {
           specCompare={view.specs.compare.overlay}
           nodeChoices={props.nodeChoices}
           toolbarExtras={extras}
+          searchOnlyToolbar={props.searchOnlyToolbar}
           onManageSpecs={view.specs.manager.handleOpen}
           onStepSpec={view.specs.manager.handleStep}
         />

@@ -60,6 +60,11 @@ describe("skill choice controls", () => {
       stat_sets: ["Hit", "Burn"],
     });
     expect(optionTexts("Main skill part")).toStrictEqual(["Arrow", "Explosion"]);
+    const statSet = screen.getByLabelText("Main skill stat set");
+    const part = screen.getByLabelText("Main skill part");
+    expect(Boolean(statSet.compareDocumentPosition(part) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(
+      true,
+    );
     choose("Main skill part", "2");
     choose("Main skill stat set", "2");
     const mines = screen.getByLabelText<HTMLInputElement>("Main skill active mines");

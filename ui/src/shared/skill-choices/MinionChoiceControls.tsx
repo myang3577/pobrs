@@ -20,6 +20,8 @@ interface MinionChoiceControlsProps {
   readonly onChange: (update: SkillChoicesUpdate) => Promise<boolean>;
   /** Opens a monster library. Without it, the library buttons do not show. */
   readonly onOpenLibrary?: ((library: MonsterLibrary) => void) | undefined;
+  /** Hides visible labels on dropdowns while preserving accessible names. */
+  readonly hideLabel?: boolean | undefined;
 }
 
 const LIBRARY_LABELS: Readonly<Record<MonsterLibrary, string>> = {
@@ -62,6 +64,7 @@ function MinionChoiceControls({
   name,
   onChange,
   onOpenLibrary,
+  hideLabel = false,
 }: MinionChoiceControlsProps): JSX.Element {
   const library = libraryOf(minion);
   const label = minionLabel(minion);
@@ -69,6 +72,7 @@ function MinionChoiceControls({
     <>
       <HeaderSelect
         label={label}
+        hideLabel={hideLabel}
         ariaLabel={`${name} minion`}
         value={minion.selected ?? ""}
         options={minionOptions(minion)}
@@ -89,6 +93,7 @@ function MinionChoiceControls({
       {minion.skills.length > 1 && (
         <HeaderSelect
           label="Minion Skill"
+          hideLabel={hideLabel}
           ariaLabel={`${name} minion skill`}
           value={String(minion.skill)}
           options={numberedOptions(minion.skills)}
@@ -100,6 +105,7 @@ function MinionChoiceControls({
       {minion.stat_sets.length > 1 && (
         <HeaderSelect
           label="Minion Stat Set"
+          hideLabel={hideLabel}
           ariaLabel={`${name} minion stat set`}
           value={String(minion.stat_set)}
           options={numberedOptions(minion.stat_sets)}

@@ -96,4 +96,86 @@ describe("compare tab", () => {
       expect(optionNames(compareWith())).toStrictEqual(["Main build"]);
     });
   });
+
+  it("strips a leading AccountName - prefix from the primary build name", async () => {
+    const client = await renderLoadedPoe1();
+    const builds = await openBuilds();
+    await saveAs(builds, "MyAccount - Cleave Slayer");
+    closeBuilds(builds);
+    await client.addComparedBuild(OTHER_XML, "Rival");
+    openTab("Compare");
+    const table = await screen.findByRole("table", { name: "Compared stats" });
+    const headers = within(table)
+      .getAllByRole("columnheader")
+      .map((cell) => cell.textContent);
+    expect(headers).toStrictEqual(["Stat", "Cleave Slayer", "Rival", "Difference"]);
+  });
+
+  it("preserves sub-view UI state when switching between Compare sub-tabs", async () => {
+    const client = await renderLoadedPoe1();
+    await client.addComparedBuild(OTHER_XML, "Rival");
+    openTab("Compare");
+    const views = await screen.findByRole("tablist", { name: "Compare views" });
+    function selectView(name: string): void {
+      fireEvent.click(within(views).getByRole("tab", { name }));
+    }
+
+    fireEvent.change(screen.getByLabelText("Power report metric"), { target: { value: "Life" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Tree:" }));
+
+    selectView("Tree");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Overlay comparison" }));
+
+    selectView("Items");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Expanded mode" }));
+
+    selectView("Calcs");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show only differences" }));
+
+    selectView("Config");
+    fireEvent.change(screen.getByLabelText("Search config options"), { target: { value: "boss" } });
+    fireEvent.click(screen.getByRole("button", { name: "Show All Configurations" }));
+
+    selectView("Summary");
+    const summarySnapshot = {
+      metric: screen.getByLabelText<HTMLSelectElement>("Power report metric").value,
+      treeChecked: screen.getByRole<HTMLInputElement>("checkbox", { name: "Tree:" }).checked,
+    };
+
+    selectView("Tree");
+    const treeOverlay = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "Overlay comparison",
+    }).checked;
+
+    selectView("Items");
+    const itemsExpanded = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "Expanded mode",
+    }).checked;
+
+    selectView("Calcs");
+    const onlyDiffs = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "Show only differences",
+    }).checked;
+
+    selectView("Config");
+    const configSnapshot = {
+      query: screen.getByLabelText<HTMLInputElement>("Search config options").value,
+      toggleLabel: screen.getByRole("button", { name: "Hide Ineligible Configurations" })
+        .textContent,
+    };
+
+    expect({
+      configSnapshot,
+      itemsExpanded,
+      onlyDiffs,
+      summarySnapshot,
+      treeOverlay,
+    }).toStrictEqual({
+      configSnapshot: { query: "boss", toggleLabel: "Hide Ineligible Configurations" },
+      itemsExpanded: true,
+      onlyDiffs: false,
+      summarySnapshot: { metric: "Life", treeChecked: false },
+      treeOverlay: false,
+    });
+  });
 });
