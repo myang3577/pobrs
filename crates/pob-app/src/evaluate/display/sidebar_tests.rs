@@ -162,6 +162,14 @@ fn a_minion_has_its_own_rows_and_skill_flags() -> TestResult {
     Ok(())
 }
 
+fn breakdown_keys(blocks: &[Vec<SidebarRow>]) -> Vec<(String, Option<String>)> {
+    blocks
+        .iter()
+        .flatten()
+        .map(|row| (row.key.clone(), row.breakdown.clone()))
+        .collect()
+}
+
 /// A row has the breakdown that a Calcs cell shows (`GetStatBreakdownKey`), with the prefix of
 /// the actor.
 #[test]
@@ -169,23 +177,63 @@ fn rows_have_the_breakdowns_of_the_calcs_cells() -> TestResult {
     let output =
         UnifiedCalcOutput::poe1_stats([("Str", 10.0), ("Life", 100.0), ("Minion.Life", 50.0)]);
     let shown = view(Game::Poe1, &output)?;
-    let breakdowns = |blocks: &[Vec<SidebarRow>]| -> Vec<(String, Option<String>)> {
-        blocks
-            .iter()
-            .flatten()
-            .map(|row| (row.key.clone(), row.breakdown.clone()))
-            .collect()
-    };
     assert_eq!(
-        breakdowns(&shown.player),
+        breakdown_keys(&shown.player),
         [
             ("Str".to_owned(), None),
             ("Life".to_owned(), Some("Life".to_owned()))
         ]
     );
     assert_eq!(
-        breakdowns(shown.minion.as_deref().unwrap_or_default()),
+        breakdown_keys(shown.minion.as_deref().unwrap_or_default()),
         [("Minion.Life".to_owned(), Some("Minion.Life".to_owned()))]
+    );
+    Ok(())
+}
+
+/// Explicit non-empty `breakdown` keys (such as `PreEffectiveCritChance`) emit even when no Calcs
+/// cell indexes them; an explicit empty `breakdown` key emits `None`.
+#[test]
+fn explicit_breakdown_keys_emit_even_without_a_calcs_cell() -> TestResult {
+    let mut display = pob_fixtures::display(Game::Poe1)?;
+    let stats = serde_json::json!([
+        {"stat": {
+            "stat": "PreEffectiveCritChance",
+            "label": "Crit Chance",
+            "fmt": ".2f%%",
+            "breakdown": "PreEffectiveCritChance"
+        }},
+        {"stat": {
+            "stat": "EffectiveSpellSuppressionChance",
+            "label": "Spell Suppression Chance",
+            "fmt": ".2f%%",
+            "breakdown": ""
+        }}
+    ]);
+    display.sidebar = serde_json::from_value(stats.clone())?;
+    display.minion_sidebar = serde_json::from_value(stats)?;
+    let output = UnifiedCalcOutput::poe1_stats([
+        ("PreEffectiveCritChance", 10.0),
+        ("EffectiveSpellSuppressionChance", 50.0),
+        ("Minion.PreEffectiveCritChance", 15.0),
+    ]);
+    let shown = sidebar_view(&display, &output, &AllocationCounts::default());
+    assert_eq!(
+        breakdown_keys(&shown.player),
+        [
+            (
+                "PreEffectiveCritChance".to_owned(),
+                Some("PreEffectiveCritChance".to_owned()),
+            ),
+            ("EffectiveSpellSuppressionChance".to_owned(), None),
+        ]
+    );
+    assert_eq!(
+        breakdown_keys(shown.minion.as_deref().unwrap_or_default()),
+        [(
+            "Minion.PreEffectiveCritChance".to_owned(),
+            Some("Minion.PreEffectiveCritChance".to_owned()),
+        )]
     );
     Ok(())
 }

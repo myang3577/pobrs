@@ -146,8 +146,9 @@ pub fn calcs_view(
 }
 
 /// The breakdown that the sidebar shows for a stat: the whole breakdown of the first Calcs cell of
-/// the breakdown `key` in the main output (`GetSidebarBreakdown`). A `Minion.` prefix names a
-/// breakdown of the minion. `None` when no cell shows the breakdown or it is empty.
+/// the breakdown `key` in the main output, or the actor's breakdown of `key` when no Calcs cell
+/// indexes it (`GetSidebarBreakdown`). A `Minion.` prefix names a breakdown of the minion. `None`
+/// when the breakdown is missing or empty.
 ///
 /// # Errors
 ///
@@ -161,9 +162,10 @@ pub fn sidebar_breakdown(
         Some(key) => (key, true),
         None => (key, false),
     };
-    let Some(cell) = breakdown_cell(&bundle.display, key) else {
+    if key.is_empty() {
         return Ok(None);
-    };
+    }
+    let cell = breakdown_cell(&bundle.display, key);
     let target = CalcsSkillTarget {
         show_minion,
         ..CalcsSkillTarget::default()
@@ -173,9 +175,11 @@ pub fn sidebar_breakdown(
     if show_minion && !sections.has_minion() {
         return Ok(None);
     }
-    Ok(sections
-        .cell_breakdown(&bundle.display, &cell)
-        .and_then(cell_breakdown_view))
+    let breakdown = match cell {
+        Some(cell) => sections.cell_breakdown(&bundle.display, &cell),
+        None => sections.direct_breakdown(&bundle.display, key, show_minion),
+    };
+    Ok(breakdown.and_then(cell_breakdown_view))
 }
 
 /// The parts of the breakdown of a cell. `None` when all of them are empty.

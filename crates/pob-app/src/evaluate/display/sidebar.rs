@@ -252,15 +252,21 @@ impl<'a> ActorSidebar<'a> {
             skill_part: None,
             source: None,
             negative: self.is_negative(stat, value),
-            breakdown: self.breakdown(stat.breakdown.as_deref().unwrap_or(&name)),
+            breakdown: self.breakdown(stat, &name),
             scale: stat.scale.factor(),
             lower_is_better: stat.lower_is_better,
         })
     }
 
-    /// The breakdown `key` of the actor, when a Calcs cell shows it (`GetStatBreakdownKey`).
-    fn breakdown(&self, key: &str) -> Option<String> {
-        breakdown_cell(self.data, key).map(|_| self.actor.key(key))
+    /// The breakdown key of the actor, when a Calcs cell shows it or the display stat names one
+    /// (`GetStatBreakdownKey`).
+    fn breakdown(&self, stat: &DisplayStat, name: &str) -> Option<String> {
+        let key = stat.breakdown.as_deref().unwrap_or(name);
+        if key.is_empty() {
+            return None;
+        }
+        let has_breakdown = stat.breakdown.is_some() || breakdown_cell(self.data, key).is_some();
+        has_breakdown.then(|| self.actor.key(key))
     }
 
     fn note(&self, stat: &DisplayStat, value: f64) -> Option<String> {
