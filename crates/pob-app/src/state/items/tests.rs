@@ -305,18 +305,11 @@ fn add_gem_resolves_same_name_active_and_support_gems_by_id() -> TestResult {
     state.add_gem(
         0,
         &by(Some("GemSupportUnleash"), Some("SupportUnleashPlayer")),
-        Some(1),
-        Some(0),
     )?;
-    state.add_gem(0, &by(Some("GemUnleash"), None), Some(1), Some(0))?;
-    state.add_gem(0, &by(None, Some("SupportUnleashPlayer")), Some(1), Some(0))?;
-    state.add_gem(
-        0,
-        &by(Some("Stale"), Some("UnleashPlayer")),
-        Some(1),
-        Some(0),
-    )?;
-    state.add_gem(0, &GemPick::named("Unleash"), Some(1), Some(0))?;
+    state.add_gem(0, &by(Some("GemUnleash"), None))?;
+    state.add_gem(0, &by(None, Some("SupportUnleashPlayer")))?;
+    state.add_gem(0, &by(Some("Stale"), Some("UnleashPlayer")))?;
+    state.add_gem(0, &GemPick::named("Unleash"))?;
     let pair = |gem: &str, skill: &str| (Some(gem.to_owned()), Some(skill.to_owned()));
     assert_eq!(
         ids(&state)?,

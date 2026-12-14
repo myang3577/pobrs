@@ -3,7 +3,6 @@
 
 import type { BuildView, CalcsSkillTarget, Game, StatBreakdown } from "../../backend/types";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { StatSelection } from "../../stats/StatRows";
 import { calcsTargetKey } from "./inspect/inspect-target";
 import { errorMessage } from "../../backend/ipc";
 
@@ -12,6 +11,13 @@ type GetStatBreakdown = (
   stat: string,
   target?: CalcsSkillTarget,
 ) => Promise<StatBreakdown | undefined>;
+
+/** The stats that have a breakdown, and the stat whose breakdown is open. */
+interface StatSelection {
+  readonly selectableStats: ReadonlySet<string>;
+  readonly selectedStat: string | undefined;
+  readonly onSelectStat: (statKey: string) => void;
+}
 
 interface BreakdownRequest {
   readonly build: BuildView | undefined;

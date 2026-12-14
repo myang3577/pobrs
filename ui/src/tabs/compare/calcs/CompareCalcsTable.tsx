@@ -8,7 +8,7 @@
 
 import type { CompareCalcRow } from "./calc-rows";
 import type { JSX } from "react";
-import { TextSpans } from "../../calcs/sections/TextSpans";
+import { TextSpans } from "../../calcs/sections/breakdown/TextSpans";
 
 interface CompareCalcsTableProps {
   readonly rows: readonly CompareCalcRow[];

@@ -40,7 +40,7 @@ async function compareWithChanged(
 /** Imports a build as comparison from the Import tab and opens the view `name`. */
 async function openComparedView(name: string): Promise<void> {
   chooseImportMode("comparison");
-  submitImport('<PathOfBuilding><Build level="42"/></PathOfBuilding>');
+  await submitImport('<PathOfBuilding><Build level="42"/></PathOfBuilding>');
   await screen.findByRole("group", { name: "Compared build sets" });
   const views = screen.getByRole("tablist", { name: "Compare views" });
   fireEvent.click(within(views).getByRole("tab", { name }));

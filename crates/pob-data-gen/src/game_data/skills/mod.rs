@@ -46,6 +46,16 @@ pub struct GemDef {
     pub tags: Vec<String>,
     /// Support gem family, when upstream assigns one (`PoE` 2).
     pub gem_family: Option<String>,
+    /// Upstream `tagString`: the tags as the gem tooltip shows them. Empty when the gem has none.
+    pub tag_string: String,
+    /// Upstream `gemType` (`PoE` 2), for example `Spell` or `Support`.
+    pub gem_type: Option<String>,
+    /// Upstream `Tier` (`PoE` 2): the tier of the uncut gem that the gem needs.
+    pub tier: Option<u32>,
+    /// Upstream `weaponRequirements` (`PoE` 2): the weapons that the skill needs, as text.
+    pub weapon_requirements: Option<String>,
+    /// Upstream `secondaryEffectName` (`PoE` 1): the tooltip title of the second skill.
+    pub secondary_effect_name: Option<String>,
     /// Strength requirement weight.
     pub req_str: u32,
     /// Dexterity requirement weight.
@@ -61,6 +71,17 @@ pub struct GemDef {
     pub is_lineage: bool,
     /// Gem lists that offer the gem.
     pub listing: GemListing,
+}
+
+/// A resource of skill costs (`Data/Costs.lua`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CostDef {
+    /// Upstream resource name, for example `ManaPerMinute`.
+    pub resource: String,
+    /// Tooltip text with a `{0}` placeholder for the amount, for example `{0} Mana per second`.
+    pub text: String,
+    /// Divisor of the cost amount: `60` for a cost per minute that shows per second.
+    pub divisor: f64,
 }
 
 /// Per-level skill data that does not depend on the stat set.
@@ -145,6 +166,10 @@ pub struct StatLevelDef {
 pub struct StatSetDef {
     /// Stat set label (`PoE 2`).
     pub label: Option<String>,
+    /// Upstream `statDescriptionScope`: the [`crate::stat_descriptions::StatDescriptions`] scope
+    /// that describes the stats. `PoE 1` keeps it on the skill.
+    #[serde(default)]
+    pub stat_description_scope: Option<String>,
     /// Base damage effectiveness.
     pub base_effectiveness: Option<f64>,
     /// Damage effectiveness gain per level.
@@ -230,6 +255,14 @@ skill_def! {
     pub id: String,
     /// Display name.
     pub name: String,
+    /// Upstream `description`: what the skill does.
+    pub description: Option<String>,
+    /// Upstream `flavourText`: the lines of the flavour text of the gem.
+    pub flavour_text: Vec<String>,
+    /// Upstream `legacy`: the gem exists only in the Standard league.
+    pub legacy: bool,
+    /// Upstream `hidden` (`PoE` 2): an effect that the gem tooltip does not describe in full.
+    pub hidden: bool,
     /// Upstream `supportContext` (`PoE` 2): `"attack"` or `"spell"` for supports that grant both
     /// versions of a skill. Extracted from the `(<<support_context_...>>)` suffix when loading.
     #[serde(default, skip_serializing_if = "Option::is_none")]

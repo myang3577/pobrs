@@ -7,7 +7,7 @@
 // Map helpers collect set membership for each pool item.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildView, TreeJewelSocketView } from "../../types";
+import type { BuildItemView, BuildView, ItemSetSummary, TreeJewelSocketView } from "../../types";
 import type { ItemSetSnapshot, ItemSlotRef, TreeSpecSnapshot } from "./snapshots";
 import { attachSetSnapshots, copySetSnapshots, getSetSnapshots } from "./snapshots";
 
@@ -27,9 +27,69 @@ function recordPoolMembership(
   }
 }
 
+const NOT_FOUND = -1;
+
+function slotOrderIndex(equipmentSlots: readonly string[], slot: string): number {
+  const index = equipmentSlots.indexOf(slot);
+  return index === NOT_FOUND ? Number.MAX_SAFE_INTEGER : index;
+}
+
+function formatSlotLines(
+  equipmentSlots: readonly string[],
+  refs: readonly { readonly id: number; readonly slot: string }[],
+  poolById: ReadonlyMap<number, BuildItemView>,
+): readonly string[] {
+  return refs
+    .flatMap((ref, index) => {
+      const item = poolById.get(ref.id);
+      if (item === undefined) {
+        return [];
+      }
+      return [
+        {
+          index,
+          line: `${ref.slot}: ${item.title}`,
+          order: slotOrderIndex(equipmentSlots, ref.slot),
+        },
+      ];
+    })
+    .toSorted((left, right) => left.order - right.order || left.index - right.index)
+    .map((entry) => entry.line);
+}
+
+function itemSetSummaries(
+  build: BuildView,
+  activeSetId: number,
+  inactive: Readonly<Record<number, ItemSetSnapshot>>,
+): readonly ItemSetSummary[] {
+  const poolById = new Map(build.all_items.map((item) => [item.id, item]));
+  return build.item_sets.map((set) => ({
+    id: set.id,
+    slots: formatSlotLines(
+      build.equipment_slots,
+      set.id === activeSetId ? build.items : (inactive[set.id]?.items ?? []),
+      poolById,
+    ),
+    title: set.title,
+  }));
+}
+
+function itemSetSlotIds(
+  build: BuildView,
+  activeSetId: number,
+  inactive: Readonly<Record<number, ItemSetSnapshot>>,
+): BuildView["item_set_slots"] {
+  return Object.fromEntries(
+    build.item_sets.map(({ id }) => {
+      const equipped = id === activeSetId ? build.items : (inactive[id]?.items ?? []);
+      return [id, Object.fromEntries(equipped.map((item) => [item.slot, item.id]))];
+    }),
+  );
+}
+
 /**
- * Drops active items that are no longer in the pool and refreshes `equipped_slot` and
- * `used_in_sets` of each pool item from the active and inactive item sets.
+ * Drops active items that are no longer in the pool and refreshes `equipped_slot`,
+ * `used_in_sets`, and item-set tooltip slot summaries from the active and inactive item sets.
  */
 function syncItemsPool(
   build: BuildView,
@@ -49,13 +109,25 @@ function syncItemsPool(
     equipped_slot: slotById.get(item.id) ?? null,
     used_in_sets: (setsById.get(item.id) ?? []).toSorted((left, right) => left - right),
   }));
-  const item_set_slots = Object.fromEntries(
-    build.item_sets.map(({ id }) => {
-      const equipped = id === activeSetId ? items : (inactive[id]?.items ?? []);
-      return [id, Object.fromEntries(equipped.map((item) => [item.slot, item.id]))];
-    }),
-  );
-  return { ...build, all_items, item_set_slots, items };
+  const synced = { ...build, all_items, items };
+  return {
+    ...synced,
+    item_set_slots: itemSetSlotIds(synced, activeSetId, inactive),
+    item_sets: itemSetSummaries(synced, activeSetId, inactive),
+  };
+}
+
+/**
+ * Refreshes `item_sets[*].slots` and `item_set_slots` of `build` from its active and attached
+ * inactive item sets.
+ */
+function syncBuildItemSetSlots(build: BuildView): BuildView {
+  const snapshots = getSetSnapshots(build);
+  return copySetSnapshots(build, {
+    ...build,
+    item_set_slots: itemSetSlotIds(build, build.active_item_set, snapshots.item_set),
+    item_sets: itemSetSummaries(build, build.active_item_set, snapshots.item_set),
+  });
 }
 
 /** Removes a deleted pool item from every inactive item set and tree spec of `edited`. */
@@ -119,4 +191,10 @@ function syncBuildTreeSpecUsage(build: BuildView): BuildView {
   return copySetSnapshots(build, syncTreeSpecUsage(build, build.active_spec, snapshots.tree_spec));
 }
 
-export { forgetPoolItem, syncBuildTreeSpecUsage, syncItemsPool, syncTreeSpecUsage };
+export {
+  forgetPoolItem,
+  syncBuildItemSetSlots,
+  syncBuildTreeSpecUsage,
+  syncItemsPool,
+  syncTreeSpecUsage,
+};

@@ -61,6 +61,8 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
 - **Pinned passive trees**: `docs/upstream-pins.toml` lists the tree versions that exports and
   releases contain, and the target version of new builds. These are the versions that the parity
   corpus verifies. A build of another tree version is an error that names the available versions.
+  The Tree tab converts a spec to another of these versions, as upstream `TreeTab:ConvertToVersion`
+  does.
 - **Complete game data**: A bundle that lacks a file, a field, or a constant does not load, and the
   error names what is missing. The typed constants of `pob-data-gen` list every constant that an
   engine reads. The desktop app shows the error on the Import tab. The large timeless jewel tables
@@ -110,11 +112,14 @@ all of its data, also the data that `pobrs` does not use.
   editor, and the shared items.
 - **Set controls**: The tree, item, skill, and config set selectors open managers for naming,
   copying, deleting, and reordering sets. Manage Passive Trees also opens the tree-link dialogs.
-- **Build site links**: `pob_app::find_build_link` has the sites of upstream `BuildSiteTools.lua`. The
-  desktop app downloads a build only after the user confirms the address. Each request, also after a
-  redirect, must go to an HTTPS address of these sites.
+- **Build site links**: `pob_app::find_build_link` has the sites of upstream `BuildSiteTools.lua`.
+  While the user types, `pob_app::check_build_input` tells the import box if the text is a link, a
+  code, or neither, as upstream. As upstream, Import downloads the build of a link at once. A `pob:`
+  link that opens the app asks before the download. Each request, also after a redirect, must go to
+  an HTTPS address of these sites.
 - **Loadouts**: `named_loadouts` finds the sets with the same title or the same `{tag}`, as upstream
-  does. The presets of the loadout dialog are extra, and stay on the computer.
+  does. The top-bar Loadouts drop-down switches loadouts and opens `Manage Loadouts` (`New`,
+  `Rename`, `Copy`, `Delete`, `New/Copy Custom`, and reorder).
 
 `pob-parity verify` checks this for each corpus build. See [Parity Verification](parity.md).
 
@@ -127,9 +132,9 @@ Implemented:
 - **Calculation engines**: PoE 1 and PoE 2 passive specs, item and mod parsers, skill setup, and
   offence and defence calculations, checked against upstream PoB output. See
   [Parity Verification](parity.md) for the current numbers.
-- **Desktop workbench**: Tauri v2 shell with a React, TypeScript, and Vite frontend. It has
-  Import/Export, Tree, Skills, Items, Calcs, Config, and Notes tabs, saved builds, undo and redo, and
-  comparison against a saved build.
+- **Desktop workbench**: Tauri v2 shell with a React, TypeScript, and Vite frontend. It has the
+  Import/Export Build, Notes, Configuration, Tree, Skills, Items, Calcs, Party, and Compare tabs,
+  the sidebar stat list of upstream with its breakdowns, saved builds, and undo and redo.
 - **Passive tree**: Canvas 2D renderer with search and keyboard navigation, PoE 1 cluster jewel
   subgraphs, PoE 2 weapon-set allocation, a node power heatmap, and anoint and timeless jewel
   annotations.

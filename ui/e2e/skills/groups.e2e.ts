@@ -5,22 +5,24 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { editSlot, unequipSlot } from "../items/slot-support";
-import { equipCustomItem, escapeRegExp, openBuildOnTab, openTab, readText } from "../support";
+import { equipCustomItem, openBuildOnTab, openTab, readText } from "../support";
 import { expect, test } from "@playwright/test";
-import { exerciseSetCrud } from "../set-support";
+import { exerciseSetCrud } from "../helpers/set-support";
 
 test("adds and removes a skill group with custom label and slot", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
 
-  await page.getByLabel("New group label").fill("Auras");
-  await page.getByLabel("New group slot").selectOption("Gloves");
-  await page.getByRole("button", { name: "+ Add Skill Group" }).click();
+  await page.getByRole("button", { exact: true, name: "New" }).click();
+  const labelInput = page.getByLabel("Label of <No active skills>");
+  await labelInput.fill("Auras");
+  await labelInput.press("Enter");
+  await page.getByLabel("Socketed in of Auras").selectOption("Gloves");
 
   await expect(page.getByLabel("Enable skill group Auras")).toBeChecked();
-  await expect(page.getByLabel("Slot of Auras")).toHaveValue("Gloves");
+  await expect(page.getByLabel("Socketed in of Auras")).toHaveValue("Gloves");
   await expect(page.getByRole("button", { name: "Optimise sockets of Auras" })).toBeHidden();
 
-  await page.getByRole("button", { name: "Delete skill group Auras" }).click();
+  await page.getByRole("button", { exact: true, name: "Delete" }).click();
   await expect(page.getByLabel("Enable skill group Auras")).toBeHidden();
 });
 
@@ -28,7 +30,7 @@ test("optimises the equipped item's sockets and can undo the edit", async ({ pag
   await openBuildOnTab(page, "Items");
   await equipCustomItem(page, "Helmet", "Rarity: NORMAL\nIron Crown\nSockets: B B A");
   await openTab(page, "Skills");
-  await page.getByLabel("Slot of Main").selectOption("Helmet");
+  await page.getByLabel("Socketed in of Main").selectOption("Helmet");
   const optimise = page.getByRole("button", { name: "Optimise sockets of Main" });
   await optimise.click();
   // Each gem is now in a socket of its color, so the button turns off.
@@ -46,57 +48,81 @@ test("optimises the equipped item's sockets and can undo the edit", async ({ pag
 
 test("shows active and inactive gems in the group tooltip", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
-  await page.getByRole("heading", { name: /^Enable skill group Main/u }).hover();
+  const list = page.getByRole("listbox", { name: "Socket Groups:" });
+  await list.getByRole("option", { name: /^Main /u }).hover();
   const tooltip = page.getByRole("tooltip");
   await expect(tooltip).toContainText("Cleave");
   await expect(tooltip).toContainText("Inactive Gems:");
   await expect(tooltip).toContainText("Melee Physical Damage 20/0 (Disabled)");
 });
 
-test("browses, filters, and adds a gem to the skill group", async ({ page }) => {
+test("shows the gem tooltip lines in the upstream order", async ({ page }) => {
+  await openBuildOnTab(page, "Skills");
+  await page.getByRole("combobox", { name: "Gem name of Cleave" }).hover();
+  const tooltip = page.getByRole("tooltip");
+  await expect(tooltip).toContainText("Attack Damage: 150% of base");
+  const text = await readText(tooltip);
+  const order = ["Cleave", "Level: ", "Cost: ", "Attack Damage: ", "Requires Level "];
+  const found = order.filter((part) => text.includes(part));
+  const positions = found.map((part) => text.indexOf(part));
+  expect(found).toStrictEqual(order);
+  expect(positions).toStrictEqual(positions.toSorted((left, right) => left - right));
+});
+
+test("shows only the active gems after A and adds a searched gem", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
 
-  await page.getByRole("checkbox", { name: "Sort gems by DPS" }).uncheck();
-  await page.getByRole("button", { name: "Browse gems for Main" }).click();
-  await page.getByLabel("Gem kind for Main").selectOption("active");
-  await page.getByLabel("Gem color for Main").selectOption("dex");
-  await page.getByLabel("Search gems for Main").fill("Spectral");
+  const newGem = page.getByRole("combobox", { name: "Gem name for Main" });
+  await newGem.hover();
+  await page.getByRole("button", { name: "Only show Active gems" }).click();
+  const list = page.getByRole("listbox", { name: "Gem name for Main gems" });
+  await expect(list.getByRole("option", { name: "Spectral Throw" })).toBeVisible();
+  await expect(list.getByRole("option", { name: /Support/u })).toBeHidden();
 
-  const list = page.getByRole("list", { name: "Gems for Main" });
-  await expect(list.getByRole("button", { name: /Spectral Throw/u })).toBeVisible();
-  await list.getByRole("button", { name: /Spectral Throw/u }).click();
-
-  await expect(page.getByLabel("Gem name for Main")).toHaveValue("Spectral Throw");
-  await page.getByRole("button", { exact: true, name: "+ Add Gem" }).click();
+  await newGem.fill("Spectral");
+  await list.getByRole("option", { name: "Spectral Throw" }).click();
   await expect(page.getByLabel("Enable gem Spectral Throw", { exact: true })).toBeChecked();
 });
 
-test("ranks supports by Combined DPS and EHP and adds the top support", async ({ page }) => {
+test("lists the supports of the group first with every other gem below", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
 
-  // A new build sorts gems by DPS, so the gem browser opens ranked.
-  await page.getByRole("button", { name: "Browse gems for Main" }).click();
-  const metric = page.getByLabel("Sort stat");
-  await expect(page.getByText(/^Baseline Combined DPS: /u)).toBeVisible();
+  // A new build sorts gems by DPS. The active gems stay in the list.
+  const newGem = page.getByRole("combobox", { name: "Gem name for Main" });
+  await newGem.click();
+  const list = page.getByRole("listbox", { name: "Gem name for Main gems" });
+  await expect(page.getByText("Sorting", { exact: true })).toBeHidden();
+  const top = list.getByRole("option").first();
+  await expect(top).toContainText("✓");
+  await expect(list.getByRole("option", { name: "Fireball" })).toBeVisible();
 
-  await metric.selectOption("TotalEHP");
-  await expect(page.getByText(/^Baseline Total EHP: /u)).toBeVisible();
-
-  await metric.selectOption("CombinedDPS");
-  const list = page.getByRole("list", { name: "Ranked gems for Main" });
-  const top = list.getByRole("button").first();
-  await expect(top).toContainText(/[+-]\d+\.\d%/u);
-
-  const label = await readText(top);
-  const [name = ""] = label.split(" Lv ");
+  await top.hover();
+  await expect(page.getByRole("tooltip")).toContainText("Selecting this gem will give you:");
+  const text = await readText(top);
+  const name = text.replace(/✓$/u, "");
   await top.click();
   await expect(page.getByLabel(`Enable gem ${name}`, { exact: true })).toBeVisible();
-  const addedPattern = new RegExp(`^${escapeRegExp(name)} Lv `, "u");
-  await expect(list.getByRole("button", { name: addedPattern })).toBeHidden();
+
+  const sortStat = page.getByLabel("Sort stat");
+  await sortStat.focus();
+  await sortStat.selectOption("TotalEHP");
+  await newGem.click();
+  await expect(page.getByText("Sorting", { exact: true })).toBeHidden();
+  await expect(list.getByRole("option").first()).toContainText("✓");
 });
 
-test("edits gem level, quality, count, and skill part", async ({ page }) => {
+test("edits gem level, quality, and count under the upstream gem columns", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
+
+  const gems = page.getByRole("table");
+  await expect(gems.getByRole("columnheader")).toHaveText([
+    "Gem name:",
+    "Level:",
+    "Quality:",
+    "Enabled:",
+    "Count:",
+  ]);
+  await expect(gems.getByRole("button", { name: "Remove gem Cleave" })).toHaveText("x");
 
   const level = page.getByLabel("Level of Cleave");
   await level.fill("21");
@@ -112,14 +138,9 @@ test("edits gem level, quality, count, and skill part", async ({ page }) => {
   await count.fill("2");
   await count.press("Enter");
   await expect(count).toHaveValue("2");
-
-  // Add multi-part Spectral Throw and change its skill part to 2.
-  await page.getByLabel("Gem name for Main").fill("Spectral Throw");
-  await page.getByRole("button", { exact: true, name: "+ Add Gem" }).click();
-  const partSelect = page.getByLabel("Part of Spectral Throw");
-  await expect(partSelect).toHaveValue("1");
-  await partSelect.selectOption("2");
-  await expect(partSelect).toHaveValue("2");
+  // A support gem has no count, and no gem row has the skill part, mine, or stage fields.
+  await expect(page.getByLabel("Count of Melee Physical Damage")).toBeHidden();
+  await expect(page.getByLabel("Part of Cleave")).toBeHidden();
 });
 
 test("toggles group, gem, Full DPS, and PoE 1 Imbued Support", async ({ page }) => {
@@ -134,6 +155,8 @@ test("toggles group, gem, Full DPS, and PoE 1 Imbued Support", async ({ page }) 
 
   const supportToggle = page.getByLabel("Enable gem Melee Physical Damage");
   await expect(supportToggle).not.toBeChecked();
+  await supportToggle.hover();
+  await expect(page.getByRole("tooltip")).toContainText("Enabling this gem will give you:");
   await supportToggle.check();
   await expect(supportToggle).toBeChecked();
 
@@ -142,15 +165,15 @@ test("toggles group, gem, Full DPS, and PoE 1 Imbued Support", async ({ page }) 
   await fullDps.check();
   await expect(fullDps).toBeChecked();
 
-  await page
-    .getByRole("combobox", { name: "Imbued support of Main" })
-    .fill("Added Fire Damage Support");
-  await page.getByRole("button", { name: "Set imbued support of Main" }).click();
-  const clearImbued = page.getByRole("button", { name: "Clear imbued support of Main" });
-  await expect(clearImbued).toBeEnabled();
+  const imbued = page.getByRole("combobox", { name: "Imbued support of Main" });
+  await imbued.fill("Added Fire Damage Support");
+  await page.getByRole("button", { exact: true, name: "Undo" }).click();
+  await expect(imbued).toHaveValue("");
+  await page.getByRole("button", { exact: true, name: "Redo" }).click();
+  await expect(imbued).toHaveValue("Added Fire Damage Support");
 
-  await clearImbued.click();
-  await expect(clearImbued).toBeDisabled();
+  await page.getByRole("button", { name: "Remove imbued support of Main" }).click();
+  await expect(imbued).toHaveValue("");
 });
 
 test("manages Skill Set CRUD with independent per-set groups", async ({ page }) => {
@@ -160,8 +183,10 @@ test("manages Skill Set CRUD with independent per-set groups", async ({ page }) 
   await sets.selectOption("2");
   await expect(page.getByLabel("Enable skill group Main")).toBeHidden();
 
-  await page.getByLabel("New group label").fill("Bossing");
-  await page.getByRole("button", { name: "+ Add Skill Group" }).click();
+  await page.getByRole("button", { exact: true, name: "New" }).click();
+  const labelInput = page.getByLabel("Label of <No active skills>");
+  await labelInput.fill("Bossing");
+  await labelInput.press("Enter");
   await expect(page.getByLabel("Enable skill group Bossing")).toBeVisible();
 
   await sets.selectOption("1");
@@ -191,18 +216,23 @@ test("selects the skill of an item as the main skill, and loses its group with t
   );
 
   const mainSkill = page.getByLabel("Main skill", { exact: true });
-  const envy = mainSkill.getByRole("option", { name: "Envy (Helmet)" });
+  const envy = mainSkill.getByRole("option", { exact: true, name: "Envy" });
   await expect(envy).toBeAttached();
-  await mainSkill.selectOption({ label: "Envy (Helmet)" });
+  await mainSkill.selectOption({ label: "Envy" });
   await expect(envy).toHaveJSProperty("selected", true);
 
   await openTab(page, "Skills");
-  await expect(page.getByText(/^Source: Cold Crown/u)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Delete skill group Envy" })).toBeHidden();
+  const list = page.getByRole("listbox", { name: "Socket Groups:" });
+  await list.getByRole("option", { name: /^Envy/u }).click();
+  const note = page.getByRole("article").getByText(/which is being provided by 'Cold Crown/u);
+  await expect(note).toBeVisible();
+  await expect(page.getByRole("article").getByRole("table")).toBeHidden();
+  await expect(page.getByRole("button", { exact: true, name: "Delete" })).toBeDisabled();
 
   await openTab(page, "Items");
   await unequipSlot(page, "Helmet");
   await expect(envy).not.toBeAttached();
   await openTab(page, "Skills");
-  await expect(page.getByText(/^Source: Cold Crown/u)).toBeHidden();
+  await expect(list.getByRole("option", { name: /^Envy/u })).toBeHidden();
+  await expect(note).toBeHidden();
 });

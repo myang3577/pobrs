@@ -90,6 +90,7 @@ function WeaponSetControls({
             className={labelClass(option.valid)}
             title={tooltip(weaponSets.fixed, option)}
           >
+            {option.label}:{" "}
             <input
               type="checkbox"
               aria-label={`${option.label} of ${groupTitle}`}
@@ -98,8 +99,7 @@ function WeaponSetControls({
               onChange={() => {
                 onChange(option.toggled);
               }}
-            />{" "}
-            {option.label}
+            />
           </label>
         );
       })}

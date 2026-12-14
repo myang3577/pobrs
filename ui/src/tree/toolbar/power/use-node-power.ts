@@ -175,18 +175,17 @@ function useRequest(choices: PowerChoices, options: NodePowerOptions): NodePower
 function useControl(
   available: boolean,
   choices: PowerChoices,
-  state: Pick<NodePowerState, "error" | "game" | "loading">,
+  state: Pick<NodePowerState, "error" | "game">,
 ): NodePowerState | undefined {
   const { changeShown, chooseMetric, depth, metric, reportOpen, setDepth, setReportOpen, shown } =
     choices;
-  const { error, game, loading } = state;
+  const { error, game } = state;
   return useMemo(
     () =>
       controlProps(available, {
         depth: depth ?? DEFAULT_DEPTH[game],
         error,
         game,
-        loading,
         metric,
         onDepth: setDepth,
         onMetric: chooseMetric,
@@ -202,7 +201,6 @@ function useControl(
       depth,
       error,
       game,
-      loading,
       metric,
       reportOpen,
       setDepth,
@@ -240,11 +238,7 @@ function useNodePower(options: NodePowerOptions): NodePower {
   const fresh = usePowerRequest(run, request, `${JSON.stringify(request)}:${options.revision}`);
   const colors = useMemo(() => heatmapColors(fresh?.result), [fresh]);
   const { error, loading } = requestStatus(run, fresh);
-  const control = useControl(compute !== undefined, choices, {
-    error,
-    game: options.game,
-    loading,
-  });
+  const control = useControl(compute !== undefined, choices, { error, game: options.game });
   const togglePower = useToggle(choices);
   return {
     colors,

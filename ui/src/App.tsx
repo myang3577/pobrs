@@ -1,5 +1,5 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
+/* oxlint-disable react-perf/jsx-no-new-function-as-prop, react-perf/jsx-no-new-object-as-prop */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
@@ -29,17 +29,6 @@ function buildOfGame(build: BuildView | undefined, game: Game): BuildView | unde
   return undefined;
 }
 
-/** The sidebar marks the stat of the open breakdown only while the Calcs tab shows it. */
-function shownStat(tab: Tab, stat: string | undefined): string | undefined {
-  if (tab !== "Calcs") {
-    return undefined;
-  }
-  return stat;
-}
-
-const INITIAL_RESET = 0;
-const RESET_STEP = 1;
-
 /**
  * The tab to open at startup. The passive tree, unless the active game has no game data: then
  * the Import tab, which loads data and shows why data did not load.
@@ -56,14 +45,8 @@ function useWorkspaceTab(status: AppStatus | undefined): {
   readonly tab: Tab;
   readonly setTab: (tab: Tab) => void;
   readonly calcsStat: string | undefined;
-  /** Increments when the sidebar opens a stat breakdown so Calcs resets to Main Skill. */
-  readonly calcsTargetReset: number;
   /** Selects a stat. Without a stat, it closes the breakdown. */
   readonly selectCalcsStat: (stat?: string) => void;
-  /** Opens the breakdown of a stat in the Calcs tab. */
-  readonly inspectStat: (stat: string) => void;
-  /** Stat that the sidebar marks as open. */
-  readonly sidebarStat: string | undefined;
 } {
   const [selectedTab, setSelectedTab] = useState<Tab>();
   if (selectedTab === undefined && status !== undefined) {
@@ -71,25 +54,10 @@ function useWorkspaceTab(status: AppStatus | undefined): {
   }
   const tab = selectedTab ?? "Tree";
   const [calcsStat, setCalcsStat] = useState<string>();
-  const [calcsTargetReset, setCalcsTargetReset] = useState(INITIAL_RESET);
   const selectCalcsStat = useCallback((stat?: string) => {
     setCalcsStat(stat);
   }, []);
-  const inspectStat = useCallback((stat: string) => {
-    setCalcsStat(stat);
-    setCalcsTargetReset((count) => count + RESET_STEP);
-    setSelectedTab("Calcs");
-  }, []);
-  const sidebarStat = shownStat(tab, calcsStat);
-  return {
-    calcsStat,
-    calcsTargetReset,
-    inspectStat,
-    selectCalcsStat,
-    setTab: setSelectedTab,
-    sidebarStat,
-    tab,
-  };
+  return { calcsStat, selectCalcsStat, setTab: setSelectedTab, tab };
 }
 
 /** Root desktop workbench for PoE 1 and PoE 2. */
@@ -97,10 +65,9 @@ function App({ client }: AppProps): JSX.Element {
   const workbench = useWorkbench(client);
   const game = workbench.status?.active_game ?? "poe1";
   const build = buildOfGame(workbench.build, game);
-  const { calcsStat, calcsTargetReset, inspectStat, selectCalcsStat, setTab, sidebarStat, tab } =
-    useWorkspaceTab(workbench.status);
+  const { calcsStat, selectCalcsStat, setTab, tab } = useWorkspaceTab(workbench.status);
   const shell = useShellActions({ game, setTab, workbench });
-  const { comparison, guard, imports } = shell;
+  const { guard, imports } = shell;
 
   return (
     <AssetManifestProvider
@@ -116,6 +83,8 @@ function App({ client }: AppProps): JSX.Element {
           ascendancies={workbench.tree?.ascendancies}
           edits={workbench.edits}
           savedBuilds={workbench.savedBuilds}
+          allocMode={shell.allocMode}
+          onCycleAllocMode={shell.handleCycleAllocMode}
           onSwitchGame={shell.handleSwitchGame}
           onOpenImport={() => {
             setTab("Import");
@@ -124,18 +93,17 @@ function App({ client }: AppProps): JSX.Element {
           hasUnsavedChanges={shell.hasUnsavedChanges}
           onGuardedLoad={shell.handleGuardedLoad}
           buildsOpen={shell.buildsOpen}
+          buildsBanner={shell.buildsBanner}
           onBuildsOpenChange={shell.handleBuildsOpenChange}
+          xmlFiles={{
+            onGuardedOpen: shell.handleGuardedImportFile,
+            onOpen: workbench.handleImportFile,
+            onPickPath: workbench.pickPath,
+            onSave: workbench.handleExportFile,
+          }}
         />
         <div className="app-body">
-          <AppSidebar
-            tab={tab}
-            onSelectTab={setTab}
-            build={build}
-            workbench={workbench}
-            comparison={comparison}
-            onInspectStat={inspectStat}
-            inspectedStat={sidebarStat}
-          />
+          <AppSidebar tab={tab} onSelectTab={setTab} build={build} workbench={workbench} />
           <main className="workspace">
             {tab !== "Import" && workbench.error !== "" && (
               <p role="alert" className="banner error">
@@ -145,14 +113,13 @@ function App({ client }: AppProps): JSX.Element {
             <Workspace
               tab={tab}
               build={build}
-              baseline={comparison.baseline?.stats}
               workbench={workbench}
+              allocMode={shell.allocMode}
+              onAllocMode={shell.handleAllocMode}
               calcsStat={calcsStat}
-              calcsTargetReset={calcsTargetReset}
               onCalcsStatChange={selectCalcsStat}
               onImport={imports.handleImport}
               onCompareImport={imports.handleCompareImport}
-              onImportFile={imports.handleImportFile}
               focusImport={imports.focusImport}
               onImportFocused={imports.handleImportFocused}
             />

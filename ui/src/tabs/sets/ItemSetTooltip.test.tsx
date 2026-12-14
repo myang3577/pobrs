@@ -9,8 +9,8 @@ import { demoBuild } from "../../backend/mock-demo";
 import { itemSetTooltip } from "./ItemSetTooltip";
 
 const SETS = [
-  { id: 1, title: "Default" },
-  { id: 2, title: "Mapping" },
+  { id: 1, slots: [], title: "Default" },
+  { id: 2, slots: [], title: "Mapping" },
 ];
 
 function titled(id: number, title: string): BuildView["all_items"][number] {

@@ -2,7 +2,6 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 // Tauri payloads use null for Option::None.
-/* oxlint-disable unicorn/no-null */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
@@ -18,18 +17,15 @@ type Pending = ReturnType<typeof createDeferred<GemRankingResult>>;
 
 interface Props {
   readonly buildRevision: number;
-  readonly input: RankGemsInput;
+  readonly input: RankGemsInput | undefined;
 }
 
-const DPS_INPUT: RankGemsInput = {
-  groupIndex: 0,
-  level: null,
-  quality: null,
-  stat: "combined_dps",
-};
+const DPS_INPUT: RankGemsInput = { gemIndex: 1, groupIndex: 0, stat: "combined_dps" };
 
-function ranking(stat: GemRankStat, baseline: number): GemRankingResult {
-  return { baseline_value: baseline, entries: [], group_index: 0, stat };
+/** A ranking with one gem, whose delta tells the responses apart. */
+function ranking(stat: GemRankStat, delta: number): GemRankingResult {
+  const entry = { delta, gem_id: "Gems/Controlled", is_support: true, name: "Controlled" };
+  return { entries: [entry], gem_index: 1, group_index: 0, stat };
 }
 
 /** Renders the hook with a rank function whose responses the test settles in request order. */
@@ -66,7 +62,7 @@ describe(useGemRanking, () => {
 
     await settle(pending[0], ranking("combined_dps", 100));
     expect(hook.result.current.loading).toBe(false);
-    expect(hook.result.current.result?.baseline_value).toBe(100);
+    expect(hook.result.current.result?.entries[0]?.delta).toBe(100);
   });
 
   it("drops the response of an older stat", async () => {
@@ -83,8 +79,7 @@ describe(useGemRanking, () => {
   it.each([
     ["build revision", { buildRevision: 2, input: DPS_INPUT }],
     ["group", { buildRevision: 1, input: { ...DPS_INPUT, groupIndex: 1 } }],
-    ["level", { buildRevision: 1, input: { ...DPS_INPUT, level: 3 } }],
-    ["quality", { buildRevision: 1, input: { ...DPS_INPUT, quality: 20 } }],
+    ["gem slot", { buildRevision: 1, input: { ...DPS_INPUT, gemIndex: 0 } }],
   ])("requests again and drops the older response when the %s changes", async (_name, next) => {
     const { hook, pending, rank } = renderRanking({ buildRevision: 1, input: DPS_INPUT });
     hook.rerender(next);
@@ -93,7 +88,18 @@ describe(useGemRanking, () => {
     await settle(pending[0], ranking("combined_dps", 100));
     expect(hook.result.current.result).toBeUndefined();
     await settle(pending[1], ranking("combined_dps", 200));
-    expect(hook.result.current.result?.baseline_value).toBe(200);
+    expect(hook.result.current.result?.entries[0]?.delta).toBe(200);
+  });
+
+  it("requests nothing without a request", async () => {
+    const { hook, pending, rank } = renderRanking({ buildRevision: 1, input: undefined });
+    expect(hook.result.current).toStrictEqual({ error: "", loading: false, result: undefined });
+    expect(rank).not.toHaveBeenCalled();
+
+    hook.rerender({ buildRevision: 1, input: DPS_INPUT });
+    expect(rank).toHaveBeenCalledExactlyOnceWith(DPS_INPUT);
+    await settle(pending[0], ranking("combined_dps", 100));
+    expect(hook.result.current.result?.entries[0]?.delta).toBe(100);
   });
 
   it("reports a failed request", async () => {

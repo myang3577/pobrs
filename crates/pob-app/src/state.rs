@@ -30,18 +30,24 @@ mod sets;
 pub use base_items::{
     BaseItemOption, RareItemOption, RuneOption, RuneSlotOption, UniqueItemOption,
 };
-pub use config::{ConfigChoiceView, ConfigOptionView, ConfigSectionView, CustomModifierInput};
+use config::ModBrowserCache;
+pub use config::{
+    ConfigChoiceView, ConfigOptionView, ConfigSectionView, CustomModifierInput, ModBrowserEntry,
+    check_custom_mod_lines,
+};
 pub(crate) use edit::active_skill_set_ref;
 use gems::GemRankingCache;
+#[cfg(test)]
+pub(crate) use gems::edits_tests::spell_skill;
 pub(crate) use gems::find_choice_group;
 pub use gems::{
-    ActiveSkillOption, GemCorruption, GemCost, GemEffectTooltip, GemOption, GemPaste, GemPick,
-    GemRankEntry, GemRankStat, GemRankingBatch, GemRankingResult, GemRankingSnapshot,
-    GemRequirements, GemReservation, GemStatSet, GemStatValue, GemTooltip, GemUpdate, GroupSource,
-    MonsterLibrary, MonsterOption, OptimiseSockets, PatchField, SkillChoicesUpdate,
-    SkillGroupPaste, SkillGroupUpdate, gem_is_persistent_buff, gem_is_support, gem_part_count,
-    gem_ranking_workers, gem_skill, gem_spec_color, group_active_skill_options, group_source,
-    is_granted_gem, optimise_sockets_states, vaal_gem_skills,
+    ActiveSkillOption, GemCorruption, GemLineStyle, GemOption, GemPaste, GemPick, GemRankEntry,
+    GemRankStat, GemRankingBatch, GemRankingResult, GemRankingSnapshot, GemTextColor, GemTextSpan,
+    GemTooltip, GemTooltipLine, GemUpdate, GroupSockets, GroupSource, ItemSockets,
+    MonsterLevelBase, MonsterLibrary, MonsterLibraryCatalog, MonsterOption, OptimiseSockets,
+    PatchField, SkillChoicesUpdate, SkillEditPreview, SkillGroupPaste, SkillGroupUpdate, gem_error,
+    gem_is_support, gem_ranking_workers, gem_skill, gem_spec_color, group_active_skill_options,
+    group_sockets, group_source, is_granted_gem, optimise_sockets_states, vaal_gem_skills,
 };
 use history::History;
 pub(crate) use items::active_item_set_ref;
@@ -76,9 +82,10 @@ pub(crate) use passive::{
 pub use sets::SharedItemSet;
 pub use sets::{
     ComparePowerCategories, ComparePowerCategory, ComparePowerReport, ComparePowerRow,
-    ComparePowerSnapshot, ComparedBuildList, ComparedItemPlace, LoadoutSelection, NamedLoadout,
-    SetKind, SpecRefund, SpecSwitch, TreeSpecRow, TreeSpecTooltip, named_loadouts,
-    set_display_title,
+    ComparePowerSnapshot, ComparedBuildList, ComparedItemPlace, LoadoutEdit, LoadoutSelection,
+    NamedLoadout, SetKind, SpecRefund, SpecSwitch, TreeSpecRow, TreeSpecTooltip, TreeVersionOption,
+    TreeVersions, loadout_spec_info, named_loadouts, older_tree_version, set_display_title,
+    tree_versions,
 };
 
 use crate::evaluate::active_spec;
@@ -143,9 +150,14 @@ pub struct AppState {
     node_power_cache: NodePowerCache,
     anoint_ranking_cache: AnointRankingCache,
     gem_ranking_cache: GemRankingCache,
+    mod_browser_cache: ModBrowserCache,
     /// Last calculation of the active build, keyed by `(build_generation, revision)`. Exports
     /// and hover previews reuse it without cloning or recalculating the unchanged build.
     active_output: Mutex<EvalCache<(u64, u64), Arc<UnifiedCalcOutput>, 1>>,
+    /// Cached Calcs tab calculations keyed by `(build_generation, revision, target)` so cell hover
+    /// previews and pinned breakdowns do not re-run the calculation engine.
+    calcs_calculations:
+        Mutex<EvalCache<(u64, u64, crate::CalcsSkillTarget), Arc<crate::evaluate::Calculation>, 1>>,
     /// Builds of the Compare tab. They belong to the active build.
     compared: sets::ComparedBuilds,
 }
@@ -230,7 +242,9 @@ impl AppState {
             node_power_cache: NodePowerCache::new(),
             anoint_ranking_cache: AnointRankingCache::new(),
             gem_ranking_cache: GemRankingCache::new(),
+            mod_browser_cache: ModBrowserCache::new(),
             active_output: Mutex::new(EvalCache::new()),
+            calcs_calculations: Mutex::new(EvalCache::new()),
             compared: sets::ComparedBuilds::new(),
         }
     }
@@ -262,6 +276,7 @@ impl AppState {
                 self.history.mark_clean(doc);
             }
         }
+        self.mod_browser_cache.clear_game(game);
         self.invalidate_eval_caches();
     }
 
@@ -489,6 +504,10 @@ impl AppState {
             .get_mut()
             .unwrap_or_else(PoisonError::into_inner)
             .clear();
+        self.calcs_calculations
+            .get_mut()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
     }
 
     const fn active_output_key(&self) -> (u64, u64) {
@@ -549,6 +568,55 @@ impl AppState {
         let output = Arc::new(evaluate_shown_build(doc, bundle)?);
         self.store_active_output_arc(Arc::clone(&output));
         Ok(output)
+    }
+
+    /// Calculates the active build for the Calcs tab, caching the calculation per
+    /// `(build_generation, revision, target)` so cell hover previews and breakdown lookups reuse
+    /// the last calculation without re-running the engine.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, its game data is not loaded, `target` is invalid,
+    /// or the calculation fails.
+    pub fn calcs_view(
+        &self,
+        target: &crate::CalcsSkillTarget,
+        cell: Option<&str>,
+    ) -> Result<crate::CalcsView, AppError> {
+        let doc = self.active_build_ref()?;
+        let bundle = self
+            .bundle(doc.game)
+            .ok_or(AppError::BundleNotLoaded(doc.game))?;
+        crate::evaluate::check_target(doc, bundle, target)?;
+        let key = (self.build_generation, self.revision, target.clone());
+        let cached = self
+            .calcs_calculations
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&key, 0);
+        let calculation = if let Some(calculation) = cached {
+            calculation
+        } else {
+            let calculation = Arc::new(crate::evaluate::Calculation::run(doc, bundle, target)?);
+            self.calcs_calculations
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .put(key, &[Some(Arc::clone(&calculation))]);
+            calculation
+        };
+        Ok(calculation.view(doc, bundle, target, cell))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn cached_calcs_arc(
+        &self,
+        target: &crate::CalcsSkillTarget,
+    ) -> Option<Arc<crate::evaluate::Calculation>> {
+        let key = (self.build_generation, self.revision, target.clone());
+        self.calcs_calculations
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&key, 0)
     }
 
     /// Whether a result of `build_generation` and `revision` belongs to the current build state.

@@ -83,7 +83,7 @@ fn every_edit_kind_is_undoable() -> TestResult {
     let mut state = state_with(BUILD)?;
     let original = doc(&state)?.clone();
     state.add_skill_group(Some("Main".to_owned()), None)?;
-    state.add_gem(0, &GemPick::named("Fireball"), Some(20), Some(0))?;
+    state.add_gem(0, &GemPick::named("Fireball"))?;
     state.toggle_gem(0, 0)?;
     state.remove_gem(0, 0)?;
     state.toggle_skill_group(0)?;
@@ -369,13 +369,8 @@ fn remove_gem_validates_indexes_and_supports_undo_redo() -> TestResult {
 
     let mut state = state_with(BUILD)?;
     state.add_skill_group(Some("Main".to_owned()), None)?;
-    state.add_gem(0, &GemPick::named("Cleave"), Some(20), Some(0))?;
-    state.add_gem(
-        0,
-        &GemPick::named("Melee Physical Damage"),
-        Some(20),
-        Some(20),
-    )?;
+    state.add_gem(0, &GemPick::named("Cleave"))?;
+    state.add_gem(0, &GemPick::named("Melee Physical Damage"))?;
 
     state.remove_gem(0, 0)?;
     let gems = &doc(&state)?.skill_sets[0].groups[0].gems;

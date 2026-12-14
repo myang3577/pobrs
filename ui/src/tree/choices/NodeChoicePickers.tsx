@@ -43,6 +43,11 @@ function NodeChoicePickers({ choices, state }: NodeChoicePickersProps): JSX.Elem
           node={tattoo.target.node}
           tattoos={tattoo.target.tattoos}
           choices={choices.tattoos}
+          initial={tattoo.rememberedTattoo(tattoo.target.node)}
+          showLegacy={tattoo.showLegacy}
+          onShowLegacy={tattoo.handleShowLegacy}
+          onRemember={tattoo.handleRemember}
+          onForget={tattoo.handleForget}
           onClose={tattoo.handleClose}
         />
       )}

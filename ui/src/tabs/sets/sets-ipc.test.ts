@@ -39,6 +39,22 @@ describe("set management IPC and mock backend", () => {
     ]);
   });
 
+  it("forwards convert_tree_spec and convert_all_tree_specs over Tauri IPC", async () => {
+    const invoke = vi
+      .fn<(cmd: string, args?: Record<string, unknown>) => Promise<BuildView>>()
+      .mockResolvedValue(demoBuild("poe1", false));
+    Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
+    const ipc = createIpcClient();
+
+    await ipc.convertTreeSpec("3_29", true);
+    await ipc.convertAllTreeSpecs("3_30");
+
+    expect(invoke.mock.calls).toStrictEqual([
+      ["convert_tree_spec", { keepOriginal: true, version: "3_29" }],
+      ["convert_all_tree_specs", { version: "3_30" }],
+    ]);
+  });
+
   it("rejects deleting the last set and blank renames in mock backend", async () => {
     const client = createMockClient();
     await client.newBuild("poe1");
@@ -58,8 +74,8 @@ describe("set management IPC and mock backend", () => {
     const redone = await client.redoBuild();
 
     expect([created.active_spec, deleted.active_spec, undone.active_spec]).toStrictEqual([2, 1, 2]);
-    expect(deleted.tree_specs).toStrictEqual([{ id: 1, title: "Endgame" }]);
+    expect(deleted.tree_specs).toStrictEqual([{ id: 1, older_version: null, title: "Endgame" }]);
     expect(undone.tree_specs).toHaveLength(2);
-    expect(redone.tree_specs).toStrictEqual([{ id: 1, title: "Endgame" }]);
+    expect(redone.tree_specs).toStrictEqual([{ id: 1, older_version: null, title: "Endgame" }]);
   });
 });

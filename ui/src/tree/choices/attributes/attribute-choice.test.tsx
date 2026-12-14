@@ -117,9 +117,12 @@ async function expectInWeaponSet(client: IpcClient, setIndex: 0 | 1 | 2): Promis
 
 /** Expects the open picker and no allocation, then chooses Dexterity in the picker. */
 async function chooseDexterity(client: IpcClient): Promise<void> {
-  const picker = screen.getByRole("complementary", { name: "Choose attribute" });
+  const picker = screen.getByRole("dialog", { name: "Choose Attribute" });
   await expectAllocated(client, false);
-  fireEvent.click(within(picker).getByRole("button", { name: "Dexterity" }));
+  fireEvent.change(within(picker).getByRole("combobox", { name: "Attribute" }), {
+    target: { value: "dexterity" },
+  });
+  fireEvent.click(within(picker).getByRole("button", { name: "Allocate" }));
   await expectChosen(client, "Dexterity");
 }
 
@@ -132,7 +135,7 @@ describe("poe 2 attribute nodes", () => {
     click(canvas, node);
     await chooseDexterity(client);
     await expectAllocated(client, true);
-    expect(screen.queryByRole("complementary", { name: "Choose attribute" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Choose Attribute" })).toBeNull();
     fireEvent.mouseMove(canvas, node);
     await vi.waitFor(() => {
       expect(screen.getByRole("tooltip").textContent).toContain("+5 to Dexterity");
@@ -147,7 +150,7 @@ describe("poe 2 attribute nodes", () => {
     const { canvas, client, node } = await openPoe2Tree();
     click(canvas, node);
     fireEvent.keyDown(canvas, { key: "Escape" });
-    expect(screen.queryByRole("complementary", { name: "Choose attribute" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Choose Attribute" })).toBeNull();
     await expectAllocated(client, false);
   });
 
@@ -157,7 +160,7 @@ describe("poe 2 attribute nodes", () => {
     click(canvas, node);
     fireEvent.keyUp(document.body, { code: "KeyI", key: "i" });
     await expectChosen(client, "Intelligence");
-    expect(screen.queryByRole("complementary", { name: "Choose attribute" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Choose Attribute" })).toBeNull();
 
     fireEvent.keyDown(document.body, { code: "Digit3", key: "3" });
     click(canvas, node);
@@ -180,7 +183,7 @@ describe("poe 2 attribute nodes", () => {
     await expectChosen(client, "Intelligence");
     fireEvent.contextMenu(canvas, node);
     await expectChosen(client, "Strength");
-    expect(screen.queryByRole("complementary", { name: "Choose attribute" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Choose Attribute" })).toBeNull();
   });
 
   it("asks for the attribute of a Ctrl+Shift click and allocates it in weapon set 1", async () => {
@@ -188,7 +191,7 @@ describe("poe 2 attribute nodes", () => {
     weaponSetClick(canvas, node, 0);
     await chooseDexterity(client);
     await expectInWeaponSet(client, 0);
-    expect(screen.queryByRole("complementary", { name: "Choose attribute" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Choose Attribute" })).toBeNull();
   });
 
   it("allocates a Ctrl+Shift click in weapon set 2 with the attribute of a held key", async () => {
@@ -199,7 +202,7 @@ describe("poe 2 attribute nodes", () => {
 
     await expectChosen(client, "Intelligence");
     await expectInWeaponSet(client, 1);
-    expect(screen.queryByRole("complementary", { name: "Choose attribute" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Choose Attribute" })).toBeNull();
   });
 
   it("remembers the attribute of a key held on another node", async () => {

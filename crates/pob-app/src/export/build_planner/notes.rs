@@ -26,7 +26,7 @@ fn set_attribute(attributes: &mut Vec<(String, String)>, name: &str, value: Opti
 }
 
 /// The note of a gem (`note`).
-pub(super) fn gem_note(gem: &GemSpec) -> Option<&str> {
+pub(crate) fn gem_note(gem: &GemSpec) -> Option<&str> {
     attribute(&gem.unmodelled, "note")
 }
 
