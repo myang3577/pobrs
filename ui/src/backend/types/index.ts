@@ -488,6 +488,7 @@ export type {
   BuildItemView,
   CharacterRuneOption,
   CharacterRuneSlot,
+  EquippedSlot,
   ItemCardContent,
   ItemCardLine,
   ItemControlsMeta,

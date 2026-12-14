@@ -7,7 +7,7 @@
 // Map helpers collect set membership for each pool item.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildView, TreeJewelSocketView } from "../../types";
+import type { BuildItemView, BuildView, EquippedSlot, TreeJewelSocketView } from "../../types";
 import type { ItemSetSnapshot, ItemSlotRef, TreeSpecSnapshot } from "./snapshots";
 import { attachSetSnapshots, copySetSnapshots, getSetSnapshots } from "./snapshots";
 
@@ -119,4 +119,50 @@ function syncBuildTreeSpecUsage(build: BuildView): BuildView {
   return copySetSnapshots(build, syncTreeSpecUsage(build, build.active_spec, snapshots.tree_spec));
 }
 
-export { forgetPoolItem, syncBuildTreeSpecUsage, syncItemsPool, syncTreeSpecUsage };
+const GEAR_SOCKET = /^.+ (?<kind>Abyssal|Jewel) Socket (?<number>\d+)$/u;
+const WEAPON_SET_SUFFIX = / (?:Swap|Set 3)$/u;
+
+/** Label of a slot in the slot list: `Abyssal #1` for a gear socket, `Weapon 1` for a swap slot. */
+function slotLabel(slot: string): string {
+  const socket = GEAR_SOCKET.exec(slot)?.groups;
+  if (socket !== undefined) {
+    return `${socket["kind"] ?? ""} #${socket["number"] ?? ""}`;
+  }
+  return slot.replace(WEAPON_SET_SUFFIX, "");
+}
+
+function firstEquippedOf(build: BuildView, item: BuildItemView): EquippedSlot | null {
+  if (item.equipped_slot !== null) {
+    return { item_set: null, label: slotLabel(item.equipped_slot) };
+  }
+  if (build.jewel_sockets.some((socket) => socket.item_id === item.id)) {
+    return { item_set: null, label: "Socket" };
+  }
+  const inactive = Object.entries(getSetSnapshots(build).item_set).toSorted(
+    ([left], [right]) => Number(left) - Number(right),
+  );
+  for (const [idText, snapshot] of inactive) {
+    const ref = snapshot.items.find((entry) => entry.id === item.id);
+    if (ref !== undefined && Number(idText) !== build.active_item_set) {
+      return { item_set: Number(idText), label: slotLabel(ref.slot) };
+    }
+  }
+  return null;
+}
+
+/** Refreshes `first_equipped` of each pool item from the item sets and the active tree. */
+function syncFirstEquipped(build: BuildView): BuildView {
+  const all_items = build.all_items.map((item) => ({
+    ...item,
+    first_equipped: firstEquippedOf(build, item),
+  }));
+  return copySetSnapshots(build, { ...build, all_items });
+}
+
+export {
+  forgetPoolItem,
+  syncBuildTreeSpecUsage,
+  syncFirstEquipped,
+  syncItemsPool,
+  syncTreeSpecUsage,
+};

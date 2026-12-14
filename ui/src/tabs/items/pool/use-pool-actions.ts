@@ -1,5 +1,4 @@
 // Props carry readonly pool item lists and delete callbacks.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { ANY_LOADOUT, inLoadout, shownLoadout } from "./list/loadout-filter";
 import type {
@@ -68,7 +67,6 @@ interface PoolActionHandlers {
   readonly allItems: readonly BuildItemView[];
   readonly visible: readonly BuildItemView[];
   readonly sets: SetNames;
-  readonly socketedIds: ReadonlySet<number>;
   readonly onDeleteItem: (itemId: number) => void;
   readonly onDeleteAll: () => void;
 }
@@ -81,7 +79,7 @@ function clearIfId(current: number | undefined, removedId: number): number | und
 }
 
 function usePoolActions(input: PoolActionHandlers): PoolActions {
-  const { allItems, game, onDeleteAll, onDeleteItem, sets, socketedIds, visible } = input;
+  const { allItems, game, onDeleteAll, onDeleteItem, sets, visible } = input;
   const [state, setState] = useState<PoolSelectionState>({
     editingId: undefined,
     hoveredId: undefined,
@@ -104,7 +102,7 @@ function usePoolActions(input: PoolActionHandlers): PoolActions {
   }
 
   function handleRequestDelete(item: BuildItemView): void {
-    const message = deleteConfirmMessage(item, { game, sets, socketedIds });
+    const message = deleteConfirmMessage(item, { game, sets });
     if (message !== undefined) {
       setConfirm({
         handleConfirm: () => {
@@ -205,7 +203,6 @@ function usePoolView(
     onDeleteAll,
     onDeleteItem,
     sets,
-    socketedIds,
     visible,
   });
   const hoverDiffs = useItemComparisons(comparedItem(canEdit, actions.hoveredItem));

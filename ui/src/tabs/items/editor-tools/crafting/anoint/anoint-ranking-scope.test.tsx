@@ -65,11 +65,13 @@ describe("anoint ranking scope", () => {
     await openItemsTab();
     const pool = screen.getByRole("region", { name: "Item and jewel pool" });
     const uniques = await screen.findByRole("list", { name: "Unique items" });
-    const astramentisBtn = await within(uniques).findByRole("button", { name: "Astramentis" });
+    const astramentisBtn = await within(uniques).findByRole("button", {
+      name: "Astramentis, Stellar Amulet",
+    });
     dragElement(closestListItem(astramentisBtn), pool);
 
     fireEvent.doubleClick(
-      await within(pool).findByRole("button", { name: /^Astramentis — Stellar Amulet/u }),
+      await within(pool).findByRole("button", { name: /^Astramentis, Stellar Amulet/u }),
     );
 
     const workbench = openWorkbench(pool);

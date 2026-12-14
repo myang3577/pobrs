@@ -6,14 +6,14 @@ use pob_core::build_xml::RawItem;
 use serde::Serialize;
 use tauri::State;
 
-use crate::build_view::item_views::item_title;
+use crate::build_view::item_views::item_name;
 use crate::{BuildView, DesktopState, run_blocking};
 
 /// A shared item, as the UI receives it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub(crate) struct SharedItemView {
     pub(crate) id: u32,
-    pub(crate) title: String,
+    pub(crate) name: String,
     pub(crate) raw: String,
 }
 
@@ -35,7 +35,7 @@ impl DesktopState {
             .into_iter()
             .map(|item| SharedItemView {
                 id: item.id,
-                title: item_title(&item.text),
+                name: item_name(&item.text),
                 raw: item.text,
             })
             .collect())

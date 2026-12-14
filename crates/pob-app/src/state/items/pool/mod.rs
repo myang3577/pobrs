@@ -3,6 +3,7 @@
 mod compare;
 #[cfg(test)]
 mod compare_tests;
+mod equipped;
 #[cfg(test)]
 mod order_tests;
 mod slot_fit;
@@ -16,6 +17,7 @@ mod tests;
 use pob_core::build_xml::{BuildDocument, RawItem};
 
 pub use self::compare::{ComparedItem, ItemChange, ItemComparison, ItemComparisonSnapshot};
+pub use self::equipped::{EquippedSlot, first_equipped_slots};
 pub(super) use self::slot_fit::validate_item_slot;
 pub use self::slot_fit::{compatible_build_item_slots, compatible_item_slots};
 use self::slots::checked_slot;

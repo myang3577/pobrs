@@ -1,7 +1,7 @@
 // Test fixtures mirror Rust Option<T> null payloads, IPC numbers, and DOM elements.
 /* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
-import type { BuildItemView, TreeJewelSocketView } from "../../../../backend/types";
+import type { BuildItemView, EquippedSlot, TreeJewelSocketView } from "../../../../backend/types";
 import { expect, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import {
@@ -11,6 +11,7 @@ import {
 import type { JSX } from "react";
 import type { Mock } from "vitest";
 import type { SetNames } from "./set-names";
+import { itemNameFromRaw } from "../../../../backend/mock-build/items/item-title";
 import { poolElement } from "../pool-fixture";
 
 interface PoolItemSpec {
@@ -20,6 +21,8 @@ interface PoolItemSpec {
   readonly base: string;
   readonly slots?: readonly string[];
   readonly equippedSlot?: string;
+  /** Defaults to the equipped slot of the active item set. */
+  readonly firstEquipped?: EquippedSlot;
   readonly isJewel?: boolean;
   readonly usedInSets?: readonly number[];
   readonly usedInSpecs?: readonly number[];
@@ -31,13 +34,19 @@ function poolItem(spec: PoolItemSpec): BuildItemView {
   if (spec.usedInSets === undefined && spec.equippedSlot !== undefined) {
     usedInSets = [1];
   }
+  let firstEquipped: EquippedSlot | null = spec.firstEquipped ?? null;
+  if (firstEquipped === null && spec.equippedSlot !== undefined) {
+    firstEquipped = { item_set: null, label: spec.equippedSlot };
+  }
   return {
     compatible_slots: spec.slots ?? [],
     controls: parseMockItemControls("poe1", raw),
     craft_state: { ...parseMockItemCraftState("poe1", raw), base_name: spec.base },
     equipped_slot: spec.equippedSlot ?? null,
+    first_equipped: firstEquipped,
     id: spec.id,
     is_jewel: spec.isJewel ?? false,
+    name: itemNameFromRaw(raw),
     raw,
     title: `${spec.name} — ${spec.base}`,
     used_in_sets: usedInSets,
@@ -79,6 +88,7 @@ const AMULET = poolItem({
 });
 const SOCKETED = poolItem({
   base: "Cobalt Jewel",
+  firstEquipped: { item_set: null, label: "Socket" },
   id: 5,
   isJewel: true,
   name: "Grim Eye",

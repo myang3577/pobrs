@@ -121,9 +121,9 @@ function usageSuffixOf(
 interface DeleteConfirmContext {
   readonly game: Game;
   readonly sets: SetNames;
-  readonly socketedIds: ReadonlySet<number>;
 }
 
+/** Upstream label of a gear socket that the slot list does not show (`FindEquippedAbyssJewel`). */
 function gearSocketLabel(game: Game): string {
   if (game === "poe1") {
     return "an Abyssal Socket";
@@ -131,29 +131,42 @@ function gearSocketLabel(game: Game): string {
   return "a Socket";
 }
 
-function activeEquippedLabel(item: BuildItemView, ctx: DeleteConfirmContext): string | undefined {
-  if (item.equipped_slot !== null) {
-    if (parseGearSocketSlot(item.equipped_slot) !== undefined) {
-      return gearSocketLabel(ctx.game);
-    }
-    return item.equipped_slot;
+function inSetSuffix(setId: number | null, sets: SetNames): string {
+  if (setId === null) {
+    return "";
   }
-  if (ctx.socketedIds.has(item.id)) {
-    return `passive tree '${titleOf(ctx.sets.tree_specs, ctx.sets.active_spec)}'`;
-  }
-  return undefined;
+  return ` in set '${titleOf(sets.item_sets, setId)}'`;
 }
 
-function inactiveEquippedLabel(item: BuildItemView, sets: SetNames): string | undefined {
+/** A jewel that only an inactive gear socket of another item set holds. */
+function hiddenSocketLocation(item: BuildItemView, ctx: DeleteConfirmContext): string | undefined {
   const [setId] = item.used_in_sets;
-  if (setId !== undefined) {
-    return `set '${titleOf(sets.item_sets, setId)}'`;
+  if (
+    !item.is_jewel ||
+    setId === undefined ||
+    item.used_in_sets.includes(ctx.sets.active_item_set)
+  ) {
+    return undefined;
   }
-  const [specId] = item.used_in_specs ?? [];
-  if (specId !== undefined) {
-    return `passive tree '${titleOf(sets.tree_specs, specId)}'`;
+  return `${gearSocketLabel(ctx.game)}${inSetSuffix(setId, ctx.sets)}`;
+}
+
+/** A jewel that only the passive tree of another tree spec holds. */
+function otherTreeLocation(item: BuildItemView, sets: SetNames): string | undefined {
+  const specs = item.used_in_specs ?? [];
+  const [specId] = specs;
+  if (specId === undefined || specs.includes(sets.active_spec)) {
+    return undefined;
   }
-  return undefined;
+  return `passive tree '${titleOf(sets.tree_specs, specId)}'`;
+}
+
+function equippedLocation(item: BuildItemView, ctx: DeleteConfirmContext): string | undefined {
+  const equipped = item.first_equipped;
+  if (equipped !== null) {
+    return `${equipped.label}${inSetSuffix(equipped.item_set, ctx.sets)}`;
+  }
+  return hiddenSocketLocation(item, ctx) ?? otherTreeLocation(item, ctx.sets);
 }
 
 /**
@@ -161,11 +174,11 @@ function inactiveEquippedLabel(item: BuildItemView, sets: SetNames): string | un
  * socketed item, or `undefined` when the item is unused and deletes immediately.
  */
 function deleteConfirmMessage(item: BuildItemView, ctx: DeleteConfirmContext): string | undefined {
-  const location = activeEquippedLabel(item, ctx) ?? inactiveEquippedLabel(item, ctx.sets);
+  const location = equippedLocation(item, ctx);
   if (location === undefined) {
     return undefined;
   }
-  return `${item.title} is currently equipped in ${location}.\nAre you sure you want to delete it?`;
+  return `${item.name} is currently equipped in ${location}.\nAre you sure you want to delete it?`;
 }
 
 export {

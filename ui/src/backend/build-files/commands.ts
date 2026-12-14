@@ -81,8 +81,8 @@ function parseSavedBuildList(value: unknown, command: string): SavedBuildList {
 function parseSharedItems(value: unknown, command: string): readonly SharedItem[] {
   return expectRecords(value, command, "shared item").map((item) => ({
     id: expectNumber(item, "id", command),
+    name: expectString(item, "name", command),
     raw: expectString(item, "raw", command),
-    title: expectString(item, "title", command),
   }));
 }
 

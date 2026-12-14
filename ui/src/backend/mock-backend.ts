@@ -47,6 +47,7 @@ import {
   createSetMockCommands,
   createTimelessMockCommands,
   syncBuildTreeSpecUsage,
+  syncFirstEquipped,
 } from "./mock-build/sets";
 import { createNativeMockCommands, exportOf, importMockBuild } from "./mock-build/native";
 import {
@@ -91,7 +92,7 @@ function recalculateNext(current: BuildView, edited: BuildView): BuildView {
     baseStats,
     demoTree(current.game),
   );
-  return syncBuildTreeSpecUsage(copySetSnapshots(withInherited, recalculated));
+  return syncFirstEquipped(syncBuildTreeSpecUsage(copySetSnapshots(withInherited, recalculated)));
 }
 
 /** Applies an edit to the active build, recalculates it, and returns the new view. */
@@ -109,7 +110,7 @@ function applyEdit(state: MockState, edit: (build: BuildView) => BuildView): Bui
 
 /** Makes `build` the active build of its game, with a clean history. */
 function startBuild(state: MockState, imported: BuildView, name: string | null = null): BuildView {
-  const build = withViewState(imported);
+  const build = syncFirstEquipped(withViewState(imported));
   state.onNewBuild();
   clearHistory(state.history);
   markClean(state.history, build, name);

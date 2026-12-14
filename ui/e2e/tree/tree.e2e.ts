@@ -115,7 +115,9 @@ test("allocates a Jewel Socket, slots a regular jewel, and slots a radius jewel"
   await openBuildOnTab(page, "Items");
   const pool = page.getByRole("region", { name: "Item and jewel pool" });
   const uniques = page.getByRole("list", { name: "Unique items" });
-  await uniques.getByRole("button", { exact: true, name: "Brutal Restraint" }).dragTo(pool);
+  await uniques
+    .getByRole("button", { exact: true, name: "Brutal Restraint, Timeless Jewel" })
+    .dragTo(pool);
   await pool.getByRole("button", { name: /^Brutal Restraint/u }).dblclick();
   await pool.getByLabel("Edit pool item text").fill(RADIUS_JEWEL_TEXT);
   await pool.getByRole("button", { name: "Save pool item" }).click();

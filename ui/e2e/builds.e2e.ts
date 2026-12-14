@@ -112,14 +112,14 @@ test("shares an item with another build", async ({ page }) => {
   await openTab(page, "Items");
   const pool = page.getByRole("region", { name: "Item and jewel pool" });
   const shared = page.getByRole("region", { name: "Shared items" });
-  await pool.getByRole("button", { exact: true, name: "Doom Bite — Steel Ring" }).dragTo(shared);
-  await expect(shared.getByRole("button", { name: "Doom Bite — Steel Ring" })).toBeVisible();
+  await pool.getByRole("button", { exact: true, name: "Doom Bite, Steel Ring" }).dragTo(shared);
+  await expect(shared.getByRole("button", { name: "Doom Bite, Steel Ring" })).toBeVisible();
   await page.getByRole("button", { name: "New Build" }).click();
   await expectHeader(page, { className: "Marauder", level: 1 });
 
-  await shared.getByRole("button", { name: "Doom Bite — Steel Ring" }).dragTo(pool);
+  await shared.getByRole("button", { name: "Doom Bite, Steel Ring" }).dragTo(pool);
   await expect(
-    page.getByRole("list", { name: "Pool items" }).getByText("Doom Bite — Steel Ring"),
+    page.getByRole("list", { name: "Pool items" }).getByText("Doom Bite, Steel Ring"),
   ).toBeVisible();
 });
 

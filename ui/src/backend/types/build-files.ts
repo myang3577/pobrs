@@ -61,7 +61,8 @@ interface SavedBuildList {
 /** An item that all builds of a game share. */
 interface SharedItem {
   readonly id: number;
-  readonly title: string;
+  /** Item name of upstream `Item.lua`. */
+  readonly name: string;
   readonly raw: string;
 }
 

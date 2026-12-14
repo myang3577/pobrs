@@ -54,8 +54,8 @@ test("shows the stat changes of a worn item and the slots of the tree", async ({
 
 test("adds a rare template and deletes all items after a question", async ({ page }) => {
   await openBuildOnTab(page, "Items");
-  const pool = await dragRareTemplateToPool(page, "Life Belt");
-  await expect(pool.getByRole("button", { name: /^Life Belt — Leather Belt/u })).toBeVisible();
+  const pool = await dragRareTemplateToPool(page, "Life Belt, Leather Belt");
+  await expect(pool.getByRole("button", { name: /^Life Belt, Leather Belt/u })).toBeVisible();
 
   await pool.getByRole("button", { exact: true, name: "Del All" }).click();
   const dialog = page.getByRole("dialog", { name: "Delete All" });

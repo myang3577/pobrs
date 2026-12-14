@@ -50,7 +50,7 @@ function makeSharedState(
     handleRemove: vi.fn<(id: number) => void>(),
     handleShare: shareItem,
     handleShareRaw: shareRaw,
-    items: [{ id: 42, raw: SHARED_RING_RAW, title: "Shared Loop — Iron Ring" }],
+    items: [{ id: 42, name: "Shared Loop, Iron Ring", raw: SHARED_RING_RAW }],
   };
 }
 
@@ -120,7 +120,7 @@ function renderAllTargets(): {
 describe("cross-list item drag and drop", () => {
   it("moves a dragged pool item before another row only under Any Loadout", async () => {
     const { move } = renderAllTargets();
-    dragElement(row(PLAIN_SASH.title), row(DOOM_LOOP.title));
+    dragElement(row(PLAIN_SASH.name), row(DOOM_LOOP.name));
     await vi.waitFor(() => {
       expect(move).toHaveBeenCalledWith(PLAIN_SASH.id, DOOM_LOOP.id);
     });
@@ -129,7 +129,7 @@ describe("cross-list item drag and drop", () => {
       target: { value: "Unused Items" },
     });
     move.mockClear();
-    dragElement(row(PLAIN_SASH.title), row(DOOM_LOOP.title));
+    dragElement(row(PLAIN_SASH.name), row(DOOM_LOOP.name));
     expect(move).not.toHaveBeenCalled();
   });
 
@@ -137,14 +137,14 @@ describe("cross-list item drag and drop", () => {
     const { equip, equipCustom } = renderAllTargets();
     const ringSlot = screen.getByRole("combobox", { name: "Item in Ring 1" });
 
-    dragElement(row(PLAIN_SASH.title), ringSlot);
-    dragElement(row(ANDVARIUS.title), ringSlot);
+    dragElement(row(PLAIN_SASH.name), ringSlot);
+    dragElement(row(ANDVARIUS.name), ringSlot);
     await vi.waitFor(() => {
       expect(equip.mock.calls).toStrictEqual([[ANDVARIUS.id, "Ring 1"]]);
     });
 
-    dragElement(buttonRow("Kalandra's Touch"), ringSlot);
-    dragElement(buttonRow("Shared Loop — Iron Ring"), ringSlot);
+    dragElement(buttonRow("Kalandra's Touch, Ring"), ringSlot);
+    dragElement(buttonRow("Shared Loop, Iron Ring"), ringSlot);
     await vi.waitFor(() => {
       expect(equipCustom.mock.calls).toStrictEqual([
         ["Ring 1", KALANDRA?.raw],
@@ -157,8 +157,8 @@ describe("cross-list item drag and drop", () => {
     const { addItem, addShared, shareItem, shareRaw } = renderAllTargets();
     const poolSection = screen.getByRole("region", { name: "Item and jewel pool" });
     const sharedSection = screen.getByRole("region", { name: "Shared items" });
-    const uniqueLi = buttonRow("Kalandra's Touch");
-    const sharedLi = buttonRow("Shared Loop — Iron Ring");
+    const uniqueLi = buttonRow("Kalandra's Touch, Ring");
+    const sharedLi = buttonRow("Shared Loop, Iron Ring");
 
     dragElement(uniqueLi, poolSection);
     await vi.waitFor(() => {
@@ -170,7 +170,7 @@ describe("cross-list item drag and drop", () => {
       expect(addShared).toHaveBeenCalledWith(42);
     });
 
-    dragElement(row(DOOM_LOOP.title), sharedSection);
+    dragElement(row(DOOM_LOOP.name), sharedSection);
     dragElement(uniqueLi, sharedSection);
     expect(shareItem).toHaveBeenCalledWith(DOOM_LOOP.id);
     expect(shareRaw).toHaveBeenCalledWith(KALANDRA?.raw);

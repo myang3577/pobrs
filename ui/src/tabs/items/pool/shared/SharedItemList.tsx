@@ -126,7 +126,7 @@ function SharedItemList({ game, shared, onOpen }: SharedItemListProps): JSX.Elem
       {confirmItem !== undefined && (
         <ItemConfirmModal
           title="Delete Item"
-          message={`Are you sure you want to remove '${confirmItem.title}' from the shared item list?`}
+          message={`Are you sure you want to remove '${confirmItem.name}' from the shared item list?`}
           onConfirm={() => {
             setSelectedId((current) => clearSelectedMatching(current, confirmItem.id));
             shared.handleRemove(confirmItem.id);

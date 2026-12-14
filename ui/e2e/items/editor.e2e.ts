@@ -82,10 +82,12 @@ test("filters item database, previews hover diff, sorts, and Ctrl+clicks to equi
   await openBuildOnTab(page, "Items");
 
   const list = page.getByRole("list", { name: "Unique items" });
-  await expect(list.getByRole("button", { exact: true, name: "Headhunter" })).toBeVisible();
+  await expect(
+    list.getByRole("button", { exact: true, name: "Headhunter, Leather Belt" }),
+  ).toBeVisible();
 
   await page.getByLabel("Unique item type").selectOption("Belt");
-  await list.getByRole("button", { exact: true, name: "Headhunter" }).hover();
+  await list.getByRole("button", { exact: true, name: "Headhunter, Leather Belt" }).hover();
   const diff = page.getByLabel("Item stat diff preview");
   await expect(diff).toBeVisible();
   await expect(diff).toContainText("Equip in Belt");
@@ -93,9 +95,11 @@ test("filters item database, previews hover diff, sorts, and Ctrl+clicks to equi
 
   await page.getByLabel("Unique item type").selectOption("");
   await page.getByLabel("Unique slot").selectOption("Ring");
-  await expect(list.getByRole("button", { exact: true, name: "Kalandra's Touch" })).toBeVisible();
+  await expect(
+    list.getByRole("button", { exact: true, name: "Kalandra's Touch, Ring" }),
+  ).toBeVisible();
   await list
-    .getByRole("button", { exact: true, name: "Kalandra's Touch" })
+    .getByRole("button", { exact: true, name: "Kalandra's Touch, Ring" })
     .click({ modifiers: ["ControlOrMeta", "Shift"] });
   await expectSlotItem(page, "Ring 2", /Kalandra's Touch/u);
 
@@ -215,15 +219,15 @@ test("manages Item Pool sort, Ctrl+click equip, and toolbar Delete with confirma
   page,
 }) => {
   await openBuildOnTab(page, "Items");
-  const pool = await dragRareTemplateToPool(page, "Life Belt");
-  const beltRow = pool.getByRole("button", { name: /^Life Belt — Leather Belt/u });
+  const pool = await dragRareTemplateToPool(page, "Life Belt, Leather Belt");
+  const beltRow = pool.getByRole("button", { name: /^Life Belt, Leather Belt/u });
   await expect(beltRow).toBeVisible();
 
   await pool.getByRole("button", { name: "Sort" }).click();
   await beltRow.click({ modifiers: ["ControlOrMeta"] });
   await expectSlotItem(page, "Belt", "Life Belt — Leather Belt");
 
-  await pool.getByRole("button", { exact: true, name: "Doom Bite — Steel Ring" }).click();
+  await pool.getByRole("button", { exact: true, name: "Doom Bite, Steel Ring" }).click();
   await pool.getByRole("button", { exact: true, name: "Delete" }).click();
   const dialog = page.getByRole("dialog", { name: "Delete Item" });
   await dialog.getByRole("button", { exact: true, name: "Delete" }).click();

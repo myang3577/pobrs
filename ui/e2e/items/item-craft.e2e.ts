@@ -41,8 +41,8 @@ async function expectLoadoutRows(
   shown: { readonly jewel: boolean; readonly ring: boolean },
 ): Promise<void> {
   await pool.getByLabel("Filter item pool by loadout").selectOption(loadout);
-  const jewel = pool.getByRole("button", { name: /^Brood Eye — Cobalt Jewel/u });
-  const ring = pool.getByRole("button", { exact: true, name: "Doom Bite — Steel Ring" });
+  const jewel = pool.getByRole("button", { name: /^Brood Eye, Cobalt Jewel/u });
+  const ring = pool.getByRole("button", { exact: true, name: "Doom Bite, Steel Ring" });
   await expectVisibility(jewel, shown.jewel);
   await expectVisibility(ring, shown.ring);
 }

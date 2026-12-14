@@ -4,9 +4,9 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
 import type { BuildItemView, BuildView, JewelItemView } from "../types";
+import { itemNameFromRaw, itemTitleFromRaw } from "./items/item-title";
 import { parseMockItemControls, parseMockItemCraftState } from "./item-controls";
 import { compatibleSlotsForItem } from "../../header/item-slots";
-import { itemTitleFromRaw } from "./items/item-title";
 import { sortBuildItems } from "./items/sort";
 
 const PLAIN_JEWEL_BASES: ReadonlySet<string> = new Set(["Diamond", "Emerald", "Ruby", "Sapphire"]);
@@ -108,8 +108,10 @@ function addItem(build: BuildView, rawText: string): BuildView {
     controls: parseMockItemControls(build.game, trimmed),
     craft_state,
     equipped_slot: null,
+    first_equipped: null,
     id: nextItemId(build.all_items),
     is_jewel,
+    name: itemNameFromRaw(trimmed),
     raw: trimmed,
     title: itemTitleFromRaw(trimmed),
     used_in_sets: [],
@@ -233,6 +235,7 @@ function updateItemById(build: BuildView, itemId: number, rawText: string): Buil
         controls: parseMockItemControls(build.game, trimmed),
         craft_state,
         is_jewel: isJewel,
+        name: itemNameFromRaw(trimmed),
         raw: trimmed,
         title,
       };
@@ -278,5 +281,5 @@ export {
   syncJewelItems,
   updateItemById,
 };
-export { itemTitleFromRaw } from "./items/item-title";
+export { itemNameFromRaw, itemTitleFromRaw } from "./items/item-title";
 export { moveItem } from "./items/item-order";

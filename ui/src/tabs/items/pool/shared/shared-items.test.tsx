@@ -12,7 +12,7 @@ import { closestListItem, dragElement } from "../list/pool-list-fixture";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 
-const TITLE = "Doom Bite — Steel Ring";
+const NAME = "Doom Bite, Steel Ring";
 
 function sharedSection(): HTMLElement {
   return screen.getByRole("region", { name: "Shared items" });
@@ -34,9 +34,9 @@ describe("shared items", () => {
     });
     expect(deleteBtn.disabled).toBe(true);
 
-    const poolLi = closestListItem(within(poolSection()).getByRole("button", { name: TITLE }));
+    const poolLi = closestListItem(within(poolSection()).getByRole("button", { name: NAME }));
     dragElement(poolLi, sharedSection());
-    const sharedBtn = await within(sharedSection()).findByRole("button", { name: TITLE });
+    const sharedBtn = await within(sharedSection()).findByRole("button", { name: NAME });
 
     // Double-click opens the shared item in the display/editor panel.
     fireEvent.doubleClick(sharedBtn);
@@ -49,26 +49,26 @@ describe("shared items", () => {
     // Switch to a clean build and drag the shared item into its item list.
     await client.newBuild("poe1");
     await vi.waitFor(() => {
-      expect(within(sharedSection()).getByRole("button", { name: TITLE })).toBeDefined();
+      expect(within(sharedSection()).getByRole("button", { name: NAME })).toBeDefined();
     });
-    const sharedLi = closestListItem(within(sharedSection()).getByRole("button", { name: TITLE }));
+    const sharedLi = closestListItem(within(sharedSection()).getByRole("button", { name: NAME }));
     dragElement(sharedLi, poolSection());
     await vi.waitFor(async () => {
       const build = await currentBuild(client);
-      expect(build.all_items.some((entry) => entry.title === TITLE)).toBe(true);
+      expect(build.all_items.some((entry) => entry.name === NAME)).toBe(true);
     });
 
     // Select and delete via the single top-right Delete button + confirm modal.
-    fireEvent.click(within(sharedSection()).getByRole("button", { name: TITLE }));
+    fireEvent.click(within(sharedSection()).getByRole("button", { name: NAME }));
     expect(deleteBtn.disabled).toBe(false);
     fireEvent.click(deleteBtn);
     const dialog = screen.getByRole("dialog", { name: "Delete Item" });
     expect(dialog.textContent).toContain(
-      `Are you sure you want to remove '${TITLE}' from the shared item list?`,
+      `Are you sure you want to remove '${NAME}' from the shared item list?`,
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     await vi.waitFor(() => {
-      expect(within(sharedSection()).queryByRole("button", { name: TITLE })).toBeNull();
+      expect(within(sharedSection()).queryByRole("button", { name: NAME })).toBeNull();
     });
   });
 
