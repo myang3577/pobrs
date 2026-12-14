@@ -1,3 +1,6 @@
+// Inline objects in props keep the fixtures short.
+/* oxlint-disable react-perf/jsx-no-new-object-as-prop */
+
 // Test bodies read as one sequence of user steps.
 /* oxlint-disable eslint/max-statements */
 
@@ -15,11 +18,16 @@ import type {
   GemOption,
   GemView,
   SkillGroupView,
+  StatDelta,
   UpdateGemInput,
   UpdateSkillGroupInput,
 } from "../../../backend/types";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { GroupEnabledToggle } from "./GroupEnabledToggle";
+import type { Mock } from "vitest";
+import type { PreviewSkillEdit } from "../preview/skill-edit-preview";
+import { SkillEditPreviewContext } from "../preview/skill-edit-preview";
 import { SkillGroupCard } from "../SkillGroupCard";
 import { gemRowTable } from "../../../testing/fixtures/gem-row";
 import { stubRanker } from "../../../testing/test-support";
@@ -238,5 +246,52 @@ describe("skillGroupCard settings", () => {
     const fullDps = screen.getByLabelText<HTMLInputElement>("Include Main in Full DPS");
     expect(fullDps.checked).toBe(false);
     expect(screen.getByLabelText<HTMLInputElement>("Enable skill group Main").checked).toBe(false);
+  });
+});
+
+describe("group Enabled toggle", () => {
+  const LOSS: StatDelta = {
+    after: 900,
+    before: 1000,
+    delta: -100,
+    improved: false,
+    line: "-100 Hit DPS",
+    stat: "TotalDPS",
+  };
+
+  /** Renders the toggle of group 2 and hovers it. Returns the preview command. */
+  function hoverToggle(game: Game, enabled: boolean): Mock<PreviewSkillEdit> {
+    const load = vi.fn<PreviewSkillEdit>().mockResolvedValue([LOSS]);
+    const onToggleGroup = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
+    render(
+      <SkillEditPreviewContext value={{ load, revision: 1 }}>
+        <GroupEnabledToggle
+          game={game}
+          enabled={enabled}
+          groupIndex={2}
+          groupTitle="Main"
+          onToggleGroup={onToggleGroup}
+        />
+      </SkillEditPreviewContext>,
+    );
+    fireEvent.mouseEnter(screen.getByRole("checkbox", { name: "Enable skill group Main" }));
+    return load;
+  }
+
+  it.each([
+    [true, "Disabling this group will give you:"],
+    [false, "Enabling this group will give you:"],
+  ])("compares the stats of the toggle in PoE 2 (enabled: %s)", async (enabled, heading) => {
+    const load = hoverToggle("poe2", enabled);
+    const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip.textContent).toContain(heading);
+    expect(tooltip.textContent).toContain("-100 Hit DPS");
+    expect(load).toHaveBeenCalledWith({ group_index: 2, kind: "toggle_group" });
+  });
+
+  it("has no stat comparison in PoE 1", () => {
+    const load = hoverToggle("poe1", true);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(load).not.toHaveBeenCalled();
   });
 });
