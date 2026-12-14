@@ -7,6 +7,7 @@ const EMPTY_LIST: SavedBuildList = { builds: [], folders: [] };
 
 interface SavedList {
   readonly list: SavedBuildList;
+  readonly loaded: boolean;
   readonly error: string;
   readonly busy: boolean;
   /** Runs an action and shows its error. Resolves to whether the action succeeded. */
@@ -105,7 +106,15 @@ function useSavedList(list: SavedBuilds["list"]): SavedList {
     },
     setError,
   );
-  return { attempt, busy, change, error, list: current ?? EMPTY_LIST, showError: setError };
+  return {
+    attempt,
+    busy,
+    change,
+    error,
+    list: current ?? EMPTY_LIST,
+    loaded: current !== undefined,
+    showError: setError,
+  };
 }
 
 export { useSavedList };

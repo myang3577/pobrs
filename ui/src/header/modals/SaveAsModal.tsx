@@ -54,14 +54,14 @@ function targetState(
 
 /** Upstream `Build:OpenSaveAsPopup`: saves the active build under a new name and folder. */
 function SaveAsModal({ savedBuilds, activeBuildName, onClose }: SaveAsModalProps): JSX.Element {
-  const { list, error, busy, change } = useSavedList(savedBuilds.list);
+  const { list, loaded, error, busy, change } = useSavedList(savedBuilds.list);
   const [name, setName] = useState(nameOf(activeBuildName ?? ""));
   const [folder, setFolder] = useState(folderOf(activeBuildName ?? ""));
   const [sort, setSort] = useState<FolderSortMode>("name");
   const target = targetState(list, folder, name);
 
   async function save(): Promise<void> {
-    if (target.invalid) {
+    if (!loaded || target.invalid) {
       return;
     }
     if (await change(async () => savedBuilds.save(target.targetPath))) {
@@ -116,7 +116,7 @@ function SaveAsModal({ savedBuilds, activeBuildName, onClose }: SaveAsModalProps
           onCreateFolder={createFolder}
         />
         <div className="modal-actions">
-          <button type="submit" disabled={busy || target.invalid}>
+          <button type="submit" disabled={busy || !loaded || target.invalid}>
             Save
           </button>
           <button type="button" onClick={onClose}>
