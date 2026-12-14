@@ -398,8 +398,8 @@ function validateMockCraftPatch(game: Game, patch: ItemCraftPatch): void {
   if (game === "poe1" && patch.twice_corrupted !== undefined) {
     throw new Error("twice corrupted requires PoE 2");
   }
-  if (game === "poe2" && (patch.influences !== undefined || patch.synthesised !== undefined)) {
-    throw new Error("influences and synthesis require PoE 1");
+  if (game === "poe2" && patch.influences !== undefined) {
+    throw new Error("influences require PoE 1");
   }
   if (patch.influences !== undefined && patch.influences.length > 2) {
     throw new Error("select at most two influences");
@@ -447,7 +447,7 @@ function resolveCraftCaps(
   patch: ItemCraftPatch,
 ): ReturnType<typeof itemCapabilitiesOf> {
   const caps = itemCapabilitiesOf({
-    baseName: patch.base_name ?? existing.craft_state.base_name,
+    baseName: existing.craft_state.base_name,
     game,
     raw: existing.raw,
     sockets: patch.sockets ?? existing.craft_state.sockets,
@@ -458,7 +458,13 @@ function resolveCraftCaps(
   return caps;
 }
 
-function updateMockItemCraft(build: BuildView, itemId: number, patch: ItemCraftPatch): BuildView {
+/** A crafting update, with the rarity and the name that an affix craft gives a normal item. */
+interface MockCraftPatch extends ItemCraftPatch {
+  readonly rarity?: string;
+  readonly name?: string;
+}
+
+function updateMockItemCraft(build: BuildView, itemId: number, patch: MockCraftPatch): BuildView {
   validateMockCraftPatch(build.game, patch);
   const existing = findItemOrThrow(build, itemId);
   const prev = existing.craft_state;
@@ -470,7 +476,7 @@ function updateMockItemCraft(build: BuildView, itemId: number, patch: ItemCraftP
     ...nextCaps,
     anoints: parseAnoints(mods),
     base_lines: prev.base_lines,
-    base_name: patch.base_name ?? prev.base_name,
+    base_name: prev.base_name,
     catalyst,
     catalyst_quality: resolveCatalystQuality(
       catalyst,
@@ -478,6 +484,7 @@ function updateMockItemCraft(build: BuildView, itemId: number, patch: ItemCraftP
       patch.catalyst_quality,
     ),
     cluster: prev.cluster,
+    cluster_notable_positions: prev.cluster_notable_positions,
     corrupted: twiceCorrupted || (patch.corrupted ?? prev.corrupted),
     foulborn: prev.foulborn,
     influences: patch.influences ?? prev.influences,
@@ -485,9 +492,9 @@ function updateMockItemCraft(build: BuildView, itemId: number, patch: ItemCraftP
     mods,
     name: patch.name ?? prev.name,
     quality: patch.quality ?? prev.quality,
-    rarity: (patch.rarity ?? prev.rarity).toUpperCase(),
+    rarity: patch.rarity ?? prev.rarity,
     sockets: patch.sockets ?? prev.sockets,
-    synthesised: patch.synthesised ?? prev.synthesised,
+    synthesised: prev.synthesised,
     twice_corrupted: twiceCorrupted,
   };
   return updateRawById(build, itemId, buildCraftedRaw(nextState));

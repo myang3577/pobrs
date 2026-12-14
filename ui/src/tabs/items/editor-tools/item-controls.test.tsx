@@ -14,7 +14,6 @@
 /* oxlint-disable eslint/max-statements */
 
 import type {
-  BaseItemOption,
   BuildView,
   DisplayItemView,
   Game,
@@ -217,13 +216,14 @@ const CRAFT_STATE: ItemCraftState = {
   base_lines: [],
   base_name: "Expert Hexer's Robe",
   can_catalyst: false,
-  can_influence: false,
   can_socket: true,
   catalyst: null,
   catalyst_quality: null,
   cluster: null,
+  cluster_notable_positions: [],
   corrupted: false,
   foulborn: [],
+  influence_options: [],
   influences: [],
   mirrored: false,
   mods: [],
@@ -257,7 +257,6 @@ function controlsOf(props: {
       buildRevision={0}
       item={item}
       tree={undefined}
-      listBaseItems={vi.fn<(game: Game) => Promise<readonly BaseItemOption[]>>()}
       availableItemAffixes={undefined}
       anointRanking={undefined}
       runesCatalog={SAMPLE_RUNES}

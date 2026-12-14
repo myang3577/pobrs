@@ -20,14 +20,15 @@ const MEDIUM: ItemClusterState = {
 const NO_SKILL: ItemClusterState = { ...MEDIUM, skill_id: null };
 
 describe(ClusterSection, () => {
-  it("changes the skill and the number of added passives", () => {
+  it("changes the skill and the Added Passives: slider", () => {
     const onPatch = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
     render(<ClusterSection cluster={MEDIUM} disabled={false} onPatch={onPatch} />);
-    const count = screen.getByLabelText<HTMLSelectElement>("Added passives");
+    const count = screen.getByLabelText<HTMLInputElement>("Added Passives");
 
-    expect(count.textContent).toBe("456");
+    expect([count.type, count.min, count.max, count.value]).toStrictEqual(["range", "4", "6", "5"]);
+    expect(screen.getByText("Added Passives:")).toBeDefined();
 
-    fireEvent.change(screen.getByLabelText("Enchantment skill"), { target: { value: "aura" } });
+    fireEvent.change(screen.getByLabelText("Cluster jewel skill"), { target: { value: "aura" } });
     fireEvent.change(count, { target: { value: "6" } });
 
     expect(onPatch).toHaveBeenNthCalledWith(1, { cluster: { passive_count: 5, skill_id: "aura" } });
@@ -43,7 +44,7 @@ describe(ClusterSection, () => {
       />,
     );
 
-    expect(screen.getByLabelText<HTMLSelectElement>("Enchantment skill").value).toBe("");
-    expect(screen.getByLabelText<HTMLSelectElement>("Added passives").disabled).toBe(true);
+    expect(screen.getByLabelText<HTMLSelectElement>("Cluster jewel skill").value).toBe("");
+    expect(screen.getByLabelText<HTMLInputElement>("Added Passives").disabled).toBe(true);
   });
 });

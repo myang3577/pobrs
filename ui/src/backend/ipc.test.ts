@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createIpcClient, errorMessage } from "./ipc";
 import type { Mock } from "vitest";
 import { VALID_BUILD_VIEW } from "../testing/fixtures/build-view";
-import { ringBase } from "../tabs/items/base-picker/base-item-fixture";
+import { ringBase } from "../tabs/items/display/dialogs/base-item-fixture";
 
 afterEach(() => {
   Reflect.deleteProperty(globalThis, "__TAURI_INTERNALS__");

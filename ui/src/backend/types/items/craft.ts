@@ -15,6 +15,15 @@ interface FoulbornMod {
   readonly active: boolean;
 }
 
+/** Where a cluster notable sits, relative to the entrance of the cluster. */
+type ClusterNotablePlace = "Back" | "End" | "Front";
+
+/** A notable of a cluster jewel and its place. */
+interface ClusterNotablePosition {
+  readonly name: string;
+  readonly place: ClusterNotablePlace;
+}
+
 /** The enchantments of a cluster jewel. */
 interface ItemClusterState {
   readonly passive_count: number;
@@ -48,18 +57,17 @@ interface ItemCraftState {
   readonly foulborn: readonly FoulbornMod[];
   /** Enchantments of a cluster jewel that can be crafted. */
   readonly cluster: ItemClusterState | null;
+  /** The notables of a crafted Large Cluster Jewel or of Megalomaniac, with their places. */
+  readonly cluster_notable_positions: readonly ClusterNotablePosition[];
   readonly can_catalyst: boolean;
-  readonly can_influence: boolean;
+  /** The influences that the influence drop-downs offer, in upstream order. */
+  readonly influence_options: readonly string[];
   readonly can_socket: boolean;
   readonly mods: readonly TaggedModLine[];
 }
 
 /** Partial crafting update sent to `update_item_craft`. Omitted fields stay unchanged. */
 interface ItemCraftPatch {
-  readonly rarity?: string;
-  readonly name?: string;
-  readonly base_name?: string;
-  readonly base_type_id?: string;
   readonly quality?: number;
   readonly corrupted?: boolean;
   readonly twice_corrupted?: boolean;
@@ -71,13 +79,14 @@ interface ItemCraftPatch {
   readonly catalyst?: string | null;
   readonly catalyst_quality?: number;
   readonly influences?: readonly string[];
-  readonly synthesised?: boolean;
   readonly sockets?: string;
   readonly add_mod?: TaggedModLine;
   readonly remove_mod_index?: number;
 }
 
 export type {
+  ClusterNotablePlace,
+  ClusterNotablePosition,
   FoulbornMod,
   ItemClusterState,
   ItemCraftPatch,

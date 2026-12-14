@@ -16,16 +16,20 @@ use super::text::CraftText;
 use super::{ItemCraftPatch, ItemCraftState, TaggedModLine, compute_capabilities, invalid};
 use crate::AppError;
 
-const INFLUENCES: [&str; 8] = [
+/// The influences in upstream `itemLib.influenceInfo.all` order.
+pub(super) const INFLUENCES: [&str; 8] = [
     "Shaper",
     "Elder",
+    "Warlord",
+    "Hunter",
     "Crusader",
     "Redeemer",
-    "Hunter",
-    "Warlord",
     "Searing Exarch",
     "Eater of Worlds",
 ];
+
+/// The influences before the eldritch ones (upstream `itemLib.influenceInfo.default`).
+pub(super) const CONQUEROR_INFLUENCE_COUNT: usize = 6;
 
 const SYNTHESISED: &str = "Synthesised Item";
 
@@ -167,7 +171,6 @@ impl ParsedProperties {
             text,
             &mods,
             data,
-            false,
         );
         let anoint_slots = if can_anoint { self.enchant_limit } else { 0 };
         ItemCraftState {
@@ -188,8 +191,9 @@ impl ParsedProperties {
             anoint_slots,
             foulborn: Vec::new(),
             cluster: None,
+            cluster_notable_positions: Vec::new(),
             can_catalyst: capabilities.can_catalyst,
-            can_influence: capabilities.can_influence,
+            influence_options: capabilities.influence_options,
             can_socket: capabilities.can_socket,
             mods,
         }
@@ -325,19 +329,8 @@ impl CraftText {
                 corrupted.then(|| line.to_owned()),
             );
         }
-        if patch.base_name.is_some() {
-            self.set_properties(
-                |line| same_line_field(line, "Base Type Id"),
-                patch
-                    .base_type_id
-                    .as_ref()
-                    .map(|id| format!("Base Type Id: {id}")),
-            );
-        }
-        let header_rewritten = patch.base_name.is_some() || patch.rarity.is_some();
-        let synthesised = patch
-            .synthesised
-            .or_else(|| (header_rewritten && self.properties.synthesised).then_some(true));
+        // A new header keeps the synthesis of the item.
+        let synthesised = (patch.rarity.is_some() && self.properties.synthesised).then_some(true);
         for (value, name) in [(patch.mirrored, "Mirrored"), (synthesised, SYNTHESISED)] {
             if let Some(value) = value {
                 self.set_properties(|line| line == name, value.then(|| name.to_owned()));

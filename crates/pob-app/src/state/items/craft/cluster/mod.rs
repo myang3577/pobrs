@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod enchant_tests;
 mod enchants;
+mod positions;
 
 use pob_core::build_xml::BuildDocument;
 use pob_data_gen::game_data::ClusterJewelDef;
@@ -10,6 +11,7 @@ use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 use pob_poe1::calc::{cluster_subgraphs, expansion_socket_max_size, is_child_expansion_socket};
 
 pub use self::enchants::{ClusterPatch, ClusterSkillOption, ClusterState};
+pub use self::positions::{ClusterNotablePlace, ClusterNotablePosition};
 use super::invalid;
 use crate::AppError;
 use crate::state::jewels::validate_socket_node;

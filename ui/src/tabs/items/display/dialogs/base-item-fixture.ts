@@ -1,7 +1,7 @@
 // Tauri payloads use null for Option::None.
 /* oxlint-disable unicorn/no-null */
 
-import type { BaseItemOption } from "../../../backend/types";
+import type { BaseItemOption } from "../../../../backend/types";
 
 /** A level 1 ring base for tests. `overrides` change single fields. */
 function ringBase(name: string, overrides: Partial<BaseItemOption> = {}): BaseItemOption {

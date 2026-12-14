@@ -14,15 +14,13 @@ interface ClusterSectionProps {
 }
 
 const NO_SKILL = "";
-const ONE = 1;
 
-/** The enchantment skill and the number of added passives of a cluster jewel. */
+/**
+ * The enchantment skill drop-down and the "Added Passives:" slider of a cluster jewel (upstream
+ * `displayItemClusterJewelSkill` and `displayItemClusterJewelNodeCount`).
+ */
 function ClusterSection({ cluster, disabled, onPatch }: ClusterSectionProps): JSX.Element {
   const skillId = cluster.skill_id ?? NO_SKILL;
-  const counts = Array.from(
-    { length: cluster.max_passives - cluster.min_passives + ONE },
-    (_value, offset) => cluster.min_passives + offset,
-  );
 
   function enchant(skill: string, passiveCount: number): void {
     void onPatch({ cluster: { passive_count: passiveCount, skill_id: skill } });
@@ -30,41 +28,36 @@ function ClusterSection({ cluster, disabled, onPatch }: ClusterSectionProps): JS
 
   return (
     <div className="craft-subsection" role="group" aria-label="Cluster jewel enchantments">
-      <div className="craft-row">
-        <label className="field">
-          Enchantment skill
-          <select
-            value={skillId}
-            disabled={disabled}
-            onChange={(event) => {
-              enchant(event.target.value, cluster.passive_count);
-            }}
-          >
-            {skillId === NO_SKILL && <option value={NO_SKILL}>Select a skill</option>}
-            {cluster.skills.map((skill) => (
-              <option key={skill.id} value={skill.id}>
-                {skill.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          Added passives
-          <select
-            value={cluster.passive_count}
-            disabled={disabled || skillId === NO_SKILL}
-            onChange={(event) => {
-              enchant(skillId, Number(event.target.value));
-            }}
-          >
-            {counts.map((count) => (
-              <option key={count} value={count}>
-                {count}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      <select
+        aria-label="Cluster jewel skill"
+        value={skillId}
+        disabled={disabled}
+        onChange={(event) => {
+          enchant(event.target.value, cluster.passive_count);
+        }}
+      >
+        {skillId === NO_SKILL && <option value={NO_SKILL}>Select a skill</option>}
+        {cluster.skills.map((skill) => (
+          <option key={skill.id} value={skill.id}>
+            {skill.name}
+          </option>
+        ))}
+      </select>
+      <label className="item-control-row">
+        <span>Added Passives:</span>
+        <input
+          type="range"
+          aria-label="Added Passives"
+          min={cluster.min_passives}
+          max={cluster.max_passives}
+          step={1}
+          value={cluster.passive_count}
+          disabled={disabled || skillId === NO_SKILL}
+          onChange={(event) => {
+            enchant(skillId, Number(event.target.value));
+          }}
+        />
+      </label>
     </div>
   );
 }

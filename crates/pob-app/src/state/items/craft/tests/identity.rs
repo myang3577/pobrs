@@ -45,29 +45,17 @@ fn catalyst_accepts_jewellery_bases_and_anoint_rejects_ascendancy() -> TestResul
             .as_deref(),
         Some("Intrinsic")
     );
-    assert!(matches!(
-        apply(&mut state, |p| {
-            p.base_name = Some("Plate Vest".into());
-            p.catalyst = Some(Some("Fertile".into()));
-        }),
-        Err(AppError::InvalidInput(_))
-    ));
     Ok(())
 }
 
 #[test]
-fn unidentified_base_swap_and_synthesised_rarity_downgrade() -> TestResult {
+fn unidentified_title_and_synthesised_rarity_downgrade() -> TestResult {
     for game in [Game::Poe1, Game::Poe2] {
         let mut state = craft_build(game, "Rarity: UNIQUE\nLeather Belt\nUnidentified")?;
         assert!(matches!(
             apply(&mut state, |p| p.name = Some("Custom".into())),
             Err(AppError::InvalidInput(_))
         ));
-        apply(&mut state, |p| p.base_name = Some("Heavy Belt".into()))?;
-        assert_eq!(
-            raw(&state)?.text,
-            "Rarity: UNIQUE\nHeavy Belt\nUnidentified"
-        );
     }
     let mut state = craft_build(
         Game::Poe1,

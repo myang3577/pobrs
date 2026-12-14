@@ -1,6 +1,6 @@
 import { baseTypesOf, basesOfType, craftedItemText, needsTextEdit } from "./craft-item";
 import { describe, expect, it } from "vitest";
-import { ringBase } from "../../base-picker/base-item-fixture";
+import { ringBase } from "./base-item-fixture";
 
 const RING = ringBase("Steel Ring", {
   lines: ["Implicits: 1", "Adds (1-4) to (5-9) Physical Damage to Attacks"],

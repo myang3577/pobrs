@@ -116,19 +116,20 @@ test("filters item database, previews hover diff, sorts, and Ctrl+clicks to equi
   await expect(slotSelect(page, "Belt")).not.toHaveValue("");
 });
 
-test("crafts an item in the display item across rarity, quality, flags, anoint, catalyst, base, and mods", async ({
+test("crafts an item in the display item across quality, flags, influences, anoint, catalyst, and mods", async ({
   page,
 }) => {
   await openBuildOnTab(page, "Items");
 
   await editSlot(page, "Ring 1");
   const panel = displayItem(page);
-  await panel.getByLabel("Item rarity").selectOption("MAGIC");
-  await expect(panel.getByLabel("Item rarity")).toHaveValue("MAGIC");
-  await panel.getByLabel("Item rarity").selectOption("RARE");
+  const quality = panel.getByLabel("Item quality");
+  await quality.fill("20");
+  await quality.press("Enter");
+  await expectDisplayText(page, /Quality: \+20%/u);
 
-  await panel.getByRole("button", { name: "Set quality to 20" }).click();
-  await expect(panel.getByLabel("Item quality")).toHaveValue("20");
+  await panel.getByLabel("Influence 1").selectOption("Shaper");
+  await expect(panel.getByLabel("Influence 1")).toHaveValue("Shaper");
 
   await panel.getByRole("checkbox", { name: "Corrupted" }).check();
   await expect(panel.getByRole("checkbox", { name: "Corrupted" })).toBeChecked();
@@ -137,8 +138,6 @@ test("crafts an item in the display item across rarity, quality, flags, anoint, 
   await expect(panel.getByLabel("Item catalyst")).toHaveValue("Fertile");
   await expect(panel.getByRole("button", { name: "Anoint..." })).toBeHidden();
 
-  await panel.getByRole("button", { name: "Swap base" }).click();
-  await panel.getByRole("button", { name: /Opal Ring/u }).click();
   await panel.getByLabel("New modifier text").fill("+35 to maximum Life");
   await panel.getByRole("button", { name: "Add mod" }).click();
   await expect(panel.getByRole("list", { name: "Item modifiers" })).toContainText(
@@ -148,7 +147,7 @@ test("crafts an item in the display item across rarity, quality, flags, anoint, 
   await expectSlotItem(page, "Ring 1", "Doom Bite — Steel Ring");
   await expectSidebarStat(page, "Total Life", "4,210");
   await saveDisplayItem(page);
-  await expectSlotItem(page, "Ring 1", /Opal Ring/u);
+  await expectSlotItem(page, "Ring 1", "Doom Bite — Steel Ring");
   await expectSidebarStat(page, "Total Life", "4,245");
 
   await equipCustomItem(

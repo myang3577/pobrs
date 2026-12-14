@@ -5,7 +5,6 @@
 
 import type {
   AffixQuery,
-  BaseItemOption,
   DisplayItemView,
   Game,
   ItemAffixPool,
@@ -32,7 +31,6 @@ interface DisplayItemControlsProps {
   readonly buildRevision: number;
   readonly item: DisplayItemView;
   readonly tree: TreeGraphView | undefined;
-  readonly listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
   readonly availableItemAffixes:
     | ((itemId: number, query?: AffixQuery) => Promise<ItemAffixPool>)
     | undefined;
@@ -65,7 +63,6 @@ function DisplayItemControls({
   buildRevision,
   item,
   tree,
-  listBaseItems,
   availableItemAffixes,
   anointRanking,
   runesCatalog,
@@ -104,9 +101,7 @@ function DisplayItemControls({
       )}
       <ItemPropertySections
         game={game}
-        loaded={loaded}
         craftState={craftState}
-        listBaseItems={listBaseItems}
         disabled={disabled}
         onPatch={patch}
       />

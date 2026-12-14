@@ -234,6 +234,8 @@ export type {
 };
 
 export type {
+  ClusterNotablePlace,
+  ClusterNotablePosition,
   FoulbornMod,
   ItemClusterState,
   ItemCraftPatch,

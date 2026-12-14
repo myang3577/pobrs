@@ -6,6 +6,7 @@ import type {
   ItemCraftPatch,
 } from "../../../backend/types";
 import { AffixPicker } from "../editor-tools/crafting/affix/AffixPicker";
+import { ClusterPositions } from "../editor-tools/crafting/sections/ClusterPositions";
 import { CruciblePicker } from "../editor-tools/crafting/crucible/CruciblePicker";
 import { CustomModBuilder } from "../editor-tools/crafting/CustomModBuilder";
 import { FoulbornSection } from "../editor-tools/crafting/sections/FoulbornSection";
@@ -26,7 +27,10 @@ interface ItemModifierSectionsProps {
   readonly onPatch: (patch: ItemCraftPatch) => Promise<boolean>;
 }
 
-/** The affix, custom modifier, Crucible, Foulborn, and roll sections of the display item. */
+/**
+ * The affix, custom modifier, Crucible, cluster notable position, Foulborn, and roll sections of
+ * the display item.
+ */
 function ItemModifierSections({
   game,
   loaded,
@@ -56,6 +60,7 @@ function ItemModifierSections({
       {loaded && game === "poe1" && (
         <CruciblePicker itemId={id} disabled={disabled} onPatch={onPatch} />
       )}
+      <ClusterPositions positions={craftState.cluster_notable_positions} />
       <FoulbornSection mods={craftState.foulborn} disabled={disabled} onPatch={onPatch} />
       <ModRangeControls
         itemId={id}

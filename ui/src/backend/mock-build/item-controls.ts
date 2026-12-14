@@ -40,13 +40,14 @@ const NON_MOD_PREFIXES: readonly string[] = [
   "Synthesised Item",
 ];
 
+/** The influences in upstream `itemLib.influenceInfo.all` order. */
 const INFLUENCE_NAMES: readonly string[] = [
   "Shaper",
   "Elder",
+  "Warlord",
+  "Hunter",
   "Crusader",
   "Redeemer",
-  "Hunter",
-  "Warlord",
   "Searing Exarch",
   "Eater of Worlds",
 ];
@@ -511,6 +512,7 @@ function parseMockItemCraftState(game: Game, raw: string): ItemCraftState {
     base_lines: [],
     base_name: baseName,
     cluster: null,
+    cluster_notable_positions: [],
     corrupted: twiceCorrupted || body.includes("Corrupted"),
     foulborn: [],
     mirrored: body.includes("Mirrored"),

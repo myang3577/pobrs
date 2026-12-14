@@ -52,8 +52,8 @@ describe("display item capability gates, rejected edits, and the in-flight lock"
     const jewel = renderControls({
       base_name: "Cobalt Jewel",
       can_catalyst: false,
-      can_influence: false,
       can_socket: false,
+      influence_options: [],
     });
     expect(presentControls()).toStrictEqual([]);
     jewel.unmount();
@@ -66,12 +66,12 @@ describe("display item capability gates, rejected edits, and the in-flight lock"
     ]);
   });
 
-  it("reverts name, quality, and catalyst quality drafts when the backend rejects", async () => {
+  it("reverts quality and catalyst quality drafts when the backend rejects", async () => {
     renderControls({}, vi.fn<CraftEdit>().mockResolvedValue(false));
-    const inputs = ["Item name", "Item quality", "Catalyst quality"].map((label) =>
+    const inputs = ["Item quality", "Catalyst quality"].map((label) =>
       screen.getByLabelText<HTMLInputElement>(label),
     );
-    const drafts = ["Bad Name", "25", "20"];
+    const drafts = ["25", "20"];
     for (const [index, input] of inputs.entries()) {
       fireEvent.change(input, { target: { value: drafts[index] } });
       fireEvent.blur(input);
@@ -79,10 +79,10 @@ describe("display item capability gates, rejected edits, and the in-flight lock"
     await act(async () => {
       await Promise.resolve();
     });
-    expect(inputs.map((input) => input.value)).toStrictEqual(["Doom Bite", "12", "10"]);
+    expect(inputs.map((input) => input.value)).toStrictEqual(["12", "10"]);
   });
 
-  it("blocks double-click Remove and rapid Influence toggles while an edit is pending", async () => {
+  it("blocks double-click Remove and rapid Influence changes while an edit is pending", async () => {
     const first = createDeferred<boolean>();
     const second = createDeferred<boolean>();
     const onUpdateCraft = vi
@@ -114,11 +114,11 @@ describe("display item capability gates, rejected edits, and the in-flight lock"
       await first.promise;
     });
 
-    const shaperBtn = screen.getByRole<HTMLButtonElement>("button", { name: "Shaper" });
-    const elderBtn = screen.getByRole<HTMLButtonElement>("button", { name: "Elder" });
-    fireEvent.click(shaperBtn);
-    fireEvent.click(elderBtn);
-    expect([elderBtn.disabled, onUpdateCraft.mock.calls]).toStrictEqual([
+    const firstInfluence = screen.getByLabelText<HTMLSelectElement>("Influence 1");
+    const secondInfluence = screen.getByLabelText<HTMLSelectElement>("Influence 2");
+    fireEvent.change(firstInfluence, { target: { value: "Shaper" } });
+    fireEvent.change(secondInfluence, { target: { value: "Elder" } });
+    expect([secondInfluence.disabled, onUpdateCraft.mock.calls]).toStrictEqual([
       true,
       [
         [1, { remove_mod_index: 0 }],

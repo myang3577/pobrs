@@ -4,8 +4,8 @@ use pob_core::Game;
 use serde_json::{Value, json};
 
 use super::affix::load_affix_data;
-use super::{TestResult, craft_build, raw};
-use crate::{AffixQuery, ItemCraftPatch};
+use super::{TestResult, craft_build};
+use crate::AffixQuery;
 
 fn mail(id: &str, req_level: u32, tag: &str) -> Value {
     json!({
@@ -24,42 +24,31 @@ fn affix(id: &str, tag: &str) -> Value {
 }
 
 #[test]
-fn swapping_the_base_replaces_its_saved_id() -> TestResult {
-    let mut state = craft_build(
-        Game::Poe2,
-        "Rarity: RARE\nDoom Coat\nGrasping Mail\nBase Type Id: Mail/Str\nImplicits: 0\n\
-         +10 to maximum Life",
-    )?;
-    load_affix_data(
-        &mut state,
-        Game::Poe2,
-        json!([
-            mail("Mail/Str", 60, "str_armour"),
-            mail("Mail/Dex", 65, "dex_armour")
-        ]),
-        json!([
-            affix("StrAffix", "str_armour"),
-            affix("DexAffix", "dex_armour")
-        ]),
-    )?;
-    let affixes = |state: &crate::AppState| -> Result<Vec<String>, crate::AppError> {
+fn the_affix_pool_follows_the_saved_base_id() -> TestResult {
+    let items = [("Mail/Str", "StrAffix"), ("Mail/Dex", "DexAffix")];
+    for (id, expected) in items {
+        let mut state = craft_build(
+            Game::Poe2,
+            &format!(
+                "Rarity: RARE\nDoom Coat\nGrasping Mail\nBase Type Id: {id}\nImplicits: 0\n\
+                 +10 to maximum Life"
+            ),
+        )?;
+        load_affix_data(
+            &mut state,
+            Game::Poe2,
+            json!([
+                mail("Mail/Str", 60, "str_armour"),
+                mail("Mail/Dex", 65, "dex_armour")
+            ]),
+            json!([
+                affix("StrAffix", "str_armour"),
+                affix("DexAffix", "dex_armour")
+            ]),
+        )?;
         let pool = state.available_item_affixes(1, &AffixQuery::default())?;
-        Ok(pool.groups.into_iter().map(|group| group.group).collect())
-    };
-    assert_eq!(affixes(&state)?, ["StrAffix"]);
-
-    let swap = |id: Option<&str>| ItemCraftPatch {
-        base_name: Some("Grasping Mail".to_owned()),
-        base_type_id: id.map(str::to_owned),
-        ..ItemCraftPatch::default()
-    };
-    state.update_item_craft(1, swap(Some("Mail/Dex")))?;
-    assert!(raw(&state)?.text.contains("Base Type Id: Mail/Dex"));
-    assert!(!raw(&state)?.text.contains("Mail/Str"));
-    assert_eq!(affixes(&state)?, ["DexAffix"]);
-
-    state.update_item_craft(1, swap(None))?;
-    assert!(!raw(&state)?.text.contains("Base Type Id"));
-    assert_eq!(affixes(&state)?, ["StrAffix"]);
+        let groups: Vec<String> = pool.groups.into_iter().map(|group| group.group).collect();
+        assert_eq!(groups, [expected]);
+    }
     Ok(())
 }

@@ -502,6 +502,8 @@ export type {
   ItemRollableMod,
   ItemView,
   FoulbornMod,
+  ClusterNotablePlace,
+  ClusterNotablePosition,
   ItemClusterState,
   JewelItemView,
   ModLineTag,

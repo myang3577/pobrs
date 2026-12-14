@@ -88,6 +88,7 @@ impl CraftText {
         };
         editor.properties.foulborn = editor.foulborn_mods(data);
         editor.properties.cluster = editor.cluster_state(data);
+        editor.properties.cluster_notable_positions = editor.cluster_notable_positions(game);
         editor
     }
 

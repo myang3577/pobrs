@@ -24,13 +24,14 @@ describe("item craft validators and item ranking IPC", () => {
       base_lines: [],
       base_name: "Steel Ring",
       can_catalyst: true,
-      can_influence: true,
       can_socket: false,
       catalyst: "Fertile",
       catalyst_quality: 20,
       cluster: null,
+      cluster_notable_positions: [{ name: "Wizardry", place: "Back" }],
       corrupted: true,
       foulborn: [],
+      influence_options: ["Shaper", "Elder"],
       influences: ["Shaper"],
       mirrored: false,
       mods: [{ tag: "crafted", text: "+40 to maximum Life" }],
@@ -44,6 +45,10 @@ describe("item craft validators and item ranking IPC", () => {
     expect(parseItemCraftState(craft, "get_build_view", "craft_state")).toStrictEqual(craft);
     expect(() => parseItemCraftState({}, "get_build_view", "craft_state")).toThrow(
       "get_build_view",
+    );
+    const badPlace = { ...craft, cluster_notable_positions: [{ name: "Wizardry", place: "Side" }] };
+    expect(() => parseItemCraftState(badPlace, "get_build_view", "craft_state")).toThrow(
+      "Front, Back, or End",
     );
   });
 
