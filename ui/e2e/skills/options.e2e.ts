@@ -16,13 +16,14 @@ test("adds a gem at the default quality of the Gem Options", async ({ page }) =>
   await quality.press("Enter");
   await expect(quality).toHaveValue("20");
 
-  await page.getByLabel("Gem name for Main").fill("Fireball");
-  await page.getByRole("button", { exact: true, name: "+ Add Gem" }).click();
+  const newGem = page.getByRole("combobox", { name: "Gem name for Main" });
+  await newGem.fill("Fireball");
+  await newGem.press("Enter");
   await expect(page.getByLabel("Quality of Fireball")).toHaveValue("20");
 
   await page.getByLabel("Default gem level:").selectOption("levelOne");
-  await page.getByLabel("Gem name for Main").fill("Arc");
-  await page.getByRole("button", { exact: true, name: "+ Add Gem" }).click();
+  await newGem.fill("Arc");
+  await newGem.press("Enter");
   await expect(page.getByLabel("Level of Arc")).toHaveValue("1");
 });
 

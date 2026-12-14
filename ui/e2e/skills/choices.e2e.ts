@@ -36,10 +36,8 @@ test("raises spectres and selects the spectre and its skill", async ({ page }) =
 test("searches gems by abbreviation and by tag", async ({ page }) => {
   await openLoadedBuild(page);
   await openTab(page, "Skills");
-  await page.getByRole("checkbox", { name: "Sort gems by DPS:" }).uncheck();
-  await page.getByRole("button", { name: "Browse gems for Main" }).click();
-  const gems = page.getByRole("list", { name: "Gems for Main" }).getByRole("listitem");
-  const search = page.getByRole("searchbox", { name: "Search gems for Main" });
+  const search = page.getByRole("combobox", { name: "Gem name for Main" });
+  const gems = page.getByRole("listbox", { name: "Gem name for Main gems" }).getByRole("option");
   await search.fill("st");
   await expect(gems.first()).toContainText("Spectral Throw");
   await search.fill(":spell:-chaining");

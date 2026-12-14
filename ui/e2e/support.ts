@@ -210,7 +210,6 @@ export {
   discardToNewBuild,
   equipCustomItem,
   expectHeader,
-  escapeRegExp,
   expectCenteredNode,
   expectSidebarStat,
   isCanvasPainted,

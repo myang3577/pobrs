@@ -4,7 +4,7 @@
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { equipCustomItem, escapeRegExp, openBuildOnTab, openTab, readText } from "../support";
+import { equipCustomItem, openBuildOnTab, openTab, readText } from "../support";
 import { expect, test } from "@playwright/test";
 import { exerciseSetCrud } from "../set-support";
 
@@ -55,46 +55,46 @@ test("shows active and inactive gems in the group tooltip", async ({ page }) => 
   await expect(tooltip).toContainText("Melee Physical Damage 20/0 (Disabled)");
 });
 
-test("browses, filters, and adds a gem to the skill group", async ({ page }) => {
+test("shows only the active gems after A and adds a searched gem", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
 
-  await page.getByRole("checkbox", { name: "Sort gems by DPS:" }).uncheck();
-  await page.getByRole("button", { name: "Browse gems for Main" }).click();
-  await page.getByLabel("Gem kind for Main").selectOption("active");
-  await page.getByLabel("Gem color for Main").selectOption("dex");
-  await page.getByLabel("Search gems for Main").fill("Spectral");
+  const newGem = page.getByRole("combobox", { name: "Gem name for Main" });
+  await newGem.hover();
+  await page.getByRole("button", { name: "Only show Active gems" }).click();
+  const list = page.getByRole("listbox", { name: "Gem name for Main gems" });
+  await expect(list.getByRole("option", { name: "Spectral Throw" })).toBeVisible();
+  await expect(list.getByRole("option", { name: /Support/u })).toBeHidden();
 
-  const list = page.getByRole("list", { name: "Gems for Main" });
-  await expect(list.getByRole("button", { name: /Spectral Throw/u })).toBeVisible();
-  await list.getByRole("button", { name: /Spectral Throw/u }).click();
-
-  await expect(page.getByLabel("Gem name for Main")).toHaveValue("Spectral Throw");
-  await page.getByRole("button", { exact: true, name: "+ Add Gem" }).click();
+  await newGem.fill("Spectral");
+  await list.getByRole("option", { name: "Spectral Throw" }).click();
   await expect(page.getByLabel("Enable gem Spectral Throw", { exact: true })).toBeChecked();
 });
 
-test("ranks supports by Combined DPS and EHP and adds the top support", async ({ page }) => {
+test("lists the supports of the group first with every other gem below", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
 
-  // A new build sorts gems by DPS, so the gem browser opens ranked.
-  await page.getByRole("button", { name: "Browse gems for Main" }).click();
-  const metric = page.getByLabel("Sort stat");
-  await expect(page.getByText(/^Baseline Combined DPS: /u)).toBeVisible();
+  // A new build sorts gems by DPS. The active gems stay in the list.
+  const newGem = page.getByRole("combobox", { name: "Gem name for Main" });
+  await newGem.click();
+  const list = page.getByRole("listbox", { name: "Gem name for Main gems" });
+  await expect(page.getByText("Sorting", { exact: true })).toBeHidden();
+  const top = list.getByRole("option").first();
+  await expect(top).toContainText("✓");
+  await expect(list.getByRole("option", { name: "Fireball" })).toBeVisible();
 
-  await metric.selectOption("TotalEHP");
-  await expect(page.getByText(/^Baseline Total EHP: /u)).toBeVisible();
-
-  await metric.selectOption("CombinedDPS");
-  const list = page.getByRole("list", { name: "Ranked gems for Main" });
-  const top = list.getByRole("button").first();
-  await expect(top).toContainText(/[+-]\d+\.\d%/u);
-
-  const label = await readText(top);
-  const [name = ""] = label.split(" Lv ");
+  await top.hover();
+  await expect(page.getByRole("tooltip")).toContainText("Selecting this gem will give you:");
+  const text = await readText(top);
+  const name = text.replace(/✓$/u, "");
   await top.click();
   await expect(page.getByLabel(`Enable gem ${name}`, { exact: true })).toBeVisible();
-  const addedPattern = new RegExp(`^${escapeRegExp(name)} Lv `, "u");
-  await expect(list.getByRole("button", { name: addedPattern })).toBeHidden();
+
+  const sortStat = page.getByLabel("Sort stat");
+  await sortStat.focus();
+  await sortStat.selectOption("TotalEHP");
+  await newGem.click();
+  await expect(page.getByText("Sorting", { exact: true })).toBeHidden();
+  await expect(list.getByRole("option").first()).toContainText("✓");
 });
 
 test("edits gem level, quality, and count under the upstream gem columns", async ({ page }) => {

@@ -129,10 +129,13 @@ test("shows Full DPS per-skill table, and a Calcs skill change makes the build u
   const labelInput = page.getByLabel("Label of <No active skills>");
   await labelInput.fill("Secondary");
   await labelInput.press("Enter");
-  await page.getByLabel("Gem name for Secondary").fill("Arc");
-  await page.getByRole("button", { name: "+ Add Gem" }).last().click();
-  await page.getByLabel("Gem name for Secondary").fill("Fireball");
-  await page.getByRole("button", { name: "+ Add Gem" }).last().click();
+  const newGem = page.getByRole("combobox", { name: "Gem name for Secondary" });
+  await newGem.fill("Arc");
+  await newGem.press("Enter");
+  await expect(page.getByRole("combobox", { name: "Gem name of Arc" })).toBeVisible();
+  await newGem.fill("Fireball");
+  await newGem.press("Enter");
+  await expect(page.getByRole("combobox", { name: "Gem name of Fireball" })).toBeVisible();
   await page.getByLabel("Include Secondary in Full DPS").check();
 
   await saveBuildAs(page, "full-dps-clean");
