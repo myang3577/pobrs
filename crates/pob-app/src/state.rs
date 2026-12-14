@@ -49,11 +49,11 @@ pub use items::{
     AffixGroupOption, AffixQuery, AffixTierOption, AltVariantControl, AnointPatch,
     ApplyAffixRequest, CharacterRuneOption, CharacterRuneSlot, ClusterPatch, ClusterSkillOption,
     ClusterState, ComparedItem, CrucibleNode, CrucibleOption, DEFAULT_AFFIX_GROUP_LIMIT,
-    FoulbornMod, FoulbornPatch, ItemAffixPool, ItemAffixPreviews, ItemChange, ItemComparison,
-    ItemComparisonSnapshot, ItemControlsMeta, ItemCraftPatch, ItemCraftState, ItemRankingSnapshot,
-    ItemReader, ItemRollableMod, TaggedModLine, VariantSlot, character_rune_slots,
-    compatible_build_item_slots, compatible_item_slots, equipment_slots, item_controls_meta,
-    item_craft_state, item_craft_state_with_data,
+    DISPLAY_ITEM_ID, DisplayItem, FoulbornMod, FoulbornPatch, ItemAffixPool, ItemAffixPreviews,
+    ItemChange, ItemComparison, ItemComparisonSnapshot, ItemControlsMeta, ItemCraftPatch,
+    ItemCraftState, ItemRankingSnapshot, ItemReader, ItemRollableMod, TaggedModLine, VariantSlot,
+    character_rune_slots, compatible_build_item_slots, compatible_item_slots, equipment_slots,
+    item_controls_meta, item_craft_state, item_craft_state_with_data,
 };
 pub use jewels::{
     ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFallbackSnapshot,
@@ -147,6 +147,8 @@ pub struct AppState {
     active_output: Mutex<EvalCache<(u64, u64), Arc<UnifiedCalcOutput>, 1>>,
     /// Builds of the Compare tab. They belong to the active build.
     compared: sets::ComparedBuilds,
+    /// The item that the Items tab shows and edits. It belongs to the active build.
+    display_item: Option<DisplayItem>,
 }
 
 /// Most buckets of an evaluation cache. One bucket holds the results of one key.
@@ -231,6 +233,7 @@ impl AppState {
             gem_ranking_cache: GemRankingCache::new(),
             active_output: Mutex::new(EvalCache::new()),
             compared: sets::ComparedBuilds::new(),
+            display_item: None,
         }
     }
 
@@ -472,6 +475,7 @@ impl AppState {
         self.history.mark_clean(&doc);
         self.build = Some((doc, summary));
         self.compared.clear();
+        self.display_item = None;
         self.path_attribute = PassiveAttribute::default();
         self.build_generation = self.build_generation.wrapping_add(1);
         self.invalidate_eval_caches();

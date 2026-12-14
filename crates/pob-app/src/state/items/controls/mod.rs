@@ -1,5 +1,11 @@
 //! Item variant, mod-range roll, and `PoE` 2 rune socket metadata and edit commands.
 
+#[cfg(test)]
+mod alt_variant_tests;
+pub(super) mod rewrite;
+#[cfg(test)]
+pub(super) mod tests;
+
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_core::item::variant::{VariantOption, VariantSelection};
@@ -9,9 +15,10 @@ use pob_poe2::calc::{compatible_runes, resolved_runes};
 use pob_poe2::item::Item as Poe2Item;
 use serde::{Deserialize, Serialize};
 
-use super::control_rewrite::{
+use self::rewrite::{
     apply_text_mod_range, rewrite_alt_selection, rewrite_rune_lines, rewrite_selected_variant_lines,
 };
+use super::display::{edited_item_mut, edited_item_ref};
 use super::reader::ItemReader;
 use crate::AppError;
 use crate::state::AppState;
@@ -336,7 +343,7 @@ impl AppState {
                     "runes are only supported for PoE 2".to_owned(),
                 ));
             }
-            let raw = find_item_ref(doc, item_id)?;
+            let raw = edited_item_ref(state, item_id)?;
             let parsed = Poe2Item::from_raw_item(raw, None);
             let sockets = usize::try_from(parsed.sockets).unwrap_or(0);
             if socket_index >= sockets {
@@ -356,7 +363,7 @@ impl AppState {
                 *slot = normalized;
             }
             let next_text = rewrite_rune_lines(&raw.text, &runes);
-            find_item_mut(state, item_id)?.text = next_text;
+            edited_item_mut(state, item_id)?.text = next_text;
             Ok(())
         })
     }
@@ -375,7 +382,7 @@ impl AppState {
             let doc = state.active_build_ref()?;
             let game = doc.game;
             let data = state.bundle(game).map(|bundle| &bundle.data);
-            let raw = find_item_ref(doc, item_id)?;
+            let raw = edited_item_ref(state, item_id)?;
             let meta = item_controls_meta(game, raw, data);
             if meta.uses_variant_groups {
                 return Err(AppError::InvalidInput(
@@ -389,7 +396,7 @@ impl AppState {
                 )));
             }
             let next_text = rewrite_selected_variant_lines(&raw.text, variant);
-            let item = find_item_mut(state, item_id)?;
+            let item = edited_item_mut(state, item_id)?;
             item.variant = Some(variant);
             item.text = next_text;
             Ok(())
@@ -429,7 +436,7 @@ impl AppState {
         }
         self.recorded(|state| {
             let doc = state.active_build_ref()?;
-            let raw = find_item_ref(doc, item_id)?;
+            let raw = edited_item_ref(state, item_id)?;
             let meta = item_controls_meta(doc.game, raw, None);
             let selector = match slot {
                 VariantSlot::Primary => None,
@@ -454,7 +461,7 @@ impl AppState {
                 }
                 _ => false,
             };
-            rewrite_alt_selection(find_item_mut(state, item_id)?, slot, variant_id, group);
+            rewrite_alt_selection(edited_item_mut(state, item_id)?, slot, variant_id, group);
             Ok(())
         })
     }
@@ -483,7 +490,7 @@ impl AppState {
             let doc = state.active_build_ref()?;
             let game = doc.game;
             let data = state.bundle(game).map(|bundle| &bundle.data);
-            let raw = find_item_ref(doc, item_id)?;
+            let raw = edited_item_ref(state, item_id)?;
             let options = (game == Game::Poe1).then(|| poe1_parse_options(data));
             let meta = match game {
                 Game::Poe1 => {
@@ -514,7 +521,7 @@ impl AppState {
             } else {
                 apply_text_mod_range(game, &mut updated, &rollable, value, options.as_ref())?;
             }
-            *find_item_mut(state, item_id)? = updated;
+            *edited_item_mut(state, item_id)? = updated;
             Ok(())
         })
     }

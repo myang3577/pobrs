@@ -10,10 +10,11 @@ use serde::Serialize;
 use super::super::controls::poe1_parse_options;
 use super::super::reader::ItemReader;
 use super::affix::comparison_slot;
+use super::invalid;
 use super::text::CraftText;
 use super::unique_rules::ModRules;
-use super::{find_item_ref, invalid};
 use crate::ItemAffixPreviews;
+use crate::state::items::display::{build_item_id, edited_item_ref};
 use crate::{AppError, AppState};
 
 const NODE_COUNT: usize = 5;
@@ -255,7 +256,7 @@ impl AppState {
         item_id: u32,
     ) -> Result<Option<[CrucibleNode; NODE_COUNT]>, AppError> {
         let doc = self.active_build_ref()?;
-        let raw = find_item_ref(doc, item_id)?;
+        let raw = edited_item_ref(self, item_id)?;
         let Some(bundle) = self.bundle(Game::Poe1).filter(|_| doc.game == Game::Poe1) else {
             return Ok(None);
         };
@@ -295,7 +296,7 @@ impl AppState {
             })
             .collect();
         Ok(ItemAffixPreviews {
-            slot: comparison_slot(doc, item_id, raw, data),
+            slot: comparison_slot(doc, build_item_id(self, item_id), raw, data),
             texts,
         })
     }

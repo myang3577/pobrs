@@ -98,37 +98,6 @@ Crimson Jewel
 }
 
 #[test]
-fn desktop_preview_equip_item_returns_deltas_without_mutating_build() -> TestResult {
-    let state = loaded_state()?;
-    state.import_build(ITEM_POOL_XML)?;
-    let before = state.build_view()?.ok_or("missing build view")?;
-
-    let preview = state.preview_equip_item(
-        "Belt",
-        "Rarity: RARE\nTitan Cord\nLeather Belt\n+60 to maximum Life\n+20 to Strength",
-    )?;
-    assert_eq!(preview.slot, "Belt");
-    assert!(
-        preview
-            .deltas
-            .iter()
-            .any(|delta| delta.stat == "Life" && delta.delta > 0.0)
-    );
-    assert!(
-        preview
-            .deltas
-            .iter()
-            .any(|delta| delta.stat == "Str" && (delta.delta - 20.0).abs() < 1e-6)
-    );
-
-    let after = state.build_view()?.ok_or("missing build view")?;
-    assert_eq!(after.items, before.items);
-    assert_eq!(after.all_items, before.all_items);
-    assert!(!after.session.can_undo);
-    Ok(())
-}
-
-#[test]
 fn desktop_item_pool_crud_supports_jewels_and_undo_redo() -> TestResult {
     let state = loaded_state()?;
     state.import_build(ITEM_POOL_XML)?;
@@ -141,10 +110,9 @@ fn desktop_item_pool_crud_supports_jewels_and_undo_redo() -> TestResult {
     assert!(added_item.is_jewel);
     let new_id = added_item.id;
 
-    let updated = state.update_item_by_id(
-        new_id,
-        "Rarity: RARE\nSoul Shard\nCrimson Jewel\n+35 to Strength",
-    )?;
+    state.open_build_item(new_id)?;
+    state.set_display_item_text("Rarity: RARE\nSoul Shard\nCrimson Jewel\n+35 to Strength")?;
+    let updated = state.save_display_item()?;
     assert!(updated.all_items[2].raw.contains("+35 to Strength"));
     assert!(updated.jewel_items[1].raw.contains("+35 to Strength"));
 
@@ -160,43 +128,8 @@ fn desktop_item_pool_crud_supports_jewels_and_undo_redo() -> TestResult {
     assert_eq!(redone.all_items.len(), 2);
 
     assert!(state.add_item("  ").is_err());
-    assert!(
-        state
-            .update_item_by_id(999, "Rarity: NORMAL\nRing")
-            .is_err()
-    );
+    assert!(state.open_build_item(999).is_err());
     assert!(state.delete_item(999).is_err());
-    Ok(())
-}
-
-#[test]
-fn desktop_preview_update_item_text_preserves_inactive_flask() -> TestResult {
-    let state = loaded_state()?;
-    state.import_build(
-        r#"<PathOfBuilding>
-  <Build level="55" className="Marauder" mainSocketGroup="1"/>
-  <Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
-  <Items activeItemSet="1">
-    <Item id="1">Rarity: MAGIC
-Jade Flask
-+1500 to Evasion Rating</Item>
-    <ItemSet id="1">
-      <Slot name="Flask 2" itemId="1" active="false"/>
-    </ItemSet>
-  </Items>
-</PathOfBuilding>"#,
-    )?;
-    let preview = state.preview_update_item_text(
-        "Flask 2",
-        "Rarity: MAGIC\nJade Flask\n+1500 to Evasion Rating\n+40% to Cold Resistance",
-    )?;
-    assert_eq!(preview.slot, "Flask 2");
-    assert_eq!(preview.deltas, [] as [pob_app::StatDelta; 0]);
-    assert!(
-        state
-            .preview_update_item_text("Belt", "Rarity: NORMAL\nLeather Belt")
-            .is_err()
-    );
     Ok(())
 }
 

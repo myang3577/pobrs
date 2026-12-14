@@ -1,5 +1,10 @@
 //! Equipped and pool item views for the desktop UI, including variant, roll, and rune metadata.
 
+pub(crate) mod cache;
+#[cfg(test)]
+mod cache_tests;
+pub(crate) mod display;
+
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -8,8 +13,8 @@ use pob_core::build_xml::BuildDocument;
 use pob_core::item::card::ItemCard;
 use serde::Serialize;
 
+use self::cache::ItemMeta;
 use super::active_by_id;
-use super::item_cache::ItemMeta;
 
 /// An item assigned to a slot of the active item set.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

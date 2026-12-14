@@ -1,7 +1,7 @@
 use pob_core::Game;
 use serde_json::json;
 
-use super::controls::item_controls_meta;
+use super::item_controls_meta;
 use crate::tests::bundle;
 use crate::{AppError, AppState, GameBundle, UnifiedCalcOutput, evaluate_build};
 

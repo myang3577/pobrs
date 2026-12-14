@@ -6,14 +6,14 @@ use pob_core::item::variant::parse_group_selection;
 use pob_poe1::item::{ItemBases, ParsedItem};
 use pob_poe2::item::parse_mod_line;
 
-use super::controls::{ItemRollableMod, VariantSlot, poe1_controls_meta, poe2_controls_meta};
+use super::{ItemRollableMod, VariantSlot, poe1_controls_meta, poe2_controls_meta};
 use crate::AppError;
 
 /// Tolerance when confirming that a rewritten mod line resolves to the requested roll.
 const RANGE_TOLERANCE: f64 = 1e-4;
 
 /// Replaces or inserts ordered `Rune:` lines for `PoE` 2 items.
-pub(super) fn rewrite_rune_lines(text: &str, runes: &[Option<String>]) -> String {
+pub(in crate::state::items) fn rewrite_rune_lines(text: &str, runes: &[Option<String>]) -> String {
     let replacement: Vec<String> = runes
         .iter()
         .map(|name| format!("Rune: {}", name.as_deref().unwrap_or("None")))
@@ -46,7 +46,7 @@ pub(super) fn rewrite_rune_lines(text: &str, runes: &[Option<String>]) -> String
 }
 
 /// Updates any overriding `Selected Variant:` text lines while leaving other variant lines intact.
-pub(super) fn rewrite_selected_variant_lines(text: &str, variant: u32) -> String {
+pub(in crate::state::items) fn rewrite_selected_variant_lines(text: &str, variant: u32) -> String {
     let mut changed = false;
     let lines: Vec<String> = text
         .lines()
@@ -67,7 +67,12 @@ pub(super) fn rewrite_selected_variant_lines(text: &str, variant: u32) -> String
 }
 
 /// Updates one selector, inserting a selection next to the variant declarations if needed.
-pub(super) fn rewrite_alt_selection(item: &mut RawItem, slot: VariantSlot, id: u32, group: bool) {
+pub(in crate::state::items) fn rewrite_alt_selection(
+    item: &mut RawItem,
+    slot: VariantSlot,
+    id: u32,
+    group: bool,
+) {
     let (key, declaration, number) = match slot {
         VariantSlot::Base => ("Selected Base Variant", "Base Variant:", 0),
         VariantSlot::Version => ("Selected Version", "Version:", 0),
@@ -321,7 +326,7 @@ fn effective_range_at(
 }
 
 /// Rewrites `{range:...}` on the exact modifier line matching `rollable.line_id`.
-pub(super) fn apply_text_mod_range(
+pub(in crate::state::items) fn apply_text_mod_range(
     game: Game,
     item: &mut RawItem,
     rollable: &ItemRollableMod,

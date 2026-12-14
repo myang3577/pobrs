@@ -98,10 +98,6 @@ impl DesktopState {
         self.edit(|state| state.equip_custom_item(slot, raw_text))
     }
 
-    pub(crate) fn update_item_text(&self, slot: &str, raw_text: &str) -> Result<BuildView, String> {
-        self.edit(|state| state.update_item_text(slot, raw_text))
-    }
-
     pub(crate) fn unequip_slot(&self, slot: &str) -> Result<BuildView, String> {
         self.edit(|state| state.unequip_slot(slot))
     }
@@ -258,18 +254,6 @@ pub(crate) async fn equip_custom_item(
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
         desktop.equip_custom_item(&slot, &raw_text)
-    })
-    .await
-}
-
-#[tauri::command]
-pub(crate) async fn update_item_text(
-    slot: String,
-    raw_text: String,
-    state: State<'_, DesktopState>,
-) -> Result<BuildView, String> {
-    run_blocking(state, move |desktop| {
-        desktop.update_item_text(&slot, &raw_text)
     })
     .await
 }

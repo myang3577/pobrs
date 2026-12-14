@@ -11,12 +11,12 @@ use pob_poe2::item::parse_item;
 use serde::{Deserialize, Serialize};
 
 use super::matching::{affix_group_key, affix_slot_limits, analyze_existing_mods};
-use crate::state::items::controls::find_item_ref;
 use crate::state::items::craft::ItemCraftState;
 use crate::state::items::craft::identity::resolve_item_base;
 use crate::state::items::craft::source::{allows_base, is_pool, item_sources};
 use crate::state::items::craft::text::CraftText;
 use crate::state::items::craft::unique_rules::ModRules;
+use crate::state::items::display::edited_item_ref;
 use crate::{AppError, AppState};
 
 /// Default maximum number of affix groups returned by [`AppState::available_item_affixes`].
@@ -407,7 +407,7 @@ impl AppState {
         let bundle = self
             .bundle(doc.game)
             .ok_or(AppError::BundleNotLoaded(doc.game))?;
-        Ok((doc, &bundle.data, find_item_ref(doc, item_id)?))
+        Ok((doc, &bundle.data, edited_item_ref(self, item_id)?))
     }
 
     /// Returns the rollable and craftable affix groups for `item_id` filtered by `query`.

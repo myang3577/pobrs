@@ -37,7 +37,7 @@ use self::affix::identity::with_affix_identity;
 use self::catalyst::takes_poe2_catalyst;
 use self::identity::{item_class_from_text, resolve_base, resolve_item_type};
 use self::text::CraftText;
-use super::controls::{find_item_mut, find_item_ref};
+use super::display::{edited_item_mut, edited_item_ref};
 use super::reader::ItemReader;
 use crate::{AppError, AppState, is_jewel_text};
 
@@ -347,7 +347,7 @@ impl AppState {
     ) -> Result<(), AppError> {
         self.recorded(|state| {
             let doc = state.active_build_ref()?;
-            let raw = find_item_ref(doc, item_id)?;
+            let raw = edited_item_ref(state, item_id)?;
             let game = doc.game;
             let data = state.bundle(game).map(|bundle| &bundle.data);
             let mut editor = CraftText::new(game, raw, data);
@@ -361,7 +361,7 @@ impl AppState {
             }
             let changed_base = patch.base_name.is_some();
             let unsocket = changed_base && !is_jewel_text(&updated.text);
-            *find_item_mut(state, item_id)? = updated;
+            *edited_item_mut(state, item_id)? = updated;
             if unsocket {
                 for spec in &mut state.active_build_mut()?.specs {
                     spec.sockets.retain(|_, id| *id != item_id);

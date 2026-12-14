@@ -1,6 +1,6 @@
 use pob_core::Game;
 
-use super::controls::item_controls_meta;
+use super::item_controls_meta;
 use crate::VariantSlot;
 use crate::edit_tests::{doc, state_with};
 

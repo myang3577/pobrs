@@ -9,7 +9,7 @@ use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_core::item::card::ItemCard;
 
-use super::item_views::item_title;
+use super::item_title;
 
 /// View metadata of one item. It depends only on the item, the game, the character level, and the
 /// game data.

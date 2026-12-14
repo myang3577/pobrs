@@ -8,8 +8,8 @@ use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ModRange};
 use serde_json::json;
 
-use super::item_cache::{ItemMeta, ItemViewCache};
-use super::{SessionView, build_view};
+use super::super::{SessionView, build_view};
+use super::cache::{ItemMeta, ItemViewCache};
 use crate::tests::{loaded_state, test_bundle_internal};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;

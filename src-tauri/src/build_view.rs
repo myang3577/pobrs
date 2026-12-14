@@ -23,8 +23,9 @@ pub(crate) use self::config_views::{ConfigView, CustomModBlockView};
 use self::config_views::{
     active_config_text, config_placeholders_view, config_view, custom_mod_blocks_view,
 };
-pub(crate) use self::item_cache::ItemViewCache;
-use self::item_views::{BuildItemView, ItemView, all_items, item_cards, item_title, items_view};
+pub(crate) use self::items::cache::ItemViewCache;
+pub(crate) use self::items::display::DisplayItemView;
+use self::items::{BuildItemView, ItemView, all_items, item_cards, item_title, items_view};
 use self::jewel_views::{JewelItemView, TreeJewelSocketView, jewel_items, jewel_sockets};
 use self::override_views::{NodeOverrideView, node_overrides};
 pub use self::session_view::SessionView;
@@ -37,10 +38,7 @@ pub(crate) mod breakdown;
 mod breakdown_tests;
 pub(crate) mod cluster_view;
 pub(crate) mod config_views;
-pub(crate) mod item_cache;
-#[cfg(test)]
-mod item_cache_tests;
-pub(crate) mod item_views;
+pub(crate) mod items;
 pub(crate) mod jewel_views;
 pub(crate) mod override_views;
 pub(crate) mod party_view;
@@ -131,6 +129,8 @@ pub struct BuildView {
     pub all_items: Vec<BuildItemView>,
     /// Computed content of the card of each item, by item ID. Empty when no game data is loaded.
     pub item_cards: BTreeMap<u32, ItemCard>,
+    /// The item that the Items tab shows and edits, if any.
+    pub display_item: Option<DisplayItemView>,
     /// Rune slots of the character. Empty when the build has none.
     pub character_runes: Vec<CharacterRuneSlot>,
     /// Config inputs.
@@ -366,6 +366,7 @@ pub(crate) fn build_view(
         all_items: all_items(doc, &item_metas, bundle.map(Arc::as_ref), &equipment_slots),
         equipment_slots,
         item_cards: item_cards(doc, &item_metas),
+        display_item: None,
         config: config_view(doc),
         config_placeholders: config_placeholders_view(doc, &config_usage.enemy_defaults),
         visible_config_options: config_usage.visible_options,

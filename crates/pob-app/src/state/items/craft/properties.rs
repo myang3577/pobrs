@@ -157,7 +157,7 @@ impl ParsedProperties {
                 .trim()
                 .to_owned()
         } else {
-            format_socket_counts(self.rune_sockets, 0)
+            format_socket_counts(self.rune_sockets, jewel_sockets(text))
         };
         let capabilities = compute_capabilities(game, &identity.base, text, &sockets, &mods, data);
         let can_anoint = item_can_anoint(
@@ -293,7 +293,7 @@ impl CraftText {
         }
         self.edit_flags(patch)?;
         if let Some(sockets) = &patch.sockets {
-            let sockets = checked_sockets(game, sockets, self.item_jewel_sockets())?;
+            let sockets = checked_sockets(game, sockets)?;
             let replacement = (!sockets.is_empty()).then(|| format!("Sockets: {sockets}"));
             self.set_properties(|line| same_line_field(line, "Sockets"), replacement);
         }
@@ -378,19 +378,37 @@ fn format_socket_counts(runes: u32, jewels: u32) -> String {
         .join(" ")
 }
 
-fn checked_sockets(game: Game, sockets: &str, jewels: u32) -> Result<String, AppError> {
+/// Number of `PoE` 2 jewel sockets (`J`) in the `Sockets:` lines of `text`.
+fn jewel_sockets(text: &str) -> u32 {
+    let count = text
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("Sockets:"))
+        .map(|sockets| sockets.matches('J').count())
+        .sum::<usize>();
+    u32::try_from(count).unwrap_or(0)
+}
+
+/// The socket layout of a patch. A `PoE` 2 layout has up to six rune sockets (`S`) and up to six
+/// jewel sockets (`J`), as the `S` and `J` boxes of upstream `ItemsTab` allow.
+fn checked_sockets(game: Game, sockets: &str) -> Result<String, AppError> {
     let groups = sockets.to_ascii_uppercase();
     if groups.trim().contains(['\r', '\n']) {
         return Err(invalid("sockets must be on one line"));
     }
     if game == Game::Poe2 {
         let runes = groups.matches('S').count();
-        if runes > 6 || groups.chars().any(|c| c != 'S' && !c.is_ascii_whitespace()) {
-            return Err(invalid("PoE 2 accepts up to six S sockets"));
+        let jewels = groups.matches('J').count();
+        if runes > 6
+            || jewels > 6
+            || groups
+                .chars()
+                .any(|c| !matches!(c, 'S' | 'J') && !c.is_ascii_whitespace())
+        {
+            return Err(invalid("PoE 2 accepts up to six S and six J sockets"));
         }
         return Ok(format_socket_counts(
             u32::try_from(runes).unwrap_or(0),
-            jewels,
+            u32::try_from(jewels).unwrap_or(0),
         ));
     }
     if groups

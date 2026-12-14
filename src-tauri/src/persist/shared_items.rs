@@ -6,7 +6,7 @@ use pob_core::build_xml::RawItem;
 use serde::Serialize;
 use tauri::State;
 
-use crate::build_view::item_views::item_title;
+use crate::build_view::items::item_title;
 use crate::{BuildView, DesktopState, run_blocking};
 
 /// A shared item, as the UI receives it.
