@@ -77,6 +77,7 @@ function renderGem(gem: GemView, game: Game = "poe2", matchesSocket = false): Mo
             game={game}
             source={stubGemSlotSource(game)}
             gem={gem}
+            groupTitle="Main"
             groupIndex={0}
             gemIndex={1}
             highlighted={false}

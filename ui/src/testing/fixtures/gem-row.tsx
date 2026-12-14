@@ -24,6 +24,7 @@ function gemRowTable(gem: GemView, options: GemRowOptions): JSX.Element {
           game={options.game}
           source={stubGemSlotSource(options.game)}
           gem={gem}
+          groupTitle="Main"
           groupIndex={options.groupIndex ?? FIRST_GROUP}
           gemIndex={0}
           highlighted={false}

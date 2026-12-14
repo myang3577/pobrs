@@ -1,16 +1,13 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { ComponentProps, JSX } from "react";
 import type { Game, GemView, GroupGemStates } from "../../../backend/types";
 import { useCallback, useState } from "react";
 import { GemRow } from "./GemRow";
 import type { GemSlotSource } from "../gem-select/GemNameCell";
-import { NewGemRow } from "./NewGemRow";
 import type { PlannerNoteEdits } from "../../../shared/planner-note/use-planner-note";
 import { supportHighlight } from "./support-highlight";
 import { usePlannerNoteEditor } from "../../../shared/planner-note/use-planner-note";
-import { withKeys } from "../../../shared/with-keys";
 
 type GemRowHandlers = Pick<
   ComponentProps<typeof GemRow>,
@@ -50,6 +47,15 @@ function noteHandler(
 }
 
 /**
+ * The indexes of the gem slots of `gems`: one for each gem, and the slot after them. The
+ * rows have the slot index as key, as upstream keeps one gem combobox for each slot
+ * (`gemSlots[index]`). A replaced or added gem keeps the combobox of its slot and its focus.
+ */
+function slotIndexes(gems: readonly GemView[]): number[] {
+  return [...gems.keys(), gems.length];
+}
+
+/**
  * The gem slots of the selected group under the upstream column headers, and the slot after the
  * last gem, which adds a gem.
  */
@@ -78,12 +84,13 @@ function GemList(props: GemListProps): JSX.Element {
           </tr>
         </thead>
         <tbody>
-          {withKeys(gems, (gem) => gem.name_spec).map(({ key, item: gem }, gemIndex) => (
+          {slotIndexes(gems).map((gemIndex) => (
             <GemRow
-              key={key}
+              key={gemIndex}
               game={game}
               source={props.source}
-              gem={gem}
+              gem={gems[gemIndex]}
+              groupTitle={props.groupTitle}
               groupIndex={groupIndex}
               gemIndex={gemIndex}
               highlighted={highlighted.has(gemIndex)}
@@ -96,13 +103,6 @@ function GemList(props: GemListProps): JSX.Element {
               onEditNote={handleEditNote}
             />
           ))}
-          <NewGemRow
-            game={game}
-            source={props.source}
-            groupIndex={groupIndex}
-            gemIndex={gems.length}
-            groupTitle={props.groupTitle}
-          />
         </tbody>
       </table>
       {notes.element}
