@@ -1,3 +1,6 @@
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
 // Monotonic request counter starts at zero and increments by one.
 /* oxlint-disable eslint/no-magic-numbers */
 
@@ -6,15 +9,19 @@ import type {
   SavedTimelessFinder,
   TimelessSeedSearchRequest,
   TimelessSeedSearchResult,
-} from "../../../backend/types";
+} from "../../../../backend/types";
 import { useEffect, useRef, useState } from "react";
-import type { TimelessFinderActions } from "./TimelessFinderButton";
-import { errorMessage } from "../../../backend/ipc";
+import type { TimelessFinderActions } from "../TimelessFinderButton";
+import { errorMessage } from "../../../../backend/ipc";
 
 type Operation = "apply" | "search";
 
 interface SearchActions {
   readonly result: TimelessSeedSearchResult | undefined;
+  /** The request of the result. An addition uses its jewel, socket, and conqueror. */
+  readonly searched: TimelessSeedSearchRequest | undefined;
+  /** The seeds of the result that the user added to the build. */
+  readonly added: ReadonlySet<number>;
   readonly error: string | undefined;
   readonly pending: Operation | undefined;
   readonly search: (request: TimelessSeedSearchRequest) => void;
@@ -37,11 +44,28 @@ function seedApplication(
   };
 }
 
-function useTimelessSearch(
-  { findTimelessSeeds, onApply }: TimelessFinderActions,
-  onClose: () => void,
-): SearchActions {
-  const [result, setResult] = useState<TimelessSeedSearchResult>();
+const NO_SEEDS: ReadonlySet<number> = new Set();
+
+/** A search, its result once it arrives, and the seeds of the result that the build has. */
+interface Found {
+  readonly searched: TimelessSeedSearchRequest;
+  readonly result: TimelessSeedSearchResult | undefined;
+  readonly added: ReadonlySet<number>;
+}
+
+function withAdded(found: Found | undefined, seed: number): Found | undefined {
+  if (found === undefined) {
+    return undefined;
+  }
+  return { ...found, added: new Set([...found.added, seed]) };
+}
+
+/**
+ * The search of upstream's finder and the addition of a found jewel. Like upstream, the finder
+ * stays open after an addition.
+ */
+function useTimelessSearch({ findTimelessSeeds, onApply }: TimelessFinderActions): SearchActions {
+  const [found, setFound] = useState<Found>();
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState<Operation>();
   const requestIdRef = useRef(0);
@@ -87,6 +111,7 @@ function useTimelessSearch(
   }
 
   return {
+    added: found?.added ?? NO_SEEDS,
     apply: (request) => {
       void run(
         "apply",
@@ -95,24 +120,32 @@ function useTimelessSearch(
           if (failure !== undefined) {
             throw new Error(failure);
           }
-          onClose();
+          setFound((current) => withAdded(current, request.seed));
         },
       );
     },
     clear: () => {
       requestIdRef.current += 1;
       setPending(undefined);
-      setResult(undefined);
+      setFound(undefined);
       setError(undefined);
     },
     error,
     pending,
-    result,
+    result: found?.result,
     search: (request) => {
-      setResult(undefined);
-      void run("search", async () => findTimelessSeeds(request), setResult);
+      setFound({ added: NO_SEEDS, result: undefined, searched: request });
+      void run(
+        "search",
+        async () => findTimelessSeeds(request),
+        (result) => {
+          setFound({ added: NO_SEEDS, result, searched: request });
+        },
+      );
     },
+    searched: found?.searched,
   };
 }
 
 export { seedApplication, useTimelessSearch };
+export type { SearchActions };

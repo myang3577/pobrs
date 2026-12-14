@@ -1,21 +1,21 @@
-// Inline form handlers do not need memoization.
-/* oxlint-disable react-perf/jsx-no-new-function-as-prop, eslint/no-ternary */
+// Inline handlers are idiomatic React. Memoizing each one adds code, not speed.
+/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
 import "./timeless.css";
 
-import { seedApplication, useTimelessSearch } from "./use-timeless-search";
+import { FinderColumns } from "./columns/FinderColumns";
+import { FinderPanes } from "./FinderPanes";
 import type { JSX } from "react";
 import { Modal } from "../Modal";
-import { TimelessFallback } from "./fallback/TimelessFallback";
-import { TimelessFilters } from "./TimelessFilters";
 import type { TimelessFinderActions } from "./TimelessFinderButton";
-import { TimelessFinderOptions } from "./TimelessFinderOptions";
-import type { TimelessModOption } from "../../../backend/types";
-import { TimelessResults } from "./TimelessResults";
-import { useTimelessOptions } from "./use-timeless-options";
+import { useFinder } from "./use-finder";
 
-const NO_MODS: readonly TimelessModOption[] = [];
-
+/**
+ * Upstream's `Find a Timeless Jewel` popup (`TreeTab:FindTimelessJewel`): the ascendancy outcome
+ * and the protected passives on the left, the search options in the middle, the Devotion
+ * modifiers on the right, the search lists and the results under them, and Search, Reset, and
+ * Cancel at the bottom. The trade controls are network features that `pobrs` defers.
+ */
 function TimelessFinderModal({
   actions,
   onClose,
@@ -23,89 +23,50 @@ function TimelessFinderModal({
   readonly actions: TimelessFinderActions;
   readonly onClose: () => void;
 }): JSX.Element {
-  const selection = useTimelessOptions(actions.timelessFinderCatalog, actions);
-  const operation = useTimelessSearch(actions, onClose);
-  const { catalog, conqueror, filters, jewel, options, request, socket } = selection;
+  const finder = useFinder(actions);
+  const { operation, selection } = finder;
+  const { request } = selection;
   const alert = selection.error ?? operation.error;
-  const showFilters = !selection.pending && selection.error === undefined;
   return (
-    <Modal title="Timeless Jewel Seed Finder" onClose={onClose}>
+    <Modal title="Find a Timeless Jewel" onClose={onClose} closeButton={false}>
       {alert !== undefined && (
         <p role="alert" className="banner error">
           {alert}
         </p>
       )}
       {selection.pending && <p role="status">Loading jewel catalog…</p>}
-      {conqueror?.lut_available === false && (
-        <p role="status">Lookup table missing for {jewel?.name}.</p>
+      {selection.conqueror?.lut_available === false && (
+        <p role="status">Lookup table missing for {selection.jewel?.name}.</p>
       )}
       <fieldset className="timeless-form" disabled={operation.pending !== undefined}>
-        <TimelessFinderOptions
-          catalog={catalog}
-          options={options}
-          saved={selection.saved}
-          onChange={(patch) => {
-            selection.setOptions(patch);
+        <FinderColumns finder={finder} />
+        <FinderPanes finder={finder} />
+      </fieldset>
+      <div className="timeless-actions">
+        <button
+          type="button"
+          disabled={request === undefined || operation.pending !== undefined}
+          onClick={() => {
+            if (request !== undefined) {
+              operation.search(request);
+            }
+          }}
+        >
+          Search
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            selection.reset();
             operation.clear();
           }}
-          onSave={(fields) => {
-            selection.save(fields);
-          }}
-        />
-        {showFilters && (
-          <TimelessFilters
-            key={options.jewelType}
-            filters={filters}
-            mods={catalog?.searchable_mods ?? NO_MODS}
-            jewelType={options.jewelType}
-            onChange={(next) => {
-              selection.setFilters(next);
-              operation.clear();
-            }}
-          />
-        )}
-        {showFilters && (
-          <TimelessFallback
-            fallback={selection.fallback}
-            jewelType={options.jewelType}
-            load={actions.timelessFallbackWeights}
-            mode={selection.saved.fallback_weight_mode}
-            mods={catalog?.searchable_mods ?? NO_MODS}
-            onChange={(jewelType, next) => {
-              selection.setFallback(jewelType, next);
-              operation.clear();
-            }}
-            onMode={(mode) => {
-              selection.save({ fallback_weight_mode: mode });
-            }}
-          />
-        )}
-        <div>
-          <button
-            type="button"
-            disabled={request === undefined}
-            onClick={() => {
-              if (request !== undefined) {
-                operation.search(request);
-              }
-            }}
-          >
-            {operation.pending === "search" ? "Searching…" : "Search Seeds"}
-          </button>
-        </div>
-        {operation.result !== undefined &&
-          request !== undefined &&
-          socket !== undefined &&
-          conqueror !== undefined && (
-            <TimelessResults
-              result={operation.result}
-              socketWarning={selection.saved.socket_allocate && !socket.allocated}
-              onApply={(seed) => {
-                operation.apply(seedApplication(request, selection.saved, seed));
-              }}
-            />
-          )}
-      </fieldset>
+        >
+          Reset
+        </button>
+        <button type="button" onClick={onClose}>
+          Cancel
+        </button>
+      </div>
     </Modal>
   );
 }

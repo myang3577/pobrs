@@ -1,5 +1,5 @@
 // Zero is a valid filter weight or count and array indexes start at zero.
-/* oxlint-disable eslint/no-magic-numbers, eslint/no-ternary */
+/* oxlint-disable eslint/no-magic-numbers */
 
 import type {
   IpcClient,
@@ -8,16 +8,17 @@ import type {
   TimelessFinderCatalog,
   TimelessJewelTypeOption,
   TimelessModFilter,
+  TimelessModOption,
   TimelessSeedSearchRequest,
   TimelessSocketOption,
-} from "../../../backend/types";
-import type { SavedFinder, SavedLists } from "./saved/use-saved-finder";
-import { changedSaved, savedConqueror, savedOptions } from "./saved/saved-finder";
-import { leastScore, validFilter } from "./saved/search-list";
-import type { FinderFilter } from "./saved/search-list";
-import type { FinderOptions } from "./TimelessFinderOptions";
-import { PROTECTING_TYPES } from "./TimelessNodeFilter";
-import { useSavedFinder } from "./saved/use-saved-finder";
+} from "../../../../backend/types";
+import type { SavedFinder, SavedLists } from "../saved/use-saved-finder";
+import { changedSaved, savedConqueror, savedOptions } from "../saved/saved-finder";
+import { hiddenDesiredIds, leastScore, searchListFilters, validFilter } from "../saved/search-list";
+import type { FinderFilter } from "../saved/search-list";
+import type { FinderOptions } from "./finder-options";
+import { PROTECTING_TYPES } from "./finder-options";
+import { useSavedFinder } from "../saved/use-saved-finder";
 import { useState } from "react";
 import { useTimelessCatalog } from "./use-timeless-catalog";
 
@@ -29,17 +30,26 @@ interface FinderSelection {
   readonly socket: TimelessSocketOption | undefined;
   readonly pending: boolean;
   readonly error: string | undefined;
-  readonly filters: readonly FinderFilter[];
-  /** The fallback weights of the selected jewel type. */
-  readonly fallback: readonly FinderFilter[];
   readonly request: TimelessSeedSearchRequest | undefined;
   /** The saved state of the finder (`<TimelessData>`). */
   readonly saved: SavedTimelessFinder;
   /** Saves `fields` of the finder state that the search does not read. */
-  readonly save: (fields: Partial<SavedTimelessFinder>) => void;
+  readonly handleSave: (fields: Partial<SavedTimelessFinder>) => void;
   readonly setOptions: (patch: Partial<FinderOptions>) => void;
-  readonly setFilters: (filters: readonly FinderFilter[]) => void;
-  readonly setFallback: (jewelType: number, fallback: readonly FinderFilter[]) => void;
+  /** The search lists and their edits. */
+  readonly lists: Pick<SavedLists, "handleGenerated" | "lists" | "setList">;
+  /** `Total Minimum Weight`. Upstream does not save it. */
+  readonly totalMinimumWeight: number | undefined;
+  readonly handleTotalMinimumWeight: (weight: number | undefined) => void;
+  /** Empties both lists and the protected passives (`Reset`). */
+  readonly reset: () => void;
+}
+
+/** The rows of the lists that the search reads. */
+interface ListRows {
+  readonly filters: readonly FinderFilter[];
+  readonly fallback: readonly FinderFilter[];
+  readonly hiddenDesiredIds: readonly string[];
 }
 
 /** The filter of a search: `required` asks for a score of at least 0.001. */
@@ -55,17 +65,26 @@ function protectedNodes(options: FinderOptions): readonly number[] {
   return options.protectedNodes;
 }
 
+function listRows(
+  lists: SavedLists["lists"],
+  mods: readonly TimelessModOption[],
+  jewelType: number,
+): ListRows {
+  return {
+    fallback: searchListFilters(lists.fallback, mods, jewelType),
+    filters: searchListFilters(lists.desired, mods, jewelType),
+    hiddenDesiredIds: hiddenDesiredIds(lists.desired, mods),
+  };
+}
+
 function searchRequest(
   options: FinderOptions,
-  {
-    fallback,
-    filters,
-    hiddenDesiredIds,
-  }: Pick<SavedLists, "fallback" | "filters" | "hiddenDesiredIds">,
+  { fallback, filters, hiddenDesiredIds: hidden }: ListRows,
+  totalMinimumWeight: number | undefined,
 ): TimelessSeedSearchRequest | undefined {
   if (
     options.socketId === undefined ||
-    filters.length + fallback.length + hiddenDesiredIds.length === 0 ||
+    filters.length + fallback.length + hidden.length === 0 ||
     !filters.every((filter) => validFilter(filter)) ||
     !fallback.every((filter) => validFilter(filter))
   ) {
@@ -80,7 +99,8 @@ function searchRequest(
     node_distance: options.nodeDistance,
     protected_nodes: protectedNodes(options),
     socket_node_id: options.socketId,
-    unweighted_desired_ids: hiddenDesiredIds,
+    total_minimum_weight: totalMinimumWeight,
+    unweighted_desired_ids: hidden,
   };
 }
 
@@ -118,35 +138,50 @@ function pickedConqueror(
   );
 }
 
+/** The request of the search, when the catalog is loaded and the lists have rows. */
+function requestOf(
+  catalogState: ReturnType<typeof useTimelessCatalog>,
+  selection: Pick<FinderSelection, "conqueror" | "options" | "totalMinimumWeight">,
+  lists: SavedLists["lists"],
+): TimelessSeedSearchRequest | undefined {
+  const { conqueror, options, totalMinimumWeight } = selection;
+  if (!canSearch(catalogState, conqueror)) {
+    return undefined;
+  }
+  const mods = catalogState.catalog?.searchable_mods ?? [];
+  return searchRequest(options, listRows(lists, mods, options.jewelType), totalMinimumWeight);
+}
+
 function useTimelessOptions(
   load: IpcClient["timelessFinderCatalog"],
   savedFinder: SavedFinder,
 ): FinderSelection {
   const [picks, setPicks] = useState(() => savedOptions(savedFinder.saved));
+  const [totalMinimumWeight, setTotalMinimumWeight] = useState<number>();
   const catalogState = useTimelessCatalog(picks.jewelType, load);
-  const mods = catalogState.pending ? undefined : catalogState.catalog?.searchable_mods;
-  const lists = useSavedFinder(savedFinder, picks.jewelType, mods ?? []);
+  const saved = useSavedFinder(savedFinder, picks.jewelType);
   const jewel = catalogState.catalog?.jewel_types.find((entry) => entry.id === picks.jewelType);
-  const conqueror = pickedConqueror(jewel, picks, lists.state);
+  const conqueror = pickedConqueror(jewel, picks, saved.state);
   const socket = preferredSocket(catalogState.catalog?.sockets, picks.socketId);
   const options = { ...picks, conqueror: conqueror?.name ?? "", socketId: socket?.node_id };
   return {
     ...catalogState,
     conqueror,
-    fallback: lists.fallback,
-    filters: lists.filters,
+    handleSave: saved.saveFields,
+    handleTotalMinimumWeight: setTotalMinimumWeight,
     jewel,
+    lists: saved,
     options,
-    request: canSearch(catalogState, conqueror) ? searchRequest(options, lists) : undefined,
-    save: lists.saveFields,
-    saved: lists.state,
-    setFallback: lists.setFallback,
-    setFilters: lists.setFilters,
+    request: requestOf(catalogState, { conqueror, options, totalMinimumWeight }, saved.lists),
+    reset: () => {
+      saved.saveFields({ search_list: "", search_list_fallback: "" });
+      setPicks({ ...picks, protectedNodes: [] });
+    },
+    saved: saved.state,
     setOptions: (patch) => {
-      lists.save((current) => changedSaved(current, patch, { jewel, options }));
+      saved.save((current) => changedSaved(current, patch, { jewel, options }));
       if (patch.jewelType !== undefined) {
         setPicks({ ...picks, ...patch, conqueror: "", protectedNodes: [] });
-        lists.resetRows();
       } else if (patch.socketId === undefined) {
         setPicks({ ...picks, ...patch });
       } else {
@@ -154,7 +189,9 @@ function useTimelessOptions(
       }
     },
     socket,
+    totalMinimumWeight,
   };
 }
 
 export { useTimelessOptions };
+export type { FinderSelection };

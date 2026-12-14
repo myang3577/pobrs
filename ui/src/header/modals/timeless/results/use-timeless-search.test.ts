@@ -3,13 +3,13 @@
 // Test bodies read as one sequence of async search lifecycle steps.
 /* oxlint-disable eslint/max-statements, vitest/max-expects */
 
-import type { IpcClient, TimelessSeedSearchResult } from "../../../backend/types";
+import type { IpcClient, TimelessSeedSearchResult } from "../../../../backend/types";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { DEFAULT_TIMELESS_FINDER } from "../../../backend/build-files/view-state";
-import type { TimelessFinderActions } from "./TimelessFinderButton";
-import { createDeferred } from "../../../testing/test-support";
-import { createMockClient } from "../../../backend/mock-backend";
+import { DEFAULT_TIMELESS_FINDER } from "../../../../backend/build-files/view-state";
+import type { TimelessFinderActions } from "../TimelessFinderButton";
+import { createDeferred } from "../../../../testing/test-support";
+import { createMockClient } from "../../../../backend/mock-backend";
 import { useTimelessSearch } from "./use-timeless-search";
 
 const NO_ERROR: string | undefined = undefined;
@@ -35,7 +35,7 @@ describe(useTimelessSearch, () => {
       timelessFinderCatalog: mock.timelessFinderCatalog,
     };
 
-    const { result } = renderHook(() => useTimelessSearch(actions, vi.fn<() => void>()));
+    const { result } = renderHook(() => useTimelessSearch(actions));
     const request = {
       allocated_only: false,
       conqueror: "Kaom",
