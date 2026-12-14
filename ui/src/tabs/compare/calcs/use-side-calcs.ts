@@ -9,11 +9,12 @@ import type {
   CalcsSkillTarget,
   ComparedEdit,
 } from "../../../backend/types";
-import { queryTarget, useCalcsInspect } from "../../calcs/inspect/use-calcs-inspect";
 import { useMemo, useState } from "react";
 import type { CalcsOptionValues } from "../../calcs/sections/calcs-options";
 import type { CalcsSkillChoicesInput } from "../../../backend/types/calcs";
 import { DEFAULT_OPTIONS } from "../../calcs/sections/calcs-options";
+import { queryTarget } from "../../calcs/inspect/inspect-target";
+import { useCalcsInspect } from "../../calcs/inspect/use-calcs-inspect";
 
 type InspectCalcs = (target: CalcsSkillTarget, cell?: string) => Promise<CalcsInspectView>;
 

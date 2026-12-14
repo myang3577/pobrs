@@ -6,7 +6,7 @@ pub(crate) mod tests;
 
 use pob_app::{
     GemOption, GemPick, GemRankStat, GemRankingResult, GemTooltip, GroupGemStates, MonsterLibrary,
-    MonsterOption,
+    MonsterLibraryCatalog,
 };
 use pob_core::Game;
 use serde::Deserialize;
@@ -41,12 +41,12 @@ impl DesktopState {
         Ok(self.lock()?.list_gems(game))
     }
 
-    /// Lists the monsters of a library. The list is empty when no data is loaded.
+    /// Lists the monsters of a library and its per-gem-level base stat tables.
     pub(crate) fn list_monsters(
         &self,
         game: Game,
         library: MonsterLibrary,
-    ) -> Result<Vec<MonsterOption>, String> {
+    ) -> Result<MonsterLibraryCatalog, String> {
         Ok(self.lock()?.list_monsters(game, library))
     }
 
@@ -111,7 +111,7 @@ pub(crate) async fn list_monsters(
     game: Game,
     library: MonsterLibrary,
     state: State<'_, DesktopState>,
-) -> Result<Vec<MonsterOption>, String> {
+) -> Result<MonsterLibraryCatalog, String> {
     run_blocking(state, move |desktop| desktop.list_monsters(game, library)).await
 }
 

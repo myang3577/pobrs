@@ -143,6 +143,7 @@ describe(drawRefundNodes, () => {
       specCompare: {
         addedNodes: new Set([2]),
         changedNodes: new Set([1]),
+        comparedMasteries: new Map(),
         movedNodes: new Set([1]),
         removedNodes: new Set([3]),
       },
@@ -167,6 +168,7 @@ describe(drawRefundNodes, () => {
       specCompare: {
         addedNodes: new Set(),
         changedNodes: new Set(),
+        comparedMasteries: new Map(),
         movedNodes: new Set(),
         removedNodes: new Set(),
       },

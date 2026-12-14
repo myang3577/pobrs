@@ -1,6 +1,7 @@
 //! Configuration controls exported from upstream `ConfigOptions.lua`.
 
 mod cache;
+mod condition_sources;
 mod effects;
 mod visibility;
 
@@ -11,6 +12,7 @@ use pob_core::build_xml::{ConfigInput, ConfigSet, Unmodelled};
 use serde::{Deserialize, Serialize};
 
 pub use cache::{ConfigCache, ResolvedConfig};
+pub use condition_sources::config_condition_sources;
 pub use effects::{ConfigAmount, ConfigEffect, ConfigMods, RequiredChoice, config_mods};
 pub use visibility::{ConfigSkill, ConfigVisibility};
 
@@ -21,6 +23,8 @@ pub struct ConfigUsage {
     pub visible_options: Vec<String>,
     /// Numbers that apply while the number options of the enemy are empty, by input name.
     pub enemy_defaults: BTreeMap<String, f64>,
+    /// Sources outside the option that already grant all conditions of a checkbox, by option ID.
+    pub condition_sources: BTreeMap<String, Vec<String>>,
 }
 
 /// A section of the configuration tab, in upstream order.
@@ -28,8 +32,53 @@ pub struct ConfigUsage {
 pub struct ConfigSection {
     /// Section heading.
     pub name: String,
+    /// Preferred column, numbered from one.
+    pub column: Option<u8>,
+    /// Label-only rows with independent visibility rules.
+    pub headings: Vec<ConfigHeading>,
     /// Options in display order.
     pub options: Vec<ConfigOption>,
+}
+
+/// A label-only configuration row.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ConfigHeading {
+    /// Position in the upstream list.
+    pub id: String,
+    /// Display label.
+    pub label: String,
+    /// Number of options that precede this heading in its section.
+    pub before: usize,
+    /// Each rule must match at least one of its values.
+    pub visibility: Vec<ConfigVisibilityRule>,
+    /// The tabs where Show All exposes the heading while the build does not use it.
+    pub show_all: ConfigShowAll,
+}
+
+/// The tabs where "Show All Configurations" exposes a row that the build does not use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ConfigShowAll {
+    /// The Configuration and Compare tabs.
+    Everywhere,
+    /// Only the Configuration tab.
+    ConfigurationTab,
+    /// No tab.
+    Nowhere,
+}
+
+impl ConfigShowAll {
+    /// Whether Show All exposes the row in the Configuration tab.
+    #[must_use]
+    pub const fn in_configuration_tab(self) -> bool {
+        !matches!(self, Self::Nowhere)
+    }
+
+    /// Whether Show All exposes the row in the Compare tab.
+    #[must_use]
+    pub const fn in_compare_tab(self) -> bool {
+        matches!(self, Self::Everywhere)
+    }
 }
 
 /// An option of the active configuration set.
@@ -41,8 +90,6 @@ pub struct ConfigOption {
     pub name: String,
     /// Display label.
     pub label: String,
-    /// Heading above the option, for example the name of its skill.
-    pub heading: Option<String>,
     /// Input type.
     pub kind: ConfigOptionKind,
     /// List entries in display order.
@@ -57,8 +104,10 @@ pub struct ConfigOption {
     pub visibility: Vec<ConfigVisibilityRule>,
     /// Conditions that can satisfy usage rules when the option is enabled.
     pub implies: Vec<ConfigVisibilityRule>,
-    /// Whether Show All leaves the visibility rules in force.
+    /// Whether to hide an ineligible saved value.
     pub hide_if_invalid: bool,
+    /// The tabs where Show All exposes the option while the build does not use it.
+    pub show_all: ConfigShowAll,
     /// Whether the option applies the number zero. Otherwise zero stands for the placeholder.
     pub zero_applies: bool,
     /// Whether upstream gives the option an `apply` function. Options without one, such as the

@@ -17,10 +17,14 @@ test("raises spectres and selects the spectre and its skill", async ({ page }) =
 
   await choices.getByRole("button", { name: "Manage Spectres..." }).click();
   const library = page.getByRole("dialog", { name: "Spectre Library" });
-  await library.getByRole("button", { name: "Add Cinder Wolf" }).click();
-  await library.getByRole("checkbox", { name: "Show All" }).check();
+  const available = library.getByRole("list", { name: "Available monsters" });
+  await available.getByRole("button", { name: "Cinder Wolf" }).click();
+  await expect(library.getByRole("region", { name: "Minion Stats" })).toContainText("Cinder Wolf");
+  await library.getByRole("button", { name: "Add" }).click();
+  await library.getByRole("checkbox", { name: "Show All Spectres:" }).check();
   await library.getByRole("searchbox", { name: "Search monsters" }).fill("stalker");
-  await library.getByRole("button", { name: "Add Bone Stalker" }).click();
+  await available.getByRole("button", { name: "Bone Stalker" }).click();
+  await library.getByRole("button", { name: "Add" }).click();
   await expect(library.getByRole("list", { name: "Monsters in build" })).toContainText(
     "Bone Stalker",
   );

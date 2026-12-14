@@ -1,11 +1,37 @@
 //! Lists of the tree specs, item sets, skill sets, and config sets of a build.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
-use pob_app::{NamedLoadout, named_loadouts};
+use pob_app::{
+    GameBundle, TreeVersions, loadout_spec_info, named_loadouts, older_tree_version, tree_versions,
+};
 use pob_core::Game;
-use pob_core::build_xml::BuildDocument;
+use pob_core::build_xml::{BuildDocument, ItemSet};
 use serde::Serialize;
+
+use super::item_cache::ItemMeta;
+
+/// One selectable loadout in the Loadouts dropdown and Manage Loadouts popup.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct NamedLoadoutView {
+    /// Name, for example `Bossing {2}`.
+    pub name: String,
+    /// 1-based position of the tree spec.
+    pub tree_spec: u32,
+    /// Item set ID.
+    pub item_set: u32,
+    /// Skill set ID.
+    pub skill_set: u32,
+    /// Config set ID.
+    pub config_set: u32,
+    /// True when a `{tag}` linked the sets; false for exact-title loadouts in Manage Loadouts.
+    pub tagged: bool,
+    /// Ascendancy or class name of the tree spec.
+    pub class_label: String,
+    /// Allocated passive points of the tree spec.
+    pub points_used: usize,
+}
 
 /// One selectable set of a build.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -16,15 +42,40 @@ pub struct NamedSetSummary {
     pub title: String,
 }
 
+/// One passive tree spec of a build, as upstream `TreeTab:GetSpecList` lists it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TreeSpecSummary {
+    /// 1-based position of the spec.
+    pub id: u32,
+    /// Title, or `Default` when the spec has none.
+    pub title: String,
+    /// Display of the tree version when the spec does not use the target tree. Upstream shows it
+    /// before the title as `[version] `. `None` for the target tree or without game data.
+    pub older_version: Option<String>,
+}
+
+/// One selectable item set of a build, with its equipped slot lines for tooltips.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ItemSetSummary {
+    /// Set ID.
+    pub id: u32,
+    /// Title, or `Default` / `Set N` when the set has none.
+    pub title: String,
+    /// Equipped `Slot: Item` lines in equipment slot order.
+    pub slots: Vec<String>,
+}
+
 /// The sets of a build and the active ID of each kind.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SetViews {
     /// Passive tree specs.
-    pub tree_specs: Vec<NamedSetSummary>,
+    pub tree_specs: Vec<TreeSpecSummary>,
     /// 1-based position of the active tree spec.
     pub active_spec: u32,
+    /// The tree versions of the version drop-down. `None` without game data.
+    pub tree_versions: Option<TreeVersions>,
     /// Item sets.
-    pub item_sets: Vec<NamedSetSummary>,
+    pub item_sets: Vec<ItemSetSummary>,
     /// ID of the active item set.
     pub active_item_set: u32,
     /// Active weapon set of the active item set (`1`, `2`, or `3`).
@@ -41,7 +92,7 @@ pub struct SetViews {
     /// ID of the active config set.
     pub active_config_set: u32,
     /// Loadouts that the titles of the sets define.
-    pub loadouts: Vec<NamedLoadout>,
+    pub loadouts: Vec<NamedLoadoutView>,
 }
 
 fn summary(id: u32, title: Option<&str>, kind: &str) -> NamedSetSummary {
@@ -51,23 +102,62 @@ fn summary(id: u32, title: Option<&str>, kind: &str) -> NamedSetSummary {
     }
 }
 
+fn item_set_slots(
+    doc: &BuildDocument,
+    set: &ItemSet,
+    item_metas: &[Arc<ItemMeta>],
+    equipment_slots: &[String],
+) -> Vec<String> {
+    let mut entries: Vec<(usize, usize, String)> = set
+        .slots
+        .iter()
+        .enumerate()
+        .filter(|(_, slot)| slot.item_id != 0)
+        .filter_map(|(slot_idx, slot)| {
+            let item_idx = doc.items.iter().position(|item| item.id == slot.item_id)?;
+            let title = &item_metas.get(item_idx)?.title;
+            let order = equipment_slots
+                .iter()
+                .position(|name| name == &slot.name)
+                .unwrap_or(usize::MAX);
+            Some((order, slot_idx, format!("{}: {title}", slot.name)))
+        })
+        .collect();
+    entries.sort_by_key(|&(order, slot_idx, _)| (order, slot_idx));
+    entries.into_iter().map(|(_, _, line)| line).collect()
+}
+
 /// The active ID, or the ID of the first set when no set has the active ID.
-fn resolved(sets: &[NamedSetSummary], active: u32) -> u32 {
-    if sets.iter().any(|set| set.id == active) {
+fn resolved<T>(sets: &[T], active: u32, id: impl Fn(&T) -> u32) -> u32 {
+    if sets.iter().any(|set| id(set) == active) {
         active
     } else {
-        sets.first().map_or(active, |set| set.id)
+        sets.first().map_or(active, id)
     }
 }
 
 /// Lists the sets of a build.
-pub(crate) fn set_views(doc: &BuildDocument, flags: &BTreeMap<String, bool>) -> SetViews {
+pub(crate) fn set_views(
+    doc: &BuildDocument,
+    bundle: Option<&Arc<GameBundle>>,
+    flags: &BTreeMap<String, bool>,
+    item_metas: &[Arc<ItemMeta>],
+    equipment_slots: &[String],
+) -> SetViews {
     let tree_specs: Vec<_> = (1..)
         .zip(&doc.specs)
-        .map(|(id, spec)| summary(id, spec.title.as_deref(), "Tree"))
+        .map(|(id, spec)| TreeSpecSummary {
+            id,
+            title: spec.title.clone().unwrap_or_else(|| "Default".to_owned()),
+            older_version: bundle.and_then(|bundle| older_tree_version(spec, bundle)),
+        })
         .collect();
     let item_sets: Vec<_> = (doc.item_sets.iter())
-        .map(|set| summary(set.id, set.title.as_deref(), "Set"))
+        .map(|set| ItemSetSummary {
+            id: set.id,
+            title: pob_app::set_display_title(set.title.as_deref(), set.id, "Set"),
+            slots: item_set_slots(doc, set, item_metas, equipment_slots),
+        })
         .collect();
     let skill_sets: Vec<_> = (doc.skill_sets.iter())
         .map(|set| summary(set.id, set.title.as_deref(), "Set"))
@@ -75,7 +165,7 @@ pub(crate) fn set_views(doc: &BuildDocument, flags: &BTreeMap<String, bool>) -> 
     let config_sets: Vec<_> = (doc.config_sets.iter())
         .map(|set| summary(set.id, set.title.as_deref(), "Set"))
         .collect();
-    let active_item_set = resolved(&item_sets, doc.active_item_set);
+    let active_item_set = resolved(&item_sets, doc.active_item_set, |set| set.id);
     let weapon_set = doc
         .item_sets
         .iter()
@@ -89,16 +179,33 @@ pub(crate) fn set_views(doc: &BuildDocument, flags: &BTreeMap<String, bool>) -> 
         2
     };
     SetViews {
-        active_spec: resolved(&tree_specs, doc.active_spec),
+        active_spec: resolved(&tree_specs, doc.active_spec, |set| set.id),
+        tree_versions: bundle.map(|bundle| tree_versions(doc, bundle)),
         weapon_set,
         weapon_set_count,
         active_item_set,
-        active_skill_set: resolved(&skill_sets, doc.active_skill_set),
-        active_config_set: resolved(&config_sets, doc.active_config_set),
+        active_skill_set: resolved(&skill_sets, doc.active_skill_set, |set| set.id),
+        active_config_set: resolved(&config_sets, doc.active_config_set, |set| set.id),
         tree_specs,
         item_sets,
         skill_sets,
         config_sets,
-        loadouts: named_loadouts(doc),
+        loadouts: named_loadouts(doc)
+            .into_iter()
+            .map(|loadout| {
+                let (class_label, points_used) =
+                    loadout_spec_info(doc, bundle.map(Arc::as_ref), loadout.tree_spec);
+                NamedLoadoutView {
+                    name: loadout.name,
+                    tree_spec: loadout.tree_spec,
+                    item_set: loadout.item_set,
+                    skill_set: loadout.skill_set,
+                    config_set: loadout.config_set,
+                    tagged: loadout.tagged,
+                    class_label,
+                    points_used,
+                }
+            })
+            .collect(),
     }
 }

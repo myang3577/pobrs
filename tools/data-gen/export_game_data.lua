@@ -600,6 +600,7 @@ local function encode_minion(minion)
 		{ "damage_spread", num(minion.damageSpread or 0) },
 		{ "attack_time", num(minion.attackTime or 1) },
 		{ "attack_range", opt(minion.attackRange, num) },
+		{ "base_movement_speed", opt(minion.baseMovementSpeed, num) },
 		{ "weapon_type", opt(minion.weaponType1, str) },
 		{ "base_damage_ignores_attack_speed", minion.baseDamageIgnoresAttackSpeed and "true" or "false" },
 		{ "crit_chance", opt(minion.critChance, num) },

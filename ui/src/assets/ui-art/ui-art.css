@@ -1,4 +1,4 @@
-/* Shared Path of Exile 1 / 2 UI art styling (3-slice headers, badges, slots, oils, portraits, gems). */
+/* Shared Path of Exile 1 / 2 UI art styling (3-slice headers, badges, slots, oils, gems). */
 
 .sprite-icon {
   position: relative;
@@ -135,7 +135,7 @@
   opacity: 0.55;
 }
 
-/* Passive tree tooltip 3-slice header and oil recipe row. */
+/* Passive tree tooltip 3-slice header and the oil recipe on its title line. */
 .tree-tooltip:has(> .poe-three-slice) {
   padding: 0;
   overflow: hidden;
@@ -162,9 +162,6 @@
 }
 
 .tree-tooltip-recipe {
-  margin-top: 0.35rem;
-  padding-top: 0.35rem;
-  border-top: 1px solid var(--border);
   font-size: 0.8rem;
   color: var(--accent);
 }
@@ -175,28 +172,6 @@
   margin-right: 0.2rem;
   vertical-align: -3px;
   object-fit: contain;
-}
-
-/* Class / Ascendancy portrait frame in Build Header. */
-.header-portrait-frame {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  border: 1px solid var(--accent);
-  background: #101218;
-  overflow: hidden;
-  flex: 0 0 auto;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7);
-}
-
-.header-portrait-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center top;
 }
 
 /* PoE 2 gem hover preview artwork. */

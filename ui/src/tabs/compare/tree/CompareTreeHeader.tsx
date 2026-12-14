@@ -13,6 +13,7 @@ import type { BuildView } from "../../../backend/types";
 import type { CompareViewProps } from "../compare-view-props";
 import { HeaderSelect } from "../../../header/HeaderSelect";
 import type { JSX } from "react";
+import { TreeVersionSelect } from "../../../tree/toolbar/version/TreeVersionSelect";
 
 interface CompareTreeHeaderProps extends Pick<
   CompareViewProps,
@@ -34,7 +35,10 @@ function specOptions(
   return build.tree_specs.map((spec) => ({ label: spec.title, value: String(spec.id) }));
 }
 
-/** The tree sets of both builds, "Overlay comparison", "Copy tree", and "Copy and use". */
+/**
+ * The tree sets and tree versions of both builds, "Overlay comparison", "Copy tree", and "Copy and
+ * use".
+ */
 function CompareTreeHeader(props: CompareTreeHeaderProps): JSX.Element {
   const { compared, index, overlay, primary, workbench } = props;
   const { edits } = workbench;
@@ -50,6 +54,15 @@ function CompareTreeHeader(props: CompareTreeHeaderProps): JSX.Element {
           void edits.handleSetActiveSpec(Number(value));
         }}
       />
+      {primary.tree_versions !== null && (
+        <TreeVersionSelect
+          versions={primary.tree_versions}
+          ariaLabel="Tree version of the active build"
+          onConvert={(version, keepOriginal) => {
+            void edits.handleConvertTreeSpec(version, keepOriginal);
+          }}
+        />
+      )}
       <HeaderSelect
         label={props.comparedLabel}
         ariaLabel="Tree set of the compared build"
@@ -65,6 +78,19 @@ function CompareTreeHeader(props: CompareTreeHeaderProps): JSX.Element {
           void props.onEditCompared({ kind: "sets", selection });
         }}
       />
+      {compared.tree_versions !== null && (
+        <TreeVersionSelect
+          versions={compared.tree_versions}
+          ariaLabel="Tree version of the compared build"
+          onConvert={(version, keepOriginal) => {
+            void props.onEditCompared({
+              keep_original: keepOriginal,
+              kind: "convert_tree_spec",
+              version,
+            });
+          }}
+        />
+      )}
       <button
         type="button"
         disabled={!hasSpec}

@@ -63,5 +63,18 @@ function useSharedItemSets(
   return { edit, error, sets };
 }
 
-export { useSharedItemSets };
+const EMPTY_SLOTS = 0;
+
+function slotsTooltip(
+  sets: readonly { readonly id: number; readonly slots: readonly string[] }[],
+  id: number,
+): string | undefined {
+  const slots = sets.find((entry) => entry.id === id)?.slots;
+  if (slots !== undefined && slots.length > EMPTY_SLOTS) {
+    return slots.join("\n");
+  }
+  return undefined;
+}
+
+export { slotsTooltip, useSharedItemSets };
 export type { SharedItemSets, SharedSetQueries };

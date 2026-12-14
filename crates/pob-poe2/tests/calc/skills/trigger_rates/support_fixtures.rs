@@ -325,6 +325,7 @@ fn gale_and_bone_skills() -> Vec<Value> {
 fn current_mana_config_option() -> Value {
     json!({
         "name": "Skill Options",
+        "headings": [],
         "options": [{
             "id": "4",
             "name": "multiplierCurrentManaPercentage",
@@ -354,6 +355,7 @@ fn current_mana_config_option() -> Value {
             }],
             "has_apply": true,
             "hide_if_invalid": false,
+            "show_all": "everywhere",
             "zero_applies": false
         }]
     })
