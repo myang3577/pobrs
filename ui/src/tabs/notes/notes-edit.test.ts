@@ -25,10 +25,21 @@ describe("edits of the notes without their color codes", () => {
     expect(visibleIndex(NOTES, 13)).toBe(3);
   });
 
-  it("keep the codes at the ends of a selection, except at the ends of the notes", () => {
-    expect(textRange(NOTES, 0, 3)).toStrictEqual([0, 11]);
+  it("keep the codes at the ends of a selection, except when the whole text is selected", () => {
+    expect(textRange(NOTES, 0, 3)).toStrictEqual([8, 11]);
+    expect(textRange(NOTES, 0, 8)).toStrictEqual([0, NOTES.length]);
     expect(textRange(NOTES, 1, 8)).toStrictEqual([9, NOTES.length]);
     expect(textRange(NOTES, 1, 2)).toStrictEqual([9, 10]);
+  });
+
+  it("keep leading and trailing color codes on partial edits at the start or end", () => {
+    const leading = "^xB97123Fire notes^7";
+    expect(edited(leading, "fire notes", 1)).toBe("^xB97123fire notes^7");
+    expect(edited(leading, "ire notes", 0)).toBe("^xB97123ire notes^7");
+
+    const trailing = "Note: ^xB97123Ruby^7";
+    expect(edited(trailing, "Note: Rub", 9)).toBe("Note: ^xB97123Rub^7");
+    expect(edited(trailing, "Note: Rubx", 10)).toBe("Note: ^xB97123Rubx^7");
   });
 
   it("give new text the color of the codes before it and keep the codes", () => {

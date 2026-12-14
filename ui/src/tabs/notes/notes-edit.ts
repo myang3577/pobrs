@@ -50,22 +50,17 @@ function textIndex(text: string, index: number, afterCodes: boolean): number {
 
 /**
  * The part of `text` that a selection of the visible text covers. A selection keeps the color
- * codes at its two ends, except at the start and the end of the notes.
+ * codes at its two ends, except when it covers the whole visible text.
  */
 function textRange(text: string, start: number, end: number): readonly [number, number] {
   if (start === end) {
     const at = textIndex(text, start, true);
     return [at, at];
   }
-  let from = 0;
-  if (start > 0) {
-    from = textIndex(text, start, true);
+  if (start === 0 && end === visibleText(text).length) {
+    return [0, text.length];
   }
-  let to = text.length;
-  if (end < visibleText(text).length) {
-    to = textIndex(text, end, false);
-  }
-  return [from, to];
+  return [textIndex(text, start, true), textIndex(text, end, false)];
 }
 
 /**
