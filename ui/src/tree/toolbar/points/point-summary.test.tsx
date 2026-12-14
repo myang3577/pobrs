@@ -6,22 +6,38 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import { PointSummary, WeaponSetPoints } from "./PointSummary";
-import { currentBuild, openTab, renderLoadedPoe1 } from "../../../testing/test-support";
+import type { AllocMode, AllocationCounts, Game } from "../../../backend/types";
+import {
+  POE2_XML,
+  currentBuild,
+  importBuild,
+  loadData,
+  openTab,
+  renderApp,
+  renderLoadedPoe1,
+} from "../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
-import type { AllocationCounts } from "../../../backend/types";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { PointSummary } from "./PointSummary";
 import { TreeToolbar } from "../TreeToolbar";
 import type { TreeToolbarProps } from "../TreeToolbar";
 import { createElement } from "react";
 import { installFakeCanvas } from "../../../testing/fake-canvas";
+import { selectTreeSpec } from "../../../tabs/sets/set-test-support";
 
 function noop(): void {
   // The tests do not use the handlers.
 }
 
-/** Renders the points of the top bar and the weapon set points of the tree bar. */
-function renderSummary(counts: Partial<AllocationCounts>): void {
+/** Renders the top-bar point summary. */
+function renderSummary(
+  counts: Partial<AllocationCounts>,
+  options?: {
+    readonly game?: Game;
+    readonly allocMode?: AllocMode;
+    readonly onCycleAllocMode?: () => void;
+  },
+): void {
   const all: AllocationCounts = {
     ascendancy: 0,
     budget_points: 0,
@@ -39,10 +55,14 @@ function renderSummary(counts: Partial<AllocationCounts>): void {
     total: 0,
     ...counts,
   };
-  render(createElement(PointSummary, { counts: all }));
-  if (all.weapon_sets !== undefined) {
-    render(createElement(WeaponSetPoints, { sets: all.weapon_sets }));
-  }
+  render(
+    createElement(PointSummary, {
+      allocMode: options?.allocMode,
+      counts: all,
+      game: options?.game,
+      onCycleAllocMode: options?.onCycleAllocMode,
+    }),
+  );
 }
 
 function renderToolbar(
@@ -63,8 +83,10 @@ function renderToolbar(
   );
 }
 
-function summaryTexts(): string[] {
-  return [...document.querySelectorAll(".tree-points")].map((entry) => entry.textContent ?? "");
+function summaryParts(): string[] {
+  return [...document.querySelectorAll(".point-summary-part")].map(
+    (entry) => entry.textContent ?? "",
+  );
 }
 
 function overTexts(): string[] {
@@ -73,50 +95,100 @@ function overTexts(): string[] {
   );
 }
 
+function pressedAllocMode(): string {
+  const pressed = within(screen.getByRole("group", { name: "Passive allocation mode" }))
+    .getAllByRole("button")
+    .find((button) => button.getAttribute("aria-pressed") === "true");
+  return pressed?.textContent ?? "";
+}
+
+function cyclePointDisplay(steps: number): string[] {
+  const pointButton = within(screen.getByRole("banner")).getByRole("button", {
+    name: /Passive points/u,
+  });
+  const seen = [pressedAllocMode()];
+  for (let step = 0; step < steps; step += 1) {
+    fireEvent.click(pointButton);
+    seen.push(pressedAllocMode());
+  }
+  return seen;
+}
+
 describe("tree point summary", () => {
-  it("shows the passive points and the ascendancy points of a PoE 1 build", () => {
-    renderSummary({ ascendancy: 6, budget_points: 98 });
-    expect(summaryTexts()).toStrictEqual(["Allocated: 98", "Asc: 6"]);
+  it("shows compact passive and ascendancy counts without prefixes, including 0 ascendancy", () => {
+    renderSummary({ ascendancy: 0, budget_points: 12, max_ascendancy: 8, max_points: 123 });
+    expect(summaryParts()).toStrictEqual(["12 / 123", "0 / 8"]);
+    expect(screen.queryByText(/Allocated:/u)).toBeNull();
+    expect(screen.queryByText(/Asc:/u)).toBeNull();
   });
 
-  it("hides the ascendancy and weapon set counts when they are zero", () => {
-    renderSummary({ budget_points: 12, weapon_sets: { count: 2, max: 24, used: [0, 0, 0] } });
-    expect(summaryTexts()).toStrictEqual(["Allocated: 12"]);
-    expect(screen.queryByText(/Weapon Set/u)).toBeNull();
+  it("shows all active PoE 2 weapon sets (including 0 / max) inside the top-bar display", () => {
+    renderSummary(
+      {
+        ascendancy: 0,
+        budget_points: 5,
+        max_ascendancy: 8,
+        max_points: 123,
+        weapon_sets: { count: 2, max: 24, used: [0, 1, 0] },
+      },
+      { game: "poe2" },
+    );
+    expect(summaryParts()).toStrictEqual(["5 / 123", "0 / 24", "1 / 24", "0 / 8"]);
   });
 
-  it("shows only the weapon set that has nodes", () => {
-    renderSummary({ budget_points: 5, weapon_sets: { count: 2, max: 24, used: [0, 1, 0] } });
-    expect(summaryTexts()).toStrictEqual(["Allocated: 5", "Weapon Set 2: 1 / 24"]);
+  it("cycles PoE 2 allocation mode when the top-bar point display is clicked", () => {
+    const onCycleAllocMode = vi.fn<() => void>();
+    renderSummary(
+      {
+        ascendancy: 2,
+        budget_points: 10,
+        max_ascendancy: 8,
+        max_points: 123,
+        weapon_sets: { count: 2, max: 24, used: [0, 0, 0] },
+      },
+      { allocMode: 0, game: "poe2", onCycleAllocMode },
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Passive points/u }));
+    expect(onCycleAllocMode).toHaveBeenCalledExactlyOnceWith();
+  });
+
+  it("syncs PoE 2 point display cycling with the Tree tab allocation mode toggle", async () => {
+    installFakeCanvas();
+    await renderApp();
+    await loadData("PoE 2");
+    await importBuild(POE2_XML);
+    openTab("Tree");
+
+    expect(cyclePointDisplay(3)).toStrictEqual(["Main", "Set 1", "Set 2", "Main"]);
   });
 });
 
 describe("tree point budgets", () => {
   it("shows the PoE 1 passive and ascendancy budgets within the limits", () => {
     renderSummary({ ascendancy: 8, budget_points: 115, max_ascendancy: 8, max_points: 123 });
-    expect(summaryTexts()).toStrictEqual(["Allocated: 115 / 123", "Asc: 8 / 8"]);
+    expect(summaryParts()).toStrictEqual(["115 / 123", "8 / 8"]);
     expect(overTexts()).toStrictEqual([]);
   });
 
   it("marks the passive and ascendancy counts over their budgets in red", () => {
     renderSummary({ ascendancy: 10, budget_points: 125, max_ascendancy: 8, max_points: 123 });
-    expect(overTexts()).toStrictEqual(["Allocated: 125 / 123", "Asc: 10 / 8"]);
+    expect(overTexts()).toStrictEqual(["125 / 123", "10 / 8"]);
   });
 
   it("shows the PoE 2 weapon set budgets and marks a set over its budget", () => {
-    renderSummary({
-      budget_points: 100,
-      max_points: 123,
-      points: 103,
-      weapon_sets: { count: 3, max: 24, used: [25, 3, 2] },
-    });
-    expect(summaryTexts()).toStrictEqual([
-      "Allocated: 100 / 123",
-      "Weapon Set 1: 25 / 24",
-      "Weapon Set 2: 3 / 24",
-      "Weapon Set 3: 2 / 24",
-    ]);
-    expect(overTexts()).toStrictEqual(["Weapon Set 1: 25 / 24"]);
+    renderSummary(
+      {
+        ascendancy: 4,
+        budget_points: 100,
+        max_ascendancy: 8,
+        max_points: 123,
+        points: 103,
+        weapon_sets: { count: 3, max: 24, used: [25, 3, 2] },
+      },
+      { game: "poe2" },
+    );
+    expect(summaryParts()).toStrictEqual(["100 / 123", "25 / 24", "3 / 24", "2 / 24", "4 / 8"]);
+    expect(overTexts()).toStrictEqual(["25 / 24"]);
   });
 });
 
@@ -178,7 +250,7 @@ describe("tree reset", () => {
       HTMLButtonElement,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "New Tree Spec" }));
+    selectTreeSpec("second");
     await vi.waitFor(() => {
       expect(screen.queryByRole("button", { name: "Confirm reset tree" })).toBeNull();
     });

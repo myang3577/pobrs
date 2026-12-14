@@ -19,6 +19,7 @@ import {
   closeBuilds,
   deleteSaved,
   openBuilds,
+  openSaved,
   saveAs,
   saveBuildWithNotes,
   savedPaths,
@@ -35,7 +36,8 @@ async function dirtyNotes(text: string): Promise<void> {
 
 /** Starts a new build over a dirty build and answers the question. */
 async function answerNewBuild(answer: string): Promise<void> {
-  fireEvent.click(screen.getByRole("button", { name: "New Build" }));
+  await openBuilds();
+  fireEvent.keyDown(document, { ctrlKey: true, key: "n" });
   const dialog = await screen.findByRole("dialog", { name: "Save changes" });
   fireEvent.click(within(dialog).getByRole("button", { name: answer }));
 }
@@ -43,7 +45,7 @@ async function answerNewBuild(answer: string): Promise<void> {
 /** Loads a saved build of a dirty build and confirms Don't Save. */
 async function discardAndLoad(name: string): Promise<void> {
   const buildsDialog = await openBuilds();
-  fireEvent.click(await within(buildsDialog).findByRole("button", { name: `Load ${name}` }));
+  await openSaved(buildsDialog, name);
   const loadDialog = await screen.findByRole("dialog", { name: "Save changes" });
   fireEvent.click(within(loadDialog).getByRole("button", { name: "Don't Save" }));
 }
@@ -52,7 +54,7 @@ describe("dirty badge and unsaved-changes guard", () => {
   it("shows Unsaved changes after an edit and clears it with the saved name on Save", async () => {
     await renderApp();
     await importBuild(POE1_XML);
-    expect(screen.getByText("Untitled")).toBeInstanceOf(HTMLElement);
+    expect(screen.getByText("Unnamed build")).toBeInstanceOf(HTMLElement);
     expect(screen.queryByText("Unsaved changes")).toBeNull();
 
     await dirtyNotes("Draft notes");
@@ -71,7 +73,9 @@ describe("dirty badge and unsaved-changes guard", () => {
     expect(within(reopened).getByLabelText<HTMLInputElement>("Build name").value).toBe(
       "League Starter",
     );
-    expect(within(reopened).getByText("(active)")).toBeInstanceOf(HTMLElement);
+    expect(
+      within(reopened).getByRole("option", { name: "League Starter", selected: true }),
+    ).toBeInstanceOf(HTMLElement);
   });
 
   it("guards Import and Load saved build when dirty, supporting Cancel and Discard", async () => {
@@ -104,14 +108,14 @@ describe("dirty badge and unsaved-changes guard", () => {
     const client = await renderApp();
     await saveBuildWithNotes(client, "Alpha");
     await saveBuildWithNotes(client, "Beta");
-    openTab("Config");
+    openTab("Configuration");
     fireEvent.change(screen.getByLabelText("Custom modifier lines"), {
       target: { value: "+5 to Strength" },
     });
     expect(screen.queryByText("Unsaved changes")).toBeNull();
 
     const buildsDialog = await openBuilds();
-    fireEvent.click(await within(buildsDialog).findByRole("button", { name: "Load Alpha" }));
+    await openSaved(buildsDialog, "Alpha");
     const question = await screen.findByRole("dialog", { name: "Save changes" });
     fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
     expect(screen.getByText("Beta", { selector: ".build-name" })).toBeInstanceOf(HTMLElement);
@@ -188,7 +192,7 @@ describe("dirty badge and unsaved-changes guard", () => {
     closeBuilds(dialog);
 
     await screen.findByText("Unsaved changes");
-    expect(screen.getByText("Untitled")).toBeInstanceOf(HTMLElement);
+    expect(screen.getByText("Unnamed build")).toBeInstanceOf(HTMLElement);
   });
 });
 

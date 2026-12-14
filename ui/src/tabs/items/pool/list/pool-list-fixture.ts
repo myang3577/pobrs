@@ -100,8 +100,8 @@ const SETS: SetNames = {
   active_item_set: 1,
   active_spec: 1,
   item_sets: [
-    { id: 1, title: "Default" },
-    { id: 4, title: "Mapping" },
+    { id: 1, slots: [], title: "Default" },
+    { id: 4, slots: [], title: "Mapping" },
   ],
   loadouts: [],
   tree_specs: [

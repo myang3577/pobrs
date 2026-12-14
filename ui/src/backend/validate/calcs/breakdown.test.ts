@@ -44,10 +44,18 @@ const INSPECTION = {
           radius: null,
           tables: [
             {
-              columns: ["Str", "Source"],
+              columns: [
+                { label: "Str", right: false },
+                { label: "Source", right: false },
+              ],
               footer: null,
               label: null,
-              rows: [[[{ color: null, text: "72" }], [{ color: "LIFE", text: "Gem" }]]],
+              rows: [
+                [
+                  { spans: [{ color: null, text: "72" }] },
+                  { spans: [{ color: "LIFE", text: "Gem" }] },
+                ],
+              ],
             },
           ],
         },
@@ -62,9 +70,11 @@ const INSPECTION = {
   non_finite_stats: { TotalEHP: "inf" },
   sections: [
     {
+      group: 2,
       id: "Life",
       sub_sections: [
         {
+          col_width: null,
           collapsed: false,
           extra: [],
           id: "Life",
@@ -168,7 +178,7 @@ describe("breakdown and Calcs inspection validators", () => {
     const badLine = {
       breakdown: { lines: ["2064"], radius: null, tables: [] },
       label: null,
-      mods: [],
+      mod_table: null,
     };
     expect(() =>
       parseCalcsInspectView(

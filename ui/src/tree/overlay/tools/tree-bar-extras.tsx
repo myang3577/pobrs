@@ -34,7 +34,7 @@ interface TreeBarExtrasProps {
   /** Tree spec selector in the tree bar. Hidden when omitted. */
   readonly specs?: TreeSpecHandlers | undefined;
   readonly exportActiveTreeUrl?: (() => Promise<string>) | undefined;
-  readonly onImportTreeUrl?: TreeSpecBarProps["onImportTreeUrl"];
+  readonly onImportTreeUrl?: TreeUrlTools["handleImportUrl"];
   readonly compareTreeSpecs?: CompareTreeSpecsFn | undefined;
   readonly specCompare: SpecCompareState;
   readonly timelessFinder?: TreeSpecBarProps["timelessFinder"];
@@ -68,13 +68,18 @@ function compareWhenSupported(props: TreeBarExtrasProps): SpecCompareState | und
 
 function urlToolsOf(props: TreeBarExtrasProps): TreeUrlTools | undefined {
   const { exportActiveTreeUrl, onImportTreeUrl } = props;
-  if (!props.hasBuild || exportActiveTreeUrl === undefined || onImportTreeUrl === undefined) {
+  if (
+    props.game === "poe2" ||
+    !props.hasBuild ||
+    exportActiveTreeUrl === undefined ||
+    onImportTreeUrl === undefined
+  ) {
     return undefined;
   }
   return {
     buildRevision: props.buildRevision ?? INITIAL_VERSION,
-    onExportUrl: exportActiveTreeUrl,
-    onImportUrl: onImportTreeUrl,
+    handleExportUrl: exportActiveTreeUrl,
+    handleImportUrl: onImportTreeUrl,
   };
 }
 
@@ -88,15 +93,13 @@ function renderSpecManager(props: TreeBarExtrasProps): JSX.Element | undefined {
     <TreeSpecManager
       specs={specs}
       rows={specManager.rows}
-      loadTooltip={props.loadSpecTooltip}
-      revision={`${props.buildGeneration}:${props.buildRevision}`}
       urlTools={urlToolsOf(props)}
       onClose={specManager.handleClose}
     />
   );
 }
 
-/** Tree spec, compare, URL, finder, jewel, and reset controls at the start of the tree bar. */
+/** Tree spec, compare, finder, jewel, and reset controls at the start of the tree bar. */
 function treeBarExtras(props: TreeBarExtrasProps): JSX.Element {
   const { game, hasBuild, onSetTreeJewel, specs, tree } = props;
   return (
@@ -104,10 +107,7 @@ function treeBarExtras(props: TreeBarExtrasProps): JSX.Element {
       <TreeSpecBar
         specs={specs}
         hasBuild={hasBuild}
-        buildRevision={props.buildRevision ?? INITIAL_VERSION}
         compare={compareWhenSupported(props)}
-        exportActiveTreeUrl={props.exportActiveTreeUrl}
-        onImportTreeUrl={props.onImportTreeUrl}
         finderGame={game}
         finderScope={`${props.buildGeneration}:${props.buildRevision}`}
         timelessFinder={finderWhenLoaded(props)}

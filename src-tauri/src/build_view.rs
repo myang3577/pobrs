@@ -312,7 +312,7 @@ pub(crate) fn build_view(
     let equipment_slots = equipment_slots(doc, bundle.map(Arc::as_ref), &output);
     let (stats, non_finite_stats) = split_stats(output.stats);
     let config_usage = output.config_usage.unwrap_or_default();
-    let sets = set_views(doc, &output.flags);
+    let sets = set_views(doc, bundle, &output.flags, &item_metas, &equipment_slots);
     let weapon_sets = bundle
         .map(|bundle| skill_group_weapon_sets(doc, bundle))
         .transpose()?

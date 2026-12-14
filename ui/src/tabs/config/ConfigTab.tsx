@@ -4,10 +4,10 @@
 import type { BuildView, Game } from "../../backend/types";
 import { gameListNotice, noticeRole, useGameList } from "../use-game-list";
 import type { BuildEdits } from "../../state/edits/use-build-edits";
+import { BuildSetControls } from "../sets/BuildSetControls";
 import { ConfigCatalog } from "./catalog/ConfigCatalog";
 import type { ConfigSection } from "../../backend/types/config";
 import type { JSX } from "react";
-import { SetSelector } from "../sets/SetSelector";
 import type { TabDrafts } from "../../state/use-tab-drafts";
 
 interface ConfigTabProps {
@@ -34,17 +34,13 @@ function ConfigTab(props: ConfigTabProps): JSX.Element {
   const notice = gameListNotice(sections, "config options");
   return (
     <section aria-label="Config" className="tab-panel">
-      <SetSelector
+      <BuildSetControls
         kind="config_set"
         label="Config Set"
         sets={build?.config_sets ?? []}
         active={build?.active_config_set ?? FIRST_SET}
         onSelect={edits.handleSetActiveConfigSet}
-        onCreate={edits.handleCreateSet}
-        onDuplicate={edits.handleDuplicateSet}
-        onRename={edits.handleRenameSet}
-        onDelete={edits.handleDeleteSet}
-        onMove={edits.handleMoveSet}
+        edits={edits}
       />
       {notice !== undefined && (
         <p className="muted" role={noticeRole(sections)}>

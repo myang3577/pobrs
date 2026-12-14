@@ -86,6 +86,8 @@ function TreeTab(props: TreeTabProps): JSX.Element {
           annotations={view.annotations}
           weaponSetNodes={props.weaponSetNodes}
           weaponSetCount={props.weaponSetCount}
+          allocMode={props.allocMode}
+          onAllocMode={props.onAllocMode}
           hasBuild={hasBuild}
           buildGeneration={props.buildGeneration}
           savedView={props.savedView}

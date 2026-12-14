@@ -175,4 +175,22 @@ mod tests {
             assert!(error_of(cell(&entry)).is_some(), "{entry}");
         }
     }
+
+    #[test]
+    fn single_element_mod_name_list_preserves_is_list_flag() -> Result<(), serde_json::Error> {
+        let single_list = json!({
+            "mod_name": ["GemLevel"],
+            "mod_name_is_list": true,
+            "gear_only": false
+        });
+        let single_str = json!({ "mod_name": ["Life"], "gear_only": false });
+        let parsed: DisplayData = serde_json::from_value(lists(&json!({
+            "format": "x",
+            "entries": [single_list, single_str],
+        })))?;
+        let entries = &parsed.calc_sections[0].sub_sections[0].rows[0].cells[0].entries;
+        assert_eq!(entries[0].mods.as_ref().map(|q| q.is_list), Some(true));
+        assert_eq!(entries[1].mods.as_ref().map(|q| q.is_list), Some(false));
+        Ok(())
+    }
 }

@@ -1,93 +1,87 @@
-// Inline handlers are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
-
-import "./specs.css";
+import { useCallback, useState } from "react";
+import { ExportTreeDialog } from "./ExportTreeDialog";
+import { ImportTreeDialog } from "./ImportTreeDialog";
 import type { JSX } from "react";
-import type { LoadSpecTooltip } from "./use-spec-tooltip";
-import { Modal } from "../../../header/modals/Modal";
-import { SpecActions } from "./SpecActions";
-import { SpecList } from "./SpecList";
-import { SpecTooltip } from "./SpecTooltip";
+import type { NamedSetSummary } from "../../../backend/types";
+import { SetManager } from "../../../tabs/sets/manager/SetManager";
+import type { SetManagerOptions } from "../../../tabs/sets/manager/use-set-manager";
 import type { TreeSpecHandlers } from "../../overlay/tools/TreeSpecBar";
 import type { TreeSpecRow } from "../../../backend/types/tree/specs";
-import { TreeUrlPopover } from "../../overlay/tools/TreeUrlPopover";
-import { useSpecTooltip } from "./use-spec-tooltip";
-import { useState } from "react";
+import { specRowText } from "./spec-row";
 
-/** The tree URL export and import of the manager. */
 interface TreeUrlTools {
   readonly buildRevision: number;
-  readonly onExportUrl: () => Promise<string>;
-  readonly onImportUrl: (url: string, title: string) => Promise<string | undefined>;
+  readonly handleExportUrl: () => Promise<string>;
+  readonly handleImportUrl: (url: string, title: string) => Promise<string | undefined>;
 }
 
 interface TreeSpecManagerProps {
   readonly specs: TreeSpecHandlers;
-  /** The rows of the list. `undefined` while they load. */
   readonly rows: readonly TreeSpecRow[] | undefined;
-  readonly loadTooltip: LoadSpecTooltip | undefined;
-  /** Changes with each edit of the build, so the tooltips reload. */
-  readonly revision: string;
-  /** The tree import and export. Absent without a build. */
   readonly urlTools: TreeUrlTools | undefined;
   readonly onClose: () => void;
 }
 
-/** The Import Tree and Export Tree tools of upstream's popup. */
-function renderUrlTools(urlTools: TreeUrlTools | undefined): JSX.Element | undefined {
-  if (urlTools === undefined) {
-    return undefined;
-  }
-  const { buildRevision, onExportUrl, onImportUrl } = urlTools;
-  return (
-    <TreeUrlPopover
-      buildRevision={buildRevision}
-      onExportUrl={onExportUrl}
-      onImportUrl={onImportUrl}
-    />
-  );
+function optionsOf(specs: TreeSpecHandlers, handleClose: () => void): SetManagerOptions {
+  return {
+    active: specs.active,
+    handleClose,
+    kind: "tree_spec",
+    onSelect: specs.handleSelect,
+    operations: {
+      onCreate: specs.handleCreate,
+      onDelete: specs.handleDelete,
+      onDuplicate: specs.handleDuplicate,
+      onMove: specs.handleMove,
+      onRename: specs.handleRename,
+    },
+    sets: specs.sets,
+  };
 }
 
-/**
- * The "Manage Passive Trees" popup of upstream `TreeTab:OpenSpecManagePopup`: the list of the
- * specs with its buttons, the tooltip of the hovered spec, and the tree import and export.
- */
-function TreeSpecManager(props: TreeSpecManagerProps): JSX.Element {
-  const { specs, urlTools } = props;
-  const [selectedId, setSelectedId] = useState(specs.active);
-  const [hovered, setHovered] = useState<number>();
-  const tooltip = useSpecTooltip(props.loadTooltip, hovered, props.revision);
-  let selected = specs.active;
-  if (specs.sets.some((spec) => spec.id === selectedId)) {
-    selected = selectedId;
-  }
+function TreeSpecManager({ specs, rows, urlTools, onClose }: TreeSpecManagerProps): JSX.Element {
+  const [urlDialog, setUrlDialog] = useState<"import" | "export">();
+  const closeUrlDialog = useCallback(() => {
+    setUrlDialog(undefined);
+  }, []);
+  const openImport = useCallback(() => {
+    setUrlDialog("import");
+  }, []);
+  const openExport = useCallback(() => {
+    setUrlDialog("export");
+  }, []);
+  const rowTitle = useCallback(
+    (spec: NamedSetSummary) => {
+      const row = rows?.find((entry) => entry.id === spec.id);
+      if (row === undefined) {
+        return spec.title;
+      }
+      return specRowText(row);
+    },
+    [rows],
+  );
+  const manager = optionsOf(specs, onClose);
   return (
-    <Modal title="Manage Passive Trees" onClose={props.onClose}>
-      <SpecActions specs={specs} selected={selected} onSelect={setSelectedId} />
-      <div className="spec-manager-body">
-        <SpecList
-          specs={specs}
-          rows={props.rows}
-          selected={selected}
-          onSelect={setSelectedId}
-          onHover={setHovered}
-          onLeave={() => {
-            setHovered(undefined);
-          }}
-        />
-        {tooltip !== undefined && (
-          <div className="spec-manager-tooltip" role="tooltip">
-            <SpecTooltip tooltip={tooltip} />
-          </div>
-        )}
-      </div>
-      <div className="modal-actions">
-        {renderUrlTools(urlTools)}
-        <button type="button" onClick={props.onClose}>
-          Done
+    <>
+      <SetManager manager={manager} rowTitle={rowTitle} hidden={urlDialog !== undefined}>
+        <button type="button" disabled={urlTools === undefined} onClick={openImport}>
+          Import Tree
         </button>
-      </div>
-    </Modal>
+        <button type="button" disabled={urlTools === undefined} onClick={openExport}>
+          Export Tree
+        </button>
+      </SetManager>
+      {urlTools !== undefined && urlDialog === "import" && (
+        <ImportTreeDialog onImportUrl={urlTools.handleImportUrl} onClose={closeUrlDialog} />
+      )}
+      {urlTools !== undefined && urlDialog === "export" && (
+        <ExportTreeDialog
+          buildRevision={urlTools.buildRevision}
+          onExportUrl={urlTools.handleExportUrl}
+          onClose={closeUrlDialog}
+        />
+      )}
+    </>
   );
 }
 

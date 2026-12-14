@@ -15,6 +15,7 @@ import type {
   DuplicateSetInput,
   Game,
   IpcClient,
+  LoadoutEdit,
   LoadoutSelection,
   PartyEdit,
   RankGemsInput,
@@ -36,6 +37,7 @@ import {
   parseBuildImportSummary,
   parseBuildView,
   parseCalcsInspectView,
+  parseCellBreakdown,
   parseConfigSections,
   parseExportedBuild,
   parseOptionalBuildView,
@@ -74,6 +76,7 @@ type EditCommands = Omit<
   | "getAppStatus"
   | "getBuildView"
   | "getGameAssetManifest"
+  | "getSidebarBreakdown"
   | "getStatBreakdown"
   | "getTreeViewportData"
   | "importBuild"
@@ -112,6 +115,7 @@ function createEditCommands(invoke: Invoke): EditCommands {
       edit("create_set", { activate, kind, title }),
     deleteSet: async (kind: SetKind, setId: number) => edit("delete_set", { kind, setId }),
     duplicateSet: async (input: DuplicateSetInput) => edit("duplicate_set", { ...input }),
+    editLoadout: async (loadoutEdit: LoadoutEdit) => edit("edit_loadout", { edit: loadoutEdit }),
     editParty: async (partyEdit: PartyEdit) => edit("edit_party", { edit: partyEdit }),
     exportBuild: async () => parseExportedBuild(await invoke("export_build"), "export_build"),
     moveSet: async (kind: SetKind, from: number, to: number) =>
@@ -170,6 +174,8 @@ function createTauriClient(invoke: Invoke): IpcClient {
         await invoke("get_game_asset_manifest", { game }),
         "get_game_asset_manifest",
       ),
+    getSidebarBreakdown: async (key: string) =>
+      parseCellBreakdown(await invoke("get_sidebar_breakdown", { key }), "get_sidebar_breakdown"),
     getStatBreakdown: async (stat: string, target?: CalcsSkillTarget) =>
       parseOptionalStatBreakdown(
         await invoke("get_stat_breakdown", { stat, target }),

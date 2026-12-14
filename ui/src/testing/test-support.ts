@@ -47,7 +47,7 @@ type CalcsTabHarnessProps = Omit<
   CalcsTabProps,
   "inspectCalcs" | "onSelectedStatChange" | "onUpdateChoices" | "selectedStat"
 > &
-  Partial<Pick<CalcsTabProps, "inspectCalcs" | "onUpdateChoices">>;
+  Partial<Pick<CalcsTabProps, "inspectCalcs" | "onUpdateChoices" | "selectedStat">>;
 
 async function noUpdate(): Promise<boolean> {
   await Promise.resolve();
@@ -56,7 +56,12 @@ async function noUpdate(): Promise<boolean> {
 
 /** The Calcs tab with the selected stat state that the app owns. */
 function CalcsTabHarness(props: CalcsTabHarnessProps): JSX.Element {
-  const [selectedStat, setSelectedStat] = useState<string>();
+  const [selectedStat, setSelectedStat] = useState<string | undefined>(props.selectedStat);
+  const [prevProp, setPrevProp] = useState<string | undefined>(props.selectedStat);
+  if (props.selectedStat !== prevProp) {
+    setPrevProp(props.selectedStat);
+    setSelectedStat(props.selectedStat);
+  }
   const { build } = props;
   const inspectMain = useCallback(
     async (target: CalcsSkillTarget, cell?: string): Promise<CalcsInspectView> => {
@@ -95,7 +100,7 @@ function openTab(name: string): void {
 
 /** Opens the Config tab and waits for its options. */
 async function openConfigTab(): Promise<void> {
-  openTab("Config");
+  openTab("Configuration");
   await screen.findByLabelText("Search config options");
 }
 
@@ -205,17 +210,10 @@ function statValues(scope: HTMLElement): Record<string, string> {
   const rows = [...scope.querySelectorAll(".stat-row")];
   return Object.fromEntries(
     rows.map((entry) => [
-      entry.querySelector("dt")?.textContent ?? "",
+      // Upstream ends each label with a colon.
+      (entry.querySelector("dt")?.textContent ?? "").replace(/:$/u, ""),
       entry.querySelector("dd")?.textContent ?? "",
     ]),
-  );
-}
-
-/** Names in the All Calculated Stats table of the Calcs tab. */
-function inspectorStatNames(): string[] {
-  const region = screen.getByRole("region", { name: "All Calculated Stats" });
-  return [...region.querySelectorAll("tbody tr td:first-child")].map(
-    (cell) => cell.textContent ?? "",
   );
 }
 
@@ -248,6 +246,13 @@ async function nodePoint(kind: string): Promise<{ clientX: number; clientY: numb
   };
 }
 
+/** Opens Saved builds and presses `Ctrl+N` to start a new build. */
+async function startNewBuild(): Promise<void> {
+  fireEvent.click(screen.getByRole("button", { name: "Builds" }));
+  await screen.findByRole("dialog", { name: "Saved builds" });
+  fireEvent.keyDown(document, { ctrlKey: true, key: "n" });
+}
+
 export {
   CalcsTabHarness,
   POE1_XML,
@@ -259,13 +264,13 @@ export {
   findHeader,
   chooseImportMode,
   importBuild,
-  inspectorStatNames,
   loadData,
   nodePoint,
   openConfigTab,
   openTab,
   renderApp,
   renderLoadedPoe1,
+  startNewBuild,
   statValues,
   submitImport,
   enterImportCode,

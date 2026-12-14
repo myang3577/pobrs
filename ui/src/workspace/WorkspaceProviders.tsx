@@ -1,6 +1,7 @@
 import type { BuildView, ViewStateChange } from "../backend/types";
 import type { JSX, ReactNode } from "react";
 import { BuildDiffVisibility } from "../shared/diff-visibility/BuildDiffVisibility";
+import { CalcsOverlayProvider } from "../tabs/calcs/sections/overlays/CalcsOverlayProvider";
 import type { ItemCardSource } from "../tabs/items/card/computed/item-cards";
 import { ItemCardsProvider } from "../tabs/items/card/computed/ItemCardsProvider";
 import type { Tab } from "./props";
@@ -13,15 +14,18 @@ interface WorkspaceProvidersProps {
   readonly tab: Tab;
   readonly queries: Pick<
     Workbench,
+    | "buildGeneration"
     | "buildRevision"
     | "compareItem"
     | "crucibleNodes"
     | "crucibleModPreviews"
     | "cruciblePreview"
     | "edits"
+    | "inspectCalcs"
     | "itemAffixPreviews"
     | "itemCard"
     | "rankItems"
+    | "tree"
   >;
   readonly onSetViewState: (change: ViewStateChange) => unknown;
   readonly children: ReactNode;
@@ -41,29 +45,38 @@ function WorkspaceProviders({
   tab,
 }: WorkspaceProvidersProps): JSX.Element {
   return (
-    <BuildDiffVisibility
-      key={tab}
+    <CalcsOverlayProvider
       build={build}
-      tree={tab === "Tree"}
+      tree={queries.tree}
+      buildGeneration={queries.buildGeneration}
+      buildRevision={queries.buildRevision}
+      inspectCalcs={queries.inspectCalcs}
       onSetViewState={onSetViewState}
     >
-      <ToastProvider>
-        <ItemCardsProvider
-          cards={build?.item_cards ?? NO_CARDS}
-          compareItem={queries.compareItem}
-          crucibleNodes={queries.crucibleNodes}
-          crucibleModPreviews={queries.crucibleModPreviews}
-          cruciblePreview={queries.cruciblePreview}
-          itemAffixPreviews={queries.itemAffixPreviews}
-          itemCard={queries.itemCard}
-          rankItems={queries.rankItems}
-          revision={queries.buildRevision}
-          onToggleLine={queries.edits.handleToggleItemModLine}
-        >
-          {children}
-        </ItemCardsProvider>
-      </ToastProvider>
-    </BuildDiffVisibility>
+      <BuildDiffVisibility
+        key={tab}
+        build={build}
+        tree={tab === "Tree"}
+        onSetViewState={onSetViewState}
+      >
+        <ToastProvider>
+          <ItemCardsProvider
+            cards={build?.item_cards ?? NO_CARDS}
+            compareItem={queries.compareItem}
+            crucibleNodes={queries.crucibleNodes}
+            crucibleModPreviews={queries.crucibleModPreviews}
+            cruciblePreview={queries.cruciblePreview}
+            itemAffixPreviews={queries.itemAffixPreviews}
+            itemCard={queries.itemCard}
+            rankItems={queries.rankItems}
+            revision={queries.buildRevision}
+            onToggleLine={queries.edits.handleToggleItemModLine}
+          >
+            {children}
+          </ItemCardsProvider>
+        </ToastProvider>
+      </BuildDiffVisibility>
+    </CalcsOverlayProvider>
   );
 }
 

@@ -1,6 +1,6 @@
 //! Tests for the desktop commands that switch sets and weapon swap.
 
-use pob_app::{LoadoutSelection, SetKind};
+use pob_app::{LoadoutEdit, LoadoutSelection, SetKind};
 
 use crate::tests::loaded_state;
 
@@ -29,7 +29,18 @@ fn view_lists_sets_with_title_fallbacks() -> TestResult {
         sets.iter().map(|set| set.title.clone()).collect::<Vec<_>>()
     };
     assert_eq!(titles(&view.sets.tree_specs), ["Leveling", "Tree 2"]);
-    assert_eq!(titles(&view.sets.item_sets), ["Default", "Rings"]);
+    let item_titles: Vec<_> = view
+        .sets
+        .item_sets
+        .iter()
+        .map(|set| set.title.as_str())
+        .collect();
+    assert_eq!(item_titles, ["Default", "Rings"]);
+    assert_eq!(view.sets.item_sets[0].slots, [] as [String; 0]);
+    assert_eq!(
+        view.sets.item_sets[1].slots,
+        ["Ring 1: Doom Bite — Steel Ring"]
+    );
     assert_eq!(titles(&view.sets.skill_sets), ["Default", "Alt"]);
     assert_eq!(titles(&view.sets.config_sets), ["Default", "Power"]);
     assert_eq!(view.sets.active_spec, 1);
@@ -165,5 +176,35 @@ fn switch_loadout_with_an_unknown_set_leaves_the_build_unchanged() -> TestResult
     assert_eq!(view.sets.active_item_set, 1);
     assert_eq!(view.sets.active_config_set, 1);
     assert!(!view.session.can_undo);
+    Ok(())
+}
+
+#[test]
+fn desktop_edit_loadout_manages_loadouts_and_reports_spec_info() -> TestResult {
+    let state = loaded_state()?;
+    let created = state.edit_loadout(LoadoutEdit::New {
+        name: "Bossing".to_owned(),
+    })?;
+    let names: Vec<_> = created
+        .sets
+        .loadouts
+        .iter()
+        .map(|l| l.name.as_str())
+        .collect();
+    assert_eq!(names, ["Default", "Bossing"]);
+    assert!(!created.sets.loadouts[1].tagged);
+    assert_eq!(created.sets.active_spec, 2);
+
+    let renamed = state.edit_loadout(LoadoutEdit::Rename {
+        loadout_name: "Bossing".to_owned(),
+        new_name: "Ubers".to_owned(),
+    })?;
+    assert_eq!(renamed.sets.loadouts[1].name, "Ubers");
+
+    let deleted = state.edit_loadout(LoadoutEdit::Delete {
+        loadout_name: "Ubers".to_owned(),
+    })?;
+    assert_eq!(deleted.sets.loadouts.len(), 1);
+    assert_eq!(deleted.sets.active_spec, 1);
     Ok(())
 }
