@@ -4,7 +4,7 @@
 // Props and DOM nodes are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { importBuild, renderApp } from "../../../testing/test-support";
 import type { IpcClient } from "../../../backend/types";
@@ -122,6 +122,29 @@ describe("loadouts dropdown and manage loadouts modal", () => {
       expect.stringMatching(/^Bossing /u),
       expect.stringMatching(/^Clear /u),
     ]);
+  });
+
+  it("keeps the rename dialog with the error when the rename fails", async () => {
+    const client = await renderSingleLoadoutApp();
+    let manage = await createLoadout(openManage(), "Bossing");
+    vi.spyOn(client, "editLoadout").mockRejectedValueOnce(
+      new Error("loadout 'Mapping' already exists"),
+    );
+
+    fireEvent.keyDown(within(manage).getByRole("button", { name: /^Bossing /u }), { key: "F2" });
+    const renameDialog = screen.getByRole("dialog", { name: "Rename Loadout" });
+    fireEvent.change(within(renameDialog).getByRole("textbox"), { target: { value: "Mapping" } });
+    fireEvent.click(within(renameDialog).getByRole("button", { name: "Save" }));
+    const alert = await within(renameDialog).findByRole("alert");
+    expect(alert.textContent).toContain("loadout 'Mapping' already exists");
+
+    fireEvent.click(within(renameDialog).getByRole("button", { name: "Cancel" }));
+    manage = screen.getByRole("dialog", { name: "Manage Loadouts" });
+    expect(
+      within(manage)
+        .getByRole("button", { name: /^Bossing /u })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
   });
 
   it("double-clicks to switch, drag-reorders, deletes with confirm, and switches via dropdown", async () => {

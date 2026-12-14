@@ -19,16 +19,15 @@ interface LoadoutSubDialogProps {
   readonly existingNames: ReadonlySet<string>;
   readonly busy: boolean;
   readonly error: string | undefined;
-  readonly onRunEdit: (edit: LoadoutEdit, clearSelection?: boolean) => Promise<void>;
-  readonly onRenameSelected: (newName: string) => void;
+  /** Applies `edit` and, on success, selects `nextSelectedName` or, without it, nothing. */
+  readonly onRunEdit: (edit: LoadoutEdit, nextSelectedName?: string) => Promise<void>;
   readonly onCancel: () => void;
 }
 
 function renderSelectedDialog(
   props: Omit<LoadoutSubDialogProps, "build" | "selected"> & { readonly selected: NamedLoadout },
 ): JSX.Element {
-  const { kind, selected, existingNames, busy, error, onRunEdit, onRenameSelected, onCancel } =
-    props;
+  const { kind, selected, existingNames, busy, error, onRunEdit, onCancel } = props;
   if (kind === "rename") {
     return (
       <LoadoutNameDialog
@@ -37,10 +36,9 @@ function renderSelectedDialog(
         existingNames={existingNames}
         busy={busy}
         error={error}
-        onSave={async (newName) => {
-          await onRunEdit({ kind: "rename", loadout_name: selected.name, new_name: newName });
-          onRenameSelected(newName);
-        }}
+        onSave={async (newName) =>
+          onRunEdit({ kind: "rename", loadout_name: selected.name, new_name: newName }, newName)
+        }
         onCancel={onCancel}
       />
     );
@@ -54,7 +52,7 @@ function renderSelectedDialog(
         busy={busy}
         error={error}
         onSave={async (newName) =>
-          onRunEdit({ kind: "copy", new_name: newName, source_name: selected.name })
+          onRunEdit({ kind: "copy", new_name: newName, source_name: selected.name }, selected.name)
         }
         onCancel={onCancel}
       />
@@ -65,7 +63,7 @@ function renderSelectedDialog(
       loadoutName={selected.name}
       busy={busy}
       error={error}
-      onConfirm={async () => onRunEdit({ kind: "delete", loadout_name: selected.name }, true)}
+      onConfirm={async () => onRunEdit({ kind: "delete", loadout_name: selected.name })}
       onCancel={onCancel}
     />
   );
@@ -82,7 +80,7 @@ function LoadoutSubDialog(props: LoadoutSubDialogProps): JSX.Element | undefined
         existingNames={existingNames}
         busy={busy}
         error={error}
-        onSave={async (name) => onRunEdit({ kind: "new", name })}
+        onSave={async (name) => onRunEdit({ kind: "new", name }, selected?.name)}
         onCancel={onCancel}
       />
     );
@@ -95,7 +93,7 @@ function LoadoutSubDialog(props: LoadoutSubDialogProps): JSX.Element | undefined
         existingNames={existingNames}
         busy={busy}
         error={error}
-        onSave={async (edit) => onRunEdit(edit)}
+        onSave={async (edit) => onRunEdit(edit, selected?.name)}
         onCancel={onCancel}
       />
     );

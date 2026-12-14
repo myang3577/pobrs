@@ -80,6 +80,11 @@ function renderToolbar({ busy, hasSelection, canDelete, onOpen }: ToolbarProps):
   );
 }
 
+/** Whether a sub-dialog acts on the selected loadout. */
+function needsSelection(kind: LoadoutSubDialogKind): boolean {
+  return kind === "copy" || kind === "delete" || kind === "rename";
+}
+
 interface ManageUiState {
   readonly selectedName: string | undefined;
   readonly subDialog: LoadoutSubDialogKind | undefined;
@@ -103,35 +108,37 @@ function ManageLoadoutsModal({ build, edits, onClose }: ManageLoadoutsModalProps
   const [ui, setUi] = useState<ManageUiState>(INITIAL_UI_STATE);
   const selected = manageable.find((loadout) => loadout.name === ui.selectedName);
 
-  async function runEdit(edit: LoadoutEdit, clearSelection = false): Promise<void> {
+  /** Applies `edit`. On success, selects `nextSelectedName` and closes the sub-dialog. */
+  async function runEdit(edit: LoadoutEdit, nextSelectedName?: string): Promise<void> {
     setUi((prev) => ({ ...prev, busy: true, error: undefined }));
     const failure = await edits.handleEditLoadout(edit);
     if (failure !== undefined) {
       setUi((prev) => ({ ...prev, busy: false, error: failure }));
       return;
     }
-    setUi((prev) => {
-      let nextSelected = prev.selectedName;
-      if (clearSelection) {
-        nextSelected = undefined;
-      }
-      return { ...prev, busy: false, selectedName: nextSelected, subDialog: undefined };
-    });
+    setUi((prev) => ({
+      ...prev,
+      busy: false,
+      selectedName: nextSelectedName,
+      subDialog: undefined,
+    }));
   }
 
-  if (ui.subDialog !== undefined) {
+  if (ui.subDialog !== undefined && (selected !== undefined || !needsSelection(ui.subDialog))) {
     return (
       <LoadoutSubDialog
         kind={ui.subDialog}
         build={build}
         selected={selected}
-        existingNames={new Set(build.tree_specs.map((spec) => spec.title))}
+        existingNames={
+          new Set([
+            ...build.tree_specs.map((spec) => spec.title),
+            ...build.loadouts.map((loadout) => loadout.name),
+          ])
+        }
         busy={ui.busy}
         error={ui.error}
         onRunEdit={runEdit}
-        onRenameSelected={(selectedName) => {
-          setUi((prev) => ({ ...prev, selectedName }));
-        }}
         onCancel={() => {
           setUi((prev) => ({ ...prev, error: undefined, subDialog: undefined }));
         }}
@@ -169,7 +176,7 @@ function ManageLoadoutsModal({ build, edits, onClose }: ManageLoadoutsModalProps
           setUi((prev) => ({ ...prev, error: undefined, selectedName: name, subDialog: "rename" }));
         }}
         onReorder={(from, to) => {
-          void runEdit({ from, kind: "reorder", to });
+          void runEdit({ from, kind: "reorder", to }, ui.selectedName);
         }}
       />
       {ui.error !== undefined && (
