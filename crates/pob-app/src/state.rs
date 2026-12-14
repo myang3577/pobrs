@@ -77,8 +77,8 @@ pub use sets::SharedItemSet;
 pub use sets::{
     ComparePowerCategories, ComparePowerCategory, ComparePowerReport, ComparePowerRow,
     ComparePowerSnapshot, ComparedBuildList, ComparedItemPlace, LoadoutSelection, NamedLoadout,
-    SetKind, SpecRefund, SpecSwitch, TreeSpecRow, TreeSpecTooltip, named_loadouts,
-    older_tree_version, set_display_title,
+    SetKind, SpecRefund, SpecSwitch, TreeSpecRow, TreeSpecTooltip, TreeVersionOption, TreeVersions,
+    named_loadouts, older_tree_version, set_display_title, tree_versions,
 };
 
 use crate::evaluate::active_spec;

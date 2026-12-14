@@ -69,6 +69,18 @@ impl DesktopState {
     pub(crate) fn delete_set(&self, kind: SetKind, set_id: u32) -> Result<BuildView, String> {
         self.edit(|state| state.delete_set(kind, set_id))
     }
+
+    pub(crate) fn convert_tree_spec(
+        &self,
+        version: &str,
+        keep_original: bool,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.convert_tree_spec(version, keep_original))
+    }
+
+    pub(crate) fn convert_all_tree_specs(&self, version: &str) -> Result<BuildView, String> {
+        self.edit(|state| state.convert_all_tree_specs(version))
+    }
 }
 
 #[tauri::command]
@@ -176,6 +188,31 @@ pub(crate) async fn delete_set(
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| desktop.delete_set(kind, set_id)).await
+}
+
+/// Converts the active tree spec to another tree version.
+#[tauri::command]
+pub(crate) async fn convert_tree_spec(
+    version: String,
+    keep_original: bool,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.convert_tree_spec(&version, keep_original)
+    })
+    .await
+}
+
+/// Converts every tree spec of another tree version to `version`.
+#[tauri::command]
+pub(crate) async fn convert_all_tree_specs(
+    version: String,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        desktop.convert_all_tree_specs(&version)
+    })
+    .await
 }
 
 #[cfg(test)]
