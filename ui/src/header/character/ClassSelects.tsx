@@ -17,7 +17,7 @@ import { HeaderSelect } from "../HeaderSelect";
 import type { JSX } from "react";
 import { useClassChange } from "./use-class-change";
 
-const NO_BLOODLINE = { label: "No bloodline", value: "0" };
+const NO_BLOODLINE = { label: "None", value: "0" };
 
 interface ClassSelectsProps {
   readonly build: BuildView;
@@ -48,24 +48,28 @@ function nullableValue(raw: string): string | null {
   return raw;
 }
 
-/** The bloodlines of the tree. A legacy one shows only while the build has it, as in upstream. */
+/** The bloodlines of the tree, sorted alphabetically. A legacy one shows only while selected. */
 function bloodlineOptions(
   ascendancies: readonly AscendancyView[],
   selected: number,
 ): readonly Option[] {
-  const options = ascendancies.flatMap((entry) => {
-    if (entry.kind !== "bloodline" || (entry.legacy && entry.id !== selected)) {
-      return [];
-    }
-    return [{ label: entry.name, value: String(entry.id) }];
-  });
+  const options = ascendancies
+    .flatMap((entry) => {
+      if (entry.kind !== "bloodline" || (entry.legacy && entry.id !== selected)) {
+        return [];
+      }
+      return [{ label: entry.name, value: String(entry.id) }];
+    })
+    .toSorted((left: Option, right: Option) => left.label.localeCompare(right.label));
   return [NO_BLOODLINE, ...options];
 }
 
-/** Class, Ascendancy, and bloodline selectors. */
+/** Class, Ascendancy, and `PoE` 1 secondary ascendancy (bloodline) selectors. */
 function ClassSelects({ build, className, edits, ascendancies }: ClassSelectsProps): JSX.Element {
   const flow = useClassChange(build, edits.handleChangeClass);
-  const classes = classesForGame(build.game).map((entry) => entry.name);
+  const classes = classesForGame(build.game)
+    .map((entry) => entry.name)
+    .toSorted();
   const ascendancyNames = ascendanciesForClass(build.game, className);
   const bloodlines = bloodlineOptions(ascendancies, build.secondary_ascendancy);
   return (
@@ -93,11 +97,12 @@ function ClassSelects({ build, className, edits, ascendancies }: ClassSelectsPro
           flow.request({ ascendancyName: nullableValue(next), className, nodeId: null });
         }}
       />
-      {bloodlines.length > 1 && (
+      {build.game === "poe1" && (
         <HeaderSelect
           label="Bloodline"
           hideLabel
           ariaLabel="Bloodline"
+          disabled={bloodlines.length <= 1}
           value={String(build.secondary_ascendancy)}
           options={bloodlines}
           onChange={(next) => {

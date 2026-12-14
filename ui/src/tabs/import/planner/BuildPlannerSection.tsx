@@ -112,7 +112,7 @@ function BuildPlannerSection({
       {message !== undefined && (
         <PlannerMessage
           message={message}
-          onCancel={() => {
+          onClose={() => {
             planner.clearMessage();
           }}
         />

@@ -64,6 +64,7 @@ pub(in crate::calc::offence) fn run(
         actor: &env.db,
         enemy: &env.enemy_db,
         skill,
+        ignore_source_in_conditions: false,
     });
 }
 

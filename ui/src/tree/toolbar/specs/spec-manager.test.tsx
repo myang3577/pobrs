@@ -99,4 +99,41 @@ describe(TreeSpecManager, () => {
     });
     expect(specs.handleSelect).toHaveBeenCalledWith(2);
   });
+
+  it("runs F2 on the newly created tree even when Copy has focus", async () => {
+    const base = handlers();
+    const { rerender } = render(
+      createElement(TreeSpecManager, {
+        onClose: vi.fn<() => void>(),
+        rows: ROWS,
+        specs: base,
+        urlTools: undefined,
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "New" }));
+    fireEvent.change(screen.getByLabelText("Enter name for this passive tree:"), {
+      target: { value: "Endgame" },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await Promise.resolve();
+    });
+    rerender(
+      createElement(TreeSpecManager, {
+        onClose: vi.fn<() => void>(),
+        rows: [...ROWS, { ...LEVELING, id: 3, title: "Endgame" }],
+        specs: { ...base, sets: [...base.sets, { id: 3, title: "Endgame" }] },
+        urlTools: undefined,
+      }),
+    );
+    expect(
+      screen
+        .getByRole("option", { name: "Endgame (Marauder, 12 points)" })
+        .getAttribute("aria-selected"),
+    ).toBe("true");
+    fireEvent.keyDown(screen.getByRole("button", { name: "Copy" }), { key: "F2" });
+    expect(screen.getByLabelText<HTMLInputElement>("Enter name for this passive tree:").value).toBe(
+      "Endgame",
+    );
+  });
 });

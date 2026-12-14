@@ -8,6 +8,7 @@ import type {
   BuildView,
   ExportedBuild,
   GameInfo,
+  ItemSetSummary,
   NamedSetSummary,
   RestoreError,
 } from "../types";
@@ -75,6 +76,7 @@ function parseAppStatus(value: unknown, command: string): AppStatus {
   return {
     active_build: parseBuildSummary(obj["active_build"], command),
     active_game: parseGameValue(obj["active_game"], command, "active_game"),
+    app_version: expectString(obj, "app_version", command),
     last_build_error: expectNullableString(obj, "last_build_error", command),
     loaded_games: loadedGames,
     poe1: parseGameInfo(obj["poe1"], command, "poe1"),
@@ -108,6 +110,21 @@ function parseSetSummaries(
   return expectArray(obj, key, command).map((entry, idx) => {
     const set = expectRecord(entry, command, `${key}[${idx}]`);
     return { id: expectNumber(set, "id", command), title: expectString(set, "title", command) };
+  });
+}
+
+function parseItemSetSummaries(
+  obj: Readonly<Record<string, unknown>>,
+  key: string,
+  command: string,
+): readonly ItemSetSummary[] {
+  return expectArray(obj, key, command).map((entry, idx) => {
+    const set = expectRecord(entry, command, `${key}[${idx}]`);
+    return {
+      id: expectNumber(set, "id", command),
+      slots: parseStringArray(set, "slots", command),
+      title: expectString(set, "title", command),
+    };
   });
 }
 
@@ -150,7 +167,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
     game: parseGameValue(obj["game"], command, "game"),
     gem_options: parseBuildGemOptions(obj, command),
     is_dirty: expectBoolean(obj, "is_dirty", command),
-    item_sets: parseSetSummaries(obj, "item_sets", command),
+    item_sets: parseItemSetSummaries(obj, "item_sets", command),
     level: expectNumber(obj, "level", command),
     loadouts: parseLoadouts(obj, command),
     main_socket_group: expectNumber(obj, "main_socket_group", command),
@@ -206,7 +223,11 @@ export {
   parseOptionalBuildView,
 };
 export { parseOptionalPath } from "./primitives";
-export { parseCalcsInspectView, parseOptionalStatBreakdown } from "./calcs/breakdown";
+export {
+  parseCalcsInspectView,
+  parseCellBreakdown,
+  parseOptionalStatBreakdown,
+} from "./calcs/breakdown";
 export {
   parseConfigPreview,
   parseConfigSections,

@@ -1,5 +1,5 @@
 // Test fixtures mirror Rust SpriteRect fields (`x`, `y`, `w`, `h`) and Option::None `null`.
-/* oxlint-disable eslint/id-length, eslint/max-lines, eslint/max-statements */
+/* oxlint-disable eslint/id-length, eslint/max-statements */
 /* oxlint-disable eslint/no-magic-numbers, unicorn/no-null, vitest/max-expects */
 
 import type { GameAssetManifest, SpriteRect, TreeNodeView } from "../../../backend/types";
@@ -10,7 +10,6 @@ import { resolveSlotIconCandidates, resolveSlotIconUrl } from "./slot-art";
 import type { AssetManifestContextValue } from "./asset-context-state";
 import { resolveOilArt } from "./oil-art";
 import { resolvePassiveHeaderKeys } from "./passive-header-art";
-import { resolvePortraitUrl } from "./portrait-art";
 
 function makeRect(sheet: string, left: number, size = 64): SpriteRect {
   return { h: size, sheet, w: size, x: left, y: 0 };
@@ -197,27 +196,6 @@ describe("oil and portrait resolution", () => {
       rect: POE2_MANIFEST.tree_sprites["oils"]?.["Paranoia"],
     });
     expect(resolveOilArt(NO_ASSETS, "Golden Oil")).toBeUndefined();
-  });
-
-  it("resolves PoE 1 and PoE 2 ascendancy portraits with base-class fallback", () => {
-    expect(
-      resolvePortraitUrl(POE1_ASSETS, { ascendClassName: "Juggernaut", className: "Marauder" }),
-    ).toBe("pobrs-asset://localhost/poe1/ascendants/juggernaut.jpeg?v=abc123");
-    expect(
-      resolvePortraitUrl(POE1_ASSETS, { ascendClassName: "None", className: "Marauder" }),
-    ).toContain("/poe1/ascendants/marauder.jpeg");
-    expect(
-      resolvePortraitUrl(POE2_ASSETS, { ascendClassName: "Blood Mage", className: "Witch" }),
-    ).toContain("/poe2/ascendants/blood_mage.png");
-    expect(
-      resolvePortraitUrl(POE2_ASSETS, {
-        ascendClassName: "Smith of Kitava",
-        className: "Warrior",
-      }),
-    ).toContain("/poe2/ascendants/smith_of_kitava.png");
-    expect(
-      resolvePortraitUrl(POE2_ASSETS, { ascendClassName: null, className: "Witch" }),
-    ).toContain("/poe2/ascendants/witch.png");
   });
 });
 

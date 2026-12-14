@@ -5,7 +5,7 @@
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { exerciseSetCrud, openSetManager, selectTreeSpec } from "../set-support";
+import { exerciseSetCrud, openSetManager, selectTreeSpec } from "../helpers/set-support";
 import { expect, test } from "@playwright/test";
 import {
   expectCenteredNode,
@@ -15,10 +15,10 @@ import {
   openLoadedPoe2Build,
   openTab,
   readText,
-  saveBuildAs,
   searchAndClickTreeNode,
 } from "../support";
 import { openLethalPrideSearch } from "./timeless-support";
+import { saveBuildAs } from "../helpers/saved-builds";
 
 const RADIUS_JEWEL_TEXT = [
   "Rarity: UNIQUE",
