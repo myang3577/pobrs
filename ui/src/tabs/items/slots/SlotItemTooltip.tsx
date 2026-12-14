@@ -6,10 +6,10 @@ import type { JSX } from "react";
 import { useItemComparisons } from "../card/computed/use-item-comparisons";
 
 /** The card of a worn item, with the stat changes of taking it off and of its other slots. */
-function DollTooltip({ item }: { readonly item: ItemView }): JSX.Element {
+function SlotItemTooltip({ item }: { readonly item: ItemView }): JSX.Element {
   const diffs = useItemComparisons({ id: item.id });
   return (
-    <div className="doll-tooltip" role="tooltip">
+    <div className="slot-tooltip" role="tooltip">
       <ItemCard
         raw={item.raw}
         base={item.craft_state}
@@ -21,4 +21,4 @@ function DollTooltip({ item }: { readonly item: ItemView }): JSX.Element {
   );
 }
 
-export { DollTooltip };
+export { SlotItemTooltip };

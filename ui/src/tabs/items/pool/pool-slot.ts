@@ -3,7 +3,7 @@
 
 import type { BuildItemView, TreeJewelSocketView } from "../../../backend/types";
 import { MAX_COMPARE_SLOTS, isInactiveWeaponSlot } from "../card/slot-diff";
-import { parseGearSocketSlot } from "../doll/slots/gear-sockets";
+import { parseGearSocketSlot } from "../slots/gear-sockets";
 
 const EMPTY_LENGTH = 0;
 const FIRST = 0;

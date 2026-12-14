@@ -1,8 +1,8 @@
+import type { JSX, ReactNode } from "react";
 import { useCallback, useMemo, useState } from "react";
 import { BuildSetSelector } from "./BuildSetSelector";
 import { ItemSetManager } from "./shared/ItemSetManager";
 import type { ItemSetManagerOptions } from "./shared/ItemSetManager";
-import type { JSX } from "react";
 import type { SetEdits } from "./set-edits";
 import { SetManager } from "./manager/SetManager";
 import type { SetManagerOptions } from "./manager/use-set-manager";
@@ -12,6 +12,7 @@ type BuildSetControlsProps = Pick<SetManagerOptions, "active" | "kind" | "onSele
   readonly label: string;
   readonly shared?: ItemSetManagerOptions | undefined;
   readonly edits: SetEdits;
+  readonly renderTooltip?: ((id: number) => ReactNode) | undefined;
 };
 
 const SINGLE_SET = 1;
@@ -25,6 +26,7 @@ function BuildSetControls({
   onSelect,
   sets,
   shared,
+  renderTooltip,
 }: BuildSetControlsProps): JSX.Element | undefined {
   const [open, setOpen] = useState(false);
   const openManager = useCallback(() => {
@@ -52,7 +54,8 @@ function BuildSetControls({
   return (
     <>
       <BuildSetSelector
-        disabled={kind === "skill_set" && sets.length <= SINGLE_SET}
+        disabled={kind !== "config_set" && sets.length <= SINGLE_SET}
+        renderTooltip={renderTooltip}
         active={active}
         label={label}
         sets={sets}

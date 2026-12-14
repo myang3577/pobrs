@@ -49,7 +49,13 @@ function syncItemsPool(
     equipped_slot: slotById.get(item.id) ?? null,
     used_in_sets: (setsById.get(item.id) ?? []).toSorted((left, right) => left - right),
   }));
-  return { ...build, all_items, items };
+  const item_set_slots = Object.fromEntries(
+    build.item_sets.map(({ id }) => {
+      const equipped = id === activeSetId ? items : (inactive[id]?.items ?? []);
+      return [id, Object.fromEntries(equipped.map((item) => [item.slot, item.id]))];
+    }),
+  );
+  return { ...build, all_items, item_set_slots, items };
 }
 
 /** Removes a deleted pool item from every inactive item set and tree spec of `edited`. */

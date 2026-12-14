@@ -103,6 +103,11 @@ all of its data, also the data that `pobrs` does not use.
   items, so a shared item keeps all of its data. The Items tab also has a shared item-set list
   in Manage Item Sets. It keeps copies of slotted equipment in an app-data file for each game.
   Dragging a shared set into a build adds fresh item IDs in one undoable edit.
+- **Items layout**: The Items tab has the 3 columns of upstream. The left column has the item set
+  drop-down, one item drop-down for each slot of the active weapon set (with flask and charm check
+  boxes), and the passive tree drop-down with one row for each jewel socket of the tree. The middle
+  column has the item pool and the item databases. The right column has the paste form, the item
+  editor, and the shared items.
 - **Set controls**: The tree, item, skill, and config set selectors open managers for naming,
   copying, deleting, and reordering sets. Manage Passive Trees also opens the tree-link dialogs.
 - **Build site links**: `pob_app::find_build_link` has the sites of upstream `BuildSiteTools.lua`. The

@@ -4,20 +4,20 @@
 // The canvas is a small local component of the preview.
 /* oxlint-disable react/no-multi-comp */
 
-import type { BuildView, TreeGraphView } from "../../../../backend/types";
+import type { BuildView, TreeGraphView } from "../../../backend/types";
 import { useMemo, useRef } from "react";
 import type { JSX } from "react";
-import { TreeArtContext } from "../../../../assets/tree-sprites/tree-art";
-import type { TreeScene } from "../../../../tree/draw/scene/use-tree-scene";
-import type { Workbench } from "../../../../state/use-workbench";
-import { centerOn } from "../../../../tree/tree-geometry";
-import { useTreeDrawing } from "../../../../tree/use-tree-drawing";
-import { useTreeScene } from "../../../../tree/draw/scene/use-tree-scene";
+import { TreeArtContext } from "../../../assets/tree-sprites/tree-art";
+import type { TreeScene } from "./use-tree-scene";
+import type { Workbench } from "../../../state/use-workbench";
+import { centerOn } from "../../tree-geometry";
+import { useTreeDrawing } from "../../use-tree-drawing";
+import { useTreeScene } from "./use-tree-scene";
 
 interface SocketTreePreviewProps {
   /** The active build, whose tree shows. */
   readonly build: BuildView;
-  readonly workbench: Workbench;
+  readonly workbench: Pick<Workbench, "tree" | "assetManifest" | "assetRevision">;
   /** Node ID of the jewel socket at the center. */
   readonly socket: number;
 }

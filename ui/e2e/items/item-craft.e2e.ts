@@ -7,10 +7,11 @@
 import type { Locator, Page } from "@playwright/test";
 import { equipCustomItem, openBuildOnTab } from "../support";
 import { expect, test } from "@playwright/test";
+import { editSlot } from "./slot-support";
 
 test("a click on a modifier line of the edited item turns it off and on", async ({ page }) => {
   await openBuildOnTab(page, "Items");
-  await page.getByRole("button", { name: "Ring 1: Doom Bite — Steel Ring" }).click();
+  await editSlot(page, "Ring 1");
   const line = page.getByRole("button", { name: "+10 to Strength" });
   await expect(line).toHaveAttribute("aria-pressed", "false");
 
@@ -68,7 +69,7 @@ async function clearCrucible(popup: Locator): Promise<void> {
 test("the Crucible popup applies, restores, and clears a node", async ({ page }) => {
   await openBuildOnTab(page, "Items");
   await equipCustomItem(page, "Weapon 1", "Rarity: NORMAL\nShort Bow\nImplicits: 0");
-  await page.getByRole("button", { name: "Weapon 1: Short Bow" }).click();
+  await editSlot(page, "Weapon 1");
   await page.getByRole("button", { name: "Craft item" }).click();
   const item = page.getByLabel("Item text", { exact: true });
   await addCrucible(await openCrucible(page));

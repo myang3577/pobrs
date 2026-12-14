@@ -1,108 +1,46 @@
 import "./specs.css";
-import type { JSX } from "react";
+import type { JSX, ReactNode } from "react";
 import type { LoadSpecTooltip } from "./use-spec-tooltip";
+import { SetDropdown } from "../../../tabs/sets/SetDropdown";
+import type { SetSelection } from "../../../tabs/sets/use-set-dropdown";
 import { SetSelector } from "../../../tabs/sets/SetSelector";
-import type { SpecSelection } from "./use-spec-select";
-import { SpecTooltip } from "./SpecTooltip";
-import { useId } from "react";
-import { useSpecSelect } from "./use-spec-select";
-import { useSpecTooltip } from "./use-spec-tooltip";
+import { SpecOptionTooltip } from "./SpecOptionTooltip";
+import { useCallback } from "react";
 
-const MANAGE_LABEL = "Manage trees... (Ctrl+M)";
-const OPTION_TAB_INDEX = -1;
-
-interface SpecSelectProps extends SpecSelection {
+interface SpecSelectProps extends SetSelection {
   readonly loadSpecTooltip: LoadSpecTooltip | undefined;
   readonly revision: string;
 }
 
-function renderOption(
-  title: string,
-  index: number,
-  list: { readonly id: string; readonly pointed: number; readonly active: number },
-): JSX.Element {
-  return (
-    <li key={index} role="presentation">
-      <button
-        type="button"
-        id={`${list.id}-${index}`}
-        role="option"
-        aria-selected={index === list.active}
-        className="spec-option"
-        data-pointed={index === list.pointed}
-        data-spec-index={index}
-        tabIndex={OPTION_TAB_INDEX}
-      >
-        {title}
-      </button>
-    </li>
+/** The tree spec drop-down of the tree bar, with a tooltip for each spec. */
+function SpecSelect({
+  active,
+  loadSpecTooltip,
+  onManageSpecs,
+  onSelect,
+  revision,
+  sets,
+}: SpecSelectProps): JSX.Element {
+  const renderTooltip = useCallback(
+    (id: number): ReactNode => {
+      if (loadSpecTooltip === undefined) {
+        return undefined;
+      }
+      return <SpecOptionTooltip load={loadSpecTooltip} id={id} revision={revision} />;
+    },
+    [loadSpecTooltip, revision],
   );
-}
-
-function keepFocus(event: { readonly preventDefault: () => void }): void {
-  event.preventDefault();
-}
-
-function openId(open: boolean, id: string): string | undefined {
-  if (open) {
-    return id;
-  }
-  return undefined;
-}
-
-function SpecSelect(props: SpecSelectProps): JSX.Element {
-  const state = useSpecSelect(props);
-  const tooltip = useSpecTooltip(props.loadSpecTooltip, state.tooltipSpec, props.revision);
-  const id = useId();
-  const list = { active: state.activeIndex, id, pointed: state.pointed };
-  const popupId = openId(state.open, id);
   return (
     <SetSelector label="Tree Spec">
-      <div
-        className="spec-select-anchor"
-        onBlur={state.handleBlur}
-        onMouseLeave={state.handleLeave}
-      >
-        <button
-          type="button"
-          role="combobox"
-          aria-label="Tree Spec"
-          aria-expanded={state.open}
-          aria-controls={popupId}
-          aria-activedescendant={openId(state.open, `${id}-${state.pointed}`)}
-          className="spec-select-button"
-          onMouseEnter={state.handleHoverCurrent}
-          onClick={state.handleClick}
-          onKeyDown={state.handleKey}
-        >
-          {props.sets[state.activeIndex]?.title}
-        </button>
-        {state.open && (
-          <div
-            id={id}
-            className="spec-options"
-            role="listbox"
-            tabIndex={OPTION_TAB_INDEX}
-            aria-label="Tree Spec"
-            onMouseOver={state.handleHoverOption}
-            onFocus={state.handleHoverOption}
-            onKeyDown={state.handleKey}
-            onMouseDown={keepFocus}
-            onClick={state.handlePickOption}
-          >
-            <ul role="presentation">
-              {props.sets.map((set, index) => renderOption(set.title, index, list))}
-              {props.onManageSpecs !== undefined &&
-                renderOption(MANAGE_LABEL, props.sets.length, list)}
-            </ul>
-          </div>
-        )}
-        {tooltip !== undefined && (
-          <div className="spec-select-tooltip" data-open={state.open} role="tooltip">
-            <SpecTooltip tooltip={tooltip} />
-          </div>
-        )}
-      </div>
+      <SetDropdown
+        active={active}
+        label="Tree Spec"
+        manageLabel="Manage trees... (Ctrl+M)"
+        sets={sets}
+        onManageSpecs={onManageSpecs}
+        onSelect={onSelect}
+        renderTooltip={renderTooltip}
+      />
     </SetSelector>
   );
 }

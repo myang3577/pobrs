@@ -4,6 +4,7 @@
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { editSlot, unequipSlot } from "../items/slot-support";
 import { equipCustomItem, escapeRegExp, openBuildOnTab, openTab, readText } from "../support";
 import { expect, test } from "@playwright/test";
 import { exerciseSetCrud } from "../set-support";
@@ -34,7 +35,7 @@ test("optimises the equipped item's sockets and can undo the edit", async ({ pag
   await expect(optimise).toBeDisabled();
 
   await openTab(page, "Items");
-  await page.getByRole("button", { name: "Helmet: Iron Crown" }).click();
+  await editSlot(page, "Helmet");
   const text = page.getByLabel("Item text", { exact: true });
   await expect(text).toContainText("Sockets: R-R A");
   await page.getByRole("button", { exact: true, name: "Undo" }).click();
@@ -200,7 +201,7 @@ test("selects the skill of an item as the main skill, and loses its group with t
   await expect(page.getByRole("button", { name: "Delete skill group Envy" })).toBeHidden();
 
   await openTab(page, "Items");
-  await page.getByRole("button", { name: "Unequip Helmet" }).click();
+  await unequipSlot(page, "Helmet");
   await expect(envy).not.toBeAttached();
   await openTab(page, "Skills");
   await expect(page.getByText(/^Source: Cold Crown/u)).toBeHidden();

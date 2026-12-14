@@ -6,6 +6,7 @@
 
 import { discardToNewBuild, openBuildOnTab, openTab } from "../support";
 import { expect, test } from "@playwright/test";
+import { expectEmptySlot, expectSlotItem, slotSelect, unequipSlot } from "./slot-support";
 import { openSetManager } from "../set-support";
 
 const POOL_RING_TEXT = "Rarity: RARE\nStorm Loop\nIron Ring\n+30 to maximum Life";
@@ -16,30 +17,32 @@ test("chooses the item of a slot from the items of the build", async ({ page }) 
   await pool.getByLabel("Pool item text").fill(POOL_RING_TEXT);
   await pool.getByRole("button", { name: "Add to pool" }).click();
 
-  await page.getByRole("button", { name: "Ring 2: empty" }).click();
-  const list = page.getByRole("combobox", { name: "Item in Ring 2" });
+  const list = slotSelect(page, "Ring 2");
+  await expect(page.getByText("Equipped items:")).toBeVisible();
   await expect(list.getByRole("option")).toHaveText([
     "None",
-    "Doom Bite — Steel Ring (in Ring 1)",
+    "Doom Bite — Steel Ring (equipped)",
     "Storm Loop — Iron Ring",
   ]);
   await list.selectOption("Storm Loop — Iron Ring");
-  await expect(page.getByRole("button", { name: "Ring 2: Storm Loop — Iron Ring" })).toBeVisible();
+  await expectSlotItem(page, "Ring 2", "Storm Loop — Iron Ring");
 
   await list.selectOption("None");
-  await expect(page.getByRole("button", { name: "Ring 2: empty" })).toBeVisible();
+  await expectEmptySlot(page, "Ring 2");
 });
 
 test("shows the stat changes of a worn item and the slots of the tree", async ({ page }) => {
   await openBuildOnTab(page, "Items");
-  await page.getByRole("button", { name: "Ring 1: Doom Bite — Steel Ring" }).hover();
+  await slotSelect(page, "Ring 1").hover();
   const tooltip = page.getByRole("tooltip");
   await expect(tooltip.getByRole("region")).toHaveText([
     /^Equip in Ring 2:/u,
     /^Remove from Ring 1:/u,
   ]);
-  await expect(page.getByRole("button", { name: "Head: empty" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Graft 1/u })).toBeHidden();
+  await expect(page.getByText("Wickerman:")).toBeVisible();
+  await expectEmptySlot(page, "Head");
+  await expect(slotSelect(page, "Graft 1")).toBeHidden();
+  await expect(page.getByText("Passive tree:")).toBeVisible();
 });
 
 test("adds a rare template and deletes all items after a question", async ({ page }) => {
@@ -58,10 +61,10 @@ test("adds a rare template and deletes all items after a question", async ({ pag
   await pool.getByRole("button", { name: "Delete All (4)" }).click();
   await pool.getByRole("button", { name: "Delete all items in this build?" }).click();
   await expect(pool.getByText("No matching items in pool.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Ring 1: empty" })).toBeVisible();
+  await expectEmptySlot(page, "Ring 1");
 
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.getByRole("button", { name: "Ring 1: Doom Bite — Steel Ring" })).toBeVisible();
+  await expectSlotItem(page, "Ring 1", "Doom Bite — Steel Ring");
 });
 
 const EXPECTED_SET_COUNT = 2;
@@ -79,8 +82,7 @@ test("shares a whole item set with another build", async ({ page }) => {
   );
   await manager.getByRole("button", { name: "Done" }).click();
 
-  await page.getByRole("button", { name: "Ring 1: Doom Bite — Steel Ring" }).click();
-  await page.getByRole("button", { name: "Unequip Ring 1" }).click();
+  await unequipSlot(page, "Ring 1");
   await discardToNewBuild(page);
   await openTab(page, "Items");
   await openSetManager(page, "Item Set");
@@ -90,5 +92,5 @@ test("shares a whole item set with another build", async ({ page }) => {
   await buildSets.getByRole("option").last().dblclick();
   await expect(buildSets.getByRole("option").last()).toContainText("(Current)");
   await manager.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByRole("button", { name: "Ring 1: Doom Bite — Steel Ring" })).toBeVisible();
+  await expectSlotItem(page, "Ring 1", "Doom Bite — Steel Ring");
 });

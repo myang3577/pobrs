@@ -1,0 +1,135 @@
+// Inline handlers are idiomatic React. Memoizing each one adds code, not speed.
+/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
+
+// Props, DOM nodes, and events are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import type { BuildItemView, ItemView } from "../../../backend/types";
+import type { JSX, ReactNode } from "react";
+import { allowItemDrop, takeDraggedItem } from "../pool/list/item-drag";
+import {
+  clearHoveredItemText,
+  setHoveredItemText,
+  useHoveredItemCleanup,
+} from "../card/clipboard/item-clipboard";
+import type { DraggedItem } from "../pool/list/item-drag";
+import type { SlotChoice } from "./SlotSelectRow";
+import { SlotItemTooltip } from "./SlotItemTooltip";
+import { SlotSelectRow } from "./SlotSelectRow";
+import { useState } from "react";
+
+interface SlotItemSelectProps {
+  readonly slot: string;
+  readonly label: string;
+  readonly allItems: readonly BuildItemView[];
+  /** Items in the jewel sockets of the passive tree. */
+  readonly socketedIds: ReadonlySet<number>;
+  readonly item: ItemView | undefined;
+  readonly before?: ReactNode;
+  readonly after?: ReactNode;
+  readonly onSelect: (slot: string) => void;
+  readonly onEquip: (itemId: number, slot: string) => Promise<boolean>;
+  readonly onUnequip: (slot: string) => Promise<boolean>;
+}
+
+/** "None" is not in the list: `SlotSelectRow` adds it. Items worn elsewhere get "(equipped)". */
+function slotChoices(
+  slot: string,
+  allItems: readonly BuildItemView[],
+  { item, socketedIds }: Pick<SlotItemSelectProps, "item" | "socketedIds">,
+): readonly SlotChoice[] {
+  return allItems
+    .filter((choice) => choice.id === item?.id || choice.compatible_slots.includes(slot))
+    .map(({ equipped_slot, id, title }) => {
+      const wornElsewhere = id !== item?.id && (equipped_slot !== null || socketedIds.has(id));
+      if (wornElsewhere) {
+        return { id, title: `${title} (equipped)` };
+      }
+      return { id, title };
+    });
+}
+
+/** The text of the hovered item, which the copy shortcut copies. */
+function hoveredText(hovered: boolean, item: ItemView | undefined): string | undefined {
+  if (hovered) {
+    return item?.raw;
+  }
+  return undefined;
+}
+
+/** The labelled item drop-down of one equipment slot, with the card of its item on hover. */
+function SlotItemSelect({
+  slot,
+  label,
+  allItems,
+  socketedIds,
+  item,
+  before,
+  after,
+  onSelect,
+  onEquip,
+  onUnequip,
+}: SlotItemSelectProps): JSX.Element {
+  const [hovered, setHovered] = useState(false);
+  useHoveredItemCleanup(hoveredText(hovered, item));
+
+  function change(value: string): void {
+    onSelect(slot);
+    if (value === "") {
+      void onUnequip(slot);
+    } else {
+      void onEquip(Number(value), slot);
+    }
+  }
+  function fits(dragged: DraggedItem): boolean {
+    return dragged.slots.includes(slot);
+  }
+  function hover(entered: boolean): void {
+    setHovered(entered);
+    if (item === undefined) {
+      return;
+    }
+    if (entered) {
+      setHoveredItemText(item.raw);
+    } else {
+      clearHoveredItemText(item.raw);
+    }
+  }
+
+  return (
+    <div
+      className="slot-row"
+      onMouseEnter={() => {
+        hover(true);
+      }}
+      onMouseLeave={() => {
+        hover(false);
+      }}
+      onDragOver={(event) => {
+        allowItemDrop(event, fits);
+      }}
+      onDrop={(event) => {
+        const dragged = takeDraggedItem(event, fits);
+        if (dragged !== undefined) {
+          change(String(dragged.id));
+        }
+      }}
+    >
+      <SlotSelectRow
+        label={label}
+        name={`Item in ${slot}`}
+        itemId={item?.id}
+        items={slotChoices(slot, allItems, { item, socketedIds })}
+        before={before}
+        after={after}
+        onChange={change}
+        onFocus={() => {
+          onSelect(slot);
+        }}
+      />
+      {hovered && item !== undefined && <SlotItemTooltip item={item} />}
+    </div>
+  );
+}
+
+export { SlotItemSelect };

@@ -225,6 +225,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     warnings: [],
     weapon_set_nodes: [[], [], []],
     ...DEMO_SETS,
+    item_set_slots: { 1: { "Ring 1": 1 }, 2: {} },
   });
 }
 
@@ -257,6 +258,7 @@ function blankBuild(game: Game, evaluated: boolean): BuildView {
       timeless_nodes: [],
     },
     ...BLANK_SETS,
+    item_set_slots: { 1: {} },
   };
   return recalculate(blank, { ...BASE_STATS, ...GAME_STATS[game] });
 }

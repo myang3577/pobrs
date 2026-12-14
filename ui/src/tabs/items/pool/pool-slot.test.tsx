@@ -13,7 +13,7 @@ import {
 } from "../../../backend/mock-build/item-controls";
 import { compatibleSlotsForItem } from "../../../header/item-slots";
 import { createDeferred } from "../../../testing/test-support";
-import { equipmentSlots } from "../doll/slots/equipment-slots";
+import { equipmentSlots } from "../slots/equipment-slots";
 import { poolElement } from "./pool-fixture";
 import { poolPreviewSlots } from "./pool-slot";
 

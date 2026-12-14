@@ -203,10 +203,13 @@ describe("gem and item editing", () => {
       target: { value: "Rarity: MAGIC\nGranite Flask\n+1500 to Armour" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Equip" }));
-    const activeBox = await screen.findByLabelText<HTMLInputElement>("Active Flask 1");
+    const activeBox = screen.getByLabelText<HTMLInputElement>("Activate Flask 1");
+    await vi.waitFor(() => {
+      expect(activeBox.disabled).toBe(false);
+    });
     fireEvent.click(activeBox);
     await vi.waitFor(() => {
-      expect(screen.getByLabelText<HTMLInputElement>("Active Flask 1").checked).toBe(false);
+      expect(screen.getByLabelText<HTMLInputElement>("Activate Flask 1").checked).toBe(false);
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Edit item text" }));
@@ -222,7 +225,7 @@ describe("gem and item editing", () => {
       expect(flask?.raw).toContain("+2000 to Armour");
       expect(flask?.active).toBe(false);
     });
-    expect(screen.getByLabelText<HTMLInputElement>("Active Flask 1").checked).toBe(false);
+    expect(screen.getByLabelText<HTMLInputElement>("Activate Flask 1").checked).toBe(false);
   });
 
   it("re-enables ItemEditor controls after a failed save", async () => {

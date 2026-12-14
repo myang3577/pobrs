@@ -5,7 +5,7 @@ import type { CompareItemsState } from "../use-compare-items";
 import { EquipPreview } from "./EquipPreview";
 import { ItemCard } from "../../../items/card/ItemCard";
 import type { JSX } from "react";
-import { SocketTreePreview } from "./SocketTreePreview";
+import { SocketTreePreview } from "../../../../tree/draw/scene/SocketTreePreview";
 import type { Workbench } from "../../../../state/use-workbench";
 
 interface ItemPreviewsProps {

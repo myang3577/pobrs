@@ -6,8 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { ItemPool } from "../ItemPool";
 import type { Mock } from "vitest";
-import { PaperDoll } from "../../doll/PaperDoll";
 import type { ReactElement } from "react";
+import { SlotItemSelect } from "../../slots/SlotItemSelect";
 import { poolElement } from "../pool-fixture";
 
 const ITEMS = [DOOM_LOOP, ANDVARIUS, PLAIN_SASH];
@@ -18,8 +18,7 @@ const DRAG_DATA = {
     setData: vi.fn<(format: string, data: string) => void>(),
   },
 };
-const DOLL_SLOTS = ["Ring 1", "Belt"];
-const NO_EQUIPPED: Parameters<typeof PaperDoll>[0]["items"] = [];
+const NONE_SOCKETED: ReadonlySet<number> = new Set();
 
 type MoveFn = NonNullable<Parameters<typeof ItemPool>[0]["onMoveItem"]>;
 type EquipFn = (itemId: number, slot: string) => Promise<boolean>;
@@ -39,7 +38,7 @@ function drag(from: HTMLElement, to: HTMLElement): void {
   fireEvent.dragEnd(from, DRAG_DATA);
 }
 
-function renderPoolAndDoll(): {
+function renderPoolAndSlot(): {
   readonly move: Mock<MoveFn>;
   readonly equip: Mock<EquipFn>;
 } {
@@ -54,15 +53,15 @@ function renderPoolAndDoll(): {
   });
   render(
     <>
-      <PaperDoll
-        game="poe1"
-        slots={DOLL_SLOTS}
-        items={NO_EQUIPPED}
-        selectedSlot=""
-        weaponSet={1}
+      <SlotItemSelect
+        slot="Ring 1"
+        label="Ring 1"
+        item={undefined}
+        allItems={ITEMS}
+        socketedIds={NONE_SOCKETED}
         onSelect={vi.fn<(slot: string) => void>()}
-        onToggleFlask={vi.fn<(slot: string) => Promise<boolean>>()}
-        onDropItem={equip}
+        onEquip={equip}
+        onUnequip={vi.fn<(slot: string) => Promise<boolean>>()}
       />
       {pool}
     </>,
@@ -72,7 +71,7 @@ function renderPoolAndDoll(): {
 
 describe("item pool drag and drop", () => {
   it("moves a dragged item before the row that it is dropped on", async () => {
-    const { move } = renderPoolAndDoll();
+    const { move } = renderPoolAndSlot();
     drag(row(PLAIN_SASH.title), row(DOOM_LOOP.title));
     await vi.waitFor(() => {
       expect(move).toHaveBeenCalledWith(PLAIN_SASH.id, DOOM_LOOP.id);
@@ -80,16 +79,16 @@ describe("item pool drag and drop", () => {
   });
 
   it("keeps the order while the list is sorted", () => {
-    const { move } = renderPoolAndDoll();
+    const { move } = renderPoolAndSlot();
     fireEvent.change(screen.getByLabelText("Sort item pool"), { target: { value: "name" } });
     drag(row(PLAIN_SASH.title), row(DOOM_LOOP.title));
     expect(move).not.toHaveBeenCalled();
   });
 
   it("equips an item that is dropped on a slot that it fits", async () => {
-    const { equip } = renderPoolAndDoll();
-    drag(row(PLAIN_SASH.title), screen.getByRole("button", { name: "Ring 1: empty" }));
-    drag(row(ANDVARIUS.title), screen.getByRole("button", { name: "Ring 1: empty" }));
+    const { equip } = renderPoolAndSlot();
+    drag(row(PLAIN_SASH.title), screen.getByRole("combobox", { name: "Item in Ring 1" }));
+    drag(row(ANDVARIUS.title), screen.getByRole("combobox", { name: "Item in Ring 1" }));
     await vi.waitFor(() => {
       expect(equip.mock.calls).toStrictEqual([[ANDVARIUS.id, "Ring 1"]]);
     });

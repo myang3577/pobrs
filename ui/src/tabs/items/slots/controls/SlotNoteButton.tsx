@@ -2,8 +2,8 @@
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
 import type { JSX } from "react";
-import type { PlannerNoteEdits } from "../../../shared/planner-note/use-planner-note";
-import { usePlannerNoteEditor } from "../../../shared/planner-note/use-planner-note";
+import type { PlannerNoteEdits } from "../../../../shared/planner-note/use-planner-note";
+import { usePlannerNoteEditor } from "../../../../shared/planner-note/use-planner-note";
 
 /** The slots that the game inventory has (`data.buildFileInventorySlotMap`). */
 const PLANNER_SLOTS: ReadonlySet<string> = new Set([
@@ -31,13 +31,12 @@ const PLANNER_SLOTS: ReadonlySet<string> = new Set([
 ]);
 
 interface SlotNoteButtonProps {
-  /** The selected slot. */
   readonly slot: string;
   readonly edits: PlannerNoteEdits;
 }
 
 /**
- * The button that edits the build planner note of the selected item slot of a `PoE` 2 build
+ * The button that edits the build planner note of an item slot of a `PoE` 2 build
  * (`ItemSlotControl.lua:43-56`). Only the slots of the game inventory have one.
  */
 function SlotNoteButton({ slot, edits }: SlotNoteButtonProps): JSX.Element | undefined {

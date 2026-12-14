@@ -11,7 +11,7 @@ import type { Game } from "../../../backend/types";
 import type { JSX } from "react";
 import { SORT_OPTIONS } from "./sort-stats";
 import { TypeSelect } from "../TypeSelect";
-import { useEquipmentSlots } from "../doll/slots/equipment-slots";
+import { useEquipmentSlots } from "../slots/equipment-slots";
 
 interface UniqueFilterBarProps {
   readonly game: Game;

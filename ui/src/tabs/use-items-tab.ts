@@ -4,97 +4,23 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
 import type {
-  AffixQuery,
-  AnointRankResult,
-  BaseItemOption,
   BuildView,
   ClusterJewelAffixPool,
   ClusterJewelCatalog,
   Game,
-  ItemAffixPool,
-  RankAnointsInput,
-  RareItemOption,
   RuneOption,
-  TreeGraphView,
-  UniqueItemOption,
 } from "../backend/types";
-import type { SharedItemQueries, SharedItems } from "./items/pool/shared/use-shared-items";
 import { useMemo, useState } from "react";
 import type { BuildEdits } from "../state/edits/use-build-edits";
 import type { CharacterLimits } from "./items/uniques/unique-filters";
+import type { ItemsTabProps } from "./items/layout/items-tab-props";
 import { NO_SETS } from "./items/pool/list/set-names";
 import type { SetNames } from "./items/pool/list/set-names";
-import type { SharedSetQueries } from "./sets/shared/use-shared-item-sets";
-import { equipmentSlots } from "./items/doll/slots/equipment-slots";
+import type { SharedItems } from "./items/pool/shared/use-shared-items";
+import { selectedSlotState } from "./items/slots/selected-slot";
 import { useAnointRankSettings } from "./items/editor-tools/crafting/anoint/anoint-rank-settings";
 import { useGameList } from "./use-game-list";
 import { useSharedItems } from "./items/pool/shared/use-shared-items";
-
-interface ItemsTabProps {
-  readonly build: BuildView | undefined;
-  readonly buildRevision: number;
-  readonly game: Game;
-  /** Whether the game data of `game` is loaded. */
-  readonly loaded: boolean;
-  readonly tree?: TreeGraphView | undefined;
-  readonly edits: BuildEdits;
-  readonly sharedItems: SharedItemQueries & SharedSetQueries;
-  readonly availableItemAffixes?:
-    | ((itemId: number, query?: AffixQuery) => Promise<ItemAffixPool>)
-    | undefined;
-  readonly clusterJewelCatalog?: (() => Promise<ClusterJewelCatalog>) | undefined;
-  readonly clusterJewelAffixes?:
-    | ((baseName: string, skillId: string) => Promise<ClusterJewelAffixPool>)
-    | undefined;
-  readonly listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
-  readonly listRunes: (game: Game) => Promise<readonly RuneOption[]>;
-  readonly listUniques: (game: Game) => Promise<readonly UniqueItemOption[]>;
-  readonly rankAnoints?: ((input: RankAnointsInput) => Promise<AnointRankResult>) | undefined;
-  readonly listRares: (game: Game) => Promise<readonly RareItemOption[]>;
-}
-
-/** `slot` when the build can use it. */
-function selectableSlot(slot: string, slots: readonly string[]): string | undefined {
-  if (slots.includes(slot)) {
-    return slot;
-  }
-  return undefined;
-}
-
-function selectedSlotState(
-  build: BuildView | undefined,
-  slot: string,
-  game: Game,
-): {
-  readonly equipmentSlots: readonly string[];
-  readonly allItems: BuildView["all_items"];
-  readonly characterRunes: BuildView["character_runes"];
-  readonly items: BuildView["items"];
-  readonly selected: BuildView["items"][number] | undefined;
-  readonly selectedBuildItem: BuildView["all_items"][number] | undefined;
-  readonly selectedSlot: string;
-} {
-  const slots = equipmentSlots(game, build);
-  // An item in a slot that the build cannot use stays in the build, and the list of all items shows
-  // It.
-  const items = (build?.items ?? []).filter(
-    (item) => selectableSlot(item.slot, slots) !== undefined,
-  );
-  const allItems = build?.all_items ?? [];
-  const selectedSlot = selectableSlot(slot, slots) ?? items[0]?.slot ?? slots[0] ?? "";
-  const selected = items.find((item) => item.slot === selectedSlot);
-  const selectedBuildItem = allItems.find((entry) => entry.id === selected?.id);
-  const characterRunes = build?.character_runes ?? [];
-  return {
-    allItems,
-    characterRunes,
-    equipmentSlots: slots,
-    items,
-    selected,
-    selectedBuildItem,
-    selectedSlot,
-  };
-}
 
 function clusterCrafterProps(
   catalog: (() => Promise<ClusterJewelCatalog>) | undefined,
@@ -126,7 +52,6 @@ interface ItemsTabState {
   readonly allItems: BuildView["all_items"];
   readonly anointRankSettings: ReturnType<typeof useAnointRankSettings>;
   readonly character: CharacterLimits;
-  readonly characterRunes: BuildView["character_runes"];
   readonly clusterCrafter: ReturnType<typeof clusterCrafterProps>;
   readonly craftOpen: boolean;
   readonly equipmentSlots: readonly string[];
@@ -134,7 +59,6 @@ interface ItemsTabState {
   readonly runes: readonly RuneOption[];
   readonly selected: BuildView["items"][number] | undefined;
   readonly selectedBuildItem: BuildView["all_items"][number] | undefined;
-  readonly selectedSlot: string;
   readonly setNames: SetNames;
   readonly handleAffixOpenChange: (open: boolean) => void;
   readonly handleCraftOpenChange: (open: boolean) => void;
@@ -193,4 +117,3 @@ function useItemsTabState(props: ItemsTabProps): ItemsTabState {
 }
 
 export { useItemsTabState };
-export type { ItemsTabProps };

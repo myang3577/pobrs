@@ -1,7 +1,7 @@
 // Gear socket data for the browser mock.
 
 import type { BuildView, Game, ItemView } from "../../types";
-import { parseGearSocketSlot } from "../../../tabs/items/doll/slots/gear-sockets";
+import { parseGearSocketSlot } from "../../../tabs/items/slots/gear-sockets";
 import { parseItemDisplay } from "../../../tabs/items/card/item-display";
 
 const MAX_GEAR_SOCKETS = 6;

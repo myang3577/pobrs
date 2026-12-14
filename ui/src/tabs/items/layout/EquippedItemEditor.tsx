@@ -1,27 +1,20 @@
 // Props carry readonly build data.
 
-import type { ItemsTabProps, useItemsTabState } from "../../../use-items-tab";
-import { ItemEditor } from "../../ItemEditor";
+import { ItemEditor } from "../ItemEditor";
+import type { ItemsTabProps } from "./items-tab-props";
 import type { JSX } from "react";
-import { SlotItemSelect } from "./SlotItemSelect";
+import type { useItemsTabState } from "../../use-items-tab";
 
-interface SelectedSlotProps {
+interface EquippedItemEditorProps {
   readonly tab: ItemsTabProps;
   readonly view: ReturnType<typeof useItemsTabState>;
 }
 
 /** The list of the selected slot and the editor of its item. */
-function SelectedSlot({ tab, view }: SelectedSlotProps): JSX.Element {
+function EquippedItemEditor({ tab, view }: EquippedItemEditorProps): JSX.Element {
   const { buildRevision, edits, listBaseItems, loaded } = tab;
   return (
     <div className="items-selected">
-      <SlotItemSelect
-        slot={view.selectedSlot}
-        allItems={view.allItems}
-        itemId={view.selected?.id}
-        onEquip={edits.handleEquipPoolItem}
-        onUnequip={edits.handleUnequipSlot}
-      />
       {view.selected !== undefined && (
         <ItemEditor
           key={`${view.selected.slot}:${view.selected.id}`}
@@ -49,4 +42,4 @@ function SelectedSlot({ tab, view }: SelectedSlotProps): JSX.Element {
   );
 }
 
-export { SelectedSlot };
+export { EquippedItemEditor };

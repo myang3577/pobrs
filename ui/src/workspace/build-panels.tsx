@@ -35,6 +35,7 @@ const PANELS: Readonly<
       game={workbench.status?.active_game ?? "poe1"}
       loaded={isGameLoaded(workbench)}
       tree={workbench.tree}
+      treeTools={workbench}
       edits={workbench.edits}
       availableItemAffixes={workbench.availableItemAffixes}
       clusterJewelCatalog={workbench.clusterJewelCatalog}

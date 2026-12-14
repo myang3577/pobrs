@@ -38,8 +38,8 @@ describe("build planner note editors", () => {
     await importBuild(POE2_XML);
     const setNote = vi.spyOn(client, "setBuildPlannerNote");
     openTab("Items");
-    const button = await screen.findByRole("button", { name: /^Build planner note of /u });
-    const slot = String(button.getAttribute("aria-label")).replace("Build planner note of ", "");
+    const slot = "Helmet";
+    const button = await screen.findByRole("button", { name: `Build planner note of ${slot}` });
     fireEvent.click(button);
     const dialog = await screen.findByRole("dialog", { name: slot });
     fireEvent.click(within(dialog).getByRole("button", { name: "Add Item Text" }));

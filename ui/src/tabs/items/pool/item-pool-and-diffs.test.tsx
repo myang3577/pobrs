@@ -116,8 +116,11 @@ describe("item diff previews, swap slots, and jewel/item pool", () => {
     const previewEquipSpy = vi.spyOn(client, "previewEquipItem");
 
     equipViaForm("Flask 1", "Rarity: MAGIC\nGranite Flask\n+1500 to Armour");
-    const flaskToggle = await screen.findByRole<HTMLInputElement>("checkbox", {
-      name: "Active Flask 1",
+    const flaskToggle = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "Activate Flask 1",
+    });
+    await vi.waitFor(() => {
+      expect(flaskToggle.disabled).toBe(false);
     });
     fireEvent.click(flaskToggle);
     await vi.waitFor(() => {
