@@ -10,6 +10,7 @@ import {
 } from "../../../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
+import { openSlotItem } from "../../../../../testing/fixtures/items-ui";
 
 describe("affix picker state persistence across item edits", () => {
   it("preserves search, filters, and Fractured toggle while refreshing slot counts", async () => {
@@ -18,7 +19,7 @@ describe("affix picker state persistence across item edits", () => {
     await importBuild(POE1_XML);
     openTab("Items");
 
-    fireEvent.click(screen.getByRole("button", { name: "Craft item" }));
+    await openSlotItem("Ring 1");
     fireEvent.click(screen.getByRole("button", { name: "Add Affix" }));
     await screen.findByRole("list", { name: "Available affixes" });
 

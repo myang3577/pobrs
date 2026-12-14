@@ -21,7 +21,8 @@ import { useUniqueList } from "./use-unique-list";
 const DEFAULT_WEAPON_SET = 1;
 
 interface UniquePickerActions {
-  readonly onPick: (rawText: string, slot: string | null) => void;
+  /** Shows the item as the display item (a double-click). */
+  readonly onPick: (rawText: string) => void;
   readonly onDirectEquip?: ((slot: string, rawText: string) => Promise<boolean>) | undefined;
   readonly onAddToPool?: ((rawText: string) => Promise<boolean>) | undefined;
 }
@@ -135,7 +136,7 @@ function UniqueItemPicker({
               slots={slots}
               onSelect={setSelectedRaw}
               onPick={() => {
-                onPick(row.raw, row.default_slot);
+                onPick(row.raw);
               }}
               onPreview={() => {
                 setPreview(row);

@@ -13,13 +13,13 @@ import { parseItemCard, parseItemComparisons } from "./validate/item-craft/item-
 import { parseAffixPreviews } from "./validate/items";
 import { parseCrucibleNodes } from "./validate/affixes/crucible";
 import { parseItemAffixPool } from "./validate/affixes";
-import { parseItemDiffPreview } from "./validate/build-view";
 
 type ItemCommands = Pick<
   IpcClient,
   | "addItem"
   | "applyItemAffix"
   | "availableItemAffixes"
+  | "closeDisplayItem"
   | "crucibleNodes"
   | "crucibleModPreviews"
   | "cruciblePreview"
@@ -32,9 +32,11 @@ type ItemCommands = Pick<
   | "itemCard"
   | "migratedItemText"
   | "moveItem"
-  | "previewEquipItem"
-  | "previewUpdateItemText"
+  | "openBuildItem"
+  | "openItemText"
+  | "saveDisplayItem"
   | "setCharacterRune"
+  | "setDisplayItemText"
   | "setItemModRange"
   | "setItemRune"
   | "setItemVariant"
@@ -43,9 +45,7 @@ type ItemCommands = Pick<
   | "toggleFlask"
   | "toggleItemModLine"
   | "unequipSlot"
-  | "updateItemById"
   | "updateItemCraft"
-  | "updateItemText"
 >;
 
 function parseItemText(value: unknown, command: string): string {
@@ -65,6 +65,7 @@ function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
         await invoke("available_item_affixes", { itemId, query }),
         "available_item_affixes",
       ),
+    closeDisplayItem: async () => edit("close_display_item", {}),
     compareItem: async (item: ComparedItem, slot: string | null) =>
       parseItemComparisons(await invoke("compare_item", { item, slot }), "compare_item"),
     crucibleModPreviews: async (itemId: number, modIds: readonly string[]) =>
@@ -93,18 +94,12 @@ function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
       parseItemText(await invoke("migrated_item_text", { rawText }), "migrated_item_text"),
     moveItem: async (itemId: number, beforeId: number | null) =>
       edit("move_item", { beforeId, itemId }),
-    previewEquipItem: async (slot: string, rawText: string) =>
-      parseItemDiffPreview(
-        await invoke("preview_equip_item", { rawText, slot }),
-        "preview_equip_item",
-      ),
-    previewUpdateItemText: async (slot: string, rawText: string) =>
-      parseItemDiffPreview(
-        await invoke("preview_update_item_text", { rawText, slot }),
-        "preview_update_item_text",
-      ),
+    openBuildItem: async (itemId: number) => edit("open_build_item", { itemId }),
+    openItemText: async (rawText: string) => edit("open_item_text", { rawText }),
+    saveDisplayItem: async () => edit("save_display_item", {}),
     setCharacterRune: async (slot: string, runeName: string | null) =>
       edit("set_character_rune", { runeName, slot }),
+    setDisplayItemText: async (rawText: string) => edit("set_display_item_text", { rawText }),
     setItemModRange: async (itemId: number, lineId: number, value: number) =>
       edit("set_item_mod_range", { itemId, lineId, value }),
     setItemRune: async (itemId: number, socketIndex: number, runeName: string | null) =>
@@ -118,12 +113,8 @@ function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
     toggleItemModLine: async (itemId: number, line: number) =>
       edit("toggle_item_mod_line", { itemId, line }),
     unequipSlot: async (slot: string) => edit("unequip_slot", { slot }),
-    updateItemById: async (itemId: number, rawText: string) =>
-      edit("update_item_by_id", { itemId, rawText }),
     updateItemCraft: async (itemId: number, patch: ItemCraftPatch) =>
       edit("update_item_craft", { itemId, patch }),
-    updateItemText: async (slot: string, rawText: string) =>
-      edit("update_item_text", { rawText, slot }),
   };
 }
 

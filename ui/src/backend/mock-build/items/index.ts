@@ -391,8 +391,6 @@ type ItemMockCommands = ReturnType<typeof createItemControlMockCommands> &
     | "toggleFlask"
     | "toggleItemModLine"
     | "unequipSlot"
-    | "updateItemById"
-    | "updateItemText"
   >;
 
 function setCharacterRune(build: BuildView, slot: string, rune: string | null): BuildView {
@@ -458,8 +456,6 @@ function createItemMockCommands(
     toggleFlask: async (slot) => edit((build) => toggleFlask(build, slot)),
     toggleItemModLine: async (itemId, line) => edit((build) => toggleModLine(build, itemId, line)),
     unequipSlot: async (slot) => edit((build) => unequipSlot(build, slot)),
-    updateItemById: async (itemId, rawText) =>
-      edit((build) => updateItemById(build, itemId, rawText)),
     updateItemCraft: async (itemId, patch) => {
       if (patch.crucible === undefined) {
         return controls.updateItemCraft(itemId, patch);
@@ -467,10 +463,10 @@ function createItemMockCommands(
       const nodes = patch.crucible;
       return edit((build) => updateItemById(build, itemId, mockCrucibleText(build, itemId, nodes)));
     },
-    updateItemText: async (slot, rawText) => edit((build) => updateItemText(build, slot, rawText)),
   };
 }
 
+export type { ItemRankContext };
 export {
   createItemMockCommands,
   equipCustomItem,

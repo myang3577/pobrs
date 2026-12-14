@@ -15,26 +15,38 @@ interface EquipmentColumnProps {
   readonly game: Game;
   readonly build: BuildView | undefined;
   readonly slots: readonly string[];
-  readonly onSelect: (slot: string) => void;
+  readonly onOpenItem: (itemId: number) => void;
 }
 
 /**
  * The item set selector, the equipped item slots, the `PoE` 2 rune slots of the character, and the
  * passive tree selector with the jewel sockets of the tree.
  */
-function EquipmentColumn({ tab, game, build, slots, onSelect }: EquipmentColumnProps): JSX.Element {
+function EquipmentColumn({
+  tab,
+  game,
+  build,
+  slots,
+  onOpenItem,
+}: EquipmentColumnProps): JSX.Element {
   const { edits } = tab;
   return (
     <div className="items-equipment">
       {build !== undefined && (
         <ItemSetControls build={build} edits={edits} sharedSets={tab.sharedItems} />
       )}
-      <EquipmentList game={game} build={build} slots={slots} edits={edits} onSelect={onSelect} />
+      <EquipmentList
+        game={game}
+        build={build}
+        slots={slots}
+        edits={edits}
+        onOpenItem={onOpenItem}
+      />
       <CharacterRunes
         slots={build?.character_runes ?? NO_RUNES}
         onSetRune={edits.handleSetCharacterRune}
       />
-      {build !== undefined && <PassiveTreeSlots build={build} tab={tab} />}
+      {build !== undefined && <PassiveTreeSlots build={build} tab={tab} onOpenItem={onOpenItem} />}
     </div>
   );
 }

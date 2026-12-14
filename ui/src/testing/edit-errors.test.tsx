@@ -95,22 +95,24 @@ describe("edit ordering", () => {
 });
 
 describe("failed form submits", () => {
-  it("preserves form inputs when equipCustomItem, addGem, or addSkillGroup fails", async () => {
+  it("preserves form inputs when openItemText, addGem, or addSkillGroup fails", async () => {
     const client = await renderLoadedPoe1();
-    vi.spyOn(client, "equipCustomItem").mockRejectedValueOnce(new Error("equip failed"));
+    vi.spyOn(client, "openItemText").mockRejectedValueOnce(new Error("open failed"));
     vi.spyOn(client, "addSkillGroup").mockRejectedValueOnce(new Error("group failed"));
     vi.spyOn(client, "addGem").mockRejectedValueOnce(new Error("gem failed"));
 
     openTab("Items");
-    const itemBox = screen.getByLabelText<HTMLTextAreaElement>("Custom item text");
+    fireEvent.click(screen.getByRole("button", { name: "Create custom..." }));
+    const itemBox = screen.getByLabelText<HTMLTextAreaElement>("Item text");
     fireEvent.change(itemBox, {
       target: {
         value: "Item Class: Belts\nRarity: RARE\nTest Belt\nLeather Belt\n--------\n+10 Life",
       },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Equip" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await screen.findByRole("alert");
     expect(itemBox.value).toContain("Test Belt");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     openTab("Skills");
     const groupInput = screen.getByLabelText<HTMLInputElement>("New group label");

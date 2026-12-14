@@ -25,6 +25,7 @@ import type {
   BaseItemOption,
   BuildItemView,
   CharacterRuneSlot,
+  DisplayItemView,
   ItemCardContent,
   ItemCraftPatch,
   ItemView,
@@ -45,7 +46,6 @@ import type {
 import type {
   ComparedItem,
   ItemComparison,
-  ItemDiffPreview,
   LoadoutSelection,
   NamedLoadout,
   NodeDiffPreview,
@@ -174,6 +174,8 @@ interface BuildView {
   readonly all_items: readonly BuildItemView[];
   /** Computed content of the card of each item, by item ID. */
   readonly item_cards: Readonly<Record<string, ItemCardContent>>;
+  /** The item that the Items tab shows and edits, if any. */
+  readonly display_item: DisplayItemView | null;
   /** Rune slots of the character. Empty when the build has none. */
   readonly equipment_slots: readonly string[];
   readonly character_runes: readonly CharacterRuneSlot[];
@@ -342,20 +344,23 @@ interface IpcClient extends TopicCommands {
   /** Moves a tree spec or set between two 1-based positions. The active one stays active. */
   moveSet: (kind: SetKind, from: number, to: number) => Promise<BuildView>;
   equipCustomItem: (slot: string, rawText: string) => Promise<BuildView>;
-  updateItemText: (slot: string, rawText: string) => Promise<BuildView>;
+  /** Shows a copy of build item `itemId` as the display item of the Items tab. */
+  openBuildItem: (itemId: number) => Promise<BuildView>;
+  /** Shows the new item `rawText` as the display item of the Items tab. */
+  openItemText: (rawText: string) => Promise<BuildView>;
+  /** Replaces the text of the display item. It keeps the build item that it saves to. */
+  setDisplayItemText: (rawText: string) => Promise<BuildView>;
+  /** Hides the display item without a change to the build. */
+  closeDisplayItem: () => Promise<BuildView>;
+  /** Writes the display item to the build (Save or Add to build) and hides it. */
+  saveDisplayItem: () => Promise<BuildView>;
   unequipSlot: (slot: string) => Promise<BuildView>;
   /** Stat changes of an item in each place that it fits, or only in `slot`. */
   compareItem: (item: ComparedItem, slot: string | null) => Promise<readonly ItemComparison[]>;
   /** Computed card content of item text. */
   itemCard: (rawText: string) => Promise<ItemCardContent>;
-  /** Non-mutating headline stat diff preview for equipping `rawText` into `slot`. */
-  previewEquipItem: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
-  /** Non-mutating headline stat diff preview for updating the equipped item in `slot` in place. */
-  previewUpdateItemText: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
   /** Adds an unequipped item or tree jewel to the build item pool. */
   addItem: (rawText: string) => Promise<BuildView>;
-  /** Updates the raw text of any build item by ID in place. */
-  updateItemById: (itemId: number, rawText: string) => Promise<BuildView>;
   /** Deletes a build item by ID, clearing any slot or jewel socket references. */
   deleteItem: (itemId: number) => Promise<BuildView>;
   deleteItems: (itemIds: readonly number[]) => Promise<BuildView>;
@@ -486,6 +491,7 @@ export type {
   AltVariantControl,
   BaseItemOption,
   BuildItemView,
+  DisplayItemView,
   CharacterRuneOption,
   CharacterRuneSlot,
   ItemCardContent,

@@ -26,7 +26,7 @@ interface SharedItemListProps {
   readonly game: Game;
   readonly shared: SharedItems;
   /** Opens a double-clicked shared item in the display/editor panel. */
-  readonly onOpen?: ((rawText: string, slot: string | null) => void) | undefined;
+  readonly onOpen?: ((rawText: string) => void) | undefined;
 }
 
 function acceptsShare(dropped: DraggedItem): boolean {

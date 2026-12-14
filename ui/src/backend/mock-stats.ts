@@ -437,7 +437,6 @@ export {
   rankItems,
   compareItem,
   previewChoice,
-  previewItemDiff,
   previewMasteryEffect,
   previewNodeDiff,
   previewNodesAllocation,

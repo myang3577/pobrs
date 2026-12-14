@@ -2,47 +2,17 @@
 /* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
 // Test bodies read as one sequence of user steps.
-/* oxlint-disable eslint/max-statements */
+/* oxlint-disable eslint/max-statements, vitest/max-expects */
 
-import type {
-  BaseItemOption,
-  Game,
-  ItemCraftPatch,
-  ItemCraftState,
-} from "../../../../backend/types";
+import type { BaseItemOption, Game, ItemCraftState } from "../../../backend/types";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { AnointOption } from "./anoint/tree-notables";
-import { ItemCraftWorkbench } from "./ItemCraftWorkbench";
-import { ringBase } from "../../base-picker/base-item-fixture";
-import { treeFromNotables } from "./anoint/tree-notables-fixture";
-
-function makeCraftState(overrides: Partial<ItemCraftState> = {}): ItemCraftState {
-  return {
-    anoint_slots: 0,
-    anoints: [],
-    base_lines: [],
-    base_name: "Steel Ring",
-    can_catalyst: true,
-    can_influence: true,
-    can_socket: true,
-    catalyst: null,
-    catalyst_quality: null,
-    cluster: null,
-    corrupted: false,
-    foulborn: [],
-    influences: [],
-    mirrored: false,
-    mods: [{ tag: "explicit", text: "+10 to Strength" }],
-    name: "Doom Bite",
-    quality: 10,
-    rarity: "RARE",
-    sockets: "R-G-B",
-    synthesised: false,
-    twice_corrupted: false,
-    ...overrides,
-  };
-}
+import type { AnointOption } from "../editor-tools/crafting/anoint/tree-notables";
+import type { CraftEdit } from "./display-item-fixture";
+import { DisplayItemControls } from "./DisplayItemControls";
+import { TestControls } from "./display-item-fixture";
+import { ringBase } from "../base-picker/base-item-fixture";
+import { treeFromNotables } from "../editor-tools/crafting/anoint/tree-notables-fixture";
 
 const SAMPLE_NOTABLES: readonly AnointOption[] = [
   { id: 10, name: "Charisma", stats: ["16% increased Mana Reservation Efficiency of Skills"] },
@@ -51,44 +21,55 @@ const SAMPLE_NOTABLES: readonly AnointOption[] = [
 
 const SAMPLE_BASES: readonly BaseItemOption[] = [ringBase("Opal Ring"), ringBase("Steel Ring")];
 
-type CraftMock = ReturnType<
-  typeof vi.fn<(itemId: number, patch: ItemCraftPatch) => Promise<boolean>>
->;
+type CraftMock = ReturnType<typeof vi.fn<CraftEdit>>;
 
 interface RenderOptions {
   readonly game?: Game;
   readonly itemId?: number;
-  readonly open?: boolean;
   readonly craft?: Partial<ItemCraftState>;
   readonly listBaseItems?: (game: Game) => Promise<readonly BaseItemOption[]>;
 }
 
-function renderWorkbench(options: RenderOptions = {}): CraftMock {
-  const onUpdateCraft = vi
-    .fn<(itemId: number, patch: ItemCraftPatch) => Promise<boolean>>()
-    .mockResolvedValue(true);
+/** The display item controls of a rare ring. Returns the mock of the crafting edit. */
+function renderControls(options: RenderOptions = {}): CraftMock {
+  const onUpdateCraft = vi.fn<CraftEdit>().mockResolvedValue(true);
   render(
-    <ItemCraftWorkbench
-      game={options.game ?? "poe1"}
-      loaded
-      itemId={options.itemId ?? 7}
-      craftState={makeCraftState(options.craft)}
-      tree={treeFromNotables(SAMPLE_NOTABLES)}
+    <TestControls
+      game={options.game}
+      itemId={options.itemId}
+      craft={options.craft}
       listBaseItems={options.listBaseItems}
-      disabled={false}
-      open={options.open}
+      locked={false}
+      tree={treeFromNotables(SAMPLE_NOTABLES)}
       onUpdateCraft={onUpdateCraft}
     />,
   );
   return onUpdateCraft;
 }
 
-describe(ItemCraftWorkbench, () => {
-  it("expands on toggle and commits rarity, name, and quality on blur or Enter", () => {
-    const onUpdateCraft = renderWorkbench({ itemId: 5 });
+/** The element of the accessible name `name`. */
+function byName(name: string): HTMLElement {
+  return screen.getByLabelText(name);
+}
 
-    expect(screen.queryByLabelText("Item rarity")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Craft item" }));
+describe(DisplayItemControls, () => {
+  it("shows its sections without a toggle, in the order of upstream", () => {
+    renderControls({ craft: { anoint_slots: 1, base_name: "Onyx Amulet" } });
+    expect(screen.queryByRole("button", { name: "Craft item" })).toBeNull();
+    const order = [
+      byName("Socket 1 colour"),
+      screen.getByRole("button", { name: "Anoint..." }),
+      byName("Item influences"),
+      byName("Item quality"),
+      byName("Item catalyst"),
+    ];
+    const all = [...document.querySelectorAll("*")];
+    const positions = order.map((element) => all.indexOf(element));
+    expect(positions).toStrictEqual(positions.toSorted((left, right) => left - right));
+  });
+
+  it("commits rarity, name, and quality on blur or Enter", () => {
+    const onUpdateCraft = renderControls({ itemId: 5 });
 
     fireEvent.change(screen.getByLabelText("Item rarity"), { target: { value: "UNIQUE" } });
     expect(onUpdateCraft).toHaveBeenCalledWith(5, { rarity: "UNIQUE" });
@@ -106,7 +87,7 @@ describe(ItemCraftWorkbench, () => {
   });
 
   it("toggles Corrupted and Mirrored flags on PoE 1 without showing Twice Corrupted", () => {
-    const onUpdateCraft = renderWorkbench({ itemId: 5, open: true });
+    const onUpdateCraft = renderControls({ itemId: 5 });
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Corrupted" }));
     expect(onUpdateCraft).toHaveBeenCalledWith(5, { corrupted: true });
@@ -115,14 +96,13 @@ describe(ItemCraftWorkbench, () => {
     expect(screen.queryByRole("checkbox", { name: "Twice Corrupted" })).toBeNull();
   });
 
-  it("supports base swap and searchable anoint picker with clear", async () => {
+  it("swaps the base, anoints in the Anoint Item dialog, and removes the anoint", async () => {
     const listBaseItems = vi
       .fn<(game: Game) => Promise<readonly BaseItemOption[]>>()
       .mockResolvedValue(SAMPLE_BASES);
-    const onUpdateCraft = renderWorkbench({
-      craft: { anoint_slots: 1, anoints: ["Beef"], base_name: "Onyx Amulet" },
+    const onUpdateCraft = renderControls({
+      craft: { anoint_slots: 1, base_name: "Onyx Amulet" },
       listBaseItems,
-      open: true,
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Swap base" }));
@@ -133,24 +113,32 @@ describe(ItemCraftWorkbench, () => {
     });
     expect(onUpdateCraft).toHaveBeenCalledWith(7, { base_name: "Opal Ring" });
 
-    fireEvent.change(screen.getByLabelText("Search anoint notable"), {
-      target: { value: "Charisma" },
-    });
+    fireEvent.click(screen.getByRole("button", { name: "Anoint..." }));
+    const dialog = screen.getByRole("dialog", { name: "Anoint Item" });
+    fireEvent.click(within(dialog).getByRole("button", { name: /Charisma/u }));
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Charisma/u }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Anoint Charisma" }));
       await Promise.resolve();
     });
     expect(onUpdateCraft).toHaveBeenCalledWith(7, { anoint: { notable: "Charisma", slot: 0 } });
+    expect(screen.queryByRole("dialog", { name: "Anoint Item" })).toBeNull();
+  });
 
-    fireEvent.click(screen.getByRole("button", { name: "Clear anoint" }));
+  it("offers a later anoint only after the ones before it", async () => {
+    const onUpdateCraft = renderControls({ craft: { anoint_slots: 3, anoints: ["Beef"] } });
+    const buttons = screen.getAllByRole("button", { name: /^Anoint/u });
+    expect(buttons.map((button) => button.textContent)).toStrictEqual(["Anoint...", "Anoint 2..."]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Anoint..." }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Remove Beef" }));
+      await Promise.resolve();
+    });
     expect(onUpdateCraft).toHaveBeenCalledWith(7, { anoint: { notable: null, slot: 0 } });
   });
 
-  it("edits PoE 1 catalysts, influences, synthesised, and sockets presets", () => {
-    const onUpdateCraft = renderWorkbench({
-      craft: { catalyst: "Fertile", catalyst_quality: 20 },
-      open: true,
-    });
+  it("edits PoE 1 catalysts, influences, synthesised, and socket colours and links", () => {
+    const onUpdateCraft = renderControls({ craft: { catalyst: "Fertile", catalyst_quality: 20 } });
 
     fireEvent.change(screen.getByLabelText("Item catalyst"), { target: { value: "Prismatic" } });
     expect(onUpdateCraft).toHaveBeenCalledWith(7, { catalyst: "Prismatic", catalyst_quality: 20 });
@@ -161,12 +149,16 @@ describe(ItemCraftWorkbench, () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Synthesised" }));
     expect(onUpdateCraft).toHaveBeenCalledWith(7, { synthesised: true });
 
-    fireEvent.click(screen.getByRole("button", { name: "Set sockets 6L" }));
-    expect(onUpdateCraft).toHaveBeenCalledWith(7, { sockets: "R-G-B-R-G-B" });
+    fireEvent.change(byName("Socket 2 colour"), { target: { value: "W" } });
+    expect(onUpdateCraft).toHaveBeenCalledWith(7, { sockets: "R-W-B" });
+    fireEvent.click(byName("Link sockets 1 and 2"));
+    expect(onUpdateCraft).toHaveBeenCalledWith(7, { sockets: "R G-B" });
+    fireEvent.click(screen.getByRole("button", { name: "Add socket" }));
+    expect(onUpdateCraft).toHaveBeenCalledWith(7, { sockets: "R-G-B B" });
   });
 
   it("adds and removes tagged custom modifiers", async () => {
-    const onUpdateCraft = renderWorkbench({ open: true });
+    const onUpdateCraft = renderControls();
 
     fireEvent.change(screen.getByLabelText("New modifier tag"), { target: { value: "crafted" } });
     fireEvent.change(screen.getByLabelText("New modifier text"), {
@@ -187,13 +179,8 @@ describe(ItemCraftWorkbench, () => {
     expect(onUpdateCraft).toHaveBeenCalledWith(7, { remove_mod_index: 0 });
   });
 
-  it("renders PoE 2 Twice Corrupted, catalysts, and Rune Sockets and hides PoE 1 influences", () => {
-    const onUpdateCraft = renderWorkbench({
-      craft: { sockets: "S S" },
-      game: "poe2",
-      itemId: 9,
-      open: true,
-    });
+  it("renders PoE 2 Twice Corrupted, catalysts, and the S and J socket boxes", () => {
+    const onUpdateCraft = renderControls({ craft: { sockets: "S S J" }, game: "poe2", itemId: 9 });
 
     fireEvent.change(screen.getByLabelText("Item catalyst"), { target: { value: "Xoph's" } });
     expect(onUpdateCraft).toHaveBeenCalledWith(9, { catalyst: "Xoph's", catalyst_quality: 20 });
@@ -202,7 +189,10 @@ describe(ItemCraftWorkbench, () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Twice Corrupted" }));
     expect(onUpdateCraft).toHaveBeenCalledWith(9, { twice_corrupted: true });
 
-    fireEvent.change(screen.getByLabelText("PoE 2 rune socket count"), { target: { value: "6" } });
-    expect(onUpdateCraft).toHaveBeenCalledWith(9, { sockets: "S S S S S S" });
+    expect(screen.getByLabelText<HTMLInputElement>("S sockets").value).toBe("2");
+    fireEvent.change(screen.getByLabelText("S sockets"), { target: { value: "6" } });
+    expect(onUpdateCraft).toHaveBeenCalledWith(9, { sockets: "S S S S S S J" });
+    fireEvent.change(screen.getByLabelText("J sockets"), { target: { value: "0" } });
+    expect(onUpdateCraft).toHaveBeenCalledWith(9, { sockets: "S S" });
   });
 });

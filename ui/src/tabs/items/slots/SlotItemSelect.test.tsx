@@ -40,7 +40,7 @@ const NONE_SOCKETED: ReadonlySet<number> = new Set();
 
 interface Handlers {
   readonly onEquip: Mock<(itemId: number, slot: string) => Promise<boolean>>;
-  readonly onSelect: Mock<(slot: string) => void>;
+  readonly onOpenItem: Mock<(itemId: number) => void>;
   readonly onUnequip: Mock<(slot: string) => Promise<boolean>>;
 }
 
@@ -48,7 +48,7 @@ function renderSelect(slot: string, item?: ItemView): Handlers {
   const handleEquip = vi
     .fn<(itemId: number, slot: string) => Promise<boolean>>()
     .mockResolvedValue(true);
-  const handleSelect = vi.fn<(slot: string) => void>();
+  const handleOpen = vi.fn<(itemId: number) => void>();
   const handleUnequip = vi.fn<(slot: string) => Promise<boolean>>().mockResolvedValue(true);
   render(
     <SlotItemSelect
@@ -58,11 +58,11 @@ function renderSelect(slot: string, item?: ItemView): Handlers {
       socketedIds={NONE_SOCKETED}
       item={item}
       onEquip={handleEquip}
-      onSelect={handleSelect}
+      onOpenItem={handleOpen}
       onUnequip={handleUnequip}
     />,
   );
-  return { onEquip: handleEquip, onSelect: handleSelect, onUnequip: handleUnequip };
+  return { onEquip: handleEquip, onOpenItem: handleOpen, onUnequip: handleUnequip };
 }
 
 function optionLabels(select: HTMLElement): readonly (string | null)[] {
@@ -80,8 +80,8 @@ describe(SlotItemSelect, () => {
     expect(select.value).toBe("");
   });
 
-  it("equips the chosen item, empties the slot with None, and selects the slot", () => {
-    const { onEquip, onSelect, onUnequip } = renderSelect("Ring 1", worn(WORN, "Ring 1"));
+  it("equips the chosen item and empties the slot with None", () => {
+    const { onEquip, onUnequip } = renderSelect("Ring 1", worn(WORN, "Ring 1"));
     const select = screen.getByRole<HTMLSelectElement>("combobox", { name: "Item in Ring 1" });
     expect(select.value).toBe("2");
     expect(optionLabels(select)).toStrictEqual(["None", "Free Loop", "Worn Loop"]);
@@ -89,7 +89,17 @@ describe(SlotItemSelect, () => {
     fireEvent.change(select, { target: { value: "" } });
     expect(onEquip).toHaveBeenCalledWith(FREE.id, "Ring 1");
     expect(onUnequip).toHaveBeenCalledWith("Ring 1");
-    expect(onSelect).toHaveBeenCalledWith("Ring 1");
+  });
+
+  it("opens its item with E only while the mouse is over the slot", () => {
+    const { onOpenItem } = renderSelect("Ring 1", worn(WORN, "Ring 1"));
+    fireEvent.keyDown(document, { key: "e" });
+    expect(onOpenItem).not.toHaveBeenCalled();
+    const select = screen.getByRole("combobox", { name: "Item in Ring 1" });
+    fireEvent.mouseEnter(select);
+    fireEvent.keyDown(document, { ctrlKey: true, key: "e" });
+    fireEvent.keyDown(document, { key: "e" });
+    expect(onOpenItem).toHaveBeenCalledExactlyOnceWith(WORN.id);
   });
 
   it("is disabled when no item fits the slot", () => {

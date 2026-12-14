@@ -27,6 +27,7 @@ import { App } from "../App";
 import type { IpcClient } from "../backend/types";
 import { createElement } from "react";
 import { createMockClient } from "../backend/mock-backend";
+import { equipCustomItem } from "./fixtures/items-ui";
 
 const POE2_XML = '<PathOfBuilding2><Build level="90"/></PathOfBuilding2>';
 
@@ -84,22 +85,19 @@ describe("workbench items, skills, header, and tree polish", () => {
     await findHeader({ ascendancy: "Invoker", className: "Monk", level: 90 });
   });
 
-  it("equips custom items and unequips slots on the Items tab", async () => {
+  it("adds custom items to the build and unequips slots on the Items tab", async () => {
     const client = await openLoadedBuild();
     openTab("Items");
 
-    fireEvent.change(screen.getByLabelText("Item slot"), { target: { value: "Belt" } });
-    fireEvent.change(screen.getByLabelText("Custom item text"), {
-      target: { value: "Rarity: RARE\nTitan Sash\nHeavy Belt\n+90 to maximum Life" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Equip" }));
+    await equipCustomItem(
+      "Belt",
+      "Rarity: RARE\nTitan Sash\nHeavy Belt\n+90 to maximum Life",
+      "Titan Sash",
+    );
 
     await vi.waitFor(async () => {
       const build = await currentBuild(client);
       expect(build.items.some((item) => item.slot === "Belt")).toBe(true);
-    });
-    await vi.waitFor(() => {
-      expect(screen.getByLabelText("Item text").textContent).toContain("Titan Sash");
     });
     expect(screen.getByText("Total Life").closest(".stat-row")?.textContent).toContain("4,300");
 

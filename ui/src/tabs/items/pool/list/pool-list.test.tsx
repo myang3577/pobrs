@@ -97,12 +97,12 @@ describe("item pool Ctrl+click equip and double-click edit", () => {
     });
   });
 
-  it("opens the editor on double-click and ignores Ctrl+click when read-only", () => {
-    const { handleEquipPoolItem, rerender } = renderPool();
+  it("opens the item on double-click and ignores Ctrl+click when read-only", () => {
+    const { handleEquipPoolItem, handleOpenItem, rerender } = renderPool();
     fireEvent.click(rowButton(DOOM_LOOP.title));
-    expect(screen.queryByLabelText("Edit pool item text")).toBeNull();
+    expect(handleOpenItem).not.toHaveBeenCalled();
     fireEvent.doubleClick(rowButton(DOOM_LOOP.title));
-    expect(screen.getByLabelText("Edit pool item text")).toBeDefined();
+    expect(handleOpenItem).toHaveBeenCalledExactlyOnceWith(DOOM_LOOP.id);
 
     rerender({ canEdit: false });
     fireEvent.click(rowButton(ANDVARIUS.title), { ctrlKey: true });

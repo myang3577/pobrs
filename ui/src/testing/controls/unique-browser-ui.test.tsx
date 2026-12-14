@@ -12,11 +12,12 @@ import {
   loadData,
   openTab,
   renderApp,
-  waitForPickedSlot,
 } from "../test-support";
 import { describe, expect, it, vi } from "vitest";
+import { displayItemPanel, saveDisplayItem } from "../fixtures/items-ui";
 import { fireEvent, screen, within } from "@testing-library/react";
 import type { IpcClient } from "../../backend/types";
+import { displayedItemText } from "../fixtures/display-item";
 import { mockUniques } from "../../backend/mock-build/base-items";
 
 function uniques(): HTMLElement {
@@ -132,12 +133,11 @@ describe("item databases (Uniques, Rare Templates, Viscera)", () => {
   it("loads item on double-click and adds + equips on Ctrl+click (Shift = second slot)", async () => {
     const client = await openBrowser();
     fireEvent.doubleClick(within(uniques()).getByRole("button", { name: "Kalandra's Touch" }));
-    await vi.waitFor(() => {
-      expect(screen.getByLabelText<HTMLTextAreaElement>("Custom item text").value).toMatch(
+    await vi.waitFor(async () => {
+      await expect(displayedItemText(client)).resolves.toMatch(
         /^Rarity: UNIQUE\nKalandra's Touch\nRing/u,
       );
     });
-    expect(screen.getByLabelText<HTMLSelectElement>("Item slot").value).toBe("Ring 1");
 
     // Ctrl+Shift+click on a Ring equips into Ring 2.
     fireEvent.click(within(uniques()).getByRole("button", { name: "Kalandra's Touch" }), {
@@ -160,19 +160,12 @@ describe("item databases (Uniques, Rare Templates, Viscera)", () => {
     });
   });
 
-  it("keeps the chosen slot for a unique without a default slot on double-click", async () => {
-    await openBrowser();
-    fireEvent.change(screen.getByLabelText("Item slot"), { target: { value: "Gloves" } });
-    fireEvent.doubleClick(within(uniques()).getByRole("button", { name: "Brutal Restraint" }));
-    expect(screen.getByLabelText<HTMLSelectElement>("Item slot").value).toBe("Gloves");
-  });
-
-  it("equips the unique after double-click and form Equip", async () => {
+  it("adds the unique to the build after double-click and Add to build", async () => {
     const client = await openBrowser();
     search("Headhunter");
     fireEvent.doubleClick(within(uniques()).getByRole("button", { name: "Headhunter" }));
-    await waitForPickedSlot("Belt");
-    fireEvent.click(screen.getByRole("button", { name: "Equip" }));
+    await within(displayItemPanel()).findByRole("button", { name: "Add to build" });
+    await saveDisplayItem();
 
     await vi.waitFor(async () => {
       await expect(equippedText(client, "Belt")).resolves.toMatch(

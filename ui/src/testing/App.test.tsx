@@ -143,7 +143,8 @@ describe("workbench", () => {
     expect(screen.getByText("Melee Physical Damage")).toBeInstanceOf(HTMLElement);
     expect(screen.getByLabelText<HTMLSelectElement>("Slot of Main").value).toBe("Weapon 1");
     openTab("Items");
-    expect(screen.getByLabelText("Item text").textContent).toContain("+10 to Strength");
+    const ring = screen.getByRole("combobox", { name: "Item in Ring 1" });
+    expect(within(ring).getByRole("option", { selected: true }).textContent).toContain("Doom Bite");
     await openConfigTab();
     expect(screen.getByText("Load game data to list config options.")).toBeInstanceOf(HTMLElement);
     openTab("Notes");

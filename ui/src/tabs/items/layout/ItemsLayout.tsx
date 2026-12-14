@@ -1,20 +1,26 @@
-import { EquipCustomItemForm } from "../EquipCustomItemForm";
+import { DisplayItemPanel } from "../display/DisplayItemPanel";
 import { EquipmentColumn } from "./EquipmentColumn";
-import { EquippedItemEditor } from "./EquippedItemEditor";
 import { ItemPool } from "../pool/ItemPool";
 import type { ItemsTabProps } from "./items-tab-props";
 import type { JSX } from "react";
 import { SharedItemList } from "../pool/shared/SharedItemList";
 import { UniqueBrowser } from "../uniques/UniqueBrowser";
-import { useCustomFormView } from "../editor-tools/use-custom-form-view";
 import type { useItemsTabState } from "../../use-items-tab";
 
 const FIRST_WEAPON_SET = 1;
 const NO_SOCKETS: NonNullable<ItemsTabProps["build"]>["jewel_sockets"] = [];
 
+/** `edit` while a build is open. */
+function whenEditable<TEdit>(build: ItemsTabProps["build"], edit: TEdit): TEdit | undefined {
+  if (build === undefined) {
+    return undefined;
+  }
+  return edit;
+}
+
 /**
  * The 3 columns of upstream `ItemsTab`: the equipment slots; the item list and the item databases;
- * the item editor and the shared items.
+ * the display item, or the item creation buttons and the shared items.
  */
 function ItemsLayout({
   tab,
@@ -23,21 +29,9 @@ function ItemsLayout({
   readonly tab: ItemsTabProps;
   readonly view: ReturnType<typeof useItemsTabState>;
 }): JSX.Element {
-  const { build, buildRevision, edits, listBaseItems, loaded } = tab;
+  const { build, edits, loaded } = tab;
   const canEdit = build !== undefined;
-  const creation = useCustomFormView({
-    buildRevision,
-    canEdit,
-    game: view.activeGame,
-    items: view.items,
-    listBaseItems,
-    loaded,
-    onAddToPool: edits.handleAddItem,
-    onEquip: edits.handleEquipCustomItem,
-    onEquipped: view.handleSelectSlot,
-    onMigrate: edits.handleMigrateItemText,
-    onPreviewEquip: edits.handlePreviewEquipItem,
-  });
+  const { openers } = view;
   return (
     <section aria-label="Items" className="tab-panel">
       <div className="items-layout">
@@ -46,28 +40,19 @@ function ItemsLayout({
           game={view.activeGame}
           build={build}
           slots={view.equipmentSlots}
-          onSelect={view.handleSelectSlot}
+          onOpenItem={openers.handleOpenBuildItem}
         />
         <div className="items-inventory">
           <ItemPool
-            buildRevision={buildRevision}
             game={view.activeGame}
-            loaded={loaded}
             allItems={view.allItems}
             jewelSockets={build?.jewel_sockets ?? NO_SOCKETS}
             sets={view.setNames}
             weaponSet={build?.weapon_set ?? FIRST_WEAPON_SET}
-            tree={tab.tree}
-            listBaseItems={listBaseItems}
-            availableItemAffixes={tab.availableItemAffixes}
-            rankAnoints={tab.rankAnoints}
-            anointRankSettings={view.anointRankSettings}
-            runesCatalog={view.runes}
-            controlHandlers={edits}
             canEdit={canEdit}
             onAddItem={edits.handleAddItem}
             onAddSharedItem={edits.handleAddSharedItem}
-            onUpdateItemById={edits.handleUpdateItemById}
+            onOpenItem={openers.handleOpenBuildItem}
             onDeleteItem={edits.handleDeleteItem}
             onDeleteItems={edits.handleDeleteItems}
             onSortItems={edits.handleSortItemList}
@@ -84,19 +69,18 @@ function ItemsLayout({
             listUniques={tab.listUniques}
             disabled={!canEdit}
             weaponSet={build?.weapon_set ?? FIRST_WEAPON_SET}
-            onPick={creation.form.handleMigratedPick}
-            onDirectEquip={creation.handleDirectEquip}
-            onAddToPool={creation.handleAddToPool}
+            onPick={openers.handleOpenItemText}
+            onDirectEquip={whenEditable(build, edits.handleEquipCustomItem)}
+            onAddToPool={whenEditable(build, edits.handleAddItem)}
           />
         </div>
         <div className="items-details">
-          <EquipCustomItemForm canEdit={canEdit} view={creation} />
-          <EquippedItemEditor tab={tab} view={view} />
-          {build !== undefined && (
+          <DisplayItemPanel tab={tab} view={view} />
+          {build !== undefined && build.display_item === null && (
             <SharedItemList
               game={view.activeGame}
               shared={view.shared}
-              onOpen={creation.form.handleMigratedPick}
+              onOpen={openers.handleOpenItemText}
             />
           )}
         </div>

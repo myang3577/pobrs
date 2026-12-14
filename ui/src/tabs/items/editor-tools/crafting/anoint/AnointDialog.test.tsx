@@ -4,8 +4,8 @@
 import type { AnointRankResult, Game, RankAnointsInput } from "../../../../../backend/types";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AnointDialog } from "./AnointDialog";
 import type { AnointOption } from "./tree-notables";
-import { AnointPicker } from "./AnointPicker";
 import type { AnointRanking } from "./anoint-rank-settings";
 import type { JSX } from "react";
 import type { RankAnointsFn } from "./use-anoint-ranking";
@@ -56,14 +56,14 @@ function makeResult(overrides: Partial<AnointRankResult> = {}): AnointRankResult
   };
 }
 
-const NO_ANOINTS: readonly string[] = [];
-
 type OnChange = (slot: number, notable: string | null) => Promise<boolean>;
 
 function RankedPicker(props: {
   readonly game: Game;
   readonly rank: RankAnointsFn;
   readonly onChange: OnChange;
+  readonly onClose: () => void;
+  readonly current?: string | undefined;
 }): JSX.Element {
   const [settings, setSettings] = useAnointRankSettings();
   const anointRanking = useMemo(
@@ -71,15 +71,15 @@ function RankedPicker(props: {
     [props.rank, setSettings, settings],
   );
   return (
-    <AnointPicker
+    <AnointDialog
       game={props.game}
-      anoints={NO_ANOINTS}
-      slotCount={1}
+      slot={0}
+      current={props.current}
       notables={NOTABLES}
       buildRevision={1}
       anointRanking={anointRanking}
-      disabled={false}
-      onChange={props.onChange}
+      onApply={props.onChange}
+      onClose={props.onClose}
     />
   );
 }
@@ -87,19 +87,30 @@ function RankedPicker(props: {
 function renderPicker(
   rankAnoints: RankAnointsFn,
   game: Game = "poe1",
+  current?: string,
 ): {
   readonly onChange: ReturnType<typeof vi.fn<OnChange>>;
+  readonly onClose: ReturnType<typeof vi.fn<() => void>>;
 } {
   const onChange = vi.fn<OnChange>().mockResolvedValue(true);
-  render(<RankedPicker game={game} rank={rankAnoints} onChange={onChange} />);
-  return { onChange };
+  const onClose = vi.fn<() => void>();
+  render(
+    <RankedPicker
+      game={game}
+      rank={rankAnoints}
+      current={current}
+      onChange={onChange}
+      onClose={onClose}
+    />,
+  );
+  return { onChange, onClose };
 }
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
-describe(AnointPicker, () => {
+describe(AnointDialog, () => {
   it("ranks anoints opt-in and renders oil recipe chips and delta badges", async () => {
     const rankAnoints = vi
       .fn<(input: RankAnointsInput) => Promise<AnointRankResult>>()
@@ -144,8 +155,9 @@ describe(AnointPicker, () => {
     await expect(screen.findByText("Paranoia • Greed • Envy")).resolves.toBeDefined();
     expect(screen.getByText("+360 (+9.0%)")).toBeDefined();
 
+    fireEvent.click(screen.getByRole("button", { name: /High Alert/u }));
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /High Alert/u }));
+      fireEvent.click(screen.getByRole("button", { name: "Anoint High Alert" }));
       await Promise.resolve();
     });
     expect(onChange).toHaveBeenCalledWith(0, "High Alert");
@@ -244,5 +256,27 @@ describe(AnointPicker, () => {
     expect(screen.getByLabelText("Search anoint notable").getAttribute("placeholder")).toBe(
       "Filter by name, stat, or emotion…",
     );
+  });
+
+  it("names the apply button after the choice, the current anoint, or no anoint", async () => {
+    const rankAnoints = vi.fn<RankAnointsFn>();
+    const { onChange, onClose } = renderPicker(rankAnoints, "poe1", "Beef");
+    expect(screen.getByRole("dialog", { name: "Anoint Item" })).toBeDefined();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Remove Beef" }));
+      await Promise.resolve();
+    });
+    expect(onChange).toHaveBeenCalledWith(0, null);
+    expect(onClose).toHaveBeenCalledWith();
+  });
+
+  it("lists every notable and closes without an edit when nothing is anointed", () => {
+    const rankAnoints = vi.fn<RankAnointsFn>();
+    const { onChange, onClose } = renderPicker(rankAnoints);
+    const list = screen.getByRole("list", { name: "Anoint notable options" });
+    expect(within(list).getAllByRole("button")).toHaveLength(NOTABLES.length);
+    fireEvent.click(screen.getByRole("button", { name: "No Anoint" }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledWith();
   });
 });

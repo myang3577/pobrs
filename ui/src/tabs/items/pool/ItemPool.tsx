@@ -8,10 +8,9 @@ import type { BuildItemView, Game, TreeJewelSocketView } from "../../../backend/
 import { allowItemDrop, takeDraggedItem } from "./list/item-drag";
 import { useLoadoutChoice, usePoolView } from "./use-pool-actions";
 import type { DraggedItem } from "./list/item-drag";
-import type { ItemEditContext } from "../ItemControls";
+import { ItemConfirmModal } from "./list/ItemConfirmModal";
 import type { JSX } from "react";
 import type { PoolCommands } from "./list/use-pool-commands";
-import { PoolItemOverlays } from "./PoolItemOverlays";
 import { PoolListRows } from "./list/PoolListRows";
 import { PoolListToolbar } from "./list/PoolListToolbar";
 import type { SetNames } from "./use-pool-actions";
@@ -19,11 +18,7 @@ import { usePoolCommands } from "./list/use-pool-commands";
 
 const DEFAULT_WEAPON_SET = 1;
 
-interface ItemPoolProps extends Omit<
-  ItemEditContext,
-  "affixOpen" | "craftOpen" | "onAffixOpenChange" | "onCraftOpenChange"
-> {
-  readonly buildRevision?: number | undefined;
+interface ItemPoolProps {
   readonly game: Game;
   readonly allItems: readonly BuildItemView[];
   readonly jewelSockets: readonly TreeJewelSocketView[];
@@ -33,7 +28,8 @@ interface ItemPoolProps extends Omit<
   readonly canEdit: boolean;
   readonly onAddItem: (rawText: string) => Promise<boolean>;
   readonly onAddSharedItem?: ((sharedId: number) => Promise<boolean>) | undefined;
-  readonly onUpdateItemById: (itemId: number, rawText: string) => Promise<boolean>;
+  /** Shows a copy of the item as the display item (a double-click). */
+  readonly onOpenItem: (itemId: number) => void;
   readonly onDeleteItem: (itemId: number) => Promise<boolean>;
   readonly onDeleteItems: (itemIds: readonly number[]) => Promise<boolean>;
   readonly onSortItems?: (() => Promise<boolean>) | undefined;
@@ -41,16 +37,6 @@ interface ItemPoolProps extends Omit<
   readonly onUnequipSlot?: ((slot: string) => Promise<boolean>) | undefined;
   /** Moves an item before another in the item list (`beforeId`), as a drag in the list does. */
   readonly onMoveItem?: ((itemId: number, beforeId: number) => Promise<boolean>) | undefined;
-}
-
-function previewWhenIdle(
-  editing: BuildItemView | undefined,
-  hovered: BuildItemView | undefined,
-): BuildItemView | undefined {
-  if (editing !== undefined) {
-    return undefined;
-  }
-  return hovered;
 }
 
 function acceptsExternalDrop(
@@ -79,7 +65,7 @@ function dispatchExternalDrop(dropped: DraggedItem, commands: PoolCommands): voi
 
 /**
  * Upstream `ItemListControl`: loadout filter, Sort, Del Unused, Del All, Delete, and the build's
- * all-items list with drag-and-drop, Ctrl+click equip/unequip, double-click edit, and hover diffs.
+ * all-items list with drag-and-drop, Ctrl+click equip/unequip, double-click open, and hover diffs.
  */
 function ItemPool(props: ItemPoolProps): JSX.Element {
   const [loadout, setLoadout] = useLoadoutChoice(props.sets);
@@ -143,7 +129,7 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
         totalItems={props.allItems.length}
         visible={view.visible}
         selectedId={actions.selectedItem?.id}
-        previewed={previewWhenIdle(actions.editingItem, actions.hoveredItem)}
+        previewed={actions.hoveredItem}
         hoverDiffs={view.hoverDiffs}
         weaponSet={props.weaponSet ?? DEFAULT_WEAPON_SET}
         canEdit={canEdit}
@@ -154,18 +140,17 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
         onSelect={actions.handleSelect}
         onHover={actions.handleHover}
         onHoverEnd={actions.handleHoverEnd}
-        onEdit={actions.handleEdit}
+        onEdit={props.onOpenItem}
         onRequestDelete={actions.handleRequestDelete}
       />
-      <PoolItemOverlays
-        confirm={actions.confirm}
-        edit={props}
-        editingItem={actions.editingItem}
-        game={props.game}
-        onCloseConfirm={actions.handleCloseConfirm}
-        onCloseEditor={actions.handleCloseEditor}
-        onSave={props.onUpdateItemById}
-      />
+      {actions.confirm !== undefined && (
+        <ItemConfirmModal
+          title={actions.confirm.title}
+          message={actions.confirm.message}
+          onConfirm={actions.confirm.handleConfirm}
+          onClose={actions.handleCloseConfirm}
+        />
+      )}
     </section>
   );
 }

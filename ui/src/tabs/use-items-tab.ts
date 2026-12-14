@@ -1,36 +1,32 @@
-// Indexes, zero, one, and geometry or format values read clearer as literals.
+// Missing stats of a build without a calculation read clearer as zero.
 /* oxlint-disable eslint/no-magic-numbers */
 
-// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-
 import type { BuildView, Game, RuneOption } from "../backend/types";
-import { useMemo, useState } from "react";
 import type { CharacterLimits } from "./items/uniques/unique-filters";
+import type { DisplayItemOpeners } from "./items/display/use-display-item";
 import type { ItemsTabProps } from "./items/layout/items-tab-props";
 import { NO_SETS } from "./items/pool/list/set-names";
 import type { SetNames } from "./items/pool/list/set-names";
 import type { SharedItems } from "./items/pool/shared/use-shared-items";
-import { selectedSlotState } from "./items/slots/selected-slot";
+import { equipmentSlots } from "./items/slots/equipment-slots";
 import { useAnointRankSettings } from "./items/editor-tools/crafting/anoint/anoint-rank-settings";
+import { useDisplayItemOpeners } from "./items/display/use-display-item";
 import { useGameList } from "./use-game-list";
+import { useMemo } from "react";
 import { useSharedItems } from "./items/pool/shared/use-shared-items";
+
+const NO_ITEMS: BuildView["all_items"] = [];
 
 interface ItemsTabState {
   readonly activeGame: Game;
-  readonly affixOpen: boolean;
   readonly allItems: BuildView["all_items"];
   readonly anointRankSettings: ReturnType<typeof useAnointRankSettings>;
   readonly character: CharacterLimits;
-  readonly craftOpen: boolean;
   readonly equipmentSlots: readonly string[];
-  readonly items: BuildView["items"];
+  /** The openers of the display item. */
+  readonly openers: DisplayItemOpeners;
   readonly runes: readonly RuneOption[];
-  readonly selected: BuildView["items"][number] | undefined;
-  readonly selectedBuildItem: BuildView["all_items"][number] | undefined;
   readonly setNames: SetNames;
-  readonly handleAffixOpenChange: (open: boolean) => void;
-  readonly handleCraftOpenChange: (open: boolean) => void;
-  readonly handleSelectSlot: (slot: string) => void;
   readonly shared: SharedItems;
 }
 
@@ -48,26 +44,20 @@ function useCharacterLimits(build: BuildView | undefined): CharacterLimits {
 
 function useItemsTabState(props: ItemsTabProps): ItemsTabState {
   const activeGame = props.build?.game ?? props.game;
-  const [slot, setSlot] = useState("");
-  const [craftOpen, setCraftOpen] = useState(false);
-  const [affixOpen, setAffixOpen] = useState(false);
   const anointRankSettings = useAnointRankSettings();
   const shared = useSharedItems(props.sharedItems, props.build?.game);
-  const selection = selectedSlotState(props.build, slot, activeGame);
+  const openers = useDisplayItemOpeners(props.edits, props.build !== undefined);
   const runes = useGameList(props.listRunes, activeGame, {
     enabled: props.build !== undefined && activeGame === "poe2",
     loaded: props.loaded,
   });
   return {
-    ...selection,
     activeGame,
-    affixOpen,
+    allItems: props.build?.all_items ?? NO_ITEMS,
     anointRankSettings,
     character: useCharacterLimits(props.build),
-    craftOpen,
-    handleAffixOpenChange: setAffixOpen,
-    handleCraftOpenChange: setCraftOpen,
-    handleSelectSlot: setSlot,
+    equipmentSlots: equipmentSlots(activeGame, props.build),
+    openers,
     runes: runes.items,
     setNames: props.build ?? NO_SETS,
     shared,

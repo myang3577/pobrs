@@ -5,25 +5,23 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { Locator, Page } from "@playwright/test";
+import { editSlot, expectDisplayText } from "./slot-support";
 import { equipCustomItem, openBuildOnTab } from "../support";
 import { expect, test } from "@playwright/test";
-import { editSlot } from "./slot-support";
 
 test("a click on a modifier line of the edited item turns it off and on", async ({ page }) => {
   await openBuildOnTab(page, "Items");
   await editSlot(page, "Ring 1");
-  const line = page.getByRole("button", { name: "+10 to Strength" });
+  const line = page.getByRole("button", { exact: true, name: "+10 to Strength" });
   await expect(line).toHaveAttribute("aria-pressed", "false");
 
   await line.click();
   await expect(line).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByLabel("Item text", { exact: true })).toContainText(
-    "{disabled}+10 to Strength",
-  );
+  await expectDisplayText(page, /\{disabled\}\+10 to Strength/u);
 
   await line.click();
   await expect(line).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByLabel("Item text", { exact: true })).not.toContainText("{disabled}");
+  await expectDisplayText(page, /^(?!.*\{disabled\})/su);
 });
 
 async function expectVisibility(locator: Locator, visible: boolean): Promise<void> {
@@ -81,10 +79,8 @@ test("the Crucible popup applies, restores, and clears a node", async ({ page })
   await openBuildOnTab(page, "Items");
   await equipCustomItem(page, "Weapon 1", "Rarity: NORMAL\nShort Bow\nImplicits: 0");
   await editSlot(page, "Weapon 1");
-  await page.getByRole("button", { name: "Craft item" }).click();
-  const item = page.getByLabel("Item text", { exact: true });
   await addCrucible(await openCrucible(page));
-  await expect(item).toContainText("{crucible}Adds 2 to 6 Physical Damage");
+  await expectDisplayText(page, /\{crucible\}Adds 2 to 6 Physical Damage/u);
   await clearCrucible(await openCrucible(page));
-  await expect(item).not.toContainText("{crucible}");
+  await expectDisplayText(page, /^(?!.*\{crucible\})/su);
 });

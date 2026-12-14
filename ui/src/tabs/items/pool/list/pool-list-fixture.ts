@@ -115,6 +115,7 @@ interface PoolHandlers {
   readonly handleDeleteItem: Mock<(itemId: number) => Promise<boolean>>;
   readonly handleDeleteItems: Mock<(itemIds: readonly number[]) => Promise<boolean>>;
   readonly handleEquipPoolItem: Mock<(itemId: number, slot: string) => Promise<boolean>>;
+  readonly handleOpenItem: Mock<(itemId: number) => void>;
   readonly handleUnequipSlot: Mock<(slot: string) => Promise<boolean>>;
   readonly handleSortItems: Mock<() => Promise<boolean>>;
   readonly rerender: (next: PoolOptions) => void;
@@ -136,6 +137,7 @@ function renderPool(options: PoolOptions = {}): PoolHandlers {
     .mockResolvedValue(true);
   const handleUnequipSlot = vi.fn<(slot: string) => Promise<boolean>>().mockResolvedValue(true);
   const handleSortItems = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
+  const handleOpenItem = vi.fn<(itemId: number) => void>();
   function element(opts: PoolOptions): JSX.Element {
     return poolElement({
       allItems: opts.items ?? ITEMS,
@@ -144,6 +146,7 @@ function renderPool(options: PoolOptions = {}): PoolHandlers {
       onDeleteItem: handleDeleteItem,
       onDeleteItems: handleDeleteItems,
       onEquipPoolItem: handleEquipPoolItem,
+      onOpenItem: handleOpenItem,
       onSortItems: handleSortItems,
       onUnequipSlot: handleUnequipSlot,
       sets: SETS,
@@ -155,6 +158,7 @@ function renderPool(options: PoolOptions = {}): PoolHandlers {
     handleDeleteItem,
     handleDeleteItems,
     handleEquipPoolItem,
+    handleOpenItem,
     handleSortItems,
     handleUnequipSlot,
     rerender: (next) => {

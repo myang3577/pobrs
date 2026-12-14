@@ -64,7 +64,7 @@ function renderList(options: ListOptions = {}): Edits {
       build={build}
       slots={build.equipment_slots ?? BASIC_POE1_SLOTS}
       edits={handlers}
-      onSelect={vi.fn<(slot: string) => void>()}
+      onOpenItem={vi.fn<(itemId: number) => void>()}
     />,
   );
   return handlers;

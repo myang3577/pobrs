@@ -21,11 +21,17 @@ import {
   renderApp,
 } from "../test-support";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import {
+  editDisplayItemText,
+  equipCustomItem,
+  openSlotItem,
+  saveDisplayItem,
+} from "../fixtures/items-ui";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { GemRow } from "../../tabs/skills/gem-row/GemRow";
 import { plainGem } from "../fixtures/gems";
+import { slotItemText } from "../fixtures/display-item";
 import { updateGem } from "../../backend/mock-edits";
-import { updateItemText } from "../../backend/mock-build/items";
 
 const UNSET_LEVEL_GEM: GemView = { ...plainGem("Frostblink"), level: null };
 
@@ -163,46 +169,44 @@ describe("gem and item editing", () => {
     expect(updatedUnset.skills[0]?.gems[0]?.quality).toBe(20);
   });
 
-  it("edits the raw text of an equipped item via updateItemText and guards double submit", async () => {
+  it("saves the display item once while a save is pending", async () => {
     const client = await openLoaded("Items");
-    const equipSpy = vi.spyOn(client, "equipCustomItem");
-    const updateItemSpy = vi.spyOn(client, "updateItemText");
-    const pendingSave = createDeferred<BuildView>();
-    updateItemSpy.mockImplementationOnce(async () => pendingSave.promise);
-
-    fireEvent.click(screen.getByRole("button", { name: "Edit item text" }));
-    const editor = screen.getByLabelText<HTMLTextAreaElement>("Edit item text");
-    const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save item" });
-    const cancel = screen.getByRole<HTMLButtonElement>("button", { name: "Cancel" });
-    expect(save.disabled).toBe(true);
-
-    const nextText = `${editor.value}\n+7 to Dexterity`;
-    fireEvent.change(editor, { target: { value: nextText } });
-    fireEvent.click(save);
-    fireEvent.click(save);
-    fireEvent.submit(screen.getByRole("form", { name: "Edit item" }));
-
-    await vi.waitFor(() => {
-      expect(updateItemSpy).toHaveBeenCalledExactlyOnceWith("Ring 1", nextText);
+    const original = client.saveDisplayItem.bind(client);
+    const saveSpy = vi.spyOn(client, "saveDisplayItem");
+    const gate = createDeferred<boolean>();
+    saveSpy.mockImplementationOnce(async () => {
+      await gate.promise;
+      return original();
     });
-    expect(save.disabled).toBe(true);
-    expect(cancel.disabled).toBe(true);
-    expect(equipSpy).not.toHaveBeenCalled();
 
-    const base = await currentBuild(client);
-    pendingSave.resolve(updateItemText(base, "Ring 1", nextText));
+    const panel = await openSlotItem("Ring 1");
+    await editDisplayItemText(panel, "Doom Bite\nSteel Ring\n+7 to Dexterity");
+    const save = within(panel).getByRole<HTMLButtonElement>("button", { name: "Save" });
+    fireEvent.click(save);
+    fireEvent.click(save);
     await vi.waitFor(() => {
-      expect(screen.getByLabelText("Item text").textContent).toContain("+7 to Dexterity");
+      expect(saveSpy).toHaveBeenCalledExactlyOnceWith();
+    });
+    fireEvent.click(save);
+    expect(saveSpy).toHaveBeenCalledExactlyOnceWith();
+    expect(save.disabled).toBe(true);
+    expect(within(panel).getByRole<HTMLButtonElement>("button", { name: "Cancel" }).disabled).toBe(
+      true,
+    );
+
+    gate.resolve(true);
+    await vi.waitFor(async () => {
+      await expect(slotItemText(client, "Ring 1")).resolves.toContain("+7 to Dexterity");
     });
   });
 
-  it("preserves inactive flag when editing an inactive flask's text", async () => {
+  it("keeps an inactive flask inactive when its text is saved", async () => {
     const client = await openLoaded("Items");
-    fireEvent.change(screen.getByLabelText("Item slot"), { target: { value: "Flask 1" } });
-    fireEvent.change(screen.getByLabelText("Custom item text"), {
-      target: { value: "Rarity: MAGIC\nGranite Flask\n+1500 to Armour" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Equip" }));
+    await equipCustomItem(
+      "Flask 1",
+      "Rarity: MAGIC\nGranite Flask\n+1500 to Armour",
+      "Granite Flask",
+    );
     const activeBox = screen.getByLabelText<HTMLInputElement>("Activate Flask 1");
     await vi.waitFor(() => {
       expect(activeBox.disabled).toBe(false);
@@ -212,12 +216,9 @@ describe("gem and item editing", () => {
       expect(screen.getByLabelText<HTMLInputElement>("Activate Flask 1").checked).toBe(false);
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Edit item text" }));
-    const editor = screen.getByLabelText<HTMLTextAreaElement>("Edit item text");
-    fireEvent.change(editor, {
-      target: { value: "Rarity: MAGIC\nGranite Flask\n+2000 to Armour" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save item" }));
+    const panel = await openSlotItem("Flask 1");
+    await editDisplayItemText(panel, "Granite Flask\n+2000 to Armour");
+    await saveDisplayItem();
 
     await vi.waitFor(async () => {
       const build = await currentBuild(client);
@@ -228,21 +229,19 @@ describe("gem and item editing", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Activate Flask 1").checked).toBe(false);
   });
 
-  it("re-enables ItemEditor controls after a failed save", async () => {
+  it("re-enables the display item buttons after a failed save", async () => {
     const client = await openLoaded("Items");
-    vi.spyOn(client, "updateItemText").mockRejectedValueOnce(new Error("save failed"));
+    vi.spyOn(client, "saveDisplayItem").mockRejectedValueOnce(new Error("save failed"));
 
-    fireEvent.click(screen.getByRole("button", { name: "Edit item text" }));
-    const retryEditor = screen.getByLabelText<HTMLTextAreaElement>("Edit item text");
-    fireEvent.change(retryEditor, {
-      target: { value: `${retryEditor.value}\n+8 to Intelligence` },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save item" }));
+    const panel = await openSlotItem("Ring 1");
+    fireEvent.click(within(panel).getByRole("button", { name: "Save" }));
 
     await screen.findByRole("alert");
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save item" }).disabled).toBe(
+    expect(within(panel).getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled).toBe(
       false,
     );
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Cancel" }).disabled).toBe(false);
+    expect(within(panel).getByRole<HTMLButtonElement>("button", { name: "Cancel" }).disabled).toBe(
+      false,
+    );
   });
 });

@@ -180,6 +180,19 @@ interface BuildItemView {
   readonly craft_state: ItemCraftState;
 }
 
+/** The item that the Items tab shows and edits (upstream `ItemsTab.displayItem`). */
+interface DisplayItemView {
+  /** ID of the display item in the item edits. */
+  readonly id: number;
+  /** The build item that Save replaces. `null` for a new item, which Add to build adds. */
+  readonly saved_id: number | null;
+  /** Slot of the active item set that holds the saved item, if any. */
+  readonly equipped_slot: string | null;
+  readonly raw: string;
+  readonly controls: ItemControlsMeta;
+  readonly craft_state: ItemCraftState;
+}
+
 /** A jewel socket of the active tree spec and the jewel in it. */
 interface TreeJewelSocketView {
   readonly node_id: number;
@@ -207,6 +220,7 @@ export type {
   AltVariantControl,
   BaseItemOption,
   BuildItemView,
+  DisplayItemView,
   ItemControlsMeta,
   ItemRollableMod,
   ItemView,

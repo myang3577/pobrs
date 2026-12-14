@@ -1,5 +1,5 @@
 // Test bodies read as one sequence of user steps.
-/* oxlint-disable eslint/max-statements */
+/* oxlint-disable eslint/max-statements, vitest/max-expects */
 
 import {
   POE1_XML,
@@ -11,6 +11,7 @@ import {
 import { closestListItem, dragElement } from "../list/pool-list-fixture";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
+import { displayItemPanel } from "../../../../testing/fixtures/items-ui";
 
 const TITLE = "Doom Bite — Steel Ring";
 
@@ -38,13 +39,14 @@ describe("shared items", () => {
     dragElement(poolLi, sharedSection());
     const sharedBtn = await within(sharedSection()).findByRole("button", { name: TITLE });
 
-    // Double-click opens the shared item in the display/editor panel.
+    // Double-click shows the shared item as the display item, which hides the shared items.
     fireEvent.doubleClick(sharedBtn);
-    await vi.waitFor(() => {
-      expect(screen.getByLabelText<HTMLTextAreaElement>("Custom item text").value).toContain(
-        "Doom Bite",
-      );
-    });
+    const panel = displayItemPanel();
+    await within(panel).findByRole("button", { name: "Add to build" });
+    expect(within(panel).getByLabelText("Item card").textContent).toContain("Doom Bite");
+    expect(screen.queryByRole("region", { name: "Shared items" })).toBeNull();
+    fireEvent.click(within(panel).getByRole("button", { name: "Cancel" }));
+    await within(displayItemPanel()).findByRole("button", { name: "Craft item..." });
 
     // Switch to a clean build and drag the shared item into its item list.
     await client.newBuild("poe1");
@@ -60,8 +62,11 @@ describe("shared items", () => {
 
     // Select and delete via the single top-right Delete button + confirm modal.
     fireEvent.click(within(sharedSection()).getByRole("button", { name: TITLE }));
-    expect(deleteBtn.disabled).toBe(false);
-    fireEvent.click(deleteBtn);
+    const shownDelete = within(sharedSection()).getByRole<HTMLButtonElement>("button", {
+      name: "Delete",
+    });
+    expect(shownDelete.disabled).toBe(false);
+    fireEvent.click(shownDelete);
     const dialog = screen.getByRole("dialog", { name: "Delete Item" });
     expect(dialog.textContent).toContain(
       `Are you sure you want to remove '${TITLE}' from the shared item list?`,

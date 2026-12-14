@@ -15,24 +15,26 @@ import {
 import { expect, test } from "@playwright/test";
 import { openSetManager } from "../set-support";
 
+const RING = "Kalandra's Touch — Ring";
+
 test("chooses the item of a slot from the items of the build", async ({ page }) => {
   await openBuildOnTab(page, "Items");
-  await page.getByRole("button", { name: "Create from Base" }).click();
-  await page.getByLabel("Search base items").fill("Opal Ring");
+  const pool = page.getByRole("region", { name: "Item and jewel pool" });
   await page
-    .getByRole("list", { name: "Base items" })
-    .getByRole("button", { name: "Add Opal Ring to item pool" })
-    .click();
+    .getByRole("list", { name: "Unique items" })
+    .getByRole("button", { exact: true, name: "Kalandra's Touch" })
+    .dragTo(pool);
+  await expect(pool.getByRole("button", { name: /^Kalandra's Touch/u })).toBeVisible();
 
   const list = slotSelect(page, "Ring 2");
   await expect(page.getByText("Equipped items:")).toBeVisible();
   await expect(list.getByRole("option")).toHaveText([
     "None",
     "Doom Bite — Steel Ring (equipped)",
-    "New Item — Opal Ring",
+    RING,
   ]);
-  await list.selectOption("New Item — Opal Ring");
-  await expectSlotItem(page, "Ring 2", "New Item — Opal Ring");
+  await list.selectOption(RING);
+  await expectSlotItem(page, "Ring 2", RING);
 
   await list.selectOption("None");
   await expectEmptySlot(page, "Ring 2");

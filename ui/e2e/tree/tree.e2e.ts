@@ -117,8 +117,12 @@ test("allocates a Jewel Socket, slots a regular jewel, and slots a radius jewel"
   const uniques = page.getByRole("list", { name: "Unique items" });
   await uniques.getByRole("button", { exact: true, name: "Brutal Restraint" }).dragTo(pool);
   await pool.getByRole("button", { name: /^Brutal Restraint/u }).dblclick();
-  await pool.getByLabel("Edit pool item text").fill(RADIUS_JEWEL_TEXT);
-  await pool.getByRole("button", { name: "Save pool item" }).click();
+  const display = page.getByRole("region", { name: "Display item" });
+  await display.getByRole("button", { name: "Edit..." }).click();
+  const textDialog = page.getByRole("dialog", { name: "Edit Item Text" });
+  await textDialog.getByLabel("Item text").fill(RADIUS_JEWEL_TEXT);
+  await textDialog.getByRole("button", { exact: true, name: "Save" }).click();
+  await display.getByRole("button", { exact: true, name: "Save" }).click();
   await expect(pool).toContainText("Lioneye's Fall");
 
   await openTab(page, "Tree");

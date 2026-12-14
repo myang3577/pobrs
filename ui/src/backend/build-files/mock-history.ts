@@ -21,6 +21,8 @@ function buildContentKey(build: BuildView): string {
     active_build_name: _name,
     can_redo: _redo,
     can_undo: _undo,
+    // The display item is not part of the build.
+    display_item: _display,
     is_dirty: _dirty,
     loadouts: _loadouts,
     path_attribute: _attribute,
@@ -115,9 +117,14 @@ function stepHistory(history: MockHistory, current: BuildView, direction: Direct
     throw new Error(`invalid input: nothing to ${direction}`);
   }
   pushBounded(history[OPPOSITE[direction]], current);
+  // The view state and the display item are not part of the build, so a step keeps them.
   return withFlags(
     history,
-    copySetSnapshots(snapshot, { ...snapshot, view_state: current.view_state }),
+    copySetSnapshots(snapshot, {
+      ...snapshot,
+      display_item: current.display_item,
+      view_state: current.view_state,
+    }),
   );
 }
 

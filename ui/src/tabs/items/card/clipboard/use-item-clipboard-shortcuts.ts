@@ -1,6 +1,3 @@
-// Null slots mirror IPC payloads.
-/* oxlint-disable unicorn/no-null */
-
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
@@ -13,35 +10,12 @@ import {
   writeItemText,
 } from "./item-clipboard";
 import { useEffect, useEffectEvent, useState } from "react";
-import type { Game } from "../../../../backend/types";
-import { compatibleSlotsForItem } from "../../../../header/item-slots";
-import { isInactiveWeaponSlot } from "../slot-diff";
-import { parseItemDisplay } from "../item-display";
-import { slotsForGame } from "../../../../header/game-metadata";
 
 interface ItemClipboardOptions {
   /** Whether a build is open. Without one, the shortcuts do nothing. */
   readonly enabled: boolean;
-  readonly game: Game;
-  /**
-   * Called with normalized item text and its first matching slot when the user pastes an item
-   * outside a text field. The slot is `null` for jewels and items of unknown type.
-   */
-  readonly onPasteItem: (rawText: string, slot: string | null) => void;
-}
-
-/** The first shown slot that accepts pasted item text, or `null` for jewels and unknown types. */
-function pastedItemSlot(game: Game, raw: string): string | null {
-  const { baseType, name } = parseItemDisplay(raw);
-  const baseName = baseType ?? name;
-  if (/\bjewel\b/iu.test(baseName)) {
-    return null;
-  }
-  const compatible = compatibleSlotsForItem({ baseName, game, isJewel: false, raw });
-  if (compatible.length === slotsForGame(game).length) {
-    return null;
-  }
-  return compatible.find((slot) => !isInactiveWeaponSlot(slot)) ?? null;
+  /** Called with normalized item text when the user pastes an item outside a text field. */
+  readonly onPasteItem: (rawText: string) => void;
 }
 
 function isCopyKey(event: KeyboardEvent): boolean {
@@ -71,11 +45,11 @@ async function copyTargetItem(onStatus: (message: string) => void): Promise<void
 
 /**
  * Items tab clipboard shortcuts, like PoB: Ctrl/Cmd+C copies the hovered or selected item, and
- * pasting item text outside a text field opens it in the custom item form. Text fields keep
+ * pasting item text outside a text field shows it as the display item. Text fields keep
  * their native copy and paste. Returns feedback of the last copy or paste.
  */
 function useItemClipboardShortcuts(options: ItemClipboardOptions): string | undefined {
-  const { enabled, game, onPasteItem } = options;
+  const { enabled, onPasteItem } = options;
   const [status, setStatus] = useState<string>();
   const handleKeyDown = useEffectEvent((event: KeyboardEvent): void => {
     if (!isCopyKey(event) || isTextEditing(event.target) || hasTextSelection()) {
@@ -98,7 +72,7 @@ function useItemClipboardShortcuts(options: ItemClipboardOptions): string | unde
       return;
     }
     const raw = normalizeItemText(text);
-    onPasteItem(raw, pastedItemSlot(game, raw));
+    onPasteItem(raw);
     setStatus(`Pasted item: ${itemDisplayName(raw)}`);
   });
 

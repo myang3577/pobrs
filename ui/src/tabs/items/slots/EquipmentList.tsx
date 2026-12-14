@@ -33,14 +33,15 @@ interface EquipmentListProps {
   readonly build: BuildView | undefined;
   readonly slots: readonly string[];
   readonly edits: EquipmentEdits;
-  readonly onSelect: (slot: string) => void;
+  /** Shows a copy of an item as the display item. */
+  readonly onOpenItem: (itemId: number) => void;
 }
 
 /**
  * The "Equipped items:" list of upstream `ItemsTab`: one item drop-down for each slot of the
  * active weapon set and the gear sockets of their items, with flask and charm check boxes.
  */
-function EquipmentList({ game, build, slots, edits, onSelect }: EquipmentListProps): JSX.Element {
+function EquipmentList({ game, build, slots, edits, onOpenItem }: EquipmentListProps): JSX.Element {
   const rows = equipmentRows(game, slots, build?.weapon_set ?? FIRST_WEAPON_SET);
   const bySlot = new Map(build?.items.map((item) => [item.slot, item]));
   const socketedIds = new Set(build?.jewel_sockets.flatMap(({ item_id }) => item_id ?? []));
@@ -77,7 +78,7 @@ function EquipmentList({ game, build, slots, edits, onSelect }: EquipmentListPro
                 )
               }
               after={game === "poe2" && <SlotNoteButton slot={slot} edits={edits} />}
-              onSelect={onSelect}
+              onOpenItem={onOpenItem}
               onEquip={edits.handleEquipPoolItem}
               onEquipCustom={edits.handleEquipCustomItem}
               onUnequip={edits.handleUnequipSlot}

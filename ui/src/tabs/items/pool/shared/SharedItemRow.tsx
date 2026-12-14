@@ -2,7 +2,6 @@
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
 // Null matches the IPC slot type for unslotted item preview.
-/* oxlint-disable unicorn/no-null */
 
 // Props and DOM events are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
@@ -23,7 +22,7 @@ interface SharedItemRowProps {
   readonly item: SharedItem;
   readonly selected: boolean;
   readonly onSelect: (id: number) => void;
-  readonly onOpen?: ((rawText: string, slot: string | null) => void) | undefined;
+  readonly onOpen?: ((rawText: string) => void) | undefined;
   readonly onHover: (item: SharedItem) => void;
   readonly onHoverEnd: (id: number) => void;
   readonly onRequestDelete: (item: SharedItem) => void;
@@ -74,7 +73,7 @@ function SharedItemRow({
           onSelect(item.id);
         }}
         onDoubleClick={() => {
-          onOpen?.(item.raw, null);
+          onOpen?.(item.raw);
         }}
         onKeyDown={(event) => {
           if (isDeleteKey(event)) {

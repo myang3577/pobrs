@@ -36,7 +36,6 @@ function altLabelOf(slot: number, grouped: boolean): string {
 
 interface VariantSelectSpec {
   readonly key: string;
-  readonly label: string;
   readonly ariaLabel: string;
   readonly selected: number | null;
   readonly options: AltVariantControl["options"];
@@ -48,32 +47,27 @@ function altSelectorsOf(props: VariantControlProps): readonly VariantSelectSpec[
   const { controls, disabled, itemId, onSetVariantSlot } = props;
   return controls.alt_variants
     .filter((alt) => alt.options.length > 0)
-    .map((alt) => {
-      const label = altLabelOf(alt.slot, controls.uses_variant_groups);
-      return {
-        ariaLabel: label,
-        disabled: disabled || onSetVariantSlot === undefined,
-        key: `alt-${alt.slot}`,
-        label,
-        onSelect: (next) => {
-          void onSetVariantSlot?.(itemId, { alt: alt.slot }, next);
-        },
-        options: alt.options,
-        selected: alt.selected,
-      };
-    });
+    .map((alt) => ({
+      ariaLabel: altLabelOf(alt.slot, controls.uses_variant_groups),
+      disabled: disabled || onSetVariantSlot === undefined,
+      key: `alt-${alt.slot}`,
+      onSelect: (next) => {
+        void onSetVariantSlot?.(itemId, { alt: alt.slot }, next);
+      },
+      options: alt.options,
+      selected: alt.selected,
+    }));
 }
 
 interface SlotSelector {
   readonly slot: "base" | "version";
-  readonly label: string;
   readonly ariaLabel: string;
   readonly control: AltVariantControl | null;
 }
 
 function slotSelectorOf(
   props: VariantControlProps,
-  { ariaLabel, control, label, slot }: SlotSelector,
+  { ariaLabel, control, slot }: SlotSelector,
 ): readonly VariantSelectSpec[] {
   if (control === null || control.options.length === 0) {
     return [];
@@ -84,7 +78,6 @@ function slotSelectorOf(
       ariaLabel,
       disabled: disabled || onSetVariantSlot === undefined,
       key: slot,
-      label,
       onSelect: (next) => {
         void onSetVariantSlot?.(itemId, slot, next);
       },
@@ -104,7 +97,6 @@ function primarySelectorOf(props: VariantControlProps): readonly VariantSelectSp
       ariaLabel: "Primary item variant",
       disabled,
       key: "primary",
-      label: "Variant",
       onSelect: (next) => {
         void onSetVariant(itemId, next);
       },
@@ -120,21 +112,22 @@ function collectSelectors(props: VariantControlProps): readonly VariantSelectSpe
     ...slotSelectorOf(props, {
       ariaLabel: "Item version",
       control: version,
-      label: "Version",
       slot: "version",
     }),
-    ...primarySelectorOf(props),
-    ...altSelectorsOf(props),
     ...slotSelectorOf(props, {
       ariaLabel: "Base item variant",
       control: base,
-      label: "Base Variant",
       slot: "base",
     }),
+    ...primarySelectorOf(props),
+    ...altSelectorsOf(props),
   ];
 }
 
-/** Version, primary, alternate (1..5), grouped, and `PoE` 2 base item variant selectors. */
+/**
+ * The variant drop-downs of upstream `ItemsTab`, without labels: version, `PoE` 2 base, variant,
+ * and alternate (1..5) or grouped variants.
+ */
 function VariantControl(props: VariantControlProps): JSX.Element | undefined {
   const selectors = collectSelectors(props);
   if (selectors.length === 0) {
@@ -143,8 +136,7 @@ function VariantControl(props: VariantControlProps): JSX.Element | undefined {
   return (
     <div className="item-control-section" aria-label="Item variants">
       {selectors.map((spec) => (
-        <label key={spec.key} className="item-control-row">
-          <span>{spec.label}</span>
+        <div key={spec.key} className="item-control-row">
           <select
             aria-label={spec.ariaLabel}
             value={selectedValueOf(spec.selected)}
@@ -163,7 +155,7 @@ function VariantControl(props: VariantControlProps): JSX.Element | undefined {
               </option>
             ))}
           </select>
-        </label>
+        </div>
       ))}
     </div>
   );

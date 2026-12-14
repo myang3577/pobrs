@@ -17,6 +17,12 @@ import {
   renderApp,
 } from "../../../testing/test-support";
 import { act, fireEvent, screen, within } from "@testing-library/react";
+import {
+  addCustomItem,
+  displayItemPanel,
+  openSlotItem,
+  saveDisplayItem,
+} from "../../../testing/fixtures/items-ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IpcClient } from "../../../backend/types";
 
@@ -40,15 +46,11 @@ async function currentLife(client: IpcClient): Promise<number> {
   return build.stats["Life"] ?? 0;
 }
 
-function slotOptionValues(): readonly string[] {
-  const select = screen.getByLabelText<HTMLSelectElement>("Item slot");
-  return [...select.options].map((option) => option.value);
-}
-
-function equipViaForm(slot: string, rawText: string): void {
-  fireEvent.change(screen.getByLabelText("Item slot"), { target: { value: slot } });
-  fireEvent.change(screen.getByLabelText("Custom item text"), { target: { value: rawText } });
-  fireEvent.click(screen.getByRole("button", { name: "Equip" }));
+/** The slots of the slot list. */
+function slotNames(): readonly string[] {
+  return screen
+    .getAllByRole("combobox", { name: /^Item in /u })
+    .map((select) => select.getAttribute("aria-label")?.replace("Item in ", "") ?? "");
 }
 
 async function uniqueList(): Promise<HTMLElement> {
@@ -89,67 +91,38 @@ describe("item diff previews, swap slots, and item list", () => {
     expect(screen.queryByLabelText("Item stat diff preview")).toBeNull();
   });
 
-  it("shows live stat-diff preview badges while editing an item in ItemEditor", async () => {
+  it("shows the stat changes of the display item on its card", async () => {
     await openItemsTab("PoE 1");
-    fireEvent.click(screen.getByRole("button", { name: "Edit item text" }));
-    fireEvent.change(screen.getByLabelText("Quick mod"), {
-      target: { value: "+40% to Fire Resistance" },
+    const panel = await openSlotItem("Ring 1");
+    fireEvent.click(within(panel).getByRole("button", { name: "Edit..." }));
+    const dialog = screen.getByRole("dialog", { name: "Edit Item Text" });
+    fireEvent.change(within(dialog).getByLabelText("Item text"), {
+      target: { value: "Doom Bite\nSteel Ring\n+40% to Fire Resistance" },
     });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
-    const diffBox = await screen.findByLabelText("Item stat diff preview");
-    expect(diffBox.textContent).toContain("Equip in Ring 1");
+    const diffBox = await within(panel).findByLabelText("Item stat diff preview");
+    expect(diffBox.textContent).toContain("Ring 1");
     expect(diffBox.textContent).toContain("+40 Fire Resistance");
-  });
-
-  it("shows no flask buff preview when editing an inactive Flask 1 in ItemEditor", async () => {
-    const client = await openItemsTab("PoE 1");
-    const previewUpdateSpy = vi.spyOn(client, "previewUpdateItemText");
-    const previewEquipSpy = vi.spyOn(client, "previewEquipItem");
-
-    equipViaForm("Flask 1", "Rarity: MAGIC\nGranite Flask\n+1500 to Armour");
-    const flaskToggle = screen.getByRole<HTMLInputElement>("checkbox", {
-      name: "Activate Flask 1",
-    });
-    await vi.waitFor(() => {
-      expect(flaskToggle.disabled).toBe(false);
-    });
-    fireEvent.click(flaskToggle);
-    await vi.waitFor(() => {
-      expect(flaskToggle.checked).toBe(false);
-    });
-    previewUpdateSpy.mockClear();
-    previewEquipSpy.mockClear();
-
-    fireEvent.click(screen.getByRole("button", { name: "Edit item text" }));
-    fireEvent.change(screen.getByLabelText("Quick mod"), {
-      target: { value: "+40% to Fire Resistance" },
-    });
-    await vi.waitFor(() => {
-      expect(previewUpdateSpy).toHaveBeenCalledWith(
-        "Flask 1",
-        expect.stringContaining("+40% to Fire Resistance"),
-      );
-    });
-    expect(previewEquipSpy).not.toHaveBeenCalled();
-    expect(screen.queryByLabelText("Item stat diff preview")).toBeNull();
   });
 
   it("equips items into Weapon 1 Swap and activates swap stats on Weapon Set II", async () => {
     const client = await openItemsTab("PoE 1");
-    expect(slotOptionValues()).toContain("Weapon 1 Swap");
-    expect(slotOptionValues()).toContain("Weapon 2 Swap");
+    fireEvent.click(screen.getByRole("button", { name: "Weapon Set II" }));
+    await vi.waitFor(() => {
+      expect(slotNames()).toContain("Weapon 1 Swap");
+    });
+    expect(slotNames()).toContain("Weapon 2 Swap");
 
     const swapRaw = "Rarity: RARE\nSwap Cleaver\nVaal Axe\n+80 to maximum Life";
-    equipViaForm("Weapon 1 Swap", swapRaw);
+    const beforeLife = await currentLife(client);
+    await addCustomItem(swapRaw);
 
     await vi.waitFor(async () => {
       const build = await currentBuild(client);
       const swapItem = build.items.find((entry) => entry.slot === "Weapon 1 Swap");
       expect(swapItem?.title).toBe("Swap Cleaver — Vaal Axe");
     });
-
-    const beforeLife = await currentLife(client);
-    fireEvent.click(screen.getByRole("button", { name: "Weapon Set II" }));
     await vi.waitFor(async () => {
       await expect(currentLife(client)).resolves.toBe(beforeLife + 80);
     });
@@ -165,11 +138,15 @@ describe("item diff previews, swap slots, and item list", () => {
       name: /^Brood Eye — Cobalt Jewel/u,
     });
     fireEvent.doubleClick(jewelRow);
-    const editor = within(poolSection).getByLabelText<HTMLTextAreaElement>("Edit pool item text");
-    fireEvent.change(editor, {
-      target: { value: "Rarity: RARE\nRefined Jewel\nCobalt Jewel\n+30 to Strength" },
+    const panel = displayItemPanel();
+    fireEvent.click(await within(panel).findByRole("button", { name: "Edit..." }));
+    const dialog = screen.getByRole("dialog", { name: "Edit Item Text" });
+    fireEvent.change(within(dialog).getByLabelText("Item text"), {
+      target: { value: "Refined Jewel\nCobalt Jewel\n+30 to Strength" },
     });
-    fireEvent.click(within(poolSection).getByRole("button", { name: "Save pool item" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await within(panel).findByText("Refined Jewel");
+    await saveDisplayItem();
 
     await vi.waitFor(async () => {
       const build = await currentBuild(client);
@@ -194,31 +171,29 @@ describe("item diff previews, swap slots, and item list", () => {
     });
   });
 
-  it("offers the Weapon 1/2 Swap and limb slots in PoE 2, and Ring 3 only if a modifier gives it", async () => {
+  it("offers the limb slots in PoE 2, and Ring 3 only if a modifier gives it", async () => {
     await openItemsTab("PoE 2");
-    const slots = slotOptionValues();
-    expect(slots).toContain("Weapon 1 Swap");
-    expect(slots).toContain("Weapon 2 Swap");
+    const slots = slotNames();
     expect(slots).toContain("Leg 2");
     expect(slots).not.toContain("Ring 3");
   });
 
-  it("confirms in-use deletes via modal and clears editing state", async () => {
+  it("confirms in-use deletes via modal and keeps the display item", async () => {
     await openItemsTab("PoE 1");
     const poolSection = screen.getByRole("region", { name: "Item and jewel pool" });
     const ringRow = within(poolSection).getByRole("button", { name: "Doom Bite — Steel Ring" });
 
+    fireEvent.click(ringRow);
     fireEvent.doubleClick(ringRow);
-    expect(within(poolSection).getByLabelText("Edit pool item text")).toBeInstanceOf(
-      HTMLTextAreaElement,
-    );
+    const panel = displayItemPanel();
+    await within(panel).findByRole("button", { name: "Save" });
 
     fireEvent.click(within(poolSection).getByRole("button", { name: "Delete" }));
     const dialog = screen.getByRole("dialog", { name: "Delete Item" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
 
-    await vi.waitFor(() => {
-      expect(within(poolSection).queryByLabelText("Edit pool item text")).toBeNull();
-    });
+    // Upstream keeps the copy; Save then adds it to the build again.
+    const add = await within(panel).findByRole("button", { name: "Add to build" });
+    expect(add.textContent).toBe("Add to build");
   });
 });

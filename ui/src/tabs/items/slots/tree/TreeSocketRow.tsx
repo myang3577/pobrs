@@ -13,6 +13,7 @@ import type { JSX } from "react";
 import type { SlotChoice } from "../SlotSelectRow";
 import { SlotSelectRow } from "../SlotSelectRow";
 import { SocketTreePreview } from "../../../../tree/draw/scene/SocketTreePreview";
+import { useOpenKey } from "../use-open-key";
 import { useState } from "react";
 
 interface TreeSocketRowProps {
@@ -24,6 +25,8 @@ interface TreeSocketRowProps {
   readonly socketed: ReadonlySet<number>;
   readonly treeTools: TreeSlotTools;
   readonly onSetJewel: ItemsTabProps["edits"]["handleSetTreeJewel"];
+  /** Shows a copy of the jewel of the socket as the display item (the E key over the row). */
+  readonly onOpenItem: (itemId: number) => void;
 }
 
 /** The jewels of the build; jewels in other sockets or gear get "(equipped)". */
@@ -63,9 +66,11 @@ function TreeSocketRow({
   socketed,
   treeTools,
   onSetJewel,
+  onOpenItem,
 }: TreeSocketRowProps): JSX.Element {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  useOpenKey(hovered, socket.item_id ?? undefined, onOpenItem);
   const label = `Socket #${index}`;
   return (
     <div

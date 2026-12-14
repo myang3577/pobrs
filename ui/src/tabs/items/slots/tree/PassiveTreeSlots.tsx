@@ -12,6 +12,7 @@ import { useSpecManager } from "../../../../tree/toolbar/specs/use-spec-manager"
 interface PassiveTreeSlotsProps {
   readonly build: BuildView;
   readonly tab: ItemsTabProps;
+  readonly onOpenItem: (itemId: number) => void;
 }
 
 const SINGLE_SPEC = 1;
@@ -51,7 +52,7 @@ function hasOneSpec(sets: readonly NamedSetSummary[]): boolean {
  * Upstream's "Passive tree:" drop-down with "Manage...", and a "Socket #N:" row for each allocated
  * jewel socket of the tree, in node ID order.
  */
-function PassiveTreeSlots({ build, tab }: PassiveTreeSlotsProps): JSX.Element {
+function PassiveTreeSlots({ build, tab, onOpenItem }: PassiveTreeSlotsProps): JSX.Element {
   const { edits, treeTools } = tab;
   const specs = specHandlers(build, edits);
   const manager = useSpecManager(specs, treeTools.listTreeSpecRows, String(tab.buildRevision));
@@ -75,6 +76,7 @@ function PassiveTreeSlots({ build, tab }: PassiveTreeSlotsProps): JSX.Element {
           socketed={socketed}
           treeTools={treeTools}
           onSetJewel={edits.handleSetTreeJewel}
+          onOpenItem={onOpenItem}
         />
       ))}
       {manager.open && (
