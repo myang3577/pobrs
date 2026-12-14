@@ -220,5 +220,5 @@ function useListMoves(context: ListMovesContext): ListMoves {
   };
 }
 
-export { useListMoves };
+export { focusSibling, useListMoves };
 export type { ListMoves };

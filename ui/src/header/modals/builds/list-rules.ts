@@ -8,7 +8,7 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { SavedBuildEntry, SavedBuildList, SavedKind } from "../../../backend/types";
+import type { Game, SavedBuildEntry, SavedBuildList, SavedKind } from "../../../backend/types";
 
 /** One row of the list. */
 interface ListRow {
@@ -32,6 +32,12 @@ const SORT_LABELS: Readonly<Record<SortMode, string>> = {
 };
 
 const SORT_MODES: readonly SortMode[] = ["name", "class", "edited", "level"];
+
+/** The example in the search box of upstream `BuildList.lua`, with a class of the game. */
+const SEARCH_EXAMPLES: Readonly<Record<Game, string>> = {
+  poe1: "(e.g. class:assassin myfilename)",
+  poe2: "(e.g. class:invoker myfilename)",
+};
 /** Level that upstream shows for a file without a level. */
 const DEFAULT_LEVEL = 1;
 const CLASS_TERM = "class:";
@@ -240,6 +246,7 @@ function characterText(build: SavedBuildEntry): string {
 }
 
 export {
+  SEARCH_EXAMPLES,
   SORT_LABELS,
   SORT_MODES,
   characterText,
