@@ -15,6 +15,12 @@ const ALLOCATE: NodeDiffPreview = {
   removed_nodes: [],
 };
 const REMOVE: NodeDiffPreview = { ...ALLOCATE, allocated: false, removed_nodes: [7] };
+const COMPARED_JEWELS = {
+  items: [
+    { id: 4, raw: "Rarity: MAGIC\nRuby of Life\nCrimson Jewel\n+5 to maximum Life", title: "Ruby" },
+  ],
+  sockets: [{ item_id: 4, item_title: "Ruby", node_id: 7, node_name: "Jewel Socket" }],
+};
 
 describe("socket tooltip", () => {
   it("stops after the name of an allocated socket, like upstream", () => {
@@ -38,16 +44,7 @@ describe("socket tooltip", () => {
 
   it("shows only the jewel of the compared build in a socket that the spec lacks", () => {
     const tooltip = renderTooltip({
-      comparedJewels: {
-        items: [
-          {
-            id: 4,
-            raw: "Rarity: MAGIC\nRuby of Life\nCrimson Jewel\n+5 to maximum Life",
-            title: "Ruby",
-          },
-        ],
-        sockets: [{ item_id: 4, item_title: "Ruby", node_id: 7, node_name: "Jewel Socket" }],
-      },
+      comparedJewels: COMPARED_JEWELS,
       hover: HOVER,
       pathLength: 2,
       preview: ALLOCATE,
@@ -56,6 +53,22 @@ describe("socket tooltip", () => {
     expect(screen.getByLabelText("Jewel of the compared build")).toBeInstanceOf(HTMLElement);
     expect(tooltip.textContent).toContain("Tip: Hold Shift or Ctrl to hide this tooltip.");
     expect(tooltip.textContent).not.toMatch(/Allocating|points to node/u);
+  });
+
+  it("shows the compared jewel without a label or socket name in an empty allocated socket", () => {
+    const tooltip = renderTooltip({
+      alone: REMOVE,
+      comparedJewels: COMPARED_JEWELS,
+      hover: HOVER,
+      isAllocatedSocket: true,
+      preview: REMOVE,
+      startDistance: 4,
+      thresholdAttributes: ["strength"],
+    });
+
+    expect(screen.getByLabelText("Jewel of the compared build")).toBeInstanceOf(HTMLElement);
+    expect(tooltip.textContent).toContain("Distance to start: 4");
+    expect(tooltip.textContent).not.toMatch(/Compared build:|Jewel Socket|threshold/u);
   });
 
   it("shows the hide tip of a socket on an unallocated socket", () => {

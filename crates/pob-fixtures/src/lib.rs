@@ -36,7 +36,7 @@ fn config_options(game: &str) -> Value {
         .lines()
         .map(|line| complete_config_option(serde_json::from_str(line).unwrap_or_default()))
         .collect();
-    json!([{"name": "Options", "options": options}])
+    json!([{"name": "Options", "headings": [], "options": options}])
 }
 
 /// Returns the boss skills of `PoE` 1 from the exported game data. Each line of the fixture is one
@@ -57,8 +57,9 @@ fn complete_config_option(option: Value) -> Value {
     let name = &option["name"];
     let mut option = with_usual(
         json!({"id": name, "label": name, "kind": "check", "choices": [], "default": null,
-            "heading": null, "placeholder": null, "tooltip": null, "visibility": [], "implies": [],
-            "hide_if_invalid": false, "zero_applies": false, "has_apply": true, "effects": []}),
+            "placeholder": null, "tooltip": null, "visibility": [], "implies": [],
+            "hide_if_invalid": false, "show_all": "everywhere", "zero_applies": false,
+            "has_apply": true, "effects": []}),
         option,
     );
     complete_effects(&mut option["effects"]);

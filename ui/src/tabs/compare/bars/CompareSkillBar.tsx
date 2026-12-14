@@ -69,6 +69,7 @@ function CompareSkillBar({ build, onEdit }: CompareSkillBarProps): JSX.Element {
         <SkillChoiceControls
           choices={build.skill_choices}
           name="Compared skill"
+          showLabels
           onChange={async (choices) => onEdit({ choices, kind: "main_skill" })}
         />
       )}

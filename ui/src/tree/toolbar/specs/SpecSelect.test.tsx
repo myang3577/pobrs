@@ -63,30 +63,48 @@ async function switchTree(
   });
 }
 
+function renderSpecSelect(options: {
+  readonly loadSpecTooltip?: (id: number) => Promise<TreeSpecTooltip>;
+  readonly onSelect?: () => Promise<boolean>;
+}): void {
+  render(
+    createElement(SpecSelect, {
+      active: MAPPING.id,
+      loadSpecTooltip: options.loadSpecTooltip,
+      onManageSpecs: vi.fn<() => void>(),
+      onSelect: options.onSelect ?? vi.fn<() => Promise<boolean>>(),
+      revision: "0:0",
+      sets: SETS,
+    }),
+  );
+}
+
+async function openLevelingTooltip(): Promise<void> {
+  const loadSpecTooltip = vi
+    .fn<(id: number) => Promise<TreeSpecTooltip>>()
+    .mockImplementation(async (id) => {
+      await Promise.resolve();
+      return tooltip(id);
+    });
+  renderSpecSelect({ loadSpecTooltip });
+  fireEvent.click(screen.getByRole("combobox", { name: "Tree Spec" }));
+  fireEvent.mouseOver(screen.getByRole("option", { name: "Leveling" }));
+  await screen.findByText("Class: Ranger");
+}
+
 describe(SpecSelect, () => {
-  it("shows the tooltip of each pointed option in the open dropdown", async () => {
-    const loadSpecTooltip = vi
-      .fn<(id: number) => Promise<TreeSpecTooltip>>()
-      .mockImplementation(async (id) => {
-        await Promise.resolve();
-        return tooltip(id);
-      });
-    render(
-      createElement(SpecSelect, {
-        active: MAPPING.id,
-        loadSpecTooltip,
-        onManageSpecs: vi.fn<() => void>(),
-        onSelect: vi.fn<() => Promise<boolean>>(),
-        revision: "0:0",
-        sets: SETS,
-      }),
-    );
-    fireEvent.click(screen.getByRole("combobox", { name: "Tree Spec" }));
-    fireEvent.mouseOver(screen.getByRole("option", { name: "Leveling" }));
-    await expect(screen.findByText("Class: Ranger")).resolves.toBeDefined();
+  it("shows the tooltip of each pointed option beside the open dropdown", async () => {
+    await openLevelingTooltip();
     expect(screen.getByText("12,345 Gold")).toBeDefined();
     expect(screen.getByText("1 Passive node to be refunded.")).toBeDefined();
     expect(screen.getByText("2 Ascendancy nodes to be refunded.")).toBeDefined();
+    expect(screen.getByRole("tooltip").parentElement).toBe(
+      screen.getByRole("listbox", { name: "Tree Spec" }).parentElement,
+    );
+  });
+
+  it("updates the open tooltip when moving to another option", async () => {
+    await openLevelingTooltip();
     fireEvent.mouseOver(screen.getByRole("option", { name: "Mapping" }));
     await expect(screen.findByText("Class: Marauder")).resolves.toBeDefined();
   });
@@ -111,6 +129,31 @@ describe(SpecSelect, () => {
       "[3.29] Old",
       "Manage trees... (ctrl-m)",
     ]);
+  });
+
+  it("focuses the combobox on mouse-open and handles ArrowDown and Escape", () => {
+    const onSelect = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
+    renderSpecSelect({ onSelect });
+    const select = screen.getByRole("combobox", { name: "Tree Spec" });
+    fireEvent.click(select);
+    expect(document.activeElement).toBe(select);
+    const arrow = new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      key: "ArrowDown",
+    });
+    expect(select.dispatchEvent(arrow)).toBe(false);
+    expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.keyDown(select, { key: "Escape" });
+    expect(screen.queryByRole("listbox", { name: "Tree Spec" })).toBeNull();
+  });
+
+  it("closes on an outside pointer press even without blur", () => {
+    renderSpecSelect({});
+    fireEvent.click(screen.getByRole("combobox", { name: "Tree Spec" }));
+    expect(screen.getByRole("listbox", { name: "Tree Spec" })).toBeDefined();
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole("listbox", { name: "Tree Spec" })).toBeNull();
   });
 
   it("opens the manager from its dropdown entry by keyboard", () => {

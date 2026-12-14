@@ -37,6 +37,11 @@ describe("jewel of the compared build in a socket tooltip", () => {
     expect(screen.queryByText(/Compared build/u)).toBeNull();
   });
 
+  it("shows nothing when the active build has no jewel, as the title shows the compared jewel", () => {
+    const { container } = render(<ComparedJewel nodeId={10} jewels={JEWELS} own={undefined} />);
+    expect(container.textContent).toBe("");
+  });
+
   it("shows an empty socket of the compared build", () => {
     render(<ComparedJewel nodeId={20} jewels={JEWELS} own={RUBY} />);
     expect(screen.getByText("Compared build: (empty socket)")).toBeInstanceOf(HTMLElement);

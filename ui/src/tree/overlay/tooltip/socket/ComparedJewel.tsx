@@ -14,7 +14,8 @@ interface ComparedJewelProps {
 
 /**
  * The jewel of the compared build in an allocated socket, when it is another jewel
- * (`addCompareJewelSection` of upstream `PassiveTreeView.lua`).
+ * (`addCompareJewelSection` of upstream `PassiveTreeView.lua`). When the active build has no jewel
+ * in the socket, the title shows the compared jewel without the label, so this shows nothing.
  */
 function ComparedJewel({ nodeId, jewels, own }: ComparedJewelProps): JSX.Element | undefined {
   const socket = comparedSocket(nodeId, jewels);
@@ -25,7 +26,7 @@ function ComparedJewel({ nodeId, jewels, own }: ComparedJewelProps): JSX.Element
   if (jewel === undefined) {
     return <div className="tree-tooltip-tip">Compared build: (empty socket)</div>;
   }
-  if (jewel.raw === own?.raw) {
+  if (own === undefined || jewel.raw === own.raw) {
     return undefined;
   }
   return (

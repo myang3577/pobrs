@@ -3,7 +3,7 @@
 
 pub(crate) mod compare;
 
-use pob_app::{LoadoutSelection, SetKind};
+use pob_app::{LoadoutEdit, LoadoutSelection, SetKind};
 use tauri::State;
 
 use crate::{BuildView, DesktopState, run_blocking};
@@ -32,6 +32,11 @@ impl DesktopState {
     /// Selects the sets of a loadout in one undoable edit.
     pub(crate) fn switch_loadout(&self, selection: LoadoutSelection) -> Result<BuildView, String> {
         self.edit(|state| state.switch_loadout(selection))
+    }
+
+    /// Creates, renames, copies, customizes, deletes, or reorders a loadout in one undoable edit.
+    pub(crate) fn edit_loadout(&self, edit: LoadoutEdit) -> Result<BuildView, String> {
+        self.edit(|state| state.edit_loadout(edit))
     }
 
     pub(crate) fn create_set(
@@ -129,6 +134,14 @@ pub(crate) async fn switch_loadout(
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| desktop.switch_loadout(selection)).await
+}
+
+#[tauri::command]
+pub(crate) async fn edit_loadout(
+    edit: LoadoutEdit,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| desktop.edit_loadout(edit)).await
 }
 
 #[tauri::command]

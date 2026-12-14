@@ -41,6 +41,8 @@ interface TreeBarControlsProps {
   readonly loadSpecTooltip?: LoadSpecTooltip | undefined;
   /** The "Version:" drop-down and the convert bar. Hidden without game data. */
   readonly treeVersions?: TreeVersionControls | undefined;
+  /** Opens the "Tree Converted" message after "Convert to X" of the convert bar. */
+  readonly onTreeConverted: (label: string) => void;
 }
 
 /** The controls of the tree bar in the places of upstream `TreeTab`, around the node search. */
@@ -110,7 +112,7 @@ function treeBarControls(props: TreeBarControlsProps): TreeBarControls {
   const { hasBuild, onResetTree, specs, tree, treeVersions } = props;
   const scope = `${props.buildGeneration}:${props.buildRevision}`;
   return {
-    convert: convertBarOf(treeVersions),
+    convert: convertBarOf(treeVersions, props.onTreeConverted),
     // Like upstream, the finder stays open after it adds a jewel; only a new build closes it.
     finder: renderFinder(props, String(props.buildGeneration)),
     specs: (
@@ -126,6 +128,7 @@ function treeBarControls(props: TreeBarControlsProps): TreeBarControls {
         )}
         {hasBuild && tree !== undefined && onResetTree !== undefined && (
           <ResetTreeControl
+            key={`${props.buildGeneration}:${specs?.active}`}
             game={props.game}
             onReset={onResetTree}
             onRemoveTattoos={props.onRemoveTattoos}

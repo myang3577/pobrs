@@ -46,21 +46,36 @@ function changedTreeView(view: SavedTreeView, change: ViewStateChange): SavedTre
   return view;
 }
 
+function changedCalcsView(
+  calcs: SavedViewState["calcs"],
+  change: ViewStateChange,
+): SavedViewState["calcs"] {
+  if (change.kind === "calcs_skill") {
+    const { buff_mode, show_minion, skill_number } = change;
+    return { ...calcs, buff_mode, show_minion, skill_number };
+  }
+  if (
+    change.kind === "calcs_section" &&
+    change.id === "SkillSelect" &&
+    change.subsection === "ViewSkillDetails"
+  ) {
+    return { ...calcs, skill_select_collapsed: change.collapsed };
+  }
+  return calcs;
+}
+
 /** The view state with a change. The collapsed sub-sections are not in it. */
 function changedViewState(view: SavedViewState, change: ViewStateChange): SavedViewState {
   const tree_view = changedTreeView(view.tree_view, change);
+  const calcs = changedCalcsView(view.calcs, change);
   if (change.kind === "item_stat_differences") {
-    return { ...view, show_item_stat_differences: change.show, tree_view };
-  }
-  if (change.kind === "calcs_skill") {
-    const { buff_mode, show_minion, skill_number } = change;
-    return { ...view, calcs: { buff_mode, show_minion, skill_number }, tree_view };
+    return { ...view, calcs, show_item_stat_differences: change.show, tree_view };
   }
   if (change.kind === "timeless_finder") {
     const { kind: _kind, ...timeless } = change;
-    return { ...view, timeless, tree_view };
+    return { ...view, calcs, timeless, tree_view };
   }
-  return { ...view, tree_view };
+  return { ...view, calcs, tree_view };
 }
 
 /** The build with a change of its view state. As in the desktop app, it is not an edit. */

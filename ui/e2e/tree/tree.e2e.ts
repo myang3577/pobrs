@@ -18,13 +18,13 @@ import {
   openLoadedPoe2Build,
   openTab,
   readText,
-  saveBuildAs,
   searchAndClickTreeNode,
 } from "../support";
 import { chooseSocketJewel, expectSocketJewel } from "./socket-support";
-import { exerciseSetCrud, openSetManager, selectTreeSpec } from "../set-support";
+import { exerciseSetCrud, openSetManager, selectTreeSpec } from "../helpers/set-support";
 import { expect, test } from "@playwright/test";
 import { openLethalPrideSearch } from "./timeless-support";
+import { saveBuildAs } from "../helpers/saved-builds";
 
 const RADIUS_JEWEL_TEXT = [
   "Rarity: UNIQUE",
@@ -246,6 +246,7 @@ test("finds a Timeless Jewel seed, sockets it, and undoes the edit", async ({ pa
   await expect(results.getByRole("option")).toHaveText(["10500:  1", "12000:  1"]);
   const topSeed = results.getByRole("option", { name: /^10500:/u });
   await expect(topSeed).toHaveAttribute("title", /notable 4/u);
+  await expect(topSeed).toHaveAttribute("title", /5% chance to deal Double Damage/u);
   // Upstream sockets a found jewel only with `Socket Jewel`.
   await finder.getByRole("checkbox", { name: "Socket Jewel:" }).check();
   await topSeed.dblclick();

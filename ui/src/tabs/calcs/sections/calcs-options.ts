@@ -9,5 +9,12 @@ interface CalcsOptionValues {
 
 const DEFAULT_OPTIONS: CalcsOptionValues = { mode: "effective", showMinion: false };
 
-export { DEFAULT_OPTIONS };
+const CALC_MODES: readonly { readonly mode: CalcMode; readonly label: string }[] = [
+  { label: "Unbuffed", mode: "unbuffed" },
+  { label: "Buffed", mode: "buffed" },
+  { label: "In Combat", mode: "combat" },
+  { label: "Effective DPS", mode: "effective" },
+];
+
+export { CALC_MODES, DEFAULT_OPTIONS };
 export type { CalcsOptionValues };

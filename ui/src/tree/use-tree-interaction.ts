@@ -64,6 +64,9 @@ interface TreeCanvasProps {
     | readonly [readonly number[], readonly number[], readonly number[]]
     | undefined;
   readonly weaponSetCount?: number | undefined;
+  /** Controlled passive allocation mode (`PoE` 2). Falls back to local state when omitted. */
+  readonly allocMode?: AllocMode | undefined;
+  readonly onAllocMode?: ((mode: AllocMode) => void) | undefined;
   readonly hasBuild: boolean;
   /** The tree view of the build, which a save writes. */
   readonly savedView?: SavedTreeViewProps | undefined;
@@ -157,7 +160,9 @@ function useTreeInteraction(
 ): TreeInteraction {
   const { allocated, buildGeneration, game, hasBuild, tree } = props;
   const weaponSetCount = props.weaponSetCount ?? DEFAULT_WEAPON_SET_COUNT;
-  const [allocMode, handleAllocMode] = useAllocMode(game, weaponSetCount);
+  const [localAllocMode, setLocalAllocMode] = useAllocMode(game, weaponSetCount);
+  const allocMode = props.allocMode ?? localAllocMode;
+  const handleAllocMode = props.onAllocMode ?? setLocalAllocMode;
   const size = useCanvasSize(stageRef);
   const controls = useTreeView(tree.nodes, size);
   const nodePath = useNodePath({

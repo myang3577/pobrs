@@ -128,7 +128,7 @@ describe("save shortcut in the app", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("confirms a quick save of a clean build in the header on any tab", async () => {
+  it("quick-saves a named build on any tab without showing a transient Saved badge", async () => {
     const client = await renderNamedBuild();
     // Saving again makes the build clean.
     await client.saveBuild("Named");
@@ -138,10 +138,11 @@ describe("save shortcut in the app", () => {
     fireEvent.keyDown(document.body, { ctrlKey: true, key: "s" });
     fireEvent.keyDown(document.body, { ctrlKey: true, key: "s" });
 
+    await vi.waitFor(() => {
+      expect(save.mock.calls).toStrictEqual([["Named"]]);
+    });
     const header = within(screen.getByRole("banner"));
-    const notice = await header.findByText('Saved "Named"');
-    expect(notice.getAttribute("role")).toBe("status");
-    expect(save.mock.calls).toStrictEqual([["Named"]]);
+    expect(header.queryByText('Saved "Named"')).toBeNull();
   });
 
   it("opens Saved builds with Cmd+S to name an untitled build", async () => {

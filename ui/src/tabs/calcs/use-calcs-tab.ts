@@ -1,7 +1,9 @@
 // Hook options contain functions and BuildView objects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BuildView, CalcsSkillTarget } from "../../backend/types";
-import type { CellSelection, SectionCollapse } from "./sections/CalcSectionCard";
+import type { CellInteraction, SectionCollapse } from "./sections/cell-interaction";
+import { useCalcsOverlaySync, useOpenCell } from "./use-calcs-cell";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CalcsOptionValues } from "./sections/calcs-options";
 import type { CalcsTabProps } from "../CalcsTab";
@@ -11,47 +13,24 @@ import { useStatBreakdown } from "./use-stat-breakdown";
 
 interface CalcsTabController {
   readonly breakdown: ReturnType<typeof useStatBreakdown>;
-  readonly cells: CellSelection;
-  readonly closeCell: () => void;
+  readonly cells: CellInteraction;
+  readonly activeCell: string | undefined;
+  readonly pinnedCell: string | undefined;
+  readonly anchorElement: HTMLElement | undefined;
+  readonly handleDismissCell: () => void;
+  readonly groupIndex: number;
+  readonly skillSelectCollapsed: boolean;
+  readonly poppedOutIds: ReadonlySet<string>;
+  readonly handlePopOut: (sectionId: string, rect: DOMRect) => void;
   /** Keeps the collapsed state of a sub-section in the build. */
   readonly handleCollapse: SectionCollapse;
   readonly inspected: ReturnType<typeof useCalcsInspect>;
   readonly options: CalcsOptionValues;
-  readonly setOptions: (options: CalcsOptionValues) => void;
+  readonly handleChangeOptions: (options: CalcsOptionValues) => void;
 }
 
-interface OpenCell {
-  readonly cells: CellSelection;
-  readonly closeCell: () => void;
-}
-
-/** The cell whose breakdown is open. The breakdown of a stat closes it. */
-function useOpenCell({
-  selectedStat,
-  onSelectedStatChange,
-}: Pick<CalcsTabProps, "onSelectedStatChange" | "selectedStat">): OpenCell {
-  const [stored, setStored] = useState<string>();
-  let selectedCell = stored;
-  if (selectedStat !== undefined) {
-    selectedCell = undefined;
-  }
-  const closeCell = useCallback(() => {
-    setStored(undefined);
-  }, []);
-  const onSelectCell = useCallback(
-    (cell: string) => {
-      onSelectedStatChange();
-      if (cell === selectedCell) {
-        setStored(undefined);
-      } else {
-        setStored(cell);
-      }
-    },
-    [onSelectedStatChange, selectedCell],
-  );
-  const cells = useMemo(() => ({ onSelectCell, selectedCell }), [onSelectCell, selectedCell]);
-  return { cells, closeCell };
-}
+const NUMBER_OFFSET = 1;
+const FIRST_INDEX = 0;
 
 /** The options of the build, as it was saved. */
 function savedOptions(build: BuildView | undefined): CalcsOptionValues {
@@ -62,31 +41,39 @@ function savedOptions(build: BuildView | undefined): CalcsOptionValues {
   return { mode: calcs.buff_mode, showMinion: calcs.show_minion };
 }
 
-/** The difference of a 0-based group index and the 1-based group number of the build. */
-const NUMBER_OFFSET = 1;
-
-/** The group that the saved Calcs tab shows, when it is not the main group. */
-function savedTarget(build: BuildView | undefined): CalcsSkillTarget | undefined {
-  const calcs = build?.view_state.calcs;
-  if (build === undefined || calcs === undefined) {
-    return undefined;
+/** Clamps a 1-based group number into a 0-based index of `build.skills`. */
+function clampedGroupIndex(build: BuildView | undefined, oneBased: number | undefined): number {
+  const count = build?.skills.length ?? FIRST_INDEX;
+  if (count === FIRST_INDEX) {
+    return FIRST_INDEX;
   }
-  const groupIndex = calcs.skill_number - NUMBER_OFFSET;
-  if (calcs.skill_number === build.main_socket_group || build.skills[groupIndex] === undefined) {
-    return undefined;
-  }
-  return { group_index: groupIndex };
+  const number = oneBased ?? NUMBER_OFFSET;
+  return Math.min(Math.max(number - NUMBER_OFFSET, FIRST_INDEX), count - NUMBER_OFFSET);
 }
 
-/** The 1-based group that the tab shows. The main skill is the main group of the build. */
+/** Concrete target group for the Calcs tab, matching upstream `skill_number` (default group 1). */
+function targetFromGroup(
+  build: BuildView | undefined,
+  oneBased: number | undefined,
+): CalcsSkillTarget | undefined {
+  if (build === undefined || build.skills.length === FIRST_INDEX) {
+    return undefined;
+  }
+  return { group_index: clampedGroupIndex(build, oneBased) };
+}
+
+/** The 1-based group that the tab shows. */
 function groupNumberOf(
   build: BuildView | undefined,
   skill: CalcsSkillTarget | undefined,
 ): number | undefined {
-  if (skill?.group_index === undefined) {
-    return build?.main_socket_group;
+  if (build === undefined) {
+    return undefined;
   }
-  return skill.group_index + NUMBER_OFFSET;
+  if (skill?.group_index !== undefined) {
+    return skill.group_index + NUMBER_OFFSET;
+  }
+  return build.view_state.calcs.skill_number;
 }
 
 interface SavedCalcsInput {
@@ -100,7 +87,6 @@ interface SavedCalcsInput {
 function useSaveCalcsSkill({ build, skill, options, onSetViewState }: SavedCalcsInput): void {
   const saved = build?.view_state.calcs;
   const groupNumber = groupNumberOf(build, skill);
-  // The last state that the tab sent, until the build has it.
   const sentRef = useRef("");
   useEffect(() => {
     if (saved === undefined || groupNumber === undefined) {
@@ -123,60 +109,113 @@ function useSaveCalcsSkill({ build, skill, options, onSetViewState }: SavedCalcs
   }, [groupNumber, onSetViewState, options.mode, options.showMinion, saved]);
 }
 
-/** The options of the tab. A stat that the sidebar opens resets them. */
-function useOptions(
-  resetCount: number | undefined,
-  initial: CalcsOptionValues,
-): readonly [CalcsOptionValues, (options: CalcsOptionValues) => void] {
-  const [stored, setStored] = useState({ options: initial, resetCount });
-  const setOptions = useCallback(
-    (options: CalcsOptionValues) => {
-      setStored({ options, resetCount });
-    },
-    [resetCount],
-  );
-  if (stored.resetCount !== resetCount) {
-    return [DEFAULT_OPTIONS, setOptions];
-  }
-  return [stored.options, setOptions];
-}
-
-/** The skill and the mode of the stats that the tab shows. `undefined` is those of the sidebar. */
+/** The skill and the mode of the stats that the tab shows. */
 function statTarget(
   target: CalcsSkillTarget | undefined,
   { mode }: CalcsOptionValues,
+  isMainDefault: boolean,
 ): CalcsSkillTarget | undefined {
+  if (mode === DEFAULT_OPTIONS.mode && isMainDefault) {
+    return undefined;
+  }
   if (mode === DEFAULT_OPTIONS.mode) {
     return target;
+  }
+  if (isMainDefault) {
+    return { mode };
   }
   return { ...target, mode };
 }
 
-/**
- * The state of the Calcs tab. One breakdown is open at a time: that of a cell, or that of a stat
- * of the sidebar or the inspector.
- */
-function useCalcsTab(props: CalcsTabProps): CalcsTabController {
-  const [options, setOptions] = useOptions(props.targetResetCount, savedOptions(props.build));
-  const { cells, closeCell } = useOpenCell(props);
-  const inspected = useCalcsInspect({
-    ...props,
-    cell: cells.selectedCell,
-    initialTarget: savedTarget(props.build),
-    options,
-  });
-  const { target: skill } = inspected;
-  useSaveCalcsSkill({ build: props.build, onSetViewState: props.onSetViewState, options, skill });
-  const { onSetViewState } = props;
+function useCollapseState(
+  build: BuildView | undefined,
+  onSetViewState: CalcsTabProps["onSetViewState"],
+): {
+  readonly handleCollapse: SectionCollapse;
+  readonly skillSelectCollapsed: boolean;
+} {
+  const [override, setOverride] = useState<boolean>();
   const handleCollapse = useCallback(
     (id: string, subsection: string, collapsed: boolean) => {
+      if (id === "SkillSelect" && subsection === "ViewSkillDetails") {
+        setOverride(collapsed);
+      }
       onSetViewState?.({ collapsed, id, kind: "calcs_section", subsection });
     },
     [onSetViewState],
   );
-  const target = useMemo(() => statTarget(skill, options), [skill, options]);
-  const breakdown = useStatBreakdown({ ...props, target });
-  return { breakdown, cells, closeCell, handleCollapse, inspected, options, setOptions };
+  return {
+    handleCollapse,
+    skillSelectCollapsed: override ?? build?.view_state.calcs.skill_select_collapsed ?? false,
+  };
+}
+
+function concreteSkillTarget(
+  build: BuildView | undefined,
+  groupIndex: number,
+): CalcsSkillTarget | undefined {
+  if (build === undefined || build.skills.length === FIRST_INDEX) {
+    return undefined;
+  }
+  return { group_index: groupIndex };
+}
+
+/**
+ * The state of the Calcs tab. Always selects a concrete socket group (starting at saved
+ * `skill_number`, default 1) and manages cell hover/pin breakdowns and collapse persistence.
+ */
+function useCalcsTab(props: CalcsTabProps): CalcsTabController {
+  const [options, setOptions] = useState(() => savedOptions(props.build));
+  const openCell = useOpenCell(props.selectedStat, props.onSelectedStatChange);
+  const inspected = useCalcsInspect({
+    ...props,
+    cell: openCell.activeCell,
+    fallbackTarget: useMemo(
+      () => targetFromGroup(props.build, props.build?.main_socket_group),
+      [props.build],
+    ),
+    initialTarget: useMemo(
+      () => targetFromGroup(props.build, props.build?.view_state.calcs.skill_number),
+      [props.build],
+    ),
+    options,
+  });
+
+  const groupIndex =
+    inspected.target?.group_index ?? clampedGroupIndex(props.build, props.build?.main_socket_group);
+  const concreteTarget = useMemo(
+    () => concreteSkillTarget(props.build, groupIndex),
+    [groupIndex, props.build],
+  );
+  useSaveCalcsSkill({
+    build: props.build,
+    onSetViewState: props.onSetViewState,
+    options,
+    skill: concreteTarget,
+  });
+
+  const collapse = useCollapseState(props.build, props.onSetViewState);
+  const overlays = useCalcsOverlaySync(inspected.sections, concreteTarget, options);
+  const target = useMemo(
+    () =>
+      statTarget(
+        concreteTarget,
+        options,
+        props.build !== undefined && groupIndex + NUMBER_OFFSET === props.build.main_socket_group,
+      ),
+    [concreteTarget, groupIndex, options, props.build],
+  );
+
+  return {
+    ...openCell,
+    ...collapse,
+    ...overlays,
+    breakdown: useStatBreakdown({ ...props, target }),
+    groupIndex,
+    handleChangeOptions: setOptions,
+    inspected,
+    options,
+  };
 }
 
 export { useCalcsTab };

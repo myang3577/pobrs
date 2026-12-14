@@ -34,8 +34,14 @@ function versionSelectOf(controls: TreeVersionControls | undefined): ReactNode {
   );
 }
 
-/** The bar above the tree bar while the active spec uses an older tree. */
-function convertBarOf(controls: TreeVersionControls | undefined): ReactNode {
+/**
+ * The bar above the tree bar while the active spec uses an older tree. `onConverted` opens the
+ * "Tree Converted" message.
+ */
+function convertBarOf(
+  controls: TreeVersionControls | undefined,
+  onConverted: (label: string) => void,
+): ReactNode {
   if (controls === undefined) {
     return undefined;
   }
@@ -44,6 +50,7 @@ function convertBarOf(controls: TreeVersionControls | undefined): ReactNode {
       versions={controls.versions}
       onConvert={controls.handleConvert}
       onConvertAll={controls.handleConvertAll}
+      onConverted={onConverted}
     />
   );
 }

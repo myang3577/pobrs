@@ -4,44 +4,81 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { useEffect, useRef } from "react";
 import type { JSX } from "react";
 
 interface ConfigSearchBoxProps {
   readonly query: string;
-  /** Whether any config section or option matches the query. */
-  readonly anyMatch: boolean;
+  readonly showAll: boolean;
   readonly onChange: (query: string) => void;
+  readonly onToggle: () => void;
 }
 
-/** Case-insensitive search of the config options, with a Clear button and a no-match notice. */
-function ConfigSearchBox({ query, anyMatch, onChange }: ConfigSearchBoxProps): JSX.Element {
+/** The longest search of upstream. */
+const SEARCH_LIMIT = 100;
+
+function toggleLabel(showAll: boolean): string {
+  if (showAll) {
+    return "Hide Ineligible Configurations";
+  }
+  return "Show All Configurations";
+}
+
+/**
+ * The search of upstream, which Ctrl+F focuses, with a clear button while it has text, and the
+ * button that shows the options that the build does not use.
+ */
+function ConfigSearchBox({
+  query,
+  showAll,
+  onChange,
+  onToggle,
+}: ConfigSearchBoxProps): JSX.Element {
+  const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    function focusSearch(event: KeyboardEvent): void {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        input.current?.focus();
+      }
+    }
+    document.addEventListener("keydown", focusSearch);
+    return (): void => {
+      document.removeEventListener("keydown", focusSearch);
+    };
+  }, []);
+
   return (
-    <div className="config-search">
-      <div className="form-row">
+    <div className="form-row config-search">
+      <div className="config-search-field">
         <input
+          ref={input}
           type="search"
-          aria-label="Search config options"
-          placeholder="Search config options"
+          aria-label="Search"
+          placeholder="Search"
+          maxLength={SEARCH_LIMIT}
           value={query}
           onChange={(event) => {
             onChange(event.target.value);
           }}
         />
-        <button
-          type="button"
-          disabled={query === ""}
-          onClick={() => {
-            onChange("");
-          }}
-        >
-          Clear
-        </button>
+        {query !== "" && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            onClick={() => {
+              onChange("");
+              input.current?.focus();
+            }}
+          >
+            ×
+          </button>
+        )}
       </div>
-      {!anyMatch && (
-        <p className="muted" role="status">
-          {`No config options match "${query.trim()}".`}
-        </p>
-      )}
+      <button type="button" onClick={onToggle}>
+        {toggleLabel(showAll)}
+      </button>
     </div>
   );
 }

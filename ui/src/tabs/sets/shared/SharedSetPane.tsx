@@ -5,6 +5,8 @@ import type { SetDrag } from "../manager/set-drag";
 import { SetList } from "../manager/SetList";
 import type { SetPromptInput } from "../manager/SetPrompt";
 import type { SharedItemSet } from "../../../backend/build-files/item-sets/types";
+import { slotsTooltip } from "./use-shared-item-sets";
+import { usePaneShortcuts } from "../manager/use-set-list";
 
 interface SharedSetControls {
   readonly library: SharedItemSets;
@@ -18,6 +20,7 @@ interface SharedSetPaneProps {
 }
 
 interface SharedPaneState {
+  readonly bindPane: (element: HTMLElement | null) => void;
   readonly selectedId: number | undefined;
   readonly handleSelect: (id: number) => void;
   readonly handleRename: (id: number) => void;
@@ -64,8 +67,10 @@ async function dropSet(
   }
 }
 
-function useSharedPane({ controls, onPrompt }: SharedSetPaneProps): SharedPaneState {
-  const [selectedId, setSelectedId] = useState<number>();
+function useSharedPrompts({ controls, onPrompt }: SharedSetPaneProps): {
+  readonly handleRename: (id: number) => void;
+  readonly handleRemove: (id: number) => void;
+} {
   const { commands, library } = controls;
   const sets = library.sets ?? EMPTY_SETS;
   const handleRename = useCallback(
@@ -97,6 +102,13 @@ function useSharedPane({ controls, onPrompt }: SharedSetPaneProps): SharedPaneSt
     },
     [commands, library, onPrompt, sets],
   );
+  return { handleRemove, handleRename };
+}
+
+function useSharedPane(props: SharedSetPaneProps): SharedPaneState {
+  const [selectedId, setSelectedId] = useState<number>();
+  const sets = props.controls.library.sets ?? EMPTY_SETS;
+  const { handleRemove, handleRename } = useSharedPrompts(props);
   const handleRenameSelected = useCallback(() => {
     if (selectedId !== undefined) {
       handleRename(selectedId);
@@ -107,17 +119,20 @@ function useSharedPane({ controls, onPrompt }: SharedSetPaneProps): SharedPaneSt
       handleRemove(selectedId);
     }
   }, [handleRemove, selectedId]);
-  const tooltip = useCallback(
-    (id: number) => sets.find((entry) => entry.id === id)?.slots.join("\n"),
-    [sets],
-  );
+  const tooltip = useCallback((id: number) => slotsTooltip(sets, id), [sets]);
+  const bindPane = usePaneShortcuts({
+    onDelete: handleRemove,
+    onRename: handleRename,
+    selected: selectedId,
+  });
   const handleDrop = useCallback(
     (drag: SetDrag, target: number | undefined) => {
-      void dropSet(controls, drag, target);
+      void dropSet(props.controls, drag, target);
     },
-    [controls],
+    [props.controls],
   );
   return {
+    bindPane,
     handleDrop,
     handleRemove,
     handleRemoveSelected,
@@ -130,10 +145,10 @@ function useSharedPane({ controls, onPrompt }: SharedSetPaneProps): SharedPaneSt
 }
 
 function SharedSetPane(props: SharedSetPaneProps): JSX.Element {
-  const state = useSharedPane(props);
+  const { bindPane, ...state } = useSharedPane(props);
   const { error, sets } = props.controls.library;
   return (
-    <div className="set-manager-pane">
+    <div ref={bindPane} className="set-manager-pane">
       <div className="set-actions">
         <button
           type="button"

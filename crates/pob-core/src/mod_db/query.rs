@@ -27,14 +27,20 @@ fn source_key(source: &str) -> Option<&str> {
 }
 
 /// Returns `true` when `m` passes the type, flag, keyword, and source filters of `cfg`.
-fn matches_filters(m: &Mod, mod_type: Option<ModType>, cfg: &EvalConfig) -> bool {
+fn matches_filters(
+    m: &Mod,
+    mod_type: Option<ModType>,
+    cfg: &EvalConfig,
+    check_source: bool,
+) -> bool {
     mod_type.is_none_or(|t| m.mod_type == t)
         && cfg.flags.contains(m.flags)
         && KeywordFlags::matches(cfg.keyword_flags, m.keyword_flags)
-        && cfg
-            .source
-            .as_deref()
-            .is_none_or(|wanted| m.source.as_deref().and_then(source_key) == Some(wanted))
+        && (!check_source
+            || cfg
+                .source
+                .as_deref()
+                .is_none_or(|wanted| m.source.as_deref().and_then(source_key) == Some(wanted)))
 }
 
 /// Calls `f` for each modifier named `name` in `level` that passes the filters.
@@ -45,8 +51,19 @@ fn visit(
     cfg: &EvalConfig,
     f: &mut dyn FnMut(&Mod),
 ) {
+    visit_with_source_check(level, name, mod_type, cfg, true, f);
+}
+
+fn visit_with_source_check(
+    level: &dyn ModStore,
+    name: &str,
+    mod_type: Option<ModType>,
+    cfg: &EvalConfig,
+    check_source: bool,
+    f: &mut dyn FnMut(&Mod),
+) {
     level.visit_mods(name, &mut |m| {
-        if matches_filters(m, mod_type, cfg) {
+        if matches_filters(m, mod_type, cfg, check_source) {
             f(m);
         }
     });
@@ -148,11 +165,19 @@ pub(crate) fn flag(level: &dyn ModStore, names: &[&str], cfg: &EvalConfig) -> bo
 }
 
 fn flag_level(ctx: &dyn ModStore, level: &dyn ModStore, names: &[&str], cfg: &EvalConfig) -> bool {
+    let check_source = !cfg.ignore_source_in_check_conditions;
     let mut found = false;
     for name in names {
-        visit(level, name, Some(ModType::Flag), cfg, &mut |m| {
-            found = found || value_of(ctx, m, cfg, None).is_some_and(|v| v.is_truthy());
-        });
+        visit_with_source_check(
+            level,
+            name,
+            Some(ModType::Flag),
+            cfg,
+            check_source,
+            &mut |m| {
+                found = found || value_of(ctx, m, cfg, None).is_some_and(|v| v.is_truthy());
+            },
+        );
         if found {
             return true;
         }
