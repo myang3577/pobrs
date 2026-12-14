@@ -98,6 +98,7 @@ const VALID_BUILD_VIEW = {
     timeless_nodes: [],
   },
   tree_specs: [{ id: 1, older_version: null, title: "Default" }],
+  tree_versions: null,
   view_state: DEFAULT_VIEW_STATE,
   visible_config_options: [],
   warnings: [],

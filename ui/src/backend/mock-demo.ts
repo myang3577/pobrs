@@ -172,6 +172,11 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     cluster_graph: { edges: [], nodes: [] },
     tree_annotations: demoTreeAnnotations(game, evaluated),
     tree_version: TREE_VERSIONS[game],
+    tree_versions: {
+      options: [{ version: TREE_VERSIONS[game], label: TREE_VERSIONS[game].replace("_", ".") }],
+      active: TREE_VERSIONS[game],
+      target: TREE_VERSIONS[game],
+    },
     config: [
       { kind: "text", name: "enemyIsBoss", value: "Pinnacle" },
       { kind: "bool", name: "usePowerCharges", value: "true" },

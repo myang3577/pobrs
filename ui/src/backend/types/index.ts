@@ -20,6 +20,7 @@ import type {
   PassiveAttribute,
   PassiveTreeAnnotations,
   TreeGraphView,
+  TreeVersions,
 } from "./tree";
 import type {
   BaseItemOption,
@@ -239,6 +240,8 @@ interface BuildView {
   readonly is_dirty: boolean;
   /** Passive tree version of the active spec. A change means the tree graph must reload. */
   readonly tree_version: string | null;
+  /** The tree versions of the version drop-down. `null` without game data. */
+  readonly tree_versions: TreeVersions | null;
 }
 
 /** Result of `import_build`. */
@@ -564,6 +567,8 @@ export type {
   TreeGroupBackgroundView,
   TreeNodeKind,
   TreeNodeView,
+  TreeVersionOption,
+  TreeVersions,
   VariantRequirement,
   WeaponSetCounts,
 } from "./tree";

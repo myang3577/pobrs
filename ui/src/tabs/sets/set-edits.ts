@@ -15,6 +15,8 @@ interface SetEdits {
     title: string | null,
     activate: boolean,
   ) => Promise<boolean>;
+  readonly handleConvertAllTreeSpecs: (version: string) => Promise<boolean>;
+  readonly handleConvertTreeSpec: (version: string, keepOriginal: boolean) => Promise<boolean>;
   readonly handleDeleteSet: (kind: SetKind, setId: number) => Promise<boolean>;
   readonly handleDuplicateSet: (input: DuplicateSetInput) => Promise<boolean>;
   readonly handleMoveSet: (kind: SetKind, from: number, to: number) => Promise<boolean>;
@@ -29,6 +31,10 @@ function createSetEdits(client: IpcClient, edit: EditFn): SetEdits {
   return {
     handleAddSharedItemSet: async (id, position) =>
       edit(async () => client.addSharedItemSet(id, position)),
+    handleConvertAllTreeSpecs: async (version) =>
+      edit(async () => client.convertAllTreeSpecs(version)),
+    handleConvertTreeSpec: async (version, keepOriginal) =>
+      edit(async () => client.convertTreeSpec(version, keepOriginal)),
     handleCreateSet: async (kind, title, activate) =>
       edit(async () => client.createSet(kind, title, activate)),
     handleDeleteSet: async (kind, setId) => edit(async () => client.deleteSet(kind, setId)),
