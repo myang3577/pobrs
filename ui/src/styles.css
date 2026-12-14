@@ -350,29 +350,6 @@ th button {
   font-weight: 600;
 }
 
-.tree-alloc-mode {
-  display: flex;
-}
-
-.tree-alloc-mode button {
-  border-radius: 0;
-}
-
-.tree-alloc-mode button:first-child {
-  border-radius: 4px 0 0 4px;
-}
-
-.tree-alloc-mode button:last-child {
-  border-radius: 0 4px 4px 0;
-}
-
-.tree-alloc-mode button[aria-pressed="true"] {
-  background: #252a36;
-  border-color: var(--accent);
-  color: var(--accent);
-  font-weight: 600;
-}
-
 .header-actions {
   position: relative;
   display: flex;
@@ -982,18 +959,21 @@ td {
   gap: 0.3rem;
 }
 
-.tree-jewels-panel {
-  min-width: 22rem;
-  padding: 0.6rem;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-}
-
 .tree-stage {
   position: relative;
   flex: 1;
   min-height: 0;
+}
+
+/* The PoE 2 allocation mode band of upstream at the bottom of the tree. */
+.tree-alloc-mode-band {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 0.1rem 0.15rem;
+  color: #fff;
+  pointer-events: none;
 }
 
 .tree-empty {
@@ -1020,28 +1000,6 @@ td {
   display: flex;
   align-items: flex-end;
   gap: 0.5rem;
-}
-
-.power-legend {
-  display: flex;
-  gap: 0.6rem;
-  margin: 0;
-  padding: 0;
-  font-size: 0.8rem;
-  list-style: none;
-}
-
-.power-legend li {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-}
-
-.power-swatch {
-  display: inline-block;
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 50%;
 }
 
 .power-report {
@@ -1676,24 +1634,6 @@ button.danger {
 .set-actions button {
   padding: 0.15rem 0.5rem;
   font-size: 0.85rem;
-}
-
-.jewel-sockets {
-  display: grid;
-  gap: 0.4rem;
-  max-height: 10rem;
-  overflow-y: auto;
-}
-
-.jewel-sockets h2 {
-  margin: 0;
-}
-
-.jewel-socket {
-  align-items: center;
-  display: flex;
-  gap: 0.75rem;
-  justify-content: space-between;
 }
 
 .stat-delta {
@@ -2408,18 +2348,6 @@ button.danger {
   min-width: 0;
 }
 
-.tree-compare-bar {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.tree-compare-legend {
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-
 .compare-added {
   color: #3fd07a;
 }
@@ -2660,10 +2588,6 @@ button.danger {
   font-weight: 600;
 }
 
-.tree-reset {
-  display: flex;
-}
-
 /* Inline confirm step of destructive actions. */
 .confirm-inline {
   align-items: center;
@@ -2833,8 +2757,7 @@ button.danger {
 
 .tree-toolbar button,
 .tree-toolbar select,
-.tree-toolbar input,
-.tree-jewels > summary {
+.tree-toolbar input {
   padding: 0.15rem 0.45rem;
 }
 
@@ -2874,27 +2797,6 @@ button.danger {
 
 .tree-toolbar .tree-spec-row {
   gap: 0.3rem 0.5rem;
-}
-
-/* Popovers open upward from the bar, not from their button, so they fit when the bar wraps. */
-.tree-jewels-panel {
-  position: absolute;
-  bottom: calc(100% + 0.4rem);
-  z-index: 20;
-  max-width: calc(100% - 1rem);
-  right: 0.5rem;
-}
-
-.tree-jewels > summary {
-  list-style: none;
-  cursor: pointer;
-  background: var(--panel-2);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-}
-
-.tree-jewels > summary::-webkit-details-marker {
-  display: none;
 }
 
 .toast-stack {

@@ -4,7 +4,7 @@
 // Indexes and 1-based set IDs read clearer as literals; short ternaries keep helpers flat.
 /* oxlint-disable eslint/no-magic-numbers */
 
-import type { BuildView, NamedSetSummary, SetKind } from "../../types";
+import type { BuildView, NamedSetSummary, SetKind, TreeSpecSummary } from "../../types";
 
 type SetFields = Pick<
   BuildView,
@@ -22,10 +22,11 @@ type SetFields = Pick<
 >;
 
 const DEFAULT_SET: readonly NamedSetSummary[] = [{ id: 1, title: "Default" }];
+const DEFAULT_SPEC: readonly TreeSpecSummary[] = [{ id: 1, title: "Default", older_version: null }];
 
 /** The sets of a new build: one of each kind. */
 const BLANK_SETS: SetFields = {
-  tree_specs: DEFAULT_SET,
+  tree_specs: DEFAULT_SPEC,
   active_spec: 1,
   item_sets: DEFAULT_SET,
   active_item_set: 1,
@@ -41,7 +42,7 @@ const BLANK_SETS: SetFields = {
 /** The sets of the demo build: two of each kind. */
 const DEMO_SETS: SetFields = {
   ...BLANK_SETS,
-  tree_specs: [...DEFAULT_SET, { id: 2, title: "Tree 2" }],
+  tree_specs: [...DEFAULT_SPEC, { id: 2, title: "Tree 2", older_version: null }],
   item_sets: [...DEFAULT_SET, { id: 2, title: "Set 2" }],
   skill_sets: [...DEFAULT_SET, { id: 2, title: "Set 2" }],
   config_sets: [...DEFAULT_SET, { id: 2, title: "Set 2" }],
@@ -179,11 +180,32 @@ function resolvePostDelete(
   return { nextActive: resolveIdPostDelete(filtered, ids), nextSets: filtered };
 }
 
+/**
+ * A new set. A tree spec of the mock uses the target tree, and one without a title is `Default`.
+ */
+function newSet(
+  kind: SetKind,
+  id: number,
+  title: string | null,
+): NamedSetSummary | TreeSpecSummary {
+  if (kind === "tree_spec") {
+    return { id, older_version: null, title: title ?? "Default" };
+  }
+  if (title !== null) {
+    return { id, title };
+  }
+  if (id === 1) {
+    return { id, title: "Default" };
+  }
+  return { id, title: `${SET_META[kind].prefix} ${id}` };
+}
+
 export {
   BLANK_SETS,
   DEMO_SETS,
   SET_META,
   loadoutsOf,
+  newSet,
   nextId,
   requireSet,
   resolvePostDelete,

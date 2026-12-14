@@ -69,8 +69,8 @@ function pickSets(sets: LoadoutSets): LoadoutSets {
 }
 
 /** The sets of a kind in the build, as `[id, title]` options. */
-function setsOf(build: BuildView, key: LoadoutKey): BuildView["tree_specs"] {
-  const lists: Readonly<Record<LoadoutKey, BuildView["tree_specs"]>> = {
+function setsOf(build: BuildView, key: LoadoutKey): BuildView["item_sets"] {
+  const lists: Readonly<Record<LoadoutKey, BuildView["item_sets"]>> = {
     config_set: build.config_sets,
     item_set: build.item_sets,
     skill_set: build.skill_sets,

@@ -6,6 +6,9 @@
 
 // Test helpers branch on the DOM state that they wait for.
 
+// The IPC client is a mutable type that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
 import {
   POE1_XML,
   currentBuild,
@@ -19,10 +22,19 @@ import {
 } from "./test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
+import type { IpcClient } from "../backend/types";
 
 async function expectChecked(label: string, checked: boolean): Promise<void> {
   await vi.waitFor(() => {
     expect(screen.getByLabelText<HTMLInputElement>(label).checked).toBe(checked);
+  });
+}
+
+/** Waits until the build allocates `count` nodes, the class start included. */
+async function expectAllocated(client: IpcClient, count: number): Promise<void> {
+  await vi.waitFor(async () => {
+    const build = await currentBuild(client);
+    expect(build.allocated_nodes).toHaveLength(count);
   });
 }
 
@@ -33,24 +45,28 @@ function lifeText(): string | null | undefined {
 
 describe("interactive editing", () => {
   it("allocates and unallocates a node with a click and recalculates stats", async () => {
-    await renderLoadedPoe1();
+    const client = await renderLoadedPoe1();
     expect(lifeText()).toContain("4,210");
     openTab("Tree");
     const canvas = await screen.findByLabelText("Passive tree");
-    expect(screen.getByText(/9 nodes · 4 allocated/u)).toBeInstanceOf(HTMLElement);
+    await expectAllocated(client, 4);
 
     // The demo build allocates nodes 1 to 4. The keystone, node 6, is not allocated. A click
     // Allocates the path 5, 6.
     const point = await nodePoint("keystone");
     fireEvent.mouseDown(canvas, point);
     fireEvent.mouseUp(canvas, point);
-    await screen.findByText(/9 nodes · 6 allocated/u);
-    expect(lifeText()).toContain("4,230");
+    await expectAllocated(client, 6);
+    await vi.waitFor(() => {
+      expect(lifeText()).toContain("4,230");
+    });
 
     fireEvent.mouseDown(canvas, point);
     fireEvent.mouseUp(canvas, point);
-    await screen.findByText(/9 nodes · 5 allocated/u);
-    expect(lifeText()).toContain("4,220");
+    await expectAllocated(client, 5);
+    await vi.waitFor(() => {
+      expect(lifeText()).toContain("4,220");
+    });
   });
 
   it("does not toggle a node when the pointer drags", async () => {

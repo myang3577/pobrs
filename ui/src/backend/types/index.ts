@@ -126,6 +126,15 @@ interface NamedSetSummary {
   readonly title: string;
 }
 
+/** One passive tree spec, as upstream `TreeTab:GetSpecList` lists it. */
+interface TreeSpecSummary extends NamedSetSummary {
+  /**
+   * Display of the tree version when the spec does not use the target tree. Upstream shows it
+   * before the title as `[version] `. `null` for the target tree or without game data.
+   */
+  readonly older_version: string | null;
+}
+
 /** Everything the UI shows about the active build. */
 interface BuildView {
   readonly game: Game;
@@ -210,7 +219,7 @@ interface BuildView {
   /** Positioned cluster jewel nodes and edges for `PoE` 1 builds (empty for `PoE` 2). */
   readonly cluster_graph: ClusterGraphView;
   readonly tree_annotations: PassiveTreeAnnotations;
-  readonly tree_specs: readonly NamedSetSummary[];
+  readonly tree_specs: readonly TreeSpecSummary[];
   /** 1-based position of the active tree spec. */
   readonly active_spec: number;
   readonly item_sets: readonly NamedSetSummary[];
@@ -414,6 +423,7 @@ export type {
   GameInfo,
   IpcClient,
   NamedSetSummary,
+  TreeSpecSummary,
   PickRequest,
   RestoreError,
   SetKind,

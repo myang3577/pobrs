@@ -157,8 +157,9 @@ async function centerTreeNode(
 ): Promise<{ readonly x: number; readonly y: number }> {
   const canvas = page.getByLabel("Passive tree");
   await expect(canvas).toBeVisible();
-  await page.getByPlaceholder("Search nodes...").fill(query);
-  await page.getByRole("button", { name: "Next" }).click();
+  const search = page.getByRole("searchbox", { name: "Search nodes" });
+  await search.fill(query);
+  await search.press("Enter");
   return expectCenteredNode(canvas, tooltipName);
 }
 
@@ -183,6 +184,11 @@ async function discardToNewBuild(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Don't Save" }).click();
   await expectHeader(page, { className: "Marauder", level: 1 });
   await expect(page.getByText("Unsaved changes")).toBeHidden();
+}
+
+/** Checks the passive points of the top bar: the allocated nodes without the class start. */
+async function expectPassivePoints(page: Page, points: number): Promise<void> {
+  await expect(page.getByText(new RegExp(`^Allocated: ${points} /`, "u"))).toBeVisible();
 }
 
 /** Checks that the sidebar stat `label` (an exact label) shows exactly `value`. */
@@ -212,6 +218,7 @@ export {
   expectHeader,
   escapeRegExp,
   expectCenteredNode,
+  expectPassivePoints,
   expectSidebarStat,
   isCanvasPainted,
   loadGameData,

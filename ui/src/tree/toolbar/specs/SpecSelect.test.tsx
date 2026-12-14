@@ -1,3 +1,6 @@
+// Tauri payloads use null for Option::None.
+/* oxlint-disable unicorn/no-null */
+
 import type { BuildView, IpcClient } from "../../../backend/types";
 import {
   POE1_XML,
@@ -16,8 +19,8 @@ import { createElement } from "react";
 import { createMockClient } from "../../../backend/mock-backend";
 
 const ONE_FETCH = 1;
-const MAPPING = { id: 1, title: "Mapping" };
-const LEVELING = { id: 2, title: "Leveling" };
+const MAPPING = { id: 1, older_version: null, title: "Mapping" };
+const LEVELING = { id: 2, older_version: null, title: "Leveling" };
 const SETS = [MAPPING, LEVELING];
 
 function tooltip(id: number): TreeSpecTooltip {
@@ -86,6 +89,28 @@ describe(SpecSelect, () => {
     expect(screen.getByText("2 Ascendancy nodes to be refunded.")).toBeDefined();
     fireEvent.mouseOver(screen.getByRole("option", { name: "Mapping" }));
     await expect(screen.findByText("Class: Marauder")).resolves.toBeDefined();
+  });
+
+  it("lists the specs like upstream, with the version of an older tree", () => {
+    render(
+      createElement(SpecSelect, {
+        active: 2,
+        loadSpecTooltip: undefined,
+        onManageSpecs: vi.fn<() => void>(),
+        onSelect: vi.fn<() => Promise<boolean>>(),
+        revision: "0:0",
+        sets: [MAPPING, { id: 2, older_version: "3.29", title: "Old" }],
+      }),
+    );
+    const select = screen.getByRole("combobox", { name: "Tree Spec" });
+    expect(select.textContent).toBe("[3.29] Old");
+    expect(screen.queryByText("Tree Spec")).toBeNull();
+    fireEvent.click(select);
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toStrictEqual([
+      "Mapping",
+      "[3.29] Old",
+      "Manage trees... (ctrl-m)",
+    ]);
   });
 
   it("opens the manager from its dropdown entry by keyboard", () => {

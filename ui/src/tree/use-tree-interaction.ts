@@ -14,7 +14,6 @@ import type {
   TreeGraphView,
   TreeJewelSocketView,
 } from "../backend/types";
-import type { ReactNode, RefObject } from "react";
 import type { SavedTreeViewProps, SpecStep } from "./toolbar/use-tree-view";
 import {
   useAllocMode,
@@ -28,6 +27,7 @@ import {
 import { useNodeClicks, useTracedChoices } from "./pointer/use-node-clicks";
 import { useSavedTreeView, useTreeView } from "./toolbar/use-tree-view";
 import type { NodeChoices } from "./choices/tree-choice-edits";
+import type { RefObject } from "react";
 import type { TreeDrawing } from "./use-tree-drawing";
 import { useCanvasSize } from "./use-canvas-size";
 import { useTreeHitOptions } from "./use-tree-drawing";
@@ -91,8 +91,6 @@ interface TreeCanvasProps {
   readonly specCompare?: TreeDrawing["specCompare"] | undefined;
   /** The choices that the nodes of the game offer. */
   readonly nodeChoices?: NodeChoices | undefined;
-  /** Controls of the tab at the start of the bar under the tree. */
-  readonly toolbarExtras?: ReactNode;
   /** Activates the previous (`-1`) or next (`1`) tree spec. Absent without specs. */
   readonly onStepSpec?: ((step: SpecStep) => void) | undefined;
   /** Opens the tree spec manager. Absent without specs. */
@@ -102,7 +100,6 @@ interface TreeCanvasProps {
 interface TreeInteraction {
   readonly allocMode: AllocMode;
   readonly choices: ReturnType<typeof useTracedChoices>;
-  readonly handleAllocMode: (mode: AllocMode) => void;
   readonly controls: ReturnType<typeof useTreeView>;
   /** The hovered node, unless a Shift trace rejects it. */
   readonly hover: ReturnType<typeof useTreePointer>["hover"];
@@ -159,7 +156,7 @@ function useTreeInteraction(
   const weaponSetCount = props.weaponSetCount ?? DEFAULT_WEAPON_SET_COUNT;
   const [allocMode, handleAllocMode] = useAllocMode(game, weaponSetCount);
   const size = useCanvasSize(stageRef);
-  const controls = useTreeView(tree.nodes, allocated, size);
+  const controls = useTreeView(tree.nodes, size);
   const nodePath = useNodePath({
     allocMode,
     allocated,
@@ -184,6 +181,7 @@ function useTreeInteraction(
     allocMode,
     choices,
     game,
+    onAllocMode: handleAllocMode,
     socketPopover,
     traceRef,
     tree,
@@ -235,7 +233,6 @@ function useTreeInteraction(
     allocMode,
     choices,
     controls,
-    handleAllocMode,
     hover,
     path: trace.nodes ?? previewAndPower.path,
     pointer,

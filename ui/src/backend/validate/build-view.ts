@@ -10,6 +10,7 @@ import type {
   GameInfo,
   NamedSetSummary,
   RestoreError,
+  TreeSpecSummary,
 } from "../types";
 import {
   expectArray,
@@ -111,6 +112,20 @@ function parseSetSummaries(
   });
 }
 
+function parseTreeSpecSummaries(
+  obj: Readonly<Record<string, unknown>>,
+  command: string,
+): readonly TreeSpecSummary[] {
+  return expectArray(obj, "tree_specs", command).map((entry, idx) => {
+    const spec = expectRecord(entry, command, `tree_specs[${idx}]`);
+    return {
+      id: expectNumber(spec, "id", command),
+      older_version: expectNullableString(spec, "older_version", command),
+      title: expectString(spec, "title", command),
+    };
+  });
+}
+
 function parseBuildView(value: unknown, command: string): BuildView {
   const obj = expectRecord(value, command, "response");
   return {
@@ -169,7 +184,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
     stats: parseStatMap(obj, "stats", command),
     strings: parseStringMap(obj, "strings", command),
     supported_breakdown_stats: parseStringArray(obj, "supported_breakdown_stats", command),
-    tree_specs: parseSetSummaries(obj, "tree_specs", command),
+    tree_specs: parseTreeSpecSummaries(obj, command),
     tree_version: expectNullableString(obj, "tree_version", command),
     view_state: parseSavedViewState(obj["view_state"], command),
     visible_config_options: parseStringArray(obj, "visible_config_options", command),

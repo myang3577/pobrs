@@ -28,7 +28,7 @@ async function selectTreeSpec(
 async function openSetManager(page: SetPage, label: SetLabel): Promise<Locator> {
   if (label === "Tree Spec") {
     await treeSpecSelect(page).click();
-    await page.getByRole("option", { name: "Manage trees... (Ctrl+M)" }).click();
+    await page.getByRole("option", { name: "Manage trees... (ctrl-m)" }).click();
     return page.getByRole("dialog", { name: "Manage Passive Trees" });
   }
   await page.getByRole("button", { exact: true, name: "Manage..." }).click();

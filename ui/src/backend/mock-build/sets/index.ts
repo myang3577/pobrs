@@ -14,7 +14,7 @@ import type {
   NamedSetSummary,
   SetKind,
 } from "../../types";
-import { SET_META, nextId, requireSet, resolvePostDelete, trimmedTitle } from "./metadata";
+import { SET_META, newSet, nextId, requireSet, resolvePostDelete, trimmedTitle } from "./metadata";
 import type { SetSnapshot, SetSnapshots } from "./snapshots";
 import {
   applySnapshot,
@@ -65,10 +65,7 @@ function createSet(
   const meta = SET_META[args.kind];
   const sets = build[meta.listKey];
   const id = nextId(sets, meta.positional);
-  const nextSets = [
-    ...sets,
-    { id, title: trimmedTitle(args.title) ?? (id === 1 ? "Default" : `${meta.prefix} ${id}`) },
-  ];
+  const nextSets = [...sets, newSet(args.kind, id, trimmedTitle(args.title))];
   const currentActive = build[meta.activeKey];
   const snapshots = getSetSnapshots(build);
   if (!args.activate) {
@@ -89,7 +86,7 @@ function duplicateSet(build: BuildView, input: DuplicateSetInput): BuildView {
   const id = nextId(sets, meta.positional);
   const nextSets = [
     ...sets,
-    { id, title: trimmedTitle(input.title) ?? `${existing.title} (Copy)` },
+    { ...existing, id, title: trimmedTitle(input.title) ?? `${existing.title} (Copy)` },
   ];
   const currentActive = build[meta.activeKey];
   const snapshots = getSetSnapshots(build);
@@ -122,9 +119,9 @@ function renameSet(
   const meta = SET_META[args.kind];
   const sets = build[meta.listKey];
   requireSet(meta.label, sets, args.setId);
-  const nextSets = sets.map((set) =>
-    set.id === args.setId ? { id: set.id, title: trimmed } : set,
-  );
+  // A tree spec keeps its tree version. The set lists are short.
+  // oxlint-disable-next-line oxc/no-map-spread
+  const nextSets = sets.map((set) => (set.id === args.setId ? { ...set, title: trimmed } : set));
   return commitSetUpdate(build, args.kind, {
     nextActive: build[meta.activeKey],
     nextSets,
@@ -216,10 +213,10 @@ function moveTreeSpec(build: BuildView, from: number, to: number): BuildView {
   });
   return commitSetUpdate(build, "tree_spec", {
     nextActive: order.indexOf(build.active_spec) + 1,
-    nextSets: order.map((id, index) => ({
-      id: index + 1,
-      title: build.tree_specs[id - 1]?.title ?? "",
-    })),
+    nextSets: order.flatMap((id, index) => {
+      const spec = build.tree_specs[id - 1];
+      return spec === undefined ? [] : [{ ...spec, id: index + 1 }];
+    }),
     snapshots: { ...snapshots, tree_spec: Object.fromEntries(moved) },
   });
 }

@@ -97,7 +97,7 @@ const VALID_BUILD_VIEW = {
     threshold_sockets: [],
     timeless_nodes: [],
   },
-  tree_specs: [{ id: 1, title: "Default" }],
+  tree_specs: [{ id: 1, older_version: null, title: "Default" }],
   view_state: DEFAULT_VIEW_STATE,
   visible_config_options: [],
   warnings: [],

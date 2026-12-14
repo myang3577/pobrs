@@ -78,7 +78,7 @@ pub use sets::{
     ComparePowerCategories, ComparePowerCategory, ComparePowerReport, ComparePowerRow,
     ComparePowerSnapshot, ComparedBuildList, ComparedItemPlace, LoadoutSelection, NamedLoadout,
     SetKind, SpecRefund, SpecSwitch, TreeSpecRow, TreeSpecTooltip, named_loadouts,
-    set_display_title,
+    older_tree_version, set_display_title,
 };
 
 use crate::evaluate::active_spec;

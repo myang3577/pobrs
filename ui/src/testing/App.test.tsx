@@ -188,7 +188,6 @@ describe("workbench", () => {
     await importBuild(POE1_XML);
     openTab("Tree");
     const canvas = await screen.findByLabelText("Passive tree");
-    expect(screen.getByText(/9 nodes · 4 allocated/u)).toBeInstanceOf(HTMLElement);
 
     fireEvent.mouseMove(canvas, await nodePoint("notable"));
     const tooltip = await screen.findByRole("tooltip");
@@ -196,15 +195,6 @@ describe("workbench", () => {
 
     fireEvent.mouseLeave(canvas);
     expect(screen.queryByRole("tooltip")).toBeNull();
-  });
-
-  it("counts tree search matches", async () => {
-    await renderApp();
-    await loadData("PoE 1");
-    openTab("Tree");
-    const search = await screen.findByLabelText("Search nodes");
-    fireEvent.change(search, { target: { value: "keystone" } });
-    expect(screen.getByText(/1 matches/u)).toBeInstanceOf(HTMLElement);
   });
 
   it("sorts null calc values deterministically", async () => {

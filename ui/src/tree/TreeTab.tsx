@@ -4,10 +4,10 @@ import type { IpcClient, TreeGraphView, TreeSpecDiff } from "../backend/types";
 import type { TreeScene, TreeSceneInput } from "./draw/scene/use-tree-scene";
 import type { JSX } from "react";
 import { TreeArtContext } from "../assets/tree-sprites/tree-art";
-import type { TreeBarExtrasProps } from "./overlay/tools/tree-bar-extras";
+import type { TreeBarControlsProps } from "./overlay/tools/tree-bar-controls";
 import { TreeCanvas } from "./TreeCanvas";
 import type { TreeCanvasProps } from "./use-tree-interaction";
-import { treeBarExtras } from "./overlay/tools/tree-bar-extras";
+import { treeBarControls } from "./overlay/tools/tree-bar-controls";
 import { useTreeScene } from "./draw/scene/use-tree-scene";
 import { useTreeSpecs } from "./toolbar/specs/use-tree-specs";
 
@@ -19,13 +19,11 @@ interface TreeTabProps
       | "clusterSockets"
       | "jewelRadii"
       | "onManageSpecs"
-      | "onSetTreeJewel"
       | "onStepSpec"
       | "specCompare"
-      | "toolbarExtras"
       | "tree"
     >,
-    Omit<TreeBarExtrasProps, "specCompare" | "specManager">,
+    Omit<TreeBarControlsProps, "specCompare" | "specManager">,
     TreeSceneInput {
   readonly tree: TreeGraphView | undefined;
   /** What a compared build of the Compare tab changes. It replaces the spec compare. */
@@ -40,7 +38,7 @@ interface TreeTabView extends TreeScene {
 
 function useTreeTabView(props: TreeTabProps): TreeTabView {
   const scene = useTreeScene(props);
-  const specs = useTreeSpecs(props, scene.mergedTree);
+  const specs = useTreeSpecs(props);
   return { ...scene, specs };
 }
 
@@ -51,7 +49,7 @@ function useTreeTabView(props: TreeTabProps): TreeTabView {
 function TreeTab(props: TreeTabProps): JSX.Element {
   const { game, hasBuild, onSetTreeJewel, tree } = props;
   const view = useTreeTabView(props);
-  const extras = treeBarExtras({
+  const controls = treeBarControls({
     ...props,
     specCompare: view.specs.compare,
     specManager: view.specs.manager,
@@ -63,7 +61,10 @@ function TreeTab(props: TreeTabProps): JSX.Element {
           <p className="muted tree-stage tree-empty">
             Load game data for the active game (Import/Export tab) to view its passive tree.
           </p>
-          <div className="tree-toolbar">{extras}</div>
+          <div className="tree-toolbar">
+            {controls.specs}
+            {controls.finder}
+          </div>
         </div>
       </section>
     );
@@ -101,7 +102,7 @@ function TreeTab(props: TreeTabProps): JSX.Element {
           computeNodePower={props.computeNodePower}
           specCompare={view.specs.compare.overlay}
           nodeChoices={props.nodeChoices}
-          toolbarExtras={extras}
+          barControls={controls}
           onManageSpecs={view.specs.manager.handleOpen}
           onStepSpec={view.specs.manager.handleStep}
         />

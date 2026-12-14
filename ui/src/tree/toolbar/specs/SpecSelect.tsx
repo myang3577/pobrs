@@ -4,11 +4,12 @@ import type { LoadSpecTooltip } from "./use-spec-tooltip";
 import { SetSelector } from "../../../tabs/sets/SetSelector";
 import type { SpecSelection } from "./use-spec-select";
 import { SpecTooltip } from "./SpecTooltip";
+import { specListText } from "./spec-row";
 import { useId } from "react";
 import { useSpecSelect } from "./use-spec-select";
 import { useSpecTooltip } from "./use-spec-tooltip";
 
-const MANAGE_LABEL = "Manage trees... (Ctrl+M)";
+const MANAGE_LABEL = "Manage trees... (ctrl-m)";
 const OPTION_TAB_INDEX = -1;
 
 interface SpecSelectProps extends SpecSelection {
@@ -56,8 +57,9 @@ function SpecSelect(props: SpecSelectProps): JSX.Element {
   const id = useId();
   const list = { active: state.activeIndex, id, pointed: state.pointed };
   const popupId = openId(state.open, id);
+  const activeSpec = props.sets[state.activeIndex];
   return (
-    <SetSelector label="Tree Spec">
+    <SetSelector label="">
       <div
         className="spec-select-anchor"
         onBlur={state.handleBlur}
@@ -75,7 +77,7 @@ function SpecSelect(props: SpecSelectProps): JSX.Element {
           onClick={state.handleClick}
           onKeyDown={state.handleKey}
         >
-          {props.sets[state.activeIndex]?.title}
+          {activeSpec !== undefined && specListText(activeSpec)}
         </button>
         {state.open && (
           <div
@@ -91,7 +93,7 @@ function SpecSelect(props: SpecSelectProps): JSX.Element {
             onClick={state.handlePickOption}
           >
             <ul role="presentation">
-              {props.sets.map((set, index) => renderOption(set.title, index, list))}
+              {props.sets.map((set, index) => renderOption(specListText(set), index, list))}
               {props.onManageSpecs !== undefined &&
                 renderOption(MANAGE_LABEL, props.sets.length, list)}
             </ul>
@@ -107,4 +109,4 @@ function SpecSelect(props: SpecSelectProps): JSX.Element {
   );
 }
 
-export { SpecSelect };
+export { MANAGE_LABEL, SpecSelect };

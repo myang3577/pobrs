@@ -91,8 +91,8 @@ pub use state::{
     gem_is_persistent_buff, gem_is_support, gem_part_count, gem_ranking_workers, gem_skill,
     gem_spec_color, group_active_skill_options, group_source, is_attribute_node, is_granted_gem,
     is_jewel_text, item_controls_meta, item_craft_state, item_craft_state_with_data,
-    named_loadouts, node_power_workers, node_tattoos, optimise_sockets_states, rank_anoints,
-    set_display_title, vaal_gem_skills,
+    named_loadouts, node_power_workers, node_tattoos, older_tree_version, optimise_sockets_states,
+    rank_anoints, set_display_title, vaal_gem_skills,
 };
 
 #[cfg(test)]
