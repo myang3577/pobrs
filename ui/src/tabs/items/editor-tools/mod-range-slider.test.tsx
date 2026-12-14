@@ -8,7 +8,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ItemRollableMod } from "../../../backend/types";
 import type { JSX } from "react";
-import { ModRangeRow } from "./ModRangeRow";
+import { ModRangeSlider } from "./ModRangeSlider";
 import { createDeferred } from "../../../testing/test-support";
 
 type CommitMod = (itemId: number, lineId: number, value: number) => Promise<boolean>;
@@ -24,11 +24,13 @@ function rollableMod(range: number): ItemRollableMod {
 }
 
 function row(range: number, onCommit: CommitMod): JSX.Element {
-  return <ModRangeRow itemId={7} mod={rollableMod(range)} disabled={false} onCommit={onCommit} />;
+  return (
+    <ModRangeSlider itemId={7} mod={rollableMod(range)} disabled={false} onCommit={onCommit} />
+  );
 }
 
 function slider(): HTMLInputElement {
-  return screen.getByLabelText<HTMLInputElement>("Roll for +(40-80) to maximum Life");
+  return screen.getByLabelText<HTMLInputElement>("Modifier roll");
 }
 
 async function settle(): Promise<void> {
@@ -37,7 +39,7 @@ async function settle(): Promise<void> {
   });
 }
 
-describe(ModRangeRow, () => {
+describe(ModRangeSlider, () => {
   it("sends a roll again after Undo returns the server range without a remount", async () => {
     const onCommit = vi.fn<CommitMod>().mockResolvedValue(true);
     // Legacy `<ModRange>` edits keep the item text, so the row stays mounted across edits.

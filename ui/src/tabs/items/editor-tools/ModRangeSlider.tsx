@@ -10,7 +10,7 @@ import type { JSX } from "react";
 
 const PERCENT_SCALE = 100;
 
-interface ModRangeRowProps {
+interface ModRangeSliderProps {
   readonly itemId: number;
   readonly mod: ItemRollableMod;
   readonly disabled: boolean;
@@ -47,7 +47,7 @@ function useRollSubmission({
   itemId,
   mod,
   onCommit,
-}: Pick<ModRangeRowProps, "itemId" | "mod" | "onCommit">): {
+}: Pick<ModRangeSliderProps, "itemId" | "mod" | "onCommit">): {
   readonly submittedRef: { readonly current: SubmittedRoll | undefined };
   readonly submit: (submitted: SubmittedRoll) => Promise<void>;
 } {
@@ -76,8 +76,11 @@ function useRollSubmission({
   return { submit, submittedRef };
 }
 
-/** Single modifier roll slider that commits on release or blur, never per pointer movement. */
-function ModRangeRow({ itemId, mod, disabled, onCommit }: ModRangeRowProps): JSX.Element {
+/**
+ * The roll slider of the chosen modifier line (upstream `displayItemRangeSlider`). It commits on
+ * release or blur, never on each pointer move.
+ */
+function ModRangeSlider({ itemId, mod, disabled, onCommit }: ModRangeSliderProps): JSX.Element {
   const committedPercent = toPercent(mod.range);
   const [draftPercent, setDraftPercent] = useState(committedPercent);
   const [trackedRange, setTrackedRange] = useState(mod.range);
@@ -97,28 +100,22 @@ function ModRangeRow({ itemId, mod, disabled, onCommit }: ModRangeRowProps): JSX
   }
 
   return (
-    <label className="mod-range-row">
-      <span className="mod-range-text">{mod.text}</span>
-      <span className="mod-range-control">
-        <input
-          type="range"
-          min={0}
-          max={100}
-          step={1}
-          aria-label={`Roll for ${mod.text}`}
-          value={draftPercent}
-          disabled={disabled}
-          onChange={(event) => {
-            setDraftPercent(Number(event.target.value));
-          }}
-          onPointerUp={commit}
-          onKeyUp={commit}
-          onBlur={commit}
-        />
-        <span className="mod-range-percent">{draftPercent}%</span>
-      </span>
-    </label>
+    <input
+      type="range"
+      min={0}
+      max={100}
+      step={1}
+      aria-label="Modifier roll"
+      value={draftPercent}
+      disabled={disabled}
+      onChange={(event) => {
+        setDraftPercent(Number(event.target.value));
+      }}
+      onPointerUp={commit}
+      onKeyUp={commit}
+      onBlur={commit}
+    />
   );
 }
 
-export { ModRangeRow };
+export { ModRangeSlider };

@@ -211,7 +211,10 @@ test("adjusts ModRange slider and switches Variant, Alt Variant, and Base Varian
   await equipCustomItem(page, "Body Armour", MULTI_VARIANT_TEXT);
   await editSlot(page, "Body Armour");
 
-  const slider = page.getByLabel(/Roll for \+\(40-80\) to maximum Life/u);
+  await displayItem(page)
+    .getByLabel("Modifier line")
+    .selectOption({ label: "+(40-80) to maximum Life" });
+  const slider = displayItem(page).getByLabel("Modifier roll");
   await expect(slider).toBeVisible();
   await slider.fill("100");
   await slider.blur();

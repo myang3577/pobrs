@@ -8,7 +8,6 @@ import type {
 import { AffixSlotControls } from "../editor-tools/crafting/affix/AffixSlotControls";
 import { ClusterPositions } from "../editor-tools/crafting/sections/ClusterPositions";
 import { CustomModifierSection } from "../editor-tools/crafting/custom/CustomModifierSection";
-import { FoulbornSection } from "../editor-tools/crafting/sections/FoulbornSection";
 import type { ItemControlHandlers } from "../editor-tools/item-edit-lock";
 import type { JSX } from "react";
 import { ModRangeControls } from "../editor-tools/ModRangeControls";
@@ -30,8 +29,8 @@ interface ItemModifierSectionsProps {
 
 /**
  * The affix drop-downs of a crafted item, the custom modifiers with "Add modifier..." and "Add
- * Crucible mod...", the cluster notable positions, the Foulborn modifiers, and the roll sections
- * of the display item.
+ * Crucible mod...", the cluster notable positions, and the modifier range section of the display
+ * item.
  */
 function ItemModifierSections({
   game,
@@ -70,12 +69,13 @@ function ItemModifierSections({
         onPatch={onPatch}
       />
       <ClusterPositions positions={craftState.cluster_notable_positions} />
-      <FoulbornSection mods={craftState.foulborn} disabled={disabled} onPatch={onPatch} />
       <ModRangeControls
         itemId={id}
         mods={controls.rollable_mods}
+        foulborn={craftState.foulborn}
         disabled={disabled}
         onSetModRange={handlers.handleSetItemModRange}
+        onPatch={onPatch}
       />
     </>
   );

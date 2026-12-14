@@ -294,10 +294,12 @@ describe(DisplayItemControls, () => {
   it("commits a mod-range slider on release, not on each change", () => {
     const { handlers, handleSetItemModRange } = makeHandlers();
     render(controlsOf({ controls: makeControls(), game: "poe2", handlers, id: 7 }));
-    const slider = screen.getByLabelText<HTMLInputElement>("Roll for +(40-80) to maximum Life");
-    expect(screen.getByText("50%")).toBeDefined();
+    const line = screen.getByLabelText<HTMLSelectElement>("Modifier line");
+    expect(line.selectedOptions[0]?.textContent).toBe("+(40-80) to maximum Life");
+    const slider = screen.getByLabelText<HTMLInputElement>("Modifier roll");
+    expect(slider.value).toBe("50");
     fireEvent.change(slider, { target: { value: "80" } });
-    expect(screen.getByText("80%")).toBeDefined();
+    expect(slider.value).toBe("80");
     expect(handleSetItemModRange).not.toHaveBeenCalled();
     fireEvent.pointerUp(slider);
     expect(handleSetItemModRange).toHaveBeenCalledExactlyOnceWith(7, 2, 0.8);
@@ -306,7 +308,7 @@ describe(DisplayItemControls, () => {
   it("sends one edit when release, key up, and blur follow before the edit resolves", () => {
     const { handlers, handleSetItemModRange } = makeHandlers();
     renderControls(handlers);
-    const slider = screen.getByLabelText<HTMLInputElement>("Roll for +(40-80) to maximum Life");
+    const slider = screen.getByLabelText<HTMLInputElement>("Modifier roll");
     fireEvent.change(slider, { target: { value: "80" } });
     fireEvent.pointerUp(slider);
     fireEvent.keyUp(slider);
@@ -324,7 +326,7 @@ describe(DisplayItemControls, () => {
     const { handlers, handleSetItemModRange } = makeHandlers();
     handleSetItemModRange.mockResolvedValueOnce(false);
     renderControls(handlers);
-    const slider = screen.getByLabelText<HTMLInputElement>("Roll for +(40-80) to maximum Life");
+    const slider = screen.getByLabelText<HTMLInputElement>("Modifier roll");
     fireEvent.change(slider, { target: { value: "80" } });
     fireEvent.pointerUp(slider);
     await act(async () => {
