@@ -7,6 +7,8 @@ import type {
   MinionChoices,
   MinionSource,
   MonsterCategory,
+  MonsterLevelBase,
+  MonsterLibraryCatalog,
   MonsterOption,
   SkillChoices,
 } from "../../types/skill-choices";
@@ -86,23 +88,52 @@ function parseMonsterOption(obj: JsonObject, command: string): MonsterOption {
     throw invalidResponse(command, "expected 'category' to be a monster category");
   }
   return {
+    armour: expectNullableNumber(obj, "armour", command),
+    attack_time: expectNumber(obj, "attack_time", command),
+    base_movement_speed: expectNullableNumber(obj, "base_movement_speed", command),
+    block_chance: expectNumber(obj, "block_chance", command),
     category,
     chaos_resist: expectNumber(obj, "chaos_resist", command),
     cold_resist: expectNumber(obj, "cold_resist", command),
+    companion_reservation: expectNullableNumber(obj, "companion_reservation", command),
+    damage: expectNumber(obj, "damage", command),
+    energy_shield: expectNullableNumber(obj, "energy_shield", command),
+    evasion: expectNullableNumber(obj, "evasion", command),
     fire_resist: expectNumber(obj, "fire_resist", command),
     id: expectString(obj, "id", command),
     itemised_corpse: expectBoolean(obj, "itemised_corpse", command),
+    life: expectNumber(obj, "life", command),
     lightning_resist: expectNumber(obj, "lightning_resist", command),
     name: expectString(obj, "name", command),
     recommended: expectBoolean(obj, "recommended", command),
     reservation: expectNullableNumber(obj, "reservation", command),
+    skill_names: parseStringArray(obj, "skill_names", command),
     spawn_locations: parseStringArray(obj, "spawn_locations", command),
+    spectre_reservation: expectNullableNumber(obj, "spectre_reservation", command),
+    spell_block_chance: expectNumber(obj, "spell_block_chance", command),
+  };
+}
+
+function parseLevelBase(obj: JsonObject, command: string): MonsterLevelBase {
+  return {
+    armour: expectNumber(obj, "armour", command),
+    evasion: expectNumber(obj, "evasion", command),
+    life: expectNumber(obj, "life", command),
   };
 }
 
 /** Validates the response of `list_monsters`. */
-function parseMonsterOptions(value: unknown, command: string): readonly MonsterOption[] {
-  return expectRecords(value, command, "monster").map((obj) => parseMonsterOption(obj, command));
+function parseMonsterLibraryCatalog(value: unknown, command: string): MonsterLibraryCatalog {
+  const obj = expectRecord(value, command, "monster_library");
+  return {
+    es_ratio: expectNumber(obj, "es_ratio", command),
+    level_tables: expectRecords(obj["level_tables"], command, "level_table").map((entry) =>
+      parseLevelBase(entry, command),
+    ),
+    monsters: expectRecords(obj["monsters"], command, "monster").map((entry) =>
+      parseMonsterOption(entry, command),
+    ),
+  };
 }
 
-export { parseMonsterOptions, parseSkillChoices };
+export { parseMonsterLibraryCatalog, parseSkillChoices };

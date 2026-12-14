@@ -139,23 +139,25 @@ test("compares against a saved build and shows stat deltas", async ({ page }) =>
   await expect(page.getByText("Unsaved changes")).toBeVisible();
 });
 
-/** Opens the Loadout modal, selects the second set of each kind, and applies it. */
-async function applySecondLoadout(page: Page): Promise<void> {
-  await page.getByRole("button", { exact: true, name: "Loadout" }).click();
-  const dialog = page.getByRole("dialog", { name: "Loadout" });
-  await dialog.getByRole("combobox", { name: "Tree Spec" }).selectOption("2");
-  await dialog.getByRole("combobox", { name: "Item Set" }).selectOption("2");
-  await dialog.getByRole("combobox", { name: "Skill Set" }).selectOption("2");
-  await dialog.getByRole("combobox", { name: "Config Set" }).selectOption("2");
-  await dialog.getByRole("button", { name: "Apply Loadout" }).click();
-  await expect(dialog.getByRole("button", { name: "Apply Loadout" })).toBeDisabled();
-  await dialog.getByRole("button", { name: "Close" }).click();
+/** Opens Manage Loadouts and creates a custom loadout copying the second set of each kind. */
+async function createAndApplySecondLoadout(page: Page, name = "Second"): Promise<void> {
+  await page.getByRole("combobox", { name: "Loadouts" }).selectOption({ label: "Manage" });
+  const manage = page.getByRole("dialog", { name: "Manage Loadouts" });
+  await manage.getByRole("button", { name: "New/Copy Custom" }).click();
+  const custom = page.getByRole("dialog", { name: "Create Custom Loadout" });
+  await custom.getByRole("textbox", { name: "Enter name for this loadout" }).fill(name);
+  await custom.getByRole("combobox", { name: "Copy from Tree:" }).selectOption("2");
+  await custom.getByRole("combobox", { name: "Copy from Skill Set:" }).selectOption("2");
+  await custom.getByRole("combobox", { name: "Copy from Item Set:" }).selectOption("2");
+  await custom.getByRole("combobox", { name: "Copy from Config Set:" }).selectOption("2");
+  await custom.getByRole("button", { name: "Save" }).click();
+  await manage.getByRole("button", { name: "Done" }).click();
 }
 
 test("shows the structural diff of a saved build in each section", async ({ page }) => {
   await openLoadedBuild(page);
   await saveBuildAs(page, "diff-base");
-  await applySecondLoadout(page);
+  await createAndApplySecondLoadout(page);
 
   await page.getByLabel("Compare against saved build").selectOption("diff-base");
   await page.getByRole("button", { name: "View diff" }).click();
@@ -175,31 +177,29 @@ test("shows the structural diff of a saved build in each section", async ({ page
   await expect(dialog).toBeHidden();
 });
 
-test("switches all sets in one undo step and applies a saved loadout preset", async ({ page }) => {
+test("switches loadouts in one undo step and manages loadouts", async ({ page }) => {
   await openLoadedBuild(page);
-  await applySecondLoadout(page);
+  await createAndApplySecondLoadout(page, "Bossing");
+
+  const loadouts = page.getByRole("combobox", { name: "Loadouts" });
+  await expect(loadouts.locator("option:checked")).toHaveText("Bossing");
+  await loadouts.selectOption({ label: "Default" });
+  await expect(loadouts.locator("option:checked")).toHaveText("Default");
 
   await page.locator("header .build-name").click();
   await page.keyboard.press("Control+z");
-  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
-  await page.getByRole("button", { exact: true, name: "Loadout" }).click();
-  const dialog = page.getByRole("dialog", { name: "Loadout" });
-  await Promise.all(
-    ["Tree Spec", "Item Set", "Skill Set", "Config Set"].map(async (label) =>
-      expect(dialog.getByRole("combobox", { name: label })).toHaveValue("1"),
-    ),
-  );
+  await expect(loadouts.locator("option:checked")).toHaveText("Bossing");
 
-  await dialog.getByRole("combobox", { name: "Item Set" }).selectOption("2");
-  await dialog.getByRole("combobox", { name: "Skill Set" }).selectOption("2");
-  await dialog.getByRole("textbox", { name: "Preset name" }).fill("Bossing");
-  await dialog.getByRole("button", { name: "Save Preset" }).click();
-  const applyPreset = dialog.getByRole("button", { name: "Apply preset Bossing" });
-  await applyPreset.click();
-  await expect(applyPreset).toBeDisabled();
-  await expect(dialog.getByRole("combobox", { name: "Item Set" })).toHaveValue("2");
-  await dialog.getByRole("button", { name: "Close" }).click();
-  await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
+  await loadouts.selectOption({ label: "Manage" });
+  const manage = page.getByRole("dialog", { name: "Manage Loadouts" });
+  await manage.getByRole("button", { name: /^Bossing /u }).click();
+  await manage.getByRole("button", { name: "Rename" }).click();
+  const rename = page.getByRole("dialog", { name: "Rename Loadout" });
+  await rename.getByRole("textbox", { name: "Enter name for this loadout" }).fill("Ubers");
+  await rename.getByRole("button", { name: "Save" }).click();
+  await expect(manage.getByRole("button", { name: /^Ubers /u })).toBeVisible();
+  await manage.getByRole("button", { name: "Done" }).click();
+  await expect(loadouts.locator("option:checked")).toHaveText("Ubers");
 });
 
 test("handles Ctrl/Cmd+Z undo/redo, suppresses inside inputs, and toggles ? shortcuts modal", async ({

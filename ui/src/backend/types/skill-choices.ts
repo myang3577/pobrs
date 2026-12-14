@@ -60,28 +60,56 @@ type MonsterLibrary = "beasts" | "spectres";
 
 type MonsterCategory = "Beast" | "Construct" | "Demon" | "Eldritch" | "Humanoid" | "Undead";
 
+/** Base monster stats for one gem level in the Monster Library stats panel. */
+interface MonsterLevelBase {
+  readonly life: number;
+  readonly armour: number;
+  readonly evasion: number;
+}
+
 /** A monster that a library offers. */
 interface MonsterOption {
   readonly id: string;
   readonly name: string;
   readonly category: MonsterCategory;
   readonly spawn_locations: readonly string[];
+  readonly skill_names: readonly string[];
   readonly recommended: boolean;
   /** Whether players trade the corpse (PoE 1). */
   readonly itemised_corpse: boolean;
+  readonly life: number;
+  readonly energy_shield: number | null;
+  readonly armour: number | null;
+  readonly evasion: number | null;
+  readonly damage: number;
+  readonly attack_time: number;
+  readonly base_movement_speed: number | null;
+  readonly block_chance: number;
+  readonly spell_block_chance: number;
   readonly fire_resist: number;
   readonly cold_resist: number;
   readonly lightning_resist: number;
   readonly chaos_resist: number;
   /** Reserved Spirit (PoE 2): flat for a spectre, in percent for a companion. */
   readonly reservation: number | null;
+  readonly spectre_reservation: number | null;
+  readonly companion_reservation: number | null;
+}
+
+/** Monsters offered by a library and the per-gem-level base tables for the stats panel. */
+interface MonsterLibraryCatalog {
+  readonly monsters: readonly MonsterOption[];
+  readonly level_tables: readonly MonsterLevelBase[];
+  readonly es_ratio: number;
 }
 
 export type {
   MinionChoices,
   MinionSource,
   MonsterCategory,
+  MonsterLevelBase,
   MonsterLibrary,
+  MonsterLibraryCatalog,
   MonsterOption,
   SkillChoices,
   SkillChoicesUpdate,

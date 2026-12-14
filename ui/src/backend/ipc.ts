@@ -15,6 +15,7 @@ import type {
   DuplicateSetInput,
   Game,
   IpcClient,
+  LoadoutEdit,
   LoadoutSelection,
   PartyEdit,
   RankGemsInput,
@@ -112,6 +113,7 @@ function createEditCommands(invoke: Invoke): EditCommands {
       edit("create_set", { activate, kind, title }),
     deleteSet: async (kind: SetKind, setId: number) => edit("delete_set", { kind, setId }),
     duplicateSet: async (input: DuplicateSetInput) => edit("duplicate_set", { ...input }),
+    editLoadout: async (loadoutEdit: LoadoutEdit) => edit("edit_loadout", { edit: loadoutEdit }),
     editParty: async (partyEdit: PartyEdit) => edit("edit_party", { edit: partyEdit }),
     exportBuild: async () => parseExportedBuild(await invoke("export_build"), "export_build"),
     moveSet: async (kind: SetKind, from: number, to: number) =>

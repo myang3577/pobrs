@@ -1,6 +1,6 @@
 //! Tests for the desktop commands that switch sets and weapon swap.
 
-use pob_app::{LoadoutSelection, SetKind};
+use pob_app::{LoadoutEdit, LoadoutSelection, SetKind};
 
 use crate::tests::loaded_state;
 
@@ -165,5 +165,35 @@ fn switch_loadout_with_an_unknown_set_leaves_the_build_unchanged() -> TestResult
     assert_eq!(view.sets.active_item_set, 1);
     assert_eq!(view.sets.active_config_set, 1);
     assert!(!view.session.can_undo);
+    Ok(())
+}
+
+#[test]
+fn desktop_edit_loadout_manages_loadouts_and_reports_spec_info() -> TestResult {
+    let state = loaded_state()?;
+    let created = state.edit_loadout(LoadoutEdit::New {
+        name: "Bossing".to_owned(),
+    })?;
+    let names: Vec<_> = created
+        .sets
+        .loadouts
+        .iter()
+        .map(|l| l.name.as_str())
+        .collect();
+    assert_eq!(names, ["Default", "Bossing"]);
+    assert!(!created.sets.loadouts[1].tagged);
+    assert_eq!(created.sets.active_spec, 2);
+
+    let renamed = state.edit_loadout(LoadoutEdit::Rename {
+        loadout_name: "Bossing".to_owned(),
+        new_name: "Ubers".to_owned(),
+    })?;
+    assert_eq!(renamed.sets.loadouts[1].name, "Ubers");
+
+    let deleted = state.edit_loadout(LoadoutEdit::Delete {
+        loadout_name: "Ubers".to_owned(),
+    })?;
+    assert_eq!(deleted.sets.loadouts.len(), 1);
+    assert_eq!(deleted.sets.active_spec, 1);
     Ok(())
 }

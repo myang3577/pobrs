@@ -4,7 +4,7 @@
 // Indexes and 1-based set IDs read clearer as literals; short ternaries keep helpers flat.
 /* oxlint-disable eslint/no-magic-numbers */
 
-import type { BuildView, NamedSetSummary, SetKind } from "../../types";
+import type { BuildView, NamedSetSummary, SetKind } from "../../../types";
 
 type SetFields = Pick<
   BuildView,
@@ -35,7 +35,18 @@ const BLANK_SETS: SetFields = {
   active_skill_set: 1,
   config_sets: DEFAULT_SET,
   active_config_set: 1,
-  loadouts: [{ config_set: 1, item_set: 1, name: "Default", skill_set: 1, tree_spec: 1 }],
+  loadouts: [
+    {
+      class_label: "Marauder",
+      config_set: 1,
+      item_set: 1,
+      name: "Default",
+      points_used: 0,
+      skill_set: 1,
+      tagged: false,
+      tree_spec: 1,
+    },
+  ],
 };
 
 /** The sets of the demo build: two of each kind. */
@@ -60,7 +71,12 @@ function loadoutMember(sets: readonly NamedSetSummary[], title: string): number 
  * The loadouts of a build. The demo backend has only the rule for equal titles; the Rust
  * `named_loadouts` also has the rule for tags.
  */
-function loadoutsOf(build: SetFields): BuildView["loadouts"] {
+function loadoutsOf(
+  build: SetFields &
+    Partial<Pick<BuildView, "allocated_nodes" | "ascend_class_name" | "class_name">>,
+): BuildView["loadouts"] {
+  const classLabel = build.ascend_class_name ?? build.class_name ?? "";
+  const points = build.allocated_nodes?.length ?? 0;
   return build.tree_specs.flatMap(({ id, title }) => {
     const item = loadoutMember(build.item_sets, title);
     const skill = loadoutMember(build.skill_sets, title);
@@ -68,7 +84,18 @@ function loadoutsOf(build: SetFields): BuildView["loadouts"] {
     if (item === undefined || skill === undefined || config === undefined) {
       return [];
     }
-    return [{ config_set: config, item_set: item, name: title, skill_set: skill, tree_spec: id }];
+    return [
+      {
+        class_label: classLabel,
+        config_set: config,
+        item_set: item,
+        name: title,
+        points_used: points,
+        skill_set: skill,
+        tagged: false,
+        tree_spec: id,
+      },
+    ];
   });
 }
 

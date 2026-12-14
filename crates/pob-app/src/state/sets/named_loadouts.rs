@@ -28,6 +28,8 @@ pub struct NamedLoadout {
     pub skill_set: u32,
     /// Config set ID.
     pub config_set: u32,
+    /// True when a `{tag}` linked the sets; false when their titles matched directly.
+    pub tagged: bool,
 }
 
 /// Returns the text in the first braces that has only letters, digits, and commas.
@@ -94,7 +96,7 @@ impl Sets {
 }
 
 /// The title of a tree spec in upstream lists. A spec of an old tree has its version.
-fn spec_title(doc: &BuildDocument, index: usize) -> String {
+pub(super) fn spec_title(doc: &BuildDocument, index: usize) -> String {
     let spec = &doc.specs[index];
     let title = spec.title.as_deref().unwrap_or(DEFAULT_TITLE);
     match spec.tree_version.as_deref() {
@@ -130,7 +132,7 @@ pub fn named_loadouts(doc: &BuildDocument) -> Vec<NamedLoadout> {
     let skills = Sets::new(doc.skill_sets.iter().map(|set| titled(set.id, &set.title)));
     let configs = Sets::new(doc.config_sets.iter().map(|set| titled(set.id, &set.title)));
 
-    let loadout = |name: String, find: &dyn Fn(&Sets) -> Option<u32>| {
+    let loadout = |name: String, tagged: bool, find: &dyn Fn(&Sets) -> Option<u32>| {
         let member = |sets: &Sets| sets.only().or_else(|| find(sets));
         Some(NamedLoadout {
             tree_spec: find(&specs)?,
@@ -138,6 +140,7 @@ pub fn named_loadouts(doc: &BuildDocument) -> Vec<NamedLoadout> {
             skill_set: member(&skills)?,
             config_set: member(&configs)?,
             name,
+            tagged,
         })
     };
     let mut by_title = Vec::new();
@@ -147,11 +150,13 @@ pub fn named_loadouts(doc: &BuildDocument) -> Vec<NamedLoadout> {
         if let Some(group) = tag_group(plain_title) {
             for tag in tags(group) {
                 let name = format!("{} {{{tag}}}", untagged_name(plain_title, group));
-                by_tag.extend(loadout(name.clone(), &|sets| sets.with_tag(&name, tag)));
+                by_tag.extend(loadout(name.clone(), true, &|sets| {
+                    sets.with_tag(&name, tag)
+                }));
             }
         } else {
             let name = spec_title(doc, index);
-            by_title.extend(loadout(name.clone(), &|sets| sets.titled(&name)));
+            by_title.extend(loadout(name.clone(), false, &|sets| sets.titled(&name)));
         }
     }
     by_title.append(&mut by_tag);

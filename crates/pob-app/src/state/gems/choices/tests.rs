@@ -233,13 +233,23 @@ fn the_calcs_tab_saves_its_choices_apart_from_the_main_choices() -> TestResult {
 fn libraries_list_monsters_and_feed_the_spectre_choices() -> TestResult {
     let mut state = loaded_state()?;
     let ids = |library| -> Vec<String> {
-        let monsters = state.list_monsters(Game::Poe2, library);
-        monsters.into_iter().map(|monster| monster.id).collect()
+        let catalog = state.list_monsters(Game::Poe2, library);
+        catalog
+            .monsters
+            .into_iter()
+            .map(|monster| monster.id)
+            .collect()
     };
     assert_eq!(ids(MonsterLibrary::Spectres), ["Boar", "Ghost"]);
     assert_eq!(ids(MonsterLibrary::Beasts), ["Boar"]);
-    let boar = &state.list_monsters(Game::Poe2, MonsterLibrary::Beasts)[0];
+    let beast_catalog = state.list_monsters(Game::Poe2, MonsterLibrary::Beasts);
+    assert_eq!(beast_catalog.level_tables.len(), 50);
+    assert_eq!(beast_catalog.es_ratio, 100.0);
+    let boar = &beast_catalog.monsters[0];
     assert_eq!((boar.fire_resist, boar.reservation), (30.0, Some(40.0)));
+    assert_eq!(boar.skill_names, ["Bite", "Roar"]);
+    assert_eq!(boar.spectre_reservation, Some(50.0));
+    assert_eq!(boar.companion_reservation, Some(40.0));
     assert!(!boar.recommended);
 
     let minion = choices(&state)?.minion.ok_or("no minion")?;
@@ -466,5 +476,55 @@ characterLevelAutoMode="true"/><Tree activeSpec="1"><Spec classId="1" treeVersio
         .collect();
     assert_eq!(gems.len(), 1);
     assert_eq!(gems[0][0].level, Some(2));
+    Ok(())
+}
+
+#[test]
+fn poe1_monster_catalog_includes_stats_block_movement_and_level_tables() -> TestResult {
+    let mut game = bundle(Game::Poe1)?;
+    game.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
+        "game": "poe1", "upstream_commit": "test",
+        "skills": [
+            skill("RaiseSpectre", "Raise Spectre", &json!({
+                "stat_sets": [{
+                    "label": null, "base_effectiveness": null, "incremental_effectiveness": null,
+                    "stat_keys": ["base_number_of_spectres_allowed", "raised_spectre_level"],
+                    "constant_stats": [], "stat_map": {}, "base_flags": [],
+                    "levels": [{"level": 1, "stat_interpolation": [1, 1], "values": [1.0, 28.0]}],
+                }]
+            })),
+            skill("FlameBreath", "Flame Breath", &json!({})),
+        ],
+        "minions": {
+            "ShieldBear": {
+                "name": "Shield Bear", "life": 2.5, "energy_shield": 0.4,
+                "armour": 0.75, "evasion": 0.25, "damage": 1.2, "attack_time": 1.5,
+                "base_movement_speed": 33.0,
+                "fire_resist": 40, "cold_resist": 20, "lightning_resist": 10, "chaos_resist": 0,
+                "damage_spread": 0, "base_damage_ignores_attack_speed": false, "hostile": false,
+                "skill_list": ["FlameBreath"],
+                "mod_list": [
+                    {"name": "BlockChance", "mod_type": "BASE", "value": 25, "flags": 0, "keyword_flags": 0, "tags": []},
+                    {"name": "SpellBlockChance", "mod_type": "BASE", "value": 15, "flags": 0, "keyword_flags": 0, "tags": []},
+                ],
+                "monster": {"category": "Beast", "spawn_locations": ["The Forest"],
+                    "recommended_spectre": true, "recommended_beast": false, "itemised_corpse": true},
+            }
+        },
+    })))?;
+    let mut state = AppState::new();
+    state.load_bundle(game);
+    let catalog = state.list_monsters(Game::Poe1, MonsterLibrary::Spectres);
+    assert_eq!(catalog.level_tables.len(), 40);
+    assert_eq!(catalog.es_ratio, 40.0);
+    let bear = &catalog.monsters[0];
+    assert_eq!(bear.skill_names, ["Flame Breath"]);
+    assert_eq!(bear.base_movement_speed, Some(33.0));
+    assert_eq!((bear.block_chance, bear.spell_block_chance), (25.0, 15.0));
+    assert_eq!(
+        (bear.life, bear.energy_shield, bear.armour, bear.evasion),
+        (2.5, Some(0.4), Some(0.75), Some(0.25))
+    );
+    assert!(bear.itemised_corpse);
     Ok(())
 }

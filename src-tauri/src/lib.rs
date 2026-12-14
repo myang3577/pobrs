@@ -233,6 +233,7 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::sets::set_active_skill_set,
         edit::sets::set_active_config_set,
         edit::sets::switch_loadout,
+        edit::sets::edit_loadout,
         edit::sets::create_set,
         edit::sets::duplicate_set,
         edit::sets::rename_set,

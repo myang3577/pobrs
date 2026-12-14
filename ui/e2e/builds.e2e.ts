@@ -96,12 +96,10 @@ test("switches to a loadout of sets with the same title", async ({ page }) => {
   await renameActiveSet(page, "Tree Spec", "Set 2");
   await specs.selectOption("1");
 
-  await page.getByRole("button", { name: "Loadout" }).click();
-  const dialog = page.getByRole("dialog", { name: "Loadout" });
-  await expect(dialog.getByRole("button", { name: "Switch to loadout Default" })).toBeDisabled();
-  await dialog.getByRole("button", { name: "Switch to loadout Set 2" }).click();
-  await expect(dialog.getByLabel("Item Set")).toHaveValue("2");
-  await dialog.getByRole("button", { name: "Close" }).click();
+  const loadouts = page.getByRole("combobox", { name: "Loadouts" });
+  await expect(loadouts.locator("option:checked")).toHaveText("Default");
+  await loadouts.selectOption({ label: "Set 2" });
+  await expect(loadouts.locator("option:checked")).toHaveText("Set 2");
   await expect(specs).toHaveValue("2");
 });
 
