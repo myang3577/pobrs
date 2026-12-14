@@ -158,6 +158,11 @@ function resolveIdPostDelete(
   return ids.currentActive;
 }
 
+/** `set` at another position. A tree spec keeps its tree version. */
+function withPosition<Entry extends NamedSetSummary>(set: Entry, id: number): Entry {
+  return { ...set, id };
+}
+
 function resolvePostDelete(
   meta: SetMeta,
   filtered: readonly NamedSetSummary[],
@@ -174,7 +179,7 @@ function resolvePostDelete(
     } else if (ids.currentActive > ids.deletedId) {
       nextActive = ids.currentActive - 1;
     }
-    const nextSets = filtered.map((set, index) => ({ id: index + 1, title: set.title }));
+    const nextSets = filtered.map((set, index) => withPosition(set, index + 1));
     return { nextActive, nextSets };
   }
   return { nextActive: resolveIdPostDelete(filtered, ids), nextSets: filtered };

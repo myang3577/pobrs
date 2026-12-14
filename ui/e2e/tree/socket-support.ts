@@ -8,9 +8,12 @@ import type { Locator, Page } from "@playwright/test";
 import { centerTreeNode } from "../support";
 import { expect } from "@playwright/test";
 
-/** Centers the allocated jewel socket of the demo build and opens its jewel popover. */
+/**
+ * Centers the allocated jewel socket of the demo build and opens its jewel popover. The tooltip of
+ * a socket with a jewel shows the jewel, so its socket tip names the socket.
+ */
 async function openSocketPopover(page: Page): Promise<Locator> {
-  const position = await centerTreeNode(page, "socket", "socket 8");
+  const position = await centerTreeNode(page, "socket", "socket");
   await page.getByLabel("Passive tree").click({ button: "right", position });
   const popover = page.getByRole("complementary", { name: /^Jewel socket/u });
   await expect(popover).toBeVisible();
