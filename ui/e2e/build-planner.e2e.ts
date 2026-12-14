@@ -34,7 +34,9 @@ test("keeps the build planner form across tabs and edits the note of a gem", asy
   await section.getByLabel("Build name").fill("Storm");
 
   await openTab(page, "Skills");
-  await page.getByLabel("Enable gem Cleave").click({ button: "right", modifiers: ["Shift"] });
+  await page
+    .getByRole("button", { exact: true, name: "Cleave" })
+    .click({ button: "right", modifiers: ["Shift"] });
   const dialog = page.getByRole("dialog", { name: "Note: Cleave" });
   await dialog.getByLabel("Note").fill("Use {it}");
   await dialog.getByRole("button", { name: "Save" }).click();

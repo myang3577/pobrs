@@ -54,8 +54,11 @@ test("toggles a group with Ctrl+Click and Full DPS with Ctrl+Right click", async
   const fullDps = page.getByLabel("Include Main in Full DPS");
   await expect(fullDps).not.toBeChecked();
   await row.click({ button: "right", modifiers: ["ControlOrMeta"] });
-  await expect(fullDps).toBeChecked();
   await expect(row).toContainText("(FullDPS)");
+  // As upstream, the box shows Full DPS only while the group is enabled.
+  await expect(fullDps).not.toBeChecked();
+  await row.click({ modifiers: ["ControlOrMeta"] });
+  await expect(fullDps).toBeChecked();
 });
 
 test("moves the active skill set down and keeps it active", async ({ page }) => {
