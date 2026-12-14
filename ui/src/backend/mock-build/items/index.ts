@@ -241,6 +241,7 @@ function isSlotActiveForCalc(build: BuildView, slot: string, active: boolean): b
 
 const MIDPOINT_DIVISOR = 2;
 const ZERO = 0;
+const LEADING_TAGS = /^(?:\{[^}]*\})+/u;
 
 /** Modifier lines of equipped items, mastery effects, and custom modifier blocks. */
 function customModLines(build: BuildView): readonly string[] {
@@ -277,8 +278,16 @@ function modLines(build: BuildView, tree?: TreeGraphView): string[] {
   ].flatMap((text) => text.split("\n"));
 }
 
+/** The text of an active modifier line without its tags, such as `{custom}`. */
+function activeModText(line: string): string {
+  if (line.includes("{disabled}")) {
+    return "";
+  }
+  return line.trim().replace(LEADING_TAGS, "");
+}
+
 function parseModAmount(line: string, pattern: RegExp): number {
-  const groups = pattern.exec(line.trim())?.groups;
+  const groups = pattern.exec(activeModText(line))?.groups;
   if (groups === undefined) {
     return ZERO;
   }

@@ -298,7 +298,7 @@ test("crafts a rare item with its affix drop-downs and Roll: sliders", async ({ 
   const slotsPerType = 3;
   await expect(panel.getByLabel(/^Prefix \d$/u)).toHaveCount(slotsPerType);
   await expect(panel.getByLabel(/^Suffix \d$/u)).toHaveCount(slotsPerType);
-  await panel.getByLabel("Prefix 1").selectOption({ label: "+# to maximum Life" });
+  await panel.getByLabel("Prefix 1", { exact: true }).selectOption({ label: "+# to maximum Life" });
   await expectDisplayText(page, /Prefix: \{range:0\.5\}IncreasedLife8/u);
 
   const roll = panel.getByLabel("Prefix 1 roll");
@@ -306,11 +306,11 @@ test("crafts a rare item with its affix drop-downs and Roll: sliders", async ({ 
   await roll.blur();
   await expectDisplayText(page, /Prefix: \{range:1\}IncreasedLife9/u);
   // A group in one slot leaves the drop-downs of the other slots.
-  await expect(panel.getByLabel("Prefix 2").locator("option")).not.toContainText([
+  await expect(panel.getByLabel("Prefix 2", { exact: true }).locator("option")).not.toContainText([
     "+# to maximum Life",
   ]);
 
-  await panel.getByLabel("Prefix 1").selectOption({ label: "None" });
+  await panel.getByLabel("Prefix 1", { exact: true }).selectOption({ label: "None" });
   await expectDisplayText(page, /Prefix: None\nPrefix: None\nPrefix: None/u);
 });
 
