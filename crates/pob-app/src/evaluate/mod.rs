@@ -47,8 +47,9 @@ pub(crate) use calcs_target::calcs_skill_number;
 use calcs_target::check_target;
 pub(crate) use display::stat_deltas;
 pub use display::{
-    BreakdownTableView, BreakdownView, CalcCellView, CalcRowView, CalcSectionView,
-    CalcSubSectionView, SidebarRow, SidebarSection, SidebarView, TextSpan, sidebar_view,
+    BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView, BreakdownTableView,
+    BreakdownView, CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView, SidebarRow,
+    SidebarSection, SidebarView, TextSpan, sidebar_view,
 };
 pub(crate) use granted_groups::sync_granted_groups;
 pub(crate) use parallel::{available_workers, evaluate_parallel};

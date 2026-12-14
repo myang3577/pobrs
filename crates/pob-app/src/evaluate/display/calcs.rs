@@ -3,6 +3,7 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 
+use pob_core::Game;
 use pob_core::breakdown::{CalcBreakdown, gear_only};
 use pob_core::build_xml::calcs_subsection_id;
 use pob_core::mod_db::{ModQuery, ModQueryResult, ModType};
@@ -40,6 +41,8 @@ pub struct CalcSubSectionView {
     pub extra: Vec<TextSpan>,
     /// Whether it is collapsed: the state of the build, or the default of the sub-section.
     pub collapsed: bool,
+    /// Fixed width in pixels of each value column (`colWidth`), when set in upstream.
+    pub col_width: Option<u32>,
     /// Rows.
     pub rows: Vec<CalcRowView>,
 }
@@ -89,6 +92,10 @@ pub(crate) struct CellPart<'a> {
     pub(crate) breakdown: Option<Cow<'a, CalcBreakdown>>,
     /// Modifiers that show.
     pub(crate) mods: Option<&'a ModQueryResult>,
+    /// Explicit modifier type of the query, when specified (`sectionData.modType`).
+    pub(crate) explicit_mod_type: Option<ModType>,
+    /// Whether the query covers multiple stat names (`type(sectionData.modName) == "table"`).
+    pub(crate) multi_stat: bool,
 }
 
 /// A cell with a breakdown.
@@ -101,6 +108,7 @@ pub(crate) struct CellBreakdown<'a> {
 
 /// The sections of one actor.
 pub(crate) struct CalcSections<'a> {
+    pub(super) game: Game,
     pub(super) actor: Actor<'a>,
     pub(super) player: Actor<'a>,
     pub(super) has_minion: bool,
@@ -133,6 +141,8 @@ impl<'a> CalcSections<'a> {
                 label: None,
                 breakdown: self.actor.breakdown(name).map(Cow::Borrowed),
                 mods: None,
+                explicit_mod_type: None,
+                multi_stat: true,
             };
             return Some(CellBreakdown {
                 label,
@@ -183,18 +193,32 @@ impl<'a> CalcSections<'a> {
         }
     }
 
+    /// Checks only `flag` and `not_flag` of the first subsection (`CalcSectionControl:28-30,115`).
+    fn meets_card_flags(&self, condition: &DisplayCondition) -> bool {
+        let skill = self.actor.skill;
+        condition
+            .flag
+            .as_ref()
+            .is_none_or(|name| skill.has_flag(name))
+            && !condition
+                .not_flag
+                .as_ref()
+                .is_some_and(|name| skill.has_flag(name))
+    }
+
     fn section(&self, index: usize, section: &'a CalcSection) -> Option<CalcSectionView> {
         let first = section.sub_sections.first()?;
-        if !self.meets(&first.condition) {
+        if !self.meets_card_flags(&first.condition) {
             return None;
         }
         let sub_sections: Vec<_> = section
             .sub_sections
             .iter()
             .enumerate()
-            .filter_map(|(sub_index, sub)| self.sub_section(&format!("{index}.{sub_index}"), sub))
+            .map(|(sub_index, sub)| self.sub_section(&format!("{index}.{sub_index}"), sub))
             .collect();
-        (!sub_sections.is_empty()).then(|| CalcSectionView {
+        let has_enabled_row = sub_sections.iter().any(|sub| !sub.rows.is_empty());
+        has_enabled_row.then(|| CalcSectionView {
             id: section.id.clone(),
             width: section.width,
             group: section.group,
@@ -203,7 +227,7 @@ impl<'a> CalcSections<'a> {
         })
     }
 
-    fn sub_section(&self, path: &str, sub: &'a CalcSubSection) -> Option<CalcSubSectionView> {
+    fn sub_section(&self, path: &str, sub: &'a CalcSubSection) -> CalcSubSectionView {
         let rows: Vec<_> = sub
             .rows
             .iter()
@@ -211,19 +235,17 @@ impl<'a> CalcSections<'a> {
             .filter(|(_, row)| self.meets(&row.condition))
             .map(|(index, row)| self.row(&format!("{path}.{index}"), row))
             .collect();
-        // A header row alone has nothing to show.
-        rows.iter()
-            .any(|row| row.label.is_some())
-            .then(|| CalcSubSectionView {
-                id: calcs_subsection_id(&sub.label),
-                label: sub.label.clone(),
-                extra: sub
-                    .extra
-                    .as_ref()
-                    .map_or_default(|text| self.spans(text, &[])),
-                collapsed: sub.default_collapsed,
-                rows,
-            })
+        CalcSubSectionView {
+            id: calcs_subsection_id(&sub.label),
+            label: sub.label.clone(),
+            extra: sub
+                .extra
+                .as_ref()
+                .map_or_default(|text| self.spans(text, &[])),
+            collapsed: sub.default_collapsed,
+            col_width: sub.col_width,
+            rows,
+        }
     }
 
     fn row(&self, path: &str, row: &'a CalcRow) -> CalcRowView {
@@ -269,7 +291,7 @@ impl<'a> CalcSections<'a> {
             .and_then(|name| self.actor.breakdown(name));
         let breakdown = if entry.gear_only {
             breakdown
-                .map(gear_only)
+                .map(|b| gear_only(b, self.game == Game::Poe1))
                 .filter(|breakdown| !breakdown.is_empty())
                 .map(Cow::Owned)
         } else {
@@ -281,10 +303,17 @@ impl<'a> CalcSections<'a> {
             .filter(|_| entry.breakdown.is_none())
             .and_then(|query| self.mods.get(query).copied())
             .filter(|result| !result.entries.is_empty());
+        let explicit_mod_type = entry.mods.as_ref().and_then(|query| query.mod_type);
+        let multi_stat = entry
+            .mods
+            .as_ref()
+            .is_some_and(|query| query.names.len() > 1);
         CellPart {
             label: entry.label.as_deref(),
             breakdown,
             mods,
+            explicit_mod_type,
+            multi_stat,
         }
     }
 

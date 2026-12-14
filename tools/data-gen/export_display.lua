@@ -93,7 +93,6 @@ end
 -- the links from the sidebar to the breakdowns of the Calcs tab.
 local UNUSED = {
 	bgCol = true,
-	colWidth = true,
 	compactValue = true,
 	ignoredSections = true,
 	modNames = true,

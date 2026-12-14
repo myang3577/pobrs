@@ -1,6 +1,9 @@
 //! A breakdown of the Calcs tab in colored text (`CalcBreakdownControl.lua`).
 
+use std::collections::HashMap;
+
 use pob_core::breakdown::{BreakdownTable, CalcBreakdown};
+use pob_core::build_xml::BuildDocument;
 use serde::Serialize;
 
 use super::calcs::TextSpan;
@@ -16,40 +19,249 @@ pub struct BreakdownView {
     pub radius: Option<f64>,
 }
 
+/// Column header metadata of a breakdown table.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BreakdownColumnView {
+    /// Column header text.
+    pub label: String,
+    /// Whether numeric cells in this column right-align (`col.right`).
+    pub right: bool,
+}
+
+/// Hover interaction anchored to a breakdown table cell (`CalcBreakdownControl:621-653`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum BreakdownCellTooltip {
+    /// Text lines, such as `Total from <Source>:` breakdown summaries.
+    Lines {
+        /// Lines to display in order.
+        lines: Vec<String>,
+    },
+    /// Equipped or build item card tooltip (`AddItemTooltip`).
+    Item {
+        /// Item ID in the active build (`doc.items`).
+        item_id: u32,
+    },
+    /// Passive tree mini-preview centered on a passive node (`nodeViewer`).
+    PassiveNode {
+        /// Passive node ID in the active tree.
+        node_id: u32,
+    },
+}
+
+/// One cell of a breakdown table.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BreakdownCellView {
+    /// Colored text spans. Empty for an unpopulated cell.
+    pub spans: Vec<TextSpan>,
+    /// Optional hover tooltip or passive preview.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tooltip: Option<BreakdownCellTooltip>,
+}
+
 /// A table of a breakdown.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct BreakdownTableView {
     /// Header.
     pub label: Option<String>,
     /// Text under the table.
     pub footer: Option<String>,
-    /// Column headers.
-    pub columns: Vec<String>,
-    /// Cells of each row.
-    pub rows: Vec<Vec<Vec<TextSpan>>>,
+    /// Populated columns with alignment flags.
+    pub columns: Vec<BreakdownColumnView>,
+    /// Cells of each row, aligned with [`Self::columns`].
+    pub rows: Vec<Vec<BreakdownCellView>>,
 }
 
-impl From<&CalcBreakdown> for BreakdownView {
-    fn from(breakdown: &CalcBreakdown) -> Self {
+impl BreakdownTableView {
+    /// Builds a table view, dropping any column where no row supplies text
+    /// (`CalcBreakdownControl.lua:110-127`).
+    #[must_use]
+    pub(super) fn from_rows(
+        label: Option<String>,
+        footer: Option<String>,
+        columns: &[BreakdownColumnView],
+        rows: Vec<Vec<BreakdownCellView>>,
+    ) -> Self {
+        let kept: Vec<usize> = (0..columns.len())
+            .filter(|&col| {
+                rows.iter()
+                    .any(|row| row.get(col).is_some_and(|cell| !cell.spans.is_empty()))
+            })
+            .collect();
+        let columns = kept.iter().map(|&col| columns[col].clone()).collect();
+        let rows = rows
+            .into_iter()
+            .map(|row| {
+                kept.iter()
+                    .map(|&col| {
+                        row.get(col).cloned().unwrap_or(BreakdownCellView {
+                            spans: Vec::new(),
+                            tooltip: None,
+                        })
+                    })
+                    .collect()
+            })
+            .collect();
+        Self {
+            label,
+            footer,
+            columns,
+            rows,
+        }
+    }
+}
+
+impl BreakdownView {
+    /// Converts a calculated breakdown into colored spans, pruned tables, and item tooltips.
+    #[must_use]
+    pub(crate) fn from_breakdown(breakdown: &CalcBreakdown, doc: &BuildDocument) -> Self {
+        let slot_items = equipped_slot_items(doc);
+        let item_names = item_id_by_name(doc);
         Self {
             lines: breakdown.lines.iter().map(|line| spans(line)).collect(),
-            tables: breakdown.tables.iter().map(table).collect(),
+            tables: breakdown
+                .tables
+                .iter()
+                .map(|tbl| table_view(tbl, &slot_items, &item_names))
+                .collect(),
             radius: breakdown.radius.filter(|radius| radius.is_finite()),
         }
     }
 }
 
-fn table(table: &BreakdownTable) -> BreakdownTableView {
-    BreakdownTableView {
-        label: table.label.clone(),
-        footer: table.footer.clone(),
-        columns: table.columns.clone(),
-        rows: table
-            .rows
-            .iter()
-            .map(|row| row.iter().map(|cell| spans(cell)).collect())
-            .collect(),
+impl From<&CalcBreakdown> for BreakdownView {
+    fn from(breakdown: &CalcBreakdown) -> Self {
+        let empty_slots = HashMap::new();
+        let empty_names = HashMap::new();
+        Self {
+            lines: breakdown.lines.iter().map(|line| spans(line)).collect(),
+            tables: breakdown
+                .tables
+                .iter()
+                .map(|tbl| table_view(tbl, &empty_slots, &empty_names))
+                .collect(),
+            radius: breakdown.radius.filter(|radius| radius.is_finite()),
+        }
     }
+}
+
+/// Active item set slot name -> item ID lookup.
+fn equipped_slot_items(doc: &BuildDocument) -> HashMap<String, u32> {
+    let set = doc
+        .item_sets
+        .iter()
+        .find(|set| set.id == doc.active_item_set)
+        .or_else(|| doc.item_sets.first());
+    let Some(set) = set else {
+        return HashMap::new();
+    };
+    set.slots
+        .iter()
+        .filter(|slot| slot.item_id != 0)
+        .map(|slot| (slot.name.clone(), slot.item_id))
+        .collect()
+}
+
+/// Plain item display name -> item ID lookup for requirement tables.
+fn item_id_by_name(doc: &BuildDocument) -> HashMap<String, u32> {
+    doc.items
+        .iter()
+        .filter_map(|item| {
+            let (name, _) = raw_item_name_and_rarity(&item.text);
+            (!name.is_empty()).then_some((name, item.id))
+        })
+        .collect()
+}
+
+/// Extracts the display name and upstream rarity color name from raw item text.
+pub(super) fn raw_item_name_and_rarity(text: &str) -> (String, Option<String>) {
+    let mut lines = text.lines().map(str::trim).filter(|line| !line.is_empty());
+    let mut rarity: Option<String> = None;
+    let mut title_lines: Vec<&str> = Vec::new();
+    for line in &mut lines {
+        if let Some(rest) = line.strip_prefix("Rarity:") {
+            rarity = Some(rest.trim().to_ascii_uppercase());
+            continue;
+        }
+        if line.starts_with("--------") {
+            break;
+        }
+        title_lines.push(line);
+        if title_lines.len() == 2 {
+            break;
+        }
+    }
+    let name = match title_lines.as_slice() {
+        [first, second] => format!("{first}, {second}"),
+        [first] => (*first).to_owned(),
+        _ => String::new(),
+    };
+    let color = rarity.and_then(|r| match r.as_str() {
+        "NORMAL" | "MAGIC" | "RARE" | "UNIQUE" => Some(r),
+        "RELIC" => Some("RELIC".to_owned()),
+        _ => None,
+    });
+    (name, color)
+}
+
+fn table_view(
+    table: &BreakdownTable,
+    slot_items: &HashMap<String, u32>,
+    item_names: &HashMap<String, u32>,
+) -> BreakdownTableView {
+    let columns: Vec<BreakdownColumnView> = table
+        .columns
+        .iter()
+        .enumerate()
+        .map(|(index, label)| BreakdownColumnView {
+            label: label.clone(),
+            right: table.right_columns.contains(&index),
+        })
+        .collect();
+    let name_col = table
+        .columns
+        .iter()
+        .position(|col| col == "Name" || col == "Source Name");
+    let source_col = table.columns.iter().position(|col| col == "Source");
+    let rows: Vec<Vec<BreakdownCellView>> = table
+        .rows
+        .iter()
+        .enumerate()
+        .map(|(row_idx, row)| {
+            let slot_item_id = table
+                .row_slots
+                .get(row_idx)
+                .and_then(|slot| slot.as_deref())
+                .and_then(|slot| slot_items.get(slot).copied());
+            let is_item_req = source_col
+                .and_then(|col| row.get(col))
+                .is_some_and(|src| src == "Item");
+            row.iter()
+                .enumerate()
+                .map(|(col_idx, cell)| {
+                    let cell_spans = spans(cell);
+                    let tooltip = if name_col == Some(col_idx) {
+                        slot_item_id
+                            .or_else(|| {
+                                is_item_req.then(|| {
+                                    let plain: String =
+                                        cell_spans.iter().map(|span| span.text.as_str()).collect();
+                                    item_names.get(&plain).copied()
+                                })?
+                            })
+                            .map(|item_id| BreakdownCellTooltip::Item { item_id })
+                    } else {
+                        None
+                    };
+                    BreakdownCellView {
+                        spans: cell_spans,
+                        tooltip,
+                    }
+                })
+                .collect()
+        })
+        .collect();
+    BreakdownTableView::from_rows(table.label.clone(), table.footer.clone(), &columns, rows)
 }
 
 /// Names of the colors of `colorCodes` (`Data/Global.lua`), by their hex code. Where some names
@@ -122,7 +334,10 @@ pub(super) fn spans(text: &str) -> Vec<TextSpan> {
 
 #[cfg(test)]
 mod tests {
-    use super::spans;
+    use pob_core::breakdown::BreakdownTable;
+
+    use super::{BreakdownCellView, BreakdownColumnView, BreakdownTableView, spans, table_view};
+    use std::collections::HashMap;
 
     #[test]
     fn color_escapes_make_spans() {
@@ -139,6 +354,49 @@ mod tests {
                 ("(0 remaining) ", None),
                 ("(used pool)", Some("DISABLED")),
             ]
+        );
+    }
+
+    #[test]
+    fn empty_columns_are_omitted_and_right_alignment_preserved() {
+        let mut raw = BreakdownTable::new(&["Base", "Inc/red", "More/less", "Total"]);
+        raw.right_columns = vec![0, 3];
+        raw.rows.push(vec![
+            "100".to_owned(),
+            String::new(),
+            " x 1.20".to_owned(),
+            "120.00".to_owned(),
+        ]);
+        let view = table_view(&raw, &HashMap::new(), &HashMap::new());
+        assert_eq!(
+            view.columns,
+            vec![
+                BreakdownColumnView {
+                    label: "Base".to_owned(),
+                    right: true,
+                },
+                BreakdownColumnView {
+                    label: "More/less".to_owned(),
+                    right: false,
+                },
+                BreakdownColumnView {
+                    label: "Total".to_owned(),
+                    right: true,
+                },
+            ]
+        );
+        assert_eq!(view.rows[0].len(), 3);
+        let _ = BreakdownTableView::from_rows(
+            None,
+            None,
+            &[BreakdownColumnView {
+                label: "A".to_owned(),
+                right: false,
+            }],
+            vec![vec![BreakdownCellView {
+                spans: Vec::new(),
+                tooltip: None,
+            }]],
         );
     }
 }

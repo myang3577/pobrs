@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use pob_core::Game;
 use pob_core::breakdown::{BreakdownEntry, CalcBreakdown, SlotRow, slot_table};
@@ -28,7 +28,9 @@ fn view(
             value: total,
             source: "Tree:1".to_owned(),
             primary: false,
+            meta: None,
         }],
+        source_totals: BTreeMap::new(),
     };
     let mods: HashMap<&ModQuery, &ModQueryResult> =
         data.mod_queries().map(|query| (query, &result)).collect();
@@ -163,8 +165,49 @@ fn the_breakdown_of_a_cell_has_the_modifiers() -> TestResult {
         let expected = (game == Game::Poe2).then(|| "196 (base)".to_owned());
         assert_eq!(first, expected);
         assert_eq!(modifiers.label.as_deref(), Some("Modifiers"));
-        assert_ne!(modifiers.mods, [] as [BreakdownEntry; 0]);
+        assert!(
+            modifiers
+                .mod_table
+                .as_ref()
+                .is_some_and(|t| !t.rows.is_empty())
+        );
     }
+    Ok(())
+}
+
+#[test]
+fn rowless_parent_and_empty_secondary_subsections_are_kept_when_card_enabled() -> TestResult {
+    let mut data = pob_fixtures::display(Game::Poe1)?;
+    let life = &mut data.calc_sections[1];
+    // Insert a rowless parent header like `Charges`, and keep empty secondary subsections.
+    let parent = pob_data_gen::display::CalcSubSection {
+        label: "Charges".to_owned(),
+        extra: None,
+        default_collapsed: true,
+        col_width: None,
+        condition: pob_data_gen::display::DisplayCondition::default(),
+        rows: Vec::new(),
+    };
+    let empty_secondary = pob_data_gen::display::CalcSubSection {
+        label: "Empty Secondary".to_owned(),
+        extra: None,
+        default_collapsed: false,
+        col_width: None,
+        condition: pob_data_gen::display::DisplayCondition::default(),
+        rows: Vec::new(),
+    };
+    life.sub_sections.insert(0, parent);
+    life.sub_sections.push(empty_secondary);
+
+    let output = UnifiedCalcOutput::poe1_stats([("Life", 100.0)]);
+    let sections = view(&data, &output, false, 1.0);
+    let labels: Vec<&str> = sections[0]
+        .sub_sections
+        .iter()
+        .map(|sub| sub.label.as_str())
+        .collect();
+    assert_eq!(labels[0], "Charges");
+    assert!(labels.contains(&"Empty Secondary"));
     Ok(())
 }
 
@@ -246,6 +289,7 @@ fn the_lists_of_buffs_and_curses_open_their_modifiers() -> TestResult {
         value: 100.0,
         source: "Skill:Determination".to_owned(),
         primary: false,
+        meta: None,
     };
     let mut output = UnifiedCalcOutput::poe1_stats([]);
     output.breakdowns.set_breakdown(

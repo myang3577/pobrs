@@ -125,11 +125,51 @@ fn update_skill_choices(
             .as_deref()
             .and_then(|id| bundle.data.skill_by_id(id))
             .ok_or_else(|| AppError::NotFound(format!("skill '{}'", option.name)))?;
+        let item_set_label = update.minion_item_set.and_then(|id| {
+            doc.item_sets.iter().find(|set| set.id == id).map(|set| {
+                set.title
+                    .clone()
+                    .unwrap_or_else(|| "Default Item Set".to_owned())
+            })
+        });
+        let game = doc.game;
         let gem = &mut skill_group_mut(doc, group)?.gems[gem];
         update.apply_to(gem, skill, &bundle.data)?;
+        if game == Game::Poe2 && tab == ChoiceTab::Calcs {
+            sync_poe2_calcs_minion(gem, update, &bundle.data, item_set_label.as_deref());
+        }
     }
     swap(doc);
     Ok(())
+}
+
+/// Synchronizes `PoE` 2 Calcs minion / item-set selection with the main choice and updates
+/// `Spectre:` / `Companion:` gem names (`PoE 2 CalcsTab.lua:110-133`).
+///
+/// Called while the group's Calcs and Main choices are swapped, so `gem.calcs` currently holds
+/// the Main fields that will be swapped back afterward.
+fn sync_poe2_calcs_minion(
+    gem: &mut GemSpec,
+    update: &SkillChoicesUpdate,
+    data: &GameDataBundle,
+    item_set_label: Option<&str>,
+) {
+    let mut label = None;
+    if let Some(id) = update.minion_item_set {
+        gem.calcs.skill_minion_item_set = Some(id);
+        label = item_set_label.map(str::to_owned);
+    }
+    if let Some(id) = &update.minion {
+        gem.calcs.minion.minion = Some(id.clone());
+        label = data.minions.get(id).map(|m| m.name.clone());
+    }
+    if let Some(label) = label {
+        if gem.name_spec.starts_with("Spectre:") {
+            gem.name_spec = format!("Spectre: {label}");
+        } else if gem.name_spec.starts_with("Companion:") {
+            gem.name_spec = format!("Companion: {label}");
+        }
+    }
 }
 
 /// The position that selects the active skill `active` of a group.

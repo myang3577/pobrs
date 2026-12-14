@@ -55,6 +55,8 @@ pub struct CalcSubSection {
     pub extra: Option<CalcText>,
     /// Whether it starts collapsed.
     pub default_collapsed: bool,
+    /// Fixed width in pixels of each value column in this sub-section (`colWidth`).
+    pub col_width: Option<u32>,
     /// When it shows.
     pub condition: DisplayCondition,
     /// Rows.
@@ -147,6 +149,8 @@ with_condition! {
         label: String,
         extra: Option<CalcText>,
         default_collapsed: bool,
+        #[serde(default)]
+        col_width: Option<u32>,
         /// The color of the header of the section applies.
         #[serde(rename = "color")]
         _color: Option<String>,
@@ -167,6 +171,7 @@ impl TryFrom<SubSectionFields> for CalcSubSection {
             label: fields.label,
             extra: fields.extra,
             default_collapsed: fields.default_collapsed,
+            col_width: fields.col_width,
             rows: fields.rows,
         })
     }

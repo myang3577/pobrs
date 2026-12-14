@@ -6,7 +6,10 @@ use pob_core::mod_db::{ModQuery, ModQueryResult};
 use pob_core::{CalcLists, CalcPurpose, CalcRequest};
 use serde::Serialize;
 
-use super::display::{BreakdownView, CalcSectionView, CalcSections, CellBreakdown, calc_sections};
+use super::display::{
+    BreakdownTableView, BreakdownView, CalcSectionView, CalcSections, CellBreakdown, ModTableSpec,
+    calc_sections, mod_section_table,
+};
 use super::{CalcsSkillTarget, UnifiedCalcOutput, check_target, evaluate_request};
 use crate::{AppError, GameBundle};
 
@@ -39,8 +42,10 @@ pub struct CellBreakdownPart {
     pub label: Option<String>,
     /// Breakdown that the calculation made.
     pub breakdown: Option<BreakdownView>,
-    /// Modifiers.
+    /// Raw modifier entries (used by Calcs comparison diffing).
     pub mods: Vec<BreakdownEntry>,
+    /// Modifier table (`Value`, `Stat`, `Skill types`, `Notes`, `Source`, `Source Name`).
+    pub mod_table: Option<BreakdownTableView>,
 }
 
 /// A calculation and the modifiers that its display lists ask for.
@@ -126,7 +131,7 @@ pub fn calcs_view(
     let calculation = Calculation::run(doc, bundle, target)?;
     let sections = calculation.sections(target);
     let breakdown = cell.and_then(|id| sections.cell_breakdown(&bundle.display, id));
-    let cell_breakdown = breakdown.and_then(cell_breakdown_view);
+    let cell_breakdown = breakdown.and_then(|b| cell_breakdown_view(b, doc, bundle));
     let (has_minion, mut sections) = (sections.has_minion(), sections.view(&bundle.display));
     for section in &mut sections {
         for sub in &mut section.sub_sections {
@@ -144,7 +149,11 @@ pub fn calcs_view(
 }
 
 /// The parts of the breakdown of a cell. `None` when all of them are empty.
-fn cell_breakdown_view(breakdown: CellBreakdown<'_>) -> Option<CellBreakdownView> {
+fn cell_breakdown_view(
+    breakdown: CellBreakdown<'_>,
+    doc: &BuildDocument,
+    bundle: &GameBundle,
+) -> Option<CellBreakdownView> {
     let parts: Vec<_> = breakdown
         .parts
         .into_iter()
@@ -152,18 +161,44 @@ fn cell_breakdown_view(breakdown: CellBreakdown<'_>) -> Option<CellBreakdownView
             let recorded = part.breakdown.as_deref();
             let mods = match (part.mods, recorded) {
                 (Some(mods), _) => mods.entries.clone(),
-                (None, Some(breakdown)) => breakdown.mods.clone(),
+                (None, Some(recorded)) => recorded.mods.clone(),
                 (None, None) => Vec::new(),
+            };
+            let mod_table = match (part.mods, recorded) {
+                (Some(mods), _) => mod_section_table(
+                    &mods.entries,
+                    &ModTableSpec {
+                        label: part.label,
+                        explicit_mod_type: part.explicit_mod_type,
+                        show_stat_column: part.multi_stat,
+                        source_totals: Some(&mods.source_totals),
+                    },
+                    doc,
+                    bundle,
+                ),
+                (None, Some(recorded)) if !recorded.mods.is_empty() => mod_section_table(
+                    &recorded.mods,
+                    &ModTableSpec {
+                        label: part.label,
+                        explicit_mod_type: part.explicit_mod_type,
+                        show_stat_column: true,
+                        source_totals: None,
+                    },
+                    doc,
+                    bundle,
+                ),
+                _ => None,
             };
             let shown = recorded
                 .filter(|b| !b.lines.is_empty() || !b.tables.is_empty() || b.radius.is_some());
             CellBreakdownPart {
                 label: part.label.map(str::to_owned),
-                breakdown: shown.map(BreakdownView::from),
+                breakdown: shown.map(|b| BreakdownView::from_breakdown(b, doc)),
                 mods,
+                mod_table,
             }
         })
-        .filter(|part| part.breakdown.is_some() || !part.mods.is_empty())
+        .filter(|part| part.breakdown.is_some() || part.mod_table.is_some())
         .collect();
     (!parts.is_empty()).then(|| CellBreakdownView {
         label: breakdown.label.to_owned(),

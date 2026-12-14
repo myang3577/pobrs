@@ -56,13 +56,27 @@ pub struct ModQuery {
     pub source: Option<String>,
 }
 
+/// Combined total of one modifier type (and optional stat name) from one source type
+/// (`CalcBreakdownControl.lua:356-400`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SourceTotal {
+    /// Modifier type.
+    pub mod_type: ModType,
+    /// Stat name, when the query covers multiple stats.
+    pub mod_name: Option<String>,
+    /// Combined value (`MORE` converted to rounded percent `(mult - 1) * 100`).
+    pub total: f64,
+}
+
 /// The modifiers of a [`ModQuery`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct ModQueryResult {
     /// Sum of the values, or product of the factors of `MORE` modifiers.
     pub total: f64,
-    /// The modifiers.
+    /// The modifiers, sorted in upstream `AddModSection` order.
     pub entries: Vec<BreakdownEntry>,
+    /// Combined totals per source type, populated when `query.source.is_none()`.
+    pub source_totals: BTreeMap<String, Vec<SourceTotal>>,
 }
 
 /// The modifiers of a calculated actor and its skill.
@@ -213,11 +227,126 @@ impl ModQueryContext<'_> {
             }
         }
         breakdown.entries.retain(|entry| entry.value.is_finite());
+        sort_query_entries(&mut breakdown.entries, query.mod_type.is_none());
+        let source_totals = if query.source.is_none() && !breakdown.entries.is_empty() {
+            collect_source_totals(store, &names, &cfg, &breakdown.entries)
+        } else {
+            BTreeMap::new()
+        };
         ModQueryResult {
             total,
             entries: breakdown.entries,
+            source_totals,
         }
     }
+}
+
+/// Sorts modifier rows in upstream `AddModSection` order (`CalcBreakdownControl.lua:341-354`).
+fn sort_query_entries(entries: &mut [BreakdownEntry], by_type: bool) {
+    entries.sort_by(|a, b| {
+        let type_ord = if by_type {
+            a.mod_type.pob_name().cmp(b.mod_type.pob_name())
+        } else {
+            std::cmp::Ordering::Equal
+        };
+        type_ord
+            .then_with(|| b.mod_name.cmp(&a.mod_name))
+            .then_with(|| b.value.total_cmp(&a.value))
+    });
+}
+
+/// Computes the combined total per source type for hover tooltips on the `Source` column.
+fn collect_source_totals(
+    store: &dyn ModStore,
+    names: &[&str],
+    base_cfg: &EvalConfig,
+    entries: &[BreakdownEntry],
+) -> BTreeMap<String, Vec<SourceTotal>> {
+    let (type_list, source_types) = unique_types_and_sources(entries);
+    source_types
+        .into_iter()
+        .map(|source_type| {
+            let lines = source_totals_for_source(store, names, base_cfg, &type_list, &source_type);
+            (source_type, lines)
+        })
+        .collect()
+}
+
+fn unique_types_and_sources(entries: &[BreakdownEntry]) -> (Vec<ModType>, Vec<String>) {
+    let mut type_list = Vec::new();
+    let mut source_types = Vec::new();
+    for entry in entries {
+        if !type_list.contains(&entry.mod_type) {
+            type_list.push(entry.mod_type);
+        }
+        let source_type = entry
+            .source
+            .split(':')
+            .next()
+            .unwrap_or(&entry.source)
+            .to_owned();
+        if !source_type.is_empty() && !source_types.contains(&source_type) {
+            source_types.push(source_type);
+        }
+    }
+    (type_list, source_types)
+}
+
+fn source_totals_for_source(
+    store: &dyn ModStore,
+    names: &[&str],
+    base_cfg: &EvalConfig,
+    type_list: &[ModType],
+    source_type: &str,
+) -> Vec<SourceTotal> {
+    let mut cfg = base_cfg.clone();
+    cfg.source = Some(source_type.to_owned());
+    let mut lines = Vec::new();
+    for &mod_type in type_list {
+        append_source_totals(store, mod_type, names, &cfg, &mut lines);
+    }
+    lines
+}
+
+fn append_source_totals(
+    store: &dyn ModStore,
+    mod_type: ModType,
+    names: &[&str],
+    cfg: &EvalConfig,
+    lines: &mut Vec<SourceTotal>,
+) {
+    if names.len() > 1 {
+        for &name in names {
+            if let Some(total) = combined_source_value(store, mod_type, &[name], cfg) {
+                lines.push(SourceTotal {
+                    mod_type,
+                    mod_name: Some(name.to_owned()),
+                    total,
+                });
+            }
+        }
+    } else if let Some(total) = combined_source_value(store, mod_type, names, cfg) {
+        lines.push(SourceTotal {
+            mod_type,
+            mod_name: None,
+            total,
+        });
+    }
+}
+
+fn combined_source_value(
+    store: &dyn ModStore,
+    mod_type: ModType,
+    names: &[&str],
+    cfg: &EvalConfig,
+) -> Option<f64> {
+    let raw = total(store, mod_type, names, cfg);
+    let value = if mod_type == ModType::More {
+        ((raw - 1.0) * 100.0).round()
+    } else {
+        raw
+    };
+    (value.is_finite() && value != 0.0).then_some(value)
 }
 
 fn total(store: &dyn ModStore, kind: ModType, names: &[&str], cfg: &EvalConfig) -> f64 {
@@ -304,5 +433,52 @@ mod tests {
             ..query(&["Life"], None)
         };
         assert_eq!(context.run(&all).entries.len(), 1);
+    }
+
+    #[test]
+    fn query_sorts_entries_in_upstream_order_and_collects_source_totals() {
+        let mut actor = ModDB::new();
+        actor.add_mod(Mod::number("Life", ModType::Inc, 12.0).with_source("Tree:1"));
+        actor.add_mod(Mod::number("Life", ModType::Inc, 30.0).with_source("Tree:2"));
+        actor.add_mod(Mod::number("Life", ModType::Base, 40.0).with_source("Item:1:Helm"));
+        actor.add_mod(Mod::number("Armour", ModType::Inc, 25.0).with_source("Tree:3"));
+
+        let enemy = ModDB::new();
+        let context = ModQueryContext {
+            actor: &actor,
+            enemy: &enemy,
+            skill: BTreeMap::new(),
+        };
+        let result = context.run(&query(&["Armour", "Life"], None));
+        let ordered: Vec<(&str, ModType, f64)> = result
+            .entries
+            .iter()
+            .map(|entry| (entry.mod_name.as_str(), entry.mod_type, entry.value))
+            .collect();
+        // Upstream AddModSection sorts untyped queries by modType asc (BASE < INC),
+        // then stat name desc ("Life" > "Armour"), then value desc.
+        assert_eq!(
+            ordered,
+            vec![
+                ("Life", ModType::Base, 40.0),
+                ("Life", ModType::Inc, 30.0),
+                ("Life", ModType::Inc, 12.0),
+                ("Armour", ModType::Inc, 25.0),
+            ]
+        );
+        let tree_totals = result
+            .source_totals
+            .get("Tree")
+            .map_or(&[][..], Vec::as_slice);
+        assert!(tree_totals.iter().any(|t| {
+            t.mod_type == ModType::Inc
+                && t.mod_name.as_deref() == Some("Life")
+                && (t.total - 42.0).abs() < 1e-6
+        }));
+        assert!(tree_totals.iter().any(|t| {
+            t.mod_type == ModType::Inc
+                && t.mod_name.as_deref() == Some("Armour")
+                && (t.total - 25.0).abs() < 1e-6
+        }));
     }
 }
