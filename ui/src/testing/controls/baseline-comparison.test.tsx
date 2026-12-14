@@ -224,7 +224,7 @@ async function saveCurrentBuildAs(name: string): Promise<void> {
   const dialog = await screen.findByRole("dialog", { name: "Saved builds" });
   fireEvent.change(within(dialog).getByLabelText("Build name"), { target: { value: name } });
   fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-  await within(dialog).findByText("(active)");
+  await within(dialog).findByRole("option", { name, selected: true });
   fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
 }
 

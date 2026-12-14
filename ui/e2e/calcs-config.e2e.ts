@@ -11,9 +11,9 @@ import {
   openBuildOnTab,
   openLoadedBuild,
   openTab,
-  saveBuildAs,
 } from "./support";
 import { expect, test } from "@playwright/test";
+import { saveBuildAs } from "./saved-builds";
 
 test("filters, sorts, and toggles Changed only in StatInspector", async ({ page }) => {
   await openLoadedBuild(page);

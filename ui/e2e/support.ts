@@ -87,16 +87,6 @@ async function openBuildOnTab(page: Page, tab: WorkspaceTab): Promise<void> {
   await openTab(page, tab);
 }
 
-/** Saves the active build under `name` through the Saved builds modal and closes it. */
-async function saveBuildAs(page: Page, name: string): Promise<void> {
-  await page.getByRole("button", { name: "Builds" }).click();
-  const dialog = page.getByRole("dialog", { name: "Saved builds" });
-  await dialog.getByLabel("Build name").fill(name);
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog.getByText("(active)")).toBeVisible();
-  await dialog.getByRole("button", { name: "Close" }).click();
-}
-
 /** Makes the active PoE 1 build dirty by changing the Bandit quest in Config. */
 async function makeDirtyViaBandit(page: Page, bandit = "Oak"): Promise<void> {
   await openTab(page, "Config");
@@ -291,7 +281,6 @@ export {
   openTab,
   renameActiveSet,
   readText,
-  saveBuildAs,
   searchAndClickTreeNode,
   submitImportText,
   switchGame,

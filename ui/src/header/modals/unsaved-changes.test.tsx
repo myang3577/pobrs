@@ -19,6 +19,7 @@ import {
   closeBuilds,
   deleteSaved,
   openBuilds,
+  openSaved,
   saveAs,
   saveBuildWithNotes,
   savedPaths,
@@ -43,7 +44,7 @@ async function answerNewBuild(answer: string): Promise<void> {
 /** Loads a saved build of a dirty build and confirms Don't Save. */
 async function discardAndLoad(name: string): Promise<void> {
   const buildsDialog = await openBuilds();
-  fireEvent.click(await within(buildsDialog).findByRole("button", { name: `Load ${name}` }));
+  await openSaved(buildsDialog, name);
   const loadDialog = await screen.findByRole("dialog", { name: "Save changes" });
   fireEvent.click(within(loadDialog).getByRole("button", { name: "Don't Save" }));
 }
@@ -71,7 +72,9 @@ describe("dirty badge and unsaved-changes guard", () => {
     expect(within(reopened).getByLabelText<HTMLInputElement>("Build name").value).toBe(
       "League Starter",
     );
-    expect(within(reopened).getByText("(active)")).toBeInstanceOf(HTMLElement);
+    expect(
+      within(reopened).getByRole("option", { name: "League Starter", selected: true }),
+    ).toBeInstanceOf(HTMLElement);
   });
 
   it("guards Import and Load saved build when dirty, supporting Cancel and Discard", async () => {
@@ -111,7 +114,7 @@ describe("dirty badge and unsaved-changes guard", () => {
     expect(screen.queryByText("Unsaved changes")).toBeNull();
 
     const buildsDialog = await openBuilds();
-    fireEvent.click(await within(buildsDialog).findByRole("button", { name: "Load Alpha" }));
+    await openSaved(buildsDialog, "Alpha");
     const question = await screen.findByRole("dialog", { name: "Save changes" });
     fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
     expect(screen.getByText("Beta", { selector: ".build-name" })).toBeInstanceOf(HTMLElement);

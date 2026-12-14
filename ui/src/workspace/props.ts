@@ -29,8 +29,6 @@ interface WorkspaceProps {
   readonly onImport: ImportTabProps["onImport"];
   /** Adds an imported build to the Compare tab. */
   readonly onCompareImport: ImportTabProps["onCompare"];
-  /** Guarded XML file build import handler. */
-  readonly onImportFile: (path: string) => void;
   /** Stat whose breakdown the Calcs tab shows. */
   readonly calcsStat: string | undefined;
   /** Increments when sidebar navigation should reset Calcs back to Main Skill. */

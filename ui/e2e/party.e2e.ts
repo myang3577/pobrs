@@ -5,7 +5,8 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { expect, test } from "@playwright/test";
-import { expectHeader, expectSidebarStat, openLoadedBuild, openTab, saveBuildAs } from "./support";
+import { expectHeader, expectSidebarStat, openLoadedBuild, openTab } from "./support";
+import { openSavedBuild, saveBuildAs } from "./saved-builds";
 
 /** What a support exports: Vitality that gives 1000 maximum Life. */
 const SUPPORT = `<PathOfBuilding><Party><ExportedBuffs name="Aura">Vitality
@@ -32,7 +33,7 @@ test("imports party buffs that raise a stat, and keeps them through a save and a
     await expectHeader(page, { className: "Marauder", level: 1 });
     await page.getByRole("button", { name: "Builds" }).click();
     const builds = page.getByRole("dialog", { name: "Saved builds" });
-    await builds.getByRole("button", { name: "Load Party Support" }).click();
+    await openSavedBuild(builds, "Party Support");
     await expect(builds).toBeHidden();
   });
   await openTab(page, "Party");

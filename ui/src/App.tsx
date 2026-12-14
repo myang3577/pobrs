@@ -1,5 +1,5 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
+/* oxlint-disable react-perf/jsx-no-new-function-as-prop, react-perf/jsx-no-new-object-as-prop */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
@@ -125,6 +125,11 @@ function App({ client }: AppProps): JSX.Element {
           onGuardedLoad={shell.handleGuardedLoad}
           buildsOpen={shell.buildsOpen}
           onBuildsOpenChange={shell.handleBuildsOpenChange}
+          xmlFiles={{
+            onOpen: imports.handleImportFile,
+            onPickPath: workbench.pickPath,
+            onSave: workbench.handleExportFile,
+          }}
         />
         <div className="app-body">
           <AppSidebar
@@ -152,7 +157,6 @@ function App({ client }: AppProps): JSX.Element {
               onCalcsStatChange={selectCalcsStat}
               onImport={imports.handleImport}
               onCompareImport={imports.handleCompareImport}
-              onImportFile={imports.handleImportFile}
               focusImport={imports.focusImport}
               onImportFocused={imports.handleImportFocused}
             />

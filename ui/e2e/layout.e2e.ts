@@ -11,9 +11,9 @@ import {
   openBuildOnTab,
   openLoadedBuild,
   renameActiveSet,
-  saveBuildAs,
   searchAndClickTreeNode,
 } from "./support";
+import { saveBuildAs } from "./saved-builds";
 
 /** The default desktop window width. */
 const DEFAULT_WIDTH = 1280;
