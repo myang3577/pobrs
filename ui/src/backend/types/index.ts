@@ -38,6 +38,7 @@ import type {
 import type {
   CalcsInspectView,
   CalcsSkillTarget,
+  CellBreakdown,
   FullDpsSkillRow,
   SidebarView,
   StatBreakdown,
@@ -47,6 +48,7 @@ import type {
   ComparedItem,
   ItemComparison,
   ItemDiffPreview,
+  LoadoutEdit,
   LoadoutSelection,
   NamedLoadout,
   NodeDiffPreview,
@@ -86,6 +88,8 @@ interface BuildSummary {
 /** Snapshot of unified application state. */
 interface AppStatus {
   readonly active_game: Game;
+  /** Desktop application version reported by the backend. */
+  readonly app_version: string;
   readonly poe1: GameInfo;
   readonly poe2: GameInfo;
   readonly loaded_games: readonly Game[];
@@ -271,6 +275,11 @@ interface IpcClient extends TopicCommands {
    * `target` calculates the stat with another main skill without changing the build.
    */
   getStatBreakdown: (stat: string, target?: CalcsSkillTarget) => Promise<StatBreakdown | undefined>;
+  /**
+   * The breakdown that the sidebar shows for the stat with the breakdown `key`: that of its Calcs
+   * cell. `undefined` when the build has none.
+   */
+  getSidebarBreakdown: (key: string) => Promise<CellBreakdown | undefined>;
   /** Calculates the build with the main skill of `target` without changing the build. */
   inspectCalcs: (target: CalcsSkillTarget, cell?: string) => Promise<CalcsInspectView>;
   getTreeViewportData: (game: Game) => Promise<TreeGraphView | undefined>;
@@ -332,6 +341,8 @@ interface IpcClient extends TopicCommands {
   setActiveConfigSet: (setId: number) => Promise<BuildView>;
   /** Selects the tree spec and item, skill, and config sets in one undoable edit. */
   switchLoadout: (selection: LoadoutSelection) => Promise<BuildView>;
+  /** Creates, renames, copies, customizes, deletes, or reorders a loadout in one undoable edit. */
+  editLoadout: (edit: LoadoutEdit) => Promise<BuildView>;
   createSet: (kind: SetKind, title: string | null, activate: boolean) => Promise<BuildView>;
   duplicateSet: (input: DuplicateSetInput) => Promise<BuildView>;
   renameSet: (kind: SetKind, setId: number, title: string) => Promise<BuildView>;
@@ -434,6 +445,7 @@ export type {
   GemDiff,
   ItemDiffSummary,
   ItemSlotDiff,
+  LoadoutEdit,
   LoadoutSelection,
   MasteryChange,
   NamedLoadout,

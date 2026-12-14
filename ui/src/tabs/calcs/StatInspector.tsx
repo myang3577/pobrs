@@ -5,13 +5,11 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { SortKey, SortState } from "./calc-rows";
-import { calcRows, changedRows, visibleCalcRows } from "./calc-rows";
-import type { BaselineStats } from "../../stats/stat-delta";
+import { calcRows, visibleCalcRows } from "./calc-rows";
 import type { BuildView } from "../../backend/types";
-import { DeltaBadge } from "../../stats/DeltaBadge";
 import type { JSX } from "react";
 import { SortHeader } from "./SortHeader";
-import type { StatSelection } from "../../stats/StatRows";
+import type { StatSelection } from "./use-stat-breakdown";
 import { useState } from "react";
 
 const COLUMNS: readonly { key: SortKey; label: string }[] = [
@@ -22,7 +20,6 @@ const COLUMNS: readonly { key: SortKey; label: string }[] = [
 
 interface StatInspectorProps {
   readonly build: BuildView | undefined;
-  readonly baseline?: BaselineStats | undefined;
   readonly selection?: StatSelection | undefined;
 }
 
@@ -56,17 +53,10 @@ function renderNameCell(
 }
 
 /** Searchable, sortable table of every calculated stat, flag, and string. */
-function StatInspector({ build, baseline, selection }: StatInspectorProps): JSX.Element {
+function StatInspector({ build, selection }: StatInspectorProps): JSX.Element {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortState>({ descending: false, key: "name" });
-  const [changedOnly, setChangedOnly] = useState(false);
-  const comparing = baseline !== undefined;
-  const filtering = comparing && changedOnly;
-  let source = calcRows(build, baseline, filtering);
-  if (filtering) {
-    source = changedRows(source);
-  }
-  const rows = visibleCalcRows(source, query, sort);
+  const rows = visibleCalcRows(calcRows(build), query, sort);
   return (
     <section aria-label="All Calculated Stats" className="stat-inspector">
       <h3>All Calculated Stats</h3>
@@ -80,18 +70,6 @@ function StatInspector({ build, baseline, selection }: StatInspectorProps): JSX.
           }}
         />
       </label>
-      {comparing && (
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={changedOnly}
-            onChange={(event) => {
-              setChangedOnly(event.target.checked);
-            }}
-          />
-          <span>Changed only</span>
-        </label>
-      )}
       <p className="muted">{rows.length} rows</p>
       <table>
         <thead>
@@ -110,7 +88,6 @@ function StatInspector({ build, baseline, selection }: StatInspectorProps): JSX.
                 }}
               />
             ))}
-            {comparing && <th scope="col">Change</th>}
           </tr>
         </thead>
         <tbody>
@@ -129,9 +106,6 @@ function StatInspector({ build, baseline, selection }: StatInspectorProps): JSX.
                 <td>{renderNameCell(row.name, selectable, selection)}</td>
                 <td>{row.type}</td>
                 <td>{row.value}</td>
-                {comparing && (
-                  <td>{row.delta !== undefined && <DeltaBadge delta={row.delta} />}</td>
-                )}
               </tr>
             );
           })}

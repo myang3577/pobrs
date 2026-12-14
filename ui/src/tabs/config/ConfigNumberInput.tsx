@@ -15,6 +15,7 @@ interface ConfigNumberInputProps {
   readonly max?: number | undefined;
   readonly integer?: boolean | undefined;
   readonly placeholder?: string | undefined;
+  readonly title?: string | undefined;
   readonly onCommit: (value: number) => Promise<boolean>;
   /** When set, committing a blank field calls `onClear` instead of reverting to `value`. */
   readonly onClear?: (() => Promise<boolean>) | undefined;
@@ -83,6 +84,7 @@ function ConfigNumberInput({
   max,
   integer = false,
   placeholder,
+  title,
   onCommit,
   onClear,
 }: ConfigNumberInputProps): JSX.Element {
@@ -130,6 +132,7 @@ function ConfigNumberInput({
       min={min}
       max={max}
       placeholder={placeholder}
+      title={title}
       value={draft}
       onChange={(event) => {
         setDraft(event.target.value);

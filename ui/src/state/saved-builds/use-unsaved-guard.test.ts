@@ -114,7 +114,7 @@ describe("game switch guard", () => {
     await renderApp();
     openTab("Notes");
     typeInto("Build notes", "Draft");
-    openTab("Config");
+    openTab("Configuration");
     switchGame("PoE 2");
     await answerDialog("Cancel");
     openTab("Notes");
@@ -123,7 +123,7 @@ describe("game switch guard", () => {
 
   it("drops a custom modifier draft only when the user confirms", async () => {
     await renderApp();
-    openTab("Config");
+    openTab("Configuration");
     typeInto("Custom modifier lines", "+5 to Strength");
     switchGame("PoE 2");
     await answerDialog("Don't Save");
@@ -136,7 +136,7 @@ describe("game switch guard", () => {
 
   it("does not ask after a draft is typed back to the saved text", async () => {
     await renderApp();
-    openTab("Config");
+    openTab("Configuration");
     typeInto("Custom modifier lines", "+5 to Strength");
     typeInto("Custom modifier lines", "");
     switchGame("PoE 2");

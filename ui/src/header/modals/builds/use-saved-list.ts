@@ -14,6 +14,8 @@ interface DialogBanner {
 interface SavedList {
   readonly list: SavedBuildList;
   readonly banner: DialogBanner | undefined;
+  /** Whether the first list has come. */
+  readonly loaded: boolean;
   readonly busy: boolean;
   /** Runs an action and shows its error. Resolves to whether the action succeeded. */
   readonly attempt: (action: () => Promise<void>) => Promise<boolean>;
@@ -134,7 +136,16 @@ function useSavedList(list: SavedBuilds["list"], initialBanner?: DialogBanner): 
     },
     showError,
   );
-  return { attempt, banner, busy, change, list: current ?? EMPTY_LIST, report, showError };
+  return {
+    attempt,
+    banner,
+    busy,
+    change,
+    list: current ?? EMPTY_LIST,
+    loaded: current !== undefined,
+    report,
+    showError,
+  };
 }
 
 export { useSavedList };

@@ -247,7 +247,7 @@ test("toggles Flasks and runs Item Set CRUD with independent per-set equipment",
   await page.getByRole("checkbox", { name: "Active Flask 1" }).uncheck();
   await expectSidebarStat(page, "Armour", "15,200");
 
-  await page.getByRole("checkbox", { name: "Toggle Flask 1" }).check();
+  await page.getByRole("checkbox", { name: "Active Flask 1" }).check();
   await expectSidebarStat(page, "Armour", "16,700");
 
   // Verify independent equipment per Item Set.

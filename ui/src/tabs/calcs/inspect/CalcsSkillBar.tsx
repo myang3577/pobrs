@@ -103,6 +103,7 @@ function renderTargetSelects(
         <SkillChoiceControls
           choices={choices}
           name="Calcs skill"
+          showLabels
           onChange={async (update) => onUpdate({ choices: update, groupIndex })}
         />
       )}

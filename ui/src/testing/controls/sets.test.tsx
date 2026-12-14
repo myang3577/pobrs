@@ -60,7 +60,7 @@ describe("set selectors", () => {
     ["Tree", "Tree Spec", "active_spec"],
     ["Items", "Item Set", "active_item_set"],
     ["Skills", "Skill Set", "active_skill_set"],
-    ["Config", "Config Set", "active_config_set"],
+    ["Configuration", "Config Set", "active_config_set"],
   ] as const)("switches the %s set and undoes it", async (tab, label, field) => {
     const client = await openWithBuild(tab);
     expect(optionTexts(label)).toStrictEqual([
@@ -83,7 +83,7 @@ describe("set selectors", () => {
     ["Tree", "Tree Spec"],
     ["Items", "Item Set"],
     ["Skills", "Skill Set"],
-    ["Config", "Config Set"],
+    ["Configuration", "Config Set"],
   ] as const)(
     "creates, copies, renames, deletes, guards last set, and undoes on %s",
     async (tab, label) => {
@@ -184,7 +184,7 @@ describe("set selectors", () => {
     ["Tree", "Tree Spec", "active_spec"],
     ["Items", "Item Set", "active_item_set"],
     ["Skills", "Skill Set", "active_skill_set"],
-    ["Config", "Config Set", "active_config_set"],
+    ["Configuration", "Config Set", "active_config_set"],
   ] as const)(
     "activates the previous middle set when deleting the active third %s set",
     async (tab, label, field) => {

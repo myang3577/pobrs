@@ -22,7 +22,6 @@ interface GroupFingerprint {
 interface StoredSelection {
   readonly target: CalcsSkillTarget;
   readonly fingerprint: GroupFingerprint;
-  readonly resetCount: number;
 }
 
 /** String key of a skill target. */
@@ -81,9 +80,8 @@ function targetGroup(
 function isSelectionValid(
   selection: StoredSelection | undefined,
   build: BuildView | undefined,
-  resetCount: number,
 ): boolean {
-  if (selection === undefined || build === undefined || selection.resetCount !== resetCount) {
+  if (selection === undefined || build === undefined) {
     return false;
   }
   const group = targetGroup(build, selection.target);
@@ -93,7 +91,6 @@ function isSelectionValid(
 function createSelection(
   build: BuildView | undefined,
   target: CalcsSkillTarget | undefined,
-  resetCount: number,
 ): StoredSelection | undefined {
   if (build === undefined || target === undefined) {
     return undefined;
@@ -102,7 +99,7 @@ function createSelection(
   if (group === undefined) {
     return undefined;
   }
-  return { fingerprint: fingerprintOf(build, group), resetCount, target };
+  return { fingerprint: fingerprintOf(build, group), target };
 }
 
 export { calcsTargetKey, createSelection, isSelectionValid };

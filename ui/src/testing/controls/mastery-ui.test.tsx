@@ -29,9 +29,7 @@ const PANEL_NAME = "Mastery effects for mastery 9";
 
 async function waitForStat(label: string, expected: string): Promise<void> {
   await vi.waitFor(() => {
-    // The tree Power selector also has stat options.
-    const text =
-      screen.getByText(label, { ignore: "option" }).closest(".stat-row")?.textContent ?? "";
+    const text = screen.getByText(`${label}:`).closest(".stat-row")?.textContent ?? "";
     expect(text).toContain(expected);
   });
 }
@@ -123,7 +121,7 @@ describe("passive tree mastery effect selector", () => {
     // Open again, then import a build allocating mastery 9: buildGeneration closes it.
     await clickCanvasPoint(canvas, masteryPoint);
 
-    openTab("Import/Export");
+    openTab("Import/Export Build");
     await importBuild(
       '<PathOfBuilding><Build level="80" className="Marauder"/><Tree activeSpec="1"><Spec classId="1" nodes="1,2,3,5,9"/></Tree></PathOfBuilding>',
     );

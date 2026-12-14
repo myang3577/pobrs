@@ -46,10 +46,8 @@ async function cancelPick(): Promise<undefined> {
 
 function savedBuilds(): SavedBuilds {
   return {
-    compare: fail,
     copy: fail,
     createFolder: fail,
-    evaluate: fail,
     list: async () => LIST,
     load: fail,
     loadWithBanner: fail,

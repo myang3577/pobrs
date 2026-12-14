@@ -4,11 +4,10 @@
 // An empty list has length 0, and a short ternary picks the sections of the player or minion.
 /* oxlint-disable eslint/no-magic-numbers, eslint/no-ternary */
 
+import { mergedStats, snapshotStats } from "../../../stats/merged-stats";
 import type { BuildView } from "../../../backend/types";
 import type { SidebarRow } from "../../../backend/types/calcs";
 import type { StatDelta } from "../../../stats/stat-delta";
-import { mergedStats } from "../../../stats/merged-stats";
-import { snapshotStats } from "../../../state/use-baseline-comparison";
 import { statDelta } from "../../../stats/stat-delta";
 
 interface SummaryRow {
@@ -29,15 +28,16 @@ function isShown(row: SidebarRow): boolean {
 
 /** The rows of the minion when either main skill has a minion, else the rows of the player. */
 function rowsOf(build: BuildView, minion: boolean): readonly SidebarRow[] {
-  const sections = minion ? build.sidebar.minion : build.sidebar.player;
-  return sections.flatMap((section) => section.blocks.flat()).filter((row) => isShown(row));
+  const blocks = minion ? (build.sidebar.minion ?? []) : build.sidebar.player;
+  return blocks.flat().filter((row) => isShown(row));
 }
 
 const NO_VALUE = "0";
 
 /** Rows of both builds, in the order of the active build, then the rows of the compared build. */
 function summaryRows(primary: BuildView, compared: BuildView): readonly SummaryRow[] {
-  const minion = primary.sidebar.minion.length > 0 || compared.sidebar.minion.length > 0;
+  const minion =
+    (primary.sidebar.minion ?? []).length > 0 || (compared.sidebar.minion ?? []).length > 0;
   const own = new Map(rowsOf(primary, minion).map((row) => [row.key, row]));
   const other = new Map(rowsOf(compared, minion).map((row) => [row.key, row]));
   const keys = [...new Set([...own.keys(), ...other.keys()])];

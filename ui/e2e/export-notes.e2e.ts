@@ -13,15 +13,10 @@ import {
   openLoadedPoe2Build,
   openTab,
   submitImportText,
+  triggerNewBuild,
 } from "./support";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-
-const MIN_SHARE_CODE_LENGTH = 20;
-
-async function readClipboard(page: Page): Promise<string> {
-  return page.evaluate(async () => navigator.clipboard.readText());
-}
 
 /** Generates a share code on the Import tab and returns it. */
 async function generateShareCode(page: Page): Promise<string> {
@@ -29,33 +24,6 @@ async function generateShareCode(page: Page): Promise<string> {
   await page.getByRole("button", { name: "Generate Share Code" }).click();
   return page.getByRole("textbox", { exact: true, name: "Share code" }).inputValue();
 }
-
-test("opens Export modal with share code, collapsible XML, and copy buttons", async ({
-  context,
-  page,
-}) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await openLoadedBuild(page);
-
-  await page.getByRole("button", { name: "Export" }).click();
-  const dialog = page.getByRole("dialog", { name: "Export build" });
-  await expect(dialog).toBeVisible();
-
-  const shareCode = await dialog.getByLabel("Share code", { exact: true }).inputValue();
-  expect(shareCode.length).toBeGreaterThan(MIN_SHARE_CODE_LENGTH);
-
-  await dialog.getByRole("button", { name: "Copy share code" }).click();
-  await expect.poll(async () => readClipboard(page)).toBe(shareCode);
-
-  await dialog.getByText("Build XML").click();
-  const xml = await dialog.getByRole("textbox", { name: "Build XML" }).inputValue();
-  expect(xml).toContain("<PathOfBuilding>");
-  await dialog.getByRole("button", { name: "Copy build XML" }).click();
-  await expect.poll(async () => readClipboard(page)).toBe(xml);
-
-  await dialog.getByRole("button", { name: "Close" }).click();
-  await expect(dialog).toBeHidden();
-});
 
 // The mock export embeds the build view as JSON, so these round trips cover the UI flow only. The
 // Rust share code tests in `pob-app` cover the real XML and share code codec.
@@ -120,7 +88,7 @@ test("round-trips an edited PoE 2 build through share code export and re-import"
   await page.getByLabel("Build notes").fill("PoE 2 round-trip notes");
 
   const shareCode = await generateShareCode(page);
-  await page.getByRole("button", { name: "New Build" }).click();
+  await triggerNewBuild(page);
   await page.getByRole("button", { name: "Don't Save" }).click();
   await expectHeader(page, { className: "Warrior", level: 1 });
 

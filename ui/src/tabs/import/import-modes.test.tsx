@@ -29,7 +29,7 @@ async function saveActiveBuild(name: string): Promise<void> {
 describe("import modes of the import box", () => {
   it("imports to a new build while the build has no saved file", async () => {
     await renderLoadedPoe1();
-    openTab("Import/Export");
+    openTab("Import/Export Build");
     expect(modeSelect().value).toBe("new");
     const option = within(modeSelect()).getByRole<HTMLOptionElement>("option", {
       name: "Import to this build",
@@ -41,7 +41,7 @@ describe("import modes of the import box", () => {
     const client = await renderLoadedPoe1();
     await saveActiveBuild("Main");
     const importBuild = vi.spyOn(client, "importBuild");
-    openTab("Import/Export");
+    openTab("Import/Export Build");
     expect(modeSelect().value).toBe("active");
 
     submitImport(OTHER_XML);

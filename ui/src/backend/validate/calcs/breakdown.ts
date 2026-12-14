@@ -224,6 +224,7 @@ function parseCalcsInspectView(value: unknown, command: string): CalcsInspectVie
 
 export {
   parseCalcsInspectView,
+  parseCellBreakdown,
   parseFullDpsSkillRows,
   parseNonFiniteStats,
   parseOptionalStatBreakdown,

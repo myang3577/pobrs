@@ -110,7 +110,6 @@ function parseSkillGroupView(value: unknown, command: string, index: number): Sk
     group_count: expectNullableNumber(obj, "group_count", command),
     imbued_support: expectNullableString(obj, "imbued_support", command),
     include_in_full_dps: expectBoolean(obj, "include_in_full_dps", command),
-    is_persistent_buff: expectBoolean(obj, "is_persistent_buff", command),
     label: expectNullableString(obj, "label", command),
     main_active_skill: expectNumber(obj, "main_active_skill", command),
     main_active_skill_calcs: expectNumber(obj, "main_active_skill_calcs", command),
