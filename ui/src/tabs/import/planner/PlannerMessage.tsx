@@ -3,38 +3,51 @@
 
 import type { JSX } from "react";
 import type { PlannerMessage as Message } from "./planner-actions";
+import { Modal } from "../../../header/modals/Modal";
 
 interface PlannerMessageProps {
   readonly message: Message;
-  readonly onCancel: () => void;
+  readonly onClose: () => void;
 }
 
-/** The result of the last action, with `Overwrite` when an export waits for it. */
-function PlannerMessage({ message, onCancel }: PlannerMessageProps): JSX.Element {
+/**
+ * The popup of upstream with the result of the last action: Ok, or Overwrite and Cancel when an
+ * export waits for the answer.
+ */
+function PlannerMessage({ message, onClose }: PlannerMessageProps): JSX.Element {
   const { overwrite } = message;
   let role = "status";
   if (message.isError) {
     role = "alert";
   }
   return (
-    <div role={role} className="planner-message">
-      <p>{message.text}</p>
-      {overwrite !== undefined && (
-        <div className="import-actions">
-          <button
-            type="button"
-            onClick={() => {
-              void overwrite();
-            }}
-          >
-            Overwrite
+    <Modal title={message.title} onClose={onClose}>
+      <div role={role} className="planner-message">
+        <p>{message.text}</p>
+      </div>
+      <div className="modal-actions">
+        {overwrite !== undefined && (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                void overwrite();
+              }}
+            >
+              Overwrite
+            </button>
+            <button type="button" onClick={onClose}>
+              Cancel
+            </button>
+          </>
+        )}
+        {overwrite === undefined && (
+          <button type="button" onClick={onClose}>
+            Ok
           </button>
-          <button type="button" onClick={onCancel}>
-            Cancel
-          </button>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </Modal>
   );
 }
 

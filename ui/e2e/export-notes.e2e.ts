@@ -137,12 +137,16 @@ test("round-trips an edited PoE 2 build through share code export and re-import"
   await expect(page.getByLabel("Build notes")).toHaveValue("PoE 2 round-trip notes");
 });
 
-test("shows clear error banners on invalid share code and malformed XML", async ({ page }) => {
+test("shows invalid input and clear error banners on invalid share code and malformed XML", async ({
+  page,
+}) => {
   await openLoadedBuild(page);
   await openTab(page, "Import");
 
-  await submitImportText(page, "short");
-  await expect(page.getByRole("alert")).toContainText("not build XML or a share code");
+  // As upstream, the box tells that the text is not valid, and Import stays off.
+  await page.getByLabel("To import a build, enter URL or code here:").fill("short");
+  await expect(page.getByText("Invalid input")).toBeVisible();
+  await expect(page.getByRole("button", { exact: true, name: "Import" })).toBeDisabled();
 
   await submitImportText(page, "YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo=");
   await expect(page.getByRole("alert")).toContainText("invalid share code");
@@ -179,7 +183,10 @@ test("makes notes part of the build while typing, colors them, and supports Undo
   await notes.selectText();
   await page.getByRole("button", { exact: true, name: "FIRE" }).click();
   await expect(notes).toHaveValue("Ruby");
-  await expect(page.getByText("Ruby", { exact: true })).toHaveCSS("color", "rgb(185, 113, 35)");
+  await expect(page.locator(".notes-text pre").getByText("Ruby", { exact: true })).toHaveCSS(
+    "color",
+    "rgb(185, 113, 35)",
+  );
   await page.getByRole("button", { name: "Show Color Codes" }).click();
   await expect(notes).toHaveValue("^xB97123Ruby^7");
   await notes.press("ControlOrMeta+z");

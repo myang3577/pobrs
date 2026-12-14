@@ -77,6 +77,9 @@ test("imports to this build, to a new build, or as comparison", async ({ page })
   await expect(page.locator(".build-name")).toHaveText("Main");
   await expect(page.getByText("Unsaved changes")).toBeVisible();
 
+  // As upstream, the import opened the Tree tab.
+  await expect(page.getByRole("tab", { name: "Tree" })).toHaveAttribute("aria-selected", "true");
+  await openTab(page, "Import");
   await mode.selectOption("comparison");
   await submitImportText(page, OTHER_XML);
   await expect(page.getByLabel("Compare with")).toHaveValue("0");
