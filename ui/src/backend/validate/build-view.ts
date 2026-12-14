@@ -75,6 +75,7 @@ function parseAppStatus(value: unknown, command: string): AppStatus {
   return {
     active_build: parseBuildSummary(obj["active_build"], command),
     active_game: parseGameValue(obj["active_game"], command, "active_game"),
+    app_version: expectString(obj, "app_version", command),
     last_build_error: expectNullableString(obj, "last_build_error", command),
     loaded_games: loadedGames,
     poe1: parseGameInfo(obj["poe1"], command, "poe1"),

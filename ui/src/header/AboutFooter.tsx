@@ -9,6 +9,8 @@ import { useEffect, useState } from "react";
 import type { JSX } from "react";
 import { Modal } from "./modals/Modal";
 
+const APP_NAME = "pobrs";
+
 /** The keys of the app, in the order of the upstream help file. */
 const SHORTCUTS: readonly { readonly combo: string; readonly action: string }[] = [
   {
@@ -27,7 +29,7 @@ const SHORTCUTS: readonly { readonly combo: string; readonly action: string }[] 
   { action: "Delete the selected build (in Saved builds)", combo: "Delete" },
   { action: "Zoom the notes in, out, or back", combo: "Ctrl/Cmd and +, -, 0, or mouse wheel" },
   { action: "Close a dialog", combo: "Escape" },
-  { action: "Show or hide this list", combo: "F1 or ?" },
+  { action: "Show or hide About and help", combo: "F1 or ?" },
   { action: "Pan the passive tree", combo: "Drag" },
   { action: "Zoom the passive tree", combo: "Mouse wheel" },
   { action: "Allocate a path, or unallocate a node", combo: "Click a node" },
@@ -39,7 +41,12 @@ const SHORTCUTS: readonly { readonly combo: string; readonly action: string }[] 
   { action: "Search nodes by name or stat", combo: "Search nodes box" },
 ];
 
-/** Whether the event is F1, which upstream uses for its help in each place. */
+interface AboutFooterProps {
+  /** Application version from backend status, when loaded. */
+  readonly appVersion: string | undefined;
+}
+
+/** Whether the event is F1, which upstream uses for its About/help popup. */
 function isF1(event: KeyboardEvent): boolean {
   return event.key === "F1" && !event.ctrlKey && !event.metaKey && !event.altKey;
 }
@@ -55,8 +62,25 @@ function isHelpKey(event: KeyboardEvent, open: boolean): boolean {
   return !isTextEditing(event.target) && (open || !isModalOpen());
 }
 
-/** The `?` button and key that toggle the keyboard shortcuts cheatsheet. */
-function ShortcutsHelp(): JSX.Element {
+function versionLabelOf(appVersion: string | undefined): string {
+  if (appVersion === undefined) {
+    return "";
+  }
+  return `Version: ${appVersion}`;
+}
+
+function headingOf(appVersion: string | undefined): string {
+  if (appVersion === undefined) {
+    return APP_NAME;
+  }
+  return `${APP_NAME} v${appVersion}`;
+}
+
+/**
+ * Bottom footer of the left sidebar, matching upstream `Main.lua`: `About` button (with `F1`
+ * shortcut) alongside the application name and version labels.
+ */
+function AboutFooter({ appVersion }: AboutFooterProps): JSX.Element {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent): void {
@@ -70,25 +94,35 @@ function ShortcutsHelp(): JSX.Element {
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [open]);
+
+  const versionText = versionLabelOf(appVersion);
   return (
-    <>
+    <footer className="sidebar-footer">
       <button
         type="button"
-        aria-label="Keyboard shortcuts"
-        title="Keyboard shortcuts (F1 or ?)"
+        title="About and keyboard shortcuts (F1)"
         onClick={() => {
           setOpen(!open);
         }}
       >
-        ?
+        About
       </button>
+      <div className="sidebar-footer-meta">
+        <span>{APP_NAME}</span>
+        {versionText !== "" && <span className="muted">{versionText}</span>}
+      </div>
       {open && (
         <Modal
-          title="Keyboard shortcuts"
+          title="About"
           onClose={() => {
             setOpen(false);
           }}
         >
+          <div className="about-meta">
+            <strong>{headingOf(appVersion)}</strong>
+            <span className="muted">Based on Path of Building Community Fork</span>
+          </div>
+          <h3>Help</h3>
           <dl className="shortcuts-list">
             {SHORTCUTS.map(({ action, combo }) => (
               <div key={action}>
@@ -99,8 +133,8 @@ function ShortcutsHelp(): JSX.Element {
           </dl>
         </Modal>
       )}
-    </>
+    </footer>
   );
 }
 
-export { ShortcutsHelp };
+export { AboutFooter };

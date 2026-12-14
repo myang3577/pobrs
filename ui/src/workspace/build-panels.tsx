@@ -60,7 +60,14 @@ const PANELS: Readonly<
       buildRevision={workbench.buildRevision}
     />
   ),
-  Tree: ({ build, workbench }) => <TreePanel build={build} workbench={workbench} />,
+  Tree: ({ allocMode, build, onAllocMode, workbench }) => (
+    <TreePanel
+      build={build}
+      workbench={workbench}
+      allocMode={allocMode}
+      onAllocMode={onAllocMode}
+    />
+  ),
 };
 
 export { PANELS };

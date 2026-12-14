@@ -37,10 +37,26 @@ describe("shell layout", () => {
 
     const header = screen.getByRole("banner");
     expect(within(header).getByLabelText("Character class")).toBeInstanceOf(HTMLSelectElement);
-    expect(within(header).queryByLabelText("Main skill")).toBeNull();
-    expect(within(header).queryByLabelText("Bandit")).toBeNull();
-    expect(within(header).queryByRole("button", { name: "Import Build" })).toBeNull();
-    expect(within(header).queryByRole("button", { name: "Load Data" })).toBeNull();
+    expect(
+      [
+        within(header).queryByLabelText("Main skill"),
+        within(header).queryByLabelText("Bandit"),
+        within(header).queryByRole("button", { name: "Import Build" }),
+        within(header).queryByRole("button", { name: "Load Data" }),
+        within(header).queryByRole("button", { name: "New Build" }),
+        within(header).queryByRole("button", { name: "Export" }),
+        within(header).queryByRole("button", { name: "?" }),
+      ].filter(Boolean),
+    ).toStrictEqual([]);
+  });
+
+  it("puts the About button and version in the sidebar footer", async () => {
+    await renderApp();
+    await importBuild(POE1_XML);
+
+    const footer = screen.getByRole("contentinfo");
+    expect(within(footer).getByRole("button", { name: "About" })).toBeInstanceOf(HTMLButtonElement);
+    expect(within(footer).getByText("Version: 0.1.0")).toBeInstanceOf(HTMLElement);
   });
 
   it("switches between all tabs", async () => {

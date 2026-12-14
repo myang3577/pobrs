@@ -1,25 +1,28 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-// Test bodies read as one sequence of user steps.
-
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { ShortcutsHelp } from "./ShortcutsHelp";
+import { AboutFooter } from "./AboutFooter";
 import { createElement } from "react";
 
 function dialog(): HTMLElement | null {
-  return screen.queryByRole("dialog", { name: "Keyboard shortcuts" });
+  return screen.queryByRole("dialog", { name: "About" });
 }
 
-describe(ShortcutsHelp, () => {
-  it("toggles the cheatsheet with its button and with Escape", () => {
-    render(createElement(ShortcutsHelp));
+describe(AboutFooter, () => {
+  it("shows the About button, app name, and version", () => {
+    render(createElement(AboutFooter, { appVersion: "0.1.0" }));
+    expect(screen.getByText("pobrs")).toBeInstanceOf(HTMLElement);
+    expect(screen.getByText("Version: 0.1.0")).toBeInstanceOf(HTMLElement);
     expect(dialog()).toBeNull();
+  });
 
-    fireEvent.click(screen.getByRole("button", { name: "Keyboard shortcuts" }));
+  it("toggles the About dialog with its button and with Escape", () => {
+    render(createElement(AboutFooter, { appVersion: "0.1.0" }));
+    fireEvent.click(screen.getByRole("button", { name: "About" }));
+    expect(dialog()?.textContent).toContain("pobrs v0.1.0");
     expect(dialog()?.textContent).toContain("Ctrl/Cmd+Shift+Z or Ctrl+Y");
     expect(dialog()?.textContent).toMatch(/Ctrl\/Cmd\+S.*Escape/u);
-    expect(dialog()?.textContent).toContain("Mouse wheel");
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(dialog()).toBeNull();
@@ -27,7 +30,12 @@ describe(ShortcutsHelp, () => {
 
   it("toggles with the ? key outside text fields", () => {
     render(
-      createElement("div", undefined, createElement(ShortcutsHelp), createElement("input", {})),
+      createElement(
+        "div",
+        undefined,
+        createElement(AboutFooter, { appVersion: "0.1.0" }),
+        createElement("input", {}),
+      ),
     );
 
     fireEvent.keyDown(document.body, { key: "?" });
@@ -41,7 +49,7 @@ describe(ShortcutsHelp, () => {
       createElement(
         "div",
         undefined,
-        createElement(ShortcutsHelp),
+        createElement(AboutFooter, { appVersion: "0.1.0" }),
         createElement("input", { "aria-label": "Name" }),
       ),
     );
@@ -58,7 +66,7 @@ describe(ShortcutsHelp, () => {
       createElement(
         "div",
         undefined,
-        createElement(ShortcutsHelp),
+        createElement(AboutFooter, { appVersion: "0.1.0" }),
         createElement("input", { "aria-label": "Name" }),
         createElement("div", { "aria-label": "Other", role: "dialog" }),
       ),

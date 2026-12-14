@@ -78,9 +78,14 @@ test("allocates Main, Weapon Set 1, and Weapon Set 2 passives on Canvas 2D", asy
   );
 
   // Allocate normal 5 on Set 1, keystone 6 on Main, and attribute node 7 on Set 2.
-  await allocGroup.getByRole("button", { name: "Set 1" }).click();
+  const pointDisplay = page.getByRole("banner").getByRole("button", { name: /Passive points/u });
+  await pointDisplay.click();
+  await expect(allocGroup.getByRole("button", { name: "Set 1" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await searchAndClickTreeNode(page, "normal 5", "normal 5");
-  await expect(page.getByText("Weapon Set 1: 1")).toBeVisible();
+  await expect(pointDisplay.locator('[data-point-kind="weapon-set-1"]')).toHaveText("1 / 24");
 
   await allocGroup.getByRole("button", { name: "Main" }).click();
   await searchAndClickTreeNode(page, "keystone 6", "keystone 6");
@@ -92,7 +97,7 @@ test("allocates Main, Weapon Set 1, and Weapon Set 2 passives on Canvas 2D", asy
     .getByRole("complementary", { name: "Choose attribute" })
     .getByRole("button", { name: "Strength" })
     .click();
-  await expect(page.getByText("Weapon Set 2: 1")).toBeVisible();
+  await expect(pointDisplay.locator('[data-point-kind="weapon-set-2"]')).toHaveText("1 / 24");
 });
 
 test("chooses and switches the attribute of a PoE 2 attribute node", async ({ page }) => {
