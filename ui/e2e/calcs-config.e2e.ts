@@ -155,7 +155,7 @@ test("shows Full DPS per-skill table, and a Calcs skill change makes the build u
 });
 
 test("edits Config Enemy Preset, Pantheon, and Combat Toggles", async ({ page }) => {
-  await openBuildOnTab(page, "Config");
+  await openBuildOnTab(page, "Configuration");
 
   const bossTier = page.getByLabel("Is the enemy a Boss?");
   await expect(bossTier).toHaveValue("Pinnacle");
@@ -188,10 +188,26 @@ test("edits Config Enemy Preset, Pantheon, and Combat Toggles", async ({ page })
   await expect(rage).toHaveValue("25");
 });
 
+test("searches the Configuration tab and shows all configurations", async ({ page }) => {
+  await openBuildOnTab(page, "Configuration");
+  const brine = page.getByLabel("Do you use Brine Charges?");
+  await expect(brine).toBeHidden();
+  await page.getByRole("button", { name: "Show All Configurations" }).click();
+  await expect(brine).toBeVisible();
+
+  await page.keyboard.press("Control+f");
+  await expect(page.getByLabel("Search", { exact: true })).toBeFocused();
+  await page.keyboard.type("brine");
+  const power = page.getByLabel("Do you use Power Charges?");
+  await expect(power).toBeHidden();
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(power).toBeVisible();
+});
+
 test("manages multi-block Custom Modifiers with add, rename, toggle, apply, and remove", async ({
   page,
 }) => {
-  await openBuildOnTab(page, "Config");
+  await openBuildOnTab(page, "Configuration");
 
   await page.getByLabel("Block 1 title").fill("Core Buffs");
   await page.getByLabel("Custom modifier lines").fill("+50 to maximum Life");
@@ -217,9 +233,9 @@ test("manages multi-block Custom Modifiers with add, rename, toggle, apply, and 
 });
 
 test("manages Config Set CRUD with independent per-set config values", async ({ page }) => {
-  await openBuildOnTab(page, "Config");
+  await openBuildOnTab(page, "Configuration");
 
-  const sets = page.getByRole("combobox", { name: /^Config Set/u });
+  const sets = page.getByRole("combobox", { name: "Config set:" });
   await sets.selectOption("2");
   const enemyLevel = page.getByLabel("Enemy Level:");
   await expect(enemyLevel).toHaveValue("");

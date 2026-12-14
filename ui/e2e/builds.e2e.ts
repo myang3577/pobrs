@@ -84,7 +84,7 @@ test("saves unsaved changes before a new build", async ({ page }) => {
   const builds = await openBuilds(page);
   await builds.getByRole("button", { name: "Load Kept" }).click();
   await expectHeader(page, { ascendancy: "Juggernaut", className: "Marauder", level: 90 });
-  await openTab(page, "Config");
+  await openTab(page, "Configuration");
   await expect(page.getByLabel("Bandit quest")).toHaveValue("Oak");
 });
 

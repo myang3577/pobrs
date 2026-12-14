@@ -38,7 +38,7 @@ test("opens the tabs, the import box, and the help with the keys of upstream", a
   await pressForTab(page, "2", "Skills");
   await pressForTab(page, "3", "Items");
   await pressForTab(page, "4", "Calcs");
-  await pressForTab(page, "5", "Config");
+  await pressForTab(page, "5", "Configuration");
   await pressForTab(page, "6", "Notes");
 
   await page.keyboard.press("Control+i");

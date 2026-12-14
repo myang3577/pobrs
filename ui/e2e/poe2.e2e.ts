@@ -53,7 +53,7 @@ test("displays PoE 2 Spirit, Deflect, and toggles Campaign Quests", async ({ pag
   const spirit = page.getByRole("region", { exact: true, name: "Spirit" });
   await expect(spirit.getByRole("row", { name: /^Total/u })).toContainText("100");
 
-  await openTab(page, "Config");
+  await openTab(page, "Configuration");
   const quests = page.getByRole("group").filter({ hasText: "Quest Rewards" });
   await expect(quests).toBeVisible();
   const beira = quests.getByRole("checkbox", { name: "Act 1: Clearfell" });

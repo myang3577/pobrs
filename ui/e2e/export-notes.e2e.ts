@@ -66,7 +66,7 @@ test("round-trips edited build state through share code export and re-import", a
   const level = page.getByLabel("Character level");
   await level.fill("96");
   await level.press("Enter");
-  await openTab(page, "Config");
+  await openTab(page, "Configuration");
   await page.getByLabel("Bandit quest:").selectOption("Oak");
 
   await openTab(page, "Items");
@@ -92,7 +92,7 @@ test("round-trips edited build state through share code export and re-import", a
   await expectHeader(page, { ascendancy: "Juggernaut", className: "Marauder", level: 96 });
   await expectSidebarStat(page, "Total Life", "4,372");
 
-  await openTab(page, "Config");
+  await openTab(page, "Configuration");
   await expect(page.getByLabel("Bandit quest:")).toHaveValue("Oak");
 
   await openTab(page, "Skills");
@@ -163,7 +163,7 @@ test("makes notes part of the build while typing, colors them, and supports Undo
   await notes.fill("Bossing checklist:\n- Swap to Ruby Flask");
   await expect(page.getByText("Unsaved changes")).toBeVisible();
 
-  await openTab(page, "Config");
+  await openTab(page, "Configuration");
   await openTab(page, "Notes");
   await expect(notes).toHaveValue("Bossing checklist:\n- Swap to Ruby Flask");
 

@@ -36,6 +36,7 @@ import {
   parseBuildImportSummary,
   parseBuildView,
   parseCalcsInspectView,
+  parseConfigPreview,
   parseConfigSections,
   parseExportedBuild,
   parseOptionalBuildView,
@@ -81,6 +82,7 @@ type EditCommands = Omit<
   | "isMock"
   | "listBaseItems"
   | "listConfigOptions"
+  | "previewConfigCheck"
   | "listGems"
   | "listRunes"
   | "listRares"
@@ -206,6 +208,11 @@ function createTauriClient(invoke: Invoke): IpcClient {
       parseUniqueItemOptions(await invoke("list_uniques", { game }), "list_uniques"),
     loadGameData: async (game: Game, dir: string) =>
       parseAppStatus(await invoke("load_game_data", { dir, game }), "load_game_data"),
+    previewConfigCheck: async (id, value) =>
+      parseConfigPreview(
+        await invoke("preview_config_check", { id, value }),
+        "preview_config_check",
+      ),
     rankGems: async ({ groupIndex, level, quality, stat }: RankGemsInput) =>
       parseGemRankingResult(
         await invoke("rank_gems", { groupIndex, level, quality, stat }),

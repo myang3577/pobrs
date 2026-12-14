@@ -52,7 +52,7 @@ function BuildSetControls({
   return (
     <>
       <BuildSetSelector
-        disabled={kind === "skill_set" && sets.length <= SINGLE_SET}
+        disabled={(kind === "skill_set" || kind === "config_set") && sets.length <= SINGLE_SET}
         active={active}
         label={label}
         sets={sets}

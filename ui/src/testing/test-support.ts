@@ -93,10 +93,10 @@ function openTab(name: string): void {
   fireEvent.click(screen.getByRole("tab", { name }));
 }
 
-/** Opens the Config tab and waits for its options. */
+/** Opens the Configuration tab and waits for its options. */
 async function openConfigTab(): Promise<void> {
-  openTab("Config");
-  await screen.findByLabelText("Search config options");
+  openTab("Configuration");
+  await screen.findByRole("button", { name: "Show All Configurations" });
 }
 
 function submitImport(input: string): void {

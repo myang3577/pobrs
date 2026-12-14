@@ -27,7 +27,7 @@ import {
   parseStringMap,
 } from "./primitives";
 import { parseBuildGemOptions, parseSkillChoices, parseSkillGroupView } from "./gems/groups";
-import { parseConfigView, parsePartyView } from "./config";
+import { parseConfigConditionSources, parseConfigView, parsePartyView } from "./config";
 import { parseFullDpsSkillRows, parseNonFiniteStats } from "./calcs/breakdown";
 import { parseSavedViewState, parseTreeChoices, parseTreeFields } from "./tree";
 import { parseAllocationCounts } from "./tree/allocation-counts";
@@ -137,6 +137,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
     config: expectArray(obj, "config", command).map((entry, idx) =>
       parseConfigView(entry, command, idx),
     ),
+    config_condition_sources: parseConfigConditionSources(obj["config_condition_sources"], command),
     config_placeholders: expectArray(obj, "config_placeholders", command).map((entry, idx) =>
       parseConfigView(entry, command, idx),
     ),
@@ -206,7 +207,7 @@ export {
 };
 export { parseOptionalPath } from "./primitives";
 export { parseCalcsInspectView, parseOptionalStatBreakdown } from "./calcs/breakdown";
-export { parseConfigSections } from "./config";
+export { parseConfigPreview, parseConfigSections } from "./config";
 export {
   parseItemDiffPreview,
   parseNodeDiffPreview,

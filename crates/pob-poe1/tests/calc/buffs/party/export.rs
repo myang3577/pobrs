@@ -304,11 +304,11 @@ fn numeric_config_source_keeps_the_stack_count_in_party_export() -> TestResult {
     };
     let section: pob_data_gen::game_data::ConfigSection = serde_json::from_value(json!({
         "name": "Enemy",
+        "headings": [],
         "options": [{
             "id": "mania",
             "name": "maniaDebuffsCount",
             "label": "# of Mania Stacks",
-            "heading": null,
             "kind": "countAllowZero",
             "choices": [],
             "default": 15.0,
@@ -317,6 +317,7 @@ fn numeric_config_source_keeps_the_stack_count_in_party_export() -> TestResult {
             "visibility": [],
             "implies": [],
             "hide_if_invalid": false,
+            "show_all": "everywhere",
             "zero_applies": true,
             "has_apply": true,
             "effects": [

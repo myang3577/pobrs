@@ -22,7 +22,7 @@ function selectedTab(): string | undefined {
 describe("keys of the build view", () => {
   it("opens the tabs of Ctrl+1 to Ctrl+6 and the import box of Ctrl+I", async () => {
     await renderLoadedPoe1();
-    const tabs = { 1: "Tree", 2: "Skills", 3: "Items", 4: "Calcs", 5: "Config", 6: "Notes" };
+    const tabs = { 1: "Tree", 2: "Skills", 3: "Items", 4: "Calcs", 5: "Configuration", 6: "Notes" };
     for (const [number, tab] of Object.entries(tabs)) {
       press(`Digit${number}`, number);
       expect(selectedTab()).toBe(tab);

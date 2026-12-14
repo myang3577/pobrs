@@ -11,7 +11,15 @@ const SAMPLE_POE1_XML =
 const SAMPLE_POE2_XML =
   '<PathOfBuilding2><Build level="90" className="Sorceress" ascendClassName="Stormweaver"/></PathOfBuilding2>';
 
-const WORKSPACE_TABS = ["Import", "Tree", "Skills", "Items", "Calcs", "Config", "Notes"] as const;
+const WORKSPACE_TABS = [
+  "Import",
+  "Tree",
+  "Skills",
+  "Items",
+  "Calcs",
+  "Configuration",
+  "Notes",
+] as const;
 
 type WorkspaceTab = (typeof WORKSPACE_TABS)[number] | "Compare" | "Party";
 
@@ -97,9 +105,9 @@ async function saveBuildAs(page: Page, name: string): Promise<void> {
   await dialog.getByRole("button", { name: "Close" }).click();
 }
 
-/** Makes the active PoE 1 build dirty by changing the Bandit quest in Config. */
+/** Makes the active PoE 1 build dirty by changing the Bandit quest in Configuration. */
 async function makeDirtyViaBandit(page: Page, bandit = "Oak"): Promise<void> {
-  await openTab(page, "Config");
+  await openTab(page, "Configuration");
   await page.getByLabel("Bandit quest:").selectOption(bandit);
   await expect(page.getByText("Unsaved changes")).toBeVisible();
 }

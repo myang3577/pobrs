@@ -1,8 +1,10 @@
 //! Config options of a game, for the controls of the Config tab.
 
+use std::collections::BTreeMap;
+
 use pob_core::Game;
 use pob_data_gen::game_data::{
-    ConfigChoice, ConfigOption, ConfigOptionKind, ConfigOptionValue, ConfigSection,
+    BossSkillDef, ConfigHeading, ConfigOption, ConfigOptionKind, ConfigOptionValue, ConfigSection,
 };
 use serde::Serialize;
 
@@ -13,8 +15,25 @@ use crate::AppState;
 pub struct ConfigSectionView {
     /// Section heading.
     pub name: String,
+    /// Preferred column, numbered from one.
+    pub column: Option<u8>,
+    /// Independently visible headings.
+    pub headings: Vec<ConfigHeadingView>,
     /// Options in display order.
     pub options: Vec<ConfigOptionView>,
+}
+
+/// A label-only row in a configuration section.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ConfigHeadingView {
+    /// Position in the upstream list.
+    pub id: String,
+    /// Display label.
+    pub label: String,
+    /// Number of options before this heading.
+    pub before: usize,
+    /// Whether Show All leaves the heading hidden while the build does not use it.
+    pub show_all_excluded: bool,
 }
 
 /// A control of the Config tab.
@@ -26,8 +45,6 @@ pub struct ConfigOptionView {
     pub name: String,
     /// Display label.
     pub label: String,
-    /// Heading above the option, for example the name of its skill.
-    pub heading: Option<String>,
     /// Control type.
     pub kind: ConfigOptionKind,
     /// Entries of a list.
@@ -41,6 +58,11 @@ pub struct ConfigOptionView {
     pub tooltip: Option<String>,
     /// Whether the option stays hidden when the build does not use it.
     pub hide_if_invalid: bool,
+    /// Whether Show All leaves the option hidden in the Configuration tab while the build does not
+    /// use it.
+    pub show_all_excluded: bool,
+    /// Whether Show All leaves the option hidden in the Compare tab.
+    pub compare_show_all_excluded: bool,
 }
 
 /// An entry of a list control.
@@ -52,51 +74,87 @@ pub struct ConfigChoiceView {
     pub value: ConfigOptionValue,
     /// Help text.
     pub tooltip: Option<String>,
+    /// Damage type locked by this boss skill preset.
+    pub boss_damage_type: Option<String>,
 }
 
-impl From<&ConfigSection> for ConfigSectionView {
-    fn from(section: &ConfigSection) -> Self {
+impl ConfigSectionView {
+    fn new(section: &ConfigSection, boss_skills: &BTreeMap<String, BossSkillDef>) -> Self {
         Self {
             name: section.name.clone(),
-            options: section.options.iter().map(Into::into).collect(),
+            column: section.column,
+            headings: section
+                .headings
+                .iter()
+                .map(ConfigHeadingView::new)
+                .collect(),
+            options: section
+                .options
+                .iter()
+                .map(|option| ConfigOptionView::new(option, boss_skills))
+                .collect(),
         }
     }
 }
 
-impl From<&ConfigOption> for ConfigOptionView {
-    fn from(option: &ConfigOption) -> Self {
+impl ConfigHeadingView {
+    fn new(heading: &ConfigHeading) -> Self {
+        Self {
+            id: heading.id.clone(),
+            label: heading.label.clone(),
+            before: heading.before,
+            show_all_excluded: !heading.show_all.in_configuration_tab(),
+        }
+    }
+}
+
+impl ConfigOptionView {
+    fn new(option: &ConfigOption, boss_skills: &BTreeMap<String, BossSkillDef>) -> Self {
         Self {
             id: option.id.clone(),
             name: option.name.clone(),
             label: option.label.clone(),
-            heading: option.heading.clone(),
             kind: option.kind,
-            choices: option.choices.iter().map(Into::into).collect(),
+            choices: option
+                .choices
+                .iter()
+                .map(|choice| ConfigChoiceView {
+                    label: choice.label.clone(),
+                    value: choice.value.clone(),
+                    tooltip: choice.tooltip.clone(),
+                    boss_damage_type: boss_damage_type(option, &choice.value, boss_skills),
+                })
+                .collect(),
             default: default_of(option),
             placeholder: option.placeholder,
             tooltip: option.tooltip.clone(),
             hide_if_invalid: option.hide_if_invalid,
+            show_all_excluded: !option.show_all.in_configuration_tab(),
+            compare_show_all_excluded: !option.show_all.in_compare_tab(),
         }
     }
 }
 
-/// The first choice of a list is the default only if it has no effect, because an option without an
-/// input has no effect.
+fn boss_damage_type(
+    option: &ConfigOption,
+    value: &ConfigOptionValue,
+    boss_skills: &BTreeMap<String, BossSkillDef>,
+) -> Option<String> {
+    if option.name == "presetBossSkills"
+        && let ConfigOptionValue::Text(value) = value
+    {
+        return boss_skills
+            .get(value)
+            .map(|skill| skill.base.damage_type.clone());
+    }
+    None
+}
+
 fn default_of(option: &ConfigOption) -> Option<ConfigOptionValue> {
     option.default.clone().or_else(|| {
         let first = option.choices.first()?;
         first.effects.is_empty().then(|| first.value.clone())
     })
-}
-
-impl From<&ConfigChoice> for ConfigChoiceView {
-    fn from(choice: &ConfigChoice) -> Self {
-        Self {
-            label: choice.label.clone(),
-            value: choice.value.clone(),
-            tooltip: choice.tooltip.clone(),
-        }
-    }
 }
 
 impl AppState {
@@ -105,7 +163,9 @@ impl AppState {
     pub fn list_config_options(&self, game: Game) -> Vec<ConfigSectionView> {
         self.bundle(game).map_or_default(|bundle| {
             let sections = bundle.data.config_options.iter();
-            sections.map(Into::into).collect()
+            sections
+                .map(|section| ConfigSectionView::new(section, &bundle.data.boss_skills))
+                .collect()
         })
     }
 }
@@ -124,12 +184,13 @@ mod tests {
                 "value": true, "flags": 0, "keyword_flags": 0, "tags": []}});
         let list = |choice_effects: serde_json::Value, default: serde_json::Value| {
             serde_json::from_value::<ConfigOption>(json!({
-                "id": "1", "name": "list", "label": "List", "heading": null, "kind": "list",
+                "id": "1", "name": "list", "label": "List", "kind": "list",
                 "choices": [{"label": "First", "value": "A", "tooltip": null,
                     "effects": choice_effects}],
                 "default": default, "placeholder": null, "tooltip": null, "visibility": [],
-                "implies": [], "hide_if_invalid": false, "zero_applies": false, "has_apply": true, "effects": []}))
-            .map(|option| ConfigOptionView::from(&option).default)
+                "implies": [], "hide_if_invalid": false, "show_all": "everywhere", "zero_applies": false,
+                "has_apply": true, "effects": []}))
+            .map(|option| ConfigOptionView::new(&option, &BTreeMap::new()).default)
         };
         let text = |value: &str| Some(ConfigOptionValue::Text(value.to_owned()));
         assert_eq!(list(json!([]), json!(null))?, text("A"));

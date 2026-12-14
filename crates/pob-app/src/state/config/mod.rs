@@ -3,7 +3,9 @@
 mod custom_mods;
 #[cfg(test)]
 mod custom_mods_tests;
+mod enemy_damage;
 mod options;
+mod preview;
 mod remove;
 #[cfg(test)]
 mod tests;
@@ -46,6 +48,14 @@ pub(in crate::state) fn active_config_set_mut(doc: &mut BuildDocument) -> &mut C
         .position(|set| set.id == doc.active_config_set)
         .unwrap_or(0);
     &mut doc.config_sets[index]
+}
+
+fn write_input(doc: &mut BuildDocument, input: ConfigInput) {
+    let set = active_config_set_mut(doc);
+    match set.inputs.iter_mut().find(|old| old.name() == input.name()) {
+        Some(old) => *old = input,
+        None => set.inputs.push(input),
+    }
 }
 
 impl AppState {
@@ -100,11 +110,19 @@ impl AppState {
         if input.name().trim().is_empty() {
             return Err(AppError::InvalidInput("config name is empty".to_owned()));
         }
-        let set = active_config_set_mut(self.active_build_mut()?);
-        match set.inputs.iter_mut().find(|old| old.name() == input.name()) {
-            Some(old) => *old = input,
-            None => set.inputs.push(input),
+        let damage_type = match &input {
+            ConfigInput::Text { name, value } if name == enemy_damage::PRESET => {
+                let doc = self.active_build_ref()?;
+                let previous = enemy_damage::preset(doc);
+                enemy_damage::damage_type_input(self.bundle(doc.game), previous, Some(value))
+            }
+            _ => None,
+        };
+        let doc = self.active_build_mut()?;
+        if let Some(damage_type) = damage_type {
+            write_input(doc, damage_type);
         }
+        write_input(doc, input);
         Ok(())
     }
 }

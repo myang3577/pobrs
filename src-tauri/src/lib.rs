@@ -211,6 +211,7 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         base_items::list_rares,
         base_items::rank_items,
         build_view::config_views::list_config_options,
+        edit::config::preview_config_check,
         edit::passive::toggle_passive_node,
         edit::passive::preview_node_toggle,
         edit::passive::allocate_passive_nodes,

@@ -15,6 +15,7 @@ import {
 } from "../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { ConfigNumberInput } from "./ConfigNumberInput";
 import { CustomModifiers } from "./CustomModifiers";
 import type { IpcClient } from "../../backend/types";
 import { createElement } from "react";
@@ -77,6 +78,7 @@ describe("config tab", () => {
     );
 
     expect(headings).toStrictEqual(["General", "Skill Options", "When In Combat", "Enemy Stats"]);
+    expect(screen.getByRole("region", { name: "Configuration" })).toBeInstanceOf(HTMLElement);
     fireEvent.click(screen.getByLabelText("Do you have Onslaught?"));
     await expectConfig(client, "buffOnslaught", "true");
     await vi.waitFor(() => {
@@ -189,6 +191,20 @@ describe("config tab", () => {
 });
 
 describe(CustomModifiers, () => {
+  it("puts each section in its column of upstream", async () => {
+    await openConfig();
+    const columns = [...document.querySelectorAll<HTMLElement>(".config-section")].map(
+      (section) => section.dataset["column"],
+    );
+    expect(columns).toStrictEqual(["1", "2", "1", "3"]);
+  });
+
+  it("lets a decimal field take any decimal", () => {
+    const onCommit = vi.fn<(value: number) => Promise<boolean>>().mockResolvedValue(true);
+    render(createElement(ConfigNumberInput, { integer: false, name: "Rate", onCommit, value: "" }));
+    expect(screen.getByLabelText<HTMLInputElement>("Rate").step).toBe("any");
+  });
+
   it("keeps Apply disabled for an unchanged empty Default custom modifier block", () => {
     const onApply = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
     render(

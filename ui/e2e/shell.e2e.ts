@@ -82,7 +82,7 @@ test("guards Import and Saved Build Load when dirty with Cancel and Discard", as
 
   await expect(discardDialog).toBeHidden();
   await expect(page.getByText("Unsaved changes")).toBeHidden();
-  await openTab(page, "Config");
+  await openTab(page, "Configuration");
   await expect(page.getByLabel("Bandit quest:")).toHaveValue("None");
 });
 

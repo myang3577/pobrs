@@ -1,4 +1,4 @@
-//! Unit tests for config input removal and multi-block custom modifiers.
+//! Unit tests for config inputs, previews, and multi-block custom modifiers.
 
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ConfigInput};
@@ -201,5 +201,50 @@ fn set_config_text_rejects_custom_mods() -> TestResult {
         Err(AppError::InvalidInput(_))
     ));
     assert!(!state.can_undo());
+    Ok(())
+}
+
+fn text_input<'a>(state: &'a AppState, name: &str) -> Result<Option<&'a str>, AppError> {
+    Ok(doc(state)?.config_sets[0]
+        .inputs
+        .iter()
+        .find_map(|input| match input {
+            ConfigInput::Text { name: key, value } if key == name => Some(value.as_str()),
+            _ => None,
+        }))
+}
+
+#[test]
+fn a_boss_skill_preset_sets_the_enemy_damage_type_and_none_resets_it() -> TestResult {
+    let mut state = state_with(CONFIG_XML)?;
+    state.load_bundle(crate::tests::bundle(Game::Poe1)?);
+    state.set_config_text("enemyDamageType", "Physical")?;
+    state.set_config_text("presetBossSkills", "None")?;
+    assert_eq!(text_input(&state, "enemyDamageType")?, Some("Physical"));
+
+    state.set_config_text("presetBossSkills", "Atziri Flameblast")?;
+    assert_eq!(text_input(&state, "enemyDamageType")?, Some("Spell"));
+    state.set_config_text("presetBossSkills", "None")?;
+    assert_eq!(text_input(&state, "enemyDamageType")?, Some("Average"));
+
+    state.set_config_text("presetBossSkills", "Atziri Flameblast")?;
+    state.remove_config_input("presetBossSkills")?;
+    assert_eq!(text_input(&state, "presetBossSkills")?, None);
+    assert_eq!(text_input(&state, "enemyDamageType")?, Some("Average"));
+    Ok(())
+}
+
+#[test]
+fn a_config_preview_leaves_the_build_unchanged() -> TestResult {
+    let mut state = state_with(CONFIG_XML)?;
+    state.load_bundle(crate::tests::bundle(Game::Poe1)?);
+    let before = doc(&state)?.clone();
+    state.preview_config_check("usePowerCharges", false)?;
+    assert_eq!(doc(&state)?, &before);
+    assert!(!state.can_undo());
+    assert!(matches!(
+        state.preview_config_check("unknownOption", true),
+        Err(AppError::InvalidInput(_))
+    ));
     Ok(())
 }

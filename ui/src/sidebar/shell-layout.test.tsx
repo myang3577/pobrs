@@ -6,7 +6,7 @@ import { screen, within } from "@testing-library/react";
 const TABS = [
   "Import/Export",
   "Notes",
-  "Config",
+  "Configuration",
   "Tree",
   "Skills",
   "Items",

@@ -51,6 +51,7 @@ import type {
   NamedLoadout,
   NodeDiffPreview,
   NonFiniteKind,
+  StatDelta,
   TreeSpecDiff,
 } from "./compare";
 import type {
@@ -183,6 +184,8 @@ interface BuildView {
   readonly config_placeholders: readonly ConfigView[];
   /** Ids of the config options that the build uses. */
   readonly visible_config_options: readonly string[];
+  /** Sources outside each checkbox that already grant all its conditions, by option ID. */
+  readonly config_condition_sources: Readonly<Record<string, readonly string[]>>;
   readonly custom_mod_blocks: readonly CustomModBlockView[];
   readonly notes: string;
   /** The setting of the build planner files that the build keeps. */
@@ -291,6 +294,8 @@ interface IpcClient extends TopicCommands {
   /** The `PoE` 2 runes and soul cores, sorted by name. Empty for `PoE` 1 or unloaded data. */
   /** Lists the config options of a game. The list is empty when no data is loaded. */
   listConfigOptions: (game: Game) => Promise<readonly ConfigSection[]>;
+  /** The stat change of setting the config checkbox `id` to `value`. */
+  previewConfigCheck: (id: string, value: boolean) => Promise<readonly StatDelta[]>;
   listRunes: (game: Game) => Promise<readonly RuneOption[]>;
   /** The gems of the game, sorted by name. Empty when its data is not loaded. */
   listGems: (game: Game) => Promise<readonly GemOption[]>;

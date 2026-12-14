@@ -110,12 +110,16 @@ label.check {
 }
 
 .config-sections {
-  columns: 20rem;
-  column-gap: 0.75rem;
+  display: grid;
+  grid-auto-columns: min(100%, 360px);
+  column-gap: 10px;
+  align-items: start;
 }
 
 .config-section {
   display: block;
+  grid-row: 1;
+  min-width: 0;
 }
 
 .config-section summary {
@@ -124,23 +128,72 @@ label.check {
 }
 
 .config-heading {
-  break-inside: avoid;
-}
-
-.config-heading h4 {
   margin: 0.4rem 0 0.1rem;
 }
 
 .config-option {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  position: relative;
   padding: 0.2rem 0;
-  break-inside: avoid;
 }
 
-.config-heading .config-option {
-  padding-left: 0.75rem;
+.config-option > :is(label, .field) {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.config-option > :where(label, .field) > span {
+  text-align: right;
+}
+
+.config-option input[type="checkbox"] {
+  justify-self: start;
+}
+
+.config-option[data-changed="true"] :is(input, select) {
+  outline: 1px solid var(--accent);
+}
+
+.config-option[data-invalid="true"] :is(input, select) {
+  outline-color: var(--danger);
+}
+
+.config-option[data-active-source="true"] > :is(label, .field) {
+  color: var(--ok);
+}
+
+.config-option[data-invalid="true"] > :is(label, .field) {
+  color: var(--danger);
+}
+
+.config-option-tooltip {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 20;
+  min-width: 18rem;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.85rem;
+  white-space: pre-line;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.config-option-tooltip [data-tone="tip"] {
+  color: var(--ok);
+}
+
+.config-option-tooltip [data-tone="danger"] {
+  color: var(--danger);
+}
+
+.config-option-diff {
+  margin-top: 0.3rem;
+  padding-top: 0.3rem;
+  border-top: 1px solid var(--border);
 }
 
 .custom-mods {
@@ -500,8 +553,23 @@ th button {
   display: inline-block;
 }
 
-.config-search input[type="search"] {
-  flex: 1;
+.config-search-field {
+  position: relative;
+  flex: 0 1 360px;
+}
+
+.config-search-field input {
+  width: 100%;
+  padding-right: 2rem;
+}
+
+.config-search-field input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.config-search-field button {
+  position: absolute;
+  inset: 0 0 0 auto;
 }
 
 .stat-row {

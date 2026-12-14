@@ -7,6 +7,9 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+// Choices mirror the JSON of the backend, which has null for no boss damage type.
+/* oxlint-disable unicorn/no-null */
+
 import type { ConfigChoice, ConfigOption, ConfigScalar } from "../../../backend/types/config";
 import { ConfigNumberInput } from "../ConfigNumberInput";
 import type { JSX } from "react";
@@ -17,6 +20,8 @@ const NON_NEGATIVE = 0;
 interface OptionControlProps extends OptionRow {
   /** Hides the label on screen, where a column shows it. Screen readers still read it. */
   readonly hideLabel?: boolean | undefined;
+  /** Locks a list, such as the enemy damage type of a boss skill preset. */
+  readonly disabled?: boolean | undefined;
   readonly onChange: (value: ConfigScalar) => Promise<boolean>;
   /** Restores the default. */
   readonly onClear: () => Promise<boolean>;
@@ -30,7 +35,7 @@ function lowestNumber(option: ConfigOption): number | undefined {
   return undefined;
 }
 
-const NOT_SET: ConfigChoice = { label: "Not set", tooltip: "", value: "" };
+const NOT_SET: ConfigChoice = { boss_damage_type: null, label: "Not set", tooltip: "", value: "" };
 
 /** The label text, hidden on screen when `hidden`. */
 function LabelText({
@@ -56,12 +61,13 @@ function listChoices({ option, value }: OptionRow): readonly ConfigChoice[] {
     choices.unshift(NOT_SET);
   }
   if (!choices.some((choice) => String(choice.value) === value.shown)) {
-    choices.push({ label: value.shown, tooltip: "", value: value.shown });
+    choices.push({ boss_damage_type: null, label: value.shown, tooltip: "", value: value.shown });
   }
   return choices;
 }
 
 function ListControl({
+  disabled,
   option,
   value,
   hideLabel = false,
@@ -72,6 +78,7 @@ function ListControl({
     <label>
       <LabelText text={option.label} hidden={hideLabel} />
       <select
+        disabled={disabled}
         value={value.shown}
         onChange={(event) => {
           const choice = choices[event.target.selectedIndex];
@@ -122,7 +129,15 @@ function NumberControl({
 function OptionControl(props: OptionControlProps): JSX.Element {
   const { option, value, hideLabel = false, onChange, onClear } = props;
   if (option.kind === "list") {
-    return <ListControl option={option} value={value} hideLabel={hideLabel} onChange={onChange} />;
+    return (
+      <ListControl
+        option={option}
+        value={value}
+        disabled={props.disabled}
+        hideLabel={hideLabel}
+        onChange={onChange}
+      />
+    );
   }
   if (option.kind !== "check") {
     return (
@@ -137,6 +152,7 @@ function OptionControl(props: OptionControlProps): JSX.Element {
   }
   return (
     <label className="check">
+      <LabelText text={option.label} hidden={hideLabel} />
       <input
         type="checkbox"
         checked={value.shown === "true"}
@@ -144,7 +160,6 @@ function OptionControl(props: OptionControlProps): JSX.Element {
           void onChange(event.target.checked);
         }}
       />
-      <LabelText text={option.label} hidden={hideLabel} />
     </label>
   );
 }
