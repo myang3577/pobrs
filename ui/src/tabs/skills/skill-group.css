@@ -67,7 +67,7 @@
 
 /* The quality of a PoE 1 gem in a socket of its color has a frame of that color. */
 .gem-socket-match input {
-  border-color: currentcolor;
+  border-color: var(--gem-color);
   color: var(--text);
 }
 

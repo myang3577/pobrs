@@ -2515,21 +2515,25 @@ button.danger {
   margin: 0.25rem 0;
 }
 
-/* Gem names in the classic PoB attribute colors. */
+/* Gem names in the classic PoB attribute colors. `--gem-color` also colors other parts. */
 .gem-color-str {
-  color: #e05555;
+  --gem-color: #e05555;
+  color: var(--gem-color);
 }
 
 .gem-color-dex {
-  color: #55cc66;
+  --gem-color: #55cc66;
+  color: var(--gem-color);
 }
 
 .gem-color-int {
-  color: #6699ff;
+  --gem-color: #6699ff;
+  color: var(--gem-color);
 }
 
 .gem-color-none {
-  color: var(--text);
+  --gem-color: var(--text);
+  color: var(--gem-color);
 }
 
 /* Gem hover card: optional PoE 2 art banner above the tooltip details. */

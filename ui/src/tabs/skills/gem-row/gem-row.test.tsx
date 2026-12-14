@@ -8,9 +8,9 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { Game, GemView, GroupGemStates, StatDelta } from "../../../backend/types";
+import type { Game, GemColor, GemView, GroupGemStates, StatDelta } from "../../../backend/types";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
 import { GemList } from "./GemList";
 import { GemRow } from "./GemRow";
 import type { Mock } from "vitest";
@@ -18,6 +18,7 @@ import type { PreviewSkillEdit } from "../preview/skill-edit-preview";
 import type { ReactNode } from "react";
 import { SkillEditPreviewContext } from "../preview/skill-edit-preview";
 import { plainGem } from "../../../testing/fixtures/gems";
+import { readFileSync } from "node:fs";
 
 async function ok(): Promise<boolean> {
   await Promise.resolve();
@@ -152,11 +153,48 @@ describe("gem row", () => {
     expect(screen.queryByLabelText("Count of Doom Blast")).toBeNull();
   });
 
-  it("frames the quality of a PoE 1 gem in a socket of its color", () => {
-    renderGem({ ...plainGem("Cleave"), color: "str" }, "poe1", true);
-    const quality = screen.getByLabelText("Quality of Cleave");
-    expect(quality.closest(".gem-socket-match")?.className).toContain("gem-color-str");
+  it("has no corruption control for a PoE 1 gem", () => {
+    renderGem({ ...plainGem("Cleave"), color: "str" }, "poe1");
     expect(screen.queryByText("Corrupt:")).toBeNull();
+  });
+});
+
+/** The frame and text colors of the quality of a Cleave gem. */
+function qualityColors(game: Game, color: GemColor, matchesSocket: boolean): string[] {
+  renderGem({ ...plainGem("Cleave"), color }, game, matchesSocket);
+  const style = getComputedStyle(screen.getByLabelText("Quality of Cleave"));
+  return [style.borderTopColor, style.color];
+}
+
+// Vitest does not load CSS imports, so these tests add the style sheets to the document.
+describe("gem quality frame", () => {
+  const sheets = ["../../../styles.css", "../skill-group.css"].map((path) => {
+    const style = document.createElement("style");
+    style.textContent = readFileSync(new URL(path, import.meta.url), "utf8");
+    return style;
+  });
+  beforeAll(() => {
+    document.head.append(...sheets);
+  });
+
+  afterAll(() => {
+    for (const sheet of sheets) {
+      sheet.remove();
+    }
+  });
+
+  // Only a PoE 1 gem in a socket of its color has a frame of that color. The text keeps its color.
+  it.each([
+    { color: "str", frame: "rgb(224, 85, 85)", game: "poe1", match: true },
+    { color: "dex", frame: "rgb(85, 204, 102)", game: "poe1", match: true },
+    { color: "int", frame: "rgb(102, 153, 255)", game: "poe1", match: true },
+    { color: "str", frame: "rgb(50, 56, 71)", game: "poe1", match: false },
+    { color: "str", frame: "rgb(50, 56, 71)", game: "poe2", match: true },
+  ] as const)("frames the quality of a $game $color gem (socket match: $match)", (row) => {
+    expect(qualityColors(row.game, row.color, row.match)).toStrictEqual([
+      row.frame,
+      "rgb(221, 225, 234)",
+    ]);
   });
 });
 
