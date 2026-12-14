@@ -97,6 +97,10 @@ function focusInitialTarget(dialog: HTMLElement | null): void {
   if (dialog === null) {
     return;
   }
+  const active = document.activeElement;
+  if (active instanceof Node && dialog.contains(active)) {
+    return;
+  }
   const [first] = focusablesIn(dialog);
   (first ?? dialog).focus();
 }
