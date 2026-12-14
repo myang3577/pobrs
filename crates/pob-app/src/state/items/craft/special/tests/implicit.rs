@@ -1,6 +1,7 @@
 //! Unit tests for `PoE` 1 Add Implicit backend queries and edits.
 
 use pob_core::Game;
+use pob_poe1::item::ParsedItem;
 
 use super::{load_bundle, poe1_bundle};
 use crate::state::items::craft::tests::{TestResult, craft_build, raw};
@@ -88,5 +89,54 @@ fn poe1_add_implicit_supports_eldritch_vestigial_and_custom() -> TestResult {
     let b_opts = boss.item_implicit_options(1)?;
     assert_eq!(b_opts.sources.len(), 1);
     assert_eq!(b_opts.sources[0].id, ImplicitSourceId::Custom);
+    Ok(())
+}
+
+/// An advanced-copied rare helmet with a base implicit group.
+const ADVANCED_EXARCH_HELMET: &str = "Rarity: RARE\nMind Crown\nHubris Circlet\n\
+    Searing Exarch Item\nImplicits: 1\n\
+    { Implicit Modifier - Attribute }\n+5 to Intelligence (implicit)";
+
+#[test]
+fn eldritch_implicit_replaces_in_place_on_advanced_copied_item() -> TestResult {
+    let explicit = "\n--------\n{ Prefix Modifier \"Virile\" - Life }\n+75 to maximum Life";
+    for suffix in ["", explicit] {
+        let mut state = craft_build(Game::Poe1, &format!("{ADVANCED_EXARCH_HELMET}{suffix}"))?;
+        load_bundle(&mut state, Game::Poe1, poe1_bundle())?;
+        for mod_id in ["ExarchFire1", "ExarchFire2"] {
+            state.add_item_implicit(
+                1,
+                &AddImplicitRequest::Exarch {
+                    mod_id: mod_id.to_owned(),
+                },
+            )?;
+            state.item_implicit_options(1)?;
+        }
+        let text = &raw(&state)?.text;
+        assert!(text.contains("{ Modifier }\n{tags:fire}{exarch}+(13-15)% to Fire Resistance"));
+        assert!(text.contains("Implicits: 2"));
+        assert!(!text.contains("+(10-12)%"));
+        let parsed = ParsedItem::parse(text);
+        let implicits: Vec<_> = parsed
+            .implicit_mods
+            .iter()
+            .map(|line| line.text.as_str())
+            .collect();
+        assert_eq!(
+            implicits,
+            ["+5 to Intelligence", "+(13-15)% to Fire Resistance"]
+        );
+        let explicits: Vec<_> = parsed
+            .explicit_mods
+            .iter()
+            .map(|line| line.text.as_str())
+            .collect();
+        let expected: &[&str] = if suffix.is_empty() {
+            &[]
+        } else {
+            &["+75 to maximum Life"]
+        };
+        assert_eq!(explicits, expected);
+    }
     Ok(())
 }

@@ -365,10 +365,12 @@ fn apply_eldritch_implicit(editor: &mut CraftText, affix: &ItemAffixDef, flag: &
         .map(|line| format_mod_with_tags(&affix.mod_tags, flag, line))
         .collect();
     if let Some(first_pos) = existing.first().map(|(pos, _, _)| *pos) {
+        // Insert before removal: removal can also drop the group header above, which moves the
+        // lines after it.
+        editor.insert_implicit_lines_at(first_pos, new_lines);
         for (_, range, _) in &existing {
             editor.remove_source(range);
         }
-        editor.insert_implicit_lines_at(first_pos, new_lines);
     } else {
         for line in new_lines {
             editor.insert_mod(line, true);
