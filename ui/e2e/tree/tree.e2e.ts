@@ -231,8 +231,8 @@ test("finds a Timeless Jewel seed, sockets it, and undoes the edit", async ({ pa
   await openBuildOnTab(page, "Tree");
   await searchAndClickTreeNode(page, "socket", "socket 8");
   await saveBuildAs(page, "Timeless finder test");
-  await expectSocketJewel(page, "Empty socket");
   await expect(page.getByText("Unsaved changes")).toBeHidden();
+  await expectSocketJewel(page, "Empty socket");
 
   const finder = await openLethalPrideSearch(page);
   await finder.getByRole("button", { name: "Search Seeds" }).click();
