@@ -146,7 +146,9 @@ describe("saved build folders", () => {
     await selectSaved(dialog, "folder Boss");
     await clickToolbar(dialog, "Delete");
     const question = within(dialog).getByRole("group", { name: "Confirm Folder Delete" });
-    expect(question.textContent).toContain("and all builds in it");
+    expect(question.querySelector("p")?.innerHTML).toBe(
+      "The folder is not empty.<br>Are you sure you want to delete folder:<br>Boss<br>This cannot be undone.",
+    );
     fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
     await expectPaths(client, ["A", "Boss/A"], ["Boss"]);
 
@@ -154,6 +156,37 @@ describe("saved build folders", () => {
     const asked = within(dialog).getByRole("group", { name: "Confirm Folder Delete" });
     fireEvent.click(within(asked).getByRole("button", { name: "Delete" }));
     await expectPaths(client, ["A"], []);
+  });
+
+  it("deletes an empty folder without the question", async () => {
+    const { client, dialog } = await openWithBuild();
+    await newFolder(dialog, "Boss");
+    await newFolder(dialog, "Other");
+    await submitForm(dialog, ["Rename", "folder Other"], { folder: "Boss" });
+    await expectPaths(client, ["A"], ["Boss", "Boss/Other"]);
+    await selectSaved(dialog, "folder Boss");
+    await clickToolbar(dialog, "Delete");
+    const question = within(dialog).getByRole("group", { name: "Confirm Folder Delete" });
+    fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
+
+    await openSaved(dialog, "folder Boss");
+    await selectSaved(dialog, "folder Boss/Other");
+    await clickToolbar(dialog, "Delete");
+    await expectPaths(client, ["A"], ["Boss"]);
+    expect(within(dialog).queryByRole("group", { name: "Confirm Folder Delete" })).toBeNull();
+  });
+
+  it("names a build of another folder without its folder in the question", async () => {
+    const { dialog } = await openWithBuild();
+    await newFolder(dialog, "Boss");
+    await submitForm(dialog, ["Copy", "A"], { folder: "Boss", name: "Uber" });
+    fill(dialog, "Search", "uber");
+    await selectSaved(dialog, "Boss/Uber");
+    await clickToolbar(dialog, "Delete");
+    const question = within(dialog).getByRole("group", { name: "Confirm Delete" });
+    expect(question.querySelector("p")?.innerHTML).toBe(
+      "Are you sure you want to delete build:<br>Uber<br>This cannot be undone.",
+    );
   });
 });
 

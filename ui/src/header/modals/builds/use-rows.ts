@@ -5,6 +5,7 @@ import type { ListRow } from "./list-rules";
 import type { SavedBuildList } from "../../../backend/types";
 import type { SavedBuilds } from "../../../state/saved-builds/use-saved-builds";
 import type { SavedList } from "./use-saved-list";
+import { isEmptyFolder } from "./list-rules";
 import { useState } from "react";
 
 /** A saved build or folder: the part of a row that stays the same after the list changes. */
@@ -62,7 +63,7 @@ function firstSelection(activeBuildName: string | null): EntryKey | undefined {
 /** The selected row of the list, the action that waits for the user, and their handlers. */
 function useRows(
   context: RowsContext,
-  { attempt, change }: Pick<SavedList, "attempt" | "change">,
+  { attempt, change, list }: Pick<SavedList, "attempt" | "change" | "list">,
   openFolder: (path: string) => void,
 ): RowsState {
   const { savedBuilds, hasUnsavedChanges, onGuardedLoad, onClose } = context;
@@ -90,10 +91,19 @@ function useRows(
       onClose();
     }
   }
+  function remove({ kind, path }: EntryKey): void {
+    void changeList(async () => savedBuilds.remove(kind, path));
+  }
   const handlers: RowHandlers = {
     onAction: (row, action) => {
       setSelected(row);
-      setPending({ action, row });
+      // Upstream deletes an empty folder without the question.
+      if (action === "delete" && row.kind === "folder" && isEmptyFolder(list, row.path)) {
+        clearPending();
+        remove(row);
+      } else {
+        setPending({ action, row });
+      }
     },
     onOpen: ({ kind, path }) => {
       clearPending();
@@ -120,9 +130,7 @@ function useRows(
     onCreateFolder: (path) => {
       void changeList(async () => savedBuilds.createFolder(path), selected);
     },
-    onDelete: ({ kind, path }) => {
-      void changeList(async () => savedBuilds.remove(kind, path));
-    },
+    onDelete: remove,
     onNewFolder: () => {
       setPending({ action: "newFolder" });
     },

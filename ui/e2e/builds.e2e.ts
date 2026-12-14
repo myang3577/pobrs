@@ -71,7 +71,7 @@ test("puts builds in folders, finds them, and deletes a folder after a question"
   await savedBuildRow(dialog, "folder Bosses").click();
   await clickBuildsToolbar(dialog, "Delete");
   const question = dialog.getByRole("group", { name: "Confirm Folder Delete" });
-  await expect(question).toContainText("and all builds in it");
+  await expect(question).toContainText("The folder is not empty.");
   await question.getByRole("button", { name: "Delete" }).click();
   await expect(rows).toHaveText([/^Starter/u]);
 });

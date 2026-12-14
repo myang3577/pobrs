@@ -91,10 +91,10 @@ describe("keys and drag and drop of the saved build list", () => {
     await expect(
       within(dialog).findByRole("form", { name: "Rename Build" }),
     ).resolves.toBeInstanceOf(HTMLElement);
-    key(row(dialog, "folder Acts"), "Delete");
-    expect(
-      within(dialog).getByRole("group", { name: "Confirm Folder Delete" }).textContent,
-    ).toContain("Acts");
+    key(row(dialog, "A"), "Delete");
+    expect(within(dialog).getByRole("group", { name: "Confirm Delete" }).textContent).toContain(
+      "A",
+    );
 
     key(document.body, "n", { ctrlKey: true });
     await vi.waitFor(() => {
