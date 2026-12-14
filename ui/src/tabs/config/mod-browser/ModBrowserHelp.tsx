@@ -24,7 +24,6 @@ function ModBrowserHelp(): JSX.Element {
       <button
         type="button"
         aria-label="Mod Browser help"
-        title={MOD_BROWSER_HELP}
         onMouseEnter={openHelp}
         onMouseLeave={closeHelp}
         onFocus={openHelp}

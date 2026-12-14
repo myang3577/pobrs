@@ -82,6 +82,15 @@ describe(ModBrowserModal, () => {
     expect(within(dialog).getByRole("tooltip").textContent).toBe(MOD_BROWSER_HELP);
   });
 
+  it("has no native title tooltip over the custom tooltips", async () => {
+    renderBrowser();
+    const dialog = screen.getByRole("dialog", { name: "Mod Browser" });
+    const lifeOption = await within(dialog).findByRole("option", { name: "+50 to maximum Life" });
+    const help = within(dialog).getByRole("button", { name: "Mod Browser help" });
+    expect(lifeOption.hasAttribute("title")).toBe(false);
+    expect(help.hasAttribute("title")).toBe(false);
+  });
+
   it("handles no-match state, search clear, and keyboard navigation", async () => {
     const { onAdd, onClose } = renderBrowser();
     const dialog = screen.getByRole("dialog", { name: "Mod Browser" });
