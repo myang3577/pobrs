@@ -35,5 +35,6 @@ pub(super) fn run(queries: &mut ModQueries<'_>, ctx: &PassContext<'_>, passes: &
             .into_iter()
             .map(|(name, cfg)| (name, SkillContext { store, cfg }))
             .collect(),
+        ignore_source_in_conditions: true,
     });
 }

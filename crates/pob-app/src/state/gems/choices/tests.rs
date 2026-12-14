@@ -476,3 +476,32 @@ characterLevelAutoMode="true"/><Tree activeSpec="1"><Spec classId="1" treeVersio
     assert_eq!(gems[0][0].level, Some(2));
     Ok(())
 }
+
+#[test]
+fn poe2_main_minion_choice_syncs_calcs_and_renames_companion_gem() -> TestResult {
+    let mut state = loaded_state()?;
+    state.set_main_socket_group(2)?;
+    state.active_build_mut()?.skill_sets[0].groups[1].gems[0].name_spec =
+        "Companion: Wolf".to_owned();
+
+    let update: SkillChoicesUpdate = serde_json::from_value(json!({
+        "minion": "Bear",
+        "minion_item_set": 4,
+    }))?;
+    state.update_main_skill_choices(&update)?;
+
+    let gem = &doc(&state)?.skill_sets[0].groups[1].gems[0];
+    assert_eq!(gem.minion.minion.as_deref(), Some("Bear"));
+    assert_eq!(gem.calcs.minion.minion.as_deref(), Some("Bear"));
+    assert_eq!(gem.skill_minion_item_set, Some(4));
+    assert_eq!(gem.calcs.skill_minion_item_set, Some(4));
+    assert_eq!(gem.name_spec, "Companion: Bear");
+    assert_eq!(
+        calcs_choices(&state, 1)?
+            .minion
+            .and_then(|m| m.selected)
+            .as_deref(),
+        Some("Bear")
+    );
+    Ok(())
+}

@@ -44,6 +44,9 @@ pub const SKILL_CONTEXTS: [&str; 16] = [
 pub struct ModQuery {
     /// Modifier names.
     pub names: Vec<String>,
+    /// Whether upstream passed `modName` as a table (`type(modName) == "table"`), even with a
+    /// single entry. Controls the `Stat` column and per-stat `Source` tooltip lines.
+    pub is_list: bool,
     /// Modifier type. `None` is every type.
     pub mod_type: Option<ModType>,
     /// Context of the skill, one of [`SKILL_CONTEXTS`]. `None` reads the modifiers of the actor.
@@ -89,6 +92,9 @@ pub struct ModQueryContext<'a> {
     /// Contexts of the skill by name. A name without a context uses `skill`. Without `skill`, it
     /// reads the modifiers of the actor.
     pub skill: BTreeMap<&'static str, SkillContext<'a>>,
+    /// Ignores `cfg.source` when evaluating condition flags (`PoE` 2
+    /// `ignoreSourceInCheckConditions`).
+    pub ignore_source_in_conditions: bool,
 }
 
 /// Modifiers of a skill and its actor, such as those of the attacks with one hand.
@@ -106,6 +112,8 @@ pub struct ModQueries<'a> {
     queries: &'a [&'a ModQuery],
     /// Whether the queries read the minion of the main skill in place of the player.
     of_minion: bool,
+    /// Ignores `cfg.source` when evaluating condition flags (`PoE` 2).
+    ignore_source_in_conditions: bool,
     results: Option<Vec<ModQueryResult>>,
 }
 
@@ -116,8 +124,16 @@ impl<'a> ModQueries<'a> {
         Self {
             queries: request.queries,
             of_minion: request.queries_minion,
+            ignore_source_in_conditions: false,
             results: None,
         }
+    }
+
+    /// Configures `PoE` 2 `ignoreSourceInCheckConditions` behavior for source-filtered queries.
+    #[must_use]
+    pub const fn with_ignore_source_in_conditions(mut self) -> Self {
+        self.ignore_source_in_conditions = true;
+        self
     }
 
     /// Gives the queries to the actor that they read: the player, then the minion.
@@ -133,7 +149,7 @@ impl<'a> ModQueries<'a> {
 
     /// Reads the modifiers of an actor and its skill.
     pub fn run(&mut self, context: &ModQueryContext<'_>) {
-        self.results = Some(context.run_all(self.queries));
+        self.results = Some(context.run_all(self.queries, self.ignore_source_in_conditions));
     }
 
     /// Reads the modifiers of an actor whose skill was not calculated.
@@ -144,6 +160,7 @@ impl<'a> ModQueries<'a> {
                 actor,
                 enemy,
                 skill,
+                ignore_source_in_conditions: self.ignore_source_in_conditions,
             });
         }
     }
@@ -196,12 +213,20 @@ pub fn dot_contexts(skill: &EvalConfig, kept: ModFlags) -> BTreeMap<&'static str
 
 impl ModQueryContext<'_> {
     /// Reads the modifiers of each query.
-    fn run_all(&self, queries: &[&ModQuery]) -> Vec<ModQueryResult> {
-        queries.iter().map(|query| self.run(query)).collect()
+    fn run_all(
+        &self,
+        queries: &[&ModQuery],
+        ignore_source_in_conditions: bool,
+    ) -> Vec<ModQueryResult> {
+        let ignore = self.ignore_source_in_conditions || ignore_source_in_conditions;
+        queries
+            .iter()
+            .map(|query| self.run_with(query, ignore))
+            .collect()
     }
 
     /// Reads the modifiers of `query`.
-    fn run(&self, query: &ModQuery) -> ModQueryResult {
+    fn run_with(&self, query: &ModQuery, ignore_source_in_conditions: bool) -> ModQueryResult {
         let skill = query
             .cfg
             .as_deref()
@@ -213,6 +238,7 @@ impl ModQueryContext<'_> {
         };
         let mut cfg = skill.map_or_default(|context| context.cfg.clone());
         cfg.source.clone_from(&query.source);
+        cfg.ignore_source_in_check_conditions = ignore_source_in_conditions;
         if query.actor.is_some() {
             cfg.actor.clone_from(&query.actor);
         }
@@ -229,7 +255,7 @@ impl ModQueryContext<'_> {
         breakdown.entries.retain(|entry| entry.value.is_finite());
         sort_query_entries(&mut breakdown.entries, query.mod_type.is_none());
         let source_totals = if query.source.is_none() && !breakdown.entries.is_empty() {
-            collect_source_totals(store, &names, &cfg, &breakdown.entries)
+            collect_source_totals(store, &names, query.is_list, &cfg, &breakdown.entries)
         } else {
             BTreeMap::new()
         };
@@ -259,6 +285,7 @@ fn sort_query_entries(entries: &mut [BreakdownEntry], by_type: bool) {
 fn collect_source_totals(
     store: &dyn ModStore,
     names: &[&str],
+    is_list: bool,
     base_cfg: &EvalConfig,
     entries: &[BreakdownEntry],
 ) -> BTreeMap<String, Vec<SourceTotal>> {
@@ -266,7 +293,8 @@ fn collect_source_totals(
     source_types
         .into_iter()
         .map(|source_type| {
-            let lines = source_totals_for_source(store, names, base_cfg, &type_list, &source_type);
+            let lines =
+                source_totals_for_source(store, names, is_list, base_cfg, &type_list, &source_type);
             (source_type, lines)
         })
         .collect()
@@ -295,6 +323,7 @@ fn unique_types_and_sources(entries: &[BreakdownEntry]) -> (Vec<ModType>, Vec<St
 fn source_totals_for_source(
     store: &dyn ModStore,
     names: &[&str],
+    is_list: bool,
     base_cfg: &EvalConfig,
     type_list: &[ModType],
     source_type: &str,
@@ -303,7 +332,7 @@ fn source_totals_for_source(
     cfg.source = Some(source_type.to_owned());
     let mut lines = Vec::new();
     for &mod_type in type_list {
-        append_source_totals(store, mod_type, names, &cfg, &mut lines);
+        append_source_totals(store, mod_type, names, is_list, &cfg, &mut lines);
     }
     lines
 }
@@ -312,10 +341,11 @@ fn append_source_totals(
     store: &dyn ModStore,
     mod_type: ModType,
     names: &[&str],
+    is_list: bool,
     cfg: &EvalConfig,
     lines: &mut Vec<SourceTotal>,
 ) {
-    if names.len() > 1 {
+    if is_list {
         for &name in names {
             if let Some(total) = combined_source_value(store, mod_type, &[name], cfg) {
                 lines.push(SourceTotal {
@@ -356,6 +386,8 @@ fn total(store: &dyn ModStore, kind: ModType, names: &[&str], cfg: &EvalConfig) 
             .override_val(names, cfg)
             .and_then(|value| value.as_number())
             .unwrap_or(0.0),
+        ModType::Max => store.max_val(names, cfg).unwrap_or(0.0),
+        ModType::Min => store.min_val(names, cfg).unwrap_or(0.0),
         _ => store.sum(kind, names, cfg),
     }
 }
@@ -368,6 +400,7 @@ mod tests {
     fn query(names: &[&str], mod_type: Option<ModType>) -> ModQuery {
         ModQuery {
             names: names.iter().map(|&name| name.to_owned()).collect(),
+            is_list: names.len() > 1,
             mod_type,
             cfg: None,
             enemy: false,
@@ -410,29 +443,30 @@ mod tests {
                     },
                 ),
             ]),
+            ignore_source_in_conditions: false,
         };
         let life = query(&["Life"], Some(ModType::Inc));
-        assert_eq!(context.run(&life).total, 30.0);
+        assert_eq!(context.run_with(&life, false).total, 30.0);
         let tree = ModQuery {
             source: Some("Tree".to_owned()),
             ..life
         };
-        assert_eq!(context.run(&tree).total, 10.0);
+        assert_eq!(context.run_with(&tree, false).total, 10.0);
         let hand = ModQuery {
             cfg: Some("weapon1".to_owned()),
             ..query(&["Speed"], Some(ModType::More))
         };
-        assert_eq!(context.run(&hand).total, 1.5);
+        assert_eq!(context.run_with(&hand, false).total, 1.5);
         let off_hand = ModQuery {
             cfg: Some("weapon2".to_owned()),
             ..hand
         };
-        assert_eq!(context.run(&off_hand).total, 1.2);
+        assert_eq!(context.run_with(&off_hand, false).total, 1.2);
         let all = ModQuery {
             enemy: true,
             ..query(&["Life"], None)
         };
-        assert_eq!(context.run(&all).entries.len(), 1);
+        assert_eq!(context.run_with(&all, false).entries.len(), 1);
     }
 
     #[test]
@@ -448,8 +482,9 @@ mod tests {
             actor: &actor,
             enemy: &enemy,
             skill: BTreeMap::new(),
+            ignore_source_in_conditions: false,
         };
-        let result = context.run(&query(&["Armour", "Life"], None));
+        let result = context.run_with(&query(&["Armour", "Life"], None), false);
         let ordered: Vec<(&str, ModType, f64)> = result
             .entries
             .iter()
@@ -480,5 +515,70 @@ mod tests {
                 && t.mod_name.as_deref() == Some("Armour")
                 && (t.total - 25.0).abs() < 1e-6
         }));
+    }
+
+    #[test]
+    fn source_totals_preserve_one_element_list_names_and_combine_max_min_and_poe2_conditions() {
+        use crate::mod_db::ModTag;
+
+        let mut actor = ModDB::new();
+        actor.add_mod(Mod::number("BlockCap", ModType::Max, 50.0).with_source("Tree:A"));
+        actor.add_mod(Mod::number("BlockCap", ModType::Max, 75.0).with_source("Tree:B"));
+        actor.add_mod(Mod::number("BlockCap", ModType::Min, 20.0).with_source("Tree:C"));
+        actor.add_mod(Mod::number("BlockCap", ModType::Min, 10.0).with_source("Tree:D"));
+        actor.add_mod(Mod::flag("Condition:LowLife").with_source("Config"));
+        actor.add_mod(
+            Mod::number("GemLevel", ModType::Base, 2.0)
+                .with_source("Tree:E")
+                .with_tag(ModTag::Condition {
+                    var: "LowLife".to_owned(),
+                    neg: false,
+                }),
+        );
+
+        let enemy = ModDB::new();
+        let context = ModQueryContext {
+            actor: &actor,
+            enemy: &enemy,
+            skill: BTreeMap::new(),
+            ignore_source_in_conditions: true,
+        };
+
+        let max_min = context.run_with(&query(&["BlockCap"], None), true);
+        let tree_cap = max_min
+            .source_totals
+            .get("Tree")
+            .map_or(&[][..], Vec::as_slice);
+        assert!(
+            tree_cap
+                .iter()
+                .any(|t| t.mod_type == ModType::Max && (t.total - 75.0).abs() < 1e-6)
+        );
+        assert!(
+            tree_cap
+                .iter()
+                .any(|t| t.mod_type == ModType::Min && (t.total - 10.0).abs() < 1e-6)
+        );
+
+        let single_list = ModQuery {
+            is_list: true,
+            ..query(&["GemLevel"], None)
+        };
+        let poe2_res = context.run_with(&single_list, true);
+        let poe2_totals = poe2_res
+            .source_totals
+            .get("Tree")
+            .map_or(&[][..], Vec::as_slice);
+        assert_eq!(
+            poe2_totals,
+            &[SourceTotal {
+                mod_type: ModType::Base,
+                mod_name: Some("GemLevel".to_owned()),
+                total: 2.0,
+            }]
+        );
+
+        let poe1_res = context.run_with(&single_list, false);
+        assert!(poe1_res.source_totals.get("Tree").is_none_or(Vec::is_empty));
     }
 }

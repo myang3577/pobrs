@@ -135,20 +135,21 @@ fn update_skill_choices(
         let game = doc.game;
         let gem = &mut skill_group_mut(doc, group)?.gems[gem];
         update.apply_to(gem, skill, &bundle.data)?;
-        if game == Game::Poe2 && tab == ChoiceTab::Calcs {
-            sync_poe2_calcs_minion(gem, update, &bundle.data, item_set_label.as_deref());
+        if game == Game::Poe2 {
+            sync_poe2_minion(gem, update, &bundle.data, item_set_label.as_deref());
         }
     }
     swap(doc);
     Ok(())
 }
 
-/// Synchronizes `PoE` 2 Calcs minion / item-set selection with the main choice and updates
-/// `Spectre:` / `Companion:` gem names (`PoE 2 CalcsTab.lua:110-133`).
+/// Synchronizes `PoE` 2 minion / item-set selection between Main and Calcs fields and updates
+/// `Spectre:` / `Companion:` gem names (`PoE 2 Build.lua:421-440`, `CalcsTab.lua:110-133`).
 ///
-/// Called while the group's Calcs and Main choices are swapped, so `gem.calcs` currently holds
-/// the Main fields that will be swapped back afterward.
-fn sync_poe2_calcs_minion(
+/// For `ChoiceTab::Calcs`, the group's Calcs and Main choices are swapped before this call, so
+/// `gem.calcs` holds the Main fields that will be swapped back afterward; for `ChoiceTab::Main`,
+/// `gem.calcs` holds the Calcs fields directly.
+fn sync_poe2_minion(
     gem: &mut GemSpec,
     update: &SkillChoicesUpdate,
     data: &GameDataBundle,

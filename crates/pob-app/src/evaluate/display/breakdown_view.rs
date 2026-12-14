@@ -129,24 +129,8 @@ impl BreakdownView {
     }
 }
 
-impl From<&CalcBreakdown> for BreakdownView {
-    fn from(breakdown: &CalcBreakdown) -> Self {
-        let empty_slots = HashMap::new();
-        let empty_names = HashMap::new();
-        Self {
-            lines: breakdown.lines.iter().map(|line| spans(line)).collect(),
-            tables: breakdown
-                .tables
-                .iter()
-                .map(|tbl| table_view(tbl, &empty_slots, &empty_names))
-                .collect(),
-            radius: breakdown.radius.filter(|radius| radius.is_finite()),
-        }
-    }
-}
-
 /// Active item set slot name -> item ID lookup.
-fn equipped_slot_items(doc: &BuildDocument) -> HashMap<String, u32> {
+pub(super) fn equipped_slot_items(doc: &BuildDocument) -> HashMap<String, u32> {
     let set = doc
         .item_sets
         .iter()
@@ -173,34 +157,76 @@ fn item_id_by_name(doc: &BuildDocument) -> HashMap<String, u32> {
         .collect()
 }
 
-/// Extracts the display name and upstream rarity color name from raw item text.
-pub(super) fn raw_item_name_and_rarity(text: &str) -> (String, Option<String>) {
-    let mut lines = text.lines().map(str::trim).filter(|line| !line.is_empty());
+fn is_item_metadata_line(line: &str) -> bool {
+    line.contains(": ") || line.ends_with(':') || line == "Unidentified"
+}
+
+fn rarity_color_name(rarity: Option<String>, foil_unique: bool) -> Option<String> {
+    rarity.and_then(|r| match r.as_str() {
+        "UNIQUE" if foil_unique => Some("RELIC".to_owned()),
+        "NORMAL" | "MAGIC" | "RARE" | "UNIQUE" | "RELIC" => Some(r),
+        _ => None,
+    })
+}
+
+fn max_title_lines(rarity: Option<&str>, unidentified: bool) -> usize {
+    if !unidentified && matches!(rarity, Some("RARE" | "UNIQUE" | "RELIC")) {
+        2
+    } else {
+        1
+    }
+}
+
+fn collect_title_lines<'a>(
+    lines: &[&'a str],
+    unidentified: bool,
+) -> (Vec<&'a str>, Option<String>) {
     let mut rarity: Option<String> = None;
-    let mut title_lines: Vec<&str> = Vec::new();
-    for line in &mut lines {
+    let mut title_lines: Vec<&'a str> = Vec::new();
+    for &line in lines {
         if let Some(rest) = line.strip_prefix("Rarity:") {
             rarity = Some(rest.trim().to_ascii_uppercase());
             continue;
         }
-        if line.starts_with("--------") {
+        if title_lines.is_empty() && line.starts_with("Item Class:") {
+            continue;
+        }
+        if line.starts_with("--------") || (!title_lines.is_empty() && is_item_metadata_line(line))
+        {
             break;
         }
         title_lines.push(line);
-        if title_lines.len() == 2 {
+        if title_lines.len() >= max_title_lines(rarity.as_deref(), unidentified) {
             break;
         }
     }
+    (title_lines, rarity)
+}
+
+/// Extracts the display name, first title line, and upstream rarity color from raw item text
+/// (`Classes/Item.lua:474-488`). Only identified `RARE`, `UNIQUE`, and `RELIC` items have two
+/// title lines (`title, base`).
+pub(super) fn raw_item_title_and_rarity(text: &str) -> (String, String, Option<String>) {
+    let lines: Vec<&str> = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect();
+    let unidentified = lines.contains(&"Unidentified");
+    let foil_unique = lines.iter().any(|line| line.contains("Foil Unique"));
+    let (title_lines, rarity) = collect_title_lines(&lines, unidentified);
+    let first_line = title_lines.first().copied().unwrap_or_default().to_owned();
     let name = match title_lines.as_slice() {
         [first, second] => format!("{first}, {second}"),
         [first] => (*first).to_owned(),
         _ => String::new(),
     };
-    let color = rarity.and_then(|r| match r.as_str() {
-        "NORMAL" | "MAGIC" | "RARE" | "UNIQUE" => Some(r),
-        "RELIC" => Some("RELIC".to_owned()),
-        _ => None,
-    });
+    (name, first_line, rarity_color_name(rarity, foil_unique))
+}
+
+/// Extracts the display name and upstream rarity color name from raw item text.
+pub(super) fn raw_item_name_and_rarity(text: &str) -> (String, Option<String>) {
+    let (name, _, color) = raw_item_title_and_rarity(text);
     (name, color)
 }
 

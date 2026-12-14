@@ -240,6 +240,8 @@ with_condition! {
         label: Option<String>,
         breakdown: Option<String>,
         mod_name: Option<Vec<String>>,
+        #[serde(default)]
+        mod_name_is_list: Option<bool>,
         mod_type: Option<ModType>,
         cfg: Option<String>,
         #[serde(default)]
@@ -259,6 +261,7 @@ impl TryFrom<EntryFields> for CalcEntry {
             label,
             breakdown,
             mod_name,
+            mod_name_is_list,
             mod_type,
             cfg,
             enemy,
@@ -278,13 +281,17 @@ impl TryFrom<EntryFields> for CalcEntry {
         Ok(Self {
             label,
             breakdown,
-            mods: mod_name.map(|names| ModQuery {
-                names,
-                mod_type,
-                cfg,
-                enemy,
-                actor,
-                source: mod_source,
+            mods: mod_name.map(|names| {
+                let is_list = mod_name_is_list.unwrap_or(names.len() > 1);
+                ModQuery {
+                    names,
+                    is_list,
+                    mod_type,
+                    cfg,
+                    enemy,
+                    actor,
+                    source: mod_source,
+                }
             }),
             gear_only,
             condition,

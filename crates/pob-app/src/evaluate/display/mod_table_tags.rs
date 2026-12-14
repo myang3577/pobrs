@@ -1,18 +1,24 @@
 //! Modifier tag note formatting (`CalcBreakdownControl:AddModSection`).
 
+use pob_core::Game;
 use pob_core::breakdown::ModMetadata;
 use pob_core::mod_db::{ModTag, ModType};
 use pob_data_gen::game_data::GameDataBundle;
 
 use super::mod_table::{format_general, format_mod_base, format_mod_name};
 
-pub(super) fn format_notes(mod_type: ModType, meta: &ModMetadata, data: &GameDataBundle) -> String {
+pub(super) fn format_notes(
+    game: Game,
+    mod_type: ModType,
+    meta: &ModMetadata,
+    data: &GameDataBundle,
+) -> String {
     let mut base_val = meta
         .raw_value
         .map_or_default(|val| format!("{} ", format_mod_base(mod_type, val)));
     let mut notes = Vec::new();
     for tag in &meta.tags {
-        let desc = format_tag(tag, mod_type, meta.raw_value, &mut base_val, data);
+        let desc = format_tag(game, tag, mod_type, meta.raw_value, &mut base_val, data);
         if !desc.is_empty() {
             notes.push(desc);
         }
@@ -41,6 +47,7 @@ const fn neg_prefix(neg: bool) -> &'static str {
 }
 
 fn format_tag(
+    game: Game,
     tag: &ModTag,
     mod_type: ModType,
     raw_value: Option<f64>,
@@ -56,7 +63,7 @@ fn format_tag(
     if let Some(text) = format_threshold_tag(tag) {
         return text;
     }
-    format_skill_or_misc_tag(tag, mod_type, data)
+    format_skill_or_misc_tag(game, tag, mod_type, data)
 }
 
 fn format_condition_tag(tag: &ModTag) -> Option<String> {
@@ -187,7 +194,37 @@ fn format_threshold_tag(tag: &ModTag) -> Option<String> {
     Some(text)
 }
 
-fn format_skill_or_misc_tag(tag: &ModTag, mod_type: ModType, data: &GameDataBundle) -> String {
+fn resolve_skill_type_name(game: Game, id: u32, data: &GameDataBundle) -> String {
+    match game {
+        Game::Poe1 => {
+            pob_poe1::calc::skill_type_name(id).map_or_else(|| "?".to_owned(), format_mod_name)
+        }
+        Game::Poe2 => pob_poe2::calc::skill_type_name(id)
+            .or_else(|| poe2_skill_type_in_data(id, data))
+            .map_or_else(|| id.to_string(), format_mod_name),
+    }
+}
+
+fn poe2_skill_type_in_data(id: u32, data: &GameDataBundle) -> Option<&str> {
+    data.skills.iter().find_map(|skill| {
+        skill
+            .skill_types
+            .iter()
+            .chain(&skill.require_skill_types)
+            .chain(&skill.add_skill_types)
+            .chain(&skill.exclude_skill_types)
+            .chain(&skill.minion_skill_types)
+            .find(|name| pob_poe2::calc::skill_type_id(name) == id)
+            .map(String::as_str)
+    })
+}
+
+fn format_skill_or_misc_tag(
+    game: Game,
+    tag: &ModTag,
+    mod_type: ModType,
+    data: &GameDataBundle,
+) -> String {
     match tag {
         ModTag::SkillName(s) => format!("Skill: {}", s.skill_names.join(" / ")),
         ModTag::SkillId { skill_id } => {
@@ -197,10 +234,14 @@ fn format_skill_or_misc_tag(tag: &ModTag, mod_type: ModType, data: &GameDataBund
             format!("Skill: {name}")
         }
         ModTag::SkillType { skill_type, neg } => {
-            format!("Skill type: {}{skill_type}", neg_prefix(*neg))
+            let name = resolve_skill_type_name(game, *skill_type, data);
+            format!("Skill type: {}{name}", neg_prefix(*neg))
         }
         ModTag::SkillTypeList { skill_types, neg } => {
-            let joined: Vec<String> = skill_types.iter().map(u32::to_string).collect();
+            let joined: Vec<String> = skill_types
+                .iter()
+                .map(|&id| resolve_skill_type_name(game, id, data))
+                .collect();
             format!("Skill type: {}{}", neg_prefix(*neg), joined.join(" / "))
         }
         ModTag::BaseFlag { base_flag, neg } => {

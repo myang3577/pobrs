@@ -11,7 +11,7 @@ use pob_data_gen::tree::PassiveTreeData;
 
 use super::breakdown_view::{
     BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView, BreakdownTableView,
-    raw_item_name_and_rarity,
+    equipped_slot_items, raw_item_title_and_rarity,
 };
 use super::calcs::TextSpan;
 use super::mod_table_tags::format_notes;
@@ -117,7 +117,7 @@ fn build_row(
     let notes_text = entry
         .meta
         .as_ref()
-        .map_or_default(|meta| format_notes(entry.mod_type, meta, &bundle.data));
+        .map_or_default(|meta| format_notes(bundle.game, entry.mod_type, meta, &bundle.data));
     let source_type = entry.source.split(':').next().unwrap_or(&entry.source);
     let source_tooltip = spec
         .source_totals
@@ -161,7 +161,7 @@ fn resolve_source_name(
         .and_then(|s| s.strip_prefix(':'));
     match source_type {
         "Item" => resolve_item_source(rest, doc),
-        "Tree" => resolve_tree_source(rest, tree),
+        "Tree" => resolve_tree_source(rest, doc, tree),
         "Skill" => {
             let name = rest.map_or_default(|id| {
                 bundle
@@ -178,6 +178,38 @@ fn resolve_source_name(
     }
 }
 
+fn item_cell_view(item_id: u32, raw_text: &str, fallback: &str) -> BreakdownCellView {
+    let (name, _, color) = raw_item_title_and_rarity(raw_text);
+    let display = if name.is_empty() {
+        fallback.to_owned()
+    } else {
+        name
+    };
+    BreakdownCellView {
+        spans: vec![TextSpan {
+            text: display,
+            color,
+        }],
+        tooltip: Some(BreakdownCellTooltip::Item { item_id }),
+    }
+}
+
+fn find_item_by_name<'a>(
+    name: &str,
+    doc: &'a BuildDocument,
+) -> Option<&'a pob_core::build_xml::RawItem> {
+    let matches = |raw: &&pob_core::build_xml::RawItem| {
+        let (full, title, _) = raw_item_title_and_rarity(&raw.text);
+        full == name || title == name
+    };
+    let equipped = equipped_slot_items(doc);
+    equipped
+        .values()
+        .filter_map(|&id| doc.items.iter().find(|item| item.id == id))
+        .find(|item| matches(item))
+        .or_else(|| doc.items.iter().find(matches))
+}
+
 fn resolve_item_source(rest: Option<&str>, doc: &BuildDocument) -> BreakdownCellView {
     let Some(rest) = rest else {
         return plain_cell(String::new(), None);
@@ -188,33 +220,53 @@ fn resolve_item_source(rest: Option<&str>, doc: &BuildDocument) -> BreakdownCell
     if let Ok(item_id) = first.parse::<u32>()
         && let Some(raw) = doc.items.iter().find(|item| item.id == item_id)
     {
-        let (name, color) = raw_item_name_and_rarity(&raw.text);
-        let display = if name.is_empty() {
-            fallback.to_owned()
-        } else {
-            name
-        };
-        return BreakdownCellView {
-            spans: vec![TextSpan {
-                text: display,
-                color,
-            }],
-            tooltip: Some(BreakdownCellTooltip::Item { item_id }),
-        };
+        return item_cell_view(item_id, &raw.text, fallback);
+    }
+    if let Some(raw) = find_item_by_name(rest, doc) {
+        return item_cell_view(raw.id, &raw.text, rest);
     }
     plain_cell(fallback.to_owned(), None)
 }
 
-fn resolve_tree_source(rest: Option<&str>, tree: &PassiveTreeData) -> BreakdownCellView {
+fn find_tree_node_by_name<'a>(
+    name: &str,
+    doc: &BuildDocument,
+    tree: &'a PassiveTreeData,
+) -> Option<&'a pob_data_gen::tree::TreeNode> {
+    let active_nodes = doc
+        .specs
+        .get(usize::try_from(doc.active_spec.saturating_sub(1)).unwrap_or(0))
+        .or_else(|| doc.specs.first())
+        .map_or_default(|spec| spec.nodes.as_slice());
+    active_nodes
+        .iter()
+        .filter_map(|&id| tree.node(id))
+        .find(|node| node.name == name && node.group_id.is_some())
+        .or_else(|| {
+            tree.nodes
+                .iter()
+                .find(|node| node.name == name && node.group_id.is_some())
+        })
+        .or_else(|| tree.nodes.iter().find(|node| node.name == name))
+}
+
+fn resolve_tree_source(
+    rest: Option<&str>,
+    doc: &BuildDocument,
+    tree: &PassiveTreeData,
+) -> BreakdownCellView {
     let Some(rest) = rest else {
         return plain_cell(String::new(), None);
     };
-    if let Ok(node_id) = rest.parse::<u32>()
-        && let Some(node) = tree.node(node_id)
-    {
+    let node = rest
+        .parse::<u32>()
+        .ok()
+        .and_then(|node_id| tree.node(node_id))
+        .or_else(|| find_tree_node_by_name(rest, doc, tree));
+    if let Some(node) = node {
         let tooltip = node
             .group_id
-            .map(|_| BreakdownCellTooltip::PassiveNode { node_id });
+            .map(|_| BreakdownCellTooltip::PassiveNode { node_id: node.id });
         return plain_cell(node.name.clone(), tooltip);
     }
     plain_cell(rest.to_owned(), None)

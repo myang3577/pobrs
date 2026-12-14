@@ -304,10 +304,7 @@ impl<'a> CalcSections<'a> {
             .and_then(|query| self.mods.get(query).copied())
             .filter(|result| !result.entries.is_empty());
         let explicit_mod_type = entry.mods.as_ref().and_then(|query| query.mod_type);
-        let multi_stat = entry
-            .mods
-            .as_ref()
-            .is_some_and(|query| query.names.len() > 1);
+        let multi_stat = entry.mods.as_ref().is_some_and(|query| query.is_list);
         CellPart {
             label: entry.label.as_deref(),
             breakdown,

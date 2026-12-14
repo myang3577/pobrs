@@ -246,18 +246,13 @@ fn socket_group_display_label(
         .iter()
         .filter(|gem| gem.enabled && !gem_is_support(data, gem))
         .filter_map(|gem| {
-            let resolved = data.and_then(|d| gem_skill(d, gem));
-            if let Some(skill) = resolved {
-                if game == Game::Poe2
-                    && (skill.name.starts_with("Companion:") || skill.name.starts_with("Spectre:"))
-                {
-                    return Some(gem.name_spec.clone());
-                }
-                if !skill.name.is_empty() {
-                    return Some(skill.display_name());
-                }
+            let skill = data.and_then(|d| gem_skill(d, gem))?;
+            if game == Game::Poe2
+                && (skill.name.starts_with("Companion:") || skill.name.starts_with("Spectre:"))
+            {
+                return Some(gem.name_spec.clone());
             }
-            (!gem.name_spec.is_empty()).then(|| gem.name_spec.clone())
+            (!skill.name.is_empty()).then(|| skill.display_name())
         })
         .collect();
     if names.is_empty() {

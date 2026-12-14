@@ -15,6 +15,7 @@ use crate::skills::minions::summoned::minion_data;
 fn query(name: &str, kind: ModType, cfg: Option<&str>, source: Option<&str>) -> ModQuery {
     ModQuery {
         names: vec![name.to_owned()],
+        is_list: false,
         mod_type: Some(kind),
         cfg: cfg.map(str::to_owned),
         enemy: false,

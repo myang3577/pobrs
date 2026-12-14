@@ -147,7 +147,9 @@ end
 local function encode_entry(entry)
 	local copy = copyTable(entry)
 	copy.gearOnly = entry.gearOnly == true
-	if type(copy.modName) == "string" then
+	if type(copy.modName) == "table" then
+		copy.modNameIsList = true
+	elseif type(copy.modName) == "string" then
 		copy.modName = { copy.modName }
 	end
 	return object(members(copy))
