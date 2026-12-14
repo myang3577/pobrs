@@ -20,6 +20,8 @@ mod saved_search_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod total_minimum_tests;
+#[cfg(test)]
 mod totals_tests;
 #[cfg(test)]
 mod validation_tests;
