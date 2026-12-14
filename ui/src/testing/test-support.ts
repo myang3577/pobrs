@@ -95,12 +95,12 @@ function openTab(name: string): void {
 
 /** Opens the Config tab and waits for its options. */
 async function openConfigTab(): Promise<void> {
-  openTab("Config");
+  openTab("Configuration");
   await screen.findByLabelText("Search config options");
 }
 
 function submitImport(input: string): void {
-  openTab("Import/Export");
+  openTab("Import/Export Build");
   fireEvent.change(screen.getByLabelText("Build share code, link, or XML"), {
     target: { value: input },
   });
@@ -109,7 +109,7 @@ function submitImport(input: string): void {
 
 /** Chooses the import mode of the import box: "active", "new", or "comparison". */
 function chooseImportMode(mode: string): void {
-  openTab("Import/Export");
+  openTab("Import/Export Build");
   fireEvent.change(screen.getByLabelText("Import mode"), { target: { value: mode } });
 }
 
@@ -119,7 +119,7 @@ async function importBuild(xml: string): Promise<void> {
 }
 
 async function loadData(label: string): Promise<void> {
-  openTab("Import/Export");
+  openTab("Import/Export Build");
   fireEvent.change(screen.getByLabelText(`${label} data directory`), {
     target: { value: "/data" },
   });
@@ -185,7 +185,8 @@ function statValues(scope: HTMLElement): Record<string, string> {
   const rows = [...scope.querySelectorAll(".stat-row")];
   return Object.fromEntries(
     rows.map((entry) => [
-      entry.querySelector("dt")?.textContent ?? "",
+      // Upstream ends each label with a colon.
+      (entry.querySelector("dt")?.textContent ?? "").replace(/:$/u, ""),
       entry.querySelector("dd")?.textContent ?? "",
     ]),
   );

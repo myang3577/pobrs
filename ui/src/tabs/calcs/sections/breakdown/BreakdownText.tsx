@@ -3,11 +3,11 @@
 
 import { BreakdownRadius } from "./BreakdownRadius";
 import { BreakdownTableBody } from "./BreakdownTableBody";
-import type { BreakdownView } from "../../../backend/types";
+import type { BreakdownView } from "../../../../backend/types";
 import type { JSX } from "react";
-import { TextSpans } from "./TextSpans";
-import { spanText } from "./span-text";
-import { withKeys } from "../../../shared/with-keys";
+import { TextSpans } from "../TextSpans";
+import { spanText } from "../span-text";
+import { withKeys } from "../../../../shared/with-keys";
 
 const NONE = 0;
 

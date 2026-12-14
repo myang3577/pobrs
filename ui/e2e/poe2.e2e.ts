@@ -122,11 +122,9 @@ test("equips a PoE 2 Charm and toggles Weapon Set I/II swap slots", async ({ pag
   await openTab(page, "Items");
 
   await equipCustomItem(page, "Charm 1", POE2_CHARM_TEXT);
-  const consumables = page.getByRole("region", { name: "Active Flasks & Charms" });
-  await expect(consumables).toBeVisible();
   await expectSidebarStat(page, "Armour", "15,450");
 
-  await consumables.getByRole("checkbox", { name: "Toggle Charm 1" }).uncheck();
+  await page.getByRole("checkbox", { name: "Active Charm 1" }).uncheck();
   await expectSidebarStat(page, "Armour", "15,200");
 
   await equipCustomItem(page, "Weapon 1 Swap", POE2_SWAP_WEAPON_TEXT);

@@ -40,11 +40,11 @@ pub(crate) struct CalcsInspectView {
 }
 
 impl DesktopState {
-    pub(crate) fn stat_breakdown(
+    /// Runs `read` on the active build and its game data. `None` without either.
+    fn read_active_build<T>(
         &self,
-        stat: &str,
-        target: &CalcsSkillTarget,
-    ) -> Result<Option<StatBreakdown>, String> {
+        read: impl FnOnce(&BuildDocument, &GameBundle) -> Result<Option<T>, AppError>,
+    ) -> Result<Option<T>, String> {
         let state = self.lock()?;
         let Some(doc) = state.active_build() else {
             return Ok(None);
@@ -52,7 +52,23 @@ impl DesktopState {
         let Some(bundle) = state.bundle(doc.game) else {
             return Ok(None);
         };
-        pob_app::stat_breakdown_for_target(doc, bundle, stat, target).map_err(|err| err.to_string())
+        read(doc, bundle).map_err(|err| err.to_string())
+    }
+
+    pub(crate) fn stat_breakdown(
+        &self,
+        stat: &str,
+        target: &CalcsSkillTarget,
+    ) -> Result<Option<StatBreakdown>, String> {
+        self.read_active_build(|doc, bundle| {
+            pob_app::stat_breakdown_for_target(doc, bundle, stat, target)
+        })
+    }
+
+    /// The breakdown that the sidebar shows for the stat with the breakdown `key`. `None` without
+    /// a build, its game data, or a breakdown.
+    pub(crate) fn sidebar_breakdown(&self, key: &str) -> Result<Option<CellBreakdownView>, String> {
+        self.read_active_build(|doc, bundle| pob_app::sidebar_breakdown(doc, bundle, key))
     }
 
     /// Calculates the active build with the main skill of `target`. The build stays unchanged.
@@ -108,6 +124,15 @@ pub(crate) async fn get_stat_breakdown(
 ) -> Result<Option<StatBreakdown>, String> {
     let target = target.unwrap_or_default();
     run_blocking(state, move |desktop| desktop.stat_breakdown(&stat, &target)).await
+}
+
+/// Returns the breakdown that the sidebar shows for the stat with the breakdown `key`.
+#[tauri::command]
+pub(crate) async fn get_sidebar_breakdown(
+    key: String,
+    state: State<'_, DesktopState>,
+) -> Result<Option<CellBreakdownView>, String> {
+    run_blocking(state, move |desktop| desktop.sidebar_breakdown(&key)).await
 }
 
 /// Calculates the active build with the main skill of `target` without changing the build.

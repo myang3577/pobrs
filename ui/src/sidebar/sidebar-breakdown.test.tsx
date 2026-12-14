@@ -1,84 +1,115 @@
 // Stat fixture values and timer steps read clearer as numeric literals.
 /* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
-// Props, DOM nodes, and events are mutable types that the rule rejects.
-
-import type { BreakdownEntry, BuildView, StatBreakdown } from "../backend/types";
+import type { BuildView, CellBreakdown, IpcClient } from "../backend/types";
+import type { SidebarRow, SidebarView } from "../backend/types/calcs";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HOVER_DELAY_MS } from "./use-sidebar-breakdown";
 import type { Mock } from "vitest";
 import { Sidebar } from "./Sidebar";
 import { demoBuild } from "../backend/mock-demo";
-import { summarizeBreakdown } from "./breakdown-summary";
 
-type GetBreakdown = (stat: string) => Promise<StatBreakdown | undefined>;
+type GetBreakdown = IpcClient["getSidebarBreakdown"];
 
-function entry(modType: BreakdownEntry["mod_type"], value: number, source: string): BreakdownEntry {
-  return { mod_name: "Life", mod_type: modType, primary: true, source, value };
-}
-
-const LIFE_BREAKDOWN: StatBreakdown = {
-  base_total: 300,
-  entries: [
-    entry("BASE", 38, "Base: Level"),
-    entry("BASE", 120, "Item: Doom Crown"),
-    entry("BASE", 90, "Tree: Heart of Oak"),
-    entry("BASE", 52, "Strength"),
-    entry("INC", 40, "Tree: Constitution"),
-    entry("INC", 12, "Item: Belt"),
-    entry("MORE", 10, "Skill: Petrified Blood"),
-    entry("INC", 8, "Tree: Small Life"),
+const LIFE_BREAKDOWN: CellBreakdown = {
+  label: "Total",
+  parts: [
+    {
+      breakdown: undefined,
+      label: "Modifiers",
+      mods: [{ mod_name: "Life", mod_type: "BASE", primary: true, source: "Tree:1", value: 38 }],
+    },
   ],
-  final_value: 504,
-  inc_total: 60,
-  more_mult: 1.05,
-  override_value: null,
-  post_scaling_total: 0,
-  stat_key: "Life",
 };
 
-const BUILD: BuildView = { ...demoBuild("poe1", true), stats: { Life: 504 } };
+function statRow(key: string, statBreakdown: string | null): SidebarRow {
+  return {
+    breakdown: statBreakdown,
+    color: null,
+    key,
+    label: key,
+    lower_is_better: false,
+    negative: false,
+    note: null,
+    scale: 1,
+    skill_part: null,
+    source: null,
+    text: "504",
+  };
+}
+
+const SIDEBAR: SidebarView = {
+  minion: [[statRow("Minion.Life", "Minion.Life")]],
+  player: [[statRow("Life", "Life"), statRow("Str", null)]],
+  skill_disabled: false,
+  warnings: [],
+};
+
+const BUILD: BuildView = { ...demoBuild("poe1", true), sidebar: SIDEBAR };
 
 interface SidebarSetup {
-  readonly getStatBreakdown: Mock<GetBreakdown>;
-  readonly onInspectStat: Mock<(stat: string) => void>;
+  readonly getSidebarBreakdown: Mock<GetBreakdown>;
   readonly rerender: (revision: number, build?: BuildView) => void;
 }
 
-function renderSidebar(result?: StatBreakdown): SidebarSetup {
-  const getStatBreakdown = vi.fn<GetBreakdown>().mockResolvedValue(result);
-  const onInspectStat = vi.fn<(stat: string) => void>();
+function renderSidebar(result?: CellBreakdown): SidebarSetup {
+  const getSidebarBreakdown = vi.fn<GetBreakdown>().mockResolvedValue(result);
   function element(revision: number, build: BuildView = BUILD): React.JSX.Element {
     return (
       <Sidebar
         game="poe1"
         build={build}
-        onInspectStat={onInspectStat}
-        getStatBreakdown={getStatBreakdown}
+        getSidebarBreakdown={getSidebarBreakdown}
         buildRevision={revision}
       />
     );
   }
   const { rerender } = render(element(1));
   return {
-    getStatBreakdown,
-    onInspectStat,
+    getSidebarBreakdown,
     rerender: (revision, build) => {
       rerender(element(revision, build));
     },
   };
 }
 
-function lifeButton(): HTMLElement {
-  const sidebar = screen.getByRole("complementary", { name: "Build stats" });
-  return within(sidebar).getByRole("button", { name: "Total Life" });
-}
-
 async function settle(ms: number): Promise<void> {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(ms);
   });
+}
+
+function sidebar(): HTMLElement {
+  return screen.getByRole("complementary", { name: "Build stats" });
+}
+
+function row(key: string): HTMLElement {
+  const found = sidebar().querySelector<HTMLElement>(`.stat-row[data-stat="${key}"]`);
+  if (found === null) {
+    throw new Error(`no row ${key}`);
+  }
+  return found;
+}
+
+function breakdown(): HTMLElement | null {
+  return screen.queryByRole("region", { name: "Total breakdown" });
+}
+
+function shownBreakdown(): HTMLElement {
+  return screen.getByRole("region", { name: "Total breakdown" });
+}
+
+/** Hovers a row and waits for the hover delay. */
+async function hover(key: string): Promise<void> {
+  fireEvent.mouseOver(row(key));
+  await settle(HOVER_DELAY_MS);
+}
+
+/** Clicks a row and lets its breakdown load. */
+async function pin(key: string): Promise<void> {
+  fireEvent.click(row(key));
+  await settle(0);
 }
 
 beforeEach(() => {
@@ -89,130 +120,106 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("sidebar breakdown popover", () => {
-  it("loads the hovered stat breakdown after the hover delay", async () => {
-    const { getStatBreakdown } = renderSidebar(LIFE_BREAKDOWN);
-    fireEvent.mouseOver(lifeButton());
+describe("sidebar breakdown", () => {
+  it("loads the breakdown of the hovered row after the hover delay", async () => {
+    const { getSidebarBreakdown } = renderSidebar(LIFE_BREAKDOWN);
+    // The whole row takes the hover, not only its value.
+    fireEvent.mouseOver(within(row("Life")).getByText("Life:"));
     await settle(HOVER_DELAY_MS - 20);
-    expect(getStatBreakdown).not.toHaveBeenCalled();
+    expect(getSidebarBreakdown).not.toHaveBeenCalled();
     await settle(20);
-    expect(getStatBreakdown).toHaveBeenCalledWith("Life");
-    const popover = screen.getByRole("tooltip", { name: "Life breakdown summary" });
-    expect(popover.textContent).toContain("Base 300 · Inc +60% · More ×1.05");
+    expect(getSidebarBreakdown).toHaveBeenCalledWith("Life");
+    expect(shownBreakdown().dataset["pinned"]).toBe("false");
+    expect(within(shownBreakdown()).getByText("Tree:1")).toBeDefined();
+  });
+
+  it("does not show a breakdown for a row without one, and asks for that of the minion", async () => {
+    const { getSidebarBreakdown } = renderSidebar(LIFE_BREAKDOWN);
+    expect(row("Str").dataset["breakdown"]).toBeUndefined();
+    expect(row("Str").querySelector("button")).toBeNull();
+    await hover("Str");
+    expect(getSidebarBreakdown).not.toHaveBeenCalled();
+    await hover("Minion.Life");
+    expect(getSidebarBreakdown).toHaveBeenCalledWith("Minion.Life");
   });
 
   it("shows the cached breakdown again at once and asks again after a build change", async () => {
-    const { getStatBreakdown, rerender } = renderSidebar(LIFE_BREAKDOWN);
-    fireEvent.mouseOver(lifeButton());
-    await settle(HOVER_DELAY_MS);
-    fireEvent.mouseLeave(screen.getByRole("complementary", { name: "Build stats" }));
-    expect(screen.queryByRole("tooltip")).toBeNull();
-    fireEvent.mouseOver(lifeButton());
-    expect(screen.getByRole("tooltip")).toBeDefined();
+    const { getSidebarBreakdown, rerender } = renderSidebar(LIFE_BREAKDOWN);
+    await hover("Life");
+    fireEvent.mouseLeave(sidebar());
+    expect(breakdown()).toBeNull();
+    fireEvent.mouseOver(row("Life"));
+    expect(breakdown()).not.toBeNull();
     rerender(2);
     await settle(HOVER_DELAY_MS);
-    expect(getStatBreakdown).toHaveBeenCalledTimes(2);
+    expect(getSidebarBreakdown).toHaveBeenCalledTimes(2);
   });
 
   it("drops a hover that ends before the delay and ignores a missing breakdown", async () => {
-    const { getStatBreakdown } = renderSidebar();
-    fireEvent.mouseOver(lifeButton());
-    fireEvent.mouseLeave(screen.getByRole("complementary", { name: "Build stats" }));
+    const { getSidebarBreakdown } = renderSidebar();
+    fireEvent.mouseOver(row("Life"));
+    fireEvent.mouseLeave(sidebar());
     await settle(HOVER_DELAY_MS);
-    expect(getStatBreakdown).not.toHaveBeenCalled();
-    fireEvent.focus(lifeButton());
+    expect(getSidebarBreakdown).not.toHaveBeenCalled();
+    fireEvent.focus(within(row("Life")).getByRole("button"));
     await settle(HOVER_DELAY_MS);
-    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(breakdown()).toBeNull();
   });
 
-  it("keeps the click that opens the full breakdown in Calcs", async () => {
-    const { onInspectStat } = renderSidebar(LIFE_BREAKDOWN);
-    fireEvent.focus(lifeButton());
-    await settle(HOVER_DELAY_MS);
-    fireEvent.click(lifeButton());
-    expect(onInspectStat).toHaveBeenCalledWith("Life");
-    expect(screen.getByRole("tooltip").className).toBe("sidebar-breakdown-popover");
-  });
-
-  it("dismisses the popover on sidebar scroll", async () => {
+  it("pins the breakdown on a click of its value", async () => {
     renderSidebar(LIFE_BREAKDOWN);
-    const sidebar = screen.getByRole("complementary", { name: "Build stats" });
-    fireEvent.mouseOver(lifeButton());
-    await settle(HOVER_DELAY_MS);
-    expect(screen.getByRole("tooltip")).toBeDefined();
-    fireEvent.scroll(sidebar);
-    expect(screen.queryByRole("tooltip")).toBeNull();
+    const value = within(row("Life")).getByRole("button", { name: "504" });
+    fireEvent.click(value);
+    await settle(0);
+    expect(shownBreakdown().dataset["pinned"]).toBe("true");
+    expect(value.getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("dismisses the popover on window blur", async () => {
+  it("keeps a pinned breakdown on hovers and clears it on the next click, as upstream", async () => {
     renderSidebar(LIFE_BREAKDOWN);
-    fireEvent.mouseOver(lifeButton());
-    await settle(HOVER_DELAY_MS);
-    expect(screen.getByRole("tooltip")).toBeDefined();
+    await pin("Life");
+    fireEvent.mouseLeave(sidebar());
+    await hover("Minion.Life");
+    expect(shownBreakdown().dataset["pinned"]).toBe("true");
+    fireEvent.click(row("Minion.Life"));
+    expect(breakdown()).toBeNull();
+  });
+
+  it("clears the pinned breakdown on a click outside it", async () => {
+    renderSidebar(LIFE_BREAKDOWN);
+    await pin("Life");
+    fireEvent.pointerDown(shownBreakdown());
+    expect(breakdown()).not.toBeNull();
+    fireEvent.pointerDown(document.body);
+    expect(breakdown()).toBeNull();
+  });
+
+  it("clears the pinned breakdown on Escape", async () => {
+    renderSidebar(LIFE_BREAKDOWN);
+    await pin("Life");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(breakdown()).toBeNull();
+  });
+
+  it("dismisses a hovered breakdown on sidebar scroll and on window blur", async () => {
+    renderSidebar(LIFE_BREAKDOWN);
+    await hover("Life");
+    fireEvent.scroll(sidebar());
+    expect(breakdown()).toBeNull();
+    fireEvent.mouseOver(row("Life"));
+    expect(breakdown()).not.toBeNull();
     act(() => {
       globalThis.dispatchEvent(new Event("blur"));
     });
-    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(breakdown()).toBeNull();
   });
 
-  it("clears hover without refetching when the hovered stat row unmounts on build change", async () => {
-    const { getStatBreakdown, rerender } = renderSidebar(LIFE_BREAKDOWN);
-    fireEvent.mouseOver(lifeButton());
-    await settle(HOVER_DELAY_MS);
-    expect(getStatBreakdown.mock.calls).toStrictEqual([["Life"]]);
-    rerender(2, { ...BUILD, evaluated: false, stats: {} });
-    await settle(HOVER_DELAY_MS);
-    expect(screen.queryByRole("tooltip")).toBeNull();
-    expect(getStatBreakdown.mock.calls).toStrictEqual([["Life"]]);
-  });
-
-  it("clamps the popover left coordinate inside narrow viewports", async () => {
-    const originalWidth = globalThis.innerWidth;
-    Object.defineProperty(globalThis, "innerWidth", { configurable: true, value: 400 });
-    try {
-      renderSidebar(LIFE_BREAKDOWN);
-      const sidebar = screen.getByRole("complementary", { name: "Build stats" });
-      vi.spyOn(sidebar, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 280, 600));
-      fireEvent.mouseOver(lifeButton());
-      await settle(HOVER_DELAY_MS);
-      expect(screen.getByRole("tooltip").style.left).toBe("92px");
-    } finally {
-      Object.defineProperty(globalThis, "innerWidth", { configurable: true, value: originalWidth });
-    }
-  });
-});
-
-describe(summarizeBreakdown, () => {
-  it("caps the contributors and takes the top entries of each type in turns", () => {
-    const summary = summarizeBreakdown("Life", LIFE_BREAKDOWN);
-    expect(summary.lines.map((line) => line.label)).toStrictEqual([
-      "Base · Item: Doom Crown",
-      "Base · Tree: Heart of Oak",
-      "Base · Strength",
-      "Inc · Tree: Constitution",
-      "Inc · Item: Belt",
-      "More · Skill: Petrified Blood",
-    ]);
-    expect(summary.lines.map((line) => line.value).slice(0, 3)).toStrictEqual([
-      "+120",
-      "+90",
-      "+52",
-    ]);
-    expect(summary.hiddenCount).toBe(2);
-    expect([summary.title, summary.total]).toStrictEqual(["Life", "504"]);
-  });
-
-  it("shows the override and the components of a composite formula", () => {
-    const summary = summarizeBreakdown("TotalEHP", {
-      ...LIFE_BREAKDOWN,
-      components: [{ label: "Life pool", unit: "number", value: 5000 }],
-      entries: [],
-      override_value: 1,
-    });
-    expect(summary.formula).toBe("Override 1");
-    expect(summary.lines).toStrictEqual([
-      { key: "component:0:Life pool", label: "Life pool", value: "5,000" },
-    ]);
-    expect(summary.hiddenCount).toBe(0);
+  it("places the breakdown beside the sidebar, level with the row", async () => {
+    renderSidebar(LIFE_BREAKDOWN);
+    vi.spyOn(sidebar(), "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 300, 600));
+    vi.spyOn(row("Life"), "getBoundingClientRect").mockReturnValue(new DOMRect(0, 120, 300, 16));
+    await hover("Life");
+    const { style } = shownBreakdown();
+    expect([style.left, style.top]).toStrictEqual(["308px", "120px"]);
   });
 });

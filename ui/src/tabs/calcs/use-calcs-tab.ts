@@ -123,24 +123,6 @@ function useSaveCalcsSkill({ build, skill, options, onSetViewState }: SavedCalcs
   }, [groupNumber, onSetViewState, options.mode, options.showMinion, saved]);
 }
 
-/** The options of the tab. A stat that the sidebar opens resets them. */
-function useOptions(
-  resetCount: number | undefined,
-  initial: CalcsOptionValues,
-): readonly [CalcsOptionValues, (options: CalcsOptionValues) => void] {
-  const [stored, setStored] = useState({ options: initial, resetCount });
-  const setOptions = useCallback(
-    (options: CalcsOptionValues) => {
-      setStored({ options, resetCount });
-    },
-    [resetCount],
-  );
-  if (stored.resetCount !== resetCount) {
-    return [DEFAULT_OPTIONS, setOptions];
-  }
-  return [stored.options, setOptions];
-}
-
 /** The skill and the mode of the stats that the tab shows. `undefined` is those of the sidebar. */
 function statTarget(
   target: CalcsSkillTarget | undefined,
@@ -157,7 +139,7 @@ function statTarget(
  * of the sidebar or the inspector.
  */
 function useCalcsTab(props: CalcsTabProps): CalcsTabController {
-  const [options, setOptions] = useOptions(props.targetResetCount, savedOptions(props.build));
+  const [options, setOptions] = useState(() => savedOptions(props.build));
   const { cells, closeCell } = useOpenCell(props);
   const inspected = useCalcsInspect({
     ...props,

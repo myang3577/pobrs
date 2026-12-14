@@ -60,7 +60,7 @@ describe("saved builds modal", () => {
     });
     expect(getBuildSpy).not.toHaveBeenCalled();
     getBuildSpy.mockRestore();
-    openTab("Import/Export");
+    openTab("Import/Export Build");
     await screen.findByText('Loaded saved build "My build".');
     await expect(currentNotes(client)).resolves.toBe("Saved notes");
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Undo" }).disabled).toBe(true);

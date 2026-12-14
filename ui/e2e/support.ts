@@ -253,14 +253,14 @@ async function exerciseSetCrud(page: Page, label: string, options: SetCrudOption
   await copyDelete(page, label, { options, sets });
 }
 
-/** Checks that the sidebar stat `label` (an exact label) shows exactly `value`. */
+/** Checks that the sidebar stat `label` (an exact label, without its colon) shows `value`. */
 async function expectSidebarStat(page: Page, label: string, value: string): Promise<void> {
   const sidebar = page.getByRole("complementary", { name: "Build stats" });
   const term = page.getByRole("term").filter({
-    hasText: new RegExp(`^${escapeRegExp(label)}$`, "u"),
+    hasText: new RegExp(`^${escapeRegExp(label)}:$`, "u"),
   });
   const row = sidebar.locator(".stat-row").filter({ has: term });
-  // A delta badge may follow the value, but no further digit may extend it.
+  // A note may follow the value, but no further digit may extend it.
   await expect(row.getByRole("definition")).toHaveText(
     new RegExp(`^${escapeRegExp(value)}(?![\\d,.%])`, "u"),
   );

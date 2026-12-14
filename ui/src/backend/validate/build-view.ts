@@ -205,7 +205,11 @@ export {
   parseOptionalBuildView,
 };
 export { parseOptionalPath } from "./primitives";
-export { parseCalcsInspectView, parseOptionalStatBreakdown } from "./calcs/breakdown";
+export {
+  parseCalcsInspectView,
+  parseCellBreakdown,
+  parseOptionalStatBreakdown,
+} from "./calcs/breakdown";
 export { parseConfigSections } from "./config";
 export {
   parseItemDiffPreview,

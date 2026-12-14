@@ -461,16 +461,16 @@ th button {
   gap: 0.25rem;
 }
 
+/* Upstream's rows of tab buttons: 134, 58, and 100 px wide on the first row, and four buttons of
+   72 px on the other rows. */
 .sidebar-tab-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
   gap: 0.25rem;
 }
 
-.sidebar-compare {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.3rem;
+.sidebar-tab-row:first-child {
+  grid-template-columns: 134fr 58fr 100fr;
 }
 
 .sidebar {
@@ -537,12 +537,6 @@ th button {
 
 .stat-group dl + dl {
   margin-top: 0.4rem;
-}
-
-.build-warnings ul {
-  margin: 0;
-  padding-left: 1rem;
-  color: var(--warn);
 }
 
 .stat-row dd {
@@ -1625,22 +1619,6 @@ button.danger {
   font-variant-numeric: tabular-nums;
 }
 
-.sidebar-flasks {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.sidebar-flasks .check {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.85rem;
-}
-
 /* The name of a gem that has no enabled control to focus. */
 .gem-name {
   margin-left: 0.4rem;
@@ -1709,40 +1687,6 @@ button.danger {
 
 .stat-delta[data-direction="negative"] {
   color: var(--danger);
-}
-
-.baseline-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.baseline-picker {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-/* A long build name stays inside the sidebar. */
-.sidebar-compare .baseline-chip,
-.sidebar-compare .baseline-picker {
-  flex-wrap: wrap;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.sidebar-compare .baseline-chip {
-  border-radius: 8px;
-}
-
-.baseline-picker select {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.baseline-error {
-  margin: 0;
-  padding: 0.15rem 0.5rem;
 }
 
 .gem-picker {
@@ -2757,13 +2701,14 @@ button.danger {
   opacity: 1;
 }
 
-/* Fixed beside the sidebar: no layout shift, no clipping, and no blocked clicks. */
+/* Fixed beside the sidebar, level with the stat. A hover breakdown blocks no clicks; a pinned one
+   takes the pointer, so it scrolls. */
 .sidebar-breakdown-popover {
   position: fixed;
   z-index: 40;
-  width: 300px;
-  max-height: 320px;
-  overflow: hidden;
+  max-width: calc(100vw - 316px);
+  max-height: calc(100vh - 16px);
+  overflow: auto;
   padding: 0.5rem 0.6rem;
   border: 1px solid var(--border);
   border-radius: 4px;
@@ -2773,44 +2718,13 @@ button.danger {
   pointer-events: none;
 }
 
-.sidebar-breakdown-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  color: var(--accent);
+.sidebar-breakdown-popover[data-pinned="true"] {
+  border-color: var(--accent);
+  pointer-events: auto;
 }
 
-.sidebar-breakdown-formula {
-  margin-top: 0.2rem;
-}
-
-.sidebar-breakdown-lines {
-  margin: 0.35rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.sidebar-breakdown-lines li {
-  display: flex;
-  gap: 0.5rem;
-  white-space: nowrap;
-}
-
-.sidebar-breakdown-value {
-  flex: none;
-  min-width: 4.5rem;
-  font-family: monospace;
-  text-align: right;
-}
-
-.sidebar-breakdown-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.sidebar-breakdown-more {
-  margin-top: 0.3rem;
-  font-style: italic;
+.sidebar-breakdown-popover h3 {
+  margin: 0 0 0.25rem;
 }
 
 /* Compact controls of the top bar, the sidebar tabs, and the tree bar. They come last, so the
@@ -2864,7 +2778,6 @@ button.danger {
 }
 
 .sidebar-tab-row button {
-  flex: 1;
   padding: 0.2rem 0.3rem;
 }
 
@@ -2887,6 +2800,68 @@ button.danger {
 .skill-choices {
   display: grid;
   gap: 0.25rem;
+}
+
+/* "Main Skill:" over a list of the full width of the sidebar. */
+.main-skill-field {
+  position: relative;
+}
+
+.main-skill-label {
+  display: grid;
+  gap: 0.15rem;
+  font-size: 0.85rem;
+}
+
+/* The minion list and its library button on one row (178 and 120 px upstream). */
+.minion-choice-row {
+  display: grid;
+  grid-template-columns: 178fr 120fr;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+/* Upstream draws a gap of 6 px between two blocks of stats. */
+.stat-actor dl + dl {
+  margin-top: 0.4rem;
+}
+
+.stat-actor-title,
+.skill-disabled {
+  margin: 0.4rem 0 0.2rem;
+  font-size: 0.9rem;
+  font-weight: normal;
+}
+
+/* Upstream's "N Warnings" line under the stat list. Its hover shows the warnings above it. */
+.sidebar-warnings {
+  position: relative;
+  flex: none;
+  padding: 0.2rem 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.sidebar-warnings-count {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--stat-negative);
+  font: inherit;
+}
+
+.sidebar-warnings-list {
+  position: absolute;
+  bottom: 100%;
+  left: 0.5rem;
+  z-index: 30;
+  width: max-content;
+  max-width: 40rem;
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel);
 }
 
 .monster-details {

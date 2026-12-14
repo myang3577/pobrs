@@ -2,21 +2,21 @@ import { POE1_XML, importBuild, openTab, renderApp } from "../testing/test-suppo
 import { describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
 
-/** The sidebar tabs in display order. */
-const TABS = [
-  "Import/Export",
-  "Notes",
-  "Config",
-  "Tree",
-  "Skills",
-  "Items",
-  "Calcs",
-  "Party",
-  "Compare",
+/** The sidebar tabs in display order, with the labels of upstream, and their panels. */
+const TABS: readonly (readonly [string, string])[] = [
+  ["Import/Export Build", "Import/Export"],
+  ["Notes", "Notes"],
+  ["Configuration", "Config"],
+  ["Tree", "Tree"],
+  ["Skills", "Skills"],
+  ["Items", "Items"],
+  ["Calcs", "Calcs"],
+  ["Party", "Party"],
+  ["Compare", "Compare"],
 ];
 
 describe("shell layout", () => {
-  it("puts the tabs, main skill, and comparison in the sidebar", async () => {
+  it("puts the tabs and the main skill in the sidebar, without other controls", async () => {
     await renderApp();
     await importBuild(POE1_XML);
 
@@ -24,11 +24,11 @@ describe("shell layout", () => {
     const tabs = within(nav)
       .getAllByRole("tab")
       .map((tab) => tab.textContent);
-    expect(tabs).toStrictEqual(TABS);
+    expect(tabs).toStrictEqual(TABS.map(([label]) => label));
     expect(within(nav).getByLabelText("Main skill")).toBeInstanceOf(HTMLSelectElement);
-    expect(within(nav).getByRole("button", { name: "Pin Baseline" })).toBeInstanceOf(
-      HTMLButtonElement,
-    );
+    // Upstream's sidebar has no comparison, flask, or buff controls.
+    expect(within(nav).queryByRole("button", { name: "Pin Baseline" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: /^Toggle /u })).toBeNull();
   });
 
   it("keeps only character and build file controls in the top bar", async () => {
@@ -47,10 +47,10 @@ describe("shell layout", () => {
     await renderApp();
     await importBuild(POE1_XML);
 
-    for (const name of TABS) {
+    for (const [name, panel] of TABS) {
       openTab(name);
       expect(screen.getByRole("tab", { name }).getAttribute("aria-selected")).toBe("true");
-      expect(screen.getByRole("region", { name })).toBeInstanceOf(HTMLElement);
+      expect(screen.getByRole("region", { name: panel })).toBeInstanceOf(HTMLElement);
     }
   });
 });

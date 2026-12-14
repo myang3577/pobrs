@@ -8,7 +8,7 @@ use pob_data_gen::display::DisplayData;
 
 use super::sidebar_tests::pairs;
 use super::{CalcSectionView, calc_sections};
-use crate::evaluate::{CalcsSkillTarget, UnifiedCalcOutput, calcs_view};
+use crate::evaluate::{CalcsSkillTarget, UnifiedCalcOutput, calcs_view, sidebar_breakdown};
 use crate::tests::bundle;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -186,6 +186,28 @@ fn the_calcs_tab_has_the_breakdowns_of_the_calculation() -> TestResult {
         .get("FireResist")
         .ok_or("no breakdown")?;
     assert_eq!(fire.lines, ["Min: -200%", "Max: 75%", "Total: -60%"]);
+    Ok(())
+}
+
+/// Upstream shows the whole breakdown of the first Calcs cell of the breakdown of a sidebar stat
+/// (`GetSidebarBreakdown`).
+#[test]
+fn a_sidebar_stat_shows_the_breakdown_of_its_calcs_cell() -> TestResult {
+    let doc = BuildDocument::parse(
+        "<PathOfBuilding><Build level=\"10\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree></PathOfBuilding>",
+    )?;
+    let bundle = bundle(Game::Poe1)?;
+    let life = sidebar_breakdown(&doc, &bundle, "Life")?.ok_or("no breakdown")?;
+    let modifiers = life.parts.last().ok_or("no part")?;
+    assert_eq!(
+        (life.label.as_str(), modifiers.label.as_deref()),
+        ("Total", Some("Modifiers"))
+    );
+    assert_ne!(modifiers.mods, [] as [BreakdownEntry; 0]);
+    // No Calcs cell shows these, and the build has no minion.
+    assert_eq!(sidebar_breakdown(&doc, &bundle, "TotalDPS")?, None);
+    assert_eq!(sidebar_breakdown(&doc, &bundle, "Minion.Life")?, None);
     Ok(())
 }
 

@@ -6,7 +6,9 @@ use pob_core::mod_db::{ModQuery, ModQueryResult};
 use pob_core::{CalcLists, CalcPurpose, CalcRequest};
 use serde::Serialize;
 
-use super::display::{BreakdownView, CalcSectionView, CalcSections, CellBreakdown, calc_sections};
+use super::display::{
+    BreakdownView, CalcSectionView, CalcSections, CellBreakdown, breakdown_cell, calc_sections,
+};
 use super::{CalcsSkillTarget, UnifiedCalcOutput, check_target, evaluate_request};
 use crate::{AppError, GameBundle};
 
@@ -141,6 +143,39 @@ pub fn calcs_view(
         cell_breakdown,
         output: calculation.output,
     })
+}
+
+/// The breakdown that the sidebar shows for a stat: the whole breakdown of the first Calcs cell of
+/// the breakdown `key` in the main output (`GetSidebarBreakdown`). A `Minion.` prefix names a
+/// breakdown of the minion. `None` when no cell shows the breakdown or it is empty.
+///
+/// # Errors
+///
+/// Returns the errors of [`evaluate_build`](super::evaluate_build).
+pub fn sidebar_breakdown(
+    doc: &BuildDocument,
+    bundle: &GameBundle,
+    key: &str,
+) -> Result<Option<CellBreakdownView>, AppError> {
+    let (key, show_minion) = match key.strip_prefix("Minion.") {
+        Some(key) => (key, true),
+        None => (key, false),
+    };
+    let Some(cell) = breakdown_cell(&bundle.display, key) else {
+        return Ok(None);
+    };
+    let target = CalcsSkillTarget {
+        show_minion,
+        ..CalcsSkillTarget::default()
+    };
+    let calculation = Calculation::run(doc, bundle, &target)?;
+    let sections = calculation.sections(&target);
+    if show_minion && !sections.has_minion() {
+        return Ok(None);
+    }
+    Ok(sections
+        .cell_breakdown(&bundle.display, &cell)
+        .and_then(cell_breakdown_view))
 }
 
 /// The parts of the breakdown of a cell. `None` when all of them are empty.

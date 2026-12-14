@@ -133,47 +133,6 @@ fn save_does_not_replace_another_saved_build() -> TestResult {
     Ok(())
 }
 
-#[test]
-fn evaluate_saved_build_is_read_only_and_checks_bundle_and_name() -> TestResult {
-    let dir = TempDir::new("compare")?;
-    let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));
-    state.lock()?.load_bundle(test_bundle_internal(Game::Poe1)?);
-
-    state.import_build(BUILD_B)?;
-    state.save_build("SavedB")?;
-    state.import_build(POE2_BUILD)?;
-    state.save_build("SavedPoe2")?;
-
-    // Active build is Build A with unsaved edits and saved name "Working".
-    state.import_build(BUILD_A)?;
-    state.save_build("Working")?;
-    state.update_notes("Unsaved edit".to_owned())?;
-    assert!(state.is_dirty());
-
-    let compared = state.evaluate_saved_build("SavedB")?;
-    assert_eq!(compared.level, 45);
-    assert!(compared.evaluated);
-    assert!(compared.stats.contains_key("Life"));
-    assert!(!compared.session.is_dirty);
-    assert_eq!(compared.session.active_build_name, None);
-
-    // Active build, its dirty state, and its saved name must remain untouched.
-    let active = state.build_view()?.ok_or("missing active view")?;
-    assert_eq!(active.level, 30);
-    assert_eq!(active.notes, "Unsaved edit");
-    assert!(active.session.is_dirty);
-    assert_eq!(active.session.active_build_name.as_deref(), Some("Working"));
-
-    assert!(state.evaluate_saved_build("missing").is_err());
-    // A build of the other game is rejected before its missing game data is reported.
-    let cross_game = state.evaluate_saved_build("SavedPoe2");
-    assert_eq!(
-        cross_game,
-        Err("SavedPoe2 is a PoE 2 build. Switch game to compare.".to_owned())
-    );
-    Ok(())
-}
-
 fn unknown_tree_error() -> String {
     format!(
         "Path of Exile 1 passive tree 3_10 is not available (available: {})",
@@ -191,8 +150,6 @@ fn saved_build_of_an_unknown_tree_version_is_an_error_and_keeps_the_active_build
     state.lock()?.load_bundle(test_bundle_internal(Game::Poe1)?);
 
     let error = unknown_tree_error();
-    assert_eq!(state.evaluate_saved_build("Old"), Err(error.clone()));
-    assert_eq!(state.compare_saved_build("Old"), Err(error.clone()));
     assert_eq!(state.load_saved_build("Old"), Err(error.clone()));
 
     let active = state.build_view()?.ok_or("missing view")?;
@@ -339,86 +296,6 @@ fn export_and_import_build_file_round_trip_without_marking_saved() -> TestResult
     Ok(())
 }
 
-#[test]
-fn compare_saved_build_diffs_against_the_active_build_without_changing_it() -> TestResult {
-    let dir = TempDir::new("structural_compare")?;
-    let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));
-    state.import_build(POE2_BUILD)?;
-    state.save_build("SavedPoe2")?;
-    state.import_build(BUILD_B)?;
-    state.save_build("SavedB")?;
-    state.lock()?.load_bundle(test_bundle_internal(Game::Poe1)?);
-    state.import_build(BUILD_A)?;
-    state.update_notes("Unsaved edit".to_owned())?;
-
-    let diff = state.compare_saved_build("SavedB")?;
-    assert!(diff.same_game);
-    assert_eq!((diff.level_base, diff.level_target), (30, 45));
-    assert_eq!(diff.tree.removed_nodes, vec![2]);
-    assert_eq!(diff.tree.added_nodes, [] as [u32; 0]);
-    assert_ne!(diff.stats, [] as [pob_app::BuildStatDelta; 0]);
-
-    let active = state.build_view()?.ok_or("missing active view")?;
-    assert_eq!(active.level, 30);
-    assert_eq!(active.notes, "Unsaved edit");
-    assert!(active.session.is_dirty);
-    assert!(active.session.can_undo);
-
-    assert!(state.compare_saved_build("missing").is_err());
-    assert!(state.compare_saved_build("  ").is_err());
-    assert_eq!(
-        state.compare_saved_build("SavedPoe2"),
-        Err("SavedPoe2 is a PoE 2 build. Switch game to compare.".to_owned())
-    );
-    Ok(())
-}
-
-fn setup_saved_b(label: &str) -> Result<(TempDir, DesktopState), Box<dyn std::error::Error>> {
-    let dir = TempDir::new(label)?;
-    let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));
-    state.import_build(BUILD_B)?;
-    state.save_build("SavedB")?;
-    state.import_build(BUILD_A)?;
-    Ok((dir, state))
-}
-
-#[test]
-fn compare_saved_build_needs_the_game_data() -> TestResult {
-    let (_dir, state) = setup_saved_b("structural_compare_data")?;
-    assert_eq!(
-        state.compare_saved_build("SavedB"),
-        Err("load PoE 1 game data to compare".to_owned())
-    );
-    Ok(())
-}
-
-#[test]
-fn compare_saved_build_matches_with_uncached_and_cached_active_output() -> TestResult {
-    let (_dir, state) = setup_saved_b("structural_compare_cache")?;
-    state.lock()?.load_bundle(test_bundle_internal(Game::Poe1)?);
-    assert!(state.lock()?.cached_active_output().is_none());
-
-    let uncached_diff = state.compare_saved_build("SavedB")?;
-    assert_ne!(uncached_diff.stats, [] as [pob_app::BuildStatDelta; 0]);
-
-    // Populate the active output cache, then compare again.
-    let cached_output = state.lock()?.evaluate_active_build()?;
-    assert!(cached_output.is_some());
-    assert!(state.lock()?.cached_active_output().is_some());
-
-    let cached_diff = state.compare_saved_build("SavedB")?;
-    assert_eq!(uncached_diff, cached_diff);
-
-    // Compare directly via AppState::compare_with_document to verify exact parity.
-    let target_doc = pob_app::import_build_input(BUILD_B)?;
-    let target_output = pob_app::evaluate_build(&target_doc, &test_bundle_internal(Game::Poe1)?)?;
-    let direct_diff = state
-        .lock()?
-        .compare_with_document(&target_doc, Some(&target_output))?;
-    assert_eq!(cached_diff, direct_diff);
-    Ok(())
-}
-
 /// A `PoE` 2 bundle in which node 3, linked only from node 2, gives Strength.
 fn poe2_bundle_with_strength_on_node_3() -> Result<GameBundle, Box<dyn std::error::Error>> {
     let mut bundle = test_bundle_internal(Game::Poe2)?;
@@ -429,10 +306,9 @@ fn poe2_bundle_with_strength_on_node_3() -> Result<GameBundle, Box<dyn std::erro
     Ok(bundle)
 }
 
-/// Like upstream `CompareEntry:LoadFromXML`, a compared or previewed saved build drops the
-/// passive nodes without a path to a start node, as a load does.
+/// Like upstream, a loaded saved build drops the passive nodes without a path to a start node.
 #[test]
-fn compared_and_previewed_saved_builds_drop_the_nodes_without_a_path() -> TestResult {
+fn a_loaded_saved_build_drops_the_nodes_without_a_path() -> TestResult {
     let dir = TempDir::new("disconnected_compare")?;
     let state = DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));
     let disconnected = POE2_BUILD.replace("nodes=\"1\"", "nodes=\"1,3\"");
@@ -443,10 +319,6 @@ fn compared_and_previewed_saved_builds_drop_the_nodes_without_a_path() -> TestRe
     state.import_build(POE2_BUILD)?;
     let active = state.build_view()?.ok_or("missing view")?;
 
-    let preview = state.evaluate_saved_build("Disconnected")?;
-    assert_eq!(preview.stats.get("Str"), active.stats.get("Str"));
-    let diff = state.compare_saved_build("Disconnected")?;
-    assert_eq!(diff.tree.added_nodes, [] as [u32; 0]);
     assert_eq!(
         state.load_saved_build("Disconnected")?.stats.get("Str"),
         active.stats.get("Str")

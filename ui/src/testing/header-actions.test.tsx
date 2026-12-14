@@ -61,7 +61,7 @@ describe("header new build", () => {
     fireEvent.click(screen.getByRole("button", { name: "New Build" }));
     const confirmDialog = await screen.findByRole("dialog", { name: "Save changes" });
     fireEvent.click(within(confirmDialog).getByRole("button", { name: "Don't Save" }));
-    openTab("Import/Export");
+    openTab("Import/Export Build");
     await screen.findByText("Started a new PoE 1 build.");
     const build = await currentBuild(client);
     expect([build.level, build.is_dirty]).toStrictEqual([1, false]);
@@ -229,7 +229,7 @@ describe("header export modal and edits", () => {
     expect(screen.getByRole("dialog", { name: "Export build" })).toBeInstanceOf(HTMLElement);
 
     fireEvent.click(dialog.getByRole("button", { name: "Close" }));
-    openTab("Import/Export");
+    openTab("Import/Export Build");
     fireEvent.click(screen.getByRole("button", { name: "Generate Share Code" }));
     await screen.findByText("Exported the active build.");
     expect(screen.queryByRole("dialog")).toBeNull();

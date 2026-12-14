@@ -1,4 +1,4 @@
-// Runtime validation of the `compare_saved_build` payload.
+// Runtime validation of the build diff of the `get_compare_view` payload.
 
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
 /* oxlint-disable unicorn/no-null */
@@ -207,7 +207,7 @@ function parseStatDelta(obj: JsonObject, command: string): BuildStatDelta {
   };
 }
 
-/** Validates the response of `compare_saved_build`. */
+/** Validates a build diff of a response. */
 function parseBuildDiff(value: unknown, command: string): BuildDiff {
   const obj = expectRecord(value, command, "response");
   return {

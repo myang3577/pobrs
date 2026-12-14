@@ -1,18 +1,13 @@
 // Props are readonly at the interface level.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { BreakdownTable } from "../BreakdownTable";
-import { BreakdownText } from "./BreakdownText";
-import type { CellBreakdown } from "../../../backend/types";
+import type { CellBreakdown } from "../../../../backend/types";
+import { CellBreakdownParts } from "./CellBreakdownParts";
 import type { JSX } from "react";
-import { withKeys } from "../../../shared/with-keys";
 
 interface CellBreakdownPanelProps {
   readonly breakdown: CellBreakdown;
   readonly onClose: () => void;
 }
-
-const NONE = 0;
 
 /** Breakdown of the cell that is open in the Calcs tab. */
 function CellBreakdownPanel({ breakdown, onClose }: CellBreakdownPanelProps): JSX.Element {
@@ -24,14 +19,7 @@ function CellBreakdownPanel({ breakdown, onClose }: CellBreakdownPanelProps): JS
           Close
         </button>
       </div>
-      {withKeys(breakdown.parts, (part) => part.label ?? "").map(({ item, key }) => (
-        <div key={key}>
-          {item.breakdown !== undefined && <BreakdownText breakdown={item.breakdown} />}
-          {item.mods.length > NONE && (
-            <BreakdownTable title={item.label ?? "Modifiers"} entries={item.mods} />
-          )}
-        </div>
-      ))}
+      <CellBreakdownParts breakdown={breakdown} />
     </section>
   );
 }
