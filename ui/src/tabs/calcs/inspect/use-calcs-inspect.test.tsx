@@ -74,10 +74,10 @@ function calcsElement(
 }
 
 function pickGroup(value: string): void {
-  fireEvent.change(screen.getByLabelText("Calcs skill group"), { target: { value } });
+  fireEvent.change(screen.getByLabelText("Socket Group"), { target: { value } });
 }
 function pickerValue(): string {
-  return screen.getByLabelText<HTMLSelectElement>("Calcs skill group").value;
+  return screen.getByLabelText<HTMLSelectElement>("Socket Group").value;
 }
 
 async function deleteInspectedGroup(
@@ -104,7 +104,7 @@ describe("calcs inspection invalidation and pending state", () => {
     const groupC = skillGroupFrom(main, "Group C", { name: "Arc" });
     await expect(
       deleteInspectedGroup(build, [main, groupB, groupC], [main, groupC]),
-    ).resolves.toStrictEqual(["main", 3]);
+    ).resolves.toStrictEqual(["0", 3]);
   });
 
   it("clears the target when deleting a same-name group whose sibling shifts into its index", async () => {
@@ -113,7 +113,7 @@ describe("calcs inspection invalidation and pending state", () => {
     const groupC = skillGroupFrom(main, null, { level: 1, name: "Fireball" });
     await expect(
       deleteInspectedGroup(build, [main, groupB, groupC], [main, groupC]),
-    ).resolves.toStrictEqual(["main", 3]);
+    ).resolves.toStrictEqual(["0", 3]);
   });
 
   it("genuinely clears stored state when the last group is deleted so undo cannot reactivate it", async () => {
@@ -129,9 +129,9 @@ describe("calcs inspection invalidation and pending state", () => {
       expect(inspectCalcs).toHaveBeenLastCalledWith({ group_index: 1 });
     });
     rerender(calcsElement({ build: { ...build, skills: [main] }, buildRevision: 2 }, inspectCalcs));
-    expect(pickerValue()).toBe("main");
+    expect(pickerValue()).toBe("0");
     rerender(calcsElement({ build: withTwo, buildRevision: 3 }, inspectCalcs));
-    expect([pickerValue(), inspectCalcs.mock.calls.length]).toStrictEqual(["main", 4]);
+    expect([pickerValue(), inspectCalcs.mock.calls.length]).toStrictEqual(["0", 4]);
   });
 
   it("does not display target A's sections while target B is pending", async () => {
@@ -156,9 +156,9 @@ describe("calcs inspection invalidation and pending state", () => {
     });
     pickGroup("1");
     expect([
-      screen.getByRole("status").textContent,
+      screen.queryByRole("status"),
       screen.queryByRole("region", { name: "Skill Hit Damage" }),
-    ]).toStrictEqual(["Calculating…", null]);
+    ]).toStrictEqual([null, null]);
     pendingB.resolve(stubInspection(withTwo, 8888));
     await vi.waitFor(() => {
       expect(screen.getByRole("region", { name: "Skill Hit Damage" }).textContent).toContain(

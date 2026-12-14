@@ -47,7 +47,7 @@ type CalcsTabHarnessProps = Omit<
   CalcsTabProps,
   "inspectCalcs" | "onSelectedStatChange" | "onUpdateChoices" | "selectedStat"
 > &
-  Partial<Pick<CalcsTabProps, "inspectCalcs" | "onUpdateChoices">>;
+  Partial<Pick<CalcsTabProps, "inspectCalcs" | "onUpdateChoices" | "selectedStat">>;
 
 async function noUpdate(): Promise<boolean> {
   await Promise.resolve();
@@ -56,7 +56,12 @@ async function noUpdate(): Promise<boolean> {
 
 /** The Calcs tab with the selected stat state that the app owns. */
 function CalcsTabHarness(props: CalcsTabHarnessProps): JSX.Element {
-  const [selectedStat, setSelectedStat] = useState<string>();
+  const [selectedStat, setSelectedStat] = useState<string | undefined>(props.selectedStat);
+  const [prevProp, setPrevProp] = useState<string | undefined>(props.selectedStat);
+  if (props.selectedStat !== prevProp) {
+    setPrevProp(props.selectedStat);
+    setSelectedStat(props.selectedStat);
+  }
   const { build } = props;
   const inspectMain = useCallback(
     async (target: CalcsSkillTarget, cell?: string): Promise<CalcsInspectView> => {
@@ -191,14 +196,6 @@ function statValues(scope: HTMLElement): Record<string, string> {
   );
 }
 
-/** Names in the All Calculated Stats table of the Calcs tab. */
-function inspectorStatNames(): string[] {
-  const region = screen.getByRole("region", { name: "All Calculated Stats" });
-  return [...region.querySelectorAll("tbody tr td:first-child")].map(
-    (cell) => cell.textContent ?? "",
-  );
-}
-
 /** An evaluated build of the game of the XML, from a mock client that has data for both games. */
 async function evaluatedBuild(xml: string): Promise<BuildView> {
   const client = createMockClient();
@@ -239,7 +236,6 @@ export {
   findHeader,
   chooseImportMode,
   importBuild,
-  inspectorStatNames,
   loadData,
   nodePoint,
   openConfigTab,

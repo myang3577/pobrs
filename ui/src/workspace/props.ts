@@ -1,6 +1,6 @@
 // The tabs of the workspace and the props of their panels.
 
-import type { CalcsTabProps } from "../tabs/CalcsTab";
+import type { BaselineStats } from "../stats/stat-delta";
 import type { ImportTabProps } from "../tabs/import/ImportTab";
 import type { Workbench } from "../state/use-workbench";
 
@@ -23,7 +23,7 @@ interface WorkspaceProps {
   /** The build of the active game. */
   readonly build: Build | undefined;
   /** Stats of the pinned comparison baseline. */
-  readonly baseline?: CalcsTabProps["baseline"];
+  readonly baseline?: BaselineStats | undefined;
   readonly workbench: Workbench;
   /** Guarded text/code build import handler. */
   readonly onImport: ImportTabProps["onImport"];

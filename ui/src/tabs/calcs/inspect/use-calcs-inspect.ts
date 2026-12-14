@@ -27,6 +27,8 @@ interface CalcsInspectRequest {
   readonly targetResetCount?: number | undefined;
   /** The skill that the tab shows when it opens. `undefined` shows the main skill. */
   readonly initialTarget?: CalcsSkillTarget | undefined;
+  /** Target used when no explicit selection is active or after a selection is invalidated. */
+  readonly fallbackTarget?: CalcsSkillTarget | undefined;
 }
 
 interface CalcsInspectState {
@@ -262,7 +264,7 @@ function useCalcsInspect(request: CalcsInspectRequest): CalcsInspectController {
     },
     [build, targetResetCount],
   );
-  const target = useValidTarget(request, stored, setStored);
+  const target = useValidTarget(request, stored, setStored) ?? request.fallbackTarget;
   const query = useMemo(
     () => buildInspectionQuery({ build, buildRevision, cell, inspectCalcs, options }, target),
     [build, buildRevision, cell, inspectCalcs, options, target],

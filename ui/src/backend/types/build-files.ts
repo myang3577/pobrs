@@ -217,6 +217,8 @@ interface SavedCalcsSkill {
   readonly skill_number: number;
   readonly buff_mode: CalcMode;
   readonly show_minion: boolean;
+  /** Whether `View Skill Details` (`SkillSelect` / `ViewSkillDetails`) is collapsed. */
+  readonly skill_select_collapsed?: boolean | undefined;
 }
 
 /**

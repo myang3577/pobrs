@@ -452,15 +452,19 @@ export type {
   ComparePowerRow,
 } from "./compare/compare-tab";
 export type {
+  BreakdownCellTooltip,
+  BreakdownCellView,
   BreakdownComponent,
   BreakdownEntry,
   BreakdownModType,
+  BreakdownTableView,
   BreakdownUnit,
   BreakdownView,
   CalcCellView,
   CalcMode,
   CalcRowView,
   CalcSectionView,
+  CalcSubSectionView,
   CalcsInspectView,
   CalcsSkillTarget,
   CellBreakdown,
@@ -527,6 +531,7 @@ export type {
 } from "./build-files";
 export type { ClassChangeInput, SetBuildHeaderInput, SetCharacterChoicesInput } from "./character";
 export type { ExtraTreeImage, GameAssetManifest, SpriteRect } from "./assets";
+export type { MonsterLibrary, SkillChoices, SkillChoicesUpdate } from "./skill-choices";
 export type {
   AllocationCounts,
   AllocMode,

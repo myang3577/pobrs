@@ -2,8 +2,8 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { JSX } from "react";
-import type { TextSpan } from "../../../backend/types";
-import { withKeys } from "../../../shared/with-keys";
+import type { TextSpan } from "../../../../backend/types";
+import { withKeys } from "../../../../shared/with-keys";
 
 /** Text in the colors of upstream. */
 function TextSpans({ spans }: { readonly spans: readonly TextSpan[] }): JSX.Element {

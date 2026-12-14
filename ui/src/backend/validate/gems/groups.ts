@@ -100,10 +100,12 @@ function parseSkillGroupView(value: unknown, command: string, index: number): Sk
   );
   const activeSkills = parseStringArray(obj, "active_skills", command);
   const activeSkillPartCounts = parseActiveSkillPartCounts(obj, activeSkills.length, command);
+  const hasDisplayLabel = obj["display_label"] !== undefined;
   return {
     active_skill_gems: parseNumberArray(obj, "active_skill_gems", command),
     active_skill_part_counts: activeSkillPartCounts,
     active_skills: activeSkills,
+    ...(hasDisplayLabel && { display_label: expectString(obj, "display_label", command) }),
     enabled: expectBoolean(obj, "enabled", command),
     gems,
     granted_by: parseGroupSource(obj["granted_by"], command),

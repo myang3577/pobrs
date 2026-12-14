@@ -59,6 +59,7 @@ async function twoGroupBuild(): Promise<BuildView> {
     active_skill_gems: [0, 0],
     active_skill_part_counts: [3, 3],
     active_skills: ["Vaal Fireball", "Fireball"],
+    display_label: "Spells",
     gems: [{ ...gem, name_spec: "Vaal Fireball", part_count: 3 }],
     label: "Spells",
   };
@@ -73,7 +74,7 @@ function withCalcsSkill(build: BuildView, activeSkill: number): BuildView {
 
 function totalDpsText(): string | null | undefined {
   const section = within(screen.getByRole("region", { name: "Skill Hit Damage" }));
-  return section.queryByRole("row", { name: /^Skill DPS/u })?.textContent;
+  return section.queryByRole("row", { name: /^Skill DPS:/u })?.textContent;
 }
 
 async function noBreakdown(): Promise<StatBreakdown | undefined> {
@@ -97,35 +98,34 @@ function renderCalcs(
 }
 
 function selectGroup(value: string): void {
-  fireEvent.change(screen.getByLabelText("Calcs skill group"), { target: { value } });
+  fireEvent.change(screen.getByLabelText("Socket Group"), { target: { value } });
 }
 
-describe("calcs skill bar", () => {
-  it("calculates the main skill and lists every group", async () => {
+describe("calcs view skill details selector", () => {
+  it("starts at concrete group 1 with upstream labels and visible disabled Active Skill", async () => {
     const build = await twoGroupBuild();
     const inspectCalcs = vi.fn<Inspect>().mockResolvedValue(stubInspection(build, 125_430.5));
     renderCalcs(build, inspectCalcs);
 
-    const select = screen.getByLabelText<HTMLSelectElement>("Calcs skill group");
+    const select = screen.getByLabelText<HTMLSelectElement>("Socket Group");
     expect([...select.options].map((option) => option.textContent)).toStrictEqual([
-      "Main Skill",
-      "1: Main",
-      "2: Spells",
+      "Main",
+      "Spells",
     ]);
-    expect(select.value).toBe("main");
-    expect(screen.queryByLabelText("Calcs active skill")).toBeNull();
+    expect(select.value).toBe("0");
+    const active = screen.getByLabelText<HTMLSelectElement>("Active Skill");
+    expect(active.disabled).toBe(true);
     await vi.waitFor(() => {
       expect(totalDpsText()).toContain("125,430.5");
     });
-    expect(inspectCalcs).toHaveBeenCalledExactlyOnceWith({});
+    expect(inspectCalcs).toHaveBeenCalledExactlyOnceWith({ group_index: 0 });
   });
 
-  it("calculates another group without changing the build and uses it for breakdowns", async () => {
+  it("calculates another group without changing the build", async () => {
     const build = await twoGroupBuild();
     const before = structuredClone(build);
     const inspectCalcs = vi.fn<Inspect>().mockResolvedValue(stubInspection(build, 2000));
-    const getStatBreakdown = vi.fn<GetStatBreakdown>(noBreakdown);
-    renderCalcs(build, inspectCalcs, getStatBreakdown);
+    renderCalcs(build, inspectCalcs);
 
     selectGroup("1");
     await vi.waitFor(() => {
@@ -134,21 +134,14 @@ describe("calcs skill bar", () => {
     expect(inspectCalcs).toHaveBeenLastCalledWith({ group_index: 1 });
     expect(build).toStrictEqual(before);
 
-    const inspector = within(screen.getByRole("region", { name: "All Calculated Stats" }));
-    fireEvent.click(inspector.getByRole("button", { name: "TotalDPS" }));
+    selectGroup("0");
     await vi.waitFor(() => {
-      expect(getStatBreakdown).toHaveBeenCalledWith("TotalDPS", { group_index: 1 });
-    });
-
-    selectGroup("main");
-    await vi.waitFor(() => {
-      expect(inspectCalcs).toHaveBeenLastCalledWith({});
+      expect(inspectCalcs).toHaveBeenLastCalledWith({ group_index: 0 });
     });
   });
 
   it("saves the active skill and its choices and shows the choices of that skill", async () => {
     const build = await twoGroupBuild();
-    // Only the second active skill has parts.
     const withParts = { ...NO_CHOICES, parts: ["Arrow", "Explosion", "Burning Ground"] };
     const inspectCalcs = vi
       .fn<Inspect>()
@@ -171,30 +164,35 @@ describe("calcs skill bar", () => {
     const { rerender } = render(calcsTab(withCalcsSkill(build, 1), 1));
 
     selectGroup("1");
-    const active = await screen.findByLabelText<HTMLSelectElement>("Calcs active skill");
+    const active = await screen.findByLabelText<HTMLSelectElement>("Active Skill");
     expect([...active.options].map((option) => option.textContent)).toStrictEqual([
       "Vaal Fireball",
       "Fireball",
     ]);
-    expect(screen.queryByLabelText("Calcs skill part")).toBeNull();
+    expect([active.disabled, screen.queryByLabelText("Skill Part")]).toStrictEqual([false, null]);
 
     fireEvent.change(active, { target: { value: "2" } });
     rerender(calcsTab(withCalcsSkill(build, 2), 2));
-    const part = await screen.findByLabelText<HTMLSelectElement>("Calcs skill part");
+    const part = await screen.findByLabelText<HTMLSelectElement>("Skill Part");
     expect([active.value, part.options.length]).toStrictEqual(["2", 3]);
     fireEvent.change(part, { target: { value: "3" } });
 
     fireEvent.change(active, { target: { value: "1" } });
     rerender(calcsTab(withCalcsSkill(build, 1), 3));
     await vi.waitFor(() => {
-      expect(screen.queryByLabelText("Calcs skill part")).toBeNull();
+      expect(screen.queryByLabelText("Skill Part")).toBeNull();
     });
-    expect(active.value).toBe("1");
-    expect(onUpdateChoices.mock.calls.map(([input]) => input)).toStrictEqual([
-      { activeSkill: 2, choices: {}, groupIndex: 1 },
-      { choices: { skill_part: 3 }, groupIndex: 1 },
-      { activeSkill: 1, choices: {}, groupIndex: 1 },
-    ]);
+    expect({
+      activeValue: active.value,
+      updates: onUpdateChoices.mock.calls.map(([input]) => input),
+    }).toStrictEqual({
+      activeValue: "1",
+      updates: [
+        { activeSkill: 2, choices: {}, groupIndex: 1 },
+        { choices: { skill_part: 3 }, groupIndex: 1 },
+        { activeSkill: 1, choices: {}, groupIndex: 1 },
+      ],
+    });
   });
 
   it("ignores a response of an earlier selection that resolves after a newer one", async () => {
@@ -209,7 +207,7 @@ describe("calcs skill bar", () => {
     renderCalcs(build, inspectCalcs);
 
     selectGroup("1");
-    expect(screen.getByRole("status").textContent).toBe("Calculating…");
+    expect(screen.queryByText("Calculating…")).toBeNull();
     selectGroup("0");
     second.resolve(stubInspection(build, 700));
     await vi.waitFor(() => {
@@ -221,19 +219,6 @@ describe("calcs skill bar", () => {
       await first.promise;
     });
     expect(totalDpsText()).toContain("700");
-    expect(screen.queryByText("Calculating…")).toBeNull();
-  });
-
-  it("shows a failed calculation and keeps the main skill available", async () => {
-    const build = await twoGroupBuild();
-    const inspectCalcs = vi.fn<Inspect>().mockRejectedValue("skill part 4 is not in 1..=3");
-    renderCalcs(build, inspectCalcs);
-
-    selectGroup("1");
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toBe("skill part 4 is not in 1..=3");
-    selectGroup("main");
-    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
 

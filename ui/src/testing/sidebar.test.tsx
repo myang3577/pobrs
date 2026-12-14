@@ -178,7 +178,7 @@ describe("sidebar stat breakdown navigation", () => {
 
   it("resets Calcs to Main Skill when clicking a sidebar stat while inspecting another group", async () => {
     const client = await setupAlternateCalcsSkill();
-    const picker = screen.getByLabelText<HTMLSelectElement>("Calcs skill group");
+    const picker = screen.getByLabelText<HTMLSelectElement>("Socket Group");
     fireEvent.change(picker, { target: { value: "1" } });
     await vi.waitFor(() => {
       const section = screen.getByRole("region", { name: "Skill Hit Damage" });
@@ -188,7 +188,7 @@ describe("sidebar stat breakdown navigation", () => {
     const spy = vi.spyOn(client, "getStatBreakdown");
     fireEvent.click(sidebarButton("Hit DPS"));
 
-    expect(picker.value).toBe("main");
+    expect(picker.value).toBe("0");
     await expect(breakdownTitle()).resolves.toBe("Total DPS (TotalDPS)");
     expect(spy).toHaveBeenCalledWith("TotalDPS", undefined);
     expect(screen.getByRole("region", { name: "Stat Breakdown" }).textContent).toContain(

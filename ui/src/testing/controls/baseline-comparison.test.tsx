@@ -12,17 +12,13 @@ import {
   currentBuild,
   findHeader,
   importBuild,
-  inspectorStatNames,
   loadData,
   openConfigTab,
-  openTab,
   renderApp,
 } from "../test-support";
-import { calcRows, changedRows } from "../../tabs/calcs/calc-rows";
 import { describe, expect, it } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { plainStat, statDelta } from "../../stats/stat-delta";
-import type { BuildView } from "../../backend/types";
 import { createMockClient } from "../../backend/mock-backend";
 import { snapshotStats } from "../../state/use-baseline-comparison";
 
@@ -75,7 +71,7 @@ describe("baseline comparison", () => {
     expect(sidebar().querySelector(".stat-delta")).toBeNull();
   });
 
-  it("shows change badges in the sidebar and the Calcs tab after an edit", async () => {
+  it("shows change badges in the sidebar after an edit", async () => {
     await openLoadedBuild();
     click("Pin Baseline");
     await raiseLifeWithOakBandit();
@@ -84,26 +80,6 @@ describe("baseline comparison", () => {
     const lifeBadge = sidebar().querySelector<HTMLElement>('[data-stat="Life"] .stat-delta');
     expect(lifeBadge?.dataset["direction"]).toBe("positive");
     expect(sidebarDelta("Armour")).toBeUndefined();
-
-    openTab("Calcs");
-    const inspector = screen.getByRole("region", { name: "All Calculated Stats" });
-    const lifeRow = within(inspector).getByRole("row", { name: /^Life number/u });
-    expect(within(lifeRow).getByText("+40 (+1%)")).toBeInstanceOf(HTMLElement);
-  });
-
-  it("filters the calculated stats to the changed ones", async () => {
-    await openLoadedBuild();
-    click("Pin Baseline");
-    await raiseLifeWithOakBandit();
-    openTab("Calcs");
-
-    const all = inspectorStatNames().length;
-    fireEvent.click(screen.getByRole("checkbox", { name: "Changed only" }));
-    const changed = inspectorStatNames();
-
-    expect(changed.length).toBeLessThan(all);
-    expect(changed).toContain("Life");
-    expect(changed).not.toContain("Armour");
   });
 
   it("re-pins the current stats as the new baseline", async () => {
@@ -117,20 +93,16 @@ describe("baseline comparison", () => {
     expect(sidebar().querySelector(".stat-delta")).toBeNull();
   });
 
-  it("clears the baseline and hides the badges and the filter", async () => {
+  it("clears the baseline and hides the badges", async () => {
     await openLoadedBuild();
     click("Pin Baseline");
     await raiseLifeWithOakBandit();
-    openTab("Calcs");
-    fireEvent.click(screen.getByRole("checkbox", { name: "Changed only" }));
 
-    click("Clear");
+    fireEvent.click(within(screen.getByRole("navigation")).getByRole("button", { name: "Clear" }));
 
     expect(screen.getByRole("button", { name: "Pin Baseline" })).toBeInstanceOf(HTMLElement);
     expect(screen.queryByText(/Comparing vs/u)).toBeNull();
     expect(sidebar().querySelector(".stat-delta")).toBeNull();
-    expect(screen.queryByRole("checkbox", { name: "Changed only" })).toBeNull();
-    expect(inspectorStatNames()).toContain("Armour");
   });
 
   it("drops the baseline when the game switches", async () => {
@@ -146,7 +118,7 @@ describe("baseline comparison", () => {
     expect(screen.queryByText(/Comparing vs/u)).toBeNull();
   });
 
-  it("preserves non-finite baseline values and shows finite transitions in Changed only", async () => {
+  it("preserves non-finite baseline values in statDelta", async () => {
     const client = createMockClient();
     await client.importBuild(POE1_XML, "new");
     const build = await currentBuild(client);
@@ -159,63 +131,6 @@ describe("baseline comparison", () => {
     expect(pinned["TotalEHP"]).toBe(Number.POSITIVE_INFINITY);
     const expected = { direction: "neutral", text: "inf → 50,000" };
     expect(statDelta({ TotalEHP: 50_000 }, pinned, plainStat("TotalEHP"))).toStrictEqual(expected);
-
-    const after = {
-      ...build,
-      non_finite_stats: { NowInfinite: "-inf" },
-      stats: { Life: 100, Mana: 80, TotalEHP: 50_000 },
-    } satisfies Partial<BuildView>;
-    const changed = changedRows(calcRows(after, pinned));
-    expect(changed.map((row) => row.name)).toStrictEqual(["TotalEHP", "NowInfinite"]);
-    expect(changed.map((row) => row.delta?.text)).toStrictEqual(["inf → 50,000", "7 → -inf"]);
-    expect(changed.every((row) => row.delta?.direction === "neutral")).toBe(true);
-  });
-
-  it("shows finite and non-finite transitions of an IPC-shaped build", async () => {
-    const client = createMockClient();
-    await client.importBuild(POE1_XML, "new");
-    const build = await currentBuild(client);
-    // The IPC never sends `null`: `stats` holds finite numbers, and the kinds go in a map.
-    const infinite: BuildView = {
-      ...build,
-      non_finite_stats: { TotalEHP: "inf" },
-      stats: { Life: 100 },
-    };
-    const finite: BuildView = {
-      ...build,
-      non_finite_stats: {},
-      stats: { Life: 100, TotalEHP: 50_000 },
-    };
-
-    const fromInfinite = changedRows(calcRows(finite, snapshotStats(infinite), true));
-    expect(fromInfinite.map((row) => [row.name, row.value, row.delta?.text])).toStrictEqual([
-      ["TotalEHP", "50,000", "inf → 50,000"],
-    ]);
-
-    const pinned = snapshotStats(finite);
-    const toInfinite = calcRows(infinite, pinned, true);
-    expect(toInfinite.find((row) => row.name === "TotalEHP")?.value).toBe("inf");
-    const changed = changedRows(toInfinite);
-    expect(changed.map((row) => [row.name, row.delta?.text])).toStrictEqual([
-      ["TotalEHP", "50,000 → inf"],
-    ]);
-    expect(calcRows(infinite, pinned).map((row) => row.name)).toContain("TotalEHP");
-    expect(changed.every((row) => row.delta?.direction === "neutral")).toBe(true);
-  });
-
-  it("lists removed stats only in Changed only", async () => {
-    const client = createMockClient();
-    await client.importBuild(POE1_XML, "new");
-    const build = await currentBuild(client);
-    const pinned = snapshotStats({ ...build, stats: { Life: 100, RemovedDps: 2500 } });
-    const after = { ...build, stats: { Life: 100 } };
-
-    expect(calcRows(after, pinned).map((row) => row.name)).not.toContain("RemovedDps");
-    const changed = changedRows(calcRows(after, pinned, true));
-    const [removed] = changed;
-    expect(changed.map((row) => row.name)).toStrictEqual(["RemovedDps"]);
-    expect(removed?.value).toBe("—");
-    expect(removed?.delta).toStrictEqual({ direction: "negative", text: "-2,500 (-100%)" });
   });
 });
 

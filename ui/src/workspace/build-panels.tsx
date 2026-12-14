@@ -11,14 +11,17 @@ import { isGameLoaded } from "./props";
 const PANELS: Readonly<
   Record<"Calcs" | "Compare" | "Items" | "Skills" | "Tree", (props: WorkspaceProps) => JSX.Element>
 > = {
-  Calcs: ({ build, baseline, workbench, calcsStat, calcsTargetReset, onCalcsStatChange }) => (
+  Calcs: ({ build, workbench, calcsStat, calcsTargetReset, onCalcsStatChange }) => (
     <CalcsTab
       key={workbench.buildGeneration}
       build={build}
-      baseline={baseline}
+      tree={workbench.tree}
       buildRevision={workbench.buildRevision}
       getStatBreakdown={workbench.getStatBreakdown}
       inspectCalcs={workbench.inspectCalcs}
+      loadGemStates={workbench.getSkillGroupGemStates}
+      listMonsters={workbench.listMonsters}
+      onSetMonsterLibrary={workbench.edits.handleSetMonsterLibrary}
       onUpdateChoices={workbench.edits.handleUpdateCalcsSkillChoices}
       selectedStat={calcsStat}
       targetResetCount={calcsTargetReset}
