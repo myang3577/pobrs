@@ -27,6 +27,7 @@ function renderDialog(choice: CraftChoice = DEFAULT_CRAFT_CHOICE): {
   };
   render(
     <CraftItemDialog
+      game="poe1"
       bases={bases}
       choice={choice}
       onChoiceChange={onChoiceChange}

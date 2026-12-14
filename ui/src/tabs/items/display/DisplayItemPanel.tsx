@@ -110,6 +110,7 @@ function DisplayItemPanel({ tab, view }: DisplayItemPanelProps): JSX.Element {
       )}
       {dialog === "craft" && (
         <CraftItemDialog
+          game={view.activeGame}
           bases={bases}
           choice={craftChoice}
           onChoiceChange={setCraftChoice}

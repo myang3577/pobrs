@@ -24,6 +24,27 @@ const SLOT_OF_TYPE: Readonly<Record<string, string>> = {
   Staff: "Weapon 1",
 };
 
+/** Sample types whose new items have no quality, as the Rust lines give them. */
+const NO_QUALITY_TYPES: ReadonlySet<string> = new Set([
+  "Amulet",
+  "Belt",
+  "Graft",
+  "Jewel",
+  "Quiver",
+  "Ring",
+]);
+
+/** The quality line of a new item of the type: none, 0 for a charm, else 20. */
+function qualityLines(itemType: string): readonly string[] {
+  if (NO_QUALITY_TYPES.has(itemType)) {
+    return [];
+  }
+  if (itemType === "Charm") {
+    return ["Quality: 0"];
+  }
+  return ["Quality: 20"];
+}
+
 function base(name: string, itemType: string, reqLevel: number): BaseItemOption {
   return {
     name,
@@ -33,7 +54,7 @@ function base(name: string, itemType: string, reqLevel: number): BaseItemOption 
     sub_type: null,
     req_level: reqLevel,
     default_slot: SLOT_OF_TYPE[itemType] ?? null,
-    lines: ["Implicits: 0"],
+    lines: [...qualityLines(itemType), "Implicits: 0"],
   };
 }
 

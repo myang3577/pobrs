@@ -85,6 +85,36 @@ fn a_new_item_has_the_lines_of_its_base() -> TestResult {
 }
 
 #[test]
+fn a_new_item_has_the_quality_of_its_base_and_game() -> TestResult {
+    let quality = |game: Game, def: serde_json::Value| -> Result<_, serde_json::Error> {
+        Ok(new_item_quality(game, &serde_json::from_value(def)?))
+    };
+    let mut robe = base("Silk Robe", "Body Armour", 1);
+    robe["armour"] = json!({
+        "armour_min": 0, "armour_max": 0, "evasion_min": 0, "evasion_max": 0,
+        "energy_shield_min": 69, "energy_shield_max": 80, "ward_min": 0, "ward_max": 0,
+        "block_chance": 0, "movement_penalty": 3,
+    });
+    let mut flask = base("Divine Life Flask", "Flask", 1);
+    flask["flask"] = json!({
+        "buff": [], "charges_max": 45, "charges_used": 15, "duration": 3.5, "life": 2400,
+        "mana": 0,
+    });
+    assert_eq!(quality(Game::Poe1, base("Steel Ring", "Ring", 1))?, None);
+    assert_eq!(quality(Game::Poe1, base("Arm", "Viscera", 1))?, Some(0));
+    assert_eq!(quality(Game::Poe1, robe)?, Some(20));
+    assert_eq!(quality(Game::Poe1, flask)?, Some(20));
+    let mut charm = base("Ruby Charm", "Charm", 1);
+    charm["quality"] = json!(20);
+    let mut jacket = base("Sleek Jacket", "Body Armour", 1);
+    jacket["quality"] = json!(20);
+    assert_eq!(quality(Game::Poe2, charm)?, Some(0));
+    assert_eq!(quality(Game::Poe2, jacket)?, Some(20));
+    assert_eq!(quality(Game::Poe2, base("Gold Ring", "Ring", 1))?, None);
+    Ok(())
+}
+
+#[test]
 fn bases_that_share_a_name_get_distinct_labels() -> TestResult {
     let shared = |id: &str, name: &str, level: u32, implicit: Option<&str>| {
         let mut value = base(name, "Ring", level);
