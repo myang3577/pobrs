@@ -3,8 +3,6 @@
 use pob_core::Game;
 use pob_core::mod_parser::strip_escapes;
 
-use super::AppState;
-
 /// Returns whether `raw` parses completely for `game`, after stripping colour codes and
 /// whitespace.
 #[must_use]
@@ -26,13 +24,4 @@ pub fn check_custom_mod_lines(game: Game, lines: &[String]) -> Vec<bool> {
         .iter()
         .map(|line| is_supported_mod_line(game, line))
         .collect()
-}
-
-impl AppState {
-    /// Checks each custom modifier line for `game`, returning whether the mod parser
-    /// understands it.
-    #[must_use]
-    pub fn check_custom_mod_lines(&self, game: Game, lines: &[String]) -> Vec<bool> {
-        check_custom_mod_lines(game, lines)
-    }
 }
