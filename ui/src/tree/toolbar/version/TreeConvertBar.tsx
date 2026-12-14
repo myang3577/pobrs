@@ -13,9 +13,9 @@ interface TreeConvertBarProps {
   readonly onConvert: (version: string, keepOriginal: boolean) => Promise<boolean>;
   /** Converts each spec of another version to `version`. */
   readonly onConvertAll: (version: string) => void;
+  /** Opens the "Tree Converted" message for the version `label`. */
+  readonly onConverted: (label: string) => void;
 }
-
-type Popup = "convert-all" | "converted" | undefined;
 
 /** The display of `version`, or the version when the list does not have it. */
 function labelOf(versions: TreeVersions, version: string): string {
@@ -24,18 +24,23 @@ function labelOf(versions: TreeVersions, version: string): string {
 
 /**
  * The bar of upstream `TreeTab` above the tree bar while the active spec uses an older tree, and
- * its popups: "Convert all to Version X", and "Tree Converted" after a convert.
+ * its "Convert all to Version X" popup.
  */
-function TreeConvertBar({ versions, onConvert, onConvertAll }: TreeConvertBarProps): JSX.Element {
-  const [popup, setPopup] = useState<Popup>();
+function TreeConvertBar({
+  versions,
+  onConvert,
+  onConvertAll,
+  onConverted,
+}: TreeConvertBarProps): JSX.Element {
+  const [confirmAll, setConfirmAll] = useState(false);
   const { target } = versions;
   const label = labelOf(versions, target);
   function close(): void {
-    setPopup(undefined);
+    setConfirmAll(false);
   }
   async function convertToTarget(): Promise<void> {
     if (await onConvert(target, true)) {
-      setPopup("converted");
+      onConverted(label);
     }
   }
   return (
@@ -57,14 +62,14 @@ function TreeConvertBar({ versions, onConvert, onConvertAll }: TreeConvertBarPro
           <button
             type="button"
             onClick={() => {
-              setPopup("convert-all");
+              setConfirmAll(true);
             }}
           >
             Convert all trees to {label}
           </button>
         </div>
       )}
-      {popup === "convert-all" && (
+      {confirmAll && (
         <Modal title={`Convert all to Version ${label}`} onClose={close} closeButton={false}>
           <p>{WARNING}</p>
           <p>
@@ -84,22 +89,6 @@ function TreeConvertBar({ versions, onConvert, onConvertAll }: TreeConvertBarPro
             </button>
             <button type="button" onClick={close}>
               Cancel
-            </button>
-          </div>
-        </Modal>
-      )}
-      {popup === "converted" && (
-        <Modal title="Tree Converted" onClose={close} closeButton={false}>
-          <p>
-            The tree has been converted to {label}.
-            <br />
-            Note that some or all of the passives may have been de-allocated due to changes in the
-            tree.
-          </p>
-          <p>You can switch back to the old tree using the tree selector at the bottom left.</p>
-          <div className="modal-actions">
-            <button type="button" onClick={close}>
-              Ok
             </button>
           </div>
         </Modal>
