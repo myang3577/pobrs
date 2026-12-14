@@ -15,8 +15,6 @@ const NONE = 0;
 
 interface Choice {
   readonly id: string;
-  /** Bold first line. */
-  readonly name?: string | undefined;
   readonly lines: readonly string[];
 }
 
@@ -45,7 +43,7 @@ function ChoiceList(props: ChoiceListProps): JSX.Element {
   const preview = useChoicePreview({ activeId, hoveredId, load: props.preview, scope });
   return (
     <ul className="mastery-options">
-      {choices.map(({ id, lines, name }) => (
+      {choices.map(({ id, lines }) => (
         <li key={id}>
           <button
             type="button"
@@ -67,7 +65,6 @@ function ChoiceList(props: ChoiceListProps): JSX.Element {
               onSelect(id);
             }}
           >
-            {name !== undefined && <strong>{name}</strong>}
             {withKeys(lines, (line) => `${id}-${line}`).map(({ item: line, key }) => (
               <span key={key}>{line}</span>
             ))}
