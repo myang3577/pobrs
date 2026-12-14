@@ -54,11 +54,20 @@ function sectionPositions(
   });
 }
 
-/** The height that the sections can fill: from the top of the grid to the bottom of the tab. */
+/**
+ * The height that the sections can fill: from the top of the grid to the bottom of the tab, as if
+ * the tab had no scroll. Upstream packs the sections in the fixed height of its view, so a scroll
+ * does not move them.
+ */
 function viewHeight(grid: HTMLElement): number {
   const tab = grid.closest(".tab-panel");
-  const bottom = tab?.getBoundingClientRect().bottom ?? document.documentElement.clientHeight;
-  return bottom - grid.getBoundingClientRect().top;
+  if (tab === null) {
+    return (
+      document.documentElement.clientHeight - grid.getBoundingClientRect().top - globalThis.scrollY
+    );
+  }
+  const offset = grid.getBoundingClientRect().top - tab.getBoundingClientRect().top;
+  return tab.clientHeight - offset - tab.scrollTop;
 }
 
 function layoutSections(grid: HTMLElement): void {
@@ -105,4 +114,4 @@ function useSectionLayout(ref: RefObject<HTMLDivElement | null>): void {
   });
 }
 
-export { sectionPositions, useSectionLayout };
+export { sectionPositions, useSectionLayout, viewHeight };
