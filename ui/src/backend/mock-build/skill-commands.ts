@@ -40,6 +40,7 @@ import {
 import {
   buildForTarget,
   mockInspectCalcs,
+  mockSidebarBreakdown,
   updateCalcsSkillChoices,
   withCellBreakdown,
 } from "./skills";
@@ -154,6 +155,7 @@ type SkillMockCommands = Pick<
   | "duplicateSkillGroup"
   | "getGemTooltip"
   | "getSkillGroupGemStates"
+  | "getSidebarBreakdown"
   | "getStatBreakdown"
   | "inspectCalcs"
   | "listMonsters"
@@ -193,6 +195,7 @@ function createSkillMockCommands(
   { build: currentBuild, loaded }: SkillMockContext,
 ): SkillMockCommands {
   return {
+    getSidebarBreakdown: async (key) => mockSidebarBreakdown(currentBuild(), loaded, key),
     getStatBreakdown: async (stat, target) =>
       demoStatBreakdown(buildForTarget(currentBuild(), loaded, target), loaded, stat),
     inspectCalcs: async (target, cell) =>

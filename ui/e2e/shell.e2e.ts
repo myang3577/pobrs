@@ -16,6 +16,7 @@ import {
   saveBuildAs,
   submitImportText,
   switchGame,
+  triggerNewBuild,
 } from "./support";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
@@ -36,7 +37,7 @@ test("boots with mock shell, tabs, and Browse picker fills data dir", async ({ p
 
 test("tracks dirty badge across Config edit and clears it on Save", async ({ page }) => {
   await openLoadedBuild(page);
-  await expect(page.getByText("Untitled")).toBeVisible();
+  await expect(page.getByText("Unnamed build")).toBeVisible();
   await expect(page.getByText("Unsaved changes")).toBeHidden();
 
   await makeDirtyViaBandit(page, "Oak");
@@ -50,7 +51,7 @@ test("guards New Build when dirty with Cancel and Don't Save", async ({ page }) 
   await openLoadedBuild(page);
   await makeDirtyViaBandit(page, "Oak");
 
-  await page.getByRole("button", { name: "New Build" }).click();
+  await triggerNewBuild(page);
   const dialog = page.getByRole("dialog", { name: "Save changes" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -86,7 +87,7 @@ test("guards Import and Saved Build Load when dirty with Cancel and Discard", as
   await expect(page.getByLabel("Bandit quest:")).toHaveValue("None");
 });
 
-test("supports Saved Builds CRUD and rejects cross-game comparison", async ({ page }) => {
+test("supports Saved Builds CRUD across games", async ({ page }) => {
   await openLoadedBuild(page);
   await openTab(page, "Notes");
   await page.getByLabel("Build notes").fill("Saved PoE 1 notes");
@@ -98,12 +99,6 @@ test("supports Saved Builds CRUD and rejects cross-game comparison", async ({ pa
   await submitImportText(page, SAMPLE_POE2_XML);
   await expectHeader(page, { ascendancy: "Stormweaver", className: "Sorceress", level: 90 });
   await saveBuildAs(page, "sorc-base");
-
-  const picker = page.getByLabel("Compare against saved build");
-  await picker.selectOption("jugg-base");
-  await expect(page.getByRole("alert")).toContainText(
-    "jugg-base is a PoE 1 build. Switch game to compare.",
-  );
 
   await page.getByRole("button", { name: "Builds" }).click();
   const dialog = page.getByRole("dialog", { name: "Saved builds" });
@@ -125,20 +120,6 @@ test("supports Saved Builds CRUD and rejects cross-game comparison", async ({ pa
   await dialog.getByRole("button", { name: "Close" }).click();
 });
 
-test("compares against a saved build and shows stat deltas", async ({ page }) => {
-  await openLoadedBuild(page);
-  await saveBuildAs(page, "e2e-build");
-  await makeDirtyViaBandit(page, "Oak");
-
-  const picker = page.getByLabel("Compare against saved build");
-  await picker.selectOption("e2e-build");
-
-  await expect(page.getByText("Comparing vs Saved: e2e-build")).toBeVisible();
-  const sidebar = page.getByRole("complementary", { name: "Build stats" });
-  await expect(sidebar.getByText("+40 (+1%)")).toBeVisible();
-  await expect(page.getByText("Unsaved changes")).toBeVisible();
-});
-
 /** Opens Manage Loadouts and creates a custom loadout copying the second set of each kind. */
 async function createAndApplySecondLoadout(page: Page, name = "Second"): Promise<void> {
   await page.getByRole("combobox", { name: "Loadouts" }).selectOption({ label: "Manage" });
@@ -153,29 +134,6 @@ async function createAndApplySecondLoadout(page: Page, name = "Second"): Promise
   await custom.getByRole("button", { name: "Save" }).click();
   await manage.getByRole("button", { name: "Done" }).click();
 }
-
-test("shows the structural diff of a saved build in each section", async ({ page }) => {
-  await openLoadedBuild(page);
-  await saveBuildAs(page, "diff-base");
-  await createAndApplySecondLoadout(page);
-
-  await page.getByLabel("Compare against saved build").selectOption("diff-base");
-  await page.getByRole("button", { name: "View diff" }).click();
-  const dialog = page.getByRole("dialog", { name: "Compare with diff-base" });
-  const panel = dialog.getByRole("tabpanel");
-  await expect(dialog.getByRole("table", { name: "Stat differences" })).toBeVisible();
-
-  await dialog.getByRole("tab", { name: /^Tree/u }).click();
-  await expect(panel).toContainText("+3 added: 2, 3, 4");
-  await dialog.getByRole("tab", { name: /^Items/u }).click();
-  await expect(panel.getByRole("row", { name: /Ring 1 Added/u })).toBeVisible();
-  await dialog.getByRole("tab", { name: /^Skills/u }).click();
-  await expect(panel.getByRole("list", { name: "Skill differences" })).toContainText("Added");
-  await dialog.getByRole("tab", { name: /^Config/u }).click();
-  await expect(panel.getByRole("table", { name: "Config differences" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
-});
 
 test("switches loadouts in one undo step and manages loadouts", async ({ page }) => {
   await openLoadedBuild(page);
@@ -235,9 +193,9 @@ test("handles Ctrl/Cmd+Z undo/redo, suppresses inside inputs, and toggles ? shor
   await expect(notes).toHaveValue("Edited for shortcut test");
   await expect(page.getByRole("button", { name: "Redo" })).toBeDisabled();
 
-  // `?` toggles the keyboard shortcuts dialog and Escape closes it.
+  // `?` toggles the About dialog and Escape closes it.
   await page.keyboard.press("?");
-  const modal = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  const modal = page.getByRole("dialog", { name: "About" });
   await expect(modal).toBeVisible();
   await expect(modal).toContainText("Ctrl/Cmd+Z");
   await expect(modal).toContainText("Ctrl/Cmd+S");

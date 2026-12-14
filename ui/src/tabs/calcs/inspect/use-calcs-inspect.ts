@@ -23,8 +23,6 @@ interface CalcsInspectRequest {
   readonly options: CalcsOptionValues;
   /** Cell whose breakdown is open. */
   readonly cell: string | undefined;
-  /** Increments when external navigation resets the selection back to Main Skill. */
-  readonly targetResetCount?: number | undefined;
   /** The skill that the tab shows when it opens. `undefined` shows the main skill. */
   readonly initialTarget?: CalcsSkillTarget | undefined;
 }
@@ -236,11 +234,11 @@ function activeTargetOf(
 
 /** The stored target, if the build still has it. Otherwise, it clears the store. */
 function useValidTarget(
-  { build, targetResetCount = ZERO }: CalcsInspectRequest,
+  { build }: CalcsInspectRequest,
   stored: StoredSelection | undefined,
   setStored: (selection: StoredSelection | undefined) => void,
 ): CalcsSkillTarget | undefined {
-  const valid = isSelectionValid(stored, build, targetResetCount);
+  const valid = isSelectionValid(stored, build);
   if (stored !== undefined && !valid) {
     setStored(undefined);
   }
@@ -252,15 +250,15 @@ function useValidTarget(
  * older targets or revisions are ignored.
  */
 function useCalcsInspect(request: CalcsInspectRequest): CalcsInspectController {
-  const { build, buildRevision, cell, inspectCalcs, options, targetResetCount = ZERO } = request;
+  const { build, buildRevision, cell, inspectCalcs, options } = request;
   const [stored, setStored] = useState<StoredSelection | undefined>(() =>
-    createSelection(build, request.initialTarget, targetResetCount),
+    createSelection(build, request.initialTarget),
   );
   const setTarget = useCallback(
     (next?: CalcsSkillTarget) => {
-      setStored(createSelection(build, next, targetResetCount));
+      setStored(createSelection(build, next));
     },
-    [build, targetResetCount],
+    [build],
   );
   const target = useValidTarget(request, stored, setStored);
   const query = useMemo(

@@ -200,6 +200,7 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         assets::get_game_asset_manifest,
         get_build_view,
         build_view::breakdown::get_stat_breakdown,
+        build_view::breakdown::get_sidebar_breakdown,
         build_view::breakdown::inspect_calcs,
         tree_view::get_tree_viewport_data,
         base_items::list_base_items,

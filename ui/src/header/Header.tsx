@@ -4,16 +4,15 @@
 // Tauri payloads use null for Option::None.
 /* oxlint-disable unicorn/no-null */
 
-import type { AppStatus, BuildView, ExportedBuild, Game, TreeGraphView } from "../backend/types";
+import type { AllocMode, AppStatus, BuildView, Game, TreeGraphView } from "../backend/types";
 import { GAMES, GAME_LABELS } from "../shared/game-labels";
 import type { BuildEdits } from "../state/edits/use-build-edits";
 import { BuildHeaderControls } from "./character/BuildHeaderControls";
 import { BuildsModal } from "./modals/builds/BuildsModal";
-import { ExportModal } from "./modals/ExportModal";
 import { HeaderActions } from "./HeaderActions";
 import type { JSX } from "react";
+import { SaveAsModal } from "./modals/SaveAsModal";
 import type { SavedBuilds } from "../state/saved-builds/use-saved-builds";
-import { ShortcutsHelp } from "./ShortcutsHelp";
 import { useState } from "react";
 
 interface HeaderProps {
@@ -25,6 +24,10 @@ interface HeaderProps {
   readonly ascendancies?: TreeGraphView["ascendancies"];
   readonly edits: BuildEdits;
   readonly savedBuilds: SavedBuilds;
+  /** Active passive allocation mode (`PoE` 2 weapon sets). */
+  readonly allocMode?: AllocMode | undefined;
+  /** Cycles `PoE` 2 passive allocation mode when the point display is clicked. */
+  readonly onCycleAllocMode?: (() => void) | undefined;
   readonly onSwitchGame: (game: Game) => void;
   /** Opens the Import/Export tab, where game data loads. */
   readonly onOpenImport: () => void;
@@ -63,7 +66,7 @@ function gameSwitcher(game: Game, onSwitchGame: (game: Game) => void): JSX.Eleme
 
 /**
  * The one-row top bar, like upstream `Build.lua`: game switcher, build file actions, build name,
- * character controls, export, and help. A warning shows only when the game data is not loaded.
+ * and character controls. A warning shows only when the game data is not loaded.
  */
 function Header({
   status,
@@ -72,6 +75,8 @@ function Header({
   ascendancies,
   edits,
   savedBuilds,
+  allocMode,
+  onCycleAllocMode,
   onSwitchGame,
   onOpenImport,
   onNewBuild,
@@ -82,11 +87,8 @@ function Header({
 }: HeaderProps): JSX.Element {
   const game = status?.active_game ?? "poe1";
   const missingData = status !== undefined && !status.loaded_games.includes(game);
-  // The modal keeps its own export, so a later edit cannot unmount it or open it again.
-  const [modalExport, setModalExport] = useState<ExportedBuild>();
-  async function openExport(): Promise<void> {
-    setModalExport(await edits.exportBuild());
-  }
+  const [saveAsOpen, setSaveAsOpen] = useState(false);
+
   return (
     <header className="app-header">
       {gameSwitcher(game, onSwitchGame)}
@@ -102,36 +104,35 @@ function Header({
         build={build}
         edits={edits}
         savedBuilds={savedBuilds}
-        onNewBuild={onNewBuild}
         onOpenBuilds={() => {
           onBuildsOpenChange(true);
         }}
+        onOpenSaveAs={() => {
+          setSaveAsOpen(true);
+        }}
       />
       {build !== undefined && (
-        <BuildHeaderControls build={build} edits={edits} ascendancies={ascendancies} />
+        <BuildHeaderControls
+          build={build}
+          edits={edits}
+          ascendancies={ascendancies}
+          allocMode={allocMode}
+          onCycleAllocMode={onCycleAllocMode}
+        />
       )}
-      <div className="header-end">
-        {missingData && (
+      {missingData && (
+        <div className="header-end">
           <button type="button" className="badge warn data-status" onClick={onOpenImport}>
             Game data: Not Loaded
           </button>
-        )}
-        <button
-          type="button"
-          disabled={build === undefined}
-          onClick={() => {
-            void openExport();
-          }}
-        >
-          Export
-        </button>
-        <ShortcutsHelp />
-      </div>
-      {modalExport !== undefined && (
-        <ExportModal
-          exported={modalExport}
+        </div>
+      )}
+      {saveAsOpen && build !== undefined && (
+        <SaveAsModal
+          savedBuilds={savedBuilds}
+          activeBuildName={build.active_build_name}
           onClose={() => {
-            setModalExport(undefined);
+            setSaveAsOpen(false);
           }}
         />
       )}

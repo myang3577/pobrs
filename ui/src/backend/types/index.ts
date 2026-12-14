@@ -38,6 +38,7 @@ import type {
 import type {
   CalcsInspectView,
   CalcsSkillTarget,
+  CellBreakdown,
   FullDpsSkillRow,
   SidebarView,
   StatBreakdown,
@@ -87,6 +88,8 @@ interface BuildSummary {
 /** Snapshot of unified application state. */
 interface AppStatus {
   readonly active_game: Game;
+  /** Desktop application version reported by the backend. */
+  readonly app_version: string;
   readonly poe1: GameInfo;
   readonly poe2: GameInfo;
   readonly loaded_games: readonly Game[];
@@ -272,6 +275,11 @@ interface IpcClient extends TopicCommands {
    * `target` calculates the stat with another main skill without changing the build.
    */
   getStatBreakdown: (stat: string, target?: CalcsSkillTarget) => Promise<StatBreakdown | undefined>;
+  /**
+   * The breakdown that the sidebar shows for the stat with the breakdown `key`: that of its Calcs
+   * cell. `undefined` when the build has none.
+   */
+  getSidebarBreakdown: (key: string) => Promise<CellBreakdown | undefined>;
   /** Calculates the build with the main skill of `target` without changing the build. */
   inspectCalcs: (target: CalcsSkillTarget, cell?: string) => Promise<CalcsInspectView>;
   getTreeViewportData: (game: Game) => Promise<TreeGraphView | undefined>;

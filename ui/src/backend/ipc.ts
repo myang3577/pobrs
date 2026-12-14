@@ -37,6 +37,7 @@ import {
   parseBuildImportSummary,
   parseBuildView,
   parseCalcsInspectView,
+  parseCellBreakdown,
   parseConfigSections,
   parseExportedBuild,
   parseOptionalBuildView,
@@ -75,6 +76,7 @@ type EditCommands = Omit<
   | "getAppStatus"
   | "getBuildView"
   | "getGameAssetManifest"
+  | "getSidebarBreakdown"
   | "getStatBreakdown"
   | "getTreeViewportData"
   | "importBuild"
@@ -172,6 +174,8 @@ function createTauriClient(invoke: Invoke): IpcClient {
         await invoke("get_game_asset_manifest", { game }),
         "get_game_asset_manifest",
       ),
+    getSidebarBreakdown: async (key: string) =>
+      parseCellBreakdown(await invoke("get_sidebar_breakdown", { key }), "get_sidebar_breakdown"),
     getStatBreakdown: async (stat: string, target?: CalcsSkillTarget) =>
       parseOptionalStatBreakdown(
         await invoke("get_stat_breakdown", { stat, target }),

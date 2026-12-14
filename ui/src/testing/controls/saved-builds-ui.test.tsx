@@ -46,7 +46,8 @@ describe("saved builds modal", () => {
   it("loads a saved build and clears the undo history", async () => {
     const client = await renderApp();
     await saveBuildWithNotes(client, "My build");
-    fireEvent.click(screen.getByRole("button", { name: "New Build" }));
+    await openBuilds();
+    fireEvent.keyDown(document, { ctrlKey: true, key: "n" });
     await vi.waitFor(async () => {
       await expect(currentNotes(client)).resolves.toBe("");
     });
@@ -60,7 +61,7 @@ describe("saved builds modal", () => {
     });
     expect(getBuildSpy).not.toHaveBeenCalled();
     getBuildSpy.mockRestore();
-    openTab("Import/Export");
+    openTab("Import/Export Build");
     await screen.findByText('Loaded saved build "My build".');
     await expect(currentNotes(client)).resolves.toBe("Saved notes");
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Undo" }).disabled).toBe(true);

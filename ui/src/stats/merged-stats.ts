@@ -2,6 +2,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BuildView, NonFiniteKind, StatMap } from "../backend/types";
+import type { BaselineStats } from "./stat-delta";
 
 const NON_FINITE_VALUES: Readonly<Record<NonFiniteKind, number>> = {
   "-inf": Number.NEGATIVE_INFINITY,
@@ -23,4 +24,15 @@ function mergedStats(build: Pick<BuildView, "non_finite_stats" | "stats">): Stat
   };
 }
 
-export { mergedStats };
+/**
+ * The numeric stats of a build, where a `null` stat is `NaN`: a non-finite value of unknown kind.
+ */
+function snapshotStats(build: Pick<BuildView, "non_finite_stats" | "stats">): BaselineStats {
+  const stats: Record<string, number> = {};
+  for (const [key, value] of Object.entries(mergedStats(build))) {
+    stats[key] = value ?? Number.NaN;
+  }
+  return stats;
+}
+
+export { mergedStats, snapshotStats };

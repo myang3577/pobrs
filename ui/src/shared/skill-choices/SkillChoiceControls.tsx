@@ -19,6 +19,8 @@ interface SkillChoiceControlsProps {
   readonly choices: SkillChoices;
   /** Start of the accessible names, for example `Main skill`. */
   readonly name: string;
+  /** Whether the lists show their labels. Upstream's sidebar shows the lists without labels. */
+  readonly showLabels: boolean;
   readonly onChange: (update: SkillChoicesUpdate) => Promise<boolean>;
   /** Opens a monster library. Without it, the library buttons do not show. */
   readonly onOpenLibrary?: ((library: MonsterLibrary) => void) | undefined;
@@ -32,19 +34,37 @@ function mineText(mines: number): string {
   return String(mines);
 }
 
-/** The part, stages, mines, stat set, and minion of a skill, for the ones that it has. */
+/**
+ * The stat set, part, stages, mines, and minion of a skill, for the ones that it has, in the order
+ * of upstream `Build.lua`. A list of one stat set shows disabled.
+ */
 function SkillChoiceControls({
   choices,
   name,
+  showLabels,
   onChange,
   onOpenLibrary,
 }: SkillChoiceControlsProps): JSX.Element {
   const { mines, minion, parts, stages, stat_sets: statSets } = choices;
   return (
     <>
+      {statSets.length > 0 && (
+        <HeaderSelect
+          label="Stat Set"
+          hideLabel={!showLabels}
+          ariaLabel={`${name} stat set`}
+          disabled={statSets.length <= 1}
+          value={String(choices.stat_set)}
+          options={numberedOptions(statSets)}
+          onChange={(value) => {
+            void onChange({ stat_set: Number(value) });
+          }}
+        />
+      )}
       {parts.length > 1 && (
         <HeaderSelect
           label="Part"
+          hideLabel={!showLabels}
           ariaLabel={`${name} part`}
           value={String(choices.part)}
           options={numberedOptions(parts)}
@@ -53,20 +73,9 @@ function SkillChoiceControls({
           }}
         />
       )}
-      {statSets.length > 1 && (
-        <HeaderSelect
-          label="Stat Set"
-          ariaLabel={`${name} stat set`}
-          value={String(choices.stat_set)}
-          options={numberedOptions(statSets)}
-          onChange={(value) => {
-            void onChange({ stat_set: Number(value) });
-          }}
-        />
-      )}
       {stages !== null && (
         <CountField
-          label="Stages"
+          label="Stages:"
           ariaLabel={`${name} stages`}
           value={String(stages)}
           onCommit={async (value) => onChange({ stages: value })}
@@ -74,7 +83,7 @@ function SkillChoiceControls({
       )}
       {mines !== null && (
         <CountField
-          label="Active Mines"
+          label="Active Mines:"
           ariaLabel={`${name} active mines`}
           value={mineText(mines)}
           onCommit={async (value) => onChange({ mines: value })}
@@ -84,6 +93,7 @@ function SkillChoiceControls({
         <MinionChoiceControls
           minion={minion}
           name={name}
+          showLabels={showLabels}
           onChange={onChange}
           onOpenLibrary={onOpenLibrary}
         />

@@ -196,9 +196,9 @@ test("selects the skill of an item as the main skill, and loses its group with t
   );
 
   const mainSkill = page.getByLabel("Main skill", { exact: true });
-  const envy = mainSkill.getByRole("option", { name: "Envy (Helmet)" });
+  const envy = mainSkill.getByRole("option", { exact: true, name: "Envy" });
   await expect(envy).toBeAttached();
-  await mainSkill.selectOption({ label: "Envy (Helmet)" });
+  await mainSkill.selectOption({ label: "Envy" });
   await expect(envy).toHaveJSProperty("selected", true);
 
   await openTab(page, "Skills");

@@ -104,6 +104,6 @@ describe("keys and drag and drop of the saved build list", () => {
     await vi.waitFor(() => {
       expect(screen.queryByRole("dialog", { name: "Saved builds" })).toBeNull();
     });
-    await expect(screen.findByText("Untitled")).resolves.toBeInstanceOf(HTMLElement);
+    await expect(screen.findByText("Unnamed build")).resolves.toBeInstanceOf(HTMLElement);
   });
 });

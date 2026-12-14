@@ -30,7 +30,14 @@ function choose(label: string, value: string): void {
 
 function renderControls(choices: SkillChoices): ReturnType<typeof vi.fn> {
   const onChange = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
-  render(<SkillChoiceControls choices={choices} name="Main skill" onChange={onChange} />);
+  render(
+    <SkillChoiceControls
+      choices={choices}
+      name="Main skill"
+      showLabels={false}
+      onChange={onChange}
+    />,
+  );
   return onChange;
 }
 
@@ -68,6 +75,42 @@ describe("skill choice controls", () => {
         { stages: null },
       ]);
     });
+  });
+
+  it("has the order and the labels of upstream's sidebar", () => {
+    renderControls({
+      ...NO_CHOICES,
+      mines: 0,
+      parts: ["Arrow", "Explosion"],
+      stages: 3,
+      stat_sets: ["Hit"],
+    });
+    const lists = screen.getAllByRole("combobox").map((list) => list.getAttribute("aria-label"));
+    expect(lists).toStrictEqual(["Main skill stat set", "Main skill part"]);
+    // One stat set is no choice, and the lists have no visible labels.
+    expect(screen.getByLabelText<HTMLSelectElement>("Main skill stat set").disabled).toBe(true);
+    expect(screen.getByText("Stat Set").className).toBe("visually-hidden");
+    expect(screen.getByText("Stages:")).toBeDefined();
+    expect(screen.getByText("Active Mines:")).toBeDefined();
+  });
+
+  it("shows a minion list of one option and a minion skill of one skill disabled", () => {
+    renderControls({
+      ...NO_CHOICES,
+      minion: {
+        options: [],
+        selected: null,
+        skill: 1,
+        skills: ["Bite"],
+        source: "spectres",
+        stat_set: 1,
+        stat_sets: ["Bite"],
+      },
+    });
+    expect(optionTexts("Main skill minion")).toStrictEqual(["<No spectres in build>"]);
+    for (const list of ["minion", "minion skill", "minion stat set"]) {
+      expect(screen.getByLabelText<HTMLSelectElement>(`Main skill ${list}`).disabled).toBe(true);
+    }
   });
 
   it("selects the minion, its skill, and the stat set of the skill", () => {
@@ -115,6 +158,7 @@ describe("skill choice controls", () => {
     });
     choose("Main skill minion", "4");
     expect(onChange).toHaveBeenCalledWith({ minion_item_set: 4 });
-    expect(screen.queryByLabelText("Main skill minion skill")).toBeNull();
+    // Upstream shows the list of one minion skill, disabled.
+    expect(screen.getByLabelText<HTMLSelectElement>("Main skill minion skill").disabled).toBe(true);
   });
 });

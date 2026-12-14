@@ -7,6 +7,7 @@ import {
   importBuild,
   openTab,
   renderApp,
+  startNewBuild,
 } from "../../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
@@ -27,7 +28,7 @@ describe("shared items", () => {
     fireEvent.click(await screen.findByRole("button", { name: `Share ${TITLE} with all builds` }));
     await within(sharedSection()).findByText(TITLE);
 
-    fireEvent.click(screen.getByRole("button", { name: "New Build" }));
+    await startNewBuild();
     fireEvent.click(await screen.findByRole("button", { name: "Don't Save" }));
     await vi.waitFor(async () => {
       const build = await currentBuild(client);

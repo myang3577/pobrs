@@ -7,7 +7,6 @@
 import {
   exerciseSetCrud,
   expectSidebarStat,
-  makeDirtyViaBandit,
   openBuildOnTab,
   openLoadedBuild,
   openTab,
@@ -15,11 +14,8 @@ import {
 } from "./support";
 import { expect, test } from "@playwright/test";
 
-test("filters, sorts, and toggles Changed only in StatInspector", async ({ page }) => {
+test("filters and sorts the StatInspector", async ({ page }) => {
   await openLoadedBuild(page);
-  await saveBuildAs(page, "calcs-base");
-  await makeDirtyViaBandit(page, "Oak");
-  await page.getByLabel("Compare against saved build").selectOption("calcs-base");
 
   await openTab(page, "Calcs");
   const inspector = page.getByRole("region", { name: "All Calculated Stats" });
@@ -31,12 +27,7 @@ test("filters, sorts, and toggles Changed only in StatInspector", async ({ page 
   await inspector.getByLabel("Search stats").fill("");
   await inspector.getByRole("button", { name: /^Name/u }).click();
   await inspector.getByRole("button", { name: /^Value/u }).click();
-
-  const changedOnly = inspector.getByLabel("Changed only");
-  await changedOnly.check();
-  await expect(changedOnly).toBeChecked();
-  await expect(inspector.getByRole("button", { name: "Life" })).toBeVisible();
-  await expect(inspector.getByText("FireResistOverCap")).toBeHidden();
+  await expect(inspector.getByRole("button", { exact: true, name: "Life" })).toBeVisible();
 });
 
 test("lists the buffs, combat buffs, and curses of the calculation mode", async ({ page }) => {
@@ -55,20 +46,23 @@ test("lists the buffs, combat buffs, and curses of the calculation mode", async 
   await expect(effects).not.toContainText("Aura and Buff Skills:");
 });
 
-test("opens expanded breakdowns and supports Sidebar click-to-breakdown navigation", async ({
+test("pins a sidebar breakdown in place and opens expanded breakdowns in Calcs", async ({
   page,
 }) => {
   await openBuildOnTab(page, "Skills");
   await page.getByLabel("Include Main in Full DPS").check();
 
-  // Click a Sidebar stat to jump straight to Calcs and open its breakdown.
+  // A click on a sidebar stat pins its breakdown beside the sidebar, on the same tab.
   const sidebar = page.getByRole("complementary", { name: "Build stats" });
-  await sidebar.getByRole("button", { name: "Effective Hit Pool" }).click();
+  await sidebar.locator('.stat-row[data-stat="TotalEHP"]').getByRole("button").click();
+  const pinned = page.getByRole("region", { name: "Effective Hit Pool breakdown" });
+  await expect(pinned).toHaveAttribute("data-pinned", "true");
+  await expect(page.getByRole("tab", { name: "Skills" })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Escape");
+  await expect(pinned).toBeHidden();
 
-  await expect(page.getByRole("tab", { name: "Calcs" })).toHaveAttribute("aria-selected", "true");
+  await openTab(page, "Calcs");
   const breakdown = page.getByRole("region", { name: "Stat Breakdown" });
-  await expect(breakdown).toBeVisible();
-  await expect(breakdown).toContainText("Total EHP");
 
   const damageTaken = page.getByRole("region", { name: "Damage Taken" });
   await damageTaken.getByRole("button", { name: /^Physical Max Hit/u }).click();

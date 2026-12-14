@@ -6,9 +6,10 @@ use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::{EvalConfig, ModDB, ModQuery, ModQueryResult, ModType};
 use pob_data_gen::display::DisplayData;
 
+use super::breakdown_index::breakdown_cell;
 use super::sidebar_tests::pairs;
 use super::{CalcSectionView, calc_sections};
-use crate::evaluate::{CalcsSkillTarget, UnifiedCalcOutput, calcs_view};
+use crate::evaluate::{CalcsSkillTarget, UnifiedCalcOutput, calcs_view, sidebar_breakdown};
 use crate::tests::bundle;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -186,6 +187,123 @@ fn the_calcs_tab_has_the_breakdowns_of_the_calculation() -> TestResult {
         .get("FireResist")
         .ok_or("no breakdown")?;
     assert_eq!(fire.lines, ["Min: -200%", "Max: 75%", "Total: -60%"]);
+    Ok(())
+}
+
+/// Upstream shows the whole breakdown of the first Calcs cell of the breakdown of a sidebar stat
+/// (`GetSidebarBreakdown`).
+#[test]
+fn a_sidebar_stat_shows_the_breakdown_of_its_calcs_cell() -> TestResult {
+    let doc = BuildDocument::parse(
+        "<PathOfBuilding><Build level=\"10\" className=\"Marauder\" mainSocketGroup=\"1\"/>\
+         <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree></PathOfBuilding>",
+    )?;
+    let bundle = bundle(Game::Poe1)?;
+    let life = sidebar_breakdown(&doc, &bundle, "Life")?.ok_or("no breakdown")?;
+    let modifiers = life.parts.last().ok_or("no part")?;
+    assert_eq!(
+        (life.label.as_str(), modifiers.label.as_deref()),
+        ("Total", Some("Modifiers"))
+    );
+    assert_ne!(modifiers.mods, [] as [BreakdownEntry; 0]);
+    // Missing breakdowns and missing minions return `None`.
+    assert_eq!(sidebar_breakdown(&doc, &bundle, "NoSuchStat")?, None);
+    assert_eq!(sidebar_breakdown(&doc, &bundle, "")?, None);
+    assert_eq!(sidebar_breakdown(&doc, &bundle, "Minion.Life")?, None);
+    Ok(())
+}
+
+/// Upstream marks `Base from Armours` (`gearOnly`) with `skipSideBarIndex`, so sidebar breakdowns
+/// for Energy Shield, Armour, and Evasion resolve to `Total` instead of the gear-only row.
+#[test]
+fn sidebar_breakdown_skips_gear_only_rows_for_total() -> TestResult {
+    let mut data = pob_fixtures::display(Game::Poe1)?;
+    let rows = &mut data.calc_sections[1].sub_sections[0].rows;
+    let mut base_from_armours = rows[1].clone();
+    base_from_armours.label = Some("Base from Armours".to_owned());
+    base_from_armours.cells[0].entries.truncate(1);
+    base_from_armours.cells[0].entries[0].gear_only = true;
+    rows.insert(1, base_from_armours);
+
+    let cell_id = breakdown_cell(&data, "Life").ok_or("no breakdown cell")?;
+    assert_eq!(cell_id, "1.0.2.0");
+
+    let mut output = UnifiedCalcOutput::poe1_stats([("Life", 100.0)]);
+    output.breakdowns.set_breakdown(
+        "Life",
+        CalcBreakdown {
+            lines: vec!["100 (base)".to_owned()],
+            ..CalcBreakdown::default()
+        },
+    );
+    let sections = calc_sections(&output, false, HashMap::new());
+    let cell = sections
+        .cell_breakdown(&data, &cell_id)
+        .ok_or("no cell breakdown")?;
+    assert_eq!(cell.label, "Total");
+    let breakdown = cell.parts[0]
+        .breakdown
+        .as_ref()
+        .ok_or("no breakdown part")?;
+    assert_eq!(breakdown.lines, ["100 (base)"]);
+    Ok(())
+}
+
+/// `BuildDisplayStats.lua` sets `breakdown = "PreEffectiveCritChance"`, which has no Calcs cell;
+/// upstream `GetSidebarBreakdown` falls back to the actor's recorded breakdown.
+#[test]
+fn pre_effective_crit_chance_falls_back_to_direct_breakdown() -> TestResult {
+    let mut spell = crate::state::spell_skill("Arc", 10.0, &[], &serde_json::json!([]));
+    spell["levels"][0]["crit_chance"] = serde_json::json!(5.0);
+    spell["stat_sets"][0]["levels"][0]["crit_chance"] = serde_json::json!(5.0);
+    for (game, root, class, mods) in [
+        (
+            Game::Poe1,
+            "PathOfBuilding",
+            "Marauder",
+            "100% increased Critical Strike Chance",
+        ),
+        (
+            Game::Poe2,
+            "PathOfBuilding2",
+            "Sorceress",
+            "100% increased Critical Hit Chance",
+        ),
+    ] {
+        let doc = BuildDocument::parse(&format!(
+            "<{root}><Build level=\"10\" className=\"{class}\" mainSocketGroup=\"1\"/>\
+             <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"\"/></Tree>\
+             <Skills activeSkillSet=\"1\"><SkillSet id=\"1\"><Skill enabled=\"true\">\
+             <Gem nameSpec=\"Arc\" skillId=\"Arc\" enabled=\"true\" level=\"1\" quality=\"0\"/>\
+             </Skill></SkillSet></Skills>\
+             <Config><Input name=\"customMods\" string=\"{mods}\"/></Config></{root}>"
+        ))?;
+        let mut bundle = bundle(game)?;
+        bundle.data =
+            serde_json::from_value(pob_fixtures::complete_game_data(serde_json::json!({
+                "game": game,
+                "upstream_commit": "test",
+                "bases": [],
+                "gems": [],
+                "skills": [spell],
+            })))?;
+        assert_eq!(
+            breakdown_cell(&bundle.display, "PreEffectiveCritChance"),
+            None
+        );
+        let crit = sidebar_breakdown(&doc, &bundle, "PreEffectiveCritChance")?
+            .ok_or_else(|| format!("missing PreEffectiveCritChance breakdown for {game:?}"))?;
+        assert_eq!(crit.parts.len(), 1);
+        let lines = &crit.parts[0]
+            .breakdown
+            .as_ref()
+            .ok_or("missing recorded breakdown")?
+            .lines;
+        assert!(
+            !lines.is_empty(),
+            "expected PreEffectiveCritChance breakdown lines for {game:?}"
+        );
+    }
     Ok(())
 }
 
