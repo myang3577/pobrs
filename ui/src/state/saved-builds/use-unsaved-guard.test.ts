@@ -121,24 +121,28 @@ describe("game switch guard", () => {
     expect(textOf("Build notes")).toBe("Draft");
   });
 
-  it("drops a custom modifier draft only when the user confirms", async () => {
+  it("drops unsaved custom modifiers only when the user confirms", async () => {
     await renderApp();
     openTab("Configuration");
-    typeInto("Custom modifier lines", "+5 to Strength");
+    typeInto("Default modifiers", "+5 to Strength");
+    await screen.findByText("Unsaved changes");
     switchGame("PoE 2");
     await answerDialog("Don't Save");
     await findActiveGame("PoE 2");
     switchGame("PoE 1");
     await findActiveGame("PoE 1");
-    expect(textOf("Custom modifier lines")).toBe("");
-    expect(screen.queryByText("Unsaved draft")).toBeNull();
+    expect(textOf("Default modifiers")).toBe("");
   });
 
-  it("does not ask after a draft is typed back to the saved text", async () => {
+  it("does not ask after custom modifiers are edited back to the saved text", async () => {
     await renderApp();
     openTab("Configuration");
-    typeInto("Custom modifier lines", "+5 to Strength");
-    typeInto("Custom modifier lines", "");
+    typeInto("Default modifiers", "+5 to Strength");
+    await screen.findByText("Unsaved changes");
+    typeInto("Default modifiers", "");
+    await vi.waitFor(() => {
+      expect(screen.queryByText("Unsaved changes")).toBeNull();
+    });
     switchGame("PoE 2");
     await expect(findActiveGame("PoE 2")).resolves.toBeInstanceOf(HTMLElement);
   });

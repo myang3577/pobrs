@@ -33,12 +33,8 @@ import {
 } from "./build-files/mock-history";
 import {
   changeClass,
-  editParty,
-  previewMockConfigCheck,
-  removeConfig,
+  createConfigMockCommands,
   setCharacterChoices,
-  setConfig,
-  setCustomModBlocks,
   setHeader,
   withClassState,
 } from "./mock-edits";
@@ -90,7 +86,7 @@ function recalculateNext(current: BuildView, edited: BuildView): BuildView {
   const recalculated = recalculate(
     withClassState(withInherited),
     baseStats,
-    demoTree(current.game),
+    current.evaluated ? demoTree(current.game) : undefined,
   );
   return syncBuildTreeSpecUsage(copySetSnapshots(withInherited, recalculated));
 }
@@ -224,6 +220,7 @@ function createMockClient(): IpcClient {
   };
   return {
     isMock: true,
+    ...createConfigMockCommands({ edit, loaded: state.loaded, runPreview }),
     ...createItemMockCommands(edit, {
       activeGame: () => state.build?.game ?? state.activeGame,
       loaded: state.loaded,
@@ -261,8 +258,6 @@ function createMockClient(): IpcClient {
       runPreview((ctx) => compareItem(ctx.build, { item, slot }, ctx)),
     rankItems: async (stat, texts, slot) =>
       runPreview((ctx) => rankItems(ctx.build, { slot, stat, texts }, ctx)),
-    previewConfigCheck: async (id, value) =>
-      runPreview((ctx) => previewMockConfigCheck(ctx, id, value)),
     previewEquipItem: async (slot, rawText) =>
       runPreview((ctx) => previewItemDiff(ctx.build, { mode: "equip", rawText, slot }, ctx)),
     previewUpdateItemText: async (slot, rawText) =>
@@ -272,15 +267,11 @@ function createMockClient(): IpcClient {
     getTreeViewportData: async (game) => (state.loaded.has(game) ? demoTree(game) : undefined),
     importBuild: async (input, target) => importInto(state, input, target),
     exportBuild: async () => exportOf(requireBuild(state)),
-    removeConfigInput: async (name) => edit((build) => removeConfig(build, name)),
     setBuildHeader: async (input) => edit((build) => setHeader(build, input)),
     changeClass: async (input) => edit((build) => changeClass(build, input)),
     setSecondaryAscendancy: async (id) => edit((build) => ({ ...build, secondary_ascendancy: id })),
     setCharacterChoices: async (input) => edit((build) => setCharacterChoices(build, input)),
-    setConfigInput: async (name, value) => edit((build) => setConfig(build, name, value)),
-    setCustomModBlocks: async (blocks) => edit((build) => setCustomModBlocks(build, blocks)),
     updateNotes: async (notes) => edit((build) => ({ ...build, notes })),
-    editParty: async (partyEdit) => edit((build) => editParty(build, partyEdit)),
     loadGameData: async (game, dir) => loadInto(state, game, dir),
     setViewState: async (change) => {
       state.build = withViewStateChange(state.history, requireBuild(state), change);

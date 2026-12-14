@@ -20,6 +20,9 @@ interface ConfigTabProps {
   readonly buildGeneration: number;
   readonly drafts: TabDrafts;
   readonly previewConfigCheck: IpcClient["previewConfigCheck"];
+  readonly previewCustomModBlock: IpcClient["previewCustomModBlock"];
+  readonly checkCustomModLines: IpcClient["checkCustomModLines"];
+  readonly listModBrowserEntries: IpcClient["listModBrowserEntries"];
   readonly listConfigOptions: (game: Game) => Promise<readonly ConfigSection[]>;
 }
 
@@ -36,6 +39,9 @@ function ConfigTab(props: ConfigTabProps): JSX.Element {
     drafts,
     listConfigOptions,
     previewConfigCheck,
+    previewCustomModBlock,
+    checkCustomModLines,
+    listModBrowserEntries,
   } = props;
   const sections = useGameList(listConfigOptions, game, {
     enabled: build !== undefined,
@@ -60,11 +66,16 @@ function ConfigTab(props: ConfigTabProps): JSX.Element {
       {build?.game === game && sections.status !== "loading" && (
         <ConfigCatalog
           build={build}
+          game={game}
+          loaded={loaded}
           sections={sections.items}
           edits={edits}
           buildGeneration={buildGeneration}
           drafts={drafts}
           preview={previewConfigCheck}
+          previewCustomModBlock={previewCustomModBlock}
+          checkCustomModLines={checkCustomModLines}
+          listModBrowserEntries={listModBrowserEntries}
         />
       )}
     </section>

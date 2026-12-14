@@ -24,6 +24,9 @@ const PANELS: Readonly<
       drafts={workbench.drafts}
       listConfigOptions={workbench.listConfigOptions}
       previewConfigCheck={workbench.previewConfigCheck}
+      previewCustomModBlock={workbench.previewCustomModBlock}
+      checkCustomModLines={workbench.checkCustomModLines}
+      listModBrowserEntries={workbench.listModBrowserEntries}
     />
   ),
   Import: ({

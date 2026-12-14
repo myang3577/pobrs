@@ -24,6 +24,7 @@ interface OptionFilter {
 }
 
 const NONE = 0;
+const CUSTOM_MODIFIERS_SECTION = "Custom Modifiers";
 
 type Eligibility = (id: string, excluded: boolean) => boolean;
 
@@ -91,7 +92,8 @@ function sectionRows(
 /**
  * The rows that show in each section, in upstream order: the rows that the build uses, the rows
  * that Show All exposes, and the options with a changed value that the build does not use, which
- * are invalid. Sections without rows are left out.
+ * are invalid. Sections without rows are left out, except `Custom Modifiers`, which stays visible
+ * at its upstream position regardless of search.
  */
 function visibleSections(
   sections: readonly ConfigSection[],
@@ -99,6 +101,9 @@ function visibleSections(
   filter: OptionFilter,
 ): readonly CatalogSection[] {
   return sections.flatMap((section) => {
+    if (section.name === CUSTOM_MODIFIERS_SECTION) {
+      return [{ column: section.column, name: section.name, rows: [] }];
+    }
     const rows = sectionRows(section, build, filter);
     if (rows.length === NONE) {
       return [];
@@ -107,5 +112,5 @@ function visibleSections(
   });
 }
 
-export { isHeading, visibleSections };
+export { CUSTOM_MODIFIERS_SECTION, isHeading, visibleSections };
 export type { CatalogRow, CatalogSection, VisibleOption };

@@ -204,31 +204,34 @@ test("searches the Configuration tab and shows all configurations", async ({ pag
   await expect(power).toBeVisible();
 });
 
-test("manages multi-block Custom Modifiers with add, rename, toggle, apply, and remove", async ({
+test("manages multi-block Custom Modifiers with Mod Browser, rename, toggle, and delete", async ({
   page,
 }) => {
   await openBuildOnTab(page, "Configuration");
 
-  await page.getByLabel("Block 1 title").fill("Core Buffs");
-  await page.getByLabel("Custom modifier lines").fill("+50 to maximum Life");
-  await page.getByRole("button", { name: "Add block" }).click();
-
-  const secondBlock = page.getByTestId("custom-mod-block-1");
-  await secondBlock.getByLabel("Block 2 title").fill("Optional Buffs");
-  await secondBlock.getByLabel("Custom modifier lines").fill("+100 to maximum Life");
-  await secondBlock.getByRole("checkbox", { name: "Enable Optional Buffs" }).uncheck();
-
-  await page.getByRole("button", { name: "Apply modifiers" }).click();
+  await page.getByLabel("Group 1 title").fill("Core Buffs");
+  await page.getByRole("button", { exact: true, name: "Add Mod" }).click();
+  const browser = page.getByRole("dialog", { name: "Mod Browser" });
+  await browser.getByLabel("Search:").fill("maximum life");
+  await browser.getByRole("option", { name: "+50 to maximum Life" }).click();
+  await browser.getByRole("button", { name: "Add" }).click();
+  await expect(browser).toBeHidden();
   await expectSidebarStat(page, "Total Life", "4,260");
 
-  // Enable the second block and re-apply to confirm both blocks sum.
-  await secondBlock.getByRole("checkbox", { name: "Enable Optional Buffs" }).check();
-  await page.getByRole("button", { name: "Apply modifiers" }).click();
+  await page.getByRole("button", { name: "Add Mod Group" }).click();
+  const secondBlock = page.getByTestId("custom-mod-block-1");
+  await secondBlock.getByLabel("Group 2 title").fill("Optional Buffs");
+  await secondBlock.getByLabel("Optional Buffs modifiers").fill("+100 to maximum Life");
   await expectSidebarStat(page, "Total Life", "4,360");
 
-  // Remove the second block and apply.
-  await secondBlock.getByRole("button", { name: "Remove Optional Buffs" }).click();
-  await page.getByRole("button", { name: "Apply modifiers" }).click();
+  // Disable the second block to confirm only the first block contributes.
+  await secondBlock.getByRole("checkbox", { name: "Enable Optional Buffs" }).uncheck();
+  await expectSidebarStat(page, "Total Life", "4,260");
+
+  // Re-enable, then delete the second block.
+  await secondBlock.getByRole("checkbox", { name: "Enable Optional Buffs" }).check();
+  await expectSidebarStat(page, "Total Life", "4,360");
+  await secondBlock.getByRole("button", { name: "Delete Optional Buffs" }).click();
   await expectSidebarStat(page, "Total Life", "4,260");
 });
 

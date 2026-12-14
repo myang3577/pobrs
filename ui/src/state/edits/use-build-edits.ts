@@ -93,6 +93,10 @@ interface BuildEdits
   readonly handleSetConfig: (name: string, value: ConfigValue) => Promise<boolean>;
   readonly handleRemoveConfig: (name: string) => Promise<boolean>;
   readonly handleSetCustomModBlocks: (blocks: readonly CustomModBlockView[]) => Promise<boolean>;
+  /** Saves the custom modifier blocks that `read` returns when earlier edits finish. */
+  readonly handleSaveCustomModBlocks: (
+    read: () => readonly CustomModBlockView[],
+  ) => Promise<boolean>;
   readonly handleEditParty: (edit: PartyEdit) => Promise<boolean>;
   /** Saves the notes that `read` returns when the edits before it are done. */
   readonly handleSaveNotes: (read: () => string) => Promise<boolean>;
@@ -140,6 +144,11 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleRemoveSkillGroup: async (groupIndex) =>
         edit(async () => client.removeSkillGroup(groupIndex)),
       handleResetTree: async () => edit(async () => client.resetTree()),
+      handleSaveCustomModBlocks: async (read) =>
+        editBatch(async (apply) => {
+          apply(await client.setCustomModBlocks(read()));
+          return true;
+        }),
       // The notes of a build that a load replaced first must not go to the new build.
       handleSaveNotes: async (read) =>
         editBatch(async (apply) => {

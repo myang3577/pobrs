@@ -95,3 +95,19 @@ pub(crate) async fn preview_config_check(
     })
     .await
 }
+
+/// The stat change of toggling a custom modifier block, without a change to the build.
+#[tauri::command]
+pub(crate) async fn preview_custom_mod_block(
+    index: usize,
+    enabled: bool,
+    state: State<'_, DesktopState>,
+) -> Result<Vec<StatDelta>, String> {
+    run_blocking(state, move |desktop| {
+        desktop
+            .lock()?
+            .preview_custom_mod_block(index, enabled)
+            .map_err(|error| error.to_string())
+    })
+    .await
+}

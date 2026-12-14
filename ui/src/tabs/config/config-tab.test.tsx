@@ -16,7 +16,6 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { ConfigNumberInput } from "./ConfigNumberInput";
-import { CustomModifiers } from "./CustomModifiers";
 import type { IpcClient } from "../../backend/types";
 import { createElement } from "react";
 
@@ -77,7 +76,13 @@ describe("config tab", () => {
       (heading) => heading.textContent,
     );
 
-    expect(headings).toStrictEqual(["General", "Skill Options", "When In Combat", "Enemy Stats"]);
+    expect(headings).toStrictEqual([
+      "General",
+      "Skill Options",
+      "When In Combat",
+      "Enemy Stats",
+      "Custom Modifiers",
+    ]);
     expect(screen.getByRole("region", { name: "Configuration" })).toBeInstanceOf(HTMLElement);
     fireEvent.click(screen.getByLabelText("Do you have Onslaught?"));
     await expectConfig(client, "buffOnslaught", "true");
@@ -86,17 +91,14 @@ describe("config tab", () => {
     });
   });
 
-  it("applies custom modifiers and recalculates stats", async () => {
+  it("applies custom modifiers live and recalculates stats", async () => {
     const client = await openConfig();
-    const apply = screen.getByRole<HTMLButtonElement>("button", { name: "Apply modifiers" });
     const sidebar = within(screen.getByRole("complementary", { name: "Build stats" }));
 
-    expect(apply.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("Custom modifier lines"), {
+    expect(screen.queryByRole("button", { name: "Apply modifiers" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Default modifiers"), {
       target: { value: CUSTOM_MODS },
     });
-    expect(apply.disabled).toBe(false);
-    fireEvent.click(apply);
     await vi.waitFor(async () => {
       const build = await currentBuild(client);
       expect(build.custom_mod_blocks).toStrictEqual([
@@ -190,37 +192,35 @@ describe("config tab", () => {
   });
 });
 
-describe(CustomModifiers, () => {
-  it("puts each section in its column of upstream", async () => {
+describe("config layout and inputs", () => {
+  it("puts each section in its column of upstream, including Custom Modifiers", async () => {
     await openConfig();
     const columns = [...document.querySelectorAll<HTMLElement>(".config-section")].map(
       (section) => section.dataset["column"],
     );
-    expect(columns).toStrictEqual(["1", "2", "1", "3"]);
+    expect(columns).toStrictEqual(["1", "2", "1", "3", "1"]);
+  });
+
+  it("places Custom Modifiers before Quest Rewards in PoE 2", async () => {
+    await renderApp();
+    await loadData("PoE 2");
+    await importBuild(POE2_XML);
+    await openConfigTab();
+    const headings = [...document.querySelectorAll(".config-section summary")].map(
+      (heading) => heading.textContent,
+    );
+    expect(headings).toStrictEqual([
+      "When In Combat",
+      "For Effective DPS",
+      "Enemy Stats",
+      "Custom Modifiers",
+      "Quest Rewards",
+    ]);
   });
 
   it("lets a decimal field take any decimal", () => {
     const onCommit = vi.fn<(value: number) => Promise<boolean>>().mockResolvedValue(true);
     render(createElement(ConfigNumberInput, { integer: false, name: "Rate", onCommit, value: "" }));
     expect(screen.getByLabelText<HTMLInputElement>("Rate").step).toBe("any");
-  });
-
-  it("keeps Apply disabled for an unchanged empty Default custom modifier block", () => {
-    const onApply = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
-    render(
-      createElement(CustomModifiers, {
-        draftScope: "1",
-        draftSlot: {
-          clear: vi.fn<() => void>(),
-          has: vi.fn<() => boolean>(),
-          read: vi.fn<() => undefined>(),
-          write: vi.fn<() => void>(),
-        },
-        onApply,
-        saved: [{ enabled: true, text: "", title: "Default" }],
-      }),
-    );
-    const apply = screen.getByRole<HTMLButtonElement>("button", { name: "Apply modifiers" });
-    expect(apply.disabled).toBe(true);
   });
 });
