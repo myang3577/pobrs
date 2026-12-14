@@ -5,7 +5,7 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 import type { BuildView, GemView, ItemView, SkillGroupView } from "../../types";
-import { initialPoe2Fields, mockActiveSkills } from "../skill-groups";
+import { initialPoe2Fields, mockGroupSkills } from "../skill-groups";
 
 /** A skill that an equipped item grants. */
 interface Grant {
@@ -63,7 +63,7 @@ function grantedGem(grant: Grant): GemView {
 function grantedGroup(build: BuildView, grant: Grant): SkillGroupView {
   const gems = [grantedGem(grant)];
   return {
-    ...mockActiveSkills(gems),
+    ...mockGroupSkills("", gems),
     ...initialPoe2Fields(build),
     enabled: true,
     gems,

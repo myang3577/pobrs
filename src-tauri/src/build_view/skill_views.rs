@@ -3,8 +3,8 @@
 use pob_app::{
     GemCorruption, GroupSource, GroupSpiritReservation, GroupWeaponSets, OptimiseSockets,
     gem_is_persistent_buff, gem_is_support, gem_part_count, gem_skill, gem_spec_color,
-    group_active_skill_options, group_source, is_granted_gem, optimise_sockets_states,
-    vaal_gem_skills,
+    group_active_skill_options, group_display_label, group_source, is_granted_gem,
+    optimise_sockets_states, vaal_gem_skills,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, SkillGroup};
@@ -74,6 +74,9 @@ pub struct SkillGroupView {
     pub slot: Option<String>,
     /// User label.
     pub label: Option<String>,
+    /// The label that lists show (upstream `displayLabel`): the user label, or the name of each
+    /// enabled active gem, or `<No active skills>`.
+    pub display_label: String,
     /// Imbued support gem name (`PoE` 1).
     pub imbued_support: Option<String>,
     /// Source of a generated group, for example `Item:10:Name`. Item groups cannot have an imbued
@@ -177,6 +180,7 @@ fn skill_group_view(
         include_in_full_dps: group.include_in_full_dps,
         slot: group.slot.clone(),
         label: group.label.clone(),
+        display_label: group_display_label(game, data, group),
         imbued_support: group.imbued_support.clone(),
         source: group.source.clone(),
         granted_by: group_source(tree, group),

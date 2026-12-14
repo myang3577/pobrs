@@ -18,7 +18,7 @@ import {
   classesForGame,
 } from "../header/game-metadata";
 import { findMockGem, mockGemPartCount } from "./mock-build/gems";
-import { initialPoe2Fields, mockActiveSkills, updateGroup } from "./mock-build/skill-groups";
+import { initialPoe2Fields, mockGroupSkills, updateGroup } from "./mock-build/skill-groups";
 import type { ChoiceOption } from "../header/game-metadata";
 import { mockDefaultGemLevel } from "./mock-build/gems/options";
 import { updateGemAt } from "./mock-build/gem-edits";
@@ -127,9 +127,7 @@ function setMainSocketGroup(build: BuildView, mainSocketGroup: number): BuildVie
 
 function addSkillGroup(build: BuildView, label: string | null, slot: string | null): BuildView {
   const nextGroup: SkillGroupView = {
-    active_skill_gems: [],
-    active_skill_part_counts: [],
-    active_skills: [],
+    ...mockGroupSkills(normalizeOptional(label), []),
     enabled: true,
     gems: [],
     granted_by: null,
@@ -192,7 +190,7 @@ function addGem(build: BuildView, input: AddGemInput): BuildView {
         vaal_skills: [],
       },
     ];
-    return { ...group, ...mockActiveSkills(gems), gems };
+    return { ...group, ...mockGroupSkills(group.label, gems), gems };
   });
 }
 
@@ -218,7 +216,7 @@ function toggleGem(build: BuildView, groupIndex: number, gemIndex: number): Buil
   }));
   return updateGroup(toggled, groupIndex, (group) => ({
     ...group,
-    ...mockActiveSkills(group.gems),
+    ...mockGroupSkills(group.label, group.gems),
   }));
 }
 
@@ -228,7 +226,7 @@ function removeGem(build: BuildView, groupIndex: number, gemIndex: number): Buil
       throw new Error(`gem ${gemIndex} of skill group ${groupIndex} not found in the active build`);
     }
     const gems = group.gems.filter((_gem, index) => index !== gemIndex);
-    return { ...group, ...mockActiveSkills(gems), gems };
+    return { ...group, ...mockGroupSkills(group.label, gems), gems };
   });
 }
 

@@ -1,4 +1,5 @@
-//! Tests for backend-computed `SkillGroupView.active_skills` and `GemView.is_support`.
+//! Tests for backend-computed `SkillGroupView.active_skills`, `SkillGroupView.display_label`, and
+//! `GemView.is_support`.
 
 use std::sync::Arc;
 
@@ -100,6 +101,10 @@ fn vaal_gem_yields_two_active_skills_and_selects_index_two() -> TestResult {
         initial.skills[0].active_skills,
         vec!["Vaal Fireball", "Fireball", "Arc"]
     );
+    assert_eq!(
+        initial.skills[0].display_label, "Vaal Fireball, Arc",
+        "the label names a Vaal gem once, by its Vaal skill, and omits supports"
+    );
     assert!(!initial.skills[0].gems[0].is_support);
     assert!(initial.skills[0].gems[2].is_support);
 
@@ -137,6 +142,30 @@ fn single_vaal_gem_exposes_both_active_skills_for_selection() -> TestResult {
 }
 
 #[test]
+fn display_label_is_the_user_label_or_no_active_skills_for_supports_only() -> TestResult {
+    let data = poe1_vaal_data()?;
+    let view = view_for_xml(
+        "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/>\
+         <Skills activeSkillSet=\"1\"><SkillSet id=\"1\">\
+         <Skill enabled=\"true\" label=\" \">\
+         <Gem nameSpec=\"Added Fire Damage Support\" gemId=\"Gems/AddedFire\" skillId=\"SupportAddedFire\" enabled=\"true\"/>\
+         <Gem nameSpec=\"Arc\" gemId=\"Gems/Arc\" skillId=\"Arc\" enabled=\"false\"/>\
+         </Skill>\
+         <Skill enabled=\"true\" label=\"Clear\">\
+         <Gem nameSpec=\"Arc\" gemId=\"Gems/Arc\" skillId=\"Arc\" enabled=\"true\"/>\
+         </Skill></SkillSet></Skills></PathOfBuilding>",
+        &data,
+    )?;
+    let labels: Vec<&str> = view
+        .skills
+        .iter()
+        .map(|group| group.display_label.as_str())
+        .collect();
+    assert_eq!(labels, vec!["<No active skills>", "Clear"]);
+    Ok(())
+}
+
+#[test]
 fn poe2_resolves_active_skills_and_marks_unsuffixed_supports() -> TestResult {
     let data: GameDataBundle = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe2",
@@ -160,6 +189,7 @@ fn poe2_resolves_active_skills_and_marks_unsuffixed_supports() -> TestResult {
         &data,
     )?;
     assert_eq!(view.skills[0].active_skills, vec!["Ball Lightning"]);
+    assert_eq!(view.skills[0].display_label, "Ball Lightning");
     assert!(!view.skills[0].gems[0].is_support);
     assert!(view.skills[0].gems[1].is_support);
     Ok(())
@@ -227,6 +257,7 @@ fn unloaded_data_falls_back_to_enabled_non_support_gem_names() -> TestResult {
         &mut ItemViewCache::default(),
     )?;
     assert_eq!(view.skills[0].active_skills, vec!["Cleave"]);
+    assert_eq!(view.skills[0].display_label, "Cleave");
     assert!(view.skills[0].gems[2].is_support);
     assert_eq!(view.skills[0].spirit_reserved_flat, None);
     assert_eq!(view.skills[0].spirit_reserved_percent, None);

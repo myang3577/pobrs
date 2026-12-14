@@ -104,6 +104,7 @@ function parseSkillGroupView(value: unknown, command: string, index: number): Sk
     active_skill_gems: parseNumberArray(obj, "active_skill_gems", command),
     active_skill_part_counts: activeSkillPartCounts,
     active_skills: activeSkills,
+    display_label: expectString(obj, "display_label", command),
     enabled: expectBoolean(obj, "enabled", command),
     gems,
     granted_by: parseGroupSource(obj["granted_by"], command),

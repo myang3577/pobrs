@@ -11,7 +11,6 @@ import type { BuildView, ComparedEdit } from "../../../backend/types";
 import { HeaderSelect } from "../../../header/HeaderSelect";
 import type { JSX } from "react";
 import { SkillChoiceControls } from "../../../shared/skill-choices/SkillChoiceControls";
-import { groupDisplayLabel } from "../skills/group-display-label";
 import { numberedOptions } from "../../../shared/skill-choices/numbered-options";
 
 interface CompareSkillBarProps {
@@ -36,7 +35,7 @@ function CompareSkillBar({ build, onEdit }: CompareSkillBarProps): JSX.Element {
           build.skills.length === 0
             ? [{ label: "<No skills added yet>", value: "" }]
             : build.skills.map((skill, index) => ({
-                label: groupDisplayLabel(skill, index),
+                label: skill.display_label,
                 value: String(index + 1),
               }))
         }

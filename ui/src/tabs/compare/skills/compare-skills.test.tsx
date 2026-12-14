@@ -89,12 +89,13 @@ describe("skills view of the compare tab", () => {
     expect(support.closest("li")?.dataset["highlighted"]).toBe("false");
   });
 
-  it("shows slot icons in PoE 1, joins active_skills in headings, and omits PoE 2 support levels", () => {
+  it("shows slot icons in PoE 1, display labels in headings, and omits PoE 2 support levels", () => {
     const poe1 = demoBuild("poe1", true);
     const poe1Group = firstDemoGroup(poe1);
     const unlabeled = {
       ...poe1Group,
-      active_skills: ["Fireball", "Arc"],
+      active_skills: ["Vaal Fireball", "Fireball", "Arc"],
+      display_label: "Vaal Fireball, Arc",
       label: null,
       slot: "Helmet",
     };
@@ -130,7 +131,7 @@ describe("skills view of the compare tab", () => {
       text: screen.getByRole("list").textContent,
     }).toStrictEqual({
       hasIcon: true,
-      heading: "Fireball, Arc (Helmet)",
+      heading: "Vaal Fireball, Arc (Helmet)",
       text: "Cleave 20/20Melee Physical Damage 20/0",
     });
 
@@ -142,5 +143,43 @@ describe("skills view of the compare tab", () => {
       hasIcon: false,
       text: "Cleave 20/20Melee Physical Damage 0",
     });
+  });
+
+  it("indents a PoE 1 heading without a slot by the icon box and names a supports-only group", () => {
+    const poe1 = demoBuild("poe1", true);
+    const supports = {
+      ...firstDemoGroup(poe1),
+      active_skills: [],
+      display_label: "<No active skills>",
+      label: null,
+      slot: null,
+    };
+    const highlight = {
+      handleHover: vi.fn<() => void>(),
+      handleHoverEnd: vi.fn<() => void>(),
+      highlighted: new Set<never>(),
+    };
+    function renderFor(game: "poe1" | "poe2"): JSX.Element {
+      return (
+        <GroupColumn
+          game={game}
+          groups={[supports]}
+          items={poe1.items}
+          index={0}
+          gems={[]}
+          side="Primary"
+          highlight={highlight}
+        />
+      );
+    }
+    const { container, rerender } = render(renderFor("poe1"));
+    const heading = screen.getByRole("heading");
+    expect({
+      box: heading.querySelector(".compare-group-heading-icon")?.childElementCount,
+      text: heading.textContent,
+    }).toStrictEqual({ box: 0, text: "<No active skills>" });
+
+    rerender(renderFor("poe2"));
+    expect(container.querySelector(".compare-group-heading-icon")).toBeNull();
   });
 });

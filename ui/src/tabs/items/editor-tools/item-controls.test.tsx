@@ -104,6 +104,7 @@ function makeSkillGroup(overrides: Partial<SkillGroupView> = {}): SkillGroupView
     active_skill_gems: [0],
     active_skill_part_counts: [0],
     active_skills: ["Blasphemy"],
+    display_label: "Aura Group",
     enabled: true,
     gems: [],
     granted_by: null,

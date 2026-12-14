@@ -3291,10 +3291,12 @@ button.danger {
   margin: 0.8rem 0 0.4rem;
 }
 
+/* At the pointer or the focused name, above the page, as upstream draws it at the cursor. */
 .compare-power-tooltip {
-  position: relative;
-  margin-top: 0.4rem;
+  position: fixed;
+  z-index: 40;
   max-width: 26rem;
+  pointer-events: none;
 }
 
 .compare-import,
@@ -3381,6 +3383,13 @@ button.danger {
   display: inline-flex;
   align-items: center;
   gap: 2px;
+}
+
+.compare-group-heading-icon {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
 }
 
 .compare-group-heading .slot-silhouette-icon {

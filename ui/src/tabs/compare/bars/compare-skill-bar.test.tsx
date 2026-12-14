@@ -67,20 +67,24 @@ describe("compare skill bar", () => {
     ]).toHaveLength(3);
   });
 
-  it("joins active_skills for unlabeled groups and shows <No skills added yet> when empty", () => {
+  it("lists the display label of each group, not its active skill choices", () => {
     const base = demoBuild("poe1", true);
     const template = firstSkillGroup(base);
     const build = {
       ...base,
       skills: [
-        { ...template, active_skills: ["Fireball", "Arc"], label: null },
-        { ...template, active_skills: [], label: null },
-        { ...template, active_skills: [], gems: [], label: null },
+        {
+          ...template,
+          active_skills: ["Vaal Fireball", "Fireball", "Arc"],
+          display_label: "Vaal Fireball, Arc",
+          label: null,
+        },
+        { ...template, active_skills: [], display_label: "<No active skills>", label: null },
       ],
     };
     const { rerender } = render(<CompareSkillBar build={build} onEdit={NO_EDIT} />);
     const select = screen.getByLabelText<HTMLSelectElement>("Compared main skill");
-    expect(optionTexts(select)).toStrictEqual(["Fireball, Arc", "Cleave", "Group 3"]);
+    expect(optionTexts(select)).toStrictEqual(["Vaal Fireball, Arc", "<No active skills>"]);
 
     rerender(<CompareSkillBar build={{ ...base, skills: [] }} onEdit={NO_EDIT} />);
     expect(

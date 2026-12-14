@@ -1,16 +1,18 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
-// An empty list has length 0, column count is 5, and a short ternary picks the color class.
+// An empty list has length 0, column count is 5, and short ternaries pick the shown rows.
 /* oxlint-disable eslint/no-magic-numbers, eslint/no-ternary */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BuildView, ComparePowerRow, TreeGraphView } from "../../../backend/types";
-import { CATEGORY_LABELS, impactText, isBetter, perPointText, sortedRows } from "./power-rows";
+import type { CSSProperties, JSX } from "react";
 import type { PowerColumn, PowerStatFormat } from "./power-rows";
-import type { JSX } from "react";
+import { impactText, sortedRows } from "./power-rows";
 import { PowerRowTooltip } from "./PowerRowTooltip";
+import { PowerTableRow } from "./PowerTableRow";
 import { useState } from "react";
 
 interface PowerTableProps {
@@ -27,6 +29,12 @@ interface PowerTableProps {
 
 const COLUMN_COUNT = 5;
 
+/** The row with a shown tooltip, and the place of the tooltip. */
+interface HoveredRow {
+  readonly row: ComparePowerRow;
+  readonly position: CSSProperties;
+}
+
 /** The header of each column. The impact column has the label of the stat. */
 function columns(statLabel: string): readonly (readonly [PowerColumn | undefined, string])[] {
   return [
@@ -36,13 +44,6 @@ function columns(statLabel: string): readonly (readonly [PowerColumn | undefined
     ["points", "Points"],
     ["per_point", "Per Point"],
   ];
-}
-
-function hasTooltip(row: ComparePowerRow): boolean {
-  return (
-    (row.category === "tree" && row.node_id !== null) ||
-    (row.category === "item" && row.item_id !== null)
-  );
 }
 
 function rowKey(row: ComparePowerRow): string {
@@ -91,7 +92,7 @@ function PowerTable({
   compared,
   tree,
 }: PowerTableProps): JSX.Element {
-  const [hovered, setHovered] = useState<ComparePowerRow>();
+  const [hovered, setHovered] = useState<HoveredRow>();
   const shown =
     status === "ready"
       ? sortedRows(
@@ -100,7 +101,7 @@ function PowerTable({
         )
       : [];
   const activeHover =
-    hovered !== undefined && shown.some((row) => rowKey(row) === rowKey(hovered))
+    hovered !== undefined && shown.some((row) => rowKey(row) === rowKey(hovered.row))
       ? hovered
       : undefined;
   return (
@@ -128,51 +129,28 @@ function PowerTable({
         </thead>
         <tbody>
           {shown.length === 0 && statusCell(status)}
-          {shown.map((row) => {
-            const interactive = hasTooltip(row);
-            return (
-              <tr
-                key={rowKey(row)}
-                onMouseEnter={() => {
-                  if (interactive) {
-                    setHovered(row);
-                  }
-                }}
-                onMouseLeave={() => {
-                  setHovered(undefined);
-                }}
-              >
-                <td>{CATEGORY_LABELS[row.category]}</td>
-                <td className={`item-card-${(row.rarity ?? "").toLowerCase()} compare-item-name`}>
-                  {interactive ? (
-                    <button
-                      type="button"
-                      className="hover-label"
-                      onFocus={() => {
-                        setHovered(row);
-                      }}
-                      onBlur={() => {
-                        setHovered(undefined);
-                      }}
-                    >
-                      {row.name}
-                    </button>
-                  ) : (
-                    row.name
-                  )}
-                </td>
-                <td className={isBetter(row, format) ? "positive" : "negative"}>
-                  {impactText(row, format)}
-                </td>
-                <td>{row.points ?? ""}</td>
-                <td>{perPointText(row, format)}</td>
-              </tr>
-            );
-          })}
+          {shown.map((row) => (
+            <PowerTableRow
+              key={rowKey(row)}
+              row={row}
+              format={format}
+              onHover={(position) => {
+                setHovered({ position, row });
+              }}
+              onHoverEnd={() => {
+                setHovered(undefined);
+              }}
+            />
+          ))}
         </tbody>
       </table>
       {activeHover !== undefined && (
-        <PowerRowTooltip row={activeHover} compared={compared} tree={tree} />
+        <PowerRowTooltip
+          row={activeHover.row}
+          position={activeHover.position}
+          compared={compared}
+          tree={tree}
+        />
       )}
     </>
   );

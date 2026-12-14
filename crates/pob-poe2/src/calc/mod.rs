@@ -49,7 +49,7 @@ use skill::GemLimits;
 pub(crate) use skill::skill_type_id;
 pub use skill::{
     compatible_support_skill_ids, gem_data, gem_instance_stats, gem_states,
-    group_active_skill_entries, has_global_effect, with_granted_groups,
+    group_active_skill_entries, group_display_label, has_global_effect, with_granted_groups,
 };
 pub use tree::{
     disconnected_nodes, fixed_jewel_radii, node_granted_skills, passive_tree_annotations,

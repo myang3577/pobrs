@@ -10,7 +10,6 @@ import { GemList } from "./GemList";
 import type { JSX } from "react";
 import { SlotIcon } from "../../../assets/ui-art/SlotIcon";
 import type { SupportHighlight } from "./use-support-highlight";
-import { groupDisplayLabel } from "./group-display-label";
 
 interface GroupColumnProps {
   readonly game: Game;
@@ -25,12 +24,11 @@ interface GroupColumnProps {
 }
 
 /** `DisplayLabel (Slot)`, matching upstream `CompareTab:DrawSkills`. */
-function groupHeading(group: SkillGroupView, index: number): string {
-  const title = groupDisplayLabel(group, index);
+function groupHeading(group: SkillGroupView): string {
   if (group.slot === null || group.slot === "") {
-    return title;
+    return group.display_label;
   }
-  return `${title} (${group.slot})`;
+  return `${group.display_label} (${group.slot})`;
 }
 
 /** The non-empty slot of a group and the item equipped in it, if any. */
@@ -59,7 +57,7 @@ function GroupColumn({
   if (group === undefined || index === undefined) {
     return <div />;
   }
-  const label = groupHeading(group, index);
+  const label = groupHeading(group);
   const equipped = slotDetails(group, items);
   function hover(entry: GemEntry): void {
     if (group !== undefined && index !== undefined) {
@@ -75,8 +73,11 @@ function GroupColumn({
   return (
     <div data-enabled={group.enabled}>
       <h4 className="compare-group-heading">
-        {game === "poe1" && equipped !== undefined && (
-          <SlotIcon slot={equipped.slot} item={equipped.item} />
+        {game === "poe1" && (
+          // Upstream PoE 1 indents every heading by the icon box, with or without an icon.
+          <span className="compare-group-heading-icon">
+            {equipped !== undefined && <SlotIcon slot={equipped.slot} item={equipped.item} />}
+          </span>
         )}
         {label}
       </h4>

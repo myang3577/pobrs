@@ -101,6 +101,11 @@ fn conditions_read_flags_of_the_output() -> TestResult {
     assert_eq!(texts(&shown), pairs(&want));
     let cost = rows(&shown).next().ok_or("no cost")?;
     assert!(cost.negative && cost.lower_is_better);
+    let immune = rows(&shown).nth(1).ok_or("no immunity")?;
+    assert_eq!(
+        (immune.key.as_str(), immune.note.as_deref()),
+        ("ChaosResist:Immune", Some("Immune"))
+    );
     assert_eq!(
         shown.warnings,
         ["You do not have enough Mana to use: Arc, Orb"]
