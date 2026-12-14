@@ -52,7 +52,7 @@ function openId(open: boolean, id: string): string | undefined {
 }
 
 function SpecSelect(props: SpecSelectProps): JSX.Element {
-  const state = useSpecSelect(props);
+  const { bindAnchor, ...state } = useSpecSelect(props);
   const tooltip = useSpecTooltip(props.loadSpecTooltip, state.tooltipSpec, props.revision);
   const id = useId();
   const list = { active: state.activeIndex, id, pointed: state.pointed };
@@ -61,6 +61,7 @@ function SpecSelect(props: SpecSelectProps): JSX.Element {
   return (
     <SetSelector label="">
       <div
+        ref={bindAnchor}
         className="spec-select-anchor"
         onBlur={state.handleBlur}
         onMouseLeave={state.handleLeave}
@@ -80,27 +81,34 @@ function SpecSelect(props: SpecSelectProps): JSX.Element {
           {activeSpec !== undefined && specListText(activeSpec)}
         </button>
         {state.open && (
-          <div
-            id={id}
-            className="spec-options"
-            role="listbox"
-            tabIndex={OPTION_TAB_INDEX}
-            aria-label="Tree Spec"
-            onMouseOver={state.handleHoverOption}
-            onFocus={state.handleHoverOption}
-            onKeyDown={state.handleKey}
-            onMouseDown={keepFocus}
-            onClick={state.handlePickOption}
-          >
-            <ul role="presentation">
-              {props.sets.map((set, index) => renderOption(specListText(set), index, list))}
-              {props.onManageSpecs !== undefined &&
-                renderOption(MANAGE_LABEL, props.sets.length, list)}
-            </ul>
+          <div className="spec-dropdown">
+            <div
+              id={id}
+              className="spec-options"
+              role="listbox"
+              tabIndex={OPTION_TAB_INDEX}
+              aria-label="Tree Spec"
+              onMouseOver={state.handleHoverOption}
+              onFocus={state.handleHoverOption}
+              onKeyDown={state.handleKey}
+              onMouseDown={keepFocus}
+              onClick={state.handlePickOption}
+            >
+              <ul role="presentation">
+                {props.sets.map((set, index) => renderOption(specListText(set), index, list))}
+                {props.onManageSpecs !== undefined &&
+                  renderOption(MANAGE_LABEL, props.sets.length, list)}
+              </ul>
+            </div>
+            {tooltip !== undefined && (
+              <div className="spec-select-tooltip" data-open="true" role="tooltip">
+                <SpecTooltip tooltip={tooltip} />
+              </div>
+            )}
           </div>
         )}
-        {tooltip !== undefined && (
-          <div className="spec-select-tooltip" data-open={state.open} role="tooltip">
+        {!state.open && tooltip !== undefined && (
+          <div className="spec-select-tooltip" data-open="false" role="tooltip">
             <SpecTooltip tooltip={tooltip} />
           </div>
         )}

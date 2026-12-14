@@ -139,6 +139,8 @@ pub struct BuildView {
     pub config_placeholders: Vec<ConfigView>,
     /// Ids of the config options that the build uses.
     pub visible_config_options: Vec<String>,
+    /// Sources already granting the conditions of each option.
+    pub config_condition_sources: BTreeMap<String, Vec<String>>,
     /// Custom modifier blocks of the active config set.
     pub custom_mod_blocks: Vec<CustomModBlockView>,
     /// Build notes.
@@ -312,7 +314,7 @@ pub(crate) fn build_view(
     let equipment_slots = equipment_slots(doc, bundle.map(Arc::as_ref), &output);
     let (stats, non_finite_stats) = split_stats(output.stats);
     let config_usage = output.config_usage.unwrap_or_default();
-    let sets = set_views(doc, bundle.map(Arc::as_ref), &output.flags);
+    let sets = set_views(doc, bundle, &output.flags, &item_metas, &equipment_slots);
     let weapon_sets = bundle
         .map(|bundle| skill_group_weapon_sets(doc, bundle))
         .transpose()?
@@ -369,6 +371,7 @@ pub(crate) fn build_view(
         config: config_view(doc),
         config_placeholders: config_placeholders_view(doc, &config_usage.enemy_defaults),
         visible_config_options: config_usage.visible_options,
+        config_condition_sources: config_usage.condition_sources,
         custom_mod_blocks: custom_mod_blocks_view(doc),
         notes: doc.notes.clone().unwrap_or_default(),
         build_planner: BuildPlannerView::of(doc),

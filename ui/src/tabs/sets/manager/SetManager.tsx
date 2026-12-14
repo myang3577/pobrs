@@ -8,11 +8,13 @@ import type { SetManagerOptions } from "./use-set-manager";
 import { SetPrompt } from "./SetPrompt";
 import type { SharedSetControls } from "../shared/SharedSetPane";
 import { SharedSetPane } from "../shared/SharedSetPane";
+import { usePaneShortcuts } from "./use-set-list";
 import { useSetManager } from "./use-set-manager";
 
 interface SetManagerProps {
   readonly manager: SetManagerOptions;
   readonly rowTitle?: ((set: NamedSetSummary) => string) | undefined;
+  readonly tooltip?: ((id: number) => string | undefined) | undefined;
   readonly children?: ReactNode;
   readonly hidden?: boolean | undefined;
   readonly shared?: SharedSetControls | undefined;
@@ -21,11 +23,17 @@ interface SetManagerProps {
 function SetManager({
   manager,
   rowTitle,
+  tooltip,
   hidden,
   shared,
   children,
 }: SetManagerProps): JSX.Element | undefined {
   const state = useSetManager(manager, shared?.onAdd);
+  const bindPane = usePaneShortcuts({
+    onDelete: state.handleRemove,
+    onRename: state.handleRename,
+    selected: state.selectedId,
+  });
   if (hidden === true) {
     return undefined;
   }
@@ -42,7 +50,7 @@ function SetManager({
   return (
     <Modal title={`Manage ${state.title}`} onClose={manager.handleClose} closeButton={false}>
       <div className="set-manager-lists">
-        <div className="set-manager-pane">
+        <div ref={bindPane} className="set-manager-pane">
           <SetActionButtons
             actions={state}
             hasSelection={state.selectedId !== undefined}
@@ -53,6 +61,7 @@ function SetManager({
             source="build"
             sets={manager.sets}
             rowTitle={rowTitle}
+            tooltip={tooltip}
             selected={state.selectedId}
             current={manager.active}
             onSelect={state.handleSelect}

@@ -194,15 +194,17 @@ fn desktop_builder() -> tauri::Builder<tauri::Wry> {
 
 /// The handler of every desktop command.
 fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    edit::sets::compare::with_compare_commands![
+    edit::config::with_config_commands![
         get_app_status,
         switch_game,
         import::build_import::import_build,
+        import::build_import::check_build_input,
         import::opened_links::take_opened_links,
         load_game_data,
         assets::get_game_asset_manifest,
         get_build_view,
         build_view::breakdown::get_stat_breakdown,
+        build_view::breakdown::get_sidebar_breakdown,
         build_view::breakdown::inspect_calcs,
         tree_view::get_tree_viewport_data,
         base_items::list_base_items,
@@ -210,7 +212,6 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         base_items::list_runes,
         base_items::list_rares,
         base_items::rank_items,
-        build_view::config_views::list_config_options,
         edit::passive::toggle_passive_node,
         edit::passive::preview_node_toggle,
         edit::passive::allocate_passive_nodes,
@@ -236,6 +237,7 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::sets::set_active_skill_set,
         edit::sets::set_active_config_set,
         edit::sets::switch_loadout,
+        edit::sets::edit_loadout,
         edit::sets::create_set,
         edit::sets::duplicate_set,
         edit::sets::rename_set,
@@ -277,9 +279,6 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         build_planner::notes::build_planner_note,
         build_planner::notes::set_build_planner_note,
         build_planner::notes::set_build_planner_generated_item_text,
-        edit::config::set_config_input,
-        edit::config::remove_config_input,
-        edit::config::set_custom_modifier_blocks,
         edit::update_notes,
         edit::party::edit_party,
         edit::undo_build,

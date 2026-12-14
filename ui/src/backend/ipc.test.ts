@@ -29,6 +29,7 @@ type MockInvoke = Mock<InvokeFn>;
 const VALID_STATUS = {
   active_build: null,
   active_game: "poe1",
+  app_version: "0.1.0",
   last_build_error: null,
   loaded_games: [],
   poe1: { game: "poe1", target_tree_version: "3_30", upstream_repo: "pob1" },

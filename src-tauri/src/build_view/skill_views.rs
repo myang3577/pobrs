@@ -2,9 +2,8 @@
 
 use pob_app::{
     GemCorruption, GroupSource, GroupSpiritReservation, GroupWeaponSets, OptimiseSockets,
-    gem_is_persistent_buff, gem_is_support, gem_part_count, gem_skill, gem_spec_color,
-    group_active_skill_options, group_source, is_granted_gem, optimise_sockets_states,
-    vaal_gem_skills,
+    gem_is_support, gem_part_count, gem_skill, gem_spec_color, group_active_skill_options,
+    group_source, is_granted_gem, optimise_sockets_states, vaal_gem_skills,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, SkillGroup};
@@ -74,6 +73,9 @@ pub struct SkillGroupView {
     pub slot: Option<String>,
     /// User label.
     pub label: Option<String>,
+    /// Upstream `socketGroup.displayLabel`: user label when non-blank, else comma-separated
+    /// enabled non-support gems, else `<No active skills>`.
+    pub display_label: String,
     /// Imbued support gem name (`PoE` 1).
     pub imbued_support: Option<String>,
     /// Source of a generated group, for example `Item:10:Name`. Item groups cannot have an imbued
@@ -106,11 +108,6 @@ pub struct SkillGroupView {
     /// Weapon sets of the group (`PoE` 2 only; `None` for `PoE` 1 or when the game data is not
     /// loaded).
     pub weapon_sets: Option<GroupWeaponSets>,
-    /// Whether an enabled gem of the group grants an aura, herald, banner, stance, guard,
-    /// reserving, or Spirit buff skill, from the game data. It does not depend on
-    /// [`Self::enabled`], so a disabled buff group stays listed as a buff. `false` when the game
-    /// data is not loaded.
-    pub is_persistent_buff: bool,
     /// The Optimise Sockets button of the group (`PoE` 1).
     pub optimise_sockets: OptimiseSockets,
 }
@@ -172,11 +169,13 @@ fn skill_group_view(
             (None, None, None)
         };
     let options = group_active_skill_options(game, data, group);
+    let display_label = socket_group_display_label(game, data, group);
     SkillGroupView {
         enabled: group.enabled,
         include_in_full_dps: group.include_in_full_dps,
         slot: group.slot.clone(),
         label: group.label.clone(),
+        display_label,
         imbued_support: group.imbued_support.clone(),
         source: group.source.clone(),
         granted_by: group_source(tree, group),
@@ -193,12 +192,6 @@ fn skill_group_view(
         spirit_reserved_percent,
         spirit_reservation_active,
         weapon_sets,
-        is_persistent_buff: data.is_some_and(|data| {
-            group
-                .gems
-                .iter()
-                .any(|gem| gem.enabled && gem_is_persistent_buff(data, gem))
-        }),
         optimise_sockets,
     }
 }
@@ -223,4 +216,36 @@ pub(super) fn skills_view(
             })
             .collect()
     })
+}
+
+/// Upstream `socketGroup.displayLabel` (`CalcSetup.lua:1990-2002`, `PoE` 2 `:2522-2539`).
+fn socket_group_display_label(
+    game: Game,
+    data: Option<&GameDataBundle>,
+    group: &SkillGroup,
+) -> String {
+    if let Some(label) = group.label.as_deref()
+        && label.chars().any(|ch| !ch.is_whitespace())
+    {
+        return label.to_owned();
+    }
+    let names: Vec<String> = group
+        .gems
+        .iter()
+        .filter(|gem| gem.enabled && !gem_is_support(data, gem))
+        .filter_map(|gem| {
+            let skill = data.and_then(|d| gem_skill(d, gem))?;
+            if game == Game::Poe2
+                && (skill.name.starts_with("Companion:") || skill.name.starts_with("Spectre:"))
+            {
+                return Some(gem.name_spec.clone());
+            }
+            (!skill.name.is_empty()).then(|| skill.display_name())
+        })
+        .collect();
+    if names.is_empty() {
+        "<No active skills>".to_owned()
+    } else {
+        names.join(", ")
+    }
 }

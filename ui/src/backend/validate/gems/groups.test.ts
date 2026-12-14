@@ -9,13 +9,13 @@ const GROUP = {
   active_skill_gems: [],
   active_skill_part_counts: [],
   active_skills: [],
+  display_label: "<No active skills>",
   enabled: true,
   gems: [],
   granted_by: null,
   group_count: null,
   imbued_support: null,
   include_in_full_dps: false,
-  is_persistent_buff: false,
   label: null,
   main_active_skill: 1,
   main_active_skill_calcs: 1,
@@ -59,9 +59,12 @@ describe("skill group validator", () => {
     expect(() => parseGem({ vaal_skills: [{ name: "Vaal Grace" }] })).toThrow("enabled");
   });
 
-  it("reads what grants the group", () => {
+  it("reads what grants the group and requires display_label", () => {
     const granted_by = { name: "Doom Crown" };
-    expect(parse({ granted_by }).granted_by).toStrictEqual(granted_by);
+    const parsed = parse({ granted_by });
+    expect(parsed.granted_by).toStrictEqual(granted_by);
+    expect("is_persistent_buff" in parsed).toBe(false);
     expect(() => parse({ granted_by: {} })).toThrow("name");
+    expect(() => parse({ display_label: undefined })).toThrow("display_label");
   });
 });
