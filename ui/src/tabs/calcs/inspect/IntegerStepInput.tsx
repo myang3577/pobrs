@@ -5,8 +5,8 @@
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { useRef, useState } from "react";
 import type { JSX } from "react";
-import { useState } from "react";
 
 interface IntegerStepInputProps {
   readonly ariaLabel: string;
@@ -47,10 +47,63 @@ function parseCommitted(
   return { nextText: String(parsed), nextValue: parsed };
 }
 
+async function runCommit(
+  onCommit: (value: number | null) => Promise<boolean>,
+  nextValue: number | null,
+  onDone: () => void,
+): Promise<void> {
+  try {
+    await onCommit(nextValue);
+  } finally {
+    onDone();
+  }
+}
+
+function useIntegerDraft(
+  value: string,
+  onCommit: (value: number | null) => Promise<boolean>,
+): {
+  readonly shown: string;
+  readonly setDigits: (raw: string) => void;
+  readonly resetDraft: () => void;
+  readonly submit: (nextValue: number | null, optimisticText: string) => void;
+} {
+  const [draft, setDraft] = useState<string>();
+  const [source, setSource] = useState(value);
+  const seqRef = useRef(0);
+  if (source !== value) {
+    setSource(value);
+    setDraft(undefined);
+  }
+  function submit(nextValue: number | null, optimisticText: string): void {
+    seqRef.current += 1;
+    const seq = seqRef.current;
+    setDraft(optimisticText);
+    void runCommit(onCommit, nextValue, () => {
+      if (seqRef.current === seq) {
+        setDraft(undefined);
+      }
+    });
+  }
+  function setDigits(raw: string): void {
+    seqRef.current += 1;
+    setDraft(raw.replaceAll(/\D/gu, ""));
+  }
+  return {
+    resetDraft: () => {
+      setDraft(undefined);
+    },
+    setDigits,
+    shown: draft ?? value,
+    submit,
+  };
+}
+
 /**
  * Upstream 52×16 integer edit with separate `+` and `-` buttons on the right
- * (`EditControl.lua:68-76`). Commits typed values on blur or Enter, and steps immediately on
- * `+` / `-` button clicks or ArrowUp / ArrowDown keys.
+ * (`EditControl.lua:68-76`). Commits typed values on blur or Enter, steps immediately on
+ * `+` / `-` button clicks or ArrowUp / ArrowDown keys, and resyncs to the stored `value`
+ * after each commit completes (`Build.lua:2129-2141`).
  */
 function IntegerStepInput({
   ariaLabel,
@@ -59,34 +112,25 @@ function IntegerStepInput({
   max = DEFAULT_MAX,
   onCommit,
 }: IntegerStepInputProps): JSX.Element {
-  const [draft, setDraft] = useState(value);
-  const [source, setSource] = useState(value);
-  if (source !== value) {
-    setSource(value);
-    setDraft(value);
-  }
+  const { resetDraft, setDigits, shown, submit } = useIntegerDraft(value, onCommit);
 
   function commitText(text: string): void {
     const result = parseCommitted(text, min, max);
-    if (result === undefined) {
-      setDraft(value);
+    if (result === undefined || result.nextText === value) {
+      resetDraft();
       return;
     }
-    setDraft(result.nextText);
-    if (result.nextText !== value) {
-      void onCommit(result.nextValue);
-    }
+    submit(result.nextValue, result.nextText);
   }
 
   function step(delta: number): void {
-    const next = clamp(parseNonNegative(draft) + delta, min, max);
-    setDraft(String(next));
-    void onCommit(next);
+    const next = clamp(parseNonNegative(shown) + delta, min, max);
+    submit(next, String(next));
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>): void {
     if (event.key === "Enter") {
-      commitText(draft);
+      commitText(shown);
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       step(1);
@@ -103,12 +147,12 @@ function IntegerStepInput({
         inputMode="numeric"
         aria-label={ariaLabel}
         className="calcs-int-input"
-        value={draft}
+        value={shown}
         onChange={(event) => {
-          setDraft(event.target.value.replaceAll(/\D/gu, ""));
+          setDigits(event.target.value);
         }}
         onBlur={() => {
-          commitText(draft);
+          commitText(shown);
         }}
         onKeyDown={handleKeyDown}
       />

@@ -38,6 +38,7 @@ function group(gems: readonly GemView[], patch: Partial<SkillGroupView> = {}): S
     active_skill_gems: [],
     active_skill_part_counts: [],
     active_skills: [],
+    display_label: "<No active skills>",
     enabled: true,
     gems,
     granted_by: null,

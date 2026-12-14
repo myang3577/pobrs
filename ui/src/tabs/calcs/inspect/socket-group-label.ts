@@ -6,26 +6,6 @@ const THREE_WEAPON_SETS = 3;
 const ONE_SET = 1;
 const NO_SETS = 0;
 
-/**
- * Upstream `socketGroup.displayLabel`: user label when non-blank, else comma-separated enabled
- * non-support gems, else `<No active skills>`.
- */
-function socketGroupDisplayLabel(group: SkillGroupView): string {
-  if (group.display_label !== undefined) {
-    return group.display_label;
-  }
-  if (group.label !== null && group.label.trim() !== "") {
-    return group.label;
-  }
-  const names = group.gems
-    .filter((gem) => gem.enabled && !gem.is_support && gem.name_spec !== "")
-    .map((gem) => gem.name_spec);
-  if (names.length === NO_SETS) {
-    return "<No active skills>";
-  }
-  return names.join(", ");
-}
-
 function allSetsLabel(weaponSetCount: number): string {
   if (weaponSetCount === THREE_WEAPON_SETS) {
     return "All";
@@ -92,4 +72,4 @@ function socketGroupRowLabel(
   return "Socket Group";
 }
 
-export { socketGroupDisplayLabel, socketGroupRowLabel };
+export { socketGroupRowLabel };

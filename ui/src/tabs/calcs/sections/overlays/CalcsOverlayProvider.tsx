@@ -9,10 +9,10 @@ import type {
   TreeGraphView,
   ViewStateChange,
 } from "../../../../backend/types";
+import { CalcsOverlayContext, collapseOverrideKey } from "./calcs-overlays-context";
 import type { JSX, ReactNode } from "react";
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalcSectionOverlay } from "./CalcSectionOverlay";
-import { CalcsOverlayContext } from "./calcs-overlays-context";
 import { useOverlayList } from "./use-overlay-list";
 
 interface CalcsOverlayProviderProps {
@@ -57,6 +57,37 @@ function useOverlayRefresh(params: {
   }, [buildRevision, evaluated, inspectCalcs, onSections, openCount, target]);
 }
 
+function useCollapseOverrides(buildGeneration: number): {
+  readonly collapseOverrides: Readonly<Record<string, boolean>>;
+  readonly setSubSectionCollapsed: (
+    sectionId: string,
+    subsectionId: string,
+    collapsed: boolean,
+  ) => void;
+} {
+  const [collapseOverrides, setCollapseOverrides] = useState<Readonly<Record<string, boolean>>>({});
+  const [collapseGen, setCollapseGen] = useState(buildGeneration);
+  if (collapseGen !== buildGeneration) {
+    setCollapseGen(buildGeneration);
+    if (Object.keys(collapseOverrides).length > 0) {
+      setCollapseOverrides({});
+    }
+  }
+  const setSubSectionCollapsed = useCallback(
+    (sectionId: string, subsectionId: string, collapsed: boolean) => {
+      const key = collapseOverrideKey(sectionId, subsectionId);
+      setCollapseOverrides((prev) => {
+        if (prev[key] === collapsed) {
+          return prev;
+        }
+        return { ...prev, [key]: collapsed };
+      });
+    },
+    [],
+  );
+  return { collapseOverrides, setSubSectionCollapsed };
+}
+
 /**
  * Manages popped-out Calcs section overlays across all build tabs (`Build.lua:1388-1404`).
  * Clears overlays when switching builds, and refreshes open overlays after build edits.
@@ -90,17 +121,26 @@ function CalcsOverlayProvider({
     target,
   });
 
+  const { collapseOverrides, setSubSectionCollapsed } = useCollapseOverrides(buildGeneration);
+
   const handleCollapse = useCallback(
     (id: string, subsection: string, collapsed: boolean) => {
+      setSubSectionCollapsed(id, subsection, collapsed);
       onSetViewState({ collapsed, id, kind: "calcs_section", subsection });
     },
-    [onSetViewState],
+    [onSetViewState, setSubSectionCollapsed],
   );
 
   const poppedOutIds = useMemo(() => new Set(overlays.map((entry) => entry.id)), [overlays]);
   const contextValue = useMemo(
-    () => ({ openOverlay, poppedOutIds, syncCalcsSnapshot }),
-    [openOverlay, poppedOutIds, syncCalcsSnapshot],
+    () => ({
+      collapseOverrides,
+      openOverlay,
+      poppedOutIds,
+      setSubSectionCollapsed,
+      syncCalcsSnapshot,
+    }),
+    [collapseOverrides, openOverlay, poppedOutIds, setSubSectionCollapsed, syncCalcsSnapshot],
   );
 
   return (

@@ -6,11 +6,11 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 import type { BuildView, CalcsSkillTarget } from "../../../backend/types";
-import { socketGroupDisplayLabel, socketGroupRowLabel } from "./socket-group-label";
 import type { JSX } from "react";
 import type { LoadGemStates } from "../../skills/group-header/SkillGroupTooltip";
 import { SkillGroupTooltip } from "../../skills/group-header/SkillGroupTooltip";
 import { searchMatchAttr } from "../sections/lua-pattern";
+import { socketGroupRowLabel } from "./socket-group-label";
 import { useState } from "react";
 import { withKeys } from "../../../shared/with-keys";
 
@@ -65,11 +65,13 @@ function SocketGroupRow({
             }}
           >
             {!hasGroups && <option value="">{"<No skills added yet>"}</option>}
-            {withKeys(build.skills, socketGroupDisplayLabel).map(({ item, key }, index) => (
-              <option key={key} value={String(index)}>
-                {socketGroupDisplayLabel(item)}
-              </option>
-            ))}
+            {withKeys(build.skills, (skillGroup) => skillGroup.display_label).map(
+              ({ item, key }, index) => (
+                <option key={key} value={String(index)}>
+                  {item.display_label}
+                </option>
+              ),
+            )}
           </select>
           {groupHover && group !== undefined && loadGemStates !== undefined && (
             <div className="calcs-group-tooltip-anchor">

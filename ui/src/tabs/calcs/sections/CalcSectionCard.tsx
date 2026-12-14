@@ -9,6 +9,7 @@
 
 import type { CalcSectionView, CalcSubSectionView } from "../../../backend/types";
 import type { CellInteraction, SectionCollapse } from "./cell-interaction";
+import { collapseOverrideKey, useCalcsOverlays } from "./overlays/calcs-overlays-context";
 import { useRef, useState } from "react";
 import { CalcSubSectionTable } from "./CalcSubSectionTable";
 import type { JSX } from "react";
@@ -27,12 +28,30 @@ interface CalcSectionCardProps {
 
 const BORDER_PAD_PX = 136;
 
+interface CollapseSources {
+  readonly shared: Readonly<Record<string, boolean>>;
+  readonly local: Readonly<Record<string, boolean>>;
+}
+
+function isSubCollapsed(
+  sectionId: string,
+  sub: CalcSubSectionView,
+  overrides: CollapseSources,
+): boolean {
+  return (
+    overrides.shared[collapseOverrideKey(sectionId, sub.id)] ??
+    overrides.local[sub.id] ??
+    sub.collapsed
+  );
+}
+
 function visibleSubSections(
+  sectionId: string,
   subs: readonly CalcSubSectionView[],
-  overrides: Readonly<Record<string, boolean>>,
+  overrides: CollapseSources,
 ): readonly CalcSubSectionView[] {
   const [primary] = subs;
-  if (primary !== undefined && (overrides[primary.id] ?? primary.collapsed)) {
+  if (primary !== undefined && isSubCollapsed(sectionId, primary, overrides)) {
     return subs.slice(0, 1);
   }
   return subs;
@@ -67,15 +86,18 @@ function CalcSectionCard({
   onPopOut,
 }: CalcSectionCardProps): JSX.Element {
   const cardRef = useRef<HTMLDivElement>(null);
-  const [overrides, setOverrides] = useState<Readonly<Record<string, boolean>>>({});
+  const { collapseOverrides, setSubSectionCollapsed } = useCalcsOverlays();
+  const [localOverrides, setLocalOverrides] = useState<Readonly<Record<string, boolean>>>({});
+  const overrides: CollapseSources = { local: localOverrides, shared: collapseOverrides };
 
   function toggleSub(sub: CalcSubSectionView): void {
-    const next = !(overrides[sub.id] ?? sub.collapsed);
-    setOverrides((prev) => ({ ...prev, [sub.id]: next }));
+    const next = !isSubCollapsed(section.id, sub, overrides);
+    setSubSectionCollapsed(section.id, sub.id, next);
+    setLocalOverrides((prev) => ({ ...prev, [sub.id]: next }));
     onCollapse?.(section.id, sub.id, next);
   }
 
-  const visibleSubs = visibleSubSections(section.sub_sections, overrides);
+  const visibleSubs = visibleSubSections(section.id, section.sub_sections, overrides);
   const cardWidthPx = sectionWidthPx(section.width);
 
   return (
@@ -87,7 +109,7 @@ function CalcSectionCard({
       data-tone={section.color?.toLowerCase()}
     >
       {visibleSubs.map((sub, subIndex) => {
-        const collapsed = overrides[sub.id] ?? sub.collapsed;
+        const collapsed = isSubCollapsed(section.id, sub, overrides);
         const colWidth = sub.col_width ?? Math.max(60, cardWidthPx - BORDER_PAD_PX);
         return (
           <section key={sub.id} aria-label={sub.label} className="calc-subsection">

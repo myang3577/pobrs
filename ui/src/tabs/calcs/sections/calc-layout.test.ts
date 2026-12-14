@@ -47,6 +47,30 @@ describe(layoutCalcCards, () => {
     expect(layout.positions["Resist"]?.y).toBeGreaterThan(260);
   });
 
+  it("stacks group 3 cards in column 3 in a 4-column viewport until exceeding max(viewportHeight, maxY)", () => {
+    const cards = [
+      { group: 1, height: 120, id: "SkillSelect", width: 3 },
+      { group: 2, height: 600, id: "Life", width: 1 },
+      { group: 3, height: 150, id: "Resist", width: 1 },
+      { group: 3, height: 150, id: "Armour", width: 1 },
+      { group: 3, height: 150, id: "Evasion", width: 1 },
+      { group: 3, height: 150, id: "Block", width: 1 },
+    ];
+    // Four 150px cards fit under viewportHeight=800 in col 3 (x=480); the 5th overflows to col 2.
+    const layout = layoutCalcCards(
+      [...cards, { group: 3, height: 150, id: "Dodge", width: 1 }],
+      1000,
+      800,
+    );
+    expect([
+      layout.positions["Resist"]?.x,
+      layout.positions["Armour"]?.x,
+      layout.positions["Evasion"]?.x,
+      layout.positions["Block"]?.x,
+      layout.positions["Dodge"]?.x,
+    ]).toStrictEqual([480, 480, 480, 480, 242]);
+  });
+
   it("spills groups 2 and 3 into columns 1-3 in narrow or portrait viewports", () => {
     const narrow = layoutCalcCards(SAMPLE_CARDS, 750, 700);
     const portrait = layoutCalcCards(SAMPLE_CARDS, 960, 1200);

@@ -127,12 +127,14 @@ describe(CalcSectionCard, () => {
 function OverlayTrigger({
   section,
   showCard,
+  hideWhenPoppedOut = false,
 }: {
   readonly section: CalcSectionView;
   readonly showCard: boolean;
+  readonly hideWhenPoppedOut?: boolean | undefined;
 }): ReturnType<typeof CalcSectionCard> | null {
-  const { openOverlay } = useCalcsOverlays();
-  if (!showCard) {
+  const { openOverlay, poppedOutIds } = useCalcsOverlays();
+  if (!showCard || (hideWhenPoppedOut && poppedOutIds.has(section.id))) {
     return null;
   }
   return (
@@ -146,17 +148,27 @@ function OverlayTrigger({
   );
 }
 
+async function createOverlayFixture(): Promise<{
+  readonly build: Awaited<ReturnType<typeof evaluatedBuild>>;
+  readonly inspectCalcs: ReturnType<
+    typeof vi.fn<(target: CalcsSkillTarget, cell?: string) => Promise<CalcsInspectView>>
+  >;
+  readonly onSetViewState: ReturnType<typeof vi.fn<(change: ViewStateChange) => void>>;
+}> {
+  const build = await evaluatedBuild(POE1_XML);
+  const onSetViewState = vi.fn<(change: ViewStateChange) => void>();
+  const inspectCalcs = vi
+    .fn<(target: CalcsSkillTarget, cell?: string) => Promise<CalcsInspectView>>()
+    .mockResolvedValue({
+      ...stubInspection(build, 100),
+      sections: [MULTI_SUB_SECTION],
+    });
+  return { build, inspectCalcs, onSetViewState };
+}
+
 describe(CalcsOverlayProvider, () => {
   it("pops out a section into a floating overlay that persists when Calcs unmounts and closes via x", async () => {
-    const build = await evaluatedBuild(POE1_XML);
-    const onSetViewState = vi.fn<(change: ViewStateChange) => void>();
-    const inspectCalcs = vi
-      .fn<(target: CalcsSkillTarget, cell?: string) => Promise<CalcsInspectView>>()
-      .mockResolvedValue({
-        ...stubInspection(build, 100),
-        sections: [MULTI_SUB_SECTION],
-      });
-
+    const { build, inspectCalcs, onSetViewState } = await createOverlayFixture();
     const { rerender } = render(
       <CalcsOverlayProvider
         build={build}
@@ -191,5 +203,34 @@ describe(CalcsOverlayProvider, () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Close Charges overlay" }));
     expect(screen.queryByRole("dialog", { name: "Charges overlay" })).toBeNull();
+  });
+
+  it("preserves subsection collapse state across pop-out and close", async () => {
+    const { build, inspectCalcs, onSetViewState } = await createOverlayFixture();
+    render(
+      <CalcsOverlayProvider
+        build={build}
+        buildGeneration={1}
+        buildRevision={1}
+        inspectCalcs={inspectCalcs}
+        onSetViewState={onSetViewState}
+        tree={undefined}
+      >
+        <OverlayTrigger section={MULTI_SUB_SECTION} showCard hideWhenPoppedOut />
+      </CalcsOverlayProvider>,
+    );
+
+    // Collapse Endurance on grid card, then pop out: overlay must show Endurance collapsed.
+    fireEvent.click(screen.getByRole("button", { name: "Collapse Endurance" }));
+    expect(screen.queryByText("Endurance Charges:")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Pop out Charges" }));
+    const overlay = screen.getByRole("dialog", { name: "Charges overlay" });
+    expect(within(overlay).queryByText("Endurance Charges:")).toBeNull();
+
+    // Expand Endurance inside overlay, then close: grid card must show Endurance expanded.
+    fireEvent.click(within(overlay).getByRole("button", { name: "Expand Endurance" }));
+    expect(within(overlay).getByText("Endurance Charges:")).toBeInstanceOf(HTMLElement);
+    fireEvent.click(within(overlay).getByRole("button", { name: "Close Charges overlay" }));
+    expect(screen.getByText("Endurance Charges:")).toBeInstanceOf(HTMLElement);
   });
 });

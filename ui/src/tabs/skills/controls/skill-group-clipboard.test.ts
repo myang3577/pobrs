@@ -28,6 +28,7 @@ const GROUP: SkillGroupView = {
   active_skill_gems: [0],
   active_skill_part_counts: [0],
   active_skills: ["Fireball"],
+  display_label: "Main",
   enabled: true,
   gems: [
     FIREBALL,

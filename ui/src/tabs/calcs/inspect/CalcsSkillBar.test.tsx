@@ -26,6 +26,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { CalcsSkillChoicesInput } from "../../../backend/types/calcs";
 import type { GetStatBreakdown } from "../use-stat-breakdown";
+import { IntegerStepInput } from "./IntegerStepInput";
 import type { JSX } from "react";
 import type { SkillChoices } from "../../../backend/types/skill-choices";
 import { createMockClient } from "../../../backend/mock-backend";
@@ -242,5 +243,49 @@ describe("mock Calcs inspection", () => {
       before.main_socket_group,
       before.stats,
     ]);
+  });
+});
+
+describe(IntegerStepInput, () => {
+  it("commits typed values, resets cleared defaults so + steps properly, and reverts on failure", async () => {
+    const onCommit = vi
+      .fn<(value: number | null) => Promise<boolean>>()
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(false);
+    const { rerender } = render(
+      <IntegerStepInput ariaLabel="Skill Stages" value="5" onCommit={onCommit} />,
+    );
+    const input = screen.getByLabelText<HTMLInputElement>("Skill Stages");
+
+    // Typed commit updates when parent prop updates.
+    fireEvent.change(input, { target: { value: "8" } });
+    fireEvent.blur(input);
+    rerender(<IntegerStepInput ariaLabel="Skill Stages" value="8" onCommit={onCommit} />);
+    await vi.waitFor(() => {
+      expect(input.value).toBe("8");
+    });
+
+    // Clearing a field with a default resets to stored value so + steps from 8 to 9.
+    fireEvent.change(input, { target: { value: "" } });
+    fireEvent.blur(input);
+    await vi.waitFor(() => {
+      expect(input.value).toBe("8");
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Increase Skill Stages" }));
+
+    // Rejected typed and stepped commits revert back to stored value.
+    fireEvent.change(input, { target: { value: "12" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await vi.waitFor(() => {
+      expect(input.value).toBe("8");
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Increase Skill Stages" }));
+    await vi.waitFor(() => {
+      expect(input.value).toBe("8");
+    });
+    expect(onCommit.mock.calls).toStrictEqual([[8], [null], [9], [12], [9]]);
   });
 });

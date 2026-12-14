@@ -126,25 +126,41 @@ function resolvePrimaryColumn(
   return undefined;
 }
 
+function resolveFallbackColumn(
+  state: LayoutState,
+  card: LayoutCardInput,
+  viewportHeight: number,
+): number {
+  const limit = Math.max(viewportHeight, state.maxY);
+  if (columnY(state.colY, MIN_COLS) + card.height + FALLBACK_PAD >= limit) {
+    return shortestColumnDesc(state.colY);
+  }
+  return MIN_COLS;
+}
+
+function levelPrimaryColumns(colY: number[]): void {
+  const leveled = Math.max(
+    columnY(colY, FIRST_COL),
+    columnY(colY, SECOND_COL),
+    columnY(colY, MIN_COLS),
+  );
+  colY[FIRST_COL] = leveled;
+  colY[SECOND_COL] = leveled;
+  colY[MIN_COLS] = leveled;
+}
+
 function placeFallbackCards(
   state: LayoutState,
   cards: readonly LayoutCardInput[],
-  maxCol: number,
+  bounds: { readonly maxCol: number; readonly viewportHeight: number },
 ): void {
-  const leveled = Math.max(
-    columnY(state.colY, FIRST_COL),
-    columnY(state.colY, SECOND_COL),
-    columnY(state.colY, MIN_COLS),
-  );
-  state.colY[FIRST_COL] = leveled;
-  state.colY[SECOND_COL] = leveled;
-  state.colY[MIN_COLS] = leveled;
+  levelPrimaryColumns(state.colY);
   for (const card of cards) {
     const alreadyPlaced = state.positions[card.id] !== undefined;
     const isFallbackGroup =
-      card.group === MIN_COLS || (card.group === SECOND_COL && maxCol < GROUP2_COL);
+      card.group === MIN_COLS || (card.group === SECOND_COL && bounds.maxCol < GROUP2_COL);
     if (!alreadyPlaced && isFallbackGroup) {
-      placeCardInColumn(state, card, shortestColumnDesc(state.colY));
+      placeCardInColumn(state, card, resolveFallbackColumn(state, card, bounds.viewportHeight));
     }
   }
 }
@@ -174,6 +190,26 @@ function computeMaxCols(rawViewportWidth: number, rawViewportHeight: number): nu
  * - Fallback when `maxCol < 5` levels columns 1-3 and places group 3 (plus group 2 in portrait or
  *   when `maxCol < 4`) starting in column 3, spilling to shortest of columns 3..1.
  */
+function effectiveViewportHeight(rawViewportHeight: number): number {
+  if (rawViewportHeight > ZERO) {
+    return rawViewportHeight;
+  }
+  return DEFAULT_VIEWPORT_HEIGHT;
+}
+
+function placePrimaryCards(
+  state: LayoutState,
+  cards: readonly LayoutCardInput[],
+  maxCol: number,
+): void {
+  for (const card of cards) {
+    const col = resolvePrimaryColumn(card, state.colY, maxCol);
+    if (col !== undefined) {
+      placeCardInColumn(state, card, col);
+    }
+  }
+}
+
 function layoutCalcCards(
   cards: readonly LayoutCardInput[],
   rawViewportWidth: number,
@@ -181,23 +217,17 @@ function layoutCalcCards(
 ): CalcsLayoutResult {
   const maxCol = computeMaxCols(rawViewportWidth, rawViewportHeight);
   const state: LayoutState = { colY: [], maxY: BASE_Y, positions: {} };
-
-  for (const card of cards) {
-    const col = resolvePrimaryColumn(card, state.colY, maxCol);
-    if (col !== undefined) {
-      placeCardInColumn(state, card, col);
-    }
-  }
-
+  placePrimaryCards(state, cards, maxCol);
   if (maxCol < GROUP3_COL) {
-    placeFallbackCards(state, cards, maxCol);
+    placeFallbackCards(state, cards, {
+      maxCol,
+      viewportHeight: effectiveViewportHeight(rawViewportHeight),
+    });
   }
-
-  const totalWidth = BASE_X * TWO + sectionWidthPx(Math.min(maxCol, GROUP3_COL));
   return {
     positions: state.positions,
     totalHeight: state.maxY + FALLBACK_PAD,
-    totalWidth,
+    totalWidth: BASE_X * TWO + sectionWidthPx(Math.min(maxCol, GROUP3_COL)),
   };
 }
 

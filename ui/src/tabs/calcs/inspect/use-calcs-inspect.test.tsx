@@ -166,6 +166,92 @@ describe("calcs inspection invalidation and pending state", () => {
       );
     });
   });
+
+  it("keeps PoE 2 non-main Companion group selected when its minion choice renames the gem", async () => {
+    const { build, main } = await baseDemoBuild();
+    const poe2Build: BuildView = { ...build, game: "poe2", main_socket_group: 1 };
+    const wolf = skillGroupFrom(main, null, { name: "Companion: Wolf" });
+    const boar = skillGroupFrom(main, null, { name: "Companion: Boar" });
+    const inspectCalcs = vi
+      .fn<(target: CalcsSkillTarget, cell?: string) => Promise<CalcsInspectView>>()
+      .mockResolvedValue(stubInspection(poe2Build, 4000));
+
+    const { rerender } = render(
+      calcsElement(
+        { build: { ...poe2Build, skills: [main, wolf] }, buildRevision: 1 },
+        inspectCalcs,
+      ),
+    );
+    pickGroup("1");
+    await vi.waitFor(() => {
+      expect(inspectCalcs).toHaveBeenLastCalledWith({ group_index: 1 });
+    });
+
+    rerender(
+      calcsElement(
+        { build: { ...poe2Build, skills: [main, boar] }, buildRevision: 2 },
+        inspectCalcs,
+      ),
+    );
+    expect(pickerValue()).toBe("1");
+    await vi.waitFor(() => {
+      expect(inspectCalcs).toHaveBeenLastCalledWith({ group_index: 1 });
+    });
+  });
+});
+
+const HOVER_BREAKDOWN = {
+  label: "Total",
+  parts: [
+    {
+      breakdown: { lines: [[{ color: null, text: "Base: 100" }]], radius: null, tables: [] },
+      label: null,
+      mods: [],
+    },
+  ],
+};
+
+function hoverInspectFor(
+  build: BuildView,
+): ReturnType<
+  typeof vi.fn<(target: CalcsSkillTarget, cell?: string) => Promise<CalcsInspectView>>
+> {
+  return vi
+    .fn<(target: CalcsSkillTarget, cell?: string) => Promise<CalcsInspectView>>()
+    .mockImplementation(async (_target, cell) => {
+      await Promise.resolve();
+      const base = stubInspection(build, 4000);
+      if (cell !== undefined) {
+        return { ...base, cell_breakdown: HOVER_BREAKDOWN };
+      }
+      return base;
+    });
+}
+
+describe("calcs hover breakdown fetch", () => {
+  it("fetches only cell breakdown on hover and makes zero calls when leaving a cell", async () => {
+    const { build } = await baseDemoBuild();
+    const inspectCalcs = hoverInspectFor(build);
+
+    render(calcsElement({ build, buildRevision: 1 }, inspectCalcs));
+    const cellButton = await screen.findByRole("button", { name: /4,000/u });
+    expect(inspectCalcs.mock.calls).toStrictEqual([[{ group_index: 0 }]]);
+
+    fireEvent.mouseEnter(cellButton);
+    await vi.waitFor(() => {
+      expect(screen.getByText("Base: 100")).toBeInstanceOf(HTMLElement);
+    });
+    expect(inspectCalcs.mock.calls).toStrictEqual([
+      [{ group_index: 0 }],
+      [{ group_index: 0 }, "TotalDPS"],
+    ]);
+
+    fireEvent.mouseLeave(cellButton);
+    await vi.waitFor(() => {
+      expect(screen.queryByText("Base: 100")).toBeNull();
+    });
+    expect(inspectCalcs).toHaveBeenCalledTimes(2);
+  });
 });
 
 async function loadedMockClient(): Promise<ReturnType<typeof createMockClient>> {

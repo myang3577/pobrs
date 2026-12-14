@@ -9,6 +9,7 @@ const GROUP = {
   active_skill_gems: [],
   active_skill_part_counts: [],
   active_skills: [],
+  display_label: "<No active skills>",
   enabled: true,
   gems: [],
   granted_by: null,
@@ -59,9 +60,10 @@ describe("skill group validator", () => {
     expect(() => parseGem({ vaal_skills: [{ name: "Vaal Grace" }] })).toThrow("enabled");
   });
 
-  it("reads what grants the group", () => {
+  it("reads what grants the group and requires display_label", () => {
     const granted_by = { name: "Doom Crown" };
     expect(parse({ granted_by }).granted_by).toStrictEqual(granted_by);
     expect(() => parse({ granted_by: {} })).toThrow("name");
+    expect(() => parse({ display_label: undefined })).toThrow("display_label");
   });
 });

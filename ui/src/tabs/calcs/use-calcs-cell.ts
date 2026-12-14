@@ -1,11 +1,16 @@
 // Hook options contain functions and DOM element references.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { CalcSectionView, CalcsSkillTarget } from "../../backend/types";
+import type {
+  CalcSectionView,
+  CalcsInspectView,
+  CalcsSkillTarget,
+  CellBreakdown,
+} from "../../backend/types";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CalcsOptionValues } from "./sections/calcs-options";
 import type { CellInteraction } from "./sections/cell-interaction";
-import { queryTarget } from "./inspect/use-calcs-inspect";
+import { queryTarget } from "./inspect/inspect-target";
 import { useCalcsOverlays } from "./sections/overlays/calcs-overlays-context";
 
 interface OpenCellState {
@@ -116,4 +121,55 @@ function useCalcsOverlaySync(
   return { handlePopOut, poppedOutIds };
 }
 
-export { useCalcsOverlaySync, useOpenCell };
+interface CellBreakdownQuery {
+  readonly key: string;
+  readonly target: CalcsSkillTarget;
+  readonly cell: string;
+}
+
+interface LoadedCell {
+  readonly key: string;
+  readonly breakdown: CellBreakdown | undefined;
+}
+
+async function fetchCellBreakdown(
+  inspectCalcs: (target: CalcsSkillTarget, cell?: string) => Promise<CalcsInspectView>,
+  query: CellBreakdownQuery,
+): Promise<LoadedCell> {
+  try {
+    const view = await inspectCalcs(query.target, query.cell);
+    return { breakdown: view.cell_breakdown, key: query.key };
+  } catch {
+    return { breakdown: undefined, key: query.key };
+  }
+}
+
+/** Fetches only the active cell's breakdown without disturbing the sections snapshot. */
+function useCellBreakdownFetch(
+  query: CellBreakdownQuery | undefined,
+  inspectCalcs: (target: CalcsSkillTarget, cell?: string) => Promise<CalcsInspectView>,
+): CellBreakdown | undefined {
+  const [loaded, setLoaded] = useState<LoadedCell>();
+  useEffect(() => {
+    let current = true;
+    async function load(active: CellBreakdownQuery): Promise<void> {
+      const next = await fetchCellBreakdown(inspectCalcs, active);
+      if (current) {
+        setLoaded(next);
+      }
+    }
+    if (query !== undefined) {
+      void load(query);
+    }
+    return (): void => {
+      current = false;
+    };
+  }, [inspectCalcs, query]);
+  if (query === undefined || loaded?.key !== query.key) {
+    return undefined;
+  }
+  return loaded.breakdown;
+}
+
+export { useCalcsOverlaySync, useCellBreakdownFetch, useOpenCell };
+export type { CellBreakdownQuery };
