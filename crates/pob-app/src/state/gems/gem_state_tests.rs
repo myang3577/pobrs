@@ -5,7 +5,7 @@ use serde_json::json;
 
 use super::edits_tests::{active_gem, spell_skill, support_skill};
 use crate::tests::bundle;
-use crate::{AppState, GemBonus, GemBonusSource, GemState, InactiveGem};
+use crate::{AppState, GemBonus, GemBonusSource, GemState, GemTextColor, InactiveGem};
 
 type Failure = Box<dyn std::error::Error>;
 
@@ -20,8 +20,13 @@ fn bow_base() -> serde_json::Value {
             "reload_time_base": null}})
 }
 
-/// A loaded build of `game` whose skill set has `groups`.
+/// A loaded build of `game` with a normal bow, whose skill set has `groups`.
 fn state(game: Game, groups: &str) -> Result<AppState, Failure> {
+    item_state(game, "Rarity: NORMAL\nTest Bow", groups)
+}
+
+/// A loaded build of `game` with the bow `item` in `Weapon 1`, whose skill set has `groups`.
+fn item_state(game: Game, item: &str, groups: &str) -> Result<AppState, Failure> {
     let mut skills = vec![spell_skill("Firebolt", 100.0, &[], &json!([]))];
     let mut gems = vec![active_gem("Firebolt", "Firebolt")];
     gems[0]["tags"] = json!(["fire", "grants_active_skill", "spell"]);
@@ -66,7 +71,7 @@ fn state(game: Game, groups: &str) -> Result<AppState, Failure> {
     state.import_build(&format!(
         "<{root}><Build level=\"80\" className=\"{class}\" mainSocketGroup=\"1\"/>\
          <Tree activeSpec=\"1\"><Spec classId=\"1\" nodes=\"1\"/></Tree>\
-         <Items activeItemSet=\"1\"><Item id=\"1\">Rarity: NORMAL\nTest Bow</Item>\
+         <Items activeItemSet=\"1\"><Item id=\"1\">{item}</Item>\
          <ItemSet id=\"1\"><Slot name=\"Weapon 1\" itemId=\"1\"/></ItemSet></Items>\
          <Skills activeSkillSet=\"1\"><SkillSet id=\"1\">{groups}</SkillSet></Skills>\
          <Config activeConfigSet=\"1\"><ConfigSet id=\"1\"><Input name=\"customMods\" \
@@ -92,6 +97,13 @@ fn tooltip_texts(state: &AppState, group: usize, gem: usize) -> Result<Vec<Strin
     Ok(tooltip.lines.iter().map(line_text).collect())
 }
 
+/// Whether `lines` has the lines of `run` one after the other.
+fn has_run(lines: &[String], run: &[&str]) -> bool {
+    lines
+        .windows(run.len())
+        .any(|window| window.iter().zip(run).all(|(line, text)| line == text))
+}
+
 #[test]
 fn a_gem_level_has_the_bonuses_of_modifiers() -> Result<(), Failure> {
     for game in [Game::Poe1, Game::Poe2] {
@@ -106,13 +118,7 @@ fn a_gem_level_has_the_bonuses_of_modifiers() -> Result<(), Failure> {
             "12 Levels from Gem",
             "+2 Levels from Global Modifiers",
         ];
-        let start = lines.iter().position(|line| line == "Level: 14");
-        let shown = start.and_then(|start| lines.get(start..start + level_lines.len()));
-        assert_eq!(
-            shown,
-            Some(&level_lines.map(str::to_owned)[..]),
-            "{game}: {lines:?}"
-        );
+        assert!(has_run(&lines, &level_lines), "{game}: {lines:?}");
         assert!(
             lines.contains(&"Quality: +5%".to_owned()),
             "{game}: {lines:?}"
@@ -152,6 +158,102 @@ fn a_corrupted_poe2_gem_has_the_level_of_its_corruption() -> Result<(), Failure>
             (GemBonusSource::Corruption, -1),
             (GemBonusSource::Global, 2)
         ]
+    );
+    Ok(())
+}
+
+#[test]
+fn a_poe1_gem_has_the_bonuses_of_its_item() -> Result<(), Failure> {
+    let item = "Rarity: RARE\nGale Bow\nTest Bow\n+1 to Level of Socketed Gems\n\
+                +10% to Quality of Socketed Gems";
+    let group = format!(
+        "<Skill enabled=\"true\" slot=\"Weapon 1\">{}</Skill>",
+        gem("Firebolt", "level=\"12\" quality=\"5\"")
+    );
+    let state = item_state(Game::Poe1, item, &group)?;
+    let lines = tooltip_texts(&state, 0, 0)?;
+    let level_lines = [
+        "Level: 15",
+        "12 Levels from Gem",
+        "+1 Levels from Item",
+        "+2 Levels from Global Modifiers",
+    ];
+    assert!(has_run(&lines, &level_lines), "{lines:?}");
+    let quality_lines = ["Quality: +5%", "+10% Quality from Item"];
+    assert!(has_run(&lines, &quality_lines), "{lines:?}");
+    let gem = gem_state(&state, 0, 0)?;
+    assert_eq!((gem.level, gem.quality), (15, 15));
+    let bonus = |source, amount| GemBonus { source, amount };
+    assert_eq!(
+        gem.level_bonuses,
+        [
+            bonus(GemBonusSource::Item, 1),
+            bonus(GemBonusSource::Global, 2)
+        ]
+    );
+    assert_eq!(gem.quality_bonuses, [bonus(GemBonusSource::Item, 10)]);
+    Ok(())
+}
+
+#[test]
+fn a_corrupted_poe2_gem_with_a_note_has_the_lines_of_both() -> Result<(), Failure> {
+    let group = format!(
+        "<Skill enabled=\"true\">{}</Skill>",
+        gem(
+            "Firebolt",
+            "level=\"12\" corrupted=\"true\" corruptLevel=\"-1\" note=\"Swap at level 60\""
+        )
+    );
+    let state = state(Game::Poe2, &group)?;
+    let tooltip = state.socketed_gem_tooltip(0, 0)?;
+    let lines: Vec<Vec<(GemTextColor, &str)>> = tooltip
+        .lines
+        .iter()
+        .map(|line| {
+            let spans = line.spans.iter();
+            spans.map(|span| (span.color, span.text.as_str())).collect()
+        })
+        .collect();
+    let position = |line: &[(GemTextColor, &str)]| {
+        lines
+            .iter()
+            .position(|shown| shown == line)
+            .ok_or_else(|| format!("no line {line:?} in {lines:?}"))
+    };
+    let expected: [&[(GemTextColor, &str)]; 7] = [
+        &[
+            (GemTextColor::Label, "Level: "),
+            (GemTextColor::Magic, "13"),
+        ],
+        &[(GemTextColor::Normal, "12 Levels from Gem")],
+        &[(GemTextColor::Magic, "-1 Level from Corruption")],
+        &[(GemTextColor::Magic, "+2 Levels from Global Modifiers")],
+        &[(GemTextColor::Negative, "Corrupted")],
+        &[(
+            GemTextColor::Tip,
+            "Shift + Right-Click to add a build note (PoE2 .build export)",
+        )],
+        &[
+            (GemTextColor::Normal, "Note: "),
+            (GemTextColor::Normal, "Swap at level 60"),
+        ],
+    ];
+    let positions = expected
+        .iter()
+        .map(|line| position(line))
+        .collect::<Result<Vec<_>, _>>()?;
+    assert!(positions.is_sorted(), "{lines:?}");
+    let level = positions.first().copied().ok_or("no level")?;
+    assert_eq!(
+        &positions[..4],
+        [level, level + 1, level + 2, level + 3],
+        "{lines:?}"
+    );
+    // The note is the last line.
+    assert_eq!(
+        lines.last().map(Vec::as_slice),
+        expected.last().copied(),
+        "{lines:?}"
     );
     Ok(())
 }
