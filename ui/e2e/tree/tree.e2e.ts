@@ -114,8 +114,11 @@ test("allocates a Jewel Socket, slots a regular jewel, and slots a radius jewel"
 }) => {
   await openBuildOnTab(page, "Items");
   const pool = page.getByRole("region", { name: "Item and jewel pool" });
-  await pool.getByLabel("Pool item text").fill(RADIUS_JEWEL_TEXT);
-  await pool.getByRole("button", { name: "Add to pool" }).click();
+  const uniques = page.getByRole("list", { name: "Unique items" });
+  await uniques.getByRole("button", { exact: true, name: "Brutal Restraint" }).dragTo(pool);
+  await pool.getByRole("button", { name: /^Brutal Restraint/u }).dblclick();
+  await pool.getByLabel("Edit pool item text").fill(RADIUS_JEWEL_TEXT);
+  await pool.getByRole("button", { name: "Save pool item" }).click();
   await expect(pool).toContainText("Lioneye's Fall");
 
   await openTab(page, "Tree");
@@ -253,7 +256,6 @@ test("finds a Timeless Jewel seed, sockets it, and undoes the edit", async ({ pa
   await expect(socket.locator("option:checked")).toHaveText("Lethal Pride — Timeless Jewel");
   await openTab(page, "Items");
   const pool = page.getByRole("region", { name: "Item and jewel pool" });
-  await pool.getByRole("button", { name: "Jewels" }).click();
   await expect(pool).toContainText("Lethal Pride");
   await undo.click();
   await expect(pool).not.toContainText("Lethal Pride");

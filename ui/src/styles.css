@@ -749,54 +749,24 @@ label.weapon-set-invalid {
   border-radius: 4px;
 }
 
-.item-pool-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.pool-add-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-
 .item-pool-list {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.25rem;
   margin: 0;
   padding: 0;
   list-style: none;
+  max-height: 19.25rem;
+  overflow-y: auto;
 }
 
 .item-pool-row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.35rem 0.5rem;
+  padding: 0.15rem 0.35rem;
   background: var(--panel-2);
   border: 1px solid var(--border);
   border-radius: 4px;
-}
-
-.item-pool-info {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.item-pool-badge {
-  padding: 0.05rem 0.35rem;
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  color: var(--muted);
-  font-size: 0.75rem;
 }
 
 pre {

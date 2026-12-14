@@ -2,35 +2,22 @@
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type {
-  BuildItemView,
-  ClusterJewelAffixPool,
-  ClusterJewelCatalog,
-  ClusterJewelCraftSpec,
-  Game,
-  TreeJewelSocketView,
-} from "../../../backend/types";
-import type { PoolFilter, PoolSort, SetNames } from "./use-pool-actions";
+import type { BuildItemView, Game, TreeJewelSocketView } from "../../../backend/types";
+import { allowItemDrop, takeDraggedItem } from "./list/item-drag";
 import { useLoadoutChoice, usePoolView } from "./use-pool-actions";
-import { AddPoolItemForm } from "./AddPoolItemForm";
-import { CardLayout } from "../card/CardLayout";
+import type { DraggedItem } from "./list/item-drag";
 import type { ItemEditContext } from "../ItemControls";
 import type { JSX } from "react";
-import { PoolItemEditor } from "./PoolItemEditor";
-import { PoolItemRow } from "./list/PoolItemRow";
+import type { PoolCommands } from "./list/use-pool-commands";
+import { PoolItemOverlays } from "./PoolItemOverlays";
+import { PoolListRows } from "./list/PoolListRows";
 import { PoolListToolbar } from "./list/PoolListToolbar";
-import { useExclusiveEdit } from "../editor-tools/item-edit-lock";
-import { useState } from "react";
+import type { SetNames } from "./use-pool-actions";
+import { usePoolCommands } from "./list/use-pool-commands";
 
-const FILTER_OPTIONS: readonly { readonly id: PoolFilter; readonly label: string }[] = [
-  { id: "unequipped", label: "Unequipped" },
-  { id: "jewels", label: "Jewels" },
-  { id: "all", label: "All Items" },
-];
-
-const EMPTY_LENGTH = 0;
-const INITIAL_REVISION = 0;
+const DEFAULT_WEAPON_SET = 1;
 
 interface ItemPoolProps extends Omit<
   ItemEditContext,
@@ -44,27 +31,16 @@ interface ItemPoolProps extends Omit<
   readonly sets: SetNames;
   readonly weaponSet?: number | undefined;
   readonly canEdit: boolean;
-  readonly clusterCrafter?:
-    | {
-        readonly clusterJewelAffixes: (
-          baseName: string,
-          skillId: string,
-        ) => Promise<ClusterJewelAffixPool>;
-        readonly clusterJewelCatalog: () => Promise<ClusterJewelCatalog>;
-        readonly handleCraftClusterJewel: (
-          spec: ClusterJewelCraftSpec,
-        ) => Promise<string | undefined>;
-      }
-    | undefined;
   readonly onAddItem: (rawText: string) => Promise<boolean>;
+  readonly onAddSharedItem?: ((sharedId: number) => Promise<boolean>) | undefined;
   readonly onUpdateItemById: (itemId: number, rawText: string) => Promise<boolean>;
   readonly onDeleteItem: (itemId: number) => Promise<boolean>;
   readonly onDeleteItems: (itemIds: readonly number[]) => Promise<boolean>;
+  readonly onSortItems?: (() => Promise<boolean>) | undefined;
   readonly onEquipPoolItem?: ((itemId: number, slot: string) => Promise<boolean>) | undefined;
-  readonly onDuplicatePoolItem?: ((itemId: number) => Promise<boolean>) | undefined;
+  readonly onUnequipSlot?: ((slot: string) => Promise<boolean>) | undefined;
   /** Moves an item before another in the item list (`beforeId`), as a drag in the list does. */
   readonly onMoveItem?: ((itemId: number, beforeId: number) => Promise<boolean>) | undefined;
-  readonly onShareItem?: ((itemId: number) => void) | undefined;
 }
 
 function previewWhenIdle(
@@ -77,147 +53,119 @@ function previewWhenIdle(
   return hovered;
 }
 
-function wrapRowAction<Args extends readonly unknown[]>(
-  fn: ((...args: Args) => Promise<boolean>) | undefined,
-  runExclusive: (edit: () => Promise<boolean>) => Promise<boolean>,
-): ((...args: Args) => void) | undefined {
-  if (fn === undefined) {
-    return undefined;
+function acceptsExternalDrop(
+  dropped: DraggedItem,
+  canEdit: boolean,
+  commands: PoolCommands,
+): boolean {
+  if (!canEdit) {
+    return false;
   }
-  return (...args) => {
-    void runExclusive(async () => fn(...args));
-  };
-}
-
-/** The move of a dropped item, while a drag can change the list order. */
-function movableOrder(
-  canReorder: boolean,
-  onMoveItem: ItemPoolProps["onMoveItem"],
-  runExclusive: (edit: () => Promise<boolean>) => Promise<boolean>,
-): ((itemId: number, beforeId: number) => void) | undefined {
-  if (!canReorder) {
-    return undefined;
-  }
-  return wrapRowAction(onMoveItem, runExclusive);
-}
-
-function renderFilterButtons(
-  filter: PoolFilter,
-  onFilterChange: (filter: PoolFilter) => void,
-): JSX.Element {
   return (
-    <div className="form-row" role="group" aria-label="Filter item pool">
-      {FILTER_OPTIONS.map((option) => (
-        <button
-          key={option.id}
-          type="button"
-          aria-pressed={filter === option.id}
-          onClick={() => {
-            onFilterChange(option.id);
-          }}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
+    (dropped.kind === "catalog" && commands.handleDropCatalog !== undefined) ||
+    (dropped.kind === "shared" && commands.handleDropShared !== undefined)
   );
 }
 
+function dispatchExternalDrop(dropped: DraggedItem, commands: PoolCommands): void {
+  if (dropped.kind === "catalog") {
+    commands.handleDropCatalog?.(dropped.raw);
+    return;
+  }
+  if (dropped.kind === "shared") {
+    commands.handleDropShared?.(dropped.id);
+  }
+}
+
 /**
- * Unequipped item and tree jewel pool with sort, bulk delete, equip, Ctrl+click quick-equip,
- * duplicate, craft/edit, and hover preview.
+ * Upstream `ItemListControl`: loadout filter, Sort, Del Unused, Del All, Delete, and the build's
+ * all-items list with drag-and-drop, Ctrl+click equip/unequip, double-click edit, and hover diffs.
  */
 function ItemPool(props: ItemPoolProps): JSX.Element {
-  const [filter, setFilter] = useState<PoolFilter>("unequipped");
-  const [sort, setSort] = useState<PoolSort>("default");
   const [loadout, setLoadout] = useLoadoutChoice(props.sets);
-  const [craftOpen, setCraftOpen] = useState(false);
-  const [affixOpen, setAffixOpen] = useState(false);
-  const { runExclusive, saving: busy } = useExclusiveEdit();
-  const view = usePoolView(props, { filter, loadout, sort });
-  const { actions, hoverDiffs, slots, socketedIds, unusedIds } = view;
-  const previewed = previewWhenIdle(actions.editingItem, actions.hoveredItem);
+  const commands = usePoolCommands(props);
+  const canEdit = props.canEdit && !commands.busy;
+  const view = usePoolView(
+    {
+      allItems: props.allItems,
+      canEdit: props.canEdit,
+      game: props.game,
+      jewelSockets: props.jewelSockets,
+      onDeleteAll: commands.handleDeleteAll,
+      onDeleteItem: commands.handleDeleteItem,
+      sets: props.sets,
+    },
+    loadout,
+  );
+  const { actions } = view;
+
+  function accepts(dropped: DraggedItem): boolean {
+    return acceptsExternalDrop(dropped, canEdit, commands);
+  }
 
   return (
-    <section aria-label="Item and jewel pool" className="item-pool">
-      <div className="item-pool-header">
-        {renderFilterButtons(filter, setFilter)}
-        <PoolListToolbar
-          loadout={loadout}
-          sets={props.sets}
-          onLoadoutChange={setLoadout}
-          sort={sort}
-          allIds={view.allIds}
-          unusedIds={unusedIds}
-          canEdit={props.canEdit && !busy}
-          onSortChange={setSort}
-          onDelete={(ids) => {
-            void runExclusive(async () => props.onDeleteItems(ids));
-          }}
-        />
-      </div>
-      <AddPoolItemForm
-        clusterCrafter={props.clusterCrafter}
-        game={props.game}
-        jewelSockets={props.jewelSockets}
-        loaded={props.loaded}
-        disabled={!props.canEdit}
-        onAddItem={props.onAddItem}
+    // Drop zone accepts items dragged from databases or the shared list into the build.
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+    <section
+      aria-label="Item and jewel pool"
+      className="item-pool"
+      onDragOver={(event) => {
+        allowItemDrop(event, accepts);
+      }}
+      onDrop={(event) => {
+        const dropped = takeDraggedItem(event, accepts);
+        if (dropped !== undefined) {
+          dispatchExternalDrop(dropped, commands);
+        }
+      }}
+    >
+      <PoolListToolbar
+        loadout={loadout}
+        sets={props.sets}
+        onLoadoutChange={setLoadout}
+        itemCount={view.allIds.length}
+        unusedCount={view.unusedIds.length}
+        hasSelection={actions.selectedItem !== undefined}
+        canEdit={canEdit}
+        onSort={commands.handleSortItems}
+        onDeleteUnused={() => {
+          commands.handleDeleteItems(view.unusedIds);
+        }}
+        onDeleteAll={actions.handleRequestDeleteAll}
+        onDeleteSelected={() => {
+          if (actions.selectedItem !== undefined) {
+            actions.handleRequestDelete(actions.selectedItem);
+          }
+        }}
       />
-      {view.visible.length === EMPTY_LENGTH && <p className="muted">No matching items in pool.</p>}
-      <CardLayout
-        raw={previewed?.raw}
-        base={previewed?.craft_state}
-        itemId={previewed?.id}
-        diffs={hoverDiffs}
-      >
-        <ul className="item-pool-list" aria-label="Pool items">
-          {view.visible.map((item) => (
-            <PoolItemRow
-              key={item.id}
-              item={item}
-              quickEquipSlot={view.quickEquipSlotOf(item)}
-              slots={slots}
-              canEdit={props.canEdit && !busy}
-              confirming={actions.confirmDeleteId === item.id}
-              socketedIds={socketedIds}
-              sets={props.sets}
-              onHover={actions.handleHover}
-              onHoverEnd={actions.handleHoverEnd}
-              onEdit={actions.handleEdit}
-              onEquipToSlot={wrapRowAction(props.onEquipPoolItem, runExclusive)}
-              onDuplicate={wrapRowAction(props.onDuplicatePoolItem, runExclusive)}
-              onMoveBefore={movableOrder(view.canReorder, props.onMoveItem, runExclusive)}
-              onShare={props.onShareItem}
-              onRequestDelete={actions.handleRequestDelete}
-              onConfirmDelete={actions.handleConfirmDelete}
-              onCancelDelete={actions.handleCancelDelete}
-            />
-          ))}
-        </ul>
-      </CardLayout>
-      {actions.editingItem !== undefined && (
-        <PoolItemEditor
-          key={actions.editingItem.id}
-          affixOpen={affixOpen}
-          availableItemAffixes={props.availableItemAffixes}
-          buildRevision={props.buildRevision ?? INITIAL_REVISION}
-          controlHandlers={props.controlHandlers}
-          craftOpen={craftOpen}
-          game={props.game}
-          item={actions.editingItem}
-          listBaseItems={props.listBaseItems}
-          loaded={props.loaded ?? false}
-          onAffixOpenChange={setAffixOpen}
-          onClose={actions.handleCloseEditor}
-          onCraftOpenChange={setCraftOpen}
-          onSave={props.onUpdateItemById}
-          rankAnoints={props.rankAnoints}
-          anointRankSettings={props.anointRankSettings}
-          runesCatalog={props.runesCatalog}
-          tree={props.tree}
-        />
-      )}
+      <PoolListRows
+        game={props.game}
+        totalItems={props.allItems.length}
+        visible={view.visible}
+        selectedId={actions.selectedItem?.id}
+        previewed={previewWhenIdle(actions.editingItem, actions.hoveredItem)}
+        hoverDiffs={view.hoverDiffs}
+        weaponSet={props.weaponSet ?? DEFAULT_WEAPON_SET}
+        canEdit={canEdit}
+        canReorder={view.canReorder}
+        socketedIds={view.socketedIds}
+        sets={props.sets}
+        commands={commands}
+        onSelect={actions.handleSelect}
+        onHover={actions.handleHover}
+        onHoverEnd={actions.handleHoverEnd}
+        onEdit={actions.handleEdit}
+        onRequestDelete={actions.handleRequestDelete}
+      />
+      <PoolItemOverlays
+        confirm={actions.confirm}
+        edit={props}
+        editingItem={actions.editingItem}
+        game={props.game}
+        onCloseConfirm={actions.handleCloseConfirm}
+        onCloseEditor={actions.handleCloseEditor}
+        onSave={props.onUpdateItemById}
+      />
     </section>
   );
 }

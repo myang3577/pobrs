@@ -96,6 +96,8 @@ function createSharedItemCommands(invoke: Invoke): SharedItemCommands {
       parseSharedItems(await invoke("list_shared_items"), "list_shared_items"),
     shareItem: async (itemId) =>
       parseSharedItems(await invoke("share_item", { itemId }), "share_item"),
+    shareItemText: async (rawText) =>
+      parseSharedItems(await invoke("share_item_text", { rawText }), "share_item_text"),
   };
 }
 

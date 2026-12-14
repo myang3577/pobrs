@@ -3,21 +3,16 @@
 import type {
   AffixQuery,
   ApplyAffixRequest,
-  ClusterJewelCraftSpec,
   ComparedItem,
   IpcClient,
   ItemCraftPatch,
   VariantSlot,
 } from "./types";
 import type { EditCommand, Invoke } from "./ipc-commands";
-import {
-  parseClusterJewelAffixPool,
-  parseClusterJewelCatalog,
-  parseItemAffixPool,
-} from "./validate/affixes";
 import { parseItemCard, parseItemComparisons } from "./validate/item-craft/item-queries";
 import { parseAffixPreviews } from "./validate/items";
 import { parseCrucibleNodes } from "./validate/affixes/crucible";
+import { parseItemAffixPool } from "./validate/affixes";
 import { parseItemDiffPreview } from "./validate/build-view";
 
 type ItemCommands = Pick<
@@ -25,15 +20,11 @@ type ItemCommands = Pick<
   | "addItem"
   | "applyItemAffix"
   | "availableItemAffixes"
-  | "clusterJewelAffixes"
-  | "clusterJewelCatalog"
-  | "craftClusterJewel"
   | "crucibleNodes"
   | "crucibleModPreviews"
   | "cruciblePreview"
   | "deleteItem"
   | "deleteItems"
-  | "duplicatePoolItem"
   | "equipCustomItem"
   | "equipPoolItem"
   | "compareItem"
@@ -48,6 +39,7 @@ type ItemCommands = Pick<
   | "setItemRune"
   | "setItemVariant"
   | "setItemVariantSlot"
+  | "sortItemList"
   | "toggleFlask"
   | "toggleItemModLine"
   | "unequipSlot"
@@ -73,16 +65,8 @@ function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
         await invoke("available_item_affixes", { itemId, query }),
         "available_item_affixes",
       ),
-    clusterJewelAffixes: async (baseName: string, skillId: string) =>
-      parseClusterJewelAffixPool(
-        await invoke("cluster_jewel_affixes", { baseName, skillId }),
-        "cluster_jewel_affixes",
-      ),
-    clusterJewelCatalog: async () =>
-      parseClusterJewelCatalog(await invoke("cluster_jewel_catalog"), "cluster_jewel_catalog"),
     compareItem: async (item: ComparedItem, slot: string | null) =>
       parseItemComparisons(await invoke("compare_item", { item, slot }), "compare_item"),
-    craftClusterJewel: async (spec: ClusterJewelCraftSpec) => edit("craft_cluster_jewel", { spec }),
     crucibleModPreviews: async (itemId: number, modIds: readonly string[]) =>
       parseAffixPreviews(
         await invoke("crucible_mod_previews", { itemId, modIds }),
@@ -94,7 +78,6 @@ function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
       parseItemText(await invoke("crucible_preview", { itemId, selections }), "crucible_preview"),
     deleteItem: async (itemId: number) => edit("delete_item", { itemId }),
     deleteItems: async (itemIds: readonly number[]) => edit("delete_items", { itemIds }),
-    duplicatePoolItem: async (itemId: number) => edit("duplicate_pool_item", { itemId }),
     equipCustomItem: async (slot: string, rawText: string) =>
       edit("equip_custom_item", { rawText, slot }),
     equipPoolItem: async (itemId: number, slot: string) =>
@@ -130,6 +113,7 @@ function createItemCommands(invoke: Invoke, edit: EditCommand): ItemCommands {
       edit("set_item_variant", { itemId, variant }),
     setItemVariantSlot: async (itemId: number, slot: VariantSlot, variantId: number) =>
       edit("set_item_variant_slot", { itemId, slot, variantId }),
+    sortItemList: async () => edit("sort_item_list", {}),
     toggleFlask: async (slot: string) => edit("toggle_flask", { slot }),
     toggleItemModLine: async (itemId: number, line: number) =>
       edit("toggle_item_mod_line", { itemId, line }),

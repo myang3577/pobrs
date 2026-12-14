@@ -1,23 +1,28 @@
 // The loadout filter of the item list (upstream `ItemListClass:UpdateLoadoutList` and
-// `UpdateList`): the items of the current loadout, or of a loadout or set by its name.
+// `UpdateList`): Any Loadout, Current Loadout, Unused Items, then loadouts and item sets by name.
+
+// ReadonlySet is a built-in read-only collection; oxlint's parameter rule still flags it.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BuildItemView } from "../../../../backend/types";
 import type { SetNames } from "./set-names";
+import { isItemInUse } from "../pool-slot";
 
 const ANY_LOADOUT = "Any Loadout";
 const CURRENT_LOADOUT = "Current Loadout";
+const UNUSED_ITEMS = "Unused Items";
 const ONE_SET = 1;
 
-/** The filter choices: any and the current loadout, then the loadouts and item sets by name. */
+/** The filter choices: Any Loadout, Current Loadout, Unused Items, then loadouts and item sets. */
 function loadoutOptions(sets: SetNames): readonly string[] {
   const names = [
     ...sets.loadouts.map((loadout) => loadout.name),
     ...sets.item_sets.map((set) => set.title),
   ];
-  return [...new Set([ANY_LOADOUT, CURRENT_LOADOUT, ...names])];
+  return [...new Set([ANY_LOADOUT, CURRENT_LOADOUT, UNUSED_ITEMS, ...names])];
 }
 
-/** `choice`, or any loadout when the build has no loadout or set of that name. */
+/** `choice`, or Any Loadout when the build has no loadout or set of that name. */
 function shownLoadout(sets: SetNames, choice: string): string {
   if (loadoutOptions(sets).includes(choice)) {
     return choice;
@@ -55,15 +60,26 @@ function loadoutSets(
   };
 }
 
-/** Whether the item set or the tree jewel sockets of the loadout `choice` hold `item`. */
-function inLoadout(item: BuildItemView, sets: SetNames, choice: string): boolean {
-  if (choice === ANY_LOADOUT) {
+interface LoadoutFilterContext {
+  readonly sets: SetNames;
+  readonly choice: string;
+  readonly socketedIds: ReadonlySet<number>;
+}
+
+/** Whether `item` matches the selected loadout filter (`ItemListControl.lua:128-192`). */
+function inLoadout(item: BuildItemView, ctx: LoadoutFilterContext): boolean {
+  if (ctx.choice === ANY_LOADOUT) {
     return true;
   }
-  const { itemSet, spec } = loadoutSets(sets, choice);
+  if (ctx.choice === UNUSED_ITEMS) {
+    return !isItemInUse(item, ctx.socketedIds);
+  }
+  const { itemSet, spec } = loadoutSets(ctx.sets, ctx.choice);
   return (
     (itemSet !== undefined && item.used_in_sets.includes(itemSet)) ||
-    (spec !== undefined && (item.used_in_specs ?? []).includes(spec))
+    (spec !== undefined &&
+      ((item.used_in_specs ?? []).includes(spec) ||
+        (spec === ctx.sets.active_spec && ctx.socketedIds.has(item.id))))
   );
 }
 

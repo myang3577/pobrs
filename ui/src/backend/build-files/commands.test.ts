@@ -81,12 +81,14 @@ describe("shared item commands", () => {
 
     await expect(client.listSharedItems()).resolves.toStrictEqual(items);
     await client.shareItem(ITEM_ID);
+    await client.shareItemText("Rarity: RARE");
     await client.deleteSharedItem(SHARED_ID);
     await expect(client.addSharedItem(SHARED_ID)).rejects.toThrow("add_shared_item");
 
     expect(invoke.mock.calls).toStrictEqual([
       ["list_shared_items"],
       ["share_item", { itemId: ITEM_ID }],
+      ["share_item_text", { rawText: "Rarity: RARE" }],
       ["delete_shared_item", { id: SHARED_ID }],
       ["add_shared_item", { id: SHARED_ID }],
     ]);

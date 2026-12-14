@@ -30,4 +30,20 @@ async function unequipSlot(page: Page, slot: string): Promise<void> {
   await slotSelect(page, slot).selectOption({ label: "None" });
 }
 
-export { editSlot, expectEmptySlot, expectSlotItem, slotSelect, unequipSlot };
+/** Switches the item database to Rare Templates and drags `name` into the build item pool. */
+async function dragRareTemplateToPool(page: Page, name: string): Promise<Locator> {
+  const pool = page.getByRole("region", { name: "Item and jewel pool" });
+  await page.getByLabel("Import from:").selectOption("Rare");
+  const rares = page.getByRole("list", { name: "Rare items" });
+  await rares.getByRole("button", { exact: true, name }).dragTo(pool);
+  return pool;
+}
+
+export {
+  dragRareTemplateToPool,
+  editSlot,
+  expectEmptySlot,
+  expectSlotItem,
+  slotSelect,
+  unequipSlot,
+};

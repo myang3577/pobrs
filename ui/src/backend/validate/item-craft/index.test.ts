@@ -62,7 +62,7 @@ describe("item craft validators and item ranking IPC", () => {
     await client.updateItemCraft(1, { corrupted: true, quality: 20 });
     await client.setItemVariantSlot(1, { alt: 2 }, 3);
     await client.equipPoolItem(1, "Ring 2");
-    await client.duplicatePoolItem(1);
+    await client.sortItemList();
 
     expect(invoke).toHaveBeenCalledWith("update_item_craft", {
       itemId: 1,
@@ -74,7 +74,7 @@ describe("item craft validators and item ranking IPC", () => {
       variantId: 3,
     });
     expect(invoke).toHaveBeenCalledWith("equip_pool_item", { itemId: 1, slot: "Ring 2" });
-    expect(invoke).toHaveBeenCalledWith("duplicate_pool_item", { itemId: 1 });
+    expect(invoke).toHaveBeenCalledWith("sort_item_list", {});
   });
 
   it("invokes rank_items over Tauri", async () => {

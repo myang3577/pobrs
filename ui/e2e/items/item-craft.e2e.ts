@@ -26,22 +26,33 @@ test("a click on a modifier line of the edited item turns it off and on", async 
   await expect(page.getByLabel("Item text", { exact: true })).not.toContainText("{disabled}");
 });
 
-/** Shows the items of `loadout` in the item pool. */
-async function showLoadout(pool: Locator, loadout: string): Promise<void> {
+async function expectVisibility(locator: Locator, visible: boolean): Promise<void> {
+  if (visible) {
+    await expect(locator).toBeVisible();
+    return;
+  }
+  await expect(locator).toBeHidden();
+}
+
+/** Shows the items of `loadout` in the item pool and checks whether the jewel and ring show. */
+async function expectLoadoutRows(
+  pool: Locator,
+  loadout: string,
+  shown: { readonly jewel: boolean; readonly ring: boolean },
+): Promise<void> {
   await pool.getByLabel("Filter item pool by loadout").selectOption(loadout);
+  const jewel = pool.getByRole("button", { name: /^Brood Eye — Cobalt Jewel/u });
+  const ring = pool.getByRole("button", { exact: true, name: "Doom Bite — Steel Ring" });
+  await expectVisibility(jewel, shown.jewel);
+  await expectVisibility(ring, shown.ring);
 }
 
 test("the item pool shows the items of the chosen loadout", async ({ page }) => {
   await openBuildOnTab(page, "Items");
   const pool = page.getByRole("region", { name: "Item and jewel pool" });
-  await pool.getByRole("button", { name: "All Items" }).click();
-  const jewel = pool.getByRole("button", { exact: true, name: "Brood Eye — Cobalt Jewel" });
-  const ring = pool.getByRole("button", { exact: true, name: "Doom Bite — Steel Ring" });
-  await showLoadout(pool, "Current Loadout");
-  await expect(jewel).toBeHidden();
-  await expect(ring).toBeVisible();
-  await showLoadout(pool, "Any Loadout");
-  await expect(jewel).toBeVisible();
+  await expectLoadoutRows(pool, "Current Loadout", { jewel: false, ring: true });
+  await expectLoadoutRows(pool, "Unused Items", { jewel: true, ring: false });
+  await expectLoadoutRows(pool, "Any Loadout", { jewel: true, ring: true });
 });
 
 const CRUCIBLE_LABEL = "Add Crucible Modifier to Item";

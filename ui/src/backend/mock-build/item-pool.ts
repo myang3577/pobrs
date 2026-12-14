@@ -7,6 +7,7 @@ import type { BuildItemView, BuildView, JewelItemView } from "../types";
 import { parseMockItemControls, parseMockItemCraftState } from "./item-controls";
 import { compatibleSlotsForItem } from "../../header/item-slots";
 import { itemTitleFromRaw } from "./items/item-title";
+import { sortBuildItems } from "./items/sort";
 
 const PLAIN_JEWEL_BASES: ReadonlySet<string> = new Set(["Diamond", "Emerald", "Ruby", "Sapphire"]);
 const NON_JEWEL_TYPES: ReadonlySet<string> = new Set([
@@ -189,13 +190,8 @@ function copyPoolItem(
   };
 }
 
-function duplicatePoolItem(build: BuildView, itemId: number): BuildView {
-  const source = build.all_items.find((item) => item.id === itemId);
-  if (source === undefined) {
-    throw new Error(`item ${itemId} not found in the active build`);
-  }
-  const copy = copyPoolItem(source, nextItemId(build.all_items), []);
-  const all_items = [...build.all_items, copy];
+function sortItemList(build: BuildView): BuildView {
+  const all_items = sortBuildItems(build);
   return { ...build, all_items, jewel_items: syncJewelItems(all_items) };
 }
 
@@ -275,10 +271,10 @@ export {
   addItem,
   copyPoolItem,
   deleteItem,
-  duplicatePoolItem,
   equipPoolItem,
   isMockJewelText,
   nextItemId,
+  sortItemList,
   syncJewelItems,
   updateItemById,
 };

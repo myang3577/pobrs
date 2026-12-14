@@ -15,7 +15,7 @@ import {
   renderApp,
 } from "../test-support";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import type { IpcClient } from "../../backend/types";
 
 async function openLoaded(tab: string): Promise<IpcClient> {
@@ -56,6 +56,11 @@ async function equipTestCharm(): Promise<IpcClient> {
   return client;
 }
 
+function sidebarArmourRow(): string | undefined {
+  const sidebar = screen.getByRole("complementary");
+  return within(sidebar).getByText("Armour").closest(".stat-row")?.textContent;
+}
+
 describe("flask toggles and gem removal", () => {
   it("removes an individual gem via Remove button and supports undo/redo", async () => {
     const client = await openLoaded("Skills");
@@ -94,13 +99,13 @@ describe("flask toggles and gem removal", () => {
 
     const itemsToggle = screen.getByLabelText<HTMLInputElement>("Activate Flask 1");
     expect(itemsToggle.checked).toBe(true);
-    expect(screen.getByText("Armour").closest(".stat-row")?.textContent).toContain("16,700");
+    expect(sidebarArmourRow()).toContain("16,700");
 
     fireEvent.click(itemsToggle);
     await vi.waitFor(() => {
       expect(screen.getByLabelText<HTMLInputElement>("Activate Flask 1").checked).toBe(false);
     });
-    expect(screen.getByText("Armour").closest(".stat-row")?.textContent).toContain("15,200");
+    expect(sidebarArmourRow()).toContain("15,200");
   });
 
   it("toggles equipped flasks from Sidebar and supports undo", async () => {
@@ -115,7 +120,7 @@ describe("flask toggles and gem removal", () => {
       expect(screen.getByLabelText<HTMLInputElement>("Toggle Flask 1").checked).toBe(false);
       expect(screen.getByLabelText<HTMLInputElement>("Activate Flask 1").checked).toBe(false);
     });
-    expect(screen.getByText("Armour").closest(".stat-row")?.textContent).toContain("15,200");
+    expect(sidebarArmourRow()).toContain("15,200");
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await vi.waitFor(() => {

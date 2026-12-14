@@ -121,3 +121,92 @@
 .items-layout .card-layout-content {
   flex: 1 1 18rem;
 }
+
+.item-db {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.item-db-selector {
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.item-db-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.item-db-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.item-db-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2.5fr) minmax(0, 1fr);
+  gap: 0.25rem;
+}
+
+.item-db-row select,
+.item-db-search-row input,
+.item-db-search-row select {
+  width: 100%;
+  min-width: 0;
+}
+
+.item-list-entry {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  padding: 0.1rem 0.2rem;
+  border: none;
+  background: none;
+  color: var(--item-color);
+  text-align: left;
+  cursor: pointer;
+}
+
+.item-list-icon {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.item-list-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-list-suffix {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.item-row-selected {
+  border-color: var(--accent);
+}
+
+.shared-items-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.item-confirm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.item-confirm-body p {
+  margin: 0;
+  white-space: pre-line;
+}

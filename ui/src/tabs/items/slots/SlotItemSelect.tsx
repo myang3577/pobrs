@@ -16,6 +16,9 @@ import type { DraggedItem } from "../pool/list/item-drag";
 import type { SlotChoice } from "./SlotSelectRow";
 import { SlotItemTooltip } from "./SlotItemTooltip";
 import { SlotSelectRow } from "./SlotSelectRow";
+import { catalogItemMatchesSlot } from "../uniques/unique-items";
+import { compatibleSlotsForItem } from "../../../header/item-slots";
+import { parseItemDisplay } from "../card/item-display";
 import { useState } from "react";
 
 interface SlotItemSelectProps {
@@ -29,6 +32,7 @@ interface SlotItemSelectProps {
   readonly after?: ReactNode;
   readonly onSelect: (slot: string) => void;
   readonly onEquip: (itemId: number, slot: string) => Promise<boolean>;
+  readonly onEquipCustom?: ((slot: string, rawText: string) => Promise<boolean>) | undefined;
   readonly onUnequip: (slot: string) => Promise<boolean>;
 }
 
@@ -57,6 +61,30 @@ function hoveredText(hovered: boolean, item: ItemView | undefined): string | und
   return undefined;
 }
 
+function draggedItemFitsSlot(slot: string, dragged: DraggedItem, canEquipCustom: boolean): boolean {
+  if (dragged.kind === "pool") {
+    return dragged.slots.includes(slot);
+  }
+  if (!canEquipCustom) {
+    return false;
+  }
+  if (dragged.kind === "catalog") {
+    return catalogItemMatchesSlot(dragged.game, slot, {
+      base_name: dragged.baseName,
+      default_slot: dragged.defaultSlot,
+      item_type: dragged.itemType,
+    });
+  }
+  const { baseType, name } = parseItemDisplay(dragged.raw);
+  const baseName = baseType ?? name;
+  return compatibleSlotsForItem({
+    baseName,
+    game: dragged.game,
+    isJewel: /\bjewel\b/iu.test(baseName),
+    raw: dragged.raw,
+  }).includes(slot);
+}
+
 /** The labelled item drop-down of one equipment slot, with the card of its item on hover. */
 function SlotItemSelect({
   slot,
@@ -68,6 +96,7 @@ function SlotItemSelect({
   after,
   onSelect,
   onEquip,
+  onEquipCustom,
   onUnequip,
 }: SlotItemSelectProps): JSX.Element {
   const [hovered, setHovered] = useState(false);
@@ -82,7 +111,7 @@ function SlotItemSelect({
     }
   }
   function fits(dragged: DraggedItem): boolean {
-    return dragged.slots.includes(slot);
+    return draggedItemFitsSlot(slot, dragged, onEquipCustom !== undefined);
   }
   function hover(entered: boolean): void {
     setHovered(entered);
@@ -110,8 +139,14 @@ function SlotItemSelect({
       }}
       onDrop={(event) => {
         const dragged = takeDraggedItem(event, fits);
-        if (dragged !== undefined) {
+        if (dragged === undefined) {
+          return;
+        }
+        if (dragged.kind === "pool") {
           change(String(dragged.id));
+        } else {
+          onSelect(slot);
+          void onEquipCustom?.(slot, dragged.raw);
         }
       }}
     >

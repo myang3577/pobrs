@@ -33,6 +33,7 @@ interface ListOptions {
 
 function edits(): Edits {
   return {
+    handleEquipCustomItem: vi.fn<Edits["handleEquipCustomItem"]>().mockResolvedValue(true),
     handleEquipPoolItem: vi.fn<Edits["handleEquipPoolItem"]>().mockResolvedValue(true),
     handleSetBuildPlannerNote: vi.fn<Edits["handleSetBuildPlannerNote"]>().mockResolvedValue(true),
     handleSetWeaponSet: vi.fn<Edits["handleSetWeaponSet"]>().mockResolvedValue(true),

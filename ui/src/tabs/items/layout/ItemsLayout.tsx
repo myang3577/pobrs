@@ -65,23 +65,25 @@ function ItemsLayout({
             runesCatalog={view.runes}
             controlHandlers={edits}
             canEdit={canEdit}
-            clusterCrafter={view.clusterCrafter}
             onAddItem={edits.handleAddItem}
+            onAddSharedItem={edits.handleAddSharedItem}
             onUpdateItemById={edits.handleUpdateItemById}
             onDeleteItem={edits.handleDeleteItem}
             onDeleteItems={edits.handleDeleteItems}
+            onSortItems={edits.handleSortItemList}
             onEquipPoolItem={edits.handleEquipPoolItem}
-            onDuplicatePoolItem={edits.handleDuplicatePoolItem}
+            onUnequipSlot={edits.handleUnequipSlot}
             onMoveItem={edits.handleMoveItem}
-            onShareItem={view.shared.handleShare}
           />
           <UniqueBrowser
             game={view.activeGame}
             character={view.character}
             listRares={tab.listRares}
+            listViscera={tab.listViscera}
             loaded={loaded}
             listUniques={tab.listUniques}
             disabled={!canEdit}
+            weaponSet={build?.weapon_set ?? FIRST_WEAPON_SET}
             onPick={creation.form.handleMigratedPick}
             onDirectEquip={creation.handleDirectEquip}
             onAddToPool={creation.handleAddToPool}
@@ -91,7 +93,11 @@ function ItemsLayout({
           <EquipCustomItemForm canEdit={canEdit} view={creation} />
           <EquippedItemEditor tab={tab} view={view} />
           {build !== undefined && (
-            <SharedItemList shared={view.shared} onAdd={view.handleAddSharedItem} />
+            <SharedItemList
+              game={view.activeGame}
+              shared={view.shared}
+              onOpen={creation.form.handleMigratedPick}
+            />
           )}
         </div>
       </div>
