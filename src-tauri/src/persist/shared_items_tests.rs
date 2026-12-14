@@ -59,5 +59,11 @@ fn an_item_of_one_build_can_go_into_another_build_of_the_game() -> TestResult {
     assert!(relaunched.delete_shared_item(1).is_err());
     let kept = relaunched.build_view()?.ok_or("missing view")?;
     assert_eq!(kept.all_items.len(), 1);
+
+    // Sharing raw item text directly (e.g., from a database drag) persists too.
+    assert!(relaunched.share_item_text("   ").is_err());
+    let from_text = relaunched.share_item_text(RING)?;
+    assert_eq!(from_text.len(), 1);
+    assert_eq!(from_text[0].raw, RING);
     Ok(())
 }

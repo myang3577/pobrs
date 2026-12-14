@@ -9,6 +9,7 @@ mod slot_fit;
 #[cfg(test)]
 mod slot_tests;
 mod slots;
+mod sort;
 #[cfg(test)]
 mod tests;
 
@@ -127,18 +128,6 @@ impl AppState {
             assign_item_slot(doc, &slot, item_id);
             Ok(())
         })
-    }
-
-    /// Copies a build item, including its variant selections and legacy roll values.
-    ///
-    /// Returns the ID of the unequipped copy.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if there is no active build, the item is missing, or there are no IDs left.
-    pub fn duplicate_pool_item(&mut self, item_id: u32) -> Result<u32, AppError> {
-        let item = find_item_ref(self.active_build_ref()?, item_id)?.clone();
-        self.add_item_copy(&item)
     }
 
     /// Moves item `item_id` before item `before_id` in the item list, or to its end when

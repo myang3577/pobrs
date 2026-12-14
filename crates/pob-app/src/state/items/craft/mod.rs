@@ -21,10 +21,7 @@ pub use affix::pool::{
 };
 pub use affix::{ApplyAffixRequest, ItemAffixPreviews};
 pub(super) use cluster::validate_cluster_destination_socket;
-pub use cluster::{
-    ClusterJewelAffixPool, ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption,
-    ClusterPatch, ClusterSkillOption, ClusterState,
-};
+pub use cluster::{ClusterPatch, ClusterSkillOption, ClusterState};
 
 pub use anoint::AnointPatch;
 use anoint::checked_notable;

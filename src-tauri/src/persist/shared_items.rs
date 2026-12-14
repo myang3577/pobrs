@@ -2,6 +2,7 @@
 
 use pob_app::AppError;
 use pob_core::Game;
+use pob_core::build_xml::RawItem;
 use serde::Serialize;
 use tauri::State;
 
@@ -62,6 +63,24 @@ impl DesktopState {
         self.shared_item_views(game)
     }
 
+    /// Adds an item from raw text (such as a catalog item dragged to the shared list) to the
+    /// shared items of the active game.
+    pub(crate) fn share_item_text(&self, raw_text: &str) -> Result<Vec<SharedItemView>, String> {
+        let trimmed = raw_text.trim();
+        if trimmed.is_empty() {
+            return Err("item text is empty".to_owned());
+        }
+        let game = self.shared_game()?;
+        let item = RawItem {
+            text: trimmed.to_owned(),
+            ..RawItem::default()
+        };
+        self.shared_items
+            .add(game, &item)
+            .map_err(|err| err.to_string())?;
+        self.shared_item_views(game)
+    }
+
     /// Adds a copy of a shared item to the active build.
     pub(crate) fn add_shared_item(&self, id: u32) -> Result<BuildView, String> {
         let items = self
@@ -98,6 +117,14 @@ pub(crate) async fn share_item(
     state: State<'_, DesktopState>,
 ) -> Result<Vec<SharedItemView>, String> {
     run_blocking(state, move |desktop| desktop.share_item(item_id)).await
+}
+
+#[tauri::command]
+pub(crate) async fn share_item_text(
+    raw_text: String,
+    state: State<'_, DesktopState>,
+) -> Result<Vec<SharedItemView>, String> {
+    run_blocking(state, move |desktop| desktop.share_item_text(&raw_text)).await
 }
 
 #[tauri::command]
