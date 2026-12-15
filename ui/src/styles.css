@@ -1,6 +1,6 @@
 :root {
   color-scheme: dark;
-  --font-sans: "Geist Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono", ui-monospace, monospace;
   font-family: var(--font-sans);
   --bg: #0c0c0d;
@@ -1347,8 +1347,7 @@ td {
   background: rgb(0 0 0 / 60%);
 }
 
-.modal,
-dialog {
+.modal {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
@@ -1468,6 +1467,10 @@ dialog {
   resize: vertical;
   border: 1px solid var(--border);
   background: var(--panel);
+}
+
+.custom-mod-editor:focus-within {
+  border-color: var(--accent-line);
 }
 
 .custom-mod-editor > pre,
