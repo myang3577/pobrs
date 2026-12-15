@@ -22,7 +22,7 @@ describe("top bar actions and Save As modal", () => {
     const actionLabels = [...header.querySelectorAll(".header-actions button")].map(
       (button) => button.textContent,
     );
-    expect(actionLabels).toStrictEqual(["Builds", "Save", "Save As", "Undo", "Redo"]);
+    expect(actionLabels).toStrictEqual(["Builds", "Save", "Save As", "Undo", "Redo", "poe.ninja"]);
   });
 
   it("quick-saves a named build without showing a transient Saved badge", async () => {
