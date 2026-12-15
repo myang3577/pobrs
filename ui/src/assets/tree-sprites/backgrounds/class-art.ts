@@ -15,7 +15,7 @@ import {
   uiImage,
 } from "../sprite-art";
 import { activeAscendancies } from "../../../tree/draw/ascendancy-labels";
-import { poe1AscendancyArt } from "../poe1-node-art";
+import { poe1AscendancyArt } from "../nodes/poe1-node-art";
 import { project } from "../../../tree/tree-geometry";
 
 /** What the background art depends on. */

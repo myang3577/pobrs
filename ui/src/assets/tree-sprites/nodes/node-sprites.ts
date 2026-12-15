@@ -7,10 +7,10 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { Art, SpriteRef, TreeSprites } from "./sprite-art";
-import type { Game, TreeNodeKind } from "../../backend/types";
+import type { Art, SpriteRef, TreeSprites } from "../sprite-art";
+import type { Game, TreeNodeKind } from "../../../backend/types";
 import type { NodeArt, NodeArtInput } from "./node-art";
-import type { Point, Size } from "../../tree/tree-geometry";
+import type { Point, Size } from "../../../tree/tree-geometry";
 import {
   TAU,
   artSize,
@@ -19,7 +19,7 @@ import {
   isBoxOffscreen,
   scaleSize,
   spriteArt,
-} from "./sprite-art";
+} from "../sprite-art";
 import { poe1NodeArt } from "./poe1-node-art";
 import { poe2NodeArt } from "./poe2-node-art";
 

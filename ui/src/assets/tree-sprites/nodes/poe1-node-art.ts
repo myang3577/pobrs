@@ -5,9 +5,9 @@
 /* oxlint-disable eslint/no-ternary */
 
 import type { FrameState, NodeArt, NodeArtInput } from "./node-art";
-import type { GameAssetManifest, TreeNodeKind, TreeNodeView } from "../../backend/types";
+import type { GameAssetManifest, TreeNodeKind, TreeNodeView } from "../../../backend/types";
 import { categoryWith, containsWholePhrase, frameSuffix, itemHeaderLines, refIn } from "./node-art";
-import type { SpriteRef } from "./sprite-art";
+import type { SpriteRef } from "../sprite-art";
 
 /** Class art of each `PoE` 1 class start node, by upstream node name (`classArt` upstream). */
 const START_ART: Readonly<Record<string, string>> = {

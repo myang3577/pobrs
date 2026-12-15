@@ -4,9 +4,9 @@
 /* oxlint-disable eslint/no-ternary */
 
 import type { FrameState, NodeArt, NodeArtInput } from "./node-art";
-import type { GameAssetManifest, TreeNodeKind, TreeNodeView } from "../../backend/types";
+import type { GameAssetManifest, TreeNodeKind, TreeNodeView } from "../../../backend/types";
 import { frameSuffix, refIn, sized } from "./node-art";
-import type { SpriteRef } from "./sprite-art";
+import type { SpriteRef } from "../sprite-art";
 
 /** The frames of `PoE` 2 are in the upstream `frame.webp` sheet. */
 const FRAME_CATEGORY = "frame";
@@ -34,7 +34,13 @@ const ASCENDANCY_SIZES: Readonly<Record<"normal" | "notable", TargetSize>> = {
 /** Half size of the art behind an allocated notable or mastery. */
 const EFFECT_RADIUS = 380;
 
+/** A notable that holds a jewel draws as a socket at this half size, frame and icon. */
+const JEWEL_NOTABLE_SIZE: TargetSize = { frame: 80, icon: 80 };
+
 function targetSize(node: TreeNodeView): TargetSize {
+  if (node.contain_jewel_socket === true) {
+    return JEWEL_NOTABLE_SIZE;
+  }
   if (node.ascendancy_name !== null && (node.kind === "normal" || node.kind === "notable")) {
     return ASCENDANCY_SIZES[node.kind];
   }
@@ -65,13 +71,17 @@ function poe2Frame(manifest: GameAssetManifest, input: NodeArtInput): SpriteRef 
   return sized(refIn(manifest, FRAME_CATEGORY, frameKey(input)), targetSize(input.node).frame);
 }
 
+/** Upstream draws a socket, or a notable that holds a jewel, as its frame without an icon. */
+function isSocketArt(node: TreeNodeView): boolean {
+  return node.kind === "socket" || node.contain_jewel_socket === true;
+}
+
 function poe2Icon(manifest: GameAssetManifest, input: NodeArtInput): SpriteRef | undefined {
   const { node } = input;
-  if (node.kind === "socket" || node.kind === "start") {
+  if (isSocketArt(node) || node.kind === "start") {
     return undefined;
   }
-  // Upstream draws the icon of a node that is neither allocated nor hovered half gray.
-  const category = input.state === "alloc" ? "skills" : "skillsDisabled";
+  const category = input.fullIcon ? "skills" : "skillsDisabled";
   return sized(refIn(manifest, category, node.icon), targetSize(node).icon);
 }
 
@@ -89,7 +99,7 @@ function poe2NodeArt(manifest: GameAssetManifest, input: NodeArtInput): NodeArt 
     return { clipIcon: false, hidden: true };
   }
   return {
-    clipIcon: input.node.kind !== "mastery",
+    clipIcon: input.node.kind !== "mastery" && !isSocketArt(input.node),
     effect: poe2Effect(manifest, input),
     frame: poe2Frame(manifest, input),
     icon: poe2Icon(manifest, input),

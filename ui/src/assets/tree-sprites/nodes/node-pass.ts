@@ -2,11 +2,13 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { FrameState, NodeArtInput } from "./node-art";
-import type { TreeGraphView, TreeNodeView } from "../../backend/types";
+import type { Game, TreeGraphView, TreeNodeView } from "../../../backend/types";
 
 /** What the art inputs of the nodes depend on. A part of the tree draw state. */
 interface NodePassState {
+  readonly game: Game;
   readonly graph: TreeGraphView;
+  readonly nodeById: ReadonlyMap<number, TreeNodeView>;
   readonly allocated: ReadonlySet<number>;
   /** The unallocated nodes of the previewed path. */
   readonly path: ReadonlySet<number>;
@@ -58,6 +60,19 @@ function frameState(state: NodePassState, id: number, allocated: boolean): Frame
   return "unalloc";
 }
 
+/** The name of the hovered node. */
+function hoveredName(state: NodePassState): string | undefined {
+  if (state.hoverId === undefined) {
+    return undefined;
+  }
+  return state.nodeById.get(state.hoverId)?.name;
+}
+
+/** Upstream draws the icons of every node with the name of the hovered node in full color. */
+function hasHoveredName(state: NodePassState, node: TreeNodeView): boolean {
+  return hoveredName(state) === node.name;
+}
+
 /** The art input of the node. Adjacency is only looked up for masteries. */
 function nodeArtInput(state: NodePassState, node: TreeNodeView): NodeArtInput {
   const allocated = state.allocated.has(node.id);
@@ -66,10 +81,20 @@ function nodeArtInput(state: NodePassState, node: TreeNodeView): NodeArtInput {
     anointed: state.annotations?.anointed.has(node.id) ?? false,
     clusterSocket: state.clusterSockets.has(node.id),
     connected: node.kind === "mastery" && !allocated && isConnected(state, node.id),
+    fullIcon: allocated || hasHoveredName(state, node),
     jewel: state.socketJewels?.get(node.id),
     node,
     state: frameState(state, node.id, allocated),
   };
 }
 
-export { nodeArtInput };
+/** The `PoE` 2 nodes with the name of the hovered node. Their icons change with the hover. */
+function hoveredNameNodes(state: NodePassState): readonly TreeNodeView[] {
+  const name = hoveredName(state);
+  if (state.game !== "poe2" || name === undefined) {
+    return [];
+  }
+  return state.graph.nodes.filter((node) => node.name === name);
+}
+
+export { hoveredNameNodes, nodeArtInput };

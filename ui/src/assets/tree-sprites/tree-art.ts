@@ -12,7 +12,7 @@ import type {
 import { createContext, useContext, useMemo } from "react";
 import type { JewelRadiusHighlight } from "../../backend/tree-annotations";
 import { NODE_RADIUS } from "../../tree/tree-geometry";
-import { SPRITE_NODE_RADII } from "./node-sprites";
+import { SPRITE_NODE_RADII } from "./nodes/node-sprites";
 import { assetVersion } from "../asset-url";
 import { socketRadii } from "../../tree/draw/jewel-radius";
 

@@ -1,5 +1,5 @@
-import type { GameAssetManifest, TreeNodeView } from "../../backend/types";
-import type { SpriteRef } from "./sprite-art";
+import type { GameAssetManifest, TreeNodeView } from "../../../backend/types";
+import type { SpriteRef } from "../sprite-art";
 
 /** The frame state of a node, as upstream: allocated (or hovered), on the path, or neither. */
 type FrameState = "alloc" | "path" | "unalloc";
@@ -9,6 +9,11 @@ interface NodeArtInput {
   readonly node: TreeNodeView;
   readonly allocated: boolean;
   readonly state: FrameState;
+  /**
+   * The icon draws in full color: the node is allocated, or it has the name of the hovered node.
+   * Else a `PoE` 2 icon draws half gray.
+   */
+  readonly fullIcon: boolean;
   /** An allocated node is next to the node. Masteries then show their connected icon. */
   readonly connected: boolean;
   /** An item anoints the node. */

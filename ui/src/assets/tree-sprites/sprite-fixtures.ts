@@ -18,7 +18,7 @@
 // Tree nodes outside an ascendancy have a null ascendancy name, as the IPC payload has.
 /* oxlint-disable unicorn/no-null */
 
-import type { FrameState, NodeArtInput } from "./node-art";
+import type { FrameState, NodeArtInput } from "./nodes/node-art";
 import type { Game, GameAssetManifest, SpriteRect, TreeNodeView } from "../../backend/types";
 import type { TreeSprites } from "./sprite-art";
 
@@ -113,6 +113,7 @@ function poe2Sprites(): SpriteTable {
       AscendancyFrameNormalAllocated: rect("tree/frame.webp", 80),
       AscendancyMiddle: rect("tree/frame.webp", 50),
       JewelFrameAllocated: rect("tree/frame.webp", 76),
+      JewelSocketAltCanAllocate: rect("tree/frame.webp", 80),
       NotableFrameUnallocated: rect("tree/frame.webp", 80),
       OracleFrameCanAllocate: rect("tree/frame.webp", 51),
       PSSkillFrameActive: rect("tree/frame.webp", 51),
@@ -271,7 +272,10 @@ function treeNode(id: number, overrides: Partial<TreeNodeView> = {}): TreeNodeVi
   };
 }
 
-/** The art input of `node` in `state`. A node is allocated in the `alloc` state. */
+/**
+ * The art input of `node` in `state`. A node is allocated, and its icon full, in the `alloc`
+ * state.
+ */
 function artInput(
   node: TreeNodeView,
   state: FrameState,
@@ -282,6 +286,7 @@ function artInput(
     anointed: false,
     clusterSocket: false,
     connected: false,
+    fullIcon: state === "alloc",
     node,
     state,
     ...extra,
