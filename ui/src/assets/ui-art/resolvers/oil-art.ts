@@ -59,8 +59,19 @@ function findCaseInsensitiveRect(
   return undefined;
 }
 
-function findEmotionSprite(manifest: GameAssetManifest, rawName: string): SpriteRect | undefined {
-  const { oils } = manifest.tree_sprites;
+/**
+ * The Distilled Emotion art of the tree version of the build, as upstream loads it from the tree.
+ * Only `PoE` 2 trees before 1.0 have it.
+ */
+function findEmotionSprite(
+  manifest: GameAssetManifest,
+  treeVersion: string | undefined,
+  rawName: string,
+): SpriteRect | undefined {
+  if (treeVersion === undefined) {
+    return undefined;
+  }
+  const oils = manifest.trees[treeVersion]?.sprites["oils"];
   if (oils === undefined) {
     return undefined;
   }
@@ -69,8 +80,8 @@ function findEmotionSprite(manifest: GameAssetManifest, rawName: string): Sprite
 }
 
 /**
- * Resolves a PoE 1 Blight Oil (`ui_icons` PNG) or PoE 2 Distilled Emotion (`tree_sprites.oils`
- * sprite rect) from a recipe ingredient name.
+ * Resolves a PoE 1 Blight Oil (`ui_icons` PNG) or PoE 2 Distilled Emotion (`oils` sprite rect of
+ * the tree version) from a recipe ingredient name.
  */
 function resolveOilArt(
   assets: AssetManifestContextValue,
@@ -84,7 +95,7 @@ function resolveOilArt(
   if (uiUrl !== undefined) {
     return { kind: "image", url: uiUrl };
   }
-  const sprite = findEmotionSprite(manifest, rawName);
+  const sprite = findEmotionSprite(manifest, assets.treeVersion, rawName);
   if (sprite !== undefined) {
     return { kind: "sprite", rect: sprite };
   }

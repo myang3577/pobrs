@@ -16,6 +16,7 @@ import type { TreeAnnotationIndex } from "./draw/annotations";
 import { TreeArtContext } from "../assets/tree-sprites/tree-art";
 import type { TreeSprites } from "../assets/tree-sprites/sprite-art";
 import { spriteSheets } from "../assets/sprite-sheets";
+import { treeSpritesFor } from "../assets/tree-sprites/sprite-art";
 
 interface TreeDrawing {
   readonly tree: TreeGraphView;
@@ -44,21 +45,27 @@ interface TreeDrawing {
 }
 
 /**
- * The sprites of the game, and a version that changes when a sheet finishes loading, so the tree
- * redraws with the new art.
+ * The sprites of the game and of the version of the tree, and a version that changes when a sheet
+ * finishes loading, so the tree redraws with the new art. A tree version without exported art
+ * draws plain shapes.
  */
 function useTreeSprites(
   game: Game,
-  manifest: GameAssetManifest | undefined,
-  version: string | undefined,
+  treeVersion: string,
+  art: {
+    readonly manifest: GameAssetManifest | undefined;
+    readonly assetVersion: string | undefined;
+  },
 ): { readonly sprites: TreeSprites | undefined; readonly sheetVersion: number } {
   const sheetVersion = useSyncExternalStore(spriteSheets.subscribe, spriteSheets.version);
-  const sprites = useMemo((): TreeSprites | undefined => {
-    if (manifest?.game !== game) {
-      return undefined;
-    }
-    return { game, image: (path) => spriteSheets.get(game, path, version), manifest };
-  }, [game, manifest, version]);
+  const { assetVersion, manifest } = art;
+  const sprites = useMemo(
+    (): TreeSprites | undefined =>
+      treeSpritesFor(game, manifest, treeVersion, (path) =>
+        spriteSheets.get(game, path, assetVersion),
+      ),
+    [assetVersion, game, manifest, treeVersion],
+  );
   return { sheetVersion, sprites };
 }
 
@@ -72,9 +79,9 @@ type BaseDrawState = Omit<
 function useBaseDrawState(drawing: TreeDrawing): BaseDrawState {
   const { tree, allocated, game, jewelRadii, view, size, weaponSetNodes } = drawing;
   const { annotations, clusterSockets, power, specCompare } = drawing;
-  const { ascendancyName, assetVersion, className, manifest, socketJewels } =
-    useContext(TreeArtContext);
-  const { sprites, sheetVersion } = useTreeSprites(game, manifest, assetVersion);
+  const treeArt = useContext(TreeArtContext);
+  const { ascendancyName, className, socketJewels } = treeArt;
+  const { sprites, sheetVersion } = useTreeSprites(game, tree.version, treeArt);
   const nodeById = useMemo(() => new Map(tree.nodes.map((node) => [node.id, node])), [tree]);
   const allocatedSet = useMemo(() => new Set(allocated), [allocated]);
   const weaponSets = useMemo(

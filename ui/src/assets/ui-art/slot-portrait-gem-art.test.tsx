@@ -12,12 +12,10 @@ import { parseMockItemCraftState } from "../../backend/mock-build/item-controls"
 
 const POE1_MANIFEST: GameAssetManifest = {
   ascendancy_portraits: { juggernaut: "ascendants/juggernaut.jpeg" },
-  extra_images: [],
   game: "poe1",
   gem_backgrounds: {},
   gem_icons: {},
-  tree_sprites: {},
-  tree_version: "3_30",
+  trees: {},
   ui_icons: {
     icon_bow: "ui/icon_bow.png",
     icon_helmet: "ui/icon_helmet.png",
@@ -27,7 +25,6 @@ const POE1_MANIFEST: GameAssetManifest = {
 
 const POE2_MANIFEST: GameAssetManifest = {
   ascendancy_portraits: { stormweaver: "ascendants/stormweaver.png" },
-  extra_images: [],
   game: "poe2",
   gem_backgrounds: {
     ArcPlayer: { h: 92, sheet: "gems/gem-backgrounds.png", w: 174, x: 0, y: 0 },
@@ -44,8 +41,7 @@ const POE2_MANIFEST: GameAssetManifest = {
   skill_icons: {
     ArcPlayer: "Art/2DArt/SkillIcons/SorceressArc.dds",
   },
-  tree_sprites: {},
-  tree_version: "0_5",
+  trees: {},
   ui_icons: { skillpanelskilliconframe: "ui/skillpanelskilliconframe.png" },
   upstream_commit: "def456",
 };

@@ -2,10 +2,11 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 import { describe, expect, it } from "vitest";
-import { artInput as input, manifestOf, poe1Sprites, treeNode } from "../sprite-fixtures";
+import { artInput as input, poe1Sprites, treeNode } from "../sprite-fixtures";
 import { poe1AscendancyArt, poe1JewelSocket, poe1NodeArt } from "./poe1-node-art";
+import { versionArtOf } from "../version-fixtures";
 
-const POE1 = manifestOf("poe1", poe1Sprites());
+const POE1 = versionArtOf("poe1", poe1Sprites());
 const ICON = "Art/2DArt/SkillIcons/passives/2handeddamage.png";
 
 describe("poE 1 node art", () => {

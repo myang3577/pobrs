@@ -2,10 +2,11 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 import { describe, expect, it } from "vitest";
-import { artInput as input, manifestOf, poe2Sprites, treeNode } from "../sprite-fixtures";
+import { artInput as input, poe2Sprites, treeNode } from "../sprite-fixtures";
 import { poe2NodeArt } from "./poe2-node-art";
+import { versionArtOf } from "../version-fixtures";
 
-const POE2 = manifestOf("poe2", poe2Sprites());
+const POE2 = versionArtOf("poe2", poe2Sprites());
 const POE2_ICON = "Art/2DArt/SkillIcons/passives/LightningDamagenode.png";
 
 describe("poE 2 node art", () => {
@@ -81,7 +82,7 @@ describe("poE 2 node art", () => {
     });
   });
 
-  it("frames a socket with the jewel frame of its state", () => {
+  it("frames a socket with the jewel frame of its state, and 1.0 has no jewel art", () => {
     const socket = treeNode(6, { kind: "socket" });
     expect(
       poe2NodeArt(POE2, input(socket, "alloc", { jewel: "Megalomaniac\nDiamond" })),
@@ -90,6 +91,7 @@ describe("poE 2 node art", () => {
       effect: undefined,
       frame: { category: "frame", key: "JewelFrameAllocated", radius: 76 },
       icon: undefined,
+      jewel: undefined,
     });
   });
 
@@ -111,6 +113,7 @@ describe("poE 2 node art", () => {
       effect: undefined,
       frame: { category: "frame", key: "JewelSocketAltCanAllocate", radius: 80 },
       icon: undefined,
+      jewel: undefined,
     });
   });
 });

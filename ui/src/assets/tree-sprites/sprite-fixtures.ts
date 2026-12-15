@@ -18,6 +18,7 @@
 // Tree nodes outside an ascendancy have a null ascendancy name, as the IPC payload has.
 /* oxlint-disable unicorn/no-null */
 
+import { FIXTURE_TREE_VERSION, versionArtOf } from "./version-fixtures";
 import type { FrameState, NodeArtInput } from "./nodes/node-art";
 import type { Game, GameAssetManifest, SpriteRect, TreeNodeView } from "../../backend/types";
 import type { TreeSprites } from "./sprite-art";
@@ -128,12 +129,10 @@ function poe2Sprites(): SpriteTable {
 function manifestOf(game: Game, sprites: SpriteTable): GameAssetManifest {
   return {
     ascendancy_portraits: {},
-    extra_images: [{ image: "Art/2DArt/BaseClassIllustrations/Str.png", x: -4560, y: 292 }],
     game,
     gem_backgrounds: {},
     gem_icons: {},
-    tree_sprites: sprites,
-    tree_version: game === "poe1" ? "3_30" : "1_0",
+    trees: { [FIXTURE_TREE_VERSION[game]]: versionArtOf(game, sprites) },
     ui_icons: {
       BackgroundStr: "ui/tree/BackgroundStr.png",
       ShadedInnerRing: "ui/ShadedInnerRing.png",
@@ -148,12 +147,13 @@ function fakeImage(src: string, width = 98, height = width): HTMLImageElement {
   return { naturalHeight: height, naturalWidth: width, src } as unknown as HTMLImageElement;
 }
 
-/** Sprites whose sheets are all loaded, except the sheets in `pending`. */
+/** Sprites of the fixture tree version whose sheets are all loaded, except those in `pending`. */
 function loadedSprites(
   manifest: GameAssetManifest,
   pending: ReadonlySet<string> = new Set(),
 ): TreeSprites {
   return {
+    art: manifest.trees[FIXTURE_TREE_VERSION[manifest.game]] ?? versionArtOf(manifest.game, {}),
     game: manifest.game,
     image: (path) => (pending.has(path) ? undefined : fakeImage(path)),
     manifest,

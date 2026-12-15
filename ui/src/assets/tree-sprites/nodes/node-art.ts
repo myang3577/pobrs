@@ -1,4 +1,4 @@
-import type { GameAssetManifest, TreeNodeView } from "../../../backend/types";
+import type { TreeNodeView, TreeVersionArt } from "../../../backend/types";
 import type { SpriteRef } from "../sprite-art";
 
 /** The frame state of a node, as upstream: allocated (or hovered), on the path, or neither. */
@@ -51,20 +51,20 @@ function frameSuffix(state: FrameState, unallocated: string): string {
 
 /** The first category of `categories` that has `key`. */
 function categoryWith(
-  manifest: GameAssetManifest,
+  art: TreeVersionArt,
   categories: readonly string[],
   key: string,
 ): string | undefined {
-  return categories.find((category) => manifest.tree_sprites[category]?.[key] !== undefined);
+  return categories.find((category) => art.sprites[category]?.[key] !== undefined);
 }
 
 /** A sprite reference, when the category has the key. */
 function refIn(
-  manifest: GameAssetManifest,
+  art: TreeVersionArt,
   category: string,
   key: string | undefined,
 ): SpriteRef | undefined {
-  if (key === undefined || manifest.tree_sprites[category]?.[key] === undefined) {
+  if (key === undefined || art.sprites[category]?.[key] === undefined) {
     return undefined;
   }
   return { category, key };
