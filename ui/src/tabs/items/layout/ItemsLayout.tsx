@@ -35,7 +35,11 @@ function ItemsLayout({
   const canEdit = build !== undefined;
   const { openers } = view;
   const panelRef = useRef<HTMLElement>(null);
-  useDisplayItemScroll(panelRef, build !== undefined && build.display_item !== null);
+  useDisplayItemScroll(
+    panelRef,
+    build !== undefined && build.display_item !== null,
+    openers.openCount,
+  );
   return (
     <section ref={panelRef} aria-label="Items" className="tab-panel">
       <div className="items-layout">

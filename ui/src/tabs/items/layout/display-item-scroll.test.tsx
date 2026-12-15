@@ -14,19 +14,49 @@ function scrollingPanel(scrollLeft: number): HTMLElement {
   return panel;
 }
 
+interface ScrollProps {
+  readonly open: boolean;
+  readonly openCount: number;
+}
+
+/** The scroll hook on `panel`, with no display item and no open yet. */
+function renderScroll(panel: HTMLElement): (props: ScrollProps) => void {
+  const panelRef = { current: panel };
+  const { rerender } = renderHook(
+    ({ open, openCount }: ScrollProps) => {
+      useDisplayItemScroll(panelRef, open, openCount);
+    },
+    { initialProps: { open: false, openCount: 0 } },
+  );
+  return rerender;
+}
+
 describe("display item scroll of the Items tab", () => {
   it("scrolls to the display item when it opens, and back when it closes", () => {
-    const panelRef = { current: scrollingPanel(0) };
-    const { rerender } = renderHook(
-      ({ open }: { readonly open: boolean }) => {
-        useDisplayItemScroll(panelRef, open);
-      },
-      { initialProps: { open: false } },
-    );
-    expect(panelRef.current.scrollLeft).toBe(0);
-    rerender({ open: true });
-    expect(panelRef.current.scrollLeft).toBe(300);
-    rerender({ open: false });
-    expect(panelRef.current.scrollLeft).toBe(0);
+    const panel = scrollingPanel(0);
+    const rerender = renderScroll(panel);
+    expect(panel.scrollLeft).toBe(0);
+    rerender({ open: true, openCount: 1 });
+    expect(panel.scrollLeft).toBe(300);
+    rerender({ open: false, openCount: 1 });
+    expect(panel.scrollLeft).toBe(0);
+  });
+
+  it("scrolls to the display item again when another item opens", () => {
+    const panel = scrollingPanel(0);
+    const rerender = renderScroll(panel);
+    rerender({ open: true, openCount: 1 });
+    panel.scrollLeft = 0;
+    rerender({ open: true, openCount: 2 });
+    expect(panel.scrollLeft).toBe(300);
+  });
+
+  it("keeps the scroll of the user while the same display item shows", () => {
+    const panel = scrollingPanel(0);
+    const rerender = renderScroll(panel);
+    rerender({ open: true, openCount: 1 });
+    panel.scrollLeft = 0;
+    rerender({ open: true, openCount: 1 });
+    expect(panel.scrollLeft).toBe(0);
   });
 });

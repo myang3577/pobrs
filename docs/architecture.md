@@ -111,8 +111,8 @@ all of its data, also the data that `pobrs` does not use.
   column has the item pool and the item databases. The right column has the display item, or else
   the "Craft item..." and "Create custom..." buttons and the shared items. The columns keep the
   upstream widths (a 360 px middle column, at least 462 px for the right column). A narrower window
-  scrolls the tab horizontally; as upstream `snapHScroll` does, a new display item scrolls the tab
-  to its right end and a closed one scrolls it back.
+  scrolls the tab horizontally; as upstream `snapHScroll` does, each item that opens as the display
+  item scrolls the tab to its right end, and a closed display item scrolls it back.
 - **Display item**: As in upstream `ItemsTab`, the Items tab edits a copy of an item. `AppState`
   keeps it outside the build with the ID `DISPLAY_ITEM_ID`, so the item edits of that ID change
   only the copy and record no undo step. "Save" writes the copy over its build item, and "Add to

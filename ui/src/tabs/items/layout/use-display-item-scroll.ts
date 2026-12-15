@@ -15,13 +15,14 @@ function snappedScroll(panel: HTMLElement, hasDisplayItem: boolean): number {
 }
 
 /**
- * Upstream `snapHScroll` of `ItemsTab`: when a display item opens, a tab that scrolls horizontally
- * scrolls to its right end, where the display item is; when the display item closes, it scrolls
- * back to the left end.
+ * Upstream `snapHScroll` of `ItemsTab`: each time an item opens as the display item, a tab that
+ * scrolls horizontally scrolls to its right end, where the display item is; when the display item
+ * closes, it scrolls back to the left end. `openCount` counts up on each open.
  */
 function useDisplayItemScroll(
   panelRef: RefObject<HTMLElement | null>,
   hasDisplayItem: boolean,
+  openCount: number,
 ): void {
   useLayoutEffect(() => {
     const panel = panelRef.current;
@@ -29,7 +30,7 @@ function useDisplayItemScroll(
       return;
     }
     panel.scrollLeft = snappedScroll(panel, hasDisplayItem);
-  }, [hasDisplayItem, panelRef]);
+  }, [hasDisplayItem, openCount, panelRef]);
 }
 
 export { useDisplayItemScroll };
