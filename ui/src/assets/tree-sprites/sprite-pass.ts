@@ -104,7 +104,7 @@ function drawRings(
  * above the nodes, as upstream draws them after the nodes on the same layer.
  */
 function drawJewelLayer(ctx: CanvasRenderingContext2D, state: SpritePassState): void {
-  const rings = jewelRings({ ...state, radii: state.radii ?? state.graph.jewel_radii });
+  const rings = jewelRings({ ...state, radii: state.graph.jewel_radii });
   drawRings(ctx, state, rings);
 }
 
