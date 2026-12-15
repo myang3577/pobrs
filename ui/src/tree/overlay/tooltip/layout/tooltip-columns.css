@@ -1,0 +1,6 @@
+/* A node tooltip taller than the tree: like upstream `Tooltip:CalculateColumns`, a column breaks
+   only between blocks. `useTooltipColumns` sets the columns and the size. */
+.tree-tooltip-columns > :not(.tree-tooltip-body),
+.tree-tooltip-columns > .tree-tooltip-body > * {
+  break-inside: avoid;
+}

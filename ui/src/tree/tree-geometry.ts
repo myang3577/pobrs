@@ -237,6 +237,11 @@ function clampTooltipPosition(
   };
 }
 
+/** The height that a tooltip can use in the container, inside the padding of the clamp. */
+function tooltipMaxHeight(containerSize: Size): number {
+  return containerSize.height - 2 * TOOLTIP_PADDING;
+}
+
 /** Whether a disc of the radius around the center is fully outside the canvas. */
 function isOffscreen(center: Point, radius: number, size: Size): boolean {
   return (
@@ -259,6 +264,7 @@ export {
   NODE_RADIUS,
   panBy,
   project,
+  tooltipMaxHeight,
   zoomAt,
 };
 export type { Point, Size, ViewTransform };
