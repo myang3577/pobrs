@@ -8,7 +8,7 @@
 
 import type { AllocMode, TreeNodeView } from "../../backend/types";
 import { describe, expect, it, vi } from "vitest";
-import { globalNodeBlock, missingUnlockNodes } from "./global-nodes";
+import { globalNodeBlock } from "./global-nodes";
 import { renderHook } from "@testing-library/react";
 import { useNodePath } from "./use-tree-path";
 
@@ -83,19 +83,6 @@ describe(globalNodeBlock, () => {
     expect(
       globalNodeBlock(KEYSTONE, { ...state, sets: { ...NO_SETS, set2: new Set([10]) } }),
     ).toBeUndefined();
-  });
-});
-
-describe(missingUnlockNodes, () => {
-  it("names the unlock nodes that the spec lacks", () => {
-    const oracle = { ...node(20, "notable"), unlock_nodes: [5, 6, 99] };
-    const nodeById = new Map([
-      [5, node(5, "notable", "Rapid Gnaw")],
-      [6, node(6, "notable", "Unseen Path")],
-    ]);
-
-    expect(missingUnlockNodes(oracle, new Set([5]), nodeById)).toStrictEqual(["Unseen Path"]);
-    expect(missingUnlockNodes(node(21, "notable"), new Set(), nodeById)).toStrictEqual([]);
   });
 });
 

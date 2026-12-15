@@ -66,8 +66,10 @@ describe("tree tooltip order", () => {
         pathLength: 3,
         preview: ALLOCATE,
         warnings: {
-          globalBlock: undefined,
-          requiredNodes: ["Oracle"],
+          globalBlock: {
+            tip: "Tip: Switch to main tree (Alt+scroll) to allocate keystones",
+            warning: "Cannot allocate keystones while weapon set 1 is selected",
+          },
         },
       },
     );
@@ -84,7 +86,7 @@ describe("tree tooltip order", () => {
           "Tip: Press Ctrl+D to disable the display of stat differences.",
           "3 points to node",
           "Tip: To reach this node by a different path",
-          "Requires allocation of node: Oracle",
+          "Cannot allocate keystones while weapon set 1 is selected",
           "Tip: Hold Ctrl to hide this tooltip.",
           "Tip: Press Ctrl+C to copy this node's text.",
         ]),
@@ -126,7 +128,6 @@ describe("tree tooltip order", () => {
             tip: "Tip: Switch to main tree (Alt+scroll) to allocate keystones",
             warning: "Cannot allocate keystones while weapon set 1 is selected",
           },
-          requiredNodes: [],
         },
       },
     );

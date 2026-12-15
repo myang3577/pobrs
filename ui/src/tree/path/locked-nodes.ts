@@ -56,21 +56,47 @@ function lockedNodes(
   return new Set(locked);
 }
 
-/**
- * The nodes that show, for hit tests and search. Upstream draws no node whose unlock constraint is
- * unmet, and its search skips them (`DoesNodeMatchSearchParams`).
- */
-function useShownNodes(
-  nodes: readonly TreeNodeView[],
-  allocated: ReadonlySet<number>,
-): readonly TreeNodeView[] {
+/** The nodes that a tree canvas shows, searches, and hit-tests. */
+interface ShownNodes {
+  /** The nodes whose unlock constraint is unmet. */
+  readonly locked: ReadonlySet<number>;
+  /**
+   * The nodes that show, for search. Upstream draws no node whose unlock constraint is unmet, and
+   * its search skips them (`DoesNodeMatchSearchParams`).
+   */
+  readonly shown: readonly TreeNodeView[];
+  /**
+   * The hit targets: the nodes that show and the allocated locked nodes. The hover test of
+   * upstream skips no locked node, so a click removes an allocated one. An unallocated locked node
+   * has no path, so upstream does nothing on its hover or click.
+   */
+  readonly hitTargets: readonly TreeNodeView[];
+}
+
+function useShownNodes(nodes: readonly TreeNodeView[], allocated: ReadonlySet<number>): ShownNodes {
   return useMemo(() => {
     const locked = lockedNodes(nodes, allocated, false);
     if (locked.size === NONE) {
-      return nodes;
+      return { hitTargets: nodes, locked, shown: nodes };
     }
-    return nodes.filter((node) => !locked.has(node.id));
+    return {
+      hitTargets: nodes.filter((node) => !locked.has(node.id) || allocated.has(node.id)),
+      locked,
+      shown: nodes.filter((node) => !locked.has(node.id)),
+    };
   }, [nodes, allocated]);
 }
 
-export { UNSEEN_PATH_ID, isUnlocked, isUnseenPathHover, lockedNodes, useShownNodes };
+/** The hover, unless its node is locked: upstream shows no tooltip for a locked node. */
+function shownHover<Hover extends { readonly node: { readonly id: number } }>(
+  hover: Hover | undefined,
+  locked: ReadonlySet<number>,
+): Hover | undefined {
+  if (hover === undefined || locked.has(hover.node.id)) {
+    return undefined;
+  }
+  return hover;
+}
+
+export { shownHover, UNSEEN_PATH_ID, isUnlocked, isUnseenPathHover, lockedNodes, useShownNodes };
+export type { ShownNodes };

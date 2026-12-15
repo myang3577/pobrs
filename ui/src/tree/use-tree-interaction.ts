@@ -19,7 +19,7 @@ import type { TreeNavigation, TreeNavigationInput } from "./search/use-tree-navi
 import {
   useAllocMode,
   useNodePath,
-  useNodeWarnings,
+  useNodeTooltip,
   usePowerReportToast,
   useSocketPopover,
   useTraceRef,
@@ -113,6 +113,7 @@ interface TreeInteraction {
   readonly controls: ReturnType<typeof useTreeView>;
   /** The hovered node, unless a Shift trace rejects it. */
   readonly hover: ReturnType<typeof useTreePointer>["hover"];
+  readonly tooltipHover: ReturnType<typeof useTreePointer>["hover"];
   readonly path: readonly number[];
   /** The nodes of the Shift trace. `undefined` when the user does not trace. */
   readonly trace: readonly number[] | undefined;
@@ -127,8 +128,7 @@ interface TreeInteraction {
   readonly search: TreeNavigation["search"];
   readonly size: { readonly width: number; readonly height: number };
   readonly socketPopover: ReturnType<typeof useSocketPopover>;
-  /** The `PoE` 2 weapon set and unlock lines of the hovered node. */
-  readonly warnings: ReturnType<typeof useNodeWarnings>;
+  readonly warnings: ReturnType<typeof useNodeTooltip>["warnings"];
 }
 
 /** The props that the search and the saved view read. */
@@ -191,7 +191,7 @@ function useTreeInteraction(
     canvasRef,
     fit: controls.fit,
     nodeRadii: hitOptions.nodeRadii,
-    nodes: shownNodes,
+    nodes: shownNodes.hitTargets,
     ...nodeClicks,
     onViewportChange: socketPopover.handleClose,
     setView: controls.setView,
@@ -225,7 +225,7 @@ function useTreeInteraction(
     previewNodeAlone: props.previewNodeAlone,
     tree,
   });
-  const warnings = useNodeWarnings(hover?.node, nodePath, allocMode);
+  const tooltip = useNodeTooltip(hover, shownNodes.locked, { allocMode, nodePath });
   // Upstream PoE 2 shows no toast for the power report.
   usePowerReportToast(game === "poe1" && previewAndPower.power.loading);
   return {
@@ -240,7 +240,7 @@ function useTreeInteraction(
     size,
     socketPopover,
     trace: trace.nodes,
-    warnings,
+    ...tooltip,
   };
 }
 

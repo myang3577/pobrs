@@ -89,19 +89,5 @@ function globalNodeBlock(node: TreeNodeView, state: GlobalNodeState): GlobalNode
   };
 }
 
-/**
- * The names of the nodes that a path to `node` needs and the spec lacks
- * (`unlockConstraint.nodes` of upstream `PoE` 2).
- */
-function missingUnlockNodes(
-  node: TreeNodeView,
-  allocated: ReadonlySet<number>,
-  nodeById: ReadonlyMap<number, TreeNodeView>,
-): readonly string[] {
-  return (node.unlock_nodes ?? [])
-    .filter((id) => !allocated.has(id))
-    .flatMap((id) => nodeById.get(id)?.name ?? []);
-}
-
-export { globalNodeBlock, missingUnlockNodes };
+export { globalNodeBlock };
 export type { GlobalNodeBlock };

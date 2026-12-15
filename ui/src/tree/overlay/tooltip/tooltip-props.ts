@@ -13,8 +13,6 @@ interface TooltipHover {
 interface NodeWarnings {
   /** Why a click on the global node does nothing in the selected weapon set. */
   readonly globalBlock: GlobalNodeBlock | undefined;
-  /** The names of the nodes that a path to the node needs and the spec lacks. */
-  readonly requiredNodes: readonly string[];
 }
 
 interface TreeTooltipProps {
@@ -49,7 +47,7 @@ interface TreeTooltipProps {
   readonly alone?: NodeDiffPreview | undefined;
   /** The gold to refund one passive point at the character level. */
   readonly goldPerPoint?: number | undefined;
-  /** The `PoE` 2 weapon set and unlock lines of the node. */
+  /** The `PoE` 2 weapon set lines of the node. */
   readonly warnings?: NodeWarnings | undefined;
   /** The `PoE` 2 build note of the node. Absent in `PoE` 1, which has no notes. */
   readonly note?: { readonly text: string | undefined } | undefined;

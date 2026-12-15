@@ -103,7 +103,7 @@ function TreeCanvas(props: TreeCanvasViewProps): JSX.Element {
           {...state.pointer.handlers}
         />
         <TreeOverlay
-          hover={state.hover}
+          hover={state.tooltipHover}
           containerSize={state.size}
           pathLength={state.pathLength}
           trace={state.trace}

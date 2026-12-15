@@ -1,8 +1,18 @@
+// @vitest-environment jsdom
+
 // Node ids read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
-import { UNSEEN_PATH_ID, isUnlocked, isUnseenPathHover, lockedNodes } from "./locked-nodes";
+import {
+  UNSEEN_PATH_ID,
+  isUnlocked,
+  isUnseenPathHover,
+  lockedNodes,
+  shownHover,
+  useShownNodes,
+} from "./locked-nodes";
 import { describe, expect, it } from "vitest";
+import { renderHook } from "@testing-library/react";
 import { treeNode } from "../../assets/tree-sprites/sprite-fixtures";
 
 const ORACLE = treeNode(1, { unlock_nodes: [UNSEEN_PATH_ID] });
@@ -37,5 +47,30 @@ describe(lockedNodes, () => {
     expect([...lockedNodes(NODES, new Set([10_451]), false)]).toStrictEqual([1, 3]);
     expect([...lockedNodes(NODES, new Set([UNSEEN_PATH_ID, 10_451]), false)]).toStrictEqual([3]);
     expect([...lockedNodes(NODES, new Set(), true)]).toStrictEqual([2, 3]);
+  });
+});
+
+function ids(nodes: readonly { readonly id: number }[]): readonly number[] {
+  return nodes.map((node) => node.id);
+}
+
+describe(useShownNodes, () => {
+  it("searches the shown nodes and keeps allocated locked nodes as hit targets", () => {
+    // 1 is allocated with its constraint unmet, as in an imported build. 3 is locked.
+    const allocated = new Set([1, 10_451]);
+    const { result } = renderHook(() => useShownNodes(NODES, allocated));
+    expect(ids(result.current.shown)).toStrictEqual([2, 4]);
+    expect(ids(result.current.hitTargets)).toStrictEqual([1, 2, 4]);
+    expect([...result.current.locked]).toStrictEqual([1, 3]);
+  });
+});
+
+describe(shownHover, () => {
+  it("shows no tooltip for a locked node", () => {
+    const locked = new Set([1]);
+
+    expect(shownHover({ node: ORACLE }, locked)).toBeUndefined();
+    expect(shownHover({ node: FREE }, locked)).toStrictEqual({ node: FREE });
+    expect(shownHover(undefined, locked)).toBeUndefined();
   });
 });

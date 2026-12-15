@@ -293,4 +293,4 @@ export { MAIN_WEAPON_SET } from "../../backend/ipc";
 export { useSocketPopover } from "../overlay/tools/use-socket-popover";
 export { acceptsTraceClick, traceEndsAt, useTraceRef, useTracedHover } from "./use-trace-path";
 export { usePowerReportToast } from "../toolbar/use-power-report-toast";
-export { useNodeWarnings } from "./use-node-warnings";
+export { useNodeTooltip } from "./use-node-tooltip";
