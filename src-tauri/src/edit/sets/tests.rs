@@ -28,7 +28,10 @@ fn view_lists_sets_with_title_fallbacks() -> TestResult {
     let titles = |sets: &[crate::build_view::set_views::NamedSetSummary]| {
         sets.iter().map(|set| set.title.clone()).collect::<Vec<_>>()
     };
-    assert_eq!(titles(&view.sets.tree_specs), ["Leveling", "Tree 2"]);
+    let specs = view.sets.tree_specs.iter();
+    // Upstream `TreeTab:GetSpecList` shows "Default" for each spec without a title.
+    let spec_titles: Vec<_> = specs.map(|spec| spec.title.as_str()).collect();
+    assert_eq!(spec_titles, ["Leveling", "Default"]);
     let item_titles: Vec<_> = view
         .sets
         .item_sets

@@ -42,8 +42,8 @@ function handlers(): TreeSpecHandlers {
     handleRename: ok,
     handleSelect: ok,
     sets: [
-      { id: 1, title: "Mapping" },
-      { id: 2, title: "Leveling" },
+      { id: 1, older_version: null, title: "Mapping" },
+      { id: 2, older_version: null, title: "Leveling" },
     ],
   };
 }
@@ -122,7 +122,7 @@ describe(TreeSpecManager, () => {
       createElement(TreeSpecManager, {
         onClose: vi.fn<() => void>(),
         rows: [...ROWS, { ...LEVELING, id: 3, title: "Endgame" }],
-        specs: { ...base, sets: [...base.sets, { id: 3, title: "Endgame" }] },
+        specs: { ...base, sets: [...base.sets, { id: 3, older_version: null, title: "Endgame" }] },
         urlTools: undefined,
       }),
     );

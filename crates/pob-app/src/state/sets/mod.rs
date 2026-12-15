@@ -40,7 +40,7 @@ pub use compare::{
 pub use loadout::LoadoutSelection;
 pub use loadout_manage::{LoadoutEdit, loadout_spec_info};
 pub use named_loadouts::{NamedLoadout, named_loadouts};
-pub use spec_rows::{SpecRefund, SpecSwitch, TreeSpecRow, TreeSpecTooltip};
+pub use spec_rows::{SpecRefund, SpecSwitch, TreeSpecRow, TreeSpecTooltip, older_tree_version};
 
 /// Which set collection of a build a set-management operation targets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -8,6 +8,7 @@
 import {
   centerTreeNode,
   expectHeader,
+  expectPassivePoints,
   expectSidebarStat,
   openBuildOnTab,
   openLoadedPoe2Build,
@@ -33,11 +34,16 @@ test("puts a tattoo on a keystone, replaces it, and removes all tattoos", async 
   await expect(picker).toContainText("Tattoos: 1/50");
   await picker.getByRole("button", { name: /^Blood Magic/u }).click();
 
-  await page.getByRole("button", { name: "Remove All Tattoos" }).click();
-  await page.getByRole("button", { name: "Confirm remove all tattoos" }).click();
-  await expect(page.getByRole("button", { name: "Remove All Tattoos" })).toBeHidden();
+  await page.getByRole("button", { name: "Reset Tree/Tattoos" }).click();
+  const reset = page.getByRole("dialog", { name: "Reset Tree/Tattoos" });
+  await reset.getByRole("button", { name: "Remove All Tattoos" }).click();
+  await expect(reset).toBeHidden();
+  await canvas.click({ button: "right", position: keystone });
+  await expect(picker).toContainText("Tattoos: 0/50");
+  await picker.getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.getByRole("button", { name: "Remove All Tattoos" })).toBeVisible();
+  await canvas.click({ button: "right", position: keystone });
+  await expect(picker).toContainText("Tattoos: 1/50");
 });
 
 test("asks about the path when the class changes", async ({ page }) => {
@@ -51,14 +57,14 @@ test("asks about the path when the class changes", async ({ page }) => {
   await page.getByLabel("Character class").selectOption("Witch");
   await dialog.getByRole("button", { name: "Connect Path" }).click();
   await expectHeader(page, { className: "Witch", level: 90 });
-  await expect(page.getByText(/9 nodes · 4 allocated/u)).toBeVisible();
+  await expectPassivePoints(page, 3);
 
   // The Juggernaut node selects its class.
   const canvas = page.getByLabel("Passive tree");
   await canvas.click({ position: await centerTreeNode(page, "mastery 9", "mastery 9") });
   await dialog.getByRole("button", { name: "Continue" }).click();
   await expectHeader(page, { ascendancy: "Juggernaut", className: "Marauder", level: 90 });
-  await expect(page.getByText(/9 nodes · 1 allocated/u)).toBeVisible();
+  await expectPassivePoints(page, 0);
 });
 
 test("selects a bloodline and an automatic level", async ({ page }) => {
@@ -126,7 +132,7 @@ test("manages passive trees and switches them with the keyboard", async ({ page 
     .getByRole("option", { exact: true, name: "Default" })
     .hover();
   await expect(page.getByRole("tooltip")).toContainText("Class: Marauder");
-  await page.getByRole("option", { name: "Manage trees... (Ctrl+M)" }).click();
+  await page.getByRole("option", { name: "Manage trees... (ctrl-m)" }).click();
   await expect(manager).toBeVisible();
 });
 

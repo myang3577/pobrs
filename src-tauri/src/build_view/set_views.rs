@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use pob_app::{GameBundle, loadout_spec_info, named_loadouts};
+use pob_app::{GameBundle, loadout_spec_info, named_loadouts, older_tree_version};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ItemSet};
 use serde::Serialize;
@@ -40,6 +40,18 @@ pub struct NamedSetSummary {
     pub title: String,
 }
 
+/// One passive tree spec of a build, as upstream `TreeTab:GetSpecList` lists it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TreeSpecSummary {
+    /// 1-based position of the spec.
+    pub id: u32,
+    /// Title, or `Default` when the spec has none.
+    pub title: String,
+    /// Display of the tree version when the spec does not use the target tree. Upstream shows it
+    /// before the title as `[version] `. `None` for the target tree or without game data.
+    pub older_version: Option<String>,
+}
+
 /// One selectable item set of a build, with its equipped slot lines for tooltips.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ItemSetSummary {
@@ -55,7 +67,7 @@ pub struct ItemSetSummary {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SetViews {
     /// Passive tree specs.
-    pub tree_specs: Vec<NamedSetSummary>,
+    pub tree_specs: Vec<TreeSpecSummary>,
     /// 1-based position of the active tree spec.
     pub active_spec: u32,
     /// Item sets.
@@ -130,7 +142,11 @@ pub(crate) fn set_views(
 ) -> SetViews {
     let tree_specs: Vec<_> = (1..)
         .zip(&doc.specs)
-        .map(|(id, spec)| summary(id, spec.title.as_deref(), "Tree"))
+        .map(|(id, spec)| TreeSpecSummary {
+            id,
+            title: spec.title.clone().unwrap_or_else(|| "Default".to_owned()),
+            older_version: bundle.and_then(|bundle| older_tree_version(spec, bundle)),
+        })
         .collect();
     let item_sets: Vec<_> = (doc.item_sets.iter())
         .map(|set| ItemSetSummary {

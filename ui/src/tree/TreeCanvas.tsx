@@ -4,14 +4,21 @@
 import type { JSX, RefObject } from "react";
 import { TREE_KEY_HELP, useTreeShortcuts } from "./toolbar/use-tree-view";
 import type { TreeCanvasProps, TreeInteraction } from "./use-tree-interaction";
+import { AllocModeBand } from "./overlay/AllocModeBand";
 import { NodeChoicePickers } from "./choices/NodeChoicePickers";
 import type { NodePowerResult } from "../backend/types";
 import type { TreeDrawing } from "./use-tree-drawing";
 import { TreeOverlay } from "./overlay/TreeOverlay";
 import { TreeToolbar } from "./toolbar/TreeToolbar";
+import type { TreeToolbarProps } from "./toolbar/TreeToolbar";
 import { useRef } from "react";
 import { useTreeDrawing } from "./use-tree-drawing";
 import { useTreeInteraction } from "./use-tree-interaction";
+
+interface TreeCanvasViewProps extends TreeCanvasProps {
+  /** The controls of the tab in the bar under the tree, around the search. */
+  readonly barControls?: TreeToolbarProps["controls"];
+}
 
 const EMPTY_MASTERY_EFFECTS: Readonly<Record<string, number>> = {};
 const EMPTY_WEAPON_SET_NODES: readonly [readonly number[], readonly number[], readonly number[]] = [
@@ -62,7 +69,7 @@ function useCanvasDrawing(
  * Canvas with pan, zoom, search highlight, hover diff tooltip, mastery selector, and socket jewel
  * picker.
  */
-function TreeCanvas(props: TreeCanvasProps): JSX.Element {
+function TreeCanvas(props: TreeCanvasViewProps): JSX.Element {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -99,7 +106,6 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
           aria-description={TREE_KEY_HELP}
           className="tree-canvas"
           tabIndex={0}
-          title={TREE_KEY_HELP}
           onKeyDown={handleKeyDown}
           {...state.pointer.handlers}
         />
@@ -129,28 +135,16 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
           onCloseSocketPopover={socketPopover.handleClose}
         />
         <NodeChoicePickers choices={props.nodeChoices} state={choices} />
+        <AllocModeBand allocMode={state.allocMode} />
       </div>
       <TreeToolbar
-        extras={props.toolbarExtras}
-        game={props.game}
-        allocMode={state.allocMode}
-        weaponSetCount={props.weaponSetCount}
-        onAllocMode={state.handleAllocMode}
+        controls={props.barControls}
         query={search.query}
         searchInputRef={searchRef}
         power={state.power.control}
-        nodes={props.tree.nodes}
-        allocated={props.allocated}
-        allocationCounts={props.allocationCounts}
-        matchCount={search.matches.size}
         onQuery={search.handleQuery}
-        onClear={search.handleClear}
         onNext={search.handleNext}
         onPrev={search.handlePrev}
-        onReset={controls.handleReset}
-        onFitAllocated={controls.handleFitAllocated}
-        onZoomIn={controls.handleZoomIn}
-        onZoomOut={controls.handleZoomOut}
       />
     </div>
   );

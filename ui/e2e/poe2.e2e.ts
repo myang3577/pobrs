@@ -1,6 +1,9 @@
 // E2E tests use Playwright's test/expect API with mutable page handles.
 /* oxlint-disable eslint/max-statements, vitest/prefer-importing-vitest-globals */
 
+// Wheel deltas read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
@@ -15,6 +18,7 @@ import {
   searchAndClickTreeNode,
 } from "./support";
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 const POE2_CHARM_TEXT = "Rarity: MAGIC\nStone Charm\n+250 to Armour";
 const POE2_SWAP_WEAPON_TEXT = "Rarity: RARE\nSwap Staff\nChiming Staff\n+80 to maximum Life";
@@ -63,6 +67,19 @@ test("displays PoE 2 Spirit, Deflect, and toggles Campaign Quests", async ({ pag
   await expect(page.getByLabel("Is enemy Armour Broken?")).toBeVisible();
 });
 
+/** Turns the wheel over the tree with Alt down, which steps the allocation mode. */
+async function wheelAllocMode(page: Page, deltaY: number): Promise<void> {
+  await page.getByLabel("Passive tree").hover();
+  await page.keyboard.down("Alt");
+  await page.mouse.wheel(0, deltaY);
+  await page.keyboard.up("Alt");
+}
+
+/** Waits until the tooltip of the centered node says that it is allocated. */
+async function expectAllocatedNode(page: Page): Promise<void> {
+  await expect(page.getByRole("tooltip")).toContainText(/Unallocating this node/u);
+}
+
 test("allocates Main, Weapon Set 1, and Weapon Set 2 passives on Canvas 2D", async ({ page }) => {
   await openLoadedPoe2Build(page);
   await openTab(page, "Tree");
@@ -70,33 +87,31 @@ test("allocates Main, Weapon Set 1, and Weapon Set 2 passives on Canvas 2D", asy
   const canvas = page.getByLabel("Passive tree");
   await expect(canvas).toBeVisible();
   await expect(isCanvasPainted(canvas)).resolves.toBe(true);
-
-  const allocGroup = page.getByRole("group", { name: "Passive allocation mode" });
-  await expect(allocGroup.getByRole("button", { name: "Main" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  const band = page.getByRole("status").filter({ hasText: /^Allocating Weapon set/u });
+  await expect(band).toBeHidden();
 
   // Allocate normal 5 on Set 1, keystone 6 on Main, and attribute node 7 on Set 2.
   const pointDisplay = page.getByRole("banner").getByRole("button", { name: /Passive points/u });
-  await pointDisplay.click();
-  await expect(allocGroup.getByRole("button", { name: "Set 1" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await wheelAllocMode(page, -100);
+  await expect(band).toHaveText("Allocating Weapon set 1 Mode");
   await searchAndClickTreeNode(page, "normal 5", "normal 5");
+  await expectAllocatedNode(page);
   await expect(pointDisplay.locator('[data-point-kind="weapon-set-1"]')).toHaveText("1 / 24");
 
-  await allocGroup.getByRole("button", { name: "Main" }).click();
+  await wheelAllocMode(page, 100);
+  await expect(band).toBeHidden();
   await searchAndClickTreeNode(page, "keystone 6", "keystone 6");
-  await expect(page.getByText(/9 nodes · 6 allocated/u)).toBeVisible();
+  await expectAllocatedNode(page);
 
-  await allocGroup.getByRole("button", { name: "Set 2" }).click();
+  await wheelAllocMode(page, -100);
+  await wheelAllocMode(page, -100);
+  await expect(band).toHaveText("Allocating Weapon set 2 Mode");
   await searchAndClickTreeNode(page, "Attribute", "Attribute");
   await page
     .getByRole("complementary", { name: "Choose attribute" })
     .getByRole("button", { name: "Strength" })
     .click();
+  await expect(band).toHaveText("Allocating Weapon set 2 Mode");
   await expect(pointDisplay.locator('[data-point-kind="weapon-set-2"]')).toHaveText("1 / 24");
 });
 

@@ -105,8 +105,8 @@ const SETS: SetNames = {
   ],
   loadouts: [],
   tree_specs: [
-    { id: 1, title: "Leveling" },
-    { id: 2, title: "Bossing" },
+    { id: 1, older_version: null, title: "Leveling" },
+    { id: 2, older_version: null, title: "Bossing" },
   ],
 };
 

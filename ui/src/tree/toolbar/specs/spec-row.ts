@@ -1,4 +1,5 @@
 import type { TreeSpecRow } from "../../../backend/types/tree/specs";
+import type { TreeSpecSummary } from "../../../backend/types";
 
 /** The class of the spec: its ascendancy, or its class without one. */
 function classLabelOf(row: TreeSpecRow): string {
@@ -18,4 +19,12 @@ function specRowText(row: TreeSpecRow): string {
   return `${versionPrefixOf(row)}${row.title} (${classLabelOf(row)}, ${row.points_used} points)`;
 }
 
-export { specRowText };
+/** An entry of the spec lists of upstream `TreeTab:GetSpecList`: `[3.27] Title`. */
+function specListText(spec: TreeSpecSummary): string {
+  if (spec.older_version === null) {
+    return spec.title;
+  }
+  return `[${spec.older_version}] ${spec.title}`;
+}
+
+export { specListText, specRowText };

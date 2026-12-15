@@ -7,27 +7,12 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
 import type { AllocMode, AllocationCounts, Game } from "../../../backend/types";
-import {
-  POE2_XML,
-  currentBuild,
-  importBuild,
-  loadData,
-  openTab,
-  renderApp,
-  renderLoadedPoe1,
-} from "../../../testing/test-support";
+import { POE2_XML, importBuild, loadData, openTab, renderApp } from "../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { PointSummary } from "./PointSummary";
-import { TreeToolbar } from "../TreeToolbar";
-import type { TreeToolbarProps } from "../TreeToolbar";
 import { createElement } from "react";
 import { installFakeCanvas } from "../../../testing/fake-canvas";
-import { selectTreeSpec } from "../../../tabs/sets/set-test-support";
-
-function noop(): void {
-  // The tests do not use the handlers.
-}
 
 /** Renders the top-bar point summary. */
 function renderSummary(
@@ -65,24 +50,6 @@ function renderSummary(
   );
 }
 
-function renderToolbar(
-  search: Pick<TreeToolbarProps, "matchCount" | "onNext" | "onPrev" | "query">,
-): void {
-  render(
-    createElement(TreeToolbar, {
-      allocated: [],
-      nodes: [],
-      onClear: noop,
-      onFitAllocated: noop,
-      onQuery: noop,
-      onReset: noop,
-      onZoomIn: noop,
-      onZoomOut: noop,
-      ...search,
-    }),
-  );
-}
-
 function summaryParts(): string[] {
   return [...document.querySelectorAll(".point-summary-part")].map(
     (entry) => entry.textContent ?? "",
@@ -95,26 +62,31 @@ function overTexts(): string[] {
   );
 }
 
-function pressedAllocMode(): string {
-  const pressed = within(screen.getByRole("group", { name: "Passive allocation mode" }))
-    .getAllByRole("button")
-    .find((button) => button.getAttribute("aria-pressed") === "true");
-  return pressed?.textContent ?? "";
+function allocationBand(): string {
+  const band = screen
+    .queryAllByRole("status")
+    .find((status) => status.textContent.startsWith("Allocating Weapon set"));
+  return band?.textContent ?? "";
 }
 
 function cyclePointDisplay(steps: number): string[] {
   const pointButton = within(screen.getByRole("banner")).getByRole("button", {
     name: /Passive points/u,
   });
-  const seen = [pressedAllocMode()];
+  const seen = [allocationBand()];
   for (let step = 0; step < steps; step += 1) {
     fireEvent.click(pointButton);
-    seen.push(pressedAllocMode());
+    seen.push(allocationBand());
   }
   return seen;
 }
 
 describe("tree point summary", () => {
+  it("shows the passive and ascendancy counts without unavailable budgets", () => {
+    renderSummary({ ascendancy: 6, budget_points: 98 });
+    expect(summaryParts()).toStrictEqual(["98", "6"]);
+  });
+
   it("shows compact passive and ascendancy counts without prefixes, including 0 ascendancy", () => {
     renderSummary({ ascendancy: 0, budget_points: 12, max_ascendancy: 8, max_points: 123 });
     expect(summaryParts()).toStrictEqual(["12 / 123", "0 / 8"]);
@@ -152,14 +124,19 @@ describe("tree point summary", () => {
     expect(onCycleAllocMode).toHaveBeenCalledExactlyOnceWith();
   });
 
-  it("syncs PoE 2 point display cycling with the Tree tab allocation mode toggle", async () => {
+  it("syncs PoE 2 point display cycling with the Tree tab allocation band", async () => {
     installFakeCanvas();
     await renderApp();
     await loadData("PoE 2");
     await importBuild(POE2_XML);
     openTab("Tree");
 
-    expect(cyclePointDisplay(3)).toStrictEqual(["Main", "Set 1", "Set 2", "Main"]);
+    expect(cyclePointDisplay(3)).toStrictEqual([
+      "",
+      "Allocating Weapon set 1 Mode",
+      "Allocating Weapon set 2 Mode",
+      "",
+    ]);
   });
 });
 
@@ -189,71 +166,5 @@ describe("tree point budgets", () => {
     );
     expect(summaryParts()).toStrictEqual(["100 / 123", "25 / 24", "3 / 24", "2 / 24", "4 / 8"]);
     expect(overTexts()).toStrictEqual(["25 / 24"]);
-  });
-});
-
-describe("tree search navigation", () => {
-  it("selects the previous and next match with the buttons, Enter, and Shift+Enter", () => {
-    const log: string[] = [];
-    const search = {
-      matchCount: 2,
-      onNext: vi.fn<() => void>(() => {
-        log.push("next");
-      }),
-      onPrev: vi.fn<() => void>(() => {
-        log.push("prev");
-      }),
-      query: "life",
-    };
-    renderToolbar(search);
-    const input = screen.getByLabelText("Search nodes");
-
-    fireEvent.click(screen.getByRole("button", { name: "Prev" }));
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    fireEvent.keyDown(input, { key: "Enter" });
-    fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
-    fireEvent.keyDown(input, { key: "a" });
-
-    expect(log).toStrictEqual(["prev", "next", "next", "prev"]);
-  });
-
-  it("disables Prev and Next without matches", () => {
-    renderToolbar({ matchCount: 0, onNext: noop, onPrev: noop, query: "" });
-    expect(screen.getByRole("button", { name: "Prev" }).hasAttribute("disabled")).toBe(true);
-    expect(screen.getByRole("button", { name: "Next" }).hasAttribute("disabled")).toBe(true);
-  });
-});
-
-describe("tree reset", () => {
-  it("resets the tree after the inline confirm step, and undo restores it", async () => {
-    installFakeCanvas();
-    const client = await renderLoadedPoe1();
-    openTab("Tree");
-    const before = await currentBuild(client);
-    fireEvent.click(await screen.findByRole("button", { name: "Reset Tree" }));
-    expect(screen.getByText("Ctrl+Z undoes the reset.")).toBeInstanceOf(HTMLElement);
-    fireEvent.click(screen.getByRole("button", { name: "Confirm reset tree" }));
-    await vi.waitFor(async () => {
-      const reset = await currentBuild(client);
-      expect(reset.allocated_nodes).toStrictEqual([1]);
-    });
-    const restored = await client.undoBuild();
-    expect(restored.allocated_nodes).toStrictEqual(before.allocated_nodes);
-  });
-
-  it("clears armed Reset Tree confirmation when switching tree specs", async () => {
-    installFakeCanvas();
-    await renderLoadedPoe1();
-    openTab("Tree");
-    fireEvent.click(await screen.findByRole("button", { name: "Reset Tree" }));
-    expect(screen.getByRole("button", { name: "Confirm reset tree" })).toBeInstanceOf(
-      HTMLButtonElement,
-    );
-
-    selectTreeSpec("second");
-    await vi.waitFor(() => {
-      expect(screen.queryByRole("button", { name: "Confirm reset tree" })).toBeNull();
-    });
-    expect(screen.getByRole("button", { name: "Reset Tree" })).toBeInstanceOf(HTMLButtonElement);
   });
 });

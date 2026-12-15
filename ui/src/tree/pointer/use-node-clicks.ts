@@ -6,11 +6,12 @@ import { MAIN_WEAPON_SET, acceptsTraceClick, traceEndsAt } from "../path/use-tre
 import type { useNodePath, useSocketPopover, useTraceRef } from "../path/use-tree-path";
 import type { NodeChoices } from "../choices/tree-choice-edits";
 import type { TreePointerOptions } from "./use-tree-pointer";
+import { stepAllocMode } from "./alloc-mode-wheel";
 import { useNodeChoices } from "../choices/use-node-choices";
 
 type NodeClicks = Pick<
   TreePointerOptions,
-  "onNodeClick" | "onNodeContextMenu" | "onNodeWeaponSetClick"
+  "onAltWheel" | "onNodeClick" | "onNodeContextMenu" | "onNodeWeaponSetClick"
 >;
 
 interface TracedChoiceProps {
@@ -66,6 +67,7 @@ function useTracedChoices(
 
 interface NodeClickOptions {
   readonly allocMode: AllocMode;
+  readonly onAllocMode: (mode: AllocMode) => void;
   readonly choices: ReturnType<typeof useNodeChoices>;
   readonly game: Game;
   readonly socketPopover: ReturnType<typeof useSocketPopover>;
@@ -105,10 +107,28 @@ function weaponSetClickOf(options: NodeClickOptions): NodeClicks["onNodeWeaponSe
   };
 }
 
-/** The node clicks of the canvas. A Shift trace accepts only clicks on its end node. */
+/**
+ * Alt+wheel over the `PoE` 2 tree steps the allocation mode, like upstream `PassiveTreeView`.
+ * `undefined` in `PoE` 1, where Alt+wheel zooms.
+ */
+function allocWheelOf(options: NodeClickOptions): NodeClicks["onAltWheel"] {
+  const { allocMode, game, onAllocMode, weaponSetCount } = options;
+  if (game !== "poe2") {
+    return undefined;
+  }
+  return (step) => {
+    onAllocMode(stepAllocMode(allocMode, step, weaponSetCount));
+  };
+}
+
+/**
+ * The node clicks of the canvas, and the Alt+wheel step of the allocation mode. A Shift trace
+ * accepts only clicks on its end node.
+ */
 function useNodeClicks(options: NodeClickOptions): NodeClicks {
   const { allocMode, choices, socketPopover, traceRef } = options;
   return {
+    onAltWheel: allocWheelOf(options),
     onNodeClick: (nodeId) => {
       socketPopover.handleClose();
       if (acceptsTraceClick(traceRef.current, nodeId)) {

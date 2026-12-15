@@ -58,8 +58,8 @@ describe("set management IPC and mock backend", () => {
     const redone = await client.redoBuild();
 
     expect([created.active_spec, deleted.active_spec, undone.active_spec]).toStrictEqual([2, 1, 2]);
-    expect(deleted.tree_specs).toStrictEqual([{ id: 1, title: "Endgame" }]);
+    expect(deleted.tree_specs).toStrictEqual([{ id: 1, older_version: null, title: "Endgame" }]);
     expect(undone.tree_specs).toHaveLength(2);
-    expect(redone.tree_specs).toStrictEqual([{ id: 1, title: "Endgame" }]);
+    expect(redone.tree_specs).toStrictEqual([{ id: 1, older_version: null, title: "Endgame" }]);
   });
 });

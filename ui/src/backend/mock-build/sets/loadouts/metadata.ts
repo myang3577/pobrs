@@ -4,7 +4,13 @@
 // Indexes and 1-based set IDs read clearer as literals; short ternaries keep helpers flat.
 /* oxlint-disable eslint/no-magic-numbers */
 
-import type { BuildView, ItemSetSummary, NamedSetSummary, SetKind } from "../../../types";
+import type {
+  BuildView,
+  ItemSetSummary,
+  NamedSetSummary,
+  SetKind,
+  TreeSpecSummary,
+} from "../../../types";
 
 type SetFields = Pick<
   BuildView,
@@ -22,11 +28,12 @@ type SetFields = Pick<
 >;
 
 const DEFAULT_SET: readonly NamedSetSummary[] = [{ id: 1, title: "Default" }];
+const DEFAULT_SPEC: readonly TreeSpecSummary[] = [{ id: 1, title: "Default", older_version: null }];
 const DEFAULT_ITEM_SET: readonly ItemSetSummary[] = [{ id: 1, slots: [], title: "Default" }];
 
 /** The sets of a new build: one of each kind. */
 const BLANK_SETS: SetFields = {
-  tree_specs: DEFAULT_SET,
+  tree_specs: DEFAULT_SPEC,
   active_spec: 1,
   item_sets: DEFAULT_ITEM_SET,
   active_item_set: 1,
@@ -53,7 +60,7 @@ const BLANK_SETS: SetFields = {
 /** The sets of the demo build: two of each kind. */
 const DEMO_SETS: SetFields = {
   ...BLANK_SETS,
-  tree_specs: [...DEFAULT_SET, { id: 2, title: "Tree 2" }],
+  tree_specs: [...DEFAULT_SPEC, { id: 2, title: "Tree 2", older_version: null }],
   item_sets: [...DEFAULT_ITEM_SET, { id: 2, slots: [], title: "Set 2" }],
   skill_sets: [...DEFAULT_SET, { id: 2, title: "Set 2" }],
   config_sets: [...DEFAULT_SET, { id: 2, title: "Set 2" }],
@@ -104,7 +111,6 @@ interface SetMeta {
   readonly listKey: "config_sets" | "item_sets" | "skill_sets" | "tree_specs";
   readonly activeKey: "active_config_set" | "active_item_set" | "active_skill_set" | "active_spec";
   readonly label: string;
-  readonly prefix: string;
   readonly positional: boolean;
 }
 
@@ -113,28 +119,24 @@ const SET_META: Readonly<Record<SetKind, SetMeta>> = {
     listKey: "tree_specs",
     activeKey: "active_spec",
     label: "tree spec",
-    prefix: "Tree",
     positional: true,
   },
   item_set: {
     listKey: "item_sets",
     activeKey: "active_item_set",
     label: "item set",
-    prefix: "Set",
     positional: false,
   },
   skill_set: {
     listKey: "skill_sets",
     activeKey: "active_skill_set",
     label: "skill set",
-    prefix: "Set",
     positional: false,
   },
   config_set: {
     listKey: "config_sets",
     activeKey: "active_config_set",
     label: "config set",
-    prefix: "Set",
     positional: false,
   },
 };
@@ -185,6 +187,11 @@ function resolveIdPostDelete(
   return ids.currentActive;
 }
 
+/** `set` at another position. A tree spec keeps its tree version. */
+function withPosition<Entry extends NamedSetSummary>(set: Entry, id: number): Entry {
+  return { ...set, id };
+}
+
 function resolvePostDelete(
   meta: SetMeta,
   filtered: readonly NamedSetSummary[],
@@ -201,10 +208,32 @@ function resolvePostDelete(
     } else if (ids.currentActive > ids.deletedId) {
       nextActive = ids.currentActive - 1;
     }
-    const nextSets = filtered.map((set, index) => ({ id: index + 1, title: set.title }));
+    const nextSets = filtered.map((set, index) => withPosition(set, index + 1));
     return { nextActive, nextSets };
   }
   return { nextActive: resolveIdPostDelete(filtered, ids), nextSets: filtered };
+}
+
+/**
+ * A new set. A tree spec of the mock uses the target tree, and one without a title is `Default`.
+ */
+function newSet(
+  kind: SetKind,
+  id: number,
+  title: string | null,
+): NamedSetSummary | TreeSpecSummary | ItemSetSummary {
+  if (kind === "tree_spec") {
+    return { id, older_version: null, title: title ?? "Default" };
+  }
+  let defaultTitle = "Default";
+  if (id !== 1) {
+    defaultTitle = `Set ${id}`;
+  }
+  const summary = { id, title: title ?? defaultTitle };
+  if (kind === "item_set") {
+    return { ...summary, slots: [] };
+  }
+  return summary;
 }
 
 export {
@@ -212,6 +241,7 @@ export {
   DEMO_SETS,
   SET_META,
   loadoutsOf,
+  newSet,
   nextId,
   requireSet,
   resolvePostDelete,

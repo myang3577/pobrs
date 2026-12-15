@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { NamedSetSummary } from "../../../backend/types";
+import type { TreeSpecSummary } from "../../../backend/types";
 
 interface SpecSelection {
-  readonly sets: readonly NamedSetSummary[];
+  readonly sets: readonly TreeSpecSummary[];
   readonly active: number;
   readonly onSelect: (id: number) => Promise<boolean>;
   readonly onManageSpecs: (() => void) | undefined;

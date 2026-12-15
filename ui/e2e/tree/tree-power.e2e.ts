@@ -14,11 +14,10 @@ test("shows node power, ranks nodes in the power report, and filters it as upstr
 }) => {
   await openBuildOnTab(page, "Tree");
   await expect(page.getByLabel("Passive tree")).toBeVisible();
-  const legend = page.getByRole("list", { name: "Power legend" });
   const report = page.getByRole("complementary", { name: "Power report" });
 
+  await expect(page.getByRole("button", { name: "Show Power Report" })).toBeHidden();
   await page.getByLabel("Show Node Power:").check();
-  await expect(legend).toContainText("Offence");
   await page.getByRole("button", { name: "Show Power Report" }).click();
   await expect(report).toContainText('"Offence/Defence" not supported.');
 
@@ -55,7 +54,7 @@ test("shows node power, ranks nodes in the power report, and filters it as upstr
   // Hiding node power hides the report too.
   await page.getByLabel("Show Node Power:").uncheck();
   await expect(report).toBeHidden();
-  await expect(legend).toBeHidden();
+  await expect(page.getByRole("button", { name: "Show Power Report" })).toBeHidden();
 });
 
 test("limits the timeless finder to nodes within the node distance and protects notables", async ({

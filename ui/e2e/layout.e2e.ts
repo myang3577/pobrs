@@ -5,12 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { expect, test } from "@playwright/test";
-import {
-  makeDirtyViaBandit,
-  openBuildOnTab,
-  openLoadedBuild,
-  searchAndClickTreeNode,
-} from "./support";
+import { makeDirtyViaBandit, openBuildOnTab, openLoadedBuild } from "./support";
 import { openSetManager, renameActiveSet, selectTreeSpec } from "./helpers/set-support";
 import type { Page } from "@playwright/test";
 import { saveBuildAs } from "./helpers/saved-builds";
@@ -46,14 +41,11 @@ async function expectPopoversFit(page: Page, width: number): Promise<void> {
   await openBuildOnTab(page, "Tree");
   await selectTreeSpec(page, "second");
   await renameActiveSet(page, "Tree Spec", "Endgame Mapping Tree");
-  await searchAndClickTreeNode(page, "socket", "socket 8");
 
-  const jewelMenu = page.getByText("Jewels (1)");
-  await jewelMenu.click();
-  const socket = page.getByRole("combobox", { name: /^Jewel in socket /u });
-  await expect(page.locator(".tree-jewels-panel")).toBeInViewport({ ratio: 1 });
-  await socket.click({ trial: true });
-  await jewelMenu.click();
+  await page.getByRole("button", { name: "Reset Tree/Tattoos" }).click();
+  const reset = page.getByRole("dialog", { name: "Reset Tree/Tattoos" });
+  await expect(reset).toBeInViewport({ ratio: 1 });
+  await reset.getByRole("button", { name: "Cancel" }).click();
 
   const manager = await openSetManager(page, "Tree Spec");
   await manager.getByRole("button", { name: "Import Tree" }).click();

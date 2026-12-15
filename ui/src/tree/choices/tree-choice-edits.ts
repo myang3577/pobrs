@@ -16,8 +16,6 @@ import type { TattooChoices } from "./tattoos/use-tattoo-choice";
 import type { VariantChoices } from "./variants/use-variant-choice";
 import { chosenVariants } from "./variants/variant-visibility";
 
-const NONE = 0;
-
 /** The choices that the nodes of the game of the build offer. */
 interface NodeChoices {
   readonly attributes?: AttributeChoices | undefined;
@@ -145,12 +143,12 @@ function nodeChoicesOf(
   return { classes, tattoos: tattooChoicesOf(build, edits) };
 }
 
-/** Removes the tattoos of a `PoE` 1 build. `undefined` when it has none. */
+/** Removes the tattoos of a `PoE` 1 build. `undefined` for a `PoE` 2 build. */
 function removeTattoosOf(
   build: BuildView | undefined,
   edits: TreeChoiceEdits,
 ): (() => void) | undefined {
-  if (build?.game !== "poe1" || build.node_overrides.length === NONE) {
+  if (build?.game !== "poe1") {
     return undefined;
   }
   return () => {

@@ -122,14 +122,15 @@ describe("poe 1 tattoos", () => {
     await expect(screen.findByText("+30 Total Life")).resolves.toBeInstanceOf(HTMLElement);
   });
 
-  it("removes all tattoos after a confirmation", async () => {
+  it("removes all tattoos from the Reset Tree/Tattoos popup", async () => {
     const { canvas, client, keystone } = await openTree();
-    expect(screen.queryByRole("button", { name: "Remove All Tattoos" })).toBeNull();
     fireEvent.contextMenu(canvas, keystone);
     fireEvent.click(within(picker("keystone 6")).getByRole("button", { name: /^Acrobatics/u }));
-    fireEvent.click(await screen.findByRole("button", { name: "Remove All Tattoos" }));
     await expectTattoos(client, ["Acrobatics"]);
-    fireEvent.click(screen.getByRole("button", { name: "Confirm remove all tattoos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset Tree/Tattoos" }));
+    const popup = screen.getByRole("dialog", { name: "Reset Tree/Tattoos" });
+    fireEvent.click(within(popup).getByRole("button", { name: "Remove All Tattoos" }));
     await expectTattoos(client, []);
+    expect(screen.queryByRole("dialog", { name: "Reset Tree/Tattoos" })).toBeNull();
   });
 });

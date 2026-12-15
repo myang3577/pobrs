@@ -147,8 +147,9 @@ async function centerTreeNode(
 ): Promise<{ readonly x: number; readonly y: number }> {
   const canvas = page.getByLabel("Passive tree");
   await expect(canvas).toBeVisible();
-  await page.getByPlaceholder("Search nodes...").fill(query);
-  await page.getByRole("button", { name: "Next" }).click();
+  const search = page.getByRole("searchbox", { name: "Search nodes" });
+  await search.fill(query);
+  await search.press("Enter");
   return expectCenteredNode(canvas, tooltipName);
 }
 
@@ -165,6 +166,12 @@ async function searchAndClickTreeNode(
 /** `text` with its regex metacharacters escaped, so names match literally. */
 function escapeRegExp(text: string): string {
   return text.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`);
+}
+
+/** Checks the passive points of the top bar. */
+async function expectPassivePoints(page: Page, points: number): Promise<void> {
+  const pointsDisplay = page.getByRole("banner").locator('[data-point-kind="passive"]');
+  await expect(pointsDisplay).toHaveText(new RegExp(`^${points} /`, "u"));
 }
 
 /** Checks that the sidebar stat `label` (an exact label, without its colon) shows `value`. */
@@ -193,6 +200,7 @@ export {
   equipCustomItem,
   escapeRegExp,
   expectCenteredNode,
+  expectPassivePoints,
   expectSidebarStat,
   isCanvasPainted,
   loadGameData,
