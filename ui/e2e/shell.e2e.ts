@@ -16,6 +16,7 @@ import {
   saveBuildAs,
   submitImportText,
   switchGame,
+  triggerNewBuild,
 } from "./support";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
@@ -36,7 +37,7 @@ test("boots with mock shell, tabs, and Browse picker fills data dir", async ({ p
 
 test("tracks dirty badge across Config edit and clears it on Save", async ({ page }) => {
   await openLoadedBuild(page);
-  await expect(page.getByText("Untitled")).toBeVisible();
+  await expect(page.getByText("Unnamed build")).toBeVisible();
   await expect(page.getByText("Unsaved changes")).toBeHidden();
 
   await makeDirtyViaBandit(page, "Oak");
@@ -50,7 +51,7 @@ test("guards New Build when dirty with Cancel and Don't Save", async ({ page }) 
   await openLoadedBuild(page);
   await makeDirtyViaBandit(page, "Oak");
 
-  await page.getByRole("button", { name: "New Build" }).click();
+  await triggerNewBuild(page);
   const dialog = page.getByRole("dialog", { name: "Save changes" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -235,9 +236,9 @@ test("handles Ctrl/Cmd+Z undo/redo, suppresses inside inputs, and toggles ? shor
   await expect(notes).toHaveValue("Edited for shortcut test");
   await expect(page.getByRole("button", { name: "Redo" })).toBeDisabled();
 
-  // `?` toggles the keyboard shortcuts dialog and Escape closes it.
+  // `?` toggles the About dialog and Escape closes it.
   await page.keyboard.press("?");
-  const modal = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  const modal = page.getByRole("dialog", { name: "About" });
   await expect(modal).toBeVisible();
   await expect(modal).toContainText("Ctrl/Cmd+Z");
   await expect(modal).toContainText("Ctrl/Cmd+S");

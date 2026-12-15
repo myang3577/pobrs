@@ -4,6 +4,7 @@
 
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { expectHeader } from "./build-actions";
 
 const SAMPLE_POE1_XML =
   '<PathOfBuilding><Build level="90" className="Marauder" ascendClassName="Juggernaut"/></PathOfBuilding>';
@@ -27,24 +28,6 @@ async function switchGame(page: Page, game: "PoE 1" | "PoE 2"): Promise<void> {
   const button = page.getByRole("button", { exact: true, name: game });
   await button.click();
   await expect(button).toHaveAttribute("aria-pressed", "true");
-}
-
-/** The character that the top bar shows. */
-interface HeaderCharacter {
-  readonly className: string;
-  /** Absent for no ascendancy. */
-  readonly ascendancy?: string;
-  readonly level: number;
-}
-
-/** Waits until the top bar shows the class, ascendancy, and level of `expected`. */
-async function expectHeader(page: Page, expected: HeaderCharacter): Promise<void> {
-  const header = page.getByRole("banner");
-  await expect(header.getByLabel("Character class")).toHaveValue(expected.className);
-  await expect(header.getByLabel("Ascendancy", { exact: true })).toHaveValue(
-    expected.ascendancy ?? "",
-  );
-  await expect(header.getByLabel("Character level")).toHaveValue(String(expected.level));
 }
 
 /** Loads mock game data for `game` from the Import tab. */
@@ -85,16 +68,6 @@ async function openLoadedPoe2Build(page: Page): Promise<void> {
 async function openBuildOnTab(page: Page, tab: WorkspaceTab): Promise<void> {
   await openLoadedBuild(page);
   await openTab(page, tab);
-}
-
-/** Saves the active build under `name` through the Saved builds modal and closes it. */
-async function saveBuildAs(page: Page, name: string): Promise<void> {
-  await page.getByRole("button", { name: "Builds" }).click();
-  const dialog = page.getByRole("dialog", { name: "Saved builds" });
-  await dialog.getByLabel("Build name").fill(name);
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog.getByText("(active)")).toBeVisible();
-  await dialog.getByRole("button", { name: "Close" }).click();
 }
 
 /** Makes the active PoE 1 build dirty by changing the Bandit quest in Config. */
@@ -175,14 +148,6 @@ async function searchAndClickTreeNode(
 /** `text` with its regex metacharacters escaped, so names match literally. */
 function escapeRegExp(text: string): string {
   return text.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`);
-}
-
-/** Confirms discarding unsaved changes via New Build and asserts the blank Lv 1 build loads. */
-async function discardToNewBuild(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "New Build" }).click();
-  await page.getByRole("button", { name: "Don't Save" }).click();
-  await expectHeader(page, { className: "Marauder", level: 1 });
-  await expect(page.getByText("Unsaved changes")).toBeHidden();
 }
 
 async function renameActiveSet(page: Page, label: string, renameTo: string): Promise<void> {
@@ -275,9 +240,7 @@ export {
   SAMPLE_POE2_XML,
   WORKSPACE_TABS,
   centerTreeNode,
-  discardToNewBuild,
   equipCustomItem,
-  expectHeader,
   escapeRegExp,
   exerciseSetCrud,
   expectCenteredNode,
@@ -291,8 +254,8 @@ export {
   openTab,
   renameActiveSet,
   readText,
-  saveBuildAs,
   searchAndClickTreeNode,
   submitImportText,
   switchGame,
 };
+export { discardToNewBuild, expectHeader, saveBuildAs, triggerNewBuild } from "./build-actions";

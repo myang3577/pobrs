@@ -228,6 +228,13 @@ async function nodePoint(kind: string): Promise<{ clientX: number; clientY: numb
   };
 }
 
+/** Opens Saved builds and presses `Ctrl+N` to start a new build. */
+async function startNewBuild(): Promise<void> {
+  fireEvent.click(screen.getByRole("button", { name: "Builds" }));
+  await screen.findByRole("dialog", { name: "Saved builds" });
+  fireEvent.keyDown(document, { ctrlKey: true, key: "n" });
+}
+
 export {
   CalcsTabHarness,
   POE1_XML,
@@ -246,6 +253,7 @@ export {
   openTab,
   renderApp,
   renderLoadedPoe1,
+  startNewBuild,
   statValues,
   submitImport,
   waitForPickedSlot,

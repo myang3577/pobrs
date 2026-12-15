@@ -1,6 +1,7 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
+import { AboutFooter } from "../header/AboutFooter";
 import type { BaselineComparison } from "../state/use-baseline-comparison";
 import type { BuildView } from "../backend/types";
 import type { JSX } from "react";
@@ -55,6 +56,7 @@ function AppSidebar({
         getStatBreakdown={workbench.getStatBreakdown}
         buildRevision={workbench.buildRevision}
       />
+      <AboutFooter appVersion={workbench.status?.app_version} />
     </div>
   );
 }

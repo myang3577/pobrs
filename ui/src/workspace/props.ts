@@ -1,5 +1,6 @@
 // The tabs of the workspace and the props of their panels.
 
+import type { AllocMode } from "../backend/types";
 import type { CalcsTabProps } from "../tabs/CalcsTab";
 import type { ImportTabProps } from "../tabs/import/ImportTab";
 import type { Workbench } from "../state/use-workbench";
@@ -25,6 +26,9 @@ interface WorkspaceProps {
   /** Stats of the pinned comparison baseline. */
   readonly baseline?: CalcsTabProps["baseline"];
   readonly workbench: Workbench;
+  /** Active passive allocation mode (`PoE` 2 weapon sets). */
+  readonly allocMode?: AllocMode | undefined;
+  readonly onAllocMode?: ((mode: AllocMode) => void) | undefined;
   /** Guarded text/code build import handler. */
   readonly onImport: ImportTabProps["onImport"];
   /** Adds an imported build to the Compare tab. */

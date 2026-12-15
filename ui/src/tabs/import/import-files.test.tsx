@@ -168,7 +168,9 @@ describe("import tab native file pickers", () => {
     expect(screen.queryByText(failure)).toBeNull();
 
     await failPick();
-    fireEvent.click(screen.getByRole("button", { name: "New Build" }));
+    fireEvent.click(screen.getByRole("button", { name: "Builds" }));
+    await screen.findByRole("dialog", { name: "Saved builds" });
+    fireEvent.keyDown(document, { ctrlKey: true, key: "n" });
     await screen.findByText("Started a new PoE 2 build.");
     expect(screen.queryByText(failure)).toBeNull();
   });

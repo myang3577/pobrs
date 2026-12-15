@@ -35,7 +35,8 @@ async function dirtyNotes(text: string): Promise<void> {
 
 /** Starts a new build over a dirty build and answers the question. */
 async function answerNewBuild(answer: string): Promise<void> {
-  fireEvent.click(screen.getByRole("button", { name: "New Build" }));
+  await openBuilds();
+  fireEvent.keyDown(document, { ctrlKey: true, key: "n" });
   const dialog = await screen.findByRole("dialog", { name: "Save changes" });
   fireEvent.click(within(dialog).getByRole("button", { name: answer }));
 }
@@ -52,7 +53,7 @@ describe("dirty badge and unsaved-changes guard", () => {
   it("shows Unsaved changes after an edit and clears it with the saved name on Save", async () => {
     await renderApp();
     await importBuild(POE1_XML);
-    expect(screen.getByText("Untitled")).toBeInstanceOf(HTMLElement);
+    expect(screen.getByText("Unnamed build")).toBeInstanceOf(HTMLElement);
     expect(screen.queryByText("Unsaved changes")).toBeNull();
 
     await dirtyNotes("Draft notes");
@@ -188,7 +189,7 @@ describe("dirty badge and unsaved-changes guard", () => {
     closeBuilds(dialog);
 
     await screen.findByText("Unsaved changes");
-    expect(screen.getByText("Untitled")).toBeInstanceOf(HTMLElement);
+    expect(screen.getByText("Unnamed build")).toBeInstanceOf(HTMLElement);
   });
 });
 

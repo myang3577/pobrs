@@ -50,7 +50,8 @@ test("keeps the top bar on one row for a named build with unsaved changes", asyn
   expect(box?.height).toBeLessThan(ONE_ROW_MAX_HEIGHT);
 
   await page.keyboard.press("ControlOrMeta+s");
-  await expect(header.getByText(`Saved "${name}"`)).toBeVisible();
+  await expect(header.getByRole("button", { name: "Save build" })).toBeDisabled();
+  await expect(page.getByText("Unsaved changes")).toBeHidden();
   const savedBox = await header.boundingBox();
   expect(savedBox?.height).toBe(box?.height);
 });
