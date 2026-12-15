@@ -1,106 +1,62 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
-// The section is a small local component of the catalog.
-/* oxlint-disable react/no-multi-comp */
-
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { CHARACTER_CHOICES, configValue, defaultText, groupRows, visibleSections } from "./options";
+import type { BuildView, Game, IpcClient } from "../../../backend/types";
+import { CHARACTER_CHOICES, configValue, defaultText, selectedBossPreset } from "./options";
+import { CUSTOM_MODIFIERS_SECTION, useConfigCatalog } from "./use-config-catalog";
 import type { ConfigScalar, ConfigSection } from "../../../backend/types/config";
-import { Fragment, useState } from "react";
-import type { OptionRow, RowGroup, VisibleSection } from "./options";
 import type { BuildEdits } from "../../../state/edits/use-build-edits";
-import type { BuildView } from "../../../backend/types";
 import { ConfigSearchBox } from "./ConfigSearchBox";
-import { CustomModifiers } from "../CustomModifiers";
+import { ConfigSectionPanel } from "./ConfigSectionPanel";
+import { CustomModifiers } from "../custom-mods/CustomModifiers";
 import type { JSX } from "react";
-import { OptionControl } from "./OptionControl";
+import type { OptionRow } from "./options";
 import type { TabDrafts } from "../../../state/use-tab-drafts";
 import { customModsScope } from "../../../state/use-tab-drafts";
+import { useRef } from "react";
 
-const CUSTOM_MODIFIERS = "Custom modifiers";
-const NONE = 0;
-
-/** Life percentages of the tooltips when the build has no such stat. */
-const FULL_PERCENT = 100;
-const LOW_LIFE_PERCENT = 50;
+const DEFAULT_CUSTOM_COLUMN = 1;
 
 interface ConfigCatalogProps {
   readonly build: BuildView;
+  readonly game: Game;
+  readonly loaded: boolean;
   readonly sections: readonly ConfigSection[];
   readonly edits: BuildEdits;
   readonly buildGeneration: number;
   readonly drafts: TabDrafts;
+  readonly preview: IpcClient["previewConfigValue"];
+  readonly previewCustomModBlock: IpcClient["previewCustomModBlock"];
+  readonly checkCustomModLines: IpcClient["checkCustomModLines"];
+  readonly listModBrowserEntries: IpcClient["listModBrowserEntries"];
 }
 
-interface SectionProps {
-  readonly section: VisibleSection;
-  readonly build: BuildView;
-  readonly onChange: (row: OptionRow, value: ConfigScalar) => Promise<boolean>;
-  readonly onClear: (row: OptionRow) => Promise<boolean>;
-}
-
-/** The tooltip with the life thresholds of the build. */
-function tooltipText(tooltip: string | null, build: BuildView): string | undefined {
-  const fullLife = build.stats["FullLifePercentage"] ?? FULL_PERCENT;
-  const lowLife = build.stats["LowLifePercentage"] ?? LOW_LIFE_PERCENT;
-  return tooltip
-    ?.replace("{full_life}", String(fullLife))
-    .replace("{low_life_reserved}", String(FULL_PERCENT - lowLife));
-}
-
-function Section({ section, build, onChange, onClear }: SectionProps): JSX.Element {
-  function rowsOf(group: RowGroup): readonly JSX.Element[] {
-    return group.rows.map((row) => (
-      <div
-        key={row.option.id}
-        className="config-option"
-        title={tooltipText(row.option.tooltip, build)}
-      >
-        <OptionControl
-          option={row.option}
-          value={row.value}
-          onChange={async (value) => onChange(row, value)}
-          onClear={async () => onClear(row)}
-        />
-        {row.value.changed && <span className="badge">Changed</span>}
-      </div>
-    ));
-  }
-  function groupOf(group: RowGroup): JSX.Element {
-    if (group.heading === null) {
-      return <Fragment key={group.id}>{rowsOf(group)}</Fragment>;
-    }
-    return (
-      <div key={group.id} className="config-heading" role="group" aria-label={group.heading}>
-        <h4>{group.heading}</h4>
-        {rowsOf(group)}
-      </div>
-    );
-  }
-  return (
-    <details className="config-group config-section" open>
-      <summary>{section.name}</summary>
-      {groupRows(section.rows).map((group) => groupOf(group))}
-    </details>
-  );
-}
-
-/** The config options of upstream in their sections, with a search, and the custom modifiers. */
+/**
+ * The config options of upstream in their sections, with a search and the Show All toggle, and the
+ * custom modifiers section at its upstream position.
+ */
 function ConfigCatalog({
   build,
+  game,
+  loaded,
   sections,
   edits,
   buildGeneration,
   drafts,
+  preview,
+  previewCustomModBlock,
+  checkCustomModLines,
+  listModBrowserEntries,
 }: ConfigCatalogProps): JSX.Element {
-  const [query, setQuery] = useState("");
-  const [showAll, setShowAll] = useState(false);
-  const visible = visibleSections(sections, build, { query, showAll });
-  const customMods = CUSTOM_MODIFIERS.toLowerCase().includes(query.trim().toLowerCase());
+  const grid = useRef<HTMLDivElement>(null);
+  const catalog = useConfigCatalog(sections, build, grid);
   const scope = customModsScope(buildGeneration, build);
+  const bossPreset = selectedBossPreset(sections, build);
+  const hasCustomSection = catalog.visible.some(
+    (section) => section.name === CUSTOM_MODIFIERS_SECTION,
+  );
 
   async function handleClear({ option, value }: OptionRow): Promise<boolean> {
     return value.saved === undefined || edits.handleRemoveConfig(option.name);
@@ -118,43 +74,61 @@ function ConfigCatalog({
     return edits.handleSetConfig(option.name, configValue(value));
   }
 
+  function renderCustomModifiers(column: number | null): JSX.Element {
+    return (
+      <CustomModifiers
+        key={`${CUSTOM_MODIFIERS_SECTION}:${scope}`}
+        build={build}
+        game={game}
+        loaded={loaded}
+        column={column}
+        open={catalog.isOpen(CUSTOM_MODIFIERS_SECTION)}
+        onToggle={() => {
+          catalog.toggleSection(CUSTOM_MODIFIERS_SECTION);
+        }}
+        draftSlot={drafts.customMods}
+        draftScope={scope}
+        onSave={edits.handleSaveCustomModBlocks}
+        checkCustomModLines={checkCustomModLines}
+        listModBrowserEntries={listModBrowserEntries}
+        previewCustomModBlock={previewCustomModBlock}
+      />
+    );
+  }
+
+  function renderSection(section: (typeof catalog.visible)[number]): JSX.Element {
+    if (section.name === CUSTOM_MODIFIERS_SECTION) {
+      return renderCustomModifiers(section.column);
+    }
+    return (
+      <ConfigSectionPanel
+        key={section.name}
+        section={section}
+        build={build}
+        preview={preview}
+        bossPreset={bossPreset}
+        open={catalog.isOpen(section.name)}
+        onToggle={() => {
+          catalog.toggleSection(section.name);
+        }}
+        onChange={handleChange}
+        onClear={handleClear}
+      />
+    );
+  }
+
   return (
     <>
       <ConfigSearchBox
-        query={query}
-        anyMatch={customMods || visible.length > NONE}
-        onChange={setQuery}
+        query={catalog.query}
+        showAll={catalog.showAll}
+        onChange={catalog.handleSearch}
+        onToggle={catalog.handleToggleShowAll}
       />
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={showAll}
-          onChange={(event) => {
-            setShowAll(event.target.checked);
-          }}
-        />
-        Show all options
-      </label>
-      <div className="config-sections">
-        {visible.map((section) => (
-          <Section
-            key={section.name}
-            section={section}
-            build={build}
-            onChange={handleChange}
-            onClear={handleClear}
-          />
-        ))}
+      <div ref={grid} className="config-sections">
+        {catalog.visible.map((section) => renderSection(section))}
+        {!hasCustomSection && renderCustomModifiers(DEFAULT_CUSTOM_COLUMN)}
       </div>
-      {customMods && (
-        <CustomModifiers
-          key={scope}
-          saved={build.custom_mod_blocks}
-          draftSlot={drafts.customMods}
-          draftScope={scope}
-          onApply={edits.handleSetCustomModBlocks}
-        />
-      )}
     </>
   );
 }

@@ -11,6 +11,8 @@ use crate::{CalcsSkillTarget, MinionChoices, MinionSource, SkillChoices, calcs_v
 type Failure = Box<dyn std::error::Error>;
 type TestResult = Result<(), Failure>;
 
+mod monster_library;
+
 fn skill(id: &str, name: &str, extra: &serde_json::Value) -> serde_json::Value {
     let stat_set = |label: &str| {
         json!({"label": label, "base_effectiveness": null, "incremental_effectiveness": null,
@@ -57,14 +59,27 @@ Grants Skill: Level 1 Wolves</Item><ItemSet id="1"><Slot name="Helmet" itemId="7
 </SkillSet></Skills></PathOfBuilding2>"#;
 
 fn loaded_state() -> Result<AppState, Box<dyn std::error::Error>> {
+    loaded_state_with(&json!({}))
+}
+
+/// A `PoE` 2 build whose Wolves skill has the fields `wolves` too.
+fn loaded_state_with(wolves: &serde_json::Value) -> Result<AppState, Box<dyn std::error::Error>> {
+    let mut wolves_skill = skill(
+        "WolvesPlayer",
+        "Wolves",
+        &json!({"minion_list": ["Wolf", "Bear"],
+        "origin": "item", "levels": [{"level": 1, "level_requirement": 0,
+            "stat_interpolation": [], "cost": {}, "reservation": {}}]}),
+    );
+    for (key, value) in wolves.as_object().into_iter().flatten() {
+        wolves_skill[key] = value.clone();
+    }
     let mut game = bundle(Game::Poe2)?;
     game.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "test",
         "skills": [
             skill("SpectrePlayer", "Spectre: {0}", &json!({})),
-            skill("WolvesPlayer", "Wolves", &json!({"minion_list": ["Wolf", "Bear"], "origin": "item",
-                "levels": [{"level": 1, "level_requirement": 0, "stat_interpolation": [],
-                    "cost": {}, "reservation": {}}]})),
+            wolves_skill,
             skill("Bite", "Bite", &json!({})),
             skill("Roar", "Roar", &json!({})),
         ],
@@ -113,6 +128,19 @@ fn minion_choices_follow_the_skill_and_its_gem() -> TestResult {
     let minion = all.minion.ok_or("no minion")?;
     assert_eq!(minion.selected.as_deref(), Some("Bear"));
     assert_eq!((minion.skill, minion.stat_set), (2, 2));
+    Ok(())
+}
+
+/// Upstream lists the stat set of a skill with one set too, in a disabled list.
+#[test]
+fn a_skill_with_one_stat_set_lists_it() -> TestResult {
+    let one_set = json!([{"label": "Only", "base_effectiveness": null,
+        "incremental_effectiveness": null, "stat_keys": [], "constant_stats": [],
+        "stat_map": {}, "levels": [], "base_flags": []}]);
+    let mut state = loaded_state_with(&json!({ "stat_sets": one_set }))?;
+    state.set_main_socket_group(2)?;
+    let all = choices(&state)?;
+    assert_eq!((all.stat_sets, all.stat_set), (vec!["Only".to_owned()], 1));
     Ok(())
 }
 
@@ -197,7 +225,13 @@ fn the_calcs_tab_saves_its_choices_apart_from_the_main_choices() -> TestResult {
         "minion_stat_set": 2, "minion_item_set": 4, "skill_part": 1,
     }))?;
     state.update_calcs_skill_choices(1, Some(1), &update)?;
-    assert_eq!(choices(&state)?, main);
+    // PoE 2 `CalcsTab.lua:110-133`: Calcs minion / item-set selection synchronizes with main,
+    // while stat_set, stages, mines, minion_skill, minion_stat_set, and skill_part stay isolated.
+    let main_after = choices(&state)?;
+    assert_eq!(main_after.stat_set, main.stat_set);
+    let main_minion = main_after.minion.as_ref().ok_or("no minion")?;
+    assert_eq!(main_minion.selected.as_deref(), Some("Bear"));
+    assert_eq!((main_minion.skill, main_minion.stat_set), (1, 1));
     let calcs = calcs_choices(&state, 1)?;
     assert_eq!(calcs.stat_set, 2);
     let minion = calcs.minion.as_ref().ok_or("no minion")?;
@@ -210,8 +244,10 @@ fn the_calcs_tab_saves_its_choices_apart_from_the_main_choices() -> TestResult {
         r#"skillPartCalcs="1""#,
         r#"skillStageCountCalcs="5""#,
         r#"skillMineCountCalcs="3""#,
+        r#"skillMinion="Bear""#,
         r#"skillMinionCalcs="Bear""#,
         r#"skillMinionSkillCalcs="2""#,
+        r#"skillMinionItemSet="4""#,
         r#"skillMinionItemSetCalcs="4""#,
         r#"<StatSetCalcsIndex grantedEffect="WolvesPlayer" index="2"/>"#,
         r#"<MinionSkillIndexLookupCalcs grantedEffect="WolvesPlayer">"#,
@@ -221,44 +257,11 @@ fn the_calcs_tab_saves_its_choices_apart_from_the_main_choices() -> TestResult {
     let mut reopened = loaded_state()?;
     reopened.import_build(&saved)?;
     assert_eq!(doc(&reopened)?.skill_sets, doc(&state)?.skill_sets);
-    assert_eq!(choices(&reopened)?, main);
+    assert_eq!(choices(&reopened)?, main_after);
     assert_eq!(calcs_choices(&reopened, 1)?, calcs);
 
     state.undo()?;
     assert_eq!(doc(&state)?, &before);
-    Ok(())
-}
-
-#[test]
-fn libraries_list_monsters_and_feed_the_spectre_choices() -> TestResult {
-    let mut state = loaded_state()?;
-    let ids = |library| -> Vec<String> {
-        let monsters = state.list_monsters(Game::Poe2, library);
-        monsters.into_iter().map(|monster| monster.id).collect()
-    };
-    assert_eq!(ids(MonsterLibrary::Spectres), ["Boar", "Ghost"]);
-    assert_eq!(ids(MonsterLibrary::Beasts), ["Boar"]);
-    let boar = &state.list_monsters(Game::Poe2, MonsterLibrary::Beasts)[0];
-    assert_eq!((boar.fire_resist, boar.reservation), (30.0, Some(40.0)));
-    assert!(!boar.recommended);
-
-    let minion = choices(&state)?.minion.ok_or("no minion")?;
-    assert!(minion.options.is_empty() && minion.selected.is_none());
-    let ghosts = ["Ghost", "Boar", "Ghost"].map(str::to_owned).to_vec();
-    state.set_monster_library(MonsterLibrary::Spectres, ghosts)?;
-    assert_eq!(doc(&state)?.meta.spectres, ["Ghost", "Boar"]);
-    let minion = choices(&state)?.minion.ok_or("no minion")?;
-    assert_eq!(minion.selected.as_deref(), Some("Ghost"));
-    for (library, id) in [
-        (MonsterLibrary::Spectres, "Wolf"),
-        (MonsterLibrary::Beasts, "Ghost"),
-    ] {
-        assert!(
-            state
-                .set_monster_library(library, vec![id.to_owned()])
-                .is_err()
-        );
-    }
     Ok(())
 }
 
@@ -290,7 +293,7 @@ fn a_group_of_an_item_cannot_be_deleted_or_changed() -> TestResult {
 
     // The user can use the group, and in PoE 2 can add supports to it.
     state.set_skill_group_full_dps(1, true)?;
-    state.add_gem(1, &GemPick::named("Wolves"), Some(1), Some(0))?;
+    state.add_gem(1, &GemPick::named("Wolves"))?;
     state.remove_gem(1, 1)?;
     Ok(())
 }
@@ -466,5 +469,34 @@ characterLevelAutoMode="true"/><Tree activeSpec="1"><Spec classId="1" treeVersio
         .collect();
     assert_eq!(gems.len(), 1);
     assert_eq!(gems[0][0].level, Some(2));
+    Ok(())
+}
+
+#[test]
+fn poe2_main_minion_choice_syncs_calcs_and_renames_companion_gem() -> TestResult {
+    let mut state = loaded_state()?;
+    state.set_main_socket_group(2)?;
+    state.active_build_mut()?.skill_sets[0].groups[1].gems[0].name_spec =
+        "Companion: Wolf".to_owned();
+
+    let update: SkillChoicesUpdate = serde_json::from_value(json!({
+        "minion": "Bear",
+        "minion_item_set": 4,
+    }))?;
+    state.update_main_skill_choices(&update)?;
+
+    let gem = &doc(&state)?.skill_sets[0].groups[1].gems[0];
+    assert_eq!(gem.minion.minion.as_deref(), Some("Bear"));
+    assert_eq!(gem.calcs.minion.minion.as_deref(), Some("Bear"));
+    assert_eq!(gem.skill_minion_item_set, Some(4));
+    assert_eq!(gem.calcs.skill_minion_item_set, Some(4));
+    assert_eq!(gem.name_spec, "Companion: Bear");
+    assert_eq!(
+        calcs_choices(&state, 1)?
+            .minion
+            .and_then(|m| m.selected)
+            .as_deref(),
+        Some("Bear")
+    );
     Ok(())
 }

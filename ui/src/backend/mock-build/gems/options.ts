@@ -12,11 +12,11 @@ import type { BuildView, Game, GemOption, GemView } from "../../types";
 import type {
   DefaultGemLevel,
   GemOptions,
-  GemState,
   GroupGemStates,
   SkillEffect,
   SupportGemTypes,
 } from "../../types/gems";
+import type { GemState } from "../../types/skills/group-states";
 
 /** The Gem Options of a new Skills tab, as the Rust default. */
 const DEFAULT_GEM_OPTIONS: GemOptions = {

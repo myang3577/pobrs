@@ -1,6 +1,9 @@
 // Item IDs read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
+// Test fixtures mirror Rust Option<T> null payloads.
+/* oxlint-disable unicorn/no-null */
+
 import type { BuildItemView, ItemView } from "../../../backend/types";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -18,8 +21,10 @@ function ring(id: number, name: string, equippedSlot: string | null): BuildItemV
     controls: parseMockItemControls("poe1", raw),
     craft_state: parseMockItemCraftState("poe1", raw),
     equipped_slot: equippedSlot,
+    first_equipped: null,
     id,
     is_jewel: false,
+    name: `${name}, Iron Ring`,
     raw,
     title: name,
     used_in_sets: [],

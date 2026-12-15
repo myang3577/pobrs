@@ -130,7 +130,7 @@ describe("items tab clipboard copy and paste", () => {
     });
 
     const pool = screen.getByRole("region", { name: "Item and jewel pool" });
-    fireEvent.mouseEnter(within(pool).getByRole("button", { name: /^Brood Eye — Cobalt Jewel/u }));
+    fireEvent.mouseEnter(within(pool).getByRole("button", { name: /^Brood Eye, Cobalt Jewel/u }));
     fireEvent.keyDown(document.body, { key: "c", metaKey: true });
     await vi.waitFor(() => {
       expect(clipboardStatus()).toBe("Copied item: Brood Eye");

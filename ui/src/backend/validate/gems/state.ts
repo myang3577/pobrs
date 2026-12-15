@@ -3,7 +3,12 @@
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
 /* oxlint-disable unicorn/no-null */
 
-import type { GemBonus, GemBonusSource, GemState, InactiveGem } from "../../types/gems";
+import type {
+  GemBonus,
+  GemBonusSource,
+  GemState,
+  InactiveGem,
+} from "../../types/skills/group-states";
 import {
   expectArray,
   expectCount,
@@ -13,7 +18,7 @@ import {
 } from "../primitives";
 import type { JsonObject } from "../primitives";
 
-const SOURCES: readonly GemBonusSource[] = ["corruption", "modifiers", "socket", "supports"];
+const SOURCES: readonly GemBonusSource[] = ["corruption", "global", "item", "socket", "supports"];
 
 const REASONS: readonly InactiveGem[] = [
   "cannot_apply",
@@ -47,11 +52,8 @@ function parseInactive(value: unknown, command: string): InactiveGem | null {
   return reason;
 }
 
-/** Validates the `state` of a gem tooltip. */
-function parseGemState(value: unknown, command: string): GemState | null {
-  if (value === null) {
-    return null;
-  }
+/** Validates the state of a gem of a skill group. */
+function parseGemState(value: unknown, command: string): GemState {
   const obj = expectRecord(value, command, "state");
   return {
     inactive: parseInactive(obj["inactive"], command),

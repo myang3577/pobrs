@@ -3,7 +3,9 @@
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use pob_core::mod_db::EvalConfig;
-use pob_data_gen::game_data::{ConfigSkill, ConfigUsage, ConfigVisibility};
+use pob_data_gen::game_data::{
+    ConfigSkill, ConfigUsage, ConfigVisibility, config_condition_sources,
+};
 
 use super::super::buffs;
 use super::super::offence;
@@ -24,6 +26,11 @@ pub(in crate::calc) fn of_build(
     ConfigUsage {
         visible_options: visible_options(env, doc, game, out),
         enemy_defaults: enemy::defaults::of_build(env, game),
+        condition_sources: config_condition_sources(
+            &game.data.config_options,
+            &env.db,
+            &env.enemy_db,
+        ),
     }
 }
 

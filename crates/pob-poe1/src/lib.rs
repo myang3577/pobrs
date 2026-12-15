@@ -3,6 +3,7 @@
 pub mod calc;
 pub mod item;
 pub mod mod_parser;
+pub mod stat_describer;
 
 use pob_core::{Game, GameInfo};
 use pob_data_gen::default_tree_version;

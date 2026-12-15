@@ -20,8 +20,6 @@ macro_rules! with_build_file_commands {
             saved_builds::list_saved_builds,
             saved_builds::save_build,
             saved_builds::load_saved_build,
-            saved_builds::evaluate_saved_build,
-            saved_builds::compare_saved_build,
             saved_builds::create_saved_folder,
             saved_builds::rename_saved,
             saved_builds::copy_saved,

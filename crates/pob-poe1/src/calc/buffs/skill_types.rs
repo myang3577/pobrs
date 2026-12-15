@@ -145,3 +145,11 @@ pub(in crate::calc) fn skill_type_id(name: &str) -> Option<u32> {
         .iter()
         .find_map(|(known, id)| (*known == name).then_some(*id))
 }
+
+/// Returns the upstream `SkillType` name for a `PoE` 1 skill type id.
+#[must_use]
+pub fn skill_type_name(id: u32) -> Option<&'static str> {
+    SKILL_TYPE_IDS
+        .iter()
+        .find_map(|(known, known_id)| (*known_id == id).then_some(*known))
+}

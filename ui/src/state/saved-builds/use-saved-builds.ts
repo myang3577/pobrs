@@ -5,15 +5,8 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { Action, Banners } from "../use-banners";
-import type {
-  BuildDiff,
-  BuildView,
-  IpcClient,
-  SavedBuildList,
-  SavedKind,
-} from "../../backend/types";
+import type { IpcClient, SavedBuildList, SavedKind } from "../../backend/types";
 import { useMemo, useState } from "react";
-import { movePresets } from "../../header/modals/loadout/move-presets";
 
 /** The builds saved on this computer. The path of a build is, for example, `Folder/My build`. */
 interface SavedBuilds {
@@ -36,10 +29,6 @@ interface SavedBuilds {
   readonly load: (name: string) => Promise<void>;
   /** Like `load`, but a failure sets the workbench error banner instead of rejecting. */
   readonly loadWithBanner: (name: string) => Promise<void>;
-  /** Evaluates a saved build for comparison without modifying the active build. */
-  readonly evaluate: (name: string) => Promise<BuildView>;
-  /** Structural diff from the active build to a saved build. Changes nothing. */
-  readonly compare: (name: string) => Promise<BuildDiff>;
 }
 
 function loadAction(client: IpcClient, name: string): Action {
@@ -76,25 +65,17 @@ function useSavedBuilds(
       return next;
     }
     return {
-      compare: async (name) => client.compareSavedBuild(name),
       copy: async (kind, from, to) =>
         change(async () => client.copySaved(kind, from, to), `Copied "${from}" to "${to}".`),
       createFolder: async (path) =>
         change(async () => client.createSavedFolder(path), `Created folder "${path}".`),
-      evaluate: async (name) => client.evaluateSavedBuild(name),
       list: async () => client.listSavedBuilds(),
       load: async (name) => runOrThrow(loadAction(client, name)),
       loadWithBanner: async (name) => run(loadAction(client, name)),
       remove: async (kind, path) =>
         change(async () => client.deleteSaved(kind, path), `Deleted "${path}".`),
-      rename: async (kind, from, to) => {
-        const renamed = await change(
-          async () => client.renameSaved(kind, from, to),
-          `Renamed "${from}" to "${to}".`,
-        );
-        movePresets(kind, from, to);
-        return renamed;
-      },
+      rename: async (kind, from, to) =>
+        change(async () => client.renameSaved(kind, from, to), `Renamed "${from}" to "${to}".`),
       save: async (path) => change(async () => client.saveBuild(path), `Saved build "${path}".`),
       saveWithBanner: async (path) => {
         let saved = false;

@@ -22,7 +22,7 @@ import type {
   VariantSlot,
 } from "../../types";
 import { compatibleSlotsForItem, itemCapabilitiesOf } from "../../../header/item-slots";
-import { itemTitleFromRaw } from "../item-pool";
+import { itemNameFromRaw, itemTitleFromRaw } from "../item-pool";
 import { mockSocketLimits } from "./gear-sockets";
 
 function findItemOrThrow(build: BuildView, itemId: number): BuildItemView {
@@ -50,6 +50,7 @@ function updateRawById(build: BuildView, itemId: number, nextRaw: string): Build
         }),
         controls,
         craft_state: craftState,
+        name: itemNameFromRaw(nextRaw),
         raw: nextRaw,
         title,
       };

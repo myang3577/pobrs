@@ -4,6 +4,9 @@
 // Demo effects, levels, and qualities read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
+// Tauri payloads use null for Option::None.
+/* oxlint-disable unicorn/no-null */
+
 import type {
   BuildView,
   Game,
@@ -15,7 +18,7 @@ import type {
   RankGemsInput,
 } from "../../types";
 
-function active(name: string, color: GemColor, tags: readonly string[]): GemOption {
+function gemOption(name: string, color: GemColor, tags: readonly string[]): GemOption {
   return {
     name,
     gem_id: `Gems/${name.replaceAll(/\W/gu, "")}`,
@@ -31,8 +34,12 @@ function active(name: string, color: GemColor, tags: readonly string[]): GemOpti
   };
 }
 
+function active(name: string, color: GemColor, tags: readonly string[]): GemOption {
+  return gemOption(name, color, ["grants_active_skill", ...tags]);
+}
+
 function support(name: string, color: GemColor, tags: readonly string[]): GemOption {
-  const base = active(name, color, tags);
+  const base = gemOption(name, color, tags);
   return {
     ...base,
     default_level: 5,
@@ -118,9 +125,6 @@ const RANK_STAT_KEYS: Readonly<Record<GemRankStat, readonly string[]>> = {
   max_hit: ["SecondMinimalMaximumHitTaken", "PhysicalMaximumHitTaken"],
 };
 
-const MAX_RANK_LEVEL = 40;
-const MAX_RANK_QUALITY = 30;
-
 /** A fixed effect of each support on each stat: -6% to +30% damage, -2% to +2% defence. */
 function mockEffect(gem: GemOption, stat: GemRankStat): number {
   const seed = new TextEncoder().encode(gem.name).reduce((sum, byte) => sum + byte, 0);
@@ -130,40 +134,6 @@ function mockEffect(gem: GemOption, stat: GemRankStat): number {
   return ((seed % 37) - 6) / 100;
 }
 
-function checkOverrides(input: RankGemsInput): void {
-  const { level, quality } = input;
-  if (level !== null && (!Number.isInteger(level) || level < 1 || level > MAX_RANK_LEVEL)) {
-    throw new Error(`gem level ${level} is not in 1..=${MAX_RANK_LEVEL}`);
-  }
-  if (
-    quality !== null &&
-    (!Number.isInteger(quality) || quality < 0 || quality > MAX_RANK_QUALITY)
-  ) {
-    throw new Error(`gem quality ${quality} is not in 0..=${MAX_RANK_QUALITY}`);
-  }
-}
-
-function rankEntry(gem: GemOption, input: RankGemsInput, baseline: number): GemRankEntry {
-  const level = input.level ?? gem.default_level;
-  const quality = input.quality ?? 0;
-  const scale = (level / gem.default_level) * (1 + quality / 100);
-  const relative = mockEffect(gem, input.stat) * scale;
-  const delta = baseline * relative;
-  return {
-    gem_id: gem.gem_id,
-    skill_id: gem.skill_id,
-    name: gem.name,
-    is_support: gem.is_support,
-    listing: gem.listing,
-    color: gem.color,
-    level,
-    quality,
-    tags: gem.tags,
-    delta,
-    relative_delta: Math.max(0, Math.sign(baseline)) * relative,
-  };
-}
-
 function baselineOf(build: BuildView, stat: GemRankStat): number | undefined {
   return RANK_STAT_KEYS[stat]
     .map((key) => build.stats[key])
@@ -171,10 +141,13 @@ function baselineOf(build: BuildView, stat: GemRankStat): number | undefined {
 }
 
 /** The supports of the game that the group does not hold yet, by name or name spec. */
-function candidateSupports(build: BuildView, groupIndex: number): readonly GemOption[] {
-  const group = build.skills[groupIndex];
+function candidateSupports(build: BuildView, input: RankGemsInput): readonly GemOption[] {
+  const group = build.skills[input.groupIndex];
   if (group === undefined) {
-    throw new Error(`skill group ${groupIndex} not found`);
+    throw new Error(`skill group ${input.groupIndex} not found`);
+  }
+  if (input.gemIndex > group.gems.length) {
+    throw new Error(`gem slot ${input.gemIndex} of skill group ${input.groupIndex} not found`);
   }
   const socketed = new Set(group.gems.map((gem) => gem.name_spec));
   return mockGems(build.game).filter(
@@ -185,26 +158,39 @@ function candidateSupports(build: BuildView, groupIndex: number): readonly GemOp
   );
 }
 
+/** The demo stat change of a gem. Without a baseline, the gem has none. */
+function mockDelta(gem: GemOption, stat: GemRankStat, baseline: number | undefined): number | null {
+  if (baseline === undefined) {
+    return null;
+  }
+  return baseline * mockEffect(gem, stat);
+}
+
 /**
  * Demo gem ranking: every support that the group does not hold yet, with a fixed effect per
- * gem and stat. It checks its input like the Rust command.
+ * gem and stat. Without a baseline, no gem has a delta. It checks its input like the Rust command.
  */
 function mockGemRanking(build: BuildView, input: RankGemsInput): GemRankingResult {
-  checkOverrides(input);
-  const candidates = candidateSupports(build, input.groupIndex);
   const baseline = baselineOf(build, input.stat);
-  let entries: readonly GemRankEntry[] = [];
-  if (baseline !== undefined) {
-    entries = candidates
-      .map((gem) => rankEntry(gem, input, baseline))
-      .toSorted((left, right) => right.delta - left.delta || left.name.localeCompare(right.name));
-  }
+  const entries: readonly GemRankEntry[] = candidateSupports(build, input)
+    .map((gem): GemRankEntry => ({
+      gem_id: gem.gem_id,
+      name: gem.name,
+      is_support: gem.is_support,
+      delta: mockDelta(gem, input.stat, baseline),
+    }))
+    .toSorted(
+      (left, right) =>
+        (right.delta ?? -Infinity) - (left.delta ?? -Infinity) ||
+        left.name.localeCompare(right.name),
+    );
   return {
     group_index: input.groupIndex,
+    gem_index: input.gemIndex,
     stat: input.stat,
-    baseline_value: baseline ?? 0,
     entries,
   };
 }
 
 export { findMockGem, mockGemPartCount, mockGems, mockGemRanking };
+export { mockSkillEditPreview } from "./skill-preview";

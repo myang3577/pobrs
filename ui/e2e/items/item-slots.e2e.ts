@@ -13,7 +13,7 @@ import {
   unequipSlot,
 } from "./slot-support";
 import { expect, test } from "@playwright/test";
-import { openSetManager } from "../set-support";
+import { openSetManager } from "../helpers/set-support";
 
 const RING = "Kalandra's Touch — Ring";
 
@@ -22,7 +22,7 @@ test("chooses the item of a slot from the items of the build", async ({ page }) 
   const pool = page.getByRole("region", { name: "Item and jewel pool" });
   await page
     .getByRole("list", { name: "Unique items" })
-    .getByRole("button", { exact: true, name: "Kalandra's Touch" })
+    .getByRole("button", { exact: true, name: "Kalandra's Touch, Ring" })
     .dragTo(pool);
   await expect(pool.getByRole("button", { name: /^Kalandra's Touch/u })).toBeVisible();
 
@@ -56,8 +56,8 @@ test("shows the stat changes of a worn item and the slots of the tree", async ({
 
 test("adds a rare template and deletes all items after a question", async ({ page }) => {
   await openBuildOnTab(page, "Items");
-  const pool = await dragRareTemplateToPool(page, "Life Belt");
-  await expect(pool.getByRole("button", { name: /^Life Belt — Leather Belt/u })).toBeVisible();
+  const pool = await dragRareTemplateToPool(page, "Life Belt, Leather Belt");
+  await expect(pool.getByRole("button", { name: /^Life Belt, Leather Belt/u })).toBeVisible();
 
   await pool.getByRole("button", { exact: true, name: "Del All" }).click();
   const dialog = page.getByRole("dialog", { name: "Delete All" });

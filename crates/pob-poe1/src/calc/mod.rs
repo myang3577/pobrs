@@ -25,9 +25,9 @@ mod shrines;
 use gear::weapon;
 
 pub use breakdown::{SUPPORTED_BREAKDOWN_STATS, stat_breakdown, stat_breakdown_with};
-pub use buffs::compatible_support_skill_ids;
 pub use buffs::gems::has_global_effect;
 pub use buffs::gems::{slot_in_active_set, use_second_weapon_set};
+pub use buffs::{compatible_support_skill_ids, skill_type_name};
 pub use cluster::{
     ClusterNode, ClusterSubgraphs, SubgraphLinks, cluster_subgraphs, expansion_socket_max_size,
     is_child_expansion_socket, legacy_cluster_node_map,

@@ -8,10 +8,14 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import {
+  POE2_XML,
   currentBuild,
   findHeader,
+  importBuild,
+  loadData,
   nodePoint,
   openTab,
+  renderApp,
   renderLoadedPoe1,
 } from "../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
@@ -101,12 +105,41 @@ describe("class change", () => {
   });
 });
 
-describe("bloodline", () => {
-  it("lists the bloodlines of the tree without the legacy ones", async () => {
+describe("bloodline and class ordering", () => {
+  it("lists classes alphabetically in both PoE 1 and PoE 2", async () => {
+    await renderLoadedPoe1();
+    const poe1Select = screen.getByLabelText<HTMLSelectElement>("Character class");
+    expect([...poe1Select.options].map((option) => option.text)).toStrictEqual([
+      "Duelist",
+      "Marauder",
+      "Ranger",
+      "Scion",
+      "Shadow",
+      "Templar",
+      "Witch",
+    ]);
+
+    await loadData("PoE 2");
+    await importBuild(POE2_XML);
+    const poe2Select = screen.getByLabelText<HTMLSelectElement>("Character class");
+    expect([...poe2Select.options].map((option) => option.text)).toStrictEqual([
+      "Druid",
+      "Huntress",
+      "Mercenary",
+      "Monk",
+      "Ranger",
+      "Sorceress",
+      "Warrior",
+      "Witch",
+    ]);
+  });
+
+  it("lists the bloodlines of the tree with None, disables when empty in PoE 1, and omits in PoE 2", async () => {
     const client = await renderLoadedPoe1();
     const select = await screen.findByLabelText<HTMLSelectElement>("Bloodline");
+    expect(select.disabled).toBe(false);
     expect([...select.options].map((option) => option.text)).toStrictEqual([
-      "No bloodline",
+      "None",
       "Oshabi Bloodline",
     ]);
     fireEvent.change(select, { target: { value: "5" } });
@@ -115,10 +148,39 @@ describe("bloodline", () => {
       expect(build.secondary_ascendancy).toBe(5);
     });
     expect(select.value).toBe("5");
+
+    // In PoE 2, the secondary ascendancy dropdown is omitted.
+    fireEvent.click(screen.getByRole("button", { name: "PoE 2" }));
+    const confirm = await screen.findByRole("dialog", { name: "Save changes" });
+    fireEvent.click(within(confirm).getByRole("button", { name: "Don't Save" }));
+    await screen.findByRole("button", { name: "PoE 2", pressed: true });
+    expect(screen.queryByLabelText("Bloodline")).toBeNull();
+  });
+
+  it("keeps PoE 1 bloodline visible and disabled when no tree bloodlines are loaded", async () => {
+    await renderApp();
+    const select = screen.getByLabelText<HTMLSelectElement>("Bloodline");
+    expect(select.disabled).toBe(true);
+    expect([...select.options].map((option) => option.text)).toStrictEqual(["None"]);
   });
 });
 
 describe("level", () => {
+  it("places Auto/Manual before Level and shows the Experience multiplier tooltip", async () => {
+    await renderLoadedPoe1();
+    const mode = screen.getByRole("button", { name: "Automatic level" });
+    const label = screen.getByText("Level");
+    const level = screen.getByLabelText<HTMLInputElement>("Character level");
+    expect(Boolean(mode.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(
+      true,
+    );
+    expect(Boolean(label.compareDocumentPosition(level) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(
+      true,
+    );
+    expect(level.title).toContain("Experience multiplier:");
+    expect(level.title).toContain("83 (Tier 16):");
+  });
+
   it("follows the allocated points in the automatic mode until the user edits it", async () => {
     const client = await renderLoadedPoe1();
     const mode = screen.getByRole("button", { name: "Automatic level" });

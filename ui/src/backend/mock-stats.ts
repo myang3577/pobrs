@@ -436,6 +436,7 @@ function previewMasteryEffect(
 export {
   rankItems,
   compareItem,
+  deltasBetween,
   previewChoice,
   previewMasteryEffect,
   previewNodeDiff,

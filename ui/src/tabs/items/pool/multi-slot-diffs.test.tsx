@@ -29,8 +29,10 @@ function poolItem(raw: string, equippedSlot: string | null, id: number): BuildIt
     controls: parseMockItemControls("poe1", raw),
     craft_state,
     equipped_slot: equippedSlot,
+    first_equipped: null,
     id,
     is_jewel: craft_state.base_name.endsWith("Jewel"),
+    name: `${craft_state.name}, ${craft_state.base_name}`,
     raw,
     title: `${craft_state.name} — ${craft_state.base_name}`,
     used_in_sets: [],
@@ -131,7 +133,7 @@ describe("multi-slot hover stat diffs", () => {
     });
 
     fireEvent.mouseEnter(
-      await within(pool).findByRole("button", { name: /^Storm Loop — Iron Ring/u }),
+      await within(pool).findByRole("button", { name: /^Storm Loop, Iron Ring/u }),
     );
     const diff = await within(pool).findByLabelText("Item stat diff preview");
     expect(sectionHeadings(diff)).toStrictEqual([
@@ -153,13 +155,17 @@ describe("multi-slot hover stat diffs", () => {
     const client = await openItemsTab();
     const compareSpy = vi.spyOn(client, "compareItem");
     const uniques = await screen.findByRole("list", { name: "Unique items" });
-    fireEvent.mouseEnter(await within(uniques).findByRole("button", { name: "Kalandra's Touch" }));
+    fireEvent.mouseEnter(
+      await within(uniques).findByRole("button", { name: "Kalandra's Touch, Ring" }),
+    );
     const uniqueDiff = await screen.findByLabelText("Item stat diff preview");
     expect(JSON.stringify(compareSpy.mock.lastCall)).toMatch(/Kalandra's Touch.*,null\]$/u);
     expect(sectionHeadings(uniqueDiff)).toStrictEqual(["Equip in Ring 1 (replacing Doom Bite)"]);
 
     fireEvent.change(screen.getByLabelText("Unique slot"), { target: { value: "Ring" } });
-    const kalandraBtn = await within(uniques).findByRole("button", { name: "Kalandra's Touch" });
+    const kalandraBtn = await within(uniques).findByRole("button", {
+      name: "Kalandra's Touch, Ring",
+    });
     fireEvent.mouseEnter(kalandraBtn);
     expect(compareSpy.mock.lastCall?.[1]).toBeNull();
     fireEvent.mouseLeave(kalandraBtn);

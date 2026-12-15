@@ -32,6 +32,18 @@ interface UniquePickerRowProps {
   readonly onAddToPool?: ((rawText: string) => Promise<boolean>) | undefined;
 }
 
+/** Lua `gsub(" %(.+%)", "")` of `Item.lua`, for bases like `Two-Toned Boots (Armour/Evasion)`. */
+const BASE_SUFFIX = / \(.+\)/u;
+
+/** Upstream `item.name` (`Item.lua`): `<title>, <base>` for rare and unique items. */
+function databaseRowName(row: UniqueItemOption): string {
+  const rarity = itemRarity(row.raw);
+  if (rarity === "NORMAL" || rarity === "MAGIC") {
+    return row.name;
+  }
+  return `${row.name}, ${row.base_name.replace(BASE_SUFFIX, "")}`;
+}
+
 function rowClassName(selected: boolean): string {
   if (selected) {
     return "picker-row item-row-selected";
@@ -124,7 +136,7 @@ function UniquePickerRow({
         onMouseLeave={handlePreviewEnd}
       >
         <ItemTypeIcon game={game} itemType={row.item_type} />
-        <span className="item-list-name">{row.name}</span>
+        <span className="item-list-name">{databaseRowName(row)}</span>
       </button>
     </li>
   );

@@ -6,7 +6,7 @@
 
 import type { BreakdownEntry, CellBreakdown, CellBreakdownPart } from "../../../backend/types";
 import { MOD_TYPE_LABEL, formatEntryValue } from "../../calcs/breakdown-format";
-import { BreakdownText } from "../../calcs/sections/BreakdownText";
+import { BreakdownText } from "../../calcs/sections/breakdown/BreakdownText";
 import type { CommonMod } from "./mod-groups";
 import type { JSX } from "react";
 import { groupMods } from "./mod-groups";

@@ -202,20 +202,23 @@ function minimumText(minimum: MinimumWeight): string {
 }
 
 /** The text of a search list: one `id, weight, second weight, minimum weight` line for each row. */
-function searchListText(filters: readonly FinderFilter[], hidden: readonly string[]): string {
-  const visible = filters.map(({ min_weight, mod_id, second_weight, weight }) =>
-    [mod_id, luaText(weight), luaText(second_weight), minimumText(min_weight)].join(", "),
-  );
-  return [...visible, ...hidden].join("\n");
+function searchListText(filters: readonly FinderFilter[]): string {
+  return filters
+    .map(({ min_weight, mod_id, second_weight, weight }) =>
+      [mod_id, luaText(weight), luaText(second_weight), minimumText(min_weight)].join(", "),
+    )
+    .join("\n");
 }
 
 export {
-  REQUIRED,
   hiddenDesiredIds,
-  hiddenLines,
   leastScore,
+  luaNumber,
+  luaText,
+  rowTokens,
+  searchLines,
   searchListFilters,
   searchListText,
   validFilter,
 };
-export type { FinderFilter, MinimumWeight };
+export type { FinderFilter };

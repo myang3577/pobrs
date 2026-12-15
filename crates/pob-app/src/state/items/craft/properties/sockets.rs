@@ -2,7 +2,7 @@
 
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::calc::item_socket_layout;
-use pob_poe1::item::{ItemSocketGroup, ParsedItem, SocketColor};
+use pob_poe1::item::{ItemSocketGroup, ParsedItem};
 use serde::{Deserialize, Serialize};
 
 /// How many sockets the `PoE` 1 socket controls show and add.
@@ -29,7 +29,7 @@ pub(in crate::state::items::craft) fn poe1_sockets(
     let limits = SocketLimits {
         selectable: u32::try_from(layout.selectable).unwrap_or(u32::MAX),
         abyssal: u32::try_from(layout.abyssal).unwrap_or(u32::MAX),
-        new_color: letter(layout.default_color).to_string(),
+        new_color: layout.default_color.as_char().to_string(),
     };
     (format_layout(&layout.groups), Some(limits))
 }
@@ -42,21 +42,10 @@ fn format_layout(groups: &[ItemSocketGroup]) -> String {
             group
                 .sockets
                 .iter()
-                .map(|&color| letter(color).to_string())
+                .map(|color| color.as_char().to_string())
                 .collect::<Vec<_>>()
                 .join("-")
         })
         .collect::<Vec<_>>()
         .join(" ")
-}
-
-const fn letter(color: SocketColor) -> char {
-    match color {
-        SocketColor::R => 'R',
-        SocketColor::G => 'G',
-        SocketColor::B => 'B',
-        SocketColor::W => 'W',
-        SocketColor::A => 'A',
-        SocketColor::D => 'D',
-    }
 }

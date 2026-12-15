@@ -12,14 +12,16 @@ mod state;
 pub use bundle::GameBundle;
 pub use error::AppError;
 pub use evaluate::{
-    AllocationCounts, BreakdownTableView, BreakdownView, CalcCellView, CalcRowView,
-    CalcSectionView, CalcSubSectionView, CalcsSide, CalcsSkillTarget, CalcsView, CellBreakdownPart,
+    AllocationCounts, BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView,
+    BreakdownTableView, BreakdownView, CalcCellView, CalcRowView, CalcSectionView,
+    CalcSubSectionView, CalcsSide, CalcsSkillTarget, CalcsView, CellBreakdownPart,
     CellBreakdownView, FixedWeaponSets, GroupSpiritReservation, GroupWeaponSets, ItemDiffPreview,
-    Labyrinth, NodeDiffPreview, PlayerProgress, SidebarRow, SidebarSection, SidebarView, StatDelta,
+    Labyrinth, NodeDiffPreview, PlayerProgress, SidebarBlocks, SidebarRow, SidebarView, StatDelta,
     TextSpan, UnifiedCalcOutput, WeaponSetPointCounts, active_spec, active_spec_index,
     allocation_counts, calcs_breakdown_differences, calcs_view, evaluate_build,
-    evaluate_shown_build, fixed_jewel_radii, passive_tree_annotations, sidebar_view,
-    skill_group_weapon_sets, stat_breakdown, stat_breakdown_for_target, supported_breakdown_stats,
+    evaluate_shown_build, fixed_jewel_radii, passive_tree_annotations, sidebar_breakdown,
+    sidebar_view, skill_group_weapon_sets, stat_breakdown, stat_breakdown_for_target,
+    supported_breakdown_stats,
 };
 pub use export::{
     BuildPlannerFile, BuildPlannerLoadout, BuildPlannerSets, BuildPlannerText, PlannerNote,
@@ -28,8 +30,9 @@ pub use export::{
     build_planner_loadouts, build_planner_path, export_xml,
 };
 pub use import::{
-    BuildLink, BuildSummary, ImportTarget, convert_legacy_formats, find_build_link,
-    import_build_input, is_build_site_url, settle_imported_build,
+    BuildInputKind, BuildLink, BuildSummary, ImportTarget, check_build_input,
+    convert_legacy_formats, find_build_link, import_build_input, is_build_site_url,
+    settle_imported_build,
 };
 pub use pob_core::SkillState;
 pub use pob_core::breakdown::{
@@ -71,27 +74,30 @@ pub use state::{
     ComparePowerReport, ComparePowerRow, ComparePowerSnapshot, ComparedBuildList, ComparedItem,
     ComparedItemPlace, ConfigChoiceView, ConfigOptionView, ConfigSectionView, CrucibleNode,
     CrucibleOption, CustomModifierInput, DEFAULT_AFFIX_GROUP_LIMIT, DISPLAY_ITEM_ID, DisplayItem,
-    FoulbornMod, FoulbornPatch, GemCorruption, GemCost, GemEffectTooltip, GemOption, GemPaste,
+    EquippedSlot, FoulbornMod, FoulbornPatch, GemCorruption, GemLineStyle, GemOption, GemPaste,
     GemPick, GemRankEntry, GemRankStat, GemRankingBatch, GemRankingResult, GemRankingSnapshot,
-    GemRequirements, GemReservation, GemStatSet, GemStatValue, GemTooltip, GemUpdate, GroupSource,
+    GemTextColor, GemTextSpan, GemTooltip, GemTooltipLine, GemUpdate, GroupSockets, GroupSource,
     ItemAffixPool, ItemAffixPreviews, ItemChange, ItemComparison, ItemComparisonSnapshot,
     ItemControlsMeta, ItemCraftPatch, ItemCraftState, ItemRankingSnapshot, ItemReader,
-    ItemRollableMod, LoadoutSelection, MonsterLibrary, MonsterOption, NamedLoadout, NodePowerEntry,
+    ItemRollableMod, ItemSockets, LoadoutEdit, LoadoutSelection, ModBrowserEntry, MonsterLevelBase,
+    MonsterLibrary, MonsterLibraryCatalog, MonsterOption, NamedLoadout, NodePowerEntry,
     NodePowerRequest, NodePowerResult, NodePowerSnapshot, OptimiseSockets, PassiveAttribute,
     PatchField, PowerMetric, PowerStat, RareItemOption, RuneOption, RuneSlotOption, SaveSnapshot,
-    SetKind, SkillChoicesUpdate, SkillGroupPaste, SkillGroupUpdate, SocketLimits, SpecRefund,
-    SpecSwitch, TaggedModLine, TimelessConquerorOption, TimelessFallbackSnapshot,
+    SetKind, SkillChoicesUpdate, SkillEditPreview, SkillGroupPaste, SkillGroupUpdate, SocketLimits,
+    SpecRefund, SpecSwitch, TaggedModLine, TimelessConquerorOption, TimelessFallbackSnapshot,
     TimelessFallbackWeightsRequest, TimelessFinderCatalog, TimelessJewelTypeOption,
     TimelessMatchedNode, TimelessModFilter, TimelessModOption, TimelessNodeOption,
     TimelessSeedApplied, TimelessSeedMatch, TimelessSeedSearchRequest, TimelessSeedSearchResult,
     TimelessSeedSearchSnapshot, TimelessSocketOption, TreeSpecRow, TreeSpecTooltip,
-    UniqueItemOption, VariantSlot, accepts_tattoos, anoint_ranking_workers, character_rune_slots,
+    TreeVersionOption, TreeVersions, UniqueItemOption, VariantSlot, accepts_tattoos,
+    anoint_ranking_workers, character_rune_slots, check_custom_mod_lines,
     compatible_build_item_slots, compatible_item_slots, drop_disconnected_nodes, equipment_slots,
-    gem_is_persistent_buff, gem_is_support, gem_part_count, gem_ranking_workers, gem_skill,
-    gem_spec_color, group_active_skill_options, group_source, is_attribute_node, is_granted_gem,
-    is_jewel_text, item_controls_meta, item_craft_state, item_craft_state_with_data,
-    named_loadouts, node_power_workers, node_tattoos, optimise_sockets_states, rank_anoints,
-    set_display_title, vaal_gem_skills,
+    first_equipped_slots, gem_error, gem_is_support, gem_ranking_workers, gem_skill,
+    gem_spec_color, group_active_skill_options, group_sockets, group_source, is_attribute_node,
+    is_granted_gem, is_jewel_text, item_controls_meta, item_craft_state,
+    item_craft_state_with_data, loadout_spec_info, named_loadouts, node_power_workers,
+    node_tattoos, older_tree_version, optimise_sockets_states, rank_anoints, set_display_title,
+    tree_versions, vaal_gem_skills,
 };
 
 #[cfg(test)]

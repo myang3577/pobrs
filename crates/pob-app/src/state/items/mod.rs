@@ -31,8 +31,8 @@ pub use craft::{
 pub use display::{DISPLAY_ITEM_ID, DisplayItem};
 pub use item_ranking::ItemRankingSnapshot;
 pub use pool::{
-    ComparedItem, ItemChange, ItemComparison, ItemComparisonSnapshot, compatible_build_item_slots,
-    compatible_item_slots, equipment_slots,
+    ComparedItem, EquippedSlot, ItemChange, ItemComparison, ItemComparisonSnapshot,
+    compatible_build_item_slots, compatible_item_slots, equipment_slots, first_equipped_slots,
 };
 pub use reader::ItemReader;
 

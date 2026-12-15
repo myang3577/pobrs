@@ -84,7 +84,7 @@ function SharedItemRow({
         onMouseEnter={handlePreview}
         onMouseLeave={handlePreviewEnd}
       >
-        <span className="item-list-name">{item.title}</span>
+        <span className="item-list-name">{item.name}</span>
       </button>
     </li>
   );
