@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Export visual assets and sprite atlas manifest for a pinned PoB 1 or PoB 2 repository.
 # Extracts Lua sprite/DDS coordinate tables via Docker (--network none), then invokes
-# `pob-data-gen export-assets` to copy static images, transcode PoE 2 `.dds.zst` atlases into
-# PNG sheets, and write `<out_dir>/assets/<game>/manifest.json` atomically.
+# `pob-data-gen export-assets` to copy static images and tree sheets, transcode PoE 2 gem and UI
+# `.dds.zst` atlases into PNG sheets, and write `<out_dir>/assets/<game>/manifest.json` atomically.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
