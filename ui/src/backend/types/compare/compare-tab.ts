@@ -1,8 +1,8 @@
 // The compared builds, the edits, the power report, and the commands of the Compare tab.
 
+import type { AllocMode, BuildView } from "../index";
 import type { BuildDiff, ItemDiffPreview, LoadoutSelection } from "./index";
 import type { CalcsInspectView, CalcsSkillTarget } from "../calcs";
-import type { BuildView } from "../index";
 import type { ConfigValue } from "../config";
 import type { GroupGemStates } from "../skills/group-states";
 import type { SkillChoicesUpdate } from "../skill-choices";
@@ -46,6 +46,8 @@ interface ComparePowerRow {
   readonly points: number | null;
   readonly per_point: number | null;
   readonly node_id: number | null;
+  /** Item ID in the compared build of an item row. */
+  readonly item_id: number | null;
   /** Rarity of an item, for example `UNIQUE`. */
   readonly rarity: string | null;
 }
@@ -89,7 +91,18 @@ type ComparedEdit =
   | { readonly kind: "main_skill"; readonly choices: SkillChoicesUpdate }
   | { readonly kind: "main_socket_group"; readonly group: number }
   | { readonly kind: "remove_config"; readonly name: string }
-  | { readonly kind: "sets"; readonly selection: LoadoutSelection };
+  | { readonly kind: "sets"; readonly selection: LoadoutSelection }
+  | { readonly kind: "toggle_node"; readonly node_id: number; readonly weapon_set: AllocMode }
+  | {
+      readonly kind: "allocate_nodes";
+      readonly node_ids: readonly number[];
+      readonly weapon_set: AllocMode;
+    }
+  | {
+      readonly kind: "set_mastery_effect";
+      readonly node_id: number;
+      readonly effect_id: number | null;
+    };
 
 /** The commands of the Compare tab of upstream `CompareTab.lua`. */
 interface CompareCommands {

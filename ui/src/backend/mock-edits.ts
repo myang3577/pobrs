@@ -18,7 +18,7 @@ import {
   POE1_MINOR_GODS,
   classesForGame,
 } from "../header/game-metadata";
-import { initialPoe2Fields, mockActiveSkills, updateGroup } from "./mock-build/skill-groups";
+import { initialPoe2Fields, mockGroupSkills, updateGroup } from "./mock-build/skill-groups";
 import type { ChoiceOption } from "../header/game-metadata";
 import { findMockGem } from "./mock-build/gems";
 import { mockDefaultGemLevel } from "./mock-build/gems/options";
@@ -129,10 +129,7 @@ function setMainSocketGroup(build: BuildView, mainSocketGroup: number): BuildVie
 function addSkillGroup(build: BuildView, label: string | null, slot: string | null): BuildView {
   const normalizedLabel = normalizeOptional(label);
   const nextGroup: SkillGroupView = {
-    active_skill_gems: [],
-    active_skill_part_counts: [],
-    active_skills: [],
-    display_label: normalizedLabel ?? "<No active skills>",
+    ...mockGroupSkills(normalizedLabel, []),
     enabled: true,
     gems: [],
     granted_by: null,
@@ -191,7 +188,7 @@ function addGem(build: BuildView, input: AddGemInput): BuildView {
         vaal_skills: [],
       },
     ];
-    return { ...group, ...mockActiveSkills(gems), gems };
+    return { ...group, ...mockGroupSkills(group.label, gems), gems };
   });
 }
 
@@ -210,7 +207,7 @@ function replaceGem(build: BuildView, input: ReplaceGemInput): BuildView {
   }));
   return updateGroup(replaced, input.groupIndex, (group) => ({
     ...group,
-    ...mockActiveSkills(group.gems),
+    ...mockGroupSkills(group.label, group.gems),
   }));
 }
 
@@ -236,7 +233,7 @@ function toggleGem(build: BuildView, groupIndex: number, gemIndex: number): Buil
   }));
   return updateGroup(toggled, groupIndex, (group) => ({
     ...group,
-    ...mockActiveSkills(group.gems),
+    ...mockGroupSkills(group.label, group.gems),
   }));
 }
 
@@ -246,7 +243,7 @@ function removeGem(build: BuildView, groupIndex: number, gemIndex: number): Buil
       throw new Error(`gem ${gemIndex} of skill group ${groupIndex} not found in the active build`);
     }
     const gems = group.gems.filter((_gem, index) => index !== gemIndex);
-    return { ...group, ...mockActiveSkills(gems), gems };
+    return { ...group, ...mockGroupSkills(group.label, gems), gems };
   });
 }
 

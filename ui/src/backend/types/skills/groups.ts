@@ -38,7 +38,10 @@ interface SkillGroupView {
   readonly include_in_full_dps: boolean;
   readonly slot: string | null;
   readonly label: string | null;
-  /** Upstream `socketGroup.displayLabel`. */
+  /**
+   * The label that lists show (upstream `displayLabel`): the user label, or the name of each
+   * enabled active gem, or `<No active skills>`.
+   */
   readonly display_label: string;
   /** Imbued support gem name. Only PoE 1 groups with a slot have one. */
   readonly imbued_support: string | null;

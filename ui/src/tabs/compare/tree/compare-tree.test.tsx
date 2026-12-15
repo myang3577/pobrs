@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 import type { BuildDiff } from "../../../backend/types";
 import { compareTreeDiff } from "./compare-diff";
+import { treeNodeView } from "../../../testing/fixtures/tree-node";
 
 const OTHER_XML = '<PathOfBuilding><Build level="42"/></PathOfBuilding>';
 
@@ -24,17 +25,49 @@ async function openComparedTree(): Promise<void> {
   fireEvent.click(within(views).getByRole("tab", { name: "Tree" }));
 }
 
+function hasNode(nodes: readonly number[] | undefined, id: number): boolean {
+  return nodes?.includes(id) === true;
+}
+
 describe("compare tree", () => {
-  it("draws the compared build on the active tree or shows both trees", async () => {
+  it("renders split build headers, overlay on its own row, and search-only footers", async () => {
     await renderLoadedPoe1();
     await openComparedTree();
-    const overlay = await screen.findByRole<HTMLInputElement>("checkbox", {
+    const header = await screen.findByRole("group", { name: "Compared trees" });
+    const overlay = within(header).getByRole<HTMLInputElement>("checkbox", {
       name: "Overlay comparison",
     });
-    expect(overlay.checked).toBe(true);
-    expect(screen.getAllByRole("region", { name: "Tree" })).toHaveLength(1);
+    expect({
+      names: [...header.querySelectorAll(".compare-tree-build-name")].map((el) => el.textContent),
+      overlayChecked: overlay.checked,
+      overlayInOwnRow: overlay.closest(".compare-tree-overlay-row") !== null,
+    }).toStrictEqual({
+      names: ["Your Build", "Imported build"],
+      overlayChecked: true,
+      overlayInOwnRow: true,
+    });
+    expect({
+      hasManageButton: screen.queryByRole("button", { name: "Manage..." }) !== null,
+      hasResetButton: screen.queryByRole("button", { name: "Reset view" }) !== null,
+      searches: screen.getAllByPlaceholderText("Search").length,
+      trees: screen.getAllByRole("region", { name: "Tree" }).length,
+    }).toStrictEqual({
+      hasManageButton: false,
+      hasResetButton: false,
+      searches: 1,
+      trees: 1,
+    });
+
     fireEvent.click(overlay);
-    expect(screen.getAllByRole("region", { name: "Tree" })).toHaveLength(2);
+    expect({
+      hasPrevButton: screen.queryByRole("button", { name: "Prev" }) !== null,
+      searches: screen.getAllByPlaceholderText("Search").length,
+      trees: screen.getAllByRole("region", { name: "Tree" }).length,
+    }).toStrictEqual({
+      hasPrevButton: false,
+      searches: 2,
+      trees: 2,
+    });
   });
 
   it("copies the compared tree to the active build and uses the copy", async () => {
@@ -73,14 +106,14 @@ describe("compare tree", () => {
     ]);
   });
 
-  it("keeps only the node, mastery, and jewel changes of upstream", () => {
+  it("keeps PoE 1 mastery overrides and PoE 2 weapon-set diffs in overlay mode", () => {
     const tree: BuildDiff["tree"] = {
       added_masteries: [],
       added_nodes: [1],
       ascendancy_changed: false,
       changed_jewels: [5],
       changed_masteries: [{ from_effect: 1, node_id: 4, to_effect: 2 }],
-      changed_overrides: [6],
+      changed_overrides: [6, 8],
       class_changed: false,
       removed_masteries: [],
       removed_nodes: [2],
@@ -99,10 +132,38 @@ describe("compare tree", () => {
       weapon_set_base: 1,
       weapon_set_target: 1,
     };
-    expect(compareTreeDiff(diff)).toStrictEqual({
+    const graph = {
+      edges: [],
+      nodes: [
+        treeNodeView({ id: 6, kind: "mastery", name: "Life Mastery" }),
+        treeNodeView({ id: 8, kind: "normal", name: "Strength" }),
+      ],
+      version: "3_30",
+    };
+    expect(compareTreeDiff(diff, "poe1", graph)).toStrictEqual({
       ...tree,
-      changed_overrides: [],
+      changed_overrides: [6],
       weapon_set_diffs: [],
     });
+    expect(compareTreeDiff(diff, "poe2", graph)).toStrictEqual({
+      ...tree,
+      changed_overrides: [],
+      weapon_set_diffs: tree.weapon_set_diffs,
+    });
+  });
+
+  it("applies passive node edits on the compared build without changing the active build", async () => {
+    const client = await renderLoadedPoe1();
+    const before = await currentBuild(client);
+    const added = await client.addComparedBuild(OTHER_XML, "Rival");
+    const hadNode2 = hasNode(added.build?.allocated_nodes, 2);
+    const toggled = await client.editComparedBuild(0, {
+      kind: "toggle_node",
+      node_id: 2,
+      weapon_set: 0,
+    });
+    const afterPrimary = await currentBuild(client);
+    expect(hasNode(toggled.build?.allocated_nodes, 2)).toBe(!hadNode2);
+    expect(afterPrimary.allocated_nodes).toStrictEqual(before.allocated_nodes);
   });
 });

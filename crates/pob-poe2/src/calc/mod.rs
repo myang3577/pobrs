@@ -48,7 +48,8 @@ pub use setup::weapon_sets::{
 use skill::GemLimits;
 pub use skill::{
     compatible_support_skill_ids, gem_data, gem_instance_stats, gem_states,
-    group_active_skill_entries, has_global_effect, skill_type_id, with_granted_groups,
+    group_active_skill_entries, group_display_label, has_global_effect, skill_type_id,
+    with_granted_groups,
 };
 pub use stat_map::skill_type_name;
 pub use tree::{

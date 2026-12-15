@@ -7,7 +7,7 @@
 
 import type { GemCorruption, SkillGroupPaste, SkillGroupPasteGem } from "../../types/gems";
 import { addGem, addSkillGroup } from "../../mock-edits";
-import { mockActiveSkills, mockWeaponSets, updateGroup } from "../skill-groups";
+import { mockGroupSkills, mockWeaponSets, updateGroup } from "../skill-groups";
 import type { BuildView } from "../../types";
 
 function requireGroupIndex(build: BuildView, groupIndex: number): void {
@@ -80,7 +80,7 @@ function pasteSkillGroup(build: BuildView, paste: SkillGroupPaste): BuildView {
     }));
     return {
       ...group,
-      ...mockActiveSkills(gems),
+      ...mockGroupSkills(group.label, gems),
       enabled: paste.enabled,
       gems,
       include_in_full_dps: paste.include_in_full_dps,

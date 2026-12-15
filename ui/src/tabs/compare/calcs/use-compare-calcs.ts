@@ -55,16 +55,33 @@ function useComparedQueries({
 
 /** Calculates both builds, with the breakdown of the hovered row. */
 function useCompareCalcs(props: CompareViewProps): CompareCalcsState {
-  const { compared, primary, workbench } = props;
-  const [onlyDifferences, setOnlyDifferences] = useState(true);
+  const { compared, primary, viewState, workbench } = props;
+  const { calcs } = viewState;
+  const { onlyDifferences, setOnlyDifferences } = calcs;
   const [hovered, setHovered] = useState<CompareCalcRow>();
   const [inspectCompared, fetchDifferences] = useComparedQueries(props);
   const primaryCalcs = useSideCalcs(
-    { build: primary, inspectCalcs: workbench.inspectCalcs, revision: workbench.buildRevision },
+    {
+      build: primary,
+      inspectCalcs: workbench.inspectCalcs,
+      options: calcs.primaryOptions,
+      revision: workbench.buildRevision,
+      setOptions: calcs.setPrimaryOptions,
+      setTarget: calcs.setPrimaryTarget,
+      target: calcs.primaryTarget,
+    },
     hovered?.cellId,
   );
   const comparedCalcs = useSideCalcs(
-    { build: compared, inspectCalcs: inspectCompared, revision: useObjectRevision(compared) },
+    {
+      build: compared,
+      inspectCalcs: inspectCompared,
+      options: calcs.comparedOptions,
+      revision: useObjectRevision(compared),
+      setOptions: calcs.setComparedOptions,
+      setTarget: calcs.setComparedTarget,
+      target: calcs.comparedTarget,
+    },
     hovered?.cellId,
   );
   const differences = useCalcsDifferences(

@@ -24,6 +24,16 @@ interface SkillChoiceControlsProps {
   readonly onChange: (update: SkillChoicesUpdate) => Promise<boolean>;
   /** Opens a monster library. Without it, the library buttons do not show. */
   readonly onOpenLibrary?: ((library: MonsterLibrary) => void) | undefined;
+  /** The Compare tab bar, which labels the mine count `Mines:` as upstream `CompareTab` does. */
+  readonly compact?: boolean | undefined;
+}
+
+/** The label of the mine count: `Mines:` on the Compare tab bar, else `Active Mines:`. */
+function mineLabel(compact: boolean): string {
+  if (compact) {
+    return "Mines:";
+  }
+  return "Active Mines:";
 }
 
 /** Text of the mine count, where 0 is not set. */
@@ -44,6 +54,7 @@ function SkillChoiceControls({
   showLabels,
   onChange,
   onOpenLibrary,
+  compact = false,
 }: SkillChoiceControlsProps): JSX.Element {
   const { mines, minion, parts, stages, stat_sets: statSets } = choices;
   return (
@@ -83,7 +94,7 @@ function SkillChoiceControls({
       )}
       {mines !== null && (
         <CountField
-          label="Active Mines:"
+          label={mineLabel(compact)}
           ariaLabel={`${name} active mines`}
           value={mineText(mines)}
           onCommit={async (value) => onChange({ mines: value })}

@@ -18,6 +18,8 @@ import { useTreeInteraction } from "./use-tree-interaction";
 interface TreeCanvasViewProps extends TreeCanvasProps {
   /** The controls of the tab in the bar under the tree, around the search. */
   readonly barControls?: TreeToolbarProps["controls"];
+  /** Renders only the search input in the footer, as in Compare Tree. */
+  readonly searchOnlyToolbar?: boolean | undefined;
 }
 
 const EMPTY_MASTERY_EFFECTS: Readonly<Record<string, number>> = {};
@@ -129,6 +131,7 @@ function TreeCanvas(props: TreeCanvasViewProps): JSX.Element {
       </div>
       <TreeToolbar
         controls={props.barControls}
+        searchOnly={props.searchOnlyToolbar}
         query={search.query}
         searchInputRef={searchRef}
         power={state.power.control}

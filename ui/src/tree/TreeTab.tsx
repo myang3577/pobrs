@@ -32,6 +32,8 @@ interface TreeTabProps
   readonly compareDiff?: TreeSpecDiff | undefined;
   /** Lists the rows of the tree spec manager. */
   readonly listTreeSpecRows?: IpcClient["listTreeSpecRows"] | undefined;
+  /** Renders only the search input in the footer, as in Compare Tree. */
+  readonly searchOnlyToolbar?: boolean | undefined;
 }
 
 interface TreeTabView extends TreeScene {
@@ -130,6 +132,7 @@ function TreeTab(props: TreeTabProps): JSX.Element {
           specCompare={view.specs.compare.overlay}
           nodeChoices={props.nodeChoices}
           barControls={controls}
+          searchOnlyToolbar={props.searchOnlyToolbar}
           onManageSpecs={view.specs.manager.handleOpen}
           onStepSpec={view.specs.manager.handleStep}
         />

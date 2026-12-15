@@ -11,6 +11,7 @@ import type { CompareViewProps } from "./compare-view-props";
 import { CompareViewTabs } from "./bars/CompareViewTabs";
 import type { JSX } from "react";
 import type { Workbench } from "../../state/use-workbench";
+import { useCompareViewState } from "./compare-view-props";
 import { useComparedBuilds } from "./use-compared-builds";
 import { useState } from "react";
 
@@ -20,16 +21,29 @@ interface CompareTabProps {
   readonly workbench: Workbench;
 }
 
+const ACCOUNT_SEPARATOR = " - ";
+const NOT_FOUND = -1;
+
+/** Strips a leading `"AccountName - "` prefix, matching upstream `GetShortBuildName`. */
+function shortBuildName(name: string): string {
+  const index = name.indexOf(ACCOUNT_SEPARATOR);
+  if (index !== NOT_FOUND) {
+    return name.slice(index + ACCOUNT_SEPARATOR.length);
+  }
+  return name;
+}
+
 /** The name of the active build: its saved file name, or "Your Build" (`GetShortBuildName`). */
 function primaryLabel(build: BuildView): string {
   const name = build.active_build_name;
   if (name === null) {
     return "Your Build";
   }
-  return (name.split("/").pop() ?? name).replace(/\.xml$/u, "");
+  const base = (name.split("/").pop() ?? name).replace(/\.xml$/u, "");
+  return shortBuildName(base);
 }
 
-type ViewData = Omit<CompareViewProps, "onEditCompared" | "workbench">;
+type ViewData = Omit<CompareViewProps, "onEditCompared" | "viewState" | "workbench">;
 
 /** What the views show, when a build and a compared build exist. */
 function viewData(
@@ -57,6 +71,7 @@ function CompareTab({ build, workbench }: CompareTabProps): JSX.Element {
   const { compare } = workbench;
   const { error, run, show, view } = useComparedBuilds(compare, workbench.buildRevision);
   const [shown, setShown] = useState<CompareViewName>("Summary");
+  const viewState = useCompareViewState();
   const data = viewData(build, view);
   async function onEditCompared(edit: ComparedEdit): Promise<boolean> {
     if (data === undefined) {
@@ -97,6 +112,7 @@ function CompareTab({ build, workbench }: CompareTabProps): JSX.Element {
             index={data.index}
             primary={data.primary}
             primaryLabel={data.primaryLabel}
+            viewState={viewState}
             workbench={workbench}
             onEditCompared={onEditCompared}
           />

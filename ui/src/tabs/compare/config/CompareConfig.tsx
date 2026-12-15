@@ -21,7 +21,6 @@ import type { JSX } from "react";
 import type { SetCharacterChoicesInput } from "../../../backend/types/character";
 import { compareConfigSections } from "./config-rows";
 import { useConfigCatalog } from "./use-config-catalog";
-import { useState } from "react";
 
 const MORE_THAN_ONE = 1;
 const NONE = 0;
@@ -59,11 +58,10 @@ function characterChoicesEdit(choice: keyof SetCharacterChoicesInput, value: str
 
 /** The config comparison of upstream: both builds' options side by side, each editable. */
 function CompareConfig(props: CompareViewProps): JSX.Element {
-  const { compared, index, onEditCompared, primary, workbench } = props;
+  const { compared, index, onEditCompared, primary, viewState, workbench } = props;
   const { edits } = workbench;
   const catalog = useConfigCatalog(workbench, primary.game);
-  const [query, setQuery] = useState("");
-  const [showAll, setShowAll] = useState(false);
+  const { query, setQuery, setShowAll, showAll } = viewState.config;
   const sections = compareConfigSections(catalog, { compared, primary }, { query, showAll });
   const primarySide = {
     name: "Your build",

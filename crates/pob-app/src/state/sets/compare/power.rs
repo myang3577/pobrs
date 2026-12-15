@@ -66,6 +66,7 @@ struct Change {
     kind: ChangeKind,
     points: Option<u32>,
     node_id: Option<u32>,
+    item_id: Option<u32>,
     rarity: Option<String>,
 }
 
@@ -191,6 +192,7 @@ impl ComparePowerSnapshot {
                 kind: ChangeKind::Node(id),
                 points: Some(path_points(tree, &allocated, id)),
                 node_id: Some(id),
+                item_id: None,
                 rarity: None,
             });
         }
@@ -223,6 +225,7 @@ impl ComparePowerSnapshot {
                 },
                 points: None,
                 node_id: None,
+                item_id: Some(item.id),
                 rarity,
             });
         }
@@ -278,6 +281,7 @@ impl ComparePowerSnapshot {
                 },
                 points: None,
                 node_id: None,
+                item_id: Some(item.id),
                 rarity,
             });
         }
@@ -305,6 +309,7 @@ impl ComparePowerSnapshot {
                     kind: ChangeKind::Group(Box::new(group.clone())),
                     points: None,
                     node_id: None,
+                    item_id: None,
                     rarity: None,
                 });
             }
@@ -338,6 +343,7 @@ impl ComparePowerSnapshot {
                 kind: ChangeKind::Support(Box::new(gem.clone())),
                 points: None,
                 node_id: None,
+                item_id: None,
                 rarity: None,
             });
         }
@@ -384,6 +390,7 @@ impl ComparePowerSnapshot {
                     },
                     points: None,
                     node_id: None,
+                    item_id: None,
                     rarity: None,
                 });
             }
@@ -486,6 +493,7 @@ fn row(change: &Change, impact: f64, before: f64) -> ComparePowerRow {
             .points
             .map(|points| impact / f64::from(points.max(1))),
         node_id: change.node_id,
+        item_id: change.item_id,
         rarity: change.rarity.clone(),
     }
 }

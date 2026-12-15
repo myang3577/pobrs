@@ -3,7 +3,7 @@
 use pob_app::{
     GemCorruption, GroupSockets, GroupSource, GroupSpiritReservation, GroupWeaponSets, ItemSockets,
     OptimiseSockets, gem_error, gem_is_support, gem_skill, gem_spec_color,
-    group_active_skill_options, group_sockets, group_source, is_granted_gem,
+    group_active_skill_options, group_display_label, group_sockets, group_source, is_granted_gem,
     optimise_sockets_states, vaal_gem_skills,
 };
 use pob_core::Game;
@@ -68,8 +68,8 @@ pub struct SkillGroupView {
     pub slot: Option<String>,
     /// User label.
     pub label: Option<String>,
-    /// Upstream `socketGroup.displayLabel`: user label when non-blank, else comma-separated
-    /// enabled non-support gems, else `<No active skills>`.
+    /// The label that lists show (upstream `displayLabel`): the user label, or the name of each
+    /// enabled active gem, or `<No active skills>`.
     pub display_label: String,
     /// Imbued support gem name (`PoE` 1).
     pub imbued_support: Option<String>,
@@ -166,13 +166,12 @@ fn skill_group_view(
             (None, None, None)
         };
     let options = group_active_skill_options(game, data, group);
-    let display_label = socket_group_display_label(game, data, group);
     SkillGroupView {
         enabled: group.enabled,
         include_in_full_dps: group.include_in_full_dps,
         slot: group.slot.clone(),
         label: group.label.clone(),
-        display_label,
+        display_label: group_display_label(game, data, group),
         imbued_support: group.imbued_support.clone(),
         source: group.source.clone(),
         granted_by: group_source(tree, group),
@@ -216,36 +215,4 @@ pub(super) fn skills_view(
             })
             .collect()
     })
-}
-
-/// Upstream `socketGroup.displayLabel` (`CalcSetup.lua:1990-2002`, `PoE` 2 `:2522-2539`).
-fn socket_group_display_label(
-    game: Game,
-    data: Option<&GameDataBundle>,
-    group: &SkillGroup,
-) -> String {
-    if let Some(label) = group.label.as_deref()
-        && label.chars().any(|ch| !ch.is_whitespace())
-    {
-        return label.to_owned();
-    }
-    let names: Vec<String> = group
-        .gems
-        .iter()
-        .filter(|gem| gem.enabled && !gem_is_support(data, gem))
-        .filter_map(|gem| {
-            let skill = data.and_then(|d| gem_skill(d, gem))?;
-            if game == Game::Poe2
-                && (skill.name.starts_with("Companion:") || skill.name.starts_with("Spectre:"))
-            {
-                return Some(gem.name_spec.clone());
-            }
-            (!skill.name.is_empty()).then(|| skill.display_name())
-        })
-        .collect();
-    if names.is_empty() {
-        "<No active skills>".to_owned()
-    } else {
-        names.join(", ")
-    }
 }

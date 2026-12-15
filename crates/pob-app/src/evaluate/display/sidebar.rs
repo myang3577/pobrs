@@ -306,7 +306,8 @@ impl<'a> ActorSidebar<'a> {
         let value = self.actor.number(&note.label_stat)?;
         Some(SidebarRow {
             breakdown: None,
-            key: self.actor.key(&note.label_stat),
+            // The numeric row of the stat has the stat key, so this label-only row has its own.
+            key: format!("{}:{}", self.actor.key(&note.label_stat), note.val),
             label: note.label.clone(),
             color: note.color.clone(),
             text: format!("{}%", group_thousands(&value.to_string())),

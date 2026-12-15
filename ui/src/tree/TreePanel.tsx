@@ -29,6 +29,8 @@ interface TreePanelProps {
   /** Controlled passive allocation mode (`PoE` 2 weapon sets). */
   readonly allocMode?: AllocMode | undefined;
   readonly onAllocMode?: ((mode: AllocMode) => void) | undefined;
+  /** Search-only footer for Compare Tree (`CompareTab.lua:763-920`). */
+  readonly searchOnlyToolbar?: boolean | undefined;
 }
 
 /**
@@ -67,6 +69,7 @@ function TreePanel({
   compareDiff,
   comparedJewels,
   onAllocMode,
+  searchOnlyToolbar,
 }: TreePanelProps): JSX.Element {
   const classChange = useClassChange(build, workbench.edits.handleChangeClass);
   return (
@@ -135,6 +138,7 @@ function TreePanel({
         compareTreeSpecs={workbench.compareTreeSpecs}
         compareDiff={compareDiff}
         comparedJewels={comparedJewels}
+        searchOnlyToolbar={searchOnlyToolbar}
         timelessFinder={
           build && {
             findTimelessSeeds: workbench.findTimelessSeeds,

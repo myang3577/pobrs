@@ -7,7 +7,8 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildView, ComparePowerCategories } from "../../../backend/types";
+import type { BuildView, ComparePowerRow, TreeGraphView } from "../../../backend/types";
+import type { CompareViewState } from "../compare-view-props";
 import { HeaderSelect } from "../../../header/HeaderSelect";
 import type { JSX } from "react";
 import { POWER_STAT_OPTIONS } from "../../../tree/toolbar/power/power-stats";
@@ -15,12 +16,13 @@ import type { PowerStatFormat } from "./power-rows";
 import { PowerTable } from "./PowerTable";
 import type { Workbench } from "../../../state/use-workbench";
 import { useComparePower } from "./use-compare-power";
-import { useState } from "react";
 
 interface ComparePowerReportProps {
   readonly primary: BuildView;
   readonly compared: BuildView;
   readonly index: number;
+  readonly powerState: CompareViewState["power"];
+  readonly tree: TreeGraphView | undefined;
   readonly compare: Workbench["compare"];
 }
 
@@ -35,15 +37,8 @@ const CATEGORIES: readonly (readonly [Category, string, string])[] = [
   ["config", "Config:", "Include config option differences from compared build"],
 ];
 
-const ALL_CATEGORIES: ComparePowerCategories = {
-  config: true,
-  items: true,
-  skill_gems: true,
-  support_gems: true,
-  tree: true,
-};
-
 const NO_METRIC = { label: "-- Select Metric --", value: "" };
+const METRIC_TOOLTIP = "Select a metric to calculate power report";
 
 /** The stats of upstream `data.powerStatList` with an output name, as the report lists them. */
 function metricOptions(game: BuildView["game"]): readonly { label: string; value: string }[] {
@@ -75,18 +70,33 @@ function statFormat(primary: BuildView, stat: string): PowerStatFormat {
   };
 }
 
+function impactColumnLabel(
+  stat: string,
+  options: readonly { label: string; value: string }[],
+): string {
+  if (stat === "") {
+    return "";
+  }
+  return options.find((option) => option.value === stat)?.label ?? "";
+}
+
 /** "Compare Power Report" of upstream's Summary view. */
 function ComparePowerReport({
   primary,
   compared,
   index,
+  powerState,
+  tree,
   compare,
 }: ComparePowerReportProps): JSX.Element {
-  const [stat, setStat] = useState("");
-  const [categories, setCategories] = useState(ALL_CATEGORIES);
+  const { categories, setCategories, setSortColumn, setStat, sortColumn, stat } = powerState;
   const state = useComparePower(compare, { categories, compared, index, primary, stat });
   const options = [NO_METRIC, ...metricOptions(primary.game)];
-  const statLabel = options.find((option) => option.value === stat)?.label ?? "";
+  const statLabel = impactColumnLabel(stat, options);
+  let rows: ComparePowerRow[] = [];
+  if (state.status === "ready") {
+    rows = [...state.report.rows];
+  }
   return (
     <section className="compare-power-report" aria-label="Compare Power Report">
       <h3>Compare Power Report</h3>
@@ -94,6 +104,7 @@ function ComparePowerReport({
         <HeaderSelect
           label="Metric:"
           ariaLabel="Power report metric"
+          title={METRIC_TOOLTIP}
           value={stat}
           options={options}
           onChange={setStat}
@@ -111,22 +122,21 @@ function ComparePowerReport({
           </label>
         ))}
       </div>
-      {state.status === "idle" && (
-        <p className="muted">Select a metric above to generate the power report.</p>
-      )}
-      {state.status === "loading" && <p role="status">Calculating...</p>}
       {state.status === "error" && (
         <p role="alert" className="banner error">
           {state.message}
         </p>
       )}
-      {state.status === "ready" && (
-        <PowerTable
-          rows={state.report.rows}
-          statLabel={statLabel}
-          format={statFormat(primary, stat)}
-        />
-      )}
+      <PowerTable
+        status={state.status}
+        rows={rows}
+        statLabel={statLabel}
+        format={statFormat(primary, stat)}
+        column={sortColumn}
+        onSort={setSortColumn}
+        compared={compared}
+        tree={tree}
+      />
     </section>
   );
 }

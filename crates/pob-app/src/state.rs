@@ -47,7 +47,8 @@ pub use gems::{
     MonsterLevelBase, MonsterLibrary, MonsterLibraryCatalog, MonsterOption, OptimiseSockets,
     PatchField, SkillChoicesUpdate, SkillEditPreview, SkillGroupPaste, SkillGroupUpdate, gem_error,
     gem_is_support, gem_ranking_workers, gem_skill, gem_spec_color, group_active_skill_options,
-    group_sockets, group_source, is_granted_gem, optimise_sockets_states, vaal_gem_skills,
+    group_display_label, group_sockets, group_source, is_granted_gem, optimise_sockets_states,
+    vaal_gem_skills,
 };
 use history::History;
 pub(crate) use items::active_item_set_ref;

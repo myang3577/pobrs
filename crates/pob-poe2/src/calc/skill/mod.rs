@@ -32,6 +32,7 @@ use default_attack::DEFAULT_ATTACK;
 use default_attack::granted_skill_level;
 pub(super) use default_attack::unarmed_attack;
 pub(super) use forms::apply_form;
+pub use gem_limits::group_display_label;
 pub(super) use gem_limits::{GemLimits, add_gem_warnings};
 pub use granted_effects::{gem_data, has_global_effect};
 pub(super) use granted_effects::{gem_effects, supported_skill};

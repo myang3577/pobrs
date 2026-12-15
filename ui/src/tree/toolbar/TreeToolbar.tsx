@@ -13,6 +13,8 @@ import { memo } from "react";
 interface TreeToolbarProps {
   /** The controls of the tab around the search. */
   readonly controls?: TreeBarControls | undefined;
+  /** Renders only the search input (Compare Tree footer of upstream `CompareTab.lua`). */
+  readonly searchOnly?: boolean | undefined;
   readonly query: string;
   /** The search input, so the canvas keyboard shortcut `/` can focus it. */
   readonly searchInputRef?: RefObject<HTMLInputElement | null> | undefined;
@@ -46,34 +48,55 @@ function handleSearchKey(
   }
 }
 
+type TreeSearchInputProps = Pick<
+  TreeToolbarProps,
+  "onNext" | "onPrev" | "onQuery" | "query" | "searchInputRef"
+>;
+
+function renderSearchInput(
+  { query, searchInputRef, onQuery, onNext, onPrev }: TreeSearchInputProps,
+  className?: string,
+): JSX.Element {
+  return (
+    <label className={className}>
+      <span className="visually-hidden">Search nodes</span>
+      <input
+        ref={searchInputRef}
+        type="search"
+        placeholder="Search"
+        title={SEARCH_HELP}
+        value={query}
+        onChange={(event) => {
+          onQuery(event.target.value);
+        }}
+        onKeyDown={(event) => {
+          handleSearchKey(event, { onNext, onPrev });
+        }}
+      />
+    </label>
+  );
+}
+
 /**
  * The bar under the passive tree, in the order of the bottom bar of upstream `TreeTab.lua`: the
  * spec controls, the node search, "Find Timeless Jewel", and the node power controls. The convert
- * bar of an older tree is above it.
+ * bar of an older tree is above it. The Compare tab shows only the search.
  */
 function TreeToolbarView(props: TreeToolbarProps): JSX.Element {
-  const { controls, query, onQuery, onNext, onPrev, searchInputRef, power } = props;
+  const { controls, power } = props;
+  if (props.searchOnly === true) {
+    return (
+      <div className="tree-toolbar compare-tree-footer">
+        {renderSearchInput(props, "compare-tree-search")}
+      </div>
+    );
+  }
   return (
     <>
       {controls?.convert}
       <div className="tree-toolbar">
         {controls?.specs}
-        <label>
-          <span className="visually-hidden">Search nodes</span>
-          <input
-            ref={searchInputRef}
-            type="search"
-            placeholder="Search"
-            title={SEARCH_HELP}
-            value={query}
-            onChange={(event) => {
-              onQuery(event.target.value);
-            }}
-            onKeyDown={(event) => {
-              handleSearchKey(event, { onNext, onPrev });
-            }}
-          />
-        </label>
+        {renderSearchInput(props)}
         {controls?.finder}
         {power !== undefined && <NodePowerControl power={power} />}
       </div>

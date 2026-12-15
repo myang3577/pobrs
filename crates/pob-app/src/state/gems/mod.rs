@@ -312,6 +312,32 @@ pub fn group_active_skill_options(
         .collect()
 }
 
+/// The label of a socket group (upstream `group.displayLabel`): its own label, or the name of each
+/// enabled active gem, or `<No active skills>`.
+///
+/// When `data` is `None`, it names the enabled gems whose `name_spec` does not end with
+/// `" Support"`.
+#[must_use]
+pub fn group_display_label(
+    game: Game,
+    data: Option<&GameDataBundle>,
+    group: &SkillGroup,
+) -> String {
+    let Some(data) = data else {
+        return group.display_label(
+            group
+                .gems
+                .iter()
+                .filter(|gem| gem.enabled && !gem.name_spec.ends_with(" Support"))
+                .map(|gem| gem.name_spec.as_str()),
+        );
+    };
+    match game {
+        Game::Poe1 => pob_poe1::calc::group_display_label(group, data),
+        Game::Poe2 => pob_poe2::calc::group_display_label(group, data),
+    }
+}
+
 /// Formats an active skill's display name (`Build.lua:2115`, `PoE 2 CalcActiveSkill.lua:268-282`).
 fn active_skill_display_name(
     game: Game,
