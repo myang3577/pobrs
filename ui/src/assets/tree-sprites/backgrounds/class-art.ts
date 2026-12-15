@@ -22,6 +22,8 @@ import { project } from "../../../tree/tree-geometry";
 interface BackgroundState extends Canvas {
   readonly graph: TreeGraphView;
   readonly allocated: ReadonlySet<number>;
+  /** The pointer is on the unallocated Unseen Path, which shows the nodes that it unlocks. */
+  readonly unseenPathHover?: boolean | undefined;
   readonly nodeById: ReadonlyMap<number, TreeNodeView>;
   /** Active build base class name (matches `PoE` 2 `class_backgrounds`). */
   readonly className?: string | null | undefined;

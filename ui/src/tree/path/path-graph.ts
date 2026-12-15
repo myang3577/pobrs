@@ -10,6 +10,7 @@ const STAYS_MAIN_KINDS: ReadonlySet<TreeNodeKind> = new Set(["keystone", "socket
 const adjacencyCache = new WeakMap<Edges, ReadonlyMap<number, readonly number[]>>();
 const kindCache = new WeakMap<readonly TreeNodeView[], ReadonlyMap<number, TreeNodeKind>>();
 const staysMainCache = new WeakMap<readonly TreeNodeView[], ReadonlySet<number>>();
+const unlockCache = new WeakMap<readonly TreeNodeView[], ReadonlyMap<number, readonly number[]>>();
 
 /** Neighbors of each node. The cache lives as long as the edge list. */
 function adjacencyOf(edges: Edges): ReadonlyMap<number, readonly number[]> {
@@ -55,5 +56,21 @@ function staysMainOf(nodes: readonly TreeNodeView[]): ReadonlySet<number> {
   return staysMain;
 }
 
-export { adjacencyOf, kindsOf, staysMainOf };
+/** The unlock nodes of each node that has an unlock constraint (`unlockConstraint.nodes`). */
+function unlocksOf(nodes: readonly TreeNodeView[]): ReadonlyMap<number, readonly number[]> {
+  const cached = unlockCache.get(nodes);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const unlocks = new Map<number, readonly number[]>();
+  for (const node of nodes) {
+    if (node.unlock_nodes !== undefined) {
+      unlocks.set(node.id, node.unlock_nodes);
+    }
+  }
+  unlockCache.set(nodes, unlocks);
+  return unlocks;
+}
+
+export { adjacencyOf, kindsOf, staysMainOf, unlocksOf };
 export type { Edges };

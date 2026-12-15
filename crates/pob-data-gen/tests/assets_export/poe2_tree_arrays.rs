@@ -51,6 +51,7 @@ fn tree_arrays_export_into_the_categories_of_the_sheets() -> Result<(), String> 
         [
             "ascendancyBackground",
             "frame",
+            "frameDisabled",
             "groupBackground",
             "jewelSockets",
             "masteryActiveEffect",

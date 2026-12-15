@@ -135,6 +135,10 @@ pub struct TreeNodeView {
     /// Frame art of a `PoE` 2 node whose frame differs from the frame of its node type.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub node_overlay: Option<NodeOverlay>,
+    /// Connector art of a `PoE` 2 node (upstream `connectionArt`). Its connectors use it before
+    /// the default art.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connection_art: Option<String>,
     /// Reminder lines shown under the stats in the node tooltip.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reminder_text: Vec<String>,
@@ -412,6 +416,7 @@ fn node_view(tree: &PassiveTreeData, group: &TreeGroup, node: &TreeNode) -> Tree
         active_icon: node.active_icon.clone(),
         active_effect_image: node.active_effect_image.clone(),
         node_overlay: node.node_overlay.clone(),
+        connection_art: node.connection_art.clone(),
         reminder_text: node.reminder_text.clone(),
         flavour_text: node.flavour_text.clone(),
         unlock_ascendancy: node

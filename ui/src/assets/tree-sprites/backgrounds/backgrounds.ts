@@ -23,6 +23,7 @@ import {
 } from "../sprite-art";
 import { drawPoe1ClassArt, drawPoe2ClassArt } from "./class-art";
 import type { BackgroundState } from "./class-art";
+import { isUnlocked } from "../../../tree/path/locked-nodes";
 import { project } from "../../../tree/tree-geometry";
 
 /** Upstream `PoE` 1 draws the tile at `width * 1.33 * 2.5` tree units. */
@@ -160,17 +161,21 @@ function drawGroupBackground(
   draw(ctx, art, center, size);
 }
 
-/** The art of an image-only node. Upstream hides it while a node of its unlock is unallocated. */
+/** The art of an image-only node. Upstream hides it while its unlock constraint is unmet. */
 function drawImageNode(
   ctx: CanvasRenderingContext2D,
   sprites: TreeSprites,
   imageNode: TreeImageNodeView,
   state: BackgroundState,
 ): void {
-  const locked = (imageNode.unlock_nodes ?? []).some((id) => !state.allocated.has(id));
-  const art = locked
-    ? undefined
-    : spriteArt(sprites, { category: "masteryActiveEffect", key: imageNode.image });
+  const unlocked = isUnlocked(
+    imageNode.unlock_nodes,
+    state.allocated,
+    state.unseenPathHover === true,
+  );
+  const art = unlocked
+    ? spriteArt(sprites, { category: "masteryActiveEffect", key: imageNode.image })
+    : undefined;
   if (art === undefined) {
     return;
   }

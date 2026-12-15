@@ -202,6 +202,10 @@ pub struct TreeNode {
     /// `nodeOverlay`), such as an ascendancy or Oracle node.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub node_overlay: Option<NodeOverlay>,
+    /// Connector art of a `PoE 2` node, such as `CharacterPlanned` (upstream `connectionArt`).
+    /// The connectors of the node use it before the default art of the tree.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connection_art: Option<String>,
     /// Reminder lines shown under the stats in the node tooltip (upstream `reminderText`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reminder_text: Vec<String>,

@@ -26,6 +26,15 @@ import { nodeArtInput } from "./nodes/node-pass";
 interface SpritePassState extends JewelRingState {
   readonly graph: TreeGraphView;
   readonly allocated: ReadonlySet<number>;
+  /** The nodes whose unlock constraint is unmet. Upstream does not draw them. */
+  readonly locked?: ReadonlySet<number> | undefined;
+  /** The pointer is on the unallocated Unseen Path, which shows the nodes that it unlocks. */
+  readonly unseenPathHover?: boolean | undefined;
+  /**
+   * The pointer is on the unallocated Unseen Path and a path reaches it. Upstream then draws the
+   * frames and connectors of the nodes that it unlocks green.
+   */
+  readonly unseenPathTint?: boolean | undefined;
   /** The unallocated nodes of the previewed path. */
   readonly path: ReadonlySet<number>;
   readonly annotations?: TreeAnnotationIndex | undefined;
@@ -107,7 +116,7 @@ function drawNodeEffects(ctx: CanvasRenderingContext2D, state: SpritePassState):
   const canvas = { scale: state.view.scale, size: state.size };
   for (const id of state.allocated) {
     const node = state.nodeById.get(id);
-    if (node?.active_effect_image !== undefined) {
+    if (node?.active_effect_image !== undefined && state.locked?.has(id) !== true) {
       drawNodeEffect(ctx, sprites, nodeArtInput(state, node), project(state.view, node), canvas);
     }
   }

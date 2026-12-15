@@ -156,6 +156,7 @@ pub(crate) fn export_poe2_trees(
             None => array_sprites(version, arrays, &mut array_packs)?,
         };
         add_half_gray_copy(&mut sprites, "skills", "skillsDisabled", out_dir)?;
+        add_half_gray_copy(&mut sprites, "frame", "frameDisabled", out_dir)?;
         check_tree_sprites(Game::Poe2, version, format, &sprites)?;
         let art = TreeVersionArt {
             sprites,

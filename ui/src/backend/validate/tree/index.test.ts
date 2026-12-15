@@ -91,6 +91,7 @@ describe(parseOptionalTreeGraphView, () => {
             active_icon: "Art/active.png",
             ascendancy: true,
             ascendancy_name: "Invoker",
+            connection_art: "CharacterPlanned",
             contain_jewel_socket: true,
             flavour_text: ["Born of winter wind."],
             icon: "Art/icon.png",
@@ -111,6 +112,7 @@ describe(parseOptionalTreeGraphView, () => {
       active_effect_image: "Art/effect.png",
       active_icon: "Art/active.png",
       ascendancy_name: "Invoker",
+      connection_art: "CharacterPlanned",
       contain_jewel_socket: true,
       flavour_text: ["Born of winter wind."],
       icon: "Art/icon.png",
@@ -172,6 +174,15 @@ describe(parseOptionalTreeGraphView, () => {
         COMMAND,
       ),
     ).toThrow("expected 'height'");
+  });
+
+  it("rejects a malformed connector art name", () => {
+    expect(() =>
+      parseOptionalTreeGraphView(
+        { edges: [], nodes: [{ ...BASE_NODE, connection_art: 1 }], version: "1_0" },
+        COMMAND,
+      ),
+    ).toThrow("expected 'connection_art'");
   });
 
   it("rejects malformed reminder_text, flavour_text, and unlock constraint fields", () => {

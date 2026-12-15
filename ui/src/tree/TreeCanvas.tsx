@@ -51,6 +51,7 @@ function useCanvasDrawing(
     refund: state.refund,
     size: state.size,
     specCompare: props.specCompare,
+    tracing: state.trace !== undefined,
     tree: props.tree,
     view: state.controls.view,
     weaponSetNodes: props.weaponSetNodes ?? EMPTY_WEAPON_SET_NODES,
@@ -103,7 +104,7 @@ function TreeCanvas(props: TreeCanvasViewProps): JSX.Element {
           {...state.pointer.handlers}
         />
         <TreeOverlay
-          hover={state.hover}
+          hover={state.tooltipHover}
           containerSize={state.size}
           pathLength={state.pathLength}
           trace={state.trace}

@@ -4,19 +4,17 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { Game, GameAssetManifest, TreeGraphView } from "../backend/types";
+import type { Game, TreeGraphView } from "../backend/types";
 import type { Size, ViewTransform } from "./tree-geometry";
+import { TreeArtContext, useTreeSprites } from "../assets/tree-sprites/tree-art";
 import { resizeBackingStore, useTreeFrameDrawer } from "./draw/scene/canvas-layers";
-import { useContext, useEffect, useMemo, useSyncExternalStore } from "react";
+import { useContext, useEffect, useMemo } from "react";
 import type { DrawState } from "./draw/scene/canvas-layers";
 import type { JewelRadius } from "./draw/jewel-radius";
 import type { RefObject } from "react";
 import type { SpecCompareOverlay } from "./draw/refund";
 import type { TreeAnnotationIndex } from "./draw/annotations";
-import { TreeArtContext } from "../assets/tree-sprites/tree-art";
-import type { TreeSprites } from "../assets/tree-sprites/sprite-art";
-import { spriteSheets } from "../assets/sprite-sheets";
-import { treeSpritesFor } from "../assets/tree-sprites/sprite-art";
+import { useLockedDrawState } from "./path/locked-nodes";
 
 interface TreeDrawing {
   readonly tree: TreeGraphView;
@@ -40,33 +38,10 @@ interface TreeDrawing {
   /** The power heatmap ring color of each candidate node. */
   readonly power?: ReadonlyMap<number, string> | undefined;
   readonly weaponSetNodes: readonly [readonly number[], readonly number[], readonly number[]];
+  /** The user traces a path with Shift. Upstream then marks no node that the hover unlocks. */
+  readonly tracing?: boolean | undefined;
   readonly view: ViewTransform;
   readonly size: Size;
-}
-
-/**
- * The sprites of the game and of the version of the tree, and a version that changes when a sheet
- * finishes loading, so the tree redraws with the new art. A tree version without exported art
- * draws plain shapes.
- */
-function useTreeSprites(
-  game: Game,
-  treeVersion: string,
-  art: {
-    readonly manifest: GameAssetManifest | undefined;
-    readonly assetVersion: string | undefined;
-  },
-): { readonly sprites: TreeSprites | undefined; readonly sheetVersion: number } {
-  const sheetVersion = useSyncExternalStore(spriteSheets.subscribe, spriteSheets.version);
-  const { assetVersion, manifest } = art;
-  const sprites = useMemo(
-    (): TreeSprites | undefined =>
-      treeSpritesFor(game, manifest, treeVersion, (path) =>
-        spriteSheets.get(game, path, assetVersion),
-      ),
-    [assetVersion, game, manifest, treeVersion],
-  );
-  return { sheetVersion, sprites };
 }
 
 /** The draw state without hover, path, refund, search, and focus. A new state redraws the base. */
@@ -84,6 +59,11 @@ function useBaseDrawState(drawing: TreeDrawing): BaseDrawState {
   const { sprites, sheetVersion } = useTreeSprites(game, tree.version, treeArt);
   const nodeById = useMemo(() => new Map(tree.nodes.map((node) => [node.id, node])), [tree]);
   const allocatedSet = useMemo(() => new Set(allocated), [allocated]);
+  const { locked, unseenPathHover, unseenPathTint } = useLockedDrawState(tree.nodes, allocatedSet, {
+    hoverId: drawing.hoverId,
+    path: drawing.path,
+    tracing: drawing.tracing === true,
+  });
   const weaponSets = useMemo(
     () => ({
       set1: new Set(weaponSetNodes[0]),
@@ -102,6 +82,7 @@ function useBaseDrawState(drawing: TreeDrawing): BaseDrawState {
       game,
       graph: tree,
       jewelRadii,
+      locked,
       nodeById,
       power,
       // A loaded sheet changes the version, so the tree redraws with its art.
@@ -110,6 +91,8 @@ function useBaseDrawState(drawing: TreeDrawing): BaseDrawState {
       socketJewels,
       specCompare,
       sprites,
+      unseenPathHover,
+      unseenPathTint,
       view,
       weaponSets,
     }),
@@ -122,6 +105,7 @@ function useBaseDrawState(drawing: TreeDrawing): BaseDrawState {
       game,
       tree,
       jewelRadii,
+      locked,
       nodeById,
       power,
       sheetVersion,
@@ -129,6 +113,8 @@ function useBaseDrawState(drawing: TreeDrawing): BaseDrawState {
       socketJewels,
       specCompare,
       sprites,
+      unseenPathHover,
+      unseenPathTint,
       view,
       weaponSets,
     ],

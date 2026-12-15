@@ -40,7 +40,7 @@ interface TreeOverlayProps {
   readonly comparedJewels?: ComponentProps<typeof TreeTooltip>["comparedJewels"];
   /** The mastery effects of the compared spec that differ from the active spec, by node. */
   readonly comparedMasteries?: ReadonlyMap<number, number> | undefined;
-  /** The `PoE` 2 weapon set and unlock lines of the hovered node. */
+  /** The `PoE` 2 weapon set lines of the hovered node. */
   readonly warnings?: NodeWarnings | undefined;
   readonly masteryEffects: Readonly<Record<string, number>>;
   /** The mastery of the open mastery popup. */

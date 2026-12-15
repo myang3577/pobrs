@@ -13,12 +13,6 @@ import type {
 import { containsWholePhrase, frameSuffix, itemHeaderLines, refIn, sized } from "./node-art";
 import type { SpriteRef } from "../sprite-art";
 
-/**
- * The frames of `PoE` 2: the 1.0 `frame.webp` sheet. The export sorts the frames of older trees
- * into the same category.
- */
-const FRAME_CATEGORY = "frame";
-
 /** Upstream `GetNodeTargetSize` icon and frame half sizes, in tree units. */
 interface TargetSize {
   readonly icon: number;
@@ -75,8 +69,23 @@ function frameKey(input: NodeArtInput): string | undefined {
   return node.ascendancy_name === null ? undefined : "AscendancyMiddle";
 }
 
+/**
+ * The sheet of the frame: `frame`, or its half-gray copy. The export sorts the frames of trees
+ * before 1.0 into the same categories. Upstream draws the emblem of an
+ * unallocated ascendancy start half gray, and the frame of a notable that holds a jewel as its
+ * icon (`shouldFadeOut`, `PassiveTreeView.lua`).
+ */
+function frameCategory(input: NodeArtInput): string {
+  const { node } = input;
+  const faded =
+    (node.kind === "start" && !input.allocated) ||
+    (node.contain_jewel_socket === true && !input.fullIcon);
+  return faded ? "frameDisabled" : "frame";
+}
+
 function poe2Frame(art: TreeVersionArt, input: NodeArtInput): SpriteRef | undefined {
-  return sized(refIn(art, FRAME_CATEGORY, frameKey(input)), targetSize(input.node).frame);
+  const ref = refIn(art, frameCategory(input), frameKey(input));
+  return sized(ref, targetSize(input.node).frame);
 }
 
 /** Upstream draws a socket, or a notable that holds a jewel, as its frame without an icon. */

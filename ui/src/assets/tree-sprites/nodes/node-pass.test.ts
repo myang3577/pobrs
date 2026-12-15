@@ -6,16 +6,12 @@
 
 import { describe, expect, it } from "vitest";
 import { hoveredNameNodes, nodeArtInput } from "./node-pass";
-import {
-  loadedSprites,
-  manifestOf,
-  poe2Sprites,
-  recordingCanvas,
-  treeNode,
-} from "../sprite-fixtures";
+import { loadedSprites, manifestOf, poe2Sprites, treeNode } from "../sprite-fixtures";
 import type { DrawState } from "../../../tree/draw/scene/tree-draw";
 import type { Game } from "../../../backend/types";
+import { UNSEEN_PATH_ID } from "../../../tree/path/locked-nodes";
 import { drawTreeOverlay } from "../../../tree/draw/scene/tree-layers";
+import { recordingCanvas } from "../recording-canvas";
 
 const ICON = "Art/2DArt/SkillIcons/passives/LightningDamagenode.png";
 const NODES = [
@@ -52,6 +48,19 @@ describe(nodeArtInput, () => {
     expect(fullIcons(stateOf("poe2"))).toStrictEqual([3]);
     expect(fullIcons(stateOf("poe2", 1))).toStrictEqual([1, 2, 3]);
     expect(fullIcons(stateOf("poe2", 4))).toStrictEqual([3, 4]);
+  });
+});
+
+describe("frame tint", () => {
+  it("draws green the frames of the nodes that the hovered Unseen Path unlocks", () => {
+    const oracle = treeNode(5, { unlock_nodes: [UNSEEN_PATH_ID] });
+    const tinted = { ...stateOf("poe2"), unseenPathTint: true };
+
+    expect([
+      nodeArtInput(tinted, oracle).frameTint,
+      nodeArtInput(tinted, treeNode(6)).frameTint,
+      nodeArtInput(stateOf("poe2"), oracle).frameTint,
+    ]).toStrictEqual(["brightGreen", undefined, undefined]);
   });
 });
 

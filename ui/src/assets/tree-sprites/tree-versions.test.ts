@@ -6,9 +6,10 @@
 
 import type { GameAssetManifest, TreeNodeView } from "../../backend/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { manifestOf, poe2Sprites, recordingCanvas, treeNode } from "./sprite-fixtures";
-import type { RecordingCanvas } from "./sprite-fixtures";
+import { manifestOf, poe2Sprites, treeNode } from "./sprite-fixtures";
+import type { RecordingCanvas } from "./recording-canvas";
 import { drawTree } from "../../tree/draw/scene/tree-draw";
+import { recordingCanvas } from "./recording-canvas";
 import { treeSpritesFor } from "./sprite-art";
 import { withPoe2Tree05 } from "./version-fixtures";
 

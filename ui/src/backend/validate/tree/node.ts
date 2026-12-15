@@ -137,27 +137,36 @@ function parseUnlockConstraint(
   };
 }
 
-function parseNodeMetadata(obj: JsonObject, command: string): Partial<TreeNodeView> {
-  const recipe = parseOptionalStringArray(obj, "recipe", command);
-  const reminderText = parseOptionalStringArray(obj, "reminder_text", command);
-  const flavourText = parseOptionalStringArray(obj, "flavour_text", command);
+/** The art of the node: its icons, frames, connectors, and socket kind. */
+function parseNodeArt(obj: JsonObject, command: string): Partial<TreeNodeView> {
   const icon = expectNullableString(obj, "icon", command) ?? undefined;
   const inactiveIcon = expectNullableString(obj, "inactive_icon", command) ?? undefined;
   const activeIcon = expectNullableString(obj, "active_icon", command) ?? undefined;
   const activeEffectImage = expectNullableString(obj, "active_effect_image", command) ?? undefined;
+  const connectionArt = expectNullableString(obj, "connection_art", command) ?? undefined;
   const isExpansionSocket = parseOptionalBoolean(obj, "is_expansion_socket", command);
   const containJewelSocket = parseOptionalBoolean(obj, "contain_jewel_socket", command);
   return {
     ...(activeEffectImage !== undefined && { active_effect_image: activeEffectImage }),
     ...(activeIcon !== undefined && { active_icon: activeIcon }),
+    ...(connectionArt !== undefined && { connection_art: connectionArt }),
     ...(containJewelSocket !== undefined && { contain_jewel_socket: containJewelSocket }),
-    ...(flavourText !== undefined && { flavour_text: flavourText }),
     ...(icon !== undefined && { icon }),
     ...(inactiveIcon !== undefined && { inactive_icon: inactiveIcon }),
     ...(isExpansionSocket !== undefined && { is_expansion_socket: isExpansionSocket }),
+    ...parseNodeOverlay(obj["node_overlay"], command),
+  };
+}
+
+function parseNodeMetadata(obj: JsonObject, command: string): Partial<TreeNodeView> {
+  const recipe = parseOptionalStringArray(obj, "recipe", command);
+  const reminderText = parseOptionalStringArray(obj, "reminder_text", command);
+  const flavourText = parseOptionalStringArray(obj, "flavour_text", command);
+  return {
+    ...parseNodeArt(obj, command),
+    ...(flavourText !== undefined && { flavour_text: flavourText }),
     ...(recipe !== undefined && { recipe }),
     ...(reminderText !== undefined && { reminder_text: reminderText }),
-    ...parseNodeOverlay(obj["node_overlay"], command),
     ...parseUnlockConstraint(obj, command),
     ...parseVariantRequirement(obj, command),
   };

@@ -130,7 +130,7 @@ function drawMatches(ctx: CanvasRenderingContext2D, state: DrawState): void {
   ctx.shadowBlur = MATCH_GLOW;
   for (const id of state.matches) {
     const node = state.nodeById.get(id);
-    if (node !== undefined) {
+    if (node !== undefined && state.locked?.has(id) !== true) {
       drawMatchRing(ctx, state, node);
     }
   }
@@ -171,7 +171,9 @@ function drawTree(ctx: CanvasRenderingContext2D, drawn: DrawState): void {
   const state = beginTreeFrame(ctx, drawn, COLORS.background);
   drawBackdrop(ctx, state);
   for (const node of state.graph.nodes) {
-    drawNode(ctx, state, node);
+    if (state.locked?.has(node.id) !== true) {
+      drawNode(ctx, state, node);
+    }
   }
   drawOverlays(ctx, state);
 }

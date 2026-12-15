@@ -53,7 +53,7 @@ function interactiveNodes(state: DrawState, ends: ReadonlySet<number>): readonly
   const nodes: TreeNodeView[] = [];
   for (const id of ids) {
     const node = state.nodeById.get(id);
-    if (node !== undefined) {
+    if (node !== undefined && state.locked?.has(id) !== true) {
       nodes.push(node);
     }
   }

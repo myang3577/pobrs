@@ -74,7 +74,15 @@ describe("poE 2 node art", () => {
         unalloc: "AscendancyFrameNormalUnallocated",
       },
     });
-    expect(poe2NodeArt(POE2, input(start, "alloc")).frame?.key).toBe("AscendancyMiddle");
+    expect(poe2NodeArt(POE2, input(start, "alloc")).frame).toMatchObject({
+      category: "frame",
+      key: "AscendancyMiddle",
+    });
+    // Upstream draws the emblem of an unallocated ascendancy start half gray.
+    expect(poe2NodeArt(POE2, input(start, "unalloc")).frame).toMatchObject({
+      category: "frameDisabled",
+      key: "AscendancyMiddle",
+    });
     const classStart = treeNode(5, { kind: "start" });
     expect(poe2NodeArt(POE2, input(classStart, "alloc"))).toStrictEqual({
       clipIcon: false,
@@ -108,12 +116,16 @@ describe("poE 2 node art", () => {
         unalloc: "JewelSocketAltNormal",
       },
     });
+    // Upstream draws its frame as the icon of the node: half gray unless the icon is full.
     expect(poe2NodeArt(POE2, input(phylactery, "path"))).toStrictEqual({
       clipIcon: false,
       effect: undefined,
-      frame: { category: "frame", key: "JewelSocketAltCanAllocate", radius: 80 },
+      frame: { category: "frameDisabled", key: "JewelSocketAltCanAllocate", radius: 80 },
       icon: undefined,
       jewel: undefined,
     });
+    expect(poe2NodeArt(POE2, input(phylactery, "path", { fullIcon: true })).frame?.category).toBe(
+      "frame",
+    );
   });
 });

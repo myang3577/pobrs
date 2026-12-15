@@ -1,8 +1,10 @@
-//! The art of `PoE 2` nodes: the frames of a node, jewel notables, and the image-only nodes.
+//! The art of `PoE 2` nodes: the frames and connectors of a node, jewel notables, and the
+//! image-only nodes.
 
 use pob_data_gen::tree::{NodeOverlay, PassiveTreeData, TreeImageNode};
 
-/// Node 2 has its own frames and holds a jewel. Image node 9 shows once node 2 is allocated.
+/// Node 2 has its own frames and connector art, and holds a jewel. Image node 9 shows once node 2
+/// is allocated.
 const FIXTURE: &str = r#"{
   "mastery_effects": {},
   "game": "poe2",
@@ -15,7 +17,7 @@ const FIXTURE: &str = r#"{
      "name": "Oracle Notable", "kind": "notable", "ascendancy_name": null,
      "class_start_index": null, "group_id": 4, "orbit": 0, "orbit_index": 0,
      "out_edges": [], "in_edges": [], "stats": [], "grant_passive_points": 0,
-     "contain_jewel_socket": true,
+     "contain_jewel_socket": true, "connection_art": "CharacterPlanned",
      "node_overlay": {"alloc": "OracleFrameAllocated", "path": "OracleFrameCanAllocate",
                       "unalloc": "OracleFrameUnallocated"}}
   ],
@@ -42,6 +44,7 @@ fn loads_node_frames_and_image_nodes() -> Result<(), String> {
         })
     );
     assert!(node.contain_jewel_socket);
+    assert_eq!(node.connection_art.as_deref(), Some("CharacterPlanned"));
     assert_eq!(
         tree.image_nodes,
         vec![TreeImageNode {

@@ -214,6 +214,7 @@ fn tree_with_visual_metadata() -> Result<PassiveTreeData, serde_json::Error> {
                 "active_icon": "Art/2DArt/SkillIcons/passives/life_active.png",
                 "active_effect_image": "Art/2DArt/UIImages/InGame/LifeMasteryEffect.png",
                 "contain_jewel_socket": true,
+                "connection_art": "CharacterPlanned",
                 "node_overlay": {
                     "alloc": "AscendancyFrameNormalAllocated",
                     "path": "AscendancyFrameNormalCanAllocate",
@@ -261,6 +262,7 @@ fn populates_visual_metadata_and_excludes_hidden_group_backgrounds() -> TestResu
         Some("AscendancyFrameNormalAllocated")
     );
     assert!(first.contain_jewel_socket);
+    assert_eq!(first.connection_art.as_deref(), Some("CharacterPlanned"));
     assert_eq!(first.ascendancy_name.as_deref(), Some("Invoker"));
     assert_eq!(
         graph.group_backgrounds,

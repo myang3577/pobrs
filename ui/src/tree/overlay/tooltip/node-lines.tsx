@@ -64,30 +64,19 @@ function renderStartDistance(distance: number | undefined): JSX.Element | undefi
 }
 
 /**
- * The `PoE` 2 lines of upstream `AddGlobalNodeWarningsToTooltip` and of the unlock constraint of
- * the node.
+ * The `PoE` 2 lines of upstream `AddGlobalNodeWarningsToTooltip`. Upstream shows no tooltip for a
+ * node whose unlock constraint is unmet, so its "Requires allocation of node" lines never show.
  */
 function renderWarnings(warnings: NodeWarnings | undefined): JSX.Element | undefined {
-  if (warnings === undefined) {
+  const globalBlock = warnings?.globalBlock;
+  if (globalBlock === undefined) {
     return undefined;
   }
-  const { globalBlock, requiredNodes } = warnings;
   return (
-    <>
-      {globalBlock !== undefined && (
-        <div className="tree-diff">
-          <div>{globalBlock.warning}</div>
-          <div className="tree-tooltip-tip">{globalBlock.tip}</div>
-        </div>
-      )}
-      {requiredNodes.length > 0 && (
-        <div className="tree-diff">
-          {requiredNodes.map((name) => (
-            <div key={name}>Requires allocation of node: {name}</div>
-          ))}
-        </div>
-      )}
-    </>
+    <div className="tree-diff">
+      <div>{globalBlock.warning}</div>
+      <div className="tree-tooltip-tip">{globalBlock.tip}</div>
+    </div>
   );
 }
 

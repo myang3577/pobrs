@@ -1,5 +1,6 @@
-//! Half-gray copies of tree sheets. Upstream draws the icon of an unallocated node with the color
-//! `^x808080` (`PassiveTreeView.lua`). The canvas of the UI cannot tint art cheaply, so the export
+//! Half-gray copies of tree sheets. Upstream draws some art with the color `^x808080`
+//! (`PassiveTreeView.lua`): the icon of an unallocated node, and the frame of an unallocated
+//! ascendancy start or jewel notable. The canvas of the UI cannot tint art cheaply, so the export
 //! writes the tinted sheets.
 
 use std::collections::BTreeMap;
