@@ -4,7 +4,6 @@
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import {
   makeDirtyViaBandit,
@@ -14,28 +13,13 @@ import {
   saveBuildAs,
   searchAndClickTreeNode,
 } from "./support";
+import type { Page } from "@playwright/test";
 
 /** The default desktop window width. */
 const DEFAULT_WIDTH = 1280;
 const NARROW_WIDTH = 1024;
 /** The top bar height with one row of controls, with room for font differences. */
 const ONE_ROW_MAX_HEIGHT = 45;
-
-type Box = Awaited<ReturnType<Locator["boundingBox"]>>;
-
-function rightEdge(box: Box): number {
-  if (box === null) {
-    throw new Error("expected a visible element");
-  }
-  return box.x + box.width;
-}
-
-/** Checks that `inner` does not extend past the right edge of `outer`. */
-async function expectInside(outer: Locator, inner: Locator): Promise<void> {
-  const outerBox = await outer.boundingBox();
-  const innerBox = await inner.boundingBox();
-  expect(rightEdge(innerBox)).toBeLessThanOrEqual(rightEdge(outerBox));
-}
 
 test("keeps the top bar on one row for a named build with unsaved changes", async ({ page }) => {
   await page.setViewportSize({ height: 900, width: DEFAULT_WIDTH });
@@ -54,19 +38,6 @@ test("keeps the top bar on one row for a named build with unsaved changes", asyn
   await expect(page.getByText("Unsaved changes")).toBeHidden();
   const savedBox = await header.boundingBox();
   expect(savedBox?.height).toBe(box?.height);
-});
-
-test("keeps the comparison of a build with a long name inside the sidebar", async ({ page }) => {
-  await openLoadedBuild(page);
-  const name = "Season starter - Juggernaut Molten Strike";
-  await saveBuildAs(page, name);
-
-  const nav = page.getByRole("navigation", { name: "Build navigation" });
-  const picker = nav.locator(".baseline-picker select");
-  await expectInside(nav, picker);
-  await picker.selectOption({ label: name });
-  await expectInside(nav, nav.getByRole("group", { name: "Baseline comparison" }));
-  await expectInside(nav, picker);
 });
 
 /** Opens each popover of a tree bar that wraps, and checks that nothing clips it. */

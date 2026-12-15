@@ -4,8 +4,6 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BaselineStats, StatDelta } from "../../stats/stat-delta";
-import { formatStatDelta, plainStat, statDelta } from "../../stats/stat-delta";
 import type { BuildView } from "../../backend/types";
 import { mergedStats } from "../../stats/merged-stats";
 import { nonFiniteText } from "../../stats/format";
@@ -17,8 +15,6 @@ interface CalcRow {
   readonly type: "flag" | "number" | "text";
   readonly value: string;
   readonly sortValue: number | string;
-  /** The change against the pinned baseline. Only a changed number has one. */
-  readonly delta?: StatDelta;
 }
 
 interface SortState {
@@ -34,9 +30,8 @@ function formatNumber(value: number | null): string {
   return value.toLocaleString("en-US", { maximumFractionDigits: 4 });
 }
 
-function numberRow(name: string, value: number | null, delta?: StatDelta): CalcRow {
+function numberRow(name: string, value: number | null): CalcRow {
   return {
-    ...(delta !== undefined && { delta }),
     name,
     sortValue: value ?? Number.NEGATIVE_INFINITY,
     type: "number",
@@ -45,9 +40,8 @@ function numberRow(name: string, value: number | null, delta?: StatDelta): CalcR
 }
 
 /** A stat that is `NaN` or infinite. It has no number to sort by, so it sorts last. */
-function nonFiniteRow(name: string, value: number, delta?: StatDelta): CalcRow {
+function nonFiniteRow(name: string, value: number): CalcRow {
   return {
-    ...(delta !== undefined && { delta }),
     name,
     sortValue: Number.POSITIVE_INFINITY,
     type: "number",
@@ -63,50 +57,17 @@ function textRow(name: string, value: string): CalcRow {
   return { name, sortValue: value, type: "text", value };
 }
 
-function removedBaselineRows(build: BuildView, baseline?: BaselineStats): CalcRow[] {
-  if (baseline === undefined) {
-    return [];
-  }
-  const rows: CalcRow[] = [];
-  for (const [name, previous] of Object.entries(baseline)) {
-    const present = Object.hasOwn(build.stats, name) || Object.hasOwn(build.non_finite_stats, name);
-    if (!present && typeof previous === "number") {
-      const delta = formatStatDelta(0, previous);
-      if (delta.direction !== "neutral") {
-        // Removed stat has no current value; formatNumber renders null as "—".
-        // oxlint-disable-next-line unicorn/no-null
-        rows.push(numberRow(name, null, delta));
-      }
-    }
-  }
-  return rows;
-}
-
-/**
- * Rows for every emitted stat, flag, and string. Stats removed since the baseline are only listed
- * with `includeRemoved`, so the full table shows the current build alone.
- */
-function calcRows(
-  build: BuildView | undefined,
-  baseline?: BaselineStats,
-  includeRemoved = false,
-): CalcRow[] {
+/** Rows for every emitted stat, flag, and string. */
+function calcRows(build: BuildView | undefined): CalcRow[] {
   if (build === undefined) {
     return [];
   }
   const stats = mergedStats(build);
-  let removed: CalcRow[] = [];
-  if (includeRemoved) {
-    removed = removedBaselineRows(build, baseline);
-  }
   return [
-    ...Object.entries(build.stats).map(([name, value]) =>
-      numberRow(name, value, statDelta(stats, baseline, plainStat(name))),
-    ),
+    ...Object.entries(build.stats).map(([name, value]) => numberRow(name, value)),
     ...Object.keys(build.non_finite_stats).map((name) =>
-      nonFiniteRow(name, stats[name] ?? Number.NaN, statDelta(stats, baseline, plainStat(name))),
+      nonFiniteRow(name, stats[name] ?? Number.NaN),
     ),
-    ...removed,
     ...Object.entries(build.flags).map(([name, value]) => flagRow(name, value)),
     ...Object.entries(build.strings).map(([name, value]) => textRow(name, value)),
   ];
@@ -144,11 +105,6 @@ function sortSign(sort: SortState): number {
   return 1;
 }
 
-/** The rows that differ from the baseline. */
-function changedRows(rows: readonly CalcRow[]): CalcRow[] {
-  return rows.filter((row) => row.delta !== undefined);
-}
-
 /** Rows that match the query, in the sort order. */
 function visibleCalcRows(rows: readonly CalcRow[], query: string, sort: SortState): CalcRow[] {
   const direction = sortSign(sort);
@@ -157,5 +113,5 @@ function visibleCalcRows(rows: readonly CalcRow[], query: string, sort: SortStat
     .toSorted((left, right) => compareRows(left, right, sort.key) * direction);
 }
 
-export { calcRows, changedRows, visibleCalcRows };
+export { calcRows, visibleCalcRows };
 export type { SortKey, SortState };

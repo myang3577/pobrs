@@ -1,11 +1,11 @@
 // Props are readonly at the interface level.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BreakdownTableView } from "../../../backend/types/calcs";
+import type { BreakdownTableView } from "../../../../backend/types/calcs";
 import type { JSX } from "react";
-import { TextSpans } from "./TextSpans";
-import { spanText } from "./span-text";
-import { withKeys } from "../../../shared/with-keys";
+import { TextSpans } from "../TextSpans";
+import { spanText } from "../span-text";
+import { withKeys } from "../../../../shared/with-keys";
 
 /** A table of a breakdown, as upstream shows it. */
 function BreakdownTableBody({ table }: { readonly table: BreakdownTableView }): JSX.Element {

@@ -5,13 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { Action, Banners } from "../use-banners";
-import type {
-  BuildDiff,
-  BuildView,
-  IpcClient,
-  SavedBuildList,
-  SavedKind,
-} from "../../backend/types";
+import type { IpcClient, SavedBuildList, SavedKind } from "../../backend/types";
 import { useMemo, useState } from "react";
 import { movePresets } from "../../header/modals/loadout/move-presets";
 
@@ -36,10 +30,6 @@ interface SavedBuilds {
   readonly load: (name: string) => Promise<void>;
   /** Like `load`, but a failure sets the workbench error banner instead of rejecting. */
   readonly loadWithBanner: (name: string) => Promise<void>;
-  /** Evaluates a saved build for comparison without modifying the active build. */
-  readonly evaluate: (name: string) => Promise<BuildView>;
-  /** Structural diff from the active build to a saved build. Changes nothing. */
-  readonly compare: (name: string) => Promise<BuildDiff>;
 }
 
 function loadAction(client: IpcClient, name: string): Action {
@@ -76,12 +66,10 @@ function useSavedBuilds(
       return next;
     }
     return {
-      compare: async (name) => client.compareSavedBuild(name),
       copy: async (kind, from, to) =>
         change(async () => client.copySaved(kind, from, to), `Copied "${from}" to "${to}".`),
       createFolder: async (path) =>
         change(async () => client.createSavedFolder(path), `Created folder "${path}".`),
-      evaluate: async (name) => client.evaluateSavedBuild(name),
       list: async () => client.listSavedBuilds(),
       load: async (name) => runOrThrow(loadAction(client, name)),
       loadWithBanner: async (name) => run(loadAction(client, name)),

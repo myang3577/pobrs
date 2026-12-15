@@ -1,8 +1,7 @@
 import type { BuildView, IpcClient, ViewStateChange } from "../backend/types";
-import type { BaselineStats } from "../stats/stat-delta";
 import { CalcsOptions } from "./calcs/sections/CalcsOptions";
 import { CalcsSkillBar } from "./calcs/inspect/CalcsSkillBar";
-import { CellBreakdownPanel } from "./calcs/sections/CellBreakdownPanel";
+import { CellBreakdownPanel } from "./calcs/sections/breakdown/CellBreakdownPanel";
 import { InspectedCalcs } from "./calcs/inspect/InspectedCalcs";
 import type { JSX } from "react";
 import type { SkillChoiceEdits } from "../shared/skill-choices/skill-choice-edits";
@@ -15,8 +14,6 @@ import { useCalcsTab } from "./calcs/use-calcs-tab";
  */
 interface CalcsTabProps {
   readonly build: BuildView | undefined;
-  /** Stats of the pinned comparison baseline. Stats that differ show the change. */
-  readonly baseline?: BaselineStats | undefined;
   /** Monotonic revision counter that refreshes any open stat breakdown after edits. */
   readonly buildRevision: number;
   /** Backend query for opt-in modifier breakdowns. */
@@ -27,8 +24,6 @@ interface CalcsTabProps {
   readonly onUpdateChoices: SkillChoiceEdits["handleUpdateCalcsSkillChoices"];
   /** Stat whose breakdown is open. */
   readonly selectedStat: string | undefined;
-  /** Increments when external navigation (e.g. Sidebar) resets Calcs to Main Skill. */
-  readonly targetResetCount?: number | undefined;
   /** Selects a stat. Without a stat, it closes the breakdown. */
   readonly onSelectedStatChange: (stat?: string) => void;
   /** Keeps the skill, the options, and the collapsed sub-sections in the build for a save. */
@@ -36,7 +31,7 @@ interface CalcsTabProps {
 }
 
 function CalcsTab(props: CalcsTabProps): JSX.Element {
-  const { build, baseline, onUpdateChoices } = props;
+  const { build, onUpdateChoices } = props;
   const { breakdown, cells, closeCell, handleCollapse, inspected, options, setOptions } =
     useCalcsTab(props);
   const { closeBreakdown, selection, state } = breakdown;
@@ -74,7 +69,6 @@ function CalcsTab(props: CalcsTabProps): JSX.Element {
           options={options}
           hasMinion={inspected.hasMinion}
           sections={inspected.sections}
-          baseline={baseline}
           cells={cells}
           selection={selection}
           onCollapse={handleCollapse}

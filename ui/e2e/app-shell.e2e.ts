@@ -47,7 +47,7 @@ test("opens the tabs, the import box, and the help with the keys of upstream", a
 
   await page.keyboard.press("F1");
   const help = page.getByRole("dialog", { name: "About" });
-  await expect(help).toContainText("Ctrl/Cmd+1 to 6");
+  await expect(help).toContainText("Ctrl/Cmd+1 to 7");
   await expect(help).toContainText("Ctrl+W");
   await page.keyboard.press("F1");
   await expect(help).toBeHidden();

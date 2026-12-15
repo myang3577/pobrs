@@ -55,7 +55,7 @@ describe(AboutFooter, () => {
     );
 
     fireEvent.keyDown(screen.getByLabelText("Name"), { key: "F1" });
-    expect(dialog()?.textContent).toContain("Ctrl/Cmd+1 to 6");
+    expect(dialog()?.textContent).toContain("Ctrl/Cmd+1 to 7");
     expect(dialog()?.textContent).toContain("Ctrl+W");
     fireEvent.keyDown(document.body, { key: "F1" });
     expect(dialog()).toBeNull();

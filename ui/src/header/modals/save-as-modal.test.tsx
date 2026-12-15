@@ -36,10 +36,8 @@ function renderSaveAs(list: () => Promise<SavedBuildList>): SaveAsFixture {
   const save = vi.fn<(path: string) => Promise<SavedBuildList>>().mockResolvedValue(EMPTY_LIST);
   const onClose = vi.fn<() => void>();
   const savedBuilds: SavedBuilds = {
-    compare: unexpectedCall,
     copy: unexpectedCall,
     createFolder: unexpectedCall,
-    evaluate: unexpectedCall,
     list,
     load: unexpectedCall,
     loadWithBanner: unexpectedCall,

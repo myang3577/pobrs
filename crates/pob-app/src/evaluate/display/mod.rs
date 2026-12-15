@@ -1,8 +1,8 @@
 //! What the sidebar and the Calcs tab show of a calculation, by the display lists of upstream.
 
 mod actor;
+mod breakdown_index;
 mod breakdown_view;
-mod breakdowns;
 mod calcs;
 #[cfg(test)]
 mod calcs_tests;
@@ -23,11 +23,12 @@ use pob_core::mod_db::{ModQuery, ModQueryResult};
 use super::UnifiedCalcOutput;
 use actor::Actor;
 
+pub(super) use breakdown_index::breakdown_cell;
 pub use breakdown_view::{BreakdownTableView, BreakdownView};
 pub use calcs::{CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView, TextSpan};
 pub(super) use calcs::{CalcSections, CellBreakdown, CellPart};
 pub(crate) use comparison::stat_deltas;
-pub use sidebar::{SidebarRow, SidebarSection, SidebarView, sidebar_view};
+pub use sidebar::{SidebarBlocks, SidebarRow, SidebarView, sidebar_view};
 
 /// The sections of the Calcs tab for a calculation. `show_minion` shows the minion of the skill.
 pub(super) fn calc_sections<'a>(

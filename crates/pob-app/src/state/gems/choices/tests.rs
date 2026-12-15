@@ -57,14 +57,27 @@ Grants Skill: Level 1 Wolves</Item><ItemSet id="1"><Slot name="Helmet" itemId="7
 </SkillSet></Skills></PathOfBuilding2>"#;
 
 fn loaded_state() -> Result<AppState, Box<dyn std::error::Error>> {
+    loaded_state_with(&json!({}))
+}
+
+/// A `PoE` 2 build whose Wolves skill has the fields `wolves` too.
+fn loaded_state_with(wolves: &serde_json::Value) -> Result<AppState, Box<dyn std::error::Error>> {
+    let mut wolves_skill = skill(
+        "WolvesPlayer",
+        "Wolves",
+        &json!({"minion_list": ["Wolf", "Bear"],
+        "origin": "item", "levels": [{"level": 1, "level_requirement": 0,
+            "stat_interpolation": [], "cost": {}, "reservation": {}}]}),
+    );
+    for (key, value) in wolves.as_object().into_iter().flatten() {
+        wolves_skill[key] = value.clone();
+    }
     let mut game = bundle(Game::Poe2)?;
     game.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe2", "upstream_commit": "test",
         "skills": [
             skill("SpectrePlayer", "Spectre: {0}", &json!({})),
-            skill("WolvesPlayer", "Wolves", &json!({"minion_list": ["Wolf", "Bear"], "origin": "item",
-                "levels": [{"level": 1, "level_requirement": 0, "stat_interpolation": [],
-                    "cost": {}, "reservation": {}}]})),
+            wolves_skill,
             skill("Bite", "Bite", &json!({})),
             skill("Roar", "Roar", &json!({})),
         ],
@@ -113,6 +126,19 @@ fn minion_choices_follow_the_skill_and_its_gem() -> TestResult {
     let minion = all.minion.ok_or("no minion")?;
     assert_eq!(minion.selected.as_deref(), Some("Bear"));
     assert_eq!((minion.skill, minion.stat_set), (2, 2));
+    Ok(())
+}
+
+/// Upstream lists the stat set of a skill with one set too, in a disabled list.
+#[test]
+fn a_skill_with_one_stat_set_lists_it() -> TestResult {
+    let one_set = json!([{"label": "Only", "base_effectiveness": null,
+        "incremental_effectiveness": null, "stat_keys": [], "constant_stats": [],
+        "stat_map": {}, "levels": [], "base_flags": []}]);
+    let mut state = loaded_state_with(&json!({ "stat_sets": one_set }))?;
+    state.set_main_socket_group(2)?;
+    let all = choices(&state)?;
+    assert_eq!((all.stat_sets, all.stat_set), (vec!["Only".to_owned()], 1));
     Ok(())
 }
 

@@ -105,7 +105,7 @@ describe("dirty badge and unsaved-changes guard", () => {
     const client = await renderApp();
     await saveBuildWithNotes(client, "Alpha");
     await saveBuildWithNotes(client, "Beta");
-    openTab("Config");
+    openTab("Configuration");
     fireEvent.change(screen.getByLabelText("Custom modifier lines"), {
       target: { value: "+5 to Strength" },
     });

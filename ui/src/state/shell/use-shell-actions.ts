@@ -9,14 +9,12 @@ import {
   useUnsavedGuard,
 } from "../saved-builds/use-unsaved-guard";
 import { useCallback, useState } from "react";
-import type { BaselineComparison } from "../use-baseline-comparison";
 import type { ImportTabProps } from "../../tabs/import/ImportTab";
 import type { Tab } from "../../workspace/Workspace";
 import type { UnsavedGuard } from "../saved-builds/use-unsaved-guard";
 import type { Workbench } from "../use-workbench";
 import { useAllocMode } from "../../tree/path/use-tree-path";
 import { useAppShortcuts } from "./use-app-shortcuts";
-import { useBaselineComparison } from "../use-baseline-comparison";
 
 const DEFAULT_WEAPON_SET_COUNT = 2;
 const ALLOC_MODES: readonly AllocMode[] = [0, 1, 2, 3];
@@ -44,11 +42,6 @@ interface ShellContext {
   readonly setTab: (tab: Tab) => void;
 }
 
-interface ShellState {
-  readonly guard: UnsavedGuard;
-  readonly comparison: BaselineComparison;
-}
-
 /** The actions of the import box. */
 interface ImportActions {
   readonly handleImport: ImportTabProps["onImport"];
@@ -59,7 +52,8 @@ interface ImportActions {
   readonly handleImportFocused: () => void;
 }
 
-interface ShellActions extends ShellState {
+interface ShellActions {
+  readonly guard: UnsavedGuard;
   /** Active passive allocation mode (`PoE` 2 weapon sets). */
   readonly allocMode: AllocMode;
   readonly handleAllocMode: (mode: AllocMode) => void;
@@ -115,7 +109,6 @@ function importActions(
 /** The build file actions of the app shell and the keys of upstream `Build.lua`. */
 function useShellActions(context: ShellContext): ShellActions {
   const { workbench, game, setTab } = context;
-  const comparison = useBaselineComparison(game);
   const guard = useUnsavedGuard(workbench.build?.is_dirty ?? false);
   const [buildsOpen, setBuildsOpen] = useState(false);
   const [focusImport, setFocusImport] = useState(false);
@@ -144,7 +137,6 @@ function useShellActions(context: ShellContext): ShellActions {
   return {
     ...alloc,
     buildsOpen,
-    comparison,
     guard,
     handleBuildsOpenChange: setBuildsOpen,
     handleGuardedLoad: (name) => {

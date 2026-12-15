@@ -2,11 +2,11 @@
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
 import { AboutFooter } from "../header/AboutFooter";
-import type { BaselineComparison } from "../state/use-baseline-comparison";
 import type { BuildView } from "../backend/types";
 import type { JSX } from "react";
 import { Sidebar } from "./Sidebar";
 import { SidebarNav } from "./SidebarNav";
+import { SidebarWarnings } from "./SidebarWarnings";
 import type { Tab } from "../workspace/Workspace";
 import type { Workbench } from "../state/use-workbench";
 
@@ -16,22 +16,15 @@ interface AppSidebarProps {
   /** The build of the active game. */
   readonly build: BuildView | undefined;
   readonly workbench: Workbench;
-  readonly comparison: BaselineComparison;
-  readonly onInspectStat: (stat: string) => void;
-  /** Stat whose breakdown is open. */
-  readonly inspectedStat: string | undefined;
 }
 
-/** The left panel: tab buttons, main skill, and comparison above the scrolling build stats. */
-function AppSidebar({
-  tab,
-  onSelectTab,
-  build,
-  workbench,
-  comparison,
-  onInspectStat,
-  inspectedStat,
-}: AppSidebarProps): JSX.Element {
+const NO_WARNINGS: readonly string[] = [];
+
+/**
+ * The left panel of upstream `Build.lua`: tab buttons and main skill above the scrolling build
+ * stats, and the warnings under them.
+ */
+function AppSidebar({ tab, onSelectTab, build, workbench }: AppSidebarProps): JSX.Element {
   return (
     <div className="app-sidebar">
       <SidebarNav
@@ -41,21 +34,18 @@ function AppSidebar({
         onSetMainSocketGroup={(group) => {
           void workbench.edits.handleSetMainSocketGroup(group);
         }}
-        comparison={comparison}
-        savedBuilds={workbench.savedBuilds}
         edits={workbench.edits}
         listMonsters={workbench.listMonsters}
+        loadGemStates={workbench.getSkillGroupGemStates}
+        buildRevision={workbench.buildRevision}
       />
       <Sidebar
         game={workbench.status?.active_game ?? "poe1"}
         build={build}
-        baseline={comparison.baseline?.stats}
-        toggles={workbench.edits}
-        onInspectStat={onInspectStat}
-        inspectedStat={inspectedStat}
-        getStatBreakdown={workbench.getStatBreakdown}
+        getSidebarBreakdown={workbench.getSidebarBreakdown}
         buildRevision={workbench.buildRevision}
       />
+      <SidebarWarnings warnings={build?.sidebar.warnings ?? NO_WARNINGS} />
       <AboutFooter appVersion={workbench.status?.app_version} />
     </div>
   );

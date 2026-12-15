@@ -60,7 +60,7 @@ describe("header new build", () => {
     await triggerNewBuild();
     const confirmDialog = await screen.findByRole("dialog", { name: "Save changes" });
     fireEvent.click(within(confirmDialog).getByRole("button", { name: "Don't Save" }));
-    openTab("Import/Export");
+    openTab("Import/Export Build");
     await screen.findByText("Started a new PoE 1 build.");
     const build = await currentBuild(client);
     expect([build.level, build.is_dirty]).toStrictEqual([1, false]);

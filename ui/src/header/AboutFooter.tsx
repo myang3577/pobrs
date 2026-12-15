@@ -14,8 +14,8 @@ const APP_NAME = "pobrs";
 /** The keys of the app, in the order of the upstream help file. */
 const SHORTCUTS: readonly { readonly combo: string; readonly action: string }[] = [
   {
-    action: "Open the Tree, Skills, Items, Calcs, Config, or Notes tab",
-    combo: "Ctrl/Cmd+1 to 6",
+    action: "Open the Tree, Skills, Items, Calcs, Configuration, Notes, or Party tab",
+    combo: "Ctrl/Cmd+1 to 7",
   },
   { action: "Open the Import/Export tab with the focus in the import box", combo: "Ctrl/Cmd+I" },
   { action: "New build (in Saved builds)", combo: "Ctrl/Cmd+N" },

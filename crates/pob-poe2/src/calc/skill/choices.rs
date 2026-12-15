@@ -1,9 +1,7 @@
 //! What the user can choose about the main skill (`Build.lua:2059-2195`).
 
 use pob_core::build_xml::BuildDocument;
-use pob_core::skills::choices::{
-    MinionChoices, MinionOption, MinionSource, SkillChoices, choice_names,
-};
+use pob_core::skills::choices::{MinionChoices, MinionOption, MinionSource, SkillChoices};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{GameDataBundle, MinionItemSource, SkillDef};
 
@@ -17,12 +15,12 @@ fn position(index: usize) -> u32 {
     u32::try_from(index).map_or(u32::MAX, |index| index.saturating_add(1))
 }
 
-/// Labels of the stat sets of `skill`, when there is a choice.
+/// Labels of the stat sets of `skill`. Upstream shows the list also when it has one set.
 fn stat_set_names(skill: &SkillDef) -> Vec<String> {
     let label = |set: &pob_data_gen::game_data::StatSetDef| {
         set.label.clone().unwrap_or_else(|| skill.name.clone())
     };
-    choice_names(skill.stat_sets.iter().map(label).collect())
+    skill.stat_sets.iter().map(label).collect()
 }
 
 /// The choices of the skill `main` in the slot `slot`. `PoE` 2 has no skills with parts or mines.

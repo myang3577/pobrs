@@ -79,7 +79,7 @@ describe("party tab", () => {
   it("turns on Export Support in the Import/Export tab", async () => {
     const client = await renderApp();
     await importBuild(POE1_XML);
-    openTab("Import/Export");
+    openTab("Import/Export Build");
     const box = screen.getByLabelText("Export Support");
     expect(box).toHaveProperty("checked", false);
     fireEvent.click(box);

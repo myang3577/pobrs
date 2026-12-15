@@ -4,12 +4,11 @@
 import type { BuildView, CalcSectionView } from "../../../backend/types";
 import type { CellSelection, SectionCollapse } from "../sections/CalcSectionCard";
 import type { ComponentProps, JSX } from "react";
-import type { BaselineStats } from "../../../stats/stat-delta";
 import { CalcSections } from "../sections/CalcSections";
 import { EffectLists } from "../sections/EffectLists";
 import { FullDpsSkillsTable } from "./FullDpsSkillsTable";
 import { StatInspector } from "../StatInspector";
-import type { StatSelection } from "../../../stats/StatRows";
+import type { StatSelection } from "../use-stat-breakdown";
 import { WarningList } from "../../../shared/WarningList";
 
 interface InspectedCalcsProps {
@@ -20,7 +19,6 @@ interface InspectedCalcsProps {
   /** Whether the skill has a minion to show. */
   readonly hasMinion: boolean;
   readonly sections: readonly CalcSectionView[];
-  readonly baseline: BaselineStats | undefined;
   readonly cells: CellSelection;
   readonly selection: StatSelection;
   readonly onCollapse?: SectionCollapse | undefined;
@@ -38,7 +36,6 @@ function InspectedCalcs({
   options,
   hasMinion,
   sections,
-  baseline,
   cells,
   selection,
   onCollapse,
@@ -58,7 +55,7 @@ function InspectedCalcs({
         <FullDpsSkillsTable rows={build.full_dps_skills} />
       )}
       <WarningList warnings={build?.warnings ?? NO_WARNINGS} />
-      <StatInspector build={build} baseline={baseline} selection={selection} />
+      <StatInspector build={build} selection={selection} />
     </>
   );
 }
