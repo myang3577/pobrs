@@ -113,7 +113,8 @@ function treeBarControls(props: TreeBarControlsProps): TreeBarControls {
   const scope = `${props.buildGeneration}:${props.buildRevision}`;
   return {
     convert: convertBarOf(treeVersions, props.onTreeConverted),
-    finder: renderFinder(props, scope),
+    // Like upstream, the finder stays open after it adds a jewel; only a new build closes it.
+    finder: renderFinder(props, String(props.buildGeneration)),
     specs: (
       <>
         {specs !== undefined && (

@@ -8,6 +8,7 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import {
   POE1_XML,
@@ -23,10 +24,29 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { App } from "../../App";
 import { MasterySelector } from "../../tree/overlay/MasterySelector";
+import type { TreeNodeView } from "../../backend/types";
 import { createElement } from "react";
 import { createMockClient } from "../../backend/mock-backend";
 
-const PANEL_NAME = "Mastery effects for mastery 9";
+const POPUP_NAME = "mastery 9";
+const MASTERY_NODE = 9;
+
+const MASTERY_VIEW: TreeNodeView = {
+  ascendancy: false,
+  ascendancy_name: null,
+  granted_skills: [],
+  id: MASTERY_NODE,
+  kind: "mastery",
+  mastery_effects: [
+    { id: 901, stats: ["Repeated line", "Repeated line"], unsupported_lines: [] },
+    { id: 902, stats: ["+30 to Strength"], unsupported_lines: [] },
+  ],
+  name: "Mastery",
+  stats: [],
+  unsupported_lines: [],
+  x: 0,
+  y: 0,
+};
 
 async function waitForStat(label: string, expected: string): Promise<void> {
   await vi.waitFor(() => {
@@ -35,20 +55,36 @@ async function waitForStat(label: string, expected: string): Promise<void> {
   });
 }
 
-async function clickCanvasPoint(
-  canvas: HTMLElement,
-  point: { readonly clientX: number; readonly clientY: number },
-): Promise<HTMLElement> {
+type Point = Awaited<ReturnType<typeof nodePoint>>;
+
+function leftClick(canvas: HTMLElement, point: Point): void {
   fireEvent.mouseDown(canvas, { ...point, button: 0 });
   fireEvent.mouseUp(canvas, { ...point, button: 0 });
-  return screen.findByRole("complementary", { name: PANEL_NAME });
 }
 
-async function openMasteryPanel(): Promise<{
+function popup(): HTMLElement | null {
+  return screen.queryByRole("dialog", { name: POPUP_NAME });
+}
+
+async function allocatedNodes(
+  client: Awaited<ReturnType<typeof renderApp>>,
+): Promise<readonly number[]> {
+  const build = await currentBuild(client);
+  return build.allocated_nodes;
+}
+
+/** Opens the popup with a left click on the unallocated mastery and chooses +30 to Strength. */
+async function allocateStrength(canvas: HTMLElement, point: Point): Promise<void> {
+  leftClick(canvas, point);
+  const opened = await screen.findByRole("dialog", { name: POPUP_NAME });
+  fireEvent.click(within(opened).getByRole("button", { name: "+30 to Strength" }));
+  await waitForStat("Strength", "250");
+}
+
+async function openTree(): Promise<{
   client: Awaited<ReturnType<typeof renderApp>>;
   canvas: HTMLElement;
-  masteryPoint: { clientX: number; clientY: number };
-  panel: HTMLElement;
+  masteryPoint: Point;
 }> {
   const client = await renderApp();
   await loadData("PoE 1");
@@ -56,72 +92,74 @@ async function openMasteryPanel(): Promise<{
   openTab("Tree");
   const canvas = await screen.findByLabelText("Passive tree");
   const masteryPoint = await nodePoint("mastery");
-  const panel = await clickCanvasPoint(canvas, masteryPoint);
-  return { canvas, client, masteryPoint, panel };
+  return { canvas, client, masteryPoint };
 }
 
-describe("passive tree mastery effect selector", () => {
-  it("selects and switches mastery effects with live stat updates", async () => {
-    const { client, panel } = await openMasteryPanel();
-    await waitForStat("Total Life", "4,220");
+describe("passive tree mastery popup", () => {
+  it("allocates an unallocated mastery with the chosen effect and switches it on a right click", async () => {
+    const { canvas, client, masteryPoint } = await openTree();
+    await waitForStat("Total Life", "4,210");
 
-    fireEvent.click(within(panel).getByRole("button", { name: "+50 to maximum Life" }));
+    leftClick(canvas, masteryPoint);
+    const opened = await screen.findByRole("dialog", { name: POPUP_NAME });
+    await expect(allocatedNodes(client)).resolves.not.toContain(MASTERY_NODE);
+    fireEvent.click(within(opened).getByRole("button", { name: "+50 to maximum Life" }));
     await waitForStat("Total Life", "4,270");
+    expect(popup()).toBeNull();
     const withLife = await currentBuild(client);
+    expect(withLife.allocated_nodes).toContain(MASTERY_NODE);
     expect(withLife.mastery_effects["9"]).toBe(901);
 
-    fireEvent.click(within(panel).getByRole("button", { name: "+30 to Strength" }));
-    await waitForStat("Total Life", "4,220");
+    fireEvent.contextMenu(canvas, masteryPoint);
+    const reopened = await screen.findByRole("dialog", { name: POPUP_NAME });
+    fireEvent.click(within(reopened).getByRole("button", { name: "+30 to Strength" }));
     await waitForStat("Strength", "250");
-    const withStr = await currentBuild(client);
-    expect(withStr.mastery_effects["9"]).toBe(902);
+    const withStrength = await currentBuild(client);
+    expect(withStrength.mastery_effects["9"]).toBe(902);
   });
 
-  it("reopens an allocated mastery, clears and undoes effects, and unallocates", async () => {
-    const { canvas, client, masteryPoint, panel } = await openMasteryPanel();
-    fireEvent.click(within(panel).getByRole("button", { name: "+30 to Strength" }));
-    await waitForStat("Strength", "250");
+  it("leaves the mastery unallocated on Cancel and unallocates it on a left click", async () => {
+    const { canvas, client, masteryPoint } = await openTree();
+    leftClick(canvas, masteryPoint);
+    const opened = await screen.findByRole("dialog", { name: POPUP_NAME });
+    expect(within(opened).queryByRole("button", { name: "Close" })).toBeNull();
+    fireEvent.click(within(opened).getByRole("button", { name: "Cancel" }));
+    expect(popup()).toBeNull();
+    await expect(allocatedNodes(client)).resolves.not.toContain(MASTERY_NODE);
 
-    fireEvent.click(within(panel).getByRole("button", { name: "Close" }));
-    expect(screen.queryByRole("complementary", { name: PANEL_NAME })).toBeNull();
-    fireEvent.mouseDown(canvas, { ...masteryPoint, button: 0 });
-    fireEvent.mouseUp(canvas, { ...masteryPoint, button: 0 });
-    const reopened = await screen.findByRole("complementary", { name: PANEL_NAME });
-
-    fireEvent.click(within(reopened).getByRole("button", { name: "Clear effect" }));
+    await allocateStrength(canvas, masteryPoint);
+    leftClick(canvas, masteryPoint);
     await waitForStat("Strength", "220");
-    const cleared = await currentBuild(client);
-    expect(cleared.mastery_effects["9"]).toBeUndefined();
-
-    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    await waitForStat("Strength", "250");
-
-    fireEvent.click(within(reopened).getByRole("button", { name: "Unallocate mastery" }));
-    await waitForStat("Strength", "220");
-    const unallocated = await currentBuild(client);
-    expect(unallocated.allocated_nodes).not.toContain(9);
+    await expect(allocatedNodes(client)).resolves.not.toContain(MASTERY_NODE);
+    expect(popup()).toBeNull();
   });
 
-  it("closes MasterySelector on Escape and keeps it closed across Undo/Redo and build replacement", async () => {
-    const { canvas, masteryPoint } = await openMasteryPanel();
-
+  it("closes the popup on Escape, on an Undo that unallocates the mastery, and on a new build", async () => {
+    const { canvas, masteryPoint } = await openTree();
+    leftClick(canvas, masteryPoint);
+    await screen.findByRole("dialog", { name: POPUP_NAME });
     fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.queryByRole("complementary", { name: PANEL_NAME })).toBeNull();
+    expect(popup()).toBeNull();
 
-    // Reopen, then Undo unallocates node 9; Redo must not reopen the panel unexpectedly.
-    await clickCanvasPoint(canvas, masteryPoint);
-
+    await allocateStrength(canvas, masteryPoint);
+    // The first Undo removes the effect and keeps the popup; the second one unallocates the
+    // Mastery and closes it.
+    fireEvent.contextMenu(canvas, masteryPoint);
+    await screen.findByRole("dialog", { name: POPUP_NAME });
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitForStat("Strength", "220");
+    expect(popup()).toBeInstanceOf(HTMLElement);
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await vi.waitFor(() => {
-      expect(screen.queryByRole("complementary", { name: PANEL_NAME })).toBeNull();
+      expect(popup()).toBeNull();
     });
+
     fireEvent.click(screen.getByRole("button", { name: "Redo" }));
     await waitForStat("Total Life", "4,220");
-    expect(screen.queryByRole("complementary", { name: PANEL_NAME })).toBeNull();
+    expect(popup()).toBeNull();
 
-    // Open again, then import a build allocating mastery 9: buildGeneration closes it.
-    await clickCanvasPoint(canvas, masteryPoint);
-
+    fireEvent.contextMenu(canvas, masteryPoint);
+    await screen.findByRole("dialog", { name: POPUP_NAME });
     await submitImport(
       '<PathOfBuilding><Build level="80" className="Marauder"/><Tree activeSpec="1"><Spec classId="1" nodes="1,2,3,5,9"/></Tree></PathOfBuilding>',
     );
@@ -130,14 +168,15 @@ describe("passive tree mastery effect selector", () => {
     await vi.waitFor(() => {
       expect(screen.getByRole("tab", { name: "Tree" }).getAttribute("aria-selected")).toBe("true");
     });
-    expect(screen.queryByRole("complementary", { name: PANEL_NAME })).toBeNull();
+    expect(popup()).toBeNull();
   });
 
-  it("does not open MasterySelector when allocating an unallocated mastery fails", async () => {
+  it("sets no effect when the allocation of the mastery fails", async () => {
     const client = createMockClient();
     const toggleSpy = vi
       .spyOn(client, "togglePassiveNode")
       .mockRejectedValueOnce(new Error("allocation rejected"));
+    const effectSpy = vi.spyOn(client, "setMasteryEffect");
     render(createElement(App, { client }));
     await screen.findByText("Game data: Not Loaded");
     await loadData("PoE 1");
@@ -145,92 +184,40 @@ describe("passive tree mastery effect selector", () => {
     openTab("Tree");
 
     const canvas = await screen.findByLabelText("Passive tree");
-    const masteryPoint = await nodePoint("mastery");
-    fireEvent.mouseDown(canvas, { ...masteryPoint, button: 0 });
-    fireEvent.mouseUp(canvas, { ...masteryPoint, button: 0 });
-
+    leftClick(canvas, await nodePoint("mastery"));
+    fireEvent.click(
+      within(await screen.findByRole("dialog", { name: POPUP_NAME })).getByRole("button", {
+        name: "+30 to Strength",
+      }),
+    );
     await vi.waitFor(() => {
-      expect(toggleSpy.mock.calls).toStrictEqual([[9, 0]]);
+      expect(toggleSpy.mock.calls).toStrictEqual([[MASTERY_NODE, 0]]);
     });
     await screen.findByRole("alert");
-    expect(screen.queryByRole("complementary", { name: PANEL_NAME })).toBeNull();
+    expect(effectSpy).not.toHaveBeenCalled();
   });
 
-  it("renders duplicate stat lines inside a mastery effect without key errors", () => {
+  it("joins the stat lines of an effect and hides the effects of other masteries", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {
       // Suppress console noise if React warns.
     });
-    render(
-      createElement(MasterySelector, {
-        activeEffectId: undefined,
-        node: {
-          ascendancy: false,
-          ascendancy_name: null,
-          granted_skills: [],
-          id: 9,
-          kind: "mastery",
-          mastery_effects: [
-            { id: 901, stats: ["Repeated line", "Repeated line"], unsupported_lines: [] },
-          ],
-          name: "Mastery",
-          stats: [],
-          unsupported_lines: [],
-          x: 0,
-          y: 0,
-        },
-        onClose: vi.fn<() => void>(),
-        onSelectEffect: vi.fn<() => void>(),
-        onUnallocate: vi.fn<() => void>(),
-      }),
+    const props = {
+      activeEffectId: undefined,
+      allocated: true,
+      node: MASTERY_VIEW,
+      onClose: vi.fn<() => void>(),
+      onSelectEffect: vi.fn<() => void>(),
+    };
+    const { rerender } = render(createElement(MasterySelector, { ...props, takenEffectIds: [] }));
+    expect(screen.getByRole("dialog", { name: "Mastery" }).textContent).toContain(
+      "Repeated line / Repeated line",
     );
-    expect(screen.getAllByText("Repeated line")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "+30 to Strength" })).toBeInstanceOf(HTMLElement);
+    rerender(createElement(MasterySelector, { ...props, takenEffectIds: [902] }));
+    expect(screen.queryByRole("button", { name: "+30 to Strength" })).toBeNull();
+    rerender(createElement(MasterySelector, { ...props, takenEffectIds: [901, 902] }));
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(errorSpy).not.toHaveBeenCalled();
-  });
-
-  it("ignores Escape that a dialog handles but closes on Escape elsewhere", () => {
-    const onClose = vi.fn<() => void>();
-    render(
-      createElement(MasterySelector, {
-        activeEffectId: undefined,
-        node: {
-          ascendancy: false,
-          ascendancy_name: null,
-          granted_skills: [],
-          id: 9,
-          kind: "mastery",
-          mastery_effects: [],
-          name: "Mastery",
-          stats: [],
-          unsupported_lines: [],
-          x: 0,
-          y: 0,
-        },
-        onClose,
-        onSelectEffect: vi.fn<() => void>(),
-        onUnallocate: vi.fn<() => void>(),
-      }),
-    );
-    const dialog = document.createElement("div");
-    dialog.setAttribute("role", "dialog");
-    const inside = document.createElement("button");
-    dialog.append(inside);
-    document.body.append(dialog);
-
-    fireEvent.keyDown(inside, { key: "Escape" });
-    expect(onClose).not.toHaveBeenCalled();
-
-    const prevented = new KeyboardEvent("keydown", {
-      bubbles: true,
-      cancelable: true,
-      key: "Escape",
-    });
-    prevented.preventDefault();
-    document.body.dispatchEvent(prevented);
-    expect(onClose).not.toHaveBeenCalled();
-
-    dialog.remove();
-    fireEvent.keyDown(document.body, { key: "Escape" });
-    expect(onClose).toHaveBeenCalledWith();
   });
 
   it("evaluates previewMasteryEffect in the mock backend without mutating build state", async () => {

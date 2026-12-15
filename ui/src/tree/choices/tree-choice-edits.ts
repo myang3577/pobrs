@@ -5,7 +5,6 @@ import type {
   BuildView,
   ClassChangeInput,
   IpcClient,
-  NodeDiffPreview,
   NodeVariantInput,
   PassiveAttribute,
 } from "../../backend/types";
@@ -29,7 +28,6 @@ interface NodeChoices {
 /** The edits and previews of the choices on passive tree nodes. */
 interface TreeChoiceEdits {
   readonly handleChangeClass: (input: ClassChangeInput) => Promise<boolean>;
-  readonly handlePreviewTattoo: (nodeId: number, name: string) => Promise<NodeDiffPreview>;
   readonly handleRemoveAllTattoos: () => Promise<boolean>;
   readonly handleSetNodeAttribute: (
     nodeId: number,
@@ -48,7 +46,6 @@ function createTreeChoiceEdits(
 ): TreeChoiceEdits {
   return {
     handleChangeClass: async (input) => edit(async () => client.changeClass(input)),
-    handlePreviewTattoo: async (nodeId, name) => client.previewNodeTattoo(nodeId, name),
     handleRemoveAllTattoos: async () => edit(async () => client.removeAllTattoos()),
     handleSetNodeAttribute: async (nodeId, attribute) =>
       edit(async () => client.setNodeAttribute(nodeId, attribute)),
@@ -86,11 +83,12 @@ function variantChoicesOf(build: BuildView, edits: TreeChoiceEdits): VariantChoi
 
 function tattooChoicesOf(build: BuildView, edits: TreeChoiceEdits): TattooChoices {
   return {
+    applied: build.node_overrides
+      .filter((entry) => !entry.name.includes("Runegraft"))
+      .map((entry) => entry.stats),
     onSetTattoo: (nodeId, name) => {
       void edits.handleSetNodeTattoo(nodeId, name);
     },
-    previewTattoo: edits.handlePreviewTattoo,
-    used: build.node_overrides.filter((entry) => !entry.name.includes("Runegraft")).length,
   };
 }
 

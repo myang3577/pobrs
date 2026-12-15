@@ -22,7 +22,7 @@ interface TracedChoiceProps {
   readonly onAllocatePath?:
     | ((nodeIds: readonly number[], weaponSet: AllocMode) => unknown)
     | undefined;
-  readonly onToggleNode: (nodeId: number, weaponSet: AllocMode) => unknown;
+  readonly onSetMasteryEffect?: ((nodeId: number, effectId: number) => void) | undefined;
   readonly tree: TreeGraphView;
 }
 
@@ -57,7 +57,7 @@ function useTracedChoices(
       }
       return path.handleNodeClick(nodeId, mode);
     },
-    onUnallocate: (nodeId) => props.onToggleNode(nodeId, MAIN_WEAPON_SET),
+    onSetMasteryEffect: props.onSetMasteryEffect,
     pathIn: (nodeId, mode) => {
       const trace = traceRef.current;
       if (trace !== undefined && traceEndsAt(trace, nodeId)) {

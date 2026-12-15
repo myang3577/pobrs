@@ -1,9 +1,9 @@
 // One query controls both the loading and the error state.
 /* oxlint-disable eslint/no-ternary */
 
-import type { IpcClient, TimelessFinderCatalog } from "../../../backend/types";
+import type { IpcClient, TimelessFinderCatalog } from "../../../../backend/types";
 import { useEffect, useState } from "react";
-import { errorMessage } from "../../../backend/ipc";
+import { errorMessage } from "../../../../backend/ipc";
 
 interface CatalogLoad {
   readonly jewelType: number;

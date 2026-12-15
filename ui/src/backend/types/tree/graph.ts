@@ -1,6 +1,6 @@
 // Tauri payloads serialize Rust Option::None as JSON null.
 
-import type { BuildView, NodeDiffPreview } from "../index";
+import type { BuildView } from "../index";
 
 type TreeNodeKind = "normal" | "notable" | "keystone" | "mastery" | "socket" | "start";
 
@@ -219,8 +219,6 @@ interface TreeChoiceCommands {
   setPathAttribute: (attribute: PassiveAttribute) => Promise<BuildView>;
   /** Puts a tattoo or runegraft on a `PoE` 1 node, or removes it with `null`. */
   setNodeTattoo: (nodeId: number, name: string | null) => Promise<BuildView>;
-  /** The stat change of `setNodeTattoo`. */
-  previewNodeTattoo: (nodeId: number, name: string) => Promise<NodeDiffPreview>;
   /** Removes every tattoo and runegraft of the active tree spec. */
   removeAllTattoos: () => Promise<BuildView>;
   /** Sets the attribute of an allocated `PoE` 2 attribute node. */

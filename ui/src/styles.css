@@ -1886,30 +1886,6 @@ button.danger {
   color: var(--danger);
 }
 
-.mastery-panel {
-  position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  width: min(320px, 90%);
-  max-height: calc(100% - 1.5rem);
-  overflow-y: auto;
-  padding: 0.75rem;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.mastery-panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
 .mastery-options {
   display: flex;
   flex-direction: column;
@@ -1930,12 +1906,6 @@ button.danger {
 .mastery-option[aria-pressed="true"] {
   border-color: var(--accent);
   color: var(--accent);
-}
-
-.mastery-panel-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
 }
 
 .mastery-option-preview {

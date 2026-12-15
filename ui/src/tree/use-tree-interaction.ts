@@ -76,7 +76,7 @@ interface TreeCanvasProps {
   readonly onAllocatePath?:
     | ((nodeIds: readonly number[], weaponSet: AllocMode) => unknown)
     | undefined;
-  readonly onSetMasteryEffect?: ((nodeId: number, effectId: number | null) => void) | undefined;
+  readonly onSetMasteryEffect?: ((nodeId: number, effectId: number) => void) | undefined;
   readonly previewMasteryEffect?:
     | ((nodeId: number, effectId: number) => Promise<NodeDiffPreview>)
     | undefined;

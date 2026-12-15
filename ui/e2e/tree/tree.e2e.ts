@@ -8,10 +8,8 @@
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { chooseSocketJewel, expectSocketJewel } from "./socket-support";
-import { exerciseSetCrud, openSetManager, selectTreeSpec } from "../helpers/set-support";
-import { expect, test } from "@playwright/test";
 import {
+  centerTreeNode,
   expectCenteredNode,
   expectPassivePoints,
   expectSidebarStat,
@@ -22,6 +20,9 @@ import {
   readText,
   searchAndClickTreeNode,
 } from "../support";
+import { chooseSocketJewel, expectSocketJewel } from "./socket-support";
+import { exerciseSetCrud, openSetManager, selectTreeSpec } from "../helpers/set-support";
+import { expect, test } from "@playwright/test";
 import { openLethalPrideSearch } from "./timeless-support";
 import { saveBuildAs } from "../helpers/saved-builds";
 
@@ -92,26 +93,25 @@ test("filters nodes with PoB search syntax, negation, regex, and keyboard naviga
   await expect(canvas).toBeFocused();
 });
 
-test("allocates a Mastery node and selects, clears, and unallocates its mastery effect", async ({
+test("allocates a Mastery node with an effect, switches the effect, and unallocates it", async ({
   page,
 }) => {
   await openBuildOnTab(page, "Tree");
+  const canvas = page.getByLabel("Passive tree");
+  const mastery = await centerTreeNode(page, "mastery", "mastery 9");
+  const popup = page.getByRole("dialog", { name: "mastery 9" });
 
-  await searchAndClickTreeNode(page, "mastery", "mastery 9");
-  const panel = page.getByRole("complementary", { name: "Mastery effects for mastery 9" });
-  await expect(panel).toBeVisible();
-
-  await panel.getByRole("button", { name: "+50 to maximum Life" }).click();
+  await canvas.click({ position: mastery });
+  await popup.getByRole("button", { name: "+50 to maximum Life" }).click();
+  await expect(popup).toBeHidden();
   await expectSidebarStat(page, "Total Life", "4,270");
 
-  await panel.getByRole("button", { name: "+30 to Strength" }).click();
+  await canvas.click({ button: "right", position: mastery });
+  await popup.getByRole("button", { name: "+30 to Strength" }).click();
   await expectSidebarStat(page, "Strength", "250");
 
-  await panel.getByRole("button", { name: "Clear effect" }).click();
-  await expectSidebarStat(page, "Strength", "220");
-
-  await panel.getByRole("button", { name: "Unallocate mastery" }).click();
-  await expect(panel).toBeHidden();
+  await canvas.click({ position: mastery });
+  await expect(popup).toBeHidden();
   await expectSidebarStat(page, "Total Life", "4,210");
 });
 
@@ -237,21 +237,23 @@ test("finds a Timeless Jewel seed, sockets it, and undoes the edit", async ({ pa
   await expectSocketJewel(page, "Empty socket");
 
   const finder = await openLethalPrideSearch(page);
-  await finder.getByRole("button", { name: "Search Seeds" }).click();
+  await finder.getByRole("button", { exact: true, name: "Search" }).click();
 
   await expect(finder.getByRole("status")).toHaveText(
     "Scanned 4 seeds · 2 matches (showing top 2)",
   );
-  const results = finder.getByRole("table", { name: "Ranked seeds" });
-  await expect(results.getByRole("rowheader")).toHaveText(["10500", "12000"]);
-  const topSeed = results.getByRole("row", { name: /^10500/u });
-  await topSeed.getByText("1 match").click();
-  await expect(topSeed.getByText("notable 4 → Double Damage")).toBeVisible();
-  await expect(topSeed.getByText("5% chance to deal Double Damage")).toBeVisible();
+  const results = finder.getByRole("listbox", { name: "Search results" });
+  await expect(results.getByRole("option")).toHaveText(["10500:  1", "12000:  1"]);
+  const topSeed = results.getByRole("option", { name: /^10500:/u });
+  await expect(topSeed).toHaveAttribute("title", /notable 4/u);
+  await expect(topSeed).toHaveAttribute("title", /5% chance to deal Double Damage/u);
   // Upstream sockets a found jewel only with `Socket Jewel`.
-  await finder.getByRole("checkbox", { name: "Socket Jewel" }).check();
-  await topSeed.getByRole("button", { name: "Apply Seed" }).click();
+  await finder.getByRole("checkbox", { name: "Socket Jewel:" }).check();
+  await topSeed.dblclick();
 
+  // Like upstream, the finder stays open and greys the row of the added jewel.
+  await expect(topSeed).toHaveClass("muted");
+  await finder.getByRole("button", { name: "Cancel" }).click();
   await expect(finder).toBeHidden();
   const undo = page.getByRole("button", { name: "Undo" });
   await expect(undo).toBeEnabled();
@@ -269,7 +271,7 @@ test("finds a Timeless Jewel seed, sockets it, and undoes the edit", async ({ pa
   await expectSocketJewel(page, "Empty socket");
 });
 
-test("hides the Timeless Jewel Seed Finder in PoE 2", async ({ page }) => {
+test("hides Find a Timeless Jewel in PoE 2", async ({ page }) => {
   await openLoadedPoe2Build(page);
   await openTab(page, "Tree");
   await expect(page.getByLabel("Passive tree")).toBeVisible();

@@ -1,37 +1,30 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-array-as-prop, react-perf/jsx-no-new-function-as-prop */
 
-// The effect list is a small local component of the selector.
-/* oxlint-disable react/no-multi-comp */
-
-// Tauri `Option<u32>` arguments use JSON null.
-/* oxlint-disable unicorn/no-null */
-
-// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+// A short ternary picks the heading of the stat change.
+/* oxlint-disable eslint/no-ternary */
 
 import type { NodeDiffPreview, TreeNodeView } from "../../backend/types";
 import { ChoiceList } from "../choices/ChoiceList";
-import { ChoicePanel } from "../choices/ChoicePanel";
 import type { JSX } from "react";
+import { Modal } from "../../header/modals/Modal";
 import { useCallback } from "react";
 
 const NONE = 0;
 
 interface MasterySelectorProps {
   readonly node: TreeNodeView;
+  /** Whether the build has the mastery. The stat change then replaces its effect. */
+  readonly allocated: boolean;
   readonly activeEffectId: number | undefined;
-  readonly onSelectEffect: (nodeId: number, effectId: number | null) => void;
+  /** The effects that other masteries of the build have. */
+  readonly takenEffectIds: readonly number[];
+  readonly onSelectEffect: (nodeId: number, effectId: number) => void;
   readonly previewEffect?:
     | ((nodeId: number, effectId: number) => Promise<NodeDiffPreview>)
     | undefined;
-  readonly onUnallocate: (nodeId: number) => void;
   readonly onClose: () => void;
 }
-
-type EffectListProps = Pick<
-  MasterySelectorProps,
-  "activeEffectId" | "node" | "onSelectEffect" | "previewEffect"
->;
 
 /** The loader of the preview of an effect, when the app can show one. */
 function usePreviewLoader(
@@ -53,58 +46,38 @@ function usePreviewLoader(
   return load;
 }
 
-function EffectList(props: EffectListProps): JSX.Element {
-  const { activeEffectId, node, onSelectEffect, previewEffect } = props;
-  const preview = usePreviewLoader(node.id, previewEffect);
-  if (node.mastery_effects.length === NONE) {
-    return <p className="muted">No mastery effects available.</p>;
+/**
+ * The mastery popup of upstream `TreeTab:OpenMasteryPopup`: the effects that no other mastery
+ * has, as `stat / stat` lines, and Cancel. A click chooses an effect; a hover shows its stat
+ * change. Upstream opens no popup when no effect is left.
+ */
+function MasterySelector(props: MasterySelectorProps): JSX.Element | undefined {
+  const { node, allocated, activeEffectId, takenEffectIds, onSelectEffect, onClose } = props;
+  const preview = usePreviewLoader(node.id, props.previewEffect);
+  const effects = node.mastery_effects.filter(({ id }) => !takenEffectIds.includes(id));
+  if (effects.length === NONE) {
+    return undefined;
   }
   return (
-    <ChoiceList
-      choices={node.mastery_effects.map(({ id, stats }) => ({ id: String(id), lines: stats }))}
-      activeId={activeEffectId?.toString()}
-      scope={String(node.id)}
-      onSelect={(id) => {
-        onSelectEffect(node.id, Number(id));
-      }}
-      preview={preview}
-      previewHeading="Reallocating this node will give you"
-    />
-  );
-}
-
-/** Effect picker for a selected allocated mastery passive node. Ctrl+D hides the hover diff. */
-function MasterySelector(props: MasterySelectorProps): JSX.Element {
-  const { node, activeEffectId, onSelectEffect, onUnallocate, onClose } = props;
-  return (
-    <ChoicePanel label={`Mastery effects for ${node.name}`} title={node.name} onClose={onClose}>
-      <EffectList
-        activeEffectId={activeEffectId}
-        node={node}
-        onSelectEffect={onSelectEffect}
-        previewEffect={props.previewEffect}
+    <Modal title={node.name} onClose={onClose} closeButton={false}>
+      <ChoiceList
+        choices={effects.map(({ id, stats }) => ({ id: String(id), lines: [stats.join(" / ")] }))}
+        activeId={activeEffectId?.toString()}
+        scope={String(node.id)}
+        onSelect={(id) => {
+          onSelectEffect(node.id, Number(id));
+        }}
+        preview={preview}
+        previewHeading={
+          allocated ? "Reallocating this node will give you" : "Allocating this node will give you"
+        }
       />
-      <div className="mastery-panel-actions">
-        {activeEffectId !== undefined && (
-          <button
-            type="button"
-            onClick={() => {
-              onSelectEffect(node.id, null);
-            }}
-          >
-            Clear effect
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => {
-            onUnallocate(node.id);
-          }}
-        >
-          Unallocate mastery
+      <div className="modal-actions">
+        <button type="button" onClick={onClose}>
+          Cancel
         </button>
       </div>
-    </ChoicePanel>
+    </Modal>
   );
 }
 

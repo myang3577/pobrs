@@ -114,10 +114,9 @@ test("allocates Main and weapon set passives and keeps keystones on the main tre
   await wheelAllocMode(page, -100);
   await expect(band).toHaveText("Allocating Weapon set 2 Mode");
   await searchAndClickTreeNode(page, "Attribute", "Attribute");
-  await page
-    .getByRole("complementary", { name: "Choose attribute" })
-    .getByRole("button", { name: "Strength" })
-    .click();
+  const attributePopup = page.getByRole("dialog", { name: "Choose Attribute" });
+  await attributePopup.getByLabel("Attribute").selectOption({ label: "Strength" });
+  await attributePopup.getByRole("button", { name: "Allocate" }).click();
   await expect(setTwo).toHaveText("1 / 24");
 
   await searchAndClickTreeNode(page, "keystone 6", "keystone 6");
@@ -130,11 +129,12 @@ test("allocates Main and weapon set passives and keeps keystones on the main tre
 test("chooses and switches the attribute of a PoE 2 attribute node", async ({ page }) => {
   await openLoadedPoe2Build(page);
   await openTab(page, "Tree");
-  const picker = page.getByRole("complementary", { name: "Choose attribute" });
+  const picker = page.getByRole("dialog", { name: "Choose Attribute" });
 
   // A click asks for the attribute.
   await searchAndClickTreeNode(page, "Attribute", "Attribute");
-  await picker.getByRole("button", { name: "Strength" }).click();
+  await picker.getByLabel("Attribute").selectOption({ label: "Strength" });
+  await picker.getByRole("button", { name: "Allocate" }).click();
   await expect(picker).toBeHidden();
   await expectSidebarStat(page, "Strength", "225");
 
