@@ -5,7 +5,9 @@ import type { ItemsTabProps } from "./items-tab-props";
 import type { JSX } from "react";
 import { SharedItemList } from "../pool/shared/SharedItemList";
 import { UniqueBrowser } from "../uniques/UniqueBrowser";
+import { useDisplayItemScroll } from "./use-display-item-scroll";
 import type { useItemsTabState } from "../../use-items-tab";
+import { useRef } from "react";
 
 const FIRST_WEAPON_SET = 1;
 const NO_SOCKETS: NonNullable<ItemsTabProps["build"]>["jewel_sockets"] = [];
@@ -32,8 +34,10 @@ function ItemsLayout({
   const { build, edits, loaded } = tab;
   const canEdit = build !== undefined;
   const { openers } = view;
+  const panelRef = useRef<HTMLElement>(null);
+  useDisplayItemScroll(panelRef, build !== undefined && build.display_item !== null);
   return (
-    <section aria-label="Items" className="tab-panel">
+    <section ref={panelRef} aria-label="Items" className="tab-panel">
       <div className="items-layout">
         <EquipmentColumn
           tab={tab}
