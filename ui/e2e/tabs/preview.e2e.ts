@@ -11,7 +11,7 @@ const LIFE_FLASK_TEXT = "Rarity: MAGIC\nDivine Life Flask\nRecovers 2400 Life ov
 async function openPreviewWithInactiveFlask(page: Page): Promise<void> {
   await openBuildOnTab(page, "Items");
   await equipCustomItem(page, "Flask 1", LIFE_FLASK_TEXT);
-  await page.getByRole("checkbox", { name: "Active Flask 1" }).uncheck();
+  await page.getByRole("checkbox", { name: "Activate Flask 1" }).uncheck();
   await openTab(page, "Preview");
 }
 
