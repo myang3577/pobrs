@@ -28,7 +28,7 @@ function StatCompareTooltip({
   heading,
   children,
 }: StatCompareTooltipProps): JSX.Element | undefined {
-  const deltas = useSkillEditPreview(kind, groupIndex, gemIndex);
+  const deltas = useSkillEditPreview(kind, [groupIndex, gemIndex]);
   const showDiffs = useShowDiffs();
   const changes = deltas?.length ?? NONE;
   if (children === undefined && (!showDiffs || changes === NONE)) {

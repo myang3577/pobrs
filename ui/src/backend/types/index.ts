@@ -3,10 +3,8 @@
 
 import type {
   AddGemInput,
-  GemOption,
   GemOptions,
-  GemRankingResult,
-  RankGemsInput,
+  ReplaceGemInput,
   SkillChoices,
   SkillGroupView,
   UpdateGemInput,
@@ -331,8 +329,6 @@ interface IpcClient extends TopicCommands {
   /** The stat change of toggling the custom modifier block at `index` to `enabled`. */
   previewCustomModBlock: (index: number, enabled: boolean) => Promise<readonly StatDelta[]>;
   listRunes: (game: Game) => Promise<readonly RuneOption[]>;
-  /** The gems of the game, sorted by name. Empty when its data is not loaded. */
-  listGems: (game: Game) => Promise<readonly GemOption[]>;
   /** The edit commands return the updated build view, calculated again. */
   togglePassiveNode: (nodeId: number, weaponSet: AllocMode) => Promise<BuildView>;
   /** Unallocates all nodes except the class starts in one undoable edit. */
@@ -357,8 +353,6 @@ interface IpcClient extends TopicCommands {
   importTreeUrl: (url: string, title: string) => Promise<BuildView>;
   /** Compares two passive tree specs of the active build by 1-based position. */
   compareTreeSpecs: (baseSpecIndex: number, targetSpecIndex: number) => Promise<TreeSpecDiff>;
-  /** The stat change of adding each compatible support gem to a skill group. */
-  rankGems: (input: RankGemsInput) => Promise<GemRankingResult>;
   /** Replaces the active build with a clean level 1 build of the game. */
   newBuild: (game: Game) => Promise<BuildView>;
   setMainSocketGroup: (mainSocketGroup: number) => Promise<BuildView>;
@@ -422,6 +416,8 @@ interface IpcClient extends TopicCommands {
   addSkillGroup: (label: string | null, slot: string | null) => Promise<BuildView>;
   removeSkillGroup: (groupIndex: number) => Promise<BuildView>;
   addGem: (input: AddGemInput) => Promise<BuildView>;
+  /** Replaces a gem of a group with another gem. It keeps the quality, count, and states. */
+  replaceGem: (input: ReplaceGemInput) => Promise<BuildView>;
   removeGem: (groupIndex: number, gemIndex: number) => Promise<BuildView>;
   updateGem: (input: UpdateGemInput) => Promise<BuildView>;
   updateSkillGroup: (input: UpdateSkillGroupInput) => Promise<BuildView>;
@@ -522,6 +518,7 @@ export type {
   GemOption,
   GemView,
   RankGemsInput,
+  ReplaceGemInput,
   GemRankEntry,
   GemRankStat,
   GemRankingResult,

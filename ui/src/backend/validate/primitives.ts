@@ -257,7 +257,6 @@ export {
   parseBooleanMap,
   parseGameValue,
   parseGemColor,
-  parseGemListing,
   parseGemOptions,
   parseNumberArray,
   parseNumberMap,

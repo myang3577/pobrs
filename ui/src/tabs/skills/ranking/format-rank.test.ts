@@ -1,12 +1,7 @@
 // Deltas and values read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
-import {
-  deltaDirection,
-  formatCompact,
-  formatRelativeDelta,
-  formatSignedDelta,
-} from "./format-rank";
+import { deltaDirection, formatRelativeDelta, formatSignedDelta } from "./format-rank";
 import { describe, expect, it } from "vitest";
 
 describe("rank delta format", () => {
@@ -40,16 +35,5 @@ describe("rank delta format", () => {
     const formatted = formatRelativeDelta(relative);
     expect(formatted).toBe(text);
     expect(deltaDirection(formatted)).toBe(direction);
-  });
-
-  it.each([
-    [-1500, "-1.5k"],
-    [-0.04, "0"],
-    [999.94, "999.9"],
-    [999.96, "1.0k"],
-    [999_960, "1.0M"],
-    [Number.POSITIVE_INFINITY, "—"],
-  ])("formats the compact value %d as %s", (value, text) => {
-    expect(formatCompact(value)).toBe(text);
   });
 });

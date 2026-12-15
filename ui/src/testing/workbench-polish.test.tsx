@@ -129,12 +129,12 @@ describe("workbench items, skills, header, and tree polish", () => {
     const client = await openLoadedBuild();
     await addGroupInSkillsTab("Aura", "Helmet");
 
-    fireEvent.change(screen.getByLabelText("Gem name for Aura"), { target: { value: "Vitality" } });
-    fireEvent.change(screen.getByLabelText("Gem level for Aura"), { target: { value: "21" } });
-    fireEvent.change(screen.getByLabelText("Gem quality for Aura"), { target: { value: "20" } });
-    expect(screen.getAllByRole("button", { name: "+ Add Gem" })).toHaveLength(1);
-    fireEvent.submit(screen.getByLabelText("Gem name for Aura"));
-    await screen.findByText("Vitality");
+    const gemName = screen.getByRole("combobox", { name: "Gem name for Aura" });
+    fireEvent.focus(gemName);
+    fireEvent.change(gemName, { target: { value: "Arc" } });
+    await screen.findByRole("option", { name: "Arc" });
+    fireEvent.keyDown(gemName, { key: "Enter" });
+    await screen.findByRole("combobox", { name: "Gem name of Arc" });
 
     fireEvent.click(screen.getByLabelText("Include Aura in Full DPS"));
     fireEvent.change(screen.getByLabelText("Main skill"), { target: { value: "2" } });

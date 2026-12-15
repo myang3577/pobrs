@@ -19,6 +19,7 @@ import type {
   LoadoutSelection,
   PartyEdit,
   RankGemsInput,
+  ReplaceGemInput,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
   SetKind,
@@ -55,13 +56,13 @@ import {
   parseRuneOptions,
   parseUniqueItemOptions,
 } from "./validate/item-craft/item-lists";
+import { parseGemLevel, parseGemRankingResult } from "./validate/gems";
 import type { Invoke } from "./ipc-commands";
 import { createBuildFileCommands } from "./build-files/commands";
 import { createItemCommands } from "./ipc-item-commands";
 import { createMockClient } from "./mock-backend";
 import { parseGameAssetManifest } from "./validate/assets";
 import { parseGemOptions } from "./validate/primitives";
-import { parseGemRankingResult } from "./validate/gems";
 
 interface TauriGlobal {
   readonly __TAURI_INTERNALS__?: { readonly invoke: Invoke };
@@ -78,6 +79,7 @@ type EditCommands = Omit<
   | keyof BuildFileCommands
   | "getAppStatus"
   | "getBuildView"
+  | "getChosenGemLevel"
   | "getGameAssetManifest"
   | "getSidebarBreakdown"
   | "getStatBreakdown"
@@ -138,6 +140,7 @@ function createEditCommands(invoke: Invoke): EditCommands {
     removeSkillGroup: async (groupIndex: number) => edit("remove_skill_group", { groupIndex }),
     renameSet: async (kind: SetKind, setId: number, title: string) =>
       edit("rename_set", { kind, setId, title }),
+    replaceGem: async (input: ReplaceGemInput) => edit("replace_gem", { ...input }),
     setActiveConfigSet: async (setId: number) => edit("set_active_config_set", { setId }),
     setActiveItemSet: async (setId: number) => edit("set_active_item_set", { setId }),
     setActiveSkillSet: async (setId: number) => edit("set_active_skill_set", { setId }),
@@ -182,6 +185,8 @@ function createTauriClient(invoke: Invoke): IpcClient {
     getAppStatus: async () => parseAppStatus(await invoke("get_app_status"), "get_app_status"),
     getBuildView: async () =>
       parseOptionalBuildView(await invoke("get_build_view"), "get_build_view"),
+    getChosenGemLevel: async (gemId: string) =>
+      parseGemLevel(await invoke("get_chosen_gem_level", { gemId }), "get_chosen_gem_level"),
     getGameAssetManifest: async (game: Game) =>
       parseGameAssetManifest(
         await invoke("get_game_asset_manifest", { game }),
@@ -240,11 +245,8 @@ function createTauriClient(invoke: Invoke): IpcClient {
         await invoke("preview_custom_mod_block", { enabled, index }),
         "preview_custom_mod_block",
       ),
-    rankGems: async ({ groupIndex, level, quality, stat }: RankGemsInput) =>
-      parseGemRankingResult(
-        await invoke("rank_gems", { groupIndex, level, quality, stat }),
-        "rank_gems",
-      ),
+    rankGems: async ({ gemIndex, groupIndex, stat }: RankGemsInput) =>
+      parseGemRankingResult(await invoke("rank_gems", { gemIndex, groupIndex, stat }), "rank_gems"),
     rankItems: async (stat: string, texts: readonly string[], slot: string | null) =>
       parseRanking(await invoke("rank_items", { slot, stat, texts }), "rank_items"),
     switchGame: async (game: Game) =>

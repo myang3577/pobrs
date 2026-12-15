@@ -209,7 +209,8 @@ describe("ipc client", () => {
     await client.toggleFlask("Flask 1");
     await client.addSkillGroup("Aura", "Helmet");
     await client.removeSkillGroup(1);
-    await client.addGem({ groupIndex: 0, level: 20, nameSpec: "Fireball", quality: 20 });
+    await client.addGem({ groupIndex: 0, nameSpec: "Fireball" });
+    await client.replaceGem({ gemIndex: 0, groupIndex: 0, nameSpec: "Arc" });
     await client.updateGem({ gemIndex: 1, groupIndex: 0, level: 21 });
     await client.updateGem({ gemIndex: 1, groupIndex: 0, quality: 10 });
     await client.setSkillGroupFullDps(0, true);
@@ -250,7 +251,8 @@ describe("ipc client", () => {
       ["toggle_flask", { slot: "Flask 1" }],
       ["add_skill_group", { label: "Aura", slot: "Helmet" }],
       ["remove_skill_group", { groupIndex: 1 }],
-      ["add_gem", { groupIndex: 0, level: 20, nameSpec: "Fireball", quality: 20 }],
+      ["add_gem", { groupIndex: 0, nameSpec: "Fireball" }],
+      ["replace_gem", { gemIndex: 0, groupIndex: 0, nameSpec: "Arc" }],
       ["update_gem", { gemIndex: 1, groupIndex: 0, patch: { level: 21 } }],
       ["update_gem", { gemIndex: 1, groupIndex: 0, patch: { quality: 10 } }],
       ["set_skill_group_full_dps", { groupIndex: 0, includeInFullDps: true }],

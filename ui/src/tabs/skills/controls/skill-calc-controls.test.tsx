@@ -130,6 +130,7 @@ function renderGroupCard(
       onUpdateGroup={onUpdateGroup}
       onAddGem={noop}
       onRemoveGem={noop}
+      onReplaceGem={noop}
       onUpdateGem={noop}
     />,
   );
@@ -264,7 +265,7 @@ describe("group Enabled toggle", () => {
     const load = vi.fn<PreviewSkillEdit>().mockResolvedValue([LOSS]);
     const onToggleGroup = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
     render(
-      <SkillEditPreviewContext value={{ load, revision: 1 }}>
+      <SkillEditPreviewContext value={{ load, loadGemLevel: undefined, revision: 1 }}>
         <GroupEnabledToggle
           game={game}
           enabled={enabled}

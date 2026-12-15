@@ -1,24 +1,21 @@
 // Inline objects in props keep the fixtures short.
 /* oxlint-disable react-perf/jsx-no-new-object-as-prop */
 
-// Null values mirror Rust Option<T> payloads.
-/* oxlint-disable unicorn/no-null */
-
 // Indexes read clearer as literals.
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { Game, GemColor, GemView, GroupGemStates, StatDelta } from "../../../backend/types";
+import type { Game, GemColor, GemView, StatDelta } from "../../../../backend/types";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { GemList } from "./GemList";
-import { GemRow } from "./GemRow";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { GemRow } from "../GemRow";
 import type { Mock } from "vitest";
-import type { PreviewSkillEdit } from "../preview/skill-edit-preview";
+import type { PreviewSkillEdit } from "../../preview/skill-edit-preview";
 import type { ReactNode } from "react";
-import { SkillEditPreviewContext } from "../preview/skill-edit-preview";
-import { plainGem } from "../../../testing/fixtures/gems";
+import { SkillEditPreviewContext } from "../../preview/skill-edit-preview";
+import { plainGem } from "../../../../testing/fixtures/gems";
 import { readFileSync } from "node:fs";
+import { stubGemSlotSource } from "../../../../testing/test-support";
 
 async function ok(): Promise<boolean> {
   await Promise.resolve();
@@ -37,7 +34,9 @@ const LOSS: StatDelta = {
 function withPreview(children: ReactNode): ReactNode {
   const load = vi.fn<PreviewSkillEdit>().mockResolvedValue([LOSS]);
   return (
-    <SkillEditPreviewContext value={{ load, revision: 1 }}>{children}</SkillEditPreviewContext>
+    <SkillEditPreviewContext value={{ load, loadGemLevel: undefined, revision: 1 }}>
+      {children}
+    </SkillEditPreviewContext>
   );
 }
 
@@ -53,12 +52,8 @@ function isDisabled(element: HTMLElement): boolean {
   return element.hasAttribute("disabled");
 }
 
-function headers(): string[] {
-  return screen.getAllByRole("columnheader").map((header) => header.textContent);
-}
-
-function nameCell(name: string): HTMLElement | null {
-  return screen.getByRole("button", { name }).closest("td");
+function nameBox(name: string): HTMLElement {
+  return screen.getByRole("combobox", { name: `Gem name of ${name}` });
 }
 
 function renderGem(gem: GemView, game: Game = "poe2", matchesSocket = false): Mock {
@@ -69,7 +64,9 @@ function renderGem(gem: GemView, game: Game = "poe2", matchesSocket = false): Mo
         <tbody>
           <GemRow
             game={game}
+            source={stubGemSlotSource(game)}
             gem={gem}
+            groupTitle="Main"
             groupIndex={0}
             gemIndex={1}
             highlighted={false}
@@ -97,7 +94,7 @@ describe("gem row", () => {
     });
     expect(cellSummary()).toStrictEqual([
       "Remove gem Spark",
-      "Spark",
+      "Gem name of Spark",
       "Level of Spark",
       "Quality of Spark",
       "Enable gem Spark",
@@ -148,8 +145,15 @@ describe("gem row", () => {
       screen.getByLabelText("Level of Doom Blast"),
       screen.getByLabelText("Quality of Doom Blast"),
       screen.getByRole("button", { name: "Remove gem Doom Blast" }),
+      nameBox("Doom Blast"),
     ];
-    expect(controls.map((control) => isDisabled(control))).toStrictEqual([true, true, true, true]);
+    expect(controls.map((control) => isDisabled(control))).toStrictEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
     expect(screen.queryByLabelText("Count of Doom Blast")).toBeNull();
   });
 
@@ -168,7 +172,7 @@ function qualityColors(game: Game, color: GemColor, matchesSocket: boolean): str
 
 // Vitest does not load CSS imports, so these tests add the style sheets to the document.
 describe("gem quality frame", () => {
-  const sheets = ["../../../styles.css", "../skill-group.css"].map((path) => {
+  const sheets = ["../../../../styles.css", "../../skill-group.css"].map((path) => {
     const style = document.createElement("style");
     style.textContent = readFileSync(new URL(path, import.meta.url), "utf8");
     return style;
@@ -199,12 +203,12 @@ describe("gem quality frame", () => {
 });
 
 describe("gem row tooltips", () => {
-  it("opens the gem tooltip with keyboard focus on the gem name", () => {
+  it("shows the gem tooltip while the pointer is on the closed gem name", () => {
     renderGem(plainGem("Doom Blast"));
-    const name = screen.getByRole("button", { name: "Doom Blast" });
-    fireEvent.focus(name);
+    const name = nameBox("Doom Blast");
+    fireEvent.mouseEnter(name);
     expect(screen.getByRole("tooltip").textContent).toContain("Doom Blast");
-    fireEvent.blur(name);
+    fireEvent.mouseLeave(name);
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
@@ -221,77 +225,5 @@ describe("gem row tooltips", () => {
     fireEvent.mouseEnter(screen.getByLabelText("Quality of Spark"));
     const tooltip = await screen.findByRole("tooltip");
     expect(tooltip.textContent).toContain("Setting to 20 quality will give you:");
-  });
-});
-
-const STATES: GroupGemStates = {
-  active_skills: [
-    {
-      effects: [
-        {
-          base_level: 20,
-          base_quality: 0,
-          color: "int",
-          gem: 0,
-          level: 20,
-          name: "Arc",
-          quality: 0,
-        },
-        {
-          base_level: 20,
-          base_quality: 0,
-          color: "int",
-          gem: 2,
-          level: 20,
-          name: "Spell Echo",
-          quality: 0,
-        },
-      ],
-      minion: null,
-    },
-  ],
-  gems: [],
-};
-
-const ARC: readonly GemView[] = [plainGem("Arc")];
-const NO_MATCHES: readonly boolean[] = [];
-const LINKED: readonly GemView[] = [
-  plainGem("Arc"),
-  plainGem("Spark"),
-  { ...plainGem("Spell Echo Support"), is_support: true },
-];
-
-function renderList(game: Game, gems: readonly GemView[], states?: GroupGemStates): void {
-  render(
-    <GemList
-      game={game}
-      gems={gems}
-      groupIndex={0}
-      socketMatches={NO_MATCHES}
-      states={states}
-      onToggleGem={ok}
-      onUpdateGem={ok}
-      onRemoveGem={ok}
-    />,
-  );
-}
-
-describe("gem list", () => {
-  it("has the upstream column headers, with Corrupt: only in PoE 2", () => {
-    renderList("poe1", ARC);
-    expect(headers()).toStrictEqual(["Gem name:", "Level:", "Quality:", "Enabled:", "Count:"]);
-    cleanup();
-    renderList("poe2", ARC);
-    expect(headers()).toContain("Corrupt:");
-  });
-
-  it("highlights the gems that the hovered gem supports or that support it", () => {
-    renderList("poe1", LINKED, STATES);
-    fireEvent.mouseEnter(screen.getByRole("button", { name: "Arc" }));
-    expect(nameCell("Spell Echo Support")?.className).toContain("gem-supporting");
-    expect(nameCell("Spark")?.className).not.toContain("gem-supporting");
-    expect(nameCell("Arc")?.className).not.toContain("gem-supporting");
-    fireEvent.mouseLeave(screen.getByRole("button", { name: "Arc" }));
-    expect(nameCell("Spell Echo Support")?.className).not.toContain("gem-supporting");
   });
 });

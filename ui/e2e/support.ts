@@ -198,7 +198,6 @@ export {
   centerTreeNode,
   chooseConfigEntry,
   equipCustomItem,
-  escapeRegExp,
   expectCenteredNode,
   expectPassivePoints,
   expectSidebarStat,

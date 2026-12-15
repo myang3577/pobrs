@@ -13,7 +13,7 @@ describe("build planner note editors", () => {
     await importBuild(POE2_XML);
     const setNote = vi.spyOn(client, "setBuildPlannerNote");
     openTab("Skills");
-    const gem = await screen.findByRole("button", { name: "Cleave" });
+    const gem = await screen.findByRole("combobox", { name: "Gem name of Cleave" });
     fireEvent.contextMenu(gem);
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.contextMenu(gem, { shiftKey: true });

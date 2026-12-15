@@ -50,6 +50,10 @@ function pastedCorruption(
   return gem?.corruption ?? "none";
 }
 
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
 /** Appends the pasted group like upstream `PasteSocketGroup`. */
 function pasteSkillGroup(build: BuildView, paste: SkillGroupPaste): BuildView {
   if (paste.gems.length === 0) {
@@ -63,8 +67,6 @@ function pasteSkillGroup(build: BuildView, paste: SkillGroupPaste): BuildView {
       nameSpec: gem.name_spec,
       ...(gem.gem_id !== undefined && gem.gem_id !== null && { gemId: gem.gem_id }),
       ...(gem.skill_id !== undefined && gem.skill_id !== null && { skillId: gem.skill_id }),
-      level: gem.level,
-      quality: gem.quality,
     });
   }
   return updateGroup(withGems, groupIndex, (group) => {
@@ -73,6 +75,8 @@ function pasteSkillGroup(build: BuildView, paste: SkillGroupPaste): BuildView {
       corruption: pastedCorruption(build, paste.gems[index]),
       count: Math.max(1, paste.gems[index]?.count ?? 1),
       enabled: paste.gems[index]?.enabled ?? true,
+      level: clamp(paste.gems[index]?.level ?? gem.level ?? 1, 1, 40),
+      quality: clamp(paste.gems[index]?.quality ?? gem.quality ?? 0, 0, 100),
     }));
     return {
       ...group,

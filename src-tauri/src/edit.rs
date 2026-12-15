@@ -124,10 +124,17 @@ impl DesktopState {
         &self,
         group_index: usize,
         pick: &GemPick<'_>,
-        level: Option<u32>,
-        quality: Option<u32>,
     ) -> Result<BuildView, String> {
-        self.edit(|state| state.add_gem(group_index, pick, level, quality))
+        self.edit(|state| state.add_gem(group_index, pick))
+    }
+
+    pub(crate) fn replace_gem(
+        &self,
+        group_index: usize,
+        gem_index: usize,
+        pick: &GemPick<'_>,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.replace_gem(group_index, gem_index, pick))
     }
 
     pub(crate) fn remove_gem(
@@ -305,17 +312,42 @@ pub(crate) async fn add_gem(
     name_spec: String,
     gem_id: Option<String>,
     skill_id: Option<String>,
-    level: Option<u32>,
-    quality: Option<u32>,
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
-        let pick = GemPick {
-            name: &name_spec,
-            gem_id: gem_id.as_deref(),
-            skill_id: skill_id.as_deref(),
-        };
-        desktop.add_gem(group_index, &pick, level, quality)
+        desktop.add_gem(
+            group_index,
+            &gem_pick(&name_spec, gem_id.as_deref(), skill_id.as_deref()),
+        )
+    })
+    .await
+}
+
+/// The gem that a gem combobox picked, by its name and ids.
+const fn gem_pick<'a>(
+    name_spec: &'a str,
+    gem_id: Option<&'a str>,
+    skill_id: Option<&'a str>,
+) -> GemPick<'a> {
+    GemPick {
+        name: name_spec,
+        gem_id,
+        skill_id,
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn replace_gem(
+    group_index: usize,
+    gem_index: usize,
+    name_spec: String,
+    gem_id: Option<String>,
+    skill_id: Option<String>,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        let pick = gem_pick(&name_spec, gem_id.as_deref(), skill_id.as_deref());
+        desktop.replace_gem(group_index, gem_index, &pick)
     })
     .await
 }

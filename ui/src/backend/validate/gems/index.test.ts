@@ -17,19 +17,12 @@ import { parseBuildView } from "../build-view";
 
 const COMMAND = "rank_gems";
 const ENTRY = {
-  color: "int",
   delta: 142_300,
   gem_id: "Metadata/Items/Gems/SupportGemControlledDestruction",
   is_support: true,
-  level: 20,
-  listing: "listed",
   name: "Controlled Destruction Support",
-  quality: 0,
-  relative_delta: 0.25,
-  skill_id: "SupportControlledDestruction",
-  tags: ["spell", "support"],
 };
-const RANKING = { baseline_value: 569_200, entries: [ENTRY], group_index: 1, stat: "combined_dps" };
+const RANKING = { entries: [ENTRY], gem_index: 2, group_index: 1, stat: "combined_dps" };
 
 function withEntry(patch: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
   return { ...RANKING, entries: [{ ...ENTRY, ...patch }] };
@@ -40,31 +33,28 @@ afterEach(() => {
 });
 
 describe("gem ranking IPC", () => {
-  it("sends camelCase arguments with null overrides and reads the ranking", async () => {
+  it("sends camelCase arguments and reads the ranking", async () => {
     const invoke = vi.fn<(cmd: string, args?: Record<string, unknown>) => Promise<unknown>>();
     invoke.mockResolvedValue(RANKING);
     Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
 
     const client = createIpcClient();
-    const input = { groupIndex: 1, level: null, quality: 20, stat: "combined_dps" } as const;
+    const input = { gemIndex: 2, groupIndex: 1, stat: "combined_dps" } as const;
     await expect(client.rankGems(input)).resolves.toStrictEqual(RANKING);
-    expect(invoke).toHaveBeenCalledExactlyOnceWith(COMMAND, {
-      groupIndex: 1,
-      level: null,
-      quality: 20,
-      stat: "combined_dps",
-    });
+    expect(invoke).toHaveBeenCalledExactlyOnceWith(COMMAND, input);
+  });
+
+  it("reads an entry without a delta", () => {
+    const parsed = parseGemRankingResult(withEntry({ delta: null }), COMMAND);
+    expect(parsed.entries[0]?.delta).toBeNull();
   });
 
   it.each([
     [{ ...RANKING, stat: "life" }, "expected 'stat' to be a gem rank stat"],
-    [{ ...RANKING, baseline_value: Number.NaN }, "expected 'baseline_value' to be a finite number"],
     [{ ...RANKING, group_index: -1 }, "expected 'group_index' to be a non-negative integer"],
+    [{ ...RANKING, gem_index: 0.5 }, "expected 'gem_index' to be a non-negative integer"],
     [withEntry({ delta: Infinity }), "expected 'delta' to be a finite number"],
-    [withEntry({ relative_delta: "big" }), "expected 'relative_delta' to be a finite number"],
-    [withEntry({ level: 20.5 }), "expected 'level' to be a non-negative integer"],
-    [withEntry({ quality: -1 }), "expected 'quality' to be a non-negative integer"],
-    [withEntry({ color: "red" }), "expected 'color' to be str, dex, int, or none"],
+    [withEntry({ is_support: "yes" }), "expected 'is_support' to be a boolean"],
   ])("rejects an invalid response %#", (payload, message) => {
     expect(() => parseGemRankingResult(payload, COMMAND)).toThrow(message);
   });

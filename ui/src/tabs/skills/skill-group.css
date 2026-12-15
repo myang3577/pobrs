@@ -42,14 +42,6 @@
   width: 300px;
 }
 
-.gem-name-cell > .gem-hover-preview {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  z-index: 20;
-  pointer-events: none;
-}
-
 /* A gem that the hovered gem supports or that supports it (`CheckSupporting`). */
 .gem-name-cell.gem-supporting {
   background: color-mix(in srgb, var(--ok) 25%, transparent);

@@ -154,39 +154,31 @@ fn cached(
 ) -> Result<Option<GemRankingResult>, String> {
     state
         .lock()?
-        .cached_gem_ranking(0, stat, None, None)
+        .cached_gem_ranking(0, 1, stat)
         .map_err(|err| err.to_string())
 }
 
 #[test]
 fn gem_ranking_serializes_entries_by_descending_delta() -> TestResult {
     let state = ranking_state()?;
-    let result = state.rank_gems(0, GemRankStat::CombinedDps, Some(3), Some(10))?;
+    let result = state.rank_gems(0, 1, GemRankStat::CombinedDps)?;
 
     let json = serde_json::to_value(&result)?;
-    assert_eq!(json["group_index"], 0);
+    assert_eq!(
+        (json["group_index"].as_u64(), json["gem_index"].as_u64()),
+        (Some(0), Some(1))
+    );
     assert_eq!(json["stat"], "combined_dps");
-    assert!(result.baseline_value > 0.0);
     let names: Vec<&str> = result.entries.iter().map(|e| e.name.as_str()).collect();
     assert_eq!(names, ["Controlled", "Added", "Weaken"]);
     let first = &json["entries"][0];
-    assert_eq!(first["skill_id"], "Controlled");
     assert_eq!(first["gem_id"], "Gems/Controlled");
-    assert_eq!(
-        (first["level"].as_u64(), first["quality"].as_u64()),
-        (Some(3), Some(10))
-    );
-    let top = &result.entries[0];
-    assert!((top.relative_delta - top.delta / result.baseline_value).abs() < 1e-12);
-    assert!(result.entries[2].delta < 0.0);
+    assert_eq!(first["is_support"], true);
+    assert!(first["delta"].as_f64().is_some_and(|delta| delta > 0.0));
+    assert!(result.entries[2].delta.is_some_and(|delta| delta < 0.0));
 
-    assert!(state.rank_gems(1, GemRankStat::Ehp, None, None).is_err());
-    assert!(state.rank_gems(0, GemRankStat::Ehp, Some(0), None).is_err());
-    assert!(
-        state
-            .rank_gems(0, GemRankStat::Ehp, None, Some(31))
-            .is_err()
-    );
+    assert!(state.rank_gems(1, 0, GemRankStat::Ehp).is_err());
+    assert!(state.rank_gems(0, 2, GemRankStat::Ehp).is_err());
     Ok(())
 }
 
@@ -199,7 +191,7 @@ fn gem_ranking_needs_the_game_data_of_the_build() -> TestResult {
 </PathOfBuilding>"#,
     )?;
     assert_eq!(
-        state.rank_gems(0, GemRankStat::CombinedDps, None, None),
+        state.rank_gems(0, 0, GemRankStat::CombinedDps),
         Err(AppError::BundleNotLoaded(Game::Poe1).to_string())
     );
     Ok(())
@@ -208,11 +200,11 @@ fn gem_ranking_needs_the_game_data_of_the_build() -> TestResult {
 #[test]
 fn gem_ranking_of_an_older_build_state_is_not_cached() -> TestResult {
     let state = ranking_state()?;
-    let snapshot = state.lock()?.gem_ranking_snapshot(0, None, None)?;
+    let snapshot = state.lock()?.gem_ranking_snapshot(0, 1)?;
     let batch = snapshot.compute_batch(GemRankStat::CombinedDps)?;
 
-    state.add_gem(0, &GemPick::named("Controlled"), Some(5), Some(0))?;
-    let current = state.rank_gems(0, GemRankStat::CombinedDps, None, None)?;
+    state.add_gem(0, &GemPick::named("Controlled"))?;
+    let current = state.rank_gems(0, 1, GemRankStat::CombinedDps)?;
     state.lock()?.store_gem_ranking(&batch);
     assert_eq!(
         cached(&state, GemRankStat::CombinedDps)?,
@@ -227,18 +219,15 @@ fn gem_ranking_is_cached_for_every_stat_until_a_skill_edit() -> TestResult {
     let state = ranking_state()?;
     assert_eq!(cached(&state, GemRankStat::CombinedDps)?, None);
 
-    let dps = state.rank_gems(0, GemRankStat::CombinedDps, None, None)?;
+    let dps = state.rank_gems(0, 1, GemRankStat::CombinedDps)?;
     assert_eq!(cached(&state, GemRankStat::CombinedDps)?, Some(dps.clone()));
-    assert_eq!(
-        state.rank_gems(0, GemRankStat::CombinedDps, None, None)?,
-        dps
-    );
+    assert_eq!(state.rank_gems(0, 1, GemRankStat::CombinedDps)?, dps);
     let hit = cached(&state, GemRankStat::HitDps)?.ok_or("hit DPS is not cached")?;
-    assert_eq!(state.rank_gems(0, GemRankStat::HitDps, None, None)?, hit);
+    assert_eq!(state.rank_gems(0, 1, GemRankStat::HitDps)?, hit);
 
-    state.add_gem(0, &GemPick::named("Controlled"), Some(5), Some(0))?;
+    state.add_gem(0, &GemPick::named("Controlled"))?;
     assert_eq!(cached(&state, GemRankStat::CombinedDps)?, None);
-    let after = state.rank_gems(0, GemRankStat::CombinedDps, None, None)?;
+    let after = state.rank_gems(0, 1, GemRankStat::CombinedDps)?;
     let names: Vec<&str> = after.entries.iter().map(|e| e.name.as_str()).collect();
     assert_eq!(
         names,
@@ -284,5 +273,20 @@ fn gem_tooltip_and_gem_view_color_come_from_the_game_data() -> TestResult {
     assert_eq!(gems[1].color, None);
     let json = serde_json::to_value(&gems[1])?;
     assert!(json.get("color").is_none());
+    Ok(())
+}
+
+#[test]
+fn replace_gem_updates_the_view_and_undoes() -> TestResult {
+    let state = ranking_state()?;
+    let replaced = state.replace_gem(0, 0, &GemPick::named("Controlled"))?;
+    assert_eq!(replaced.skills[0].gems.len(), 1);
+    assert_eq!(replaced.skills[0].gems[0].name_spec, "Controlled");
+
+    let undone = state.undo_build()?;
+    assert_eq!(undone.skills[0].gems[0].name_spec, "Firebolt");
+
+    assert!(state.replace_gem(0, 1, &GemPick::named("Added")).is_err());
+    assert!(state.replace_gem(0, 0, &GemPick::named("Unknown")).is_err());
     Ok(())
 }

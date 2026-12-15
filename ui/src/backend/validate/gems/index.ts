@@ -1,4 +1,5 @@
-// Validators of the gem tooltip, gem ranking, and skill group weapon set payloads.
+// Validators of the gem tooltip, gem ranking, chosen gem level, and skill group weapon set
+// Payloads.
 
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
 /* oxlint-disable unicorn/no-null */
@@ -29,7 +30,6 @@ import {
   expectString,
   invalidResponse,
   parseGemColor,
-  parseGemListing,
   parseStringArray,
 } from "../primitives";
 import type { JsonObject } from "../primitives";
@@ -55,17 +55,10 @@ function isGemRankStat(value: unknown): value is GemRankStat {
 function parseGemRankEntry(value: unknown, command: string, index: number): GemRankEntry {
   const obj = expectRecord(value, command, `entries[${index}]`);
   return {
-    color: parseGemColor(obj, command),
-    delta: expectNumber(obj, "delta", command),
+    delta: expectNullableNumber(obj, "delta", command),
     gem_id: expectString(obj, "gem_id", command),
     is_support: expectBoolean(obj, "is_support", command),
-    level: expectCount(obj, "level", command),
-    listing: parseGemListing(obj, command),
     name: expectString(obj, "name", command),
-    quality: expectCount(obj, "quality", command),
-    relative_delta: expectNumber(obj, "relative_delta", command),
-    skill_id: expectString(obj, "skill_id", command),
-    tags: parseStringArray(obj, "tags", command),
   };
 }
 
@@ -77,10 +70,10 @@ function parseGemRankingResult(value: unknown, command: string): GemRankingResul
     throw invalidResponse(command, "expected 'stat' to be a gem rank stat");
   }
   return {
-    baseline_value: expectNumber(obj, "baseline_value", command),
     entries: expectArray(obj, "entries", command).map((entry, idx) =>
       parseGemRankEntry(entry, command, idx),
     ),
+    gem_index: expectCount(obj, "gem_index", command),
     group_index: expectCount(obj, "group_index", command),
     stat,
   };
@@ -264,8 +257,20 @@ function parseGroupSource(value: unknown, command: string): GroupSource | null {
   };
 }
 
+/** The lowest gem level. */
+const MIN_GEM_LEVEL = 1;
+
+/** Validates the level of a chosen gem (`get_chosen_gem_level`): a whole number of 1 or more. */
+function parseGemLevel(value: unknown, command: string): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < MIN_GEM_LEVEL) {
+    throw invalidResponse(command, "expected a gem level of 1 or more");
+  }
+  return value;
+}
+
 export {
   parseGemCorruption,
+  parseGemLevel,
   parseGemTooltip,
   parseGroupSource,
   parseGroupWeaponSets,

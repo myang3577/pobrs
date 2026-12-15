@@ -96,8 +96,10 @@ describe("gem options section", () => {
     fireEvent.change(quality, { target: { value: "20" } });
     fireEvent.blur(quality);
     await saved(client, { default_gem_quality: 20 });
-    fireEvent.change(screen.getByLabelText("Gem name for Main"), { target: { value: "Arc" } });
-    fireEvent.click(screen.getByRole("button", { name: "+ Add Gem" }));
+    const gemName = screen.getByRole("combobox", { name: "Gem name for Main" });
+    fireEvent.focus(gemName);
+    fireEvent.change(gemName, { target: { value: "Arc" } });
+    fireEvent.keyDown(gemName, { key: "Enter" });
     await vi.waitFor(async () => {
       await expect(gemQuality(client, "Arc")).resolves.toBe(20);
     });

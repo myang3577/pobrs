@@ -1,20 +1,10 @@
 // Gems are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { GemColor, GemOption } from "../../../backend/types";
-import type { GemOptions, SupportGemTypes } from "../../../backend/types/gems";
+import type { GemOptions, SupportGemTypes } from "../../../../backend/types/gems";
+import type { GemOption } from "../../../../backend/types";
 
-type GemKind = "active" | "all" | "support";
-type ColorFilter = GemColor | "all";
-
-interface GemFilter {
-  readonly query: string;
-  readonly kind: GemKind;
-  readonly color: ColorFilter;
-}
-
-/** The fields of a gem that the filter reads. */
-type FilteredGem = Pick<GemOption, "color" | "is_support" | "name" | "tags">;
+/** The fields of a gem that the search reads. */
+type SearchedGem = Pick<GemOption, "name" | "tags">;
 
 /** The Gem Options of the build and its character level, which choose the gems to list. */
 interface GemVisibility {
@@ -48,11 +38,6 @@ function isListed(gem: ListedGem, { characterLevel, options }: GemVisibility): b
   return SUPPORT_TYPE_RULES[options.show_support_gem_types](gem);
 }
 
-const KIND_FILTERS: readonly GemKind[] = ["all", "active", "support"];
-
-/** Gem colors that a user can filter by. Gems without a highest requirement have no filter. */
-const COLOR_FILTERS: readonly ColorFilter[] = ["all", "str", "dex", "int"];
-
 const FIRST = 0;
 
 /** Short names of gem tags. */
@@ -63,20 +48,6 @@ const TAG_ALIASES: ReadonlyMap<string, string> = new Map([
   ["int", "intelligence"],
   ["str", "strength"],
 ]);
-
-/** Text of a filter value in a list box. */
-function filterLabel(value: ColorFilter | GemKind): string {
-  const labels: Readonly<Record<ColorFilter | GemKind, string>> = {
-    active: "Active",
-    all: "All",
-    dex: "Dex",
-    int: "Int",
-    none: "None",
-    str: "Str",
-    support: "Support",
-  };
-  return labels[value];
-}
 
 /** Whether the first letters of the words of `name` are `letters`, as `ctf` of Cold to Fire. */
 function isAbbreviation(letters: string, name: string): boolean {
@@ -90,7 +61,7 @@ function isAbbreviation(letters: string, name: string): boolean {
 }
 
 /** Whether the gem has the tag `term`, or does not have the tag of a term such as `-aura`. */
-function matchesTag(gem: FilteredGem, term: string): boolean {
+function matchesTag(gem: SearchedGem, term: string): boolean {
   const excluded = term.startsWith("-");
   const name = term.replace(/^-/u, "");
   return gem.tags.includes(TAG_ALIASES.get(name) ?? name) !== excluded;
@@ -121,7 +92,7 @@ function nameRank(name: string, term: string): number | undefined {
  * The name comes before the first `:`. Each `:tag` after it must be a tag of the gem, and each
  * `:-tag` must not (`GemSelectControl.lua`, `BuildList`).
  */
-function searchRank(gem: FilteredGem, query: string): number {
+function searchRank(gem: SearchedGem, query: string): number {
   const [term = "", ...tags] = query.toLowerCase().split(":");
   const rank = nameRank(gem.name.toLowerCase(), term);
   const required = tags.map((tag) => tag.replaceAll(/\s+/gu, "")).filter((tag) => tag !== "");
@@ -134,22 +105,5 @@ function searchRank(gem: FilteredGem, query: string): number {
   return NO_MATCH;
 }
 
-/** The gems of the filter that its search finds, best match first. */
-function filterGems<TGem extends FilteredGem>(
-  gems: readonly TGem[],
-  { color, kind, query }: GemFilter,
-): readonly TGem[] {
-  return gems
-    .filter(
-      (gem) =>
-        (kind === "all" || gem.is_support === (kind === "support")) &&
-        (color === "all" || gem.color === color),
-    )
-    .map((gem) => ({ gem, rank: searchRank(gem, query) }))
-    .filter(({ rank }) => rank < NO_MATCH)
-    .toSorted((left, right) => left.rank - right.rank)
-    .map(({ gem }) => gem);
-}
-
-export { COLOR_FILTERS, KIND_FILTERS, filterGems, filterLabel, isListed };
-export type { GemFilter, GemVisibility };
+export { NO_MATCH, isListed, searchRank };
+export type { GemVisibility };

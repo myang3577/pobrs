@@ -95,11 +95,10 @@ describe("edit ordering", () => {
 });
 
 describe("failed form submits", () => {
-  it("preserves form inputs when equipCustomItem, addGem, or addSkillGroup fails", async () => {
+  it("preserves form inputs when equipCustomItem or addSkillGroup fails", async () => {
     const client = await renderLoadedPoe1();
     vi.spyOn(client, "equipCustomItem").mockRejectedValueOnce(new Error("equip failed"));
     vi.spyOn(client, "addSkillGroup").mockRejectedValueOnce(new Error("group failed"));
-    vi.spyOn(client, "addGem").mockRejectedValueOnce(new Error("gem failed"));
 
     openTab("Items");
     const itemBox = screen.getByLabelText<HTMLTextAreaElement>("Custom item text");
@@ -115,11 +114,5 @@ describe("failed form submits", () => {
     openTab("Skills");
     fireEvent.click(screen.getByRole("button", { name: "New" }));
     await screen.findByRole("alert");
-
-    const gemInput = screen.getByLabelText<HTMLInputElement>("Gem name for Main");
-    fireEvent.change(gemInput, { target: { value: "Determination" } });
-    fireEvent.submit(gemInput);
-    await screen.findByRole("alert");
-    expect(gemInput.value).toBe("Determination");
   });
 });

@@ -12,6 +12,7 @@ import type {
   LoadoutSelection,
   NodeDiffPreview,
   PartyEdit,
+  ReplaceGemInput,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
   UpdateGemInput,
@@ -56,6 +57,7 @@ interface BuildEdits
   /** The export of the current build. `undefined` when none exists or the build changed since. */
   readonly exported: ExportedBuild | undefined;
   readonly handleAddGem: (input: AddGemInput) => Promise<boolean>;
+  readonly handleReplaceGem: (input: ReplaceGemInput) => Promise<boolean>;
   readonly handleAddSkillGroup: (label: string | null, slot: string | null) => Promise<boolean>;
   readonly handleApplyTimelessSeed: (
     request: ApplyTimelessSeedRequest,
@@ -143,6 +145,7 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.removeGem(groupIndex, gemIndex)),
       handleRemoveSkillGroup: async (groupIndex) =>
         edit(async () => client.removeSkillGroup(groupIndex)),
+      handleReplaceGem: async (input) => edit(async () => client.replaceGem(input)),
       handleResetTree: async () => edit(async () => client.resetTree()),
       handleSaveCustomModBlocks: async (read) =>
         editBatch(async (apply) => {

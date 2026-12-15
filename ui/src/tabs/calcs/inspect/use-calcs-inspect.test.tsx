@@ -268,9 +268,7 @@ describe("mock Calcs inspection and Full DPS parity", () => {
     const withoutFullDps = await client.addGem({
       gemId: "Gems/Fireball",
       groupIndex: 1,
-      level: 20,
       nameSpec: "Fireball",
-      quality: 0,
       skillId: "Fireball",
     });
     const inspectedNone = await client.inspectCalcs({ group_index: 1 });

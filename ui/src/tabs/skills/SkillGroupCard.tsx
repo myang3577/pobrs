@@ -1,16 +1,21 @@
 // The selected skill group: its settings, item sockets, source note, imbued support, and gems.
 
+// Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
+/* oxlint-disable react-perf/jsx-no-new-object-as-prop */
+
 import "./skill-group.css";
 import type {
   AddGemInput,
   Game,
+  GemOption,
+  ReplaceGemInput,
   SkillGroupView,
   UpdateGemInput,
   UpdateSkillGroupInput,
 } from "../../backend/types";
 import type { ComponentProps, JSX } from "react";
-import { AddGemForm } from "./AddGemForm";
 import { GemList } from "./gem-row/GemList";
+import type { GemSlotSource } from "./gem-select/GemNameCell";
 import { GroupItemSockets } from "./controls/GroupItemSockets";
 import { GroupSourceNote } from "./gem-row/GroupSourceNote";
 import { ImbuedSupportField } from "./imbued/ImbuedSupportField";
@@ -28,8 +33,8 @@ interface SkillGroupCardProps {
   /** Whether the build has been evaluated. */
   readonly evaluated?: boolean | undefined;
   readonly game: Game;
-  readonly gems: ComponentProps<typeof AddGemForm>["gems"];
-  readonly ranker: ComponentProps<typeof AddGemForm>["ranker"];
+  readonly gems: GemSlotSource["gems"];
+  readonly ranker: GemSlotSource["ranker"];
   /** Whether another group in the same slot already holds an imbued support. */
   readonly slotImbuedElsewhere: boolean;
   /** Loads the gem states of a group, for the source note and the support highlight. */
@@ -46,6 +51,7 @@ interface SkillGroupCardProps {
   readonly onOptimiseSockets: (groupIndex: number) => Promise<boolean>;
   readonly onUpdateGroup: (input: UpdateSkillGroupInput) => Promise<boolean>;
   readonly onAddGem: (input: AddGemInput) => Promise<boolean>;
+  readonly onReplaceGem: (input: ReplaceGemInput) => Promise<boolean>;
   readonly onRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly onUpdateGem: (input: UpdateGemInput) => Promise<boolean>;
   /** The edits of the build planner notes of the gems. */
@@ -68,6 +74,24 @@ function showsGems(game: Game, group: SkillGroupView): boolean {
     return group.source !== EXPLODE_SOURCE;
   }
   return group.source === null;
+}
+
+/** The edit that choosing `gem` in slot `gemIndex` makes: the slot after the last gem adds it. */
+async function chooseGem(
+  props: SkillGroupCardProps,
+  gemIndex: number,
+  gem: GemOption,
+): Promise<boolean> {
+  const pick = {
+    gemId: gem.gem_id,
+    groupIndex: props.groupIndex,
+    nameSpec: gem.name,
+    skillId: gem.skill_id,
+  };
+  if (gemIndex >= props.group.gems.length) {
+    return props.onAddGem(pick);
+  }
+  return props.onReplaceGem({ ...pick, gemIndex });
 }
 
 /** The detail pane for the selected skill group, in the upstream order of its rows. */
@@ -113,6 +137,12 @@ function SkillGroupCard(props: SkillGroupCardProps): JSX.Element {
       {gemSlots && (
         <GemList
           game={game}
+          source={{
+            gems: props.gems,
+            onChooseGem: async (gemIndex, gem) => chooseGem(props, gemIndex, gem),
+            ranker: props.ranker,
+          }}
+          groupTitle={title}
           gems={group.gems}
           groupIndex={groupIndex}
           socketMatches={group.socket_matches}
@@ -121,15 +151,6 @@ function SkillGroupCard(props: SkillGroupCardProps): JSX.Element {
           onUpdateGem={props.onUpdateGem}
           onRemoveGem={props.onRemoveGem}
           noteEdits={props.noteEdits}
-        />
-      )}
-      {gemSlots && (
-        <AddGemForm
-          groupIndex={groupIndex}
-          groupTitle={title}
-          gems={props.gems}
-          ranker={props.ranker}
-          onAddGem={props.onAddGem}
         />
       )}
     </article>
