@@ -12,6 +12,12 @@ interface SetDropdownProps extends SetSelection {
   readonly disabled?: boolean | undefined;
   readonly manageLabel?: string | undefined;
   readonly renderTooltip?: ((id: number) => ReactNode) | undefined;
+  /**
+   * Whether the tooltip of the active set also shows on hover while the list is closed, as
+   * upstream's tree spec drop-down. The item set drop-down shows it only for the entries of the
+   * open list.
+   */
+  readonly closedTooltip: boolean;
 }
 
 function renderOption(
@@ -56,11 +62,15 @@ function placementOf(manageLabel: string | undefined): "above" | "below" {
   return "above";
 }
 
-function tooltipOf(props: SetDropdownProps, setId: number | undefined): ReactNode {
-  if (setId === undefined) {
+/** Upstream's `DropDownControl` draws no tooltip while it is disabled. */
+function tooltipOf(
+  props: SetDropdownProps,
+  { open, tooltipSet }: { readonly open: boolean; readonly tooltipSet: number | undefined },
+): ReactNode {
+  if (tooltipSet === undefined || props.disabled === true || (!open && !props.closedTooltip)) {
     return undefined;
   }
-  return props.renderTooltip?.(setId);
+  return props.renderTooltip?.(tooltipSet);
 }
 
 /**
@@ -68,18 +78,18 @@ function tooltipOf(props: SetDropdownProps, setId: number | undefined): ReactNod
  * can end with a Manage entry.
  */
 function SetDropdown(props: SetDropdownProps): JSX.Element {
-  const state = useSetDropdown(props);
-  const tooltip = tooltipOf(props, state.tooltipSet);
+  const { bindAnchor, ...state } = useSetDropdown(props);
+  const tooltip = tooltipOf(props, state);
   const id = useId();
   const list = { active: state.activeIndex, id, pointed: state.pointed };
   const popupId = openId(state.open, id);
   return (
     <div
+      ref={bindAnchor}
       className="set-dropdown-anchor"
       data-placement={placementOf(props.manageLabel)}
       onBlur={state.handleBlur}
       onMouseLeave={state.handleLeave}
-      onMouseEnter={state.handleHoverCurrent}
     >
       <button
         type="button"
@@ -90,33 +100,41 @@ function SetDropdown(props: SetDropdownProps): JSX.Element {
         aria-activedescendant={openId(state.open, `${id}-${state.pointed}`)}
         className="set-dropdown-button"
         disabled={props.disabled}
+        onMouseEnter={state.handleHoverCurrent}
         onClick={state.handleClick}
         onKeyDown={state.handleKey}
       >
         {setTitle(props.sets[state.activeIndex]?.title ?? "")}
       </button>
       {state.open && (
-        <div
-          id={id}
-          className="set-options"
-          role="listbox"
-          tabIndex={OPTION_TAB_INDEX}
-          aria-label={props.label}
-          onMouseOver={state.handleHoverOption}
-          onFocus={state.handleHoverOption}
-          onKeyDown={state.handleKey}
-          onMouseDown={keepFocus}
-          onClick={state.handlePickOption}
-        >
-          <ul role="presentation">
-            {props.sets.map((set, index) => renderOption(setTitle(set.title), index, list))}
-            {props.manageLabel !== undefined &&
-              renderOption(props.manageLabel, props.sets.length, list)}
-          </ul>
+        <div className="set-dropdown">
+          <div
+            id={id}
+            className="set-options"
+            role="listbox"
+            tabIndex={OPTION_TAB_INDEX}
+            aria-label={props.label}
+            onMouseOver={state.handleHoverOption}
+            onFocus={state.handleHoverOption}
+            onKeyDown={state.handleKey}
+            onMouseDown={keepFocus}
+            onClick={state.handlePickOption}
+          >
+            <ul role="presentation">
+              {props.sets.map((set, index) => renderOption(setTitle(set.title), index, list))}
+              {props.manageLabel !== undefined &&
+                renderOption(props.manageLabel, props.sets.length, list)}
+            </ul>
+          </div>
+          {tooltip !== undefined && (
+            <div className="set-dropdown-tooltip" data-open="true" role="tooltip">
+              {tooltip}
+            </div>
+          )}
         </div>
       )}
-      {tooltip !== undefined && (
-        <div className="set-dropdown-tooltip" data-open={state.open} role="tooltip">
+      {!state.open && tooltip !== undefined && (
+        <div className="set-dropdown-tooltip" data-open="false" role="tooltip">
           {tooltip}
         </div>
       )}

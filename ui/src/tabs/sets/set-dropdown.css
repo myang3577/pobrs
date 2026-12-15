@@ -7,11 +7,25 @@
   margin-inline-start: 0.5rem;
 }
 
-.set-options {
+.set-dropdown {
   position: absolute;
   bottom: 100%;
   left: 0;
   z-index: 5;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+[data-placement="below"] .set-dropdown {
+  top: 100%;
+  bottom: auto;
+  align-items: flex-start;
+}
+
+.set-options {
+  flex: 0 0 auto;
   min-width: max-content;
   max-height: 40vh;
   overflow-y: auto;
@@ -20,6 +34,7 @@
   list-style: none;
   background: var(--panel);
   border: 1px solid var(--border);
+  pointer-events: auto;
 }
 
 .set-options ul {
@@ -42,10 +57,7 @@
 }
 
 .set-dropdown-tooltip {
-  position: absolute;
-  bottom: 100%;
-  left: 0;
-  z-index: 5;
+  flex: 0 0 auto;
   min-width: 16rem;
   padding: 0.4rem 0.6rem;
   background: var(--panel);
@@ -59,21 +71,14 @@
   display: none;
 }
 
-.set-dropdown-tooltip[data-open="true"] {
-  left: calc(100% + 0.5rem);
+.set-dropdown-tooltip[data-open="false"] {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  z-index: 5;
 }
 
-[data-placement="below"] .set-options,
-[data-placement="below"] .set-dropdown-tooltip {
+[data-placement="below"] .set-dropdown-tooltip[data-open="false"] {
   top: 100%;
   bottom: auto;
-}
-
-[data-placement="below"] /* A tooltip whose content has not loaded yet. */
-.set-dropdown-tooltip:empty {
-  display: none;
-}
-
-.set-dropdown-tooltip[data-open="true"] {
-  top: 0;
 }

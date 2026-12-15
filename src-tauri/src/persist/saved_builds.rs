@@ -3,23 +3,13 @@
 use std::sync::Arc;
 
 use pob_app::{
-    AppError, BuildDiff, GameBundle, SavedBuildList, SavedKind, active_spec, allocation_counts,
-    convert_legacy_formats, drop_disconnected_nodes, evaluate_build, evaluate_shown_build,
-    import_build_input,
+    GameBundle, SavedBuildList, SavedKind, active_spec, allocation_counts, evaluate_shown_build,
 };
-use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use tauri::State;
 
 use crate::build_view::{self, SessionView};
 use crate::{BuildView, DesktopState, run_blocking};
-
-const fn game_label(game: Game) -> &'static str {
-    match game {
-        Game::Poe1 => "PoE 1",
-        Game::Poe2 => "PoE 2",
-    }
-}
 
 impl DesktopState {
     pub(crate) fn list_saved_builds(&self) -> Result<SavedBuildList, String> {
@@ -70,92 +60,6 @@ impl DesktopState {
         self.remember_last_build(&state);
         self.view_with_output(&state, import.output)
             .map_err(|err| err.to_string())
-    }
-
-    /// Reads and parses a saved build, and returns it with the loaded game data of its game. Like a
-    /// load, it drops the passive nodes without a path to a start node.
-    ///
-    /// Only the game check holds the state lock. A build of another game is an error.
-    fn saved_build_with_bundle(
-        &self,
-        name: &str,
-    ) -> Result<(BuildDocument, Arc<GameBundle>), String> {
-        let xml = self.builds.load(name).map_err(|err| err.to_string())?;
-        let mut doc = import_build_input(&xml).map_err(|err| err.to_string())?;
-        let bundle = self.compare_bundle(&doc, name)?;
-        convert_legacy_formats(&mut doc, &bundle);
-        drop_disconnected_nodes(&mut doc, &bundle);
-        Ok((doc, bundle))
-    }
-
-    /// The loaded game data of a build to compare with the active build. `name` names the build in
-    /// the error of a build of another game.
-    pub(crate) fn compare_bundle(
-        &self,
-        doc: &BuildDocument,
-        name: &str,
-    ) -> Result<Arc<GameBundle>, String> {
-        let state = self.lock()?;
-        let active_game = state
-            .active_build()
-            .map_or_else(|| state.active_game(), |active| active.game);
-        if doc.game != active_game {
-            return Err(format!(
-                "{name} is a {} build. Switch game to compare.",
-                game_label(doc.game)
-            ));
-        }
-        state
-            .bundle_shared(doc.game)
-            .ok_or_else(|| format!("load {} game data to compare", game_label(doc.game)))
-    }
-
-    /// Evaluates a saved build without modifying the active build, history, or dirty state.
-    /// The calculation runs outside the state lock.
-    pub(crate) fn evaluate_saved_build(&self, name: &str) -> Result<BuildView, String> {
-        let (doc, bundle) = self.saved_build_with_bundle(name)?;
-        evaluated_view(&doc, &bundle)
-    }
-
-    /// Compares the active build, as the base, with a saved build, as the target. It does not
-    /// modify the active build, history, or dirty state. Both builds are evaluated and compared
-    /// outside the state lock, reusing any cached calculation of the active build.
-    pub(crate) fn compare_saved_build(&self, name: &str) -> Result<BuildDiff, String> {
-        if self.lock()?.active_build().is_none() {
-            return Err(AppError::NoActiveBuild.to_string());
-        }
-        let xml = self.builds.load(name).map_err(|err| err.to_string())?;
-        let mut target_doc = import_build_input(&xml).map_err(|err| err.to_string())?;
-        let (base_doc, cached_base_output, bundle) = {
-            let state = self.lock()?;
-            let base_doc = state
-                .active_build()
-                .cloned()
-                .ok_or_else(|| AppError::NoActiveBuild.to_string())?;
-            if target_doc.game != base_doc.game {
-                return Err(format!(
-                    "{name} is a {} build. Switch game to compare.",
-                    game_label(target_doc.game)
-                ));
-            }
-            let bundle = state.bundle_shared(target_doc.game).ok_or_else(|| {
-                format!("load {} game data to compare", game_label(target_doc.game))
-            })?;
-            (base_doc, state.cached_active_output(), bundle)
-        };
-        convert_legacy_formats(&mut target_doc, &bundle);
-        drop_disconnected_nodes(&mut target_doc, &bundle);
-        let target_output = evaluate_build(&target_doc, &bundle).map_err(|err| err.to_string())?;
-        let base_output = match cached_base_output {
-            Some(output) => output,
-            None => evaluate_build(&base_doc, &bundle).map_err(|err| err.to_string())?,
-        };
-        Ok(pob_core::compare::compare_builds(
-            &base_doc,
-            &target_doc,
-            Some(&base_output.stats),
-            Some(&target_output.stats),
-        ))
     }
 
     /// Creates a folder of saved builds.
@@ -267,22 +171,6 @@ pub(crate) async fn load_saved_build(
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| desktop.load_saved_build(&name)).await
-}
-
-#[tauri::command]
-pub(crate) async fn evaluate_saved_build(
-    name: String,
-    state: State<'_, DesktopState>,
-) -> Result<BuildView, String> {
-    run_blocking(state, move |desktop| desktop.evaluate_saved_build(&name)).await
-}
-
-#[tauri::command]
-pub(crate) async fn compare_saved_build(
-    name: String,
-    state: State<'_, DesktopState>,
-) -> Result<BuildDiff, String> {
-    run_blocking(state, move |desktop| desktop.compare_saved_build(&name)).await
 }
 
 #[tauri::command]

@@ -37,6 +37,22 @@ pub fn drop_disconnected_nodes(doc: &mut BuildDocument, bundle: &GameBundle) {
     }
 }
 
+/// Unallocates the nodes of the `PoE` 2 spec `index` of `doc` that have no path to a start node,
+/// once, as upstream does when it converts a spec to another tree version
+/// (`PassiveSpec:ImportFromNodeList`).
+pub(in crate::state) fn drop_disconnected_spec_nodes(
+    doc: &mut BuildDocument,
+    index: usize,
+    bundle: &GameBundle,
+) {
+    if doc.game != Game::Poe2 {
+        return;
+    }
+    if let Ok(tree) = bundle.tree_for_version(doc.specs[index].tree_version.as_deref()) {
+        drop_pass(doc, index, tree, bundle);
+    }
+}
+
 /// One prune of spec `index` of `doc`. Returns whether it removed a node.
 fn drop_pass(
     doc: &mut BuildDocument,

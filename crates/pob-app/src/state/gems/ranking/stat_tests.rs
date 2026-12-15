@@ -2,8 +2,8 @@
 
 use serde_json::{Value, json};
 
+use super::finite_delta;
 use super::stat::read_resolved;
-use super::stat_deltas;
 use super::tests::{gem_xml, rank, ranking_bundle, ranking_bundle_with};
 use crate::state::gems::edits_tests::{active_gem, eval_stat, skill_xml, spell_skill};
 use crate::{AppState, GemPick, GemRankStat, UnifiedCalcOutput};
@@ -37,16 +37,13 @@ fn stats_serialize_in_snake_case() -> Result<(), Failure> {
 
 #[test]
 fn zero_subnormal_and_negative_zero_deltas_stay_finite_and_normalized() -> Result<(), Failure> {
-    let (zero_delta, zero_rel) = stat_deltas(0.0, 50.0).ok_or("expected finite delta")?;
-    assert_eq!((zero_delta, zero_rel), (50.0, 0.0));
-    let (_, neg_rel) = stat_deltas(-10.0, 5.0).ok_or("expected finite delta")?;
-    assert_eq!(neg_rel, 0.0);
-    let (huge_delta, subnormal_rel) =
-        stat_deltas(f64::from_bits(1), 1e300).ok_or("expected finite delta")?;
-    assert!(huge_delta.is_finite() && subnormal_rel == 0.0);
-    let (norm_delta, norm_rel) = stat_deltas(0.0, -0.0).ok_or("expected finite delta")?;
+    assert_eq!(finite_delta(0.0, 50.0), Some(50.0));
+    assert_eq!(finite_delta(-10.0, 5.0), Some(15.0));
+    let huge_delta = finite_delta(f64::from_bits(1), 1e300).ok_or("expected finite delta")?;
+    assert!(huge_delta.is_finite());
+    let norm_delta = finite_delta(0.0, -0.0).ok_or("expected finite delta")?;
     assert!(norm_delta == 0.0 && !norm_delta.is_sign_negative());
-    assert_eq!(norm_rel.to_bits(), 0.0_f64.to_bits());
+    assert_eq!(finite_delta(0.0, f64::INFINITY), None);
     // End-to-end zero baseline on a build where no group is in FullDPS.
     let mut state = AppState::new();
     state.load_bundle(ranking_bundle()?);
@@ -56,11 +53,12 @@ fn zero_subnormal_and_negative_zero_deltas_stay_finite_and_normalized() -> Resul
     );
     state.import_build(&skill_xml(&groups, true))?;
     let full = rank(&state, 0, GemRankStat::FullDps)?;
-    assert_eq!(full.baseline_value.to_bits(), 0.0_f64.to_bits());
     assert_ne!(full.entries, []);
-    assert!(full.entries.iter().all(|e| {
-        e.delta.to_bits() == 0.0_f64.to_bits() && e.relative_delta.to_bits() == 0.0_f64.to_bits()
-    }));
+    assert!(
+        full.entries
+            .iter()
+            .all(|e| e.delta.map(f64::to_bits) == Some(0.0_f64.to_bits()))
+    );
     Ok(())
 }
 
@@ -178,18 +176,18 @@ fn a_support_of_a_poe1_minion_skill_ranks_by_the_damage_of_the_minion() -> Resul
     assert!(before > 0.0);
     for stat in [GemRankStat::CombinedDps, GemRankStat::HitDps] {
         let result = rank(&state, 0, stat)?;
-        assert!((result.baseline_value - before).abs() < 1e-9);
         let top = result.entries.first().ok_or("no entries")?;
         let mut added = minion_state()?;
         let pick = GemPick {
             name: &top.name,
             gem_id: Some(&top.gem_id),
-            skill_id: Some(&top.skill_id),
+            skill_id: None,
         };
-        added.add_gem(0, &pick, Some(top.level), Some(top.quality))?;
+        added.add_gem(0, &pick)?;
         let after = eval_stat(&added, "Minion.CombinedDPS")?;
         assert!(after > before, "{}", top.name);
-        assert!((top.delta - (after - before)).abs() < 1e-9, "{}", top.name);
+        let delta = top.delta.ok_or("no delta")?;
+        assert!((delta - (after - before)).abs() < 1e-9, "{}", top.name);
     }
     Ok(())
 }

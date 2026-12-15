@@ -25,12 +25,10 @@ function reportState(overrides: Partial<PowerReportState>): PowerReportState {
     label: "Life",
     loading: false,
     nodeById: NODE_BY_ID,
-    onClose: vi.fn<() => void>(),
     onHover: vi.fn<(nodeId: number) => void>(),
     onHoverEnd: vi.fn<() => void>(),
     onSelect: vi.fn<(node: TreeNodeView) => void>(),
     result: REPORT_RESULT,
-    shown: true,
     ...overrides,
   };
 }
@@ -63,6 +61,18 @@ describe(PowerReportPanel, () => {
     expect(screen.getAllByRole("cell")[2]?.className).toBe("power-positive");
   });
 
+  it("has the label and the list controls of upstream, without a title or a close button", () => {
+    render(<PowerReportPanel report={reportState({ result: undefined })} />);
+
+    const header = screen.getByRole("complementary").querySelector("header");
+    expect([
+      header?.firstElementChild?.textContent,
+      header?.lastElementChild?.className,
+    ]).toStrictEqual(["Building Tree...", "power-report-controls"]);
+    expect(headers()).toStrictEqual(["Type", "Node Name", "Life", "Points", "Per Point"]);
+    expect(screen.queryAllByRole("button", { name: /close/iu })).toStrictEqual([]);
+  });
+
   it("filters the allocated nodes, hides the masteries, and sorts by a column", () => {
     render(<PowerReportPanel report={reportState({})} />);
 
@@ -80,9 +90,8 @@ describe(PowerReportPanel, () => {
     expect(screen.getAllByRole("cell")[2]?.className).toBe("power-negative");
   });
 
-  it("previews, selects, and closes", () => {
+  it("previews and selects", () => {
     const actions = {
-      onClose: vi.fn<() => void>(),
       onHover: vi.fn<(nodeId: number) => void>(),
       onHoverEnd: vi.fn<() => void>(),
       onSelect: vi.fn<(node: TreeNodeView) => void>(),
@@ -93,15 +102,13 @@ describe(PowerReportPanel, () => {
     fireEvent.mouseEnter(far);
     fireEvent.mouseLeave(far);
     fireEvent.click(far);
-    fireEvent.click(screen.getByRole("button", { name: "Close power report" }));
 
     expect(far.closest("tr")?.getAttribute("aria-current")).toBe("true");
     expect([
       actions.onHover.mock.calls,
       actions.onHoverEnd.mock.calls.length,
       actions.onSelect.mock.calls,
-      actions.onClose.mock.calls.length,
-    ]).toStrictEqual([[[1]], 1, [[FAR]], 1]);
+    ]).toStrictEqual([[[1]], 1, [[FAR]]]);
   });
 
   it("lists the cluster notables with Show Unallocated & Clusters, without a path to preview", () => {
@@ -123,15 +130,14 @@ describe(PowerReportPanel, () => {
     expect(onHover).not.toHaveBeenCalled();
   });
 
-  it("explains a report that is off, not supported, loading, or failed", () => {
-    const { rerender } = render(<PowerReportPanel report={reportState({ shown: false })} />);
-    const texts = [screen.getByRole("complementary").textContent];
+  it("explains a report that is not supported, loading, or failed", () => {
+    const texts: (string | null)[] = [];
     const offence = {
       ...REPORT_RESULT,
       entries: [powerEntry(1, 0.5, { defence: 0.1 })],
       request: { ...REPORT_RESULT.request, metric: { kind: "offence_defence" } as const },
     };
-    rerender(
+    const { rerender } = render(
       <PowerReportPanel report={reportState({ label: "Offence/Defence", result: offence })} />,
     );
     texts.push(screen.getByRole("complementary").textContent);
@@ -141,7 +147,6 @@ describe(PowerReportPanel, () => {
     texts.push(screen.getByRole("alert").textContent);
 
     expect(texts).toStrictEqual([
-      expect.stringContaining("Show Node Power to build the report."),
       expect.stringContaining(
         '"Offence/Defence" not supported.  Select a specific stat from the dropdown.',
       ),
@@ -152,7 +157,7 @@ describe(PowerReportPanel, () => {
 });
 
 describe("power report in the app", () => {
-  it("opens from the toolbar, focuses a clicked node, and closes", async () => {
+  it("opens from the toolbar under the bar, focuses a clicked node, and hides", async () => {
     await renderLoadedPoe1();
     openTab("Tree");
     fireEvent.click(await screen.findByLabelText("Show Node Power:"));
@@ -165,9 +170,10 @@ describe("power report in the app", () => {
     const button = await within(report).findByRole("button", { name: "keystone 6" });
     fireEvent.click(button);
     const focused = button.closest("tr")?.getAttribute("aria-current");
-    fireEvent.click(within(report).getByRole("button", { name: "Close power report" }));
+    const afterBar = report.previousElementSibling?.className;
+    fireEvent.click(screen.getByRole("button", { name: "Hide Power Report" }));
 
-    expect(focused).toBe("true");
+    expect([focused, afterBar]).toStrictEqual(["true", "tree-toolbar"]);
     expect(screen.queryByRole("complementary", { name: "Power report" })).toBeNull();
     expect(screen.getByRole("button", { name: "Show Power Report" })).toBeInstanceOf(HTMLElement);
   });

@@ -1,7 +1,12 @@
 // ReadonlySet is a built-in read-only collection; oxlint's parameter rule still flags it.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildItemView, Game, TreeJewelSocketView } from "../../../backend/types";
+import type {
+  BuildItemView,
+  Game,
+  NamedSetSummary,
+  TreeJewelSocketView,
+} from "../../../backend/types";
 import { MAX_COMPARE_SLOTS, isInactiveWeaponSlot } from "../card/slot-diff";
 import type { SetNames } from "./list/set-names";
 import { parseGearSocketSlot } from "../slots/gear-sockets";
@@ -80,7 +85,7 @@ function unusedItemIds(
   return items.filter((item) => !isItemInUse(item, socketedIds)).map((item) => item.id);
 }
 
-function titleOf(list: SetNames["item_sets"], id: number): string {
+function titleOf(list: readonly NamedSetSummary[], id: number): string {
   return list.find((entry) => entry.id === id)?.title ?? "Default";
 }
 

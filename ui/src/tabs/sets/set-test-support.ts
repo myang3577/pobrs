@@ -37,7 +37,7 @@ function selectTreeSpec(position: keyof typeof SET_INDEX, label: string = TREE_S
 
 function manageTrees(): void {
   fireEvent.click(treeSets());
-  fireEvent.click(within(treeOptions()).getByRole("option", { name: "Manage trees... (Ctrl+M)" }));
+  fireEvent.click(within(treeOptions()).getByRole("option", { name: "Manage trees... (ctrl-m)" }));
 }
 
 export { dragSet, manageTrees, selectTreeSpec, treeOptions, treeSets };

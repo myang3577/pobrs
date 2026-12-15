@@ -86,4 +86,4 @@ function useHistoryShortcuts({ canUndo, canRedo, onUndo, onRedo }: HistoryShortc
   }, []);
 }
 
-export { isModalOpen, isTextEditing, useHistoryShortcuts };
+export { historyKey, isModalOpen, isTextEditing, useHistoryShortcuts };

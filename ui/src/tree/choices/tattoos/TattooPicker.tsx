@@ -1,5 +1,5 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-array-as-prop, react-perf/jsx-no-new-function-as-prop */
+/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
 // Tauri `Option<String>` arguments use JSON null.
 /* oxlint-disable unicorn/no-null */
@@ -8,11 +8,12 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { TattooView, TreeNodeView } from "../../../backend/types";
-import { useCallback, useState } from "react";
-import { ChoiceList } from "../ChoiceList";
-import { ChoicePanel } from "../ChoicePanel";
 import type { JSX } from "react";
+import { Modal } from "../../../header/modals/Modal";
 import type { TattooChoices } from "./use-tattoo-choice";
+import { tattooCountTooltip } from "./tattoo-count";
+import { useState } from "react";
+import { withKeys } from "../../../shared/with-keys";
 
 /** The tattoos that a character can have. Upstream shows a higher count in red. */
 const MAX_TATTOOS = 50;
@@ -22,105 +23,111 @@ interface TattooPickerProps {
   /** The tattoos that the node accepts. */
   readonly tattoos: readonly TattooView[];
   readonly choices: TattooChoices;
+  /** The tattoo that the popup selects first: the last one added to a node like this one. */
+  readonly initial: string | undefined;
+  readonly showLegacy: boolean;
+  readonly onShowLegacy: (show: boolean) => void;
+  /** Remembers the tattoo of the node for the next popup. */
+  readonly onRemember: (node: TreeNodeView, tattoo: string) => void;
+  /** Forgets the tattoo of the node. */
+  readonly onForget: (node: TreeNodeView) => void;
   readonly onClose: () => void;
 }
 
-function matches(tattoo: TattooView, query: string): boolean {
-  const text = [tattoo.name, ...tattoo.stats].join("\n").toLowerCase();
-  return text.includes(query.trim().toLowerCase());
-}
-
-function countClass(used: number): string {
+function countClass(used: number): string | undefined {
   if (used > MAX_TATTOOS) {
     return "diff-neg";
-  }
-  return "muted";
-}
-
-/** The name of the tattoo on the node. */
-function activeTattoo(node: TreeNodeView): string | undefined {
-  if (node.replaced === true) {
-    return node.name;
   }
   return undefined;
 }
 
-interface TattooFilterProps {
-  readonly query: string;
-  readonly showLegacy: boolean;
-  readonly onQuery: (query: string) => void;
-  readonly onShowLegacy: (show: boolean) => void;
+/** The tattoos of the list, sorted by name. Legacy tattoos only show on request. */
+function listed(tattoos: readonly TattooView[], showLegacy: boolean): readonly TattooView[] {
+  return tattoos
+    .filter((tattoo) => showLegacy || !tattoo.legacy)
+    .toSorted((first, second) => first.name.localeCompare(second.name));
 }
 
-function renderFilter(props: TattooFilterProps): JSX.Element {
+/**
+ * The `Replace Modifier of Node` popup of upstream `TreeTab:ModifyNodePopup`: the `Modifier:`
+ * drop-down with the stats of the chosen tattoo, Add, Reset Node, Cancel, `Tattoo Count` and
+ * `Show Legacy Tattoos:`.
+ */
+function TattooPicker(props: TattooPickerProps): JSX.Element {
+  const { node, choices, showLegacy, onClose, onRemember } = props;
+  const shown = listed(props.tattoos, showLegacy);
+  const [picked, setPicked] = useState(props.initial);
+  const [first] = shown;
+  const selected = shown.find((tattoo) => tattoo.name === picked) ?? first;
+  const used = choices.applied.length;
   return (
-    <>
-      <input
-        type="search"
-        aria-label="Filter tattoos"
-        placeholder="Filter..."
-        value={props.query}
-        onChange={(event) => {
-          props.onQuery(event.target.value);
-        }}
-      />
+    <Modal title="Replace Modifier of Node" onClose={onClose} closeButton={false}>
       <label>
-        <input
-          type="checkbox"
-          checked={props.showLegacy}
+        Modifier:
+        <select
+          value={selected?.name ?? ""}
           onChange={(event) => {
-            props.onShowLegacy(event.target.checked);
+            setPicked(event.currentTarget.value);
           }}
-        />
-        Show legacy tattoos
+        >
+          {shown.map((tattoo) => (
+            <option key={tattoo.name} value={tattoo.name} title={tattoo.stats.join("\n")}>
+              {tattoo.name}
+            </option>
+          ))}
+        </select>
       </label>
-    </>
-  );
-}
-
-/** The picker of the tattoo or runegraft of a `PoE` 1 node. */
-function TattooPicker({ node, tattoos, choices, onClose }: TattooPickerProps): JSX.Element {
-  const [query, setQuery] = useState("");
-  const [showLegacy, setShowLegacy] = useState(false);
-  const { onSetTattoo, previewTattoo, used } = choices;
-  const active = activeTattoo(node);
-  const preview = useCallback(
-    async (name: string) => previewTattoo(node.id, name),
-    [node.id, previewTattoo],
-  );
-  function choose(name: string | null): void {
-    onSetTattoo(node.id, name);
-    onClose();
-  }
-  const shown = tattoos.filter(
-    (tattoo) => (showLegacy || !tattoo.legacy) && matches(tattoo, query),
-  );
-  return (
-    <ChoicePanel label={`Tattoos for ${node.name}`} title={node.name} onClose={onClose}>
-      {renderFilter({ onQuery: setQuery, onShowLegacy: setShowLegacy, query, showLegacy })}
-      <ChoiceList
-        choices={shown.map(({ name, stats }) => ({ id: name, lines: stats, name }))}
-        activeId={active}
-        scope={String(node.id)}
-        onSelect={choose}
-        preview={preview}
-      />
-      <div className="mastery-panel-actions">
-        <span className={countClass(used)}>
-          Tattoos: {used}/{MAX_TATTOOS}
-        </span>
-        {active !== undefined && (
-          <button
-            type="button"
-            onClick={() => {
-              choose(null);
-            }}
-          >
-            Reset node
-          </button>
-        )}
+      <div>
+        {withKeys(selected?.stats ?? [], (line) => line).map(({ item, key }) => (
+          <div key={key}>{item}</div>
+        ))}
       </div>
-    </ChoicePanel>
+      <div className="modal-actions">
+        <button
+          type="button"
+          disabled={selected === undefined}
+          onClick={() => {
+            if (selected !== undefined) {
+              choices.onSetTattoo(node.id, selected.name);
+              onRemember(node, selected.name);
+            }
+            onClose();
+          }}
+        >
+          Add
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (node.replaced === true) {
+              choices.onSetTattoo(node.id, null);
+            }
+            props.onForget(node);
+            onClose();
+          }}
+        >
+          Reset Node
+        </button>
+        <button type="button" onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+      <div className="modal-actions">
+        <button type="button" title={tattooCountTooltip(choices.applied)}>
+          Tattoo Count: <span className={countClass(used)}>{used}</span>/{MAX_TATTOOS}
+        </button>
+        <label>
+          Show Legacy Tattoos:
+          <input
+            type="checkbox"
+            checked={showLegacy}
+            onChange={(event) => {
+              props.onShowLegacy(event.currentTarget.checked);
+            }}
+          />
+        </label>
+      </div>
+    </Modal>
   );
 }
 

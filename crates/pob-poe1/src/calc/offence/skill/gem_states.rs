@@ -8,7 +8,7 @@ use pob_core::CalcMode;
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
 use pob_core::skills::gem_state::{
     ActiveSkillEffects, GemBonusSource, GemState, GroupGemStates, InactiveGem, SkillEffect,
-    gem_bonuses,
+    explode_source_names, gem_bonuses,
 };
 use pob_data_gen::game_data::SkillDef;
 
@@ -41,10 +41,27 @@ pub fn gem_states(
     let states: Vec<_> = (0..group.gems.len())
         .map(|index| gems.state(index))
         .collect();
+    let explode_sources =
+        explode_source_names(group.source.as_deref(), &env.explode_sources, |id| {
+            game.tree.node(id).map(|node| node.name.as_str())
+        });
+    let no_supports = setup::granted_skills::of_group(&env.granted_skills, group)
+        .is_some_and(|skill| skill.no_supports);
     Ok(GroupGemStates {
         active_skills: gems.active_skills(&states),
         gems: states,
+        explode_sources,
+        no_supports,
     })
+}
+
+/// A sum of gem property modifiers as a whole number.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "gem property bonuses are small whole numbers"
+)]
+fn whole(value: f64) -> i64 {
+    value.round() as i64
 }
 
 /// The gems of a socket group, with the skills that they give.
@@ -115,21 +132,27 @@ impl<'e, 'a> GroupGems<'e, 'a> {
             (main.effect.level, main.effect.quality)
         });
         let difference = |value: u32, base: u32| i64::from(value) - i64::from(base);
+        // Upstream sums the item and the global modifiers before it limits the level.
+        let sources = |key| {
+            let (item, global) = socketing.gem_property_sources((self.group, index), skill, key);
+            [
+                (GemBonusSource::Item, whole(item)),
+                (GemBonusSource::Global, whole(global)),
+            ]
+        };
+        let [item_level, global_level] = sources("level");
+        let [item_quality, global_quality] = sources("quality");
         GemState {
             level,
             quality,
             level_bonuses: gem_bonuses(&[
-                (
-                    GemBonusSource::Modifiers,
-                    difference(values.level, own_level),
-                ),
+                item_level,
+                global_level,
                 (GemBonusSource::Supports, difference(level, values.level)),
             ]),
             quality_bonuses: gem_bonuses(&[
-                (
-                    GemBonusSource::Modifiers,
-                    i64::from(values.modifier_quality),
-                ),
+                item_quality,
+                global_quality,
                 (GemBonusSource::Socket, i64::from(values.socket_quality)),
                 (
                     GemBonusSource::Supports,

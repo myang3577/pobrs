@@ -138,7 +138,29 @@ interface NamedLoadout {
   readonly item_set: number;
   readonly skill_set: number;
   readonly config_set: number;
+  /** True when a `{tag}` linked the sets; false for exact-title loadouts in Manage Loadouts. */
+  readonly tagged: boolean;
+  /** Ascendancy or class name of the tree spec. */
+  readonly class_label: string;
+  /** Allocated passive points of the tree spec. */
+  readonly points_used: number;
 }
+
+/** One loadout management edit in the Manage Loadouts popup. */
+type LoadoutEdit =
+  | { readonly kind: "new"; readonly name: string }
+  | { readonly kind: "rename"; readonly loadout_name: string; readonly new_name: string }
+  | { readonly kind: "copy"; readonly source_name: string; readonly new_name: string }
+  | {
+      readonly kind: "custom";
+      readonly name: string;
+      readonly tree_spec: number | null;
+      readonly item_set: number | null;
+      readonly skill_set: number | null;
+      readonly config_set: number | null;
+    }
+  | { readonly kind: "delete"; readonly loadout_name: string }
+  | { readonly kind: "reorder"; readonly from: number; readonly to: number };
 
 /** The kind of a stat that is not finite. The IPC names it, as JSON has no form for it. */
 type NonFiniteKind = "-inf" | "inf" | "nan";
@@ -200,6 +222,7 @@ export type {
   GemDiff,
   ItemDiffSummary,
   ItemSlotDiff,
+  LoadoutEdit,
   LoadoutSelection,
   MasteryChange,
   NamedLoadout,

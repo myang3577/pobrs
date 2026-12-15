@@ -3,40 +3,39 @@
 mod choices;
 mod edits;
 #[cfg(test)]
-pub(in crate::state) mod edits_tests;
+pub(crate) mod edits_tests;
 #[cfg(test)]
 mod gem_state_tests;
+mod group_detail;
 mod groups;
 #[cfg(test)]
 mod groups_tests;
 mod monsters;
 mod options;
 mod ranking;
-mod sockets;
 mod source_groups;
 #[cfg(test)]
 mod tests;
 mod tooltip;
-#[cfg(test)]
-mod tooltip_tests;
 
 pub use choices::SkillChoicesUpdate;
 pub(crate) use choices::{find_choice_group, main_group_index};
 pub use edits::{GemCorruption, GemUpdate, PatchField, SkillGroupUpdate};
+pub use group_detail::{
+    GroupSockets, ItemSockets, OptimiseSockets, SkillEditPreview, gem_error, group_sockets,
+    optimise_sockets_states,
+};
+pub(crate) use group_detail::{chosen_gem_spec, place_gem, unplace_gem};
 pub use groups::{GemPaste, SkillGroupPaste};
-pub use monsters::{MonsterLibrary, MonsterOption};
+pub use monsters::{MonsterLevelBase, MonsterLibrary, MonsterLibraryCatalog, MonsterOption};
 pub(crate) use options::new_gem_defaults;
 pub(super) use ranking::GemRankingCache;
 pub use ranking::{
     GemRankEntry, GemRankStat, GemRankingBatch, GemRankingResult, GemRankingSnapshot,
     gem_ranking_workers,
 };
-pub use sockets::{OptimiseSockets, optimise_sockets_states};
 pub use source_groups::{GroupSource, group_source, is_granted_gem};
-pub use tooltip::{
-    GemCost, GemEffectTooltip, GemRequirements, GemReservation, GemStatSet, GemStatValue,
-    GemTooltip,
-};
+pub use tooltip::{GemLineStyle, GemTextColor, GemTextSpan, GemTooltip, GemTooltipLine};
 
 use pob_core::Game;
 use pob_core::build_xml::{GemSpec, SkillGroup};
@@ -44,8 +43,6 @@ use pob_data_gen::game_data::{GameDataBundle, GemDef, GemListing, SkillDef};
 use serde::{Deserialize, Serialize};
 
 use super::AppState;
-use super::edit::{active_skill_set_ref, not_found};
-use crate::AppError;
 
 /// Highest gem level that the gem forms accept.
 pub(super) const MAX_FORM_LEVEL: u32 = 40;
@@ -209,13 +206,6 @@ pub fn gem_skill<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a Skil
         })
 }
 
-/// The number of parts of the skill that a gem grants. Zero when the skill has no parts or the
-/// skill is not in the game data.
-#[must_use]
-pub fn gem_part_count(data: &GameDataBundle, gem: &GemSpec) -> u32 {
-    gem_skill(data, gem).map_or(0, SkillDef::part_count)
-}
-
 /// The active skills that a Vaal gem grants, as the name of each and whether it is enabled. Empty
 /// for other gems.
 #[must_use]
@@ -265,55 +255,6 @@ pub fn gem_is_support(data: Option<&GameDataBundle>, gem: &GemSpec) -> bool {
     )
 }
 
-/// Skill types of active skills that keep a buff, aura, or reservation up while enabled: auras,
-/// heralds, banners, stances, guards, reserving skills, and `PoE` 2 persistent (Spirit) skills.
-const PERSISTENT_BUFF_SKILL_TYPES: [&str; 7] = [
-    "Aura",
-    "Banner",
-    "Guard",
-    "HasReservation",
-    "Herald",
-    "Persistent",
-    "Stance",
-];
-
-/// Whether a skill grants a persistent buff. An active skill qualifies by its own types. A
-/// support qualifies when it makes the supported skill reserve, as `Blasphemy` does, except for
-/// mine supports.
-fn skill_is_persistent_buff(skill: &SkillDef) -> bool {
-    let has = |types: &[String], name: &str| types.iter().any(|kind| kind == name);
-    if skill.is_support {
-        return has(&skill.add_skill_types, "HasReservation")
-            && !has(&skill.add_skill_types, "RemoteMined");
-    }
-    PERSISTENT_BUFF_SKILL_TYPES
-        .iter()
-        .any(|kind| has(&skill.skill_types, kind))
-}
-
-/// Whether `gem` grants a persistent buff skill (see [`PERSISTENT_BUFF_SKILL_TYPES`]) of either
-/// game. Checks the skill of `skill_id` and every skill that the gem definition grants, for
-/// example the base aura of a Vaal aura. `false` when the gem is not in `data`.
-#[must_use]
-pub fn gem_is_persistent_buff(data: &GameDataBundle, gem: &GemSpec) -> bool {
-    let gem_def = gem
-        .gem_id
-        .as_deref()
-        .and_then(|id| data.gem_by_id(id))
-        .or_else(|| data.gem_by_name(&gem.name_spec));
-    let by_skill_id = gem.skill_id.as_deref().and_then(|id| data.skill_by_id(id));
-    let granted = gem_def.into_iter().flat_map(|def| {
-        std::iter::once(&def.granted_effect_id)
-            .chain(def.secondary_granted_effect_id.as_ref())
-            .chain(&def.additional_granted_effect_ids)
-            .filter_map(|id| data.skill_by_id(id))
-    });
-    by_skill_id
-        .into_iter()
-        .chain(granted)
-        .any(skill_is_persistent_buff)
-}
-
 /// One enabled active skill in a socket group, with its granting gem index and own part count.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ActiveSkillOption {
@@ -358,17 +299,48 @@ pub fn group_active_skill_options(
     };
     entries
         .into_iter()
-        .map(|(gem_index, skill)| ActiveSkillOption {
-            name: if skill.name.is_empty() {
-                group.gems[gem_index].name_spec.clone()
-            } else {
-                skill.display_name()
-            },
-            gem_index,
-            skill_id: Some(skill.id.clone()),
-            part_count: skill.part_count(),
+        .map(|(gem_index, skill)| {
+            let gem = &group.gems[gem_index];
+            let name = active_skill_display_name(game, data, gem, skill);
+            ActiveSkillOption {
+                name,
+                gem_index,
+                skill_id: Some(skill.id.clone()),
+                part_count: skill.part_count(),
+            }
         })
         .collect()
+}
+
+/// Formats an active skill's display name (`Build.lua:2115`, `PoE 2 CalcActiveSkill.lua:268-282`).
+fn active_skill_display_name(
+    game: Game,
+    data: &GameDataBundle,
+    gem: &GemSpec,
+    skill: &SkillDef,
+) -> String {
+    if skill.name.is_empty() {
+        return gem.name_spec.clone();
+    }
+    if game == Game::Poe2 {
+        for prefix in ["Companion:", "Spectre:"] {
+            if skill.name.starts_with(prefix) {
+                let minion_name = gem
+                    .minion
+                    .minion
+                    .as_deref()
+                    .and_then(|id| data.minions.get(id))
+                    .map(|m| m.name.as_str());
+                if let Some(name) = minion_name {
+                    return format!("{prefix} {name}");
+                }
+                if gem.name_spec.starts_with(prefix) {
+                    return gem.name_spec.clone();
+                }
+            }
+        }
+    }
+    skill.display_name()
 }
 
 impl AppState {
@@ -390,42 +362,6 @@ impl AppState {
         });
         options.dedup_by(|b, a| a.name == b.name && a.is_support == b.is_support);
         options
-    }
-
-    /// Sets the skill part of a gem of a skill group of the active skill set. Parts are 1-based.
-    /// The part is limited to `1..=max(part count, 1)` of the skill when the game data is loaded.
-    /// A skill without parts accepts part 1 only.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported, the part is zero or more than the part count of
-    /// the skill, or the group or gem does not exist.
-    pub fn set_gem_skill_part(
-        &mut self,
-        group_index: usize,
-        gem_index: usize,
-        skill_part: u32,
-    ) -> Result<(), AppError> {
-        self.recorded(|state| {
-            let doc = state.active_build_ref()?;
-            let gem = active_skill_set_ref(doc)
-                .and_then(|set| set.groups.get(group_index))
-                .and_then(|group| group.gems.get(gem_index))
-                .ok_or_else(|| {
-                    not_found(format_args!("gem {gem_index} of skill group {group_index}"))
-                })?;
-            let max_part = state
-                .bundle(doc.game)
-                .map(|bundle| gem_part_count(&bundle.data, gem).max(1));
-            if skill_part == 0 || max_part.is_some_and(|max| skill_part > max) {
-                return Err(AppError::InvalidInput(format!(
-                    "skill part {skill_part} is not in 1..={}",
-                    max_part.unwrap_or(skill_part)
-                )));
-            }
-            state.choice_gem_mut(group_index, gem_index)?.skill_part = Some(skill_part);
-            Ok(())
-        })
     }
 
     /// The `(gem id, skill id)` of a gem. The gem id wins, then the skill id, then the name,

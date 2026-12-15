@@ -7,6 +7,7 @@ import type {
   AddGemInput,
   BuildView,
   ClassChangeInput,
+  ReplaceGemInput,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
   SkillGroupView,
@@ -17,9 +18,9 @@ import {
   POE1_MINOR_GODS,
   classesForGame,
 } from "../header/game-metadata";
-import { findMockGem, mockGemPartCount } from "./mock-build/gems";
 import { initialPoe2Fields, mockActiveSkills, updateGroup } from "./mock-build/skill-groups";
 import type { ChoiceOption } from "../header/game-metadata";
+import { findMockGem } from "./mock-build/gems";
 import { mockDefaultGemLevel } from "./mock-build/gems/options";
 import { updateGemAt } from "./mock-build/gem-edits";
 
@@ -126,22 +127,25 @@ function setMainSocketGroup(build: BuildView, mainSocketGroup: number): BuildVie
 }
 
 function addSkillGroup(build: BuildView, label: string | null, slot: string | null): BuildView {
+  const normalizedLabel = normalizeOptional(label);
   const nextGroup: SkillGroupView = {
     active_skill_gems: [],
     active_skill_part_counts: [],
     active_skills: [],
+    display_label: normalizedLabel ?? "<No active skills>",
     enabled: true,
     gems: [],
     granted_by: null,
     group_count: null,
     imbued_support: null,
     include_in_full_dps: false,
-    is_persistent_buff: false,
-    label: normalizeOptional(label),
+    item_sockets: null,
+    label: normalizedLabel,
     main_active_skill: 1,
     main_active_skill_calcs: 1,
     optimise_sockets: "hidden",
     slot: normalizeOptional(slot),
+    socket_matches: [],
     source: null,
     ...initialPoe2Fields(build),
   };
@@ -170,8 +174,6 @@ function addGem(build: BuildView, input: AddGemInput): BuildView {
   }
   const known = findMockGem(build.game, { ...input, nameSpec: trimmed });
   const isSupport = known?.is_support ?? trimmed.endsWith(" Support");
-  const level = input.level ?? mockDefaultGemLevel(build, known);
-  const quality = input.quality ?? build.gem_options.default_gem_quality;
   return updateGroup(build, input.groupIndex, (group) => {
     const gems = [
       ...group.gems,
@@ -180,20 +182,36 @@ function addGem(build: BuildView, input: AddGemInput): BuildView {
         corruption: null,
         count: 1,
         enabled: true,
+        err_msg: null,
         is_granted: false,
         is_support: isSupport,
-        level: Math.min(40, Math.max(1, Math.round(level))),
-        name_spec: trimmed,
-        part_count: mockGemPartCount(trimmed),
-        quality: Math.min(100, Math.max(0, Math.round(quality))),
-        skill_mine_count: null,
-        skill_part: null,
-        skill_stage_count: null,
+        level: mockDefaultGemLevel(build, known),
+        name_spec: known?.name ?? trimmed,
+        quality: build.gem_options.default_gem_quality,
         vaal_skills: [],
       },
     ];
     return { ...group, ...mockActiveSkills(gems), gems };
   });
+}
+
+/** Mirrors desktop `replace_gem`: the new gem keeps the quality, count, and states of the gem. */
+function replaceGem(build: BuildView, input: ReplaceGemInput): BuildView {
+  const known = findMockGem(build.game, input);
+  if (known === undefined) {
+    throw new Error(`invalid input: unknown gem ${input.nameSpec}`);
+  }
+  const replaced = updateGemAt(build, [input.groupIndex, input.gemIndex], (gem) => ({
+    ...gem,
+    color: known.color,
+    is_support: known.is_support,
+    level: mockDefaultGemLevel(build, known),
+    name_spec: known.name,
+  }));
+  return updateGroup(replaced, input.groupIndex, (group) => ({
+    ...group,
+    ...mockActiveSkills(group.gems),
+  }));
 }
 
 function setSkillGroupFullDps(
@@ -232,20 +250,6 @@ function removeGem(build: BuildView, groupIndex: number, gemIndex: number): Buil
   });
 }
 
-/** Mirrors the desktop rules: parts are 1-based and limited to the part count when it is known. */
-function setGemSkillPart(
-  build: BuildView,
-  position: readonly [number, number],
-  skillPart: number,
-): BuildView {
-  return updateGemAt(build, position, (gem) => {
-    if (!Number.isInteger(skillPart) || skillPart < 1 || skillPart > Math.max(gem.part_count, 1)) {
-      throw new Error(`skill part ${skillPart} is not in 1..=${Math.max(gem.part_count, 1)}`);
-    }
-    return { ...gem, skill_part: skillPart };
-  });
-}
-
 /** The classes that keep the allocated nodes, and the level that follows them. */
 function withClassState(build: BuildView): BuildView {
   const points = build.allocated_nodes.length - 1;
@@ -272,11 +276,11 @@ export {
   changeClass,
   withClassState,
   addGem,
+  replaceGem,
   addSkillGroup,
   removeGem,
   removeSkillGroup,
   setCharacterChoices,
-  setGemSkillPart,
   setHeader,
   setMainSocketGroup,
   setSkillGroupFullDps,
@@ -284,6 +288,7 @@ export {
   toggleGroup,
 };
 export { setTreeJewel } from "./mock-build/jewels";
-export { editParty, removeConfig, setConfig, setCustomModBlocks } from "./mock-build/config";
+export { removeConfig, setConfig } from "./mock-build/config";
+export { createConfigMockCommands } from "./mock-build/config/commands";
 export { setImbuedSupport, updateSkillGroup } from "./mock-build/skill-groups";
 export { updateGem } from "./mock-build/gem-edits";

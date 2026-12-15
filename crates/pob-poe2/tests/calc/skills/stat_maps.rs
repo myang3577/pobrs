@@ -167,6 +167,7 @@ fn fire_stat_map() -> BTreeMap<String, SkillStatMapping> {
 fn simple_set(consts: &[(&str, f64)], flags: &[&str]) -> StatSetDef {
     StatSetDef {
         label: None,
+        stat_description_scope: None,
         base_effectiveness: None,
         incremental_effectiveness: None,
         damage_incremental_effectiveness: None,
@@ -285,6 +286,33 @@ fn quality_stats_apply_unconditionally_to_selected_stat_set() -> Result<(), Stri
     Ok(())
 }
 
+/// The gem of `MainResPlayer`, which also grants `SecondaryResPlayer`.
+fn main_res_gem() -> GemDef {
+    GemDef {
+        id: "GemMainRes".to_owned(),
+        name: "Main Res".to_owned(),
+        game_id: "GemMainRes".to_owned(),
+        granted_effect_id: "MainResPlayer".to_owned(),
+        secondary_granted_effect_id: None,
+        additional_granted_effect_ids: vec!["SecondaryResPlayer".to_owned()],
+        granted_effect_display_order: Vec::new(),
+        tags: vec!["spell".to_owned()],
+        gem_family: None,
+        tag_string: String::new(),
+        gem_type: None,
+        tier: None,
+        weapon_requirements: None,
+        secondary_effect_name: None,
+        req_str: 0,
+        req_dex: 0,
+        req_int: 0,
+        natural_max_level: 20,
+        is_support: false,
+        is_lineage: false,
+        listing: pob_data_gen::game_data::GemListing::Listed,
+    }
+}
+
 #[test]
 fn spirit_reservation_handles_gates_multipliers_extra_percent_levels_and_global2()
 -> Result<(), String> {
@@ -333,24 +361,7 @@ fn spirit_reservation_handles_gates_multipliers_extra_percent_levels_and_global2
     mult_sup.is_support = true;
     mult_sup.require_skill_types = vec!["Spell".to_owned()];
 
-    let gem = GemDef {
-        id: "GemMainRes".to_owned(),
-        name: "Main Res".to_owned(),
-        game_id: "GemMainRes".to_owned(),
-        granted_effect_id: "MainResPlayer".to_owned(),
-        secondary_granted_effect_id: None,
-        additional_granted_effect_ids: vec!["SecondaryResPlayer".to_owned()],
-        granted_effect_display_order: Vec::new(),
-        tags: vec!["spell".to_owned()],
-        gem_family: None,
-        req_str: 0,
-        req_dex: 0,
-        req_int: 0,
-        natural_max_level: 20,
-        is_support: false,
-        is_lineage: false,
-        listing: pob_data_gen::game_data::GemListing::Listed,
-    };
+    let gem = main_res_gem();
     let xml = build_xml(
         1,
         "",

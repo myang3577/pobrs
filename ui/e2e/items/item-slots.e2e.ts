@@ -13,7 +13,7 @@ import {
   unequipSlot,
 } from "./slot-support";
 import { expect, test } from "@playwright/test";
-import { openSetManager } from "../set-support";
+import { openSetManager } from "../helpers/set-support";
 
 test("chooses the item of a slot from the items of the build", async ({ page }) => {
   await openBuildOnTab(page, "Items");

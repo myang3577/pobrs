@@ -19,7 +19,7 @@ import {
   openLoadedPoe2Build,
   openTab,
 } from "../support";
-import { exerciseSetCrud, selectTreeSpec } from "../set-support";
+import { exerciseSetCrud, selectTreeSpec } from "../helpers/set-support";
 import { expect, test } from "@playwright/test";
 
 const CUSTOM_BELT_TEXT = "Rarity: RARE\nTitan Sash\nHeavy Belt\n+90 to maximum Life";
@@ -245,7 +245,7 @@ test("toggles Flasks and runs Item Set CRUD with independent per-set equipment",
   await page.getByRole("checkbox", { name: "Activate Flask 1" }).uncheck();
   await expectSidebarStat(page, "Armour", "15,200");
 
-  await page.getByRole("checkbox", { name: "Toggle Flask 1" }).check();
+  await page.getByRole("checkbox", { name: "Activate Flask 1" }).check();
   await expectSidebarStat(page, "Armour", "16,700");
 
   // Verify independent equipment per Item Set.

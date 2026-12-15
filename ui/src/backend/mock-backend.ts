@@ -33,11 +33,8 @@ import {
 } from "./build-files/mock-history";
 import {
   changeClass,
-  editParty,
-  removeConfig,
+  createConfigMockCommands,
   setCharacterChoices,
-  setConfig,
-  setCustomModBlocks,
   setHeader,
   withClassState,
 } from "./mock-edits";
@@ -46,6 +43,7 @@ import {
   copySetSnapshots,
   createSetMockCommands,
   createTimelessMockCommands,
+  syncBuildItemSetSlots,
   syncBuildTreeSpecUsage,
   syncFirstEquipped,
 } from "./mock-build/sets";
@@ -80,7 +78,7 @@ function requireBuild(state: MockState): BuildView {
 function withViewState(build: BuildView): BuildView {
   const granted = withGrantedGroups(build);
   // The set snapshots belong to the build object, so the new object takes them.
-  return copySetSnapshots(granted, withOptimiseSockets(granted));
+  return syncBuildItemSetSlots(copySetSnapshots(granted, withOptimiseSockets(granted)));
 }
 
 function recalculateNext(current: BuildView, edited: BuildView): BuildView {
@@ -90,9 +88,10 @@ function recalculateNext(current: BuildView, edited: BuildView): BuildView {
   const recalculated = recalculate(
     withClassState(withInherited),
     baseStats,
-    demoTree(current.game),
+    current.evaluated ? demoTree(current.game) : undefined,
   );
-  return syncFirstEquipped(syncBuildTreeSpecUsage(copySetSnapshots(withInherited, recalculated)));
+  const synced = syncBuildTreeSpecUsage(copySetSnapshots(withInherited, recalculated));
+  return syncFirstEquipped(syncBuildItemSetSlots(synced));
 }
 
 /** Applies an edit to the active build, recalculates it, and returns the new view. */
@@ -138,6 +137,7 @@ function statusOf(state: MockState): AppStatus {
             target_version: null,
           },
     active_game: state.activeGame,
+    app_version: "0.1.0",
     loaded_games: [...state.loaded],
     poe1_data_dir: state.dirs.get("poe1") ?? null,
     poe2_data_dir: state.dirs.get("poe2") ?? null,
@@ -224,6 +224,7 @@ function createMockClient(): IpcClient {
   };
   return {
     isMock: true,
+    ...createConfigMockCommands({ edit, loaded: state.loaded, runPreview }),
     ...createItemMockCommands(edit, {
       activeGame: () => state.build?.game ?? state.activeGame,
       loaded: state.loaded,
@@ -270,15 +271,11 @@ function createMockClient(): IpcClient {
     getTreeViewportData: async (game) => (state.loaded.has(game) ? demoTree(game) : undefined),
     importBuild: async (input, target) => importInto(state, input, target),
     exportBuild: async () => exportOf(requireBuild(state)),
-    removeConfigInput: async (name) => edit((build) => removeConfig(build, name)),
     setBuildHeader: async (input) => edit((build) => setHeader(build, input)),
     changeClass: async (input) => edit((build) => changeClass(build, input)),
     setSecondaryAscendancy: async (id) => edit((build) => ({ ...build, secondary_ascendancy: id })),
     setCharacterChoices: async (input) => edit((build) => setCharacterChoices(build, input)),
-    setConfigInput: async (name, value) => edit((build) => setConfig(build, name, value)),
-    setCustomModBlocks: async (blocks) => edit((build) => setCustomModBlocks(build, blocks)),
     updateNotes: async (notes) => edit((build) => ({ ...build, notes })),
-    editParty: async (partyEdit) => edit((build) => editParty(build, partyEdit)),
     loadGameData: async (game, dir) => loadInto(state, game, dir),
     setViewState: async (change) => {
       state.build = withViewStateChange(state.history, requireBuild(state), change);

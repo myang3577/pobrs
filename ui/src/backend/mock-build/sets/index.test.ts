@@ -216,23 +216,4 @@ describe("loadout switch and saved build diff", () => {
     ).rejects.toThrow("config set 9 not found");
     await expect(client.getBuildView()).resolves.toBe(before);
   });
-
-  it("diffs the active build against a saved build", async () => {
-    const client = await demoClient();
-    await client.saveBuild("Alpha");
-    await client.switchLoadout(ALL_SECOND);
-    const diff = await client.compareSavedBuild("Alpha");
-    expect({
-      addedNodes: diff.tree.added_nodes,
-      items: diff.items.map((item) => [item.slot, item.kind]),
-      skillKinds: [...new Set(diff.skills.map((group) => group.kind))],
-      statsDiffer: diff.stats.length > 0,
-    }).toStrictEqual({
-      addedNodes: [2, 3, 4],
-      items: [["Ring 1", "added"]],
-      skillKinds: ["added"],
-      statsDiffer: true,
-    });
-    await expect(client.compareSavedBuild("Missing")).rejects.toThrow("not found");
-  });
 });

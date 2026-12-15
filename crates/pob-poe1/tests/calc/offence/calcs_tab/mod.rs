@@ -14,6 +14,7 @@ use crate::{Node, Spec, build_xml, constants, data, tree};
 fn query(name: &str, kind: ModType, cfg: &str) -> ModQuery {
     ModQuery {
         names: vec![name.to_owned()],
+        is_list: false,
         mod_type: Some(kind),
         cfg: Some(cfg.to_owned()),
         enemy: false,

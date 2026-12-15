@@ -85,6 +85,26 @@ fn stat_breakdown_reads_poe2_sources_and_reports_poe2_supported_stats() -> TestR
     assert_game_breakdown(&state, "Spirit", "ImpaleDPS", false)
 }
 
+#[test]
+fn sidebar_breakdown_shows_the_calcs_cell_of_the_stat() -> TestResult {
+    let state = test_state();
+    assert_eq!(state.sidebar_breakdown("Life")?, None);
+    let state = loaded_state()?;
+    let view = state.build_view()?.ok_or("missing build view")?;
+    let life = view
+        .sidebar
+        .player
+        .iter()
+        .flatten()
+        .find(|row| row.key == "Life");
+    let key = life
+        .and_then(|row| row.breakdown.clone())
+        .ok_or("no Life breakdown")?;
+    let breakdown = state.sidebar_breakdown(&key)?.ok_or("missing breakdown")?;
+    assert_ne!(breakdown.parts, [] as [pob_app::CellBreakdownPart; 0]);
+    Ok(())
+}
+
 /// State with two spell groups in Full DPS. The second group deals three times the damage.
 fn two_spell_state() -> Result<DesktopState, Box<dyn std::error::Error>> {
     spell_state(
@@ -338,7 +358,7 @@ fn adopted_group_state() -> Result<DesktopState, Box<dyn std::error::Error>> {
         "is_support": false,
         "secondary_granted_effect_id": null, "additional_granted_effect_ids": [],
         "granted_effect_display_order": [], "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0,
-        "natural_max_level": 1, "is_lineage": false, "listing": "listed"
+        "natural_max_level": 1, "tag_string": "", "is_lineage": false, "listing": "listed"
     }]);
     bundle.data = serde_json::from_value(raw)?;
     let state = test_state();

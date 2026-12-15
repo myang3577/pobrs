@@ -1,22 +1,19 @@
-// Fallback spec index reads clearer as a literal.
-/* oxlint-disable eslint/no-magic-numbers */
-
-import type { NamedSetSummary, TreeGraphView, TreeSpecDiff } from "../../../backend/types";
+import type { TreeSpecDiff, TreeSpecSummary } from "../../../backend/types";
 import { useEffect, useMemo, useState } from "react";
 import type { SpecCompareOverlay } from "../../draw/refund";
-import { errorMessage } from "../../../backend/ipc";
 
 type CompareTreeSpecsFn = (baseSpecIndex: number, targetSpecIndex: number) => Promise<TreeSpecDiff>;
 
-/**
- * Spec IDs are 1-based positions, so deleting or inserting a spec gives other specs new IDs. A
- * selection belongs to one ordered spec list, and a change to that list clears it.
- */
+/** The first spec, which upstream `TreeTab` compares until the user picks another. */
+const FIRST_SPEC = 1;
+/** The pair key of no compared spec. */
+const NO_TARGET = 0;
+
+/** The compare check box and drop-down of one build. Another build starts unchecked. */
 interface SpecCompareSelection {
-  readonly activeSpec: number;
   readonly buildGeneration: number;
-  readonly specList: string;
-  readonly targetSpec: number | undefined;
+  readonly comparing: boolean;
+  readonly compareSpec: number;
 }
 
 interface SpecCompareFetched {
@@ -24,55 +21,58 @@ interface SpecCompareFetched {
   readonly pairKey: string;
   readonly key: string;
   readonly diff: TreeSpecDiff | undefined;
-  readonly error: string;
 }
 
 interface UseSpecCompareInput {
   readonly activeSpec: number;
-  readonly sets: readonly NamedSetSummary[];
+  readonly sets: readonly TreeSpecSummary[];
   readonly buildGeneration: number;
   readonly buildRevision: number;
-  /** Passive tree graph of the active spec, including its mounted cluster nodes. */
-  readonly tree: TreeGraphView | undefined;
   readonly compareTreeSpecs: CompareTreeSpecsFn | undefined;
-  /** A diff to draw in place of the diff of the selected spec. */
+  /** A diff to draw in place of the diff of the compared spec. */
   readonly externalDiff?: TreeSpecDiff | undefined;
 }
 
+/** The "Compare:" check box and drop-down of upstream `TreeTab`, and the overlay they draw. */
 interface SpecCompareState {
-  readonly targetSpec: number | undefined;
-  readonly setTargetSpec: (specId: number | undefined) => void;
-  readonly diff: TreeSpecDiff | undefined;
+  readonly comparing: boolean;
+  readonly setComparing: (comparing: boolean) => void;
+  /** 1-based position of the compared spec. */
+  readonly compareSpec: number;
+  readonly setCompareSpec: (specId: number) => void;
   readonly overlay: SpecCompareOverlay | undefined;
-  /** Added nodes that the active tree does not draw, such as unmounted cluster nodes. */
-  readonly offGraphAdded: number;
-  readonly loading: boolean;
-  readonly error: string;
 }
 
-function specListOf(sets: readonly NamedSetSummary[]): string {
+function specListOf(sets: readonly TreeSpecSummary[]): string {
   return JSON.stringify(sets.map((spec) => spec.title));
 }
 
-function resolveValidTarget(
-  selection: SpecCompareSelection,
-  context: Pick<UseSpecCompareInput, "activeSpec" | "buildGeneration" | "sets">,
+/** Like upstream `SetCompareSpec`, a position past the last spec compares the last spec. */
+function clampedSpec(compareSpec: number, sets: readonly TreeSpecSummary[]): number {
+  return Math.max(FIRST_SPEC, Math.min(compareSpec, sets.length));
+}
+
+/** The stored selection of this build. Another build starts unchecked with the first spec. */
+function currentSelection(
+  stored: SpecCompareSelection,
+  buildGeneration: number,
+  sets: readonly TreeSpecSummary[],
+): SpecCompareSelection {
+  if (stored.buildGeneration !== buildGeneration) {
+    return { buildGeneration, compareSpec: FIRST_SPEC, comparing: false };
+  }
+  return { ...stored, compareSpec: clampedSpec(stored.compareSpec, sets) };
+}
+
+/** The spec to compare with the active spec. A spec compared with itself shows no difference. */
+function compareTarget(
+  selection: Pick<SpecCompareSelection, "compareSpec" | "comparing">,
+  activeSpec: number,
 ): number | undefined {
-  const sameContext =
-    selection.activeSpec === context.activeSpec &&
-    selection.buildGeneration === context.buildGeneration &&
-    selection.specList === specListOf(context.sets);
-  if (
-    !sameContext ||
-    selection.targetSpec === undefined ||
-    selection.targetSpec === context.activeSpec
-  ) {
+  if (!selection.comparing || selection.compareSpec === activeSpec) {
     return undefined;
   }
-  if (!context.sets.some((spec) => spec.id === selection.targetSpec)) {
-    return undefined;
-  }
-  return selection.targetSpec;
+  return selection.compareSpec;
 }
 
 async function fetchSpecDiff(
@@ -81,43 +81,26 @@ async function fetchSpecDiff(
   keys: Pick<SpecCompareFetched, "key" | "pairKey">,
 ): Promise<SpecCompareFetched> {
   try {
-    return { ...keys, diff: await compareTreeSpecs(pair.base, pair.target), error: "" };
-  } catch (error) {
-    return { ...keys, diff: undefined, error: errorMessage(error) };
+    return { ...keys, diff: await compareTreeSpecs(pair.base, pair.target) };
+  } catch {
+    // Upstream draws no comparison it cannot make.
+    return { ...keys, diff: undefined };
   }
-}
-
-function samePairDiff(
-  fetched: SpecCompareFetched | undefined,
-  pairKey: string,
-): TreeSpecDiff | undefined {
-  if (fetched?.pairKey !== pairKey) {
-    return undefined;
-  }
-  return fetched.diff;
 }
 
 /** While a refetch of the same spec pair is pending, keeps its last diff on screen. */
-function resolveFetchedState(
-  validTarget: number | undefined,
+function resolveDiff(
+  target: number | undefined,
   keys: Pick<SpecCompareFetched, "key" | "pairKey">,
   fetched: SpecCompareFetched | undefined,
-): Pick<SpecCompareState, "diff" | "error" | "loading"> {
-  if (validTarget === undefined) {
-    return { diff: undefined, error: "", loading: false };
+): TreeSpecDiff | undefined {
+  if (target === undefined || fetched === undefined) {
+    return undefined;
   }
-  if (fetched === undefined || fetched.key !== keys.key) {
-    return { diff: samePairDiff(fetched, keys.pairKey), error: "", loading: true };
+  if (fetched.key === keys.key || fetched.pairKey === keys.pairKey) {
+    return fetched.diff;
   }
-  return { diff: fetched.diff, error: fetched.error, loading: false };
-}
-
-function countOffGraph(nodes: readonly number[], tree: TreeGraphView | undefined): number {
-  if (tree === undefined) {
-    return 0;
-  }
-  const ids = new Set(tree.nodes.map((node) => node.id));
-  return nodes.filter((id) => !ids.has(id)).length;
+  return undefined;
 }
 
 /** Nodes that both specs allocate, but in another weapon set or with another choice. */
@@ -135,21 +118,24 @@ function changedNodesOf(diff: TreeSpecDiff): ReadonlySet<number> {
   ]);
 }
 
-function overlayOf(
-  diff: TreeSpecDiff | undefined,
-  tree: TreeGraphView | undefined,
-): Pick<SpecCompareState, "offGraphAdded" | "overlay"> {
+/** The mastery effects of the compared spec that differ from the active spec. */
+function comparedMasteriesOf(diff: TreeSpecDiff): ReadonlyMap<number, number> {
+  return new Map([
+    ...diff.added_masteries,
+    ...diff.changed_masteries.map((change) => [change.node_id, change.to_effect] as const),
+  ]);
+}
+
+function overlayOf(diff: TreeSpecDiff | undefined): SpecCompareOverlay | undefined {
   if (diff === undefined) {
-    return { offGraphAdded: 0, overlay: undefined };
+    return undefined;
   }
   return {
-    offGraphAdded: countOffGraph(diff.added_nodes, tree),
-    overlay: {
-      addedNodes: new Set(diff.added_nodes),
-      changedNodes: changedNodesOf(diff),
-      movedNodes: movedNodesOf(diff),
-      removedNodes: new Set(diff.removed_nodes),
-    },
+    addedNodes: new Set(diff.added_nodes),
+    changedNodes: changedNodesOf(diff),
+    comparedMasteries: comparedMasteriesOf(diff),
+    movedNodes: movedNodesOf(diff),
+    removedNodes: new Set(diff.removed_nodes),
   };
 }
 
@@ -160,7 +146,7 @@ function useSpecDiff(
     readonly base: number;
     readonly target: number | undefined;
   },
-): Pick<SpecCompareState, "diff" | "error" | "loading"> {
+): TreeSpecDiff | undefined {
   const { base, key, pairKey, target } = request;
   const [fetched, setFetched] = useState<SpecCompareFetched>();
 
@@ -183,41 +169,48 @@ function useSpecDiff(
     };
   }, [base, compareTreeSpecs, key, pairKey, target]);
 
-  return resolveFetchedState(target, { key, pairKey }, fetched);
+  return resolveDiff(target, { key, pairKey }, fetched);
 }
 
 /**
- * Manages optional tree spec comparison state. Automatically clears the selected comparison spec
- * when the active spec changes, the build changes, or a spec is added, deleted, or renamed.
+ * The spec compare of upstream `TreeTab`: while "Compare:" is checked, the tree draws what the
+ * compared spec changes. Another build starts unchecked with the first spec.
  */
 function useSpecCompare(input: UseSpecCompareInput): SpecCompareState {
-  const { activeSpec, buildGeneration, buildRevision, compareTreeSpecs, externalDiff, sets, tree } =
+  const { activeSpec, buildGeneration, buildRevision, compareTreeSpecs, externalDiff, sets } =
     input;
-  const specList = specListOf(sets);
-  const [selection, setSelection] = useState<SpecCompareSelection>({
-    activeSpec,
+  const [stored, setStored] = useState<SpecCompareSelection>({
     buildGeneration,
-    specList,
-    targetSpec: undefined,
+    compareSpec: FIRST_SPEC,
+    comparing: false,
   });
-  const validTarget = resolveValidTarget(selection, { activeSpec, buildGeneration, sets });
-  const pairKey = JSON.stringify([activeSpec, validTarget ?? 0, buildGeneration, specList]);
-  const status = useSpecDiff(compareTreeSpecs, {
+  const selection = currentSelection(stored, buildGeneration, sets);
+  const target = compareTarget(selection, activeSpec);
+  const pairKey = JSON.stringify([
+    activeSpec,
+    target ?? NO_TARGET,
+    buildGeneration,
+    specListOf(sets),
+  ]);
+  const diff = useSpecDiff(compareTreeSpecs, {
     base: activeSpec,
     key: JSON.stringify([pairKey, buildRevision]),
     pairKey,
-    target: validTarget,
+    target,
   });
-  const drawn = externalDiff ?? status.diff;
-  const view = useMemo(() => overlayOf(drawn, tree), [drawn, tree]);
+  const drawn = externalDiff ?? diff;
+  const overlay = useMemo(() => overlayOf(drawn), [drawn]);
 
   return {
-    ...status,
-    ...view,
-    setTargetSpec: (targetSpec) => {
-      setSelection({ activeSpec, buildGeneration, specList, targetSpec });
+    compareSpec: selection.compareSpec,
+    comparing: selection.comparing,
+    overlay,
+    setCompareSpec: (compareSpec) => {
+      setStored({ ...selection, compareSpec });
     },
-    targetSpec: validTarget,
+    setComparing: (comparing) => {
+      setStored({ ...selection, comparing });
+    },
   };
 }
 
