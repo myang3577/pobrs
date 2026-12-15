@@ -128,11 +128,11 @@ function parseNodeOverlay(value: unknown, command: string): Pick<TreeNodeView, "
 function parseUnlockConstraint(
   obj: JsonObject,
   command: string,
-): Pick<TreeNodeView, "unlock_constraint" | "unlock_nodes"> {
-  const unlockConstraint = parseOptionalBoolean(obj, "unlock_constraint", command);
+): Pick<TreeNodeView, "unlock_ascendancy" | "unlock_nodes"> {
+  const unlockAscendancy = expectNullableString(obj, "unlock_ascendancy", command) ?? undefined;
   const unlockNodes = parseOptionalNumberArray(obj, "unlock_nodes", command);
   return {
-    ...(unlockConstraint !== undefined && { unlock_constraint: unlockConstraint }),
+    ...(unlockAscendancy !== undefined && { unlock_ascendancy: unlockAscendancy }),
     ...(unlockNodes !== undefined && { unlock_nodes: unlockNodes }),
   };
 }
@@ -146,9 +146,11 @@ function parseNodeMetadata(obj: JsonObject, command: string): Partial<TreeNodeVi
   const activeIcon = expectNullableString(obj, "active_icon", command) ?? undefined;
   const activeEffectImage = expectNullableString(obj, "active_effect_image", command) ?? undefined;
   const isExpansionSocket = parseOptionalBoolean(obj, "is_expansion_socket", command);
+  const containJewelSocket = parseOptionalBoolean(obj, "contain_jewel_socket", command);
   return {
     ...(activeEffectImage !== undefined && { active_effect_image: activeEffectImage }),
     ...(activeIcon !== undefined && { active_icon: activeIcon }),
+    ...(containJewelSocket !== undefined && { contain_jewel_socket: containJewelSocket }),
     ...(flavourText !== undefined && { flavour_text: flavourText }),
     ...(icon !== undefined && { icon }),
     ...(inactiveIcon !== undefined && { inactive_icon: inactiveIcon }),

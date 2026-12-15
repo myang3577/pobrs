@@ -110,6 +110,8 @@ interface TreeNodeView {
   readonly node_overlay?: NodeOverlay | undefined;
   /** Whether a `PoE` 1 jewel socket is an outer-rim or child expansion socket. */
   readonly is_expansion_socket?: boolean | undefined;
+  /** Whether a `PoE` 2 notable holds a jewel (`containJewelSocket`). It draws as a socket. */
+  readonly contain_jewel_socket?: boolean | undefined;
   /** Optional reminder lines shown in muted italic text on the passive tooltip. */
   readonly reminder_text?: readonly string[] | undefined;
   /** Optional flavour lines shown in golden italic text on the passive tooltip. */
@@ -118,8 +120,8 @@ interface TreeNodeView {
   readonly choice?: NodeChoice | undefined;
   /** Set by the UI when a choice of the user replaces the text and art of the node. */
   readonly replaced?: boolean | undefined;
-  /** Whether a `PoE` 2 node has an Oracle unlock constraint (selects Oracle header art). */
-  readonly unlock_constraint?: boolean | undefined;
+  /** Ascendancy of a `PoE` 2 Oracle unlock constraint. It selects the Oracle header art. */
+  readonly unlock_ascendancy?: string | undefined;
   /** Nodes that a path to this `PoE` 2 node needs allocated first. Absent when empty. */
   readonly unlock_nodes?: readonly number[] | undefined;
   /** The variant that the node needs to show (`PoE` 2). */

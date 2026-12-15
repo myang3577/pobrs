@@ -141,10 +141,10 @@ pub struct TreeNodeView {
     /// Flavour lines shown at the end of the node tooltip.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub flavour_text: Vec<String>,
-    /// Whether the node has a `PoE` 2 Oracle unlock constraint, which selects the Oracle tooltip
-    /// art (`PassiveTreeView:AddNodeName`).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub unlock_constraint: bool,
+    /// Ascendancy of a `PoE` 2 Oracle unlock constraint (upstream `unlockConstraint.ascendancy`).
+    /// It selects the Oracle tooltip art (`PassiveTreeView:AddNodeName`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unlock_ascendancy: Option<String>,
     /// Nodes that a path to this `PoE` 2 node needs allocated first (upstream
     /// `unlockConstraint.nodes`). The tooltip names the ones that the spec lacks.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -152,6 +152,10 @@ pub struct TreeNodeView {
     /// Whether the node is an outer cluster (expansion) jewel socket (`PoE` 1).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub is_expansion_socket: bool,
+    /// Whether a `PoE` 2 notable holds a jewel (upstream `containJewelSocket`). It draws as a
+    /// socket.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub contain_jewel_socket: bool,
     /// The variant of a multiple-choice node that the node needs to show (`PoE` 2).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub variant_requirement: Option<VariantRequirement>,
@@ -375,6 +379,54 @@ fn is_class_to_ascendancy_edge(first: &TreeNode, second: &TreeNode) -> bool {
         || (second.kind == NodeKind::ClassStart && first.ascendancy_name.is_some())
 }
 
+/// The view of a positioned node of `group`.
+fn node_view(tree: &PassiveTreeData, group: &TreeGroup, node: &TreeNode) -> TreeNodeView {
+    let (x, y) = node_position(tree.game, group, node);
+    let mastery_effects = node
+        .mastery_effect_ids
+        .iter()
+        .filter_map(|&effect_id| {
+            tree.mastery_effect_stats(effect_id)
+                .map(|stats| MasteryEffectView {
+                    id: effect_id,
+                    stats: stats.to_vec(),
+                    unsupported_lines: Vec::new(),
+                })
+        })
+        .collect();
+    TreeNodeView {
+        id: node.id,
+        name: node.name.clone(),
+        x,
+        y,
+        kind: node.kind.into(),
+        ascendancy: node.ascendancy_name.is_some(),
+        ascendancy_name: node.ascendancy_name.clone(),
+        stats: node.stats.clone(),
+        unsupported_lines: Vec::new(),
+        granted_skills: Vec::new(),
+        mastery_effects,
+        recipe: node.recipe.clone(),
+        icon: node.icon.clone(),
+        inactive_icon: node.inactive_icon.clone(),
+        active_icon: node.active_icon.clone(),
+        active_effect_image: node.active_effect_image.clone(),
+        node_overlay: node.node_overlay.clone(),
+        reminder_text: node.reminder_text.clone(),
+        flavour_text: node.flavour_text.clone(),
+        unlock_ascendancy: node
+            .unlock_ascendancy
+            .clone()
+            .filter(|_| !node.unlock_nodes.is_empty()),
+        unlock_nodes: node.unlock_nodes.clone(),
+        is_expansion_socket: tree.game == Game::Poe1
+            && expansion_socket_max_size(node.id).is_some(),
+        contain_jewel_socket: node.contain_jewel_socket,
+        variant_requirement: node.variant_requirement,
+        choice: None,
+    }
+}
+
 /// Builds the graph. Nodes without a group (proxy nodes) are left out, with their edges.
 /// Edges from a class start directly into an ascendancy are omitted because ascendancies are
 /// disconnected from the main tree's starting point.
@@ -392,47 +444,7 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
             let group_id = node.group_id?;
             let group = groups.get(&group_id)?;
             visible_groups.insert(group_id);
-            let (x, y) = node_position(tree.game, group, node);
-            let mastery_effects = node
-                .mastery_effect_ids
-                .iter()
-                .filter_map(|&effect_id| {
-                    tree.mastery_effect_stats(effect_id)
-                        .map(|stats| MasteryEffectView {
-                            id: effect_id,
-                            stats: stats.to_vec(),
-                            unsupported_lines: Vec::new(),
-                        })
-                })
-                .collect();
-            Some(TreeNodeView {
-                id: node.id,
-                name: node.name.clone(),
-                x,
-                y,
-                kind: node.kind.into(),
-                ascendancy: node.ascendancy_name.is_some(),
-                ascendancy_name: node.ascendancy_name.clone(),
-                stats: node.stats.clone(),
-                unsupported_lines: Vec::new(),
-                granted_skills: Vec::new(),
-                mastery_effects,
-                recipe: node.recipe.clone(),
-                icon: node.icon.clone(),
-                inactive_icon: node.inactive_icon.clone(),
-                active_icon: node.active_icon.clone(),
-                active_effect_image: node.active_effect_image.clone(),
-                node_overlay: node.node_overlay.clone(),
-                reminder_text: node.reminder_text.clone(),
-                flavour_text: node.flavour_text.clone(),
-                unlock_constraint: !node.unlock_nodes.is_empty()
-                    && node.unlock_ascendancy.is_some(),
-                unlock_nodes: node.unlock_nodes.clone(),
-                is_expansion_socket: tree.game == Game::Poe1
-                    && expansion_socket_max_size(node.id).is_some(),
-                variant_requirement: node.variant_requirement,
-                choice: None,
-            })
+            Some(node_view(tree, group, node))
         })
         .collect();
     let positioned: HashSet<u32> = nodes.iter().map(|n| n.id).collect();

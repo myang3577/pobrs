@@ -165,6 +165,10 @@ pub struct TreeNode {
     /// (`PassiveTree.lua:624-626`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub multiple_choice_option: bool,
+    /// `PoE 2` notable that holds a jewel, such as the Lich Crystalline Phylactery (upstream
+    /// `containJewelSocket`). Upstream draws it as a socket.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub contain_jewel_socket: bool,
     /// Replacements for a switchable `PoE 2` node, keyed by class or ascendancy name
     /// (`PassiveSpec.lua:1518`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]

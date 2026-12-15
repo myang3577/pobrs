@@ -91,12 +91,13 @@ describe(parseOptionalTreeGraphView, () => {
             active_icon: "Art/active.png",
             ascendancy: true,
             ascendancy_name: "Invoker",
+            contain_jewel_socket: true,
             flavour_text: ["Born of winter wind."],
             icon: "Art/icon.png",
             inactive_icon: "Art/inactive.png",
             is_expansion_socket: true,
             reminder_text: ["(Requires an adjacent notable)"],
-            unlock_constraint: true,
+            unlock_ascendancy: "Oracle",
             unlock_nodes: [5571],
           },
         ],
@@ -110,12 +111,13 @@ describe(parseOptionalTreeGraphView, () => {
       active_effect_image: "Art/effect.png",
       active_icon: "Art/active.png",
       ascendancy_name: "Invoker",
+      contain_jewel_socket: true,
       flavour_text: ["Born of winter wind."],
       icon: "Art/icon.png",
       inactive_icon: "Art/inactive.png",
       is_expansion_socket: true,
       reminder_text: ["(Requires an adjacent notable)"],
-      unlock_constraint: true,
+      unlock_ascendancy: "Oracle",
       unlock_nodes: [5571],
     });
   });
@@ -133,6 +135,12 @@ describe(parseOptionalTreeGraphView, () => {
         COMMAND,
       ),
     ).toThrow("expected 'is_expansion_socket'");
+    expect(() =>
+      parseOptionalTreeGraphView(
+        { edges: [], nodes: [{ ...BASE_NODE, contain_jewel_socket: 1 }], version: "1_0" },
+        COMMAND,
+      ),
+    ).toThrow("expected 'contain_jewel_socket'");
     expect(() =>
       parseOptionalTreeGraphView(
         {
@@ -169,10 +177,10 @@ describe(parseOptionalTreeGraphView, () => {
   it("rejects malformed reminder_text, flavour_text, and unlock constraint fields", () => {
     expect(() =>
       parseOptionalTreeGraphView(
-        { edges: [], nodes: [{ ...BASE_NODE, unlock_constraint: "yes" }], version: "0_5" },
+        { edges: [], nodes: [{ ...BASE_NODE, unlock_ascendancy: 1 }], version: "0_5" },
         COMMAND,
       ),
-    ).toThrow("expected 'unlock_constraint'");
+    ).toThrow("expected 'unlock_ascendancy'");
     expect(() =>
       parseOptionalTreeGraphView(
         { edges: [], nodes: [{ ...BASE_NODE, unlock_nodes: ["5571"] }], version: "0_5" },

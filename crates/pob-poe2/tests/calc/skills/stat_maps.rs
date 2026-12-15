@@ -39,6 +39,7 @@ fn tree_node(
         ascendancy_name: None,
         mastery_effect_ids: Vec::new(),
         multiple_choice_option: false,
+        contain_jewel_socket: false,
         options: BTreeMap::new(),
         variants: Vec::new(),
         variant_requirement: None,

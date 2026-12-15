@@ -104,7 +104,7 @@ const NOTABLE_HOVER = {
 
 const CONTAINER_SIZE = { height: 600, width: 800 } as const;
 const ORACLE_NOTABLE_HOVER = {
-  node: { ...NOTABLE_HOVER.node, recipe: undefined, unlock_constraint: true },
+  node: { ...NOTABLE_HOVER.node, recipe: undefined, unlock_ascendancy: "Oracle" },
   point: NOTABLE_HOVER.point,
 } as const;
 const POE2_RECIPE = ["Distilled Ire", "Distilled Guilt"] as const;
@@ -179,7 +179,7 @@ describe("treeTooltip and oil recipe UI art", () => {
     expect(recipeEl.querySelectorAll("img.oil-recipe-icon")).toHaveLength(3);
   });
 
-  it("renders PoE 2 Oracle passive tooltip header when unlock_constraint is true", () => {
+  it("renders PoE 2 Oracle passive tooltip header when the node has an Oracle unlock constraint", () => {
     const { container } = withManifest(
       "poe2",
       POE2_MANIFEST,
