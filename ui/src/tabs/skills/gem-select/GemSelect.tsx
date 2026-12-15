@@ -8,6 +8,7 @@ import "./gem-select.css";
 import type { GemOption, GemView } from "../../../backend/types";
 import type { JSX, MouseEvent } from "react";
 import { useId, useRef, useState } from "react";
+import { AnchoredLayer } from "../../../shared/anchored-layer/AnchoredLayer";
 import { ClosedTooltip } from "./ClosedTooltip";
 import { GemChoiceTooltip } from "./list/GemChoiceTooltip";
 import { GemKindButtons } from "./GemKindButtons";
@@ -72,6 +73,7 @@ function activeOption(listId: string, selected: number): string | undefined {
 function GemSelect(props: GemSelectProps): JSX.Element {
   const { disabled, gem, gemIndex, groupIndex } = props;
   const inputRef = useRef<HTMLInputElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
   const state = useGemSelect(props, inputRef);
   const listId = useId();
   const [hovered, setHovered] = useState(false);
@@ -87,6 +89,7 @@ function GemSelect(props: GemSelectProps): JSX.Element {
   }
   return (
     <div
+      ref={boxRef}
       className={wrapperClass(view.open)}
       onMouseEnter={() => {
         setHovered(true);
@@ -129,30 +132,34 @@ function GemSelect(props: GemSelectProps): JSX.Element {
       {view.open && list.sorting && <span className="gem-select-sorting">Sorting</span>}
       {!disabled && !view.open && <GemKindButtons onKind={state.handleKind} />}
       {view.open && (
-        <GemSelectDropdown
-          id={listId}
-          label={`${props.label} gems`}
-          list={list.list}
-          query={view.query}
-          sort={list.sort}
-          selected={selected}
-          onHover={state.handleHover}
-          onLeave={state.handleLeave}
-          onPick={state.handlePick}
-          onKeyDown={state.handleKeyDown}
-        >
-          {shownGem !== undefined && (
-            <GemChoiceTooltip
-              gem={shownGem}
-              groupIndex={groupIndex}
-              gemIndex={gemIndex}
-              quality={props.ranker.visibility.options.default_gem_quality}
-            />
-          )}
-        </GemSelectDropdown>
+        <AnchoredLayer anchorRef={boxRef} className="gem-select-drop">
+          <GemSelectDropdown
+            id={listId}
+            label={`${props.label} gems`}
+            list={list.list}
+            query={view.query}
+            sort={list.sort}
+            selected={selected}
+            onHover={state.handleHover}
+            onLeave={state.handleLeave}
+            onPick={state.handlePick}
+            onKeyDown={state.handleKeyDown}
+          >
+            {shownGem !== undefined && (
+              <GemChoiceTooltip
+                gem={shownGem}
+                groupIndex={groupIndex}
+                gemIndex={gemIndex}
+                quality={props.ranker.visibility.options.default_gem_quality}
+              />
+            )}
+          </GemSelectDropdown>
+        </AnchoredLayer>
       )}
       {hovered && !view.open && (
-        <ClosedTooltip gem={gem} groupIndex={groupIndex} gemIndex={gemIndex} />
+        <AnchoredLayer anchorRef={boxRef} className="gem-select-tip">
+          <ClosedTooltip gem={gem} groupIndex={groupIndex} gemIndex={gemIndex} />
+        </AnchoredLayer>
       )}
     </div>
   );

@@ -1,10 +1,11 @@
+/* The fixed columns of upstream `ItemsTab`: the slots, the 360 px item list, and at least 462 px for
+   the display item, 20 px apart. A window too narrow for them scrolls the tab horizontally. */
 .items-layout {
   display: grid;
-  grid-template-columns: minmax(20rem, 27rem) minmax(18rem, 22.5rem) minmax(20rem, 1fr);
+  grid-template-columns: max-content 360px minmax(462px, 1fr);
   grid-template-areas: "equipment inventory details";
   align-items: start;
-  gap: 0.75rem;
-  container: items-layout / inline-size;
+  gap: 0.75rem 20px;
 }
 
 .items-equipment,
@@ -25,27 +26,6 @@
 }
 .items-details {
   grid-area: details;
-}
-
-.tab-panel:has(> .items-layout) {
-  container: items-tab / inline-size;
-}
-
-@container items-tab (width < 60rem) {
-  .items-layout {
-    grid-template-columns: minmax(20rem, 27rem) minmax(20rem, 1fr);
-    grid-template-areas:
-      "equipment details"
-      "inventory details";
-    grid-template-rows: auto 1fr;
-  }
-}
-
-@container items-tab (width < 42rem) {
-  .items-layout {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "equipment" "inventory" "details";
-  }
 }
 
 .equipment-header {
@@ -103,14 +83,6 @@
   z-index: 10;
   margin-left: 0.5rem;
   pointer-events: none;
-}
-
-@container items-tab (width < 42rem) {
-  .slot-tooltip {
-    top: 100%;
-    left: auto;
-    right: 0;
-  }
 }
 
 /* The columns are narrow: an item card goes below its controls when it does not fit beside them. */

@@ -550,8 +550,9 @@ label.check {
   font-size: 0.85rem;
 }
 
+/* With the "Level" label, the 106 px of the upstream `Build.lua` level box. */
 .header-level {
-  width: 3rem;
+  width: 72px;
 }
 
 th button {
@@ -2408,10 +2409,6 @@ button.danger {
   padding-left: 1rem;
 }
 
-.loadouts-select {
-  max-width: 12rem;
-}
-
 .loadout-manage-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -2644,8 +2641,22 @@ button.danger {
   color: var(--danger);
 }
 
+/* The widths of upstream `ItemListControl`, in proportion: the loadout filter and the 4 buttons fill
+   the width of the item list. */
 .item-pool-toolbar {
+  display: grid;
+  grid-template-columns: 110fr 42fr 84fr 58fr 50fr;
   align-items: center;
+  gap: 4px;
+}
+
+.item-pool-toolbar > button {
+  padding-inline: 0;
+  white-space: nowrap;
+}
+
+.item-pool-toolbar > * {
+  min-width: 0;
 }
 
 /* Shown while Ctrl+D hides stat diffs. Fixed, so it does not move the panel content. */
@@ -2701,10 +2712,6 @@ button.danger {
   padding: 0.15rem 0.5rem;
 }
 
-.app-header select {
-  max-width: 8.5rem;
-}
-
 /* The selectors shrink, the last one most, so the top bar stays on one row. The other controls keep
    their size. */
 .app-header > *,
@@ -2712,11 +2719,22 @@ button.danger {
   flex-shrink: 0;
 }
 
-.app-header > .header-build-name,
-.app-header > .header-editors,
-.header-editors > label.header-field {
+.app-header > .header-editors {
   flex-shrink: 1;
   min-width: 0;
+}
+
+/* Room for "Current build:" and the shortest build name (4rem), so the controls after it never
+   cover the name. */
+.app-header > .header-build-name {
+  flex-shrink: 1;
+  min-width: 10rem;
+}
+
+/* No narrower than its drop-down, so a drop-down never covers the next control. */
+.header-editors > label.header-field {
+  flex-shrink: 1;
+  min-width: 3rem;
 }
 
 .header-editors > label.header-field:last-of-type {
@@ -2727,6 +2745,24 @@ button.danger {
   width: 100%;
   min-width: 3rem;
   padding: 0.15rem 0.25rem;
+}
+
+/* The widths of the upstream `Build.lua` drop-downs. A window too narrow for them shrinks them. */
+.header-editors > .header-class {
+  width: 85px;
+}
+
+.header-editors > .header-ascendancy {
+  width: 120px;
+}
+
+.header-editors > .header-bloodline {
+  width: 160px;
+}
+
+.header-editors > .loadouts-select {
+  flex-shrink: 1;
+  width: 190px;
 }
 
 @media (width < 1200px) {

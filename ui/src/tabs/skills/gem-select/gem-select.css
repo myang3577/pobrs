@@ -44,14 +44,6 @@
   transform: translateY(-50%);
 }
 
-.gem-select-drop {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  z-index: 20;
-  width: 100%;
-}
-
 .gem-select-list {
   overflow-y: auto;
   border: 1px solid var(--text);
@@ -100,22 +92,17 @@
   color: var(--warn);
 }
 
-.gem-select > .gem-hover-preview,
-.gem-select-drop > .gem-hover-preview {
-  position: absolute;
-  z-index: 21;
+/* The tooltip of the closed box goes below it, and the tooltip of the open list beside the list. */
+.gem-select-tip {
   pointer-events: none;
 }
 
-.gem-select > .gem-hover-preview {
-  top: 100%;
-  left: 0;
-}
-
 .gem-select-drop > .gem-hover-preview {
+  position: absolute;
   top: 0;
   left: 100%;
   margin: 0 0 0 4px;
+  pointer-events: none;
 }
 
 .gem-select-hint {

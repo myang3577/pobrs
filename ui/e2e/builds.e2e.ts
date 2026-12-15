@@ -111,7 +111,8 @@ test("switches to a loadout of sets with the same title", async ({ page }) => {
   await expect(treeSpecSelect(page)).toHaveText("Set 2");
 });
 
-const DESKTOP_WIDTH = 1440;
+/** Wide enough for the 3 fixed columns of the Items tab, so a drag between them needs no scroll. */
+const DESKTOP_WIDTH = 1700;
 const DESKTOP_HEIGHT = 900;
 
 test("shares an item with another build", async ({ page }) => {

@@ -171,7 +171,7 @@ function GemSelectDropdown(props: GemSelectDropdownProps): JSX.Element {
     }
   }
   return (
-    <div className="gem-select-drop">
+    <>
       <div
         ref={listRef}
         id={props.id}
@@ -196,7 +196,7 @@ function GemSelectDropdown(props: GemSelectDropdownProps): JSX.Element {
         </ul>
       </div>
       {props.children}
-    </div>
+    </>
   );
 }
 

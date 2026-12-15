@@ -13,6 +13,8 @@ interface HeaderOption {
 
 interface HeaderSelectProps {
   readonly label: string;
+  /** An extra class of the field, for its width. */
+  readonly className?: string | undefined;
   /** Hides the label on screen. Screen readers still read it. */
   readonly hideLabel?: boolean;
   readonly ariaLabel: string;
@@ -21,6 +23,13 @@ interface HeaderSelectProps {
   readonly title?: string | undefined;
   readonly options: readonly HeaderOption[];
   readonly onChange: (nextValue: string) => void;
+}
+
+function fieldClass(className: string | undefined): string {
+  if (className === undefined) {
+    return "header-field";
+  }
+  return `header-field ${className}`;
 }
 
 function labelClass(hidden: boolean): string | undefined {
@@ -33,6 +42,7 @@ function labelClass(hidden: boolean): string | undefined {
 /** Labeled select control in the header bar. */
 function HeaderSelect({
   label,
+  className,
   hideLabel = false,
   ariaLabel,
   value,
@@ -42,7 +52,7 @@ function HeaderSelect({
   onChange,
 }: HeaderSelectProps): JSX.Element {
   return (
-    <label className="header-field" title={title}>
+    <label className={fieldClass(className)} title={title}>
       <span className={labelClass(hideLabel)}>{label}</span>
       <select
         aria-label={ariaLabel}

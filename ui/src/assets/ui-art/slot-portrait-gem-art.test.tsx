@@ -124,23 +124,19 @@ describe("slot silhouette icons", () => {
 
 describe("poE 2 gem hover artwork", () => {
   it("shows the gem artwork in the hover preview of a gem row", () => {
-    const { container } = withManifest(
-      "poe2",
-      POE2_MANIFEST,
-      gemRowTable(ARC_GEM_VIEW, { game: "poe2" }),
-    );
-    expect(container.querySelector(".gem-hover-preview")).toBeNull();
+    withManifest("poe2", POE2_MANIFEST, gemRowTable(ARC_GEM_VIEW, { game: "poe2" }));
+    expect(document.body.querySelector(".gem-hover-preview")).toBeNull();
     const name = screen.getByRole("combobox", { name: "Gem name of Arc" });
     fireEvent.mouseEnter(name);
-    expect(container.querySelector(".gem-hover-preview .gem-hover-art")).not.toBeNull();
+    expect(document.body.querySelector(".gem-hover-preview .gem-hover-art")).not.toBeNull();
     // The banner has no caption, so the gem name shows once: `getByText` throws on two.
     expect(within(screen.getByRole("tooltip")).getByText("Arc")).toBeDefined();
     fireEvent.mouseLeave(name);
-    expect(container.querySelector(".gem-hover-preview")).toBeNull();
+    expect(document.body.querySelector(".gem-hover-preview")).toBeNull();
   });
 
   it("shows the gem artwork in the hover preview of a gem of the gem list", async () => {
-    const { container } = withManifest(
+    withManifest(
       "poe2",
       POE2_MANIFEST,
       withChosenGemLevel(
@@ -165,9 +161,9 @@ describe("poE 2 gem hover artwork", () => {
     const arc = screen.getByRole("option", { name: "Arc" });
     fireEvent.mouseEnter(arc);
     await vi.waitFor(() => {
-      expect(container.querySelector(".gem-hover-preview .gem-hover-art")).not.toBeNull();
+      expect(document.body.querySelector(".gem-hover-preview .gem-hover-art")).not.toBeNull();
     });
     fireEvent.mouseLeave(arc);
-    expect(container.querySelector(".gem-hover-preview")).toBeNull();
+    expect(document.body.querySelector(".gem-hover-preview")).toBeNull();
   });
 });
