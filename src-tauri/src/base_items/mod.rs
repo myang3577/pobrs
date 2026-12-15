@@ -26,6 +26,10 @@ impl DesktopState {
         Ok(self.lock()?.list_rares(game))
     }
 
+    pub(crate) fn list_viscera(&self, game: Game) -> Result<Vec<RareItemOption>, String> {
+        Ok(self.lock()?.list_viscera(game))
+    }
+
     /// The best change of `stat` for each item of `texts`, outside the session lock.
     pub(crate) fn rank_items(
         &self,
@@ -71,6 +75,14 @@ pub(crate) async fn list_rares(
     state: State<'_, DesktopState>,
 ) -> Result<Vec<RareItemOption>, String> {
     run_blocking(state, move |desktop| desktop.list_rares(game)).await
+}
+
+#[tauri::command]
+pub(crate) async fn list_viscera(
+    game: Game,
+    state: State<'_, DesktopState>,
+) -> Result<Vec<RareItemOption>, String> {
+    run_blocking(state, move |desktop| desktop.list_viscera(game)).await
 }
 
 #[tauri::command]

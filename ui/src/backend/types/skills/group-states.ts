@@ -1,7 +1,36 @@
 // The gem states and the active skill effects of a skill group (`AddSocketGroupTooltip`).
 
 import type { GemColor } from "../gems";
-import type { GemState } from "./gem-tooltip";
+
+/** Where a level or quality bonus comes from. */
+type GemBonusSource = "corruption" | "global" | "item" | "socket" | "supports";
+
+/** A bonus to the level or the quality of a gem. It can be negative. */
+interface GemBonus {
+  readonly source: GemBonusSource;
+  readonly amount: number;
+}
+
+/** Why a gem does nothing. */
+type InactiveGem =
+  | "cannot_apply"
+  | "disabled"
+  | "group_disabled"
+  | "superseded"
+  | "unsupported"
+  | "unusable"
+  | "weapon_set";
+
+/** The state of a gem of a skill group. */
+interface GemState {
+  /** Level and quality with the bonuses. */
+  readonly level: number;
+  readonly quality: number;
+  readonly level_bonuses: readonly GemBonus[];
+  readonly quality_bonuses: readonly GemBonus[];
+  /** `null` for a gem that does something. */
+  readonly inactive: InactiveGem | null;
+}
 
 /** An effect of an active skill: an entry of upstream `activeSkill.effectList`. */
 interface SkillEffect {
@@ -35,6 +64,18 @@ interface GroupGemStates {
   readonly gems: readonly GemState[];
   /** The active skills that do something, in skill order. */
   readonly active_skills: readonly ActiveSkillEffects[];
+  /** Display names of the sources that grant enemy explosions (`explodeSources`). */
+  readonly explode_sources?: readonly string[] | undefined;
+  /** Whether no support applies to the skill that an item grants to the group (`noSupports`). */
+  readonly no_supports?: true | undefined;
 }
 
-export type { ActiveSkillEffects, GroupGemStates, SkillEffect };
+export type {
+  ActiveSkillEffects,
+  GemBonus,
+  GemBonusSource,
+  GemState,
+  GroupGemStates,
+  InactiveGem,
+  SkillEffect,
+};

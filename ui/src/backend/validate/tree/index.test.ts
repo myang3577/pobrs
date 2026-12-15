@@ -3,7 +3,8 @@
 
 import type { TreeClassBackgroundView, TreeGroupBackgroundView } from "../../types";
 import { describe, expect, it } from "vitest";
-import { parseOptionalTreeGraphView } from ".";
+import { parseOptionalTreeGraphView, parseTreeFields } from ".";
+import { VALID_BUILD_VIEW } from "../../../testing/fixtures/build-view";
 
 const COMMAND = "get_tree_viewport_data";
 
@@ -19,6 +20,15 @@ const BASE_NODE = {
   x: 100,
   y: 200,
 };
+
+const SMALL_RADIUS = { color: "#bb6600", increased: false, inner: 0, label: "Small", outer: 840 };
+
+function graphWithRadii(radii: unknown): ReturnType<typeof parseOptionalTreeGraphView> {
+  return parseOptionalTreeGraphView(
+    { edges: [], jewel_radii: radii, nodes: [BASE_NODE], version: "1_0" },
+    COMMAND,
+  );
+}
 
 describe(parseOptionalTreeGraphView, () => {
   it("stays backward-compatible when visual metadata fields are omitted", () => {
@@ -51,6 +61,17 @@ describe(parseOptionalTreeGraphView, () => {
     expect(() => parseOptionalTreeGraphView(luck, COMMAND)).toThrow("attribute");
   });
 
+  it("reads the art of the image-only nodes", () => {
+    const imageNodes = [
+      { image: "Art/Center.png", x: 1, y: 2 },
+      { image: "Art/Oracle.png", unlock_nodes: [5571], x: 3, y: 4 },
+    ];
+    const tree = { edges: [], image_nodes: imageNodes, nodes: [], version: "1_0" };
+    expect(parseOptionalTreeGraphView(tree, COMMAND)?.image_nodes).toStrictEqual(imageNodes);
+    const noImage = { ...tree, image_nodes: [{ x: 1, y: 2 }] };
+    expect(() => parseOptionalTreeGraphView(noImage, COMMAND)).toThrow("image");
+  });
+
   it("validates optional node icons and group/class backgrounds", () => {
     const groupBg: TreeGroupBackgroundView = {
       image: "PSGroupBackground3",
@@ -79,12 +100,15 @@ describe(parseOptionalTreeGraphView, () => {
             active_icon: "Art/active.png",
             ascendancy: true,
             ascendancy_name: "Invoker",
+            connection_art: "CharacterPlanned",
+            contain_jewel_socket: true,
             flavour_text: ["Born of winter wind."],
             icon: "Art/icon.png",
             inactive_icon: "Art/inactive.png",
             is_expansion_socket: true,
             reminder_text: ["(Requires an adjacent notable)"],
-            unlock_constraint: true,
+            unlock_ascendancy: "Oracle",
+            unlock_nodes: [5571],
           },
         ],
         version: "0_5",
@@ -97,12 +121,15 @@ describe(parseOptionalTreeGraphView, () => {
       active_effect_image: "Art/effect.png",
       active_icon: "Art/active.png",
       ascendancy_name: "Invoker",
+      connection_art: "CharacterPlanned",
+      contain_jewel_socket: true,
       flavour_text: ["Born of winter wind."],
       icon: "Art/icon.png",
       inactive_icon: "Art/inactive.png",
       is_expansion_socket: true,
       reminder_text: ["(Requires an adjacent notable)"],
-      unlock_constraint: true,
+      unlock_ascendancy: "Oracle",
+      unlock_nodes: [5571],
     });
   });
 
@@ -119,6 +146,12 @@ describe(parseOptionalTreeGraphView, () => {
         COMMAND,
       ),
     ).toThrow("expected 'is_expansion_socket'");
+    expect(() =>
+      parseOptionalTreeGraphView(
+        { edges: [], nodes: [{ ...BASE_NODE, contain_jewel_socket: 1 }], version: "1_0" },
+        COMMAND,
+      ),
+    ).toThrow("expected 'contain_jewel_socket'");
     expect(() =>
       parseOptionalTreeGraphView(
         {
@@ -152,13 +185,28 @@ describe(parseOptionalTreeGraphView, () => {
     ).toThrow("expected 'height'");
   });
 
-  it("rejects malformed reminder_text, flavour_text, and unlock_constraint fields", () => {
+  it("rejects a malformed connector art name", () => {
     expect(() =>
       parseOptionalTreeGraphView(
-        { edges: [], nodes: [{ ...BASE_NODE, unlock_constraint: "yes" }], version: "0_5" },
+        { edges: [], nodes: [{ ...BASE_NODE, connection_art: 1 }], version: "1_0" },
         COMMAND,
       ),
-    ).toThrow("expected 'unlock_constraint'");
+    ).toThrow("expected 'connection_art'");
+  });
+
+  it("rejects malformed reminder_text, flavour_text, and unlock constraint fields", () => {
+    expect(() =>
+      parseOptionalTreeGraphView(
+        { edges: [], nodes: [{ ...BASE_NODE, unlock_ascendancy: 1 }], version: "0_5" },
+        COMMAND,
+      ),
+    ).toThrow("expected 'unlock_ascendancy'");
+    expect(() =>
+      parseOptionalTreeGraphView(
+        { edges: [], nodes: [{ ...BASE_NODE, unlock_nodes: ["5571"] }], version: "0_5" },
+        COMMAND,
+      ),
+    ).toThrow("unlock_nodes");
     expect(() =>
       parseOptionalTreeGraphView(
         { edges: [], nodes: [{ ...BASE_NODE, reminder_text: [42] }], version: "3_30" },
@@ -173,24 +221,43 @@ describe(parseOptionalTreeGraphView, () => {
     ).toThrow("expected 'flavour_text'");
   });
 
-  it("validates fixed_jewel_radii when present", () => {
-    const fixed = { Large: 1092, Medium: 966, Small: 840, "Very Large": 1260 };
-    const graph = parseOptionalTreeGraphView(
-      { edges: [], fixed_jewel_radii: fixed, nodes: [BASE_NODE], version: "1_0" },
-      COMMAND,
+  it("validates jewel_radii when present", () => {
+    expect(graphWithRadii([SMALL_RADIUS])?.jewel_radii).toStrictEqual([SMALL_RADIUS]);
+    expect(() => graphWithRadii("bad")).toThrow("jewel_radii");
+  });
+
+  it("rejects a jewel radius that cannot draw or has no #rrggbb color", () => {
+    expect(() => graphWithRadii([{ ...SMALL_RADIUS, outer: 0 }])).toThrow("jewel_radii[0]");
+    expect(() => graphWithRadii([{ ...SMALL_RADIUS, inner: 900 }])).toThrow("jewel_radii[0]");
+    expect(() => graphWithRadii([{ ...SMALL_RADIUS, color: "^xBB6600" }])).toThrow(
+      "jewel_radii[0].color",
     );
-    expect(graph?.fixed_jewel_radii).toStrictEqual(fixed);
-    expect(() =>
-      parseOptionalTreeGraphView(
-        { edges: [], fixed_jewel_radii: { Small: 0 }, nodes: [BASE_NODE], version: "1_0" },
-        COMMAND,
-      ),
-    ).toThrow("fixed_jewel_radii.Small");
-    expect(() =>
-      parseOptionalTreeGraphView(
-        { edges: [], fixed_jewel_radii: "bad", nodes: [BASE_NODE], version: "1_0" },
-        COMMAND,
-      ),
-    ).toThrow("fixed_jewel_radii");
+    expect(() => graphWithRadii([{ ...SMALL_RADIUS, increased: "no" }])).toThrow("increased");
+  });
+});
+
+const VERSIONS = {
+  active: "3_29",
+  options: [
+    { label: "3.29", version: "3_29" },
+    { label: "3.30", version: "3_30" },
+  ],
+  target: "3_30",
+};
+
+/** A build view with only the given tree versions. */
+function treeVersionsOf(tree_versions: unknown): unknown {
+  const view = { ...VALID_BUILD_VIEW, tree_versions };
+  return parseTreeFields(view, "get_build_view").tree_versions;
+}
+
+describe("tree versions of a build view", () => {
+  it("reads the tree versions, and null without game data", () => {
+    expect(treeVersionsOf(VERSIONS)).toStrictEqual(VERSIONS);
+    expect(treeVersionsOf(null)).toBeNull();
+  });
+
+  it("rejects an option without a version", () => {
+    expect(() => treeVersionsOf({ ...VERSIONS, options: [{ label: "3.29" }] })).toThrow("version");
   });
 });

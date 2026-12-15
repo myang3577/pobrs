@@ -81,6 +81,19 @@ impl SocketColor {
             _ => None,
         }
     }
+
+    /// Returns the socket letter.
+    #[must_use]
+    pub const fn as_char(self) -> char {
+        match self {
+            Self::R => 'R',
+            Self::G => 'G',
+            Self::B => 'B',
+            Self::W => 'W',
+            Self::A => 'A',
+            Self::D => 'D',
+        }
+    }
 }
 
 /// Color of the sockets of a base with these attribute requirements.

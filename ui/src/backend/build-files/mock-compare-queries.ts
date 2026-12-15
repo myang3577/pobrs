@@ -49,6 +49,7 @@ function mockPowerRows(primary: BuildView, compared: BuildView, stat: string): C
   return added.map((node) => ({
     category: "tree",
     impact,
+    item_id: null,
     name: `Node ${node}`,
     node_id: node,
     per_point: impact,

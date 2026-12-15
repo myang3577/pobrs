@@ -4,14 +4,13 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { DUAL_POWER_COLORS, POWER_COLORS } from "../../draw/node-power";
 import type { Game, PowerMetric } from "../../../backend/types";
 import type { DepthChoice } from "./power-depth";
 import { DepthSelect } from "./DepthSelect";
 import type { JSX } from "react";
 import { StatSelect } from "./StatSelect";
 
-/** The node power controls: shown, stat, depth, the report, and the request state. */
+/** The node power controls: shown, stat, depth, the report, and the request error. */
 interface NodePowerState {
   readonly game: Game;
   /** Whether the heatmap shows ("Show Node Power"). */
@@ -24,29 +23,7 @@ interface NodePowerState {
   /** Whether the power report drawer is open. */
   readonly reportOpen: boolean;
   readonly onReport: (open: boolean) => void;
-  readonly loading: boolean;
   readonly error: string;
-}
-
-const SINGLE_LEGEND = [
-  { label: "Negative", style: { background: POWER_COLORS.negative } },
-  { label: "Zero", style: { background: POWER_COLORS.neutral } },
-  { label: "Positive", style: { background: POWER_COLORS.positive } },
-] as const;
-
-const DUAL_LEGEND = [
-  { label: "Offence", style: { background: DUAL_POWER_COLORS.offence } },
-  { label: "Both", style: { background: DUAL_POWER_COLORS.both } },
-  { label: "Defence", style: { background: DUAL_POWER_COLORS.defence } },
-] as const;
-
-function legendEntries(
-  metric: PowerMetric,
-): readonly { readonly label: string; readonly style: { readonly background: string } }[] {
-  if (metric.kind === "offence_defence") {
-    return DUAL_LEGEND;
-  }
-  return SINGLE_LEGEND;
 }
 
 function reportLabel(open: boolean): string {
@@ -56,15 +33,21 @@ function reportLabel(open: boolean): string {
   return "Show Power Report";
 }
 
+/** The tooltip of "Show Node Power". The heatmap uses the RED/BLUE theme of upstream. */
+const SHOW_POWER_HELP =
+  "When enabled, an estimate of the offensive and defensive strength of\neach unallocated " +
+  "passive is calculated and displayed visually.\nOffensive power shows as red, defensive " +
+  "power as blue.";
+
 /**
- * The node power controls of upstream: "Show Node Power", the depth list, the stat list, and
- * the power report button, with the legend and the request state.
+ * The node power controls of upstream `TreeTab`: "Show Node Power", the depth list, and while
+ * node power shows, the stat list and the power report button. A failed request shows its error.
  */
 function NodePowerControl({ power }: { readonly power: NodePowerState }): JSX.Element {
-  const { shown, loading, error } = power;
+  const { shown, error } = power;
   return (
     <div className="node-power" role="group" aria-label="Node power">
-      <label title="When enabled, an estimate of the offensive and defensive strength of each unallocated passive is calculated and displayed visually.">
+      <label title={SHOW_POWER_HELP}>
         Show Node Power:
         <input
           type="checkbox"
@@ -81,37 +64,24 @@ function NodePowerControl({ power }: { readonly power: NodePowerState }): JSX.El
         }}
       />
       {shown && (
-        <StatSelect
-          game={power.game}
-          metric={power.metric}
-          onMetric={(metric) => {
-            power.onMetric(metric);
-          }}
-        />
-      )}
-      <button
-        type="button"
-        aria-pressed={power.reportOpen}
-        onClick={() => {
-          power.onReport(!power.reportOpen);
-        }}
-      >
-        {reportLabel(power.reportOpen)}
-      </button>
-      {shown && (
-        <ul className="power-legend" aria-label="Power legend">
-          {legendEntries(power.metric).map((entry) => (
-            <li key={entry.label}>
-              <span className="power-swatch" style={entry.style} />
-              {entry.label}
-            </li>
-          ))}
-        </ul>
-      )}
-      {loading && (
-        <span role="status" className="muted">
-          Calculating power…
-        </span>
+        <>
+          <StatSelect
+            game={power.game}
+            metric={power.metric}
+            onMetric={(metric) => {
+              power.onMetric(metric);
+            }}
+          />
+          <button
+            type="button"
+            aria-pressed={power.reportOpen}
+            onClick={() => {
+              power.onReport(!power.reportOpen);
+            }}
+          >
+            {reportLabel(power.reportOpen)}
+          </button>
+        </>
       )}
       {error !== "" && (
         <span role="alert" className="error">

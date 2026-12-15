@@ -5,6 +5,7 @@
 
 import type {
   BuildFileCommands,
+  BuildInputKind,
   BuildLink,
   BuildView,
   Game,
@@ -27,8 +28,8 @@ import {
 import { parseBuildImportSummary, parseBuildView } from "../validate/build-view";
 import type { Invoke } from "../ipc-commands";
 import { createBuildPlannerCommands } from "./planner-commands";
+import { createSharedItemSetCommands } from "./item-sets/commands";
 import { invokeDialog } from "../ipc-commands";
-import { parseBuildDiff } from "../validate/compare";
 
 function parseOptionalBuildLink(value: unknown, command: string): BuildLink | undefined {
   if (value === null || value === undefined) {
@@ -40,6 +41,22 @@ function parseOptionalBuildLink(value: unknown, command: string): BuildLink | un
     site: expectString(obj, "site", command),
     url: expectString(obj, "url", command),
   };
+}
+
+function parseBuildInputKind(value: unknown, command: string): BuildInputKind {
+  const obj = expectRecord(value, command, "response");
+  const kind = expectString(obj, "kind", command);
+  if (kind === "link") {
+    return {
+      kind,
+      link: expectString(obj, "link", command),
+      site: expectString(obj, "site", command),
+    };
+  }
+  if (kind === "code" || kind === "xml" || kind === "invalid") {
+    return { kind };
+  }
+  throw invalidResponse(command, `unknown input kind ${kind}`);
 }
 
 function parseText(value: unknown, command: string): string {
@@ -80,8 +97,8 @@ function parseSavedBuildList(value: unknown, command: string): SavedBuildList {
 function parseSharedItems(value: unknown, command: string): readonly SharedItem[] {
   return expectRecords(value, command, "shared item").map((item) => ({
     id: expectNumber(item, "id", command),
+    name: expectString(item, "name", command),
     raw: expectString(item, "raw", command),
-    title: expectString(item, "title", command),
   }));
 }
 
@@ -95,6 +112,8 @@ function createSharedItemCommands(invoke: Invoke): SharedItemCommands {
       parseSharedItems(await invoke("list_shared_items"), "list_shared_items"),
     shareItem: async (itemId) =>
       parseSharedItems(await invoke("share_item", { itemId }), "share_item"),
+    shareItemText: async (rawText) =>
+      parseSharedItems(await invoke("share_item_text", { rawText }), "share_item_text"),
   };
 }
 
@@ -110,18 +129,18 @@ function createBuildFileCommands(invoke: Invoke): BuildFileCommands {
   }
   return {
     ...createSharedItemCommands(invoke),
+    ...createSharedItemSetCommands(invoke),
     ...createBuildPlannerCommands(invoke),
+    checkBuildInput: async (input) =>
+      parseBuildInputKind(await invoke("check_build_input", { input }), "check_build_input"),
     closeApp: async () => {
       await invoke("close_app");
     },
-    compareSavedBuild: async (name) =>
-      parseBuildDiff(await invoke("compare_saved_build", { name }), "compare_saved_build"),
     copySaved: async (kind, from, to) => savedList("copy_saved", { from, kind, to }),
     createSavedFolder: async (path) => savedList("create_saved_folder", { path }),
     deleteSaved: async (kind, path) => savedList("delete_saved", { kind, path }),
     downloadBuildLink: async (input) =>
       parseText(await invoke("download_build_link", { input }), "download_build_link"),
-    evaluateSavedBuild: async (name) => view("evaluate_saved_build", name),
     exportBuildFile: async (path) => {
       await invoke("export_build_file", { path });
     },

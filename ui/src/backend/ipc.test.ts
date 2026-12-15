@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createIpcClient, errorMessage } from "./ipc";
 import type { Mock } from "vitest";
 import { VALID_BUILD_VIEW } from "../testing/fixtures/build-view";
-import { ringBase } from "../tabs/items/base-picker/base-item-fixture";
+import { ringBase } from "../tabs/items/display/dialogs/base-item-fixture";
 
 afterEach(() => {
   Reflect.deleteProperty(globalThis, "__TAURI_INTERNALS__");
@@ -29,6 +29,7 @@ type MockInvoke = Mock<InvokeFn>;
 const VALID_STATUS = {
   active_build: null,
   active_game: "poe1",
+  app_version: "0.1.0",
   last_build_error: null,
   loaded_games: [],
   poe1: { game: "poe1", target_tree_version: "3_30", upstream_repo: "pob1" },
@@ -203,15 +204,18 @@ describe("ipc client", () => {
     await client.setActiveSkillSet(4);
     await client.setActiveConfigSet(5);
     await client.equipCustomItem("Ring 2", "Rarity: RARE\nRing");
-    await client.updateItemText("Ring 2", "Rarity: RARE\nUpdated Ring");
+    await client.openItemText("Rarity: RARE\nUpdated Ring");
+    await client.setDisplayItemText("Rarity: RARE\nEdited Ring");
+    await client.saveDisplayItem();
+    await client.closeDisplayItem();
     await client.unequipSlot("Ring 2");
     await client.toggleFlask("Flask 1");
     await client.addSkillGroup("Aura", "Helmet");
     await client.removeSkillGroup(1);
-    await client.addGem({ groupIndex: 0, level: 20, nameSpec: "Fireball", quality: 20 });
+    await client.addGem({ groupIndex: 0, nameSpec: "Fireball" });
+    await client.replaceGem({ gemIndex: 0, groupIndex: 0, nameSpec: "Arc" });
     await client.updateGem({ gemIndex: 1, groupIndex: 0, level: 21 });
     await client.updateGem({ gemIndex: 1, groupIndex: 0, quality: 10 });
-    await client.setGemSkillPart(0, 1, 2);
     await client.setSkillGroupFullDps(0, true);
     await client.setImbuedSupport(0, "Arrogance");
     await client.setImbuedSupport(0, null);
@@ -245,15 +249,18 @@ describe("ipc client", () => {
       ["set_active_skill_set", { setId: 4 }],
       ["set_active_config_set", { setId: 5 }],
       ["equip_custom_item", { rawText: "Rarity: RARE\nRing", slot: "Ring 2" }],
-      ["update_item_text", { rawText: "Rarity: RARE\nUpdated Ring", slot: "Ring 2" }],
+      ["open_item_text", { rawText: "Rarity: RARE\nUpdated Ring" }],
+      ["set_display_item_text", { rawText: "Rarity: RARE\nEdited Ring" }],
+      ["save_display_item", {}],
+      ["close_display_item", {}],
       ["unequip_slot", { slot: "Ring 2" }],
       ["toggle_flask", { slot: "Flask 1" }],
       ["add_skill_group", { label: "Aura", slot: "Helmet" }],
       ["remove_skill_group", { groupIndex: 1 }],
-      ["add_gem", { groupIndex: 0, level: 20, nameSpec: "Fireball", quality: 20 }],
+      ["add_gem", { groupIndex: 0, nameSpec: "Fireball" }],
+      ["replace_gem", { gemIndex: 0, groupIndex: 0, nameSpec: "Arc" }],
       ["update_gem", { gemIndex: 1, groupIndex: 0, patch: { level: 21 } }],
       ["update_gem", { gemIndex: 1, groupIndex: 0, patch: { quality: 10 } }],
-      ["set_gem_skill_part", { gemIndex: 1, groupIndex: 0, skillPart: 2 }],
       ["set_skill_group_full_dps", { groupIndex: 0, includeInFullDps: true }],
       ["set_imbued_support", { groupIndex: 0, imbuedSupport: "Arrogance" }],
       ["set_imbued_support", { groupIndex: 0, imbuedSupport: null }],

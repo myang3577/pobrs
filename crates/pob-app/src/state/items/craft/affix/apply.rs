@@ -10,11 +10,11 @@ use super::matching::{
     ExistingModSummary, affix_group_key, affix_slot_limits, analyze_existing_mods,
 };
 use super::pool::{affix_spawn_weight, effective_item_tags, rollable_affix_candidates};
-use crate::state::items::controls::{find_item_mut, find_item_ref};
 use crate::state::items::craft::identity::resolve_item_base;
 use crate::state::items::craft::source::item_sources;
 use crate::state::items::craft::text::CraftText;
 use crate::state::items::craft::{ItemCraftPatch, invalid};
+use crate::state::items::display::{build_item_id, edited_item_mut, edited_item_ref};
 use crate::state::items::{active_item_set_ref, compatible_item_slots};
 use crate::{AppError, AppState};
 
@@ -23,7 +23,8 @@ use crate::{AppError, AppState};
 pub struct ApplyAffixRequest {
     /// Identifier of the affix tier in `GameDataBundle::item_affixes`.
     pub affix_id: String,
-    /// Optional modifier tag override (`explicit`, `crafted`, or `fractured`).
+    /// Optional modifier tag override (`explicit`, `crafted`, `fractured`, or `custom`). A custom
+    /// modifier, as upstream "Add modifier..." adds it, takes no affix slot.
     ///
     /// Defaults to `crafted` for crafting-bench (`Master`) affixes, `desecrated` for `Desecrated`
     /// affixes, and `explicit` otherwise. Affixes that are not prefixes or suffixes have no tag.
@@ -52,11 +53,14 @@ fn resolved_tag(affix: &ItemAffixDef, requested: Option<&str>) -> Result<String,
         return Ok(default_tag.to_owned());
     };
     let lower = tag.trim().to_ascii_lowercase();
-    if matches!(lower.as_str(), "explicit" | "crafted" | "fractured") {
+    if matches!(
+        lower.as_str(),
+        "explicit" | "crafted" | "fractured" | "custom"
+    ) {
         Ok(lower)
     } else {
         Err(invalid(format!(
-            "affix tag must be explicit, crafted, or fractured (got '{tag}')"
+            "affix tag must be explicit, crafted, fractured, or custom (got '{tag}')"
         )))
     }
 }
@@ -135,12 +139,12 @@ impl CraftText {
 /// slot that upstream's hover compare of a crafting list uses.
 pub(in crate::state::items::craft) fn comparison_slot(
     doc: &BuildDocument,
-    item_id: u32,
+    item_id: Option<u32>,
     raw: &RawItem,
     data: &GameDataBundle,
 ) -> Option<String> {
     let equipped = active_item_set_ref(doc)
-        .and_then(|set| set.slots.iter().find(|slot| slot.item_id == item_id))
+        .and_then(|set| set.slots.iter().find(|slot| Some(slot.item_id) == item_id))
         .map(|slot| slot.name.clone());
     equipped.or_else(|| {
         compatible_item_slots(doc.game, raw, Some(data))
@@ -220,7 +224,9 @@ fn affixed_item(
     let remaining_mods = editor.affix_match_lines();
     let candidates = rollable_affix_candidates(data, base, &sources, &tags);
     let existing = analyze_existing_mods(&remaining_mods, &candidates);
-    validate_affix_slot_and_group(affix, &existing, max_prefixes, max_suffixes)?;
+    if tag != "custom" {
+        validate_affix_slot_and_group(affix, &existing, max_prefixes, max_suffixes)?;
+    }
 
     editor.insert_affix(affix, &tag);
     Ok(with_affix_identity(
@@ -249,8 +255,13 @@ impl AppState {
             let doc = state.active_build_ref()?;
             let game = doc.game;
             let bundle = state.bundle(game).ok_or(AppError::BundleNotLoaded(game))?;
-            let updated = affixed_item(game, &bundle.data, find_item_ref(doc, item_id)?, request)?;
-            *find_item_mut(state, item_id)? = updated;
+            let updated = affixed_item(
+                game,
+                &bundle.data,
+                edited_item_ref(state, item_id)?,
+                request,
+            )?;
+            *edited_item_mut(state, item_id)? = updated;
             Ok(())
         })
     }
@@ -268,13 +279,14 @@ impl AppState {
         affix_ids: &[String],
     ) -> Result<ItemAffixPreviews, AppError> {
         let (doc, data, raw) = self.item_and_data(item_id)?;
-        let slot = comparison_slot(doc, item_id, raw, data);
+        let slot = comparison_slot(doc, build_item_id(self, item_id), raw, data);
         let texts = affix_ids
             .iter()
             .map(|affix_id| {
+                // Upstream compares an affix even when the item has no free slot for it.
                 let request = ApplyAffixRequest {
                     affix_id: affix_id.clone(),
-                    tag: None,
+                    tag: Some("custom".to_owned()),
                 };
                 affixed_item(doc.game, data, raw, &request)
                     .ok()

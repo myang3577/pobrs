@@ -4,8 +4,10 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
 import type { BuildItemView, BuildView, JewelItemView } from "../types";
+import { itemNameFromRaw, itemTitleFromRaw } from "./items/item-title";
 import { parseMockItemControls, parseMockItemCraftState } from "./item-controls";
 import { compatibleSlotsForItem } from "../../header/item-slots";
+import { sortBuildItems } from "./items/sort";
 
 const PLAIN_JEWEL_BASES: ReadonlySet<string> = new Set(["Diamond", "Emerald", "Ruby", "Sapphire"]);
 const NON_JEWEL_TYPES: ReadonlySet<string> = new Set([
@@ -16,23 +18,6 @@ const NON_JEWEL_TYPES: ReadonlySet<string> = new Set([
   "Ring",
   "Talisman",
 ]);
-
-function itemTitleFromRaw(raw: string): string {
-  const lines: string[] = [];
-  for (const rawLine of raw.split("\n")) {
-    const line = rawLine.trim();
-    if (line === "--------") {
-      break;
-    }
-    if (line !== "" && !line.startsWith("Item Class:") && !line.startsWith("Rarity:")) {
-      lines.push(line);
-      if (lines.length === 2) {
-        break;
-      }
-    }
-  }
-  return lines.join(" — ") || "Custom Item";
-}
 
 function headerLineIsJewel(line: string): boolean {
   if (
@@ -123,8 +108,10 @@ function addItem(build: BuildView, rawText: string): BuildView {
     controls: parseMockItemControls(build.game, trimmed),
     craft_state,
     equipped_slot: null,
+    first_equipped: null,
     id: nextItemId(build.all_items),
     is_jewel,
+    name: itemNameFromRaw(trimmed),
     raw: trimmed,
     title: itemTitleFromRaw(trimmed),
     used_in_sets: [],
@@ -191,19 +178,22 @@ function equipPoolItem(build: BuildView, itemId: number, slot: string): BuildVie
   return { ...build, all_items, items: [...withoutPrev, nextEquipped] };
 }
 
-function duplicatePoolItem(build: BuildView, itemId: number): BuildView {
-  const source = build.all_items.find((item) => item.id === itemId);
-  if (source === undefined) {
-    throw new Error(`item ${itemId} not found in the active build`);
-  }
-  const copy: BuildItemView = {
+function copyPoolItem(
+  source: BuildItemView,
+  id: number,
+  usedInSets: readonly number[],
+): BuildItemView {
+  return {
     ...source,
     equipped_slot: null,
-    id: nextItemId(build.all_items),
-    used_in_sets: [],
+    id,
+    used_in_sets: usedInSets,
     used_in_specs: [],
   };
-  const all_items = [...build.all_items, copy];
+}
+
+function sortItemList(build: BuildView): BuildView {
+  const all_items = sortBuildItems(build);
   return { ...build, all_items, jewel_items: syncJewelItems(all_items) };
 }
 
@@ -245,6 +235,7 @@ function updateItemById(build: BuildView, itemId: number, rawText: string): Buil
         controls: parseMockItemControls(build.game, trimmed),
         craft_state,
         is_jewel: isJewel,
+        name: itemNameFromRaw(trimmed),
         raw: trimmed,
         title,
       };
@@ -281,13 +272,14 @@ function deleteItem(build: BuildView, itemId: number): BuildView {
 
 export {
   addItem,
+  copyPoolItem,
   deleteItem,
-  duplicatePoolItem,
   equipPoolItem,
   isMockJewelText,
-  itemTitleFromRaw,
   nextItemId,
+  sortItemList,
   syncJewelItems,
   updateItemById,
 };
+export { itemNameFromRaw, itemTitleFromRaw } from "./items/item-title";
 export { moveItem } from "./items/item-order";

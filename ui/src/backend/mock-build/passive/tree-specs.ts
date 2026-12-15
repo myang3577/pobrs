@@ -12,6 +12,7 @@ import type { SpecRefund, TreeSpecCommands, TreeSpecRow } from "../../types/tree
 import { applySnapshot, getSetSnapshots, readSnapshot } from "../sets/snapshots";
 import { previewChoice, previewNodesAllocation } from "../../mock-stats";
 import { TREE_VERSIONS } from "./demo-tree";
+import { TREE_VERSION_MOCK_COMMANDS } from "./tree-versions";
 
 /** An ascendancy refund costs five passive refunds, as upstream. */
 const ASCENDANCY_REFUND_FACTOR = 5;
@@ -69,9 +70,13 @@ function refundOf(build: BuildView, target: BuildView, tree: TreeGraphView): Spe
   };
 }
 
-/** Creates the mock IPC handlers for the tree spec list, its tooltip, and one node alone. */
+/**
+ * Creates the mock IPC handlers for the tree spec list, its tooltip, one node alone, and the
+ * conversion to another tree version.
+ */
 function createTreeSpecMockCommands(context: TreeSpecMockContext): TreeSpecCommands {
   return {
+    ...TREE_VERSION_MOCK_COMMANDS,
     getTreeSpecTooltip: async (specIndex) => {
       const loaded = context.loadedContext();
       const { build, tree } = loaded;

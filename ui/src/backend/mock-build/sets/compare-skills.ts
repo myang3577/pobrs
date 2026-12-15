@@ -18,10 +18,7 @@ function sameGem(left: GemView, right: GemView): boolean {
     left.level === right.level &&
     left.quality === right.quality &&
     left.enabled === right.enabled &&
-    left.count === right.count &&
-    left.skill_part === right.skill_part &&
-    left.skill_mine_count === right.skill_mine_count &&
-    left.skill_stage_count === right.skill_stage_count
+    left.count === right.count
   );
 }
 

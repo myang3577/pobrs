@@ -225,14 +225,13 @@ fn a_deleted_element_loses_its_data_and_an_undo_restores_it() -> TestResult {
 #[test]
 fn a_copy_has_the_data_of_the_original() -> TestResult {
     let mut state = state_with(TWO_GROUPS)?;
-    state.duplicate_skill_group(0)?;
-    assert_eq!(saved_count(&state, "x=\"first\"")?, 2);
-    assert_eq!(saved_count(&state, "pvpOnly=\"Zombie\"")?, 2);
-    state.duplicate_pool_item(1)?;
+    let original_item = state.active_build().ok_or("no active build")?.items[0].clone();
+    state.add_item_copy(&original_item)?;
     assert_eq!(saved_count(&state, "x=\"item\"")?, 2);
     state.duplicate_set(SetKind::SkillSet, 1, None, true)?;
     assert_eq!(saved_count(&state, "x=\"set\"")?, 2);
-    assert_eq!(saved_count(&state, "x=\"first\"")?, 4);
+    assert_eq!(saved_count(&state, "x=\"first\"")?, 2);
+    assert_eq!(saved_count(&state, "pvpOnly=\"Zombie\"")?, 2);
     state.create_set(SetKind::SkillSet, None, true)?;
     assert_eq!(saved_count(&state, "x=\"set\"")?, 2);
     Ok(())

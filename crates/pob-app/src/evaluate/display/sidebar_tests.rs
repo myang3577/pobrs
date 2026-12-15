@@ -11,10 +11,7 @@ fn view(game: Game, output: &UnifiedCalcOutput) -> Result<SidebarView, serde_jso
 }
 
 fn rows(view: &SidebarView) -> impl Iterator<Item = &SidebarRow> {
-    view.player
-        .iter()
-        .flat_map(|section| &section.blocks)
-        .flatten()
+    view.player.iter().flatten()
 }
 
 fn texts(view: &SidebarView) -> Vec<(String, String)> {
@@ -57,16 +54,20 @@ fn rows_have_the_order_labels_and_formats_of_upstream() -> TestResult {
     ];
     let shown = view(Game::Poe1, &output)?;
     assert_eq!(texts(&shown), pairs(&want));
-    let titles: Vec<_> = shown.player.iter().map(|s| s.title.as_str()).collect();
+    // Upstream separates the blocks with gaps, without titles.
+    let blocks: Vec<Vec<&str>> = shown
+        .player
+        .iter()
+        .map(|block| block.iter().map(|row| row.key.as_str()).collect())
+        .collect();
     assert_eq!(
-        titles,
+        blocks,
         [
-            "Offence",
-            "Attributes",
-            "Survivability",
-            "Pools",
-            "Resistances",
-            "Movement",
+            vec!["TotalDPS"],
+            vec!["Str"],
+            vec!["TotalEHP", "Life"],
+            vec!["FireResist"],
+            vec!["EffectiveMovementSpeedMod"],
         ]
     );
 
@@ -101,6 +102,11 @@ fn conditions_read_flags_of_the_output() -> TestResult {
     assert_eq!(texts(&shown), pairs(&want));
     let cost = rows(&shown).next().ok_or("no cost")?;
     assert!(cost.negative && cost.lower_is_better);
+    let immune = rows(&shown).nth(1).ok_or("no immunity")?;
+    assert_eq!(
+        (immune.key.as_str(), immune.note.as_deref()),
+        ("ChaosResist:Immune", Some("Immune"))
+    );
     assert_eq!(
         shown.warnings,
         ["You do not have enough Mana to use: Arc, Orb"]
@@ -135,7 +141,7 @@ fn warnings_name_the_item_and_color_the_value() -> TestResult {
 }
 
 #[test]
-fn a_minion_has_its_own_sections_and_skill_flags() -> TestResult {
+fn a_minion_has_its_own_rows_and_skill_flags() -> TestResult {
     let mut output = UnifiedCalcOutput::poe1_stats([
         ("Life", 100.0),
         ("Minion.Life", 2000.0),
@@ -147,7 +153,7 @@ fn a_minion_has_its_own_sections_and_skill_flags() -> TestResult {
     let keys = |view: &SidebarView| -> Vec<String> {
         view.minion
             .iter()
-            .flat_map(|section| &section.blocks)
+            .flatten()
             .flatten()
             .map(|row| row.key.clone())
             .collect()
@@ -157,6 +163,135 @@ fn a_minion_has_its_own_sections_and_skill_flags() -> TestResult {
     assert_eq!(
         keys(&view(Game::Poe2, &output)?),
         ["Minion.Life", "Minion.ImpaleDPS"]
+    );
+    Ok(())
+}
+
+fn breakdown_keys(blocks: &[Vec<SidebarRow>]) -> Vec<(String, Option<String>)> {
+    blocks
+        .iter()
+        .flatten()
+        .map(|row| (row.key.clone(), row.breakdown.clone()))
+        .collect()
+}
+
+/// A row has the breakdown that a Calcs cell shows (`GetStatBreakdownKey`), with the prefix of
+/// the actor.
+#[test]
+fn rows_have_the_breakdowns_of_the_calcs_cells() -> TestResult {
+    let output =
+        UnifiedCalcOutput::poe1_stats([("Str", 10.0), ("Life", 100.0), ("Minion.Life", 50.0)]);
+    let shown = view(Game::Poe1, &output)?;
+    assert_eq!(
+        breakdown_keys(&shown.player),
+        [
+            ("Str".to_owned(), None),
+            ("Life".to_owned(), Some("Life".to_owned()))
+        ]
+    );
+    assert_eq!(
+        breakdown_keys(shown.minion.as_deref().unwrap_or_default()),
+        [("Minion.Life".to_owned(), Some("Minion.Life".to_owned()))]
+    );
+    Ok(())
+}
+
+/// Explicit non-empty `breakdown` keys (such as `PreEffectiveCritChance`) emit even when no Calcs
+/// cell indexes them; an explicit empty `breakdown` key emits `None`.
+#[test]
+fn explicit_breakdown_keys_emit_even_without_a_calcs_cell() -> TestResult {
+    let mut display = pob_fixtures::display(Game::Poe1)?;
+    let stats = serde_json::json!([
+        {"stat": {
+            "stat": "PreEffectiveCritChance",
+            "label": "Crit Chance",
+            "fmt": ".2f%%",
+            "breakdown": "PreEffectiveCritChance"
+        }},
+        {"stat": {
+            "stat": "EffectiveSpellSuppressionChance",
+            "label": "Spell Suppression Chance",
+            "fmt": ".2f%%",
+            "breakdown": ""
+        }}
+    ]);
+    display.sidebar = serde_json::from_value(stats.clone())?;
+    display.minion_sidebar = serde_json::from_value(stats)?;
+    let output = UnifiedCalcOutput::poe1_stats([
+        ("PreEffectiveCritChance", 10.0),
+        ("EffectiveSpellSuppressionChance", 50.0),
+        ("Minion.PreEffectiveCritChance", 15.0),
+    ]);
+    let shown = sidebar_view(&display, &output, &AllocationCounts::default());
+    assert_eq!(
+        breakdown_keys(&shown.player),
+        [
+            (
+                "PreEffectiveCritChance".to_owned(),
+                Some("PreEffectiveCritChance".to_owned()),
+            ),
+            ("EffectiveSpellSuppressionChance".to_owned(), None),
+        ]
+    );
+    assert_eq!(
+        breakdown_keys(shown.minion.as_deref().unwrap_or_default()),
+        [(
+            "Minion.PreEffectiveCritChance".to_owned(),
+            Some("Minion.PreEffectiveCritChance".to_owned()),
+        )]
+    );
+    Ok(())
+}
+
+#[test]
+fn a_build_without_a_minion_has_no_minion_rows() -> TestResult {
+    let output = UnifiedCalcOutput::poe1_stats([("Life", 100.0)]);
+    assert_eq!(view(Game::Poe1, &output)?.minion, None);
+    Ok(())
+}
+
+/// Upstream hides the amount over the cap of Chaos Resistance under Chaos Inoculation
+/// (`overCapStatCondFunc`), so the "Immune" suffix shows.
+#[test]
+fn chaos_inoculation_hides_the_chaos_resistance_over_the_cap() -> TestResult {
+    let mut display = pob_fixtures::display(Game::Poe1)?;
+    display.sidebar = serde_json::from_value(serde_json::json!([{"stat": {
+        "stat": "ChaosResist", "label": "Chaos Resistance", "fmt": "d%%",
+        "over_cap_stat": "ChaosResistOverCap",
+        "over_cap_stat_cond_func": {"function": "function(v,o) return not o.ChaosInoculation end"},
+        "suffix": "Immune",
+        "suffix_cond_func": {"function": "function(v,o) return o.ChaosInoculation end"},
+    }}]))?;
+    let mut output =
+        UnifiedCalcOutput::poe1_stats([("ChaosResist", 75.0), ("ChaosResistOverCap", 10.0)]);
+    let points = AllocationCounts::default();
+    let chaos = |output: &UnifiedCalcOutput| texts(&sidebar_view(&display, output, &points));
+    assert_eq!(chaos(&output), pairs(&[("Chaos Resistance", "75% (+10%)")]));
+    output.flags.insert("ChaosInoculation".to_owned(), true);
+    assert_eq!(
+        chaos(&output),
+        pairs(&[("Chaos Resistance", "75% (Immune)")])
+    );
+    Ok(())
+}
+
+/// `PoE` 2 shows a skill count other than one (`%g`), and `PoE` 1 a count of two or more.
+#[test]
+fn full_dps_counts_follow_the_rule_of_each_game() -> TestResult {
+    let mut output = UnifiedCalcOutput::poe1_stats([("FullDPS", 300.0)]);
+    output.full_dps_parts = vec![
+        FullDpsPart::skill("Ball", 1.5, 100.0),
+        FullDpsPart::skill("Arc", 1.0 / 3.0, 300.0),
+    ];
+    let labels = |game| -> Result<Vec<String>, Box<dyn std::error::Error>> {
+        Ok(rows(&view(game, &output)?)
+            .map(|row| row.label.clone())
+            .collect())
+    };
+    assert_eq!(labels(Game::Poe1)?, ["Full DPS", "Ball", "Arc"]);
+    assert_eq!(
+        labels(Game::Poe2)?,
+        ["Full DPS", "1.5x Ball", "0.333333x Arc"]
     );
     Ok(())
 }

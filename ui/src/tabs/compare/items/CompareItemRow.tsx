@@ -16,14 +16,17 @@ interface CompareItemRowProps {
   readonly copy: CopyActions;
   /** Shows the tree around a jewel socket of the active build. */
   readonly socket: SocketHover;
-  /** Shows the card of an item. `primary` tells whether it is an item of the active build. */
-  readonly onPreview: (side: ItemSide, primary: boolean) => void;
+  /**
+   * Shows the card of an item next to `anchor`. `primary` tells whether it is an item of the
+   * active build.
+   */
+  readonly onPreview: (side: ItemSide, primary: boolean, anchor: HTMLElement) => void;
   readonly onHide: () => void;
 }
 
 /** Hover of the label of a jewel socket row. */
 interface SocketHover {
-  readonly handleHover: (socket: number) => void;
+  readonly handleHover: (socket: number, anchor: HTMLElement) => void;
   readonly handleHoverEnd: () => void;
 }
 
@@ -42,9 +45,9 @@ function SlotLabel({
   if (!("socket" in place)) {
     return <span>{row.label}:</span>;
   }
-  function show(): void {
+  function show(event: { readonly currentTarget: HTMLElement }): void {
     if ("socket" in place) {
-      socket.handleHover(place.socket);
+      socket.handleHover(place.socket, event.currentTarget);
     }
   }
   return (
@@ -73,8 +76,8 @@ function CompareItemRow(props: CompareItemRowProps): JSX.Element {
       <td>
         <ItemName
           side={row.primary}
-          onPreview={(side) => {
-            onPreview(side, true);
+          onPreview={(side, anchor) => {
+            onPreview(side, true, anchor);
           }}
           onHide={onHide}
         />
@@ -85,8 +88,8 @@ function CompareItemRow(props: CompareItemRowProps): JSX.Element {
       <td>
         <ItemName
           side={row.compared}
-          onPreview={(side) => {
-            onPreview(side, false);
+          onPreview={(side, anchor) => {
+            onPreview(side, false, anchor);
           }}
           onHide={onHide}
         />

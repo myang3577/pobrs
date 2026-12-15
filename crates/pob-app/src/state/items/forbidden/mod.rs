@@ -8,8 +8,8 @@ use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::GameDataBundle;
 
-use super::control_rewrite::rewrite_selected_variant_lines;
 use super::controls::item_controls_meta;
+use super::controls::rewrite::rewrite_selected_variant_lines;
 use super::{new_raw_item, next_item_id};
 use crate::AppState;
 

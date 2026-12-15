@@ -88,6 +88,11 @@ pub fn slot_table(mut rows: Vec<SlotRow>) -> BreakdownTable {
     table.gear_rows = (0..rows.len())
         .filter(|&index| rows[index].item && rows[index].base > 0.0)
         .collect();
+    table.gear_rows_all = (0..rows.len()).filter(|&index| rows[index].item).collect();
+    table.row_slots = rows
+        .iter()
+        .map(|row| row.item.then(|| row.source.clone()))
+        .collect();
     table.rows = rows
         .into_iter()
         .map(|row| {
@@ -106,22 +111,31 @@ pub fn slot_table(mut rows: Vec<SlotRow>) -> BreakdownTable {
 }
 
 /// The breakdown that a cell of the base from armours shows (`gearOnly`,
-/// `CalcBreakdownControl.lua:244-257`): the slots table has only the armour items with a base,
-/// and their base, source, and name.
+/// `CalcBreakdownControl.lua:244-257`): the slots table has only the armour items, and their base,
+/// source, and name. `PoE` 1 requires a positive base; `PoE` 2 includes listed armour items
+/// regardless of base.
 #[must_use]
-pub fn gear_only(breakdown: &CalcBreakdown) -> CalcBreakdown {
+pub fn gear_only(breakdown: &CalcBreakdown, require_positive_base: bool) -> CalcBreakdown {
     let slots = BreakdownTable::slots();
     let tables = breakdown.tables.iter().filter_map(|table| {
         if table.columns != slots.columns {
             return Some(table.clone());
         }
         let mut gear = BreakdownTable::new(&["Value", "Source", "Name"]);
-        gear.rows = table
-            .gear_rows
-            .iter()
-            .filter_map(|&index| table.rows.get(index))
-            .map(|row| vec![row[0].clone(), row[4].clone(), row[5].clone()])
-            .collect();
+        gear.right_columns = vec![0];
+        let indexes = if require_positive_base {
+            &table.gear_rows
+        } else {
+            &table.gear_rows_all
+        };
+        for &index in indexes {
+            if let Some(row) = table.rows.get(index) {
+                gear.rows
+                    .push(vec![row[0].clone(), row[4].clone(), row[5].clone()]);
+                gear.row_slots
+                    .push(table.row_slots.get(index).cloned().flatten());
+            }
+        }
         (!gear.rows.is_empty()).then_some(gear)
     });
     CalcBreakdown {
@@ -141,6 +155,7 @@ mod tests {
         let row = |base| SlotRow::new(&db, &EvalConfig::default(), (base, None), &["Armour"]);
         let table = slot_table(vec![
             row(120.0).with_item("Helmet", "^xC8C8C8Iron Hat"),
+            row(0.0).with_item("Gloves", "^xC8C8C8Rawhide Gloves"),
             row(2300.0).with_source("Global", ""),
             row(400.0).with_item("Body Armour", "^xFFFF77Plate"),
             row(50.0).with_source("Conversion", "Evasion to Armour"),
@@ -151,15 +166,26 @@ mod tests {
             radius: None,
             mods: Vec::new(),
         };
-        // `CalcBreakdownControl.lua:244-257`: the rows with `row.item`, by base.
-        let gear = gear_only(&breakdown);
-        assert_eq!(gear.tables.len(), 1);
-        assert_eq!(gear.tables[0].columns, ["Value", "Source", "Name"]);
+        // `PoE` 1 `CalcBreakdownControl.lua:254`: positive-base armour items only.
+        let gear_poe1 = gear_only(&breakdown, true);
+        assert_eq!(gear_poe1.tables.len(), 1);
+        assert_eq!(gear_poe1.tables[0].columns, ["Value", "Source", "Name"]);
+        assert_eq!(gear_poe1.tables[0].right_columns, [0]);
         assert_eq!(
-            gear.tables[0].rows,
+            gear_poe1.tables[0].rows,
             [
                 ["400", "Body Armour", "^xFFFF77Plate"],
                 ["120", "Helmet", "^xC8C8C8Iron Hat"],
+            ]
+        );
+        // `PoE` 2 `CalcBreakdownControl.lua:254`: listed armour items regardless of base.
+        let gear_poe2 = gear_only(&breakdown, false);
+        assert_eq!(
+            gear_poe2.tables[0].rows,
+            [
+                ["400", "Body Armour", "^xFFFF77Plate"],
+                ["120", "Helmet", "^xC8C8C8Iron Hat"],
+                ["0", "Gloves", "^xC8C8C8Rawhide Gloves"],
             ]
         );
         // Without an armour item, the cell shows no table.
@@ -167,6 +193,7 @@ mod tests {
             tables: vec![slot_table(vec![row(10.0).with_source("Global", "")])],
             ..CalcBreakdown::default()
         };
-        assert!(gear_only(&global).is_empty());
+        assert!(gear_only(&global, true).is_empty());
+        assert!(gear_only(&global, false).is_empty());
     }
 }

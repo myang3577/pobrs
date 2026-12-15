@@ -8,7 +8,7 @@
 /* oxlint-disable eslint/max-params */
 
 import type { AllocMode, TreeNodeKind, TreeNodeView } from "../../backend/types";
-import { adjacencyOf, kindsOf, staysMainOf } from "./path-graph";
+import { adjacencyOf, kindsOf, staysMainOf, unlocksOf } from "./path-graph";
 import type { Edges } from "./path-graph";
 
 interface WeaponSetPathOptions {
@@ -22,6 +22,7 @@ interface Graph {
   readonly adjacency: ReadonlyMap<number, readonly number[]>;
   readonly kinds: ReadonlyMap<number, TreeNodeKind>;
   readonly staysMain: ReadonlySet<number>;
+  readonly unlocks: ReadonlyMap<number, readonly number[]>;
 }
 
 interface Search {
@@ -34,6 +35,15 @@ interface Search {
 const BLOCKED_KINDS: ReadonlySet<TreeNodeKind> = new Set(["mastery", "start"]);
 /** Unallocated kinds that a weapon-set path does not cross, because they are global. */
 const GLOBAL_KINDS: ReadonlySet<TreeNodeKind> = new Set(["keystone", "socket"]);
+
+/**
+ * Whether the unlock constraint of a node is unmet. Upstream `PassiveSpec.lua` neither crosses
+ * nor ends at such a node, and does not start a path from it.
+ */
+function isLocked(graph: Graph, allocated: ReadonlySet<number>, id: number): boolean {
+  const unlocks = graph.unlocks.get(id);
+  return unlocks !== undefined && !unlocks.every((unlock) => allocated.has(unlock));
+}
 
 function setOf(sets: WeaponSetPathOptions | undefined, id: number): AllocMode {
   if (sets === undefined) {
@@ -59,7 +69,7 @@ function isCompatibleAnchor(
   id: number,
   requireMain: boolean,
 ): boolean {
-  if (!allocated.has(id) || graph.kinds.get(id) === "mastery") {
+  if (!allocated.has(id) || graph.kinds.get(id) === "mastery" || isLocked(graph, allocated, id)) {
     return false;
   }
   if (sets === undefined || sets.mode === 0) {
@@ -75,7 +85,7 @@ function isCrossable(
   inSetMode: boolean,
   id: number,
 ): boolean {
-  if (allocated.has(id)) {
+  if (allocated.has(id) || isLocked(graph, allocated, id)) {
     return false;
   }
   const kind = graph.kinds.get(id);
@@ -103,7 +113,11 @@ function stepPromotion(
   search: Search & { readonly anchorSet: AllocMode; readonly current: number },
 ): readonly number[] | undefined {
   for (const next of graph.adjacency.get(search.current) ?? []) {
-    if (allocated.has(next) && graph.kinds.get(next) !== "mastery") {
+    if (
+      allocated.has(next) &&
+      graph.kinds.get(next) !== "mastery" &&
+      !isLocked(graph, allocated, next)
+    ) {
       const nextSet = setOf(sets, next);
       if (nextSet === 0) {
         return chainToTarget(search.parents, search.current);
@@ -232,7 +246,8 @@ function masteryPath(
  * (`mode === 0`), anchoring on a weapon-set branch prepends that branch so it is promoted back to
  * main. In `Set 1`/`Set 2` mode, paths anchor only on main nodes and nodes of the active set, and
  * main-only nodes (`keystone`, `socket`, `ascendancy`) must reach a main anchor on the main graph.
- * Such a path can end at an unallocated keystone or socket but does not cross it.
+ * Such a path can end at an unallocated keystone or socket but does not cross it. No path crosses,
+ * ends at, or starts from a node whose unlock constraint is unmet.
  *
  * The path is empty when the target is allocated, and `undefined` when no valid route exists.
  */
@@ -250,9 +265,15 @@ function shortestPathToAllocated(
     adjacency: adjacencyOf(edges),
     kinds: kindsOf(nodes),
     staysMain: staysMainOf(nodes),
+    unlocks: unlocksOf(nodes),
   };
   const kind = graph.kinds.get(targetId);
-  if (allocated.size === 0 || kind === undefined || kind === "start") {
+  if (
+    allocated.size === 0 ||
+    kind === undefined ||
+    kind === "start" ||
+    isLocked(graph, allocated, targetId)
+  ) {
     return undefined;
   }
   if (kind === "mastery") {

@@ -8,9 +8,11 @@ import type {
   ConfigValue,
   CustomModBlockView,
   ExportedBuild,
+  LoadoutEdit,
   LoadoutSelection,
   NodeDiffPreview,
   PartyEdit,
+  ReplaceGemInput,
   SetBuildHeaderInput,
   SetCharacterChoicesInput,
   UpdateGemInput,
@@ -55,6 +57,7 @@ interface BuildEdits
   /** The export of the current build. `undefined` when none exists or the build changed since. */
   readonly exported: ExportedBuild | undefined;
   readonly handleAddGem: (input: AddGemInput) => Promise<boolean>;
+  readonly handleReplaceGem: (input: ReplaceGemInput) => Promise<boolean>;
   readonly handleAddSkillGroup: (label: string | null, slot: string | null) => Promise<boolean>;
   readonly handleApplyTimelessSeed: (
     request: ApplyTimelessSeedRequest,
@@ -67,6 +70,8 @@ interface BuildEdits
   readonly handleSetWeaponSet: (weaponSet: number) => Promise<boolean>;
   /** Selects the sets of a loadout in one undoable edit. */
   readonly handleSwitchLoadout: (selection: LoadoutSelection) => Promise<boolean>;
+  /** Creates, renames, copies, customizes, deletes, or reorders a loadout in one undoable edit. */
+  readonly handleEditLoadout: (edit: LoadoutEdit) => Promise<string | undefined>;
   readonly handleSetBuildHeader: (input: SetBuildHeaderInput) => Promise<boolean>;
   readonly handleSetCharacterChoices: (input: SetCharacterChoicesInput) => Promise<boolean>;
   readonly handleSetMainSocketGroup: (mainSocketGroup: number) => Promise<boolean>;
@@ -75,11 +80,6 @@ interface BuildEdits
   readonly handleSetSkillGroupFullDps: (
     groupIndex: number,
     includeInFullDps: boolean,
-  ) => Promise<boolean>;
-  readonly handleSetGemSkillPart: (
-    groupIndex: number,
-    gemIndex: number,
-    skillPart: number,
   ) => Promise<boolean>;
   readonly handleSetImbuedSupport: (
     groupIndex: number,
@@ -93,6 +93,10 @@ interface BuildEdits
   readonly handleSetConfig: (name: string, value: ConfigValue) => Promise<boolean>;
   readonly handleRemoveConfig: (name: string) => Promise<boolean>;
   readonly handleSetCustomModBlocks: (blocks: readonly CustomModBlockView[]) => Promise<boolean>;
+  /** Saves the custom modifier blocks that `read` returns when earlier edits finish. */
+  readonly handleSaveCustomModBlocks: (
+    read: () => readonly CustomModBlockView[],
+  ) => Promise<boolean>;
   readonly handleEditParty: (edit: PartyEdit) => Promise<boolean>;
   /** Saves the notes that `read` returns when the edits before it are done. */
   readonly handleSaveNotes: (read: () => string) => Promise<boolean>;
@@ -126,6 +130,8 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.allocatePassiveNodes(nodeIds, weaponSet)),
       handleApplyTimelessSeed: async (request) =>
         editWithError(async () => client.applyTimelessSeed(request)),
+      handleEditLoadout: async (loadoutEdit) =>
+        editWithError(async () => client.editLoadout(loadoutEdit)),
       handleEditParty: async (partyEdit) => edit(async () => client.editParty(partyEdit)),
       handleExport: async () => (await exportBuild()) !== undefined,
       handleImportTreeUrl: async (url, title) =>
@@ -139,7 +145,13 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
         edit(async () => client.removeGem(groupIndex, gemIndex)),
       handleRemoveSkillGroup: async (groupIndex) =>
         edit(async () => client.removeSkillGroup(groupIndex)),
+      handleReplaceGem: async (input) => edit(async () => client.replaceGem(input)),
       handleResetTree: async () => edit(async () => client.resetTree()),
+      handleSaveCustomModBlocks: async (read) =>
+        editBatch(async (apply) => {
+          apply(await client.setCustomModBlocks(read()));
+          return true;
+        }),
       // The notes of a build that a load replaced first must not go to the new build.
       handleSaveNotes: async (read) =>
         editBatch(async (apply) => {
@@ -152,8 +164,6 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleSetConfig: async (name, value) => edit(async () => client.setConfigInput(name, value)),
       handleSetCustomModBlocks: async (blocks) =>
         edit(async () => client.setCustomModBlocks(blocks)),
-      handleSetGemSkillPart: async (groupIndex, gemIndex, skillPart) =>
-        edit(async () => client.setGemSkillPart(groupIndex, gemIndex, skillPart)),
       handleSetImbuedSupport: async (groupIndex, imbuedSupport) =>
         edit(async () => client.setImbuedSupport(groupIndex, imbuedSupport)),
       handleSetMainSocketGroup: async (mainSocketGroup) =>

@@ -1,9 +1,10 @@
 //! Tests for the enchantments of an existing cluster jewel.
 
 use pob_core::Game;
+use pob_core::build_xml::RawItem;
 use serde_json::json;
 
-use super::{ClusterPatch, ClusterState};
+use super::{ClusterNotablePlace, ClusterPatch, ClusterState};
 use crate::state::items::craft::tests::{TestResult, apply, craft_build, raw};
 use crate::{AppState, item_craft_state_with_data};
 
@@ -132,4 +133,38 @@ fn a_two_line_cluster_enchant_can_be_resized_without_a_skill_property() -> TestR
     assert!(text.contains("1 Added Passive Skill is Feed the Fury"));
     assert_eq!(cluster_of(&state)?.passive_count, 9);
     Ok(())
+}
+
+#[test]
+fn a_crafted_large_cluster_and_megalomaniac_list_their_notable_positions() {
+    let large = "Rarity: RARE\nDoom Spiral\nLarge Cluster Jewel\nCrafted: true\nImplicits: 2\n\
+                 {enchant}Adds 8 Passive Skills\n\
+                 {enchant}2 Added Passive Skills are Jewel Sockets\n\
+                 1 Added Passive Skill is Wizardry\n1 Added Passive Skill is Adrenaline";
+    let positions = |text: &str| {
+        let raw = RawItem {
+            text: text.to_owned(),
+            ..RawItem::default()
+        };
+        item_craft_state_with_data(Game::Poe1, &raw, None)
+            .cluster_notable_positions
+            .into_iter()
+            .map(|notable| (notable.name, notable.place))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        positions(large),
+        [
+            ("Adrenaline".to_owned(), ClusterNotablePlace::Back),
+            ("Wizardry".to_owned(), ClusterNotablePlace::Front),
+        ]
+    );
+    // Upstream lists the positions of a large cluster only when it crafts the item.
+    assert_eq!(
+        positions(&large.replace("Crafted: true\n", "")),
+        [] as [(String, ClusterNotablePlace); 0]
+    );
+    let megalomaniac = "Rarity: UNIQUE\nMegalomaniac\nMedium Cluster Jewel\nImplicits: 0\n\
+                        Adds 4 Passive Skills\n1 Added Passive Skill is Adrenaline";
+    assert_eq!(positions(megalomaniac).len(), 1);
 }

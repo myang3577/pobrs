@@ -44,6 +44,7 @@ fn nodes_and_items_of_the_compared_build_have_their_change() -> TestResult {
             points: Some(1),
             per_point: Some(10.0),
             node_id: Some(2),
+            item_id: None,
             rarity: None,
         }]
     );
@@ -56,6 +57,7 @@ fn nodes_and_items_of_the_compared_build_have_their_change() -> TestResult {
                 row.category,
                 row.name.as_str(),
                 row.impact,
+                row.item_id,
                 row.rarity.as_deref(),
             )
         })
@@ -64,11 +66,12 @@ fn nodes_and_items_of_the_compared_build_have_their_change() -> TestResult {
     assert_eq!(
         rows,
         [
-            (ComparePowerCategory::Tree, "Bonus", 5.0, None),
+            (ComparePowerCategory::Tree, "Bonus", 5.0, None, None),
             (
                 ComparePowerCategory::Item,
                 "Loop, Gold Ring, Ring 1",
                 30.0,
+                Some(1),
                 Some("UNIQUE")
             )
         ]

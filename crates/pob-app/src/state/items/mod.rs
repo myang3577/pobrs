@@ -1,13 +1,9 @@
 //! Item slot, flask, preview, and item pool edits of the active build.
 
-#[cfg(test)]
-mod alt_variant_tests;
 mod character_runes;
-mod control_rewrite;
 mod controls;
-#[cfg(test)]
-mod controls_tests;
 mod craft;
+mod display;
 mod forbidden;
 mod item_ranking;
 #[cfg(test)]
@@ -27,16 +23,21 @@ pub use controls::{
 pub(in crate::state) use craft::identity::variant_base_lines;
 pub(in crate::state) use craft::rewrite_item_anoint;
 pub use craft::{
-    AffixGroupOption, AffixQuery, AffixTierOption, AnointPatch, ApplyAffixRequest,
-    ClusterJewelAffixPool, ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption,
-    ClusterPatch, ClusterSkillOption, ClusterState, CrucibleNode, CrucibleOption,
-    DEFAULT_AFFIX_GROUP_LIMIT, FoulbornMod, FoulbornPatch, ItemAffixPool, ItemAffixPreviews,
-    ItemCraftPatch, ItemCraftState, TaggedModLine, item_craft_state, item_craft_state_with_data,
+    AddImplicitRequest, AffixGroupOption, AffixQuery, AffixSlotPatch, AffixTierOption, AnointPatch,
+    ApplyAffixRequest, ClusterNotablePlace, ClusterNotablePosition, ClusterPatch,
+    ClusterSkillOption, ClusterState, CorruptItemRequest, CorruptModOption, CorruptMode,
+    CorruptRollRangeEdit, CorruptRollRangeLine, CorruptSourceOptions, CrucibleNode, CrucibleOption,
+    DEFAULT_AFFIX_GROUP_LIMIT, EnchantmentSkillGroup, EnchantmentSourceEntry, FoulbornMod,
+    FoulbornPatch, ImplicitGroupOption, ImplicitModOption, ImplicitSourceId, ImplicitSourceOptions,
+    ItemAffixPool, ItemAffixPreviews, ItemAffixSlot, ItemCorruptOptions, ItemCraftPatch,
+    ItemCraftState, ItemEnchantmentCatalog, ItemImplicitOptions, SocketLimits, TaggedModLine,
+    item_craft_state, item_craft_state_with_data,
 };
+pub use display::{DISPLAY_ITEM_ID, DisplayItem};
 pub use item_ranking::ItemRankingSnapshot;
 pub use pool::{
-    ComparedItem, ItemChange, ItemComparison, ItemComparisonSnapshot, compatible_build_item_slots,
-    compatible_item_slots, equipment_slots,
+    ComparedItem, EquippedSlot, ItemChange, ItemComparison, ItemComparisonSnapshot,
+    compatible_build_item_slots, compatible_item_slots, equipment_slots, first_equipped_slots,
 };
 pub use reader::ItemReader;
 

@@ -32,7 +32,7 @@ import { addItem, nextItemId } from "../item-pool";
 import type { MockTimelessJewel } from "./timeless-jewels";
 import type { TimelessFallbackWeightsRequest } from "../../types/timeless";
 import type { TimelessNodeAnnotation } from "../../tree-annotations";
-import { jewelRadiusOf } from "../../../tree/draw/jewel-radius";
+import { jewelRadiusOf } from "../../../tree/draw/radius/jewel-radius";
 import { powerPaths } from "../passive/power-paths";
 import { setTreeJewel } from "../jewels";
 
@@ -290,7 +290,8 @@ function scanSeeds(
       return [];
     }
     const result = scoredSeed({ jewel, seed }, nodes, filters);
-    return result === undefined ? [] : [result];
+    const least = request.total_minimum_weight ?? Number.NEGATIVE_INFINITY;
+    return result === undefined || result.total_score < least ? [] : [result];
   });
   return {
     jewel_type: jewel.id,

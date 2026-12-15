@@ -119,7 +119,12 @@ impl CraftText {
 }
 
 /// The prefix and the suffix slots of a crafted item (upstream `affixLimit / 2`).
-fn crafted_slots_per_type(game: Game, rarity: &str, base: &BaseItemDef, corrupted: bool) -> usize {
+pub(super) fn crafted_slots_per_type(
+    game: Game,
+    rarity: &str,
+    base: &BaseItemDef,
+    corrupted: bool,
+) -> usize {
     let corrupted_abyss = corrupted && base.sub_type.as_deref() == Some("Abyss");
     let small = (base.item_type == "Jewel" && !corrupted_abyss)
         || (game == Game::Poe1 && base.item_type == "Graft");

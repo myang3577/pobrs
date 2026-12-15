@@ -13,7 +13,7 @@ describe("build planner note editors", () => {
     await importBuild(POE2_XML);
     const setNote = vi.spyOn(client, "setBuildPlannerNote");
     openTab("Skills");
-    const gem = await screen.findByLabelText("Enable gem Cleave");
+    const gem = await screen.findByRole("combobox", { name: "Gem name of Cleave" });
     fireEvent.contextMenu(gem);
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.contextMenu(gem, { shiftKey: true });
@@ -38,8 +38,8 @@ describe("build planner note editors", () => {
     await importBuild(POE2_XML);
     const setNote = vi.spyOn(client, "setBuildPlannerNote");
     openTab("Items");
-    const button = await screen.findByRole("button", { name: /^Build planner note of /u });
-    const slot = String(button.getAttribute("aria-label")).replace("Build planner note of ", "");
+    const slot = "Helmet";
+    const button = await screen.findByRole("button", { name: `Build planner note of ${slot}` });
     fireEvent.click(button);
     const dialog = await screen.findByRole("dialog", { name: slot });
     fireEvent.click(within(dialog).getByRole("button", { name: "Add Item Text" }));

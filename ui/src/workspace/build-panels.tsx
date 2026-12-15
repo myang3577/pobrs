@@ -11,17 +11,19 @@ import { isGameLoaded } from "./props";
 const PANELS: Readonly<
   Record<"Calcs" | "Compare" | "Items" | "Skills" | "Tree", (props: WorkspaceProps) => JSX.Element>
 > = {
-  Calcs: ({ build, baseline, workbench, calcsStat, calcsTargetReset, onCalcsStatChange }) => (
+  Calcs: ({ build, workbench, calcsStat, onCalcsStatChange }) => (
     <CalcsTab
       key={workbench.buildGeneration}
       build={build}
-      baseline={baseline}
+      tree={workbench.tree}
       buildRevision={workbench.buildRevision}
       getStatBreakdown={workbench.getStatBreakdown}
       inspectCalcs={workbench.inspectCalcs}
+      loadGemStates={workbench.getSkillGroupGemStates}
+      listMonsters={workbench.listMonsters}
+      onSetMonsterLibrary={workbench.edits.handleSetMonsterLibrary}
       onUpdateChoices={workbench.edits.handleUpdateCalcsSkillChoices}
       selectedStat={calcsStat}
-      targetResetCount={calcsTargetReset}
       onSelectedStatChange={onCalcsStatChange}
       onSetViewState={workbench.viewState.handleSetViewState}
     />
@@ -35,16 +37,16 @@ const PANELS: Readonly<
       game={workbench.status?.active_game ?? "poe1"}
       loaded={isGameLoaded(workbench)}
       tree={workbench.tree}
+      treeTools={workbench}
       edits={workbench.edits}
       availableItemAffixes={workbench.availableItemAffixes}
-      clusterJewelCatalog={workbench.clusterJewelCatalog}
-      clusterJewelAffixes={workbench.clusterJewelAffixes}
       sharedItems={workbench}
       listBaseItems={workbench.listBaseItems}
       listRunes={workbench.listRunes}
       listUniques={workbench.listUniques}
       rankAnoints={workbench.rankAnoints}
       listRares={workbench.listRares}
+      listViscera={workbench.listViscera}
     />
   ),
   Skills: ({ build, workbench }) => (
@@ -58,11 +60,20 @@ const PANELS: Readonly<
       listGems={workbench.listGems}
       getGemTooltip={workbench.getGemTooltip}
       getSkillGroupGemStates={workbench.getSkillGroupGemStates}
+      previewSkillEdit={workbench.previewSkillEdit}
+      getChosenGemLevel={workbench.getChosenGemLevel}
       rankGems={workbench.rankGems}
       buildRevision={workbench.buildRevision}
     />
   ),
-  Tree: ({ build, workbench }) => <TreePanel build={build} workbench={workbench} />,
+  Tree: ({ allocMode, build, onAllocMode, workbench }) => (
+    <TreePanel
+      build={build}
+      workbench={workbench}
+      allocMode={allocMode}
+      onAllocMode={onAllocMode}
+    />
+  ),
 };
 
 export { PANELS };

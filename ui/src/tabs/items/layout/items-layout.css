@@ -1,0 +1,232 @@
+/* The fixed columns of upstream `ItemsTab`: the slots, the 360 px item list, and at least 462 px for
+   the display item, 20 px apart. A window too narrow for them scrolls the tab horizontally. */
+.items-layout {
+  display: grid;
+  grid-template-columns: max-content 360px minmax(462px, 1fr);
+  grid-template-areas: "equipment inventory details";
+  align-items: start;
+  gap: 0.75rem 20px;
+}
+
+.items-equipment,
+.items-inventory,
+.items-details,
+.items-selected {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.items-equipment {
+  grid-area: equipment;
+}
+.items-inventory {
+  grid-area: inventory;
+}
+.items-details {
+  grid-area: details;
+}
+
+.equipment-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.slot-row {
+  position: relative;
+}
+
+.slot-select-row {
+  display: grid;
+  grid-template-columns: minmax(6.25rem, auto) 1.1rem minmax(0, 310px) 1.5rem;
+  align-items: center;
+  gap: 0.25rem;
+  margin-block: 0.125rem;
+}
+
+.slot-select-row > label,
+.slot-select-row > span:first-child {
+  text-align: right;
+}
+
+.slot-select-row select {
+  grid-column: 3;
+  width: 100%;
+  min-width: 0;
+}
+
+.slot-select-row button {
+  grid-column: 4;
+  padding-inline: 0;
+}
+
+.item-db-selector button {
+  color: var(--muted-dim);
+  font-weight: 500;
+}
+
+.item-db-selector button:hover:not(:disabled) {
+  color: #ddd;
+}
+
+.item-db-selector button[aria-pressed="true"] {
+  background: transparent;
+  color: #fff;
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent-line);
+}
+
+.equipment-header .weapon-swap button {
+  padding-inline: 0.3rem;
+  color: var(--muted-dim);
+  font-weight: 500;
+}
+
+.equipment-header .weapon-swap button:hover:not(:disabled) {
+  color: #ddd;
+}
+
+.equipment-header .weapon-swap button[aria-pressed="true"] {
+  background: transparent;
+  color: #fff;
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent-line);
+}
+
+.slot-activation {
+  display: flex;
+  justify-content: center;
+}
+
+.slot-activation input {
+  margin: 0;
+}
+
+.slot-tooltip {
+  position: fixed;
+  z-index: 30;
+  max-height: calc(100vh - 8px);
+  overflow-y: auto;
+  pointer-events: none;
+}
+
+/* The columns are narrow: an item card goes below its controls when it does not fit beside them. */
+.items-layout .card-layout {
+  flex-wrap: wrap;
+}
+
+.items-layout .card-layout-content {
+  flex: 1 1 18rem;
+}
+
+.item-db {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.item-db-selector {
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.item-db-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.item-db-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.item-db-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2.5fr) minmax(0, 1fr);
+  gap: 0.25rem;
+}
+
+.item-db-row select,
+.item-db-search-row input,
+.item-db-search-row select {
+  width: 100%;
+  min-width: 0;
+}
+
+.item-list-entry {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  padding: 0.1rem 0.2rem;
+  border: none;
+  background: none;
+  color: var(--item-color);
+  text-align: left;
+  cursor: pointer;
+}
+
+button.item-list-entry:hover:not(:disabled) {
+  color: var(--item-color);
+}
+
+.item-list-icon {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.item-list-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-list-suffix {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.item-row-selected {
+  border-color: var(--accent);
+}
+
+.shared-items-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.item-confirm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.item-confirm-body p {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.cluster-positions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cluster-position-front {
+  color: var(--ok);
+}
+
+.affix-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}

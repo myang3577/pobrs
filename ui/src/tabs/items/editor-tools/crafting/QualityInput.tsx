@@ -6,7 +6,6 @@ import type { JSX, KeyboardEvent } from "react";
 import { useState } from "react";
 
 interface QualityInputProps {
-  readonly label: string;
   readonly ariaLabel: string;
   readonly value: number | null;
   readonly fallback: number;
@@ -25,7 +24,6 @@ function clampQuality(raw: string, max: number): number | undefined {
 
 /** Numeric quality field that commits clamped integer values on blur or Enter. */
 function QualityInput({
-  label,
   ariaLabel,
   value,
   fallback,
@@ -60,24 +58,21 @@ function QualityInput({
   }
 
   return (
-    <label className="item-control-row">
-      <span>{label}</span>
-      <input
-        type="number"
-        aria-label={ariaLabel}
-        min={0}
-        max={max}
-        value={draft}
-        disabled={disabled}
-        onChange={(event) => {
-          setDraft(event.target.value);
-        }}
-        onBlur={() => {
-          void commit();
-        }}
-        onKeyDown={handleEnter}
-      />
-    </label>
+    <input
+      type="number"
+      aria-label={ariaLabel}
+      min={0}
+      max={max}
+      value={draft}
+      disabled={disabled}
+      onChange={(event) => {
+        setDraft(event.target.value);
+      }}
+      onBlur={() => {
+        void commit();
+      }}
+      onKeyDown={handleEnter}
+    />
   );
 }
 

@@ -71,14 +71,15 @@ fn every_active_skill_shows_its_options() -> Result<(), String> {
     };
     let rule = |condition: &str| {
         json!({ "id": condition, "name": condition, "label": condition, "kind": "check",
-            "choices": [], "default": null, "heading": null, "placeholder": null, "tooltip": null,
+            "choices": [], "default": null, "placeholder": null, "tooltip": null,
             "visibility": [{ "kind": "ifCond", "values": [condition] }], "implies": [],
-            "hide_if_invalid": false, "zero_applies": false, "has_apply": true, "effects": [] })
+            "hide_if_invalid": false, "show_all": "everywhere", "zero_applies": false,
+            "has_apply": true, "effects": [] })
     };
     let options: Vec<Value> = ["OnFire", "Asleep", "Absent"].map(rule).into();
     let data = json!({
         "skills": [skill("First", "OnFire"), skill("Second", "Asleep")],
-        "config_options": [{ "name": "Section", "options": options }]
+        "config_options": [{ "name": "Section", "headings": [], "options": options }]
     });
     let groups = format!("{}{}", gem_slot("First", false), gem_slot("Second", false));
     let usage = config_usage(&data, &groups, "")?;

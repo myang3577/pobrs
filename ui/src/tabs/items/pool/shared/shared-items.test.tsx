@@ -1,5 +1,5 @@
 // Test bodies read as one sequence of user steps.
-/* oxlint-disable eslint/max-statements, eslint/no-magic-numbers */
+/* oxlint-disable eslint/max-statements, vitest/max-expects */
 
 import {
   POE1_XML,
@@ -8,50 +8,76 @@ import {
   openTab,
   renderApp,
 } from "../../../../testing/test-support";
+import { closestListItem, dragElement } from "../list/pool-list-fixture";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
+import { displayItemPanel } from "../../../../testing/fixtures/items-ui";
 
-const RING = "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength";
-const TITLE = "Doom Bite — Steel Ring";
+const NAME = "Doom Bite, Steel Ring";
 
 function sharedSection(): HTMLElement {
   return screen.getByRole("region", { name: "Shared items" });
 }
 
+function poolSection(): HTMLElement {
+  return screen.getByRole("region", { name: "Item and jewel pool" });
+}
+
 describe("shared items", () => {
-  it("go from one build into another build and can be removed", async () => {
+  it("shares by drag, adds to another build by drag, opens on double-click, and deletes via confirm modal", async () => {
     const client = await renderApp();
+    await importBuild(POE1_XML);
     openTab("Items");
-    fireEvent.change(screen.getByLabelText("Pool item text"), { target: { value: RING } });
-    fireEvent.click(screen.getByRole("button", { name: "Add to pool" }));
-    fireEvent.click(await screen.findByRole("button", { name: `Share ${TITLE} with all builds` }));
-    await within(sharedSection()).findByText(TITLE);
 
-    fireEvent.click(screen.getByRole("button", { name: "New Build" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Don't Save" }));
-    await vi.waitFor(async () => {
-      const build = await currentBuild(client);
-      expect(build.all_items).toHaveLength(0);
+    expect(within(sharedSection()).getByText("Shared items:")).toBeDefined();
+    const deleteBtn = within(sharedSection()).getByRole<HTMLButtonElement>("button", {
+      name: "Delete",
     });
-    fireEvent.click(
-      await within(sharedSection()).findByRole("button", { name: `Add ${TITLE} to the build` }),
-    );
-    await vi.waitFor(async () => {
-      const build = await currentBuild(client);
-      expect(build.all_items.map(({ raw }) => raw)).toStrictEqual([RING]);
-    });
+    expect(deleteBtn.disabled).toBe(true);
 
-    const remove = `Remove ${TITLE} from the shared items`;
-    fireEvent.click(within(sharedSection()).getByRole("button", { name: remove }));
-    fireEvent.click(within(sharedSection()).getByRole("button", { name: "Confirm remove" }));
+    const poolLi = closestListItem(within(poolSection()).getByRole("button", { name: NAME }));
+    dragElement(poolLi, sharedSection());
+    const sharedBtn = await within(sharedSection()).findByRole("button", { name: NAME });
+
+    // Double-click shows the shared item as the display item, which hides the shared items.
+    fireEvent.doubleClick(sharedBtn);
+    const panel = displayItemPanel();
+    await within(panel).findByRole("button", { name: "Add to build" });
+    expect(within(panel).getByLabelText("Item card").textContent).toContain("Doom Bite");
+    expect(screen.queryByRole("region", { name: "Shared items" })).toBeNull();
+    fireEvent.click(within(panel).getByRole("button", { name: "Cancel" }));
+    await within(displayItemPanel()).findByRole("button", { name: "Craft item..." });
+
+    // Switch to a clean build and drag the shared item into its item list.
+    await client.newBuild("poe1");
     await vi.waitFor(() => {
-      expect(within(sharedSection()).queryByText(TITLE)).toBeNull();
+      expect(within(sharedSection()).getByRole("button", { name: NAME })).toBeDefined();
     });
-    const kept = await currentBuild(client);
-    expect(kept.all_items).toHaveLength(1);
+    const sharedLi = closestListItem(within(sharedSection()).getByRole("button", { name: NAME }));
+    dragElement(sharedLi, poolSection());
+    await vi.waitFor(async () => {
+      const build = await currentBuild(client);
+      expect(build.all_items.some((entry) => entry.name === NAME)).toBe(true);
+    });
+
+    // Select and delete via the single top-right Delete button + confirm modal.
+    fireEvent.click(within(sharedSection()).getByRole("button", { name: NAME }));
+    const shownDelete = within(sharedSection()).getByRole<HTMLButtonElement>("button", {
+      name: "Delete",
+    });
+    expect(shownDelete.disabled).toBe(false);
+    fireEvent.click(shownDelete);
+    const dialog = screen.getByRole("dialog", { name: "Delete Item" });
+    expect(dialog.textContent).toContain(
+      `Are you sure you want to remove '${NAME}' from the shared item list?`,
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await vi.waitFor(() => {
+      expect(within(sharedSection()).queryByRole("button", { name: NAME })).toBeNull();
+    });
   });
 
-  it("show the error of a failed read", async () => {
+  it("shows the error of a failed read", async () => {
     const client = await renderApp();
     vi.spyOn(client, "listSharedItems").mockRejectedValue(new Error("damaged file"));
     await importBuild(POE1_XML);

@@ -9,17 +9,12 @@
 
 import type { Game, GameAssetManifest, TreeGraphView, TreeNodeView } from "../../backend/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  loadedSprites,
-  manifestOf,
-  poe1Sprites,
-  poe2Sprites,
-  recordingCanvas,
-  treeNode,
-} from "./sprite-fixtures";
-import type { RecordingCanvas } from "./sprite-fixtures";
+import { loadedSprites, manifestOf, poe1Sprites, poe2Sprites, treeNode } from "./sprite-fixtures";
+import type { DrawState } from "../../tree/draw/scene/tree-draw";
+import type { RecordingCanvas } from "./recording-canvas";
 import type { TreeSprites } from "./sprite-art";
 import { drawTree } from "../../tree/draw/scene/tree-draw";
+import { recordingCanvas } from "./recording-canvas";
 
 const SIZE = { height: 600, width: 800 };
 const ICON = "Art/2DArt/SkillIcons/passives/2handeddamage.png";
@@ -48,7 +43,7 @@ interface Scene {
   readonly sprites?: TreeSprites | undefined;
   readonly scale?: number;
   readonly game?: Game;
-  readonly jewelRadii?: ReadonlyMap<number, { readonly inner: number; readonly outer: number }>;
+  readonly jewelRadii?: DrawState["jewelRadii"];
 }
 
 function draw(scene: Scene): RecordingCanvas {
@@ -201,9 +196,9 @@ describe("tree backgrounds", () => {
     const background = { class_name: "Ranger", height: 1500, width: 1500, x: 0, y: 0 };
     const graph = {
       class_backgrounds: [
-        { ...background, image: "ClassesRanger" },
-        { ...background, ascendancy_name: "Pathfinder", image: "ClassesPathfinder", x: 900 },
-        { ...background, ascendancy_name: "Deadeye", image: "ClassesPathfinder", x: 900 },
+        { ...background, image: "classRanger:Class0" },
+        { ...background, ascendancy_name: "Pathfinder", image: "classRanger:Class3", x: 900 },
+        { ...background, ascendancy_name: "Deadeye", image: "classRanger:Class3", x: 900 },
       ],
     };
     const nodes = [treeNode(1, { ascendancy_name: "Pathfinder", kind: "normal" })];
@@ -215,11 +210,14 @@ describe("tree backgrounds", () => {
       scale: 0.1,
       sprites: loadedSprites(manifest),
     });
-    const sheets = sheetsOf(canvas).filter((sheet) => sheet.includes("ascendancy-background"));
-    expect(sheets).toStrictEqual([
-      "tree/ascendancy-background_pathfinder.png",
-      "tree/ascendancy-background_4008_4008.png",
-      "tree/ascendancy-background_pathfinder.png",
+    const art = canvas.images
+      .filter((call) => call.src.includes("background"))
+      .map((call) => [call.src, call.sx]);
+    // The Pathfinder art is the center art and the art of its place.
+    expect(art).toStrictEqual([
+      ["tree/background-ranger.webp", 1500],
+      ["tree/group-background.webp", 0],
+      ["tree/background-ranger.webp", 1500],
     ]);
     const [classArt] = canvas.images;
     expect(classArt?.dw).toBeCloseTo(3000 * 0.1);
@@ -230,8 +228,8 @@ describe("tree backgrounds", () => {
     const base = { height: 1500, width: 1500, x: 0, y: 0 };
     const graph = {
       class_backgrounds: [
-        { ...base, class_name: "Monk", image: "ClassesMonk" },
-        { ...base, class_name: "Warrior", image: "ClassesWarrior" },
+        { ...base, class_name: "Monk", image: "classMonk:Class0" },
+        { ...base, class_name: "Warrior", image: "classWarrior:Class0" },
       ],
     };
     const monkCanvas = draw({
@@ -244,8 +242,8 @@ describe("tree backgrounds", () => {
       sprites: loadedSprites(manifest),
     });
     expect(sheetsOf(monkCanvas)).toStrictEqual([
-      "tree/ascendancy-background_monk.png",
-      "tree/ascendancy-background_4008_4008.png",
+      "tree/background-monk.webp",
+      "tree/group-background.webp",
     ]);
 
     const warriorCanvas = draw({
@@ -258,8 +256,8 @@ describe("tree backgrounds", () => {
       sprites: loadedSprites(manifest),
     });
     expect(sheetsOf(warriorCanvas)).toStrictEqual([
-      "tree/ascendancy-background_warrior.png",
-      "tree/ascendancy-background_4008_4008.png",
+      "tree/background-warrior.webp",
+      "tree/group-background.webp",
     ]);
   });
 
@@ -277,7 +275,7 @@ describe("jewel ring art", () => {
   it("draws the shaded ring art of a socketed jewel and skips hovered empty sockets", () => {
     const socket = treeNode(1, { kind: "socket" });
     const canvas = draw({
-      jewelRadii: new Map([[1, { inner: 400, outer: 800 }]]),
+      jewelRadii: new Map([[1, { increased: false, inner: 400, outer: 800 }]]),
       nodes: [socket],
       sprites: loadedSprites(POE1),
     });

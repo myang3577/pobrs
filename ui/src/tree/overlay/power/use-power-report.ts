@@ -34,7 +34,7 @@ interface PowerReport {
   readonly clearFocus: () => void;
   /** The path to the node of the hovered report row. `undefined` without one. */
   readonly previewPath: readonly number[] | undefined;
-  /** The drawer state. `undefined` when the drawer is closed. */
+  /** The drawer state. `undefined` when the drawer is hidden. */
   readonly panel: PowerReportState | undefined;
 }
 
@@ -178,7 +178,7 @@ function useReportSelection(
 /** The power report drawer, its focused node, and the path preview of its hovered row. */
 function usePowerReport(power: NodePower, options: PowerReportOptions): PowerReport {
   const { tree, allocated, buildGeneration, pathTo, onCenter, label } = options;
-  const { reportOpen, result, setReportOpen, shown, loading, error } = power;
+  const { reportOpen, result, loading, error } = power;
   const { focusedId, hoverId, setFocusedId, setHoverId } = useReportSelection(
     power,
     allocated,
@@ -202,9 +202,6 @@ function usePowerReport(power: NodePower, options: PowerReportOptions): PowerRep
       label,
       loading,
       nodeById,
-      onClose: () => {
-        setReportOpen(false);
-      },
       onHover: setHoverId,
       onHoverEnd: () => {
         setHoverId(undefined);
@@ -214,7 +211,6 @@ function usePowerReport(power: NodePower, options: PowerReportOptions): PowerRep
         setFocusedId(node.id);
       },
       result,
-      shown,
     };
   }, [
     error,
@@ -227,8 +223,6 @@ function usePowerReport(power: NodePower, options: PowerReportOptions): PowerRep
     result,
     setFocusedId,
     setHoverId,
-    setReportOpen,
-    shown,
   ]);
   return { clearFocus, focusedId, panel, previewPath };
 }

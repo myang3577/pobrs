@@ -16,12 +16,14 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use persist::settings::{DesktopStatus, SettingsStore};
 use persist::{
-    build_files, build_planner, bundled_data, close_guard, saved_builds, shared_items, view_state,
+    build_files, build_planner, bundled_data, close_guard, saved_builds, shared_item_sets,
+    shared_items, view_state,
 };
 use pob_app::{AppError, AppState, SavedBuildsStore, SharedItemsStore, UnifiedCalcOutput};
 use pob_core::Game;
 use tauri::{Manager, State};
 
+use build_view::DisplayItemView;
 pub use build_view::{BuildView, SessionView};
 pub use edit::{ConfigValuePayload, ExportedBuild};
 pub use import::BuildImportSummary;
@@ -35,6 +37,7 @@ pub struct DesktopState {
     item_views: Arc<Mutex<build_view::ItemViewCache>>,
     builds: SavedBuildsStore,
     shared_items: SharedItemsStore,
+    shared_item_sets: PathBuf,
     settings: SettingsStore,
     assets: assets::AssetStore,
 }
@@ -62,6 +65,7 @@ impl DesktopState {
             session: Arc::new(Mutex::new(session)),
             item_views: Arc::default(),
             shared_items: SharedItemsStore::new(builds_dir.with_file_name("shared-items")),
+            shared_item_sets: builds_dir.with_file_name("shared-item-sets"),
             builds: SavedBuildsStore::new(builds_dir),
             settings: SettingsStore::open(settings_path),
             assets: assets::AssetStore::default(),
@@ -92,15 +96,18 @@ impl DesktopState {
             .item_views
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        build_view::build_view(
+        let bundle = state.bundle_shared(doc.game);
+        let mut view = build_view::build_view(
             doc,
             state.active_tree()?,
-            state.bundle_shared(doc.game).as_ref(),
+            bundle.as_ref(),
             output,
             counts,
             SessionView::of(state),
             &mut item_views,
-        )
+        )?;
+        DisplayItemView::show(&mut view, state.display_item(), doc, bundle.as_ref());
+        Ok(view)
     }
 
     /// Calculates the active build, if the game data is loaded, and builds its UI view. `state`
@@ -192,23 +199,25 @@ fn desktop_builder() -> tauri::Builder<tauri::Wry> {
 
 /// The handler of every desktop command.
 fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    edit::sets::compare::with_compare_commands![
+    edit::config::with_config_commands![
         get_app_status,
         switch_game,
         import::build_import::import_build,
+        import::build_import::check_build_input,
         import::opened_links::take_opened_links,
         load_game_data,
         assets::get_game_asset_manifest,
         get_build_view,
         build_view::breakdown::get_stat_breakdown,
+        build_view::breakdown::get_sidebar_breakdown,
         build_view::breakdown::inspect_calcs,
         tree_view::get_tree_viewport_data,
         base_items::list_base_items,
         base_items::list_uniques,
         base_items::list_runes,
         base_items::list_rares,
+        base_items::list_viscera,
         base_items::rank_items,
-        build_view::config_views::list_config_options,
         edit::passive::toggle_passive_node,
         edit::passive::preview_node_toggle,
         edit::passive::allocate_passive_nodes,
@@ -234,24 +243,28 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::sets::set_active_skill_set,
         edit::sets::set_active_config_set,
         edit::sets::switch_loadout,
+        edit::sets::edit_loadout,
         edit::sets::create_set,
         edit::sets::duplicate_set,
         edit::sets::rename_set,
         edit::sets::delete_set,
         edit::sets::move_set,
+        edit::sets::convert_tree_spec,
+        edit::sets::convert_all_tree_specs,
         edit::set_main_socket_group,
         edit::equip_custom_item,
-        edit::update_item_text,
         edit::unequip_slot,
         edit::toggle_flask,
         edit::items::item_card,
         edit::items::migrated_item_text,
         edit::items::toggle_item_mod_line,
         edit::items::compare_item,
-        edit::items::preview_equip_item,
-        edit::items::preview_update_item_text,
         edit::items::add_item,
-        edit::items::update_item_by_id,
+        edit::items::display::open_build_item,
+        edit::items::display::open_item_text,
+        edit::items::display::set_display_item_text,
+        edit::items::display::close_display_item,
+        edit::items::display::save_display_item,
         edit::items::delete_item,
         edit::items::delete_items,
         edit::items::set_item_rune,
@@ -261,23 +274,20 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::items::set_item_mod_range,
         edit::items::update_item_craft,
         edit::items::equip_pool_item,
-        edit::items::duplicate_pool_item,
+        edit::items::sort_item_list,
         edit::items::move_item,
         edit::add_skill_group,
         edit::remove_skill_group,
         edit::add_gem,
+        edit::replace_gem,
         edit::remove_gem,
         edit::set_skill_group_full_dps,
-        edit::set_gem_skill_part,
         edit::set_imbued_support,
         edit::toggle_skill_group,
         edit::toggle_gem,
         build_planner::notes::build_planner_note,
         build_planner::notes::set_build_planner_note,
         build_planner::notes::set_build_planner_generated_item_text,
-        edit::config::set_config_input,
-        edit::config::remove_config_input,
-        edit::config::set_custom_modifier_blocks,
         edit::update_notes,
         edit::party::edit_party,
         edit::undo_build,

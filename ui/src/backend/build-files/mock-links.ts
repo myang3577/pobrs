@@ -6,7 +6,7 @@ import type { BuildFileCommands } from "../types";
 
 type BuildLinkMocks = Pick<
   BuildFileCommands,
-  "downloadBuildLink" | "findBuildLink" | "openExternalUrl" | "takeOpenedLinks"
+  "checkBuildInput" | "downloadBuildLink" | "findBuildLink" | "openExternalUrl" | "takeOpenedLinks"
 >;
 
 const POE_NINJA = "https://poe.ninja/";
@@ -30,11 +30,32 @@ function pageLinks(): () => readonly string[] {
     return taken;
   };
 }
+
+/**
+ * Text that can be a share code. The in-memory backend does not decode it here: only the Rust
+ * backend checks the code itself.
+ */
+const SHARE_CODE = /^[\w-]{16,}=*$/u;
+
 const UNSUPPORTED = "invalid input: this is not a link to a build on a supported site (pobb.in)";
 
 function createMockLinkCommands(): BuildLinkMocks {
   const takeLinks = pageLinks();
   return {
+    checkBuildInput: async (input) => {
+      const text = input.trim();
+      const id = SITE_LINK.exec(text)?.groups?.["id"];
+      if (id !== undefined) {
+        return { kind: "link", link: `https://pobb.in/${id}`, site: "pobb.in" };
+      }
+      if (text.startsWith("<")) {
+        return { kind: "xml" };
+      }
+      if (SHARE_CODE.test(text)) {
+        return { kind: "code" };
+      }
+      return { kind: "invalid" };
+    },
     downloadBuildLink: async (input) => {
       const id = SITE_LINK.exec(input.trim())?.groups?.["id"];
       if (id === undefined) {

@@ -92,88 +92,28 @@ describe("tree toolbar allocation counts", () => {
       points: 3,
     });
   });
-
-  it("renders backend allocation_counts consistently with cluster jewel nodes", () => {
-    const canvas = installFakeCanvas();
-    expect(canvas).toBeDefined();
-    render(
-      createElement(TreeTab, {
-        allocated: [4, 1, 65_536, 65_537],
-        allocationCounts: {
-          ascendancy: 0,
-          budget_points: 3,
-          gold_per_point: 0,
-          max_ascendancy: 0,
-          max_points: 0,
-          points: 3,
-          progress: {
-            act: 1,
-            extra_points: 0,
-            labyrinth: null,
-            quest_points: 0,
-            required_level: 1,
-          },
-          total: 4,
-        },
-        buildRevision: 0,
-        game: "poe1",
-        hasBuild: true,
-        onPreviewNode: undefined,
-        onToggleNode: noop,
-        tree: TREE,
-      }),
-    );
-    expect(screen.getByText("9 nodes · 4 allocated")).toBeInstanceOf(HTMLElement);
-  });
 });
 
-describe("tree toolbar zoom", () => {
-  it("zooms in and out about the center, and Reset view fits the tree again", () => {
+describe("tree keyboard zoom", () => {
+  it("zooms in and out about the center, and 0 fits the tree again", () => {
     const canvas = renderTree([]);
+    const tree = screen.getByLabelText("Passive tree");
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Node 9" } });
     const fit = matchRing(canvas);
     // The default canvas is 800x600. Node 9 is on the horizontal center line.
     expect(fit.y).toBe(300);
     const offset = fit.x - 400;
 
-    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    fireEvent.keyDown(tree, { key: "+" });
     const zoomedIn = matchRing(canvas);
     expect(zoomedIn.x - 400).toBeCloseTo(offset * 1.25);
     expect(zoomedIn.y).toBeCloseTo(300);
 
-    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
-    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+    fireEvent.keyDown(tree, { key: "-" });
+    fireEvent.keyDown(tree, { key: "-" });
     expect(matchRing(canvas).x - 400).toBeCloseTo(offset * 0.8);
 
-    fireEvent.click(screen.getByRole("button", { name: "Reset view" }));
-    expect(matchRing(canvas).x).toBeCloseTo(fit.x);
-  });
-});
-
-describe("tree toolbar fit allocated", () => {
-  it("centers and zooms in on the allocated nodes, and Reset view fits the tree again", () => {
-    const canvas = renderTree([1]);
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Node 1" } });
-    const fit = matchRing(canvas);
-    expect(fit.x).not.toBeCloseTo(400);
-
-    fireEvent.click(screen.getByRole("button", { name: "Fit allocated" }));
-    const fitted = matchRing(canvas);
-    expect(fitted.x).toBeCloseTo(400);
-    expect(fitted.y).toBeCloseTo(300);
-
-    fireEvent.click(screen.getByRole("button", { name: "Reset view" }));
-    expect(matchRing(canvas).x).toBeCloseTo(fit.x);
-  });
-
-  it("fits the whole tree when no node is allocated", () => {
-    const canvas = renderTree([]);
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Node 9" } });
-    const fit = matchRing(canvas);
-    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
-
-    fireEvent.click(screen.getByRole("button", { name: "Fit allocated" }));
-
+    fireEvent.keyDown(tree, { key: "0" });
     expect(matchRing(canvas).x).toBeCloseTo(fit.x);
   });
 });

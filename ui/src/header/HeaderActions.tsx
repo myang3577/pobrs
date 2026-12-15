@@ -5,7 +5,6 @@ import type { BuildView, TreeGraphView } from "../backend/types";
 import type { BuildEdits } from "../state/edits/use-build-edits";
 import { HistoryButtons } from "./HistoryButtons";
 import type { JSX } from "react";
-import { NewBuildButton } from "./NewBuildButton";
 import { PoeNinjaButton } from "./modals/poe-ninja/PoeNinjaButton";
 import type { SavedBuilds } from "../state/saved-builds/use-saved-builds";
 import { nameOf } from "./modals/builds/list-rules";
@@ -17,17 +16,18 @@ interface HeaderActionsProps {
   readonly tree: TreeGraphView | undefined;
   readonly edits: BuildEdits;
   readonly savedBuilds: SavedBuilds;
-  readonly onNewBuild: () => void;
   readonly onOpenBuilds: () => void;
+  readonly onOpenSaveAs: () => void;
   /** Opens a poe.ninja page in the browser of the system. */
   readonly onOpenUrl: (url: string) => Promise<void>;
 }
 
-/** The build name. It is orange with a dot while the build has unsaved changes. */
+/** The build name, like upstream `Build.lua` (`"Current build:  "..buildName`). */
 function buildNameBadge(build: BuildView): JSX.Element {
-  const path = build.active_build_name ?? "Untitled";
+  const path = build.active_build_name ?? "Unnamed build";
   return (
-    <>
+    <span className="header-build-name">
+      <span className="muted">Current build:</span>
       <span className="badge build-name" data-dirty={build.is_dirty} title={path}>
         {nameOf(path)}
       </span>
@@ -36,7 +36,7 @@ function buildNameBadge(build: BuildView): JSX.Element {
           Unsaved changes
         </span>
       )}
-    </>
+    </span>
   );
 }
 
@@ -46,19 +46,18 @@ function HeaderActions({
   tree,
   edits,
   savedBuilds,
-  onNewBuild,
   onOpenBuilds,
+  onOpenSaveAs,
   onOpenUrl,
 }: HeaderActionsProps): JSX.Element {
-  const { notice, save } = useQuickSave(build, savedBuilds, onOpenBuilds);
+  const { save } = useQuickSave(build, savedBuilds, onOpenBuilds);
   const isNamed = typeof build?.active_build_name === "string";
   return (
     <>
       <div className="header-actions">
-        <button type="button" title="Saved builds and Save As" onClick={onOpenBuilds}>
+        <button type="button" title="Saved builds" onClick={onOpenBuilds}>
           Builds
         </button>
-        <NewBuildButton onNewBuild={onNewBuild} />
         <button
           type="button"
           aria-label="Save build"
@@ -70,13 +69,11 @@ function HeaderActions({
         >
           Save
         </button>
+        <button type="button" disabled={build === undefined || !isNamed} onClick={onOpenSaveAs}>
+          Save As
+        </button>
         <HistoryButtons build={build} edits={edits} />
         <PoeNinjaButton build={build} tree={tree} onOpenUrl={onOpenUrl} />
-        {notice !== "" && (
-          <span role="status" className="badge ok saved-notice">
-            {notice}
-          </span>
-        )}
       </div>
       {build !== undefined && buildNameBadge(build)}
     </>

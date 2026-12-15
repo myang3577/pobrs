@@ -53,13 +53,27 @@ test("compares builds from codes, shows the summary, and runs the power report",
     "Difference",
   ]);
 
-  await expect(page.getByText("Select a metric above to generate the power report.")).toBeVisible();
-  await page.getByLabel("Power report metric").selectOption("Life");
+  const powerTable = page.getByRole("table", { name: "Compare power report" });
+  await expect(powerTable).toBeVisible();
+  await expect(powerTable.getByRole("columnheader")).toHaveText([
+    "Category",
+    "Name",
+    "",
+    "Points",
+    "Per Point",
+  ]);
   await expect(
-    page
-      .getByRole("table", { name: "Compare power report" })
-      .or(page.getByText("No differences found.")),
+    powerTable.getByText("Select a metric above to generate the power report."),
   ).toBeVisible();
+  await page.getByLabel("Power report metric").selectOption("Life");
+  await expect(powerTable.getByRole("columnheader")).toHaveText([
+    "Category",
+    "Name",
+    "Life",
+    "Points",
+    "Per Point",
+  ]);
+  await expect(powerTable.getByText("No differences found.")).toBeVisible();
 
   await page.getByRole("button", { name: "Remove" }).click();
   await expect(compareWith(page).locator("option")).toHaveText(["Second"]);
@@ -89,8 +103,13 @@ test("draws the compared tree over the active tree or beside it, and copies it",
   const overlay = trees.getByRole("checkbox", { name: "Overlay comparison" });
   await expect(overlay).toBeChecked();
   await expect(page.getByLabel("Passive tree")).toHaveCount(1);
+  await expect(page.getByPlaceholder("Search")).toHaveCount(1);
   await overlay.uncheck();
   await expect(page.getByLabel("Passive tree")).toHaveCount(2);
+  await expect(page.getByPlaceholder("Search")).toHaveCount(2);
+
+  await expect(trees.getByLabel("Tree version of the active build")).toHaveValue("3_30");
+  await expect(trees.getByLabel("Tree version of the compared build")).toHaveValue("3_30");
 
   const activeSets = trees.getByLabel("Tree set of the active build");
   const before = await activeSets.locator("option").count();
@@ -118,12 +137,17 @@ test("shows the calcs and the config of both builds and copies the config", asyn
   await openTab(page, "Compare");
   await importCompared(page, RIVAL_XML, "Rival");
   await compareView(page, "Calcs");
+  const own = page.getByRole("region", { name: "Your build" });
+  await expect(own.getByLabel("Socket Group")).toBeVisible();
+  await expect(own.getByLabel("Calc Mode")).toBeVisible();
   const differences = page.getByRole("checkbox", { name: "Show only differences" });
   await expect(differences).toBeChecked();
   await differences.uncheck();
   await expect(differences).not.toBeChecked();
 
   await compareView(page, "Config");
+  await page.keyboard.press("Control+f");
+  await expect(page.getByLabel("Search config options")).toBeFocused();
   await page.getByLabel("Search config options").fill("charges");
   await expect(page.getByRole("button", { name: "Show All Configurations" })).toBeVisible();
   await page.getByRole("button", { name: "Copy Config from Compare Build" }).click();

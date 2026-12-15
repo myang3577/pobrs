@@ -95,6 +95,21 @@ for _, raw in ipairs(data.rares) do
 end
 assert(#rares > 0, "upstream has no rare item templates")
 
+-- The Viscera items of PoE 1 (`Main.lua`, `loadItemDBs`).
+local viscera = {}
+for _, raw in ipairs(data.viscera or {}) do
+	local item = new("Item"):Item(raw, "NORMAL", true)
+	if item.base then
+		item:BuildAndParseRaw()
+		viscera[#viscera + 1] = {
+			name = item.title or item.name,
+			base_name = item.base.name or item.baseName,
+			item_type = item.base.type,
+			raw = item:BuildRaw(),
+		}
+	end
+end
+
 -- The Foulborn modifier that each modifier of a unique can become (`Item.lua`, `mutatedLines`).
 local foulborn = {}
 for title, map in pairs(data.foulbornMap or {}) do
@@ -122,7 +137,9 @@ for _, entry in ipairs(foulborn) do
 end
 
 local file = assert(io.open(out_path, "w"))
-local templates = { uniques = uniques, rares = rares, foulborn = foulborn }
+local templates = { uniques = uniques, rares = rares, viscera = viscera, foulborn = foulborn }
 file:write(json.encode(templates, { keyorder = { "name", "base_name", "item_type", "raw" } }), "\n")
 file:close()
-io.stderr:write(string.format("uniques=%d without_base=%d rares=%d\n", #uniques, skipped, #rares))
+io.stderr:write(
+	string.format("uniques=%d without_base=%d rares=%d viscera=%d\n", #uniques, skipped, #rares, #viscera)
+)

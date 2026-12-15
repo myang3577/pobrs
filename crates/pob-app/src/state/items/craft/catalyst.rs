@@ -53,7 +53,7 @@ impl CraftText {
             None => self.properties.catalyst.as_deref(),
         };
         if (catalyst.is_some() || patch.catalyst_quality.is_some())
-            && !self.takes_catalyst(game, patch, data)
+            && !self.takes_catalyst(game, data)
         {
             return Err(invalid("this item does not take catalysts"));
         }
@@ -82,21 +82,9 @@ impl CraftText {
         Ok(())
     }
 
-    fn takes_catalyst(
-        &self,
-        game: Game,
-        patch: &ItemCraftPatch,
-        data: Option<&GameDataBundle>,
-    ) -> bool {
-        let base_name = patch
-            .base_name
-            .as_deref()
-            .unwrap_or(&self.properties.base_name);
-        let item_class = patch
-            .base_name
-            .is_none()
-            .then(|| self.item_class())
-            .flatten();
+    fn takes_catalyst(&self, game: Game, data: Option<&GameDataBundle>) -> bool {
+        let base_name = &self.properties.base_name;
+        let item_class = self.item_class();
         match game {
             Game::Poe1 => is_jewellery_base(base_name, item_class, data),
             Game::Poe2 => {

@@ -14,6 +14,7 @@ import type {
 import { clusterSocketIds, mergeClusterGraph } from "../../path/merge-cluster-graph";
 import { useJewelRadii, useTreeArt } from "../../../assets/tree-sprites/tree-art";
 import { applyNodeOverrides } from "../../choices/node-overrides";
+import { fixedJewelRadii } from "../radius/jewel-radius";
 import { indexAnnotations } from "../annotations";
 import { useMemo } from "react";
 import { withVisibleVariants } from "../../choices/variants/variant-visibility";
@@ -63,11 +64,12 @@ function useTreeScene(input: TreeSceneInput): TreeScene {
   const jewelSockets = input.jewelSockets ?? NO_SOCKETS;
   const jewelItems = input.jewelItems ?? NO_JEWELS;
   const clusterSockets = useMemo(() => clusterSocketIds(clusterGraph), [clusterGraph]);
+  const fixedRadii = useMemo(() => fixedJewelRadii(tree?.jewel_radii), [tree]);
   const jewelRadii = useJewelRadii(
     game,
     {
       clusterSockets,
-      fixedRadii: tree?.fixed_jewel_radii,
+      fixedRadii,
       items: jewelItems,
       sockets: jewelSockets,
     },
