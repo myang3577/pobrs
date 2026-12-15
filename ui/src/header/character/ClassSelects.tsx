@@ -76,6 +76,7 @@ function ClassSelects({ build, className, edits, ascendancies }: ClassSelectsPro
     <>
       <HeaderSelect
         label="Class"
+        className="header-class"
         hideLabel
         ariaLabel="Character class"
         value={className}
@@ -86,6 +87,7 @@ function ClassSelects({ build, className, edits, ascendancies }: ClassSelectsPro
       />
       <HeaderSelect
         label="Ascendancy"
+        className="header-ascendancy"
         hideLabel
         ariaLabel="Ascendancy"
         value={build.ascend_class_name ?? ""}
@@ -100,6 +102,7 @@ function ClassSelects({ build, className, edits, ascendancies }: ClassSelectsPro
       {build.game === "poe1" && (
         <HeaderSelect
           label="Bloodline"
+          className="header-bloodline"
           hideLabel
           ariaLabel="Bloodline"
           disabled={bloodlines.length <= 1}

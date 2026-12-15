@@ -550,8 +550,9 @@ label.check {
   font-size: 0.85rem;
 }
 
+/* With the "Level" label, the 106 px of the upstream `Build.lua` level box. */
 .header-level {
-  width: 3rem;
+  width: 72px;
 }
 
 th button {
@@ -2408,10 +2409,6 @@ button.danger {
   padding-left: 1rem;
 }
 
-.loadouts-select {
-  max-width: 12rem;
-}
-
 .loadout-manage-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -2715,10 +2712,6 @@ button.danger {
   padding: 0.15rem 0.5rem;
 }
 
-.app-header select {
-  max-width: 8.5rem;
-}
-
 /* The selectors shrink, the last one most, so the top bar stays on one row. The other controls keep
    their size. */
 .app-header > *,
@@ -2741,6 +2734,23 @@ button.danger {
   width: 100%;
   min-width: 3rem;
   padding: 0.15rem 0.25rem;
+}
+
+/* The widths of the upstream `Build.lua` drop-downs. */
+.header-editors > .header-class {
+  width: 85px;
+}
+
+.header-editors > .header-ascendancy {
+  width: 120px;
+}
+
+.header-editors > .header-bloodline {
+  width: 160px;
+}
+
+.header-editors > .loadouts-select {
+  width: 190px;
 }
 
 @media (width < 1200px) {
