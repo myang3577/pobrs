@@ -181,6 +181,19 @@ interface TreeImageNodeView {
   readonly unlock_nodes?: readonly number[];
 }
 
+/** A jewel radius of upstream `data.jewelRadii`, in tree units. */
+interface JewelRadiusView {
+  /** `Small` to `Massive`, `Variable` for a ring, or `Increased Small` and up (`PoE` 2). */
+  readonly label: string;
+  /** 0 for a full disc. */
+  readonly inner: number;
+  readonly outer: number;
+  /** The `#rrggbb` color of the radius preview ring. */
+  readonly color: `#${string}`;
+  /** An upgraded Time-Lost jewel radius (`PoE` 2). The preview shows it only for such a jewel. */
+  readonly increased: boolean;
+}
+
 /** Passive tree graph. Edges are `[from_id, to_id]` pairs. */
 interface TreeGraphView {
   readonly version: string;
@@ -198,8 +211,8 @@ interface TreeGraphView {
   readonly ascendancies?: readonly AscendancyView[];
   /** The lists of tattoos that nodes accept (`PoE` 1). Absent when empty. */
   readonly tattoo_groups?: readonly (readonly TattooView[])[];
-  /** Fixed jewel radii by size label, in tree units. Absent when empty. */
-  readonly fixed_jewel_radii?: Readonly<Record<string, number>>;
+  /** All jewel radii, in upstream `data.jewelRadii` order. Absent when empty. */
+  readonly jewel_radii?: readonly JewelRadiusView[];
   /** The options of the attribute nodes, in upstream order (`PoE` 2). Absent when empty. */
   readonly attribute_options?: readonly AttributeOptionView[];
 }
@@ -263,6 +276,7 @@ export type {
   AttributeOptionView,
   AscendancyView,
   ClusterGraphView,
+  JewelRadiusView,
   MasteryEffectView,
   NodeOverrideView,
   NodeVariantInput,

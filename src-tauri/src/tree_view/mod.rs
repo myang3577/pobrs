@@ -7,12 +7,13 @@ mod node_tooltip;
 #[cfg(test)]
 mod tests;
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::f64::consts::TAU;
 
-use pob_app::{expansion_socket_max_size, fixed_jewel_radii, is_child_expansion_socket};
+use pob_app::{expansion_socket_max_size, is_child_expansion_socket, jewel_radii};
 use pob_core::Game;
 use pob_core::tree_annotations::NodeGrantedSkill;
+use pob_data_gen::game_data::JewelRadiusDef;
 use pob_data_gen::tree::{
     NodeKind, NodeOverlay, PassiveTreeData, TreeGroup, TreeNode, VariantRequirement,
 };
@@ -242,10 +243,10 @@ pub struct TreeGraphView {
     /// The different lists of tattoos and runegrafts that nodes accept (`PoE` 1).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tattoo_groups: Vec<Vec<TattooView>>,
-    /// Fixed jewel radii by size label (`Small`, `Medium`, `Large`, `Very Large`, and `Massive`
-    /// for `PoE` 1), in tree units.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub fixed_jewel_radii: BTreeMap<String, f64>,
+    /// All jewel radii, in upstream `data.jewelRadii` order and tree units: the fixed radii, the
+    /// `Variable` rings, and the `PoE` 2 increased radii, with their preview colors.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub jewel_radii: Vec<JewelRadiusDef>,
     /// The options of the attribute nodes, in upstream order (`PoE` 2).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attribute_options: Vec<AttributeOptionView>,
@@ -490,7 +491,7 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
         image_nodes: image_node_views(tree, &groups),
         ascendancies: ascendancy_views(tree),
         tattoo_groups: Vec::new(),
-        fixed_jewel_radii: BTreeMap::new(),
+        jewel_radii: Vec::new(),
         attribute_options: Vec::new(),
     }
 }
@@ -513,7 +514,7 @@ impl DesktopState {
             .tree_for_version(spec_version)
             .map_err(|err| err.to_string())?;
         let mut graph = tree_graph_view(tree);
-        graph.fixed_jewel_radii = fixed_jewel_radii(bundle);
+        graph.jewel_radii = jewel_radii(bundle);
         add_node_choices(&mut graph, tree, bundle);
         add_text_tooltips(&mut graph.nodes, bundle);
         Ok(Some(graph))

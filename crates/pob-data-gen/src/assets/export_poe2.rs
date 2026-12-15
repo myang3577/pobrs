@@ -1,5 +1,5 @@
 //! `PoE 2` visual asset exporter (exports the tree art of each tree version, transcodes gem and UI
-//! `.dds.zst` atlases to `PNG`, copies UI art).
+//! `.dds.zst` atlases to `PNG` and the large tree art to lossy `WebP`, copies UI art).
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -9,8 +9,8 @@ use serde::Deserialize;
 
 use super::dds::crop_rgba;
 use super::dds_atlas::{
-    AtlasSpec, DecodedAtlas, PngWriteJob, RawDdsCoords, checked_slice_index, decode_all_atlases,
-    grid_groups, insert_unique_sprites, pack_grid_group, write_png_batch,
+    AtlasSpec, DecodedAtlas, RawDdsCoords, SheetFormat, SheetWriteJob, checked_slice_index,
+    decode_all_atlases, grid_groups, insert_unique_sprites, pack_grid_group, write_sheet_batch,
 };
 use super::export::copy_dir_images;
 use super::manifest::GameAssetManifest;
@@ -60,6 +60,7 @@ fn collect_atlas_specs<'a>(
             coords,
             rel_subdir: "gems".to_owned(),
             downscale: true,
+            format: SheetFormat::Png,
             target,
         });
     }
@@ -70,6 +71,7 @@ fn collect_atlas_specs<'a>(
             coords,
             rel_subdir: "ui/monstercategory".to_owned(),
             downscale: false,
+            format: SheetFormat::Png,
             target: AtlasTarget::MonsterCategories,
         });
     }
@@ -79,7 +81,8 @@ fn collect_atlas_specs<'a>(
             file_name: array.file_name,
             coords: array.coords,
             rel_subdir: "tree/arrays".to_owned(),
-            downscale: true,
+            downscale: false,
+            format: array.format,
             target: AtlasTarget::Tree(idx),
         });
     }
@@ -87,7 +90,7 @@ fn collect_atlas_specs<'a>(
 }
 
 /// The `PNG` files of the monster category icons, and their `ui_icons` entries.
-type MonsterIcons = (Vec<PngWriteJob>, Vec<(String, String)>);
+type MonsterIcons = (Vec<SheetWriteJob>, Vec<(String, String)>);
 
 /// Crops each monster category icon out of its slice into its own `PNG`.
 fn pack_monster_atlas(
@@ -95,7 +98,7 @@ fn pack_monster_atlas(
     decoded: &DecodedAtlas,
     out_dir: &Path,
 ) -> Result<MonsterIcons, String> {
-    let mut png_jobs = Vec::with_capacity(spec.coords.len());
+    let mut sheet_jobs = Vec::with_capacity(spec.coords.len());
     let mut ui_icons = Vec::with_capacity(spec.coords.len());
     for (name, coord) in spec.coords {
         let idx = checked_slice_index(spec.file_name, name, coord.slice)?;
@@ -109,13 +112,14 @@ fn pack_monster_atlas(
         };
         let slug = slugify_name(name);
         let rel_path = format!("{}/{slug}.png", spec.rel_subdir);
-        png_jobs.push(PngWriteJob {
+        sheet_jobs.push(SheetWriteJob {
             path: out_dir.join(&rel_path),
             image: cropped,
+            format: SheetFormat::Png,
         });
         ui_icons.push((format!("monstercategory/{slug}"), rel_path));
     }
-    Ok((png_jobs, ui_icons))
+    Ok((sheet_jobs, ui_icons))
 }
 
 /// Exports all `PoE 2` visual assets and builds the [`GameAssetManifest`].
@@ -157,16 +161,16 @@ pub(crate) fn export_poe2_assets(
         &mut ui_icons,
     )?;
 
-    let mut png_jobs = Vec::new();
+    let mut sheet_jobs = Vec::new();
     for (jobs, icons) in packed_monsters {
-        png_jobs.extend(jobs);
+        sheet_jobs.extend(jobs);
         ui_icons.extend(icons);
     }
     let mut gem_icons = BTreeMap::new();
     let mut gem_backgrounds = BTreeMap::new();
     let mut tree_array_sprites = vec![Vec::new(); tree_arrays.len()];
     for (group, packed) in groups.iter().zip(packed_groups) {
-        png_jobs.extend(packed.png_jobs);
+        sheet_jobs.extend(packed.sheet_jobs);
         for (&idx, sprites) in group.iter().zip(packed.sprites) {
             let spec = &specs[idx];
             match spec.target {
@@ -181,8 +185,8 @@ pub(crate) fn export_poe2_assets(
             }
         }
     }
-    write_png_batch(&png_jobs)?;
-    drop(png_jobs);
+    write_sheet_batch(&sheet_jobs)?;
+    drop(sheet_jobs);
     let trees = export_poe2_trees(
         &raw.trees,
         &tree_arrays,

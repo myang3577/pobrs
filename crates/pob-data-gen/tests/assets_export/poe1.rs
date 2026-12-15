@@ -5,8 +5,8 @@ use std::fs;
 use pob_data_gen::assets::{GameAssetManifest, export_assets};
 
 use crate::fixtures::{
-    POE1_OTHER_TREE_CATEGORIES, poe1_3_29_skills, poe1_raw_json, sample_img_2x2, tree_rect,
-    with_raw_json, write_poe1_fixture,
+    POE1_OTHER_TREE_CATEGORIES, POE1_RING_CONQUERORS, poe1_3_29_skills, poe1_raw_json,
+    poe1_ring_img, sample_img_2x2, tree_rect, with_raw_json, write_poe1_fixture,
 };
 use crate::support::{fresh_temp_dir, read_png_rgba};
 
@@ -104,6 +104,53 @@ fn poe1_export_without_a_tree_view_category_fails() -> Result<(), String> {
         "{err}"
     );
     assert!(!config.out_dir.exists(), "a failed export writes nothing");
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}
+
+#[test]
+fn exports_the_conqueror_rings_of_timeless_jewels() -> Result<(), String> {
+    let root = fresh_temp_dir("poe1-conqueror-rings")?;
+    let config = write_poe1_fixture(&root)?;
+    let out = &config.out_dir;
+    export_assets(&config)?;
+    let manifest = GameAssetManifest::from_path(&out.join("manifest.json"))?;
+    for (idx, conqueror) in POE1_RING_CONQUERORS.iter().enumerate() {
+        for ring in 1..=2 {
+            let stem = format!("PassiveSkillScreen{conqueror}JewelCircle{ring}");
+            let path = manifest
+                .ui_icons
+                .get(&stem)
+                .ok_or_else(|| format!("missing {stem}"))?;
+            assert_eq!(path, &format!("ui/tree/{stem}.png"));
+            assert_eq!(read_png_rgba(&out.join(path))?, poe1_ring_img(idx, ring));
+        }
+    }
+    assert!(
+        !manifest
+            .ui_icons
+            .contains_key("PassiveSkillScreenJewelCircle1")
+    );
+    let _ = fs::remove_dir_all(&root);
+    Ok(())
+}
+
+#[test]
+fn poe1_export_without_a_conqueror_ring_fails() -> Result<(), String> {
+    let root = fresh_temp_dir("poe1-missing-ring")?;
+    let config = write_poe1_fixture(&root)?;
+    let ring = config
+        .pob_src
+        .join("TreeData/PassiveSkillScreenVaalJewelCircle2.png");
+    fs::remove_file(&ring).map_err(|err| err.to_string())?;
+    let err = export_assets(&config)
+        .err()
+        .ok_or("expected a missing ring error")?;
+    assert!(
+        err.contains("missing PoE 1 conqueror ring")
+            && err.contains("PassiveSkillScreenVaalJewelCircle2.png"),
+        "{err}"
+    );
     let _ = fs::remove_dir_all(&root);
     Ok(())
 }

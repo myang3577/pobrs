@@ -7,10 +7,17 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { Game, JewelItemView, TreeJewelSocketView, TreeNodeView } from "../../backend/types";
-import type { Point, Size, ViewTransform } from "../tree-geometry";
-import { isOffscreen, project } from "../tree-geometry";
-import type { JewelRadiusHighlight } from "../../backend/tree-annotations";
+import type {
+  Game,
+  JewelItemView,
+  JewelRadiusView,
+  TreeJewelSocketView,
+  TreeNodeView,
+} from "../../../backend/types";
+import type { Point, Size, ViewTransform } from "../../tree-geometry";
+import { isOffscreen, project } from "../../tree-geometry";
+import { isVariableJewel, previewRings } from "./preview-rings";
+import type { JewelRadiusHighlight } from "../../../backend/tree-annotations";
 
 /** Fixed jewel radii by size label, in tree units. */
 type FixedJewelRadii = Readonly<Record<string, number>>;
@@ -41,9 +48,17 @@ interface JewelRadius {
   readonly outer: number;
 }
 
+/** The radius of the jewel in a socket. */
+interface SocketRadius extends JewelRadius {
+  /** An increased radius (`PoE` 2 upgraded Time-Lost jewel). */
+  readonly increased: boolean;
+}
+
 interface JewelRing extends JewelRadius {
   readonly nodeId: number;
   readonly hovered: boolean;
+  /** The `#rrggbb` color of a ring of the radius preview. Absent for the ring of a jewel. */
+  readonly color?: `#${string}`;
 }
 
 /**
@@ -60,9 +75,13 @@ function radiiByLabel(game: Game, fixed?: FixedJewelRadii): FixedJewelRadii {
   return NO_FIXED_RADII;
 }
 
-/** The fixed jewel radii of a game, from small to large. */
-function fixedRadii(game: Game, fixed?: FixedJewelRadii): readonly number[] {
-  return Object.values(radiiByLabel(game, fixed)).toSorted((low, high) => low - high);
+/** The fixed radii of `radii` by size label: the full discs that are not increased. */
+function fixedJewelRadii(radii?: readonly JewelRadiusView[]): FixedJewelRadii | undefined {
+  if (radii === undefined) {
+    return undefined;
+  }
+  const fixed = radii.filter((radius) => radius.inner === 0 && !radius.increased);
+  return Object.fromEntries(fixed.map((radius) => [radius.label, radius.outer]));
 }
 
 /** The radius of a jewel from its item text. Undefined when the text has no known radius. */
@@ -102,8 +121,8 @@ interface SocketJewels {
 }
 
 /** The radius of the jewel text in each socket. Cluster child sockets give no ring. */
-function textRadii(game: Game, jewels: SocketJewels): Map<number, JewelRadius> {
-  const radii = new Map<number, JewelRadius>();
+function textRadii(game: Game, jewels: SocketJewels): Map<number, SocketRadius> {
+  const radii = new Map<number, SocketRadius>();
   for (const socket of jewels.sockets) {
     const raw = jewels.items.find((item) => item.id === socket.item_id)?.raw;
     const radius = jewelRadiusOf(game, raw ?? "", jewels.fixedRadii);
@@ -111,7 +130,7 @@ function textRadii(game: Game, jewels: SocketJewels): Map<number, JewelRadius> {
       radius !== undefined &&
       !isClusterChildSocket(game, jewels.clusterSockets, socket.node_id)
     ) {
-      radii.set(socket.node_id, { inner: 0, outer: radius });
+      radii.set(socket.node_id, { increased: false, inner: 0, outer: radius });
     }
   }
   return radii;
@@ -129,14 +148,18 @@ function socketRadii(
   game: Game,
   jewels: SocketJewels,
   highlights?: readonly JewelRadiusHighlight[],
-): ReadonlyMap<number, JewelRadius> {
+): ReadonlyMap<number, SocketRadius> {
   if (highlights === undefined) {
     return textRadii(game, jewels);
   }
   return new Map(
     highlights.map((highlight) => [
       highlight.socket_id,
-      { inner: highlight.inner_radius, outer: highlight.outer_radius },
+      {
+        increased: highlight.increased,
+        inner: highlight.inner_radius,
+        outer: highlight.outer_radius,
+      },
     ]),
   );
 }
@@ -148,31 +171,46 @@ interface JewelRingState {
   /** The mounted `PoE` 1 cluster jewel child sockets. A hover on one draws no fixed rings. */
   readonly clusterSockets: ReadonlySet<number>;
   /** The radius of the jewel in each socket node, by node ID. */
-  readonly jewelRadii: ReadonlyMap<number, JewelRadius>;
-  /** Fixed jewel radii from the backend tree graph, by size label. */
-  readonly fixedJewelRadii?: FixedJewelRadii | undefined;
+  readonly jewelRadii: ReadonlyMap<number, SocketRadius>;
+  /** All jewel radii of the backend tree graph. Without them, a hover shows no radius preview. */
+  readonly radii?: readonly JewelRadiusView[] | undefined;
+  /** The item text of the jewel in each socket, by node ID. */
+  readonly socketJewels?: ReadonlyMap<number, string> | undefined;
   readonly hoverId: number | undefined;
 }
 
+/** The radius preview of the hovered socket. A cluster child socket shows none. */
+function hoverRings(state: JewelRingState): JewelRing[] {
+  const { game, nodeById, clusterSockets, hoverId } = state;
+  if (
+    hoverId === undefined ||
+    nodeById.get(hoverId)?.kind !== "socket" ||
+    isClusterChildSocket(game, clusterSockets, hoverId)
+  ) {
+    return [];
+  }
+  const jewel = {
+    increased: state.jewelRadii.get(hoverId)?.increased === true,
+    variable: isVariableJewel(state.socketJewels?.get(hoverId)),
+  };
+  return previewRings(state.radii ?? [], jewel).map(({ color, radius }) => ({
+    color,
+    hovered: true,
+    inner: 0,
+    nodeId: hoverId,
+    outer: radius,
+  }));
+}
+
 /**
- * The rings to draw, in drawing order: a hovered socket, empty or not, shows every fixed radius of
- * the game first. A cluster child socket shows none. The ring of each socket with a radius jewel
- * follows, so it is on top, like upstream `PassiveTreeView.lua`.
+ * The rings to draw, in drawing order: the radius preview of a hovered socket, empty or not,
+ * first. The ring of each socket with a radius jewel follows, so it is on top, like upstream
+ * `PassiveTreeView.lua`.
  */
 function jewelRings(state: JewelRingState): readonly JewelRing[] {
-  const { game, nodeById, clusterSockets, fixedJewelRadii, jewelRadii, hoverId } = state;
-  const rings: JewelRing[] = [];
-  if (
-    hoverId !== undefined &&
-    nodeById.get(hoverId)?.kind === "socket" &&
-    !isClusterChildSocket(game, clusterSockets, hoverId)
-  ) {
-    for (const outer of fixedRadii(game, fixedJewelRadii)) {
-      rings.push({ hovered: true, inner: 0, nodeId: hoverId, outer });
-    }
-  }
-  for (const [nodeId, radius] of jewelRadii) {
-    rings.push({ hovered: false, nodeId, ...radius });
+  const rings = hoverRings(state);
+  for (const [nodeId, { inner, outer }] of state.jewelRadii) {
+    rings.push({ hovered: false, inner, nodeId, outer });
   }
   return rings;
 }
@@ -248,5 +286,12 @@ function drawJewelRings(
   ctx.restore();
 }
 
-export { CLUSTER_NODE_ID_MIN, drawJewelRings, fixedRadii, jewelRadiusOf, jewelRings, socketRadii };
-export type { FixedJewelRadii, JewelRadius, JewelRingState };
+export {
+  CLUSTER_NODE_ID_MIN,
+  drawJewelRings,
+  fixedJewelRadii,
+  jewelRadiusOf,
+  jewelRings,
+  socketRadii,
+};
+export type { FixedJewelRadii, JewelRadius, JewelRingState, SocketRadius };

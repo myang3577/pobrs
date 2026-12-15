@@ -261,25 +261,25 @@ fn poe2_character_melee_skills() -> Value {
 }
 
 /// Returns the `PoE` 2 jewel radii exported from `data.jewelRadii["0_1"]`, scaled by
-/// `PassiveTreeJewelDistanceMultiplier` (`0.84`).
+/// `PassiveTreeJewelDistanceMultiplier` (`0.84`), with their colors.
 fn poe2_jewel_radii() -> Value {
     json!([
-        {"label": "Small", "inner": 0.0, "outer": 840.0},
-        {"label": "Medium", "inner": 0.0, "outer": 966.0},
-        {"label": "Large", "inner": 0.0, "outer": 1092.0},
-        {"label": "Very Large", "inner": 0.0, "outer": 1260.0},
-        {"label": "Variable", "inner": 546.0, "outer": 798.0},
-        {"label": "Variable", "inner": 672.0, "outer": 924.0},
-        {"label": "Variable", "inner": 798.0, "outer": 1050.0},
-        {"label": "Variable", "inner": 924.0, "outer": 1176.0},
-        {"label": "Variable", "inner": 1050.0, "outer": 1302.0},
-        {"label": "Variable", "inner": 1176.0, "outer": 1428.0},
-        {"label": "Variable", "inner": 1386.0, "outer": 1638.0},
-        {"label": "Variable", "inner": 1512.0, "outer": 1764.0},
-        {"label": "Increased Small", "inner": 0.0, "outer": 1176.0},
-        {"label": "Increased Medium", "inner": 0.0, "outer": 1352.4},
-        {"label": "Increased Large", "inner": 0.0, "outer": 1528.8},
-        {"label": "Increased Very Large", "inner": 0.0, "outer": 1764.0},
+        {"label": "Small", "inner": 0.0, "outer": 840.0, "color": "#bb6600", "increased": false},
+        {"label": "Medium", "inner": 0.0, "outer": 966.0, "color": "#66ffcc", "increased": false},
+        {"label": "Large", "inner": 0.0, "outer": 1092.0, "color": "#2222cc", "increased": false},
+        {"label": "Very Large", "inner": 0.0, "outer": 1260.0, "color": "#c100ff", "increased": false},
+        {"label": "Variable", "inner": 546.0, "outer": 798.0, "color": "#d35400", "increased": false},
+        {"label": "Variable", "inner": 672.0, "outer": 924.0, "color": "#66ffcc", "increased": false},
+        {"label": "Variable", "inner": 798.0, "outer": 1050.0, "color": "#2222cc", "increased": false},
+        {"label": "Variable", "inner": 924.0, "outer": 1176.0, "color": "#c100ff", "increased": false},
+        {"label": "Variable", "inner": 1050.0, "outer": 1302.0, "color": "#0b9300", "increased": false},
+        {"label": "Variable", "inner": 1176.0, "outer": 1428.0, "color": "#ffcc00", "increased": false},
+        {"label": "Variable", "inner": 1386.0, "outer": 1638.0, "color": "#ff6600", "increased": false},
+        {"label": "Variable", "inner": 1512.0, "outer": 1764.0, "color": "#0099ff", "increased": false},
+        {"label": "Increased Small", "inner": 0.0, "outer": 1176.0, "color": "#bb6600", "increased": true},
+        {"label": "Increased Medium", "inner": 0.0, "outer": 1352.4, "color": "#66ffcc", "increased": true},
+        {"label": "Increased Large", "inner": 0.0, "outer": 1528.8, "color": "#2222cc", "increased": true},
+        {"label": "Increased Very Large", "inner": 0.0, "outer": 1764.0, "color": "#c100ff", "increased": true},
     ])
 }
 

@@ -584,6 +584,7 @@ export type {
   AscendancyView,
   ClusterGraphView,
   ClusterNotablePower,
+  JewelRadiusView,
   MasteryEffectView,
   NodeOverrideView,
   NodeVariantInput,

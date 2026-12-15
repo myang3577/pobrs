@@ -51,9 +51,9 @@ const POE2_TREE_CATEGORIES: &[&str] = &[
     "skillsDisabled",
 ];
 
-/// The `PoE 2` categories that only trees before 1.0 have: the art of socketed jewels and of
-/// Distilled Emotions.
-const POE2_DDS_TREE_CATEGORIES: &[&str] = &["jewelSockets", "oils"];
+/// The `PoE 2` categories that only trees before 1.0 have: the art of socketed jewels, of
+/// Distilled Emotions, and of timeless jewels and their rings.
+const POE2_DDS_TREE_CATEGORIES: &[&str] = &["jewelSockets", "legion", "oils"];
 
 /// Returns the tree sprite categories that the UI needs for a tree version of `format`.
 fn required_tree_categories(format: TreeArtFormat) -> Vec<&'static str> {

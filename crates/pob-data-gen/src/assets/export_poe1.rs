@@ -1,5 +1,7 @@
 //! `PoE 1` visual asset exporter (copies sprite sheets, legion art, UI icons, oils, portraits).
 
+mod conqueror_rings;
+
 use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File};
 use std::io::Read;
@@ -7,6 +9,8 @@ use std::path::{Path, PathBuf};
 
 use pob_core::Game;
 use serde::Deserialize;
+
+use self::conqueror_rings::export_conqueror_rings;
 
 use super::export::{copy_dir_images, copy_file, sorted_dir_images};
 use super::manifest::{ExtraTreeImage, GameAssetManifest, SpriteRect, TreeSprites, TreeVersionArt};
@@ -312,6 +316,7 @@ pub(crate) fn export_poe1_assets(
         &mut ui_icons,
     )?;
     copy_poe1_root_tree_pngs(pob_src, out_dir, &mut ui_icons)?;
+    export_conqueror_rings(pob_src, out_dir, &mut ui_icons)?;
 
     let mut ascendancy_portraits = BTreeMap::new();
     copy_dir_images(

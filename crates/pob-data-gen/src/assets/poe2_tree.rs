@@ -14,8 +14,9 @@ use serde::Deserialize;
 
 use self::dds_arrays::{array_art, sprite_category};
 use self::half_gray::add_half_gray_copy;
+pub(crate) use self::sheet_files::write_lossy_webp;
 use self::sheets::{RawSpriteCoords, export_tree_sheets};
-use super::dds_atlas::{RawDdsCoord, RawDdsCoords, insert_unique_sprites};
+use super::dds_atlas::{RawDdsCoord, RawDdsCoords, SheetFormat, insert_unique_sprites};
 use super::export::copy_file;
 use super::manifest::{SpriteRect, TreeSprites, TreeVersionArt};
 use super::required::{TreeArtFormat, check_tree_sprites};
@@ -56,6 +57,7 @@ pub(crate) struct TreeArray<'a> {
     pub(crate) file_name: &'a str,
     pub(crate) coords: &'a BTreeMap<String, RawDdsCoord>,
     pub(crate) dds_path: PathBuf,
+    pub(crate) format: SheetFormat,
 }
 
 /// The texture arrays of every tree version before 1.0. The caller decodes and packs them with
@@ -71,12 +73,13 @@ impl<'a> TreeArrays<'a> {
         for (version, tree) in trees {
             let tree_dir = pob_src.join("TreeData").join(version);
             for (file_name, coords) in tree.dds_coords.iter().flatten() {
-                if array_art(file_name)?.is_some() {
+                if let Some(art) = array_art(file_name)? {
                     arrays.push(TreeArray {
                         version,
                         file_name,
                         coords,
                         dds_path: tree_dir.join(file_name),
+                        format: art.sheet_format(),
                     });
                 }
             }

@@ -1,6 +1,8 @@
-//! Reads the exported `WebP` and `PNG` tree sheets.
+//! Reads the exported `WebP` and `PNG` tree sheets, and writes the lossy `WebP` sheets. Upstream
+//! ships the class art and the tree wheel of 1.0 as lossy `WebP`; the same format keeps the
+//! full-resolution painted art of the trees before 1.0 small.
 
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::BufReader;
 use std::path::Path;
 
@@ -92,4 +94,44 @@ pub(super) fn decode_sheet(path: &Path) -> Result<RgbaImage, String> {
         Some("png") => decode_png(path),
         _ => Err(format!("{} is not a WebP or PNG sheet", path.display())),
     }
+}
+
+/// The `libwebp` quality, 0 to 100: its default. The size per pixel is close to that of the
+/// upstream 1.0 sheets.
+#[cfg(feature = "webp-encoder")]
+const QUALITY: f32 = 75.0;
+
+/// Writes `img` as a lossy `WebP` file with a lossless alpha channel.
+pub(crate) fn write_lossy_webp(path: &Path, img: &RgbaImage) -> Result<(), String> {
+    let expected = (img.width as usize) * (img.height as usize) * 4;
+    if img.width == 0 || img.height == 0 || img.pixels.len() != expected {
+        return Err(format!(
+            "cannot encode {}: {}x{} image with {} bytes",
+            path.display(),
+            img.width,
+            img.height,
+            img.pixels.len()
+        ));
+    }
+    let encoded = encode_lossy_webp(img)
+        .map_err(|err| format!("failed to encode {}: {err}", path.display()))?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|err| format!("failed to create {}: {err}", parent.display()))?;
+    }
+    fs::write(path, &encoded).map_err(|err| format!("failed to write {}: {err}", path.display()))
+}
+
+#[cfg(feature = "webp-encoder")]
+fn encode_lossy_webp(img: &RgbaImage) -> Result<Vec<u8>, String> {
+    webp::Encoder::from_rgba(&img.pixels, img.width, img.height)
+        .encode_simple(false, QUALITY)
+        .map(|encoded| encoded.to_vec())
+        .map_err(|err| format!("{err:?}"))
+}
+
+/// Without the encoder, only the crates that read the exported data use this crate.
+#[cfg(not(feature = "webp-encoder"))]
+fn encode_lossy_webp(_img: &RgbaImage) -> Result<Vec<u8>, String> {
+    Err("pob-data-gen was built without the `webp-encoder` feature".to_owned())
 }

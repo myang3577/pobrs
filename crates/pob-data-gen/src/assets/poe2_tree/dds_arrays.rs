@@ -4,6 +4,8 @@
 //! sprites by texture size. The export sorts the sprites into the categories of the 1.0 sheets,
 //! so that the UI reads every tree version the same way.
 
+use crate::assets::dds_atlas::SheetFormat;
+
 /// What the tree view draws from a texture array.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum ArrayArt {
@@ -21,6 +23,21 @@ pub(super) enum ArrayArt {
     Oils,
     /// Timeless jewel art.
     Legion,
+}
+
+impl ArrayArt {
+    /// The format of the sheets. Upstream draws the arrays at full resolution; the large painted
+    /// art is lossy, as the 1.0 sheets are, and the rest is lossless.
+    pub(in crate::assets) const fn sheet_format(self) -> SheetFormat {
+        match self {
+            Self::AscendancyBackground | Self::MasteryActiveEffect => SheetFormat::LossyWebp,
+            Self::Skills
+            | Self::GroupBackground
+            | Self::JewelSockets
+            | Self::Oils
+            | Self::Legion => SheetFormat::Png,
+        }
+    }
 }
 
 /// What the tree view draws from the texture array `file_name`. `None` for an array that it does

@@ -10,6 +10,7 @@
 import type { Game, GameAssetManifest, TreeGraphView, TreeNodeView } from "../../backend/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadedSprites, manifestOf, poe1Sprites, poe2Sprites, treeNode } from "./sprite-fixtures";
+import type { DrawState } from "../../tree/draw/scene/tree-draw";
 import type { RecordingCanvas } from "./recording-canvas";
 import type { TreeSprites } from "./sprite-art";
 import { drawTree } from "../../tree/draw/scene/tree-draw";
@@ -42,7 +43,7 @@ interface Scene {
   readonly sprites?: TreeSprites | undefined;
   readonly scale?: number;
   readonly game?: Game;
-  readonly jewelRadii?: ReadonlyMap<number, { readonly inner: number; readonly outer: number }>;
+  readonly jewelRadii?: DrawState["jewelRadii"];
 }
 
 function draw(scene: Scene): RecordingCanvas {
@@ -274,7 +275,7 @@ describe("jewel ring art", () => {
   it("draws the shaded ring art of a socketed jewel and skips hovered empty sockets", () => {
     const socket = treeNode(1, { kind: "socket" });
     const canvas = draw({
-      jewelRadii: new Map([[1, { inner: 400, outer: 800 }]]),
+      jewelRadii: new Map([[1, { increased: false, inner: 400, outer: 800 }]]),
       nodes: [socket],
       sprites: loadedSprites(POE1),
     });

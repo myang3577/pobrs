@@ -367,8 +367,20 @@ fn the_view_marks_unsupported_lines_and_granted_skills() -> TestResult {
     Ok(())
 }
 
+/// The label, inner and outer radius, color, and `increased` flag of each jewel radius.
+fn radius_summary(graph: &TreeGraphView) -> Vec<(&str, f64, f64, &str, bool)> {
+    graph
+        .jewel_radii
+        .iter()
+        .map(|radius| {
+            let (label, color) = (radius.label.as_str(), radius.color.as_str());
+            (label, radius.inner, radius.outer, color, radius.increased)
+        })
+        .collect()
+}
+
 #[test]
-fn tree_viewport_data_sends_fixed_jewel_radii_from_bundle() -> TestResult {
+fn tree_viewport_data_sends_jewel_radii_from_bundle() -> TestResult {
     let state = crate::tests::test_state();
     state
         .lock()?
@@ -376,14 +388,16 @@ fn tree_viewport_data_sends_fixed_jewel_radii_from_bundle() -> TestResult {
     let poe2_graph = state
         .tree_viewport_data(Game::Poe2)?
         .ok_or("missing PoE 2 tree graph")?;
+    let poe2 = radius_summary(&poe2_graph);
+    assert_eq!(poe2.len(), 16);
+    assert_eq!(poe2.first(), Some(&("Small", 0.0, 840.0, "#bb6600", false)));
     assert_eq!(
-        poe2_graph.fixed_jewel_radii,
-        BTreeMap::from([
-            ("Large".to_owned(), 1092.0),
-            ("Medium".to_owned(), 966.0),
-            ("Small".to_owned(), 840.0),
-            ("Very Large".to_owned(), 1260.0),
-        ])
+        poe2.get(4),
+        Some(&("Variable", 546.0, 798.0, "#d35400", false))
+    );
+    assert_eq!(
+        poe2.last(),
+        Some(&("Increased Very Large", 0.0, 1764.0, "#c100ff", true))
     );
 
     state
@@ -393,14 +407,19 @@ fn tree_viewport_data_sends_fixed_jewel_radii_from_bundle() -> TestResult {
         .tree_viewport_data(Game::Poe1)?
         .ok_or("missing PoE 1 tree graph")?;
     assert_eq!(
-        poe1_graph.fixed_jewel_radii,
-        BTreeMap::from([
-            ("Large".to_owned(), 1800.0),
-            ("Massive".to_owned(), 2880.0),
-            ("Medium".to_owned(), 1440.0),
-            ("Small".to_owned(), 960.0),
-            ("Very Large".to_owned(), 2400.0),
-        ])
+        radius_summary(&poe1_graph),
+        [
+            ("Small", 0.0, 960.0, "#bb6600", false),
+            ("Medium", 0.0, 1440.0, "#66ffcc", false),
+            ("Large", 0.0, 1800.0, "#2222cc", false),
+            ("Very Large", 0.0, 2400.0, "#c100ff", false),
+            ("Massive", 0.0, 2880.0, "#0b9300", false),
+            ("Variable", 960.0, 1320.0, "#d35400", false),
+            ("Variable", 1320.0, 1680.0, "#66ffcc", false),
+            ("Variable", 1680.0, 2040.0, "#2222cc", false),
+            ("Variable", 2040.0, 2400.0, "#c100ff", false),
+            ("Variable", 2400.0, 2880.0, "#0b9300", false),
+        ]
     );
     Ok(())
 }

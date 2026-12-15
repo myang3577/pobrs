@@ -7,14 +7,14 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { JewelRadius, JewelRingState } from "../../tree/draw/jewel-radius";
 import { NO_WEAPON_SETS, WEAPON_SET_COLORS, weaponSetOf } from "../../tree/draw/weapon-sets";
 import type { Point, Size, ViewTransform } from "../../tree/tree-geometry";
 import { SPRITE_NODE_RADII, drawNodeEffect, drawSpriteNode } from "./nodes/node-sprites";
 import type { TreeGraphView, TreeNodeKind, TreeNodeView } from "../../backend/types";
-import { drawConqueredMark, drawJewelRingArt } from "./overlays";
-import { drawJewelRings, jewelRings } from "../../tree/draw/jewel-radius";
+import { drawConqueredMark, drawJewelRingArt } from "./rings/jewel-ring-art";
+import { drawJewelRings, jewelRings } from "../../tree/draw/radius/jewel-radius";
 import { isOffscreen, project } from "../../tree/tree-geometry";
+import type { JewelRingState } from "../../tree/draw/radius/jewel-radius";
 import { TAU } from "./sprite-art";
 import type { TreeAnnotationIndex } from "../../tree/draw/annotations";
 import type { TreeSprites } from "./sprite-art";
@@ -42,12 +42,12 @@ interface SpritePassState extends JewelRingState {
   readonly weaponSets?: WeaponSetNodes | undefined;
   /** The sprites of the active game. Without them the tree draws plain shapes. */
   readonly sprites?: TreeSprites | undefined;
-  /** The item text of the jewel in each socket, by node ID. It picks the socket art. */
-  readonly socketJewels?: ReadonlyMap<number, string> | undefined;
   /** Active build base class name (used for `PoE` 2 center class art). */
   readonly className?: string | null | undefined;
   /** Active build ascendancy name (used for `PoE` 2 center ascendancy art). */
   readonly ascendancyName?: string | null | undefined;
+  /** The time in milliseconds that turns the ring art of the socketed jewels. 0 when absent. */
+  readonly ringClock?: number | undefined;
   /** Ring radii by node kind, in tree units. `NODE_RADIUS` when absent; larger for sprites. */
   readonly nodeRadii?: Readonly<Record<TreeNodeKind, number>> | undefined;
   readonly view: ViewTransform;
@@ -81,30 +81,31 @@ function withSpriteRadii<State extends SpritePassState>(state: State): State {
   return { ...state, nodeRadii: SPRITE_NODE_RADII[sprites.game] };
 }
 
-const NO_JEWEL_RADII: ReadonlyMap<number, JewelRadius> = new Map();
-
-/** Draws only the fixed radius rings of a hovered socket, without the rings of socketed jewels. */
-function drawHoverJewelRings(ctx: CanvasRenderingContext2D, state: SpritePassState): void {
-  const rings = jewelRings({
-    ...state,
-    fixedJewelRadii: state.fixedJewelRadii ?? state.graph.fixed_jewel_radii,
-    jewelRadii: NO_JEWEL_RADII,
-  });
-  if (rings.length > 0) {
-    drawJewelRings(ctx, rings, state.nodeById, state.view, state.size);
+/**
+ * Draws the rings as upstream art with sprites. The rings without art, and all rings without
+ * sprites, draw as plain outlines.
+ */
+function drawRings(
+  ctx: CanvasRenderingContext2D,
+  state: SpritePassState,
+  rings: ReturnType<typeof jewelRings>,
+): void {
+  let plain = rings;
+  if (state.sprites !== undefined) {
+    plain = drawJewelRingArt(ctx, state.sprites, rings, state);
+  }
+  if (plain.length > 0) {
+    drawJewelRings(ctx, plain, state.nodeById, state.view, state.size);
   }
 }
 
-/** Draws the jewel radius rings: the textured art with sprites, then the crisp outlines. */
+/**
+ * Draws the radius preview of a hovered socket and the rings of the socketed jewels. They draw
+ * above the nodes, as upstream draws them after the nodes on the same layer.
+ */
 function drawJewelLayer(ctx: CanvasRenderingContext2D, state: SpritePassState): void {
-  const rings = jewelRings({
-    ...state,
-    fixedJewelRadii: state.fixedJewelRadii ?? state.graph.fixed_jewel_radii,
-  });
-  if (state.sprites !== undefined) {
-    drawJewelRingArt(ctx, state.sprites, rings, state, state.size);
-  }
-  drawJewelRings(ctx, rings, state.nodeById, state.view, state.size);
+  const rings = jewelRings({ ...state, radii: state.graph.jewel_radii });
+  drawRings(ctx, state, rings);
 }
 
 /** The art behind allocated masteries and notables. It draws below the edges, as upstream. */
@@ -259,5 +260,5 @@ function drawSpriteNodeOf(
   return drawVisibleSpriteNode(ctx, state, sprites, node, colors);
 }
 
-export { beginTreeFrame, drawHoverJewelRings, drawJewelLayer, drawSpriteNodeOf, withSpriteRadii };
+export { beginTreeFrame, drawJewelLayer, drawSpriteNodeOf, withSpriteRadii };
 export type { SpritePassState };

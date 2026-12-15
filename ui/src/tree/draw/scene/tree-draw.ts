@@ -148,35 +148,46 @@ function drawNode(ctx: CanvasRenderingContext2D, state: DrawState, node: TreeNod
   }
 }
 
-/** Draws the edges, then the jewel rings under the nodes. */
+/** Draws the edges, the class start path, and the ascendancy labels under the nodes. */
 function drawBackdrop(ctx: CanvasRenderingContext2D, state: DrawState): void {
   drawTreeEdges(ctx, state, COLORS);
   drawClassStartPath(ctx, state, (state.annotations ?? NO_ANNOTATIONS).classStartNodes);
   const active = activeAscendancies(state.allocated, state.nodeById);
   drawAscendancyLabels(ctx, ascendancyLabels(state.graph.nodes, active), state.view, state.size);
-  drawJewelLayer(ctx, state);
 }
 
-function drawOverlays(ctx: CanvasRenderingContext2D, state: DrawState): void {
+/** The marks of the build: the annotations, the power rings, and the spec comparison. */
+function drawBuildMarks(ctx: CanvasRenderingContext2D, state: DrawState): void {
   drawAnnotations(ctx, state);
   drawPowerRings(ctx, state);
   drawSpecCompare(ctx, state);
-  drawRefundNodes(ctx, state);
-  drawMatches(ctx, state);
-  drawPowerFocus(ctx, state);
 }
 
-/** Draws the tree. The context origin is the top-left corner of the canvas, in CSS pixels. */
-function drawTree(ctx: CanvasRenderingContext2D, drawn: DrawState): void {
-  const state = beginTreeFrame(ctx, drawn, COLORS.background);
-  drawBackdrop(ctx, state);
+function drawNodes(ctx: CanvasRenderingContext2D, state: DrawState): void {
   for (const node of state.graph.nodes) {
     if (state.locked?.has(node.id) !== true) {
       drawNode(ctx, state, node);
     }
   }
-  drawOverlays(ctx, state);
 }
 
-export { COLORS, drawMatches, drawNode, drawTree };
+/** Draws the tree without the jewel rings and the marks of refund, search, and focus. */
+function drawTreeBody(ctx: CanvasRenderingContext2D, drawn: DrawState): DrawState {
+  const state = beginTreeFrame(ctx, drawn, COLORS.background);
+  drawBackdrop(ctx, state);
+  drawNodes(ctx, state);
+  drawBuildMarks(ctx, state);
+  return state;
+}
+
+/** Draws the tree. The context origin is the top-left corner of the canvas, in CSS pixels. */
+function drawTree(ctx: CanvasRenderingContext2D, drawn: DrawState): void {
+  const state = drawTreeBody(ctx, drawn);
+  drawJewelLayer(ctx, state);
+  drawRefundNodes(ctx, state);
+  drawMatches(ctx, state);
+  drawPowerFocus(ctx, state);
+}
+
+export { COLORS, drawMatches, drawNode, drawTree, drawTreeBody };
 export type { DrawState };

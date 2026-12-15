@@ -1,4 +1,4 @@
-import { CLUSTER_NODE_ID_MIN } from "../../../../tree/draw/jewel-radius";
+import { CLUSTER_NODE_ID_MIN } from "../../../../tree/draw/radius/jewel-radius";
 import type { TreeJewelSocketView } from "../../../../backend/types";
 
 /**

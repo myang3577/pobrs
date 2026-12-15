@@ -8,7 +8,6 @@ use pob_core::tree_annotations::{AnointedNode, JewelRadiusHighlight, PassiveTree
 use pob_data_gen::game_data::GameDataBundle;
 use pob_data_gen::tree::PassiveTreeData;
 
-use super::geometry::ring;
 use super::node_tooltip::threshold_sockets;
 use super::radius::socketed_radii;
 use super::timeless::timeless_annotations;
@@ -124,14 +123,15 @@ fn jewel_radii(
     socketed_radii(doc, spec, (tree, bundle), active, time_lost_radius_inc)
         .into_iter()
         .filter_map(|jewel| {
-            let (inner_radius, outer_radius) = ring(bundle, jewel.radius)?;
+            let entry = bundle.jewel_radii.get(jewel.radius)?;
             let mut affected_nodes: Vec<u32> = jewel.nodes.into_iter().collect();
             affected_nodes.sort_unstable();
             Some(JewelRadiusHighlight {
                 socket_id: jewel.socket,
                 item_name: Item::from_raw_item(find_item(doc, jewel.item_id)?, None).name,
-                inner_radius,
-                outer_radius,
+                inner_radius: entry.inner,
+                outer_radius: entry.outer,
+                increased: entry.increased,
                 affected_nodes,
             })
         })

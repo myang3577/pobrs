@@ -5,6 +5,7 @@ export type {
   AttributeOptionView,
   AscendancyView,
   ClusterGraphView,
+  JewelRadiusView,
   MasteryEffectView,
   NodeGrantedSkill,
   NodeOverrideView,

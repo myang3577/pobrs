@@ -10,10 +10,11 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { FixedJewelRadii, JewelRingState } from "./jewel-radius";
-import type { Game, TreeNodeKind, TreeNodeView } from "../../backend/types";
+import type { Game, TreeNodeKind, TreeNodeView } from "../../../backend/types";
 import { describe, expect, it } from "vitest";
-import { fixedRadii, jewelRadiusOf, jewelRings, socketRadii } from "./jewel-radius";
-import { treeNodeView } from "../../testing/fixtures/tree-node";
+import { fixedJewelRadii, jewelRadiusOf, jewelRings, socketRadii } from "./jewel-radius";
+import { DEMO_JEWEL_RADII } from "../../../backend/mock-build/passive/demo-jewel-radii";
+import { treeNodeView } from "../../../testing/fixtures/tree-node";
 
 function node(id: number, kind: TreeNodeKind, x = id * 1000): TreeNodeView {
   return treeNodeView({ id, kind, x });
@@ -46,8 +47,24 @@ function ringState(
   clusterSockets: ReadonlySet<number>,
   hoverId: number,
 ): JewelRingState {
-  return { clusterSockets, game, hoverId, jewelRadii: new Map(), nodeById: BY_ID };
+  const radii = DEMO_JEWEL_RADII[game];
+  return { clusterSockets, game, hoverId, jewelRadii: new Map(), nodeById: BY_ID, radii };
 }
+
+/** A ring of the radius preview of socket 1. */
+function preview(outer: number, color: string): object {
+  return { color, hovered: true, inner: 0, nodeId: 1, outer };
+}
+
+const POE1_DISCS = [
+  preview(960, "#bb6600"),
+  preview(1440, "#66ffcc"),
+  preview(1800, "#2222cc"),
+  preview(2400, "#c100ff"),
+  preview(2880, "#0b9300"),
+];
+
+const THREAD_OF_HOPE = "Rarity: UNIQUE\nThread of Hope\nCrimson Jewel\nRadius: Variable\n+1";
 
 const LIONEYE = "Rarity: UNIQUE\nLioneye's Fall\nImperial Bow\nRadius: Medium\n+1";
 const INTUITIVE_LEAP = "Rarity: UNIQUE\nIntuitive Leap\nViridian Jewel\nRadius: Small\n+1";
@@ -78,7 +95,11 @@ describe(jewelRadiusOf, () => {
 
   it("has no hard-coded PoE 2 radii when backend radii are absent", () => {
     expect(jewelRadiusOf("poe2", "Rarity: UNIQUE\nX\nRuby\nRadius: Small\n+1")).toBeUndefined();
-    expect(fixedRadii("poe2")).toStrictEqual([]);
+  });
+
+  it("reads the fixed radii of the backend: the full discs that are not increased", () => {
+    expect(fixedJewelRadii(DEMO_JEWEL_RADII.poe2)).toStrictEqual(POE2_FIXED_RADII);
+    expect(fixedJewelRadii()).toBeUndefined();
   });
 
   it("reads fixed radius uniques", () => {
@@ -108,9 +129,11 @@ describe(socketRadii, () => {
       { id: 8, raw: "no radius", title: "B" },
     ];
     const jewels = { clusterSockets: NO_CLUSTER_SOCKETS, items, sockets };
-    expect([...socketRadii("poe1", jewels)]).toStrictEqual([[1, { inner: 0, outer: 1440 }]]);
+    expect([...socketRadii("poe1", jewels)]).toStrictEqual([
+      [1, { increased: false, inner: 0, outer: 1440 }],
+    ]);
     expect([...socketRadii("poe2", { ...jewels, fixedRadii: POE2_FIXED_RADII })]).toStrictEqual([
-      [1, { inner: 0, outer: 966 }],
+      [1, { increased: false, inner: 0, outer: 966 }],
     ]);
   });
 
@@ -123,7 +146,7 @@ describe(socketRadii, () => {
     const items = [{ id: 7, raw: "Radius: Medium", title: "A" }];
     const jewels = { clusterSockets: CLUSTER_SOCKETS, items, sockets };
     expect([...socketRadii("poe1", jewels)]).toStrictEqual([
-      [OUTER_SOCKET.id, { inner: 0, outer: 1440 }],
+      [OUTER_SOCKET.id, { increased: false, inner: 0, outer: 1440 }],
     ]);
   });
 
@@ -132,6 +155,7 @@ describe(socketRadii, () => {
     const items = [{ id: 7, raw: "Radius: Variable", title: "A" }];
     const highlight = {
       affected_nodes: [3],
+      increased: false,
       inner_radius: 1320,
       item_name: "Thread of Hope",
       outer_radius: 1680,
@@ -139,7 +163,7 @@ describe(socketRadii, () => {
     };
     const jewels = { clusterSockets: NO_CLUSTER_SOCKETS, items, sockets };
     expect([...socketRadii("poe1", jewels, [highlight])]).toStrictEqual([
-      [1, { inner: 1320, outer: 1680 }],
+      [1, { increased: false, inner: 1320, outer: 1680 }],
     ]);
   });
 
@@ -160,6 +184,7 @@ describe(socketRadii, () => {
     ];
     const highlight = {
       affected_nodes: [3],
+      increased: false,
       inner_radius: 0,
       item_name: "A",
       outer_radius: 1440,
@@ -167,39 +192,71 @@ describe(socketRadii, () => {
     };
     const jewels = { clusterSockets: CLUSTER_SOCKETS, items, sockets };
     expect([...socketRadii("poe1", jewels, [highlight])]).toStrictEqual([
-      [1, { inner: 0, outer: 1440 }],
+      [1, { increased: false, inner: 0, outer: 1440 }],
     ]);
     expect([...socketRadii("poe2", jewels, [])]).toStrictEqual([]);
   });
 });
 
 describe(jewelRings, () => {
-  it("draws every fixed ring on a hovered socket without a jewel radius", () => {
-    expect(fixedRadii("poe1")).toStrictEqual([960, 1440, 1800, 2400, 2880]);
-    expect(fixedRadii("poe2", POE2_FIXED_RADII)).toStrictEqual([840, 966, 1092, 1260]);
-    expect(jewelRings(ringState("poe1", NO_CLUSTER_SOCKETS, 1))).toStrictEqual(
-      fixedRadii("poe1").map((outer) => ({ hovered: true, inner: 0, nodeId: 1, outer })),
-    );
-    expect(
-      jewelRings({
-        ...ringState("poe2", NO_CLUSTER_SOCKETS, 1),
-        fixedJewelRadii: POE2_FIXED_RADII,
-      }),
-    ).toStrictEqual(
-      [840, 966, 1092, 1260].map((outer) => ({ hovered: true, inner: 0, nodeId: 1, outer })),
-    );
+  it("previews every full disc in its color on a hovered socket without a ring jewel", () => {
+    expect(jewelRings(ringState("poe1", NO_CLUSTER_SOCKETS, 1))).toStrictEqual(POE1_DISCS);
+    expect(jewelRings(ringState("poe2", NO_CLUSTER_SOCKETS, 1))).toStrictEqual([
+      preview(840, "#bb6600"),
+      preview(966, "#66ffcc"),
+      preview(1092, "#2222cc"),
+      preview(1260, "#c100ff"),
+    ]);
   });
 
-  it("draws the jewel ring of a hovered socket over the fixed rings and keeps other jewel rings", () => {
+  it("previews the outer and the inner edge of each ring for a Thread of Hope", () => {
+    const socketJewels = new Map([[1, THREAD_OF_HOPE]]);
+    const rings = jewelRings({ ...ringState("poe1", NO_CLUSTER_SOCKETS, 1), socketJewels });
+    expect(rings).toStrictEqual([
+      preview(1320, "#d35400"),
+      preview(960, "#d35400"),
+      preview(1680, "#66ffcc"),
+      preview(1320, "#66ffcc"),
+      preview(2040, "#2222cc"),
+      preview(1680, "#2222cc"),
+      preview(2400, "#c100ff"),
+      preview(2040, "#c100ff"),
+      preview(2880, "#0b9300"),
+      preview(2400, "#0b9300"),
+    ]);
+    const poe2 = jewelRings({ ...ringState("poe2", NO_CLUSTER_SOCKETS, 1), socketJewels });
+    expect(poe2).toHaveLength(16);
+    expect(poe2.slice(-2)).toStrictEqual([preview(1764, "#0099ff"), preview(1512, "#0099ff")]);
+  });
+
+  it("previews the increased discs on a socket whose PoE 2 jewel radius is increased", () => {
+    const jewelRadii = new Map([[1, { increased: true, inner: 0, outer: 1176 }]]);
+    const rings = jewelRings({ ...ringState("poe2", NO_CLUSTER_SOCKETS, 1), jewelRadii });
+    expect(rings).toStrictEqual([
+      preview(1176, "#bb6600"),
+      preview(1352.4, "#66ffcc"),
+      preview(1528.8, "#2222cc"),
+      preview(1764, "#c100ff"),
+      { hovered: false, inner: 0, nodeId: 1, outer: 1176 },
+    ]);
+  });
+
+  it("previews nothing without the radii of the backend", () => {
+    expect(
+      jewelRings({ ...ringState("poe2", NO_CLUSTER_SOCKETS, 1), radii: undefined }),
+    ).toStrictEqual([]);
+  });
+
+  it("draws the jewel ring of a hovered socket over the preview and keeps other jewel rings", () => {
     const rings = jewelRings({
       ...ringState("poe1", NO_CLUSTER_SOCKETS, 1),
       jewelRadii: new Map([
-        [1, { inner: 0, outer: 960 }],
-        [2, { inner: 1320, outer: 2400 }],
+        [1, { increased: false, inner: 0, outer: 960 }],
+        [2, { increased: false, inner: 1320, outer: 2400 }],
       ]),
     });
     expect(rings).toStrictEqual([
-      ...fixedRadii("poe1").map((outer) => ({ hovered: true, inner: 0, nodeId: 1, outer })),
+      ...POE1_DISCS,
       { hovered: false, inner: 0, nodeId: 1, outer: 960 },
       { hovered: false, inner: 1320, nodeId: 2, outer: 2400 },
     ]);

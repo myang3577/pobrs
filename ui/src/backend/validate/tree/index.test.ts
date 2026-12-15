@@ -21,6 +21,15 @@ const BASE_NODE = {
   y: 200,
 };
 
+const SMALL_RADIUS = { color: "#bb6600", increased: false, inner: 0, label: "Small", outer: 840 };
+
+function graphWithRadii(radii: unknown): ReturnType<typeof parseOptionalTreeGraphView> {
+  return parseOptionalTreeGraphView(
+    { edges: [], jewel_radii: radii, nodes: [BASE_NODE], version: "1_0" },
+    COMMAND,
+  );
+}
+
 describe(parseOptionalTreeGraphView, () => {
   it("stays backward-compatible when visual metadata fields are omitted", () => {
     const graph = parseOptionalTreeGraphView(
@@ -212,25 +221,18 @@ describe(parseOptionalTreeGraphView, () => {
     ).toThrow("expected 'flavour_text'");
   });
 
-  it("validates fixed_jewel_radii when present", () => {
-    const fixed = { Large: 1092, Medium: 966, Small: 840, "Very Large": 1260 };
-    const graph = parseOptionalTreeGraphView(
-      { edges: [], fixed_jewel_radii: fixed, nodes: [BASE_NODE], version: "1_0" },
-      COMMAND,
+  it("validates jewel_radii when present", () => {
+    expect(graphWithRadii([SMALL_RADIUS])?.jewel_radii).toStrictEqual([SMALL_RADIUS]);
+    expect(() => graphWithRadii("bad")).toThrow("jewel_radii");
+  });
+
+  it("rejects a jewel radius that cannot draw or has no #rrggbb color", () => {
+    expect(() => graphWithRadii([{ ...SMALL_RADIUS, outer: 0 }])).toThrow("jewel_radii[0]");
+    expect(() => graphWithRadii([{ ...SMALL_RADIUS, inner: 900 }])).toThrow("jewel_radii[0]");
+    expect(() => graphWithRadii([{ ...SMALL_RADIUS, color: "^xBB6600" }])).toThrow(
+      "jewel_radii[0].color",
     );
-    expect(graph?.fixed_jewel_radii).toStrictEqual(fixed);
-    expect(() =>
-      parseOptionalTreeGraphView(
-        { edges: [], fixed_jewel_radii: { Small: 0 }, nodes: [BASE_NODE], version: "1_0" },
-        COMMAND,
-      ),
-    ).toThrow("fixed_jewel_radii.Small");
-    expect(() =>
-      parseOptionalTreeGraphView(
-        { edges: [], fixed_jewel_radii: "bad", nodes: [BASE_NODE], version: "1_0" },
-        COMMAND,
-      ),
-    ).toThrow("fixed_jewel_radii");
+    expect(() => graphWithRadii([{ ...SMALL_RADIUS, increased: "no" }])).toThrow("increased");
   });
 });
 
