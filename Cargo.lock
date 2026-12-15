@@ -2492,6 +2492,7 @@ dependencies = [
  "image-webp",
  "png",
  "pob-core",
+ "pob-data-gen",
  "pob-fixtures",
  "ruzstd",
  "serde",
