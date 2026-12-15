@@ -30,6 +30,11 @@ interface SpritePassState extends JewelRingState {
   readonly locked?: ReadonlySet<number> | undefined;
   /** The pointer is on the unallocated Unseen Path, which shows the nodes that it unlocks. */
   readonly unseenPathHover?: boolean | undefined;
+  /**
+   * The pointer is on the unallocated Unseen Path and a path reaches it. Upstream then draws the
+   * frames and connectors of the nodes that it unlocks green.
+   */
+  readonly unseenPathTint?: boolean | undefined;
   /** The unallocated nodes of the previewed path. */
   readonly path: ReadonlySet<number>;
   readonly annotations?: TreeAnnotationIndex | undefined;

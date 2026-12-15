@@ -7,6 +7,7 @@ import {
   UNSEEN_PATH_ID,
   isUnlocked,
   isUnseenPathHover,
+  isUnseenPathTint,
   lockedNodes,
   shownHover,
   useShownNodes,
@@ -39,6 +40,17 @@ describe(isUnseenPathHover, () => {
     expect(isUnseenPathHover(UNSEEN_PATH_ID, new Set())).toBe(true);
     expect(isUnseenPathHover(UNSEEN_PATH_ID, new Set([UNSEEN_PATH_ID]))).toBe(false);
     expect(isUnseenPathHover(10_451, new Set())).toBe(false);
+  });
+});
+
+describe(isUnseenPathTint, () => {
+  it("is true while the hovered Unseen Path has a path and no trace runs", () => {
+    const path = [7, UNSEEN_PATH_ID];
+
+    expect(isUnseenPathTint(true, { path, tracing: false })).toBe(true);
+    expect(isUnseenPathTint(true, { path: [], tracing: false })).toBe(false);
+    expect(isUnseenPathTint(true, { path, tracing: true })).toBe(false);
+    expect(isUnseenPathTint(false, { path, tracing: false })).toBe(false);
   });
 });
 

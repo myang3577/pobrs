@@ -7,7 +7,6 @@
 import type { Game, TreeGraphView } from "../backend/types";
 import type { Size, ViewTransform } from "./tree-geometry";
 import { TreeArtContext, useTreeSprites } from "../assets/tree-sprites/tree-art";
-import { isUnseenPathHover, lockedNodes } from "./path/locked-nodes";
 import { resizeBackingStore, useTreeFrameDrawer } from "./draw/scene/canvas-layers";
 import { useContext, useEffect, useMemo } from "react";
 import type { DrawState } from "./draw/scene/canvas-layers";
@@ -15,6 +14,7 @@ import type { JewelRadius } from "./draw/jewel-radius";
 import type { RefObject } from "react";
 import type { SpecCompareOverlay } from "./draw/refund";
 import type { TreeAnnotationIndex } from "./draw/annotations";
+import { useLockedDrawState } from "./path/locked-nodes";
 
 interface TreeDrawing {
   readonly tree: TreeGraphView;
@@ -38,6 +38,8 @@ interface TreeDrawing {
   /** The power heatmap ring color of each candidate node. */
   readonly power?: ReadonlyMap<number, string> | undefined;
   readonly weaponSetNodes: readonly [readonly number[], readonly number[], readonly number[]];
+  /** The user traces a path with Shift. Upstream then marks no node that the hover unlocks. */
+  readonly tracing?: boolean | undefined;
   readonly view: ViewTransform;
   readonly size: Size;
 }
@@ -57,12 +59,11 @@ function useBaseDrawState(drawing: TreeDrawing): BaseDrawState {
   const { sprites, sheetVersion } = useTreeSprites(game, manifest, assetVersion);
   const nodeById = useMemo(() => new Map(tree.nodes.map((node) => [node.id, node])), [tree]);
   const allocatedSet = useMemo(() => new Set(allocated), [allocated]);
-  // The Unseen Path hover shows the nodes that it unlocks, so it draws the base again.
-  const unseenPathHover = isUnseenPathHover(drawing.hoverId, allocatedSet);
-  const locked = useMemo(
-    () => lockedNodes(tree.nodes, allocatedSet, unseenPathHover),
-    [tree, allocatedSet, unseenPathHover],
-  );
+  const { locked, unseenPathHover, unseenPathTint } = useLockedDrawState(tree.nodes, allocatedSet, {
+    hoverId: drawing.hoverId,
+    path: drawing.path,
+    tracing: drawing.tracing === true,
+  });
   const weaponSets = useMemo(
     () => ({
       set1: new Set(weaponSetNodes[0]),
@@ -91,6 +92,7 @@ function useBaseDrawState(drawing: TreeDrawing): BaseDrawState {
       specCompare,
       sprites,
       unseenPathHover,
+      unseenPathTint,
       view,
       weaponSets,
     }),
@@ -112,6 +114,7 @@ function useBaseDrawState(drawing: TreeDrawing): BaseDrawState {
       specCompare,
       sprites,
       unseenPathHover,
+      unseenPathTint,
       view,
       weaponSets,
     ],

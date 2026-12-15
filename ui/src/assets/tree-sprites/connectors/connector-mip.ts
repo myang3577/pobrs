@@ -7,6 +7,9 @@
 // Canvas contexts and images are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+/** Art to draw: a loaded image, or a canvas made from one, such as a smaller or tinted copy. */
+type ArtImage = HTMLCanvasElement | HTMLImageElement;
+
 /** A part of an image, in its pixels. */
 interface ImageRect {
   readonly sx: number;
@@ -27,7 +30,7 @@ interface CanvasRect {
 interface MipPart {
   /** 0 for the image itself, `n` for the copy at `1 / 2^n` of its size. */
   readonly level: number;
-  readonly source: CanvasImageSource;
+  readonly source: ArtImage;
   readonly rect: ImageRect;
 }
 
@@ -45,7 +48,7 @@ const HALF = 2;
 const MIN_CACHED_LEVEL = 1;
 
 /** The smaller copies of each image: index `i` is `1 / 2^(i + 1)` of the image. */
-const copies = new WeakMap<HTMLImageElement, (HTMLCanvasElement | undefined)[]>();
+const copies = new WeakMap<ArtImage, (HTMLCanvasElement | undefined)[]>();
 
 /** The parts cut from each copy, by part. */
 const crops = new WeakMap<CanvasImageSource, Map<string, HTMLCanvasElement | undefined>>();
@@ -83,6 +86,14 @@ function newCanvas(
   return { canvas, ctx };
 }
 
+/** The size of the art in pixels. */
+function pixelSize(image: ArtImage): { readonly width: number; readonly height: number } {
+  if ("naturalWidth" in image) {
+    return { height: image.naturalHeight, width: image.naturalWidth };
+  }
+  return { height: image.height, width: image.width };
+}
+
 /** A copy of `source` at half of `size`. */
 function halve(
   source: CanvasImageSource,
@@ -99,11 +110,11 @@ function halve(
 
 /** The next smaller copy after `made`, the copies of `image` so far. */
 function nextCopy(
-  image: HTMLImageElement,
+  image: ArtImage,
   made: readonly (HTMLCanvasElement | undefined)[],
 ): HTMLCanvasElement | undefined {
   if (made.length === 0) {
-    return halve(image, { height: image.naturalHeight, width: image.naturalWidth });
+    return halve(image, pixelSize(image));
   }
   const above = made.at(-1);
   if (above === undefined) {
@@ -113,7 +124,7 @@ function nextCopy(
 }
 
 /** The copy of `image` at `level` (1 or more), made on first use from the copy one level up. */
-function copyAt(image: HTMLImageElement, level: number): HTMLCanvasElement | undefined {
+function copyAt(image: ArtImage, level: number): HTMLCanvasElement | undefined {
   const made = copies.get(image) ?? [];
   copies.set(image, made);
   while (made.length < level) {
@@ -136,7 +147,7 @@ function levelFor(src: ImageRect, dest: CanvasRect): number {
 }
 
 /** The part of `image` to draw at `dest`, from the copy of the level that `dest` needs. */
-function mipPart(image: HTMLImageElement, src: ImageRect, dest: CanvasRect): MipPart {
+function mipPart(image: ArtImage, src: ImageRect, dest: CanvasRect): MipPart {
   const level = levelFor(src, dest);
   if (level === 0) {
     return { level, rect: src, source: image };
@@ -145,8 +156,9 @@ function mipPart(image: HTMLImageElement, src: ImageRect, dest: CanvasRect): Mip
   if (copy === undefined) {
     return { level: 0, rect: src, source: image };
   }
-  const fx = copy.width / image.naturalWidth;
-  const fy = copy.height / image.naturalHeight;
+  const size = pixelSize(image);
+  const fx = copy.width / size.width;
+  const fy = copy.height / size.height;
   return {
     level,
     rect: { sh: src.sh * fy, sw: src.sw * fx, sx: src.sx * fx, sy: src.sy * fy },
@@ -174,7 +186,7 @@ function cropPart(part: MipPart): HTMLCanvasElement | undefined {
 
 /** The level copy of `src` alone, cut on first use. Undefined while the art draws large. */
 function croppedCopy(
-  image: HTMLImageElement,
+  image: ArtImage,
   src: ImageRect,
   dest: CanvasRect,
 ): HTMLCanvasElement | undefined {
@@ -197,7 +209,7 @@ function croppedCopy(
  */
 function drawMipImage(
   ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement,
+  image: ArtImage,
   src: ImageRect,
   dest: CanvasRect,
 ): void {
@@ -206,4 +218,4 @@ function drawMipImage(
 }
 
 export { croppedCopy, deviceRatio, drawMipImage, mipPart, newCanvas, refreshDeviceRatio };
-export type { CanvasRect, ImageRect, MipPart };
+export type { ArtImage, CanvasRect, ImageRect, MipPart };

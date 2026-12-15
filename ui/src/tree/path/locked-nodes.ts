@@ -19,6 +19,17 @@ function isUnseenPathHover(hoverId: number | undefined, allocated: ReadonlySet<n
 }
 
 /**
+ * Whether upstream draws green the frames and connectors of the nodes that the hovered Unseen Path
+ * unlocks: a path reaches it, and no Shift trace runs (`hoverDep`, `PassiveTreeView.lua`).
+ */
+function isUnseenPathTint(
+  unseenPathHover: boolean,
+  hover: { readonly path: readonly number[]; readonly tracing: boolean },
+): boolean {
+  return unseenPathHover && !hover.tracing && hover.path.includes(UNSEEN_PATH_ID);
+}
+
+/**
  * Whether a node with the unlock constraint `unlockNodes` shows, as upstream
  * `checkUnlockConstraints`: all its unlock nodes are allocated, or the pointer is on the
  * unallocated Unseen Path that unlocks it first.
@@ -54,6 +65,35 @@ function lockedNodes(
     return NO_LOCKED;
   }
   return new Set(locked);
+}
+
+/** What the drawing of the tree reads of the locked nodes and the hovered Unseen Path. */
+interface LockedDrawState {
+  readonly locked: ReadonlySet<number>;
+  readonly unseenPathHover: boolean;
+  readonly unseenPathTint: boolean;
+}
+
+/**
+ * The locked nodes of the drawing. The Unseen Path hover shows the nodes that it unlocks, so it
+ * draws the base layer again.
+ */
+function useLockedDrawState(
+  nodes: readonly TreeNodeView[],
+  allocated: ReadonlySet<number>,
+  hover: {
+    readonly hoverId: number | undefined;
+    readonly path: readonly number[];
+    readonly tracing: boolean;
+  },
+): LockedDrawState {
+  const unseenPathHover = isUnseenPathHover(hover.hoverId, allocated);
+  const unseenPathTint = isUnseenPathTint(unseenPathHover, hover);
+  const locked = useMemo(
+    () => lockedNodes(nodes, allocated, unseenPathHover),
+    [nodes, allocated, unseenPathHover],
+  );
+  return { locked, unseenPathHover, unseenPathTint };
 }
 
 /** The nodes that a tree canvas shows, searches, and hit-tests. */
@@ -98,5 +138,14 @@ function shownHover<Hover extends { readonly node: { readonly id: number } }>(
   return hover;
 }
 
-export { shownHover, UNSEEN_PATH_ID, isUnlocked, isUnseenPathHover, lockedNodes, useShownNodes };
+export {
+  shownHover,
+  UNSEEN_PATH_ID,
+  isUnlocked,
+  isUnseenPathHover,
+  isUnseenPathTint,
+  lockedNodes,
+  useLockedDrawState,
+  useShownNodes,
+};
 export type { ShownNodes };

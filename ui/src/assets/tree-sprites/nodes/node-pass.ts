@@ -3,6 +3,8 @@
 
 import type { FrameState, NodeArtInput } from "./node-art";
 import type { Game, TreeGraphView, TreeNodeView } from "../../../backend/types";
+import type { Tint } from "../tint";
+import { isUnlockedByUnseenPath } from "../connectors/connector-tint";
 
 /** What the art inputs of the nodes depend on. A part of the tree draw state. */
 interface NodePassState {
@@ -17,6 +19,8 @@ interface NodePassState {
   readonly annotations?: { readonly anointed: ReadonlyMap<number, unknown> } | undefined;
   /** The item text of the jewel in each socket, by node ID. */
   readonly socketJewels?: ReadonlyMap<number, string> | undefined;
+  /** The pointer is on the unallocated Unseen Path and a path reaches it. */
+  readonly unseenPathTint?: boolean | undefined;
 }
 
 const neighborCache = new WeakMap<TreeGraphView["edges"], ReadonlyMap<number, readonly number[]>>();
@@ -73,6 +77,14 @@ function hasHoveredName(state: NodePassState, node: TreeNodeView): boolean {
   return hoveredName(state) === node.name;
 }
 
+/** Upstream draws the frames of the nodes that the hovered Unseen Path unlocks green. */
+function frameTint(state: NodePassState, node: TreeNodeView): Tint | undefined {
+  if (state.unseenPathTint === true && isUnlockedByUnseenPath(node)) {
+    return "brightGreen";
+  }
+  return undefined;
+}
+
 /** The art input of the node. Adjacency is only looked up for masteries. */
 function nodeArtInput(state: NodePassState, node: TreeNodeView): NodeArtInput {
   const allocated = state.allocated.has(node.id);
@@ -81,6 +93,7 @@ function nodeArtInput(state: NodePassState, node: TreeNodeView): NodeArtInput {
     anointed: state.annotations?.anointed.has(node.id) ?? false,
     clusterSocket: state.clusterSockets.has(node.id),
     connected: node.kind === "mastery" && !allocated && isConnected(state, node.id),
+    frameTint: frameTint(state, node),
     fullIcon: allocated || hasHoveredName(state, node),
     jewel: state.socketJewels?.get(node.id),
     node,

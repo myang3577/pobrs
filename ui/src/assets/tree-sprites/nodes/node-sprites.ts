@@ -20,6 +20,8 @@ import {
   scaleSize,
   spriteArt,
 } from "../sprite-art";
+import type { Tint } from "../tint";
+import { drawTintedArt } from "../tint";
 import { poe1NodeArt } from "./poe1-node-art";
 import { poe2NodeArt } from "./poe2-node-art";
 
@@ -80,11 +82,16 @@ interface ReadyArt {
   readonly icon: Placed | undefined;
   readonly clipIcon: boolean;
   readonly frame: Placed | undefined;
+  readonly frameTint: Tint | undefined;
   readonly jewel: Placed | undefined;
 }
 
 /** The placed art of the node. Undefined when it has none, or a sheet of it still loads. */
-function readyArt(sprites: TreeSprites, art: NodeArt, scale: number): ReadyArt | undefined {
+function readyArt(
+  sprites: TreeSprites,
+  art: NodeArt & { readonly frameTint: Tint | undefined },
+  scale: number,
+): ReadyArt | undefined {
   if (isPending(sprites, art.icon) || isPending(sprites, art.frame)) {
     return undefined;
   }
@@ -93,16 +100,28 @@ function readyArt(sprites: TreeSprites, art: NodeArt, scale: number): ReadyArt |
   if (icon === undefined && frame === undefined) {
     return undefined;
   }
-  return { clipIcon: art.clipIcon, frame, icon, jewel: place(sprites, art.jewel, scale) };
+  return {
+    clipIcon: art.clipIcon,
+    frame,
+    frameTint: art.frameTint,
+    icon,
+    jewel: place(sprites, art.jewel, scale),
+  };
 }
 
 function drawPlaced(
   ctx: CanvasRenderingContext2D,
   placed: Placed | undefined,
   center: Point,
+  tint?: Tint,
 ): void {
-  if (placed !== undefined) {
+  if (placed === undefined) {
+    return;
+  }
+  if (tint === undefined) {
     drawArt(ctx, placed.art, center, placed.size);
+  } else {
+    drawTintedArt(ctx, { ...placed.art, tint }, { center, size: placed.size });
   }
 }
 
@@ -141,7 +160,7 @@ function paintReadyNode(ctx: CanvasRenderingContext2D, ready: ReadyArt, center: 
   } else if (ready.clipIcon && ready.frame !== undefined) {
     drawEmptySkillDisc(ctx, ready.frame, center);
   }
-  drawPlaced(ctx, ready.frame, center);
+  drawPlaced(ctx, ready.frame, center, ready.frameTint);
   drawPlaced(ctx, ready.jewel, center);
 }
 
@@ -162,7 +181,7 @@ function drawSpriteNode(
   if (art.hidden === true) {
     return "hidden";
   }
-  const ready = readyArt(sprites, art, scale);
+  const ready = readyArt(sprites, { ...art, frameTint: input.frameTint }, scale);
   if (ready === undefined) {
     return "fallback";
   }

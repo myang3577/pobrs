@@ -6,12 +6,13 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadedSprites, treeNode } from "../../../assets/tree-sprites/sprite-fixtures";
+import { recordingCanvas, stubCanvasDocument } from "../../../assets/tree-sprites/recording-canvas";
 import type { DrawState } from "./tree-draw";
 import type { TreeGraphView } from "../../../backend/types";
+import { UNSEEN_PATH_ID } from "../../path/locked-nodes";
 import { drawTree } from "./tree-draw";
 import { drawTreeOverlay } from "./tree-layers";
 import { poe1ConnectorManifest } from "../../../assets/tree-sprites/connectors/connector-fixtures";
-import { recordingCanvas } from "../../../assets/tree-sprites/recording-canvas";
 import { stubPath2D } from "../../../testing/fake-canvas";
 
 beforeEach(stubPath2D);
@@ -82,5 +83,35 @@ describe("nodes with an unmet unlock constraint", () => {
     }
     expect(frames(new Set([3]))).toStrictEqual([2, 1]);
     expect(frames(new Set())).toStrictEqual([3, 2]);
+  });
+});
+
+describe("the hovered Unseen Path", () => {
+  // 1 is allocated, and the Unseen Path unlocks 3.
+  const unseen: TreeGraphView = {
+    ...GRAPH,
+    nodes: [
+      treeNode(1, { x: 0 }),
+      treeNode(2, { x: 100 }),
+      treeNode(3, { unlock_nodes: [UNSEEN_PATH_ID], x: 200 }),
+    ],
+  };
+
+  /** The draws that add color with `lighter`: the green layer of tinted art. */
+  function greenDraws(unseenPathTint: boolean): readonly string[] {
+    stubCanvasDocument();
+    const canvas = recordingCanvas();
+    canvas.context.globalCompositeOperation = "source-over";
+    drawTree(canvas.context, {
+      ...stateOf({ graph: unseen, locked: new Set(), unseenPathHover: true, unseenPathTint }),
+      nodeById: new Map(unseen.nodes.map((node) => [node.id, node])),
+    });
+    return canvas.images.filter((call) => call.composite === "lighter").map((call) => call.src);
+  }
+
+  it("draws green the frames and connectors of the nodes that it unlocks, when a path reaches it", () => {
+    // The frame of 3 and the connector 2-3, each the green layer of a tinted copy.
+    expect(greenDraws(true)).toStrictEqual(["canvas", "canvas"]);
+    expect(greenDraws(false)).toStrictEqual([]);
   });
 });

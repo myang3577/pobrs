@@ -12,6 +12,8 @@
 // The fake implements only the parts of the context that the drawing code reads.
 /* oxlint-disable typescript/no-unsafe-type-assertion */
 
+import { vi } from "vitest";
+
 interface DrawImageCall {
   readonly src: string;
   readonly sx: number;
@@ -24,6 +26,8 @@ interface DrawImageCall {
   readonly dh: number;
   /** The `globalAlpha` of the context at the call. */
   readonly alpha: number;
+  /** The `globalCompositeOperation` of the context at the call. */
+  readonly composite: string;
   /** The vertical scale of the transform at the call: -1 inside a vertical flip. */
   readonly flipY: number;
   /** Accumulated canvas rotation in radians at the call. */
@@ -36,28 +40,47 @@ interface RecordingCanvas {
   readonly clips: number[];
   readonly patterns: string[];
   readonly fills: string[];
+  /** The `fillRect` calls, as their fill style and composite. */
+  readonly rects: { readonly fill: string; readonly composite: string }[];
+}
+
+/** A canvas that a cache makes, with the recording of its context. */
+interface FakeCanvasElement {
+  width: number;
+  height: number;
+  readonly recording: RecordingCanvas;
+  readonly getContext: () => CanvasRenderingContext2D;
+}
+
+function compositeOf(state: Record<string | symbol, unknown>): string {
+  const composite = state["globalCompositeOperation"];
+  return typeof composite === "string" ? composite : "source-over";
 }
 
 /** A context that records `drawImage`, clips, patterns, and fills. Other calls do nothing. */
 function recordingCanvas(): RecordingCanvas {
-  const images: DrawImageCall[] = [];
-  const clips: number[] = [];
-  const patterns: string[] = [];
-  const fills: string[] = [];
+  const log: Omit<RecordingCanvas, "context"> = {
+    clips: [],
+    fills: [],
+    images: [],
+    patterns: [],
+    rects: [],
+  };
   const flips: number[] = [1];
   const rotations: number[] = [0];
   const state: Record<string | symbol, unknown> = {};
   const calls: Record<string, (...args: never[]) => unknown> = {
-    clip: () => clips.push(clips.length),
+    clip: () => log.clips.push(log.clips.length),
     createPattern: (image: HTMLImageElement) => {
-      patterns.push(image.src);
+      log.patterns.push(image.src);
       return { setTransform: (): void => undefined };
     },
-    drawImage: (image: HTMLImageElement, ...args: number[]) => {
+    drawImage: (image: { readonly src?: string }, ...args: number[]) => {
       const [sx = 0, sy = 0, sw = 0, sh = 0, dx = 0, dy = 0, dw = 0, dh = 0] =
         args.length === 8 ? args : [0, 0, 0, 0, ...args];
-      images.push({
+      log.images.push({
         alpha: typeof state["globalAlpha"] === "number" ? state["globalAlpha"] : 1,
+        composite: compositeOf(state),
         dh,
         dw,
         dx,
@@ -65,7 +88,7 @@ function recordingCanvas(): RecordingCanvas {
         flipY: flips.at(-1) ?? 1,
         rotation: rotations.at(-1) ?? 0,
         sh,
-        src: image.src,
+        src: image.src ?? "canvas",
         sw,
         sx,
         sy,
@@ -73,8 +96,11 @@ function recordingCanvas(): RecordingCanvas {
     },
     fill: () => {
       if (typeof state["fillStyle"] === "string") {
-        fills.push(state["fillStyle"]);
+        log.fills.push(state["fillStyle"]);
       }
+    },
+    fillRect: () => {
+      log.rects.push({ composite: compositeOf(state), fill: String(state["fillStyle"]) });
     },
     restore: () => {
       flips.pop();
@@ -104,8 +130,29 @@ function recordingCanvas(): RecordingCanvas {
       return true;
     },
   }) as unknown as CanvasRenderingContext2D;
-  return { clips, context, fills, images, patterns };
+  return { ...log, context };
 }
 
-export { recordingCanvas };
-export type { RecordingCanvas };
+/**
+ * Stubs `document` so that caches make recording canvases. The canvases go to `made`, in the
+ * order that they are made. Undo it with `vi.unstubAllGlobals`.
+ */
+function stubCanvasDocument(made: FakeCanvasElement[] = []): readonly FakeCanvasElement[] {
+  vi.stubGlobal("document", {
+    createElement: (): FakeCanvasElement => {
+      const recording = recordingCanvas();
+      const canvas = {
+        getContext: (): CanvasRenderingContext2D => recording.context,
+        height: 0,
+        recording,
+        width: 0,
+      };
+      made.push(canvas);
+      return canvas;
+    },
+  });
+  return made;
+}
+
+export { recordingCanvas, stubCanvasDocument };
+export type { FakeCanvasElement, RecordingCanvas };

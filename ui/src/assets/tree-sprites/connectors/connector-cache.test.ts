@@ -10,37 +10,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { drawMipImage, refreshDeviceRatio } from "./connector-mip";
 import { manifestOf, poe2Sprites } from "../sprite-fixtures";
-import type { RecordingCanvas } from "../recording-canvas";
+import { recordingCanvas, stubCanvasDocument } from "../recording-canvas";
+import type { FakeCanvasElement } from "../recording-canvas";
 import type { TreeSprites } from "../sprite-art";
 import { drawConnectorSprite } from "./connector-draw";
-import { recordingCanvas } from "../recording-canvas";
 
-/** A canvas made by the caches, with the recording of its context. */
-interface FakeCanvas {
-  width: number;
-  height: number;
-  readonly recording: RecordingCanvas;
-  readonly getContext: () => CanvasRenderingContext2D;
-}
-
-const made: FakeCanvas[] = [];
-
-function fakeCanvas(): FakeCanvas {
-  const recording = recordingCanvas();
-  return { getContext: () => recording.context, height: 0, recording, width: 0 };
-}
+/** The canvases made by the caches, with the recordings of their contexts. */
+const made: FakeCanvasElement[] = [];
 
 beforeEach(() => {
   made.length = 0;
   vi.stubGlobal("devicePixelRatio", 1);
   refreshDeviceRatio();
-  vi.stubGlobal("document", {
-    createElement: (): FakeCanvas => {
-      const canvas = fakeCanvas();
-      made.push(canvas);
-      return canvas;
-    },
-  });
+  stubCanvasDocument(made);
 });
 
 afterEach(() => {

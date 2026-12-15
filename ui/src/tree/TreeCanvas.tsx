@@ -51,6 +51,7 @@ function useCanvasDrawing(
     refund: state.refund,
     size: state.size,
     specCompare: props.specCompare,
+    tracing: state.trace !== undefined,
     tree: props.tree,
     view: state.controls.view,
     weaponSetNodes: props.weaponSetNodes ?? EMPTY_WEAPON_SET_NODES,

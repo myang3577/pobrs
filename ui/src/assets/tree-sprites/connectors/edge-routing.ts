@@ -7,12 +7,13 @@
 import { NO_WEAPON_SETS, edgeWeaponSet } from "../../../tree/draw/weapon-sets";
 import type { Size, ViewTransform } from "../../../tree/tree-geometry";
 import type { TreeGraphView, TreeNodeView } from "../../../backend/types";
+import type { ConnectorTintState } from "./connector-tint";
 import type { SpecCompareOverlay } from "../../../tree/draw/refund";
 import type { TreeSprites } from "../sprite-art";
 import type { WeaponSetNodes } from "../../../tree/draw/weapon-sets";
 
 /** The slice of tree draw state needed to render edges and connectors. */
-interface EdgeDrawState {
+interface EdgeDrawState extends ConnectorTintState {
   readonly graph: TreeGraphView;
   readonly nodeById: ReadonlyMap<number, TreeNodeView>;
   readonly allocated: ReadonlySet<number>;

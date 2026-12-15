@@ -4,7 +4,7 @@
 // Canvas contexts and images are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { CanvasRect, ImageRect, MipPart } from "./connector-mip";
+import type { ArtImage, CanvasRect, ImageRect, MipPart } from "./connector-mip";
 import { deviceRatio, mipPart, newCanvas } from "./connector-mip";
 
 /** The part of an orbit sprite that one arc shows: an annular sector around the sprite middle. */
@@ -75,7 +75,7 @@ function wedgeOf(part: MipPart, wedge: Wedge): HTMLCanvasElement | undefined {
  */
 function drawCachedWedge(
   ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement,
+  image: ArtImage,
   draw: { readonly src: ImageRect; readonly dest: CanvasRect; readonly wedge: Wedge },
 ): boolean {
   const part = mipPart(image, draw.src, draw.dest);

@@ -1,5 +1,6 @@
 import type { GameAssetManifest, TreeNodeView } from "../../../backend/types";
 import type { SpriteRef } from "../sprite-art";
+import type { Tint } from "../tint";
 
 /** The frame state of a node, as upstream: allocated (or hovered), on the path, or neither. */
 type FrameState = "alloc" | "path" | "unalloc";
@@ -22,6 +23,8 @@ interface NodeArtInput {
   readonly clusterSocket: boolean;
   /** The item text of the jewel in the socket. */
   readonly jewel?: string | undefined;
+  /** The upstream tint of the frame. Untinted when absent. */
+  readonly frameTint?: Tint | undefined;
 }
 
 /** The sprites of a node, in drawing order. Each is absent when the node has no such art. */

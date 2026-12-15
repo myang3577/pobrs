@@ -13,10 +13,11 @@ import { isCrossAscendancyEdge, isEdgeVisible } from "../../../tree/draw/edges/e
 import { joinsPathStart, mustStrokeEdge, overlayKind } from "./edge-routing";
 import type { ConnectorState } from "./connector-art";
 import type { EdgeDrawState } from "./edge-routing";
+import type { EdgeTint } from "./connector-tint";
 import type { TreeEdge } from "../../../tree/draw/edges/edge-index";
-import type { TreeSprites } from "../sprite-art";
 import { WEAPON_SET_COLORS } from "../../../tree/draw/weapon-sets";
 import { addSegment } from "./connector-segment";
+import { connectorTints } from "./connector-tint";
 import { edgesTouching } from "../../../tree/draw/edges/edge-index";
 
 /** The colors used for fallback and overlay edge strokes. */
@@ -31,6 +32,7 @@ interface QueuedConnector {
   readonly arc: TreeArcView | undefined;
   readonly art: string;
   readonly state: ConnectorState;
+  readonly tint: ReturnType<EdgeTint>;
 }
 
 /** `all` draws every edge. `preview` draws only the edges of the previewed path. */
@@ -38,6 +40,7 @@ type EdgeLayer = "all" | "preview";
 
 interface EdgeBuckets {
   readonly layer: EdgeLayer;
+  readonly tintOf: EdgeTint;
   /** The end nodes of the preview edges that were drawn. */
   readonly previewEnds: Set<number>;
   readonly lit: Path2D;
@@ -78,6 +81,7 @@ function routeStandardEdge(buckets: EdgeBuckets, state: EdgeDrawState, edge: Vis
     art: connectionArt(edge.from, edge.to),
     ends: edge.ends,
     state: connState,
+    tint: buckets.tintOf(edge.from, edge.to),
   });
 }
 
@@ -93,6 +97,7 @@ function placePreviewEdge(buckets: EdgeBuckets, state: EdgeDrawState, edge: Visi
     art: connectionArt(edge.from, edge.to),
     ends: edge.ends,
     state: "Intermediate",
+    tint: buckets.tintOf(edge.from, edge.to),
   });
 }
 
@@ -165,6 +170,7 @@ function collectEdges(
     set2: new Path2D(),
     set3: new Path2D(),
     sprites: { Active: [], Intermediate: [], Normal: [] },
+    tintOf: connectorTints(state),
   };
   const arcs = arcIndex(state.graph);
   let joined = false;
@@ -187,7 +193,7 @@ function strokePath(
 
 function flushSpriteLayer(
   ctx: CanvasRenderingContext2D,
-  sprites: TreeSprites | undefined,
+  sprites: EdgeDrawState["sprites"],
   items: readonly QueuedConnector[],
   fallback: { readonly path: Path2D; readonly view: ViewTransform },
 ): void {
@@ -200,6 +206,7 @@ function flushSpriteLayer(
       art: item.art,
       ends: item.ends,
       state: item.state,
+      tint: item.tint,
       view: fallback.view,
     });
     if (!drawn) {
