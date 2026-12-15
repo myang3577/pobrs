@@ -2641,11 +2641,11 @@ button.danger {
   color: var(--danger);
 }
 
-/* The widths of upstream `ItemListControl`: the loadout filter and the 4 buttons fill the 360 px of
-   the item list. */
+/* The widths of upstream `ItemListControl`, in proportion: the loadout filter and the 4 buttons fill
+   the width of the item list. */
 .item-pool-toolbar {
   display: grid;
-  grid-template-columns: 110px 42px 84px 58px 50px;
+  grid-template-columns: 110fr 42fr 84fr 58fr 50fr;
   align-items: center;
   gap: 4px;
 }
@@ -2655,7 +2655,7 @@ button.danger {
   white-space: nowrap;
 }
 
-.item-pool-toolbar > select {
+.item-pool-toolbar > * {
   min-width: 0;
 }
 
