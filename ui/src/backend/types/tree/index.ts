@@ -17,6 +17,7 @@ export type {
   TreeClassBackgroundView,
   TreeGraphView,
   TreeGroupBackgroundView,
+  TreeImageNodeView,
   TreeNodeKind,
   TreeNodeView,
   VariantRequirement,

@@ -118,6 +118,7 @@ function poe2Sprites(): SpriteTable {
       PSSkillFrameActive: rect("tree/frame.webp", 51),
     },
     groupBackground: { BGTree: rect("tree/group-background.webp", 2000) },
+    masteryActiveEffect: { "Art/MasteryLightningPattern.png": rect("tree/mastery.webp", 244) },
     skills: { [icon]: rect("tree/skills.webp", 64) },
     skillsDisabled: { [icon]: rect("tree/skills-disabled.png", 64) },
   };
@@ -168,6 +169,8 @@ interface DrawImageCall {
   readonly dy: number;
   readonly dw: number;
   readonly dh: number;
+  /** The `globalAlpha` of the context at the call. */
+  readonly alpha: number;
   /** The vertical scale of the transform at the call: -1 inside a vertical flip. */
   readonly flipY: number;
   /** Accumulated canvas rotation in radians at the call. */
@@ -201,6 +204,7 @@ function recordingCanvas(): RecordingCanvas {
       const [sx = 0, sy = 0, sw = 0, sh = 0, dx = 0, dy = 0, dw = 0, dh = 0] =
         args.length === 8 ? args : [0, 0, 0, 0, ...args];
       images.push({
+        alpha: typeof state["globalAlpha"] === "number" ? state["globalAlpha"] : 1,
         dh,
         dw,
         dx,

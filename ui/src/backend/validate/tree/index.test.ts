@@ -52,6 +52,17 @@ describe(parseOptionalTreeGraphView, () => {
     expect(() => parseOptionalTreeGraphView(luck, COMMAND)).toThrow("attribute");
   });
 
+  it("reads the art of the image-only nodes", () => {
+    const imageNodes = [
+      { image: "Art/Center.png", x: 1, y: 2 },
+      { image: "Art/Oracle.png", unlock_nodes: [5571], x: 3, y: 4 },
+    ];
+    const tree = { edges: [], image_nodes: imageNodes, nodes: [], version: "1_0" };
+    expect(parseOptionalTreeGraphView(tree, COMMAND)?.image_nodes).toStrictEqual(imageNodes);
+    const noImage = { ...tree, image_nodes: [{ x: 1, y: 2 }] };
+    expect(() => parseOptionalTreeGraphView(noImage, COMMAND)).toThrow("image");
+  });
+
   it("validates optional node icons and group/class backgrounds", () => {
     const groupBg: TreeGroupBackgroundView = {
       image: "PSGroupBackground3",

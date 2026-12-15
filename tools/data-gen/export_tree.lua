@@ -544,6 +544,27 @@ for id, node in pairs(data.nodes) do
 		graph_nodes[id] = node
 	end
 end
+-- PoE 2 image-only nodes are the art in the middle of many groups. Upstream draws their
+-- `activeEffectImage` faintly behind the group (`PassiveTreeView.lua`).
+local image_nodes = {}
+for id, node in pairs(data.nodes) do
+	if type(id) == "number" and not is_graph_node(node) and node.activeEffectImage ~= nil then
+		image_nodes[id] = node
+	end
+end
+
+local function encode_image_node(id, node)
+	return string.format(
+		'{"id":%s,"group_id":%s,"orbit":%s,"orbit_index":%s,"image":%s,"unlock_nodes":%s}',
+		num(id),
+		num(assert(node.group, "image-only node has no group")),
+		num(node.orbit or 0),
+		num(node.orbitIndex or 0),
+		str(node.activeEffectImage),
+		array(unlock_nodes(node), num)
+	)
+end
+
 local mastery_effects = collect_mastery_effects(graph_nodes)
 local attribute_options = collect_attribute_options(graph_nodes)
 local out_edges, in_edges = build_edges(graph_nodes, data.groups)
@@ -585,6 +606,10 @@ file:write(",\n")
 write_section(file, "nodes", sorted_ids(graph_nodes), graph_nodes, function(id, node)
 	return encode_node(id, node, out_edges[id], in_edges[id], data.groups)
 end)
+if next(image_nodes) ~= nil then
+	file:write(",\n")
+	write_section(file, "image_nodes", sorted_ids(image_nodes), image_nodes, encode_image_node)
+end
 if attribute_options ~= nil then
 	file:write(',\n"attribute_options":', attribute_options)
 end

@@ -167,6 +167,16 @@ interface ClusterGraphView {
   readonly edges: readonly (readonly [number, number])[];
 }
 
+/** The art of an image-only node (`PoE` 2), which draws faintly behind its group. */
+interface TreeImageNodeView {
+  readonly x: number;
+  readonly y: number;
+  /** Upstream sprite key of the art. */
+  readonly image: string;
+  /** Nodes that must all be allocated before the art shows. Absent when it always shows. */
+  readonly unlock_nodes?: readonly number[];
+}
+
 /** Passive tree graph. Edges are `[from_id, to_id]` pairs. */
 interface TreeGraphView {
   readonly version: string;
@@ -178,6 +188,8 @@ interface TreeGraphView {
   readonly group_backgrounds?: readonly TreeGroupBackgroundView[];
   /** Positioned class and ascendancy backgrounds (`PoE` 2). Absent when empty. */
   readonly class_backgrounds?: readonly TreeClassBackgroundView[];
+  /** The art of the image-only nodes (`PoE` 2). Absent when empty. */
+  readonly image_nodes?: readonly TreeImageNodeView[];
   /** Ascendancies and bloodlines that the user can select. */
   readonly ascendancies?: readonly AscendancyView[];
   /** The lists of tattoos that nodes accept (`PoE` 1). Absent when empty. */
@@ -258,6 +270,7 @@ export type {
   TreeClassBackgroundView,
   TreeGraphView,
   TreeGroupBackgroundView,
+  TreeImageNodeView,
   TreeNodeKind,
   TreeNodeView,
   VariantRequirement,

@@ -1,6 +1,7 @@
 //! Compact passive tree graph for the UI canvas.
 
 mod ascendancies;
+mod image_nodes;
 mod node_choices;
 mod node_tooltip;
 #[cfg(test)]
@@ -19,6 +20,7 @@ use serde::Serialize;
 use tauri::State;
 
 use self::ascendancies::{AscendancyView, ascendancy_views};
+use self::image_nodes::{TreeImageNodeView, image_node_views};
 use self::node_choices::add_node_choices;
 pub(crate) use self::node_choices::{AttributeOptionView, NodeChoice, TattooView};
 pub(crate) use self::node_tooltip::add_text_tooltips;
@@ -224,6 +226,9 @@ pub struct TreeGraphView {
     /// Positioned class and ascendancy backgrounds (`PoE` 2). Empty when absent.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub class_backgrounds: Vec<TreeClassBackgroundView>,
+    /// The art of the image-only nodes (`PoE` 2). Empty when absent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub image_nodes: Vec<TreeImageNodeView>,
     /// Ascendancies and bloodlines that the user can select.
     pub ascendancies: Vec<AscendancyView>,
     /// The different lists of tattoos and runegrafts that nodes accept (`PoE` 1).
@@ -266,11 +271,20 @@ fn orbit_radius(game: Game, orbit: u32) -> f64 {
 }
 
 pub(crate) fn node_position(game: Game, group: &TreeGroup, node: &TreeNode) -> (f64, f64) {
-    let orbit = node.orbit.unwrap_or(0) as usize;
+    orbit_position(
+        game,
+        group,
+        node.orbit.unwrap_or(0),
+        node.orbit_index.unwrap_or(0),
+    )
+}
+
+/// The position of slot `index` of `orbit` around the center of `group`.
+fn orbit_position(game: Game, group: &TreeGroup, orbit: u32, index: u32) -> (f64, f64) {
     let (radii, slots) = orbit_tables(game);
-    let radius = radii.get(orbit).copied().unwrap_or(0.0);
-    let slot_count = slots.get(orbit).copied().unwrap_or(1);
-    let angle = orbit_angle(slot_count, node.orbit_index.unwrap_or(0));
+    let radius = radii.get(orbit as usize).copied().unwrap_or(0.0);
+    let slot_count = slots.get(orbit as usize).copied().unwrap_or(1);
+    let angle = orbit_angle(slot_count, index);
     (
         radius.mul_add(angle.sin(), group.x),
         radius.mul_add(-angle.cos(), group.y),
@@ -456,6 +470,7 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
         arcs,
         group_backgrounds,
         class_backgrounds,
+        image_nodes: image_node_views(tree, &groups),
         ascendancies: ascendancy_views(tree),
         tattoo_groups: Vec::new(),
         fixed_jewel_radii: BTreeMap::new(),

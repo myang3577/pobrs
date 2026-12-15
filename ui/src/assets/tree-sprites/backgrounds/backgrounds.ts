@@ -11,6 +11,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { Art, TreeSprites } from "../sprite-art";
+import type { TreeGroupBackgroundView, TreeImageNodeView } from "../../../backend/types";
 import {
   artSize,
   drawArt,
@@ -22,13 +23,15 @@ import {
 } from "../sprite-art";
 import { drawPoe1ClassArt, drawPoe2ClassArt } from "./class-art";
 import type { BackgroundState } from "./class-art";
-import type { TreeGroupBackgroundView } from "../../../backend/types";
 import { project } from "../../../tree/tree-geometry";
 
 /** Upstream `PoE` 1 draws the tile at `width * 1.33 * 2.5` tree units. */
 const TILE_SCALE = 3.325;
 /** A smaller tile is noise, so the plain background color shows instead. */
 const MIN_TILE_PX = 6;
+/** Upstream draws the art of a `PoE` 2 image-only node 380 tree units around it, at 15% alpha. */
+const IMAGE_NODE_RADIUS = 380;
+const IMAGE_NODE_ALPHA = 0.15;
 
 interface TileSource {
   readonly image: HTMLImageElement;
@@ -157,9 +160,33 @@ function drawGroupBackground(
   draw(ctx, art, center, size);
 }
 
+/** The art of an image-only node. Upstream hides it while a node of its unlock is unallocated. */
+function drawImageNode(
+  ctx: CanvasRenderingContext2D,
+  sprites: TreeSprites,
+  imageNode: TreeImageNodeView,
+  state: BackgroundState,
+): void {
+  const locked = (imageNode.unlock_nodes ?? []).some((id) => !state.allocated.has(id));
+  const art = locked
+    ? undefined
+    : spriteArt(sprites, { category: "masteryActiveEffect", key: imageNode.image });
+  if (art === undefined) {
+    return;
+  }
+  const center = project(state.view, imageNode);
+  const size = scaleSize(artSize(sprites.game, art.rect, IMAGE_NODE_RADIUS), state.view.scale);
+  if (!isBoxOffscreen(center, size, state.size)) {
+    ctx.globalAlpha = IMAGE_NODE_ALPHA;
+    drawArt(ctx, art, center, size);
+    ctx.globalAlpha = 1;
+  }
+}
+
 /**
- * Draws the art under the edges: the background tile, the class and ascendancy art, and the group
- * backgrounds. Art that is missing or still loads is left out.
+ * Draws the art under the edges: the background tile, the class and ascendancy art, the group
+ * backgrounds, and the art of the image-only nodes. Art that is missing or still loads is left
+ * out.
  */
 function drawTreeBackground(
   ctx: CanvasRenderingContext2D,
@@ -172,6 +199,9 @@ function drawTreeBackground(
   drawClassArt(ctx, sprites, state);
   for (const group of state.graph.group_backgrounds ?? []) {
     drawGroupBackground(ctx, sprites, group, state);
+  }
+  for (const imageNode of state.graph.image_nodes ?? []) {
+    drawImageNode(ctx, sprites, imageNode, state);
   }
   ctx.restore();
 }
