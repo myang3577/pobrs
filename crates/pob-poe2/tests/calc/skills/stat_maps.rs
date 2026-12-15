@@ -28,6 +28,7 @@ fn tree_node(
         active_icon: None,
         active_effect_image: None,
         node_overlay: None,
+        connection_art: None,
         stats,
         in_edges,
         out_edges: Vec::new(),

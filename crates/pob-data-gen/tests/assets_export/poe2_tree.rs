@@ -35,13 +35,14 @@ fn tree_sheets_export_into_the_categories_of_the_tree_view() -> Result<(), Strin
         [
             "ascendancyBackground",
             "frame",
+            "frameDisabled",
             "groupBackground",
             "masteryActiveEffect",
             "skills",
             "skillsDisabled",
         ]
     );
-    assert_eq!(summary.tree_sprite_count, 8);
+    assert_eq!(summary.tree_sprite_count, 9);
 
     let skill = rect(&manifest, "skills", "Art/b.png")?;
     assert_eq!(
@@ -67,30 +68,45 @@ fn tree_sheets_export_into_the_categories_of_the_tree_view() -> Result<(), Strin
     Ok(())
 }
 
-#[test]
-fn unallocated_icons_use_a_half_gray_copy_of_the_skills_sheet() -> Result<(), String> {
-    let root = fresh_temp_dir("poe2-tree-disabled")?;
-    let config = write_poe2_fixture(&root)?;
-    export_assets(&config)?;
-    let manifest = GameAssetManifest::from_path(&config.out_dir.join("manifest.json"))?;
-    let disabled = rect(&manifest, "skillsDisabled", "Art/b.png")?;
-    let active = rect(&manifest, "skills", "Art/b.png")?;
-    assert_eq!(disabled.sheet, "tree/skills-disabled.png");
+/// Checks that `gray` has the rectangle of `full`, on a half-gray copy of the fixture sheet.
+fn assert_half_gray_copy(
+    manifest: &GameAssetManifest,
+    out_dir: &std::path::Path,
+    (full, gray, key): (&str, &str, &str),
+    gray_sheet: &str,
+) -> Result<(), String> {
+    let disabled = rect(manifest, gray, key)?;
+    let active = rect(manifest, full, key)?;
+    assert_eq!(disabled.sheet, gray_sheet);
     assert_eq!(
         (disabled.x, disabled.y, disabled.w, disabled.h),
         (active.x, active.y, active.w, active.h)
     );
-    let sheet = read_png_rgba(&config.out_dir.join(&disabled.sheet))?;
+    let sheet = read_png_rgba(&out_dir.join(&disabled.sheet))?;
     let source = gradient_img_4x4();
     assert_eq!((sheet.width, sheet.height), (4, 4));
-    for (dim, full) in sheet.pixels.chunks(4).zip(source.pixels.chunks(4)) {
-        let expected: Vec<u8> = full[..3]
+    for (dim, color) in sheet.pixels.chunks(4).zip(source.pixels.chunks(4)) {
+        let expected: Vec<u8> = color[..3]
             .iter()
             .map(|&channel| u8::try_from((u32::from(channel) * 128 + 127) / 255).unwrap_or(0))
-            .chain([full[3]])
+            .chain([color[3]])
             .collect();
         assert_eq!(dim, expected.as_slice());
     }
+    Ok(())
+}
+
+#[test]
+fn unallocated_art_uses_half_gray_copies_of_the_skills_and_frame_sheets() -> Result<(), String> {
+    let root = fresh_temp_dir("poe2-tree-disabled")?;
+    let config = write_poe2_fixture(&root)?;
+    export_assets(&config)?;
+    let manifest = GameAssetManifest::from_path(&config.out_dir.join("manifest.json"))?;
+    let out = &config.out_dir;
+    let icons = ("skills", "skillsDisabled", "Art/b.png");
+    assert_half_gray_copy(&manifest, out, icons, "tree/skills-disabled.png")?;
+    let frames = ("frame", "frameDisabled", "PSSkillFrame");
+    assert_half_gray_copy(&manifest, out, frames, "tree/frame-disabled.png")?;
     let _ = fs::remove_dir_all(&root);
     Ok(())
 }
@@ -118,13 +134,13 @@ fn tree_without_sprites_fails_and_keeps_the_previous_export() -> Result<(), Stri
     assert!(
         err.contains("poe2 tree 1_0")
             && err.ends_with(
-                ": ascendancyBackground, frame, groupBackground, masteryActiveEffect, skills, \
-                 skillsDisabled"
+                ": ascendancyBackground, frame, frameDisabled, groupBackground, \
+                 masteryActiveEffect, skills, skillsDisabled"
             ),
         "{err}"
     );
     let manifest = GameAssetManifest::from_path(&config.out_dir.join("manifest.json"))?;
-    assert_eq!(manifest.tree_sprites.len(), 6, "previous export is intact");
+    assert_eq!(manifest.tree_sprites.len(), 7, "previous export is intact");
     let _ = fs::remove_dir_all(&root);
     Ok(())
 }

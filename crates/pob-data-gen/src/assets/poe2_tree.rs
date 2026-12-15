@@ -28,12 +28,20 @@ pub(crate) type RawSpriteCoords = BTreeMap<String, BTreeMap<String, RawSpriteCoo
 /// Manifest `tree_sprites`: category to sprite name to rectangle.
 pub(crate) type TreeSprites = BTreeMap<String, BTreeMap<String, SpriteRect>>;
 
-/// The sheet of the icons of unallocated nodes, relative to the asset directory.
-const DISABLED_SKILLS_SHEET: &str = "tree/skills-disabled.png";
-
-/// Upstream draws the icon of an unallocated node with the color `^x808080`
-/// (`PassiveTreeView.lua`), which multiplies each color channel by `0x80 / 0xFF`.
+/// Upstream draws some art with the color `^x808080` (`PassiveTreeView.lua`), which multiplies
+/// each color channel by `0x80 / 0xFF`: the icon of an unallocated node, and the frame of an
+/// unallocated ascendancy start or jewel notable.
 const HALF_GRAY: u32 = 0x80;
+
+/// The category and the sheet, relative to the asset directory, of the half-gray copy of a
+/// category. `None` for a category that upstream never draws half gray.
+fn half_gray_copy(category: &str) -> Option<(&'static str, &'static str)> {
+    match category {
+        "skills" => Some(("skillsDisabled", "tree/skills-disabled.png")),
+        "frame" => Some(("frameDisabled", "tree/frame-disabled.png")),
+        _ => None,
+    }
+}
 
 /// Whether `file_name` is the class and ascendancy art sheet of one class, such as
 /// `background-witch.webp`.
@@ -159,8 +167,8 @@ fn insert_sheet_rects(
 }
 
 /// Copies the `spriteCoords` sheets of `tree_dir` into `<out_dir>/tree/` and returns their
-/// rectangles by manifest category. The icons of unallocated nodes get their own half-gray sheet
-/// in the `skillsDisabled` category.
+/// rectangles by manifest category. The icons and the frames also get a half-gray sheet, in the
+/// `skillsDisabled` and `frameDisabled` categories.
 pub(crate) fn export_poe2_tree_sprites(
     sprite_coords: &RawSpriteCoords,
     tree_dir: &Path,
@@ -177,13 +185,10 @@ pub(crate) fn export_poe2_tree_sprites(
         copy_file(&src, &out_dir.join(&rel_sheet))?;
         let target = tree_sprites.entry(category.to_owned()).or_default();
         insert_sheet_rects(file_name, &rel_sheet, dims, coords, target)?;
-        if category == "skills" {
-            write_png(
-                &out_dir.join(DISABLED_SKILLS_SHEET),
-                &half_gray(&decode_webp(&src)?),
-            )?;
-            let target = tree_sprites.entry("skillsDisabled".to_owned()).or_default();
-            insert_sheet_rects(file_name, DISABLED_SKILLS_SHEET, dims, coords, target)?;
+        if let Some((gray_category, gray_sheet)) = half_gray_copy(category) {
+            write_png(&out_dir.join(gray_sheet), &half_gray(&decode_webp(&src)?))?;
+            let target = tree_sprites.entry(gray_category.to_owned()).or_default();
+            insert_sheet_rects(file_name, gray_sheet, dims, coords, target)?;
         }
     }
     Ok(tree_sprites)

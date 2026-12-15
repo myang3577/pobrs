@@ -33,6 +33,7 @@ const POE1_TREE_CATEGORIES: &[&str] = &[
 const POE2_TREE_CATEGORIES: &[&str] = &[
     "ascendancyBackground",
     "frame",
+    "frameDisabled",
     "groupBackground",
     "masteryActiveEffect",
     "skills",

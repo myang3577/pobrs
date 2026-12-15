@@ -108,6 +108,8 @@ interface TreeNodeView {
   readonly active_effect_image?: string | undefined;
   /** Frame art of a `PoE` 2 node whose frame differs from the frame of its node type. */
   readonly node_overlay?: NodeOverlay | undefined;
+  /** Connector art of a `PoE` 2 node, which its connectors use before the default art. */
+  readonly connection_art?: string | undefined;
   /** Whether a `PoE` 1 jewel socket is an outer-rim or child expansion socket. */
   readonly is_expansion_socket?: boolean | undefined;
   /** Whether a `PoE` 2 notable holds a jewel (`containJewelSocket`). It draws as a socket. */
