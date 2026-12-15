@@ -573,7 +573,7 @@ export type {
   ViewStateChanged,
 } from "./build-files";
 export type { ClassChangeInput, SetBuildHeaderInput, SetCharacterChoicesInput } from "./character";
-export type { ExtraTreeImage, GameAssetManifest, SpriteRect } from "./assets";
+export type { ExtraTreeImage, GameAssetManifest, SpriteRect, TreeVersionArt } from "./assets";
 export type { MonsterLibrary, SkillChoices, SkillChoicesUpdate } from "./skill-choices";
 export type {
   AllocationCounts,

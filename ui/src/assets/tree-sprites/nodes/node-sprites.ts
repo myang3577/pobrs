@@ -51,9 +51,9 @@ type SpriteDrawOutcome = "drawn" | "fallback" | "hidden";
 /** The sprites of the node for the game of `sprites`. */
 function nodeArt(sprites: TreeSprites, input: NodeArtInput): NodeArt {
   if (sprites.game === "poe2") {
-    return poe2NodeArt(sprites.manifest, input);
+    return poe2NodeArt(sprites.art, input);
   }
-  return poe1NodeArt(sprites.manifest, input);
+  return poe1NodeArt(sprites.art, input);
 }
 
 interface Placed {

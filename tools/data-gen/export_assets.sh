@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Export visual assets and sprite atlas manifest for a pinned PoB 1 or PoB 2 repository.
-# Extracts Lua sprite/DDS coordinate tables via Docker (--network none), then invokes
-# `pob-data-gen export-assets` to copy static images and tree sheets, transcode PoE 2 gem and UI
-# `.dds.zst` atlases into PNG sheets, and write `<out_dir>/assets/<game>/manifest.json` atomically.
+# Extracts the Lua sprite/DDS coordinate tables of each pinned `trees` version via Docker
+# (--network none), then invokes `pob-data-gen export-assets` to copy static images and the tree
+# sheets of each version, transcode PoE 2 `.dds.zst` atlases into PNG sheets, and write
+# `<out_dir>/assets/<game>/manifest.json` atomically.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -24,7 +25,7 @@ if [[ "$GAME" != "poe1" && "$GAME" != "poe2" ]]; then
   echo "Unknown game: $GAME (expected poe1 or poe2)" >&2
   exit 2
 fi
-TREE_VERSION="$(read_pin "$GAME" target_tree)"
+TREE_VERSIONS="$(read_pin "$GAME" trees)"
 
 POB_REPO="$(cd "$POB_REPO_RAW" && pwd)"
 COMMIT="$(git -C "$POB_REPO" rev-parse HEAD)"
@@ -58,7 +59,7 @@ docker run --rm \
   -v "$TMP_DIR:/out:rw" \
   -w /pob/src \
   -e "POB_GAME=$GAME" \
-  -e "TREE_VERSION=$TREE_VERSION" \
+  -e "TREE_VERSIONS=$TREE_VERSIONS" \
   -e "POB_COMMIT=$COMMIT" \
   -e "POB_SRC=/pob/src" \
   -e "ASSETS_RAW_OUT=/out/$RAW_NAME" \

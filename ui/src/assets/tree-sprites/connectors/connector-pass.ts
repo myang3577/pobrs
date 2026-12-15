@@ -78,7 +78,7 @@ function routeStandardEdge(buckets: EdgeBuckets, state: EdgeDrawState, edge: Vis
   }
   buckets.sprites[connState].push({
     arc: edge.arc,
-    art: connectionArt(edge.from, edge.to),
+    art: connectionArt(edge.from, edge.to, state.sprites?.art.connection_art ?? {}),
     ends: edge.ends,
     state: connState,
     tint: buckets.tintOf(edge.from, edge.to),
@@ -94,7 +94,7 @@ function placePreviewEdge(buckets: EdgeBuckets, state: EdgeDrawState, edge: Visi
   }
   buckets.sprites.Intermediate.push({
     arc: edge.arc,
-    art: connectionArt(edge.from, edge.to),
+    art: connectionArt(edge.from, edge.to, state.sprites?.art.connection_art ?? {}),
     ends: edge.ends,
     state: "Intermediate",
     tint: buckets.tintOf(edge.from, edge.to),

@@ -74,6 +74,7 @@ function App({ client }: AppProps): JSX.Element {
       game={game}
       manifest={workbench.assetManifest}
       assetRevision={workbench.assetRevision}
+      treeVersion={workbench.tree?.version}
     >
       <div className="app-shell">
         <Header

@@ -17,6 +17,7 @@ import type { TreeSprites } from "./sprite-art";
 import { assetVersion } from "../asset-url";
 import { socketRadii } from "../../tree/draw/jewel-radius";
 import { spriteSheets } from "../sprite-sheets";
+import { treeSpritesFor } from "./sprite-art";
 
 /** What the tree sprites draw with. The tab provides it to the canvas below it. */
 interface TreeArt {
@@ -126,21 +127,25 @@ function useTreeHitOptions(game: Game): {
 }
 
 /**
- * The sprites of the game, and a version that changes when a sheet finishes loading, so the tree
- * redraws with the new art.
+ * The sprites of the game and of the version of the tree, and a version that changes when a sheet
+ * finishes loading, so the tree redraws with the new art. A tree version without exported art
+ * draws plain shapes.
  */
 function useTreeSprites(
   game: Game,
-  manifest: GameAssetManifest | undefined,
-  version: string | undefined,
+  treeVersion: string,
+  art: Pick<TreeArt, "assetVersion" | "manifest">,
 ): { readonly sprites: TreeSprites | undefined; readonly sheetVersion: number } {
   const sheetVersion = useSyncExternalStore(spriteSheets.subscribe, spriteSheets.version);
-  const sprites = useMemo((): TreeSprites | undefined => {
-    if (manifest?.game !== game) {
-      return undefined;
-    }
-    return { game, image: (path) => spriteSheets.get(game, path, version), manifest };
-  }, [game, manifest, version]);
+  const { manifest } = art;
+  const sheetToken = art.assetVersion;
+  const sprites = useMemo(
+    (): TreeSprites | undefined =>
+      treeSpritesFor(game, manifest, treeVersion, (path) =>
+        spriteSheets.get(game, path, sheetToken),
+      ),
+    [game, manifest, sheetToken, treeVersion],
+  );
   return { sheetVersion, sprites };
 }
 

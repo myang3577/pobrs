@@ -21,10 +21,14 @@ const SPRITES = loadedSprites({
 
 describe(connectionArt, () => {
   it("uses the art of an end node before the art of the tree, as upstream", () => {
-    expect(connectionArt(PLANNED, PLAIN)).toBe("CharacterPlanned");
-    expect(connectionArt(PLAIN, PLANNED)).toBe("CharacterPlanned");
-    expect(connectionArt(PLAIN, PLAIN)).toBe("Character");
-    expect(connectionArt(ASCENDANCY, ASCENDANCY)).toBe("CharacterAscendancy");
+    const treeArt = SPRITES.art.connection_art;
+    expect(connectionArt(PLANNED, PLAIN, treeArt)).toBe("CharacterPlanned");
+    expect(connectionArt(PLAIN, PLANNED, treeArt)).toBe("CharacterPlanned");
+    expect(connectionArt(PLAIN, PLAIN, treeArt)).toBe("Character");
+    expect(connectionArt(ASCENDANCY, ASCENDANCY, treeArt)).toBe("CharacterAscendancy");
+    // The 0.3 tree has no connector art name prefix.
+    const tree03 = { ascendancy: "", default: "" };
+    expect(connectionArt(ASCENDANCY, PLAIN, tree03)).toBe("");
   });
 });
 

@@ -6,6 +6,8 @@ interface AssetManifestContextValue {
   readonly game: Game;
   readonly manifest: GameAssetManifest | undefined;
   readonly assetRevision?: number | undefined;
+  /** The passive tree version of the active build. Its tree art draws. */
+  readonly treeVersion?: string | undefined;
 }
 
 const DEFAULT_CONTEXT: AssetManifestContextValue = {

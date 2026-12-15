@@ -1,10 +1,11 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { resolveOilIconUrl, shortIngredientName } from "./resolvers/oil-art";
+import { resolveOilArt, shortIngredientName } from "./resolvers/oil-art";
 import type { AssetManifestContextValue } from "./resolvers/asset-context-state";
 import { Fragment } from "react";
 import type { JSX } from "react";
+import { SpriteIcon } from "./SpriteIcon";
 import { useAssetManifest } from "./resolvers/asset-context-state";
 import { withKeys } from "../../shared/with-keys";
 
@@ -19,18 +20,28 @@ function renderOilIcon(
   assets: AssetManifestContextValue,
   options: { readonly raw: string; readonly size: number },
 ): JSX.Element | undefined {
-  const url = resolveOilIconUrl(assets, options.raw);
-  if (url === undefined) {
+  const art = resolveOilArt(assets, options.raw);
+  if (art === undefined) {
     return undefined;
   }
+  if (art.kind === "image") {
+    return (
+      <img
+        className="oil-recipe-icon"
+        src={art.url}
+        width={options.size}
+        height={options.size}
+        alt=""
+        aria-hidden="true"
+      />
+    );
+  }
   return (
-    <img
-      className="oil-recipe-icon"
-      src={url}
+    <SpriteIcon
+      game={assets.game}
+      rect={art.rect}
       width={options.size}
-      height={options.size}
-      alt=""
-      aria-hidden="true"
+      className="oil-recipe-icon"
     />
   );
 }

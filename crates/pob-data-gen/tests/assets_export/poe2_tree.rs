@@ -1,12 +1,12 @@
-//! `PoE 2` passive tree sheets from upstream `spriteCoords`, and the check that the tree view
-//! gets every category it draws with.
+//! `PoE 2` passive tree sheets of 1.0 from upstream `spriteCoords`, and the check that the tree
+//! view gets every category it draws with.
 
 use std::fs;
 
 use pob_data_gen::assets::{GameAssetManifest, SpriteRect, export_assets};
 
 use crate::fixtures::{
-    POE2_RAW_JSON, gradient_img_4x4, with_raw_json, write_file, write_poe2_fixture,
+    POE2_RAW_JSON, gradient_img_4x4, tree_rect, with_raw_json, write_file, write_poe2_fixture,
 };
 use crate::support::{fresh_temp_dir, read_png_rgba};
 
@@ -15,11 +15,14 @@ fn rect<'a>(
     category: &str,
     key: &str,
 ) -> Result<&'a SpriteRect, String> {
+    tree_rect(manifest, "1_0", category, key)
+}
+
+fn categories(manifest: &GameAssetManifest, version: &str) -> Vec<String> {
     manifest
-        .tree_sprites
-        .get(category)
-        .and_then(|sprites| sprites.get(key))
-        .ok_or_else(|| format!("missing {category}/{key}"))
+        .trees
+        .get(version)
+        .map_or_default(|art| art.sprites.keys().cloned().collect())
 }
 
 #[test]
@@ -27,11 +30,10 @@ fn tree_sheets_export_into_the_categories_of_the_tree_view() -> Result<(), Strin
     let root = fresh_temp_dir("poe2-tree-sheets")?;
     let config = write_poe2_fixture(&root)?;
     let out = &config.out_dir;
-    let summary = export_assets(&config)?;
+    export_assets(&config)?;
     let manifest = GameAssetManifest::from_path(&out.join("manifest.json"))?;
-    let categories: Vec<&str> = manifest.tree_sprites.keys().map(String::as_str).collect();
     assert_eq!(
-        categories,
+        categories(&manifest, "1_0"),
         [
             "ascendancyBackground",
             "frame",
@@ -42,16 +44,15 @@ fn tree_sheets_export_into_the_categories_of_the_tree_view() -> Result<(), Strin
             "skillsDisabled",
         ]
     );
-    assert_eq!(summary.tree_sprite_count, 9);
 
     let skill = rect(&manifest, "skills", "Art/b.png")?;
     assert_eq!(
         (skill.sheet.as_str(), skill.x, skill.y, skill.w, skill.h),
-        ("tree/skills.webp", 2, 2, 2, 2)
+        ("tree/1_0/skills.webp", 2, 2, 2, 2)
     );
     assert_eq!((skill.orig_w, skill.orig_h), (None, None));
     let class_art = rect(&manifest, "ascendancyBackground", "classWitch:Class0")?;
-    assert_eq!(class_art.sheet, "tree/background-witch.webp");
+    assert_eq!(class_art.sheet, "tree/1_0/background-witch.webp");
     assert_eq!(rect(&manifest, "groupBackground", "BGTree")?.w, 4);
     assert_eq!(rect(&manifest, "frame", "PSSkillFrame")?.w, 2);
     rect(&manifest, "masteryActiveEffect", "Art/effect.png")?;
@@ -59,11 +60,16 @@ fn tree_sheets_export_into_the_categories_of_the_tree_view() -> Result<(), Strin
     // The webview loads the upstream sheets as they are.
     for sheet in ["skills.webp", "background-witch.webp"] {
         let upstream = fs::read(config.pob_src.join("TreeData/1_0").join(sheet));
-        let exported = fs::read(out.join("tree").join(sheet));
+        let exported = fs::read(out.join("tree/1_0").join(sheet));
         assert_eq!(upstream.ok(), exported.ok(), "{sheet}");
     }
     // Upstream draws no `Background2` tile behind the `PoE 2` tree.
-    assert!(!out.join("tree/background.webp").exists());
+    assert!(!out.join("tree/1_0/background.webp").exists());
+    let art = manifest.trees.get("1_0").ok_or("no 1_0 art")?;
+    assert_eq!(
+        art.connection_art.get("default").map(String::as_str),
+        Some("Character")
+    );
     let _ = fs::remove_dir_all(&root);
     Ok(())
 }
@@ -104,9 +110,9 @@ fn unallocated_art_uses_half_gray_copies_of_the_skills_and_frame_sheets() -> Res
     let manifest = GameAssetManifest::from_path(&config.out_dir.join("manifest.json"))?;
     let out = &config.out_dir;
     let icons = ("skills", "skillsDisabled", "Art/b.png");
-    assert_half_gray_copy(&manifest, out, icons, "tree/skills-disabled.png")?;
+    assert_half_gray_copy(&manifest, out, icons, "tree/1_0/skills-disabled.png")?;
     let frames = ("frame", "frameDisabled", "PSSkillFrame");
-    assert_half_gray_copy(&manifest, out, frames, "tree/frame-disabled.png")?;
+    assert_half_gray_copy(&manifest, out, frames, "tree/1_0/frame-disabled.png")?;
     let _ = fs::remove_dir_all(&root);
     Ok(())
 }
@@ -117,13 +123,14 @@ fn tree_without_sprites_fails_and_keeps_the_previous_export() -> Result<(), Stri
     let config = write_poe2_fixture(&root)?;
     export_assets(&config)?;
     let start = POE2_RAW_JSON
-        .find(r#""tree_sprite_coords""#)
-        .ok_or("no tree_sprite_coords")?;
-    let end = POE2_RAW_JSON
-        .find(r#""tree_assets""#)
-        .ok_or("no tree_assets")?;
+        .find(r#""sprite_coords""#)
+        .ok_or("no sprite_coords")?;
+    let end = start
+        + POE2_RAW_JSON[start..]
+            .find(r#""assets""#)
+            .ok_or("no 1_0 assets")?;
     let empty = format!(
-        r#"{}"tree_sprite_coords": {{}}, {}"#,
+        r#"{}"sprite_coords": {{}}, {}"#,
         &POE2_RAW_JSON[..start],
         &POE2_RAW_JSON[end..]
     );
@@ -134,13 +141,17 @@ fn tree_without_sprites_fails_and_keeps_the_previous_export() -> Result<(), Stri
     assert!(
         err.contains("poe2 tree 1_0")
             && err.ends_with(
-                ": ascendancyBackground, frame, frameDisabled, groupBackground, \
-                 masteryActiveEffect, skills, skillsDisabled"
+                ": ascendancyBackground, frame, frameDisabled, groupBackground, masteryActiveEffect, \
+                 skills, skillsDisabled"
             ),
         "{err}"
     );
     let manifest = GameAssetManifest::from_path(&config.out_dir.join("manifest.json"))?;
-    assert_eq!(manifest.tree_sprites.len(), 7, "previous export is intact");
+    assert_eq!(
+        categories(&manifest, "1_0").len(),
+        7,
+        "previous export is intact"
+    );
     let _ = fs::remove_dir_all(&root);
     Ok(())
 }
@@ -171,8 +182,8 @@ fn unknown_tree_sheet_fails() -> Result<(), String> {
     let config = write_poe2_fixture(&root)?;
     write_file(&config.pob_src.join("TreeData/1_0/oils.webp"), b"not read")?;
     let unknown = POE2_RAW_JSON.replace(
-        r#""tree_sprite_coords": {"#,
-        r#""tree_sprite_coords": {
+        r#""sprite_coords": {"#,
+        r#""sprite_coords": {
              "oils.webp": { "Oil": { "x": 0, "y": 0, "w": 1, "h": 1 } },"#,
     );
     let unknown = with_raw_json(&config, "raw_poe2_unknown.json", &unknown)?;

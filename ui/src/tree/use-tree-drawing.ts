@@ -54,9 +54,9 @@ type BaseDrawState = Omit<
 function useBaseDrawState(drawing: TreeDrawing): BaseDrawState {
   const { tree, allocated, game, jewelRadii, view, size, weaponSetNodes } = drawing;
   const { annotations, clusterSockets, power, specCompare } = drawing;
-  const { ascendancyName, assetVersion, className, manifest, socketJewels } =
-    useContext(TreeArtContext);
-  const { sprites, sheetVersion } = useTreeSprites(game, manifest, assetVersion);
+  const treeArt = useContext(TreeArtContext);
+  const { ascendancyName, className, socketJewels } = treeArt;
+  const { sprites, sheetVersion } = useTreeSprites(game, tree.version, treeArt);
   const nodeById = useMemo(() => new Map(tree.nodes.map((node) => [node.id, node])), [tree]);
   const allocatedSet = useMemo(() => new Set(allocated), [allocated]);
   const { locked, unseenPathHover, unseenPathTint } = useLockedDrawState(tree.nodes, allocatedSet, {

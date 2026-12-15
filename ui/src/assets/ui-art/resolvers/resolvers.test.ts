@@ -8,7 +8,6 @@ import { resolveGemBackground, resolveGemIcon } from "./gem-art";
 import { resolveItemFlankingBadges, resolveItemHeaderArt } from "./item-art";
 import { resolveSlotIconCandidates, resolveSlotIconUrl } from "./slot-art";
 import type { AssetManifestContextValue } from "./asset-context-state";
-import { resolveOilIconUrl } from "./oil-art";
 import { resolvePassiveHeaderKeys } from "./passive-header-art";
 
 function makeRect(sheet: string, left: number, size = 64): SpriteRect {
@@ -28,12 +27,10 @@ const POE1_MANIFEST: GameAssetManifest = {
     juggernaut: "ascendants/juggernaut.jpeg",
     marauder: "ascendants/marauder.jpeg",
   },
-  extra_images: [],
   game: "poe1",
   gem_backgrounds: {},
   gem_icons: {},
-  tree_sprites: {},
-  tree_version: "3_30",
+  trees: {},
   ui_icons: {
     ...sliceSet("ascendancypassiveheader"),
     ...sliceSet("jewelpassiveheader"),
@@ -68,8 +65,11 @@ const POE1_MANIFEST: GameAssetManifest = {
 };
 
 const POE2_MANIFEST: GameAssetManifest = {
-  ascendancy_portraits: {},
-  extra_images: [],
+  ascendancy_portraits: {
+    blood_mage: "ascendants/blood_mage.png",
+    smith_of_kitava: "ascendants/smith_of_kitava.png",
+    witch: "ascendants/witch.png",
+  },
   game: "poe2",
   gem_backgrounds: {
     ArcPlayer: { h: 92, sheet: "gems/gem-backgrounds.png", w: 174, x: 174, y: 0 },
@@ -94,8 +94,19 @@ const POE2_MANIFEST: GameAssetManifest = {
     IceStrikePlayer: "Art/2DArt/SkillIcons/MonkIceStrike.dds",
     SupportDangerousResolvePlayer: "Art/2DItems/Gems/New/NewSupport/DangerousResolveSupportGem.dds",
   },
-  tree_sprites: {},
-  tree_version: "1_0",
+  trees: {
+    "0_5": {
+      connection_art: {},
+      extra_images: [],
+      images: {},
+      sprites: {
+        oils: {
+          Ire: makeRect("tree/oils_108_108.png", 108, 108),
+          Paranoia: makeRect("tree/oils_108_108.png", 216, 108),
+        },
+      },
+    },
+  },
   ui_icons: {
     ...sliceSet("notablepassiveheader"),
     ...sliceSet("oraclenotablepassiveheader"),
@@ -165,19 +176,6 @@ describe("slot icon resolution", () => {
       }),
     ).toContain("icon_shield_swap.png");
     expect(resolveSlotIconUrl(NO_ASSETS, { slot: "Helmet" })).toBeUndefined();
-  });
-});
-
-describe("oil and portrait resolution", () => {
-  it("resolves PoE 1 oil ONGs, and no art for PoE 2 distilled emotions", () => {
-    expect(resolveOilIconUrl(POE1_ASSETS, "Clear Oil")).toBe(
-      "pobrs-asset://localhost/poe1/ui/oils/ClearOil.png?v=abc123",
-    );
-    expect(resolveOilIconUrl(POE1_ASSETS, "GoldenOil")).toBe(
-      "pobrs-asset://localhost/poe1/ui/oils/GoldenOil.png?v=abc123",
-    );
-    expect(resolveOilIconUrl(POE2_ASSETS, "Distilled Ire")).toBeUndefined();
-    expect(resolveOilIconUrl(NO_ASSETS, "Golden Oil")).toBeUndefined();
   });
 });
 

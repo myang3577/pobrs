@@ -77,7 +77,7 @@ function classIllustration(
   if (item === undefined) {
     return undefined;
   }
-  const listed = sprites.manifest.extra_images.some((extra) =>
+  const listed = sprites.art.extra_images.some((extra) =>
     extra.image.endsWith(`/${item.stem}.png`),
   );
   const image = uiImage(sprites, `Background${item.stem}`);
@@ -131,7 +131,7 @@ function drawPoe1ClassArt(
   const active = activeOf(state);
   for (const start of ascendancyStartsOf(state.graph.nodes)) {
     const name = start.ascendancy_name ?? "";
-    const art = spriteArt(sprites, poe1AscendancyArt(sprites.manifest, name));
+    const art = spriteArt(sprites, poe1AscendancyArt(sprites.art, name));
     if (art !== undefined) {
       ctx.globalAlpha = active.has(name) ? 1 : INACTIVE_ALPHA;
       drawArtAt(ctx, art, start, artSize(sprites.game, art.rect), state);

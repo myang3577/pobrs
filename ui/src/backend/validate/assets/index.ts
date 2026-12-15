@@ -2,7 +2,7 @@
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
 /* oxlint-disable eslint/id-length */
 
-import type { ExtraTreeImage, GameAssetManifest, SpriteRect } from "../../types";
+import type { ExtraTreeImage, GameAssetManifest, SpriteRect, TreeVersionArt } from "../../types";
 import {
   expectArray,
   expectNullableString,
@@ -13,6 +13,7 @@ import {
   parseGameValue,
   parseStringMap,
 } from "../primitives";
+import type { TreeSpriteMap } from "../../types/assets";
 
 type JsonObject = Readonly<Record<string, unknown>>;
 
@@ -99,30 +100,47 @@ function parseOptionalStringMap(
   return parseStringMap(obj, key, command);
 }
 
-function parseTreeSprites(
-  obj: JsonObject,
-  command: string,
-): Readonly<Record<string, Readonly<Record<string, SpriteRect>>>> {
-  const record = expectRecord(obj["tree_sprites"], command, "'tree_sprites'");
+function parseTreeSprites(value: unknown, command: string, path: string): TreeSpriteMap {
+  const record = expectRecord(value, command, path);
   const result: Record<string, Readonly<Record<string, SpriteRect>>> = {};
   for (const [category, entries] of Object.entries(record)) {
-    result[category] = parseSpriteRectMap(entries, command, `tree_sprites.${category}`);
+    result[category] = parseSpriteRectMap(entries, command, `${path}.${category}`);
   }
   return result;
 }
 
-function parseExtraImages(obj: JsonObject, command: string): readonly ExtraTreeImage[] {
-  if (obj["extra_images"] === undefined) {
-    return [];
-  }
+function parseExtraImages(
+  obj: JsonObject,
+  command: string,
+  path: string,
+): readonly ExtraTreeImage[] {
   return expectArray(obj, "extra_images", command).map((entry, idx) => {
-    const item = expectRecord(entry, command, `extra_images[${idx}]`);
+    const item = expectRecord(entry, command, `${path}.extra_images[${idx}]`);
     return {
       image: expectString(item, "image", command),
       x: expectNumber(item, "x", command),
       y: expectNumber(item, "y", command),
     };
   });
+}
+
+function parseTreeVersionArt(value: unknown, command: string, path: string): TreeVersionArt {
+  const obj = expectRecord(value, command, path);
+  return {
+    connection_art: parseStringMap(obj, "connection_art", command),
+    extra_images: parseExtraImages(obj, command, path),
+    images: parseStringMap(obj, "images", command),
+    sprites: parseTreeSprites(obj["sprites"], command, `${path}.sprites`),
+  };
+}
+
+function parseTrees(obj: JsonObject, command: string): Readonly<Record<string, TreeVersionArt>> {
+  const record = expectRecord(obj["trees"], command, "trees");
+  const result: Record<string, TreeVersionArt> = {};
+  for (const [version, art] of Object.entries(record)) {
+    result[version] = parseTreeVersionArt(art, command, `trees.${version}`);
+  }
+  return result;
 }
 
 /** Validates an optional `GameAssetManifest` returned by `get_game_asset_manifest`. */
@@ -135,13 +153,11 @@ function parseGameAssetManifest(value: unknown, command: string): GameAssetManif
   return {
     ascendancy_portraits: parseStringMap(obj, "ascendancy_portraits", command),
     ...(exportHash !== undefined && { export_hash: exportHash }),
-    extra_images: parseExtraImages(obj, command),
     game: parseGameValue(obj["game"], command, "game"),
     gem_backgrounds: parseOptionalSpriteRectMap(obj, "gem_backgrounds", command),
     gem_icons: parseOptionalSpriteRectMap(obj, "gem_icons", command),
     skill_icons: parseOptionalStringMap(obj, "skill_icons", command),
-    tree_sprites: parseTreeSprites(obj, command),
-    tree_version: expectString(obj, "tree_version", command),
+    trees: parseTrees(obj, command),
     ui_icons: parseStringMap(obj, "ui_icons", command),
     upstream_commit: expectString(obj, "upstream_commit", command),
   };

@@ -31,23 +31,24 @@ interface OrbitConnectorKey {
   readonly art: string;
 }
 
-/** The `PoE` 2 connector art of the tree, in and out of an ascendancy (`connectionArt`). */
-const DEFAULT_ART = "Character";
-const ASCENDANCY_ART = "CharacterAscendancy";
-
 /**
  * The connector art of an edge, as upstream `PassiveTree:BuildConnector`: the art of an end node,
- * such as `CharacterPlanned`, else the art of the tree in or out of an ascendancy.
+ * such as `CharacterPlanned`, else the `treeArt` of the tree version in or out of an ascendancy,
+ * such as `Character`. `PoE` 2 trees before 0.4 have no tree art.
  */
-function connectionArt(from: TreeNodeView, to: TreeNodeView): string {
+function connectionArt(
+  from: TreeNodeView,
+  to: TreeNodeView,
+  treeArt: Readonly<Record<string, string>>,
+): string {
   const nodeArt = from.connection_art ?? to.connection_art;
   if (nodeArt !== undefined) {
     return nodeArt;
   }
   if (from.ascendancy) {
-    return ASCENDANCY_ART;
+    return treeArt["ascendancy"] ?? "";
   }
-  return DEFAULT_ART;
+  return treeArt["default"] ?? "";
 }
 
 /**

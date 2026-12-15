@@ -19,12 +19,10 @@ const ADDED = { groupIndex: 0, nameSpec: "Added Fire Damage" };
 
 const POE1_MANIFEST: GameAssetManifest = {
   ascendancy_portraits: {},
-  extra_images: [],
   game: "poe1",
   gem_backgrounds: {},
   gem_icons: {},
-  tree_sprites: {},
-  tree_version: "3_30",
+  trees: {},
   ui_icons: { icon_helmet: "ui/icon_helmet.png" },
   upstream_commit: "abc123",
 };

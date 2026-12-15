@@ -1,9 +1,10 @@
 // Test fixtures mirror Rust SpriteRect fields (`x`, `y`, `w`, `h`) and Option::None `null`.
-/* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
+/* oxlint-disable eslint/id-length, eslint/no-magic-numbers, unicorn/no-null */
 
 import { describe, expect, it } from "vitest";
 import { imageSrcs, withManifest } from "./resolvers/test-helpers";
 import { render, screen } from "@testing-library/react";
+import { AssetManifestProvider } from "./AssetManifestProvider";
 import type { GameAssetManifest } from "../../backend/types";
 import { ItemCard } from "../../tabs/items/card/ItemCard";
 import { OilRecipeChips } from "./OilRecipeChips";
@@ -11,12 +12,10 @@ import { TreeTooltip } from "../../tree/overlay/tooltip/TreeTooltip";
 
 const POE1_MANIFEST: GameAssetManifest = {
   ascendancy_portraits: {},
-  extra_images: [],
   game: "poe1",
   gem_backgrounds: {},
   gem_icons: {},
-  tree_sprites: {},
-  tree_version: "3_30",
+  trees: {},
   ui_icons: {
     BlackOil: "ui/oils/BlackOil.png",
     CrimsonOil: "ui/oils/CrimsonOil.png",
@@ -36,12 +35,22 @@ const POE1_MANIFEST: GameAssetManifest = {
 
 const POE2_MANIFEST: GameAssetManifest = {
   ascendancy_portraits: {},
-  extra_images: [],
   game: "poe2",
   gem_backgrounds: {},
   gem_icons: {},
-  tree_sprites: {},
-  tree_version: "1_0",
+  trees: {
+    "0_5": {
+      connection_art: {},
+      extra_images: [],
+      images: {},
+      sprites: {
+        oils: {
+          Guilt: { h: 108, sheet: "tree/oils_108_108.png", w: 108, x: 0, y: 0 },
+          Ire: { h: 108, sheet: "tree/oils_108_108.png", w: 108, x: 108, y: 0 },
+        },
+      },
+    },
+  },
   ui_icons: {
     fractureditemsymbol: "ui/fractureditemsymbol.png",
     itemsseparatorrare: "ui/itemsseparatorrare.png",
@@ -190,15 +199,15 @@ describe("treeTooltip and oil recipe UI art", () => {
     );
   });
 
-  it("renders PoE 2 distilled emotions as text, as the 1.0 tree has no emotion art", () => {
-    const { container } = withManifest(
-      "poe2",
-      POE2_MANIFEST,
-      <span aria-label="Anoint recipe">
-        <OilRecipeChips recipe={POE2_RECIPE} />
-      </span>,
+  it("renders PoE 2 distilled emotion sprite icons of a 0.5 build while preserving the text", () => {
+    const { container } = render(
+      <AssetManifestProvider game="poe2" manifest={POE2_MANIFEST} treeVersion="0_5">
+        <span aria-label="Anoint recipe">
+          <OilRecipeChips recipe={POE2_RECIPE} />
+        </span>
+      </AssetManifestProvider>,
     );
     expect(screen.getByLabelText("Anoint recipe").textContent).toBe("Ire • Guilt");
-    expect(container.querySelectorAll(".oil-recipe-icon")).toHaveLength(0);
+    expect(container.querySelectorAll(".sprite-icon.oil-recipe-icon")).toHaveLength(2);
   });
 });

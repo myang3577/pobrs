@@ -6,11 +6,19 @@ use super::manifest::SpriteRect;
 
 /// Chooses an integer box-filter downscale factor for a `PoE 2` `.dds.zst` atlas.
 ///
-/// Large decorative textures (`gem-backgrounds`) are downscaled cleanly while preserving
-/// `orig_w`/`orig_h` in `SpriteRect`.
+/// Large decorative textures (`ascendancy-background`, `mastery-active-effect`,
+/// `gem-backgrounds`) are downscaled cleanly while preserving `orig_w`/`orig_h` in `SpriteRect`.
 pub(crate) fn downscale_factor_for(file_name: &str, slice_w: u32, slice_h: u32) -> u32 {
-    if file_name.starts_with("gem-backgrounds_") || slice_w >= 1500 || slice_h >= 1500 {
+    if file_name.starts_with("ascendancy-background_")
+        || file_name.starts_with("gem-backgrounds_")
+        || slice_w >= 1500
+        || slice_h >= 1500
+    {
         4
+    } else if file_name.starts_with("mastery-active-effect_")
+        || (file_name.starts_with("legion_") && (slice_w >= 1024 || slice_h >= 1024))
+    {
+        2
     } else {
         1
     }

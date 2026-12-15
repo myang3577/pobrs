@@ -9,7 +9,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { drawMipImage, refreshDeviceRatio } from "./connector-mip";
-import { manifestOf, poe2Sprites } from "../sprite-fixtures";
+import { loadedSprites, manifestOf, poe2Sprites } from "../sprite-fixtures";
 import { recordingCanvas, stubCanvasDocument } from "../recording-canvas";
 import type { FakeCanvasElement } from "../recording-canvas";
 import type { TreeSprites } from "../sprite-art";
@@ -38,7 +38,7 @@ const LINE = image("tree/orbits/Character_orbit_normal0.png", 160);
 
 /** `PoE` 2 sprites whose images stay the same objects between draws, as the sheet cache does. */
 const SPRITES: TreeSprites = {
-  game: "poe2",
+  ...loadedSprites(manifestOf("poe2", poe2Sprites())),
   image: (path) => [ORBIT, LINE].find((each) => each.src === path),
   manifest: {
     ...manifestOf("poe2", poe2Sprites()),

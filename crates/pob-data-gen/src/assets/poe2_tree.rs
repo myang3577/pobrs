@@ -1,235 +1,170 @@
-//! `PoE 2` passive tree art: copies the `spriteCoords` sheets of upstream `TreeData/<version>/`
-//! and writes their rectangles into the manifest categories that the UI reads.
+//! `PoE 2` passive tree art of each tree version, as upstream `PassiveTree.lua` loads it from
+//! `TreeData/<version>/`: trees before 1.0 in `.dds.zst` texture arrays (`ddsCoords`), 1.0 and
+//! later in sheets (`spriteCoords`).
+
+mod dds_arrays;
+mod half_gray;
+mod sheet_files;
+mod sheets;
 
 use std::collections::BTreeMap;
-use std::fs::File;
-use std::io::BufReader;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use image_webp::WebPDecoder;
 use serde::Deserialize;
 
-use super::dds::{RgbaImage, write_png};
+use self::dds_arrays::{array_art, sprite_category};
+use self::half_gray::add_half_gray_copy;
+use self::sheets::{RawSpriteCoords, export_tree_sheets};
+use super::dds_atlas::{RawDdsCoord, RawDdsCoords, insert_unique_sprites};
 use super::export::copy_file;
-use super::manifest::SpriteRect;
+use super::manifest::{SpriteRect, TreeSprites, TreeVersionArt};
+use super::required::{TreeArtFormat, check_tree_sprites};
+use pob_core::Game;
 
-/// A rectangle of upstream `spriteCoords`, in sheet pixels.
+/// The raw art of one tree version.
 #[derive(Deserialize)]
-pub(crate) struct RawSpriteCoord {
-    x: u32,
-    y: u32,
-    w: u32,
-    h: u32,
+pub(crate) struct RawPoe2Tree {
+    /// The sheets of trees from 1.0.
+    #[serde(default)]
+    sprite_coords: Option<RawSpriteCoords>,
+    /// The texture arrays of trees before 1.0.
+    #[serde(default)]
+    dds_coords: Option<RawDdsCoords>,
+    /// Standalone images (connector art) keyed by upstream asset name to file name.
+    #[serde(default)]
+    assets: BTreeMap<String, String>,
+    /// Upstream `connectionArt`.
+    #[serde(default)]
+    connection_art: BTreeMap<String, String>,
 }
 
-/// Upstream `spriteCoords`: sheet file name to sprite name to rectangle.
-pub(crate) type RawSpriteCoords = BTreeMap<String, BTreeMap<String, RawSpriteCoord>>;
-
-/// Manifest `tree_sprites`: category to sprite name to rectangle.
-pub(crate) type TreeSprites = BTreeMap<String, BTreeMap<String, SpriteRect>>;
-
-/// Upstream draws some art with the color `^x808080` (`PassiveTreeView.lua`), which multiplies
-/// each color channel by `0x80 / 0xFF`: the icon of an unallocated node, and the frame of an
-/// unallocated ascendancy start or jewel notable.
-const HALF_GRAY: u32 = 0x80;
-
-/// The category and the sheet, relative to the asset directory, of the half-gray copy of a
-/// category. `None` for a category that upstream never draws half gray.
-fn half_gray_copy(category: &str) -> Option<(&'static str, &'static str)> {
-    match category {
-        "skills" => Some(("skillsDisabled", "tree/skills-disabled.png")),
-        "frame" => Some(("frameDisabled", "tree/frame-disabled.png")),
-        _ => None,
-    }
-}
-
-/// Whether `file_name` is the class and ascendancy art sheet of one class, such as
-/// `background-witch.webp`.
-fn is_class_sheet(file_name: &str) -> bool {
-    file_name
-        .strip_prefix("background-")
-        .and_then(|rest| rest.strip_suffix(".webp"))
-        .is_some_and(|class| !class.is_empty())
-}
-
-/// The manifest category of an upstream sheet. `None` for a sheet that upstream does not draw.
-fn sheet_category(file_name: &str) -> Result<Option<&'static str>, String> {
-    let category = match file_name {
-        "skills.webp" => "skills",
-        "frame.webp" => "frame",
-        "group-background.webp" => "groupBackground",
-        "mastery-effect-active.webp" => "masteryActiveEffect",
-        // Upstream fills the view with a plain color and never draws `Background2`.
-        "background.webp" => return Ok(None),
-        _ if is_class_sheet(file_name) => "ascendancyBackground",
-        _ => return Err(format!("unrecognized PoE 2 tree sheet '{file_name}'")),
-    };
-    Ok(Some(category))
-}
-
-fn open_webp(path: &Path) -> Result<WebPDecoder<BufReader<File>>, String> {
-    let file =
-        File::open(path).map_err(|err| format!("failed to open {}: {err}", path.display()))?;
-    let decoder = WebPDecoder::new(BufReader::new(file))
-        .map_err(|err| format!("failed to read {}: {err}", path.display()))?;
-    if decoder.is_animated() {
-        return Err(format!("{} is an animated WebP image", path.display()));
-    }
-    Ok(decoder)
-}
-
-fn decode_webp(path: &Path) -> Result<RgbaImage, String> {
-    let mut decoder = open_webp(path)?;
-    let (width, height) = decoder.dimensions();
-    let size = decoder
-        .output_buffer_size()
-        .ok_or_else(|| format!("{} is too large to decode", path.display()))?;
-    let mut buf = vec![0; size];
-    decoder
-        .read_image(&mut buf)
-        .map_err(|err| format!("failed to decode {}: {err}", path.display()))?;
-    let pixels = if decoder.has_alpha() {
-        buf
-    } else {
-        buf.as_chunks::<3>()
-            .0
-            .iter()
-            .flat_map(|&[r, g, b]| [r, g, b, u8::MAX])
-            .collect()
-    };
-    Ok(RgbaImage {
-        width,
-        height,
-        pixels,
-    })
-}
-
-/// Multiplies the color channels by [`HALF_GRAY`] and keeps the alpha channel.
-fn half_gray(image: &RgbaImage) -> RgbaImage {
-    let max = u32::from(u8::MAX);
-    let pixels = image
-        .pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .flat_map(|&[r, g, b, a]| {
-            let dim = |channel: u8| {
-                let scaled = (u32::from(channel) * HALF_GRAY + max / 2) / max;
-                u8::try_from(scaled).unwrap_or(u8::MAX)
-            };
-            [dim(r), dim(g), dim(b), a]
-        })
-        .collect();
-    RgbaImage {
-        width: image.width,
-        height: image.height,
-        pixels,
-    }
-}
-
-/// Adds the rectangles of one sheet to `target`. A rectangle outside the sheet or a name that
-/// another sheet of the category has is an error.
-fn insert_sheet_rects(
-    file_name: &str,
-    rel_sheet: &str,
-    (sheet_w, sheet_h): (u32, u32),
-    coords: &BTreeMap<String, RawSpriteCoord>,
-    target: &mut BTreeMap<String, SpriteRect>,
-) -> Result<(), String> {
-    for (name, c) in coords {
-        let fits = c.w > 0
-            && c.h > 0
-            && c.x.checked_add(c.w).is_some_and(|right| right <= sheet_w)
-            && c.y.checked_add(c.h).is_some_and(|bottom| bottom <= sheet_h);
-        if !fits {
-            return Err(format!(
-                "{file_name}: sprite '{name}' ({}x{} at {},{}) is outside the {sheet_w}x{sheet_h} sheet",
-                c.w, c.h, c.x, c.y
-            ));
-        }
-        let rect = SpriteRect {
-            sheet: rel_sheet.to_owned(),
-            x: c.x,
-            y: c.y,
-            w: c.w,
-            h: c.h,
-            orig_w: None,
-            orig_h: None,
-        };
-        if let Some(existing) = target.insert(name.clone(), rect) {
-            return Err(format!(
-                "{file_name}: sprite '{name}' collides with an entry on sheet '{}'",
-                existing.sheet
-            ));
+impl RawPoe2Tree {
+    fn format(&self, version: &str) -> Result<TreeArtFormat, String> {
+        match (&self.sprite_coords, &self.dds_coords) {
+            (Some(_), None) => Ok(TreeArtFormat::Poe2Sheets),
+            (None, Some(_)) => Ok(TreeArtFormat::Poe2DdsArrays),
+            _ => Err(format!(
+                "PoE 2 tree {version} must have exactly one of sprite coords and DDS coords"
+            )),
         }
     }
-    Ok(())
 }
 
-/// Copies the `spriteCoords` sheets of `tree_dir` into `<out_dir>/tree/` and returns their
-/// rectangles by manifest category. The icons and the frames also get a half-gray sheet, in the
-/// `skillsDisabled` and `frameDisabled` categories.
-pub(crate) fn export_poe2_tree_sprites(
-    sprite_coords: &RawSpriteCoords,
-    tree_dir: &Path,
-    out_dir: &Path,
+/// A texture array of a tree version that the tree view draws.
+pub(crate) struct TreeArray<'a> {
+    pub(crate) version: &'a str,
+    pub(crate) file_name: &'a str,
+    pub(crate) coords: &'a BTreeMap<String, RawDdsCoord>,
+    pub(crate) dds_path: PathBuf,
+}
+
+/// The texture arrays of every tree version before 1.0. The caller decodes and packs them with
+/// the other `PoE 2` arrays, in parallel.
+pub(crate) struct TreeArrays<'a>(Vec<TreeArray<'a>>);
+
+impl<'a> TreeArrays<'a> {
+    pub(crate) fn collect(
+        trees: &'a BTreeMap<String, RawPoe2Tree>,
+        pob_src: &Path,
+    ) -> Result<Self, String> {
+        let mut arrays = Vec::new();
+        for (version, tree) in trees {
+            let tree_dir = pob_src.join("TreeData").join(version);
+            for (file_name, coords) in tree.dds_coords.iter().flatten() {
+                if array_art(file_name)?.is_some() {
+                    arrays.push(TreeArray {
+                        version,
+                        file_name,
+                        coords,
+                        dds_path: tree_dir.join(file_name),
+                    });
+                }
+            }
+        }
+        Ok(Self(arrays))
+    }
+
+    pub(crate) fn iter(&self) -> impl Iterator<Item = &TreeArray<'a>> {
+        self.0.iter()
+    }
+
+    pub(crate) const fn len(&self) -> usize {
+        self.0.len()
+    }
+}
+
+/// Sorts the packed sprites of the texture arrays of `version` into manifest categories.
+fn array_sprites(
+    version: &str,
+    arrays: &TreeArrays<'_>,
+    packed: &mut [Vec<(String, SpriteRect)>],
 ) -> Result<TreeSprites, String> {
     let mut tree_sprites = TreeSprites::new();
-    for (file_name, coords) in sprite_coords {
-        let Some(category) = sheet_category(file_name)? else {
+    for (array, sprites) in arrays.iter().zip(packed.iter_mut()) {
+        if array.version != version {
+            continue;
+        }
+        let Some(art) = array_art(array.file_name)? else {
             continue;
         };
-        let src = tree_dir.join(file_name);
-        let dims = open_webp(&src)?.dimensions();
-        let rel_sheet = format!("tree/{file_name}");
-        copy_file(&src, &out_dir.join(&rel_sheet))?;
-        let target = tree_sprites.entry(category.to_owned()).or_default();
-        insert_sheet_rects(file_name, &rel_sheet, dims, coords, target)?;
-        if let Some((gray_category, gray_sheet)) = half_gray_copy(category) {
-            write_png(&out_dir.join(gray_sheet), &half_gray(&decode_webp(&src)?))?;
-            let target = tree_sprites.entry(gray_category.to_owned()).or_default();
-            insert_sheet_rects(file_name, gray_sheet, dims, coords, target)?;
+        for (name, rect) in sprites.drain(..) {
+            let target = tree_sprites
+                .entry(sprite_category(art, &name).to_owned())
+                .or_default();
+            insert_unique_sprites(array.file_name, [(name, rect)], target)?;
         }
     }
     Ok(tree_sprites)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{HALF_GRAY, RgbaImage, half_gray, sheet_category};
-
-    #[test]
-    fn sheets_map_to_the_categories_of_the_ui() -> Result<(), String> {
-        assert_eq!(sheet_category("skills.webp")?, Some("skills"));
-        assert_eq!(sheet_category("frame.webp")?, Some("frame"));
-        assert_eq!(
-            sheet_category("group-background.webp")?,
-            Some("groupBackground")
-        );
-        assert_eq!(
-            sheet_category("mastery-effect-active.webp")?,
-            Some("masteryActiveEffect")
-        );
-        assert_eq!(
-            sheet_category("background-witch.webp")?,
-            Some("ascendancyBackground")
-        );
-        assert_eq!(sheet_category("background.webp")?, None);
-        let err = sheet_category("legion.webp")
-            .err()
-            .ok_or("expected an error")?;
-        assert!(err.contains("legion.webp"), "{err}");
-        Ok(())
+/// Copies the connector art of `tree_dir` into `<out_dir>/tree/<version>/orbits/` and returns its
+/// paths by upstream asset name.
+fn export_connector_images(
+    version: &str,
+    assets: &BTreeMap<String, String>,
+    tree_dir: &Path,
+    out_dir: &Path,
+) -> Result<BTreeMap<String, String>, String> {
+    let mut images = BTreeMap::new();
+    for (key, file_name) in assets {
+        let src = tree_dir.join(file_name);
+        if !src.is_file() {
+            return Err(format!("missing PoE 2 orbit connector {}", src.display()));
+        }
+        let rel_path = format!("tree/{version}/orbits/{file_name}");
+        copy_file(&src, &out_dir.join(&rel_path))?;
+        images.insert(key.clone(), rel_path);
     }
+    Ok(images)
+}
 
-    #[test]
-    fn half_gray_halves_color_and_keeps_alpha() {
-        let image = RgbaImage {
-            width: 2,
-            height: 1,
-            pixels: vec![255, 128, 0, 200, 1, 2, 3, 0],
+/// Exports the art of every tree version. `array_packs` holds the packed sprites of each of
+/// `arrays`, whose sheets are already written.
+pub(crate) fn export_poe2_trees(
+    trees: &BTreeMap<String, RawPoe2Tree>,
+    arrays: &TreeArrays<'_>,
+    mut array_packs: Vec<Vec<(String, SpriteRect)>>,
+    pob_src: &Path,
+    out_dir: &Path,
+) -> Result<BTreeMap<String, TreeVersionArt>, String> {
+    let mut exported = BTreeMap::new();
+    for (version, tree) in trees {
+        let tree_dir = pob_src.join("TreeData").join(version);
+        let format = tree.format(version)?;
+        let mut sprites = match &tree.sprite_coords {
+            Some(coords) => export_tree_sheets(version, coords, &tree_dir, out_dir)?,
+            None => array_sprites(version, arrays, &mut array_packs)?,
         };
-        let full = u8::try_from(HALF_GRAY).unwrap_or_default();
-        assert_eq!(half_gray(&image).pixels, vec![full, 64, 0, 200, 1, 1, 2, 0]);
+        add_half_gray_copy(&mut sprites, "skills", "skillsDisabled", out_dir)?;
+        add_half_gray_copy(&mut sprites, "frame", "frameDisabled", out_dir)?;
+        check_tree_sprites(Game::Poe2, version, format, &sprites)?;
+        let art = TreeVersionArt {
+            sprites,
+            extra_images: Vec::new(),
+            images: export_connector_images(version, &tree.assets, &tree_dir, out_dir)?,
+            connection_art: tree.connection_art.clone(),
+        };
+        exported.insert(version.clone(), art);
     }
+    Ok(exported)
 }
