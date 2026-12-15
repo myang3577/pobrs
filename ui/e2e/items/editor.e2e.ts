@@ -120,19 +120,20 @@ test("filters item database, previews hover diff, sorts, and Ctrl+clicks to equi
   await expect(slotSelect(page, "Belt")).not.toHaveValue("");
 });
 
-test("crafts an item in the display item across rarity, quality, flags, anoint, catalyst, base, and mods", async ({
+test("crafts an item in the display item across quality, flags, influences, anoint, catalyst, and mods", async ({
   page,
 }) => {
   await openBuildOnTab(page, "Items");
 
   await editSlot(page, "Ring 1");
   const panel = displayItem(page);
-  await panel.getByLabel("Item rarity").selectOption("MAGIC");
-  await expect(panel.getByLabel("Item rarity")).toHaveValue("MAGIC");
-  await panel.getByLabel("Item rarity").selectOption("RARE");
+  const quality = panel.getByLabel("Item quality");
+  await quality.fill("20");
+  await quality.press("Enter");
+  await expectDisplayText(page, /Quality: \+20%/u);
 
-  await panel.getByRole("button", { name: "Set quality to 20" }).click();
-  await expect(panel.getByLabel("Item quality")).toHaveValue("20");
+  await panel.getByLabel("Influence 1").selectOption("Shaper");
+  await expect(panel.getByLabel("Influence 1")).toHaveValue("Shaper");
 
   await panel.getByRole("checkbox", { name: "Corrupted" }).check();
   await expect(panel.getByRole("checkbox", { name: "Corrupted" })).toBeChecked();
@@ -141,18 +142,20 @@ test("crafts an item in the display item across rarity, quality, flags, anoint, 
   await expect(panel.getByLabel("Item catalyst")).toHaveValue("Fertile");
   await expect(panel.getByRole("button", { name: "Anoint..." })).toBeHidden();
 
-  await panel.getByRole("button", { name: "Swap base" }).click();
-  await panel.getByRole("button", { name: /Opal Ring/u }).click();
-  await panel.getByLabel("New modifier text").fill("+35 to maximum Life");
-  await panel.getByRole("button", { name: "Add mod" }).click();
-  await expect(panel.getByRole("list", { name: "Item modifiers" })).toContainText(
-    "+35 to maximum Life",
+  await panel.getByRole("button", { name: "Add modifier..." }).click();
+  const addDialog = page.getByRole("dialog", { name: "Add Modifier to Item" });
+  await addDialog.getByLabel("Source:").selectOption("Custom");
+  await addDialog.getByLabel("Modifier:").fill("+35 to maximum Life");
+  await addDialog.getByRole("button", { exact: true, name: "Add" }).click();
+  await expect(addDialog).toBeHidden();
+  await expect(panel.getByRole("list", { name: "Custom modifiers" })).toContainText(
+    "Custom:+35 to maximum Life",
   );
   // The build gets the edits only with Save.
   await expectSlotItem(page, "Ring 1", "Doom Bite — Steel Ring");
   await expectSidebarStat(page, "Total Life", "4,210");
   await saveDisplayItem(page);
-  await expectSlotItem(page, "Ring 1", /Opal Ring/u);
+  await expectSlotItem(page, "Ring 1", "Doom Bite — Steel Ring");
   await expectSidebarStat(page, "Total Life", "4,245");
 
   await equipCustomItem(
@@ -212,7 +215,10 @@ test("adjusts ModRange slider and switches Variant, Alt Variant, and Base Varian
   await equipCustomItem(page, "Body Armour", MULTI_VARIANT_TEXT);
   await editSlot(page, "Body Armour");
 
-  const slider = page.getByLabel(/Roll for \+\(40-80\) to maximum Life/u);
+  await displayItem(page)
+    .getByLabel("Modifier line")
+    .selectOption({ label: "+(40-80) to maximum Life" });
+  const slider = displayItem(page).getByLabel("Modifier roll");
   await expect(slider).toBeVisible();
   await slider.fill("100");
   await slider.blur();
@@ -283,37 +289,36 @@ test("toggles Flasks and runs Item Set CRUD with independent per-set equipment",
   });
 });
 
-test("adds a structured affix tier from AffixPicker, updates counts, and drops it with Cancel", async ({
-  page,
-}) => {
+test("crafts a rare item with its affix drop-downs and Roll: sliders", async ({ page }) => {
   await openBuildOnTab(page, "Items");
 
-  await editSlot(page, "Ring 1");
   const panel = displayItem(page);
-  await panel.getByRole("button", { name: "Add Affix" }).click();
+  await panel.getByRole("button", { name: "Craft item..." }).click();
+  const dialog = page.getByRole("dialog", { name: "Craft Item" });
+  await dialog.getByLabel("Rarity:").selectOption("RARE");
+  await dialog.getByLabel("Type:").selectOption("Ring");
+  await dialog.getByLabel("Base:").selectOption("Opal Ring");
+  await dialog.getByRole("button", { exact: true, name: "Create" }).click();
 
-  const counts = panel.getByLabel("Affix slot counts");
-  await expect(counts).toContainText("Prefixes 0 / 3");
-  await expect(counts).toContainText("Suffixes 1 / 3");
+  await expect(panel.getByText("Modifier sorting:")).toBeVisible();
+  // A rare item has 3 prefix and 3 suffix slots.
+  const slotsPerType = 3;
+  await expect(panel.getByLabel(/^Prefix \d$/u)).toHaveCount(slotsPerType);
+  await expect(panel.getByLabel(/^Suffix \d$/u)).toHaveCount(slotsPerType);
+  await panel.getByLabel("Prefix 1", { exact: true }).selectOption({ label: "+# to maximum Life" });
+  await expectDisplayText(page, /Prefix: \{range:0\.5\}IncreasedLife8/u);
 
-  await panel.getByLabel("Affix type").selectOption("prefix");
-  await panel.getByLabel("Search affixes").fill("life");
+  const roll = panel.getByLabel("Prefix 1 roll");
+  await roll.fill("1000");
+  await roll.blur();
+  await expectDisplayText(page, /Prefix: \{range:1\}IncreasedLife9/u);
+  // A group in one slot leaves the drop-downs of the other slots.
+  await expect(panel.getByLabel("Prefix 2", { exact: true }).locator("option")).not.toContainText([
+    "+# to maximum Life",
+  ]);
 
-  const list = panel.getByRole("list", { name: "Available affixes" });
-  await expect(list).toContainText("+(100-109) to maximum Life");
-  await panel.getByLabel("Tier for +(100-109) to maximum Life").selectOption("IncreasedLife8");
-  await panel.getByRole("button", { name: "Add +(100-109) to maximum Life" }).click();
-
-  const mods = panel.getByRole("list", { name: "Item modifiers" });
-  await expect(mods).toContainText("+(70-79) to maximum Life");
-  await expect(counts).toContainText("Prefixes 1 / 3");
-  await expect(counts).toContainText("Suffixes 1 / 3");
-
-  await panel.getByRole("button", { name: "Cancel" }).click();
-  await editSlot(page, "Ring 1");
-  await expect(panel.getByRole("list", { name: "Item modifiers" })).not.toContainText(
-    "+(70-79) to maximum Life",
-  );
+  await panel.getByLabel("Prefix 1", { exact: true }).selectOption({ label: "None" });
+  await expectDisplayText(page, /Prefix: None\nPrefix: None\nPrefix: None/u);
 });
 
 test("browses PoE 1 Viscera database and uses PoE 2 database buttons", async ({ page }) => {

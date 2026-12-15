@@ -105,10 +105,18 @@ function baseIdLines(base: BaseItemOption): readonly string[] {
   return [`Base Type Id: ${base.base_type_id}`];
 }
 
+/** Upstream crafts a new magic or rare item from its affix drop-downs. */
+function craftedLines(rarity: Rarity): readonly string[] {
+  if (rarity === "MAGIC" || rarity === "RARE") {
+    return ["Crafted: true"];
+  }
+  return [];
+}
+
 /**
  * The item text of a new item of the base in the game with the chosen rarity and name: its rarity,
- * name ("New Item" when empty), base, and the lines of the base (quality, sockets, and implicit
- * modifiers).
+ * name ("New Item" when empty), base, the crafted flag of a magic or rare item, and the lines of
+ * the base (quality, sockets, and implicit modifiers).
  */
 function craftedItemText(
   game: Game,
@@ -121,6 +129,7 @@ function craftedItemText(
     ...titleLines(shown, choice.name),
     base.name,
     ...baseIdLines(base),
+    ...craftedLines(shown),
     ...base.lines,
   ].join("\n");
 }

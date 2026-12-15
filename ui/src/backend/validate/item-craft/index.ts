@@ -3,6 +3,9 @@
 
 import type {
   AltVariantControl,
+  ClusterNotablePlace,
+  ClusterNotablePosition,
+  ItemAffixSlot,
   ItemClusterState,
   ItemCraftState,
   SocketLimits,
@@ -17,8 +20,37 @@ import {
   expectNumber,
   expectRecord,
   expectString,
+  invalidResponse,
   parseStringArray,
 } from "../primitives";
+
+const NOTABLE_PLACES: readonly ClusterNotablePlace[] = ["Back", "End", "Front"];
+
+const SLOT_TYPES: readonly ItemAffixSlot["affix_type"][] = ["prefix", "suffix"];
+
+/** Validates an affix slot of a crafted item. */
+function parseAffixSlot(value: unknown, command: string): ItemAffixSlot {
+  const obj = expectRecord(value, command, "affix_slots");
+  const affixType = SLOT_TYPES.find((candidate) => candidate === obj["affix_type"]);
+  if (affixType === undefined) {
+    throw invalidResponse(command, "expected 'affix_type' to be prefix or suffix");
+  }
+  return {
+    affix_id: expectNullableString(obj, "affix_id", command),
+    affix_type: affixType,
+    range: expectNumber(obj, "range", command),
+  };
+}
+
+/** Validates a cluster notable and its place. */
+function parseNotablePosition(value: unknown, command: string): ClusterNotablePosition {
+  const obj = expectRecord(value, command, "cluster_notable_positions");
+  const place = NOTABLE_PLACES.find((candidate) => candidate === obj["place"]);
+  if (place === undefined) {
+    throw invalidResponse(command, "expected 'place' to be Front, Back, or End");
+  }
+  return { name: expectString(obj, "name", command), place };
+}
 
 /** Validates a named item variant option (`{ id, label }`). */
 function parseVariantOption(value: unknown, command: string, field: string): VariantOption {
@@ -87,16 +119,21 @@ function parseSocketLimits(value: unknown, command: string): SocketLimits | null
 function parseItemCraftState(value: unknown, command: string, field: string): ItemCraftState {
   const obj = expectRecord(value, command, field);
   return {
+    affix_slots: expectArray(obj, "affix_slots", command).map((entry) =>
+      parseAffixSlot(entry, command),
+    ),
     anoint_slots: expectNumber(obj, "anoint_slots", command),
     anoints: parseStringArray(obj, "anoints", command),
     base_lines: parseStringArray(obj, "base_lines", command),
     base_name: expectString(obj, "base_name", command),
     can_catalyst: expectBoolean(obj, "can_catalyst", command),
-    can_influence: expectBoolean(obj, "can_influence", command),
     can_socket: expectBoolean(obj, "can_socket", command),
     catalyst: expectNullableString(obj, "catalyst", command),
     catalyst_quality: expectNullableNumber(obj, "catalyst_quality", command),
     cluster: parseItemClusterState(obj["cluster"], command),
+    cluster_notable_positions: expectArray(obj, "cluster_notable_positions", command).map((entry) =>
+      parseNotablePosition(entry, command),
+    ),
     corrupted: expectBoolean(obj, "corrupted", command),
     foulborn: expectArray(obj, "foulborn", command).map((entry) => {
       const mod = expectRecord(entry, command, "foulborn");
@@ -106,6 +143,7 @@ function parseItemCraftState(value: unknown, command: string, field: string): It
         original: expectString(mod, "original", command),
       };
     }),
+    influence_options: parseStringArray(obj, "influence_options", command),
     influences: parseStringArray(obj, "influences", command),
     mirrored: expectBoolean(obj, "mirrored", command),
     mods: expectArray(obj, "mods", command).map((entry, idx) =>

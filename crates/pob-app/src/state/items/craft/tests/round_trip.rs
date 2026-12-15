@@ -20,7 +20,6 @@ fn poe1_craft_round_trip_updates_equipped_item_and_anoint() -> TestResult {
         ItemCraftPatch {
             rarity: Some("unique".into()),
             name: Some("Silver Beads".into()),
-            base_name: Some("Jade Amulet".into()),
             quality: Some(30),
             corrupted: Some(true),
             mirrored: Some(true),
@@ -28,7 +27,6 @@ fn poe1_craft_round_trip_updates_equipped_item_and_anoint() -> TestResult {
             catalyst: Some(Some("fertile".into())),
             catalyst_quality: Some(20),
             influences: Some(vec!["Elder".into(), "Eater of Worlds".into()]),
-            synthesised: Some(true),
             sockets: Some("r-g-b w a".into()),
             add_mod: Some(tag("implicit", "+5 to Intelligence")),
             ..ItemCraftPatch::default()
@@ -38,9 +36,9 @@ fn poe1_craft_round_trip_updates_equipped_item_and_anoint() -> TestResult {
     let metadata = item_craft_state(Game::Poe1, &updated);
     assert_eq!(metadata.rarity, "UNIQUE");
     assert_eq!(metadata.name, "Silver Beads");
-    assert_eq!(metadata.base_name, "Jade Amulet");
+    assert_eq!(metadata.base_name, "Gold Amulet");
     assert_eq!(metadata.quality, Some(30));
-    assert!(metadata.corrupted && metadata.mirrored && metadata.synthesised);
+    assert!(metadata.corrupted && metadata.mirrored);
     assert_eq!(metadata.catalyst.as_deref(), Some("Fertile"));
     assert_eq!(metadata.catalyst_quality, Some(20));
     assert_eq!(metadata.influences, ["Elder", "Eater of Worlds"]);
@@ -67,7 +65,6 @@ fn poe1_craft_round_trip_updates_equipped_item_and_anoint() -> TestResult {
             anoint: Some(anoint(None)),
             catalyst: Some(None),
             influences: Some(Vec::new()),
-            synthesised: Some(false),
             remove_mod_index: Some(0),
             add_mod: Some(tag("fractured", "+8 to Intelligence")),
             ..ItemCraftPatch::default()
@@ -79,7 +76,7 @@ fn poe1_craft_round_trip_updates_equipped_item_and_anoint() -> TestResult {
     assert!(raw.text.contains("{fractured}+8 to Intelligence"));
     let metadata = item_craft_state(Game::Poe1, raw);
     assert!(metadata.catalyst.is_none() && metadata.catalyst_quality.is_none());
-    assert!(!metadata.synthesised && metadata.influences.is_empty());
+    assert_eq!(metadata.influences, [""; 0]);
     assert_anoint(&state, false)?;
     Ok(())
 }
@@ -96,7 +93,6 @@ fn poe2_craft_sets_sockets_and_instills_and_clears_flags() -> TestResult {
         ItemCraftPatch {
             rarity: Some("RARE".into()),
             name: Some("Storm Beads".into()),
-            base_name: Some("Gold Amulet".into()),
             quality: Some(25),
             twice_corrupted: Some(true),
             mirrored: Some(true),
@@ -109,7 +105,7 @@ fn poe2_craft_sets_sockets_and_instills_and_clears_flags() -> TestResult {
     let after = raw(&state)?.clone();
     let metadata = item_craft_state(Game::Poe2, &after);
     assert_eq!(metadata.name, "Storm Beads");
-    assert_eq!(metadata.base_name, "Gold Amulet");
+    assert_eq!(metadata.base_name, "Jade Amulet");
     assert_eq!(metadata.quality, Some(25));
     assert!(metadata.corrupted && metadata.twice_corrupted && metadata.mirrored);
     assert!(after.text.contains("Sockets: S S S J\nRune: Test Rune"));
@@ -375,7 +371,7 @@ fn anoints_and_capabilities_are_limited_by_item_type_in_both_games() -> TestResu
     assert!(
         jewel_state.anoint_slots == 0
             && !jewel_state.can_catalyst
-            && !jewel_state.can_influence
+            && jewel_state.influence_options.is_empty()
             && !jewel_state.can_socket
     );
     let ring = craft_build(
@@ -386,7 +382,7 @@ fn anoints_and_capabilities_are_limited_by_item_type_in_both_games() -> TestResu
     assert!(
         ring_state.anoint_slots == 0
             && ring_state.can_catalyst
-            && ring_state.can_influence
+            && ring_state.influence_options.len() == 6
             && !ring_state.can_socket
     );
     let body = craft_build(
@@ -397,7 +393,7 @@ fn anoints_and_capabilities_are_limited_by_item_type_in_both_games() -> TestResu
     assert!(
         body_state.anoint_slots == 0
             && !body_state.can_catalyst
-            && body_state.can_influence
+            && body_state.influence_options.len() == 8
             && body_state.can_socket
     );
     Ok(())

@@ -68,7 +68,6 @@ function DisplayItem({ tab, view, item, onEdit }: DisplayItemProps): JSX.Element
         buildRevision={tab.buildRevision}
         item={item}
         tree={tab.tree}
-        listBaseItems={tab.listBaseItems}
         availableItemAffixes={tab.availableItemAffixes}
         anointRanking={anointRankingFor(
           item.equipped_slot,

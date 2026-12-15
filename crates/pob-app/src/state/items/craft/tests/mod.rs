@@ -5,15 +5,14 @@ pub(super) mod affix;
 mod affix_identity;
 mod affix_preview;
 mod anoint;
+mod bases;
+mod custom_mods;
 mod foulborn;
-mod identity;
 mod pools;
 mod round_trip;
-mod shared_bases;
 mod sockets;
 pub(super) mod sources;
 mod special_sources;
-mod variant_bases;
 
 use pob_core::Game;
 use pob_core::build_xml::RawItem;

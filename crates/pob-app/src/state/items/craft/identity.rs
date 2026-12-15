@@ -73,14 +73,6 @@ fn named(rarity: &str) -> bool {
     matches!(rarity, "RARE" | "UNIQUE" | "RELIC")
 }
 
-fn checked_base(base: &str) -> Result<&str, AppError> {
-    let base = checked_text(base)?;
-    if is_property(base) || base.starts_with('{') {
-        return Err(invalid("expected an item base name"));
-    }
-    Ok(base)
-}
-
 fn checked_rarity(rarity: Option<&str>) -> Result<Option<String>, AppError> {
     let Some(text) = rarity else { return Ok(None) };
     let upper = text.trim().to_ascii_uppercase();
@@ -114,10 +106,7 @@ fn format_name_line(
 
 impl CraftText {
     pub(super) fn edit_identity(&mut self, patch: &ItemCraftPatch) -> Result<(), AppError> {
-        if patch.synthesised == Some(false) {
-            self.clear_synthesised_prefix();
-        }
-        if patch.rarity.is_none() && patch.name.is_none() && patch.base_name.is_none() {
+        if patch.rarity.is_none() && patch.name.is_none() {
             return Ok(());
         }
         let rarity = checked_rarity(patch.rarity.as_deref())?;
@@ -133,12 +122,7 @@ impl CraftText {
             .identity
             .name_line
             .ok_or_else(|| invalid("item has no name line"))?;
-        let base = patch
-            .base_name
-            .as_deref()
-            .map(checked_base)
-            .transpose()?
-            .unwrap_or(&self.properties.base_name);
+        let base = self.properties.base_name.clone();
         let title = patch
             .name
             .as_deref()
@@ -153,41 +137,19 @@ impl CraftText {
             &self.properties.name,
             &self.properties.base_name,
             title,
-            base,
+            &base,
         );
-        let new_base = (has_title && !base.is_empty()).then(|| base.to_owned());
+        let new_base = (has_title && !base.is_empty()).then(|| base.clone());
         self.replace_line(name_line, new_name);
         match (base_line, new_base) {
-            (Some(index), Some(base)) if patch.base_name.is_some() => {
-                self.replace_line(index, base);
-            }
             (Some(index), None) => self.remove_identity(index),
-            (None, Some(base)) if !was_named || patch.base_name.is_some() => {
-                self.insert_identity(name_line + 1, base);
-            }
+            (None, Some(base)) if !was_named => self.insert_identity(name_line + 1, base),
             _ => {}
         }
         if let Some(rarity) = rarity {
             self.write_rarity(name_line, &rarity);
         }
         Ok(())
-    }
-
-    fn clear_synthesised_prefix(&mut self) {
-        let Some(index) = self.identity.base_line else {
-            return;
-        };
-        if let Some(base) = self.text_at(index).strip_prefix("Synthesised ") {
-            self.replace_line(index, base.to_owned());
-            if let Some(base) = self.properties.base_name.strip_prefix("Synthesised ") {
-                self.properties.base_name = base.to_owned();
-            }
-            if self.identity.name_line == Some(index)
-                && let Some(name) = self.properties.name.strip_prefix("Synthesised ")
-            {
-                self.properties.name = name.to_owned();
-            }
-        }
     }
 
     fn write_rarity(&mut self, name_line: usize, rarity: &str) {

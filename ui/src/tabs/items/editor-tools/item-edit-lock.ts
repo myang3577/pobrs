@@ -8,6 +8,7 @@ import type { ItemEdits } from "../../../state/edits/item-edits";
 type ItemControlHandlers = Pick<
   ItemEdits,
   | "handleApplyItemAffix"
+  | "handleSetItemAffixSlot"
   | "handleSetItemModRange"
   | "handleSetItemRune"
   | "handleSetItemVariant"
@@ -48,6 +49,8 @@ function guardControlHandlers(
   return {
     handleApplyItemAffix: async (...args) =>
       run(async () => handlers.handleApplyItemAffix(...args)),
+    handleSetItemAffixSlot: async (...args) =>
+      run(async () => handlers.handleSetItemAffixSlot(...args)),
     handleSetItemModRange: async (...args) =>
       run(async () => handlers.handleSetItemModRange(...args)),
     handleSetItemRune: async (...args) => run(async () => handlers.handleSetItemRune(...args)),

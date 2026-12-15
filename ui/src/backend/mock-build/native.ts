@@ -22,12 +22,11 @@ import {
   evaluateSaved,
   evaluateToCompare,
 } from "../build-files/mock-commands";
-import { mockBaseItems, mockRares, mockUniques, mockViscera } from "./base-items";
+import { mockBaseItems, mockRares, mockRunes, mockUniques, mockViscera } from "./base-items";
 import { mockGemRanking, mockGems } from "./gems";
 import type { BuildFileMockContext } from "../build-files/mock-commands";
 import type { SetSnapshots } from "./sets";
 import { createMockCompare } from "../build-files/mock-compare";
-import { mockRunes } from "./item-controls";
 import { parseBuildView } from "../validate/build-view";
 import { recalculate } from "../mock-stats";
 

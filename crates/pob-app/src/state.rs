@@ -52,15 +52,16 @@ pub use gems::{
 use history::History;
 pub(crate) use items::active_item_set_ref;
 pub use items::{
-    AffixGroupOption, AffixQuery, AffixTierOption, AltVariantControl, AnointPatch,
-    ApplyAffixRequest, CharacterRuneOption, CharacterRuneSlot, ClusterPatch, ClusterSkillOption,
-    ClusterState, ComparedItem, CrucibleNode, CrucibleOption, DEFAULT_AFFIX_GROUP_LIMIT,
-    DISPLAY_ITEM_ID, DisplayItem, EquippedSlot, FoulbornMod, FoulbornPatch, ItemAffixPool,
-    ItemAffixPreviews, ItemChange, ItemComparison, ItemComparisonSnapshot, ItemControlsMeta,
-    ItemCraftPatch, ItemCraftState, ItemRankingSnapshot, ItemReader, ItemRollableMod, SocketLimits,
-    TaggedModLine, VariantSlot, character_rune_slots, compatible_build_item_slots,
-    compatible_item_slots, equipment_slots, first_equipped_slots, item_controls_meta,
-    item_craft_state, item_craft_state_with_data,
+    AffixGroupOption, AffixQuery, AffixSlotPatch, AffixTierOption, AltVariantControl, AnointPatch,
+    ApplyAffixRequest, CharacterRuneOption, CharacterRuneSlot, ClusterNotablePlace,
+    ClusterNotablePosition, ClusterPatch, ClusterSkillOption, ClusterState, ComparedItem,
+    CrucibleNode, CrucibleOption, DEFAULT_AFFIX_GROUP_LIMIT, DISPLAY_ITEM_ID, DisplayItem,
+    EquippedSlot, FoulbornMod, FoulbornPatch, ItemAffixPool, ItemAffixPreviews, ItemAffixSlot,
+    ItemChange, ItemComparison, ItemComparisonSnapshot, ItemControlsMeta, ItemCraftPatch,
+    ItemCraftState, ItemRankingSnapshot, ItemReader, ItemRollableMod, SocketLimits, TaggedModLine,
+    VariantSlot, character_rune_slots, compatible_build_item_slots, compatible_item_slots,
+    equipment_slots, first_equipped_slots, item_controls_meta, item_craft_state,
+    item_craft_state_with_data,
 };
 pub use jewels::{
     ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFallbackSnapshot,

@@ -65,7 +65,7 @@ describe(CraftItemDialog, () => {
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
 
     expect(onCreate).toHaveBeenCalledWith(
-      "Rarity: RARE\nDoom Bite\nSteel Ring\nImplicits: 0",
+      "Rarity: RARE\nDoom Bite\nSteel Ring\nCrafted: true\nImplicits: 0",
       false,
     );
     expect(onChoiceChange).toHaveBeenCalledWith({

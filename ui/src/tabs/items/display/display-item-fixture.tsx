@@ -5,7 +5,6 @@
 /* oxlint-disable react-perf/jsx-no-new-array-as-prop, unicorn/no-null */
 
 import type {
-  BaseItemOption,
   DisplayItemView,
   Game,
   ItemControlsMeta,
@@ -39,18 +38,20 @@ const NO_CONTROLS: ItemControlsMeta = {
 /** The craft state of a rare PoE 1 ring. */
 function makeCraftState(overrides: Partial<ItemCraftState> = {}): ItemCraftState {
   return {
+    affix_slots: [],
     anoint_slots: 0,
     anoints: [],
     base_lines: [],
     base_name: "Steel Ring",
     can_catalyst: true,
-    can_influence: true,
     can_socket: true,
     catalyst: null,
     catalyst_quality: null,
     cluster: null,
+    cluster_notable_positions: [],
     corrupted: false,
     foulborn: [],
+    influence_options: ["Shaper", "Elder", "Warlord", "Hunter", "Crusader", "Redeemer"],
     influences: [],
     mirrored: false,
     mods: [{ tag: "explicit", text: "+10 to Strength" }],
@@ -69,6 +70,7 @@ function makeCraftState(overrides: Partial<ItemCraftState> = {}): ItemCraftState
 function controlHandlers(onUpdateCraft: CraftEdit): ItemControlHandlers {
   return {
     handleApplyItemAffix: vi.fn<ItemControlHandlers["handleApplyItemAffix"]>(),
+    handleSetItemAffixSlot: vi.fn<ItemControlHandlers["handleSetItemAffixSlot"]>(),
     handleSetItemModRange: vi.fn<ItemControlHandlers["handleSetItemModRange"]>(),
     handleSetItemRune: vi.fn<ItemControlHandlers["handleSetItemRune"]>(),
     handleSetItemVariant: vi.fn<ItemControlHandlers["handleSetItemVariant"]>(),
@@ -94,7 +96,6 @@ interface ControlsOptions {
   readonly itemId?: number | undefined;
   readonly craft?: Partial<ItemCraftState> | undefined;
   readonly tree?: TreeGraphView | undefined;
-  readonly listBaseItems?: ((game: Game) => Promise<readonly BaseItemOption[]>) | undefined;
   readonly onUpdateCraft: CraftEdit;
   /** Whether the controls run one edit at a time, as the display item panel runs them. */
   readonly locked?: boolean;
@@ -120,9 +121,6 @@ function TestControls(options: ControlsOptions): JSX.Element {
       buildRevision={0}
       item={item}
       tree={options.tree}
-      listBaseItems={
-        options.listBaseItems ?? vi.fn<(game: Game) => Promise<readonly BaseItemOption[]>>()
-      }
       availableItemAffixes={undefined}
       anointRanking={undefined}
       runesCatalog={[]}

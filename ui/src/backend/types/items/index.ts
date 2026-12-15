@@ -247,11 +247,12 @@ export type {
 };
 
 export type {
+  ClusterNotablePlace,
+  ClusterNotablePosition,
   FoulbornMod,
   ItemClusterState,
   ItemCraftPatch,
   ItemCraftState,
-  ModLineTag,
   SocketLimits,
   TaggedModLine,
 } from "./craft";

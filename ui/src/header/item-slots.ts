@@ -35,6 +35,19 @@ const NO_INFLUENCE_TYPES = new Set([
   "Prospero's Coin",
   "Tincture",
 ]);
+const ELDRITCH_TYPES = new Set(["Body Armour", "Boots", "Gloves", "Helmet"]);
+/** The influences in upstream `itemLib.influenceInfo.all` order. */
+const INFLUENCES: readonly string[] = [
+  "Shaper",
+  "Elder",
+  "Warlord",
+  "Hunter",
+  "Crusader",
+  "Redeemer",
+  "Searing Exarch",
+  "Eater of Worlds",
+];
+const CONQUEROR_INFLUENCE_COUNT = 6;
 const NO_SOCKET_TYPES = new Set([
   "Amulet",
   "Charm",
@@ -156,7 +169,7 @@ function compatibleSlotsForItem(input: ItemSlotInput): readonly string[] {
 interface ItemCraftCapabilities {
   readonly anoint_slots: number;
   readonly can_catalyst: boolean;
-  readonly can_influence: boolean;
+  readonly influence_options: readonly string[];
   readonly can_socket: boolean;
 }
 
@@ -192,6 +205,21 @@ function canSocketItem(input: ItemCapabilitiesInput, itemType: string | undefine
   );
 }
 
+/** The influences of the item: the eldritch ones only on armour and on Eater of Worlds items. */
+function influenceOptions(
+  game: Game,
+  raw: string,
+  itemType: string | undefined,
+): readonly string[] {
+  if (game !== "poe1" || NO_INFLUENCE_TYPES.has(itemType ?? "")) {
+    return [];
+  }
+  if (ELDRITCH_TYPES.has(itemType ?? "") || /if the eater of worlds is dominant/iu.test(raw)) {
+    return INFLUENCES;
+  }
+  return INFLUENCES.filter((_name, index) => index < CONQUEROR_INFLUENCE_COUNT);
+}
+
 const CATALYST_TYPES: Readonly<Record<Game, readonly string[]>> = {
   poe1: ["Ring", "Amulet", "Belt"],
   poe2: ["Ring", "Amulet", "Jewel"],
@@ -217,8 +245,8 @@ function itemCapabilitiesOf(input: ItemCapabilitiesInput): ItemCraftCapabilities
   return {
     anoint_slots: anointSlots(input, itemType),
     can_catalyst: itemType !== undefined && CATALYST_TYPES[game].includes(itemType),
-    can_influence: game === "poe1" && !NO_INFLUENCE_TYPES.has(itemType ?? ""),
     can_socket: canSocketItem(input, itemType),
+    influence_options: influenceOptions(game, raw, itemType),
   };
 }
 

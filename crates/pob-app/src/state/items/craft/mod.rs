@@ -20,9 +20,11 @@ mod unique_rules;
 pub use affix::pool::{
     AffixGroupOption, AffixQuery, AffixTierOption, DEFAULT_AFFIX_GROUP_LIMIT, ItemAffixPool,
 };
-pub use affix::{ApplyAffixRequest, ItemAffixPreviews};
+pub use affix::{AffixSlotPatch, ApplyAffixRequest, ItemAffixPreviews, ItemAffixSlot};
 pub(super) use cluster::validate_cluster_destination_socket;
-pub use cluster::{ClusterPatch, ClusterSkillOption, ClusterState};
+pub use cluster::{
+    ClusterNotablePlace, ClusterNotablePosition, ClusterPatch, ClusterSkillOption, ClusterState,
+};
 
 pub use anoint::AnointPatch;
 use anoint::checked_notable;
@@ -37,15 +39,16 @@ use serde::{Deserialize, Deserializer, Serialize};
 use self::affix::identity::with_affix_identity;
 use self::catalyst::takes_poe2_catalyst;
 use self::identity::{item_class_from_text, resolve_base, resolve_item_type};
+use self::properties::{CONQUEROR_INFLUENCE_COUNT, INFLUENCES};
 use self::text::CraftText;
 use super::display::{edited_item_mut, edited_item_ref};
 use super::reader::ItemReader;
-use crate::{AppError, AppState, is_jewel_text};
+use crate::{AppError, AppState};
 
 /// A modifier and its item text tag.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaggedModLine {
-    /// One of `explicit`, `crafted`, `fractured`, `implicit`, or `enchant`.
+    /// One of `explicit`, `crafted`, `fractured`, `custom`, `crucible`, `implicit`, or `enchant`.
     pub tag: String,
     /// Modifier text.
     pub text: String,
@@ -58,10 +61,6 @@ pub struct ItemCraftPatch {
     pub rarity: Option<String>,
     /// Title of a rare or unique item.
     pub name: Option<String>,
-    /// Base to use in the item header.
-    pub base_name: Option<String>,
-    /// Upstream id of the new base, when several `PoE` 2 bases share `base_name`.
-    pub base_type_id: Option<String>,
     /// Item quality from 0 to 30.
     pub quality: Option<u32>,
     /// Whether the item is corrupted. Clearing this flag also clears twice corrupted.
@@ -90,8 +89,6 @@ pub struct ItemCraftPatch {
     pub catalyst_quality: Option<u32>,
     /// Up to two influence names, for `PoE` 1 items.
     pub influences: Option<Vec<String>>,
-    /// Whether a `PoE` 1 item is synthesised.
-    pub synthesised: Option<bool>,
     /// Socket layout. An empty string clears the edited socket type.
     pub sockets: Option<String>,
     /// Modifier to add to the item.
@@ -106,7 +103,7 @@ fn nullable<'de, D: Deserializer<'de>>(value: D) -> Result<Option<Option<String>
 }
 
 /// Current item properties and modifiers for the crafting editor.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[expect(clippy::struct_excessive_bools, reason = "independent item flags")]
 pub struct ItemCraftState {
     /// Uppercase rarity name as used in item text.
@@ -148,10 +145,16 @@ pub struct ItemCraftState {
     pub foulborn: Vec<FoulbornMod>,
     /// Enchantments of a cluster jewel that can be crafted.
     pub cluster: Option<ClusterState>,
+    /// The notables of a crafted Large Cluster Jewel or of Megalomaniac, with their positions.
+    pub cluster_notable_positions: Vec<ClusterNotablePosition>,
+    /// The prefix slots, then the suffix slots, of a crafted magic or rare item. Empty for an
+    /// item that is not crafted.
+    pub affix_slots: Vec<ItemAffixSlot>,
     /// Whether this item can receive a catalyst.
     pub can_catalyst: bool,
-    /// Whether this item can receive `PoE` 1 influences or synthesis.
-    pub can_influence: bool,
+    /// The influences that the influence drop-downs offer, in upstream order. Empty when the item
+    /// cannot have influences.
+    pub influence_options: Vec<String>,
     /// Whether this item can have sockets edited.
     pub can_socket: bool,
     /// Removable modifiers in item text order.
@@ -161,7 +164,7 @@ pub struct ItemCraftState {
 /// Capabilities derived from an item's base, class, and modifier lines.
 pub(super) struct CraftCapabilities {
     pub(super) can_catalyst: bool,
-    pub(super) can_influence: bool,
+    pub(super) influence_options: Vec<String>,
     pub(super) can_socket: bool,
 }
 
@@ -220,17 +223,40 @@ pub(super) fn compute_capabilities(
         Game::Poe1 => matches!(item_type.as_deref(), Some("Ring" | "Amulet" | "Belt")),
         Game::Poe2 => takes_poe2_catalyst(item_type.as_deref(), raw_text),
     };
-    let can_influence = game == Game::Poe1
-        && !matches!(
-            item_type.as_deref(),
-            Some("Jewel" | "Flask" | "Tincture" | "Charm" | "Graft" | "Prospero's Coin")
-        );
     let can_socket = item_can_socket(base_name, sockets, item_type.as_deref(), base, mods);
     CraftCapabilities {
         can_catalyst,
-        can_influence,
+        influence_options: influence_options(game, item_type.as_deref(), raw_text),
         can_socket,
     }
+}
+
+/// The influences that an item can have (upstream `itemLib.influenceInfo`): the Searing Exarch and
+/// the Eater of Worlds only on armour and on items that name the Eater of Worlds.
+fn influence_options(game: Game, item_type: Option<&str>, raw_text: &str) -> Vec<String> {
+    let can_influence = game == Game::Poe1
+        && !matches!(
+            item_type,
+            Some("Jewel" | "Flask" | "Tincture" | "Charm" | "Graft" | "Prospero's Coin")
+        );
+    if !can_influence {
+        return Vec::new();
+    }
+    let eldritch = matches!(
+        item_type,
+        Some("Helmet" | "Body Armour" | "Gloves" | "Boots")
+    ) || raw_text
+        .to_ascii_lowercase()
+        .contains("if the eater of worlds is dominant");
+    let count = if eldritch {
+        INFLUENCES.len()
+    } else {
+        CONQUEROR_INFLUENCE_COUNT
+    };
+    INFLUENCES[..count]
+        .iter()
+        .map(|&name| name.to_owned())
+        .collect()
 }
 
 /// Reads the crafting properties of an item without requiring a game data bundle.
@@ -273,8 +299,8 @@ fn validate_game(game: Game, patch: &ItemCraftPatch) -> Result<(), AppError> {
     if game == Game::Poe1 && patch.twice_corrupted.is_some() {
         return Err(invalid("twice corrupted requires PoE 2"));
     }
-    if game == Game::Poe2 && (patch.influences.is_some() || patch.synthesised.is_some()) {
-        return Err(invalid("influences and synthesis require PoE 1"));
+    if game == Game::Poe2 && patch.influences.is_some() {
+        return Err(invalid("influences require PoE 1"));
     }
     Ok(())
 }
@@ -364,14 +390,7 @@ impl AppState {
             if let (Some(_), Some(data)) = (patch.remove_mod_index, data) {
                 updated = with_affix_identity(game, updated, data);
             }
-            let changed_base = patch.base_name.is_some();
-            let unsocket = changed_base && !is_jewel_text(&updated.text);
             *edited_item_mut(state, item_id)? = updated;
-            if unsocket {
-                for spec in &mut state.active_build_mut()?.specs {
-                    spec.sockets.retain(|_, id| *id != item_id);
-                }
-            }
             Ok(())
         })
     }

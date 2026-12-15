@@ -4,14 +4,13 @@
 // Test bodies read as one sequence of user steps.
 /* oxlint-disable eslint/max-statements, vitest/max-expects */
 
-import type { BaseItemOption, Game, ItemCraftState } from "../../../backend/types";
+import type { Game, ItemCraftState } from "../../../backend/types";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { AnointOption } from "../editor-tools/crafting/anoint/tree-notables";
 import type { CraftEdit } from "./display-item-fixture";
 import { DisplayItemControls } from "./DisplayItemControls";
 import { TestControls } from "./display-item-fixture";
-import { ringBase } from "../base-picker/base-item-fixture";
 import { treeFromNotables } from "../editor-tools/crafting/anoint/tree-notables-fixture";
 
 const SAMPLE_NOTABLES: readonly AnointOption[] = [
@@ -19,15 +18,12 @@ const SAMPLE_NOTABLES: readonly AnointOption[] = [
   { id: 11, name: "Beef", stats: ["+30 to Strength"] },
 ];
 
-const SAMPLE_BASES: readonly BaseItemOption[] = [ringBase("Opal Ring"), ringBase("Steel Ring")];
-
 type CraftMock = ReturnType<typeof vi.fn<CraftEdit>>;
 
 interface RenderOptions {
   readonly game?: Game;
   readonly itemId?: number;
   readonly craft?: Partial<ItemCraftState>;
-  readonly listBaseItems?: (game: Game) => Promise<readonly BaseItemOption[]>;
 }
 
 /** The display item controls of a rare ring. Returns the mock of the crafting edit. */
@@ -38,7 +34,6 @@ function renderControls(options: RenderOptions = {}): CraftMock {
       game={options.game}
       itemId={options.itemId}
       craft={options.craft}
-      listBaseItems={options.listBaseItems}
       locked={false}
       tree={treeFromNotables(SAMPLE_NOTABLES)}
       onUpdateCraft={onUpdateCraft}
@@ -59,7 +54,7 @@ describe(DisplayItemControls, () => {
     const order = [
       byName("Socket 1 colour"),
       screen.getByRole("button", { name: "Anoint..." }),
-      byName("Item influences"),
+      byName("Influence 1"),
       byName("Item quality"),
       byName("Item catalyst"),
     ];
@@ -68,20 +63,16 @@ describe(DisplayItemControls, () => {
     expect(positions).toStrictEqual(positions.toSorted((left, right) => left - right));
   });
 
-  it("commits rarity, name, and quality on blur or Enter", () => {
+  it("commits the Quality: box on Enter and has no rarity, name, or +20% control", () => {
     const onUpdateCraft = renderControls({ itemId: 5 });
-
-    fireEvent.change(screen.getByLabelText("Item rarity"), { target: { value: "UNIQUE" } });
-    expect(onUpdateCraft).toHaveBeenCalledWith(5, { rarity: "UNIQUE" });
-
-    const nameInput = screen.getByLabelText("Item name");
-    fireEvent.change(nameInput, { target: { value: "Storm Coil" } });
-    fireEvent.blur(nameInput);
-    expect(onUpdateCraft).toHaveBeenCalledWith(5, { name: "Storm Coil" });
+    expect(screen.getByText("Quality:")).toBeDefined();
+    expect(screen.queryByLabelText("Item rarity")).toBeNull();
+    expect(screen.queryByLabelText("Item name")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Set quality to 20" })).toBeNull();
 
     const qualityInput = screen.getByLabelText("Item quality");
     fireEvent.change(qualityInput, { target: { value: "28" } });
-    expect(onUpdateCraft).toHaveBeenCalledTimes(2);
+    expect(onUpdateCraft).not.toHaveBeenCalled();
     fireEvent.keyDown(qualityInput, { key: "Enter" });
     expect(onUpdateCraft).toHaveBeenCalledWith(5, { quality: 28 });
   });
@@ -96,22 +87,9 @@ describe(DisplayItemControls, () => {
     expect(screen.queryByRole("checkbox", { name: "Twice Corrupted" })).toBeNull();
   });
 
-  it("swaps the base, anoints in the Anoint Item dialog, and removes the anoint", async () => {
-    const listBaseItems = vi
-      .fn<(game: Game) => Promise<readonly BaseItemOption[]>>()
-      .mockResolvedValue(SAMPLE_BASES);
-    const onUpdateCraft = renderControls({
-      craft: { anoint_slots: 1, base_name: "Onyx Amulet" },
-      listBaseItems,
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: "Swap base" }));
-    const opalButton = await screen.findByRole("button", { name: /Opal Ring/u });
-    await act(async () => {
-      fireEvent.click(opalButton);
-      await Promise.resolve();
-    });
-    expect(onUpdateCraft).toHaveBeenCalledWith(7, { base_name: "Opal Ring" });
+  it("anoints in the Anoint Item dialog and has no base swap", async () => {
+    const onUpdateCraft = renderControls({ craft: { anoint_slots: 1, base_name: "Onyx Amulet" } });
+    expect(screen.queryByRole("button", { name: "Swap base" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Anoint..." }));
     const dialog = screen.getByRole("dialog", { name: "Anoint Item" });
@@ -137,17 +115,35 @@ describe(DisplayItemControls, () => {
     expect(onUpdateCraft).toHaveBeenCalledWith(7, { anoint: { notable: null, slot: 0 } });
   });
 
-  it("edits PoE 1 catalysts, influences, synthesised, and socket colours and links", () => {
-    const onUpdateCraft = renderControls({ craft: { catalyst: "Fertile", catalyst_quality: 20 } });
+  it("edits PoE 1 catalysts, influences, and socket colours and links", () => {
+    const onUpdateCraft = renderControls({
+      craft: { catalyst: "Fertile", catalyst_quality: 20, influences: ["Hunter"] },
+    });
 
-    fireEvent.change(screen.getByLabelText("Item catalyst"), { target: { value: "Prismatic" } });
+    const catalyst = screen.getByLabelText<HTMLSelectElement>("Item catalyst");
+    const labels = within(catalyst)
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+    expect(labels.slice(0, 5)).toStrictEqual([
+      "Catalyst",
+      "Abrasive (Attack)",
+      "Accelerating (Speed)",
+      "Dextral (Suffix)",
+      "Fertile (Life & Mana)",
+    ]);
+    expect(screen.getByLabelText("Catalyst quality")).toBeDefined();
+    fireEvent.change(catalyst, { target: { value: "Prismatic" } });
     expect(onUpdateCraft).toHaveBeenCalledWith(7, { catalyst: "Prismatic", catalyst_quality: 20 });
 
-    fireEvent.click(screen.getByRole("button", { name: "Shaper" }));
-    expect(onUpdateCraft).toHaveBeenCalledWith(7, { influences: ["Shaper"] });
-
-    fireEvent.click(screen.getByRole("checkbox", { name: "Synthesised" }));
-    expect(onUpdateCraft).toHaveBeenCalledWith(7, { synthesised: true });
+    const first = screen.getByLabelText<HTMLSelectElement>("Influence 1");
+    expect(first.value).toBe("Hunter");
+    expect(first.options[0]?.text).toBe("Influence");
+    expect(screen.getByLabelText<HTMLSelectElement>("Influence 2").value).toBe("");
+    fireEvent.change(screen.getByLabelText("Influence 2"), { target: { value: "Shaper" } });
+    expect(onUpdateCraft).toHaveBeenCalledWith(7, { influences: ["Hunter", "Shaper"] });
+    fireEvent.change(first, { target: { value: "" } });
+    expect(onUpdateCraft).toHaveBeenCalledWith(7, { influences: [] });
+    expect(screen.queryByRole("checkbox", { name: "Synthesised" })).toBeNull();
 
     fireEvent.change(byName("Socket 2 colour"), { target: { value: "W" } });
     expect(onUpdateCraft).toHaveBeenCalledWith(7, { sockets: "R-W-B" });
@@ -157,34 +153,43 @@ describe(DisplayItemControls, () => {
     expect(onUpdateCraft).toHaveBeenCalledWith(7, { sockets: "R-G-B G" });
   });
 
-  it("adds and removes tagged custom modifiers", async () => {
-    const onUpdateCraft = renderControls();
-
-    fireEvent.change(screen.getByLabelText("New modifier tag"), { target: { value: "crafted" } });
-    fireEvent.change(screen.getByLabelText("New modifier text"), {
-      target: { value: "+55 to maximum Life" },
+  it("lists the crafted, Crucible, and custom modifiers, each with Remove", () => {
+    const onUpdateCraft = renderControls({
+      craft: {
+        mods: [
+          { tag: "explicit", text: "+10 to Strength" },
+          { tag: "crafted", text: "+20 to Dexterity" },
+          { tag: "crucible", text: "+5% to Fire Resistance" },
+          { tag: "custom", text: "+55 to maximum Life" },
+          { tag: "enchant", text: "Allocates Beef" },
+        ],
+      },
     });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Add mod" }));
-      await Promise.resolve();
-    });
-    expect(onUpdateCraft).toHaveBeenCalledWith(7, {
-      add_mod: { tag: "crafted", text: "+55 to maximum Life" },
-    });
-
-    const modList = screen.getByRole("list", { name: "Item modifiers" });
-    fireEvent.click(
-      within(modList).getByRole("button", { name: /Remove modifier \+10 to Strength/u }),
-    );
-    expect(onUpdateCraft).toHaveBeenCalledWith(7, { remove_mod_index: 0 });
+    const modList = screen.getByRole("list", { name: "Custom modifiers" });
+    expect(
+      within(modList)
+        .getAllByRole("listitem")
+        .map((row) => row.textContent),
+    ).toStrictEqual([
+      "RemoveCrafted:+20 to Dexterity",
+      "RemoveCrucible:+5% to Fire Resistance",
+      "RemoveCustom:+55 to maximum Life",
+    ]);
+    fireEvent.click(within(modList).getByRole("button", { name: "Remove +55 to maximum Life" }));
+    expect(onUpdateCraft).toHaveBeenCalledWith(7, { remove_mod_index: 3 });
+    expect(screen.getByRole("button", { name: "Add modifier..." })).toBeDefined();
   });
 
   it("renders PoE 2 Twice Corrupted, catalysts, and the S and J socket boxes", () => {
-    const onUpdateCraft = renderControls({ craft: { sockets: "S S J" }, game: "poe2", itemId: 9 });
+    const onUpdateCraft = renderControls({
+      craft: { influence_options: [], sockets: "S S J" },
+      game: "poe2",
+      itemId: 9,
+    });
 
     fireEvent.change(screen.getByLabelText("Item catalyst"), { target: { value: "Xoph's" } });
     expect(onUpdateCraft).toHaveBeenCalledWith(9, { catalyst: "Xoph's", catalyst_quality: 20 });
-    expect(screen.queryByRole("group", { name: "Item influences" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Influence controls" })).toBeNull();
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Twice Corrupted" }));
     expect(onUpdateCraft).toHaveBeenCalledWith(9, { twice_corrupted: true });

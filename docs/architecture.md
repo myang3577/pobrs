@@ -116,6 +116,10 @@ all of its data, also the data that `pobrs` does not use.
   build" adds a new item and puts it in the first free slot of the active weapon set that accepts
   it. "Cancel" drops the copy. A double-click in a list, the E key over a slot, a paste, and the
   Craft Item and item text dialogs open it.
+- **Crafted items**: As in upstream, "Craft item..." makes a magic or rare item with
+  `Crafted: true`. Its `Prefix:` and `Suffix:` drop-downs come from `ItemCraftState.affix_slots`,
+  and `set_item_affix_slot` puts an affix tier and its roll in a slot. "Add modifier..." adds a
+  `{custom}` or bench-crafted line that takes no affix slot.
 - **Set controls**: The tree, item, skill, and config set selectors open managers for naming,
   copying, deleting, and reordering sets. Manage Passive Trees also opens the tree-link dialogs.
 - **Build site links**: `pob_app::find_build_link` has the sites of upstream `BuildSiteTools.lua`.

@@ -23,7 +23,8 @@ use crate::{AppError, AppState};
 pub struct ApplyAffixRequest {
     /// Identifier of the affix tier in `GameDataBundle::item_affixes`.
     pub affix_id: String,
-    /// Optional modifier tag override (`explicit`, `crafted`, or `fractured`).
+    /// Optional modifier tag override (`explicit`, `crafted`, `fractured`, or `custom`). A custom
+    /// modifier, as upstream "Add modifier..." adds it, takes no affix slot.
     ///
     /// Defaults to `crafted` for crafting-bench (`Master`) affixes, `desecrated` for `Desecrated`
     /// affixes, and `explicit` otherwise. Affixes that are not prefixes or suffixes have no tag.
@@ -52,11 +53,14 @@ fn resolved_tag(affix: &ItemAffixDef, requested: Option<&str>) -> Result<String,
         return Ok(default_tag.to_owned());
     };
     let lower = tag.trim().to_ascii_lowercase();
-    if matches!(lower.as_str(), "explicit" | "crafted" | "fractured") {
+    if matches!(
+        lower.as_str(),
+        "explicit" | "crafted" | "fractured" | "custom"
+    ) {
         Ok(lower)
     } else {
         Err(invalid(format!(
-            "affix tag must be explicit, crafted, or fractured (got '{tag}')"
+            "affix tag must be explicit, crafted, fractured, or custom (got '{tag}')"
         )))
     }
 }
@@ -220,7 +224,9 @@ fn affixed_item(
     let remaining_mods = editor.affix_match_lines();
     let candidates = rollable_affix_candidates(data, base, &sources, &tags);
     let existing = analyze_existing_mods(&remaining_mods, &candidates);
-    validate_affix_slot_and_group(affix, &existing, max_prefixes, max_suffixes)?;
+    if tag != "custom" {
+        validate_affix_slot_and_group(affix, &existing, max_prefixes, max_suffixes)?;
+    }
 
     editor.insert_affix(affix, &tag);
     Ok(with_affix_identity(
@@ -277,9 +283,10 @@ impl AppState {
         let texts = affix_ids
             .iter()
             .map(|affix_id| {
+                // Upstream compares an affix even when the item has no free slot for it.
                 let request = ApplyAffixRequest {
                     affix_id: affix_id.clone(),
-                    tag: None,
+                    tag: Some("custom".to_owned()),
                 };
                 affixed_item(doc.game, data, raw, &request)
                     .ok()

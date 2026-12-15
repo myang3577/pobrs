@@ -1,6 +1,6 @@
 import { baseTypesOf, basesOfType, craftedItemText, needsTextEdit } from "./craft-item";
 import { describe, expect, it } from "vitest";
-import { ringBase } from "../../base-picker/base-item-fixture";
+import { ringBase } from "./base-item-fixture";
 
 const RING = ringBase("Steel Ring", {
   lines: ["Implicits: 1", "Adds (1-4) to (5-9) Physical Damage to Attacks"],
@@ -27,18 +27,21 @@ describe("craft item", () => {
     ]);
   });
 
-  it("writes a named rare item with its implicits and no quality for a ring", () => {
+  it("writes a named, crafted rare item with its implicits and no quality for a ring", () => {
     expect(craftedItemText("poe1", RING, { name: "", rarity: "RARE" })).toBe(
-      "Rarity: RARE\nNew Item\nSteel Ring\nImplicits: 1\nAdds (1-4) to (5-9) Physical Damage to Attacks",
+      "Rarity: RARE\nNew Item\nSteel Ring\nCrafted: true\nImplicits: 1\nAdds (1-4) to (5-9) Physical Damage to Attacks",
     );
-    expect(craftedItemText("poe1", RING, { name: " Doom Bite ", rarity: "UNIQUE" })).toContain(
-      "Rarity: UNIQUE\nDoom Bite\n",
+    const unique = craftedItemText("poe1", RING, { name: " Doom Bite ", rarity: "UNIQUE" });
+    expect(unique).toContain("Rarity: UNIQUE\nDoom Bite\n");
+    expect(unique).not.toContain("Crafted: true");
+    expect(craftedItemText("poe1", RING, { name: "", rarity: "NORMAL" })).not.toContain(
+      "Crafted: true",
     );
   });
 
-  it("writes the quality line of the base and gives a magic item no name", () => {
+  it("writes the quality line of the base and gives a crafted magic item no name", () => {
     expect(craftedItemText("poe1", SWORD, { name: "Ignored", rarity: "MAGIC" })).toBe(
-      "Rarity: MAGIC\nRusted Sword\nQuality: 20\nImplicits: 0",
+      "Rarity: MAGIC\nRusted Sword\nCrafted: true\nQuality: 20\nImplicits: 0",
     );
   });
 
@@ -56,7 +59,7 @@ describe("craft item", () => {
 
   it("follows the PoE 2 rules for charms, coins, and transcendent limbs", () => {
     expect(craftedItemText("poe2", POE2_CHARM, { name: "", rarity: "RARE" })).toBe(
-      "Rarity: MAGIC\nRuby Charm\nQuality: 0",
+      "Rarity: MAGIC\nRuby Charm\nCrafted: true\nQuality: 0",
     );
     expect(craftedItemText("poe2", COIN, { name: "", rarity: "RARE" })).toMatch(
       /^Rarity: MAGIC\n/u,

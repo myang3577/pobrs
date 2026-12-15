@@ -32,8 +32,9 @@ import {
   mockCrucibleModTexts,
   mockCrucibleNodes,
   mockCrucibleText,
+  mockSetItemAffixSlot,
 } from "./affixes";
-import { mockRunes, parseMockItemControls, parseMockItemCraftState } from "../item-controls";
+import { parseMockItemControls, parseMockItemCraftState, runeModLines } from "../item-controls";
 import { compatibleSlotsForItem } from "../../../header/item-slots";
 import { createItemControlMockCommands } from "./control-edits";
 import { forgetPoolItem } from "../sets";
@@ -243,6 +244,7 @@ function isSlotActiveForCalc(build: BuildView, slot: string, active: boolean): b
 
 const MIDPOINT_DIVISOR = 2;
 const ZERO = 0;
+const LEADING_TAGS = /^(?:\{[^}]*\})+/u;
 
 /** Modifier lines of equipped items, mastery effects, and custom modifier blocks. */
 function customModLines(build: BuildView): readonly string[] {
@@ -253,28 +255,6 @@ function customModLines(build: BuildView): readonly string[] {
     return blockTexts;
   }
   return [build.config.find((input) => input.name === "customMods")?.value ?? ""];
-}
-
-function linesForRuneLine(rawLine: string, runeSlot: string): readonly string[] {
-  const trimmed = rawLine.trim();
-  if (!trimmed.startsWith("Rune:")) {
-    return [];
-  }
-  const name = trimmed.slice("Rune:".length).trim();
-  const entry = mockRunes("poe2").find((rune) => rune.name === name);
-  const slotEntry = entry?.slots.find((item) => item.slot === runeSlot) ?? entry?.slots[ZERO];
-  return slotEntry?.lines ?? [];
-}
-
-function runeModLines(game: Game, slot: string, raw: string): string[] {
-  if (game !== "poe2") {
-    return [];
-  }
-  let runeSlot = "armour";
-  if (slot.startsWith("Weapon ")) {
-    runeSlot = "weapon";
-  }
-  return raw.split("\n").flatMap((line) => linesForRuneLine(line, runeSlot));
 }
 
 function modLines(build: BuildView, tree?: TreeGraphView): string[] {
@@ -301,8 +281,16 @@ function modLines(build: BuildView, tree?: TreeGraphView): string[] {
   ].flatMap((text) => text.split("\n"));
 }
 
+/** The text of an active modifier line without its tags, such as `{custom}`. */
+function activeModText(line: string): string {
+  if (line.includes("{disabled}")) {
+    return "";
+  }
+  return line.trim().replace(LEADING_TAGS, "");
+}
+
 function parseModAmount(line: string, pattern: RegExp): number {
-  const groups = pattern.exec(line.trim())?.groups;
+  const groups = pattern.exec(activeModText(line))?.groups;
   if (groups === undefined) {
     return ZERO;
   }
@@ -386,6 +374,7 @@ type ItemMockCommands = ReturnType<typeof createItemControlMockCommands> &
     | "equipCustomItem"
     | "equipPoolItem"
     | "itemAffixPreviews"
+    | "setItemAffixSlot"
     | "itemCard"
     | "migratedItemText"
     | "moveItem"
@@ -455,6 +444,10 @@ function createItemMockCommands(
     moveItem: async (itemId, beforeId) => edit((build) => moveItem(build, itemId, beforeId)),
     setCharacterRune: async (slot, runeName) =>
       edit((build) => setCharacterRune(build, slot, runeName)),
+    setItemAffixSlot: async (itemId, patch) => {
+      ranking.loadedContext();
+      return edit((build) => mockSetItemAffixSlot(build, itemId, patch));
+    },
     sortItemList: async () => edit((build) => sortItemList(build)),
     toggleFlask: async (slot) => edit((build) => toggleFlask(build, slot)),
     toggleItemModLine: async (itemId, line) => edit((build) => toggleModLine(build, itemId, line)),

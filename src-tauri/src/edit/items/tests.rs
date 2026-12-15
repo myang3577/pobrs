@@ -200,13 +200,8 @@ fn desktop_update_item_craft_surfaces_craft_state_and_supports_undo() -> TestRes
     let crafted = state.update_item_craft(
         1,
         pob_app::ItemCraftPatch {
-            base_name: Some("Onyx Amulet".to_owned()),
             quality: Some(20),
             corrupted: Some(true),
-            anoint: Some(pob_app::AnointPatch {
-                slot: 0,
-                notable: Some("Brute".to_owned()),
-            }),
             catalyst: Some(Some("Fertile".to_owned())),
             catalyst_quality: Some(20),
             influences: Some(vec!["Shaper".to_owned()]),
@@ -218,10 +213,8 @@ fn desktop_update_item_craft_surfaces_craft_state_and_supports_undo() -> TestRes
         },
     )?;
     let craft = &crafted.items[0].craft_state;
-    assert_eq!(craft.anoint_slots, 1);
     assert_eq!(craft.quality, Some(20));
     assert!(craft.corrupted);
-    assert_eq!(craft.anoints.first().map(String::as_str), Some("Brute"));
     assert_eq!(craft.catalyst.as_deref(), Some("Fertile"));
     assert_eq!(craft.catalyst_quality, Some(20));
     assert_eq!(craft.influences, vec!["Shaper"]);
@@ -234,7 +227,6 @@ fn desktop_update_item_craft_surfaces_craft_state_and_supports_undo() -> TestRes
 
     let undone = state.undo_build()?;
     assert!(!undone.items[0].craft_state.corrupted);
-    assert_eq!(undone.items[0].craft_state.anoints, [""; 0]);
     Ok(())
 }
 

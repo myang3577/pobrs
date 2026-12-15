@@ -112,5 +112,10 @@ function mockAvailableItemAffixes(
 }
 
 export { mockAvailableItemAffixes };
-export { mockAffixPreviews, mockApplyItemAffix, mockCrucibleModTexts } from "./affix-apply";
+export {
+  mockAffixPreviews,
+  mockApplyItemAffix,
+  mockCrucibleModTexts,
+  mockSetItemAffixSlot,
+} from "./affix-apply";
 export { mockCrucibleNodes, mockCrucibleText } from "./crucible";

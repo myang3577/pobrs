@@ -57,7 +57,7 @@ const CRUCIBLE_LABEL = "Add Crucible Modifier to Item";
 const CRUCIBLE_ID = "WeaponTreeAddedPhysical1";
 
 async function openCrucible(page: Page): Promise<Locator> {
-  await page.getByRole("button", { name: "Add Crucible mod…" }).click();
+  await page.getByRole("button", { name: "Add Crucible mod..." }).click();
   return page.getByRole("dialog", { name: CRUCIBLE_LABEL });
 }
 

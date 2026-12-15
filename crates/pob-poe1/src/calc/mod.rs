@@ -29,7 +29,8 @@ pub use buffs::gems::has_global_effect;
 pub use buffs::gems::{slot_in_active_set, use_second_weapon_set};
 pub use buffs::{compatible_support_skill_ids, skill_type_name};
 pub use cluster::{
-    ClusterNode, ClusterSubgraphs, SubgraphLinks, cluster_subgraphs, expansion_socket_max_size,
+    ClusterNode, ClusterNotablePosition, ClusterSubgraphs, NotablePlace, SubgraphLinks,
+    cluster_notable_positions, cluster_subgraphs, expansion_socket_max_size,
     is_child_expansion_socket, legacy_cluster_node_map,
 };
 pub use defence::gem_stat_requirement;
