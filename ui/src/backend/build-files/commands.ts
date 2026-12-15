@@ -27,6 +27,7 @@ import {
 import { parseBuildImportSummary, parseBuildView } from "../validate/build-view";
 import type { Invoke } from "../ipc-commands";
 import { createBuildPlannerCommands } from "./planner-commands";
+import { createSharedItemSetCommands } from "./item-sets/commands";
 import { invokeDialog } from "../ipc-commands";
 
 function parseOptionalBuildLink(value: unknown, command: string): BuildLink | undefined {
@@ -109,6 +110,7 @@ function createBuildFileCommands(invoke: Invoke): BuildFileCommands {
   }
   return {
     ...createSharedItemCommands(invoke),
+    ...createSharedItemSetCommands(invoke),
     ...createBuildPlannerCommands(invoke),
     closeApp: async () => {
       await invoke("close_app");

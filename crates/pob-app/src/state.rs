@@ -75,6 +75,7 @@ use passive::{AnointRankingCache, NodePowerCache};
 pub(crate) use passive::{
     convert_legacy_cluster_ids, decode_legacy_url, is_start_node, settle_loaded_choices,
 };
+pub use sets::SharedItemSet;
 pub use sets::{
     ComparePowerCategories, ComparePowerCategory, ComparePowerReport, ComparePowerRow,
     ComparePowerSnapshot, ComparedBuildList, ComparedItemPlace, LoadoutEdit, LoadoutSelection,

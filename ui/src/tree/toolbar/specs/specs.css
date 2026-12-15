@@ -1,55 +1,70 @@
-.spec-manager-actions,
-.spec-manager-naming {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
+.spec-select-anchor {
+  position: relative;
 }
 
-.spec-manager-body {
-  display: flex;
-  gap: 0.6rem;
-  align-items: flex-start;
+.spec-select-button::after {
+  content: "▾";
+  margin-inline-start: 0.5rem;
 }
 
-.spec-manager-list {
-  flex: 1;
-  min-height: 12rem;
-  max-height: 50vh;
+.spec-dropdown {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  z-index: 5;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+.spec-options {
+  flex: 0 0 auto;
+  min-width: max-content;
+  max-height: 40vh;
+  overflow-y: auto;
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
+  background: var(--panel);
   border: 1px solid var(--border);
+  pointer-events: auto;
 }
 
-.spec-manager-row {
-  padding: 0.15rem 0.4rem;
-  cursor: pointer;
+.spec-options ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
 }
 
-.spec-manager-row.selected {
+.spec-option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+}
+
+.spec-option[data-pointed="true"],
+.spec-option[aria-selected="true"] {
   background: rgb(232 184 74 / 20%);
 }
 
-.spec-manager-tooltip,
 .spec-select-tooltip {
+  flex: 0 0 auto;
   min-width: 16rem;
   padding: 0.4rem 0.6rem;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 4px;
+  pointer-events: none;
 }
 
-.spec-select-tooltip {
+.spec-select-tooltip[data-open="false"] {
   position: absolute;
   bottom: 100%;
   left: 0;
   z-index: 5;
-}
-
-.spec-select-anchor {
-  position: relative;
 }
 
 .spec-tooltip-indent {

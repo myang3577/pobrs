@@ -15,7 +15,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use persist::settings::{DesktopStatus, SettingsStore};
 use persist::{
-    build_files, build_planner, bundled_data, close_guard, saved_builds, shared_items, view_state,
+    build_files, build_planner, bundled_data, close_guard, saved_builds, shared_item_sets,
+    shared_items, view_state,
 };
 use pob_app::{AppError, AppState, SavedBuildsStore, SharedItemsStore, UnifiedCalcOutput};
 use pob_core::Game;
@@ -34,6 +35,7 @@ pub struct DesktopState {
     item_views: Arc<Mutex<build_view::ItemViewCache>>,
     builds: SavedBuildsStore,
     shared_items: SharedItemsStore,
+    shared_item_sets: PathBuf,
     settings: SettingsStore,
     assets: assets::AssetStore,
 }
@@ -61,6 +63,7 @@ impl DesktopState {
             session: Arc::new(Mutex::new(session)),
             item_views: Arc::default(),
             shared_items: SharedItemsStore::new(builds_dir.with_file_name("shared-items")),
+            shared_item_sets: builds_dir.with_file_name("shared-item-sets"),
             builds: SavedBuildsStore::new(builds_dir),
             settings: SettingsStore::open(settings_path),
             assets: assets::AssetStore::default(),

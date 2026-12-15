@@ -9,11 +9,11 @@ import {
   makeDirtyViaBandit,
   openBuildOnTab,
   openLoadedBuild,
-  renameActiveSet,
   searchAndClickTreeNode,
 } from "./support";
+import { openSetManager, renameActiveSet, selectTreeSpec } from "./helpers/set-support";
 import type { Page } from "@playwright/test";
-import { saveBuildAs } from "./saved-builds";
+import { saveBuildAs } from "./helpers/saved-builds";
 
 /** The default desktop window width. */
 const DEFAULT_WIDTH = 1280;
@@ -44,7 +44,7 @@ test("keeps the top bar on one row for a named build with unsaved changes", asyn
 async function expectPopoversFit(page: Page, width: number): Promise<void> {
   await page.setViewportSize({ height: 900, width });
   await openBuildOnTab(page, "Tree");
-  await page.getByRole("combobox", { name: /^Tree Spec/u }).selectOption("2");
+  await selectTreeSpec(page, "second");
   await renameActiveSet(page, "Tree Spec", "Endgame Mapping Tree");
   await searchAndClickTreeNode(page, "socket", "socket 8");
 
@@ -55,10 +55,11 @@ async function expectPopoversFit(page: Page, width: number): Promise<void> {
   await socket.click({ trial: true });
   await jewelMenu.click();
 
-  await page.getByRole("button", { name: "Tree URL" }).click();
-  const urlTools = page.getByRole("region", { name: "Tree URL tools" });
-  await expect(urlTools).toBeInViewport({ ratio: 1 });
-  await urlTools.getByLabel("Import tree URL").click({ trial: true });
+  const manager = await openSetManager(page, "Tree Spec");
+  await manager.getByRole("button", { name: "Import Tree" }).click();
+  const dialog = page.getByRole("dialog", { name: "Import Tree" });
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  await dialog.getByLabel("Enter passive tree link:").click({ trial: true });
 }
 
 test("keeps the tree bar popovers inside the tree at the default width", async ({ page }) => {

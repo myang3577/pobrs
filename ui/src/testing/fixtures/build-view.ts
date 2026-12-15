@@ -58,7 +58,7 @@ const VALID_BUILD_VIEW = {
   },
   is_dirty: false,
   item_cards: {},
-  item_sets: [{ id: 1, title: "Default" }],
+  item_sets: [{ id: 1, slots: [], title: "Default" }],
   items: [],
   jewel_items: [{ id: 3, raw: "Rarity: RARE\nBrood Eye\nCobalt Jewel", title: "Brood Eye" }],
   jewel_sockets: [{ item_id: null, item_title: null, node_id: 7, node_name: "Jewel Socket" }],

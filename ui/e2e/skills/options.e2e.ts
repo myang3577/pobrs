@@ -6,6 +6,7 @@
 
 import { expect, test } from "@playwright/test";
 import { openBuildOnTab, readText } from "../support";
+import { openSetManager } from "../helpers/set-support";
 
 test("adds a gem at the default quality of the Gem Options", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
@@ -55,12 +56,14 @@ test("toggles a group with Ctrl+Click and Full DPS with Ctrl+Right click", async
 test("moves the active skill set down and keeps it active", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
 
-  const sets = page.getByRole("combobox", { name: /^Skill Set/u });
+  const sets = page.getByRole("combobox", { name: /^Skill set:/u });
   const titles = sets.locator("option");
   const first = await readText(titles.first());
-  await expect(page.getByRole("button", { name: "Move Skill Set up" })).toBeDisabled();
-  await page.getByRole("button", { name: "Move Skill Set down" }).click();
+  const manager = await openSetManager(page, "Skill Set");
+  const rows = manager.getByRole("option");
+  await rows.first().dragTo(rows.last());
+  await expect(rows.last()).toHaveText(`${first} (Current)`);
+  await manager.getByRole("button", { name: "Done" }).click();
   await expect(titles.last()).toHaveText(first);
   await expect(sets).toHaveValue("1");
-  await expect(page.getByRole("button", { name: "Move Skill Set down" })).toBeDisabled();
 });

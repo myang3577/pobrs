@@ -8,6 +8,7 @@ import type {
   BuildView,
   ExportedBuild,
   GameInfo,
+  ItemSetSummary,
   NamedSetSummary,
   RestoreError,
 } from "../types";
@@ -112,6 +113,21 @@ function parseSetSummaries(
   });
 }
 
+function parseItemSetSummaries(
+  obj: Readonly<Record<string, unknown>>,
+  key: string,
+  command: string,
+): readonly ItemSetSummary[] {
+  return expectArray(obj, key, command).map((entry, idx) => {
+    const set = expectRecord(entry, command, `${key}[${idx}]`);
+    return {
+      id: expectNumber(set, "id", command),
+      slots: parseStringArray(set, "slots", command),
+      title: expectString(set, "title", command),
+    };
+  });
+}
+
 function parseBuildView(value: unknown, command: string): BuildView {
   const obj = expectRecord(value, command, "response");
   return {
@@ -150,7 +166,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
     game: parseGameValue(obj["game"], command, "game"),
     gem_options: parseBuildGemOptions(obj, command),
     is_dirty: expectBoolean(obj, "is_dirty", command),
-    item_sets: parseSetSummaries(obj, "item_sets", command),
+    item_sets: parseItemSetSummaries(obj, "item_sets", command),
     level: expectNumber(obj, "level", command),
     loadouts: parseLoadouts(obj, command),
     main_socket_group: expectNumber(obj, "main_socket_group", command),

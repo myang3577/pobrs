@@ -17,7 +17,12 @@ import {
   switchGame,
   triggerNewBuild,
 } from "./support";
-import { clickBuildsToolbar, openSavedBuild, saveBuildAs, savedBuildRow } from "./saved-builds";
+import {
+  clickBuildsToolbar,
+  openSavedBuild,
+  saveBuildAs,
+  savedBuildRow,
+} from "./helpers/saved-builds";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 

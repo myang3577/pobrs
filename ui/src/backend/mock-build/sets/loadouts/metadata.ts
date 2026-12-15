@@ -4,7 +4,7 @@
 // Indexes and 1-based set IDs read clearer as literals; short ternaries keep helpers flat.
 /* oxlint-disable eslint/no-magic-numbers */
 
-import type { BuildView, NamedSetSummary, SetKind } from "../../../types";
+import type { BuildView, ItemSetSummary, NamedSetSummary, SetKind } from "../../../types";
 
 type SetFields = Pick<
   BuildView,
@@ -22,12 +22,13 @@ type SetFields = Pick<
 >;
 
 const DEFAULT_SET: readonly NamedSetSummary[] = [{ id: 1, title: "Default" }];
+const DEFAULT_ITEM_SET: readonly ItemSetSummary[] = [{ id: 1, slots: [], title: "Default" }];
 
 /** The sets of a new build: one of each kind. */
 const BLANK_SETS: SetFields = {
   tree_specs: DEFAULT_SET,
   active_spec: 1,
-  item_sets: DEFAULT_SET,
+  item_sets: DEFAULT_ITEM_SET,
   active_item_set: 1,
   weapon_set: 1,
   weapon_set_count: 2,
@@ -53,7 +54,7 @@ const BLANK_SETS: SetFields = {
 const DEMO_SETS: SetFields = {
   ...BLANK_SETS,
   tree_specs: [...DEFAULT_SET, { id: 2, title: "Tree 2" }],
-  item_sets: [...DEFAULT_SET, { id: 2, title: "Set 2" }],
+  item_sets: [...DEFAULT_ITEM_SET, { id: 2, slots: [], title: "Set 2" }],
   skill_sets: [...DEFAULT_SET, { id: 2, title: "Set 2" }],
   config_sets: [...DEFAULT_SET, { id: 2, title: "Set 2" }],
 };

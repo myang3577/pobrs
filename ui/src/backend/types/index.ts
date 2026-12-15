@@ -130,6 +130,11 @@ interface NamedSetSummary {
   readonly title: string;
 }
 
+/** One selectable item set of a build, with its equipped slot lines for tooltips. */
+interface ItemSetSummary extends NamedSetSummary {
+  readonly slots: readonly string[];
+}
+
 /** Everything the UI shows about the active build. */
 interface BuildView {
   readonly game: Game;
@@ -217,7 +222,7 @@ interface BuildView {
   readonly tree_specs: readonly NamedSetSummary[];
   /** 1-based position of the active tree spec. */
   readonly active_spec: number;
-  readonly item_sets: readonly NamedSetSummary[];
+  readonly item_sets: readonly ItemSetSummary[];
   readonly active_item_set: number;
   /** Active weapon set of the active item set (`1`, `2`, or `3`). */
   readonly weapon_set: number;
@@ -424,6 +429,7 @@ export type {
   Game,
   GameInfo,
   IpcClient,
+  ItemSetSummary,
   NamedSetSummary,
   PickRequest,
   RestoreError,

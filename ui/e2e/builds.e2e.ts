@@ -5,18 +5,23 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { Locator, Page } from "@playwright/test";
-import { clickBuildsToolbar, openSavedBuild, saveBuildAs, savedBuildRow } from "./saved-builds";
+import {
+  clickBuildsToolbar,
+  openSavedBuild,
+  saveBuildAs,
+  savedBuildRow,
+} from "./helpers/saved-builds";
 import {
   discardToNewBuild,
   expectHeader,
   makeDirtyViaBandit,
   openLoadedBuild,
   openTab,
-  renameActiveSet,
   submitImportText,
   triggerNewBuild,
 } from "./support";
 import { expect, test } from "@playwright/test";
+import { renameActiveSet, selectTreeSpec, treeSpecSelect } from "./helpers/set-support";
 
 async function openBuilds(page: Page): Promise<Locator> {
   await page.getByRole("button", { name: "Builds" }).click();
@@ -99,16 +104,15 @@ test("saves unsaved changes before a new build", async ({ page }) => {
 test("switches to a loadout of sets with the same title", async ({ page }) => {
   await openLoadedBuild(page);
   await openTab(page, "Tree");
-  const specs = page.getByRole("combobox", { name: /^Tree Spec/u });
-  await specs.selectOption("2");
+  await selectTreeSpec(page, "second");
   await renameActiveSet(page, "Tree Spec", "Set 2");
-  await specs.selectOption("1");
+  await selectTreeSpec(page, "first");
 
   const loadouts = page.getByRole("combobox", { name: "Loadouts" });
   await expect(loadouts.locator("option:checked")).toHaveText("Default");
   await loadouts.selectOption({ label: "Set 2" });
   await expect(loadouts.locator("option:checked")).toHaveText("Set 2");
-  await expect(specs).toHaveValue("2");
+  await expect(treeSpecSelect(page)).toHaveText("Set 2");
 });
 
 test("shares an item with another build", async ({ page }) => {

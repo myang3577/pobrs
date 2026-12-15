@@ -6,13 +6,13 @@
 
 import {
   equipCustomItem,
-  exerciseSetCrud,
   expectSidebarStat,
   openBuildOnTab,
   openLoadedPoe2Build,
   openTab,
 } from "../support";
 import { expect, test } from "@playwright/test";
+import { exerciseSetCrud } from "../helpers/set-support";
 
 const CUSTOM_BELT_TEXT = "Rarity: RARE\nTitan Sash\nHeavy Belt\n+90 to maximum Life";
 const DUPLICATED_POOL_COUNT = 2;

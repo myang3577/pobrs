@@ -23,6 +23,7 @@ import { TreeToolbar } from "../TreeToolbar";
 import type { TreeToolbarProps } from "../TreeToolbar";
 import { createElement } from "react";
 import { installFakeCanvas } from "../../../testing/fake-canvas";
+import { selectTreeSpec } from "../../../tabs/sets/set-test-support";
 
 function noop(): void {
   // The tests do not use the handlers.
@@ -249,7 +250,7 @@ describe("tree reset", () => {
       HTMLButtonElement,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "New Tree Spec" }));
+    selectTreeSpec("second");
     await vi.waitFor(() => {
       expect(screen.queryByRole("button", { name: "Confirm reset tree" })).toBeNull();
     });

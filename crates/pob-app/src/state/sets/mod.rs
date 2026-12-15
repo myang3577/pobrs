@@ -22,6 +22,8 @@ mod loadout_manage_tests;
 mod loadout_tests;
 mod named_loadouts;
 mod order;
+mod shared_items;
+pub use shared_items::SharedItemSet;
 #[cfg(test)]
 mod order_tests;
 mod spec_rows;

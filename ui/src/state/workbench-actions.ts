@@ -8,12 +8,14 @@ import type { Banners } from "./use-banners";
 import type { BuildPlannerCommands } from "../backend/types/build-files";
 import { GAME_LABELS } from "../shared/game-labels";
 import type { SavedBuilds } from "./saved-builds/use-saved-builds";
+import type { SharedItemSetCommands } from "../backend/build-files/item-sets/types";
 import { useMemo } from "react";
 import { useSavedBuilds } from "./saved-builds/use-saved-builds";
 
 type WorkbenchQueries = Pick<
   IpcClient,
   | keyof BuildPlannerCommands
+  | Exclude<keyof SharedItemSetCommands, "addSharedItemSet">
   | "availableItemAffixes"
   | "closeApp"
   | "deleteSharedItem"
@@ -112,6 +114,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     cruciblePreview: async (...args) => client.cruciblePreview(...args),
     deleteSharedItem: async (...args) => client.deleteSharedItem(...args),
     downloadBuildLink: async (...args) => client.downloadBuildLink(...args),
+    editSharedItemSet: async (change) => client.editSharedItemSet(change),
     exportActiveTreeUrl: async () => client.exportActiveTreeUrl(),
     exportBuildPlannerFile: async (...args) => client.exportBuildPlannerFile(...args),
     exportBuildPlannerLoadouts: async (...args) => client.exportBuildPlannerLoadouts(...args),
@@ -131,6 +134,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     listMonsters: async (...args) => client.listMonsters(...args),
     listRares: async (...args) => client.listRares(...args),
     listRunes: async (...args) => client.listRunes(...args),
+    listSharedItemSets: async (game) => client.listSharedItemSets(game),
     listSharedItems: async () => client.listSharedItems(),
     listTreeSpecRows: async () => client.listTreeSpecRows(),
     listUniques: async (...args) => client.listUniques(...args),
@@ -142,6 +146,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     rankGems: async (...args) => client.rankGems(...args),
     rankItems: async (...args) => client.rankItems(...args),
     shareItem: async (...args) => client.shareItem(...args),
+    shareItemSet: async (id, position) => client.shareItemSet(id, position),
     takeOpenedLinks: async () => client.takeOpenedLinks(),
     timelessFallbackWeights: async (...args) => client.timelessFallbackWeights(...args),
     timelessFinderCatalog: async (...args) => client.timelessFinderCatalog(...args),

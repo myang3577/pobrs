@@ -4,15 +4,10 @@
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import {
-  exerciseSetCrud,
-  expectSidebarStat,
-  openBuildOnTab,
-  openLoadedBuild,
-  openTab,
-} from "./support";
 import { expect, test } from "@playwright/test";
-import { saveBuildAs } from "./saved-builds";
+import { expectSidebarStat, openBuildOnTab, openLoadedBuild, openTab } from "./support";
+import { exerciseSetCrud } from "./helpers/set-support";
+import { saveBuildAs } from "./helpers/saved-builds";
 
 test("filters and sorts the StatInspector", async ({ page }) => {
   await openLoadedBuild(page);

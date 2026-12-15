@@ -6,6 +6,7 @@
 import type { BuildItemView, BuildView, JewelItemView } from "../types";
 import { parseMockItemControls, parseMockItemCraftState } from "./item-controls";
 import { compatibleSlotsForItem } from "../../header/item-slots";
+import { itemTitleFromRaw } from "./items/item-title";
 
 const PLAIN_JEWEL_BASES: ReadonlySet<string> = new Set(["Diamond", "Emerald", "Ruby", "Sapphire"]);
 const NON_JEWEL_TYPES: ReadonlySet<string> = new Set([
@@ -16,23 +17,6 @@ const NON_JEWEL_TYPES: ReadonlySet<string> = new Set([
   "Ring",
   "Talisman",
 ]);
-
-function itemTitleFromRaw(raw: string): string {
-  const lines: string[] = [];
-  for (const rawLine of raw.split("\n")) {
-    const line = rawLine.trim();
-    if (line === "--------") {
-      break;
-    }
-    if (line !== "" && !line.startsWith("Item Class:") && !line.startsWith("Rarity:")) {
-      lines.push(line);
-      if (lines.length === 2) {
-        break;
-      }
-    }
-  }
-  return lines.join(" — ") || "Custom Item";
-}
 
 function headerLineIsJewel(line: string): boolean {
   if (
@@ -191,18 +175,26 @@ function equipPoolItem(build: BuildView, itemId: number, slot: string): BuildVie
   return { ...build, all_items, items: [...withoutPrev, nextEquipped] };
 }
 
+function copyPoolItem(
+  source: BuildItemView,
+  id: number,
+  usedInSets: readonly number[],
+): BuildItemView {
+  return {
+    ...source,
+    equipped_slot: null,
+    id,
+    used_in_sets: usedInSets,
+    used_in_specs: [],
+  };
+}
+
 function duplicatePoolItem(build: BuildView, itemId: number): BuildView {
   const source = build.all_items.find((item) => item.id === itemId);
   if (source === undefined) {
     throw new Error(`item ${itemId} not found in the active build`);
   }
-  const copy: BuildItemView = {
-    ...source,
-    equipped_slot: null,
-    id: nextItemId(build.all_items),
-    used_in_sets: [],
-    used_in_specs: [],
-  };
+  const copy = copyPoolItem(source, nextItemId(build.all_items), []);
   const all_items = [...build.all_items, copy];
   return { ...build, all_items, jewel_items: syncJewelItems(all_items) };
 }
@@ -281,13 +273,14 @@ function deleteItem(build: BuildView, itemId: number): BuildView {
 
 export {
   addItem,
+  copyPoolItem,
   deleteItem,
   duplicatePoolItem,
   equipPoolItem,
   isMockJewelText,
-  itemTitleFromRaw,
   nextItemId,
   syncJewelItems,
   updateItemById,
 };
+export { itemTitleFromRaw } from "./items/item-title";
 export { moveItem } from "./items/item-order";

@@ -13,7 +13,7 @@ import {
   openTab,
   submitImportText,
 } from "./support";
-import { saveBuildAs } from "./saved-builds";
+import { saveBuildAs } from "./helpers/saved-builds";
 
 const OTHER_XML = '<PathOfBuilding><Build level="42" className="Marauder"/></PathOfBuilding>';
 

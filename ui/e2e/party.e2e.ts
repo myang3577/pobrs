@@ -12,7 +12,7 @@ import {
   openTab,
   triggerNewBuild,
 } from "./support";
-import { openSavedBuild, saveBuildAs } from "./saved-builds";
+import { openSavedBuild, saveBuildAs } from "./helpers/saved-builds";
 
 /** What a support exports: Vitality that gives 1000 maximum Life. */
 const SUPPORT = `<PathOfBuilding><Party><ExportedBuffs name="Aura">Vitality

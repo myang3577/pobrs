@@ -81,9 +81,9 @@ test("manages passive trees and switches them with the keyboard", async ({ page 
   const specs = page.getByRole("combobox", { name: /^Tree Spec/u });
   await canvas.focus();
   await page.keyboard.press("ArrowDown");
-  await expect(specs).toHaveValue("2");
+  await expect(specs).toHaveText("Tree 2");
   await page.keyboard.press("ArrowUp");
-  await expect(specs).toHaveValue("1");
+  await expect(specs).toHaveText("Default");
   await page.keyboard.press("Control+f");
   await expect(page.getByRole("searchbox", { name: "Search nodes" })).toBeFocused();
 
@@ -93,32 +93,40 @@ test("manages passive trees and switches them with the keyboard", async ({ page 
   const rows = manager.getByRole("option");
   await expect(rows.nth(0)).toHaveText(/Default .*\(Current\)/u);
   await rows.nth(1).hover();
-  await expect(manager.getByRole("tooltip")).toContainText("Gold required to switch to this tree.");
+  await expect(manager.getByRole("tooltip")).toHaveCount(0);
   await rows.nth(1).dblclick();
   await expect(rows.nth(1)).toHaveText(/Tree 2 .*\(Current\)/u);
 
   await manager.getByRole("button", { exact: true, name: "Copy" }).click();
-  await manager.getByLabel("New title for Tree").fill("Leveling");
-  await manager.getByRole("button", { name: "Save" }).click();
+  const copy = page.getByRole("dialog", { name: "Copy Tree" });
+  await copy.getByLabel("Enter name for this passive tree:").fill("Leveling");
+  await copy.getByRole("button", { name: "Save" }).click();
   await expect(rows.nth(2)).toHaveText(/Leveling/u);
   await expect(rows.nth(2)).toHaveAttribute("aria-selected", "true");
 
-  await manager.getByRole("button", { name: "Move up" }).click();
+  await rows.nth(2).dragTo(rows.nth(1));
   await expect(rows.nth(1)).toHaveText(/Leveling/u);
   await expect(rows.nth(2)).toHaveText(/Tree 2 .*\(Current\)/u);
 
   const remove = manager.getByRole("button", { exact: true, name: "Delete" });
   await remove.click();
-  await manager.getByRole("button", { exact: true, name: "Cancel" }).click();
+  const confirm = page.getByRole("dialog", { name: "Delete Tree" });
+  await confirm.getByRole("button", { exact: true, name: "Cancel" }).click();
   await expect(rows).toHaveCount(3);
   await remove.click();
-  await manager.getByRole("button", { name: "Confirm delete tree" }).click();
+  await confirm.getByRole("button", { exact: true, name: "Delete" }).click();
   await expect(rows).toHaveCount(2);
 
   await manager.getByRole("button", { name: "Done" }).click();
   await expect(manager).toBeHidden();
-  await expect(specs).toHaveValue("2");
-  await specs.selectOption({ label: "Manage trees... (Ctrl+M)" });
+  await expect(specs).toHaveText("Tree 2");
+  await specs.click();
+  await page
+    .getByRole("listbox", { name: "Tree Spec" })
+    .getByRole("option", { exact: true, name: "Default" })
+    .hover();
+  await expect(page.getByRole("tooltip")).toContainText("Class: Marauder");
+  await page.getByRole("option", { name: "Manage trees... (Ctrl+M)" }).click();
   await expect(manager).toBeVisible();
 });
 

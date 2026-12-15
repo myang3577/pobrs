@@ -29,7 +29,18 @@ fn view_lists_sets_with_title_fallbacks() -> TestResult {
         sets.iter().map(|set| set.title.clone()).collect::<Vec<_>>()
     };
     assert_eq!(titles(&view.sets.tree_specs), ["Leveling", "Tree 2"]);
-    assert_eq!(titles(&view.sets.item_sets), ["Default", "Rings"]);
+    let item_titles: Vec<_> = view
+        .sets
+        .item_sets
+        .iter()
+        .map(|set| set.title.as_str())
+        .collect();
+    assert_eq!(item_titles, ["Default", "Rings"]);
+    assert_eq!(view.sets.item_sets[0].slots, [] as [String; 0]);
+    assert_eq!(
+        view.sets.item_sets[1].slots,
+        ["Ring 1: Doom Bite — Steel Ring"]
+    );
     assert_eq!(titles(&view.sets.skill_sets), ["Default", "Alt"]);
     assert_eq!(titles(&view.sets.config_sets), ["Default", "Power"]);
     assert_eq!(view.sets.active_spec, 1);

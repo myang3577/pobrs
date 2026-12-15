@@ -5,8 +5,9 @@
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { exerciseSetCrud, openSetManager, selectTreeSpec } from "../helpers/set-support";
+import { expect, test } from "@playwright/test";
 import {
-  exerciseSetCrud,
   expectCenteredNode,
   expectSidebarStat,
   isCanvasPainted,
@@ -16,9 +17,8 @@ import {
   readText,
   searchAndClickTreeNode,
 } from "../support";
-import { expect, test } from "@playwright/test";
 import { openLethalPrideSearch } from "./timeless-support";
-import { saveBuildAs } from "../saved-builds";
+import { saveBuildAs } from "../helpers/saved-builds";
 
 const RADIUS_JEWEL_TEXT = [
   "Rarity: UNIQUE",
@@ -145,17 +145,16 @@ test("allocates a Jewel Socket, slots a regular jewel, and slots a radius jewel"
 test("manages Tree Spec CRUD with independent per-spec allocations", async ({ page }) => {
   await openBuildOnTab(page, "Tree");
 
-  const specs = page.getByRole("combobox", { name: /^Tree Spec/u });
   await expect(page.getByText(/9 nodes · 4 allocated/u)).toBeVisible();
 
-  await specs.selectOption("2");
+  await selectTreeSpec(page, "second");
   await expect(page.getByText(/9 nodes · 1 allocated/u)).toBeVisible();
   await searchAndClickTreeNode(page, "normal 2", "normal 2");
   await expect(page.getByText(/9 nodes · 2 allocated/u)).toBeVisible();
 
-  await specs.selectOption("1");
+  await selectTreeSpec(page, "first");
   await expect(page.getByText(/9 nodes · 4 allocated/u)).toBeVisible();
-  await specs.selectOption("2");
+  await selectTreeSpec(page, "second");
   await expect(page.getByText(/9 nodes · 2 allocated/u)).toBeVisible();
 
   await exerciseSetCrud(page, "Tree Spec", {
@@ -171,29 +170,39 @@ test("exports and re-imports a passive skill tree URL in TreeTab", async ({ cont
   await openBuildOnTab(page, "Tree");
   await expect(page.getByText(/9 nodes · 4 allocated/u)).toBeVisible();
 
-  await page.getByRole("button", { name: "Tree URL" }).click();
-  const popover = page.getByRole("region", { name: "Tree URL tools" });
-  const exportedInput = popover.getByLabel("Exported tree URL");
+  const manager = await openSetManager(page, "Tree Spec");
+  await manager.getByRole("button", { name: "Export Tree" }).click();
+  const exportDialog = page.getByRole("dialog", { name: "Export Tree" });
+  const exportedInput = exportDialog.getByLabel("Passive tree link:");
   await expect(exportedInput).toHaveValue(/pathofexile\.com\/passive-skill-tree\//u);
   const exportedUrl = await exportedInput.inputValue();
 
-  await popover.getByRole("button", { name: "Copy Tree URL" }).click();
-  await expect(popover.getByRole("button", { name: "Copied" })).toBeVisible();
-  expect(await page.evaluate(async () => navigator.clipboard.readText())).toBe(exportedUrl);
+  await exportDialog.getByRole("button", { name: "Copy" }).click();
+  await expect
+    .poll(async () => page.evaluate(async () => navigator.clipboard.readText()))
+    .toBe(exportedUrl);
+  await exportDialog.getByRole("button", { name: "Done" }).click();
+  await manager.getByRole("button", { name: "Done" }).click();
 
   await searchAndClickTreeNode(page, "keystone", "keystone 6");
   await expect(page.getByText(/9 nodes · 4 allocated/u)).toBeHidden();
 
-  await popover.getByLabel("New tree name").fill("Imported tree");
-  await popover.getByLabel("Import tree URL").fill("https://example.com/not-a-tree");
-  await popover.getByRole("button", { name: "Import" }).click();
-  await expect(popover.getByRole("alert")).toContainText("invalid passive skill tree URL");
+  await openSetManager(page, "Tree Spec");
+  await manager.getByRole("button", { name: "Import Tree" }).click();
+  const importDialog = page.getByRole("dialog", { name: "Import Tree" });
+  await importDialog.getByLabel("Enter name for this passive tree:").fill("Imported tree");
+  const link = importDialog.getByLabel("Enter passive tree link:");
+  await link.fill("https://example.com/not-a-tree");
+  await importDialog.getByRole("button", { name: "Import" }).click();
+  await expect(importDialog.getByRole("alert")).toContainText("invalid passive skill tree URL");
 
-  await popover.getByLabel("Import tree URL").fill(exportedUrl);
-  await popover.getByRole("button", { name: "Import" }).click();
-  await expect(popover.getByRole("status")).toContainText(
-    "Imported passive tree URL as a new tree spec.",
-  );
+  await link.fill(exportedUrl);
+  await importDialog.getByRole("button", { name: "Import" }).click();
+  await expect(importDialog).toBeHidden();
+  await expect(
+    manager.getByRole("option", { name: /^Imported tree .*\(Current\)/u }),
+  ).toBeVisible();
+  await manager.getByRole("button", { name: "Done" }).click();
   await expect(page.getByText(/9 nodes · 4 allocated/u)).toBeVisible();
 });
 
@@ -205,7 +214,7 @@ test("compares two Tree Specs and displays the +N / -M compare legend", async ({
   await expect(page.getByLabel("Spec compare summary")).toHaveText("+0 / -3 nodes");
   await expect(isCanvasPainted(page.getByLabel("Passive tree"))).resolves.toBe(true);
 
-  await page.getByRole("combobox", { name: /^Tree Spec/u }).selectOption("2");
+  await selectTreeSpec(page, "second");
   await expect(page.getByLabel("Spec compare summary")).toBeHidden();
 
   await compareSelect.selectOption("1");

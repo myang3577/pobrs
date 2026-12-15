@@ -8,11 +8,19 @@ use pob_core::Game;
 use super::shared_items::SharedItemView;
 use crate::DesktopState;
 
-type TestResult = Result<(), Box<dyn std::error::Error>>;
+type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 const RING: &str = "Rarity: RARE\nDoom Bite\nSteel Ring\n+10 to Strength";
 
-struct TempDir(PathBuf);
+pub(super) struct TempDir(pub(super) PathBuf);
+
+impl TempDir {
+    pub(super) fn new(label: &str) -> TestResult<Self> {
+        let nanos = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+        let name = format!("pobrs_{label}_{}_{nanos}", std::process::id());
+        Ok(Self(std::env::temp_dir().join(name)))
+    }
+}
 
 impl Drop for TempDir {
     fn drop(&mut self) {
@@ -22,9 +30,7 @@ impl Drop for TempDir {
 
 #[test]
 fn an_item_of_one_build_can_go_into_another_build_of_the_game() -> TestResult {
-    let nanos = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
-    let name = format!("pobrs_shared_{}_{nanos}", std::process::id());
-    let dir = TempDir(std::env::temp_dir().join(name));
+    let dir = TempDir::new("shared_items")?;
     let launch = || DesktopState::new(dir.0.join("builds"), dir.0.join("settings.json"));
     let state = launch();
     state.new_build(Game::Poe1)?;

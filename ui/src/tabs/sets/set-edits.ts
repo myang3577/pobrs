@@ -4,10 +4,12 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BuildView, DuplicateSetInput, IpcClient, SetKind } from "../../backend/types";
+import type { SetOperations } from "./manager/set-prompts";
 
 type EditFn = (action: () => Promise<BuildView>) => Promise<boolean>;
 
 interface SetEdits {
+  readonly handleAddSharedItemSet: (id: number, position: number) => Promise<boolean>;
   readonly handleCreateSet: (
     kind: SetKind,
     title: string | null,
@@ -25,6 +27,8 @@ interface SetEdits {
 
 function createSetEdits(client: IpcClient, edit: EditFn): SetEdits {
   return {
+    handleAddSharedItemSet: async (id, position) =>
+      edit(async () => client.addSharedItemSet(id, position)),
     handleCreateSet: async (kind, title, activate) =>
       edit(async () => client.createSet(kind, title, activate)),
     handleDeleteSet: async (kind, setId) => edit(async () => client.deleteSet(kind, setId)),
@@ -39,5 +43,15 @@ function createSetEdits(client: IpcClient, edit: EditFn): SetEdits {
   };
 }
 
-export { createSetEdits };
+function setOperations(edits: SetEdits): SetOperations {
+  return {
+    onCreate: edits.handleCreateSet,
+    onDelete: edits.handleDeleteSet,
+    onDuplicate: edits.handleDuplicateSet,
+    onMove: edits.handleMoveSet,
+    onRename: edits.handleRenameSet,
+  };
+}
+
+export { createSetEdits, setOperations };
 export type { SetEdits };
