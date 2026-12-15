@@ -95,4 +95,16 @@ describe(drawTinted, () => {
 
     expect(made).toHaveLength(2);
   });
+
+  it("shares the silhouette of a part between its colors", () => {
+    const made = stubCanvasDocument();
+    const art = artOf("colors.png");
+    const small = tintedDraws(art, "#bb6600");
+    const large = tintedDraws(art, "#2222cc");
+    const [silhouette, smallColor, largeColor] = made;
+
+    expect(made).toHaveLength(3);
+    expect(small.map((draw) => draw.image)).toStrictEqual([silhouette, smallColor]);
+    expect(large.map((draw) => draw.image)).toStrictEqual([silhouette, largeColor]);
+  });
 });

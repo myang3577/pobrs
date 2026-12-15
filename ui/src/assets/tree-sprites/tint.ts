@@ -33,6 +33,25 @@ const GREEN = "#00ff00";
 
 /** The tinted layers of each art part, by tint and part. `undefined` without a 2D canvas. */
 const layerCache = new WeakMap<ArtImage, Map<string, readonly TintLayer[] | undefined>>();
+/**
+ * The black silhouette of each art part, by part. Every color tint of the part shares it, so a
+ * part in N colors keeps N + 1 canvases. `undefined` without a 2D canvas.
+ */
+const silhouetteCache = new WeakMap<ArtImage, Map<string, HTMLCanvasElement | undefined>>();
+
+/** The map of `image` in `cache`, made on first use. */
+function byImage<Value>(
+  cache: WeakMap<ArtImage, Map<string, Value>>,
+  image: ArtImage,
+): Map<string, Value> {
+  const map = cache.get(image) ?? new Map<string, Value>();
+  cache.set(image, map);
+  return map;
+}
+
+function rectKey(rect: ImageRect): string {
+  return `${rect.sx},${rect.sy},${rect.sw},${rect.sh}`;
+}
 
 /** A canvas with the part of the art alone, at its pixel size. */
 function partCanvas(image: ArtImage, rect: ImageRect): Made | undefined {
@@ -84,6 +103,20 @@ function colorOnBlack(image: ArtImage, rect: ImageRect, color: string): Made | u
   return made;
 }
 
+/** The black silhouette of the part of the art, made on first use. */
+function silhouetteOf(image: ArtImage, rect: ImageRect): HTMLCanvasElement | undefined {
+  const byRect = byImage(silhouetteCache, image);
+  const key = rectKey(rect);
+  if (!byRect.has(key)) {
+    const made = partCanvas(image, rect);
+    if (made !== undefined) {
+      fillWith(made, BLACK, "source-in");
+    }
+    byRect.set(key, made?.canvas);
+  }
+  return byRect.get(key);
+}
+
 /**
  * A color tint changes the channels by different amounts. One canvas cannot hold the result
  * without a pixel read, which art from the asset protocol forbids. Two draws give the exact
@@ -95,14 +128,16 @@ function colorLayers(
   rect: ImageRect,
   color: string,
 ): readonly TintLayer[] | undefined {
-  const silhouette = partCanvas(image, rect);
-  const tinted = colorOnBlack(image, rect, color);
-  if (silhouette === undefined || tinted === undefined) {
+  const silhouette = silhouetteOf(image, rect);
+  if (silhouette === undefined) {
     return undefined;
   }
-  fillWith(silhouette, BLACK, "source-in");
+  const tinted = colorOnBlack(image, rect, color);
+  if (tinted === undefined) {
+    return undefined;
+  }
   return [
-    { composite: "source-over", source: silhouette.canvas },
+    { composite: "source-over", source: silhouette },
     { composite: "lighter", source: tinted.canvas },
   ];
 }
@@ -127,9 +162,8 @@ function tintLayers(
   rect: ImageRect,
   tint: Tint,
 ): readonly TintLayer[] | undefined {
-  const byKey = layerCache.get(image) ?? new Map<string, readonly TintLayer[] | undefined>();
-  layerCache.set(image, byKey);
-  const key = `${tint}:${rect.sx},${rect.sy},${rect.sw},${rect.sh}`;
+  const byKey = byImage(layerCache, image);
+  const key = `${tint}:${rectKey(rect)}`;
   if (!byKey.has(key)) {
     byKey.set(key, makeLayers(image, rect, tint));
   }
