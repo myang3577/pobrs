@@ -23,6 +23,7 @@ fn radius(nodes: Vec<u32>) -> JewelRadiusHighlight {
         item_name: "Jewel".to_owned(),
         inner_radius: 0.0,
         outer_radius: 1.0,
+        increased: false,
         affected_nodes: nodes,
     }
 }

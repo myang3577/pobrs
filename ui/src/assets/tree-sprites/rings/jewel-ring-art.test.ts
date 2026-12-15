@@ -10,7 +10,7 @@
 // Manifests are mutable test values that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { RADIUS_COLORS, RING_TURN, SOCKETED_RING_ALPHA, drawJewelRingArt } from "./jewel-ring-art";
+import { RING_SPEED, RING_TURN, SOCKETED_RING_ALPHA, drawJewelRingArt } from "./jewel-ring-art";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadedSprites, manifestOf, treeNode } from "../sprite-fixtures";
 import { recordingCanvas, stubCanvasDocument } from "../recording-canvas";
@@ -25,10 +25,14 @@ const SCALE = 0.5;
 const SOCKET = treeNode(1, { kind: "socket" });
 const RING_PATH = "art/textures/interface/2d/2dart/uiimages/ingame/";
 
+/** Ten seconds after the start. Upstream then turns the rings by 0.7 * 10000 * 0.00003 rad. */
+const CLOCK = 10_000;
+const TURNED = RING_TURN * CLOCK * RING_SPEED;
+
 function sceneOf(jewel?: string): RingScene {
   return {
-    fixedRadii: { Large: 1800, Small: 960 },
     nodeById: new Map([[SOCKET.id, SOCKET]]),
+    ringClock: CLOCK,
     size: { height: 600, width: 800 },
     socketJewels: jewel === undefined ? undefined : new Map([[SOCKET.id, jewel]]),
     view: { offsetX: 400, offsetY: 300, scale: SCALE },
@@ -68,6 +72,13 @@ const POE2 = manifestOf("poe2", {
 });
 
 const SOCKETED = { hovered: false, inner: 0, nodeId: SOCKET.id, outer: 1800 };
+const HOVERED = {
+  color: "#bb6600",
+  hovered: true,
+  inner: 0,
+  nodeId: SOCKET.id,
+  outer: 960,
+} as const;
 
 describe(drawJewelRingArt, () => {
   it("draws the conqueror rings of a PoE 1 timeless jewel turned both ways at the outer radius", () => {
@@ -83,10 +94,19 @@ describe(drawJewelRingArt, () => {
     expect(
       canvas.images.map((call) => [call.src, call.rotation, call.dw, call.dx, call.alpha]),
     ).toStrictEqual([
-      ["ui/tree/PassiveSkillScreenTemplarJewelCircle1.png", -RING_TURN, 1800, -900, 0.7],
-      ["ui/tree/PassiveSkillScreenTemplarJewelCircle2.png", RING_TURN, 1800, -900, 0.7],
+      ["ui/tree/PassiveSkillScreenTemplarJewelCircle1.png", -TURNED, 1800, -900, 0.7],
+      ["ui/tree/PassiveSkillScreenTemplarJewelCircle2.png", TURNED, 1800, -900, 0.7],
     ]);
     expect(SOCKETED_RING_ALPHA).toBe(0.7);
+    expect(TURNED).toBeCloseTo(0.21);
+  });
+
+  it("draws the rings unturned without a clock, as upstream with animations off", () => {
+    const canvas = recordingCanvas();
+    const scene = { ...sceneOf("Militant Faith\nTimeless Jewel"), ringClock: undefined };
+    drawJewelRingArt(canvas.context, loadedSprites(POE1), [SOCKETED], scene);
+
+    expect(canvas.images.map((call) => call.rotation === 0)).toStrictEqual([true, true]);
   });
 
   it("draws the PoE 2 legion ring sprites of a Kalguur jewel from their sheet", () => {
@@ -97,8 +117,8 @@ describe(drawJewelRingArt, () => {
     expect(
       canvas.images.map((call) => [call.src, call.sx, call.sw, call.rotation, call.dw]),
     ).toStrictEqual([
-      ["tree/arrays/legion_572_572_0.png", 0, 562, -RING_TURN, 1800],
-      ["tree/arrays/legion_572_572_0.png", 572, 562, RING_TURN, 1800],
+      ["tree/arrays/legion_572_572_0.png", 0, 562, -TURNED, 1800],
+      ["tree/arrays/legion_572_572_0.png", 572, 562, TURNED, 1800],
     ]);
   });
 
@@ -108,16 +128,15 @@ describe(drawJewelRingArt, () => {
     drawJewelRingArt(canvas.context, loadedSprites(POE1), [ring], sceneOf("Cobalt Jewel"));
 
     expect(canvas.images.map((call) => [call.src, call.rotation, call.dw])).toStrictEqual([
-      ["ui/ShadedOuterRing.png", -RING_TURN, 1800],
-      ["ui/ShadedInnerRing.png", -RING_TURN, 900 * SCALE * 2 * 1.06],
+      ["ui/ShadedOuterRing.png", -TURNED, 1800],
+      ["ui/ShadedInnerRing.png", -TURNED, 900 * SCALE * 2 * 1.06],
     ]);
   });
 
-  it("draws a hovered fixed radius as `ring.png` in the color of the radius", () => {
+  it("draws a ring of the radius preview as `ring.png` in the color of the radius", () => {
     const made = stubCanvasDocument();
     const canvas = recordingCanvas();
-    const hovered = { hovered: true, inner: 0, nodeId: SOCKET.id, outer: 960 };
-    const plain = drawJewelRingArt(canvas.context, loadedSprites(POE1), [hovered], sceneOf());
+    const plain = drawJewelRingArt(canvas.context, loadedSprites(POE1), [HOVERED], sceneOf());
 
     expect(plain).toStrictEqual([]);
     const [silhouette, color] = made;
@@ -129,17 +148,16 @@ describe(drawJewelRingArt, () => {
     expect(silhouette?.recording.images.map((call) => call.src)).toStrictEqual(["ui/ring.png"]);
     expect(color?.recording.rects.at(-1)).toStrictEqual({
       composite: "multiply",
-      fill: RADIUS_COLORS["Small"],
+      fill: "#bb6600",
     });
   });
 
   it("returns the rings without art, which the caller draws as outlines", () => {
     const canvas = recordingCanvas();
-    const hovered = { hovered: true, inner: 0, nodeId: SOCKET.id, outer: 960 };
     const sprites = loadedSprites(manifestOf("poe1", {}), new Set(["ui/ShadedOuterRing.png"]));
-    const plain = drawJewelRingArt(canvas.context, sprites, [hovered, SOCKETED], sceneOf());
+    const plain = drawJewelRingArt(canvas.context, sprites, [HOVERED, SOCKETED], sceneOf());
 
-    expect(plain).toStrictEqual([hovered, SOCKETED]);
+    expect(plain).toStrictEqual([HOVERED, SOCKETED]);
     expect(canvas.images).toStrictEqual([]);
   });
 });

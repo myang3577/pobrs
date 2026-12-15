@@ -1,7 +1,8 @@
 //! Passive tree node positions and jewel radius membership (`PassiveTree.lua`, `Data.lua`).
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 
+use pob_data_gen::game_data::JewelRadiusDef;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeGroup, TreeNode};
 
 use crate::calc::cluster::is_child_expansion_socket;
@@ -16,30 +17,45 @@ const QUARTER_16: [f64; 4] = [0.0, 30.0, 45.0, 60.0];
 /// Angles in degrees of the first quarter of the 40-node orbits (10 and 45 degree steps).
 const QUARTER_40: [f64; 10] = [0.0, 10.0, 20.0, 30.0, 40.0, 45.0, 50.0, 60.0, 70.0, 80.0];
 
-/// Jewel radius ring: label, inner, and outer radius (`data.jewelRadii["3_16"]`).
-const JEWEL_RADII: [(&str, f64, f64); 5] = [
-    ("Small", 0.0, 960.0),
-    ("Medium", 0.0, 1440.0),
-    ("Large", 0.0, 1800.0),
-    ("Very Large", 0.0, 2400.0),
-    ("Massive", 0.0, 2880.0),
+/// Jewel radius ring: label, inner and outer radius, and preview color
+/// (`data.jewelRadii["3_16"]`).
+const JEWEL_RADII: [(&str, f64, f64, &str); 5] = [
+    ("Small", 0.0, 960.0, "#bb6600"),
+    ("Medium", 0.0, 1440.0, "#66ffcc"),
+    ("Large", 0.0, 1800.0, "#2222cc"),
+    ("Very Large", 0.0, 2400.0, "#c100ff"),
+    ("Massive", 0.0, 2880.0, "#0b9300"),
 ];
 
-/// Variable rings: size name, inner, and outer radius (`data.jewelRadii["3_16"]` 6 to 10).
-const VARIABLE_RINGS: [(&str, f64, f64); 5] = [
-    ("small", 960.0, 1320.0),
-    ("medium", 1320.0, 1680.0),
-    ("large", 1680.0, 2040.0),
-    ("very large", 2040.0, 2400.0),
-    ("massive", 2400.0, 2880.0),
+/// Variable rings: size name, inner and outer radius, and preview color
+/// (`data.jewelRadii["3_16"]` 6 to 10).
+const VARIABLE_RINGS: [(&str, f64, f64, &str); 5] = [
+    ("small", 960.0, 1320.0, "#d35400"),
+    ("medium", 1320.0, 1680.0, "#66ffcc"),
+    ("large", 1680.0, 2040.0, "#2222cc"),
+    ("very large", 2040.0, 2400.0, "#c100ff"),
+    ("massive", 2400.0, 2880.0, "#0b9300"),
 ];
 
-/// Fixed jewel radii (`Small` through `Massive`) in tree units (`data.jewelRadii["3_16"]`).
+/// All jewel radii in upstream `data.jewelRadii["3_16"]` order, in tree units: the fixed radii,
+/// then the `Variable` rings.
 #[must_use]
-pub fn fixed_jewel_radii() -> BTreeMap<String, f64> {
+pub fn jewel_radii() -> Vec<JewelRadiusDef> {
+    let radius = |label: &str, inner: f64, outer: f64, color: &str| JewelRadiusDef {
+        label: label.to_owned(),
+        inner,
+        outer,
+        color: color.to_owned(),
+        increased: false,
+    };
     JEWEL_RADII
         .iter()
-        .map(|&(label, _, outer)| (label.to_owned(), outer))
+        .map(|&(label, inner, outer, color)| radius(label, inner, outer, color))
+        .chain(
+            VARIABLE_RINGS
+                .iter()
+                .map(|&(_, inner, outer, color)| radius("Variable", inner, outer, color)),
+        )
         .collect()
 }
 
@@ -55,14 +71,14 @@ pub(super) fn jewel_ring(label: &str, lines: &[String]) -> Option<(f64, f64)> {
                 .strip_suffix(" ring")?;
             VARIABLE_RINGS
                 .iter()
-                .find(|(name, _, _)| *name == size)
-                .map(|&(_, inner, outer)| (inner, outer))
+                .find(|(name, ..)| *name == size)
+                .map(|&(_, inner, outer, _)| (inner, outer))
         });
     }
     JEWEL_RADII
         .iter()
-        .find(|(name, _, _)| *name == label)
-        .map(|&(_, inner, outer)| (inner, outer))
+        .find(|(name, ..)| *name == label)
+        .map(|&(_, inner, outer, _)| (inner, outer))
 }
 
 fn quarter_angle(quarter: &[f64], index: usize) -> Option<f64> {

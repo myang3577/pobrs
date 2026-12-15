@@ -26,34 +26,34 @@ interface RingArt {
   readonly inner: number;
   readonly outer: number;
   readonly hovered: boolean;
+  /** The color of a ring of the radius preview of a hovered socket. */
+  readonly color?: Tint;
 }
 
-/** What the rings draw around: the sockets, their jewels, and the fixed radii. */
+/** What the rings draw around: the sockets and their jewels. */
 interface RingScene {
   readonly nodeById: ReadonlyMap<number, TreeNodeView>;
   readonly view: ViewTransform;
   readonly size: Size;
   /** The item text of the jewel in each socket, by node ID. It picks the ring art. */
   readonly socketJewels?: ReadonlyMap<number, string> | undefined;
-  /** The fixed jewel radii, by size label. The label picks the color of a hovered ring. */
-  readonly fixedRadii: Readonly<Record<string, number>>;
+  /** The time in milliseconds that turns the ring art. 0 or absent draws it unturned. */
+  readonly ringClock?: number | undefined;
 }
 
-/** Upstream draws the first ring art turned by `-RING_TURN` and the second by `RING_TURN`. */
+/** Upstream turns the first ring art at `-RING_TURN` and the second at `RING_TURN` speed. */
 const RING_TURN = 0.7;
+/** Upstream `DrawImageRotated`: the angle is the speed times `GetTime() * 0.00003` radians. */
+const RING_SPEED = 0.00003;
+
+/** The angle of ring art that turns at `speed`, at the time `clock`. */
+function ringAngle(speed: number, clock: number | undefined): number {
+  return speed * (clock ?? 0) * RING_SPEED;
+}
 /** Upstream draws the inner ring a little outside the inner radius. */
 const INNER_RING_GROWTH = 1.06;
 /** Upstream draws the art of a socketed jewel with the tint `{ 1, 1, 1, 0.7 }`. */
 const SOCKETED_RING_ALPHA = 0.7;
-
-/** Upstream `Data.lua` `jewelRadii` colors of the fixed radii, by label. */
-const RADIUS_COLORS: Readonly<Record<string, Tint>> = {
-  Large: "#2222cc",
-  Massive: "#0b9300",
-  Medium: "#66ffcc",
-  Small: "#bb6600",
-  "Very Large": "#c100ff",
-};
 
 /** A shaded ring image with its flipped copy. */
 interface ShadedImages {
@@ -107,11 +107,12 @@ function drawShadedRing(
   ctx: CanvasRenderingContext2D,
   images: ShadedImages,
   center: Point,
-  radius: number,
+  ring: { readonly radius: number; readonly clock: number | undefined },
 ): void {
-  drawTurned(ctx, wholeRing(images.ring), center, radius, -RING_TURN);
+  const { clock, radius } = ring;
+  drawTurned(ctx, wholeRing(images.ring), center, radius, ringAngle(-RING_TURN, clock));
   if (images.flipped !== undefined) {
-    drawTurned(ctx, wholeRing(images.flipped), center, radius, RING_TURN);
+    drawTurned(ctx, wholeRing(images.flipped), center, radius, ringAngle(RING_TURN, clock));
   }
 }
 
@@ -139,18 +140,18 @@ function drawShadedRings(
   sprites: TreeSprites,
   ring: RingArt,
   center: Point,
-  scale: number,
+  turn: { readonly scale: number; readonly clock: number | undefined },
 ): boolean {
-  const outer = ring.outer * scale;
-  const inner = ring.inner * scale * INNER_RING_GROWTH;
+  const { clock, scale } = turn;
   const outerImages = shadedImages(sprites, "Outer");
   if (outerImages === undefined) {
-    return drawCircleSprite(ctx, sprites, center, outer);
+    return drawCircleSprite(ctx, sprites, center, ring.outer * scale);
   }
-  drawShadedRing(ctx, outerImages, center, outer);
+  drawShadedRing(ctx, outerImages, center, { clock, radius: ring.outer * scale });
+  const inner = ring.inner * scale * INNER_RING_GROWTH;
   const innerImages = shadedImages(sprites, "Inner");
   if (inner > 0 && innerImages !== undefined) {
-    drawShadedRing(ctx, innerImages, center, inner);
+    drawShadedRing(ctx, innerImages, center, { clock, radius: inner });
   }
   return true;
 }
@@ -161,29 +162,28 @@ function drawSocketArt(
   sprites: TreeSprites,
   ring: RingArt,
   center: Point,
-  art: { readonly scale: number; readonly socket: SocketRingArt },
+  art: {
+    readonly scale: number;
+    readonly clock: number | undefined;
+    readonly socket: SocketRingArt;
+  },
 ): boolean {
-  const { scale, socket } = art;
+  const { clock, scale, socket } = art;
   if (socket.kind === "none") {
     return true;
   }
   if (socket.kind === "conqueror") {
     const outer = ring.outer * scale;
-    drawTurned(ctx, socket.first, center, outer, -RING_TURN);
-    drawTurned(ctx, socket.second, center, outer, RING_TURN);
+    drawTurned(ctx, socket.first, center, outer, ringAngle(-RING_TURN, clock));
+    drawTurned(ctx, socket.second, center, outer, ringAngle(RING_TURN, clock));
     return true;
   }
-  return drawShadedRings(ctx, sprites, ring, center, scale);
-}
-
-/** The label of the fixed radius `outer`. */
-function labelOf(fixedRadii: Readonly<Record<string, number>>, outer: number): string | undefined {
-  return Object.entries(fixedRadii).find(([, radius]) => radius === outer)?.[0];
+  return drawShadedRings(ctx, sprites, ring, center, { clock, scale });
 }
 
 /**
- * Draws a fixed radius of a hovered socket as upstream does: `Assets/ring.png` in the color of
- * the radius. False when the image or the color is missing.
+ * Draws a ring of the radius preview of a hovered socket as upstream does: `Assets/ring.png` in
+ * the color of the radius. False when the image or the color is missing.
  */
 function drawHoverRing(
   ctx: CanvasRenderingContext2D,
@@ -193,8 +193,7 @@ function drawHoverRing(
   scene: RingScene,
 ): boolean {
   const image = uiImage(sprites, "ring");
-  const label = labelOf(scene.fixedRadii, ring.outer);
-  const tint = label === undefined ? undefined : RADIUS_COLORS[label];
+  const tint = ring.color;
   if (image === undefined || tint === undefined) {
     return false;
   }
@@ -220,7 +219,8 @@ function drawRing(
   ctx.save();
   ctx.globalAlpha = SOCKETED_RING_ALPHA;
   const socket = socketRingArt(sprites, scene.socketJewels?.get(ring.nodeId));
-  const drawn = drawSocketArt(ctx, sprites, ring, center, { scale: scene.view.scale, socket });
+  const art = { clock: scene.ringClock, scale: scene.view.scale, socket };
+  const drawn = drawSocketArt(ctx, sprites, ring, center, art);
   ctx.restore();
   return drawn;
 }
@@ -276,5 +276,5 @@ function drawConqueredMark(
   ctx.restore();
 }
 
-export { RADIUS_COLORS, RING_TURN, SOCKETED_RING_ALPHA, drawConqueredMark, drawJewelRingArt };
+export { RING_SPEED, RING_TURN, SOCKETED_RING_ALPHA, drawConqueredMark, drawJewelRingArt };
 export type { RingScene };

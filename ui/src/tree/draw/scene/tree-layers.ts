@@ -1,8 +1,8 @@
 // Canvas contexts and node sets are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { COLORS, drawMatches, drawNode, drawTree } from "./tree-draw";
-import { drawHoverJewelRings, withSpriteRadii } from "../../../assets/tree-sprites/sprite-pass";
+import { COLORS, drawMatches, drawNode, drawTreeBody } from "./tree-draw";
+import { drawJewelLayer, withSpriteRadii } from "../../../assets/tree-sprites/sprite-pass";
 import type { DrawState } from "./tree-draw";
 import type { TreeNodeView } from "../../../backend/types";
 import { drawHoverAnnotations } from "../annotations";
@@ -28,11 +28,12 @@ function baseStateOf(state: DrawState): DrawState {
 }
 
 /**
- * Draws the base layer: the whole tree without the marks of hover, path, refund, search, and
- * focus. It changes only when the tree, the build, or the view changes.
+ * Draws the base layer: the whole tree without the jewel rings, which turn, and the marks of
+ * hover, path, refund, search, and focus. It changes only when the tree, the build, or the view
+ * changes.
  */
 function drawTreeBase(ctx: CanvasRenderingContext2D, state: DrawState): void {
-  drawTree(ctx, baseStateOf(state));
+  drawTreeBody(ctx, baseStateOf(state));
 }
 
 /**
@@ -61,16 +62,17 @@ function interactiveNodes(state: DrawState, ends: ReadonlySet<number>): readonly
 }
 
 /**
- * Draws the marks of hover, path, refund, search, and focus above a copy of the base layer. Only
- * the nodes and edges that these marks change are drawn again, so a hover is fast.
+ * Draws the jewel rings and the marks of hover, path, refund, search, and focus above a copy of
+ * the base layer. Only the nodes and edges that these marks change are drawn again, so a hover
+ * or a turn of the rings is fast.
  */
 function drawTreeOverlay(ctx: CanvasRenderingContext2D, drawn: DrawState): void {
   const state = withSpriteRadii(drawn);
   const ends = drawPathEdges(ctx, state, COLORS);
-  drawHoverJewelRings(ctx, state);
   for (const node of interactiveNodes(state, ends)) {
     drawNode(ctx, state, node);
   }
+  drawJewelLayer(ctx, state);
   drawHoverAnnotations(ctx, state);
   drawRefundNodes(ctx, state);
   drawMatches(ctx, state);

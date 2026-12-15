@@ -1,9 +1,9 @@
 //! Passive node positions and jewel radius membership (`PassiveTree.lua` and `Data.lua`).
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::f64::consts::TAU;
 
-use pob_data_gen::game_data::GameDataBundle;
+use pob_data_gen::game_data::{GameDataBundle, JewelRadiusDef};
 use pob_data_gen::tree::{NodeKind, PassiveTreeData};
 
 /// Orbit radii of the `PoE` 2 tree (`constants.orbitRadii`) and the node count of each orbit
@@ -32,15 +32,11 @@ pub(super) fn fixed_radius_index(label: &str) -> Option<usize> {
     FIXED_LABELS.iter().position(|&name| name == label)
 }
 
-/// Fixed jewel radii (`Small`, `Medium`, `Large`, `Very Large`) in tree units, from the exported
+/// All jewel radii in upstream `data.jewelRadii["0_1"]` order, in tree units, from the exported
 /// game data.
 #[must_use]
-pub fn fixed_jewel_radii(data: &GameDataBundle) -> BTreeMap<String, f64> {
-    FIXED_LABELS
-        .iter()
-        .enumerate()
-        .filter_map(|(index, &label)| Some((label.to_owned(), ring(data, index)?.1)))
-        .collect()
+pub fn jewel_radii(data: &GameDataBundle) -> Vec<JewelRadiusDef> {
+    data.jewel_radii.clone()
 }
 
 /// Resolves the effective radius index for a non-unique Time-Lost jewel (`Data.lua`).

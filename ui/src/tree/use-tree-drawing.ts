@@ -8,10 +8,11 @@ import type { Game, TreeGraphView } from "../backend/types";
 import type { Size, ViewTransform } from "./tree-geometry";
 import { TreeArtContext, useTreeSprites } from "../assets/tree-sprites/tree-art";
 import { resizeBackingStore, useTreeFrameDrawer } from "./draw/scene/canvas-layers";
-import { useContext, useEffect, useMemo } from "react";
+import { ringClock, useRingTurns } from "./draw/scene/ring-animation";
+import { useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import type { DrawState } from "./draw/scene/canvas-layers";
-import type { JewelRadius } from "./draw/jewel-radius";
 import type { RefObject } from "react";
+import type { SocketRadius } from "./draw/radius/jewel-radius";
 import type { SpecCompareOverlay } from "./draw/refund";
 import type { TreeAnnotationIndex } from "./draw/annotations";
 import { useLockedDrawState } from "./path/locked-nodes";
@@ -25,7 +26,7 @@ interface TreeDrawing {
   readonly focusedId?: number | undefined;
   readonly hoverId: number | undefined;
   readonly game: Game;
-  readonly jewelRadii: ReadonlyMap<number, JewelRadius>;
+  readonly jewelRadii: ReadonlyMap<number, SocketRadius>;
   /** The mounted `PoE` 1 cluster jewel child sockets. */
   readonly clusterSockets: ReadonlySet<number>;
   readonly annotations?: TreeAnnotationIndex | undefined;
@@ -44,10 +45,30 @@ interface TreeDrawing {
   readonly size: Size;
 }
 
+type TreeFrame = Parameters<ReturnType<typeof useTreeFrameDrawer>>[1];
+
+/** The last frame that the canvas drew, which the ring animation draws again. */
+interface LastFrame {
+  readonly ctx: CanvasRenderingContext2D;
+  readonly frame: TreeFrame;
+}
+
+/** The frame at the current time of the rings. Its base layer stays. */
+function withRingClock(frame: TreeFrame): TreeFrame {
+  return { ...frame, state: { ...frame.state, ringClock: ringClock() } };
+}
+
 /** The draw state without hover, path, refund, search, and focus. A new state redraws the base. */
 type BaseDrawState = Omit<
   DrawState,
-  "currentMatchId" | "focusedId" | "hoverId" | "matches" | "path" | "pathStart" | "refund"
+  | "currentMatchId"
+  | "focusedId"
+  | "hoverId"
+  | "matches"
+  | "path"
+  | "pathStart"
+  | "refund"
+  | "ringClock"
 >;
 
 /** The base draw state. Its identity changes only when the base layer must draw again. */
@@ -135,6 +156,7 @@ function useTreeDrawing(
   const drawFrame = useTreeFrameDrawer();
   const pathSet = useMemo(() => new Set(path), [path]);
   const refundSet = useMemo(() => new Set(refund), [refund]);
+  const lastFrame = useRef<LastFrame | undefined>(undefined);
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
@@ -144,17 +166,23 @@ function useTreeDrawing(
     const ratio = window.devicePixelRatio || 1;
     resizeBackingStore(canvas, base.size, ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    const state = {
-      ...base,
-      currentMatchId,
-      focusedId,
-      hoverId,
-      matches,
-      path: pathSet,
-      pathStart: path[0],
-      refund: refundSet,
+    const frame = {
+      base,
+      ratio,
+      state: {
+        ...base,
+        currentMatchId,
+        focusedId,
+        hoverId,
+        matches,
+        path: pathSet,
+        pathStart: path[0],
+        refund: refundSet,
+        ringClock: ringClock(),
+      },
     };
-    drawFrame(ctx, { base, ratio, state });
+    lastFrame.current = { ctx, frame };
+    drawFrame(ctx, frame);
   }, [
     base,
     canvasRef,
@@ -167,6 +195,13 @@ function useTreeDrawing(
     pathSet,
     refundSet,
   ]);
+  const turnRings = useCallback(() => {
+    const last = lastFrame.current;
+    if (last !== undefined) {
+      drawFrame(last.ctx, withRingClock(last.frame));
+    }
+  }, [drawFrame]);
+  useRingTurns(base, turnRings);
 }
 
 export { useTreeDrawing };

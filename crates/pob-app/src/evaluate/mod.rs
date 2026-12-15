@@ -30,7 +30,7 @@ use pob_core::{
 };
 use pob_data_gen::constants::GameConstants;
 use pob_data_gen::display::DisplayData;
-use pob_data_gen::game_data::ConfigUsage;
+use pob_data_gen::game_data::{ConfigUsage, JewelRadiusDef};
 use pob_data_gen::tree::PassiveTreeData;
 use pob_poe1::calc::ReplacedJewel;
 pub use pob_poe2::calc::GroupSpiritReservation;
@@ -469,12 +469,12 @@ pub fn passive_tree_annotations(
     }
 }
 
-/// Returns the fixed jewel radii (size label to outer radius in tree units) for `bundle`.
+/// Returns all jewel radii of `bundle`, in upstream `data.jewelRadii` order and tree units.
 #[must_use]
-pub fn fixed_jewel_radii(bundle: &GameBundle) -> BTreeMap<String, f64> {
+pub fn jewel_radii(bundle: &GameBundle) -> Vec<JewelRadiusDef> {
     match bundle.game {
-        Game::Poe1 => pob_poe1::calc::fixed_jewel_radii(),
-        Game::Poe2 => pob_poe2::calc::fixed_jewel_radii(&bundle.data),
+        Game::Poe1 => pob_poe1::calc::jewel_radii(),
+        Game::Poe2 => pob_poe2::calc::jewel_radii(&bundle.data),
     }
 }
 

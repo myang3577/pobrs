@@ -71,6 +71,11 @@ pub struct JewelRadiusDef {
     pub inner: f64,
     /// Outer distance from the socket, with `PassiveTreeJewelDistanceMultiplier` applied.
     pub outer: f64,
+    /// Upstream `col` of the radius preview ring, as `#rrggbb`.
+    pub color: String,
+    /// Upstream `increased`: an upgraded Time-Lost jewel radius. The radius preview of a socket
+    /// shows these radii only for an upgraded jewel.
+    pub increased: bool,
 }
 
 /// Wire format. Converted to [`GameDataBundle`], which adds lookup indexes.
@@ -343,11 +348,19 @@ fn check_jewel_radii(game: Game, radii: &[JewelRadiusDef]) -> Result<(), String>
             || radius.inner < 0.0
             || radius.outer <= 0.0
             || radius.inner > radius.outer
+            || !is_hex_color(&radius.color)
         {
             return Err(format!("invalid jewel_radii[{index}]"));
         }
     }
     Ok(())
+}
+
+/// Whether `color` is a `#rrggbb` color.
+fn is_hex_color(color: &str) -> bool {
+    color
+        .strip_prefix('#')
+        .is_some_and(|hex| hex.len() == 6 && hex.bytes().all(|byte| byte.is_ascii_hexdigit()))
 }
 
 /// Checks that a `PoE` 2 bundle has exported default weapon attacks.

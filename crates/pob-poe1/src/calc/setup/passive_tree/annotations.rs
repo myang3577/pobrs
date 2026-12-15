@@ -154,6 +154,7 @@ fn jewel_radii(
                 item_name: parsed.name.clone(),
                 inner_radius: ring.0,
                 outer_radius: ring.1,
+                increased: false,
                 affected_nodes,
             })
         })

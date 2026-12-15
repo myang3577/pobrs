@@ -32,7 +32,7 @@ import { addItem, nextItemId } from "../item-pool";
 import type { MockTimelessJewel } from "./timeless-jewels";
 import type { TimelessFallbackWeightsRequest } from "../../types/timeless";
 import type { TimelessNodeAnnotation } from "../../tree-annotations";
-import { jewelRadiusOf } from "../../../tree/draw/jewel-radius";
+import { jewelRadiusOf } from "../../../tree/draw/radius/jewel-radius";
 import { powerPaths } from "../passive/power-paths";
 import { setTreeJewel } from "../jewels";
 

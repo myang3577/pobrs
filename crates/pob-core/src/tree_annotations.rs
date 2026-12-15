@@ -44,6 +44,9 @@ pub struct JewelRadiusHighlight {
     pub inner_radius: f64,
     /// Outer distance of the radius ring from the socket, in tree units.
     pub outer_radius: f64,
+    /// Whether the radius is an increased radius (`PoE` 2 upgraded Time-Lost jewels). The radius
+    /// preview of the socket then shows the increased radii.
+    pub increased: bool,
     /// Ids of the nodes inside the ring, in ascending order.
     pub affected_nodes: Vec<u32>,
 }

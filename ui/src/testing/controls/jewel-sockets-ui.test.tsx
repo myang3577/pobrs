@@ -109,6 +109,7 @@ describe("mock jewel radius annotations", () => {
     expect(socketed.tree_annotations.jewel_radii).toStrictEqual([
       {
         affected_nodes: [1, 2, 3, 4, 5, 6, 7],
+        increased: false,
         inner_radius: 0,
         item_name: titles.join(""),
         outer_radius: 1440,

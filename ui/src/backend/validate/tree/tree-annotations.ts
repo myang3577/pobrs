@@ -56,6 +56,7 @@ function parseJewelRadius(value: unknown, command: string, field: string): Jewel
   }
   return {
     affected_nodes: parseNumberArray(obj, "affected_nodes", command),
+    increased: expectBoolean(obj, "increased", command),
     inner_radius: inner,
     item_name: expectString(obj, "item_name", command),
     outer_radius: outer,

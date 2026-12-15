@@ -13,6 +13,7 @@ const ANNOTATIONS = {
   jewel_radii: [
     {
       affected_nodes: [11, 15],
+      increased: false,
       inner_radius: 0,
       item_name: "Ring Eye",
       outer_radius: 960,
