@@ -18,6 +18,7 @@ use pob_core::tree_url::{TreeUrlError, decode_tree_url, encode_tree_url_excludin
 use pob_data_gen::display::DisplayData;
 use pob_data_gen::tree::PassiveTreeData;
 
+pub(crate) use self::build_planner::gem_note;
 pub use self::build_planner::{
     BuildPlannerFile, BuildPlannerLoadout, BuildPlannerSets, BuildPlannerText, PlannerNote,
     PlannerNoteTarget, build_planner_default_dir, build_planner_display_path, build_planner_file,

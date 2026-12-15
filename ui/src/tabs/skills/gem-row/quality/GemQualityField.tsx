@@ -1,9 +1,9 @@
-import type { Game, GemView } from "../../../backend/types";
-import { GemLevelQualityField } from "./GemLevelQualityField";
+import type { Game, GemView } from "../../../../backend/types";
+import { GemLevelQualityField } from "../GemLevelQualityField";
 import { GemQualityTooltip } from "./GemQualityTooltip";
 import type { JSX } from "react";
-import { gemColorClass } from "../../../assets/ui-art/gem-tooltip/gem-tooltip-format";
-import { useHover } from "../preview/use-hover";
+import { gemColorClass } from "../../../../assets/ui-art/gem-tooltip/gem-color";
+import { useHover } from "../../preview/use-hover";
 
 const GEM_QUALITY_MIN = 0;
 const GEM_QUALITY_MAX = 100;

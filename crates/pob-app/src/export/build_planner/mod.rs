@@ -23,6 +23,7 @@ pub use self::loadouts::{
     BuildPlannerFile, BuildPlannerLoadout, build_planner_loadout_files, build_planner_loadouts,
 };
 pub use self::notes::build_planner_generated_item_text;
+pub(crate) use self::notes::gem_note;
 pub use self::paths::{
     build_planner_default_dir, build_planner_display_path, build_planner_loadout_path,
     build_planner_path,

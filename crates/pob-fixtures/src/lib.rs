@@ -318,6 +318,8 @@ pub fn complete_game_data(tables: Value) -> Value {
         "bases": [], "gems": [], "skills": [], "minions": {}, "uniques": [], "rares": [], "item_affixes": [],
         "config_options": config_options(game),
         "boss_skills": boss_skills(),
+        "stat_descriptions": {"scopes": {}, "value_names": {}},
+        "costs": costs(),
         "mod_scalability": {},
         "legion": {
             "nodes": [{"id": "vaal_keystone_1", "name": "Divine Flesh",
@@ -349,7 +351,9 @@ pub fn complete_game_data(tables: Value) -> Value {
         let game_id = gem["id"].clone();
         add_defaults(
             gem,
-            json!({"granted_effect_display_order": [], "listing": "listed", "game_id": game_id, "is_lineage": false}),
+            json!({"granted_effect_display_order": [], "listing": "listed", "game_id": game_id,
+                "is_lineage": false, "tag_string": "", "gem_type": null, "tier": null,
+                "weapon_requirements": null, "secondary_effect_name": null}),
         );
     }
     let runes = data.get_mut("runes").and_then(Value::as_array_mut);
@@ -366,6 +370,36 @@ pub fn complete_game_data(tables: Value) -> Value {
         complete_minion(minion, is_poe2);
     }
     data
+}
+
+/// The resources of skill costs of upstream `PoE` 2 `Data/Costs.lua`. They are a superset of those
+/// of `PoE` 1.
+fn costs() -> Value {
+    let costs = [
+        ("Mana", "{0} Mana", 1),
+        ("Life", "{0} Life", 1),
+        ("ES", "{0} Energy Shield", 1),
+        ("Rage", "{0} Rage", 1),
+        ("Ward", "{0} Runic Ward", 1),
+        ("ManaPercent", "{0}% Mana", 1),
+        ("LifePercent", "{0}% Life", 1),
+        ("WardPercent", "{0}% Runic Ward", 1),
+        ("UnreservedManaPercent", "{0}% Unreserved Mana ", 1),
+        ("ManaPerMinute", "{0} Mana per second", 60),
+        ("LifePerMinute", "{0} Life per second", 60),
+        ("ManaPercentPerMinute", "{0}% Mana per second", 60),
+        ("LifePercentPerMinute", "{0}% Life per second", 60),
+        ("ESPerMinute", "{0} Energy Shield per second", 60),
+        ("ESPercentPerMinute", "{0}% Energy Shield per second", 60),
+        ("ESPercent", "{0}% Energy Shield", 1),
+        ("RagePerMinute", "{0} Rage per second", 60),
+        ("WardPerMinute", "{0} Runic Ward per second", 60),
+        ("Soul", "{0} Souls Per Use", 1),
+    ];
+    costs
+        .iter()
+        .map(|(resource, text, divisor)| json!({"resource": resource, "text": text, "divisor": divisor}))
+        .collect()
 }
 
 /// Adds the fields of `defaults` that `object` lacks.
@@ -403,7 +437,8 @@ pub fn complete_skill(mut skill: Value) -> Value {
         "origin": "gem", "color": null, "quality_stats": [], "alt_quality_stats": [],
         "cast_time": null, "base_effectiveness": null, "incremental_effectiveness": null,
         "damage_effectiveness": null, "skill_types": [], "require_skill_types": [],
-        "add_skill_types": [], "exclude_skill_types": []});
+        "add_skill_types": [], "exclude_skill_types": [], "description": null,
+        "flavour_text": [], "legacy": false, "hidden": false});
     add_defaults(&mut skill, defaults);
     skill
 }

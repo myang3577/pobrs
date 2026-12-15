@@ -13,7 +13,7 @@ import { GemChoiceTooltip } from "./list/GemChoiceTooltip";
 import { GemKindButtons } from "./GemKindButtons";
 import { GemSelectDropdown } from "./list/GemSelectDropdown";
 import type { GemSelectInput } from "./use-gem-select";
-import { gemColorClass } from "../../../assets/ui-art/gem-tooltip/gem-tooltip-format";
+import { gemColorClass } from "../../../assets/ui-art/gem-tooltip/gem-color";
 import { optionId } from "./list/option-id";
 import { useGemSelect } from "./use-gem-select";
 

@@ -8,8 +8,10 @@ use serde::{Deserialize, Serialize};
 pub enum GemBonusSource {
     /// The corruption of the gem (`PoE` 2).
     Corruption,
-    /// Modifiers of items and passives.
-    Modifiers,
+    /// Modifiers of the item that the gem is socketed in (`PoE` 1).
+    Item,
+    /// Other modifiers of items and passives.
+    Global,
     /// The color of the socket (`PoE` 1).
     Socket,
     /// Support gems.

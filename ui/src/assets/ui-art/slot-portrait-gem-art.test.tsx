@@ -3,7 +3,7 @@
 
 import type { GameAssetManifest, GemOption, GemView, ItemView } from "../../backend/types";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { gemRowTable, withChosenGemLevel } from "../../testing/fixtures/gem-row";
 import { imageSrcs, withManifest } from "./resolvers/test-helpers";
 import { DollSlot } from "../../tabs/items/doll/DollSlot";
@@ -156,6 +156,8 @@ describe("poE 2 gem hover artwork", () => {
     const name = screen.getByRole("combobox", { name: "Gem name of Arc" });
     fireEvent.mouseEnter(name);
     expect(container.querySelector(".gem-hover-preview .gem-hover-art")).not.toBeNull();
+    // The banner has no caption, so the gem name shows once: `getByText` throws on two.
+    expect(within(screen.getByRole("tooltip")).getByText("Arc")).toBeDefined();
     fireEvent.mouseLeave(name);
     expect(container.querySelector(".gem-hover-preview")).toBeNull();
   });

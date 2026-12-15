@@ -3,13 +3,8 @@
 // Sets and destructured tuples are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type {
-  GemCorruption,
-  GemState,
-  GroupGemStates,
-  InactiveGem,
-  SkillEffect,
-} from "../../../backend/types/gems";
+import type { GemCorruption, GroupGemStates, SkillEffect } from "../../../backend/types/gems";
+import type { GemState, InactiveGem } from "../../../backend/types/skills/group-states";
 import type { GemView, SkillGroupView } from "../../../backend/types";
 
 /** One line of the tooltip. `gem` lines have the gem color. A `separator` has no text. */

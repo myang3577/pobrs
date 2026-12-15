@@ -7,7 +7,7 @@ import { GemCountField } from "./GemCountField";
 import { GemEnabledToggle } from "./GemEnabledToggle";
 import { GemLevelQualityField } from "./GemLevelQualityField";
 import { GemNameCell } from "../gem-select/GemNameCell";
-import { GemQualityField } from "./GemQualityField";
+import { GemQualityField } from "./quality/GemQualityField";
 import type { GemSlotSource } from "../gem-select/GemNameCell";
 import type { JSX } from "react";
 import { NewGemCells } from "./NewGemCells";

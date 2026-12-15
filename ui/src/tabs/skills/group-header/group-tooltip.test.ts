@@ -4,12 +4,8 @@
 // Null values mirror Rust.
 /* oxlint-disable unicorn/no-null */
 
-import type {
-  GemState,
-  GroupGemStates,
-  InactiveGem,
-  SkillEffect,
-} from "../../../backend/types/gems";
+import type { GemState, InactiveGem } from "../../../backend/types/skills/group-states";
+import type { GroupGemStates, SkillEffect } from "../../../backend/types/gems";
 import { describe, expect, it } from "vitest";
 import type { SkillGroupView } from "../../../backend/types";
 import { VALID_BUILD_VIEW } from "../../../testing/fixtures/build-view";

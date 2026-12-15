@@ -42,7 +42,7 @@ pub use items::{
 pub use minions::{CompanionDef, MinionDef, MonsterCategory, MonsterDef};
 pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
 pub use skills::{
-    ConstantStat, GemColor, GemDef, GemListing, MinionItemSource, QualityStatDef, SideBar,
+    ConstantStat, CostDef, GemColor, GemDef, GemListing, MinionItemSource, QualityStatDef, SideBar,
     SkillDef, SkillLevelDef, SkillOrigin, SkillPartDef, StatLevelDef, StatSetDef, SupportedActor,
     SupportedSkills,
 };
@@ -56,6 +56,7 @@ pub use timeless_lut::TimelessLuts;
 pub use uniques::{FoulbornModDef, RareTemplateDef, UniqueItemDef};
 
 use crate::engine_tables::EngineTables;
+use crate::stat_descriptions::StatDescriptions;
 
 /// One `PoE` 2 jewel radius entry in upstream `data.jewelRadii["0_1"]` order, in tree units.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -104,6 +105,8 @@ struct RawGameDataBundle {
     unique_valid_bases: Option<BTreeMap<String, Vec<Vec<String>>>>,
     config_options: Vec<ConfigSection>,
     boss_skills: BTreeMap<String, BossSkillDef>,
+    costs: Vec<CostDef>,
+    stat_descriptions: StatDescriptions,
     mod_scalability: ModScalability,
     #[serde(default)]
     planner_mod_order: PlannerModOrder,
@@ -169,6 +172,10 @@ pub struct GameDataBundle {
     pub config_options: Vec<ConfigSection>,
     /// Boss skills by the value of the `presetBossSkills` option.
     pub boss_skills: BTreeMap<String, BossSkillDef>,
+    /// Resources of skill costs in upstream order (`Data/Costs.lua`).
+    pub costs: Vec<CostDef>,
+    /// Stat description scopes of the skills (`Data/StatDescriptions`).
+    pub stat_descriptions: StatDescriptions,
     /// Roll and magnitude rules of modifier lines.
     pub mod_scalability: ModScalability,
     /// Order of the explicit modifier lines of advanced copies of `PoE` 2 unique items.
@@ -383,6 +390,8 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             unique_valid_bases: raw.unique_valid_bases.unwrap_or_default(),
             config_options: raw.config_options,
             boss_skills: raw.boss_skills,
+            costs: raw.costs,
+            stat_descriptions: raw.stat_descriptions,
             mod_scalability: raw.mod_scalability,
             planner_mod_order: raw.planner_mod_order,
             cluster_jewels: raw.cluster_jewels,

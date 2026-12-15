@@ -3,7 +3,7 @@
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
 /* oxlint-disable unicorn/no-null */
 
-import type { ActiveSkillEffects, GemState, GroupGemStates, SkillEffect } from "../../types/gems";
+import type { ActiveSkillEffects, GroupGemStates, SkillEffect } from "../../types/gems";
 import {
   expectArray,
   expectBoolean,
@@ -67,13 +67,7 @@ function parseExplodeSources(
 /** Validates the gem states and the active skills of a skill group. */
 function parseGroupGemStates(value: unknown, command: string): GroupGemStates {
   const obj = expectRecord(value, command, "gem states");
-  const gems = expectArray(obj, "gems", command).map((entry): GemState => {
-    const state = parseGemState(entry, command);
-    if (state === null) {
-      throw invalidResponse(command, "expected a gem state");
-    }
-    return state;
-  });
+  const gems = expectArray(obj, "gems", command).map((entry) => parseGemState(entry, command));
   const skills = expectArray(obj, "active_skills", command);
   const explodeSources = parseExplodeSources(obj, command);
   const noSupports = obj["no_supports"] !== undefined && expectBoolean(obj, "no_supports", command);

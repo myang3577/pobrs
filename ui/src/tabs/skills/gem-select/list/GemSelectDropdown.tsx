@@ -11,7 +11,7 @@ import type { GemMark, GemSort } from "./gem-list";
 import type { JSX, KeyboardEvent, ReactNode, RefObject, SyntheticEvent, UIEvent } from "react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { GemOption } from "../../../../backend/types";
-import { gemColorClass } from "../../../../assets/ui-art/gem-tooltip/gem-tooltip-format";
+import { gemColorClass } from "../../../../assets/ui-art/gem-tooltip/gem-color";
 import { gemMark } from "./gem-list";
 import { optionId } from "./option-id";
 
