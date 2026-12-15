@@ -243,6 +243,8 @@ fn command_handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'sta
         edit::sets::rename_set,
         edit::sets::delete_set,
         edit::sets::move_set,
+        edit::sets::convert_tree_spec,
+        edit::sets::convert_all_tree_specs,
         edit::set_main_socket_group,
         edit::equip_custom_item,
         edit::update_item_text,

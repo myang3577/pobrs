@@ -48,32 +48,36 @@ function handleSearchKey(
 
 /**
  * The bar under the passive tree, in the order of the bottom bar of upstream `TreeTab.lua`: the
- * spec controls, the node search, "Find Timeless Jewel", and the node power controls.
+ * spec controls, the node search, "Find Timeless Jewel", and the node power controls. The convert
+ * bar of an older tree is above it.
  */
 function TreeToolbarView(props: TreeToolbarProps): JSX.Element {
   const { controls, query, onQuery, onNext, onPrev, searchInputRef, power } = props;
   return (
-    <div className="tree-toolbar">
-      {controls?.specs}
-      <label>
-        <span className="visually-hidden">Search nodes</span>
-        <input
-          ref={searchInputRef}
-          type="search"
-          placeholder="Search"
-          title={SEARCH_HELP}
-          value={query}
-          onChange={(event) => {
-            onQuery(event.target.value);
-          }}
-          onKeyDown={(event) => {
-            handleSearchKey(event, { onNext, onPrev });
-          }}
-        />
-      </label>
-      {controls?.finder}
-      {power !== undefined && <NodePowerControl power={power} />}
-    </div>
+    <>
+      {controls?.convert}
+      <div className="tree-toolbar">
+        {controls?.specs}
+        <label>
+          <span className="visually-hidden">Search nodes</span>
+          <input
+            ref={searchInputRef}
+            type="search"
+            placeholder="Search"
+            title={SEARCH_HELP}
+            value={query}
+            onChange={(event) => {
+              onQuery(event.target.value);
+            }}
+            onKeyDown={(event) => {
+              handleSearchKey(event, { onNext, onPrev });
+            }}
+          />
+        </label>
+        {controls?.finder}
+        {power !== undefined && <NodePowerControl power={power} />}
+      </div>
+    </>
   );
 }
 

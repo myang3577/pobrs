@@ -211,3 +211,28 @@ fn desktop_edit_loadout_manages_loadouts_and_reports_spec_info() -> TestResult {
     assert_eq!(deleted.sets.active_spec, 1);
     Ok(())
 }
+
+#[test]
+fn view_lists_the_tree_versions_and_convert_returns_the_converted_spec() -> TestResult {
+    let state = loaded_state()?;
+    state.import_build(SETS_XML)?;
+    let view = state.build_view()?.ok_or("missing view")?;
+    let versions = view.sets.tree_versions.ok_or("no tree versions")?;
+    let options: Vec<_> = versions.options.iter().map(|o| o.label.as_str()).collect();
+    assert_eq!(options, ["3.30"]);
+    assert_eq!(
+        (versions.active.as_str(), versions.target.as_str()),
+        ("3_30", "3_30")
+    );
+
+    let copied = state.convert_tree_spec("3_30", true)?;
+    assert_eq!(
+        (copied.sets.tree_specs.len(), copied.sets.active_spec),
+        (3, 2)
+    );
+    assert_eq!(copied.tree_version.as_deref(), Some("3_30"));
+    let all = state.convert_all_tree_specs("3_30")?;
+    assert_eq!(all.sets.tree_specs.len(), 3);
+    assert!(state.convert_tree_spec("3_25", false).is_err());
+    Ok(())
+}

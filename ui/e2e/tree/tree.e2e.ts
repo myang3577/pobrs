@@ -41,6 +41,8 @@ test("renders Canvas 2D passive tree, allocates via search, and undoes/redoes", 
   const canvas = page.getByLabel("Passive tree");
   await expect(canvas).toBeVisible();
   await expect(isCanvasPainted(canvas)).resolves.toBe(true);
+  await expect(page.getByRole("combobox", { name: "Tree version" })).toHaveValue("3_30");
+  await expect(page.getByRole("group", { name: "Older tree version" })).toHaveCount(0);
 
   const pointsBefore = await readText(page.locator(".tree-points"));
   await searchAndClickTreeNode(page, "keystone", "keystone 6");

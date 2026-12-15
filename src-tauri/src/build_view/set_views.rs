@@ -3,7 +3,9 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use pob_app::{GameBundle, loadout_spec_info, named_loadouts, older_tree_version};
+use pob_app::{
+    GameBundle, TreeVersions, loadout_spec_info, named_loadouts, older_tree_version, tree_versions,
+};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ItemSet};
 use serde::Serialize;
@@ -70,6 +72,8 @@ pub struct SetViews {
     pub tree_specs: Vec<TreeSpecSummary>,
     /// 1-based position of the active tree spec.
     pub active_spec: u32,
+    /// The tree versions of the version drop-down. `None` without game data.
+    pub tree_versions: Option<TreeVersions>,
     /// Item sets.
     pub item_sets: Vec<ItemSetSummary>,
     /// ID of the active item set.
@@ -176,6 +180,7 @@ pub(crate) fn set_views(
     };
     SetViews {
         active_spec: resolved(&tree_specs, doc.active_spec, |set| set.id),
+        tree_versions: bundle.map(|bundle| tree_versions(doc, bundle)),
         weapon_set,
         weapon_set_count,
         active_item_set,

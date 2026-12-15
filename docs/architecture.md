@@ -61,6 +61,8 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
 - **Pinned passive trees**: `docs/upstream-pins.toml` lists the tree versions that exports and
   releases contain, and the target version of new builds. These are the versions that the parity
   corpus verifies. A build of another tree version is an error that names the available versions.
+  The Tree tab converts a spec to another of these versions, as upstream `TreeTab:ConvertToVersion`
+  does.
 - **Complete game data**: A bundle that lacks a file, a field, or a constant does not load, and the
   error names what is missing. The typed constants of `pob-data-gen` list every constant that an
   engine reads. The desktop app shows the error on the Import tab. The large timeless jewel tables

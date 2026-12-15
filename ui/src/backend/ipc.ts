@@ -118,6 +118,9 @@ function createEditCommands(invoke: Invoke): EditCommands {
     addGem: async (input: AddGemInput) => edit("add_gem", { ...input }),
     addSkillGroup: async (label: string | null, slot: string | null) =>
       edit("add_skill_group", { label, slot }),
+    convertAllTreeSpecs: async (version: string) => edit("convert_all_tree_specs", { version }),
+    convertTreeSpec: async (version: string, keepOriginal: boolean) =>
+      edit("convert_tree_spec", { keepOriginal, version }),
     createSet: async (kind: SetKind, title: string | null, activate: boolean) =>
       edit("create_set", { activate, kind, title }),
     deleteSet: async (kind: SetKind, setId: number) => edit("delete_set", { kind, setId }),

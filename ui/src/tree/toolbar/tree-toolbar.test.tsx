@@ -11,6 +11,7 @@ function renderToolbar(search: { readonly onNext: () => void; readonly onPrev: (
   render(
     createElement(TreeToolbar, {
       controls: {
+        convert: createElement("p", {}, "This is an older tree version"),
         finder: createElement("button", { type: "button" }, "Find Timeless Jewel"),
         specs: createElement("button", { type: "button" }, "Reset Tree/Tattoos"),
       },
@@ -32,6 +33,12 @@ describe(TreeToolbar, () => {
       search,
       screen.getByRole("button", { name: "Find Timeless Jewel" }),
     ]);
+  });
+
+  it("puts the convert bar of an older tree above the bar", () => {
+    renderToolbar({ onNext: noop, onPrev: noop });
+    const convert = screen.getByText("This is an older tree version");
+    expect(convert.nextElementSibling?.className).toBe("tree-toolbar");
   });
 
   it("selects the next match with Enter and the previous one with Shift+Enter", () => {

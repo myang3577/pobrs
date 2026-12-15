@@ -26,6 +26,9 @@ mod shared_items;
 pub use shared_items::SharedItemSet;
 #[cfg(test)]
 mod order_tests;
+mod spec_convert;
+#[cfg(test)]
+mod spec_convert_tests;
 mod spec_rows;
 #[cfg(test)]
 mod spec_rows_tests;
@@ -40,6 +43,7 @@ pub use compare::{
 pub use loadout::LoadoutSelection;
 pub use loadout_manage::{LoadoutEdit, loadout_spec_info};
 pub use named_loadouts::{NamedLoadout, named_loadouts};
+pub use spec_convert::{TreeVersionOption, TreeVersions, tree_versions};
 pub use spec_rows::{SpecRefund, SpecSwitch, TreeSpecRow, TreeSpecTooltip, older_tree_version};
 
 /// Which set collection of a build a set-management operation targets.

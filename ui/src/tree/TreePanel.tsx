@@ -12,6 +12,7 @@ import { GemTooltipProvider } from "../assets/ui-art/gem-tooltip/GemTooltipProvi
 import type { JSX } from "react";
 import { TreeTab } from "./TreeTab";
 import type { TreeTabProps } from "./TreeTab";
+import type { TreeVersionControls } from "./toolbar/version/tree-version-controls";
 import type { Workbench } from "../state/use-workbench";
 import { useClassChange } from "../header/character/use-class-change";
 
@@ -39,6 +40,23 @@ function evaluatedTreeAnnotations(build: Build | undefined): Build["tree_annotat
     return undefined;
   }
   return build.tree_annotations;
+}
+
+/** The tree version drop-down and the convert bar. Absent without game data. */
+function treeVersionControls(
+  build: Build | undefined,
+  edits: Workbench["edits"],
+): TreeVersionControls | undefined {
+  if (build === undefined || build.tree_versions === null) {
+    return undefined;
+  }
+  return {
+    handleConvert: edits.handleConvertTreeSpec,
+    handleConvertAll: (version) => {
+      void edits.handleConvertAllTreeSpecs(version);
+    },
+    versions: build.tree_versions,
+  };
 }
 
 /** The Tree tab of the workbench. */
@@ -90,6 +108,7 @@ function TreePanel({
           void workbench.edits.handleResetTree();
         }}
         onRemoveTattoos={removeTattoosOf(build, workbench.edits)}
+        treeVersions={treeVersionControls(build, workbench.edits)}
         hasBuild={build !== undefined}
         savedView={
           build && {

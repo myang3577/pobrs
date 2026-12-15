@@ -4,6 +4,7 @@
 import type { CompareTreeSpecsFn, SpecCompareState } from "./use-spec-compare";
 import type { Game, TreeGraphView } from "../../../backend/types";
 import type { JSX, ReactNode } from "react";
+import { convertBarOf, versionSelectOf } from "../../toolbar/version/tree-version-controls";
 import type { LoadSpecTooltip } from "../../toolbar/specs/use-spec-tooltip";
 import { ResetTreeControl } from "./ResetTreeControl";
 import type { SpecManager } from "../../toolbar/specs/use-spec-manager";
@@ -13,6 +14,7 @@ import { TreeSpecBar } from "./TreeSpecBar";
 import type { TreeSpecHandlers } from "./TreeSpecBar";
 import { TreeSpecManager } from "../../toolbar/specs/TreeSpecManager";
 import type { TreeUrlTools } from "../../toolbar/specs/TreeSpecManager";
+import type { TreeVersionControls } from "../../toolbar/version/tree-version-controls";
 
 const INITIAL_VERSION = 0;
 
@@ -37,11 +39,17 @@ interface TreeBarControlsProps {
   readonly specManager: SpecManager;
   /** Loads the tooltip of a tree spec. */
   readonly loadSpecTooltip?: LoadSpecTooltip | undefined;
+  /** The "Version:" drop-down and the convert bar. Hidden without game data. */
+  readonly treeVersions?: TreeVersionControls | undefined;
+  /** Opens the "Tree Converted" message after "Convert to X" of the convert bar. */
+  readonly onTreeConverted: (label: string) => void;
 }
 
 /** The controls of the tree bar in the places of upstream `TreeTab`, around the node search. */
 interface TreeBarControls {
-  /** The spec drop-down, "Compare:", and the reset button, before the search. */
+  /** The bar above the tree bar while the active spec uses an older tree. */
+  readonly convert: ReactNode;
+  /** The spec drop-down, "Compare:", the reset button, and "Version:", before the search. */
   readonly specs: ReactNode;
   /** "Find Timeless Jewel", after the search. */
   readonly finder: ReactNode;
@@ -101,9 +109,10 @@ function renderFinder(props: TreeBarControlsProps, scope: string): JSX.Element |
 
 /** The controls of the tree bar, other than the search and the node power controls. */
 function treeBarControls(props: TreeBarControlsProps): TreeBarControls {
-  const { hasBuild, onResetTree, specs, tree } = props;
+  const { hasBuild, onResetTree, specs, tree, treeVersions } = props;
   const scope = `${props.buildGeneration}:${props.buildRevision}`;
   return {
+    convert: convertBarOf(treeVersions, props.onTreeConverted),
     finder: renderFinder(props, scope),
     specs: (
       <>
@@ -124,6 +133,7 @@ function treeBarControls(props: TreeBarControlsProps): TreeBarControls {
             onRemoveTattoos={props.onRemoveTattoos}
           />
         )}
+        {versionSelectOf(treeVersions)}
         {renderSpecManager(props)}
       </>
     ),

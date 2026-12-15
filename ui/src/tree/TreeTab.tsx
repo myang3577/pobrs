@@ -2,11 +2,13 @@
 
 import type { IpcClient, TreeGraphView, TreeSpecDiff } from "../backend/types";
 import type { TreeScene, TreeSceneInput } from "./draw/scene/use-tree-scene";
+import { useCallback, useState } from "react";
 import type { JSX } from "react";
 import { TreeArtContext } from "../assets/tree-sprites/tree-art";
 import type { TreeBarControlsProps } from "./overlay/tools/tree-bar-controls";
 import { TreeCanvas } from "./TreeCanvas";
 import type { TreeCanvasProps } from "./use-tree-interaction";
+import { TreeConvertedModal } from "./toolbar/version/TreeConvertedModal";
 import { treeBarControls } from "./overlay/tools/tree-bar-controls";
 import { useTreeScene } from "./draw/scene/use-tree-scene";
 import { useTreeSpecs } from "./toolbar/specs/use-tree-specs";
@@ -23,7 +25,7 @@ interface TreeTabProps
       | "specCompare"
       | "tree"
     >,
-    Omit<TreeBarControlsProps, "specCompare" | "specManager">,
+    Omit<TreeBarControlsProps, "onTreeConverted" | "specCompare" | "specManager">,
     TreeSceneInput {
   readonly tree: TreeGraphView | undefined;
   /** What a compared build of the Compare tab changes. It replaces the spec compare. */
@@ -34,12 +36,33 @@ interface TreeTabProps
 
 interface TreeTabView extends TreeScene {
   readonly specs: ReturnType<typeof useTreeSpecs>;
+  /**
+   * The version label of the open "Tree Converted" message. It lives above `TreeCanvas`, which
+   * remounts when the converted tree loads.
+   */
+  readonly convertedTo: string | undefined;
+  readonly handleConverted: (label: string) => void;
+  readonly handleCloseConverted: () => void;
 }
 
 function useTreeTabView(props: TreeTabProps): TreeTabView {
   const scene = useTreeScene(props);
   const specs = useTreeSpecs(props);
-  return { ...scene, specs };
+  const [convertedTo, setConvertedTo] = useState<string>();
+  const handleCloseConverted = useCallback(() => {
+    setConvertedTo(undefined);
+  }, []);
+  return { ...scene, convertedTo, handleCloseConverted, handleConverted: setConvertedTo, specs };
+}
+
+function convertedMessage(
+  convertedTo: string | undefined,
+  onClose: () => void,
+): JSX.Element | undefined {
+  if (convertedTo === undefined) {
+    return undefined;
+  }
+  return <TreeConvertedModal label={convertedTo} onClose={onClose} />;
 }
 
 /**
@@ -51,6 +74,7 @@ function TreeTab(props: TreeTabProps): JSX.Element {
   const view = useTreeTabView(props);
   const controls = treeBarControls({
     ...props,
+    onTreeConverted: view.handleConverted,
     specCompare: view.specs.compare,
     specManager: view.specs.manager,
   });
@@ -66,6 +90,7 @@ function TreeTab(props: TreeTabProps): JSX.Element {
             {controls.finder}
           </div>
         </div>
+        {convertedMessage(view.convertedTo, view.handleCloseConverted)}
       </section>
     );
   }
@@ -109,6 +134,7 @@ function TreeTab(props: TreeTabProps): JSX.Element {
           onStepSpec={view.specs.manager.handleStep}
         />
       </TreeArtContext>
+      {convertedMessage(view.convertedTo, view.handleCloseConverted)}
     </section>
   );
 }
