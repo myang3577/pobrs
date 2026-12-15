@@ -4,6 +4,7 @@
 
 import type { ImplicitGroupOption, ImplicitModOption } from "../../../../../backend/types";
 import type { JSX } from "react";
+import { implicitGroupKey } from "./use-implicit-dialog";
 
 const NONE = 0;
 
@@ -13,7 +14,7 @@ interface ImplicitPickerFieldsProps {
   readonly isVestigial: boolean;
   readonly selectedMod: ImplicitModOption | undefined;
   readonly sortedGroups: readonly ImplicitGroupOption[];
-  readonly onSelectGroup: (label: string) => void;
+  readonly onSelectGroup: (groupKey: string) => void;
   readonly onSelectMod: (modId: string) => void;
 }
 
@@ -31,19 +32,23 @@ function ImplicitPickerFields({
   if (isVestigial) {
     primaryLabel = "Modifier:";
   }
+  let groupValue = "";
+  if (activeGroup !== undefined) {
+    groupValue = implicitGroupKey(activeGroup);
+  }
   return (
     <>
       <label className="item-control-row">
         <span>{primaryLabel}</span>
         <select
-          value={activeGroup?.label ?? ""}
+          value={groupValue}
           disabled={sortedGroups.length === NONE}
           onChange={(event) => {
             onSelectGroup(event.target.value);
           }}
         >
           {sortedGroups.map((group) => (
-            <option key={group.label} value={group.label}>
+            <option key={implicitGroupKey(group)} value={implicitGroupKey(group)}>
               {group.label}
             </option>
           ))}

@@ -1,7 +1,11 @@
 // Test fixtures mirror Rust Option<T> null payloads and IPC numbers.
 /* oxlint-disable eslint/no-magic-numbers */
 
-import type { AddImplicitRequest, ItemImplicitOptions } from "../../../../../backend/types";
+import type {
+  AddImplicitRequest,
+  ImplicitGroupOption,
+  ItemImplicitOptions,
+} from "../../../../../backend/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { clickAndFlush, renderWithItemCards } from "../mod-dialog-test-support";
@@ -36,6 +40,14 @@ const ELDRITCH_OPTIONS: ItemImplicitOptions = {
     { groups: [], id: "custom", label: "Custom" },
   ],
 };
+
+/** A Vestigial group; Gloves have several uniques with this same modifier. */
+function rampageGroup(id: string, uniqueTitle: string): ImplicitGroupOption {
+  return {
+    label: "Rampage",
+    mods: [{ id, label: "Rampage", lines: ["Rampage"], unique_title: uniqueTitle }],
+  };
+}
 
 async function openImplicitDialog(
   itemId: number,
@@ -91,17 +103,8 @@ describe("addImplicitButton and AddImplicitDialog", () => {
       sources: [
         {
           groups: [
-            {
-              label: "+1 to Maximum Frenzy Charges",
-              mods: [
-                {
-                  id: "DivergentFrenzy",
-                  label: "+1 to Maximum Frenzy Charges",
-                  lines: ["+1 to Maximum Frenzy Charges"],
-                  unique_title: "Darkray Vectors",
-                },
-              ],
-            },
+            rampageGroup("DivergentRampageShadows", "Shadows and Dust"),
+            rampageGroup("DivergentRampageFlesh", "Flesh and Spirit"),
           ],
           id: "vestigial",
           label: "Vestigial",
@@ -111,9 +114,15 @@ describe("addImplicitButton and AddImplicitDialog", () => {
     };
     const { dialog, onAdd } = await openImplicitDialog(6, options);
     expect(within(dialog).queryByLabelText("Type:")).toBeNull();
-    expect(within(dialog).getByLabelText("Modifier:")).toBeDefined();
-    expect(within(dialog).getByText("Source: Darkray Vectors")).toBeDefined();
+    expect(within(dialog).getByText("Source: Shadows and Dust")).toBeDefined();
+    fireEvent.change(within(dialog).getByLabelText("Modifier:"), {
+      target: { value: "DivergentRampageFlesh" },
+    });
+    expect(within(dialog).getByText("Source: Flesh and Spirit")).toBeDefined();
     await clickAndFlush(within(dialog).getByRole("button", { name: "Add" }));
-    expect(onAdd).toHaveBeenCalledWith(6, { mod_id: "DivergentFrenzy", source: "vestigial" });
+    expect(onAdd).toHaveBeenCalledWith(6, {
+      mod_id: "DivergentRampageFlesh",
+      source: "vestigial",
+    });
   });
 });

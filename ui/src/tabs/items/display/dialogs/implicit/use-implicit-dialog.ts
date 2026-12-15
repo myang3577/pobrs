@@ -24,6 +24,14 @@ const EMPTY_GROUPS: readonly ImplicitGroupOption[] = [];
 const EMPTY_MODS: readonly ImplicitModOption[] = [];
 const EMPTY_SOURCES: readonly ImplicitSourceOptions[] = [];
 
+/**
+ * Identifies a group by its first tier, because Vestigial groups of different uniques can share a
+ * label.
+ */
+function implicitGroupKey(group: ImplicitGroupOption): string {
+  return group.mods[FIRST_INDEX]?.id ?? group.label;
+}
+
 function bestModScore(
   mods: readonly ImplicitModOption[],
   previews: ModPreviewMap,
@@ -88,7 +96,7 @@ function buildRequest(
 
 function previewIdsFor(
   source: ImplicitSourceOptions | undefined,
-  chosen: { readonly group: string; readonly modId: string },
+  chosen: { readonly groupKey: string; readonly modId: string },
   sortStat: string,
 ): readonly string[] {
   if (source === undefined || source.id === "custom") {
@@ -98,7 +106,8 @@ function previewIdsFor(
     return source.groups.flatMap((group) => group.mods.map((mod) => mod.id));
   }
   const group =
-    source.groups.find((entry) => entry.label === chosen.group) ?? source.groups[FIRST_INDEX];
+    source.groups.find((entry) => implicitGroupKey(entry) === chosen.groupKey) ??
+    source.groups[FIRST_INDEX];
   const mod = group?.mods.find((entry) => entry.id === chosen.modId) ?? group?.mods[FIRST_INDEX];
   if (mod === undefined) {
     return [];
@@ -129,7 +138,7 @@ interface ImplicitDialogState {
   readonly sortStat: string;
   readonly sortedGroups: readonly ImplicitGroupOption[];
   readonly sources: readonly ImplicitSourceOptions[];
-  readonly handleSelectGroup: (label: string) => void;
+  readonly handleSelectGroup: (groupKey: string) => void;
   readonly handleSelectMod: (modId: string) => void;
   readonly handleSelectSource: (id: ImplicitSourceId) => void;
   readonly handleCustomTextChange: (text: string) => void;
@@ -138,7 +147,7 @@ interface ImplicitDialogState {
 
 function useImplicitRanking(input: {
   readonly activeSource: ImplicitSourceOptions | undefined;
-  readonly chosen: { readonly group: string; readonly modId: string };
+  readonly chosen: { readonly groupKey: string; readonly modId: string };
   readonly itemId: number;
   readonly sortStat: string;
 }): {
@@ -172,7 +181,8 @@ function useImplicitRanking(input: {
     [changes, input.activeSource?.groups, input.sortStat, previews],
   );
   const activeGroup =
-    sortedGroups.find((entry) => entry.label === input.chosen.group) ?? sortedGroups[FIRST_INDEX];
+    sortedGroups.find((entry) => implicitGroupKey(entry) === input.chosen.groupKey) ??
+    sortedGroups[FIRST_INDEX];
   const groupMods = activeGroup?.mods ?? EMPTY_MODS;
   const selectedMod =
     groupMods.find((entry) => entry.id === input.chosen.modId) ?? groupMods[FIRST_INDEX];
@@ -191,10 +201,10 @@ function useImplicitDialogState(itemId: number): ImplicitDialogState {
   const { data: options, error: loadError } = useAsyncItemQuery(itemId, ctx?.itemImplicitOptions);
   const [chosen, setChosen] = useState<{
     readonly customText: string;
-    readonly group: string;
+    readonly groupKey: string;
     readonly modId: string;
     readonly source: ImplicitSourceId | undefined;
-  }>({ customText: "", group: "", modId: "", source: undefined });
+  }>({ customText: "", groupKey: "", modId: "", source: undefined });
   const [sortStat, setSortStat] = useState("");
   const sources = options?.sources ?? EMPTY_SOURCES;
   const activeSource = sources.find((entry) => entry.id === chosen.source) ?? sources[FIRST_INDEX];
@@ -207,14 +217,14 @@ function useImplicitDialogState(itemId: number): ImplicitDialogState {
     handleCustomTextChange: (customText) => {
       setChosen((prev) => ({ ...prev, customText }));
     },
-    handleSelectGroup: (group) => {
-      setChosen((prev) => ({ ...prev, group, modId: "" }));
+    handleSelectGroup: (groupKey) => {
+      setChosen((prev) => ({ ...prev, groupKey, modId: "" }));
     },
     handleSelectMod: (modId) => {
       setChosen((prev) => ({ ...prev, modId }));
     },
     handleSelectSource: (source) => {
-      setChosen((prev) => ({ ...prev, group: "", modId: "", source }));
+      setChosen((prev) => ({ ...prev, groupKey: "", modId: "", source }));
     },
     handleSortStatChange: setSortStat,
     request: buildRequest(activeSource, ranked.selectedMod, chosen.customText),
@@ -223,4 +233,4 @@ function useImplicitDialogState(itemId: number): ImplicitDialogState {
   };
 }
 
-export { useImplicitDialogState };
+export { implicitGroupKey, useImplicitDialogState };
