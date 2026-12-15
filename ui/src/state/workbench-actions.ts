@@ -18,6 +18,7 @@ type WorkbenchQueries = Pick<
   | Exclude<keyof SharedItemSetCommands, "addSharedItemSet">
   | "availableItemAffixes"
   | "checkBuildInput"
+  | "checkCustomModLines"
   | "closeApp"
   | "deleteSharedItem"
   | "listSharedItems"
@@ -45,6 +46,7 @@ type WorkbenchQueries = Pick<
   | "listBaseItems"
   | "listConfigOptions"
   | "listGems"
+  | "listModBrowserEntries"
   | "listMonsters"
   | "listRunes"
   | "listRares"
@@ -52,6 +54,7 @@ type WorkbenchQueries = Pick<
   | "listUniques"
   | "pickPath"
   | "previewConfigValue"
+  | "previewCustomModBlock"
   | "previewMasteryEffect"
   | "previewNodeAlone"
   | "rankAnoints"
@@ -109,6 +112,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     buildPlannerDisplayPath: async (...args) => client.buildPlannerDisplayPath(...args),
     buildPlannerFilePath: async (...args) => client.buildPlannerFilePath(...args),
     checkBuildInput: async (...args) => client.checkBuildInput(...args),
+    checkCustomModLines: async (...args) => client.checkCustomModLines(...args),
     closeApp: async () => client.closeApp(),
     clusterJewelAffixes: async (...args) => client.clusterJewelAffixes(...args),
     clusterJewelCatalog: async () => client.clusterJewelCatalog(),
@@ -137,6 +141,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     listBaseItems: async (...args) => client.listBaseItems(...args),
     listConfigOptions: async (...args) => client.listConfigOptions(...args),
     listGems: async (...args) => client.listGems(...args),
+    listModBrowserEntries: async (...args) => client.listModBrowserEntries(...args),
     listMonsters: async (...args) => client.listMonsters(...args),
     listRares: async (...args) => client.listRares(...args),
     listRunes: async (...args) => client.listRunes(...args),
@@ -147,6 +152,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     openBuildPlannerFolder: async (...args) => client.openBuildPlannerFolder(...args),
     pickPath: async (...args) => client.pickPath(...args),
     previewConfigValue: async (...args) => client.previewConfigValue(...args),
+    previewCustomModBlock: async (...args) => client.previewCustomModBlock(...args),
     previewMasteryEffect: async (...args) => client.previewMasteryEffect(...args),
     previewNodeAlone: async (...args) => client.previewNodeAlone(...args),
     rankAnoints: async (...args) => client.rankAnoints(...args),

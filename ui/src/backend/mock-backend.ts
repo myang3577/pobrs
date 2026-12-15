@@ -34,7 +34,6 @@ import {
 import {
   changeClass,
   createConfigMockCommands,
-  editParty,
   setCharacterChoices,
   setHeader,
   withClassState,
@@ -88,7 +87,7 @@ function recalculateNext(current: BuildView, edited: BuildView): BuildView {
   const recalculated = recalculate(
     withClassState(withInherited),
     baseStats,
-    demoTree(current.game),
+    current.evaluated ? demoTree(current.game) : undefined,
   );
   const synced = syncBuildTreeSpecUsage(copySetSnapshots(withInherited, recalculated));
   return syncBuildItemSetSlots(synced);
@@ -224,6 +223,7 @@ function createMockClient(): IpcClient {
   };
   return {
     isMock: true,
+    ...createConfigMockCommands({ edit, loaded: state.loaded, runPreview }),
     ...createItemMockCommands(edit, {
       activeGame: () => state.build?.game ?? state.activeGame,
       loaded: state.loaded,
@@ -256,7 +256,6 @@ function createMockClient(): IpcClient {
       },
     }),
     ...createTimelessMockCommands(treeTools),
-    ...createConfigMockCommands(edit, runPreview),
     newBuild: async (game) => startBuild(state, blankBuild(game, state.loaded.has(game))),
     compareItem: async (item, slot) =>
       runPreview((ctx) => compareItem(ctx.build, { item, slot }, ctx)),
@@ -276,7 +275,6 @@ function createMockClient(): IpcClient {
     setSecondaryAscendancy: async (id) => edit((build) => ({ ...build, secondary_ascendancy: id })),
     setCharacterChoices: async (input) => edit((build) => setCharacterChoices(build, input)),
     updateNotes: async (notes) => edit((build) => ({ ...build, notes })),
-    editParty: async (partyEdit) => edit((build) => editParty(build, partyEdit)),
     loadGameData: async (game, dir) => loadInto(state, game, dir),
     setViewState: async (change) => {
       state.build = withViewStateChange(state.history, requireBuild(state), change);

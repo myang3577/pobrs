@@ -228,7 +228,12 @@ export {
   parseCellBreakdown,
   parseOptionalStatBreakdown,
 } from "./calcs/breakdown";
-export { parseConfigPreview, parseConfigSections } from "./config";
+export {
+  parseConfigPreview,
+  parseConfigSections,
+  parseModBrowserEntries,
+  parseModLineSupport,
+} from "./config";
 export {
   parseItemDiffPreview,
   parseNodeDiffPreview,

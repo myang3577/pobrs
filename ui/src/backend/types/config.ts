@@ -67,6 +67,12 @@ interface CustomModBlockView {
   readonly text: string;
 }
 
+/** One supported modifier line shown in the Mod Browser, with its source categories. */
+interface ModBrowserEntry {
+  readonly text: string;
+  readonly sources: readonly string[];
+}
+
 /** A config value sent to `set_config_input`. */
 type ConfigValue =
   | { readonly type: "bool"; readonly value: boolean }
@@ -131,6 +137,7 @@ export type {
   ConfigValue,
   ConfigView,
   CustomModBlockView,
+  ModBrowserEntry,
   PartyBoxView,
   PartyCommands,
   PartyEdit,

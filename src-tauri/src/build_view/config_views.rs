@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use pob_app::ConfigSectionView;
+use pob_app::{ConfigSectionView, ModBrowserEntry, check_custom_mod_lines as check_lines};
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ConfigInput};
 use serde::Serialize;
@@ -156,4 +156,25 @@ pub(crate) async fn list_config_options(
         Ok(desktop.lock()?.list_config_options(game))
     })
     .await
+}
+
+#[tauri::command]
+pub(crate) async fn list_mod_browser_entries(
+    game: Game,
+    state: State<'_, DesktopState>,
+) -> Result<Vec<ModBrowserEntry>, String> {
+    run_blocking(state, move |desktop| {
+        Ok(desktop.lock()?.list_mod_browser_entries(game))
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn check_custom_mod_lines(
+    game: Game,
+    lines: Vec<String>,
+) -> Result<Vec<bool>, String> {
+    tauri::async_runtime::spawn_blocking(move || check_lines(game, &lines))
+        .await
+        .map_err(|err| format!("background task failed: {err}"))
 }

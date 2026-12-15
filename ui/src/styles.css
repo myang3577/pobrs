@@ -203,9 +203,7 @@ label.check {
 }
 
 .custom-mods {
-  flex-direction: column;
-  flex-wrap: nowrap;
-  align-items: flex-start;
+  display: block;
 }
 
 .calcs-tab-panel {
@@ -1594,6 +1592,204 @@ td {
 
 .point-summary-ascendancy {
   margin-left: 0.35rem;
+}
+
+.custom-mod-add-group {
+  margin: 0.4rem 0;
+}
+
+.custom-mod-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 0.4rem;
+}
+
+.custom-mod-header {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.custom-mod-delete {
+  color: var(--danger);
+  padding: 0.1rem 0.4rem;
+}
+
+.custom-mod-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.custom-mod-add {
+  white-space: nowrap;
+}
+
+.custom-mod-enable {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.custom-mod-tooltip {
+  left: auto;
+  right: 0;
+}
+
+.custom-mod-editor {
+  display: grid;
+  height: 80px;
+  min-height: 40px;
+  max-height: 600px;
+  overflow-y: auto;
+  resize: vertical;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--panel);
+}
+
+.custom-mod-editor > pre,
+.custom-mod-editor > textarea {
+  grid-area: 1 / 1;
+  margin: 0;
+  padding: 0.3rem 0.45rem;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 0.85rem;
+  letter-spacing: normal;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+  resize: none;
+  tab-size: 4;
+  white-space: pre-wrap;
+}
+
+.custom-mod-editor > textarea {
+  color: transparent;
+  caret-color: var(--text);
+}
+
+.custom-mod-line[data-status="supported"] {
+  color: var(--stat-mana);
+}
+
+.custom-mod-line[data-status="unsupported"] {
+  color: var(--stat-negative);
+}
+
+.mod-browser-list-wrap {
+  position: relative;
+}
+
+.mod-browser-list {
+  height: 454px;
+  max-height: 55vh;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+}
+
+.mod-browser-spacer {
+  position: relative;
+  width: 100%;
+}
+
+.mod-browser-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: block;
+  width: 100%;
+  padding: 0 0.5rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--stat-mana);
+  font-size: 0.85rem;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mod-browser-row:hover {
+  background: var(--panel-2);
+}
+
+.mod-browser-row[aria-selected="true"] {
+  background: var(--panel-2);
+  outline: 1px solid var(--accent);
+}
+
+.mod-browser-empty {
+  padding: 0.5rem;
+  color: var(--muted);
+}
+
+.mod-browser-sources {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  z-index: 20;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.8rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.mod-browser-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.mod-browser-search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.mod-browser-search-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.mod-browser-search-field > input {
+  flex: 1;
+}
+
+.mod-browser-actions {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.mod-browser-help {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
+.mod-browser-help-tooltip {
+  position: absolute;
+  bottom: calc(100% + 0.35rem);
+  z-index: 20;
+  width: min(32rem, 85vw);
+  padding: 0.5rem 0.7rem;
+  font-size: 0.85rem;
+  white-space: pre-line;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  pointer-events: none;
 }
 
 .builds-save {

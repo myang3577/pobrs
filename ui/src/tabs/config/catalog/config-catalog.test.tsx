@@ -122,28 +122,25 @@ describe("config options", () => {
 });
 
 describe("custom modifiers of the config tab", () => {
-  it("edits multi-block custom modifiers without flattening untouched blocks", async () => {
+  it("edits multi-block custom modifiers live without flattening untouched blocks", async () => {
     const client = await openConfig();
-    const apply = screen.getByRole<HTMLButtonElement>("button", { name: "Apply modifiers" });
-    expect(apply.disabled).toBe(true);
 
-    fireEvent.change(screen.getByLabelText("Block 1 title"), { target: { value: "Core" } });
-    fireEvent.change(screen.getByLabelText("Custom modifier lines"), {
+    fireEvent.change(screen.getByLabelText("Group 1 title"), { target: { value: "Core" } });
+    fireEvent.change(screen.getByLabelText("Core modifiers"), {
       target: { value: "+50 to maximum Life" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Add block" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add Mod Group" }));
 
     const second = screen.getByTestId("custom-mod-block-1");
-    fireEvent.change(within(second).getByLabelText("Block 2 title"), {
+    expect(within(second).getByLabelText<HTMLInputElement>("Group 2 title").value).toBe("Group 2");
+    fireEvent.change(within(second).getByLabelText("Group 2 title"), {
       target: { value: "Disabled Group" },
     });
     fireEvent.click(within(second).getByRole("checkbox", { name: "Enable Disabled Group" }));
-    fireEvent.change(within(second).getByLabelText("Custom modifier lines"), {
+    fireEvent.change(within(second).getByLabelText("Disabled Group modifiers"), {
       target: { value: "+999 to maximum Life" },
     });
 
-    expect(apply.disabled).toBe(false);
-    fireEvent.click(apply);
     await expectBlocks(client, [
       { enabled: true, text: "+50 to maximum Life", title: "Core" },
       { enabled: false, text: "+999 to maximum Life", title: "Disabled Group" },
@@ -155,12 +152,17 @@ describe("custom modifiers of the config tab", () => {
 
     // Removing the second block keeps the first block intact.
     const updatedSecond = screen.getByTestId("custom-mod-block-1");
-    fireEvent.click(within(updatedSecond).getByRole("button", { name: "Remove Disabled Group" }));
-    fireEvent.click(screen.getByRole("button", { name: "Apply modifiers" }));
+    fireEvent.click(within(updatedSecond).getByRole("button", { name: "Delete Disabled Group" }));
     await expectBlocks(client, [{ enabled: true, text: "+50 to maximum Life", title: "Core" }]);
+
+    // Deleting the last remaining block resets it to an empty Default block.
+    fireEvent.click(screen.getByRole("button", { name: "Delete Core" }));
+    await expectBlocks(client, []);
+    expect(screen.getByLabelText<HTMLInputElement>("Group 1 title").value).toBe("Default");
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Default modifiers").value).toBe("");
   });
 
-  it("forwards removeConfigInput and setCustomModBlocks over Tauri IPC and validates payloads", async () => {
+  it("forwards config and mod browser commands over Tauri IPC and validates payloads", async () => {
     const validBuild = {
       ...demoBuild("poe1", true),
       custom_mod_blocks: [{ enabled: true, text: "+10 to Strength", title: "Default" }],
@@ -176,43 +178,52 @@ describe("custom modifiers of the config tab", () => {
 
     const invoke = vi
       .fn<(cmd: string, args?: Record<string, unknown>) => Promise<unknown>>()
-      .mockResolvedValue(validBuild);
+      .mockResolvedValueOnce(validBuild)
+      .mockResolvedValueOnce(validBuild)
+      .mockResolvedValueOnce([true, false])
+      .mockResolvedValueOnce([{ sources: ["Notable Node"], text: "+50 to maximum Life" }])
+      .mockResolvedValueOnce([]);
     Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
     const client = createIpcClient();
 
     await client.removeConfigInput("enemyLevel");
     await client.setCustomModBlocks(validBuild.custom_mod_blocks);
-
+    const results = await Promise.all([
+      client.checkCustomModLines("poe1", ["+10 to Strength", "bad"]),
+      client.listModBrowserEntries("poe1"),
+      client.previewCustomModBlock(0, false),
+    ]);
+    expect(results).toStrictEqual([
+      [true, false],
+      [{ sources: ["Notable Node"], text: "+50 to maximum Life" }],
+      [],
+    ]);
     expect(invoke.mock.calls).toStrictEqual([
       ["remove_config_input", { name: "enemyLevel" }],
       ["set_custom_modifier_blocks", { blocks: validBuild.custom_mod_blocks }],
+      ["check_custom_mod_lines", { game: "poe1", lines: ["+10 to Strength", "bad"] }],
+      ["list_mod_browser_entries", { game: "poe1" }],
+      ["preview_custom_mod_block", { enabled: false, index: 0 }],
     ]);
   });
 
-  it("keeps an unsaved custom modifier draft across tab switches until it is applied", async () => {
+  it("persists custom modifiers across tab switches and resets on New Build", async () => {
     const client = await openConfig();
-    fireEvent.change(screen.getByLabelText("Custom modifier lines"), {
+    fireEvent.change(screen.getByLabelText("Default modifiers"), {
       target: { value: "+7 to Strength" },
     });
-    expect(screen.getByText("Unsaved draft")).toBeInstanceOf(HTMLElement);
+    await expectBlocks(client, [{ enabled: true, text: "+7 to Strength", title: "Default" }]);
 
     openTab("Tree");
     await openConfigTab();
-    expect(screen.getByLabelText<HTMLTextAreaElement>("Custom modifier lines").value).toBe(
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Default modifiers").value).toBe(
       "+7 to Strength",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Apply modifiers" }));
-    await expectBlocks(client, [{ enabled: true, text: "+7 to Strength", title: "Default" }]);
-    expect(screen.queryByText("Unsaved draft")).toBeNull();
 
-    fireEvent.change(screen.getByLabelText("Custom modifier lines"), {
-      target: { value: "+8 to Strength" },
-    });
     await startNewBuild();
     fireEvent.click(await screen.findByRole("button", { name: "Don't Save" }));
     await vi.waitFor(() => {
-      expect(screen.getByLabelText<HTMLTextAreaElement>("Custom modifier lines").value).toBe("");
+      expect(screen.getByLabelText<HTMLTextAreaElement>("Default modifiers").value).toBe("");
     });
-    expect(screen.queryByText("Unsaved draft")).toBeNull();
   });
 });

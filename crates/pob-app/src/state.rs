@@ -30,7 +30,11 @@ mod sets;
 pub use base_items::{
     BaseItemOption, RareItemOption, RuneOption, RuneSlotOption, UniqueItemOption,
 };
-pub use config::{ConfigChoiceView, ConfigOptionView, ConfigSectionView, CustomModifierInput};
+use config::ModBrowserCache;
+pub use config::{
+    ConfigChoiceView, ConfigOptionView, ConfigSectionView, CustomModifierInput, ModBrowserEntry,
+    check_custom_mod_lines,
+};
 pub(crate) use edit::active_skill_set_ref;
 use gems::GemRankingCache;
 #[cfg(test)]
@@ -145,6 +149,7 @@ pub struct AppState {
     node_power_cache: NodePowerCache,
     anoint_ranking_cache: AnointRankingCache,
     gem_ranking_cache: GemRankingCache,
+    mod_browser_cache: ModBrowserCache,
     /// Last calculation of the active build, keyed by `(build_generation, revision)`. Exports
     /// and hover previews reuse it without cloning or recalculating the unchanged build.
     active_output: Mutex<EvalCache<(u64, u64), Arc<UnifiedCalcOutput>, 1>>,
@@ -236,6 +241,7 @@ impl AppState {
             node_power_cache: NodePowerCache::new(),
             anoint_ranking_cache: AnointRankingCache::new(),
             gem_ranking_cache: GemRankingCache::new(),
+            mod_browser_cache: ModBrowserCache::new(),
             active_output: Mutex::new(EvalCache::new()),
             calcs_calculations: Mutex::new(EvalCache::new()),
             compared: sets::ComparedBuilds::new(),
@@ -269,6 +275,7 @@ impl AppState {
                 self.history.mark_clean(doc);
             }
         }
+        self.mod_browser_cache.clear_game(game);
         self.invalidate_eval_caches();
     }
 

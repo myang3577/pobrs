@@ -41,6 +41,8 @@ import {
   parseConfigPreview,
   parseConfigSections,
   parseExportedBuild,
+  parseModBrowserEntries,
+  parseModLineSupport,
   parseOptionalBuildView,
   parseOptionalStatBreakdown,
   parseOptionalTreeGraphView,
@@ -83,9 +85,12 @@ type EditCommands = Omit<
   | "importBuild"
   | "inspectCalcs"
   | "isMock"
+  | "checkCustomModLines"
   | "listBaseItems"
   | "listConfigOptions"
+  | "listModBrowserEntries"
   | "previewConfigValue"
+  | "previewCustomModBlock"
   | "listGems"
   | "listRunes"
   | "listRares"
@@ -168,6 +173,11 @@ function createEditCommands(invoke: Invoke): EditCommands {
 /** Wraps `invoke` and validates all returned payloads at runtime. */
 function createTauriClient(invoke: Invoke): IpcClient {
   return {
+    checkCustomModLines: async (game: Game, lines: readonly string[]) =>
+      parseModLineSupport(
+        await invoke("check_custom_mod_lines", { game, lines }),
+        "check_custom_mod_lines",
+      ),
     getAppStatus: async () => parseAppStatus(await invoke("get_app_status"), "get_app_status"),
     getBuildView: async () =>
       parseOptionalBuildView(await invoke("get_build_view"), "get_build_view"),
@@ -206,6 +216,11 @@ function createTauriClient(invoke: Invoke): IpcClient {
       parseConfigSections(await invoke("list_config_options", { game }), "list_config_options"),
     listGems: async (game: Game) =>
       parseGemOptions(await invoke("list_gems", { game }), "list_gems"),
+    listModBrowserEntries: async (game: Game) =>
+      parseModBrowserEntries(
+        await invoke("list_mod_browser_entries", { game }),
+        "list_mod_browser_entries",
+      ),
     listRares: async (game: Game) =>
       parseRareItems(await invoke("list_rares", { game }), "list_rares"),
     listRunes: async (game: Game) =>
@@ -218,6 +233,11 @@ function createTauriClient(invoke: Invoke): IpcClient {
       parseConfigPreview(
         await invoke("preview_config_value", { id, value }),
         "preview_config_value",
+      ),
+    previewCustomModBlock: async (index, enabled) =>
+      parseConfigPreview(
+        await invoke("preview_custom_mod_block", { enabled, index }),
+        "preview_custom_mod_block",
       ),
     rankGems: async ({ groupIndex, level, quality, stat }: RankGemsInput) =>
       parseGemRankingResult(

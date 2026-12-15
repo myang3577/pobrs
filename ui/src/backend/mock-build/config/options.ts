@@ -87,6 +87,13 @@ const COMBAT: readonly ConfigOption[] = [
   }),
 ];
 
+const CUSTOM_MODIFIERS: ConfigSection = {
+  column: 1,
+  headings: [],
+  name: "Custom Modifiers",
+  options: [],
+};
+
 const POE1_SECTIONS: readonly ConfigSection[] = [
   {
     column: 1,
@@ -128,6 +135,7 @@ const POE1_SECTIONS: readonly ConfigSection[] = [
     ],
   },
   ENEMY_STATS,
+  CUSTOM_MODIFIERS,
 ];
 
 const POE2_SECTIONS: readonly ConfigSection[] = [
@@ -145,6 +153,7 @@ const POE2_SECTIONS: readonly ConfigSection[] = [
     ],
   },
   { ...ENEMY_STATS, column: 2 },
+  CUSTOM_MODIFIERS,
   {
     column: 3,
     headings: [],

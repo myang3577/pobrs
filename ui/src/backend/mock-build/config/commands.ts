@@ -1,30 +1,54 @@
-// The commands mirror the async IPC client, so they return promises without awaiting.
-/* oxlint-disable typescript/require-await */
+// Mock commands mirror the async Rust commands.
+/* oxlint-disable typescript/prefer-readonly-parameter-types, typescript/require-await */
 
-import type { BuildView, IpcClient, StatMap, TreeGraphView } from "../../types";
-import { removeConfig, setConfig, setCustomModBlocks } from "./index";
-import { previewMockConfigValue } from "./preview";
+import type { BuildView, Game, IpcClient, StatMap, TreeGraphView } from "../../types";
+import { editParty, removeConfig, setConfig, setCustomModBlocks } from "./index";
+import { mockCheckCustomModLines, mockModBrowserEntries } from "./mod-browser";
+import { previewMockConfigValue, previewMockCustomModBlock } from "./preview";
 
-/** The loaded build with the base stats and the tree of its game. */
-interface LoadedPreview {
-  readonly build: BuildView;
+interface PreviewContext {
   readonly baseStats: StatMap;
+  readonly build: BuildView;
   readonly tree: TreeGraphView;
+}
+
+interface ConfigMockContext {
+  readonly edit: (fn: (build: BuildView) => BuildView) => BuildView;
+  readonly loaded: ReadonlySet<Game>;
+  readonly runPreview: <TResult>(fn: (ctx: PreviewContext) => TResult) => Promise<TResult>;
 }
 
 type ConfigMockCommands = Pick<
   IpcClient,
-  "previewConfigValue" | "removeConfigInput" | "setConfigInput" | "setCustomModBlocks"
+  | "checkCustomModLines"
+  | "editParty"
+  | "listModBrowserEntries"
+  | "previewConfigValue"
+  | "previewCustomModBlock"
+  | "removeConfigInput"
+  | "setConfigInput"
+  | "setCustomModBlocks"
 >;
 
-/** The mock commands of the Configuration tab: its edits and the stat change of a value. */
-function createConfigMockCommands(
-  edit: (fn: (build: BuildView) => BuildView) => BuildView,
-  runPreview: <TResult>(fn: (ctx: LoadedPreview) => TResult) => Promise<TResult>,
-): ConfigMockCommands {
+/** Config, custom modifiers, Mod Browser, and Party commands of the in-memory mock backend. */
+function createConfigMockCommands({
+  edit,
+  loaded,
+  runPreview,
+}: ConfigMockContext): ConfigMockCommands {
   return {
+    checkCustomModLines: async (_game, lines) => mockCheckCustomModLines(lines),
+    editParty: async (partyEdit) => edit((build) => editParty(build, partyEdit)),
+    listModBrowserEntries: async (game) => {
+      if (loaded.has(game)) {
+        return mockModBrowserEntries(game);
+      }
+      return [];
+    },
     previewConfigValue: async (id, value) =>
       runPreview((ctx) => previewMockConfigValue(ctx, id, value)),
+    previewCustomModBlock: async (index, enabled) =>
+      runPreview((ctx) => previewMockCustomModBlock(ctx, index, enabled)),
     removeConfigInput: async (name) => edit((build) => removeConfig(build, name)),
     setConfigInput: async (name, value) => edit((build) => setConfig(build, name, value)),
     setCustomModBlocks: async (blocks) => edit((build) => setCustomModBlocks(build, blocks)),

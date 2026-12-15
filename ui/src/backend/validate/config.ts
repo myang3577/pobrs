@@ -9,6 +9,7 @@ import type {
   ConfigScalar,
   ConfigSection,
   ConfigView,
+  ModBrowserEntry,
   PartyBoxView,
   PartyView,
 } from "../types/config";
@@ -171,10 +172,37 @@ function parseConfigPreview(value: unknown, command: string): readonly StatDelta
   return value.map((delta: unknown, index) => parseStatDelta(delta, command, index));
 }
 
+function parseModBrowserEntries(value: unknown, command: string): readonly ModBrowserEntry[] {
+  if (!Array.isArray(value)) {
+    throw invalidResponse(command, "expected an array of mod browser entries");
+  }
+  return value.map((entry: unknown) => {
+    const obj = expectRecord(entry, command, "mod browser entry");
+    return {
+      sources: parseStringArray(obj, "sources", command),
+      text: expectString(obj, "text", command),
+    };
+  });
+}
+
+function parseModLineSupport(value: unknown, command: string): readonly boolean[] {
+  if (!Array.isArray(value)) {
+    throw invalidResponse(command, "expected an array of booleans");
+  }
+  return value.map((entry: unknown, index) => {
+    if (typeof entry !== "boolean") {
+      throw invalidResponse(command, `expected boolean at index ${index}`);
+    }
+    return entry;
+  });
+}
+
 export {
   parseConfigConditionSources,
   parseConfigPreview,
   parseConfigSections,
   parseConfigView,
+  parseModBrowserEntries,
+  parseModLineSupport,
   parsePartyView,
 };

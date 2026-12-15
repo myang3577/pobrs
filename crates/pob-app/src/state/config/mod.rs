@@ -4,6 +4,10 @@ mod custom_mods;
 #[cfg(test)]
 mod custom_mods_tests;
 mod enemy_damage;
+mod mod_browser;
+#[cfg(test)]
+mod mod_browser_tests;
+mod mod_lines;
 mod options;
 mod preview;
 mod remove;
@@ -11,6 +15,9 @@ mod remove;
 mod tests;
 
 pub use custom_mods::CustomModifierInput;
+pub(crate) use mod_browser::ModBrowserCache;
+pub use mod_browser::ModBrowserEntry;
+pub use mod_lines::check_custom_mod_lines;
 pub use options::{ConfigChoiceView, ConfigOptionView, ConfigSectionView};
 use pob_core::build_xml::{BuildDocument, ConfigInput, ConfigSet, Unmodelled};
 

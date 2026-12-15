@@ -62,6 +62,7 @@ import type {
   ConfigValue,
   ConfigView,
   CustomModBlockView,
+  ModBrowserEntry,
   PartyView,
 } from "./config";
 import type { ImportBuild, SavedViewState } from "./build-files";
@@ -309,8 +310,14 @@ interface IpcClient extends TopicCommands {
   /** The `PoE` 2 runes and soul cores, sorted by name. Empty for `PoE` 1 or unloaded data. */
   /** Lists the config options of a game. The list is empty when no data is loaded. */
   listConfigOptions: (game: Game) => Promise<readonly ConfigSection[]>;
+  /** Lists the supported modifiers of a game for the Mod Browser popup. */
+  listModBrowserEntries: (game: Game) => Promise<readonly ModBrowserEntry[]>;
+  /** Checks whether the mod parser of `game` understands each custom modifier line. */
+  checkCustomModLines: (game: Game, lines: readonly string[]) => Promise<readonly boolean[]>;
   /** The stat change of setting a config checkbox or list entry, without a change to the build. */
   previewConfigValue: (id: string, value: ConfigScalar) => Promise<readonly StatDelta[]>;
+  /** The stat change of toggling the custom modifier block at `index` to `enabled`. */
+  previewCustomModBlock: (index: number, enabled: boolean) => Promise<readonly StatDelta[]>;
   listRunes: (game: Game) => Promise<readonly RuneOption[]>;
   /** The gems of the game, sorted by name. Empty when its data is not loaded. */
   listGems: (game: Game) => Promise<readonly GemOption[]>;
@@ -497,7 +504,7 @@ export type {
   StatBreakdown,
   TextSpan,
 } from "./calcs";
-export type { ConfigValue, CustomModBlockView, PartyEdit } from "./config";
+export type { ConfigValue, CustomModBlockView, ModBrowserEntry, PartyEdit } from "./config";
 export type {
   AddGemInput,
   GemColor,

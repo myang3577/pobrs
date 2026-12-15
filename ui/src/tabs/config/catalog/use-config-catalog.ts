@@ -57,3 +57,4 @@ function useConfigCatalog(
 }
 
 export { useConfigCatalog };
+export { CUSTOM_MODIFIERS_SECTION } from "./visible-sections";

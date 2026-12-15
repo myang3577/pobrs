@@ -24,6 +24,9 @@ const PANELS: Readonly<
       drafts={workbench.drafts}
       listConfigOptions={workbench.listConfigOptions}
       previewConfigValue={workbench.previewConfigValue}
+      previewCustomModBlock={workbench.previewCustomModBlock}
+      checkCustomModLines={workbench.checkCustomModLines}
+      listModBrowserEntries={workbench.listModBrowserEntries}
     />
   ),
   Import: ({ build, workbench, onImport, onCompareImport, focusImport, onImportFocused }) => (

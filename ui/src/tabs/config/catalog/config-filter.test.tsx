@@ -98,7 +98,7 @@ describe("search and Show All of the configuration tab", () => {
     search("FRENZY");
     expect(screen.getByLabelText("Do you use Frenzy Charges?")).toBeInstanceOf(HTMLInputElement);
     expect(screen.queryByLabelText("Do you have Onslaught?")).toBeNull();
-    expect(screen.getByLabelText("Custom modifier lines")).toBeInstanceOf(HTMLTextAreaElement);
+    expect(screen.getByLabelText("Default modifiers")).toBeInstanceOf(HTMLTextAreaElement);
   });
 
   it("shows the clear button only while the search has text", async () => {
