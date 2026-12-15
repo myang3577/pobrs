@@ -58,7 +58,6 @@
   text-align: left;
   background: transparent;
   border: 0;
-  border-radius: 0;
 }
 
 .socket-group-row[aria-selected="true"] {
@@ -119,7 +118,6 @@
   padding: 0.5rem;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 4px;
 }
 
 .gem-options h3 {
