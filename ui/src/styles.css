@@ -2719,11 +2719,22 @@ button.danger {
   flex-shrink: 0;
 }
 
-.app-header > .header-build-name,
-.app-header > .header-editors,
-.header-editors > label.header-field {
+.app-header > .header-editors {
   flex-shrink: 1;
   min-width: 0;
+}
+
+/* Room for "Current build:" and the shortest build name (4rem), so the controls after it never
+   cover the name. */
+.app-header > .header-build-name {
+  flex-shrink: 1;
+  min-width: 10rem;
+}
+
+/* No narrower than its drop-down, so a drop-down never covers the next control. */
+.header-editors > label.header-field {
+  flex-shrink: 1;
+  min-width: 3rem;
 }
 
 .header-editors > label.header-field:last-of-type {
@@ -2736,7 +2747,7 @@ button.danger {
   padding: 0.15rem 0.25rem;
 }
 
-/* The widths of the upstream `Build.lua` drop-downs. */
+/* The widths of the upstream `Build.lua` drop-downs. A window too narrow for them shrinks them. */
 .header-editors > .header-class {
   width: 85px;
 }
@@ -2750,6 +2761,7 @@ button.danger {
 }
 
 .header-editors > .loadouts-select {
+  flex-shrink: 1;
   width: 190px;
 }
 
