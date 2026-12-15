@@ -17,7 +17,6 @@ import type {
   BuildView,
   DisplayItemView,
   Game,
-  GroupGemStates,
   ItemControlsMeta,
   ItemCraftState,
   RuneOption,
@@ -113,18 +112,20 @@ function makeSkillGroup(overrides: Partial<SkillGroupView> = {}): SkillGroupView
     active_skill_gems: [0],
     active_skill_part_counts: [0],
     active_skills: ["Blasphemy"],
+    display_label: "Aura Group",
     enabled: true,
     gems: [],
     granted_by: null,
     group_count: null,
     imbued_support: null,
     include_in_full_dps: false,
-    is_persistent_buff: false,
+    item_sockets: null,
     label: "Aura Group",
     main_active_skill: 1,
     main_active_skill_calcs: 1,
     optimise_sockets: "hidden",
     slot: "Body Armour",
+    socket_matches: [],
     source: null,
     spirit_reservation_active: true,
     spirit_reserved_flat: 30,
@@ -194,17 +195,12 @@ function skillGroupElement(game: Game, group: SkillGroupView): ReturnType<typeof
       slotImbuedElsewhere={false}
       onAddGem={noop}
       onRemoveGem={noop}
-      onRemoveGroup={noop}
+      onReplaceGem={noop}
       onOptimiseSockets={noop}
       onSetFullDps={noop}
-      onSetGemSkillPart={noop}
       onSetImbuedSupport={noop}
       onToggleGem={noop}
       onToggleGroup={noop}
-      onSetMain={noop}
-      loadGemStates={vi
-        .fn<() => Promise<GroupGemStates>>()
-        .mockResolvedValue({ active_skills: [], gems: [] })}
       onUpdateGem={noop}
       onUpdateGroup={noop}
     />
@@ -232,6 +228,7 @@ const CRAFT_STATE: ItemCraftState = {
   name: "Ember Mantle",
   quality: null,
   rarity: "UNIQUE",
+  socket_limits: null,
   sockets: "S S",
   synthesised: false,
   twice_corrupted: false,
@@ -374,41 +371,15 @@ describe(DisplayItemControls, () => {
 });
 
 describe("skillGroupCard PoE 2 Spirit display", () => {
-  it("shows flat, percent, combined, inactive, and unavailable states for PoE 2 only", () => {
+  it("omits per-group Spirit badges in PoE 2 and PoE 1", () => {
     const { rerender } = render(
       skillGroupElement(
         "poe2",
         makeSkillGroup({ spirit_reserved_flat: 30, spirit_reserved_percent: 15 }),
       ),
     );
-    expect(screen.getByText("Spirit: 30 + 15%")).toBeDefined();
+    expect(screen.queryByText(/Spirit:/u)).toBeNull();
     rerender(
-      skillGroupElement(
-        "poe2",
-        makeSkillGroup({
-          enabled: false,
-          spirit_reservation_active: false,
-          spirit_reserved_flat: 0,
-          spirit_reserved_percent: 0,
-        }),
-      ),
-    );
-    expect(screen.getByText("Spirit: inactive")).toBeDefined();
-    rerender(
-      skillGroupElement(
-        "poe2",
-        makeSkillGroup({
-          spirit_reservation_active: null,
-          spirit_reserved_flat: null,
-          spirit_reserved_percent: null,
-        }),
-      ),
-    );
-    expect(screen.getByText("Spirit: unavailable")).toBeDefined();
-  });
-
-  it("hides Spirit display on PoE 1", () => {
-    render(
       skillGroupElement(
         "poe1",
         makeSkillGroup({

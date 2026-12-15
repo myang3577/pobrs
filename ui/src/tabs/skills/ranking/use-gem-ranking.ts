@@ -18,6 +18,8 @@ interface GemRanking {
   readonly error: string;
 }
 
+const IDLE: GemRanking = { error: "", loading: false, result: undefined };
+
 async function outcomeOf(rank: RankGems, input: RankGemsInput, key: string): Promise<Outcome> {
   try {
     return { error: "", key, result: await rank(input) };
@@ -27,30 +29,35 @@ async function outcomeOf(rank: RankGems, input: RankGemsInput, key: string): Pro
 }
 
 /**
- * Requests the gem ranking of `input` for the build revision of `ranker`. A response to an
- * older group, stat, level, quality, or build revision never shows.
+ * Requests the gem ranking of `input` for the build revision of `ranker`. A response to an older
+ * gem slot, stat, or build revision never shows. Without `input`, it requests nothing.
  */
 function useGemRanking(
   ranker: Pick<GemRanker, "buildRevision" | "rank">,
-  input: RankGemsInput,
+  input: RankGemsInput | undefined,
 ): GemRanking {
   const { buildRevision, rank } = ranker;
-  const { groupIndex, level, quality, stat } = input;
-  const key = JSON.stringify([groupIndex, stat, level, quality, buildRevision]);
+  const { gemIndex, groupIndex, stat } = input ?? {};
+  const key = JSON.stringify([groupIndex, gemIndex, stat, buildRevision]);
   const [outcome, setOutcome] = useState<Outcome>();
   useEffect(() => {
     let live = true;
-    async function load(): Promise<void> {
-      const next = await outcomeOf(rank, { groupIndex, level, quality, stat }, key);
+    async function load(request: RankGemsInput): Promise<void> {
+      const next = await outcomeOf(rank, request, key);
       if (live) {
         setOutcome(next);
       }
     }
-    void load();
+    if (groupIndex !== undefined && gemIndex !== undefined && stat !== undefined) {
+      void load({ gemIndex, groupIndex, stat });
+    }
     return (): void => {
       live = false;
     };
-  }, [groupIndex, key, level, quality, rank, stat]);
+  }, [gemIndex, groupIndex, key, rank, stat]);
+  if (input === undefined) {
+    return IDLE;
+  }
   if (outcome?.key !== key) {
     return { error: "", loading: true, result: undefined };
   }

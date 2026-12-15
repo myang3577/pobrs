@@ -253,20 +253,18 @@ describe("tree canvas keyboard navigation", () => {
     expect(search.value).toBe("");
   });
 
-  it("closes an open mastery selector with Escape on the focused canvas", async () => {
+  it("closes an open mastery popup with Escape", async () => {
     await renderLoadedPoe1();
     openTab("Tree");
     const canvas = await screen.findByLabelText("Passive tree");
     const point = await nodePoint("mastery");
     fireEvent.mouseDown(canvas, { ...point, button: 0 });
     fireEvent.mouseUp(canvas, { ...point, button: 0 });
-    await screen.findByRole("complementary", { name: "Mastery effects for mastery 9" });
+    const popup = await screen.findByRole("dialog", { name: "mastery 9" });
 
-    canvas.focus();
-    fireEvent.keyDown(canvas, { key: "Escape" });
+    fireEvent.keyDown(popup, { key: "Escape" });
 
-    expect(document.activeElement).toBe(canvas);
-    expect(screen.queryByRole("complementary", { name: /Mastery effects/u })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "mastery 9" })).toBeNull();
   });
 
   it("toggles node power with P and copies hovered node text with Ctrl+C", async () => {

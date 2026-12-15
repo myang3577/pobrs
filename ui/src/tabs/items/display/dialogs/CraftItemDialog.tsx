@@ -4,6 +4,7 @@
 // Props carry readonly base item lists.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { BaseItemOption, Game } from "../../../../backend/types";
 import type { JSX, ReactNode } from "react";
 import {
   RARITIES,
@@ -15,7 +16,6 @@ import {
   isRarity,
   needsTextEdit,
 } from "./craft-item";
-import type { BaseItemOption } from "../../../../backend/types";
 import type { CraftChoice } from "./craft-item";
 import type { GameList } from "../../../use-game-list";
 import { Modal } from "../../../../header/modals/Modal";
@@ -25,6 +25,7 @@ const FIRST = 0;
 const NONE = 0;
 
 interface CraftItemDialogProps {
+  readonly game: Game;
   readonly bases: GameList<BaseItemOption>;
   readonly choice: CraftChoice;
   readonly onChoiceChange: (choice: CraftChoice) => void;
@@ -93,6 +94,7 @@ function useCraftDraft(
  * Type, and Base, then Create or Cancel. Create shows the new item as the display item.
  */
 function CraftItemDialog({
+  game,
   bases,
   choice,
   onChoiceChange,
@@ -103,8 +105,8 @@ function CraftItemDialog({
   function create(chosenBase: BaseItemOption): void {
     onChoiceChange({ ...draft, name: "" });
     onCreate(
-      craftedItemText(chosenBase, draft.rarity, draft.name),
-      needsTextEdit(chosenBase, draft.rarity),
+      craftedItemText(game, chosenBase, draft),
+      needsTextEdit(game, chosenBase, draft.rarity),
     );
   }
   return (

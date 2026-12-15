@@ -75,7 +75,7 @@ describe("saved build commands", () => {
 
 describe("shared item commands", () => {
   it("send the IDs and return the shared items", async () => {
-    const items = [{ id: SHARED_ID, raw: "Rarity: RARE", title: "Doom Bite" }];
+    const items = [{ id: SHARED_ID, name: "Doom Bite", raw: "Rarity: RARE" }];
     const invoke = vi.fn<Invoke>().mockResolvedValue(items);
     const client = createBuildFileCommands(invoke);
 

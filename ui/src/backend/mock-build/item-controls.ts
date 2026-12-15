@@ -12,6 +12,7 @@ import type {
 } from "../types";
 import { itemCapabilitiesOf } from "../../header/item-slots";
 import { mockRunes } from "./base-items";
+import { mockSocketLimits } from "./items/gear-sockets";
 import { parseMockAffixSlots } from "./items/affix-matching";
 
 const DEFAULT_ROLL = 0.5;
@@ -502,6 +503,7 @@ function parseMockItemCraftState(game: Game, raw: string): ItemCraftState {
     name,
     quality: parseQualityValue(body),
     rarity,
+    socket_limits: mockSocketLimits(game, sockets),
     sockets,
     twice_corrupted: twiceCorrupted,
   };

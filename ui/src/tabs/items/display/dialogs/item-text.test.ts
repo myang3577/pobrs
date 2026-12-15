@@ -19,4 +19,11 @@ describe("item text dialog text", () => {
       "Item Class: Rings\nRarity: RARE\nDoom Bite",
     );
   });
+
+  it("drops the item class header of in-game text, so a save does not move it below the rarity", () => {
+    const raw = "Item Class: Rings\nRarity: Rare\nDoom Bite\nSteel Ring";
+    const text = editedText(raw);
+    expect(text).toBe("Doom Bite\nSteel Ring");
+    expect(dialogItemText(text, rarityOf(raw))).toBe("Rarity: RARE\nDoom Bite\nSteel Ring");
+  });
 });

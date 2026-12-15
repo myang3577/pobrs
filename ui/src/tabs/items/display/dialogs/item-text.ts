@@ -3,6 +3,7 @@
 import type { Rarity } from "./craft-item";
 import { isRarity } from "./craft-item";
 
+const ITEM_CLASS_HEADER = /^Item Class: .*\r?\n/u;
 const RARITY_LINE = /^Rarity: (?<rarity>\w+)\r?\n/mu;
 const DEFAULT_RARITY: Rarity = "RARE";
 
@@ -15,9 +16,12 @@ function rarityOf(raw: string): Rarity {
   return DEFAULT_RARITY;
 }
 
-/** The item text that the dialog shows: without its first "Rarity:" line. */
+/**
+ * The item text that the dialog shows: without an "Item Class:" header and its first "Rarity:"
+ * line, as upstream `Item:BuildRaw` writes no header.
+ */
 function editedText(raw: string): string {
-  return raw.replace(RARITY_LINE, "");
+  return raw.replace(ITEM_CLASS_HEADER, "").replace(RARITY_LINE, "");
 }
 
 /**

@@ -18,7 +18,6 @@ import {
   POE1_XML,
   POE2_XML,
   evaluatedBuild,
-  inspectorStatNames,
   stubInspection,
 } from "./test-support";
 import { describe, expect, it, vi } from "vitest";
@@ -60,30 +59,33 @@ async function resolved(view: CalcsInspectView): Promise<CalcsInspectView> {
 }
 
 describe("calcs tab sections", () => {
-  it("shows the rows of each section", async () => {
+  it("shows the rows of each section with colons and omits removed tables", async () => {
     await renderCalcs(POE1_XML);
 
     await expect(sectionRows("Skill Hit Damage")).resolves.toStrictEqual([
-      "Average Damage20,905.1",
-      "Chance to Hit100%",
-      "Skill DPS125,430.5",
+      "Average Damage:20,905.1",
+      "Chance to Hit:100%",
+      "Skill DPS:125,430.5",
     ]);
     await expect(sectionRows("Resists")).resolves.toStrictEqual([
-      "Fire Resist75%",
-      "Chaos Resist-30%",
+      "Fire Resist:75%",
+      "Chaos Resist:-30%",
     ]);
     expect(screen.queryByRole("region", { name: "Spirit" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "All Calculated Stats" })).toBeNull();
+    expect(screen.queryByRole("table", { name: "Full DPS Skills" })).toBeNull();
   });
 
   it("shows the sections of PoE 2", async () => {
     await renderCalcs(POE2_XML);
-    await expect(sectionRows("Spirit")).resolves.toStrictEqual(["Total100"]);
+    await expect(sectionRows("Spirit")).resolves.toStrictEqual(["Total:100"]);
   });
 
   it("shows column headers, colors, summaries, and collapsed parts", async () => {
     const build = await evaluatedBuild(POE1_XML);
     const header = { color: "FIRE", text: "Fire:" };
     const part = {
+      col_width: 95,
       collapsed: true,
       extra: [{ color: null, text: "50% x1.5" }],
       id: "Crits",
@@ -93,61 +95,110 @@ describe("calcs tab sections", () => {
       { cells: [{ id: null, text: [header] }], color: null, label: null },
       { cells: [{ id: null, text: [] }], color: "LIFE", label: "Total" },
     ];
-    const sections = [{ id: "Crit", sub_sections: [{ ...part, rows }], width: 1 }];
+    const sections = [{ group: 1, id: "Crit", sub_sections: [{ ...part, rows }], width: 1 }];
     const view = { ...stubInspection(build, 1), sections };
     renderBuild(build, async () => resolved(view));
 
     const section = await screen.findByRole("region", { name: "Crits" });
-    expect(section.querySelector("details")?.open).toBe(false);
-    expect(section.querySelector("summary")?.textContent).toBe("Crits 50% x1.5");
+    const toggle = within(section).getByRole("button", { name: "Expand Crits" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(within(section).getByRole("heading", { name: "Crits:" })).toBeInstanceOf(HTMLElement);
+    expect(within(section).getByText("50% x1.5")).toBeInstanceOf(HTMLElement);
+
+    fireEvent.click(toggle);
     expect(within(section).getByText("Fire:").dataset["tone"]).toBe("fire");
-    expect(within(section).getByText("Total").dataset["tone"]).toBe("life");
+    expect(within(section).getByText("Total:").dataset["tone"]).toBe("life");
   });
 
   it("shows no sections without a build", () => {
     renderBuild();
     expect(screen.queryByRole("region", { name: "Skill Hit Damage" })).toBeNull();
-    expect(screen.getByText("0 rows")).toBeInstanceOf(HTMLElement);
+    expect(screen.getByLabelText("Search")).toBeInstanceOf(HTMLInputElement);
   });
 });
 
-/** Renders the Calcs tab with the open cell breakdown `parts`, and gives the panel. */
+/** Renders the Calcs tab with a cell breakdown opened by clicking a cell. */
 async function openCellBreakdown(
   build: BuildView,
   parts: readonly CellBreakdownPart[],
 ): Promise<HTMLElement> {
   const view = { ...stubInspection(build, 1), cell_breakdown: { label: "Total", parts } };
   renderBuild(build, async () => resolved(view));
+  const cell = await screen.findByRole("button", { name: "Total: 4,210" });
+  fireEvent.click(cell);
   return screen.findByRole("region", { name: "Stat Breakdown" });
 }
 
 describe("calcs tab cells", () => {
-  it("opens and closes the breakdown of a cell", async () => {
+  it("previews on hover, pins on click, and dismisses on second click or outside click", async () => {
     await renderCalcs(POE1_XML);
     const cell = await screen.findByRole("button", { name: "Total: 4,210" });
+
+    // Hover preview
+    fireEvent.mouseEnter(cell);
+    const preview = await screen.findByRole("region", { name: "Stat Breakdown" });
+    expect([
+      preview.dataset["pinned"],
+      preview.textContent?.includes("Heart of the Warrior"),
+      within(preview).queryByRole("button", { name: "Close stat breakdown" }),
+    ]).toStrictEqual(["false", true, null]);
+    fireEvent.mouseLeave(cell);
+    expect(screen.queryByRole("region", { name: "Stat Breakdown" })).toBeNull();
+
+    // Click to pin
     fireEvent.click(cell);
+    const pinned = await screen.findByRole("region", { name: "Stat Breakdown" });
+    expect([pinned.dataset["pinned"], cell.getAttribute("aria-pressed")]).toStrictEqual([
+      "true",
+      "true",
+    ]);
 
-    const panel = await screen.findByRole("region", { name: "Stat Breakdown" });
-    expect(panel.textContent).toContain("Tree:Heart of the Warrior");
-    expect(cell.getAttribute("aria-pressed")).toBe("true");
+    // Second click dismisses
+    fireEvent.click(cell);
+    expect(screen.queryByRole("region", { name: "Stat Breakdown" })).toBeNull();
 
-    fireEvent.click(within(panel).getByRole("button", { name: "Close stat breakdown" }));
+    // Outside click dismisses
+    fireEvent.click(cell);
+    await screen.findByRole("region", { name: "Stat Breakdown" });
+    fireEvent.mouseDown(document.body);
     expect(screen.queryByRole("region", { name: "Stat Breakdown" })).toBeNull();
   });
 
-  it("lists the modifiers of a cell", async () => {
+  it("renders upstream modifier table columns without synthetic Modifiers heading", async () => {
     const build = await evaluatedBuild(POE1_XML);
-    const mod = {
-      mod_name: "Damage",
-      mod_type: "INC",
-      primary: false,
-      source: "Tree:Might",
-      value: 20,
-    } as const;
-    const parts = [{ breakdown: undefined, label: "Player modifiers", mods: [mod] }];
+    const parts: readonly CellBreakdownPart[] = [
+      {
+        breakdown: undefined,
+        label: null,
+        mod_table: {
+          columns: [
+            { label: "Value", right: false },
+            { label: "Skill types", right: false },
+            { label: "Source", right: false },
+            { label: "Source Name", right: false },
+          ],
+          footer: null,
+          label: "Player modifiers",
+          rows: [
+            [
+              { spans: [{ color: null, text: "20% increased" }] },
+              { spans: [{ color: null, text: "Attack" }] },
+              {
+                spans: [{ color: null, text: "Tree" }],
+                tooltip: { kind: "lines", lines: ["Total from Tree:", "20% increased"] },
+              },
+              { spans: [{ color: null, text: "Might" }] },
+            ],
+          ],
+        },
+        mods: [],
+      },
+    ];
     const panel = within(await openCellBreakdown(build, parts));
-    expect(panel.getByRole("heading", { name: "Player modifiers" })).toBeInstanceOf(HTMLElement);
-    expect(panel.getByText("Tree:Might")).toBeInstanceOf(HTMLElement);
+    expect(panel.getByRole("heading", { name: "Player modifiers:" })).toBeInstanceOf(HTMLElement);
+    expect(panel.getByText("20% increased")).toBeInstanceOf(HTMLElement);
+    expect(panel.getByText("Attack")).toBeInstanceOf(HTMLElement);
+    expect(panel.getByText("Might")).toBeInstanceOf(HTMLElement);
   });
 
   it("shows the lines and tables of upstream's breakdown of a cell", async () => {
@@ -163,33 +214,40 @@ describe("calcs tab cells", () => {
       radius: 24,
       tables: [
         {
-          columns: ["Str", "Source"],
+          columns: [
+            { label: "Str", right: true },
+            { label: "Empty", right: false },
+            { label: "Source", right: false },
+          ],
           footer: null,
           label: "Requirements",
-          rows: [[[{ color: null, text: "72" }], [{ color: "LIFE", text: "Gem" }]]],
+          rows: [
+            [
+              { spans: [{ color: null, text: "72" }] },
+              { spans: [] },
+              { spans: [{ color: "LIFE", text: "Gem" }] },
+            ],
+          ],
         },
       ],
     };
     const panel = within(await openCellBreakdown(build, [{ breakdown, label: null, mods: [] }]));
-    expect(panel.getByText("(base)").dataset["tone"]).toBe("disabled");
-    expect(panel.getByText("= 4747")).toBeInstanceOf(HTMLElement);
-    expect(panel.getByRole("heading", { name: "Requirements:" })).toBeInstanceOf(HTMLElement);
-    expect(panel.getByRole("cell", { name: "Gem" })).toBeInstanceOf(HTMLElement);
-    expect(panel.getByRole("img", { name: "Area of 2.4 metres" })).toBeInstanceOf(SVGElement);
-  });
-
-  it("has one open breakdown at a time", async () => {
-    await renderCalcs(POE1_XML);
-    const cell = await screen.findByRole("button", { name: "Total: 4,210" });
-    fireEvent.click(cell);
-    await screen.findByRole("region", { name: "Stat Breakdown" });
-
-    const inspector = within(screen.getByRole("region", { name: "All Calculated Stats" }));
-    fireEvent.click(inspector.getByRole("button", { name: "Armour" }));
-    await vi.waitFor(() => {
-      expect(screen.getAllByRole("region", { name: "Stat Breakdown" })).toHaveLength(1);
+    expect({
+      baseTone: panel.getByText("(base)").dataset["tone"],
+      emptyCol: panel.queryByRole("columnheader", { name: "Empty" }),
+      gemCell: panel.getByRole("cell", { name: "Gem" }).textContent,
+      heading: panel.getByRole("heading", { name: "Requirements:" }).textContent,
+      numAlign: panel.getByRole("cell", { name: "72" }).dataset["align"],
+      totalText: panel.getByText("= 4747").textContent,
+    }).toStrictEqual({
+      baseTone: "disabled",
+      emptyCol: null,
+      gemCell: "Gem",
+      heading: "Requirements:",
+      numAlign: "right",
+      totalText: "= 4747",
     });
-    expect(screen.getByRole("heading", { name: "Armour" })).toBeInstanceOf(HTMLElement);
+    expect(panel.getByRole("img", { name: "Area of 2.4 metres" })).toBeInstanceOf(SVGElement);
   });
 });
 
@@ -199,7 +257,7 @@ describe("calcs tab options", () => {
     const inspectCalcs = vi.fn<Inspect>().mockResolvedValue(stubInspection(build, 1));
     renderBuild(build, inspectCalcs);
 
-    const mode = screen.getByLabelText<HTMLSelectElement>("Calculation mode");
+    const mode = screen.getByLabelText<HTMLSelectElement>("Calculation Mode");
     expect([...mode.options].map((option) => option.textContent)).toStrictEqual([
       "Unbuffed",
       "Buffed",
@@ -209,7 +267,7 @@ describe("calcs tab options", () => {
     expect(mode.value).toBe("effective");
     fireEvent.change(mode, { target: { value: "unbuffed" } });
     await vi.waitFor(() => {
-      expect(inspectCalcs).toHaveBeenLastCalledWith({ mode: "unbuffed" });
+      expect(inspectCalcs).toHaveBeenLastCalledWith({ group_index: 0, mode: "unbuffed" });
     });
   });
 
@@ -219,37 +277,9 @@ describe("calcs tab options", () => {
     const inspectCalcs = vi.fn<Inspect>().mockResolvedValue(view);
     renderBuild(build, inspectCalcs);
 
-    fireEvent.click(await screen.findByLabelText("Show minion stats"));
+    fireEvent.click(await screen.findByLabelText("Show Minion Stats"));
     await vi.waitFor(() => {
-      expect(inspectCalcs).toHaveBeenLastCalledWith({ show_minion: true });
+      expect(inspectCalcs).toHaveBeenLastCalledWith({ group_index: 0, show_minion: true });
     });
-  });
-});
-
-describe("calcs tab stat inspector", () => {
-  it("filters the stats by name", async () => {
-    await renderCalcs(POE1_XML);
-    const inspector = within(screen.getByRole("region", { name: "All Calculated Stats" }));
-
-    fireEvent.change(inspector.getByLabelText("Search stats"), { target: { value: "overcap" } });
-    expect(inspector.getByText("FireResistOverCap")).toBeInstanceOf(HTMLElement);
-    expect(inspector.queryByText("TotalDPS")).toBeNull();
-    expect(inspector.getByText("1 rows")).toBeInstanceOf(HTMLElement);
-  });
-
-  it("searches all calculated stats case-insensitively with formatted values", async () => {
-    await renderCalcs(POE1_XML);
-    const inspector = within(screen.getByRole("region", { name: "All Calculated Stats" }));
-    const search = inspector.getByLabelText("Search stats");
-
-    expect(inspectorStatNames()).toStrictEqual(
-      inspectorStatNames().toSorted((left, right) => left.localeCompare(right)),
-    );
-    fireEvent.change(search, { target: { value: "TOTALehp" } });
-    expect(inspector.getByText("TotalEHP").closest("tr")?.textContent).toContain("31,250");
-    expect(inspectorStatNames()).toStrictEqual(["TotalEHP"]);
-
-    fireEvent.change(search, { target: { value: "no-such-stat" } });
-    expect(inspector.getByText("0 rows")).toBeInstanceOf(HTMLElement);
   });
 });

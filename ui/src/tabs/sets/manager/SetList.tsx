@@ -15,16 +15,32 @@ interface SetListProps extends SetListActions {
 }
 
 const EMPTY_LIST = 0;
-const LIST_TAB_INDEX = -1;
+const FIRST_INDEX = 0;
+const ACTIVE_TAB_INDEX = 0;
+const INACTIVE_TAB_INDEX = -1;
+
+function rowTabIndex(selected: number | undefined, id: number, index: number): number {
+  if (selected !== undefined) {
+    if (selected === id) {
+      return ACTIVE_TAB_INDEX;
+    }
+    return INACTIVE_TAB_INDEX;
+  }
+  if (index === FIRST_INDEX) {
+    return ACTIVE_TAB_INDEX;
+  }
+  return INACTIVE_TAB_INDEX;
+}
 
 function SetList(props: SetListProps): JSX.Element {
-  const events = useSetList(props);
+  const { bindList, ...events } = useSetList(props);
   return (
     <div
+      ref={bindList}
       className="set-list"
       aria-label={props.label}
       role="listbox"
-      tabIndex={LIST_TAB_INDEX}
+      tabIndex={INACTIVE_TAB_INDEX}
       onClick={events.handleClick}
       onDoubleClick={events.handleActivate}
       onKeyDown={events.handleKeyDown}
@@ -33,13 +49,14 @@ function SetList(props: SetListProps): JSX.Element {
       onDrop={events.handleDrop}
     >
       <ul role="presentation">
-        {props.sets.map((set) => (
+        {props.sets.map((set, index) => (
           <li key={set.id} role="presentation">
             <button
               type="button"
               className="set-list-row"
               role="option"
               draggable
+              tabIndex={rowTabIndex(props.selected, set.id, index)}
               aria-selected={props.selected === set.id}
               data-set-id={set.id}
               title={props.tooltip?.(set.id)}

@@ -1,15 +1,29 @@
 import "./specs.css";
 import type { JSX, ReactNode } from "react";
+import { useCallback, useMemo } from "react";
 import type { LoadSpecTooltip } from "./use-spec-tooltip";
 import { SetDropdown } from "../../../tabs/sets/SetDropdown";
-import type { SetSelection } from "../../../tabs/sets/use-set-dropdown";
 import { SetSelector } from "../../../tabs/sets/SetSelector";
 import { SpecOptionTooltip } from "./SpecOptionTooltip";
-import { useCallback } from "react";
+import type { TreeSpecSummary } from "../../../backend/types";
+import { specListText } from "./spec-row";
 
-interface SpecSelectProps extends SetSelection {
+const MANAGE_LABEL = "Manage trees... (ctrl-m)";
+
+interface SpecSelectProps {
+  readonly sets: readonly TreeSpecSummary[];
+  readonly active: number;
+  readonly onSelect: (id: number) => Promise<boolean>;
+  readonly onManageSpecs: (() => void) | undefined;
   readonly loadSpecTooltip: LoadSpecTooltip | undefined;
   readonly revision: string;
+}
+
+function manageLabelOf(onManageSpecs: (() => void) | undefined): string | undefined {
+  if (onManageSpecs === undefined) {
+    return undefined;
+  }
+  return MANAGE_LABEL;
 }
 
 /** The tree spec drop-down of the tree bar, with a tooltip for each spec. */
@@ -21,6 +35,10 @@ function SpecSelect({
   revision,
   sets,
 }: SpecSelectProps): JSX.Element {
+  const displaySets = useMemo(
+    () => sets.map((set) => ({ id: set.id, title: specListText(set) })),
+    [sets],
+  );
   const renderTooltip = useCallback(
     (id: number): ReactNode => {
       if (loadSpecTooltip === undefined) {
@@ -31,12 +49,13 @@ function SpecSelect({
     [loadSpecTooltip, revision],
   );
   return (
-    <SetSelector label="Tree Spec">
+    <SetSelector label="">
       <SetDropdown
         active={active}
+        closedTooltip
         label="Tree Spec"
-        manageLabel="Manage trees... (Ctrl+M)"
-        sets={sets}
+        manageLabel={manageLabelOf(onManageSpecs)}
+        sets={displaySets}
         onManageSpecs={onManageSpecs}
         onSelect={onSelect}
         renderTooltip={renderTooltip}
@@ -45,4 +64,4 @@ function SpecSelect({
   );
 }
 
-export { SpecSelect };
+export { MANAGE_LABEL, SpecSelect };

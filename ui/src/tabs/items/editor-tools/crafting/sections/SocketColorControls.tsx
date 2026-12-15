@@ -18,11 +18,11 @@ import type { JSX } from "react";
 import type { Socket } from "./socket-layout";
 import type { SocketSectionProps } from "./socket-section-props";
 
-/** The positions of the sockets that have a colour drop-down. */
-function coloredIndexes(sockets: readonly Socket[]): readonly number[] {
+/** The positions of the sockets that have a colour drop-down, up to the selectable sockets. */
+function coloredIndexes(sockets: readonly Socket[], selectable: number): readonly number[] {
   const indexes: number[] = [];
   for (const [index, socket] of sockets.entries()) {
-    if (isColored(socket)) {
+    if (index < selectable && isColored(socket)) {
       indexes.push(index);
     }
   }
@@ -36,10 +36,22 @@ function linkedToNext(sockets: readonly Socket[], index: number): boolean {
 
 /**
  * The socket colour drop-downs of upstream `PoE` 1 `ItemsTab`, with a link check box between two
- * sockets and a "+" button that adds a socket.
+ * sockets and a "+" button that adds a socket up to the limit of the item. An item that can have
+ * no sockets has none of them.
  */
-function SocketColorControls({ craftState, disabled, onPatch }: SocketSectionProps): JSX.Element {
+function SocketColorControls({
+  craftState,
+  disabled,
+  onPatch,
+}: SocketSectionProps): JSX.Element | null {
+  const limits = craftState.socket_limits;
+  if (limits === null || limits.selectable === 0) {
+    // Null renders nothing, as upstream gives the socket section no height.
+    // oxlint-disable-next-line unicorn/no-null
+    return null;
+  }
   const sockets = parseSockets(craftState.sockets);
+  const { selectable } = limits;
   function patch(next: readonly Socket[]): void {
     void onPatch({ sockets: formatSockets(next) });
   }
@@ -63,7 +75,7 @@ function SocketColorControls({ craftState, disabled, onPatch }: SocketSectionPro
             </option>
           ))}
         </select>
-        {next !== undefined && isColored(next) && (
+        {next !== undefined && isColored(next) && index + 1 < selectable && (
           <input
             type="checkbox"
             aria-label={`Link sockets ${index + 1} and ${index + 2}`}
@@ -79,14 +91,14 @@ function SocketColorControls({ craftState, disabled, onPatch }: SocketSectionPro
   }
   return (
     <div className="craft-row" aria-label="Socket controls">
-      {coloredIndexes(sockets).map((index) => control(index))}
-      {canAddSocket(sockets) && (
+      {coloredIndexes(sockets, selectable).map((index) => control(index))}
+      {canAddSocket(sockets, limits) && (
         <button
           type="button"
           aria-label="Add socket"
           disabled={disabled}
           onClick={() => {
-            patch(withNewSocket(sockets));
+            patch(withNewSocket(sockets, limits));
           }}
         >
           +

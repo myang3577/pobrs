@@ -9,7 +9,7 @@ use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_core::item::card::ItemCard;
 
-use super::item_title;
+use super::{item_name, item_title};
 
 /// View metadata of one item. It depends only on the item, the game, the character level, and the
 /// game data.
@@ -17,6 +17,8 @@ use super::item_title;
 pub(crate) struct ItemMeta {
     /// Name and base lines of the item, without the `Rarity:` line.
     pub(crate) title: String,
+    /// Upstream item name of the item list.
+    pub(crate) name: String,
     /// Whether the item is a jewel.
     pub(crate) is_jewel: bool,
     /// Variant, rollable modifier, and `PoE` 2 rune socket metadata.
@@ -36,6 +38,7 @@ impl ItemMeta {
     ) -> Self {
         Self {
             title: item_title(&raw.text),
+            name: item_name(&raw.text),
             is_jewel: is_jewel_text(&raw.text),
             controls: reader.controls(raw),
             craft_state: reader.craft_state(raw),

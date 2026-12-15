@@ -23,6 +23,7 @@ dofile(src .. "/Data/Global.lua")
 
 local script_dir = assert(arg[0]:match("^(.*)/[^/]*$"), "cannot find script directory")
 local codec = dofile(script_dir .. "/stat_map_codec.lua")
+local export_stat_descriptions, stat_description_scope = dofile(script_dir .. "/export_stat_descriptions.lua")
 local str, num = codec.str, codec.num
 codec.skill_type_names = codec.build_skill_type_names(SkillType)
 
@@ -268,6 +269,11 @@ local function encode_gem(id, gem, skill)
 		{ "granted_effect_display_order", array(gem.grantedEffectDisplayOrder or {}, num) },
 		{ "tags", array(true_keys(gem.tags), str) },
 		{ "gem_family", opt(gem.gemFamily, str) },
+		{ "tag_string", str(gem.tagString or "") },
+		{ "gem_type", opt(gem.gemType, str) },
+		{ "tier", opt(gem.Tier, num) },
+		{ "weapon_requirements", opt(gem.weaponRequirements, str) },
+		{ "secondary_effect_name", opt(gem.secondaryEffectName, str) },
 		{ "req_str", num(gem.reqStr or 0) },
 		{ "req_dex", num(gem.reqDex or 0) },
 		{ "req_int", num(gem.reqInt or 0) },
@@ -400,6 +406,12 @@ end
 local function encode_stat_set(holder, skill)
 	return obj({
 		{ "label", opt(holder.label, str) },
+		{
+			"stat_description_scope",
+			opt(holder.statDescriptionScope, function(name)
+				return str(stat_description_scope(game, name))
+			end),
+		},
 		{ "base_effectiveness", opt(holder.baseEffectiveness or skill.baseEffectiveness, num) },
 		{
 			"incremental_effectiveness",
@@ -487,6 +499,10 @@ local function encode_skill(id, skill)
 	return obj({
 		{ "id", str(id) },
 		{ "name", str(skill.name) },
+		{ "description", opt(skill.description, str) },
+		{ "flavour_text", array(skill.flavourText or {}, str) },
+		{ "legacy", tostring(skill.legacy == true) },
+		{ "hidden", tostring(skill.hidden == true) },
 		{ "is_support", skill.support == true and "true" or "false" },
 		{
 			"color",
@@ -600,6 +616,7 @@ local function encode_minion(minion)
 		{ "damage_spread", num(minion.damageSpread or 0) },
 		{ "attack_time", num(minion.attackTime or 1) },
 		{ "attack_range", opt(minion.attackRange, num) },
+		{ "base_movement_speed", opt(minion.baseMovementSpeed, num) },
 		{ "weapon_type", opt(minion.weaponType1, str) },
 		{ "base_damage_ignores_attack_speed", minion.baseDamageIgnoresAttackSpeed and "true" or "false" },
 		{ "crit_chance", opt(minion.critChance, num) },
@@ -654,6 +671,14 @@ local bases = load_bases()
 local gems = dofile(src .. "/Data/Gems.lua")
 local skills = load_skills()
 add_transfigured_vaal_gems(gems, skills)
+-- Mirrors `Data.lua`: the command skill of a gem shows as "Command" (an upstream temporary fix).
+for _, gem in pairs(gems) do
+	for _, id in ipairs(additional_granted_effect_ids(gem)) do
+		if skills[id] and skills[id].name == "Command: {0} " then
+			skills[id].name = "Command"
+		end
+	end
+end
 local minions = load_minions()
 
 local file = assert(io.open(out_path, "w"))
@@ -697,6 +722,15 @@ file:write(',\n"legion":', legion_json)
 if index_json then
 	file:write(',\n"timeless_index":', index_json)
 end
+-- `Data/Costs.lua`: the resources of skill costs, in the order that gem tooltips list them.
+file:write(',\n"costs":', array(dofile(src .. "/Data/Costs.lua"), function(cost)
+	return obj({
+		{ "resource", str(cost.Resource) },
+		{ "text", str(cost.ResourceString) },
+		{ "divisor", num(cost.Divisor) },
+	})
+end))
+file:write(',\n"stat_descriptions":', export_stat_descriptions(game, src, codec, array, skills))
 file:write(',\n"boss_skills":', dofile(script_dir .. "/export_boss_skills.lua")(src, codec))
 file:write(',\n"config_options":', dofile(script_dir .. "/export_config_options.lua")(codec, game, script_dir))
 file:write("\n}\n")

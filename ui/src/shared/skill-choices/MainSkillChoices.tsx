@@ -9,7 +9,7 @@ import type { BuildEdits } from "../../state/edits/use-build-edits";
 import { HeaderSelect } from "../../header/HeaderSelect";
 import type { JSX } from "react";
 import type { MonsterLibrary } from "../../backend/types/skill-choices";
-import { MonsterLibraryModal } from "./MonsterLibraryModal";
+import { MonsterLibraryModal } from "./monster-library/MonsterLibraryModal";
 import { SkillChoiceControls } from "./SkillChoiceControls";
 import { numberedOptions } from "./numbered-options";
 import { useState } from "react";
@@ -37,7 +37,10 @@ function libraryIds(build: BuildView, library: MonsterLibrary): readonly string[
   return build.spectres;
 }
 
-/** The choices of the main skill, like the skill controls of upstream `Build.lua`. */
+/**
+ * The choices of the main skill, like the skill controls of upstream `Build.lua`: the active skill
+ * list, disabled with one skill, and the other choices, all without labels.
+ */
 function MainSkillChoices({
   build,
   edits,
@@ -52,10 +55,12 @@ function MainSkillChoices({
   const active = Math.min(Math.max(group.main_active_skill, 1), group.active_skills.length);
   return (
     <div className="skill-choices" role="group" aria-label="Main skill choices">
-      {group.active_skills.length > 1 && (
+      {group.active_skills.length > 0 && (
         <HeaderSelect
           label="Active Skill"
+          hideLabel
           ariaLabel="Main active skill"
+          disabled={group.active_skills.length <= 1}
           value={String(active)}
           options={numberedOptions(group.active_skills)}
           onChange={(value) => {
@@ -67,6 +72,7 @@ function MainSkillChoices({
         <SkillChoiceControls
           choices={build.skill_choices}
           name="Main skill"
+          showLabels={false}
           onChange={edits.handleUpdateMainSkillChoices}
           onOpenLibrary={setLibrary}
         />

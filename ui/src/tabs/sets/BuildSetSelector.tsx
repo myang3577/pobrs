@@ -45,6 +45,7 @@ function BuildSetSelector({
       {renderTooltip !== undefined && (
         <SetDropdown
           active={active}
+          closedTooltip={false}
           disabled={disabled}
           label={label}
           onManageSpecs={undefined}

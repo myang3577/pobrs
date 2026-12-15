@@ -50,19 +50,12 @@ describe("item pool toolbar and sort", () => {
       restored: rowsOfLoadout("Any Loadout").length,
       unused: rowsOfLoadout("Unused Items"),
     }).toStrictEqual({
-      all: [
-        DOOM_LOOP.title,
-        ANDVARIUS.title,
-        PLAIN_SASH.title,
-        AMULET.title,
-        SOCKETED.title,
-        AXE.title,
-      ],
-      current: [AMULET.title, SOCKETED.title],
-      defaultSet: [AMULET.title],
+      all: [DOOM_LOOP.name, ANDVARIUS.name, PLAIN_SASH.name, AMULET.name, SOCKETED.name, AXE.name],
+      current: [AMULET.name, SOCKETED.name],
+      defaultSet: [AMULET.name],
       mapping: [],
       restored: 6,
-      unused: [DOOM_LOOP.title, ANDVARIUS.title, PLAIN_SASH.title, AXE.title],
+      unused: [DOOM_LOOP.name, ANDVARIUS.name, PLAIN_SASH.name, AXE.name],
     });
   });
 });
@@ -71,19 +64,19 @@ describe("item pool Ctrl+click equip and double-click edit", () => {
   it("equips on Ctrl+click, equips to second slot on Ctrl+Shift+click, and unequips if already equipped", async () => {
     const { handleEquipPoolItem, handleUnequipSlot } = renderPool();
 
-    fireEvent.click(rowButton(DOOM_LOOP.title), { ctrlKey: true });
+    fireEvent.click(rowButton(DOOM_LOOP.name), { ctrlKey: true });
     await vi.waitFor(() => {
       expect(handleEquipPoolItem).toHaveBeenCalledWith(1, "Ring 1");
     });
 
     await waitForIdlePoolToolbar();
-    fireEvent.click(rowButton(DOOM_LOOP.title), { ctrlKey: true, shiftKey: true });
+    fireEvent.click(rowButton(DOOM_LOOP.name), { ctrlKey: true, shiftKey: true });
     await vi.waitFor(() => {
       expect(handleEquipPoolItem).toHaveBeenLastCalledWith(1, "Ring 2");
     });
 
     await waitForIdlePoolToolbar();
-    fireEvent.click(rowButton(AMULET.title), { ctrlKey: true });
+    fireEvent.click(rowButton(AMULET.name), { ctrlKey: true });
     await vi.waitFor(() => {
       expect(handleUnequipSlot).toHaveBeenCalledWith("Amulet");
     });
@@ -91,7 +84,7 @@ describe("item pool Ctrl+click equip and double-click edit", () => {
 
   it("equips weapons into the active weapon set", async () => {
     const { handleEquipPoolItem } = renderPool({ weaponSet: 2 });
-    fireEvent.click(rowButton(AXE.title), { ctrlKey: true });
+    fireEvent.click(rowButton(AXE.name), { ctrlKey: true });
     await vi.waitFor(() => {
       expect(handleEquipPoolItem).toHaveBeenCalledWith(6, "Weapon 1 Swap");
     });
@@ -99,13 +92,13 @@ describe("item pool Ctrl+click equip and double-click edit", () => {
 
   it("opens the item on double-click and ignores Ctrl+click when read-only", () => {
     const { handleEquipPoolItem, handleOpenItem, rerender } = renderPool();
-    fireEvent.click(rowButton(DOOM_LOOP.title));
+    fireEvent.click(rowButton(DOOM_LOOP.name));
     expect(handleOpenItem).not.toHaveBeenCalled();
-    fireEvent.doubleClick(rowButton(DOOM_LOOP.title));
+    fireEvent.doubleClick(rowButton(DOOM_LOOP.name));
     expect(handleOpenItem).toHaveBeenCalledExactlyOnceWith(DOOM_LOOP.id);
 
     rerender({ canEdit: false });
-    fireEvent.click(rowButton(ANDVARIUS.title), { ctrlKey: true });
+    fireEvent.click(rowButton(ANDVARIUS.name), { ctrlKey: true });
     expect(handleEquipPoolItem).not.toHaveBeenCalled();
   });
 });

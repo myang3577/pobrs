@@ -67,6 +67,7 @@ fn search(jewel_type: u8, socket_node_id: u32, conqueror: &str) -> TimelessSeedS
         allocated_only: false,
         node_distance: 0,
         protected_nodes: Vec::new(),
+        total_minimum_weight: None,
     }
 }
 

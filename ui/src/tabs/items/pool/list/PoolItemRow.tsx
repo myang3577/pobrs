@@ -166,7 +166,7 @@ function PoolItemRow(props: PoolItemRowProps): JSX.Element {
         onMouseLeave={handlePreviewEnd}
       >
         <ItemTypeIcon game={game} buildItem={item} />
-        <span className="item-list-name">{item.title}</span>
+        <span className="item-list-name">{item.name}</span>
         {suffix !== undefined && <span className="item-list-suffix"> {suffix}</span>}
       </button>
     </li>

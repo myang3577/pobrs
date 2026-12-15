@@ -38,7 +38,7 @@ fn an_item_of_one_build_can_go_into_another_build_of_the_game() -> TestResult {
     let shared = state.share_item(view.all_items[0].id)?;
     let expected = SharedItemView {
         id: 1,
-        title: "Doom Bite — Steel Ring".to_owned(),
+        name: "Doom Bite, Steel Ring".to_owned(),
         raw: RING.to_owned(),
     };
     assert_eq!(shared, [expected]);

@@ -1,23 +1,30 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { ComponentProps, JSX } from "react";
-import type { Game, GemView } from "../../../backend/types";
+import type { Game, GemView, GroupGemStates } from "../../../backend/types";
+import { useCallback, useState } from "react";
 import { GemRow } from "./GemRow";
+import type { GemSlotSource } from "../gem-select/GemNameCell";
 import type { PlannerNoteEdits } from "../../../shared/planner-note/use-planner-note";
+import { supportHighlight } from "./support-highlight";
 import { usePlannerNoteEditor } from "../../../shared/planner-note/use-planner-note";
-import { withKeys } from "../../../shared/with-keys";
 
 type GemRowHandlers = Pick<
   ComponentProps<typeof GemRow>,
-  "onRemoveGem" | "onSetGemSkillPart" | "onToggleGem" | "onUpdateGem"
+  "onRemoveGem" | "onToggleGem" | "onUpdateGem"
 >;
 type EditNote = NonNullable<ComponentProps<typeof GemRow>["onEditNote"]>;
 
 interface GemListProps extends GemRowHandlers {
   readonly game: Game;
+  readonly source: GemSlotSource;
+  readonly groupTitle: string;
   readonly gems: readonly GemView[];
   readonly groupIndex: number;
+  /** Whether each gem is in a socket of its color (`PoE` 1). */
+  readonly socketMatches: readonly boolean[];
+  /** The gem states of the group, for the support highlight. */
+  readonly states: GroupGemStates | undefined;
   /** The edits of the build planner notes. Without them, gems have no note editor. */
   readonly noteEdits?: PlannerNoteEdits | undefined;
 }
@@ -39,29 +46,65 @@ function noteHandler(
   };
 }
 
-/** The gems of a skill group, one row each, and the note editor of a gem. */
+/**
+ * The indexes of the gem slots of `gems`: one for each gem, and the slot after them. The
+ * rows have the slot index as key, as upstream keeps one gem combobox for each slot
+ * (`gemSlots[index]`). A replaced or added gem keeps the combobox of its slot and its focus.
+ */
+function slotIndexes(gems: readonly GemView[]): number[] {
+  return [...gems.keys(), gems.length];
+}
+
+/**
+ * The gem slots of the selected group under the upstream column headers, and the slot after the
+ * last gem, which adds a gem.
+ */
 function GemList(props: GemListProps): JSX.Element {
   const { game, gems, groupIndex } = props;
   const notes = usePlannerNoteEditor(props.noteEdits);
   const handleEditNote = noteHandler(props, notes.edit);
+  const [hovered, setHovered] = useState<number>();
+  const clearHovered = useCallback(() => {
+    setHovered(undefined);
+  }, []);
+  const highlighted = supportHighlight(gems, props.states, hovered);
   return (
     <>
-      <ul>
-        {withKeys(gems, (gem) => gem.name_spec).map(({ key, item: gem }, gemIndex) => (
-          <GemRow
-            key={key}
-            game={game}
-            gem={gem}
-            groupIndex={groupIndex}
-            gemIndex={gemIndex}
-            onToggleGem={props.onToggleGem}
-            onUpdateGem={props.onUpdateGem}
-            onSetGemSkillPart={props.onSetGemSkillPart}
-            onRemoveGem={props.onRemoveGem}
-            onEditNote={handleEditNote}
-          />
-        ))}
-      </ul>
+      <table className="gem-table">
+        <thead>
+          <tr>
+            <td aria-label="Remove" />
+            <th scope="col">Gem name:</th>
+            <th scope="col">Level:</th>
+            <th scope="col">Quality:</th>
+            <th scope="col">Enabled:</th>
+            <th scope="col">Count:</th>
+            {game === "poe2" && <th scope="col">Corrupt:</th>}
+            <td aria-label="Error" />
+          </tr>
+        </thead>
+        <tbody>
+          {slotIndexes(gems).map((gemIndex) => (
+            <GemRow
+              key={gemIndex}
+              game={game}
+              source={props.source}
+              gem={gems[gemIndex]}
+              groupTitle={props.groupTitle}
+              groupIndex={groupIndex}
+              gemIndex={gemIndex}
+              highlighted={highlighted.has(gemIndex)}
+              matchesSocket={props.socketMatches[gemIndex] === true}
+              onHover={setHovered}
+              onHoverEnd={clearHovered}
+              onToggleGem={props.onToggleGem}
+              onUpdateGem={props.onUpdateGem}
+              onRemoveGem={props.onRemoveGem}
+              onEditNote={handleEditNote}
+            />
+          ))}
+        </tbody>
+      </table>
       {notes.element}
     </>
   );

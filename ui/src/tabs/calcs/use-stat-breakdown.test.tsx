@@ -43,10 +43,13 @@ async function openSpellBlockPanel(
   readonly rerender: ReturnType<typeof render>["rerender"];
 }> {
   const { rerender } = render(
-    <CalcsTabHarness build={poe1} buildRevision={1} getStatBreakdown={getStatBreakdown} />,
+    <CalcsTabHarness
+      build={poe1}
+      buildRevision={1}
+      getStatBreakdown={getStatBreakdown}
+      selectedStat="SpellBlockChance"
+    />,
   );
-  const defence = within(screen.getByRole("region", { name: "All Calculated Stats" }));
-  fireEvent.click(defence.getByRole("button", { name: "SpellBlockChance" }));
   const panelElement = await screen.findByRole("region", { name: "Stat Breakdown" });
   return { panelElement, rerender };
 }
@@ -61,10 +64,22 @@ describe("useStatBreakdown race guard, refresh, and game switch", () => {
       .mockImplementationOnce(async () => first.promise)
       .mockImplementationOnce(async () => second.promise);
 
-    render(<CalcsTabHarness build={build} buildRevision={1} getStatBreakdown={getStatBreakdown} />);
-    const defence = within(screen.getByRole("region", { name: "All Calculated Stats" }));
-    fireEvent.click(defence.getByRole("button", { name: "Life" }));
-    fireEvent.click(defence.getByRole("button", { name: "Armour" }));
+    const { rerender } = render(
+      <CalcsTabHarness
+        build={build}
+        buildRevision={1}
+        getStatBreakdown={getStatBreakdown}
+        selectedStat="Life"
+      />,
+    );
+    rerender(
+      <CalcsTabHarness
+        build={build}
+        buildRevision={1}
+        getStatBreakdown={getStatBreakdown}
+        selectedStat="Armour"
+      />,
+    );
 
     second.resolve(makeBreakdown("Armour", 5000, "Item:Plate"));
     const panel = within(await screen.findByRole("region", { name: "Stat Breakdown" }));
@@ -72,7 +87,6 @@ describe("useStatBreakdown race guard, refresh, and game switch", () => {
 
     // Resolve the earlier Life request after Armour has already rendered.
     first.resolve(makeBreakdown("Life", 100, "Stale:Life"));
-    // Flush the stale response and every state update it could cause before asserting.
     await act(async () => {
       await first.promise;
     });
@@ -96,7 +110,12 @@ describe("useStatBreakdown race guard, refresh, and game switch", () => {
     await expect(panel.findByText("Tree:Mystic Bulwark")).resolves.toBeInstanceOf(HTMLElement);
 
     rerender(
-      <CalcsTabHarness build={poe1} buildRevision={2} getStatBreakdown={getStatBreakdown} />,
+      <CalcsTabHarness
+        build={poe1}
+        buildRevision={2}
+        getStatBreakdown={getStatBreakdown}
+        selectedStat="SpellBlockChance"
+      />,
     );
     expect([
       panel.getByText("Tree:Mystic Bulwark").textContent,
@@ -115,14 +134,22 @@ describe("useStatBreakdown race guard, refresh, and game switch", () => {
       .fn<(stat: string) => Promise<StatBreakdown | undefined>>()
       .mockResolvedValue(makeBreakdown("Spirit", 100, "Tree:Spirit"));
     const { rerender } = render(
-      <CalcsTabHarness build={poe2} buildRevision={1} getStatBreakdown={getStatBreakdown} />,
+      <CalcsTabHarness
+        build={poe2}
+        buildRevision={1}
+        getStatBreakdown={getStatBreakdown}
+        selectedStat="Spirit"
+      />,
     );
-    const defence = within(screen.getByRole("region", { name: "All Calculated Stats" }));
-    fireEvent.click(defence.getByRole("button", { name: "Spirit" }));
     await screen.findByRole("region", { name: "Stat Breakdown" });
 
     rerender(
-      <CalcsTabHarness build={poe1} buildRevision={2} getStatBreakdown={getStatBreakdown} />,
+      <CalcsTabHarness
+        build={poe1}
+        buildRevision={2}
+        getStatBreakdown={getStatBreakdown}
+        selectedStat="Spirit"
+      />,
     );
     expect(screen.queryByRole("region", { name: "Stat Breakdown" })).toBeNull();
     rerender(
@@ -131,11 +158,12 @@ describe("useStatBreakdown race guard, refresh, and game switch", () => {
     expect(screen.queryByRole("region", { name: "Stat Breakdown" })).toBeNull();
   });
 
-  it("shows loading instead of the previous target breakdown when switching back to Main Skill", async () => {
+  it("shows loading instead of the previous target breakdown when switching back to group 1", async () => {
     const build = await twoGroupPoe1Build();
     const mainBreakdownGate = createDeferred<StatBreakdown | undefined>();
     const getStatBreakdown = vi
       .fn<(stat: string, target?: unknown) => Promise<StatBreakdown | undefined>>()
+      .mockResolvedValueOnce(makeBreakdown("TotalDPS", 125_430.5, "Skill:Main"))
       .mockResolvedValueOnce(makeBreakdown("TotalDPS", 3141, "Skill:Alternate"))
       .mockImplementationOnce(async () => mainBreakdownGate.promise);
     const inspectCalcs = vi
@@ -148,20 +176,15 @@ describe("useStatBreakdown race guard, refresh, and game switch", () => {
         buildRevision={1}
         getStatBreakdown={getStatBreakdown}
         inspectCalcs={inspectCalcs}
+        selectedStat="TotalDPS"
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Calcs skill group"), { target: { value: "1" } });
-    const offence = await screen.findByRole("region", { name: "All Calculated Stats" });
-    await vi.waitFor(() => {
-      expect(offence.textContent).toContain("3,141");
-    });
-
-    fireEvent.click(within(offence).getByRole("button", { name: "TotalDPS" }));
     const panel = within(await screen.findByRole("region", { name: "Stat Breakdown" }));
+    fireEvent.change(screen.getByLabelText("Socket Group"), { target: { value: "1" } });
     await expect(panel.findByText("Skill:Alternate")).resolves.toBeInstanceOf(HTMLElement);
 
-    fireEvent.change(screen.getByLabelText("Calcs skill group"), { target: { value: "main" } });
+    fireEvent.change(screen.getByLabelText("Socket Group"), { target: { value: "0" } });
     expect([
       panel.getByText("Loading modifier breakdown…").textContent,
       panel.queryByText("Skill:Alternate"),

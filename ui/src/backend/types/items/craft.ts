@@ -34,6 +34,16 @@ interface ItemClusterState {
   readonly skills: readonly { readonly id: string; readonly name: string }[];
 }
 
+/** How many sockets the `PoE` 1 socket controls show and add (upstream `selectableSocketCount`). */
+interface SocketLimits {
+  /** Sockets apart from the abyssal ones that the item can have. */
+  readonly selectable: number;
+  /** Abyssal sockets that the modifiers give. They come after the other sockets. */
+  readonly abyssal: number;
+  /** The colour letter of a socket that "+" adds. */
+  readonly new_color: string;
+}
+
 /** Current item properties and modifiers for the structured crafting editor. */
 interface ItemCraftState {
   readonly rarity: string;
@@ -52,6 +62,8 @@ interface ItemCraftState {
   readonly influences: readonly string[];
   readonly synthesised: boolean;
   readonly sockets: string;
+  /** The limits of the `PoE` 1 socket controls. `null` for `PoE` 2 and without game data. */
+  readonly socket_limits: SocketLimits | null;
   /** Number of anoints that the item can have. */
   readonly anoint_slots: number;
   readonly foulborn: readonly FoulbornMod[];
@@ -93,5 +105,6 @@ export type {
   ItemClusterState,
   ItemCraftPatch,
   ItemCraftState,
+  SocketLimits,
   TaggedModLine,
 };

@@ -56,6 +56,9 @@ function parseSavedViewState(value: unknown, command: string): SavedViewState {
       buff_mode: parseCalcMode(calcs["buff_mode"], command),
       show_minion: expectBoolean(calcs, "show_minion", command),
       skill_number: expectCount(calcs, "skill_number", command),
+      ...(calcs["skill_select_collapsed"] !== undefined && {
+        skill_select_collapsed: expectBoolean(calcs, "skill_select_collapsed", command),
+      }),
     },
     show_item_stat_differences: expectBoolean(obj, "show_item_stat_differences", command),
     timeless: parseSavedTimelessFinder(obj["timeless"], command),

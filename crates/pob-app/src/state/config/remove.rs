@@ -1,6 +1,8 @@
 //! Removing config inputs from the active config set.
 
-use super::existing_active_config_set_mut;
+use pob_core::build_xml::BuildDocument;
+
+use super::{enemy_damage, existing_active_config_set_mut, write_input};
 use crate::AppError;
 use crate::state::AppState;
 
@@ -18,11 +20,21 @@ impl AppState {
             if trimmed.is_empty() {
                 return Err(AppError::InvalidInput("config name is empty".to_owned()));
             }
-            let doc = state.active_build_mut()?;
-            if let Some(set) = existing_active_config_set_mut(doc) {
-                set.inputs.retain(|input| input.name() != trimmed);
-            }
+            remove_input(state.active_build_mut()?, trimmed);
             Ok(())
         })
+    }
+}
+
+/// Removes an input. Removing a boss skill preset resets the enemy damage type, as upstream does.
+pub(super) fn remove_input(doc: &mut BuildDocument, name: &str) {
+    if name == enemy_damage::PRESET
+        && let Some(damage_type) =
+            enemy_damage::damage_type_input(None, enemy_damage::preset(doc), None)
+    {
+        write_input(doc, damage_type);
+    }
+    if let Some(set) = existing_active_config_set_mut(doc) {
+        set.inputs.retain(|input| input.name() != name);
     }
 }

@@ -1,12 +1,20 @@
 // Props carry readonly build data.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { BuildView, Game } from "../../backend/types";
 import { compareSlots, slotLabel } from "../items/slots/slot-order";
-import type { BuildView } from "../../backend/types";
 import type { JSX } from "react";
 
 const NO_SLOTS: Readonly<Record<string, number>> = {};
 const NO_LINES = 0;
+
+/** PoE 1 lists the items by slot label, PoE 2 by slot name. */
+function tooltipSlotName(game: Game, slot: string): string {
+  if (game === "poe2") {
+    return slot;
+  }
+  return slotLabel(slot);
+}
 
 /**
  * The equipped items of an item set, as upstream `ItemsTab:AddItemSetTooltip` lists them, or
@@ -24,7 +32,7 @@ function itemSetTooltip(build: BuildView, setId: number): JSX.Element | undefine
       }
       return [
         <div key={slot}>
-          {slotLabel(slot)}: {title}
+          {tooltipSlotName(build.game, slot)}: {title}
         </div>,
       ];
     });

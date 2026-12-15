@@ -3,7 +3,7 @@
 import type { CompareCalcRow, CompareCalcSection } from "./calc-rows";
 import { CompareCalcsTable } from "./CompareCalcsTable";
 import type { JSX } from "react";
-import { TextSpans } from "../../calcs/sections/TextSpans";
+import { TextSpans } from "../../calcs/sections/breakdown/TextSpans";
 
 interface CompareCalcsSectionsProps {
   readonly sections: readonly CompareCalcSection[];

@@ -64,7 +64,7 @@ pub(in crate::calc) fn make_gem_def(id: &str, is_support: bool) -> Value {
         "req_str": 0,
         "req_dex": 0,
         "req_int": 0,
-        "natural_max_level": 20, "is_lineage": false,
+        "natural_max_level": 20, "tag_string": "", "is_lineage": false,
         "is_support": is_support
     })
 }

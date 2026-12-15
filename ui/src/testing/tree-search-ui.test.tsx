@@ -97,45 +97,56 @@ function ringsOf(canvas: FakeCanvas, color: string, from = 0): FakeCanvas["rings
   return canvas.rings.slice(from).filter((ring) => ring.color === color);
 }
 
-/** Presses Next. Returns the rings of the redraw. The canvas has the default size 800x600. */
+/** Presses Enter in the search. Returns the rings of the redraw. The canvas is 800x600. */
 function pressNext(canvas: FakeCanvas): string {
   const before = canvas.rings.length;
-  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Enter" });
   const current = ringsOf(canvas, COLORS.matchCurrent, before);
   expect(current.map(({ x, y }) => [x, y])).toStrictEqual([[400, 300]]);
   return JSON.stringify(canvas.rings.slice(before));
 }
 
 describe("tree search bar", () => {
-  it("shows the match count and highlights the matches", () => {
+  it("highlights the matches", () => {
     const canvas = renderTree();
-    const search = screen.getByPlaceholderText("Search nodes...");
+    const search = screen.getByPlaceholderText("Search");
     expect(ringsOf(canvas, COLORS.match)).toHaveLength(0);
 
     fireEvent.change(search, { target: { value: "life" } });
-    expect(screen.getByText(/3 matches/u)).toBeInstanceOf(HTMLElement);
     expect(ringsOf(canvas, COLORS.match, canvas.rings.length - 3)).toHaveLength(3);
   });
 
-  it("clears the search and the highlight", () => {
+  it("clears the search and the highlight with Escape on the tree", () => {
     const canvas = renderTree();
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "life" } });
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
-    expect(screen.queryByText(/matches/u)).toBeNull();
-    expect(screen.getByRole<HTMLInputElement>("searchbox").value).toBe("");
     const before = canvas.rings.length;
-    fireEvent.click(screen.getByRole("button", { name: "Reset view" }));
+    fireEvent.keyDown(screen.getByLabelText("Passive tree"), { key: "Escape" });
+    expect(screen.getByRole<HTMLInputElement>("searchbox").value).toBe("");
     expect(ringsOf(canvas, COLORS.match, before)).toHaveLength(0);
   });
 
-  it("centers the canvas on each match in turn with Next, and wraps around", () => {
+  it("centers the canvas on each match in turn with Enter, and wraps around", () => {
     const canvas = renderTree();
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Next" }).disabled).toBe(true);
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "life" } });
     expect(ringsOf(canvas, COLORS.matchCurrent)).toHaveLength(0);
 
     const rounds = [pressNext(canvas), pressNext(canvas), pressNext(canvas), pressNext(canvas)];
     expect(new Set(rounds.slice(0, 3)).size).toBe(3);
     expect(rounds[3]).toBe(rounds[0]);
+  });
+
+  it("centers a match for the real canvas size when Enter comes right after the tree mounts", () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+    const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(700);
+    try {
+      const canvas = renderTree();
+      fireEvent.change(screen.getByRole("searchbox"), { target: { value: "anchor" } });
+      fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Enter" });
+      const current = ringsOf(canvas, COLORS.matchCurrent).at(-1);
+      expect([current?.x, current?.y]).toStrictEqual([500, 350]);
+    } finally {
+      width.mockRestore();
+      height.mockRestore();
+    }
   });
 });

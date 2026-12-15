@@ -10,6 +10,7 @@ import type { BuildView } from "../../../../backend/types";
 import type { TreeSlotTools } from "../../layout/items-tab-props";
 import { TreeSocketRow } from "./TreeSocketRow";
 import { demoBuild } from "../../../../backend/mock-demo";
+import { itemCopyTarget } from "../../card/clipboard/item-clipboard";
 
 const SOCKET = {
   item_id: 10,
@@ -26,6 +27,20 @@ const NO_TREE = {
   listTreeSpecRows: vi.fn<TreeSlotTools["listTreeSpecRows"]>(),
   tree: undefined,
 } as const;
+
+function renderFilledRow(): void {
+  render(
+    <TreeSocketRow
+      build={BUILD}
+      index={1}
+      socket={SOCKET}
+      socketed={new Set([10])}
+      treeTools={NO_TREE}
+      onSetJewel={vi.fn<(nodeId: number, itemId: number | null) => Promise<boolean>>()}
+      onOpenItem={vi.fn<(itemId: number) => void>()}
+    />,
+  );
+}
 
 describe(TreeSocketRow, () => {
   it("labels the socket by its place and lists None and the jewels of the build", () => {
@@ -59,21 +74,23 @@ describe(TreeSocketRow, () => {
   });
 
   it("shows the socketed jewel without the equipped mark", () => {
-    render(
-      <TreeSocketRow
-        build={BUILD}
-        index={1}
-        socket={SOCKET}
-        socketed={new Set([10])}
-        treeTools={NO_TREE}
-        onSetJewel={vi.fn<(nodeId: number, itemId: number | null) => Promise<boolean>>()}
-        onOpenItem={vi.fn<(itemId: number) => void>()}
-      />,
-    );
+    renderFilledRow();
     const select = screen.getByRole<HTMLSelectElement>("combobox", {
       name: "Socket #1: Jewel Socket",
     });
     expect(select.value).toBe("10");
     expect(select.selectedOptions[0]?.textContent).toBe("Brood Eye — Cobalt Jewel");
+  });
+
+  it("shows the card of the socketed jewel on hover and makes it the copy target", () => {
+    renderFilledRow();
+    const select = screen.getByRole("combobox", { name: "Socket #1: Jewel Socket" });
+    fireEvent.mouseEnter(select);
+    const card = within(screen.getByRole("tooltip")).getByLabelText("Item tooltip");
+    expect(within(card).getByText("Brood Eye")).toBeDefined();
+    expect(itemCopyTarget()).toContain("Brood Eye");
+    fireEvent.mouseLeave(select);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(itemCopyTarget()).toBeUndefined();
   });
 });

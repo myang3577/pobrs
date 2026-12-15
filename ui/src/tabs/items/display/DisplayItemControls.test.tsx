@@ -150,7 +150,7 @@ describe(DisplayItemControls, () => {
     fireEvent.click(byName("Link sockets 1 and 2"));
     expect(onUpdateCraft).toHaveBeenCalledWith(7, { sockets: "R G-B" });
     fireEvent.click(screen.getByRole("button", { name: "Add socket" }));
-    expect(onUpdateCraft).toHaveBeenCalledWith(7, { sockets: "R-G-B B" });
+    expect(onUpdateCraft).toHaveBeenCalledWith(7, { sockets: "R-G-B G" });
   });
 
   it("lists the crafted, Crucible, and custom modifiers, each with Remove", () => {

@@ -26,14 +26,14 @@ pub use craft::{
     AffixGroupOption, AffixQuery, AffixSlotPatch, AffixTierOption, AnointPatch, ApplyAffixRequest,
     ClusterNotablePlace, ClusterNotablePosition, ClusterPatch, ClusterSkillOption, ClusterState,
     CrucibleNode, CrucibleOption, DEFAULT_AFFIX_GROUP_LIMIT, FoulbornMod, FoulbornPatch,
-    ItemAffixPool, ItemAffixPreviews, ItemAffixSlot, ItemCraftPatch, ItemCraftState, TaggedModLine,
-    item_craft_state, item_craft_state_with_data,
+    ItemAffixPool, ItemAffixPreviews, ItemAffixSlot, ItemCraftPatch, ItemCraftState, SocketLimits,
+    TaggedModLine, item_craft_state, item_craft_state_with_data,
 };
 pub use display::{DISPLAY_ITEM_ID, DisplayItem};
 pub use item_ranking::ItemRankingSnapshot;
 pub use pool::{
-    ComparedItem, ItemChange, ItemComparison, ItemComparisonSnapshot, compatible_build_item_slots,
-    compatible_item_slots, equipment_slots,
+    ComparedItem, EquippedSlot, ItemChange, ItemComparison, ItemComparisonSnapshot,
+    compatible_build_item_slots, compatible_item_slots, equipment_slots, first_equipped_slots,
 };
 pub use reader::ItemReader;
 

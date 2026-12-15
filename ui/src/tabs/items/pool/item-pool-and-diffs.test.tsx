@@ -65,7 +65,9 @@ describe("item diff previews, swap slots, and item list", () => {
   it("shows stat-diff preview badges when hovering a unique in UniqueBrowser", async () => {
     await openItemsTab("PoE 1");
     const list = await uniqueList();
-    const headhunter = await within(list).findByRole("button", { name: "Headhunter" });
+    const headhunter = await within(list).findByRole("button", {
+      name: "Headhunter, Leather Belt",
+    });
 
     fireEvent.mouseEnter(headhunter);
     const diffBox = await screen.findByLabelText("Item stat diff preview");
@@ -77,8 +79,12 @@ describe("item diff previews, swap slots, and item list", () => {
   it("shows no equipment slots when hovering a unique jewel", async () => {
     await openItemsTab("PoE 1");
     const list = await uniqueList();
-    const headhunter = await within(list).findByRole("button", { name: "Headhunter" });
-    const jewel = await within(list).findByRole("button", { name: "Brutal Restraint" });
+    const headhunter = await within(list).findByRole("button", {
+      name: "Headhunter, Leather Belt",
+    });
+    const jewel = await within(list).findByRole("button", {
+      name: "Brutal Restraint, Timeless Jewel",
+    });
 
     fireEvent.mouseEnter(headhunter);
     await screen.findByLabelText("Item stat diff preview");
@@ -135,7 +141,7 @@ describe("item diff previews, swap slots, and item list", () => {
     expect(within(poolList).getAllByRole("listitem")).toHaveLength(3);
 
     const jewelRow = within(poolSection).getByRole("button", {
-      name: /^Brood Eye — Cobalt Jewel/u,
+      name: /^Brood Eye, Cobalt Jewel/u,
     });
     fireEvent.doubleClick(jewelRow);
     const panel = displayItemPanel();
@@ -156,7 +162,7 @@ describe("item diff previews, swap slots, and item list", () => {
     });
 
     fireEvent.click(
-      within(poolSection).getByRole("button", { name: /^Refined Jewel — Cobalt Jewel/u }),
+      within(poolSection).getByRole("button", { name: /^Refined Jewel, Cobalt Jewel/u }),
     );
     fireEvent.click(within(poolSection).getByRole("button", { name: "Delete" }));
     await vi.waitFor(async () => {
@@ -181,7 +187,7 @@ describe("item diff previews, swap slots, and item list", () => {
   it("confirms in-use deletes via modal and keeps the display item", async () => {
     await openItemsTab("PoE 1");
     const poolSection = screen.getByRole("region", { name: "Item and jewel pool" });
-    const ringRow = within(poolSection).getByRole("button", { name: "Doom Bite — Steel Ring" });
+    const ringRow = within(poolSection).getByRole("button", { name: "Doom Bite, Steel Ring" });
 
     fireEvent.click(ringRow);
     fireEvent.doubleClick(ringRow);
