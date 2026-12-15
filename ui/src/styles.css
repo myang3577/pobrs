@@ -712,7 +712,6 @@ th button {
 .build-name {
   flex: 0 1 auto;
   min-width: 4rem;
-  padding: 0;
   border: 0;
   background: none;
   color: #fff;
@@ -2888,13 +2887,6 @@ button.danger:hover:not(:disabled) {
 
 .header-actions button + button {
   box-shadow: -1px 0 0 #2a2a2f;
-}
-
-.app-header .header-end button:first-child {
-  border: 0;
-  box-shadow: inset 0 0 0 1px var(--accent-line);
-  color: #fff;
-  padding: 0.25rem 0.8rem;
 }
 
 .sidebar-tabs [role="tab"] {
