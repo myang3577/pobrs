@@ -109,6 +109,21 @@ function parseNodeChoice(value: unknown, command: string): Pick<TreeNodeView, "c
   return { choice: parseChoiceOfKind(expectRecord(value, command, "choice"), command) };
 }
 
+/** The frame art of a `PoE` 2 node whose frame differs from the frame of its node type. */
+function parseNodeOverlay(value: unknown, command: string): Pick<TreeNodeView, "node_overlay"> {
+  if (value === undefined || value === null) {
+    return {};
+  }
+  const obj = expectRecord(value, command, "node_overlay");
+  return {
+    node_overlay: {
+      alloc: expectString(obj, "alloc", command),
+      path: expectString(obj, "path", command),
+      unalloc: expectString(obj, "unalloc", command),
+    },
+  };
+}
+
 /** The `PoE` 2 unlock constraint: its nodes, and whether it selects the Oracle art. */
 function parseUnlockConstraint(
   obj: JsonObject,
@@ -140,6 +155,7 @@ function parseNodeMetadata(obj: JsonObject, command: string): Partial<TreeNodeVi
     ...(isExpansionSocket !== undefined && { is_expansion_socket: isExpansionSocket }),
     ...(recipe !== undefined && { recipe }),
     ...(reminderText !== undefined && { reminder_text: reminderText }),
+    ...parseNodeOverlay(obj["node_overlay"], command),
     ...parseUnlockConstraint(obj, command),
     ...parseVariantRequirement(obj, command),
   };

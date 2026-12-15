@@ -212,7 +212,12 @@ fn tree_with_visual_metadata() -> Result<PassiveTreeData, serde_json::Error> {
                 "icon": "Art/2DArt/SkillIcons/passives/life.png",
                 "inactive_icon": "Art/2DArt/SkillIcons/passives/life_inactive.png",
                 "active_icon": "Art/2DArt/SkillIcons/passives/life_active.png",
-                "active_effect_image": "Art/2DArt/UIImages/InGame/LifeMasteryEffect.png"
+                "active_effect_image": "Art/2DArt/UIImages/InGame/LifeMasteryEffect.png",
+                "node_overlay": {
+                    "alloc": "AscendancyFrameNormalAllocated",
+                    "path": "AscendancyFrameNormalCanAllocate",
+                    "unalloc": "AscendancyFrameNormalUnallocated"
+                }
             },
             {
                 "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
@@ -246,6 +251,13 @@ fn populates_visual_metadata_and_excludes_hidden_group_backgrounds() -> TestResu
     assert_eq!(
         first.active_effect_image.as_deref(),
         Some("Art/2DArt/UIImages/InGame/LifeMasteryEffect.png")
+    );
+    assert_eq!(
+        first
+            .node_overlay
+            .as_ref()
+            .map(|overlay| overlay.alloc.as_str()),
+        Some("AscendancyFrameNormalAllocated")
     );
     assert_eq!(first.ascendancy_name.as_deref(), Some("Invoker"));
     assert_eq!(

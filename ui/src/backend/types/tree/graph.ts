@@ -70,6 +70,16 @@ interface NodeGrantedSkill {
   readonly level: number;
 }
 
+/** The frame art of a `PoE` 2 node in each state (upstream `nodeOverlay`). */
+interface NodeOverlay {
+  /** Frame of an allocated or hovered node. */
+  readonly alloc: string;
+  /** Frame of a node on the previewed path. */
+  readonly path: string;
+  /** Frame of any other node. */
+  readonly unalloc: string;
+}
+
 interface TreeNodeView {
   readonly id: number;
   readonly name: string;
@@ -96,6 +106,8 @@ interface TreeNodeView {
   readonly active_icon?: string | undefined;
   /** Background effect art drawn behind an allocated mastery or cluster. */
   readonly active_effect_image?: string | undefined;
+  /** Frame art of a `PoE` 2 node whose frame differs from the frame of its node type. */
+  readonly node_overlay?: NodeOverlay | undefined;
   /** Whether a `PoE` 1 jewel socket is an outer-rim or child expansion socket. */
   readonly is_expansion_socket?: boolean | undefined;
   /** Optional reminder lines shown in muted italic text on the passive tooltip. */

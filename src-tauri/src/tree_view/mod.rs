@@ -12,7 +12,9 @@ use std::f64::consts::TAU;
 use pob_app::{expansion_socket_max_size, fixed_jewel_radii, is_child_expansion_socket};
 use pob_core::Game;
 use pob_core::tree_annotations::NodeGrantedSkill;
-use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeGroup, TreeNode, VariantRequirement};
+use pob_data_gen::tree::{
+    NodeKind, NodeOverlay, PassiveTreeData, TreeGroup, TreeNode, VariantRequirement,
+};
 use serde::Serialize;
 use tauri::State;
 
@@ -128,6 +130,9 @@ pub struct TreeNodeView {
     /// Background effect art drawn behind an allocated mastery or cluster.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_effect_image: Option<String>,
+    /// Frame art of a `PoE` 2 node whose frame differs from the frame of its node type.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub node_overlay: Option<NodeOverlay>,
     /// Reminder lines shown under the stats in the node tooltip.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reminder_text: Vec<String>,
@@ -403,6 +408,7 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
                 inactive_icon: node.inactive_icon.clone(),
                 active_icon: node.active_icon.clone(),
                 active_effect_image: node.active_effect_image.clone(),
+                node_overlay: node.node_overlay.clone(),
                 reminder_text: node.reminder_text.clone(),
                 flavour_text: node.flavour_text.clone(),
                 unlock_constraint: !node.unlock_nodes.is_empty()

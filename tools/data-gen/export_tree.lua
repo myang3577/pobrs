@@ -280,6 +280,21 @@ local function encode_variant_requirement(node)
 	)
 end
 
+-- The frame art of a PoE 2 node whose frame differs from the frame of its type
+-- (`PassiveTree:ProcessNode` prefers `node.nodeOverlay` to `tree.nodeOverlay[node.type]`).
+local function encode_node_overlay(node)
+	local overlay = node.nodeOverlay
+	if overlay == nil then
+		return ""
+	end
+	return string.format(
+		',"node_overlay":{"alloc":%s,"path":%s,"unalloc":%s}',
+		str(assert(overlay.alloc, "nodeOverlay has no alloc")),
+		str(assert(overlay.path, "nodeOverlay has no path")),
+		str(assert(overlay.unalloc, "nodeOverlay has no unalloc"))
+	)
+end
+
 -- Blight oil (PoE 1) or Distilled Emotion (PoE 2) anoint recipe names, in upstream order.
 local function encode_recipe(node)
 	if type(node.recipe) ~= "table" or #node.recipe == 0 then
@@ -377,7 +392,7 @@ local function encode_node(id, node, out_ids, in_ids, groups)
 		'{"id":%s,"name":%s,"kind":%s,"ascendancy_name":%s,"class_start_index":%s,'
 			.. '"group_id":%s,"orbit":%s,"orbit_index":%s,"out_edges":%s,"in_edges":%s,'
 			.. '"stats":%s,"grant_passive_points":%s,"mastery_effect_ids":%s,"free_allocate":%s,'
-			.. '"unlock_nodes":%s%s%s%s%s%s%s%s%s%s%s%s%s%s}',
+			.. '"unlock_nodes":%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s}',
 		num(id),
 		str(node.name or ""),
 		str(node_kind(node)),
@@ -404,6 +419,7 @@ local function encode_node(id, node, out_ids, in_ids, groups)
 		encode_opt_str_field("inactive_icon", node.inactiveIcon),
 		encode_opt_str_field("active_icon", node.activeIcon),
 		encode_opt_str_field("active_effect_image", node.activeEffectImage),
+		encode_node_overlay(node),
 		encode_text_lines_field("reminder_text", node.reminderText),
 		encode_text_lines_field("flavour_text", node.flavourText),
 		encode_opt_str_field("string_id", node.stringId)

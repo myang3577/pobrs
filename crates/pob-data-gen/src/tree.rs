@@ -9,8 +9,10 @@ use std::path::Path;
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
+mod art;
 mod choices;
 
+pub use art::NodeOverlay;
 pub use choices::{AttributeOption, NodeVariant, VariantRequirement};
 
 /// Classification of a passive tree node.
@@ -192,6 +194,10 @@ pub struct TreeNode {
     /// Background effect art drawn behind an allocated mastery or cluster (`PoE 1` and `PoE 2`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_effect_image: Option<String>,
+    /// Frame art of a `PoE 2` node whose frame differs from the frame of its node type (upstream
+    /// `nodeOverlay`), such as an ascendancy or Oracle node.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub node_overlay: Option<NodeOverlay>,
     /// Reminder lines shown under the stats in the node tooltip (upstream `reminderText`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reminder_text: Vec<String>,
