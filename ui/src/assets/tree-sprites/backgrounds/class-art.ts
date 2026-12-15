@@ -208,7 +208,7 @@ function drawActiveTreeWheel(
   className: string | undefined,
   state: BackgroundState,
 ): void {
-  const active = spriteArt(sprites, { category: "ascendancyBackground", key: "BGTreeActive" });
+  const active = spriteArt(sprites, { category: "groupBackground", key: "BGTreeActive" });
   const start = className === undefined ? undefined : poe2ClassStart(state, className);
   if (active !== undefined && start !== undefined) {
     const angleRad = Math.atan2(start.y - center.y, start.x - center.x) + Math.PI / 2;
@@ -228,7 +228,7 @@ function drawTreeWheel(
   }
   const wheelSize: Size = { height: POE2_TREE_WHEEL_RADIUS * 2, width: POE2_TREE_WHEEL_RADIUS * 2 };
   drawActiveTreeWheel(ctx, sprites, center, wheelSize, className, state);
-  const wheel = spriteArt(sprites, { category: "ascendancyBackground", key: "BGTree" });
+  const wheel = spriteArt(sprites, { category: "groupBackground", key: "BGTree" });
   if (wheel !== undefined) {
     drawArtAt(ctx, wheel, center, wheelSize, state);
   }

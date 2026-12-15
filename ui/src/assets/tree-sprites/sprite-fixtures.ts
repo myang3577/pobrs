@@ -18,6 +18,7 @@
 // Tree nodes outside an ascendancy have a null ascendancy name, as the IPC payload has.
 /* oxlint-disable unicorn/no-null */
 
+import type { FrameState, NodeArtInput } from "./node-art";
 import type { Game, GameAssetManifest, SpriteRect, TreeNodeView } from "../../backend/types";
 import type { TreeSprites } from "./sprite-art";
 
@@ -98,33 +99,27 @@ function poe1Sprites(): SpriteTable {
   };
 }
 
-/** Sprite keys of upstream `PoE` 2 `0_5/tree.lua` `ddsCoords`, as the exporter names them. */
+/** Sprite keys of upstream `PoE` 2 `1_0/tree.lua` `spriteCoords`, as the exporter names them. */
 function poe2Sprites(): SpriteTable {
-  const icon = "Art/2DArt/SkillIcons/passives/LightningDamagenode.dds";
+  const icon = "Art/2DArt/SkillIcons/passives/LightningDamagenode.png";
   return {
     ascendancyBackground: {
-      BGTree: rect("tree/ascendancy-background_4008_4008.png", 1000),
-      ClassesMonk: rect("tree/ascendancy-background_monk.png", 375),
-      ClassesPathfinder: rect("tree/ascendancy-background_pathfinder.png", 375),
-      ClassesRanger: rect("tree/ascendancy-background_1500_1500.png", 375),
-      ClassesWarrior: rect("tree/ascendancy-background_warrior.png", 375),
+      "classMonk:Class0": rect("tree/background-monk.webp", 1500),
+      "classRanger:Class0": rect("tree/background-ranger.webp", 1500),
+      "classRanger:Class3": { ...rect("tree/background-ranger.webp", 1500), x: 1500 },
+      "classWarrior:Class0": rect("tree/background-warrior.webp", 1500),
     },
-    groupBackground: {
-      AscendancyMiddle: rect("tree/group-background_100_100.png", 90),
-      JewelFrameAllocated: rect("tree/group-background_160_164.png", 151, 152),
-      NotableFrameUnallocated: rect("tree/group-background_160_164.png", 151, 152),
-      PSGroupBackground1: rect("tree/group-background_368_368.png", 359),
-      PSSkillFrameActive: rect("tree/group-background_112_112.png", 102),
-      PathfinderFrameSmallAllocated: rect("tree/group-background_168_172.png", 159, 160),
+    frame: {
+      AscendancyFrameNormalAllocated: rect("tree/frame.webp", 80),
+      AscendancyMiddle: rect("tree/frame.webp", 50),
+      JewelFrameAllocated: rect("tree/frame.webp", 76),
+      NotableFrameUnallocated: rect("tree/frame.webp", 80),
+      OracleFrameCanAllocate: rect("tree/frame.webp", 51),
+      PSSkillFrameActive: rect("tree/frame.webp", 51),
     },
-    jewelSockets: {
-      Megalomaniac: rect("tree/jewel-sockets_160_164.png", 151),
-      Ruby: rect("tree/jewel-sockets_160_164.png", 151),
-      Sapphire: rect("tree/jewel-sockets_160_164.png", 151),
-      "Time-Lost Sapphire": rect("tree/jewel-sockets_160_164.png", 151),
-    },
-    skills: { [icon]: rect("tree/skills_128_128.png", 128) },
-    skillsDisabled: { [icon]: rect("tree/skills-disabled_128_128.png", 128) },
+    groupBackground: { BGTree: rect("tree/group-background.webp", 2000) },
+    skills: { [icon]: rect("tree/skills.webp", 64) },
+    skillsDisabled: { [icon]: rect("tree/skills-disabled.png", 64) },
   };
 }
 
@@ -136,7 +131,7 @@ function manifestOf(game: Game, sprites: SpriteTable): GameAssetManifest {
     gem_backgrounds: {},
     gem_icons: {},
     tree_sprites: sprites,
-    tree_version: game === "poe1" ? "3_30" : "0_5",
+    tree_version: game === "poe1" ? "3_30" : "1_0",
     ui_icons: {
       BackgroundStr: "ui/tree/BackgroundStr.png",
       ShadedInnerRing: "ui/ShadedInnerRing.png",
@@ -272,5 +267,22 @@ function treeNode(id: number, overrides: Partial<TreeNodeView> = {}): TreeNodeVi
   };
 }
 
-export { loadedSprites, manifestOf, poe1Sprites, poe2Sprites, recordingCanvas, treeNode };
+/** The art input of `node` in `state`. A node is allocated in the `alloc` state. */
+function artInput(
+  node: TreeNodeView,
+  state: FrameState,
+  extra: Partial<NodeArtInput> = {},
+): NodeArtInput {
+  return {
+    allocated: state === "alloc",
+    anointed: false,
+    clusterSocket: false,
+    connected: false,
+    node,
+    state,
+    ...extra,
+  };
+}
+
+export { artInput, loadedSprites, manifestOf, poe1Sprites, poe2Sprites, recordingCanvas, treeNode };
 export type { RecordingCanvas };

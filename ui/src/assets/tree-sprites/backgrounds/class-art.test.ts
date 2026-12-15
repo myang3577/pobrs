@@ -19,15 +19,9 @@ describe(drawPoe2ClassArt, () => {
     const sprites = poe2Sprites();
     const manifest: GameAssetManifest = manifestOf("poe2", {
       ...sprites,
-      ascendancyBackground: {
-        ...sprites["ascendancyBackground"],
-        BGTreeActive: {
-          h: 1000,
-          sheet: "tree/ascendancy-background_active.png",
-          w: 1000,
-          x: 0,
-          y: 0,
-        },
+      groupBackground: {
+        ...sprites["groupBackground"],
+        BGTreeActive: { h: 2000, sheet: "tree/group-background.webp", w: 2000, x: 2000, y: 0 },
       },
     });
     const startNode = treeNode(3, { kind: "start", name: "RANGER", x: 1000, y: 0 });
@@ -37,21 +31,28 @@ describe(drawPoe2ClassArt, () => {
       className: "Ranger",
       graph: {
         class_backgrounds: [
-          { class_name: "Ranger", height: 1500, image: "ClassesRanger", width: 1500, x: 0, y: 0 },
+          {
+            class_name: "Ranger",
+            height: 1500,
+            image: "classRanger:Class0",
+            width: 1500,
+            x: 0,
+            y: 0,
+          },
         ],
         edges: [],
         nodes: [startNode],
-        version: "0_5",
+        version: "1_0",
       },
       nodeById: new Map([[3, startNode]]),
       size: SIZE,
       view: { offsetX: 400, offsetY: 300, scale: 0.1 },
     });
 
-    expect(canvas.images.map((call) => call.src)).toStrictEqual([
-      "tree/ascendancy-background_1500_1500.png",
-      "tree/ascendancy-background_active.png",
-      "tree/ascendancy-background_4008_4008.png",
+    expect(canvas.images.map((call) => [call.src, call.sx])).toStrictEqual([
+      ["tree/background-ranger.webp", 0],
+      ["tree/group-background.webp", 2000],
+      ["tree/group-background.webp", 0],
     ]);
     const [, activeCall] = canvas.images;
     expect(activeCall?.rotation).toBeCloseTo(Math.PI / 2);
