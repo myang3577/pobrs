@@ -36,7 +36,8 @@ function clampAxis(desired: number, extent: number, limit: number): number {
 
 /**
  * Places a tooltip beside `anchor`, as upstream `Tooltip:Draw(x, y, w, h, viewPort)`: to the right
- * when it fits, else to the left, and shifted vertically so it stays inside the window.
+ * when it fits, else to the left (dropping below `anchor` when left still overlaps it), and
+ * shifted vertically so it stays inside the window.
  */
 function placeBeside(
   anchor: ViewportRect,
@@ -44,12 +45,18 @@ function placeBeside(
   viewport: ViewportSize,
 ): ViewportPosition {
   let desiredLeft = anchor.right + BESIDE_GAP_PX;
-  if (desiredLeft + size.width > viewport.width - VIEWPORT_MARGIN_PX) {
+  let desiredTop = anchor.top;
+  const overflowsRight = desiredLeft + size.width > viewport.width - VIEWPORT_MARGIN_PX;
+  if (overflowsRight) {
     desiredLeft = anchor.left - BESIDE_GAP_PX - size.width;
   }
+  const left = clampAxis(desiredLeft, size.width, viewport.width);
+  if (overflowsRight && left + size.width > anchor.left) {
+    desiredTop = anchor.bottom;
+  }
   return {
-    left: clampAxis(desiredLeft, size.width, viewport.width),
-    top: clampAxis(anchor.top, size.height, viewport.height),
+    left,
+    top: clampAxis(desiredTop, size.height, viewport.height),
   };
 }
 

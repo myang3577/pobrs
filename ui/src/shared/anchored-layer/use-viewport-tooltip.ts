@@ -32,16 +32,27 @@ function viewportSize(): ViewportSize {
   return { height: globalThis.innerHeight, width: globalThis.innerWidth };
 }
 
+function layerWidth(
+  anchor: ViewportRect,
+  layer: HTMLElement | null,
+  matchAnchorWidth: boolean | undefined,
+): number {
+  if (matchAnchorWidth === true) {
+    return anchor.width;
+  }
+  return layer?.offsetWidth ?? NO_EXTENT;
+}
+
 function computePosition(
   anchor: ViewportRect,
   layer: HTMLElement | null,
-  placement: AnchorPlacement,
+  options: ViewportTooltipOptions,
 ): ViewportPosition {
   const size: ViewportSize = {
     height: layer?.offsetHeight ?? NO_EXTENT,
-    width: layer?.offsetWidth ?? NO_EXTENT,
+    width: layerWidth(anchor, layer, options.matchAnchorWidth),
   };
-  if (placement === "beside") {
+  if (options.placement === "beside") {
     return placeBeside(anchor, size, viewportSize());
   }
   return placeBelow(anchor, size, viewportSize());
@@ -52,7 +63,7 @@ function placedOf(
   layer: HTMLElement | null,
   options: ViewportTooltipOptions,
 ): PlacedLayer {
-  const pos = computePosition(rect, layer, options.placement);
+  const pos = computePosition(rect, layer, options);
   if (options.matchAnchorWidth === true) {
     return { ...pos, width: rect.width };
   }

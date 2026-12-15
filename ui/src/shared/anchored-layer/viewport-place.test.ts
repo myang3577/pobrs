@@ -38,6 +38,24 @@ describe("viewport tooltip placement", () => {
     });
   });
 
+  it("drops below the anchor when neither side fits without overlapping it", () => {
+    const narrow = { height: 1000, width: 1024 };
+    const anchor = { bottom: 220, height: 20, left: 250, right: 700, top: 200, width: 450 };
+    expect(placeBeside(anchor, { height: 300, width: 360 }, narrow)).toStrictEqual({
+      left: 4,
+      top: 220,
+    });
+  });
+
+  it("clamps vertically after dropping below the anchor near the bottom edge", () => {
+    const compact = { height: 600, width: 1024 };
+    const anchor = { bottom: 470, height: 20, left: 250, right: 700, top: 450, width: 450 };
+    expect(placeBeside(anchor, { height: 300, width: 360 }, compact)).toStrictEqual({
+      left: 4,
+      top: 296,
+    });
+  });
+
   it("flips a below-anchored layer above the anchor when the bottom edge overflows", () => {
     const anchor = { bottom: 900, height: 20, left: 400, right: 700, top: 880, width: 300 };
     expect(placeBelow(anchor, { height: 270, width: 300 }, VIEWPORT)).toStrictEqual({

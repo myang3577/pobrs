@@ -52,11 +52,40 @@ function tooltipFrame(tooltip: HTMLElement): TooltipFrame {
   };
 }
 
-/** The blocks of the tooltip: the header, and each section of the body. */
+/** Vertical padding of `.tree-tooltip-body`, or 0 when absent. */
+interface BodyPadding {
+  readonly bottom: number;
+  readonly height: number;
+}
+
+function bodyPadding(tooltip: HTMLElement): BodyPadding {
+  const body = tooltip.querySelector<HTMLElement>(":scope > .tree-tooltip-body");
+  if (body === null) {
+    return { bottom: 0, height: 0 };
+  }
+  const style = getComputedStyle(body);
+  const bottom = px(style.paddingBottom);
+  return { bottom, height: bottom + px(style.paddingTop) };
+}
+
+/**
+ * Height reserved across every column by a spanning `.tree-tooltip-header`, or 0 when absent.
+ * `.tree-tooltip-columns > .tree-tooltip-header` sets `column-span: all`.
+ */
+function spanningHeaderHeight(tooltip: HTMLElement): number {
+  const header = tooltip.querySelector<HTMLElement>(":scope > .tree-tooltip-header");
+  if (header === null) {
+    return 0;
+  }
+  const style = getComputedStyle(header);
+  return header.getBoundingClientRect().height + px(style.marginTop) + px(style.marginBottom);
+}
+
+/** The blocks that flow through the columns: non-spanning direct children and body sections. */
 function tooltipBlocks(tooltip: HTMLElement): readonly Element[] {
   return [
     ...tooltip.querySelectorAll(
-      ":scope > :not(.tree-tooltip-body), :scope > .tree-tooltip-body > *",
+      ":scope > :not(.tree-tooltip-header):not(.tree-tooltip-body), :scope > .tree-tooltip-body > *",
     ),
   ];
 }
@@ -91,6 +120,21 @@ function multiColumnStyle(tooltip: HTMLElement, spec: ColumnSpec): CSSProperties
   };
 }
 
+function requiredColumnCount(tooltip: HTMLElement, frame: TooltipFrame, maxHeight: number): number {
+  const body = bodyPadding(tooltip);
+  const columnMaxHeight = maxHeight - frame.height - spanningHeaderHeight(tooltip) - body.height;
+  if (columnMaxHeight <= 0) {
+    return 1;
+  }
+  const contentBottom = tooltip.getBoundingClientRect().bottom - frame.bottom - body.bottom;
+  const heights = measureBlockHeights(tooltipBlocks(tooltip), contentBottom);
+  const totalHeight = heights.reduce((sum, height) => sum + height, 0);
+  return Math.max(
+    tooltipColumnCount(heights, columnMaxHeight),
+    Math.ceil(totalHeight / columnMaxHeight),
+  );
+}
+
 /**
  * The column style of a one-column tooltip taller than `maxHeight`, or `undefined` when it fits.
  * Balanced columns with a vertical rule avoid an oversized border around short trailing tips.
@@ -100,12 +144,8 @@ function columnStyle(tooltip: HTMLElement | null, maxHeight: number): CSSPropert
     return undefined;
   }
   const frame = tooltipFrame(tooltip);
-  const contentBottom = tooltip.getBoundingClientRect().bottom - frame.bottom;
-  const count = tooltipColumnCount(
-    measureBlockHeights(tooltipBlocks(tooltip), contentBottom),
-    maxHeight - frame.height,
-  );
-  if (count === 1) {
+  const count = requiredColumnCount(tooltip, frame, maxHeight);
+  if (count <= 1) {
     return undefined;
   }
   return multiColumnStyle(tooltip, { count, frame, maxHeight });

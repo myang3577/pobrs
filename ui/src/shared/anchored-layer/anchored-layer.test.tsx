@@ -79,4 +79,20 @@ describe("anchored layer", () => {
       "",
     ]);
   });
+
+  it("uses the anchor width for below-layer horizontal clamping before width applies", () => {
+    const anchorLeft = globalThis.innerWidth - 310;
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(500);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(200);
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ height: 20, width: 300, x: anchorLeft, y: 100 }),
+    );
+    render(<Anchored placement="below" />);
+    const layer = screen.getByText("Layer").parentElement;
+    expect([layer?.style.left, layer?.style.top, layer?.style.width]).toStrictEqual([
+      `${anchorLeft}px`,
+      "120px",
+      "300px",
+    ]);
+  });
 });
