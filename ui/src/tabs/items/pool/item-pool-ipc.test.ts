@@ -1,3 +1,6 @@
+// Test bodies read as one sequence of user steps.
+/* oxlint-disable eslint/max-statements, vitest/max-expects */
+
 // Indexes, counts, and bounds read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
@@ -5,11 +8,11 @@
 /* oxlint-disable unicorn/no-null */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types, typescript/require-await */
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseBuildView, parseItemDiffPreview } from "../../../backend/validate/build-view";
-import type { BuildView } from "../../../backend/types";
+import { DISPLAY_ITEM_ID } from "../../../backend/mock-build/items/display";
 import { createIpcClient } from "../../../backend/ipc";
 import { createMockClient } from "../../../backend/mock-backend";
 import { demoBuild } from "../../../backend/mock-demo";
@@ -18,14 +21,7 @@ afterEach(() => {
   Reflect.deleteProperty(globalThis, "__TAURI_INTERNALS__");
 });
 
-async function mockIpcResponse(cmd: string, validBuild: BuildView): Promise<unknown> {
-  if (cmd === "preview_equip_item" || cmd === "preview_update_item_text") {
-    return { deltas: [], slot: "Belt" };
-  }
-  return validBuild;
-}
-
-describe("item diff preview and pool CRUD IPC validators and mock backend", () => {
+describe("item pool and display item IPC validators and mock backend", () => {
   it("validates all_items in BuildView payloads", () => {
     const base = demoBuild("poe1", true);
     const parsed = parseBuildView(base, "get_build_view");
@@ -47,6 +43,9 @@ describe("item diff preview and pool CRUD IPC validators and mock backend", () =
       all_items: [{ equipped_slot: null, id: "bad", is_jewel: true, raw: "x", title: "x" }],
     };
     expect(() => parseBuildView(badAllItems, "get_build_view")).toThrow("id");
+    expect(parsed.display_item).toBeNull();
+    const badDisplayItem = { ...base, display_item: { id: 1, raw: "x" } };
+    expect(() => parseBuildView(badDisplayItem, "get_build_view")).toThrow("display_item");
   });
 
   it("validates ItemDiffPreview payloads", () => {
@@ -70,28 +69,25 @@ describe("item diff preview and pool CRUD IPC validators and mock backend", () =
     );
   });
 
-  it("forwards item preview and pool CRUD commands with camelCase args over Tauri IPC", async () => {
+  it("forwards the item pool and display item commands with camelCase args over Tauri IPC", async () => {
     const validBuild = demoBuild("poe1", true);
     const invoke = vi
       .fn<(cmd: string, args?: Record<string, unknown>) => Promise<unknown>>()
-      .mockImplementation(async (cmd) => mockIpcResponse(cmd, validBuild));
+      .mockResolvedValue(validBuild);
     Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
     const client = createIpcClient();
 
-    await client.previewEquipItem("Belt", "Rarity: NORMAL\nLeather Belt");
-    await client.previewUpdateItemText("Ring 1", "Rarity: RARE\nRing\nSteel Ring");
     await client.addItem("Rarity: RARE\nEye\nCobalt Jewel");
-    await client.updateItemById(10, "Rarity: RARE\nEye\nCobalt Jewel\n+20 to Strength");
+    await client.openBuildItem(10);
+    await client.setDisplayItemText("Rarity: RARE\nEye\nCobalt Jewel\n+20 to Strength");
+    await client.saveDisplayItem();
     await client.deleteItem(10);
 
     expect(invoke.mock.calls).toStrictEqual([
-      ["preview_equip_item", { rawText: "Rarity: NORMAL\nLeather Belt", slot: "Belt" }],
-      ["preview_update_item_text", { rawText: "Rarity: RARE\nRing\nSteel Ring", slot: "Ring 1" }],
       ["add_item", { rawText: "Rarity: RARE\nEye\nCobalt Jewel" }],
-      [
-        "update_item_by_id",
-        { itemId: 10, rawText: "Rarity: RARE\nEye\nCobalt Jewel\n+20 to Strength" },
-      ],
+      ["open_build_item", { itemId: 10 }],
+      ["set_display_item_text", { rawText: "Rarity: RARE\nEye\nCobalt Jewel\n+20 to Strength" }],
+      ["save_display_item", {}],
       ["delete_item", { itemId: 10 }],
     ]);
   });
@@ -107,39 +103,25 @@ describe("item diff preview and pool CRUD IPC validators and mock backend", () =
     expect(invoke.mock.calls).toStrictEqual([["delete_items", { itemIds: [11, 12] }]]);
   });
 
-  it("previews equip diffs without mutating state or undo history in the mock backend", async () => {
+  it("keeps display item edits out of the build and its undo history until a save", async () => {
     const client = createMockClient();
     await client.loadGameData("poe1", "/data");
     await client.importBuild("<PathOfBuilding><Build level='90'/></PathOfBuilding>", "new");
     const before = await client.getBuildView();
 
-    const preview = await client.previewEquipItem(
-      "Belt",
-      "Rarity: RARE\nTitan Belt\nLeather Belt\n+75 to maximum Life\n+30 to Strength",
+    const opened = await client.openItemText(
+      "Rarity: RARE\nTitan Belt\nLeather Belt\n+75 to maximum Life",
     );
-    expect(preview.slot).toBe("Belt");
-    expect(preview.deltas.map((entry) => [entry.stat, entry.delta])).toStrictEqual([
-      ["Life", 75],
-      ["Str", 30],
-    ]);
+    const edited = await client.updateItemCraft(DISPLAY_ITEM_ID, { name: "Doom Cord" });
+    expect(edited.display_item?.raw).toContain("Doom Cord");
+    expect([edited.all_items, edited.can_undo]).toStrictEqual([before?.all_items, false]);
+    expect(opened.display_item?.saved_id).toBeNull();
 
-    const after = await client.getBuildView();
-    expect([after, after?.can_undo]).toStrictEqual([before, false]);
-  });
-
-  it("preserves inactive flask state in mock previewUpdateItemText", async () => {
-    const client = createMockClient();
-    await client.loadGameData("poe1", "/data");
-    await client.importBuild("<PathOfBuilding><Build level='90'/></PathOfBuilding>", "new");
-    await client.equipCustomItem("Flask 1", "Rarity: MAGIC\nGranite Flask\n+1500 to Armour");
-    await client.toggleFlask("Flask 1");
-
-    const updatedFlask = "Rarity: MAGIC\nGranite Flask\n+1500 to Armour\n+40% to Fire Resistance";
-    const updatePreview = await client.previewUpdateItemText("Flask 1", updatedFlask);
-    expect(updatePreview.deltas).toStrictEqual([]);
-
-    const equipPreview = await client.previewEquipItem("Flask 1", updatedFlask);
-    expect(equipPreview.deltas.map((entry) => entry.stat)).toContain("Armour");
+    const saved = await client.saveDisplayItem();
+    expect(saved.display_item).toBeNull();
+    expect(saved.all_items.at(-1)?.raw).toContain("Doom Cord");
+    expect(saved.items.find((item) => item.slot === "Belt")?.title).toContain("Doom Cord");
+    expect(saved.can_undo).toBe(true);
   });
 
   it("keeps mock used_in_specs synced across Timeless Jewel edits and tree resets", async () => {

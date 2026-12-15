@@ -12,6 +12,7 @@ import type {
   VariantOption,
 } from "../types";
 import { itemCapabilitiesOf } from "../../header/item-slots";
+import { mockSocketLimits } from "./items/gear-sockets";
 
 const DEFAULT_ROLL = 0.5;
 const RANGE_PATTERN = /\(-?\d+(?:\.\d+)?--?\d+(?:\.\d+)?\)/u;
@@ -518,6 +519,7 @@ function parseMockItemCraftState(game: Game, raw: string): ItemCraftState {
     name,
     quality: parseQualityValue(body),
     rarity,
+    socket_limits: mockSocketLimits(game, sockets),
     sockets,
     twice_corrupted: twiceCorrupted,
   };

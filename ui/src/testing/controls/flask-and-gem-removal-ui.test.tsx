@@ -17,6 +17,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 import type { IpcClient } from "../../backend/types";
+import { equipCustomItem } from "../fixtures/items-ui";
 
 async function openLoaded(tab: string): Promise<IpcClient> {
   const client = await renderApp();
@@ -27,14 +28,11 @@ async function openLoaded(tab: string): Promise<IpcClient> {
 }
 
 async function equipTestFlask(): Promise<void> {
-  fireEvent.change(screen.getByLabelText("Item slot"), { target: { value: "Flask 1" } });
-  fireEvent.change(screen.getByLabelText("Custom item text"), {
-    target: {
-      value:
-        "Rarity: MAGIC\nAmple Granite Flask\nGranite Flask\n+1500 to Armour\n+25% to Fire Resistance",
-    },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Equip" }));
+  await equipCustomItem(
+    "Flask 1",
+    "Rarity: MAGIC\nAmple Granite Flask\nGranite Flask\n+1500 to Armour\n+25% to Fire Resistance",
+    "Ample Granite Flask",
+  );
   await vi.waitFor(() => {
     expect(screen.getByLabelText<HTMLInputElement>("Activate Flask 1").disabled).toBe(false);
   });
@@ -55,11 +53,11 @@ async function equipTestCharm(): Promise<IpcClient> {
   await loadData("PoE 2");
   await importBuild(POE2_XML);
   openTab("Items");
-  fireEvent.change(screen.getByLabelText("Item slot"), { target: { value: "Charm 1" } });
-  fireEvent.change(screen.getByLabelText("Custom item text"), {
-    target: { value: "Rarity: MAGIC\nThawing Charm\n+20% to Cold Resistance" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Equip" }));
+  await equipCustomItem(
+    "Charm 1",
+    "Rarity: MAGIC\nThawing Charm\n+20% to Cold Resistance",
+    "Thawing Charm",
+  );
   await vi.waitFor(() => {
     expect(screen.getByLabelText<HTMLInputElement>("Activate Charm 1").disabled).toBe(false);
   });

@@ -216,7 +216,7 @@ fn desktop_update_gem_edits_level_and_quality() -> TestResult {
 }
 
 #[test]
-fn desktop_update_item_text_preserves_variant_and_mod_ranges() -> TestResult {
+fn desktop_saved_item_text_preserves_variant_and_mod_ranges() -> TestResult {
     let state = loaded_state()?;
     state.import_build(
         r#"<PathOfBuilding><Build level="30" className="Marauder"/>
@@ -229,19 +229,14 @@ Leather Belt
 <ItemSet id="1"><Slot name="Belt" itemId="5" active="true"/></ItemSet>
 </Items></PathOfBuilding>"#,
     )?;
-    let view = state.update_item_text(
-        "Belt",
-        "Rarity: UNIQUE\nTest Belt\nLeather Belt\n+60 to maximum Life",
-    )?;
+    state.open_build_item(5)?;
+    state.set_display_item_text("Rarity: UNIQUE\nTest Belt\nLeather Belt\n+60 to maximum Life")?;
+    let view = state.save_display_item()?;
     assert!(view.items[0].raw.contains("+60 to maximum Life"));
     let exported = state.export_build()?.xml;
     assert!(exported.contains("variant=\"2\""));
     assert!(exported.contains("<ModRange id=\"1\" range=\"0.5\"/>"));
-    assert!(
-        state
-            .update_item_text("Ring 1", "Rarity: RARE\nRing")
-            .is_err()
-    );
+    assert!(state.open_build_item(99).is_err());
     Ok(())
 }
 

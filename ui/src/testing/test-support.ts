@@ -87,13 +87,6 @@ async function renderApp(): Promise<IpcClient> {
   return client;
 }
 
-/** Waits until a picked item fills the custom item form with `slot`. */
-async function waitForPickedSlot(slot: string): Promise<void> {
-  await vi.waitFor(() => {
-    expect(screen.getByLabelText<HTMLSelectElement>("Item slot").value).toBe(slot);
-  });
-}
-
 function openTab(name: string): void {
   fireEvent.click(screen.getByRole("tab", { name }));
 }
@@ -283,7 +276,6 @@ export {
   statValues,
   submitImport,
   enterImportCode,
-  waitForPickedSlot,
 };
 
 export { statChange, stubInspection } from "./fixtures/calc-inspection";

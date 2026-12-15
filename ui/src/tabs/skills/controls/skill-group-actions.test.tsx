@@ -13,6 +13,7 @@ import { currentBuild, openTab, renderLoadedPoe1 } from "../../../testing/test-s
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 import type { IpcClient } from "../../../backend/types";
+import { equipCustomItem } from "../../../testing/fixtures/items-ui";
 
 async function openSkills(): Promise<IpcClient> {
   const client = await renderLoadedPoe1();
@@ -198,15 +199,11 @@ describe("socket group list controls", () => {
   it("disables Delete and shows a message modal when pressing Delete on an item-granted group", async () => {
     await renderLoadedPoe1();
     openTab("Items");
-    fireEvent.change(screen.getByLabelText("Item slot"), { target: { value: "Helmet" } });
-    fireEvent.change(screen.getByLabelText("Custom item text"), {
-      target: { value: "Rarity: RARE\nCold Crown\nIron Crown\nGrants Level 20 Envy" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Equip" }));
-    await vi.waitFor(() => {
-      const helmet = screen.getByRole<HTMLSelectElement>("combobox", { name: "Item in Helmet" });
-      expect(helmet.selectedOptions[0]?.textContent).toBe("Cold Crown — Iron Crown");
-    });
+    await equipCustomItem(
+      "Helmet",
+      "Rarity: RARE\nCold Crown\nIron Crown\nGrants Level 20 Envy",
+      "Cold Crown",
+    );
     openTab("Skills");
     await vi.waitFor(() => {
       expect(socketGroupRows()).toHaveLength(2);

@@ -108,8 +108,14 @@ all of its data, also the data that `pobrs` does not use.
 - **Items layout**: The Items tab has the 3 columns of upstream. The left column has the item set
   drop-down, one item drop-down for each slot of the active weapon set (with flask and charm check
   boxes), and the passive tree drop-down with one row for each jewel socket of the tree. The middle
-  column has the item pool and the item databases. The right column has the paste form, the item
-  editor, and the shared items.
+  column has the item pool and the item databases. The right column has the display item, or else
+  the "Craft item..." and "Create custom..." buttons and the shared items.
+- **Display item**: As in upstream `ItemsTab`, the Items tab edits a copy of an item. `AppState`
+  keeps it outside the build with the ID `DISPLAY_ITEM_ID`, so the item edits of that ID change
+  only the copy and record no undo step. "Save" writes the copy over its build item, and "Add to
+  build" adds a new item and puts it in the first free slot of the active weapon set that accepts
+  it. "Cancel" drops the copy. A double-click in a list, the E key over a slot, a paste, and the
+  Craft Item and item text dialogs open it.
 - **Set controls**: The tree, item, skill, and config set selectors open managers for naming,
   copying, deleting, and reordering sets. Manage Passive Trees also opens the tree-link dialogs.
 - **Build site links**: `pob_app::find_build_link` has the sites of upstream `BuildSiteTools.lua`.

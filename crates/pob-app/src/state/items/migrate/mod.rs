@@ -11,7 +11,7 @@ use pob_core::build_xml::RawItem;
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 use pob_poe1::item::ParsedItem;
 
-use super::control_rewrite::rewrite_rune_lines;
+use super::controls::rewrite::rewrite_rune_lines;
 use super::controls::{find_item_ref, item_controls_meta};
 use super::craft::identity::resolve_item_base;
 use super::craft::{crafted_item, item_craft_state_with_data, with_implicit_lines};

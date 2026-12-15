@@ -218,4 +218,4 @@ export {
   canFracture,
   formatTierLabel,
 } from "./affix-format";
-export type { AffixSourceFilter, AffixTypeFilter, AvailableAffixesFn };
+export type { AffixSourceFilter, AffixTypeFilter };

@@ -3,7 +3,7 @@
 use pob_core::Game;
 use serde_json::{Value, json};
 
-use super::super::controls_tests::poe2_rune_bundle;
+use super::super::controls::tests::poe2_rune_bundle;
 use crate::AppState;
 use crate::edit_tests::state_with;
 use crate::tests::bundle;

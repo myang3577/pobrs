@@ -20,12 +20,9 @@ interface PendingConfirm {
 
 interface PoolActions {
   readonly confirm: PendingConfirm | undefined;
-  readonly editingItem: BuildItemView | undefined;
   readonly hoveredItem: BuildItemView | undefined;
   readonly selectedItem: BuildItemView | undefined;
   readonly handleCloseConfirm: () => void;
-  readonly handleCloseEditor: () => void;
-  readonly handleEdit: (itemId: number) => void;
   readonly handleHover: (item: BuildItemView) => void;
   readonly handleHoverEnd: () => void;
   readonly handleRequestDelete: (item: BuildItemView) => void;
@@ -44,7 +41,6 @@ function resolveIfPresent(
 }
 
 interface PoolSelectionState {
-  readonly editingId: number | undefined;
   readonly hoveredId: number | undefined;
   readonly selectedId: number | undefined;
   readonly items: readonly BuildItemView[];
@@ -55,7 +51,6 @@ function pruneSelection(
   allItems: readonly BuildItemView[],
 ): PoolSelectionState {
   return {
-    editingId: resolveIfPresent(allItems, prev.editingId),
     hoveredId: resolveIfPresent(allItems, prev.hoveredId),
     items: allItems,
     selectedId: resolveIfPresent(allItems, prev.selectedId),
@@ -81,7 +76,6 @@ function clearIfId(current: number | undefined, removedId: number): number | und
 function usePoolActions(input: PoolActionHandlers): PoolActions {
   const { allItems, game, onDeleteAll, onDeleteItem, sets, visible } = input;
   const [state, setState] = useState<PoolSelectionState>({
-    editingId: undefined,
     hoveredId: undefined,
     items: allItems,
     selectedId: undefined,
@@ -93,11 +87,7 @@ function usePoolActions(input: PoolActionHandlers): PoolActions {
   }
 
   function performDelete(itemId: number): void {
-    setState({
-      ...state,
-      editingId: clearIfId(state.editingId, itemId),
-      selectedId: clearIfId(state.selectedId, itemId),
-    });
+    setState({ ...state, selectedId: clearIfId(state.selectedId, itemId) });
     onDeleteItem(itemId);
   }
 
@@ -119,7 +109,7 @@ function usePoolActions(input: PoolActionHandlers): PoolActions {
   function handleRequestDeleteAll(): void {
     setConfirm({
       handleConfirm: () => {
-        setState({ ...state, editingId: undefined, selectedId: undefined });
+        setState({ ...state, selectedId: undefined });
         onDeleteAll();
       },
       message: "Are you sure you want to delete all items in this build?",
@@ -129,15 +119,8 @@ function usePoolActions(input: PoolActionHandlers): PoolActions {
 
   return {
     confirm,
-    editingItem: allItems.find((item) => item.id === state.editingId),
     handleCloseConfirm: () => {
       setConfirm(undefined);
-    },
-    handleCloseEditor: () => {
-      setState({ ...state, editingId: undefined });
-    },
-    handleEdit: (editingId) => {
-      setState({ ...state, editingId, selectedId: editingId });
     },
     handleHover: (item) => {
       setState({ ...state, hoveredId: item.id });
@@ -224,5 +207,4 @@ function useLoadoutChoice(sets: SetNames): readonly [string, (loadout: string) =
 }
 
 export { useLoadoutChoice, usePoolView };
-export type { PendingConfirm };
 export type { SetNames } from "./list/set-names";

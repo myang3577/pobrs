@@ -172,6 +172,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
         !["Graft 1", "Graft 2", "Prospero's Coin 1", "Prospero's Coin 2", "Ring 3"].includes(slot),
     ),
     item_cards: {},
+    display_item: null,
     class_name: className,
     cluster_graph: { edges: [], nodes: [] },
     tree_annotations: demoTreeAnnotations(game, evaluated),

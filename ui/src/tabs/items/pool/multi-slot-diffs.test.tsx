@@ -13,6 +13,7 @@ import {
   parseMockItemControls,
   parseMockItemCraftState,
 } from "../../../backend/mock-build/item-controls";
+import { addCustomItem } from "../../../testing/fixtures/items-ui";
 import { poolPreviewSlots } from "./pool-slot";
 
 const SOCKET_SLOTS = ["Belt Abyssal Socket 1", "Belt Abyssal Socket 2"];
@@ -121,20 +122,15 @@ describe("multi-slot hover stat diffs", () => {
   it("shows one diff section per ring when hovering a pool ring", async () => {
     await openItemsTab();
     const pool = screen.getByRole("region", { name: "Item and jewel pool" });
-    fireEvent.click(screen.getByRole("button", { name: "Create from Base" }));
-    fireEvent.change(screen.getByLabelText("Search base items"), { target: { value: "Opal" } });
-    fireEvent.click(
-      await within(screen.getByRole("list", { name: "Base items" })).findByRole("button", {
-        name: "Add Opal Ring to item pool",
-      }),
-    );
-
-    const addedRing = await within(pool).findByRole("button", { name: /^New Item, Opal Ring/u });
-    fireEvent.doubleClick(addedRing);
-    fireEvent.change(within(pool).getByLabelText("Edit pool item text"), {
-      target: { value: "Rarity: RARE\nStorm Loop\nIron Ring\n+30 to maximum Life" },
+    await addCustomItem("Rarity: RARE\nStorm Loop\nIron Ring\n+30 to maximum Life");
+    fireEvent.change(screen.getByRole("combobox", { name: "Item in Ring 2" }), {
+      target: { value: "" },
     });
-    fireEvent.click(within(pool).getByRole("button", { name: "Save pool item" }));
+    await vi.waitFor(() => {
+      expect(
+        screen.getByRole<HTMLSelectElement>("combobox", { name: "Item in Ring 2" }).value,
+      ).toBe("");
+    });
 
     fireEvent.mouseEnter(
       await within(pool).findByRole("button", { name: /^Storm Loop, Iron Ring/u }),
@@ -155,7 +151,7 @@ describe("multi-slot hover stat diffs", () => {
     expect(sectionHeadings(diff)).toStrictEqual(["Equip in Ring 2", "Remove from Ring 1"]);
   });
 
-  it("previews hovered unique and base rings in compatible slots without slot-filter override", async () => {
+  it("previews a hovered unique ring in compatible slots without slot-filter override", async () => {
     const client = await openItemsTab();
     const compareSpy = vi.spyOn(client, "compareItem");
     const uniques = await screen.findByRole("list", { name: "Unique items" });
@@ -173,15 +169,5 @@ describe("multi-slot hover stat diffs", () => {
     fireEvent.mouseEnter(kalandraBtn);
     expect(compareSpy.mock.lastCall?.[1]).toBeNull();
     fireEvent.mouseLeave(kalandraBtn);
-
-    fireEvent.click(screen.getByRole("button", { name: "Create from Base" }));
-    fireEvent.change(screen.getByLabelText("Search base items"), { target: { value: "Opal" } });
-    const bases = await screen.findByRole("list", { name: "Base items" });
-    fireEvent.mouseEnter(await within(bases).findByRole("button", { name: /^Opal Ring\b/u }));
-    await vi.waitFor(() => {
-      expect(JSON.stringify(compareSpy.mock.lastCall)).toContain("Opal Ring");
-    });
-    const baseDiff = await screen.findByLabelText("Item stat diff preview");
-    expect(sectionHeadings(baseDiff)).toStrictEqual(["Equip in Ring 1 (replacing Doom Bite)"]);
   });
 });

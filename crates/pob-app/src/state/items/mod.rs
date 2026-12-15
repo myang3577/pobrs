@@ -1,13 +1,9 @@
 //! Item slot, flask, preview, and item pool edits of the active build.
 
-#[cfg(test)]
-mod alt_variant_tests;
 mod character_runes;
-mod control_rewrite;
 mod controls;
-#[cfg(test)]
-mod controls_tests;
 mod craft;
+mod display;
 mod forbidden;
 mod item_ranking;
 #[cfg(test)]
@@ -30,8 +26,9 @@ pub use craft::{
     AffixGroupOption, AffixQuery, AffixTierOption, AnointPatch, ApplyAffixRequest, ClusterPatch,
     ClusterSkillOption, ClusterState, CrucibleNode, CrucibleOption, DEFAULT_AFFIX_GROUP_LIMIT,
     FoulbornMod, FoulbornPatch, ItemAffixPool, ItemAffixPreviews, ItemCraftPatch, ItemCraftState,
-    TaggedModLine, item_craft_state, item_craft_state_with_data,
+    SocketLimits, TaggedModLine, item_craft_state, item_craft_state_with_data,
 };
+pub use display::{DISPLAY_ITEM_ID, DisplayItem};
 pub use item_ranking::ItemRankingSnapshot;
 pub use pool::{
     ComparedItem, EquippedSlot, ItemChange, ItemComparison, ItemComparisonSnapshot,

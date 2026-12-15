@@ -38,7 +38,7 @@ import {
   setHeader,
   withClassState,
 } from "./mock-edits";
-import { compareItem, previewItemDiff, rankItems, recalculate } from "./mock-stats";
+import { compareItem, rankItems, recalculate } from "./mock-stats";
 import {
   copySetSnapshots,
   createSetMockCommands,
@@ -53,7 +53,7 @@ import {
   withGrantedGroups,
   withOptimiseSockets,
 } from "./mock-build/skill-commands";
-import { createItemMockCommands } from "./mock-build/items";
+import { createDisplayItemMockCommands } from "./mock-build/items/display-commands";
 import { createPassiveMockCommands } from "./mock-build/passive/commands";
 
 interface MockState {
@@ -225,11 +225,17 @@ function createMockClient(): IpcClient {
   return {
     isMock: true,
     ...createConfigMockCommands({ edit, loaded: state.loaded, runPreview }),
-    ...createItemMockCommands(edit, {
+    ...createDisplayItemMockCommands({
       activeGame: () => state.build?.game ?? state.activeGame,
+      edit,
       loaded: state.loaded,
       loadedContext: treeTools.loadedContext,
       recalculate,
+      show: (fn) => {
+        const current = requireBuild(state);
+        state.build = withFlags(state.history, copySetSnapshots(current, fn(current)));
+        return state.build;
+      },
     }),
     ...createNativeMockCommands({
       activeGame: () => state.build?.game ?? state.activeGame,
@@ -262,10 +268,6 @@ function createMockClient(): IpcClient {
       runPreview((ctx) => compareItem(ctx.build, { item, slot }, ctx)),
     rankItems: async (stat, texts, slot) =>
       runPreview((ctx) => rankItems(ctx.build, { slot, stat, texts }, ctx)),
-    previewEquipItem: async (slot, rawText) =>
-      runPreview((ctx) => previewItemDiff(ctx.build, { mode: "equip", rawText, slot }, ctx)),
-    previewUpdateItemText: async (slot, rawText) =>
-      runPreview((ctx) => previewItemDiff(ctx.build, { mode: "update", rawText, slot }, ctx)),
     getAppStatus: async () => statusOf(state),
     getBuildView: async () => state.build,
     getTreeViewportData: async (game) => (state.loaded.has(game) ? demoTree(game) : undefined),

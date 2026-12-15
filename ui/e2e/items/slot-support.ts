@@ -20,9 +20,31 @@ async function expectEmptySlot(page: Page, slot: string): Promise<void> {
   await expect(slotSelect(page, slot)).toHaveValue("");
 }
 
-/** Opens the item of the slot in the item editor. */
+/** The display item section of the Items tab. */
+function displayItem(page: Page): Locator {
+  return page.getByRole("region", { name: "Display item" });
+}
+
+/** Opens the item of the slot as the display item, with the E key over the slot. */
 async function editSlot(page: Page, slot: string): Promise<void> {
-  await slotSelect(page, slot).focus();
+  await slotSelect(page, slot).hover();
+  await page.keyboard.press("e");
+  await expect(displayItem(page).getByRole("button", { exact: true, name: "Save" })).toBeVisible();
+}
+
+/** Waits until the text of the display item, as its Edit Item Text dialog shows it, matches. */
+async function expectDisplayText(page: Page, text: RegExp): Promise<void> {
+  await displayItem(page).getByRole("button", { name: "Edit..." }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit Item Text" });
+  await expect(dialog.getByLabel("Item text")).toHaveValue(text);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+}
+
+/** Saves the display item to the build and waits until it closes. */
+async function saveDisplayItem(page: Page): Promise<void> {
+  const panel = displayItem(page);
+  await panel.getByRole("button", { exact: true, name: /^(?:Save|Add to build)$/u }).click();
+  await expect(panel.getByRole("button", { name: "Craft item..." })).toBeVisible();
 }
 
 /** Empties the slot with its "None" entry. */
@@ -40,10 +62,13 @@ async function dragRareTemplateToPool(page: Page, name: string): Promise<Locator
 }
 
 export {
+  displayItem,
   dragRareTemplateToPool,
   editSlot,
+  expectDisplayText,
   expectEmptySlot,
   expectSlotItem,
+  saveDisplayItem,
   slotSelect,
   unequipSlot,
 };

@@ -204,7 +204,10 @@ describe("ipc client", () => {
     await client.setActiveSkillSet(4);
     await client.setActiveConfigSet(5);
     await client.equipCustomItem("Ring 2", "Rarity: RARE\nRing");
-    await client.updateItemText("Ring 2", "Rarity: RARE\nUpdated Ring");
+    await client.openItemText("Rarity: RARE\nUpdated Ring");
+    await client.setDisplayItemText("Rarity: RARE\nEdited Ring");
+    await client.saveDisplayItem();
+    await client.closeDisplayItem();
     await client.unequipSlot("Ring 2");
     await client.toggleFlask("Flask 1");
     await client.addSkillGroup("Aura", "Helmet");
@@ -246,7 +249,10 @@ describe("ipc client", () => {
       ["set_active_skill_set", { setId: 4 }],
       ["set_active_config_set", { setId: 5 }],
       ["equip_custom_item", { rawText: "Rarity: RARE\nRing", slot: "Ring 2" }],
-      ["update_item_text", { rawText: "Rarity: RARE\nUpdated Ring", slot: "Ring 2" }],
+      ["open_item_text", { rawText: "Rarity: RARE\nUpdated Ring" }],
+      ["set_display_item_text", { rawText: "Rarity: RARE\nEdited Ring" }],
+      ["save_display_item", {}],
+      ["close_display_item", {}],
       ["unequip_slot", { slot: "Ring 2" }],
       ["toggle_flask", { slot: "Flask 1" }],
       ["add_skill_group", { label: "Aura", slot: "Helmet" }],

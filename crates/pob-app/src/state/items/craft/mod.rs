@@ -9,6 +9,7 @@ pub use crucible::{CrucibleNode, CrucibleOption};
 mod foulborn;
 pub(in crate::state) mod identity;
 mod properties;
+pub use properties::SocketLimits;
 mod source;
 mod special;
 #[cfg(test)]
@@ -37,7 +38,7 @@ use self::affix::identity::with_affix_identity;
 use self::catalyst::takes_poe2_catalyst;
 use self::identity::{item_class_from_text, resolve_base, resolve_item_type};
 use self::text::CraftText;
-use super::controls::{find_item_mut, find_item_ref};
+use super::display::{edited_item_mut, edited_item_ref};
 use super::reader::ItemReader;
 use crate::{AppError, AppState, is_jewel_text};
 
@@ -135,8 +136,12 @@ pub struct ItemCraftState {
     pub influences: Vec<String>,
     /// Whether the item is synthesised.
     pub synthesised: bool,
-    /// Socket layout in item text syntax.
+    /// Socket layout in item text syntax. In `PoE` 1, it has the sockets that the base and the
+    /// modifiers give to an item without a "Sockets:" line.
     pub sockets: String,
+    /// The limits of the `PoE` 1 socket controls. `None` for `PoE` 2, whose sockets have no colour,
+    /// and without game data.
+    pub socket_limits: Option<SocketLimits>,
     /// Number of anoints (`PoE` 1) or instilled modifiers (`PoE` 2) that this item can have.
     pub anoint_slots: usize,
     /// Modifiers of a unique item that have a Foulborn form.
@@ -347,7 +352,7 @@ impl AppState {
     ) -> Result<(), AppError> {
         self.recorded(|state| {
             let doc = state.active_build_ref()?;
-            let raw = find_item_ref(doc, item_id)?;
+            let raw = edited_item_ref(state, item_id)?;
             let game = doc.game;
             let data = state.bundle(game).map(|bundle| &bundle.data);
             let mut editor = CraftText::new(game, raw, data);
@@ -361,7 +366,7 @@ impl AppState {
             }
             let changed_base = patch.base_name.is_some();
             let unsocket = changed_base && !is_jewel_text(&updated.text);
-            *find_item_mut(state, item_id)? = updated;
+            *edited_item_mut(state, item_id)? = updated;
             if unsocket {
                 for spec in &mut state.active_build_mut()?.specs {
                     spec.sockets.retain(|_, id| *id != item_id);

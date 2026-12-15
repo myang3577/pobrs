@@ -94,11 +94,33 @@ async function makeDirtyViaBandit(page: Page, bandit = "Oak"): Promise<void> {
   await expect(page.getByText("Unsaved changes")).toBeVisible();
 }
 
-/** Equips custom item text into `slot` via the Items tab form. */
+/** Shows custom item text as the display item with "Create custom..." on the Items tab. */
+async function createCustomItem(page: Page, rawText: string): Promise<Locator> {
+  const panel = page.getByRole("region", { name: "Display item" });
+  await panel.getByRole("button", { name: "Create custom..." }).click();
+  const dialog = page.getByRole("dialog", { name: "Create Custom Item from Text" });
+  await dialog.getByLabel("Item text").fill(rawText);
+  await dialog.getByRole("button", { exact: true, name: "Create" }).click();
+  await expect(panel.getByRole("button", { name: "Add to build" })).toBeVisible();
+  return panel;
+}
+
+/** The name line of item text: the line after its "Rarity:" line. */
+function itemName(rawText: string): string {
+  const lines = rawText.split("\n");
+  const rarity = lines.findIndex((line) => line.startsWith("Rarity:"));
+  return lines[rarity + 1] ?? "";
+}
+
+/** Adds custom item text to the build on the Items tab and puts it into `slot`. */
 async function equipCustomItem(page: Page, slot: string, rawText: string): Promise<void> {
-  await page.getByLabel("Item slot").selectOption(slot);
-  await page.getByLabel("Custom item text").fill(rawText);
-  await page.getByRole("button", { exact: true, name: "Equip" }).click();
+  const panel = await createCustomItem(page, rawText);
+  await panel.getByRole("button", { name: "Add to build" }).click();
+  await expect(panel.getByRole("button", { name: "Craft item..." })).toBeVisible();
+  const select = page.getByRole("combobox", { exact: true, name: `Item in ${slot}` });
+  const option = select.locator("option", { hasText: itemName(rawText) }).last();
+  await select.selectOption({ label: (await option.textContent()) ?? "" });
+  await expect(select.locator("option:checked")).toContainText(itemName(rawText));
 }
 
 /** Checks that a Canvas 2D element has non-zero size and at least one painted pixel. */

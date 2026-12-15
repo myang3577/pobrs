@@ -111,16 +111,6 @@ impl CraftText {
             .map(str::trim)
     }
 
-    pub(super) fn item_jewel_sockets(&self) -> u32 {
-        let count = self
-            .lines
-            .iter()
-            .filter_map(|line| line.text.trim().strip_prefix("Sockets:"))
-            .map(|sockets| sockets.matches('J').count())
-            .sum::<usize>();
-        u32::try_from(count).unwrap_or(0)
-    }
-
     pub(super) fn replace_line(&mut self, index: usize, text: String) {
         self.lines[index].text = text;
     }

@@ -36,17 +36,6 @@ pub struct GroupSockets {
     pub matches: Vec<bool>,
 }
 
-const fn socket_letter(color: SocketColor) -> char {
-    match color {
-        SocketColor::R => 'R',
-        SocketColor::G => 'G',
-        SocketColor::B => 'B',
-        SocketColor::W => 'W',
-        SocketColor::A => 'A',
-        SocketColor::D => 'D',
-    }
-}
-
 fn item_sockets(data: &GameDataBundle, item: &ParsedItem) -> ItemSockets {
     let base = item
         .base_name
@@ -62,7 +51,7 @@ fn item_sockets(data: &GameDataBundle, item: &ParsedItem) -> ItemSockets {
             let letters: Vec<String> = link
                 .sockets
                 .iter()
-                .map(|color| socket_letter(*color).to_string())
+                .map(|color| color.as_char().to_string())
                 .collect();
             letters.join("=")
         })

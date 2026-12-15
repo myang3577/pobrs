@@ -142,4 +142,3 @@ function AffixPicker({
 }
 
 export { AffixPicker };
-export type { AvailableAffixesFn } from "./use-affix-pool";

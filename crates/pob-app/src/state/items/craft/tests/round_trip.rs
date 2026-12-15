@@ -100,7 +100,7 @@ fn poe2_craft_sets_sockets_and_instills_and_clears_flags() -> TestResult {
             quality: Some(25),
             twice_corrupted: Some(true),
             mirrored: Some(true),
-            sockets: Some("s s s".into()),
+            sockets: Some("s s s j".into()),
             anoint: Some(anoint(Some("Heavy Buffer"))),
             add_mod: Some(tag("crafted", "+5 to Strength")),
             ..ItemCraftPatch::default()
@@ -436,5 +436,28 @@ fn an_item_can_have_several_anoints() -> TestResult {
     );
     assert!(raw(&state)?.text.contains("Implicits: 1\n"));
     assert!(set(&mut state, 4, Some("Heavy Buffer")).is_err());
+    Ok(())
+}
+
+#[test]
+fn poe2_sockets_set_the_rune_and_jewel_socket_counts() -> TestResult {
+    let mut state = craft_build(
+        Game::Poe2,
+        "Rarity: RARE\nStorm Beads\nJade Amulet\nSockets: S\nSockets: J\nRune: Test Rune\n+14 to maximum Life",
+    )?;
+    assert_eq!(item_craft_state(Game::Poe2, raw(&state)?).sockets, "S J");
+
+    let patch = |sockets: &str| ItemCraftPatch {
+        sockets: Some(sockets.into()),
+        ..ItemCraftPatch::default()
+    };
+    state.update_item_craft(1, patch("S S J J"))?;
+    assert_eq!(
+        item_craft_state(Game::Poe2, raw(&state)?).sockets,
+        "S S J J"
+    );
+    state.update_item_craft(1, patch("S"))?;
+    assert_eq!(item_craft_state(Game::Poe2, raw(&state)?).sockets, "S");
+    assert!(state.update_item_craft(1, patch("J J J J J J J")).is_err());
     Ok(())
 }

@@ -37,6 +37,7 @@ describe("item craft validators and item ranking IPC", () => {
       name: "Doom Bite",
       quality: 20,
       rarity: "RARE",
+      socket_limits: { abyssal: 0, new_color: "R", selectable: 4 },
       sockets: "R-G-B",
       synthesised: false,
       twice_corrupted: false,

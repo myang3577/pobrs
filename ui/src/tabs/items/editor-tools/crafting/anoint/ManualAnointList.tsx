@@ -11,12 +11,19 @@ const EMPTY_LENGTH = 0;
 
 interface ManualAnointListProps {
   readonly matches: readonly AnointOption[];
+  /** The chosen notable. */
+  readonly selected: string | undefined;
   readonly disabled: boolean;
   readonly onSelect: (name: string) => void;
 }
 
-/** Search-filtered list of passive tree notables for manual anoint selection. */
-function ManualAnointList({ matches, disabled, onSelect }: ManualAnointListProps): JSX.Element {
+/** Search-filtered list of passive tree notables. A click chooses the notable to anoint. */
+function ManualAnointList({
+  matches,
+  selected,
+  disabled,
+  onSelect,
+}: ManualAnointListProps): JSX.Element {
   return (
     <ul className="craft-picker-list" aria-label="Anoint notable options">
       {matches.map((node) => (
@@ -24,6 +31,7 @@ function ManualAnointList({ matches, disabled, onSelect }: ManualAnointListProps
           <button
             type="button"
             className="craft-picker-option"
+            aria-pressed={node.name === selected}
             disabled={disabled}
             onClick={() => {
               onSelect(node.name);

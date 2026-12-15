@@ -91,7 +91,7 @@ function renderAllTargets(): {
         item={undefined}
         allItems={ITEMS}
         socketedIds={NONE_SOCKETED}
-        onSelect={vi.fn<(slot: string) => void>()}
+        onOpenItem={vi.fn<(itemId: number) => void>()}
         onEquip={equip}
         onEquipCustom={equipCustom}
         onUnequip={vi.fn<(slot: string) => Promise<boolean>>()}

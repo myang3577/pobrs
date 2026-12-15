@@ -1,17 +1,12 @@
 // Test bodies read as one sequence of user steps.
+/* oxlint-disable eslint/max-statements */
 
-import {
-  POE1_XML,
-  importBuild,
-  loadData,
-  openTab,
-  renderApp,
-  waitForPickedSlot,
-} from "../test-support";
+import { POE1_XML, importBuild, loadData, openTab, renderApp } from "../test-support";
+import { createCustomItem, displayItemPanel, saveDisplayItem } from "../fixtures/items-ui";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 
-async function equipHeadhunter(): Promise<void> {
+async function openHeadhunter(): Promise<HTMLElement> {
   await renderApp();
   await loadData("PoE 1");
   await importBuild(POE1_XML);
@@ -20,8 +15,14 @@ async function equipHeadhunter(): Promise<void> {
   fireEvent.doubleClick(
     await within(list).findByRole("button", { name: "Headhunter, Leather Belt" }),
   );
-  await waitForPickedSlot("Belt");
-  fireEvent.click(screen.getByRole("button", { name: "Equip" }));
+  const panel = displayItemPanel();
+  await within(panel).findByRole("button", { name: "Add to build" });
+  return panel;
+}
+
+async function equipHeadhunter(): Promise<void> {
+  await openHeadhunter();
+  await saveDisplayItem();
   await vi.waitFor(() => {
     expect(
       screen.getByRole<HTMLSelectElement>("combobox", { name: "Item in Belt" }).value,
@@ -30,19 +31,30 @@ async function equipHeadhunter(): Promise<void> {
 }
 
 describe("item card", () => {
-  it("shows the selected item and follows the edited text before it is saved", async () => {
-    await equipHeadhunter();
-    const card = await screen.findByLabelText("Item card");
+  it("shows the display item below its controls and follows its edited text", async () => {
+    const panel = await openHeadhunter();
+    const card = within(panel).getByLabelText("Item card");
     expect(card.className).toContain("item-card-unique");
     expect(within(card).getByText("Headhunter")).toBeDefined();
+    const controls = within(panel).getByRole("region", { name: "Item controls" });
+    expect(controls.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
 
-    fireEvent.click(screen.getByRole("button", { name: "Edit item text" }));
-    fireEvent.change(screen.getByLabelText("Edit item text"), {
-      target: { value: "Rarity: MAGIC\nSapphire Ring of the Whale\n{crafted}+10 to Strength" },
+    fireEvent.click(within(panel).getByRole("button", { name: "Edit..." }));
+    const dialog = screen.getByRole("dialog", { name: "Edit Item Text" });
+    fireEvent.change(within(dialog).getByLabelText("Rarity"), { target: { value: "MAGIC" } });
+    fireEvent.change(within(dialog).getByLabelText("Item text"), {
+      target: { value: "Sapphire Ring of the Whale\n{crafted}+10 to Strength" },
     });
-    const live = screen.getByLabelText("Item card");
-    expect(live.className).toContain("item-card-magic");
-    expect(within(live).getByText("+10 to Strength").className).toContain("item-mod-crafted");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => {
+      expect(within(panel).getByLabelText("Item card").className).toContain("item-card-magic");
+    });
+    const live = within(panel).getByLabelText("Item card");
+    expect(within(live).getByText("+10 to Strength").closest("li")?.className).toContain(
+      "item-mod-crafted",
+    );
   });
 
   it("shows the equipped item in its slot drop-down with a hover card", async () => {
@@ -58,29 +70,26 @@ describe("item card", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
-  it("renders influence badges, catalyst header, and socketed runes on the live item card", async () => {
+  it("renders influence badges, catalyst header, and socketed runes on the display item card", async () => {
     await renderApp();
     await loadData("PoE 1");
     await importBuild(POE1_XML);
     openTab("Items");
 
-    fireEvent.click(screen.getByRole("button", { name: "Edit item text" }));
-    fireEvent.change(screen.getByLabelText("Edit item text"), {
-      target: {
-        value: [
-          "Rarity: RARE",
-          "Doom Bite",
-          "Steel Ring",
-          "Shaper Item",
-          "Catalyst: Prismatic",
-          "CatalystQuality: 20",
-          "Rune: Desert Rune",
-          "Implicits: 0",
-          "+40 to maximum Life",
-        ].join("\n"),
-      },
-    });
-    const card = screen.getByLabelText("Item card");
+    const panel = await createCustomItem(
+      [
+        "Rarity: RARE",
+        "Doom Bite",
+        "Steel Ring",
+        "Shaper Item",
+        "Catalyst: Prismatic",
+        "CatalystQuality: 20",
+        "Rune: Desert Rune",
+        "Implicits: 0",
+        "+40 to maximum Life",
+      ].join("\n"),
+    );
+    const card = within(panel).getByLabelText("Item card");
     expect(within(card).getByLabelText("Item influences").textContent).toContain("Shaper");
     expect(within(card).getByLabelText("Item stats").textContent).toContain(
       "Catalyst: Prismatic (+20%)",

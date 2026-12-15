@@ -4,7 +4,7 @@
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { editSlot, unequipSlot } from "../items/slot-support";
+import { displayItem, editSlot, expectDisplayText, unequipSlot } from "../items/slot-support";
 import { equipCustomItem, openBuildOnTab, openTab, readText } from "../support";
 import { expect, test } from "@playwright/test";
 import { exerciseSetCrud } from "../helpers/set-support";
@@ -38,10 +38,11 @@ test("optimises the equipped item's sockets and can undo the edit", async ({ pag
 
   await openTab(page, "Items");
   await editSlot(page, "Helmet");
-  const text = page.getByLabel("Item text", { exact: true });
-  await expect(text).toContainText("Sockets: R-R A");
+  await expectDisplayText(page, /Sockets: R-R A/u);
+  await displayItem(page).getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("button", { exact: true, name: "Undo" }).click();
-  await expect(text).toContainText("Sockets: B B A");
+  await editSlot(page, "Helmet");
+  await expectDisplayText(page, /Sockets: B B A/u);
   await openTab(page, "Skills");
   await expect(optimise).toBeEnabled();
 });

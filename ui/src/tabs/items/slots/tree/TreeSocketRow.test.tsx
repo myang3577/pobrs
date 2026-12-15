@@ -37,6 +37,7 @@ function renderFilledRow(): void {
       socketed={new Set([10])}
       treeTools={NO_TREE}
       onSetJewel={vi.fn<(nodeId: number, itemId: number | null) => Promise<boolean>>()}
+      onOpenItem={vi.fn<(itemId: number) => void>()}
     />,
   );
 }
@@ -52,6 +53,7 @@ describe(TreeSocketRow, () => {
         socketed={new Set([10])}
         treeTools={NO_TREE}
         onSetJewel={onSetJewel}
+        onOpenItem={vi.fn<(itemId: number) => void>()}
       />,
     );
     expect(screen.getByText("Socket #2:")).toBeDefined();

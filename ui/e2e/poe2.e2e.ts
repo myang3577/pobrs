@@ -7,6 +7,7 @@
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { displayItem, editSlot, saveDisplayItem, slotSelect } from "./items/slot-support";
 import {
   equipCustomItem,
   expectCenteredNode,
@@ -19,7 +20,6 @@ import {
 } from "./support";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { slotSelect } from "./items/slot-support";
 
 const POE2_CHARM_TEXT = "Rarity: MAGIC\nStone Charm\n+250 to Armour";
 const POE2_SWAP_WEAPON_TEXT = "Rarity: RARE\nSwap Staff\nChiming Staff\n+80 to maximum Life";
@@ -161,16 +161,19 @@ test("equips a PoE 2 Charm and toggles Weapon Set I/II swap slots", async ({ pag
   await expectSidebarStat(page, "Armour", "15,200");
   await expect(page.getByRole("checkbox", { name: "Activate Charm 1" })).not.toBeChecked();
 
-  await equipCustomItem(page, "Weapon 1 Swap", POE2_SWAP_WEAPON_TEXT);
-  await expectSidebarStat(page, "Total Life", "4,210");
-
+  // As upstream, the slot list shows only the slots of the active weapon set.
+  await expect(slotSelect(page, "Weapon 1 Swap")).toBeHidden();
   await page.getByRole("button", { name: "Weapon Set II" }).click();
   await expect(page.getByRole("button", { name: "Weapon Set II" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
-  await expect(slotSelect(page, "Weapon 1 Swap")).toBeVisible();
+  await equipCustomItem(page, "Weapon 1 Swap", POE2_SWAP_WEAPON_TEXT);
   await expectSidebarStat(page, "Total Life", "4,290");
+
+  await page.getByRole("button", { exact: true, name: "Weapon Set I" }).click();
+  await expect(slotSelect(page, "Weapon 1 Swap")).toBeHidden();
+  await expectSidebarStat(page, "Total Life", "4,210");
 });
 
 test("sockets a PoE 2 Rune and updates Spirit and Item Card", async ({ page }) => {
@@ -178,10 +181,13 @@ test("sockets a PoE 2 Rune and updates Spirit and Item Card", async ({ page }) =
   await openTab(page, "Items");
 
   await equipCustomItem(page, "Weapon 1", POE2_RUNE_WEAPON_TEXT);
-  await expect(page.getByLabel("Rune sockets")).toBeVisible();
   await expectSidebarStat(page, "Total Spirit", "100");
+  await editSlot(page, "Weapon 1");
+  const panel = displayItem(page);
+  await expect(panel.getByLabel("Rune sockets")).toBeVisible();
 
-  await page.getByLabel("Rune socket 1").selectOption("Soul Core of Azcapa");
-  await expect(page.getByLabel("Socketed runes")).toContainText("Rune: Soul Core of Azcapa");
+  await panel.getByLabel("Rune #1").selectOption("Soul Core of Azcapa");
+  await expect(panel.getByLabel("Socketed runes")).toContainText("Rune: Soul Core of Azcapa");
+  await saveDisplayItem(page);
   await expectSidebarStat(page, "Total Spirit", "115");
 });

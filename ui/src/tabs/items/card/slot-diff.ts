@@ -70,16 +70,6 @@ function comparisonSections(comparisons: readonly ItemComparison[]): readonly It
   }));
 }
 
-/** Titles of equipped items keyed by slot, for `(replacing …)` diff headings. */
-function equippedTitlesBySlot(
-  items: readonly { readonly slot: string; readonly title: string }[] | undefined,
-): ReadonlyMap<string, string> {
-  if (items === undefined || items.length === NO_DELTAS) {
-    return NO_REPLACED;
-  }
-  return new Map(items.map((item) => [item.slot, item.title]));
-}
-
 const WEAPON_SET_1 = 1;
 
 /** Whether `slot` belongs to an inactive weapon set. */
@@ -93,13 +83,6 @@ function hasDiffs(diffs: readonly ItemSlotDiff[] | undefined): diffs is readonly
   return diffs !== undefined && diffs.some((diff) => diff.deltas.length > NO_DELTAS);
 }
 
-export {
-  MAX_COMPARE_SLOTS,
-  equipDiffSections,
-  equippedTitlesBySlot,
-  hasDiffs,
-  isInactiveWeaponSlot,
-  comparisonSections,
-};
+export { MAX_COMPARE_SLOTS, equipDiffSections, hasDiffs, isInactiveWeaponSlot, comparisonSections };
 export { useShownDiff } from "../../../shared/diff-visibility/diff-visibility";
 export type { ItemSlotDiff };

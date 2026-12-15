@@ -21,7 +21,7 @@ function poolElement(
     onAddItem: vi.fn<PoolProps["onAddItem"]>(noEdit),
     onDeleteItem: vi.fn<PoolProps["onDeleteItem"]>(noEdit),
     onDeleteItems: vi.fn<PoolProps["onDeleteItems"]>(noEdit),
-    onUpdateItemById: vi.fn<PoolProps["onUpdateItemById"]>(noEdit),
+    onOpenItem: vi.fn<PoolProps["onOpenItem"]>(),
     sets: NO_SETS,
     ...props,
   });

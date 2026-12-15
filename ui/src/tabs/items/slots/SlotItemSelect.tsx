@@ -15,6 +15,7 @@ import { catalogItemMatchesSlot } from "../uniques/unique-items";
 import { compatibleSlotsForItem } from "../../../header/item-slots";
 import { parseItemDisplay } from "../card/item-display";
 import { useItemHover } from "./hover/use-item-hover";
+import { useOpenKey } from "./use-open-key";
 
 interface SlotItemSelectProps {
   readonly slot: string;
@@ -25,7 +26,8 @@ interface SlotItemSelectProps {
   readonly item: ItemView | undefined;
   readonly before?: ReactNode;
   readonly after?: ReactNode;
-  readonly onSelect: (slot: string) => void;
+  /** Shows a copy of the item of the slot as the display item (the E key over the slot). */
+  readonly onOpenItem: (itemId: number) => void;
   readonly onEquip: (itemId: number, slot: string) => Promise<boolean>;
   readonly onEquipCustom?: ((slot: string, rawText: string) => Promise<boolean>) | undefined;
   readonly onUnequip: (slot: string) => Promise<boolean>;
@@ -80,15 +82,15 @@ function SlotItemSelect({
   item,
   before,
   after,
-  onSelect,
+  onOpenItem,
   onEquip,
   onEquipCustom,
   onUnequip,
 }: SlotItemSelectProps): JSX.Element {
   const { hovered, hover } = useItemHover(item?.raw);
+  useOpenKey(hovered, item?.id, onOpenItem);
 
   function change(value: string): void {
-    onSelect(slot);
     if (value === "") {
       void onUnequip(slot);
     } else {
@@ -118,7 +120,6 @@ function SlotItemSelect({
         if (dragged.kind === "pool") {
           change(String(dragged.id));
         } else {
-          onSelect(slot);
           void onEquipCustom?.(slot, dragged.raw);
         }
       }}
@@ -131,9 +132,6 @@ function SlotItemSelect({
         before={before}
         after={after}
         onChange={change}
-        onFocus={() => {
-          onSelect(slot);
-        }}
       />
       {hovered && item !== undefined && <SlotItemTooltip item={item} />}
     </div>

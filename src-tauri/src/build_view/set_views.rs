@@ -10,7 +10,7 @@ use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, ItemSet};
 use serde::Serialize;
 
-use super::item_cache::ItemMeta;
+use super::items::cache::ItemMeta;
 
 /// One selectable loadout in the Loadouts dropdown and Manage Loadouts popup.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

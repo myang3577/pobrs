@@ -1,15 +1,5 @@
 import type { BaseItemOption, ItemCraftPatch } from "../../../backend/types";
 
-// Upstream crafting offers no Unique: a blank unique has no mods.
-type Rarity = "Magic" | "Normal" | "Rare";
-
-const RARITIES: readonly Rarity[] = ["Rare", "Magic", "Normal"];
-
-/** All item types of the bases, sorted and without duplicates. */
-function itemTypesOf(bases: readonly BaseItemOption[]): readonly string[] {
-  return [...new Set(bases.map((base) => base.item_type))].toSorted();
-}
-
 /** The bases whose name or item type contains the query, in an item type if one is given. */
 function filterBases(
   bases: readonly BaseItemOption[],
@@ -26,26 +16,6 @@ function filterBases(
   );
 }
 
-/**
- * The item text of a new item of the base, with its implicit modifiers. Items without a slot, such
- * as jewels, get no quality.
- */
-function itemTemplate(base: BaseItemOption, rarity: Rarity): string {
-  const lines = [`Rarity: ${rarity.toUpperCase()}`];
-  if (rarity === "Rare") {
-    lines.push("New Item");
-  }
-  lines.push(base.name);
-  if (base.base_type_id !== null) {
-    lines.push(`Base Type Id: ${base.base_type_id}`);
-  }
-  if (base.default_slot !== null) {
-    lines.push("Quality: 20");
-  }
-  lines.push(...base.lines);
-  return lines.join("\n");
-}
-
 /** The crafting update that swaps an item to the base. */
 function baseSwapPatch(base: BaseItemOption): ItemCraftPatch {
   if (base.base_type_id === null) {
@@ -54,5 +24,4 @@ function baseSwapPatch(base: BaseItemOption): ItemCraftPatch {
   return { base_name: base.name, base_type_id: base.base_type_id };
 }
 
-export { RARITIES, baseSwapPatch, filterBases, itemTemplate, itemTypesOf };
-export type { Rarity };
+export { baseSwapPatch, filterBases };
