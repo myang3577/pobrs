@@ -102,11 +102,19 @@ impl AppState {
     }
 }
 
-/// Checks `Node Distance` and the protected passives.
+/// Checks `Total Minimum Weight`, `Node Distance`, and the protected passives.
 fn validate_node_filter(
     request: &TimelessSeedSearchRequest,
     spec: &TreeSpec,
 ) -> Result<(), AppError> {
+    if request
+        .total_minimum_weight
+        .is_some_and(|weight| !weight.is_finite() || weight < 0.0)
+    {
+        return Err(AppError::InvalidInput(
+            "total minimum weight must be finite and at least zero".to_owned(),
+        ));
+    }
     if request.node_distance > MAX_NODE_DISTANCE {
         return Err(AppError::InvalidInput(format!(
             "node distance must be at most {MAX_NODE_DISTANCE}"
@@ -255,6 +263,9 @@ impl TimelessSeedSearchSnapshot {
             || (),
             |(), &seed| score_seed(&scan, (&wanted, &protection), seed),
         );
+        if let Some(least) = request.total_minimum_weight {
+            scores.retain(|score| score.total_score >= least);
+        }
         let total_matches = scores.len();
         scores.sort_by(compare_scores);
         scores.truncate(MAX_RESULTS);

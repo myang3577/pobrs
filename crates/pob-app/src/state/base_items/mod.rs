@@ -28,8 +28,8 @@ pub struct BaseItemOption {
     /// Primary equipment slot of the item class. Absent for items that have no equipment slot,
     /// such as jewels.
     pub default_slot: Option<String>,
-    /// Item text lines of a new item, after the base name: `PoE` 2 sockets and jewel radius, and
-    /// the implicit modifiers.
+    /// Item text lines of a new item, after the base name: the quality, the `PoE` 2 sockets and
+    /// jewel radius, and the implicit modifiers.
     pub lines: Vec<String>,
 }
 
@@ -185,9 +185,34 @@ fn rune_sockets(game: Game, base: &BaseItemDef) -> usize {
     limit.map_or(0, |limit| limit as usize)
 }
 
+/// The quality of a new item of `base`: the quality that `CraftItem` gives it and that
+/// `Item:NormaliseQuality` raises to 20. `None` for a base without quality.
+fn new_item_quality(game: Game, base: &BaseItemDef) -> Option<u32> {
+    match game {
+        Game::Poe1 => {
+            let no_quality = matches!(
+                base.item_type.as_str(),
+                "Amulet" | "Belt" | "Jewel" | "Quiver" | "Ring" | "Graft"
+            );
+            let normalised = base.armour.is_some()
+                || base.weapon.is_some()
+                || base.flask.is_some()
+                || base.tincture.is_some();
+            (!no_quality).then_some(if normalised { 20 } else { 0 })
+        }
+        // Quality currency does not apply to charms.
+        Game::Poe2 => base
+            .quality
+            .map(|_| if base.item_type == "Charm" { 0 } else { 20 }),
+    }
+}
+
 /// Item text lines of a new item of `base` (`CraftItem` in `ItemsTab.lua`).
 fn new_item_lines(game: Game, base: &BaseItemDef) -> Vec<String> {
     let mut lines = Vec::new();
+    if let Some(quality) = new_item_quality(game, base) {
+        lines.push(format!("Quality: {quality}"));
+    }
     let sockets = rune_sockets(game, base);
     if sockets > 0 {
         lines.push(format!("Sockets: {}", vec!["S"; sockets].join(" ")));

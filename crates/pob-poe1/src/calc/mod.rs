@@ -25,9 +25,9 @@ mod shrines;
 use gear::weapon;
 
 pub use breakdown::{SUPPORTED_BREAKDOWN_STATS, stat_breakdown, stat_breakdown_with};
-pub use buffs::compatible_support_skill_ids;
 pub use buffs::gems::has_global_effect;
 pub use buffs::gems::{slot_in_active_set, use_second_weapon_set};
+pub use buffs::{compatible_support_skill_ids, skill_type_name};
 pub use cluster::{
     ClusterNode, ClusterNotablePosition, ClusterSubgraphs, NotablePlace, SubgraphLinks,
     cluster_notable_positions, cluster_subgraphs, expansion_socket_max_size,
@@ -35,7 +35,9 @@ pub use cluster::{
 };
 pub use defence::gem_stat_requirement;
 pub use error::{CalcError, CalcResult};
-pub use gear::{ReplacedJewel, equipment_off_hand_compatible, item_card};
+pub use gear::{
+    ReplacedJewel, SocketLayout, equipment_off_hand_compatible, item_card, item_socket_layout,
+};
 pub use offence::skill::{gem_states, group_active_skill_entries};
 pub use output::Poe1CalcOutput;
 use pob_data_gen::game_data::ConfigUsage;

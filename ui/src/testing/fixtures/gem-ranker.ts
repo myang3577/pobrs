@@ -1,7 +1,9 @@
-import type { Game } from "../../backend/types";
+import type { Game, GemOption } from "../../backend/types";
 import type { GemRanker } from "../../tabs/skills/ranking/format-rank";
+import type { GemSlotSource } from "../../tabs/skills/gem-select/GemNameCell";
 import { NEW_TAB_VISIBILITY } from "../../tabs/skills/ranking/format-rank";
 import { createMockClient } from "../../backend/mock-backend";
+import { vi } from "vitest";
 
 const INITIAL_REVISION = 0;
 
@@ -18,4 +20,13 @@ function stubRanker(game: Game): GemRanker {
   };
 }
 
-export { stubRanker };
+/** The gem comboboxes of a group of `gems`, with a gem choice that succeeds and does nothing. */
+function stubGemSlotSource(game: Game, gems: readonly GemOption[] = []): GemSlotSource {
+  return {
+    gems: { error: undefined, items: gems, status: "ready" },
+    onChooseGem: vi.fn<GemSlotSource["onChooseGem"]>().mockResolvedValue(true),
+    ranker: stubRanker(game),
+  };
+}
+
+export { stubGemSlotSource, stubRanker };

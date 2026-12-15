@@ -121,7 +121,7 @@ fn legacy_gem_id_resolves_variant_for_matching_socket_quality() -> TestResult {
             "secondary_granted_effect_id": null,
             "tags": ["strength", "curse", "hex"],
             "req_str": 100, "req_dex": 0, "req_int": 0,
-            "natural_max_level": 20, "is_lineage": false, "is_support": false
+            "natural_max_level": 20, "tag_string": "", "is_lineage": false, "is_support": false
         }))?,
         serde_json::from_value(serde_json::json!({
             "additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed",
@@ -132,7 +132,7 @@ fn legacy_gem_id_resolves_variant_for_matching_socket_quality() -> TestResult {
             "secondary_granted_effect_id": null,
             "tags": ["intelligence", "curse", "hex", "chaos"],
             "req_str": 0, "req_dex": 0, "req_int": 100,
-            "natural_max_level": 20, "is_lineage": false, "is_support": false
+            "natural_max_level": 20, "tag_string": "", "is_lineage": false, "is_support": false
         }))?,
     ]);
     for (id, color) in [("Vulnerability", "red"), ("Despair", "blue")] {

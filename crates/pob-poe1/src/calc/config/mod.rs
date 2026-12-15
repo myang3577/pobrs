@@ -5,6 +5,7 @@ pub(in crate::calc) mod usage;
 use std::collections::HashMap;
 
 use pob_core::build_xml::{ConfigInput, ConfigSet};
+use pob_core::mod_parser::strip_escapes;
 
 /// Resistance penalty at the end of the campaign (`resistancePenalty` default).
 const DEFAULT_RESISTANCE_PENALTY: f64 = -60.0;
@@ -147,27 +148,6 @@ impl Config {
             })
             .collect()
     }
-}
-
-/// Removes `^7` and `^xRRGGBB` colour codes (`StripEscapes`) and surrounding spaces.
-fn strip_escapes(line: &str) -> String {
-    let mut out = String::new();
-    let mut rest = line;
-    while let Some(pos) = rest.find('^') {
-        out.push_str(&rest[..pos]);
-        let code = &rest[pos + 1..];
-        let skip = match code.as_bytes() {
-            [b'x', hex @ ..] if hex.len() >= 6 && hex[..6].iter().all(u8::is_ascii_hexdigit) => 7,
-            [digit, ..] if digit.is_ascii_digit() => 1,
-            _ => {
-                out.push('^');
-                0
-            }
-        };
-        rest = &code[skip..];
-    }
-    out.push_str(rest);
-    out.trim().to_owned()
 }
 
 #[cfg(test)]

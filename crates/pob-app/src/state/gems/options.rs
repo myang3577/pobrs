@@ -115,9 +115,10 @@ mod tests {
     use pob_core::build_xml::{DefaultGemLevel, GemOptions, GemSpec, SupportGemTypes};
     use serde_json::json;
 
+    use super::super::GemPick;
     use super::super::edits_tests::{active_gem, spell_skill, support_skill};
-    use super::super::{GemPick, active_skill_set_ref};
     use crate::AppState;
+    use crate::state::edit::active_skill_set_ref;
     use crate::tests::bundle;
 
     type Failure = Box<dyn std::error::Error>;
@@ -168,7 +169,7 @@ mod tests {
             default_gem_quality: 20,
             ..GemOptions::default()
         })?;
-        state.add_gem(0, &GemPick::named(name), None, None)?;
+        state.add_gem(0, &GemPick::named(name))?;
         let doc = state.active_build_ref()?;
         let gem = active_skill_set_ref(doc).and_then(|set| set.groups[0].gems.last());
         Ok(gem.ok_or("no gem")?.clone())
@@ -207,16 +208,6 @@ mod tests {
             (gem.level, gem.corrupt_level, gem.corrupted),
             (Some(20), 0, false)
         );
-        Ok(())
-    }
-
-    #[test]
-    fn a_given_level_and_quality_win_over_the_defaults() -> Result<(), Failure> {
-        let mut state = state(Game::Poe1)?;
-        state.add_gem(0, &GemPick::named("Spark"), Some(7), Some(3))?;
-        let doc = state.active_build_ref()?;
-        let gem = &active_skill_set_ref(doc).ok_or("no set")?.groups[0].gems[0];
-        assert_eq!((gem.level, gem.quality), (Some(7), Some(3)));
         Ok(())
     }
 

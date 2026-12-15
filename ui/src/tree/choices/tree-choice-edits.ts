@@ -5,7 +5,6 @@ import type {
   BuildView,
   ClassChangeInput,
   IpcClient,
-  NodeDiffPreview,
   NodeVariantInput,
   PassiveAttribute,
 } from "../../backend/types";
@@ -15,8 +14,6 @@ import type { NoteChoices } from "./notes/use-node-note";
 import type { TattooChoices } from "./tattoos/use-tattoo-choice";
 import type { VariantChoices } from "./variants/use-variant-choice";
 import { chosenVariants } from "./variants/variant-visibility";
-
-const NONE = 0;
 
 /** The choices that the nodes of the game of the build offer. */
 interface NodeChoices {
@@ -31,7 +28,6 @@ interface NodeChoices {
 /** The edits and previews of the choices on passive tree nodes. */
 interface TreeChoiceEdits {
   readonly handleChangeClass: (input: ClassChangeInput) => Promise<boolean>;
-  readonly handlePreviewTattoo: (nodeId: number, name: string) => Promise<NodeDiffPreview>;
   readonly handleRemoveAllTattoos: () => Promise<boolean>;
   readonly handleSetNodeAttribute: (
     nodeId: number,
@@ -50,7 +46,6 @@ function createTreeChoiceEdits(
 ): TreeChoiceEdits {
   return {
     handleChangeClass: async (input) => edit(async () => client.changeClass(input)),
-    handlePreviewTattoo: async (nodeId, name) => client.previewNodeTattoo(nodeId, name),
     handleRemoveAllTattoos: async () => edit(async () => client.removeAllTattoos()),
     handleSetNodeAttribute: async (nodeId, attribute) =>
       edit(async () => client.setNodeAttribute(nodeId, attribute)),
@@ -88,11 +83,12 @@ function variantChoicesOf(build: BuildView, edits: TreeChoiceEdits): VariantChoi
 
 function tattooChoicesOf(build: BuildView, edits: TreeChoiceEdits): TattooChoices {
   return {
+    applied: build.node_overrides
+      .filter((entry) => !entry.name.includes("Runegraft"))
+      .map((entry) => entry.stats),
     onSetTattoo: (nodeId, name) => {
       void edits.handleSetNodeTattoo(nodeId, name);
     },
-    previewTattoo: edits.handlePreviewTattoo,
-    used: build.node_overrides.filter((entry) => !entry.name.includes("Runegraft")).length,
   };
 }
 
@@ -145,12 +141,12 @@ function nodeChoicesOf(
   return { classes, tattoos: tattooChoicesOf(build, edits) };
 }
 
-/** Removes the tattoos of a `PoE` 1 build. `undefined` when it has none. */
+/** Removes the tattoos of a `PoE` 1 build. `undefined` for a `PoE` 2 build. */
 function removeTattoosOf(
   build: BuildView | undefined,
   edits: TreeChoiceEdits,
 ): (() => void) | undefined {
-  if (build?.game !== "poe1" || build.node_overrides.length === NONE) {
+  if (build?.game !== "poe1") {
     return undefined;
   }
   return () => {

@@ -22,8 +22,9 @@ import type {
   VariantSlot,
 } from "../../types";
 import { compatibleSlotsForItem, itemCapabilitiesOf } from "../../../header/item-slots";
+import { itemNameFromRaw, itemTitleFromRaw } from "../item-pool";
 import { affixSlotLines } from "./affix-matching";
-import { itemTitleFromRaw } from "../item-pool";
+import { mockSocketLimits } from "./gear-sockets";
 
 function findItemOrThrow(build: BuildView, itemId: number): BuildItemView {
   const item = build.all_items.find((entry) => entry.id === itemId);
@@ -50,6 +51,7 @@ function updateRawById(build: BuildView, itemId: number, nextRaw: string): Build
         }),
         controls,
         craft_state: craftState,
+        name: itemNameFromRaw(nextRaw),
         raw: nextRaw,
         title,
       };
@@ -480,7 +482,8 @@ function updateMockItemCraft(build: BuildView, itemId: number, patch: MockCraftP
     mods,
     name: patch.name ?? prev.name,
     quality: patch.quality ?? prev.quality,
-    rarity: patch.rarity ?? prev.rarity,
+    rarity: (patch.rarity ?? prev.rarity).toUpperCase(),
+    socket_limits: mockSocketLimits(build.game, patch.sockets ?? prev.sockets),
     sockets: patch.sockets ?? prev.sockets,
     synthesised: prev.synthesised,
   };

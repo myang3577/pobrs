@@ -8,6 +8,7 @@ import type {
   ItemAffixSlot,
   ItemClusterState,
   ItemCraftState,
+  SocketLimits,
   TaggedModLine,
   VariantOption,
 } from "../../types";
@@ -101,6 +102,19 @@ function parseItemClusterState(value: unknown, command: string): ItemClusterStat
   };
 }
 
+/** Validates the limits of the `PoE` 1 socket controls. */
+function parseSocketLimits(value: unknown, command: string): SocketLimits | null {
+  if (value === null) {
+    return null;
+  }
+  const obj = expectRecord(value, command, "socket_limits");
+  return {
+    abyssal: expectNumber(obj, "abyssal", command),
+    new_color: expectString(obj, "new_color", command),
+    selectable: expectNumber(obj, "selectable", command),
+  };
+}
+
 /** Validates `ItemCraftState` attached to `ItemView` and `BuildItemView`. */
 function parseItemCraftState(value: unknown, command: string, field: string): ItemCraftState {
   const obj = expectRecord(value, command, field);
@@ -140,6 +154,7 @@ function parseItemCraftState(value: unknown, command: string, field: string): It
     name: expectString(obj, "name", command),
     quality: expectNullableNumber(obj, "quality", command),
     rarity: expectString(obj, "rarity", command),
+    socket_limits: parseSocketLimits(obj["socket_limits"], command),
     sockets: expectString(obj, "sockets", command),
     synthesised: expectBoolean(obj, "synthesised", command),
   };

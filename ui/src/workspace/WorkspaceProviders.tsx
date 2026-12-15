@@ -1,6 +1,7 @@
 import type { BuildView, ViewStateChange } from "../backend/types";
 import type { JSX, ReactNode } from "react";
 import { BuildDiffVisibility } from "../shared/diff-visibility/BuildDiffVisibility";
+import { CalcsOverlayProvider } from "../tabs/calcs/sections/overlays/CalcsOverlayProvider";
 import type { ItemCardSource } from "../tabs/items/card/computed/item-cards";
 import { ItemCardsProvider } from "../tabs/items/card/computed/ItemCardsProvider";
 import type { Tab } from "./props";
@@ -13,6 +14,7 @@ interface WorkspaceProvidersProps {
   readonly tab: Tab;
   readonly queries: Pick<
     Workbench,
+    | "buildGeneration"
     | "buildRevision"
     | "compareItem"
     | "corruptItemPreview"
@@ -23,12 +25,14 @@ interface WorkspaceProvidersProps {
     | "edits"
     | "enchantItemPreviews"
     | "implicitModPreviews"
+    | "inspectCalcs"
     | "itemAffixPreviews"
     | "itemCard"
     | "itemCorruptOptions"
     | "itemEnchantments"
     | "itemImplicitOptions"
     | "rankItems"
+    | "tree"
   >;
   readonly onSetViewState: (change: ViewStateChange) => unknown;
   readonly children: ReactNode;
@@ -48,36 +52,45 @@ function WorkspaceProviders({
   tab,
 }: WorkspaceProvidersProps): JSX.Element {
   return (
-    <BuildDiffVisibility
-      key={tab}
+    <CalcsOverlayProvider
       build={build}
-      tree={tab === "Tree"}
+      tree={queries.tree}
+      buildGeneration={queries.buildGeneration}
+      buildRevision={queries.buildRevision}
+      inspectCalcs={queries.inspectCalcs}
       onSetViewState={onSetViewState}
     >
-      <ToastProvider>
-        <ItemCardsProvider
-          cards={build?.item_cards ?? NO_CARDS}
-          compareItem={queries.compareItem}
-          corruptItemPreview={queries.corruptItemPreview}
-          corruptModPreviews={queries.corruptModPreviews}
-          crucibleNodes={queries.crucibleNodes}
-          crucibleModPreviews={queries.crucibleModPreviews}
-          cruciblePreview={queries.cruciblePreview}
-          enchantItemPreviews={queries.enchantItemPreviews}
-          implicitModPreviews={queries.implicitModPreviews}
-          itemAffixPreviews={queries.itemAffixPreviews}
-          itemCard={queries.itemCard}
-          itemCorruptOptions={queries.itemCorruptOptions}
-          itemEnchantments={queries.itemEnchantments}
-          itemImplicitOptions={queries.itemImplicitOptions}
-          rankItems={queries.rankItems}
-          revision={queries.buildRevision}
-          onToggleLine={queries.edits.handleToggleItemModLine}
-        >
-          {children}
-        </ItemCardsProvider>
-      </ToastProvider>
-    </BuildDiffVisibility>
+      <BuildDiffVisibility
+        key={tab}
+        build={build}
+        tree={tab === "Tree"}
+        onSetViewState={onSetViewState}
+      >
+        <ToastProvider>
+          <ItemCardsProvider
+            cards={build?.item_cards ?? NO_CARDS}
+            compareItem={queries.compareItem}
+            corruptItemPreview={queries.corruptItemPreview}
+            corruptModPreviews={queries.corruptModPreviews}
+            crucibleNodes={queries.crucibleNodes}
+            crucibleModPreviews={queries.crucibleModPreviews}
+            cruciblePreview={queries.cruciblePreview}
+            enchantItemPreviews={queries.enchantItemPreviews}
+            implicitModPreviews={queries.implicitModPreviews}
+            itemAffixPreviews={queries.itemAffixPreviews}
+            itemCard={queries.itemCard}
+            itemCorruptOptions={queries.itemCorruptOptions}
+            itemEnchantments={queries.itemEnchantments}
+            itemImplicitOptions={queries.itemImplicitOptions}
+            rankItems={queries.rankItems}
+            revision={queries.buildRevision}
+            onToggleLine={queries.edits.handleToggleItemModLine}
+          >
+            {children}
+          </ItemCardsProvider>
+        </ToastProvider>
+      </BuildDiffVisibility>
+    </CalcsOverlayProvider>
   );
 }
 

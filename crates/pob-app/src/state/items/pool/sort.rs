@@ -6,22 +6,18 @@ use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::GameDataBundle;
 
-use super::slots::equip_slots;
-use crate::AppError;
+use super::equipped::{OrderedSlot, first_equipped, ordered_slots};
 use crate::state::AppState;
 use crate::state::base_items::default_slot_for_base;
 use crate::state::items::craft::identity::{
     item_class_from_text, raw_base_name, resolve_base, resolve_item_type,
 };
 use crate::state::items::item_craft_state_with_data;
-
-fn slot_rank(slots: &[&str], slot: &str) -> Option<usize> {
-    slots.iter().position(|candidate| *candidate == slot)
-}
+use crate::{AppError, GameBundle};
 
 fn primary_slot_rank(
     game: Game,
-    slots: &[&str],
+    slots: &[OrderedSlot],
     item: &RawItem,
     data: Option<&GameDataBundle>,
 ) -> usize {
@@ -33,38 +29,16 @@ fn primary_slot_rank(
         .as_deref()
         .and_then(|kind| default_slot_for_base(kind, base));
     primary
-        .and_then(|slot| slot_rank(slots, slot))
+        .and_then(|primary| slots.iter().position(|slot| slot.name == primary))
         .unwrap_or(usize::MAX)
 }
 
-/// First equipped slot rank and item set rank for `item_id` (matching upstream
-/// `GetEquippedSlotForItem` + `SortItemList`: active set first, then other sets in order).
-fn equipped_rank(doc: &BuildDocument, slots: &[&str], item_id: u32) -> (usize, usize) {
-    let active_index = doc
-        .item_sets
-        .iter()
-        .position(|set| set.id == doc.active_item_set);
-    for (slot_idx, slot_name) in slots.iter().enumerate() {
-        if let Some(active) = active_index.and_then(|idx| doc.item_sets.get(idx))
-            && active
-                .slots
-                .iter()
-                .any(|entry| entry.name == *slot_name && entry.item_id == item_id)
-        {
-            return (slot_idx, 0);
-        }
-        for (set_idx, set) in doc.item_sets.iter().enumerate() {
-            if Some(set_idx) != active_index
-                && set
-                    .slots
-                    .iter()
-                    .any(|entry| entry.name == *slot_name && entry.item_id == item_id)
-            {
-                return (slot_idx, set_idx + 1);
-            }
-        }
-    }
-    (usize::MAX, usize::MAX)
+/// Rank of the first equipped slot and of its item set: the active item set and tree first, then
+/// the other item sets in order. Unequipped items rank last.
+fn equipped_rank(doc: &BuildDocument, slots: &[OrderedSlot], item_id: u32) -> (usize, usize) {
+    first_equipped(doc, slots, item_id).map_or((usize::MAX, usize::MAX), |(slot, set)| {
+        (slot, set.map_or(0, |index| index + 1))
+    })
 }
 
 fn item_sort_name(game: Game, item: &RawItem, data: Option<&GameDataBundle>) -> String {
@@ -78,15 +52,16 @@ fn item_sort_name(game: Game, item: &RawItem, data: Option<&GameDataBundle>) -> 
 
 fn build_sort_keys(
     doc: &BuildDocument,
-    data: Option<&GameDataBundle>,
+    bundle: Option<&GameBundle>,
 ) -> HashMap<u32, (usize, usize, usize, String)> {
     let game = doc.game;
-    let slots = equip_slots(game);
+    let data = bundle.map(|bundle| &bundle.data);
+    let slots = ordered_slots(doc, bundle);
     doc.items
         .iter()
         .map(|item| {
-            let prim = primary_slot_rank(game, slots, item, data);
-            let (eq_slot, eq_set) = equipped_rank(doc, slots, item.id);
+            let prim = primary_slot_rank(game, &slots, item, data);
+            let (eq_slot, eq_set) = equipped_rank(doc, &slots, item.id);
             (
                 item.id,
                 (prim, eq_slot, eq_set, item_sort_name(game, item, data)),
@@ -105,8 +80,7 @@ impl AppState {
     pub fn sort_item_list(&mut self) -> Result<(), AppError> {
         let keys = {
             let doc = self.active_build_ref()?;
-            let data = self.bundle(doc.game).map(|bundle| &bundle.data);
-            build_sort_keys(doc, data)
+            build_sort_keys(doc, self.bundle(doc.game))
         };
         self.recorded(|state| {
             let doc = state.active_build_mut()?;

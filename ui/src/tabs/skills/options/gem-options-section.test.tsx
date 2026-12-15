@@ -40,10 +40,23 @@ async function gemQuality(
 }
 
 describe("gem options section", () => {
-  it("saves each option in the build and offers the PoE 1 choices", async () => {
+  it("renders 5 vertical rows with colons, no visible Sort stat label, and saves PoE 1 choices", async () => {
     const client = await renderLoadedPoe1();
     openTab("Skills");
-    const level = screen.getByRole<HTMLSelectElement>("combobox", { name: "Default gem level" });
+    const section = screen.getByRole("region", { name: "Gem Options" });
+    const labels = [...section.querySelectorAll(".gem-options-label")].map(
+      (label) => label.textContent,
+    );
+    expect(labels).toStrictEqual([
+      "Sort gems by DPS:",
+      "Default gem level:",
+      "Default gem quality:",
+      "Show support gems:",
+      "Show legacy gems:",
+    ]);
+    expect(screen.queryByText("Sort stat")).toBeNull();
+
+    const level = screen.getByRole<HTMLSelectElement>("combobox", { name: "Default gem level:" });
     expect([...level.options].map((option) => option.text)).toStrictEqual([
       "Normal Maximum",
       "Corrupted Maximum",
@@ -55,13 +68,13 @@ describe("gem options section", () => {
     await saved(client, { default_gem_level: "levelOne" });
     fireEvent.change(screen.getByLabelText("Sort stat"), { target: { value: "TotalEHP" } });
     await saved(client, { sort_gems_by_dps_field: "TotalEHP" });
-    fireEvent.change(screen.getByLabelText("Show support gems"), {
+    fireEvent.change(screen.getByLabelText("Show support gems:"), {
       target: { value: "EXCEPTIONAL" },
     });
     await saved(client, { show_support_gem_types: "EXCEPTIONAL" });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Show legacy gems" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show legacy gems:" }));
     await saved(client, { show_legacy_gems: true });
-    const quality = screen.getByLabelText("Default gem quality");
+    const quality = screen.getByLabelText("Default gem quality:");
     fireEvent.change(quality, { target: { value: "40" } });
     fireEvent.keyDown(quality, { key: "Enter" });
     await vi.waitFor(async () => {
@@ -79,12 +92,14 @@ describe("gem options section", () => {
   it("adds a gem at the default quality of the build", async () => {
     const client = await renderLoadedPoe1();
     openTab("Skills");
-    const quality = screen.getByLabelText("Default gem quality");
+    const quality = screen.getByLabelText("Default gem quality:");
     fireEvent.change(quality, { target: { value: "20" } });
     fireEvent.blur(quality);
     await saved(client, { default_gem_quality: 20 });
-    fireEvent.change(screen.getByLabelText("Gem name for Main"), { target: { value: "Arc" } });
-    fireEvent.click(screen.getByRole("button", { name: "+ Add Gem" }));
+    const gemName = screen.getByRole("combobox", { name: "Gem name for Main" });
+    fireEvent.focus(gemName);
+    fireEvent.change(gemName, { target: { value: "Arc" } });
+    fireEvent.keyDown(gemName, { key: "Enter" });
     await vi.waitFor(async () => {
       await expect(gemQuality(client, "Arc")).resolves.toBe(20);
     });

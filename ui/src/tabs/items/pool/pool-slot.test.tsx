@@ -35,8 +35,10 @@ function makePoolItem({ game, id, raw }: PoolItemSpec): BuildItemView {
     controls: parseMockItemControls(game, raw),
     craft_state,
     equipped_slot: null,
+    first_equipped: null,
     id,
     is_jewel: false,
+    name: `${craft_state.name}, ${craft_state.base_name}`,
     raw,
     title: `${craft_state.name} — ${craft_state.base_name}`,
     used_in_sets: [],
@@ -115,7 +117,7 @@ describe("pool preview slots and row guards", () => {
 
   it("shows hover item card and clears it on leave", () => {
     renderPool(true);
-    const beltBtn = screen.getByRole("button", { name: /^Titan Cord — Leather Belt/u });
+    const beltBtn = screen.getByRole("button", { name: /^Titan Cord, Leather Belt/u });
     fireEvent.mouseEnter(beltBtn);
     expect(screen.getByLabelText("Item card")).toBeDefined();
     fireEvent.mouseLeave(beltBtn);
@@ -138,7 +140,7 @@ describe("pool preview slots and row guards", () => {
     view.unmount();
 
     renderPool(false);
-    fireEvent.doubleClick(screen.getByRole("button", { name: /^Titan Cord — Leather Belt/u }));
+    fireEvent.doubleClick(screen.getByRole("button", { name: /^Titan Cord, Leather Belt/u }));
     expect(screen.queryByLabelText("Edit pool item text")).toBeNull();
   });
 });

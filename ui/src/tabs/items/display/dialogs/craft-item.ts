@@ -1,6 +1,6 @@
 // The new item of the "Craft Item" dialog of upstream `ItemsTab` (`ItemsTabClass:CraftItem`).
 
-import type { BaseItemOption } from "../../../../backend/types";
+import type { BaseItemOption, Game } from "../../../../backend/types";
 
 /** The rarities of upstream `rarityDropList`. */
 const RARITIES = ["NORMAL", "MAGIC", "RARE", "UNIQUE", "RELIC"] as const;
@@ -25,18 +25,17 @@ const RARITY_LABELS: Readonly<Record<Rarity, string>> = {
   UNIQUE: "Unique",
 };
 
-/** Types whose new items have no quality. */
-const NO_QUALITY_TYPES: ReadonlySet<string> = new Set([
-  "Amulet",
-  "Belt",
-  "Graft",
-  "Jewel",
-  "Quiver",
-  "Ring",
-]);
+/** Types of each game whose rare items become magic. */
+const MAGIC_TYPES: Readonly<Record<Game, ReadonlySet<string>>> = {
+  poe1: new Set(["Flask", "Tincture"]),
+  poe2: new Set(["Charm", "Flask", "Prospero's Coin"]),
+};
 
-/** Types that are at most magic. */
-const MAGIC_TYPES: ReadonlySet<string> = new Set(["Flask", "Tincture"]);
+/** The type of each game whose new items are always normal. */
+const NORMAL_TYPES: Readonly<Record<Game, string>> = {
+  poe1: "Viscera",
+  poe2: "Transcendent Limb",
+};
 
 function isRarity(value: string): value is Rarity {
   return RARITIES.some((rarity) => rarity === value);
@@ -64,12 +63,17 @@ function basesOfType(bases: readonly BaseItemOption[], type: string): readonly B
     );
 }
 
-/** The rarity of a new item of the base: flasks, tinctures, and charms are at most magic. */
-function craftedRarity(base: BaseItemOption, rarity: Rarity): Rarity {
-  if (base.item_type === "Viscera") {
+/**
+ * The rarity of a new item of the base in the game: a rare flask, tincture (`PoE` 1), charm, or
+ * Prospero's Coin (`PoE` 2) is magic, and a viscera (`PoE` 1) or transcendent limb (`PoE` 2) is
+ * normal.
+ */
+function craftedRarity(game: Game, base: BaseItemOption, rarity: Rarity): Rarity {
+  if (base.item_type === NORMAL_TYPES[game]) {
     return "NORMAL";
   }
-  const magicOnly = MAGIC_TYPES.has(base.item_type) || base.sub_type === "Charm";
+  const charmJewel = base.item_type === "Jewel" && base.sub_type === "Charm";
+  const magicOnly = MAGIC_TYPES[game].has(base.item_type) || charmJewel;
   if (magicOnly && rarity === "RARE") {
     return "MAGIC";
   }
@@ -93,17 +97,12 @@ function titleLines(rarity: Rarity, name: string): readonly string[] {
   return [trimmed];
 }
 
-/** The lines after the base name: the base id of a shared name, and the quality. */
-function baseLines(base: BaseItemOption): readonly string[] {
-  const lines: string[] = [];
-  if (base.base_type_id !== null) {
-    lines.push(`Base Type Id: ${base.base_type_id}`);
+/** The base id line of a base that shares its name with another base. */
+function baseIdLines(base: BaseItemOption): readonly string[] {
+  if (base.base_type_id === null) {
+    return [];
   }
-  // Upstream normalises the quality of a new weapon, armour, or flask to 20.
-  if (!NO_QUALITY_TYPES.has(base.item_type)) {
-    lines.push("Quality: 20");
-  }
-  return lines;
+  return [`Base Type Id: ${base.base_type_id}`];
 }
 
 /** Upstream crafts a new magic or rare item from its affix drop-downs. */
@@ -115,24 +114,29 @@ function craftedLines(rarity: Rarity): readonly string[] {
 }
 
 /**
- * The item text of a new item of the base: its rarity, name ("New Item" when empty), base, quality,
- * the crafted flag of a magic or rare item, and implicit modifiers.
+ * The item text of a new item of the base in the game with the chosen rarity and name: its rarity,
+ * name ("New Item" when empty), base, the crafted flag of a magic or rare item, and the lines of
+ * the base (quality, sockets, and implicit modifiers).
  */
-function craftedItemText(base: BaseItemOption, rarity: Rarity, name: string): string {
-  const shown = craftedRarity(base, rarity);
+function craftedItemText(
+  game: Game,
+  base: BaseItemOption,
+  choice: Pick<CraftChoice, "name" | "rarity">,
+): string {
+  const shown = craftedRarity(game, base, choice.rarity);
   return [
     `Rarity: ${shown}`,
-    ...titleLines(shown, name),
+    ...titleLines(shown, choice.name),
     base.name,
-    ...baseLines(base),
+    ...baseIdLines(base),
     ...craftedLines(shown),
     ...base.lines,
   ].join("\n");
 }
 
 /** Whether upstream opens the text of the new item for an edit: for a unique or a relic. */
-function needsTextEdit(base: BaseItemOption, rarity: Rarity): boolean {
-  const shown = craftedRarity(base, rarity);
+function needsTextEdit(game: Game, base: BaseItemOption, rarity: Rarity): boolean {
+  const shown = craftedRarity(game, base, rarity);
   return shown === "UNIQUE" || shown === "RELIC";
 }
 

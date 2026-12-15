@@ -12,7 +12,9 @@ async function openHeadhunter(): Promise<HTMLElement> {
   await importBuild(POE1_XML);
   openTab("Items");
   const list = await screen.findByRole("list", { name: "Unique items" });
-  fireEvent.doubleClick(await within(list).findByRole("button", { name: "Headhunter" }));
+  fireEvent.doubleClick(
+    await within(list).findByRole("button", { name: "Headhunter, Leather Belt" }),
+  );
   const panel = displayItemPanel();
   await within(panel).findByRole("button", { name: "Add to build" });
   return panel;

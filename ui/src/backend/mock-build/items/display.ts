@@ -2,7 +2,13 @@
 /* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
 import type { BuildItemView, BuildView, DisplayItemView } from "../../types";
-import { addItem, equipPoolItem, isMockJewelText, updateItemById } from "../item-pool";
+import {
+  addItem,
+  equipPoolItem,
+  isMockJewelText,
+  itemNameFromRaw,
+  updateItemById,
+} from "../item-pool";
 import { parseMockItemControls, parseMockItemCraftState } from "../item-controls";
 import { compatibleSlotsForItem } from "../../../header/item-slots";
 
@@ -65,8 +71,10 @@ function withDisplayEntry(build: BuildView): BuildView {
     controls: display.controls,
     craft_state: display.craft_state,
     equipped_slot: null,
+    first_equipped: null,
     id: DISPLAY_ITEM_ID,
     is_jewel: false,
+    name: itemNameFromRaw(display.raw),
     raw: display.raw,
     title: display.craft_state.name,
     used_in_sets: [],

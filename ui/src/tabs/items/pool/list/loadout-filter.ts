@@ -4,7 +4,7 @@
 // ReadonlySet is a built-in read-only collection; oxlint's parameter rule still flags it.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildItemView } from "../../../../backend/types";
+import type { BuildItemView, NamedSetSummary } from "../../../../backend/types";
 import type { SetNames } from "./set-names";
 import { isItemInUse } from "../pool-slot";
 
@@ -31,7 +31,7 @@ function shownLoadout(sets: SetNames, choice: string): string {
 }
 
 /** The only set of `list`, as upstream takes it for a name that no set has. */
-function onlySet(list: SetNames["item_sets"]): number | undefined {
+function onlySet(list: readonly NamedSetSummary[]): number | undefined {
   const [only] = list;
   if (list.length === ONE_SET) {
     return only?.id;

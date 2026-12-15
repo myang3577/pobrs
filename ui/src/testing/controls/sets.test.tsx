@@ -22,10 +22,15 @@ import type { IpcClient } from "../../backend/types";
 type SetTab = "Tree" | "Items" | "Skills" | "Config";
 
 const NAMES = {
-  Config: { bar: "Config Set", list: "Config Sets", manager: "Manage Config Sets" },
-  Items: { bar: "Item set:", list: "Item Sets", manager: "Manage Item Sets" },
-  Skills: { bar: "Skill set:", list: "Skill Sets", manager: "Manage Skill Sets" },
-  Tree: { bar: "Tree Spec", list: "Passive Trees", manager: "Manage Passive Trees" },
+  Config: {
+    bar: "Config set:",
+    list: "Config Sets",
+    manager: "Manage Config Sets",
+    tab: "Configuration",
+  },
+  Items: { bar: "Item set:", list: "Item Sets", manager: "Manage Item Sets", tab: "Items" },
+  Skills: { bar: "Skill set:", list: "Skill Sets", manager: "Manage Skill Sets", tab: "Skills" },
+  Tree: { bar: "Tree Spec", list: "Passive Trees", manager: "Manage Passive Trees", tab: "Tree" },
 } as const;
 
 const ACTIVE_FIELDS = {
@@ -40,11 +45,14 @@ const SET_TABS: readonly SetTab[] = ["Tree", "Items", "Skills", "Config"];
 /** Tabs whose set selector is a drop-down that shows a tooltip for each set. */
 const DROPDOWN_TABS: ReadonlySet<SetTab> = new Set(["Tree", "Items"]);
 
-async function openWithBuild(tab: string): Promise<IpcClient> {
+/** The tabs whose set drop-down upstream disables while the build has one set. */
+const LOCKED_WITH_ONE_SET: ReadonlySet<SetTab> = new Set(["Skills", "Config", "Items"]);
+
+async function openWithBuild(tab: SetTab): Promise<IpcClient> {
   const client = await renderApp();
   await loadData("PoE 1");
   await importBuild(POE1_XML);
-  openTab(tab);
+  openTab(NAMES[tab].tab);
   return client;
 }
 
@@ -94,7 +102,7 @@ function optionTexts(tab: SetTab): readonly (string | null)[] {
   const names = within(treeOptions(NAMES[tab].bar))
     .getAllByRole("option")
     .map((option) => option.textContent)
-    .filter((name) => name !== "Manage trees... (Ctrl+M)");
+    .filter((name) => name !== "Manage trees... (ctrl-m)");
   fireEvent.keyDown(combo, { key: "Escape" });
   return names;
 }
@@ -177,6 +185,7 @@ describe("set selectors", () => {
       await vi.waitFor(() => {
         expect(chooseRow(tab, 3).textContent).toContain("Fourth set");
       });
+      fireEvent.click(chooseRow(tab, 3));
       fireEvent.keyDown(chooseRow(tab, 3), { key: "F2" });
       fillPrompt("Endgame");
       await vi.waitFor(() => {
@@ -192,6 +201,7 @@ describe("set selectors", () => {
       expect(deleteButton(tab)?.disabled).toBe(true);
 
       closeManager(tab);
+      expect(select(tab).disabled).toBe(LOCKED_WITH_ONE_SET.has(tab));
       fireEvent.click(screen.getByRole("button", { name: "Undo" }));
       await vi.waitFor(() => {
         expect(optionTexts(tab)).toHaveLength(2);
@@ -205,6 +215,7 @@ describe("set selectors", () => {
   it("cancels the delete of a tree spec", async () => {
     await openWithBuild("Tree");
     openManager("Tree");
+    fireEvent.click(chooseRow("Tree", 1));
     fireEvent.keyDown(chooseRow("Tree", 1), { key: "Delete" });
     const confirm = screen.getByRole("dialog", { name: "Delete Tree" });
     fireEvent.click(within(confirm).getByRole("button", { name: "Cancel" }));

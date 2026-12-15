@@ -57,9 +57,8 @@ function socketOverlay(options: OverlayTestOptions = {}): JSX.Element {
     jewelSockets: options.jewelSockets,
     masteryEffects: {},
     onCloseMastery: noop,
-    onSetMasteryEffect: undefined,
+    onSelectMasteryEffect: undefined,
     onSetTreeJewel: options.onSetTreeJewel,
-    onUnallocateMastery: noop,
     pathLength: options.pathLength ?? 0,
     preview: undefined,
     selectedMastery: undefined,
@@ -67,7 +66,7 @@ function socketOverlay(options: OverlayTestOptions = {}): JSX.Element {
 }
 
 describe("socket jewel tooltip and Shift/Ctrl tooltip hiding", () => {
-  it("renders socketed jewel ItemCard and gates right-click tips by edit capability", () => {
+  it("renders socketed jewel ItemCard and gates the right-click tip by edit capability", () => {
     const { rerender } = render(
       socketOverlay({
         jewelItems: JEWEL_ITEMS,
@@ -79,28 +78,29 @@ describe("socket jewel tooltip and Shift/Ctrl tooltip hiding", () => {
     expect(tip.querySelector(".item-card")).not.toBeNull();
     expect(tip.textContent).toContain("Viper Gaze");
     expect(tip.textContent).toContain(
-      "Right-click socket to change jewel · Hold Shift/Ctrl to hide",
+      "Tip: Right click this socket to choose the jewel for this socket." +
+        "Tip: Hold Shift or Ctrl to hide this tooltip.",
     );
 
     rerender(socketOverlay({ jewelItems: JEWEL_ITEMS, jewelSockets: FILLED_SOCKET }));
     const readOnlyText = screen.getByRole("tooltip").textContent;
-    expect(readOnlyText).toContain("Hold Shift/Ctrl to hide");
-    expect(readOnlyText).not.toContain("Right-click socket");
+    expect(readOnlyText).toContain("Tip: Hold Shift or Ctrl to hide this tooltip.");
+    expect(readOnlyText).not.toContain("Right click this socket");
   });
 
-  it("shows the insert tip on allocated empty sockets only when editable", () => {
+  it("shows the jewel tip on allocated empty sockets only when editable", () => {
     const { rerender } = render(
       socketOverlay({ jewelItems: [], jewelSockets: EMPTY_ALLOCATED_SOCKET, onSetTreeJewel: noop }),
     );
-    expect(screen.getByRole("tooltip").textContent).toContain("Right-click socket to insert jewel");
+    expect(screen.getByRole("tooltip").textContent).toContain("Right click this socket");
 
     rerender(socketOverlay({ jewelItems: [], jewelSockets: EMPTY_ALLOCATED_SOCKET }));
-    expect(screen.getByRole("tooltip").textContent).not.toContain("Right-click socket");
+    expect(screen.getByRole("tooltip").textContent).not.toContain("Right click this socket");
 
     rerender(
       socketOverlay({ jewelItems: [], jewelSockets: [], onSetTreeJewel: noop, pathLength: 1 }),
     );
-    expect(screen.getByRole("tooltip").textContent).not.toContain("Right-click socket");
+    expect(screen.getByRole("tooltip").textContent).not.toContain("Right click this socket");
   });
 
   it("re-clamps TreeTooltip position when ResizeObserver reports a taller tooltip", () => {
@@ -186,11 +186,12 @@ type PreviewFn = (nodeId: number, effectId: number) => Promise<NodeDiffPreview>;
 function masteryElement(activeEffectId: number | undefined, previewEffect: PreviewFn): JSX.Element {
   return createElement(MasterySelector, {
     activeEffectId,
+    allocated: true,
     node: LIFE_MASTERY_NODE,
     onClose: noop,
     onSelectEffect: noop,
-    onUnallocate: noop,
     previewEffect,
+    takenEffectIds: [],
   });
 }
 
@@ -240,7 +241,8 @@ describe("mastery option hover stat-diff preview", () => {
         });
         await fast.promise;
       });
-      expect(screen.getByText(/\+30 Str/u)).toBeInstanceOf(HTMLElement);
+      const preview = screen.getByText(/\+30 Str/u).closest(".mastery-option-preview");
+      expect(preview?.firstElementChild?.textContent).toBe("Reallocating this node will give you:");
 
       await act(async () => {
         slow.resolve(lifePreview(4220, 4270));

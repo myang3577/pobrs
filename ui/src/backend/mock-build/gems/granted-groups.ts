@@ -47,15 +47,12 @@ function grantedGem(grant: Grant): GemView {
     corruption: null,
     count: 1,
     enabled: true,
+    err_msg: null,
     is_granted: true,
     is_support: false,
     level: grant.level,
     name_spec: grant.skill,
-    part_count: 0,
     quality: 0,
-    skill_mine_count: null,
-    skill_part: null,
-    skill_stage_count: null,
     vaal_skills: [],
   };
 }
@@ -65,18 +62,20 @@ function grantedGroup(build: BuildView, grant: Grant): SkillGroupView {
   return {
     ...mockActiveSkills(gems),
     ...initialPoe2Fields(build),
+    display_label: grant.skill,
     enabled: true,
     gems,
     granted_by: { name: grant.item },
     group_count: null,
     imbued_support: null,
     include_in_full_dps: false,
-    is_persistent_buff: false,
+    item_sockets: null,
     label: "",
     main_active_skill: 1,
     main_active_skill_calcs: 1,
     optimise_sockets: "hidden",
     slot: grant.slot,
+    socket_matches: [],
     source: grant.source,
   };
 }

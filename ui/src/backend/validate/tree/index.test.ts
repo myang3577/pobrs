@@ -3,7 +3,8 @@
 
 import type { TreeClassBackgroundView, TreeGroupBackgroundView } from "../../types";
 import { describe, expect, it } from "vitest";
-import { parseOptionalTreeGraphView } from ".";
+import { parseOptionalTreeGraphView, parseTreeFields } from ".";
+import { VALID_BUILD_VIEW } from "../../../testing/fixtures/build-view";
 
 const COMMAND = "get_tree_viewport_data";
 
@@ -85,6 +86,7 @@ describe(parseOptionalTreeGraphView, () => {
             is_expansion_socket: true,
             reminder_text: ["(Requires an adjacent notable)"],
             unlock_constraint: true,
+            unlock_nodes: [5571],
           },
         ],
         version: "0_5",
@@ -103,6 +105,7 @@ describe(parseOptionalTreeGraphView, () => {
       is_expansion_socket: true,
       reminder_text: ["(Requires an adjacent notable)"],
       unlock_constraint: true,
+      unlock_nodes: [5571],
     });
   });
 
@@ -152,13 +155,19 @@ describe(parseOptionalTreeGraphView, () => {
     ).toThrow("expected 'height'");
   });
 
-  it("rejects malformed reminder_text, flavour_text, and unlock_constraint fields", () => {
+  it("rejects malformed reminder_text, flavour_text, and unlock constraint fields", () => {
     expect(() =>
       parseOptionalTreeGraphView(
         { edges: [], nodes: [{ ...BASE_NODE, unlock_constraint: "yes" }], version: "0_5" },
         COMMAND,
       ),
     ).toThrow("expected 'unlock_constraint'");
+    expect(() =>
+      parseOptionalTreeGraphView(
+        { edges: [], nodes: [{ ...BASE_NODE, unlock_nodes: ["5571"] }], version: "0_5" },
+        COMMAND,
+      ),
+    ).toThrow("unlock_nodes");
     expect(() =>
       parseOptionalTreeGraphView(
         { edges: [], nodes: [{ ...BASE_NODE, reminder_text: [42] }], version: "3_30" },
@@ -192,5 +201,31 @@ describe(parseOptionalTreeGraphView, () => {
         COMMAND,
       ),
     ).toThrow("fixed_jewel_radii");
+  });
+});
+
+const VERSIONS = {
+  active: "3_29",
+  options: [
+    { label: "3.29", version: "3_29" },
+    { label: "3.30", version: "3_30" },
+  ],
+  target: "3_30",
+};
+
+/** A build view with only the given tree versions. */
+function treeVersionsOf(tree_versions: unknown): unknown {
+  const view = { ...VALID_BUILD_VIEW, tree_versions };
+  return parseTreeFields(view, "get_build_view").tree_versions;
+}
+
+describe("tree versions of a build view", () => {
+  it("reads the tree versions, and null without game data", () => {
+    expect(treeVersionsOf(VERSIONS)).toStrictEqual(VERSIONS);
+    expect(treeVersionsOf(null)).toBeNull();
+  });
+
+  it("rejects an option without a version", () => {
+    expect(() => treeVersionsOf({ ...VERSIONS, options: [{ label: "3.29" }] })).toThrow("version");
   });
 });

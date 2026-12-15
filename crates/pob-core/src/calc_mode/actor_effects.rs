@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use crate::MINION_STAT_PREFIX;
-use crate::breakdown::{BreakdownEntry, Breakdowns, CalcBreakdown};
+use crate::breakdown::{BreakdownEntry, Breakdowns, CalcBreakdown, ModMetadata};
 use crate::mod_db::{EvalConfig, Mod, ModStore, ModType, ModValue};
 
 /// The buffs on an actor, and the debuffs and curses on the enemy, each with its modifiers.
@@ -128,6 +128,7 @@ fn entries<'m>(values: impl Iterator<Item = (&'m Mod, ModValue)>) -> Vec<Breakdo
                 value,
                 source: m.source.clone().unwrap_or_default(),
                 primary: false,
+                meta: ModMetadata::from_mod(m),
             })
         })
         .collect();

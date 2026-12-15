@@ -9,6 +9,8 @@ interface ConfigChoice {
   readonly label: string;
   readonly value: ConfigScalar;
   readonly tooltip: string | null;
+  /** The enemy damage type that this boss skill preset sets. */
+  readonly boss_damage_type: string | null;
 }
 
 /** A config option of upstream. */
@@ -17,8 +19,6 @@ interface ConfigOption {
   /** Name of the config input. Options can share a name. */
   readonly name: string;
   readonly label: string;
-  /** Heading above the option, for example the name of its skill. */
-  readonly heading: string | null;
   readonly kind: ConfigOptionKind;
   /** The value without an input. `null` for a list that applies none of its choices. */
   readonly default: ConfigScalar | null;
@@ -26,12 +26,28 @@ interface ConfigOption {
   readonly placeholder: number | null;
   readonly choices: readonly ConfigChoice[];
   readonly tooltip: string | null;
-  /** Whether the option stays hidden when the build does not use it, also with "Show all". */
+  /** Whether the option stays hidden while the build does not use it, also with a saved value. */
   readonly hide_if_invalid: boolean;
+  /** Whether "Show All Configurations" leaves the option hidden while the build does not use it. */
+  readonly show_all_excluded: boolean;
+  /** The same for the Compare tab. */
+  readonly compare_show_all_excluded: boolean;
 }
 
-/** A section of the Config tab, in the order of upstream. */
+/** A label-only row of a section, such as the name of a skill above its options. */
+interface ConfigHeading {
+  readonly id: string;
+  readonly label: string;
+  /** Number of options of the section above the heading. */
+  readonly before: number;
+  readonly show_all_excluded: boolean;
+}
+
+/** A section of the Configuration tab, in the order of upstream. */
 interface ConfigSection {
+  /** Preferred column, numbered from one. */
+  readonly column: number | null;
+  readonly headings: readonly ConfigHeading[];
   readonly name: string;
   readonly options: readonly ConfigOption[];
 }
@@ -49,6 +65,12 @@ interface CustomModBlockView {
   readonly title: string;
   readonly enabled: boolean;
   readonly text: string;
+}
+
+/** One supported modifier line shown in the Mod Browser, with its source categories. */
+interface ModBrowserEntry {
+  readonly text: string;
+  readonly sources: readonly string[];
 }
 
 /** A config value sent to `set_config_input`. */
@@ -106,6 +128,7 @@ interface PartyCommands {
 
 export type {
   ConfigChoice,
+  ConfigHeading,
   ConfigKind,
   ConfigOption,
   ConfigOptionKind,
@@ -114,6 +137,7 @@ export type {
   ConfigValue,
   ConfigView,
   CustomModBlockView,
+  ModBrowserEntry,
   PartyBoxView,
   PartyCommands,
   PartyEdit,

@@ -1,8 +1,6 @@
 // Inline handlers are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
-// Null matches the IPC slot type for unslotted item preview.
-
 // Props and DOM events are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
@@ -86,7 +84,7 @@ function SharedItemRow({
         onMouseEnter={handlePreview}
         onMouseLeave={handlePreviewEnd}
       >
-        <span className="item-list-name">{item.title}</span>
+        <span className="item-list-name">{item.name}</span>
       </button>
     </li>
   );
