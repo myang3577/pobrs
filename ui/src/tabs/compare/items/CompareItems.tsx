@@ -22,7 +22,8 @@ function CompareItems(props: CompareViewProps): JSX.Element {
   const state = useCompareItems(props);
   return (
     <section aria-label="Compared items" className="compare-items">
-      <label className="checkbox">
+      <label className="check">
+        Expanded mode
         <input
           type="checkbox"
           checked={state.expanded}
@@ -30,7 +31,6 @@ function CompareItems(props: CompareViewProps): JSX.Element {
             state.setExpanded(event.target.checked);
           }}
         />
-        Expanded mode
       </label>
       <div className="compare-columns">
         <h3 className="compare-added">{primaryLabel}</h3>

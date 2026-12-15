@@ -123,7 +123,13 @@ function UniqueItemPicker({
       {list.items.length > 0 && rows.length === 0 && (
         <p className="muted">No items found that match those filters.</p>
       )}
-      <CardLayout raw={preview?.raw} base={preview} diffs={diffs} ranges={noun === "Unique"}>
+      <CardLayout
+        raw={preview?.raw}
+        base={preview}
+        diffs={diffs}
+        ranges={noun === "Unique"}
+        floating
+      >
         <ul className="base-item-list" aria-label={`${noun} items`}>
           {rows.map((row) => (
             <UniquePickerRow

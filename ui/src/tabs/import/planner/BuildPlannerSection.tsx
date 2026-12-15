@@ -66,7 +66,10 @@ function BuildPlannerSection({
         </label>
       </div>
       <PlannerSets build={build} planner={planner} />
-      <label title="For items without a note, generate a note that contains the current mods, item name and item base">
+      <label
+        className="check"
+        title="For items without a note, generate a note that contains the current mods, item name and item base"
+      >
         <input
           type="checkbox"
           checked={build.build_planner.generated_item_text}

@@ -35,6 +35,11 @@ describe("import modes of the import box", () => {
       name: "Import to this build",
     });
     expect(option.disabled).toBe(true);
+    const exportSupport = screen.getByLabelText<HTMLInputElement>("Export Support");
+    const exportLabel = exportSupport.closest("label");
+    expect(exportLabel?.classList.contains("check")).toBe(true);
+    expect(exportLabel?.firstChild?.textContent?.trim()).toBe("Export Support");
+    expect(exportLabel?.lastElementChild).toBe(exportSupport);
   });
 
   it("asks before an import replaces the saved build, which keeps its file", async () => {

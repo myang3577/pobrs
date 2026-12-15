@@ -58,7 +58,11 @@ function ExportSection({
         >
           Generate
         </button>
-        <label title="This is for party play, to export support character, it enables the exporting of auras, curses and modifiers to the enemy">
+        <label
+          className="check"
+          title="This is for party play, to export support character, it enables the exporting of auras, curses and modifiers to the enemy"
+        >
+          Export Support
           <input
             type="checkbox"
             disabled={!hasBuild}
@@ -67,7 +71,6 @@ function ExportSection({
               onExportSupport(event.target.checked);
             }}
           />
-          Export Support
         </label>
       </div>
       <div className="import-actions">

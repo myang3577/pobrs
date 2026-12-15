@@ -62,13 +62,25 @@ function ColumnTooltip({ maxHeight }: { readonly maxHeight: number }): JSX.Eleme
 }
 
 describe("tree tooltip columns", () => {
-  it("puts a tooltip taller than the tree into columns of its one-column width", () => {
+  it("puts a tooltip taller than the tree into balanced columns with a gap", () => {
     mockLayout();
     render(<ColumnTooltip maxHeight={600} />);
     const { style } = screen.getByTestId("tooltip");
-    expect(style.columnCount).toBe("2");
-    expect(style.height).toBe("600px");
-    expect(style.width).toBe("600px");
+    expect({
+      columnCount: style.columnCount,
+      columnFill: style.columnFill,
+      columnGap: style.columnGap,
+      height: style.height,
+      maxHeight: style.maxHeight,
+      width: style.width,
+    }).toStrictEqual({
+      columnCount: "2",
+      columnFill: "balance",
+      columnGap: "16px",
+      height: "",
+      maxHeight: "600px",
+      width: "616px",
+    });
   });
 
   it("keeps a tooltip that fits in one column", () => {

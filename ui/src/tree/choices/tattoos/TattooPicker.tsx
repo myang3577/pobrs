@@ -116,7 +116,7 @@ function TattooPicker(props: TattooPickerProps): JSX.Element {
         <button type="button" title={tattooCountTooltip(choices.applied)}>
           Tattoo Count: <span className={countClass(used)}>{used}</span>/{MAX_TATTOOS}
         </button>
-        <label>
+        <label className="check">
           Show Legacy Tattoos:
           <input
             type="checkbox"

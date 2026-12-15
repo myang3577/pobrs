@@ -90,10 +90,10 @@
 }
 
 .socket-group-list-tooltip {
-  position: absolute;
-  top: 0;
-  left: calc(100% + 0.25rem);
-  z-index: 20;
+  position: fixed;
+  z-index: 30;
+  max-height: calc(100vh - 8px);
+  overflow-y: auto;
   pointer-events: none;
 }
 

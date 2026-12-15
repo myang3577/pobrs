@@ -132,32 +132,35 @@ function GemSelect(props: GemSelectProps): JSX.Element {
       {view.open && list.sorting && <span className="gem-select-sorting">Sorting</span>}
       {!disabled && !view.open && <GemKindButtons onKind={state.handleKind} />}
       {view.open && (
-        <AnchoredLayer anchorRef={boxRef} className="gem-select-drop">
-          <GemSelectDropdown
-            id={listId}
-            label={`${props.label} gems`}
-            list={list.list}
-            query={view.query}
-            sort={list.sort}
-            selected={selected}
-            onHover={state.handleHover}
-            onLeave={state.handleLeave}
-            onPick={state.handlePick}
-            onKeyDown={state.handleKeyDown}
-          >
-            {shownGem !== undefined && (
+        <>
+          <AnchoredLayer anchorRef={boxRef} className="gem-select-drop">
+            <GemSelectDropdown
+              id={listId}
+              label={`${props.label} gems`}
+              list={list.list}
+              query={view.query}
+              sort={list.sort}
+              selected={selected}
+              onHover={state.handleHover}
+              onLeave={state.handleLeave}
+              onPick={state.handlePick}
+              onKeyDown={state.handleKeyDown}
+            />
+          </AnchoredLayer>
+          {shownGem !== undefined && (
+            <AnchoredLayer anchorRef={boxRef} placement="beside" className="gem-select-tip">
               <GemChoiceTooltip
                 gem={shownGem}
                 groupIndex={groupIndex}
                 gemIndex={gemIndex}
                 quality={props.ranker.visibility.options.default_gem_quality}
               />
-            )}
-          </GemSelectDropdown>
-        </AnchoredLayer>
+            </AnchoredLayer>
+          )}
+        </>
       )}
       {hovered && !view.open && (
-        <AnchoredLayer anchorRef={boxRef} className="gem-select-tip">
+        <AnchoredLayer anchorRef={boxRef} placement="beside" className="gem-select-tip">
           <ClosedTooltip gem={gem} groupIndex={groupIndex} gemIndex={gemIndex} />
         </AnchoredLayer>
       )}

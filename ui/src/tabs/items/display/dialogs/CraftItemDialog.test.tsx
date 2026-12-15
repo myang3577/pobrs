@@ -89,4 +89,30 @@ describe(CraftItemDialog, () => {
       true,
     );
   });
+
+  it("aligns Rarity, Type, and Base in a label-control grid with Name beside Rarity", () => {
+    renderDialog();
+    const dialog = screen.getByRole("dialog", { name: "Craft Item" });
+    const fields = dialog.querySelector(".craft-item-fields");
+    const rarity = screen.getByLabelText<HTMLSelectElement>("Rarity:");
+    const name = screen.getByLabelText<HTMLInputElement>("Name");
+    const labels = [...dialog.querySelectorAll(".craft-item-fields > label")].map(
+      (label) => label.textContent,
+    );
+    expect({
+      baseInGrid: screen.getByLabelText<HTMLSelectElement>("Base:").parentElement === fields,
+      labels,
+      modalClass: dialog.classList.contains("craft-item-modal"),
+      nameSharesRarityRow: rarity.parentElement === name.parentElement,
+      rarityRowClass: rarity.parentElement?.className,
+      typeInGrid: screen.getByLabelText<HTMLSelectElement>("Type:").parentElement === fields,
+    }).toStrictEqual({
+      baseInGrid: true,
+      labels: ["Rarity:", "Type:", "Base:"],
+      modalClass: true,
+      nameSharesRarityRow: true,
+      rarityRowClass: "craft-rarity-row",
+      typeInGrid: true,
+    });
+  });
 });

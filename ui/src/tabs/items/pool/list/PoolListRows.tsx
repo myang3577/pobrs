@@ -69,6 +69,7 @@ function PoolListRows(props: PoolListRowsProps): JSX.Element {
         base={previewed?.craft_state}
         itemId={previewed?.id}
         diffs={props.hoverDiffs}
+        floating
       >
         <ul className="item-pool-list" aria-label="Pool items">
           {props.visible.map((item) => (

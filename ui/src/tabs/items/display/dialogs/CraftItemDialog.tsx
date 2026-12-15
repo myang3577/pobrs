@@ -4,6 +4,7 @@
 // Props carry readonly base item lists.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import "./craft-item.css";
 import type { BaseItemOption, Game } from "../../../../backend/types";
 import type { JSX, ReactNode } from "react";
 import {
@@ -16,10 +17,10 @@ import {
   isRarity,
   needsTextEdit,
 } from "./craft-item";
+import { useId, useState } from "react";
 import type { CraftChoice } from "./craft-item";
 import type { GameList } from "../../../use-game-list";
 import { Modal } from "../../../../header/modals/Modal";
-import { useState } from "react";
 
 const FIRST = 0;
 const NONE = 0;
@@ -102,6 +103,9 @@ function CraftItemDialog({
   onClose,
 }: CraftItemDialogProps): JSX.Element {
   const { base, draft, typeBases, types, update } = useCraftDraft(bases.items, choice);
+  const rarityId = useId();
+  const typeId = useId();
+  const baseId = useId();
   function create(chosenBase: BaseItemOption): void {
     onChoiceChange({ ...draft, name: "" });
     onCreate(
@@ -110,12 +114,13 @@ function CraftItemDialog({
     );
   }
   return (
-    <Modal title="Craft Item" onClose={onClose} closeButton={false}>
+    <Modal title="Craft Item" className="craft-item-modal" onClose={onClose} closeButton={false}>
       <div className="craft-item-dialog">
-        <div className="form-row">
-          <label>
-            Rarity:
+        <div className="craft-item-fields">
+          <label htmlFor={rarityId}>Rarity:</label>
+          <div className="craft-rarity-row">
             <select
+              id={rarityId}
               value={draft.rarity}
               onChange={(event) => {
                 const { value } = event.target;
@@ -126,22 +131,21 @@ function CraftItemDialog({
             >
               {optionsOf(RARITIES, rarityLabel)}
             </select>
-          </label>
-          {hasTitle(draft.rarity) && (
-            <input
-              type="text"
-              aria-label="Name"
-              placeholder="Name"
-              value={draft.name}
-              onChange={(event) => {
-                update({ name: event.target.value });
-              }}
-            />
-          )}
-        </div>
-        <label className="form-row">
-          Type:
+            {hasTitle(draft.rarity) && (
+              <input
+                type="text"
+                aria-label="Name"
+                placeholder="Name"
+                value={draft.name}
+                onChange={(event) => {
+                  update({ name: event.target.value });
+                }}
+              />
+            )}
+          </div>
+          <label htmlFor={typeId}>Type:</label>
           <select
+            id={typeId}
             value={draft.type}
             disabled={types.length === NONE}
             onChange={(event) => {
@@ -150,10 +154,9 @@ function CraftItemDialog({
           >
             {optionsOf(types)}
           </select>
-        </label>
-        <label className="form-row">
-          Base:
+          <label htmlFor={baseId}>Base:</label>
           <select
+            id={baseId}
             value={draft.base}
             disabled={base === undefined}
             onChange={(event) => {
@@ -162,7 +165,7 @@ function CraftItemDialog({
           >
             {optionsOf(typeBases.map((entry) => entry.label))}
           </select>
-        </label>
+        </div>
         {bases.error !== undefined && (
           <p className="error" role="alert">
             {bases.error}

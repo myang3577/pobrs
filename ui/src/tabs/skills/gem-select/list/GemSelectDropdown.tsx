@@ -41,7 +41,7 @@ interface GemSelectDropdownProps {
   /** The keys of the combobox, for a list that gets the focus. */
   readonly onKeyDown: (event: KeyboardEvent) => void;
   /** The tooltip of the hovered or selected gem. */
-  readonly children: ReactNode;
+  readonly children?: ReactNode | undefined;
 }
 
 function markText(mark: GemMark): string {

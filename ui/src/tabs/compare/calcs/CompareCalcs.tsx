@@ -72,6 +72,7 @@ function CompareCalcs(props: CompareViewProps): JSX.Element {
         className="check"
         title="Show only rows that differ between both builds. Disable to include unchanged rows."
       >
+        Show only differences
         <input
           type="checkbox"
           checked={onlyDifferences}
@@ -79,7 +80,6 @@ function CompareCalcs(props: CompareViewProps): JSX.Element {
             state.setOnlyDifferences(event.target.checked);
           }}
         />
-        Show only differences
       </label>
       {state.differencesError !== undefined && (
         <p className="banner error">{state.differencesError}</p>
