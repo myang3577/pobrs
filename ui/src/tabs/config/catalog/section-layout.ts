@@ -4,10 +4,15 @@
 import type { RefObject } from "react";
 import { useLayoutEffect } from "react";
 
-/** Width and gaps of the sections of upstream, in pixels. */
-const SECTION_WIDTH = 360;
+/** The width of the sections and the gap below each, in pixels. */
+interface GridMetrics {
+  readonly sectionWidth: number;
+  readonly sectionGap: number;
+}
+
+/** The sections of upstream `ConfigTab`. */
+const CONFIG_GRID: GridMetrics = { sectionGap: 18, sectionWidth: 360 };
 const COLUMN_GAP = 10;
-const SECTION_GAP = 18;
 /** Upstream keeps a section in its column only with this space below it. */
 const FIT_MARGIN = 28;
 const FIRST = 0;
@@ -41,15 +46,15 @@ function columnOf(heights: readonly number[], section: SectionSize, height: numb
  */
 function sectionPositions(
   sections: readonly SectionSize[],
-  width: number,
-  height: number,
+  { width, height }: { readonly width: number; readonly height: number },
+  { sectionGap, sectionWidth }: GridMetrics = CONFIG_GRID,
 ): readonly SectionPosition[] {
-  const count = Math.max(ONE, Math.floor((width + COLUMN_GAP) / (SECTION_WIDTH + COLUMN_GAP)));
+  const count = Math.max(ONE, Math.floor((width + COLUMN_GAP) / (sectionWidth + COLUMN_GAP)));
   const heights = Array.from({ length: count }, () => FIRST);
   return sections.map((section) => {
     const column = columnOf(heights, section, height);
     const offset = heights[column] ?? FIRST;
-    heights[column] = offset + section.height + SECTION_GAP;
+    heights[column] = offset + section.height + sectionGap;
     return { column: column + ONE, offset };
   });
 }
@@ -70,13 +75,17 @@ function viewHeight(grid: HTMLElement): number {
   return tab.clientHeight - offset - tab.scrollTop;
 }
 
-function layoutSections(grid: HTMLElement): void {
+function layoutSections(grid: HTMLElement, metrics: GridMetrics): void {
   const sections = [...grid.querySelectorAll<HTMLElement>(":scope > .config-section")];
   const sizes = sections.map((section) => ({
     column: Number(section.dataset["column"]),
     height: section.offsetHeight,
   }));
-  const positions = sectionPositions(sizes, grid.clientWidth, viewHeight(grid));
+  const positions = sectionPositions(
+    sizes,
+    { height: viewHeight(grid), width: grid.clientWidth },
+    metrics,
+  );
   for (const [index, section] of sections.entries()) {
     const position = positions[index];
     if (position !== undefined) {
@@ -87,13 +96,13 @@ function layoutSections(grid: HTMLElement): void {
 }
 
 /** Places the sections again when the grid or a section resizes. Returns the cleanup. */
-function observeSections(grid: HTMLElement | null): (() => void) | undefined {
+function observeSections(grid: HTMLElement | null, metrics: GridMetrics): (() => void) | undefined {
   // The test DOM has no ResizeObserver.
   if (grid === null || typeof ResizeObserver === "undefined") {
     return undefined;
   }
   const observer = new ResizeObserver(() => {
-    layoutSections(grid);
+    layoutSections(grid, metrics);
   });
   observer.observe(grid);
   for (const child of grid.children) {
@@ -104,14 +113,21 @@ function observeSections(grid: HTMLElement | null): (() => void) | undefined {
   };
 }
 
-/** Places the sections of the grid in columns after each render and resize. */
-function useSectionLayout(ref: RefObject<HTMLDivElement | null>): void {
+/**
+ * Places the sections of the grid in columns after each render and resize. `metrics` defaults to
+ * the sections of the Configuration tab.
+ */
+function useSectionLayout(
+  ref: RefObject<HTMLDivElement | null>,
+  metrics: GridMetrics = CONFIG_GRID,
+): void {
   useLayoutEffect(() => {
     if (ref.current !== null) {
-      layoutSections(ref.current);
+      layoutSections(ref.current, metrics);
     }
-    return observeSections(ref.current);
+    return observeSections(ref.current, metrics);
   });
 }
 
 export { sectionPositions, useSectionLayout, viewHeight };
+export type { GridMetrics };

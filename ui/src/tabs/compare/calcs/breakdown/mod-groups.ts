@@ -4,7 +4,7 @@
 // The rule takes ReadonlySet and ReadonlyMap for mutable types.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BreakdownEntry } from "../../../backend/types";
+import type { BreakdownEntry } from "../../../../backend/types";
 
 /** A modifier of both builds, with the entry of each. */
 interface CommonMod {

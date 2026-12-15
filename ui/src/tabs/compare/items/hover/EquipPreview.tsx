@@ -18,14 +18,14 @@ const NONE = 0;
 function EquipPreview({ row, preview, error }: EquipPreviewProps): JSX.Element {
   const replaced = row.primary;
   return (
-    <aside className="compare-item-preview item-diff-preview" aria-label="Equip preview">
+    <>
       <div>Equipping this item in {row.label} will give you:</div>
       {replaced !== undefined && <div className="muted">(replacing {replaced.title})</div>}
       {error !== undefined && <p className="banner error">{error}</p>}
       {preview === undefined && error === undefined && <div className="muted">Calculating…</div>}
       {preview?.deltas.length === NONE && <div>No changes.</div>}
       {preview !== undefined && <StatDeltaList deltas={preview.deltas} />}
-    </aside>
+    </>
   );
 }
 

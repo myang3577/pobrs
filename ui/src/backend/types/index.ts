@@ -222,6 +222,8 @@ interface BuildView {
   readonly weapon_set_nodes: readonly [readonly number[], readonly number[], readonly number[]];
   /** Allocated jewel sockets of the active tree spec, sorted by node ID. */
   readonly jewel_sockets: readonly TreeJewelSocketView[];
+  /** Sockets of the active tree spec that hold a jewel but are not allocated, by node ID. */
+  readonly unallocated_jewel_sockets: readonly TreeJewelSocketView[];
   /** Jewel items of the build. */
   readonly jewel_items: readonly JewelItemView[];
   /** Positioned cluster jewel nodes and edges for `PoE` 1 builds (empty for `PoE` 2). */

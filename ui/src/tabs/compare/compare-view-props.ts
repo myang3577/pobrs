@@ -8,7 +8,6 @@ import type {
   ComparedEdit,
 } from "../../backend/types";
 import type { CalcsOptionValues } from "../calcs/sections/calcs-options";
-import { DEFAULT_OPTIONS } from "../calcs/sections/calcs-options";
 import type { PowerColumn } from "./summary/power-rows";
 import type { Workbench } from "../../state/use-workbench";
 import { useState } from "react";
@@ -30,12 +29,16 @@ interface ComparePowerState {
   readonly setSortColumn: (column: PowerColumn) => void;
 }
 
+/**
+ * The Calcs view choices of each build. An `undefined` option or target starts from what the build
+ * saved for its Calcs tab, as upstream shows the Calcs inputs of each build.
+ */
 interface CompareCalcsViewState {
   readonly onlyDifferences: boolean;
   readonly setOnlyDifferences: (only: boolean) => void;
-  readonly primaryOptions: CalcsOptionValues;
+  readonly primaryOptions: CalcsOptionValues | undefined;
   readonly setPrimaryOptions: (options: CalcsOptionValues) => void;
-  readonly comparedOptions: CalcsOptionValues;
+  readonly comparedOptions: CalcsOptionValues | undefined;
   readonly setComparedOptions: (options: CalcsOptionValues) => void;
   readonly primaryTarget: CalcsSkillTarget | undefined;
   readonly setPrimaryTarget: (target: CalcsSkillTarget | undefined) => void;
@@ -69,8 +72,8 @@ function usePowerViewState(): ComparePowerState {
 
 function useCalcsViewState(): CompareCalcsViewState {
   const [onlyDifferences, setOnlyDifferences] = useState(true);
-  const [primaryOptions, setPrimaryOptions] = useState<CalcsOptionValues>(DEFAULT_OPTIONS);
-  const [comparedOptions, setComparedOptions] = useState<CalcsOptionValues>(DEFAULT_OPTIONS);
+  const [primaryOptions, setPrimaryOptions] = useState<CalcsOptionValues>();
+  const [comparedOptions, setComparedOptions] = useState<CalcsOptionValues>();
   const [primaryTarget, setPrimaryTarget] = useState<CalcsSkillTarget>();
   const [comparedTarget, setComparedTarget] = useState<CalcsSkillTarget>();
   return {

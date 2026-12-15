@@ -26,7 +26,9 @@ use self::config_views::{
 pub(crate) use self::items::cache::ItemViewCache;
 pub(crate) use self::items::display::DisplayItemView;
 use self::items::{BuildItemView, ItemView, all_items, item_cards, item_title, items_view};
-use self::jewel_views::{JewelItemView, TreeJewelSocketView, jewel_items, jewel_sockets};
+use self::jewel_views::{
+    JewelItemView, TreeJewelSocketView, jewel_items, jewel_sockets, unallocated_jewel_sockets,
+};
 use self::override_views::{NodeOverrideView, node_overrides};
 pub use self::session_view::SessionView;
 use self::set_views::{SetViews, set_views};
@@ -166,6 +168,8 @@ pub struct BuildView {
     pub weapon_set_nodes: [Vec<u32>; 3],
     /// Allocated jewel sockets of the active tree spec and their jewels.
     pub jewel_sockets: Vec<TreeJewelSocketView>,
+    /// Sockets of the active tree spec that hold a jewel but are not allocated.
+    pub unallocated_jewel_sockets: Vec<TreeJewelSocketView>,
     /// Jewel items of the build, for the jewel socket choices.
     pub jewel_items: Vec<JewelItemView>,
     /// Build-specific positioned cluster jewel subgraphs (`PoE` 1 only; empty for `PoE` 2).
@@ -290,6 +294,17 @@ fn sidebar_of(
     }
 }
 
+/// The passive tree annotations of the active spec. They are empty without game data.
+fn tree_annotations_of(
+    doc: &BuildDocument,
+    bundle: Option<&Arc<GameBundle>>,
+) -> Result<PassiveTreeAnnotations, AppError> {
+    Ok(bundle
+        .map(|bundle| passive_tree_annotations(doc, bundle))
+        .transpose()?
+        .unwrap_or_default())
+}
+
 /// Builds the UI view of a build. `output` is `None` when the build was not calculated. `tree` and
 /// `bundle` are `None` when the game data is not loaded. `item_cache` keeps the item metadata for
 /// the next view.
@@ -387,12 +402,10 @@ pub(crate) fn build_view(
             .map_or_default(|spec| spec.node_notes.clone()),
         weapon_set_nodes: all_weapon_set_nodes(doc),
         jewel_sockets: jewel_sockets(doc, tree),
+        unallocated_jewel_sockets: unallocated_jewel_sockets(doc, tree),
         jewel_items: jewel_items(doc),
         cluster_graph: cluster_graph_view(doc, tree, bundle.map(Arc::as_ref)),
-        tree_annotations: bundle
-            .map(|bundle| passive_tree_annotations(doc, bundle))
-            .transpose()?
-            .unwrap_or_default(),
+        tree_annotations: tree_annotations_of(doc, bundle)?,
         sets,
         session,
     })

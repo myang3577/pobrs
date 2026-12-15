@@ -55,6 +55,15 @@ function firstSocketLabel(jewels: HTMLElement): HTMLElement {
   return label;
 }
 
+/** The expanded item that holds `part`. */
+function expandedItemOf(part: HTMLElement): HTMLElement {
+  const item = part.closest<HTMLElement>(".compare-item-expanded");
+  if (item === null) {
+    throw new Error("no expanded item");
+  }
+  return item;
+}
+
 describe("items view of the compare tab", () => {
   it("shows the item of each build in each slot with the mark between them", async () => {
     await openItems();
@@ -99,8 +108,16 @@ describe("items view of the compare tab", () => {
     await openItems();
     fireEvent.click(screen.getByRole("checkbox", { name: "Expanded mode" }));
     const ring = screen.getByRole("region", { name: "Ring 1" });
-    const own = within(ring).getByRole("list", { name: "Modifiers of Doom Bite — Steel Ring" });
-    const other = within(ring).getByRole("list", { name: "Modifiers of Gale Loop — Steel Ring" });
+    const own = within(ring).getByRole("group", { name: "Modifiers of Doom Bite — Steel Ring" });
+    const other = within(ring).getByRole("group", { name: "Modifiers of Gale Loop — Steel Ring" });
+    // "Copy" and "Equip" sit over the compared item, not in the slot heading.
+    const heading = within(ring).getByRole("heading", { level: 4 });
+    expect(within(heading).queryByRole("button")).toBeNull();
+    expect(
+      within(expandedItemOf(other))
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toStrictEqual(["Copy", "Equip"]);
     expect(
       within(own)
         .getAllByRole("listitem")

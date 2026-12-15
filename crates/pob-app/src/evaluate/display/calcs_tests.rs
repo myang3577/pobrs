@@ -431,6 +431,44 @@ fn the_lists_of_buffs_and_curses_open_their_modifiers() -> TestResult {
 }
 
 #[test]
+fn the_id_of_a_list_of_effects_names_its_actor_when_the_minion_shows() -> TestResult {
+    let data = pob_fixtures::display(Game::Poe1)?;
+    let buff = |source: &str| BreakdownEntry {
+        mod_name: "Armour".to_owned(),
+        mod_type: ModType::Base,
+        value: 100.0,
+        source: source.to_owned(),
+        primary: false,
+        meta: None,
+    };
+    let mut output = UnifiedCalcOutput::poe1_stats([("Minion.Life", 900.0)]);
+    for (name, source) in [
+        ("SkillBuffs", "Skill:Determination"),
+        ("Minion.SkillBuffs", "Skill:Convocation"),
+    ] {
+        let mods = vec![buff(source)];
+        let breakdown = CalcBreakdown {
+            mods,
+            ..CalcBreakdown::default()
+        };
+        output.breakdowns.set_breakdown(name, breakdown);
+    }
+    let sections = calc_sections(&output, true, HashMap::new());
+    let mods = |id| {
+        let cell = sections.cell_breakdown(&data, id)?;
+        cell.parts[0].breakdown.as_ref().map(|b| b.mods.clone())
+    };
+    // `CompareCalcsHelpers.lua:364-370`: the comparison reads the lists of the player.
+    assert_eq!(mods("SkillBuffs"), Some(vec![buff("Skill:Determination")]));
+    // `CalcBreakdownControl.lua:51`: the Calcs tab reads the lists of the shown minion.
+    assert_eq!(
+        mods("Minion.SkillBuffs"),
+        Some(vec![buff("Skill:Convocation")])
+    );
+    Ok(())
+}
+
+#[test]
 fn app_state_calcs_view_caches_calculation_across_cell_hovers_and_invalidates_on_edit() -> TestResult
 {
     use std::sync::Arc;

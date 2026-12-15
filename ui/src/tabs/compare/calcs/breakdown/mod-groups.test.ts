@@ -2,7 +2,7 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 import { describe, expect, it } from "vitest";
-import type { BreakdownEntry } from "../../../backend/types";
+import type { BreakdownEntry } from "../../../../backend/types";
 import { groupMods } from "./mod-groups";
 
 function mod(source: string, value: number): BreakdownEntry {

@@ -29,6 +29,8 @@ interface CompareConfigRow {
 
 interface CompareConfigSection {
   readonly name: string;
+  /** Preferred column of the section, numbered from one. */
+  readonly column: number | null;
   /** The rows that differ first, then the others. */
   readonly rows: readonly CompareConfigRow[];
 }
@@ -53,6 +55,7 @@ function normalized(option: ConfigOption, value: OptionValue): string {
 
 interface SectionRows {
   readonly name: string;
+  readonly column: number | null;
   readonly rows: readonly OptionRow[];
 }
 
@@ -64,6 +67,7 @@ function sectionRows(
 ): readonly SectionRows[] {
   const needle = query.trim().toLowerCase();
   return sections.map((section) => ({
+    column: section.column,
     name: section.name,
     rows: optionRows(section, build).filter(({ option }) =>
       [section.name, option.name, option.label, ...option.choices.map(({ label }) => label)].some(
@@ -94,7 +98,7 @@ function compareConfigSections(
     ...builds.compared.visible_config_options,
   ]);
   return sectionRows(kept, builds.primary, query)
-    .map(({ name, rows }) => {
+    .map(({ column, name, rows }) => {
       const merged = rows.flatMap(({ option, value }) => {
         const compared = comparedRows.get(option.id);
         if (compared === undefined) {
@@ -108,7 +112,7 @@ function compareConfigSections(
         ({ differs, option }) =>
           !differs && (used.has(option.id) || (showAll && !option.compare_show_all_excluded)),
       );
-      return { name, rows: [...differing, ...common] };
+      return { column, name, rows: [...differing, ...common] };
     })
     .filter(({ rows }) => rows.length > NONE);
 }

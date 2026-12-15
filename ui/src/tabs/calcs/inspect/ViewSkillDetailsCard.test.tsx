@@ -219,6 +219,11 @@ describe(ViewSkillDetailsCard, () => {
       minionText: "<No spectres in build>",
       showMinionChecked: true,
     });
+
+    // The breakdown of the list is the minion's, as its text.
+    const buff = screen.getByRole("button", { name: "Aura and Buff Skills: Determination" });
+    fireEvent.click(buff);
+    expect(EMPTY_CELLS.onClickCell).toHaveBeenLastCalledWith("Minion.SkillBuffs", buff);
   });
 
   it("hides PoE 2 Spectre/Beast Library buttons when Show Minion Stats is checked", async () => {

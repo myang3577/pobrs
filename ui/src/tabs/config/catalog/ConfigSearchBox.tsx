@@ -4,8 +4,9 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { useEffect, useRef } from "react";
 import type { JSX } from "react";
+import { useRef } from "react";
+import { useSearchShortcut } from "../use-search-shortcut";
 
 interface ConfigSearchBoxProps {
   readonly query: string;
@@ -35,19 +36,7 @@ function ConfigSearchBox({
   onToggle,
 }: ConfigSearchBoxProps): JSX.Element {
   const input = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    function focusSearch(event: KeyboardEvent): void {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
-        event.preventDefault();
-        input.current?.focus();
-      }
-    }
-    document.addEventListener("keydown", focusSearch);
-    return (): void => {
-      document.removeEventListener("keydown", focusSearch);
-    };
-  }, []);
+  useSearchShortcut(input);
 
   return (
     <div className="form-row config-search">

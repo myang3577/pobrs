@@ -2009,18 +2009,6 @@ button.danger {
   background: rgba(212, 175, 55, 0.12);
 }
 
-.calcs-skill-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  align-items: center;
-  margin-bottom: 0.75rem;
-}
-
-.calcs-skill-bar .error {
-  margin: 0;
-}
-
 .calc-breakdown-popup {
   position: fixed;
   z-index: 60;
@@ -3309,10 +3297,32 @@ button.danger {
   border-top: 1px solid var(--border);
 }
 
+/* A hover preview of the Items view floats next to the hovered element, as upstream tooltips. */
 .compare-item-preview {
-  position: sticky;
-  bottom: 0;
+  position: fixed;
+  z-index: 50;
   max-width: 28rem;
+  pointer-events: none;
+}
+
+.compare-item-preview.item-diff-preview {
+  padding: 0.4rem 0.6rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.compare-item-warning {
+  color: var(--warn);
+  white-space: pre;
+}
+
+.compare-item-expanded > .compare-copy-buttons {
+  float: right;
+}
+
+.compare-item-expanded [role="group"] > .compare-item-mods + .compare-item-mods {
+  margin-top: 0.3rem;
 }
 
 .compare-sides {
@@ -3327,6 +3337,28 @@ button.danger {
   gap: 2rem;
 }
 
+/* Upstream lays out the header in 2 rows: the config set and the copy, then the search and the
+   toggle. */
+.compare-config-header {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  align-items: center;
+  gap: 0.3rem 0.6rem;
+}
+
+.compare-config-sections {
+  grid-auto-columns: min(100%, 560px);
+}
+
+.compare-config-section-title {
+  margin: 0 0 0.3rem;
+}
+
+.compare-config-option {
+  position: relative;
+}
+
 .compare-config-row {
   display: grid;
   grid-template-columns: 1fr 10rem 10rem;
@@ -3336,6 +3368,12 @@ button.danger {
 
 .compare-config-row[data-differs="true"] {
   background: rgb(46 36 20);
+}
+
+/* The pinned row of the Calcs comparison of PoE 2 has the green border of upstream. */
+.calc-table tr[data-pinned="true"] {
+  outline: 1px solid #40ff40;
+  outline-offset: -1px;
 }
 
 /* The breakdown of a hovered row of the Calcs comparison does not move the rows. */

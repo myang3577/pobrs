@@ -25,6 +25,12 @@ function toggle(name: string, side: string): void {
   fireEvent.click(within(row(name)).getByLabelText(side));
 }
 
+/** The names of `element` and the elements next to it, in order. */
+function siblingNames(element: HTMLElement): readonly (string | null)[] {
+  const children = [...(element.parentElement?.children ?? [])];
+  return children.map((child) => child.getAttribute("aria-label") ?? child.textContent);
+}
+
 describe("config comparison", () => {
   it("edits each build and marks the options that differ", async () => {
     await renderLoadedPoe1();
@@ -88,5 +94,37 @@ describe("config comparison", () => {
     });
     expect(row(FRENZY)).toBeInstanceOf(HTMLElement);
     expect(screen.queryByRole("group", { name: POWER })).toBeNull();
+  });
+
+  it("lays out the header in 2 rows and focuses the search on Ctrl+F", async () => {
+    await renderLoadedPoe1();
+    await openConfigView();
+    const search = screen.getByLabelText("Search config options");
+    expect(siblingNames(search)).toStrictEqual([
+      "Config set:DefaultSet 2",
+      "Copy Config from Compare Build",
+      "Search config options",
+      "Hide Ineligible Configurations",
+    ]);
+    fireEvent.keyDown(document, { ctrlKey: true, key: "f" });
+    expect(document.activeElement).toBe(search);
+  });
+
+  it("shows the sections as boxes that do not collapse", async () => {
+    await renderLoadedPoe1();
+    await openConfigView();
+    const combat = screen.getByRole("region", { name: "When In Combat" });
+    expect([combat.tagName, combat.dataset["column"]]).toStrictEqual(["SECTION", "1"]);
+    expect(combat.closest("details")).toBeNull();
+  });
+
+  it("shows the help of an option on hover of its row", async () => {
+    await renderLoadedPoe1();
+    await openConfigView();
+    const onslaught = row("Do you have Onslaught?");
+    fireEvent.mouseEnter(onslaught);
+    expect(screen.getByRole("tooltip").textContent).toBe("This will enable the Onslaught buff.");
+    fireEvent.mouseLeave(onslaught);
+    expect(screen.queryByRole("tooltip")).toBeNull();
   });
 });

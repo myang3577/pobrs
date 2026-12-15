@@ -6,9 +6,10 @@
 
 import type { ListQuery, ListRow } from "./list-rules";
 import type { RowAction, RowHandlers } from "./list/BuildRow";
-import { SORT_LABELS, SORT_MODES } from "./list-rules";
 import type { Game } from "../../../backend/types";
 import type { JSX } from "react";
+import { SEARCH_EXAMPLES } from "./list-rules";
+import { SortSelect } from "./list/SortSelect";
 
 interface ListToolbarProps {
   readonly game: Game;
@@ -24,40 +25,12 @@ interface ListToolbarProps {
   readonly onNewFolder: () => void;
 }
 
-/** The example in the search box of upstream `BuildList.lua`, with a class of the game. */
-const SEARCH_EXAMPLES: Readonly<Record<Game, string>> = {
-  poe1: "(e.g. class:assassin myfilename)",
-  poe2: "(e.g. class:invoker myfilename)",
-};
-
 /** The buttons of upstream `BuildList.lua` that act on the selected row, in its order. */
 const SELECTION_ACTIONS: readonly { readonly label: string; readonly action: RowAction }[] = [
   { action: "copy", label: "Copy" },
   { action: "rename", label: "Rename" },
   { action: "delete", label: "Delete" },
 ];
-
-/** The sort drop-down of upstream `BuildList.lua`. */
-function renderSort({ query, onChange }: ListToolbarProps): JSX.Element {
-  return (
-    <select
-      aria-label="Sort builds"
-      value={query.sort}
-      onChange={(event) => {
-        const sort = SORT_MODES.find((mode) => mode === event.target.value);
-        if (sort !== undefined) {
-          onChange({ sort });
-        }
-      }}
-    >
-      {SORT_MODES.map((mode) => (
-        <option key={mode} value={mode}>
-          {SORT_LABELS[mode]}
-        </option>
-      ))}
-    </select>
-  );
-}
 
 /**
  * The controls above the list, as upstream `BuildList.lua`: New, New Folder, the actions on the
@@ -106,7 +79,12 @@ function ListToolbar(props: ListToolbarProps): JSX.Element {
             {label}
           </button>
         ))}
-        {renderSort(props)}
+        <SortSelect
+          sort={query.sort}
+          onChange={(sort) => {
+            onChange({ sort });
+          }}
+        />
       </div>
       <label className="builds-search">
         Search

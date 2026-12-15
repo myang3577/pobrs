@@ -4,13 +4,13 @@
 // The groups of modifiers are small local components of the panel.
 /* oxlint-disable react/no-multi-comp */
 
-import type { BreakdownEntry, CellBreakdown, CellBreakdownPart } from "../../../backend/types";
-import { MOD_TYPE_LABEL, formatEntryValue } from "../../calcs/breakdown-format";
-import { BreakdownText } from "../../calcs/sections/breakdown/BreakdownText";
+import type { BreakdownEntry, CellBreakdown, CellBreakdownPart } from "../../../../backend/types";
+import { MOD_TYPE_LABEL, formatEntryValue } from "../../../calcs/breakdown-format";
+import { BreakdownText } from "../../../calcs/sections/breakdown/BreakdownText";
 import type { CommonMod } from "./mod-groups";
 import type { JSX } from "react";
 import { groupMods } from "./mod-groups";
-import { withKeys } from "../../../shared/with-keys";
+import { withKeys } from "../../../../shared/with-keys";
 
 interface CompareCellBreakdownProps {
   readonly label: string;

@@ -49,7 +49,7 @@ pub(super) fn calc_sections<'a>(
         game: output.game,
         actor: minion.filter(|_| show_minion).unwrap_or(player),
         player,
-        has_minion: minion.is_some(),
+        minion,
         mods,
     }
 }

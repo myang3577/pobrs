@@ -1,37 +1,26 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-function-as-prop, react-perf/jsx-no-new-object-as-prop */
+/* oxlint-disable react-perf/jsx-no-new-object-as-prop */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 // The set options are new on each render, as the sets of the build change.
-/* oxlint-disable react-perf/jsx-no-new-array-as-prop */
 
 // The IPC edit takes null for a choice to keep.
 /* oxlint-disable unicorn/no-null */
 
 import { CHARACTER_CHOICES, configValue, defaultText } from "../../config/catalog/options";
+import { CompareConfigGrid } from "./CompareConfigGrid";
+import { CompareConfigHeader } from "./CompareConfigHeader";
 import type { CompareConfigRow } from "./config-rows";
-import { CompareConfigSection } from "./CompareConfigSection";
 import type { CompareViewProps } from "../compare-view-props";
 import type { ComparedEdit } from "../../../backend/types";
 import type { ConfigScalar } from "../../../backend/types/config";
-import { HeaderSelect } from "../../../header/HeaderSelect";
 import type { JSX } from "react";
 import type { SetCharacterChoicesInput } from "../../../backend/types/character";
 import { compareConfigSections } from "./config-rows";
 import { useConfigCatalog } from "./use-config-catalog";
 
-const MORE_THAN_ONE = 1;
 const NONE = 0;
-
-/** The label of upstream's toggle button. */
-function toggleLabel(showAll: boolean): string {
-  if (showAll) {
-    return "Hide Ineligible Configurations";
-  }
-  return "Show All Configurations";
-}
 
 /** Whether `value` is the default of the option, so that the input goes away. */
 function isDefault(row: CompareConfigRow, value: ConfigScalar): boolean {
@@ -56,7 +45,11 @@ function characterChoicesEdit(choice: keyof SetCharacterChoicesInput, value: str
   };
 }
 
-/** The config comparison of upstream: both builds' options side by side, each editable. */
+/**
+ * The config comparison of upstream: the config set and "Copy Config from Compare Build" above the
+ * search and "Show All Configurations", then the section boxes in columns with the options of both
+ * builds side by side, each editable. Ctrl+F focuses the search.
+ */
 function CompareConfig(props: CompareViewProps): JSX.Element {
   const { compared, index, onEditCompared, primary, viewState, workbench } = props;
   const { edits } = workbench;
@@ -96,55 +89,25 @@ function CompareConfig(props: CompareViewProps): JSX.Element {
   };
   return (
     <div className="compare-config">
-      <div className="compare-bar">
-        <HeaderSelect
-          label="Config set:"
-          ariaLabel="Your config set"
-          disabled={primary.config_sets.length <= MORE_THAN_ONE}
-          value={String(primary.active_config_set)}
-          options={primary.config_sets.map((set) => ({ label: set.title, value: String(set.id) }))}
-          onChange={(value) => {
-            void edits.handleSetActiveConfigSet(Number(value));
-          }}
-        />
-        <button
-          type="button"
-          onClick={() => {
-            void edits.handleCopyComparedConfig(index);
-          }}
-        >
-          Copy Config from Compare Build
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setShowAll(!showAll);
-          }}
-        >
-          {toggleLabel(showAll)}
-        </button>
-        <input
-          type="search"
-          aria-label="Search config options"
-          placeholder="Search"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-          }}
-        />
-      </div>
+      <CompareConfigHeader
+        build={primary}
+        index={index}
+        edits={edits}
+        query={query}
+        showAll={showAll}
+        onQuery={setQuery}
+        onShowAll={setShowAll}
+      />
       <p className="compare-config-heads">
         <span>{props.primaryLabel}</span>
         <span>{props.comparedLabel}</span>
       </p>
-      {sections.map((section) => (
-        <CompareConfigSection
-          key={section.name}
-          section={section}
-          primary={primarySide}
-          compared={comparedSide}
-        />
-      ))}
+      <CompareConfigGrid
+        sections={sections}
+        build={primary}
+        primary={primarySide}
+        compared={comparedSide}
+      />
       {sections.length === NONE && <p className="muted">No configuration options to display.</p>}
     </div>
   );
