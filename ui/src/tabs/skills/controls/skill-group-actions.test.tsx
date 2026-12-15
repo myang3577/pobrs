@@ -203,7 +203,10 @@ describe("socket group list controls", () => {
       target: { value: "Rarity: RARE\nCold Crown\nIron Crown\nGrants Level 20 Envy" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Equip" }));
-    await screen.findByRole("button", { name: "Helmet: Cold Crown — Iron Crown" });
+    await vi.waitFor(() => {
+      const helmet = screen.getByRole<HTMLSelectElement>("combobox", { name: "Item in Helmet" });
+      expect(helmet.selectedOptions[0]?.textContent).toBe("Cold Crown — Iron Crown");
+    });
     openTab("Skills");
     await vi.waitFor(() => {
       expect(socketGroupRows()).toHaveLength(2);

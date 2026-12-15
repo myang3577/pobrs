@@ -102,7 +102,7 @@
   --item-color: #82ad6a;
 }
 
-/* Equipment slot silhouette icons in ItemList, PaperDoll, and JewelSockets. */
+/* Equipment slot silhouette icons in JewelSockets. */
 .slot-silhouette-icon {
   flex: 0 0 auto;
   width: 18px;
@@ -116,23 +116,6 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-}
-
-.doll-slot-header {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.25rem;
-  max-width: 100%;
-}
-
-.doll-slot .slot-silhouette-icon {
-  width: 15px;
-  height: 15px;
-}
-
-.doll-slot-empty .slot-silhouette-icon {
-  opacity: 0.55;
 }
 
 /* Passive tree tooltip 3-slice header and the oil recipe on its title line. */

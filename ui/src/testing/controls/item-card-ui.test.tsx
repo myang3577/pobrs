@@ -8,7 +8,7 @@ import {
   renderApp,
   waitForPickedSlot,
 } from "../test-support";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 
 async function equipHeadhunter(): Promise<void> {
@@ -21,7 +21,11 @@ async function equipHeadhunter(): Promise<void> {
   fireEvent.click(await within(list).findByRole("button", { name: /^Headhunter/u }));
   await waitForPickedSlot("Belt");
   fireEvent.click(screen.getByRole("button", { name: "Equip" }));
-  await screen.findByRole("button", { name: "Unequip Belt" });
+  await vi.waitFor(() => {
+    expect(
+      screen.getByRole<HTMLSelectElement>("combobox", { name: "Item in Belt" }).value,
+    ).not.toBe("");
+  });
 }
 
 describe("item card", () => {
@@ -40,10 +44,12 @@ describe("item card", () => {
     expect(within(live).getByText("+10 to Strength").className).toContain("item-mod-crafted");
   });
 
-  it("shows the equipped item in the equipment grid with a hover card", async () => {
+  it("shows the equipped item in its slot drop-down with a hover card", async () => {
     await equipHeadhunter();
-    const slot = screen.getByRole("button", { name: /^Belt: Headhunter/u });
-    expect(slot.className).toContain("item-card-unique");
+    const slot = screen.getByRole<HTMLSelectElement>("combobox", { name: "Item in Belt" });
+    expect(within(slot).getByRole("option", { selected: true }).textContent).toMatch(
+      /^Headhunter/u,
+    );
     fireEvent.mouseEnter(slot);
     const tooltip = screen.getByRole("tooltip");
     expect(within(tooltip).getByLabelText("Item tooltip").className).toContain("item-card-unique");

@@ -74,6 +74,19 @@ function itemSetSummaries(
   }));
 }
 
+function itemSetSlotIds(
+  build: BuildView,
+  activeSetId: number,
+  inactive: Readonly<Record<number, ItemSetSnapshot>>,
+): BuildView["item_set_slots"] {
+  return Object.fromEntries(
+    build.item_sets.map(({ id }) => {
+      const equipped = id === activeSetId ? build.items : (inactive[id]?.items ?? []);
+      return [id, Object.fromEntries(equipped.map((item) => [item.slot, item.id]))];
+    }),
+  );
+}
+
 /**
  * Drops active items that are no longer in the pool and refreshes `equipped_slot`,
  * `used_in_sets`, and item-set tooltip slot summaries from the active and inactive item sets.
@@ -97,14 +110,22 @@ function syncItemsPool(
     used_in_sets: (setsById.get(item.id) ?? []).toSorted((left, right) => left - right),
   }));
   const synced = { ...build, all_items, items };
-  return { ...synced, item_sets: itemSetSummaries(synced, activeSetId, inactive) };
+  return {
+    ...synced,
+    item_set_slots: itemSetSlotIds(synced, activeSetId, inactive),
+    item_sets: itemSetSummaries(synced, activeSetId, inactive),
+  };
 }
 
-/** Refreshes `item_sets[*].slots` of `build` from its active and attached inactive item sets. */
+/**
+ * Refreshes `item_sets[*].slots` and `item_set_slots` of `build` from its active and attached
+ * inactive item sets.
+ */
 function syncBuildItemSetSlots(build: BuildView): BuildView {
   const snapshots = getSetSnapshots(build);
   return copySetSnapshots(build, {
     ...build,
+    item_set_slots: itemSetSlotIds(build, build.active_item_set, snapshots.item_set),
     item_sets: itemSetSummaries(build, build.active_item_set, snapshots.item_set),
   });
 }

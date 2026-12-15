@@ -76,6 +76,8 @@ pub struct SetViews {
     pub tree_versions: Option<TreeVersions>,
     /// Item sets.
     pub item_sets: Vec<ItemSetSummary>,
+    /// Occupied slots and their item IDs, by item set ID.
+    pub item_set_slots: BTreeMap<u32, BTreeMap<String, u32>>,
     /// ID of the active item set.
     pub active_item_set: u32,
     /// Active weapon set of the active item set (`1`, `2`, or `3`).
@@ -188,6 +190,7 @@ pub(crate) fn set_views(
         active_config_set: resolved(&config_sets, doc.active_config_set, |set| set.id),
         tree_specs,
         item_sets,
+        item_set_slots: item_set_slot_ids(doc),
         skill_sets,
         config_sets,
         loadouts: named_loadouts(doc)
@@ -207,5 +210,48 @@ pub(crate) fn set_views(
                 }
             })
             .collect(),
+    }
+}
+
+fn item_set_slot_ids(doc: &BuildDocument) -> BTreeMap<u32, BTreeMap<String, u32>> {
+    doc.item_sets
+        .iter()
+        .map(|set| {
+            let slots = set
+                .slots
+                .iter()
+                .filter(|slot| slot.item_id != 0)
+                .map(|slot| (slot.name.clone(), slot.item_id))
+                .collect();
+            (set.id, slots)
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn summaries_keep_occupied_slots_of_each_item_set() -> Result<(), Box<dyn std::error::Error>> {
+        let doc = BuildDocument::parse(
+            r#"<PathOfBuilding><Build level="1" className="Marauder"/>
+            <Items activeItemSet="7">
+              <Item id="1">Rarity: NORMAL
+Iron Ring</Item>
+              <ItemSet id="7"><Slot name="Ring 1" itemId="1"/><Slot name="Ring 2" itemId="0"/></ItemSet>
+              <ItemSet id="9"><Slot name="Ring 2" itemId="1"/></ItemSet>
+            </Items></PathOfBuilding>"#,
+        )?;
+        let views = set_views(&doc, None, &BTreeMap::new(), &[], &[]);
+        let slots = views.item_set_slots;
+        assert_eq!(
+            slots,
+            BTreeMap::from([
+                (7, BTreeMap::from([("Ring 1".to_owned(), 1)])),
+                (9, BTreeMap::from([("Ring 2".to_owned(), 1)])),
+            ]),
+        );
+        Ok(())
     }
 }

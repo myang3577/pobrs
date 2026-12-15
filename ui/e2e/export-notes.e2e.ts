@@ -18,6 +18,7 @@ import {
 } from "./support";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { expectSlotItem } from "./items/slot-support";
 
 /** Generates a share code on the Import tab and returns it. */
 async function generateShareCode(page: Page): Promise<string> {
@@ -74,9 +75,7 @@ test("round-trips edited build state through share code export and re-import", a
   await expect(page.getByLabel("Enable skill group Roundtrip Aura")).toBeVisible();
 
   await openTab(page, "Items");
-  await expect(
-    page.getByRole("button", { name: "Amulet: Roundtrip Charm — Jade Amulet" }),
-  ).toBeVisible();
+  await expectSlotItem(page, "Amulet", "Roundtrip Charm — Jade Amulet");
 
   await openTab(page, "Notes");
   await expect(page.getByLabel("Build notes")).toHaveValue("Persisted round-trip notes");

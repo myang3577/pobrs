@@ -141,7 +141,6 @@ function ItemPool(props: ItemPoolProps): JSX.Element {
   return (
     <section aria-label="Item and jewel pool" className="item-pool">
       <div className="item-pool-header">
-        <h2>Item &amp; Jewel Pool</h2>
         {renderFilterButtons(filter, setFilter)}
         <PoolListToolbar
           loadout={loadout}

@@ -6,9 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { gemRowTable, withChosenGemLevel } from "../../testing/fixtures/gem-row";
 import { imageSrcs, withManifest } from "./resolvers/test-helpers";
-import { DollSlot } from "../../tabs/items/doll/DollSlot";
 import { GemSelect } from "../../tabs/skills/gem-select/GemSelect";
-import { ItemList } from "../../tabs/items/ItemList";
+import { SlotIcon } from "./SlotIcon";
 import { parseMockItemCraftState } from "../../backend/mock-build/item-controls";
 
 const POE1_MANIFEST: GameAssetManifest = {
@@ -51,7 +50,6 @@ const POE2_MANIFEST: GameAssetManifest = {
   upstream_commit: "def456",
 };
 
-const EMPTY_STYLE = {} as const;
 const BOW_RAW = "Rarity: RARE\nDoom Wind\nThicket Bow";
 const BOW_ITEM: ItemView = {
   active: true,
@@ -61,7 +59,6 @@ const BOW_ITEM: ItemView = {
   slot: "Weapon 1",
   title: "Doom Wind",
 };
-const BOW_ITEMS: readonly ItemView[] = [BOW_ITEM];
 
 const ARC_OPTION: GemOption = {
   can_imbue: false,
@@ -109,39 +106,19 @@ const POE2_RANKER = {
 };
 
 describe("slot silhouette icons", () => {
-  it("renders slot silhouette icons in ItemList and DollSlot without changing labels", () => {
-    const onSelect = vi.fn<(slot: string) => void>();
-    const onAction = vi.fn<(slot: string) => Promise<boolean>>().mockResolvedValue(true);
-    const onPreview = vi.fn<(item: ItemView) => void>();
-    const onPreviewEnd = vi.fn<() => void>();
+  it("renders slot silhouette icons from the slot and the item base", () => {
     const { container } = withManifest(
       "poe1",
       POE1_MANIFEST,
       <>
-        <ItemList
-          game="poe1"
-          items={BOW_ITEMS}
-          selectedSlot={BOW_ITEM.slot}
-          onSelect={onSelect}
-          onToggleFlask={onAction}
-          onUnequip={onAction}
-        />
-        <DollSlot
-          slot="Helmet"
-          item={undefined}
-          selected={false}
-          style={EMPTY_STYLE}
-          onSelect={onSelect}
-          onPreview={onPreview}
-          onPreviewEnd={onPreviewEnd}
-        />
+        <SlotIcon slot={BOW_ITEM.slot} item={BOW_ITEM} />
+        <SlotIcon slot="Helmet" />
       </>,
     );
     expect(imageSrcs(container, ".slot-silhouette-icon")).toStrictEqual([
       "pobrs-asset://localhost/poe1/ui/icon_bow.png?v=abc123",
       "pobrs-asset://localhost/poe1/ui/icon_helmet.png?v=abc123",
     ]);
-    expect(screen.getByRole("button", { name: "Helmet: empty" })).toBeDefined();
   });
 });
 

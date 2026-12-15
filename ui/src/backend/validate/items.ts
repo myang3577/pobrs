@@ -21,6 +21,7 @@ import {
   expectRecord,
   expectString,
   invalidResponse,
+  parseNumberMap,
   parseStringArray,
 } from "./primitives";
 import { parseAltVariantControl, parseItemCraftState, parseVariantOption } from "./item-craft";
@@ -161,13 +162,23 @@ function parseCharacterRunes(
 }
 
 /** Validates the equipment of a build view at the IPC boundary. */
+/** Validates the occupied slots and their item IDs, by item set ID. */
+function parseItemSetSlots(
+  build: Readonly<Record<string, unknown>>,
+  command: string,
+): BuildView["item_set_slots"] {
+  const sets = expectRecord(build["item_set_slots"], command, "item_set_slots");
+  return Object.fromEntries(Object.keys(sets).map((id) => [id, parseNumberMap(sets, id, command)]));
+}
+
 function parseEquipment(
   build: Readonly<Record<string, unknown>>,
   command: string,
-): Pick<BuildView, "character_runes" | "item_cards" | "items"> {
+): Pick<BuildView, "character_runes" | "item_cards" | "item_set_slots" | "items"> {
   return {
     character_runes: parseCharacterRunes(build, command),
     item_cards: parseItemCards(build["item_cards"], command),
+    item_set_slots: parseItemSetSlots(build, command),
     items: expectArray(build, "items", command).map((entry, index) =>
       parseItemView(entry, command, index),
     ),

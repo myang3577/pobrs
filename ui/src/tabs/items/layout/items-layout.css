@@ -1,0 +1,123 @@
+.items-layout {
+  display: grid;
+  grid-template-columns: minmax(20rem, 27rem) minmax(18rem, 22.5rem) minmax(20rem, 1fr);
+  grid-template-areas: "equipment inventory details";
+  align-items: start;
+  gap: 0.75rem;
+  container: items-layout / inline-size;
+}
+
+.items-equipment,
+.items-inventory,
+.items-details,
+.items-selected {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.items-equipment {
+  grid-area: equipment;
+}
+.items-inventory {
+  grid-area: inventory;
+}
+.items-details {
+  grid-area: details;
+}
+
+.tab-panel:has(> .items-layout) {
+  container: items-tab / inline-size;
+}
+
+@container items-tab (width < 60rem) {
+  .items-layout {
+    grid-template-columns: minmax(20rem, 27rem) minmax(20rem, 1fr);
+    grid-template-areas:
+      "equipment details"
+      "inventory details";
+    grid-template-rows: auto 1fr;
+  }
+}
+
+@container items-tab (width < 42rem) {
+  .items-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "equipment" "inventory" "details";
+  }
+}
+
+.equipment-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.slot-row {
+  position: relative;
+}
+
+.slot-select-row {
+  display: grid;
+  grid-template-columns: minmax(6.25rem, auto) 1.1rem minmax(0, 310px) 1.5rem;
+  align-items: center;
+  gap: 0.25rem;
+  margin-block: 0.125rem;
+}
+
+.slot-select-row > label,
+.slot-select-row > span:first-child {
+  text-align: right;
+}
+
+.slot-select-row select {
+  grid-column: 3;
+  width: 100%;
+  min-width: 0;
+}
+
+.slot-select-row button {
+  grid-column: 4;
+  padding-inline: 0;
+}
+
+.equipment-header .weapon-swap button {
+  padding-inline: 0.3rem;
+}
+
+.slot-activation {
+  display: flex;
+  justify-content: center;
+}
+
+.slot-activation input {
+  margin: 0;
+}
+
+.slot-tooltip {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  z-index: 10;
+  margin-left: 0.5rem;
+  pointer-events: none;
+}
+
+@container items-tab (width < 42rem) {
+  .slot-tooltip {
+    top: 100%;
+    left: auto;
+    right: 0;
+  }
+}
+
+/* The columns are narrow: an item card goes below its controls when it does not fit beside them. */
+.items-layout .card-layout {
+  flex-wrap: wrap;
+}
+
+.items-layout .card-layout-content {
+  flex: 1 1 18rem;
+}

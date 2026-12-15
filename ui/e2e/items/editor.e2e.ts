@@ -4,6 +4,7 @@
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { editSlot, expectEmptySlot, expectSlotItem, slotSelect, unequipSlot } from "./slot-support";
 import {
   equipCustomItem,
   expectSidebarStat,
@@ -11,8 +12,8 @@ import {
   openLoadedPoe2Build,
   openTab,
 } from "../support";
+import { exerciseSetCrud, selectTreeSpec } from "../helpers/set-support";
 import { expect, test } from "@playwright/test";
-import { exerciseSetCrud } from "../helpers/set-support";
 
 const CUSTOM_BELT_TEXT = "Rarity: RARE\nTitan Sash\nHeavy Belt\n+90 to maximum Life";
 const DUPLICATED_POOL_COUNT = 2;
@@ -35,25 +36,21 @@ const MULTI_VARIANT_TEXT = [
   "{variant:2}{range:0.5}+(20-40) to Strength",
 ].join("\n");
 
-test("selects a PaperDoll slot, equips custom item, and unequips it", async ({ page }) => {
+test("selects a slot, equips custom item, and unequips it", async ({ page }) => {
   await openBuildOnTab(page, "Items");
 
   await equipCustomItem(page, "Belt", CUSTOM_BELT_TEXT);
-  const beltSlot = page.getByRole("button", { name: "Belt: Titan Sash — Heavy Belt" });
-  const ringSlot = page.getByRole("button", { name: "Ring 1: Doom Bite — Steel Ring" });
-  await expect(beltSlot).toBeVisible();
+  await expectSlotItem(page, "Belt", "Titan Sash — Heavy Belt");
   await expectSidebarStat(page, "Total Life", "4,300");
 
-  await ringSlot.click();
-  await expect(ringSlot).toHaveAttribute("aria-pressed", "true");
+  await editSlot(page, "Ring 1");
   await expect(page.getByLabel("Item text", { exact: true })).toContainText("Doom Bite");
 
-  await beltSlot.click();
-  await expect(beltSlot).toHaveAttribute("aria-pressed", "true");
+  await editSlot(page, "Belt");
   await expect(page.getByLabel("Item text", { exact: true })).toContainText("Titan Sash");
 
-  await page.getByRole("button", { name: "Unequip Belt" }).click();
-  await expect(page.getByRole("button", { name: "Belt: empty" })).toBeVisible();
+  await unequipSlot(page, "Belt");
+  await expectEmptySlot(page, "Belt");
   await expectSidebarStat(page, "Total Life", "4,210");
 });
 
@@ -69,7 +66,7 @@ test("filters BaseItemPicker, adds to pool, and equips a created base item", asy
   await list.getByRole("button", { name: "Add Opal Ring to item pool" }).click();
   await list.getByRole("button", { name: "Equip Opal Ring to Ring 1" }).click();
 
-  await expect(page.getByRole("button", { name: /Ring 1: .*Opal Ring/u })).toBeVisible();
+  await expectSlotItem(page, "Ring 1", /Opal Ring/u);
   const pool = page.getByRole("region", { name: "Item and jewel pool" });
   await expect(pool).toContainText("Opal Ring");
 });
@@ -106,7 +103,7 @@ test("filters UniqueBrowser, previews target-slot hover diff, sorts, and equips 
     .first()
     .click();
 
-  await expect(page.getByRole("button", { name: /^Belt: (?!empty)/u })).toBeVisible();
+  await expect(slotSelect(page, "Belt")).not.toHaveValue("");
 });
 
 test("crafts an item in ItemCraftWorkbench across rarity, quality, flags, anoint, catalyst, base, and mods", async ({
@@ -134,7 +131,7 @@ test("crafts an item in ItemCraftWorkbench across rarity, quality, flags, anoint
 
   await workbench.getByRole("button", { name: "Swap base" }).click();
   await workbench.getByRole("button", { name: /Opal Ring/u }).click();
-  await expect(page.getByRole("button", { name: /Ring 1: .*Opal Ring/u })).toBeVisible();
+  await expectSlotItem(page, "Ring 1", /Opal Ring/u);
 
   await workbench.getByLabel("New modifier text").fill("+35 to maximum Life");
   await workbench.getByRole("button", { name: "Add mod" }).click();
@@ -151,9 +148,7 @@ test("crafts an item in ItemCraftWorkbench across rarity, quality, flags, anoint
     "Amulet",
     "Rarity: RARE\nAmber Charm\nCitrine Amulet\n+20 to Strength",
   );
-  await expect(
-    page.getByRole("button", { name: "Amulet: Amber Charm — Citrine Amulet" }),
-  ).toBeVisible();
+  await expectSlotItem(page, "Amulet", "Amber Charm — Citrine Amulet");
   await workbench.getByLabel("Search anoint notable").fill("notable 4");
   await workbench.getByRole("button", { name: /notable 4/u }).click();
   await expect(workbench.getByRole("button", { name: "Clear anoint" })).toBeVisible();
@@ -228,12 +223,12 @@ test("manages Item Pool add, duplicate, equip to slot, and confirmed delete", as
   await expect(equipSelects).toHaveCount(DUPLICATED_POOL_COUNT);
 
   await equipSelects.first().selectOption("Belt");
-  await expect(page.getByRole("button", { name: "Belt: Titan Cord — Leather Belt" })).toBeVisible();
+  await expectSlotItem(page, "Belt", "Titan Cord — Leather Belt");
 
   await pool.getByRole("button", { name: "All Items" }).click();
   await pool.getByRole("button", { name: "Delete Doom Bite — Steel Ring" }).click();
   await pool.getByRole("button", { name: "Confirm delete Doom Bite — Steel Ring" }).click();
-  await expect(page.getByRole("button", { name: "Ring 1: empty" })).toBeVisible();
+  await expectEmptySlot(page, "Ring 1");
 });
 
 test("toggles Flasks and runs Item Set CRUD with independent per-set equipment", async ({
@@ -244,29 +239,26 @@ test("toggles Flasks and runs Item Set CRUD with independent per-set equipment",
   await equipCustomItem(page, "Flask 1", GRANITE_FLASK_TEXT);
   await expectSidebarStat(page, "Armour", "16,700");
 
-  await page.getByRole("checkbox", { name: "Active Flask 1" }).uncheck();
+  await page.getByRole("checkbox", { name: "Activate Flask 1" }).uncheck();
   await expectSidebarStat(page, "Armour", "15,200");
 
-  await page.getByRole("checkbox", { name: "Active Flask 1" }).check();
+  await page.getByRole("checkbox", { name: "Activate Flask 1" }).check();
   await expectSidebarStat(page, "Armour", "16,700");
 
   // Verify independent equipment per Item Set.
-  const sets = page.getByRole("combobox", { name: /^Item Set/u });
-  await sets.selectOption("2");
-  await expect(page.getByRole("button", { name: "Ring 1: empty" })).toBeVisible();
+  await selectTreeSpec(page, "second", "Item set:");
+  await expectEmptySlot(page, "Ring 1");
   await equipCustomItem(page, "Belt", CUSTOM_BELT_TEXT);
-  await expect(page.getByRole("button", { name: "Belt: Titan Sash — Heavy Belt" })).toBeVisible();
+  await expectSlotItem(page, "Belt", "Titan Sash — Heavy Belt");
 
-  await sets.selectOption("1");
-  await expect(page.getByRole("button", { name: "Ring 1: Doom Bite — Steel Ring" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Belt: empty" })).toBeVisible();
+  await selectTreeSpec(page, "first", "Item set:");
+  await expectSlotItem(page, "Ring 1", "Doom Bite — Steel Ring");
+  await expectEmptySlot(page, "Belt");
 
   await exerciseSetCrud(page, "Item Set", {
     expectSet2: async () => {
-      await expect(
-        page.getByRole("button", { name: "Belt: Titan Sash — Heavy Belt" }),
-      ).toBeVisible();
-      await expect(page.getByRole("button", { name: "Ring 1: empty" })).toBeVisible();
+      await expectSlotItem(page, "Belt", "Titan Sash — Heavy Belt");
+      await expectEmptySlot(page, "Ring 1");
     },
     renameTo: "Endgame",
   });

@@ -13,7 +13,7 @@ import {
   parseMockItemControls,
   parseMockItemCraftState,
 } from "../../../backend/mock-build/item-controls";
-import { EquipmentSlots } from "../doll/slots/equipment-slots";
+import { EquipmentSlots } from "../slots/equipment-slots";
 import { poolElement } from "./pool-fixture";
 import { poolPreviewSlots } from "./pool-slot";
 
@@ -162,9 +162,10 @@ describe("multi-slot hover stat diffs", () => {
 
   it("shows the removal of a worn ring and its other slot on hover", async () => {
     await openItemsTab();
-    const doll = screen.getByRole("group", { name: "Equipment" });
-    fireEvent.mouseEnter(within(doll).getByRole("button", { name: /^Ring 1: Doom Bite/u }));
-    const diff = await within(doll).findByLabelText("Item stat diff preview");
+    fireEvent.mouseEnter(screen.getByRole("combobox", { name: "Item in Ring 1" }));
+    const diff = await within(screen.getByRole("tooltip")).findByLabelText(
+      "Item stat diff preview",
+    );
     expect(sectionHeadings(diff)).toStrictEqual(["Equip in Ring 2", "Remove from Ring 1"]);
   });
 

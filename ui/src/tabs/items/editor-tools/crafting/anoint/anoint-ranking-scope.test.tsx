@@ -26,7 +26,12 @@ async function equipViaForm(slot: string, rawText: string, title: string): Promi
   fireEvent.change(screen.getByLabelText("Item slot"), { target: { value: slot } });
   fireEvent.change(screen.getByLabelText("Custom item text"), { target: { value: rawText } });
   fireEvent.click(screen.getByRole("button", { name: "Equip" }));
-  await screen.findByRole("button", { name: new RegExp(`^${slot}: ${title}`, "u") });
+  await waitFor(() => {
+    const select = screen.getByRole<HTMLSelectElement>("combobox", { name: `Item in ${slot}` });
+    expect(within(select).getByRole("option", { selected: true }).textContent).toMatch(
+      new RegExp(`^${title}`, "u"),
+    );
+  });
 }
 
 function openWorkbench(scope: HTMLElement): HTMLElement {

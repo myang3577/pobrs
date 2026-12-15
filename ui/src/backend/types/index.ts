@@ -236,6 +236,8 @@ interface BuildView {
   /** 1-based position of the active tree spec. */
   readonly active_spec: number;
   readonly item_sets: readonly ItemSetSummary[];
+  /** Occupied slots and their item IDs, by item set ID. */
+  readonly item_set_slots: Readonly<Record<number, Readonly<Record<string, number>>>>;
   readonly active_item_set: number;
   /** Active weapon set of the active item set (`1`, `2`, or `3`). */
   readonly weapon_set: number;

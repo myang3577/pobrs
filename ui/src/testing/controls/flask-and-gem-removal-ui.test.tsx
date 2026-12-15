@@ -35,16 +35,18 @@ async function equipTestFlask(): Promise<void> {
     },
   });
   fireEvent.click(screen.getByRole("button", { name: "Equip" }));
-  await screen.findByLabelText("Active Flask 1");
+  await vi.waitFor(() => {
+    expect(screen.getByLabelText<HTMLInputElement>("Activate Flask 1").disabled).toBe(false);
+  });
 }
 
 /** Turns the equipped Flask 1 off in the Items tab. */
 async function toggleFlaskOff(): Promise<void> {
-  const toggle = screen.getByLabelText<HTMLInputElement>("Active Flask 1");
+  const toggle = screen.getByLabelText<HTMLInputElement>("Activate Flask 1");
   expect(toggle.checked).toBe(true);
   fireEvent.click(toggle);
   await vi.waitFor(() => {
-    expect(screen.getByLabelText<HTMLInputElement>("Active Flask 1").checked).toBe(false);
+    expect(screen.getByLabelText<HTMLInputElement>("Activate Flask 1").checked).toBe(false);
   });
 }
 
@@ -58,7 +60,9 @@ async function equipTestCharm(): Promise<IpcClient> {
     target: { value: "Rarity: MAGIC\nThawing Charm\n+20% to Cold Resistance" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Equip" }));
-  await screen.findByLabelText("Active Charm 1");
+  await vi.waitFor(() => {
+    expect(screen.getByLabelText<HTMLInputElement>("Activate Charm 1").disabled).toBe(false);
+  });
   return client;
 }
 
@@ -95,7 +99,7 @@ describe("flask toggles and gem removal", () => {
 
   it("toggles equipped flasks in ItemsTab and updates sidebar stats live", async () => {
     await openLoaded("Items");
-    expect(screen.queryByRole("checkbox", { name: "Active Ring 1" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Activate Ring 1" })).toBeNull();
     await equipTestFlask();
     // Upstream's sidebar has no flask toggles.
     expect(screen.queryByLabelText("Toggle Flask 1")).toBeNull();
@@ -112,7 +116,7 @@ describe("flask toggles and gem removal", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await vi.waitFor(() => {
-      expect(screen.getByLabelText<HTMLInputElement>("Active Flask 1").checked).toBe(true);
+      expect(screen.getByLabelText<HTMLInputElement>("Activate Flask 1").checked).toBe(true);
     });
   });
 
@@ -128,11 +132,11 @@ describe("flask toggles and gem removal", () => {
   it("toggles PoE 2 Charm 1 in ItemsTab while rejecting Flask 3", async () => {
     const client = await equipTestCharm();
 
-    const itemsToggle = screen.getByLabelText<HTMLInputElement>("Active Charm 1");
+    const itemsToggle = screen.getByLabelText<HTMLInputElement>("Activate Charm 1");
     expect(itemsToggle.checked).toBe(true);
     fireEvent.click(itemsToggle);
     await vi.waitFor(() => {
-      expect(screen.getByLabelText<HTMLInputElement>("Active Charm 1").checked).toBe(false);
+      expect(screen.getByLabelText<HTMLInputElement>("Activate Charm 1").checked).toBe(false);
     });
 
     await expect(client.toggleFlask("Flask 3")).rejects.toThrow("not a flask slot");

@@ -14,19 +14,22 @@ function dragSet(source: HTMLElement, target: HTMLElement): void {
   });
 }
 
-const TREE_SPEC_INDEX = { first: 0, second: 1 } as const;
+const SET_INDEX = { first: 0, second: 1 } as const;
+const TREE_SPEC = "Tree Spec";
 
-function treeSets(): HTMLElement {
-  return screen.getByRole("combobox", { name: "Tree Spec" });
+/** The button of a set drop-down, such as "Tree Spec" or "Item set:". */
+function treeSets(label: string = TREE_SPEC): HTMLElement {
+  return screen.getByRole("combobox", { name: label });
 }
 
-function treeOptions(): HTMLElement {
-  return screen.getByRole("listbox", { name: "Tree Spec" });
+/** The open list of a set drop-down. */
+function treeOptions(label: string = TREE_SPEC): HTMLElement {
+  return screen.getByRole("listbox", { name: label });
 }
 
-function selectTreeSpec(position: keyof typeof TREE_SPEC_INDEX): void {
-  fireEvent.click(treeSets());
-  const option = within(treeOptions()).getAllByRole("option")[TREE_SPEC_INDEX[position]];
+function selectTreeSpec(position: keyof typeof SET_INDEX, label: string = TREE_SPEC): void {
+  fireEvent.click(treeSets(label));
+  const option = within(treeOptions(label)).getAllByRole("option")[SET_INDEX[position]];
   if (option !== undefined) {
     fireEvent.click(option);
   }

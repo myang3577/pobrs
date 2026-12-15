@@ -115,7 +115,9 @@ describe("workbench items, skills, header, and tree polish", () => {
     });
     expect(screen.getByText("Total Life:").closest(".stat-row")?.textContent).toContain("4,300");
 
-    fireEvent.click(screen.getByRole("button", { name: "Unequip Belt" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Item in Belt" }), {
+      target: { value: "" },
+    });
     await vi.waitFor(async () => {
       const build = await currentBuild(client);
       expect(build.items.some((item) => item.slot === "Belt")).toBe(false);

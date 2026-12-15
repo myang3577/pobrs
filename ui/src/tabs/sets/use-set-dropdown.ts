@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { TreeSpecSummary } from "../../../backend/types";
+import type { NamedSetSummary } from "../../backend/types";
 
-interface SpecSelection {
-  readonly sets: readonly TreeSpecSummary[];
+interface SetSelection {
+  readonly sets: readonly NamedSetSummary[];
   readonly active: number;
   readonly onSelect: (id: number) => Promise<boolean>;
   readonly onManageSpecs: (() => void) | undefined;
@@ -28,7 +28,7 @@ interface SelectState {
   readonly bindAnchor: (element: Element | null) => void;
   readonly open: boolean;
   readonly pointed: number;
-  readonly tooltipSpec: number | undefined;
+  readonly tooltipSet: number | undefined;
   readonly handleKey: (event: KeyEvent) => void;
   readonly handleClick: (event: ClickEvent) => void;
   readonly handleBlur: (event: FocusEvent) => void;
@@ -44,7 +44,7 @@ const NEXT = 1;
 
 function optionIndex(target: EventTarget): number | undefined {
   if (target instanceof Element) {
-    const index = target.closest<HTMLElement>("[data-spec-index]")?.dataset["specIndex"];
+    const index = target.closest<HTMLElement>("[data-set-index]")?.dataset["setIndex"];
     if (index !== undefined) {
       return Number(index);
     }
@@ -53,7 +53,7 @@ function optionIndex(target: EventTarget): number | undefined {
 }
 
 function tooltipId(
-  selection: SpecSelection,
+  selection: SetSelection,
   open: boolean,
   { pointed, closedHover }: { readonly pointed: number; readonly closedHover: boolean },
 ): number | undefined {
@@ -135,7 +135,7 @@ function useDropdownKeys(
 }
 
 function useSelectActions(
-  options: SpecSelection,
+  options: SetSelection,
   hover: {
     readonly open: boolean;
     readonly setOpen: (open: boolean) => void;
@@ -228,7 +228,7 @@ function useSelectActions(
   };
 }
 
-function lastOptionIndex(selection: SpecSelection): number {
+function lastOptionIndex(selection: SetSelection): number {
   if (selection.onManageSpecs === undefined) {
     return selection.sets.length - NEXT;
   }
@@ -256,7 +256,7 @@ function useOutsideClose(open: boolean, close: () => void): (element: Element | 
   return bindAnchor;
 }
 
-function useSpecSelect(selection: SpecSelection): SelectState {
+function useSetDropdown(selection: SetSelection): SelectState {
   const [open, setOpen] = useState(false);
   const [hoveredIndex, setHoveredIndex] = useState<number>();
   const [closedHover, setClosedHover] = useState(false);
@@ -278,9 +278,9 @@ function useSpecSelect(selection: SpecSelection): SelectState {
     handleKey,
     open,
     pointed,
-    tooltipSpec: tooltipId(selection, open, { closedHover, pointed }),
+    tooltipSet: tooltipId(selection, open, { closedHover, pointed }),
   };
 }
 
-export { useSpecSelect };
-export type { SpecSelection };
+export { useSetDropdown };
+export type { SetSelection };

@@ -3,7 +3,7 @@
 
 import type { Game } from "../../../backend/types";
 import type { SyntheticEvent } from "react";
-import { useEquipmentSlots } from "../doll/slots/equipment-slots";
+import { useEquipmentSlots } from "../slots/equipment-slots";
 import { useItemClipboardShortcuts } from "../card/clipboard/use-item-clipboard-shortcuts";
 import { useState } from "react";
 

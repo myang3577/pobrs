@@ -951,135 +951,6 @@ label.weapon-set-invalid {
   border-radius: 4px;
 }
 
-.items-panel {
-  display: flex;
-  flex: 1 0 auto;
-  gap: 0.75rem;
-}
-
-.items-side {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  gap: 0.75rem;
-  width: 320px;
-}
-
-.items-selected {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.75rem;
-  min-width: 0;
-}
-
-.slot-item-select {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-}
-
-.slot-item-select select {
-  flex: 1;
-  min-width: 0;
-}
-
-.paper-doll {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.doll-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  grid-auto-rows: 52px;
-  gap: 0.25rem;
-}
-
-.doll-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-}
-
-.doll-slot {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-width: 0;
-  padding: 0.2rem 0.3rem;
-  overflow: hidden;
-  border: 1px solid var(--item-color, var(--border));
-  border-radius: 4px;
-  color: var(--item-color, inherit);
-  font-size: 11px;
-  text-align: center;
-}
-
-.doll-slot[aria-pressed="true"] {
-  box-shadow: 0 0 0 2px var(--accent);
-}
-
-.doll-strip .doll-slot {
-  flex: 1 1 70px;
-  min-height: 44px;
-}
-
-.doll-slot-empty {
-  border-style: dashed;
-  color: var(--muted, #888);
-  opacity: 0.6;
-}
-
-.doll-slot-name {
-  font-size: 10px;
-  opacity: 0.75;
-}
-
-.doll-slot-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.doll-tooltip {
-  position: absolute;
-  top: 0;
-  left: 100%;
-  z-index: 10;
-  margin-left: 0.5rem;
-  pointer-events: none;
-}
-
-.item-list {
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.item-row {
-  display: flex;
-  gap: 0.35rem;
-  align-items: stretch;
-}
-
-.item-select {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  text-align: left;
-}
-
-.item-select[aria-pressed="true"] {
-  border-color: var(--accent);
-}
-
 .item-diff-badges {
   display: flex;
   flex-direction: column;
@@ -1901,17 +1772,6 @@ button.danger {
 .socket-jewel-option[aria-pressed="true"] {
   border-color: var(--accent);
   color: var(--accent);
-}
-
-.item-row.inactive .item-select {
-  opacity: 0.65;
-}
-
-.item-flask-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0 0.25rem;
 }
 
 .item-controls {
@@ -2823,55 +2683,6 @@ button.danger {
   padding-top: 0.25rem;
 }
 
-.doll-cell {
-  position: relative;
-  display: flex;
-  min-width: 0;
-}
-
-.doll-cell > .doll-slot {
-  flex: 1;
-}
-
-.doll-strip .doll-cell {
-  flex: 1 1 70px;
-  min-height: 44px;
-}
-
-.doll-gear-sockets {
-  position: absolute;
-  right: 2px;
-  bottom: 2px;
-  display: flex;
-  gap: 2px;
-}
-
-.doll-gear-socket {
-  width: 14px;
-  height: 14px;
-  padding: 0;
-  border: 1px solid #6b7a8f;
-  border-radius: 50%;
-  font-size: 8px;
-  line-height: 1;
-}
-
-.doll-gear-socket-empty {
-  background: transparent;
-  border-style: dashed;
-  color: var(--muted, #888);
-}
-
-.doll-gear-socket-filled {
-  background: #3d4f66;
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.doll-gear-socket[aria-pressed="true"] {
-  outline: 1px solid var(--accent);
-}
-
 .item-diff-section + .item-diff-section {
   margin-top: 0.35rem;
 }
@@ -2996,27 +2807,6 @@ button.danger {
 .confirm-danger {
   border-color: var(--danger);
   color: var(--danger);
-}
-
-/* Active checkbox on an equipped flask or charm of the paper doll. */
-.doll-active-toggle {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 12px;
-  height: 12px;
-  margin: 0;
-  cursor: pointer;
-}
-
-.doll-slot-inactive {
-  opacity: 0.45;
-  filter: grayscale(0.6);
-}
-
-.doll-slot-inactive:hover,
-.doll-slot-inactive:focus-visible {
-  opacity: 0.75;
 }
 
 .item-pool-toolbar {

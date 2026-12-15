@@ -19,6 +19,7 @@ import {
 } from "./support";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { slotSelect } from "./items/slot-support";
 
 const POE2_CHARM_TEXT = "Rarity: MAGIC\nStone Charm\n+250 to Armour";
 const POE2_SWAP_WEAPON_TEXT = "Rarity: RARE\nSwap Staff\nChiming Staff\n+80 to maximum Life";
@@ -156,8 +157,9 @@ test("equips a PoE 2 Charm and toggles Weapon Set I/II swap slots", async ({ pag
   await equipCustomItem(page, "Charm 1", POE2_CHARM_TEXT);
   await expectSidebarStat(page, "Armour", "15,450");
 
-  await page.getByRole("checkbox", { name: "Active Charm 1" }).uncheck();
+  await page.getByRole("checkbox", { name: "Activate Charm 1" }).uncheck();
   await expectSidebarStat(page, "Armour", "15,200");
+  await expect(page.getByRole("checkbox", { name: "Activate Charm 1" })).not.toBeChecked();
 
   await equipCustomItem(page, "Weapon 1 Swap", POE2_SWAP_WEAPON_TEXT);
   await expectSidebarStat(page, "Total Life", "4,210");
@@ -167,6 +169,7 @@ test("equips a PoE 2 Charm and toggles Weapon Set I/II swap slots", async ({ pag
     "aria-pressed",
     "true",
   );
+  await expect(slotSelect(page, "Weapon 1 Swap")).toBeVisible();
   await expectSidebarStat(page, "Total Life", "4,290");
 });
 
