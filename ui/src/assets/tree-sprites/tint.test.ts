@@ -10,6 +10,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { recordingCanvas, stubCanvasDocument } from "./recording-canvas";
 import type { ArtImage } from "./connectors/connector-mip";
+import type { Tint } from "./tint";
 import { drawTinted } from "./tint";
 
 afterEach(() => {
@@ -25,7 +26,7 @@ const PART = { sh: 16, sw: 40, sx: 8, sy: 4 };
 /** The draws of `drawTinted`: the art, its part, and the composite of the context at the draw. */
 function tintedDraws(
   art: ArtImage,
-  tint?: "brightGreen" | "inactiveGray",
+  tint?: Tint,
 ): readonly { readonly image: ArtImage; readonly rect: typeof PART; readonly composite: string }[] {
   const { context } = recordingCanvas();
   context.globalCompositeOperation = "source-over";
@@ -62,23 +63,29 @@ describe(drawTinted, () => {
     ]);
   });
 
-  it("tints art green with a black silhouette, then its green channel added with `lighter`", () => {
-    const made = stubCanvasDocument();
-    const draws = tintedDraws(artOf("green.png"), "brightGreen");
-    const [silhouette, color] = made;
+  it.each([
+    ["brightGreen", "#00ff00"],
+    ["#bb6600", "#bb6600"],
+  ] as const)(
+    "tints art %s with a black silhouette, then the art times %s added with `lighter`",
+    (tint, fill) => {
+      const made = stubCanvasDocument();
+      const draws = tintedDraws(artOf(`tint-${tint}.png`), tint);
+      const [silhouette, color] = made;
 
-    expect(draws.map((draw) => [draw.composite, draw.image])).toStrictEqual([
-      ["source-over", silhouette],
-      ["lighter", color],
-    ]);
-    expect(silhouette?.recording.rects).toStrictEqual([
-      { composite: "source-in", fill: "#000000" },
-    ]);
-    expect(color?.recording.rects).toStrictEqual([
-      { composite: "source-over", fill: "#000000" },
-      { composite: "multiply", fill: "#00ff00" },
-    ]);
-  });
+      expect(draws.map((draw) => [draw.composite, draw.image])).toStrictEqual([
+        ["source-over", silhouette],
+        ["lighter", color],
+      ]);
+      expect(silhouette?.recording.rects).toStrictEqual([
+        { composite: "source-in", fill: "#000000" },
+      ]);
+      expect(color?.recording.rects).toStrictEqual([
+        { composite: "source-over", fill: "#000000" },
+        { composite: "multiply", fill },
+      ]);
+    },
+  );
 
   it("makes the layers of a part once", () => {
     const made = stubCanvasDocument();

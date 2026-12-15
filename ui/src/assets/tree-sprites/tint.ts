@@ -13,9 +13,10 @@ import { newCanvas } from "./connectors/connector-mip";
  * An upstream `SetDrawColor` tint of art, which multiplies each color channel by the tint
  * (`PassiveTreeView.lua`). `inactiveGray` (`^xBFBFBF`) fades the connectors of the ascendancies
  * that are not the build's own. `brightGreen` (`^x00FF00`) marks the connectors and frames of the
- * nodes that the hovered Unseen Path unlocks.
+ * nodes that the hovered Unseen Path unlocks. A `#rrggbb` color tints with that color, such as
+ * the color of a jewel radius.
  */
-type Tint = "brightGreen" | "inactiveGray";
+type Tint = "brightGreen" | "inactiveGray" | `#${string}`;
 
 /** One draw of tinted art: a canvas with the tinted part, and the composite to draw it with. */
 interface TintLayer {
@@ -70,8 +71,8 @@ function grayLayers(image: ArtImage, rect: ImageRect): readonly TintLayer[] | un
   return [{ composite: "source-over", source: made.canvas }];
 }
 
-/** The green channel of the art, opaque on black. */
-function greenOnBlack(image: ArtImage, rect: ImageRect): Made | undefined {
+/** The art multiplied by `color`, opaque on black. */
+function colorOnBlack(image: ArtImage, rect: ImageRect, color: string): Made | undefined {
   const made = newCanvas(rect.sw, rect.sh);
   if (made === undefined) {
     return undefined;
@@ -79,7 +80,7 @@ function greenOnBlack(image: ArtImage, rect: ImageRect): Made | undefined {
   fillWith(made, BLACK, "source-over");
   const { height, width } = made.canvas;
   made.ctx.drawImage(image, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, width, height);
-  fillWith(made, GREEN, "multiply");
+  fillWith(made, color, "multiply");
   return made;
 }
 
@@ -89,22 +90,36 @@ function greenOnBlack(image: ArtImage, rect: ImageRect): Made | undefined {
  * result on the opaque tree canvas: the black silhouette of the art removes the background that
  * the art covers, then the tinted color, opaque on black, adds with `lighter`.
  */
-function greenLayers(image: ArtImage, rect: ImageRect): readonly TintLayer[] | undefined {
+function colorLayers(
+  image: ArtImage,
+  rect: ImageRect,
+  color: string,
+): readonly TintLayer[] | undefined {
   const silhouette = partCanvas(image, rect);
-  const color = greenOnBlack(image, rect);
-  if (silhouette === undefined || color === undefined) {
+  const tinted = colorOnBlack(image, rect, color);
+  if (silhouette === undefined || tinted === undefined) {
     return undefined;
   }
   fillWith(silhouette, BLACK, "source-in");
   return [
     { composite: "source-over", source: silhouette.canvas },
-    { composite: "lighter", source: color.canvas },
+    { composite: "lighter", source: tinted.canvas },
   ];
 }
 
-const MAKERS: Readonly<
-  Record<Tint, (image: ArtImage, rect: ImageRect) => readonly TintLayer[] | undefined>
-> = { brightGreen: greenLayers, inactiveGray: grayLayers };
+function makeLayers(
+  image: ArtImage,
+  rect: ImageRect,
+  tint: Tint,
+): readonly TintLayer[] | undefined {
+  if (tint === "inactiveGray") {
+    return grayLayers(image, rect);
+  }
+  if (tint === "brightGreen") {
+    return colorLayers(image, rect, GREEN);
+  }
+  return colorLayers(image, rect, tint);
+}
 
 /** The layers of the part of the art with the tint, made on first use. */
 function tintLayers(
@@ -116,7 +131,7 @@ function tintLayers(
   layerCache.set(image, byKey);
   const key = `${tint}:${rect.sx},${rect.sy},${rect.sw},${rect.sh}`;
   if (!byKey.has(key)) {
-    byKey.set(key, MAKERS[tint](image, rect));
+    byKey.set(key, makeLayers(image, rect, tint));
   }
   return byKey.get(key);
 }

@@ -12,7 +12,7 @@ import { NO_WEAPON_SETS, WEAPON_SET_COLORS, weaponSetOf } from "../../tree/draw/
 import type { Point, Size, ViewTransform } from "../../tree/tree-geometry";
 import { SPRITE_NODE_RADII, drawNodeEffect, drawSpriteNode } from "./nodes/node-sprites";
 import type { TreeGraphView, TreeNodeKind, TreeNodeView } from "../../backend/types";
-import { drawConqueredMark, drawJewelRingArt } from "./overlays";
+import { drawConqueredMark, drawJewelRingArt } from "./rings/jewel-ring-art";
 import { drawJewelRings, jewelRings } from "../../tree/draw/jewel-radius";
 import { isOffscreen, project } from "../../tree/tree-geometry";
 import { TAU } from "./sprite-art";
@@ -82,6 +82,26 @@ function withSpriteRadii<State extends SpritePassState>(state: State): State {
 }
 
 const NO_JEWEL_RADII: ReadonlyMap<number, JewelRadius> = new Map();
+const NO_FIXED_RADII: Readonly<Record<string, number>> = {};
+
+/**
+ * Draws the rings as upstream art with sprites. The rings without art, and all rings without
+ * sprites, draw as plain outlines.
+ */
+function drawRings(
+  ctx: CanvasRenderingContext2D,
+  state: SpritePassState,
+  rings: ReturnType<typeof jewelRings>,
+): void {
+  let plain = rings;
+  if (state.sprites !== undefined) {
+    const fixedRadii = state.fixedJewelRadii ?? state.graph.fixed_jewel_radii ?? NO_FIXED_RADII;
+    plain = drawJewelRingArt(ctx, state.sprites, rings, { ...state, fixedRadii });
+  }
+  if (plain.length > 0) {
+    drawJewelRings(ctx, plain, state.nodeById, state.view, state.size);
+  }
+}
 
 /** Draws only the fixed radius rings of a hovered socket, without the rings of socketed jewels. */
 function drawHoverJewelRings(ctx: CanvasRenderingContext2D, state: SpritePassState): void {
@@ -90,21 +110,16 @@ function drawHoverJewelRings(ctx: CanvasRenderingContext2D, state: SpritePassSta
     fixedJewelRadii: state.fixedJewelRadii ?? state.graph.fixed_jewel_radii,
     jewelRadii: NO_JEWEL_RADII,
   });
-  if (rings.length > 0) {
-    drawJewelRings(ctx, rings, state.nodeById, state.view, state.size);
-  }
+  drawRings(ctx, state, rings);
 }
 
-/** Draws the jewel radius rings: the textured art with sprites, then the crisp outlines. */
+/** Draws the jewel radius rings of the socketed jewels, and of a hovered socket. */
 function drawJewelLayer(ctx: CanvasRenderingContext2D, state: SpritePassState): void {
   const rings = jewelRings({
     ...state,
     fixedJewelRadii: state.fixedJewelRadii ?? state.graph.fixed_jewel_radii,
   });
-  if (state.sprites !== undefined) {
-    drawJewelRingArt(ctx, state.sprites, rings, state, state.size);
-  }
-  drawJewelRings(ctx, rings, state.nodeById, state.view, state.size);
+  drawRings(ctx, state, rings);
 }
 
 /** The art behind allocated masteries and notables. It draws below the edges, as upstream. */
