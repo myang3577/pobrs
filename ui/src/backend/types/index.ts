@@ -535,6 +535,7 @@ export type {
 } from "./items";
 export type {
   BuildFileCommands,
+  BuildInputKind,
   BuildLink,
   ImportTarget,
   SavedBuildEntry,

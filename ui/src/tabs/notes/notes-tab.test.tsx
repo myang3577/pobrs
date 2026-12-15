@@ -97,7 +97,7 @@ describe("live notes", () => {
     const client = await openNotes();
     const release = holdNextSave(client);
     type("Slow");
-    submitImport(POE1_XML);
+    await submitImport(POE1_XML);
     await expect(screen.findByRole("dialog", { name: "Save changes" })).resolves.toBeInstanceOf(
       HTMLElement,
     );
@@ -160,24 +160,56 @@ describe("notes colors", () => {
     area().setSelectionRange("a ".length, "a fire".length);
     fireEvent.click(screen.getByRole("button", { name: "FIRE" }));
     await expectNotes(client, "a ^xB97123fire^7 b");
-    expect(area().selectionStart).toBe("a ^xB97123fire^7".length);
+    expect(area().value).toBe("a fire b");
+    expect(area().selectionStart).toBe("a fire".length);
 
     area().setSelectionRange(NO_SELECTION, NO_SELECTION);
     fireEvent.click(screen.getByRole("button", { name: "DEFAULT" }));
     await expectNotes(client, "^7a ^xB97123fire^7 b");
   });
 
-  it("show the text in its colors, with and without the codes", async () => {
+  it("have the focus when the tab opens, as upstream", async () => {
+    await openNotes();
+    expect(document.activeElement).toBe(area());
+  });
+
+  it("hide the color codes at first, as upstream, and show them on request", async () => {
     await openNotes();
     type("a ^xB97123fire");
-    expect(screen.getByText("fire").style.color).toBe("rgb(185, 113, 35)");
+    expect(area().value).toBe("a fire");
+    expect(screen.queryByText("^xB97123")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show Color Codes" }));
+    expect(area().value).toBe("a ^xB97123fire");
     expect(screen.getByText("^xB97123").className).toBe("notes-code");
 
     fireEvent.click(screen.getByRole("button", { name: "Hide Color Codes" }));
-    expect(screen.queryByText("^xB97123")).toBeNull();
-    expect(screen.getByText("fire").style.color).toBe("rgb(185, 113, 35)");
+    expect(area().value).toBe("a fire");
+  });
 
-    fireEvent.click(screen.getByRole("button", { name: "Show Color Codes" }));
-    expect(area()).toBeInstanceOf(HTMLTextAreaElement);
+  it("keep the codes when the user edits the text without them", async () => {
+    const client = await openNotes();
+    type("a ^xB97123fire");
+    type("a fire!");
+    await expectNotes(client, "a ^xB97123fire!");
+    expect(screen.getByText("fire!").style.color).toBe("rgb(185, 113, 35)");
+  });
+
+  it("undo and redo each change, also a color, with Ctrl+Z and Ctrl+Y", async () => {
+    const client = await openNotes();
+    const original = await currentNotes(client);
+    type("a fire b");
+    area().setSelectionRange("a ".length, "a fire".length);
+    fireEvent.click(screen.getByRole("button", { name: "FIRE" }));
+    await expectNotes(client, "a ^xB97123fire^7 b");
+
+    fireEvent.keyDown(area(), { ctrlKey: true, key: "z" });
+    await expectNotes(client, "a fire b");
+    fireEvent.keyDown(area(), { ctrlKey: true, key: "y" });
+    await expectNotes(client, "a ^xB97123fire^7 b");
+    fireEvent.keyDown(area(), { key: "z", metaKey: true });
+    fireEvent.keyDown(area(), { key: "z", metaKey: true });
+    await expectNotes(client, original);
+    expect(area().value).toBe(original);
   });
 });

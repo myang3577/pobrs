@@ -4,7 +4,7 @@ import { screen, within } from "@testing-library/react";
 
 /** The sidebar tabs in display order, with the labels of upstream, and their panels. */
 const TABS: readonly (readonly [string, string])[] = [
-  ["Import/Export Build", "Import/Export"],
+  ["Import/Export Build", "Import/Export Build"],
   ["Notes", "Notes"],
   ["Configuration", "Config"],
   ["Tree", "Tree"],

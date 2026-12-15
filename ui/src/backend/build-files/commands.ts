@@ -5,6 +5,7 @@
 
 import type {
   BuildFileCommands,
+  BuildInputKind,
   BuildLink,
   BuildView,
   Game,
@@ -40,6 +41,22 @@ function parseOptionalBuildLink(value: unknown, command: string): BuildLink | un
     site: expectString(obj, "site", command),
     url: expectString(obj, "url", command),
   };
+}
+
+function parseBuildInputKind(value: unknown, command: string): BuildInputKind {
+  const obj = expectRecord(value, command, "response");
+  const kind = expectString(obj, "kind", command);
+  if (kind === "link") {
+    return {
+      kind,
+      link: expectString(obj, "link", command),
+      site: expectString(obj, "site", command),
+    };
+  }
+  if (kind === "code" || kind === "xml" || kind === "invalid") {
+    return { kind };
+  }
+  throw invalidResponse(command, `unknown input kind ${kind}`);
 }
 
 function parseText(value: unknown, command: string): string {
@@ -112,6 +129,8 @@ function createBuildFileCommands(invoke: Invoke): BuildFileCommands {
     ...createSharedItemCommands(invoke),
     ...createSharedItemSetCommands(invoke),
     ...createBuildPlannerCommands(invoke),
+    checkBuildInput: async (input) =>
+      parseBuildInputKind(await invoke("check_build_input", { input }), "check_build_input"),
     closeApp: async () => {
       await invoke("close_app");
     },

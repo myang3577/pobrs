@@ -105,9 +105,11 @@ all of its data, also the data that `pobrs` does not use.
   Dragging a shared set into a build adds fresh item IDs in one undoable edit.
 - **Set controls**: The tree, item, skill, and config set selectors open managers for naming,
   copying, deleting, and reordering sets. Manage Passive Trees also opens the tree-link dialogs.
-- **Build site links**: `pob_app::find_build_link` has the sites of upstream `BuildSiteTools.lua`. The
-  desktop app downloads a build only after the user confirms the address. Each request, also after a
-  redirect, must go to an HTTPS address of these sites.
+- **Build site links**: `pob_app::find_build_link` has the sites of upstream `BuildSiteTools.lua`.
+  While the user types, `pob_app::check_build_input` tells the import box if the text is a link, a
+  code, or neither, as upstream. As upstream, Import downloads the build of a link at once. A `pob:`
+  link that opens the app asks before the download. Each request, also after a redirect, must go to
+  an HTTPS address of these sites.
 - **Loadouts**: `named_loadouts` finds the sets with the same title or the same `{tag}`, as upstream
   does. The top-bar Loadouts drop-down switches loadouts and opens `Manage Loadouts` (`New`,
   `Rename`, `Copy`, `Delete`, `New/Copy Custom`, and reorder).

@@ -178,10 +178,11 @@ test("handles Ctrl/Cmd+Z undo/redo, suppresses inside inputs, and toggles ? shor
   await notes.fill("Edited for shortcut test");
   await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
 
-  // Inside a textarea, Ctrl+Z must not trigger build undo.
-  await notes.focus();
-  await page.keyboard.press("Control+z");
-  await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
+  // Inside the notes, Ctrl+Z and Ctrl+Y are the undo of the notes, as upstream, not of the build.
+  await notes.press("Control+z");
+  await expect(notes).toHaveValue(initialNotes);
+  await notes.press("Control+y");
+  await expect(notes).toHaveValue("Edited for shortcut test");
 
   // Outside inputs, Ctrl+Z undoes and Ctrl+Shift+Z redoes.
   await page.locator("header .build-name").click();
@@ -210,5 +211,5 @@ test("handles Ctrl/Cmd+Z undo/redo, suppresses inside inputs, and toggles ? shor
   await expect(modal).toBeHidden();
 
   await openTab(page, "Import");
-  await expect(page.getByLabel("Build share code, link, or XML")).toBeVisible();
+  await expect(page.getByLabel("To import a build, enter URL or code here:")).toBeVisible();
 });

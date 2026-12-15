@@ -21,8 +21,10 @@ import type { Page } from "@playwright/test";
 /** Generates a share code on the Import tab and returns it. */
 async function generateShareCode(page: Page): Promise<string> {
   await openTab(page, "Import");
-  await page.getByRole("button", { name: "Generate Share Code" }).click();
-  return page.getByRole("textbox", { exact: true, name: "Share code" }).inputValue();
+  await page.getByRole("button", { exact: true, name: "Generate" }).click();
+  const code = page.getByRole("textbox", { exact: true, name: "Code" });
+  await expect(code).not.toHaveValue("");
+  return code.inputValue();
 }
 
 // The mock export embeds the build view as JSON, so these round trips cover the UI flow only. The
@@ -103,12 +105,16 @@ test("round-trips an edited PoE 2 build through share code export and re-import"
   await expect(page.getByLabel("Build notes")).toHaveValue("PoE 2 round-trip notes");
 });
 
-test("shows clear error banners on invalid share code and malformed XML", async ({ page }) => {
+test("shows invalid input and clear error banners on invalid share code and malformed XML", async ({
+  page,
+}) => {
   await openLoadedBuild(page);
   await openTab(page, "Import");
 
-  await submitImportText(page, "short");
-  await expect(page.getByRole("alert")).toContainText("not build XML or a share code");
+  // As upstream, the box tells that the text is not valid, and Import stays off.
+  await page.getByLabel("To import a build, enter URL or code here:").fill("short");
+  await expect(page.getByText("Invalid input")).toBeVisible();
+  await expect(page.getByRole("button", { exact: true, name: "Import" })).toBeDisabled();
 
   await submitImportText(page, "YWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo=");
   await expect(page.getByRole("alert")).toContainText("invalid share code");
@@ -140,10 +146,17 @@ test("makes notes part of the build while typing, colors them, and supports Undo
   await page.getByRole("button", { name: "Redo" }).click();
   await expect(notes).toHaveValue("Bossing checklist:\n- Swap to Ruby Flask");
 
+  // As upstream, the codes are hidden at first and the colored text stays editable.
   await notes.fill("Ruby");
   await notes.selectText();
   await page.getByRole("button", { exact: true, name: "FIRE" }).click();
+  await expect(notes).toHaveValue("Ruby");
+  await expect(page.locator(".notes-text pre").getByText("Ruby", { exact: true })).toHaveCSS(
+    "color",
+    "rgb(185, 113, 35)",
+  );
+  await page.getByRole("button", { name: "Show Color Codes" }).click();
   await expect(notes).toHaveValue("^xB97123Ruby^7");
-  await page.getByRole("button", { name: "Hide Color Codes" }).click();
-  await expect(page.getByText("Ruby", { exact: true })).toHaveCSS("color", "rgb(185, 113, 35)");
+  await notes.press("ControlOrMeta+z");
+  await expect(notes).toHaveValue("Ruby");
 });

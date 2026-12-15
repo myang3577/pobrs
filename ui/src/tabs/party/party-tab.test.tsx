@@ -1,9 +1,12 @@
+// Test bodies read as one sequence of user steps.
+/* oxlint-disable eslint/max-statements */
+
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { POE1_XML, importBuild, openTab, renderApp } from "../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import type { IpcClient } from "../../backend/types";
 
 const SUPPORT = `<PathOfBuilding><Party><ExportedBuffs name="Aura">Vitality
@@ -28,14 +31,61 @@ describe("party tab", () => {
   it("imports the buffs of a party member into the boxes", async () => {
     const client = await openParty();
     const spy = vi.spyOn(client, "editParty");
-    fireEvent.change(screen.getByLabelText("Build code, link, or XML of a party member"), {
-      target: { value: SUPPORT },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Import" }));
+    const box = screen.getByLabelText("Enter a build code/URL below:");
+    const importButton = screen.getByRole<HTMLButtonElement>("button", { name: "Import" });
+    fireEvent.change(box, { target: { value: "x" } });
+    await screen.findByText("Invalid input");
+    expect(importButton.disabled).toBe(true);
+
+    fireEvent.change(box, { target: { value: SUPPORT } });
+    await screen.findByText("XML is valid");
+    fireEvent.keyDown(box, { key: "Enter" });
     await vi.waitFor(async () => {
       await expect(auraText(client)).resolves.toMatch(/^Vitality\n150/u);
     });
     expect(spy).toHaveBeenCalledWith({ input: SUPPORT, type: "import" });
+    // As upstream, the box keeps the text.
+    expect(box).toHaveProperty("value", SUPPORT);
+  });
+
+  it("downloads the build of a link at once", async () => {
+    const client = await openParty();
+    const download = vi.spyOn(client, "downloadBuildLink").mockResolvedValue(SUPPORT);
+    fireEvent.change(screen.getByLabelText("Enter a build code/URL below:"), {
+      target: { value: "https://pobb.in/abc" },
+    });
+    await screen.findByText("URL is valid (pobb.in)");
+    fireEvent.click(screen.getByRole("button", { name: "Import" }));
+    await vi.waitFor(async () => {
+      await expect(auraText(client)).resolves.toMatch(/^Vitality/u);
+    });
+    expect(download).toHaveBeenCalledExactlyOnceWith("https://pobb.in/abc");
+  });
+
+  it("puts the boxes in the columns of upstream", async () => {
+    await openParty();
+    const columns = [...document.querySelectorAll(".party-column")];
+    const labels = columns.map((column) =>
+      [...column.querySelectorAll(".party-box h3")].map((heading) => heading.textContent),
+    );
+    expect(labels).toStrictEqual([
+      ["Auras", "Warcry Skills", "Link Skills"],
+      ["Party Member Stats", "Enemy Conditions", "Enemy Modifiers", "Curses"],
+    ]);
+  });
+
+  it("lets the box with the focus fill its column in the advanced view", async () => {
+    await openParty();
+    fireEvent.click(screen.getByLabelText("Show Advanced Info"));
+    const auras = await screen.findByRole("region", { name: "Auras" });
+    const warcries = screen.getByRole("region", { name: "Warcry Skills" });
+    const curses = screen.getByRole("region", { name: "Curses" });
+    expect(auras.dataset["grows"]).toBe("true");
+    expect(curses.dataset["grows"]).toBe("true");
+    fireEvent.focus(within(warcries).getByRole("textbox"));
+    expect(auras.dataset["grows"]).toBe("false");
+    expect(warcries.dataset["grows"]).toBe("true");
+    expect(curses.dataset["grows"]).toBe("true");
   });
 
   it("edits a box in the advanced view when it loses the focus", async () => {
@@ -54,15 +104,20 @@ describe("party tab", () => {
     const client = await openParty();
     const spy = vi.spyOn(client, "editParty");
     fireEvent.click(screen.getByRole("button", { name: "Disable Party Effects" }));
-    await expect(screen.findByText("The party effects are off.")).resolves.toBeDefined();
+    await vi.waitFor(async () => {
+      const build = await client.getBuildView();
+      expect(build?.party.effects_enabled).toBe(false);
+    });
+    // As upstream, the button stays on.
+    fireEvent.click(screen.getByRole("button", { name: "Disable Party Effects" }));
     fireEvent.click(screen.getByRole("button", { name: "Rebuild All" }));
     await vi.waitFor(() => {
-      expect(screen.queryByText("The party effects are off.")).toBeNull();
+      expect(spy.mock.calls.flat()).toStrictEqual([
+        { enabled: false, type: "effects" },
+        { enabled: false, type: "effects" },
+        { enabled: true, type: "effects" },
+      ]);
     });
-    expect(spy.mock.calls.flat()).toStrictEqual([
-      { enabled: false, type: "effects" },
-      { enabled: true, type: "effects" },
-    ]);
   });
 
   it("sends the destination and the append choice", async () => {

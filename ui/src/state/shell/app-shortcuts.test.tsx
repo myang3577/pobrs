@@ -40,7 +40,9 @@ describe("keys of the build view", () => {
 
     press("KeyI", "i");
     expect(selectedTab()).toBe("Import/Export Build");
-    expect(document.activeElement).toBe(screen.getByLabelText("Build share code, link, or XML"));
+    expect(document.activeElement).toBe(
+      screen.getByLabelText("To import a build, enter URL or code here:"),
+    );
   });
 
   it("closes the build with Ctrl+W after the question about unsaved changes", async () => {

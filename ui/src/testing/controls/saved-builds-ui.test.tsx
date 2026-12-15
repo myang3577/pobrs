@@ -10,6 +10,7 @@
 import {
   POE1_XML,
   POE2_XML,
+  chooseImportMode,
   createDeferred,
   currentBuild,
   currentNotes,
@@ -76,6 +77,7 @@ describe("saved builds modal", () => {
     const dialog = await openBuilds();
     await saveAs(dialog, "Sorc");
     closeBuilds(dialog);
+    chooseImportMode("new");
     await importBuild(POE1_XML);
 
     const reopened = await openBuilds();

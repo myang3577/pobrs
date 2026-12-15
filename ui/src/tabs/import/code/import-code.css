@@ -1,0 +1,27 @@
+.import-code-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.import-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.import-code-input {
+  width: 22rem;
+  resize: none;
+  overflow: hidden;
+  white-space: pre;
+}
+
+.import-code-state[data-valid="true"] {
+  color: var(--ok);
+}
+
+.import-code-state[data-valid="false"] {
+  color: var(--danger);
+}

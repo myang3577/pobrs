@@ -28,21 +28,18 @@ async function openBuilds(page: Page): Promise<Locator> {
   return page.getByRole("dialog", { name: "Saved builds" });
 }
 
-test("imports a build from a link only after the user confirms the download", async ({ page }) => {
+test("imports a build from a link at once, as upstream", async ({ page }) => {
   await page.goto("/");
   await submitImportText(page, "https://pobb.in/abc123");
-  const dialog = page.getByRole("dialog", { name: "Import from pobb.in" });
-  await expect(dialog).toContainText("https://pobb.in/pob/abc123");
-  await dialog.getByRole("button", { name: "Cancel" }).click();
-  await expectHeader(page, { className: "Marauder", level: 1 });
-
-  await page.getByRole("button", { exact: true, name: "Import" }).click();
-  await dialog.getByRole("button", { name: "Download" }).click();
-  await expect(dialog).toBeHidden();
+  await expect(page.getByText("URL is valid (pobb.in)")).toBeVisible();
   await expectHeader(page, { ascendancy: "Juggernaut", className: "Marauder", level: 90 });
 
-  await submitImportText(page, "https://example.com/abc");
-  await expect(page.getByRole("alert")).toContainText("supported site");
+  await openTab(page, "Import");
+  await page
+    .getByLabel("To import a build, enter URL or code here:")
+    .fill("https://example.com/abc");
+  await expect(page.getByText("Invalid input")).toBeVisible();
+  await expect(page.getByRole("button", { exact: true, name: "Import" })).toBeDisabled();
 });
 
 test("puts builds in folders, finds them, and deletes a folder after a question", async ({

@@ -3,6 +3,7 @@
 mod build_link;
 mod build_sites;
 mod import_link;
+mod input_check;
 mod legacy_config;
 mod legacy_formats;
 mod legacy_items;
@@ -22,6 +23,7 @@ use crate::{AppError, GameBundle, UnifiedCalcOutput};
 pub use build_link::{BuildLink, find_build_link, is_build_site_url};
 pub use import_link::ImportTarget;
 pub(crate) use import_link::set_import_link;
+pub use input_check::{BuildInputKind, check_build_input};
 pub use legacy_formats::convert_legacy_formats;
 pub(crate) use legacy_formats::is_url_only;
 pub(crate) use legacy_items::current_item_text;

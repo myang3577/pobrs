@@ -27,7 +27,8 @@ test("imports party buffs that raise a stat, and keeps them through a save and a
   await expectSidebarStat(page, "Total Life", "4,210");
   await test.step("Import Vitality", async () => {
     await openTab(page, "Party");
-    await page.getByLabel("Build code, link, or XML of a party member").fill(SUPPORT);
+    await page.getByLabel("Enter a build code/URL below:").fill(SUPPORT);
+    await expect(page.getByText("XML is valid")).toBeVisible();
     await page.getByRole("button", { exact: true, name: "Import" }).click();
     await page.getByLabel("Show Advanced Info").check();
     await expect(page.getByRole("textbox", { name: "Auras" })).toHaveValue(/^Vitality\n100\n/u);
