@@ -1,7 +1,11 @@
 //! Tauri commands that update gem and skill group calculation controls, that reorder, paste,
-//! and delete all skill groups, and that set the Gem Options.
+//! and delete all skill groups, that set the Gem Options, and that preview the stat changes of a
+//! skill group or gem edit.
 
-use pob_app::{GemUpdate, MonsterLibrary, SkillChoicesUpdate, SkillGroupPaste, SkillGroupUpdate};
+use pob_app::{
+    GemUpdate, MonsterLibrary, SkillChoicesUpdate, SkillEditPreview, SkillGroupPaste,
+    SkillGroupUpdate, StatDelta,
+};
 use pob_core::build_xml::GemOptions;
 use tauri::State;
 
@@ -27,6 +31,7 @@ macro_rules! with_skill_commands {
             edit::skills::remove_all_skill_groups,
             edit::skills::set_gem_options,
             edit::skills::optimise_sockets,
+            edit::skills::preview_skill_edit,
         ]
     };
 }
@@ -96,6 +101,16 @@ impl DesktopState {
 
     pub(crate) fn set_gem_options(&self, options: GemOptions) -> Result<BuildView, String> {
         self.edit(|state| state.set_gem_options(options))
+    }
+
+    pub(crate) fn preview_skill_edit(
+        &self,
+        edit: SkillEditPreview,
+    ) -> Result<Vec<StatDelta>, String> {
+        let state = self.lock()?;
+        state
+            .preview_skill_edit(edit)
+            .map_err(|err| err.to_string())
     }
 }
 
@@ -201,4 +216,12 @@ pub(crate) async fn optimise_sockets(
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| desktop.optimise_sockets(group_index)).await
+}
+
+#[tauri::command]
+pub(crate) async fn preview_skill_edit(
+    edit: SkillEditPreview,
+    state: State<'_, DesktopState>,
+) -> Result<Vec<StatDelta>, String> {
+    run_blocking(state, move |desktop| desktop.preview_skill_edit(edit)).await
 }

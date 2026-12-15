@@ -6,6 +6,7 @@
 import type { ActiveSkillEffects, GemState, GroupGemStates, SkillEffect } from "../../types/gems";
 import {
   expectArray,
+  expectBoolean,
   expectCount,
   expectNullableNumber,
   expectRecord,
@@ -75,10 +76,12 @@ function parseGroupGemStates(value: unknown, command: string): GroupGemStates {
   });
   const skills = expectArray(obj, "active_skills", command);
   const explodeSources = parseExplodeSources(obj, command);
+  const noSupports = obj["no_supports"] !== undefined && expectBoolean(obj, "no_supports", command);
   return {
     active_skills: skills.map((skill, index) => parseActiveSkill(skill, command, index)),
     ...(explodeSources !== undefined && { explode_sources: explodeSources }),
     gems,
+    ...(noSupports && { no_supports: true }),
   };
 }
 

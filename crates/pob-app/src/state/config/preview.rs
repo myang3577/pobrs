@@ -5,8 +5,7 @@ use pob_core::build_xml::{BuildDocument, ConfigInput, CustomModifierBlock, Unmod
 use pob_data_gen::game_data::{ConfigOption, ConfigOptionKind, ConfigOptionValue};
 
 use super::{AppState, CUSTOM_MODS_INPUT, active_config_set_mut, write_input};
-use crate::evaluate::stat_deltas;
-use crate::{AppError, StatDelta, evaluate_build};
+use crate::{AppError, StatDelta};
 
 /// The input that sets `option` to `value`. Upstream previews only checkboxes and lists, as the
 /// value of a number field applies while the user types.
@@ -66,23 +65,6 @@ fn toggle_custom_mod_block(doc: &mut BuildDocument, index: usize, enabled: bool)
 }
 
 impl AppState {
-    fn preview_candidate(
-        &self,
-        mutate: impl FnOnce(&crate::GameBundle, &mut BuildDocument) -> Result<bool, AppError>,
-    ) -> Result<Vec<StatDelta>, AppError> {
-        let doc = self.active_build_ref()?;
-        let bundle = self
-            .bundle(doc.game)
-            .ok_or(AppError::BundleNotLoaded(doc.game))?;
-        let mut candidate = doc.clone();
-        if !mutate(bundle, &mut candidate)? {
-            return Ok(Vec::new());
-        }
-        let before = self.evaluate_cached_output(doc, bundle)?;
-        let after = evaluate_build(&candidate, bundle)?;
-        Ok(stat_deltas(&bundle.display, &before, &after))
-    }
-
     /// Calculates the stat change of setting the checkbox or list with the ID `id` to `value`, as
     /// the tooltip of upstream shows it.
     ///
@@ -95,7 +77,7 @@ impl AppState {
         id: &str,
         value: ConfigOptionValue,
     ) -> Result<Vec<StatDelta>, AppError> {
-        self.preview_candidate(|bundle, candidate| {
+        self.preview_edit(|bundle, candidate| {
             let option = bundle
                 .data
                 .config_options
@@ -120,7 +102,7 @@ impl AppState {
         index: usize,
         enabled: bool,
     ) -> Result<Vec<StatDelta>, AppError> {
-        self.preview_candidate(|_bundle, candidate| {
+        self.preview_edit(|_bundle, candidate| {
             Ok(toggle_custom_mod_block(candidate, index, enabled))
         })
     }

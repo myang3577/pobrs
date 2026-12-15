@@ -1,5 +1,7 @@
 //! Edits of the active build and its export.
 
+mod preview;
+
 use std::sync::Arc;
 
 use pob_core::Game;

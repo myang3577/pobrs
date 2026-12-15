@@ -98,19 +98,9 @@ pub(super) fn eval_stat(state: &AppState, stat: &str) -> Result<f64, Box<dyn std
     Ok(evaluate_build(build, bundle)?.stat(stat).unwrap_or(0.0))
 }
 
-fn calc_state(groups: &str) -> Result<AppState, Box<dyn std::error::Error>> {
+pub(super) fn calc_state(groups: &str) -> Result<AppState, Box<dyn std::error::Error>> {
     let mut game_bundle = bundle(Game::Poe1)?;
     let empty_mods = json!([]);
-    let mine_mods = json!([
-        {"name": "Damage", "mod_type": "INC", "value": 20.0, "flags": 0, "keyword_flags": 0,
-         "tags": [{"type": "Multiplier", "var": "ActiveMineCount"}]}
-    ]);
-    let stage_mods = json!([
-        {"name": "Multiplier:StageSpellMaxStages", "mod_type": "BASE", "value": 10.0,
-         "flags": 0, "keyword_flags": 0, "tags": []},
-        {"name": "Damage", "mod_type": "MORE", "value": 100.0, "flags": 0, "keyword_flags": 0,
-         "tags": [{"type": "Multiplier", "var": "StageSpellStageAfterFirst"}]}
-    ]);
     game_bundle.data = serde_json::from_value(pob_fixtures::complete_game_data(json!({
         "game": "poe1",
         "upstream_commit": "test",
@@ -118,14 +108,10 @@ fn calc_state(groups: &str) -> Result<AppState, Box<dyn std::error::Error>> {
         "gems": [
             active_gem("Firebolt", "Firebolt"),
             active_gem("BigBolt", "BigBolt"),
-            active_gem("MineSpell", "MineSpell"),
-            active_gem("StageSpell", "StageSpell"),
         ],
         "skills": [
             spell_skill("Firebolt", 100.0, &[], &empty_mods),
             spell_skill("BigBolt", 250.0, &[], &empty_mods),
-            spell_skill("MineSpell", 100.0, &["RemoteMined"], &mine_mods),
-            spell_skill("StageSpell", 100.0, &[], &stage_mods),
         ],
     })))?;
     let mut state = state_with(&skill_xml(groups, true))?;
@@ -188,81 +174,6 @@ fn gem_count_and_group_count_scale_full_dps_and_undo_redo() -> TestResult {
     assert!((eval_stat(&state, "FullDPS")? - 500.0).abs() < 1e-6);
     state.redo()?;
     assert!((eval_stat(&state, "FullDPS")? - 300.0).abs() < 1e-6);
-    Ok(())
-}
-
-#[test]
-fn mine_and_stage_counts_change_calculated_damage_and_undo() -> TestResult {
-    let mut state = calc_state(
-        r#"<Skill enabled="true" mainActiveSkill="1">
-          <Gem nameSpec="MineSpell" skillId="MineSpell" level="1" quality="0" enabled="true" count="1"/>
-          <Gem nameSpec="StageSpell" skillId="StageSpell" level="1" quality="0" enabled="true" count="1"/>
-        </Skill>"#,
-    )?;
-    assert!((eval_stat(&state, "AverageHit")? - 100.0).abs() < 1e-6);
-
-    state.update_gem(
-        0,
-        0,
-        GemUpdate {
-            skill_mine_count: PatchField::Set(5),
-            ..GemUpdate::default()
-        },
-    )?;
-    // 5 active mines * 20% increased = 100% increased -> 200.
-    assert!((eval_stat(&state, "AverageHit")? - 200.0).abs() < 1e-6);
-
-    state.update_gem(
-        0,
-        0,
-        GemUpdate {
-            skill_mine_count: PatchField::Clear,
-            ..GemUpdate::default()
-        },
-    )?;
-    assert!((eval_stat(&state, "AverageHit")? - 100.0).abs() < 1e-6);
-    state.undo()?;
-    assert_eq!(
-        doc(&state)?.skill_sets[0].groups[0].gems[0].skill_mine_count,
-        Some(5)
-    );
-
-    // Switch main active skill to StageSpell (2nd active gem).
-    state.update_skill_group(
-        0,
-        SkillGroupUpdate {
-            main_active_skill: Some(2),
-            ..SkillGroupUpdate::default()
-        },
-    )?;
-    // Default unset stage count uses max stages (10 => 9 after first => +900% more => 1000).
-    assert!((eval_stat(&state, "AverageHit")? - 1000.0).abs() < 1e-6);
-
-    state.update_gem(
-        0,
-        1,
-        GemUpdate {
-            skill_stage_count: PatchField::Set(3),
-            ..GemUpdate::default()
-        },
-    )?;
-    // 3 stages => 2 after first => +200% more => 300.
-    assert!((eval_stat(&state, "AverageHit")? - 300.0).abs() < 1e-6);
-
-    state.update_gem(
-        0,
-        1,
-        GemUpdate {
-            skill_stage_count: PatchField::Clear,
-            ..GemUpdate::default()
-        },
-    )?;
-    assert!((eval_stat(&state, "AverageHit")? - 1000.0).abs() < 1e-6);
-    state.undo()?;
-    assert_eq!(
-        doc(&state)?.skill_sets[0].groups[0].gems[1].skill_stage_count,
-        Some(3)
-    );
     Ok(())
 }
 
@@ -404,14 +315,6 @@ fn updates_validate_bounds_and_deserialize_patch_fields() -> TestResult {
             count: Some(1000),
             ..GemUpdate::default()
         },
-        GemUpdate {
-            skill_mine_count: PatchField::Set(1000),
-            ..GemUpdate::default()
-        },
-        GemUpdate {
-            skill_stage_count: PatchField::Set(1000),
-            ..GemUpdate::default()
-        },
     ] {
         assert!(matches!(
             state.update_gem(0, 0, bad_gem),
@@ -446,15 +349,9 @@ fn updates_validate_bounds_and_deserialize_patch_fields() -> TestResult {
         Err(AppError::NotFound(_))
     ));
 
-    let gem_patch: GemUpdate = serde_json::from_value(json!({
-        "count": 4,
-        "skillMineCount": null,
-        "skillStageCount": 6
-    }))?;
+    let gem_patch: GemUpdate = serde_json::from_value(json!({ "count": 4 }))?;
     assert_eq!(gem_patch.level, None);
     assert_eq!(gem_patch.count, Some(4));
-    assert_eq!(gem_patch.skill_mine_count, PatchField::Clear);
-    assert_eq!(gem_patch.skill_stage_count, PatchField::Set(6));
 
     let group_patch: SkillGroupUpdate = serde_json::from_value(json!({
         "label": null,

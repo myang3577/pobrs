@@ -57,6 +57,7 @@ type WorkbenchQueries = Pick<
   | "previewCustomModBlock"
   | "previewMasteryEffect"
   | "previewNodeAlone"
+  | "previewSkillEdit"
   | "rankAnoints"
   | "rankGems"
   | "itemAffixPreviews"
@@ -155,6 +156,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     previewCustomModBlock: async (...args) => client.previewCustomModBlock(...args),
     previewMasteryEffect: async (...args) => client.previewMasteryEffect(...args),
     previewNodeAlone: async (...args) => client.previewNodeAlone(...args),
+    previewSkillEdit: async (...args) => client.previewSkillEdit(...args),
     rankAnoints: async (...args) => client.rankAnoints(...args),
     rankGems: async (...args) => client.rankGems(...args),
     rankItems: async (...args) => client.rankItems(...args),

@@ -28,7 +28,6 @@ import {
   addSkillGroup,
   removeGem,
   removeSkillGroup,
-  setGemSkillPart,
   setImbuedSupport,
   setMainSocketGroup,
   setSkillGroupFullDps,
@@ -44,10 +43,10 @@ import {
   updateCalcsSkillChoices,
   withCellBreakdown,
 } from "./skills";
+import { findMockGem, mockSkillEditPreview } from "./gems";
 import { mockGemStates, removeAllSkillGroups, setGemOptions } from "./gems/options";
 import { moveSkillGroup, pasteSkillGroup } from "./gems/groups";
 import { demoStatBreakdown } from "./stats/breakdown";
-import { findMockGem } from "./gems";
 import { mockOptimiseSockets } from "./gems/sockets";
 
 /** Sample requirements. A support needs half of the attribute, like `PoE` 1 upstream. */
@@ -161,11 +160,11 @@ type SkillMockCommands = Pick<
   | "moveSkillGroup"
   | "optimiseSockets"
   | "pasteSkillGroup"
+  | "previewSkillEdit"
   | "removeAllSkillGroups"
   | "removeGem"
   | "removeSkillGroup"
   | "setGemOptions"
-  | "setGemSkillPart"
   | "setImbuedSupport"
   | "setMainSocketGroup"
   | "setMonsterLibrary"
@@ -210,13 +209,18 @@ function createSkillMockCommands(
     // The mock items have no socket model, so the mock keeps the build.
     optimiseSockets: async (groupIndex) => edit((build) => mockOptimiseSockets(build, groupIndex)),
     pasteSkillGroup: async (paste) => edit((build) => pasteSkillGroup(build, paste)),
+    previewSkillEdit: async (skillEdit) => {
+      const build = currentBuild();
+      if (build === undefined) {
+        throw new Error("no build is imported");
+      }
+      return mockSkillEditPreview(build, skillEdit);
+    },
     removeAllSkillGroups: async () => edit(removeAllSkillGroups),
     removeGem: async (groupIndex, gemIndex) =>
       edit((build) => removeGem(build, groupIndex, gemIndex)),
     removeSkillGroup: async (groupIndex) => edit((build) => removeSkillGroup(build, groupIndex)),
     setGemOptions: async (options) => edit((build) => setGemOptions(build, options)),
-    setGemSkillPart: async (groupIndex, gemIndex, skillPart) =>
-      edit((build) => setGemSkillPart(build, [groupIndex, gemIndex], skillPart)),
     setImbuedSupport: async (groupIndex, imbuedSupport) =>
       edit((build) => setImbuedSupport(build, groupIndex, imbuedSupport)),
     setMainSocketGroup: async (mainSocketGroup) =>

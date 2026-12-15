@@ -7,8 +7,8 @@ import { fireEvent, screen } from "@testing-library/react";
 import { imageSrcs, withManifest } from "./resolvers/test-helpers";
 import { DollSlot } from "../../tabs/items/doll/DollSlot";
 import { GemPicker } from "../../tabs/skills/picker/GemPicker";
-import { GemRow } from "../../tabs/skills/gem-row/GemRow";
 import { ItemList } from "../../tabs/items/ItemList";
+import { gemRowTable } from "../../testing/fixtures/gem-row";
 import { parseMockItemCraftState } from "../../backend/mock-build/item-controls";
 
 const POE1_MANIFEST: GameAssetManifest = {
@@ -81,16 +81,13 @@ const ARC_GEM_VIEW: GemView = {
   corruption: null,
   count: 1,
   enabled: true,
+  err_msg: null,
   is_granted: false,
   is_support: false,
   level: 20,
   name_spec: "Arc",
-  part_count: 0,
   quality: 0,
   skill_id: "ArcPlayer",
-  skill_mine_count: null,
-  skill_part: null,
-  skill_stage_count: null,
   vaal_skills: [],
 };
 
@@ -155,22 +152,10 @@ function labelOfGem(name: string): HTMLElement {
 
 describe("poE 2 gem icons and hover artwork", () => {
   it("renders PoE 2 gem sprite icon and toggles hover preview on GemRow mouse hover", () => {
-    const ok = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
     const { container } = withManifest(
       "poe2",
       POE2_MANIFEST,
-      <ul>
-        <GemRow
-          game="poe2"
-          gem={ARC_GEM_VIEW}
-          groupIndex={0}
-          gemIndex={0}
-          onToggleGem={ok}
-          onUpdateGem={ok}
-          onSetGemSkillPart={ok}
-          onRemoveGem={ok}
-        />
-      </ul>,
+      gemRowTable(ARC_GEM_VIEW, { game: "poe2" }),
     );
     expect(container.querySelectorAll(".gem-art-tile")).toHaveLength(1);
     expect(container.querySelector(".gem-hover-preview")).toBeNull();

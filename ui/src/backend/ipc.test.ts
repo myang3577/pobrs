@@ -212,7 +212,6 @@ describe("ipc client", () => {
     await client.addGem({ groupIndex: 0, level: 20, nameSpec: "Fireball", quality: 20 });
     await client.updateGem({ gemIndex: 1, groupIndex: 0, level: 21 });
     await client.updateGem({ gemIndex: 1, groupIndex: 0, quality: 10 });
-    await client.setGemSkillPart(0, 1, 2);
     await client.setSkillGroupFullDps(0, true);
     await client.setImbuedSupport(0, "Arrogance");
     await client.setImbuedSupport(0, null);
@@ -254,7 +253,6 @@ describe("ipc client", () => {
       ["add_gem", { groupIndex: 0, level: 20, nameSpec: "Fireball", quality: 20 }],
       ["update_gem", { gemIndex: 1, groupIndex: 0, patch: { level: 21 } }],
       ["update_gem", { gemIndex: 1, groupIndex: 0, patch: { quality: 10 } }],
-      ["set_gem_skill_part", { gemIndex: 1, groupIndex: 0, skillPart: 2 }],
       ["set_skill_group_full_dps", { groupIndex: 0, includeInFullDps: true }],
       ["set_imbued_support", { groupIndex: 0, imbuedSupport: "Arrogance" }],
       ["set_imbued_support", { groupIndex: 0, imbuedSupport: null }],

@@ -45,10 +45,13 @@ pub fn gem_states(
         explode_source_names(group.source.as_deref(), &env.explode_sources, |id| {
             game.tree.node(id).map(|node| node.name.as_str())
         });
+    let no_supports = setup::granted_skills::of_group(&env.granted_skills, group)
+        .is_some_and(|skill| skill.no_supports);
     Ok(GroupGemStates {
         active_skills: gems.active_skills(&states),
         gems: states,
         explode_sources,
+        no_supports,
     })
 }
 

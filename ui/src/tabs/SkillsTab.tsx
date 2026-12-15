@@ -11,6 +11,8 @@ import { useEffect, useMemo, useRef } from "react";
 import type { BuildEdits } from "../state/edits/use-build-edits";
 import { GemTooltipProvider } from "../assets/ui-art/gem-tooltip/GemTooltipProvider";
 import type { JSX } from "react";
+import type { PreviewSkillEdit } from "./skills/preview/skill-edit-preview";
+import { SkillEditPreviewContext } from "./skills/preview/skill-edit-preview";
 import { SkillGroupCard } from "./skills/SkillGroupCard";
 import { SkillsSideColumn } from "./skills/list/SkillsSideColumn";
 import { useGameList } from "./use-game-list";
@@ -26,6 +28,8 @@ interface SkillsTabProps {
   readonly listGems: (game: Game) => Promise<readonly GemOption[]>;
   readonly getGemTooltip: IpcClient["getGemTooltip"];
   readonly getSkillGroupGemStates: IpcClient["getSkillGroupGemStates"];
+  /** The stat changes of a skill edit, for the stat comparisons of the tooltips. */
+  readonly previewSkillEdit?: PreviewSkillEdit | undefined;
   readonly rankGems: RankGems;
   /** Changes with each build edit. */
   readonly buildRevision: number;
@@ -65,6 +69,10 @@ function SkillsTab(props: SkillsTabProps): JSX.Element {
     }),
     [buildRevision, characterLevel, game, rankGems, tab.options],
   );
+  const previewSource = useMemo(
+    () => ({ load: props.previewSkillEdit, revision: buildRevision }),
+    [buildRevision, props.previewSkillEdit],
+  );
 
   return (
     <section aria-label="Skills" className="tab-panel">
@@ -82,31 +90,34 @@ function SkillsTab(props: SkillsTabProps): JSX.Element {
             tab={tab}
             getSkillGroupGemStates={props.getSkillGroupGemStates}
           />
-          <div className="skills-detail" ref={detailRef}>
-            {tab.selectedGroup !== undefined && tab.selectedIndex !== undefined && (
-              <SkillGroupCard
-                key={tab.selectedIndex}
-                group={tab.selectedGroup}
-                groupIndex={tab.selectedIndex}
-                evaluated={build?.evaluated ?? false}
-                gems={gems}
-                ranker={ranker}
-                slotImbuedElsewhere={tab.slotImbuedElsewhere}
-                onToggleGroup={edits.handleToggleGroup}
-                onToggleGem={edits.handleToggleGem}
-                onSetFullDps={edits.handleSetSkillGroupFullDps}
-                onSetImbuedSupport={edits.handleSetImbuedSupport}
-                game={game}
-                onOptimiseSockets={edits.handleOptimiseSockets}
-                onUpdateGroup={edits.handleUpdateSkillGroup}
-                onAddGem={edits.handleAddGem}
-                onRemoveGem={edits.handleRemoveGem}
-                onUpdateGem={edits.handleUpdateGem}
-                onSetGemSkillPart={edits.handleSetGemSkillPart}
-                noteEdits={edits}
-              />
-            )}
-          </div>
+          <SkillEditPreviewContext value={previewSource}>
+            <div className="skills-detail" ref={detailRef}>
+              {tab.selectedGroup !== undefined && tab.selectedIndex !== undefined && (
+                <SkillGroupCard
+                  key={tab.selectedIndex}
+                  group={tab.selectedGroup}
+                  groupIndex={tab.selectedIndex}
+                  evaluated={build?.evaluated ?? false}
+                  gems={gems}
+                  ranker={ranker}
+                  slotImbuedElsewhere={tab.slotImbuedElsewhere}
+                  loadGemStates={props.getSkillGroupGemStates}
+                  buildRevision={buildRevision}
+                  onToggleGroup={edits.handleToggleGroup}
+                  onToggleGem={edits.handleToggleGem}
+                  onSetFullDps={edits.handleSetSkillGroupFullDps}
+                  onSetImbuedSupport={edits.handleSetImbuedSupport}
+                  game={game}
+                  onOptimiseSockets={edits.handleOptimiseSockets}
+                  onUpdateGroup={edits.handleUpdateSkillGroup}
+                  onAddGem={edits.handleAddGem}
+                  onRemoveGem={edits.handleRemoveGem}
+                  onUpdateGem={edits.handleUpdateGem}
+                  noteEdits={edits}
+                />
+              )}
+            </div>
+          </SkillEditPreviewContext>
         </div>
       </GemTooltipProvider>
     </section>

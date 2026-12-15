@@ -79,11 +79,6 @@ interface BuildEdits
     groupIndex: number,
     includeInFullDps: boolean,
   ) => Promise<boolean>;
-  readonly handleSetGemSkillPart: (
-    groupIndex: number,
-    gemIndex: number,
-    skillPart: number,
-  ) => Promise<boolean>;
   readonly handleSetImbuedSupport: (
     groupIndex: number,
     imbuedSupport: string | null,
@@ -166,8 +161,6 @@ function useBuildEdits(context: BuildEditsContext): BuildEdits {
       handleSetConfig: async (name, value) => edit(async () => client.setConfigInput(name, value)),
       handleSetCustomModBlocks: async (blocks) =>
         edit(async () => client.setCustomModBlocks(blocks)),
-      handleSetGemSkillPart: async (groupIndex, gemIndex, skillPart) =>
-        edit(async () => client.setGemSkillPart(groupIndex, gemIndex, skillPart)),
       handleSetImbuedSupport: async (groupIndex, imbuedSupport) =>
         edit(async () => client.setImbuedSupport(groupIndex, imbuedSupport)),
       handleSetMainSocketGroup: async (mainSocketGroup) =>

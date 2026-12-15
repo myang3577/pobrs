@@ -52,7 +52,7 @@ function skillGroupFrom(
   return {
     ...base,
     active_skill_gems: [0],
-    active_skill_part_counts: [gem.part_count],
+    active_skill_part_counts: [0],
     active_skills: [spec.name],
     gems: [{ ...gem, level: spec.level ?? 20, name_spec: spec.name }],
     label,

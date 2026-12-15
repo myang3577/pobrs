@@ -11,7 +11,7 @@ use pob_poe1::item::{ItemBases, ParsedItem, SocketColor};
 use pob_poe1::mod_parser::parse_mod;
 use serde::{Deserialize, Serialize};
 
-use super::gem_skill;
+use super::super::gem_skill;
 use crate::state::edit::{active_skill_set_ref, not_found};
 use crate::state::items::{active_item_set_ref, update_equipped_item_in_doc};
 use crate::{AppError, AppState};
@@ -104,7 +104,7 @@ fn slot_state(
 }
 
 /// Whether a modifier of the item makes each socket match each gem (`colourAlwaysMatches`).
-fn colour_always_matches(item: &ParsedItem) -> bool {
+pub(super) fn colour_always_matches(item: &ParsedItem) -> bool {
     let lines = [
         &item.enchants,
         &item.implicit_mods,
@@ -123,7 +123,7 @@ fn colour_always_matches(item: &ParsedItem) -> bool {
 }
 
 /// The socket of a gem color. A white gem has none.
-const fn socket_color(color: Option<GemColor>) -> Option<SocketColor> {
+pub(super) const fn socket_color(color: Option<GemColor>) -> Option<SocketColor> {
     match color {
         Some(GemColor::Red) => Some(SocketColor::R),
         Some(GemColor::Green) => Some(SocketColor::G),
@@ -133,7 +133,7 @@ const fn socket_color(color: Option<GemColor>) -> Option<SocketColor> {
 }
 
 /// The item that the active item set equips in `slot`.
-fn slot_item<'d>(doc: &'d BuildDocument, slot: &str) -> Option<&'d RawItem> {
+pub(super) fn slot_item<'d>(doc: &'d BuildDocument, slot: &str) -> Option<&'d RawItem> {
     active_item_set_ref(doc)
         .and_then(|set| set.slots.iter().find(|each| each.name == slot))
         .and_then(|assigned| doc.items.iter().find(|item| item.id == assigned.item_id))
@@ -258,20 +258,20 @@ impl AppState {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use pob_core::Game;
     use serde_json::json;
 
-    use super::super::edits_tests::{active_gem, spell_skill};
     use super::{OptimiseSockets, optimise_sockets_states, with_sockets_line};
     use crate::AppState;
+    use crate::state::gems::edits_tests::{active_gem, spell_skill};
     use crate::state::items::active_item_set_ref;
     use crate::tests::bundle;
 
     type Failure = Box<dyn std::error::Error>;
 
     /// A build whose helmet has 4 sockets, one abyssal, and two groups socketed in it.
-    fn state() -> Result<AppState, Failure> {
+    pub(in crate::state::gems) fn state() -> Result<AppState, Failure> {
         let mut gems = Vec::new();
         let mut skills = Vec::new();
         for (name, color) in [("Red", "red"), ("Green", "green"), ("Blue", "blue")] {

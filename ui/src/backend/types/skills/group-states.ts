@@ -37,6 +37,8 @@ interface GroupGemStates {
   readonly active_skills: readonly ActiveSkillEffects[];
   /** Display names of the sources that grant enemy explosions (`explodeSources`). */
   readonly explode_sources?: readonly string[] | undefined;
+  /** Whether no support applies to the skill that an item grants to the group (`noSupports`). */
+  readonly no_supports?: true | undefined;
 }
 
 export type { ActiveSkillEffects, GroupGemStates, SkillEffect };

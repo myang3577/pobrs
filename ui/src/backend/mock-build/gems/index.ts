@@ -208,3 +208,4 @@ function mockGemRanking(build: BuildView, input: RankGemsInput): GemRankingResul
 }
 
 export { findMockGem, mockGemPartCount, mockGems, mockGemRanking };
+export { mockSkillEditPreview } from "./skill-preview";

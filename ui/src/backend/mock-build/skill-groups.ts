@@ -2,6 +2,7 @@
 /* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
 import type { BuildView, Game, GemView, SkillGroupView, UpdateSkillGroupInput } from "../types";
+import { mockGemPartCount } from "./gems";
 import { mockWeaponSets } from "./gems/weapon-sets";
 
 const VAAL_PREFIX = "Vaal ";
@@ -18,11 +19,15 @@ function activeEntriesForGem(gem: GemView, index: number): readonly ActiveGemEnt
   }
   if (gem.name_spec.startsWith(VAAL_PREFIX)) {
     return [
-      { gemIndex: index, name: gem.name_spec, partCount: gem.part_count },
-      { gemIndex: index, name: gem.name_spec.slice(VAAL_PREFIX.length), partCount: gem.part_count },
+      { gemIndex: index, name: gem.name_spec, partCount: mockGemPartCount(gem.name_spec) },
+      {
+        gemIndex: index,
+        name: gem.name_spec.slice(VAAL_PREFIX.length),
+        partCount: mockGemPartCount(gem.name_spec),
+      },
     ];
   }
-  return [{ gemIndex: index, name: gem.name_spec, partCount: gem.part_count }];
+  return [{ gemIndex: index, name: gem.name_spec, partCount: mockGemPartCount(gem.name_spec) }];
 }
 
 /**
@@ -47,15 +52,12 @@ function demoGem(nameSpec: string, isSupport: boolean, quality: number): GemView
     corruption: null,
     count: 1,
     enabled: !isSupport,
+    err_msg: null,
     is_granted: false,
     is_support: isSupport,
     level: 20,
     name_spec: nameSpec,
-    part_count: 0,
     quality,
-    skill_mine_count: null,
-    skill_part: null,
-    skill_stage_count: null,
     vaal_skills: [],
   };
 }
@@ -92,11 +94,13 @@ function demoSkillGroups(game: Game, evaluated: boolean): readonly SkillGroupVie
       group_count: null,
       imbued_support: null,
       include_in_full_dps: false,
+      item_sockets: null,
       label: "Main",
       main_active_skill: 1,
       main_active_skill_calcs: 1,
       optimise_sockets: "hidden",
       slot: "Weapon 1",
+      socket_matches: [],
       source: null,
       weapon_sets: mockWeaponSets(game),
     },

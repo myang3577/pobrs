@@ -6,13 +6,13 @@ mod edits;
 pub(crate) mod edits_tests;
 #[cfg(test)]
 mod gem_state_tests;
+mod group_detail;
 mod groups;
 #[cfg(test)]
 mod groups_tests;
 mod monsters;
 mod options;
 mod ranking;
-mod sockets;
 mod source_groups;
 #[cfg(test)]
 mod tests;
@@ -23,6 +23,10 @@ mod tooltip_tests;
 pub use choices::SkillChoicesUpdate;
 pub(crate) use choices::{find_choice_group, main_group_index};
 pub use edits::{GemCorruption, GemUpdate, PatchField, SkillGroupUpdate};
+pub use group_detail::{
+    GroupSockets, ItemSockets, OptimiseSockets, SkillEditPreview, gem_error, group_sockets,
+    optimise_sockets_states,
+};
 pub use groups::{GemPaste, SkillGroupPaste};
 pub use monsters::{MonsterLevelBase, MonsterLibrary, MonsterLibraryCatalog, MonsterOption};
 pub(crate) use options::new_gem_defaults;
@@ -31,7 +35,6 @@ pub use ranking::{
     GemRankEntry, GemRankStat, GemRankingBatch, GemRankingResult, GemRankingSnapshot,
     gem_ranking_workers,
 };
-pub use sockets::{OptimiseSockets, optimise_sockets_states};
 pub use source_groups::{GroupSource, group_source, is_granted_gem};
 pub use tooltip::{
     GemCost, GemEffectTooltip, GemRequirements, GemReservation, GemStatSet, GemStatValue,
@@ -44,8 +47,6 @@ use pob_data_gen::game_data::{GameDataBundle, GemDef, GemListing, SkillDef};
 use serde::{Deserialize, Serialize};
 
 use super::AppState;
-use super::edit::{active_skill_set_ref, not_found};
-use crate::AppError;
 
 /// Highest gem level that the gem forms accept.
 pub(super) const MAX_FORM_LEVEL: u32 = 40;
@@ -209,13 +210,6 @@ pub fn gem_skill<'a>(data: &'a GameDataBundle, gem: &GemSpec) -> Option<&'a Skil
         })
 }
 
-/// The number of parts of the skill that a gem grants. Zero when the skill has no parts or the
-/// skill is not in the game data.
-#[must_use]
-pub fn gem_part_count(data: &GameDataBundle, gem: &GemSpec) -> u32 {
-    gem_skill(data, gem).map_or(0, SkillDef::part_count)
-}
-
 /// The active skills that a Vaal gem grants, as the name of each and whether it is enabled. Empty
 /// for other gems.
 #[must_use]
@@ -372,42 +366,6 @@ impl AppState {
         });
         options.dedup_by(|b, a| a.name == b.name && a.is_support == b.is_support);
         options
-    }
-
-    /// Sets the skill part of a gem of a skill group of the active skill set. Parts are 1-based.
-    /// The part is limited to `1..=max(part count, 1)` of the skill when the game data is loaded.
-    /// A skill without parts accepts part 1 only.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported, the part is zero or more than the part count of
-    /// the skill, or the group or gem does not exist.
-    pub fn set_gem_skill_part(
-        &mut self,
-        group_index: usize,
-        gem_index: usize,
-        skill_part: u32,
-    ) -> Result<(), AppError> {
-        self.recorded(|state| {
-            let doc = state.active_build_ref()?;
-            let gem = active_skill_set_ref(doc)
-                .and_then(|set| set.groups.get(group_index))
-                .and_then(|group| group.gems.get(gem_index))
-                .ok_or_else(|| {
-                    not_found(format_args!("gem {gem_index} of skill group {group_index}"))
-                })?;
-            let max_part = state
-                .bundle(doc.game)
-                .map(|bundle| gem_part_count(&bundle.data, gem).max(1));
-            if skill_part == 0 || max_part.is_some_and(|max| skill_part > max) {
-                return Err(AppError::InvalidInput(format!(
-                    "skill part {skill_part} is not in 1..={}",
-                    max_part.unwrap_or(skill_part)
-                )));
-            }
-            state.choice_gem_mut(group_index, gem_index)?.skill_part = Some(skill_part);
-            Ok(())
-        })
     }
 
     /// The `(gem id, skill id)` of a gem. The gem id wins, then the skill id, then the name,

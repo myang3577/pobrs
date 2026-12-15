@@ -3,20 +3,20 @@ import type { GemColor, GemCorruption, GroupSource, GroupWeaponSets, VaalSkill }
 /** The Optimise Sockets button of a group (`PoE` 1): hidden, or off when the colors match. */
 type OptimiseSockets = "disabled" | "enabled" | "hidden";
 
+/**
+ * The sockets of the item in the slot of a group (`Item sockets:`, `PoE` 1). `line` joins linked
+ * sockets with `=` and separates the links with two spaces, for example `R=G=B  B`.
+ */
+type ItemSockets =
+  | { readonly kind: "cannot_have_sockets" }
+  | { readonly kind: "sockets"; readonly line: string };
+
 interface GemView {
   readonly name_spec: string;
   readonly level: number | null;
   readonly quality: number | null;
   readonly enabled: boolean;
   readonly count: number;
-  /** Selected 1-based skill part of a multi-part skill. `null` selects the first part. */
-  readonly skill_part: number | null;
-  /** Number of parts of the granted skill. Zero without parts or without loaded game data. */
-  readonly part_count: number;
-  /** Active mine count (`skillMineCount`). `null` when unset. */
-  readonly skill_mine_count: number | null;
-  /** Active stage count for multi-stage skills (`skillStageCount`). `null` uses max stages. */
-  readonly skill_stage_count: number | null;
   /** Whether the gem is a support gem. */
   readonly is_support: boolean;
   /** Resolved granted skill ID (for example `"ArcPlayer"` in `PoE` 2). */
@@ -29,6 +29,8 @@ interface GemView {
   readonly corruption: GemCorruption | null;
   /** Whether an item or a passive grants the gem, so the user cannot change it. */
   readonly is_granted: boolean;
+  /** Why the game data cannot use the gem (`errMsg`). `null` without an error or game data. */
+  readonly err_msg: string | null;
 }
 
 interface SkillGroupView {
@@ -66,6 +68,10 @@ interface SkillGroupView {
   /** Weapon sets (`PoE` 2 only; `null` for `PoE` 1 or without loaded game data). */
   readonly weapon_sets: GroupWeaponSets | null;
   readonly optimise_sockets: OptimiseSockets;
+  /** The sockets of the item in the slot (`PoE` 1). `null` when no item is in the slot. */
+  readonly item_sockets: ItemSockets | null;
+  /** Whether each gem is in a socket of its color (`matchesSocket`, `PoE` 1), in gem order. */
+  readonly socket_matches: readonly boolean[];
 }
 
-export type { GemView, OptimiseSockets, SkillGroupView };
+export type { GemView, ItemSockets, OptimiseSockets, SkillGroupView };

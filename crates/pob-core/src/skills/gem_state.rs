@@ -114,6 +114,10 @@ pub struct GroupGemStates {
     /// for the generated explosion group.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub explode_sources: Vec<String>,
+    /// Whether no support applies to the skill that an item grants to the group (`noSupports`,
+    /// `PoE` 1).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_supports: bool,
 }
 
 /// Display name of an explode source (`Item:<id>:<name>`, `Tree:<id>`, `Flask:<name>`,

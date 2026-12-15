@@ -8,7 +8,7 @@ import type { GemOptions, SkillGroupPaste } from "../../../backend/types/gems";
 import { useCallback, useMemo, useState } from "react";
 import type { BuildEdits } from "../../../state/edits/use-build-edits";
 import { NEW_TAB_GEM_OPTIONS } from "../options/gem-option-choices";
-import { hasImbuedElsewhere } from "../imbued-slot";
+import { hasImbuedElsewhere } from "../imbued/imbued-slot";
 import { useSkillGroupPaste } from "../controls/use-skill-group-paste";
 
 const EMPTY_GROUPS = 0;

@@ -22,7 +22,7 @@ import {
 } from "../test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { GemRow } from "../../tabs/skills/gem-row/GemRow";
+import { gemRowTable } from "../fixtures/gem-row";
 import { plainGem } from "../fixtures/gems";
 import { updateGem } from "../../backend/mock-edits";
 import { updateItemText } from "../../backend/mock-build/items";
@@ -128,22 +128,7 @@ describe("gem and item editing", () => {
     const client = await openLoaded("Skills");
     const base = await currentBuild(client);
     const onUpdateGem = vi.fn<(input: UpdateGemInput) => Promise<boolean>>(async () => true);
-    const onToggleGem = vi.fn<() => Promise<boolean>>(async () => true);
-    const onRemoveGem = vi.fn<() => Promise<boolean>>(async () => true);
-    render(
-      <ul>
-        <GemRow
-          game="poe1"
-          gem={UNSET_LEVEL_GEM}
-          groupIndex={0}
-          gemIndex={0}
-          onToggleGem={onToggleGem}
-          onUpdateGem={onUpdateGem}
-          onSetGemSkillPart={onToggleGem}
-          onRemoveGem={onRemoveGem}
-        />
-      </ul>,
-    );
+    render(gemRowTable(UNSET_LEVEL_GEM, { game: "poe1", onUpdateGem }));
     const frostQuality = screen.getByLabelText<HTMLInputElement>("Quality of Frostblink");
     fireEvent.change(frostQuality, { target: { value: "20" } });
     fireEvent.keyDown(frostQuality, { key: "Enter" });

@@ -24,6 +24,7 @@ import {
   parseItemDiffPreview,
   parseNodeDiffPreview,
   parseOptionalPath,
+  parseStatDeltas,
   parseTreeSpecRows,
   parseTreeSpecTooltip,
 } from "./validate/build-view";
@@ -205,6 +206,11 @@ function createSkillCommands(invoke: Invoke, edit: EditCommand): SkillCommands {
       edit("move_skill_group", { fromIndex, toIndex }),
     optimiseSockets: async (groupIndex) => edit("optimise_sockets", { groupIndex }),
     pasteSkillGroup: async (paste) => edit("paste_skill_group", { paste }),
+    previewSkillEdit: async (skillEdit) =>
+      parseStatDeltas(
+        await invoke("preview_skill_edit", { edit: skillEdit }),
+        "preview_skill_edit",
+      ),
     removeAllSkillGroups: async () => edit("remove_all_skill_groups", {}),
     setGemOptions: async (options) => edit("set_gem_options", { options }),
     setMonsterLibrary: async (library, ids) => edit("set_monster_library", { ids, library }),
