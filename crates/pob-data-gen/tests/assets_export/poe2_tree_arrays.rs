@@ -1,8 +1,10 @@
 //! `PoE 2` passive tree art before 1.0 from the upstream `ddsCoords` texture arrays.
 
-use std::fs;
+use std::fs::{self, File};
+use std::io::BufReader;
 use std::path::Path;
 
+use image_webp::WebPDecoder;
 use pob_data_gen::assets::dds::RgbaImage;
 use pob_data_gen::assets::{GameAssetManifest, SpriteRect, export_assets};
 
@@ -21,6 +23,32 @@ fn pixel(out: &Path, rect: &SpriteRect) -> Result<[u8; 4], String> {
         .get(off..off + 4)
         .and_then(|px| <[u8; 4]>::try_from(px).ok())
         .ok_or_else(|| format!("{} is outside {}", rect.x, rect.sheet))
+}
+
+/// The color of the top left pixel of `rect` on a lossy `WebP` sheet.
+fn webp_pixel(out: &Path, rect: &SpriteRect) -> Result<[u8; 4], String> {
+    let file = File::open(out.join(&rect.sheet)).map_err(|err| err.to_string())?;
+    let mut decoder = WebPDecoder::new(BufReader::new(file)).map_err(|err| err.to_string())?;
+    let (width, _) = decoder.dimensions();
+    let size = decoder.output_buffer_size().ok_or("sheet is too large")?;
+    let mut buf = vec![0; size];
+    decoder
+        .read_image(&mut buf)
+        .map_err(|err| err.to_string())?;
+    let channels = if decoder.has_alpha() { 4 } else { 3 };
+    let off = ((rect.y * width + rect.x) as usize) * channels;
+    let px = buf
+        .get(off..off + channels)
+        .ok_or("pixel is outside the sheet")?;
+    Ok([px[0], px[1], px[2], px.get(3).copied().unwrap_or(u8::MAX)])
+}
+
+/// Whether two colors differ by at most the error of the lossy encoding.
+fn close(actual: [u8; 4], expected: [u8; 4]) -> bool {
+    actual
+        .iter()
+        .zip(expected)
+        .all(|(&got, want)| got.abs_diff(want) <= 4)
 }
 
 /// [`POE2_RAW_JSON`] with a `0_4` tree that has the arrays of `0_5`.
@@ -54,6 +82,7 @@ fn tree_arrays_export_into_the_categories_of_the_sheets() -> Result<(), String> 
             "frameDisabled",
             "groupBackground",
             "jewelSockets",
+            "legion",
             "masteryActiveEffect",
             "oils",
             "skills",
@@ -74,11 +103,33 @@ fn tree_arrays_export_into_the_categories_of_the_sheets() -> Result<(), String> 
     let oil = tree_rect(&manifest, "0_5", "oils", "Fear")?;
     assert_eq!(pixel(out, oil)?, POE2_ARRAY_COLORS[1]);
 
-    // Large art is downscaled and keeps its upstream size.
+    // The painted art keeps the upstream resolution, on lossy `WebP` sheets.
     let class_art = tree_rect(&manifest, "0_5", "ascendancyBackground", "ClassesDeadeye")?;
-    assert_eq!((class_art.w, class_art.orig_w), (1, Some(4)));
+    assert_eq!(
+        class_art.sheet,
+        "tree/arrays/ascendancy-background_4_4.webp"
+    );
+    assert_eq!((class_art.w, class_art.orig_w), (4, None));
+    let class_color = webp_pixel(out, class_art)?;
+    assert!(close(class_color, POE2_ARRAY_COLORS[0]), "{class_color:?}");
+    let wheel = tree_rect(&manifest, "0_5", "groupBackground", "BGTree")?;
+    assert_eq!(
+        (wheel.sheet.as_str(), wheel.w),
+        (class_art.sheet.as_str(), 4)
+    );
     let effect = tree_rect(&manifest, "0_5", "masteryActiveEffect", "Art/effect")?;
-    assert_eq!((effect.w, effect.orig_w), (2, Some(4)));
+    assert_eq!(effect.sheet, "tree/arrays/mastery-active-effect_4_4.webp");
+    assert_eq!((effect.w, effect.orig_w), (4, None));
+    // The ring art of the timeless jewels stays lossless.
+    let ring = tree_rect(
+        &manifest,
+        "0_5",
+        "legion",
+        "art/textures/interface/2d/2dart/uiimages/ingame/abyss/abysspassiveskillscreenjewelcircle1.dds",
+    )?;
+    assert_eq!(ring.sheet, "tree/arrays/legion_4_4.png");
+    assert_eq!((ring.w, ring.h, ring.orig_w), (3, 3, None));
+    assert_eq!(pixel(out, ring)?, POE2_ARRAY_COLORS[1]);
 
     let gray = tree_rect(&manifest, "0_5", "skillsDisabled", "Art/b.dds")?;
     assert_eq!(gray.sheet, "tree/arrays/skills_4_4-disabled.png");

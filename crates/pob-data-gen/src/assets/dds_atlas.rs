@@ -1,6 +1,6 @@
 //! Decodes upstream `PoE 2` `.dds.zst` texture arrays (`ddsCoords`) and packs their slices into
-//! `PNG` sheets. Arrays that hold versions of the same art, such as the icons of several tree
-//! versions, share their sheets.
+//! `PNG` or lossy `WebP` sheets. Arrays that hold versions of the same art, such as the icons of
+//! several tree versions, share their sheets.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
@@ -14,6 +14,7 @@ use super::dds::{RawDdsArray, RgbaImage, downscale_box, write_png};
 use super::manifest::SpriteRect;
 use super::parallel::par_try_map;
 use super::poe2_naming::{atlas_output_stem, downscale_factor_for};
+use super::poe2_tree::write_lossy_webp;
 
 /// The position of a sprite in an upstream `ddsCoords` texture array.
 #[derive(Deserialize)]
@@ -28,15 +29,33 @@ pub(crate) struct RawDdsCoord {
 /// Upstream `ddsCoords`: texture array file name to sprite name to position.
 pub(crate) type RawDdsCoords = BTreeMap<String, BTreeMap<String, RawDdsCoord>>;
 
-/// One texture array to decode, and where its `PNG` sheets go.
+/// The file format of a sheet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SheetFormat {
+    Png,
+    /// For large painted art, such as the class art, where a lossless sheet is too large.
+    LossyWebp,
+}
+
+impl SheetFormat {
+    const fn extension(self) -> &'static str {
+        match self {
+            Self::Png => "png",
+            Self::LossyWebp => "webp",
+        }
+    }
+}
+
+/// One texture array to decode, and where its sheets go.
 pub(crate) struct AtlasSpec<'a, T> {
     pub(crate) dds_path: PathBuf,
     pub(crate) file_name: &'a str,
     pub(crate) coords: &'a BTreeMap<String, RawDdsCoord>,
-    /// Directory of the `PNG` sheets, relative to the asset directory.
+    /// Directory of the sheets, relative to the asset directory.
     pub(crate) rel_subdir: String,
     /// Whether large slices are downscaled ([`downscale_factor_for`]).
     pub(crate) downscale: bool,
+    pub(crate) format: SheetFormat,
     /// What the caller does with the sprites.
     pub(crate) target: T,
 }
@@ -54,15 +73,16 @@ pub(crate) struct DecodedAtlas {
     pub(crate) slices: Vec<RgbaImage>,
 }
 
-/// A `PNG` file to write.
-pub(crate) struct PngWriteJob {
+/// An image file to write.
+pub(crate) struct SheetWriteJob {
     pub(crate) path: PathBuf,
     pub(crate) image: RgbaImage,
+    pub(crate) format: SheetFormat,
 }
 
-/// The `PNG` sheets of a group of texture arrays and the sprites of each array on them.
+/// The sheets of a group of texture arrays and the sprites of each array on them.
 pub(crate) struct PackedGroup {
-    pub(crate) png_jobs: Vec<PngWriteJob>,
+    pub(crate) sheet_jobs: Vec<SheetWriteJob>,
     /// The sprites of each array of the group, in group order.
     pub(crate) sprites: Vec<Vec<(String, SpriteRect)>>,
 }
@@ -201,19 +221,21 @@ pub(crate) fn pack_grid_group<T>(
         .map_err(|err| format!("{}: {err}", first.file_name))?;
     let stem = atlas_output_stem(first.file_name);
     let single_page = atlas.sheets.len() == 1;
+    let extension = first.format.extension();
 
     let mut sheet_paths = Vec::with_capacity(atlas.sheets.len());
-    let mut png_jobs = Vec::with_capacity(atlas.sheets.len());
+    let mut sheet_jobs = Vec::with_capacity(atlas.sheets.len());
     for (page_idx, sheet_img) in atlas.sheets.into_iter().enumerate() {
-        let png_name = if single_page {
-            format!("{stem}.png")
+        let file_name = if single_page {
+            format!("{stem}.{extension}")
         } else {
-            format!("{stem}_{page_idx}.png")
+            format!("{stem}_{page_idx}.{extension}")
         };
-        let rel_path = format!("{}/{png_name}", first.rel_subdir);
-        png_jobs.push(PngWriteJob {
+        let rel_path = format!("{}/{file_name}", first.rel_subdir);
+        sheet_jobs.push(SheetWriteJob {
             path: out_dir.join(&rel_path),
             image: sheet_img,
+            format: first.format,
         });
         sheet_paths.push(rel_path);
     }
@@ -243,7 +265,10 @@ pub(crate) fn pack_grid_group<T>(
         }
         sprites.push(array_sprites);
     }
-    Ok(PackedGroup { png_jobs, sprites })
+    Ok(PackedGroup {
+        sheet_jobs,
+        sprites,
+    })
 }
 
 /// Adds `sprites` to `target`. A name that `target` already has is an error.
@@ -264,19 +289,19 @@ pub(crate) fn insert_unique_sprites(
     Ok(())
 }
 
-/// Writes the `PNG` files in parallel. Two jobs with one path are an error.
-pub(crate) fn write_png_batch(png_jobs: &[PngWriteJob]) -> Result<(), String> {
+/// Writes the sheets in parallel. Two jobs with one path are an error.
+pub(crate) fn write_sheet_batch(sheet_jobs: &[SheetWriteJob]) -> Result<(), String> {
     let mut seen_paths = BTreeSet::new();
-    for job in png_jobs {
+    for job in sheet_jobs {
         // Parallel writes to the same output path would race and depend on thread scheduling.
         if !seen_paths.insert(job.path.as_path()) {
             return Err(format!(
-                "duplicate output PNG path '{}'",
+                "duplicate output sheet path '{}'",
                 job.path.display()
             ));
         }
     }
-    let parents: BTreeSet<&Path> = png_jobs
+    let parents: BTreeSet<&Path> = sheet_jobs
         .iter()
         .filter_map(|job| job.path.parent())
         .collect();
@@ -284,6 +309,9 @@ pub(crate) fn write_png_batch(png_jobs: &[PngWriteJob]) -> Result<(), String> {
         fs::create_dir_all(parent)
             .map_err(|err| format!("failed to create {}: {err}", parent.display()))?;
     }
-    par_try_map(png_jobs, |_, job| write_png(&job.path, &job.image))?;
+    par_try_map(sheet_jobs, |_, job| match job.format {
+        SheetFormat::Png => write_png(&job.path, &job.image),
+        SheetFormat::LossyWebp => write_lossy_webp(&job.path, &job.image),
+    })?;
     Ok(())
 }

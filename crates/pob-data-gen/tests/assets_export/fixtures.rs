@@ -65,7 +65,12 @@ pub(crate) const POE2_RAW_JSON: &str = r#"{
         },
         "mastery-active-effect_4_4_RGBA.dds.zst": { "Art/effect": { "slice": 1 } },
         "jewel-sockets_4_4_RGBA.dds.zst": { "Ruby": { "slice": 1 } },
-        "oils_4_4_RGBA.dds.zst": { "Fear": { "slice": 2 } }
+        "oils_4_4_RGBA.dds.zst": { "Fear": { "slice": 2 } },
+        "legion_4_4_RGBA.dds.zst": {
+          "art/textures/interface/2d/2dart/uiimages/ingame/abyss/abysspassiveskillscreenjewelcircle1.dds": {
+            "slice": 2, "rect": [0, 0, 3, 3]
+          }
+        }
       },
       "assets": { "CharacterOrbit0Normal": "Character_orbit_normal0.png" },
       "connection_art": { "ascendancy": "CharacterAscendancy", "default": "Character" }
@@ -116,6 +121,7 @@ pub(crate) const POE2_TREE_ARRAYS: &[&str] = &[
     "mastery-active-effect_4_4_RGBA.dds.zst",
     "jewel-sockets_4_4_RGBA.dds.zst",
     "oils_4_4_RGBA.dds.zst",
+    "legion_4_4_RGBA.dds.zst",
 ];
 
 /// The colors of the two slices of each `0_5` tree texture array.
@@ -204,6 +210,22 @@ pub(crate) fn poe1_3_29_skills() -> RgbaImage {
     solid_img(2, 2, [5, 6, 7, 255])
 }
 
+/// The conquerors of the `PoE 1` timeless jewel ring art, `PassiveSkillScreen<name>JewelCircle<n>`.
+pub(crate) const POE1_RING_CONQUERORS: [&str; 6] = [
+    "EternalEmpire",
+    "Kalguuran",
+    "Karui",
+    "Maraketh",
+    "Templar",
+    "Vaal",
+];
+
+/// The color of the `PoE 1` ring art of `conqueror`, ring `ring`.
+pub(crate) fn poe1_ring_img(conqueror: usize, ring: u8) -> RgbaImage {
+    let red = u8::try_from(conqueror * 10).unwrap_or(u8::MAX);
+    solid_img(2, 2, [red, ring, 0, 255])
+}
+
 /// Writes a `PoE 1` source tree and returns its export config. The sprite sheet lists reference
 /// `jewel-3.png`, which only plain `3_29` has at the expected `2x2` size.
 pub(crate) fn write_poe1_fixture(root: &Path) -> Result<ExportAssetsConfig, String> {
@@ -223,6 +245,17 @@ pub(crate) fn write_poe1_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
     write_png(&src.join("TreeData/legion/legion-art.png"), &img_2x2)?;
     write_png(&src.join("TreeData/GoldenOil.png"), &img_2x2)?;
     write_png(&src.join("TreeData/BackgroundStr.png"), &img_2x2)?;
+    for (idx, conqueror) in POE1_RING_CONQUERORS.iter().enumerate() {
+        for ring in 1..=2 {
+            let file = format!("TreeData/PassiveSkillScreen{conqueror}JewelCircle{ring}.png");
+            write_png(&src.join(file), &poe1_ring_img(idx, ring))?;
+        }
+    }
+    // Upstream does not draw the plain circle; the export leaves it out.
+    write_png(
+        &src.join("TreeData/PassiveSkillScreenJewelCircle1.png"),
+        &img_2x2,
+    )?;
     write_png(&src.join("Assets/icon_helmet.png"), &img_2x2)?;
     write_png(
         &src.join("Assets/monstercategory/categorybeasts.png"),
