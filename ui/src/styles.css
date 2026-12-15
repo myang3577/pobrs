@@ -2644,8 +2644,22 @@ button.danger {
   color: var(--danger);
 }
 
+/* The widths of upstream `ItemListControl`: the loadout filter and the 4 buttons fill the 360 px of
+   the item list. */
 .item-pool-toolbar {
+  display: grid;
+  grid-template-columns: 110px 42px 84px 58px 50px;
   align-items: center;
+  gap: 4px;
+}
+
+.item-pool-toolbar > button {
+  padding-inline: 0;
+  white-space: nowrap;
+}
+
+.item-pool-toolbar > select {
+  min-width: 0;
 }
 
 /* Shown while Ctrl+D hides stat diffs. Fixed, so it does not move the panel content. */
