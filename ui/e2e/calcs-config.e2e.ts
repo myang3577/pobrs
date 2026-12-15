@@ -10,9 +10,9 @@ import {
   openBuildOnTab,
   openLoadedBuild,
   openTab,
-  saveBuildAs,
 } from "./support";
 import { expect, test } from "@playwright/test";
+import { saveBuildAs } from "./saved-builds";
 
 test("filters and sorts the StatInspector", async ({ page }) => {
   await openLoadedBuild(page);

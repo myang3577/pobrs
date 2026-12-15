@@ -35,6 +35,7 @@ function SaveAndClose({ workbench, onGuardedLoad }: SaveAndCloseProps): JSX.Elem
   }
   return (
     <BuildsModal
+      game={workbench.status?.active_game ?? "poe1"}
       savedBuilds={workbench.savedBuilds}
       canSave={workbench.build !== undefined}
       activeBuildName={workbench.build?.active_build_name ?? null}

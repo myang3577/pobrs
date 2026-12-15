@@ -67,8 +67,8 @@ interface WorkbenchActions extends WorkbenchQueries {
   >;
   readonly handleSwitchGame: (game: Game) => Promise<void>;
   readonly handleImport: (...args: Parameters<IpcClient["importBuild"]>) => Promise<void>;
-  readonly handleImportFile: (path: string) => Promise<void>;
-  readonly handleExportFile: (path: string) => Promise<void>;
+  readonly handleImportFile: (path: string) => Promise<string>;
+  readonly handleExportFile: (path: string) => Promise<string>;
   readonly handleNewBuild: (game: Game) => Promise<void>;
   readonly handleLoadData: (game: Game, dir: string) => Promise<void>;
 }
@@ -169,23 +169,31 @@ function useActions(
   banners: Pick<Banners, "run" | "runOrThrow">,
   invalidateAssets: (game: Game) => void,
 ): WorkbenchActions {
-  const { run } = banners;
+  const { run, runOrThrow } = banners;
   const savedBuilds = useSavedBuilds(client, banners);
   return useMemo(
     () => ({
       ...createQueries(client),
       compare: compareCommands(client),
       handleExportFile: async (path: string) => {
-        await run(async () => {
+        const notice = `Exported build XML to "${path}".`;
+        await runOrThrow(async () => {
           await client.exportBuildFile(path);
-          return { notice: `Exported build XML to "${path}".` };
+          return { notice };
         });
+        return notice;
       },
       handleImport: async (...args) => {
         await run(async () => importOutcome(await client.importBuild(...args)));
       },
       handleImportFile: async (path: string) => {
-        await run(async () => importOutcome(await client.importBuildFile(path)));
+        let notice = "";
+        await runOrThrow(async () => {
+          const outcome = importOutcome(await client.importBuildFile(path));
+          ({ notice } = outcome);
+          return outcome;
+        });
+        return notice;
       },
       handleLoadData: async (game: Game, dir: string) => {
         await run(async () => {
@@ -213,7 +221,7 @@ function useActions(
       },
       savedBuilds,
     }),
-    [client, invalidateAssets, run, savedBuilds],
+    [client, invalidateAssets, run, runOrThrow, savedBuilds],
   );
 }
 

@@ -10,10 +10,10 @@ import {
   openBuildOnTab,
   openLoadedBuild,
   renameActiveSet,
-  saveBuildAs,
   searchAndClickTreeNode,
 } from "./support";
 import type { Page } from "@playwright/test";
+import { saveBuildAs } from "./saved-builds";
 
 /** The default desktop window width. */
 const DEFAULT_WIDTH = 1280;

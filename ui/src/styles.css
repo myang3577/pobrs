@@ -1408,26 +1408,35 @@ td {
 .builds-list {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  max-height: 50vh;
   margin: 0;
   padding: 0;
+  overflow-y: auto;
   list-style: none;
+  border: 1px solid var(--border);
 }
 
-.builds-list li {
+/* The two columns of upstream `BuildListControl`: the name, and the level and class. */
+.builds-list > [role="option"] {
   display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.5rem;
+  padding: 0.2rem 0.4rem;
+  border-bottom: 1px solid var(--border);
+  cursor: default;
 }
 
-.builds-list li[data-kind="folder"] .builds-row > span::before {
-  content: "📁 ";
+.builds-list > [role="option"] > span:first-child {
+  flex: 1;
+  overflow-wrap: anywhere;
 }
 
-.builds-row,
+.builds-list > [aria-selected="true"] {
+  background: var(--border);
+}
+
 .builds-entry-form,
 .builds-toolbar,
-.builds-new-folder,
+.builds-files,
 .builds-path {
   display: flex;
   flex-wrap: wrap;
@@ -1441,21 +1450,27 @@ td {
   border: 1px solid var(--border);
 }
 
-.builds-path {
+.builds-entry-form p {
   flex-basis: 100%;
+  margin: 0;
 }
 
 .builds-path [aria-current="true"] {
   font-weight: bold;
 }
 
-.builds-row > span {
+.builds-search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.builds-search input {
   flex: 1;
-  overflow-wrap: anywhere;
 }
 
 /* Upstream greys the label of a cut entry until the paste. */
-.builds-list li[data-cut="true"] .builds-row > span {
+.builds-list > [data-cut="true"] > span:first-child {
   color: #c0b0b0;
 }
 

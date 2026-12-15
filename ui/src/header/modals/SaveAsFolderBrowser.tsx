@@ -9,7 +9,7 @@
 
 import { compareNatural, folderOf, hasSeparator, nameOf } from "./builds/list-rules";
 import type { JSX } from "react";
-import { NameHint } from "./builds/NameHint";
+import { NameHint } from "./builds/forms/NameHint";
 import type { SavedBuildList } from "../../backend/types";
 import { useState } from "react";
 

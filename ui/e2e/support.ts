@@ -4,7 +4,7 @@
 
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "@playwright/test";
-import { expectHeader } from "./build-actions";
+import { expectHeader } from "./saved-builds";
 
 const SAMPLE_POE1_XML =
   '<PathOfBuilding><Build level="90" className="Marauder" ascendClassName="Juggernaut"/></PathOfBuilding>';
@@ -258,4 +258,4 @@ export {
   submitImportText,
   switchGame,
 };
-export { discardToNewBuild, expectHeader, saveBuildAs, triggerNewBuild } from "./build-actions";
+export { discardToNewBuild, expectHeader, triggerNewBuild } from "./saved-builds";

@@ -4,16 +4,17 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { hasSeparator, joinPath } from "./list-rules";
+import { hasSeparator, joinPath } from "../list-rules";
 import { useEffect, useRef, useState } from "react";
+import { BUILDS_FOLDER_NAME } from "../list/FolderPath";
 import type { JSX } from "react";
 import { NameHint } from "./NameHint";
 
 interface EntryFormProps {
-  /** Text of the submit button, for example `Rename`. */
-  readonly label: string;
-  /** Accessible name of the form, for example `Rename My build`. */
+  /** Accessible name of the form: the title of the upstream popup, for example `Rename Build`. */
   readonly title: string;
+  /** Label of the name box. */
+  readonly nameLabel: string;
   readonly initialName: string;
   readonly initialFolder: string;
   /** Paths of the folders that the entry can go into. */
@@ -23,10 +24,10 @@ interface EntryFormProps {
   readonly onCancel: () => void;
 }
 
-/** The name and the folder of a saved build or folder. */
+/** The name and the folder of a saved build or folder, for a rename or a copy. */
 function EntryForm({
-  label,
   title,
+  nameLabel,
   initialName,
   initialFolder,
   folders,
@@ -53,7 +54,7 @@ function EntryForm({
       }}
     >
       <label>
-        New name
+        {nameLabel}
         <input
           ref={nameRef}
           type="text"
@@ -71,7 +72,7 @@ function EntryForm({
             setFolder(event.target.value);
           }}
         >
-          <option value="">All builds</option>
+          <option value="">{BUILDS_FOLDER_NAME}</option>
           {folders.map((candidate) => (
             <option key={candidate} value={candidate}>
               {candidate}
@@ -80,7 +81,7 @@ function EntryForm({
         </select>
       </label>
       <button type="submit" disabled={busy || unchanged || separated || name.trim() === ""}>
-        {label}
+        Save
       </button>
       <button type="button" onClick={onCancel}>
         Cancel

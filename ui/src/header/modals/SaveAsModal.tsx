@@ -8,7 +8,7 @@ import { folderOf, hasSeparator, joinPath, nameOf } from "./builds/list-rules";
 import type { FolderSortMode } from "./SaveAsFolderBrowser";
 import type { JSX } from "react";
 import { Modal } from "./Modal";
-import { NameHint } from "./builds/NameHint";
+import { NameHint } from "./builds/forms/NameHint";
 import { SaveAsFolderBrowser } from "./SaveAsFolderBrowser";
 import type { SavedBuildList } from "../../backend/types";
 import type { SavedBuilds } from "../../state/saved-builds/use-saved-builds";
@@ -54,7 +54,7 @@ function targetState(
 
 /** Upstream `Build:OpenSaveAsPopup`: saves the active build under a new name and folder. */
 function SaveAsModal({ savedBuilds, activeBuildName, onClose }: SaveAsModalProps): JSX.Element {
-  const { list, loaded, error, busy, change } = useSavedList(savedBuilds.list);
+  const { list, loaded, banner, busy, change } = useSavedList(savedBuilds.list);
   const [name, setName] = useState(nameOf(activeBuildName ?? ""));
   const [folder, setFolder] = useState(folderOf(activeBuildName ?? ""));
   const [sort, setSort] = useState<FolderSortMode>("name");
@@ -101,9 +101,9 @@ function SaveAsModal({ savedBuilds, activeBuildName, onClose }: SaveAsModalProps
         {target.duplicate && (
           <p className="muted">A build with that name already exists in this folder.</p>
         )}
-        {error !== "" && (
+        {banner !== undefined && (
           <p role="alert" className="banner error">
-            {error}
+            {banner.message}
           </p>
         )}
         <SaveAsFolderBrowser

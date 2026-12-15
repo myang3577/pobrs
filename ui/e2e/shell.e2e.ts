@@ -13,11 +13,11 @@ import {
   makeDirtyViaBandit,
   openLoadedBuild,
   openTab,
-  saveBuildAs,
   submitImportText,
   switchGame,
   triggerNewBuild,
 } from "./support";
+import { clickBuildsToolbar, openSavedBuild, saveBuildAs, savedBuildRow } from "./saved-builds";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -77,7 +77,7 @@ test("guards Import and Saved Build Load when dirty with Cancel and Discard", as
 
   await page.getByRole("button", { name: "Builds" }).click();
   const buildsDialog = page.getByRole("dialog", { name: "Saved builds" });
-  await buildsDialog.getByRole("button", { name: "Load saved-clean" }).click();
+  await openSavedBuild(buildsDialog, "saved-clean");
   await expect(discardDialog).toBeVisible();
   await discardDialog.getByRole("button", { name: "Don't Save" }).click();
 
@@ -102,7 +102,7 @@ test("supports Saved Builds CRUD across games", async ({ page }) => {
 
   await page.getByRole("button", { name: "Builds" }).click();
   const dialog = page.getByRole("dialog", { name: "Saved builds" });
-  await dialog.getByRole("button", { name: "Load jugg-base" }).click();
+  await openSavedBuild(dialog, "jugg-base");
   await expect(page.getByRole("button", { exact: true, name: "PoE 1" })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -111,12 +111,14 @@ test("supports Saved Builds CRUD across games", async ({ page }) => {
   await expect(page.getByLabel("Build notes")).toHaveValue("Saved PoE 1 notes");
 
   await page.getByRole("button", { name: "Builds" }).click();
-  await dialog.getByRole("button", { exact: true, name: "Delete sorc-base" }).click();
-  await dialog.getByRole("button", { name: "Cancel delete sorc-base" }).click();
-  await expect(dialog.getByText("sorc-base")).toBeVisible();
-  await dialog.getByRole("button", { exact: true, name: "Delete sorc-base" }).click();
-  await dialog.getByRole("button", { name: "Confirm delete sorc-base" }).click();
-  await expect(dialog.getByText("sorc-base")).toBeHidden();
+  await savedBuildRow(dialog, "sorc-base").click();
+  await clickBuildsToolbar(dialog, "Delete");
+  const question = dialog.getByRole("group", { name: "Confirm Delete" });
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await expect(savedBuildRow(dialog, "sorc-base")).toBeVisible();
+  await clickBuildsToolbar(dialog, "Delete");
+  await question.getByRole("button", { name: "Delete" }).click();
+  await expect(savedBuildRow(dialog, "sorc-base")).toBeHidden();
   await dialog.getByRole("button", { name: "Close" }).click();
 });
 

@@ -14,11 +14,11 @@ import {
   openLoadedPoe2Build,
   openTab,
   readText,
-  saveBuildAs,
   searchAndClickTreeNode,
 } from "../support";
 import { expect, test } from "@playwright/test";
 import { openLethalPrideSearch } from "./timeless-support";
+import { saveBuildAs } from "../saved-builds";
 
 const RADIUS_JEWEL_TEXT = [
   "Rarity: UNIQUE",

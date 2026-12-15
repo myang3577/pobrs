@@ -9,10 +9,12 @@ import {
   useUnsavedGuard,
 } from "../saved-builds/use-unsaved-guard";
 import { useCallback, useState } from "react";
+import type { DialogBanner } from "../../header/modals/builds/use-saved-list";
 import type { ImportTabProps } from "../../tabs/import/ImportTab";
 import type { Tab } from "../../workspace/Workspace";
 import type { UnsavedGuard } from "../saved-builds/use-unsaved-guard";
 import type { Workbench } from "../use-workbench";
+import { errorMessage } from "../../backend/ipc";
 import { useAllocMode } from "../../tree/path/use-tree-path";
 import { useAppShortcuts } from "./use-app-shortcuts";
 
@@ -46,7 +48,6 @@ interface ShellContext {
 interface ImportActions {
   readonly handleImport: ImportTabProps["onImport"];
   readonly handleCompareImport: ImportTabProps["onCompare"];
-  readonly handleImportFile: (path: string) => void;
   /** Whether the import box takes the focus when the Import/Export tab shows. */
   readonly focusImport: boolean;
   readonly handleImportFocused: () => void;
@@ -61,10 +62,16 @@ interface ShellActions {
   /** Runs an action that replaces the build, after the question about unsaved changes. */
   readonly replaceBuild: (action: () => Promise<void>) => void;
   readonly handleGuardedLoad: (name: string) => void;
+  /**
+   * Opens a build XML file after the unsaved-changes question, then reopens Builds with its result.
+   */
+  readonly handleGuardedImportFile: (path: string) => void;
   readonly handleSwitchGame: (game: Game) => void;
   readonly handleNewBuild: () => void;
   /** Whether the Saved builds dialog is open. */
   readonly buildsOpen: boolean;
+  /** Banner to show when the Saved builds dialog opens after a guarded XML open. */
+  readonly buildsBanner: DialogBanner | undefined;
   readonly handleBuildsOpenChange: (open: boolean) => void;
   /** Whether a load drops changes of the active build. */
   readonly hasUnsavedChanges: () => boolean;
@@ -97,13 +104,19 @@ function importActions(
         replaceBuild(run);
       }
     },
-    handleImportFile: (path) => {
-      replaceBuild(async () => workbench.handleImportFile(path));
-    },
     handleImportFocused: () => {
       setFocusImport(false);
     },
   };
+}
+
+/** Imports a build XML file and returns the banner to show in the Saved builds dialog. */
+async function importXmlBanner(workbench: Workbench, path: string): Promise<DialogBanner> {
+  try {
+    return { kind: "notice", message: await workbench.handleImportFile(path) };
+  } catch (error_) {
+    return { kind: "error", message: errorMessage(error_) };
+  }
 }
 
 /** The build file actions of the app shell and the keys of upstream `Build.lua`. */
@@ -111,6 +124,7 @@ function useShellActions(context: ShellContext): ShellActions {
   const { workbench, game, setTab } = context;
   const guard = useUnsavedGuard(workbench.build?.is_dirty ?? false);
   const [buildsOpen, setBuildsOpen] = useState(false);
+  const [buildsBanner, setBuildsBanner] = useState<DialogBanner>();
   const [focusImport, setFocusImport] = useState(false);
   const alloc = useShellAllocMode(
     game,
@@ -136,9 +150,21 @@ function useShellActions(context: ShellContext): ShellActions {
   });
   return {
     ...alloc,
+    buildsBanner,
     buildsOpen,
     guard,
-    handleBuildsOpenChange: setBuildsOpen,
+    handleBuildsOpenChange: (open) => {
+      if (!open) {
+        setBuildsBanner(undefined);
+      }
+      setBuildsOpen(open);
+    },
+    handleGuardedImportFile: (path) => {
+      replaceBuild(async () => {
+        setBuildsBanner(await importXmlBanner(workbench, path));
+        setBuildsOpen(true);
+      });
+    },
     handleGuardedLoad: (name) => {
       replaceBuild(async () => workbench.savedBuilds.loadWithBanner(name));
     },
