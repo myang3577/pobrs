@@ -22,7 +22,7 @@ function PassiveTooltipHeader({ node, allocatedMastery }: PassiveTooltipHeaderPr
   const { manifest } = useAssetManifest();
   const keys = resolvePassiveHeaderKeys(manifest, node, {
     allocatedMastery,
-    oracle: node.unlock_constraint === true,
+    oracle: node.unlock_ascendancy !== undefined,
   });
   return (
     <ThreeSliceHeader className="tree-tooltip-header" keys={keys}>

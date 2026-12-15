@@ -131,18 +131,27 @@ function standaloneAsset(
   };
 }
 
+/**
+ * The connector art name prefix of the tree version (upstream `connectionArt`), such as
+ * `Character`. `PoE` 2 trees before 0.4 have none.
+ */
+function connectionArt(sprites: TreeSprites, kind: "ascendancy" | "default"): string {
+  return sprites.art.connection_art[kind] ?? "";
+}
+
 function poe2ConnectorAsset(
   sprites: TreeSprites,
   suffix: string,
   ascendancy: boolean,
 ): ConnectorAsset | undefined {
   if (ascendancy) {
-    const ascAsset = standaloneAsset(sprites, `CharacterAscendancy${suffix}`, UNIT_SCALE);
+    const ascKey = `${connectionArt(sprites, "ascendancy")}${suffix}`;
+    const ascAsset = standaloneAsset(sprites, ascKey, UNIT_SCALE);
     if (ascAsset !== undefined) {
       return ascAsset;
     }
   }
-  return standaloneAsset(sprites, `Character${suffix}`, UNIT_SCALE);
+  return standaloneAsset(sprites, `${connectionArt(sprites, "default")}${suffix}`, UNIT_SCALE);
 }
 
 /** Resolves a straight line connector sprite for `state`, or `undefined` when absent or pending. */

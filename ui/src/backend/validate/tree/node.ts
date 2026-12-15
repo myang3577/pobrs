@@ -109,15 +109,30 @@ function parseNodeChoice(value: unknown, command: string): Pick<TreeNodeView, "c
   return { choice: parseChoiceOfKind(expectRecord(value, command, "choice"), command) };
 }
 
+/** The frame art of a `PoE` 2 node whose frame differs from the frame of its node type. */
+function parseNodeOverlay(value: unknown, command: string): Pick<TreeNodeView, "node_overlay"> {
+  if (value === undefined || value === null) {
+    return {};
+  }
+  const obj = expectRecord(value, command, "node_overlay");
+  return {
+    node_overlay: {
+      alloc: expectString(obj, "alloc", command),
+      path: expectString(obj, "path", command),
+      unalloc: expectString(obj, "unalloc", command),
+    },
+  };
+}
+
 /** The `PoE` 2 unlock constraint: its nodes, and whether it selects the Oracle art. */
 function parseUnlockConstraint(
   obj: JsonObject,
   command: string,
-): Pick<TreeNodeView, "unlock_constraint" | "unlock_nodes"> {
-  const unlockConstraint = parseOptionalBoolean(obj, "unlock_constraint", command);
+): Pick<TreeNodeView, "unlock_ascendancy" | "unlock_nodes"> {
+  const unlockAscendancy = expectNullableString(obj, "unlock_ascendancy", command) ?? undefined;
   const unlockNodes = parseOptionalNumberArray(obj, "unlock_nodes", command);
   return {
-    ...(unlockConstraint !== undefined && { unlock_constraint: unlockConstraint }),
+    ...(unlockAscendancy !== undefined && { unlock_ascendancy: unlockAscendancy }),
     ...(unlockNodes !== undefined && { unlock_nodes: unlockNodes }),
   };
 }
@@ -131,15 +146,18 @@ function parseNodeMetadata(obj: JsonObject, command: string): Partial<TreeNodeVi
   const activeIcon = expectNullableString(obj, "active_icon", command) ?? undefined;
   const activeEffectImage = expectNullableString(obj, "active_effect_image", command) ?? undefined;
   const isExpansionSocket = parseOptionalBoolean(obj, "is_expansion_socket", command);
+  const containJewelSocket = parseOptionalBoolean(obj, "contain_jewel_socket", command);
   return {
     ...(activeEffectImage !== undefined && { active_effect_image: activeEffectImage }),
     ...(activeIcon !== undefined && { active_icon: activeIcon }),
+    ...(containJewelSocket !== undefined && { contain_jewel_socket: containJewelSocket }),
     ...(flavourText !== undefined && { flavour_text: flavourText }),
     ...(icon !== undefined && { icon }),
     ...(inactiveIcon !== undefined && { inactive_icon: inactiveIcon }),
     ...(isExpansionSocket !== undefined && { is_expansion_socket: isExpansionSocket }),
     ...(recipe !== undefined && { recipe }),
     ...(reminderText !== undefined && { reminder_text: reminderText }),
+    ...parseNodeOverlay(obj["node_overlay"], command),
     ...parseUnlockConstraint(obj, command),
     ...parseVariantRequirement(obj, command),
   };

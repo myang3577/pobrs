@@ -45,6 +45,19 @@ describe(parseTreeNodeView, () => {
     ).toThrow("node_id");
   });
 
+  it("reads the frame art of a PoE 2 node", () => {
+    const node_overlay = {
+      alloc: "OracleFrameAllocated",
+      path: "OracleFrameCanAllocate",
+      unalloc: "OracleFrameUnallocated",
+    };
+    const oracle = { ...SOCKET, node_overlay };
+    expect(parseTreeNodeView(oracle, COMMAND, 0)).toStrictEqual(oracle);
+    expect(() =>
+      parseTreeNodeView({ ...SOCKET, node_overlay: { alloc: "A", path: "P" } }, COMMAND, 0),
+    ).toThrow("unalloc");
+  });
+
   it("reads the class that a PoE 1 class start offers", () => {
     const start = { ...SOCKET, choice: { class_name: "Shadow", kind: "class" }, kind: "start" };
     expect(parseTreeNodeView(start, COMMAND, 0)).toStrictEqual(start);

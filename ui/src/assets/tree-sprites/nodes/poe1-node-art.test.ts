@@ -1,33 +1,13 @@
 // Upstream sprite sizes and node ids read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
-import type { FrameState, NodeArtInput } from "./node-art";
 import { describe, expect, it } from "vitest";
-import { manifestOf, poe1Sprites, poe2Sprites, treeNode } from "./sprite-fixtures";
+import { artInput as input, poe1Sprites, treeNode } from "../sprite-fixtures";
 import { poe1AscendancyArt, poe1JewelSocket, poe1NodeArt } from "./poe1-node-art";
-import { poe2JewelSocket, poe2NodeArt } from "./poe2-node-art";
-import type { TreeNodeView } from "../../backend/types";
+import { versionArtOf } from "../version-fixtures";
 
-const POE1 = manifestOf("poe1", poe1Sprites());
-const POE2 = manifestOf("poe2", poe2Sprites());
+const POE1 = versionArtOf("poe1", poe1Sprites());
 const ICON = "Art/2DArt/SkillIcons/passives/2handeddamage.png";
-const POE2_ICON = "Art/2DArt/SkillIcons/passives/LightningDamagenode.dds";
-
-function input(
-  node: TreeNodeView,
-  state: FrameState,
-  extra: Partial<NodeArtInput> = {},
-): NodeArtInput {
-  return {
-    allocated: state === "alloc",
-    anointed: false,
-    clusterSocket: false,
-    connected: false,
-    node,
-    state,
-    ...extra,
-  };
-}
 
 describe("poE 1 node art", () => {
   it("picks active or inactive icons and the frame of each state", () => {
@@ -216,53 +196,5 @@ describe("poE 1 node art", () => {
     const art = poe1NodeArt(POE1, input(missing, "alloc"));
     expect(art.icon).toBeUndefined();
     expect(art.frame).toBeUndefined();
-  });
-});
-
-describe("poE 2 node art", () => {
-  it("uses skills or disabled skills icons with the upstream target sizes", () => {
-    const normal = treeNode(1, { icon: POE2_ICON });
-    expect(poe2NodeArt(POE2, input(normal, "alloc"))).toMatchObject({
-      frame: { category: "groupBackground", key: "PSSkillFrameActive", radius: 54 },
-      icon: { category: "skills", key: POE2_ICON, radius: 37 },
-    });
-    const notable = treeNode(2, { icon: POE2_ICON, kind: "notable" });
-    expect(poe2NodeArt(POE2, input(notable, "unalloc"))).toMatchObject({
-      frame: { key: "NotableFrameUnallocated", radius: 80 },
-      icon: { category: "skillsDisabled", radius: 54 },
-    });
-  });
-
-  it("uses the frames of the ascendancy and the middle emblem of its start", () => {
-    const node = treeNode(3, { ascendancy_name: "Pathfinder", icon: POE2_ICON });
-    expect(poe2NodeArt(POE2, input(node, "alloc")).frame).toStrictEqual({
-      category: "groupBackground",
-      key: "PathfinderFrameSmallAllocated",
-      radius: 80,
-    });
-    const start = treeNode(4, { ascendancy_name: "Pathfinder", kind: "start" });
-    expect(poe2NodeArt(POE2, input(start, "alloc")).frame?.key).toBe("AscendancyMiddle");
-    const classStart = treeNode(5, { kind: "start" });
-    expect(poe2NodeArt(POE2, input(classStart, "alloc"))).toStrictEqual({
-      clipIcon: false,
-      hidden: true,
-    });
-  });
-
-  it("shows the socketed jewel by exact unique name first, then longest base name in header", () => {
-    const socket = treeNode(6, { kind: "socket" });
-    const unique = poe2NodeArt(POE2, input(socket, "alloc", { jewel: "Megalomaniac\nDiamond" }));
-    expect(unique).toMatchObject({
-      frame: { key: "JewelFrameAllocated", radius: 76 },
-      jewel: { category: "jewelSockets", key: "Megalomaniac" },
-    });
-    expect(poe2JewelSocket(POE2, "Rarity: Rare\nGlyph Hope\nRuby")).toBe("Ruby");
-    expect(
-      poe2JewelSocket(
-        POE2,
-        "Rarity: MAGIC\nShimmering Time-Lost Sapphire of the Clouds\n--------\nRuby mod",
-      ),
-    ).toBe("Time-Lost Sapphire");
-    expect(poe2JewelSocket(POE2, "Emerald")).toBeUndefined();
   });
 });

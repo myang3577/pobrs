@@ -7,6 +7,7 @@ import type {
   TreeClassBackgroundView,
   TreeGraphView,
   TreeGroupBackgroundView,
+  TreeImageNodeView,
 } from "../../types";
 import {
   expectArray,
@@ -16,6 +17,7 @@ import {
   expectRecord,
   expectString,
   invalidResponse,
+  parseNumberArray,
   parseStringArray,
 } from "../primitives";
 import { parseAttributeOptions } from "./node-choices";
@@ -119,6 +121,29 @@ function parseClassBackgrounds(
   );
 }
 
+function parseImageNode(entry: unknown, command: string, idx: number): TreeImageNodeView {
+  const obj = expectRecord(entry, command, `image_nodes[${idx}]`);
+  return {
+    image: expectString(obj, "image", command),
+    ...(obj["unlock_nodes"] !== undefined && {
+      unlock_nodes: parseNumberArray(obj, "unlock_nodes", command),
+    }),
+    x: expectNumber(obj, "x", command),
+    y: expectNumber(obj, "y", command),
+  };
+}
+
+function parseImageNodes(obj: JsonObject, command: string): Pick<TreeGraphView, "image_nodes"> {
+  if (obj["image_nodes"] === undefined) {
+    return {};
+  }
+  return {
+    image_nodes: expectArray(obj, "image_nodes", command).map((entry, idx) =>
+      parseImageNode(entry, command, idx),
+    ),
+  };
+}
+
 function parseTattoo(value: unknown, command: string): TattooView {
   const obj = expectRecord(value, command, "tattoo");
   return {
@@ -210,6 +235,7 @@ function parseOptionalTreeGraphView(value: unknown, command: string): TreeGraphV
     ...(classBackgrounds !== undefined && { class_backgrounds: classBackgrounds }),
     edges: expectArray(obj, "edges", command).map((edge, idx) => parseEdge(edge, command, idx)),
     ...(groupBackgrounds !== undefined && { group_backgrounds: groupBackgrounds }),
+    ...parseImageNodes(obj, command),
     nodes: expectArray(obj, "nodes", command).map((node, idx) =>
       parseTreeNodeView(node, command, idx),
     ),

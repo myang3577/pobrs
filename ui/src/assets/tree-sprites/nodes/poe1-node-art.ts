@@ -5,9 +5,9 @@
 /* oxlint-disable eslint/no-ternary */
 
 import type { FrameState, NodeArt, NodeArtInput } from "./node-art";
-import type { GameAssetManifest, TreeNodeKind, TreeNodeView } from "../../backend/types";
+import type { TreeNodeKind, TreeNodeView, TreeVersionArt } from "../../../backend/types";
 import { categoryWith, containsWholePhrase, frameSuffix, itemHeaderLines, refIn } from "./node-art";
-import type { SpriteRef } from "./sprite-art";
+import type { SpriteRef } from "../sprite-art";
 
 /** Class art of each `PoE` 1 class start node, by upstream node name (`classArt` upstream). */
 const START_ART: Readonly<Record<string, string>> = {
@@ -73,10 +73,8 @@ const BLOODLINE_CATEGORIES: Readonly<Record<string, string>> = {
 };
 
 /** The ascendancy art categories: the `*Bloodline` sheets, then `ascendancy`. */
-function ascendancyCategories(manifest: GameAssetManifest): readonly string[] {
-  const bloodlines = Object.keys(manifest.tree_sprites).filter((category) =>
-    category.endsWith("Bloodline"),
-  );
+function ascendancyCategories(art: TreeVersionArt): readonly string[] {
+  const bloodlines = Object.keys(art.sprites).filter((category) => category.endsWith("Bloodline"));
   return [...bloodlines, "ascendancy"];
 }
 
@@ -89,19 +87,19 @@ function classesKey(ascendancy: string): string {
  * The category of the node frames of the ascendancy: its explicit bloodline sheet from upstream
  * `bloodlineSpriteTypes` when present, else standard `ascendancy`.
  */
-function ascendancyCategory(manifest: GameAssetManifest, ascendancy: string): string {
+function ascendancyCategory(art: TreeVersionArt, ascendancy: string): string {
   const normalized = ascendancy.replaceAll(/[^A-Za-z0-9]/gu, "").toLowerCase();
   const category = BLOODLINE_CATEGORIES[normalized];
-  if (category !== undefined && manifest.tree_sprites[category] !== undefined) {
+  if (category !== undefined && art.sprites[category] !== undefined) {
     return category;
   }
   return "ascendancy";
 }
 
 /** The `Classes<Name>` background art of an ascendancy. */
-function poe1AscendancyArt(manifest: GameAssetManifest, ascendancy: string): SpriteRef | undefined {
+function poe1AscendancyArt(art: TreeVersionArt, ascendancy: string): SpriteRef | undefined {
   const key = classesKey(ascendancy);
-  const category = categoryWith(manifest, ascendancyCategories(manifest), key);
+  const category = categoryWith(art, ascendancyCategories(art), key);
   if (category === undefined) {
     return undefined;
   }
@@ -155,33 +153,34 @@ function isCharmSocket(node: TreeNodeView): boolean {
   return node.name === "Charm Socket" || node.ascendancy_name === "Primalist";
 }
 
-function charmSocketArt(manifest: GameAssetManifest, input: NodeArtInput): NodeArt {
+function charmSocketArt(art: TreeVersionArt, input: NodeArtInput): NodeArt {
   const { state } = input;
   const frame =
-    refIn(manifest, "frame", `AzmeriJewelFrame${frameSuffix(state, "Unallocated")}`) ??
-    refIn(manifest, "azmeriBloodline", `CharmFrame${frameSuffix(state, "Normal")}`) ??
-    refIn(manifest, "frame", `JewelFrame${frameSuffix(state, "Unallocated")}`);
+    refIn(art, "frame", `AzmeriJewelFrame${frameSuffix(state, "Unallocated")}`) ??
+    refIn(art, "azmeriBloodline", `CharmFrame${frameSuffix(state, "Normal")}`) ??
+    refIn(art, "frame", `JewelFrame${frameSuffix(state, "Unallocated")}`);
   const jewelKey =
     input.allocated && input.jewel !== undefined ? poe1JewelSocket(input.jewel, false) : undefined;
-  const jewel = refIn(manifest, "jewel", jewelKey) ?? refIn(manifest, "azmeriBloodline", jewelKey);
+  const jewel = refIn(art, "jewel", jewelKey) ?? refIn(art, "azmeriBloodline", jewelKey);
   return { clipIcon: false, frame, jewel };
 }
 
-function startArt(manifest: GameAssetManifest, input: NodeArtInput): NodeArt {
+function startArt(art: TreeVersionArt, input: NodeArtInput): NodeArt {
   const { node } = input;
   if (node.ascendancy_name !== null) {
-    const category = ascendancyCategory(manifest, node.ascendancy_name);
-    return { clipIcon: false, frame: refIn(manifest, category, "AscendancyMiddle") };
+    const category = ascendancyCategory(art, node.ascendancy_name);
+    return { clipIcon: false, frame: refIn(art, category, "AscendancyMiddle") };
   }
-  const art = START_ART[node.name.toUpperCase()];
-  const key = input.allocated && art !== undefined ? art : "PSStartNodeBackgroundInactive";
-  return { clipIcon: false, frame: refIn(manifest, "startNode", key) };
+  const classArt = START_ART[node.name.toUpperCase()];
+  const key =
+    input.allocated && classArt !== undefined ? classArt : "PSStartNodeBackgroundInactive";
+  return { clipIcon: false, frame: refIn(art, "startNode", key) };
 }
 
-function socketArt(manifest: GameAssetManifest, input: NodeArtInput): NodeArt {
+function socketArt(art: TreeVersionArt, input: NodeArtInput): NodeArt {
   const { node, state, clusterSocket } = input;
   if (isCharmSocket(node)) {
-    return charmSocketArt(manifest, input);
+    return charmSocketArt(art, input);
   }
   // Upstream `PassiveTreeView.lua:864`: Putrid Seed (Blightcore) uses normal frames even in an
   // Expansion socket.
@@ -196,38 +195,38 @@ function socketArt(manifest: GameAssetManifest, input: NodeArtInput): NodeArt {
     : `JewelFrame${frameSuffix(state, "Unallocated")}`;
   const jewel =
     input.allocated && input.jewel !== undefined
-      ? refIn(manifest, "jewel", poe1JewelSocket(input.jewel, useAltSocket))
+      ? refIn(art, "jewel", poe1JewelSocket(input.jewel, useAltSocket))
       : undefined;
-  return { clipIcon: false, frame: refIn(manifest, "frame", frameKey), jewel };
+  return { clipIcon: false, frame: refIn(art, "frame", frameKey), jewel };
 }
 
-function masteryArt(manifest: GameAssetManifest, input: NodeArtInput): NodeArt {
+function masteryArt(art: TreeVersionArt, input: NodeArtInput): NodeArt {
   const { node } = input;
   if (node.mastery_effects.length === 0) {
-    return { clipIcon: false, icon: refIn(manifest, "mastery", node.icon) };
+    return { clipIcon: false, icon: refIn(art, "mastery", node.icon) };
   }
   const inactive = node.inactive_icon ?? node.icon;
   if (input.allocated) {
     return {
       clipIcon: false,
-      effect: refIn(manifest, "masteryActiveEffect", node.active_effect_image),
-      icon: refIn(manifest, "masteryActiveSelected", node.active_icon ?? node.icon),
+      effect: refIn(art, "masteryActiveEffect", node.active_effect_image),
+      icon: refIn(art, "masteryActiveSelected", node.active_icon ?? node.icon),
     };
   }
   if (input.connected || input.state !== "unalloc") {
-    return { clipIcon: false, icon: refIn(manifest, "masteryConnected", inactive) };
+    return { clipIcon: false, icon: refIn(art, "masteryConnected", inactive) };
   }
-  return { clipIcon: false, icon: refIn(manifest, "masteryInactive", inactive) };
+  return { clipIcon: false, icon: refIn(art, "masteryInactive", inactive) };
 }
 
 function ascendancyFrame(
-  manifest: GameAssetManifest,
+  art: TreeVersionArt,
   node: TreeNodeView,
   state: FrameState,
 ): SpriteRef | undefined {
   const size = node.kind === "normal" ? "Small" : "Large";
-  const category = ascendancyCategory(manifest, node.ascendancy_name ?? "");
-  return refIn(manifest, category, `AscendancyFrame${size}${frameSuffix(state, "Normal")}`);
+  const category = ascendancyCategory(art, node.ascendancy_name ?? "");
+  return refIn(art, category, `AscendancyFrame${size}${frameSuffix(state, "Normal")}`);
 }
 
 /** The `PSSkillFrame` suffix of each state. */
@@ -237,38 +236,35 @@ const SKILL_FRAME_SUFFIX: Readonly<Record<FrameState, string>> = {
   unalloc: "",
 };
 
-function skillFrame(manifest: GameAssetManifest, input: NodeArtInput): SpriteRef | undefined {
+function skillFrame(art: TreeVersionArt, input: NodeArtInput): SpriteRef | undefined {
   const { node, state } = input;
   if (node.ascendancy_name !== null) {
-    return ascendancyFrame(manifest, node, state);
+    return ascendancyFrame(art, node, state);
   }
   if (node.kind === "normal") {
-    return refIn(manifest, "frame", `PSSkillFrame${SKILL_FRAME_SUFFIX[state]}`);
+    return refIn(art, "frame", `PSSkillFrame${SKILL_FRAME_SUFFIX[state]}`);
   }
   const suffix = frameSuffix(state, "Unallocated");
   if (node.kind === "keystone") {
-    return refIn(manifest, "frame", `KeystoneFrame${suffix}`);
+    return refIn(art, "frame", `KeystoneFrame${suffix}`);
   }
   // Upstream shows blighted frames on anointed notables.
   const prefix = input.anointed ? "BlightedNotableFrame" : "NotableFrame";
-  return (
-    refIn(manifest, "frame", `${prefix}${suffix}`) ??
-    refIn(manifest, "frame", `NotableFrame${suffix}`)
-  );
+  return refIn(art, "frame", `${prefix}${suffix}`) ?? refIn(art, "frame", `NotableFrame${suffix}`);
 }
 
-function skillArt(manifest: GameAssetManifest, input: NodeArtInput): NodeArt {
+function skillArt(art: TreeVersionArt, input: NodeArtInput): NodeArt {
   const { node } = input;
   const activity = input.allocated ? "Active" : "Inactive";
   return {
     clipIcon: true,
-    effect: refIn(manifest, "tattooActiveEffect", node.active_effect_image),
-    frame: skillFrame(manifest, input),
-    icon: refIn(manifest, `${node.kind}${activity}`, node.icon),
+    effect: refIn(art, "tattooActiveEffect", node.active_effect_image),
+    frame: skillFrame(art, input),
+    icon: refIn(art, `${node.kind}${activity}`, node.icon),
   };
 }
 
-type ArtPicker = (manifest: GameAssetManifest, input: NodeArtInput) => NodeArt;
+type ArtPicker = (art: TreeVersionArt, input: NodeArtInput) => NodeArt;
 
 const ART_PICKERS: Readonly<Record<TreeNodeKind, ArtPicker>> = {
   keystone: skillArt,
@@ -280,8 +276,8 @@ const ART_PICKERS: Readonly<Record<TreeNodeKind, ArtPicker>> = {
 };
 
 /** The `PoE` 1 sprites of a node, as upstream `PassiveTreeView.lua` picks them. */
-function poe1NodeArt(manifest: GameAssetManifest, input: NodeArtInput): NodeArt {
-  return ART_PICKERS[input.node.kind](manifest, input);
+function poe1NodeArt(art: TreeVersionArt, input: NodeArtInput): NodeArt {
+  return ART_PICKERS[input.node.kind](art, input);
 }
 
 export { poe1AscendancyArt, poe1JewelSocket, poe1NodeArt };

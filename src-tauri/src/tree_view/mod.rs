@@ -1,6 +1,7 @@
 //! Compact passive tree graph for the UI canvas.
 
 mod ascendancies;
+mod image_nodes;
 mod node_choices;
 mod node_tooltip;
 #[cfg(test)]
@@ -12,11 +13,14 @@ use std::f64::consts::TAU;
 use pob_app::{expansion_socket_max_size, fixed_jewel_radii, is_child_expansion_socket};
 use pob_core::Game;
 use pob_core::tree_annotations::NodeGrantedSkill;
-use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeGroup, TreeNode, VariantRequirement};
+use pob_data_gen::tree::{
+    NodeKind, NodeOverlay, PassiveTreeData, TreeGroup, TreeNode, VariantRequirement,
+};
 use serde::Serialize;
 use tauri::State;
 
 use self::ascendancies::{AscendancyView, ascendancy_views};
+use self::image_nodes::{TreeImageNodeView, image_node_views};
 use self::node_choices::add_node_choices;
 pub(crate) use self::node_choices::{AttributeOptionView, NodeChoice, TattooView};
 pub(crate) use self::node_tooltip::add_text_tooltips;
@@ -128,16 +132,19 @@ pub struct TreeNodeView {
     /// Background effect art drawn behind an allocated mastery or cluster.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_effect_image: Option<String>,
+    /// Frame art of a `PoE` 2 node whose frame differs from the frame of its node type.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub node_overlay: Option<NodeOverlay>,
     /// Reminder lines shown under the stats in the node tooltip.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reminder_text: Vec<String>,
     /// Flavour lines shown at the end of the node tooltip.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub flavour_text: Vec<String>,
-    /// Whether the node has a `PoE` 2 Oracle unlock constraint, which selects the Oracle tooltip
-    /// art (`PassiveTreeView:AddNodeName`).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub unlock_constraint: bool,
+    /// Ascendancy of a `PoE` 2 Oracle unlock constraint (upstream `unlockConstraint.ascendancy`).
+    /// It selects the Oracle tooltip art (`PassiveTreeView:AddNodeName`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unlock_ascendancy: Option<String>,
     /// Nodes that a path to this `PoE` 2 node needs allocated first (upstream
     /// `unlockConstraint.nodes`). The tooltip names the ones that the spec lacks.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -145,6 +152,10 @@ pub struct TreeNodeView {
     /// Whether the node is an outer cluster (expansion) jewel socket (`PoE` 1).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub is_expansion_socket: bool,
+    /// Whether a `PoE` 2 notable holds a jewel (upstream `containJewelSocket`). It draws as a
+    /// socket.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub contain_jewel_socket: bool,
     /// The variant of a multiple-choice node that the node needs to show (`PoE` 2).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub variant_requirement: Option<VariantRequirement>,
@@ -219,6 +230,9 @@ pub struct TreeGraphView {
     /// Positioned class and ascendancy backgrounds (`PoE` 2). Empty when absent.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub class_backgrounds: Vec<TreeClassBackgroundView>,
+    /// The art of the image-only nodes (`PoE` 2). Empty when absent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub image_nodes: Vec<TreeImageNodeView>,
     /// Ascendancies and bloodlines that the user can select.
     pub ascendancies: Vec<AscendancyView>,
     /// The different lists of tattoos and runegrafts that nodes accept (`PoE` 1).
@@ -261,11 +275,20 @@ fn orbit_radius(game: Game, orbit: u32) -> f64 {
 }
 
 pub(crate) fn node_position(game: Game, group: &TreeGroup, node: &TreeNode) -> (f64, f64) {
-    let orbit = node.orbit.unwrap_or(0) as usize;
+    orbit_position(
+        game,
+        group,
+        node.orbit.unwrap_or(0),
+        node.orbit_index.unwrap_or(0),
+    )
+}
+
+/// The position of slot `index` of `orbit` around the center of `group`.
+fn orbit_position(game: Game, group: &TreeGroup, orbit: u32, index: u32) -> (f64, f64) {
     let (radii, slots) = orbit_tables(game);
-    let radius = radii.get(orbit).copied().unwrap_or(0.0);
-    let slot_count = slots.get(orbit).copied().unwrap_or(1);
-    let angle = orbit_angle(slot_count, node.orbit_index.unwrap_or(0));
+    let radius = radii.get(orbit as usize).copied().unwrap_or(0.0);
+    let slot_count = slots.get(orbit as usize).copied().unwrap_or(1);
+    let angle = orbit_angle(slot_count, index);
     (
         radius.mul_add(angle.sin(), group.x),
         radius.mul_add(-angle.cos(), group.y),
@@ -356,6 +379,54 @@ fn is_class_to_ascendancy_edge(first: &TreeNode, second: &TreeNode) -> bool {
         || (second.kind == NodeKind::ClassStart && first.ascendancy_name.is_some())
 }
 
+/// The view of a positioned node of `group`.
+fn node_view(tree: &PassiveTreeData, group: &TreeGroup, node: &TreeNode) -> TreeNodeView {
+    let (x, y) = node_position(tree.game, group, node);
+    let mastery_effects = node
+        .mastery_effect_ids
+        .iter()
+        .filter_map(|&effect_id| {
+            tree.mastery_effect_stats(effect_id)
+                .map(|stats| MasteryEffectView {
+                    id: effect_id,
+                    stats: stats.to_vec(),
+                    unsupported_lines: Vec::new(),
+                })
+        })
+        .collect();
+    TreeNodeView {
+        id: node.id,
+        name: node.name.clone(),
+        x,
+        y,
+        kind: node.kind.into(),
+        ascendancy: node.ascendancy_name.is_some(),
+        ascendancy_name: node.ascendancy_name.clone(),
+        stats: node.stats.clone(),
+        unsupported_lines: Vec::new(),
+        granted_skills: Vec::new(),
+        mastery_effects,
+        recipe: node.recipe.clone(),
+        icon: node.icon.clone(),
+        inactive_icon: node.inactive_icon.clone(),
+        active_icon: node.active_icon.clone(),
+        active_effect_image: node.active_effect_image.clone(),
+        node_overlay: node.node_overlay.clone(),
+        reminder_text: node.reminder_text.clone(),
+        flavour_text: node.flavour_text.clone(),
+        unlock_ascendancy: node
+            .unlock_ascendancy
+            .clone()
+            .filter(|_| !node.unlock_nodes.is_empty()),
+        unlock_nodes: node.unlock_nodes.clone(),
+        is_expansion_socket: tree.game == Game::Poe1
+            && expansion_socket_max_size(node.id).is_some(),
+        contain_jewel_socket: node.contain_jewel_socket,
+        variant_requirement: node.variant_requirement,
+        choice: None,
+    }
+}
+
 /// Builds the graph. Nodes without a group (proxy nodes) are left out, with their edges.
 /// Edges from a class start directly into an ascendancy are omitted because ascendancies are
 /// disconnected from the main tree's starting point.
@@ -373,46 +444,7 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
             let group_id = node.group_id?;
             let group = groups.get(&group_id)?;
             visible_groups.insert(group_id);
-            let (x, y) = node_position(tree.game, group, node);
-            let mastery_effects = node
-                .mastery_effect_ids
-                .iter()
-                .filter_map(|&effect_id| {
-                    tree.mastery_effect_stats(effect_id)
-                        .map(|stats| MasteryEffectView {
-                            id: effect_id,
-                            stats: stats.to_vec(),
-                            unsupported_lines: Vec::new(),
-                        })
-                })
-                .collect();
-            Some(TreeNodeView {
-                id: node.id,
-                name: node.name.clone(),
-                x,
-                y,
-                kind: node.kind.into(),
-                ascendancy: node.ascendancy_name.is_some(),
-                ascendancy_name: node.ascendancy_name.clone(),
-                stats: node.stats.clone(),
-                unsupported_lines: Vec::new(),
-                granted_skills: Vec::new(),
-                mastery_effects,
-                recipe: node.recipe.clone(),
-                icon: node.icon.clone(),
-                inactive_icon: node.inactive_icon.clone(),
-                active_icon: node.active_icon.clone(),
-                active_effect_image: node.active_effect_image.clone(),
-                reminder_text: node.reminder_text.clone(),
-                flavour_text: node.flavour_text.clone(),
-                unlock_constraint: !node.unlock_nodes.is_empty()
-                    && node.unlock_ascendancy.is_some(),
-                unlock_nodes: node.unlock_nodes.clone(),
-                is_expansion_socket: tree.game == Game::Poe1
-                    && expansion_socket_max_size(node.id).is_some(),
-                variant_requirement: node.variant_requirement,
-                choice: None,
-            })
+            Some(node_view(tree, group, node))
         })
         .collect();
     let positioned: HashSet<u32> = nodes.iter().map(|n| n.id).collect();
@@ -450,6 +482,7 @@ pub(crate) fn tree_graph_view(tree: &PassiveTreeData) -> TreeGraphView {
         arcs,
         group_backgrounds,
         class_backgrounds,
+        image_nodes: image_node_views(tree, &groups),
         ascendancies: ascendancy_views(tree),
         tattoo_groups: Vec::new(),
         fixed_jewel_radii: BTreeMap::new(),

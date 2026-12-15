@@ -1,7 +1,7 @@
 // Test fixtures mirror Rust SpriteRect keys (`w`, `h`) and JSON null payloads.
 /* oxlint-disable eslint/id-length, eslint/no-magic-numbers, unicorn/no-null */
 
-import type { ExtraTreeImage, GameAssetManifest, SpriteRect } from "../../types";
+import type { ExtraTreeImage, GameAssetManifest, SpriteRect, TreeVersionArt } from "../../types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Invoke } from "../../ipc-commands";
 import { createIpcClient } from "../../ipc";
@@ -26,18 +26,21 @@ const VALID_EXTRA: ExtraTreeImage = {
   y: -300.25,
 };
 
+const VALID_TREE: TreeVersionArt = {
+  connection_art: {},
+  extra_images: [VALID_EXTRA],
+  images: {},
+  sprites: { normalActive: { "Art/2DArt/SkillIcons/passives/life.png": VALID_RECT } },
+};
+
 const VALID_MANIFEST: GameAssetManifest = {
   ascendancy_portraits: { juggernaut: "portraits/juggernaut.webp" },
   export_hash: "export-sha256-abc",
-  extra_images: [VALID_EXTRA],
   game: "poe1",
   gem_backgrounds: { ArcPlayer: { h: 48, sheet: "gems/bg-0.webp", w: 48, x: 0, y: 0 } },
   gem_icons: { ArcPlayer: { h: 32, sheet: "gems/icons-0.png", w: 32, x: 32, y: 0 } },
   skill_icons: { ArcPlayer: "Art/2DArt/SkillIcons/SorceressArc.dds" },
-  tree_sprites: {
-    normalActive: { "Art/2DArt/SkillIcons/passives/life.png": VALID_RECT },
-  },
-  tree_version: "3_30",
+  trees: { "3_30": VALID_TREE },
   ui_icons: { life_orb: "ui/life_orb.png" },
   upstream_commit: "abc123",
 };
@@ -58,16 +61,22 @@ describe(parseGameAssetManifest, () => {
     const minimal = {
       ascendancy_portraits: {},
       game: "poe2",
-      tree_sprites: {
-        notable: { "icon.png": { h: 32, sheet: "tree/s.webp", w: 32, x: 0, y: 0 } },
+      trees: {
+        "0_5": {
+          connection_art: { default: "Character" },
+          extra_images: [],
+          images: { CharacterOrbit1Active: "tree/0_5/orbits/a.png" },
+          sprites: {
+            skills: { "icon.dds": { h: 32, sheet: "tree/arrays/s.png", w: 32, x: 0, y: 0 } },
+          },
+        },
+        "1_0": { connection_art: {}, extra_images: [], images: {}, sprites: {} },
       },
-      tree_version: "0_5",
       ui_icons: {},
       upstream_commit: "def456",
     };
     expect(parseGameAssetManifest(minimal, COMMAND)).toStrictEqual({
       ...minimal,
-      extra_images: [],
       gem_backgrounds: {},
       gem_icons: {},
       skill_icons: {},
@@ -84,7 +93,7 @@ describe(parseGameAssetManifest, () => {
     ]) {
       const payload = {
         ...VALID_MANIFEST,
-        tree_sprites: { normalActive: { icon: badRect } },
+        trees: { "3_30": { ...VALID_TREE, sprites: { normalActive: { icon: badRect } } } },
       };
       expect(() => parseGameAssetManifest(payload, COMMAND)).toThrow("non-negative safe integer");
     }
@@ -105,10 +114,24 @@ describe(parseGameAssetManifest, () => {
     ).toThrow("expected 'skill_icons.ArcPlayer'");
     expect(() =>
       parseGameAssetManifest(
-        { ...VALID_MANIFEST, extra_images: [{ image: "a.png", x: Number.NaN, y: 0 }] },
+        {
+          ...VALID_MANIFEST,
+          trees: {
+            "3_30": { ...VALID_TREE, extra_images: [{ image: "a.png", x: Number.NaN, y: 0 }] },
+          },
+        },
         COMMAND,
       ),
     ).toThrow("expected 'x'");
+  });
+
+  it("rejects a tree version without its art fields", () => {
+    expect(() =>
+      parseGameAssetManifest({ ...VALID_MANIFEST, trees: { "3_30": { sprites: {} } } }, COMMAND),
+    ).toThrow("connection_art");
+    expect(() => parseGameAssetManifest({ ...VALID_MANIFEST, trees: [] }, COMMAND)).toThrow(
+      "trees",
+    );
   });
 
   it("forwards get_game_asset_manifest through the Tauri client", async () => {

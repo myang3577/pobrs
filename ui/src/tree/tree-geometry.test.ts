@@ -16,7 +16,7 @@ import {
   zoomAt,
 } from "./tree-geometry";
 import { describe, expect, it } from "vitest";
-import { SPRITE_NODE_RADII } from "../assets/tree-sprites/node-sprites";
+import { SPRITE_NODE_RADII } from "../assets/tree-sprites/nodes/node-sprites";
 
 function node(id: number, x: number, y: number): TreeNodeView {
   return {

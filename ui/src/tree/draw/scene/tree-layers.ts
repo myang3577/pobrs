@@ -9,6 +9,7 @@ import { drawHoverAnnotations } from "../annotations";
 import { drawPathEdges } from "../../../assets/tree-sprites/connectors/connector-pass";
 import { drawPowerFocus } from "../node-power";
 import { drawRefundNodes } from "../refund";
+import { hoveredNameNodes } from "../../../assets/tree-sprites/nodes/node-pass";
 
 const NO_IDS: ReadonlySet<number> = new Set();
 
@@ -34,12 +35,21 @@ function drawTreeBase(ctx: CanvasRenderingContext2D, state: DrawState): void {
   drawTree(ctx, baseStateOf(state));
 }
 
-/** The nodes that the overlay draws again: the path, the ends of its edges, and the hover. */
-function interactiveNodes(state: DrawState, ends: ReadonlySet<number>): readonly TreeNodeView[] {
-  const ids = new Set([...state.path, ...ends]);
+/**
+ * The nodes that the overlay draws again: the path, the ends of its edges, the hover, and the
+ * nodes with the name of the hover, whose icons it changes.
+ */
+function interactiveIds(state: DrawState, ends: ReadonlySet<number>): ReadonlySet<number> {
+  const named = hoveredNameNodes(state).map((node) => node.id);
+  const ids = new Set([...state.path, ...ends, ...named]);
   if (state.hoverId !== undefined) {
     ids.add(state.hoverId);
   }
+  return ids;
+}
+
+function interactiveNodes(state: DrawState, ends: ReadonlySet<number>): readonly TreeNodeView[] {
+  const ids = interactiveIds(state, ends);
   const nodes: TreeNodeView[] = [];
   for (const id of ids) {
     const node = state.nodeById.get(id);

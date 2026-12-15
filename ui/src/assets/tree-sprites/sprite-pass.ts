@@ -10,7 +10,7 @@
 import type { JewelRadius, JewelRingState } from "../../tree/draw/jewel-radius";
 import { NO_WEAPON_SETS, WEAPON_SET_COLORS, weaponSetOf } from "../../tree/draw/weapon-sets";
 import type { Point, Size, ViewTransform } from "../../tree/tree-geometry";
-import { SPRITE_NODE_RADII, drawNodeEffect, drawSpriteNode } from "./node-sprites";
+import { SPRITE_NODE_RADII, drawNodeEffect, drawSpriteNode } from "./nodes/node-sprites";
 import type { TreeGraphView, TreeNodeKind, TreeNodeView } from "../../backend/types";
 import { drawConqueredMark, drawJewelRingArt } from "./overlays";
 import { drawJewelRings, jewelRings } from "../../tree/draw/jewel-radius";
@@ -20,7 +20,7 @@ import type { TreeAnnotationIndex } from "../../tree/draw/annotations";
 import type { TreeSprites } from "./sprite-art";
 import type { WeaponSetNodes } from "../../tree/draw/weapon-sets";
 import { drawTreeBackground } from "./backgrounds/backgrounds";
-import { nodeArtInput } from "./node-pass";
+import { nodeArtInput } from "./nodes/node-pass";
 
 /** The part of the tree draw state that the sprite layers read. */
 interface SpritePassState extends JewelRingState {

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use pob_core::Game;
-use pob_data_gen::assets::{ExtraTreeImage, GameAssetManifest, SpriteRect};
+use pob_data_gen::assets::{ExtraTreeImage, GameAssetManifest, SpriteRect, TreeVersionArt};
 use pob_data_gen::default_tree_version;
 
 use super::{ASSET_CACHE_CONTROL, AssetError, handle_asset_request, resolve_asset_file};
@@ -90,16 +90,20 @@ fn sample_manifest(game: Game, commit: &str) -> GameAssetManifest {
         },
     );
     tree_sprites.insert("normalActive".to_owned(), skills);
-    GameAssetManifest {
-        game,
-        tree_version: default_tree_version(game).to_owned(),
-        upstream_commit: commit.to_owned(),
-        tree_sprites,
+    let art = TreeVersionArt {
+        sprites: tree_sprites,
         extra_images: vec![ExtraTreeImage {
             x: 100.0,
             y: -250.0,
             image: "Art/2DArt/UIImages/InGame/Marauder.png".to_owned(),
         }],
+        images: BTreeMap::new(),
+        connection_art: BTreeMap::new(),
+    };
+    GameAssetManifest {
+        game,
+        upstream_commit: commit.to_owned(),
+        trees: BTreeMap::from([(default_tree_version(game).to_owned(), art)]),
         ui_icons: BTreeMap::from([("life_orb".to_owned(), "ui/life_orb.png".to_owned())]),
         ascendancy_portraits: BTreeMap::from([(
             "juggernaut".to_owned(),

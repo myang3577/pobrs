@@ -138,7 +138,7 @@ fn omits_empty_visual_metadata_in_json() -> TestResult {
     assert!(first_node.get("ascendancy_name").is_none());
     assert!(first_node.get("reminder_text").is_none());
     assert!(first_node.get("flavour_text").is_none());
-    assert!(first_node.get("unlock_constraint").is_none());
+    assert!(first_node.get("unlock_ascendancy").is_none());
     assert!(first_node.get("unlock_nodes").is_none());
     Ok(())
 }
@@ -161,15 +161,15 @@ fn forwards_tooltip_text_and_unlock_constraint() -> TestResult {
         ["(Recently refers to the past 4 seconds)"]
     );
     assert_eq!(view.flavour_text, ["Line one", "Line two"]);
-    assert!(view.unlock_constraint);
+    assert_eq!(view.unlock_ascendancy.as_deref(), Some("Oracle"));
     assert_eq!(view.unlock_nodes, [5571]);
     let json = serde_json::to_value(&graph)?;
     assert_eq!(
         json["nodes"][0]["flavour_text"],
         json!(["Line one", "Line two"])
     );
-    assert_eq!(json["nodes"][0]["unlock_constraint"], json!(true));
-    assert!(json["nodes"][1].get("unlock_constraint").is_none());
+    assert_eq!(json["nodes"][0]["unlock_ascendancy"], json!("Oracle"));
+    assert!(json["nodes"][1].get("unlock_ascendancy").is_none());
     assert_eq!(json["nodes"][1]["unlock_nodes"], json!([5571]));
     Ok(())
 }
@@ -212,7 +212,13 @@ fn tree_with_visual_metadata() -> Result<PassiveTreeData, serde_json::Error> {
                 "icon": "Art/2DArt/SkillIcons/passives/life.png",
                 "inactive_icon": "Art/2DArt/SkillIcons/passives/life_inactive.png",
                 "active_icon": "Art/2DArt/SkillIcons/passives/life_active.png",
-                "active_effect_image": "Art/2DArt/UIImages/InGame/LifeMasteryEffect.png"
+                "active_effect_image": "Art/2DArt/UIImages/InGame/LifeMasteryEffect.png",
+                "contain_jewel_socket": true,
+                "node_overlay": {
+                    "alloc": "AscendancyFrameNormalAllocated",
+                    "path": "AscendancyFrameNormalCanAllocate",
+                    "unalloc": "AscendancyFrameNormalUnallocated"
+                }
             },
             {
                 "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
@@ -247,6 +253,14 @@ fn populates_visual_metadata_and_excludes_hidden_group_backgrounds() -> TestResu
         first.active_effect_image.as_deref(),
         Some("Art/2DArt/UIImages/InGame/LifeMasteryEffect.png")
     );
+    assert_eq!(
+        first
+            .node_overlay
+            .as_ref()
+            .map(|overlay| overlay.alloc.as_str()),
+        Some("AscendancyFrameNormalAllocated")
+    );
+    assert!(first.contain_jewel_socket);
     assert_eq!(first.ascendancy_name.as_deref(), Some("Invoker"));
     assert_eq!(
         graph.group_backgrounds,

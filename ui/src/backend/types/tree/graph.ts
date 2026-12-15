@@ -70,6 +70,16 @@ interface NodeGrantedSkill {
   readonly level: number;
 }
 
+/** The frame art of a `PoE` 2 node in each state (upstream `nodeOverlay`). */
+interface NodeOverlay {
+  /** Frame of an allocated or hovered node. */
+  readonly alloc: string;
+  /** Frame of a node on the previewed path. */
+  readonly path: string;
+  /** Frame of any other node. */
+  readonly unalloc: string;
+}
+
 interface TreeNodeView {
   readonly id: number;
   readonly name: string;
@@ -96,8 +106,12 @@ interface TreeNodeView {
   readonly active_icon?: string | undefined;
   /** Background effect art drawn behind an allocated mastery or cluster. */
   readonly active_effect_image?: string | undefined;
+  /** Frame art of a `PoE` 2 node whose frame differs from the frame of its node type. */
+  readonly node_overlay?: NodeOverlay | undefined;
   /** Whether a `PoE` 1 jewel socket is an outer-rim or child expansion socket. */
   readonly is_expansion_socket?: boolean | undefined;
+  /** Whether a `PoE` 2 notable holds a jewel (`containJewelSocket`). It draws as a socket. */
+  readonly contain_jewel_socket?: boolean | undefined;
   /** Optional reminder lines shown in muted italic text on the passive tooltip. */
   readonly reminder_text?: readonly string[] | undefined;
   /** Optional flavour lines shown in golden italic text on the passive tooltip. */
@@ -106,8 +120,8 @@ interface TreeNodeView {
   readonly choice?: NodeChoice | undefined;
   /** Set by the UI when a choice of the user replaces the text and art of the node. */
   readonly replaced?: boolean | undefined;
-  /** Whether a `PoE` 2 node has an Oracle unlock constraint (selects Oracle header art). */
-  readonly unlock_constraint?: boolean | undefined;
+  /** Ascendancy of a `PoE` 2 Oracle unlock constraint. It selects the Oracle header art. */
+  readonly unlock_ascendancy?: string | undefined;
   /** Nodes that a path to this `PoE` 2 node needs allocated first. Absent when empty. */
   readonly unlock_nodes?: readonly number[] | undefined;
   /** The variant that the node needs to show (`PoE` 2). */
@@ -155,6 +169,16 @@ interface ClusterGraphView {
   readonly edges: readonly (readonly [number, number])[];
 }
 
+/** The art of an image-only node (`PoE` 2), which draws faintly behind its group. */
+interface TreeImageNodeView {
+  readonly x: number;
+  readonly y: number;
+  /** Upstream sprite key of the art. */
+  readonly image: string;
+  /** Nodes that must all be allocated before the art shows. Absent when it always shows. */
+  readonly unlock_nodes?: readonly number[];
+}
+
 /** Passive tree graph. Edges are `[from_id, to_id]` pairs. */
 interface TreeGraphView {
   readonly version: string;
@@ -166,6 +190,8 @@ interface TreeGraphView {
   readonly group_backgrounds?: readonly TreeGroupBackgroundView[];
   /** Positioned class and ascendancy backgrounds (`PoE` 2). Absent when empty. */
   readonly class_backgrounds?: readonly TreeClassBackgroundView[];
+  /** The art of the image-only nodes (`PoE` 2). Absent when empty. */
+  readonly image_nodes?: readonly TreeImageNodeView[];
   /** Ascendancies and bloodlines that the user can select. */
   readonly ascendancies?: readonly AscendancyView[];
   /** The lists of tattoos that nodes accept (`PoE` 1). Absent when empty. */
@@ -246,6 +272,7 @@ export type {
   TreeClassBackgroundView,
   TreeGraphView,
   TreeGroupBackgroundView,
+  TreeImageNodeView,
   TreeNodeKind,
   TreeNodeView,
   VariantRequirement,

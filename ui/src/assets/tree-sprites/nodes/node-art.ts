@@ -1,5 +1,5 @@
-import type { GameAssetManifest, TreeNodeView } from "../../backend/types";
-import type { SpriteRef } from "./sprite-art";
+import type { TreeNodeView, TreeVersionArt } from "../../../backend/types";
+import type { SpriteRef } from "../sprite-art";
 
 /** The frame state of a node, as upstream: allocated (or hovered), on the path, or neither. */
 type FrameState = "alloc" | "path" | "unalloc";
@@ -9,6 +9,11 @@ interface NodeArtInput {
   readonly node: TreeNodeView;
   readonly allocated: boolean;
   readonly state: FrameState;
+  /**
+   * The icon draws in full color: the node is allocated, or it has the name of the hovered node.
+   * Else a `PoE` 2 icon draws half gray.
+   */
+  readonly fullIcon: boolean;
   /** An allocated node is next to the node. Masteries then show their connected icon. */
   readonly connected: boolean;
   /** An item anoints the node. */
@@ -46,20 +51,20 @@ function frameSuffix(state: FrameState, unallocated: string): string {
 
 /** The first category of `categories` that has `key`. */
 function categoryWith(
-  manifest: GameAssetManifest,
+  art: TreeVersionArt,
   categories: readonly string[],
   key: string,
 ): string | undefined {
-  return categories.find((category) => manifest.tree_sprites[category]?.[key] !== undefined);
+  return categories.find((category) => art.sprites[category]?.[key] !== undefined);
 }
 
 /** A sprite reference, when the category has the key. */
 function refIn(
-  manifest: GameAssetManifest,
+  art: TreeVersionArt,
   category: string,
   key: string | undefined,
 ): SpriteRef | undefined {
-  if (key === undefined || manifest.tree_sprites[category]?.[key] === undefined) {
+  if (key === undefined || art.sprites[category]?.[key] === undefined) {
     return undefined;
   }
   return { category, key };

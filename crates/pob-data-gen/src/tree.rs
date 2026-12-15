@@ -9,8 +9,10 @@ use std::path::Path;
 use pob_core::Game;
 use serde::{Deserialize, Serialize};
 
+mod art;
 mod choices;
 
+pub use art::{NodeOverlay, TreeImageNode};
 pub use choices::{AttributeOption, NodeVariant, VariantRequirement};
 
 /// Classification of a passive tree node.
@@ -163,6 +165,10 @@ pub struct TreeNode {
     /// (`PassiveTree.lua:624-626`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub multiple_choice_option: bool,
+    /// `PoE 2` notable that holds a jewel, such as the Lich Crystalline Phylactery (upstream
+    /// `containJewelSocket`). Upstream draws it as a socket.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub contain_jewel_socket: bool,
     /// Replacements for a switchable `PoE 2` node, keyed by class or ascendancy name
     /// (`PassiveSpec.lua:1518`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -192,6 +198,10 @@ pub struct TreeNode {
     /// Background effect art drawn behind an allocated mastery or cluster (`PoE 1` and `PoE 2`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_effect_image: Option<String>,
+    /// Frame art of a `PoE 2` node whose frame differs from the frame of its node type (upstream
+    /// `nodeOverlay`), such as an ascendancy or Oracle node.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub node_overlay: Option<NodeOverlay>,
     /// Reminder lines shown under the stats in the node tooltip (upstream `reminderText`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reminder_text: Vec<String>,
@@ -234,6 +244,8 @@ struct RawPassiveTreeData {
     groups: Vec<TreeGroup>,
     nodes: Vec<TreeNode>,
     #[serde(default)]
+    image_nodes: Vec<TreeImageNode>,
+    #[serde(default)]
     attribute_options: Vec<AttributeOption>,
     mastery_effects: BTreeMap<u32, Vec<String>>,
 }
@@ -258,6 +270,9 @@ pub struct PassiveTreeData {
     pub groups: Vec<TreeGroup>,
     /// All nodes.
     pub nodes: Vec<TreeNode>,
+    /// Image-only nodes (`PoE` 2), which are not part of the graph. Empty for `PoE` 1.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub image_nodes: Vec<TreeImageNode>,
     /// Options of the `PoE` 2 attribute nodes, in upstream order. Empty for `PoE` 1.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attribute_options: Vec<AttributeOption>,
@@ -299,6 +314,17 @@ impl TryFrom<RawPassiveTreeData> for PassiveTreeData {
                 "node {node} offers unknown mastery effect {effect}"
             ));
         }
+        let groups: HashSet<u32> = raw.groups.iter().map(|group| group.id).collect();
+        if let Some(image) = raw
+            .image_nodes
+            .iter()
+            .find(|image| !groups.contains(&image.group_id))
+        {
+            return Err(format!(
+                "image node {} is in unknown group {}",
+                image.id, image.group_id
+            ));
+        }
         let tree = Self {
             game: raw.game,
             tree_version: raw.tree_version,
@@ -307,6 +333,7 @@ impl TryFrom<RawPassiveTreeData> for PassiveTreeData {
             alternate_ascendancies: raw.alternate_ascendancies,
             groups: raw.groups,
             nodes: raw.nodes,
+            image_nodes: raw.image_nodes,
             attribute_options: raw.attribute_options,
             mastery_effects: raw.mastery_effects,
             index,
@@ -324,8 +351,8 @@ impl PassiveTreeData {
     /// # Errors
     ///
     /// Returns a message if the file cannot be read, is not valid bundle JSON, has duplicate
-    /// node ids, has edges to unknown nodes, has mastery nodes with unknown effect ids, or has
-    /// nodes that need an unknown variant.
+    /// node ids, has edges to unknown nodes, has mastery nodes with unknown effect ids, has
+    /// nodes that need an unknown variant, or has image nodes in unknown groups.
     pub fn from_path(path: &Path) -> Result<Self, String> {
         let text = fs::read_to_string(path)
             .map_err(|err| format!("failed to read {}: {err}", path.display()))?;
