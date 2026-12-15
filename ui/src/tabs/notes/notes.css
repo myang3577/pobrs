@@ -26,6 +26,10 @@
   background: var(--panel);
 }
 
+.notes-text:focus-within {
+  border-color: var(--accent-line);
+}
+
 /* The text area lies over the colored text. As upstream, neither wraps the lines. */
 .notes-text > pre,
 .notes-text > textarea {

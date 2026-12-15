@@ -201,6 +201,14 @@ describe("gem quality frame", () => {
       "rgb(237, 237, 238)",
     ]);
   });
+
+  it("shows a focus underline on a socket-matched PoE 1 gem quality input", () => {
+    renderGem({ ...plainGem("Cleave"), color: "str" }, "poe1", true);
+    const quality = screen.getByLabelText("Quality of Cleave");
+    expect(getComputedStyle(quality).boxShadow).toBe("none");
+    quality.focus();
+    expect(getComputedStyle(quality).boxShadow).toBe("rgb(237, 237, 238) 0px -2px inset");
+  });
 });
 
 describe("gem row tooltips", () => {

@@ -1,6 +1,6 @@
 :root {
   color-scheme: dark;
-  --font-sans: "Geist Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono", ui-monospace, monospace;
   font-family: var(--font-sans);
   --bg: #0c0c0d;
@@ -712,7 +712,6 @@ th button {
 .build-name {
   flex: 0 1 auto;
   min-width: 4rem;
-  padding: 0;
   border: 0;
   background: none;
   color: #fff;
@@ -1391,8 +1390,7 @@ td {
   background: rgb(0 0 0 / 60%);
 }
 
-.modal,
-dialog {
+.modal {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
@@ -1512,6 +1510,10 @@ dialog {
   resize: vertical;
   border: 1px solid var(--border);
   background: var(--panel);
+}
+
+.custom-mod-editor:focus-within {
+  border-color: var(--accent-line);
 }
 
 .custom-mod-editor > pre,
@@ -2893,13 +2895,6 @@ button.danger:hover:not(:disabled) {
 
 .header-actions button + button {
   box-shadow: -1px 0 0 #2a2a2f;
-}
-
-.app-header .header-end button:first-child {
-  border: 0;
-  box-shadow: inset 0 0 0 1px var(--accent-line);
-  color: #fff;
-  padding: 0.25rem 0.8rem;
 }
 
 .sidebar-tabs [role="tab"] {
