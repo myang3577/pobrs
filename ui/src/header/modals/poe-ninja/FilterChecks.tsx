@@ -25,7 +25,7 @@ function FilterChecks({ filters, selection, onChange }: FilterChecksProps): JSX.
           <fieldset key={key}>
             <legend>{title}</legend>
             {names.map((name) => (
-              <label key={name}>
+              <label key={name} className="check">
                 <input
                   type="checkbox"
                   checked={selected.has(name)}

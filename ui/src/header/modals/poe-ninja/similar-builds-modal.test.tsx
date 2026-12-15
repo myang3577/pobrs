@@ -99,6 +99,16 @@ describe(SimilarBuildsModal, () => {
     expect(leagueInput().value).toBe("settlers");
   });
 
+  it("uses inline check labels and marks the dialog for inner filter scrolling", () => {
+    renderModal(buildWithSupport());
+    expect(check("Juggernaut").closest("label")?.classList.contains("check")).toBe(true);
+    expect(
+      screen
+        .getByRole("dialog", { name: "Similar builds on poe.ninja" })
+        .classList.contains("poe-ninja-modal"),
+    ).toBe(true);
+  });
+
   it("opens the link in the browser and shows an error of the backend", async () => {
     const onOpenUrl = vi
       .fn<OpenUrl>()

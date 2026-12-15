@@ -1,3 +1,8 @@
+/* Keep the header, league input, link, and actions visible; scroll only the filter checks. */
+.poe-ninja-modal > :not(.poe-ninja-filters) {
+  flex-shrink: 0;
+}
+
 .poe-ninja-league {
   display: grid;
   gap: 0.25rem;
@@ -6,7 +11,10 @@
 .poe-ninja-filters {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  align-content: start;
   gap: 0.5rem;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .poe-ninja-filters fieldset {
@@ -18,7 +26,5 @@
 }
 
 .poe-ninja-filters label {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
+  justify-self: start;
 }

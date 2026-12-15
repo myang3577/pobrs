@@ -70,7 +70,7 @@ function SimilarBuildsModal({
   }
 
   return (
-    <Modal title="Similar builds on poe.ninja" onClose={onClose}>
+    <Modal title="Similar builds on poe.ninja" className="poe-ninja-modal" onClose={onClose}>
       <label className="poe-ninja-league">
         League
         <input
