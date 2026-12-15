@@ -1,43 +1,117 @@
-//! Crafts that change the implicit modifiers or the enchantments of an item.
+//! Crafts that change the implicit modifiers, enchantments, or corruption of an item.
+
+mod corrupt;
+mod enchant;
+mod implicit;
+#[cfg(test)]
+mod tests;
+
+pub use corrupt::{
+    CorruptItemRequest, CorruptModOption, CorruptMode, CorruptRollRangeEdit, CorruptRollRangeLine,
+    CorruptSourceOptions, ItemCorruptOptions,
+};
+pub use enchant::{EnchantmentSkillGroup, EnchantmentSourceEntry, ItemEnchantmentCatalog};
+pub use implicit::{
+    AddImplicitRequest, ImplicitGroupOption, ImplicitModOption, ImplicitSourceId,
+    ImplicitSourceOptions, ItemImplicitOptions,
+};
 
 use std::collections::HashSet;
 
 use pob_core::Game;
-use pob_data_gen::game_data::{AffixType, GameDataBundle, ItemAffixDef};
+use pob_core::build_xml::{BuildDocument, RawItem};
+use pob_data_gen::game_data::{AffixType, BaseItemDef, GameDataBundle, ItemAffixDef};
 use pob_poe2::item::{LineFlag, ModLine, parse_mod_line};
 
 use super::affix::affix_line_prefix;
 use super::affix::matching::{affix_group_key, groups_of_lines};
+use super::affix::pool::{EffectiveItemTags, effective_item_tags};
+use super::affix::{ItemAffixPreviews, comparison_slot};
+use super::identity::resolve_item_base;
 use super::text::CraftText;
 use super::{ItemCraftPatch, invalid};
-use crate::AppError;
+use crate::state::items::display::build_item_id;
+use crate::{AppError, AppState};
 
 /// The line of an item that can have more corruption modifiers than two.
-const MODIFIABLE: &str = "Can be modified while Corrupted";
+pub(super) const MODIFIABLE: &str = "Can be modified while Corrupted";
 
-const SCOURGE: &str = "{scourge}";
+pub(super) const SCOURGE: &str = "{scourge}";
 
-const ELDRITCH_INFLUENCES: [&str; 2] = ["Searing Exarch", "Eater of Worlds"];
+pub(super) const ELDRITCH_INFLUENCES: [&str; 2] = ["Searing Exarch", "Eater of Worlds"];
 
-fn is_enchant(line: &ModLine) -> bool {
+pub(super) fn is_enchant(line: &ModLine) -> bool {
     line.has(LineFlag::Enchant) || line.has(LineFlag::Crafted)
 }
 
-fn is_anoint(line: &ModLine) -> bool {
+pub(super) fn is_anoint(line: &ModLine) -> bool {
     line.line.starts_with("Allocates ")
 }
 
-fn is_modifiable(line: &ModLine) -> bool {
+pub(super) fn is_modifiable(line: &ModLine) -> bool {
     line.line.eq_ignore_ascii_case(MODIFIABLE)
 }
 
 /// True for the lines that the first corruption replaces: the implicit modifiers in `PoE` 1, and
 /// the corruption enchantments in `PoE` 2.
-fn is_corruption_target(game: Game, text: &str, line: &ModLine) -> bool {
+pub(super) fn is_corruption_target(game: Game, text: &str, line: &ModLine) -> bool {
     match game {
         Game::Poe1 => !is_enchant(line) && !is_modifiable(line) && !text.contains(SCOURGE),
         Game::Poe2 => line.has(LineFlag::Enchant) && !is_anoint(line),
     }
+}
+
+pub(super) fn resolve_base_and_tags<'a>(
+    game: Game,
+    raw: &RawItem,
+    editor: &CraftText,
+    data: &'a GameDataBundle,
+) -> Result<(&'a BaseItemDef, EffectiveItemTags), AppError> {
+    let craft = &editor.properties;
+    let base = resolve_item_base(game, &raw.text, &craft.base_name, data)
+        .ok_or_else(|| invalid(format!("unknown base item '{}'", craft.base_name)))?;
+    let tags = effective_item_tags(game, base, craft, &raw.text, data);
+    Ok((base, tags))
+}
+
+pub(super) fn format_mod_with_tags(tags: &[String], flag: &str, line: &str) -> String {
+    let prefix = if tags.is_empty() {
+        String::new()
+    } else {
+        format!("{{tags:{}}}", tags.join(","))
+    };
+    format!("{prefix}{flag}{line}")
+}
+
+pub(super) fn apply_item_edit(
+    state: &mut AppState,
+    item_id: u32,
+    transform: impl FnOnce(&BuildDocument, &GameDataBundle, &RawItem) -> Result<RawItem, AppError>,
+) -> Result<(), AppError> {
+    state.recorded(|app| {
+        let (doc, data, raw) = app.item_and_data(item_id)?;
+        let updated = transform(doc, data, raw)?;
+        *crate::state::items::display::edited_item_mut(app, item_id)? = updated;
+        Ok(())
+    })
+}
+
+pub(super) fn build_mod_previews<T>(
+    state: &AppState,
+    item_id: u32,
+    entries: &[T],
+    render: impl Fn(&BuildDocument, &GameDataBundle, &RawItem, &T) -> Option<String>,
+) -> Result<ItemAffixPreviews, AppError> {
+    let (doc, data, raw) = state.item_and_data(item_id)?;
+    let comp_slot = comparison_slot(doc, build_item_id(state, item_id), raw, data);
+    let texts = entries
+        .iter()
+        .map(|entry| render(doc, data, raw, entry))
+        .collect();
+    Ok(ItemAffixPreviews {
+        slot: comp_slot,
+        texts,
+    })
 }
 
 /// Returns an error when `affix` is one modifier too many, or when its group is on the item.
@@ -74,11 +148,11 @@ impl CraftText {
     ) -> Result<(), AppError> {
         let flag = match affix.affix_type {
             AffixType::Corrupted => {
-                self.prepare_corruption(game, affix, rivals, data)?;
+                self.prepare_corruption(game, affix, rivals)?;
                 if game == Game::Poe2 { "{enchant}" } else { "" }
             }
             AffixType::ScourgeUpside | AffixType::ScourgeDownside => {
-                self.prepare_scourge(game, affix, rivals, data)?;
+                self.prepare_scourge(affix, rivals)?;
                 SCOURGE
             }
             AffixType::Exarch => {
@@ -88,10 +162,6 @@ impl CraftText {
             AffixType::Eater => {
                 self.prepare_eldritch(game, "{eater}", ELDRITCH_INFLUENCES[1], data)?;
                 "{eater}"
-            }
-            AffixType::Enchant => {
-                self.remove_enchants();
-                "{crafted}"
             }
             AffixType::Synthesis => "{synthesis}",
             AffixType::Implicit => "{implicit}",
@@ -114,7 +184,6 @@ impl CraftText {
         game: Game,
         affix: &ItemAffixDef,
         rivals: &[&ItemAffixDef],
-        data: Option<&GameDataBundle>,
     ) -> Result<(), AppError> {
         let lines = if self.properties.corrupted {
             self.implicit_lines(|text, line| is_corruption_target(game, text, line))
@@ -124,14 +193,17 @@ impl CraftText {
         let groups = groups_of_lines(&lines, rivals);
         if groups.is_empty() {
             self.remove_implicit_lines(|text, line| is_corruption_target(game, text, line));
-            return self.corrupt(game, data);
+            self.ensure_corrupted();
+            return Ok(());
         }
         let max = self.max_corruptions(game);
-        check_room(affix, &groups, lines.len(), max, "corruption")
+        check_room(affix, &groups, lines.len(), max, "corruption")?;
+        self.ensure_corrupted();
+        Ok(())
     }
 
     /// Most corruption modifiers of the item. A double corruption gives two.
-    fn max_corruptions(&self, game: Game) -> usize {
+    pub(super) fn max_corruptions(&self, game: Game) -> usize {
         let has_line = |text: &str| is_modifiable(&parse_mod_line(text));
         match game {
             Game::Poe2 if self.properties.name == "Glimpse of Chaos" => 8,
@@ -144,10 +216,8 @@ impl CraftText {
     /// Corrupts the item, and checks the limits of its Scourge modifiers.
     fn prepare_scourge(
         &mut self,
-        game: Game,
         affix: &ItemAffixDef,
         rivals: &[&ItemAffixDef],
-        data: Option<&GameDataBundle>,
     ) -> Result<(), AppError> {
         let lines = self.implicit_lines(|text, _| text.contains(SCOURGE));
         let groups = groups_of_lines(&lines, rivals);
@@ -158,18 +228,8 @@ impl CraftText {
             1
         };
         check_room(affix, &groups, groups.len(), max, "Scourge")?;
-        self.corrupt(game, data)
-    }
-
-    fn corrupt(&mut self, game: Game, data: Option<&GameDataBundle>) -> Result<(), AppError> {
-        if self.properties.corrupted {
-            return Ok(());
-        }
-        let patch = ItemCraftPatch {
-            corrupted: Some(true),
-            ..ItemCraftPatch::default()
-        };
-        self.edit_properties(game, &patch, data)
+        self.ensure_corrupted();
+        Ok(())
     }
 
     /// Removes the implicit modifier with the same `flag` and adds the influence of the flag.
@@ -201,18 +261,11 @@ impl CraftText {
         self.edit_properties(game, &patch, data)
     }
 
-    /// Removes the enchantments, unless the item can have more than one.
-    fn remove_enchants(&mut self) {
-        let text = self.current_text().to_lowercase();
-        let more = text.contains("can have a second enchantment modifier")
-            || text.contains("additional enchantment modifiers");
-        if !more {
-            self.remove_implicit_lines(|_, line| is_enchant(line));
-        }
-    }
-
     /// The lines before the explicit modifiers that `is_target` accepts, without runes.
-    fn implicit_lines(&self, is_target: impl Fn(&str, &ModLine) -> bool) -> Vec<ModLine> {
+    pub(super) fn implicit_lines(
+        &self,
+        is_target: impl Fn(&str, &ModLine) -> bool,
+    ) -> Vec<ModLine> {
         self.implicit_texts()
             .map(|text| (text, parse_mod_line(text)))
             .filter(|(text, line)| !line.has(LineFlag::Rune) && is_target(text, line))
@@ -220,7 +273,7 @@ impl CraftText {
             .collect()
     }
 
-    fn remove_implicit_lines(&mut self, is_target: impl Fn(&str, &ModLine) -> bool) {
+    pub(super) fn remove_implicit_lines(&mut self, is_target: impl Fn(&str, &ModLine) -> bool) {
         self.remove_implicits(|text| {
             let line = parse_mod_line(text);
             !line.has(LineFlag::Rune) && is_target(text, &line)

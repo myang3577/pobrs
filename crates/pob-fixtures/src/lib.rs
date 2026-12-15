@@ -334,6 +334,18 @@ pub fn complete_game_data(tables: Value) -> Value {
     });
     if tables["game"] == "poe1" {
         data["crucible"] = json!({"mods": [], "caster_uniques": [], "minion_uniques": []});
+        data["enchantments"] = json!({
+            "sources": [{"id": "ENDGAME", "label": "Eternal Labyrinth"}],
+            "helmet": {},
+            "by_type": {}
+        });
+        data["vestigial_mods"] = json!([{
+            "id": "DivergentTest",
+            "unique_title": "Test Unique",
+            "group": "TestGroup",
+            "lines": ["+10 to Intelligence"],
+            "mod_tags": []
+        }]);
         data["unique_valid_bases"] = json!({});
         data["tattoos"] = json!([{"name": "Acrobatics", "icon": "icon.png",
             "active_effect_image": "effect.png", "stats": ["Acrobatics"],

@@ -63,7 +63,7 @@ import type {
   ModBrowserEntry,
   PartyView,
 } from "./config";
-import type { ImportBuild, SavedViewState } from "./build-files";
+import type { ExportedBuild, ImportBuild, SavedViewState } from "./build-files";
 import type { GameAssetManifest } from "./assets";
 import type { TopicCommands } from "./commands";
 
@@ -114,12 +114,6 @@ interface RestoreError {
 
 /** Numeric stats. Non-finite values arrive as `null`, as JSON has no form for them. */
 type StatMap = Readonly<Record<string, number | null>>;
-
-/** The active build as PoB XML and as a share code. */
-interface ExportedBuild {
-  readonly xml: string;
-  readonly share_code: string;
-}
 
 /** Which set collection a set-management operation targets. */
 type SetKind = "config_set" | "item_set" | "skill_set" | "tree_spec";
@@ -259,29 +253,12 @@ interface BuildView {
   readonly tree_versions: TreeVersions | null;
 }
 
-/** Result of `import_build`. */
-interface BuildImportSummary {
-  readonly game: Game;
-  readonly class_name: string | null;
-  readonly ascend_class_name: string | null;
-  readonly level: number;
-  readonly evaluated: boolean;
-  readonly stats: StatMap;
-  readonly warnings: readonly string[];
-}
-
 /** Parameters for `duplicateSet`. */
 interface DuplicateSetInput {
   readonly kind: SetKind;
   readonly setId: number;
   readonly title: string | null;
   readonly activate: boolean;
-}
-
-/** Request for a native OS directory or XML file picker dialog. */
-interface PickRequest {
-  readonly kind: "directory" | "open-xml" | "save-xml";
-  readonly title: string;
 }
 
 /** Typed client for the Tauri commands. */
@@ -442,18 +419,15 @@ interface IpcClient extends TopicCommands {
 
 export type {
   AppStatus,
-  BuildImportSummary,
   BuildSummary,
   BuildView,
   DuplicateSetInput,
-  ExportedBuild,
   Game,
   GameInfo,
   IpcClient,
   ItemSetSummary,
   NamedSetSummary,
   TreeSpecSummary,
-  PickRequest,
   RestoreError,
   SetKind,
   StatMap,
@@ -561,9 +535,28 @@ export type {
   UniqueItemOption,
   VariantOption,
   VariantSlot,
+  AddImplicitRequest,
+  CorruptItemRequest,
+  CorruptModOption,
+  CorruptMode,
+  CorruptRollRangeLine,
+  CorruptSourceOptions,
+  EnchantmentSkillGroup,
+  EnchantmentSourceEntry,
+  ImplicitGroupOption,
+  ImplicitModOption,
+  ImplicitSourceId,
+  ImplicitSourceOptions,
+  ItemCorruptOptions,
+  ItemEnchantmentCatalog,
+  ItemImplicitOptions,
+  ItemModDialogCommands,
 } from "./items";
 export type {
   BuildFileCommands,
+  BuildImportSummary,
+  ExportedBuild,
+  PickRequest,
   BuildInputKind,
   BuildLink,
   ImportTarget,

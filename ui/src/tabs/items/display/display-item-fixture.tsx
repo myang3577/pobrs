@@ -43,17 +43,19 @@ function makeCraftState(overrides: Partial<ItemCraftState> = {}): ItemCraftState
     anoints: [],
     base_lines: [],
     base_name: "Steel Ring",
+    can_add_implicit: true,
     can_catalyst: true,
+    can_corrupt: true,
     can_socket: true,
     catalyst: null,
     catalyst_quality: null,
     cluster: null,
     cluster_notable_positions: [],
     corrupted: false,
+    enchant_slots: 0,
     foulborn: [],
     influence_options: ["Shaper", "Elder", "Warlord", "Hunter", "Crusader", "Redeemer"],
     influences: [],
-    mirrored: false,
     mods: [{ tag: "explicit", text: "+10 to Strength" }],
     name: "Doom Bite",
     quality: 10,
@@ -61,7 +63,6 @@ function makeCraftState(overrides: Partial<ItemCraftState> = {}): ItemCraftState
     socket_limits: { abyssal: 0, new_color: "G", selectable: 4 },
     sockets: "R-G-B",
     synthesised: false,
-    twice_corrupted: false,
     ...overrides,
   };
 }
@@ -69,7 +70,10 @@ function makeCraftState(overrides: Partial<ItemCraftState> = {}): ItemCraftState
 /** Control edits that do nothing, with `onUpdateCraft` for the crafting edits. */
 function controlHandlers(onUpdateCraft: CraftEdit): ItemControlHandlers {
   return {
+    handleAddItemImplicit: vi.fn<ItemControlHandlers["handleAddItemImplicit"]>(),
     handleApplyItemAffix: vi.fn<ItemControlHandlers["handleApplyItemAffix"]>(),
+    handleCorruptItem: vi.fn<ItemControlHandlers["handleCorruptItem"]>(),
+    handleEnchantItem: vi.fn<ItemControlHandlers["handleEnchantItem"]>(),
     handleSetItemAffixSlot: vi.fn<ItemControlHandlers["handleSetItemAffixSlot"]>(),
     handleSetItemModRange: vi.fn<ItemControlHandlers["handleSetItemModRange"]>(),
     handleSetItemRune: vi.fn<ItemControlHandlers["handleSetItemRune"]>(),

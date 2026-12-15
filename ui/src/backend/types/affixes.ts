@@ -6,7 +6,6 @@ import type { BuildView } from "./index";
 type AffixType =
   | "corrupted"
   | "eater"
-  | "enchant"
   | "exarch"
   | "implicit"
   | "prefix"
@@ -26,7 +25,6 @@ type AffixSource =
   | "desecrated"
   | "eldritch"
   | "emotion"
-  | "enchantment"
   | "essence"
   | "explicit"
   | "flask"

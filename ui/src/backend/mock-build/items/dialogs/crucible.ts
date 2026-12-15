@@ -1,6 +1,6 @@
-import type { BuildView } from "../../types";
-import type { CrucibleNode } from "../../types/affixes";
-import { findItemOrThrow } from "./control-edits";
+import type { BuildView } from "../../../types";
+import type { CrucibleNode } from "../../../types/affixes";
+import { findItemOrThrow } from "../control-edits";
 
 const NODE_COUNT = 5;
 const ROOT_NODE = 0;

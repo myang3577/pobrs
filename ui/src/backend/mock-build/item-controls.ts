@@ -498,14 +498,12 @@ function parseMockItemCraftState(game: Game, raw: string): ItemCraftState {
     cluster_notable_positions: [],
     corrupted: twiceCorrupted || body.includes("Corrupted"),
     foulborn: [],
-    mirrored: body.includes("Mirrored"),
     mods,
     name,
     quality: parseQualityValue(body),
     rarity,
     socket_limits: mockSocketLimits(game, sockets),
     sockets,
-    twice_corrupted: twiceCorrupted,
   };
 }
 

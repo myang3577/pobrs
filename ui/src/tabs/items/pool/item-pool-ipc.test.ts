@@ -112,14 +112,14 @@ describe("item pool and display item IPC validators and mock backend", () => {
     const opened = await client.openItemText(
       "Rarity: RARE\nTitan Belt\nLeather Belt\n+75 to maximum Life",
     );
-    const edited = await client.updateItemCraft(DISPLAY_ITEM_ID, { mirrored: true });
-    expect(edited.display_item?.raw).toContain("Mirrored");
+    const edited = await client.updateItemCraft(DISPLAY_ITEM_ID, { quality: 20 });
+    expect(edited.display_item?.raw).toContain("Quality: +20%");
     expect([edited.all_items, edited.can_undo]).toStrictEqual([before?.all_items, false]);
     expect(opened.display_item?.saved_id).toBeNull();
 
     const saved = await client.saveDisplayItem();
     expect(saved.display_item).toBeNull();
-    expect(saved.all_items.at(-1)?.raw).toContain("Mirrored");
+    expect(saved.all_items.at(-1)?.raw).toContain("Quality: +20%");
     expect(saved.items.find((item) => item.slot === "Belt")?.title).toContain("Titan Belt");
     expect(saved.can_undo).toBe(true);
   });

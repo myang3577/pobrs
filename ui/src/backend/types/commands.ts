@@ -1,10 +1,10 @@
 // The commands of the IPC client that are grouped by topic, and the item line commands.
 
 import type { BuildFileCommands, ViewStateCommands } from "./build-files";
+import type { BuildView, ItemModDialogCommands } from "./index";
 import type { GemSelectionCommands, SkillCommands } from "./gems";
 import type { NodePowerCommands, TreeChoiceCommands } from "./tree";
 import type { AffixCommands } from "./affixes";
-import type { BuildView } from "./index";
 import type { CharacterCommands } from "./character";
 import type { CompareCommands } from "./compare/compare-tab";
 import type { PartyCommands } from "./config";
@@ -33,6 +33,7 @@ type TopicCommands = AffixCommands &
   GemSelectionCommands &
   ItemLineCommands &
   ItemListCommands &
+  ItemModDialogCommands &
   NodePowerCommands &
   PartyCommands &
   SkillCommands &

@@ -1,10 +1,33 @@
 // Payloads and commands of saved builds, build files, and links to build sites.
 
-import type { BuildImportSummary, BuildView, Game, PickRequest } from "../index";
 import type { BuildInputKind, BuildLink } from "./links";
+import type { BuildView, Game, StatMap } from "../index";
 import type { CalcMode } from "../calcs";
 import type { SavedTimelessFinder } from "../timeless";
 import type { SharedItemSetCommands } from "../../build-files/item-sets/types";
+
+/** The active build as PoB XML and as a share code. */
+interface ExportedBuild {
+  readonly xml: string;
+  readonly share_code: string;
+}
+
+/** Result of `import_build`. */
+interface BuildImportSummary {
+  readonly game: Game;
+  readonly class_name: string | null;
+  readonly ascend_class_name: string | null;
+  readonly level: number;
+  readonly evaluated: boolean;
+  readonly stats: StatMap;
+  readonly warnings: readonly string[];
+}
+
+/** Request for a native OS directory or XML file picker dialog. */
+interface PickRequest {
+  readonly kind: "directory" | "open-xml" | "save-xml";
+  readonly title: string;
+}
 
 /** The kind of an entry in the saved build list. */
 type SavedKind = "build" | "folder";
@@ -251,6 +274,9 @@ interface ViewStateCommands {
 }
 
 export type {
+  BuildImportSummary,
+  ExportedBuild,
+  PickRequest,
   SavedTreeView,
   SavedViewState,
   ViewStateChange,

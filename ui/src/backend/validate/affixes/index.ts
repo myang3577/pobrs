@@ -66,7 +66,6 @@ function expectSafeCount(
 const AFFIX_TYPES: ReadonlySet<string> = new Set<AffixType>([
   "corrupted",
   "eater",
-  "enchant",
   "exarch",
   "implicit",
   "prefix",
@@ -86,7 +85,6 @@ const AFFIX_SOURCES: ReadonlySet<string> = new Set<AffixSource>([
   "desecrated",
   "eldritch",
   "emotion",
-  "enchantment",
   "essence",
   "explicit",
   "flask",

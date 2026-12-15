@@ -26,7 +26,10 @@ use pob_core::Game;
 use pob_core::mod_scalability::ModScalability;
 use serde::{Deserialize, Serialize};
 
-pub use affixes::{AffixSource, AffixType, CrucibleCatalog, CrucibleMod, ItemAffixDef};
+pub use affixes::{
+    AffixSource, AffixType, CrucibleCatalog, CrucibleMod, EnchantmentCatalog, EnchantmentSourceDef,
+    ItemAffixDef, VestigialModDef,
+};
 pub use boss_skills::{BossSkillDamage, BossSkillDef, BossSkillVersion};
 pub use cluster_jewels::{ClusterJewelDef, ClusterJewelSkillDef};
 pub use config_options::{
@@ -103,6 +106,12 @@ struct RawGameDataBundle {
     /// Only `PoE` 1 has Crucible modifiers.
     #[serde(default)]
     crucible: Option<CrucibleCatalog>,
+    /// Only `PoE` 1 has structured enchantments.
+    #[serde(default)]
+    enchantments: EnchantmentCatalog,
+    /// Only `PoE` 1 has vestigial implicit modifiers.
+    #[serde(default)]
+    vestigial_mods: Vec<VestigialModDef>,
     /// Only `PoE` 1 has rare-like uniques.
     #[serde(default)]
     unique_valid_bases: Option<BTreeMap<String, Vec<Vec<String>>>>,
@@ -171,6 +180,13 @@ pub struct GameDataBundle {
     /// Crucible modifiers and unique item eligibility tags from `PoE` 1.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub crucible: Option<CrucibleCatalog>,
+    /// Structured enchantments by skill and by source (`Data/Enchantment*.lua`). Only `PoE` 1 has
+    /// them.
+    #[serde(default)]
+    pub enchantments: EnchantmentCatalog,
+    /// Vestigial implicit modifiers (`Data/Vestigial.lua`). Only `PoE` 1 has them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub vestigial_mods: Vec<VestigialModDef>,
     /// Spawn tags of the bases whose modifiers a rare-like unique item can have, by lowercase
     /// title (`validBases` of upstream `data.rareLikeUniques`). Only `PoE` 1 has them.
     pub unique_valid_bases: BTreeMap<String, Vec<Vec<String>>>,
@@ -394,6 +410,8 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             foulborn: raw.foulborn,
             item_affixes: raw.item_affixes,
             crucible: raw.crucible,
+            enchantments: raw.enchantments,
+            vestigial_mods: raw.vestigial_mods,
             unique_valid_bases: raw.unique_valid_bases.unwrap_or_default(),
             config_options: raw.config_options,
             boss_skills: raw.boss_skills,
@@ -439,6 +457,12 @@ impl GameDataBundle {
             }
             if bundle.tattoos.is_empty() {
                 return Err(format!("no tattoos in {}", path.display()));
+            }
+            if bundle.enchantments.sources.is_empty() {
+                return Err(format!("no enchantments in {}", path.display()));
+            }
+            if bundle.vestigial_mods.is_empty() {
+                return Err(format!("no vestigial_mods in {}", path.display()));
             }
             bundle.timeless = TimelessLuts::new(path.with_file_name("timeless"));
             bundle.timeless.check_tables()?;

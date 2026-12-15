@@ -96,13 +96,26 @@ function makeHandlers(): {
     handleSetItemRune,
     handleSetItemVariant,
     handlers: {
-      handleApplyItemAffix: vi.fn<ItemControlHandlers["handleApplyItemAffix"]>(),
-      handleSetItemAffixSlot: vi.fn<ItemControlHandlers["handleSetItemAffixSlot"]>(),
+      handleAddItemImplicit: vi
+        .fn<ItemControlHandlers["handleAddItemImplicit"]>()
+        .mockResolvedValue(true),
+      handleApplyItemAffix: vi
+        .fn<ItemControlHandlers["handleApplyItemAffix"]>()
+        .mockResolvedValue(true),
+      handleCorruptItem: vi.fn<ItemControlHandlers["handleCorruptItem"]>().mockResolvedValue(true),
+      handleEnchantItem: vi.fn<ItemControlHandlers["handleEnchantItem"]>().mockResolvedValue(true),
+      handleSetItemAffixSlot: vi
+        .fn<ItemControlHandlers["handleSetItemAffixSlot"]>()
+        .mockResolvedValue(true),
       handleSetItemModRange,
       handleSetItemRune,
       handleSetItemVariant,
-      handleSetItemVariantSlot: vi.fn<ItemControlHandlers["handleSetItemVariantSlot"]>(),
-      handleUpdateItemCraft: vi.fn<ItemControlHandlers["handleUpdateItemCraft"]>(),
+      handleSetItemVariantSlot: vi
+        .fn<ItemControlHandlers["handleSetItemVariantSlot"]>()
+        .mockResolvedValue(true),
+      handleUpdateItemCraft: vi
+        .fn<ItemControlHandlers["handleUpdateItemCraft"]>()
+        .mockResolvedValue(true),
     },
   };
 }
@@ -213,17 +226,19 @@ const CRAFT_STATE: ItemCraftState = {
   anoints: [],
   base_lines: [],
   base_name: "Expert Hexer's Robe",
+  can_add_implicit: false,
   can_catalyst: false,
+  can_corrupt: true,
   can_socket: true,
   catalyst: null,
   catalyst_quality: null,
   cluster: null,
   cluster_notable_positions: [],
   corrupted: false,
+  enchant_slots: 0,
   foulborn: [],
   influence_options: [],
   influences: [],
-  mirrored: false,
   mods: [],
   name: "Ember Mantle",
   quality: null,
@@ -231,7 +246,6 @@ const CRAFT_STATE: ItemCraftState = {
   socket_limits: null,
   sockets: "S S",
   synthesised: false,
-  twice_corrupted: false,
 };
 
 /** The display item controls of item `id`, with neutral values for what a test does not check. */

@@ -337,13 +337,8 @@ function formatModAndFlagLines(state: BuildItemView["craft_state"]): string[] {
     `Implicits: ${implicits.length}`,
     ...[...implicits, ...explicits].map((mod) => formatTaggedMod(mod.tag, mod.text)),
   ];
-  if (state.twice_corrupted) {
-    lines.push("Twice Corrupted");
-  } else if (state.corrupted) {
+  if (state.corrupted) {
     lines.push("Corrupted");
-  }
-  if (state.mirrored) {
-    lines.push("Mirrored");
   }
   return lines;
 }
@@ -401,9 +396,6 @@ function nextCraftMods(
 }
 
 function validateMockCraftPatch(game: Game, patch: ItemCraftPatch): void {
-  if (game === "poe1" && patch.twice_corrupted !== undefined) {
-    throw new Error("twice corrupted requires PoE 2");
-  }
   if (game === "poe2" && patch.influences !== undefined) {
     throw new Error("influences require PoE 1");
   }
@@ -427,13 +419,6 @@ function resolveNullableField(
     return prevValue;
   }
   return patchValue;
-}
-
-function resolveTwiceCorrupted(prev: boolean, patch: ItemCraftPatch): boolean {
-  if (patch.corrupted === false) {
-    return false;
-  }
-  return patch.twice_corrupted ?? prev;
 }
 
 function resolveCatalystQuality(
@@ -475,7 +460,6 @@ function updateMockItemCraft(build: BuildView, itemId: number, patch: MockCraftP
   const existing = findItemOrThrow(build, itemId);
   const prev = existing.craft_state;
   const nextCaps = resolveCraftCaps(build.game, existing, patch);
-  const twiceCorrupted = resolveTwiceCorrupted(prev.twice_corrupted, patch);
   const catalyst = resolveNullableField(patch.catalyst, prev.catalyst);
   const mods = nextCraftMods(build.game, prev.mods, patch);
   const nextState: BuildItemView["craft_state"] = {
@@ -492,10 +476,9 @@ function updateMockItemCraft(build: BuildView, itemId: number, patch: MockCraftP
     ),
     cluster: prev.cluster,
     cluster_notable_positions: prev.cluster_notable_positions,
-    corrupted: twiceCorrupted || (patch.corrupted ?? prev.corrupted),
+    corrupted: prev.corrupted,
     foulborn: prev.foulborn,
     influences: patch.influences ?? prev.influences,
-    mirrored: patch.mirrored ?? prev.mirrored,
     mods,
     name: patch.name ?? prev.name,
     quality: patch.quality ?? prev.quality,
@@ -503,7 +486,6 @@ function updateMockItemCraft(build: BuildView, itemId: number, patch: MockCraftP
     socket_limits: mockSocketLimits(build.game, patch.sockets ?? prev.sockets),
     sockets: patch.sockets ?? prev.sockets,
     synthesised: prev.synthesised,
-    twice_corrupted: twiceCorrupted,
   };
   return updateRawById(build, itemId, buildCraftedRaw(nextState));
 }

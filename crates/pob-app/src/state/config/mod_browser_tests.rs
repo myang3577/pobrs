@@ -50,6 +50,7 @@ fn affix(id: &str, source: AffixSource, lines: &[&str]) -> ItemAffixDef {
         level: 1,
         group: id.to_owned(),
         mod_tags: Vec::new(),
+        stat_order: Vec::new(),
         weight_keys: Vec::new(),
         weight_vals: Vec::new(),
         weight_multiplier_keys: Vec::new(),
@@ -170,11 +171,6 @@ fn mod_browser_collects_tree_and_item_mods_dedupes_and_filters_unsupported() -> 
             "cluster_skip",
             AffixSource::ClusterJewel,
             &["+77 to Intelligence"],
-        ),
-        affix(
-            "enchant_skip",
-            AffixSource::Enchantment,
-            &["+88 to Intelligence"],
         ),
     ]);
 

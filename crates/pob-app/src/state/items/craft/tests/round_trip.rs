@@ -21,8 +21,6 @@ fn poe1_craft_round_trip_updates_equipped_item_and_anoint() -> TestResult {
             rarity: Some("unique".into()),
             name: Some("Silver Beads".into()),
             quality: Some(30),
-            corrupted: Some(true),
-            mirrored: Some(true),
             anoint: Some(anoint(Some("heavy buffer"))),
             catalyst: Some(Some("fertile".into())),
             catalyst_quality: Some(20),
@@ -38,7 +36,6 @@ fn poe1_craft_round_trip_updates_equipped_item_and_anoint() -> TestResult {
     assert_eq!(metadata.name, "Silver Beads");
     assert_eq!(metadata.base_name, "Gold Amulet");
     assert_eq!(metadata.quality, Some(30));
-    assert!(metadata.corrupted && metadata.mirrored);
     assert_eq!(metadata.catalyst.as_deref(), Some("Fertile"));
     assert_eq!(metadata.catalyst_quality, Some(20));
     assert_eq!(metadata.influences, ["Elder", "Eater of Worlds"]);
@@ -82,7 +79,7 @@ fn poe1_craft_round_trip_updates_equipped_item_and_anoint() -> TestResult {
 }
 
 #[test]
-fn poe2_craft_sets_sockets_and_instills_and_clears_flags() -> TestResult {
+fn poe2_craft_sets_sockets_and_instills() -> TestResult {
     let mut state = craft_build(
         Game::Poe2,
         "Rarity: MAGIC\nJade Amulet\nItem Level: 60\nSockets: S\nSockets: J\nRune: Test Rune\n         Implicits: 1\n{rune}+15% to Fire Resistance\n+14 to maximum Life",
@@ -94,8 +91,6 @@ fn poe2_craft_sets_sockets_and_instills_and_clears_flags() -> TestResult {
             rarity: Some("RARE".into()),
             name: Some("Storm Beads".into()),
             quality: Some(25),
-            twice_corrupted: Some(true),
-            mirrored: Some(true),
             sockets: Some("s s s j".into()),
             anoint: Some(anoint(Some("Heavy Buffer"))),
             add_mod: Some(tag("crafted", "+5 to Strength")),
@@ -107,7 +102,6 @@ fn poe2_craft_sets_sockets_and_instills_and_clears_flags() -> TestResult {
     assert_eq!(metadata.name, "Storm Beads");
     assert_eq!(metadata.base_name, "Jade Amulet");
     assert_eq!(metadata.quality, Some(25));
-    assert!(metadata.corrupted && metadata.twice_corrupted && metadata.mirrored);
     assert!(after.text.contains("Sockets: S S S J\nRune: Test Rune"));
     assert!(after.text.contains("Implicits: 2"));
     assert!(
@@ -126,8 +120,6 @@ fn poe2_craft_sets_sockets_and_instills_and_clears_flags() -> TestResult {
     state.update_item_craft(
         1,
         ItemCraftPatch {
-            corrupted: Some(false),
-            mirrored: Some(false),
             anoint: Some(anoint(None)),
             remove_mod_index: Some(crafted),
             add_mod: Some(tag("explicit", "+5 to Dexterity")),
@@ -135,7 +127,6 @@ fn poe2_craft_sets_sockets_and_instills_and_clears_flags() -> TestResult {
         },
     )?;
     let metadata = item_craft_state(Game::Poe2, raw(&state)?);
-    assert!(!metadata.corrupted && !metadata.twice_corrupted && !metadata.mirrored);
     assert!(raw(&state)?.text.contains("Implicits: 1"));
     assert!(metadata.mods.contains(&tag("explicit", "+5 to Dexterity")));
     assert_anoint(&state, false)?;
@@ -203,10 +194,6 @@ fn craft_rejects_invalid_patches_without_recording_edits() -> TestResult {
         },
         ItemCraftPatch {
             sockets: Some("R--G".into()),
-            ..ItemCraftPatch::default()
-        },
-        ItemCraftPatch {
-            twice_corrupted: Some(true),
             ..ItemCraftPatch::default()
         },
         ItemCraftPatch {

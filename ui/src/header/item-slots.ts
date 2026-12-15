@@ -168,6 +168,9 @@ function compatibleSlotsForItem(input: ItemSlotInput): readonly string[] {
 
 interface ItemCraftCapabilities {
   readonly anoint_slots: number;
+  readonly enchant_slots: number;
+  readonly can_corrupt: boolean;
+  readonly can_add_implicit: boolean;
   readonly can_catalyst: boolean;
   readonly influence_options: readonly string[];
   readonly can_socket: boolean;
@@ -236,16 +239,52 @@ function anointSlots(input: ItemCapabilitiesInput, itemType: string | undefined)
   return ONE_ANOINT + Number(EXTRA_ENCHANTS.exec(input.raw)?.groups?.["count"] ?? NO_ANOINTS);
 }
 
+const ENCHANTABLE_POE1_TYPES = new Set(
+  "Belt|Body Armour|Boots|Flask|Gloves|Helmet|One Hand|Sceptre|Staff|Two Hand".split("|"),
+);
+const NON_CORRUPTIBLE_POE1 = new Set(["Flask", "Viscera"]);
+const NON_CORRUPTIBLE_POE2 = new Set(["Charm", "Flask", "Transcendent Limb"]);
+const NON_IMPLICIT_POE1 = new Set(["Flask", "Graft", "Tincture", "Viscera"]);
+const SECOND_ENCHANT_PATTERN =
+  /^can have (?:a second enchantment modifier|[1-3] additional enchantment modifiers)$/imu;
+const LOCKED_IMPLICITS_PATTERN = /^implicit modifiers cannot be changed$/imu;
+const MAX_ENCHANT_SLOTS = 2;
+
+function enchantSlots(game: Game, raw: string, itemType = ""): number {
+  if (game !== "poe1" || !ENCHANTABLE_POE1_TYPES.has(itemType)) {
+    return NO_ANOINTS;
+  }
+  if (SECOND_ENCHANT_PATTERN.test(raw)) {
+    return MAX_ENCHANT_SLOTS;
+  }
+  return ONE_ANOINT;
+}
+
+function canCorruptItem(game: Game, raw: string, itemType = ""): boolean {
+  if (game === "poe1") {
+    return !NON_CORRUPTIBLE_POE1.has(itemType);
+  }
+  return !/^Sanctified$/imu.test(raw) && !NON_CORRUPTIBLE_POE2.has(itemType);
+}
+
 /** Mirrors Rust item craft capability flags for mock-mode items. */
 function itemCapabilitiesOf(input: ItemCapabilitiesInput): ItemCraftCapabilities {
   const { baseName, game, raw } = input;
   const firstLine = raw.split("\n")[FIRST_LINE_INDEX] ?? "";
   const isJewel = /\bjewel\b/iu.test(baseName) || /^Item Class:.*Jewel/iu.test(firstLine);
   const itemType = inferItemTypeForGame(game, `${baseName} ${firstLine}`, isJewel);
+  const canCorrupt = canCorruptItem(game, raw, itemType);
+  const canAddImplicit =
+    game === "poe1" &&
+    !LOCKED_IMPLICITS_PATTERN.test(raw) &&
+    !NON_IMPLICIT_POE1.has(itemType ?? "");
   return {
     anoint_slots: anointSlots(input, itemType),
+    can_add_implicit: canAddImplicit,
     can_catalyst: itemType !== undefined && CATALYST_TYPES[game].includes(itemType),
+    can_corrupt: canCorrupt,
     can_socket: canSocketItem(input, itemType),
+    enchant_slots: enchantSlots(game, raw, itemType),
     influence_options: influenceOptions(game, raw, itemType),
   };
 }

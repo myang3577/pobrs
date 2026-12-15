@@ -292,7 +292,7 @@ fn apply_mid_range(game: Game, line: &str) -> String {
 /// `ModJewel.lua` (`PoE` 2), which upstream lists.
 fn affix_source_label(game: Game, source: AffixSource) -> Option<&'static str> {
     match (game, source) {
-        (_, AffixSource::ClusterJewel | AffixSource::Enchantment | AffixSource::Necropolis)
+        (_, AffixSource::ClusterJewel | AffixSource::Necropolis)
         // `PoE` 2 skips `itemMods.Item` (`ModItem.lua`), the source of its essences.
         | (
             Game::Poe2,

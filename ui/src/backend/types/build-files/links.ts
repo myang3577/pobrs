@@ -1,6 +1,6 @@
 // Payloads of the import boxes and of links to build sites.
 
-import type { BuildImportSummary } from "../index";
+import type { BuildImportSummary } from "./index";
 
 /** A link to a build on a build site. */
 interface BuildLink {

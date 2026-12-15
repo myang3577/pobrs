@@ -26,9 +26,16 @@ type WorkbenchQueries = Pick<
   | "shareItemText"
   | "takeOpenedLinks"
   | "compareItem"
+  | "corruptItemPreview"
+  | "corruptModPreviews"
   | "crucibleNodes"
   | "crucibleModPreviews"
   | "cruciblePreview"
+  | "enchantItemPreviews"
+  | "implicitModPreviews"
+  | "itemCorruptOptions"
+  | "itemEnchantments"
+  | "itemImplicitOptions"
   | "compareTreeSpecs"
   | "computeNodePower"
   | "downloadBuildLink"
@@ -119,12 +126,15 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     compareItem: async (...args) => client.compareItem(...args),
     compareTreeSpecs: async (...args) => client.compareTreeSpecs(...args),
     computeNodePower: async (...args) => client.computeNodePower(...args),
+    corruptItemPreview: async (...args) => client.corruptItemPreview(...args),
+    corruptModPreviews: async (...args) => client.corruptModPreviews(...args),
     crucibleModPreviews: async (...args) => client.crucibleModPreviews(...args),
     crucibleNodes: async (...args) => client.crucibleNodes(...args),
     cruciblePreview: async (...args) => client.cruciblePreview(...args),
     deleteSharedItem: async (...args) => client.deleteSharedItem(...args),
     downloadBuildLink: async (...args) => client.downloadBuildLink(...args),
     editSharedItemSet: async (change) => client.editSharedItemSet(change),
+    enchantItemPreviews: async (...args) => client.enchantItemPreviews(...args),
     exportActiveTreeUrl: async () => client.exportActiveTreeUrl(),
     exportBuildPlannerFile: async (...args) => client.exportBuildPlannerFile(...args),
     exportBuildPlannerLoadouts: async (...args) => client.exportBuildPlannerLoadouts(...args),
@@ -136,9 +146,13 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     getSkillGroupGemStates: async (...args) => client.getSkillGroupGemStates(...args),
     getStatBreakdown: async (...args) => client.getStatBreakdown(...args),
     getTreeSpecTooltip: async (...args) => client.getTreeSpecTooltip(...args),
+    implicitModPreviews: async (...args) => client.implicitModPreviews(...args),
     inspectCalcs: async (...args) => client.inspectCalcs(...args),
     itemAffixPreviews: async (...args) => client.itemAffixPreviews(...args),
     itemCard: async (...args) => client.itemCard(...args),
+    itemCorruptOptions: async (...args) => client.itemCorruptOptions(...args),
+    itemEnchantments: async (...args) => client.itemEnchantments(...args),
+    itemImplicitOptions: async (...args) => client.itemImplicitOptions(...args),
     listBaseItems: async (...args) => client.listBaseItems(...args),
     listConfigOptions: async (...args) => client.listConfigOptions(...args),
     listGems: async (...args) => client.listGems(...args),

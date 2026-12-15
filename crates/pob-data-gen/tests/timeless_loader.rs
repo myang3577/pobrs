@@ -19,6 +19,8 @@ const BUNDLE: &str = r#"{
   "tattoos": [{"name": "Acrobatics", "icon": "icon.png", "active_effect_image": "effect.png",
                "stats": [], "target_type": "Keystone", "target_value": "", "min_connected": 0,
                "legacy": false, "override_type": "KeystoneTattoo"}],
+  "enchantments": {"sources": [{"id": "ENDGAME", "label": "Eternal Labyrinth"}], "helmet": {}, "by_type": {}},
+  "vestigial_mods": [{"id": "DivergentTest", "unique_title": "Test", "group": "G", "lines": ["+1"], "mod_tags": []}],
   "jewel_radii": [{"label": "Small", "inner": 0.0, "outer": 840.0}],
   "character_melee_skills": {"Bow": {"Any": ["MeleeBowPlayer"]}},
   "timeless_index": {

@@ -24,17 +24,19 @@ describe("item craft validators and item ranking IPC", () => {
       anoints: ["Beef"],
       base_lines: [],
       base_name: "Steel Ring",
+      can_add_implicit: true,
       can_catalyst: true,
+      can_corrupt: true,
       can_socket: false,
       catalyst: "Fertile",
       catalyst_quality: 20,
       cluster: null,
       cluster_notable_positions: [{ name: "Wizardry", place: "Back" }],
       corrupted: true,
+      enchant_slots: 0,
       foulborn: [],
       influence_options: ["Shaper", "Elder"],
       influences: ["Shaper"],
-      mirrored: false,
       mods: [{ tag: "crafted", text: "+40 to maximum Life" }],
       name: "Doom Bite",
       quality: 20,
@@ -42,7 +44,6 @@ describe("item craft validators and item ranking IPC", () => {
       socket_limits: { abyssal: 0, new_color: "R", selectable: 4 },
       sockets: "R-G-B",
       synthesised: false,
-      twice_corrupted: false,
     };
     expect(parseItemCraftState(craft, "get_build_view", "craft_state")).toStrictEqual(craft);
     expect(() => parseItemCraftState({}, "get_build_view", "craft_state")).toThrow(
@@ -73,14 +74,14 @@ describe("item craft validators and item ranking IPC", () => {
     Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
     const client = createIpcClient();
 
-    await client.updateItemCraft(1, { corrupted: true, quality: 20 });
+    await client.updateItemCraft(1, { quality: 20 });
     await client.setItemVariantSlot(1, { alt: 2 }, 3);
     await client.equipPoolItem(1, "Ring 2");
     await client.sortItemList();
 
     expect(invoke).toHaveBeenCalledWith("update_item_craft", {
       itemId: 1,
-      patch: { corrupted: true, quality: 20 },
+      patch: { quality: 20 },
     });
     expect(invoke).toHaveBeenCalledWith("set_item_variant_slot", {
       itemId: 1,

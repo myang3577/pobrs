@@ -126,7 +126,9 @@ function parseItemCraftState(value: unknown, command: string, field: string): It
     anoints: parseStringArray(obj, "anoints", command),
     base_lines: parseStringArray(obj, "base_lines", command),
     base_name: expectString(obj, "base_name", command),
+    can_add_implicit: expectBoolean(obj, "can_add_implicit", command),
     can_catalyst: expectBoolean(obj, "can_catalyst", command),
+    can_corrupt: expectBoolean(obj, "can_corrupt", command),
     can_socket: expectBoolean(obj, "can_socket", command),
     catalyst: expectNullableString(obj, "catalyst", command),
     catalyst_quality: expectNullableNumber(obj, "catalyst_quality", command),
@@ -135,6 +137,7 @@ function parseItemCraftState(value: unknown, command: string, field: string): It
       parseNotablePosition(entry, command),
     ),
     corrupted: expectBoolean(obj, "corrupted", command),
+    enchant_slots: expectNumber(obj, "enchant_slots", command),
     foulborn: expectArray(obj, "foulborn", command).map((entry) => {
       const mod = expectRecord(entry, command, "foulborn");
       return {
@@ -145,7 +148,6 @@ function parseItemCraftState(value: unknown, command: string, field: string): It
     }),
     influence_options: parseStringArray(obj, "influence_options", command),
     influences: parseStringArray(obj, "influences", command),
-    mirrored: expectBoolean(obj, "mirrored", command),
     mods: expectArray(obj, "mods", command).map((entry, idx) =>
       parseTaggedModLine(entry, command, `${field}.mods[${idx}]`),
     ),
@@ -155,7 +157,6 @@ function parseItemCraftState(value: unknown, command: string, field: string): It
     socket_limits: parseSocketLimits(obj["socket_limits"], command),
     sockets: expectString(obj, "sockets", command),
     synthesised: expectBoolean(obj, "synthesised", command),
-    twice_corrupted: expectBoolean(obj, "twice_corrupted", command),
   };
 }
 

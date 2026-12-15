@@ -13,6 +13,7 @@ use super::properties::{Source, is_property, parsed_sources};
 use super::{ItemCraftPatch, ItemCraftState, TaggedModLine, invalid};
 use crate::AppError;
 
+mod implicits;
 mod tags;
 
 use self::tags::{checked_mod, tagged_mod_from_raw};

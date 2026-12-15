@@ -46,11 +46,11 @@ fn the_selected_variant_sets_the_base_in_each_text_order() -> TestResult {
                 format!("{VARIANTS}{selected}{BASES}{modifiers}"),
             ] {
                 let mut state = bloodgrip(game, &body)?;
-                for edit in ["as imported", "corrupted"] {
+                for edit in ["as imported", "with quality"] {
                     let craft = craft_state(&state, game)?;
                     assert_eq!(craft.base_name, expected, "{game:?} {edit} {body}");
                     assert_eq!(craft.base_lines.join("\n"), BASES.trim_end(), "{body}");
-                    apply(&mut state, |patch| patch.corrupted = Some(true))?;
+                    apply(&mut state, |patch| patch.quality = Some(20))?;
                 }
             }
         }

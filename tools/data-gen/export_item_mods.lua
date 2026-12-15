@@ -9,7 +9,6 @@ local AFFIX_TYPES = {
 	Suffix = "suffix",
 	Corrupted = "corrupted",
 	Implicit = "implicit",
-	Enchant = "enchant",
 	Exarch = "exarch",
 	Eater = "eater",
 	Synthesis = "synthesis",
@@ -167,6 +166,7 @@ local function encode_affix(game, source, key, id, mod, codec, array)
 	end
 	local mult_keys = mod.weightMultiplierKey or {}
 	local mult_vals = mod.weightMultiplierVal or {}
+	local stat_order = mod.statOrder or {}
 	local str, num = codec.str, codec.num
 	return encode_obj({
 		{ "id", str(id) },
@@ -177,6 +177,7 @@ local function encode_affix(game, source, key, id, mod, codec, array)
 		{ "level", num(mod.level or 1) },
 		{ "group", str(mod.group or "") },
 		{ "mod_tags", array(mod.modTags or {}, str) },
+		{ "stat_order", #stat_order > 0 and array(stat_order, num) or nil },
 		{ "weight_keys", array(weight_keys, str) },
 		{ "weight_vals", array(weight_vals, num) },
 		{ "weight_multiplier_keys", #mult_keys > 0 and array(mult_keys, str) or nil },

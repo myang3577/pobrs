@@ -118,4 +118,15 @@ export {
   mockCrucibleModTexts,
   mockSetItemAffixSlot,
 } from "./affix-apply";
-export { mockCrucibleNodes, mockCrucibleText } from "./crucible";
+export { mockCrucibleNodes, mockCrucibleText } from "./dialogs/crucible";
+export {
+  mockCorruptItemText,
+  mockCorruptModPreviews,
+  mockItemCorruptOptions,
+} from "./dialogs/corrupt";
+export { mockEnchantItemText, mockEnchantPreviews, mockItemEnchantments } from "./dialogs/enchant";
+export {
+  mockAddImplicitText,
+  mockImplicitModPreviews,
+  mockItemImplicitOptions,
+} from "./dialogs/implicit";

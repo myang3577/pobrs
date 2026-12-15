@@ -57,8 +57,8 @@ pub(super) struct ParsedProperties {
     pub(super) crafted: bool,
     quality: Option<u32>,
     corrupted: bool,
-    twice_corrupted: bool,
-    mirrored: bool,
+    sanctified: bool,
+    implicit_mods_locked: bool,
     catalyst: Option<String>,
     catalyst_quality: Option<u32>,
     influences: Vec<String>,
@@ -104,8 +104,8 @@ impl ParsedProperties {
             crafted: item.crafted,
             quality: item.quality.and_then(|quality| u32::try_from(quality).ok()),
             corrupted: item.corrupted,
-            twice_corrupted: false,
-            mirrored: item.mirrored,
+            sanctified: false,
+            implicit_mods_locked: item.implicit_mods_locked,
             catalyst_quality: catalyst
                 .as_ref()
                 .map(|_| item.catalyst_quality.unwrap_or(20)),
@@ -140,9 +140,10 @@ impl ParsedProperties {
             enchant_limit,
             crafted: item.states.contains(&ItemState::Crafted),
             quality,
-            corrupted: item.states.contains(&ItemState::Corrupted),
-            twice_corrupted: item.states.contains(&ItemState::DoubleCorrupted),
-            mirrored: item.states.contains(&ItemState::Mirrored),
+            corrupted: item.states.contains(&ItemState::Corrupted)
+                || item.states.contains(&ItemState::DoubleCorrupted),
+            sanctified: item.states.contains(&ItemState::Sanctified),
+            implicit_mods_locked: false,
             catalyst: catalyst.map(|catalyst| catalyst.name.to_owned()),
             catalyst_quality: catalyst.map(|_| {
                 item.catalyst_quality
@@ -170,7 +171,16 @@ impl ParsedProperties {
         } else {
             format_socket_counts(self.rune_sockets, jewel_sockets(text))
         };
-        let capabilities = compute_capabilities(game, &identity.base, text, &sockets, &mods, data);
+        let capabilities = compute_capabilities(
+            game,
+            &identity.base,
+            text,
+            &sockets,
+            &mods,
+            self.sanctified,
+            self.implicit_mods_locked,
+            data,
+        );
         let can_anoint = item_can_anoint(
             game,
             &identity.base,
@@ -180,6 +190,11 @@ impl ParsedProperties {
             data,
         );
         let anoint_slots = if can_anoint { self.enchant_limit } else { 0 };
+        let enchant_slots = if capabilities.dialogs.can_enchant {
+            self.enchant_limit.min(2)
+        } else {
+            0
+        };
         ItemCraftState {
             rarity: self.rarity,
             name: identity.name.clone(),
@@ -187,8 +202,6 @@ impl ParsedProperties {
             base_lines: data.map_or_default(|data| variant_base_lines(text, data)),
             quality: self.quality,
             corrupted: self.corrupted,
-            twice_corrupted: self.twice_corrupted,
-            mirrored: self.mirrored,
             anoints,
             catalyst: self.catalyst,
             catalyst_quality: self.catalyst_quality,
@@ -197,6 +210,9 @@ impl ParsedProperties {
             sockets,
             socket_limits: self.socket_limits,
             anoint_slots,
+            enchant_slots,
+            can_corrupt: capabilities.dialogs.can_corrupt,
+            can_add_implicit: capabilities.dialogs.can_add_implicit,
             foulborn: Vec::new(),
             cluster: None,
             cluster_notable_positions: Vec::new(),
@@ -304,7 +320,7 @@ impl CraftText {
                 [format!("Quality: +{value}%")],
             );
         }
-        self.edit_flags(patch)?;
+        self.edit_flags(patch);
         if let Some(sockets) = &patch.sockets {
             let sockets = checked_sockets(game, sockets)?;
             let replacement = (!sockets.is_empty()).then(|| format!("Sockets: {sockets}"));
@@ -318,34 +334,11 @@ impl CraftText {
         Ok(())
     }
 
-    fn edit_flags(&mut self, patch: &ItemCraftPatch) -> Result<(), AppError> {
-        if patch.corrupted == Some(false) && patch.twice_corrupted == Some(true) {
-            return Err(invalid("twice corrupted requires corruption"));
-        }
-        if patch.corrupted.is_some() || patch.twice_corrupted.is_some() {
-            let twice = patch.corrupted != Some(false)
-                && patch
-                    .twice_corrupted
-                    .unwrap_or(self.properties.twice_corrupted);
-            let corrupted = patch.corrupted.unwrap_or(self.properties.corrupted) || twice;
-            let line = if twice {
-                "Twice Corrupted"
-            } else {
-                "Corrupted"
-            };
-            self.set_properties(
-                |line| matches!(line, "Twice Corrupted" | "Corrupted"),
-                corrupted.then(|| line.to_owned()),
-            );
-        }
+    fn edit_flags(&mut self, patch: &ItemCraftPatch) {
         // A new header keeps the synthesis of the item.
-        let synthesised = (patch.rarity.is_some() && self.properties.synthesised).then_some(true);
-        for (value, name) in [(patch.mirrored, "Mirrored"), (synthesised, SYNTHESISED)] {
-            if let Some(value) = value {
-                self.set_properties(|line| line == name, value.then(|| name.to_owned()));
-            }
+        if patch.rarity.is_some() && self.properties.synthesised {
+            self.set_properties(|line| line == SYNTHESISED, [SYNTHESISED.to_owned()]);
         }
-        Ok(())
     }
 }
 
