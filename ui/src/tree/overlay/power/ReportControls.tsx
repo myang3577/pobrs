@@ -24,7 +24,7 @@ function ReportControls({
 }): JSX.Element {
   return (
     <div className="power-report-controls">
-      <label>
+      <label className="check">
         Show Masteries:
         <input
           type="checkbox"

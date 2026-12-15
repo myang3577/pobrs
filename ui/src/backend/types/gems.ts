@@ -3,9 +3,10 @@
 
 import type { BuildView, Game } from "./index";
 import type { GemTooltip, GemTooltipRequest } from "./skills/gem-tooltip";
-import type { MonsterLibrary, MonsterOption, SkillChoicesUpdate } from "./skill-choices";
+import type { MonsterLibrary, MonsterLibraryCatalog, SkillChoicesUpdate } from "./skill-choices";
 import type { CalcsSkillChoicesInput } from "./calcs";
 import type { GroupGemStates } from "./skills/group-states";
+import type { StatDelta } from "./compare";
 
 /** Attribute color of a gem. `none` means no single highest requirement. */
 type GemColor = "dex" | "int" | "none" | "str";
@@ -47,42 +48,34 @@ type GemRankStat =
   | "max_hit"
   | "poison";
 
-/** Stat change of adding one gem to a skill group. */
+/** Stat change of choosing one gem in a gem slot. */
 interface GemRankEntry {
   readonly gem_id: string;
-  readonly skill_id: string;
   readonly name: string;
+  /** A support of the group (`canSupport`). Else an active gem with a global effect. */
   readonly is_support: boolean;
-  readonly listing: GemListing;
-  readonly color: GemColor;
-  /** Gem level of the evaluation. */
-  readonly level: number;
-  /** Gem quality of the evaluation. */
-  readonly quality: number;
-  readonly tags: readonly string[];
-  /** Finite stat change `after - before`. */
-  readonly delta: number;
-  /** `delta / before` when the baseline is positive, else `0`. */
-  readonly relative_delta: number;
+  /** Finite stat change `after - before`. `null` when the build has no finite value of the stat. */
+  readonly delta: number | null;
 }
 
-/** Gems of one skill group by descending delta. */
+/**
+ * The gems that can change the stat when chosen in one gem slot: the supports that can support
+ * the group and the active gems with a global effect, by descending delta.
+ */
 interface GemRankingResult {
   readonly group_index: number;
+  /** The gem slot. The gem count of the group is the slot after the last gem. */
+  readonly gem_index: number;
   readonly stat: GemRankStat;
-  /** Stat value without a new gem, or `0` when the build has no finite value. */
-  readonly baseline_value: number;
   readonly entries: readonly GemRankEntry[];
 }
 
-/** Parameters for `rankGems`. `null` uses the default level or quality. */
+/** Parameters for `rankGems`. */
 interface RankGemsInput {
   readonly groupIndex: number;
+  /** The gem slot. The gem count of the group is the slot after the last gem. */
+  readonly gemIndex: number;
   readonly stat: GemRankStat;
-  /** Level of every candidate, `1..=40`. `null` uses the natural maximum level of each gem. */
-  readonly level: number | null;
-  /** Quality of every candidate, `0..=30`. `null` uses quality 0. */
-  readonly quality: number | null;
 }
 
 /** Weapon sets that a skill group uses (`set1`, `set2`, `set3`). PoE 2 only. */
@@ -127,10 +120,11 @@ interface AddGemInput {
   readonly gemId?: string;
   /** Skill id of the picked `GemOption`. Used when `gemId` is missing or unknown. */
   readonly skillId?: string;
-  /** Gem level. Absent: the default level of the Gem Options. */
-  readonly level?: number;
-  /** Gem quality. Absent: the default quality of the Gem Options. */
-  readonly quality?: number;
+}
+
+/** Parameters for `replaceGem`: the gem that replaces gem `gemIndex` of the group. */
+interface ReplaceGemInput extends AddGemInput {
+  readonly gemIndex: number;
 }
 
 /** The level of a new gem (`defaultGemLevel`). PoE 2 has no `awakenedMaximum` or `levelOne`. */
@@ -174,8 +168,6 @@ interface UpdateGemInput {
   readonly level?: number;
   readonly quality?: number;
   readonly count?: number;
-  readonly skillMineCount?: number | null;
-  readonly skillStageCount?: number | null;
   readonly enableGlobal1?: boolean;
   readonly enableGlobal2?: boolean;
   readonly corruption?: GemCorruption;
@@ -215,10 +207,28 @@ interface SkillGroupPaste {
 }
 
 /**
+ * An edit of the active skill set whose stat changes a Skills tab tooltip shows: the toggle of a
+ * group or a gem, or the quality of a gem set to 20.
+ */
+type SkillEditPreview =
+  | { readonly kind: "toggle_group"; readonly group_index: number }
+  | { readonly kind: "toggle_gem"; readonly group_index: number; readonly gem_index: number }
+  | { readonly kind: "gem_quality"; readonly group_index: number; readonly gem_index: number }
+  | {
+      readonly kind: "choose_gem";
+      readonly group_index: number;
+      /** The gem slot. The gem count of the group is the slot after the last gem. */
+      readonly gem_index: number;
+      readonly gem_id: string;
+    };
+
+/**
  * Gem tooltip, skill choice, monster library, and skill group order commands. Each edit is one
  * undo entry.
  */
 interface SkillCommands {
+  /** The stat changes of an edit of the active skill set. It does not change the build. */
+  previewSkillEdit: (edit: SkillEditPreview) => Promise<readonly StatDelta[]>;
   getGemTooltip: (request: GemTooltipRequest) => Promise<GemTooltip>;
   /** The states of the gems of a skill group of the active skill set and its active skills. */
   getSkillGroupGemStates: (groupIndex: number) => Promise<GroupGemStates>;
@@ -226,14 +236,12 @@ interface SkillCommands {
   updateMainSkillChoices: (choices: SkillChoicesUpdate) => Promise<BuildView>;
   /** Changes the choices of the Calcs tab. The main output keeps its choices. */
   updateCalcsSkillChoices: (input: CalcsSkillChoicesInput) => Promise<BuildView>;
-  /** The monsters that a library offers, sorted by name. Empty when the data is not loaded. */
-  listMonsters: (game: Game, library: MonsterLibrary) => Promise<readonly MonsterOption[]>;
+  /** The monsters that a library offers and their per-gem-level base tables. */
+  listMonsters: (game: Game, library: MonsterLibrary) => Promise<MonsterLibraryCatalog>;
   /** Replaces the monsters of a library of the build. */
   setMonsterLibrary: (library: MonsterLibrary, ids: readonly string[]) => Promise<BuildView>;
   /** Moves a group by 0-based index. `toIndex` is the index after the move. */
   moveSkillGroup: (fromIndex: number, toIndex: number) => Promise<BuildView>;
-  /** Inserts a copy of the group at `groupIndex + 1`. */
-  duplicateSkillGroup: (groupIndex: number) => Promise<BuildView>;
   /** Appends a skill group. */
   pasteSkillGroup: (paste: SkillGroupPaste) => Promise<BuildView>;
   /** Deletes every skill group of the active skill set. Granted groups come back. */
@@ -257,7 +265,9 @@ export type {
   GroupSource,
   GroupWeaponSets,
   RankGemsInput,
+  ReplaceGemInput,
   SkillCommands,
+  SkillEditPreview,
   SkillGroupPaste,
   SkillGroupPasteGem,
   SkillWeaponSets,
@@ -270,20 +280,15 @@ export type {
   VaalSkill,
 };
 export type {
-  GemBonus,
-  GemBonusSource,
-  GemCost,
-  GemEffectTooltip,
-  GemRequirements,
-  GemReservation,
+  GemLineStyle,
   GemSocket,
-  GemStatSet,
-  GemStatValue,
-  GemState,
+  GemTextColor,
+  GemTextSpan,
   GemTooltip,
+  GemTooltipLine,
   GemTooltipRequest,
-  InactiveGem,
 } from "./skills/gem-tooltip";
 export type { ActiveSkillEffects, GroupGemStates, SkillEffect } from "./skills/group-states";
 export type { SkillChoices } from "./skill-choices";
-export type { GemView, OptimiseSockets, SkillGroupView } from "./skills/groups";
+export type { GemView, ItemSockets, OptimiseSockets, SkillGroupView } from "./skills/groups";
+export type { GemSelectionCommands } from "./skills/selection-commands";

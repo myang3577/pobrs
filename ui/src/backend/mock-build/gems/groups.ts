@@ -1,14 +1,14 @@
-// Skill group reorder, duplicate, and paste of the mock backend.
+// Skill group reorder and paste of the mock backend.
 
 // 1-based positions read clearer as literals, and null values mirror Rust.
 /* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
 // BuildView objects are mutable types that the rule rejects.
 
-import type { BuildView, SkillGroupView } from "../../types";
 import type { GemCorruption, SkillGroupPaste, SkillGroupPasteGem } from "../../types/gems";
 import { addGem, addSkillGroup } from "../../mock-edits";
-import { mockActiveSkills, mockWeaponSets, updateGroup } from "../skill-groups";
+import { mockGroupSkills, mockWeaponSets, updateGroup } from "../skill-groups";
+import type { BuildView } from "../../types";
 
 function requireGroupIndex(build: BuildView, groupIndex: number): void {
   if (build.skills[groupIndex] === undefined) {
@@ -39,18 +39,6 @@ function moveSkillGroup(build: BuildView, fromIndex: number, toIndex: number): B
   return { ...build, main_socket_group: main + 1, skills };
 }
 
-/** Inserts a copy after the group. The copy has no item source and no imbued support. */
-function duplicateSkillGroup(build: BuildView, groupIndex: number): BuildView {
-  const group = build.skills[groupIndex];
-  if (group === undefined) {
-    throw new Error(`not found: skill group ${groupIndex}`);
-  }
-  const copy: SkillGroupView = { ...group, imbued_support: null, source: null };
-  const skills = build.skills.toSpliced(groupIndex + 1, 0, copy);
-  const shift = Number(build.main_socket_group - 1 > groupIndex);
-  return { ...build, main_socket_group: build.main_socket_group + shift, skills };
-}
-
 /** The corruption of a pasted gem. Only PoE 2 gems have one. */
 function pastedCorruption(
   build: BuildView,
@@ -60,6 +48,10 @@ function pastedCorruption(
     return null;
   }
   return gem?.corruption ?? "none";
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, Math.round(value)));
 }
 
 /** Appends the pasted group like upstream `PasteSocketGroup`. */
@@ -75,8 +67,6 @@ function pasteSkillGroup(build: BuildView, paste: SkillGroupPaste): BuildView {
       nameSpec: gem.name_spec,
       ...(gem.gem_id !== undefined && gem.gem_id !== null && { gemId: gem.gem_id }),
       ...(gem.skill_id !== undefined && gem.skill_id !== null && { skillId: gem.skill_id }),
-      level: gem.level,
-      quality: gem.quality,
     });
   }
   return updateGroup(withGems, groupIndex, (group) => {
@@ -85,10 +75,12 @@ function pasteSkillGroup(build: BuildView, paste: SkillGroupPaste): BuildView {
       corruption: pastedCorruption(build, paste.gems[index]),
       count: Math.max(1, paste.gems[index]?.count ?? 1),
       enabled: paste.gems[index]?.enabled ?? true,
+      level: clamp(paste.gems[index]?.level ?? gem.level ?? 1, 1, 40),
+      quality: clamp(paste.gems[index]?.quality ?? gem.quality ?? 0, 0, 100),
     }));
     return {
       ...group,
-      ...mockActiveSkills(gems),
+      ...mockGroupSkills(group.label, gems),
       enabled: paste.enabled,
       gems,
       include_in_full_dps: paste.include_in_full_dps,
@@ -97,4 +89,4 @@ function pasteSkillGroup(build: BuildView, paste: SkillGroupPaste): BuildView {
   });
 }
 
-export { duplicateSkillGroup, moveSkillGroup, pasteSkillGroup };
+export { moveSkillGroup, pasteSkillGroup };

@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { VariantControl } from "./VariantControl";
 import { createMockClient } from "../../../backend/mock-backend";
+import { saveItemText } from "../../../testing/fixtures/display-item";
 
 const CONTROLS: ItemControlsMeta = {
   alt_variants: [
@@ -164,7 +165,8 @@ describe("mock backend item controls and undo", () => {
 
   it("switches the item version", async () => {
     const { client, itemId } = await mockClientWithControlItem();
-    const versioned = await client.updateItemById(
+    const versioned = await saveItemText(
+      client,
       itemId,
       "Rarity: UNIQUE\nEber\nHat\nVersion: Pre 3.5.0\nVersion: Current\nImplicits: 0",
     );

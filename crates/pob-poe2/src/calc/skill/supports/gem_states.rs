@@ -4,13 +4,16 @@
 use std::iter;
 
 use pob_core::build_xml::{BuildDocument, GemSpec, SkillGroup};
-use pob_core::skills::gem_state::{ActiveSkillEffects, GroupGemStates, SkillEffect};
-use pob_core::skills::gem_state::{GemBonusSource, GemState, InactiveGem, gem_bonuses};
+use pob_core::skills::gem_state::explode_source_names;
+use pob_core::skills::gem_state::{
+    ActiveSkillEffects, GemBonusSource, GemState, GroupGemStates, InactiveGem, SkillEffect,
+    gem_bonuses,
+};
 use pob_data_gen::game_data::SkillDef;
 
 use super::super::granted_effects::active_skills;
 use super::super::minions::main_minion_skill;
-use super::super::{MainSkill, active_skill_set, gem_skill};
+use super::super::{MainSkill, active_skill_set, explode_sources, gem_skill};
 use super::{gem_level, link_supports, support_candidates, support_effects};
 use crate::calc::offence::resolve_skill;
 use crate::calc::setup::{Env, weapon_sets};
@@ -40,9 +43,14 @@ pub fn gem_states(
     let states: Vec<_> = pairs
         .map(|(index, (own, gem))| gems.state(index, own, gem))
         .collect();
+    let explode = explode_source_names(group.source.as_deref(), &explode_sources(gems.env), |id| {
+        game.tree.node(id).map(|node| node.name.as_str())
+    });
     GroupGemStates {
         active_skills: gems.active_skills(&own.gems, &states),
         gems: states,
+        explode_sources: explode,
+        no_supports: false,
     }
 }
 
@@ -84,7 +92,7 @@ impl GroupGems<'_, '_> {
             (levels, resolved.setup.support_quality_bonus)
         });
         let corruption = i64::from(gem.corrupt_level);
-        let modifiers = i64::from(level) - i64::from(own_level) - corruption - support_level;
+        let global = i64::from(level) - i64::from(own_level) - corruption - support_level;
         let inactive = self
             .inactive(gem, skill)
             .or_else(|| unusable.then_some(InactiveGem::Unusable));
@@ -93,12 +101,12 @@ impl GroupGems<'_, '_> {
             quality: quality + support_quality,
             level_bonuses: gem_bonuses(&[
                 (GemBonusSource::Corruption, corruption),
-                (GemBonusSource::Modifiers, modifiers),
+                (GemBonusSource::Global, global),
                 (GemBonusSource::Supports, support_level),
             ]),
             quality_bonuses: gem_bonuses(&[
                 (
-                    GemBonusSource::Modifiers,
+                    GemBonusSource::Global,
                     i64::from(quality) - i64::from(own_quality),
                 ),
                 (GemBonusSource::Supports, i64::from(support_quality)),

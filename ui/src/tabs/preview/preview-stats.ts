@@ -6,11 +6,11 @@ import type {
   PreviewStatPart,
   PreviewStatTone,
 } from "./preview-types";
-import { formatPercent, nonFiniteText } from "../../stats/format";
-import { nonEmpty, readFinite, readFirstFinite, statItem } from "./preview-types";
+import { formatPercent, nonEmpty, readFinite, readFirstFinite, statItem } from "./preview-types";
 import type { ChoiceOption } from "../../header/game-metadata";
 import { buildOffenceItems } from "./preview-offence";
 import { mergedStats } from "../../stats/merged-stats";
+import { nonFiniteText } from "../../stats/format";
 
 const ZERO = 0;
 const POSITIVE_MIN = Number.MIN_VALUE;

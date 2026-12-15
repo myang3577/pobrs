@@ -3,8 +3,8 @@
 
 // Sprites and manifest objects contain mutable DOM handles that the rule rejects.
 
+import type { Game, TreeNodeView } from "../../../backend/types";
 import { spriteArt, uiImage } from "../sprite-art";
-import type { Game } from "../../../backend/types";
 import type { TreeSprites } from "../sprite-art";
 
 /** Visual allocation state of a passive tree connector edge. */
@@ -27,7 +27,28 @@ interface ConnectorAsset {
 interface OrbitConnectorKey {
   readonly orbit: number;
   readonly state: ConnectorState;
-  readonly ascendancy: boolean;
+  /** The `PoE` 2 connector art name, such as `Character`. `PoE` 1 has one art. */
+  readonly art: string;
+}
+
+/**
+ * The connector art of an edge, as upstream `PassiveTree:BuildConnector`: the art of an end node,
+ * such as `CharacterPlanned`, else the `treeArt` of the tree version in or out of an ascendancy,
+ * such as `Character`. `PoE` 2 trees before 0.4 have no tree art.
+ */
+function connectionArt(
+  from: TreeNodeView,
+  to: TreeNodeView,
+  treeArt: Readonly<Record<string, string>>,
+): string {
+  const nodeArt = from.connection_art ?? to.connection_art;
+  if (nodeArt !== undefined) {
+    return nodeArt;
+  }
+  if (from.ascendancy) {
+    return treeArt["ascendancy"] ?? "";
+  }
+  return treeArt["default"] ?? "";
 }
 
 /**
@@ -131,28 +152,14 @@ function standaloneAsset(
   };
 }
 
-function poe2ConnectorAsset(
-  sprites: TreeSprites,
-  suffix: string,
-  ascendancy: boolean,
-): ConnectorAsset | undefined {
-  if (ascendancy) {
-    const ascAsset = standaloneAsset(sprites, `CharacterAscendancy${suffix}`, UNIT_SCALE);
-    if (ascAsset !== undefined) {
-      return ascAsset;
-    }
-  }
-  return standaloneAsset(sprites, `Character${suffix}`, UNIT_SCALE);
-}
-
 /** Resolves a straight line connector sprite for `state`, or `undefined` when absent or pending. */
 function straightConnectorAsset(
   sprites: TreeSprites,
   state: ConnectorState,
-  ascendancy: boolean,
+  art: string,
 ): ConnectorAsset | undefined {
   if (sprites.game === "poe2") {
-    return poe2ConnectorAsset(sprites, `LineConnector${state}`, ascendancy);
+    return standaloneAsset(sprites, `${art}LineConnector${state}`, UNIT_SCALE);
   }
   const key = `LineConnector${state}`;
   return (
@@ -168,10 +175,16 @@ function orbitConnectorAsset(
 ): ConnectorAsset | undefined {
   const suffix = `Orbit${key.orbit}${key.state}`;
   if (sprites.game === "poe2") {
-    return poe2ConnectorAsset(sprites, suffix, key.ascendancy);
+    return standaloneAsset(sprites, `${key.art}${suffix}`, UNIT_SCALE);
   }
   return sheetAsset(sprites, suffix, POE1_ORBIT_SCALE);
 }
 
-export { connectorState, orbitConnectorAsset, orbitIndexForRadius, straightConnectorAsset };
+export {
+  connectionArt,
+  connectorState,
+  orbitConnectorAsset,
+  orbitIndexForRadius,
+  straightConnectorAsset,
+};
 export type { ConnectorAsset, ConnectorState };

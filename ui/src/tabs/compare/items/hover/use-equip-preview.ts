@@ -15,9 +15,11 @@ interface LoadedPreview {
 interface EquipPreviewState {
   /** The hovered row. `undefined` when no "Equip" is hovered. */
   readonly row: ItemRow | undefined;
+  /** The bounds of the hovered "Equip". */
+  readonly anchor: DOMRect | undefined;
   readonly preview: ItemDiffPreview | undefined;
   readonly error: string | undefined;
-  readonly handleHover: (row: ItemRow) => void;
+  readonly handleHover: (row: ItemRow, anchor: HTMLElement) => void;
   readonly handleHoverEnd: () => void;
 }
 
@@ -34,7 +36,8 @@ function currentPreview(
 
 /** Calculates the stat changes of "Equip" of the row that the user hovers. */
 function useEquipPreview(workbench: Workbench, index: number): EquipPreviewState {
-  const [row, setRow] = useState<ItemRow>();
+  const [hovered, setHovered] = useState<{ readonly row: ItemRow; readonly anchor: DOMRect }>();
+  const row = hovered?.row;
   const [loaded, setLoaded] = useState<LoadedPreview>();
   const { compare } = workbench;
   useEffect(() => {
@@ -61,10 +64,13 @@ function useEquipPreview(workbench: Workbench, index: number): EquipPreviewState
   }, [compare, index, row]);
   const shown = currentPreview(loaded, row);
   return {
+    anchor: hovered?.anchor,
     error: shown?.error,
-    handleHover: setRow,
+    handleHover: (next, anchor) => {
+      setHovered({ anchor: anchor.getBoundingClientRect(), row: next });
+    },
     handleHoverEnd: () => {
-      setRow(undefined);
+      setHovered(undefined);
     },
     preview: shown?.preview,
     row,

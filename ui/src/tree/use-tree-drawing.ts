@@ -4,18 +4,18 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { Game, GameAssetManifest, TreeGraphView } from "../backend/types";
+import type { Game, TreeGraphView } from "../backend/types";
 import type { Size, ViewTransform } from "./tree-geometry";
+import { TreeArtContext, useTreeSprites } from "../assets/tree-sprites/tree-art";
 import { resizeBackingStore, useTreeFrameDrawer } from "./draw/scene/canvas-layers";
-import { useContext, useEffect, useMemo, useSyncExternalStore } from "react";
+import { ringClock, useRingTurns } from "./draw/scene/ring-animation";
+import { useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import type { DrawState } from "./draw/scene/canvas-layers";
-import type { JewelRadius } from "./draw/jewel-radius";
 import type { RefObject } from "react";
+import type { SocketRadius } from "./draw/radius/jewel-radius";
 import type { SpecCompareOverlay } from "./draw/refund";
 import type { TreeAnnotationIndex } from "./draw/annotations";
-import { TreeArtContext } from "../assets/tree-sprites/tree-art";
-import type { TreeSprites } from "../assets/tree-sprites/sprite-art";
-import { spriteSheets } from "../assets/sprite-sheets";
+import { useLockedDrawState } from "./path/locked-nodes";
 
 interface TreeDrawing {
   readonly tree: TreeGraphView;
@@ -26,7 +26,7 @@ interface TreeDrawing {
   readonly focusedId?: number | undefined;
   readonly hoverId: number | undefined;
   readonly game: Game;
-  readonly jewelRadii: ReadonlyMap<number, JewelRadius>;
+  readonly jewelRadii: ReadonlyMap<number, SocketRadius>;
   /** The mounted `PoE` 1 cluster jewel child sockets. */
   readonly clusterSockets: ReadonlySet<number>;
   readonly annotations?: TreeAnnotationIndex | undefined;
@@ -39,44 +39,52 @@ interface TreeDrawing {
   /** The power heatmap ring color of each candidate node. */
   readonly power?: ReadonlyMap<number, string> | undefined;
   readonly weaponSetNodes: readonly [readonly number[], readonly number[], readonly number[]];
+  /** The user traces a path with Shift. Upstream then marks no node that the hover unlocks. */
+  readonly tracing?: boolean | undefined;
   readonly view: ViewTransform;
   readonly size: Size;
 }
 
-/**
- * The sprites of the game, and a version that changes when a sheet finishes loading, so the tree
- * redraws with the new art.
- */
-function useTreeSprites(
-  game: Game,
-  manifest: GameAssetManifest | undefined,
-  version: string | undefined,
-): { readonly sprites: TreeSprites | undefined; readonly sheetVersion: number } {
-  const sheetVersion = useSyncExternalStore(spriteSheets.subscribe, spriteSheets.version);
-  const sprites = useMemo((): TreeSprites | undefined => {
-    if (manifest?.game !== game) {
-      return undefined;
-    }
-    return { game, image: (path) => spriteSheets.get(game, path, version), manifest };
-  }, [game, manifest, version]);
-  return { sheetVersion, sprites };
+type TreeFrame = Parameters<ReturnType<typeof useTreeFrameDrawer>>[1];
+
+/** The last frame that the canvas drew, which the ring animation draws again. */
+interface LastFrame {
+  readonly ctx: CanvasRenderingContext2D;
+  readonly frame: TreeFrame;
+}
+
+/** The frame at the current time of the rings. Its base layer stays. */
+function withRingClock(frame: TreeFrame): TreeFrame {
+  return { ...frame, state: { ...frame.state, ringClock: ringClock() } };
 }
 
 /** The draw state without hover, path, refund, search, and focus. A new state redraws the base. */
 type BaseDrawState = Omit<
   DrawState,
-  "currentMatchId" | "focusedId" | "hoverId" | "matches" | "path" | "pathStart" | "refund"
+  | "currentMatchId"
+  | "focusedId"
+  | "hoverId"
+  | "matches"
+  | "path"
+  | "pathStart"
+  | "refund"
+  | "ringClock"
 >;
 
 /** The base draw state. Its identity changes only when the base layer must draw again. */
 function useBaseDrawState(drawing: TreeDrawing): BaseDrawState {
   const { tree, allocated, game, jewelRadii, view, size, weaponSetNodes } = drawing;
   const { annotations, clusterSockets, power, specCompare } = drawing;
-  const { ascendancyName, assetVersion, className, manifest, socketJewels } =
-    useContext(TreeArtContext);
-  const { sprites, sheetVersion } = useTreeSprites(game, manifest, assetVersion);
+  const treeArt = useContext(TreeArtContext);
+  const { ascendancyName, className, socketJewels } = treeArt;
+  const { sprites, sheetVersion } = useTreeSprites(game, tree.version, treeArt);
   const nodeById = useMemo(() => new Map(tree.nodes.map((node) => [node.id, node])), [tree]);
   const allocatedSet = useMemo(() => new Set(allocated), [allocated]);
+  const { locked, unseenPathHover, unseenPathTint } = useLockedDrawState(tree.nodes, allocatedSet, {
+    hoverId: drawing.hoverId,
+    path: drawing.path,
+    tracing: drawing.tracing === true,
+  });
   const weaponSets = useMemo(
     () => ({
       set1: new Set(weaponSetNodes[0]),
@@ -95,6 +103,7 @@ function useBaseDrawState(drawing: TreeDrawing): BaseDrawState {
       game,
       graph: tree,
       jewelRadii,
+      locked,
       nodeById,
       power,
       // A loaded sheet changes the version, so the tree redraws with its art.
@@ -103,6 +112,8 @@ function useBaseDrawState(drawing: TreeDrawing): BaseDrawState {
       socketJewels,
       specCompare,
       sprites,
+      unseenPathHover,
+      unseenPathTint,
       view,
       weaponSets,
     }),
@@ -115,6 +126,7 @@ function useBaseDrawState(drawing: TreeDrawing): BaseDrawState {
       game,
       tree,
       jewelRadii,
+      locked,
       nodeById,
       power,
       sheetVersion,
@@ -122,6 +134,8 @@ function useBaseDrawState(drawing: TreeDrawing): BaseDrawState {
       socketJewels,
       specCompare,
       sprites,
+      unseenPathHover,
+      unseenPathTint,
       view,
       weaponSets,
     ],
@@ -142,6 +156,7 @@ function useTreeDrawing(
   const drawFrame = useTreeFrameDrawer();
   const pathSet = useMemo(() => new Set(path), [path]);
   const refundSet = useMemo(() => new Set(refund), [refund]);
+  const lastFrame = useRef<LastFrame | undefined>(undefined);
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
@@ -151,17 +166,23 @@ function useTreeDrawing(
     const ratio = window.devicePixelRatio || 1;
     resizeBackingStore(canvas, base.size, ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    const state = {
-      ...base,
-      currentMatchId,
-      focusedId,
-      hoverId,
-      matches,
-      path: pathSet,
-      pathStart: path[0],
-      refund: refundSet,
+    const frame = {
+      base,
+      ratio,
+      state: {
+        ...base,
+        currentMatchId,
+        focusedId,
+        hoverId,
+        matches,
+        path: pathSet,
+        pathStart: path[0],
+        refund: refundSet,
+        ringClock: ringClock(),
+      },
     };
-    drawFrame(ctx, { base, ratio, state });
+    lastFrame.current = { ctx, frame };
+    drawFrame(ctx, frame);
   }, [
     base,
     canvasRef,
@@ -174,6 +195,13 @@ function useTreeDrawing(
     pathSet,
     refundSet,
   ]);
+  const turnRings = useCallback(() => {
+    const last = lastFrame.current;
+    if (last !== undefined) {
+      drawFrame(last.ctx, withRingClock(last.frame));
+    }
+  }, [drawFrame]);
+  useRingTurns(base, turnRings);
 }
 
 export { useTreeDrawing };

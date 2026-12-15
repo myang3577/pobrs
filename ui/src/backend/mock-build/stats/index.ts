@@ -7,7 +7,7 @@
 /* oxlint-disable eslint/no-ternary, unicorn/no-null */
 
 import type { BuildView, StatMap } from "../../types";
-import type { SidebarRow, SidebarSection, SidebarView } from "../../types/calcs";
+import type { SidebarRow, SidebarView } from "../../types/calcs";
 
 interface DemoStat {
   readonly key: string;
@@ -35,77 +35,59 @@ function resistance(element: string): DemoStat {
   };
 }
 
-/** Some rows of the sidebar, in the order of upstream. */
-const DEMO_SECTIONS: readonly (readonly [string, readonly DemoStat[]])[] = [
+/** Some rows of the sidebar in blocks, in the order of upstream. */
+const DEMO_BLOCKS: readonly (readonly DemoStat[])[] = [
   [
-    "Offence",
-    [
-      { digits: 1, key: "AverageDamage", label: "Average Damage" },
-      { digits: 2, key: "Speed", label: "Attack Rate" },
-      { digits: 2, key: "CritChance", label: "Crit Chance", percent: true },
-      { key: "HitChance", label: "Hit Chance", percent: true },
-      { key: "CritMultiplier", label: "Crit Multiplier", percent: true, scale: 100 },
-      { digits: 1, key: "TotalDPS", label: "Hit DPS" },
-      { digits: 1, key: "BleedDPS", label: "Bleed DPS" },
-      { digits: 1, key: "IgniteDPS", label: "Ignite DPS" },
-      { digits: 1, key: "CombinedDPS", label: "Combined DPS" },
-      { color: "MANA", key: "ManaCost", label: "Mana Cost", lowerIsBetter: true },
-    ],
+    { digits: 1, key: "AverageDamage", label: "Average Damage" },
+    { digits: 2, key: "Speed", label: "Attack Rate" },
+    { digits: 2, key: "CritChance", label: "Crit Chance", percent: true },
+    { key: "HitChance", label: "Hit Chance", percent: true },
+    { key: "CritMultiplier", label: "Crit Multiplier", percent: true, scale: 100 },
+    { digits: 1, key: "TotalDPS", label: "Hit DPS" },
+    { digits: 1, key: "BleedDPS", label: "Bleed DPS" },
+    { digits: 1, key: "IgniteDPS", label: "Ignite DPS" },
+    { digits: 1, key: "CombinedDPS", label: "Combined DPS" },
+    { color: "MANA", key: "ManaCost", label: "Mana Cost", lowerIsBetter: true },
   ],
   [
-    "Attributes",
-    [
-      { color: "STRENGTH", key: "Str", label: "Strength" },
-      { color: "DEXTERITY", key: "Dex", label: "Dexterity" },
-      { color: "INTELLIGENCE", key: "Int", label: "Intelligence" },
-    ],
+    { color: "STRENGTH", key: "Str", label: "Strength" },
+    { color: "DEXTERITY", key: "Dex", label: "Dexterity" },
+    { color: "INTELLIGENCE", key: "Int", label: "Intelligence" },
   ],
   [
-    "Survivability",
-    [
-      { key: "TotalEHP", label: "Effective Hit Pool" },
-      { color: "PHYS", key: "PhysicalMaximumHitTaken", label: "Phys Max Hit" },
-      { color: "FIRE", key: "FireMaximumHitTaken", label: "Fire Max Hit" },
-      { color: "COLD", key: "ColdMaximumHitTaken", label: "Cold Max Hit" },
-      { color: "LIGHTNING", key: "LightningMaximumHitTaken", label: "Lightning Max Hit" },
-      { color: "CHAOS", key: "ChaosMaximumHitTaken", label: "Chaos Max Hit" },
-    ],
+    { key: "TotalEHP", label: "Effective Hit Pool" },
+    { color: "PHYS", key: "PhysicalMaximumHitTaken", label: "Phys Max Hit" },
+    { color: "FIRE", key: "FireMaximumHitTaken", label: "Fire Max Hit" },
+    { color: "COLD", key: "ColdMaximumHitTaken", label: "Cold Max Hit" },
+    { color: "LIGHTNING", key: "LightningMaximumHitTaken", label: "Lightning Max Hit" },
+    { color: "CHAOS", key: "ChaosMaximumHitTaken", label: "Chaos Max Hit" },
   ],
   [
-    "Pools",
-    [
-      { color: "SPIRIT", key: "Spirit", label: "Total Spirit" },
-      { color: "SPIRIT", key: "SpiritUnreserved", label: "Unreserved Spirit" },
-      { color: "LIFE", key: "Life", label: "Total Life" },
-      { color: "LIFE", key: "LifeUnreserved", label: "Unreserved Life" },
-      { color: "LIFE", digits: 1, key: "LifeRegen", label: "Life Regen" },
-      { color: "MANA", key: "Mana", label: "Total Mana" },
-      { color: "MANA", key: "ManaUnreserved", label: "Unreserved Mana" },
-      { color: "ES", key: "EnergyShield", label: "Energy Shield" },
-      { color: "WARD", key: "Ward", label: "Ward" },
-    ],
+    { color: "SPIRIT", key: "Spirit", label: "Total Spirit" },
+    { color: "SPIRIT", key: "SpiritUnreserved", label: "Unreserved Spirit" },
+    { color: "LIFE", key: "Life", label: "Total Life" },
+    { color: "LIFE", key: "LifeUnreserved", label: "Unreserved Life" },
+    { color: "LIFE", digits: 1, key: "LifeRegen", label: "Life Regen" },
+    { color: "MANA", key: "Mana", label: "Total Mana" },
+    { color: "MANA", key: "ManaUnreserved", label: "Unreserved Mana" },
+    { color: "ES", key: "EnergyShield", label: "Energy Shield" },
+    { color: "WARD", key: "Ward", label: "Ward" },
   ],
   [
-    "Defences",
-    [
-      { color: "EVASION", key: "Evasion", label: "Evasion rating" },
-      { key: "Armour", label: "Armour" },
-      {
-        always: true,
-        key: "PhysicalDamageReduction",
-        label: "Phys. Damage Reduction",
-        percent: true,
-      },
-      { key: "BlockChance", label: "Block Chance", percent: true },
-      { key: "SpellBlockChance", label: "Spell Block Chance", percent: true },
-      { color: "EVASION", key: "DeflectChance", label: "Deflect Chance", percent: true },
-    ],
+    { color: "EVASION", key: "Evasion", label: "Evasion rating" },
+    { key: "Armour", label: "Armour" },
+    {
+      always: true,
+      key: "PhysicalDamageReduction",
+      label: "Phys. Damage Reduction",
+      percent: true,
+    },
+    { key: "BlockChance", label: "Block Chance", percent: true },
+    { key: "SpellBlockChance", label: "Spell Block Chance", percent: true },
+    { color: "EVASION", key: "DeflectChance", label: "Deflect Chance", percent: true },
   ],
-  [
-    "Resistances",
-    [resistance("Fire"), resistance("Cold"), resistance("Lightning"), resistance("Chaos")],
-  ],
-  ["Full DPS", [{ color: "CURRENCY", digits: 1, key: "FullDPS", label: "Full DPS" }]],
+  [resistance("Fire"), resistance("Cold"), resistance("Lightning"), resistance("Chaos")],
+  [{ color: "CURRENCY", digits: 1, key: "FullDPS", label: "Full DPS" }],
 ];
 
 function demoText(value: number, stat: DemoStat): string {
@@ -149,16 +131,16 @@ function demoRow(stats: StatMap, stat: DemoStat, breakdowns: readonly string[]):
 
 /** The sidebar of a demo build, from its stats. */
 function mockSidebar(build: Omit<BuildView, "sidebar">): SidebarView {
-  const player: SidebarSection[] = [];
-  for (const [title, stats] of DEMO_SECTIONS) {
+  const player: SidebarRow[][] = [];
+  for (const stats of DEMO_BLOCKS) {
     const rows = stats.flatMap((stat) =>
       demoRow(build.stats, stat, build.supported_breakdown_stats),
     );
     if (build.evaluated && rows.length > 0) {
-      player.push({ blocks: [rows], title });
+      player.push(rows);
     }
   }
-  return { minion: [], player, skill_disabled: false, warnings: [] };
+  return { minion: null, player, skill_disabled: false, warnings: [] };
 }
 
 /** Adds the sidebar to a demo build. */
@@ -168,7 +150,7 @@ function withSidebar(build: Omit<BuildView, "sidebar">): BuildView {
 
 /** Label of a stat of the demo sidebar. */
 function demoLabel(key: string): string {
-  const rows = DEMO_SECTIONS.flatMap(([, stats]) => stats);
+  const rows = DEMO_BLOCKS.flat();
   return rows.find((row) => row.key === key)?.label ?? key;
 }
 

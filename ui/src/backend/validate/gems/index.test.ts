@@ -17,19 +17,12 @@ import { parseBuildView } from "../build-view";
 
 const COMMAND = "rank_gems";
 const ENTRY = {
-  color: "int",
   delta: 142_300,
   gem_id: "Metadata/Items/Gems/SupportGemControlledDestruction",
   is_support: true,
-  level: 20,
-  listing: "listed",
   name: "Controlled Destruction Support",
-  quality: 0,
-  relative_delta: 0.25,
-  skill_id: "SupportControlledDestruction",
-  tags: ["spell", "support"],
 };
-const RANKING = { baseline_value: 569_200, entries: [ENTRY], group_index: 1, stat: "combined_dps" };
+const RANKING = { entries: [ENTRY], gem_index: 2, group_index: 1, stat: "combined_dps" };
 
 function withEntry(patch: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
   return { ...RANKING, entries: [{ ...ENTRY, ...patch }] };
@@ -40,31 +33,28 @@ afterEach(() => {
 });
 
 describe("gem ranking IPC", () => {
-  it("sends camelCase arguments with null overrides and reads the ranking", async () => {
+  it("sends camelCase arguments and reads the ranking", async () => {
     const invoke = vi.fn<(cmd: string, args?: Record<string, unknown>) => Promise<unknown>>();
     invoke.mockResolvedValue(RANKING);
     Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
 
     const client = createIpcClient();
-    const input = { groupIndex: 1, level: null, quality: 20, stat: "combined_dps" } as const;
+    const input = { gemIndex: 2, groupIndex: 1, stat: "combined_dps" } as const;
     await expect(client.rankGems(input)).resolves.toStrictEqual(RANKING);
-    expect(invoke).toHaveBeenCalledExactlyOnceWith(COMMAND, {
-      groupIndex: 1,
-      level: null,
-      quality: 20,
-      stat: "combined_dps",
-    });
+    expect(invoke).toHaveBeenCalledExactlyOnceWith(COMMAND, input);
+  });
+
+  it("reads an entry without a delta", () => {
+    const parsed = parseGemRankingResult(withEntry({ delta: null }), COMMAND);
+    expect(parsed.entries[0]?.delta).toBeNull();
   });
 
   it.each([
     [{ ...RANKING, stat: "life" }, "expected 'stat' to be a gem rank stat"],
-    [{ ...RANKING, baseline_value: Number.NaN }, "expected 'baseline_value' to be a finite number"],
     [{ ...RANKING, group_index: -1 }, "expected 'group_index' to be a non-negative integer"],
+    [{ ...RANKING, gem_index: 0.5 }, "expected 'gem_index' to be a non-negative integer"],
     [withEntry({ delta: Infinity }), "expected 'delta' to be a finite number"],
-    [withEntry({ relative_delta: "big" }), "expected 'relative_delta' to be a finite number"],
-    [withEntry({ level: 20.5 }), "expected 'level' to be a non-negative integer"],
-    [withEntry({ quality: -1 }), "expected 'quality' to be a non-negative integer"],
-    [withEntry({ color: "red" }), "expected 'color' to be str, dex, int, or none"],
+    [withEntry({ is_support: "yes" }), "expected 'is_support' to be a boolean"],
   ])("rejects an invalid response %#", (payload, message) => {
     expect(() => parseGemRankingResult(payload, COMMAND)).toThrow(message);
   });
@@ -90,38 +80,19 @@ function installInvoke(response: unknown): ReturnType<typeof vi.fn<Invoke>> {
   return invoke;
 }
 
+const LINE = { spans: [{ color: "label", text: "Cast Time: " }], style: "body" };
+
 const TOOLTIP = {
   color: "int",
-  effects: [
-    {
-      attack_damage_percent: null,
-      attack_speed_percent: null,
-      attack_time_secs: null,
-      cast_time_secs: 0.75,
-      cooldown_secs: null,
-      cost_multiplier: null,
-      costs: [{ amount: 12, resource: "Mana" }],
-      crit_chance: 6,
-      damage_effectiveness_percent: 240,
-      is_support: false,
-      name: "Arc",
-      quality_stats: [{ stat: "chain_count", value: 1 }],
-      reservations: [],
-      skill_id: "ArcPlayer",
-      stat_sets: [{ label: null, stats: [{ stat: "base_chance_to_shock_%", value: 10 }] }],
-      stored_uses: null,
-    },
-  ],
   gem_id: null,
-  is_support: false,
-  level: 20,
-  max_level: 20,
+  lines: [
+    { spans: [{ color: "gem", text: "Arc" }], style: "title" },
+    { spans: [], style: "separator" },
+    LINE,
+  ],
   name: "Arc",
-  quality: 20,
-  requirements: { dex: 0, int: 155, level: 70, str: 0 },
+  quality_lines: [{ spans: [{ color: "magic", text: "+1 Chain" }], style: "body" }],
   skill_id: "ArcPlayer",
-  state: null,
-  tags: ["lightning", "spell"],
 };
 
 describe("gem tooltip IPC", () => {
@@ -142,9 +113,12 @@ describe("gem tooltip IPC", () => {
 
   it.each([
     [{ ...TOOLTIP, color: "red" }, "expected 'color' to be str, dex, int, or none"],
-    [{ ...TOOLTIP, requirements: null }, "expected requirements to be an object"],
-    [{ ...TOOLTIP, effects: [{ ...TOOLTIP.effects[0], costs: [{}] }] }, "expected 'amount'"],
-    [{ ...TOOLTIP, level: -1 }, "expected 'level' to be a non-negative integer"],
+    [{ ...TOOLTIP, lines: null }, "expected 'lines'"],
+    [{ ...TOOLTIP, lines: [{ ...LINE, style: "bold" }] }, "expected 'lines[0].style'"],
+    [
+      { ...TOOLTIP, quality_lines: [{ spans: [{ color: "red", text: "" }], style: "body" }] },
+      "expected 'quality_lines[0].spans[0].color' to be a text color",
+    ],
   ])("rejects an invalid tooltip %#", (payload, message) => {
     expect(() => parseGemTooltip(payload, "get_gem_tooltip")).toThrow(message);
   });
@@ -161,12 +135,10 @@ describe("skill group order and tree reset IPC", () => {
       weapon_sets: { set1: true, set2: true, set3: true },
     } as const;
     await client.moveSkillGroup(0, 2);
-    await client.duplicateSkillGroup(1);
     await client.pasteSkillGroup(paste);
     await client.resetTree();
     expect(invoke.mock.calls).toStrictEqual([
       ["move_skill_group", { fromIndex: 0, toIndex: 2 }],
-      ["duplicate_skill_group", { groupIndex: 1 }],
       ["paste_skill_group", { paste }],
       ["reset_tree", {}],
     ]);

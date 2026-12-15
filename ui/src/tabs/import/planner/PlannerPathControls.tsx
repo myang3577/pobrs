@@ -7,6 +7,9 @@
 import type { BuildPlanner } from "./use-build-planner";
 import type { JSX } from "react";
 
+/** The longest path that upstream accepts. */
+const MAX_PATH_LENGTH = 260;
+
 /** The save location, or the editable full path, and the folder button. */
 function PlannerPathControls({ planner }: { readonly planner: BuildPlanner }): JSX.Element {
   const { path, showFullPath, setShowFullPath } = planner;
@@ -17,6 +20,7 @@ function PlannerPathControls({ planner }: { readonly planner: BuildPlanner }): J
           Path
           <input
             type="text"
+            maxLength={MAX_PATH_LENGTH}
             value={path.path}
             onChange={(event) => {
               path.setPath(event.target.value);
@@ -35,7 +39,8 @@ function PlannerPathControls({ planner }: { readonly planner: BuildPlanner }): J
         >
           Open Folder
         </button>
-        <label title="Reveal the editable absolute save path.">
+        <label className="check" title="Reveal the editable absolute save path.">
+          Show full path
           <input
             type="checkbox"
             checked={showFullPath}
@@ -43,7 +48,6 @@ function PlannerPathControls({ planner }: { readonly planner: BuildPlanner }): J
               setShowFullPath(event.target.checked);
             }}
           />
-          Show full path
         </label>
       </div>
     </>

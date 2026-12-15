@@ -3,7 +3,7 @@ import type {
   TimelessConquerorOption,
   TimelessJewelTypeOption,
 } from "../../../../backend/types";
-import type { FinderOptions } from "../TimelessFinderOptions";
+import type { FinderOptions } from "../options/finder-options";
 
 /** Upstream's first jewel type, conqueror, and the `Any` conqueror of jewel types 1 to 6. */
 const FIRST = 1;

@@ -79,6 +79,7 @@ fn successful_load_is_remembered_in_status_and_file() -> TestResult {
     let state = temp.state();
 
     assert_eq!(state.status()?.poe1_data_dir, None);
+    assert_eq!(state.status()?.app_version, env!("CARGO_PKG_VERSION"));
     let status = state.load_game_data(Game::Poe1, &dir)?;
 
     assert_eq!(status.status.loaded_games, vec![Game::Poe1]);

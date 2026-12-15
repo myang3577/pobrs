@@ -32,6 +32,7 @@ use default_attack::DEFAULT_ATTACK;
 use default_attack::granted_skill_level;
 pub(super) use default_attack::unarmed_attack;
 pub(super) use forms::apply_form;
+pub use gem_limits::group_display_label;
 pub(super) use gem_limits::{GemLimits, add_gem_warnings};
 pub use granted_effects::{gem_data, has_global_effect};
 pub(super) use granted_effects::{gem_effects, supported_skill};
@@ -194,7 +195,8 @@ pub(super) struct EffectScope {
 }
 
 /// Deterministic 32-bit FNV-1a id for a `PoE` 2 skill type name.
-pub(crate) fn skill_type_id(name: &str) -> u32 {
+#[must_use]
+pub fn skill_type_id(name: &str) -> u32 {
     let mut hash: u32 = 0x811c_9dc5;
     for byte in name.as_bytes() {
         hash ^= u32::from(*byte);

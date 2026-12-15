@@ -30,6 +30,7 @@ use self::lines::active_item_entries;
 pub(super) use self::lines::active_item_lines;
 pub use self::replaced_jewel::ReplacedJewel;
 pub(super) use self::replaced_jewel::{spec_jewel, spec_jewels};
+pub use self::sockets::{SocketLayout, item_socket_layout};
 pub(super) use self::sockets::{holds_gem, letter as socket_letter};
 use self::weapon::WeaponData;
 use super::buffs::same_mod_params;

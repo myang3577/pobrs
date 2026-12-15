@@ -1,7 +1,11 @@
+// Props carry DOM refs for optional viewport clamping.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
+import type { JSX, RefObject } from "react";
 import { useEffect, useState } from "react";
 import type { GroupGemStates } from "../../../backend/types/gems";
-import type { JSX } from "react";
 import type { SkillGroupView } from "../../../backend/types";
+import { ViewportTooltip } from "../../../shared/anchored-layer/ViewportTooltip";
 import { groupTooltipLines } from "./group-tooltip";
 import { withKeys } from "../../../shared/with-keys";
 
@@ -16,12 +20,28 @@ interface SkillGroupTooltipProps {
   /** Changes with each build edit, so the tooltip loads again. */
   readonly buildRevision: number;
   readonly loadGemStates: LoadGemStates;
+  /** When set, floats the tooltip beside the anchor and clamps it inside the window. */
+  readonly anchorRef?: RefObject<HTMLElement | null> | undefined;
 }
 
 /** A finished load. `key` names the group and build revision that it answers. */
 interface Loaded {
   readonly key: string;
   readonly states: GroupGemStates | undefined;
+}
+
+function wrapTooltip(
+  content: JSX.Element,
+  anchorRef: RefObject<HTMLElement | null> | undefined,
+): JSX.Element {
+  if (anchorRef === undefined) {
+    return content;
+  }
+  return (
+    <ViewportTooltip anchorRef={anchorRef} className="socket-group-list-tooltip">
+      {content}
+    </ViewportTooltip>
+  );
 }
 
 /**
@@ -34,6 +54,7 @@ function SkillGroupTooltip({
   groupIndex,
   buildRevision,
   loadGemStates,
+  anchorRef,
 }: SkillGroupTooltipProps): JSX.Element | undefined {
   const key = `${groupIndex}:${buildRevision}`;
   const [loaded, setLoaded] = useState<Loaded>();
@@ -61,7 +82,7 @@ function SkillGroupTooltip({
     return undefined;
   }
   const rows = withKeys(lines, (line) => `${line.kind}:${line.text}`);
-  return (
+  return wrapTooltip(
     <div className="skill-group-tooltip" role="tooltip">
       {rows.map(({ item: line, key: lineKey }: Readonly<(typeof rows)[number]>) => (
         <div
@@ -74,7 +95,8 @@ function SkillGroupTooltip({
           )}
         </div>
       ))}
-    </div>
+    </div>,
+    anchorRef,
   );
 }
 

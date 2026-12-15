@@ -28,6 +28,9 @@ interface JewelRadiusHighlight {
   readonly item_name: string;
   readonly inner_radius: number;
   readonly outer_radius: number;
+  /** An increased radius (`PoE` 2 upgraded Time-Lost jewel). The radius preview then shows the
+   * increased radii. */
+  readonly increased: boolean;
   /** Ids of the nodes inside the ring, in ascending order. */
   readonly affected_nodes: readonly number[];
 }

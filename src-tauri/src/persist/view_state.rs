@@ -34,6 +34,9 @@ pub struct CalcsSkillView {
     pub buff_mode: CalcMode,
     /// Whether the tab shows the minion of the skill.
     pub show_minion: bool,
+    /// Whether `View Skill Details` (`SkillSelect` / `ViewSkillDetails`) is collapsed.
+    #[serde(default)]
+    pub skill_select_collapsed: bool,
 }
 
 /// The state of the timeless jewel seed finder (`<TimelessData>`), with upstream's numbers.
@@ -123,6 +126,10 @@ impl ViewStateView {
                 skill_number: doc.calcs.skill_number,
                 buff_mode: doc.calcs.buff_mode,
                 show_minion: doc.calcs.show_minion.unwrap_or(false),
+                skill_select_collapsed: doc
+                    .calcs
+                    .collapsed("SkillSelect", "ViewSkillDetails")
+                    .unwrap_or(false),
             },
             timeless: TimelessFinderView::of(&doc.meta.timeless),
         }

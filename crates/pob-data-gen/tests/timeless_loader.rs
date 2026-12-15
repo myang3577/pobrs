@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use pob_data_gen::game_data::GameDataBundle;
 use pob_fixtures::write_timeless_table;
 
-const BUNDLE: &str = r#"{
-  "minions": {}, "uniques": [], "rares": [], "item_affixes": [], "mod_scalability": {}, "config_options": [], "boss_skills": {},
+const BUNDLE: &str = r##"{
+  "minions": {}, "uniques": [], "rares": [], "item_affixes": [], "mod_scalability": {}, "config_options": [], "boss_skills": {}, "stat_descriptions": {"scopes": {}, "value_names": {}}, "costs": [],
   "game": "poe1", "upstream_commit": "test",
   "crucible": {"mods": [], "caster_uniques": [], "minion_uniques": []}, "unique_valid_bases": {}, "bases": [], "gems": [], "skills": [],
   "legion": {
@@ -19,14 +19,16 @@ const BUNDLE: &str = r#"{
   "tattoos": [{"name": "Acrobatics", "icon": "icon.png", "active_effect_image": "effect.png",
                "stats": [], "target_type": "Keystone", "target_value": "", "min_connected": 0,
                "legacy": false, "override_type": "KeystoneTattoo"}],
-  "jewel_radii": [{"label": "Small", "inner": 0.0, "outer": 840.0}],
+  "enchantments": {"sources": [{"id": "ENDGAME", "label": "Eternal Labyrinth"}], "helmet": {}, "by_type": {}},
+  "vestigial_mods": [{"id": "DivergentTest", "unique_title": "Test", "group": "G", "lines": ["+1"], "mod_tags": []}],
+  "jewel_radii": [{"label": "Small", "inner": 0.0, "outer": 840.0, "color": "#bb6600", "increased": false}],
   "character_melee_skills": {"Bow": {"Any": ["MeleeBowPlayer"]}},
   "timeless_index": {
     "size": 2, "size_notable": 1,
     "nodes": [{"id": 6, "index": 0, "size": 2}, {"id": 529, "index": 1, "size": 3}],
     "local_to_global": [[[0, 337]], [[0, 337]]]
   }
-}"#;
+}"##;
 
 fn temp_dir(name: &str) -> Result<PathBuf, std::io::Error> {
     let dir = std::env::temp_dir().join(format!("pobrs-timeless-loader-{name}"));

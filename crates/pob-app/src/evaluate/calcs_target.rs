@@ -46,7 +46,7 @@ impl CalcsSkillTarget {
 }
 
 /// Returns an error when `target` selects a group that `doc` does not have.
-pub(super) fn check_target(
+pub(crate) fn check_target(
     doc: &BuildDocument,
     bundle: &GameBundle,
     target: &CalcsSkillTarget,

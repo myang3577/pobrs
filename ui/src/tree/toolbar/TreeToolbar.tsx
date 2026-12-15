@@ -1,44 +1,28 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
-// Indexes, zero, one, and geometry or format values read clearer as literals.
-/* oxlint-disable eslint/no-magic-numbers */
-
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { AllocMode, AllocationCounts, Game, TreeNodeView } from "../../backend/types";
-import type { JSX, KeyboardEvent, ReactNode, RefObject } from "react";
-import { AllocModeToggle } from "./AllocModeToggle";
+import type { JSX, KeyboardEvent, RefObject } from "react";
 import { NodePowerControl } from "./power/NodePowerControl";
 import type { NodePowerState } from "./power/NodePowerControl";
-import { WeaponSetPoints } from "./points/PointSummary";
+import type { TreeBarControls } from "../overlay/tools/tree-bar-controls";
 import { memo } from "react";
 
 interface TreeToolbarProps {
-  /** Tree spec, compare, reset, jewel, and finder controls at the start of the bar. */
-  readonly extras?: ReactNode;
-  readonly game?: Game | undefined;
-  readonly allocMode?: AllocMode | undefined;
-  readonly weaponSetCount?: number | undefined;
-  readonly onAllocMode?: ((mode: AllocMode) => void) | undefined;
+  /** The controls of the tab around the search. */
+  readonly controls?: TreeBarControls | undefined;
+  /** Renders only the search input (Compare Tree footer of upstream `CompareTab.lua`). */
+  readonly searchOnly?: boolean | undefined;
   readonly query: string;
   /** The search input, so the canvas keyboard shortcut `/` can focus it. */
   readonly searchInputRef?: RefObject<HTMLInputElement | null> | undefined;
   /** The power heatmap selector. Absent when the tree has no build to compare. */
   readonly power?: NodePowerState | undefined;
-  readonly nodes: readonly TreeNodeView[];
-  readonly allocated: readonly number[];
-  readonly allocationCounts?: AllocationCounts | undefined;
-  readonly matchCount: number;
   readonly onQuery: (query: string) => void;
-  readonly onClear: () => void;
   readonly onNext: () => void;
   readonly onPrev: () => void;
-  readonly onReset: () => void;
-  readonly onFitAllocated: () => void;
-  readonly onZoomIn: () => void;
-  readonly onZoomOut: () => void;
 }
 
 const SEARCH_HELP =
@@ -64,73 +48,59 @@ function handleSearchKey(
   }
 }
 
+type TreeSearchInputProps = Pick<
+  TreeToolbarProps,
+  "onNext" | "onPrev" | "onQuery" | "query" | "searchInputRef"
+>;
+
+function renderSearchInput(
+  { query, searchInputRef, onQuery, onNext, onPrev }: TreeSearchInputProps,
+  className?: string,
+): JSX.Element {
+  return (
+    <label className={className}>
+      <span className="visually-hidden">Search nodes</span>
+      <input
+        ref={searchInputRef}
+        type="search"
+        placeholder="Search"
+        title={SEARCH_HELP}
+        value={query}
+        onChange={(event) => {
+          onQuery(event.target.value);
+        }}
+        onKeyDown={(event) => {
+          handleSearchKey(event, { onNext, onPrev });
+        }}
+      />
+    </label>
+  );
+}
+
 /**
- * The bar under the passive tree, like the bottom bar of upstream `TreeTab.lua`: the extras, node
- * search with Prev, Next, and Clear, zoom, view reset, allocation mode and weapon
- * set points, node power, and counts.
+ * The bar under the passive tree, in the order of the bottom bar of upstream `TreeTab.lua`: the
+ * spec controls, the node search, "Find Timeless Jewel", and the node power controls. The convert
+ * bar of an older tree is above it. The Compare tab shows only the search.
  */
 function TreeToolbarView(props: TreeToolbarProps): JSX.Element {
-  const { query, nodes, allocated, allocationCounts, matchCount } = props;
-  const allocatedTotal = allocationCounts?.total ?? allocated.length;
-  const { onQuery, onClear, onNext, onPrev, onReset, onFitAllocated, onZoomIn, onZoomOut } = props;
-  const { searchInputRef, power } = props;
+  const { controls, power } = props;
+  if (props.searchOnly === true) {
+    return (
+      <div className="tree-toolbar compare-tree-footer">
+        {renderSearchInput(props, "compare-tree-search")}
+      </div>
+    );
+  }
   return (
-    <div className="tree-toolbar">
-      {props.extras}
-      <label>
-        <span className="visually-hidden">Search nodes</span>
-        <input
-          ref={searchInputRef}
-          type="search"
-          placeholder="Search nodes..."
-          title={SEARCH_HELP}
-          value={query}
-          onChange={(event) => {
-            onQuery(event.target.value);
-          }}
-          onKeyDown={(event) => {
-            handleSearchKey(event, { onNext, onPrev });
-          }}
-        />
-      </label>
-      <button type="button" disabled={matchCount === 0} onClick={onPrev}>
-        Prev
-      </button>
-      <button type="button" disabled={matchCount === 0} onClick={onNext}>
-        Next
-      </button>
-      <button type="button" disabled={query === ""} onClick={onClear}>
-        Clear
-      </button>
-      <button type="button" aria-label="Zoom in" onClick={onZoomIn}>
-        +
-      </button>
-      <button type="button" aria-label="Zoom out" onClick={onZoomOut}>
-        -
-      </button>
-      <button type="button" onClick={onReset}>
-        Reset view
-      </button>
-      <button type="button" title="Fit the allocated nodes" onClick={onFitAllocated}>
-        Fit allocated
-      </button>
-      {props.game !== undefined && props.onAllocMode !== undefined && (
-        <AllocModeToggle
-          game={props.game}
-          allocMode={props.allocMode ?? 0}
-          weaponSetCount={props.weaponSetCount}
-          onChange={props.onAllocMode}
-        />
-      )}
-      {allocationCounts?.weapon_sets !== undefined && (
-        <WeaponSetPoints sets={allocationCounts.weapon_sets} />
-      )}
-      {power !== undefined && <NodePowerControl power={power} />}
-      <span className="muted">
-        {nodes.length} nodes · {allocatedTotal} allocated
-        {query.trim() !== "" && ` · ${matchCount} matches`}
-      </span>
-    </div>
+    <>
+      {controls?.convert}
+      <div className="tree-toolbar">
+        {controls?.specs}
+        {renderSearchInput(props)}
+        {controls?.finder}
+        {power !== undefined && <NodePowerControl power={power} />}
+      </div>
+    </>
   );
 }
 

@@ -10,6 +10,7 @@
 import { AMULET, BELT, DOOM_BITE_ID, demoClient, slots, specNodes, usedIn } from "./demo-client";
 import type { BuildView, IpcClient } from "../../types";
 import { describe, expect, it } from "vitest";
+import { saveItemText } from "../../../testing/fixtures/display-item";
 
 /** The pool ID of the demo Cobalt Jewel. */
 const BROOD_EYE_ID = 10;
@@ -77,7 +78,8 @@ describe("item set snapshots share the item pool", () => {
     await client.setActiveItemSet(2);
     await client.equipPoolItem(DOOM_BITE_ID, "Ring 1");
     await client.setActiveItemSet(1);
-    await client.updateItemById(
+    await saveItemText(
+      client,
       DOOM_BITE_ID,
       "Rarity: RARE\nDoom Bite\nSteel Ring\n+99 to Strength",
     );
@@ -108,7 +110,8 @@ describe("tree spec snapshots share the jewel pool", () => {
   it("refreshes the jewel title of an inactive spec after a jewel edit", async () => {
     const client = await demoClient();
     await socketBroodEyeInSpec1(client);
-    await client.updateItemById(
+    await saveItemText(
+      client,
       BROOD_EYE_ID,
       "Rarity: RARE\nBrood Gaze\nCobalt Jewel\n+30 to Strength",
     );
@@ -122,7 +125,7 @@ describe("tree spec snapshots share the jewel pool", () => {
   it("clears an inactive spec socket when its item stops being a jewel", async () => {
     const client = await demoClient();
     await socketBroodEyeInSpec1(client);
-    await client.updateItemById(BROOD_EYE_ID, "Rarity: RARE\nBrood Eye\nOnyx Amulet");
+    await saveItemText(client, BROOD_EYE_ID, "Rarity: RARE\nBrood Eye\nOnyx Amulet");
     const spec1 = await client.setActiveSpec(1);
     expect(socketOf(spec1)).toMatchObject({ item_id: null, item_title: null });
   });

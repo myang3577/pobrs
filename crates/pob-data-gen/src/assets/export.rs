@@ -12,6 +12,7 @@ use serde::Serialize;
 use super::export_poe1::export_poe1_assets;
 use super::export_poe2::export_poe2_assets;
 use super::manifest::GameAssetManifest;
+use super::shared_files::share_identical_tree_files;
 
 /// Makes staging and backup directory names unique across concurrent exports in one process.
 static SIBLING_SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -39,11 +40,9 @@ pub struct ExportAssetsConfig {
 pub struct ExportSummary {
     /// Target game.
     pub game: Game,
-    /// Tree version.
-    pub tree_version: String,
-    /// Number of normalized sprite categories in `tree_sprites`.
-    pub tree_sprite_categories: usize,
-    /// Total sprite entries across all `tree_sprites` categories.
+    /// The exported tree versions.
+    pub tree_versions: Vec<String>,
+    /// Total sprite entries across all categories of all tree versions.
     pub tree_sprite_count: usize,
     /// Number of standalone `ui_icons` entries.
     pub ui_icon_count: usize,
@@ -90,6 +89,7 @@ fn export_into(
         Game::Poe1 => export_poe1_assets(raw_text, &config.pob_src, staging)?,
         Game::Poe2 => export_poe2_assets(raw_text, &config.pob_src, staging)?,
     };
+    share_identical_tree_files(&mut manifest.trees, staging)?;
     let unhashed = serde_json::to_vec(&manifest)
         .map_err(|err| format!("failed to serialize asset manifest: {err}"))?;
     manifest.export_hash = Some(export_hash(&unhashed, staging)?);
@@ -218,11 +218,15 @@ fn swap_into_place(staging: &Path, out_dir: &Path, game: Game) -> Result<(), Str
 /// Summarizes counts from a [`GameAssetManifest`].
 #[must_use]
 pub fn summarize_manifest(manifest: &GameAssetManifest) -> ExportSummary {
-    let tree_sprite_count: usize = manifest.tree_sprites.values().map(BTreeMap::len).sum();
+    let tree_sprite_count = manifest
+        .trees
+        .values()
+        .flat_map(|art| art.sprites.values())
+        .map(BTreeMap::len)
+        .sum();
     ExportSummary {
         game: manifest.game,
-        tree_version: manifest.tree_version.clone(),
-        tree_sprite_categories: manifest.tree_sprites.len(),
+        tree_versions: manifest.trees.keys().cloned().collect(),
         tree_sprite_count,
         ui_icon_count: manifest.ui_icons.len(),
         portrait_count: manifest.ascendancy_portraits.len(),

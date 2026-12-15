@@ -1,4 +1,4 @@
-// Filters of the unique items, like PoB's item database.
+// Filters of the item databases, matching upstream `ItemDBControl.lua` for PoE 1 and PoE 2.
 
 import type { Game, UniqueItemOption } from "../../../backend/types";
 import { catalogItemMatchesSlot } from "./unique-items";
@@ -19,10 +19,11 @@ type SourceFilter =
 interface UniqueFilters {
   readonly query: string;
   readonly searchMode: SearchMode;
-  /** An item type, a group of item types, or an empty text for all types. */
+  /** An item type, a group of item types, or an empty text for any type. */
   readonly itemType: string;
-  readonly targetSlot: string;
-  /** A league, {@link NO_LEAGUE}, or an empty text for all leagues. */
+  /** Upstream filter slot (filter only), or empty for any slot. */
+  readonly slot: string;
+  /** A league, {@link NO_LEAGUE}, or an empty text for any league. */
   readonly league: string;
   readonly requirement: RequirementFilter;
   readonly source: SourceFilter;
@@ -45,6 +46,47 @@ const NO_LEAGUE = "No league";
 const NOT_OBTAINABLE = "No longer obtainable";
 const RACE_LEAGUE = "Race Events";
 
+const POE1_SLOT_FILTERS: readonly string[] = [
+  "Weapon 1",
+  "Weapon 2",
+  "Helmet",
+  "Body Armour",
+  "Gloves",
+  "Boots",
+  "Amulet",
+  "Ring",
+  "Belt",
+  "Jewel",
+  "Flask",
+  "Graft 1",
+  "Graft 2",
+  "Head",
+  "Body",
+  "Arm",
+  "Leg",
+];
+
+const POE2_SLOT_FILTERS: readonly string[] = [
+  "Weapon 1",
+  "Weapon 2",
+  "Helmet",
+  "Body Armour",
+  "Gloves",
+  "Boots",
+  "Amulet",
+  "Ring",
+  "Belt",
+  "Jewel",
+];
+
+/** Fixed slot filter choices matching upstream `ItemDBControl.lua` per game. */
+function slotFiltersForGame(game: Game): readonly string[] {
+  if (game === "poe2") {
+    return POE2_SLOT_FILTERS;
+  }
+  return POE1_SLOT_FILTERS;
+}
+
 const SEARCH_MODES: readonly FilterOption<SearchMode>[] = [
   { label: "Anywhere", value: "anywhere" },
   { label: "Names", value: "names" },
@@ -58,7 +100,7 @@ const REQUIREMENTS: readonly FilterOption<RequirementFilter>[] = [
   { label: "Current useable", value: "useable" },
 ];
 
-const SOURCES: readonly FilterOption<SourceFilter>[] = [
+const BASE_SOURCES: readonly FilterOption<SourceFilter>[] = [
   { label: "Obtainable", value: "obtainable" },
   { label: "Any source", value: "any" },
   { label: "Unobtainable", value: "unobtainable" },
@@ -66,8 +108,20 @@ const SOURCES: readonly FilterOption<SourceFilter>[] = [
   { label: "Upgraded", value: "upgraded" },
   { label: "Boss Item", value: "boss" },
   { label: "Corruption", value: "corruption" },
+];
+
+const POE1_SOURCES: readonly FilterOption<SourceFilter>[] = [
+  ...BASE_SOURCES,
   { label: "Core Drop Pool", value: "core" },
 ];
+
+/** Obtainable filter choices per game. PoE 2 omits Core Drop Pool (`ItemDBControl.lua:59`). */
+function sourcesForGame(game: Game): readonly FilterOption<SourceFilter>[] {
+  if (game === "poe2") {
+    return BASE_SOURCES;
+  }
+  return POE1_SOURCES;
+}
 
 const ARMOUR_TYPES: ReadonlySet<string> = new Set([
   "Body Armour",
@@ -96,8 +150,8 @@ const INITIAL_FILTERS: UniqueFilters = {
   query: "",
   requirement: "any",
   searchMode: "anywhere",
+  slot: "",
   source: "obtainable",
-  targetSlot: "",
 };
 
 function searchedText(item: UniqueItemOption, mode: SearchMode): string {
@@ -174,7 +228,7 @@ function matchesRequirement(
   }[requirement];
 }
 
-/** The uniques that pass each filter. */
+/** The items that pass each active filter. */
 function filterUniques(
   uniques: readonly UniqueItemOption[],
   filters: UniqueFilters,
@@ -183,7 +237,7 @@ function filterUniques(
   const { game } = character;
   return uniques.filter(
     (item) =>
-      catalogItemMatchesSlot(game, filters.targetSlot, item) &&
+      catalogItemMatchesSlot(game, filters.slot, item) &&
       matchesType(game, item, filters.itemType) &&
       matchesLeague(item, filters.league) &&
       SOURCE_RULES[filters.source](item) &&
@@ -210,9 +264,10 @@ export {
   INITIAL_FILTERS,
   REQUIREMENTS,
   SEARCH_MODES,
-  SOURCES,
   filterUniques,
   leagueOptionsOf,
+  slotFiltersForGame,
+  sourcesForGame,
   typeOptionsOf,
 };
 export type { CharacterLimits, FilterOption, UniqueFilters };

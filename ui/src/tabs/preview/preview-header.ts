@@ -3,9 +3,18 @@ import type { BuildView } from "../../backend/types";
 import { GAME_LABELS } from "../../shared/game-labels";
 import type { PreviewHeaderData } from "./preview-types";
 import { nonEmpty } from "./preview-types";
-import { normalizeAscendancyName } from "../../assets/ui-art/resolvers/portrait-art";
 
 const FIRST_POSITION = 1;
+const EMPTY_ASCENDANCIES = new Set(["", "none", "unascended"]);
+
+/** The ascendancy name, or `undefined` for an unascended build. */
+function normalizeAscendancyName(name: string | null | undefined): string | undefined {
+  const trimmed = name?.trim() ?? "";
+  if (EMPTY_ASCENDANCIES.has(trimmed.toLowerCase())) {
+    return undefined;
+  }
+  return trimmed;
+}
 
 function formatTreeVersion(version: string | null | undefined): string | undefined {
   const clean = nonEmpty(version);
@@ -36,8 +45,6 @@ function buildPreviewHeader(build: BuildView, targetVersion?: string | null): Pr
     (part): part is string => part !== undefined,
   );
   return {
-    ascendClassName: ascendancy,
-    className: build.class_name,
     gameLabel: GAME_LABELS[build.game],
     mainSkill,
     title: titleParts.join(" "),

@@ -4,11 +4,14 @@ import type {
   ItemView,
   TreeJewelSocketView,
 } from "../../../backend/types";
-import { isToggleableConsumableSlot, weaponSlotSet } from "../../../header/game-metadata";
-import { consumableSlotsForGame } from "../../items/doll/doll-layout";
-import { equipmentSlots } from "../../items/doll/slots/equipment-slots";
+import {
+  consumableSlotsForGame,
+  isToggleableConsumableSlot,
+  weaponSlotSet,
+} from "../../../header/game-metadata";
+import { equipmentSlots } from "../../items/slots/equipment-slots";
 import { itemRarity } from "../../items/card/item-display";
-import { parseGearSocketSlot } from "../../items/doll/slots/gear-sockets";
+import { parseGearSocketSlot } from "../../items/slots/gear-sockets";
 
 const ONE = 1;
 const THIRD_WEAPON_SET = 3;

@@ -1,0 +1,5 @@
+/* Fixed, so no scrolling container clips it. `AnchoredLayer` sets its place. */
+.anchored-layer {
+  position: fixed;
+  z-index: 30;
+}

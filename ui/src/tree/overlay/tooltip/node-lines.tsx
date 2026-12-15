@@ -2,54 +2,27 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 import type { JSX } from "react";
-import { OilRecipeChips } from "../../../assets/ui-art/OilRecipeChips";
+import type { NodeWarnings } from "./tooltip-props";
 import type { ThresholdAttribute } from "../../../backend/tree-annotations";
-
-function pathLabel(length: number): string {
-  if (length === 1) {
-    return "Path: 1 point";
-  }
-  return `Path: ${length} points`;
-}
 
 const TRACE_TIP =
   "Tip: To reach this node by a different path, hold Shift, then trace the path and click this node";
 
 /** The path length, or the trace length during a Shift trace, like upstream. */
-function renderPathSection(pathLength: number, tracedNodes: number | undefined): JSX.Element[] {
+function renderPathSection(
+  pathLength: number,
+  tracedNodes: number | undefined,
+): JSX.Element | undefined {
   if (tracedNodes !== undefined) {
-    return [
-      <div key="trace" className="tree-path-length">
-        {tracedNodes} nodes in trace path
-      </div>,
-    ];
+    return <div className="tree-path-length">{tracedNodes} nodes in trace path</div>;
   }
   if (pathLength === 0) {
-    return [];
-  }
-  const lines = [
-    <div key="path" className="tree-path-length">
-      {pathLabel(pathLength)}
-    </div>,
-  ];
-  if (pathLength > 1) {
-    lines.push(
-      <div key="tip" className="tree-tooltip-tip">
-        {TRACE_TIP}
-      </div>,
-    );
-  }
-  return lines;
-}
-
-/** The oils or emotions of an anoint or instill of the node. */
-function renderRecipeSection(recipe: readonly string[] | undefined): JSX.Element | undefined {
-  if (recipe === undefined || recipe.length === 0) {
     return undefined;
   }
   return (
-    <div className="tree-tooltip-recipe" aria-label="Anoint recipe">
-      <OilRecipeChips recipe={recipe} />
+    <div className="tree-path-length">
+      <div>{pathLength} points to node</div>
+      {pathLength > 1 && <div className="tree-tooltip-tip">{TRACE_TIP}</div>}
     </div>
   );
 }
@@ -82,6 +55,44 @@ function renderThresholdLines(
   );
 }
 
+/** The distance of an allocated socket to the class start (`PassiveTreeView:AddNodeName`). */
+function renderStartDistance(distance: number | undefined): JSX.Element | undefined {
+  if (distance === undefined || distance === 0) {
+    return undefined;
+  }
+  return <div className="tree-path-length">Distance to start: {distance}</div>;
+}
+
+/**
+ * The `PoE` 2 lines of upstream `AddGlobalNodeWarningsToTooltip`. Upstream shows no tooltip for a
+ * node whose unlock constraint is unmet, so its "Requires allocation of node" lines never show.
+ */
+function renderWarnings(warnings: NodeWarnings | undefined): JSX.Element | undefined {
+  const globalBlock = warnings?.globalBlock;
+  if (globalBlock === undefined) {
+    return undefined;
+  }
+  return (
+    <div className="tree-diff">
+      <div>{globalBlock.warning}</div>
+      <div className="tree-tooltip-tip">{globalBlock.tip}</div>
+    </div>
+  );
+}
+
+/** The tips at the end of the tooltip. Shift also hides the tooltip of a socket. */
+function renderHideTips(socket: boolean): JSX.Element {
+  if (socket) {
+    return <div className="tree-tooltip-tip">Tip: Hold Shift or Ctrl to hide this tooltip.</div>;
+  }
+  return (
+    <div className="tree-tooltip-tip">
+      <div>Tip: Hold Ctrl to hide this tooltip.</div>
+      <div>Tip: Press Ctrl+C to copy this node&apos;s text.</div>
+    </div>
+  );
+}
+
 /** The `PoE` 2 build note of the node and how to edit it, like upstream. */
 function renderNoteLines(
   note: { readonly text: string | undefined } | undefined,
@@ -99,4 +110,11 @@ function renderNoteLines(
   );
 }
 
-export { renderNoteLines, renderPathSection, renderRecipeSection, renderThresholdLines };
+export {
+  renderHideTips,
+  renderNoteLines,
+  renderPathSection,
+  renderStartDistance,
+  renderThresholdLines,
+  renderWarnings,
+};

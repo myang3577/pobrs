@@ -1,5 +1,6 @@
 import {
   POE2_XML,
+  chooseListEntry,
   importBuild,
   loadData,
   openConfigTab,
@@ -73,10 +74,13 @@ describe("preview tab", () => {
   it("shows PoE 1 bandit and pantheon choices when set", async () => {
     await renderLoadedPoe1();
     await openConfigTab();
-    fireEvent.change(screen.getByLabelText("Bandit quest:"), { target: { value: "Oak" } });
-    fireEvent.change(screen.getByLabelText("Major God:"), { target: { value: "Lunaris" } });
+    chooseListEntry("Bandit quest:", "Help Oak");
+    chooseListEntry("Major God:", "Soul of Lunaris");
     await vi.waitFor(() => {
-      expect(screen.getByLabelText<HTMLSelectElement>("Major God:").value).toBe("Lunaris");
+      expect(screen.getByRole("combobox", { name: "Bandit quest:" }).textContent).toBe("Help Oak");
+      expect(screen.getByRole("combobox", { name: "Major God:" }).textContent).toBe(
+        "Soul of Lunaris",
+      );
     });
 
     openTab("Preview");

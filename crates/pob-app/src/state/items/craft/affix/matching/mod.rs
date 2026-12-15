@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use pob_core::Game;
 use pob_data_gen::game_data::{AffixSource, AffixType, BaseItemDef, ItemAffixDef};
-use pob_poe2::item::ModLine;
+use pob_poe2::item::{ModLine, parse_mod_line};
 
 use crate::state::items::craft::TaggedModLine;
 
@@ -28,6 +28,8 @@ pub(in crate::state::items::craft) struct MatchedAffix<'a> {
     pub(in crate::state::items::craft) affix: &'a ItemAffixDef,
     /// Whether a line of the affix is fractured.
     pub(in crate::state::items::craft) fractured: bool,
+    /// The positions of the lines of the affix in the modifier lines that matched it.
+    pub(in crate::state::items::craft) lines: Vec<usize>,
 }
 
 struct ParsedPattern {
@@ -36,6 +38,8 @@ struct ParsedPattern {
 }
 
 struct EligibleLine {
+    /// Position in the modifier lines.
+    position: usize,
     is_crafted: bool,
     is_fractured: bool,
     parsed: ParsedPattern,
@@ -181,6 +185,24 @@ pub(in crate::state::items::craft) fn groups_of_lines<'a>(
         .collect()
 }
 
+/// The roll of item line `raw` of an affix whose line in the game data is `affix_line`: its
+/// `{range:...}`, or where its value sits in the first range of the affix line. `None` when the
+/// affix line has no range or the item line keeps it.
+pub(in crate::state::items::craft) fn line_roll(raw: &str, affix_line: &str) -> Option<f64> {
+    let affix = parse_mod_pattern(affix_line);
+    let (index, &(low, high)) = affix
+        .ranges
+        .iter()
+        .enumerate()
+        .find(|(_, (low, high))| high > low)?;
+    let parsed = parse_mod_line(raw);
+    if let Some(range) = parsed.range {
+        return Some(range.clamp(0.0, 1.0));
+    }
+    let &(value, top) = parse_mod_pattern(&parsed.line).ranges.get(index)?;
+    (top <= value).then(|| ((value - low) / (high - low)).clamp(0.0, 1.0))
+}
+
 fn line_matches(line: &ParsedPattern, candidate: &ParsedPattern, check_ranges: bool) -> bool {
     line.pattern == candidate.pattern
         && (!check_ranges || ranges_fit(&line.ranges, &candidate.ranges))
@@ -289,10 +311,11 @@ fn find_multiline_match(
 
 fn record_affix<'a>(
     affix: &'a ItemAffixDef,
-    fractured: bool,
+    lines: &[&EligibleLine],
     summary: &mut ExistingModSummary<'a>,
     seen_groups: &mut HashSet<String>,
 ) {
+    let fractured = lines.iter().any(|line| line.is_fractured);
     let group_key = affix_group_key(affix).to_owned();
     if seen_groups.insert(group_key.clone()) {
         summary.active_groups.push(group_key);
@@ -301,7 +324,11 @@ fn record_affix<'a>(
             AffixType::Suffix => summary.suffix_count += 1,
             _ => return,
         }
-        summary.affixes.push(MatchedAffix { affix, fractured });
+        summary.affixes.push(MatchedAffix {
+            affix,
+            fractured,
+            lines: lines.iter().map(|line| line.position).collect(),
+        });
     }
 }
 
@@ -318,11 +345,11 @@ fn match_multiline_candidates<'a>(
         else {
             continue;
         };
-        let fractured = indices.iter().any(|&idx| eligible[idx].is_fractured);
-        for idx in indices {
+        for &idx in &indices {
             used[idx] = true;
         }
-        record_affix(candidate.affix, fractured, summary, seen_groups);
+        let lines: Vec<_> = indices.iter().map(|&idx| &eligible[idx]).collect();
+        record_affix(candidate.affix, &lines, summary, seen_groups);
     }
 }
 
@@ -349,11 +376,12 @@ fn partition_eligible_mods(
 ) -> (AdvancedGroups, Vec<EligibleLine>) {
     let mut advanced_groups: AdvancedGroups = BTreeMap::new();
     let mut plain_lines = Vec::new();
-    for (line, raw_header) in mods {
+    for (position, (line, raw_header)) in mods.iter().enumerate() {
         if !matches!(line.tag.as_str(), "explicit" | "crafted" | "fractured") {
             continue;
         }
         let eligible = EligibleLine {
+            position,
             is_crafted: line.tag == "crafted",
             is_fractured: line.tag == "fractured",
             parsed: parse_mod_pattern(&line.text),
@@ -380,8 +408,8 @@ fn match_advanced_groups<'a>(
 ) {
     for (_, (header, group_lines)) in advanced_groups {
         if let Some(affix) = find_advanced_group_match(patterns, &header, &group_lines) {
-            let fractured = group_lines.iter().any(|line| line.is_fractured);
-            record_affix(affix, fractured, summary, seen_groups);
+            let lines: Vec<_> = group_lines.iter().collect();
+            record_affix(affix, &lines, summary, seen_groups);
         } else {
             match header.affix_type {
                 AffixType::Prefix => summary.prefix_count += 1,
@@ -451,8 +479,11 @@ pub(in crate::state::items::craft) fn analyze_existing_mods<'a>(
             && let Some(affix) = find_single_line_match(&singles, line)
         {
             used[idx] = true;
-            record_affix(affix, line.is_fractured, &mut summary, &mut seen_groups);
+            record_affix(affix, &[line], &mut summary, &mut seen_groups);
         }
     }
+    summary
+        .affixes
+        .sort_by_key(|matched| matched.lines.iter().min().copied());
     summary
 }

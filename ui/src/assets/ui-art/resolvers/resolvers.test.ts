@@ -1,5 +1,5 @@
 // Test fixtures mirror Rust SpriteRect fields (`x`, `y`, `w`, `h`) and Option::None `null`.
-/* oxlint-disable eslint/id-length, eslint/max-lines, eslint/max-statements */
+/* oxlint-disable eslint/id-length, eslint/max-statements */
 /* oxlint-disable eslint/no-magic-numbers, unicorn/no-null, vitest/max-expects */
 
 import type { GameAssetManifest, SpriteRect, TreeNodeView } from "../../../backend/types";
@@ -8,9 +8,7 @@ import { resolveGemBackground, resolveGemIcon } from "./gem-art";
 import { resolveItemFlankingBadges, resolveItemHeaderArt } from "./item-art";
 import { resolveSlotIconCandidates, resolveSlotIconUrl } from "./slot-art";
 import type { AssetManifestContextValue } from "./asset-context-state";
-import { resolveOilArt } from "./oil-art";
 import { resolvePassiveHeaderKeys } from "./passive-header-art";
-import { resolvePortraitUrl } from "./portrait-art";
 
 function makeRect(sheet: string, left: number, size = 64): SpriteRect {
   return { h: size, sheet, w: size, x: left, y: 0 };
@@ -29,12 +27,10 @@ const POE1_MANIFEST: GameAssetManifest = {
     juggernaut: "ascendants/juggernaut.jpeg",
     marauder: "ascendants/marauder.jpeg",
   },
-  extra_images: [],
   game: "poe1",
   gem_backgrounds: {},
   gem_icons: {},
-  tree_sprites: {},
-  tree_version: "3_30",
+  trees: {},
   ui_icons: {
     ...sliceSet("ascendancypassiveheader"),
     ...sliceSet("jewelpassiveheader"),
@@ -74,7 +70,6 @@ const POE2_MANIFEST: GameAssetManifest = {
     smith_of_kitava: "ascendants/smith_of_kitava.png",
     witch: "ascendants/witch.png",
   },
-  extra_images: [],
   game: "poe2",
   gem_backgrounds: {
     ArcPlayer: { h: 92, sheet: "gems/gem-backgrounds.png", w: 174, x: 174, y: 0 },
@@ -99,13 +94,19 @@ const POE2_MANIFEST: GameAssetManifest = {
     IceStrikePlayer: "Art/2DArt/SkillIcons/MonkIceStrike.dds",
     SupportDangerousResolvePlayer: "Art/2DItems/Gems/New/NewSupport/DangerousResolveSupportGem.dds",
   },
-  tree_sprites: {
-    oils: {
-      Ire: makeRect("tree/oils_108_108.png", 108, 108),
-      Paranoia: makeRect("tree/oils_108_108.png", 216, 108),
+  trees: {
+    "0_5": {
+      connection_art: {},
+      extra_images: [],
+      images: {},
+      sprites: {
+        oils: {
+          Ire: makeRect("tree/oils_108_108.png", 108, 108),
+          Paranoia: makeRect("tree/oils_108_108.png", 216, 108),
+        },
+      },
     },
   },
-  tree_version: "0_5",
   ui_icons: {
     ...sliceSet("notablepassiveheader"),
     ...sliceSet("oraclenotablepassiveheader"),
@@ -175,49 +176,6 @@ describe("slot icon resolution", () => {
       }),
     ).toContain("icon_shield_swap.png");
     expect(resolveSlotIconUrl(NO_ASSETS, { slot: "Helmet" })).toBeUndefined();
-  });
-});
-
-describe("oil and portrait resolution", () => {
-  it("resolves PoE 1 oil ONGs and PoE 2 distilled emotion sprites", () => {
-    expect(resolveOilArt(POE1_ASSETS, "Clear Oil")).toStrictEqual({
-      kind: "image",
-      url: "pobrs-asset://localhost/poe1/ui/oils/ClearOil.png?v=abc123",
-    });
-    expect(resolveOilArt(POE1_ASSETS, "GoldenOil")).toStrictEqual({
-      kind: "image",
-      url: "pobrs-asset://localhost/poe1/ui/oils/GoldenOil.png?v=abc123",
-    });
-    expect(resolveOilArt(POE2_ASSETS, "Distilled Ire")).toStrictEqual({
-      kind: "sprite",
-      rect: POE2_MANIFEST.tree_sprites["oils"]?.["Ire"],
-    });
-    expect(resolveOilArt(POE2_ASSETS, "Paranoia")).toStrictEqual({
-      kind: "sprite",
-      rect: POE2_MANIFEST.tree_sprites["oils"]?.["Paranoia"],
-    });
-    expect(resolveOilArt(NO_ASSETS, "Golden Oil")).toBeUndefined();
-  });
-
-  it("resolves PoE 1 and PoE 2 ascendancy portraits with base-class fallback", () => {
-    expect(
-      resolvePortraitUrl(POE1_ASSETS, { ascendClassName: "Juggernaut", className: "Marauder" }),
-    ).toBe("pobrs-asset://localhost/poe1/ascendants/juggernaut.jpeg?v=abc123");
-    expect(
-      resolvePortraitUrl(POE1_ASSETS, { ascendClassName: "None", className: "Marauder" }),
-    ).toContain("/poe1/ascendants/marauder.jpeg");
-    expect(
-      resolvePortraitUrl(POE2_ASSETS, { ascendClassName: "Blood Mage", className: "Witch" }),
-    ).toContain("/poe2/ascendants/blood_mage.png");
-    expect(
-      resolvePortraitUrl(POE2_ASSETS, {
-        ascendClassName: "Smith of Kitava",
-        className: "Warrior",
-      }),
-    ).toContain("/poe2/ascendants/smith_of_kitava.png");
-    expect(
-      resolvePortraitUrl(POE2_ASSETS, { ascendClassName: null, className: "Witch" }),
-    ).toContain("/poe2/ascendants/witch.png");
   });
 });
 

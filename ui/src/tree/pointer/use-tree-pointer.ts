@@ -11,6 +11,7 @@ import { clearPress, isModifiedClick, pressOf, runModifiedClick } from "./press"
 import { useEffect, useRef, useState } from "react";
 import type { FrameCoalescer } from "./frame-coalescer";
 import type { PressState } from "./press";
+import type { WheelStep } from "./alloc-mode-wheel";
 import type { ZoomStep } from "./use-view-steps";
 import { findNodeAt } from "../tree-geometry";
 import { useViewSteps } from "./use-view-steps";
@@ -98,13 +99,27 @@ interface TreePointerOptions {
    * click in weapon set 2, a middle click in weapon set 3. Absent when the game has no weapon sets.
    */
   readonly onNodeWeaponSetClick?: ((nodeId: number, weaponSet: 1 | 2 | 3) => void) | undefined;
+  /** Called on an Alt+wheel step instead of a zoom. Absent when Alt+wheel zooms. */
+  readonly onAltWheel?: ((step: WheelStep) => void) | undefined;
 }
+
+/** A wheel turn up (away from the user) is a step up. */
+function wheelStepOf(event: WheelEvent): WheelStep {
+  if (event.deltaY < 0) {
+    return 1;
+  }
+  return -1;
+}
+
+/** The latest callbacks of the options, for the listeners that attach once. */
+type PointerCallbacks = Pick<TreePointerOptions, "onAltWheel" | "onViewportChange">;
 
 interface WheelZoomOptions {
   readonly canvas: HTMLCanvasElement | null;
   readonly fitRef: RefObject<ViewTransform>;
   readonly zoom: FrameCoalescer<ZoomStep>;
   readonly onZoom: () => void;
+  readonly callbacksRef: RefObject<PointerCallbacks>;
 }
 
 function attachWheelZoom({
@@ -112,6 +127,7 @@ function attachWheelZoom({
   fitRef,
   zoom,
   onZoom,
+  callbacksRef,
 }: WheelZoomOptions): (() => void) | undefined {
   if (canvas === null) {
     return undefined;
@@ -119,6 +135,11 @@ function attachWheelZoom({
   function handleWheel(event: WheelEvent): void {
     event.preventDefault();
     if (event.deltaY === 0 || canvas === null) {
+      return;
+    }
+    const { onAltWheel } = callbacksRef.current;
+    if (event.altKey && onAltWheel !== undefined) {
+      onAltWheel(wheelStepOf(event));
       return;
     }
     const point = localPointFrom(canvas, event.clientX, event.clientY);
@@ -195,23 +216,27 @@ function useTreePointer(options: TreePointerOptions): TreePointer {
     pressedAt: undefined,
   });
   const fitRef = useRef(fit);
-  const onViewportChangeRef = useRef(onViewportChange);
+  const callbacksRef = useRef<PointerCallbacks>({
+    onAltWheel: options.onAltWheel,
+    onViewportChange,
+  });
   const [hover, setHover] = useState<Hover>();
   const steps = useViewSteps(setView);
 
   useEffect(() => {
     fitRef.current = fit;
-    onViewportChangeRef.current = onViewportChange;
-  }, [fit, onViewportChange]);
+    callbacksRef.current = { onAltWheel: options.onAltWheel, onViewportChange };
+  }, [fit, onViewportChange, options.onAltWheel]);
 
   useEffect(
     () =>
       attachWheelZoom({
+        callbacksRef,
         canvas: canvasRef.current,
         fitRef,
         onZoom: () => {
           setHover(undefined);
-          onViewportChangeRef.current?.();
+          callbacksRef.current.onViewportChange?.();
         },
         zoom: steps.zoom,
       }),
@@ -223,7 +248,7 @@ function useTreePointer(options: TreePointerOptions): TreePointer {
     const { dragFrom } = pressRef.current;
     if (dragFrom !== undefined) {
       pressRef.current.dragFrom = point;
-      onViewportChangeRef.current?.();
+      callbacksRef.current.onViewportChange?.();
       steps.pan.queue({ fit: fitRef.current, from: dragFrom, to: point });
       setHover(undefined);
       return;
@@ -261,7 +286,7 @@ function useTreePointer(options: TreePointerOptions): TreePointer {
         handlePointerUp(event, pressRef.current, {
           ...options,
           zoom: (factor, point) => {
-            onViewportChangeRef.current?.();
+            callbacksRef.current.onViewportChange?.();
             steps.zoom.queue({ factor, fit: fitRef.current, point });
           },
         });

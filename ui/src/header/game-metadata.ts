@@ -79,13 +79,13 @@ const CORE_SLOTS: readonly string[] = [
 const POE1_SLOTS: readonly string[] = [
   ...CORE_SLOTS,
   "Belt",
+  "Graft 1",
+  "Graft 2",
   "Flask 1",
   "Flask 2",
   "Flask 3",
   "Flask 4",
   "Flask 5",
-  "Graft 1",
-  "Graft 2",
   "Head",
   "Body",
   "Arm",
@@ -121,40 +121,6 @@ const POE2_SLOTS: readonly string[] = [
   "Prospero's Coin 2",
 ];
 
-const POE1_SOCKETABLE_SLOTS: readonly string[] = [
-  "Weapon 1",
-  "Weapon 2",
-  "Weapon 1 Swap",
-  "Weapon 2 Swap",
-  "Helmet",
-  "Body Armour",
-  "Gloves",
-  "Boots",
-  "Amulet",
-  "Ring 1",
-  "Ring 2",
-  "Ring 3",
-  "Belt",
-];
-
-const POE2_SOCKETABLE_SLOTS: readonly string[] = [
-  "Weapon 1",
-  "Weapon 2",
-  "Weapon 1 Swap",
-  "Weapon 2 Swap",
-  "Weapon 1 Set 3",
-  "Weapon 2 Set 3",
-  "Helmet",
-  "Body Armour",
-  "Gloves",
-  "Boots",
-  "Amulet",
-  "Ring 1",
-  "Ring 2",
-  "Ring 3",
-  "Belt",
-];
-
 function classesForGame(game: Game): readonly ClassMetadata[] {
   if (game === "poe2") {
     return POE2_CLASSES;
@@ -176,34 +142,32 @@ function slotsForGame(game: Game): readonly string[] {
 }
 
 /** Equipment slots that can hold socketed skill groups in `game`. */
-function socketableSlots(game: Game): readonly string[] {
-  if (game === "poe2") {
-    return POE2_SOCKETABLE_SLOTS;
-  }
-  return POE1_SOCKETABLE_SLOTS;
-}
-
-const POE1_TOGGLEABLE_SLOTS: ReadonlySet<string> = new Set([
+const POE1_CONSUMABLE_SLOTS: readonly string[] = [
   "Flask 1",
   "Flask 2",
   "Flask 3",
   "Flask 4",
   "Flask 5",
-]);
+];
 
-const POE2_TOGGLEABLE_SLOTS: ReadonlySet<string> = new Set([
+const POE2_CONSUMABLE_SLOTS: readonly string[] = [
   "Flask 1",
   "Flask 2",
   "Charm 1",
   "Charm 2",
   "Charm 3",
-]);
+];
+
+/** The flask and charm slots of `game`, which a build can switch on and off. */
+function consumableSlotsForGame(game: Game): readonly string[] {
+  if (game === "poe2") {
+    return POE2_CONSUMABLE_SLOTS;
+  }
+  return POE1_CONSUMABLE_SLOTS;
+}
 
 function isToggleableConsumableSlot(game: Game, slot: string): boolean {
-  if (game === "poe2") {
-    return POE2_TOGGLEABLE_SLOTS.has(slot);
-  }
-  return POE1_TOGGLEABLE_SLOTS.has(slot);
+  return consumableSlotsForGame(game).includes(slot);
 }
 
 const WEAPON_SET_1 = 1;
@@ -227,12 +191,12 @@ function weaponSlotSet(slot: string): number | undefined {
 export {
   ascendanciesForClass,
   classesForGame,
+  consumableSlotsForGame,
   isToggleableConsumableSlot,
   POE1_BANDIT_CHOICES,
   POE1_MAJOR_GODS,
   POE1_MINOR_GODS,
   slotsForGame,
-  socketableSlots,
   weaponSlotSet,
 };
 export type { ChoiceOption };

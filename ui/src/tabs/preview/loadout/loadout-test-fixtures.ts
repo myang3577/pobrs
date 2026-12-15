@@ -87,16 +87,13 @@ function makeGem(spec: {
     corruption: null,
     count: 1,
     enabled: spec.enabled ?? true,
+    err_msg: null,
     is_granted: spec.isGranted ?? false,
     is_support: spec.isSupport ?? false,
     level: resolveNumber(spec.level, LEVEL_TWENTY),
     name_spec: spec.name,
-    part_count: 0,
     quality: resolveNumber(spec.quality, QUALITY_ZERO),
     skill_id: spec.skillId ?? null,
-    skill_mine_count: null,
-    skill_part: null,
-    skill_stage_count: null,
     vaal_skills: [],
   };
 }

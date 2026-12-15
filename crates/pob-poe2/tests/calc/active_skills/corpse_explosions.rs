@@ -225,6 +225,7 @@ fn an_explosion_group_without_a_source_leaves_the_build() -> Result<(), String> 
 fn corpse_life_config_options() -> Value {
     json!([{
         "name": "Skill Options",
+        "headings": [],
         "options": [{
             "id": "3", "name": "detonateDeadCorpseLife", "label": "Enemy Corpse Life:",
             "kind": "count", "choices": [],
@@ -239,7 +240,8 @@ fn corpse_life_config_options() -> Value {
                     "flags": 0, "keyword_flags": 0, "tags": []
                 }
             }],
-            "has_apply": true, "hide_if_invalid": false, "zero_applies": false
+            "has_apply": true, "hide_if_invalid": false, "show_all": "everywhere",
+            "zero_applies": false
         }]
     }])
 }

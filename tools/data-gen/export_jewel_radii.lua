@@ -1,5 +1,6 @@
 -- Exports the PoE 2 jewel radii (`data.jewelRadii["0_1"]` in `Modules/Data.lua`), with
 -- `PassiveTreeJewelDistanceMultiplier` (`Data/Misc.lua`) already applied to `inner` and `outer`.
+-- The `col` color code `^xRRGGBB` becomes `#rrggbb`.
 -- Returns a function `(src, codec, array) -> jewel_radii_json`.
 
 local function data_literal(source, name)
@@ -29,11 +30,15 @@ return function(src, codec, array)
 		assert(type(entry.label) == "string", "jewel radius entry missing label")
 		assert(type(entry.inner) == "number", "jewel radius entry missing inner")
 		assert(type(entry.outer) == "number", "jewel radius entry missing outer")
+		local hex = type(entry.col) == "string" and entry.col:match("^%^x(%x%x%x%x%x%x)$")
+		assert(hex, "jewel radius entry missing col")
 		return string.format(
-			'{"label":%s,"inner":%s,"outer":%s}',
+			'{"label":%s,"inner":%s,"outer":%s,"color":%s,"increased":%s}',
 			codec.str(entry.label),
 			codec.num(entry.inner * multiplier),
-			codec.num(entry.outer * multiplier)
+			codec.num(entry.outer * multiplier),
+			codec.str("#" .. hex:lower()),
+			tostring(entry.increased == true)
 		)
 	end)
 end

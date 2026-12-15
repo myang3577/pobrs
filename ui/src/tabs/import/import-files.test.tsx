@@ -4,15 +4,9 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types, typescript/require-await */
 
-import {
-  POE1_XML,
-  currentBuild,
-  importBuild,
-  openTab,
-  renderApp,
-} from "../../testing/test-support";
+import { POE1_XML, importBuild, renderApp } from "../../testing/test-support";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { createIpcClient } from "../../backend/ipc";
 
 afterEach(() => {
@@ -60,34 +54,6 @@ describe("import tab native file pickers", () => {
     expect(input.value).toBe("/mock/poe1-data");
   });
 
-  it("guards Open XML file when dirty and exports XML file without clearing dirty state", async () => {
-    const client = await renderApp();
-    await importBuild(POE1_XML);
-    openTab("Notes");
-    fireEvent.change(screen.getByLabelText("Build notes"), { target: { value: "Dirty note" } });
-    await screen.findByText("Unsaved changes");
-
-    openTab("Import/Export");
-    const exportSpy = vi.spyOn(client, "exportBuildFile");
-    fireEvent.click(screen.getByRole("button", { name: "Save XML file…" }));
-    await screen.findByText('Exported build XML to "/mock/export.xml".');
-    expect(exportSpy).toHaveBeenCalledWith("/mock/export.xml");
-    expect(screen.getByText("Unsaved changes")).toBeInstanceOf(HTMLElement);
-
-    fireEvent.click(screen.getByRole("button", { name: "Open XML file…" }));
-    const dialog = await screen.findByRole("dialog", { name: "Save changes" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    const afterCancel = await currentBuild(client);
-    expect(afterCancel.notes).toBe("Dirty note");
-
-    fireEvent.click(screen.getByRole("button", { name: "Open XML file…" }));
-    const confirmDialog = await screen.findByRole("dialog", { name: "Save changes" });
-    fireEvent.click(within(confirmDialog).getByRole("button", { name: "Don't Save" }));
-    await vi.waitFor(() => {
-      expect(screen.queryByText("Unsaved changes")).toBeNull();
-    });
-  });
-
   it("maps native picker and XML file IPC commands", async () => {
     const invoke = vi.fn<(cmd: string, args?: Record<string, unknown>) => Promise<unknown>>();
     invoke.mockImplementation(handleNativeInvoke);
@@ -124,12 +90,6 @@ describe("import tab native file pickers", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe("The file dialog failed: dialog unavailable");
 
-    fireEvent.click(screen.getByRole("button", { name: "Open XML file…" }));
-    await vi.waitFor(() => {
-      expect(screen.getByRole("alert").textContent).toBe(
-        "The file dialog failed: dialog unavailable",
-      );
-    });
     expect(screen.getByLabelText<HTMLInputElement>("PoE 1 data directory").value).toBe("");
   });
 
@@ -168,7 +128,9 @@ describe("import tab native file pickers", () => {
     expect(screen.queryByText(failure)).toBeNull();
 
     await failPick();
-    fireEvent.click(screen.getByRole("button", { name: "New Build" }));
+    fireEvent.click(screen.getByRole("button", { name: "Builds" }));
+    await screen.findByRole("dialog", { name: "Saved builds" });
+    fireEvent.keyDown(document, { ctrlKey: true, key: "n" });
     await screen.findByText("Started a new PoE 2 build.");
     expect(screen.queryByText(failure)).toBeNull();
   });

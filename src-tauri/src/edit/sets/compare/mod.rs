@@ -58,6 +58,11 @@ pub(crate) struct CompareView {
 pub(crate) enum ComparedEdit {
     /// Selects the tree spec, item set, skill set, or config set.
     Sets { selection: LoadoutSelection },
+    /// Converts the active tree spec to another tree version.
+    ConvertTreeSpec {
+        version: String,
+        keep_original: bool,
+    },
     /// Selects the 1-based main socket group.
     MainSocketGroup { group: u32 },
     /// Selects the 1-based active skill of a skill group.
@@ -86,11 +91,24 @@ pub(crate) enum ComparedEdit {
         pantheon_major: Option<String>,
         pantheon_minor: Option<String>,
     },
+    /// Toggles one passive node of the active tree spec.
+    ToggleNode { node_id: u32, weapon_set: u32 },
+    /// Allocates passive nodes of the active tree spec.
+    AllocateNodes { node_ids: Vec<u32>, weapon_set: u32 },
+    /// Sets or clears the mastery effect of a passive node.
+    SetMasteryEffect {
+        node_id: u32,
+        effect_id: Option<u32>,
+    },
 }
 
 fn apply_edit(state: &mut AppState, edit: ComparedEdit) -> Result<(), AppError> {
     match edit {
         ComparedEdit::Sets { selection } => state.switch_loadout(selection).map(|_| ()),
+        ComparedEdit::ConvertTreeSpec {
+            version,
+            keep_original,
+        } => state.convert_tree_spec(&version, keep_original),
         ComparedEdit::MainSocketGroup { group } => state.set_main_socket_group(group),
         ComparedEdit::MainActiveSkill {
             group_index,
@@ -123,6 +141,17 @@ fn apply_edit(state: &mut AppState, edit: ComparedEdit) -> Result<(), AppError> 
             pantheon_major.as_deref(),
             pantheon_minor.as_deref(),
         ),
+        ComparedEdit::ToggleNode {
+            node_id,
+            weapon_set,
+        } => state.toggle_passive_node(node_id, weapon_set).map(|_| ()),
+        ComparedEdit::AllocateNodes {
+            node_ids,
+            weapon_set,
+        } => state.allocate_passive_nodes(&node_ids, weapon_set),
+        ComparedEdit::SetMasteryEffect { node_id, effect_id } => {
+            state.set_mastery_effect(node_id, effect_id)
+        }
     }
 }
 

@@ -35,7 +35,7 @@ function demoSkillFixture(): {
 }
 
 describe("skill and gem calc IPC validators and mock backend", () => {
-  it("validates gem mine/stage counts and group count/main active skill", () => {
+  it("validates gem counts and group count/main active skill", () => {
     const { base, baseGem, baseGroup } = demoSkillFixture();
     const parsed = parseBuildView(
       {
@@ -51,8 +51,6 @@ describe("skill and gem calc IPC validators and mock backend", () => {
                 ...baseGem,
                 count: 4,
                 is_support: false,
-                skill_mine_count: 6,
-                skill_stage_count: 5,
               },
             ],
             group_count: 2,
@@ -69,19 +67,17 @@ describe("skill and gem calc IPC validators and mock backend", () => {
       group?.main_active_skill,
       group?.gems[0]?.count,
       group?.gems[0]?.is_support,
-      group?.gems[0]?.skill_mine_count,
-      group?.gems[0]?.skill_stage_count,
-    ]).toStrictEqual([["Vaal Fireball", "Fireball"], 2, 2, 4, false, 6, 5]);
+    ]).toStrictEqual([["Vaal Fireball", "Fireball"], 2, 2, 4, false]);
 
     const badActiveSkills = { ...base, skills: [{ ...baseGroup, active_skills: [1] }] };
     expect(() => parseBuildView(badActiveSkills, "get_build_view")).toThrow("active_skills");
     const badGroup = { ...base, skills: [{ ...baseGroup, main_active_skill: "2" }] };
     expect(() => parseBuildView(badGroup, "get_build_view")).toThrow("main_active_skill");
-    const badMine = {
+    const badCount = {
       ...base,
-      skills: [{ ...baseGroup, gems: [{ ...baseGem, skill_mine_count: "5" }] }],
+      skills: [{ ...baseGroup, gems: [{ ...baseGem, count: "5" }] }],
     };
-    expect(() => parseBuildView(badMine, "get_build_view")).toThrow("skill_mine_count");
+    expect(() => parseBuildView(badCount, "get_build_view")).toThrow("count");
   });
 
   it("forwards gem, Calcs choice, and skill group edits over Tauri IPC", async () => {
@@ -92,13 +88,7 @@ describe("skill and gem calc IPC validators and mock backend", () => {
     Object.assign(globalThis, { __TAURI_INTERNALS__: { invoke } });
     const client = createIpcClient();
 
-    await client.updateGem({
-      count: 3,
-      gemIndex: 0,
-      groupIndex: 0,
-      skillMineCount: null,
-      skillStageCount: 5,
-    });
+    await client.updateGem({ count: 3, gemIndex: 0, groupIndex: 0 });
     await client.updateCalcsSkillChoices({
       activeSkill: 2,
       choices: { stages: null },
@@ -119,7 +109,7 @@ describe("skill and gem calc IPC validators and mock backend", () => {
         {
           gemIndex: 0,
           groupIndex: 0,
-          patch: { count: 3, skillMineCount: null, skillStageCount: 5 },
+          patch: { count: 3 },
         },
       ],
       ["update_calcs_skill_choices", { activeSkill: 2, choices: { stages: null }, groupIndex: 1 }],
@@ -143,18 +133,8 @@ describe("skill and gem calc IPC validators and mock backend", () => {
     const client = createMockClient();
     await client.importBuild("<PathOfBuilding><Build level='1'/></PathOfBuilding>", "new");
 
-    const gemEdited = await client.updateGem({
-      count: 4,
-      gemIndex: 0,
-      groupIndex: 0,
-      skillMineCount: 6,
-      skillStageCount: 3,
-    });
-    expect(gemEdited.skills[0]?.gems[0]).toMatchObject({
-      count: 4,
-      skill_mine_count: 6,
-      skill_stage_count: 3,
-    });
+    const gemEdited = await client.updateGem({ count: 4, gemIndex: 0, groupIndex: 0 });
+    expect(gemEdited.skills[0]?.gems[0]).toMatchObject({ count: 4 });
 
     const groupEdited = await client.updateSkillGroup({
       groupCount: 5,

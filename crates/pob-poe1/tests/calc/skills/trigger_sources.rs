@@ -120,7 +120,7 @@ fn add_bow_attack(value: &mut Value, id: &str, extra_types: &[&str], cost: f64, 
     let mut gem = json!({"additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed", "id": format!("Metadata/Items/Gems/{id}"), "name": id,
         "game_id": format!("Metadata/Items/Gems/{id}"),
         "granted_effect_id": id, "secondary_granted_effect_id": null, "tags": [],
-        "req_str": 0, "req_dex": 0, "req_int": 0, "natural_max_level": 20, "is_lineage": false, "is_support": false});
+        "req_str": 0, "req_dex": 0, "req_int": 0, "natural_max_level": 20, "tag_string": "", "is_lineage": false, "is_support": false});
     if let Some(gems) = value["gems"].as_array_mut() {
         gems.push(gem.take());
     }

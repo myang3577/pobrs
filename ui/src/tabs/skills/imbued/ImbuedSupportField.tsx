@@ -15,13 +15,20 @@ import type { GemOption } from "../../../backend/types";
 import type { JSX } from "react";
 import { useState } from "react";
 
+/** Upstream `imbuedTooltipText` of `GemSelectControl.lua`. */
+const IMBUED_TOOLTIP =
+  '"Socketed in" item must be set in order to add an imbued support.\nOnly one imbued support is allowed per item.';
+
 interface ImbuedSupportFieldProps {
   readonly groupIndex: number;
   readonly groupTitle: string;
   readonly imbuedSupport: string | null;
-  /** Another group in the same slot holds an imbued support, so this group cannot set one. */
-  readonly blocked: boolean;
-  /** Support gems fill the suggestions. The field also takes a name that is not listed. */
+  /**
+   * The group has no slot, or another group in its slot holds an imbued support, so this group
+   * cannot set one (upstream `isImbuedEnabled`).
+   */
+  readonly disabled: boolean;
+  /** Support gems that can be imbued fill the suggestions. */
   readonly gems: GameList<GemOption>;
   readonly onSetImbuedSupport: (
     groupIndex: number,
@@ -29,29 +36,21 @@ interface ImbuedSupportFieldProps {
   ) => Promise<boolean>;
 }
 
-/** A blank name clears the imbued support. */
-function optionalName(value: string): string | null {
-  const name = value.trim();
-  if (name === "") {
-    return null;
-  }
-  return name;
+/** The support gem whose name is `value`, ignoring case and spaces at the ends. */
+function supportNamed(supports: readonly GemOption[], value: string): string | undefined {
+  const name = value.trim().toLowerCase();
+  return supports.find((gem) => gem.name.toLowerCase() === name)?.name;
 }
 
-/** Tooltip that explains why the control is disabled. */
-function blockedTitle(blocked: boolean): string | undefined {
-  if (blocked) {
-    return "Another skill group in this slot already has an imbued support";
-  }
-  return undefined;
-}
-
-/** Imbued Support control of a slotted PoE 1 skill group: view, set, or clear the gem name. */
+/**
+ * `Imbued Support:` of a `PoE` 1 skill group: picking a support gem sets it, and `x` removes it.
+ * Leaving the field blank removes it too, and other text goes back to the saved support.
+ */
 function ImbuedSupportField({
   groupIndex,
   groupTitle,
   imbuedSupport,
-  blocked,
+  disabled,
   gems,
   onSetImbuedSupport,
 }: ImbuedSupportFieldProps): JSX.Element {
@@ -61,32 +60,52 @@ function ImbuedSupportField({
   const supports = gems.items.filter((gem) => gem.can_imbue);
 
   async function apply(next: string | null): Promise<void> {
-    const ok = await onSetImbuedSupport(groupIndex, next);
+    const ok = next === imbuedSupport || (await onSetImbuedSupport(groupIndex, next));
     if (ok) {
       setTyped(undefined);
     }
   }
 
+  function commitTyped(text: string): void {
+    const picked = supportNamed(supports, text);
+    if (picked !== undefined) {
+      void apply(picked);
+    } else if (text.trim() === "") {
+      void apply(null);
+    } else {
+      setTyped(undefined);
+    }
+  }
+
   return (
-    <form
-      className="form-row imbued-support"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void apply(optionalName(value));
-      }}
-    >
-      <label>
-        Imbued Support
+    <div className="skill-group-controls imbued-support">
+      <label className="gem-field">
+        Imbued Support:{" "}
         <input
           type="text"
           list={listId}
+          className="imbued-support-input"
           value={value}
-          disabled={blocked}
-          title={blockedTitle(blocked)}
+          disabled={disabled}
+          title={IMBUED_TOOLTIP}
           aria-label={`Imbued support of ${groupTitle}`}
-          placeholder="None"
           onChange={(event) => {
-            setTyped(event.target.value);
+            const next = event.target.value;
+            setTyped(next);
+            const picked = supportNamed(supports, next);
+            if (picked !== undefined) {
+              void apply(picked);
+            }
+          }}
+          onBlur={() => {
+            if (typed !== undefined) {
+              commitTyped(typed);
+            }
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && typed !== undefined) {
+              commitTyped(typed);
+            }
           }}
         />
       </label>
@@ -96,23 +115,18 @@ function ImbuedSupportField({
         ))}
       </datalist>
       <button
-        type="submit"
-        aria-label={`Set imbued support of ${groupTitle}`}
-        disabled={blocked || value.trim() === (imbuedSupport ?? "")}
-      >
-        Set
-      </button>
-      <button
         type="button"
-        aria-label={`Clear imbued support of ${groupTitle}`}
-        disabled={imbuedSupport === null}
+        className="gem-delete"
+        aria-label={`Remove imbued support of ${groupTitle}`}
+        title="Remove this imbued support."
+        disabled={disabled}
         onClick={() => {
           void apply(null);
         }}
       >
-        Clear
+        x
       </button>
-    </form>
+    </div>
   );
 }
 

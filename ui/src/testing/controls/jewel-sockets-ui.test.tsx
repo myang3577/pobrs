@@ -20,20 +20,9 @@ import {
   renderApp,
 } from "../test-support";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import type { IpcClient } from "../../backend/types";
-import { JewelSockets } from "../../tree/overlay/tools/JewelSockets";
-import { createElement } from "react";
 import { createMockClient } from "../../backend/mock-backend";
-
-type SetJewel = (nodeId: number, itemId: number | null) => void;
-
-const ITEMS = [
-  { id: 10, raw: "", title: "Brood Eye — Cobalt Jewel" },
-  { id: 11, raw: "", title: "Doom Glint — Crimson Jewel" },
-];
-
-const SOCKET = { item_id: null, item_title: null, node_id: 8, node_name: "Small Jewel Socket" };
 
 async function statOf(client: IpcClient, stat: string): Promise<number> {
   const build = await currentBuild(client);
@@ -46,62 +35,21 @@ async function socketedId(client: IpcClient): Promise<number | null | undefined>
   return build.jewel_sockets[0]?.item_id;
 }
 
-function optionNames(select: HTMLElement): (string | null)[] {
-  return [...select.querySelectorAll("option")].map((option) => option.textContent);
+async function jewelTitle(client: IpcClient, id: number): Promise<string> {
+  const build = await currentBuild(client);
+  return build.jewel_items.find((item) => item.id === id)?.title ?? "";
 }
 
-describe("jewel sockets panel", () => {
-  it("lists (Empty) and the jewels of the build for each socket", () => {
-    render(
-      createElement(JewelSockets, {
-        items: ITEMS,
-        onSetJewel: vi.fn<SetJewel>(),
-        sockets: [SOCKET],
-      }),
-    );
-    const select = screen.getByRole("combobox", { name: "Jewel in Small Jewel Socket #8" });
-    expect(optionNames(select)).toStrictEqual([
-      "(Empty)",
-      "Brood Eye — Cobalt Jewel",
-      "Doom Glint — Crimson Jewel",
-    ]);
-  });
-
-  it("keeps a socketed item that is not in the jewel list", () => {
-    const socket = { ...SOCKET, item_id: 42, item_title: "Odd Item" };
-    render(
-      createElement(JewelSockets, {
-        items: ITEMS,
-        onSetJewel: vi.fn<SetJewel>(),
-        sockets: [socket],
-      }),
-    );
-    const select = screen.getByRole("combobox");
-    expect(select).toHaveProperty("value", "42");
-    expect(optionNames(select)).toContain("Odd Item");
-  });
-
-  it("reports the chosen item, or null for (Empty)", () => {
-    const onSetJewel = vi.fn<SetJewel>();
-    const socket = { ...SOCKET, item_id: 10, item_title: "Brood Eye — Cobalt Jewel" };
-    render(createElement(JewelSockets, { items: ITEMS, onSetJewel, sockets: [socket] }));
-    const select = screen.getByRole("combobox");
-    fireEvent.change(select, { target: { value: "11" } });
-    fireEvent.change(select, { target: { value: "" } });
-    expect(onSetJewel.mock.calls).toStrictEqual([
-      [8, 11],
-      [8, null],
-    ]);
-  });
-
-  it("shows a hint when no jewel socket is allocated", () => {
-    render(
-      createElement(JewelSockets, { items: ITEMS, onSetJewel: vi.fn<SetJewel>(), sockets: [] }),
-    );
-    expect(screen.getByText(/Allocate a jewel socket/u)).toBeInstanceOf(HTMLElement);
-    expect(screen.queryByRole("combobox")).toBeNull();
-  });
-});
+/** Opens the jewel popover of the socket with a right-click and picks the entry. */
+async function chooseJewel(
+  canvas: HTMLElement,
+  point: { readonly clientX: number; readonly clientY: number },
+  entry: string,
+): Promise<void> {
+  fireEvent.contextMenu(canvas, point);
+  const popover = await screen.findByRole("complementary", { name: /^Jewel socket/u });
+  fireEvent.click(within(popover).getByRole("button", { name: entry }));
+}
 
 describe("tree tab jewel sockets", () => {
   it("sockets, swaps, and unsockets a jewel with live stat updates", async () => {
@@ -109,7 +57,6 @@ describe("tree tab jewel sockets", () => {
     await loadData("PoE 1");
     await importBuild(POE1_XML);
     openTab("Tree");
-    expect(screen.getByText(/Allocate a jewel socket/u)).toBeInstanceOf(HTMLElement);
     const baseStr = await statOf(client, "Str");
     const baseArmour = await statOf(client, "Armour");
 
@@ -117,22 +64,25 @@ describe("tree tab jewel sockets", () => {
     const point = await nodePoint("socket");
     fireEvent.mouseDown(canvas, { ...point, button: 0 });
     fireEvent.mouseUp(canvas, { ...point, button: 0 });
-    const select = await screen.findByRole("combobox", { name: /^Jewel in socket \d+ #\d+$/u });
+    await vi.waitFor(async () => {
+      const build = await currentBuild(client);
+      expect(build.allocated_nodes).toContain(8);
+    });
 
-    fireEvent.change(select, { target: { value: "10" } });
+    await chooseJewel(canvas, point, await jewelTitle(client, 10));
     await vi.waitFor(async () => {
       await expect(socketedId(client)).resolves.toBe(10);
     });
     await expect(statOf(client, "Str")).resolves.toBe(baseStr + 25);
 
-    fireEvent.change(select, { target: { value: "11" } });
+    await chooseJewel(canvas, point, await jewelTitle(client, 11));
     await vi.waitFor(async () => {
       await expect(socketedId(client)).resolves.toBe(11);
     });
     await expect(statOf(client, "Str")).resolves.toBe(baseStr);
     await expect(statOf(client, "Armour")).resolves.toBe(baseArmour + 40);
 
-    fireEvent.change(select, { target: { value: "" } });
+    await chooseJewel(canvas, point, "Empty socket");
     await vi.waitFor(async () => {
       await expect(socketedId(client)).resolves.toBeNull();
     });
@@ -159,6 +109,7 @@ describe("mock jewel radius annotations", () => {
     expect(socketed.tree_annotations.jewel_radii).toStrictEqual([
       {
         affected_nodes: [1, 2, 3, 4, 5, 6, 7],
+        increased: false,
         inner_radius: 0,
         item_name: titles.join(""),
         outer_radius: 1440,

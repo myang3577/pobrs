@@ -1,6 +1,6 @@
 // Tauri payloads serialize Rust Option::None as JSON null.
 
-import type { BuildView, NodeDiffPreview } from "../index";
+import type { BuildView } from "../index";
 
 type TreeNodeKind = "normal" | "notable" | "keystone" | "mastery" | "socket" | "start";
 
@@ -70,6 +70,16 @@ interface NodeGrantedSkill {
   readonly level: number;
 }
 
+/** The frame art of a `PoE` 2 node in each state (upstream `nodeOverlay`). */
+interface NodeOverlay {
+  /** Frame of an allocated or hovered node. */
+  readonly alloc: string;
+  /** Frame of a node on the previewed path. */
+  readonly path: string;
+  /** Frame of any other node. */
+  readonly unalloc: string;
+}
+
 interface TreeNodeView {
   readonly id: number;
   readonly name: string;
@@ -96,8 +106,14 @@ interface TreeNodeView {
   readonly active_icon?: string | undefined;
   /** Background effect art drawn behind an allocated mastery or cluster. */
   readonly active_effect_image?: string | undefined;
+  /** Frame art of a `PoE` 2 node whose frame differs from the frame of its node type. */
+  readonly node_overlay?: NodeOverlay | undefined;
+  /** Connector art of a `PoE` 2 node, which its connectors use before the default art. */
+  readonly connection_art?: string | undefined;
   /** Whether a `PoE` 1 jewel socket is an outer-rim or child expansion socket. */
   readonly is_expansion_socket?: boolean | undefined;
+  /** Whether a `PoE` 2 notable holds a jewel (`containJewelSocket`). It draws as a socket. */
+  readonly contain_jewel_socket?: boolean | undefined;
   /** Optional reminder lines shown in muted italic text on the passive tooltip. */
   readonly reminder_text?: readonly string[] | undefined;
   /** Optional flavour lines shown in golden italic text on the passive tooltip. */
@@ -106,8 +122,10 @@ interface TreeNodeView {
   readonly choice?: NodeChoice | undefined;
   /** Set by the UI when a choice of the user replaces the text and art of the node. */
   readonly replaced?: boolean | undefined;
-  /** Whether a `PoE` 2 node has an Oracle unlock constraint (selects Oracle header art). */
-  readonly unlock_constraint?: boolean | undefined;
+  /** Ascendancy of a `PoE` 2 Oracle unlock constraint. It selects the Oracle header art. */
+  readonly unlock_ascendancy?: string | undefined;
+  /** Nodes that a path to this `PoE` 2 node needs allocated first. Absent when empty. */
+  readonly unlock_nodes?: readonly number[] | undefined;
   /** The variant that the node needs to show (`PoE` 2). */
   readonly variant_requirement?: VariantRequirement | undefined;
 }
@@ -153,6 +171,29 @@ interface ClusterGraphView {
   readonly edges: readonly (readonly [number, number])[];
 }
 
+/** The art of an image-only node (`PoE` 2), which draws faintly behind its group. */
+interface TreeImageNodeView {
+  readonly x: number;
+  readonly y: number;
+  /** Upstream sprite key of the art. */
+  readonly image: string;
+  /** Nodes that must all be allocated before the art shows. Absent when it always shows. */
+  readonly unlock_nodes?: readonly number[];
+}
+
+/** A jewel radius of upstream `data.jewelRadii`, in tree units. */
+interface JewelRadiusView {
+  /** `Small` to `Massive`, `Variable` for a ring, or `Increased Small` and up (`PoE` 2). */
+  readonly label: string;
+  /** 0 for a full disc. */
+  readonly inner: number;
+  readonly outer: number;
+  /** The `#rrggbb` color of the radius preview ring. */
+  readonly color: `#${string}`;
+  /** An upgraded Time-Lost jewel radius (`PoE` 2). The preview shows it only for such a jewel. */
+  readonly increased: boolean;
+}
+
 /** Passive tree graph. Edges are `[from_id, to_id]` pairs. */
 interface TreeGraphView {
   readonly version: string;
@@ -164,12 +205,14 @@ interface TreeGraphView {
   readonly group_backgrounds?: readonly TreeGroupBackgroundView[];
   /** Positioned class and ascendancy backgrounds (`PoE` 2). Absent when empty. */
   readonly class_backgrounds?: readonly TreeClassBackgroundView[];
+  /** The art of the image-only nodes (`PoE` 2). Absent when empty. */
+  readonly image_nodes?: readonly TreeImageNodeView[];
   /** Ascendancies and bloodlines that the user can select. */
   readonly ascendancies?: readonly AscendancyView[];
   /** The lists of tattoos that nodes accept (`PoE` 1). Absent when empty. */
   readonly tattoo_groups?: readonly (readonly TattooView[])[];
-  /** Fixed jewel radii by size label, in tree units. Absent when empty. */
-  readonly fixed_jewel_radii?: Readonly<Record<string, number>>;
+  /** All jewel radii, in upstream `data.jewelRadii` order. Absent when empty. */
+  readonly jewel_radii?: readonly JewelRadiusView[];
   /** The options of the attribute nodes, in upstream order (`PoE` 2). Absent when empty. */
   readonly attribute_options?: readonly AttributeOptionView[];
 }
@@ -217,8 +260,6 @@ interface TreeChoiceCommands {
   setPathAttribute: (attribute: PassiveAttribute) => Promise<BuildView>;
   /** Puts a tattoo or runegraft on a `PoE` 1 node, or removes it with `null`. */
   setNodeTattoo: (nodeId: number, name: string | null) => Promise<BuildView>;
-  /** The stat change of `setNodeTattoo`. */
-  previewNodeTattoo: (nodeId: number, name: string) => Promise<NodeDiffPreview>;
   /** Removes every tattoo and runegraft of the active tree spec. */
   removeAllTattoos: () => Promise<BuildView>;
   /** Sets the attribute of an allocated `PoE` 2 attribute node. */
@@ -235,6 +276,7 @@ export type {
   AttributeOptionView,
   AscendancyView,
   ClusterGraphView,
+  JewelRadiusView,
   MasteryEffectView,
   NodeOverrideView,
   NodeVariantInput,
@@ -246,6 +288,7 @@ export type {
   TreeClassBackgroundView,
   TreeGraphView,
   TreeGroupBackgroundView,
+  TreeImageNodeView,
   TreeNodeKind,
   TreeNodeView,
   VariantRequirement,

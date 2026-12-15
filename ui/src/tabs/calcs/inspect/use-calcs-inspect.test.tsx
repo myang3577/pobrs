@@ -52,7 +52,7 @@ function skillGroupFrom(
   return {
     ...base,
     active_skill_gems: [0],
-    active_skill_part_counts: [gem.part_count],
+    active_skill_part_counts: [0],
     active_skills: [spec.name],
     gems: [{ ...gem, level: spec.level ?? 20, name_spec: spec.name }],
     label,
@@ -74,10 +74,10 @@ function calcsElement(
 }
 
 function pickGroup(value: string): void {
-  fireEvent.change(screen.getByLabelText("Calcs skill group"), { target: { value } });
+  fireEvent.change(screen.getByLabelText("Socket Group"), { target: { value } });
 }
 function pickerValue(): string {
-  return screen.getByLabelText<HTMLSelectElement>("Calcs skill group").value;
+  return screen.getByLabelText<HTMLSelectElement>("Socket Group").value;
 }
 
 async function deleteInspectedGroup(
@@ -104,7 +104,7 @@ describe("calcs inspection invalidation and pending state", () => {
     const groupC = skillGroupFrom(main, "Group C", { name: "Arc" });
     await expect(
       deleteInspectedGroup(build, [main, groupB, groupC], [main, groupC]),
-    ).resolves.toStrictEqual(["main", 3]);
+    ).resolves.toStrictEqual(["0", 3]);
   });
 
   it("clears the target when deleting a same-name group whose sibling shifts into its index", async () => {
@@ -113,7 +113,7 @@ describe("calcs inspection invalidation and pending state", () => {
     const groupC = skillGroupFrom(main, null, { level: 1, name: "Fireball" });
     await expect(
       deleteInspectedGroup(build, [main, groupB, groupC], [main, groupC]),
-    ).resolves.toStrictEqual(["main", 3]);
+    ).resolves.toStrictEqual(["0", 3]);
   });
 
   it("genuinely clears stored state when the last group is deleted so undo cannot reactivate it", async () => {
@@ -129,9 +129,9 @@ describe("calcs inspection invalidation and pending state", () => {
       expect(inspectCalcs).toHaveBeenLastCalledWith({ group_index: 1 });
     });
     rerender(calcsElement({ build: { ...build, skills: [main] }, buildRevision: 2 }, inspectCalcs));
-    expect(pickerValue()).toBe("main");
+    expect(pickerValue()).toBe("0");
     rerender(calcsElement({ build: withTwo, buildRevision: 3 }, inspectCalcs));
-    expect([pickerValue(), inspectCalcs.mock.calls.length]).toStrictEqual(["main", 4]);
+    expect([pickerValue(), inspectCalcs.mock.calls.length]).toStrictEqual(["0", 4]);
   });
 
   it("does not display target A's sections while target B is pending", async () => {
@@ -156,15 +156,101 @@ describe("calcs inspection invalidation and pending state", () => {
     });
     pickGroup("1");
     expect([
-      screen.getByRole("status").textContent,
+      screen.queryByRole("status"),
       screen.queryByRole("region", { name: "Skill Hit Damage" }),
-    ]).toStrictEqual(["Calculating…", null]);
+    ]).toStrictEqual([null, null]);
     pendingB.resolve(stubInspection(withTwo, 8888));
     await vi.waitFor(() => {
       expect(screen.getByRole("region", { name: "Skill Hit Damage" }).textContent).toContain(
         "8,888",
       );
     });
+  });
+
+  it("keeps PoE 2 non-main Companion group selected when its minion choice renames the gem", async () => {
+    const { build, main } = await baseDemoBuild();
+    const poe2Build: BuildView = { ...build, game: "poe2", main_socket_group: 1 };
+    const wolf = skillGroupFrom(main, null, { name: "Companion: Wolf" });
+    const boar = skillGroupFrom(main, null, { name: "Companion: Boar" });
+    const inspectCalcs = vi
+      .fn<(target: CalcsSkillTarget, cell?: string) => Promise<CalcsInspectView>>()
+      .mockResolvedValue(stubInspection(poe2Build, 4000));
+
+    const { rerender } = render(
+      calcsElement(
+        { build: { ...poe2Build, skills: [main, wolf] }, buildRevision: 1 },
+        inspectCalcs,
+      ),
+    );
+    pickGroup("1");
+    await vi.waitFor(() => {
+      expect(inspectCalcs).toHaveBeenLastCalledWith({ group_index: 1 });
+    });
+
+    rerender(
+      calcsElement(
+        { build: { ...poe2Build, skills: [main, boar] }, buildRevision: 2 },
+        inspectCalcs,
+      ),
+    );
+    expect(pickerValue()).toBe("1");
+    await vi.waitFor(() => {
+      expect(inspectCalcs).toHaveBeenLastCalledWith({ group_index: 1 });
+    });
+  });
+});
+
+const HOVER_BREAKDOWN = {
+  label: "Total",
+  parts: [
+    {
+      breakdown: { lines: [[{ color: null, text: "Base: 100" }]], radius: null, tables: [] },
+      label: null,
+      mods: [],
+    },
+  ],
+};
+
+function hoverInspectFor(
+  build: BuildView,
+): ReturnType<
+  typeof vi.fn<(target: CalcsSkillTarget, cell?: string) => Promise<CalcsInspectView>>
+> {
+  return vi
+    .fn<(target: CalcsSkillTarget, cell?: string) => Promise<CalcsInspectView>>()
+    .mockImplementation(async (_target, cell) => {
+      await Promise.resolve();
+      const base = stubInspection(build, 4000);
+      if (cell !== undefined) {
+        return { ...base, cell_breakdown: HOVER_BREAKDOWN };
+      }
+      return base;
+    });
+}
+
+describe("calcs hover breakdown fetch", () => {
+  it("fetches only cell breakdown on hover and makes zero calls when leaving a cell", async () => {
+    const { build } = await baseDemoBuild();
+    const inspectCalcs = hoverInspectFor(build);
+
+    render(calcsElement({ build, buildRevision: 1 }, inspectCalcs));
+    const cellButton = await screen.findByRole("button", { name: /4,000/u });
+    expect(inspectCalcs.mock.calls).toStrictEqual([[{ group_index: 0 }]]);
+
+    fireEvent.mouseEnter(cellButton);
+    await vi.waitFor(() => {
+      expect(screen.getByText("Base: 100")).toBeInstanceOf(HTMLElement);
+    });
+    expect(inspectCalcs.mock.calls).toStrictEqual([
+      [{ group_index: 0 }],
+      [{ group_index: 0 }, "TotalDPS"],
+    ]);
+
+    fireEvent.mouseLeave(cellButton);
+    await vi.waitFor(() => {
+      expect(screen.queryByText("Base: 100")).toBeNull();
+    });
+    expect(inspectCalcs).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -182,9 +268,7 @@ describe("mock Calcs inspection and Full DPS parity", () => {
     const withoutFullDps = await client.addGem({
       gemId: "Gems/Fireball",
       groupIndex: 1,
-      level: 20,
       nameSpec: "Fireball",
-      quality: 0,
       skillId: "Fireball",
     });
     const inspectedNone = await client.inspectCalcs({ group_index: 1 });

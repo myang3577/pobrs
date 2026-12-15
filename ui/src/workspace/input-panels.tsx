@@ -1,5 +1,5 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-object-as-prop */
+/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
 import { ConfigTab } from "../tabs/config/ConfigTab";
 import { ImportTab } from "../tabs/import/ImportTab";
@@ -23,17 +23,13 @@ const PANELS: Readonly<
       buildGeneration={workbench.buildGeneration}
       drafts={workbench.drafts}
       listConfigOptions={workbench.listConfigOptions}
+      previewConfigValue={workbench.previewConfigValue}
+      previewCustomModBlock={workbench.previewCustomModBlock}
+      checkCustomModLines={workbench.checkCustomModLines}
+      listModBrowserEntries={workbench.listModBrowserEntries}
     />
   ),
-  Import: ({
-    build,
-    workbench,
-    onImport,
-    onCompareImport,
-    onImportFile,
-    focusImport,
-    onImportFocused,
-  }) => (
+  Import: ({ build, workbench, onImport, onCompareImport, focusImport, onImportFocused }) => (
     <ImportTab
       status={workbench.status}
       build={build}
@@ -41,11 +37,7 @@ const PANELS: Readonly<
       error={workbench.error}
       notice={workbench.notice}
       exported={workbench.edits.exported}
-      files={{
-        onExportFile: workbench.handleExportFile,
-        onImportFile,
-        onPickPath: workbench.pickPath,
-      }}
+      onPickPath={async (request) => workbench.pickPath(request)}
       links={workbench}
       buildPlanner={workbench}
       plannerDraft={workbench.drafts.buildPlanner}

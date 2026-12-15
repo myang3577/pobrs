@@ -97,27 +97,75 @@ pub(super) fn jewel_sockets(
         .collect()
 }
 
+/// Sockets of the active spec that hold a jewel but are not allocated, sorted by node ID.
+///
+/// The Compare tab lists them with upstream's `(tree missing allocated node)` warning.
+pub(super) fn unallocated_jewel_sockets(
+    doc: &BuildDocument,
+    tree: Option<&PassiveTreeData>,
+) -> Vec<TreeJewelSocketView> {
+    let Some(spec) = active_tree_spec(doc) else {
+        return Vec::new();
+    };
+    let allocated: BTreeSet<u32> = spec.nodes.iter().copied().collect();
+    spec.sockets
+        .iter()
+        .filter(|(node_id, _)| !allocated.contains(node_id))
+        .filter_map(|(&node_id, &item_id)| {
+            let item = item_by_id(doc, item_id)?;
+            Some(TreeJewelSocketView {
+                node_id,
+                node_name: tree
+                    .and_then(|tree| tree.node(node_id))
+                    .map_or_else(|| UNKNOWN_SOCKET_NAME.to_owned(), |node| node.name.clone()),
+                item_id: Some(item_id),
+                item_title: Some(item_title(&item.text)),
+            })
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn socket_list_skips_unallocated_nodes_that_hold_a_jewel()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let doc = BuildDocument::parse(
+    /// A build that allocates the socket 3, and has jewels in the sockets 3 and 9, and an unknown
+    /// item in the socket 12.
+    fn socketed_build() -> Result<BuildDocument, Box<dyn std::error::Error>> {
+        Ok(BuildDocument::parse(
             r#"<PathOfBuilding><Build level="1" className="Marauder"/>
             <Tree activeSpec="1"><Spec classId="1" nodes="3,4">
-              <Sockets><Socket nodeId="3" itemId="1"/><Socket nodeId="9" itemId="1"/></Sockets>
+              <Sockets>
+                <Socket nodeId="3" itemId="1"/><Socket nodeId="9" itemId="1"/>
+                <Socket nodeId="12" itemId="7"/>
+              </Sockets>
             </Spec></Tree>
             <Items activeItemSet="1"><Item id="1">Rarity: RARE
 Brood Eye
 Cobalt Jewel</Item></Items></PathOfBuilding>"#,
-        )?;
-        let ids: Vec<u32> = jewel_sockets(&doc, None)
+        )?)
+    }
+
+    #[test]
+    fn socket_list_skips_unallocated_nodes_that_hold_a_jewel()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let ids: Vec<u32> = jewel_sockets(&socketed_build()?, None)
             .iter()
             .map(|socket| socket.node_id)
             .collect();
         assert_eq!(ids, [3]);
+        Ok(())
+    }
+
+    #[test]
+    fn unallocated_socket_list_has_only_unallocated_nodes_that_hold_a_jewel()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let sockets = unallocated_jewel_sockets(&socketed_build()?, None);
+        let shown: Vec<(u32, Option<u32>, Option<&str>)> = sockets
+            .iter()
+            .map(|socket| (socket.node_id, socket.item_id, socket.item_title.as_deref()))
+            .collect();
+        assert_eq!(shown, [(9, Some(1), Some("Brood Eye — Cobalt Jewel"))]);
         Ok(())
     }
 }

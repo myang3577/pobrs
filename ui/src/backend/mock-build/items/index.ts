@@ -15,27 +15,35 @@ import type {
 import {
   addItem,
   deleteItem,
-  duplicatePoolItem,
   equipPoolItem,
   isMockJewelText,
+  itemNameFromRaw,
   itemTitleFromRaw,
   moveItem,
   nextItemId,
+  sortItemList,
   syncJewelItems,
   updateItemById,
 } from "../item-pool";
 import {
+  mockAddImplicitText,
   mockAffixPreviews,
   mockApplyItemAffix,
   mockAvailableItemAffixes,
-  mockClusterJewelAffixes,
-  mockClusterJewelCatalog,
-  mockCraftClusterJewel,
+  mockCorruptItemText,
+  mockCorruptModPreviews,
   mockCrucibleModTexts,
   mockCrucibleNodes,
   mockCrucibleText,
+  mockEnchantItemText,
+  mockEnchantPreviews,
+  mockImplicitModPreviews,
+  mockItemCorruptOptions,
+  mockItemEnchantments,
+  mockItemImplicitOptions,
+  mockSetItemAffixSlot,
 } from "./affixes";
-import { mockRunes, parseMockItemControls, parseMockItemCraftState } from "../item-controls";
+import { parseMockItemControls, parseMockItemCraftState, runeModLines } from "../item-controls";
 import { compatibleSlotsForItem } from "../../../header/item-slots";
 import { createItemControlMockCommands } from "./control-edits";
 import { forgetPoolItem } from "../sets";
@@ -111,8 +119,10 @@ function equipCustomItem(build: BuildView, slot: string, rawText: string): Build
       controls: parseMockItemControls(build.game, nextItem.raw),
       craft_state: nextItem.craft_state,
       equipped_slot: nextItem.slot,
+      first_equipped: null,
       id,
       is_jewel: isJewel,
+      name: itemNameFromRaw(nextItem.raw),
       raw: nextItem.raw,
       title: nextItem.title,
       used_in_sets: [build.active_item_set],
@@ -243,6 +253,7 @@ function isSlotActiveForCalc(build: BuildView, slot: string, active: boolean): b
 
 const MIDPOINT_DIVISOR = 2;
 const ZERO = 0;
+const LEADING_TAGS = /^(?:\{[^}]*\})+/u;
 
 /** Modifier lines of equipped items, mastery effects, and custom modifier blocks. */
 function customModLines(build: BuildView): readonly string[] {
@@ -253,28 +264,6 @@ function customModLines(build: BuildView): readonly string[] {
     return blockTexts;
   }
   return [build.config.find((input) => input.name === "customMods")?.value ?? ""];
-}
-
-function linesForRuneLine(rawLine: string, runeSlot: string): readonly string[] {
-  const trimmed = rawLine.trim();
-  if (!trimmed.startsWith("Rune:")) {
-    return [];
-  }
-  const name = trimmed.slice("Rune:".length).trim();
-  const entry = mockRunes("poe2").find((rune) => rune.name === name);
-  const slotEntry = entry?.slots.find((item) => item.slot === runeSlot) ?? entry?.slots[ZERO];
-  return slotEntry?.lines ?? [];
-}
-
-function runeModLines(game: Game, slot: string, raw: string): string[] {
-  if (game !== "poe2") {
-    return [];
-  }
-  let runeSlot = "armour";
-  if (slot.startsWith("Weapon ")) {
-    runeSlot = "weapon";
-  }
-  return raw.split("\n").flatMap((line) => linesForRuneLine(line, runeSlot));
 }
 
 function modLines(build: BuildView, tree?: TreeGraphView): string[] {
@@ -301,8 +290,16 @@ function modLines(build: BuildView, tree?: TreeGraphView): string[] {
   ].flatMap((text) => text.split("\n"));
 }
 
+/** The text of an active modifier line without its tags, such as `{custom}`. */
+function activeModText(line: string): string {
+  if (line.includes("{disabled}")) {
+    return "";
+  }
+  return line.trim().replace(LEADING_TAGS, "");
+}
+
 function parseModAmount(line: string, pattern: RegExp): number {
-  const groups = pattern.exec(line.trim())?.groups;
+  const groups = pattern.exec(activeModText(line))?.groups;
   if (groups === undefined) {
     return ZERO;
   }
@@ -376,29 +373,35 @@ type ItemMockCommands = ReturnType<typeof createItemControlMockCommands> &
   Pick<
     IpcClient,
     | "addItem"
+    | "addItemImplicit"
     | "applyItemAffix"
     | "availableItemAffixes"
-    | "clusterJewelAffixes"
-    | "clusterJewelCatalog"
-    | "craftClusterJewel"
+    | "corruptItem"
+    | "corruptItemPreview"
+    | "corruptModPreviews"
     | "crucibleNodes"
     | "crucibleModPreviews"
     | "cruciblePreview"
     | "deleteItem"
     | "deleteItems"
-    | "duplicatePoolItem"
+    | "enchantItem"
+    | "enchantItemPreviews"
     | "equipCustomItem"
     | "equipPoolItem"
+    | "implicitModPreviews"
     | "itemAffixPreviews"
+    | "setItemAffixSlot"
     | "itemCard"
+    | "itemCorruptOptions"
+    | "itemEnchantments"
+    | "itemImplicitOptions"
     | "migratedItemText"
     | "moveItem"
     | "setCharacterRune"
+    | "sortItemList"
     | "toggleFlask"
     | "toggleItemModLine"
     | "unequipSlot"
-    | "updateItemById"
-    | "updateItemText"
   >;
 
 function setCharacterRune(build: BuildView, slot: string, rune: string | null): BuildView {
@@ -415,17 +418,6 @@ function deletePoolItem(build: BuildView, itemId: number): BuildView {
   return forgetPoolItem(build, deleteItem(build, itemId), itemId);
 }
 
-function requirePoe1Loaded(ranking: ItemRankContext): Game {
-  const game = ranking.activeGame();
-  if (game !== "poe1") {
-    throw new Error("cluster jewels require Path of Exile 1");
-  }
-  if (!ranking.loaded.has("poe1")) {
-    throw new Error("no game data loaded for poe1");
-  }
-  return game;
-}
-
 function createItemMockCommands(
   edit: (fn: (build: BuildView) => BuildView) => BuildView,
   ranking: ItemRankContext,
@@ -434,6 +426,12 @@ function createItemMockCommands(
   return {
     ...controls,
     addItem: async (rawText) => edit((build) => addItem(build, rawText)),
+    addItemImplicit: async (itemId, request) => {
+      ranking.loadedContext();
+      return edit((build) =>
+        updateItemById(build, itemId, mockAddImplicitText(build, itemId, request)),
+      );
+    },
     applyItemAffix: async (itemId, request) => {
       ranking.loadedContext();
       return edit((build) => mockApplyItemAffix(build, itemId, request));
@@ -442,13 +440,16 @@ function createItemMockCommands(
       const { build } = ranking.loadedContext();
       return mockAvailableItemAffixes(build, itemId, query);
     },
-    clusterJewelAffixes: async (baseName, skillId) =>
-      mockClusterJewelAffixes(requirePoe1Loaded(ranking), baseName, skillId),
-    clusterJewelCatalog: async () => mockClusterJewelCatalog(requirePoe1Loaded(ranking)),
-    craftClusterJewel: async (spec) => {
-      requirePoe1Loaded(ranking);
-      return edit((build) => mockCraftClusterJewel(build, spec));
+    corruptItem: async (itemId, request) => {
+      ranking.loadedContext();
+      return edit((build) =>
+        updateItemById(build, itemId, mockCorruptItemText(build, itemId, request)),
+      );
     },
+    corruptItemPreview: async (itemId, request) =>
+      mockCorruptItemText(ranking.loadedContext().build, itemId, request),
+    corruptModPreviews: async (itemId, source, affixIds) =>
+      mockCorruptModPreviews(ranking.loadedContext().build, itemId, { affixIds, source }),
     crucibleModPreviews: async (itemId, modIds) =>
       mockCrucibleModTexts(ranking.loadedContext().build, itemId, modIds),
     crucibleNodes: async (itemId) => mockCrucibleNodes(ranking.loadedContext().build, itemId),
@@ -463,10 +464,19 @@ function createItemMockCommands(
         }
         return next;
       }),
-    duplicatePoolItem: async (itemId) => edit((build) => duplicatePoolItem(build, itemId)),
+    enchantItem: async (itemId, slot, line) => {
+      ranking.loadedContext();
+      return edit((build) =>
+        updateItemById(build, itemId, mockEnchantItemText(build, itemId, { line, slot })),
+      );
+    },
+    enchantItemPreviews: async (itemId, slot, lines) =>
+      mockEnchantPreviews(ranking.loadedContext().build, itemId, { lines, slot }),
     equipCustomItem: async (slot, rawText) =>
       edit((build) => equipCustomItem(build, slot, rawText)),
     equipPoolItem: async (itemId, slot) => edit((build) => equipPoolItem(build, itemId, slot)),
+    implicitModPreviews: async (itemId, source, modIds) =>
+      mockImplicitModPreviews(ranking.loadedContext().build, itemId, { modIds, source }),
     itemAffixPreviews: async (itemId, affixIds) => {
       const { build } = ranking.loadedContext();
       return mockAffixPreviews(build, itemId, affixIds);
@@ -474,16 +484,24 @@ function createItemMockCommands(
     itemCard: async () => {
       throw new Error("the demo does not compute item cards");
     },
+    itemCorruptOptions: async (itemId) =>
+      mockItemCorruptOptions(ranking.loadedContext().build, itemId),
+    itemEnchantments: async (itemId) => mockItemEnchantments(ranking.loadedContext().build, itemId),
+    itemImplicitOptions: async (itemId) =>
+      mockItemImplicitOptions(ranking.loadedContext().build, itemId),
     // The demo has no equipped item data to copy from.
     migratedItemText: async (rawText) => rawText,
     moveItem: async (itemId, beforeId) => edit((build) => moveItem(build, itemId, beforeId)),
     setCharacterRune: async (slot, runeName) =>
       edit((build) => setCharacterRune(build, slot, runeName)),
+    setItemAffixSlot: async (itemId, patch) => {
+      ranking.loadedContext();
+      return edit((build) => mockSetItemAffixSlot(build, itemId, patch));
+    },
+    sortItemList: async () => edit((build) => sortItemList(build)),
     toggleFlask: async (slot) => edit((build) => toggleFlask(build, slot)),
     toggleItemModLine: async (itemId, line) => edit((build) => toggleModLine(build, itemId, line)),
     unequipSlot: async (slot) => edit((build) => unequipSlot(build, slot)),
-    updateItemById: async (itemId, rawText) =>
-      edit((build) => updateItemById(build, itemId, rawText)),
     updateItemCraft: async (itemId, patch) => {
       if (patch.crucible === undefined) {
         return controls.updateItemCraft(itemId, patch);
@@ -491,10 +509,10 @@ function createItemMockCommands(
       const nodes = patch.crucible;
       return edit((build) => updateItemById(build, itemId, mockCrucibleText(build, itemId, nodes)));
     },
-    updateItemText: async (slot, rawText) => edit((build) => updateItemText(build, slot, rawText)),
   };
 }
 
+export type { ItemRankContext };
 export {
   createItemMockCommands,
   equipCustomItem,

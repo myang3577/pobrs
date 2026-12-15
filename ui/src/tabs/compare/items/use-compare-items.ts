@@ -16,6 +16,15 @@ interface Preview {
   readonly side: ItemSide;
   /** The ID of an item of the active build, whose card the backend computed. */
   readonly itemId: number | undefined;
+  /** The bounds of the hovered name, next to which the card shows. */
+  readonly anchor: DOMRect;
+}
+
+/** The jewel socket whose label the user hovers. */
+interface SocketPreview {
+  readonly node: number;
+  /** The bounds of the hovered label, above which the tree shows. */
+  readonly anchor: DOMRect;
 }
 
 interface CompareItemsState {
@@ -24,7 +33,7 @@ interface CompareItemsState {
   readonly expanded: boolean;
   readonly setExpanded: (expanded: boolean) => void;
   readonly preview: Preview | undefined;
-  readonly handlePreview: (side: ItemSide, primary: boolean) => void;
+  readonly handlePreview: (side: ItemSide, primary: boolean, anchor: HTMLElement) => void;
   readonly handleHidePreview: () => void;
   /** The copies of a compared item, and the preview of "Equip". */
   readonly copy: CopyActions;
@@ -32,18 +41,17 @@ interface CompareItemsState {
   readonly selectTreeSet: (primary: boolean, id: number) => void;
   /** The stat changes of the hovered "Equip". */
   readonly equip: ReturnType<typeof useEquipPreview>;
-  /** The jewel socket whose label the user hovers. */
-  readonly socket: number | undefined;
+  readonly socket: SocketPreview | undefined;
   readonly socketHover: SocketHover;
 }
 
 const KEEP = { config_set: null, item_set: null, skill_set: null, tree_spec: null } as const;
 
 function useCompareItems(props: CompareViewProps): CompareItemsState {
-  const { primary, compared, index, workbench, onEditCompared } = props;
-  const [expanded, setExpanded] = useState(false);
+  const { primary, compared, index, viewState, workbench, onEditCompared } = props;
+  const { itemsExpanded: expanded, setItemsExpanded: setExpanded } = viewState;
   const [preview, setPreview] = useState<Preview>();
-  const [socket, setSocket] = useState<number>();
+  const [socket, setSocket] = useState<SocketPreview>();
   const equipPreview = useEquipPreview(workbench, index);
   const { edits } = workbench;
   return {
@@ -60,9 +68,13 @@ function useCompareItems(props: CompareViewProps): CompareItemsState {
     handleHidePreview: () => {
       setPreview(undefined);
     },
-    handlePreview: (side, own) => {
+    handlePreview: (side, own, anchor) => {
       // The card of a compared item comes from its text, as its ID belongs to the other build.
-      setPreview({ itemId: own ? side.id : undefined, side });
+      setPreview({
+        anchor: anchor.getBoundingClientRect(),
+        itemId: own ? side.id : undefined,
+        side,
+      });
     },
     jewels: jewelRows(primary, compared),
     preview,
@@ -83,7 +95,9 @@ function useCompareItems(props: CompareViewProps): CompareItemsState {
     setExpanded,
     socket,
     socketHover: {
-      handleHover: setSocket,
+      handleHover: (node, anchor) => {
+        setSocket({ anchor: anchor.getBoundingClientRect(), node });
+      },
       handleHoverEnd: () => {
         setSocket(undefined);
       },

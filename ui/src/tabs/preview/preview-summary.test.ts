@@ -26,9 +26,7 @@ function withStats(game: Game, stats: StatMap, overrides: Partial<BuildView> = {
 }
 
 function playerSpeedRow(build: BuildView): SidebarRow {
-  const row = build.sidebar.player
-    .flatMap((section) => section.blocks.flat())
-    .find((item) => item.key === "Speed");
+  const row = build.sidebar.player.flat().find((item) => item.key === "Speed");
   if (row === undefined) {
     throw new Error("expected the demo player Speed row");
   }
@@ -213,7 +211,7 @@ describe(buildOffenceItems, () => {
       key: "Minion.Speed",
       label: "Effective Trigger Rate",
     };
-    const minion = [{ blocks: [[triggered]], title: "Offence" }];
+    const minion = [[triggered]];
     const stats = { "Minion.Speed": 2.5, "Minion.TriggerTime": 0.4, Speed: 4 };
     const items = buildOffenceItems({ ...build, sidebar: { ...build.sidebar, minion } }, stats);
     expect(items.find((item) => item.key === "Speed")).toMatchObject({

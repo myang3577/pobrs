@@ -4,123 +4,173 @@
 // Props and callback signatures are readonly at the interface level.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { CalcCellView, CalcRowView, CalcSectionView } from "../../../backend/types";
+// Fixed upstream border geometry reads clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
+
+import type { CalcSectionView, CalcSubSectionView } from "../../../backend/types";
+import type { CellInteraction, SectionCollapse } from "./cell-interaction";
+import { collapseOverrideKey, useCalcsOverlays } from "./overlays/calcs-overlays-context";
+import { useRef, useState } from "react";
+import { CalcSubSectionTable } from "./CalcSubSectionTable";
 import type { JSX } from "react";
-import { TextSpans } from "./TextSpans";
-import { useState } from "react";
-import { withKeys } from "../../../shared/with-keys";
-
-/** The cell whose breakdown is open. */
-interface CellSelection {
-  readonly selectedCell: string | undefined;
-  readonly onSelectCell: (cell: string) => void;
-}
-
-/** Keeps the collapsed state of a sub-section in the build, so that a save writes it. */
-type SectionCollapse = (id: string, subsection: string, collapsed: boolean) => void;
+import { TextSpans } from "./breakdown/TextSpans";
+import { cardSearchAttr } from "./lua-pattern";
+import { sectionWidthPx } from "./calc-layout";
 
 interface CalcSectionCardProps {
   readonly section: CalcSectionView;
-  readonly selection: CellSelection;
+  readonly selection: CellInteraction;
+  readonly search?: string | undefined;
+  readonly isOverlay?: boolean | undefined;
   readonly onCollapse?: SectionCollapse | undefined;
+  readonly onPopOut?: ((sectionId: string, rect: DOMRect) => void) | undefined;
 }
 
-const ONE_COLUMN = 1;
+const BORDER_PAD_PX = 136;
 
-function cellName(cell: CalcCellView): string {
-  return cell.text.map((span) => span.text).join("");
+interface CollapseSources {
+  readonly shared: Readonly<Record<string, boolean>>;
+  readonly local: Readonly<Record<string, boolean>>;
 }
 
-function renderCell(cell: CalcCellView, label: string, selection: CellSelection): JSX.Element {
-  const { id } = cell;
-  if (id === null) {
-    return <TextSpans spans={cell.text} />;
-  }
+function isSubCollapsed(
+  sectionId: string,
+  sub: CalcSubSectionView,
+  overrides: CollapseSources,
+): boolean {
   return (
-    <button
-      type="button"
-      className="stat-select-btn"
-      aria-label={`${label}: ${cellName(cell)}`}
-      aria-pressed={selection.selectedCell === id}
-      onClick={() => {
-        selection.onSelectCell(id);
-      }}
+    overrides.shared[collapseOverrideKey(sectionId, sub.id)] ??
+    overrides.local[sub.id] ??
+    sub.collapsed
+  );
+}
+
+function visibleSubSections(
+  sectionId: string,
+  subs: readonly CalcSubSectionView[],
+  overrides: CollapseSources,
+): readonly CalcSubSectionView[] {
+  const [primary] = subs;
+  if (primary !== undefined && isSubCollapsed(sectionId, primary, overrides)) {
+    return subs.slice(0, 1);
+  }
+  return subs;
+}
+
+function toggleLabel(collapsed: boolean, label: string): string {
+  if (collapsed) {
+    return `Expand ${label}`;
+  }
+  return `Collapse ${label}`;
+}
+
+function toggleSymbol(collapsed: boolean): string {
+  if (collapsed) {
+    return "+";
+  }
+  return "-";
+}
+
+/**
+ * A section card of the Calcs tab (`CalcSectionControl.lua`).
+ * - Header 0 has `-`/`+` on the right and `^` pop-out to its left (unless already an overlay).
+ * - Collapsing header 0 collapses the whole card, hiding secondary headers and all rows.
+ * - Collapsing a secondary header hides only that secondary subsection's rows.
+ */
+function CalcSectionCard({
+  section,
+  selection,
+  search = "",
+  isOverlay = false,
+  onCollapse,
+  onPopOut,
+}: CalcSectionCardProps): JSX.Element {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const { collapseOverrides, setSubSectionCollapsed } = useCalcsOverlays();
+  const [localOverrides, setLocalOverrides] = useState<Readonly<Record<string, boolean>>>({});
+  const overrides: CollapseSources = { local: localOverrides, shared: collapseOverrides };
+
+  function toggleSub(sub: CalcSubSectionView): void {
+    const next = !isSubCollapsed(section.id, sub, overrides);
+    setSubSectionCollapsed(section.id, sub.id, next);
+    setLocalOverrides((prev) => ({ ...prev, [sub.id]: next }));
+    onCollapse?.(section.id, sub.id, next);
+  }
+
+  const visibleSubs = visibleSubSections(section.id, section.sub_sections, overrides);
+  const cardWidthPx = sectionWidthPx(section.width);
+
+  return (
+    <div
+      ref={cardRef}
+      className="calc-card calc-section"
+      data-wide={String(section.width > 1)}
+      data-section-id={section.id}
+      data-tone={section.color?.toLowerCase()}
     >
-      <TextSpans spans={cell.text} />
-    </button>
-  );
-}
-
-/** A row without a label has the headers of the columns. */
-function renderHeaderRow(row: CalcRowView): JSX.Element {
-  return (
-    <>
-      <th scope="col">
-        <span className="visually-hidden">Stat</span>
-      </th>
-      {withKeys(row.cells, cellName).map(({ item, key }) => (
-        <th key={key} scope="col">
-          <TextSpans spans={item.text} />
-        </th>
-      ))}
-    </>
-  );
-}
-
-function renderRow(row: CalcRowView, selection: CellSelection): JSX.Element {
-  const { label } = row;
-  if (label === null) {
-    return renderHeaderRow(row);
-  }
-  return (
-    <>
-      <th scope="row" data-tone={row.color?.toLowerCase()}>
-        {label}
-      </th>
-      {withKeys(row.cells, cellName).map(({ item, key }) => (
-        <td key={key}>{renderCell(item, label, selection)}</td>
-      ))}
-    </>
-  );
-}
-
-/** A section of the Calcs tab. Each of its parts collapses. */
-function CalcSectionCard({ section, selection, onCollapse }: CalcSectionCardProps): JSX.Element {
-  // The collapsed state that the build has, by sub-section, after a toggle of the user.
-  const [known, setKnown] = useState<Readonly<Record<string, boolean>>>({});
-  return (
-    <div className="calc-card calc-section" data-wide={String(section.width > ONE_COLUMN)}>
-      {section.sub_sections.map((sub) => (
-        <section key={sub.label} aria-label={sub.label}>
-          <details
-            open={!sub.collapsed}
-            onToggle={(event) => {
-              const collapsed = !event.currentTarget.open;
-              if (collapsed !== (known[sub.id] ?? sub.collapsed)) {
-                setKnown((prev) => ({ ...prev, [sub.id]: collapsed }));
-                onCollapse?.(section.id, sub.id, collapsed);
-              }
-            }}
-          >
-            <summary>
-              <h3 className="stat-group-title">{sub.label}</h3>{" "}
-              <span className="calc-extra">
-                <TextSpans spans={sub.extra} />
-              </span>
-            </summary>
-            <table className="calc-table">
-              <tbody>
-                {withKeys(sub.rows, (row) => row.label ?? "").map(({ item, key }) => (
-                  <tr key={key}>{renderRow(item, selection)}</tr>
-                ))}
-              </tbody>
-            </table>
-          </details>
-        </section>
-      ))}
+      {visibleSubs.map((sub, subIndex) => {
+        const collapsed = isSubCollapsed(section.id, sub, overrides);
+        const colWidth = sub.col_width ?? Math.max(60, cardWidthPx - BORDER_PAD_PX);
+        return (
+          <section key={sub.id} aria-label={sub.label} className="calc-subsection">
+            <div className="calc-section-header">
+              <div className="calc-section-heading">
+                <h3
+                  className="stat-group-title"
+                  data-search-match={cardSearchAttr(sub.label, search, isOverlay)}
+                >
+                  {sub.label}:
+                </h3>
+                {sub.extra.length > 0 && (
+                  <span className="calc-extra">
+                    <TextSpans spans={sub.extra} />
+                  </span>
+                )}
+              </div>
+              <div className="calc-section-actions">
+                {subIndex === 0 && !isOverlay && onPopOut !== undefined && (
+                  <button
+                    type="button"
+                    className="calc-popout-btn"
+                    aria-label={`Pop out ${sub.label}`}
+                    title={`Pop out ${sub.label}`}
+                    onClick={() => {
+                      const rect =
+                        cardRef.current?.getBoundingClientRect() ??
+                        new DOMRect(320, 50, cardWidthPx, 100);
+                      onPopOut(section.id, rect);
+                    }}
+                  >
+                    ^
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="calc-toggle-btn"
+                  aria-label={toggleLabel(collapsed, sub.label)}
+                  aria-expanded={!collapsed}
+                  onClick={() => {
+                    toggleSub(sub);
+                  }}
+                >
+                  {toggleSymbol(collapsed)}
+                </button>
+              </div>
+            </div>
+            {!collapsed && sub.rows.length > 0 && (
+              <CalcSubSectionTable
+                sub={sub}
+                colWidth={colWidth}
+                selection={selection}
+                search={search}
+                isOverlay={isOverlay}
+              />
+            )}
+          </section>
+        );
+      })}
     </div>
   );
 }
 
 export { CalcSectionCard };
-export type { CellSelection, SectionCollapse };

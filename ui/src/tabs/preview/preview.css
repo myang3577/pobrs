@@ -27,11 +27,6 @@
   gap: 0.75rem;
 }
 
-.preview-header .header-portrait-frame {
-  width: 3rem;
-  height: 3rem;
-}
-
 .preview-title-block {
   display: flex;
   flex-wrap: wrap;
@@ -74,7 +69,6 @@
   padding: 0.5rem 0.75rem;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 4px;
 }
 
 .preview-stat-item {
@@ -108,16 +102,18 @@
   padding: 0.75rem;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 4px;
 }
 
 .preview-share-box .copy-row {
   justify-content: space-between;
 }
 
+/* A scrolled text box also paints text in its block padding, which cut the last line in half. */
 .preview-share-box textarea {
+  padding-block: 0;
   resize: none;
   font-size: 0.8rem;
+  line-height: 1.25;
   word-break: break-all;
 }
 
@@ -151,7 +147,6 @@
   list-style: none;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 4px;
 }
 
 .preview-gear-row {
@@ -222,7 +217,6 @@
   padding: 0.55rem 0.75rem;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 4px;
 }
 
 .preview-gem-group-main {
@@ -296,13 +290,6 @@
 
 .preview-gem-group-disabled .preview-gem-disabled {
   opacity: 1;
-}
-
-.preview-gem-identity {
-  display: inline-flex;
-  gap: 0.35rem;
-  align-items: center;
-  min-width: 0;
 }
 
 .preview-gem-meta {
