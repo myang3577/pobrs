@@ -4,10 +4,9 @@ use pob_core::build_xml::{BuildDocument, NodeOverride, TreeSpec, Unmodelled};
 use pob_data_gen::game_data::TattooDef;
 use pob_data_gen::tree::{NodeKind, PassiveTreeData, TreeNode};
 
-use crate::evaluate::{active_spec, diff_outputs};
 use crate::state::edit::{active_spec_mut, not_found};
 use crate::state::passive::preview_bundle_and_tree;
-use crate::{AppError, AppState, GameBundle, NodeDiffPreview, evaluate_build};
+use crate::{AppError, AppState, GameBundle};
 
 const ATTRIBUTES: [&str; 3] = ["Strength", "Dexterity", "Intelligence"];
 
@@ -120,33 +119,6 @@ impl AppState {
             apply_tattoo(spec_of(state.active_build_mut()?)?, node_id, entry);
             Ok(())
         })
-    }
-
-    /// Computes non-mutating stat deltas for [`AppState::set_node_tattoo`].
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported, the game data of the build is not loaded, the
-    /// build has no passive spec, or the node does not accept the tattoo.
-    pub fn preview_node_tattoo(
-        &self,
-        node_id: u32,
-        tattoo: &str,
-    ) -> Result<NodeDiffPreview, AppError> {
-        let (doc, bundle, tree) = preview_bundle_and_tree(self, 0)?;
-        let entry = tattoo_override(bundle, tree, node_id, tattoo)?;
-        let allocated = active_spec(doc).is_some_and(|spec| spec.nodes.contains(&node_id));
-        let before = self.evaluate_cached_output(doc, bundle)?;
-        let mut preview_doc = doc.clone();
-        apply_tattoo(spec_of(&mut preview_doc)?, node_id, Some(entry));
-        let after = evaluate_build(&preview_doc, bundle)?;
-        Ok(diff_outputs(
-            node_id,
-            allocated,
-            Vec::new(),
-            &bundle.display,
-            (&before, &after),
-        ))
     }
 
     /// Removes every tattoo and runegraft of the active spec.

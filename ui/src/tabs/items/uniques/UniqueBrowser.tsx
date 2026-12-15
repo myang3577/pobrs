@@ -1,11 +1,13 @@
-// Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
+// Inline handlers are idiomatic React.
 
-// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+// Props and DOM refs are mutable types that the rule rejects.
 
 import type { Game, RareItemOption, UniqueItemOption } from "../../../backend/types";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useDatabaseFindShortcut, usePoe2Stacked } from "./use-db-shortcuts";
 import type { CharacterLimits } from "./unique-filters";
+import type { DatabaseKind } from "./UniqueFilterBar";
+import { DatabaseSelector } from "./DatabaseSelector";
 import type { JSX } from "react";
 import { UniqueItemPicker } from "./UniqueItemPicker";
 import type { UniquePickerActions } from "./UniqueItemPicker";
@@ -16,23 +18,18 @@ interface UniqueBrowserProps extends UniquePickerActions {
   readonly loaded: boolean;
   readonly listUniques: (game: Game) => Promise<readonly UniqueItemOption[]>;
   readonly listRares: (game: Game) => Promise<readonly RareItemOption[]>;
+  readonly listViscera?: ((game: Game) => Promise<readonly RareItemOption[]>) | undefined;
   readonly character: CharacterLimits;
   readonly disabled: boolean;
+  readonly weaponSet?: number | undefined;
 }
 
-type Database = "Rare" | "Unique";
-
-const DATABASES: readonly (readonly [Database, string])[] = [
-  ["Unique", "Browse Uniques"],
-  ["Rare", "Browse Rare Templates"],
-];
-
-/** A rare template has no league, source, or requirements to filter by. */
-function listedRare(rare: RareItemOption): UniqueItemOption {
+/** Rare templates and Viscera have no league, source, or requirements to filter by. */
+function listedTemplate(item: RareItemOption): UniqueItemOption {
   return {
-    ...rare,
+    ...item,
     base_lines: [],
-    // oxlint-disable unicorn/no-null -- The fields of a unique without a league or source.
+    // oxlint-disable unicorn/no-null -- Fields absent on rare templates and viscera.
     league: null,
     req_dex: 0,
     req_int: 0,
@@ -43,67 +40,127 @@ function listedRare(rare: RareItemOption): UniqueItemOption {
   };
 }
 
-function toggled(current: Database | undefined, database: Database): Database | undefined {
-  if (current === database) {
-    return undefined;
+function effectiveDatabase(game: Game, selected: DatabaseKind): DatabaseKind {
+  if (game === "poe2" && selected === "Viscera") {
+    return "Unique";
   }
-  return database;
+  return selected;
 }
 
-/** Toggle buttons and the item database. The items load when a database opens. */
-function UniqueBrowser({
-  game,
-  loaded,
-  listUniques,
-  listRares,
-  character,
-  disabled,
-  onPick,
-  onDirectEquip,
-  onAddToPool,
-}: UniqueBrowserProps): JSX.Element {
-  const [open, setOpen] = useState<Database>();
-  const listDatabase = useCallback(
+function useTemplateLists(
+  props: Pick<UniqueBrowserProps, "game" | "listRares" | "listUniques" | "listViscera" | "loaded">,
+  activeDb: DatabaseKind,
+  stacked: boolean,
+): {
+  readonly rareList: ReturnType<typeof useGameList<UniqueItemOption>>;
+  readonly uniqueList: ReturnType<typeof useGameList<UniqueItemOption>>;
+  readonly visceraList: ReturnType<typeof useGameList<UniqueItemOption>>;
+} {
+  const { game, listRares, listUniques, listViscera, loaded } = props;
+  const loadRares = useCallback(
     async (listedGame: Game) => {
-      if (open === "Rare") {
-        const rares = await listRares(listedGame);
-        return rares.map((rare) => listedRare(rare));
-      }
-      return listUniques(listedGame);
+      const items = await listRares(listedGame);
+      return items.map((item) => listedTemplate(item));
     },
-    [listRares, listUniques, open],
+    [listRares],
   );
-  const list = useGameList(listDatabase, game, { enabled: open !== undefined, loaded });
+  const loadViscera = useCallback(
+    async (listedGame: Game) => {
+      if (listViscera === undefined) {
+        return [];
+      }
+      const items = await listViscera(listedGame);
+      return items.map((item) => listedTemplate(item));
+    },
+    [listViscera],
+  );
+  return {
+    rareList: useGameList(loadRares, game, { enabled: stacked || activeDb === "Rare", loaded }),
+    uniqueList: useGameList(listUniques, game, {
+      enabled: stacked || activeDb === "Unique",
+      loaded,
+    }),
+    visceraList: useGameList(loadViscera, game, {
+      enabled: game === "poe1" && activeDb === "Viscera",
+      loaded,
+    }),
+  };
+}
+
+/**
+ * Always-open item databases below the build item list:
+ * - PoE 1: "Import from:" drop-down with Uniques, Rare Templates, Viscera (`ItemsTab.lua:319-340`).
+ * - PoE 2: "Import from:" with Uniques / Rare Templates buttons, or stacked when height >= 980
+ *   (`ItemsTab.lua:383-417`).
+ * - Ctrl+F focuses database search (`ItemsTab.lua:1565-1574` / PoE 2 `:1510-1515`).
+ */
+function UniqueBrowser(props: UniqueBrowserProps): JSX.Element {
+  const { character, disabled, game, onAddToPool, onDirectEquip, onPick, weaponSet } = props;
+  const [selected, setSelected] = useState<DatabaseKind>("Unique");
+  const uniqueSearchRef = useRef<HTMLInputElement | null>(null);
+  const rareSearchRef = useRef<HTMLInputElement | null>(null);
+  const visceraSearchRef = useRef<HTMLInputElement | null>(null);
+  const stacked = usePoe2Stacked(game === "poe2");
+  const activeDb = effectiveDatabase(game, selected);
+  const { rareList, uniqueList, visceraList } = useTemplateLists(props, activeDb, stacked);
+
+  useDatabaseFindShortcut({
+    activeDb,
+    game,
+    onSelectDb: setSelected,
+    rareSearchRef,
+    uniqueSearchRef,
+  });
+
   return (
-    <>
-      <div className="form-row">
-        {DATABASES.map(([database, label]) => (
-          <button
-            key={database}
-            type="button"
-            aria-expanded={open === database}
-            disabled={disabled}
-            onClick={() => {
-              setOpen((current) => toggled(current, database));
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {open !== undefined && (
+    <section aria-label="Item database" className="item-db">
+      {!stacked && <DatabaseSelector game={game} activeDb={activeDb} onSelect={setSelected} />}
+      {(stacked || activeDb === "Unique") && (
         <UniqueItemPicker
-          key={open}
+          key={`Unique-${game}`}
           game={game}
-          noun={open}
-          list={list}
+          noun="Unique"
+          list={uniqueList}
           character={character}
+          disabled={disabled}
+          weaponSet={weaponSet}
+          searchInputRef={uniqueSearchRef}
           onPick={onPick}
           onDirectEquip={onDirectEquip}
           onAddToPool={onAddToPool}
         />
       )}
-    </>
+      {(stacked || activeDb === "Rare") && (
+        <UniqueItemPicker
+          key={`Rare-${game}`}
+          game={game}
+          noun="Rare"
+          list={rareList}
+          character={character}
+          disabled={disabled}
+          weaponSet={weaponSet}
+          searchInputRef={rareSearchRef}
+          onPick={onPick}
+          onDirectEquip={onDirectEquip}
+          onAddToPool={onAddToPool}
+        />
+      )}
+      {game === "poe1" && activeDb === "Viscera" && (
+        <UniqueItemPicker
+          key={`Viscera-${game}`}
+          game={game}
+          noun="Viscera"
+          list={visceraList}
+          character={character}
+          disabled={disabled}
+          weaponSet={weaponSet}
+          searchInputRef={visceraSearchRef}
+          onPick={onPick}
+          onDirectEquip={onDirectEquip}
+          onAddToPool={onAddToPool}
+        />
+      )}
+    </section>
   );
 }
 

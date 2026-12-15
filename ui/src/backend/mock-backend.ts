@@ -38,12 +38,14 @@ import {
   setHeader,
   withClassState,
 } from "./mock-edits";
-import { compareItem, previewItemDiff, rankItems, recalculate } from "./mock-stats";
+import { compareItem, rankItems, recalculate } from "./mock-stats";
 import {
   copySetSnapshots,
   createSetMockCommands,
   createTimelessMockCommands,
+  syncBuildItemSetSlots,
   syncBuildTreeSpecUsage,
+  syncFirstEquipped,
 } from "./mock-build/sets";
 import { createNativeMockCommands, exportOf, importMockBuild } from "./mock-build/native";
 import {
@@ -51,7 +53,7 @@ import {
   withGrantedGroups,
   withOptimiseSockets,
 } from "./mock-build/skill-commands";
-import { createItemMockCommands } from "./mock-build/items";
+import { createDisplayItemMockCommands } from "./mock-build/items/display-commands";
 import { createPassiveMockCommands } from "./mock-build/passive/commands";
 
 interface MockState {
@@ -76,7 +78,7 @@ function requireBuild(state: MockState): BuildView {
 function withViewState(build: BuildView): BuildView {
   const granted = withGrantedGroups(build);
   // The set snapshots belong to the build object, so the new object takes them.
-  return copySetSnapshots(granted, withOptimiseSockets(granted));
+  return syncBuildItemSetSlots(copySetSnapshots(granted, withOptimiseSockets(granted)));
 }
 
 function recalculateNext(current: BuildView, edited: BuildView): BuildView {
@@ -88,7 +90,8 @@ function recalculateNext(current: BuildView, edited: BuildView): BuildView {
     baseStats,
     current.evaluated ? demoTree(current.game) : undefined,
   );
-  return syncBuildTreeSpecUsage(copySetSnapshots(withInherited, recalculated));
+  const synced = syncBuildTreeSpecUsage(copySetSnapshots(withInherited, recalculated));
+  return syncFirstEquipped(syncBuildItemSetSlots(synced));
 }
 
 /** Applies an edit to the active build, recalculates it, and returns the new view. */
@@ -106,7 +109,7 @@ function applyEdit(state: MockState, edit: (build: BuildView) => BuildView): Bui
 
 /** Makes `build` the active build of its game, with a clean history. */
 function startBuild(state: MockState, imported: BuildView, name: string | null = null): BuildView {
-  const build = withViewState(imported);
+  const build = syncFirstEquipped(withViewState(imported));
   state.onNewBuild();
   clearHistory(state.history);
   markClean(state.history, build, name);
@@ -134,6 +137,7 @@ function statusOf(state: MockState): AppStatus {
             target_version: null,
           },
     active_game: state.activeGame,
+    app_version: "0.1.0",
     loaded_games: [...state.loaded],
     poe1_data_dir: state.dirs.get("poe1") ?? null,
     poe2_data_dir: state.dirs.get("poe2") ?? null,
@@ -221,11 +225,17 @@ function createMockClient(): IpcClient {
   return {
     isMock: true,
     ...createConfigMockCommands({ edit, loaded: state.loaded, runPreview }),
-    ...createItemMockCommands(edit, {
+    ...createDisplayItemMockCommands({
       activeGame: () => state.build?.game ?? state.activeGame,
+      edit,
       loaded: state.loaded,
       loadedContext: treeTools.loadedContext,
       recalculate,
+      show: (fn) => {
+        const current = requireBuild(state);
+        state.build = withFlags(state.history, copySetSnapshots(current, fn(current)));
+        return state.build;
+      },
     }),
     ...createNativeMockCommands({
       activeGame: () => state.build?.game ?? state.activeGame,
@@ -258,10 +268,6 @@ function createMockClient(): IpcClient {
       runPreview((ctx) => compareItem(ctx.build, { item, slot }, ctx)),
     rankItems: async (stat, texts, slot) =>
       runPreview((ctx) => rankItems(ctx.build, { slot, stat, texts }, ctx)),
-    previewEquipItem: async (slot, rawText) =>
-      runPreview((ctx) => previewItemDiff(ctx.build, { mode: "equip", rawText, slot }, ctx)),
-    previewUpdateItemText: async (slot, rawText) =>
-      runPreview((ctx) => previewItemDiff(ctx.build, { mode: "update", rawText, slot }, ctx)),
     getAppStatus: async () => statusOf(state),
     getBuildView: async () => state.build,
     getTreeViewportData: async (game) => (state.loaded.has(game) ? demoTree(game) : undefined),

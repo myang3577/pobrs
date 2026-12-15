@@ -8,8 +8,10 @@ import type {
   BuildView,
   ExportedBuild,
   GameInfo,
+  ItemSetSummary,
   NamedSetSummary,
   RestoreError,
+  TreeSpecSummary,
 } from "../types";
 import {
   expectArray,
@@ -75,6 +77,7 @@ function parseAppStatus(value: unknown, command: string): AppStatus {
   return {
     active_build: parseBuildSummary(obj["active_build"], command),
     active_game: parseGameValue(obj["active_game"], command, "active_game"),
+    app_version: expectString(obj, "app_version", command),
     last_build_error: expectNullableString(obj, "last_build_error", command),
     loaded_games: loadedGames,
     poe1: parseGameInfo(obj["poe1"], command, "poe1"),
@@ -108,6 +111,35 @@ function parseSetSummaries(
   return expectArray(obj, key, command).map((entry, idx) => {
     const set = expectRecord(entry, command, `${key}[${idx}]`);
     return { id: expectNumber(set, "id", command), title: expectString(set, "title", command) };
+  });
+}
+
+function parseTreeSpecSummaries(
+  obj: Readonly<Record<string, unknown>>,
+  command: string,
+): readonly TreeSpecSummary[] {
+  return expectArray(obj, "tree_specs", command).map((entry, idx) => {
+    const spec = expectRecord(entry, command, `tree_specs[${idx}]`);
+    return {
+      id: expectNumber(spec, "id", command),
+      older_version: expectNullableString(spec, "older_version", command),
+      title: expectString(spec, "title", command),
+    };
+  });
+}
+
+function parseItemSetSummaries(
+  obj: Readonly<Record<string, unknown>>,
+  key: string,
+  command: string,
+): readonly ItemSetSummary[] {
+  return expectArray(obj, key, command).map((entry, idx) => {
+    const set = expectRecord(entry, command, `${key}[${idx}]`);
+    return {
+      id: expectNumber(set, "id", command),
+      slots: parseStringArray(set, "slots", command),
+      title: expectString(set, "title", command),
+    };
   });
 }
 
@@ -150,7 +182,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
     game: parseGameValue(obj["game"], command, "game"),
     gem_options: parseBuildGemOptions(obj, command),
     is_dirty: expectBoolean(obj, "is_dirty", command),
-    item_sets: parseSetSummaries(obj, "item_sets", command),
+    item_sets: parseItemSetSummaries(obj, "item_sets", command),
     level: expectNumber(obj, "level", command),
     loadouts: parseLoadouts(obj, command),
     main_socket_group: expectNumber(obj, "main_socket_group", command),
@@ -170,7 +202,7 @@ function parseBuildView(value: unknown, command: string): BuildView {
     stats: parseStatMap(obj, "stats", command),
     strings: parseStringMap(obj, "strings", command),
     supported_breakdown_stats: parseStringArray(obj, "supported_breakdown_stats", command),
-    tree_specs: parseSetSummaries(obj, "tree_specs", command),
+    tree_specs: parseTreeSpecSummaries(obj, command),
     tree_version: expectNullableString(obj, "tree_version", command),
     view_state: parseSavedViewState(obj["view_state"], command),
     visible_config_options: parseStringArray(obj, "visible_config_options", command),
@@ -206,7 +238,11 @@ export {
   parseOptionalBuildView,
 };
 export { parseOptionalPath } from "./primitives";
-export { parseCalcsInspectView, parseOptionalStatBreakdown } from "./calcs/breakdown";
+export {
+  parseCalcsInspectView,
+  parseCellBreakdown,
+  parseOptionalStatBreakdown,
+} from "./calcs/breakdown";
 export {
   parseConfigPreview,
   parseConfigSections,
@@ -217,6 +253,7 @@ export {
   parseItemDiffPreview,
   parseNodeDiffPreview,
   parseOptionalTreeGraphView,
+  parseStatDeltas,
   parseViewStateChanged,
 } from "./tree";
 export { parseTreeSpecRows, parseTreeSpecTooltip } from "./tree/specs";

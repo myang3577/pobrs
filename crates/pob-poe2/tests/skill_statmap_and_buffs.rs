@@ -140,6 +140,7 @@ fn override_spell_skill() -> SkillDef {
         ],
         vec![StatSetDef {
             label: Some("Primary".to_owned()),
+            stat_description_scope: None,
             base_effectiveness: Some(1.0),
             incremental_effectiveness: Some(0.0),
             damage_incremental_effectiveness: None,
@@ -196,6 +197,7 @@ fn spirit_aura_skill() -> SkillDef {
         Vec::new(),
         vec![StatSetDef {
             label: Some("Buff".to_owned()),
+            stat_description_scope: None,
             base_effectiveness: None,
             incremental_effectiveness: None,
             damage_incremental_effectiveness: None,
@@ -228,6 +230,7 @@ fn plain_stat_set(
 ) -> StatSetDef {
     StatSetDef {
         label: label.map(str::to_owned),
+        stat_description_scope: None,
         base_effectiveness: None,
         incremental_effectiveness: None,
         damage_incremental_effectiveness: None,

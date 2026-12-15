@@ -20,7 +20,6 @@ import type { MockHistory } from "./mock-history";
 import type { SharedItemMockContext } from "./mock-shared";
 import { createMockLinkCommands } from "./mock-links";
 import { createSharedItemMocks } from "./mock-shared";
-import { diffBuilds } from "../mock-build/sets";
 import { recalculate } from "../mock-stats";
 
 interface BuildFileMockContext extends SharedItemMockContext {
@@ -94,10 +93,6 @@ function createBuildFileMockCommands(context: BuildFileMockContext): BuildFileCo
     closeApp: async () => {
       // A browser tab has no app to quit.
     },
-    compareSavedBuild: async (name) => {
-      const active = context.requireBuild();
-      return diffBuilds(active, evaluateSaved(context, name));
-    },
     copySaved: async (kind, from, to) =>
       changed(() => {
         moveSaved(history, { from, keep: true, kind, to });
@@ -110,7 +105,6 @@ function createBuildFileMockCommands(context: BuildFileMockContext): BuildFileCo
       changed(() => {
         moveSaved(history, { from: path, keep: false, kind });
       }),
-    evaluateSavedBuild: async (name) => evaluateSaved(context, name),
     exportBuildFile: async (path) => {
       context.requireBuild();
       if (path.trim() === "") {

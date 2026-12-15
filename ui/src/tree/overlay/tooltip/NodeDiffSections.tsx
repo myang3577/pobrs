@@ -1,13 +1,10 @@
-// One node, a node with dependents, and the ascendancy price factor read clearer as literals.
+// One node and a node with dependents read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
 import type { JSX } from "react";
 import type { NodeDiffPreview } from "../../../backend/types";
 import { StatDiffSection } from "../../../shared/StatDiffSection";
 import { useShowDiffs } from "../../../shared/diff-visibility/diff-visibility";
-
-/** Upstream charges five times the gold for an ascendancy node. */
-const ASCENDANCY_GOLD_FACTOR = 5;
 
 interface NodeDiffSectionsProps {
   /** The change of the click: of the path to the node, or of removing it and its dependents. */
@@ -16,9 +13,6 @@ interface NodeDiffSectionsProps {
   readonly alone: NodeDiffPreview | undefined;
   /** Unallocated points of the path to the node. */
   readonly pathLength: number;
-  /** The gold to refund one passive point at the character level. */
-  readonly goldPerPoint: number | undefined;
-  readonly ascendancy: boolean;
 }
 
 interface Section {
@@ -77,46 +71,16 @@ function actionWord(preview: NodeDiffPreview | undefined): string {
   return "unallocating";
 }
 
-function goldFactorOf(ascendancy: boolean): number {
-  if (ascendancy) {
-    return ASCENDANCY_GOLD_FACTOR;
+function diffsTip(showDiffs: boolean): string {
+  if (showDiffs) {
+    return "Tip: Press Ctrl+D to disable the display of stat differences.";
   }
-  return 1;
-}
-
-function formatGold(gold: number): string {
-  return gold.toLocaleString("en-US");
-}
-
-/** The gold to unallocate the node and the nodes that depend on it, like upstream. */
-function renderGold(props: NodeDiffSectionsProps): JSX.Element | undefined {
-  const { goldPerPoint, preview } = props;
-  // Without game data, the price is zero and upstream has no line.
-  if (
-    preview === undefined ||
-    preview.allocated ||
-    goldPerPoint === undefined ||
-    goldPerPoint === 0
-  ) {
-    return undefined;
-  }
-  const count = preview.removed_nodes.length;
-  const price = count * goldPerPoint * goldFactorOf(props.ascendancy);
-  const gold = <span className="gold-text">{formatGold(price)} Gold</span>;
-  if (count <= 1) {
-    return <div className="tree-tooltip-gold">{gold} required to unallocate this node</div>;
-  }
-  return (
-    <div className="tree-tooltip-gold">
-      <div>{count} points gained from unallocating these nodes</div>
-      <div>{gold} required to unallocate these nodes</div>
-    </div>
-  );
+  return "Tip: Press Ctrl+D to enable the display of stat differences.";
 }
 
 /**
  * The stat change of the node alone and of its path or its dependent nodes, the line when
- * nothing changes, and the gold to unallocate it. Ctrl+D hides the stat changes.
+ * nothing changes, and the Ctrl+D tip. Ctrl+D hides the stat changes.
  */
 function NodeDiffSections(props: NodeDiffSectionsProps): JSX.Element {
   const showDiffs = useShowDiffs();
@@ -140,7 +104,7 @@ function NodeDiffSections(props: NodeDiffSectionsProps): JSX.Element {
           No changes from {actionWord(props.preview)} this node.
         </div>
       )}
-      {renderGold(props)}
+      <div className="tree-tooltip-tip">{diffsTip(showDiffs)}</div>
     </>
   );
 }

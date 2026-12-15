@@ -108,6 +108,9 @@ test("draws the compared tree over the active tree or beside it, and copies it",
   await expect(page.getByLabel("Passive tree")).toHaveCount(2);
   await expect(page.getByPlaceholder("Search")).toHaveCount(2);
 
+  await expect(trees.getByLabel("Tree version of the active build")).toHaveValue("3_30");
+  await expect(trees.getByLabel("Tree version of the compared build")).toHaveValue("3_30");
+
   const activeSets = trees.getByLabel("Tree set of the active build");
   const before = await activeSets.locator("option").count();
   await trees.getByRole("button", { exact: true, name: "Copy and use" }).click();

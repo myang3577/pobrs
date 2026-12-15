@@ -1,3 +1,6 @@
+// Each test renders once, so inline prop objects cost nothing.
+/* oxlint-disable react-perf/jsx-no-new-object-as-prop */
+
 // Test fixtures mirror Rust Option<T> null payloads and IPC numbers.
 /* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
@@ -10,22 +13,19 @@
 // Test bodies read as one sequence of user steps.
 /* oxlint-disable eslint/max-statements */
 
-// Each test renders once, so inline prop objects cost nothing.
-
 import type {
-  BuildItemView,
   BuildView,
+  DisplayItemView,
   Game,
-  GroupGemStates,
   ItemControlsMeta,
+  ItemCraftState,
   RuneOption,
   SkillGroupView,
 } from "../../../backend/types";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ItemControlHandlers } from "../ItemControls";
-import { ItemControls } from "../ItemControls";
-import { PoolItemEditor } from "../pool/PoolItemEditor";
+import { DisplayItemControls } from "../display/DisplayItemControls";
+import type { ItemControlHandlers } from "./item-edit-lock";
 import { SkillGroupCard } from "../../skills/SkillGroupCard";
 import { createIpcClient } from "../../../backend/ipc";
 import { createMockClient } from "../../../backend/mock-backend";
@@ -95,7 +95,28 @@ function makeHandlers(): {
     handleSetItemModRange,
     handleSetItemRune,
     handleSetItemVariant,
-    handlers: { handleSetItemModRange, handleSetItemRune, handleSetItemVariant },
+    handlers: {
+      handleAddItemImplicit: vi
+        .fn<ItemControlHandlers["handleAddItemImplicit"]>()
+        .mockResolvedValue(true),
+      handleApplyItemAffix: vi
+        .fn<ItemControlHandlers["handleApplyItemAffix"]>()
+        .mockResolvedValue(true),
+      handleCorruptItem: vi.fn<ItemControlHandlers["handleCorruptItem"]>().mockResolvedValue(true),
+      handleEnchantItem: vi.fn<ItemControlHandlers["handleEnchantItem"]>().mockResolvedValue(true),
+      handleSetItemAffixSlot: vi
+        .fn<ItemControlHandlers["handleSetItemAffixSlot"]>()
+        .mockResolvedValue(true),
+      handleSetItemModRange,
+      handleSetItemRune,
+      handleSetItemVariant,
+      handleSetItemVariantSlot: vi
+        .fn<ItemControlHandlers["handleSetItemVariantSlot"]>()
+        .mockResolvedValue(true),
+      handleUpdateItemCraft: vi
+        .fn<ItemControlHandlers["handleUpdateItemCraft"]>()
+        .mockResolvedValue(true),
+    },
   };
 }
 
@@ -111,12 +132,13 @@ function makeSkillGroup(overrides: Partial<SkillGroupView> = {}): SkillGroupView
     group_count: null,
     imbued_support: null,
     include_in_full_dps: false,
-    is_persistent_buff: false,
+    item_sockets: null,
     label: "Aura Group",
     main_active_skill: 1,
     main_active_skill_calcs: 1,
     optimise_sockets: "hidden",
     slot: "Body Armour",
+    socket_matches: [],
     source: null,
     spirit_reservation_active: true,
     spirit_reserved_flat: 30,
@@ -186,52 +208,90 @@ function skillGroupElement(game: Game, group: SkillGroupView): ReturnType<typeof
       slotImbuedElsewhere={false}
       onAddGem={noop}
       onRemoveGem={noop}
-      onRemoveGroup={noop}
+      onReplaceGem={noop}
       onOptimiseSockets={noop}
       onSetFullDps={noop}
-      onSetGemSkillPart={noop}
       onSetImbuedSupport={noop}
       onToggleGem={noop}
       onToggleGroup={noop}
-      onSetMain={noop}
-      loadGemStates={vi
-        .fn<() => Promise<GroupGemStates>>()
-        .mockResolvedValue({ active_skills: [], gems: [] })}
       onUpdateGem={noop}
       onUpdateGroup={noop}
     />
   );
 }
 
-function renderControls(handlers: ItemControlHandlers): void {
-  render(
-    <ItemControls
-      game="poe2"
-      itemId={7}
-      controls={makeControls()}
+const CRAFT_STATE: ItemCraftState = {
+  affix_slots: [],
+  anoint_slots: 0,
+  anoints: [],
+  base_lines: [],
+  base_name: "Expert Hexer's Robe",
+  can_add_implicit: false,
+  can_catalyst: false,
+  can_corrupt: true,
+  can_socket: true,
+  catalyst: null,
+  catalyst_quality: null,
+  cluster: null,
+  cluster_notable_positions: [],
+  corrupted: false,
+  enchant_slots: 0,
+  foulborn: [],
+  influence_options: [],
+  influences: [],
+  mods: [],
+  name: "Ember Mantle",
+  quality: null,
+  rarity: "UNIQUE",
+  socket_limits: null,
+  sockets: "S S",
+  synthesised: false,
+};
+
+/** The display item controls of item `id`, with neutral values for what a test does not check. */
+function controlsOf(props: {
+  readonly game: Game;
+  readonly id: number;
+  readonly controls: ItemControlsMeta;
+  readonly handlers: ItemControlHandlers;
+}): ReturnType<typeof DisplayItemControls> {
+  const item: DisplayItemView = {
+    controls: props.controls,
+    craft_state: CRAFT_STATE,
+    equipped_slot: null,
+    id: props.id,
+    raw: CONTROL_ITEM_TEXT,
+    saved_id: null,
+  };
+  return (
+    <DisplayItemControls
+      game={props.game}
+      loaded={false}
+      buildRevision={0}
+      item={item}
+      tree={undefined}
+      availableItemAffixes={undefined}
+      anointRanking={undefined}
       runesCatalog={SAMPLE_RUNES}
-      handlers={handlers}
-    />,
+      disabled={false}
+      handlers={props.handlers}
+    />
   );
 }
 
-describe(ItemControls, () => {
+function renderControls(handlers: ItemControlHandlers): void {
+  render(controlsOf({ controls: makeControls(), game: "poe2", handlers, id: 7 }));
+}
+
+describe(DisplayItemControls, () => {
   it("sockets and clears PoE 2 runes by socket index", () => {
     const { handlers, handleSetItemRune } = makeHandlers();
-    render(
-      <ItemControls
-        game="poe2"
-        itemId={7}
-        controls={makeControls()}
-        runesCatalog={SAMPLE_RUNES}
-        handlers={handlers}
-      />,
-    );
-    const socket1 = screen.getByLabelText<HTMLSelectElement>("Rune socket 1");
+    render(controlsOf({ controls: makeControls(), game: "poe2", handlers, id: 7 }));
+    const socket1 = screen.getByLabelText<HTMLSelectElement>("Rune #1");
     expect(socket1.value).toBe("Desert Rune");
     fireEvent.change(socket1, { target: { value: "" } });
     expect(handleSetItemRune).toHaveBeenCalledWith(7, 0, null);
-    fireEvent.change(screen.getByLabelText("Rune socket 2"), { target: { value: "Storm Rune" } });
+    fireEvent.change(screen.getByLabelText("Rune #2"), { target: { value: "Storm Rune" } });
     expect(handleSetItemRune).toHaveBeenCalledWith(7, 1, "Storm Rune");
   });
 
@@ -244,19 +304,13 @@ describe(ItemControls, () => {
 
   it("commits a mod-range slider on release, not on each change", () => {
     const { handlers, handleSetItemModRange } = makeHandlers();
-    render(
-      <ItemControls
-        game="poe2"
-        itemId={7}
-        controls={makeControls()}
-        runesCatalog={SAMPLE_RUNES}
-        handlers={handlers}
-      />,
-    );
-    const slider = screen.getByLabelText<HTMLInputElement>("Roll for +(40-80) to maximum Life");
-    expect(screen.getByText("50%")).toBeDefined();
+    render(controlsOf({ controls: makeControls(), game: "poe2", handlers, id: 7 }));
+    const line = screen.getByLabelText<HTMLSelectElement>("Modifier line");
+    expect(line.selectedOptions[0]?.textContent).toBe("+(40-80) to maximum Life");
+    const slider = screen.getByLabelText<HTMLInputElement>("Modifier roll");
+    expect(slider.value).toBe("50");
     fireEvent.change(slider, { target: { value: "80" } });
-    expect(screen.getByText("80%")).toBeDefined();
+    expect(slider.value).toBe("80");
     expect(handleSetItemModRange).not.toHaveBeenCalled();
     fireEvent.pointerUp(slider);
     expect(handleSetItemModRange).toHaveBeenCalledExactlyOnceWith(7, 2, 0.8);
@@ -265,7 +319,7 @@ describe(ItemControls, () => {
   it("sends one edit when release, key up, and blur follow before the edit resolves", () => {
     const { handlers, handleSetItemModRange } = makeHandlers();
     renderControls(handlers);
-    const slider = screen.getByLabelText<HTMLInputElement>("Roll for +(40-80) to maximum Life");
+    const slider = screen.getByLabelText<HTMLInputElement>("Modifier roll");
     fireEvent.change(slider, { target: { value: "80" } });
     fireEvent.pointerUp(slider);
     fireEvent.keyUp(slider);
@@ -283,7 +337,7 @@ describe(ItemControls, () => {
     const { handlers, handleSetItemModRange } = makeHandlers();
     handleSetItemModRange.mockResolvedValueOnce(false);
     renderControls(handlers);
-    const slider = screen.getByLabelText<HTMLInputElement>("Roll for +(40-80) to maximum Life");
+    const slider = screen.getByLabelText<HTMLInputElement>("Modifier roll");
     fireEvent.change(slider, { target: { value: "80" } });
     fireEvent.pointerUp(slider);
     await act(async () => {
@@ -296,205 +350,50 @@ describe(ItemControls, () => {
   it("hides the primary variant of a grouped item and hides runes for PoE 1", () => {
     const { handlers } = makeHandlers();
     render(
-      <ItemControls
-        game="poe1"
-        itemId={3}
-        controls={makeControls({ rune_sockets: 2, uses_variant_groups: true })}
-        runesCatalog={SAMPLE_RUNES}
-        handlers={handlers}
-      />,
+      controlsOf({
+        controls: makeControls({ rune_sockets: 2, uses_variant_groups: true }),
+        game: "poe1",
+        handlers,
+        id: 3,
+      }),
     );
-    expect(screen.queryByLabelText("Rune socket 1")).toBeNull();
+    expect(screen.queryByLabelText("Rune #1")).toBeNull();
     expect(screen.queryByLabelText("Primary item variant")).toBeNull();
   });
 
   it("preserves imported or incompatible current runes in the selector so they can be cleared", () => {
     const { handlers, handleSetItemRune } = makeHandlers();
     render(
-      <ItemControls
-        game="poe2"
-        itemId={9}
-        controls={makeControls({
+      controlsOf({
+        controls: makeControls({
           compatible_runes: ["Desert Rune"],
           rollable_mods: [],
           rune_sockets: 1,
           runes: ["Legacy Rune"],
           variant_options: [],
-        })}
-        runesCatalog={SAMPLE_RUNES}
-        handlers={handlers}
-      />,
+        }),
+        game: "poe2",
+        handlers,
+        id: 9,
+      }),
     );
-    const socket1 = screen.getByLabelText<HTMLSelectElement>("Rune socket 1");
+    const socket1 = screen.getByLabelText<HTMLSelectElement>("Rune #1");
     expect(socket1.value).toBe("Legacy Rune");
     fireEvent.change(socket1, { target: { value: "" } });
     expect(handleSetItemRune).toHaveBeenCalledWith(9, 0, null);
   });
 });
 
-const POOL_ITEM: BuildItemView = {
-  compatible_slots: ["Body Armour"],
-  controls: makeControls(),
-  craft_state: {
-    anoint_slots: 0,
-    anoints: [],
-    base_lines: [],
-    base_name: "Expert Hexer's Robe",
-    can_catalyst: false,
-    can_influence: false,
-    can_socket: true,
-    catalyst: null,
-    catalyst_quality: null,
-    cluster: null,
-    corrupted: false,
-    foulborn: [],
-    influences: [],
-    mirrored: false,
-    mods: [],
-    name: "Ember Mantle",
-    quality: null,
-    rarity: "UNIQUE",
-    sockets: "S S",
-    synthesised: false,
-    twice_corrupted: false,
-  },
-  equipped_slot: null,
-  id: 7,
-  is_jewel: false,
-  raw: CONTROL_ITEM_TEXT,
-  title: "Ember Mantle",
-  used_in_sets: [],
-};
-
-const EDITED_TEXT = `${CONTROL_ITEM_TEXT}\n+10 to Strength`;
-
-const STRUCTURED_CONTROLS = [
-  "Rune socket 1",
-  "Primary item variant",
-  "Roll for +(40-80) to maximum Life",
-] as const;
-
-function renderPoolEditor(handlers: ItemControlHandlers = makeHandlers().handlers): {
-  readonly onSave: ReturnType<typeof vi.fn<(itemId: number, rawText: string) => Promise<boolean>>>;
-  readonly onClose: ReturnType<typeof vi.fn<() => void>>;
-} {
-  const onSave = vi.fn<(itemId: number, rawText: string) => Promise<boolean>>();
-  onSave.mockResolvedValue(true);
-  const onClose = vi.fn<() => void>();
-  render(
-    <PoolItemEditor
-      game="poe2"
-      item={POOL_ITEM}
-      runesCatalog={SAMPLE_RUNES}
-      controlHandlers={handlers}
-      onSave={onSave}
-      onClose={onClose}
-    />,
-  );
-  return { onClose, onSave };
-}
-
-function poolDraft(): HTMLTextAreaElement {
-  return screen.getByLabelText<HTMLTextAreaElement>("Edit pool item text");
-}
-
-function controlsDisabled(): readonly boolean[] {
-  return STRUCTURED_CONTROLS.map(
-    (label) => screen.getByLabelText<HTMLInputElement | HTMLSelectElement>(label).disabled,
-  );
-}
-
-describe(PoolItemEditor, () => {
-  it("locks structured controls and keeps the draft while the raw text has unsaved edits", () => {
-    renderPoolEditor();
-    expect(controlsDisabled()).toStrictEqual([false, false, false]);
-    fireEvent.change(poolDraft(), { target: { value: EDITED_TEXT } });
-    // Browsers send no events from disabled controls, so no structured edit can refresh the text.
-    expect(controlsDisabled()).toStrictEqual([true, true, true]);
-    expect(screen.getByRole("status").textContent).toBe(
-      "Save or discard raw text edits before using structured controls",
-    );
-    expect(poolDraft().value).toBe(EDITED_TEXT);
-  });
-
-  it("unlocks structured controls when the draft matches the saved text again", () => {
-    renderPoolEditor();
-    fireEvent.change(poolDraft(), { target: { value: EDITED_TEXT } });
-    fireEvent.change(poolDraft(), { target: { value: CONTROL_ITEM_TEXT } });
-    expect(controlsDisabled()).toStrictEqual([false, false, false]);
-    expect(screen.queryByRole("status")).toBeNull();
-  });
-
-  it("locks the raw text while a structured edit is in flight", async () => {
-    const { handlers, handleSetItemVariant } = makeHandlers();
-    const pending: { resolve?: (applied: boolean) => void } = {};
-    handleSetItemVariant.mockReturnValue(
-      // oxlint-disable-next-line promise/avoid-new
-      new Promise<boolean>((resolve) => {
-        pending.resolve = resolve;
-      }),
-    );
-    renderPoolEditor(handlers);
-    fireEvent.change(screen.getByLabelText("Primary item variant"), { target: { value: "2" } });
-    expect(handleSetItemVariant).toHaveBeenCalledExactlyOnceWith(7, 2);
-    expect(poolDraft().disabled).toBe(true);
-    expect(controlsDisabled()).toStrictEqual([true, true, true]);
-    await act(async () => {
-      pending.resolve?.(false);
-      await Promise.resolve();
-    });
-    expect(poolDraft().disabled).toBe(false);
-    expect(controlsDisabled()).toStrictEqual([false, false, false]);
-  });
-
-  it("saves the draft and closes the editor", async () => {
-    const { onClose, onSave } = renderPoolEditor();
-    fireEvent.change(poolDraft(), { target: { value: EDITED_TEXT } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Save pool item" }));
-      await Promise.resolve();
-    });
-    expect(onSave).toHaveBeenCalledExactlyOnceWith(7, EDITED_TEXT);
-    expect(onClose).toHaveBeenCalledExactlyOnceWith();
-  });
-});
-
 describe("skillGroupCard PoE 2 Spirit display", () => {
-  it("shows flat, percent, combined, inactive, and unavailable states for PoE 2 only", () => {
+  it("omits per-group Spirit badges in PoE 2 and PoE 1", () => {
     const { rerender } = render(
       skillGroupElement(
         "poe2",
         makeSkillGroup({ spirit_reserved_flat: 30, spirit_reserved_percent: 15 }),
       ),
     );
-    expect(screen.getByText("Spirit: 30 + 15%")).toBeDefined();
+    expect(screen.queryByText(/Spirit:/u)).toBeNull();
     rerender(
-      skillGroupElement(
-        "poe2",
-        makeSkillGroup({
-          enabled: false,
-          spirit_reservation_active: false,
-          spirit_reserved_flat: 0,
-          spirit_reserved_percent: 0,
-        }),
-      ),
-    );
-    expect(screen.getByText("Spirit: inactive")).toBeDefined();
-    rerender(
-      skillGroupElement(
-        "poe2",
-        makeSkillGroup({
-          spirit_reservation_active: null,
-          spirit_reserved_flat: null,
-          spirit_reserved_percent: null,
-        }),
-      ),
-    );
-    expect(screen.getByText("Spirit: unavailable")).toBeDefined();
-  });
-
-  it("hides Spirit display on PoE 1", () => {
-    render(
       skillGroupElement(
         "poe1",
         makeSkillGroup({

@@ -35,7 +35,7 @@ fn desktop_header_and_main_skill_edits_return_updated_view() -> TestResult {
     let full_dps = state.set_skill_group_full_dps(1, true)?;
     assert!(full_dps.skills[1].include_in_full_dps);
 
-    let with_gem = state.add_gem(1, &GemPick::named("Vitality"), Some(20), Some(20))?;
+    let with_gem = state.add_gem(1, &GemPick::named("Vitality"))?;
     assert_eq!(with_gem.skills[1].gems[0].name_spec, "Vitality");
 
     let switched_main = state.set_main_socket_group(2)?;
@@ -216,7 +216,7 @@ fn desktop_update_gem_edits_level_and_quality() -> TestResult {
 }
 
 #[test]
-fn desktop_update_item_text_preserves_variant_and_mod_ranges() -> TestResult {
+fn desktop_saved_item_text_preserves_variant_and_mod_ranges() -> TestResult {
     let state = loaded_state()?;
     state.import_build(
         r#"<PathOfBuilding><Build level="30" className="Marauder"/>
@@ -229,19 +229,14 @@ Leather Belt
 <ItemSet id="1"><Slot name="Belt" itemId="5" active="true"/></ItemSet>
 </Items></PathOfBuilding>"#,
     )?;
-    let view = state.update_item_text(
-        "Belt",
-        "Rarity: UNIQUE\nTest Belt\nLeather Belt\n+60 to maximum Life",
-    )?;
+    state.open_build_item(5)?;
+    state.set_display_item_text("Rarity: UNIQUE\nTest Belt\nLeather Belt\n+60 to maximum Life")?;
+    let view = state.save_display_item()?;
     assert!(view.items[0].raw.contains("+60 to maximum Life"));
     let exported = state.export_build()?.xml;
     assert!(exported.contains("variant=\"2\""));
     assert!(exported.contains("<ModRange id=\"1\" range=\"0.5\"/>"));
-    assert!(
-        state
-            .update_item_text("Ring 1", "Rarity: RARE\nRing")
-            .is_err()
-    );
+    assert!(state.open_build_item(99).is_err());
     Ok(())
 }
 
@@ -444,12 +439,7 @@ fn desktop_toggle_flask_recalculates_stats_and_undoes() -> TestResult {
 #[test]
 fn desktop_remove_gem_updates_view_and_undoes() -> TestResult {
     let state = loaded_state()?;
-    let with_two = state.add_gem(
-        0,
-        &GemPick::named("Melee Physical Damage"),
-        Some(20),
-        Some(20),
-    )?;
+    let with_two = state.add_gem(0, &GemPick::named("Melee Physical Damage"))?;
     assert_eq!(with_two.skills[0].gems.len(), 2);
 
     let removed = state.remove_gem(0, 0)?;

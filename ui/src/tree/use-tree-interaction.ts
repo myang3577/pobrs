@@ -14,11 +14,11 @@ import type {
   TreeGraphView,
   TreeJewelSocketView,
 } from "../backend/types";
-import type { ReactNode, RefObject } from "react";
 import type { SavedTreeViewProps, SpecStep } from "./toolbar/use-tree-view";
 import {
   useAllocMode,
   useNodePath,
+  useNodeWarnings,
   usePowerReportToast,
   useSocketPopover,
   useTraceRef,
@@ -28,6 +28,7 @@ import {
 import { useNodeClicks, useTracedChoices } from "./pointer/use-node-clicks";
 import { useSavedTreeView, useTreeView } from "./toolbar/use-tree-view";
 import type { NodeChoices } from "./choices/tree-choice-edits";
+import type { RefObject } from "react";
 import type { TreeDrawing } from "./use-tree-drawing";
 import { useCanvasSize } from "./use-canvas-size";
 import { useTreeHitOptions } from "./use-tree-drawing";
@@ -63,6 +64,9 @@ interface TreeCanvasProps {
     | readonly [readonly number[], readonly number[], readonly number[]]
     | undefined;
   readonly weaponSetCount?: number | undefined;
+  /** Controlled passive allocation mode (`PoE` 2). Falls back to local state when omitted. */
+  readonly allocMode?: AllocMode | undefined;
+  readonly onAllocMode?: ((mode: AllocMode) => void) | undefined;
   readonly hasBuild: boolean;
   /** The tree view of the build, which a save writes. */
   readonly savedView?: SavedTreeViewProps | undefined;
@@ -72,7 +76,7 @@ interface TreeCanvasProps {
   readonly onAllocatePath?:
     | ((nodeIds: readonly number[], weaponSet: AllocMode) => unknown)
     | undefined;
-  readonly onSetMasteryEffect?: ((nodeId: number, effectId: number | null) => void) | undefined;
+  readonly onSetMasteryEffect?: ((nodeId: number, effectId: number) => void) | undefined;
   readonly previewMasteryEffect?:
     | ((nodeId: number, effectId: number) => Promise<NodeDiffPreview>)
     | undefined;
@@ -91,10 +95,6 @@ interface TreeCanvasProps {
   readonly specCompare?: TreeDrawing["specCompare"] | undefined;
   /** The choices that the nodes of the game offer. */
   readonly nodeChoices?: NodeChoices | undefined;
-  /** Controls of the tab at the start of the bar under the tree. */
-  readonly toolbarExtras?: ReactNode;
-  /** Renders only the search input in the footer, as in Compare Tree. */
-  readonly searchOnlyToolbar?: boolean | undefined;
   /** Activates the previous (`-1`) or next (`1`) tree spec. Absent without specs. */
   readonly onStepSpec?: ((step: SpecStep) => void) | undefined;
   /** Opens the tree spec manager. Absent without specs. */
@@ -104,7 +104,6 @@ interface TreeCanvasProps {
 interface TreeInteraction {
   readonly allocMode: AllocMode;
   readonly choices: ReturnType<typeof useTracedChoices>;
-  readonly handleAllocMode: (mode: AllocMode) => void;
   readonly controls: ReturnType<typeof useTreeView>;
   /** The hovered node, unless a Shift trace rejects it. */
   readonly hover: ReturnType<typeof useTreePointer>["hover"];
@@ -122,6 +121,8 @@ interface TreeInteraction {
   readonly search: ReturnType<typeof useTreeSearch>;
   readonly size: { readonly width: number; readonly height: number };
   readonly socketPopover: ReturnType<typeof useSocketPopover>;
+  /** The `PoE` 2 weapon set and unlock lines of the hovered node. */
+  readonly warnings: ReturnType<typeof useNodeWarnings>;
 }
 
 function useTreeNavigation(
@@ -159,9 +160,11 @@ function useTreeInteraction(
 ): TreeInteraction {
   const { allocated, buildGeneration, game, hasBuild, tree } = props;
   const weaponSetCount = props.weaponSetCount ?? DEFAULT_WEAPON_SET_COUNT;
-  const [allocMode, handleAllocMode] = useAllocMode(game, weaponSetCount);
+  const [localAllocMode, setLocalAllocMode] = useAllocMode(game, weaponSetCount);
+  const allocMode = props.allocMode ?? localAllocMode;
+  const handleAllocMode = props.onAllocMode ?? setLocalAllocMode;
   const size = useCanvasSize(stageRef);
-  const controls = useTreeView(tree.nodes, allocated, size);
+  const controls = useTreeView(tree.nodes, size);
   const nodePath = useNodePath({
     allocMode,
     allocated,
@@ -186,6 +189,7 @@ function useTreeInteraction(
     allocMode,
     choices,
     game,
+    onAllocMode: handleAllocMode,
     socketPopover,
     traceRef,
     tree,
@@ -230,6 +234,7 @@ function useTreeInteraction(
     previewNodeAlone: props.previewNodeAlone,
     tree,
   });
+  const warnings = useNodeWarnings(hover?.node, nodePath, allocMode);
   // Upstream PoE 2 shows no toast for the power report.
   usePowerReportToast(game === "poe1" && previewAndPower.power.loading);
   return {
@@ -237,7 +242,6 @@ function useTreeInteraction(
     allocMode,
     choices,
     controls,
-    handleAllocMode,
     hover,
     path: trace.nodes ?? previewAndPower.path,
     pointer,
@@ -245,6 +249,7 @@ function useTreeInteraction(
     size,
     socketPopover,
     trace: trace.nodes,
+    warnings,
   };
 }
 

@@ -9,7 +9,7 @@ use crate::{
     item_craft_state_with_data,
 };
 
-pub(super) fn poe1_bases() -> Value {
+pub(in crate::state::items::craft) fn poe1_bases() -> Value {
     json!([
         {"implicit_mod_types": [], "name": "Diamond Ring", "base_id": null, "item_type": "Ring", "sub_type": null,
          "socket_limit": null, "tags": ["ring", "default"],
@@ -38,7 +38,7 @@ pub(super) fn poe1_bases() -> Value {
     ])
 }
 
-pub(super) fn poe1_affixes() -> Value {
+pub(in crate::state::items::craft) fn poe1_affixes() -> Value {
     json!([
         {"id": "IncreasedLife1", "affix_type": "prefix", "source": "explicit",
          "affix_name": "Hale", "lines": ["+(10-19) to maximum Life"], "level": 1,
@@ -135,14 +135,12 @@ fn affix_pool_respects_first_match_weights_influences_bench_and_occupancy() -> T
     assert_eq!(shaper_pool.groups[0].group, "ShaperSpellLife");
 
     // First-match zero weight prevents rolling Strength2 on an Amulet even when default=500.
-    state.update_item_craft(
-        1,
-        ItemCraftPatch {
-            base_name: Some("Amber Amulet".to_owned()),
-            ..ItemCraftPatch::default()
-        },
+    let mut amulet = craft_build(
+        Game::Poe1,
+        "Rarity: RARE\nAmber Beads\nAmber Amulet\nImplicits: 0",
     )?;
-    let amulet_pool = state.available_item_affixes(
+    load_affix_data(&mut amulet, Game::Poe1, poe1_bases(), poe1_affixes())?;
+    let amulet_pool = amulet.available_item_affixes(
         1,
         &AffixQuery {
             affix_type: Some(AffixType::Suffix),

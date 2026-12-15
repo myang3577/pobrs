@@ -4,7 +4,7 @@
 use pob_poe2::item::{LineFlag, parse_mod_line};
 
 use super::ItemReader;
-use super::controls::{find_item_mut, find_item_ref};
+use super::display::{edited_item_mut, edited_item_ref};
 use crate::state::edit::not_found;
 use crate::{AppError, AppState};
 
@@ -30,7 +30,7 @@ impl AppState {
         self.recorded(|state| {
             let doc = state.active_build_ref()?;
             let game = doc.game;
-            let raw = find_item_ref(doc, item_id)?;
+            let raw = edited_item_ref(state, item_id)?;
             let bundle = state.bundle(game).ok_or(AppError::BundleNotLoaded(game))?;
             let card = ItemReader::new(game, Some(&bundle.data))
                 .card(raw, &bundle.constants, doc.meta.level)
@@ -50,7 +50,7 @@ impl AppState {
                     }
                 })
                 .collect();
-            find_item_mut(state, item_id)?.text = text.join("\n");
+            edited_item_mut(state, item_id)?.text = text.join("\n");
             Ok(())
         })
     }

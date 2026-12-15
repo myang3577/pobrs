@@ -107,8 +107,10 @@ function demoAllItems(game: Game): BuildView["all_items"] {
       controls: parseMockItemControls(game, ringRaw),
       craft_state: ringCraft,
       equipped_slot: "Ring 1",
+      first_equipped: { item_set: null, label: "Ring 1" },
       id: 1,
       is_jewel: false,
+      name: "Doom Bite, Steel Ring",
       raw: ringRaw,
       title: "Doom Bite — Steel Ring",
       used_in_sets: [1],
@@ -119,8 +121,10 @@ function demoAllItems(game: Game): BuildView["all_items"] {
       controls: parseMockItemControls(game, jewel.raw),
       craft_state: parseMockItemCraftState(game, jewel.raw),
       equipped_slot: null,
+      first_equipped: null,
       id: jewel.id,
       is_jewel: true,
+      name: jewel.title.replace(" — ", ", "),
       raw: jewel.raw,
       title: jewel.title,
       used_in_sets: [],
@@ -168,10 +172,16 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
         !["Graft 1", "Graft 2", "Prospero's Coin 1", "Prospero's Coin 2", "Ring 3"].includes(slot),
     ),
     item_cards: {},
+    display_item: null,
     class_name: className,
     cluster_graph: { edges: [], nodes: [] },
     tree_annotations: demoTreeAnnotations(game, evaluated),
     tree_version: TREE_VERSIONS[game],
+    tree_versions: {
+      options: [{ version: TREE_VERSIONS[game], label: TREE_VERSIONS[game].replace("_", ".") }],
+      active: TREE_VERSIONS[game],
+      target: TREE_VERSIONS[game],
+    },
     config: [
       { kind: "text", name: "enemyIsBoss", value: "Pinnacle" },
       { kind: "bool", name: "usePowerCharges", value: "true" },
@@ -226,6 +236,7 @@ function demoBuild(game: Game, evaluated: boolean): BuildView {
     warnings: [],
     weapon_set_nodes: [[], [], []],
     ...DEMO_SETS,
+    item_set_slots: { 1: { "Ring 1": 1 }, 2: {} },
   });
 }
 
@@ -258,6 +269,7 @@ function blankBuild(game: Game, evaluated: boolean): BuildView {
       timeless_nodes: [],
     },
     ...BLANK_SETS,
+    item_set_slots: { 1: {} },
   };
   return recalculate(blank, { ...BASE_STATS, ...GAME_STATS[game] });
 }

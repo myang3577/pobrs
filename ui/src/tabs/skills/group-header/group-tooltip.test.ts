@@ -4,12 +4,8 @@
 // Null values mirror Rust.
 /* oxlint-disable unicorn/no-null */
 
-import type {
-  GemState,
-  GroupGemStates,
-  InactiveGem,
-  SkillEffect,
-} from "../../../backend/types/gems";
+import type { GemState, InactiveGem } from "../../../backend/types/skills/group-states";
+import type { GroupGemStates, SkillEffect } from "../../../backend/types/gems";
 import { describe, expect, it } from "vitest";
 import type { SkillGroupView } from "../../../backend/types";
 import { VALID_BUILD_VIEW } from "../../../testing/fixtures/build-view";
@@ -208,6 +204,33 @@ describe("socket group tooltip", () => {
       "---",
       "Active Skill #2:",
       "Cleave 20/0",
+    ]);
+  });
+
+  it("shows only explode source lines when explode_sources is present", () => {
+    const group = { ...GROUP, granted_by: { name: "Enemy explosions" }, source: "Explode" };
+    const states: GroupGemStates = {
+      active_skills: [{ effects: [effect("Fireball", 0)], minion: null }],
+      explode_sources: ["Profane Bloom", "Inpulsa's Broken Heart"],
+      gems: [state(20, 0, null)],
+    };
+    expect(texts(group, states)).toStrictEqual([
+      "Source: Profane Bloom",
+      "Source: Inpulsa's Broken Heart",
+    ]);
+  });
+
+  it("shows Custom Modifiers source when group.source is Config without granted_by", () => {
+    const group = { ...GROUP, gems: [plainGem("Fireball")], granted_by: null, source: "Config" };
+    const states: GroupGemStates = {
+      active_skills: [{ effects: [effect("Fireball", 0)], minion: null }],
+      gems: [state(20, 0, null)],
+    };
+    expect(texts(group, states)).toStrictEqual([
+      "Source: Custom Modifiers",
+      "---",
+      "Active Skill #1:",
+      "Fireball 20/0",
     ]);
   });
 });

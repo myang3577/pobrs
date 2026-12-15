@@ -228,6 +228,12 @@ function visibleRows(list: SavedBuildList, query: ListQuery): readonly ListRow[]
     .toSorted((left, right) => compareRows(left, right, query.sort));
 }
 
+/** Whether no build and no folder is in the folder at `path`. */
+function isEmptyFolder(list: SavedBuildList, path: string): boolean {
+  const below = joinPath(path, "");
+  return ![...list.builds, ...list.folders].some((entry) => entry.path.startsWith(below));
+}
+
 /** The character of a build, like the upstream list: `Level 92 Invoker`. */
 function characterText(build: SavedBuildEntry): string {
   return `Level ${build.level ?? DEFAULT_LEVEL} ${build.ascend_class_name ?? build.class_name ?? "?"}`;
@@ -240,6 +246,7 @@ export {
   compareNatural,
   folderOf,
   hasSeparator,
+  isEmptyFolder,
   joinPath,
   nameOf,
   visibleRows,

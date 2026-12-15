@@ -16,7 +16,12 @@ interface PartyControlsProps {
 function PartyControls({ party, onEdit }: PartyControlsProps): JSX.Element {
   return (
     <div className="party-controls">
-      <label title="Shows the text of each box, and lets you edit it">
+      <label
+        title={
+          "This shows the advanced info like what stats each aura/curse etc are adding, as well as enables the ability to edit them without a re-export\n" +
+          "Do not edit any boxes unless you know what you are doing, use copy/paste or import instead"
+        }
+      >
         <input
           type="checkbox"
           checked={party.show_advanced_tools}
@@ -28,8 +33,10 @@ function PartyControls({ party, onEdit }: PartyControlsProps): JSX.Element {
       </label>
       <button
         type="button"
-        title="Removes the effects of the party members and keeps the text"
-        disabled={!party.effects_enabled}
+        title={
+          "Removes the effects of the supports, without removing the data\n" +
+          'Use "rebuild all" to apply the effects again'
+        }
         onClick={() => {
           void onEdit({ enabled: false, type: "effects" });
         }}
@@ -38,14 +45,13 @@ function PartyControls({ party, onEdit }: PartyControlsProps): JSX.Element {
       </button>
       <button
         type="button"
-        title="Applies the effects of the boxes again"
+        title="Reparse all the inputs in case they have been disabled or they have changed since loading the build or importing"
         onClick={() => {
           void onEdit({ enabled: true, type: "effects" });
         }}
       >
         Rebuild All
       </button>
-      {!party.effects_enabled && <p className="muted">The party effects are off.</p>}
     </div>
   );
 }

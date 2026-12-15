@@ -206,37 +206,103 @@ label.check {
   display: block;
 }
 
-.calc-sections {
-  margin-bottom: 1rem;
+.calcs-tab-panel {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
 }
 
-.calc-columns {
-  columns: 17rem;
-  column-gap: 0.75rem;
-  margin-bottom: 0.75rem;
+.calcs-scroll-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.calcs-search {
+  position: absolute;
+  left: 4px;
+  top: 5px;
+  width: 260px;
+  height: 20px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+}
+
+.calcs-search-input {
+  width: 100%;
+  height: 20px;
+  padding: 0 20px 0 6px;
+  font-size: 0.8rem;
+  box-sizing: border-box;
+}
+
+.calcs-search-clear {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  line-height: 1;
+  font-size: 0.72rem;
+}
+
+.calc-sections-canvas {
+  position: relative;
+}
+
+.calc-section-slot {
+  position: absolute;
+  box-sizing: border-box;
 }
 
 .calc-section {
-  margin-bottom: 0.75rem;
-  break-inside: avoid;
+  padding: 0;
+  overflow: hidden;
 }
 
-.calc-section[data-wide="true"] {
-  column-span: all;
-  overflow-x: auto;
+.calc-subsection + .calc-subsection {
+  border-top: 1px solid var(--border);
 }
 
-.calc-section section + section {
-  margin-top: 0.5rem;
+.calc-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 2px 3px 2px 4px;
+  min-height: 20px;
+  border-bottom: 1px solid var(--border);
 }
 
-.calc-section summary {
-  cursor: pointer;
+.calc-section-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.calc-section-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.calc-toggle-btn,
+.calc-popout-btn {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  line-height: 1;
+  font-size: 0.75rem;
 }
 
 .calc-extra {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -247,11 +313,122 @@ label.check {
   border-radius: 4px;
 }
 
-.calc-card h3,
-.stat-inspector h3 {
-  margin: 0 0 0.25rem;
-  font-size: 0.9rem;
+.calc-card.calc-section {
+  padding: 0;
+  border-radius: 2px;
+}
+
+.calc-card h3 {
+  margin: 0;
+  font-size: 0.85rem;
   color: var(--accent);
+}
+
+[data-search-match="true"] {
+  color: #ffe066;
+}
+
+.calcs-int-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.calcs-int-input {
+  width: 52px;
+  height: 18px;
+  padding: 0 4px;
+  font-size: 0.8rem;
+  box-sizing: border-box;
+}
+
+.calcs-int-step {
+  width: 16px;
+  height: 18px;
+  padding: 0;
+  line-height: 1;
+  font-size: 0.75rem;
+}
+
+.calcs-select {
+  height: 20px;
+  padding: 0 4px;
+  font-size: 0.8rem;
+}
+
+.calcs-select-wide {
+  width: 300px;
+  max-width: 100%;
+}
+
+.calcs-select-part {
+  width: 250px;
+  max-width: 100%;
+}
+
+.calcs-select-minion {
+  width: 160px;
+  max-width: 100%;
+}
+
+.calcs-select-minion-skill {
+  width: 200px;
+  max-width: 100%;
+}
+
+.calcs-select-mode {
+  width: 120px;
+  max-width: 100%;
+}
+
+.calcs-group-select-wrap {
+  position: relative;
+  display: inline-block;
+}
+
+.calcs-group-tooltip-anchor {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  margin-top: 2px;
+  z-index: 30;
+}
+
+.calcs-library-btn {
+  height: 20px;
+  padding: 0 6px;
+  font-size: 0.78rem;
+}
+
+.calc-section-overlay {
+  position: fixed;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.65);
+}
+
+.calc-overlay-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 22px;
+  padding: 0 3px;
+  background: rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--border);
+  cursor: move;
+  user-select: none;
+}
+
+.calc-overlay-grip {
+  flex: 1;
+}
+
+.calc-overlay-close {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  line-height: 1;
+  font-size: 0.8rem;
 }
 
 [data-tone="life"],
@@ -407,29 +584,6 @@ th button {
   font-weight: 600;
 }
 
-.tree-alloc-mode {
-  display: flex;
-}
-
-.tree-alloc-mode button {
-  border-radius: 0;
-}
-
-.tree-alloc-mode button:first-child {
-  border-radius: 4px 0 0 4px;
-}
-
-.tree-alloc-mode button:last-child {
-  border-radius: 0 4px 4px 0;
-}
-
-.tree-alloc-mode button[aria-pressed="true"] {
-  background: #252a36;
-  border-color: var(--accent);
-  color: var(--accent);
-  font-weight: 600;
-}
-
 .header-actions {
   position: relative;
   display: flex;
@@ -444,21 +598,25 @@ th button {
   font-size: 0.85rem;
 }
 
-/* The save confirmation shows over the page, so the top bar does not change its height. */
-.saved-notice {
-  position: absolute;
-  top: calc(100% + 0.6rem);
-  left: 0;
-  z-index: 30;
-  background: var(--panel);
+/* A long name shrinks, so the top bar stays on one row. */
+.header-build-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: 1 1 9rem;
+  min-width: 0;
+  max-width: max-content;
+  font-size: 0.85rem;
+}
+
+.header-build-name > .muted {
+  flex-shrink: 0;
   white-space: nowrap;
 }
 
-/* A long name shrinks, so the top bar stays on one row. */
 .build-name {
-  flex: 1 1 5rem;
-  min-width: 0;
-  max-width: max-content;
+  flex: 0 1 auto;
+  min-width: 4rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -518,16 +676,16 @@ th button {
   gap: 0.25rem;
 }
 
+/* Upstream's rows of tab buttons: 134, 58, and 100 px wide on the first row, and four buttons of
+   72 px on the other rows. */
 .sidebar-tab-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
   gap: 0.25rem;
 }
 
-.sidebar-compare {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.3rem;
+.sidebar-tab-row:first-child {
+  grid-template-columns: 134fr 58fr 100fr;
 }
 
 .sidebar {
@@ -535,6 +693,65 @@ th button {
   min-height: 0;
   overflow-y: auto;
   padding: 0 0.75rem 0.75rem;
+}
+
+.sidebar-footer {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.5rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+
+.sidebar-footer-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.about-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-bottom: 0.75rem;
+}
+
+.save-as-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.save-as-name {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.save-as-folder-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.35rem;
+}
+
+.save-as-folder-bar select {
+  margin-left: auto;
+}
+
+.save-as-new-folder {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.35rem;
+}
+
+.save-as-folder-list {
+  min-height: 6rem;
+  max-height: 14rem;
+  overflow-y: auto;
 }
 
 .stat-group h3 {
@@ -611,12 +828,6 @@ th button {
   margin-top: 0.4rem;
 }
 
-.build-warnings ul {
-  margin: 0;
-  padding-left: 1rem;
-  color: var(--warn);
-}
-
 .stat-row dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
@@ -687,21 +898,6 @@ th button {
   border-radius: 4px;
 }
 
-.skill-group-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.skill-group h3 {
-  position: relative;
-  display: flex;
-  gap: 0.5rem;
-  margin: 0;
-}
-
 .skill-group-tooltip {
   position: absolute;
   top: 100%;
@@ -730,12 +926,6 @@ th button {
   color: var(--danger);
 }
 
-.skill-group-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
 .skill-group-controls {
   display: flex;
   flex-wrap: wrap;
@@ -745,28 +935,6 @@ th button {
 
 label.weapon-set-invalid {
   color: var(--danger);
-}
-
-.group-label-input {
-  width: 9rem;
-}
-
-.add-gem-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.inline-num {
-  display: inline-flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.inline-num input {
-  width: 4.5rem;
 }
 
 .skill-group.warn {
@@ -781,135 +949,6 @@ label.weapon-set-invalid {
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 4px;
-}
-
-.items-panel {
-  display: flex;
-  flex: 1 0 auto;
-  gap: 0.75rem;
-}
-
-.items-side {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  gap: 0.75rem;
-  width: 320px;
-}
-
-.items-selected {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.75rem;
-  min-width: 0;
-}
-
-.slot-item-select {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-}
-
-.slot-item-select select {
-  flex: 1;
-  min-width: 0;
-}
-
-.paper-doll {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.doll-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  grid-auto-rows: 52px;
-  gap: 0.25rem;
-}
-
-.doll-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-}
-
-.doll-slot {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-width: 0;
-  padding: 0.2rem 0.3rem;
-  overflow: hidden;
-  border: 1px solid var(--item-color, var(--border));
-  border-radius: 4px;
-  color: var(--item-color, inherit);
-  font-size: 11px;
-  text-align: center;
-}
-
-.doll-slot[aria-pressed="true"] {
-  box-shadow: 0 0 0 2px var(--accent);
-}
-
-.doll-strip .doll-slot {
-  flex: 1 1 70px;
-  min-height: 44px;
-}
-
-.doll-slot-empty {
-  border-style: dashed;
-  color: var(--muted, #888);
-  opacity: 0.6;
-}
-
-.doll-slot-name {
-  font-size: 10px;
-  opacity: 0.75;
-}
-
-.doll-slot-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.doll-tooltip {
-  position: absolute;
-  top: 0;
-  left: 100%;
-  z-index: 10;
-  margin-left: 0.5rem;
-  pointer-events: none;
-}
-
-.item-list {
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.item-row {
-  display: flex;
-  gap: 0.35rem;
-  align-items: stretch;
-}
-
-.item-select {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  text-align: left;
-}
-
-.item-select[aria-pressed="true"] {
-  border-color: var(--accent);
 }
 
 .item-diff-badges {
@@ -950,54 +989,24 @@ label.weapon-set-invalid {
   border-radius: 4px;
 }
 
-.item-pool-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.pool-add-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-
 .item-pool-list {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.25rem;
   margin: 0;
   padding: 0;
   list-style: none;
+  max-height: 19.25rem;
+  overflow-y: auto;
 }
 
 .item-pool-row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.35rem 0.5rem;
+  padding: 0.15rem 0.35rem;
   background: var(--panel-2);
   border: 1px solid var(--border);
   border-radius: 4px;
-}
-
-.item-pool-info {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.item-pool-badge {
-  padding: 0.05rem 0.35rem;
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  color: var(--muted);
-  font-size: 0.75rem;
 }
 
 pre {
@@ -1054,18 +1063,21 @@ td {
   gap: 0.3rem;
 }
 
-.tree-jewels-panel {
-  min-width: 22rem;
-  padding: 0.6rem;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-}
-
 .tree-stage {
   position: relative;
   flex: 1;
   min-height: 0;
+}
+
+/* The PoE 2 allocation mode band of upstream at the bottom of the tree. */
+.tree-alloc-mode-band {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 0.1rem 0.15rem;
+  color: #fff;
+  pointer-events: none;
 }
 
 .tree-empty {
@@ -1094,41 +1106,14 @@ td {
   gap: 0.5rem;
 }
 
-.power-legend {
-  display: flex;
-  gap: 0.6rem;
-  margin: 0;
-  padding: 0;
-  font-size: 0.8rem;
-  list-style: none;
-}
-
-.power-legend li {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-}
-
-.power-swatch {
-  display: inline-block;
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 50%;
-}
-
+/* The drawer of upstream TreeTab.lua under the bar: a 700 px list with its label above it. */
 .power-report {
-  position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
-  width: min(440px, 45%);
-  max-height: calc(100% - 1rem);
-  padding: 0.5rem;
-  background: var(--panel-2);
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  gap: 0.2rem;
+  width: min(700px, 100%);
+  height: 194px;
+  padding: 0.2rem 0.5rem 0.3rem;
   font-size: 0.85rem;
 }
 
@@ -1138,13 +1123,27 @@ td {
   gap: 0.5rem;
 }
 
+.power-report-label {
+  margin: 0;
+}
+
+.power-report-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
 .power-report-sort {
   margin-left: auto;
 }
 
 .power-report table {
   display: block;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  border: 1px solid var(--border);
   border-collapse: collapse;
 }
 
@@ -1192,14 +1191,21 @@ td {
   border-color: #d9534f;
 }
 
-.tree-tooltip {
+/* The node tooltip and, to its right, the box of the skills that the node grants. */
+.tree-tooltip-group {
   position: absolute;
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  pointer-events: none;
+}
+
+.tree-tooltip {
   max-width: 320px;
   padding: 0.4rem 0.6rem;
   background: var(--panel-2);
   border: 1px solid var(--accent);
   border-radius: 4px;
-  pointer-events: none;
 }
 
 .tree-diff {
@@ -1248,15 +1254,6 @@ td {
 
 .tree-tooltip:has(> .tree-tooltip-jewel) > .tree-tooltip-body {
   padding: 0.35rem 0.6rem;
-}
-
-.tree-annotation-source {
-  margin-top: 0.25rem;
-  color: #ff9f1c;
-}
-
-.tree-annotation-timeless {
-  border-top-color: #a55eea;
 }
 
 .diff-pos {
@@ -1340,48 +1337,24 @@ td {
   font-variant-numeric: tabular-nums;
 }
 
-.notes-toolbar,
-.notes-color-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-}
-
-.notes-text {
-  display: grid;
-  max-height: 65vh;
-  min-height: 16rem;
-  overflow-y: auto;
+.point-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.15rem 0.45rem;
   border: 1px solid var(--border);
-  background: var(--panel);
+  border-radius: 4px;
+  background: var(--bg);
+  font-size: 0.85rem;
+  white-space: nowrap;
 }
 
-/* The text area lies over the colored text. Both must wrap the text at the same places. */
-.notes-text > pre,
-.notes-text > textarea {
-  grid-area: 1 / 1;
-  margin: 0;
-  padding: 0.5rem;
-  overflow: hidden;
-  border: 0;
-  background: transparent;
-  color: #fff;
-  font: inherit;
-  letter-spacing: normal;
-  line-height: 1.4;
-  overflow-wrap: break-word;
-  resize: none;
-  tab-size: 4;
-  white-space: pre-wrap;
+.point-summary-button {
+  cursor: pointer;
 }
 
-.notes-text > textarea {
-  color: transparent;
-  caret-color: #fff;
-}
-
-.notes-code {
-  opacity: 0.55;
+.point-summary-ascendancy {
+  margin-left: 0.35rem;
 }
 
 .custom-mod-add-group {
@@ -1601,26 +1574,35 @@ td {
 .builds-list {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  max-height: 50vh;
   margin: 0;
   padding: 0;
+  overflow-y: auto;
   list-style: none;
+  border: 1px solid var(--border);
 }
 
-.builds-list li {
+/* The two columns of upstream `BuildListControl`: the name, and the level and class. */
+.builds-list > [role="option"] {
   display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.5rem;
+  padding: 0.2rem 0.4rem;
+  border-bottom: 1px solid var(--border);
+  cursor: default;
 }
 
-.builds-list li[data-kind="folder"] .builds-row > span::before {
-  content: "📁 ";
+.builds-list > [role="option"] > span:first-child {
+  flex: 1;
+  overflow-wrap: anywhere;
 }
 
-.builds-row,
+.builds-list > [aria-selected="true"] {
+  background: var(--border);
+}
+
 .builds-entry-form,
 .builds-toolbar,
-.builds-new-folder,
+.builds-files,
 .builds-path {
   display: flex;
   flex-wrap: wrap;
@@ -1634,21 +1616,27 @@ td {
   border: 1px solid var(--border);
 }
 
-.builds-path {
+.builds-entry-form p {
   flex-basis: 100%;
+  margin: 0;
 }
 
 .builds-path [aria-current="true"] {
   font-weight: bold;
 }
 
-.builds-row > span {
+.builds-search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.builds-search input {
   flex: 1;
-  overflow-wrap: anywhere;
 }
 
 /* Upstream greys the label of a cut entry until the paste. */
-.builds-list li[data-cut="true"] .builds-row > span {
+.builds-list > [data-cut="true"] > span:first-child {
   color: #c0b0b0;
 }
 
@@ -1663,13 +1651,6 @@ td {
   font-family: monospace;
 }
 
-.gem-fields {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
-}
-
 .gem-field {
   display: inline-flex;
   align-items: center;
@@ -1680,12 +1661,6 @@ td {
   width: 4.5rem;
 }
 
-.gem-part {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
 .confirm-new-group {
   display: inline-flex;
   gap: 0.35rem;
@@ -1694,30 +1669,6 @@ td {
 button.danger {
   border-color: var(--danger);
   color: var(--danger);
-}
-
-.mastery-panel {
-  position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  width: min(320px, 90%);
-  max-height: calc(100% - 1.5rem);
-  overflow-y: auto;
-  padding: 0.75rem;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.mastery-panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
 }
 
 .mastery-options {
@@ -1740,12 +1691,6 @@ button.danger {
 .mastery-option[aria-pressed="true"] {
   border-color: var(--accent);
   color: var(--accent);
-}
-
-.mastery-panel-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
 }
 
 .mastery-option-preview {
@@ -1799,17 +1744,6 @@ button.danger {
   color: var(--accent);
 }
 
-.item-row.inactive .item-select {
-  opacity: 0.65;
-}
-
-.item-flask-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0 0.25rem;
-}
-
 .item-controls {
   display: flex;
   flex-direction: column;
@@ -1859,74 +1793,6 @@ button.danger {
   font-size: 0.8rem;
 }
 
-.mod-range-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-
-.mod-range-row {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  font-size: 0.85rem;
-}
-
-.mod-range-control {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.mod-range-control input[type="range"] {
-  flex: 1;
-}
-
-.mod-range-percent {
-  min-width: 3ch;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
-.spirit-badge {
-  margin-left: 0.35rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.sidebar-flasks {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.sidebar-flasks .check {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.85rem;
-}
-
-/* The name of a gem that has no enabled control to focus. */
-.gem-name {
-  margin-left: 0.4rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  cursor: default;
-}
-
-.gem-remove {
-  margin-left: 0.35rem;
-  padding: 0.1rem 0.45rem;
-  font-size: 0.85rem;
-}
-
 .set-controls,
 .weapon-swap,
 .set-selector-bar,
@@ -1948,24 +1814,6 @@ button.danger {
   font-size: 0.85rem;
 }
 
-.jewel-sockets {
-  display: grid;
-  gap: 0.4rem;
-  max-height: 10rem;
-  overflow-y: auto;
-}
-
-.jewel-sockets h2 {
-  margin: 0;
-}
-
-.jewel-socket {
-  align-items: center;
-  display: flex;
-  gap: 0.75rem;
-  justify-content: space-between;
-}
-
 .stat-delta {
   margin-left: 0.4rem;
   font-size: 0.8rem;
@@ -1979,63 +1827,6 @@ button.danger {
   color: var(--danger);
 }
 
-.baseline-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.baseline-picker {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-/* A long build name stays inside the sidebar. */
-.sidebar-compare .baseline-chip,
-.sidebar-compare .baseline-picker {
-  flex-wrap: wrap;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.sidebar-compare .baseline-chip {
-  border-radius: 8px;
-}
-
-.baseline-picker select {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.baseline-error {
-  margin: 0;
-  padding: 0.15rem 0.5rem;
-}
-
-.gem-picker {
-  display: grid;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-}
-
-.gem-rank-controls {
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.rank-chips {
-  display: inline-flex;
-  gap: 0.25rem;
-}
-
-.rank-chips button[aria-pressed="true"] {
-  background: #252a36;
-  border-color: var(--accent);
-  color: var(--accent);
-  font-weight: 600;
-}
-
 .gem-list {
   display: grid;
   gap: 0.25rem;
@@ -2044,30 +1835,6 @@ button.danger {
   max-height: 16rem;
   overflow-y: auto;
   padding: 0;
-}
-
-.gem-dot {
-  border-radius: 50%;
-  display: inline-block;
-  height: 0.6rem;
-  margin-right: 0.4rem;
-  width: 0.6rem;
-}
-
-.gem-dot-str {
-  background: #c0392b;
-}
-
-.gem-dot-dex {
-  background: #27ae60;
-}
-
-.gem-dot-int {
-  background: #2980b9;
-}
-
-.gem-dot-none {
-  background: #999;
 }
 
 .item-card {
@@ -2238,8 +2005,7 @@ button.danger {
   color: var(--accent);
 }
 
-.stat-row[data-selected="true"],
-.stat-inspector tr[data-selected="true"] {
+.stat-row[data-selected="true"] {
   background: rgba(212, 175, 55, 0.12);
 }
 
@@ -2255,32 +2021,66 @@ button.danger {
   margin: 0;
 }
 
-.calcs-effect-lists {
-  display: grid;
-  gap: 0.25rem;
-  margin: 0 0 0.75rem;
+.calc-breakdown-popup {
+  position: fixed;
+  z-index: 60;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  max-height: 100vh;
+  overflow-y: auto;
+  padding: 4px 6px;
+  background: var(--panel);
+  border: 2px solid #55aa55;
+  box-sizing: border-box;
 }
 
-.calcs-effect-lists div {
-  display: flex;
-  gap: 0.5rem;
+.calc-breakdown-popup[data-pinned="true"] {
+  border-color: #40ff40;
 }
 
-.calcs-effect-lists dt {
-  color: var(--muted);
+.calc-breakdown-part + .calc-breakdown-part {
+  margin-top: 8px;
 }
 
-.calcs-effect-lists dd {
-  margin: 0;
+.breakdown-cell-tooltip {
+  position: fixed;
+  z-index: 80;
+  padding: 4px 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+  pointer-events: none;
+  white-space: nowrap;
 }
 
-.full-dps-skills {
-  margin-bottom: 1rem;
-}
-
-.full-dps-skills summary {
-  cursor: pointer;
+.breakdown-cell-tooltip-title {
   font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.breakdown-cell-tooltip-item,
+.breakdown-cell-tooltip-node {
+  padding: 0;
+  white-space: normal;
+}
+
+.passive-node-preview {
+  width: 304px;
+  background: var(--panel);
+  border: 2px solid var(--text);
+  box-sizing: border-box;
+}
+
+.passive-node-preview-canvas {
+  display: block;
+  width: 300px;
+  height: 300px;
+}
+
+.passive-node-preview-label {
+  padding: 2px 4px;
+  font-size: 0.78rem;
+  text-align: center;
 }
 
 /* It stays in view, as a cell far down the tab opens it. */
@@ -2365,24 +2165,46 @@ button.danger {
 
 .calc-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
+}
+
+.calc-label-col {
+  width: 134px;
 }
 
 .calc-table th,
 .calc-table td {
-  padding: 0.1rem 0.5rem 0.1rem 0;
+  padding: 1px 4px;
   text-align: left;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.calc-table td {
+  border-left: 1px solid var(--border);
+}
+
+.calc-table td[data-active="true"] {
+  outline: 1px solid #40ff40;
+  outline-offset: -1px;
 }
 
 .calc-table th[scope="row"] {
-  width: 9.5rem;
+  width: 134px;
+  text-align: right;
+  padding-right: 4px;
 }
 
-.calc-table th[scope="row"]:not([data-tone]) {
+.calc-table th[scope="row"]:not([data-tone]):not([data-search-match="true"]) {
   color: var(--muted);
+}
+
+.calcs-skill-details-table td {
+  overflow: visible;
 }
 
 .breakdown-table {
@@ -2391,11 +2213,25 @@ button.danger {
   font-size: 0.85rem;
 }
 
+.breakdown-table-fit {
+  width: auto;
+}
+
 .breakdown-table th,
 .breakdown-table td {
-  padding: 0.25rem 0.5rem;
+  padding: 0.2rem 0.45rem;
   border-bottom: 1px solid var(--border);
   text-align: left;
+  white-space: nowrap;
+}
+
+.breakdown-table-fit td[data-align="right"] {
+  text-align: right;
+}
+
+.breakdown-table-fit td[data-interactive="true"]:hover {
+  outline: 1px solid #40ff40;
+  outline-offset: -1px;
 }
 
 .breakdown-lines {
@@ -2486,22 +2322,6 @@ button.danger {
   font-size: 0.85rem;
 }
 
-.craft-chip-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-}
-
-.craft-chip {
-  padding: 0.15rem 0.45rem;
-  font-size: 0.78rem;
-}
-
-.craft-chip-active {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
 .craft-picker-list,
 .craft-mod-list {
   display: flex;
@@ -2528,15 +2348,6 @@ button.danger {
 
 .craft-mod-text {
   flex: 1;
-}
-
-.craft-tag {
-  padding: 0.05rem 0.35rem;
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  color: var(--muted);
 }
 
 .picker-row {
@@ -2609,30 +2420,51 @@ button.danger {
   padding-left: 1rem;
 }
 
-.loadout-pickers {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.loadouts-select {
+  max-width: 12rem;
+}
+
+.loadout-manage-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.loadout-manage-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-height: 11rem;
+  max-height: 16rem;
+  margin: 0.4rem 0;
+  padding: 0.25rem;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+}
+
+.loadout-row-button,
+.monster-row-button {
+  width: 100%;
+  text-align: left;
+}
+
+.loadout-manage-list li.selected .loadout-row-button,
+.monster-library-list li.selected .monster-row-button {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.loadout-dialog-form {
+  display: flex;
+  flex-direction: column;
   gap: 0.5rem;
 }
 
-.loadout-presets h3 {
-  margin: 0;
-}
-
-.loadout-presets ul {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
+.loadout-help ol {
   margin: 0.4rem 0;
-  padding: 0;
-  list-style: none;
-}
-
-.loadout-presets li,
-.loadout-preset-form {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
+  padding-left: 1.25rem;
 }
 
 .anoint-ranked-option {
@@ -2678,18 +2510,6 @@ button.danger {
   min-width: 0;
 }
 
-.tree-compare-bar {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.tree-compare-legend {
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-
 .compare-added {
   color: #3fd07a;
 }
@@ -2698,132 +2518,16 @@ button.danger {
   color: #f97316;
 }
 
-.affix-picker-body,
 .cluster-crafter-body {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
 }
 
-.affix-pool-summary {
-  font-size: 0.85rem;
-}
-
-.affix-slot-counter {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.affix-filter-bar {
-  align-items: center;
-}
-
-.affix-group-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  max-height: 220px;
-  overflow-y: auto;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.affix-group-row {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.35rem 0.45rem;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.02);
-}
-
-.affix-group-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.85rem;
-}
-
-.affix-group-label {
-  font-weight: 600;
-}
-
-.affix-group-tags {
-  font-size: 0.75rem;
-}
-
-.affix-on-item {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.affix-group-controls {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.affix-group-controls select {
-  flex: 1;
-  min-width: 0;
-}
-
 .cluster-preview-wrap {
   display: flex;
   justify-content: center;
   padding-top: 0.25rem;
-}
-
-.doll-cell {
-  position: relative;
-  display: flex;
-  min-width: 0;
-}
-
-.doll-cell > .doll-slot {
-  flex: 1;
-}
-
-.doll-strip .doll-cell {
-  flex: 1 1 70px;
-  min-height: 44px;
-}
-
-.doll-gear-sockets {
-  position: absolute;
-  right: 2px;
-  bottom: 2px;
-  display: flex;
-  gap: 2px;
-}
-
-.doll-gear-socket {
-  width: 14px;
-  height: 14px;
-  padding: 0;
-  border: 1px solid #6b7a8f;
-  border-radius: 50%;
-  font-size: 8px;
-  line-height: 1;
-}
-
-.doll-gear-socket-empty {
-  background: transparent;
-  border-style: dashed;
-  color: var(--muted, #888);
-}
-
-.doll-gear-socket-filled {
-  background: #3d4f66;
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.doll-gear-socket[aria-pressed="true"] {
-  outline: 1px solid var(--accent);
 }
 
 .item-diff-section + .item-diff-section {
@@ -2834,44 +2538,28 @@ button.danger {
   margin: 0.25rem 0;
 }
 
-/* Gem names in the classic PoB attribute colors. */
+/* Gem names in the classic PoB attribute colors. `--gem-color` also colors other parts. */
 .gem-color-str {
-  color: #e05555;
+  --gem-color: #e05555;
+  color: var(--gem-color);
 }
 
 .gem-color-dex {
-  color: #55cc66;
+  --gem-color: #55cc66;
+  color: var(--gem-color);
 }
 
 .gem-color-int {
-  color: #6699ff;
+  --gem-color: #6699ff;
+  color: var(--gem-color);
 }
 
 .gem-color-none {
-  color: var(--text);
+  --gem-color: var(--text);
+  color: var(--gem-color);
 }
 
 /* Gem hover card: optional PoE 2 art banner above the tooltip details. */
-.skill-group li {
-  position: relative;
-}
-
-.skill-group li.warn > label,
-.skill-group li.warn > .gem-name,
-.skill-group li.warn > .gem-fields,
-.skill-group li.warn > .muted,
-.skill-group li.warn > .gem-remove {
-  opacity: 0.6;
-}
-
-.skill-group li > .gem-hover-preview {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  z-index: 20;
-  pointer-events: none;
-}
-
 .gem-hover-art {
   position: relative;
 }
@@ -2893,45 +2581,67 @@ button.danger {
   font-weight: 600;
 }
 
-.gem-tooltip-tags {
-  color: var(--muted);
-}
-
-.gem-tooltip-req {
-  color: #c8c8c8;
-}
-
-.gem-tooltip-effect {
-  border-top: 1px solid var(--border);
-  margin-top: 0.3rem;
-  padding-top: 0.3rem;
-}
-
-.gem-tooltip-effect-name,
-.gem-tooltip-subhead {
+.gem-tooltip-effect-name {
   color: var(--accent);
   font-size: 0.8rem;
   margin: 0.2rem 0 0.1rem;
 }
 
 .gem-tooltip-lines {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+  overflow-wrap: anywhere;
 }
 
-.gem-tooltip-lines li {
-  overflow-wrap: anywhere;
+.gem-tooltip-lines p {
+  margin: 0.1rem 0;
+}
+
+.gem-tooltip-italic {
+  font-style: italic;
+}
+
+.gem-tooltip-separator {
+  margin: 0.3rem 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+/* Upstream color codes of gem tooltip text. */
+.gem-tooltip-lines [data-color="label"] {
+  color: var(--muted);
+}
+
+.gem-tooltip-lines [data-color="magic"] {
+  color: #8888ff;
+}
+
+.gem-tooltip-lines [data-color="unsupported"] {
+  color: var(--stat-negative);
+}
+
+.gem-tooltip-lines [data-color="warning"] {
+  color: #ff9922;
+}
+
+.gem-tooltip-lines [data-color="unique"] {
+  color: #af6025;
+}
+
+.gem-tooltip-lines [data-color="description"] {
+  color: #baad85;
+}
+
+.gem-tooltip-lines [data-color="negative"] {
+  color: #dd0022;
+}
+
+.gem-tooltip-lines [data-color="tip"] {
+  color: #80a080;
 }
 
 /* Passive point budgets: over-budget counts show in red like upstream. */
 .point-summary-over {
   color: var(--danger);
   font-weight: 600;
-}
-
-.tree-reset {
-  display: flex;
 }
 
 /* Inline confirm step of destructive actions. */
@@ -2944,39 +2654,6 @@ button.danger {
 .confirm-danger {
   border-color: var(--danger);
   color: var(--danger);
-}
-
-.skill-main-badge {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.skill-group-paste {
-  align-items: center;
-  display: flex;
-  gap: 0.5rem;
-  margin: 0.4rem 0;
-}
-
-/* Active checkbox on an equipped flask or charm of the paper doll. */
-.doll-active-toggle {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 12px;
-  height: 12px;
-  margin: 0;
-  cursor: pointer;
-}
-
-.doll-slot-inactive {
-  opacity: 0.45;
-  filter: grayscale(0.6);
-}
-
-.doll-slot-inactive:hover,
-.doll-slot-inactive:focus-visible {
-  opacity: 0.75;
 }
 
 .item-pool-toolbar {
@@ -3002,13 +2679,14 @@ button.danger {
   opacity: 1;
 }
 
-/* Fixed beside the sidebar: no layout shift, no clipping, and no blocked clicks. */
+/* Fixed beside the sidebar, level with the stat. A hover breakdown blocks no clicks; a pinned one
+   takes the pointer, so it scrolls. */
 .sidebar-breakdown-popover {
   position: fixed;
   z-index: 40;
-  width: 300px;
-  max-height: 320px;
-  overflow: hidden;
+  max-width: calc(100vw - 316px);
+  max-height: calc(100vh - 16px);
+  overflow: auto;
   padding: 0.5rem 0.6rem;
   border: 1px solid var(--border);
   border-radius: 4px;
@@ -3018,44 +2696,13 @@ button.danger {
   pointer-events: none;
 }
 
-.sidebar-breakdown-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  color: var(--accent);
+.sidebar-breakdown-popover[data-pinned="true"] {
+  border-color: var(--accent);
+  pointer-events: auto;
 }
 
-.sidebar-breakdown-formula {
-  margin-top: 0.2rem;
-}
-
-.sidebar-breakdown-lines {
-  margin: 0.35rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.sidebar-breakdown-lines li {
-  display: flex;
-  gap: 0.5rem;
-  white-space: nowrap;
-}
-
-.sidebar-breakdown-value {
-  flex: none;
-  min-width: 4.5rem;
-  font-family: monospace;
-  text-align: right;
-}
-
-.sidebar-breakdown-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.sidebar-breakdown-more {
-  margin-top: 0.3rem;
-  font-style: italic;
+.sidebar-breakdown-popover h3 {
+  margin: 0 0 0.25rem;
 }
 
 /* Compact controls of the top bar, the sidebar tabs, and the tree bar. They come last, so the
@@ -3077,7 +2724,7 @@ button.danger {
   flex-shrink: 0;
 }
 
-.app-header > .build-name,
+.app-header > .header-build-name,
 .app-header > .header-editors,
 .header-editors > label.header-field {
   flex-shrink: 1;
@@ -3103,13 +2750,11 @@ button.danger {
 
 .tree-toolbar button,
 .tree-toolbar select,
-.tree-toolbar input,
-.tree-jewels > summary {
+.tree-toolbar input {
   padding: 0.15rem 0.45rem;
 }
 
 .sidebar-tab-row button {
-  flex: 1;
   padding: 0.2rem 0.3rem;
 }
 
@@ -3134,8 +2779,217 @@ button.danger {
   gap: 0.25rem;
 }
 
-.monster-details {
-  display: block;
+/* "Main Skill:" over a list of the full width of the sidebar. */
+.main-skill-field {
+  position: relative;
+}
+
+.main-skill-label {
+  display: grid;
+  gap: 0.15rem;
+  font-size: 0.85rem;
+}
+
+/* The minion list and its library button on one row (178 and 120 px upstream). */
+.minion-choice-row {
+  display: grid;
+  grid-template-columns: 178fr 120fr;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+/* Upstream draws a gap of 6 px between two blocks of stats. */
+.stat-actor dl + dl {
+  margin-top: 0.4rem;
+}
+
+.stat-actor-title,
+.skill-disabled {
+  margin: 0.4rem 0 0.2rem;
+  font-size: 0.9rem;
+  font-weight: normal;
+}
+
+/* Upstream's "N Warnings" line under the stat list. Its hover shows the warnings above it. */
+.sidebar-warnings {
+  position: relative;
+  flex: none;
+  padding: 0.2rem 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.sidebar-warnings-count {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--stat-negative);
+  font: inherit;
+}
+
+.sidebar-warnings-list {
+  position: absolute;
+  bottom: 100%;
+  left: 0.5rem;
+  z-index: 30;
+  width: max-content;
+  max-width: 40rem;
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel);
+}
+
+.modal.modal-monster-library {
+  width: min(56rem, 96vw);
+  max-width: 96vw;
+}
+
+.monster-library-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.15fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.monster-library-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.monster-library-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.monster-library-col-head h3 {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.monster-library-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  height: 15rem;
+  margin: 0;
+  padding: 0.25rem;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+}
+
+.monster-search-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.monster-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem;
+}
+
+.monster-filter-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.monster-filter-flags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.monster-category-checks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.monster-stats-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.monster-stats-banner {
+  padding: 0.35rem 0.5rem;
+  font-weight: 600;
+  text-align: center;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+}
+
+.monster-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.monster-stat-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.25rem 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+}
+
+.monster-stat-box-wide {
+  grid-column: 1 / -1;
+}
+
+.monster-stat-box-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.monster-stat-box-value {
+  min-height: 1.15em;
+  font-size: 0.85rem;
+}
+
+.monster-gem-level {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.monster-gem-level input {
+  width: 4rem;
+}
+
+.monster-spawns h4 {
+  margin: 0 0 0.2rem;
+  font-size: 0.85rem;
+}
+
+.monster-spawn-list {
+  height: 4.5rem;
+  margin: 0;
+  padding: 0.25rem 0.4rem;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+  font-size: 0.82rem;
+}
+
+.monster-library-note {
+  margin: 0.25rem 0;
+  text-align: center;
 }
 
 .tree-toolbar .node-power {
@@ -3144,27 +2998,6 @@ button.danger {
 
 .tree-toolbar .tree-spec-row {
   gap: 0.3rem 0.5rem;
-}
-
-/* Popovers open upward from the bar, not from their button, so they fit when the bar wraps. */
-.tree-jewels-panel {
-  position: absolute;
-  bottom: calc(100% + 0.4rem);
-  z-index: 20;
-  max-width: calc(100% - 1rem);
-  right: 0.5rem;
-}
-
-.tree-jewels > summary {
-  list-style: none;
-  cursor: pointer;
-  background: var(--panel-2);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-}
-
-.tree-jewels > summary::-webkit-details-marker {
-  display: none;
 }
 
 .toast-stack {

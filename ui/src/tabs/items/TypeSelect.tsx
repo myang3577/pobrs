@@ -23,7 +23,7 @@ function TypeSelect({ label, types, value, onChange }: TypeSelectProps): JSX.Ele
         onChange(event.target.value);
       }}
     >
-      <option value="">All types</option>
+      <option value="">Any type</option>
       {types.map((entry) => (
         <option key={entry} value={entry}>
           {entry}

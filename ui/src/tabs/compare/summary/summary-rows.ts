@@ -9,9 +9,8 @@
 
 import type { BaselineStats, StatDelta } from "../../../stats/stat-delta";
 import type { BuildView, StatMap } from "../../../backend/types";
+import { mergedStats, snapshotStats } from "../../../stats/merged-stats";
 import type { SidebarRow } from "../../../backend/types/calcs";
-import { mergedStats } from "../../../stats/merged-stats";
-import { snapshotStats } from "../../../state/use-baseline-comparison";
 import { statDelta } from "../../../stats/stat-delta";
 
 interface SummaryRow {
@@ -42,9 +41,8 @@ function isShown(row: SidebarRow): boolean {
 
 /** The non-empty stat blocks of the minion when either main skill has a minion, else the player. */
 function blocksOf(build: BuildView, minion: boolean): readonly (readonly SidebarRow[])[] {
-  const sections = minion ? build.sidebar.minion : build.sidebar.player;
-  return sections
-    .flatMap((section) => section.blocks)
+  const blocks = minion ? (build.sidebar.minion ?? []) : build.sidebar.player;
+  return blocks
     .map((block) => block.filter((row) => isShown(row)))
     .filter((block) => block.length > 0);
 }
@@ -114,7 +112,8 @@ function summaryBlocks(
   primary: BuildView,
   compared: BuildView,
 ): readonly (readonly SummaryRow[])[] {
-  const minion = primary.sidebar.minion.length > 0 || compared.sidebar.minion.length > 0;
+  const minion =
+    (primary.sidebar.minion ?? []).length > 0 || (compared.sidebar.minion ?? []).length > 0;
   const ownBlocks = blocksOf(primary, minion);
   const otherBlocks = blocksOf(compared, minion);
   const context: BuildRowContext = {

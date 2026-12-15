@@ -13,7 +13,7 @@ import {
 } from "../../../backend/mock-build/item-controls";
 import { compatibleSlotsForItem } from "../../../header/item-slots";
 import { createDeferred } from "../../../testing/test-support";
-import { equipmentSlots } from "../doll/slots/equipment-slots";
+import { equipmentSlots } from "../slots/equipment-slots";
 import { poolElement } from "./pool-fixture";
 import { poolPreviewSlots } from "./pool-slot";
 
@@ -35,8 +35,10 @@ function makePoolItem({ game, id, raw }: PoolItemSpec): BuildItemView {
     controls: parseMockItemControls(game, raw),
     craft_state,
     equipped_slot: null,
+    first_equipped: null,
     id,
     is_jewel: false,
+    name: `${craft_state.name}, ${craft_state.base_name}`,
     raw,
     title: `${craft_state.name} — ${craft_state.base_name}`,
     used_in_sets: [],
@@ -57,27 +59,22 @@ const SAMPLE_POOL_ITEMS: readonly BuildItemView[] = [
   }),
 ];
 
-function optionValuesOf(label: string): readonly string[] {
-  const select = screen.getByLabelText<HTMLSelectElement>(label);
-  return [...select.options].map((option) => option.value);
-}
-
 function renderPool(
   canEdit: boolean,
-  onDuplicate = vi.fn<(itemId: number) => Promise<boolean>>().mockResolvedValue(true),
+  onSortItems = vi.fn<() => Promise<boolean>>().mockResolvedValue(true),
 ): ReturnType<typeof render> {
   return render(
     poolElement({
       allItems: SAMPLE_POOL_ITEMS,
       canEdit,
       jewelSockets: EMPTY_SOCKETS,
-      onDuplicatePoolItem: onDuplicate,
       onEquipPoolItem: vi.fn<() => Promise<boolean>>().mockResolvedValue(true),
+      onSortItems,
     }),
   );
 }
 
-describe("pool slot filtering, PoE 2 preview slots, and row guards", () => {
+describe("pool preview slots and row guards", () => {
   it("compares PoE 2 Sceptre, Quarterstaff, Talisman, and both rings with free rings first", () => {
     const slots = equipmentSlots("poe2", {
       equipment_slots: [
@@ -118,34 +115,24 @@ describe("pool slot filtering, PoE 2 preview slots, and row guards", () => {
     ]).toStrictEqual([["Weapon 2"], ["Weapon 1"], ["Weapon 1"], ["Ring 2", "Ring 1"]]);
   });
 
-  it("restricts Equip to… options to compatible slots and clears hover card on leave", () => {
+  it("shows hover item card and clears it on leave", () => {
     renderPool(true);
-    expect(optionValuesOf("Equip Titan Cord — Leather Belt to slot")).toStrictEqual(["", "Belt"]);
-    expect(optionValuesOf("Equip Iron Shell — Astral Plate to slot")).toStrictEqual([
-      "",
-      "Body Armour",
-    ]);
-
-    const beltTitleBtn = screen.getByRole("button", { name: "Titan Cord — Leather Belt" });
-    fireEvent.mouseEnter(beltTitleBtn);
+    const beltBtn = screen.getByRole("button", { name: /^Titan Cord, Leather Belt/u });
+    fireEvent.mouseEnter(beltBtn);
     expect(screen.getByLabelText("Item card")).toBeDefined();
-    fireEvent.mouseLeave(beltTitleBtn);
+    fireEvent.mouseLeave(beltBtn);
     expect(screen.queryByLabelText("Item card")).toBeNull();
   });
 
-  it("guards Duplicate double-click and respects disabled editing on title click", async () => {
+  it("guards concurrent toolbar edits and respects disabled editing on double-click", async () => {
     const pending = createDeferred<boolean>();
-    const onDuplicate = vi
-      .fn<(itemId: number) => Promise<boolean>>()
-      .mockReturnValue(pending.promise);
-    const view = renderPool(true, onDuplicate);
+    const onSort = vi.fn<() => Promise<boolean>>().mockReturnValue(pending.promise);
+    const view = renderPool(true, onSort);
 
-    const dupBtn = screen.getByRole<HTMLButtonElement>("button", {
-      name: "Duplicate Titan Cord — Leather Belt",
-    });
-    fireEvent.click(dupBtn);
-    fireEvent.click(dupBtn);
-    expect([dupBtn.disabled, onDuplicate.mock.calls]).toStrictEqual([true, [[1]]]);
+    const sortBtn = screen.getByRole<HTMLButtonElement>("button", { name: "Sort" });
+    fireEvent.click(sortBtn);
+    fireEvent.click(sortBtn);
+    expect([sortBtn.disabled, onSort.mock.calls.length]).toStrictEqual([true, 1]);
     await act(async () => {
       pending.resolve(true);
       await pending.promise;
@@ -153,7 +140,7 @@ describe("pool slot filtering, PoE 2 preview slots, and row guards", () => {
     view.unmount();
 
     renderPool(false);
-    fireEvent.click(screen.getByRole("button", { name: "Titan Cord — Leather Belt" }));
+    fireEvent.doubleClick(screen.getByRole("button", { name: /^Titan Cord, Leather Belt/u }));
     expect(screen.queryByLabelText("Edit pool item text")).toBeNull();
   });
 });

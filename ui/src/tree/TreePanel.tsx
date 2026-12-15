@@ -6,11 +6,13 @@
 /* oxlint-disable react-perf/jsx-no-new-object-as-prop */
 
 import { nodeChoicesOf, removeTattoosOf } from "./choices/tree-choice-edits";
+import type { AllocMode } from "../backend/types";
 import { ClassChangeModal } from "../header/character/ClassChangeModal";
 import { GemTooltipProvider } from "../assets/ui-art/gem-tooltip/GemTooltipProvider";
 import type { JSX } from "react";
 import { TreeTab } from "./TreeTab";
 import type { TreeTabProps } from "./TreeTab";
+import type { TreeVersionControls } from "./toolbar/version/tree-version-controls";
 import type { Workbench } from "../state/use-workbench";
 import { useClassChange } from "../header/character/use-class-change";
 
@@ -24,6 +26,9 @@ interface TreePanelProps {
   readonly compareDiff?: TreeTabProps["compareDiff"];
   /** The jewels of the compared build. Socket tooltips show them. */
   readonly comparedJewels?: TreeTabProps["comparedJewels"];
+  /** Controlled passive allocation mode (`PoE` 2 weapon sets). */
+  readonly allocMode?: AllocMode | undefined;
+  readonly onAllocMode?: ((mode: AllocMode) => void) | undefined;
   /** Search-only footer for Compare Tree (`CompareTab.lua:763-920`). */
   readonly searchOnlyToolbar?: boolean | undefined;
 }
@@ -39,12 +44,31 @@ function evaluatedTreeAnnotations(build: Build | undefined): Build["tree_annotat
   return build.tree_annotations;
 }
 
+/** The tree version drop-down and the convert bar. Absent without game data. */
+function treeVersionControls(
+  build: Build | undefined,
+  edits: Workbench["edits"],
+): TreeVersionControls | undefined {
+  if (build === undefined || build.tree_versions === null) {
+    return undefined;
+  }
+  return {
+    handleConvert: edits.handleConvertTreeSpec,
+    handleConvertAll: (version) => {
+      void edits.handleConvertAllTreeSpecs(version);
+    },
+    versions: build.tree_versions,
+  };
+}
+
 /** The Tree tab of the workbench. */
 function TreePanel({
+  allocMode,
   build,
   workbench,
   compareDiff,
   comparedJewels,
+  onAllocMode,
   searchOnlyToolbar,
 }: TreePanelProps): JSX.Element {
   const classChange = useClassChange(build, workbench.edits.handleChangeClass);
@@ -75,6 +99,8 @@ function TreePanel({
         nodeChoices={nodeChoicesOf(build, workbench.edits, classChange.request)}
         weaponSetNodes={build?.weapon_set_nodes}
         weaponSetCount={build?.weapon_set_count}
+        allocMode={allocMode}
+        onAllocMode={onAllocMode}
         jewelSockets={build?.jewel_sockets}
         jewelItems={build?.jewel_items}
         treeAnnotations={evaluatedTreeAnnotations(build)}
@@ -85,6 +111,7 @@ function TreePanel({
           void workbench.edits.handleResetTree();
         }}
         onRemoveTattoos={removeTattoosOf(build, workbench.edits)}
+        treeVersions={treeVersionControls(build, workbench.edits)}
         hasBuild={build !== undefined}
         savedView={
           build && {

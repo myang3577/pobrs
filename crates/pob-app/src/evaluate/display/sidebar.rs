@@ -7,24 +7,9 @@ use pob_data_gen::display::{
 use serde::Serialize;
 
 use super::actor::Actor;
-use super::breakdowns::supported_breakdown;
+use super::breakdown_index::breakdown_cell;
 use super::warnings;
 use crate::evaluate::{AllocationCounts, UnifiedCalcOutput};
-
-/// The stat that starts a section of the sidebar, and the title of the section. Upstream has gaps
-/// and no titles. A gap without a title here stays a gap.
-const SECTION_STARTS: &[(&str, &str)] = &[
-    ("Str", "Attributes"),
-    ("TotalEHP", "Survivability"),
-    ("Nightguard", "Pools"),
-    ("Spirit", "Pools"),
-    ("Life", "Pools"),
-    ("Evasion", "Defences"),
-    ("FireResist", "Resistances"),
-    ("EffectiveMovementSpeedMod", "Movement"),
-    ("FullDPS", "Full DPS"),
-];
-const FIRST_SECTION: &str = "Offence";
 
 /// Pools that a skill cost can exceed: the name in the warning, and the output with the skills.
 const COST_WARNINGS: &[(&str, &str)] = &[
@@ -56,26 +41,21 @@ const FLAG_WARNINGS: &[(&str, &str)] = &[
     ),
 ];
 
+/// Rows of the stat list of one actor in blocks, with a gap between two blocks. A block has at
+/// least one row.
+pub type SidebarBlocks = Vec<Vec<SidebarRow>>;
+
 /// The sidebar of a build.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct SidebarView {
-    /// Sections of the minion of the main skill. Empty without a minion.
-    pub minion: Vec<SidebarSection>,
-    /// Sections of the player.
-    pub player: Vec<SidebarSection>,
+    /// Rows of the minion of the main skill. `None` without a minion.
+    pub minion: Option<SidebarBlocks>,
+    /// Rows of the player.
+    pub player: SidebarBlocks,
     /// Whether the main skill cannot be used.
     pub skill_disabled: bool,
     /// Problems of the build.
     pub warnings: Vec<String>,
-}
-
-/// A section of the sidebar with at least one row.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct SidebarSection {
-    /// Title.
-    pub title: String,
-    /// Rows in blocks, with a gap between two blocks.
-    pub blocks: Vec<Vec<SidebarRow>>,
 }
 
 /// A row of the sidebar.
@@ -99,7 +79,8 @@ pub struct SidebarRow {
     pub source: Option<String>,
     /// Whether the value is bad, such as a negative resistance or a cost that is too high.
     pub negative: bool,
-    /// Output name of the breakdown of the value.
+    /// Breakdown of the value, with the prefix of the actor, such as `Minion.Life`. `None` when
+    /// no Calcs cell shows the breakdown.
     pub breakdown: Option<String>,
     /// Factor from a difference of the output to the difference that shows.
     pub scale: f64,
@@ -119,11 +100,11 @@ pub fn sidebar_view(
         ..SidebarView::default()
     };
     if let Some(minion) = Actor::minion(output) {
-        view.minion = ActorSidebar::new(data.game, minion).sections(&data.minion_sidebar);
+        view.minion = Some(ActorSidebar::new(data, minion).blocks(&data.minion_sidebar));
         add_warnings(&mut view.warnings, &data.minion_sidebar, &minion);
     }
     let player = Actor::player(output);
-    view.player = ActorSidebar::new(data.game, player).sections(&data.sidebar);
+    view.player = ActorSidebar::new(data, player).blocks(&data.sidebar);
     add_warnings(&mut view.warnings, &data.sidebar, &player);
     let calc_warnings = &output.calc_warnings;
     let later = warnings::aspect_warning(calc_warnings)
@@ -217,6 +198,7 @@ fn shown_value(stat: &DisplayStat, actor: &Actor<'_>) -> Option<f64> {
 }
 
 struct ActorSidebar<'a> {
+    data: &'a DisplayData,
     game: Game,
     actor: Actor<'a>,
     /// `PoE` 1 removes the zeros at the end of a fraction, and shows one decimal place of the
@@ -225,51 +207,36 @@ struct ActorSidebar<'a> {
 }
 
 impl<'a> ActorSidebar<'a> {
-    fn new(game: Game, actor: Actor<'a>) -> Self {
+    fn new(data: &'a DisplayData, actor: Actor<'a>) -> Self {
         Self {
-            game,
+            data,
+            game: data.game,
             actor,
-            strip_zeros: game == Game::Poe1,
+            strip_zeros: data.game == Game::Poe1,
         }
     }
 
-    fn sections(&self, lines: &[DisplayLine]) -> Vec<SidebarSection> {
-        let mut sections = vec![SidebarSection {
-            title: FIRST_SECTION.to_owned(),
-            blocks: vec![Vec::new()],
-        }];
+    /// The rows of the display list `lines`. A gap starts a block; upstream draws no two gaps in
+    /// a row.
+    fn blocks(&self, lines: &[DisplayLine]) -> SidebarBlocks {
+        let mut blocks = vec![Vec::new()];
         for line in lines {
-            self.add_line(&mut sections, line);
-        }
-        for section in &mut sections {
-            section.blocks.retain(|block| !block.is_empty());
-        }
-        sections.retain(|section| !section.blocks.is_empty());
-        sections
-    }
-
-    fn add_line(&self, sections: &mut Vec<SidebarSection>, line: &DisplayLine) {
-        let rows = match line {
-            DisplayLine::Stat(stat) if stat.stat == "SkillDPS" => self.skill_rows(),
-            DisplayLine::Stat(stat) => {
-                start_section(sections, &stat.stat);
-                self.stat_row(stat).into_iter().collect()
-            }
-            DisplayLine::Note(note) => self.note_row(note).into_iter().collect(),
-            DisplayLine::Comparison(_) => Vec::new(),
-            DisplayLine::Gap => {
-                if let Some(section) = sections.last_mut() {
-                    section.blocks.push(Vec::new());
+            let rows = match line {
+                DisplayLine::Stat(stat) if stat.stat == "SkillDPS" => self.skill_rows(),
+                DisplayLine::Stat(stat) => self.stat_row(stat).into_iter().collect(),
+                DisplayLine::Note(note) => self.note_row(note).into_iter().collect(),
+                DisplayLine::Comparison(_) => Vec::new(),
+                DisplayLine::Gap => {
+                    blocks.push(Vec::new());
+                    continue;
                 }
-                return;
+            };
+            if let Some(block) = blocks.last_mut() {
+                block.extend(rows);
             }
-        };
-        if let Some(block) = sections
-            .last_mut()
-            .and_then(|section| section.blocks.last_mut())
-        {
-            block.extend(rows);
         }
+        blocks.retain(|block| !block.is_empty());
+        blocks
     }
 
     fn stat_row(&self, stat: &DisplayStat) -> Option<SidebarRow> {
@@ -285,21 +252,32 @@ impl<'a> ActorSidebar<'a> {
             skill_part: None,
             source: None,
             negative: self.is_negative(stat, value),
-            breakdown: self.breakdown(stat.breakdown.as_deref().unwrap_or(&name)),
+            breakdown: self.breakdown(stat, &name),
             scale: stat.scale.factor(),
             lower_is_better: stat.lower_is_better,
         })
     }
 
-    /// The output whose breakdown explains the output `name`.
-    fn breakdown(&self, name: &str) -> Option<String> {
-        supported_breakdown(self.game, &self.actor.key(name)).map(str::to_owned)
+    /// The breakdown key of the actor, when a Calcs cell shows it or the display stat names one
+    /// (`GetStatBreakdownKey`).
+    fn breakdown(&self, stat: &DisplayStat, name: &str) -> Option<String> {
+        let key = stat.breakdown.as_deref().unwrap_or(name);
+        if key.is_empty() {
+            return None;
+        }
+        let has_breakdown = stat.breakdown.is_some() || breakdown_cell(self.data, key).is_some();
+        has_breakdown.then(|| self.actor.key(key))
     }
 
     fn note(&self, stat: &DisplayStat, value: f64) -> Option<String> {
+        let over_cap_shows = stat
+            .over_cap_stat_cond_func
+            .as_ref()
+            .is_none_or(|condition| condition.holds(value, &self.actor));
         let over_cap = stat
             .over_cap_stat
             .as_ref()
+            .filter(|_| over_cap_shows)
             .and_then(|name| self.actor.number(name))
             .filter(|&over| over > 0.0);
         if let Some(over) = over_cap {
@@ -327,7 +305,7 @@ impl<'a> ActorSidebar<'a> {
         note.cond_func.holds(&self.actor).then_some(())?;
         let value = self.actor.number(&note.label_stat)?;
         Some(SidebarRow {
-            breakdown: self.breakdown(&note.label_stat),
+            breakdown: None,
             // The numeric row of the stat has the stat key, so this label-only row has its own.
             key: format!("{}:{}", self.actor.key(&note.label_stat), note.val),
             label: note.label.clone(),
@@ -355,14 +333,14 @@ impl<'a> ActorSidebar<'a> {
             .enumerate()
             .map(|(index, part)| SidebarRow {
                 key: format!("SkillDPS:{index}"),
-                label: skill_label(part),
+                label: skill_label(self.game, part),
                 color: Some("CUSTOM".to_owned()),
                 text: format.format(part.dps, self.strip_zeros),
                 note: None,
                 skill_part: part.skill_part.clone(),
                 source: part.source.clone(),
                 negative: false,
-                breakdown: self.breakdown("FullDPS"),
+                breakdown: None,
                 scale: 1.0,
                 lower_is_better: false,
             })
@@ -370,30 +348,37 @@ impl<'a> ActorSidebar<'a> {
     }
 }
 
-/// The label of a part of Full DPS: the count of two or more, the name, and the trigger.
-fn skill_label(part: &FullDpsPart) -> String {
+/// The label of a part of Full DPS: the count, the name, and the trigger. `PoE` 1 shows a count of
+/// two or more, and `PoE` 2 a count other than one (`%g`).
+fn skill_label(game: Game, part: &FullDpsPart) -> String {
     let trigger = part
         .trigger
         .as_deref()
         .filter(|trigger| !trigger.is_empty())
         .map_or_else(String::new, |trigger| format!(" ({trigger})"));
-    if part.count >= 2.0 {
-        format!("{}x {}{trigger}", part.count, part.name)
-    } else {
-        format!("{}{trigger}", part.name)
+    let count = match game {
+        Game::Poe1 => (part.count >= 2.0).then(|| part.count.to_string()),
+        Game::Poe2 => ((part.count - 1.0).abs() > f64::EPSILON).then(|| general_number(part.count)),
+    };
+    match count {
+        Some(count) => format!("{count}x {}{trigger}", part.name),
+        None => format!("{}{trigger}", part.name),
     }
 }
 
-/// Starts the section that the stat `name` starts.
-fn start_section(sections: &mut Vec<SidebarSection>, name: &str) {
-    let Some((_, title)) = SECTION_STARTS.iter().find(|(start, _)| *start == name) else {
-        return;
-    };
-    if sections.last().is_some_and(|last| last.title == *title) {
-        return;
+/// `value` with at most six significant digits and no zeros at the end of a fraction, as Lua
+/// formats `%g` for the numbers of a skill count.
+fn general_number(value: f64) -> String {
+    let scientific = format!("{value:.5e}");
+    let exponent = scientific
+        .split_once('e')
+        .and_then(|(_, exponent)| exponent.parse::<i32>().ok())
+        .unwrap_or(0);
+    let places = usize::try_from(5 - exponent).unwrap_or(0);
+    let text = format!("{value:.places$}");
+    if text.contains('.') {
+        text.trim_end_matches('0').trim_end_matches('.').to_owned()
+    } else {
+        text
     }
-    sections.push(SidebarSection {
-        title: (*title).to_owned(),
-        blocks: vec![Vec::new()],
-    });
 }

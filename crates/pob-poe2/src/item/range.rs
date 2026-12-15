@@ -265,7 +265,8 @@ pub fn apply_range(line: &str, range: f64, value_scalar: f64) -> String {
 }
 
 /// Applies a roll like [`apply_range`], with the factor of a corrupted value.
-pub(super) fn apply_corrupted_range(
+#[must_use]
+pub fn apply_corrupted_range(
     line: &str,
     range: f64,
     value_scalar: f64,

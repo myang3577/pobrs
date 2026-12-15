@@ -15,7 +15,7 @@ import { compareWithChanged } from "../test-helpers";
 import { demoBuild } from "../../../backend/mock-demo";
 import { renderLoadedPoe1 } from "../../../testing/test-support";
 
-const ADDED = { groupIndex: 0, level: 18, nameSpec: "Added Fire Damage", quality: 5 };
+const ADDED = { groupIndex: 0, nameSpec: "Added Fire Damage" };
 
 const POE1_MANIFEST: GameAssetManifest = {
   ascendancy_portraits: {},
@@ -69,7 +69,7 @@ describe("skills view of the compare tab", () => {
     await compareWithChanged(client, async (changed) => changed.addGem(ADDED));
     openSkills();
     expect(firstListText(/^Primary gems of /u)).toContain("- Added Fire Damage");
-    expect(firstListText(/^Compared gems of /u)).toContain("+ Added Fire Damage 18/5");
+    expect(firstListText(/^Compared gems of /u)).toContain("+ Added Fire Damage 20/0");
   });
 
   it("highlights the gems that a hovered support supports, in its own group", async () => {

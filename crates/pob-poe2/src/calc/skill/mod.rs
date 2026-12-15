@@ -195,7 +195,8 @@ pub(super) struct EffectScope {
 }
 
 /// Deterministic 32-bit FNV-1a id for a `PoE` 2 skill type name.
-pub(crate) fn skill_type_id(name: &str) -> u32 {
+#[must_use]
+pub fn skill_type_id(name: &str) -> u32 {
     let mut hash: u32 = 0x811c_9dc5;
     for byte in name.as_bytes() {
         hash ^= u32::from(*byte);

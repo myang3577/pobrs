@@ -46,11 +46,12 @@ pub use setup::weapon_sets::{
     FixedWeaponSets, GroupWeaponSets, skill_group_weapon_sets, skill_groups_listed,
 };
 use skill::GemLimits;
-pub(crate) use skill::skill_type_id;
 pub use skill::{
     compatible_support_skill_ids, gem_data, gem_instance_stats, gem_states,
-    group_active_skill_entries, group_display_label, has_global_effect, with_granted_groups,
+    group_active_skill_entries, group_display_label, has_global_effect, skill_type_id,
+    with_granted_groups,
 };
+pub use stat_map::skill_type_name;
 pub use tree::{
     disconnected_nodes, fixed_jewel_radii, node_granted_skills, passive_tree_annotations,
     spec_class, unsupported_stat_lines,
@@ -144,7 +145,7 @@ fn calculate_with(
         game,
         mode: request.mode,
     };
-    let mut queries = ModQueries::new(request);
+    let mut queries = ModQueries::new(request).with_ignore_source_in_conditions();
     offence::calculate(&env, &doc, other_set, &mut out, breakdown, &mut queries);
     items::record_slot_flags(&env, &mut out);
     if request.lists.unpayable_skills {

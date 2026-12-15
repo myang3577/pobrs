@@ -12,15 +12,12 @@ function gem(name: string, level = 20): GemView {
     corruption: null,
     count: 1,
     enabled: true,
+    err_msg: null,
     is_granted: false,
     is_support: name.endsWith("Support"),
     level,
     name_spec: name,
-    part_count: 0,
     quality: 0,
-    skill_mine_count: null,
-    skill_part: null,
-    skill_stage_count: null,
     vaal_skills: [],
   };
 }

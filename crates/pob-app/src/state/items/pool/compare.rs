@@ -4,14 +4,12 @@ use std::cmp::Reverse;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::game_data::BaseItemDef;
 use pob_data_gen::tree::NodeKind;
 use serde::{Deserialize, Serialize};
 
-use super::slot_fit::{accepted_build_slots, is_unique};
-use super::slots::{equipment_slots, equipment_socket};
+use super::slot_fit::{active_set_slots, is_unique};
 use crate::evaluate::{available_workers, evaluate_parallel, stat_deltas};
 use crate::state::AppState;
 use crate::state::edit::{active_spec_mut, not_found};
@@ -285,25 +283,7 @@ impl ItemComparisonSnapshot {
         let Some(item) = self.item(self.item_id) else {
             return Vec::new();
         };
-        let weapon_set = baseline.weapon_set;
-        let mut candidates = equipment_slots(&self.doc, Some(&self.bundle), baseline);
-        candidates.retain(|slot| {
-            let name =
-                equipment_socket(self.doc.game, slot).map_or(slot.as_str(), |(parent, _)| parent);
-            match self.doc.game {
-                Game::Poe1 => pob_poe1::calc::slot_in_active_set(Some(name), weapon_set == 2),
-                Game::Poe2 => pob_poe2::calc::weapon_slot_in_use(name, weapon_set),
-            }
-        });
-        accepted_build_slots(
-            &self.doc,
-            Some(&self.bundle),
-            item,
-            candidates.iter().map(String::as_str),
-        )
-        .into_iter()
-        .map(str::to_owned)
-        .collect()
+        active_set_slots(&self.doc, &self.bundle, item, baseline)
     }
 
     /// Jewel sockets of the passive tree that the jewel fits, with the number that upstream shows.

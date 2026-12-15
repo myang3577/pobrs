@@ -1,7 +1,7 @@
 // Gear socket data for the browser mock.
 
-import type { BuildView, Game, ItemView } from "../../types";
-import { parseGearSocketSlot } from "../../../tabs/items/doll/slots/gear-sockets";
+import type { BuildView, Game, ItemView, SocketLimits } from "../../types";
+import { parseGearSocketSlot } from "../../../tabs/items/slots/gear-sockets";
 import { parseItemDisplay } from "../../../tabs/items/card/item-display";
 
 const MAX_GEAR_SOCKETS = 6;
@@ -82,4 +82,15 @@ function syncMockGearSockets(build: BuildView): BuildView {
   return { ...build, all_items, equipment_slots: [...parents, ...sockets] };
 }
 
-export { gearSocketCountOf, mockGearSocketSlots, syncMockGearSockets };
+/** The `PoE` 1 socket limits of the mock, which has no base socket limits: each base takes 6. */
+function mockSocketLimits(game: Game, sockets: string): SocketLimits | null {
+  if (game !== "poe1") {
+    // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
+    // oxlint-disable-next-line unicorn/no-null
+    return null;
+  }
+  const abyssal = (sockets.match(/A/gu) ?? []).length;
+  return { abyssal, new_color: "R", selectable: MAX_GEAR_SOCKETS - abyssal };
+}
+
+export { gearSocketCountOf, mockGearSocketSlots, mockSocketLimits, syncMockGearSockets };

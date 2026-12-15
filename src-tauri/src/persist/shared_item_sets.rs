@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 
 use super::settings::write_atomic;
-use crate::build_view::item_views::item_title;
+use crate::build_view::items::item_title;
 use crate::{BuildView, DesktopState, run_blocking};
 
 #[derive(Debug, Serialize, Deserialize)]

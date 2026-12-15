@@ -22,12 +22,11 @@ import {
   evaluateSaved,
   evaluateToCompare,
 } from "../build-files/mock-commands";
-import { mockBaseItems, mockRares, mockUniques } from "./base-items";
+import { mockBaseItems, mockRares, mockRunes, mockUniques, mockViscera } from "./base-items";
 import { mockGemRanking, mockGems } from "./gems";
 import type { BuildFileMockContext } from "../build-files/mock-commands";
 import type { SetSnapshots } from "./sets";
 import { createMockCompare } from "../build-files/mock-compare";
-import { mockRunes } from "./item-controls";
 import { parseBuildView } from "../validate/build-view";
 import { recalculate } from "../mock-stats";
 
@@ -188,6 +187,7 @@ type NativeMockCommands = Pick<
   | "listRunes"
   | "listRares"
   | "listUniques"
+  | "listViscera"
   | "rankGems"
 >;
 
@@ -239,6 +239,7 @@ function createNativeMockCommands(context: NativeMockContext): NativeMockCommand
     listRares: async (game: Game) => listLoaded(context, game, mockRares),
     listRunes: async (game: Game) => listLoaded(context, game, mockRunes),
     listUniques: async (game: Game) => listLoaded(context, game, mockUniques),
+    listViscera: async (game: Game) => listLoaded(context, game, mockViscera),
     rankGems: async (input: RankGemsInput) => rankGems(context, input),
   };
 }

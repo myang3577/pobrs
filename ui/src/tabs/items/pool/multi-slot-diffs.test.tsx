@@ -2,19 +2,18 @@
 /* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
 // Test bodies read as one sequence of user steps.
-/* oxlint-disable eslint/max-statements, typescript/prefer-readonly-parameter-types */
+/* oxlint-disable eslint/max-statements */
 
-import type { BuildItemView, IpcClient, TreeJewelSocketView } from "../../../backend/types";
+import type { BuildItemView, IpcClient } from "../../../backend/types";
 import { POE1_XML, importBuild, loadData, openTab, renderApp } from "../../../testing/test-support";
 import { comparisonSections, equipDiffSections } from "../card/slot-diff";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import {
   parseMockItemControls,
   parseMockItemCraftState,
 } from "../../../backend/mock-build/item-controls";
-import { EquipmentSlots } from "../doll/slots/equipment-slots";
-import { poolElement } from "./pool-fixture";
+import { addCustomItem } from "../../../testing/fixtures/items-ui";
 import { poolPreviewSlots } from "./pool-slot";
 
 const SOCKET_SLOTS = ["Belt Abyssal Socket 1", "Belt Abyssal Socket 2"];
@@ -30,8 +29,10 @@ function poolItem(raw: string, equippedSlot: string | null, id: number): BuildIt
     controls: parseMockItemControls("poe1", raw),
     craft_state,
     equipped_slot: equippedSlot,
+    first_equipped: null,
     id,
     is_jewel: craft_state.base_name.endsWith("Jewel"),
+    name: `${craft_state.name}, ${craft_state.base_name}`,
     raw,
     title: `${craft_state.name} — ${craft_state.base_name}`,
     used_in_sets: [],
@@ -63,9 +64,6 @@ function sectionHeadings(diff: HTMLElement): readonly (string | null)[] {
     .getAllByRole("region")
     .map((section) => section.getAttribute("aria-label"));
 }
-
-const POOL_ITEMS: readonly BuildItemView[] = [STYGIAN, SOCKETED_EYE, EYE_JEWEL];
-const NO_SOCKETS: readonly TreeJewelSocketView[] = [];
 
 describe("multi-slot hover stat diffs", () => {
   it("names each change of an item", () => {
@@ -121,37 +119,21 @@ describe("multi-slot hover stat diffs", () => {
     ]);
   });
 
-  it("offers the abyssal sockets of equipped gear in the abyss jewel equip selector", () => {
-    render(
-      <EquipmentSlots.Provider value={SOCKET_SLOTS}>
-        {poolElement({
-          allItems: POOL_ITEMS,
-          canEdit: true,
-          jewelSockets: NO_SOCKETS,
-          onEquipPoolItem: vi.fn<() => Promise<boolean>>().mockResolvedValue(true),
-        })}
-      </EquipmentSlots.Provider>,
-    );
-    const select = screen.getByLabelText<HTMLSelectElement>(
-      "Equip Grim Eye — Murderous Eye Jewel to slot",
-    );
-    expect([...select.options].map((option) => option.value)).toStrictEqual([
-      "",
-      "Belt Abyssal Socket 1",
-      "Belt Abyssal Socket 2",
-    ]);
-  });
-
   it("shows one diff section per ring when hovering a pool ring", async () => {
     await openItemsTab();
     const pool = screen.getByRole("region", { name: "Item and jewel pool" });
-    fireEvent.change(within(pool).getByLabelText("Pool item text"), {
-      target: { value: "Rarity: RARE\nStorm Loop\nIron Ring\n+30 to maximum Life" },
+    await addCustomItem("Rarity: RARE\nStorm Loop\nIron Ring\n+30 to maximum Life");
+    fireEvent.change(screen.getByRole("combobox", { name: "Item in Ring 2" }), {
+      target: { value: "" },
     });
-    fireEvent.click(within(pool).getByRole("button", { name: "Add to pool" }));
+    await vi.waitFor(() => {
+      expect(
+        screen.getByRole<HTMLSelectElement>("combobox", { name: "Item in Ring 2" }).value,
+      ).toBe("");
+    });
 
     fireEvent.mouseEnter(
-      await within(pool).findByRole("button", { name: "Storm Loop — Iron Ring" }),
+      await within(pool).findByRole("button", { name: /^Storm Loop, Iron Ring/u }),
     );
     const diff = await within(pool).findByLabelText("Item stat diff preview");
     expect(sectionHeadings(diff)).toStrictEqual([
@@ -162,41 +144,30 @@ describe("multi-slot hover stat diffs", () => {
 
   it("shows the removal of a worn ring and its other slot on hover", async () => {
     await openItemsTab();
-    const doll = screen.getByRole("group", { name: "Equipment" });
-    fireEvent.mouseEnter(within(doll).getByRole("button", { name: /^Ring 1: Doom Bite/u }));
-    const diff = await within(doll).findByLabelText("Item stat diff preview");
+    fireEvent.mouseEnter(screen.getByRole("combobox", { name: "Item in Ring 1" }));
+    const diff = await within(screen.getByRole("tooltip")).findByLabelText(
+      "Item stat diff preview",
+    );
     expect(sectionHeadings(diff)).toStrictEqual(["Equip in Ring 2", "Remove from Ring 1"]);
   });
 
-  it("previews hovered unique and base rings in both slots with replaced item names", async () => {
+  it("previews a hovered unique ring in compatible slots without slot-filter override", async () => {
     const client = await openItemsTab();
     const compareSpy = vi.spyOn(client, "compareItem");
-    fireEvent.click(screen.getByRole("button", { name: "Browse Uniques" }));
     const uniques = await screen.findByRole("list", { name: "Unique items" });
     fireEvent.mouseEnter(
-      await within(uniques).findByRole("button", { name: /^Kalandra's Touch/u }),
+      await within(uniques).findByRole("button", { name: "Kalandra's Touch, Ring" }),
     );
     const uniqueDiff = await screen.findByLabelText("Item stat diff preview");
     expect(JSON.stringify(compareSpy.mock.lastCall)).toMatch(/Kalandra's Touch.*,null\]$/u);
     expect(sectionHeadings(uniqueDiff)).toStrictEqual(["Equip in Ring 1 (replacing Doom Bite)"]);
 
-    fireEvent.change(screen.getByLabelText("Unique target slot"), { target: { value: "Ring 2" } });
-    fireEvent.mouseEnter(
-      await within(uniques).findByRole("button", { name: /^Kalandra's Touch/u }),
-    );
-    await vi.waitFor(() => {
-      expect(compareSpy.mock.lastCall?.[1]).toBe("Ring 2");
+    fireEvent.change(screen.getByLabelText("Unique slot"), { target: { value: "Ring" } });
+    const kalandraBtn = await within(uniques).findByRole("button", {
+      name: "Kalandra's Touch, Ring",
     });
-
-    fireEvent.click(screen.getByRole("button", { name: "Browse Uniques" }));
-    fireEvent.click(screen.getByRole("button", { name: "Create from Base" }));
-    fireEvent.change(screen.getByLabelText("Search base items"), { target: { value: "Opal" } });
-    const bases = await screen.findByRole("list", { name: "Base items" });
-    fireEvent.mouseEnter(await within(bases).findByRole("button", { name: /^Opal Ring\b/u }));
-    await vi.waitFor(() => {
-      expect(JSON.stringify(compareSpy.mock.lastCall)).toContain("Opal Ring");
-    });
-    const baseDiff = await screen.findByLabelText("Item stat diff preview");
-    expect(sectionHeadings(baseDiff)).toStrictEqual(["Equip in Ring 1 (replacing Doom Bite)"]);
+    fireEvent.mouseEnter(kalandraBtn);
+    expect(compareSpy.mock.lastCall?.[1]).toBeNull();
+    fireEvent.mouseLeave(kalandraBtn);
   });
 });

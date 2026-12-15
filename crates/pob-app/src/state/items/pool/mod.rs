@@ -1,98 +1,34 @@
-//! Non-mutating item equip preview and unequipped item/jewel pool CRUD.
+//! Unequipped item and jewel pool edits, item comparisons, and the equipment slots of a build.
 
 mod compare;
 #[cfg(test)]
 mod compare_tests;
+mod equipped;
 #[cfg(test)]
 mod order_tests;
 mod slot_fit;
 #[cfg(test)]
 mod slot_tests;
 mod slots;
+mod sort;
 #[cfg(test)]
 mod tests;
 
-use pob_core::build_xml::{BuildDocument, RawItem};
+use pob_core::build_xml::RawItem;
 
 pub use self::compare::{ComparedItem, ItemChange, ItemComparison, ItemComparisonSnapshot};
-pub(super) use self::slot_fit::validate_item_slot;
+pub use self::equipped::{EquippedSlot, first_equipped_slots};
+pub(super) use self::slot_fit::{active_set_slots, validate_item_slot};
 pub use self::slot_fit::{compatible_build_item_slots, compatible_item_slots};
 use self::slots::checked_slot;
 pub use self::slots::equipment_slots;
 use super::controls::find_item_ref;
-use super::{
-    apply_item_text_update, assign_item_slot, equip_item_in_doc, new_raw_item, next_item_id,
-    update_equipped_item_in_doc,
-};
-use crate::evaluate::stat_deltas;
+use super::{assign_item_slot, new_raw_item, next_item_id};
+use crate::AppError;
 use crate::state::AppState;
 use crate::state::edit::not_found;
-use crate::state::jewels::is_jewel_text;
-use crate::{AppError, ItemDiffPreview, evaluate_build};
 
 impl AppState {
-    fn preview_item_change(
-        &self,
-        slot: &str,
-        raw_text: &str,
-        apply: impl FnOnce(&mut BuildDocument, &str, &str) -> Result<(), AppError>,
-    ) -> Result<ItemDiffPreview, AppError> {
-        let (trimmed_slot, trimmed_text) = self.entered_slot_and_text(slot, raw_text)?;
-        let doc = self.active_build_ref()?;
-        let bundle = self
-            .bundle(doc.game)
-            .ok_or(AppError::BundleNotLoaded(doc.game))?;
-        let before = evaluate_build(doc, bundle)?;
-        let mut preview_doc = doc.clone();
-        apply(&mut preview_doc, trimmed_slot, &trimmed_text)?;
-        let after = evaluate_build(&preview_doc, bundle)?;
-        Ok(ItemDiffPreview {
-            slot: trimmed_slot.to_owned(),
-            deltas: stat_deltas(&bundle.display, &before, &after),
-        })
-    }
-
-    /// Computes non-mutating headline stat deltas for equipping `raw_text` into `slot`.
-    ///
-    /// Does not modify the active build document or record an undo step.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported, game data for the build's game is not loaded,
-    /// `slot` or `raw_text` is empty, or build evaluation fails.
-    pub fn preview_equip_item(
-        &self,
-        slot: &str,
-        raw_text: &str,
-    ) -> Result<ItemDiffPreview, AppError> {
-        self.preview_item_change(slot, raw_text, |doc, trimmed_slot, trimmed_text| {
-            validate_item_slot(
-                doc,
-                trimmed_slot,
-                &new_raw_item(0, trimmed_text),
-                self.bundle(doc.game),
-            )?;
-            equip_item_in_doc(doc, trimmed_slot, trimmed_text);
-            Ok(())
-        })
-    }
-
-    /// Computes non-mutating stat deltas for updating the equipped item in `slot` in place.
-    ///
-    /// Matches [`Self::update_item_text`]: keeps `mod_ranges`, `variant*`, and `slot.active`.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported, game data is not loaded, `slot` or `raw_text`
-    /// is empty, no item is equipped in `slot`, or evaluation fails.
-    pub fn preview_update_item_text(
-        &self,
-        slot: &str,
-        raw_text: &str,
-    ) -> Result<ItemDiffPreview, AppError> {
-        self.preview_item_change(slot, raw_text, update_equipped_item_in_doc)
-    }
-
     /// Adds an unequipped item (for example a tree jewel or stash item) to the build's item pool.
     ///
     /// Returns the assigned item ID.
@@ -127,18 +63,6 @@ impl AppState {
             assign_item_slot(doc, &slot, item_id);
             Ok(())
         })
-    }
-
-    /// Copies a build item, including its variant selections and legacy roll values.
-    ///
-    /// Returns the ID of the unequipped copy.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if there is no active build, the item is missing, or there are no IDs left.
-    pub fn duplicate_pool_item(&mut self, item_id: u32) -> Result<u32, AppError> {
-        let item = find_item_ref(self.active_build_ref()?, item_id)?.clone();
-        self.add_item_copy(&item)
     }
 
     /// Moves item `item_id` before item `before_id` in the item list, or to its end when
@@ -186,34 +110,6 @@ impl AppState {
             copy.id = id;
             doc.items.push(copy);
             Ok(id)
-        })
-    }
-
-    /// Updates the raw text of any build item by `item_id` in place.
-    ///
-    /// Preserves the item's `id`, keeps `mod_ranges` when modifier line structure is unchanged, and
-    /// clears `variant*` selections when variant lines change. If a socketed jewel is changed to
-    /// non-jewel text, it is removed from tree jewel sockets.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported, `raw_text` is empty, or no item has `item_id`.
-    pub fn update_item_by_id(&mut self, item_id: u32, raw_text: &str) -> Result<(), AppError> {
-        self.recorded(|state| {
-            let trimmed_text = state.entered_item_text(raw_text)?;
-            let doc = state.active_build_mut()?;
-            let item = doc
-                .items
-                .iter_mut()
-                .find(|item| item.id == item_id)
-                .ok_or_else(|| not_found(format_args!("item {item_id}")))?;
-            apply_item_text_update(item, &trimmed_text);
-            if !is_jewel_text(&trimmed_text) {
-                for spec in &mut doc.specs {
-                    spec.sockets.retain(|_, socketed| *socketed != item_id);
-                }
-            }
-            Ok(())
         })
     }
 

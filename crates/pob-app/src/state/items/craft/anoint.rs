@@ -49,13 +49,11 @@ pub(super) fn item_can_anoint(
     raw_text: &str,
     mods: &[TaggedModLine],
     data: Option<&GameDataBundle>,
-    base_changed: bool,
 ) -> bool {
     let base = data.and_then(|bundle| resolve_base(base_name, bundle));
-    let has_talisman_tier = !base_changed
-        && raw_text
-            .lines()
-            .any(|line| line.trim().starts_with("Talisman Tier:"));
+    let has_talisman_tier = raw_text
+        .lines()
+        .any(|line| line.trim().starts_with("Talisman Tier:"));
     if game == Game::Poe1 && is_talisman_poe1(base_name, base, has_talisman_tier) {
         return false;
     }
@@ -167,24 +165,13 @@ pub(super) fn checked_notable<'a>(
     let Some(name) = anoint.notable.as_deref() else {
         return Ok(None);
     };
-    let base_name = patch
-        .base_name
-        .as_deref()
-        .unwrap_or(&editor.properties.base_name);
-    let item_class = patch
-        .base_name
-        .is_none()
-        .then(|| editor.item_class())
-        .flatten();
-    let mods = &editor.properties.mods;
     let can_anoint = item_can_anoint(
         game,
-        base_name,
-        item_class,
+        &editor.properties.base_name,
+        editor.item_class(),
         &editor.current_text(),
-        mods,
+        &editor.properties.mods,
         data,
-        patch.base_name.is_some(),
     );
     if !can_anoint || anoint.slot >= editor.enchant_limit {
         return Err(invalid(format!(

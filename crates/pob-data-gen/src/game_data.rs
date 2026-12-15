@@ -26,7 +26,10 @@ use pob_core::Game;
 use pob_core::mod_scalability::ModScalability;
 use serde::{Deserialize, Serialize};
 
-pub use affixes::{AffixSource, AffixType, CrucibleCatalog, CrucibleMod, ItemAffixDef};
+pub use affixes::{
+    AffixSource, AffixType, CrucibleCatalog, CrucibleMod, EnchantmentCatalog, EnchantmentSourceDef,
+    ItemAffixDef, VestigialModDef,
+};
 pub use boss_skills::{BossSkillDamage, BossSkillDef, BossSkillVersion};
 pub use cluster_jewels::{ClusterJewelDef, ClusterJewelSkillDef};
 pub use config_options::{
@@ -42,7 +45,7 @@ pub use items::{
 pub use minions::{CompanionDef, MinionDef, MonsterCategory, MonsterDef};
 pub use runes::{RuneDef, RuneSlotMods, parse_mod_runes};
 pub use skills::{
-    ConstantStat, GemColor, GemDef, GemListing, MinionItemSource, QualityStatDef, SideBar,
+    ConstantStat, CostDef, GemColor, GemDef, GemListing, MinionItemSource, QualityStatDef, SideBar,
     SkillDef, SkillLevelDef, SkillOrigin, SkillPartDef, StatLevelDef, StatSetDef, SupportedActor,
     SupportedSkills,
 };
@@ -56,6 +59,7 @@ pub use timeless_lut::TimelessLuts;
 pub use uniques::{FoulbornModDef, RareTemplateDef, UniqueItemDef};
 
 use crate::engine_tables::EngineTables;
+use crate::stat_descriptions::StatDescriptions;
 
 /// One `PoE` 2 jewel radius entry in upstream `data.jewelRadii["0_1"]` order, in tree units.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -92,6 +96,9 @@ struct RawGameDataBundle {
     jewel_radii: Vec<JewelRadiusDef>,
     uniques: Vec<UniqueItemDef>,
     rares: Vec<RareTemplateDef>,
+    /// Only `PoE` 1 has Viscera items.
+    #[serde(default)]
+    viscera: Vec<RareTemplateDef>,
     /// Only `PoE` 1 has Foulborn modifiers.
     #[serde(default)]
     foulborn: Vec<FoulbornModDef>,
@@ -99,11 +106,19 @@ struct RawGameDataBundle {
     /// Only `PoE` 1 has Crucible modifiers.
     #[serde(default)]
     crucible: Option<CrucibleCatalog>,
+    /// Only `PoE` 1 has structured enchantments.
+    #[serde(default)]
+    enchantments: EnchantmentCatalog,
+    /// Only `PoE` 1 has vestigial implicit modifiers.
+    #[serde(default)]
+    vestigial_mods: Vec<VestigialModDef>,
     /// Only `PoE` 1 has rare-like uniques.
     #[serde(default)]
     unique_valid_bases: Option<BTreeMap<String, Vec<Vec<String>>>>,
     config_options: Vec<ConfigSection>,
     boss_skills: BTreeMap<String, BossSkillDef>,
+    costs: Vec<CostDef>,
+    stat_descriptions: StatDescriptions,
     mod_scalability: ModScalability,
     #[serde(default)]
     planner_mod_order: PlannerModOrder,
@@ -154,6 +169,9 @@ pub struct GameDataBundle {
     pub uniques: Vec<UniqueItemDef>,
     /// Templates of rare items.
     pub rares: Vec<RareTemplateDef>,
+    /// Viscera items for the Wickerman slots. Only `PoE` 1 has them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub viscera: Vec<RareTemplateDef>,
     /// Foulborn modifiers of the unique items. Only `PoE` 1 has them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub foulborn: Vec<FoulbornModDef>,
@@ -162,6 +180,13 @@ pub struct GameDataBundle {
     /// Crucible modifiers and unique item eligibility tags from `PoE` 1.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub crucible: Option<CrucibleCatalog>,
+    /// Structured enchantments by skill and by source (`Data/Enchantment*.lua`). Only `PoE` 1 has
+    /// them.
+    #[serde(default)]
+    pub enchantments: EnchantmentCatalog,
+    /// Vestigial implicit modifiers (`Data/Vestigial.lua`). Only `PoE` 1 has them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub vestigial_mods: Vec<VestigialModDef>,
     /// Spawn tags of the bases whose modifiers a rare-like unique item can have, by lowercase
     /// title (`validBases` of upstream `data.rareLikeUniques`). Only `PoE` 1 has them.
     pub unique_valid_bases: BTreeMap<String, Vec<Vec<String>>>,
@@ -169,6 +194,10 @@ pub struct GameDataBundle {
     pub config_options: Vec<ConfigSection>,
     /// Boss skills by the value of the `presetBossSkills` option.
     pub boss_skills: BTreeMap<String, BossSkillDef>,
+    /// Resources of skill costs in upstream order (`Data/Costs.lua`).
+    pub costs: Vec<CostDef>,
+    /// Stat description scopes of the skills (`Data/StatDescriptions`).
+    pub stat_descriptions: StatDescriptions,
     /// Roll and magnitude rules of modifier lines.
     pub mod_scalability: ModScalability,
     /// Order of the explicit modifier lines of advanced copies of `PoE` 2 unique items.
@@ -377,12 +406,17 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             jewel_radii: raw.jewel_radii,
             uniques: raw.uniques,
             rares: raw.rares,
+            viscera: raw.viscera,
             foulborn: raw.foulborn,
             item_affixes: raw.item_affixes,
             crucible: raw.crucible,
+            enchantments: raw.enchantments,
+            vestigial_mods: raw.vestigial_mods,
             unique_valid_bases: raw.unique_valid_bases.unwrap_or_default(),
             config_options: raw.config_options,
             boss_skills: raw.boss_skills,
+            costs: raw.costs,
+            stat_descriptions: raw.stat_descriptions,
             mod_scalability: raw.mod_scalability,
             planner_mod_order: raw.planner_mod_order,
             cluster_jewels: raw.cluster_jewels,
@@ -423,6 +457,12 @@ impl GameDataBundle {
             }
             if bundle.tattoos.is_empty() {
                 return Err(format!("no tattoos in {}", path.display()));
+            }
+            if bundle.enchantments.sources.is_empty() {
+                return Err(format!("no enchantments in {}", path.display()));
+            }
+            if bundle.vestigial_mods.is_empty() {
+                return Err(format!("no vestigial_mods in {}", path.display()));
             }
             bundle.timeless = TimelessLuts::new(path.with_file_name("timeless"));
             bundle.timeless.check_tables()?;

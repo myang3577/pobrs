@@ -129,14 +129,9 @@ describe("compare summary", () => {
       sidebar: {
         ...base.sidebar,
         player: [
-          {
-            blocks: [
-              [makeSidebarRow("Life", "Life", "100")],
-              [makeSidebarRow("Armour", "Armour", "50")],
-              [makeSidebarRow("ChaosResist", "Chaos Resistance", "30%")],
-            ],
-            title: "Defences",
-          },
+          [makeSidebarRow("Life", "Life", "100")],
+          [makeSidebarRow("Armour", "Armour", "50")],
+          [makeSidebarRow("ChaosResist", "Chaos Resistance", "30%")],
         ],
       },
       stats: { Armour: 50, ChaosResist: 30, Life: 100 },
@@ -145,12 +140,7 @@ describe("compare summary", () => {
       ...base,
       sidebar: {
         ...base.sidebar,
-        player: [
-          {
-            blocks: [[makeSidebarRow("Life", "Life", "120")], [immune]],
-            title: "Defences",
-          },
-        ],
+        player: [[makeSidebarRow("Life", "Life", "120")], [immune]],
       },
       stats: { ChaosResist: 75, Life: 120 },
     };

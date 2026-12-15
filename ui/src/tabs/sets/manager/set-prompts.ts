@@ -70,12 +70,15 @@ function namePrompt(
   };
 }
 
+const ITEM_SET_DELETE_DETAIL = "This will not delete any items used by the set.";
+
 function deletePrompt(
   kind: SetKind,
   ops: SetOperations,
   set: NamedSetSummary,
 ): Extract<SetPromptInput, { readonly remove: unknown }> {
   return {
+    ...(kind === "item_set" && { detail: ITEM_SET_DELETE_DETAIL }),
     question: `Are you sure you want to delete '${setTitle(set.title)}'?`,
     remove: async () => ops.onDelete(kind, set.id),
     title: `Delete ${SET_NAMES[kind]}`,

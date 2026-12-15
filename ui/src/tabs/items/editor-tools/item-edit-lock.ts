@@ -2,7 +2,22 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { useCallback, useRef, useState } from "react";
-import type { ItemControlHandlers } from "../ItemControls";
+import type { ItemEdits } from "../../../state/edits/item-edits";
+
+/** The edits of the structured controls of the display item. */
+type ItemControlHandlers = Pick<
+  ItemEdits,
+  | "handleAddItemImplicit"
+  | "handleApplyItemAffix"
+  | "handleCorruptItem"
+  | "handleEnchantItem"
+  | "handleSetItemAffixSlot"
+  | "handleSetItemModRange"
+  | "handleSetItemRune"
+  | "handleSetItemVariant"
+  | "handleSetItemVariantSlot"
+  | "handleUpdateItemCraft"
+>;
 
 interface ExclusiveEditLock {
   readonly saving: boolean;
@@ -29,31 +44,31 @@ function useExclusiveEdit(): ExclusiveEditLock {
   return { runExclusive, saving };
 }
 
-function wrapOptional<Args extends readonly unknown[]>(
-  edit: ((...args: Args) => Promise<boolean>) | undefined,
-  run: (edit: () => Promise<boolean>) => Promise<boolean>,
-): ((...args: Args) => Promise<boolean>) | undefined {
-  if (edit === undefined) {
-    return undefined;
-  }
-  return async (...args) => run(async () => edit(...args));
-}
-
 /** Wraps every structured item control handler with an in-flight or precondition gate. */
 function guardControlHandlers(
   handlers: ItemControlHandlers,
   run: (edit: () => Promise<boolean>) => Promise<boolean>,
 ): ItemControlHandlers {
   return {
-    handleApplyItemAffix: wrapOptional(handlers.handleApplyItemAffix, run),
+    handleAddItemImplicit: async (...args) =>
+      run(async () => handlers.handleAddItemImplicit(...args)),
+    handleApplyItemAffix: async (...args) =>
+      run(async () => handlers.handleApplyItemAffix(...args)),
+    handleCorruptItem: async (...args) => run(async () => handlers.handleCorruptItem(...args)),
+    handleEnchantItem: async (...args) => run(async () => handlers.handleEnchantItem(...args)),
+    handleSetItemAffixSlot: async (...args) =>
+      run(async () => handlers.handleSetItemAffixSlot(...args)),
     handleSetItemModRange: async (...args) =>
       run(async () => handlers.handleSetItemModRange(...args)),
     handleSetItemRune: async (...args) => run(async () => handlers.handleSetItemRune(...args)),
     handleSetItemVariant: async (...args) =>
       run(async () => handlers.handleSetItemVariant(...args)),
-    handleSetItemVariantSlot: wrapOptional(handlers.handleSetItemVariantSlot, run),
-    handleUpdateItemCraft: wrapOptional(handlers.handleUpdateItemCraft, run),
+    handleSetItemVariantSlot: async (...args) =>
+      run(async () => handlers.handleSetItemVariantSlot(...args)),
+    handleUpdateItemCraft: async (...args) =>
+      run(async () => handlers.handleUpdateItemCraft(...args)),
   };
 }
 
 export { guardControlHandlers, useExclusiveEdit };
+export type { ItemControlHandlers };

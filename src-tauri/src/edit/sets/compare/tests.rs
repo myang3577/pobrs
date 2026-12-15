@@ -68,6 +68,18 @@ fn edits_of_a_compared_build_leave_the_active_build_as_it_is() -> TestResult {
     };
     let view = state.edit_compared_build(0, config)?;
     let diff = view.diff.ok_or("no diff")?;
+    let convert = ComparedEdit::ConvertTreeSpec {
+        version: "3_30".to_owned(),
+        keep_original: true,
+    };
+    let converted = state
+        .edit_compared_build(0, convert)?
+        .build
+        .ok_or("no build")?;
+    assert_eq!(
+        (converted.sets.tree_specs.len(), converted.sets.active_spec),
+        (2, 2)
+    );
     assert!(diff.config.iter().any(|row| row.key == "enemyLevel"));
     assert_eq!(state.build_view()?, before);
     assert!(

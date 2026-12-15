@@ -1,14 +1,15 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { IpcClient, TreeGraphView, TreeSpecDiff } from "../backend/types";
 import type { TreeScene, TreeSceneInput } from "./draw/scene/use-tree-scene";
+import { useCallback, useState } from "react";
 import type { JSX } from "react";
 import { TreeArtContext } from "../assets/tree-sprites/tree-art";
-import type { TreeBarExtrasProps } from "./overlay/tools/tree-bar-extras";
+import type { TreeBarControlsProps } from "./overlay/tools/tree-bar-controls";
 import { TreeCanvas } from "./TreeCanvas";
 import type { TreeCanvasProps } from "./use-tree-interaction";
-import { treeBarExtras } from "./overlay/tools/tree-bar-extras";
+import { TreeConvertedModal } from "./toolbar/version/TreeConvertedModal";
+import { treeBarControls } from "./overlay/tools/tree-bar-controls";
 import { useTreeScene } from "./draw/scene/use-tree-scene";
 import { useTreeSpecs } from "./toolbar/specs/use-tree-specs";
 
@@ -20,13 +21,11 @@ interface TreeTabProps
       | "clusterSockets"
       | "jewelRadii"
       | "onManageSpecs"
-      | "onSetTreeJewel"
       | "onStepSpec"
       | "specCompare"
-      | "toolbarExtras"
       | "tree"
     >,
-    Omit<TreeBarExtrasProps, "specCompare" | "specManager">,
+    Omit<TreeBarControlsProps, "onTreeConverted" | "specCompare" | "specManager">,
     TreeSceneInput {
   readonly tree: TreeGraphView | undefined;
   /** What a compared build of the Compare tab changes. It replaces the spec compare. */
@@ -39,26 +38,33 @@ interface TreeTabProps
 
 interface TreeTabView extends TreeScene {
   readonly specs: ReturnType<typeof useTreeSpecs>;
+  /**
+   * The version label of the open "Tree Converted" message. It lives above `TreeCanvas`, which
+   * remounts when the converted tree loads.
+   */
+  readonly convertedTo: string | undefined;
+  readonly handleConverted: (label: string) => void;
+  readonly handleCloseConverted: () => void;
 }
 
 function useTreeTabView(props: TreeTabProps): TreeTabView {
   const scene = useTreeScene(props);
-  const specs = useTreeSpecs(props, scene.mergedTree);
-  return { ...scene, specs };
+  const specs = useTreeSpecs(props);
+  const [convertedTo, setConvertedTo] = useState<string>();
+  const handleCloseConverted = useCallback(() => {
+    setConvertedTo(undefined);
+  }, []);
+  return { ...scene, convertedTo, handleCloseConverted, handleConverted: setConvertedTo, specs };
 }
 
-function extrasOf(
-  props: TreeTabProps,
-  specs: TreeTabView["specs"],
-): ReturnType<typeof treeBarExtras> | undefined {
-  if (props.searchOnlyToolbar === true) {
+function convertedMessage(
+  convertedTo: string | undefined,
+  onClose: () => void,
+): JSX.Element | undefined {
+  if (convertedTo === undefined) {
     return undefined;
   }
-  return treeBarExtras({
-    ...props,
-    specCompare: specs.compare,
-    specManager: specs.manager,
-  });
+  return <TreeConvertedModal label={convertedTo} onClose={onClose} />;
 }
 
 /**
@@ -68,7 +74,12 @@ function extrasOf(
 function TreeTab(props: TreeTabProps): JSX.Element {
   const { game, hasBuild, onSetTreeJewel, tree } = props;
   const view = useTreeTabView(props);
-  const extras = extrasOf(props, view.specs);
+  const controls = treeBarControls({
+    ...props,
+    onTreeConverted: view.handleConverted,
+    specCompare: view.specs.compare,
+    specManager: view.specs.manager,
+  });
   if (tree === undefined || view.mergedTree === undefined) {
     return (
       <section aria-label="Tree" className="tab-panel tree-panel">
@@ -76,8 +87,12 @@ function TreeTab(props: TreeTabProps): JSX.Element {
           <p className="muted tree-stage tree-empty">
             Load game data for the active game (Import/Export tab) to view its passive tree.
           </p>
-          <div className="tree-toolbar">{extras}</div>
+          <div className="tree-toolbar">
+            {controls.specs}
+            {controls.finder}
+          </div>
         </div>
+        {convertedMessage(view.convertedTo, view.handleCloseConverted)}
       </section>
     );
   }
@@ -99,6 +114,8 @@ function TreeTab(props: TreeTabProps): JSX.Element {
           annotations={view.annotations}
           weaponSetNodes={props.weaponSetNodes}
           weaponSetCount={props.weaponSetCount}
+          allocMode={props.allocMode}
+          onAllocMode={props.onAllocMode}
           hasBuild={hasBuild}
           buildGeneration={props.buildGeneration}
           savedView={props.savedView}
@@ -114,12 +131,13 @@ function TreeTab(props: TreeTabProps): JSX.Element {
           computeNodePower={props.computeNodePower}
           specCompare={view.specs.compare.overlay}
           nodeChoices={props.nodeChoices}
-          toolbarExtras={extras}
+          barControls={controls}
           searchOnlyToolbar={props.searchOnlyToolbar}
           onManageSpecs={view.specs.manager.handleOpen}
           onStepSpec={view.specs.manager.handleStep}
         />
       </TreeArtContext>
+      {convertedMessage(view.convertedTo, view.handleCloseConverted)}
     </section>
   );
 }
