@@ -1,7 +1,7 @@
 // Test bodies read as one sequence of user steps.
 /* oxlint-disable eslint/max-statements */
 
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { openTab, renderLoadedPoe1 } from "../../../testing/test-support";
 
@@ -57,5 +57,19 @@ describe("gem slots of the Skills tab", () => {
     expect(replaced).toBe(box);
     expect(document.activeElement).toBe(box);
     expect(box.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("draws the open gem list over the page, so the group detail does not clip it", async () => {
+    await renderLoadedPoe1();
+    openTab("Skills");
+    const box = screen.getByRole("combobox", { name: "Gem name for Main" });
+    fireEvent.focus(box);
+    const list = await screen.findByRole("listbox", { name: "Gem name for Main gems" });
+    expect(list.closest(".skills-detail")).toBeNull();
+    expect(list.closest(".anchored-layer")?.parentElement).toBe(document.body);
+    fireEvent.change(box, { target: { value: "Fireball" } });
+    await screen.findByRole("option", { name: "Fireball" });
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    expect(within(list).getByRole("option", { selected: true }).textContent).toBe("Fireball");
   });
 });
