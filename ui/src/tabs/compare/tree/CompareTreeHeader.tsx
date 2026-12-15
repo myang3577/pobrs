@@ -124,6 +124,7 @@ function CompareTreeHeader(props: CompareTreeHeaderProps): JSX.Element {
       </div>
       <div className="compare-tree-overlay-row">
         <label className="header-field">
+          Overlay comparison
           <input
             type="checkbox"
             checked={overlay}
@@ -131,7 +132,6 @@ function CompareTreeHeader(props: CompareTreeHeaderProps): JSX.Element {
               props.onOverlayChange(event.target.checked);
             }}
           />
-          Overlay comparison
         </label>
       </div>
     </div>

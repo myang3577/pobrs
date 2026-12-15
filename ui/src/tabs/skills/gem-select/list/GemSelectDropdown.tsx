@@ -8,7 +8,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { GemMark, GemSort } from "./gem-list";
-import type { JSX, KeyboardEvent, ReactNode, RefObject, SyntheticEvent, UIEvent } from "react";
+import type { JSX, KeyboardEvent, RefObject, SyntheticEvent, UIEvent } from "react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { GemOption } from "../../../../backend/types";
 import { gemColorClass } from "../../../../assets/ui-art/gem-tooltip/gem-color";
@@ -40,8 +40,6 @@ interface GemSelectDropdownProps {
   readonly onPick: (gem: GemOption) => void;
   /** The keys of the combobox, for a list that gets the focus. */
   readonly onKeyDown: (event: KeyboardEvent) => void;
-  /** The tooltip of the hovered or selected gem. */
-  readonly children: ReactNode;
 }
 
 function markText(mark: GemMark): string {
@@ -171,32 +169,29 @@ function GemSelectDropdown(props: GemSelectDropdownProps): JSX.Element {
     }
   }
   return (
-    <>
-      <div
-        ref={listRef}
-        id={props.id}
-        role="listbox"
-        tabIndex={OPTION_TAB_INDEX}
-        aria-label={props.label}
-        className="gem-select-list"
-        style={{ maxHeight: VISIBLE_ROWS * ROW_HEIGHT }}
-        onScroll={handleScroll}
-        onMouseDown={keepFocus}
-        onMouseOver={handleHover}
-        onFocus={handleHover}
-        onMouseLeave={props.onLeave}
-        onClick={handleClick}
-        onKeyDown={props.onKeyDown}
-      >
-        <ul role="presentation">
-          <li aria-hidden="true" style={{ height: first * ROW_HEIGHT }} />
-          {list.length === 0 && <li className="muted">&lt;No matches&gt;</li>}
-          {list.slice(first, last).map((gem, offset) => renderRow(gem, first + offset, props))}
-          <li aria-hidden="true" style={{ height: (list.length - last) * ROW_HEIGHT }} />
-        </ul>
-      </div>
-      {props.children}
-    </>
+    <div
+      ref={listRef}
+      id={props.id}
+      role="listbox"
+      tabIndex={OPTION_TAB_INDEX}
+      aria-label={props.label}
+      className="gem-select-list"
+      style={{ maxHeight: VISIBLE_ROWS * ROW_HEIGHT }}
+      onScroll={handleScroll}
+      onMouseDown={keepFocus}
+      onMouseOver={handleHover}
+      onFocus={handleHover}
+      onMouseLeave={props.onLeave}
+      onClick={handleClick}
+      onKeyDown={props.onKeyDown}
+    >
+      <ul role="presentation">
+        <li aria-hidden="true" style={{ height: first * ROW_HEIGHT }} />
+        {list.length === 0 && <li className="muted">&lt;No matches&gt;</li>}
+        {list.slice(first, last).map((gem, offset) => renderRow(gem, first + offset, props))}
+        <li aria-hidden="true" style={{ height: (list.length - last) * ROW_HEIGHT }} />
+      </ul>
+    </div>
   );
 }
 

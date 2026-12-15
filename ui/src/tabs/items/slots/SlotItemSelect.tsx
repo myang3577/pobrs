@@ -16,6 +16,7 @@ import { compatibleSlotsForItem } from "../../../header/item-slots";
 import { parseItemDisplay } from "../card/item-display";
 import { useItemHover } from "./hover/use-item-hover";
 import { useOpenKey } from "./use-open-key";
+import { useRef } from "react";
 
 interface SlotItemSelectProps {
   readonly slot: string;
@@ -88,6 +89,7 @@ function SlotItemSelect({
   onUnequip,
 }: SlotItemSelectProps): JSX.Element {
   const { hovered, hover } = useItemHover(item?.raw);
+  const rowRef = useRef<HTMLDivElement>(null);
   useOpenKey(hovered, item?.id, onOpenItem);
 
   function change(value: string): void {
@@ -102,6 +104,7 @@ function SlotItemSelect({
   }
   return (
     <div
+      ref={rowRef}
       className="slot-row"
       onMouseEnter={() => {
         hover(true);
@@ -133,7 +136,7 @@ function SlotItemSelect({
         after={after}
         onChange={change}
       />
-      {hovered && item !== undefined && <SlotItemTooltip item={item} />}
+      {hovered && item !== undefined && <SlotItemTooltip item={item} anchorRef={rowRef} />}
     </div>
   );
 }

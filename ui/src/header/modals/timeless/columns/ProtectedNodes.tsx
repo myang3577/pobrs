@@ -33,7 +33,7 @@ function ProtectedNodes({
       {nodes
         .toSorted((first, second) => first.name.localeCompare(second.name))
         .map((node) => (
-          <label key={node.node_id}>
+          <label key={node.node_id} className="check">
             <input
               type="checkbox"
               checked={protectedNodes.includes(node.node_id)}

@@ -66,7 +66,11 @@ function PartyImportForm({ party, links, onEdit }: PartyImportFormProps): JSX.El
         <button type="submit" disabled={code.state?.valid !== true || code.fetching}>
           {importLabel(code.fetching)}
         </button>
-        <label title="This sets the import button to append to the current party lists instead of replacing them (curses will still replace)">
+        <label
+          className="check"
+          title="This sets the import button to append to the current party lists instead of replacing them (curses will still replace)"
+        >
+          Append
           <input
             type="checkbox"
             checked={party.append}
@@ -74,7 +78,6 @@ function PartyImportForm({ party, links, onEdit }: PartyImportFormProps): JSX.El
               void onEdit({ type: "append", value: event.target.checked });
             }}
           />
-          Append
         </label>
         <button
           type="button"

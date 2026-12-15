@@ -41,9 +41,7 @@ function dropdown(query: string): JSX.Element {
       onLeave={vi.fn<() => void>()}
       onPick={vi.fn<(gem: GemOption) => void>()}
       onKeyDown={vi.fn<() => void>()}
-    >
-      {undefined}
-    </GemSelectDropdown>
+    />
   );
 }
 

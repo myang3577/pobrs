@@ -1323,15 +1323,16 @@ td {
 }
 
 .tree-tooltip {
-  max-width: 320px;
-  padding: 0.4rem 0.6rem;
+  max-width: min(800px, calc(100vw - 24px));
+  padding: 0.35rem 0.55rem;
+  line-height: 1.25;
   background: var(--panel-2);
   border: 1px solid var(--accent);
 }
 
 .tree-diff {
-  margin-top: 0.35rem;
-  padding-top: 0.35rem;
+  margin-top: 0.25rem;
+  padding-top: 0.25rem;
   border-top: 1px solid var(--border);
   font-size: 0.85rem;
 }
@@ -1343,8 +1344,8 @@ td {
 }
 
 .tree-tooltip-reminder {
-  margin-top: 0.35rem;
-  padding-top: 0.35rem;
+  margin-top: 0.25rem;
+  padding-top: 0.25rem;
   border-top: 1px solid var(--border);
   color: #a0a080;
   font-size: 0.82rem;
@@ -1352,8 +1353,8 @@ td {
 }
 
 .tree-tooltip-flavour {
-  margin-top: 0.35rem;
-  padding-top: 0.35rem;
+  margin-top: 0.25rem;
+  padding-top: 0.25rem;
   border-top: 1px solid var(--border);
   color: #af6025;
   font-size: 0.85rem;
@@ -1361,8 +1362,8 @@ td {
 }
 
 .tree-tooltip-tip {
-  margin-top: 0.35rem;
-  padding-top: 0.35rem;
+  margin-top: 0.25rem;
+  padding-top: 0.25rem;
   border-top: 1px solid var(--border);
   color: var(--muted);
   font-size: 0.78rem;
@@ -1440,6 +1441,7 @@ td {
 .import-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
 }
 
@@ -1753,6 +1755,7 @@ td {
 
 .builds-search {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 0.5rem;
 }
@@ -1779,6 +1782,7 @@ td {
 
 .gem-field {
   display: inline-flex;
+  flex-direction: row;
   align-items: center;
   gap: 0.25rem;
 }
@@ -1906,6 +1910,7 @@ button.danger:hover:not(:disabled) {
 
 .item-control-row {
   display: flex;
+  flex-direction: row;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
@@ -2078,6 +2083,14 @@ button.item-mod-toggle:hover:not(:disabled) {
 .item-card-preview {
   flex: 0 0 auto;
   align-self: flex-start;
+}
+
+.item-card-floating {
+  position: fixed;
+  z-index: 30;
+  max-height: calc(100vh - 8px);
+  overflow-y: auto;
+  pointer-events: none;
 }
 
 .card-layout {
@@ -2435,6 +2448,7 @@ button.item-mod-toggle:hover:not(:disabled) {
 
 .craft-checkbox {
   display: inline-flex;
+  flex-direction: row;
   align-items: center;
   gap: 0.3rem;
   font-size: 0.85rem;
@@ -3118,6 +3132,7 @@ button.item-mod-toggle:hover:not(:disabled) {
 
 .monster-gem-level {
   display: flex;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;

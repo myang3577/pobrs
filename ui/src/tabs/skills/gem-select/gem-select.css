@@ -91,17 +91,15 @@
   color: var(--warn);
 }
 
-/* The tooltip of the closed box goes below it, and the tooltip of the open list beside the list. */
+/* Gem tooltips float beside the gem box or open list, clamped inside the window. */
 .gem-select-tip {
   pointer-events: none;
 }
 
-.gem-select-drop > .gem-hover-preview {
-  position: absolute;
-  top: 0;
-  left: 100%;
-  margin: 0 0 0 4px;
-  pointer-events: none;
+.gem-select-tip > .gem-hover-preview {
+  margin-top: 0;
+  max-height: calc(100vh - 8px);
+  overflow-y: auto;
 }
 
 .gem-select-hint {

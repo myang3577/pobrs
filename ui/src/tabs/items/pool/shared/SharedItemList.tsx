@@ -104,7 +104,7 @@ function SharedItemList({ game, shared, onOpen }: SharedItemListProps): JSX.Elem
         </p>
       )}
       {shared.items.length === 0 && <p className="muted">{EMPTY_SHARED_TEXT}</p>}
-      <CardLayout raw={hovered?.raw} diffs={diffs}>
+      <CardLayout raw={hovered?.raw} diffs={diffs} floating>
         <ul className="item-pool-list" aria-label="Shared item list">
           {shared.items.map((item) => (
             <SharedItemRow

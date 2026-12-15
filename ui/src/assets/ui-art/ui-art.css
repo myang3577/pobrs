@@ -141,7 +141,7 @@
 }
 
 .tree-tooltip:has(> .poe-three-slice) > .tree-tooltip-body {
-  padding: 0.4rem 0.6rem;
+  padding: 0.35rem 0.55rem;
 }
 
 .tree-tooltip-recipe {

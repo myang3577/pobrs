@@ -39,7 +39,8 @@ function PlannerPathControls({ planner }: { readonly planner: BuildPlanner }): J
         >
           Open Folder
         </button>
-        <label title="Reveal the editable absolute save path.">
+        <label className="check" title="Reveal the editable absolute save path.">
+          Show full path
           <input
             type="checkbox"
             checked={showFullPath}
@@ -47,7 +48,6 @@ function PlannerPathControls({ planner }: { readonly planner: BuildPlanner }): J
               setShowFullPath(event.target.checked);
             }}
           />
-          Show full path
         </label>
       </div>
     </>

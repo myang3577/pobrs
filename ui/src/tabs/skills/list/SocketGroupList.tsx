@@ -2,7 +2,7 @@
 // Hover tooltips, mouse shortcuts, and keyboard shortcuts.
 
 import type { BuildView, Game, ItemView, SkillGroupView } from "../../../backend/types";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
 import type { LoadGemStates } from "../group-header/SkillGroupTooltip";
 import { SkillGroupTooltip } from "../group-header/SkillGroupTooltip";
@@ -171,6 +171,7 @@ function SocketGroupList(props: SocketGroupListProps): JSX.Element {
   const { build, game, buildRevision, selectedIndex, loadGemStates, onDeleteAll, onDeleteGroup } =
     props;
   const ctrl = useSocketGroupController(props);
+  const listRef = useRef<HTMLDivElement>(null);
   const slotItems = useMemo(() => itemBySlotRecord(build?.items ?? []), [build?.items]);
   const selectedGroup = groupAt(ctrl.groups, selectedIndex);
   const hoveredGroup = groupAt(ctrl.groups, ctrl.hoveredIndex);
@@ -189,6 +190,7 @@ function SocketGroupList(props: SocketGroupListProps): JSX.Element {
       />
       <div className="socket-groups-body" onMouseLeave={ctrl.events.handleMouseLeave}>
         <div
+          ref={listRef}
           className="socket-group-list"
           role="listbox"
           aria-label="Socket Groups:"
@@ -218,14 +220,13 @@ function SocketGroupList(props: SocketGroupListProps): JSX.Element {
           </ul>
         </div>
         {hoveredGroup !== undefined && ctrl.hoveredIndex !== undefined && (
-          <div className="socket-group-list-tooltip">
-            <SkillGroupTooltip
-              group={hoveredGroup}
-              groupIndex={ctrl.hoveredIndex}
-              buildRevision={buildRevision}
-              loadGemStates={loadGemStates}
-            />
-          </div>
+          <SkillGroupTooltip
+            group={hoveredGroup}
+            groupIndex={ctrl.hoveredIndex}
+            buildRevision={buildRevision}
+            loadGemStates={loadGemStates}
+            anchorRef={listRef}
+          />
         )}
       </div>
       {ctrl.modal !== undefined && (

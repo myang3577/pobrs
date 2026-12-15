@@ -52,11 +52,40 @@ function tooltipFrame(tooltip: HTMLElement): TooltipFrame {
   };
 }
 
-/** The blocks of the tooltip: the header, and each section of the body. */
+/** Vertical padding of `.tree-tooltip-body`, or 0 when absent. */
+interface BodyPadding {
+  readonly bottom: number;
+  readonly height: number;
+}
+
+function bodyPadding(tooltip: HTMLElement): BodyPadding {
+  const body = tooltip.querySelector<HTMLElement>(":scope > .tree-tooltip-body");
+  if (body === null) {
+    return { bottom: 0, height: 0 };
+  }
+  const style = getComputedStyle(body);
+  const bottom = px(style.paddingBottom);
+  return { bottom, height: bottom + px(style.paddingTop) };
+}
+
+/**
+ * Height reserved across every column by a spanning `.tree-tooltip-header`, or 0 when absent.
+ * `.tree-tooltip-columns > .tree-tooltip-header` sets `column-span: all`.
+ */
+function spanningHeaderHeight(tooltip: HTMLElement): number {
+  const header = tooltip.querySelector<HTMLElement>(":scope > .tree-tooltip-header");
+  if (header === null) {
+    return 0;
+  }
+  const style = getComputedStyle(header);
+  return header.getBoundingClientRect().height + px(style.marginTop) + px(style.marginBottom);
+}
+
+/** The blocks that flow through the columns: non-spanning direct children and body sections. */
 function tooltipBlocks(tooltip: HTMLElement): readonly Element[] {
   return [
     ...tooltip.querySelectorAll(
-      ":scope > :not(.tree-tooltip-body), :scope > .tree-tooltip-body > *",
+      ":scope > :not(.tree-tooltip-header):not(.tree-tooltip-body), :scope > .tree-tooltip-body > *",
     ),
   ];
 }
@@ -67,30 +96,59 @@ function measureBlockHeights(blocks: readonly Element[], contentBottom: number):
   return tops.map((top, index) => (tops[index + 1] ?? contentBottom) - top);
 }
 
+/** Minimum gap between columns when the tooltip uses a 3-slice header (`padding: 0`). */
+const MIN_COLUMN_GAP = 16;
+
+interface ColumnSpec {
+  readonly count: number;
+  readonly frame: TooltipFrame;
+  readonly maxHeight: number;
+}
+
+function multiColumnStyle(tooltip: HTMLElement, spec: ColumnSpec): CSSProperties {
+  const { count, frame, maxHeight } = spec;
+  const gap = Math.max(MIN_COLUMN_GAP, frame.paddingX);
+  const columnWidth = tooltip.offsetWidth - frame.width;
+  return {
+    columnCount: count,
+    columnFill: "balance",
+    columnGap: gap,
+    columnRule: "1px solid var(--border)",
+    maxHeight,
+    maxWidth: "none",
+    width: count * columnWidth + (count - 1) * gap + frame.width,
+  };
+}
+
+function requiredColumnCount(tooltip: HTMLElement, frame: TooltipFrame, maxHeight: number): number {
+  const body = bodyPadding(tooltip);
+  const columnMaxHeight = maxHeight - frame.height - spanningHeaderHeight(tooltip) - body.height;
+  if (columnMaxHeight <= 0) {
+    return 1;
+  }
+  const contentBottom = tooltip.getBoundingClientRect().bottom - frame.bottom - body.bottom;
+  const heights = measureBlockHeights(tooltipBlocks(tooltip), contentBottom);
+  const totalHeight = heights.reduce((sum, height) => sum + height, 0);
+  return Math.max(
+    tooltipColumnCount(heights, columnMaxHeight),
+    Math.ceil(totalHeight / columnMaxHeight),
+  );
+}
+
 /**
  * The column style of a one-column tooltip taller than `maxHeight`, or `undefined` when it fits.
- * Each column is as wide as the one-column content, and the padding separates the columns.
+ * Balanced columns with a vertical rule avoid an oversized border around short trailing tips.
  */
 function columnStyle(tooltip: HTMLElement | null, maxHeight: number): CSSProperties | undefined {
   if (tooltip === null) {
     return undefined;
   }
   const frame = tooltipFrame(tooltip);
-  const contentBottom = tooltip.getBoundingClientRect().bottom - frame.bottom;
-  const heights = measureBlockHeights(tooltipBlocks(tooltip), contentBottom);
-  const count = tooltipColumnCount(heights, maxHeight - frame.height);
-  if (count === 1) {
+  const count = requiredColumnCount(tooltip, frame, maxHeight);
+  if (count <= 1) {
     return undefined;
   }
-  const columnWidth = tooltip.offsetWidth - frame.width;
-  return {
-    columnCount: count,
-    columnFill: "auto",
-    columnGap: frame.paddingX,
-    height: maxHeight,
-    maxWidth: "none",
-    width: count * columnWidth + (count - 1) * frame.paddingX + frame.width,
-  };
+  return multiColumnStyle(tooltip, { count, frame, maxHeight });
 }
 
 interface MeasuredColumns {

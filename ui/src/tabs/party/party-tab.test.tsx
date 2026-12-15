@@ -72,6 +72,13 @@ describe("party tab", () => {
       ["Auras", "Warcry Skills", "Link Skills"],
       ["Party Member Stats", "Enemy Conditions", "Enemy Modifiers", "Curses"],
     ]);
+    for (const name of ["Append", "Show Advanced Info"]) {
+      const box = screen.getByLabelText<HTMLInputElement>(name);
+      const label = box.closest("label");
+      expect(label?.classList.contains("check")).toBe(true);
+      expect(label?.firstChild?.textContent?.trim()).toBe(name);
+      expect(label?.lastElementChild).toBe(box);
+    }
   });
 
   it("lets the box with the focus fill its column in the advanced view", async () => {

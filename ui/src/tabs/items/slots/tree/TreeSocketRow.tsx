@@ -9,14 +9,15 @@
 
 import type { BuildItemView, BuildView, TreeJewelSocketView } from "../../../../backend/types";
 import type { ItemsTabProps, TreeSlotTools } from "../../layout/items-tab-props";
+import { useRef, useState } from "react";
 import type { JSX } from "react";
 import type { SlotChoice } from "../SlotSelectRow";
 import { SlotItemCard } from "../hover/SlotItemCard";
 import { SlotSelectRow } from "../SlotSelectRow";
 import { SocketTreePreview } from "../../../../tree/draw/scene/SocketTreePreview";
+import { ViewportTooltip } from "../../../../shared/anchored-layer/ViewportTooltip";
 import { useItemHover } from "../hover/use-item-hover";
 import { useOpenKey } from "../use-open-key";
-import { useState } from "react";
 
 interface TreeSocketRowProps {
   readonly build: BuildView;
@@ -77,12 +78,14 @@ function TreeSocketRow({
   const jewel = socketedJewel(build, socket);
   const { hovered, hover } = useItemHover(jewel?.raw);
   const [focused, setFocused] = useState(false);
+  const rowRef = useRef<HTMLDivElement>(null);
   useOpenKey(hovered, socket.item_id ?? undefined, onOpenItem);
   const label = `Socket #${index}`;
   const preview = (hovered || focused) && treeTools.tree !== undefined;
   const card = hovered && jewel !== undefined;
   return (
     <div
+      ref={rowRef}
       className="slot-row"
       onMouseEnter={() => {
         hover(true);
@@ -107,12 +110,12 @@ function TreeSocketRow({
         }}
       />
       {(preview || card) && (
-        <div className="slot-tooltip" role="tooltip">
+        <ViewportTooltip anchorRef={rowRef} className="slot-tooltip" role="tooltip">
           {preview && (
             <SocketTreePreview build={build} socket={socket.node_id} workbench={treeTools} />
           )}
           {card && <SlotItemCard item={jewel} />}
-        </div>
+        </ViewportTooltip>
       )}
     </div>
   );

@@ -100,6 +100,7 @@ function ModRangeControls({
       </select>
       {line?.foulborn !== undefined && (
         <label className="craft-checkbox" title="Foulborn">
+          Foulborn
           <input
             type="checkbox"
             checked={line.foulborn.mod.active}
@@ -111,7 +112,6 @@ function ModRangeControls({
               }
             }}
           />
-          Foulborn
         </label>
       )}
       {line?.roll !== undefined && (

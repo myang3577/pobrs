@@ -17,11 +17,13 @@ function PartyControls({ party, onEdit }: PartyControlsProps): JSX.Element {
   return (
     <div className="party-controls">
       <label
+        className="check"
         title={
           "This shows the advanced info like what stats each aura/curse etc are adding, as well as enables the ability to edit them without a re-export\n" +
           "Do not edit any boxes unless you know what you are doing, use copy/paste or import instead"
         }
       >
+        Show Advanced Info
         <input
           type="checkbox"
           checked={party.show_advanced_tools}
@@ -29,7 +31,6 @@ function PartyControls({ party, onEdit }: PartyControlsProps): JSX.Element {
             void onEdit({ type: "showAdvancedTools", value: event.target.checked });
           }}
         />
-        Show Advanced Info
       </label>
       <button
         type="button"
