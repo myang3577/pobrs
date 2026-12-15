@@ -53,7 +53,8 @@
 
 .set-option[data-pointed="true"],
 .set-option[aria-selected="true"] {
-  background: rgb(232 184 74 / 20%);
+  background: var(--selection-fill);
+  color: #fff;
 }
 
 .set-dropdown-tooltip {
