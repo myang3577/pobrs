@@ -12,8 +12,8 @@ const TAB_ROWS: readonly (readonly Tab[])[] = [
 const TAB_LABELS: Readonly<Record<Tab, string>> = {
   Calcs: "Calcs",
   Compare: "Compare",
-  Config: "Config",
-  Import: "Import/Export",
+  Config: "Configuration",
+  Import: "Import/Export Build",
   Items: "Items",
   Notes: "Notes",
   Party: "Party",

@@ -3,20 +3,20 @@ import type { GemColor, GemCorruption, GroupSource, GroupWeaponSets, VaalSkill }
 /** The Optimise Sockets button of a group (`PoE` 1): hidden, or off when the colors match. */
 type OptimiseSockets = "disabled" | "enabled" | "hidden";
 
+/**
+ * The sockets of the item in the slot of a group (`Item sockets:`, `PoE` 1). `line` joins linked
+ * sockets with `=` and separates the links with two spaces, for example `R=G=B  B`.
+ */
+type ItemSockets =
+  | { readonly kind: "cannot_have_sockets" }
+  | { readonly kind: "sockets"; readonly line: string };
+
 interface GemView {
   readonly name_spec: string;
   readonly level: number | null;
   readonly quality: number | null;
   readonly enabled: boolean;
   readonly count: number;
-  /** Selected 1-based skill part of a multi-part skill. `null` selects the first part. */
-  readonly skill_part: number | null;
-  /** Number of parts of the granted skill. Zero without parts or without loaded game data. */
-  readonly part_count: number;
-  /** Active mine count (`skillMineCount`). `null` when unset. */
-  readonly skill_mine_count: number | null;
-  /** Active stage count for multi-stage skills (`skillStageCount`). `null` uses max stages. */
-  readonly skill_stage_count: number | null;
   /** Whether the gem is a support gem. */
   readonly is_support: boolean;
   /** Resolved granted skill ID (for example `"ArcPlayer"` in `PoE` 2). */
@@ -29,6 +29,8 @@ interface GemView {
   readonly corruption: GemCorruption | null;
   /** Whether an item or a passive grants the gem, so the user cannot change it. */
   readonly is_granted: boolean;
+  /** Why the game data cannot use the gem (`errMsg`). `null` without an error or game data. */
+  readonly err_msg: string | null;
 }
 
 interface SkillGroupView {
@@ -36,6 +38,11 @@ interface SkillGroupView {
   readonly include_in_full_dps: boolean;
   readonly slot: string | null;
   readonly label: string | null;
+  /**
+   * The label that lists show (upstream `displayLabel`): the user label, or the name of each
+   * enabled active gem, or `<No active skills>`.
+   */
+  readonly display_label: string;
   /** Imbued support gem name. Only PoE 1 groups with a slot have one. */
   readonly imbued_support: string | null;
   /** Source of a generated group, for example `Item:10:Name`. Null for user groups. */
@@ -63,13 +70,11 @@ interface SkillGroupView {
   readonly spirit_reservation_active: boolean | null;
   /** Weapon sets (`PoE` 2 only; `null` for `PoE` 1 or without loaded game data). */
   readonly weapon_sets: GroupWeaponSets | null;
-  /**
-   * Whether an enabled gem of the group grants an aura, herald, banner, stance, guard, reserving,
-   * or Spirit buff skill, from the game data. It does not depend on `enabled`. `false` when the
-   * game data is not loaded.
-   */
-  readonly is_persistent_buff: boolean;
   readonly optimise_sockets: OptimiseSockets;
+  /** The sockets of the item in the slot (`PoE` 1). `null` when no item is in the slot. */
+  readonly item_sockets: ItemSockets | null;
+  /** Whether each gem is in a socket of its color (`matchesSocket`, `PoE` 1), in gem order. */
+  readonly socket_matches: readonly boolean[];
 }
 
-export type { GemView, OptimiseSockets, SkillGroupView };
+export type { GemView, ItemSockets, OptimiseSockets, SkillGroupView };

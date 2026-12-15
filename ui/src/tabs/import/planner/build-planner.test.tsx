@@ -15,7 +15,7 @@ import { createBuildPlannerCommands } from "../../../backend/build-files/planner
 const DEFAULT_PATH = ".../Path of Exile 2/BuildPlanner/Unnamed Build [0.5].build";
 
 async function openPlanner(): Promise<HTMLElement> {
-  openTab("Import/Export");
+  openTab("Import/Export Build");
   const section = await screen.findByRole("region", { name: "Export to in-game build planner" });
   await within(section).findByText(`Save location: ${DEFAULT_PATH}`);
   return section;
@@ -35,8 +35,9 @@ describe("build planner export", () => {
       "Save location: .../Path of Exile 2/BuildPlanner/Spark-Witch [0.5].build",
     );
     fireEvent.click(within(section).getByRole("button", { name: "Export Selected Sets" }));
-    const status = await within(section).findByRole("status");
-    expect(status.textContent).toContain("Build file exported successfully to:");
+    const success = await screen.findByRole("dialog", { name: "Success" });
+    expect(success.textContent).toContain("Build file exported successfully to:");
+    fireEvent.click(within(success).getByRole("button", { name: "Ok" }));
     expect(exportSpy).toHaveBeenCalledWith({
       overwrite: false,
       path: "/home/exile/Documents/My Games/Path of Exile 2/BuildPlanner/Spark-Witch [0.5].build",
@@ -45,12 +46,13 @@ describe("build planner export", () => {
     });
 
     fireEvent.click(within(section).getByRole("button", { name: "Export Selected Sets" }));
-    await within(section).findByText(/A file already exists at:/u);
-    fireEvent.click(within(section).getByRole("button", { name: "Overwrite" }));
+    const question = await screen.findByRole("dialog", { name: "Overwrite?" });
+    expect(question.textContent).toContain("A file already exists at:");
+    fireEvent.click(within(question).getByRole("button", { name: "Overwrite" }));
     await vi.waitFor(() => {
       expect(exportSpy).toHaveBeenLastCalledWith(expect.objectContaining({ overwrite: true }));
     });
-    await within(section).findByText(/Build file exported successfully to:/u);
+    await screen.findByRole("dialog", { name: "Success" });
   });
 
   it("shows the full path when asked, and exports every loadout", async () => {
@@ -62,10 +64,23 @@ describe("build planner export", () => {
     expect(within(section).getByLabelText<HTMLInputElement>("Path").value).toBe(
       "/home/exile/Documents/My Games/Path of Exile 2/BuildPlanner/Unnamed Build [0.5].build",
     );
+    expect(within(section).getByLabelText<HTMLInputElement>("Path").maxLength).toBe(260);
     fireEvent.click(within(section).getByRole("button", { name: "Export All Loadouts" }));
-    const status = await within(section).findByRole("status");
-    expect(status.textContent).toContain("Wrote 1 file(s):");
-    expect(status.textContent).toContain("Unnamed Build - Default [0.5].build");
+    const popup = await screen.findByRole("dialog", { name: "Loadout export" });
+    expect(popup.textContent).toContain("Wrote 1 file(s):");
+    expect(popup.textContent).toContain("Unnamed Build - Default [0.5].build");
+  });
+
+  it("names the folder that it could not open", async () => {
+    const client = await renderApp();
+    await importBuild(POE2_XML);
+    const section = await openPlanner();
+    vi.spyOn(client, "openBuildPlannerFolder").mockRejectedValue(new Error("no opener"));
+    fireEvent.click(within(section).getByRole("button", { name: "Open Folder" }));
+    const popup = await screen.findByRole("dialog", { name: "Error" });
+    expect(popup.textContent).toContain(
+      "Couldn't open the folder:\n.../Path of Exile 2/BuildPlanner/\n\nno opener",
+    );
   });
 
   it("keeps the form and the path when the user opens another tab", async () => {
@@ -84,7 +99,7 @@ describe("build planner export", () => {
     });
 
     openTab("Notes");
-    openTab("Import/Export");
+    openTab("Import/Export Build");
     section = await screen.findByRole("region", { name: "Export to in-game build planner" });
     expect(within(section).getByLabelText<HTMLInputElement>("Build name").value).toBe("Spark");
     expect(within(section).getByLabelText<HTMLInputElement>("Author name").value).toBe("Me");
@@ -126,7 +141,7 @@ describe("build planner export", () => {
   it("is not on the tab of a PoE 1 build", async () => {
     await renderApp();
     await importBuild(POE1_XML);
-    openTab("Import/Export");
+    openTab("Import/Export Build");
     expect(screen.queryByRole("region", { name: "Export to in-game build planner" })).toBeNull();
   });
 

@@ -4,7 +4,7 @@
 import type { CalcRowView, CalcSectionView } from "../../../backend/types";
 import { describe, expect, it } from "vitest";
 import { compareCalcSections } from "./calc-rows";
-import { comparedCalcsEdit } from "./use-side-calcs";
+import { comparedCalcsEdit } from "./header/use-side-calcs";
 
 const NO_DIFFERENCES: ReadonlySet<string> = new Set();
 
@@ -15,6 +15,7 @@ function row(label: string, value: string, id: string | null = null): CalcRowVie
 function section(id: string, rows: readonly CalcRowView[], extra = ""): CalcSectionView {
   const header: CalcRowView = { cells: [], color: null, label: null };
   return {
+    group: 1,
     id,
     sub_sections: [
       {

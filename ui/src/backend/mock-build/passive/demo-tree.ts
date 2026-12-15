@@ -11,13 +11,9 @@ import type {
   TreeNodeKind,
   TreeNodeView,
 } from "../../types";
+import { DEMO_JEWEL_RADII } from "./demo-jewel-radii";
 
 const TREE_VERSIONS: Readonly<Record<Game, string>> = { poe1: "3_30", poe2: "1_0" };
-
-const DEMO_FIXED_JEWEL_RADII: Readonly<Record<Game, Readonly<Record<string, number>>>> = {
-  poe1: { Large: 1800, Massive: 2880, Medium: 1440, Small: 960, "Very Large": 2400 },
-  poe2: { Large: 1092, Medium: 966, Small: 840, "Very Large": 1260 },
-};
 
 const TREE_KINDS: readonly TreeNodeKind[] = [
   "start",
@@ -119,7 +115,7 @@ function demoTree(game: Game): TreeGraphView {
   return {
     arcs,
     edges,
-    fixed_jewel_radii: DEMO_FIXED_JEWEL_RADII[game],
+    jewel_radii: DEMO_JEWEL_RADII[game],
     nodes,
     ...(game === "poe1" && {
       ascendancies: DEMO_ASCENDANCIES,

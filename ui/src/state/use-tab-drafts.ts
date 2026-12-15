@@ -74,10 +74,9 @@ function useTabDrafts(): TabDrafts {
   );
 }
 
-/** The scope of a custom modifier draft: the build generation, config set, and saved blocks. */
+/** The scope of an in-flight custom modifier edit: the build generation and active config set. */
 function customModsScope(buildGeneration: number, build: BuildView): string {
-  const blocks = JSON.stringify(build.custom_mod_blocks);
-  return `${buildGeneration}|${build.active_config_set}|${blocks}`;
+  return `${buildGeneration}|${build.active_config_set}`;
 }
 
 /** Whether the build has an unsaved draft in any slot. */

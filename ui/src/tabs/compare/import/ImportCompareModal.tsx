@@ -78,13 +78,14 @@ function ImportCompareModal(props: ImportCompareModalProps): JSX.Element {
 
   if (folder) {
     return (
-      <Modal title="Import from Folder" onClose={onClose}>
+      <Modal title="Import from Folder" onClose={onClose} closeButton={false}>
         <CompareFolderList
           game={props.game}
           savedBuilds={props.savedBuilds}
           onOpen={(path) => {
             void add(async () => onAddSaved(path));
           }}
+          onClose={onClose}
         />
         {state !== "" && <p role="alert">{state}</p>}
       </Modal>

@@ -3,23 +3,26 @@
 import type { CompareCalcRow, CompareCalcSection } from "./calc-rows";
 import { CompareCalcsTable } from "./CompareCalcsTable";
 import type { JSX } from "react";
-import { TextSpans } from "../../calcs/sections/TextSpans";
+import type { RowHover } from "./CompareCalcsTable";
+import { TextSpans } from "../../calcs/sections/breakdown/TextSpans";
 
-interface CompareCalcsSectionsProps {
+interface CompareCalcsSectionsProps extends RowHover {
   readonly sections: readonly CompareCalcSection[];
-  readonly primaryLabel: string;
-  readonly comparedLabel: string;
-  readonly onHover: (row: CompareCalcRow) => void;
-  readonly onHoverEnd: () => void;
+  readonly pinned: CompareCalcRow | undefined;
 }
 
-/** The section cards of both builds, with the summary of each part for both builds. */
+const NONE = 0;
+
+/**
+ * The section cards of both builds. The header of each part shows the summary of each build when
+ * the part has one, as upstream draws `extra`.
+ */
 function CompareCalcsSections({
   sections,
-  primaryLabel,
-  comparedLabel,
+  pinned,
   onHover,
   onHoverEnd,
+  onPin,
 }: CompareCalcsSectionsProps): JSX.Element {
   return (
     <div className="calc-sections">
@@ -27,16 +30,18 @@ function CompareCalcsSections({
         <div key={section.id} className="calc-card calc-section">
           {section.subSections.map((sub) => (
             <section key={sub.label} aria-label={sub.label}>
-              <h3 className="stat-group-title">{sub.label}</h3>{" "}
-              <span className="calc-extra">
-                <TextSpans spans={sub.primaryExtra} /> | <TextSpans spans={sub.comparedExtra} />
-              </span>
+              <h3 className="stat-group-title">{sub.label}:</h3>{" "}
+              {(sub.primaryExtra.length > NONE || sub.comparedExtra.length > NONE) && (
+                <span className="calc-extra">
+                  <TextSpans spans={sub.primaryExtra} /> | <TextSpans spans={sub.comparedExtra} />
+                </span>
+              )}
               <CompareCalcsTable
                 rows={sub.rows}
-                primaryLabel={primaryLabel}
-                comparedLabel={comparedLabel}
+                pinned={pinned}
                 onHover={onHover}
                 onHoverEnd={onHoverEnd}
+                onPin={onPin}
               />
             </section>
           ))}

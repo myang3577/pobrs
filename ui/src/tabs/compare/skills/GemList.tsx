@@ -4,11 +4,13 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { Game } from "../../../backend/types";
 import type { GemEntry } from "./group-matching";
 import type { JSX } from "react";
 import { withKeys } from "../../../shared/with-keys";
 
 interface GemListProps {
+  readonly game: Game;
   readonly gems: readonly GemEntry[];
   /** Accessible name of the list. */
   readonly label: string;
@@ -18,22 +20,45 @@ interface GemListProps {
   readonly onHoverEnd: () => void;
 }
 
-/** ` 20/20`: the level and the quality after the gem name, for the ones that the gem has. */
-function levelText(entry: GemEntry): string {
-  const level = entry.gem?.level;
-  const quality = entry.gem?.quality;
-  const parts: string[] = [];
-  if (level !== null && level !== undefined) {
-    parts.push(` ${level}`);
+function qualityText(quality: number | null, isPoe2Support: boolean): string {
+  if (quality === null) {
+    return "";
   }
-  if (quality !== null && quality !== undefined) {
-    parts.push(`/${quality}`);
+  if (isPoe2Support) {
+    return ` ${quality}`;
   }
-  return parts.join("");
+  return `/${quality}`;
+}
+
+function levelPart(level: number | null, isPoe2Support: boolean): string {
+  if (isPoe2Support || level === null) {
+    return "";
+  }
+  return ` ${level}`;
+}
+
+/**
+ * ` 20/20` for PoE 1 gems and PoE 2 active gems; ` 20` (quality only) for PoE 2 support gems,
+ * matching upstream `CompareTab.lua:4199-4200` (PoE 1) and `4141-4147` (PoE 2).
+ */
+function levelText(entry: GemEntry, game: Game): string {
+  const { gem } = entry;
+  if (gem === undefined) {
+    return "";
+  }
+  const isPoe2Support = game === "poe2" && gem.is_support;
+  return `${levelPart(gem.level, isPoe2Support)}${qualityText(gem.quality, isPoe2Support)}`;
 }
 
 /** The aligned gems of a group: `+ ` before a gem of this side only, `- ` before a missing gem. */
-function GemList({ gems, label, highlighted, onHover, onHoverEnd }: GemListProps): JSX.Element {
+function GemList({
+  game,
+  gems,
+  label,
+  highlighted,
+  onHover,
+  onHoverEnd,
+}: GemListProps): JSX.Element {
   return (
     <ul className="compare-gems" aria-label={label}>
       {withKeys(gems, (entry) => entry.name).map(({ item: entry, key }) => {
@@ -66,7 +91,7 @@ function GemList({ gems, label, highlighted, onHover, onHoverEnd }: GemListProps
             >
               {entry.name}
             </button>
-            {levelText(entry)}
+            {levelText(entry, game)}
           </li>
         );
       })}

@@ -5,7 +5,7 @@ import type { DragEvent, HTMLAttributes, KeyboardEvent as ReactKeyboardEvent } f
 import { canMoveTo, destinationPath } from "./move-rules";
 import { useEffect, useRef, useState } from "react";
 import type { ListRow } from "../list-rules";
-import type { RowHandlers } from "../BuildRow";
+import type { RowHandlers } from "../list/BuildRow";
 import type { SavedBuildList } from "../../../../backend/types";
 import type { SavedBuilds } from "../../../../state/saved-builds/use-saved-builds";
 import type { SavedList } from "../use-saved-list";
@@ -43,13 +43,24 @@ interface ListMoves {
   /** Whether the row is cut and waits for a paste. */
   readonly isCut: (row: ListRow) => boolean;
   /** The keys and the drag and drop of a row. */
-  readonly rowProps: (row: ListRow) => HTMLAttributes<HTMLLIElement>;
+  readonly rowProps: (row: ListRow) => HTMLAttributes<HTMLDivElement>;
   /** The drop of an entry on a folder of the folder path. */
   readonly folderDropProps: (folder: string) => HTMLAttributes<HTMLElement>;
 }
 
 function isCommand(event: KeyboardEvent | ReactKeyboardEvent): boolean {
   return (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
+}
+
+/** Focuses, and so selects, the row after or before `row`, as the arrow keys of upstream lists. */
+function focusSibling(row: Element, next: boolean): void {
+  let sibling = row.previousElementSibling;
+  if (next) {
+    sibling = row.nextElementSibling;
+  }
+  if (sibling instanceof HTMLElement) {
+    sibling.focus();
+  }
 }
 
 /** Runs a key of a selected row, as upstream `BuildListControl`. Returns whether it used it. */
@@ -61,6 +72,8 @@ function rowKey(
   const mode = CLIPBOARD_KEYS.get(event.key.toLowerCase());
   if (mode !== undefined && isCommand(event)) {
     handlers.onClipboard({ mode, row });
+  } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    focusSibling(event.currentTarget, event.key === "ArrowDown");
   } else if (event.key === "F2") {
     handlers.onAction(row, "rename");
   } else if (event.key === "Delete") {
@@ -146,7 +159,7 @@ function useListKeys(state: ListKeyState): void {
 /** The drag and drop of upstream `BuildListControl:ReceiveDrag`: a move into a folder. */
 function useDrag(context: ListMovesContext): {
   readonly dropProps: ListMoves["folderDropProps"];
-  readonly dragProps: (row: ListRow) => HTMLAttributes<HTMLLIElement>;
+  readonly dragProps: (row: ListRow) => HTMLAttributes<HTMLDivElement>;
 } {
   const [dragged, setDragged] = useState<ListRow>();
   return {
@@ -203,10 +216,9 @@ function useListMoves(context: ListMovesContext): ListMoves {
           event.preventDefault();
         }
       },
-      tabIndex: 0,
     }),
   };
 }
 
-export { useListMoves };
+export { focusSibling, useListMoves };
 export type { ListMoves };

@@ -1,9 +1,10 @@
 // Levels and call counts read clearer as literals.
+/* oxlint-disable eslint/no-magic-numbers */
 
 // Fixtures mirror the JSON that the Rust commands return, including null.
 /* oxlint-disable unicorn/no-null */
 
-import type { GemTooltip, GemTooltipRequest } from "../../../backend/types/gems";
+import type { GemTooltip, GemTooltipLine, GemTooltipRequest } from "../../../backend/types/gems";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { openTab, renderLoadedPoe1 } from "../../../testing/test-support";
@@ -13,19 +14,35 @@ import { GemHoverPreview } from "../GemHoverPreview";
 import { GemTooltipProvider } from "./GemTooltipProvider";
 import { createElement } from "react";
 
+const SEPARATOR: GemTooltipLine = { spans: [], style: "separator" };
+
 const ARC: GemTooltip = {
   color: "int",
-  effects: [],
   gem_id: "Gems/Arc",
-  is_support: false,
-  level: 20,
-  max_level: 20,
+  lines: [
+    { spans: [{ color: "gem", text: "Arc" }], style: "title" },
+    SEPARATOR,
+    { spans: [{ color: "label", text: "Spell, Lightning" }], style: "body" },
+    {
+      spans: [
+        { color: "label", text: "Quality: +" },
+        { color: "magic", text: "20%" },
+      ],
+      style: "body",
+    },
+    SEPARATOR,
+    {
+      spans: [
+        { color: "unsupported", text: "Chains +1 Times" },
+        { color: "label", text: " (Not supported in PoB yet)" },
+      ],
+      style: "body",
+    },
+    { spans: [{ color: "unique", text: "A flavour line." }], style: "italic" },
+  ],
   name: "Arc",
-  quality: 20,
-  requirements: { dex: 0, int: 155, level: 70, str: 0 },
+  quality_lines: [],
   skill_id: "ArcPlayer",
-  state: null,
-  tags: ["spell", "lightning"],
 };
 
 type Fetch = (request: GemTooltipRequest) => Promise<GemTooltip>;
@@ -46,14 +63,12 @@ function renderPreview(game: Game, fetch: Fetch): ReturnType<typeof render> {
 }
 
 describe("gem hover tooltip", () => {
-  it.each(["poe1", "poe2"] as const)("fetches and shows the %s gem tooltip", async (game) => {
+  it.each(["poe1", "poe2"] as const)("fetches and shows the %s gem tooltip lines", async (game) => {
     const fetch = vi.fn<Fetch>().mockResolvedValue(ARC);
     renderPreview(game, fetch);
     const tooltip = screen.getByRole("tooltip");
-    await within(tooltip).findByText("Requires Level 70, 155 Int");
-    expect(within(tooltip).getByText("Arc").className).toContain("gem-color-int");
-    expect(within(tooltip).getByText("Spell, Lightning")).toBeDefined();
-    expect(within(tooltip).getByText("Quality: +20%")).toBeDefined();
+    await within(tooltip).findByText("Spell, Lightning");
+    expect(tooltip.textContent).toContain("Quality: +20%");
     expect(fetch).toHaveBeenCalledExactlyOnceWith({
       game,
       gemId: null,
@@ -63,6 +78,25 @@ describe("gem hover tooltip", () => {
       skillId: "ArcPlayer",
       socket: null,
     });
+  });
+
+  it("shows the gem name in its attribute color and a rule for each separator", async () => {
+    renderPreview("poe1", vi.fn<Fetch>().mockResolvedValue(ARC));
+    const tooltip = screen.getByRole("tooltip");
+    await within(tooltip).findByText("Spell, Lightning");
+    expect(within(tooltip).getByText("Arc").closest("p")?.className).toContain("gem-color-int");
+    expect(tooltip.querySelectorAll("hr.gem-tooltip-separator")).toHaveLength(2);
+  });
+
+  it("colors each span and adds the note to an unsupported stat", async () => {
+    renderPreview("poe1", vi.fn<Fetch>().mockResolvedValue(ARC));
+    const tooltip = screen.getByRole("tooltip");
+    await within(tooltip).findByText("Spell, Lightning");
+    expect(within(tooltip).getByText("20%").dataset["color"]).toBe("magic");
+    expect(within(tooltip).getByText("Chains +1 Times").dataset["color"]).toBe("unsupported");
+    expect(tooltip.textContent).toContain("Chains +1 Times (Not supported in PoB yet)");
+    const flavour = within(tooltip).getByText("A flavour line.").closest("p");
+    expect(flavour?.className).toBe("gem-tooltip-italic");
   });
 
   it("shows the gem name and the error when the game data is not loaded", async () => {
@@ -75,22 +109,23 @@ describe("gem hover tooltip", () => {
   it("reads a second hover of the same gem from the cache", async () => {
     const fetch = vi.fn<Fetch>().mockResolvedValue(ARC);
     const view = renderPreview("poe1", fetch);
-    await screen.findByText("Level: 20 / 20");
+    await screen.findByText("Spell, Lightning");
     view.rerender(previewTree("poe1", fetch, false));
     expect(screen.queryByRole("tooltip")).toBeNull();
     view.rerender(previewTree("poe1", fetch));
-    expect(screen.getByText("Level: 20 / 20")).toBeDefined();
+    expect(screen.getByText("Spell, Lightning")).toBeDefined();
     expect(fetch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ nameSpec: "Arc" }));
   });
 
   it("shows the mock tooltip of a hovered gem in the Skills tab", async () => {
     await renderLoadedPoe1();
     openTab("Skills");
-    const name = await screen.findByText("Cleave");
+    const name = await screen.findByRole("combobox", { name: "Gem name of Cleave" });
     expect(name.className).toContain("gem-color-str");
     fireEvent.mouseEnter(name);
     const tooltip = await screen.findByRole("tooltip");
-    await within(tooltip).findByText("Attack Damage: 150% of base");
-    expect(within(tooltip).getByText("Requires Level 70, 155 Str")).toBeDefined();
+    await within(tooltip).findByText("150% of base");
+    expect(tooltip.textContent).toContain("Attack Damage: 150% of base");
+    expect(tooltip.textContent).toContain("Requires Level 70, 155 Str");
   });
 });

@@ -1,7 +1,7 @@
 // Node sets are read-only here, but the rule does not accept `ReadonlySet`.
 /* oxlint-disable typescript/prefer-readonly-parameter-types, unicorn/no-null */
 
-import type { FixedJewelRadii, JewelRadius } from "../../tree/draw/jewel-radius";
+import type { FixedJewelRadii, SocketRadius } from "../../tree/draw/radius/jewel-radius";
 import type {
   Game,
   GameAssetManifest,
@@ -9,12 +9,15 @@ import type {
   TreeJewelSocketView,
   TreeNodeKind,
 } from "../../backend/types";
-import { createContext, useContext, useMemo } from "react";
+import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
 import type { JewelRadiusHighlight } from "../../backend/tree-annotations";
 import { NODE_RADIUS } from "../../tree/tree-geometry";
-import { SPRITE_NODE_RADII } from "./node-sprites";
+import { SPRITE_NODE_RADII } from "./nodes/node-sprites";
+import type { TreeSprites } from "./sprite-art";
 import { assetVersion } from "../asset-url";
-import { socketRadii } from "../../tree/draw/jewel-radius";
+import { socketRadii } from "../../tree/draw/radius/jewel-radius";
+import { spriteSheets } from "../sprite-sheets";
+import { treeSpritesFor } from "./sprite-art";
 
 /** What the tree sprites draw with. The tab provides it to the canvas below it. */
 interface TreeArt {
@@ -100,7 +103,7 @@ function useJewelRadii(
   game: Game,
   jewels: TreeJewels,
   radii: readonly JewelRadiusHighlight[] | undefined,
-): ReadonlyMap<number, JewelRadius> {
+): ReadonlyMap<number, SocketRadius> {
   const { clusterSockets, fixedRadii, items, sockets } = jewels;
   return useMemo(
     () => socketRadii(game, { clusterSockets, fixedRadii, items, sockets }, radii),
@@ -123,4 +126,27 @@ function useTreeHitOptions(game: Game): {
   return { nodeRadii: NODE_RADIUS, skipHiddenClassStarts: false };
 }
 
-export { TreeArtContext, useJewelRadii, useTreeArt, useTreeHitOptions };
+/**
+ * The sprites of the game and of the version of the tree, and a version that changes when a sheet
+ * finishes loading, so the tree redraws with the new art. A tree version without exported art
+ * draws plain shapes.
+ */
+function useTreeSprites(
+  game: Game,
+  treeVersion: string,
+  art: Pick<TreeArt, "assetVersion" | "manifest">,
+): { readonly sprites: TreeSprites | undefined; readonly sheetVersion: number } {
+  const sheetVersion = useSyncExternalStore(spriteSheets.subscribe, spriteSheets.version);
+  const { manifest } = art;
+  const sheetToken = art.assetVersion;
+  const sprites = useMemo(
+    (): TreeSprites | undefined =>
+      treeSpritesFor(game, manifest, treeVersion, (path) =>
+        spriteSheets.get(game, path, sheetToken),
+      ),
+    [game, manifest, sheetToken, treeVersion],
+  );
+  return { sheetVersion, sprites };
+}
+
+export { TreeArtContext, useJewelRadii, useTreeArt, useTreeHitOptions, useTreeSprites };

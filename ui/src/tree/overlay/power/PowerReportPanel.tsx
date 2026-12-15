@@ -15,12 +15,9 @@ interface ReportNotice {
   readonly role: "alert" | "status" | undefined;
 }
 
-/** The message above the rows (`PowerReportListControl.label`). */
+/** The label above the list (`PowerReportListControl.label`). */
 function reportNotice(report: PowerReportState): ReportNotice {
-  const { label, shown, loading, error, result } = report;
-  if (!shown) {
-    return { role: undefined, text: "Show Node Power to build the report." };
-  }
+  const { label, loading, error, result } = report;
   if (result?.request.metric.kind === "offence_defence") {
     return {
       role: undefined,
@@ -33,10 +30,11 @@ function reportNotice(report: PowerReportState): ReportNotice {
   if (error !== "") {
     return { role: "alert", text: `Power report failed: ${error}` };
   }
+  if (result === undefined) {
+    return { role: undefined, text: "Building Tree..." };
+  }
   return { role: undefined, text: "Click to focus node on tree" };
 }
-
-const NO_ROWS = 0;
 
 const INITIAL_VIEW: PowerReportView = {
   filter: "unallocated",
@@ -44,10 +42,13 @@ const INITIAL_VIEW: PowerReportView = {
   sort: undefined,
 };
 
-/** Drawer that lists the power of the nodes. A row click centers its node. */
+/**
+ * The drawer under the bar that lists the power of the nodes (`PowerReportListControl`): the
+ * label and the list controls above the list. A row click centers its node.
+ */
 function PowerReportPanel({ report }: { readonly report: PowerReportState }): JSX.Element {
   const [view, setView] = useState(INITIAL_VIEW);
-  const { result, nodeById, focusedId, onClose, label } = report;
+  const { result, nodeById, focusedId, label } = report;
   const rows = useMemo(() => powerReportRows(result, nodeById, view), [result, nodeById, view]);
   const notice = reportNotice(report);
   const onSort = useCallback((column: PowerReportColumn) => {
@@ -56,39 +57,33 @@ function PowerReportPanel({ report }: { readonly report: PowerReportState }): JS
   return (
     <aside className="power-report" aria-label="Power report">
       <header>
-        <strong>Power Report</strong>
+        <p className="power-report-label" role={notice.role}>
+          {notice.text}
+        </p>
         <ReportControls view={view} onView={setView} />
-        <button type="button" aria-label="Close power report" onClick={onClose}>
-          ×
-        </button>
       </header>
-      <p className="muted" role={notice.role}>
-        {notice.text}
-      </p>
-      {rows.length > NO_ROWS && (
-        <table>
-          <thead>
-            <tr>
-              <ReportSortHeader column="type" label="Type" view={view} onSort={onSort} />
-              <th scope="col">Node Name</th>
-              <ReportSortHeader column="power" label={label} view={view} onSort={onSort} />
-              <ReportSortHeader column="points" label="Points" view={view} onSort={onSort} />
-              <ReportSortHeader column="per_point" label="Per Point" view={view} onSort={onSort} />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <RankedNodeRow
-                key={row.key}
-                row={row}
-                lowerIsBetter={result?.lower_is_better ?? false}
-                focused={row.node !== undefined && row.node.id === focusedId}
-                report={report}
-              />
-            ))}
-          </tbody>
-        </table>
-      )}
+      <table>
+        <thead>
+          <tr>
+            <ReportSortHeader column="type" label="Type" view={view} onSort={onSort} />
+            <th scope="col">Node Name</th>
+            <ReportSortHeader column="power" label={label} view={view} onSort={onSort} />
+            <ReportSortHeader column="points" label="Points" view={view} onSort={onSort} />
+            <ReportSortHeader column="per_point" label="Per Point" view={view} onSort={onSort} />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <RankedNodeRow
+              key={row.key}
+              row={row}
+              lowerIsBetter={result?.lower_is_better ?? false}
+              focused={row.node !== undefined && row.node.id === focusedId}
+              report={report}
+            />
+          ))}
+        </tbody>
+      </table>
     </aside>
   );
 }

@@ -103,13 +103,11 @@ describe("tree choice commands", () => {
     ]);
   });
 
-  it("previews a mastery effect and a tattoo as a choice", async () => {
+  it("previews a mastery effect as a choice", async () => {
     const invoke = installInvoke({ allocated: true, deltas: [], node_id: 10, removed_nodes: [] });
     await createIpcClient().previewMasteryEffect(10, 101);
-    await createIpcClient().previewNodeTattoo(10, "Acrobatics");
     expect(invoke.mock.calls).toStrictEqual([
       ["preview_tree_choice", { choice: { effect_id: 101, kind: "mastery", node_id: 10 } }],
-      ["preview_tree_choice", { choice: { kind: "tattoo", name: "Acrobatics", node_id: 10 } }],
     ]);
   });
 });

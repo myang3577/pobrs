@@ -2,7 +2,7 @@
 
 import type { ItemRow, ItemSide } from "./item-rows";
 import type { BuildView } from "../../../backend/types";
-import { CompareItemBlock } from "./CompareItemBlock";
+import { CompareItemBlock } from "./expanded/CompareItemBlock";
 import { CompareItemRow } from "./CompareItemRow";
 import type { CopyActions } from "./CopyButtons";
 import type { JSX } from "react";
@@ -16,7 +16,7 @@ interface ItemRowListProps {
   readonly compared: BuildView;
   readonly copy: CopyActions;
   readonly socket: SocketHover;
-  readonly onPreview: (side: ItemSide, primary: boolean) => void;
+  readonly onPreview: (side: ItemSide, primary: boolean, anchor: HTMLElement) => void;
   readonly onHide: () => void;
 }
 

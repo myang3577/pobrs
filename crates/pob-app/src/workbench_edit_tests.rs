@@ -218,12 +218,13 @@ fn manages_skill_groups_gems_full_dps_and_main_socket_group() -> TestResult {
     state.add_skill_group(Some("Aura".to_owned()), Some("Helmet".to_owned()))?;
     assert_eq!(doc(&state)?.skill_sets[0].groups.len(), 2);
 
-    state.add_gem(1, &GemPick::named("Determination"), Some(21), Some(20))?;
+    state.add_gem(1, &GemPick::named("Determination"))?;
     let aura = &doc(&state)?.skill_sets[0].groups[1];
     assert_eq!(aura.gems.len(), 1);
     assert_eq!(aura.gems[0].name_spec, "Determination");
-    assert_eq!(aura.gems[0].level, Some(21));
-    assert_eq!(aura.gems[0].quality, Some(20));
+    // The default level and quality of the Gem Options of a new build.
+    assert_eq!(aura.gems[0].level, Some(20));
+    assert_eq!(aura.gems[0].quality, Some(0));
     // Upstream `SkillsTab.lua:846` enables the second global effect of new gems.
     assert!(aura.gems[0].enable_global1 && aura.gems[0].enable_global2);
 

@@ -21,15 +21,9 @@ import {
   straightConnectorAsset,
 } from "./connector-art";
 import { lineRect, poe1ConnectorManifest } from "./connector-fixtures";
-import {
-  loadedSprites,
-  manifestOf,
-  poe1Sprites,
-  poe2Sprites,
-  recordingCanvas,
-  treeNode,
-} from "../sprite-fixtures";
+import { loadedSprites, manifestOf, poe1Sprites, poe2Sprites, treeNode } from "../sprite-fixtures";
 import { drawTree } from "../../../tree/draw/scene/tree-draw";
+import { recordingCanvas } from "../recording-canvas";
 
 const SIZE = { height: 600, width: 800 };
 const VIEW = { offsetX: 400, offsetY: 300, scale: 0.5 };
@@ -153,9 +147,9 @@ describe("connector state and asset selection", () => {
 
   it("selects PoE 1 line sheet sprites and falls back to standalone LineConnector icons", () => {
     const sprites = loadedSprites(poe1ConnectorManifest());
-    const straight = straightConnectorAsset(sprites, "Active", false);
+    const straight = straightConnectorAsset(sprites, "Active", "Character");
     const orbit = orbitConnectorAsset(sprites, {
-      ascendancy: false,
+      art: "Character",
       orbit: 2,
       state: "Intermediate",
     });
@@ -166,7 +160,7 @@ describe("connector state and asset selection", () => {
     expect(straight?.image.src).toBe("tree/line-3.png");
     expect([straight?.worldWidth, straight?.worldHeight]).toStrictEqual([550 * 1.33, 13 * 2.66]);
     expect([orbit?.sy, orbit?.worldWidth]).toStrictEqual([1580, 70 * 2.66]);
-    expect(straightConnectorAsset(standalone, "Normal", false)?.image.src).toBe(
+    expect(straightConnectorAsset(standalone, "Normal", "Character")?.image.src).toBe(
       "ui/tree/LineConnectorNormal.png",
     );
   });
@@ -178,25 +172,26 @@ describe("connector state and asset selection", () => {
       Orbit2Normal: { ...lineRect([479, 1029], [70, 70]), orig_h: 80, orig_w: 80 },
     };
     const loaded = loadedSprites(manifestOf("poe1", sprites));
-    const straight = straightConnectorAsset(loaded, "Normal", false);
-    const orbit = orbitConnectorAsset(loaded, { ascendancy: false, orbit: 2, state: "Normal" });
+    const straight = straightConnectorAsset(loaded, "Normal", "Character");
+    const orbit = orbitConnectorAsset(loaded, { art: "Character", orbit: 2, state: "Normal" });
     expect([straight?.worldWidth, straight?.worldHeight]).toStrictEqual([600 * 1.33, 13 * 2.66]);
     expect([orbit?.worldWidth, orbit?.worldHeight]).toStrictEqual([80 * 2.66, 80 * 2.66]);
   });
 
   it("selects PoE 2 main and ascendancy connector icons from ui_icons", () => {
     const sprites = loadedSprites(poe2ConnectorManifest());
-    expect(straightConnectorAsset(sprites, "Normal", false)?.image.src).toBe(
+    expect(straightConnectorAsset(sprites, "Normal", "Character")?.image.src).toBe(
       "tree/orbits/Character_orbit_normal0.png",
     );
-    expect(straightConnectorAsset(sprites, "Active", true)?.image.src).toBe(
+    expect(straightConnectorAsset(sprites, "Active", "CharacterAscendancy")?.image.src).toBe(
       "tree/orbits/CharacterAscendancy_orbit_intermediateactive0.png",
     );
     expect(
-      orbitConnectorAsset(sprites, { ascendancy: false, orbit: 7, state: "Active" })?.image.src,
+      orbitConnectorAsset(sprites, { art: "Character", orbit: 7, state: "Active" })?.image.src,
     ).toBe("tree/orbits/Character_orbit_intermediateactive7.png");
     expect(
-      orbitConnectorAsset(sprites, { ascendancy: true, orbit: 2, state: "Active" })?.image.src,
+      orbitConnectorAsset(sprites, { art: "CharacterAscendancy", orbit: 2, state: "Active" })?.image
+        .src,
     ).toBe("tree/orbits/CharacterAscendancy_orbit_intermediateactive8.png");
   });
 });
@@ -218,14 +213,14 @@ describe("connector transforms and arc splitting", () => {
     const arc: TreeArcView = { from: 1, radius: 162, to: 2, x: 0, y: 0 };
     const straightOk = drawConnectorSprite(canvas.context, sprites, {
       arc: undefined,
-      ascendancy: false,
+      art: "Character",
       ends: { from: { x: 0, y: 0 }, to: { x: 0, y: 100 } },
       state: "Normal",
       view: VIEW,
     });
     const arcOk = drawConnectorSprite(canvas.context, sprites, {
       arc,
-      ascendancy: false,
+      art: "Character",
       ends: { from: { x: 400, y: 300 - 81 }, to: { x: 400 + 81, y: 300 } },
       state: "Active",
       view: VIEW,

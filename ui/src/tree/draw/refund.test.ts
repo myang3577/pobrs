@@ -108,6 +108,15 @@ describe(drawRefundNodes, () => {
     vi.unstubAllGlobals();
   });
 
+  it("draws no ring or edge for a locked node, which upstream does not draw", () => {
+    vi.stubGlobal("Path2D", StubPath2D);
+    const { arcs, ctx, strokes } = makeCtx();
+    drawRefundNodes(ctx, { ...base, locked: new Set([3]), refund: new Set([2, 3]) });
+    // The ring of 2 and the edge 1-2. The ring of 3 and the edge 2-3 do not draw.
+    expect([arcs.mock.calls.length, strokes.mock.calls.length]).toStrictEqual([1, 2]);
+    vi.unstubAllGlobals();
+  });
+
   it("does not draw refund edges across ascendancy boundaries", () => {
     vi.stubGlobal("Path2D", StubPath2D);
     const ascNode: TreeNodeView = {
@@ -143,6 +152,7 @@ describe(drawRefundNodes, () => {
       specCompare: {
         addedNodes: new Set([2]),
         changedNodes: new Set([1]),
+        comparedMasteries: new Map(),
         movedNodes: new Set([1]),
         removedNodes: new Set([3]),
       },
@@ -167,6 +177,7 @@ describe(drawRefundNodes, () => {
       specCompare: {
         addedNodes: new Set(),
         changedNodes: new Set(),
+        comparedMasteries: new Map(),
         movedNodes: new Set(),
         removedNodes: new Set(),
       },

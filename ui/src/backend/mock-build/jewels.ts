@@ -4,11 +4,11 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
 import type { BuildView, TreeGraphView, TreeJewelSocketView, TreeNodeView } from "../types";
-import type { JewelRadius } from "../../tree/draw/jewel-radius";
+import type { JewelRadius, SocketRadius } from "../../tree/draw/radius/jewel-radius";
+import { fixedJewelRadii, socketRadii } from "../../tree/draw/radius/jewel-radius";
 import type { JewelRadiusHighlight } from "../tree-annotations";
 import { clusterSocketIds } from "../../tree/path/merge-cluster-graph";
 import { getSetSnapshots } from "./sets/snapshots";
-import { socketRadii } from "../../tree/draw/jewel-radius";
 import { syncTreeSpecUsage } from "./sets/pool-sync";
 
 /** Keeps one socket entry per allocated jewel socket node and drops the other entries. */
@@ -98,11 +98,11 @@ function jewelRadiusHighlights(
   const nodes = tree?.nodes ?? [];
   const radii = socketRadii(build.game, {
     clusterSockets: clusterSocketIds(build.cluster_graph),
-    fixedRadii: tree?.fixed_jewel_radii,
+    fixedRadii: fixedJewelRadii(tree?.jewel_radii),
     items: build.jewel_items,
     sockets: build.jewel_sockets,
   });
-  return [...radii].flatMap((ring: readonly [number, JewelRadius]) => {
+  return [...radii].flatMap((ring: readonly [number, SocketRadius]) => {
     const [socketId, radius] = ring;
     const socket = nodes.find((node) => node.id === socketId);
     if (socket === undefined) {
@@ -112,6 +112,7 @@ function jewelRadiusHighlights(
     return [
       {
         affected_nodes: nodesInRing(nodes, socket, radius),
+        increased: radius.increased,
         inner_radius: radius.inner,
         item_name: title ?? "",
         outer_radius: radius.outer,

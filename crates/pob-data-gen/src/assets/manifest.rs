@@ -40,20 +40,36 @@ pub struct ExtraTreeImage {
     pub image: String,
 }
 
+/// Sprite rectangles grouped by normalized category name, then by upstream sprite name.
+pub type TreeSprites = BTreeMap<String, BTreeMap<String, SpriteRect>>;
+
+/// The art of one passive tree version, as upstream loads it from `TreeData/<version>/`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TreeVersionArt {
+    /// Passive tree sprite rectangles grouped by normalized category name.
+    pub sprites: TreeSprites,
+    /// Extra class illustrations positioned around the passive tree (`PoE 1`).
+    #[serde(default)]
+    pub extra_images: Vec<ExtraTreeImage>,
+    /// Standalone tree images (`PoE 2` connector art) keyed by upstream asset name to relative
+    /// path under `assets/{game}/`.
+    #[serde(default)]
+    pub images: BTreeMap<String, String>,
+    /// Connector art name prefix of the tree (`PoE 2` `connectionArt`), keyed by `default` and
+    /// `ascendancy`.
+    #[serde(default)]
+    pub connection_art: BTreeMap<String, String>,
+}
+
 /// Complete visual asset manifest for one game (`assets/{game}/manifest.json`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GameAssetManifest {
     /// Game this manifest belongs to.
     pub game: Game,
-    /// Passive tree version these tree assets match (for example `"3_30"` or `"0_5"`).
-    pub tree_version: String,
     /// Upstream `PoB` commit hash used to export these assets.
     pub upstream_commit: String,
-    /// Passive tree sprite rectangles grouped by normalized category name.
-    pub tree_sprites: BTreeMap<String, BTreeMap<String, SpriteRect>>,
-    /// Extra class illustrations positioned around the passive tree (`PoE 1`).
-    #[serde(default)]
-    pub extra_images: Vec<ExtraTreeImage>,
+    /// The art of each exported passive tree version, keyed by version (for example `"3_30"`).
+    pub trees: BTreeMap<String, TreeVersionArt>,
     /// Standalone UI and tree images keyed by logical name to relative path under `assets/{game}/`.
     pub ui_icons: BTreeMap<String, String>,
     /// Class and ascendancy portraits keyed by lowercase stem to relative path under

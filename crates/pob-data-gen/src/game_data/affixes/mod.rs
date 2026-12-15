@@ -1,7 +1,11 @@
 //! Normalized item affix definitions exported from upstream `PoB` `Data/Mod*.lua` tables.
 
 mod crucible;
+mod enchantments;
+mod vestigial;
 pub use crucible::{CrucibleCatalog, CrucibleMod};
+pub use enchantments::{EnchantmentCatalog, EnchantmentSourceDef};
+pub use vestigial::VestigialModDef;
 
 use serde::{Deserialize, Serialize};
 
@@ -17,8 +21,6 @@ pub enum AffixType {
     Corrupted,
     /// Base implicit modifier.
     Implicit,
-    /// Enchantment modifier.
-    Enchant,
     /// Searing Exarch implicit modifier.
     Exarch,
     /// Eater of Worlds implicit modifier.
@@ -79,8 +81,6 @@ pub enum AffixSource {
     Necropolis,
     /// Implicit modifiers of synthesised items (`ModSynthesis.lua` in `PoE` 1).
     Synthesis,
-    /// Enchantments (`Enchantment*.lua` in `PoE` 1).
-    Enchantment,
     /// Well of Souls modifiers (`ModVeiled.lua` in `PoE` 2).
     Desecrated,
     /// Modifiers that influence runes allow (`ModItem.lua` in `PoE` 2).
@@ -90,7 +90,7 @@ pub enum AffixSource {
 }
 
 /// One tier of a rollable or craftable item affix.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ItemAffixDef {
     /// Unique identifier within the game data bundle.
     pub id: String,
@@ -108,6 +108,9 @@ pub struct ItemAffixDef {
     pub group: String,
     /// Semantic modifier tags, for example `resource`, `life`, `attribute`.
     pub mod_tags: Vec<String>,
+    /// Upstream stat display order per modifier line (`statOrder`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stat_order: Vec<f64>,
     /// Ordered spawn-weight tag keys checked against item tags.
     pub weight_keys: Vec<String>,
     /// Spawn weights corresponding positionally to [`Self::weight_keys`].

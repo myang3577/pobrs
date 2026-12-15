@@ -26,15 +26,28 @@ interface ExtraTreeImage {
   readonly image: string;
 }
 
+/** Sprite rectangles by category, then by upstream sprite name. */
+type TreeSpriteMap = Readonly<Record<string, Readonly<Record<string, SpriteRect>>>>;
+
+/** The art of one passive tree version, as upstream loads it from `TreeData/<version>/`. */
+interface TreeVersionArt {
+  readonly sprites: TreeSpriteMap;
+  /** Class illustrations around the `PoE` 1 tree. */
+  readonly extra_images: readonly ExtraTreeImage[];
+  /** `PoE` 2 connector art paths by upstream asset name. */
+  readonly images: Readonly<Record<string, string>>;
+  /** `PoE` 2 connector art name prefix (`connectionArt`) by `default` and `ascendancy`. */
+  readonly connection_art: Readonly<Record<string, string>>;
+}
+
 /** Complete visual asset manifest for one game (`assets/{game}/manifest.json`). */
 interface GameAssetManifest {
   readonly game: "poe1" | "poe2";
-  readonly tree_version: string;
   readonly upstream_commit: string;
   /** Content hash of the exported asset bundle for cache-busting, when present. */
   readonly export_hash?: string | undefined;
-  readonly tree_sprites: Readonly<Record<string, Readonly<Record<string, SpriteRect>>>>;
-  readonly extra_images: readonly ExtraTreeImage[];
+  /** The art of each exported passive tree version, by version (for example `"3_30"`). */
+  readonly trees: Readonly<Record<string, TreeVersionArt>>;
   readonly ui_icons: Readonly<Record<string, string>>;
   readonly ascendancy_portraits: Readonly<Record<string, string>>;
   readonly gem_icons: Readonly<Record<string, SpriteRect>>;
@@ -43,4 +56,4 @@ interface GameAssetManifest {
   readonly skill_icons?: Readonly<Record<string, string>> | undefined;
 }
 
-export type { ExtraTreeImage, GameAssetManifest, SpriteRect };
+export type { ExtraTreeImage, GameAssetManifest, SpriteRect, TreeSpriteMap, TreeVersionArt };

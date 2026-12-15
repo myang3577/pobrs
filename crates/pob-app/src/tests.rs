@@ -323,6 +323,7 @@ fn sanitize_breakdown_drops_non_finite_totals_and_rows() -> TestResult {
             value: 50.0,
             source: "Tree:Node".to_owned(),
             primary: true,
+            meta: None,
         },
         BreakdownEntry {
             mod_name: "Life".to_owned(),
@@ -330,6 +331,7 @@ fn sanitize_breakdown_drops_non_finite_totals_and_rows() -> TestResult {
             value: f64::NAN,
             source: "Broken".to_owned(),
             primary: true,
+            meta: None,
         },
     ];
     let clean = sanitize_breakdown(mixed).ok_or("expected finite breakdown")?;

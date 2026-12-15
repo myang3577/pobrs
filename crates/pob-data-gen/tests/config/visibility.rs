@@ -17,12 +17,12 @@ fn sections(rules: &[(&str, &str)]) -> Result<Vec<ConfigSection>, serde_json::Er
         .map(|(kind, value)| {
             let name = format!("{kind}:{value}");
             json!({"id": name, "name": name, "label": name, "kind": "check", "choices": [],
-                "default": null, "heading": null, "placeholder": null, "tooltip": null, "implies": [],
+                "default": null, "placeholder": null, "tooltip": null, "implies": [],
                 "visibility": [{"kind": kind, "values": [value]}], "hide_if_invalid": false,
-                "zero_applies": false, "has_apply": true, "effects": []})
+                "show_all": "everywhere", "zero_applies": false, "has_apply": true, "effects": []})
         })
         .collect();
-    serde_json::from_value(json!([{"name": "Section", "options": options}]))
+    serde_json::from_value(json!([{"name": "Section", "headings": [], "options": options}]))
 }
 
 fn shown(
@@ -137,5 +137,24 @@ fn a_modifier_of_the_enemy_reads_the_enemy() -> TestResult {
         ["ifMult:Stacks"]
     );
     assert_eq!(shown_by(Game::Poe1, tag(Some("player")))?, NONE);
+    Ok(())
+}
+
+#[test]
+fn a_heading_shows_by_its_own_rules() -> TestResult {
+    let heading = |id: &str, option: &str| {
+        json!({"id": id, "label": id, "before": 0, "show_all": "nowhere",
+            "visibility": [{"kind": "ifOption", "values": [option]}]})
+    };
+    let sections: Vec<ConfigSection> = serde_json::from_value(json!([{"name": "Section",
+        "headings": [heading("Shown:", "enabled"), heading("Hidden:", "absent")],
+        "options": []}]))?;
+    let doc = BuildDocument::parse(
+        r#"<PathOfBuilding><Build/><Config><ConfigSet id="1">
+        <Input name="enabled" boolean="true"/></ConfigSet></Config></PathOfBuilding>"#,
+    )?;
+    let (player, enemy, cfg) = (ModDB::new(), ModDB::new(), EvalConfig::default());
+    let visibility = ConfigVisibility::new(Game::Poe1, &player, &enemy, &cfg, false);
+    assert_eq!(visibility.visible_options(&doc, &sections), ["Shown:"]);
     Ok(())
 }

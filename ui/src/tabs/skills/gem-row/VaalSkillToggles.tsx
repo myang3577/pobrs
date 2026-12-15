@@ -24,12 +24,13 @@ function skillUpdate(index: number, enabled: boolean): VaalSkillUpdate {
   return { enableGlobal2: enabled };
 }
 
-/** Check boxes that enable the skills of a Vaal gem. */
+/** `Enable <skill>:` check boxes of the skills of a Vaal gem (`enableGlobal1`, `enableGlobal2`). */
 function VaalSkillToggles({ skills, onUpdate }: VaalSkillTogglesProps): JSX.Element {
   return (
-    <>
+    <span className="skill-group-controls">
       {skills.map(({ enabled, name }, index) => (
-        <label key={name} className="check">
+        <label key={name} className="gem-field">
+          Enable {name}:{" "}
           <input
             type="checkbox"
             checked={enabled}
@@ -37,11 +38,10 @@ function VaalSkillToggles({ skills, onUpdate }: VaalSkillTogglesProps): JSX.Elem
             onChange={() => {
               void onUpdate(skillUpdate(index, !enabled));
             }}
-          />{" "}
-          {name}
+          />
         </label>
       ))}
-    </>
+    </span>
   );
 }
 

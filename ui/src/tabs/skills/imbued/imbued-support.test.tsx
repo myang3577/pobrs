@@ -7,31 +7,33 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { ImbuedSupportField } from "./ImbuedSupportField";
+import type { Mock } from "vitest";
 import { SkillGroupCard } from "../SkillGroupCard";
 import type { SkillGroupView } from "../../../backend/types";
 import { hasImbuedElsewhere } from "./imbued-slot";
-import { noGemStates } from "../../../testing/fixtures/gems";
-import { stubRanker } from "../../../testing/test-support";
+import { renderSkillGroupCard } from "../../../testing/fixtures/skill-group-card";
 
 function group(slot: string | null, imbuedSupport: string | null): SkillGroupView {
   return {
     active_skill_gems: [],
     active_skill_part_counts: [],
     active_skills: [],
+    display_label: "<No active skills>",
     enabled: true,
     gems: [],
     granted_by: null,
     group_count: null,
     imbued_support: imbuedSupport,
     include_in_full_dps: false,
-    is_persistent_buff: false,
+    item_sockets: null,
     label: null,
     main_active_skill: 1,
     main_active_skill_calcs: 1,
     optimise_sockets: "hidden",
     slot,
+    socket_matches: [],
     source: null,
     spirit_reservation_active: null,
     spirit_reserved_flat: null,
@@ -60,75 +62,109 @@ describe(hasImbuedElsewhere, () => {
   });
 });
 
-const NO_GEMS = { error: undefined, items: [], status: "ready" } as const;
+const SUPPORTS = {
+  error: undefined,
+  items: [
+    {
+      can_imbue: true,
+      color: "str",
+      default_level: 20,
+      gem_id: "Metadata/Items/Gems/SupportGemArrogance",
+      is_exceptional: false,
+      is_support: true,
+      level_requirement: 1,
+      listing: "listed",
+      name: "Arrogance Support",
+      skill_id: "SupportArrogance",
+      tags: ["support"],
+    },
+  ],
+  status: "ready",
+} as const;
 
-function renderField(blocked: boolean): void {
+function renderField(disabled: boolean, imbuedSupport: string | null = null): Mock {
+  const onSet = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
   render(
     <ImbuedSupportField
       groupIndex={0}
       groupTitle="Aura"
-      imbuedSupport={null}
-      blocked={blocked}
-      gems={NO_GEMS}
-      onSetImbuedSupport={vi.fn<() => Promise<boolean>>().mockResolvedValue(true)}
+      imbuedSupport={imbuedSupport}
+      disabled={disabled}
+      gems={SUPPORTS}
+      onSetImbuedSupport={onSet}
     />,
   );
+  return onSet;
 }
 
 describe(ImbuedSupportField, () => {
-  it("is editable when the slot has no other imbued support", () => {
-    renderField(false);
-    expect(screen.getByLabelText<HTMLInputElement>("Imbued support of Aura").disabled).toBe(false);
+  it("sets a support when the user picks one and keeps other text out", async () => {
+    const onSet = renderField(false);
+    const input = screen.getByLabelText<HTMLInputElement>("Imbued support of Aura");
+    expect(input.disabled).toBe(false);
+    expect(screen.queryByRole("button", { name: "Set imbued support of Aura" })).toBeNull();
+
+    fireEvent.change(input, { target: { value: "Arrow" } });
+    fireEvent.blur(input);
+    expect(onSet).not.toHaveBeenCalled();
+    expect(input.value).toBe("");
+
+    fireEvent.change(input, { target: { value: "arrogance support" } });
+    await vi.waitFor(() => {
+      expect(onSet).toHaveBeenCalledExactlyOnceWith(0, "Arrogance Support");
+    });
   });
 
-  it("disables the input and Set when another group holds the imbued support", () => {
+  it("removes the support with x or a blank field", async () => {
+    const onSet = renderField(false, "Arrogance Support");
+    const remove = screen.getByRole("button", { name: "Remove imbued support of Aura" });
+    expect([remove.textContent, remove.title]).toStrictEqual(["x", "Remove this imbued support."]);
+    fireEvent.click(remove);
+    const input = screen.getByLabelText<HTMLInputElement>("Imbued support of Aura");
+    fireEvent.change(input, { target: { value: " " } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await vi.waitFor(() => {
+      expect(onSet.mock.calls).toStrictEqual([
+        [0, null],
+        [0, null],
+      ]);
+    });
+  });
+
+  it("is disabled and explains why without a slot or with another imbued support", () => {
     renderField(true);
-    expect(screen.getByLabelText<HTMLInputElement>("Imbued support of Aura").disabled).toBe(true);
+    const input = screen.getByLabelText<HTMLInputElement>("Imbued support of Aura");
+    expect(input.disabled).toBe(true);
+    expect(input.title).toContain('"Socketed in" item must be set');
     expect(
-      screen.getByRole<HTMLButtonElement>("button", { name: "Set imbued support of Aura" })
+      screen.getByRole<HTMLButtonElement>("button", { name: "Remove imbued support of Aura" })
         .disabled,
     ).toBe(true);
   });
 });
 
-const USER_GROUP: SkillGroupView = { ...group("Helmet", null), label: "Granted" };
+const USER_GROUP: SkillGroupView = {
+  ...group("Helmet", null),
+  display_label: "Granted",
+  label: "Granted",
+};
 const ITEM_GROUP: SkillGroupView = { ...USER_GROUP, source: "Item:3:Skull" };
-
-function renderCard(view: SkillGroupView): void {
-  const action = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
-  render(
-    <SkillGroupCard
-      group={view}
-      groupIndex={0}
-      game="poe1"
-      gems={NO_GEMS}
-      ranker={stubRanker("poe1")}
-      slotImbuedElsewhere={false}
-      onToggleGroup={action}
-      onSetMain={action}
-      loadGemStates={noGemStates}
-      onToggleGem={action}
-      onSetFullDps={action}
-      onSetImbuedSupport={action}
-      onRemoveGroup={action}
-      onOptimiseSockets={action}
-      onUpdateGroup={action}
-      onAddGem={action}
-      onRemoveGem={action}
-      onUpdateGem={action}
-      onSetGemSkillPart={action}
-    />,
-  );
-}
 
 describe(SkillGroupCard, () => {
   it("hides the imbued support control for a group from an item", () => {
-    renderCard(ITEM_GROUP);
+    renderSkillGroupCard(ITEM_GROUP);
     expect(screen.queryByLabelText("Imbued support of Granted")).toBeNull();
   });
 
   it("shows the imbued support control for a group without a source", () => {
-    renderCard(USER_GROUP);
-    expect(screen.getByLabelText("Imbued support of Granted")).toBeDefined();
+    renderSkillGroupCard(USER_GROUP);
+    expect(screen.getByText(/Imbued Support:/u)).toBeDefined();
+  });
+
+  it("disables the imbued support control for a group without a slot", () => {
+    renderSkillGroupCard({ ...USER_GROUP, slot: null });
+    expect(screen.getByLabelText<HTMLInputElement>("Imbued support of Granted").disabled).toBe(
+      true,
+    );
   });
 });

@@ -56,7 +56,7 @@ function selectNone(): void {
 describe(CruciblePicker, () => {
   it("discards a cancelled change and restores the saved modifier", async () => {
     const onPatch = renderPicker();
-    const open = await screen.findByRole("button", { name: "Add Crucible mod…" });
+    const open = await screen.findByRole("button", { name: "Add Crucible mod..." });
 
     fireEvent.click(open);
     selectNone();
@@ -69,7 +69,7 @@ describe(CruciblePicker, () => {
 
   it("shows the item with the modifier of a hovered node", async () => {
     renderPicker();
-    fireEvent.click(await screen.findByRole("button", { name: "Add Crucible mod…" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add Crucible mod..." }));
     fireEvent.mouseEnter(screen.getByLabelText("Node 1"));
     await expect(screen.findByText(LINE)).resolves.toBeDefined();
     expect(modPreviews).toHaveBeenCalledWith(ITEM_ID, [MOD.id]);
@@ -81,7 +81,7 @@ describe(CruciblePicker, () => {
 
   it("clears a saved modifier when Add succeeds", async () => {
     const onPatch = renderPicker();
-    fireEvent.click(await screen.findByRole("button", { name: "Add Crucible mod…" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add Crucible mod..." }));
     selectNone();
     fireEvent.click(screen.getByRole("button", { name: /^Add$/u }));
     expect(onPatch).toHaveBeenCalledWith({ crucible: ["", "", "", "", ""] });

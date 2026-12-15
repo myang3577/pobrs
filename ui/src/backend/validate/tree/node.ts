@@ -59,6 +59,17 @@ function parseOptionalStringArray(
   return parseStringArray(obj, key, command);
 }
 
+function parseOptionalNumberArray(
+  obj: JsonObject,
+  key: string,
+  command: string,
+): readonly number[] | undefined {
+  if (obj[key] === undefined || obj[key] === null) {
+    return undefined;
+  }
+  return parseNumberArray(obj, key, command);
+}
+
 function parseOptionalBoolean(obj: JsonObject, key: string, command: string): boolean | undefined {
   const val = obj[key];
   if (val === undefined || val === null) {
@@ -70,43 +81,93 @@ function parseOptionalBoolean(obj: JsonObject, key: string, command: string): bo
   return val;
 }
 
+/** The choice of a node, by its `kind`. */
+function parseChoiceOfKind(obj: JsonObject, command: string): NonNullable<TreeNodeView["choice"]> {
+  switch (obj["kind"]) {
+    case "attribute": {
+      return { kind: "attribute" };
+    }
+    case "variant": {
+      return { kind: "variant", variants: parseVariantChoice(obj, command) };
+    }
+    case "class": {
+      return { class_name: expectString(obj, "class_name", command), kind: "class" };
+    }
+    case "tattoo": {
+      return { group: expectNumber(obj, "group", command), kind: "tattoo" };
+    }
+    default: {
+      throw invalidResponse(command, "expected 'choice' to be a node choice");
+    }
+  }
+}
+
 function parseNodeChoice(value: unknown, command: string): Pick<TreeNodeView, "choice"> {
   if (value === undefined) {
     return {};
   }
-  const obj = expectRecord(value, command, "choice");
-  if (obj["kind"] === "attribute") {
-    return { choice: { kind: "attribute" } };
+  return { choice: parseChoiceOfKind(expectRecord(value, command, "choice"), command) };
+}
+
+/** The frame art of a `PoE` 2 node whose frame differs from the frame of its node type. */
+function parseNodeOverlay(value: unknown, command: string): Pick<TreeNodeView, "node_overlay"> {
+  if (value === undefined || value === null) {
+    return {};
   }
-  if (obj["kind"] === "variant") {
-    return { choice: { kind: "variant", variants: parseVariantChoice(obj, command) } };
-  }
-  if (obj["kind"] === "tattoo") {
-    return { choice: { group: expectNumber(obj, "group", command), kind: "tattoo" } };
-  }
-  throw invalidResponse(command, "expected 'choice' to be a node choice");
+  const obj = expectRecord(value, command, "node_overlay");
+  return {
+    node_overlay: {
+      alloc: expectString(obj, "alloc", command),
+      path: expectString(obj, "path", command),
+      unalloc: expectString(obj, "unalloc", command),
+    },
+  };
+}
+
+/** The `PoE` 2 unlock constraint: its nodes, and whether it selects the Oracle art. */
+function parseUnlockConstraint(
+  obj: JsonObject,
+  command: string,
+): Pick<TreeNodeView, "unlock_ascendancy" | "unlock_nodes"> {
+  const unlockAscendancy = expectNullableString(obj, "unlock_ascendancy", command) ?? undefined;
+  const unlockNodes = parseOptionalNumberArray(obj, "unlock_nodes", command);
+  return {
+    ...(unlockAscendancy !== undefined && { unlock_ascendancy: unlockAscendancy }),
+    ...(unlockNodes !== undefined && { unlock_nodes: unlockNodes }),
+  };
+}
+
+/** The art of the node: its icons, frames, connectors, and socket kind. */
+function parseNodeArt(obj: JsonObject, command: string): Partial<TreeNodeView> {
+  const icon = expectNullableString(obj, "icon", command) ?? undefined;
+  const inactiveIcon = expectNullableString(obj, "inactive_icon", command) ?? undefined;
+  const activeIcon = expectNullableString(obj, "active_icon", command) ?? undefined;
+  const activeEffectImage = expectNullableString(obj, "active_effect_image", command) ?? undefined;
+  const connectionArt = expectNullableString(obj, "connection_art", command) ?? undefined;
+  const isExpansionSocket = parseOptionalBoolean(obj, "is_expansion_socket", command);
+  const containJewelSocket = parseOptionalBoolean(obj, "contain_jewel_socket", command);
+  return {
+    ...(activeEffectImage !== undefined && { active_effect_image: activeEffectImage }),
+    ...(activeIcon !== undefined && { active_icon: activeIcon }),
+    ...(connectionArt !== undefined && { connection_art: connectionArt }),
+    ...(containJewelSocket !== undefined && { contain_jewel_socket: containJewelSocket }),
+    ...(icon !== undefined && { icon }),
+    ...(inactiveIcon !== undefined && { inactive_icon: inactiveIcon }),
+    ...(isExpansionSocket !== undefined && { is_expansion_socket: isExpansionSocket }),
+    ...parseNodeOverlay(obj["node_overlay"], command),
+  };
 }
 
 function parseNodeMetadata(obj: JsonObject, command: string): Partial<TreeNodeView> {
   const recipe = parseOptionalStringArray(obj, "recipe", command);
   const reminderText = parseOptionalStringArray(obj, "reminder_text", command);
   const flavourText = parseOptionalStringArray(obj, "flavour_text", command);
-  const icon = expectNullableString(obj, "icon", command) ?? undefined;
-  const inactiveIcon = expectNullableString(obj, "inactive_icon", command) ?? undefined;
-  const activeIcon = expectNullableString(obj, "active_icon", command) ?? undefined;
-  const activeEffectImage = expectNullableString(obj, "active_effect_image", command) ?? undefined;
-  const isExpansionSocket = parseOptionalBoolean(obj, "is_expansion_socket", command);
-  const unlockConstraint = parseOptionalBoolean(obj, "unlock_constraint", command);
   return {
-    ...(activeEffectImage !== undefined && { active_effect_image: activeEffectImage }),
-    ...(activeIcon !== undefined && { active_icon: activeIcon }),
+    ...parseNodeArt(obj, command),
     ...(flavourText !== undefined && { flavour_text: flavourText }),
-    ...(icon !== undefined && { icon }),
-    ...(inactiveIcon !== undefined && { inactive_icon: inactiveIcon }),
-    ...(isExpansionSocket !== undefined && { is_expansion_socket: isExpansionSocket }),
     ...(recipe !== undefined && { recipe }),
     ...(reminderText !== undefined && { reminder_text: reminderText }),
-    ...(unlockConstraint !== undefined && { unlock_constraint: unlockConstraint }),
+    ...parseUnlockConstraint(obj, command),
     ...parseVariantRequirement(obj, command),
   };
 }

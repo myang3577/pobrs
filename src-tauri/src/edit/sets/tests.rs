@@ -1,6 +1,6 @@
 //! Tests for the desktop commands that switch sets and weapon swap.
 
-use pob_app::{LoadoutSelection, SetKind};
+use pob_app::{LoadoutEdit, LoadoutSelection, SetKind};
 
 use crate::tests::loaded_state;
 
@@ -28,8 +28,22 @@ fn view_lists_sets_with_title_fallbacks() -> TestResult {
     let titles = |sets: &[crate::build_view::set_views::NamedSetSummary]| {
         sets.iter().map(|set| set.title.clone()).collect::<Vec<_>>()
     };
-    assert_eq!(titles(&view.sets.tree_specs), ["Leveling", "Tree 2"]);
-    assert_eq!(titles(&view.sets.item_sets), ["Default", "Rings"]);
+    let specs = view.sets.tree_specs.iter();
+    // Upstream `TreeTab:GetSpecList` shows "Default" for each spec without a title.
+    let spec_titles: Vec<_> = specs.map(|spec| spec.title.as_str()).collect();
+    assert_eq!(spec_titles, ["Leveling", "Default"]);
+    let item_titles: Vec<_> = view
+        .sets
+        .item_sets
+        .iter()
+        .map(|set| set.title.as_str())
+        .collect();
+    assert_eq!(item_titles, ["Default", "Rings"]);
+    assert_eq!(view.sets.item_sets[0].slots, [] as [String; 0]);
+    assert_eq!(
+        view.sets.item_sets[1].slots,
+        ["Ring 1: Doom Bite — Steel Ring"]
+    );
     assert_eq!(titles(&view.sets.skill_sets), ["Default", "Alt"]);
     assert_eq!(titles(&view.sets.config_sets), ["Default", "Power"]);
     assert_eq!(view.sets.active_spec, 1);
@@ -165,5 +179,60 @@ fn switch_loadout_with_an_unknown_set_leaves_the_build_unchanged() -> TestResult
     assert_eq!(view.sets.active_item_set, 1);
     assert_eq!(view.sets.active_config_set, 1);
     assert!(!view.session.can_undo);
+    Ok(())
+}
+
+#[test]
+fn desktop_edit_loadout_manages_loadouts_and_reports_spec_info() -> TestResult {
+    let state = loaded_state()?;
+    let created = state.edit_loadout(LoadoutEdit::New {
+        name: "Bossing".to_owned(),
+    })?;
+    let names: Vec<_> = created
+        .sets
+        .loadouts
+        .iter()
+        .map(|l| l.name.as_str())
+        .collect();
+    assert_eq!(names, ["Default", "Bossing"]);
+    assert!(!created.sets.loadouts[1].tagged);
+    assert_eq!(created.sets.active_spec, 2);
+
+    let renamed = state.edit_loadout(LoadoutEdit::Rename {
+        loadout_name: "Bossing".to_owned(),
+        new_name: "Ubers".to_owned(),
+    })?;
+    assert_eq!(renamed.sets.loadouts[1].name, "Ubers");
+
+    let deleted = state.edit_loadout(LoadoutEdit::Delete {
+        loadout_name: "Ubers".to_owned(),
+    })?;
+    assert_eq!(deleted.sets.loadouts.len(), 1);
+    assert_eq!(deleted.sets.active_spec, 1);
+    Ok(())
+}
+
+#[test]
+fn view_lists_the_tree_versions_and_convert_returns_the_converted_spec() -> TestResult {
+    let state = loaded_state()?;
+    state.import_build(SETS_XML)?;
+    let view = state.build_view()?.ok_or("missing view")?;
+    let versions = view.sets.tree_versions.ok_or("no tree versions")?;
+    let options: Vec<_> = versions.options.iter().map(|o| o.label.as_str()).collect();
+    assert_eq!(options, ["3.30"]);
+    assert_eq!(
+        (versions.active.as_str(), versions.target.as_str()),
+        ("3_30", "3_30")
+    );
+
+    let copied = state.convert_tree_spec("3_30", true)?;
+    assert_eq!(
+        (copied.sets.tree_specs.len(), copied.sets.active_spec),
+        (3, 2)
+    );
+    assert_eq!(copied.tree_version.as_deref(), Some("3_30"));
+    let all = state.convert_all_tree_specs("3_30")?;
+    assert_eq!(all.sets.tree_specs.len(), 3);
+    assert!(state.convert_tree_spec("3_25", false).is_err());
     Ok(())
 }

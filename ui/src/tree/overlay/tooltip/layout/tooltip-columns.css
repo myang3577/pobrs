@@ -1,0 +1,9 @@
+/* A node tooltip taller than the tree: the header spans across the top and compact blocks stay
+   intact inside balanced columns so trailing tips never leave an empty column. */
+.tree-tooltip-columns > .tree-tooltip-header {
+  column-span: all;
+}
+
+.tree-tooltip-columns > .tree-tooltip-body > :not(.tree-diff) {
+  break-inside: avoid;
+}

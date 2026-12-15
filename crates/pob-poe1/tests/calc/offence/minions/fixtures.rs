@@ -81,7 +81,7 @@ pub(super) fn minion_data() -> Result<GameDataBundle, Box<dyn std::error::Error>
         "id": "GemSummonTestMinion", "game_id": "GemSummonTestMinion", "name": "SummonTestMinion",
         "granted_effect_id": "SummonTestMinion", "secondary_granted_effect_id": null,
         "tags": ["minion", "spell"], "req_str": 0, "req_dex": 0, "req_int": 0,
-        "natural_max_level": 20, "is_lineage": false, "is_support": false
+        "natural_max_level": 20, "tag_string": "", "is_lineage": false, "is_support": false
     }));
     Ok(serde_json::from_value(val)?)
 }

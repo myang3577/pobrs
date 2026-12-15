@@ -1,4 +1,7 @@
-import type { BuildView } from "../../../backend/types";
+// Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
+/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
+
+import type { BuildView, ComparedEdit } from "../../../backend/types";
 import type { JSX } from "react";
 import { TreeTab } from "../../../tree/TreeTab";
 import type { Workbench } from "../../../state/use-workbench";
@@ -6,6 +9,7 @@ import type { Workbench } from "../../../state/use-workbench";
 interface ComparedTreeProps {
   readonly build: BuildView;
   readonly workbench: Workbench;
+  readonly onEditCompared: (edit: ComparedEdit) => Promise<boolean>;
 }
 
 /** The annotations of an evaluated build. Without them, the jewel rings come from the text. */
@@ -16,12 +20,8 @@ function annotationsOf(build: BuildView): BuildView["tree_annotations"] | undefi
   return build.tree_annotations;
 }
 
-function ignoreToggle(): void {
-  // The tree of a compared build only shows its allocation.
-}
-
 /** The tree of the compared build, to the right of the tree of the active build. */
-function ComparedTree({ build, workbench }: ComparedTreeProps): JSX.Element {
+function ComparedTree({ build, workbench, onEditCompared }: ComparedTreeProps): JSX.Element {
   return (
     <TreeTab
       tree={workbench.tree}
@@ -41,7 +41,20 @@ function ComparedTree({ build, workbench }: ComparedTreeProps): JSX.Element {
       jewelItems={build.jewel_items}
       treeAnnotations={annotationsOf(build)}
       hasBuild
-      onToggleNode={ignoreToggle}
+      searchOnlyToolbar
+      onToggleNode={async (nodeId, weaponSet) =>
+        onEditCompared({ kind: "toggle_node", node_id: nodeId, weapon_set: weaponSet })
+      }
+      onAllocatePath={async (nodeIds, weaponSet) =>
+        onEditCompared({ kind: "allocate_nodes", node_ids: nodeIds, weapon_set: weaponSet })
+      }
+      onSetMasteryEffect={(nodeId, effectId) => {
+        void onEditCompared({
+          effect_id: effectId,
+          kind: "set_mastery_effect",
+          node_id: nodeId,
+        });
+      }}
     />
   );
 }

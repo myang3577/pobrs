@@ -37,7 +37,7 @@ function parseRuneSelection(value: string): string | null {
   return value;
 }
 
-/** `PoE` 2 rune and soul core socket selectors filtered by item compatibility. */
+/** The "Rune #i" drop-downs of upstream `PoE` 2 `ItemsTab`, with the runes that fit the item. */
 function RuneSocketControls({
   itemId,
   runes,
@@ -57,27 +57,21 @@ function RuneSocketControls({
   }));
   return (
     <div className="item-control-section" aria-label="Rune sockets">
-      <div className="item-control-title">Rune Sockets ({runes.length})</div>
-      {compatibleRunes.length === 0 && (
-        <p className="muted item-control-hint">
-          Load PoE 2 game data to browse compatible runes and soul cores.
-        </p>
-      )}
       <div className="item-control-grid">
         {sockets.map(({ current, index, slotNumber }) => {
           const isUnlistedCurrent = current !== null && !compatibleRunes.includes(current);
           return (
             <label key={slotNumber} className="item-control-row">
-              <span>Socket {slotNumber}</span>
+              <span>Rune #{slotNumber}</span>
               <select
-                aria-label={`Rune socket ${slotNumber}`}
+                aria-label={`Rune #${slotNumber}`}
                 value={current ?? ""}
                 disabled={disabled}
                 onChange={(event) => {
                   void onSetRune(itemId, index, parseRuneSelection(event.target.value));
                 }}
               >
-                <option value="">Empty</option>
+                <option value="">None</option>
                 {isUnlistedCurrent && (
                   <option value={current}>{current} (incompatible / imported)</option>
                 )}

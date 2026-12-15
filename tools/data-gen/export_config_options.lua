@@ -61,23 +61,22 @@ return function(codec, game, script_dir)
 		return rules
 	end
 
-	-- The label rows of upstream are headings. Other options can follow the options of a heading,
-	-- so an option has the heading only if it also has the visibility rules of the heading.
-	local function has_heading(option, heading)
-		local accepted = {}
-		for _, rule in ipairs(visibility(option)) do
-			for _, value in ipairs(rule.values) do
-				accepted[rule.kind .. ":" .. value] = true
-			end
+	-- Labels with these keywords stay hidden with Show All (upstream `ConfigVisibility.lua`).
+	local show_all_keywords = { "recently", "in the last", "in the past", "in last", "in past", "pvp" }
+
+	-- The tabs where "Show All Configurations" exposes an ineligible row. PoE 1 and the PoE 2
+	-- Compare tab use the exclusions of PoE 1 `ConfigVisibility.isShowAllExcluded`. The PoE 2
+	-- Configuration tab excludes only `ifOption` and `legacy` rows.
+	local function show_all(option)
+		local excluded = option.ifOption or option.ifSkill or option.ifSkillData or option.ifSkillFlag
+			or option.legacy
+		local label = (option.label or ""):lower()
+		for _, keyword in ipairs(show_all_keywords) do
+			excluded = excluded or label:find(keyword, 1, true)
 		end
-		for _, rule in ipairs(visibility(heading)) do
-			local shared = false
-			for _, value in ipairs(rule.values) do
-				shared = shared or accepted[rule.kind .. ":" .. value]
-			end
-			if not shared then return false end
-		end
-		return true
+		if not excluded then return "everywhere" end
+		if game == "poe2" and not (option.ifOption or option.legacy) then return "configurationTab" end
+		return "nowhere"
 	end
 
 	local function implied_conditions(option)
@@ -94,11 +93,9 @@ return function(codec, game, script_dir)
 		return rules
 	end
 
-	local heading
 	for index, option in ipairs(options) do
 		if option.section then
-			heading = nil
-			section = { name = plain(option.section), options = {} }
+			section = { name = plain(option.section), column = option.col, headings = {}, options = {} }
 			sections[#sections + 1] = section
 		elseif option.var then
 			local choices = {}
@@ -120,7 +117,6 @@ return function(codec, game, script_dir)
 				id = tostring(index),
 				name = option.var,
 				label = plain(option.label),
-				heading = heading and has_heading(option, heading) and plain(heading.label) or nil,
 				kind = option.type,
 				default = default,
 				placeholder = option.defaultPlaceholderState,
@@ -128,15 +124,19 @@ return function(codec, game, script_dir)
 				visibility = visibility(option),
 				implies = implied_conditions(option),
 				hide_if_invalid = option.hideIfInvalid == true,
+				show_all = show_all(option),
 				zero_applies = effects.zero_applies(option.type),
 				has_apply = option.apply ~= nil,
 			}, { choices = array(choices), effects = effects.of_option(option) })
 		elseif option.label then
-			heading = option
+			section.headings[#section.headings + 1] = codec.encode({ id = tostring(index),
+				label = plain(option.label), before = #section.options, visibility = visibility(option),
+				show_all = show_all(option) })
 		end
 	end
 	for index, entry in ipairs(sections) do
-		sections[index] = object({ name = entry.name }, { options = array(entry.options) })
+		sections[index] = object({ name = entry.name, column = entry.column },
+			{ options = array(entry.options), headings = array(entry.headings) })
 	end
 	return array(sections)
 end

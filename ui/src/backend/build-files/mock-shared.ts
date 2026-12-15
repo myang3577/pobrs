@@ -4,7 +4,9 @@
 /* oxlint-disable typescript/require-await */
 
 import type { BuildView, Game, SharedItem, SharedItemCommands } from "../types";
-import { addItem } from "../mock-build/item-pool";
+import { addItem, itemNameFromRaw } from "../mock-build/item-pool";
+import type { SharedItemSetCommands } from "./item-sets/types";
+import { createSharedItemSetMocks } from "./item-sets/mock";
 
 interface SharedItemMockContext {
   readonly requireBuild: () => BuildView;
@@ -13,7 +15,10 @@ interface SharedItemMockContext {
 
 const ID_STEP = 1;
 
-function createSharedItemMocks({ requireBuild, edit }: SharedItemMockContext): SharedItemCommands {
+function createSharedItemMocks({
+  requireBuild,
+  edit,
+}: SharedItemMockContext): SharedItemCommands & SharedItemSetCommands {
   const items: Record<Game, readonly SharedItem[]> = { poe1: [], poe2: [] };
   let lastId = 0;
   function find(id: number): SharedItem {
@@ -24,6 +29,7 @@ function createSharedItemMocks({ requireBuild, edit }: SharedItemMockContext): S
     return item;
   }
   return {
+    ...createSharedItemSetMocks({ edit, requireBuild }),
     addSharedItem: async (id) => {
       const { raw } = find(id);
       return edit((build) => addItem(build, raw));
@@ -42,7 +48,17 @@ function createSharedItemMocks({ requireBuild, edit }: SharedItemMockContext): S
         throw new Error(`item ${itemId} not found in the active build`);
       }
       lastId += ID_STEP;
-      items[game] = [...items[game], { id: lastId, raw: item.raw, title: item.title }];
+      items[game] = [...items[game], { id: lastId, name: item.name, raw: item.raw }];
+      return items[game];
+    },
+    shareItemText: async (rawText) => {
+      const trimmed = rawText.trim();
+      if (trimmed === "") {
+        throw new Error("item text is empty");
+      }
+      const { game } = requireBuild();
+      lastId += ID_STEP;
+      items[game] = [...items[game], { id: lastId, name: itemNameFromRaw(trimmed), raw: trimmed }];
       return items[game];
     },
   };

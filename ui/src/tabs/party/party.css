@@ -1,29 +1,59 @@
-.party-import,
 .party-controls {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  align-items: end;
-  margin-bottom: 8px;
+  align-items: center;
 }
 
-.party-import textarea {
-  min-width: 320px;
+.party-panel {
+  overflow: hidden;
 }
 
 .party-columns {
   display: grid;
+  flex: 1;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
+  min-height: 0;
+}
+
+.party-column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.party-notes {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.party-box {
+  display: flex;
+  flex-direction: column;
+}
+
+.party-box[data-grows="true"] {
+  flex: 1;
 }
 
 .party-box h3 {
   margin: 8px 0 4px;
 }
 
+/* As upstream, a box is 106 pixels high unless it fills the free height of its column. */
 .party-box-text {
+  height: 106px;
   width: 100%;
-  font-family: monospace;
+  font-family: var(--font-mono);
+  resize: none;
+}
+
+.party-box[data-grows="true"] .party-box-text {
+  flex: 1;
+  min-height: 106px;
 }
 
 .party-summary {

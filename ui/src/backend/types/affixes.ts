@@ -6,7 +6,6 @@ import type { BuildView } from "./index";
 type AffixType =
   | "corrupted"
   | "eater"
-  | "enchant"
   | "exarch"
   | "implicit"
   | "prefix"
@@ -26,7 +25,6 @@ type AffixSource =
   | "desecrated"
   | "eldritch"
   | "emotion"
-  | "enchantment"
   | "essence"
   | "explicit"
   | "flask"
@@ -95,68 +93,29 @@ interface ItemAffixPreviews {
   readonly texts: readonly (string | null)[];
 }
 
+/** An affix slot of a crafted item: upstream's "Prefix:" or "Suffix:" drop-down. */
+interface ItemAffixSlot {
+  readonly affix_type: Extract<AffixType, "prefix" | "suffix">;
+  /** The affix tier in the slot. `null` for an empty slot. */
+  readonly affix_id: string | null;
+  /** The roll of the affix in its tier, from 0 to 1. */
+  readonly range: number;
+}
+
+/** A new affix for a slot of a crafted item. */
+interface AffixSlotPatch {
+  /** Index in `ItemCraftState.affix_slots`. */
+  readonly slot: number;
+  /** The new affix tier. `null` empties the slot. */
+  readonly affix_id: string | null;
+  /** The roll of the new affix in its tier, from 0 to 1. */
+  readonly range: number;
+}
+
 /** Request to add a structured affix on an item. */
 interface ApplyAffixRequest {
   readonly affix_id: string;
   readonly tag?: string | null | undefined;
-}
-
-/** One enchantment skill option on a `PoE` 1 cluster jewel base. */
-interface ClusterJewelSkillDef {
-  readonly id: string;
-  readonly name: string;
-  readonly tag: string;
-  readonly stats: readonly string[];
-  readonly enchant: readonly string[];
-}
-
-/** Definition of a Small, Medium, or Large Cluster Jewel base. */
-interface ClusterJewelDef {
-  readonly base_name: string;
-  readonly size: string;
-  readonly min_nodes: number;
-  readonly max_nodes: number;
-  readonly max_notables: number;
-  readonly max_sockets: number;
-  readonly skills: readonly ClusterJewelSkillDef[];
-}
-
-/** Catalog of `PoE` 1 cluster jewel sizes, node ranges, and enchantment skills. */
-interface ClusterJewelCatalog {
-  readonly jewels: readonly ClusterJewelDef[];
-}
-
-/** One rollable notable passive option on a cluster jewel. */
-interface ClusterJewelNotableOption {
-  readonly id: string;
-  readonly name: string;
-  readonly affix_type: AffixType;
-  readonly level: number;
-  readonly weight: number;
-  readonly mod_tags: readonly string[];
-}
-
-/** Rollable notables and small-passive prefix/suffix groups for a `(base_name, skill_id)` pair. */
-interface ClusterJewelAffixPool {
-  readonly base_name: string;
-  readonly skill_id: string;
-  readonly skill_name: string;
-  readonly notables: readonly ClusterJewelNotableOption[];
-  readonly prefixes: readonly AffixGroupOption[];
-  readonly suffixes: readonly AffixGroupOption[];
-}
-
-/** Specification for crafting a `PoE` 1 Cluster Jewel into canonical item text. */
-interface ClusterJewelCraftSpec {
-  readonly base_name: string;
-  readonly passive_count: number;
-  readonly skill_id: string;
-  readonly notables: readonly string[];
-  readonly extra_affix_ids: readonly string[];
-  readonly sockets: number;
-  readonly item_level: number;
-  readonly name?: string | null | undefined;
-  readonly equip_socket_node_id?: number | null | undefined;
 }
 
 interface CrucibleNode {
@@ -174,6 +133,8 @@ interface AffixCommands {
   availableItemAffixes: (itemId: number, query?: AffixQuery) => Promise<ItemAffixPool>;
   /** Applies a structured affix tier from the game data pool to an item in one undo step. */
   applyItemAffix: (itemId: number, request: ApplyAffixRequest) => Promise<BuildView>;
+  /** Puts an affix in a slot of a crafted item, or empties the slot. */
+  setItemAffixSlot: (itemId: number, patch: AffixSlotPatch) => Promise<BuildView>;
   /** Texts of item `itemId` with each affix of `affixIds`, without a change to the build. */
   itemAffixPreviews: (itemId: number, affixIds: readonly string[]) => Promise<ItemAffixPreviews>;
 }
@@ -182,17 +143,13 @@ export type {
   AffixCommands,
   AffixGroupOption,
   AffixQuery,
+  AffixSlotPatch,
   AffixSource,
   AffixTierOption,
   AffixType,
   ApplyAffixRequest,
-  ClusterJewelAffixPool,
-  ClusterJewelCatalog,
-  ClusterJewelCraftSpec,
-  ClusterJewelDef,
-  ClusterJewelNotableOption,
-  ClusterJewelSkillDef,
   CrucibleNode,
   ItemAffixPool,
   ItemAffixPreviews,
+  ItemAffixSlot,
 };

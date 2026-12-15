@@ -287,7 +287,9 @@ mod tests {
 
     use super::{ConfigAmount, ConfigEffect, config_mods};
     use crate::constants::StatModTemplate;
-    use crate::game_data::{ConfigOption, ConfigOptionKind, ConfigOptionValue, ConfigSection};
+    use crate::game_data::{
+        ConfigOption, ConfigOptionKind, ConfigOptionValue, ConfigSection, ConfigShowAll,
+    };
 
     #[test]
     fn numeric_config_effect_formats_input_in_source() -> Result<(), Box<dyn std::error::Error>> {
@@ -301,11 +303,12 @@ mod tests {
         }))?;
         let sections = vec![ConfigSection {
             name: "Enemy".to_owned(),
+            column: None,
+            headings: Vec::new(),
             options: vec![ConfigOption {
                 id: "1".to_owned(),
                 name: "maniaDebuffsCount".to_owned(),
                 label: "# of Mania Stacks".to_owned(),
-                heading: None,
                 kind: ConfigOptionKind::CountAllowZero,
                 choices: Vec::new(),
                 default: Some(ConfigOptionValue::Number(15.0)),
@@ -314,6 +317,7 @@ mod tests {
                 visibility: Vec::new(),
                 implies: Vec::new(),
                 hide_if_invalid: false,
+                show_all: ConfigShowAll::Everywhere,
                 zero_applies: true,
                 has_apply: true,
                 effects: vec![ConfigEffect {

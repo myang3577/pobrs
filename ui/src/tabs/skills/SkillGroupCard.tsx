@@ -1,201 +1,156 @@
+// The selected skill group: its settings, item sockets, source note, imbued support, and gems.
+
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
+/* oxlint-disable react-perf/jsx-no-new-object-as-prop */
 
-// Indexes, zero, one, and geometry or format values read clearer as literals.
-/* oxlint-disable eslint/no-magic-numbers */
-
-// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-
+import "./skill-group.css";
 import type {
   AddGemInput,
   Game,
+  GemOption,
+  ReplaceGemInput,
   SkillGroupView,
   UpdateGemInput,
   UpdateSkillGroupInput,
 } from "../../backend/types";
 import type { ComponentProps, JSX } from "react";
-import { AddGemForm } from "./AddGemForm";
 import { GemList } from "./gem-row/GemList";
-import type { GemRow } from "./gem-row/GemRow";
+import type { GemSlotSource } from "./gem-select/GemNameCell";
+import { GroupItemSockets } from "./controls/GroupItemSockets";
+import { GroupSourceNote } from "./gem-row/GroupSourceNote";
 import { ImbuedSupportField } from "./imbued/ImbuedSupportField";
-import { SkillGroupActions } from "./controls/SkillGroupActions";
+import type { LoadGemStates } from "./gem-row/use-group-gem-states";
 import { SkillGroupControls } from "./controls/SkillGroupControls";
-import type { SkillGroupOrder } from "./controls/SkillGroupActions";
-import { SkillGroupTitle } from "./group-header/SkillGroupTitle";
-import { statusBadge } from "../../shared/status-badge";
+import { socketGroupDisplayLabel } from "./list/group-row-format";
+import { useGroupGemStates } from "./gem-row/use-group-gem-states";
 
-function groupTitle(group: SkillGroupView): string {
-  // A blank label shows the skill, as upstream's `displayLabel` (`CalcSetup.lua:1990-2001`).
-  if (group.label !== null && group.label.trim() !== "") {
-    return group.label;
-  }
-  return group.gems[0]?.name_spec ?? "Skill group";
-}
-
-function formatSpiritNumber(value: number): string {
-  return Number(value.toFixed(1)).toString();
-}
-
-function formatSpiritCost(flat: number, percent: number): string {
-  const parts: string[] = [];
-  if (flat > 0) {
-    parts.push(formatSpiritNumber(flat));
-  }
-  if (percent > 0) {
-    parts.push(`${formatSpiritNumber(percent)}%`);
-  }
-  if (parts.length === 0) {
-    return "0";
-  }
-  return parts.join(" + ");
-}
-
-/** The `PoE` 2 Spirit cost badge of a group. `undefined` for `PoE` 1. */
-function spiritReservationBadge(
-  game: Game,
-  group: SkillGroupView,
-): { readonly className: string; readonly label: string } | undefined {
-  if (game !== "poe2") {
-    return undefined;
-  }
-  if (!group.enabled || group.spirit_reservation_active === false) {
-    return { className: "badge spirit-badge off", label: "Spirit: inactive" };
-  }
-  if (group.spirit_reserved_flat === null && group.spirit_reserved_percent === null) {
-    return { className: "badge spirit-badge muted", label: "Spirit: unavailable" };
-  }
-  const cost = formatSpiritCost(
-    group.spirit_reserved_flat ?? 0,
-    group.spirit_reserved_percent ?? 0,
-  );
-  return { className: "badge spirit-badge", label: `Spirit: ${cost}` };
-}
+const EXPLODE_SOURCE = "Explode";
+const FIRST_REVISION = 0;
 
 interface SkillGroupCardProps {
   readonly group: SkillGroupView;
   readonly groupIndex: number;
-  /** Whether this group is the main skill group of the build. */
-  readonly isMain?: boolean | undefined;
-  /** Reorder and duplicate handlers. Without them, the order buttons do not show. */
-  readonly order?: SkillGroupOrder | undefined;
+  /** Whether the build has been evaluated. */
+  readonly evaluated?: boolean | undefined;
   readonly game: Game;
-  readonly gems: ComponentProps<typeof AddGemForm>["gems"];
-  readonly ranker: ComponentProps<typeof AddGemForm>["ranker"];
+  readonly gems: GemSlotSource["gems"];
+  readonly ranker: GemSlotSource["ranker"];
   /** Whether another group in the same slot already holds an imbued support. */
   readonly slotImbuedElsewhere: boolean;
+  /** Loads the gem states of a group, for the source note and the support highlight. */
+  readonly loadGemStates?: LoadGemStates | undefined;
+  /** Changes with each build edit. */
+  readonly buildRevision?: number | undefined;
   readonly onToggleGroup: (groupIndex: number) => Promise<boolean>;
-  /** Makes the group the main skill group, by its 1-based number. */
-  readonly onSetMain: (mainSocketGroup: number) => Promise<boolean>;
-  /** Loads the gem states of the hover tooltip of the group. */
-  readonly loadGemStates: ComponentProps<typeof SkillGroupTitle>["loadGemStates"];
   readonly onToggleGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly onSetFullDps: (groupIndex: number, includeInFullDps: boolean) => Promise<boolean>;
   readonly onSetImbuedSupport: (
     groupIndex: number,
     imbuedSupport: string | null,
   ) => Promise<boolean>;
-  readonly onRemoveGroup: (groupIndex: number) => Promise<boolean>;
   readonly onOptimiseSockets: (groupIndex: number) => Promise<boolean>;
   readonly onUpdateGroup: (input: UpdateSkillGroupInput) => Promise<boolean>;
   readonly onAddGem: (input: AddGemInput) => Promise<boolean>;
+  readonly onReplaceGem: (input: ReplaceGemInput) => Promise<boolean>;
   readonly onRemoveGem: (groupIndex: number, gemIndex: number) => Promise<boolean>;
   readonly onUpdateGem: (input: UpdateGemInput) => Promise<boolean>;
-  readonly onSetGemSkillPart: ComponentProps<typeof GemRow>["onSetGemSkillPart"];
   /** The edits of the build planner notes of the gems. */
   readonly noteEdits?: ComponentProps<typeof GemList>["noteEdits"];
 }
 
+function groupStateClass(enabled: boolean): string {
+  if (enabled) {
+    return "ok";
+  }
+  return "warn";
+}
+
 /**
- * One skill group with its gems, Main badge, order and Full DPS controls, and Add Gem form. The
- * header has the mouse shortcuts of upstream.
+ * Whether the group shows its gem slots. A `PoE` 1 group that an item or a passive grants shows
+ * only its note. A `PoE` 2 granted group takes supports, except the enemy explosion group.
  */
-function SkillGroupCard({
-  group,
-  groupIndex,
-  isMain = false,
-  order,
-  game,
-  gems,
-  ranker,
-  slotImbuedElsewhere,
-  onToggleGroup,
-  onSetMain,
-  loadGemStates,
-  onToggleGem,
-  onSetFullDps,
-  onSetImbuedSupport,
-  onRemoveGroup,
-  onOptimiseSockets,
-  onUpdateGroup,
-  onAddGem,
-  onRemoveGem,
-  onUpdateGem,
-  onSetGemSkillPart,
-  noteEdits,
-}: SkillGroupCardProps): JSX.Element {
-  const badge = statusBadge(group.enabled, "Enabled", "Disabled");
-  const title = groupTitle(group);
-  const spirit = spiritReservationBadge(game, group);
+function showsGems(game: Game, group: SkillGroupView): boolean {
+  if (game === "poe2") {
+    return group.source !== EXPLODE_SOURCE;
+  }
+  return group.source === null;
+}
+
+/** The edit that choosing `gem` in slot `gemIndex` makes: the slot after the last gem adds it. */
+async function chooseGem(
+  props: SkillGroupCardProps,
+  gemIndex: number,
+  gem: GemOption,
+): Promise<boolean> {
+  const pick = {
+    gemId: gem.gem_id,
+    groupIndex: props.groupIndex,
+    nameSpec: gem.name,
+    skillId: gem.skill_id,
+  };
+  if (gemIndex >= props.group.gems.length) {
+    return props.onAddGem(pick);
+  }
+  return props.onReplaceGem({ ...pick, gemIndex });
+}
+
+/** The detail pane for the selected skill group, in the upstream order of its rows. */
+function SkillGroupCard(props: SkillGroupCardProps): JSX.Element {
+  const { group, groupIndex, evaluated = true, game } = props;
+  const title = socketGroupDisplayLabel(group, evaluated);
+  const states = useGroupGemStates(
+    props.loadGemStates,
+    groupIndex,
+    props.buildRevision ?? FIRST_REVISION,
+  );
+  const gemSlots = showsGems(game, group);
   return (
-    <article className={`skill-group ${badge.className}`}>
-      <div className="skill-group-header">
-        <SkillGroupTitle
-          group={group}
-          groupIndex={groupIndex}
-          title={title}
-          isMain={isMain}
-          status={badge}
-          spirit={spirit}
-          buildRevision={ranker.buildRevision}
-          loadGemStates={loadGemStates}
-          onToggleGroup={onToggleGroup}
-          onSetMain={onSetMain}
-          onSetFullDps={onSetFullDps}
-        />
-        <SkillGroupActions
-          group={group}
-          groupIndex={groupIndex}
-          groupTitle={title}
-          order={order}
-          onSetFullDps={onSetFullDps}
-          onRemoveGroup={onRemoveGroup}
-          onOptimiseSockets={onOptimiseSockets}
-        />
-      </div>
+    <article className={`skill-group ${groupStateClass(group.enabled)}`}>
       <SkillGroupControls
-        key={`label:${group.label ?? ""}`}
         game={game}
         group={group}
         groupIndex={groupIndex}
         groupTitle={title}
-        onUpdateGroup={onUpdateGroup}
+        onUpdateGroup={props.onUpdateGroup}
+        onToggleGroup={props.onToggleGroup}
+        onSetFullDps={props.onSetFullDps}
       />
-      {game === "poe1" && group.slot !== null && group.source === null && (
+      {game === "poe1" && (
+        <GroupItemSockets
+          group={group}
+          groupIndex={groupIndex}
+          groupTitle={title}
+          onOptimiseSockets={props.onOptimiseSockets}
+        />
+      )}
+      <GroupSourceNote game={game} group={group} states={states} />
+      {game === "poe1" && group.source === null && (
         <ImbuedSupportField
           groupIndex={groupIndex}
           groupTitle={title}
           imbuedSupport={group.imbued_support}
-          blocked={slotImbuedElsewhere}
-          gems={gems}
-          onSetImbuedSupport={onSetImbuedSupport}
+          disabled={group.slot === null || props.slotImbuedElsewhere}
+          gems={props.gems}
+          onSetImbuedSupport={props.onSetImbuedSupport}
         />
       )}
-      <GemList
-        game={game}
-        gems={group.gems}
-        groupIndex={groupIndex}
-        onToggleGem={onToggleGem}
-        onUpdateGem={onUpdateGem}
-        onSetGemSkillPart={onSetGemSkillPart}
-        onRemoveGem={onRemoveGem}
-        noteEdits={noteEdits}
-      />
-      {(group.granted_by === null || game === "poe2") && (
-        <AddGemForm
-          groupIndex={groupIndex}
+      {gemSlots && (
+        <GemList
+          game={game}
+          source={{
+            gems: props.gems,
+            onChooseGem: async (gemIndex, gem) => chooseGem(props, gemIndex, gem),
+            ranker: props.ranker,
+          }}
           groupTitle={title}
-          gems={gems}
-          ranker={ranker}
-          onAddGem={onAddGem}
+          gems={group.gems}
+          groupIndex={groupIndex}
+          socketMatches={group.socket_matches}
+          states={states}
+          onToggleGem={props.onToggleGem}
+          onUpdateGem={props.onUpdateGem}
+          onRemoveGem={props.onRemoveGem}
+          noteEdits={props.noteEdits}
         />
       )}
     </article>

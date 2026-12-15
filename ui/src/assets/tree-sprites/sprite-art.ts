@@ -7,14 +7,19 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { Game, GameAssetManifest, SpriteRect } from "../../backend/types";
+import type { Game, GameAssetManifest, SpriteRect, TreeVersionArt } from "../../backend/types";
 import type { Point, Size, ViewTransform } from "../../tree/tree-geometry";
 import { project } from "../../tree/tree-geometry";
 
-/** The asset manifest of the active game and the loaded images of its sheets. */
+/**
+ * The asset manifest of the active game, the art of the tree version that draws, and the loaded
+ * images of its sheets.
+ */
 interface TreeSprites {
   readonly game: Game;
   readonly manifest: GameAssetManifest;
+  /** The art of the tree version of the drawn tree, as upstream loads it for that version. */
+  readonly art: TreeVersionArt;
   /** The loaded image at a path under `assets/{game}/`. Undefined while it loads or failed. */
   readonly image: (path: string) => HTMLImageElement | undefined;
 }
@@ -40,8 +45,28 @@ const ART_SCALE: Readonly<Record<Game, number>> = { poe1: 2.66, poe2: 2 };
 
 const TAU = Math.PI * 2;
 
+/**
+ * The sprites of tree `version` of `manifest`. Upstream draws each tree version with its own art,
+ * so they are undefined when the manifest is of another game or has no art of the version.
+ */
+function treeSpritesFor(
+  game: Game,
+  manifest: GameAssetManifest | undefined,
+  version: string,
+  image: (path: string) => HTMLImageElement | undefined,
+): TreeSprites | undefined {
+  if (manifest?.game !== game) {
+    return undefined;
+  }
+  const art = manifest.trees[version];
+  if (art === undefined) {
+    return undefined;
+  }
+  return { art, game, image, manifest };
+}
+
 function rectOf(sprites: TreeSprites, ref: SpriteRef): SpriteRect | undefined {
-  return sprites.manifest.tree_sprites[ref.category]?.[ref.key];
+  return sprites.art.sprites[ref.category]?.[ref.key];
 }
 
 /** The sprite, when the manifest has it and its sheet has loaded. */
@@ -60,9 +85,12 @@ function spriteArt(sprites: TreeSprites, ref: SpriteRef | undefined): Art | unde
   return { image, rect };
 }
 
-/** The standalone `ui_icons` image, when the manifest has it and it has loaded. */
+/**
+ * The standalone image of the tree version, else of `ui_icons`, when the manifest has it and it
+ * has loaded.
+ */
 function uiImage(sprites: TreeSprites, key: string): HTMLImageElement | undefined {
-  const path = sprites.manifest.ui_icons[key];
+  const path = sprites.art.images[key] ?? sprites.manifest.ui_icons[key];
   if (path === undefined) {
     return undefined;
   }
@@ -216,6 +244,7 @@ export {
   isBoxOffscreen,
   scaleSize,
   spriteArt,
+  treeSpritesFor,
   uiImage,
 };
 export type { Art, Canvas, SpriteRef, TreeSprites };

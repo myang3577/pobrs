@@ -2,6 +2,8 @@ import type { JSX, ReactNode } from "react";
 import { ItemCard } from "./ItemCard";
 import type { ItemSlotDiff } from "./slot-diff";
 import type { ResolvedBase } from "./item-display";
+import { ViewportTooltip } from "../../../shared/anchored-layer/ViewportTooltip";
+import { useRef } from "react";
 
 interface CardLayoutProps {
   /** Raw item text for the card. No card shows when it is undefined. */
@@ -16,27 +18,45 @@ interface CardLayoutProps {
   readonly diffs?: readonly ItemSlotDiff[] | undefined;
   /** Whether a click on a modifier line of a build item turns it off or on. */
   readonly toggleable?: boolean | undefined;
+  /**
+   * Floats the preview beside the content, clamped inside the window, as upstream list tooltips.
+   */
+  readonly floating?: boolean | undefined;
   readonly children: ReactNode;
 }
 
-/** Content with the item card of `raw` beside it. */
+function previewCard(props: CardLayoutProps): JSX.Element | undefined {
+  if (props.raw === undefined) {
+    return undefined;
+  }
+  return (
+    <ItemCard
+      raw={props.raw}
+      base={props.base}
+      itemId={props.itemId}
+      ranges={props.ranges}
+      diffs={props.diffs}
+      toggleable={props.toggleable}
+    />
+  );
+}
+
+/** Content with the item card of `raw` beside it (inline in dialogs, or floating beside lists). */
 function CardLayout(props: CardLayoutProps): JSX.Element {
-  const { raw, base, itemId, ranges, diffs, toggleable, children } = props;
+  const { floating = false, children } = props;
+  const contentRef = useRef<HTMLDivElement>(null);
+  const card = previewCard(props);
   return (
     <div className="card-layout">
-      <div className="card-layout-content">{children}</div>
-      {raw !== undefined && (
-        <div className="item-card-preview">
-          <ItemCard
-            raw={raw}
-            base={base}
-            itemId={itemId}
-            ranges={ranges}
-            diffs={diffs}
-            toggleable={toggleable}
-          />
-        </div>
+      <div ref={contentRef} className="card-layout-content">
+        {children}
+      </div>
+      {card !== undefined && floating && (
+        <ViewportTooltip anchorRef={contentRef} className="item-card-preview item-card-floating">
+          {card}
+        </ViewportTooltip>
       )}
+      {card !== undefined && !floating && <div className="item-card-preview">{card}</div>}
     </div>
   );
 }

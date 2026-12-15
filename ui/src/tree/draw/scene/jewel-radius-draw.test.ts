@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 
-import type { FixedJewelRadii, JewelRadius } from "../jewel-radius";
-import type { Game, TreeGraphView, TreeNodeView } from "../../../backend/types";
+import type { Game, JewelRadiusView, TreeGraphView, TreeNodeView } from "../../../backend/types";
 import { describe, expect, it } from "vitest";
+import { DEMO_JEWEL_RADII } from "../../../backend/mock-build/passive/demo-jewel-radii";
 import type { FakeCanvas } from "../../../testing/fake-canvas";
+import type { SocketRadius } from "../radius/jewel-radius";
 import { drawTree } from "./tree-draw";
 import { installFakeCanvas } from "../../../testing/fake-canvas";
 import { treeNodeView } from "../../../testing/fixtures/tree-node";
@@ -48,26 +49,19 @@ const INNER_RING_PIXELS = 132;
 const OUTER_RING_PIXELS = 168;
 const ZERO_RADIUS = 0;
 
-const POE2_RADII: FixedJewelRadii = {
-  Large: 1092,
-  Medium: 966,
-  Small: 840,
-  "Very Large": 1260,
-};
-
 interface DrawOptions {
-  readonly fixedRadii?: FixedJewelRadii;
+  readonly radii?: readonly JewelRadiusView[];
   readonly game?: Game;
   readonly hoverId?: number;
-  readonly jewelRadii?: readonly (readonly [number, JewelRadius])[];
+  readonly jewelRadii?: readonly (readonly [number, SocketRadius])[];
 }
 
 function drawRings(scale: number, options: DrawOptions = {}): Readonly<FakeCanvas["rings"]> {
   const canvas = installFakeCanvas();
-  const { fixedRadii, game = "poe1", hoverId, jewelRadii } = options;
+  const { game = "poe1", hoverId, jewelRadii } = options;
   const graph: TreeGraphView = {
     edges: [],
-    ...(fixedRadii !== undefined && { fixed_jewel_radii: fixedRadii }),
+    jewel_radii: options.radii ?? DEMO_JEWEL_RADII[game],
     nodes: SCENE_NODES,
     version: "t",
   };
@@ -105,11 +99,19 @@ describe("jewel ring drawing", () => {
 
   it("strokes both edges of a ring that does not start at the socket", () => {
     const rings = drawRings(POE1_SCALE, {
-      jewelRadii: [[JEWELED_SOCKET_ID, { inner: 1320, outer: 1680 }]],
+      jewelRadii: [[JEWELED_SOCKET_ID, { increased: false, inner: 1320, outer: 1680 }]],
     });
     const coords = rings.map((ring) => [ring.x, ring.radius]);
     expect(coords).toContainEqual([JEWELED_SOCKET_SCREEN_X, OUTER_RING_PIXELS]);
     expect(coords).toContainEqual([JEWELED_SOCKET_SCREEN_X, INNER_RING_PIXELS]);
+  });
+
+  it("draws no hover rings without the jewel_radii of the tree graph", () => {
+    expect(
+      drawRings(POE1_SCALE, { hoverId: HOVER_SOCKET_ID, radii: [] }).filter(
+        (ring) => ring.radius >= POE1_HOVER_RADII.small,
+      ),
+    ).toStrictEqual([]);
   });
 
   it("draws no radius ring without a hovered socket", () => {
@@ -128,7 +130,9 @@ describe("jewel ring drawing", () => {
 
   it("skips a ring without a positive outer radius", () => {
     const rings = drawRings(POE1_SCALE, {
-      jewelRadii: [[JEWELED_SOCKET_ID, { inner: ZERO_RADIUS, outer: ZERO_RADIUS }]],
+      jewelRadii: [
+        [JEWELED_SOCKET_ID, { increased: false, inner: ZERO_RADIUS, outer: ZERO_RADIUS }],
+      ],
     });
     expect(rings.map((ring) => [ring.x, ring.radius])).not.toContainEqual([
       JEWELED_SOCKET_SCREEN_X,
@@ -136,9 +140,8 @@ describe("jewel ring drawing", () => {
     ]);
   });
 
-  it("draws PoE 2 hover rings from the tree graph fixed_jewel_radii", () => {
+  it("draws PoE 2 hover rings from the tree graph jewel_radii", () => {
     const rings = drawRings(POE2_SCALE, {
-      fixedRadii: POE2_RADII,
       game: "poe2",
       hoverId: HOVER_SOCKET_ID,
     })

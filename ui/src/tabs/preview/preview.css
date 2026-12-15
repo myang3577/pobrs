@@ -27,11 +27,6 @@
   gap: 0.75rem;
 }
 
-.preview-header .header-portrait-frame {
-  width: 3rem;
-  height: 3rem;
-}
-
 .preview-title-block {
   display: flex;
   flex-wrap: wrap;
@@ -74,7 +69,6 @@
   padding: 0.5rem 0.75rem;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 4px;
 }
 
 .preview-stat-item {
@@ -108,7 +102,6 @@
   padding: 0.75rem;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 4px;
 }
 
 .preview-share-box .copy-row {

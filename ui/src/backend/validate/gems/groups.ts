@@ -1,8 +1,9 @@
 // Validators of the skill groups of a build view.
 
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
+/* oxlint-disable unicorn/no-null */
 
-import type { GemView, OptimiseSockets, SkillGroupView } from "../../types";
+import type { GemView, ItemSockets, OptimiseSockets, SkillGroupView } from "../../types";
 import {
   expectArray,
   expectBoolean,
@@ -38,16 +39,13 @@ function parseGemView(value: unknown, command: string, index: number): GemView {
     corruption: parseGemCorruption(obj["corruption"], command),
     count: expectNumber(obj, "count", command),
     enabled: expectBoolean(obj, "enabled", command),
+    err_msg: expectNullableString(obj, "err_msg", command),
     is_granted: expectBoolean(obj, "is_granted", command),
     is_support: expectBoolean(obj, "is_support", command),
     level: expectNullableNumber(obj, "level", command),
     name_spec: expectString(obj, "name_spec", command),
-    part_count: expectNumber(obj, "part_count", command),
     quality: expectNullableNumber(obj, "quality", command),
     ...(skillId !== undefined && { skill_id: skillId }),
-    skill_mine_count: expectNullableNumber(obj, "skill_mine_count", command),
-    skill_part: expectNullableNumber(obj, "skill_part", command),
-    skill_stage_count: expectNullableNumber(obj, "skill_stage_count", command),
     vaal_skills: parseVaalSkills(obj, command),
   };
 }
@@ -66,6 +64,36 @@ function parseOptimiseSockets(
     );
   }
   return state;
+}
+
+function parseBooleanArray(
+  obj: Readonly<Record<string, unknown>>,
+  key: string,
+  command: string,
+): readonly boolean[] {
+  return expectArray(obj, key, command).map((entry, index) => {
+    if (typeof entry !== "boolean") {
+      throw invalidResponse(command, `expected '${key}[${index}]' to be a boolean`);
+    }
+    return entry;
+  });
+}
+
+function parseItemSockets(value: unknown, command: string): ItemSockets | null {
+  if (value === null) {
+    return null;
+  }
+  const obj = expectRecord(value, command, "item_sockets");
+  if (obj["kind"] === "cannot_have_sockets") {
+    return { kind: "cannot_have_sockets" };
+  }
+  if (obj["kind"] === "sockets") {
+    return { kind: "sockets", line: expectString(obj, "line", command) };
+  }
+  throw invalidResponse(
+    command,
+    "expected 'item_sockets.kind' to be cannot_have_sockets or sockets",
+  );
 }
 
 const MIN_PART_COUNT = 0;
@@ -104,18 +132,20 @@ function parseSkillGroupView(value: unknown, command: string, index: number): Sk
     active_skill_gems: parseNumberArray(obj, "active_skill_gems", command),
     active_skill_part_counts: activeSkillPartCounts,
     active_skills: activeSkills,
+    display_label: expectString(obj, "display_label", command),
     enabled: expectBoolean(obj, "enabled", command),
     gems,
     granted_by: parseGroupSource(obj["granted_by"], command),
     group_count: expectNullableNumber(obj, "group_count", command),
     imbued_support: expectNullableString(obj, "imbued_support", command),
     include_in_full_dps: expectBoolean(obj, "include_in_full_dps", command),
-    is_persistent_buff: expectBoolean(obj, "is_persistent_buff", command),
+    item_sockets: parseItemSockets(obj["item_sockets"], command),
     label: expectNullableString(obj, "label", command),
     main_active_skill: expectNumber(obj, "main_active_skill", command),
     main_active_skill_calcs: expectNumber(obj, "main_active_skill_calcs", command),
     optimise_sockets: parseOptimiseSockets(obj, command),
     slot: expectNullableString(obj, "slot", command),
+    socket_matches: parseBooleanArray(obj, "socket_matches", command),
     source: expectNullableString(obj, "source", command),
     spirit_reservation_active: expectNullableBoolean(obj, "spirit_reservation_active", command),
     spirit_reserved_flat: expectNullableNumber(obj, "spirit_reserved_flat", command),

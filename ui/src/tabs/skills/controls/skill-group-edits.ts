@@ -5,7 +5,6 @@ import type { GemOptions, SkillGroupPaste } from "../../../backend/types/gems";
 
 /** Edits of the skill group list and of the Gem Options. */
 interface SkillGroupEdits {
-  readonly handleDuplicateSkillGroup: (groupIndex: number) => Promise<boolean>;
   readonly handleMoveSkillGroup: (fromIndex: number, toIndex: number) => Promise<boolean>;
   readonly handleOptimiseSockets: (groupIndex: number) => Promise<boolean>;
   readonly handlePasteSkillGroup: (paste: SkillGroupPaste) => Promise<boolean>;
@@ -19,7 +18,6 @@ type EditRunner = (action: () => Promise<BuildView>) => Promise<boolean>;
 function createSkillGroupEdits(
   client: Pick<
     IpcClient,
-    | "duplicateSkillGroup"
     | "moveSkillGroup"
     | "optimiseSockets"
     | "pasteSkillGroup"
@@ -29,7 +27,6 @@ function createSkillGroupEdits(
   edit: EditRunner,
 ): SkillGroupEdits {
   return {
-    handleDuplicateSkillGroup: async (index) => edit(async () => client.duplicateSkillGroup(index)),
     handleMoveSkillGroup: async (from, to) => edit(async () => client.moveSkillGroup(from, to)),
     handleOptimiseSockets: async (groupIndex) =>
       edit(async () => client.optimiseSockets(groupIndex)),

@@ -7,8 +7,11 @@ import {
   AXE,
   DOOM_LOOP,
   PLAIN_SASH,
+  SOCKETED,
+  poolToolbarButtonLabels,
   renderPool,
-  rowInfo,
+  rowButton,
+  waitForIdlePoolToolbar,
 } from "./pool-list-fixture";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
@@ -17,49 +20,8 @@ function rowTitles(): readonly string[] {
   const list = screen.getByRole("list", { name: "Pool items" });
   return within(list)
     .queryAllByRole("listitem")
-    .map((row) => row.querySelector(".item-pool-info button")?.textContent ?? "");
+    .map((row) => row.querySelector(".item-list-name")?.textContent ?? "");
 }
-
-function sortBy(value: string): void {
-  fireEvent.change(screen.getByLabelText("Sort item pool"), { target: { value } });
-}
-
-describe("item pool sort", () => {
-  it("keeps the pool order by default and sorts by name", () => {
-    renderPool();
-    expect(rowTitles()).toStrictEqual([
-      DOOM_LOOP.title,
-      ANDVARIUS.title,
-      PLAIN_SASH.title,
-      AXE.title,
-    ]);
-    sortBy("name");
-    expect(rowTitles()).toStrictEqual([
-      ANDVARIUS.title,
-      DOOM_LOOP.title,
-      PLAIN_SASH.title,
-      AXE.title,
-    ]);
-  });
-
-  it("sorts by base and by rarity from unique to normal", () => {
-    renderPool();
-    sortBy("base");
-    expect(rowTitles()).toStrictEqual([
-      ANDVARIUS.title,
-      PLAIN_SASH.title,
-      DOOM_LOOP.title,
-      AXE.title,
-    ]);
-    sortBy("rarity");
-    expect(rowTitles()).toStrictEqual([
-      ANDVARIUS.title,
-      DOOM_LOOP.title,
-      AXE.title,
-      PLAIN_SASH.title,
-    ]);
-  });
-});
 
 /** The rows that the pool shows for the loadout `value`. */
 function rowsOfLoadout(value: string): readonly string[] {
@@ -67,54 +29,76 @@ function rowsOfLoadout(value: string): readonly string[] {
   return rowTitles();
 }
 
-describe("item pool loadout filter", () => {
-  it("shows the items of the current loadout or of a set by its name", () => {
+describe("item pool toolbar and sort", () => {
+  it("shows loadout filter, Sort, Del Unused, Del All, and Delete in upstream order", async () => {
+    const { handleSortItems } = renderPool();
+    expect(poolToolbarButtonLabels()).toStrictEqual(["Sort", "Del Unused", "Del All", "Delete"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Sort" }));
+    await vi.waitFor(() => {
+      expect(handleSortItems.mock.calls).toStrictEqual([[]]);
+    });
+  });
+
+  it("defaults to Any Loadout (all items) and filters Current Loadout, Unused Items, and sets", () => {
     renderPool();
-    fireEvent.click(screen.getByRole("button", { name: "All Items" }));
-    expect(rowsOfLoadout("Current Loadout")).toStrictEqual([AMULET.title]);
-    expect(rowsOfLoadout("Mapping")).toStrictEqual([]);
-    expect(rowsOfLoadout("Default")).toStrictEqual([AMULET.title]);
-    expect(rowsOfLoadout("Any Loadout")).toHaveLength(6);
+    expect({
+      all: rowTitles(),
+      current: rowsOfLoadout("Current Loadout"),
+      defaultSet: rowsOfLoadout("Default"),
+      mapping: rowsOfLoadout("Mapping"),
+      restored: rowsOfLoadout("Any Loadout").length,
+      unused: rowsOfLoadout("Unused Items"),
+    }).toStrictEqual({
+      all: [DOOM_LOOP.name, ANDVARIUS.name, PLAIN_SASH.name, AMULET.name, SOCKETED.name, AXE.name],
+      current: [AMULET.name, SOCKETED.name],
+      defaultSet: [AMULET.name],
+      mapping: [],
+      restored: 6,
+      unused: [DOOM_LOOP.name, ANDVARIUS.name, PLAIN_SASH.name, AXE.name],
+    });
   });
 });
 
-describe("item pool Ctrl+click quick-equip", () => {
-  it("equips into the first empty compatible slot on Ctrl+click and Cmd+click", async () => {
-    const { handleEquipPoolItem: onEquipPoolItem } = renderPool();
-    expect(rowInfo(DOOM_LOOP.title).title).toBe("Ctrl+click to quick-equip into Ring 1");
-    fireEvent.click(screen.getByRole("button", { name: DOOM_LOOP.title }), { ctrlKey: true });
+describe("item pool Ctrl+click equip and double-click edit", () => {
+  it("equips on Ctrl+click, equips to second slot on Ctrl+Shift+click, and unequips if already equipped", async () => {
+    const { handleEquipPoolItem, handleUnequipSlot } = renderPool();
+
+    fireEvent.click(rowButton(DOOM_LOOP.name), { ctrlKey: true });
     await vi.waitFor(() => {
-      expect(onEquipPoolItem).toHaveBeenCalledWith(1, "Ring 1");
+      expect(handleEquipPoolItem).toHaveBeenCalledWith(1, "Ring 1");
     });
-    // The pool takes one edit at a time.
+
+    await waitForIdlePoolToolbar();
+    fireEvent.click(rowButton(DOOM_LOOP.name), { ctrlKey: true, shiftKey: true });
     await vi.waitFor(() => {
-      expect(
-        screen.getByRole<HTMLButtonElement>("button", { name: /^Delete Unused/u }).disabled,
-      ).toBe(false);
+      expect(handleEquipPoolItem).toHaveBeenLastCalledWith(1, "Ring 2");
     });
-    fireEvent.click(screen.getByRole("button", { name: PLAIN_SASH.title }), { metaKey: true });
+
+    await waitForIdlePoolToolbar();
+    fireEvent.click(rowButton(AMULET.name), { ctrlKey: true });
     await vi.waitFor(() => {
-      expect(onEquipPoolItem).toHaveBeenLastCalledWith(3, "Belt");
+      expect(handleUnequipSlot).toHaveBeenCalledWith("Amulet");
     });
   });
 
   it("equips weapons into the active weapon set", async () => {
-    const { handleEquipPoolItem: onEquipPoolItem } = renderPool({ weaponSet: 2 });
-    fireEvent.click(screen.getByRole("button", { name: AXE.title }), { ctrlKey: true });
+    const { handleEquipPoolItem } = renderPool({ weaponSet: 2 });
+    fireEvent.click(rowButton(AXE.name), { ctrlKey: true });
     await vi.waitFor(() => {
-      expect(onEquipPoolItem).toHaveBeenCalledWith(6, "Weapon 1 Swap");
+      expect(handleEquipPoolItem).toHaveBeenCalledWith(6, "Weapon 1 Swap");
     });
   });
 
-  it("does not equip on plain, extra-modifier, or read-only clicks", () => {
-    const { handleEquipPoolItem: onEquipPoolItem, rerender } = renderPool();
-    const ring = screen.getByRole("button", { name: DOOM_LOOP.title });
-    fireEvent.click(ring, { ctrlKey: true, shiftKey: true });
-    fireEvent.click(ring, { altKey: true, ctrlKey: true });
-    fireEvent.click(screen.getByRole("button", { name: ANDVARIUS.title }));
+  it("opens the item on double-click and ignores Ctrl+click when read-only", () => {
+    const { handleEquipPoolItem, handleOpenItem, rerender } = renderPool();
+    fireEvent.click(rowButton(DOOM_LOOP.name));
+    expect(handleOpenItem).not.toHaveBeenCalled();
+    fireEvent.doubleClick(rowButton(DOOM_LOOP.name));
+    expect(handleOpenItem).toHaveBeenCalledExactlyOnceWith(DOOM_LOOP.id);
+
     rerender({ canEdit: false });
-    expect(rowInfo(DOOM_LOOP.title).title).toBe("");
-    fireEvent.click(ring, { ctrlKey: true });
-    expect(onEquipPoolItem).not.toHaveBeenCalled();
+    fireEvent.click(rowButton(ANDVARIUS.name), { ctrlKey: true });
+    expect(handleEquipPoolItem).not.toHaveBeenCalled();
   });
 });

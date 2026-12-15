@@ -10,8 +10,11 @@ import type {
   TreeNodeView,
 } from "../../backend/types";
 import { useCallback, useMemo, useState } from "react";
+import type { GlobalNodeBlock } from "./global-nodes";
 import { MAIN_WEAPON_SET } from "../../backend/ipc";
 import type { PreviewAlone } from "./use-alone-preview";
+import { adjacencyOf } from "./path-graph";
+import { globalNodeBlock } from "./global-nodes";
 import { isVariantPreview } from "../choices/variants/variant-visibility";
 import { shortestPathToAllocated } from "./tree-path";
 import { useAlonePreview } from "./use-alone-preview";
@@ -61,6 +64,9 @@ interface NodePath {
   /** The path to a node in the selected allocation mode. */
   readonly pathTo: PathTo;
   readonly pathIn: PathIn;
+  readonly nodeById: ReadonlyMap<number, TreeNodeView>;
+  /** Why a click on a global node in an allocation mode does nothing. `undefined` when it can. */
+  readonly globalBlock: (nodeId: number, mode: AllocMode) => GlobalNodeBlock | undefined;
   /**
    * Allocates the path to a node in an allocation mode, or unallocates the node. An unreachable
    * node stays as it is.
@@ -101,10 +107,27 @@ function useNodePath(options: NodePathOptions): NodePath {
     [allocatedSet, edges, sets, tree],
   );
   const pathTo = useCallback<PathTo>((nodeId) => pathIn(nodeId, allocMode), [allocMode, pathIn]);
+  const nodeById = useMemo(() => new Map(tree.nodes.map((node) => [node.id, node])), [tree]);
+  const globalBlock = useCallback(
+    (nodeId: number, mode: AllocMode): GlobalNodeBlock | undefined => {
+      const node = nodeById.get(nodeId);
+      if (node === undefined) {
+        return undefined;
+      }
+      return globalNodeBlock(node, {
+        allocated: allocatedSet,
+        mode,
+        neighbors: adjacencyOf(edges).get(nodeId) ?? [],
+        path: pathIn(nodeId, mode),
+        sets,
+      });
+    },
+    [allocatedSet, edges, nodeById, pathIn, sets],
+  );
   const handleNodeClick = useCallback(
     (nodeId: number, mode: AllocMode): unknown => {
       const clicked = pathIn(nodeId, mode);
-      if (clicked === undefined) {
+      if (clicked === undefined || globalBlock(nodeId, mode) !== undefined) {
         return undefined;
       }
       if (clicked.length >= MIN_MULTI_NODE_PATH && onAllocatePath !== undefined) {
@@ -112,9 +135,9 @@ function useNodePath(options: NodePathOptions): NodePath {
       }
       return onToggleNode(nodeId, mode);
     },
-    [onAllocatePath, onToggleNode, pathIn],
+    [globalBlock, onAllocatePath, onToggleNode, pathIn],
   );
-  return { allocatedSet, handleNodeClick, pathIn, pathTo };
+  return { allocatedSet, globalBlock, handleNodeClick, nodeById, pathIn, pathTo };
 }
 
 interface PathPreviewOptions {
@@ -265,7 +288,9 @@ function useTreePreviewAndPower(options: TreePreviewAndPowerOptions): {
 }
 
 export { countUnallocatedNodes, useAllocMode, useNodePath, useTreePreviewAndPower };
+export type { NodePath };
 export { MAIN_WEAPON_SET } from "../../backend/ipc";
 export { useSocketPopover } from "../overlay/tools/use-socket-popover";
 export { acceptsTraceClick, traceEndsAt, useTraceRef, useTracedHover } from "./use-trace-path";
 export { usePowerReportToast } from "../toolbar/use-power-report-toast";
+export { useNodeTooltip } from "./use-node-tooltip";

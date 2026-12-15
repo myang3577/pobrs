@@ -4,7 +4,7 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { CLUSTER_NODE_ID_MIN } from "../draw/jewel-radius";
+import { CLUSTER_NODE_ID_MIN } from "../draw/radius/jewel-radius";
 import type { TimelessNodeAnnotation } from "../../backend/tree-annotations";
 import type { TreeNodeView } from "../../backend/types";
 

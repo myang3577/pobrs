@@ -26,6 +26,14 @@ async function openImport(): Promise<HTMLElement> {
   return screen.findByRole("dialog", { name: "Import Comparison Build" });
 }
 
+/** Opens "Import from Folder" of the Compare tab. */
+async function openFolderList(): Promise<HTMLElement> {
+  openTab("Compare");
+  const dialog = await openImport();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Import from Folder" }));
+  return screen.findByRole("dialog", { name: "Import from Folder" });
+}
+
 describe("compare tab", () => {
   it("imports builds from a code, shows the chosen one, and removes them", async () => {
     await renderLoadedPoe1();
@@ -81,19 +89,121 @@ describe("compare tab", () => {
     const builds = await openBuilds();
     await saveAs(builds, "Main build");
     closeBuilds(builds);
-    openTab("Compare");
-    const dialog = await openImport();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Import from Folder" }));
-    const folder = await screen.findByRole("dialog", { name: "Import from Folder" });
-    fireEvent.change(within(folder).getByLabelText("Search saved builds"), {
-      target: { value: "main" },
-    });
-    fireEvent.change(within(folder).getByLabelText("Saved builds"), {
-      target: { value: "Main build" },
-    });
-    fireEvent.click(within(folder).getByRole("button", { name: "Open" }));
+    const folder = await openFolderList();
+    const search = within(folder).getByRole<HTMLInputElement>("searchbox", { name: "Search" });
+    expect([
+      search.placeholder,
+      within(folder).getByLabelText("Sort builds").tagName,
+    ]).toStrictEqual(["(e.g. class:assassin myfilename)", "SELECT"]);
+    fireEvent.change(search, { target: { value: "class:marauder" } });
+    const row = await within(folder).findByRole("option", { name: "Main build" });
+    expect(row.textContent).toContain("Level 90 Juggernaut");
+    fireEvent.click(row);
+    fireEvent.keyDown(row, { key: "Enter" });
     await vi.waitFor(() => {
       expect(optionNames(compareWith())).toStrictEqual(["Main build"]);
+    });
+  });
+
+  it("opens a folder of the folder list and closes the list with Close", async () => {
+    const client = await renderLoadedPoe1();
+    await client.createSavedFolder("Leagues");
+    await client.saveBuild("Leagues/Starter");
+    const folder = await openFolderList();
+    const leagues = await within(folder).findByRole("option", { name: "folder Leagues" });
+    expect(leagues.textContent).toBe(">> Leagues");
+    fireEvent.doubleClick(leagues);
+    expect(
+      within(within(folder).getByRole("navigation", { name: "Folder path" }))
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toStrictEqual(["Builds", "Leagues"]);
+    expect(within(folder).getByRole("option", { name: "Leagues/Starter" }).textContent).toContain(
+      "Starter",
+    );
+    fireEvent.click(within(folder).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog", { name: "Import from Folder" })).toBeNull();
+  });
+
+  it("strips a leading AccountName - prefix from the primary build name", async () => {
+    const client = await renderLoadedPoe1();
+    const builds = await openBuilds();
+    await saveAs(builds, "MyAccount - Cleave Slayer");
+    closeBuilds(builds);
+    await client.addComparedBuild(OTHER_XML, "Rival");
+    openTab("Compare");
+    const table = await screen.findByRole("table", { name: "Compared stats" });
+    const headers = within(table)
+      .getAllByRole("columnheader")
+      .map((cell) => cell.textContent);
+    expect(headers).toStrictEqual(["Stat", "Cleave Slayer", "Rival", "Difference"]);
+  });
+
+  it("preserves sub-view UI state when switching between Compare sub-tabs", async () => {
+    const client = await renderLoadedPoe1();
+    await client.addComparedBuild(OTHER_XML, "Rival");
+    openTab("Compare");
+    const views = await screen.findByRole("tablist", { name: "Compare views" });
+    function selectView(name: string): void {
+      fireEvent.click(within(views).getByRole("tab", { name }));
+    }
+
+    fireEvent.change(screen.getByLabelText("Power report metric"), { target: { value: "Life" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Tree:" }));
+
+    selectView("Tree");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Overlay comparison" }));
+
+    selectView("Items");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Expanded mode" }));
+
+    selectView("Calcs");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show only differences" }));
+
+    selectView("Config");
+    fireEvent.change(screen.getByLabelText("Search config options"), { target: { value: "boss" } });
+    fireEvent.click(screen.getByRole("button", { name: "Show All Configurations" }));
+
+    selectView("Summary");
+    const summarySnapshot = {
+      metric: screen.getByLabelText<HTMLSelectElement>("Power report metric").value,
+      treeChecked: screen.getByRole<HTMLInputElement>("checkbox", { name: "Tree:" }).checked,
+    };
+
+    selectView("Tree");
+    const treeOverlay = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "Overlay comparison",
+    }).checked;
+
+    selectView("Items");
+    const itemsExpanded = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "Expanded mode",
+    }).checked;
+
+    selectView("Calcs");
+    const onlyDiffs = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "Show only differences",
+    }).checked;
+
+    selectView("Config");
+    const configSnapshot = {
+      query: screen.getByLabelText<HTMLInputElement>("Search config options").value,
+      toggleLabel: screen.getByRole("button", { name: "Hide Ineligible Configurations" })
+        .textContent,
+    };
+
+    expect({
+      configSnapshot,
+      itemsExpanded,
+      onlyDiffs,
+      summarySnapshot,
+      treeOverlay,
+    }).toStrictEqual({
+      configSnapshot: { query: "boss", toggleLabel: "Hide Ineligible Configurations" },
+      itemsExpanded: true,
+      onlyDiffs: false,
+      summarySnapshot: { metric: "Life", treeChecked: false },
+      treeOverlay: false,
     });
   });
 });

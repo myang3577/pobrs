@@ -18,8 +18,9 @@ fn game_data() -> Value {
             "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0, "hidden": false, "granted_skills_have_no_reservation": false}],
         "gems": [{"id": "gem", "game_id": "gem", "name": "Gem", "granted_effect_id": "skill", "tags": [],
             "additional_granted_effect_ids": [], "granted_effect_display_order": [], "listing": "listed", "req_str": 0, "req_dex": 0, "req_int": 0,
-            "natural_max_level": 20, "is_support": false, "is_lineage": false}],
+            "natural_max_level": 20, "is_support": false, "is_lineage": false, "tag_string": ""}],
         "skills": [{"id": "skill", "name": "Skill", "color": null, "is_support": false, "skill_types": [],
+            "flavour_text": [], "legacy": false, "hidden": false,
             "require_skill_types": [], "add_skill_types": [], "exclude_skill_types": [],
             "levels": [level], "stat_sets": [stat_set], "alt_quality_stats": [],
             "gem_families": [], "minion_uses": [], "minion_item_source": "player",
@@ -34,11 +35,14 @@ fn game_data() -> Value {
             "monster_tags": [], "skill_list": []}},
         "runes": [{"name": "Rune", "slots": [{"slot": "boots", "kind": "Rune", "lines": [],
             "bonded": [], "can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null}]}],
-        "jewel_radii": [{"label": "Small", "inner": 0.0, "outer": 840.0}],
+        "jewel_radii": [{"label": "Small", "inner": 0.0, "outer": 840.0, "color": "#bb6600",
+            "increased": false}],
         "character_melee_skills": {"Bow": {"Any": ["MeleeBowPlayer"]}},
         "uniques": [], "rares": [],
         "config_options": [],
         "boss_skills": {},
+        "stat_descriptions": {"scopes": {}, "value_names": {}},
+        "costs": [{"resource": "Mana", "text": "{0} Mana", "divisor": 1}],
         "item_affixes": [{"id": "affix", "affix_type": "prefix", "source": "explicit",
             "affix_name": "", "lines": [], "level": 1, "group": "", "mod_tags": [],
             "weight_keys": [], "weight_vals": []}],
@@ -108,6 +112,7 @@ fn gem_or_skill_without_an_exported_field_does_not_load() -> TestResult {
                     "granted_effect_display_order",
                     "listing",
                     "is_lineage",
+                    "tag_string",
                 ],
             ),
             (
@@ -129,6 +134,9 @@ fn gem_or_skill_without_an_exported_field_does_not_load() -> TestResult {
                     "supported_actor",
                     "supported_skills",
                     "origin",
+                    "flavour_text",
+                    "legacy",
+                    "hidden",
                 ],
             ),
             (
@@ -165,11 +173,15 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
                     "legion",
                     "config_options",
                     "boss_skills",
+                    "stat_descriptions",
+                    "costs",
                     "crucible",
                     "unique_valid_bases",
                 ],
             ),
             ("/crucible", &["mods", "caster_uniques", "minion_uniques"]),
+            ("/stat_descriptions", &["scopes", "value_names"]),
+            ("/costs/0", &["resource", "text", "divisor"]),
             (
                 "/crucible/mods/0",
                 &["tier", "locations", "lines", "tags", "weights"],
@@ -201,7 +213,10 @@ fn game_data_without_an_exported_field_does_not_load() -> TestResult {
                     "limit_id",
                 ],
             ),
-            ("/jewel_radii/0", &["label", "inner", "outer"]),
+            (
+                "/jewel_radii/0",
+                &["label", "inner", "outer", "color", "increased"],
+            ),
             (
                 "/item_affixes/0",
                 &[
@@ -345,8 +360,17 @@ fn poe2_bundle_without_jewel_radii_does_not_load() -> TestResult {
     assert_poe2_table_required("jewel_radii", json!([]))?;
 
     let mut inverted = poe2_game_data();
-    inverted["jewel_radii"] = json!([{"label": "Bad", "inner": 900.0, "outer": 800.0}]);
+    inverted["jewel_radii"] = json!([{"label": "Bad", "inner": 900.0, "outer": 800.0,
+        "color": "#bb6600", "increased": false}]);
     let err = serde_json::from_value::<GameDataBundle>(inverted)
+        .err()
+        .map_or_default(|err| err.to_string());
+    assert!(err.contains("jewel_radii[0]"), "{err}");
+
+    let mut uncolored = poe2_game_data();
+    uncolored["jewel_radii"] = json!([{"label": "Small", "inner": 0.0, "outer": 840.0,
+        "color": "^xBB6600", "increased": false}]);
+    let err = serde_json::from_value::<GameDataBundle>(uncolored)
         .err()
         .map_or_default(|err| err.to_string());
     assert!(err.contains("jewel_radii[0]"), "{err}");

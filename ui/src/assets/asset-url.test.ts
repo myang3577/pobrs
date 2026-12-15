@@ -19,12 +19,12 @@ const TREE_VERSIONS: Readonly<Record<Game, string>> = {
 function manifestFor(game: Game, commit: string): GameAssetManifest {
   return {
     ascendancy_portraits: {},
-    extra_images: [],
     game,
     gem_backgrounds: {},
     gem_icons: {},
-    tree_sprites: {},
-    tree_version: TREE_VERSIONS[game],
+    trees: {
+      [TREE_VERSIONS[game]]: { connection_art: {}, extra_images: [], images: {}, sprites: {} },
+    },
     ui_icons: { orb: "ui/orb.png" },
     upstream_commit: commit,
   };

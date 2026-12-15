@@ -1,10 +1,15 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
+// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
+
 import { ATTRIBUTE_LABELS } from "./attribute-labels";
-import { ChoicePanel } from "../ChoicePanel";
+import { AllocateActions } from "../AllocateActions";
 import type { JSX } from "react";
+import { Modal } from "../../../header/modals/Modal";
 import type { PassiveAttribute } from "../../../backend/types";
+import { useState } from "react";
 
 interface AttributePickerProps {
   /** The options that the build can choose (`PassiveSpec:GetUnlockedAttributeListForNodeId`). */
@@ -13,30 +18,40 @@ interface AttributePickerProps {
   readonly onClose: () => void;
 }
 
-/** Allocates an attribute node with the attribute that the user chooses. */
+/**
+ * The `Choose Attribute` popup of upstream `PoE` 2 `TreeTab:ModifyAttributePopup`: a drop-down,
+ * Allocate, Cancel, and the hotkey help.
+ */
 function AttributePicker({ options, onChoose, onClose }: AttributePickerProps): JSX.Element {
+  const [first] = options;
+  const [selected, setSelected] = useState(first);
   return (
-    <ChoicePanel label="Choose attribute" title="Choose attribute" onClose={onClose}>
-      <ul className="mastery-options">
+    <Modal title="Choose Attribute" onClose={onClose} closeButton={false}>
+      <select
+        aria-label="Attribute"
+        value={selected}
+        onChange={(event) => {
+          setSelected(options.find((value) => value === event.currentTarget.value));
+        }}
+      >
         {options.map((value) => (
-          <li key={value}>
-            <button
-              type="button"
-              className="mastery-option"
-              onClick={() => {
-                onChoose(value);
-              }}
-            >
-              {ATTRIBUTE_LABELS[value]}
-            </button>
-          </li>
+          <option key={value} value={value}>
+            {ATTRIBUTE_LABELS[value]}
+          </option>
         ))}
-      </ul>
+      </select>
+      <AllocateActions selected={selected} onAllocate={onChoose} onCancel={onClose} />
       <p className="muted">
-        Hold 1 or I for Intelligence, 2 or S for Strength, 3 or D for Dexterity when you click a
-        node. Right-click an attribute node to change its attribute.
+        You can switch attributes quicker by holding hotkeys while allocating:
+        <br />
+        &quot;1&quot; or &quot;I&quot; for Intelligence, &quot;2&quot; or &quot;S&quot; for
+        Strength, &quot;3&quot; or &quot;D&quot; for Dexterity
       </p>
-    </ChoicePanel>
+      <p className="muted">
+        Right-click an allocated node to toggle attribute types or to set an unallocated node to
+        your last used attribute
+      </p>
+    </Modal>
   );
 }
 

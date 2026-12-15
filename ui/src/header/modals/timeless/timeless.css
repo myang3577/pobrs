@@ -1,3 +1,8 @@
+/* Upstream's finder is 1036 pixels wide: three columns over two panes. */
+.modal:has(> .timeless-form) {
+  width: min(1060px, 96vw);
+}
+
 .timeless-form {
   display: grid;
   gap: 0.65rem;
@@ -7,82 +12,103 @@
   border: 0;
 }
 
-.timeless-selects {
+.timeless-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.timeless-column,
+.timeless-column-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.timeless-column-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.timeless-settings {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  gap: 0.35rem 0.5rem;
+  align-items: center;
+}
+
+.timeless-row {
+  display: contents;
+}
+
+.timeless-row > label {
+  justify-self: end;
+}
+
+.timeless-row-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.timeless-panes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
+  gap: 0.75rem;
 }
 
-.timeless-selects label,
-.timeless-filters > label,
-.timeless-filter label {
-  display: grid;
-  gap: 0.25rem;
-}
-
-.timeless-selects label:last-child {
-  grid-column: 1 / -1;
-}
-
-.timeless-filters ul,
-.timeless-passives {
-  padding: 0;
-  margin: 0.35rem 0;
-  list-style: none;
-}
-
-.timeless-mods {
-  display: grid;
-  gap: 0.2rem;
-  max-height: 9rem;
-  overflow: auto;
-}
-
-.timeless-mods button {
-  width: 100%;
-  text-align: left;
-}
-
-.timeless-filter {
-  display: flex;
-  align-items: end;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-block: 0.25rem;
-}
-
-.timeless-filter span {
-  flex: 1 1 10rem;
-}
-
-.timeless-filter input {
-  width: 5.5rem;
-}
-
+.timeless-lists,
 .timeless-results {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.timeless-results th,
-.timeless-results td {
-  padding: 0.4rem;
-  border-bottom: 1px solid var(--border);
-  text-align: left;
-  vertical-align: top;
-}
-
-.timeless-passives li + li {
-  margin-top: 0.5rem;
-}
-
-.timeless-fallback-mode {
   display: flex;
-  align-items: end;
-  gap: 0.5rem;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
 }
 
-.timeless-fallback-mode label {
-  display: grid;
-  gap: 0.25rem;
+.timeless-list-buttons {
+  display: flex;
+  gap: 2px;
+  box-shadow: inset 0 -1px 0 var(--hairline);
+}
+
+.timeless-list-buttons button {
+  color: var(--muted-dim);
+  font-weight: 500;
+}
+
+.timeless-list-buttons button:hover:not(:disabled) {
+  color: #ddd;
+}
+
+.timeless-list-buttons button[aria-pressed="true"] {
+  background: transparent;
+  color: #fff;
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent-line);
+}
+
+.timeless-lists textarea,
+.timeless-results [role="listbox"] {
+  height: 12.5rem;
+}
+
+.timeless-results [role="listbox"] {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  border: 1px solid var(--border);
+}
+
+.timeless-results [role="option"] {
+  text-align: left;
+  white-space: pre;
+}
+
+.timeless-actions {
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
 }

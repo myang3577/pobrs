@@ -59,6 +59,11 @@ class FakePath2D {
   };
 }
 
+/** Replaces `Path2D`, which the `node` test environment lacks. */
+function stubPath2D(): void {
+  vi.stubGlobal("Path2D", FakePath2D);
+}
+
 /** Replaces `Path2D` and `getContext`. The setup file restores the spies after each test. */
 function installFakeCanvas(): FakeCanvas {
   vi.stubGlobal("Path2D", FakePath2D);
@@ -104,5 +109,5 @@ function installFakeCanvas(): FakeCanvas {
   return { context, edgeArcs: pathLog.arcs, edgeLines: pathLog.lines, labels, rings };
 }
 
-export { installFakeCanvas };
+export { installFakeCanvas, stubPath2D };
 export type { FakeCanvas };
