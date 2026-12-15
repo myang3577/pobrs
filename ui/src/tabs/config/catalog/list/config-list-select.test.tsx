@@ -9,6 +9,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { ConfigChoice } from "../../../../backend/types/config";
 import { ConfigListSelect } from "./ConfigListSelect";
 import { createElement } from "react";
+import { readFileSync } from "node:fs";
 
 const CHOICES: readonly ConfigChoice[] = ["Average", "Physical", "Spell"].map((value) => ({
   boss_damage_type: null,
@@ -74,5 +75,45 @@ describe(ConfigListSelect, () => {
     const button = renderList({ onPoint: undefined, onSelect: vi.fn<Handlers["onSelect"]>() });
     fireEvent.click(button);
     expect(screen.getByRole("option", { name: "Spell" }).title).toBe("Spell help");
+  });
+});
+
+// Vitest does not load CSS imports, so this test injects the combined stylesheets.
+describe("config list select changed state", () => {
+  it("drops the bottom hairline at rest and clears the outline on focus when changed", () => {
+    const cssPaths = ["../../../../styles.css", "./config-list-select.css"];
+    const sheet = document.createElement("style");
+    sheet.textContent = cssPaths
+      .map((path) => readFileSync(new URL(path, import.meta.url), "utf8"))
+      .join("\n");
+    document.head.append(sheet);
+    try {
+      const onSelect = vi.fn<Handlers["onSelect"]>();
+      render(
+        <div className="config-option" data-changed="true">
+          <span id="god">Major God:</span>
+          <ConfigListSelect
+            choices={CHOICES}
+            disabled={false}
+            labelId="god"
+            onPoint={undefined}
+            onSelect={onSelect}
+            selected={0}
+          />
+        </div>,
+      );
+      const button = screen.getByRole("combobox", { name: "Major God:" });
+      expect([
+        getComputedStyle(button).boxShadow,
+        getComputedStyle(button).outlineWidth,
+      ]).toStrictEqual(["none", "1px"]);
+      button.focus();
+      expect([
+        getComputedStyle(button).outlineWidth,
+        getComputedStyle(button).boxShadow,
+      ]).toStrictEqual(["0px", "rgb(237, 237, 238) 0px -2px inset"]);
+    } finally {
+      sheet.remove();
+    }
   });
 });

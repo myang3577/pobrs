@@ -172,6 +172,10 @@
   cursor: pointer;
 }
 
+button.item-list-entry:hover:not(:disabled) {
+  color: var(--item-color);
+}
+
 .item-list-icon {
   width: 1rem;
   height: 1rem;

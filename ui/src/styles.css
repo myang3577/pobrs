@@ -255,10 +255,28 @@ label.check {
 
 .config-option[data-changed="true"] :is(input, .config-list-button) {
   outline: 1px solid var(--accent);
+  box-shadow: none;
 }
 
 .config-option[data-invalid="true"] :is(input, .config-list-button) {
   outline-color: var(--danger);
+}
+
+.config-option[data-changed="true"]
+  :is(input:not([type="checkbox"], [type="range"]), .config-list-button):hover {
+  box-shadow: none;
+}
+
+.config-option[data-changed="true"]
+  :is(input:not([type="checkbox"], [type="range"]), .config-list-button):focus {
+  outline: 0;
+  box-shadow: inset 0 -2px 0 var(--accent-line);
+}
+
+.config-option[data-invalid="true"]
+  :is(input:not([type="checkbox"], [type="range"]), .config-list-button):focus {
+  outline: 0;
+  box-shadow: inset 0 -2px 0 var(--danger);
 }
 
 .config-option[data-active-source="true"] > :is(label, .field) {
@@ -2044,7 +2062,8 @@ button.danger:hover:not(:disabled) {
   cursor: pointer;
 }
 
-.item-mod-toggle:hover {
+button.item-mod-toggle:hover:not(:disabled) {
+  color: inherit;
   background: rgb(255 255 255 / 15%);
 }
 
@@ -2390,6 +2409,11 @@ button.danger:hover:not(:disabled) {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.45rem;
+}
+
+.corrupt-mode-tabs {
+  gap: 2px;
+  box-shadow: inset 0 -1px 0 var(--hairline);
 }
 
 .craft-subsection {
@@ -3398,6 +3422,11 @@ button.danger:hover:not(:disabled) {
   cursor: default;
 }
 
+button.compare-item-name:hover:not(:disabled) {
+  color: var(--item-color);
+  background: none;
+}
+
 .compare-slot-diff[data-diff="match"] {
   color: var(--ok);
 }
@@ -3554,25 +3583,4 @@ button.danger:hover:not(:disabled) {
 /* A gem that the hovered gem supports, or that supports it (`checkSupporting` of upstream). */
 .compare-gems [data-highlighted="true"] {
   background: rgb(84 255 84 / 25%);
-}
-
-.craft-row[role="group"] {
-  gap: 2px;
-  box-shadow: inset 0 -1px 0 var(--hairline);
-}
-
-.craft-row[role="group"] button {
-  color: var(--muted-dim);
-  font-weight: 500;
-}
-
-.craft-row[role="group"] button:hover:not(:disabled) {
-  color: #ddd;
-}
-
-.craft-row[role="group"] button[aria-pressed="true"] {
-  background: transparent;
-  color: #fff;
-  font-weight: 600;
-  box-shadow: inset 0 -2px 0 var(--accent-line);
 }

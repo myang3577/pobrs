@@ -13,10 +13,11 @@ interface CorruptModeTabsProps {
 /** Implicits/Enchants vs Roll Ranges mode switcher on Unique/Relic items. */
 function CorruptModeTabs({ mode, primaryTabLabel, onSelect }: CorruptModeTabsProps): JSX.Element {
   return (
-    <div className="craft-row" role="group" aria-label="Corrupt mode">
+    <div className="craft-row corrupt-mode-tabs" role="tablist" aria-label="Corrupt mode">
       <button
         type="button"
-        aria-pressed={mode === "implicits"}
+        role="tab"
+        aria-selected={mode === "implicits"}
         onClick={() => {
           onSelect("implicits");
         }}
@@ -25,7 +26,8 @@ function CorruptModeTabs({ mode, primaryTabLabel, onSelect }: CorruptModeTabsPro
       </button>
       <button
         type="button"
-        aria-pressed={mode === "roll_ranges"}
+        role="tab"
+        aria-selected={mode === "roll_ranges"}
         onClick={() => {
           onSelect("roll_ranges");
         }}
