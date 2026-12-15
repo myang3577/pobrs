@@ -4,8 +4,8 @@
 use std::collections::BTreeMap;
 
 use pob_app::{
-    AppError, CalcSectionView, CalcsSkillTarget, CellBreakdownView, FullDpsSkillRow, GameBundle,
-    SkillChoices, StatBreakdown,
+    AppError, CalcSectionView, CalcsSkillTarget, CalcsView, CellBreakdownView, FullDpsSkillRow,
+    GameBundle, SkillChoices, StatBreakdown,
 };
 use pob_core::build_xml::BuildDocument;
 use serde::Serialize;
@@ -79,13 +79,10 @@ impl DesktopState {
         cell: Option<&str>,
     ) -> Result<CalcsInspectView, String> {
         let state = self.lock()?;
-        let doc = state
-            .active_build()
-            .ok_or_else(|| AppError::NoActiveBuild.to_string())?;
-        let bundle = state
-            .bundle(doc.game)
-            .ok_or_else(|| AppError::BundleNotLoaded(doc.game).to_string())?;
-        calcs_inspect_view(doc, bundle, target, cell)
+        let view = state
+            .calcs_view(target, cell)
+            .map_err(|err| err.to_string())?;
+        Ok(calcs_inspect_view_from(view))
     }
 }
 
@@ -98,9 +95,13 @@ pub(crate) fn calcs_inspect_view(
     cell: Option<&str>,
 ) -> Result<CalcsInspectView, String> {
     let view = pob_app::calcs_view(doc, bundle, target, cell).map_err(|err| err.to_string())?;
+    Ok(calcs_inspect_view_from(view))
+}
+
+fn calcs_inspect_view_from(view: CalcsView) -> CalcsInspectView {
     let out = view.output;
     let (finite_stats, non_finite_stats) = split_stats(out.stats);
-    Ok(CalcsInspectView {
+    CalcsInspectView {
         stats: finite_stats,
         non_finite_stats,
         flags: out.flags,
@@ -111,7 +112,7 @@ pub(crate) fn calcs_inspect_view(
         sections: view.sections,
         has_minion: view.has_minion,
         cell_breakdown: view.cell_breakdown,
-    })
+    }
 }
 
 /// Returns the modifier breakdown of one calculated `mainOutput` stat for the active build. A

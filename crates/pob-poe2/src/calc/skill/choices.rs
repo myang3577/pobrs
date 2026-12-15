@@ -1,7 +1,9 @@
 //! What the user can choose about the main skill (`Build.lua:2059-2195`).
 
 use pob_core::build_xml::BuildDocument;
-use pob_core::skills::choices::{MinionChoices, MinionOption, MinionSource, SkillChoices};
+use pob_core::skills::choices::{
+    MinionChoices, MinionOption, MinionSource, SkillChoices, choice_names,
+};
 use pob_data_gen::constants::Poe2Constants;
 use pob_data_gen::game_data::{GameDataBundle, MinionItemSource, SkillDef};
 
@@ -15,15 +17,17 @@ fn position(index: usize) -> u32 {
     u32::try_from(index).map_or(u32::MAX, |index| index.saturating_add(1))
 }
 
-/// Labels of the stat sets of `skill`. Upstream shows the list also when it has one set.
+/// Labels of the stat sets of `skill`. `PoE` 2 always shows the stat set dropdown for an active
+/// effect, disabling it when there is a single choice (`Build.lua:2112-2118,2188-2195`).
 fn stat_set_names(skill: &SkillDef) -> Vec<String> {
-    let label = |set: &pob_data_gen::game_data::StatSetDef| {
-        set.label.clone().unwrap_or_else(|| skill.name.clone())
-    };
-    skill.stat_sets.iter().map(label).collect()
+    skill
+        .stat_sets
+        .iter()
+        .map(|set| set.label.clone().unwrap_or_else(|| skill.name.clone()))
+        .collect()
 }
 
-/// The choices of the skill `main` in the slot `slot`. `PoE` 2 has no skills with parts or mines.
+/// The choices of the skill `main` in the slot `slot`.
 pub(in crate::calc) fn skill_choices(
     env: &Env,
     main: &MainSkill<'_>,
@@ -34,11 +38,24 @@ pub(in crate::calc) fn skill_choices(
 ) -> SkillChoices {
     let resolved = resolve_skill(env, main, slot, data, constants);
     let stages = main.gem.and_then(|gem| gem.skill_stage_count).unwrap_or(1);
+    let mines = main.gem.and_then(|gem| gem.skill_mine_count).unwrap_or(0);
+    let parts = choice_names(
+        main.skill
+            .parts
+            .iter()
+            .map(|part| part.name.clone())
+            .collect(),
+    );
+    let part = main
+        .gem
+        .and_then(|gem| gem.skill_part)
+        .filter(|_| !parts.is_empty())
+        .unwrap_or(1);
     SkillChoices {
-        parts: Vec::new(),
-        part: 1,
+        parts,
+        part,
         stages: resolved.has_stages.then_some(stages),
-        mines: None,
+        mines: resolved.setup.skill_flags.contains("mine").then_some(mines),
         stat_sets: stat_set_names(main.skill),
         stat_set: position(selected_stat_set_index(main.skill, main.gem)),
         minion: minion_choices(env, main, &resolved, doc, data),

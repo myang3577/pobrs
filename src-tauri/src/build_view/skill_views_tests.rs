@@ -43,25 +43,47 @@ fn gem_entry(
     })
 }
 
-fn poe1_vaal_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
+fn poe1_data(
+    gems: &serde_json::Value,
+    skills: &serde_json::Value,
+) -> Result<GameDataBundle, Box<dyn std::error::Error>> {
     Ok(serde_json::from_value(pob_fixtures::complete_game_data(
         json!({
             "game": "poe1",
             "upstream_commit": "test",
             "bases": [],
-            "gems": [
-                gem_entry("Gems/VaalFireball", "Vaal Fireball", "VaalFireball", Some("Fireball"), false),
-                gem_entry("Gems/Arc", "Arc", "Arc", None, false),
-                gem_entry("Gems/AddedFire", "Added Fire Damage Support", "SupportAddedFire", None, true)
-            ],
-            "skills": [
-                skill_entry("VaalFireball", "Vaal Fireball", false),
-                skill_entry("Fireball", "Fireball", false),
-                skill_entry("Arc", "Arc", false),
-                skill_entry("SupportAddedFire", "Added Fire Damage", true)
-            ]
+            "gems": gems,
+            "skills": skills
         }),
     ))?)
+}
+
+fn poe1_vaal_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
+    poe1_data(
+        &json!([
+            gem_entry(
+                "Gems/VaalFireball",
+                "Vaal Fireball",
+                "VaalFireball",
+                Some("Fireball"),
+                false
+            ),
+            gem_entry("Gems/Arc", "Arc", "Arc", None, false),
+            gem_entry(
+                "Gems/AddedFire",
+                "Added Fire Damage Support",
+                "SupportAddedFire",
+                None,
+                true
+            )
+        ]),
+        &json!([
+            skill_entry("VaalFireball", "Vaal Fireball", false),
+            skill_entry("Fireball", "Fireball", false),
+            skill_entry("Arc", "Arc", false),
+            skill_entry("SupportAddedFire", "Added Fire Damage", true)
+        ]),
+    )
 }
 
 fn view_for_xml(xml: &str, data: &GameDataBundle) -> Result<BuildView, Box<dyn std::error::Error>> {
@@ -377,5 +399,60 @@ fn poe2_groups_show_the_weapon_sets_that_the_calculation_uses() -> TestResult {
     );
     let poe1 = view_for_xml(&xml("PathOfBuilding"), &empty_game_data("poe1")?)?;
     assert!(poe1.skills.iter().all(|group| group.weapon_sets.is_none()));
+    Ok(())
+}
+
+fn label_data() -> Result<GameDataBundle, Box<dyn std::error::Error>> {
+    poe1_data(
+        &json!([
+            gem_entry("Gems/Archmage", "Archmage", "Archmage", None, false),
+            gem_entry("Gems/Spark", "Spark", "Spark", None, false),
+            gem_entry(
+                "Gems/Blasphemy",
+                "Blasphemy Support",
+                "SupportBlasphemy",
+                None,
+                true
+            )
+        ]),
+        &json!([
+            skill_entry("Archmage", "Archmage", false),
+            skill_entry("Spark", "Spark", false),
+            skill_entry("SupportBlasphemy", "Blasphemy", true)
+        ]),
+    )
+}
+
+#[test]
+fn skill_groups_compute_upstream_display_label_and_view_state_tracks_skill_select_collapse()
+-> TestResult {
+    let xml = "<PathOfBuilding><Build level=\"1\" className=\"Marauder\"/>\
+        <Calcs><Section id=\"SkillSelect\" subsection=\"ViewSkillDetails\" collapsed=\"true\"/></Calcs>\
+        <Skills><SkillSet id=\"1\">\
+        <Skill enabled=\"true\" label=\"Bossing\"><Gem enabled=\"true\" nameSpec=\"Cleave\"/></Skill>\
+        <Skill enabled=\"true\">\
+            <Gem enabled=\"true\" nameSpec=\"Spark\"/>\
+            <Gem enabled=\"true\" nameSpec=\"Archmage\"/>\
+            <Gem enabled=\"true\" nameSpec=\"Blasphemy Support\"/>\
+        </Skill>\
+        <Skill enabled=\"true\"><Gem enabled=\"true\" nameSpec=\"UnknownSkill\"/></Skill>\
+        <Skill enabled=\"true\"/>\
+        </SkillSet></Skills></PathOfBuilding>";
+    let view = view_for_xml(xml, &label_data()?)?;
+    let labels: Vec<&str> = view
+        .skills
+        .iter()
+        .map(|group| group.display_label.as_str())
+        .collect();
+    assert_eq!(
+        labels,
+        vec![
+            "Bossing",
+            "Spark, Archmage",
+            "<No active skills>",
+            "<No active skills>"
+        ]
+    );
+    assert!(view.view_state.calcs.skill_select_collapsed);
     Ok(())
 }

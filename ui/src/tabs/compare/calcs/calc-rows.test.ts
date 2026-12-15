@@ -15,6 +15,7 @@ function row(label: string, value: string, id: string | null = null): CalcRowVie
 function section(id: string, rows: readonly CalcRowView[], extra = ""): CalcSectionView {
   const header: CalcRowView = { cells: [], color: null, label: null };
   return {
+    group: 1,
     id,
     sub_sections: [
       {

@@ -9,6 +9,10 @@ mod calcs_tests;
 mod comparison;
 #[cfg(test)]
 mod comparison_tests;
+mod mod_table;
+mod mod_table_tags;
+#[cfg(test)]
+mod mod_table_tests;
 mod sidebar;
 #[cfg(test)]
 mod sidebar_tests;
@@ -24,10 +28,13 @@ use super::UnifiedCalcOutput;
 use actor::Actor;
 
 pub(super) use breakdown_index::breakdown_cell;
-pub use breakdown_view::{BreakdownTableView, BreakdownView};
+pub use breakdown_view::{
+    BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView, BreakdownTableView, BreakdownView,
+};
 pub use calcs::{CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView, TextSpan};
 pub(super) use calcs::{CalcSections, CellBreakdown, CellPart};
 pub(crate) use comparison::stat_deltas;
+pub(super) use mod_table::{ModTableSpec, mod_section_table};
 pub use sidebar::{SidebarBlocks, SidebarRow, SidebarView, sidebar_view};
 
 /// The sections of the Calcs tab for a calculation. `show_minion` shows the minion of the skill.
@@ -39,6 +46,7 @@ pub(super) fn calc_sections<'a>(
     let player = Actor::player(output);
     let minion = Actor::minion(output);
     CalcSections {
+        game: output.game,
         actor: minion.filter(|_| show_minion).unwrap_or(player),
         player,
         has_minion: minion.is_some(),

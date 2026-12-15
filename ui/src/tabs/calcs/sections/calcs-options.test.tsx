@@ -17,39 +17,45 @@ import {
   stubInspection,
 } from "../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { JSX } from "react";
 
 type GetBreakdown = (stat: string, target?: CalcsSkillTarget) => Promise<StatBreakdown | undefined>;
 type Inspect = (target: CalcsSkillTarget) => Promise<CalcsInspectView>;
 
-const MODE = "Calculation mode";
-const MINION = "Show minion stats";
+const MODE = "Calculation Mode";
+const MINION = "Show Minion Stats";
 
 async function noBreakdown(): Promise<undefined> {
   await Promise.resolve();
 }
 
-function tab(build: BuildView, getStatBreakdown: GetBreakdown): JSX.Element {
-  return <CalcsTabHarness build={build} buildRevision={1} getStatBreakdown={getStatBreakdown} />;
+function tab(params: {
+  readonly build: BuildView;
+  readonly getStatBreakdown: GetBreakdown;
+  readonly selectedStat?: string;
+}): JSX.Element {
+  return (
+    <CalcsTabHarness
+      build={params.build}
+      buildRevision={1}
+      getStatBreakdown={params.getStatBreakdown}
+      selectedStat={params.selectedStat}
+    />
+  );
 }
 
 function selectMode(value: string): void {
   fireEvent.change(screen.getByLabelText(MODE), { target: { value } });
 }
 
-/** Selects the Unbuffed mode, and opens the breakdown of Armour in the list of all stats. */
-async function openUnbuffedArmour(): Promise<void> {
-  selectMode("unbuffed");
-  const inspector = await screen.findByRole("region", { name: "All Calculated Stats" });
-  fireEvent.click(within(inspector).getByRole("button", { name: "Armour" }));
-}
-
 describe("calcs tab mode and breakdowns", () => {
   it("opens the breakdown of a stat in the mode of the tab", async () => {
     const getStatBreakdown = vi.fn<GetBreakdown>(noBreakdown);
-    render(tab(await evaluatedBuild(POE1_XML), getStatBreakdown));
-    await openUnbuffedArmour();
+    render(
+      tab({ build: await evaluatedBuild(POE1_XML), getStatBreakdown, selectedStat: "Armour" }),
+    );
+    selectMode("unbuffed");
     expect(getStatBreakdown).toHaveBeenLastCalledWith("Armour", { mode: "unbuffed" });
     selectMode("combat");
     expect(getStatBreakdown).toHaveBeenLastCalledWith("Armour", { mode: "combat" });
@@ -78,8 +84,20 @@ function optionHasFocus(): boolean {
   return document.activeElement === screen.queryByLabelText(MINION);
 }
 
+async function twoGroupDemoBuild(): Promise<BuildView> {
+  const base = await evaluatedBuild(POE1_XML);
+  const [first] = base.skills;
+  if (first === undefined) {
+    throw new Error("missing demo skill");
+  }
+  return {
+    ...base,
+    skills: [first, { ...first, display_label: "Other", label: "Other" }],
+  };
+}
+
 describe("calcs tab minion option", () => {
-  it("keeps the focus while the tab loads the minion", async () => {
+  it("keeps the focus while the tab loads the minion without rendering status text", async () => {
     const pending = createDeferred<CalcsInspectView>();
     const inspectCalcs = vi
       .fn<Inspect>()
@@ -88,35 +106,34 @@ describe("calcs tab minion option", () => {
     const option = await minionTab(inspectCalcs);
     option.focus();
     fireEvent.click(option);
-    expect(screen.getByRole("status").textContent).toBe("Calculating…");
+    expect(screen.queryByRole("status")).toBeNull();
     expect(optionHasFocus()).toBe(true);
 
     pending.resolve(await minionView(true));
     await vi.waitFor(() => {
-      expect(screen.queryByRole("status")).toBeNull();
+      expect(inspectCalcs).toHaveBeenCalledTimes(2);
     });
     expect(optionHasFocus()).toBe(true);
   });
 
-  it("stays on the page after an error", async () => {
-    const inspectCalcs = vi
-      .fn<Inspect>()
-      .mockResolvedValueOnce(await minionView(true))
-      .mockRejectedValueOnce(new Error("no minion"));
-    const option = await minionTab(inspectCalcs);
-    option.focus();
-    fireEvent.click(option);
-    await screen.findByText("no minion");
-    expect(optionHasFocus()).toBe(true);
-  });
-
   it("goes away with a skill that has no minion", async () => {
+    const twoGroups = await twoGroupDemoBuild();
     const inspectCalcs = vi
       .fn<Inspect>()
       .mockResolvedValueOnce(await minionView(true))
       .mockResolvedValueOnce(await minionView(false));
-    await minionTab(inspectCalcs);
-    fireEvent.change(screen.getByLabelText("Calcs skill group"), { target: { value: "0" } });
-    expect(screen.queryByLabelText(MINION)).toBeNull();
+    render(
+      <CalcsTabHarness
+        build={twoGroups}
+        buildRevision={1}
+        getStatBreakdown={noBreakdown}
+        inspectCalcs={inspectCalcs}
+      />,
+    );
+    await screen.findByLabelText(MINION);
+    fireEvent.change(screen.getByLabelText("Socket Group"), { target: { value: "1" } });
+    await vi.waitFor(() => {
+      expect(screen.queryByLabelText(MINION)).toBeNull();
+    });
   });
 });

@@ -50,6 +50,7 @@ function makeGroup(overrides: Partial<SkillGroupView> = {}): SkillGroupView {
     active_skill_gems: [0, 1],
     active_skill_part_counts: [0, 0],
     active_skills: ["Fireball", "Arc"],
+    display_label: "Main",
     enabled: true,
     gems: [
       makeGem("Fireball"),

@@ -148,6 +148,10 @@ pub struct AppState {
     /// Last calculation of the active build, keyed by `(build_generation, revision)`. Exports
     /// and hover previews reuse it without cloning or recalculating the unchanged build.
     active_output: Mutex<EvalCache<(u64, u64), Arc<UnifiedCalcOutput>, 1>>,
+    /// Cached Calcs tab calculations keyed by `(build_generation, revision, target)` so cell hover
+    /// previews and pinned breakdowns do not re-run the calculation engine.
+    calcs_calculations:
+        Mutex<EvalCache<(u64, u64, crate::CalcsSkillTarget), Arc<crate::evaluate::Calculation>, 1>>,
     /// Builds of the Compare tab. They belong to the active build.
     compared: sets::ComparedBuilds,
 }
@@ -233,6 +237,7 @@ impl AppState {
             anoint_ranking_cache: AnointRankingCache::new(),
             gem_ranking_cache: GemRankingCache::new(),
             active_output: Mutex::new(EvalCache::new()),
+            calcs_calculations: Mutex::new(EvalCache::new()),
             compared: sets::ComparedBuilds::new(),
         }
     }
@@ -491,6 +496,10 @@ impl AppState {
             .get_mut()
             .unwrap_or_else(PoisonError::into_inner)
             .clear();
+        self.calcs_calculations
+            .get_mut()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
     }
 
     const fn active_output_key(&self) -> (u64, u64) {
@@ -551,6 +560,55 @@ impl AppState {
         let output = Arc::new(evaluate_shown_build(doc, bundle)?);
         self.store_active_output_arc(Arc::clone(&output));
         Ok(output)
+    }
+
+    /// Calculates the active build for the Calcs tab, caching the calculation per
+    /// `(build_generation, revision, target)` so cell hover previews and breakdown lookups reuse
+    /// the last calculation without re-running the engine.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is imported, its game data is not loaded, `target` is invalid,
+    /// or the calculation fails.
+    pub fn calcs_view(
+        &self,
+        target: &crate::CalcsSkillTarget,
+        cell: Option<&str>,
+    ) -> Result<crate::CalcsView, AppError> {
+        let doc = self.active_build_ref()?;
+        let bundle = self
+            .bundle(doc.game)
+            .ok_or(AppError::BundleNotLoaded(doc.game))?;
+        crate::evaluate::check_target(doc, bundle, target)?;
+        let key = (self.build_generation, self.revision, target.clone());
+        let cached = self
+            .calcs_calculations
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&key, 0);
+        let calculation = if let Some(calculation) = cached {
+            calculation
+        } else {
+            let calculation = Arc::new(crate::evaluate::Calculation::run(doc, bundle, target)?);
+            self.calcs_calculations
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .put(key, &[Some(Arc::clone(&calculation))]);
+            calculation
+        };
+        Ok(calculation.view(doc, bundle, target, cell))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn cached_calcs_arc(
+        &self,
+        target: &crate::CalcsSkillTarget,
+    ) -> Option<Arc<crate::evaluate::Calculation>> {
+        let key = (self.build_generation, self.revision, target.clone());
+        self.calcs_calculations
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&key, 0)
     }
 
     /// Whether a result of `build_generation` and `revision` belongs to the current build state.

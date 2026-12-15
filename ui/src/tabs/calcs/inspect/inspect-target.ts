@@ -7,6 +7,7 @@ import type {
   GemView,
   SkillGroupView,
 } from "../../../backend/types";
+import type { CalcsOptionValues } from "../sections/calcs-options";
 
 interface GroupFingerprint {
   readonly activeSkillSet: number;
@@ -33,14 +34,24 @@ function sameStrings(left: readonly string[], right: readonly string[]): boolean
   return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
+function normalizeSkillName(name: string): string {
+  if (name.startsWith("Companion:")) {
+    return "Companion:";
+  }
+  if (name.startsWith("Spectre:")) {
+    return "Spectre:";
+  }
+  return name;
+}
+
 function gemSignature(gem: GemView): string {
-  return `${gem.name_spec}\0${gem.level ?? ""}\0${gem.quality ?? ""}\0${gem.enabled}`;
+  return `${normalizeSkillName(gem.name_spec)}\0${gem.level ?? ""}\0${gem.quality ?? ""}\0${gem.enabled}`;
 }
 
 function fingerprintOf(build: BuildView, group: SkillGroupView): GroupFingerprint {
   return {
     activeSkillSet: build.active_skill_set,
-    activeSkills: group.active_skills,
+    activeSkills: group.active_skills.map(normalizeSkillName),
     game: build.game,
     gemSignatures: group.gems.map(gemSignature),
     groupCount: build.skills.length,
@@ -62,7 +73,7 @@ function matchesGroupIdentity(
     group.label === fingerprint.label &&
     group.slot === fingerprint.slot &&
     group.source === fingerprint.source &&
-    sameStrings(group.active_skills, fingerprint.activeSkills) &&
+    sameStrings(group.active_skills.map(normalizeSkillName), fingerprint.activeSkills) &&
     sameStrings(group.gems.map(gemSignature), fingerprint.gemSignatures)
   );
 }
@@ -102,5 +113,17 @@ function createSelection(
   return { fingerprint: fingerprintOf(build, group), target };
 }
 
-export { calcsTargetKey, createSelection, isSelectionValid };
+/** The target of the backend query. The main skill and the default options have no fields. */
+function queryTarget(
+  target: CalcsSkillTarget | undefined,
+  options: CalcsOptionValues,
+): CalcsSkillTarget {
+  return {
+    ...target,
+    ...(options.mode !== "effective" && { mode: options.mode }),
+    ...(options.showMinion && { show_minion: true }),
+  };
+}
+
+export { calcsTargetKey, createSelection, isSelectionValid, queryTarget };
 export type { StoredSelection };

@@ -15,9 +15,13 @@ const PANELS: Readonly<
     <CalcsTab
       key={workbench.buildGeneration}
       build={build}
+      tree={workbench.tree}
       buildRevision={workbench.buildRevision}
       getStatBreakdown={workbench.getStatBreakdown}
       inspectCalcs={workbench.inspectCalcs}
+      loadGemStates={workbench.getSkillGroupGemStates}
+      listMonsters={workbench.listMonsters}
+      onSetMonsterLibrary={workbench.edits.handleSetMonsterLibrary}
       onUpdateChoices={workbench.edits.handleUpdateCalcsSkillChoices}
       selectedStat={calcsStat}
       onSelectedStatChange={onCalcsStatChange}

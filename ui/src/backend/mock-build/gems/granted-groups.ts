@@ -65,6 +65,7 @@ function grantedGroup(build: BuildView, grant: Grant): SkillGroupView {
   return {
     ...mockActiveSkills(gems),
     ...initialPoe2Fields(build),
+    display_label: grant.skill,
     enabled: true,
     gems,
     granted_by: { name: grant.item },

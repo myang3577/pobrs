@@ -225,7 +225,13 @@ fn the_calcs_tab_saves_its_choices_apart_from_the_main_choices() -> TestResult {
         "minion_stat_set": 2, "minion_item_set": 4, "skill_part": 1,
     }))?;
     state.update_calcs_skill_choices(1, Some(1), &update)?;
-    assert_eq!(choices(&state)?, main);
+    // PoE 2 `CalcsTab.lua:110-133`: Calcs minion / item-set selection synchronizes with main,
+    // while stat_set, stages, mines, minion_skill, minion_stat_set, and skill_part stay isolated.
+    let main_after = choices(&state)?;
+    assert_eq!(main_after.stat_set, main.stat_set);
+    let main_minion = main_after.minion.as_ref().ok_or("no minion")?;
+    assert_eq!(main_minion.selected.as_deref(), Some("Bear"));
+    assert_eq!((main_minion.skill, main_minion.stat_set), (1, 1));
     let calcs = calcs_choices(&state, 1)?;
     assert_eq!(calcs.stat_set, 2);
     let minion = calcs.minion.as_ref().ok_or("no minion")?;
@@ -238,8 +244,10 @@ fn the_calcs_tab_saves_its_choices_apart_from_the_main_choices() -> TestResult {
         r#"skillPartCalcs="1""#,
         r#"skillStageCountCalcs="5""#,
         r#"skillMineCountCalcs="3""#,
+        r#"skillMinion="Bear""#,
         r#"skillMinionCalcs="Bear""#,
         r#"skillMinionSkillCalcs="2""#,
+        r#"skillMinionItemSet="4""#,
         r#"skillMinionItemSetCalcs="4""#,
         r#"<StatSetCalcsIndex grantedEffect="WolvesPlayer" index="2"/>"#,
         r#"<MinionSkillIndexLookupCalcs grantedEffect="WolvesPlayer">"#,
@@ -249,7 +257,7 @@ fn the_calcs_tab_saves_its_choices_apart_from_the_main_choices() -> TestResult {
     let mut reopened = loaded_state()?;
     reopened.import_build(&saved)?;
     assert_eq!(doc(&reopened)?.skill_sets, doc(&state)?.skill_sets);
-    assert_eq!(choices(&reopened)?, main);
+    assert_eq!(choices(&reopened)?, main_after);
     assert_eq!(calcs_choices(&reopened, 1)?, calcs);
 
     state.undo()?;
@@ -461,5 +469,34 @@ characterLevelAutoMode="true"/><Tree activeSpec="1"><Spec classId="1" treeVersio
         .collect();
     assert_eq!(gems.len(), 1);
     assert_eq!(gems[0][0].level, Some(2));
+    Ok(())
+}
+
+#[test]
+fn poe2_main_minion_choice_syncs_calcs_and_renames_companion_gem() -> TestResult {
+    let mut state = loaded_state()?;
+    state.set_main_socket_group(2)?;
+    state.active_build_mut()?.skill_sets[0].groups[1].gems[0].name_spec =
+        "Companion: Wolf".to_owned();
+
+    let update: SkillChoicesUpdate = serde_json::from_value(json!({
+        "minion": "Bear",
+        "minion_item_set": 4,
+    }))?;
+    state.update_main_skill_choices(&update)?;
+
+    let gem = &doc(&state)?.skill_sets[0].groups[1].gems[0];
+    assert_eq!(gem.minion.minion.as_deref(), Some("Bear"));
+    assert_eq!(gem.calcs.minion.minion.as_deref(), Some("Bear"));
+    assert_eq!(gem.skill_minion_item_set, Some(4));
+    assert_eq!(gem.calcs.skill_minion_item_set, Some(4));
+    assert_eq!(gem.name_spec, "Companion: Bear");
+    assert_eq!(
+        calcs_choices(&state, 1)?
+            .minion
+            .and_then(|m| m.selected)
+            .as_deref(),
+        Some("Bear")
+    );
     Ok(())
 }

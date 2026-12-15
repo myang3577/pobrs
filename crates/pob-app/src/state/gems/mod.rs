@@ -309,17 +309,48 @@ pub fn group_active_skill_options(
     };
     entries
         .into_iter()
-        .map(|(gem_index, skill)| ActiveSkillOption {
-            name: if skill.name.is_empty() {
-                group.gems[gem_index].name_spec.clone()
-            } else {
-                skill.display_name()
-            },
-            gem_index,
-            skill_id: Some(skill.id.clone()),
-            part_count: skill.part_count(),
+        .map(|(gem_index, skill)| {
+            let gem = &group.gems[gem_index];
+            let name = active_skill_display_name(game, data, gem, skill);
+            ActiveSkillOption {
+                name,
+                gem_index,
+                skill_id: Some(skill.id.clone()),
+                part_count: skill.part_count(),
+            }
         })
         .collect()
+}
+
+/// Formats an active skill's display name (`Build.lua:2115`, `PoE 2 CalcActiveSkill.lua:268-282`).
+fn active_skill_display_name(
+    game: Game,
+    data: &GameDataBundle,
+    gem: &GemSpec,
+    skill: &SkillDef,
+) -> String {
+    if skill.name.is_empty() {
+        return gem.name_spec.clone();
+    }
+    if game == Game::Poe2 {
+        for prefix in ["Companion:", "Spectre:"] {
+            if skill.name.starts_with(prefix) {
+                let minion_name = gem
+                    .minion
+                    .minion
+                    .as_deref()
+                    .and_then(|id| data.minions.get(id))
+                    .map(|m| m.name.as_str());
+                if let Some(name) = minion_name {
+                    return format!("{prefix} {name}");
+                }
+                if gem.name_spec.starts_with(prefix) {
+                    return gem.name_spec.clone();
+                }
+            }
+        }
+    }
+    skill.display_name()
 }
 
 impl AppState {

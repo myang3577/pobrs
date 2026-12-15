@@ -18,6 +18,22 @@ const LIFE_BREAKDOWN: CellBreakdown = {
     {
       breakdown: undefined,
       label: "Modifiers",
+      mod_table: {
+        columns: [
+          { label: "Value", right: true },
+          { label: "Source", right: false },
+          { label: "Source Name", right: false },
+        ],
+        footer: null,
+        label: null,
+        rows: [
+          [
+            { spans: [{ color: null, text: "38" }] },
+            { spans: [{ color: null, text: "Tree" }] },
+            { spans: [{ color: null, text: "Life Node" }] },
+          ],
+        ],
+      },
       mods: [{ mod_name: "Life", mod_type: "BASE", primary: true, source: "Tree:1", value: 38 }],
     },
   ],
@@ -140,7 +156,7 @@ describe("sidebar breakdown", () => {
     await settle(20);
     expect(getSidebarBreakdown).toHaveBeenCalledWith("Life");
     expect(shownBreakdown().dataset["pinned"]).toBe("false");
-    expect(within(shownBreakdown()).getByText("Tree:1")).toBeDefined();
+    expect(within(shownBreakdown()).getByText("Life Node")).toBeDefined();
   });
 
   it("does not show a breakdown for a row without one, and asks for that of the minion", async () => {

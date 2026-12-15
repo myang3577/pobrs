@@ -36,6 +36,8 @@ interface SkillGroupView {
   readonly include_in_full_dps: boolean;
   readonly slot: string | null;
   readonly label: string | null;
+  /** Upstream `socketGroup.displayLabel`. */
+  readonly display_label: string;
   /** Imbued support gem name. Only PoE 1 groups with a slot have one. */
   readonly imbued_support: string | null;
   /** Source of a generated group, for example `Item:10:Name`. Null for user groups. */

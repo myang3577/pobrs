@@ -140,7 +140,7 @@ test("saves and loads the stat diff toggles and the Calcs mode of the build", as
   await openTab(page, "Items");
   await expect(hidden).toBeHidden();
   await openTab(page, "Calcs");
-  await page.getByLabel("Calculation mode").selectOption("combat");
+  await page.getByLabel("Calculation Mode").selectOption("combat");
   await saveBuildAs(page, "Views");
 
   await triggerNewBuild(page);
@@ -155,11 +155,11 @@ test("saves and loads the stat diff toggles and the Calcs mode of the build", as
   await openTab(page, "Items");
   await expect(hidden).toBeHidden();
   await openTab(page, "Calcs");
-  await expect(page.getByLabel("Calculation mode")).toHaveValue("combat");
+  await expect(page.getByLabel("Calculation Mode")).toHaveValue("combat");
 
   // Like upstream's `modFlag`, a change of the Calcs mode makes the build unsaved.
   const buildName = page.locator(".build-name");
   await expect(buildName).toHaveAttribute("data-dirty", "false");
-  await page.getByLabel("Calculation mode").selectOption("buffed");
+  await page.getByLabel("Calculation Mode").selectOption("buffed");
   await expect(buildName).toHaveAttribute("data-dirty", "true");
 });

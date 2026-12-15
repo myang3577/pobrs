@@ -232,4 +232,4 @@ function useStatBreakdown({
 }
 
 export { useStatBreakdown };
-export type { GetStatBreakdown, StatSelection };
+export type { GetStatBreakdown };
