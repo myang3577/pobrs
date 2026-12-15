@@ -108,8 +108,11 @@
   justify-content: space-between;
 }
 
+/* A scrolled text box also paints text in its block padding, which cut the last line in half. */
 .preview-share-box textarea {
+  padding-block: 0;
   resize: none;
   font-size: 0.8rem;
+  line-height: 1.25;
   word-break: break-all;
 }

@@ -26,6 +26,9 @@ import {
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+/** `clientHeight` is a whole number of pixels. */
+const ROUNDING_PX = 1;
+
 async function expectBuildPreview(page: Page): Promise<void> {
   await openLoadedBuild(page);
   await openTab(page, "Preview");
@@ -39,6 +42,12 @@ async function expectBuildPreview(page: Page): Promise<void> {
   const shareBox = panel.getByRole("textbox", { name: "Share code" });
   await expect(shareBox).toHaveAttribute("readonly", "");
   await expect(shareBox).not.toHaveValue("");
+  const box = await shareBox.evaluate((node: HTMLTextAreaElement) => ({
+    height: node.clientHeight,
+    lines: node.rows * Number(getComputedStyle(node).lineHeight.replace("px", "")),
+  }));
+  // Whole lines only: no part of a next line shows below the last one.
+  expect(Math.abs(box.height - box.lines)).toBeLessThan(ROUNDING_PX);
   await expect(panel.getByRole("button", { name: "Copy share code" })).toBeVisible();
 }
 
