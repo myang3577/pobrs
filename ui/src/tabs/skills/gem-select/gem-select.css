@@ -46,8 +46,8 @@
 
 .gem-select-list {
   overflow-y: auto;
-  border: 1px solid var(--text);
-  background: #000;
+  border: 1px solid var(--border-strong);
+  background: var(--panel);
 }
 
 .gem-select-list ul {
@@ -76,7 +76,7 @@
 
 .gem-select-option:hover,
 .gem-select-option[aria-selected="true"] {
-  background: #333;
+  background: var(--selection-fill);
 }
 
 .gem-select-mark[data-direction="positive"] {
