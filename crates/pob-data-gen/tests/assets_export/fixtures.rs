@@ -7,14 +7,13 @@ use std::path::{Path, PathBuf};
 use image_webp::{ColorType, WebPEncoder};
 use pob_core::Game;
 use pob_data_gen::assets::dds::{RgbaImage, write_png};
-use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest};
+use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, SpriteRect};
 
 use crate::support::{build_dx10_dds, wrap_zstd_raw};
 
-pub(crate) const POE1_RAW_JSON: &str = r#"{
-  "game": "poe1",
-  "tree_version": "3_30",
-  "upstream_commit": "pin1",
+/// The `sprites.lua` art of one `PoE 1` tree version. The sheets are `skills-3.png` of the version
+/// and `jewel-3.png`, which only plain `3_29` has.
+const POE1_TREE_JSON: &str = r#"{
   "sprites": {
     "normalActive": {
       "filename": "https://web.poecdn.com/image/passive-skill/skills-3.png?abcd",
@@ -27,13 +26,7 @@ pub(crate) const POE1_RAW_JSON: &str = r#"{
       "coords": { "JewelBlue": { "x": 0, "y": 0, "w": 2, "h": 2 } }
     }
   },
-  "extra_images": [{ "x": 1.0, "y": 2.0, "image": "Art/Str.png" }],
-  "legion_sprites": {
-    "treeAssets": [{
-      "filename": "legion-art.png",
-      "coords": { "AbyssOrbit1": { "x": 0, "y": 0, "w": 2, "h": 2 } }
-    }]
-  }
+  "extra_images": [{ "x": 1.0, "y": 2.0, "image": "Art/Str.png" }]
 }"#;
 
 /// The other `PoE 1` categories that the tree view needs. The fixture puts them on `skills-3.png`.
@@ -58,19 +51,40 @@ pub(crate) const POE1_OTHER_TREE_CATEGORIES: &[&str] = &[
 
 pub(crate) const POE2_RAW_JSON: &str = r#"{
   "game": "poe2",
-  "tree_version": "1_0",
   "upstream_commit": "pin2",
-  "tree_sprite_coords": {
-    "background-witch.webp": { "classWitch:Class0": { "x": 0, "y": 0, "w": 4, "h": 4 } },
-    "background.webp": { "Background2": { "x": 0, "y": 0, "w": 4, "h": 4 } },
-    "frame.webp": { "PSSkillFrame": { "x": 0, "y": 0, "w": 2, "h": 2 } },
-    "group-background.webp": { "BGTree": { "x": 0, "y": 0, "w": 4, "h": 4 } },
-    "mastery-effect-active.webp": { "Art/effect.png": { "x": 0, "y": 0, "w": 4, "h": 4 } },
-    "skills.webp": {
-      "Art/a.png": { "x": 0, "y": 0, "w": 2, "h": 2 }, "Art/b.png": { "x": 2, "y": 2, "w": 2, "h": 2 }
+  "trees": {
+    "0_5": {
+      "dds_coords": {
+        "skills_4_4_RGBA.dds.zst": { "Art/a.dds": { "slice": 1 }, "Art/b.dds": { "slice": 2 } },
+        "skills-disabled_4_4_RGBA.dds.zst": { "Art/a.dds": { "slice": 1 } },
+        "group-background_4_4_RGBA.dds.zst": {
+          "PSSkillFrame": { "slice": 1 }, "PSGroupBackground1": { "slice": 2 }
+        },
+        "ascendancy-background_4_4_RGBA.dds.zst": {
+          "ClassesDeadeye": { "slice": 1 }, "BGTree": { "slice": 2 }
+        },
+        "mastery-active-effect_4_4_RGBA.dds.zst": { "Art/effect": { "slice": 1 } },
+        "jewel-sockets_4_4_RGBA.dds.zst": { "Ruby": { "slice": 1 } },
+        "oils_4_4_RGBA.dds.zst": { "Fear": { "slice": 2 } }
+      },
+      "assets": { "CharacterOrbit0Normal": "Character_orbit_normal0.png" },
+      "connection_art": { "ascendancy": "CharacterAscendancy", "default": "Character" }
+    },
+    "1_0": {
+      "sprite_coords": {
+        "background-witch.webp": { "classWitch:Class0": { "x": 0, "y": 0, "w": 4, "h": 4 } },
+        "background.webp": { "Background2": { "x": 0, "y": 0, "w": 4, "h": 4 } },
+        "frame.webp": { "PSSkillFrame": { "x": 0, "y": 0, "w": 2, "h": 2 } },
+        "group-background.webp": { "BGTree": { "x": 0, "y": 0, "w": 4, "h": 4 } },
+        "mastery-effect-active.webp": { "Art/effect.png": { "x": 0, "y": 0, "w": 4, "h": 4 } },
+        "skills.webp": {
+          "Art/a.png": { "x": 0, "y": 0, "w": 2, "h": 2 }, "Art/b.png": { "x": 2, "y": 2, "w": 2, "h": 2 }
+        }
+      },
+      "assets": { "CharacterOrbit0Normal": "Character_orbit_normal0.png" },
+      "connection_art": { "ascendancy": "CharacterAscendancy", "default": "Character" }
     }
   },
-  "tree_assets": { "CharacterOrbit0Normal": "Character_orbit_normal0.png" },
   "skill_dds_coords": {
     "gem-icons_4_4_RGBA.dds.zst": { "Art/gem.dds": { "slice": 1 } },
     "gem-backgrounds_4_4_RGBA.dds.zst": { "ArcPlayer": { "slice": 1, "rect": [0, 0, 4, 4] } }
@@ -83,7 +97,7 @@ pub(crate) const POE2_RAW_JSON: &str = r#"{
   }
 }"#;
 
-/// The `PoE 2` tree sheets of [`POE2_RAW_JSON`].
+/// The `PoE 2` `1_0` tree sheets of [`POE2_RAW_JSON`].
 pub(crate) const POE2_TREE_SHEETS: &[&str] = &[
     "background-witch.webp",
     "background.webp",
@@ -92,6 +106,20 @@ pub(crate) const POE2_TREE_SHEETS: &[&str] = &[
     "mastery-effect-active.webp",
     "skills.webp",
 ];
+
+/// The `PoE 2` `0_5` tree texture arrays of [`POE2_RAW_JSON`] that the export reads. It skips
+/// `skills-disabled`, so the fixture does not write it.
+pub(crate) const POE2_TREE_ARRAYS: &[&str] = &[
+    "skills_4_4_RGBA.dds.zst",
+    "group-background_4_4_RGBA.dds.zst",
+    "ascendancy-background_4_4_RGBA.dds.zst",
+    "mastery-active-effect_4_4_RGBA.dds.zst",
+    "jewel-sockets_4_4_RGBA.dds.zst",
+    "oils_4_4_RGBA.dds.zst",
+];
+
+/// The colors of the two slices of each `0_5` tree texture array.
+pub(crate) const POE2_ARRAY_COLORS: [[u8; 4]; 2] = [[200, 100, 50, 255], [10, 20, 30, 255]];
 
 pub(crate) fn sample_img_2x2() -> RgbaImage {
     RgbaImage {
@@ -139,7 +167,8 @@ pub(crate) fn write_webp(path: &Path, image: &RgbaImage) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-/// [`POE1_RAW_JSON`] with one `skills-3.png` sprite in each of [`POE1_OTHER_TREE_CATEGORIES`].
+/// The raw `PoE 1` assets: `3_29` and `3_30` with the sprites of [`POE1_TREE_JSON`] and one
+/// `skills-3.png` sprite in each of [`POE1_OTHER_TREE_CATEGORIES`].
 pub(crate) fn poe1_raw_json() -> String {
     let others: Vec<String> = POE1_OTHER_TREE_CATEGORIES
         .iter()
@@ -150,19 +179,38 @@ pub(crate) fn poe1_raw_json() -> String {
             )
         })
         .collect();
-    POE1_RAW_JSON.replacen(
+    let tree = POE1_TREE_JSON.replacen(
         r#""sprites": {"#,
         &format!(r#""sprites": {{ {},"#, others.join(",")),
         1,
+    );
+    format!(
+        r#"{{
+  "game": "poe1",
+  "upstream_commit": "pin1",
+  "trees": {{ "3_29": {tree}, "3_30": {tree} }},
+  "legion_sprites": {{
+    "treeAssets": [{{
+      "filename": "legion-art.png",
+      "coords": {{ "AbyssOrbit1": {{ "x": 0, "y": 0, "w": 2, "h": 2 }} }}
+    }}]
+  }}
+}}"#
     )
 }
 
-/// Writes a `PoE 1` source tree and returns its export config. The `3_30` sprite sheet list
-/// references `jewel-3.png`, which only plain `3_29` has at the expected `2x2` size.
+/// The `skills-3.png` sheet of `PoE 1` tree `3_29`. The `3_30` sheet is [`sample_img_2x2`].
+pub(crate) fn poe1_3_29_skills() -> RgbaImage {
+    solid_img(2, 2, [5, 6, 7, 255])
+}
+
+/// Writes a `PoE 1` source tree and returns its export config. The sprite sheet lists reference
+/// `jewel-3.png`, which only plain `3_29` has at the expected `2x2` size.
 pub(crate) fn write_poe1_fixture(root: &Path) -> Result<ExportAssetsConfig, String> {
     let src = root.join("poe1_src");
     let img_2x2 = sample_img_2x2();
     write_png(&src.join("TreeData/3_30/skills-3.png"), &img_2x2)?;
+    write_png(&src.join("TreeData/3_29/skills-3.png"), &poe1_3_29_skills())?;
     write_png(&src.join("TreeData/3_29/jewel-3.png"), &img_2x2)?;
     write_png(
         &src.join("TreeData/3_31/jewel-3.png"),
@@ -191,12 +239,16 @@ pub(crate) fn write_poe1_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
     })
 }
 
-/// Writes a `PoE 2` source tree with `4x4` tree sheets and one-slice `4x4` atlases, and returns
-/// its export config.
+/// Writes a `PoE 2` source tree with `4x4` `1_0` tree sheets, two-slice `4x4` `0_5` tree arrays,
+/// and one-slice `4x4` atlases, and returns its export config.
 pub(crate) fn write_poe2_fixture(root: &Path) -> Result<ExportAssetsConfig, String> {
     let src = root.join("poe2_src");
     for sheet in POE2_TREE_SHEETS {
         write_webp(&src.join("TreeData/1_0").join(sheet), &gradient_img_4x4())?;
+    }
+    for array in POE2_TREE_ARRAYS {
+        let array_bytes = multi_slice_rgba_zst(4, 4, &POE2_ARRAY_COLORS);
+        write_file(&src.join("TreeData/0_5").join(array), &array_bytes)?;
     }
     let dds_zst_4x4 = poe2_atlas_4x4();
     for atlas in [
@@ -206,10 +258,14 @@ pub(crate) fn write_poe2_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
     ] {
         write_file(&src.join(atlas), &dds_zst_4x4)?;
     }
-    write_png(
-        &src.join("TreeData/1_0/Character_orbit_normal0.png"),
-        &sample_img_2x2(),
-    )?;
+    for version in ["0_5", "1_0"] {
+        write_png(
+            &src.join("TreeData")
+                .join(version)
+                .join("Character_orbit_normal0.png"),
+            &sample_img_2x2(),
+        )?;
+    }
     write_png(&src.join("Assets/icon_helmet.png"), &sample_img_2x2())?;
     let raw_json = root.join("raw_poe2.json");
     write_file(&raw_json, POE2_RAW_JSON.as_bytes())?;
@@ -219,6 +275,19 @@ pub(crate) fn write_poe2_fixture(root: &Path) -> Result<ExportAssetsConfig, Stri
         raw_json,
         out_dir: root.join("out/assets/poe2"),
     })
+}
+
+/// A `.dds.zst` texture array of one solid `width` by `height` slice for each color.
+pub(crate) fn multi_slice_rgba_zst(width: u32, height: u32, colors: &[[u8; 4]]) -> Vec<u8> {
+    let pixels_per_slice = (width as usize) * (height as usize);
+    let mut payload = Vec::with_capacity(colors.len() * pixels_per_slice * 4);
+    for &rgba in colors {
+        for _ in 0..pixels_per_slice {
+            payload.extend_from_slice(&rgba);
+        }
+    }
+    let slice_count = u32::try_from(colors.len()).unwrap_or(1);
+    wrap_zstd_raw(&build_dx10_dds(width, height, 1, 28, slice_count, &payload))
 }
 
 pub(crate) fn poe2_atlas_4x4() -> Vec<u8> {
@@ -244,4 +313,19 @@ pub(crate) fn exported_hash(out: &Path) -> Result<String, String> {
     GameAssetManifest::from_path(&out.join("manifest.json"))?
         .export_hash
         .ok_or_else(|| "manifest has no export_hash".to_owned())
+}
+
+/// The sprite `key` of `category` of tree `version`.
+pub(crate) fn tree_rect<'a>(
+    manifest: &'a GameAssetManifest,
+    version: &str,
+    category: &str,
+    key: &str,
+) -> Result<&'a SpriteRect, String> {
+    manifest
+        .trees
+        .get(version)
+        .and_then(|art| art.sprites.get(category))
+        .and_then(|sprites| sprites.get(key))
+        .ok_or_else(|| format!("missing {version} {category}/{key}"))
 }

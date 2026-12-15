@@ -8,10 +8,22 @@ use pob_data_gen::assets::dds::write_png;
 use pob_data_gen::assets::{ExportAssetsConfig, GameAssetManifest, export_assets};
 
 use crate::fixtures::{
-    POE2_RAW_JSON, exported_hash, poe2_atlas_4x4, sample_img_2x2, solid_img, with_raw_json,
-    write_file, write_poe2_fixture,
+    POE2_RAW_JSON, exported_hash, multi_slice_rgba_zst, poe2_atlas_4x4, sample_img_2x2, solid_img,
+    with_raw_json, write_file, write_poe2_fixture,
 };
-use crate::support::{build_dx10_dds, fresh_temp_dir, read_png_rgba, wrap_zstd_raw};
+use crate::support::{fresh_temp_dir, read_png_rgba};
+
+const ORBIT: &str = "CharacterOrbit0Normal";
+
+/// The exported path of the `CharacterOrbit0Normal` connector art of tree `version`.
+fn orbit_path(manifest: &GameAssetManifest, version: &str) -> Result<String, String> {
+    manifest
+        .trees
+        .get(version)
+        .and_then(|art| art.images.get(ORBIT))
+        .cloned()
+        .ok_or_else(|| format!("{version} has no {ORBIT}"))
+}
 
 #[test]
 fn exports_synthetic_poe2_assets() -> Result<(), String> {
@@ -37,10 +49,13 @@ fn exports_synthetic_poe2_assets() -> Result<(), String> {
             ("FireballPlayer".to_owned(), "Art/gem.dds".to_owned()),
         ])
     );
-    assert_eq!(
-        read_png_rgba(&out.join("tree/orbits/Character_orbit_normal0.png"))?,
-        sample_img_2x2()
-    );
+    // Both tree versions have the same connector art, so they share one file.
+    for version in ["0_5", "1_0"] {
+        let orbit = orbit_path(&manifest, version)?;
+        assert_eq!(orbit, "tree/0_5/orbits/Character_orbit_normal0.png");
+        assert_eq!(read_png_rgba(&out.join(orbit))?, sample_img_2x2());
+    }
+    assert!(!out.join("tree/1_0/orbits").exists());
     let _ = fs::remove_dir_all(&root);
     Ok(())
 }
@@ -60,8 +75,13 @@ fn poe2_reexport_replaces_stale_output_and_refreshes_orbits() -> Result<(), Stri
     )?;
     write_file(&out.join("gems/stale_1.png"), b"stale")?;
     export_assets(&config)?;
-    let orbit_out = out.join("tree/orbits/Character_orbit_normal0.png");
-    assert_eq!(read_png_rgba(&orbit_out)?, orbit_v2);
+    // The `1_0` art now differs from the `0_5` art, so it has its own file.
+    let manifest = GameAssetManifest::from_path(&out.join("manifest.json"))?;
+    let orbit_out = orbit_path(&manifest, "1_0")?;
+    assert_eq!(orbit_out, "tree/1_0/orbits/Character_orbit_normal0.png");
+    assert_eq!(read_png_rgba(&out.join(orbit_out))?, orbit_v2);
+    let old_orbit = out.join(orbit_path(&manifest, "0_5")?);
+    assert_eq!(read_png_rgba(&old_orbit)?, sample_img_2x2());
     assert!(!out.join("gems/stale_1.png").exists());
     let siblings: Vec<OsString> = fs::read_dir(root.join("out/assets"))
         .map_err(|e| e.to_string())?
@@ -159,18 +179,6 @@ fn poe2_duplicate_atlas_keys_fail_without_touching_previous_output() -> Result<(
     assert_eq!(manifest.gem_icons.len(), 1, "previous export is intact");
     let _ = fs::remove_dir_all(&root);
     Ok(())
-}
-
-fn multi_slice_rgba_zst(width: u32, height: u32, colors: &[[u8; 4]]) -> Vec<u8> {
-    let pixels_per_slice = (width as usize) * (height as usize);
-    let mut payload = Vec::with_capacity(colors.len() * pixels_per_slice * 4);
-    for &rgba in colors {
-        for _ in 0..pixels_per_slice {
-            payload.extend_from_slice(&rgba);
-        }
-    }
-    let slice_count = u32::try_from(colors.len()).unwrap_or(1);
-    wrap_zstd_raw(&build_dx10_dds(width, height, 1, 28, slice_count, &payload))
 }
 
 #[test]

@@ -1,10 +1,10 @@
 -- Exports intermediate visual asset metadata JSON from upstream PoB 1 or PoB 2 Lua tables.
 -- Run inside the pobrs-lua-parity Docker image (see export_assets.sh):
---   POB_GAME=poe1 TREE_VERSION=3_30 POB_COMMIT=<sha> POB_SRC=/pob/src \
+--   POB_GAME=poe1 TREE_VERSIONS="3_28 3_29 3_30" POB_COMMIT=<sha> POB_SRC=/pob/src \
 --     ASSETS_RAW_OUT=/out/raw-assets.json luajit /tools/export_assets.lua
 
 local game = assert(os.getenv("POB_GAME"), "POB_GAME must be set to poe1 or poe2")
-local tree_version = assert(os.getenv("TREE_VERSION"), "TREE_VERSION must be set")
+local tree_versions = assert(os.getenv("TREE_VERSIONS"), "TREE_VERSIONS must be set")
 local upstream_commit = assert(os.getenv("POB_COMMIT"), "POB_COMMIT must be set")
 local pob_src = assert(os.getenv("POB_SRC"), "POB_SRC must be set")
 local out_path = assert(os.getenv("ASSETS_RAW_OUT"), "ASSETS_RAW_OUT must be set")
@@ -182,6 +182,54 @@ local function encode_poe2_tree_assets(assets)
 	return "{" .. table.concat(parts, ",") .. "}"
 end
 
+-- `connectionArt`: the connector art prefix of the tree, in and out of an ascendancy.
+local function encode_connection_art(connection_art)
+	local parts = {}
+	for _, key in ipairs(sorted_keys(connection_art)) do
+		parts[#parts + 1] = str(key) .. ":" .. str(connection_art[key])
+	end
+	return "{" .. table.concat(parts, ",") .. "}"
+end
+
+-- PoE 2 trees before 1.0 put their art in `.dds.zst` texture arrays (`ddsCoords`), 1.0 and later
+-- in sheets (`spriteCoords`).
+local function encode_poe2_tree(version)
+	local tree_data = dofile(pob_src .. "/TreeData/" .. version .. "/tree.lua")
+	local parts = {}
+	if tree_data.spriteCoords then
+		parts[#parts + 1] = '"sprite_coords":' .. encode_sprite_coords_map(tree_data.spriteCoords)
+	else
+		parts[#parts + 1] = '"dds_coords":'
+			.. encode_dds_coords_map(assert(tree_data.ddsCoords, version .. " has no tree art coords"))
+	end
+	parts[#parts + 1] = '"assets":' .. encode_poe2_tree_assets(tree_data.assets)
+	parts[#parts + 1] = '"connection_art":' .. encode_connection_art(tree_data.connectionArt)
+	return "{" .. table.concat(parts, ",") .. "}"
+end
+
+local function encode_poe1_tree(version)
+	local sprites_data = dofile(pob_src .. "/TreeData/" .. version .. "/sprites.lua")
+	local sprite_parts = {}
+	for _, cat in ipairs(sorted_keys(sprites_data.sprites)) do
+		sprite_parts[#sprite_parts + 1] = str(cat) .. ":" .. encode_poe1_sheet(sprites_data.sprites[cat])
+	end
+	return '{"sprites":{'
+		.. table.concat(sprite_parts, ",")
+		.. '},"extra_images":'
+		.. encode_poe1_extra_images(sprites_data.extraImages)
+		.. "}"
+end
+
+-- Each exported tree version, keyed by version.
+local function encode_trees(encode_tree)
+	local parts = {}
+	for version in tree_versions:gmatch("%S+") do
+		parts[#parts + 1] = str(version) .. ":" .. encode_tree(version)
+	end
+	assert(#parts > 0, "TREE_VERSIONS has no version")
+	return "{" .. table.concat(parts, ",") .. "}"
+end
+
 -- Granted effect files whose `skills[id].icon` paths key into the PoE 2 gem icon atlases.
 local POE2_SKILL_FILES = { "act_dex", "act_int", "act_str", "sup_dex", "sup_int", "sup_str", "other", "minion", "spectre" }
 
@@ -215,31 +263,16 @@ local function encode_poe2_skill_icons()
 end
 
 local file = assert(io.open(out_path, "w"))
-file:write(
-	string.format(
-		'{"game":%s,"tree_version":%s,"upstream_commit":%s',
-		str(game),
-		str(tree_version),
-		str(upstream_commit)
-	)
-)
+file:write(string.format('{"game":%s,"upstream_commit":%s', str(game), str(upstream_commit)))
 
 if game == "poe1" then
-	local sprites_data = dofile(pob_src .. "/TreeData/" .. tree_version .. "/sprites.lua")
 	local legion_data = dofile(pob_src .. "/TreeData/legion/tree-legion.lua")
-	local sprite_parts = {}
-	for _, cat in ipairs(sorted_keys(sprites_data.sprites)) do
-		sprite_parts[#sprite_parts + 1] = str(cat) .. ":" .. encode_poe1_sheet(sprites_data.sprites[cat])
-	end
-	file:write(',"sprites":{', table.concat(sprite_parts, ","), "}")
-	file:write(',"extra_images":', encode_poe1_extra_images(sprites_data.extraImages))
+	file:write(',"trees":', encode_trees(encode_poe1_tree))
 	file:write(',"legion_sprites":', encode_poe1_legion(legion_data))
 else
-	local tree_data = dofile(pob_src .. "/TreeData/" .. tree_version .. "/tree.lua")
 	local skill_assets = dofile(pob_src .. "/Data/Skills/SkillAssets.lua")
 	local ui_assets = dofile(pob_src .. "/Data/Assets.lua")
-	file:write(',"tree_sprite_coords":', encode_sprite_coords_map(assert(tree_data.spriteCoords, "tree has no spriteCoords")))
-	file:write(',"tree_assets":', encode_poe2_tree_assets(tree_data.assets))
+	file:write(',"trees":', encode_trees(encode_poe2_tree))
 	file:write(',"skill_dds_coords":', encode_dds_coords_map(skill_assets.ddsCoords))
 	file:write(',"ui_dds_coords":', encode_dds_coords_map(ui_assets.ddsCoords))
 	file:write(',"skill_icons":', encode_poe2_skill_icons())

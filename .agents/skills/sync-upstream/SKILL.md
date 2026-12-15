@@ -64,7 +64,8 @@ compiled game data (`src-tauri/resources/data/`), and never merge a pull request
 
 1. Export constants, all passive trees in `trees`, game data, affixes, timeless LUTs, the display
    lists of the sidebar and the Calcs tab (`display-<game>.json`), and visual assets
-   (`assets/<game>/manifest.json` and PNG/atlas sheets) into the ignored local directory
+   (`assets/<game>/manifest.json` and PNG/atlas sheets, with the tree art of each version in
+   `trees`) into the ignored local directory
    `src-tauri/resources/data` (pass absolute paths when working inside an isolated worktree under
    `~/agent-worktrees/pobrs/`):
 

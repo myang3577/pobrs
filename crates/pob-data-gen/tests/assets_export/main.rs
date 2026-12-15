@@ -7,3 +7,4 @@ mod fixtures;
 mod poe1;
 mod poe2;
 mod poe2_tree;
+mod poe2_tree_arrays;
