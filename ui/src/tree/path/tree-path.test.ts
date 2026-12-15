@@ -2,6 +2,8 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 import type { AllocMode, TreeNodeKind, TreeNodeView } from "../../backend/types";
+import { EMPTY_TRACE, stepTrace } from "./trace-path";
+import { adjacencyOf, kindsOf } from "./path-graph";
 import { describe, expect, it } from "vitest";
 import { countUnallocatedNodes } from "./use-tree-path";
 import { shortestPathToAllocated } from "./tree-path";
@@ -88,6 +90,55 @@ describe(shortestPathToAllocated, () => {
 
   it("returns no node for an allocated target", () => {
     expect(pathTo(1, [1])).toStrictEqual([]);
+  });
+});
+
+describe("locked nodes", () => {
+  // 1 and 3 show. The short route 1-2-3 crosses 2, which needs 9. The long route is 1-4-5-3.
+  const LOCKED_NODES = [
+    node(1),
+    treeNodeView({ id: 2, kind: "notable", unlock_nodes: [9] }),
+    node(3),
+    node(4),
+    node(5),
+    node(9),
+  ];
+  const LOCKED_EDGES: readonly (readonly [number, number])[] = [
+    [1, 2],
+    [2, 3],
+    [1, 4],
+    [4, 5],
+    [5, 3],
+  ];
+  function lockedPath(target: number, allocated: readonly number[]): readonly number[] | undefined {
+    return shortestPathToAllocated(target, new Set(allocated), LOCKED_NODES, LOCKED_EDGES);
+  }
+
+  it("does not cross a node whose unlock constraint is unmet", () => {
+    expect(lockedPath(3, [1])).toStrictEqual([4, 5, 3]);
+    expect(lockedPath(3, [1, 9])).toStrictEqual([2, 3]);
+  });
+
+  it("does not end at a locked node", () => {
+    expect(lockedPath(2, [1])).toBeUndefined();
+    expect(lockedPath(2, [1, 9])).toStrictEqual([2]);
+  });
+
+  it("does not start from an allocated locked node, which still has an empty path", () => {
+    expect(lockedPath(3, [2])).toBeUndefined();
+    expect(lockedPath(2, [2])).toStrictEqual([]);
+  });
+
+  it("does not let a Shift trace reach a locked node", () => {
+    const graph = {
+      adjacency: adjacencyOf(LOCKED_EDGES),
+      kinds: kindsOf(LOCKED_NODES),
+      pathTo: (id: number): readonly number[] | undefined => lockedPath(id, [1]),
+    };
+    const trace = stepTrace(stepTrace(EMPTY_TRACE, 3, graph), 2, graph);
+
+    expect(trace.nodes).toStrictEqual([4, 5, 3]);
+    expect(trace.rejected).toBe(true);
   });
 });
 

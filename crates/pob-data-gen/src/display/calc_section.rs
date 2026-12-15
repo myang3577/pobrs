@@ -55,6 +55,8 @@ pub struct CalcSubSection {
     pub extra: Option<CalcText>,
     /// Whether it starts collapsed.
     pub default_collapsed: bool,
+    /// Fixed width in pixels of each value column in this sub-section (`colWidth`).
+    pub col_width: Option<u32>,
     /// When it shows.
     pub condition: DisplayCondition,
     /// Rows.
@@ -147,6 +149,8 @@ with_condition! {
         label: String,
         extra: Option<CalcText>,
         default_collapsed: bool,
+        #[serde(default)]
+        col_width: Option<u32>,
         /// The color of the header of the section applies.
         #[serde(rename = "color")]
         _color: Option<String>,
@@ -167,6 +171,7 @@ impl TryFrom<SubSectionFields> for CalcSubSection {
             label: fields.label,
             extra: fields.extra,
             default_collapsed: fields.default_collapsed,
+            col_width: fields.col_width,
             rows: fields.rows,
         })
     }
@@ -235,6 +240,8 @@ with_condition! {
         label: Option<String>,
         breakdown: Option<String>,
         mod_name: Option<Vec<String>>,
+        #[serde(default)]
+        mod_name_is_list: Option<bool>,
         mod_type: Option<ModType>,
         cfg: Option<String>,
         #[serde(default)]
@@ -254,6 +261,7 @@ impl TryFrom<EntryFields> for CalcEntry {
             label,
             breakdown,
             mod_name,
+            mod_name_is_list,
             mod_type,
             cfg,
             enemy,
@@ -273,13 +281,17 @@ impl TryFrom<EntryFields> for CalcEntry {
         Ok(Self {
             label,
             breakdown,
-            mods: mod_name.map(|names| ModQuery {
-                names,
-                mod_type,
-                cfg,
-                enemy,
-                actor,
-                source: mod_source,
+            mods: mod_name.map(|names| {
+                let is_list = mod_name_is_list.unwrap_or(names.len() > 1);
+                ModQuery {
+                    names,
+                    is_list,
+                    mod_type,
+                    cfg,
+                    enemy,
+                    actor,
+                    source: mod_source,
+                }
             }),
             gear_only,
             condition,

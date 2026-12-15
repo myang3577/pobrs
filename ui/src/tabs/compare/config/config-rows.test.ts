@@ -7,27 +7,31 @@ import type { BuildView } from "../../../backend/types";
 import { compareConfigSections } from "./config-rows";
 import { demoBuild } from "../../../backend/mock-demo";
 
-function option(name: string, kind: ConfigOption["kind"], hide = false): ConfigOption {
+/** An option. `excluded` leaves it hidden in the Compare tab with Show All. */
+function option(name: string, kind: ConfigOption["kind"], excluded = false): ConfigOption {
   return {
     choices: [],
+    compare_show_all_excluded: excluded,
     default: null,
-    heading: null,
-    hide_if_invalid: hide,
+    hide_if_invalid: false,
     id: name,
     kind,
     label: `${name}:`,
     name,
     placeholder: null,
+    show_all_excluded: false,
     tooltip: null,
   };
 }
 
 const SECTIONS: readonly ConfigSection[] = [
   {
+    column: 1,
+    headings: [],
     name: "Combat",
     options: [option("power", "check"), option("level", "count"), option("hidden", "check", true)],
   },
-  { name: "Custom Modifiers", options: [option("custom", "check")] },
+  { column: 1, headings: [], name: "Custom Modifiers", options: [option("custom", "check")] },
 ];
 
 function build(config: BuildView["config"], used: readonly string[] = []): BuildView {
@@ -51,7 +55,7 @@ describe("config comparison rows", () => {
     ]);
   });
 
-  it("shows all options but the hidden ones and the skipped sections with Show All", () => {
+  it("shows all options but the excluded ones and the skipped sections with Show All", () => {
     const primary = build([]);
     const filter = { query: "", showAll: true };
     expect(

@@ -1,88 +1,50 @@
-// Props and callback signatures are readonly at the interface level.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
+// Props are readonly at the interface level.
 
-import type { SidebarSection, SidebarView } from "../backend/types/calcs";
-import type { BaselineStats } from "../stats/stat-delta";
+import type { SidebarBlocks, SidebarView } from "../backend/types/calcs";
 import type { JSX } from "react";
-import type { StatMap } from "../backend/types";
 import { StatRows } from "../stats/StatRows";
-import type { StatSelection } from "../stats/StatRows";
 
-interface RowContext {
-  readonly stats: StatMap;
-  readonly baseline?: BaselineStats | undefined;
-  readonly selection?: StatSelection | undefined;
-}
-
-interface SidebarStatsProps extends RowContext {
+interface SidebarStatsProps {
   readonly sidebar: SidebarView;
+  /** Whether a row with a breakdown can show it. */
+  readonly breakdowns: boolean;
+  /** Breakdown key of the row whose breakdown is pinned. */
+  readonly pinnedKey: string | undefined;
 }
 
-const NONE = 0;
-const ONE = 1;
+const FIRST = 0;
 
-function warningsTitle(count: number): string {
-  if (count > ONE) {
-    return `${count} warnings`;
-  }
-  return "1 warning";
+function renderBlocks(blocks: SidebarBlocks, props: SidebarStatsProps): JSX.Element[] {
+  return blocks.map((rows) => (
+    <StatRows
+      key={rows[FIRST]?.key}
+      rows={rows}
+      breakdowns={props.breakdowns}
+      pinnedKey={props.pinnedKey}
+    />
+  ));
 }
 
-function renderWarnings(warnings: readonly string[]): JSX.Element {
-  return (
-    <section aria-label="Build warnings" className="stat-group build-warnings">
-      <details open>
-        <summary>
-          <h3 className="stat-group-title">{warningsTitle(warnings.length)}</h3>
-        </summary>
-        <ul>
-          {warnings.map((warning) => (
-            <li key={warning}>{warning}</li>
-          ))}
-        </ul>
-      </details>
-    </section>
-  );
-}
-
-function renderSection(
-  section: SidebarSection,
-  owner: "Minion" | "Player",
-  context: RowContext,
-): JSX.Element {
-  let { title } = section;
-  if (owner === "Minion") {
-    title = `Minion ${section.title}`;
-  }
-  return (
-    <section key={title} aria-label={title} className="stat-group">
-      <details open>
-        <summary>
-          <h3 className="stat-group-title">{title}</h3>
-        </summary>
-        {section.blocks.map((rows) => (
-          <StatRows
-            key={rows[NONE]?.key}
-            rows={rows}
-            stats={context.stats}
-            baseline={context.baseline}
-            selection={context.selection}
-          />
-        ))}
-      </details>
-    </section>
-  );
-}
-
-/** The warnings of the build, and the stats of the minion and the player in sections. */
-function SidebarStats({ sidebar, stats, baseline, selection }: SidebarStatsProps): JSX.Element {
-  const context = { baseline, selection, stats };
+/**
+ * The stat list of upstream's sidebar (`RefreshStatList`): blocks of rows with gaps, the minion
+ * under "Minion:" and the player under "Player:" when the skill has a minion, and "Skill
+ * disabled:" before the rows of the player.
+ */
+function SidebarStats(props: SidebarStatsProps): JSX.Element {
+  const { minion, player, skill_disabled: skillDisabled } = props.sidebar;
   return (
     <>
-      {sidebar.warnings.length > NONE && renderWarnings(sidebar.warnings)}
-      {sidebar.skill_disabled && <p className="muted skill-disabled">Main skill disabled</p>}
-      {sidebar.minion.map((section) => renderSection(section, "Minion", context))}
-      {sidebar.player.map((section) => renderSection(section, "Player", context))}
+      {minion !== null && (
+        <section aria-label="Minion" className="stat-actor">
+          <h3 className="stat-actor-title">Minion:</h3>
+          {renderBlocks(minion, props)}
+        </section>
+      )}
+      <section aria-label="Player" className="stat-actor">
+        {minion !== null && <h3 className="stat-actor-title">Player:</h3>}
+        {skillDisabled && <p className="skill-disabled">Skill disabled:</p>}
+        {renderBlocks(player, props)}
+      </section>
     </>
   );
 }

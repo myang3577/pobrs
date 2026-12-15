@@ -6,7 +6,7 @@
 import type { ConfigOption, ConfigSection } from "../../../backend/types/config";
 import type { BuildView } from "../../../backend/types";
 import type { OptionRow } from "../../config/catalog/options";
-import { sectionRows } from "../../config/catalog/options";
+import { optionRows } from "../../config/catalog/options";
 
 /** Sections that the comparison leaves out, as upstream does. */
 const SKIPPED_SECTIONS: ReadonlySet<string> = new Set([
@@ -29,6 +29,8 @@ interface CompareConfigRow {
 
 interface CompareConfigSection {
   readonly name: string;
+  /** Preferred column of the section, numbered from one. */
+  readonly column: number | null;
   /** The rows that differ first, then the others. */
   readonly rows: readonly CompareConfigRow[];
 }
@@ -51,10 +53,32 @@ function normalized(option: ConfigOption, value: OptionValue): string {
   return String(Number(saved ?? NONE));
 }
 
+interface SectionRows {
+  readonly name: string;
+  readonly column: number | null;
+  readonly rows: readonly OptionRow[];
+}
+
+/** The rows of each section that match the search. */
+function sectionRows(
+  sections: readonly ConfigSection[],
+  build: BuildView,
+  query: string,
+): readonly SectionRows[] {
+  const needle = query.trim().toLowerCase();
+  return sections.map((section) => ({
+    column: section.column,
+    name: section.name,
+    rows: optionRows(section, build).filter(({ option }) =>
+      [section.name, option.name, option.label, ...option.choices.map(({ label }) => label)].some(
+        (text) => text.toLowerCase().includes(needle),
+      ),
+    ),
+  }));
+}
+
 /** The rows of both builds, by option ID. */
-function rowsById(
-  sections: readonly { readonly rows: readonly OptionRow[] }[],
-): Map<string, OptionRow> {
+function rowsById(sections: readonly SectionRows[]): Map<string, OptionRow> {
   return new Map(sections.flatMap(({ rows }) => rows.map((row) => [row.option.id, row] as const)));
 }
 
@@ -74,7 +98,7 @@ function compareConfigSections(
     ...builds.compared.visible_config_options,
   ]);
   return sectionRows(kept, builds.primary, query)
-    .map(({ name, rows }) => {
+    .map(({ column, name, rows }) => {
       const merged = rows.flatMap(({ option, value }) => {
         const compared = comparedRows.get(option.id);
         if (compared === undefined) {
@@ -86,9 +110,9 @@ function compareConfigSections(
       const differing = merged.filter(({ differs }) => differs);
       const common = merged.filter(
         ({ differs, option }) =>
-          !differs && (used.has(option.id) || (showAll && !option.hide_if_invalid)),
+          !differs && (used.has(option.id) || (showAll && !option.compare_show_all_excluded)),
       );
-      return { name, rows: [...differing, ...common] };
+      return { column, name, rows: [...differing, ...common] };
     })
     .filter(({ rows }) => rows.length > NONE);
 }

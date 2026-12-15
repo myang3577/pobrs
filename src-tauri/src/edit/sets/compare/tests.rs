@@ -68,6 +68,18 @@ fn edits_of_a_compared_build_leave_the_active_build_as_it_is() -> TestResult {
     };
     let view = state.edit_compared_build(0, config)?;
     let diff = view.diff.ok_or("no diff")?;
+    let convert = ComparedEdit::ConvertTreeSpec {
+        version: "3_30".to_owned(),
+        keep_original: true,
+    };
+    let converted = state
+        .edit_compared_build(0, convert)?
+        .build
+        .ok_or("no build")?;
+    assert_eq!(
+        (converted.sets.tree_specs.len(), converted.sets.active_spec),
+        (2, 2)
+    );
     assert!(diff.config.iter().any(|row| row.key == "enemyLevel"));
     assert_eq!(state.build_view()?, before);
     assert!(
@@ -113,9 +125,40 @@ fn the_calcs_and_the_power_report_of_a_compared_build_calculate() -> TestResult 
     let rows: Vec<_> = report
         .rows
         .iter()
-        .map(|row| (row.name.as_str(), row.impact))
+        .map(|row| (row.name.as_str(), row.impact, row.item_id))
         .collect();
-    assert_eq!(rows, [("Doom Loop, Steel Ring, Ring 1", 10.0)]);
+    assert_eq!(rows, [("Doom Loop, Steel Ring, Ring 1", 10.0, Some(1))]);
+    Ok(())
+}
+
+#[test]
+fn tree_edits_change_the_compared_build_without_the_active_build() -> TestResult {
+    let state = loaded_state()?;
+    let before = state.build_view()?;
+    state.add_compared_build(&compared_xml(), "Other")?;
+    let toggled = state
+        .edit_compared_build(
+            0,
+            ComparedEdit::ToggleNode {
+                node_id: 2,
+                weapon_set: 0,
+            },
+        )?
+        .build
+        .ok_or("no compared build")?;
+    assert_eq!(toggled.allocated_nodes, [1, 2]);
+    let allocated = state
+        .edit_compared_build(
+            0,
+            ComparedEdit::AllocateNodes {
+                node_ids: vec![3],
+                weapon_set: 0,
+            },
+        )?
+        .build
+        .ok_or("no compared build")?;
+    assert_eq!(allocated.allocated_nodes, [1, 2, 3]);
+    assert_eq!(state.build_view()?, before);
     Ok(())
 }
 

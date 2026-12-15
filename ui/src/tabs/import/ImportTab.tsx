@@ -1,5 +1,5 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-array-as-prop, react-perf/jsx-no-new-function-as-prop */
+/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
@@ -20,16 +20,8 @@ import type { BuildPlannerCommands } from "../../backend/types/build-files";
 import { BuildPlannerSection } from "./planner/BuildPlannerSection";
 import { DataDirForm } from "./DataDirForm";
 import { ExportSection } from "./ExportSection";
-import { WarningList } from "../../shared/WarningList";
 import { errorMessage } from "../../backend/ipc";
 import { useState } from "react";
-
-/** Native file and directory picker actions used by the Import tab. */
-interface ImportFiles {
-  readonly onPickPath: (request: PickRequest) => Promise<string | undefined>;
-  readonly onImportFile: (path: string) => void;
-  readonly onExportFile: (path: string) => Promise<void>;
-}
 
 interface ImportTabProps {
   readonly status: AppStatus | undefined;
@@ -39,7 +31,8 @@ interface ImportTabProps {
   readonly error: string;
   readonly notice: string;
   readonly exported: ExportedBuild | undefined;
-  readonly files: ImportFiles;
+  /** Opens a native file or directory dialog. Resolves to `undefined` when the user cancels it. */
+  readonly onPickPath: (request: PickRequest) => Promise<string | undefined>;
   readonly links: BuildInputFormProps["links"];
   /** Commands of the build planner files of `PoE` 2. */
   readonly buildPlanner: BuildPlannerCommands;
@@ -57,7 +50,7 @@ interface ImportTabProps {
   readonly onImportFocused: () => void;
 }
 
-interface ImportFileActions {
+interface ImportPickActions {
   /** Message of the last failed file dialog or link. Empty when none failed. */
   readonly pickError: string;
   readonly setPickError: (message: string) => void;
@@ -65,15 +58,16 @@ interface ImportFileActions {
   readonly clearPickError: () => void;
   /** Opens a native dialog. A failure shows an error and resolves to `undefined`. */
   readonly pickPath: (request: PickRequest) => Promise<string | undefined>;
-  readonly handleOpenXmlFile: () => Promise<void>;
-  readonly handleSaveXmlFile: () => Promise<void>;
 }
 
 /**
- * The file dialog actions of the Import tab. Dialog failures show an error banner until the next
- * action of the tab, or until `buildKey` changes: a top-bar action replaced the build or game.
+ * The file dialogs of the Import tab. Dialog failures show an error banner until the next action
+ * of the tab, or until `buildKey` changes: a top-bar action replaced the build or game.
  */
-function useImportFiles(files: ImportFiles, buildKey: string): ImportFileActions {
+function useImportPicks(
+  onPickPath: ImportTabProps["onPickPath"],
+  buildKey: string,
+): ImportPickActions {
   const [pickError, setPickError] = useState("");
   const [errorBuildKey, setErrorBuildKey] = useState(buildKey);
   if (errorBuildKey !== buildKey) {
@@ -84,37 +78,17 @@ function useImportFiles(files: ImportFiles, buildKey: string): ImportFileActions
   async function pickPath(request: PickRequest): Promise<string | undefined> {
     setPickError("");
     try {
-      return await files.onPickPath(request);
+      return await onPickPath(request);
     } catch (error_) {
       setPickError(`The file dialog failed: ${errorMessage(error_)}`);
       return undefined;
     }
   }
 
-  async function handleOpenXmlFile(): Promise<void> {
-    const path = await pickPath({ kind: "open-xml", title: "Open build XML file" });
-    if (path !== undefined) {
-      files.onImportFile(path);
-    }
-  }
-
-  async function handleSaveXmlFile(): Promise<void> {
-    const path = await pickPath({ kind: "save-xml", title: "Save build XML file" });
-    if (path !== undefined) {
-      await files.onExportFile(path);
-    }
-  }
   function clearPickError(): void {
     setPickError("");
   }
-  return {
-    clearPickError,
-    handleOpenXmlFile,
-    handleSaveXmlFile,
-    pickError,
-    pickPath,
-    setPickError,
-  };
+  return { clearPickError, pickError, pickPath, setPickError };
 }
 
 /** The banners of the errors that are not empty, then of the notice. */
@@ -137,7 +111,7 @@ function banners(errors: readonly string[], notice: string): JSX.Element {
   );
 }
 
-/** Build import and game data loading. */
+/** Build sharing, the build planner export of `PoE` 2, and game data loading. */
 function ImportTab({
   status,
   build,
@@ -145,7 +119,7 @@ function ImportTab({
   error,
   notice,
   exported,
-  files,
+  onPickPath,
   links,
   buildPlanner,
   plannerDraft,
@@ -158,31 +132,15 @@ function ImportTab({
   focusImport,
   onImportFocused,
 }: ImportTabProps): JSX.Element {
-  const {
-    clearPickError,
-    pickError,
-    pickPath,
-    handleOpenXmlFile,
-    handleSaveXmlFile,
-    setPickError,
-  } = useImportFiles(files, `${buildGeneration}:${status?.active_game ?? ""}`);
+  const { clearPickError, pickError, pickPath, setPickError } = useImportPicks(
+    onPickPath,
+    `${buildGeneration}:${status?.active_game ?? ""}`,
+  );
 
   return (
-    <section aria-label="Import/Export" className="tab-panel">
+    <section aria-label="Import/Export Build" className="tab-panel">
       {banners([error, pickError], notice)}
-      <WarningList warnings={build?.warnings ?? []} />
-      <h2>Import build</h2>
-      <BuildInputForm
-        links={links}
-        hasSavedFile={typeof build?.active_build_name === "string"}
-        onClearError={clearPickError}
-        onError={setPickError}
-        onImport={onImport}
-        onCompare={onCompare}
-        onOpenXmlFile={handleOpenXmlFile}
-        focus={focusImport}
-        onFocused={onImportFocused}
-      />
+      <h2>Build Sharing</h2>
       <ExportSection
         hasBuild={build !== undefined}
         exported={exported}
@@ -194,7 +152,16 @@ function ImportTab({
           clearPickError();
           return onExport();
         }}
-        onSaveXmlFile={handleSaveXmlFile}
+      />
+      <BuildInputForm
+        links={links}
+        hasSavedFile={typeof build?.active_build_name === "string"}
+        onClearError={clearPickError}
+        onError={setPickError}
+        onImport={onImport}
+        onCompare={onCompare}
+        focus={focusImport}
+        onFocused={onImportFocused}
       />
       {build?.game === "poe2" && (
         <BuildPlannerSection

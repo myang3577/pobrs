@@ -1,4 +1,14 @@
-import type { BuildView, GemColor, GemView, OptimiseSockets, SkillGroupView } from "../../types";
+// Null mirrors Rust Option<T> view fields.
+/* oxlint-disable unicorn/no-null */
+
+import type {
+  BuildView,
+  GemColor,
+  GemView,
+  ItemSockets,
+  OptimiseSockets,
+  SkillGroupView,
+} from "../../types";
 import { updateItemById } from "../item-pool";
 
 const SOCKET_COLOURS: Readonly<Record<GemColor, string>> = {
@@ -80,16 +90,36 @@ function groupOptimiseSockets(build: BuildView, group: SkillGroupView): Optimise
   return slotOptimiseSockets(build, group.slot);
 }
 
-/** Sets the Optimise Sockets button of each group, as the Rust view does. */
+/**
+ * The `Item sockets:` line of a group, as upstream `GetSocketDescriptionLine` writes it. The demo
+ * has no bases, so an item without a `Sockets:` line cannot have sockets.
+ */
+function groupItemSockets(build: BuildView, group: SkillGroupView): ItemSockets | null {
+  const item = build.items.find((entry) => entry.slot === group.slot);
+  if (build.game !== "poe1" || group.slot === null || item === undefined) {
+    return null;
+  }
+  const text = SOCKETS_LINE.exec(item.raw)?.groups?.["sockets"];
+  if (text === undefined) {
+    return { kind: "cannot_have_sockets" };
+  }
+  const links = text.trim().split(/\s+/u);
+  return { kind: "sockets", line: links.map((link) => link.replaceAll("-", "=")).join("  ") };
+}
+
+/** Sets the Optimise Sockets button and the item sockets of each group, as the Rust view does. */
 function withOptimiseSockets(build: BuildView): BuildView {
   const changed = build.skills.some(
-    (group) => group.optimise_sockets !== groupOptimiseSockets(build, group),
+    (group) =>
+      group.optimise_sockets !== groupOptimiseSockets(build, group) ||
+      JSON.stringify(group.item_sockets) !== JSON.stringify(groupItemSockets(build, group)),
   );
   if (!changed) {
     return build;
   }
   const skills = build.skills.map((group): SkillGroupView => ({
     ...group,
+    item_sockets: groupItemSockets(build, group),
     optimise_sockets: groupOptimiseSockets(build, group),
   }));
   return { ...build, skills };

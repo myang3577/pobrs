@@ -5,6 +5,7 @@ import type {
   AltVariantControl,
   BuildView,
   CharacterRuneSlot,
+  DisplayItemView,
   ItemAffixPreviews,
   ItemControlsMeta,
   ItemRollableMod,
@@ -21,6 +22,7 @@ import {
   expectRecord,
   expectString,
   invalidResponse,
+  parseNumberMap,
   parseStringArray,
 } from "./primitives";
 import { parseAltVariantControl, parseItemCraftState, parseVariantOption } from "./item-craft";
@@ -140,6 +142,22 @@ function parseItemView(value: unknown, command: string, index: number): ItemView
   };
 }
 
+/** Validates the display item of the Items tab. `null` when none shows. */
+function parseDisplayItem(value: unknown, command: string): DisplayItemView | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  const obj = expectRecord(value, command, "display_item");
+  return {
+    controls: parseItemControlsMeta(obj["controls"], command, "display_item.controls"),
+    craft_state: parseItemCraftState(obj["craft_state"], command, "display_item.craft_state"),
+    equipped_slot: expectNullableString(obj, "equipped_slot", command),
+    id: expectNumber(obj, "id", command),
+    raw: expectString(obj, "raw", command),
+    saved_id: expectNullableNumber(obj, "saved_id", command),
+  };
+}
+
 function parseCharacterRunes(
   build: Readonly<Record<string, unknown>>,
   command: string,
@@ -161,13 +179,24 @@ function parseCharacterRunes(
 }
 
 /** Validates the equipment of a build view at the IPC boundary. */
+/** Validates the occupied slots and their item IDs, by item set ID. */
+function parseItemSetSlots(
+  build: Readonly<Record<string, unknown>>,
+  command: string,
+): BuildView["item_set_slots"] {
+  const sets = expectRecord(build["item_set_slots"], command, "item_set_slots");
+  return Object.fromEntries(Object.keys(sets).map((id) => [id, parseNumberMap(sets, id, command)]));
+}
+
 function parseEquipment(
   build: Readonly<Record<string, unknown>>,
   command: string,
-): Pick<BuildView, "character_runes" | "item_cards" | "items"> {
+): Pick<BuildView, "character_runes" | "display_item" | "item_cards" | "item_set_slots" | "items"> {
   return {
     character_runes: parseCharacterRunes(build, command),
+    display_item: parseDisplayItem(build["display_item"], command),
     item_cards: parseItemCards(build["item_cards"], command),
+    item_set_slots: parseItemSetSlots(build, command),
     items: expectArray(build, "items", command).map((entry, index) =>
       parseItemView(entry, command, index),
     ),

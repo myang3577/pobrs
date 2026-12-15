@@ -13,16 +13,15 @@ impl AppState {
     ///
     /// # Errors
     ///
-    /// Returns an error if no build is imported, its game data is not loaded, the skill group
-    /// does not exist, or an override is out of range.
+    /// Returns an error if no build is imported, its game data is not loaded, or the skill group
+    /// or the gem slot does not exist.
     pub fn cached_gem_ranking(
         &mut self,
         group_index: usize,
+        gem_index: usize,
         stat: GemRankStat,
-        level_override: Option<u32>,
-        quality_override: Option<u32>,
     ) -> Result<Option<GemRankingResult>, AppError> {
-        let key = self.gem_ranking_key(group_index, level_override, quality_override)?;
+        let key = self.gem_ranking_key(group_index, gem_index)?;
         Ok(self.gem_ranking_cache.get(&key, stat.index()))
     }
 
@@ -35,26 +34,23 @@ impl AppState {
     }
 
     /// Returns the cached gem ranking of `stat`, or computes and caches it. See
-    /// [`AppState::gem_ranking_snapshot`] for the overrides.
+    /// [`AppState::gem_ranking_snapshot`] for the gem slot.
     ///
     /// # Errors
     ///
-    /// Returns an error if no build is imported, its game data is not loaded, the skill group
-    /// does not exist, an override is out of range, or the baseline calculation fails.
+    /// Returns an error if no build is imported, its game data is not loaded, the skill group or
+    /// the gem slot does not exist, or the baseline calculation fails.
     pub fn rank_gems(
         &mut self,
         group_index: usize,
+        gem_index: usize,
         stat: GemRankStat,
-        level_override: Option<u32>,
-        quality_override: Option<u32>,
     ) -> Result<GemRankingResult, AppError> {
-        if let Some(hit) =
-            self.cached_gem_ranking(group_index, stat, level_override, quality_override)?
-        {
+        if let Some(hit) = self.cached_gem_ranking(group_index, gem_index, stat)? {
             return Ok(hit);
         }
         let batch = self
-            .gem_ranking_snapshot(group_index, level_override, quality_override)?
+            .gem_ranking_snapshot(group_index, gem_index)?
             .compute_batch(stat)?;
         self.store_gem_ranking(&batch);
         Ok(batch.into_result(stat))

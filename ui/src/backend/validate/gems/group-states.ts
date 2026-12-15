@@ -3,9 +3,10 @@
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
 /* oxlint-disable unicorn/no-null */
 
-import type { ActiveSkillEffects, GemState, GroupGemStates, SkillEffect } from "../../types/gems";
+import type { ActiveSkillEffects, GroupGemStates, SkillEffect } from "../../types/gems";
 import {
   expectArray,
+  expectBoolean,
   expectCount,
   expectNullableNumber,
   expectRecord,
@@ -48,20 +49,33 @@ function parseActiveSkill(value: unknown, command: string, index: number): Activ
   };
 }
 
+function parseExplodeSources(
+  obj: Readonly<Record<string, unknown>>,
+  command: string,
+): readonly string[] | undefined {
+  if (obj["explode_sources"] === undefined) {
+    return undefined;
+  }
+  return expectArray(obj, "explode_sources", command).map((entry) => {
+    if (typeof entry !== "string") {
+      throw invalidResponse(command, "expected an explode source name");
+    }
+    return entry;
+  });
+}
+
 /** Validates the gem states and the active skills of a skill group. */
 function parseGroupGemStates(value: unknown, command: string): GroupGemStates {
   const obj = expectRecord(value, command, "gem states");
-  const gems = expectArray(obj, "gems", command).map((entry): GemState => {
-    const state = parseGemState(entry, command);
-    if (state === null) {
-      throw invalidResponse(command, "expected a gem state");
-    }
-    return state;
-  });
+  const gems = expectArray(obj, "gems", command).map((entry) => parseGemState(entry, command));
   const skills = expectArray(obj, "active_skills", command);
+  const explodeSources = parseExplodeSources(obj, command);
+  const noSupports = obj["no_supports"] !== undefined && expectBoolean(obj, "no_supports", command);
   return {
     active_skills: skills.map((skill, index) => parseActiveSkill(skill, command, index)),
+    ...(explodeSources !== undefined && { explode_sources: explodeSources }),
     gems,
+    ...(noSupports && { no_supports: true }),
   };
 }
 

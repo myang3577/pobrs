@@ -1,14 +1,7 @@
-// Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
-
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { ConfirmButton } from "../../../../shared/confirm-button/ConfirmButton";
 import type { JSX } from "react";
 import { LoadoutSelect } from "./LoadoutSelect";
-import { POOL_SORT_OPTIONS } from "./pool-order";
-import type { PoolSort } from "./pool-order";
 import type { SetNames } from "./set-names";
 
 const NONE = 0;
@@ -19,66 +12,51 @@ interface PoolListToolbarProps {
   /** The sets and loadouts that the loadout filter lists. */
   readonly sets: SetNames;
   readonly onLoadoutChange: (loadout: string) => void;
-  readonly sort: PoolSort;
-  /** IDs of all items of the build. */
-  readonly allIds: readonly number[];
-  /** IDs of the items that no item set or tree jewel socket uses. */
-  readonly unusedIds: readonly number[];
+  /** Number of items in the build. */
+  readonly itemCount: number;
+  /** Number of unused items in the build. */
+  readonly unusedCount: number;
+  /** Whether a row is currently selected. */
+  readonly hasSelection: boolean;
   readonly canEdit: boolean;
-  readonly onSortChange: (sort: PoolSort) => void;
-  readonly onDelete: (ids: readonly number[]) => void;
+  readonly onSort: () => void;
+  readonly onDeleteUnused: () => void;
+  readonly onDeleteAll: () => void;
+  readonly onDeleteSelected: () => void;
 }
 
-function parsePoolSort(value: string): PoolSort {
-  return POOL_SORT_OPTIONS.find((option) => option.id === value)?.id ?? "default";
-}
-
-/** Sort selector and delete actions of the item pool, like PoB's item list controls. */
+/**
+ * Row of controls above the build item list (`ItemListControl.lua:23-84`):
+ * loadout drop-down, Sort, Del Unused, Del All, Delete.
+ */
 function PoolListToolbar({
   loadout,
   sets,
   onLoadoutChange,
-  sort,
-  allIds,
-  unusedIds,
+  itemCount,
+  unusedCount,
+  hasSelection,
   canEdit,
-  onSortChange,
-  onDelete,
+  onSort,
+  onDeleteUnused,
+  onDeleteAll,
+  onDeleteSelected,
 }: PoolListToolbarProps): JSX.Element {
   return (
     <div className="form-row item-pool-toolbar">
       <LoadoutSelect sets={sets} value={loadout} onChange={onLoadoutChange} />
-      <select
-        aria-label="Sort item pool"
-        value={sort}
-        onChange={(event) => {
-          onSortChange(parsePoolSort(event.target.value));
-        }}
-      >
-        {POOL_SORT_OPTIONS.map((option) => (
-          <option key={option.id} value={option.id}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-      <ConfirmButton
-        key={`unused ${unusedIds.join(",")}`}
-        label={`Delete Unused (${unusedIds.length})`}
-        confirmLabel="Confirm Delete?"
-        disabled={!canEdit || unusedIds.length === NONE}
-        onConfirm={() => {
-          onDelete(unusedIds);
-        }}
-      />
-      <ConfirmButton
-        key={`all ${allIds.join(",")}`}
-        label={`Delete All (${allIds.length})`}
-        confirmLabel="Delete all items in this build?"
-        disabled={!canEdit || allIds.length === NONE}
-        onConfirm={() => {
-          onDelete(allIds);
-        }}
-      />
+      <button type="button" disabled={!canEdit || itemCount === NONE} onClick={onSort}>
+        Sort
+      </button>
+      <button type="button" disabled={!canEdit || unusedCount === NONE} onClick={onDeleteUnused}>
+        Del Unused
+      </button>
+      <button type="button" disabled={!canEdit || itemCount === NONE} onClick={onDeleteAll}>
+        Del All
+      </button>
+      <button type="button" disabled={!canEdit || !hasSelection} onClick={onDeleteSelected}>
+        Delete
+      </button>
     </div>
   );
 }

@@ -2,7 +2,9 @@
 
 use serde_json::{Value, json};
 
-use super::{SpecRefund, TreeSpecRow};
+use pob_core::build_xml::TreeSpec;
+
+use super::{SpecRefund, TreeSpecRow, older_tree_version};
 use crate::edit_tests::{state_with, tree_bundle};
 use crate::{AppError, AppState};
 
@@ -88,6 +90,23 @@ fn rows_have_the_class_points_and_version_of_each_spec() -> TestResult {
             },
         ]
     );
+    Ok(())
+}
+
+#[test]
+fn only_a_spec_of_another_tree_has_an_older_version() -> TestResult {
+    let bundle = tree_bundle(tree("3_30"))?;
+    let spec = |version: Option<&str>| TreeSpec {
+        tree_version: version.map(str::to_owned),
+        ..TreeSpec::default()
+    };
+    assert_eq!(
+        older_tree_version(&spec(Some("3_29")), &bundle),
+        Some("3.29".to_owned())
+    );
+    assert_eq!(older_tree_version(&spec(Some("3_30")), &bundle), None);
+    // A spec without a version uses the target tree.
+    assert_eq!(older_tree_version(&spec(None), &bundle), None);
     Ok(())
 }
 

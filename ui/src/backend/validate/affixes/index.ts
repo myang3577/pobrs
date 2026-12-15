@@ -6,11 +6,6 @@ import type {
   AffixSource,
   AffixTierOption,
   AffixType,
-  ClusterJewelAffixPool,
-  ClusterJewelCatalog,
-  ClusterJewelDef,
-  ClusterJewelNotableOption,
-  ClusterJewelSkillDef,
   ItemAffixPool,
 } from "../../types";
 import {
@@ -22,7 +17,6 @@ import {
   parseStringArray,
 } from "../primitives";
 
-const MAX_U8 = 255;
 const MAX_U16 = 65_535;
 const MAX_U32 = 4_294_967_295;
 
@@ -53,10 +47,6 @@ function expectNullableU16(
   return val;
 }
 
-function expectU8(obj: Readonly<Record<string, unknown>>, key: string, command: string): number {
-  return expectBoundedInt(obj, key, { command, max: MAX_U8 });
-}
-
 function expectU16(obj: Readonly<Record<string, unknown>>, key: string, command: string): number {
   return expectBoundedInt(obj, key, { command, max: MAX_U16 });
 }
@@ -76,7 +66,6 @@ function expectSafeCount(
 const AFFIX_TYPES: ReadonlySet<string> = new Set<AffixType>([
   "corrupted",
   "eater",
-  "enchant",
   "exarch",
   "implicit",
   "prefix",
@@ -96,7 +85,6 @@ const AFFIX_SOURCES: ReadonlySet<string> = new Set<AffixSource>([
   "desecrated",
   "eldritch",
   "emotion",
-  "enchantment",
   "essence",
   "explicit",
   "flask",
@@ -190,75 +178,4 @@ function parseItemAffixPool(value: unknown, command: string): ItemAffixPool {
   };
 }
 
-function parseClusterSkill(value: unknown, command: string, field: string): ClusterJewelSkillDef {
-  const obj = expectRecord(value, command, field);
-  return {
-    enchant: parseStringArray(obj, "enchant", command),
-    id: expectString(obj, "id", command),
-    name: expectString(obj, "name", command),
-    stats: parseStringArray(obj, "stats", command),
-    tag: expectString(obj, "tag", command),
-  };
-}
-
-function parseClusterJewelDef(value: unknown, command: string, field: string): ClusterJewelDef {
-  const obj = expectRecord(value, command, field);
-  return {
-    base_name: expectString(obj, "base_name", command),
-    max_nodes: expectU8(obj, "max_nodes", command),
-    max_notables: expectU8(obj, "max_notables", command),
-    max_sockets: expectU8(obj, "max_sockets", command),
-    min_nodes: expectU8(obj, "min_nodes", command),
-    size: expectString(obj, "size", command),
-    skills: expectArray(obj, "skills", command).map((entry, idx) =>
-      parseClusterSkill(entry, command, `${field}.skills[${idx}]`),
-    ),
-  };
-}
-
-/** Validates the response of `cluster_jewel_catalog`. */
-function parseClusterJewelCatalog(value: unknown, command: string): ClusterJewelCatalog {
-  const obj = expectRecord(value, command, "response");
-  return {
-    jewels: expectArray(obj, "jewels", command).map((entry, idx) =>
-      parseClusterJewelDef(entry, command, `jewels[${idx}]`),
-    ),
-  };
-}
-
-function parseClusterNotable(
-  value: unknown,
-  command: string,
-  field: string,
-): ClusterJewelNotableOption {
-  const obj = expectRecord(value, command, field);
-  return {
-    affix_type: expectAffixType(obj, "affix_type", command),
-    id: expectString(obj, "id", command),
-    level: expectU16(obj, "level", command),
-    mod_tags: parseStringArray(obj, "mod_tags", command),
-    name: expectString(obj, "name", command),
-    weight: expectU32(obj, "weight", command),
-  };
-}
-
-/** Validates the response of `cluster_jewel_affixes`. */
-function parseClusterJewelAffixPool(value: unknown, command: string): ClusterJewelAffixPool {
-  const obj = expectRecord(value, command, "response");
-  return {
-    base_name: expectString(obj, "base_name", command),
-    notables: expectArray(obj, "notables", command).map((entry, idx) =>
-      parseClusterNotable(entry, command, `notables[${idx}]`),
-    ),
-    prefixes: expectArray(obj, "prefixes", command).map((entry, idx) =>
-      parseAffixGroup(entry, command, `prefixes[${idx}]`),
-    ),
-    skill_id: expectString(obj, "skill_id", command),
-    skill_name: expectString(obj, "skill_name", command),
-    suffixes: expectArray(obj, "suffixes", command).map((entry, idx) =>
-      parseAffixGroup(entry, command, `suffixes[${idx}]`),
-    ),
-  };
-}
-
-export { parseClusterJewelAffixPool, parseClusterJewelCatalog, parseItemAffixPool };
+export { parseItemAffixPool };

@@ -45,6 +45,7 @@ const ANNOTATIONS: PassiveTreeAnnotations = {
   jewel_radii: [
     {
       affected_nodes: [3],
+      increased: false,
       inner_radius: 0,
       item_name: "Ring Eye",
       outer_radius: 960,

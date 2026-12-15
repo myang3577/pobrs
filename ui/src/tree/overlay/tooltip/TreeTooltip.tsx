@@ -4,21 +4,21 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { Dispatch, JSX, RefObject, SetStateAction } from "react";
-import { renderNodeBody, renderStartDistance } from "./node-body";
-import { useLayoutEffect, useRef, useState } from "react";
-import { ComparedJewel } from "./ComparedJewel";
-import { ItemCard } from "../../../tabs/items/card/ItemCard";
-import { NodeDiffSections } from "./NodeDiffSections";
+import type { CSSProperties, Dispatch, JSX, RefObject, SetStateAction } from "react";
+import type { MasteryEffectView, TreeNodeView } from "../../../backend/types";
+import { clampTooltipPosition, tooltipMaxHeight } from "../../tree-geometry";
+import { renderAllocatedSocket, renderComparedSocket } from "./socket/socket-tooltip";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { GrantedSkills } from "./GrantedSkills";
+import type { MasteryEffects } from "./node-body";
 import { PassiveTooltipHeader } from "../../../assets/ui-art/PassiveTooltipHeader";
 import type { Size } from "../../tree-geometry";
-import { TimelessDetails } from "./TimelessDetails";
 import type { TreeTooltipProps } from "./tooltip-props";
-import { clampTooltipPosition } from "../../tree-geometry";
+import { renderNodeBody } from "./node-body";
+import { timelessNode } from "./timeless-node";
+import { useTooltipColumns } from "./layout/tooltip-columns";
 
 const FALLBACK_TIP_SIZE: Size = { height: 120, width: 280 };
-const SOCKET_JEWEL_CHANGE_TIP = "Right-click socket to change jewel · Hold Shift/Ctrl to hide";
-const SOCKET_JEWEL_HIDE_TIP = "Hold Shift/Ctrl to hide";
 
 function updateTooltipSize(
   element: HTMLDivElement,
@@ -54,11 +54,11 @@ function useTooltipSize(tipRef: RefObject<HTMLDivElement | null>, props: TreeToo
     props.socketedJewel,
     props.isAllocatedSocket,
     props.canEditJewel,
-    props.masteryEffectStats,
+    props.masteryEffect,
+    props.comparedMasteryEffect,
     props.takenMasteryEffectIds,
-    props.anointed,
     props.timeless,
-    props.power,
+    props.warnings,
   ]);
   useLayoutEffect(() => {
     const element = tipRef.current;
@@ -78,56 +78,75 @@ function useTooltipSize(tipRef: RefObject<HTMLDivElement | null>, props: TreeToo
   return tipSize;
 }
 
-function socketJewelTip(canEditJewel: boolean | undefined): string {
-  if (canEditJewel === true) {
-    return SOCKET_JEWEL_CHANGE_TIP;
-  }
-  return SOCKET_JEWEL_HIDE_TIP;
+function effectOf(node: TreeNodeView, id: number | undefined): MasteryEffectView | undefined {
+  return node.mastery_effects.find((each) => each.id === id);
 }
 
-/** Name, stat lines, path length, and debounced allocation stat diff of the hovered node. */
-function TreeTooltip(props: TreeTooltipProps): JSX.Element {
-  const { hover, containerSize, preview, socketedJewel, canEditJewel } = props;
-  const { masteryEffectStats, timeless } = props;
-  const tipRef = useRef<HTMLDivElement>(null);
-  const tipSize = useTooltipSize(tipRef, props);
-  const pos = clampTooltipPosition(hover.point, tipSize, containerSize);
-  const allocatedMastery = masteryEffectStats !== undefined && masteryEffectStats.length > 0;
+function masteryEffectsOf(node: TreeNodeView, props: TreeTooltipProps): MasteryEffects {
+  return {
+    comparedEffect: effectOf(node, props.comparedMasteryEffect),
+    masteryEffect: effectOf(node, props.masteryEffect),
+  };
+}
 
-  if (hover.node.kind === "socket" && socketedJewel !== undefined) {
-    return (
-      <div ref={tipRef} className="tree-tooltip" role="tooltip" style={pos}>
-        <div className="tree-tooltip-jewel">
-          <ItemCard
-            raw={socketedJewel.raw}
-            itemId={socketedJewel.id}
-            label={`Socketed jewel in ${hover.node.name}`}
-          />
-        </div>
-        <ComparedJewel nodeId={hover.node.id} jewels={props.comparedJewels} own={socketedJewel} />
-        <div className="tree-tooltip-body">
-          {timeless !== undefined && <TimelessDetails change={timeless} />}
-          {renderStartDistance(props.startDistance)}
-          <NodeDiffSections
-            preview={preview}
-            alone={props.alone}
-            pathLength={props.pathLength}
-            goldPerPoint={props.goldPerPoint}
-            ascendancy={hover.node.ascendancy}
-          />
-          <div className="tree-tooltip-tip">{socketJewelTip(canEditJewel)}</div>
-        </div>
-      </div>
-    );
+/** The node tooltip, in columns when it is taller than the tree. */
+interface NodeTooltipLayout {
+  readonly ref: RefObject<HTMLDivElement | null>;
+  readonly columns: CSSProperties | undefined;
+}
+
+function nodeTooltipClass(columns: CSSProperties | undefined): string {
+  if (columns === undefined) {
+    return "tree-tooltip";
   }
+  return "tree-tooltip tree-tooltip-columns";
+}
 
+/** The node tooltip and the box of the skills that the node grants. */
+function renderNode(props: TreeTooltipProps, layout: NodeTooltipLayout): JSX.Element {
+  const node = timelessNode(props.hover.node, props.timeless);
+  const mastery = masteryEffectsOf(node, props);
   return (
-    <div ref={tipRef} className="tree-tooltip" role="tooltip" style={pos}>
-      <PassiveTooltipHeader node={hover.node} allocatedMastery={allocatedMastery} />
-      {renderNodeBody(props)}
-      {props.isAllocatedSocket === true && (
-        <ComparedJewel nodeId={hover.node.id} jewels={props.comparedJewels} own={undefined} />
-      )}
+    <>
+      <div ref={layout.ref} className={nodeTooltipClass(layout.columns)} style={layout.columns}>
+        <PassiveTooltipHeader node={node} allocatedMastery={mastery.masteryEffect !== undefined} />
+        {renderNodeBody(props, node, mastery)}
+      </div>
+      <GrantedSkills skills={node.granted_skills} />
+    </>
+  );
+}
+
+function renderContent(props: TreeTooltipProps, layout: NodeTooltipLayout): JSX.Element {
+  if (props.hover.node.kind !== "socket") {
+    return renderNode(props, layout);
+  }
+  if (props.isAllocatedSocket === true) {
+    return renderAllocatedSocket(props);
+  }
+  return renderComparedSocket(props) ?? renderNode(props, layout);
+}
+
+/**
+ * The tooltip of the hovered node, like upstream `PassiveTreeView:AddNodeTooltip`. Like upstream
+ * `Tooltip:Draw`, it stays inside the tree: a tooltip taller than the tree goes into columns.
+ */
+function TreeTooltip(props: TreeTooltipProps): JSX.Element {
+  const tipRef = useRef<HTMLDivElement>(null);
+  const nodeRef = useRef<HTMLDivElement>(null);
+  const { alone, comparedMasteryEffect, masteryEffect, pathLength, preview, tracedNodes } = props;
+  const { node } = props.hover;
+  // The state that sets the node lines. Each value keeps its identity until the lines change.
+  const content = useMemo(
+    () => ({ alone, comparedMasteryEffect, masteryEffect, node, pathLength, preview, tracedNodes }),
+    [alone, comparedMasteryEffect, masteryEffect, node, pathLength, preview, tracedNodes],
+  );
+  const columns = useTooltipColumns(nodeRef, tooltipMaxHeight(props.containerSize), content);
+  const tipSize = useTooltipSize(tipRef, props);
+  const pos = clampTooltipPosition(props.hover.point, tipSize, props.containerSize);
+  return (
+    <div ref={tipRef} className="tree-tooltip-group" role="tooltip" style={pos}>
+      {renderContent(props, { columns, ref: nodeRef })}
     </div>
   );
 }

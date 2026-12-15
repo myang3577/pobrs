@@ -7,9 +7,9 @@
 import type { SidebarRow, SidebarView } from "../backend/types/calcs";
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import type { BaselineStats } from "../stats/stat-delta";
 import type { BuildView } from "../backend/types";
 import { Sidebar } from "./Sidebar";
+import { SidebarWarnings } from "./SidebarWarnings";
 import { createElement } from "react";
 import { demoBuild } from "../backend/mock-demo";
 
@@ -27,16 +27,27 @@ const BASE_ROW: SidebarRow = {
   text: "4,321",
 };
 
-const NO_SIDEBAR: SidebarView = { minion: [], player: [], skill_disabled: false, warnings: [] };
+const NO_SIDEBAR: SidebarView = { minion: null, player: [], skill_disabled: false, warnings: [] };
 
-function renderSidebar(
-  sidebar: Partial<SidebarView>,
-  build: Partial<BuildView> = {},
-  baseline?: BaselineStats,
-): HTMLElement {
+async function noBreakdown(): Promise<undefined> {
+  await Promise.resolve();
+}
+
+function renderSidebar(sidebar: Partial<SidebarView>, build: Partial<BuildView> = {}): HTMLElement {
   const view = { ...demoBuild("poe1", true), ...build, sidebar: { ...NO_SIDEBAR, ...sidebar } };
-  render(createElement(Sidebar, { baseline, build: view, game: "poe1" }));
+  render(
+    createElement(Sidebar, {
+      build: view,
+      buildRevision: 1,
+      game: "poe1",
+      getSidebarBreakdown: noBreakdown,
+    }),
+  );
   return screen.getByRole("complementary", { name: "Build stats" });
+}
+
+function renderWarnings(warnings: readonly string[]): HTMLElement {
+  return render(createElement(SidebarWarnings, { warnings })).container;
 }
 
 function row(sidebar: HTMLElement, key: string): HTMLElement {
@@ -47,21 +58,25 @@ function row(sidebar: HTMLElement, key: string): HTMLElement {
   return found;
 }
 
+/** The text of the headers and the rows of the sidebar, in order. */
+function lines(sidebar: HTMLElement): readonly string[] {
+  return [...sidebar.querySelectorAll("h3, .skill-disabled, dt")].map(
+    (line) => line.textContent ?? "",
+  );
+}
+
 describe("sidebar rows", () => {
-  it("shows the label, value, note, color, and sign of each row", () => {
+  it("shows the label with a colon, value, note, color, and sign of each row in blocks", () => {
     const sidebar = renderSidebar({
       player: [
-        {
-          blocks: [
-            [{ ...BASE_ROW, color: "LIFE" }],
-            [{ ...BASE_ROW, key: "FireResist", negative: true, note: "+12%", text: "-20%" }],
-          ],
-          title: "Pools",
-        },
+        [{ ...BASE_ROW, color: "LIFE" }],
+        [{ ...BASE_ROW, key: "FireResist", negative: true, note: "+12%", text: "-20%" }],
       ],
     });
-    const section = within(sidebar).getByRole("region", { name: "Pools" });
-    expect(section.querySelectorAll("dl")).toHaveLength(2);
+    // Upstream separates the blocks with gaps, without titles.
+    expect(sidebar.querySelectorAll("dl")).toHaveLength(2);
+    expect(sidebar.querySelectorAll("h3")).toHaveLength(0);
+    expect(row(sidebar, "Life").querySelector("dt")?.textContent).toBe("Total Life:");
     expect(row(sidebar, "Life").querySelector("dt")?.dataset["tone"]).toBe("life");
     const values = ["Life", "FireResist"].map((key) => row(sidebar, key).querySelector("dd"));
     expect(values.map((value) => [value?.textContent, value?.dataset["negative"]])).toStrictEqual([
@@ -77,7 +92,7 @@ describe("sidebar rows", () => {
       label: "Galvanic Arrow",
       skill_part: "Combined Average Projectiles",
     };
-    const sidebar = renderSidebar({ player: [{ blocks: [[skill, BASE_ROW]], title: "Offence" }] });
+    const sidebar = renderSidebar({ player: [[skill, BASE_ROW]] });
     const part = row(sidebar, "SkillDPS:0").querySelector(".stat-skill-part");
     expect(part?.textContent).toBe("Combined Average Projectiles");
     expect(row(sidebar, "Life").querySelector(".stat-skill-part")).toBeNull();
@@ -85,65 +100,48 @@ describe("sidebar rows", () => {
 
   it("shows the skill of a best effect on a line under the row, as upstream does", () => {
     const ignite = { ...BASE_ROW, key: "SkillDPS:1", label: "Best Ignite DPS", source: "Arc" };
-    const sidebar = renderSidebar({ player: [{ blocks: [[ignite]], title: "Offence" }] });
-    const lines = [...row(sidebar, "SkillDPS:1").querySelectorAll("dd")].map((line) => [
+    const sidebar = renderSidebar({ player: [[ignite]] });
+    const values = [...row(sidebar, "SkillDPS:1").querySelectorAll("dd")].map((line) => [
       line.className,
       line.textContent,
     ]);
-    expect(lines).toStrictEqual([
+    expect(values).toStrictEqual([
       ["", "4,321"],
       ["stat-skill-source", "from Arc"],
     ]);
   });
 
-  it("puts the sections of a minion before those of the player", () => {
-    const section = { blocks: [[BASE_ROW]], title: "Offence" };
-    const minion = { ...section, blocks: [[{ ...BASE_ROW, key: "Minion.Life" }]] };
-    const sidebar = renderSidebar({ minion: [minion], player: [section] });
-    const names = within(sidebar)
-      .getAllByRole("region")
-      .map((region) => region.getAttribute("aria-label"));
-    expect(names.indexOf("Minion Offence")).toBeLessThan(names.indexOf("Offence"));
+  it("puts the minion under Minion: and the player under Player:, as upstream", () => {
+    const minion = [[{ ...BASE_ROW, key: "Minion.Life" }]];
+    const sidebar = renderSidebar({ minion, player: [[BASE_ROW]], skill_disabled: true });
+    expect(lines(sidebar)).toStrictEqual([
+      "Minion:",
+      "Total Life:",
+      "Player:",
+      "Skill disabled:",
+      "Total Life:",
+    ]);
   });
 
-  it("lists the warnings of the build and a disabled skill", () => {
-    const sidebar = renderSidebar({
-      player: [{ blocks: [[BASE_ROW]], title: "Pools" }],
-      skill_disabled: true,
-      warnings: ["Your unreserved Mana is negative", "Bleed DPS exceeds in game limit"],
-    });
-    const warnings = within(sidebar).getByRole("region", { name: "Build warnings" });
-    expect(within(warnings).getByText("2 warnings")).not.toBeNull();
-    expect(within(warnings).getAllByRole("listitem")).toHaveLength(2);
-    expect(within(sidebar).getByText("Main skill disabled")).not.toBeNull();
-  });
-
-  it("collapses a section", () => {
-    const sidebar = renderSidebar({ player: [{ blocks: [[BASE_ROW]], title: "Pools" }] });
-    const details = within(sidebar).getByRole("region", { name: "Pools" }).querySelector("details");
-    expect(details?.open).toBe(true);
-    const summary = within(sidebar).getByText("Pools");
-    fireEvent.click(summary);
-    expect(details?.open).toBe(false);
+  it("has no Player: header and puts Skill disabled: first without a minion", () => {
+    const sidebar = renderSidebar({ player: [[BASE_ROW]], skill_disabled: true });
+    expect(lines(sidebar)).toStrictEqual(["Skill disabled:", "Total Life:"]);
   });
 });
 
-describe("sidebar changes against a baseline", () => {
-  const rows: SidebarRow[] = [
-    { ...BASE_ROW, key: "ManaCost", lower_is_better: true },
-    { ...BASE_ROW, key: "EffectiveMovementSpeedMod", scale: 100 },
-  ];
+describe("sidebar warnings", () => {
+  it("shows the count, and the warnings on hover", () => {
+    renderWarnings(["Your unreserved Mana is negative", "Low accuracy"]);
+    const count = screen.getByRole("button", { name: "2 Warnings" });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    fireEvent.mouseEnter(count);
+    const tooltip = screen.getByRole("tooltip", { name: "Build warnings" });
+    expect(within(tooltip).getAllByRole("listitem")).toHaveLength(2);
+    fireEvent.mouseLeave(count);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
 
-  it("colors a lower cost as better and scales a modifier", () => {
-    const sidebar = renderSidebar(
-      { player: [{ blocks: [rows], title: "Offence" }] },
-      { stats: { EffectiveMovementSpeedMod: 1.3, ManaCost: 10 } },
-      { EffectiveMovementSpeedMod: 1.2, ManaCost: 20 },
-    );
-    const cost = row(sidebar, "ManaCost").querySelector<HTMLElement>(".stat-delta");
-    expect(cost?.textContent).toBe("-10 (-50%)");
-    expect(cost?.dataset["direction"]).toBe("positive");
-    const speed = row(sidebar, "EffectiveMovementSpeedMod").querySelector(".stat-delta");
-    expect(speed?.textContent).toBe("+10 (+8.3%)");
+  it("shows nothing without warnings", () => {
+    expect(renderWarnings([]).childElementCount).toBe(0);
   });
 });

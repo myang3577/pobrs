@@ -9,7 +9,7 @@ interface CopyActions {
   /** Copies the compared item. `equip` also equips it in the active build. */
   readonly handleCopy: (row: ItemRow, equip: boolean) => void;
   /** Shows the stat changes of "Equip" (`hoverEquipItem` of upstream). */
-  readonly handleEquipHover: (row: ItemRow) => void;
+  readonly handleEquipHover: (row: ItemRow, anchor: HTMLElement) => void;
   readonly handleEquipHoverEnd: () => void;
 }
 
@@ -24,8 +24,8 @@ function CopyButtons({ row, actions }: CopyButtonsProps): JSX.Element | undefine
   if (item === undefined) {
     return undefined;
   }
-  function showEquip(): void {
-    actions.handleEquipHover(row);
+  function showEquip(event: { readonly currentTarget: HTMLElement }): void {
+    actions.handleEquipHover(row, event.currentTarget);
   }
   return (
     <span className="compare-copy-buttons">

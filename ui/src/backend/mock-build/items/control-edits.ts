@@ -22,7 +22,9 @@ import type {
   VariantSlot,
 } from "../../types";
 import { compatibleSlotsForItem, itemCapabilitiesOf } from "../../../header/item-slots";
-import { itemTitleFromRaw } from "../item-pool";
+import { itemNameFromRaw, itemTitleFromRaw } from "../item-pool";
+import { affixSlotLines } from "./affix-matching";
+import { mockSocketLimits } from "./gear-sockets";
 
 function findItemOrThrow(build: BuildView, itemId: number): BuildItemView {
   const item = build.all_items.find((entry) => entry.id === itemId);
@@ -49,6 +51,7 @@ function updateRawById(build: BuildView, itemId: number, nextRaw: string): Build
         }),
         controls,
         craft_state: craftState,
+        name: itemNameFromRaw(nextRaw),
         raw: nextRaw,
         title,
       };
@@ -311,7 +314,10 @@ function formatHeaderLines(state: BuildItemView["craft_state"]): string[] {
 }
 
 function formatPropertyLines(state: BuildItemView["craft_state"]): string[] {
-  const lines = state.influences.map((influence) => `${influence} Item`);
+  const lines = [
+    ...state.influences.map((influence) => `${influence} Item`),
+    ...affixSlotLines(state.affix_slots),
+  ];
   if (state.synthesised) {
     lines.push("Synthesised Item");
   }
@@ -331,13 +337,8 @@ function formatModAndFlagLines(state: BuildItemView["craft_state"]): string[] {
     `Implicits: ${implicits.length}`,
     ...[...implicits, ...explicits].map((mod) => formatTaggedMod(mod.tag, mod.text)),
   ];
-  if (state.twice_corrupted) {
-    lines.push("Twice Corrupted");
-  } else if (state.corrupted) {
+  if (state.corrupted) {
     lines.push("Corrupted");
-  }
-  if (state.mirrored) {
-    lines.push("Mirrored");
   }
   return lines;
 }
@@ -395,11 +396,8 @@ function nextCraftMods(
 }
 
 function validateMockCraftPatch(game: Game, patch: ItemCraftPatch): void {
-  if (game === "poe1" && patch.twice_corrupted !== undefined) {
-    throw new Error("twice corrupted requires PoE 2");
-  }
-  if (game === "poe2" && (patch.influences !== undefined || patch.synthesised !== undefined)) {
-    throw new Error("influences and synthesis require PoE 1");
+  if (game === "poe2" && patch.influences !== undefined) {
+    throw new Error("influences require PoE 1");
   }
   if (patch.influences !== undefined && patch.influences.length > 2) {
     throw new Error("select at most two influences");
@@ -423,13 +421,6 @@ function resolveNullableField(
   return patchValue;
 }
 
-function resolveTwiceCorrupted(prev: boolean, patch: ItemCraftPatch): boolean {
-  if (patch.corrupted === false) {
-    return false;
-  }
-  return patch.twice_corrupted ?? prev;
-}
-
 function resolveCatalystQuality(
   catalyst: string | null,
   prevQuality: number | null,
@@ -447,7 +438,7 @@ function resolveCraftCaps(
   patch: ItemCraftPatch,
 ): ReturnType<typeof itemCapabilitiesOf> {
   const caps = itemCapabilitiesOf({
-    baseName: patch.base_name ?? existing.craft_state.base_name,
+    baseName: existing.craft_state.base_name,
     game,
     raw: existing.raw,
     sockets: patch.sockets ?? existing.craft_state.sockets,
@@ -458,19 +449,25 @@ function resolveCraftCaps(
   return caps;
 }
 
-function updateMockItemCraft(build: BuildView, itemId: number, patch: ItemCraftPatch): BuildView {
+/** A crafting update, with the rarity and the name that an affix craft gives a normal item. */
+interface MockCraftPatch extends ItemCraftPatch {
+  readonly rarity?: string;
+  readonly name?: string;
+}
+
+function updateMockItemCraft(build: BuildView, itemId: number, patch: MockCraftPatch): BuildView {
   validateMockCraftPatch(build.game, patch);
   const existing = findItemOrThrow(build, itemId);
   const prev = existing.craft_state;
   const nextCaps = resolveCraftCaps(build.game, existing, patch);
-  const twiceCorrupted = resolveTwiceCorrupted(prev.twice_corrupted, patch);
   const catalyst = resolveNullableField(patch.catalyst, prev.catalyst);
   const mods = nextCraftMods(build.game, prev.mods, patch);
   const nextState: BuildItemView["craft_state"] = {
     ...nextCaps,
+    affix_slots: prev.affix_slots,
     anoints: parseAnoints(mods),
     base_lines: prev.base_lines,
-    base_name: patch.base_name ?? prev.base_name,
+    base_name: prev.base_name,
     catalyst,
     catalyst_quality: resolveCatalystQuality(
       catalyst,
@@ -478,17 +475,17 @@ function updateMockItemCraft(build: BuildView, itemId: number, patch: ItemCraftP
       patch.catalyst_quality,
     ),
     cluster: prev.cluster,
-    corrupted: twiceCorrupted || (patch.corrupted ?? prev.corrupted),
+    cluster_notable_positions: prev.cluster_notable_positions,
+    corrupted: prev.corrupted,
     foulborn: prev.foulborn,
     influences: patch.influences ?? prev.influences,
-    mirrored: patch.mirrored ?? prev.mirrored,
     mods,
     name: patch.name ?? prev.name,
     quality: patch.quality ?? prev.quality,
     rarity: (patch.rarity ?? prev.rarity).toUpperCase(),
+    socket_limits: mockSocketLimits(build.game, patch.sockets ?? prev.sockets),
     sockets: patch.sockets ?? prev.sockets,
-    synthesised: patch.synthesised ?? prev.synthesised,
-    twice_corrupted: twiceCorrupted,
+    synthesised: prev.synthesised,
   };
   return updateRawById(build, itemId, buildCraftedRaw(nextState));
 }
@@ -515,4 +512,10 @@ function createItemControlMockCommands(
   };
 }
 
-export { createItemControlMockCommands, findItemOrThrow, updateMockItemCraft };
+export {
+  buildCraftedRaw,
+  createItemControlMockCommands,
+  findItemOrThrow,
+  updateMockItemCraft,
+  updateRawById,
+};

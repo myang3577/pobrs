@@ -17,12 +17,18 @@ function row(name: string): HTMLElement {
   return screen.getByRole("group", { name });
 }
 
-function bandit(side: string): HTMLSelectElement {
-  return within(row("Bandit quest:")).getByLabelText<HTMLSelectElement>(side);
+function bandit(side: string): HTMLElement {
+  return within(row("Bandit quest:")).getByRole("combobox", { name: side });
 }
 
 function toggle(name: string, side: string): void {
   fireEvent.click(within(row(name)).getByLabelText(side));
+}
+
+/** The names of `element` and the elements next to it, in order. */
+function siblingNames(element: HTMLElement): readonly (string | null)[] {
+  const children = [...(element.parentElement?.children ?? [])];
+  return children.map((child) => child.getAttribute("aria-label") ?? child.textContent);
 }
 
 describe("config comparison", () => {
@@ -69,12 +75,13 @@ describe("config comparison", () => {
   it("changes the bandit of the compared build only", async () => {
     const client = await renderLoadedPoe1();
     await openConfigView();
-    fireEvent.change(bandit("Compared build"), { target: { value: "Oak" } });
+    fireEvent.click(bandit("Compared build"));
+    fireEvent.click(screen.getByRole("option", { name: "Help Oak" }));
     await vi.waitFor(() => {
-      expect(bandit("Compared build").value).toBe("Oak");
+      expect(bandit("Compared build").textContent).toBe("Help Oak");
     });
     expect(row("Bandit quest:").dataset["differs"]).toBe("true");
-    expect(bandit("Your build").value).toBe("None");
+    expect(bandit("Your build").textContent).toBe("Kill all");
     const active = await currentBuild(client);
     expect(active.bandit).toBeNull();
   });
@@ -87,5 +94,37 @@ describe("config comparison", () => {
     });
     expect(row(FRENZY)).toBeInstanceOf(HTMLElement);
     expect(screen.queryByRole("group", { name: POWER })).toBeNull();
+  });
+
+  it("lays out the header in 2 rows and focuses the search on Ctrl+F", async () => {
+    await renderLoadedPoe1();
+    await openConfigView();
+    const search = screen.getByLabelText("Search config options");
+    expect(siblingNames(search)).toStrictEqual([
+      "Config set:DefaultSet 2",
+      "Copy Config from Compare Build",
+      "Search config options",
+      "Hide Ineligible Configurations",
+    ]);
+    fireEvent.keyDown(document, { ctrlKey: true, key: "f" });
+    expect(document.activeElement).toBe(search);
+  });
+
+  it("shows the sections as boxes that do not collapse", async () => {
+    await renderLoadedPoe1();
+    await openConfigView();
+    const combat = screen.getByRole("region", { name: "When In Combat" });
+    expect([combat.tagName, combat.dataset["column"]]).toStrictEqual(["SECTION", "1"]);
+    expect(combat.closest("details")).toBeNull();
+  });
+
+  it("shows the help of an option on hover of its row", async () => {
+    await renderLoadedPoe1();
+    await openConfigView();
+    const onslaught = row("Do you have Onslaught?");
+    fireEvent.mouseEnter(onslaught);
+    expect(screen.getByRole("tooltip").textContent).toBe("This will enable the Onslaught buff.");
+    fireEvent.mouseLeave(onslaught);
+    expect(screen.queryByRole("tooltip")).toBeNull();
   });
 });

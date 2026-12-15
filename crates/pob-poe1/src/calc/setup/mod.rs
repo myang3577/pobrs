@@ -60,7 +60,7 @@ use passive_tree::{Conquests, RadiusJewels, add_tree_effects, final_node_mods, n
 pub use passive_tree::{
     TimelessConqueror, TimelessJewelKind, TimelessModRef, TimelessNodeChange, TimelessScanError,
     TimelessSeedNode, TimelessSeedScan, TimelessSmallPassives, TreeGeometry, active_ascendancy,
-    fixed_jewel_radii, node_granted_skills, passive_tree_annotations, rolled_legion_lines,
+    jewel_radii, node_granted_skills, passive_tree_annotations, rolled_legion_lines,
     timeless_jewel_kind, timeless_jewel_kinds, timeless_radius_nodes, timeless_radius_nodes_with,
     unsupported_stat_lines,
 };

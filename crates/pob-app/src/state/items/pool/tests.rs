@@ -10,6 +10,20 @@ use crate::{AppError, AppState, compatible_item_slots};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
+/// Sockets jewel `jewel_id` into allocated node 5.
+fn socket_at_node_5(state: &mut AppState, jewel_id: u32) -> TestResult {
+    state.set_tree_jewel(5, Some(jewel_id))?;
+    assert_eq!(doc(state)?.specs[0].sockets.get(&5), Some(&jewel_id));
+    Ok(())
+}
+
+/// Saves `text` over build item `item_id` through the display item, as the Items tab does.
+fn save_item_text(state: &mut AppState, item_id: u32, text: &str) -> Result<u32, AppError> {
+    state.open_build_item(item_id)?;
+    state.set_display_item_text(text)?;
+    state.save_display_item()
+}
+
 const POOL_BUILD_XML: &str = r#"<PathOfBuilding>
 <Build level="72" className="Marauder"/>
 <Tree activeSpec="1"><Spec classId="1" nodes="1,5"/></Tree>
@@ -25,77 +39,6 @@ Coral Ring
 </PathOfBuilding>"#;
 
 #[test]
-fn preview_equip_item_returns_deltas_without_mutating_doc_or_history() -> TestResult {
-    let mut state = state_with(POOL_BUILD_XML)?;
-    state.load_bundle(crate::tests::bundle(Game::Poe1)?);
-    let original_doc = doc(&state)?.clone();
-
-    let preview = state.preview_equip_item(
-        "Belt",
-        "Rarity: RARE\nTitan Cord\nLeather Belt\n+60 to maximum Life\n+30 to Strength",
-    )?;
-
-    assert_eq!(preview.slot, "Belt");
-    assert!(
-        preview
-            .deltas
-            .iter()
-            .any(|delta| delta.stat == "Life" && delta.delta > 0.0),
-        "expected positive Life delta, got {:?}",
-        preview.deltas
-    );
-    assert!(
-        preview
-            .deltas
-            .iter()
-            .any(|delta| delta.stat == "Str" && (delta.delta - 30.0).abs() < 1e-6),
-        "expected +30 Str delta, got {:?}",
-        preview.deltas
-    );
-    assert_eq!(doc(&state)?, &original_doc);
-    assert!(!state.can_undo());
-    assert!(!state.can_redo());
-    Ok(())
-}
-
-#[test]
-fn preview_equip_item_reports_ward_and_validates_inputs() -> TestResult {
-    let mut state = state_with(POOL_BUILD_XML)?;
-    assert!(matches!(
-        state.preview_equip_item("Belt", "Rarity: NORMAL\nLeather Belt"),
-        Err(AppError::BundleNotLoaded(Game::Poe1))
-    ));
-
-    state.load_bundle(crate::tests::bundle(Game::Poe1)?);
-    let ward_preview = state.preview_equip_item(
-        "Helmet",
-        "Rarity: RARE\nRunic Crown\nRunic Crown\nWard: 120\n+50 to Ward",
-    )?;
-    assert!(
-        ward_preview
-            .deltas
-            .iter()
-            .any(|delta| delta.stat == "Ward" && delta.delta > 0.0),
-        "expected Ward delta, got {:?}",
-        ward_preview.deltas
-    );
-
-    assert!(matches!(
-        state.preview_equip_item("", "Rarity: NORMAL\nLeather Belt"),
-        Err(AppError::InvalidInput(_))
-    ));
-    assert!(matches!(
-        state.preview_equip_item("Belt", "   "),
-        Err(AppError::InvalidInput(_))
-    ));
-    assert!(matches!(
-        AppState::new().preview_equip_item("Belt", "Rarity: NORMAL\nLeather Belt"),
-        Err(AppError::NoActiveBuild)
-    ));
-    Ok(())
-}
-
-#[test]
 fn add_update_delete_pool_items_and_jewels_with_undo_redo() -> TestResult {
     let mut state = state_with(POOL_BUILD_XML)?;
 
@@ -105,10 +48,9 @@ fn add_update_delete_pool_items_and_jewels_with_undo_redo() -> TestResult {
     assert_eq!(doc(&state)?.item_sets[0].slots.len(), 1);
 
     // Socket the newly created jewel into allocated node 5, then update it in place.
-    state.set_tree_jewel(5, Some(jewel_id))?;
-    assert_eq!(doc(&state)?.specs[0].sockets.get(&5), Some(&jewel_id));
-
-    state.update_item_by_id(
+    socket_at_node_5(&mut state, jewel_id)?;
+    save_item_text(
+        &mut state,
         jewel_id,
         "Rarity: RARE\nBrood Eye\nCobalt Jewel\n+25 to Strength\n+10 to maximum Life",
     )?;
@@ -149,11 +91,12 @@ fn delete_equipped_item_clears_slot_and_validates_errors() -> TestResult {
         Err(AppError::InvalidInput(_))
     ));
     assert!(matches!(
-        state.update_item_by_id(99, "Rarity: NORMAL\nRing"),
+        state.open_build_item(99),
         Err(AppError::NotFound(_))
     ));
+    state.open_build_item(1)?;
     assert!(matches!(
-        state.update_item_by_id(1, "   "),
+        state.set_display_item_text("   "),
         Err(AppError::InvalidInput(_))
     ));
     assert!(matches!(state.delete_item(99), Err(AppError::NotFound(_))));
@@ -177,137 +120,13 @@ fn several_items_are_deleted_as_one_undo_step() -> TestResult {
     Ok(())
 }
 
-fn single_item_xml(slot: &str, active: bool, body: &str) -> String {
-    format!(
-        r#"<PathOfBuilding>
-<Build level="72" className="Marauder"/>
-<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
-<Items activeItemSet="1">
-  <Item id="1">{body}</Item>
-  <ItemSet id="1"><Slot name="{slot}" itemId="1" active="{active}"/></ItemSet>
-</Items>
-</PathOfBuilding>"#
-    )
-}
-
 #[test]
-fn preview_update_item_text_keeps_inactive_flask_disabled() -> TestResult {
-    let xml = single_item_xml(
-        "Flask 1",
-        false,
-        "Rarity: MAGIC\nGranite Flask\n+1500 to Armour",
-    );
-    let mut state = state_with(&xml)?;
-    state.load_bundle(crate::tests::bundle(Game::Poe1)?);
-    let updated_flask = "Rarity: MAGIC\nGranite Flask\n+1500 to Armour\n+40% to Fire Resistance";
-
-    let update_preview = state.preview_update_item_text("Flask 1", updated_flask)?;
-    assert_eq!(update_preview.slot, "Flask 1");
-    assert!(
-        update_preview.deltas.is_empty(),
-        "inactive flask edit must not apply flask buffs, got {:?}",
-        update_preview.deltas
-    );
-
-    let equip_preview = state.preview_equip_item("Flask 1", updated_flask)?;
-    assert!(
-        equip_preview
-            .deltas
-            .iter()
-            .any(|delta| delta.stat == "Armour" && delta.delta > 0.0),
-        "equipping activates the flask and adds Armour, got {:?}",
-        equip_preview.deltas
-    );
-    assert!(!state.can_undo());
-    Ok(())
-}
-
-#[test]
-fn preview_update_item_text_preserves_mod_ranges_on_quality_edit() -> TestResult {
-    let xml = single_item_xml(
-        "Body Armour",
-        true,
-        "Rarity: RARE\nIron Shell\nPlate Vest\nArmour: 100\nQuality: 0\nImplicits: 0\n\
-         +(20-100) to maximum Life\n<ModRange range=\"1\" id=\"1\"/>",
-    );
-    let mut state = state_with(&xml)?;
-    let mut bundle = crate::tests::bundle(Game::Poe1)?;
-    bundle.data = serde_json::from_value(pob_fixtures::complete_game_data(serde_json::json!({
-        "game": "poe1",
-        "upstream_commit": "test",
-        "gems": [],
-        "skills": [],
-        "bases": [{
-            "implicit_mod_types": [],
-            "name": "Plate Vest",
-            "item_type": "Body Armour",
-            "sub_type": "Armour",
-            "hidden": false, "granted_skills_have_no_reservation": false,
-            "req_level": 1,
-            "req_str": 0,
-            "req_dex": 0,
-            "req_int": 0,
-            "tags": ["body_armour", "armour", "str_armour"],
-            "armour": {
-                "armour_min": 100.0,
-                "armour_max": 100.0,
-                "evasion_min": 0.0,
-                "evasion_max": 0.0,
-                "energy_shield_min": 0.0,
-                "energy_shield_max": 0.0,
-                "ward_min": 0.0,
-                "ward_max": 0.0,
-                "block_chance": 0.0,
-                "movement_penalty": 0.0
-            }
-        }]
-    })))?;
-    state.load_bundle(bundle);
-    let quality_edited = "Rarity: RARE\nIron Shell\nPlate Vest\nArmour: 100\nQuality: 20\n\
-        Implicits: 0\n+(20-100) to maximum Life";
-
-    let update_preview = state.preview_update_item_text("Body Armour", quality_edited)?;
-    assert!(
-        update_preview
-            .deltas
-            .iter()
-            .any(|delta| delta.stat == "Armour" && delta.delta > 0.0),
-        "expected Armour increase from quality, got {:?}",
-        update_preview.deltas
-    );
-    assert!(
-        !update_preview
-            .deltas
-            .iter()
-            .any(|delta| delta.stat == "Life"),
-        "expected ModRange Life roll to be preserved, got {:?}",
-        update_preview.deltas
-    );
-
-    let equip_preview = state.preview_equip_item("Body Armour", quality_edited)?;
-    assert!(
-        equip_preview
-            .deltas
-            .iter()
-            .any(|delta| delta.stat == "Life" && delta.delta < 0.0),
-        "equipping resets ModRange to midpoint and lowers Life, got {:?}",
-        equip_preview.deltas
-    );
-    assert!(matches!(
-        state.preview_update_item_text("Belt", "Rarity: NORMAL\nLeather Belt"),
-        Err(AppError::NotFound(_))
-    ));
-    Ok(())
-}
-
-#[test]
-fn update_item_by_id_unsockets_when_changed_to_non_jewel() -> TestResult {
+fn saved_non_jewel_text_unsockets_the_item() -> TestResult {
     let mut state = state_with(POOL_BUILD_XML)?;
     let jewel_id = state.add_item("Rarity: RARE\nBrood Eye\nCobalt Jewel\n+15 to Strength")?;
-    state.set_tree_jewel(5, Some(jewel_id))?;
-    assert_eq!(doc(&state)?.specs[0].sockets.get(&5), Some(&jewel_id));
-
-    state.update_item_by_id(
+    socket_at_node_5(&mut state, jewel_id)?;
+    save_item_text(
+        &mut state,
         jewel_id,
         "Rarity: RARE\nIron Band\nSteel Ring\n+15 to Strength",
     )?;
@@ -357,23 +176,6 @@ Viridian Jewel
 }
 
 #[test]
-fn preview_equip_into_inactive_weapon_swap_shows_no_change() -> TestResult {
-    let mut state = state_with(POOL_BUILD_XML)?;
-    state.load_bundle(crate::tests::bundle(Game::Poe1)?);
-    let preview = state.preview_equip_item(
-        "Weapon 1 Swap",
-        "Rarity: RARE\nSwap Axe\nVaal Axe\n+80 to maximum Life\n+40 to Strength",
-    )?;
-    assert_eq!(preview.slot, "Weapon 1 Swap");
-    assert!(
-        preview.deltas.is_empty(),
-        "swap slot preview while Weapon Set I is active must show no change, got {:?}",
-        preview.deltas
-    );
-    Ok(())
-}
-
-#[test]
 fn duplicate_and_equip_pool_item_preserve_id_selection_and_history() -> TestResult {
     let xml = POOL_BUILD_XML.replace(
         "<Item id=\"1\">",
@@ -389,13 +191,9 @@ fn duplicate_and_equip_pool_item_preserve_id_selection_and_history() -> TestResu
         state.equip_pool_item(9, "Ring 2"),
         Err(AppError::NotFound(_))
     ));
-    assert!(matches!(
-        state.duplicate_pool_item(9),
-        Err(AppError::NotFound(_))
-    ));
     assert!(!state.can_undo());
 
-    let copy_id = state.duplicate_pool_item(1)?;
+    let copy_id = state.add_item_copy(&original.items[0])?;
     assert_eq!(copy_id, 2);
     let mut expected = original.items[0].clone();
     expected.id = copy_id;

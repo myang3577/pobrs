@@ -17,10 +17,14 @@ test("raises spectres and selects the spectre and its skill", async ({ page }) =
 
   await choices.getByRole("button", { name: "Manage Spectres..." }).click();
   const library = page.getByRole("dialog", { name: "Spectre Library" });
-  await library.getByRole("button", { name: "Add Cinder Wolf" }).click();
-  await library.getByRole("checkbox", { name: "Show All" }).check();
+  const available = library.getByRole("list", { name: "Available monsters" });
+  await available.getByRole("button", { name: "Cinder Wolf" }).click();
+  await expect(library.getByRole("region", { name: "Minion Stats" })).toContainText("Cinder Wolf");
+  await library.getByRole("button", { name: "Add" }).click();
+  await library.getByRole("checkbox", { name: "Show All Spectres:" }).check();
   await library.getByRole("searchbox", { name: "Search monsters" }).fill("stalker");
-  await library.getByRole("button", { name: "Add Bone Stalker" }).click();
+  await available.getByRole("button", { name: "Bone Stalker" }).click();
+  await library.getByRole("button", { name: "Add" }).click();
   await expect(library.getByRole("list", { name: "Monsters in build" })).toContainText(
     "Bone Stalker",
   );
@@ -36,10 +40,8 @@ test("raises spectres and selects the spectre and its skill", async ({ page }) =
 test("searches gems by abbreviation and by tag", async ({ page }) => {
   await openLoadedBuild(page);
   await openTab(page, "Skills");
-  await page.getByRole("checkbox", { name: "Sort gems by DPS" }).uncheck();
-  await page.getByRole("button", { name: "Browse gems for Main" }).click();
-  const gems = page.getByRole("list", { name: "Gems for Main" }).getByRole("listitem");
-  const search = page.getByRole("searchbox", { name: "Search gems for Main" });
+  const search = page.getByRole("combobox", { name: "Gem name for Main" });
+  const gems = page.getByRole("listbox", { name: "Gem name for Main gems" }).getByRole("option");
   await search.fill("st");
   await expect(gems.first()).toContainText("Spectral Throw");
   await search.fill(":spell:-chaining");

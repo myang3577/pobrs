@@ -138,7 +138,8 @@ fn omits_empty_visual_metadata_in_json() -> TestResult {
     assert!(first_node.get("ascendancy_name").is_none());
     assert!(first_node.get("reminder_text").is_none());
     assert!(first_node.get("flavour_text").is_none());
-    assert!(first_node.get("unlock_constraint").is_none());
+    assert!(first_node.get("unlock_ascendancy").is_none());
+    assert!(first_node.get("unlock_nodes").is_none());
     Ok(())
 }
 
@@ -160,14 +161,16 @@ fn forwards_tooltip_text_and_unlock_constraint() -> TestResult {
         ["(Recently refers to the past 4 seconds)"]
     );
     assert_eq!(view.flavour_text, ["Line one", "Line two"]);
-    assert!(view.unlock_constraint);
+    assert_eq!(view.unlock_ascendancy.as_deref(), Some("Oracle"));
+    assert_eq!(view.unlock_nodes, [5571]);
     let json = serde_json::to_value(&graph)?;
     assert_eq!(
         json["nodes"][0]["flavour_text"],
         json!(["Line one", "Line two"])
     );
-    assert_eq!(json["nodes"][0]["unlock_constraint"], json!(true));
-    assert!(json["nodes"][1].get("unlock_constraint").is_none());
+    assert_eq!(json["nodes"][0]["unlock_ascendancy"], json!("Oracle"));
+    assert!(json["nodes"][1].get("unlock_ascendancy").is_none());
+    assert_eq!(json["nodes"][1]["unlock_nodes"], json!([5571]));
     Ok(())
 }
 
@@ -209,7 +212,14 @@ fn tree_with_visual_metadata() -> Result<PassiveTreeData, serde_json::Error> {
                 "icon": "Art/2DArt/SkillIcons/passives/life.png",
                 "inactive_icon": "Art/2DArt/SkillIcons/passives/life_inactive.png",
                 "active_icon": "Art/2DArt/SkillIcons/passives/life_active.png",
-                "active_effect_image": "Art/2DArt/UIImages/InGame/LifeMasteryEffect.png"
+                "active_effect_image": "Art/2DArt/UIImages/InGame/LifeMasteryEffect.png",
+                "contain_jewel_socket": true,
+                "connection_art": "CharacterPlanned",
+                "node_overlay": {
+                    "alloc": "AscendancyFrameNormalAllocated",
+                    "path": "AscendancyFrameNormalCanAllocate",
+                    "unalloc": "AscendancyFrameNormalUnallocated"
+                }
             },
             {
                 "mastery_effect_ids": [], "unlock_nodes": [], "free_allocate": false,
@@ -244,6 +254,15 @@ fn populates_visual_metadata_and_excludes_hidden_group_backgrounds() -> TestResu
         first.active_effect_image.as_deref(),
         Some("Art/2DArt/UIImages/InGame/LifeMasteryEffect.png")
     );
+    assert_eq!(
+        first
+            .node_overlay
+            .as_ref()
+            .map(|overlay| overlay.alloc.as_str()),
+        Some("AscendancyFrameNormalAllocated")
+    );
+    assert!(first.contain_jewel_socket);
+    assert_eq!(first.connection_art.as_deref(), Some("CharacterPlanned"));
     assert_eq!(first.ascendancy_name.as_deref(), Some("Invoker"));
     assert_eq!(
         graph.group_backgrounds,
@@ -348,8 +367,20 @@ fn the_view_marks_unsupported_lines_and_granted_skills() -> TestResult {
     Ok(())
 }
 
+/// The label, inner and outer radius, color, and `increased` flag of each jewel radius.
+fn radius_summary(graph: &TreeGraphView) -> Vec<(&str, f64, f64, &str, bool)> {
+    graph
+        .jewel_radii
+        .iter()
+        .map(|radius| {
+            let (label, color) = (radius.label.as_str(), radius.color.as_str());
+            (label, radius.inner, radius.outer, color, radius.increased)
+        })
+        .collect()
+}
+
 #[test]
-fn tree_viewport_data_sends_fixed_jewel_radii_from_bundle() -> TestResult {
+fn tree_viewport_data_sends_jewel_radii_from_bundle() -> TestResult {
     let state = crate::tests::test_state();
     state
         .lock()?
@@ -357,14 +388,16 @@ fn tree_viewport_data_sends_fixed_jewel_radii_from_bundle() -> TestResult {
     let poe2_graph = state
         .tree_viewport_data(Game::Poe2)?
         .ok_or("missing PoE 2 tree graph")?;
+    let poe2 = radius_summary(&poe2_graph);
+    assert_eq!(poe2.len(), 16);
+    assert_eq!(poe2.first(), Some(&("Small", 0.0, 840.0, "#bb6600", false)));
     assert_eq!(
-        poe2_graph.fixed_jewel_radii,
-        BTreeMap::from([
-            ("Large".to_owned(), 1092.0),
-            ("Medium".to_owned(), 966.0),
-            ("Small".to_owned(), 840.0),
-            ("Very Large".to_owned(), 1260.0),
-        ])
+        poe2.get(4),
+        Some(&("Variable", 546.0, 798.0, "#d35400", false))
+    );
+    assert_eq!(
+        poe2.last(),
+        Some(&("Increased Very Large", 0.0, 1764.0, "#c100ff", true))
     );
 
     state
@@ -374,14 +407,19 @@ fn tree_viewport_data_sends_fixed_jewel_radii_from_bundle() -> TestResult {
         .tree_viewport_data(Game::Poe1)?
         .ok_or("missing PoE 1 tree graph")?;
     assert_eq!(
-        poe1_graph.fixed_jewel_radii,
-        BTreeMap::from([
-            ("Large".to_owned(), 1800.0),
-            ("Massive".to_owned(), 2880.0),
-            ("Medium".to_owned(), 1440.0),
-            ("Small".to_owned(), 960.0),
-            ("Very Large".to_owned(), 2400.0),
-        ])
+        radius_summary(&poe1_graph),
+        [
+            ("Small", 0.0, 960.0, "#bb6600", false),
+            ("Medium", 0.0, 1440.0, "#66ffcc", false),
+            ("Large", 0.0, 1800.0, "#2222cc", false),
+            ("Very Large", 0.0, 2400.0, "#c100ff", false),
+            ("Massive", 0.0, 2880.0, "#0b9300", false),
+            ("Variable", 960.0, 1320.0, "#d35400", false),
+            ("Variable", 1320.0, 1680.0, "#66ffcc", false),
+            ("Variable", 1680.0, 2040.0, "#2222cc", false),
+            ("Variable", 2040.0, 2400.0, "#c100ff", false),
+            ("Variable", 2400.0, 2880.0, "#0b9300", false),
+        ]
     );
     Ok(())
 }

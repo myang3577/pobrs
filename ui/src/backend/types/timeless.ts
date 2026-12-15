@@ -78,6 +78,8 @@ interface TimelessSeedSearchRequest {
   readonly node_distance: number;
   /** Allocated passives that a seed must not replace (Militant Faith, Reclaimed Malevolence). */
   readonly protected_nodes: readonly number[];
+  /** Least total score of a seed (`Total Minimum Weight`). Absent keeps every seed that scores. */
+  readonly total_minimum_weight?: number | undefined;
 }
 
 /** Fallback weights of a jewel type with fixed values (2 to 6) for one power stat. */

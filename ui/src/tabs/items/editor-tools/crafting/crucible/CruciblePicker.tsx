@@ -21,6 +21,7 @@ function useCrucibleNodes(itemId: number): readonly CrucibleNode[] | undefined {
   return useCrucibleQuery(load, JSON.stringify([itemId, source?.revision]));
 }
 
+/** "Add Crucible mod..." and its dialog, for an item that has Crucible nodes. */
 function CruciblePicker({
   itemId,
   disabled,
@@ -38,9 +39,9 @@ function CruciblePicker({
     return undefined;
   }
   return (
-    <div className="craft-subsection">
+    <>
       <button type="button" disabled={disabled} onClick={show}>
-        Add Crucible mod…
+        Add Crucible mod...
       </button>
       {open && (
         <CrucibleDialog
@@ -51,7 +52,7 @@ function CruciblePicker({
           close={close}
         />
       )}
-    </div>
+    </>
   );
 }
 

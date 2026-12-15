@@ -39,6 +39,8 @@ pub struct ComparePowerRow {
     pub per_point: Option<f64>,
     /// Passive node of a tree row.
     pub node_id: Option<u32>,
+    /// Item ID in the compared build of an item row.
+    pub item_id: Option<u32>,
     /// Item rarity of an item row, for example `UNIQUE`.
     pub rarity: Option<String>,
 }

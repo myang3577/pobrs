@@ -7,7 +7,7 @@ import { errorMessage } from "../../../../backend/ipc";
 /** The shared item commands that do not change the build. */
 type SharedItemQueries = Pick<
   SharedItemCommands,
-  "deleteSharedItem" | "listSharedItems" | "shareItem"
+  "deleteSharedItem" | "listSharedItems" | "shareItem" | "shareItemText"
 >;
 
 interface SharedItems {
@@ -15,6 +15,8 @@ interface SharedItems {
   readonly error: string;
   /** Adds a copy of an item of the build to the shared items. */
   readonly handleShare: (itemId: number) => void;
+  /** Adds an item from raw text (e.g. dragged from a database) to the shared items. */
+  readonly handleShareRaw: (rawText: string) => void;
   readonly handleRemove: (id: number) => void;
 }
 
@@ -79,6 +81,9 @@ function useSharedItems(queries: SharedItemQueries, game: Game | undefined): Sha
     },
     handleShare: (itemId) => {
       void change(async () => queries.shareItem(itemId));
+    },
+    handleShareRaw: (rawText) => {
+      void change(async () => queries.shareItemText(rawText));
     },
     items: current.items,
   };

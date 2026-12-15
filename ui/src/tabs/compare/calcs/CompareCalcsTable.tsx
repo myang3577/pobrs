@@ -5,18 +5,25 @@
 /* oxlint-disable react/no-multi-comp */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { CompareCalcRow } from "./calc-rows";
 import type { JSX } from "react";
-import { TextSpans } from "../../calcs/sections/TextSpans";
+import { TextSpans } from "../../calcs/sections/breakdown/TextSpans";
+import { sameRow } from "./breakdown/use-pinned-row";
 
-interface CompareCalcsTableProps {
-  readonly rows: readonly CompareCalcRow[];
-  readonly primaryLabel: string;
-  readonly comparedLabel: string;
-  /** Shows the breakdown of a row. */
+/** The hover and the click of the rows whose breakdown shows (`DrawCalcsTooltip`). */
+interface RowHover {
   readonly onHover: (row: CompareCalcRow) => void;
   readonly onHoverEnd: () => void;
+  /** A click on a row. In PoE 2 it pins the breakdown of the row. */
+  readonly onPin: (row: CompareCalcRow) => void;
+}
+
+interface CompareCalcsTableProps extends RowHover {
+  readonly rows: readonly CompareCalcRow[];
+  /** The pinned row, which has the border of PoE 2. */
+  readonly pinned: CompareCalcRow | undefined;
 }
 
 const NO_VALUE = "-";
@@ -28,58 +35,65 @@ function value(spans: CompareCalcRow["primary"]): JSX.Element {
   return <TextSpans spans={spans} />;
 }
 
-/** The label of a row. Hover or focus on it shows the breakdown of the row (`DrawCalcsTooltip`). */
+/** The label of a row. Focus on it shows the breakdown of the row, and a click pins it. */
 function RowLabel({
   row,
   onHover,
   onHoverEnd,
-}: Pick<CompareCalcsTableProps, "onHover" | "onHoverEnd"> & {
-  readonly row: CompareCalcRow;
-}): JSX.Element {
+  onPin,
+}: RowHover & { readonly row: CompareCalcRow }): JSX.Element {
   if (row.cellId === undefined) {
     return <span>{row.label}</span>;
-  }
-  function show(): void {
-    onHover(row);
   }
   return (
     <button
       type="button"
       className="hover-label"
       onBlur={onHoverEnd}
-      onFocus={show}
-      onMouseEnter={show}
-      onMouseLeave={onHoverEnd}
+      onFocus={() => {
+        onHover(row);
+      }}
+      onClick={(event) => {
+        event.stopPropagation();
+        onPin(row);
+      }}
     >
       {row.label}
     </button>
   );
 }
 
-/** The rows of a part of a section, with the value of the active build, then the other. */
+/**
+ * The rows of a part of a section, with the value of the active build, then the other. A hover
+ * anywhere on a row shows its breakdown, as upstream highlights the whole row.
+ */
 function CompareCalcsTable({
   rows,
-  primaryLabel,
-  comparedLabel,
+  pinned,
   onHover,
   onHoverEnd,
+  onPin,
 }: CompareCalcsTableProps): JSX.Element {
   return (
     <table className="calc-table">
-      <thead>
-        <tr>
-          <th scope="col">
-            <span className="visually-hidden">Stat</span>
-          </th>
-          <th scope="col">{primaryLabel}</th>
-          <th scope="col">{comparedLabel}</th>
-        </tr>
-      </thead>
       <tbody>
         {rows.map((row) => (
-          <tr key={row.label}>
+          <tr
+            key={row.label}
+            data-pinned={sameRow(pinned, row)}
+            onMouseEnter={() => {
+              if (row.cellId !== undefined) {
+                onHover(row);
+              }
+            }}
+            onMouseLeave={onHoverEnd}
+            onClick={(event) => {
+              event.stopPropagation();
+              onPin(row);
+            }}
+          >
             <th scope="row" data-tone={row.color?.toLowerCase()}>
-              <RowLabel row={row} onHover={onHover} onHoverEnd={onHoverEnd} />
+              <RowLabel row={row} onHover={onHover} onHoverEnd={onHoverEnd} onPin={onPin} />
             </th>
             <td>{value(row.primary)}</td>
             <td>{value(row.compared)}</td>
@@ -91,3 +105,4 @@ function CompareCalcsTable({
 }
 
 export { CompareCalcsTable };
+export type { RowHover };

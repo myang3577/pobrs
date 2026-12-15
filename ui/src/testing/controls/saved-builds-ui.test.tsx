@@ -10,6 +10,7 @@
 import {
   POE1_XML,
   POE2_XML,
+  chooseImportMode,
   createDeferred,
   currentBuild,
   currentNotes,
@@ -21,6 +22,7 @@ import {
   closeBuilds,
   deleteSaved,
   openBuilds,
+  openSaved,
   saveAs,
   saveBuildWithNotes,
   savedPaths,
@@ -39,28 +41,31 @@ describe("saved builds modal", () => {
     await saveAs(dialog, "  My build ");
 
     expect(within(dialog).getByLabelText<HTMLInputElement>("Build name").value).toBe("My build");
-    await expect(within(dialog).findByText("(active)")).resolves.toBeInstanceOf(HTMLElement);
+    await expect(
+      within(dialog).findByRole("option", { name: "My build", selected: true }),
+    ).resolves.toBeInstanceOf(HTMLElement);
     await expect(savedPaths(client)).resolves.toStrictEqual(["My build"]);
   });
 
   it("loads a saved build and clears the undo history", async () => {
     const client = await renderApp();
     await saveBuildWithNotes(client, "My build");
-    fireEvent.click(screen.getByRole("button", { name: "New Build" }));
+    await openBuilds();
+    fireEvent.keyDown(document, { ctrlKey: true, key: "n" });
     await vi.waitFor(async () => {
       await expect(currentNotes(client)).resolves.toBe("");
     });
 
     const getBuildSpy = vi.spyOn(client, "getBuildView");
     const dialog = await openBuilds();
-    fireEvent.click(await within(dialog).findByRole("button", { name: "Load My build" }));
+    await openSaved(dialog, "My build");
 
     await vi.waitFor(() => {
       expect(screen.queryByRole("dialog")).toBeNull();
     });
     expect(getBuildSpy).not.toHaveBeenCalled();
     getBuildSpy.mockRestore();
-    openTab("Import/Export");
+    openTab("Import/Export Build");
     await screen.findByText('Loaded saved build "My build".');
     await expect(currentNotes(client)).resolves.toBe("Saved notes");
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Undo" }).disabled).toBe(true);
@@ -72,10 +77,11 @@ describe("saved builds modal", () => {
     const dialog = await openBuilds();
     await saveAs(dialog, "Sorc");
     closeBuilds(dialog);
+    chooseImportMode("new");
     await importBuild(POE1_XML);
 
     const reopened = await openBuilds();
-    fireEvent.click(await within(reopened).findByRole("button", { name: "Load Sorc" }));
+    await openSaved(reopened, "Sorc");
 
     await screen.findByRole("button", { name: "PoE 2", pressed: true });
     const build = await currentBuild(client);
@@ -128,7 +134,7 @@ describe("saved builds modal failures and races", () => {
     vi.spyOn(client, "loadSavedBuild").mockRejectedValue(new Error("corrupt build file"));
     const dialog = await openBuilds();
 
-    fireEvent.click(await within(dialog).findByRole("button", { name: "Load My build" }));
+    await openSaved(dialog, "My build");
 
     const alert = await within(dialog).findByRole("alert");
     expect(alert.textContent).toContain("corrupt build file");
@@ -146,14 +152,11 @@ describe("saved builds modal failures and races", () => {
       return remove(...args);
     });
     const dialog = await openBuilds();
-    const load = await within(dialog).findByRole<HTMLButtonElement>("button", {
-      name: "Load My build",
-    });
-
     await deleteSaved(dialog, "My build");
+    const open = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Open" });
 
     await vi.waitFor(() => {
-      expect(load.disabled).toBe(true);
+      expect(open.disabled).toBe(true);
     });
     gate.resolve("go");
     await within(dialog).findByText("No saved builds.");

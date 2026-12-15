@@ -10,6 +10,8 @@ interface AssetManifestProviderProps {
   readonly game: Game;
   readonly manifest: GameAssetManifest | undefined;
   readonly assetRevision?: number | undefined;
+  /** The passive tree version of the active build. */
+  readonly treeVersion?: string | undefined;
   readonly children?: ReactNode | undefined;
 }
 
@@ -20,11 +22,12 @@ function AssetManifestProvider({
   game,
   manifest,
   assetRevision = INITIAL_REVISION,
+  treeVersion,
   children,
 }: AssetManifestProviderProps): JSX.Element {
   const value = useMemo<AssetManifestContextValue>(
-    () => ({ assetRevision, game, manifest }),
-    [assetRevision, game, manifest],
+    () => ({ assetRevision, game, manifest, treeVersion }),
+    [assetRevision, game, manifest, treeVersion],
   );
   return <AssetManifestContext.Provider value={value}>{children}</AssetManifestContext.Provider>;
 }

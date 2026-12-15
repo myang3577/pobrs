@@ -1,4 +1,4 @@
-import type { SidebarRow, SidebarSection, SidebarView } from "../../types/calcs";
+import type { SidebarBlocks, SidebarRow, SidebarView } from "../../types/calcs";
 import {
   expectArray,
   expectBoolean,
@@ -9,6 +9,7 @@ import {
   invalidResponse,
   parseStringArray,
 } from "../primitives";
+import type { JsonObject } from "../primitives";
 
 function parseRow(value: unknown, command: string): SidebarRow {
   const obj = expectRecord(value, command, "sidebar row");
@@ -34,22 +35,24 @@ function parseBlock(value: unknown, command: string): readonly SidebarRow[] {
   return value.map((row: unknown) => parseRow(row, command));
 }
 
-function parseSection(value: unknown, command: string): SidebarSection {
-  const obj = expectRecord(value, command, "sidebar section");
-  return {
-    blocks: expectArray(obj, "blocks", command).map((block) => parseBlock(block, command)),
-    title: expectString(obj, "title", command),
-  };
+function parseBlocks(obj: JsonObject, field: string, command: string): SidebarBlocks {
+  return expectArray(obj, field, command).map((block) => parseBlock(block, command));
+}
+
+/** The rows of the minion. A build without a minion has none. */
+function parseMinionBlocks(obj: JsonObject, command: string): SidebarBlocks | null {
+  if (obj["minion"] === null) {
+    // oxlint-disable-next-line unicorn/no-null
+    return null;
+  }
+  return parseBlocks(obj, "minion", command);
 }
 
 function parseSidebarView(value: unknown, command: string): SidebarView {
   const obj = expectRecord(value, command, "sidebar");
-  function sections(field: string): readonly SidebarSection[] {
-    return expectArray(obj, field, command).map((section) => parseSection(section, command));
-  }
   return {
-    minion: sections("minion"),
-    player: sections("player"),
+    minion: parseMinionBlocks(obj, command),
+    player: parseBlocks(obj, "player", command),
     skill_disabled: expectBoolean(obj, "skill_disabled", command),
     warnings: parseStringArray(obj, "warnings", command),
   };

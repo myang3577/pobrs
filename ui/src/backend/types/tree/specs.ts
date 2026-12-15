@@ -1,6 +1,7 @@
-// The tree spec list, the spec tooltip, and the preview of one node alone.
+// The tree spec list, the spec tooltip, the preview of one node alone, and the conversion of
+// Tree specs to another tree version.
 
-import type { NodeDiffPreview, StatDelta } from "../index";
+import type { BuildView, NodeDiffPreview, StatDelta } from "../index";
 import type { AllocMode } from "./index";
 
 /** One row of the tree spec list. It needs no calculation. */
@@ -56,6 +57,14 @@ interface TreeSpecCommands {
    * its dependent nodes stay.
    */
   previewNodeAlone: (nodeId: number, weaponSet: AllocMode) => Promise<NodeDiffPreview>;
+  /**
+   * Converts the active spec to the tree `version` (upstream `TreeTab:ConvertToVersion`). The
+   * converted spec goes after the active spec and becomes active; with `keepOriginal` false it
+   * replaces the active spec.
+   */
+  convertTreeSpec: (version: string, keepOriginal: boolean) => Promise<BuildView>;
+  /** Converts each spec of another tree version to `version`. */
+  convertAllTreeSpecs: (version: string) => Promise<BuildView>;
 }
 
 export type { SpecRefund, SpecSwitch, TreeSpecCommands, TreeSpecRow, TreeSpecTooltip };
