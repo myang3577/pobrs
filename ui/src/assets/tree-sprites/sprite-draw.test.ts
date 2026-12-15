@@ -9,17 +9,11 @@
 
 import type { Game, GameAssetManifest, TreeGraphView, TreeNodeView } from "../../backend/types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  loadedSprites,
-  manifestOf,
-  poe1Sprites,
-  poe2Sprites,
-  recordingCanvas,
-  treeNode,
-} from "./sprite-fixtures";
-import type { RecordingCanvas } from "./sprite-fixtures";
+import { loadedSprites, manifestOf, poe1Sprites, poe2Sprites, treeNode } from "./sprite-fixtures";
+import type { RecordingCanvas } from "./recording-canvas";
 import type { TreeSprites } from "./sprite-art";
 import { drawTree } from "../../tree/draw/scene/tree-draw";
+import { recordingCanvas } from "./recording-canvas";
 
 const SIZE = { height: 600, width: 800 };
 const ICON = "Art/2DArt/SkillIcons/passives/2handeddamage.png";

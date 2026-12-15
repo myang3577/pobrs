@@ -7,6 +7,8 @@
 import type { ConnectorAsset, ConnectorState } from "./connector-art";
 import type { Point, ViewTransform } from "../../../tree/tree-geometry";
 import { arcSweep, project } from "../../../tree/tree-geometry";
+import { clipWedge, drawCachedWedge } from "./connector-wedge";
+import { croppedCopy, drawMipImage } from "./connector-mip";
 import { orbitConnectorAsset, orbitIndexForRadius, straightConnectorAsset } from "./connector-art";
 import type { TreeArcView } from "../../../backend/types";
 import type { TreeSprites } from "../sprite-art";
@@ -22,7 +24,8 @@ interface ConnectorDrawInput {
   readonly ends: { readonly from: Point; readonly to: Point };
   readonly arc: TreeArcView | undefined;
   readonly state: ConnectorState;
-  readonly ascendancy: boolean;
+  /** The `PoE` 2 connector art name of the edge. */
+  readonly art: string;
   readonly view: ViewTransform;
 }
 
@@ -74,25 +77,44 @@ function orbitRotationForSegment(segment: ArcSegment): number {
   return (segment.startAngle + segment.endAngle) / 2 - SPRITE_MID_ANGLE;
 }
 
+/**
+ * Draws the tiles of a zoomed-out straight connector, each whole: the last tile is squeezed
+ * instead of cut. The connector is then a few pixels thick, and the squeeze does not show.
+ */
+function drawSmallTiles(
+  ctx: CanvasRenderingContext2D,
+  tile: HTMLCanvasElement,
+  dims: { readonly length: number; readonly thickness: number; readonly tileWidth: number },
+): void {
+  for (let drawn = 0; drawn < dims.length; drawn += dims.tileWidth) {
+    const segWidth = Math.min(dims.tileWidth, dims.length - drawn);
+    ctx.drawImage(tile, drawn, -dims.thickness / 2, segWidth, dims.thickness);
+  }
+}
+
 function drawStraightTiles(
   ctx: CanvasRenderingContext2D,
   asset: ConnectorAsset,
   dims: { readonly length: number; readonly thickness: number; readonly tileWidth: number },
 ): void {
+  const tile = croppedCopy(
+    asset.image,
+    { sh: asset.sh, sw: asset.sw, sx: asset.sx, sy: asset.sy },
+    { dh: dims.thickness, dw: dims.tileWidth, dx: 0, dy: 0 },
+  );
+  if (tile !== undefined) {
+    drawSmallTiles(ctx, tile, dims);
+    return;
+  }
   let drawn = 0;
   while (drawn < dims.length) {
     const segWidth = Math.min(dims.tileWidth, dims.length - drawn);
     const srcWidth = Math.max(1, asset.sw * (segWidth / dims.tileWidth));
-    ctx.drawImage(
+    drawMipImage(
+      ctx,
       asset.image,
-      asset.sx,
-      asset.sy,
-      srcWidth,
-      asset.sh,
-      drawn,
-      -dims.thickness / 2,
-      segWidth,
-      dims.thickness,
+      { sh: asset.sh, sw: srcWidth, sx: asset.sx, sy: asset.sy },
+      { dh: dims.thickness, dw: segWidth, dx: drawn, dy: -dims.thickness / 2 },
     );
     drawn += segWidth;
   }
@@ -121,18 +143,6 @@ function drawStraightConnector(
   ctx.restore();
 }
 
-function clipAnnularWedge(
-  ctx: CanvasRenderingContext2D,
-  wedge: { readonly innerR: number; readonly outerR: number; readonly segment: ArcSegment },
-): void {
-  const { innerR, outerR, segment } = wedge;
-  ctx.beginPath();
-  ctx.arc(0, 0, outerR, segment.startAngle, segment.endAngle, false);
-  ctx.arc(0, 0, innerR, segment.endAngle, segment.startAngle, true);
-  ctx.closePath();
-  ctx.clip();
-}
-
 function drawOrbitSegment(
   ctx: CanvasRenderingContext2D,
   asset: ConnectorAsset,
@@ -144,21 +154,22 @@ function drawOrbitSegment(
   },
 ): void {
   const { center, innerR, outerR, segment } = geom;
+  const draw = {
+    dest: { dh: outerR, dw: outerR, dx: -outerR, dy: -outerR },
+    src: { sh: asset.sh, sw: asset.sw, sx: asset.sx, sy: asset.sy },
+    wedge: {
+      innerShare: innerR / outerR,
+      middle: SPRITE_MID_ANGLE,
+      span: segment.endAngle - segment.startAngle,
+    },
+  };
   ctx.save();
   ctx.translate(center.x, center.y);
-  clipAnnularWedge(ctx, { innerR, outerR, segment });
   ctx.rotate(orbitRotationForSegment(segment));
-  ctx.drawImage(
-    asset.image,
-    asset.sx,
-    asset.sy,
-    asset.sw,
-    asset.sh,
-    -outerR,
-    -outerR,
-    outerR,
-    outerR,
-  );
+  if (!drawCachedWedge(ctx, asset.image, draw)) {
+    clipWedge(ctx, outerR, draw.wedge);
+    drawMipImage(ctx, asset.image, draw.src, draw.dest);
+  }
   ctx.restore();
 }
 
@@ -194,7 +205,7 @@ function drawOrbitEdgeSprite(
     return false;
   }
   const asset = orbitConnectorAsset(sprites, {
-    ascendancy: input.ascendancy,
+    art: input.art,
     orbit,
     state: input.state,
   });
@@ -222,7 +233,7 @@ function drawConnectorSprite(
   if (input.arc !== undefined) {
     return drawOrbitEdgeSprite(ctx, sprites, { ...input, arc: input.arc });
   }
-  const asset = straightConnectorAsset(sprites, input.state, input.ascendancy);
+  const asset = straightConnectorAsset(sprites, input.state, input.art);
   if (asset === undefined) {
     return false;
   }

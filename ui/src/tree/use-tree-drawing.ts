@@ -4,18 +4,17 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { Game, GameAssetManifest, TreeGraphView } from "../backend/types";
+import type { Game, TreeGraphView } from "../backend/types";
 import type { Size, ViewTransform } from "./tree-geometry";
+import { TreeArtContext, useTreeSprites } from "../assets/tree-sprites/tree-art";
+import { isUnseenPathHover, lockedNodes } from "./path/locked-nodes";
 import { resizeBackingStore, useTreeFrameDrawer } from "./draw/scene/canvas-layers";
-import { useContext, useEffect, useMemo, useSyncExternalStore } from "react";
+import { useContext, useEffect, useMemo } from "react";
 import type { DrawState } from "./draw/scene/canvas-layers";
 import type { JewelRadius } from "./draw/jewel-radius";
 import type { RefObject } from "react";
 import type { SpecCompareOverlay } from "./draw/refund";
 import type { TreeAnnotationIndex } from "./draw/annotations";
-import { TreeArtContext } from "../assets/tree-sprites/tree-art";
-import type { TreeSprites } from "../assets/tree-sprites/sprite-art";
-import { spriteSheets } from "../assets/sprite-sheets";
 
 interface TreeDrawing {
   readonly tree: TreeGraphView;
@@ -43,25 +42,6 @@ interface TreeDrawing {
   readonly size: Size;
 }
 
-/**
- * The sprites of the game, and a version that changes when a sheet finishes loading, so the tree
- * redraws with the new art.
- */
-function useTreeSprites(
-  game: Game,
-  manifest: GameAssetManifest | undefined,
-  version: string | undefined,
-): { readonly sprites: TreeSprites | undefined; readonly sheetVersion: number } {
-  const sheetVersion = useSyncExternalStore(spriteSheets.subscribe, spriteSheets.version);
-  const sprites = useMemo((): TreeSprites | undefined => {
-    if (manifest?.game !== game) {
-      return undefined;
-    }
-    return { game, image: (path) => spriteSheets.get(game, path, version), manifest };
-  }, [game, manifest, version]);
-  return { sheetVersion, sprites };
-}
-
 /** The draw state without hover, path, refund, search, and focus. A new state redraws the base. */
 type BaseDrawState = Omit<
   DrawState,
@@ -77,6 +57,12 @@ function useBaseDrawState(drawing: TreeDrawing): BaseDrawState {
   const { sprites, sheetVersion } = useTreeSprites(game, manifest, assetVersion);
   const nodeById = useMemo(() => new Map(tree.nodes.map((node) => [node.id, node])), [tree]);
   const allocatedSet = useMemo(() => new Set(allocated), [allocated]);
+  // The Unseen Path hover shows the nodes that it unlocks, so it draws the base again.
+  const unseenPathHover = isUnseenPathHover(drawing.hoverId, allocatedSet);
+  const locked = useMemo(
+    () => lockedNodes(tree.nodes, allocatedSet, unseenPathHover),
+    [tree, allocatedSet, unseenPathHover],
+  );
   const weaponSets = useMemo(
     () => ({
       set1: new Set(weaponSetNodes[0]),
@@ -95,6 +81,7 @@ function useBaseDrawState(drawing: TreeDrawing): BaseDrawState {
       game,
       graph: tree,
       jewelRadii,
+      locked,
       nodeById,
       power,
       // A loaded sheet changes the version, so the tree redraws with its art.
@@ -103,6 +90,7 @@ function useBaseDrawState(drawing: TreeDrawing): BaseDrawState {
       socketJewels,
       specCompare,
       sprites,
+      unseenPathHover,
       view,
       weaponSets,
     }),
@@ -115,6 +103,7 @@ function useBaseDrawState(drawing: TreeDrawing): BaseDrawState {
       game,
       tree,
       jewelRadii,
+      locked,
       nodeById,
       power,
       sheetVersion,
@@ -122,6 +111,7 @@ function useBaseDrawState(drawing: TreeDrawing): BaseDrawState {
       socketJewels,
       specCompare,
       sprites,
+      unseenPathHover,
       view,
       weaponSets,
     ],

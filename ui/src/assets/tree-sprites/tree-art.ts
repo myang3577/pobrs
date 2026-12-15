@@ -9,12 +9,14 @@ import type {
   TreeJewelSocketView,
   TreeNodeKind,
 } from "../../backend/types";
-import { createContext, useContext, useMemo } from "react";
+import { createContext, useContext, useMemo, useSyncExternalStore } from "react";
 import type { JewelRadiusHighlight } from "../../backend/tree-annotations";
 import { NODE_RADIUS } from "../../tree/tree-geometry";
 import { SPRITE_NODE_RADII } from "./nodes/node-sprites";
+import type { TreeSprites } from "./sprite-art";
 import { assetVersion } from "../asset-url";
 import { socketRadii } from "../../tree/draw/jewel-radius";
+import { spriteSheets } from "../sprite-sheets";
 
 /** What the tree sprites draw with. The tab provides it to the canvas below it. */
 interface TreeArt {
@@ -123,4 +125,23 @@ function useTreeHitOptions(game: Game): {
   return { nodeRadii: NODE_RADIUS, skipHiddenClassStarts: false };
 }
 
-export { TreeArtContext, useJewelRadii, useTreeArt, useTreeHitOptions };
+/**
+ * The sprites of the game, and a version that changes when a sheet finishes loading, so the tree
+ * redraws with the new art.
+ */
+function useTreeSprites(
+  game: Game,
+  manifest: GameAssetManifest | undefined,
+  version: string | undefined,
+): { readonly sprites: TreeSprites | undefined; readonly sheetVersion: number } {
+  const sheetVersion = useSyncExternalStore(spriteSheets.subscribe, spriteSheets.version);
+  const sprites = useMemo((): TreeSprites | undefined => {
+    if (manifest?.game !== game) {
+      return undefined;
+    }
+    return { game, image: (path) => spriteSheets.get(game, path, version), manifest };
+  }, [game, manifest, version]);
+  return { sheetVersion, sprites };
+}
+
+export { TreeArtContext, useJewelRadii, useTreeArt, useTreeHitOptions, useTreeSprites };

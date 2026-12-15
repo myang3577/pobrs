@@ -7,6 +7,7 @@
 import type { Point, ViewTransform } from "../../../tree/tree-geometry";
 import type { TreeArcView, TreeNodeView } from "../../../backend/types";
 import { arcIndex, arcKey, project } from "../../../tree/tree-geometry";
+import { connectionArt, connectorState } from "./connector-art";
 import { isCrossAscendancyEdge, isEdgeVisible } from "../../../tree/draw/edges/edge-cull";
 import { joinsPathStart, mustStrokeEdge, overlayKind } from "./edge-routing";
 import type { ConnectorState } from "./connector-art";
@@ -15,7 +16,6 @@ import type { TreeEdge } from "../../../tree/draw/edges/edge-index";
 import type { TreeSprites } from "../sprite-art";
 import { WEAPON_SET_COLORS } from "../../../tree/draw/weapon-sets";
 import { addSegment } from "./connector-segment";
-import { connectorState } from "./connector-art";
 import { drawConnectorSprite } from "./connector-draw";
 import { edgesTouching } from "../../../tree/draw/edges/edge-index";
 
@@ -29,7 +29,7 @@ interface EdgeColors {
 interface QueuedConnector {
   readonly ends: { readonly from: Point; readonly to: Point };
   readonly arc: TreeArcView | undefined;
-  readonly ascendancy: boolean;
+  readonly art: string;
   readonly state: ConnectorState;
 }
 
@@ -75,7 +75,7 @@ function routeStandardEdge(buckets: EdgeBuckets, state: EdgeDrawState, edge: Vis
   }
   buckets.sprites[connState].push({
     arc: edge.arc,
-    ascendancy: edge.from.ascendancy || edge.to.ascendancy,
+    art: connectionArt(edge.from, edge.to),
     ends: edge.ends,
     state: connState,
   });
@@ -90,7 +90,7 @@ function placePreviewEdge(buckets: EdgeBuckets, state: EdgeDrawState, edge: Visi
   }
   buckets.sprites.Intermediate.push({
     arc: edge.arc,
-    ascendancy: edge.from.ascendancy || edge.to.ascendancy,
+    art: connectionArt(edge.from, edge.to),
     ends: edge.ends,
     state: "Intermediate",
   });
@@ -117,6 +117,18 @@ function placeVisibleEdge(
   addSegment(buckets[overlay], edge.ends, edge.arc, state.view);
 }
 
+/**
+ * Whether the edge draws. Upstream draws no edge between the main tree and an ascendancy, and no
+ * connector to a node whose unlock constraint is unmet.
+ */
+function isShownEdge(state: EdgeDrawState, from: TreeNodeView, to: TreeNodeView): boolean {
+  return (
+    !isCrossAscendancyEdge(from, to) &&
+    state.locked?.has(from.id) !== true &&
+    state.locked?.has(to.id) !== true
+  );
+}
+
 function addEdge(
   buckets: EdgeBuckets,
   state: EdgeDrawState,
@@ -126,7 +138,7 @@ function addEdge(
 ): boolean {
   const from = state.nodeById.get(edge[0]);
   const to = state.nodeById.get(edge[1]);
-  if (from === undefined || to === undefined || isCrossAscendancyEdge(from, to)) {
+  if (from === undefined || to === undefined || !isShownEdge(state, from, to)) {
     return joined;
   }
   const ends = { from: project(state.view, from), to: project(state.view, to) };
@@ -185,7 +197,7 @@ function flushSpriteLayer(
   for (const item of items) {
     const drawn = drawConnectorSprite(ctx, sprites, {
       arc: item.arc,
-      ascendancy: item.ascendancy,
+      art: item.art,
       ends: item.ends,
       state: item.state,
       view: fallback.view,

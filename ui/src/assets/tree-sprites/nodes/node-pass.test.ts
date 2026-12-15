@@ -6,16 +6,11 @@
 
 import { describe, expect, it } from "vitest";
 import { hoveredNameNodes, nodeArtInput } from "./node-pass";
-import {
-  loadedSprites,
-  manifestOf,
-  poe2Sprites,
-  recordingCanvas,
-  treeNode,
-} from "../sprite-fixtures";
+import { loadedSprites, manifestOf, poe2Sprites, treeNode } from "../sprite-fixtures";
 import type { DrawState } from "../../../tree/draw/scene/tree-draw";
 import type { Game } from "../../../backend/types";
 import { drawTreeOverlay } from "../../../tree/draw/scene/tree-layers";
+import { recordingCanvas } from "../recording-canvas";
 
 const ICON = "Art/2DArt/SkillIcons/passives/LightningDamagenode.png";
 const NODES = [

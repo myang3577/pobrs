@@ -11,17 +11,13 @@ import type { SpecCompareOverlay } from "../../../tree/draw/refund";
 import type { TreeSprites } from "../sprite-art";
 import type { WeaponSetNodes } from "../../../tree/draw/weapon-sets";
 
-/**
- * Below this zoom, a connector sprite is only 1 to 3 pixels wide, so the edges draw as batched
- * strokes. Each orbit sprite needs a clip, and thousands of clips stall `WebKit` canvases.
- */
-const CONNECTOR_SPRITE_MIN_SCALE = 0.18;
-
 /** The slice of tree draw state needed to render edges and connectors. */
 interface EdgeDrawState {
   readonly graph: TreeGraphView;
   readonly nodeById: ReadonlyMap<number, TreeNodeView>;
   readonly allocated: ReadonlySet<number>;
+  /** The nodes whose unlock constraint is unmet. Upstream does not draw them. */
+  readonly locked?: ReadonlySet<number> | undefined;
   readonly path: ReadonlySet<number>;
   readonly pathStart: number | undefined;
   readonly refund?: ReadonlySet<number> | undefined;
@@ -85,7 +81,6 @@ function overlayKind(state: EdgeDrawState, from: number, to: number, joined: boo
 function mustStrokeEdge(state: EdgeDrawState, fromId: number, toId: number): boolean {
   return (
     state.sprites === undefined ||
-    state.view.scale < CONNECTOR_SPRITE_MIN_SCALE ||
     isRefundEdge(state, fromId, toId) ||
     isCompareEdge(state.specCompare, fromId, toId)
   );

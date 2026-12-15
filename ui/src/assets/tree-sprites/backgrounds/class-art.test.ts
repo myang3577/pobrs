@@ -2,15 +2,10 @@
 /* oxlint-disable eslint/id-length, eslint/no-magic-numbers */
 
 import { describe, expect, it } from "vitest";
-import {
-  loadedSprites,
-  manifestOf,
-  poe2Sprites,
-  recordingCanvas,
-  treeNode,
-} from "../sprite-fixtures";
+import { loadedSprites, manifestOf, poe2Sprites, treeNode } from "../sprite-fixtures";
 import type { GameAssetManifest } from "../../../backend/types";
 import { drawPoe2ClassArt } from "./class-art";
+import { recordingCanvas } from "../recording-canvas";
 
 const SIZE = { height: 600, width: 800 };
 
