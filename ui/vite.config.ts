@@ -3,6 +3,8 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   build: {
+    // Keep bundled fonts as external files so the `default-src 'self'` CSP never blocks data: URLs.
+    assetsInlineLimit: 0,
     rolldownOptions: {
       output: {
         codeSplitting: {

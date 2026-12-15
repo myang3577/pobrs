@@ -26,6 +26,10 @@
   background: var(--panel);
 }
 
+.notes-text:focus-within {
+  border-color: var(--accent-line);
+}
+
 /* The text area lies over the colored text. As upstream, neither wraps the lines. */
 .notes-text > pre,
 .notes-text > textarea {
@@ -34,6 +38,7 @@
   padding: 0.5rem;
   overflow: hidden;
   border: 0;
+  box-shadow: none;
   background: transparent;
   color: #fff;
   font: inherit;
@@ -42,6 +47,11 @@
   resize: none;
   tab-size: 4;
   white-space: pre;
+}
+
+.notes-text > textarea:hover,
+.notes-text > textarea:focus {
+  box-shadow: none;
 }
 
 .notes-text > textarea {

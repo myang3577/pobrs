@@ -163,11 +163,11 @@ describe("gem row", () => {
   });
 });
 
-/** The frame and text colors of the quality of a Cleave gem. */
+/** The frame width, frame color, and text color of the quality of a Cleave gem. */
 function qualityColors(game: Game, color: GemColor, matchesSocket: boolean): string[] {
   renderGem({ ...plainGem("Cleave"), color }, game, matchesSocket);
   const style = getComputedStyle(screen.getByLabelText("Quality of Cleave"));
-  return [style.borderTopColor, style.color];
+  return [style.borderTopWidth, style.borderTopColor, style.color];
 }
 
 // Vitest does not load CSS imports, so these tests add the style sheets to the document.
@@ -189,16 +189,25 @@ describe("gem quality frame", () => {
 
   // Only a PoE 1 gem in a socket of its color has a frame of that color. The text keeps its color.
   it.each([
-    { color: "str", frame: "rgb(224, 85, 85)", game: "poe1", match: true },
-    { color: "dex", frame: "rgb(85, 204, 102)", game: "poe1", match: true },
-    { color: "int", frame: "rgb(102, 153, 255)", game: "poe1", match: true },
-    { color: "str", frame: "rgb(50, 56, 71)", game: "poe1", match: false },
-    { color: "str", frame: "rgb(50, 56, 71)", game: "poe2", match: true },
+    { color: "str", frame: "rgb(224, 85, 85)", game: "poe1", match: true, width: "1px" },
+    { color: "dex", frame: "rgb(85, 204, 102)", game: "poe1", match: true, width: "1px" },
+    { color: "int", frame: "rgb(102, 153, 255)", game: "poe1", match: true, width: "1px" },
+    { color: "str", frame: "rgb(237, 237, 238)", game: "poe1", match: false, width: "0px" },
+    { color: "str", frame: "rgb(237, 237, 238)", game: "poe2", match: true, width: "0px" },
   ] as const)("frames the quality of a $game $color gem (socket match: $match)", (row) => {
     expect(qualityColors(row.game, row.color, row.match)).toStrictEqual([
+      row.width,
       row.frame,
-      "rgb(221, 225, 234)",
+      "rgb(237, 237, 238)",
     ]);
+  });
+
+  it("shows a focus underline on a socket-matched PoE 1 gem quality input", () => {
+    renderGem({ ...plainGem("Cleave"), color: "str" }, "poe1", true);
+    const quality = screen.getByLabelText("Quality of Cleave");
+    expect(getComputedStyle(quality).boxShadow).toBe("none");
+    quality.focus();
+    expect(getComputedStyle(quality).boxShadow).toBe("rgb(237, 237, 238) 0px -2px inset");
   });
 });
 
