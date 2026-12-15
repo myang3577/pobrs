@@ -7,6 +7,7 @@
 import type { Point, ViewTransform } from "../../../tree/tree-geometry";
 import type { TreeArcView, TreeNodeView } from "../../../backend/types";
 import { arcIndex, arcKey, project } from "../../../tree/tree-geometry";
+import { beginConnectorPass, drawConnectorSprite } from "./connector-draw";
 import { connectionArt, connectorState } from "./connector-art";
 import { isCrossAscendancyEdge, isEdgeVisible } from "../../../tree/draw/edges/edge-cull";
 import { joinsPathStart, mustStrokeEdge, overlayKind } from "./edge-routing";
@@ -16,7 +17,6 @@ import type { TreeEdge } from "../../../tree/draw/edges/edge-index";
 import type { TreeSprites } from "../sprite-art";
 import { WEAPON_SET_COLORS } from "../../../tree/draw/weapon-sets";
 import { addSegment } from "./connector-segment";
-import { drawConnectorSprite } from "./connector-draw";
 import { edgesTouching } from "../../../tree/draw/edges/edge-index";
 
 /** The colors used for fallback and overlay edge strokes. */
@@ -223,6 +223,7 @@ function drawTreeEdges(
   state: EdgeDrawState,
   colors: EdgeColors,
 ): void {
+  beginConnectorPass();
   const buckets = collectEdges(state, state.graph.edges, "all");
   const { sprites, view } = state;
   flushSpriteLayer(ctx, sprites, buckets.sprites.Normal, { path: buckets.plain, view });
@@ -247,6 +248,7 @@ function drawPathEdges(
   if (state.path.size === 0) {
     return new Set();
   }
+  beginConnectorPass();
   const buckets = collectEdges(state, edgesTouching(state.graph, state.path), "preview");
   const { sprites, view } = state;
   flushSpriteLayer(ctx, sprites, buckets.sprites.Intermediate, { path: buckets.preview, view });

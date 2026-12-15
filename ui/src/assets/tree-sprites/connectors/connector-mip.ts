@@ -39,8 +39,8 @@ const MAX_LEVEL = 6;
 const HALF = 2;
 
 /**
- * A connector that draws from a smaller copy draws from a cached canvas of its own part: `WebKit`
- * copies the source of each partial canvas draw, which costs more than the draw.
+ * A straight connector that draws from a smaller copy draws from a cached canvas of its own part:
+ * `WebKit` copies the source of each partial canvas draw, which costs more than the draw.
  */
 const MIN_CACHED_LEVEL = 1;
 
@@ -50,9 +50,19 @@ const copies = new WeakMap<HTMLImageElement, (HTMLCanvasElement | undefined)[]>(
 /** The parts cut from each copy, by part. */
 const crops = new WeakMap<CanvasImageSource, Map<string, HTMLCanvasElement | undefined>>();
 
-/** The device pixels for each CSS pixel. */
+/**
+ * The device pixels for each CSS pixel, read once for each edge pass: a read for each connector
+ * costs several milliseconds a frame in Chromium.
+ */
+const pixelRatio = { value: 1 };
+
+/** Reads the device pixel ratio for the connectors that draw next. */
+function refreshDeviceRatio(): void {
+  pixelRatio.value = globalThis.devicePixelRatio ?? 1;
+}
+
 function deviceRatio(): number {
-  return globalThis.devicePixelRatio ?? 1;
+  return pixelRatio.value;
 }
 
 /** A canvas of `width` by `height` pixels and its context. Undefined without a 2D canvas. */
@@ -195,5 +205,5 @@ function drawMipImage(
   ctx.drawImage(source, rect.sx, rect.sy, rect.sw, rect.sh, dest.dx, dest.dy, dest.dw, dest.dh);
 }
 
-export { MIN_CACHED_LEVEL, croppedCopy, deviceRatio, drawMipImage, mipPart, newCanvas };
+export { croppedCopy, deviceRatio, drawMipImage, mipPart, newCanvas, refreshDeviceRatio };
 export type { CanvasRect, ImageRect, MipPart };

@@ -8,7 +8,7 @@ import type { ConnectorAsset, ConnectorState } from "./connector-art";
 import type { Point, ViewTransform } from "../../../tree/tree-geometry";
 import { arcSweep, project } from "../../../tree/tree-geometry";
 import { clipWedge, drawCachedWedge } from "./connector-wedge";
-import { croppedCopy, drawMipImage } from "./connector-mip";
+import { croppedCopy, drawMipImage, refreshDeviceRatio } from "./connector-mip";
 import { orbitConnectorAsset, orbitIndexForRadius, straightConnectorAsset } from "./connector-art";
 import type { TreeArcView } from "../../../backend/types";
 import type { TreeSprites } from "../sprite-art";
@@ -221,6 +221,11 @@ function drawOrbitEdgeSprite(
   return true;
 }
 
+/** Prepares the connector draws of one pass over the edges. */
+function beginConnectorPass(): void {
+  refreshDeviceRatio();
+}
+
 /**
  * Draws a passive tree edge using its exported connector sprite when available.
  * Returns `false` when the sprite is missing or pending so the caller can fall back to strokes.
@@ -241,4 +246,4 @@ function drawConnectorSprite(
   return true;
 }
 
-export { arcSegments, drawConnectorSprite, orbitRotationForSegment };
+export { arcSegments, beginConnectorPass, drawConnectorSprite, orbitRotationForSegment };

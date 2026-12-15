@@ -8,11 +8,11 @@
 /* oxlint-disable typescript/no-unsafe-type-assertion */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { drawMipImage, refreshDeviceRatio } from "./connector-mip";
 import { manifestOf, poe2Sprites } from "../sprite-fixtures";
 import type { RecordingCanvas } from "../recording-canvas";
 import type { TreeSprites } from "../sprite-art";
 import { drawConnectorSprite } from "./connector-draw";
-import { drawMipImage } from "./connector-mip";
 import { recordingCanvas } from "../recording-canvas";
 
 /** A canvas made by the caches, with the recording of its context. */
@@ -33,6 +33,7 @@ function fakeCanvas(): FakeCanvas {
 beforeEach(() => {
   made.length = 0;
   vi.stubGlobal("devicePixelRatio", 1);
+  refreshDeviceRatio();
   vi.stubGlobal("document", {
     createElement: (): FakeCanvas => {
       const canvas = fakeCanvas();

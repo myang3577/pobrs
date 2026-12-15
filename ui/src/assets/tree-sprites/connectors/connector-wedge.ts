@@ -5,7 +5,7 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { CanvasRect, ImageRect, MipPart } from "./connector-mip";
-import { MIN_CACHED_LEVEL, deviceRatio, mipPart, newCanvas } from "./connector-mip";
+import { deviceRatio, mipPart, newCanvas } from "./connector-mip";
 
 /** The part of an orbit sprite that one arc shows: an annular sector around the sprite middle. */
 interface Wedge {
@@ -71,7 +71,7 @@ function wedgeOf(part: MipPart, wedge: Wedge): HTMLCanvasElement | undefined {
 /**
  * Draws the sector `wedge` of a part of an orbit sprite at `dest`, from a cached cut copy and
  * without a clip: thousands of clips stall `WebKit` canvases. Returns `false` when the arc draws
- * from the full art or large: the caller then clips.
+ * large: few arcs then show, and the caller clips.
  */
 function drawCachedWedge(
   ctx: CanvasRenderingContext2D,
@@ -80,7 +80,7 @@ function drawCachedWedge(
 ): boolean {
   const part = mipPart(image, draw.src, draw.dest);
   const size = Math.max(Math.abs(draw.dest.dw), Math.abs(draw.dest.dh)) * deviceRatio();
-  if (part.level < MIN_CACHED_LEVEL || size > MAX_CACHED_PX) {
+  if (size > MAX_CACHED_PX) {
     return false;
   }
   const canvas = wedgeOf(part, draw.wedge);
