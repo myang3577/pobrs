@@ -59,7 +59,7 @@ function PreviewGearRow({ entry, isPreviewed, onHide, onShow }: PreviewGearRowPr
         onFocus={handleShow}
         onBlur={handleHide}
       >
-        {entry.title}
+        {entry.name}
       </button>
       {isPreviewed && (
         <div id={tooltipId} className="preview-item-tooltip" role="tooltip">
@@ -67,7 +67,7 @@ function PreviewGearRow({ entry, isPreviewed, onHide, onShow }: PreviewGearRowPr
             raw={entry.raw}
             base={entry.craftState}
             itemId={entry.itemId}
-            label={entry.title}
+            label={entry.name}
           />
         </div>
       )}

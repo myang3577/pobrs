@@ -103,7 +103,7 @@ describe("preview tab", () => {
   it("renders Gear with rarity colors and hover item card", async () => {
     await renderLoadedPoe1();
     const gear = within(openPreviewPanel()).getByRole("region", { name: "Gear" });
-    const ringButton = within(gear).getByRole("button", { name: "Doom Bite — Steel Ring" });
+    const ringButton = within(gear).getByRole("button", { name: "Doom Bite, Steel Ring" });
 
     expect(ringButton.className).toContain("item-card-rare");
     fireEvent.mouseEnter(ringButton);

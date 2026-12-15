@@ -31,7 +31,7 @@ const ROUNDING_PX = 1;
 
 async function expectPreviewLoadout(panel: Locator): Promise<void> {
   const gear = panel.getByRole("region", { name: "Gear" });
-  const ring = gear.getByRole("button", { name: "Doom Bite — Steel Ring" });
+  const ring = gear.getByRole("button", { name: "Doom Bite, Steel Ring" });
   await expect(ring).toBeVisible();
   await ring.hover();
   await expect(gear.getByRole("tooltip")).toContainText("+10 to Strength");
