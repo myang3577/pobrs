@@ -1,5 +1,5 @@
 // Test fixtures mirror Rust SpriteRect fields (`x`, `y`, `w`, `h`) and Option::None `null`.
-/* oxlint-disable eslint/id-length, eslint/no-magic-numbers, unicorn/no-null */
+/* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
 import { describe, expect, it } from "vitest";
 import { imageSrcs, withManifest } from "./resolvers/test-helpers";
@@ -40,13 +40,8 @@ const POE2_MANIFEST: GameAssetManifest = {
   game: "poe2",
   gem_backgrounds: {},
   gem_icons: {},
-  tree_sprites: {
-    oils: {
-      Guilt: { h: 108, sheet: "tree/oils_108_108.png", w: 108, x: 0, y: 0 },
-      Ire: { h: 108, sheet: "tree/oils_108_108.png", w: 108, x: 108, y: 0 },
-    },
-  },
-  tree_version: "0_5",
+  tree_sprites: {},
+  tree_version: "1_0",
   ui_icons: {
     fractureditemsymbol: "ui/fractureditemsymbol.png",
     itemsseparatorrare: "ui/itemsseparatorrare.png",
@@ -195,7 +190,7 @@ describe("treeTooltip and oil recipe UI art", () => {
     );
   });
 
-  it("renders PoE 2 distilled emotion sprite icons while preserving recipe text", () => {
+  it("renders PoE 2 distilled emotions as text, as the 1.0 tree has no emotion art", () => {
     const { container } = withManifest(
       "poe2",
       POE2_MANIFEST,
@@ -204,6 +199,6 @@ describe("treeTooltip and oil recipe UI art", () => {
       </span>,
     );
     expect(screen.getByLabelText("Anoint recipe").textContent).toBe("Ire • Guilt");
-    expect(container.querySelectorAll(".sprite-icon.oil-recipe-icon")).toHaveLength(2);
+    expect(container.querySelectorAll(".oil-recipe-icon")).toHaveLength(0);
   });
 });

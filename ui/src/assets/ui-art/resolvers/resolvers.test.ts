@@ -8,7 +8,7 @@ import { resolveGemBackground, resolveGemIcon } from "./gem-art";
 import { resolveItemFlankingBadges, resolveItemHeaderArt } from "./item-art";
 import { resolveSlotIconCandidates, resolveSlotIconUrl } from "./slot-art";
 import type { AssetManifestContextValue } from "./asset-context-state";
-import { resolveOilArt } from "./oil-art";
+import { resolveOilIconUrl } from "./oil-art";
 import { resolvePassiveHeaderKeys } from "./passive-header-art";
 
 function makeRect(sheet: string, left: number, size = 64): SpriteRect {
@@ -68,11 +68,7 @@ const POE1_MANIFEST: GameAssetManifest = {
 };
 
 const POE2_MANIFEST: GameAssetManifest = {
-  ascendancy_portraits: {
-    blood_mage: "ascendants/blood_mage.png",
-    smith_of_kitava: "ascendants/smith_of_kitava.png",
-    witch: "ascendants/witch.png",
-  },
+  ascendancy_portraits: {},
   extra_images: [],
   game: "poe2",
   gem_backgrounds: {
@@ -98,13 +94,8 @@ const POE2_MANIFEST: GameAssetManifest = {
     IceStrikePlayer: "Art/2DArt/SkillIcons/MonkIceStrike.dds",
     SupportDangerousResolvePlayer: "Art/2DItems/Gems/New/NewSupport/DangerousResolveSupportGem.dds",
   },
-  tree_sprites: {
-    oils: {
-      Ire: makeRect("tree/oils_108_108.png", 108, 108),
-      Paranoia: makeRect("tree/oils_108_108.png", 216, 108),
-    },
-  },
-  tree_version: "0_5",
+  tree_sprites: {},
+  tree_version: "1_0",
   ui_icons: {
     ...sliceSet("notablepassiveheader"),
     ...sliceSet("oraclenotablepassiveheader"),
@@ -178,24 +169,15 @@ describe("slot icon resolution", () => {
 });
 
 describe("oil and portrait resolution", () => {
-  it("resolves PoE 1 oil ONGs and PoE 2 distilled emotion sprites", () => {
-    expect(resolveOilArt(POE1_ASSETS, "Clear Oil")).toStrictEqual({
-      kind: "image",
-      url: "pobrs-asset://localhost/poe1/ui/oils/ClearOil.png?v=abc123",
-    });
-    expect(resolveOilArt(POE1_ASSETS, "GoldenOil")).toStrictEqual({
-      kind: "image",
-      url: "pobrs-asset://localhost/poe1/ui/oils/GoldenOil.png?v=abc123",
-    });
-    expect(resolveOilArt(POE2_ASSETS, "Distilled Ire")).toStrictEqual({
-      kind: "sprite",
-      rect: POE2_MANIFEST.tree_sprites["oils"]?.["Ire"],
-    });
-    expect(resolveOilArt(POE2_ASSETS, "Paranoia")).toStrictEqual({
-      kind: "sprite",
-      rect: POE2_MANIFEST.tree_sprites["oils"]?.["Paranoia"],
-    });
-    expect(resolveOilArt(NO_ASSETS, "Golden Oil")).toBeUndefined();
+  it("resolves PoE 1 oil ONGs, and no art for PoE 2 distilled emotions", () => {
+    expect(resolveOilIconUrl(POE1_ASSETS, "Clear Oil")).toBe(
+      "pobrs-asset://localhost/poe1/ui/oils/ClearOil.png?v=abc123",
+    );
+    expect(resolveOilIconUrl(POE1_ASSETS, "GoldenOil")).toBe(
+      "pobrs-asset://localhost/poe1/ui/oils/GoldenOil.png?v=abc123",
+    );
+    expect(resolveOilIconUrl(POE2_ASSETS, "Distilled Ire")).toBeUndefined();
+    expect(resolveOilIconUrl(NO_ASSETS, "Golden Oil")).toBeUndefined();
   });
 });
 
