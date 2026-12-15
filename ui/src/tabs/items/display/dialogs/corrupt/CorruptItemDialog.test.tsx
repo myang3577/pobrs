@@ -147,7 +147,15 @@ describe("corruptButton and CorruptItemDialog", () => {
       options: poe1CorruptOptions(),
       title: "Corrupt Item",
     });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Roll Ranges" }));
+    const tabs = within(within(dialog).getByRole("tablist", { name: "Corrupt mode" })).getAllByRole(
+      "tab",
+    );
+    expect(tabs.map((tab) => [tab.textContent, tab.getAttribute("aria-selected")])).toStrictEqual([
+      ["Implicits", "true"],
+      ["Roll Ranges", "false"],
+    ]);
+    fireEvent.click(within(dialog).getByRole("tab", { name: "Roll Ranges" }));
+    expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toStrictEqual(["false", "true"]);
     fireEvent.change(within(dialog).getByRole("slider"), { target: { value: "122" } });
     expect(within(dialog).getByText("1.22")).toBeDefined();
     await clickAndFlush(within(dialog).getByRole("button", { name: "Corrupt" }));
@@ -187,8 +195,12 @@ describe("corruptButton and CorruptItemDialog", () => {
       options,
       title: "Corrupted Item",
     });
-    expect(within(dialog).getByRole("button", { name: "Enchants" })).toBeDefined();
-    expect(within(dialog).getByRole("button", { name: "Roll Ranges" })).toBeDefined();
+    expect(
+      within(dialog).getByRole("tab", { name: "Enchants" }).getAttribute("aria-selected"),
+    ).toBe("true");
+    expect(
+      within(dialog).getByRole("tab", { name: "Roll Ranges" }).getAttribute("aria-selected"),
+    ).toBe("false");
     fireEvent.change(within(dialog).getByLabelText("Enchant #1:"), {
       target: { value: "Poe2Spirit" },
     });

@@ -4,17 +4,33 @@
 }
 
 .config-list-button {
+  position: relative;
   width: 100%;
+  padding: 0.25rem 1.25rem 0.25rem 0.45rem;
+  color: var(--text);
+  box-shadow: inset 0 -1px 0 var(--field-line);
   overflow: hidden;
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.config-list-button:hover:not(:disabled) {
+  background: transparent;
+  box-shadow: inset 0 -1px 0 var(--muted);
+}
+
+.config-list-button:focus {
+  outline: 0;
+  box-shadow: inset 0 -2px 0 var(--accent-line);
+}
+
 .config-list-button::after {
   content: "▾";
-  float: right;
-  margin-inline-start: 0.25rem;
+  position: absolute;
+  top: 50%;
+  right: 0.35rem;
+  transform: translateY(-50%);
 }
 
 .config-list-options {
@@ -40,5 +56,6 @@
 
 .config-list-option[data-pointed="true"],
 .config-list-option[aria-selected="true"] {
-  background: rgb(232 184 74 / 20%);
+  background: var(--selection-fill);
+  color: #fff;
 }

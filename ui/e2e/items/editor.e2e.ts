@@ -53,7 +53,12 @@ test("selects a slot, equips custom item, and unequips it", async ({ page }) => 
 
   const panel = displayItem(page);
   await editSlot(page, "Ring 1");
-  await expect(panel.getByLabel("Item card")).toContainText("Doom Bite");
+  const ringCard = panel.getByLabel("Item card");
+  await expect(ringCard).toContainText("Doom Bite");
+  const modToggle = ringCard.locator("button.item-mod-toggle").first();
+  const modColor = await modToggle.evaluate((el) => getComputedStyle(el).color);
+  await modToggle.hover();
+  await expect(modToggle).toHaveCSS("color", modColor);
   await panel.getByRole("button", { name: "Cancel" }).click();
 
   await editSlot(page, "Belt");
@@ -94,7 +99,9 @@ test("filters item database, previews hover diff, sorts, and Ctrl+clicks to equi
   ).toBeVisible();
 
   await page.getByLabel("Unique item type").selectOption("Belt");
-  await list.getByRole("button", { exact: true, name: "Headhunter, Leather Belt" }).hover();
+  const headhunter = list.getByRole("button", { exact: true, name: "Headhunter, Leather Belt" });
+  await headhunter.hover();
+  await expect(headhunter).toHaveCSS("color", "rgb(175, 96, 37)");
   const diff = page.getByLabel("Item stat diff preview");
   await expect(diff).toBeVisible();
   await expect(diff).toContainText("Equip in Belt");

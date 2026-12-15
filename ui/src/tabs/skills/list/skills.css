@@ -61,7 +61,8 @@
 }
 
 .socket-group-row[aria-selected="true"] {
-  background: rgb(232 184 74 / 20%);
+  background: var(--selection-fill);
+  color: #fff;
 }
 
 .socket-group-row .slot-silhouette-icon {
