@@ -161,18 +161,13 @@ fn labels(view: &crate::BuildView) -> Vec<Option<&str>> {
 }
 
 #[test]
-fn desktop_move_duplicate_and_paste_skill_groups_keep_the_main_group() -> TestResult {
+fn desktop_move_and_paste_skill_groups_keep_the_main_group() -> TestResult {
     let state = loaded_state()?;
     state.import_build(MULTI_SKILL_XML)?;
 
     let view = state.move_skill_group(0, 1)?;
     assert_eq!(labels(&view), [None, Some("Main")]);
     assert_eq!(view.main_socket_group, 2);
-
-    let view = state.duplicate_skill_group(0)?;
-    assert_eq!(labels(&view), [None, None, Some("Main")]);
-    assert_eq!(view.skills[1].imbued_support, None);
-    assert_eq!(view.main_socket_group, 3);
 
     let view = state.paste_skill_group(SkillGroupPaste {
         label: Some("Pasted".to_owned()),
@@ -192,16 +187,14 @@ fn desktop_move_duplicate_and_paste_skill_groups_keep_the_main_group() -> TestRe
         }],
     })?;
     assert_eq!(labels(&view).last(), Some(&Some("Pasted")));
-    assert_eq!(view.main_socket_group, 3);
+    assert_eq!(view.main_socket_group, 2);
 
     let view = state.undo_build()?;
-    assert_eq!(view.skills.len(), 3);
-    state.undo_build()?;
+    assert_eq!(view.skills.len(), 2);
     let view = state.undo_build()?;
     assert_eq!(labels(&view), [Some("Main"), None]);
     assert_eq!(view.main_socket_group, 1);
 
     assert!(state.move_skill_group(0, 2).is_err());
-    assert!(state.duplicate_skill_group(2).is_err());
     Ok(())
 }

@@ -119,8 +119,11 @@ test("collapses sections and selects the calculation mode", async ({ page }) => 
 
 test("tracks Calcs skill selection in unsaved build state", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
-  await page.getByLabel("New group label").fill("Secondary");
-  await page.getByRole("button", { name: "+ Add Skill Group" }).click();
+  await page.getByLabel("Include Main in Full DPS").check();
+  await page.getByRole("button", { exact: true, name: "New" }).click();
+  const labelInput = page.getByLabel("Label of <No active skills>");
+  await labelInput.fill("Secondary");
+  await labelInput.press("Enter");
   await page.getByLabel("Gem name for Secondary").fill("Arc");
   await page.getByRole("button", { name: "+ Add Gem" }).last().click();
   await page.getByLabel("Gem name for Secondary").fill("Fireball");

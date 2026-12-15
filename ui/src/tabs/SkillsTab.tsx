@@ -1,22 +1,20 @@
-// Indexes, zero, one, and geometry or format values read clearer as literals.
+// Upstream two-column Skills tab: left column (Skill set bar, Socket Groups list, Usage Tips,
+// Gem Options), right pane (selected socket group details).
+
+// Zero and one defaults read clearer as literals.
 /* oxlint-disable eslint/no-magic-numbers */
 
-// Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-array-as-prop */
-
-// Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
-
+import "./skills/list/skills.css";
 import type { BuildView, Game, GemOption, IpcClient } from "../backend/types";
 import type { GemRanker, RankGems } from "./skills/ranking/format-rank";
-import { AddSkillGroupForm } from "./skills/AddSkillGroupForm";
+import { useEffect, useMemo, useRef } from "react";
 import type { BuildEdits } from "../state/edits/use-build-edits";
-import { BuildSetControls } from "./sets/BuildSetControls";
-import { GemOptionsSection } from "./skills/options/GemOptionsSection";
+import { GemTooltipProvider } from "../assets/ui-art/gem-tooltip/GemTooltipProvider";
 import type { JSX } from "react";
-import { NEW_TAB_GEM_OPTIONS } from "./skills/options/gem-option-choices";
-import { SkillGroupList } from "./skills/controls/SkillGroupList";
+import { SkillGroupCard } from "./skills/SkillGroupCard";
+import { SkillsSideColumn } from "./skills/list/SkillsSideColumn";
 import { useGameList } from "./use-game-list";
-import { useMemo } from "react";
+import { useSkillsTab } from "./skills/list/use-skills-tab";
 
 interface SkillsTabProps {
   readonly assetRevision?: number | undefined;
@@ -34,62 +32,83 @@ interface SkillsTabProps {
 }
 
 /**
- * Skill groups of the active skill set with add, paste, order, delete, and add gem controls, and
- * the Gem Options of the build.
+ * Upstream two-column master-detail Skills tab: left sidebar column for Skill set selector,
+ * Socket Groups list, Usage Tips, and Gem Options; right pane for the selected group's details.
  */
-function SkillsTab({
-  assetRevision,
-  build,
-  game,
-  loaded,
-  edits,
-  listGems,
-  getGemTooltip,
-  getSkillGroupGemStates,
-  rankGems,
-  buildRevision,
-}: SkillsTabProps): JSX.Element {
+function SkillsTab(props: SkillsTabProps): JSX.Element {
+  const {
+    assetRevision = 0,
+    build,
+    game,
+    loaded,
+    edits,
+    listGems,
+    rankGems,
+    buildRevision,
+  } = props;
   const gems = useGameList(listGems, game, { enabled: build !== undefined, loaded });
-  const options = build?.gem_options ?? NEW_TAB_GEM_OPTIONS;
   const characterLevel = build?.level ?? 1;
+  const tab = useSkillsTab(build, game, edits);
+  const detailRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (tab.focusGemTick > 0) {
+      detailRef.current?.querySelector<HTMLElement>("[data-gem-name-input]")?.focus();
+    }
+  }, [tab.focusGemTick]);
+
   const ranker = useMemo<GemRanker>(
     () => ({
       buildRevision,
       game,
       rank: rankGems,
-      visibility: { characterLevel, options },
+      visibility: { characterLevel, options: tab.options },
     }),
-    [buildRevision, characterLevel, game, options, rankGems],
+    [buildRevision, characterLevel, game, rankGems, tab.options],
   );
+
   return (
     <section aria-label="Skills" className="tab-panel">
-      <BuildSetControls
-        kind="skill_set"
-        label="Skill set:"
-        sets={build?.skill_sets ?? []}
-        active={build?.active_skill_set ?? 1}
-        onSelect={edits.handleSetActiveSkillSet}
-        edits={edits}
-      />
-      <AddSkillGroupForm
-        canEdit={build !== undefined}
-        game={game}
-        onAddGroup={edits.handleAddSkillGroup}
-      />
-      <SkillGroupList
-        assetRevision={assetRevision}
-        build={build}
-        game={game}
-        loaded={loaded}
-        gems={gems}
-        ranker={ranker}
-        edits={edits}
-        getGemTooltip={getGemTooltip}
-        getSkillGroupGemStates={getSkillGroupGemStates}
-      />
-      {build !== undefined && (
-        <GemOptionsSection game={game} options={options} onChange={edits.handleSetGemOptions} />
-      )}
+      <GemTooltipProvider
+        getGemTooltip={props.getGemTooltip}
+        revision={`${assetRevision}:${String(loaded)}:${ranker.buildRevision}`}
+      >
+        <div className="skills-layout">
+          <SkillsSideColumn
+            build={build}
+            game={game}
+            buildRevision={buildRevision}
+            options={tab.options}
+            edits={edits}
+            tab={tab}
+            getSkillGroupGemStates={props.getSkillGroupGemStates}
+          />
+          <div className="skills-detail" ref={detailRef}>
+            {tab.selectedGroup !== undefined && tab.selectedIndex !== undefined && (
+              <SkillGroupCard
+                key={tab.selectedIndex}
+                group={tab.selectedGroup}
+                groupIndex={tab.selectedIndex}
+                evaluated={build?.evaluated ?? false}
+                gems={gems}
+                ranker={ranker}
+                slotImbuedElsewhere={tab.slotImbuedElsewhere}
+                onToggleGroup={edits.handleToggleGroup}
+                onToggleGem={edits.handleToggleGem}
+                onSetFullDps={edits.handleSetSkillGroupFullDps}
+                onSetImbuedSupport={edits.handleSetImbuedSupport}
+                game={game}
+                onOptimiseSockets={edits.handleOptimiseSockets}
+                onUpdateGroup={edits.handleUpdateSkillGroup}
+                onAddGem={edits.handleAddGem}
+                onRemoveGem={edits.handleRemoveGem}
+                onUpdateGem={edits.handleUpdateGem}
+                onSetGemSkillPart={edits.handleSetGemSkillPart}
+                noteEdits={edits}
+              />
+            )}
+          </div>
+        </div>
+      </GemTooltipProvider>
     </section>
   );
 }

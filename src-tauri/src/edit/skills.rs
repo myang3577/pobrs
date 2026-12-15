@@ -1,5 +1,5 @@
-//! Tauri commands that update gem and skill group calculation controls, that reorder, duplicate,
-//! paste, and delete all skill groups, and that set the Gem Options.
+//! Tauri commands that update gem and skill group calculation controls, that reorder, paste,
+//! and delete all skill groups, and that set the Gem Options.
 
 use pob_app::{GemUpdate, MonsterLibrary, SkillChoicesUpdate, SkillGroupPaste, SkillGroupUpdate};
 use pob_core::build_xml::GemOptions;
@@ -23,7 +23,6 @@ macro_rules! with_skill_commands {
             edit::skills::set_monster_library,
             edit::skills::update_skill_group,
             edit::skills::move_skill_group,
-            edit::skills::duplicate_skill_group,
             edit::skills::paste_skill_group,
             edit::skills::remove_all_skill_groups,
             edit::skills::set_gem_options,
@@ -81,10 +80,6 @@ impl DesktopState {
         to_index: usize,
     ) -> Result<BuildView, String> {
         self.edit(|state| state.move_skill_group(from_index, to_index))
-    }
-
-    pub(crate) fn duplicate_skill_group(&self, group_index: usize) -> Result<BuildView, String> {
-        self.edit(|state| state.duplicate_skill_group(group_index))
     }
 
     pub(crate) fn paste_skill_group(&self, paste: SkillGroupPaste) -> Result<BuildView, String> {
@@ -173,17 +168,6 @@ pub(crate) async fn move_skill_group(
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
         desktop.move_skill_group(from_index, to_index)
-    })
-    .await
-}
-
-#[tauri::command]
-pub(crate) async fn duplicate_skill_group(
-    group_index: usize,
-    state: State<'_, DesktopState>,
-) -> Result<BuildView, String> {
-    run_blocking(state, move |desktop| {
-        desktop.duplicate_skill_group(group_index)
     })
     .await
 }

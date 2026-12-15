@@ -164,6 +164,9 @@ function groupTooltipLines(
   group: SkillGroupView,
   states: GroupGemStates,
 ): readonly GroupTooltipLine[] {
+  if (states.explode_sources !== undefined && states.explode_sources.length > NONE) {
+    return states.explode_sources.map((name) => ({ kind: "source", text: `Source: ${name}` }));
+  }
   const lines: GroupTooltipLine[] = [];
   if (group.enabled && states.gems.some((state) => state.inactive === "weapon_set")) {
     lines.push({
@@ -173,6 +176,8 @@ function groupTooltipLines(
   }
   if (group.granted_by !== null) {
     lines.push({ kind: "source", text: `Source: ${group.granted_by.name}` }, SEPARATOR);
+  } else if (group.source === "Config") {
+    lines.push({ kind: "source", text: "Source: Custom Modifiers" }, SEPARATOR);
   }
   return drawnSeparators([...lines, ...skillLines(group, states)]);
 }

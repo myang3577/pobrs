@@ -161,12 +161,10 @@ describe("skill group order and tree reset IPC", () => {
       weapon_sets: { set1: true, set2: true, set3: true },
     } as const;
     await client.moveSkillGroup(0, 2);
-    await client.duplicateSkillGroup(1);
     await client.pasteSkillGroup(paste);
     await client.resetTree();
     expect(invoke.mock.calls).toStrictEqual([
       ["move_skill_group", { fromIndex: 0, toIndex: 2 }],
-      ["duplicate_skill_group", { groupIndex: 1 }],
       ["paste_skill_group", { paste }],
       ["reset_tree", {}],
     ]);

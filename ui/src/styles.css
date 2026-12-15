@@ -2050,11 +2050,6 @@ button.danger {
   font-size: 0.8rem;
 }
 
-.spirit-badge {
-  margin-left: 0.35rem;
-  font-variant-numeric: tabular-nums;
-}
-
 /* The name of a gem that has no enabled control to focus. */
 .gem-name {
   margin-left: 0.4rem;
@@ -3110,18 +3105,6 @@ button.danger {
 .confirm-danger {
   border-color: var(--danger);
   color: var(--danger);
-}
-
-.skill-main-badge {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.skill-group-paste {
-  align-items: center;
-  display: flex;
-  gap: 0.5rem;
-  margin: 0.4rem 0;
 }
 
 /* Active checkbox on an equipped flask or charm of the paper doll. */

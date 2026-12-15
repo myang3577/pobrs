@@ -21,7 +21,7 @@ import {
   renderApp,
   submitImport,
 } from "./test-support";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import type { IpcClient } from "../backend/types";
@@ -30,13 +30,25 @@ import { createMockClient } from "../backend/mock-backend";
 
 const POE2_XML = '<PathOfBuilding2><Build level="90"/></PathOfBuilding2>';
 
+async function selectGroupSlot(label: string, slot: string): Promise<void> {
+  if (slot === "") {
+    return;
+  }
+  fireEvent.change(screen.getByLabelText(`Slot of ${label}`), { target: { value: slot } });
+  await vi.waitFor(() => {
+    expect(screen.getByLabelText<HTMLSelectElement>(`Slot of ${label}`).value).toBe(slot);
+  });
+}
+
 /** Opens the Skills tab and adds a group with the label and slot. An empty slot adds none. */
 async function addGroupInSkillsTab(label: string, slot: string): Promise<void> {
   openTab("Skills");
-  fireEvent.change(screen.getByLabelText("New group label"), { target: { value: label } });
-  fireEvent.change(screen.getByLabelText("New group slot"), { target: { value: slot } });
-  fireEvent.click(screen.getByRole("button", { name: "+ Add Skill Group" }));
+  fireEvent.click(screen.getByRole("button", { name: "New" }));
+  const labelInput = await screen.findByLabelText("Label of <No active skills>");
+  fireEvent.change(labelInput, { target: { value: label } });
+  fireEvent.blur(labelInput);
   await screen.findByLabelText(`Enable skill group ${label}`);
+  await selectGroupSlot(label, slot);
 }
 
 async function imbuedSupportOfGroup(
@@ -115,18 +127,12 @@ describe("workbench items, skills, header, and tree polish", () => {
 
   it("adds skill groups, adds gems, toggles Full DPS, selects main skill, and deletes groups", async () => {
     const client = await openLoadedBuild();
-    openTab("Skills");
-
-    fireEvent.change(screen.getByLabelText("New group label"), { target: { value: "Aura" } });
-    fireEvent.change(screen.getByLabelText("New group slot"), { target: { value: "Helmet" } });
-    fireEvent.click(screen.getByRole("button", { name: "+ Add Skill Group" }));
-    await screen.findByLabelText("Enable skill group Aura");
+    await addGroupInSkillsTab("Aura", "Helmet");
 
     fireEvent.change(screen.getByLabelText("Gem name for Aura"), { target: { value: "Vitality" } });
     fireEvent.change(screen.getByLabelText("Gem level for Aura"), { target: { value: "21" } });
     fireEvent.change(screen.getByLabelText("Gem quality for Aura"), { target: { value: "20" } });
-    const addButtons = screen.getAllByRole("button", { name: "+ Add Gem" });
-    expect(addButtons).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "+ Add Gem" })).toHaveLength(1);
     fireEvent.submit(screen.getByLabelText("Gem name for Aura"));
     await screen.findByText("Vitality");
 
@@ -138,9 +144,10 @@ describe("workbench items, skills, header, and tree polish", () => {
       expect(build.skills[1]?.include_in_full_dps).toBe(true);
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete skill group Aura" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     // A group with gems asks before the delete.
-    fireEvent.click(screen.getByRole("button", { name: "Confirm delete skill group Aura" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete Socket Group" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     await vi.waitFor(async () => {
       const build = await currentBuild(client);
       expect(build.skills).toHaveLength(1);

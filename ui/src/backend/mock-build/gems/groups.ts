@@ -1,14 +1,14 @@
-// Skill group reorder, duplicate, and paste of the mock backend.
+// Skill group reorder and paste of the mock backend.
 
 // 1-based positions read clearer as literals, and null values mirror Rust.
 /* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
 // BuildView objects are mutable types that the rule rejects.
 
-import type { BuildView, SkillGroupView } from "../../types";
 import type { GemCorruption, SkillGroupPaste, SkillGroupPasteGem } from "../../types/gems";
 import { addGem, addSkillGroup } from "../../mock-edits";
 import { mockActiveSkills, mockWeaponSets, updateGroup } from "../skill-groups";
+import type { BuildView } from "../../types";
 
 function requireGroupIndex(build: BuildView, groupIndex: number): void {
   if (build.skills[groupIndex] === undefined) {
@@ -37,18 +37,6 @@ function moveSkillGroup(build: BuildView, fromIndex: number, toIndex: number): B
   skills.splice(toIndex, 0, ...build.skills.slice(fromIndex, fromIndex + 1));
   const main = movedMainIndex(build.main_socket_group - 1, fromIndex, toIndex);
   return { ...build, main_socket_group: main + 1, skills };
-}
-
-/** Inserts a copy after the group. The copy has no item source and no imbued support. */
-function duplicateSkillGroup(build: BuildView, groupIndex: number): BuildView {
-  const group = build.skills[groupIndex];
-  if (group === undefined) {
-    throw new Error(`not found: skill group ${groupIndex}`);
-  }
-  const copy: SkillGroupView = { ...group, imbued_support: null, source: null };
-  const skills = build.skills.toSpliced(groupIndex + 1, 0, copy);
-  const shift = Number(build.main_socket_group - 1 > groupIndex);
-  return { ...build, main_socket_group: build.main_socket_group + shift, skills };
 }
 
 /** The corruption of a pasted gem. Only PoE 2 gems have one. */
@@ -97,4 +85,4 @@ function pasteSkillGroup(build: BuildView, paste: SkillGroupPaste): BuildView {
   });
 }
 
-export { duplicateSkillGroup, moveSkillGroup, pasteSkillGroup };
+export { moveSkillGroup, pasteSkillGroup };

@@ -103,7 +103,8 @@ describe("interactive editing", () => {
     expect(group.checked).toBe(true);
     fireEvent.click(group);
     await expectChecked("Enable skill group Main", false);
-    expect(screen.getByText("Disabled")).toBeInstanceOf(HTMLElement);
+    const list = screen.getByRole("listbox", { name: "Socket Groups:" });
+    expect(list.textContent).toContain("Main (Disabled) (Forced Active)");
 
     const gem = screen.getByLabelText<HTMLInputElement>("Enable gem Melee Physical Damage");
     expect(gem.checked).toBe(false);

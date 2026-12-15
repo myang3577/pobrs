@@ -22,7 +22,6 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { GemRow } from "../gem-row/GemRow";
 import { SkillGroupCard } from "../SkillGroupCard";
-import { noGemStates } from "../../../testing/fixtures/gems";
 import { socketableSlots } from "../../../header/game-metadata";
 import { stubRanker } from "../../../testing/test-support";
 
@@ -117,12 +116,9 @@ function renderGroupCard(
       ranker={stubRanker("poe1")}
       slotImbuedElsewhere={false}
       onToggleGroup={noop}
-      onSetMain={noop}
-      loadGemStates={noGemStates}
       onToggleGem={noop}
       onSetFullDps={noop}
       onSetImbuedSupport={noop}
-      onRemoveGroup={noop}
       onOptimiseSockets={noop}
       onUpdateGroup={onUpdateGroup}
       onAddGem={noop}

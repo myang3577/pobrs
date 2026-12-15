@@ -199,16 +199,16 @@ describe("undo and redo with dialogs, checkboxes, and game switches", () => {
     });
   });
 
-  it("clears the unsent skill group draft when a new build replaces the build", async () => {
+  it("clears the unsent gem draft when a new build replaces the build", async () => {
     await renderApp();
     await importBuild(POE1_XML);
     openTab("Skills");
-    fireEvent.change(screen.getByLabelText("New group label"), { target: { value: "Draft" } });
+    fireEvent.change(screen.getByLabelText("Gem name for Main"), { target: { value: "Draft" } });
     fireEvent.click(button("Builds"));
     await screen.findByRole("dialog", { name: "Saved builds" });
     fireEvent.keyDown(document, { ctrlKey: true, key: "n" });
     await vi.waitFor(() => {
-      expect(screen.getByLabelText<HTMLInputElement>("New group label").value).toBe("");
+      expect(screen.queryByLabelText("Gem name for Main")).toBeNull();
     });
   });
 
