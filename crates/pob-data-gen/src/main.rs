@@ -230,11 +230,13 @@ fn check_unique_texts(uniques: &[UniqueItemDef]) -> Result<(), String> {
 struct ItemTemplates {
     uniques: Vec<UniqueItemDef>,
     rares: Vec<RareTemplateDef>,
+    #[serde(default)]
+    viscera: Vec<RareTemplateDef>,
     foulborn: Vec<FoulbornModDef>,
 }
 
-/// Replaces the `uniques`, `rares`, and `foulborn` tables of a game data file with those of
-/// `export_uniques.lua`.
+/// Replaces the `uniques`, `rares`, `viscera`, and `foulborn` tables of a game data file with
+/// those of `export_uniques.lua`.
 /// This completes the file, so it then validates the whole file.
 fn merge_uniques(data_path: &Path, uniques_path: &Path) -> Result<usize, String> {
     let bytes = fs::read(uniques_path)
@@ -242,6 +244,7 @@ fn merge_uniques(data_path: &Path, uniques_path: &Path) -> Result<usize, String>
     let ItemTemplates {
         uniques,
         rares,
+        viscera,
         foulborn,
     } = serde_json::from_slice(&bytes)
         .map_err(|err| format!("invalid uniques in {}: {err}", uniques_path.display()))?;
@@ -251,6 +254,9 @@ fn merge_uniques(data_path: &Path, uniques_path: &Path) -> Result<usize, String>
     check_unique_texts(&uniques)?;
     replace_table(data_path, "uniques", &uniques)?;
     replace_table(data_path, "rares", &rares)?;
+    if !viscera.is_empty() {
+        replace_table(data_path, "viscera", &viscera)?;
+    }
     replace_table(data_path, "foulborn", &foulborn)?;
     GameDataBundle::from_path(data_path)?;
     Ok(uniques.len())

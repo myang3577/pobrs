@@ -3,8 +3,6 @@ import type {
   AnointRankResult,
   BaseItemOption,
   BuildView,
-  ClusterJewelAffixPool,
-  ClusterJewelCatalog,
   Game,
   ItemAffixPool,
   RankAnointsInput,
@@ -38,15 +36,12 @@ interface ItemsTabProps {
   readonly availableItemAffixes?:
     | ((itemId: number, query?: AffixQuery) => Promise<ItemAffixPool>)
     | undefined;
-  readonly clusterJewelCatalog?: (() => Promise<ClusterJewelCatalog>) | undefined;
-  readonly clusterJewelAffixes?:
-    | ((baseName: string, skillId: string) => Promise<ClusterJewelAffixPool>)
-    | undefined;
   readonly listBaseItems: (game: Game) => Promise<readonly BaseItemOption[]>;
   readonly listRunes: (game: Game) => Promise<readonly RuneOption[]>;
   readonly listUniques: (game: Game) => Promise<readonly UniqueItemOption[]>;
   readonly rankAnoints?: ((input: RankAnointsInput) => Promise<AnointRankResult>) | undefined;
   readonly listRares: (game: Game) => Promise<readonly RareItemOption[]>;
+  readonly listViscera?: ((game: Game) => Promise<readonly RareItemOption[]>) | undefined;
 }
 
 export type { ItemsTabProps, TreeSlotTools };

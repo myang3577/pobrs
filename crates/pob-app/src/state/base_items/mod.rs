@@ -78,6 +78,39 @@ pub struct RuneOption {
     pub slots: Vec<RuneSlotOption>,
 }
 
+/// Returns the Wickerman slot of a `PoE` 1 Viscera base from its `viscera_*` tag.
+fn viscera_slot(base: &BaseItemDef) -> Option<&'static str> {
+    if base.tags.iter().any(|tag| tag == "viscera_head") {
+        Some("Head")
+    } else if base.tags.iter().any(|tag| tag == "viscera_body") {
+        Some("Body")
+    } else if base.tags.iter().any(|tag| tag == "viscera_arm") {
+        Some("Arm")
+    } else if base.tags.iter().any(|tag| tag == "viscera_leg") {
+        Some("Leg")
+    } else {
+        None
+    }
+}
+
+/// Returns the primary equipment slot of an item class, using `base` for Viscera and limbs.
+pub(crate) fn default_slot_for_base(
+    item_type: &str,
+    base: Option<&BaseItemDef>,
+) -> Option<&'static str> {
+    if item_type == "Viscera" {
+        return base.and_then(viscera_slot);
+    }
+    if item_type == "Transcendent Limb" {
+        return match base.and_then(|base| base.sub_type.as_deref()) {
+            Some("Transcendent Arm") => Some("Arm 1"),
+            Some("Transcendent Leg") => Some("Leg 1"),
+            _ => None,
+        };
+    }
+    default_slot(item_type)
+}
+
 /// Returns the primary equipment slot of an item class in `PoE` 1 and `PoE` 2.
 fn default_slot(item_type: &str) -> Option<&'static str> {
     let slot = match item_type {
@@ -191,7 +224,7 @@ impl BaseItemOption {
             item_type: def.item_type.clone(),
             sub_type: def.sub_type.clone(),
             req_level: def.req_level,
-            default_slot: default_slot(&def.item_type).map(str::to_owned),
+            default_slot: default_slot_for_base(&def.item_type, Some(def)).map(str::to_owned),
             lines: new_item_lines(data.game, def),
         }
     }
@@ -202,16 +235,18 @@ impl UniqueItemOption {
         Self {
             item: def.clone(),
             base_lines: variant_base_lines(&def.raw, data),
-            default_slot: default_slot(&def.item_type).map(str::to_owned),
+            default_slot: default_slot_for_base(&def.item_type, data.base_by_name(&def.base_name))
+                .map(str::to_owned),
         }
     }
 }
 
 impl RareItemOption {
-    fn from_def(def: &RareTemplateDef) -> Self {
+    fn from_def(def: &RareTemplateDef, data: &GameDataBundle) -> Self {
         Self {
             item: def.clone(),
-            default_slot: default_slot(&def.item_type).map(str::to_owned),
+            default_slot: default_slot_for_base(&def.item_type, data.base_by_name(&def.base_name))
+                .map(str::to_owned),
         }
     }
 }
@@ -281,8 +316,29 @@ impl AppState {
     #[must_use]
     pub fn list_rares(&self, game: Game) -> Vec<RareItemOption> {
         self.bundle(game).map_or_default(|bundle| {
-            let rares = bundle.data.rares.iter();
-            rares.map(RareItemOption::from_def).collect()
+            bundle
+                .data
+                .rares
+                .iter()
+                .map(|def| RareItemOption::from_def(def, &bundle.data))
+                .collect()
+        })
+    }
+
+    /// Lists the `PoE` 1 Viscera items. Returns an empty list for `PoE` 2 or when `PoE` 1 game
+    /// data is not loaded.
+    #[must_use]
+    pub fn list_viscera(&self, game: Game) -> Vec<RareItemOption> {
+        if game != Game::Poe1 {
+            return Vec::new();
+        }
+        self.bundle(game).map_or_default(|bundle| {
+            bundle
+                .data
+                .viscera
+                .iter()
+                .map(|def| RareItemOption::from_def(def, &bundle.data))
+                .collect()
         })
     }
 
@@ -304,222 +360,4 @@ impl AppState {
 }
 
 #[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::GameBundle;
-    use crate::tests::bundle;
-
-    type TestResult = Result<(), Box<dyn std::error::Error>>;
-
-    /// A base JSON value. Names that start with `Hidden` are hidden bases.
-    fn base(name: &str, item_type: &str, req_level: u32) -> serde_json::Value {
-        let hidden = name.starts_with("Hidden");
-        json!({
-            "implicit_mod_types": [],
-            "name": name, "item_type": item_type, "req_level": req_level, "hidden": hidden, "granted_skills_have_no_reservation": false,
-            "tags": [], "req_str": 0, "req_dex": 0, "req_int": 0, "sub_type": "Test",
-        })
-    }
-
-    #[test]
-    fn lists_visible_bases_sorted_with_default_slots() -> TestResult {
-        let mut game_bundle = bundle(Game::Poe1)?;
-        game_bundle.data.bases = serde_json::from_value(json!([
-            base("Vaal Regalia", "Body Armour", 68),
-            base("Steel Ring", "Ring", 1),
-            base("Hidden Ring", "Ring", 1),
-            base("Plate Vest", "Body Armour", 1),
-            base("Coral Ring", "Ring", 1),
-            base("Sapphire", "Jewel", 1)
-        ]))?;
-        let mut state = AppState::default();
-        state.load_bundle(game_bundle);
-        assert_eq!(state.list_base_items(Game::Poe2), []);
-        let options = state.list_base_items(Game::Poe1);
-        let summary: Vec<_> = options
-            .iter()
-            .map(|o| (o.name.as_str(), o.default_slot.as_deref()))
-            .collect();
-        assert_eq!(
-            summary,
-            [
-                ("Plate Vest", Some("Body Armour")),
-                ("Vaal Regalia", Some("Body Armour")),
-                ("Sapphire", None),
-                ("Coral Ring", Some("Ring 1")),
-                ("Steel Ring", Some("Ring 1")),
-            ]
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn a_new_item_has_the_lines_of_its_base() -> TestResult {
-        let mut amulet = base("Gold Amulet", "Amulet", 8);
-        amulet["implicit"] = json!("(12-20)% increased Rarity\n+5 to Spirit");
-        amulet["implicit_mod_types"] = json!([["drop"], []]);
-        let mut mace = base("Wooden Club", "One Hand Mace", 1);
-        mace["socket_limit"] = json!(2);
-        mace["tags"] = json!(["wand"]);
-        let mut jewel = base("Time-Lost Ruby", "Jewel", 1);
-        jewel["sub_type"] = json!("Radius");
-        let mut data = serde_json::to_value(&bundle(Game::Poe2)?.data)?;
-        data["bases"] = json!([amulet, mace, jewel]);
-        let data: GameDataBundle = serde_json::from_value(data)?;
-        let lines = |name: &str| {
-            data.base_by_name(name)
-                .map_or_default(|def| new_item_lines(Game::Poe2, def))
-        };
-        assert_eq!(
-            lines("Gold Amulet"),
-            [
-                concat!("Implicit", "s: 2"),
-                "{tags:drop}(12-20)% increased Rarity",
-                "+5 to Spirit"
-            ]
-        );
-        assert_eq!(
-            lines("Wooden Club"),
-            ["Sockets: S S", concat!("Implicit", "s: 0")]
-        );
-        assert_eq!(lines("Time-Lost Ruby")[0], "Radius: Small");
-        Ok(())
-    }
-
-    #[test]
-    fn bases_that_share_a_name_get_distinct_labels() -> TestResult {
-        let shared = |id: &str, name: &str, level: u32, implicit: Option<&str>| {
-            let mut value = base(name, "Ring", level);
-            value["base_id"] = json!(id);
-            value["implicit"] = json!(implicit);
-            value
-        };
-        let game_bundle = bundle(Game::Poe2)?;
-        let mut data = serde_json::to_value(&game_bundle.data)?;
-        data["bases"] = json!([
-            shared(
-                "a",
-                "Sceptre",
-                26,
-                Some("Grants Skill: Level (1-20) Purity of Fire")
-            ),
-            shared(
-                "b",
-                "Sceptre",
-                26,
-                Some("Grants Skill: Level (1-20) Purity of Ice")
-            ),
-            shared("c", "Garb", 45, None),
-            shared("d", "Garb", 51, None),
-            shared("e", "Mail", 65, None),
-            shared("f", "Mail", 65, None),
-            shared("g", "Plain", 70, None),
-        ]);
-        let mut state = AppState::default();
-        state.load_bundle(GameBundle {
-            data: serde_json::from_value(data)?,
-            ..game_bundle
-        });
-        let options = state.list_base_items(Game::Poe2);
-        let summary: Vec<_> = options
-            .iter()
-            .map(|o| (o.label.as_str(), o.base_type_id.as_deref()))
-            .collect();
-        assert_eq!(
-            summary,
-            [
-                ("Sceptre (Purity of Fire)", Some("a")),
-                ("Sceptre (Purity of Ice)", Some("b")),
-                ("Garb (Level 45)", Some("c")),
-                ("Garb (Level 51)", Some("d")),
-                ("Mail (#1)", Some("e")),
-                ("Mail (#2)", Some("f")),
-                ("Plain", None),
-            ]
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn default_slot_covers_grafts_fishing_rods_and_trap_tools() {
-        assert_eq!(default_slot("Graft"), Some("Graft 1"));
-        assert_eq!(default_slot("Fishing Rod"), Some("Weapon 1"));
-        assert_eq!(default_slot("Trap"), Some("Weapon 1"));
-        assert_eq!(default_slot("Prospero's Coin"), Some("Prospero's Coin 1"));
-        assert_eq!(default_slot("Ring"), Some("Ring 1"));
-        assert_eq!(default_slot("Jewel"), None);
-    }
-
-    #[test]
-    fn lists_uniques_sorted_with_default_slots() -> TestResult {
-        let unique = |name: &str, base: &str, item_type: &str| {
-            json!({
-                "name": name, "base_name": base, "item_type": item_type,
-                "raw": format!("Rarity: UNIQUE\n{name}\n{base}"),
-                "league": null, "source": null, "req_level": 0, "req_str": 0, "req_dex": 0, "req_int": 0,
-            })
-        };
-        let mut game_bundle = bundle(Game::Poe1)?;
-        assert_eq!(game_bundle.data.uniques, [] as [UniqueItemDef; 0]);
-        let mut state = AppState::default();
-        state.load_bundle(game_bundle.clone());
-        assert_eq!(state.list_uniques(Game::Poe1), []);
-        game_bundle.data.uniques = serde_json::from_value(json!([
-            unique("Taste of Hate", "Sapphire Ring", "Ring"),
-            unique("Headhunter", "Leather Belt", "Belt"),
-            unique("Brutal Restraint", "Timeless Jewel", "Jewel"),
-            unique("Andvarius", "Gold Ring", "Ring"),
-        ]))?;
-        state.load_bundle(game_bundle);
-        assert_eq!(state.list_uniques(Game::Poe2), []);
-        let options = state.list_uniques(Game::Poe1);
-        let summary: Vec<String> = options
-            .iter()
-            .map(|o| format!("{}:{:?}", o.item.name, o.default_slot))
-            .collect();
-        assert_eq!(
-            summary,
-            [
-                "Andvarius:Some(\"Ring 1\")",
-                "Brutal Restraint:None",
-                "Headhunter:Some(\"Belt\")",
-                "Taste of Hate:Some(\"Ring 1\")",
-            ]
-        );
-        assert_eq!(
-            options[2].item.raw,
-            "Rarity: UNIQUE\nHeadhunter\nLeather Belt"
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn lists_poe2_runes_sorted_and_returns_empty_for_poe1_or_unloaded() -> TestResult {
-        let mut state = AppState::default();
-        assert_eq!(state.list_runes(Game::Poe2), []);
-        assert_eq!(state.list_runes(Game::Poe1), []);
-
-        let mut poe1 = bundle(Game::Poe1)?;
-        poe1.data.runes = serde_json::from_value(json!([
-            {"name": "Desert Rune", "slots": [{"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null, "slot": "armour", "kind": "Rune", "lines": ["+12% to Fire Resistance"], "bonded": []}]}
-        ]))?;
-        state.load_bundle(poe1);
-        assert_eq!(state.list_runes(Game::Poe1), []);
-
-        let mut poe2 = bundle(Game::Poe2)?;
-        poe2.data.runes = serde_json::from_value(json!([
-            {"name": "Iron Rune", "slots": [{"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null, "slot": "weapon", "kind": "Rune", "lines": ["20% increased Physical Damage"], "bonded": []}]},
-            {"name": "Desert Rune", "slots": [{"can_socket_in_unique_items": true, "can_socket_in_jewellery": true, "can_socket_in_chakra_slots": true, "req_level": 1, "limit": null, "limit_id": null, "slot": "armour", "kind": "Rune", "lines": ["+12% to Fire Resistance"], "bonded": ["+1% to Maximum Fire Resistance"]}]}
-        ]))?;
-        state.load_bundle(poe2);
-        let runes = state.list_runes(Game::Poe2);
-        assert_eq!(
-            runes.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(),
-            ["Desert Rune", "Iron Rune"]
-        );
-        assert_eq!(runes[0].slots[0].bonded, ["+1% to Maximum Fire Resistance"]);
-        Ok(())
-    }
-}
+mod tests;

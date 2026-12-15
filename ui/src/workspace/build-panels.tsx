@@ -40,14 +40,13 @@ const PANELS: Readonly<
       treeTools={workbench}
       edits={workbench.edits}
       availableItemAffixes={workbench.availableItemAffixes}
-      clusterJewelCatalog={workbench.clusterJewelCatalog}
-      clusterJewelAffixes={workbench.clusterJewelAffixes}
       sharedItems={workbench}
       listBaseItems={workbench.listBaseItems}
       listRunes={workbench.listRunes}
       listUniques={workbench.listUniques}
       rankAnoints={workbench.rankAnoints}
       listRares={workbench.listRares}
+      listViscera={workbench.listViscera}
     />
   ),
   Skills: ({ build, workbench }) => (

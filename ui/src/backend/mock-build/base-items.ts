@@ -215,4 +215,29 @@ function mockRares(): readonly RareItemOption[] {
   return MOCK_RARES;
 }
 
-export { mockBaseItems, mockRares, mockUniques };
+const MOCK_VISCERA: readonly RareItemOption[] = [
+  {
+    base_name: "Scorched Arm",
+    default_slot: "Arm",
+    item_type: "Viscera",
+    name: "Lesser Scorched Arm",
+    raw: "Rarity: NORMAL\nScorched Arm\nImplicits: 1\n(10-15)% chance to Ignite",
+  },
+  {
+    base_name: "Severed Rhoa Head",
+    default_slot: "Head",
+    item_type: "Viscera",
+    name: "Lesser Severed Rhoa Head",
+    raw: "Rarity: NORMAL\nSevered Rhoa Head\nImplicits: 1\n(10-15)% increased Chaos Damage",
+  },
+];
+
+/** Sample PoE 1 Viscera items. Empty for PoE 2. */
+function mockViscera(game: Game): readonly RareItemOption[] {
+  if (game !== "poe1") {
+    return [];
+  }
+  return MOCK_VISCERA;
+}
+
+export { mockBaseItems, mockRares, mockUniques, mockViscera };

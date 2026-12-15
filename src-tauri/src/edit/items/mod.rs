@@ -137,8 +137,8 @@ impl DesktopState {
         self.edit(|state| state.equip_pool_item(item_id, slot))
     }
 
-    pub(crate) fn duplicate_pool_item(&self, item_id: u32) -> Result<BuildView, String> {
-        self.edit(|state| state.duplicate_pool_item(item_id))
+    pub(crate) fn sort_item_list(&self) -> Result<BuildView, String> {
+        self.edit(pob_app::AppState::sort_item_list)
     }
 
     pub(crate) fn move_item(
@@ -347,9 +347,6 @@ pub(crate) async fn move_item(
 }
 
 #[tauri::command]
-pub(crate) async fn duplicate_pool_item(
-    item_id: u32,
-    state: State<'_, DesktopState>,
-) -> Result<BuildView, String> {
-    run_blocking(state, move |desktop| desktop.duplicate_pool_item(item_id)).await
+pub(crate) async fn sort_item_list(state: State<'_, DesktopState>) -> Result<BuildView, String> {
+    run_blocking(state, DesktopState::sort_item_list).await
 }

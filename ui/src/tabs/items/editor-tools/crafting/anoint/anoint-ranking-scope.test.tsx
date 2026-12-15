@@ -8,6 +8,7 @@ import {
   openTab,
   renderApp,
 } from "../../../../../testing/test-support";
+import { closestListItem, dragElement } from "../../../pool/list/pool-list-fixture";
 import { describe, expect, it } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 
@@ -63,12 +64,14 @@ describe("anoint ranking scope", () => {
   it("offers no impact ranking for an unequipped pool amulet", async () => {
     await openItemsTab();
     const pool = screen.getByRole("region", { name: "Item and jewel pool" });
-    fireEvent.change(within(pool).getByLabelText("Pool item text"), {
-      target: { value: AMULET_RAW },
+    const uniques = await screen.findByRole("list", { name: "Unique items" });
+    const astramentisBtn = await within(uniques).findByRole("button", {
+      name: "Astramentis, Stellar Amulet",
     });
-    fireEvent.click(within(pool).getByRole("button", { name: "Add to pool" }));
-    fireEvent.click(
-      await within(pool).findByRole("button", { name: "Edit Amber Charm — Citrine Amulet" }),
+    dragElement(closestListItem(astramentisBtn), pool);
+
+    fireEvent.doubleClick(
+      await within(pool).findByRole("button", { name: /^Astramentis, Stellar Amulet/u }),
     );
 
     const workbench = openWorkbench(pool);

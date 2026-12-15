@@ -97,8 +97,8 @@ function parseSavedBuildList(value: unknown, command: string): SavedBuildList {
 function parseSharedItems(value: unknown, command: string): readonly SharedItem[] {
   return expectRecords(value, command, "shared item").map((item) => ({
     id: expectNumber(item, "id", command),
+    name: expectString(item, "name", command),
     raw: expectString(item, "raw", command),
-    title: expectString(item, "title", command),
   }));
 }
 
@@ -112,6 +112,8 @@ function createSharedItemCommands(invoke: Invoke): SharedItemCommands {
       parseSharedItems(await invoke("list_shared_items"), "list_shared_items"),
     shareItem: async (itemId) =>
       parseSharedItems(await invoke("share_item", { itemId }), "share_item"),
+    shareItemText: async (rawText) =>
+      parseSharedItems(await invoke("share_item_text", { rawText }), "share_item_text"),
   };
 }
 

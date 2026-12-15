@@ -15,12 +15,13 @@ import type {
 import {
   addItem,
   deleteItem,
-  duplicatePoolItem,
   equipPoolItem,
   isMockJewelText,
+  itemNameFromRaw,
   itemTitleFromRaw,
   moveItem,
   nextItemId,
+  sortItemList,
   syncJewelItems,
   updateItemById,
 } from "../item-pool";
@@ -28,9 +29,6 @@ import {
   mockAffixPreviews,
   mockApplyItemAffix,
   mockAvailableItemAffixes,
-  mockClusterJewelAffixes,
-  mockClusterJewelCatalog,
-  mockCraftClusterJewel,
   mockCrucibleModTexts,
   mockCrucibleNodes,
   mockCrucibleText,
@@ -111,8 +109,10 @@ function equipCustomItem(build: BuildView, slot: string, rawText: string): Build
       controls: parseMockItemControls(build.game, nextItem.raw),
       craft_state: nextItem.craft_state,
       equipped_slot: nextItem.slot,
+      first_equipped: null,
       id,
       is_jewel: isJewel,
+      name: itemNameFromRaw(nextItem.raw),
       raw: nextItem.raw,
       title: nextItem.title,
       used_in_sets: [build.active_item_set],
@@ -378,15 +378,11 @@ type ItemMockCommands = ReturnType<typeof createItemControlMockCommands> &
     | "addItem"
     | "applyItemAffix"
     | "availableItemAffixes"
-    | "clusterJewelAffixes"
-    | "clusterJewelCatalog"
-    | "craftClusterJewel"
     | "crucibleNodes"
     | "crucibleModPreviews"
     | "cruciblePreview"
     | "deleteItem"
     | "deleteItems"
-    | "duplicatePoolItem"
     | "equipCustomItem"
     | "equipPoolItem"
     | "itemAffixPreviews"
@@ -394,6 +390,7 @@ type ItemMockCommands = ReturnType<typeof createItemControlMockCommands> &
     | "migratedItemText"
     | "moveItem"
     | "setCharacterRune"
+    | "sortItemList"
     | "toggleFlask"
     | "toggleItemModLine"
     | "unequipSlot"
@@ -415,17 +412,6 @@ function deletePoolItem(build: BuildView, itemId: number): BuildView {
   return forgetPoolItem(build, deleteItem(build, itemId), itemId);
 }
 
-function requirePoe1Loaded(ranking: ItemRankContext): Game {
-  const game = ranking.activeGame();
-  if (game !== "poe1") {
-    throw new Error("cluster jewels require Path of Exile 1");
-  }
-  if (!ranking.loaded.has("poe1")) {
-    throw new Error("no game data loaded for poe1");
-  }
-  return game;
-}
-
 function createItemMockCommands(
   edit: (fn: (build: BuildView) => BuildView) => BuildView,
   ranking: ItemRankContext,
@@ -442,13 +428,6 @@ function createItemMockCommands(
       const { build } = ranking.loadedContext();
       return mockAvailableItemAffixes(build, itemId, query);
     },
-    clusterJewelAffixes: async (baseName, skillId) =>
-      mockClusterJewelAffixes(requirePoe1Loaded(ranking), baseName, skillId),
-    clusterJewelCatalog: async () => mockClusterJewelCatalog(requirePoe1Loaded(ranking)),
-    craftClusterJewel: async (spec) => {
-      requirePoe1Loaded(ranking);
-      return edit((build) => mockCraftClusterJewel(build, spec));
-    },
     crucibleModPreviews: async (itemId, modIds) =>
       mockCrucibleModTexts(ranking.loadedContext().build, itemId, modIds),
     crucibleNodes: async (itemId) => mockCrucibleNodes(ranking.loadedContext().build, itemId),
@@ -463,7 +442,6 @@ function createItemMockCommands(
         }
         return next;
       }),
-    duplicatePoolItem: async (itemId) => edit((build) => duplicatePoolItem(build, itemId)),
     equipCustomItem: async (slot, rawText) =>
       edit((build) => equipCustomItem(build, slot, rawText)),
     equipPoolItem: async (itemId, slot) => edit((build) => equipPoolItem(build, itemId, slot)),
@@ -479,6 +457,7 @@ function createItemMockCommands(
     moveItem: async (itemId, beforeId) => edit((build) => moveItem(build, itemId, beforeId)),
     setCharacterRune: async (slot, runeName) =>
       edit((build) => setCharacterRune(build, slot, runeName)),
+    sortItemList: async () => edit((build) => sortItemList(build)),
     toggleFlask: async (slot) => edit((build) => toggleFlask(build, slot)),
     toggleItemModLine: async (itemId, line) => edit((build) => toggleModLine(build, itemId, line)),
     unequipSlot: async (slot) => edit((build) => unequipSlot(build, slot)),

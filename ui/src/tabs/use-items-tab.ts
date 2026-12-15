@@ -3,15 +3,8 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type {
-  BuildView,
-  ClusterJewelAffixPool,
-  ClusterJewelCatalog,
-  Game,
-  RuneOption,
-} from "../backend/types";
+import type { BuildView, Game, RuneOption } from "../backend/types";
 import { useMemo, useState } from "react";
-import type { BuildEdits } from "../state/edits/use-build-edits";
 import type { CharacterLimits } from "./items/uniques/unique-filters";
 import type { ItemsTabProps } from "./items/layout/items-tab-props";
 import { NO_SETS } from "./items/pool/list/set-names";
@@ -22,37 +15,12 @@ import { useAnointRankSettings } from "./items/editor-tools/crafting/anoint/anoi
 import { useGameList } from "./use-game-list";
 import { useSharedItems } from "./items/pool/shared/use-shared-items";
 
-function clusterCrafterProps(
-  catalog: (() => Promise<ClusterJewelCatalog>) | undefined,
-  affixes: ((baseName: string, skillId: string) => Promise<ClusterJewelAffixPool>) | undefined,
-  handleCraftClusterJewel: BuildEdits["handleCraftClusterJewel"],
-):
-  | {
-      readonly clusterJewelAffixes: (
-        baseName: string,
-        skillId: string,
-      ) => Promise<ClusterJewelAffixPool>;
-      readonly clusterJewelCatalog: () => Promise<ClusterJewelCatalog>;
-      readonly handleCraftClusterJewel: BuildEdits["handleCraftClusterJewel"];
-    }
-  | undefined {
-  if (catalog === undefined || affixes === undefined) {
-    return undefined;
-  }
-  return {
-    clusterJewelAffixes: affixes,
-    clusterJewelCatalog: catalog,
-    handleCraftClusterJewel,
-  };
-}
-
 interface ItemsTabState {
   readonly activeGame: Game;
   readonly affixOpen: boolean;
   readonly allItems: BuildView["all_items"];
   readonly anointRankSettings: ReturnType<typeof useAnointRankSettings>;
   readonly character: CharacterLimits;
-  readonly clusterCrafter: ReturnType<typeof clusterCrafterProps>;
   readonly craftOpen: boolean;
   readonly equipmentSlots: readonly string[];
   readonly items: BuildView["items"];
@@ -63,7 +31,6 @@ interface ItemsTabState {
   readonly handleAffixOpenChange: (open: boolean) => void;
   readonly handleCraftOpenChange: (open: boolean) => void;
   readonly handleSelectSlot: (slot: string) => void;
-  readonly handleAddSharedItem: (id: number) => void;
   readonly shared: SharedItems;
 }
 
@@ -87,11 +54,6 @@ function useItemsTabState(props: ItemsTabProps): ItemsTabState {
   const anointRankSettings = useAnointRankSettings();
   const shared = useSharedItems(props.sharedItems, props.build?.game);
   const selection = selectedSlotState(props.build, slot, activeGame);
-  const clusterCrafter = clusterCrafterProps(
-    props.clusterJewelCatalog,
-    props.clusterJewelAffixes,
-    props.edits.handleCraftClusterJewel,
-  );
   const runes = useGameList(props.listRunes, activeGame, {
     enabled: props.build !== undefined && activeGame === "poe2",
     loaded: props.loaded,
@@ -102,11 +64,7 @@ function useItemsTabState(props: ItemsTabProps): ItemsTabState {
     affixOpen,
     anointRankSettings,
     character: useCharacterLimits(props.build),
-    clusterCrafter,
     craftOpen,
-    handleAddSharedItem: (id) => {
-      void props.edits.handleAddSharedItem(id);
-    },
     handleAffixOpenChange: setAffixOpen,
     handleCraftOpenChange: setCraftOpen,
     handleSelectSlot: setSlot,

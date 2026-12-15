@@ -97,6 +97,7 @@ type EditCommands = Omit<
   | "listRunes"
   | "listRares"
   | "listUniques"
+  | "listViscera"
   | "loadGameData"
   | "rankGems"
   | "rankItems"
@@ -233,6 +234,8 @@ function createTauriClient(invoke: Invoke): IpcClient {
       parseRuneOptions(await invoke("list_runes", { game }), "list_runes"),
     listUniques: async (game: Game) =>
       parseUniqueItemOptions(await invoke("list_uniques", { game }), "list_uniques"),
+    listViscera: async (game: Game) =>
+      parseRareItems(await invoke("list_viscera", { game }), "list_viscera"),
     loadGameData: async (game: Game, dir: string) =>
       parseAppStatus(await invoke("load_game_data", { dir, game }), "load_game_data"),
     previewConfigValue: async (id, value) =>

@@ -105,7 +105,7 @@ describe("items tab clipboard copy and paste", () => {
     pasteText(document.body, "just some\nwords");
     expect(clipboardStatus()).toBe("Pasted text is not a Path of Exile item.");
 
-    pasteText(screen.getByLabelText("Pool item text"), "Rarity: RARE\nTitan Cord\nLeather Belt");
+    pasteText(screen.getByLabelText("Custom item text"), "Rarity: RARE\nTitan Cord\nLeather Belt");
     expect(customItemText()).toBe("");
     expect(clipboardStatus()).toBe("Pasted text is not a Path of Exile item.");
   });
@@ -120,7 +120,7 @@ describe("items tab clipboard copy and paste", () => {
     });
 
     const pool = screen.getByRole("region", { name: "Item and jewel pool" });
-    fireEvent.mouseEnter(within(pool).getByRole("button", { name: "Brood Eye — Cobalt Jewel" }));
+    fireEvent.mouseEnter(within(pool).getByRole("button", { name: /^Brood Eye, Cobalt Jewel/u }));
     fireEvent.keyDown(document.body, { key: "c", metaKey: true });
     await vi.waitFor(() => {
       expect(clipboardStatus()).toBe("Copied item: Brood Eye");
@@ -136,19 +136,13 @@ describe("items tab clipboard copy and paste", () => {
     expect(writeText).not.toHaveBeenCalled();
   });
 
-  it("copies item text with the Copy buttons of the editor and the pool", async () => {
+  it("copies item text with the editor Copy button", async () => {
     const writeText = stubClipboard();
     await openItemsTab();
 
     fireEvent.click(screen.getByRole("button", { name: "Copy Ring 1 item text" }));
     await vi.waitFor(() => {
       expect(writeText).toHaveBeenLastCalledWith(RING_RAW);
-    });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Copy Brood Eye — Cobalt Jewel item text" }),
-    );
-    await vi.waitFor(() => {
-      expect(writeText).toHaveBeenLastCalledWith(JEWEL_RAW);
     });
   });
 });

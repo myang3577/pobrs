@@ -280,6 +280,11 @@ export {
   copySetSnapshots,
   getSetSnapshots,
 } from "./snapshots";
-export { forgetPoolItem, syncBuildItemSetSlots, syncBuildTreeSpecUsage } from "./pool-sync";
+export {
+  forgetPoolItem,
+  syncBuildItemSetSlots,
+  syncBuildTreeSpecUsage,
+  syncFirstEquipped,
+} from "./pool-sync";
 export { parseSetSnapshots } from "./parse";
 export type { SetSnapshots } from "./snapshots";

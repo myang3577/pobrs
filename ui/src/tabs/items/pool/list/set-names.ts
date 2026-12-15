@@ -1,4 +1,4 @@
-import type { BuildView, NamedSetSummary } from "../../../../backend/types";
+import type { BuildView } from "../../../../backend/types";
 
 /** The item sets, tree specs, and loadouts of a build. */
 type SetNames = Pick<
@@ -14,13 +14,5 @@ const NO_SETS: SetNames = {
   tree_specs: [],
 };
 
-/** The names of the sets with the IDs `ids`. */
-function namesOf(sets: readonly NamedSetSummary[], ids: readonly number[]): string {
-  return sets
-    .filter((set) => ids.includes(set.id))
-    .map((set) => set.title)
-    .join(", ");
-}
-
-export { NO_SETS, namesOf };
+export { NO_SETS };
 export type { SetNames };

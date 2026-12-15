@@ -38,7 +38,8 @@ interface SavedBuildList {
 /** An item that all builds of a game share. */
 interface SharedItem {
   readonly id: number;
-  readonly title: string;
+  /** Item name of upstream `Item.lua`. */
+  readonly name: string;
   readonly raw: string;
 }
 
@@ -47,6 +48,8 @@ interface SharedItemCommands {
   listSharedItems: () => Promise<readonly SharedItem[]>;
   /** Adds a copy of an item of the build to the shared items. Returns the shared items. */
   shareItem: (itemId: number) => Promise<readonly SharedItem[]>;
+  /** Adds an item from raw text to the shared items. Returns the shared items. */
+  shareItemText: (rawText: string) => Promise<readonly SharedItem[]>;
   /** Adds a copy of a shared item to the item pool of the build. */
   addSharedItem: (id: number) => Promise<BuildView>;
   /** Removes a shared item. Returns the shared items. */

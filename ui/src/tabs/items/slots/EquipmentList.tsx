@@ -21,7 +21,11 @@ const NO_ITEMS: BuildView["all_items"] = [];
 type EquipmentEdits = PlannerNoteEdits &
   Pick<
     BuildEdits,
-    "handleEquipPoolItem" | "handleSetWeaponSet" | "handleToggleFlask" | "handleUnequipSlot"
+    | "handleEquipCustomItem"
+    | "handleEquipPoolItem"
+    | "handleSetWeaponSet"
+    | "handleToggleFlask"
+    | "handleUnequipSlot"
   >;
 
 interface EquipmentListProps {
@@ -75,6 +79,7 @@ function EquipmentList({ game, build, slots, edits, onSelect }: EquipmentListPro
               after={game === "poe2" && <SlotNoteButton slot={slot} edits={edits} />}
               onSelect={onSelect}
               onEquip={edits.handleEquipPoolItem}
+              onEquipCustom={edits.handleEquipCustomItem}
               onUnequip={edits.handleUnequipSlot}
             />
           </Fragment>

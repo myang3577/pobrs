@@ -6,6 +6,7 @@ import type {
   BuildView,
   ClusterGraphView,
   CustomModBlockView,
+  EquippedSlot,
   ItemComparison,
   ItemDiffPreview,
   JewelItemView,
@@ -132,6 +133,17 @@ function parseOptionalNumberArray(
   return parseNumberArray(obj, key, command);
 }
 
+function parseFirstEquipped(value: unknown, command: string, field: string): EquippedSlot | null {
+  if (value === null) {
+    return value;
+  }
+  const obj = expectRecord(value, command, field);
+  return {
+    item_set: expectNullableNumber(obj, "item_set", command),
+    label: expectString(obj, "label", command),
+  };
+}
+
 function parseAllItems(response: JsonObject, command: string): readonly BuildItemView[] {
   return expectArray(response, "all_items", command).map((entry, index) => {
     const obj = expectRecord(entry, command, `all_items[${index}]`);
@@ -144,8 +156,14 @@ function parseAllItems(response: JsonObject, command: string): readonly BuildIte
         `all_items[${index}].craft_state`,
       ),
       equipped_slot: expectNullableString(obj, "equipped_slot", command),
+      first_equipped: parseFirstEquipped(
+        obj["first_equipped"],
+        command,
+        `all_items[${index}].first_equipped`,
+      ),
       id: expectNumber(obj, "id", command),
       is_jewel: expectBoolean(obj, "is_jewel", command),
+      name: expectString(obj, "name", command),
       raw: expectString(obj, "raw", command),
       title: expectString(obj, "title", command),
       used_in_sets: parseNumberArray(obj, "used_in_sets", command),

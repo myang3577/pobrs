@@ -93,6 +93,9 @@ struct RawGameDataBundle {
     jewel_radii: Vec<JewelRadiusDef>,
     uniques: Vec<UniqueItemDef>,
     rares: Vec<RareTemplateDef>,
+    /// Only `PoE` 1 has Viscera items.
+    #[serde(default)]
+    viscera: Vec<RareTemplateDef>,
     /// Only `PoE` 1 has Foulborn modifiers.
     #[serde(default)]
     foulborn: Vec<FoulbornModDef>,
@@ -157,6 +160,9 @@ pub struct GameDataBundle {
     pub uniques: Vec<UniqueItemDef>,
     /// Templates of rare items.
     pub rares: Vec<RareTemplateDef>,
+    /// Viscera items for the Wickerman slots. Only `PoE` 1 has them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub viscera: Vec<RareTemplateDef>,
     /// Foulborn modifiers of the unique items. Only `PoE` 1 has them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub foulborn: Vec<FoulbornModDef>,
@@ -384,6 +390,7 @@ impl TryFrom<RawGameDataBundle> for GameDataBundle {
             jewel_radii: raw.jewel_radii,
             uniques: raw.uniques,
             rares: raw.rares,
+            viscera: raw.viscera,
             foulborn: raw.foulborn,
             item_affixes: raw.item_affixes,
             crucible: raw.crucible,

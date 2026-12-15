@@ -11,7 +11,10 @@ fn bundle_holds_its_uniques() -> Result<(), serde_json::Error> {
             "league": "Delve", "source": null, "req_level": 5, "req_str": 0, "req_dex": 0,
             "req_int": 12}],
         "rares": [{"name": "C", "base_name": "B", "item_type": "Ring", "raw": "Rarity: RARE\nC\nB"}],
+        "viscera": [{"name": "Lesser Scorched Arm", "base_name": "Scorched Arm", "item_type": "Viscera", "raw": "Rarity: NORMAL\nScorched Arm"}],
     })))?;
     assert_eq!(with.uniques.len(), 1);
+    assert_eq!(with.viscera.len(), 1);
+    assert_eq!(with.viscera[0].name, "Lesser Scorched Arm");
     Ok(())
 }

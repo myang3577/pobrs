@@ -332,10 +332,10 @@ fn desktop_set_item_variant_slot_and_pool_equip_duplicate_work() -> TestResult {
         Some(3)
     );
 
-    let duplicated = state.duplicate_pool_item(7)?;
-    assert_eq!(duplicated.all_items.len(), 2);
-    let copy_id = duplicated.all_items[1].id;
-    assert_eq!(duplicated.all_items[1].equipped_slot, None);
+    let added = state.add_item("Rarity: RARE\nSecond Ring\nIron Ring\n+10 to Strength")?;
+    assert_eq!(added.all_items.len(), 2);
+    let copy_id = added.all_items[1].id;
+    assert_eq!(added.all_items[1].equipped_slot, None);
 
     let equipped = state.equip_pool_item(copy_id, "Ring 2")?;
     assert!(
@@ -350,5 +350,8 @@ fn desktop_set_item_variant_slot_and_pool_equip_duplicate_work() -> TestResult {
     );
     assert!(state.equip_pool_item(copy_id, "Body Armour").is_err());
     assert!(state.equip_pool_item(copy_id, "Invalid Slot").is_err());
+
+    let sorted = state.sort_item_list()?;
+    assert_eq!(sorted.all_items.len(), 2);
     Ok(())
 }

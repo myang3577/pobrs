@@ -155,7 +155,7 @@ pub fn equipment_slots(
     slots
 }
 
-fn gear_socket_slots(
+pub(super) fn gear_socket_slots(
     doc: &BuildDocument,
     bundle: Option<&GameBundle>,
     parents: &[String],

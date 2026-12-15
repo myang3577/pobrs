@@ -23,9 +23,8 @@ type WorkbenchQueries = Pick<
   | "deleteSharedItem"
   | "listSharedItems"
   | "shareItem"
+  | "shareItemText"
   | "takeOpenedLinks"
-  | "clusterJewelAffixes"
-  | "clusterJewelCatalog"
   | "compareItem"
   | "crucibleNodes"
   | "crucibleModPreviews"
@@ -53,6 +52,7 @@ type WorkbenchQueries = Pick<
   | "listRares"
   | "listTreeSpecRows"
   | "listUniques"
+  | "listViscera"
   | "pickPath"
   | "previewConfigValue"
   | "previewCustomModBlock"
@@ -116,8 +116,6 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     checkBuildInput: async (...args) => client.checkBuildInput(...args),
     checkCustomModLines: async (...args) => client.checkCustomModLines(...args),
     closeApp: async () => client.closeApp(),
-    clusterJewelAffixes: async (...args) => client.clusterJewelAffixes(...args),
-    clusterJewelCatalog: async () => client.clusterJewelCatalog(),
     compareItem: async (...args) => client.compareItem(...args),
     compareTreeSpecs: async (...args) => client.compareTreeSpecs(...args),
     computeNodePower: async (...args) => client.computeNodePower(...args),
@@ -152,6 +150,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     listSharedItems: async () => client.listSharedItems(),
     listTreeSpecRows: async () => client.listTreeSpecRows(),
     listUniques: async (...args) => client.listUniques(...args),
+    listViscera: async (...args) => client.listViscera(...args),
     openBuildPlannerFolder: async (...args) => client.openBuildPlannerFolder(...args),
     pickPath: async (...args) => client.pickPath(...args),
     previewConfigValue: async (...args) => client.previewConfigValue(...args),
@@ -164,6 +163,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     rankItems: async (...args) => client.rankItems(...args),
     shareItem: async (...args) => client.shareItem(...args),
     shareItemSet: async (id, position) => client.shareItemSet(id, position),
+    shareItemText: async (...args) => client.shareItemText(...args),
     takeOpenedLinks: async () => client.takeOpenedLinks(),
     timelessFallbackWeights: async (...args) => client.timelessFallbackWeights(...args),
     timelessFinderCatalog: async (...args) => client.timelessFinderCatalog(...args),

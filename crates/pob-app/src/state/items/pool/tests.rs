@@ -389,13 +389,9 @@ fn duplicate_and_equip_pool_item_preserve_id_selection_and_history() -> TestResu
         state.equip_pool_item(9, "Ring 2"),
         Err(AppError::NotFound(_))
     ));
-    assert!(matches!(
-        state.duplicate_pool_item(9),
-        Err(AppError::NotFound(_))
-    ));
     assert!(!state.can_undo());
 
-    let copy_id = state.duplicate_pool_item(1)?;
+    let copy_id = state.add_item_copy(&original.items[0])?;
     assert_eq!(copy_id, 2);
     let mut expected = original.items[0].clone();
     expected.id = copy_id;

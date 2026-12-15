@@ -3,7 +3,6 @@
 
 import type {
   ApplyAffixRequest,
-  ClusterJewelCraftSpec,
   IpcClient,
   ItemCraftPatch,
   ItemDiffPreview,
@@ -15,13 +14,13 @@ interface ItemEdits {
   readonly handleAddItem: (rawText: string) => Promise<boolean>;
   readonly handleAddSharedItem: (id: number) => Promise<boolean>;
   readonly handleApplyItemAffix: (itemId: number, request: ApplyAffixRequest) => Promise<boolean>;
-  readonly handleCraftClusterJewel: (spec: ClusterJewelCraftSpec) => Promise<string | undefined>;
   readonly handleDeleteItem: (itemId: number) => Promise<boolean>;
   /** Deletes `itemIds` sequentially in one queued batch, stopping on failure or build replace. */
   readonly handleDeleteItems: (itemIds: readonly number[]) => Promise<boolean>;
-  readonly handleDuplicatePoolItem: (itemId: number) => Promise<boolean>;
   readonly handleEquipCustomItem: (slot: string, rawText: string) => Promise<boolean>;
   readonly handleEquipPoolItem: (itemId: number, slot: string) => Promise<boolean>;
+  /** Sorts the build's item list by primary slot, equipped status, and item name. */
+  readonly handleSortItemList: () => Promise<boolean>;
   /** Item text with what it takes from the equipped item of its slot. */
   readonly handleMigrateItemText: (rawText: string) => Promise<string>;
   /** Moves an item before item `beforeId` in the item list. */
@@ -55,14 +54,12 @@ interface ItemEdits {
 
 /** Item equip, pool, preview, variant, roll, rune, and crafting edit handlers. */
 function createItemEdits(client: IpcClient, runners: ItemEditRunners): ItemEdits {
-  const { edit, editBatch, editWithError } = runners;
+  const { edit, editBatch } = runners;
   return {
     handleAddItem: async (rawText) => edit(async () => client.addItem(rawText)),
     handleAddSharedItem: async (id) => edit(async () => client.addSharedItem(id)),
     handleApplyItemAffix: async (itemId, request) =>
       edit(async () => client.applyItemAffix(itemId, request)),
-    handleCraftClusterJewel: async (spec) =>
-      editWithError(async () => client.craftClusterJewel(spec)),
     handleDeleteItem: async (itemId) => edit(async () => client.deleteItem(itemId)),
     handleDeleteItems: async (itemIds) =>
       // A batch does not run after another build replaced the build of the IDs.
@@ -70,7 +67,6 @@ function createItemEdits(client: IpcClient, runners: ItemEditRunners): ItemEdits
         apply(await client.deleteItems(itemIds));
         return true;
       }),
-    handleDuplicatePoolItem: async (itemId) => edit(async () => client.duplicatePoolItem(itemId)),
     handleEquipCustomItem: async (slot, rawText) =>
       edit(async () => client.equipCustomItem(slot, rawText)),
     handleEquipPoolItem: async (itemId, slot) =>
@@ -90,6 +86,7 @@ function createItemEdits(client: IpcClient, runners: ItemEditRunners): ItemEdits
       edit(async () => client.setItemVariant(itemId, variant)),
     handleSetItemVariantSlot: async (itemId, slot, variantId) =>
       edit(async () => client.setItemVariantSlot(itemId, slot, variantId)),
+    handleSortItemList: async () => edit(async () => client.sortItemList()),
     handleToggleFlask: async (slot) => edit(async () => client.toggleFlask(slot)),
     handleToggleItemModLine: async (itemId, line) =>
       edit(async () => client.toggleItemModLine(itemId, line)),

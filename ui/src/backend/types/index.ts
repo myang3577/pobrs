@@ -42,7 +42,6 @@ import type {
   SidebarView,
   StatBreakdown,
 } from "./calcs";
-import type { ClusterJewelAffixPool, ClusterJewelCatalog, ClusterJewelCraftSpec } from "./affixes";
 import type {
   ComparedItem,
   ItemComparison,
@@ -313,6 +312,8 @@ interface IpcClient extends TopicCommands {
   /** Lists the templates of rare items of a game. */
   listRares: (game: Game) => Promise<readonly RareItemOption[]>;
   listUniques: (game: Game) => Promise<readonly UniqueItemOption[]>;
+  /** Lists the `PoE` 1 Viscera items. Empty for `PoE` 2 or when its data is not loaded. */
+  listViscera: (game: Game) => Promise<readonly RareItemOption[]>;
   /** The best change of `stat` for each item text, in each slot that it fits or only in `slot`. */
   rankItems: (
     stat: string,
@@ -405,16 +406,10 @@ interface IpcClient extends TopicCommands {
   setItemModRange: (itemId: number, lineId: number, value: number) => Promise<BuildView>;
   /** Applies a structured crafting patch to an equipped or pool item by ID. */
   updateItemCraft: (itemId: number, patch: ItemCraftPatch) => Promise<BuildView>;
-  /** Returns the `PoE` 1 cluster jewel sizes, node ranges, and enchantment skills catalog. */
-  clusterJewelCatalog: () => Promise<ClusterJewelCatalog>;
-  /** Returns rollable notables and small-passive prefix/suffix groups for a cluster jewel skill. */
-  clusterJewelAffixes: (baseName: string, skillId: string) => Promise<ClusterJewelAffixPool>;
-  /** Crafts a `PoE` 1 cluster jewel into the item pool and optionally sockets it into the tree. */
-  craftClusterJewel: (spec: ClusterJewelCraftSpec) => Promise<BuildView>;
   /** Equips an existing pool item into `slot` of the active item set. */
   equipPoolItem: (itemId: number, slot: string) => Promise<BuildView>;
-  /** Duplicates an item in the build as a new unequipped pool item. */
-  duplicatePoolItem: (itemId: number) => Promise<BuildView>;
+  /** Sorts the build's item list by primary slot, equipped status, and item name. */
+  sortItemList: () => Promise<BuildView>;
   addSkillGroup: (label: string | null, slot: string | null) => Promise<BuildView>;
   removeSkillGroup: (groupIndex: number) => Promise<BuildView>;
   addGem: (input: AddGemInput) => Promise<BuildView>;
@@ -538,6 +533,7 @@ export type {
   BuildItemView,
   CharacterRuneOption,
   CharacterRuneSlot,
+  EquippedSlot,
   ItemCardContent,
   ItemCardLine,
   ItemControlsMeta,
@@ -615,12 +611,6 @@ export type {
   AffixTierOption,
   AffixType,
   ApplyAffixRequest,
-  ClusterJewelAffixPool,
-  ClusterJewelCatalog,
-  ClusterJewelCraftSpec,
-  ClusterJewelDef,
-  ClusterJewelNotableOption,
-  ClusterJewelSkillDef,
   ItemAffixPool,
   ItemAffixPreviews,
 } from "./affixes";

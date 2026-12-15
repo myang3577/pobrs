@@ -15,7 +15,7 @@ import {
   renderApp,
 } from "../test-support";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import type { IpcClient } from "../../backend/types";
 
 async function openLoaded(tab: string): Promise<IpcClient> {
@@ -66,6 +66,11 @@ async function equipTestCharm(): Promise<IpcClient> {
   return client;
 }
 
+function sidebarArmourRow(): string | undefined {
+  const sidebar = screen.getByRole("complementary");
+  return within(sidebar).getByText("Armour:").closest(".stat-row")?.textContent;
+}
+
 describe("flask toggles and gem removal", () => {
   it("removes an individual gem via Remove button and supports undo/redo", async () => {
     const client = await openLoaded("Skills");
@@ -103,10 +108,10 @@ describe("flask toggles and gem removal", () => {
     await equipTestFlask();
     // Upstream's sidebar has no flask toggles.
     expect(screen.queryByLabelText("Toggle Flask 1")).toBeNull();
-    expect(screen.getByText("Armour:").closest(".stat-row")?.textContent).toContain("16,700");
+    expect(sidebarArmourRow()).toContain("16,700");
 
     await toggleFlaskOff();
-    expect(screen.getByText("Armour:").closest(".stat-row")?.textContent).toContain("15,200");
+    expect(sidebarArmourRow()).toContain("15,200");
   });
 
   it("undoes a flask toggle", async () => {

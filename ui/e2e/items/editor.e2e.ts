@@ -4,7 +4,14 @@
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { editSlot, expectEmptySlot, expectSlotItem, slotSelect, unequipSlot } from "./slot-support";
+import {
+  dragRareTemplateToPool,
+  editSlot,
+  expectEmptySlot,
+  expectSlotItem,
+  slotSelect,
+  unequipSlot,
+} from "./slot-support";
 import {
   equipCustomItem,
   expectSidebarStat,
@@ -16,8 +23,6 @@ import { exerciseSetCrud, selectTreeSpec } from "../helpers/set-support";
 import { expect, test } from "@playwright/test";
 
 const CUSTOM_BELT_TEXT = "Rarity: RARE\nTitan Sash\nHeavy Belt\n+90 to maximum Life";
-const DUPLICATED_POOL_COUNT = 2;
-const POOL_BELT_TEXT = "Rarity: RARE\nTitan Cord\nLeather Belt\n+60 to maximum Life";
 const GRANITE_FLASK_TEXT = "Rarity: MAGIC\nGranite Flask\n+1500 to Armour";
 const MULTI_VARIANT_TEXT = [
   "Rarity: UNIQUE",
@@ -71,37 +76,39 @@ test("filters BaseItemPicker, adds to pool, and equips a created base item", asy
   await expect(pool).toContainText("Opal Ring");
 });
 
-test("filters UniqueBrowser, previews target-slot hover diff, sorts, and equips or pools", async ({
+test("filters item database, previews hover diff, sorts, and Ctrl+clicks to equip", async ({
   page,
 }) => {
   await openBuildOnTab(page, "Items");
 
-  await page.getByRole("button", { name: "Browse Uniques" }).click();
   const list = page.getByRole("list", { name: "Unique items" });
-  await expect(list.getByRole("button", { name: /^Headhunter \(/u })).toBeVisible();
+  await expect(
+    list.getByRole("button", { exact: true, name: "Headhunter, Leather Belt" }),
+  ).toBeVisible();
 
   await page.getByLabel("Unique item type").selectOption("Belt");
-  await list.getByRole("button", { name: /^Headhunter \(/u }).hover();
+  await list.getByRole("button", { exact: true, name: "Headhunter, Leather Belt" }).hover();
   const diff = page.getByLabel("Item stat diff preview");
   await expect(diff).toBeVisible();
   await expect(diff).toContainText("Equip in Belt");
   await expect(diff).toContainText("+48 Strength");
 
   await page.getByLabel("Unique item type").selectOption("");
-  await page.getByLabel("Unique target slot").selectOption("Ring 2");
-  await expect(list.getByRole("button", { name: /^Kalandra's Touch \(/u })).toBeVisible();
-  await list.getByRole("button", { name: "Add Kalandra's Touch to item pool" }).click();
-  await expect(page.getByRole("region", { name: "Item and jewel pool" })).toContainText(
-    "Kalandra's Touch",
-  );
-
-  await page.getByLabel("Unique target slot").selectOption("Belt");
-  await page.getByLabel("Unique sort stat").selectOption("Life");
-  await expect(list.getByLabel("Change of the sort stat").first()).toBeVisible();
+  await page.getByLabel("Unique slot").selectOption("Ring");
+  await expect(
+    list.getByRole("button", { exact: true, name: "Kalandra's Touch, Ring" }),
+  ).toBeVisible();
   await list
-    .getByRole("button", { name: /^Equip .* to Belt$/u })
+    .getByRole("button", { exact: true, name: "Kalandra's Touch, Ring" })
+    .click({ modifiers: ["ControlOrMeta", "Shift"] });
+  await expectSlotItem(page, "Ring 2", /Kalandra's Touch/u);
+
+  await page.getByLabel("Unique slot").selectOption("Belt");
+  await page.getByLabel("Unique sort stat").selectOption("Life");
+  await list
+    .getByRole("button")
     .first()
-    .click();
+    .click({ modifiers: ["ControlOrMeta"] });
 
   await expect(slotSelect(page, "Belt")).not.toHaveValue("");
 });
@@ -208,26 +215,22 @@ test("adjusts ModRange slider and switches Variant, Alt Variant, and Base Varian
   await expect(baseVariant).toHaveValue("2");
 });
 
-test("manages Item Pool add, duplicate, equip to slot, and confirmed delete", async ({ page }) => {
+test("manages Item Pool sort, Ctrl+click equip, and toolbar Delete with confirmation", async ({
+  page,
+}) => {
   await openBuildOnTab(page, "Items");
-  const pool = page.getByRole("region", { name: "Item and jewel pool" });
+  const pool = await dragRareTemplateToPool(page, "Life Belt, Leather Belt");
+  const beltRow = pool.getByRole("button", { name: /^Life Belt, Leather Belt/u });
+  await expect(beltRow).toBeVisible();
 
-  await pool.getByLabel("Pool item text").fill(POOL_BELT_TEXT);
-  await pool.getByRole("button", { name: "Add to pool" }).click();
-  await expect(
-    pool.getByRole("button", { exact: true, name: "Titan Cord — Leather Belt" }),
-  ).toBeVisible();
+  await pool.getByRole("button", { name: "Sort" }).click();
+  await beltRow.click({ modifiers: ["ControlOrMeta"] });
+  await expectSlotItem(page, "Belt", "Life Belt — Leather Belt");
 
-  await pool.getByRole("button", { name: "Duplicate Titan Cord — Leather Belt" }).click();
-  const equipSelects = pool.getByLabel("Equip Titan Cord — Leather Belt to slot");
-  await expect(equipSelects).toHaveCount(DUPLICATED_POOL_COUNT);
-
-  await equipSelects.first().selectOption("Belt");
-  await expectSlotItem(page, "Belt", "Titan Cord — Leather Belt");
-
-  await pool.getByRole("button", { name: "All Items" }).click();
-  await pool.getByRole("button", { name: "Delete Doom Bite — Steel Ring" }).click();
-  await pool.getByRole("button", { name: "Confirm delete Doom Bite — Steel Ring" }).click();
+  await pool.getByRole("button", { exact: true, name: "Doom Bite, Steel Ring" }).click();
+  await pool.getByRole("button", { exact: true, name: "Delete" }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete Item" });
+  await dialog.getByRole("button", { exact: true, name: "Delete" }).click();
   await expectEmptySlot(page, "Ring 1");
 });
 
@@ -301,46 +304,22 @@ test("adds a structured affix tier from AffixPicker, updates counts, and reverts
   await expect(counts).toContainText("Prefixes 0 / 3");
 });
 
-test("crafts a PoE 1 Cluster Jewel into the Item Pool and hides the crafter in PoE 2", async ({
-  page,
-}) => {
+test("browses PoE 1 Viscera database and uses PoE 2 database buttons", async ({ page }) => {
   await openBuildOnTab(page, "Items");
 
-  await page.getByRole("button", { name: "Craft Cluster Jewel" }).click();
-  const dialog = page.getByRole("dialog", { name: "Craft Cluster Jewel" });
-  await expect(dialog).toBeVisible();
-
-  await dialog.getByLabel("Cluster jewel size").selectOption("Large Cluster Jewel");
-  await dialog
-    .getByLabel("Enchantment skill", { exact: true })
-    .selectOption("affliction_physical_damage");
-
-  const notables = dialog.getByRole("list", { name: "Cluster jewel notables" });
-  await notables.getByRole("button", { name: /Force Multiplier/u }).click();
-  await notables.getByRole("button", { name: /Furious Assault/u }).click();
-  await dialog.getByLabel("Jewel sockets").selectOption("2");
-  await dialog.getByLabel("Cluster jewel name").fill("Dusk Shard");
-  await dialog.getByRole("button", { name: "Craft Cluster Jewel" }).click();
-
-  await expect(dialog).toBeHidden();
-  const pool = page.getByRole("region", { name: "Item and jewel pool" });
-  const craftedButton = pool.getByRole("button", {
-    exact: true,
-    name: "Dusk Shard — Large Cluster Jewel",
-  });
-  await expect(craftedButton).toBeVisible();
-  await pool.getByRole("button", { name: "Edit Dusk Shard — Large Cluster Jewel" }).click();
-
-  const poolText = pool.getByLabel("Edit pool item text");
-  await expect(poolText).toHaveValue(/Adds 8 Passive Skills/u);
-  await expect(poolText).toHaveValue(/2 Added Passive Skills are Jewel Sockets/u);
-  await expect(poolText).toHaveValue(
-    /Added Small Passive Skills grant: 12% increased Physical Damage/u,
-  );
-  await expect(poolText).toHaveValue(/1 Added Passive Skill is Force Multiplier/u);
-  await expect(poolText).toHaveValue(/1 Added Passive Skill is Furious Assault/u);
+  await page.getByLabel("Import from:").selectOption("Viscera");
+  const viscera = page.getByRole("list", { name: "Viscera items" });
+  await expect(
+    viscera.getByRole("button", { exact: true, name: "Lesser Scorched Arm" }),
+  ).toBeVisible();
+  await page.getByLabel("Viscera slot").selectOption("Head");
+  await expect(
+    viscera.getByRole("button", { exact: true, name: "Lesser Severed Rhoa Head" }),
+  ).toBeVisible();
 
   await openLoadedPoe2Build(page);
   await openTab(page, "Items");
-  await expect(page.getByRole("button", { name: "Craft Cluster Jewel" })).toBeHidden();
+  await expect(page.getByRole("button", { exact: true, name: "Uniques" })).toBeVisible();
+  await expect(page.getByRole("button", { exact: true, name: "Rare Templates" })).toBeVisible();
+  await expect(page.getByLabel("Import from:")).toBeHidden();
 });

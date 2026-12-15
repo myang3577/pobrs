@@ -14,6 +14,7 @@ macro_rules! with_build_file_commands {
             shared_item_sets::edit_shared_item_set,
             shared_items::list_shared_items,
             shared_items::share_item,
+            shared_items::share_item_text,
             shared_items::add_shared_item,
             shared_items::delete_shared_item,
             saved_builds::list_saved_builds,

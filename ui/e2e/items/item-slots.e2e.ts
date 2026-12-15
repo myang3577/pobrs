@@ -5,27 +5,34 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { discardToNewBuild, openBuildOnTab, openTab } from "../support";
+import {
+  dragRareTemplateToPool,
+  expectEmptySlot,
+  expectSlotItem,
+  slotSelect,
+  unequipSlot,
+} from "./slot-support";
 import { expect, test } from "@playwright/test";
-import { expectEmptySlot, expectSlotItem, slotSelect, unequipSlot } from "./slot-support";
 import { openSetManager } from "../helpers/set-support";
-
-const POOL_RING_TEXT = "Rarity: RARE\nStorm Loop\nIron Ring\n+30 to maximum Life";
 
 test("chooses the item of a slot from the items of the build", async ({ page }) => {
   await openBuildOnTab(page, "Items");
-  const pool = page.getByRole("region", { name: "Item and jewel pool" });
-  await pool.getByLabel("Pool item text").fill(POOL_RING_TEXT);
-  await pool.getByRole("button", { name: "Add to pool" }).click();
+  await page.getByRole("button", { name: "Create from Base" }).click();
+  await page.getByLabel("Search base items").fill("Opal Ring");
+  await page
+    .getByRole("list", { name: "Base items" })
+    .getByRole("button", { name: "Add Opal Ring to item pool" })
+    .click();
 
   const list = slotSelect(page, "Ring 2");
   await expect(page.getByText("Equipped items:")).toBeVisible();
   await expect(list.getByRole("option")).toHaveText([
     "None",
     "Doom Bite — Steel Ring (equipped)",
-    "Storm Loop — Iron Ring",
+    "New Item — Opal Ring",
   ]);
-  await list.selectOption("Storm Loop — Iron Ring");
-  await expectSlotItem(page, "Ring 2", "Storm Loop — Iron Ring");
+  await list.selectOption("New Item — Opal Ring");
+  await expectSlotItem(page, "Ring 2", "New Item — Opal Ring");
 
   await list.selectOption("None");
   await expectEmptySlot(page, "Ring 2");
@@ -47,20 +54,13 @@ test("shows the stat changes of a worn item and the slots of the tree", async ({
 
 test("adds a rare template and deletes all items after a question", async ({ page }) => {
   await openBuildOnTab(page, "Items");
-  const pool = page.getByRole("region", { name: "Item and jewel pool" });
-  await page.getByRole("button", { name: "Browse Rare Templates" }).click();
-  const rares = page.getByRole("list", { name: "Rare items" });
-  await rares
-    .getByRole("button", { name: /^Add .* to item pool$/u })
-    .first()
-    .click();
-  await expect(pool.getByRole("button", { name: "Delete All (4)" })).toBeVisible();
+  const pool = await dragRareTemplateToPool(page, "Life Belt, Leather Belt");
+  await expect(pool.getByRole("button", { name: /^Life Belt, Leather Belt/u })).toBeVisible();
 
-  await pool.getByRole("button", { name: "All Items" }).click();
-  await expect(pool.getByText("Sets: Default")).toBeVisible();
-  await pool.getByRole("button", { name: "Delete All (4)" }).click();
-  await pool.getByRole("button", { name: "Delete all items in this build?" }).click();
-  await expect(pool.getByText("No matching items in pool.")).toBeVisible();
+  await pool.getByRole("button", { exact: true, name: "Del All" }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete All" });
+  await dialog.getByRole("button", { exact: true, name: "Delete" }).click();
+  await expect(pool.getByText(/This is the list of items that have been added/u)).toBeVisible();
   await expectEmptySlot(page, "Ring 1");
 
   await page.getByRole("button", { name: "Undo" }).click();

@@ -16,9 +16,10 @@ async function equipHeadhunter(): Promise<void> {
   await loadData("PoE 1");
   await importBuild(POE1_XML);
   openTab("Items");
-  fireEvent.click(screen.getByRole("button", { name: "Browse Uniques" }));
   const list = await screen.findByRole("list", { name: "Unique items" });
-  fireEvent.click(await within(list).findByRole("button", { name: /^Headhunter/u }));
+  fireEvent.doubleClick(
+    await within(list).findByRole("button", { name: "Headhunter, Leather Belt" }),
+  );
   await waitForPickedSlot("Belt");
   fireEvent.click(screen.getByRole("button", { name: "Equip" }));
   await vi.waitFor(() => {
