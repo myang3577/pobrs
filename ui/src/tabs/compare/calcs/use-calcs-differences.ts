@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import type { CalcsSkillTarget } from "../../../backend/types";
-import type { SideCalcs } from "./use-side-calcs";
+import type { SideCalcs } from "./header/use-side-calcs";
 import { calcsTargetKey } from "../../calcs/inspect/inspect-target";
 import { errorMessage } from "../../../backend/ipc";
 
@@ -22,6 +22,8 @@ interface CalcsDifferences {
   /** Cells whose breakdowns differ. `undefined` shows every row. */
   readonly differing: ReadonlySet<string> | undefined;
   readonly error: string | undefined;
+  /** Whether the answer for the current builds and skills has not come yet. */
+  readonly loading: boolean;
 }
 
 const NONE: ReadonlySet<string> = new Set();
@@ -66,9 +68,9 @@ function useCalcsDifferences(
     };
   }, [comparedQuery, enabled, fetchDifferences, key, primaryQuery]);
   if (!enabled) {
-    return { differing: undefined, error: undefined };
+    return { differing: undefined, error: undefined, loading: false };
   }
-  return { differing: loaded?.cells ?? NONE, error: loaded?.error };
+  return { differing: loaded?.cells ?? NONE, error: loaded?.error, loading: loaded?.key !== key };
 }
 
 export { useCalcsDifferences };

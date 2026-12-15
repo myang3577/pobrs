@@ -159,10 +159,20 @@ interface ItemCardContent {
   readonly lines: readonly ItemCardLine[];
 }
 
+/** The first slot that equips an item, as the item list delete confirmation names it. */
+interface EquippedSlot {
+  /** Label of the slot in the slot list, for example `Ring 1`, `Abyssal #1`, or `Socket`. */
+  readonly label: string;
+  /** ID of the item set that equips the item, or `null` for the active item set and tree. */
+  readonly item_set: number | null;
+}
+
 /** Any item in the build, equipped in an active slot or stored in the unequipped pool. */
 interface BuildItemView {
   readonly id: number;
   readonly title: string;
+  /** Item name of upstream `Item.lua`: `<title>, <base>` for rare and unique items. */
+  readonly name: string;
   readonly raw: string;
   /** Equipped slot name in the active item set, or `null` when unequipped. */
   readonly equipped_slot: string | null;
@@ -170,6 +180,8 @@ interface BuildItemView {
   readonly used_in_sets: readonly number[];
   /** 1-based indices of all tree specs whose socket map holds this item. */
   readonly used_in_specs?: readonly number[];
+  /** First slot that equips the item in any item set or the active tree, in slot list order. */
+  readonly first_equipped: EquippedSlot | null;
   /** Whether the item is a jewel that can be socketed into a passive tree socket. */
   readonly is_jewel: boolean;
   /** Equipment slots that can accept this item in the active game. Empty for jewels. */
@@ -177,6 +189,19 @@ interface BuildItemView {
   /** Variant, mod roll, and `PoE` 2 rune socket metadata for this item. */
   readonly controls: ItemControlsMeta;
   /** Structured crafting properties and removable modifiers parsed from item text. */
+  readonly craft_state: ItemCraftState;
+}
+
+/** The item that the Items tab shows and edits (upstream `ItemsTab.displayItem`). */
+interface DisplayItemView {
+  /** ID of the display item in the item edits. */
+  readonly id: number;
+  /** The build item that Save replaces. `null` for a new item, which Add to build adds. */
+  readonly saved_id: number | null;
+  /** Slot of the active item set that holds the saved item, if any. */
+  readonly equipped_slot: string | null;
+  readonly raw: string;
+  readonly controls: ItemControlsMeta;
   readonly craft_state: ItemCraftState;
 }
 
@@ -207,6 +232,8 @@ export type {
   AltVariantControl,
   BaseItemOption,
   BuildItemView,
+  DisplayItemView,
+  EquippedSlot,
   ItemControlsMeta,
   ItemRollableMod,
   ItemView,
@@ -220,10 +247,30 @@ export type {
 };
 
 export type {
+  ClusterNotablePlace,
+  ClusterNotablePosition,
   FoulbornMod,
   ItemClusterState,
   ItemCraftPatch,
   ItemCraftState,
-  ModLineTag,
+  SocketLimits,
   TaggedModLine,
 } from "./craft";
+export type {
+  AddImplicitRequest,
+  CorruptItemRequest,
+  CorruptModOption,
+  CorruptMode,
+  CorruptRollRangeLine,
+  CorruptSourceOptions,
+  EnchantmentSkillGroup,
+  EnchantmentSourceEntry,
+  ImplicitGroupOption,
+  ImplicitModOption,
+  ImplicitSourceId,
+  ImplicitSourceOptions,
+  ItemCorruptOptions,
+  ItemEnchantmentCatalog,
+  ItemImplicitOptions,
+  ItemModDialogCommands,
+} from "./mod-dialogs";

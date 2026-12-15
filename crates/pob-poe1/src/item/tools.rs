@@ -130,6 +130,22 @@ impl ParsedItem {
             )
             .unwrap_or_else(|| apply_range(&line.text, Roll::One(roll), scalar, base_scalar))
     }
+
+    /// The text of a modifier line with a specific `corrupted_range` multiplier applied.
+    #[must_use]
+    pub fn mod_line_value_with_corrupted_range(
+        &self,
+        line: &ItemModLine,
+        corrupted_range: f64,
+    ) -> String {
+        let roll = line.tags.range.unwrap_or(DEFAULT_ITEM_AFFIX_QUALITY);
+        let scalar = line.tags.value_scalar.unwrap_or(1.0);
+        self.mod_scalability
+            .apply_range(&line.text, Roll::One(roll), scalar, corrupted_range)
+            .unwrap_or_else(|| {
+                apply_range(&line.text, Roll::One(roll), scalar, Some(corrupted_range))
+            })
+    }
 }
 
 /// Applies a roll position (0 to 1) to ranged text such as `+(10-20) to maximum Life`, for a line

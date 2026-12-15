@@ -2,7 +2,7 @@
 /* oxlint-disable unicorn/no-null */
 
 import { describe, expect, it } from "vitest";
-import { makeBuild, makeItem } from "./loadout-test-fixtures";
+import { makeBuild, makeItem, poolTemplate } from "./loadout-test-fixtures";
 import { buildPreviewGear } from "./preview-gear";
 import { demoBuild } from "../../../backend/mock-demo";
 
@@ -10,6 +10,7 @@ const JEWEL_NODE_A = 101;
 const JEWEL_NODE_B = 202;
 const JEWEL_ID_A = 10;
 const JEWEL_ID_B = 11;
+const BOW_ID = 30;
 const SECOND_WEAPON_SET_COUNT = 2;
 const THIRD_WEAPON_SET_COUNT = 3;
 
@@ -81,8 +82,35 @@ describe(buildPreviewGear, () => {
       "Jewel 2",
     ]);
     expect(
-      entries.map((entry) => entry.title).slice(entries.length - SECOND_WEAPON_SET_COUNT),
-    ).toStrictEqual(["Brood Eye — Cobalt Jewel", "Doom Glint — Crimson Jewel"]);
+      entries.map((entry) => entry.name).slice(entries.length - SECOND_WEAPON_SET_COUNT),
+    ).toStrictEqual(["Brood Eye, Cobalt Jewel", "Doom Glint, Crimson Jewel"]);
+  });
+
+  it("names gear and tree jewels as the item list of the Items tab", () => {
+    const pooled = poolTemplate("poe1");
+    const bowTitle = "Crude Bow — Unique ID: 4442097fbcad";
+    const jewelTitle = "Brood Eye — Cobalt Jewel";
+    const build = makeBuild("poe1", {
+      all_items: [
+        { ...pooled, id: BOW_ID, name: "Crude Bow", title: bowTitle },
+        { ...pooled, id: JEWEL_ID_A, name: "Brood Eye, Cobalt Jewel", title: jewelTitle },
+      ],
+      items: [
+        makeItem("poe1", { id: BOW_ID, rarity: "NORMAL", slot: "Weapon 1", title: bowTitle }),
+      ],
+      jewel_sockets: [
+        {
+          item_id: JEWEL_ID_A,
+          item_title: jewelTitle,
+          node_id: JEWEL_NODE_A,
+          node_name: "Jewel Socket",
+        },
+      ],
+    });
+    expect(buildPreviewGear(build).map((entry) => entry.name)).toStrictEqual([
+      "Crude Bow",
+      "Brood Eye, Cobalt Jewel",
+    ]);
   });
 
   it("includes PoE 2 third weapon set only when the build uses it", () => {

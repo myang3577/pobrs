@@ -68,4 +68,4 @@ function anointRankingFor(
 }
 
 export { DEFAULT_ANOINT_RANK_SETTINGS, POWER_STAT_LABELS, anointRankingFor, useAnointRankSettings };
-export type { AnointRankSettings, AnointRankSettingsState, AnointRanking };
+export type { AnointRankSettings, AnointRanking };

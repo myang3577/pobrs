@@ -1,5 +1,4 @@
 import type { PreviewGemGroup, PreviewGemRow } from "./preview-gems";
-import { GemIcon } from "../../../assets/ui-art/GemIcon";
 import type { JSX } from "react";
 
 function flagAttr(flag: boolean): "true" | undefined {
@@ -78,10 +77,7 @@ function PreviewGemGroupCard({ group }: PreviewGemGroupCardProps): JSX.Element {
             data-kind={gemKind(gem.isSupport)}
             data-disabled={flagAttr(!gem.enabled)}
           >
-            <span className="preview-gem-identity">
-              <GemIcon nameSpec={gem.name} skillId={gem.skillId} />
-              <span className={`preview-gem-name ${gem.colorClass}`}>{gem.name}</span>
-            </span>
+            <span className={`preview-gem-name ${gem.colorClass}`}>{gem.name}</span>
             {gem.levelQuality !== undefined && (
               <span className="preview-gem-meta">{gem.levelQuality}</span>
             )}

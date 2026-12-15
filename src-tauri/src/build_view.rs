@@ -23,9 +23,12 @@ pub(crate) use self::config_views::{ConfigView, CustomModBlockView};
 use self::config_views::{
     active_config_text, config_placeholders_view, config_view, custom_mod_blocks_view,
 };
-pub(crate) use self::item_cache::ItemViewCache;
-use self::item_views::{BuildItemView, ItemView, all_items, item_cards, item_title, items_view};
-use self::jewel_views::{JewelItemView, TreeJewelSocketView, jewel_items, jewel_sockets};
+pub(crate) use self::items::cache::ItemViewCache;
+pub(crate) use self::items::display::DisplayItemView;
+use self::items::{BuildItemView, ItemView, all_items, item_cards, item_title, items_view};
+use self::jewel_views::{
+    JewelItemView, TreeJewelSocketView, jewel_items, jewel_sockets, unallocated_jewel_sockets,
+};
 use self::override_views::{NodeOverrideView, node_overrides};
 pub use self::session_view::SessionView;
 use self::set_views::{SetViews, set_views};
@@ -37,10 +40,7 @@ pub(crate) mod breakdown;
 mod breakdown_tests;
 pub(crate) mod cluster_view;
 pub(crate) mod config_views;
-pub(crate) mod item_cache;
-#[cfg(test)]
-mod item_cache_tests;
-pub(crate) mod item_views;
+pub(crate) mod items;
 pub(crate) mod jewel_views;
 pub(crate) mod override_views;
 pub(crate) mod party_view;
@@ -131,6 +131,8 @@ pub struct BuildView {
     pub all_items: Vec<BuildItemView>,
     /// Computed content of the card of each item, by item ID. Empty when no game data is loaded.
     pub item_cards: BTreeMap<u32, ItemCard>,
+    /// The item that the Items tab shows and edits, if any.
+    pub display_item: Option<DisplayItemView>,
     /// Rune slots of the character. Empty when the build has none.
     pub character_runes: Vec<CharacterRuneSlot>,
     /// Config inputs.
@@ -139,6 +141,8 @@ pub struct BuildView {
     pub config_placeholders: Vec<ConfigView>,
     /// Ids of the config options that the build uses.
     pub visible_config_options: Vec<String>,
+    /// Sources already granting the conditions of each option.
+    pub config_condition_sources: BTreeMap<String, Vec<String>>,
     /// Custom modifier blocks of the active config set.
     pub custom_mod_blocks: Vec<CustomModBlockView>,
     /// Build notes.
@@ -164,6 +168,8 @@ pub struct BuildView {
     pub weapon_set_nodes: [Vec<u32>; 3],
     /// Allocated jewel sockets of the active tree spec and their jewels.
     pub jewel_sockets: Vec<TreeJewelSocketView>,
+    /// Sockets of the active tree spec that hold a jewel but are not allocated.
+    pub unallocated_jewel_sockets: Vec<TreeJewelSocketView>,
     /// Jewel items of the build, for the jewel socket choices.
     pub jewel_items: Vec<JewelItemView>,
     /// Build-specific positioned cluster jewel subgraphs (`PoE` 1 only; empty for `PoE` 2).
@@ -288,6 +294,17 @@ fn sidebar_of(
     }
 }
 
+/// The passive tree annotations of the active spec. They are empty without game data.
+fn tree_annotations_of(
+    doc: &BuildDocument,
+    bundle: Option<&Arc<GameBundle>>,
+) -> Result<PassiveTreeAnnotations, AppError> {
+    Ok(bundle
+        .map(|bundle| passive_tree_annotations(doc, bundle))
+        .transpose()?
+        .unwrap_or_default())
+}
+
 /// Builds the UI view of a build. `output` is `None` when the build was not calculated. `tree` and
 /// `bundle` are `None` when the game data is not loaded. `item_cache` keeps the item metadata for
 /// the next view.
@@ -312,7 +329,7 @@ pub(crate) fn build_view(
     let equipment_slots = equipment_slots(doc, bundle.map(Arc::as_ref), &output);
     let (stats, non_finite_stats) = split_stats(output.stats);
     let config_usage = output.config_usage.unwrap_or_default();
-    let sets = set_views(doc, &output.flags);
+    let sets = set_views(doc, bundle, &output.flags, &item_metas, &equipment_slots);
     let weapon_sets = bundle
         .map(|bundle| skill_group_weapon_sets(doc, bundle))
         .transpose()?
@@ -366,9 +383,11 @@ pub(crate) fn build_view(
         all_items: all_items(doc, &item_metas, bundle.map(Arc::as_ref), &equipment_slots),
         equipment_slots,
         item_cards: item_cards(doc, &item_metas),
+        display_item: None,
         config: config_view(doc),
         config_placeholders: config_placeholders_view(doc, &config_usage.enemy_defaults),
         visible_config_options: config_usage.visible_options,
+        config_condition_sources: config_usage.condition_sources,
         custom_mod_blocks: custom_mod_blocks_view(doc),
         notes: doc.notes.clone().unwrap_or_default(),
         build_planner: BuildPlannerView::of(doc),
@@ -383,12 +402,10 @@ pub(crate) fn build_view(
             .map_or_default(|spec| spec.node_notes.clone()),
         weapon_set_nodes: all_weapon_set_nodes(doc),
         jewel_sockets: jewel_sockets(doc, tree),
+        unallocated_jewel_sockets: unallocated_jewel_sockets(doc, tree),
         jewel_items: jewel_items(doc),
         cluster_graph: cluster_graph_view(doc, tree, bundle.map(Arc::as_ref)),
-        tree_annotations: bundle
-            .map(|bundle| passive_tree_annotations(doc, bundle))
-            .transpose()?
-            .unwrap_or_default(),
+        tree_annotations: tree_annotations_of(doc, bundle)?,
         sets,
         session,
     })

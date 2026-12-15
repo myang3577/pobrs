@@ -6,7 +6,6 @@ import type { Point, Size, ViewTransform } from "../tree-geometry";
 import { centerOn, fitTransform, zoomAt } from "../tree-geometry";
 import { useCallback, useMemo, useState } from "react";
 import type { TreeNodeView } from "../../backend/types";
-import { fitAllocatedTransform } from "./fit-allocated";
 
 /** Scale factor of one click on a zoom button. */
 const ZOOM_STEP = 1.25;
@@ -21,8 +20,6 @@ interface TreeView {
   readonly handleZoomOut: () => void;
   /** Fits the tree in the canvas again. */
   readonly handleReset: () => void;
-  /** Fits the allocated nodes in the canvas. The whole tree fits when no node is allocated. */
-  readonly handleFitAllocated: () => void;
   /** Pans so that the point is at the center of the canvas. The zoom stays. */
   readonly handleCenterOn: (target: Point) => void;
   /** Moves the tree by a distance in canvas pixels. The zoom stays. */
@@ -46,11 +43,7 @@ function usePan(
 }
 
 /** The view of the tree canvas, with the zoom buttons about the canvas center. */
-function useTreeView(
-  nodes: readonly TreeNodeView[],
-  allocated: readonly number[],
-  size: Size,
-): TreeView {
+function useTreeView(nodes: readonly TreeNodeView[], size: Size): TreeView {
   const fit = useMemo(() => fitTransform(nodes, size), [nodes, size]);
   const [custom, setCustom] = useState<ViewTransform>();
   const view = custom ?? fit;
@@ -70,10 +63,6 @@ function useTreeView(
   const handleReset = useCallback(() => {
     setCustom(undefined);
   }, []);
-  const handleFitAllocated = useCallback(() => {
-    // Without allocated nodes the view falls back to the fit of the whole tree.
-    setCustom(fitAllocatedTransform(nodes, allocated, size));
-  }, [nodes, allocated, size]);
   const handleCenterOn = useCallback(
     (target: Point) => {
       setCustom((prev) => centerOn(prev ?? fit, target, size));
@@ -83,7 +72,6 @@ function useTreeView(
   return {
     fit,
     handleCenterOn,
-    handleFitAllocated,
     handlePan: usePan(fit, setCustom),
     handleReset,
     handleZoomIn,

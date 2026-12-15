@@ -44,8 +44,11 @@ function CompareSkills({
           <GroupPairRow
             key={pair.key}
             pair={pair}
+            game={primary.game}
             primary={primary.skills}
+            primaryItems={primary.items}
             compared={compared.skills}
+            comparedItems={compared.items}
             highlight={highlight}
           />
         ))}

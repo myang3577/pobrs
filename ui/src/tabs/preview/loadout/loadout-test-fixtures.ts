@@ -2,6 +2,7 @@
 /* oxlint-disable unicorn/no-null */
 
 import type {
+  BuildItemView,
   BuildView,
   Game,
   GemColor,
@@ -48,11 +49,39 @@ function makeItem(
   };
 }
 
-function makeBuild(game: Game, overrides: Partial<BuildView> = {}): BuildView {
+/** The pool entry of the equipped `item`. Its name is the single name line of the fixture. */
+function poolEntry(template: BuildItemView, item: ItemView): BuildItemView {
   return {
-    ...demoBuild(game, true),
-    ...overrides,
+    ...template,
+    craft_state: item.craft_state,
+    equipped_slot: item.slot,
+    id: item.id,
+    name: item.title,
+    raw: item.raw,
+    title: item.title,
   };
+}
+
+/** A pool item of the demo build, to copy for new pool items. */
+function poolTemplate(game: Game): BuildItemView {
+  const [template] = demoBuild(game, true).all_items;
+  if (template === undefined) {
+    throw new Error("expected a demo pool item");
+  }
+  return template;
+}
+
+/** The demo build with `overrides`. The item pool holds the equipped `items` like the backend. */
+function makeBuild(game: Game, overrides: Partial<BuildView> = {}): BuildView {
+  const base = demoBuild(game, true);
+  if (overrides.items === undefined) {
+    return { ...base, ...overrides };
+  }
+  const template = poolTemplate(game);
+  const equipped = overrides.items.map((item) => poolEntry(template, item));
+  const equippedIds = new Set(equipped.map((item) => item.id));
+  const unequipped = base.all_items.filter((item) => !equippedIds.has(item.id));
+  return { ...base, all_items: [...equipped, ...unequipped], ...overrides };
 }
 
 function makeRarityBuild(): BuildView {
@@ -87,16 +116,13 @@ function makeGem(spec: {
     corruption: null,
     count: 1,
     enabled: spec.enabled ?? true,
+    err_msg: null,
     is_granted: spec.isGranted ?? false,
     is_support: spec.isSupport ?? false,
     level: resolveNumber(spec.level, LEVEL_TWENTY),
     name_spec: spec.name,
-    part_count: 0,
     quality: resolveNumber(spec.quality, QUALITY_ZERO),
     skill_id: spec.skillId ?? null,
-    skill_mine_count: null,
-    skill_part: null,
-    skill_stage_count: null,
     vaal_skills: [],
   };
 }
@@ -193,4 +219,5 @@ export {
   makeItem,
   makeMixedGemBuild,
   makeRarityBuild,
+  poolTemplate,
 };

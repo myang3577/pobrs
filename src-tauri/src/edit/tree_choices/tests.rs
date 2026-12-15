@@ -2,7 +2,7 @@ use pob_app::{GameBundle, PassiveAttribute};
 use pob_core::Game;
 use serde_json::json;
 
-use super::{TreeChoice, TreeChoicePreview};
+use super::TreeChoice;
 use crate::build_view::override_views::NodeOverrideView;
 use crate::tests::{test_bundle_internal, test_state};
 use crate::tree_view::NodeChoice;
@@ -120,11 +120,6 @@ fn the_view_shows_the_tattoo_of_a_node() -> TestResult {
         .collect();
     assert_eq!(choices, [2]);
 
-    let preview = state.preview_tree_choice(&TreeChoicePreview::Tattoo {
-        node_id: 2,
-        name: "Tattoo".to_owned(),
-    })?;
-    assert!(preview.deltas.iter().any(|delta| delta.stat == "Life"));
     let view = state.make_tree_choice(&TreeChoice::Tattoo {
         node_id: 2,
         name: Some("Tattoo".to_owned()),

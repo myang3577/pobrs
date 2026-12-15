@@ -18,6 +18,11 @@ interface SpecCompareOverlay {
   readonly movedNodes: ReadonlySet<number>;
   /** Nodes that both specs allocate, with another mastery effect or another jewel. */
   readonly changedNodes: ReadonlySet<number>;
+  /**
+   * The mastery effect of the compared spec by node, where it allocates another effect or a
+   * mastery that the active spec lacks. Node tooltips show it.
+   */
+  readonly comparedMasteries: ReadonlyMap<number, number>;
 }
 
 const REFUND_COLOR = "#ff4d4f";
@@ -46,6 +51,8 @@ interface RefundDrawState {
   readonly graph: TreeGraphView;
   readonly nodeById: ReadonlyMap<number, TreeNodeView>;
   readonly allocated: ReadonlySet<number>;
+  /** The nodes whose unlock constraint is unmet. Upstream draws no frame or connector for them. */
+  readonly locked?: ReadonlySet<number> | undefined;
   readonly refund?: ReadonlySet<number> | undefined;
   readonly specCompare?: SpecCompareOverlay | undefined;
   readonly view: ViewTransform;
@@ -77,7 +84,11 @@ function collectRefundEdges(
   let hasEdge = false;
   for (const edge of edgesTouching(state.graph, refund)) {
     const [from, to] = edge;
-    const relevant = state.allocated.has(from) && state.allocated.has(to);
+    const relevant =
+      state.allocated.has(from) &&
+      state.allocated.has(to) &&
+      state.locked?.has(from) !== true &&
+      state.locked?.has(to) !== true;
     if (relevant && addRefundEdge(path, state, edge)) {
       hasEdge = true;
     }
@@ -131,7 +142,7 @@ function drawRefundRings(
   ctx.lineWidth = REFUND_RING_WIDTH;
   for (const id of refund) {
     const node = state.nodeById.get(id);
-    if (node !== undefined) {
+    if (node !== undefined && state.locked?.has(id) !== true) {
       drawRefundRing(ctx, state, node);
     }
   }

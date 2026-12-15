@@ -496,6 +496,11 @@ mod tests {
             secondary_granted_effect_id: secondary.map(str::to_owned),
             additional_granted_effect_ids: Vec::new(),
             gem_family: None,
+            tag_string: String::new(),
+            gem_type: None,
+            tier: None,
+            weapon_requirements: None,
+            secondary_effect_name: None,
             granted_effect_display_order: Vec::new(),
             tags: if vaal {
                 vec!["vaal".to_owned()]

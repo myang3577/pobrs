@@ -4,148 +4,171 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import type { BuildItemView, Game } from "../../../../backend/types";
 import type { JSX, MouseEvent } from "react";
 import { allowItemDrop, endItemDrag, startItemDrag, takeDraggedItem } from "./item-drag";
-import type { BuildItemView } from "../../../../backend/types";
+import {
+  clearHoveredItemText,
+  setHoveredItemText,
+  useHoveredItemCleanup,
+} from "../../card/clipboard/item-clipboard";
+import { isCtrlEquipClick, resolveCtrlClickSlot } from "./equip-target";
+import { isDeleteKey, selectableRowClassName } from "./row-helpers";
 import type { DraggedItem } from "./item-drag";
-import { PoolRowActions } from "./PoolRowActions";
-import type { PoolRowActionsProps } from "./PoolRowActions";
-import { PreviewButton } from "../../card/PreviewButton";
+import { ItemTypeIcon } from "../../../../assets/ui-art/ItemTypeIcon";
 import type { SetNames } from "./set-names";
-import { namesOf } from "./set-names";
+import { itemRarity } from "../../card/item-display";
+import { usageSuffixOf } from "../pool-slot";
 
-const EMPTY_LENGTH = 0;
-
-interface PoolItemRowProps extends PoolRowActionsProps {
+interface PoolItemRowProps {
+  readonly game: Game;
+  readonly item: BuildItemView;
+  readonly selected: boolean;
+  readonly weaponSet: number;
+  readonly canEdit: boolean;
   readonly socketedIds: ReadonlySet<number>;
   readonly sets: SetNames;
-  /** Slot that Ctrl/Cmd+click on the item equips it into. `undefined` disables quick-equip. */
-  readonly quickEquipSlot?: string | undefined;
+  readonly onSelect: (itemId: number) => void;
   readonly onHover?: ((item: BuildItemView) => void) | undefined;
   readonly onHoverEnd?: (() => void) | undefined;
-  /** Moves a dropped item before this one. `undefined` while the list order cannot change. */
+  readonly onEdit: (itemId: number) => void;
+  readonly onEquipToSlot?: ((itemId: number, slot: string) => void) | undefined;
+  readonly onUnequipSlot?: ((slot: string) => void) | undefined;
+  readonly onRequestDelete: (item: BuildItemView) => void;
+  /** Moves a dropped pool item before this one. `undefined` while the list order cannot change. */
   readonly onMoveBefore?: ((itemId: number, beforeId: number) => void) | undefined;
+  readonly onDropCatalog?: ((rawText: string) => void) | undefined;
+  readonly onDropShared?: ((sharedId: number) => void) | undefined;
 }
 
-function statusLabelOf({ item, sets, socketedIds }: PoolItemRowProps): string {
-  if (item.equipped_slot !== null) {
-    return `Equipped: ${item.equipped_slot}`;
+function acceptsRowDrop(dropped: DraggedItem, props: PoolItemRowProps): boolean {
+  if (dropped.kind === "pool") {
+    return props.onMoveBefore !== undefined && dropped.id !== props.item.id;
   }
-  if (socketedIds.has(item.id)) {
-    return "Socketed";
+  if (dropped.kind === "catalog") {
+    return props.canEdit && props.onDropCatalog !== undefined;
   }
-  const usedInSpecs = item.used_in_specs ?? [];
-  if (usedInSpecs.length > EMPTY_LENGTH) {
-    return `In Spec ${namesOf(sets.tree_specs, usedInSpecs)}`;
-  }
-  if (item.used_in_sets.length > EMPTY_LENGTH) {
-    return `In Set ${namesOf(sets.item_sets, item.used_in_sets)}`;
-  }
-  return "Unequipped";
+  return props.canEdit && props.onDropShared !== undefined;
 }
 
-function setsBadgeOf({ item, sets }: PoolItemRowProps): string | undefined {
-  if (item.equipped_slot !== null && item.used_in_sets.length > EMPTY_LENGTH) {
-    return `Sets: ${namesOf(sets.item_sets, item.used_in_sets)}`;
+function dispatchRowDrop(dropped: DraggedItem, props: PoolItemRowProps): void {
+  if (dropped.kind === "pool") {
+    props.onMoveBefore?.(dropped.id, props.item.id);
+    return;
   }
-  return undefined;
+  if (dropped.kind === "catalog") {
+    props.onDropCatalog?.(dropped.raw);
+    return;
+  }
+  props.onDropShared?.(dropped.id);
 }
 
-function isQuickEquipClick(event: MouseEvent): boolean {
-  return (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
+function toggleCtrlEquip(props: PoolItemRowProps, target: string): void {
+  if (props.item.equipped_slot === target) {
+    props.onUnequipSlot?.(target);
+    return;
+  }
+  props.onEquipToSlot?.(props.item.id, target);
 }
 
-/** The quick-equip slot while the row can equip. */
-function enabledQuickEquipSlot(props: PoolItemRowProps): string | undefined {
-  if (props.onEquipToSlot === undefined || !props.canEdit) {
-    return undefined;
+function handleRowClick(event: MouseEvent, props: PoolItemRowProps): void {
+  const { canEdit, item, onSelect, weaponSet } = props;
+  onSelect(item.id);
+  if (!canEdit || item.is_jewel || !isCtrlEquipClick(event)) {
+    return;
   }
-  return props.quickEquipSlot;
-}
-
-function quickEquipHint(slot: string | undefined): string | undefined {
-  if (slot === undefined) {
-    return undefined;
+  const [primarySlot] = item.compatible_slots;
+  const target = resolveCtrlClickSlot({
+    isValidSlot: (slot) => item.compatible_slots.includes(slot),
+    primarySlot,
+    shiftKey: event.shiftKey,
+    weaponSet,
+  });
+  if (target === undefined) {
+    return;
   }
-  return `Ctrl+click to quick-equip into ${slot}`;
+  event.preventDefault();
+  toggleCtrlEquip(props, target);
 }
 
 /**
- * One item or jewel row in the pool with equip, Ctrl/Cmd+click quick-equip, duplicate, hover
- * preview, and delete actions.
+ * One item row in upstream `ItemListControl`: PoE 1 type icon, rarity-coloured name, and
+ * `(Unused)` / `(Used in 'X')` suffix. Single-click selects, double-click opens, Ctrl+click
+ * toggles equip (Shift = second slot), Ctrl+C copies, Delete removes, and drag reorders or shares.
  */
 function PoolItemRow(props: PoolItemRowProps): JSX.Element {
-  const { item, slots, canEdit, confirming, onHover, onHoverEnd } = props;
-  const { onEdit, onEquipToSlot, onDuplicate, onRequestDelete, onShare } = props;
-  const { onConfirmDelete, onCancelDelete, onMoveBefore } = props;
-  const setsBadge = setsBadgeOf(props);
-  const quickSlot = enabledQuickEquipSlot(props);
-  function acceptsMove(dropped: DraggedItem): boolean {
-    return onMoveBefore !== undefined && dropped.id !== item.id;
+  const { canEdit, game, item, onEdit, onHover, onHoverEnd, onRequestDelete, selected } = props;
+  const rarityClass = `item-card-${itemRarity(item.raw).toLowerCase()}`;
+  const suffix = usageSuffixOf(item, props.sets, props.socketedIds);
+  useHoveredItemCleanup(item.raw);
+
+  function accepts(dropped: DraggedItem): boolean {
+    return acceptsRowDrop(dropped, props);
   }
+
+  function handlePreview(): void {
+    setHoveredItemText(item.raw);
+    onHover?.(item);
+  }
+
+  function handlePreviewEnd(): void {
+    clearHoveredItemText(item.raw);
+    onHoverEnd?.();
+  }
+
   return (
-    // A drag of the row moves or equips the item, as in upstream's list; its buttons stay
-    // Keyboard reachable.
+    // Drag on the row moves, equips, or shares the item; keyboard gestures live on the button.
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <li
-      className="item-pool-row"
+      className={selectableRowClassName(selected)}
       draggable={canEdit}
       onDragStart={(event) => {
-        startItemDrag(event, { id: item.id, slots: item.compatible_slots });
+        startItemDrag(event, {
+          id: item.id,
+          kind: "pool",
+          raw: item.raw,
+          slots: item.compatible_slots,
+        });
       }}
       onDragEnd={endItemDrag}
       onDragOver={(event) => {
-        allowItemDrop(event, acceptsMove);
+        allowItemDrop(event, accepts);
       }}
       onDrop={(event) => {
-        const dropped = takeDraggedItem(event, acceptsMove);
+        const dropped = takeDraggedItem(event, accepts);
         if (dropped !== undefined) {
-          onMoveBefore?.(dropped.id, item.id);
+          event.stopPropagation();
+          dispatchRowDrop(dropped, props);
         }
       }}
     >
-      <div
-        className="item-pool-info"
-        title={quickEquipHint(quickSlot)}
-        onClickCapture={(event) => {
-          // A Ctrl/Cmd+click equips the item instead of opening the editor.
-          if (quickSlot !== undefined && isQuickEquipClick(event)) {
-            event.preventDefault();
-            event.stopPropagation();
-            onEquipToSlot?.(item.id, quickSlot);
+      <button
+        type="button"
+        className={`item-list-entry ${rarityClass}`}
+        aria-pressed={selected}
+        onClick={(event) => {
+          handleRowClick(event, props);
+        }}
+        onDoubleClick={() => {
+          if (canEdit) {
+            onEdit(item.id);
           }
         }}
+        onKeyDown={(event) => {
+          if (canEdit && isDeleteKey(event)) {
+            event.preventDefault();
+            onRequestDelete(item);
+          }
+        }}
+        onFocus={handlePreview}
+        onBlur={handlePreviewEnd}
+        onMouseEnter={handlePreview}
+        onMouseLeave={handlePreviewEnd}
       >
-        <PreviewButton
-          label={item.title}
-          copyText={item.raw}
-          onPick={() => {
-            if (canEdit) {
-              onEdit(item.id);
-            }
-          }}
-          onPreview={() => {
-            onHover?.(item);
-          }}
-          onPreviewEnd={onHoverEnd}
-        />
-        <span className="item-pool-badge">{statusLabelOf(props)}</span>
-        {setsBadge !== undefined && <span className="item-pool-badge">{setsBadge}</span>}
-        {item.is_jewel && <span className="item-pool-badge">Jewel</span>}
-      </div>
-      <PoolRowActions
-        item={item}
-        slots={slots}
-        canEdit={canEdit}
-        confirming={confirming}
-        onEdit={onEdit}
-        onEquipToSlot={onEquipToSlot}
-        onDuplicate={onDuplicate}
-        onShare={onShare}
-        onRequestDelete={onRequestDelete}
-        onConfirmDelete={onConfirmDelete}
-        onCancelDelete={onCancelDelete}
-      />
+        <ItemTypeIcon game={game} buildItem={item} />
+        <span className="item-list-name">{item.name}</span>
+        {suffix !== undefined && <span className="item-list-suffix"> {suffix}</span>}
+      </button>
     </li>
   );
 }

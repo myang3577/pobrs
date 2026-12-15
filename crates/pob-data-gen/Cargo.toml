@@ -4,16 +4,30 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
+[features]
+# The lossy `WebP` encoder of the asset export. `libwebp` is C code, so only the export enables it,
+# and the crates that read the exported data do not compile it.
+webp-encoder = ["dep:webp"]
+
+[[bin]]
+name = "pob-data-gen"
+path = "src/main.rs"
+required-features = ["webp-encoder"]
+
 [dependencies]
 bcn-decode.workspace = true
 flate2.workspace = true
+image-webp.workspace = true
 png.workspace = true
 pob-core.workspace = true
 ruzstd.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+webp = { workspace = true, optional = true }
 
 [dev-dependencies]
+# The tests of the asset export write lossy `WebP` sheets.
+pob-data-gen = { workspace = true, features = ["webp-encoder"] }
 pob-fixtures.workspace = true
 
 [lints]

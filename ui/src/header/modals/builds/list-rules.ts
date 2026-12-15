@@ -8,7 +8,7 @@
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 
-import type { SavedBuildEntry, SavedBuildList, SavedKind } from "../../../backend/types";
+import type { Game, SavedBuildEntry, SavedBuildList, SavedKind } from "../../../backend/types";
 
 /** One row of the list. */
 interface ListRow {
@@ -32,6 +32,12 @@ const SORT_LABELS: Readonly<Record<SortMode, string>> = {
 };
 
 const SORT_MODES: readonly SortMode[] = ["name", "class", "edited", "level"];
+
+/** The example in the search box of upstream `BuildList.lua`, with a class of the game. */
+const SEARCH_EXAMPLES: Readonly<Record<Game, string>> = {
+  poe1: "(e.g. class:assassin myfilename)",
+  poe2: "(e.g. class:invoker myfilename)",
+};
 /** Level that upstream shows for a file without a level. */
 const DEFAULT_LEVEL = 1;
 const CLASS_TERM = "class:";
@@ -228,18 +234,26 @@ function visibleRows(list: SavedBuildList, query: ListQuery): readonly ListRow[]
     .toSorted((left, right) => compareRows(left, right, query.sort));
 }
 
+/** Whether no build and no folder is in the folder at `path`. */
+function isEmptyFolder(list: SavedBuildList, path: string): boolean {
+  const below = joinPath(path, "");
+  return ![...list.builds, ...list.folders].some((entry) => entry.path.startsWith(below));
+}
+
 /** The character of a build, like the upstream list: `Level 92 Invoker`. */
 function characterText(build: SavedBuildEntry): string {
   return `Level ${build.level ?? DEFAULT_LEVEL} ${build.ascend_class_name ?? build.class_name ?? "?"}`;
 }
 
 export {
+  SEARCH_EXAMPLES,
   SORT_LABELS,
   SORT_MODES,
   characterText,
   compareNatural,
   folderOf,
   hasSeparator,
+  isEmptyFolder,
   joinPath,
   nameOf,
   visibleRows,

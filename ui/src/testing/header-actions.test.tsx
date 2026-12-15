@@ -30,12 +30,11 @@ function stubClipboard(): ReturnType<typeof vi.fn<(text: string) => Promise<void
   return writeText;
 }
 
-/** Imports a build and opens the export modal. */
-async function openExportModal(): Promise<HTMLElement> {
-  await renderApp();
-  await importBuild(POE1_XML);
-  fireEvent.click(screen.getByRole("button", { name: "Export" }));
-  return screen.findByRole("dialog", { name: "Export build" });
+/** Starts a new build via the Saved builds dialog shortcut (`Ctrl+N`). */
+async function triggerNewBuild(): Promise<void> {
+  fireEvent.click(screen.getByRole("button", { name: "Builds" }));
+  await screen.findByRole("dialog", { name: "Saved builds" });
+  fireEvent.keyDown(document, { ctrlKey: true, key: "n" });
 }
 
 async function flushTimers(ms: number): Promise<void> {
@@ -53,15 +52,15 @@ describe("header new build", () => {
     await screen.findByText("Unsaved changes");
     const newBuildSpy = vi.spyOn(client, "newBuild");
 
-    fireEvent.click(screen.getByRole("button", { name: "New Build" }));
+    await triggerNewBuild();
     const dialog = await screen.findByRole("dialog", { name: "Save changes" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect([newBuildSpy.mock.calls.length, screen.queryByRole("dialog")]).toStrictEqual([0, null]);
 
-    fireEvent.click(screen.getByRole("button", { name: "New Build" }));
+    await triggerNewBuild();
     const confirmDialog = await screen.findByRole("dialog", { name: "Save changes" });
     fireEvent.click(within(confirmDialog).getByRole("button", { name: "Don't Save" }));
-    openTab("Import/Export");
+    openTab("Import/Export Build");
     await screen.findByText("Started a new PoE 1 build.");
     const build = await currentBuild(client);
     expect([build.level, build.is_dirty]).toStrictEqual([1, false]);
@@ -70,7 +69,7 @@ describe("header new build", () => {
   it("starts a clean build immediately when there are no unsaved changes", async () => {
     const client = await renderApp();
     await importBuild(POE1_XML);
-    fireEvent.click(screen.getByRole("button", { name: "New Build" }));
+    await triggerNewBuild();
     await screen.findByText("Started a new PoE 1 build.");
     const build = await currentBuild(client);
     expect([
@@ -87,83 +86,13 @@ describe("header new build", () => {
     const client = await renderApp();
     fireEvent.click(screen.getByRole("button", { name: "PoE 2" }));
     await screen.findByRole("button", { name: "PoE 2", pressed: true });
-    fireEvent.click(screen.getByRole("button", { name: "New Build" }));
+    await triggerNewBuild();
     await screen.findByText("Started a new PoE 2 build.");
 
     const build = await currentBuild(client);
     expect(build.game).toBe("poe2");
     expect(build.class_name).toBe("Warrior");
     await findHeader({ className: "Warrior", level: 1 });
-  });
-});
-
-describe("header export modal", () => {
-  it("enables Export for the startup build", async () => {
-    await renderApp();
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Export" }).disabled).toBe(false);
-  });
-
-  it("shows the share code and the XML", async () => {
-    const dialog = within(await openExportModal());
-    expect(dialog.getByLabelText<HTMLTextAreaElement>("Share code").value).not.toBe("");
-    expect(dialog.getByLabelText<HTMLTextAreaElement>("Build XML").value).toContain(
-      "<PathOfBuilding>",
-    );
-  });
-
-  it("copies the share code and the XML", async () => {
-    const writeText = stubClipboard();
-    const dialog = within(await openExportModal());
-
-    fireEvent.click(dialog.getByRole("button", { name: "Copy share code" }));
-    await expect(dialog.findByText("Copied!")).resolves.toBeInstanceOf(HTMLElement);
-    fireEvent.click(dialog.getByRole("button", { name: "Copy build XML" }));
-    await vi.waitFor(() => {
-      expect(writeText).toHaveBeenCalledTimes(2);
-    });
-    expect(writeText.mock.calls[0]?.[0]).toBe(
-      dialog.getByLabelText<HTMLTextAreaElement>("Share code").value,
-    );
-    expect(writeText.mock.calls[1]?.[0]).toContain("<PathOfBuilding>");
-  });
-
-  it("shows a failed copy and closes with Close and Escape", async () => {
-    stubClipboard().mockRejectedValue(new Error("denied"));
-    const dialog = within(await openExportModal());
-
-    fireEvent.click(dialog.getByRole("button", { name: "Copy share code" }));
-    await expect(dialog.findByText("Copy failed")).resolves.toBeInstanceOf(HTMLElement);
-    fireEvent.click(dialog.getByRole("button", { name: "Close" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Export" }));
-    await screen.findByRole("dialog", { name: "Export build" });
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it("traps Tab focus inside the modal and restores focus on close", async () => {
-    await renderApp();
-    await importBuild(POE1_XML);
-    const trigger = screen.getByRole<HTMLButtonElement>("button", { name: "Export" });
-    trigger.focus();
-    fireEvent.click(trigger);
-
-    const dialog = await screen.findByRole("dialog", { name: "Export build" });
-    const closeBtn = within(dialog).getByRole("button", { name: "Close" });
-    const buildXmlSummary = within(dialog).getByText("Build XML");
-    expect(dialog.contains(document.activeElement)).toBe(true);
-
-    // With collapsed <details>, Shift+Tab wraps to <summary> and skips the hidden textarea.
-    closeBtn.focus();
-    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
-    expect(document.activeElement).toBe(buildXmlSummary);
-
-    fireEvent.keyDown(document, { key: "Tab" });
-    expect(document.activeElement).toBe(closeBtn);
-
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(document.activeElement).toBe(trigger);
   });
 });
 
@@ -213,26 +142,6 @@ describe("copyButton fallback and reset timer", () => {
 
     await flushTimers(1000);
     expect(button.textContent).toBe("Copy");
-  });
-});
-
-describe("header export modal and edits", () => {
-  it("stays open when the build changes, and does not open again from the Import tab", async () => {
-    const dialog = within(await openExportModal());
-    openTab("Skills");
-    fireEvent.click(screen.getByLabelText("Enable skill group Main"));
-    await vi.waitFor(() => {
-      expect(screen.getByLabelText<HTMLInputElement>("Enable skill group Main").checked).toBe(
-        false,
-      );
-    });
-    expect(screen.getByRole("dialog", { name: "Export build" })).toBeInstanceOf(HTMLElement);
-
-    fireEvent.click(dialog.getByRole("button", { name: "Close" }));
-    openTab("Import/Export");
-    fireEvent.click(screen.getByRole("button", { name: "Generate Share Code" }));
-    await screen.findByText("Exported the active build.");
-    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 

@@ -1,7 +1,6 @@
 import type { BuildView, StatMap } from "../../backend/types";
-import type { SidebarSection, SidebarView } from "../../backend/types/calcs";
-import { formatDps, formatPercent } from "../../stats/format";
-import { readFinite, readFirstFinite, statItem } from "./preview-types";
+import type { SidebarBlocks, SidebarView } from "../../backend/types/calcs";
+import { formatDps, formatPercent, readFinite, readFirstFinite, statItem } from "./preview-types";
 import type { PreviewStatItem } from "./preview-types";
 
 const ZERO = 0;
@@ -20,7 +19,7 @@ function isPositive(stats: StatMap, key: string): boolean {
 
 function hasMinionOffence(build: BuildView, stats: StatMap): boolean {
   return (
-    build.sidebar.minion.length > ZERO ||
+    (build.sidebar.minion?.length ?? ZERO) > ZERO ||
     isPositive(stats, "Minion.CombinedDPS") ||
     isPositive(stats, "Minion.TotalDPS")
   );
@@ -80,8 +79,8 @@ function critItems(stats: StatMap, minion: boolean): PreviewStatItem[] {
   return items;
 }
 
-function sidebarLabel(sections: readonly SidebarSection[], key: string): string | undefined {
-  return sections.flatMap((section) => section.blocks.flat()).find((row) => row.key === key)?.label;
+function sidebarLabel(blocks: SidebarBlocks | null, key: string): string | undefined {
+  return blocks?.flat().find((row) => row.key === key)?.label;
 }
 
 function speedLabel(sidebar: SidebarView, minion: boolean): string | undefined {

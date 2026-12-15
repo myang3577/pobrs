@@ -1,14 +1,14 @@
 import { buildPreviewPassives, hasAllocatedTree } from "./preview-passives";
+import { BuildTree } from "../../../workspace/BuildTree";
+import type { BuildTreeWorkbench } from "../../../workspace/BuildTree";
 import type { BuildView } from "../../../backend/types";
 import type { JSX } from "react";
 import { PreviewPassiveLists } from "./PreviewPassiveLists";
-import { ReadOnlyTree } from "../../../workspace/ReadOnlyTree";
-import type { ReadOnlyTreeWorkbench } from "../../../workspace/ReadOnlyTree";
 import { useMemo } from "react";
 
 interface PreviewTreeProps {
   readonly build: BuildView;
-  readonly workbench: ReadOnlyTreeWorkbench;
+  readonly workbench: BuildTreeWorkbench;
 }
 
 /** Read-only passive tree and allocated keystone/notable lists of the active tree spec. */
@@ -22,7 +22,7 @@ function PreviewTree({ build, workbench }: PreviewTreeProps): JSX.Element | unde
       <h2 className="preview-section-title">Passive Tree</h2>
       <PreviewPassiveLists lists={lists} />
       <div className="preview-tree-frame">
-        <ReadOnlyTree build={build} workbench={workbench} />
+        <BuildTree build={build} workbench={workbench} />
       </div>
     </section>
   );

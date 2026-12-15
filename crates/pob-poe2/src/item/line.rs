@@ -105,7 +105,9 @@ impl ModLine {
             .unwrap_or_else(|| apply_range(&self.line, self.effective_range(), 1.0))
     }
 
-    pub(super) fn effective_range(&self) -> f64 {
+    /// Effective roll position in `[0.0, 1.0]`, defaulting to `0.5`.
+    #[must_use]
+    pub fn effective_range(&self) -> f64 {
         self.range.unwrap_or(DEFAULT_RANGE)
     }
 }

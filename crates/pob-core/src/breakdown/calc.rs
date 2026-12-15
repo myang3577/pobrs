@@ -30,9 +30,19 @@ pub struct BreakdownTable {
     pub columns: Vec<String>,
     /// Cells of each row. An empty cell has no value.
     pub rows: Vec<Vec<String>>,
-    /// Indexes of the rows of a slots table that an armour item with a base gives (`row.item`),
-    /// which a cell of the base from armours shows (`gearOnly`).
+    /// Indexes of the rows of a slots table that an armour item with a positive base gives
+    /// (`PoE` 1 `gearOnly`).
     pub gear_rows: Vec<usize>,
+    /// Indexes of all rows of a slots table that an armour item gives regardless of base
+    /// (`PoE` 2 `gearOnly`).
+    #[serde(default)]
+    pub gear_rows_all: Vec<usize>,
+    /// Zero-based column indexes whose numeric cells right-align (`col.right`).
+    #[serde(default)]
+    pub right_columns: Vec<usize>,
+    /// Optional equipment slot name per row for item-backed tooltips.
+    #[serde(default)]
+    pub row_slots: Vec<Option<String>>,
 }
 
 impl CalcBreakdown {
@@ -64,6 +74,9 @@ impl BreakdownTable {
             columns: columns.iter().map(|&column| column.to_owned()).collect(),
             rows: Vec::new(),
             gear_rows: Vec::new(),
+            gear_rows_all: Vec::new(),
+            right_columns: Vec::new(),
+            row_slots: Vec::new(),
         }
     }
 
@@ -82,10 +95,10 @@ impl BreakdownTable {
         ])
     }
 
-    /// The damage types table of upstream (`breakdown.damageTypes`).
+    /// The damage types table of upstream `PoE` 1 (`breakdown.damageTypes`).
     #[must_use]
     pub fn damage_types() -> Self {
-        Self::new(&[
+        let mut table = Self::new(&[
             "From",
             "Base",
             "Inc/red",
@@ -94,13 +107,33 @@ impl BreakdownTable {
             "Total",
             "Conversion",
             "Gain",
-        ])
+        ]);
+        table.right_columns = vec![0];
+        table
+    }
+
+    /// The damage types table of upstream `PoE` 2 (`breakdown.damageTypes`, without `Gain`).
+    #[must_use]
+    pub fn damage_types_poe2() -> Self {
+        let mut table = Self::new(&[
+            "From",
+            "Base",
+            "Inc/red",
+            "More/less",
+            "Converted Damage",
+            "Total",
+            "Conversion",
+        ]);
+        table.right_columns = vec![0];
+        table
     }
 
     /// The slots table of upstream (`breakdown.slots`), for the defences of gear.
     #[must_use]
     pub fn slots() -> Self {
-        Self::new(&["Base", "Inc/red", "More/less", "Total", "Source", "Name"])
+        let mut table = Self::new(&["Base", "Inc/red", "More/less", "Total", "Source", "Name"]);
+        table.right_columns = vec![0, 3];
+        table
     }
 }
 

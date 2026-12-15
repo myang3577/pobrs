@@ -1,11 +1,12 @@
 import type { BuildView, IpcClient, SetBuildHeaderInput } from "../../../backend/types";
 import { POE1_XML, openTab, renderLoadedPoe1 } from "../../../testing/test-support";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { App } from "../../../App";
 import { StrictMode } from "react";
 import { createMockClient } from "../../../backend/mock-backend";
 
+const IMPORT_EXPORT_TAB = "Import/Export Build";
 const STARTUP_ERROR = "The last build did not open.";
 const VIEW_ERROR = "The build view failed.";
 const EXPORT_COUNT_ON_OPEN = 1;
@@ -80,22 +81,25 @@ async function renderWithFailingHeaderView(): Promise<IpcClient> {
   return client;
 }
 
-async function openExportModalShareCode(): Promise<string> {
-  fireEvent.click(screen.getByRole("button", { name: "Export" }));
-  const dialog = within(await screen.findByRole("dialog", { name: "Export build" }));
-  return dialog.getByLabelText<HTMLTextAreaElement>("Share code").value;
+/** Generates the share code on the Import/Export tab and reads its code box. */
+async function generateShareCode(): Promise<string> {
+  openTab(IMPORT_EXPORT_TAB);
+  fireEvent.click(screen.getByRole("button", { name: "Generate" }));
+  await screen.findByText("Exported the active build.");
+  return screen.getByRole<HTMLInputElement>("textbox", { name: "Code" }).value;
 }
 
 describe("preview share code", () => {
   it("loads the read-only code once and preserves the workbench notice", async () => {
     const client = await renderLoadedPoe1();
+    openTab(IMPORT_EXPORT_TAB);
     const notice = screen.getByRole("status").textContent;
     const expected = await client.exportBuild();
     const exportBuild = vi.spyOn(client, "exportBuild");
 
     await expect(openPreviewWithShareCode()).resolves.toBe(expected.share_code);
     expect(shareCodeField().readOnly).toBe(true);
-    openTab("Import/Export");
+    openTab(IMPORT_EXPORT_TAB);
     expect(screen.getByRole("status").textContent).toBe(notice);
     expect(exportBuild).toHaveBeenCalledTimes(EXPORT_COUNT_ON_OPEN);
   });
@@ -126,7 +130,7 @@ describe("preview share code", () => {
       expect(xmlOf(shareCodeField().value)).toContain('level="77"');
     });
     const previewCode = shareCodeField().value;
-    await expect(openExportModalShareCode()).resolves.toBe(previewCode);
+    await expect(generateShareCode()).resolves.toBe(previewCode);
     expect(exportBuild).toHaveBeenCalledTimes(EXPORT_COUNT_AFTER_EDIT);
   });
 });

@@ -61,6 +61,8 @@ passive trees (`TimelessJewelData` and 40+ historical tree versions).
 - **Pinned passive trees**: `docs/upstream-pins.toml` lists the tree versions that exports and
   releases contain, and the target version of new builds. These are the versions that the parity
   corpus verifies. A build of another tree version is an error that names the available versions.
+  The Tree tab converts a spec to another of these versions, as upstream `TreeTab:ConvertToVersion`
+  does.
 - **Complete game data**: A bundle that lacks a file, a field, or a constant does not load, and the
   error names what is missing. The typed constants of `pob-data-gen` list every constant that an
   engine reads. The desktop app shows the error on the Import tab. The large timeless jewel tables
@@ -100,12 +102,37 @@ all of its data, also the data that `pobrs` does not use.
   path that exists is an error, as in upstream. No operation leaves the directory or follows a
   symlink in it. The app opens the last saved build again at launch.
 - **Shared items**: `SharedItemsStore` keeps one file for each game. It is a build that has only
-  items, so a shared item keeps all of its data.
-- **Build site links**: `pob_app::find_build_link` has the sites of upstream `BuildSiteTools.lua`. The
-  desktop app downloads a build only after the user confirms the address. Each request, also after a
-  redirect, must go to an HTTPS address of these sites.
+  items, so a shared item keeps all of its data. The Items tab also has a shared item-set list
+  in Manage Item Sets. It keeps copies of slotted equipment in an app-data file for each game.
+  Dragging a shared set into a build adds fresh item IDs in one undoable edit.
+- **Items layout**: The Items tab has the 3 columns of upstream. The left column has the item set
+  drop-down, one item drop-down for each slot of the active weapon set (with flask and charm check
+  boxes), and the passive tree drop-down with one row for each jewel socket of the tree. The middle
+  column has the item pool and the item databases. The right column has the display item, or else
+  the "Craft item..." and "Create custom..." buttons and the shared items. The columns keep the
+  upstream widths (a 360 px middle column, at least 462 px for the right column). A narrower window
+  scrolls the tab horizontally; as upstream `snapHScroll` does, each item that opens as the display
+  item scrolls the tab to its right end, and a closed display item scrolls it back.
+- **Display item**: As in upstream `ItemsTab`, the Items tab edits a copy of an item. `AppState`
+  keeps it outside the build with the ID `DISPLAY_ITEM_ID`, so the item edits of that ID change
+  only the copy and record no undo step. "Save" writes the copy over its build item, and "Add to
+  build" adds a new item and puts it in the first free slot of the active weapon set that accepts
+  it. "Cancel" drops the copy. A double-click in a list, the E key over a slot, a paste, and the
+  Craft Item and item text dialogs open it.
+- **Crafted items**: As in upstream, "Craft item..." makes a magic or rare item with
+  `Crafted: true`. Its `Prefix:` and `Suffix:` drop-downs come from `ItemCraftState.affix_slots`,
+  and `set_item_affix_slot` puts an affix tier and its roll in a slot. "Add modifier..." adds a
+  `{custom}` or bench-crafted line that takes no affix slot.
+- **Set controls**: The tree, item, skill, and config set selectors open managers for naming,
+  copying, deleting, and reordering sets. Manage Passive Trees also opens the tree-link dialogs.
+- **Build site links**: `pob_app::find_build_link` has the sites of upstream `BuildSiteTools.lua`.
+  While the user types, `pob_app::check_build_input` tells the import box if the text is a link, a
+  code, or neither, as upstream. As upstream, Import downloads the build of a link at once. A `pob:`
+  link that opens the app asks before the download. Each request, also after a redirect, must go to
+  an HTTPS address of these sites.
 - **Loadouts**: `named_loadouts` finds the sets with the same title or the same `{tag}`, as upstream
-  does. The presets of the loadout dialog are extra, and stay on the computer.
+  does. The top-bar Loadouts drop-down switches loadouts and opens `Manage Loadouts` (`New`,
+  `Rename`, `Copy`, `Delete`, `New/Copy Custom`, and reorder).
 
 `pob-parity verify` checks this for each corpus build. See [Parity Verification](parity.md).
 
@@ -118,9 +145,9 @@ Implemented:
 - **Calculation engines**: PoE 1 and PoE 2 passive specs, item and mod parsers, skill setup, and
   offence and defence calculations, checked against upstream PoB output. See
   [Parity Verification](parity.md) for the current numbers.
-- **Desktop workbench**: Tauri v2 shell with a React, TypeScript, and Vite frontend. Its tabs are
-  Import/Export, Tree, Skills, Items, Calcs, Config, Notes, Party, Compare, and Preview. It supports
-  saved builds, undo and redo, and comparison against a saved build.
+- **Desktop workbench**: Tauri v2 shell with a React, TypeScript, and Vite frontend. It has the
+  Import/Export Build, Notes, Configuration, Tree, Skills, Items, Calcs, Party, Compare, and Preview
+  tabs, the sidebar stat list of upstream with its breakdowns, saved builds, and undo and redo.
 - **Passive tree**: Canvas 2D renderer with search and keyboard navigation, PoE 1 cluster jewel
   subgraphs, PoE 2 weapon-set allocation, a node power heatmap, and anoint and timeless jewel
   annotations.

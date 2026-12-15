@@ -2,11 +2,13 @@
 
 import type {
   AscendancyView,
+  JewelRadiusView,
   TattooView,
   TreeArcView,
   TreeClassBackgroundView,
   TreeGraphView,
   TreeGroupBackgroundView,
+  TreeImageNodeView,
 } from "../../types";
 import {
   expectArray,
@@ -16,6 +18,7 @@ import {
   expectRecord,
   expectString,
   invalidResponse,
+  parseNumberArray,
   parseStringArray,
 } from "../primitives";
 import { parseAttributeOptions } from "./node-choices";
@@ -119,6 +122,29 @@ function parseClassBackgrounds(
   );
 }
 
+function parseImageNode(entry: unknown, command: string, idx: number): TreeImageNodeView {
+  const obj = expectRecord(entry, command, `image_nodes[${idx}]`);
+  return {
+    image: expectString(obj, "image", command),
+    ...(obj["unlock_nodes"] !== undefined && {
+      unlock_nodes: parseNumberArray(obj, "unlock_nodes", command),
+    }),
+    x: expectNumber(obj, "x", command),
+    y: expectNumber(obj, "y", command),
+  };
+}
+
+function parseImageNodes(obj: JsonObject, command: string): Pick<TreeGraphView, "image_nodes"> {
+  if (obj["image_nodes"] === undefined) {
+    return {};
+  }
+  return {
+    image_nodes: expectArray(obj, "image_nodes", command).map((entry, idx) =>
+      parseImageNode(entry, command, idx),
+    ),
+  };
+}
+
 function parseTattoo(value: unknown, command: string): TattooView {
   const obj = expectRecord(value, command, "tattoo");
   return {
@@ -176,25 +202,43 @@ function parseTreeChoiceLists(
   };
 }
 
-function parseFixedJewelRadii(
-  obj: JsonObject,
-  command: string,
-): Pick<TreeGraphView, "fixed_jewel_radii"> {
-  if (obj["fixed_jewel_radii"] === undefined) {
+const HEX_COLOR = /^#[0-9a-f]{6}$/iu;
+
+function isHexColor(value: string): value is `#${string}` {
+  return HEX_COLOR.test(value);
+}
+
+/** A jewel radius. The canvas cannot draw a ring with a negative or inverted radius. */
+function parseJewelRadius(value: unknown, command: string, idx: number): JewelRadiusView {
+  const field = `jewel_radii[${idx}]`;
+  const obj = expectRecord(value, command, field);
+  const inner = expectNumber(obj, "inner", command);
+  const outer = expectNumber(obj, "outer", command);
+  if (inner < MIN_RADIUS || outer <= MIN_RADIUS || inner > outer) {
+    throw invalidResponse(command, `expected '${field}' to have 0 <= 'inner' <= 'outer' > 0`);
+  }
+  const color = expectString(obj, "color", command);
+  if (!isHexColor(color)) {
+    throw invalidResponse(command, `expected '${field}.color' to be a #rrggbb color`);
+  }
+  return {
+    color,
+    increased: expectBoolean(obj, "increased", command),
+    inner,
+    label: expectString(obj, "label", command),
+    outer,
+  };
+}
+
+function parseJewelRadii(obj: JsonObject, command: string): Pick<TreeGraphView, "jewel_radii"> {
+  if (obj["jewel_radii"] === undefined) {
     return {};
   }
-  const map = expectRecord(obj["fixed_jewel_radii"], command, "'fixed_jewel_radii'");
-  const parsed: Record<string, number> = {};
-  for (const [label, radius] of Object.entries(map)) {
-    if (typeof radius !== "number" || !Number.isFinite(radius) || radius <= MIN_RADIUS) {
-      throw invalidResponse(
-        command,
-        `expected 'fixed_jewel_radii.${label}' to be a positive finite number`,
-      );
-    }
-    parsed[label] = radius;
-  }
-  return { fixed_jewel_radii: parsed };
+  return {
+    jewel_radii: expectArray(obj, "jewel_radii", command).map((entry, idx) =>
+      parseJewelRadius(entry, command, idx),
+    ),
+  };
 }
 
 function parseOptionalTreeGraphView(value: unknown, command: string): TreeGraphView | undefined {
@@ -210,12 +254,13 @@ function parseOptionalTreeGraphView(value: unknown, command: string): TreeGraphV
     ...(classBackgrounds !== undefined && { class_backgrounds: classBackgrounds }),
     edges: expectArray(obj, "edges", command).map((edge, idx) => parseEdge(edge, command, idx)),
     ...(groupBackgrounds !== undefined && { group_backgrounds: groupBackgrounds }),
+    ...parseImageNodes(obj, command),
     nodes: expectArray(obj, "nodes", command).map((node, idx) =>
       parseTreeNodeView(node, command, idx),
     ),
     version: expectString(obj, "version", command),
     ...parseTreeChoiceLists(obj, command),
-    ...parseFixedJewelRadii(obj, command),
+    ...parseJewelRadii(obj, command),
   };
 }
 

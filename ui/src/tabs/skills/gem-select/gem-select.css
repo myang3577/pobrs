@@ -1,0 +1,108 @@
+/* The gem combobox of a gem slot, in the upstream sizes of `GemSelectControl.lua`. */
+.gem-select {
+  position: relative;
+  width: 300px;
+}
+
+.gem-select-input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+/* The `A` and `S` buttons inside the right edge show while the pointer is on the box. */
+.gem-select-kinds {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  bottom: 2px;
+  display: none;
+  gap: 2px;
+}
+
+.gem-select:hover .gem-select-kinds {
+  display: flex;
+}
+
+.gem-select-kind {
+  width: 16px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+.gem-select-kind:hover {
+  color: var(--text);
+}
+
+.gem-select-sorting {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  color: var(--muted);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.gem-select-list {
+  overflow-y: auto;
+  border: 1px solid var(--border-strong);
+  background: var(--panel);
+}
+
+.gem-select-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* `GemSelectDropdown` reads this row height. */
+.gem-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  height: 18px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+  white-space: nowrap;
+}
+
+.gem-select-option:hover,
+.gem-select-option[aria-selected="true"] {
+  background: var(--selection-fill);
+}
+
+.gem-select-mark[data-direction="positive"] {
+  color: var(--ok);
+}
+
+.gem-select-mark[data-direction="negative"] {
+  color: var(--danger);
+}
+
+.gem-select-mark[data-direction="neutral"] {
+  color: var(--warn);
+}
+
+/* Gem tooltips float beside the gem box or open list, clamped inside the window. */
+.gem-select-tip {
+  pointer-events: none;
+}
+
+.gem-select-tip > .gem-hover-preview {
+  margin-top: 0;
+  max-height: calc(100vh - 8px);
+  overflow-y: auto;
+}
+
+.gem-select-hint {
+  width: 300px;
+  padding: 4px 6px;
+}

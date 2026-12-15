@@ -21,7 +21,7 @@ import type {
   NodePowerResult,
   PowerMetric,
 } from "../../../backend/types";
-import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { createDeferred, openTab, renderLoadedPoe1 } from "../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
 import { DUAL_POWER_COLORS } from "../../draw/node-power";
@@ -63,7 +63,6 @@ function controlState(overrides: Partial<NodePowerState>): NodePowerState {
     depth: { kind: "all" },
     error: "",
     game: "poe1",
-    loading: false,
     metric: LIFE,
     onDepth: vi.fn<(depth: DepthChoice) => void>(),
     onMetric: vi.fn<(metric: PowerMetric) => void>(),
@@ -77,12 +76,6 @@ function controlState(overrides: Partial<NodePowerState>): NodePowerState {
 
 function labels(game: Game): readonly string[] {
   return POWER_STAT_OPTIONS[game].map((option) => option.label);
-}
-
-function legendItems(): readonly (string | null)[] {
-  return within(screen.getByRole("list", { name: "Power legend" }))
-    .getAllByRole("listitem")
-    .map((item) => item.textContent);
 }
 
 describe("node power stats", () => {
@@ -110,13 +103,13 @@ describe("node power stats", () => {
 });
 
 describe("node power controls", () => {
-  it("shows the heatmap, and lists the stats only while it shows", () => {
+  it("shows the heatmap, and lists the stats and the report only while it shows", () => {
     const hidden = controlState({ shown: false });
     const { unmount } = render(<NodePowerControl power={hidden} />);
     fireEvent.click(screen.getByLabelText("Show Node Power:"));
     expect(hidden.onShown).toHaveBeenCalledWith(true);
     expect(screen.queryByLabelText("Node power stat")).toBeNull();
-    expect(screen.queryByRole("list", { name: "Power legend" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Show Power Report" })).toBeNull();
     unmount();
 
     const shown = controlState({});
@@ -161,16 +154,14 @@ describe("node power controls", () => {
     expect(power.onReport).toHaveBeenCalledWith(false);
   });
 
-  it("shows the legend of each metric and the request state", () => {
-    const { unmount } = render(
-      <NodePowerControl power={controlState({ metric: { kind: "offence_defence" } })} />,
+  it("names the colors of the heatmap in the tooltip and shows a failed request", () => {
+    render(<NodePowerControl power={controlState({ error: "no data" })} />);
+    expect(screen.getByText("Show Node Power:").getAttribute("title")).toBe(
+      "When enabled, an estimate of the offensive and defensive strength of\neach unallocated " +
+        "passive is calculated and displayed visually.\nOffensive power shows as red, defensive " +
+        "power as blue.",
     );
-    expect(legendItems()).toStrictEqual(["Offence", "Both", "Defence"]);
-    unmount();
-
-    render(<NodePowerControl power={controlState({ error: "no data", loading: true })} />);
-    expect(legendItems()).toStrictEqual(["Negative", "Zero", "Positive"]);
-    expect(screen.getByRole("status").textContent).toBe("Calculating power…");
+    expect(screen.queryByRole("status")).toBeNull();
     expect(screen.getByRole("alert").textContent).toBe("Power failed: no data");
   });
 });
@@ -321,10 +312,11 @@ describe("tree power heatmap in the app", () => {
     });
 
     await vi.waitFor(() => {
-      expect(screen.queryByText("Calculating power…")).toBeNull();
+      expect(compute.mock.calls.at(-1)).toStrictEqual([request(LIFE)]);
     });
-    expect(compute.mock.calls.at(-1)).toStrictEqual([request(LIFE)]);
-    expect(screen.getByRole("list", { name: "Power legend" })).toBeInstanceOf(HTMLElement);
+    expect(screen.getByRole("button", { name: "Show Power Report" })).toBeInstanceOf(
+      HTMLButtonElement,
+    );
     expect(screen.queryByText(/Power failed/u)).toBeNull();
   });
 });

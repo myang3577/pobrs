@@ -63,7 +63,7 @@ pub(in crate::calc) fn add_gem_warnings(
     let enabled = || groups.iter().filter(|group| group.enabled);
     warnings.socket_limit = enabled()
         .filter(|group| support_count(group, data) > MAX_GROUP_SUPPORTS)
-        .map(|group| display_label(group, data))
+        .map(|group| group_display_label(group, data))
         .collect();
     let used = enabled()
         .filter(|group| uses_skill_slot(group, data))
@@ -129,7 +129,7 @@ fn gem_uses<'a>(
 ) -> Vec<GemUse<'a>> {
     let mut uses: Vec<GemUse<'a>> = Vec::new();
     for group in groups {
-        let label = display_label(group, data);
+        let label = group_display_label(group, data);
         for gem in group.gems.iter().filter(|gem| gem.enabled) {
             let Some(def) = gem_def(data, gem) else {
                 continue;
@@ -152,28 +152,18 @@ fn gem_uses<'a>(
 }
 
 /// The label of a group: its own label, or the names of its enabled skill gems
-/// (`group.displayLabel` in `CalcSetup.lua:2459-2477`).
-pub(in crate::calc) fn display_label(group: &SkillGroup, data: &GameDataBundle) -> String {
-    if let Some(label) = group
-        .label
-        .as_deref()
-        .filter(|label| !label.trim().is_empty())
-    {
-        return label.to_owned();
-    }
-    let names: Vec<&str> = group
-        .gems
-        .iter()
-        .filter(|gem| gem.enabled)
-        .filter_map(|gem| Some((gem, gem_skill(data, gem)?)))
-        .filter(|(_, skill)| !skill.is_support)
-        .map(|(gem, skill)| gem_name(gem, skill, data))
-        .collect();
-    if names.is_empty() {
-        "<No active skills>".to_owned()
-    } else {
-        names.join(", ")
-    }
+/// (`group.displayLabel` in `CalcSetup.lua:2523-2539`).
+#[must_use]
+pub fn group_display_label(group: &SkillGroup, data: &GameDataBundle) -> String {
+    group.display_label(
+        group
+            .gems
+            .iter()
+            .filter(|gem| gem.enabled)
+            .filter_map(|gem| Some((gem, gem_skill(data, gem)?)))
+            .filter(|(_, skill)| !skill.is_support)
+            .map(|(gem, skill)| gem_name(gem, skill, data)),
+    )
 }
 
 fn gem_name<'a>(gem: &'a GemSpec, skill: &'a SkillDef, data: &'a GameDataBundle) -> &'a str {

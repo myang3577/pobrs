@@ -10,7 +10,7 @@ use pob_data_gen::assets::atlas::{pack_slices_grid, remap_dds_rect};
 use pob_data_gen::assets::dds::{
     DxgiFormat, RgbaImage, decode_dds_array, decompress_zst_bytes, downscale_box, write_png,
 };
-use pob_data_gen::assets::{ExtraTreeImage, GameAssetManifest, SpriteRect};
+use pob_data_gen::assets::{ExtraTreeImage, GameAssetManifest, SpriteRect, TreeVersionArt};
 use support::{build_dx10_dds, fresh_temp_dir, read_png_rgba, wrap_zstd_raw};
 
 #[test]
@@ -174,28 +174,34 @@ fn downscale_and_grid_atlas_packing_remap_coords_accurately() -> Result<(), Stri
 fn manifest_json_round_trips() -> Result<(), String> {
     let sample = GameAssetManifest {
         game: Game::Poe1,
-        tree_version: "3_30".to_owned(),
         upstream_commit: "abc123".to_owned(),
-        tree_sprites: BTreeMap::from([(
-            "normalActive".to_owned(),
-            BTreeMap::from([(
-                "Art/test.png".to_owned(),
-                SpriteRect {
-                    sheet: "tree/skills-3.jpg".to_owned(),
-                    x: 10,
-                    y: 20,
-                    w: 26,
-                    h: 26,
-                    orig_w: None,
-                    orig_h: None,
-                },
-            )]),
+        trees: BTreeMap::from([(
+            "3_30".to_owned(),
+            TreeVersionArt {
+                sprites: BTreeMap::from([(
+                    "normalActive".to_owned(),
+                    BTreeMap::from([(
+                        "Art/test.png".to_owned(),
+                        SpriteRect {
+                            sheet: "tree/3_30/skills-3.jpg".to_owned(),
+                            x: 10,
+                            y: 20,
+                            w: 26,
+                            h: 26,
+                            orig_w: None,
+                            orig_h: None,
+                        },
+                    )]),
+                )]),
+                extra_images: vec![ExtraTreeImage {
+                    x: -100.5,
+                    y: 42.25,
+                    image: "Art/2DArt/BaseClassIllustrations/Str.png".to_owned(),
+                }],
+                images: BTreeMap::new(),
+                connection_art: BTreeMap::new(),
+            },
         )]),
-        extra_images: vec![ExtraTreeImage {
-            x: -100.5,
-            y: 42.25,
-            image: "Art/2DArt/BaseClassIllustrations/Str.png".to_owned(),
-        }],
         ui_icons: BTreeMap::from([("icon_helmet".to_owned(), "ui/icon_helmet.png".to_owned())]),
         ascendancy_portraits: BTreeMap::from([(
             "slayer".to_owned(),

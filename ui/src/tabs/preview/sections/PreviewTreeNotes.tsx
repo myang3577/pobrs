@@ -1,12 +1,12 @@
+import type { BuildTreeWorkbench } from "../../../workspace/BuildTree";
 import type { BuildView } from "../../../backend/types";
 import type { JSX } from "react";
 import { PreviewNotes } from "./PreviewNotes";
 import { PreviewTree } from "./PreviewTree";
-import type { ReadOnlyTreeWorkbench } from "../../../workspace/ReadOnlyTree";
 
 interface PreviewTreeNotesProps {
   readonly build: BuildView;
-  readonly workbench: ReadOnlyTreeWorkbench;
+  readonly workbench: BuildTreeWorkbench;
 }
 
 /** Passive tree and notes sections of the Preview tab. */

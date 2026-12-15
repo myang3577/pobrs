@@ -30,7 +30,7 @@ use pob_core::{
 };
 use pob_data_gen::constants::GameConstants;
 use pob_data_gen::display::DisplayData;
-use pob_data_gen::game_data::ConfigUsage;
+use pob_data_gen::game_data::{ConfigUsage, JewelRadiusDef};
 use pob_data_gen::tree::PassiveTreeData;
 use pob_poe1::calc::ReplacedJewel;
 pub use pob_poe2::calc::GroupSpiritReservation;
@@ -40,15 +40,17 @@ pub(crate) use allocation::count_nodes;
 pub use allocation::{AllocationCounts, WeaponSetPointCounts, allocation_counts};
 pub(crate) use auto_level::evaluate_with_auto_level;
 pub use calcs_compare::{CalcsSide, calcs_breakdown_differences};
-pub(crate) use calcs_tab::calcs_output;
-pub use calcs_tab::{CalcsView, CellBreakdownPart, CellBreakdownView, calcs_view};
+pub use calcs_tab::{
+    CalcsView, CellBreakdownPart, CellBreakdownView, calcs_view, sidebar_breakdown,
+};
+pub(crate) use calcs_tab::{Calculation, calcs_output};
 pub use calcs_target::CalcsSkillTarget;
-pub(crate) use calcs_target::calcs_skill_number;
-use calcs_target::check_target;
+pub(crate) use calcs_target::{calcs_skill_number, check_target};
 pub(crate) use display::stat_deltas;
 pub use display::{
-    BreakdownTableView, BreakdownView, CalcCellView, CalcRowView, CalcSectionView,
-    CalcSubSectionView, SidebarRow, SidebarSection, SidebarView, TextSpan, sidebar_view,
+    BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView, BreakdownTableView,
+    BreakdownView, CalcCellView, CalcRowView, CalcSectionView, CalcSubSectionView, SidebarBlocks,
+    SidebarRow, SidebarView, TextSpan, sidebar_view,
 };
 pub(crate) use granted_groups::sync_granted_groups;
 pub(crate) use parallel::{available_workers, evaluate_parallel};
@@ -467,12 +469,12 @@ pub fn passive_tree_annotations(
     }
 }
 
-/// Returns the fixed jewel radii (size label to outer radius in tree units) for `bundle`.
+/// Returns all jewel radii of `bundle`, in upstream `data.jewelRadii` order and tree units.
 #[must_use]
-pub fn fixed_jewel_radii(bundle: &GameBundle) -> BTreeMap<String, f64> {
+pub fn jewel_radii(bundle: &GameBundle) -> Vec<JewelRadiusDef> {
     match bundle.game {
-        Game::Poe1 => pob_poe1::calc::fixed_jewel_radii(),
-        Game::Poe2 => pob_poe2::calc::fixed_jewel_radii(&bundle.data),
+        Game::Poe1 => pob_poe1::calc::jewel_radii(),
+        Game::Poe2 => pob_poe2::calc::jewel_radii(&bundle.data),
     }
 }
 

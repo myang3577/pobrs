@@ -7,6 +7,7 @@
 import type { Locator, Page } from "@playwright/test";
 import {
   SAMPLE_POE2_XML,
+  WORKSPACE_TABS,
   discardToNewBuild,
   expectHeader,
   isCanvasPainted,
@@ -14,27 +15,24 @@ import {
   makeDirtyViaBandit,
   openLoadedBuild,
   openTab,
-  saveBuildAs,
   submitImportText,
   switchGame,
+  triggerNewBuild,
 } from "./support";
+import {
+  clickBuildsToolbar,
+  openSavedBuild,
+  saveBuildAs,
+  savedBuildRow,
+} from "./helpers/saved-builds";
 import { expect, test } from "@playwright/test";
-import type { Tab } from "../src/workspace/props";
 
-const WORKSPACE_TABS: readonly Tab[] = [
-  "Import",
-  "Tree",
-  "Skills",
-  "Items",
-  "Calcs",
-  "Config",
-  "Notes",
-  "Preview",
-];
+/** `clientHeight` is a whole number of pixels. */
+const ROUNDING_PX = 1;
 
 async function expectPreviewLoadout(panel: Locator): Promise<void> {
   const gear = panel.getByRole("region", { name: "Gear" });
-  const ring = gear.getByRole("button", { name: "Doom Bite — Steel Ring" });
+  const ring = gear.getByRole("button", { name: "Doom Bite, Steel Ring" });
   await expect(ring).toBeVisible();
   await ring.hover();
   await expect(gear.getByRole("tooltip")).toContainText("+10 to Strength");
@@ -66,6 +64,12 @@ async function expectBuildPreview(page: Page): Promise<void> {
   const shareBox = panel.getByRole("textbox", { name: "Share code" });
   await expect(shareBox).toHaveAttribute("readonly", "");
   await expect(shareBox).not.toHaveValue("");
+  const box = await shareBox.evaluate((node: HTMLTextAreaElement) => ({
+    height: node.clientHeight,
+    lines: node.rows * Number(getComputedStyle(node).lineHeight.replace("px", "")),
+  }));
+  // Whole lines only: no part of a next line shows below the last one.
+  expect(Math.abs(box.height - box.lines)).toBeLessThan(ROUNDING_PX);
   await expect(panel.getByRole("button", { name: "Copy share code" })).toBeVisible();
   await expectPreviewLoadout(panel);
 }
@@ -87,7 +91,7 @@ test("boots with mock shell, tabs, Browse picker, and build Preview", async ({ p
 
 test("tracks dirty badge across Config edit and clears it on Save", async ({ page }) => {
   await openLoadedBuild(page);
-  await expect(page.getByText("Untitled")).toBeVisible();
+  await expect(page.getByText("Unnamed build")).toBeVisible();
   await expect(page.getByText("Unsaved changes")).toBeHidden();
 
   await makeDirtyViaBandit(page, "Oak");
@@ -101,7 +105,7 @@ test("guards New Build when dirty with Cancel and Don't Save", async ({ page }) 
   await openLoadedBuild(page);
   await makeDirtyViaBandit(page, "Oak");
 
-  await page.getByRole("button", { name: "New Build" }).click();
+  await triggerNewBuild(page);
   const dialog = page.getByRole("dialog", { name: "Save changes" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -127,17 +131,17 @@ test("guards Import and Saved Build Load when dirty with Cancel and Discard", as
 
   await page.getByRole("button", { name: "Builds" }).click();
   const buildsDialog = page.getByRole("dialog", { name: "Saved builds" });
-  await buildsDialog.getByRole("button", { name: "Load saved-clean" }).click();
+  await openSavedBuild(buildsDialog, "saved-clean");
   await expect(discardDialog).toBeVisible();
   await discardDialog.getByRole("button", { name: "Don't Save" }).click();
 
   await expect(discardDialog).toBeHidden();
   await expect(page.getByText("Unsaved changes")).toBeHidden();
-  await openTab(page, "Config");
-  await expect(page.getByLabel("Bandit quest:")).toHaveValue("None");
+  await openTab(page, "Configuration");
+  await expect(page.getByRole("combobox", { name: "Bandit quest:" })).toHaveText("Kill all");
 });
 
-test("supports Saved Builds CRUD and rejects cross-game comparison", async ({ page }) => {
+test("supports Saved Builds CRUD across games", async ({ page }) => {
   await openLoadedBuild(page);
   await openTab(page, "Notes");
   await page.getByLabel("Build notes").fill("Saved PoE 1 notes");
@@ -150,15 +154,9 @@ test("supports Saved Builds CRUD and rejects cross-game comparison", async ({ pa
   await expectHeader(page, { ascendancy: "Stormweaver", className: "Sorceress", level: 90 });
   await saveBuildAs(page, "sorc-base");
 
-  const picker = page.getByLabel("Compare against saved build");
-  await picker.selectOption("jugg-base");
-  await expect(page.getByRole("alert")).toContainText(
-    "jugg-base is a PoE 1 build. Switch game to compare.",
-  );
-
   await page.getByRole("button", { name: "Builds" }).click();
   const dialog = page.getByRole("dialog", { name: "Saved builds" });
-  await dialog.getByRole("button", { name: "Load jugg-base" }).click();
+  await openSavedBuild(dialog, "jugg-base");
   await expect(page.getByRole("button", { exact: true, name: "PoE 1" })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -167,90 +165,55 @@ test("supports Saved Builds CRUD and rejects cross-game comparison", async ({ pa
   await expect(page.getByLabel("Build notes")).toHaveValue("Saved PoE 1 notes");
 
   await page.getByRole("button", { name: "Builds" }).click();
-  await dialog.getByRole("button", { exact: true, name: "Delete sorc-base" }).click();
-  await dialog.getByRole("button", { name: "Cancel delete sorc-base" }).click();
-  await expect(dialog.getByText("sorc-base")).toBeVisible();
-  await dialog.getByRole("button", { exact: true, name: "Delete sorc-base" }).click();
-  await dialog.getByRole("button", { name: "Confirm delete sorc-base" }).click();
-  await expect(dialog.getByText("sorc-base")).toBeHidden();
+  await savedBuildRow(dialog, "sorc-base").click();
+  await clickBuildsToolbar(dialog, "Delete");
+  const question = dialog.getByRole("group", { name: "Confirm Delete" });
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await expect(savedBuildRow(dialog, "sorc-base")).toBeVisible();
+  await clickBuildsToolbar(dialog, "Delete");
+  await question.getByRole("button", { name: "Delete" }).click();
+  await expect(savedBuildRow(dialog, "sorc-base")).toBeHidden();
   await dialog.getByRole("button", { name: "Close" }).click();
 });
 
-test("compares against a saved build and shows stat deltas", async ({ page }) => {
-  await openLoadedBuild(page);
-  await saveBuildAs(page, "e2e-build");
-  await makeDirtyViaBandit(page, "Oak");
-
-  const picker = page.getByLabel("Compare against saved build");
-  await picker.selectOption("e2e-build");
-
-  await expect(page.getByText("Comparing vs Saved: e2e-build")).toBeVisible();
-  const sidebar = page.getByRole("complementary", { name: "Build stats" });
-  await expect(sidebar.getByText("+40 (+1%)")).toBeVisible();
-  await expect(page.getByText("Unsaved changes")).toBeVisible();
-});
-
-/** Opens the Loadout modal, selects the second set of each kind, and applies it. */
-async function applySecondLoadout(page: Page): Promise<void> {
-  await page.getByRole("button", { exact: true, name: "Loadout" }).click();
-  const dialog = page.getByRole("dialog", { name: "Loadout" });
-  await dialog.getByRole("combobox", { name: "Tree Spec" }).selectOption("2");
-  await dialog.getByRole("combobox", { name: "Item Set" }).selectOption("2");
-  await dialog.getByRole("combobox", { name: "Skill Set" }).selectOption("2");
-  await dialog.getByRole("combobox", { name: "Config Set" }).selectOption("2");
-  await dialog.getByRole("button", { name: "Apply Loadout" }).click();
-  await expect(dialog.getByRole("button", { name: "Apply Loadout" })).toBeDisabled();
-  await dialog.getByRole("button", { name: "Close" }).click();
+/** Opens Manage Loadouts and creates a custom loadout copying the second set of each kind. */
+async function createAndApplySecondLoadout(page: Page, name = "Second"): Promise<void> {
+  await page.getByRole("combobox", { name: "Loadouts" }).selectOption({ label: "Manage" });
+  const manage = page.getByRole("dialog", { name: "Manage Loadouts" });
+  await manage.getByRole("button", { name: "New/Copy Custom" }).click();
+  const custom = page.getByRole("dialog", { name: "Create Custom Loadout" });
+  await custom.getByRole("textbox", { name: "Enter name for this loadout" }).fill(name);
+  await custom.getByRole("combobox", { name: "Copy from Tree:" }).selectOption("2");
+  await custom.getByRole("combobox", { name: "Copy from Skill Set:" }).selectOption("2");
+  await custom.getByRole("combobox", { name: "Copy from Item Set:" }).selectOption("2");
+  await custom.getByRole("combobox", { name: "Copy from Config Set:" }).selectOption("2");
+  await custom.getByRole("button", { name: "Save" }).click();
+  await manage.getByRole("button", { name: "Done" }).click();
 }
 
-test("shows the structural diff of a saved build in each section", async ({ page }) => {
+test("switches loadouts in one undo step and manages loadouts", async ({ page }) => {
   await openLoadedBuild(page);
-  await saveBuildAs(page, "diff-base");
-  await applySecondLoadout(page);
+  await createAndApplySecondLoadout(page, "Bossing");
 
-  await page.getByLabel("Compare against saved build").selectOption("diff-base");
-  await page.getByRole("button", { name: "View diff" }).click();
-  const dialog = page.getByRole("dialog", { name: "Compare with diff-base" });
-  const panel = dialog.getByRole("tabpanel");
-  await expect(dialog.getByRole("table", { name: "Stat differences" })).toBeVisible();
-
-  await dialog.getByRole("tab", { name: /^Tree/u }).click();
-  await expect(panel).toContainText("+3 added: 2, 3, 4");
-  await dialog.getByRole("tab", { name: /^Items/u }).click();
-  await expect(panel.getByRole("row", { name: /Ring 1 Added/u })).toBeVisible();
-  await dialog.getByRole("tab", { name: /^Skills/u }).click();
-  await expect(panel.getByRole("list", { name: "Skill differences" })).toContainText("Added");
-  await dialog.getByRole("tab", { name: /^Config/u }).click();
-  await expect(panel.getByRole("table", { name: "Config differences" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
-});
-
-test("switches all sets in one undo step and applies a saved loadout preset", async ({ page }) => {
-  await openLoadedBuild(page);
-  await applySecondLoadout(page);
+  const loadouts = page.getByRole("combobox", { name: "Loadouts" });
+  await expect(loadouts.locator("option:checked")).toHaveText("Bossing");
+  await loadouts.selectOption({ label: "Default" });
+  await expect(loadouts.locator("option:checked")).toHaveText("Default");
 
   await page.locator("header .build-name").click();
   await page.keyboard.press("Control+z");
-  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
-  await page.getByRole("button", { exact: true, name: "Loadout" }).click();
-  const dialog = page.getByRole("dialog", { name: "Loadout" });
-  await Promise.all(
-    ["Tree Spec", "Item Set", "Skill Set", "Config Set"].map(async (label) =>
-      expect(dialog.getByRole("combobox", { name: label })).toHaveValue("1"),
-    ),
-  );
+  await expect(loadouts.locator("option:checked")).toHaveText("Bossing");
 
-  await dialog.getByRole("combobox", { name: "Item Set" }).selectOption("2");
-  await dialog.getByRole("combobox", { name: "Skill Set" }).selectOption("2");
-  await dialog.getByRole("textbox", { name: "Preset name" }).fill("Bossing");
-  await dialog.getByRole("button", { name: "Save Preset" }).click();
-  const applyPreset = dialog.getByRole("button", { name: "Apply preset Bossing" });
-  await applyPreset.click();
-  await expect(applyPreset).toBeDisabled();
-  await expect(dialog.getByRole("combobox", { name: "Item Set" })).toHaveValue("2");
-  await dialog.getByRole("button", { name: "Close" }).click();
-  await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
+  await loadouts.selectOption({ label: "Manage" });
+  const manage = page.getByRole("dialog", { name: "Manage Loadouts" });
+  await manage.getByRole("button", { name: /^Bossing /u }).click();
+  await manage.getByRole("button", { name: "Rename" }).click();
+  const rename = page.getByRole("dialog", { name: "Rename Loadout" });
+  await rename.getByRole("textbox", { name: "Enter name for this loadout" }).fill("Ubers");
+  await rename.getByRole("button", { name: "Save" }).click();
+  await expect(manage.getByRole("button", { name: /^Ubers /u })).toBeVisible();
+  await manage.getByRole("button", { name: "Done" }).click();
+  await expect(loadouts.locator("option:checked")).toHaveText("Ubers");
 });
 
 test("handles Ctrl/Cmd+Z undo/redo, suppresses inside inputs, and toggles ? shortcuts modal", async ({
@@ -264,10 +227,11 @@ test("handles Ctrl/Cmd+Z undo/redo, suppresses inside inputs, and toggles ? shor
   await notes.fill("Edited for shortcut test");
   await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
 
-  // Inside a textarea, Ctrl+Z must not trigger build undo.
-  await notes.focus();
-  await page.keyboard.press("Control+z");
-  await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
+  // Inside the notes, Ctrl+Z and Ctrl+Y are the undo of the notes, as upstream, not of the build.
+  await notes.press("Control+z");
+  await expect(notes).toHaveValue(initialNotes);
+  await notes.press("Control+y");
+  await expect(notes).toHaveValue("Edited for shortcut test");
 
   // Outside inputs, Ctrl+Z undoes and Ctrl+Shift+Z redoes.
   await page.locator("header .build-name").click();
@@ -286,9 +250,9 @@ test("handles Ctrl/Cmd+Z undo/redo, suppresses inside inputs, and toggles ? shor
   await expect(notes).toHaveValue("Edited for shortcut test");
   await expect(page.getByRole("button", { name: "Redo" })).toBeDisabled();
 
-  // `?` toggles the keyboard shortcuts dialog and Escape closes it.
+  // `?` toggles the About dialog and Escape closes it.
   await page.keyboard.press("?");
-  const modal = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  const modal = page.getByRole("dialog", { name: "About" });
   await expect(modal).toBeVisible();
   await expect(modal).toContainText("Ctrl/Cmd+Z");
   await expect(modal).toContainText("Ctrl/Cmd+S");
@@ -296,5 +260,5 @@ test("handles Ctrl/Cmd+Z undo/redo, suppresses inside inputs, and toggles ? shor
   await expect(modal).toBeHidden();
 
   await openTab(page, "Import");
-  await expect(page.getByLabel("Build share code, link, or XML")).toBeVisible();
+  await expect(page.getByLabel("To import a build, enter URL or code here:")).toBeVisible();
 });

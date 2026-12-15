@@ -1,5 +1,4 @@
 // Props carry readonly pool item lists and delete callbacks.
-/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { ANY_LOADOUT, inLoadout, shownLoadout } from "./list/loadout-filter";
 import type {
@@ -8,50 +7,42 @@ import type {
   Game,
   TreeJewelSocketView,
 } from "../../../backend/types";
-import {
-  collectOccupiedSlots,
-  collectSocketedIds,
-  isItemInUse,
-  matchesPoolFilter,
-  quickEquipSlot,
-} from "./pool-slot";
-import { sortPoolItems, unusedItemIds } from "./list/pool-order";
-import type { PoolSort } from "./list/pool-order";
-import type { PreviewSlotContext } from "./pool-slot";
+import { collectSocketedIds, deleteConfirmMessage, unusedItemIds } from "./pool-slot";
 import type { SetNames } from "./list/set-names";
-import { useEquipmentSlots } from "../doll/slots/equipment-slots";
 import { useItemComparisons } from "../card/computed/use-item-comparisons";
 import { useState } from "react";
 
-type PoolFilterKind = "all" | "jewels" | "unequipped";
+interface PendingConfirm {
+  readonly title: string;
+  readonly message: string;
+  readonly handleConfirm: () => void;
+}
 
 interface PoolActions {
-  readonly confirmDeleteId: number | undefined;
-  readonly editingItem: BuildItemView | undefined;
+  readonly confirm: PendingConfirm | undefined;
   readonly hoveredItem: BuildItemView | undefined;
-  readonly handleCancelDelete: () => void;
-  readonly handleCloseEditor: () => void;
-  readonly handleConfirmDelete: (itemId: number) => void;
-  readonly handleEdit: (itemId: number) => void;
+  readonly selectedItem: BuildItemView | undefined;
+  readonly handleCloseConfirm: () => void;
   readonly handleHover: (item: BuildItemView) => void;
   readonly handleHoverEnd: () => void;
   readonly handleRequestDelete: (item: BuildItemView) => void;
+  readonly handleRequestDeleteAll: () => void;
+  readonly handleSelect: (itemId: number) => void;
 }
 
 function resolveIfPresent(
-  allItems: readonly BuildItemView[],
+  items: readonly BuildItemView[],
   id: number | undefined,
 ): number | undefined {
-  if (id === undefined || !allItems.some((item) => item.id === id)) {
+  if (id === undefined || !items.some((item) => item.id === id)) {
     return undefined;
   }
   return id;
 }
 
 interface PoolSelectionState {
-  readonly confirmDeleteId: number | undefined;
-  readonly editingId: number | undefined;
   readonly hoveredId: number | undefined;
+  readonly selectedId: number | undefined;
   readonly items: readonly BuildItemView[];
 }
 
@@ -60,57 +51,76 @@ function pruneSelection(
   allItems: readonly BuildItemView[],
 ): PoolSelectionState {
   return {
-    confirmDeleteId: resolveIfPresent(allItems, prev.confirmDeleteId),
-    editingId: resolveIfPresent(allItems, prev.editingId),
     hoveredId: resolveIfPresent(allItems, prev.hoveredId),
     items: allItems,
+    selectedId: resolveIfPresent(allItems, prev.selectedId),
   };
 }
 
-function usePoolActions(
-  allItems: readonly BuildItemView[],
-  socketedIds: ReadonlySet<number>,
-  onDeleteItem: (itemId: number) => Promise<boolean>,
-): PoolActions {
+interface PoolActionHandlers {
+  readonly game: Game;
+  readonly allItems: readonly BuildItemView[];
+  readonly visible: readonly BuildItemView[];
+  readonly sets: SetNames;
+  readonly onDeleteItem: (itemId: number) => void;
+  readonly onDeleteAll: () => void;
+}
+
+function clearIfId(current: number | undefined, removedId: number): number | undefined {
+  if (current === removedId) {
+    return undefined;
+  }
+  return current;
+}
+
+function usePoolActions(input: PoolActionHandlers): PoolActions {
+  const { allItems, game, onDeleteAll, onDeleteItem, sets, visible } = input;
   const [state, setState] = useState<PoolSelectionState>({
-    confirmDeleteId: undefined,
-    editingId: undefined,
     hoveredId: undefined,
     items: allItems,
+    selectedId: undefined,
   });
+  const [confirm, setConfirm] = useState<PendingConfirm>();
+
   if (state.items !== allItems) {
     setState(pruneSelection(state, allItems));
   }
 
   function performDelete(itemId: number): void {
-    let nextEdit = state.editingId;
-    if (nextEdit === itemId) {
-      nextEdit = undefined;
-    }
-    setState({ ...state, confirmDeleteId: undefined, editingId: nextEdit });
-    void onDeleteItem(itemId);
+    setState({ ...state, selectedId: clearIfId(state.selectedId, itemId) });
+    onDeleteItem(itemId);
   }
 
   function handleRequestDelete(item: BuildItemView): void {
-    if (isItemInUse(item, socketedIds)) {
-      setState({ ...state, confirmDeleteId: item.id });
+    const message = deleteConfirmMessage(item, { game, sets });
+    if (message !== undefined) {
+      setConfirm({
+        handleConfirm: () => {
+          performDelete(item.id);
+        },
+        message,
+        title: "Delete Item",
+      });
       return;
     }
     performDelete(item.id);
   }
 
+  function handleRequestDeleteAll(): void {
+    setConfirm({
+      handleConfirm: () => {
+        setState({ ...state, selectedId: undefined });
+        onDeleteAll();
+      },
+      message: "Are you sure you want to delete all items in this build?",
+      title: "Delete All",
+    });
+  }
+
   return {
-    confirmDeleteId: state.confirmDeleteId,
-    editingItem: allItems.find((item) => item.id === state.editingId),
-    handleCancelDelete: () => {
-      setState({ ...state, confirmDeleteId: undefined });
-    },
-    handleCloseEditor: () => {
-      setState({ ...state, editingId: undefined });
-    },
-    handleConfirmDelete: performDelete,
-    handleEdit: (editingId) => {
-      setState({ ...state, editingId });
+    confirm,
+    handleCloseConfirm: () => {
+      setConfirm(undefined);
     },
     handleHover: (item) => {
       setState({ ...state, hoveredId: item.id });
@@ -119,7 +129,12 @@ function usePoolActions(
       setState({ ...state, hoveredId: undefined });
     },
     handleRequestDelete,
+    handleRequestDeleteAll,
+    handleSelect: (selectedId) => {
+      setState({ ...state, selectedId });
+    },
     hoveredItem: allItems.find((item) => item.id === state.hoveredId),
+    selectedItem: visible.find((item) => item.id === state.selectedId),
   };
 }
 
@@ -137,70 +152,59 @@ interface PoolViewInput {
   readonly game: Game;
   readonly jewelSockets: readonly TreeJewelSocketView[];
   readonly sets: SetNames;
-  readonly weaponSet?: number | undefined;
-  readonly onDeleteItem: (itemId: number) => Promise<boolean>;
+  readonly onDeleteItem: (itemId: number) => void;
+  readonly onDeleteAll: () => void;
 }
 
 /**
- * Derives filtered and sorted pool items, unused item IDs, selection actions, jewel socket
- * slots, quick-equip slots, and multi-slot hover stat-diff previews for `ItemPool`.
+ * Derives filtered build items, unused item IDs, selection and confirm dialog state, and hover
+ * stat-diff previews for `ItemPool`.
  */
 function usePoolView(
   props: PoolViewInput,
-  list: { readonly filter: PoolFilterKind; readonly loadout: string; readonly sort: PoolSort },
+  loadout: string,
 ): {
   readonly actions: PoolActions;
   /** IDs of all items of the build. */
   readonly allIds: readonly number[];
-  /** Whether a drag can change the list order: the default order of all loadouts, as upstream. */
+  /** Whether a drag can change the list order: Any Loadout, as upstream. */
   readonly canReorder: boolean;
   readonly hoverDiffs: ReturnType<typeof useItemComparisons>;
-  /** Slot that Ctrl+click equips an unequipped item into. */
-  readonly quickEquipSlotOf: (item: BuildItemView) => string | undefined;
-  readonly slots: readonly string[];
   readonly socketedIds: ReadonlySet<number>;
   /** IDs of the items that no item set or tree jewel socket uses. */
   readonly unusedIds: readonly number[];
   readonly visible: readonly BuildItemView[];
 } {
-  const { allItems, canEdit, game, jewelSockets, onDeleteItem } = props;
-  const slots = useEquipmentSlots(game);
+  const { allItems, canEdit, game, jewelSockets, onDeleteAll, onDeleteItem, sets } = props;
   const socketedIds = collectSocketedIds(jewelSockets);
-  const visible = sortPoolItems(
-    allItems.filter(
-      (item) =>
-        matchesPoolFilter(item, list.filter, socketedIds) &&
-        inLoadout(item, props.sets, list.loadout),
-    ),
-    list.sort,
+  const visible = allItems.filter((item) =>
+    inLoadout(item, { choice: loadout, sets, socketedIds }),
   );
-  const actions = usePoolActions(allItems, socketedIds, onDeleteItem);
-  const slotContext: PreviewSlotContext = {
-    occupiedSlots: collectOccupiedSlots(allItems),
-    slots,
-    weaponSet: props.weaponSet,
-  };
+  const actions = usePoolActions({
+    allItems,
+    game,
+    onDeleteAll,
+    onDeleteItem,
+    sets,
+    visible,
+  });
   const hoverDiffs = useItemComparisons(comparedItem(canEdit, actions.hoveredItem));
   return {
     actions,
     allIds: allItems.map((item) => item.id),
-    canReorder: list.sort === "default" && list.loadout === ANY_LOADOUT,
+    canReorder: loadout === ANY_LOADOUT,
     hoverDiffs,
-    quickEquipSlotOf: (item) => quickEquipSlot(item, slotContext),
-    slots,
     socketedIds,
     unusedIds: unusedItemIds(allItems, socketedIds),
     visible,
   };
 }
 
-/** The loadout filter choice of the item list, which falls back to any loadout. */
+/** The loadout filter choice of the item list, which falls back to Any Loadout. */
 function useLoadoutChoice(sets: SetNames): readonly [string, (loadout: string) => void] {
   const [choice, setChoice] = useState(ANY_LOADOUT);
   return [shownLoadout(sets, choice), setChoice];
 }
 
 export { useLoadoutChoice, usePoolView };
-export type { PoolFilter } from "./pool-slot";
-export type { PoolSort } from "./list/pool-order";
 export type { SetNames } from "./list/set-names";

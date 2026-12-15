@@ -19,6 +19,8 @@ import { createCompareQueries, itemText } from "./mock-compare-queries";
 import { createSet, createSetMockCommands, diffBuilds } from "../mock-build/sets";
 import { removeConfig, setCharacterChoices, setConfig, setTreeJewel } from "../mock-edits";
 import type { SetCharacterChoicesInput } from "../types/character";
+import { TREE_VERSION_MOCK_COMMANDS } from "../mock-build/passive/tree-versions";
+import { comparedTreeEdit } from "../mock-build/passive/compared-tree-edits";
 import { createSkillMockCommands } from "../mock-build/skill-commands";
 
 interface CompareEntry {
@@ -116,7 +118,7 @@ function characterInput(
   };
 }
 
-/** A config or character edit of a compared build. `undefined` for the edits of other commands. */
+/** A config, character, or tree edit of a compared build. `undefined` for other commands. */
 function directEdit(change: ComparedEdit): ((build: BuildView) => BuildView) | undefined {
   if (change.kind === "config") {
     return (build) => setConfig(build, change.name, change.value);
@@ -127,7 +129,7 @@ function directEdit(change: ComparedEdit): ((build: BuildView) => BuildView) | u
   if (change.kind === "character_choices") {
     return (build) => setCharacterChoices(build, characterInput(change));
   }
-  return undefined;
+  return comparedTreeEdit(change);
 }
 
 /** Applies an edit of the sets or the skills of a compared build with the mock commands. */
@@ -141,6 +143,8 @@ async function applyEdit(commands: EntryCommands, change: ComparedEdit): Promise
     await commands.updateSkillGroup({ groupIndex, mainActiveSkill });
   } else if (change.kind === "main_skill") {
     await commands.updateMainSkillChoices(change.choices);
+  } else if (change.kind === "convert_tree_spec") {
+    await TREE_VERSION_MOCK_COMMANDS.convertTreeSpec(change.version, change.keep_original);
   } else if (change.kind === "calcs_skill") {
     const { active_skill: activeSkill, choices, group_index: groupIndex } = change;
     await commands.updateCalcsSkillChoices({

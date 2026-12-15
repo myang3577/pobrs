@@ -6,8 +6,8 @@ import type { BuildView, TreeGraphView, TreeNodeKind, TreeNodeView } from "../..
 import { buildPreviewPassives, hasAllocatedTree } from "./preview-passives";
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import type { BuildTreeWorkbench } from "../../../workspace/BuildTree";
 import { PreviewTree } from "./PreviewTree";
-import type { ReadOnlyTreeWorkbench } from "../../../workspace/ReadOnlyTree";
 import { demoBuild } from "../../../backend/mock-demo";
 
 function makeNode(spec: {
@@ -40,7 +40,7 @@ function makeTree(nodes: readonly TreeNodeView[]): TreeGraphView {
   };
 }
 
-function makeWorkbench(tree: TreeGraphView | undefined): ReadOnlyTreeWorkbench {
+function makeWorkbench(tree: TreeGraphView | undefined): BuildTreeWorkbench {
   return {
     assetManifest: undefined,
     assetRevision: 0,

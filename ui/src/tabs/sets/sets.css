@@ -1,0 +1,63 @@
+.set-manager-lists {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.set-manager-pane {
+  flex: 1 1 17rem;
+  min-width: 0;
+}
+
+.set-actions {
+  margin-bottom: 0.25rem;
+}
+
+.set-actions button:nth-last-child(2) {
+  margin-left: auto;
+}
+
+.set-actions button:first-child:nth-last-child(2) {
+  margin-left: 0;
+}
+
+.set-actions button:nth-child(2):last-child {
+  margin-left: auto;
+}
+
+.set-list {
+  min-height: 12rem;
+  max-height: 50vh;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+}
+
+.set-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.set-list p {
+  padding: 0 0.4rem;
+}
+
+.set-list-row {
+  display: block;
+  width: 100%;
+  padding: 0.15rem 0.4rem;
+  text-align: left;
+  border: 0;
+  background: transparent;
+}
+
+.set-list-row[aria-selected="true"] {
+  background: var(--selection-fill);
+  color: #fff;
+}
+
+.set-prompt,
+.set-prompt label {
+  display: grid;
+  gap: 0.4rem;
+}

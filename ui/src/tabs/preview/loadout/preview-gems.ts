@@ -1,5 +1,5 @@
 import type { BuildView, GemView, SkillGroupView } from "../../../backend/types";
-import { gemColorClass } from "../../../assets/ui-art/gem-tooltip/gem-tooltip-format";
+import { gemColorClass } from "../../../assets/ui-art/gem-tooltip/gem-color";
 import { mainSkillGroup } from "../../../shared/skill-choices/main-skill";
 import { nonEmpty } from "../preview-types";
 
@@ -15,7 +15,6 @@ interface PreviewGemRow {
   readonly key: string;
   readonly levelQuality: string | undefined;
   readonly name: string;
-  readonly skillId: string | undefined;
 }
 
 interface PreviewGemGroup {
@@ -84,7 +83,6 @@ function toPreviewGemRow(gem: GemView, name: string, key: string): PreviewGemRow
     key,
     levelQuality: formatLevelQuality(gem.level, gem.quality),
     name,
-    skillId: gem.skill_id ?? undefined,
   };
 }
 

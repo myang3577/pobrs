@@ -4,69 +4,56 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { BuildFileCommands, BuildLink, PartyEdit } from "../../backend/types";
-import { BuildLinkModal } from "../import/BuildLinkModal";
+import { ImportCodeBox } from "../import/code/ImportCodeBox";
+import type { ImportCodeLinks } from "../import/code/use-import-code";
 import type { JSX } from "react";
+import type { PartyEdit } from "../../backend/types";
 import type { PartyView } from "../../backend/types/config";
-import { errorMessage } from "../../backend/ipc";
-import { useState } from "react";
-
-/** The start of a pasted link. The backend decides if it is a link to a build. */
-const LINK_START = /^[\s?]*https?:\/\//iu;
+import { useImportCode } from "../import/code/use-import-code";
 
 interface PartyImportFormProps {
   readonly party: PartyView;
-  readonly links: Pick<BuildFileCommands, "downloadBuildLink" | "findBuildLink">;
+  readonly links: ImportCodeLinks;
   readonly onEdit: (edit: PartyEdit) => Promise<boolean>;
 }
 
-/** The code box, the destination, and the import buttons of the Party tab. */
-function PartyImportForm({ party, links, onEdit }: PartyImportFormProps): JSX.Element {
-  const [input, setInput] = useState("");
-  const [link, setLink] = useState<BuildLink>();
-  const [error, setError] = useState("");
-
-  async function importText(text: string): Promise<void> {
-    if (await onEdit({ input: text, type: "import" })) {
-      setInput("");
-    }
+/** The label of the Import button, which upstream changes while it downloads a build. */
+function importLabel(fetching: boolean): string {
+  if (fetching) {
+    return "Retrieving paste..";
   }
+  return "Import";
+}
 
-  async function askForLink(): Promise<void> {
-    try {
-      setLink(await links.findBuildLink(input));
-    } catch (error_) {
-      setError(errorMessage(error_));
+/**
+ * The code box, the destination, and the import buttons of the Party tab. A build site link
+ * downloads the build at once, as upstream.
+ */
+function PartyImportForm({ party, links, onEdit }: PartyImportFormProps): JSX.Element {
+  const code = useImportCode(links);
+
+  async function importCode(): Promise<void> {
+    const imported = await code.read();
+    if (imported !== undefined) {
+      await onEdit({ input: imported.code, type: "import" });
     }
   }
 
   return (
     <form
-      className="party-import"
+      className="import-code-form"
       onSubmit={(event) => {
         event.preventDefault();
-        setError("");
-        if (LINK_START.test(input)) {
-          void askForLink();
-        } else {
-          void importText(input);
+        if (!code.fetching) {
+          void importCode();
         }
       }}
     >
-      <label>
-        Build code, link, or XML of a party member
-        <textarea
-          rows={2}
-          value={input}
-          placeholder='Export it with "Export Support" on'
-          onChange={(event) => {
-            setInput(event.target.value);
-          }}
-        />
-      </label>
-      <label>
-        Destination
+      <ImportCodeBox label="Enter a build code/URL below:" code={code} />
+      <div className="import-actions">
         <select
+          aria-label="Destination"
+          title={"Destination for Import/clear\nCurrently Links Skills do not export"}
           value={party.destination}
           onChange={(event) => {
             void onEdit({ destination: event.target.value, type: "destination" });
@@ -76,43 +63,32 @@ function PartyImportForm({ party, links, onEdit }: PartyImportFormProps): JSX.El
             <option key={destination}>{destination}</option>
           ))}
         </select>
-      </label>
-      <button type="submit" disabled={input.trim() === ""}>
-        Import
-      </button>
-      <label title="Import appends to the boxes instead of replacing them. Curses and links still replace.">
-        <input
-          type="checkbox"
-          checked={party.append}
-          onChange={(event) => {
-            void onEdit({ type: "append", value: event.target.checked });
+        <button type="submit" disabled={code.state?.valid !== true || code.fetching}>
+          {importLabel(code.fetching)}
+        </button>
+        <label
+          className="check"
+          title="This sets the import button to append to the current party lists instead of replacing them (curses will still replace)"
+        >
+          Append
+          <input
+            type="checkbox"
+            checked={party.append}
+            onChange={(event) => {
+              void onEdit({ type: "append", value: event.target.checked });
+            }}
+          />
+        </label>
+        <button
+          type="button"
+          title="Clears all the party tab imported data"
+          onClick={() => {
+            void onEdit({ type: "clear" });
           }}
-        />
-        Append
-      </label>
-      <button
-        type="button"
-        title="Clears the boxes of the destination"
-        onClick={() => {
-          void onEdit({ type: "clear" });
-        }}
-      >
-        Clear
-      </button>
-      {error !== "" && <p className="error">{error}</p>}
-      {link !== undefined && (
-        <BuildLinkModal
-          link={link}
-          onDownload={async () => links.downloadBuildLink(input)}
-          onDownloaded={(code) => {
-            setLink(undefined);
-            void importText(code);
-          }}
-          onClose={() => {
-            setLink(undefined);
-          }}
-        />
-      )}
+        >
+          Clear
+        </button>
+      </div>
     </form>
   );
 }

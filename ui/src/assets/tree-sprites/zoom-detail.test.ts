@@ -5,17 +5,12 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  loadedSprites,
-  manifestOf,
-  poe1Sprites,
-  recordingCanvas,
-  treeNode,
-} from "./sprite-fixtures";
-import type { RecordingCanvas } from "./sprite-fixtures";
+import { loadedSprites, manifestOf, poe1Sprites, treeNode } from "./sprite-fixtures";
+import type { RecordingCanvas } from "./recording-canvas";
 import type { TreeGraphView } from "../../backend/types";
 import { drawTree } from "../../tree/draw/scene/tree-draw";
 import { poe1ConnectorManifest } from "./connectors/connector-fixtures";
+import { recordingCanvas } from "./recording-canvas";
 
 const SIZE = { height: 600, width: 800 };
 const ICON = "Art/2DArt/SkillIcons/passives/2handeddamage.png";
@@ -93,17 +88,17 @@ function lineSprites(canvas: RecordingCanvas): number {
 }
 
 describe("connector level of detail", () => {
-  it("strokes the edges without sprites or clips when zoomed out", () => {
-    const canvas = draw(connectorScene(0.1));
-    expect(lineSprites(canvas)).toBe(0);
-    expect(canvas.clips).toHaveLength(0);
-    expect(strokes).toStrictEqual({ arcs: 1, lines: 1 });
+  it("draws connector sprites when zoomed out, as upstream does at every zoom", () => {
+    const canvas = draw(connectorScene(0.03));
+    expect(lineSprites(canvas)).toBe(2);
+    expect(strokes).toStrictEqual({ arcs: 0, lines: 0 });
   });
 
-  it("strokes the previewed path when zoomed out", () => {
-    const canvas = draw(connectorScene(0.1, [3]));
-    expect(lineSprites(canvas)).toBe(0);
-    expect(strokes).toStrictEqual({ arcs: 1, lines: 1 });
+  it("draws the previewed path with the intermediate sprite when zoomed out", () => {
+    const canvas = draw(connectorScene(0.03, [3]));
+    const intermediate = canvas.images.filter((call) => call.sy === 1112);
+    expect(intermediate.map((call) => call.src)).toStrictEqual([LINE_SHEET]);
+    expect(strokes).toStrictEqual({ arcs: 0, lines: 0 });
   });
 
   it("draws connector sprites and clips the orbit when zoomed in", () => {

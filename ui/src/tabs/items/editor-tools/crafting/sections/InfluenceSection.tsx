@@ -1,4 +1,4 @@
-// Inline handlers are idiomatic React; influence limits read clearer as literals.
+// Inline handlers are idiomatic React. Upstream numbers its two drop-downs from 1.
 /* oxlint-disable eslint/no-magic-numbers, react-perf/jsx-no-new-function-as-prop */
 
 // Props carry readonly craft state.
@@ -7,23 +7,12 @@
 import type { ItemCraftPatch, ItemCraftState } from "../../../../../backend/types";
 import type { JSX } from "react";
 
-const INFLUENCES: readonly string[] = [
-  "Shaper",
-  "Elder",
-  "Crusader",
-  "Redeemer",
-  "Hunter",
-  "Warlord",
-  "Searing Exarch",
-  "Eater of Worlds",
-];
+/** The tooltip of both influence drop-downs (upstream `influenceTipText`). */
+const INFLUENCE_TIP =
+  "Selecting an influence here will also allow the modifier dropdowns to contain influenced mods.";
 
-function chipClassName(selected: boolean): string {
-  if (selected) {
-    return "craft-chip craft-chip-active";
-  }
-  return "craft-chip";
-}
+const NO_INFLUENCE = "";
+const PICKS: readonly number[] = [0, 1];
 
 interface InfluenceSectionProps {
   readonly craftState: ItemCraftState;
@@ -31,57 +20,46 @@ interface InfluenceSectionProps {
   readonly onPatch: (patch: ItemCraftPatch) => Promise<boolean>;
 }
 
-/** `PoE` 1 influences (up to 2) and Synthesised toggle. */
+/** The influences of the item, in the order of the drop-down entries. */
+function pickedInfluences(craftState: ItemCraftState): readonly string[] {
+  return craftState.influence_options.filter((name) => craftState.influences.includes(name));
+}
+
+/** The two "Influence" drop-downs of a `PoE` 1 item (upstream `displayItemInfluence`). */
 function InfluenceSection({ craftState, disabled, onPatch }: InfluenceSectionProps): JSX.Element {
-  function toggleInfluence(name: string): void {
-    if (disabled) {
-      return;
-    }
-    if (craftState.influences.includes(name)) {
-      void onPatch({ influences: craftState.influences.filter((entry) => entry !== name) });
-      return;
-    }
-    if (craftState.influences.length < 2) {
-      void onPatch({ influences: [...craftState.influences, name] });
-    }
+  const picked = pickedInfluences(craftState);
+
+  function choose(index: number, name: string): void {
+    const next = PICKS.map((pick) => {
+      if (pick === index) {
+        return name;
+      }
+      return picked[pick] ?? NO_INFLUENCE;
+    }).filter((entry, pick, all) => entry !== NO_INFLUENCE && all.indexOf(entry) === pick);
+    void onPatch({ influences: next });
   }
 
   return (
-    <div className="craft-subsection" aria-label="Influence controls">
-      <div className="craft-row">
-        <span className="craft-label">Influences ({craftState.influences.length}/2)</span>
-        <label className="craft-checkbox">
-          <input
-            type="checkbox"
-            checked={craftState.synthesised}
-            disabled={disabled}
-            onChange={(event) => {
-              void onPatch({ synthesised: event.target.checked });
-            }}
-          />
-          Synthesised
-        </label>
-      </div>
-      <div className="craft-chip-grid" role="group" aria-label="Item influences">
-        {INFLUENCES.map((name) => {
-          const selected = craftState.influences.includes(name);
-          const atLimit = !selected && craftState.influences.length >= 2;
-          return (
-            <button
-              key={name}
-              type="button"
-              className={chipClassName(selected)}
-              aria-pressed={selected}
-              disabled={disabled || atLimit}
-              onClick={() => {
-                toggleInfluence(name);
-              }}
-            >
+    <div className="craft-row" role="group" aria-label="Influence controls">
+      {PICKS.map((pick) => (
+        <select
+          key={pick}
+          aria-label={`Influence ${String(pick + 1)}`}
+          title={INFLUENCE_TIP}
+          value={picked[pick] ?? NO_INFLUENCE}
+          disabled={disabled}
+          onChange={(event) => {
+            choose(pick, event.target.value);
+          }}
+        >
+          <option value={NO_INFLUENCE}>Influence</option>
+          {craftState.influence_options.map((name) => (
+            <option key={name} value={name}>
               {name}
-            </button>
-          );
-        })}
-      </div>
+            </option>
+          ))}
+        </select>
+      ))}
     </div>
   );
 }

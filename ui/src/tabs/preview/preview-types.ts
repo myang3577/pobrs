@@ -34,12 +34,26 @@ interface PreviewStatGroup {
 }
 
 interface PreviewHeaderData {
-  readonly ascendClassName: string | undefined;
-  readonly className: string | null;
   readonly gameLabel: string;
   readonly mainSkill: string | undefined;
   readonly title: string;
   readonly treeVersion: string | undefined;
+}
+
+const LOCALE = "en-US";
+
+const DPS_FORMAT = new Intl.NumberFormat(LOCALE, {
+  maximumFractionDigits: 1,
+  minimumFractionDigits: 1,
+});
+const PERCENT_FORMAT = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 });
+
+function formatDps(value: number): string {
+  return DPS_FORMAT.format(value);
+}
+
+function formatPercent(value: number): string {
+  return `${PERCENT_FORMAT.format(value)}%`;
 }
 
 function nonEmpty(value: string | null | undefined): string | undefined {
@@ -87,7 +101,7 @@ function statItem(item: {
   };
 }
 
-export { nonEmpty, readFinite, readFirstFinite, statItem };
+export { formatDps, formatPercent, nonEmpty, readFinite, readFirstFinite, statItem };
 export type {
   PreviewHeaderData,
   PreviewStatGroup,

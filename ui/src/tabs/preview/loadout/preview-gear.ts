@@ -4,11 +4,14 @@ import type {
   ItemView,
   TreeJewelSocketView,
 } from "../../../backend/types";
-import { isToggleableConsumableSlot, weaponSlotSet } from "../../../header/game-metadata";
-import { consumableSlotsForGame } from "../../items/doll/doll-layout";
-import { equipmentSlots } from "../../items/doll/slots/equipment-slots";
+import {
+  consumableSlotsForGame,
+  isToggleableConsumableSlot,
+  weaponSlotSet,
+} from "../../../header/game-metadata";
+import { equipmentSlots } from "../../items/slots/equipment-slots";
 import { itemRarity } from "../../items/card/item-display";
-import { parseGearSocketSlot } from "../../items/doll/slots/gear-sockets";
+import { parseGearSocketSlot } from "../../items/slots/gear-sockets";
 
 const ONE = 1;
 const THIRD_WEAPON_SET = 3;
@@ -42,7 +45,8 @@ interface PreviewGearEntry {
   readonly rarity: string;
   readonly raw: string;
   readonly slot: string;
-  readonly title: string;
+  /** The item name that the Items tab shows. */
+  readonly name: string;
 }
 
 interface IndexedSocketItem {
@@ -73,16 +77,21 @@ function orderedSlots(build: BuildView, includeThirdWeaponSet: boolean): readonl
   return [...weapons, ...ARMOUR_AND_JEWELLERY_SLOTS, ...consumableSlotsForGame(build.game)];
 }
 
+/** The upstream item name of the item `itemId`, as the item list of the Items tab shows it. */
+function itemName(build: BuildView, itemId: number): string | undefined {
+  return build.all_items.find((entry) => entry.id === itemId)?.name;
+}
+
 function toEquippedEntry(build: BuildView, item: ItemView): PreviewGearEntry {
   return {
     craftState: item.craft_state,
     inactive: isToggleableConsumableSlot(build.game, item.slot) && !item.active,
     itemId: item.id,
     key: `slot:${item.slot}`,
+    name: itemName(build, item.id) ?? item.title,
     rarity: itemRarity(item.raw).toLowerCase(),
     raw: item.raw,
     slot: item.slot,
-    title: item.title,
   };
 }
 
@@ -134,8 +143,8 @@ function resolveSocketedJewel(
   const jewel = build.jewel_items.find((entry) => entry.id === socket.item_id);
   const poolItem = build.all_items.find((entry) => entry.id === socket.item_id);
   const raw = jewel?.raw ?? poolItem?.raw;
-  const title = jewel?.title ?? poolItem?.title ?? socket.item_title;
-  if (raw === undefined || title === null || title === undefined) {
+  const name = poolItem?.name ?? jewel?.title ?? socket.item_title;
+  if (raw === undefined || name === null || name === undefined) {
     return undefined;
   }
   return {
@@ -143,10 +152,10 @@ function resolveSocketedJewel(
     inactive: false,
     itemId: socket.item_id,
     key: `jewel:${socket.node_id}`,
+    name,
     rarity: itemRarity(raw).toLowerCase(),
     raw,
     slot: `Jewel ${jewelNumber}`,
-    title,
   };
 }
 

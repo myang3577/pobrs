@@ -218,6 +218,12 @@ local function encode_multiple_choice(node)
 	return node.isMultipleChoiceOption and ',"multiple_choice_option":true' or ""
 end
 
+-- A PoE 2 notable that holds a jewel, such as the Lich Crystalline Phylactery. Upstream draws it
+-- as a socket (`PassiveTreeView.lua`, `node.containJewelSocket`).
+local function encode_contain_jewel_socket(node)
+	return node.containJewelSocket and ',"contain_jewel_socket":true' or ""
+end
+
 -- Switchable nodes (PoE 2) list the stats that replace the node for a class or ascendancy.
 -- Options without stats keep the node stats, so they are not exported.
 local function encode_options(node)
@@ -277,6 +283,21 @@ local function encode_variant_requirement(node)
 		',"variant_requirement":{"node_id":%s,"effect_id":%s}',
 		num(requirement.nodeId),
 		opt_num(requirement.effectId)
+	)
+end
+
+-- The frame art of a PoE 2 node whose frame differs from the frame of its type
+-- (`PassiveTree:ProcessNode` prefers `node.nodeOverlay` to `tree.nodeOverlay[node.type]`).
+local function encode_node_overlay(node)
+	local overlay = node.nodeOverlay
+	if overlay == nil then
+		return ""
+	end
+	return string.format(
+		',"node_overlay":{"alloc":%s,"path":%s,"unalloc":%s}',
+		str(assert(overlay.alloc, "nodeOverlay has no alloc")),
+		str(assert(overlay.path, "nodeOverlay has no path")),
+		str(assert(overlay.unalloc, "nodeOverlay has no unalloc"))
 	)
 end
 
@@ -377,7 +398,7 @@ local function encode_node(id, node, out_ids, in_ids, groups)
 		'{"id":%s,"name":%s,"kind":%s,"ascendancy_name":%s,"class_start_index":%s,'
 			.. '"group_id":%s,"orbit":%s,"orbit_index":%s,"out_edges":%s,"in_edges":%s,'
 			.. '"stats":%s,"grant_passive_points":%s,"mastery_effect_ids":%s,"free_allocate":%s,'
-			.. '"unlock_nodes":%s%s%s%s%s%s%s%s%s%s%s%s%s%s}',
+			.. '"unlock_nodes":%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s}',
 		num(id),
 		str(node.name or ""),
 		str(node_kind(node)),
@@ -396,6 +417,7 @@ local function encode_node(id, node, out_ids, in_ids, groups)
 		array(unlock_nodes(node), num),
 		encode_opt_str_field("unlock_ascendancy", unlock_ascendancy(node)),
 		encode_multiple_choice(node),
+		encode_contain_jewel_socket(node),
 		encode_options(node),
 		encode_variants(node),
 		encode_variant_requirement(node),
@@ -404,6 +426,10 @@ local function encode_node(id, node, out_ids, in_ids, groups)
 		encode_opt_str_field("inactive_icon", node.inactiveIcon),
 		encode_opt_str_field("active_icon", node.activeIcon),
 		encode_opt_str_field("active_effect_image", node.activeEffectImage),
+		encode_node_overlay(node),
+		-- PoE 2 connector art of the node, which its connectors use before the tree default
+		-- (`PassiveTree:BuildConnector`).
+		encode_opt_str_field("connection_art", node.connectionArt),
 		encode_text_lines_field("reminder_text", node.reminderText),
 		encode_text_lines_field("flavour_text", node.flavourText),
 		encode_opt_str_field("string_id", node.stringId)
@@ -528,6 +554,27 @@ for id, node in pairs(data.nodes) do
 		graph_nodes[id] = node
 	end
 end
+-- PoE 2 image-only nodes are the art in the middle of many groups. Upstream draws their
+-- `activeEffectImage` faintly behind the group (`PassiveTreeView.lua`).
+local image_nodes = {}
+for id, node in pairs(data.nodes) do
+	if type(id) == "number" and not is_graph_node(node) and node.activeEffectImage ~= nil then
+		image_nodes[id] = node
+	end
+end
+
+local function encode_image_node(id, node)
+	return string.format(
+		'{"id":%s,"group_id":%s,"orbit":%s,"orbit_index":%s,"image":%s,"unlock_nodes":%s}',
+		num(id),
+		num(assert(node.group, "image-only node has no group")),
+		num(node.orbit or 0),
+		num(node.orbitIndex or 0),
+		str(node.activeEffectImage),
+		array(unlock_nodes(node), num)
+	)
+end
+
 local mastery_effects = collect_mastery_effects(graph_nodes)
 local attribute_options = collect_attribute_options(graph_nodes)
 local out_edges, in_edges = build_edges(graph_nodes, data.groups)
@@ -569,6 +616,10 @@ file:write(",\n")
 write_section(file, "nodes", sorted_ids(graph_nodes), graph_nodes, function(id, node)
 	return encode_node(id, node, out_edges[id], in_edges[id], data.groups)
 end)
+if next(image_nodes) ~= nil then
+	file:write(",\n")
+	write_section(file, "image_nodes", sorted_ids(image_nodes), image_nodes, encode_image_node)
+end
 if attribute_options ~= nil then
 	file:write(',\n"attribute_options":', attribute_options)
 end

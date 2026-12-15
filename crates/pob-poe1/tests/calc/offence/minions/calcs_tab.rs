@@ -26,6 +26,7 @@ fn increased_life(
 ) -> Result<[f64; 2], Box<dyn std::error::Error>> {
     let query = |source: Option<&str>| ModQuery {
         names: vec!["Life".to_owned()],
+        is_list: false,
         mod_type: Some(ModType::Inc),
         cfg: None,
         enemy: false,

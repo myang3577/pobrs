@@ -8,6 +8,7 @@ import type {
   BuildView,
   CalcsInspectView,
   CalcsSkillTarget,
+  CellBreakdown,
   FullDpsSkillRow,
   Game,
   SkillGroupView,
@@ -220,6 +221,18 @@ function withCellBreakdown(
   return { ...view, cell_breakdown: mockCellBreakdown({ ...build, ...view }, cell) };
 }
 
+/** The breakdown of the Calcs cell of the sidebar stat with the breakdown `key`. */
+function mockSidebarBreakdown(
+  build: BuildView | undefined,
+  loaded: ReadonlySet<Game>,
+  key: string,
+): CellBreakdown | undefined {
+  if (build === undefined || !loaded.has(build.game)) {
+    return undefined;
+  }
+  return mockCellBreakdown(build, key);
+}
+
 /** The build with the stats of `target`, for breakdowns of another skill. */
 function buildForTarget(
   build: BuildView | undefined,
@@ -238,6 +251,7 @@ export {
   mainSkillName,
   mockFullDpsSkills,
   mockInspectCalcs,
+  mockSidebarBreakdown,
   updateCalcsSkillChoices,
   withCellBreakdown,
 };

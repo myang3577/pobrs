@@ -5,6 +5,7 @@ export type {
   AttributeOptionView,
   AscendancyView,
   ClusterGraphView,
+  JewelRadiusView,
   MasteryEffectView,
   NodeGrantedSkill,
   NodeOverrideView,
@@ -17,11 +18,13 @@ export type {
   TreeClassBackgroundView,
   TreeGraphView,
   TreeGroupBackgroundView,
+  TreeImageNodeView,
   TreeNodeKind,
   TreeNodeView,
   VariantRequirement,
 } from "./graph";
 export type { AllocationCounts, Labyrinth, PlayerProgress, WeaponSetCounts } from "./points";
+export type { TreeVersionOption, TreeVersions } from "./versions";
 export type { PassiveTreeAnnotations } from "../../tree-annotations";
 export type {
   AnointRankEntry,

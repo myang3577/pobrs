@@ -28,8 +28,6 @@ describe(buildPreviewHeader, () => {
   it("formats level, ascendancy, main active skill, game, and tree version", () => {
     const header = buildPreviewHeader(demoBuild("poe1", true));
     expect(header).toMatchObject({
-      ascendClassName: "Juggernaut",
-      className: "Marauder",
       gameLabel: "PoE 1",
       mainSkill: "Cleave",
       title: "Level 90 Juggernaut Cleave",

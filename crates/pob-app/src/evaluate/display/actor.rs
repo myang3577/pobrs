@@ -7,7 +7,7 @@ use pob_data_gen::display::{LuaOutput, LuaValue};
 use crate::evaluate::UnifiedCalcOutput;
 
 /// Prefix of the output names of the minion of the main skill.
-const MINION_PREFIX: &str = "Minion.";
+pub(super) const MINION_PREFIX: &str = "Minion.";
 
 /// The output and the skill of the player or of the minion of the main skill.
 #[derive(Debug, Clone, Copy)]
