@@ -37,8 +37,6 @@ interface PowerReportView {
 interface PowerReportState {
   /** The label of the measured stat. */
   readonly label: string;
-  /** Whether the heatmap shows, so the result builds. */
-  readonly shown: boolean;
   /** Whether the result of the current stat is calculating. */
   readonly loading: boolean;
   /** Message of the failed calculation. Empty when none failed. */
@@ -53,7 +51,6 @@ interface PowerReportState {
   /** Previews the path to the node of a hovered row. */
   readonly onHover: (nodeId: number) => void;
   readonly onHoverEnd: () => void;
-  readonly onClose: () => void;
 }
 
 /** One row of the report: a node, one effect of a mastery, or a cluster notable. */
@@ -245,7 +242,7 @@ function rowPointsText(row: PowerReportRow): string {
   return pointsText(row.entry);
 }
 
-export { pointsText, powerReportRows, powerTone, rowPointsText };
+export { powerReportRows, powerTone, rowPointsText };
 export type {
   PowerReportColumn,
   PowerReportFilter,

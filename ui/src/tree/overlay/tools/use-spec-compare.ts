@@ -118,6 +118,14 @@ function changedNodesOf(diff: TreeSpecDiff): ReadonlySet<number> {
   ]);
 }
 
+/** The mastery effects of the compared spec that differ from the active spec. */
+function comparedMasteriesOf(diff: TreeSpecDiff): ReadonlyMap<number, number> {
+  return new Map([
+    ...diff.added_masteries,
+    ...diff.changed_masteries.map((change) => [change.node_id, change.to_effect] as const),
+  ]);
+}
+
 function overlayOf(diff: TreeSpecDiff | undefined): SpecCompareOverlay | undefined {
   if (diff === undefined) {
     return undefined;
@@ -125,6 +133,7 @@ function overlayOf(diff: TreeSpecDiff | undefined): SpecCompareOverlay | undefin
   return {
     addedNodes: new Set(diff.added_nodes),
     changedNodes: changedNodesOf(diff),
+    comparedMasteries: comparedMasteriesOf(diff),
     movedNodes: movedNodesOf(diff),
     removedNodes: new Set(diff.removed_nodes),
   };

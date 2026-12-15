@@ -7,9 +7,9 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import type { JSX } from "react";
-import { TreeOverlay } from "../TreeOverlay";
+import { TreeOverlay } from "../../TreeOverlay";
 import { createElement } from "react";
-import { indexAnnotations } from "../../draw/annotations";
+import { indexAnnotations } from "../../../draw/annotations";
 
 const ANNOTATIONS = indexAnnotations({
   anointed_nodes: [],

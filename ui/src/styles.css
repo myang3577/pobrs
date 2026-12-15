@@ -1308,19 +1308,14 @@ td {
   gap: 0.5rem;
 }
 
+/* The drawer of upstream TreeTab.lua under the bar: a 700 px list with its label above it. */
 .power-report {
-  position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
-  width: min(440px, 45%);
-  max-height: calc(100% - 1rem);
-  padding: 0.5rem;
-  background: var(--panel-2);
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  gap: 0.2rem;
+  width: min(700px, 100%);
+  height: 194px;
+  padding: 0.2rem 0.5rem 0.3rem;
   font-size: 0.85rem;
 }
 
@@ -1330,13 +1325,27 @@ td {
   gap: 0.5rem;
 }
 
+.power-report-label {
+  margin: 0;
+}
+
+.power-report-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
 .power-report-sort {
   margin-left: auto;
 }
 
 .power-report table {
   display: block;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  border: 1px solid var(--border);
   border-collapse: collapse;
 }
 
@@ -1384,14 +1393,21 @@ td {
   border-color: #d9534f;
 }
 
-.tree-tooltip {
+/* The node tooltip and, to its right, the box of the skills that the node grants. */
+.tree-tooltip-group {
   position: absolute;
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  pointer-events: none;
+}
+
+.tree-tooltip {
   max-width: 320px;
   padding: 0.4rem 0.6rem;
   background: var(--panel-2);
   border: 1px solid var(--accent);
   border-radius: 4px;
-  pointer-events: none;
 }
 
 .tree-diff {
@@ -1440,15 +1456,6 @@ td {
 
 .tree-tooltip:has(> .tree-tooltip-jewel) > .tree-tooltip-body {
   padding: 0.35rem 0.6rem;
-}
-
-.tree-annotation-source {
-  margin-top: 0.25rem;
-  color: #ff9f1c;
-}
-
-.tree-annotation-timeless {
-  border-top-color: #a55eea;
 }
 
 .diff-pos {

@@ -108,6 +108,8 @@ interface TreeNodeView {
   readonly replaced?: boolean | undefined;
   /** Whether a `PoE` 2 node has an Oracle unlock constraint (selects Oracle header art). */
   readonly unlock_constraint?: boolean | undefined;
+  /** Nodes that a path to this `PoE` 2 node needs allocated first. Absent when empty. */
+  readonly unlock_nodes?: readonly number[] | undefined;
   /** The variant that the node needs to show (`PoE` 2). */
   readonly variant_requirement?: VariantRequirement | undefined;
 }

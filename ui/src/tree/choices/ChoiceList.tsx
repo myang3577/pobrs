@@ -27,6 +27,8 @@ interface ChoiceListProps {
   readonly scope: string;
   readonly onSelect: (id: string) => void;
   readonly preview?: ((id: string) => Promise<NodeDiffPreview>) | undefined;
+  /** The heading of the stat change of a hovered choice. No heading when absent. */
+  readonly previewHeading?: string | undefined;
 }
 
 function clearIfMatches(current: string | undefined, id: string): string | undefined {
@@ -72,6 +74,9 @@ function ChoiceList(props: ChoiceListProps): JSX.Element {
           </button>
           {hoveredId === id && preview !== undefined && preview.deltas.length > NONE && (
             <div className="mastery-option-preview">
+              {props.previewHeading !== undefined && (
+                <div className="muted">{props.previewHeading}:</div>
+              )}
               <StatDeltaList deltas={preview.deltas} />
             </div>
           )}

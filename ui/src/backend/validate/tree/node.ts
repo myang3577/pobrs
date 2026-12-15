@@ -59,6 +59,17 @@ function parseOptionalStringArray(
   return parseStringArray(obj, key, command);
 }
 
+function parseOptionalNumberArray(
+  obj: JsonObject,
+  key: string,
+  command: string,
+): readonly number[] | undefined {
+  if (obj[key] === undefined || obj[key] === null) {
+    return undefined;
+  }
+  return parseNumberArray(obj, key, command);
+}
+
 function parseOptionalBoolean(obj: JsonObject, key: string, command: string): boolean | undefined {
   const val = obj[key];
   if (val === undefined || val === null) {
@@ -98,6 +109,19 @@ function parseNodeChoice(value: unknown, command: string): Pick<TreeNodeView, "c
   return { choice: parseChoiceOfKind(expectRecord(value, command, "choice"), command) };
 }
 
+/** The `PoE` 2 unlock constraint: its nodes, and whether it selects the Oracle art. */
+function parseUnlockConstraint(
+  obj: JsonObject,
+  command: string,
+): Pick<TreeNodeView, "unlock_constraint" | "unlock_nodes"> {
+  const unlockConstraint = parseOptionalBoolean(obj, "unlock_constraint", command);
+  const unlockNodes = parseOptionalNumberArray(obj, "unlock_nodes", command);
+  return {
+    ...(unlockConstraint !== undefined && { unlock_constraint: unlockConstraint }),
+    ...(unlockNodes !== undefined && { unlock_nodes: unlockNodes }),
+  };
+}
+
 function parseNodeMetadata(obj: JsonObject, command: string): Partial<TreeNodeView> {
   const recipe = parseOptionalStringArray(obj, "recipe", command);
   const reminderText = parseOptionalStringArray(obj, "reminder_text", command);
@@ -107,7 +131,6 @@ function parseNodeMetadata(obj: JsonObject, command: string): Partial<TreeNodeVi
   const activeIcon = expectNullableString(obj, "active_icon", command) ?? undefined;
   const activeEffectImage = expectNullableString(obj, "active_effect_image", command) ?? undefined;
   const isExpansionSocket = parseOptionalBoolean(obj, "is_expansion_socket", command);
-  const unlockConstraint = parseOptionalBoolean(obj, "unlock_constraint", command);
   return {
     ...(activeEffectImage !== undefined && { active_effect_image: activeEffectImage }),
     ...(activeIcon !== undefined && { active_icon: activeIcon }),
@@ -117,7 +140,7 @@ function parseNodeMetadata(obj: JsonObject, command: string): Partial<TreeNodeVi
     ...(isExpansionSocket !== undefined && { is_expansion_socket: isExpansionSocket }),
     ...(recipe !== undefined && { recipe }),
     ...(reminderText !== undefined && { reminder_text: reminderText }),
-    ...(unlockConstraint !== undefined && { unlock_constraint: unlockConstraint }),
+    ...parseUnlockConstraint(obj, command),
     ...parseVariantRequirement(obj, command),
   };
 }

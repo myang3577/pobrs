@@ -10,26 +10,18 @@ import type { ComponentProps, JSX } from "react";
 import type {
   JewelItemView,
   NodeDiffPreview,
-  NodePowerResult,
   TreeJewelSocketView,
   TreeNodeView,
 } from "../../backend/types";
 import { useEffect, useState } from "react";
 import type { Hover } from "../pointer/use-tree-pointer";
 import { MasterySelector } from "./MasterySelector";
-import type { NodePowerDetail } from "./power/PowerDetails";
-import { PowerReportPanel } from "./power/PowerReportPanel";
+import type { NodeWarnings } from "./tooltip/tooltip-props";
 import type { Size } from "../tree-geometry";
 import { SocketJewelPopover } from "./tools/SocketJewelPopover";
 import type { SocketPopoverTarget } from "./tools/SocketJewelPopover";
 import type { TreeAnnotationIndex } from "../draw/annotations";
 import { TreeTooltip } from "./tooltip/TreeTooltip";
-
-/** The result of the power heatmap and the label of its stat. */
-interface HeatmapPower {
-  readonly result: NodePowerResult;
-  readonly label: string;
-}
 
 interface TreeOverlayProps {
   readonly hover: Hover | undefined;
@@ -50,10 +42,10 @@ interface TreeOverlayProps {
   /** Jewel items of the active build. */
   readonly jewelItems?: readonly JewelItemView[] | undefined;
   readonly comparedJewels?: ComponentProps<typeof TreeTooltip>["comparedJewels"];
-  /** The active power heatmap. Its nodes show their power in the tooltip. */
-  readonly power?: HeatmapPower | undefined;
-  /** The power report drawer. Hidden when `undefined`. */
-  readonly report?: ComponentProps<typeof PowerReportPanel>["report"] | undefined;
+  /** The mastery effects of the compared spec that differ from the active spec, by node. */
+  readonly comparedMasteries?: ReadonlyMap<number, number> | undefined;
+  /** The `PoE` 2 weapon set and unlock lines of the hovered node. */
+  readonly warnings?: NodeWarnings | undefined;
   readonly masteryEffects: Readonly<Record<string, number>>;
   readonly selectedMastery: TreeNodeView | undefined;
   readonly onSetMasteryEffect: ((nodeId: number, effectId: number | null) => void) | undefined;
@@ -131,19 +123,14 @@ function tracedCount(hover: Hover, trace: readonly number[] | undefined): number
   return trace.length;
 }
 
-function hoveredMasteryStats(
-  hover: Hover | undefined,
+function hoveredMasteryEffect(
+  hover: Hover,
   masteryEffects: Readonly<Record<string, number>>,
-): readonly string[] | undefined {
-  const hoverNode = hover?.node;
-  if (hoverNode === undefined || hoverNode.kind !== "mastery") {
+): number | undefined {
+  if (hover.node.kind !== "mastery") {
     return undefined;
   }
-  const effectId = masteryEffects[String(hoverNode.id)];
-  if (effectId === undefined) {
-    return undefined;
-  }
-  return hoverNode.mastery_effects.find((effect) => effect.id === effectId)?.stats;
+  return masteryEffects[String(hover.node.id)];
 }
 
 function takenOtherMasteryIds(
@@ -158,20 +145,6 @@ function takenOtherMasteryIds(
   return Object.entries(masteryEffects)
     .filter(([nodeId]) => nodeId !== hoverKey)
     .map(([, effectId]) => effectId);
-}
-
-function hoveredPower(
-  hover: Hover | undefined,
-  power: HeatmapPower | undefined,
-): NodePowerDetail | undefined {
-  // A mastery shows its best effect.
-  const [entry] = (power?.result.entries ?? [])
-    .filter((each) => each.node_id === hover?.node.id)
-    .toSorted((left, right) => right.power - left.power);
-  if (power === undefined || entry === undefined) {
-    return undefined;
-  }
-  return { entry, label: power.label };
 }
 
 function hoveredSocketedJewel(
@@ -211,9 +184,7 @@ function socketForPopover(
   return jewelSockets.find((entry) => entry.node_id === popover.node.id);
 }
 
-/**
- * Tooltip, mastery effect selector, socket jewel picker, and power report above the tree canvas.
- */
+/** Tooltip, mastery effect selector, and socket jewel picker above the tree canvas. */
 function TreeOverlay({
   hover,
   containerSize,
@@ -227,8 +198,8 @@ function TreeOverlay({
   jewelSockets,
   jewelItems,
   comparedJewels,
-  power,
-  report,
+  comparedMasteries,
+  warnings,
   masteryEffects,
   selectedMastery,
   onSetMasteryEffect,
@@ -258,16 +229,15 @@ function TreeOverlay({
           isAllocatedSocket={isHoveredAllocatedSocket(hover, jewelSockets)}
           comparedJewels={comparedJewels}
           canEditJewel={onSetTreeJewel !== undefined}
-          anointed={annotations?.anointed.get(hover.node.id)}
           timeless={annotations?.timeless.get(hover.node.id)}
           startDistance={annotations?.startDistance.get(hover.node.id)}
           thresholdAttributes={annotations?.thresholds.get(hover.node.id)}
-          masteryEffectStats={hoveredMasteryStats(hover, masteryEffects)}
+          masteryEffect={hoveredMasteryEffect(hover, masteryEffects)}
+          comparedMasteryEffect={comparedMasteries?.get(hover.node.id)}
           takenMasteryEffectIds={takenOtherMasteryIds(hover, masteryEffects)}
-          power={hoveredPower(hover, power)}
+          warnings={warnings}
         />
       )}
-      {report !== undefined && <PowerReportPanel report={report} />}
       {selectedMastery !== undefined &&
         selectedMastery.kind === "mastery" &&
         onSetMasteryEffect !== undefined && (

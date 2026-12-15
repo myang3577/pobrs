@@ -47,7 +47,12 @@ function useTracedChoices(
     onAllocatePath: props.onAllocatePath,
     onNodeClick: (nodeId, mode) => {
       const trace = traceRef.current;
-      if (trace !== undefined && traceEndsAt(trace, nodeId) && props.onAllocatePath !== undefined) {
+      if (
+        trace !== undefined &&
+        traceEndsAt(trace, nodeId) &&
+        props.onAllocatePath !== undefined &&
+        path.globalBlock(nodeId, mode) === undefined
+      ) {
         return props.onAllocatePath(trace, mode);
       }
       return path.handleNodeClick(nodeId, mode);

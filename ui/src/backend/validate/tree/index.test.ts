@@ -86,6 +86,7 @@ describe(parseOptionalTreeGraphView, () => {
             is_expansion_socket: true,
             reminder_text: ["(Requires an adjacent notable)"],
             unlock_constraint: true,
+            unlock_nodes: [5571],
           },
         ],
         version: "0_5",
@@ -104,6 +105,7 @@ describe(parseOptionalTreeGraphView, () => {
       is_expansion_socket: true,
       reminder_text: ["(Requires an adjacent notable)"],
       unlock_constraint: true,
+      unlock_nodes: [5571],
     });
   });
 
@@ -153,13 +155,19 @@ describe(parseOptionalTreeGraphView, () => {
     ).toThrow("expected 'height'");
   });
 
-  it("rejects malformed reminder_text, flavour_text, and unlock_constraint fields", () => {
+  it("rejects malformed reminder_text, flavour_text, and unlock constraint fields", () => {
     expect(() =>
       parseOptionalTreeGraphView(
         { edges: [], nodes: [{ ...BASE_NODE, unlock_constraint: "yes" }], version: "0_5" },
         COMMAND,
       ),
     ).toThrow("expected 'unlock_constraint'");
+    expect(() =>
+      parseOptionalTreeGraphView(
+        { edges: [], nodes: [{ ...BASE_NODE, unlock_nodes: ["5571"] }], version: "0_5" },
+        COMMAND,
+      ),
+    ).toThrow("unlock_nodes");
     expect(() =>
       parseOptionalTreeGraphView(
         { edges: [], nodes: [{ ...BASE_NODE, reminder_text: [42] }], version: "3_30" },

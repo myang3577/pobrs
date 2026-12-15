@@ -135,7 +135,7 @@
   opacity: 0.55;
 }
 
-/* Passive tree tooltip 3-slice header and oil recipe row. */
+/* Passive tree tooltip 3-slice header and the oil recipe on its title line. */
 .tree-tooltip:has(> .poe-three-slice) {
   padding: 0;
   overflow: hidden;
@@ -162,9 +162,6 @@
 }
 
 .tree-tooltip-recipe {
-  margin-top: 0.35rem;
-  padding-top: 0.35rem;
-  border-top: 1px solid var(--border);
   font-size: 0.8rem;
   color: var(--accent);
 }
