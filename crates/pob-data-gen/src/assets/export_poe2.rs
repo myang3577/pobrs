@@ -1,4 +1,5 @@
-//! `PoE 2` visual asset exporter (transcodes `.dds.zst` atlases to `PNG`, copies UI/orbit art).
+//! `PoE 2` visual asset exporter (copies tree sheets, transcodes gem and UI `.dds.zst` atlases
+//! to `PNG`, copies UI and orbit art).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -13,9 +14,9 @@ use super::export::{copy_dir_images, copy_file};
 use super::manifest::{GameAssetManifest, SpriteRect};
 use super::parallel::par_try_map;
 use super::poe2_naming::{
-    atlas_output_stem, downscale_factor_for, normalize_poe2_tree_category, resolve_skill_icons,
-    slugify_name,
+    atlas_output_stem, downscale_factor_for, resolve_skill_icons, slugify_name,
 };
+use super::poe2_tree::{RawSpriteCoords, export_poe2_tree_sprites};
 
 #[derive(Deserialize)]
 struct RawDdsCoord {
@@ -30,8 +31,7 @@ struct RawDdsCoord {
 struct RawPoe2Assets {
     tree_version: String,
     upstream_commit: String,
-    #[serde(default)]
-    tree_dds_coords: BTreeMap<String, BTreeMap<String, RawDdsCoord>>,
+    tree_sprite_coords: RawSpriteCoords,
     #[serde(default)]
     tree_assets: BTreeMap<String, String>,
     #[serde(default)]
@@ -45,10 +45,6 @@ struct RawPoe2Assets {
 
 #[derive(Clone, Copy)]
 enum AtlasTarget {
-    Tree {
-        category: &'static str,
-        export_portraits: bool,
-    },
     GemIcons,
     GemBackgrounds,
     MonsterCategories,
@@ -57,7 +53,6 @@ enum AtlasTarget {
 impl AtlasTarget {
     const fn rel_subdir(self) -> &'static str {
         match self {
-            Self::Tree { .. } => "tree",
             Self::GemIcons | Self::GemBackgrounds => "gems",
             Self::MonsterCategories => "ui/monstercategory",
         }
@@ -91,31 +86,15 @@ struct PngWriteJob {
 struct PreparedAtlas {
     png_jobs: Vec<PngWriteJob>,
     sprites: Vec<(String, SpriteRect)>,
-    portraits: Vec<(String, String)>,
     ui_icons: Vec<(String, String)>,
 }
 
 fn collect_atlas_specs<'a>(
     raw: &'a RawPoe2Assets,
-    tree_dir: &Path,
     skills_dir: &Path,
     assets_src: &Path,
-) -> Result<Vec<AtlasSpec<'a>>, String> {
-    let mut specs = Vec::with_capacity(
-        raw.tree_dds_coords.len() + raw.skill_dds_coords.len() + raw.ui_dds_coords.len(),
-    );
-    for (file_name, coords) in &raw.tree_dds_coords {
-        let category = normalize_poe2_tree_category(file_name)?;
-        specs.push(AtlasSpec {
-            dds_path: tree_dir.join(file_name),
-            file_name,
-            coords,
-            target: AtlasTarget::Tree {
-                category,
-                export_portraits: file_name.starts_with("ascendancy-background_1500_"),
-            },
-        });
-    }
+) -> Vec<AtlasSpec<'a>> {
+    let mut specs = Vec::with_capacity(raw.skill_dds_coords.len() + raw.ui_dds_coords.len());
     for (file_name, coords) in &raw.skill_dds_coords {
         let target = if file_name.starts_with("gem-backgrounds_") {
             AtlasTarget::GemBackgrounds
@@ -137,7 +116,7 @@ fn collect_atlas_specs<'a>(
             target: AtlasTarget::MonsterCategories,
         });
     }
-    Ok(specs)
+    specs
 }
 
 fn decode_all_atlases(specs: &[AtlasSpec<'_>]) -> Result<Vec<DecodedAtlas>, String> {
@@ -246,61 +225,11 @@ fn pack_grid_atlas(
         sprites.push((name.clone(), rect));
     }
 
-    let mut portraits = Vec::new();
-    if matches!(
-        spec.target,
-        AtlasTarget::Tree {
-            export_portraits: true,
-            ..
-        }
-    ) {
-        collect_poe2_portraits(
-            spec.coords,
-            &decoded.slices,
-            out_dir,
-            &mut png_jobs,
-            &mut portraits,
-        );
-    }
-
     Ok(PreparedAtlas {
         png_jobs,
         sprites,
-        portraits,
         ui_icons: Vec::new(),
     })
-}
-
-fn collect_poe2_portraits(
-    coords: &BTreeMap<String, RawDdsCoord>,
-    slices: &[RgbaImage],
-    out_dir: &Path,
-    png_jobs: &mut Vec<PngWriteJob>,
-    portraits: &mut Vec<(String, String)>,
-) {
-    for (name, coord) in coords {
-        let Some(class_name) = name.strip_prefix("Classes") else {
-            continue;
-        };
-        let Some(idx) = coord.slice.checked_sub(1).map(|i| i as usize) else {
-            continue;
-        };
-        let Some(slice) = slices.get(idx) else {
-            continue;
-        };
-        let slug = slugify_name(class_name);
-        if slug.is_empty() {
-            continue;
-        }
-        // Slices here are already 4x downscaled (375x375); downscale 2x more to 187x187 portraits.
-        let portrait = downscale_box(slice, 2);
-        let rel_path = format!("ascendants/{slug}.png");
-        png_jobs.push(PngWriteJob {
-            path: out_dir.join(&rel_path),
-            image: portrait,
-        });
-        portraits.push((slug, rel_path));
-    }
 }
 
 fn pack_monster_atlas(
@@ -331,7 +260,6 @@ fn pack_monster_atlas(
     Ok(PreparedAtlas {
         png_jobs,
         sprites: Vec::new(),
-        portraits: Vec::new(),
         ui_icons,
     })
 }
@@ -406,7 +334,8 @@ pub(crate) fn export_poe2_assets(
     let skills_dir = pob_src.join("Data").join("Skills");
     let assets_src = pob_src.join("Assets");
 
-    let specs = collect_atlas_specs(&raw, &tree_dir, &skills_dir, &assets_src)?;
+    let tree_sprites = export_poe2_tree_sprites(&raw.tree_sprite_coords, &tree_dir, out_dir)?;
+    let specs = collect_atlas_specs(&raw, &skills_dir, &assets_src);
     let decoded_atlases = decode_all_atlases(&specs)?;
     let packed_atlases = par_try_map(&specs, |idx, spec| match spec.target {
         AtlasTarget::MonsterCategories => pack_monster_atlas(spec, &decoded_atlases[idx], out_dir),
@@ -426,20 +355,13 @@ pub(crate) fn export_poe2_assets(
     export_poe2_orbit_connectors(&raw.tree_assets, &tree_dir, out_dir, &mut ui_icons)?;
 
     let mut png_jobs = Vec::new();
-    let mut tree_sprites: BTreeMap<String, BTreeMap<String, SpriteRect>> = BTreeMap::new();
-    let mut ascendancy_portraits = BTreeMap::new();
     let mut gem_icons = BTreeMap::new();
     let mut gem_backgrounds = BTreeMap::new();
 
     for (spec, packed) in specs.iter().zip(packed_atlases) {
         png_jobs.extend(packed.png_jobs);
-        ascendancy_portraits.extend(packed.portraits);
         ui_icons.extend(packed.ui_icons);
         match spec.target {
-            AtlasTarget::Tree { category, .. } => {
-                let target = tree_sprites.entry(category.to_owned()).or_default();
-                insert_unique_sprites(spec.file_name, packed.sprites, target)?;
-            }
             AtlasTarget::GemIcons => {
                 insert_unique_sprites(spec.file_name, packed.sprites, &mut gem_icons)?;
             }
@@ -459,7 +381,7 @@ pub(crate) fn export_poe2_assets(
         tree_sprites,
         extra_images: Vec::new(),
         ui_icons,
-        ascendancy_portraits,
+        ascendancy_portraits: BTreeMap::new(),
         gem_icons,
         gem_backgrounds,
         skill_icons,

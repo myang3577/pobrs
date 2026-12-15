@@ -12,6 +12,7 @@ use serde::Serialize;
 use super::export_poe1::export_poe1_assets;
 use super::export_poe2::export_poe2_assets;
 use super::manifest::GameAssetManifest;
+use super::required::check_tree_sprites;
 
 /// Makes staging and backup directory names unique across concurrent exports in one process.
 static SIBLING_SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -90,6 +91,7 @@ fn export_into(
         Game::Poe1 => export_poe1_assets(raw_text, &config.pob_src, staging)?,
         Game::Poe2 => export_poe2_assets(raw_text, &config.pob_src, staging)?,
     };
+    check_tree_sprites(&manifest)?;
     let unhashed = serde_json::to_vec(&manifest)
         .map_err(|err| format!("failed to serialize asset manifest: {err}"))?;
     manifest.export_hash = Some(export_hash(&unhashed, staging)?);

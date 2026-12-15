@@ -1,47 +1,16 @@
-//! `PoE 2` asset atlas naming, category normalization, downscale policy, and skill-icon matching.
+//! `PoE 2` asset atlas naming, downscale policy, and skill-icon matching.
 
 use std::collections::BTreeMap;
 
 use super::manifest::SpriteRect;
 
-/// Maps an upstream `PoE 2` tree `.dds.zst` filename to its normalized manifest category.
-pub(crate) fn normalize_poe2_tree_category(file_name: &str) -> Result<&'static str, String> {
-    if file_name.starts_with("skills-disabled_") {
-        Ok("skillsDisabled")
-    } else if file_name.starts_with("skills_") {
-        Ok("skills")
-    } else if file_name.starts_with("group-background_") {
-        Ok("groupBackground")
-    } else if file_name.starts_with("jewel-sockets_") {
-        Ok("jewelSockets")
-    } else if file_name.starts_with("ascendancy-background_") {
-        Ok("ascendancyBackground")
-    } else if file_name.starts_with("mastery-active-effect_") {
-        Ok("masteryActiveEffect")
-    } else if file_name.starts_with("legion_") {
-        Ok("legion")
-    } else if file_name.starts_with("oils_") {
-        Ok("oils")
-    } else {
-        Err(format!("unrecognized PoE 2 tree atlas '{file_name}'"))
-    }
-}
-
 /// Chooses an integer box-filter downscale factor for a `PoE 2` `.dds.zst` atlas.
 ///
-/// Large decorative textures (`ascendancy-background`, `mastery-active-effect`, `gem-backgrounds`)
-/// are downscaled cleanly while preserving `orig_w`/`orig_h` in `SpriteRect`.
+/// Large decorative textures (`gem-backgrounds`) are downscaled cleanly while preserving
+/// `orig_w`/`orig_h` in `SpriteRect`.
 pub(crate) fn downscale_factor_for(file_name: &str, slice_w: u32, slice_h: u32) -> u32 {
-    if file_name.starts_with("ascendancy-background_")
-        || file_name.starts_with("gem-backgrounds_")
-        || slice_w >= 1500
-        || slice_h >= 1500
-    {
+    if file_name.starts_with("gem-backgrounds_") || slice_w >= 1500 || slice_h >= 1500 {
         4
-    } else if file_name.starts_with("mastery-active-effect_")
-        || (file_name.starts_with("legion_") && (slice_w >= 1024 || slice_h >= 1024))
-    {
-        2
     } else {
         1
     }

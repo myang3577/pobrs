@@ -147,6 +147,29 @@ local function encode_dds_coords_map(dds_coords)
 	return "{" .. table.concat(file_parts, ",") .. "}"
 end
 
+-- PoE 2 trees from 1.0 put their art in `spriteCoords`: `<sheet> -> <name> -> {x, y, w, h}` in
+-- sheet pixels (`PassiveTree.lua` builds `spriteMap` from it).
+local function encode_sprite_coords_map(sprite_coords)
+	local file_parts = {}
+	for _, file_name in ipairs(sorted_keys(sprite_coords)) do
+		local entries = sprite_coords[file_name]
+		local entry_parts = {}
+		for _, name in ipairs(sorted_keys(entries)) do
+			local c = entries[name]
+			entry_parts[#entry_parts + 1] = string.format(
+				'%s:{"x":%s,"y":%s,"w":%s,"h":%s}',
+				str(name),
+				int(assert(c.x, name)),
+				int(assert(c.y, name)),
+				int(assert(c.w, name)),
+				int(assert(c.h, name))
+			)
+		end
+		file_parts[#file_parts + 1] = str(file_name) .. ":{" .. table.concat(entry_parts, ",") .. "}"
+	end
+	return "{" .. table.concat(file_parts, ",") .. "}"
+end
+
 local function encode_poe2_tree_assets(assets)
 	local parts = {}
 	for _, key in ipairs(sorted_keys(assets)) do
@@ -215,7 +238,7 @@ else
 	local tree_data = dofile(pob_src .. "/TreeData/" .. tree_version .. "/tree.lua")
 	local skill_assets = dofile(pob_src .. "/Data/Skills/SkillAssets.lua")
 	local ui_assets = dofile(pob_src .. "/Data/Assets.lua")
-	file:write(',"tree_dds_coords":', encode_dds_coords_map(tree_data.ddsCoords))
+	file:write(',"tree_sprite_coords":', encode_sprite_coords_map(assert(tree_data.spriteCoords, "tree has no spriteCoords")))
 	file:write(',"tree_assets":', encode_poe2_tree_assets(tree_data.assets))
 	file:write(',"skill_dds_coords":', encode_dds_coords_map(skill_assets.ddsCoords))
 	file:write(',"ui_dds_coords":', encode_dds_coords_map(ui_assets.ddsCoords))

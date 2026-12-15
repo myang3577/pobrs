@@ -26,6 +26,7 @@ pob-poe2 = { version = "0.1.0", path = "crates/pob-poe2" }
 base64 = "0.23.1"
 bcn-decode = "0.1.0"
 flate2 = "1.1.11"
+image-webp = "0.2.5"
 png = "0.18.1"
 roxmltree = "0.21.2"
 rustc-hash = "2.1.3"
