@@ -4,8 +4,8 @@
 // Playwright page fixtures are mutable browser handles.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
+import { chooseConfigEntry, expectSidebarStat, openBuildOnTab, openTab } from "./support";
 import { expect, test } from "@playwright/test";
-import { expectSidebarStat, openBuildOnTab, openTab } from "./support";
 import { exerciseSetCrud } from "./helpers/set-support";
 import { saveBuildAs } from "./helpers/saved-builds";
 
@@ -143,21 +143,21 @@ test("tracks Calcs skill selection in unsaved build state", async ({ page }) => 
 });
 
 test("edits Config Enemy Preset, Pantheon, and Combat Toggles", async ({ page }) => {
-  await openBuildOnTab(page, "Config");
+  await openBuildOnTab(page, "Configuration");
 
-  const bossTier = page.getByLabel("Is the enemy a Boss?");
-  await expect(bossTier).toHaveValue("Pinnacle");
-  await bossTier.selectOption("Uber");
-  await expect(bossTier).toHaveValue("Uber");
+  const bossTier = page.getByRole("combobox", { name: "Is the enemy a Boss?" });
+  await expect(bossTier).toHaveText("Guardian/Pinnacle Boss");
+  await chooseConfigEntry(page, "Is the enemy a Boss?", "Uber Pinnacle Boss");
+  await expect(bossTier).toHaveText("Uber Pinnacle Boss");
 
   const enemyLevel = page.getByLabel("Enemy Level:");
   await enemyLevel.fill("85");
   await enemyLevel.press("Enter");
   await expect(enemyLevel).toHaveValue("85");
 
-  await page.getByLabel("Bandit quest:").selectOption("Alira");
-  await page.getByLabel("Major God:").selectOption({ label: "Soul of the Brine King" });
-  await page.getByLabel("Minor God:").selectOption({ label: "Soul of Abberath" });
+  await chooseConfigEntry(page, "Bandit quest:", "Help Alira");
+  await chooseConfigEntry(page, "Major God:", "Soul of the Brine King");
+  await chooseConfigEntry(page, "Minor God:", "Soul of Abberath");
   await expectSidebarStat(page, "Fire Resistance", "90%");
 
   const powerCharges = page.getByLabel("Do you use Power Charges?");
@@ -176,10 +176,26 @@ test("edits Config Enemy Preset, Pantheon, and Combat Toggles", async ({ page })
   await expect(rage).toHaveValue("25");
 });
 
+test("searches the Configuration tab and shows all configurations", async ({ page }) => {
+  await openBuildOnTab(page, "Configuration");
+  const brine = page.getByLabel("Do you use Brine Charges?");
+  await expect(brine).toBeHidden();
+  await page.getByRole("button", { name: "Show All Configurations" }).click();
+  await expect(brine).toBeVisible();
+
+  await page.keyboard.press("Control+f");
+  await expect(page.getByLabel("Search", { exact: true })).toBeFocused();
+  await page.keyboard.type("brine");
+  const power = page.getByLabel("Do you use Power Charges?");
+  await expect(power).toBeHidden();
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(power).toBeVisible();
+});
+
 test("manages multi-block Custom Modifiers with add, rename, toggle, apply, and remove", async ({
   page,
 }) => {
-  await openBuildOnTab(page, "Config");
+  await openBuildOnTab(page, "Configuration");
 
   await page.getByLabel("Block 1 title").fill("Core Buffs");
   await page.getByLabel("Custom modifier lines").fill("+50 to maximum Life");
@@ -205,9 +221,9 @@ test("manages multi-block Custom Modifiers with add, rename, toggle, apply, and 
 });
 
 test("manages Config Set CRUD with independent per-set config values", async ({ page }) => {
-  await openBuildOnTab(page, "Config");
+  await openBuildOnTab(page, "Configuration");
 
-  const sets = page.getByRole("combobox", { name: /^Config Set/u });
+  const sets = page.getByRole("combobox", { name: "Config set:" });
   await sets.selectOption("2");
   const enemyLevel = page.getByLabel("Enemy Level:");
   await expect(enemyLevel).toHaveValue("");

@@ -1,6 +1,7 @@
 //! Tauri commands for config input and custom modifier block edits.
 
-use pob_app::CustomModifierInput;
+use pob_app::{CustomModifierInput, StatDelta};
+use pob_data_gen::game_data::ConfigOptionValue;
 use serde::Deserialize;
 use tauri::State;
 
@@ -76,6 +77,22 @@ pub(crate) async fn set_custom_modifier_blocks(
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
         desktop.set_custom_modifier_blocks(blocks)
+    })
+    .await
+}
+
+/// The stat change of setting a config checkbox or list entry, without a change to the build.
+#[tauri::command]
+pub(crate) async fn preview_config_value(
+    id: String,
+    value: ConfigOptionValue,
+    state: State<'_, DesktopState>,
+) -> Result<Vec<StatDelta>, String> {
+    run_blocking(state, move |desktop| {
+        desktop
+            .lock()?
+            .preview_config_value(&id, value)
+            .map_err(|error| error.to_string())
     })
     .await
 }

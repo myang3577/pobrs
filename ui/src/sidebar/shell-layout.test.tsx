@@ -6,7 +6,7 @@ import { screen, within } from "@testing-library/react";
 const TABS: readonly (readonly [string, string])[] = [
   ["Import/Export Build", "Import/Export Build"],
   ["Notes", "Notes"],
-  ["Configuration", "Config"],
+  ["Configuration", "Configuration"],
   ["Tree", "Tree"],
   ["Skills", "Skills"],
   ["Items", "Items"],

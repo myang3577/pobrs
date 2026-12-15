@@ -6,27 +6,28 @@ import type { BuildView } from "../../../backend/types";
 import type { ConfigOption } from "../../../backend/types/config";
 import type { OptionRow } from "./options";
 import { demoBuild } from "../../../backend/mock-demo";
-import { visibleSections } from "./options";
+import { optionRows } from "./options";
 
 const COUNT: ConfigOption = {
   choices: [],
+  compare_show_all_excluded: false,
   default: null,
-  heading: null,
   hide_if_invalid: false,
   id: "7",
   kind: "count",
   label: "Time spent stationary",
   name: "conditionStationary",
   placeholder: null,
+  show_all_excluded: false,
   tooltip: null,
 };
 
 const LIST: ConfigOption = {
   ...COUNT,
   choices: [
-    { label: "None", tooltip: null, value: 0 },
-    { label: "Act 10", tooltip: null, value: -60 },
-    { label: "Two lines", tooltip: null, value: "One\n\tTwo" },
+    { boss_damage_type: null, label: "None", tooltip: null, value: 0 },
+    { boss_damage_type: null, label: "Act 10", tooltip: null, value: -60 },
+    { boss_damage_type: null, label: "Two lines", tooltip: null, value: "One\n\tTwo" },
   ],
   default: -60,
   kind: "list",
@@ -35,24 +36,17 @@ const LIST: ConfigOption = {
 
 function rowOf(option: ConfigOption, build: Partial<BuildView>): OptionRow | undefined {
   const view = { ...demoBuild("poe1", true), ...build };
-  return visibleSections([{ name: "General", options: [option] }], view, {
-    query: "",
-    showAll: false,
-  })[0]?.rows[0];
+  return optionRows({ column: 1, headings: [], name: "General", options: [option] }, view)[0];
 }
 
 function saved(name: string, value: string): Pick<BuildView, "config"> {
   return { config: [{ kind: "text", name, value }] };
 }
 
-describe(visibleSections, () => {
-  it("shows a used option, and an unused one only with a changed value", () => {
-    expect(rowOf(COUNT, { visible_config_options: ["7"] })?.value.changed).toBe(false);
-    expect(rowOf(COUNT, { visible_config_options: [] })).toBeUndefined();
-    const changed = saved("conditionStationary", "4");
-    expect(rowOf(COUNT, { ...changed, visible_config_options: [] })?.value.changed).toBe(true);
-    const invalid = { ...COUNT, hide_if_invalid: true };
-    expect(rowOf(invalid, { ...changed, visible_config_options: [] })).toBeUndefined();
+describe(optionRows, () => {
+  it("marks a saved value that differs from the default as changed", () => {
+    expect(rowOf(COUNT, {})?.value.changed).toBe(false);
+    expect(rowOf(COUNT, saved("conditionStationary", "4"))?.value.changed).toBe(true);
   });
 
   it("shows the default of a list, and numbers and multi-line choices of a build file", () => {

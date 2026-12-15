@@ -1,7 +1,7 @@
 // Inline props are idiomatic React. Memoizing each one adds code, not speed.
 /* oxlint-disable react-perf/jsx-no-new-array-as-prop */
 
-import type { BuildView, Game } from "../../backend/types";
+import type { BuildView, Game, IpcClient } from "../../backend/types";
 import { gameListNotice, noticeRole, useGameList } from "../use-game-list";
 import type { BuildEdits } from "../../state/edits/use-build-edits";
 import { BuildSetControls } from "../sets/BuildSetControls";
@@ -19,6 +19,7 @@ interface ConfigTabProps {
   /** Increments when New, Import, or Load replaces the build. */
   readonly buildGeneration: number;
   readonly drafts: TabDrafts;
+  readonly previewConfigValue: IpcClient["previewConfigValue"];
   readonly listConfigOptions: (game: Game) => Promise<readonly ConfigSection[]>;
 }
 
@@ -26,17 +27,26 @@ const FIRST_SET = 1;
 
 /** Config set selector and the config options of the game. */
 function ConfigTab(props: ConfigTabProps): JSX.Element {
-  const { build, game, loaded, edits, buildGeneration, drafts, listConfigOptions } = props;
+  const {
+    build,
+    game,
+    loaded,
+    edits,
+    buildGeneration,
+    drafts,
+    listConfigOptions,
+    previewConfigValue,
+  } = props;
   const sections = useGameList(listConfigOptions, game, {
     enabled: build !== undefined,
     loaded,
   });
   const notice = gameListNotice(sections, "config options");
   return (
-    <section aria-label="Config" className="tab-panel">
+    <section aria-label="Configuration" className="tab-panel">
       <BuildSetControls
         kind="config_set"
-        label="Config Set"
+        label="Config set:"
         sets={build?.config_sets ?? []}
         active={build?.active_config_set ?? FIRST_SET}
         onSelect={edits.handleSetActiveConfigSet}
@@ -54,6 +64,7 @@ function ConfigTab(props: ConfigTabProps): JSX.Element {
           edits={edits}
           buildGeneration={buildGeneration}
           drafts={drafts}
+          preview={previewConfigValue}
         />
       )}
     </section>

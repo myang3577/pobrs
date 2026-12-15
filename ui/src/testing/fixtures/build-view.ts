@@ -38,6 +38,7 @@ const VALID_BUILD_VIEW = {
   class_name: "Marauder",
   cluster_graph: { edges: [], nodes: [] },
   config: [],
+  config_condition_sources: {},
   config_placeholders: [],
   config_sets: [{ id: 1, title: "Default" }],
   connected_classes: ["Marauder"],

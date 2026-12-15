@@ -23,6 +23,7 @@ const PANELS: Readonly<
       buildGeneration={workbench.buildGeneration}
       drafts={workbench.drafts}
       listConfigOptions={workbench.listConfigOptions}
+      previewConfigValue={workbench.previewConfigValue}
     />
   ),
   Import: ({ build, workbench, onImport, onCompareImport, focusImport, onImportFocused }) => (

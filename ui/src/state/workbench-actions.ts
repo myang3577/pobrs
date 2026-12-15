@@ -51,6 +51,7 @@ type WorkbenchQueries = Pick<
   | "listTreeSpecRows"
   | "listUniques"
   | "pickPath"
+  | "previewConfigValue"
   | "previewMasteryEffect"
   | "previewNodeAlone"
   | "rankAnoints"
@@ -145,6 +146,7 @@ function createQueries(client: IpcClient): WorkbenchQueries {
     listUniques: async (...args) => client.listUniques(...args),
     openBuildPlannerFolder: async (...args) => client.openBuildPlannerFolder(...args),
     pickPath: async (...args) => client.pickPath(...args),
+    previewConfigValue: async (...args) => client.previewConfigValue(...args),
     previewMasteryEffect: async (...args) => client.previewMasteryEffect(...args),
     previewNodeAlone: async (...args) => client.previewNodeAlone(...args),
     rankAnoints: async (...args) => client.rankAnoints(...args),

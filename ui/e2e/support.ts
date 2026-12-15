@@ -12,7 +12,15 @@ const SAMPLE_POE1_XML =
 const SAMPLE_POE2_XML =
   '<PathOfBuilding2><Build level="90" className="Sorceress" ascendClassName="Stormweaver"/></PathOfBuilding2>';
 
-const WORKSPACE_TABS = ["Import", "Tree", "Skills", "Items", "Calcs", "Config", "Notes"] as const;
+const WORKSPACE_TABS = [
+  "Import",
+  "Tree",
+  "Skills",
+  "Items",
+  "Calcs",
+  "Configuration",
+  "Notes",
+] as const;
 
 type WorkspaceTab = (typeof WORKSPACE_TABS)[number] | "Compare" | "Party";
 
@@ -70,10 +78,19 @@ async function openBuildOnTab(page: Page, tab: WorkspaceTab): Promise<void> {
   await openTab(page, tab);
 }
 
-/** Makes the active PoE 1 build dirty by changing the Bandit quest in Config. */
+/** Selects the entry named `entry` in the drop-down list of the config option `label`. */
+async function chooseConfigEntry(page: Page, label: string, entry: string): Promise<void> {
+  await page.getByRole("combobox", { name: label }).click();
+  await page
+    .getByRole("listbox", { name: label })
+    .getByRole("option", { exact: true, name: entry })
+    .click();
+}
+
+/** Makes the active PoE 1 build dirty by changing the Bandit quest in Configuration. */
 async function makeDirtyViaBandit(page: Page, bandit = "Oak"): Promise<void> {
-  await openTab(page, "Config");
-  await page.getByLabel("Bandit quest:").selectOption(bandit);
+  await openTab(page, "Configuration");
+  await chooseConfigEntry(page, "Bandit quest:", `Help ${bandit}`);
   await expect(page.getByText("Unsaved changes")).toBeVisible();
 }
 
@@ -172,6 +189,7 @@ export {
   SAMPLE_POE2_XML,
   WORKSPACE_TABS,
   centerTreeNode,
+  chooseConfigEntry,
   equipCustomItem,
   escapeRegExp,
   expectCenteredNode,

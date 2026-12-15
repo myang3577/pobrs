@@ -32,6 +32,16 @@ function clampBound(value: number, min: number | undefined, max: number | undefi
   return result;
 }
 
+const INTEGER_STEP = 1;
+
+/** The step of the field. A decimal field takes any decimal, as upstream does. */
+function stepOf(integer: boolean): number | "any" {
+  if (integer) {
+    return INTEGER_STEP;
+  }
+  return "any";
+}
+
 interface DraftBounds {
   readonly integer: boolean;
   readonly max: number | undefined;
@@ -130,6 +140,7 @@ function ConfigNumberInput({
       aria-label={name}
       className={className}
       min={min}
+      step={stepOf(integer)}
       max={max}
       placeholder={placeholder}
       title={title}

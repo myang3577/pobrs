@@ -285,6 +285,7 @@ export {
   toggleGroup,
 };
 export { setTreeJewel } from "./mock-build/jewels";
-export { editParty, removeConfig, setConfig, setCustomModBlocks } from "./mock-build/config";
+export { editParty, removeConfig, setConfig } from "./mock-build/config";
+export { createConfigMockCommands } from "./mock-build/config/commands";
 export { setImbuedSupport, updateSkillGroup } from "./mock-build/skill-groups";
 export { updateGem } from "./mock-build/gem-edits";

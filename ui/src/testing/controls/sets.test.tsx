@@ -19,29 +19,37 @@ import {
 import { fireEvent, screen, within } from "@testing-library/react";
 import type { IpcClient } from "../../backend/types";
 
-type SetTab = "Tree" | "Items" | "Skills" | "Configuration";
+type SetTab = "Tree" | "Items" | "Skills" | "Config";
 
 const NAMES = {
-  Configuration: { bar: "Config Set", list: "Config Sets", manager: "Manage Config Sets" },
-  Items: { bar: "Item Set", list: "Item Sets", manager: "Manage Item Sets" },
-  Skills: { bar: "Skill set:", list: "Skill Sets", manager: "Manage Skill Sets" },
-  Tree: { bar: "Tree Spec", list: "Passive Trees", manager: "Manage Passive Trees" },
+  Config: {
+    bar: "Config set:",
+    list: "Config Sets",
+    manager: "Manage Config Sets",
+    tab: "Configuration",
+  },
+  Items: { bar: "Item Set", list: "Item Sets", manager: "Manage Item Sets", tab: "Items" },
+  Skills: { bar: "Skill set:", list: "Skill Sets", manager: "Manage Skill Sets", tab: "Skills" },
+  Tree: { bar: "Tree Spec", list: "Passive Trees", manager: "Manage Passive Trees", tab: "Tree" },
 } as const;
 
 const ACTIVE_FIELDS = {
-  Configuration: "active_config_set",
+  Config: "active_config_set",
   Items: "active_item_set",
   Skills: "active_skill_set",
   Tree: "active_spec",
 } as const;
 
-const SET_TABS: readonly SetTab[] = ["Tree", "Items", "Skills", "Configuration"];
+const SET_TABS: readonly SetTab[] = ["Tree", "Items", "Skills", "Config"];
 
-async function openWithBuild(tab: string): Promise<IpcClient> {
+/** The tabs whose set drop-down upstream disables while the build has one set. */
+const LOCKED_WITH_ONE_SET: ReadonlySet<SetTab> = new Set(["Skills", "Config"]);
+
+async function openWithBuild(tab: SetTab): Promise<IpcClient> {
   const client = await renderApp();
   await loadData("PoE 1");
   await importBuild(POE1_XML);
-  openTab(tab);
+  openTab(NAMES[tab].tab);
   return client;
 }
 
@@ -186,6 +194,7 @@ describe("set selectors", () => {
       expect(deleteButton(tab)?.disabled).toBe(true);
 
       closeManager(tab);
+      expect(select(tab).disabled).toBe(LOCKED_WITH_ONE_SET.has(tab));
       fireEvent.click(screen.getByRole("button", { name: "Undo" }));
       await vi.waitFor(() => {
         expect(optionTexts(tab)).toHaveLength(2);

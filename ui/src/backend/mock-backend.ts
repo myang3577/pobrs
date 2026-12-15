@@ -33,11 +33,9 @@ import {
 } from "./build-files/mock-history";
 import {
   changeClass,
+  createConfigMockCommands,
   editParty,
-  removeConfig,
   setCharacterChoices,
-  setConfig,
-  setCustomModBlocks,
   setHeader,
   withClassState,
 } from "./mock-edits";
@@ -258,6 +256,7 @@ function createMockClient(): IpcClient {
       },
     }),
     ...createTimelessMockCommands(treeTools),
+    ...createConfigMockCommands(edit, runPreview),
     newBuild: async (game) => startBuild(state, blankBuild(game, state.loaded.has(game))),
     compareItem: async (item, slot) =>
       runPreview((ctx) => compareItem(ctx.build, { item, slot }, ctx)),
@@ -272,13 +271,10 @@ function createMockClient(): IpcClient {
     getTreeViewportData: async (game) => (state.loaded.has(game) ? demoTree(game) : undefined),
     importBuild: async (input, target) => importInto(state, input, target),
     exportBuild: async () => exportOf(requireBuild(state)),
-    removeConfigInput: async (name) => edit((build) => removeConfig(build, name)),
     setBuildHeader: async (input) => edit((build) => setHeader(build, input)),
     changeClass: async (input) => edit((build) => changeClass(build, input)),
     setSecondaryAscendancy: async (id) => edit((build) => ({ ...build, secondary_ascendancy: id })),
     setCharacterChoices: async (input) => edit((build) => setCharacterChoices(build, input)),
-    setConfigInput: async (name, value) => edit((build) => setConfig(build, name, value)),
-    setCustomModBlocks: async (blocks) => edit((build) => setCustomModBlocks(build, blocks)),
     updateNotes: async (notes) => edit((build) => ({ ...build, notes })),
     editParty: async (partyEdit) => edit((build) => editParty(build, partyEdit)),
     loadGameData: async (game, dir) => loadInto(state, game, dir),

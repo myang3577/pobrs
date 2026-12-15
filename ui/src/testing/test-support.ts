@@ -98,10 +98,10 @@ function openTab(name: string): void {
   fireEvent.click(screen.getByRole("tab", { name }));
 }
 
-/** Opens the Config tab and waits for its options. */
+/** Opens the Configuration tab and waits for its options. */
 async function openConfigTab(): Promise<void> {
   openTab("Configuration");
-  await screen.findByLabelText("Search config options");
+  await screen.findByRole("button", { name: "Show All Configurations" });
 }
 
 /** The label of the import box of the Import/Export tab. */
@@ -167,6 +167,14 @@ async function currentBuild(client: IpcClient): Promise<BuildView> {
     throw new Error("no build is imported");
   }
   return build;
+}
+
+/** Selects the entry named `entry` in the drop-down list of the config option `label`. */
+function chooseListEntry(label: string, entry: string): void {
+  fireEvent.click(screen.getByRole("combobox", { name: label }));
+  fireEvent.click(
+    within(screen.getByRole("listbox", { name: label })).getByRole("option", { name: entry }),
+  );
 }
 
 function selectedValue(label: string): string {
@@ -263,6 +271,7 @@ export {
   evaluatedBuild,
   findHeader,
   chooseImportMode,
+  chooseListEntry,
   importBuild,
   loadData,
   nodePoint,
