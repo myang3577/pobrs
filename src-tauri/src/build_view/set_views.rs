@@ -2,10 +2,31 @@
 
 use std::collections::BTreeMap;
 
-use pob_app::{NamedLoadout, named_loadouts};
+use pob_app::{GameBundle, loadout_spec_info, named_loadouts};
 use pob_core::Game;
 use pob_core::build_xml::BuildDocument;
 use serde::Serialize;
+
+/// One selectable loadout in the Loadouts dropdown and Manage Loadouts popup.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct NamedLoadoutView {
+    /// Name, for example `Bossing {2}`.
+    pub name: String,
+    /// 1-based position of the tree spec.
+    pub tree_spec: u32,
+    /// Item set ID.
+    pub item_set: u32,
+    /// Skill set ID.
+    pub skill_set: u32,
+    /// Config set ID.
+    pub config_set: u32,
+    /// True when a `{tag}` linked the sets; false for exact-title loadouts in Manage Loadouts.
+    pub tagged: bool,
+    /// Ascendancy or class name of the tree spec.
+    pub class_label: String,
+    /// Allocated passive points of the tree spec.
+    pub points_used: usize,
+}
 
 /// One selectable set of a build.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -41,7 +62,7 @@ pub struct SetViews {
     /// ID of the active config set.
     pub active_config_set: u32,
     /// Loadouts that the titles of the sets define.
-    pub loadouts: Vec<NamedLoadout>,
+    pub loadouts: Vec<NamedLoadoutView>,
 }
 
 fn summary(id: u32, title: Option<&str>, kind: &str) -> NamedSetSummary {
@@ -61,7 +82,11 @@ fn resolved(sets: &[NamedSetSummary], active: u32) -> u32 {
 }
 
 /// Lists the sets of a build.
-pub(crate) fn set_views(doc: &BuildDocument, flags: &BTreeMap<String, bool>) -> SetViews {
+pub(crate) fn set_views(
+    doc: &BuildDocument,
+    bundle: Option<&GameBundle>,
+    flags: &BTreeMap<String, bool>,
+) -> SetViews {
     let tree_specs: Vec<_> = (1..)
         .zip(&doc.specs)
         .map(|(id, spec)| summary(id, spec.title.as_deref(), "Tree"))
@@ -99,6 +124,21 @@ pub(crate) fn set_views(doc: &BuildDocument, flags: &BTreeMap<String, bool>) -> 
         item_sets,
         skill_sets,
         config_sets,
-        loadouts: named_loadouts(doc),
+        loadouts: named_loadouts(doc)
+            .into_iter()
+            .map(|loadout| {
+                let (class_label, points_used) = loadout_spec_info(doc, bundle, loadout.tree_spec);
+                NamedLoadoutView {
+                    name: loadout.name,
+                    tree_spec: loadout.tree_spec,
+                    item_set: loadout.item_set,
+                    skill_set: loadout.skill_set,
+                    config_set: loadout.config_set,
+                    tagged: loadout.tagged,
+                    class_label,
+                    points_used,
+                }
+            })
+            .collect(),
     }
 }

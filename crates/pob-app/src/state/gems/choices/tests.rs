@@ -11,6 +11,8 @@ use crate::{CalcsSkillTarget, MinionChoices, MinionSource, SkillChoices, calcs_v
 type Failure = Box<dyn std::error::Error>;
 type TestResult = Result<(), Failure>;
 
+mod monster_library;
+
 fn skill(id: &str, name: &str, extra: &serde_json::Value) -> serde_json::Value {
     let stat_set = |label: &str| {
         json!({"label": label, "base_effectiveness": null, "incremental_effectiveness": null,
@@ -252,39 +254,6 @@ fn the_calcs_tab_saves_its_choices_apart_from_the_main_choices() -> TestResult {
 
     state.undo()?;
     assert_eq!(doc(&state)?, &before);
-    Ok(())
-}
-
-#[test]
-fn libraries_list_monsters_and_feed_the_spectre_choices() -> TestResult {
-    let mut state = loaded_state()?;
-    let ids = |library| -> Vec<String> {
-        let monsters = state.list_monsters(Game::Poe2, library);
-        monsters.into_iter().map(|monster| monster.id).collect()
-    };
-    assert_eq!(ids(MonsterLibrary::Spectres), ["Boar", "Ghost"]);
-    assert_eq!(ids(MonsterLibrary::Beasts), ["Boar"]);
-    let boar = &state.list_monsters(Game::Poe2, MonsterLibrary::Beasts)[0];
-    assert_eq!((boar.fire_resist, boar.reservation), (30.0, Some(40.0)));
-    assert!(!boar.recommended);
-
-    let minion = choices(&state)?.minion.ok_or("no minion")?;
-    assert!(minion.options.is_empty() && minion.selected.is_none());
-    let ghosts = ["Ghost", "Boar", "Ghost"].map(str::to_owned).to_vec();
-    state.set_monster_library(MonsterLibrary::Spectres, ghosts)?;
-    assert_eq!(doc(&state)?.meta.spectres, ["Ghost", "Boar"]);
-    let minion = choices(&state)?.minion.ok_or("no minion")?;
-    assert_eq!(minion.selected.as_deref(), Some("Ghost"));
-    for (library, id) in [
-        (MonsterLibrary::Spectres, "Wolf"),
-        (MonsterLibrary::Beasts, "Ghost"),
-    ] {
-        assert!(
-            state
-                .set_monster_library(library, vec![id.to_owned()])
-                .is_err()
-        );
-    }
     Ok(())
 }
 

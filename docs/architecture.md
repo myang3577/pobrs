@@ -105,7 +105,8 @@ all of its data, also the data that `pobrs` does not use.
   desktop app downloads a build only after the user confirms the address. Each request, also after a
   redirect, must go to an HTTPS address of these sites.
 - **Loadouts**: `named_loadouts` finds the sets with the same title or the same `{tag}`, as upstream
-  does. The presets of the loadout dialog are extra, and stay on the computer.
+  does. The top-bar Loadouts drop-down switches loadouts and opens `Manage Loadouts` (`New`,
+  `Rename`, `Copy`, `Delete`, `New/Copy Custom`, and reorder).
 
 `pob-parity verify` checks this for each corpus build. See [Parity Verification](parity.md).
 

@@ -16,7 +16,7 @@ import type { BuildEdits } from "../../state/edits/use-build-edits";
 import { ClassSelects } from "./ClassSelects";
 import type { JSX } from "react";
 import { LevelControl } from "./LevelControl";
-import { LoadoutButton } from "../modals/loadout/LoadoutButton";
+import { LoadoutsDropdown } from "../modals/loadout/LoadoutsDropdown";
 import { PointSummary } from "../../tree/toolbar/points/PointSummary";
 import { classesForGame } from "../game-metadata";
 
@@ -67,7 +67,7 @@ function BuildHeaderControls(props: BuildHeaderControlsProps): JSX.Element {
       />
       <LevelControl build={build} onSetLevel={setLevel} />
       <ClassSelects build={build} className={className} edits={edits} ascendancies={ascendancies} />
-      <LoadoutButton build={build} onApply={edits.handleSwitchLoadout} />
+      <LoadoutsDropdown build={build} edits={edits} />
     </div>
   );
 }

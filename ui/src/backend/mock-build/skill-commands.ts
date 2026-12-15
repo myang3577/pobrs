@@ -11,6 +11,12 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { BuildView, Game, GemOption, IpcClient } from "../types";
+import {
+  EMPTY_MONSTER_CATALOG,
+  mockMonsters,
+  setMonsterLibrary,
+  updateSkillChoices,
+} from "./gems/choices";
 import type {
   GemEffectTooltip,
   GemRequirements,
@@ -40,7 +46,6 @@ import {
 } from "./skills";
 import { duplicateSkillGroup, moveSkillGroup, pasteSkillGroup } from "./gems/groups";
 import { mockGemStates, removeAllSkillGroups, setGemOptions } from "./gems/options";
-import { mockMonsters, setMonsterLibrary, updateSkillChoices } from "./gems/choices";
 import { demoStatBreakdown } from "./stats/breakdown";
 import { findMockGem } from "./gems";
 import { mockOptimiseSockets } from "./gems/sockets";
@@ -201,7 +206,8 @@ function createSkillMockCommands(
       edit((build) => duplicateSkillGroup(build, groupIndex)),
     getGemTooltip: async (request) => mockGemTooltip(loaded, request),
     getSkillGroupGemStates: async (groupIndex) => mockGemStates(currentBuild(), groupIndex),
-    listMonsters: async (game, library) => (loaded.has(game) ? mockMonsters(library) : []),
+    listMonsters: async (game, library) =>
+      loaded.has(game) ? mockMonsters(game, library) : EMPTY_MONSTER_CATALOG,
     moveSkillGroup: async (fromIndex, toIndex) =>
       edit((build) => moveSkillGroup(build, fromIndex, toIndex)),
     // The mock items have no socket model, so the mock keeps the build.

@@ -40,10 +40,10 @@ pub use gems::{
     ActiveSkillOption, GemCorruption, GemCost, GemEffectTooltip, GemOption, GemPaste, GemPick,
     GemRankEntry, GemRankStat, GemRankingBatch, GemRankingResult, GemRankingSnapshot,
     GemRequirements, GemReservation, GemStatSet, GemStatValue, GemTooltip, GemUpdate, GroupSource,
-    MonsterLibrary, MonsterOption, OptimiseSockets, PatchField, SkillChoicesUpdate,
-    SkillGroupPaste, SkillGroupUpdate, gem_is_support, gem_part_count, gem_ranking_workers,
-    gem_skill, gem_spec_color, group_active_skill_options, group_source, is_granted_gem,
-    optimise_sockets_states, vaal_gem_skills,
+    MonsterLevelBase, MonsterLibrary, MonsterLibraryCatalog, MonsterOption, OptimiseSockets,
+    PatchField, SkillChoicesUpdate, SkillGroupPaste, SkillGroupUpdate, gem_is_support,
+    gem_part_count, gem_ranking_workers, gem_skill, gem_spec_color, group_active_skill_options,
+    group_source, is_granted_gem, optimise_sockets_states, vaal_gem_skills,
 };
 use history::History;
 pub(crate) use items::active_item_set_ref;
@@ -77,9 +77,9 @@ pub(crate) use passive::{
 };
 pub use sets::{
     ComparePowerCategories, ComparePowerCategory, ComparePowerReport, ComparePowerRow,
-    ComparePowerSnapshot, ComparedBuildList, ComparedItemPlace, LoadoutSelection, NamedLoadout,
-    SetKind, SpecRefund, SpecSwitch, TreeSpecRow, TreeSpecTooltip, named_loadouts,
-    set_display_title,
+    ComparePowerSnapshot, ComparedBuildList, ComparedItemPlace, LoadoutEdit, LoadoutSelection,
+    NamedLoadout, SetKind, SpecRefund, SpecSwitch, TreeSpecRow, TreeSpecTooltip, loadout_spec_info,
+    named_loadouts, set_display_title,
 };
 
 use crate::evaluate::active_spec;

@@ -84,6 +84,9 @@ pub struct MinionDef {
     /// Range of the attacks.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attack_range: Option<f64>,
+    /// Base movement speed in tenths of a metre per second (`baseMovementSpeed`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_movement_speed: Option<f64>,
     /// Type of the main hand weapon, for example `Bow`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub weapon_type: Option<String>,

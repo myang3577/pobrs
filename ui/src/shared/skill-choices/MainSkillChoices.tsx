@@ -9,7 +9,7 @@ import type { BuildEdits } from "../../state/edits/use-build-edits";
 import { HeaderSelect } from "../../header/HeaderSelect";
 import type { JSX } from "react";
 import type { MonsterLibrary } from "../../backend/types/skill-choices";
-import { MonsterLibraryModal } from "./MonsterLibraryModal";
+import { MonsterLibraryModal } from "./monster-library/MonsterLibraryModal";
 import { SkillChoiceControls } from "./SkillChoiceControls";
 import { numberedOptions } from "./numbered-options";
 import { useState } from "react";

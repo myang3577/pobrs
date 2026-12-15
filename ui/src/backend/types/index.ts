@@ -48,6 +48,7 @@ import type {
   ComparedItem,
   ItemComparison,
   ItemDiffPreview,
+  LoadoutEdit,
   LoadoutSelection,
   NamedLoadout,
   NodeDiffPreview,
@@ -340,6 +341,8 @@ interface IpcClient extends TopicCommands {
   setActiveConfigSet: (setId: number) => Promise<BuildView>;
   /** Selects the tree spec and item, skill, and config sets in one undoable edit. */
   switchLoadout: (selection: LoadoutSelection) => Promise<BuildView>;
+  /** Creates, renames, copies, customizes, deletes, or reorders a loadout in one undoable edit. */
+  editLoadout: (edit: LoadoutEdit) => Promise<BuildView>;
   createSet: (kind: SetKind, title: string | null, activate: boolean) => Promise<BuildView>;
   duplicateSet: (input: DuplicateSetInput) => Promise<BuildView>;
   renameSet: (kind: SetKind, setId: number, title: string) => Promise<BuildView>;
@@ -442,6 +445,7 @@ export type {
   GemDiff,
   ItemDiffSummary,
   ItemSlotDiff,
+  LoadoutEdit,
   LoadoutSelection,
   MasteryChange,
   NamedLoadout,

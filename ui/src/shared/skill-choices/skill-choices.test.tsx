@@ -1,23 +1,13 @@
 // Test fixtures and sequential interaction steps read clearer inline.
-/* oxlint-disable eslint/max-statements, eslint/no-magic-numbers, unicorn/no-null */
+/* oxlint-disable eslint/max-statements, unicorn/no-null */
 
 // Props and choices are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import type { MonsterOption, SkillChoices } from "../../backend/types/skill-choices";
-import {
-  POE2_XML,
-  currentBuild,
-  importBuild,
-  loadData,
-  renderApp,
-} from "../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { IpcClient } from "../../backend/types";
-import type { MonsterFilter } from "./monster-filter";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { SkillChoiceControls } from "./SkillChoiceControls";
-import { filterMonsters } from "./monster-filter";
+import type { SkillChoices } from "../../backend/types/skill-choices";
 
 const NO_CHOICES: SkillChoices = {
   mines: null,
@@ -170,95 +160,5 @@ describe("skill choice controls", () => {
     expect(onChange).toHaveBeenCalledWith({ minion_item_set: 4 });
     // Upstream shows the list of one minion skill, disabled.
     expect(screen.getByLabelText<HTMLSelectElement>("Main skill minion skill").disabled).toBe(true);
-  });
-});
-
-async function renderLoadedPoe2(): Promise<IpcClient> {
-  const client = await renderApp();
-  await loadData("PoE 2");
-  await importBuild(POE2_XML);
-  return client;
-}
-
-/** Opens the spectre library and adds a monster to its draft. */
-async function addCinderWolf(): Promise<HTMLElement> {
-  fireEvent.click(screen.getByRole("button", { name: "Manage Spectres..." }));
-  const dialog = await screen.findByRole("dialog", { name: "Spectre Library" });
-  fireEvent.click(await within(dialog).findByRole("button", { name: "Add Cinder Wolf" }));
-  return dialog;
-}
-
-describe("monster library", () => {
-  it("adds and removes the spectres of the build in one edit", async () => {
-    const client = await renderLoadedPoe2();
-    expect(optionTexts("Main skill minion")).toStrictEqual(["<No spectres in build>"]);
-
-    const dialog = within(await addCinderWolf());
-    // Only recommended monsters show at first.
-    expect(dialog.queryByRole("button", { name: "Add Bone Stalker" })).toBeNull();
-    fireEvent.click(dialog.getByRole("checkbox", { name: "Show All" }));
-    fireEvent.click(dialog.getByRole("button", { name: "Add Bone Stalker" }));
-    fireEvent.click(dialog.getByRole("button", { name: "Add Ember Priest" }));
-    fireEvent.click(dialog.getByRole("button", { name: "Remove Cinder Wolf" }));
-    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
-
-    await waitFor(() => {
-      expect(optionTexts("Main skill minion")).toStrictEqual(["Bone Stalker", "Ember Priest"]);
-    });
-    const saved = await currentBuild(client);
-    expect(saved.spectres).toHaveLength(2);
-    const undone = await client.undoBuild();
-    expect(undone.spectres).toHaveLength(0);
-  });
-
-  it("keeps the chosen monsters after a failed save, so that the user can save again", async () => {
-    const client = await renderLoadedPoe2();
-    const save = vi
-      .spyOn(client, "setMonsterLibrary")
-      .mockRejectedValueOnce(new Error("the save failed"));
-
-    const dialog = within(await addCinderWolf());
-    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
-    await expect(dialog.findByText("the save failed")).resolves.toHaveProperty("role", "alert");
-    expect(dialog.getByRole("button", { name: "Remove Cinder Wolf" })).toBeDefined();
-
-    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
-    await waitFor(() => {
-      expect(screen.queryByRole("dialog")).toBeNull();
-    });
-    expect(save).toHaveBeenCalledTimes(2);
-    expect(optionTexts("Main skill minion")).toStrictEqual(["Cinder Wolf"]);
-  });
-
-  it("filters by name, area, category, and corpse", () => {
-    const wolf: MonsterOption = {
-      category: "Beast",
-      chaos_resist: 0,
-      cold_resist: 0,
-      fire_resist: 0,
-      id: "wolf",
-      itemised_corpse: true,
-      lightning_resist: 0,
-      name: "Great Wolf",
-      recommended: true,
-      reservation: null,
-      spawn_locations: ["The Den"],
-    };
-    const ghost: MonsterOption = {
-      ...wolf,
-      category: "Undead",
-      id: "ghost",
-      itemised_corpse: false,
-      name: "Ghost",
-      spawn_locations: ["The Crypt"],
-    };
-    const all = { category: "all", corpsesOnly: false, query: "", showAll: true } as const;
-    function ids(filter: MonsterFilter): readonly string[] {
-      return filterMonsters([wolf, ghost], filter).map((monster) => monster.id);
-    }
-    expect(ids(all)).toStrictEqual(["wolf", "ghost"]);
-    expect(ids({ ...all, query: "crypt" })).toStrictEqual(["ghost"]);
-    expect(ids({ ...all, category: "Beast" })).toStrictEqual(["wolf"]);
-    expect(ids({ ...all, corpsesOnly: true })).toStrictEqual(["wolf"]);
   });
 });

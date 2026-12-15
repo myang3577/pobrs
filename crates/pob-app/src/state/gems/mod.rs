@@ -24,7 +24,7 @@ pub use choices::SkillChoicesUpdate;
 pub(crate) use choices::{find_choice_group, main_group_index};
 pub use edits::{GemCorruption, GemUpdate, PatchField, SkillGroupUpdate};
 pub use groups::{GemPaste, SkillGroupPaste};
-pub use monsters::{MonsterLibrary, MonsterOption};
+pub use monsters::{MonsterLevelBase, MonsterLibrary, MonsterLibraryCatalog, MonsterOption};
 pub(crate) use options::new_gem_defaults;
 pub(super) use ranking::GemRankingCache;
 pub use ranking::{
