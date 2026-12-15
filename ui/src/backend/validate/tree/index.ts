@@ -1,16 +1,19 @@
 // Tauri IPC payloads serialize Rust `Option::None` as JSON null.
+/* oxlint-disable unicorn/no-null */
 
 import type {
   BuildItemView,
   BuildView,
   ClusterGraphView,
   CustomModBlockView,
+  EquippedSlot,
   ItemComparison,
   ItemDiffPreview,
   JewelItemView,
   NodeDiffPreview,
   StatDelta,
   TreeJewelSocketView,
+  TreeVersions,
 } from "../../types";
 import {
   expectArray,
@@ -134,6 +137,17 @@ function parseOptionalNumberArray(
   return parseNumberArray(obj, key, command);
 }
 
+function parseFirstEquipped(value: unknown, command: string, field: string): EquippedSlot | null {
+  if (value === null) {
+    return value;
+  }
+  const obj = expectRecord(value, command, field);
+  return {
+    item_set: expectNullableNumber(obj, "item_set", command),
+    label: expectString(obj, "label", command),
+  };
+}
+
 function parseAllItems(response: JsonObject, command: string): readonly BuildItemView[] {
   return expectArray(response, "all_items", command).map((entry, index) => {
     const obj = expectRecord(entry, command, `all_items[${index}]`);
@@ -146,8 +160,14 @@ function parseAllItems(response: JsonObject, command: string): readonly BuildIte
         `all_items[${index}].craft_state`,
       ),
       equipped_slot: expectNullableString(obj, "equipped_slot", command),
+      first_equipped: parseFirstEquipped(
+        obj["first_equipped"],
+        command,
+        `all_items[${index}].first_equipped`,
+      ),
       id: expectNumber(obj, "id", command),
       is_jewel: expectBoolean(obj, "is_jewel", command),
+      name: expectString(obj, "name", command),
       raw: expectString(obj, "raw", command),
       title: expectString(obj, "title", command),
       used_in_sets: parseNumberArray(obj, "used_in_sets", command),
@@ -202,7 +222,33 @@ function parseWeaponSetNodes(
   return [first, second, third];
 }
 
-/** The item pool, custom modifier blocks, jewel, and weapon set fields of a build view. */
+/** The `tree_versions` of a build view. `null` without game data. */
+function parseTreeVersions(
+  obj: Readonly<Record<string, unknown>>,
+  command: string,
+): TreeVersions | null {
+  const value = obj["tree_versions"];
+  if (value === null) {
+    return null;
+  }
+  const versions = expectRecord(value, command, "tree_versions");
+  return {
+    active: expectString(versions, "active", command),
+    options: expectArray(versions, "options", command).map((entry, idx) => {
+      const option = expectRecord(entry, command, `tree_versions.options[${idx}]`);
+      return {
+        label: expectString(option, "label", command),
+        version: expectString(option, "version", command),
+      };
+    }),
+    target: expectString(versions, "target", command),
+  };
+}
+
+/**
+ * The item pool, custom modifier blocks, jewel, weapon set, and tree version fields of a build
+ * view.
+ */
 function parseTreeFields(
   obj: Readonly<Record<string, unknown>>,
   command: string,
@@ -215,6 +261,7 @@ function parseTreeFields(
   | "jewel_sockets"
   | "tree_annotations"
   | "unallocated_jewel_sockets"
+  | "tree_versions"
   | "weapon_set_nodes"
 > {
   return {
@@ -224,9 +271,18 @@ function parseTreeFields(
     jewel_items: parseJewelItems(obj, command),
     jewel_sockets: parseJewelSockets(obj, "jewel_sockets", command),
     tree_annotations: parseTreeAnnotations(obj, command),
+    tree_versions: parseTreeVersions(obj, command),
     unallocated_jewel_sockets: parseJewelSockets(obj, "unallocated_jewel_sockets", command),
     weapon_set_nodes: parseWeaponSetNodes(obj, command),
   };
+}
+
+/** Validates a list of stat changes. */
+function parseStatDeltas(value: unknown, command: string): readonly StatDelta[] {
+  if (!Array.isArray(value)) {
+    throw invalidResponse(command, "expected an array of stat changes");
+  }
+  return value.map((entry: unknown, index) => parseStatDelta(entry, command, index));
 }
 
 export {
@@ -234,6 +290,7 @@ export {
   parseItemDiffPreview,
   parseNodeDiffPreview,
   parseStatDelta,
+  parseStatDeltas,
   parseTreeFields,
 };
 export { parseOptionalTreeGraphView } from "./graph";

@@ -2,17 +2,18 @@
 
 use pob_app::AppError;
 use pob_core::Game;
+use pob_core::build_xml::RawItem;
 use serde::Serialize;
 use tauri::State;
 
-use crate::build_view::item_views::item_title;
+use crate::build_view::items::item_name;
 use crate::{BuildView, DesktopState, run_blocking};
 
 /// A shared item, as the UI receives it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub(crate) struct SharedItemView {
     pub(crate) id: u32,
-    pub(crate) title: String,
+    pub(crate) name: String,
     pub(crate) raw: String,
 }
 
@@ -34,7 +35,7 @@ impl DesktopState {
             .into_iter()
             .map(|item| SharedItemView {
                 id: item.id,
-                title: item_title(&item.text),
+                name: item_name(&item.text),
                 raw: item.text,
             })
             .collect())
@@ -56,6 +57,24 @@ impl DesktopState {
             (doc.game, item)
         };
         let item = item.ok_or_else(|| format!("item {item_id} not found in the active build"))?;
+        self.shared_items
+            .add(game, &item)
+            .map_err(|err| err.to_string())?;
+        self.shared_item_views(game)
+    }
+
+    /// Adds an item from raw text (such as a catalog item dragged to the shared list) to the
+    /// shared items of the active game.
+    pub(crate) fn share_item_text(&self, raw_text: &str) -> Result<Vec<SharedItemView>, String> {
+        let trimmed = raw_text.trim();
+        if trimmed.is_empty() {
+            return Err("item text is empty".to_owned());
+        }
+        let game = self.shared_game()?;
+        let item = RawItem {
+            text: trimmed.to_owned(),
+            ..RawItem::default()
+        };
         self.shared_items
             .add(game, &item)
             .map_err(|err| err.to_string())?;
@@ -98,6 +117,14 @@ pub(crate) async fn share_item(
     state: State<'_, DesktopState>,
 ) -> Result<Vec<SharedItemView>, String> {
     run_blocking(state, move |desktop| desktop.share_item(item_id)).await
+}
+
+#[tauri::command]
+pub(crate) async fn share_item_text(
+    raw_text: String,
+    state: State<'_, DesktopState>,
+) -> Result<Vec<SharedItemView>, String> {
+    run_blocking(state, move |desktop| desktop.share_item_text(&raw_text)).await
 }
 
 #[tauri::command]

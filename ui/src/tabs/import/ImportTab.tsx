@@ -1,5 +1,5 @@
 // Inline handlers and props are idiomatic React. Memoizing each one adds code, not speed.
-/* oxlint-disable react-perf/jsx-no-new-array-as-prop, react-perf/jsx-no-new-function-as-prop */
+/* oxlint-disable react-perf/jsx-no-new-function-as-prop */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
@@ -20,7 +20,6 @@ import type { BuildPlannerCommands } from "../../backend/types/build-files";
 import { BuildPlannerSection } from "./planner/BuildPlannerSection";
 import { DataDirForm } from "./DataDirForm";
 import { ExportSection } from "./ExportSection";
-import { WarningList } from "../../shared/WarningList";
 import { errorMessage } from "../../backend/ipc";
 import { useState } from "react";
 
@@ -112,7 +111,7 @@ function banners(errors: readonly string[], notice: string): JSX.Element {
   );
 }
 
-/** Build import and game data loading. */
+/** Build sharing, the build planner export of `PoE` 2, and game data loading. */
 function ImportTab({
   status,
   build,
@@ -139,20 +138,9 @@ function ImportTab({
   );
 
   return (
-    <section aria-label="Import/Export" className="tab-panel">
+    <section aria-label="Import/Export Build" className="tab-panel">
       {banners([error, pickError], notice)}
-      <WarningList warnings={build?.warnings ?? []} />
-      <h2>Import build</h2>
-      <BuildInputForm
-        links={links}
-        hasSavedFile={typeof build?.active_build_name === "string"}
-        onClearError={clearPickError}
-        onError={setPickError}
-        onImport={onImport}
-        onCompare={onCompare}
-        focus={focusImport}
-        onFocused={onImportFocused}
-      />
+      <h2>Build Sharing</h2>
       <ExportSection
         hasBuild={build !== undefined}
         exported={exported}
@@ -164,6 +152,16 @@ function ImportTab({
           clearPickError();
           return onExport();
         }}
+      />
+      <BuildInputForm
+        links={links}
+        hasSavedFile={typeof build?.active_build_name === "string"}
+        onClearError={clearPickError}
+        onError={setPickError}
+        onImport={onImport}
+        onCompare={onCompare}
+        focus={focusImport}
+        onFocused={onImportFocused}
       />
       {build?.game === "poe2" && (
         <BuildPlannerSection

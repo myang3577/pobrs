@@ -5,18 +5,27 @@
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import {
+  displayItem,
+  dragRareTemplateToPool,
+  editSlot,
+  expectDisplayText,
+  expectEmptySlot,
+  expectSlotItem,
+  saveDisplayItem,
+  slotSelect,
+  unequipSlot,
+} from "./slot-support";
+import {
   equipCustomItem,
   expectSidebarStat,
   openBuildOnTab,
   openLoadedPoe2Build,
   openTab,
 } from "../support";
+import { exerciseSetCrud, selectTreeSpec } from "../helpers/set-support";
 import { expect, test } from "@playwright/test";
-import { exerciseSetCrud } from "../helpers/set-support";
 
 const CUSTOM_BELT_TEXT = "Rarity: RARE\nTitan Sash\nHeavy Belt\n+90 to maximum Life";
-const DUPLICATED_POOL_COUNT = 2;
-const POOL_BELT_TEXT = "Rarity: RARE\nTitan Cord\nLeather Belt\n+60 to maximum Life";
 const GRANITE_FLASK_TEXT = "Rarity: MAGIC\nGranite Flask\n+1500 to Armour";
 const MULTI_VARIANT_TEXT = [
   "Rarity: UNIQUE",
@@ -35,131 +44,139 @@ const MULTI_VARIANT_TEXT = [
   "{variant:2}{range:0.5}+(20-40) to Strength",
 ].join("\n");
 
-test("selects a PaperDoll slot, equips custom item, and unequips it", async ({ page }) => {
+test("selects a slot, equips custom item, and unequips it", async ({ page }) => {
   await openBuildOnTab(page, "Items");
 
   await equipCustomItem(page, "Belt", CUSTOM_BELT_TEXT);
-  const beltSlot = page.getByRole("button", { name: "Belt: Titan Sash — Heavy Belt" });
-  const ringSlot = page.getByRole("button", { name: "Ring 1: Doom Bite — Steel Ring" });
-  await expect(beltSlot).toBeVisible();
+  await expectSlotItem(page, "Belt", "Titan Sash — Heavy Belt");
   await expectSidebarStat(page, "Total Life", "4,300");
 
-  await ringSlot.click();
-  await expect(ringSlot).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByLabel("Item text", { exact: true })).toContainText("Doom Bite");
+  const panel = displayItem(page);
+  await editSlot(page, "Ring 1");
+  await expect(panel.getByLabel("Item card")).toContainText("Doom Bite");
+  await panel.getByRole("button", { name: "Cancel" }).click();
 
-  await beltSlot.click();
-  await expect(beltSlot).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByLabel("Item text", { exact: true })).toContainText("Titan Sash");
+  await editSlot(page, "Belt");
+  await expect(panel.getByLabel("Item card")).toContainText("Titan Sash");
+  await panel.getByRole("button", { name: "Cancel" }).click();
 
-  await page.getByRole("button", { name: "Unequip Belt" }).click();
-  await expect(page.getByRole("button", { name: "Belt: empty" })).toBeVisible();
+  await unequipSlot(page, "Belt");
+  await expectEmptySlot(page, "Belt");
   await expectSidebarStat(page, "Total Life", "4,210");
 });
 
-test("filters BaseItemPicker, adds to pool, and equips a created base item", async ({ page }) => {
-  await openBuildOnTab(page, "Items");
-
-  await page.getByRole("button", { name: "Create from Base" }).click();
-  await page.getByLabel("Base item type").selectOption("Ring");
-  await page.getByLabel("Search base items").fill("Opal");
-
-  const list = page.getByRole("list", { name: "Base items" });
-  await expect(list.getByRole("button", { name: /^Opal Ring\b/u })).toBeVisible();
-  await list.getByRole("button", { name: "Add Opal Ring to item pool" }).click();
-  await list.getByRole("button", { name: "Equip Opal Ring to Ring 1" }).click();
-
-  await expect(page.getByRole("button", { name: /Ring 1: .*Opal Ring/u })).toBeVisible();
-  const pool = page.getByRole("region", { name: "Item and jewel pool" });
-  await expect(pool).toContainText("Opal Ring");
-});
-
-test("filters UniqueBrowser, previews target-slot hover diff, sorts, and equips or pools", async ({
+test("crafts a new item from a base and adds it to the build into a free slot", async ({
   page,
 }) => {
   await openBuildOnTab(page, "Items");
 
-  await page.getByRole("button", { name: "Browse Uniques" }).click();
+  await displayItem(page).getByRole("button", { name: "Craft item..." }).click();
+  const dialog = page.getByRole("dialog", { name: "Craft Item" });
+  await dialog.getByLabel("Type:").selectOption("Ring");
+  await dialog.getByLabel("Base:").selectOption("Opal Ring");
+  await dialog.getByRole("button", { exact: true, name: "Create" }).click();
+  await expect(displayItem(page).getByLabel("Item card")).toContainText("Opal Ring");
+
+  await saveDisplayItem(page);
+  await expectSlotItem(page, "Ring 2", /Opal Ring/u);
+  const pool = page.getByRole("region", { name: "Item and jewel pool" });
+  await expect(pool).toContainText("Opal Ring");
+});
+
+test("filters item database, previews hover diff, sorts, and Ctrl+clicks to equip", async ({
+  page,
+}) => {
+  await openBuildOnTab(page, "Items");
+
   const list = page.getByRole("list", { name: "Unique items" });
-  await expect(list.getByRole("button", { name: /^Headhunter \(/u })).toBeVisible();
+  await expect(
+    list.getByRole("button", { exact: true, name: "Headhunter, Leather Belt" }),
+  ).toBeVisible();
 
   await page.getByLabel("Unique item type").selectOption("Belt");
-  await list.getByRole("button", { name: /^Headhunter \(/u }).hover();
+  await list.getByRole("button", { exact: true, name: "Headhunter, Leather Belt" }).hover();
   const diff = page.getByLabel("Item stat diff preview");
   await expect(diff).toBeVisible();
   await expect(diff).toContainText("Equip in Belt");
   await expect(diff).toContainText("+48 Strength");
 
   await page.getByLabel("Unique item type").selectOption("");
-  await page.getByLabel("Unique target slot").selectOption("Ring 2");
-  await expect(list.getByRole("button", { name: /^Kalandra's Touch \(/u })).toBeVisible();
-  await list.getByRole("button", { name: "Add Kalandra's Touch to item pool" }).click();
-  await expect(page.getByRole("region", { name: "Item and jewel pool" })).toContainText(
-    "Kalandra's Touch",
-  );
-
-  await page.getByLabel("Unique target slot").selectOption("Belt");
-  await page.getByLabel("Unique sort stat").selectOption("Life");
-  await expect(list.getByLabel("Change of the sort stat").first()).toBeVisible();
+  await page.getByLabel("Unique slot").selectOption("Ring");
+  await expect(
+    list.getByRole("button", { exact: true, name: "Kalandra's Touch, Ring" }),
+  ).toBeVisible();
   await list
-    .getByRole("button", { name: /^Equip .* to Belt$/u })
-    .first()
-    .click();
+    .getByRole("button", { exact: true, name: "Kalandra's Touch, Ring" })
+    .click({ modifiers: ["ControlOrMeta", "Shift"] });
+  await expectSlotItem(page, "Ring 2", /Kalandra's Touch/u);
 
-  await expect(page.getByRole("button", { name: /^Belt: (?!empty)/u })).toBeVisible();
+  await page.getByLabel("Unique slot").selectOption("Belt");
+  await page.getByLabel("Unique sort stat").selectOption("Life");
+  await list
+    .getByRole("button")
+    .first()
+    .click({ modifiers: ["ControlOrMeta"] });
+
+  await expect(slotSelect(page, "Belt")).not.toHaveValue("");
 });
 
-test("crafts an item in ItemCraftWorkbench across rarity, quality, flags, anoint, catalyst, base, and mods", async ({
+test("crafts an item in the display item across quality, influences, anoint, catalyst, and mods", async ({
   page,
 }) => {
   await openBuildOnTab(page, "Items");
 
-  await page.getByRole("button", { name: "Craft item" }).click();
-  const workbench = page.getByLabel("Item crafting workbench");
-  await expect(workbench).toBeVisible();
+  await editSlot(page, "Ring 1");
+  const panel = displayItem(page);
+  const quality = panel.getByLabel("Item quality");
+  await quality.fill("20");
+  await quality.press("Enter");
+  await expectDisplayText(page, /Quality: \+20%/u);
 
-  await workbench.getByLabel("Item rarity").selectOption("MAGIC");
-  await expect(workbench.getByLabel("Item rarity")).toHaveValue("MAGIC");
-  await workbench.getByLabel("Item rarity").selectOption("RARE");
+  await panel.getByLabel("Influence 1").selectOption("Shaper");
+  await expect(panel.getByLabel("Influence 1")).toHaveValue("Shaper");
 
-  await workbench.getByRole("button", { name: "Set quality to 20" }).click();
-  await expect(workbench.getByLabel("Item quality")).toHaveValue("20");
+  await panel.getByLabel("Item catalyst").selectOption("Fertile");
+  await expect(panel.getByLabel("Item catalyst")).toHaveValue("Fertile");
+  await expect(panel.getByRole("button", { name: "Anoint..." })).toBeHidden();
 
-  await workbench.getByRole("checkbox", { name: "Corrupted" }).check();
-  await expect(workbench.getByRole("checkbox", { name: "Corrupted" })).toBeChecked();
-
-  await workbench.getByLabel("Item catalyst").selectOption("Fertile");
-  await expect(workbench.getByLabel("Item catalyst")).toHaveValue("Fertile");
-  await expect(workbench.getByLabel("Search anoint notable")).toBeHidden();
-
-  await workbench.getByRole("button", { name: "Swap base" }).click();
-  await workbench.getByRole("button", { name: /Opal Ring/u }).click();
-  await expect(page.getByRole("button", { name: /Ring 1: .*Opal Ring/u })).toBeVisible();
-
-  await workbench.getByLabel("New modifier text").fill("+35 to maximum Life");
-  await workbench.getByRole("button", { name: "Add mod" }).click();
-  await expect(workbench.getByRole("list", { name: "Item modifiers" })).toContainText(
-    "+35 to maximum Life",
+  await panel.getByRole("button", { name: "Add modifier..." }).click();
+  const addDialog = page.getByRole("dialog", { name: "Add Modifier to Item" });
+  await addDialog.getByLabel("Source:").selectOption("Custom");
+  await addDialog.getByLabel("Modifier:").fill("+35 to maximum Life");
+  await addDialog.getByRole("button", { exact: true, name: "Add" }).click();
+  await expect(addDialog).toBeHidden();
+  await expect(panel.getByRole("list", { name: "Custom modifiers" })).toContainText(
+    "Custom:+35 to maximum Life",
   );
-  await expectSidebarStat(page, "Total Life", "4,245");
-
-  await workbench.getByRole("button", { name: "Remove modifier +35 to maximum Life" }).click();
+  // The build gets the edits only with Save.
+  await expectSlotItem(page, "Ring 1", "Doom Bite — Steel Ring");
   await expectSidebarStat(page, "Total Life", "4,210");
+  await saveDisplayItem(page);
+  await expectSlotItem(page, "Ring 1", "Doom Bite — Steel Ring");
+  await expectSidebarStat(page, "Total Life", "4,245");
 
   await equipCustomItem(
     page,
     "Amulet",
     "Rarity: RARE\nAmber Charm\nCitrine Amulet\n+20 to Strength",
   );
-  await expect(
-    page.getByRole("button", { name: "Amulet: Amber Charm — Citrine Amulet" }),
-  ).toBeVisible();
-  await workbench.getByLabel("Search anoint notable").fill("notable 4");
-  await workbench.getByRole("button", { name: /notable 4/u }).click();
-  await expect(workbench.getByRole("button", { name: "Clear anoint" })).toBeVisible();
+  await editSlot(page, "Amulet");
+  await panel.getByRole("button", { name: "Anoint..." }).click();
+  const dialog = page.getByRole("dialog", { name: "Anoint Item" });
+  await dialog.getByLabel("Search anoint notable").fill("notable 4");
+  await dialog
+    .getByRole("list", { name: "Anoint notable options" })
+    .getByRole("button")
+    .first()
+    .click();
+  await dialog.getByRole("button", { name: /^Anoint .*notable 4/iu }).click();
+  await expect(dialog).toBeHidden();
+  await expectDisplayText(page, /Allocates .*notable 4/iu);
 });
 
-test("ranks anoints by impact in AnointPicker and applies the top notable", async ({ page }) => {
+test("ranks anoints by impact in the Anoint Item dialog and applies the top notable", async ({
+  page,
+}) => {
   await openBuildOnTab(page, "Items");
 
   await equipCustomItem(
@@ -167,25 +184,25 @@ test("ranks anoints by impact in AnointPicker and applies the top notable", asyn
     "Amulet",
     "Rarity: RARE\nAmber Charm\nCitrine Amulet\n+20 to Strength",
   );
-  await page.getByRole("button", { name: "Craft item" }).click();
-  const workbench = page.getByLabel("Item crafting workbench");
+  await editSlot(page, "Amulet");
+  await displayItem(page).getByRole("button", { name: "Anoint..." }).click();
+  const dialog = page.getByRole("dialog", { name: "Anoint Item" });
 
-  await workbench.getByRole("checkbox", { name: "Rank anoints by impact" }).check();
-  const rankedList = workbench.getByRole("list", { name: "Ranked anoint options" });
+  await dialog.getByRole("checkbox", { name: "Rank anoints by impact" }).check();
+  const rankedList = dialog.getByRole("list", { name: "Ranked anoint options" });
   await expect(rankedList).toBeVisible();
   await expect(rankedList.getByLabel("Anoint recipe").first()).toContainText(
     "Crimson • Black • Violet",
   );
   await expect(rankedList.getByLabel("Anoint impact delta").first()).toBeVisible();
 
-  await workbench.getByLabel("Anoint rank stat").selectOption("life");
+  await dialog.getByLabel("Anoint rank stat").selectOption("life");
   await expect(rankedList.getByRole("button").first()).toContainText("Discipline and Training");
   await rankedList.getByRole("button").first().click();
+  await dialog.getByRole("button", { name: "Anoint Discipline and Training" }).click();
 
-  await expect(workbench.getByRole("button", { name: "Clear anoint" })).toBeVisible();
-  await expect(page.getByLabel("Item text", { exact: true })).toContainText(
-    "Allocates Discipline and Training",
-  );
+  await expect(dialog).toBeHidden();
+  await expectDisplayText(page, /Allocates Discipline and Training/u);
 });
 
 test("adjusts ModRange slider and switches Variant, Alt Variant, and Base Variant", async ({
@@ -193,12 +210,16 @@ test("adjusts ModRange slider and switches Variant, Alt Variant, and Base Varian
 }) => {
   await openBuildOnTab(page, "Items");
   await equipCustomItem(page, "Body Armour", MULTI_VARIANT_TEXT);
+  await editSlot(page, "Body Armour");
 
-  const slider = page.getByLabel(/Roll for \+\(40-80\) to maximum Life/u);
+  await displayItem(page)
+    .getByLabel("Modifier line")
+    .selectOption({ label: "+(40-80) to maximum Life" });
+  const slider = displayItem(page).getByLabel("Modifier roll");
   await expect(slider).toBeVisible();
   await slider.fill("100");
   await slider.blur();
-  await expect(page.getByLabel("Item text", { exact: true })).toContainText("{range:1}");
+  await expectDisplayText(page, /\{range:1\}/u);
 
   const primary = page.getByLabel("Primary item variant");
   await primary.selectOption("2");
@@ -213,27 +234,23 @@ test("adjusts ModRange slider and switches Variant, Alt Variant, and Base Varian
   await expect(baseVariant).toHaveValue("2");
 });
 
-test("manages Item Pool add, duplicate, equip to slot, and confirmed delete", async ({ page }) => {
+test("manages Item Pool sort, Ctrl+click equip, and toolbar Delete with confirmation", async ({
+  page,
+}) => {
   await openBuildOnTab(page, "Items");
-  const pool = page.getByRole("region", { name: "Item and jewel pool" });
+  const pool = await dragRareTemplateToPool(page, "Life Belt, Leather Belt");
+  const beltRow = pool.getByRole("button", { name: /^Life Belt, Leather Belt/u });
+  await expect(beltRow).toBeVisible();
 
-  await pool.getByLabel("Pool item text").fill(POOL_BELT_TEXT);
-  await pool.getByRole("button", { name: "Add to pool" }).click();
-  await expect(
-    pool.getByRole("button", { exact: true, name: "Titan Cord — Leather Belt" }),
-  ).toBeVisible();
+  await pool.getByRole("button", { name: "Sort" }).click();
+  await beltRow.click({ modifiers: ["ControlOrMeta"] });
+  await expectSlotItem(page, "Belt", "Life Belt — Leather Belt");
 
-  await pool.getByRole("button", { name: "Duplicate Titan Cord — Leather Belt" }).click();
-  const equipSelects = pool.getByLabel("Equip Titan Cord — Leather Belt to slot");
-  await expect(equipSelects).toHaveCount(DUPLICATED_POOL_COUNT);
-
-  await equipSelects.first().selectOption("Belt");
-  await expect(page.getByRole("button", { name: "Belt: Titan Cord — Leather Belt" })).toBeVisible();
-
-  await pool.getByRole("button", { name: "All Items" }).click();
-  await pool.getByRole("button", { name: "Delete Doom Bite — Steel Ring" }).click();
-  await pool.getByRole("button", { name: "Confirm delete Doom Bite — Steel Ring" }).click();
-  await expect(page.getByRole("button", { name: "Ring 1: empty" })).toBeVisible();
+  await pool.getByRole("button", { exact: true, name: "Doom Bite, Steel Ring" }).click();
+  await pool.getByRole("button", { exact: true, name: "Delete" }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete Item" });
+  await dialog.getByRole("button", { exact: true, name: "Delete" }).click();
+  await expectEmptySlot(page, "Ring 1");
 });
 
 test("toggles Flasks and runs Item Set CRUD with independent per-set equipment", async ({
@@ -244,111 +261,136 @@ test("toggles Flasks and runs Item Set CRUD with independent per-set equipment",
   await equipCustomItem(page, "Flask 1", GRANITE_FLASK_TEXT);
   await expectSidebarStat(page, "Armour", "16,700");
 
-  await page.getByRole("checkbox", { name: "Active Flask 1" }).uncheck();
+  await page.getByRole("checkbox", { name: "Activate Flask 1" }).uncheck();
   await expectSidebarStat(page, "Armour", "15,200");
 
-  await page.getByRole("checkbox", { name: "Toggle Flask 1" }).check();
+  await page.getByRole("checkbox", { name: "Activate Flask 1" }).check();
   await expectSidebarStat(page, "Armour", "16,700");
 
   // Verify independent equipment per Item Set.
-  const sets = page.getByRole("combobox", { name: /^Item Set/u });
-  await sets.selectOption("2");
-  await expect(page.getByRole("button", { name: "Ring 1: empty" })).toBeVisible();
+  await selectTreeSpec(page, "second", "Item set:");
+  await expectEmptySlot(page, "Ring 1");
   await equipCustomItem(page, "Belt", CUSTOM_BELT_TEXT);
-  await expect(page.getByRole("button", { name: "Belt: Titan Sash — Heavy Belt" })).toBeVisible();
+  await expectSlotItem(page, "Belt", "Titan Sash — Heavy Belt");
 
-  await sets.selectOption("1");
-  await expect(page.getByRole("button", { name: "Ring 1: Doom Bite — Steel Ring" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Belt: empty" })).toBeVisible();
+  await selectTreeSpec(page, "first", "Item set:");
+  await expectSlotItem(page, "Ring 1", "Doom Bite — Steel Ring");
+  await expectEmptySlot(page, "Belt");
 
   await exerciseSetCrud(page, "Item Set", {
     expectSet2: async () => {
-      await expect(
-        page.getByRole("button", { name: "Belt: Titan Sash — Heavy Belt" }),
-      ).toBeVisible();
-      await expect(page.getByRole("button", { name: "Ring 1: empty" })).toBeVisible();
+      await expectSlotItem(page, "Belt", "Titan Sash — Heavy Belt");
+      await expectEmptySlot(page, "Ring 1");
     },
     renameTo: "Endgame",
   });
 });
 
-test("adds a structured affix tier from AffixPicker, updates counts, and reverts via Undo", async ({
-  page,
-}) => {
+test("crafts a rare item with its affix drop-downs and Roll: sliders", async ({ page }) => {
   await openBuildOnTab(page, "Items");
 
-  await page.getByRole("button", { name: "Craft item" }).click();
-  const workbench = page.getByLabel("Item crafting workbench");
-  await workbench.getByRole("button", { name: "Add Affix" }).click();
+  const panel = displayItem(page);
+  await panel.getByRole("button", { name: "Craft item..." }).click();
+  const dialog = page.getByRole("dialog", { name: "Craft Item" });
+  await dialog.getByLabel("Rarity:").selectOption("RARE");
+  await dialog.getByLabel("Type:").selectOption("Ring");
+  await dialog.getByLabel("Base:").selectOption("Opal Ring");
+  await dialog.getByRole("button", { exact: true, name: "Create" }).click();
 
-  const counts = workbench.getByLabel("Affix slot counts");
-  await expect(counts).toContainText("Prefixes 0 / 3");
-  await expect(counts).toContainText("Suffixes 1 / 3");
+  await expect(panel.getByText("Modifier sorting:")).toBeVisible();
+  // A rare item has 3 prefix and 3 suffix slots.
+  const slotsPerType = 3;
+  await expect(panel.getByLabel(/^Prefix \d$/u)).toHaveCount(slotsPerType);
+  await expect(panel.getByLabel(/^Suffix \d$/u)).toHaveCount(slotsPerType);
+  await panel.getByLabel("Prefix 1", { exact: true }).selectOption({ label: "+# to maximum Life" });
+  await expectDisplayText(page, /Prefix: \{range:0\.5\}IncreasedLife8/u);
 
-  await workbench.getByLabel("Affix type").selectOption("prefix");
-  await workbench.getByLabel("Search affixes").fill("life");
+  const roll = panel.getByLabel("Prefix 1 roll");
+  await roll.fill("1000");
+  await roll.blur();
+  await expectDisplayText(page, /Prefix: \{range:1\}IncreasedLife9/u);
+  // A group in one slot leaves the drop-downs of the other slots.
+  await expect(panel.getByLabel("Prefix 2", { exact: true }).locator("option")).not.toContainText([
+    "+# to maximum Life",
+  ]);
 
-  const list = workbench.getByRole("list", { name: "Available affixes" });
-  await expect(list).toContainText("+(100-109) to maximum Life");
-  await workbench.getByLabel("Tier for +(100-109) to maximum Life").selectOption("IncreasedLife8");
-  await workbench.getByRole("button", { name: "Add +(100-109) to maximum Life" }).click();
-
-  await expect(workbench.getByRole("list", { name: "Item modifiers" })).toContainText(
-    "+(70-79) to maximum Life",
-  );
-  await expect(page.getByLabel("Item text", { exact: true })).toContainText(
-    "+(70-79) to maximum Life",
-  );
-  await expect(counts).toContainText("Prefixes 1 / 3");
-  await expect(counts).toContainText("Suffixes 1 / 3");
-
-  await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.getByLabel("Item text", { exact: true })).not.toContainText(
-    "+(70-79) to maximum Life",
-  );
-  await expect(counts).toContainText("Prefixes 0 / 3");
+  await panel.getByLabel("Prefix 1", { exact: true }).selectOption({ label: "None" });
+  await expectDisplayText(page, /Prefix: None\nPrefix: None\nPrefix: None/u);
 });
 
-test("crafts a PoE 1 Cluster Jewel into the Item Pool and hides the crafter in PoE 2", async ({
-  page,
-}) => {
+test("browses PoE 1 Viscera database and uses PoE 2 database buttons", async ({ page }) => {
   await openBuildOnTab(page, "Items");
 
-  await page.getByRole("button", { name: "Craft Cluster Jewel" }).click();
-  const dialog = page.getByRole("dialog", { name: "Craft Cluster Jewel" });
-  await expect(dialog).toBeVisible();
-
-  await dialog.getByLabel("Cluster jewel size").selectOption("Large Cluster Jewel");
-  await dialog
-    .getByLabel("Enchantment skill", { exact: true })
-    .selectOption("affliction_physical_damage");
-
-  const notables = dialog.getByRole("list", { name: "Cluster jewel notables" });
-  await notables.getByRole("button", { name: /Force Multiplier/u }).click();
-  await notables.getByRole("button", { name: /Furious Assault/u }).click();
-  await dialog.getByLabel("Jewel sockets").selectOption("2");
-  await dialog.getByLabel("Cluster jewel name").fill("Dusk Shard");
-  await dialog.getByRole("button", { name: "Craft Cluster Jewel" }).click();
-
-  await expect(dialog).toBeHidden();
-  const pool = page.getByRole("region", { name: "Item and jewel pool" });
-  const craftedButton = pool.getByRole("button", {
-    exact: true,
-    name: "Dusk Shard — Large Cluster Jewel",
-  });
-  await expect(craftedButton).toBeVisible();
-  await pool.getByRole("button", { name: "Edit Dusk Shard — Large Cluster Jewel" }).click();
-
-  const poolText = pool.getByLabel("Edit pool item text");
-  await expect(poolText).toHaveValue(/Adds 8 Passive Skills/u);
-  await expect(poolText).toHaveValue(/2 Added Passive Skills are Jewel Sockets/u);
-  await expect(poolText).toHaveValue(
-    /Added Small Passive Skills grant: 12% increased Physical Damage/u,
-  );
-  await expect(poolText).toHaveValue(/1 Added Passive Skill is Force Multiplier/u);
-  await expect(poolText).toHaveValue(/1 Added Passive Skill is Furious Assault/u);
+  await page.getByLabel("Import from:").selectOption("Viscera");
+  const viscera = page.getByRole("list", { name: "Viscera items" });
+  await expect(
+    viscera.getByRole("button", { exact: true, name: "Lesser Scorched Arm" }),
+  ).toBeVisible();
+  await page.getByLabel("Viscera slot").selectOption("Head");
+  await expect(
+    viscera.getByRole("button", { exact: true, name: "Lesser Severed Rhoa Head" }),
+  ).toBeVisible();
 
   await openLoadedPoe2Build(page);
   await openTab(page, "Items");
-  await expect(page.getByRole("button", { name: "Craft Cluster Jewel" })).toBeHidden();
+  await expect(page.getByRole("button", { exact: true, name: "Uniques" })).toBeVisible();
+  await expect(page.getByRole("button", { exact: true, name: "Rare Templates" })).toBeVisible();
+  await expect(page.getByLabel("Import from:")).toBeHidden();
+});
+
+test("uses Enchant Item, Corrupt Item, and Add Implicit dialogs in PoE 1 and PoE 2", async ({
+  page,
+}) => {
+  await openBuildOnTab(page, "Items");
+
+  // PoE 1 Helmet: Enchant Item, Add Implicit, and Corrupt Item dialogs.
+  await equipCustomItem(
+    page,
+    "Helmet",
+    "Rarity: RARE\nEmber Crown\nHubris Circlet\nImplicits: 0\n+50 to maximum Life",
+  );
+  await editSlot(page, "Helmet");
+  const panel = displayItem(page);
+  await expect(panel.getByRole("checkbox", { name: "Corrupted" })).toBeHidden();
+
+  await panel.getByRole("button", { name: "Change Enchantment..." }).click();
+  const enchantDialog = page.getByRole("dialog", { name: "Enchant Item" });
+  await enchantDialog.getByLabel("Skill:").selectOption("Fireball");
+  await enchantDialog.getByRole("button", { exact: true, name: "Enchant" }).click();
+  await expect(enchantDialog).toBeHidden();
+  await expectDisplayText(page, /\{crafted\}40% increased Fireball Damage/u);
+
+  await panel.getByLabel("Influence 1").selectOption("Searing Exarch");
+  await panel.getByRole("button", { name: "Add Implicit..." }).click();
+  const implicitDialog = page.getByRole("dialog", { name: "Add Implicit to Item" });
+  await implicitDialog.getByLabel("Source:").selectOption("custom");
+  await implicitDialog.getByLabel("Modifier:").fill("+12% to Lightning Resistance");
+  await implicitDialog.getByRole("button", { exact: true, name: "Add" }).click();
+  await expect(implicitDialog).toBeHidden();
+  await expectDisplayText(page, /\{custom\}\+12% to Lightning Resistance/u);
+
+  await panel.getByRole("button", { name: "Corrupt..." }).click();
+  const corruptDialog = page.getByRole("dialog", { name: "Corrupt Item" });
+  await corruptDialog.getByLabel("Implicit #1:").selectOption("MockCorruptLife");
+  await corruptDialog.getByRole("button", { exact: true, name: "Corrupt" }).click();
+  await expect(corruptDialog).toBeHidden();
+  await expectDisplayText(page, /\+\(20-30\) to maximum Life/u);
+  await expectDisplayText(page, /^Corrupted$/mu);
+  await panel.getByRole("button", { name: "Cancel" }).click();
+
+  // PoE 2 Helmet: Corrupted Item dialog replaces enchants and uses "Corrupted" button.
+  await openLoadedPoe2Build(page);
+  await openTab(page, "Items");
+  await equipCustomItem(
+    page,
+    "Helmet",
+    "Rarity: RARE\nBone Helm\nTwig Circlet\nImplicits: 0\n+40 to maximum Life",
+  );
+  await editSlot(page, "Helmet");
+  await panel.getByRole("button", { name: "Corrupt..." }).click();
+  const poe2Dialog = page.getByRole("dialog", { name: "Corrupted Item" });
+  await poe2Dialog.getByLabel("Enchant #1:").selectOption("MockPoe2CorruptSpirit");
+  await poe2Dialog.getByRole("button", { exact: true, name: "Corrupted" }).click();
+  await expect(poe2Dialog).toBeHidden();
+  await expectDisplayText(page, /\{enchant\}\+10 to Spirit/u);
 });

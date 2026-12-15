@@ -5,21 +5,30 @@ type SetPage = Readonly<Pick<Page, "getByRole" | "getByText">>;
 type SetLocator = Readonly<Pick<Locator, "getByRole" | "last">>;
 type SetLabel = "Tree Spec" | "Skill Set" | "Item Set" | "Config Set";
 
+/** The label in front of the set selector of each tab. */
+const SELECTOR_LABELS: Readonly<Record<Exclude<SetLabel, "Tree Spec">, string>> = {
+  "Config Set": "Config set:",
+  "Item Set": "Item set:",
+  "Skill Set": "Skill set:",
+};
+
 const TREE_SPEC_INDEX = { first: 0, second: 1 } as const;
 const TWO_SETS = 2;
 const THREE_SETS = 3;
 
-function treeSpecSelect(page: SetPage): Locator {
-  return page.getByRole("combobox", { name: "Tree Spec" });
+function treeSpecSelect(page: SetPage, label = "Tree Spec"): Locator {
+  return page.getByRole("combobox", { name: label });
 }
 
+/** Picks a set from a set drop-down: the tree spec, or the "Item set:" drop-down. */
 async function selectTreeSpec(
   page: SetPage,
   position: keyof typeof TREE_SPEC_INDEX,
+  label = "Tree Spec",
 ): Promise<void> {
-  await treeSpecSelect(page).click();
+  await treeSpecSelect(page, label).click();
   await page
-    .getByRole("listbox", { name: "Tree Spec" })
+    .getByRole("listbox", { name: label })
     .getByRole("option")
     .nth(TREE_SPEC_INDEX[position])
     .click();
@@ -28,10 +37,12 @@ async function selectTreeSpec(
 async function openSetManager(page: SetPage, label: SetLabel): Promise<Locator> {
   if (label === "Tree Spec") {
     await treeSpecSelect(page).click();
-    await page.getByRole("option", { name: "Manage trees... (Ctrl+M)" }).click();
+    await page.getByRole("option", { name: "Manage trees... (ctrl-m)" }).click();
     return page.getByRole("dialog", { name: "Manage Passive Trees" });
   }
-  await page.getByRole("button", { exact: true, name: "Manage..." }).click();
+  // The Items tab also has the "Manage..." button of its passive tree selector.
+  const bar = page.getByText(SELECTOR_LABELS[label], { exact: true }).locator("..");
+  await bar.getByRole("button", { exact: true, name: "Manage..." }).click();
   return page.getByRole("dialog", { name: `Manage ${label}s` });
 }
 

@@ -210,23 +210,23 @@ interface SidebarRow {
   readonly source: string | null;
   /** Whether the value is bad, for example a negative resistance. */
   readonly negative: boolean;
-  /** Stat whose breakdown explains the value. */
+  /**
+   * Breakdown of the value, with the prefix of the actor, for example `Minion.Life`. `null` when
+   * no Calcs cell shows it.
+   */
   readonly breakdown: string | null;
   /** Factor from a difference of the stat to the difference that shows. */
   readonly scale: number;
   readonly lower_is_better: boolean;
 }
 
-interface SidebarSection {
-  readonly title: string;
-  /** Rows in blocks, with a gap between two blocks. */
-  readonly blocks: readonly (readonly SidebarRow[])[];
-}
+/** Rows of the stat list of one actor in blocks, with a gap between two blocks. */
+type SidebarBlocks = readonly (readonly SidebarRow[])[];
 
 interface SidebarView {
-  /** Sections of the minion of the main skill. Empty without a minion. */
-  readonly minion: readonly SidebarSection[];
-  readonly player: readonly SidebarSection[];
+  /** Rows of the minion of the main skill. `null` without a minion. */
+  readonly minion: SidebarBlocks | null;
+  readonly player: SidebarBlocks;
   /** Whether the main skill cannot be used. */
   readonly skill_disabled: boolean;
   /** Problems of the build. */
@@ -255,8 +255,8 @@ export type {
   CalcsSkillChoicesInput,
   CalcsSkillTarget,
   FullDpsSkillRow,
+  SidebarBlocks,
   SidebarRow,
-  SidebarSection,
   SidebarView,
   StatBreakdown,
 };

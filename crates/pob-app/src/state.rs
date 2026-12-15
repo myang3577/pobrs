@@ -37,28 +37,36 @@ pub use config::{
 };
 pub(crate) use edit::active_skill_set_ref;
 use gems::GemRankingCache;
+#[cfg(test)]
+pub(crate) use gems::edits_tests::spell_skill;
 pub(crate) use gems::find_choice_group;
 pub use gems::{
-    ActiveSkillOption, GemCorruption, GemCost, GemEffectTooltip, GemOption, GemPaste, GemPick,
-    GemRankEntry, GemRankStat, GemRankingBatch, GemRankingResult, GemRankingSnapshot,
-    GemRequirements, GemReservation, GemStatSet, GemStatValue, GemTooltip, GemUpdate, GroupSource,
-    MonsterLibrary, MonsterOption, OptimiseSockets, PatchField, SkillChoicesUpdate,
-    SkillGroupPaste, SkillGroupUpdate, gem_is_persistent_buff, gem_is_support, gem_part_count,
-    gem_ranking_workers, gem_skill, gem_spec_color, group_active_skill_options, group_source,
-    is_granted_gem, optimise_sockets_states, vaal_gem_skills,
+    ActiveSkillOption, GemCorruption, GemLineStyle, GemOption, GemPaste, GemPick, GemRankEntry,
+    GemRankStat, GemRankingBatch, GemRankingResult, GemRankingSnapshot, GemTextColor, GemTextSpan,
+    GemTooltip, GemTooltipLine, GemUpdate, GroupSockets, GroupSource, ItemSockets,
+    MonsterLevelBase, MonsterLibrary, MonsterLibraryCatalog, MonsterOption, OptimiseSockets,
+    PatchField, SkillChoicesUpdate, SkillEditPreview, SkillGroupPaste, SkillGroupUpdate, gem_error,
+    gem_is_support, gem_ranking_workers, gem_skill, gem_spec_color, group_active_skill_options,
+    group_display_label, group_sockets, group_source, is_granted_gem, optimise_sockets_states,
+    vaal_gem_skills,
 };
 use history::History;
 pub(crate) use items::active_item_set_ref;
 pub use items::{
-    AffixGroupOption, AffixQuery, AffixTierOption, AltVariantControl, AnointPatch,
-    ApplyAffixRequest, CharacterRuneOption, CharacterRuneSlot, ClusterJewelAffixPool,
-    ClusterJewelCatalog, ClusterJewelCraftSpec, ClusterJewelNotableOption, ClusterPatch,
-    ClusterSkillOption, ClusterState, ComparedItem, CrucibleNode, CrucibleOption,
-    DEFAULT_AFFIX_GROUP_LIMIT, FoulbornMod, FoulbornPatch, ItemAffixPool, ItemAffixPreviews,
-    ItemChange, ItemComparison, ItemComparisonSnapshot, ItemControlsMeta, ItemCraftPatch,
-    ItemCraftState, ItemRankingSnapshot, ItemReader, ItemRollableMod, TaggedModLine, VariantSlot,
-    character_rune_slots, compatible_build_item_slots, compatible_item_slots, equipment_slots,
-    item_controls_meta, item_craft_state, item_craft_state_with_data,
+    AddImplicitRequest, AffixGroupOption, AffixQuery, AffixSlotPatch, AffixTierOption,
+    AltVariantControl, AnointPatch, ApplyAffixRequest, CharacterRuneOption, CharacterRuneSlot,
+    ClusterNotablePlace, ClusterNotablePosition, ClusterPatch, ClusterSkillOption, ClusterState,
+    ComparedItem, CorruptItemRequest, CorruptModOption, CorruptMode, CorruptRollRangeEdit,
+    CorruptRollRangeLine, CorruptSourceOptions, CrucibleNode, CrucibleOption,
+    DEFAULT_AFFIX_GROUP_LIMIT, DISPLAY_ITEM_ID, DisplayItem, EnchantmentSkillGroup,
+    EnchantmentSourceEntry, EquippedSlot, FoulbornMod, FoulbornPatch, ImplicitGroupOption,
+    ImplicitModOption, ImplicitSourceId, ImplicitSourceOptions, ItemAffixPool, ItemAffixPreviews,
+    ItemAffixSlot, ItemChange, ItemComparison, ItemComparisonSnapshot, ItemControlsMeta,
+    ItemCorruptOptions, ItemCraftPatch, ItemCraftState, ItemEnchantmentCatalog,
+    ItemImplicitOptions, ItemRankingSnapshot, ItemReader, ItemRollableMod, SocketLimits,
+    TaggedModLine, VariantSlot, character_rune_slots, compatible_build_item_slots,
+    compatible_item_slots, equipment_slots, first_equipped_slots, item_controls_meta,
+    item_craft_state, item_craft_state_with_data,
 };
 pub use jewels::{
     ApplyTimelessSeedRequest, TimelessConquerorOption, TimelessFallbackSnapshot,
@@ -80,9 +88,10 @@ pub(crate) use passive::{
 pub use sets::SharedItemSet;
 pub use sets::{
     ComparePowerCategories, ComparePowerCategory, ComparePowerReport, ComparePowerRow,
-    ComparePowerSnapshot, ComparedBuildList, ComparedItemPlace, LoadoutSelection, NamedLoadout,
-    SetKind, SpecRefund, SpecSwitch, TreeSpecRow, TreeSpecTooltip, named_loadouts,
-    set_display_title,
+    ComparePowerSnapshot, ComparedBuildList, ComparedItemPlace, LoadoutEdit, LoadoutSelection,
+    NamedLoadout, SetKind, SpecRefund, SpecSwitch, TreeSpecRow, TreeSpecTooltip, TreeVersionOption,
+    TreeVersions, loadout_spec_info, named_loadouts, older_tree_version, set_display_title,
+    tree_versions,
 };
 
 use crate::evaluate::active_spec;
@@ -157,6 +166,8 @@ pub struct AppState {
         Mutex<EvalCache<(u64, u64, crate::CalcsSkillTarget), Arc<crate::evaluate::Calculation>, 1>>,
     /// Builds of the Compare tab. They belong to the active build.
     compared: sets::ComparedBuilds,
+    /// The item that the Items tab shows and edits. It belongs to the active build.
+    display_item: Option<DisplayItem>,
 }
 
 /// Most buckets of an evaluation cache. One bucket holds the results of one key.
@@ -243,6 +254,7 @@ impl AppState {
             active_output: Mutex::new(EvalCache::new()),
             calcs_calculations: Mutex::new(EvalCache::new()),
             compared: sets::ComparedBuilds::new(),
+            display_item: None,
         }
     }
 
@@ -485,6 +497,7 @@ impl AppState {
         self.history.mark_clean(&doc);
         self.build = Some((doc, summary));
         self.compared.clear();
+        self.display_item = None;
         self.path_attribute = PassiveAttribute::default();
         self.build_generation = self.build_generation.wrapping_add(1);
         self.invalidate_eval_caches();

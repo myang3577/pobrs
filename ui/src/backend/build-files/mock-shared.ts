@@ -4,8 +4,8 @@
 /* oxlint-disable typescript/require-await */
 
 import type { BuildView, Game, SharedItem, SharedItemCommands } from "../types";
+import { addItem, itemNameFromRaw } from "../mock-build/item-pool";
 import type { SharedItemSetCommands } from "./item-sets/types";
-import { addItem } from "../mock-build/item-pool";
 import { createSharedItemSetMocks } from "./item-sets/mock";
 
 interface SharedItemMockContext {
@@ -48,7 +48,17 @@ function createSharedItemMocks({
         throw new Error(`item ${itemId} not found in the active build`);
       }
       lastId += ID_STEP;
-      items[game] = [...items[game], { id: lastId, raw: item.raw, title: item.title }];
+      items[game] = [...items[game], { id: lastId, name: item.name, raw: item.raw }];
+      return items[game];
+    },
+    shareItemText: async (rawText) => {
+      const trimmed = rawText.trim();
+      if (trimmed === "") {
+        throw new Error("item text is empty");
+      }
+      const { game } = requireBuild();
+      lastId += ID_STEP;
+      items[game] = [...items[game], { id: lastId, name: itemNameFromRaw(trimmed), raw: trimmed }];
       return items[game];
     },
   };

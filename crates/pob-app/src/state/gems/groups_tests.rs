@@ -1,4 +1,4 @@
-//! Tests for skill group reorder, duplicate, and paste edits with `main_socket_group` updates.
+//! Tests for skill group reorder and paste edits with `main_socket_group` updates.
 
 use std::fmt::Write as _;
 
@@ -119,51 +119,6 @@ fn move_rejects_indexes_outside_the_set_and_keeps_history() -> TestResult {
         AppState::new().move_skill_group(0, 0),
         Err(AppError::NoActiveBuild)
     ));
-    Ok(())
-}
-
-#[test]
-fn duplicate_inserts_a_user_copy_after_the_group() -> TestResult {
-    for game in [Game::Poe1, Game::Poe2] {
-        let mut state = state_with(&four_groups(game))?;
-        assert_eq!(state.duplicate_skill_group(0)?, 1);
-        assert_eq!(labels(&state)?, ["A", "A", "B", "C", "D"]);
-        assert_eq!(
-            main_group(&state)?,
-            3,
-            "main group B shifts down with the insert"
-        );
-        let groups = &doc(&state)?.skill_sets[0].groups;
-        assert_eq!(groups[0].gems, groups[1].gems);
-
-        assert_eq!(state.duplicate_skill_group(2)?, 3);
-        assert_eq!(labels(&state)?, ["A", "A", "B", "B", "C", "D"]);
-        assert_eq!(
-            main_group(&state)?,
-            3,
-            "the original group stays the main group"
-        );
-
-        undo_to_original(&mut state, 2)?;
-        assert!(matches!(
-            state.duplicate_skill_group(4),
-            Err(AppError::NotFound(_))
-        ));
-    }
-    Ok(())
-}
-
-#[test]
-fn duplicate_drops_the_item_source_and_imbued_support() -> TestResult {
-    let mut state = state_with(
-        r#"<PathOfBuilding><Build level="10" mainSocketGroup="1"/><Skills activeSkillSet="1"><SkillSet id="1"><Skill slot="Helmet" enabled="true" source="Item:1:Crown" imbuedSupport="Added Fire Damage"><Gem nameSpec="Fireball" level="20" quality="0" enabled="true" count="1"/></Skill></SkillSet></Skills></PathOfBuilding>"#,
-    )?;
-    state.duplicate_skill_group(0)?;
-    let groups = &doc(&state)?.skill_sets[0].groups;
-    assert_eq!(groups[1].slot.as_deref(), Some("Helmet"));
-    assert_eq!(groups[1].source, None);
-    assert_eq!(groups[1].imbued_support, None);
-    assert_eq!(groups[0].source.as_deref(), Some("Item:1:Crown"));
     Ok(())
 }
 

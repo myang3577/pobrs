@@ -6,10 +6,16 @@ use pob_data_gen::game_data::{ClusterJewelDef, ClusterJewelSkillDef, GameDataBun
 use pob_poe2::item::{LineFlag, parse_mod_line};
 use serde::{Deserialize, Serialize};
 
-use super::UNAVAILABLE_CLUSTER_SKILLS;
 use crate::AppError;
 use crate::state::items::craft::invalid;
 use crate::state::items::craft::text::CraftText;
+
+/// Legacy small cluster skills hidden by upstream `PoB` (`ItemsTab.lua`).
+const UNAVAILABLE_CLUSTER_SKILLS: [&str; 3] = [
+    "affliction_strength",
+    "affliction_dexterity",
+    "affliction_intelligence",
+];
 
 const SKILL_PROPERTY: &str = "Cluster Jewel Skill:";
 const GRANT_PREFIX: &str = "Added Small Passive Skills grant:";

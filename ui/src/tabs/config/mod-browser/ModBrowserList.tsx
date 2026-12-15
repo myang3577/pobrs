@@ -103,7 +103,6 @@ function ModBrowserList({
                   aria-selected={index === selectedIndex}
                   className="mod-browser-row"
                   style={{ height: `${ROW_HEIGHT}px`, top: `${index * ROW_HEIGHT}px` }}
-                  title={entry.sources.join("\n")}
                   onClick={() => {
                     onSelect(index);
                   }}

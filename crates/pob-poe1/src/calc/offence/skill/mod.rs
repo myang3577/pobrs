@@ -18,6 +18,7 @@ pub(in crate::calc) use weapons::main_hand;
 mod active_list;
 mod choices;
 mod copies;
+mod display_label;
 mod flags;
 mod gem_breakdown;
 mod gem_states;
@@ -30,6 +31,7 @@ mod weapons;
 
 pub use active_list::group_active_skill_entries;
 pub(in crate::calc) use active_list::group_active_skills;
+pub use display_label::group_display_label;
 pub use gem_states::gem_states;
 
 /// The actor that uses a skill.

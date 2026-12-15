@@ -23,8 +23,6 @@ pub(crate) mod passive;
 #[cfg(test)]
 mod passive_tests;
 pub(crate) mod sets;
-#[cfg(test)]
-mod skill_part_tests;
 pub(crate) mod skills;
 #[cfg(test)]
 mod skills_tests;
@@ -98,10 +96,6 @@ impl DesktopState {
         self.edit(|state| state.equip_custom_item(slot, raw_text))
     }
 
-    pub(crate) fn update_item_text(&self, slot: &str, raw_text: &str) -> Result<BuildView, String> {
-        self.edit(|state| state.update_item_text(slot, raw_text))
-    }
-
     pub(crate) fn unequip_slot(&self, slot: &str) -> Result<BuildView, String> {
         self.edit(|state| state.unequip_slot(slot))
     }
@@ -126,10 +120,17 @@ impl DesktopState {
         &self,
         group_index: usize,
         pick: &GemPick<'_>,
-        level: Option<u32>,
-        quality: Option<u32>,
     ) -> Result<BuildView, String> {
-        self.edit(|state| state.add_gem(group_index, pick, level, quality))
+        self.edit(|state| state.add_gem(group_index, pick))
+    }
+
+    pub(crate) fn replace_gem(
+        &self,
+        group_index: usize,
+        gem_index: usize,
+        pick: &GemPick<'_>,
+    ) -> Result<BuildView, String> {
+        self.edit(|state| state.replace_gem(group_index, gem_index, pick))
     }
 
     pub(crate) fn remove_gem(
@@ -138,15 +139,6 @@ impl DesktopState {
         gem_index: usize,
     ) -> Result<BuildView, String> {
         self.edit(|state| state.remove_gem(group_index, gem_index))
-    }
-
-    pub(crate) fn set_gem_skill_part(
-        &self,
-        group_index: usize,
-        gem_index: usize,
-        skill_part: u32,
-    ) -> Result<BuildView, String> {
-        self.edit(|state| state.set_gem_skill_part(group_index, gem_index, skill_part))
     }
 
     pub(crate) fn set_skill_group_full_dps(
@@ -263,18 +255,6 @@ pub(crate) async fn equip_custom_item(
 }
 
 #[tauri::command]
-pub(crate) async fn update_item_text(
-    slot: String,
-    raw_text: String,
-    state: State<'_, DesktopState>,
-) -> Result<BuildView, String> {
-    run_blocking(state, move |desktop| {
-        desktop.update_item_text(&slot, &raw_text)
-    })
-    .await
-}
-
-#[tauri::command]
 pub(crate) async fn unequip_slot(
     slot: String,
     state: State<'_, DesktopState>,
@@ -316,17 +296,42 @@ pub(crate) async fn add_gem(
     name_spec: String,
     gem_id: Option<String>,
     skill_id: Option<String>,
-    level: Option<u32>,
-    quality: Option<u32>,
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
-        let pick = GemPick {
-            name: &name_spec,
-            gem_id: gem_id.as_deref(),
-            skill_id: skill_id.as_deref(),
-        };
-        desktop.add_gem(group_index, &pick, level, quality)
+        desktop.add_gem(
+            group_index,
+            &gem_pick(&name_spec, gem_id.as_deref(), skill_id.as_deref()),
+        )
+    })
+    .await
+}
+
+/// The gem that a gem combobox picked, by its name and ids.
+const fn gem_pick<'a>(
+    name_spec: &'a str,
+    gem_id: Option<&'a str>,
+    skill_id: Option<&'a str>,
+) -> GemPick<'a> {
+    GemPick {
+        name: name_spec,
+        gem_id,
+        skill_id,
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn replace_gem(
+    group_index: usize,
+    gem_index: usize,
+    name_spec: String,
+    gem_id: Option<String>,
+    skill_id: Option<String>,
+    state: State<'_, DesktopState>,
+) -> Result<BuildView, String> {
+    run_blocking(state, move |desktop| {
+        let pick = gem_pick(&name_spec, gem_id.as_deref(), skill_id.as_deref());
+        desktop.replace_gem(group_index, gem_index, &pick)
     })
     .await
 }
@@ -339,19 +344,6 @@ pub(crate) async fn remove_gem(
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
         desktop.remove_gem(group_index, gem_index)
-    })
-    .await
-}
-
-#[tauri::command]
-pub(crate) async fn set_gem_skill_part(
-    group_index: usize,
-    gem_index: usize,
-    skill_part: u32,
-    state: State<'_, DesktopState>,
-) -> Result<BuildView, String> {
-    run_blocking(state, move |desktop| {
-        desktop.set_gem_skill_part(group_index, gem_index, skill_part)
     })
     .await
 }

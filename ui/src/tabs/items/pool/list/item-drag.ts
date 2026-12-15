@@ -1,42 +1,68 @@
-// A pool item that the user drags (upstream `ItemListControl` drags), and the targets that take
-// It: another row of the list moves it, and an equipment slot equips it.
+// Dragged items across the Items tab (pool, item databases, and shared items).
 
 // Drag events are mutable DOM types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import type { DragEvent } from "react";
+import type { Game } from "../../../../backend/types";
 
-/** The item of the current drag. Browsers hide drag data until the drop, so it is kept here. */
-interface DraggedItem {
-  readonly id: number;
-  /** The equipment slots that the item fits. */
-  readonly slots: readonly string[];
-}
+type DraggedItem =
+  | {
+      readonly kind: "pool";
+      readonly id: number;
+      readonly raw: string;
+      readonly slots: readonly string[];
+    }
+  | {
+      readonly kind: "catalog";
+      readonly game: Game;
+      readonly raw: string;
+      readonly baseName: string;
+      readonly itemType: string;
+      readonly defaultSlot: string | null;
+    }
+  | {
+      readonly kind: "shared";
+      readonly game: Game;
+      readonly id: number;
+      readonly raw: string;
+    };
 
 const ITEM_DRAG_TYPE = "application/x-pobrs-item";
 
 const current: { item: DraggedItem | undefined } = { item: undefined };
 
+function dragPayload(item: DraggedItem): string {
+  if (item.kind === "catalog") {
+    return item.raw;
+  }
+  return String(item.id);
+}
+
+function dropEffectFor(item: DraggedItem): "copy" | "move" {
+  if (item.kind === "pool") {
+    return "move";
+  }
+  return "copy";
+}
+
 /** Starts a drag of `item`. */
 function startItemDrag(event: DragEvent, item: DraggedItem): void {
   current.item = item;
-  event.dataTransfer.effectAllowed = "move";
+  event.dataTransfer.effectAllowed = "copyMove";
   // Some browsers start a drag only when it has data.
-  event.dataTransfer.setData(ITEM_DRAG_TYPE, String(item.id));
+  event.dataTransfer.setData(ITEM_DRAG_TYPE, dragPayload(item));
 }
 
 function endItemDrag(): void {
   current.item = undefined;
 }
 
-/**
- * Lets a target take the dragged item when `accepts` allows it. Returns the item, which the
- * `drop` handler then gets from `takeDraggedItem`.
- */
+/** Lets a target take the dragged item when `accepts` allows it. */
 function allowItemDrop(event: DragEvent, accepts: (item: DraggedItem) => boolean): void {
   if (current.item !== undefined && accepts(current.item)) {
     event.preventDefault();
-    event.dataTransfer.dropEffect = "move";
+    event.dataTransfer.dropEffect = dropEffectFor(current.item);
   }
 }
 

@@ -1,37 +1,8 @@
 -- Modifier lists of the crafting sources that upstream offers besides the item affix pools:
 -- essences, corruption, Scourge, eldritch implicits, veiled, delve, fossil, and incursion modifiers,
--- enchantments, and the PoE 2 equivalents. Returns a function `(game, src) -> list` of
+-- and the PoE 2 equivalents. Returns a function `(game, src) -> list` of
 -- `{ source = string, id = string, mod = table }` entries. Each `mod` has the fields of an
 -- upstream item modifier.
-
-local WEAPON_TYPES = {
-	"Bow", "Claw", "Dagger", "Staff", "Wand", "One Handed Axe", "One Handed Mace", "One Handed Sword",
-	"Sceptre", "Thrusting One Handed Sword", "Fishing Rod", "Two Handed Axe", "Two Handed Mace",
-	"Two Handed Sword",
-}
-
-local ENCHANTMENT_FILES = {
-	{ file = "EnchantmentHelmet", types = { "Helmet" } },
-	{ file = "EnchantmentBoots", types = { "Boots" } },
-	{ file = "EnchantmentGloves", types = { "Gloves" } },
-	{ file = "EnchantmentBelt", types = { "Belt" } },
-	{ file = "EnchantmentBody", types = { "Body Armour" } },
-	{ file = "EnchantmentWeapon", types = WEAPON_TYPES },
-	{ file = "EnchantmentFlask", types = { "Flask" } },
-}
-
-local ENCHANTMENT_LABELS = {
-	ENKINDLING = "Enkindling Orb",
-	INSTILLING = "Instilling Orb",
-	RUNESMITH = "Runecraft Bench",
-	HEIST = "Heist",
-	HARVEST = "Harvest",
-	DEDICATION = "Dedication to the Goddess",
-	ENDGAME = "Eternal Labyrinth",
-	MERCILESS = "Merciless Labyrinth",
-	CRUEL = "Cruel Labyrinth",
-	NORMAL = "Normal Labyrinth",
-}
 
 -- Modifiers that only the Well of Souls reveals.
 local DESECRATED_TAGS = { ulaman_mod = true, amanamu_mod = true, kurgal_mod = true, unveiled_mod = true }
@@ -104,45 +75,6 @@ local function add_essences(list, essences, find_mod)
 	end
 end
 
-local function add_enchantment(list, spec, skill, tier, entry, index)
-	local text = type(entry) == "table" and table.concat(entry, "/") or entry
-	local types = spec.types
-	if type(entry) == "table" then
-		types = sorted_keys(entry.types)
-	end
-	local mod = { type = "Enchant", affix = skill and (skill .. ", " .. ENCHANTMENT_LABELS[tier]) or ENCHANTMENT_LABELS[tier] }
-	for line in text:gmatch("[^/]+") do
-		mod[#mod + 1] = line
-	end
-	-- The strengths of one enchantment share a group.
-	mod.group = skill or text:gsub("%d+%.?%d*", "#")
-	list[#list + 1] = {
-		source = "enchantment",
-		id = table.concat({ spec.file, skill or "", tier, index }, ":"),
-		mod = restricted(mod, types),
-	}
-end
-
-local function add_enchantments(list, src)
-	for _, spec in ipairs(ENCHANTMENT_FILES) do
-		local tbl = load(src, spec.file)
-		local function add_tiers(skill, tiers)
-			for _, tier in ipairs(sorted_keys(tiers)) do
-				for index, entry in ipairs(tiers[tier]) do
-					add_enchantment(list, spec, skill, tier, entry, index)
-				end
-			end
-		end
-		if ENCHANTMENT_LABELS[next(tbl)] then
-			add_tiers(nil, tbl)
-		else
-			for _, skill in ipairs(sorted_keys(tbl)) do
-				add_tiers(skill, tbl[skill])
-			end
-		end
-	end
-end
-
 -- The corruption modifiers of the unique helmet Glimpse of Chaos, which upstream offers for all
 -- helmets.
 local function add_glimpse_of_chaos(list, mods, is_special)
@@ -196,7 +128,6 @@ local function poe1_sources(src)
 	add_all(list, "synthesis", load(src, "ModSynthesis"), function(mod)
 		return with(mod, { weightKey = {}, weightVal = {} })
 	end)
-	add_enchantments(list, src)
 	return list
 end
 

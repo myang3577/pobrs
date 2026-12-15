@@ -287,11 +287,19 @@ fn apply_mid_range(game: Game, line: &str) -> String {
     }
 }
 
-fn affix_source_label(source: AffixSource) -> Option<&'static str> {
-    match source {
-        AffixSource::Master => Some("Crafted mod"),
-        AffixSource::Veiled | AffixSource::Desecrated => Some("Veiled mod"),
-        AffixSource::ClusterJewel | AffixSource::Enchantment => None,
+/// Returns the source label of an affix pool, or `None` for the pools that upstream does not
+/// list. Essences and Liquid Emotions are modifiers of `ModExplicit.lua` (`PoE` 1) and
+/// `ModJewel.lua` (`PoE` 2), which upstream lists.
+fn affix_source_label(game: Game, source: AffixSource) -> Option<&'static str> {
+    match (game, source) {
+        (_, AffixSource::ClusterJewel | AffixSource::Necropolis)
+        // `PoE` 2 skips `itemMods.Item` (`ModItem.lua`), the source of its essences.
+        | (
+            Game::Poe2,
+            AffixSource::Explicit | AffixSource::RuneInfluenced | AffixSource::Essence,
+        ) => None,
+        (_, AffixSource::Master) => Some("Crafted mod"),
+        (_, AffixSource::Veiled) => Some("Veiled mod"),
         _ => Some("Item mod"),
     }
 }
@@ -311,7 +319,7 @@ fn collect_item_mods(game: Game, data: &GameDataBundle, set: &mut HashMap<String
         add_mod_line(set, ranged, source, *supported);
     };
     for affix in &data.item_affixes {
-        let Some(source) = affix_source_label(affix.source) else {
+        let Some(source) = affix_source_label(game, affix.source) else {
             continue;
         };
         for line in &affix.lines {

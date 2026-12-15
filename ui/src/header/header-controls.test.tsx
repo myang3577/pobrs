@@ -9,7 +9,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { CopyButton } from "./CopyButton";
 import type { JSX } from "react";
 import { Modal } from "./modals/Modal";
-import { NewBuildButton } from "./NewBuildButton";
 import { UnsavedChangesModal } from "./modals/UnsavedChangesModal";
 
 afterEach(() => {
@@ -18,14 +17,7 @@ afterEach(() => {
   Reflect.deleteProperty(document, "execCommand");
 });
 
-describe("newBuildButton and unsavedChangesModal", () => {
-  it("invokes onNewBuild directly when clicked", () => {
-    const onNewBuild = vi.fn<() => void>();
-    render(<NewBuildButton onNewBuild={onNewBuild} />);
-    fireEvent.click(screen.getByRole("button", { name: "New Build" }));
-    expect(onNewBuild).toHaveBeenCalledExactlyOnceWith();
-  });
-
+describe("unsavedChangesModal", () => {
   it("names the active build or Untitled and invokes save, discard, or cancel", () => {
     const onSave = vi.fn<() => void>();
     const onDiscard = vi.fn<() => void>();

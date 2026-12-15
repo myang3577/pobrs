@@ -2,6 +2,7 @@
 /* oxlint-disable eslint/no-magic-numbers, unicorn/no-null */
 
 import type { BuildView, Game, GemView, SkillGroupView, UpdateSkillGroupInput } from "../types";
+import { mockGemPartCount } from "./gems";
 import { mockWeaponSets } from "./gems/weapon-sets";
 
 const VAAL_PREFIX = "Vaal ";
@@ -18,25 +19,49 @@ function activeEntriesForGem(gem: GemView, index: number): readonly ActiveGemEnt
   }
   if (gem.name_spec.startsWith(VAAL_PREFIX)) {
     return [
-      { gemIndex: index, name: gem.name_spec, partCount: gem.part_count },
-      { gemIndex: index, name: gem.name_spec.slice(VAAL_PREFIX.length), partCount: gem.part_count },
+      { gemIndex: index, name: gem.name_spec, partCount: mockGemPartCount(gem.name_spec) },
+      {
+        gemIndex: index,
+        name: gem.name_spec.slice(VAAL_PREFIX.length),
+        partCount: mockGemPartCount(gem.name_spec),
+      },
     ];
   }
-  return [{ gemIndex: index, name: gem.name_spec, partCount: gem.part_count }];
+  return [{ gemIndex: index, name: gem.name_spec, partCount: mockGemPartCount(gem.name_spec) }];
+}
+
+const NO_ACTIVE_SKILLS = "<No active skills>";
+
+/** The user label, else one name per enabled active gem, as the desktop `display_label`. */
+function mockDisplayLabel(label: string | null, gems: readonly GemView[]): string {
+  const userLabel = label?.trim() ?? "";
+  if (userLabel !== "") {
+    return userLabel;
+  }
+  const names = gems.filter((gem) => gem.enabled && !gem.is_support).map((gem) => gem.name_spec);
+  if (names.length === 0) {
+    return NO_ACTIVE_SKILLS;
+  }
+  return names.join(", ");
 }
 
 /**
- * Computes ordered enabled active skill names for the mock backend (including Vaal pair), and
- * the index of the gem that grants each one.
+ * Computes ordered enabled active skill names for the mock backend (including Vaal pair), the
+ * index of the gem that grants each one, and the display label of the group.
  */
-function mockActiveSkills(
+function mockGroupSkills(
+  label: string | null,
   gems: readonly GemView[],
-): Pick<SkillGroupView, "active_skill_gems" | "active_skill_part_counts" | "active_skills"> {
+): Pick<
+  SkillGroupView,
+  "active_skill_gems" | "active_skill_part_counts" | "active_skills" | "display_label"
+> {
   const entries = gems.flatMap((gem, index) => activeEntriesForGem(gem, index));
   return {
     active_skill_gems: entries.map((entry) => entry.gemIndex),
     active_skill_part_counts: entries.map((entry) => entry.partCount),
     active_skills: entries.map((entry) => entry.name),
+    display_label: mockDisplayLabel(label, gems),
   };
 }
 
@@ -47,15 +72,12 @@ function demoGem(nameSpec: string, isSupport: boolean, quality: number): GemView
     corruption: null,
     count: 1,
     enabled: !isSupport,
+    err_msg: null,
     is_granted: false,
     is_support: isSupport,
     level: 20,
     name_spec: nameSpec,
-    part_count: 0,
     quality,
-    skill_mine_count: null,
-    skill_part: null,
-    skill_stage_count: null,
     vaal_skills: [],
   };
 }
@@ -83,21 +105,21 @@ function demoSkillGroups(game: Game, evaluated: boolean): readonly SkillGroupVie
   const gems = [demoGem("Cleave", false, 20), demoGem("Melee Physical Damage", true, 0)];
   return [
     {
-      ...mockActiveSkills(gems),
+      ...mockGroupSkills("Main", gems),
       ...demoSpirit(game, evaluated),
-      display_label: "Main",
       enabled: true,
       gems,
       granted_by: null,
       group_count: null,
       imbued_support: null,
       include_in_full_dps: false,
-      is_persistent_buff: false,
+      item_sockets: null,
       label: "Main",
       main_active_skill: 1,
       main_active_skill_calcs: 1,
       optimise_sockets: "hidden",
       slot: "Weapon 1",
+      socket_matches: [],
       source: null,
       weapon_sets: mockWeaponSets(game),
     },
@@ -198,19 +220,6 @@ function resolveNextLabel(current: string | null, label: string | null | undefin
   return trimmedOrNull(label);
 }
 
-function computeDisplayLabel(label: string | null, gems: SkillGroupView["gems"]): string {
-  if (label !== null && label.trim() !== "") {
-    return label;
-  }
-  const active = gems
-    .filter((gem) => gem.enabled && !gem.is_support && gem.name_spec !== "")
-    .map((gem) => gem.name_spec);
-  if (active.length > 0) {
-    return active.join(", ");
-  }
-  return "<No active skills>";
-}
-
 function applySkillGroupPatch(
   build: BuildView,
   group: SkillGroupView,
@@ -224,7 +233,7 @@ function applySkillGroupPatch(
   const nextLabel = resolveNextLabel(group.label, input.label);
   return {
     ...group,
-    display_label: computeDisplayLabel(nextLabel, group.gems),
+    display_label: mockDisplayLabel(nextLabel, group.gems),
     group_count: resolveOptionalField(group.group_count, input.groupCount),
     imbued_support: nextImbued,
     label: nextLabel,
@@ -277,4 +286,4 @@ function setImbuedSupport(
 }
 
 export { initialPoe2Fields, mockWeaponSets } from "./gems/weapon-sets";
-export { demoSkillGroups, mockActiveSkills, setImbuedSupport, updateGroup, updateSkillGroup };
+export { demoSkillGroups, mockGroupSkills, setImbuedSupport, updateGroup, updateSkillGroup };

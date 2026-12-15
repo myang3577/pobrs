@@ -51,20 +51,23 @@ test("lists the buffs, combat buffs, and curses of the calculation mode", async 
   await expect(details).not.toContainText("Aura and Buff Skills:");
 });
 
-test("opens expanded breakdowns and supports Sidebar click-to-breakdown navigation", async ({
+test("pins a sidebar breakdown in place and opens expanded breakdowns in Calcs", async ({
   page,
 }) => {
   await openBuildOnTab(page, "Skills");
   await page.getByLabel("Include Main in Full DPS").check();
 
-  // Click a Sidebar stat to jump straight to Calcs and open its breakdown.
+  // A click on a sidebar stat pins its breakdown beside the sidebar, on the same tab.
   const sidebar = page.getByRole("complementary", { name: "Build stats" });
-  await sidebar.getByRole("button", { name: "Effective Hit Pool" }).click();
+  await sidebar.locator('.stat-row[data-stat="TotalEHP"]').getByRole("button").click();
+  const pinned = page.getByRole("region", { name: "Effective Hit Pool breakdown" });
+  await expect(pinned).toHaveAttribute("data-pinned", "true");
+  await expect(page.getByRole("tab", { name: "Skills" })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Escape");
+  await expect(pinned).toBeHidden();
 
-  await expect(page.getByRole("tab", { name: "Calcs" })).toHaveAttribute("aria-selected", "true");
+  await openTab(page, "Calcs");
   const breakdown = page.getByRole("region", { name: "Stat Breakdown" });
-  await expect(breakdown).toBeVisible();
-  await expect(breakdown).toContainText("Total EHP");
 
   const damageTaken = page.getByRole("region", { name: "Damage Taken" });
   await damageTaken.getByRole("button", { name: /^Physical Max Hit/u }).click();
@@ -116,12 +119,19 @@ test("collapses sections and selects the calculation mode", async ({ page }) => 
 
 test("tracks Calcs skill selection in unsaved build state", async ({ page }) => {
   await openBuildOnTab(page, "Skills");
-  await page.getByLabel("New group label").fill("Secondary");
-  await page.getByRole("button", { name: "+ Add Skill Group" }).click();
-  await page.getByLabel("Gem name for Secondary").fill("Arc");
-  await page.getByRole("button", { name: "+ Add Gem" }).last().click();
-  await page.getByLabel("Gem name for Secondary").fill("Fireball");
-  await page.getByRole("button", { name: "+ Add Gem" }).last().click();
+  await page.getByLabel("Include Main in Full DPS").check();
+  await page.getByRole("button", { exact: true, name: "New" }).click();
+  const labelInput = page.getByLabel("Label of <No active skills>");
+  await labelInput.fill("Secondary");
+  await labelInput.press("Enter");
+  const newGem = page.getByRole("combobox", { name: "Gem name for Secondary" });
+  await newGem.fill("Arc");
+  await newGem.press("Enter");
+  await expect(page.getByRole("combobox", { name: "Gem name of Arc" })).toBeVisible();
+  await newGem.fill("Fireball");
+  await newGem.press("Enter");
+  await expect(page.getByRole("combobox", { name: "Gem name of Fireball" })).toBeVisible();
+  await page.getByLabel("Include Secondary in Full DPS").check();
 
   await saveBuildAs(page, "calcs-skill-clean");
   await expect(page.getByText("Unsaved changes")).toBeHidden();
@@ -133,7 +143,7 @@ test("tracks Calcs skill selection in unsaved build state", async ({ page }) => 
   const skillPicker = page.getByLabel("Socket Group");
   await expect(skillPicker).toHaveValue("0");
   await skillPicker.selectOption("1");
-  await expect(page.getByLabel("Active Skill")).toBeVisible();
+  await expect(page.getByLabel("Active Skill", { exact: true })).toBeVisible();
   await expect(page.getByText("Unsaved changes")).toBeVisible();
   await skillPicker.selectOption("0");
   await expect(page.getByText("Unsaved changes")).toBeHidden();

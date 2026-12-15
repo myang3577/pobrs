@@ -72,7 +72,10 @@ impl AppState {
         self.sync_granted_groups();
     }
 
-    fn group_ref(&self, group_index: usize) -> Result<(&BuildDocument, &SkillGroup), AppError> {
+    pub(super) fn group_ref(
+        &self,
+        group_index: usize,
+    ) -> Result<(&BuildDocument, &SkillGroup), AppError> {
         let doc = self.active_build_ref()?;
         let group = active_skill_set_ref(doc)
             .and_then(|set| set.groups.get(group_index))

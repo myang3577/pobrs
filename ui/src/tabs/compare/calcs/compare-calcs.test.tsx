@@ -73,7 +73,7 @@ async function openPoe2CalcsView(): Promise<void> {
   await loadData("PoE 2");
   await importBuild(POE2_XML);
   chooseImportMode("comparison");
-  submitImport(POE2_XML);
+  await submitImport(POE2_XML);
   await screen.findByRole("group", { name: "Compared build sets" });
   const views = screen.getByRole("tablist", { name: "Compare views" });
   fireEvent.click(within(views).getByRole("tab", { name: "Calcs" }));

@@ -18,6 +18,11 @@ interface SpecCompareOverlay {
   readonly movedNodes: ReadonlySet<number>;
   /** Nodes that both specs allocate, with another mastery effect or another jewel. */
   readonly changedNodes: ReadonlySet<number>;
+  /**
+   * The mastery effect of the compared spec by node, where it allocates another effect or a
+   * mastery that the active spec lacks. Node tooltips show it.
+   */
+  readonly comparedMasteries: ReadonlyMap<number, number>;
 }
 
 const REFUND_COLOR = "#ff4d4f";

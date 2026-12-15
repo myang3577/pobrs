@@ -11,6 +11,7 @@ import type { IpcClient } from "../../../backend/types";
 import { compareWithChanged } from "../test-helpers";
 import { demoBuild } from "../../../backend/mock-demo";
 import { equipmentRows } from "./item-rows";
+import { saveSlotItemText } from "../../../testing/fixtures/display-item";
 
 const LOOP = "Rarity: RARE\nGale Loop\nSteel Ring\n+20 to Strength\n+5 to Dexterity";
 const JEWEL = "Rarity: UNIQUE\nLioneye's Fall\nViridian Jewel\nRadius: Medium\n+1 to Strength";
@@ -29,7 +30,7 @@ async function itemCount(client: IpcClient): Promise<number> {
 
 async function openItems(): Promise<IpcClient> {
   const client = await renderLoadedPoe1();
-  await compareWithChanged(client, async (changed) => changed.updateItemText("Ring 1", LOOP));
+  await compareWithChanged(client, async (changed) => saveSlotItemText(changed, "Ring 1", LOOP));
   const views = screen.getByRole("tablist", { name: "Compare views" });
   fireEvent.click(within(views).getByRole("tab", { name: "Items" }));
   return client;

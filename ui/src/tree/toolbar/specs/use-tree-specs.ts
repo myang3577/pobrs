@@ -1,20 +1,15 @@
-import type {
-  IpcClient,
-  NamedSetSummary,
-  TreeGraphView,
-  TreeSpecDiff,
-} from "../../../backend/types";
+import type { IpcClient, TreeSpecDiff, TreeSpecSummary } from "../../../backend/types";
 import type { SpecManager } from "./use-spec-manager";
-import type { TreeBarExtrasProps } from "../../overlay/tools/tree-bar-extras";
+import type { TreeBarControlsProps } from "../../overlay/tools/tree-bar-controls";
 import { useSpecCompare } from "../../overlay/tools/use-spec-compare";
 import { useSpecManager } from "./use-spec-manager";
 
-const NO_SPECS: readonly NamedSetSummary[] = [];
+const NO_SPECS: readonly TreeSpecSummary[] = [];
 const DEFAULT_SPEC_INDEX = 1;
 const INITIAL_VERSION = 0;
 
 interface TreeSpecsInput extends Pick<
-  TreeBarExtrasProps,
+  TreeBarControlsProps,
   "buildGeneration" | "buildRevision" | "compareTreeSpecs" | "specs"
 > {
   readonly listTreeSpecRows?: IpcClient["listTreeSpecRows"] | undefined;
@@ -28,7 +23,7 @@ interface TreeSpecs {
 }
 
 /** The spec compare and the spec manager of the Tree tab. */
-function useTreeSpecs(input: TreeSpecsInput, tree: TreeGraphView | undefined): TreeSpecs {
+function useTreeSpecs(input: TreeSpecsInput): TreeSpecs {
   const { specs } = input;
   const buildGeneration = input.buildGeneration ?? INITIAL_VERSION;
   const buildRevision = input.buildRevision ?? INITIAL_VERSION;
@@ -39,7 +34,6 @@ function useTreeSpecs(input: TreeSpecsInput, tree: TreeGraphView | undefined): T
     compareTreeSpecs: input.compareTreeSpecs,
     externalDiff: input.compareDiff,
     sets: specs?.sets ?? NO_SPECS,
-    tree,
   });
   const manager = useSpecManager(
     specs,

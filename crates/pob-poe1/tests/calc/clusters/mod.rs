@@ -1,6 +1,7 @@
 //! Cluster jewel subgraphs, adorned scaling, and cluster descriptor parsing.
 
 mod layout;
+mod positions;
 
 use pob_data_gen::game_data::GameDataBundle;
 use pob_poe1::calc::calculate_build;

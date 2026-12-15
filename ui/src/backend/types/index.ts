@@ -3,10 +3,8 @@
 
 import type {
   AddGemInput,
-  GemOption,
   GemOptions,
-  GemRankingResult,
-  RankGemsInput,
+  ReplaceGemInput,
   SkillChoices,
   SkillGroupView,
   UpdateGemInput,
@@ -20,11 +18,13 @@ import type {
   PassiveAttribute,
   PassiveTreeAnnotations,
   TreeGraphView,
+  TreeVersions,
 } from "./tree";
 import type {
   BaseItemOption,
   BuildItemView,
   CharacterRuneSlot,
+  DisplayItemView,
   ItemCardContent,
   ItemCraftPatch,
   ItemView,
@@ -38,15 +38,15 @@ import type {
 import type {
   CalcsInspectView,
   CalcsSkillTarget,
+  CellBreakdown,
   FullDpsSkillRow,
   SidebarView,
   StatBreakdown,
 } from "./calcs";
-import type { ClusterJewelAffixPool, ClusterJewelCatalog, ClusterJewelCraftSpec } from "./affixes";
 import type {
   ComparedItem,
   ItemComparison,
-  ItemDiffPreview,
+  LoadoutEdit,
   LoadoutSelection,
   NamedLoadout,
   NodeDiffPreview,
@@ -63,7 +63,7 @@ import type {
   ModBrowserEntry,
   PartyView,
 } from "./config";
-import type { ImportBuild, SavedViewState } from "./build-files";
+import type { ExportedBuild, ImportBuild, SavedViewState } from "./build-files";
 import type { GameAssetManifest } from "./assets";
 import type { TopicCommands } from "./commands";
 
@@ -89,6 +89,8 @@ interface BuildSummary {
 /** Snapshot of unified application state. */
 interface AppStatus {
   readonly active_game: Game;
+  /** Desktop application version reported by the backend. */
+  readonly app_version: string;
   readonly poe1: GameInfo;
   readonly poe2: GameInfo;
   readonly loaded_games: readonly Game[];
@@ -113,12 +115,6 @@ interface RestoreError {
 /** Numeric stats. Non-finite values arrive as `null`, as JSON has no form for them. */
 type StatMap = Readonly<Record<string, number | null>>;
 
-/** The active build as PoB XML and as a share code. */
-interface ExportedBuild {
-  readonly xml: string;
-  readonly share_code: string;
-}
-
 /** Which set collection a set-management operation targets. */
 type SetKind = "config_set" | "item_set" | "skill_set" | "tree_spec";
 
@@ -127,6 +123,20 @@ interface NamedSetSummary {
   /** Set ID. For tree specs, the 1-based position. */
   readonly id: number;
   readonly title: string;
+}
+
+/** One passive tree spec, as upstream `TreeTab:GetSpecList` lists it. */
+interface TreeSpecSummary extends NamedSetSummary {
+  /**
+   * Display of the tree version when the spec does not use the target tree. Upstream shows it
+   * before the title as `[version] `. `null` for the target tree or without game data.
+   */
+  readonly older_version: string | null;
+}
+
+/** One selectable item set of a build, with its equipped slot lines for tooltips. */
+interface ItemSetSummary extends NamedSetSummary {
+  readonly slots: readonly string[];
 }
 
 /** Everything the UI shows about the active build. */
@@ -178,6 +188,8 @@ interface BuildView {
   readonly all_items: readonly BuildItemView[];
   /** Computed content of the card of each item, by item ID. */
   readonly item_cards: Readonly<Record<string, ItemCardContent>>;
+  /** The item that the Items tab shows and edits, if any. */
+  readonly display_item: DisplayItemView | null;
   /** Rune slots of the character. Empty when the build has none. */
   readonly equipment_slots: readonly string[];
   readonly character_runes: readonly CharacterRuneSlot[];
@@ -217,10 +229,12 @@ interface BuildView {
   /** Positioned cluster jewel nodes and edges for `PoE` 1 builds (empty for `PoE` 2). */
   readonly cluster_graph: ClusterGraphView;
   readonly tree_annotations: PassiveTreeAnnotations;
-  readonly tree_specs: readonly NamedSetSummary[];
+  readonly tree_specs: readonly TreeSpecSummary[];
   /** 1-based position of the active tree spec. */
   readonly active_spec: number;
-  readonly item_sets: readonly NamedSetSummary[];
+  readonly item_sets: readonly ItemSetSummary[];
+  /** Occupied slots and their item IDs, by item set ID. */
+  readonly item_set_slots: Readonly<Record<number, Readonly<Record<string, number>>>>;
   readonly active_item_set: number;
   /** Active weapon set of the active item set (`1`, `2`, or `3`). */
   readonly weapon_set: number;
@@ -237,17 +251,8 @@ interface BuildView {
   readonly is_dirty: boolean;
   /** Passive tree version of the active spec. A change means the tree graph must reload. */
   readonly tree_version: string | null;
-}
-
-/** Result of `import_build`. */
-interface BuildImportSummary {
-  readonly game: Game;
-  readonly class_name: string | null;
-  readonly ascend_class_name: string | null;
-  readonly level: number;
-  readonly evaluated: boolean;
-  readonly stats: StatMap;
-  readonly warnings: readonly string[];
+  /** The tree versions of the version drop-down. `null` without game data. */
+  readonly tree_versions: TreeVersions | null;
 }
 
 /** Parameters for `duplicateSet`. */
@@ -256,12 +261,6 @@ interface DuplicateSetInput {
   readonly setId: number;
   readonly title: string | null;
   readonly activate: boolean;
-}
-
-/** Request for a native OS directory or XML file picker dialog. */
-interface PickRequest {
-  readonly kind: "directory" | "open-xml" | "save-xml";
-  readonly title: string;
 }
 
 /** Typed client for the Tauri commands. */
@@ -278,6 +277,11 @@ interface IpcClient extends TopicCommands {
    * `target` calculates the stat with another main skill without changing the build.
    */
   getStatBreakdown: (stat: string, target?: CalcsSkillTarget) => Promise<StatBreakdown | undefined>;
+  /**
+   * The breakdown that the sidebar shows for the stat with the breakdown `key`: that of its Calcs
+   * cell. `undefined` when the build has none.
+   */
+  getSidebarBreakdown: (key: string) => Promise<CellBreakdown | undefined>;
   /** Calculates the build with the main skill of `target` without changing the build. */
   inspectCalcs: (target: CalcsSkillTarget, cell?: string) => Promise<CalcsInspectView>;
   getTreeViewportData: (game: Game) => Promise<TreeGraphView | undefined>;
@@ -289,6 +293,8 @@ interface IpcClient extends TopicCommands {
   /** Lists the templates of rare items of a game. */
   listRares: (game: Game) => Promise<readonly RareItemOption[]>;
   listUniques: (game: Game) => Promise<readonly UniqueItemOption[]>;
+  /** Lists the `PoE` 1 Viscera items. Empty for `PoE` 2 or when its data is not loaded. */
+  listViscera: (game: Game) => Promise<readonly RareItemOption[]>;
   /** The best change of `stat` for each item text, in each slot that it fits or only in `slot`. */
   rankItems: (
     stat: string,
@@ -307,8 +313,6 @@ interface IpcClient extends TopicCommands {
   /** The stat change of toggling the custom modifier block at `index` to `enabled`. */
   previewCustomModBlock: (index: number, enabled: boolean) => Promise<readonly StatDelta[]>;
   listRunes: (game: Game) => Promise<readonly RuneOption[]>;
-  /** The gems of the game, sorted by name. Empty when its data is not loaded. */
-  listGems: (game: Game) => Promise<readonly GemOption[]>;
   /** The edit commands return the updated build view, calculated again. */
   togglePassiveNode: (nodeId: number, weaponSet: AllocMode) => Promise<BuildView>;
   /** Unallocates all nodes except the class starts in one undoable edit. */
@@ -333,8 +337,6 @@ interface IpcClient extends TopicCommands {
   importTreeUrl: (url: string, title: string) => Promise<BuildView>;
   /** Compares two passive tree specs of the active build by 1-based position. */
   compareTreeSpecs: (baseSpecIndex: number, targetSpecIndex: number) => Promise<TreeSpecDiff>;
-  /** The stat change of adding each compatible support gem to a skill group. */
-  rankGems: (input: RankGemsInput) => Promise<GemRankingResult>;
   /** Replaces the active build with a clean level 1 build of the game. */
   newBuild: (game: Game) => Promise<BuildView>;
   setMainSocketGroup: (mainSocketGroup: number) => Promise<BuildView>;
@@ -347,6 +349,8 @@ interface IpcClient extends TopicCommands {
   setActiveConfigSet: (setId: number) => Promise<BuildView>;
   /** Selects the tree spec and item, skill, and config sets in one undoable edit. */
   switchLoadout: (selection: LoadoutSelection) => Promise<BuildView>;
+  /** Creates, renames, copies, customizes, deletes, or reorders a loadout in one undoable edit. */
+  editLoadout: (edit: LoadoutEdit) => Promise<BuildView>;
   createSet: (kind: SetKind, title: string | null, activate: boolean) => Promise<BuildView>;
   duplicateSet: (input: DuplicateSetInput) => Promise<BuildView>;
   renameSet: (kind: SetKind, setId: number, title: string) => Promise<BuildView>;
@@ -354,20 +358,23 @@ interface IpcClient extends TopicCommands {
   /** Moves a tree spec or set between two 1-based positions. The active one stays active. */
   moveSet: (kind: SetKind, from: number, to: number) => Promise<BuildView>;
   equipCustomItem: (slot: string, rawText: string) => Promise<BuildView>;
-  updateItemText: (slot: string, rawText: string) => Promise<BuildView>;
+  /** Shows a copy of build item `itemId` as the display item of the Items tab. */
+  openBuildItem: (itemId: number) => Promise<BuildView>;
+  /** Shows the new item `rawText` as the display item of the Items tab. */
+  openItemText: (rawText: string) => Promise<BuildView>;
+  /** Replaces the text of the display item. It keeps the build item that it saves to. */
+  setDisplayItemText: (rawText: string) => Promise<BuildView>;
+  /** Hides the display item without a change to the build. */
+  closeDisplayItem: () => Promise<BuildView>;
+  /** Writes the display item to the build (Save or Add to build) and hides it. */
+  saveDisplayItem: () => Promise<BuildView>;
   unequipSlot: (slot: string) => Promise<BuildView>;
   /** Stat changes of an item in each place that it fits, or only in `slot`. */
   compareItem: (item: ComparedItem, slot: string | null) => Promise<readonly ItemComparison[]>;
   /** Computed card content of item text. */
   itemCard: (rawText: string) => Promise<ItemCardContent>;
-  /** Non-mutating headline stat diff preview for equipping `rawText` into `slot`. */
-  previewEquipItem: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
-  /** Non-mutating headline stat diff preview for updating the equipped item in `slot` in place. */
-  previewUpdateItemText: (slot: string, rawText: string) => Promise<ItemDiffPreview>;
   /** Adds an unequipped item or tree jewel to the build item pool. */
   addItem: (rawText: string) => Promise<BuildView>;
-  /** Updates the raw text of any build item by ID in place. */
-  updateItemById: (itemId: number, rawText: string) => Promise<BuildView>;
   /** Deletes a build item by ID, clearing any slot or jewel socket references. */
   deleteItem: (itemId: number) => Promise<BuildView>;
   deleteItems: (itemIds: readonly number[]) => Promise<BuildView>;
@@ -383,24 +390,18 @@ interface IpcClient extends TopicCommands {
   setItemModRange: (itemId: number, lineId: number, value: number) => Promise<BuildView>;
   /** Applies a structured crafting patch to an equipped or pool item by ID. */
   updateItemCraft: (itemId: number, patch: ItemCraftPatch) => Promise<BuildView>;
-  /** Returns the `PoE` 1 cluster jewel sizes, node ranges, and enchantment skills catalog. */
-  clusterJewelCatalog: () => Promise<ClusterJewelCatalog>;
-  /** Returns rollable notables and small-passive prefix/suffix groups for a cluster jewel skill. */
-  clusterJewelAffixes: (baseName: string, skillId: string) => Promise<ClusterJewelAffixPool>;
-  /** Crafts a `PoE` 1 cluster jewel into the item pool and optionally sockets it into the tree. */
-  craftClusterJewel: (spec: ClusterJewelCraftSpec) => Promise<BuildView>;
   /** Equips an existing pool item into `slot` of the active item set. */
   equipPoolItem: (itemId: number, slot: string) => Promise<BuildView>;
-  /** Duplicates an item in the build as a new unequipped pool item. */
-  duplicatePoolItem: (itemId: number) => Promise<BuildView>;
+  /** Sorts the build's item list by primary slot, equipped status, and item name. */
+  sortItemList: () => Promise<BuildView>;
   addSkillGroup: (label: string | null, slot: string | null) => Promise<BuildView>;
   removeSkillGroup: (groupIndex: number) => Promise<BuildView>;
   addGem: (input: AddGemInput) => Promise<BuildView>;
+  /** Replaces a gem of a group with another gem. It keeps the quality, count, and states. */
+  replaceGem: (input: ReplaceGemInput) => Promise<BuildView>;
   removeGem: (groupIndex: number, gemIndex: number) => Promise<BuildView>;
   updateGem: (input: UpdateGemInput) => Promise<BuildView>;
   updateSkillGroup: (input: UpdateSkillGroupInput) => Promise<BuildView>;
-  /** Selects the 1-based skill part of a multi-part skill gem. */
-  setGemSkillPart: (groupIndex: number, gemIndex: number, skillPart: number) => Promise<BuildView>;
   setSkillGroupFullDps: (groupIndex: number, includeInFullDps: boolean) => Promise<BuildView>;
   /** Sets or clears (`null`) the imbued support of a slotted PoE 1 skill group. */
   setImbuedSupport: (groupIndex: number, imbuedSupport: string | null) => Promise<BuildView>;
@@ -420,16 +421,15 @@ interface IpcClient extends TopicCommands {
 
 export type {
   AppStatus,
-  BuildImportSummary,
   BuildSummary,
   BuildView,
   DuplicateSetInput,
-  ExportedBuild,
   Game,
   GameInfo,
   IpcClient,
+  ItemSetSummary,
   NamedSetSummary,
-  PickRequest,
+  TreeSpecSummary,
   RestoreError,
   SetKind,
   StatMap,
@@ -449,6 +449,7 @@ export type {
   GemDiff,
   ItemDiffSummary,
   ItemSlotDiff,
+  LoadoutEdit,
   LoadoutSelection,
   MasteryChange,
   NamedLoadout,
@@ -495,11 +496,14 @@ export type {
   GemOption,
   GemView,
   RankGemsInput,
+  ReplaceGemInput,
   GemRankEntry,
   GemRankStat,
   GemRankingResult,
   GroupGemStates,
+  ItemSockets,
   OptimiseSockets,
+  SkillEditPreview,
   SkillGroupView,
   UpdateGemInput,
   UpdateSkillGroupInput,
@@ -508,8 +512,10 @@ export type {
   AltVariantControl,
   BaseItemOption,
   BuildItemView,
+  DisplayItemView,
   CharacterRuneOption,
   CharacterRuneSlot,
+  EquippedSlot,
   ItemCardContent,
   ItemCardLine,
   ItemControlsMeta,
@@ -518,20 +524,42 @@ export type {
   ItemRollableMod,
   ItemView,
   FoulbornMod,
+  ClusterNotablePlace,
+  ClusterNotablePosition,
   ItemClusterState,
   JewelItemView,
-  ModLineTag,
   RareItemOption,
   RuneOption,
   RuneSlotOption,
+  SocketLimits,
   TaggedModLine,
   TreeJewelSocketView,
   UniqueItemOption,
   VariantOption,
   VariantSlot,
+  AddImplicitRequest,
+  CorruptItemRequest,
+  CorruptModOption,
+  CorruptMode,
+  CorruptRollRangeLine,
+  CorruptSourceOptions,
+  EnchantmentSkillGroup,
+  EnchantmentSourceEntry,
+  ImplicitGroupOption,
+  ImplicitModOption,
+  ImplicitSourceId,
+  ImplicitSourceOptions,
+  ItemCorruptOptions,
+  ItemEnchantmentCatalog,
+  ItemImplicitOptions,
+  ItemModDialogCommands,
 } from "./items";
 export type {
   BuildFileCommands,
+  BuildImportSummary,
+  ExportedBuild,
+  PickRequest,
+  BuildInputKind,
   BuildLink,
   ImportTarget,
   SavedBuildEntry,
@@ -574,24 +602,22 @@ export type {
   TreeGroupBackgroundView,
   TreeNodeKind,
   TreeNodeView,
+  TreeVersionOption,
+  TreeVersions,
   VariantRequirement,
   WeaponSetCounts,
 } from "./tree";
 export type {
   AffixGroupOption,
   AffixQuery,
+  AffixSlotPatch,
   AffixSource,
   AffixTierOption,
   AffixType,
   ApplyAffixRequest,
-  ClusterJewelAffixPool,
-  ClusterJewelCatalog,
-  ClusterJewelCraftSpec,
-  ClusterJewelDef,
-  ClusterJewelNotableOption,
-  ClusterJewelSkillDef,
   ItemAffixPool,
   ItemAffixPreviews,
+  ItemAffixSlot,
 } from "./affixes";
 export type {
   ApplyTimelessSeedRequest,

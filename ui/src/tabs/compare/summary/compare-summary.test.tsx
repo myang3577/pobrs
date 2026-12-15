@@ -117,52 +117,52 @@ describe("compare summary", () => {
     });
   });
 
-  it("preserves stat block boundaries and shows - for absent label-only stats", () => {
+  it("preserves stat block boundaries and shows a label-only row apart from its stat", () => {
     const base = demoBuild("poe1", true);
+    // The sidebar row of `labelStat` that the backend sends for Chaos Inoculation.
+    const immune = {
+      ...makeSidebarRow("ChaosResist:Immune", "Chaos Resistance", "75%"),
+      note: "Immune",
+    };
     const primary = {
       ...base,
       sidebar: {
         ...base.sidebar,
         player: [
-          {
-            blocks: [
-              [makeSidebarRow("Life", "Life", "100")],
-              [makeSidebarRow("Armour", "Armour", "50")],
-            ],
-            title: "Defences",
-          },
+          [makeSidebarRow("Life", "Life", "100")],
+          [makeSidebarRow("Armour", "Armour", "50")],
+          [makeSidebarRow("ChaosResist", "Chaos Resistance", "30%")],
         ],
       },
-      stats: { Armour: 50, Life: 100 },
+      stats: { Armour: 50, ChaosResist: 30, Life: 100 },
     };
     const compared = {
       ...base,
       sidebar: {
         ...base.sidebar,
-        player: [
-          {
-            blocks: [
-              [makeSidebarRow("Life", "Life", "120")],
-              [makeSidebarRow("ChaosImmune", "Chaos Resistance", "Immune")],
-            ],
-            title: "Defences",
-          },
-        ],
+        player: [[makeSidebarRow("Life", "Life", "120")], [immune]],
       },
-      stats: { Life: 120 },
+      stats: { ChaosResist: 75, Life: 120 },
     };
     const blocks = summaryBlocks(primary, compared);
-    expect(blocks).toHaveLength(3);
+    expect(blocks).toHaveLength(4);
     expect(blocks[1]?.[0]).toMatchObject({ comparedText: "0", key: "Armour", primaryText: "50" });
     expect(blocks[2]?.[0]).toMatchObject({
+      comparedText: "0",
+      key: "ChaosResist",
+      primaryText: "30%",
+    });
+    expect(blocks[3]?.[0]).toStrictEqual({
+      color: null,
       comparedText: "Immune",
       delta: undefined,
-      key: "ChaosImmune",
+      key: "ChaosResist:Immune",
+      label: "Chaos Resistance",
       primaryText: "-",
     });
   });
 
-  it("shows passive node and item card tooltips when hovering or focusing power report rows", () => {
+  it("shows passive node and item card tooltips at the pointer or the focused power report row", () => {
     const compared = demoBuild("poe1", true);
     const tree = demoTree("poe1");
     const { item, node } = requireDemoTooltipFixtures(compared, tree);
@@ -206,15 +206,30 @@ describe("compare summary", () => {
     const nodeButton = screen.getByRole("button", { name: node.name });
     fireEvent.focus(nodeButton);
     const nodeTip = screen.getByRole("tooltip", { name: node.name });
-    expect(nodeTip.textContent).toContain(node.stats[0]);
+    // The focused name of jsdom has an empty box at the top left of the window.
+    expect({
+      left: nodeTip.style.left,
+      stats: nodeTip.textContent.includes(node.stats.join("")),
+      top: nodeTip.style.top,
+    }).toStrictEqual({ left: "12px", stats: true, top: "12px" });
     fireEvent.blur(nodeButton);
     expect(screen.queryByRole("tooltip", { name: node.name })).toBeNull();
 
     const itemRow = rowElement(screen.getByRole("button", { name: itemLabel }));
-    fireEvent.mouseEnter(itemRow);
+    fireEvent.mouseEnter(itemRow, { clientX: 100, clientY: 200 });
     const itemTip = screen.getByRole("tooltip", { name: itemLabel });
-    expect(itemTip.textContent).toContain("Doom Bite");
-    expect(itemTip.textContent).toContain("Steel Ring");
+    expect({
+      card: ["Doom Bite", "Steel Ring"].every((text) => itemTip.textContent.includes(text)),
+      left: itemTip.style.left,
+      top: itemTip.style.top,
+    }).toStrictEqual({ card: true, left: "112px", top: "212px" });
+    // In the lower half of the window, the tooltip follows the pointer and opens upward.
+    fireEvent.mouseMove(itemRow, { clientX: 300, clientY: window.innerHeight - 100 });
+    expect([itemTip.style.left, itemTip.style.top, itemTip.style.bottom]).toStrictEqual([
+      "312px",
+      "",
+      "112px",
+    ]);
     fireEvent.mouseLeave(itemRow);
     expect(screen.queryByRole("tooltip")).toBeNull();
   });

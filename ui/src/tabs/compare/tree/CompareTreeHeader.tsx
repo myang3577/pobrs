@@ -11,6 +11,7 @@ import type { BuildView } from "../../../backend/types";
 import type { CompareViewProps } from "../compare-view-props";
 import { HeaderSelect } from "../../../header/HeaderSelect";
 import type { JSX } from "react";
+import { TreeVersionSelect } from "../../../tree/toolbar/version/TreeVersionSelect";
 
 interface CompareTreeHeaderProps extends Pick<
   CompareViewProps,
@@ -33,8 +34,9 @@ function specOptions(
 }
 
 /**
- * Split primary/compare tree headers on rows 0–1 (build names above spec selects and copy
- * buttons) and `Overlay comparison` on row 2, matching upstream `CompareTab.lua:1776-1988`.
+ * Split primary/compare tree headers on rows 0–1 (build names above spec selects, tree version
+ * selects, and copy buttons) and `Overlay comparison` on row 2, matching upstream
+ * `CompareTab.lua:1776-1988`.
  */
 function CompareTreeHeader(props: CompareTreeHeaderProps): JSX.Element {
   const { compared, index, overlay, primary, workbench } = props;
@@ -56,6 +58,15 @@ function CompareTreeHeader(props: CompareTreeHeaderProps): JSX.Element {
                 void edits.handleSetActiveSpec(Number(value));
               }}
             />
+            {primary.tree_versions !== null && (
+              <TreeVersionSelect
+                versions={primary.tree_versions}
+                ariaLabel="Tree version of the active build"
+                onConvert={(version, keepOriginal) => {
+                  void edits.handleConvertTreeSpec(version, keepOriginal);
+                }}
+              />
+            )}
           </div>
         </div>
         <div className="compare-tree-side">
@@ -77,6 +88,19 @@ function CompareTreeHeader(props: CompareTreeHeaderProps): JSX.Element {
                 void props.onEditCompared({ kind: "sets", selection });
               }}
             />
+            {compared.tree_versions !== null && (
+              <TreeVersionSelect
+                versions={compared.tree_versions}
+                ariaLabel="Tree version of the compared build"
+                onConvert={(version, keepOriginal) => {
+                  void props.onEditCompared({
+                    keep_original: keepOriginal,
+                    kind: "convert_tree_spec",
+                    version,
+                  });
+                }}
+              />
+            )}
             <button
               type="button"
               disabled={!hasSpec}

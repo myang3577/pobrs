@@ -2,6 +2,7 @@
 /* oxlint-disable eslint/no-magic-numbers */
 
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
+/* oxlint-disable typescript/prefer-readonly-parameter-types */
 
 import { currentBuild, openTab, renderLoadedPoe1 } from "../../../testing/test-support";
 import { describe, expect, it, vi } from "vitest";
@@ -88,6 +89,21 @@ describe("compare tree", () => {
     });
     const select = screen.getByLabelText<HTMLSelectElement>("Tree set of the active build");
     expect(within(select).getAllByRole("option")).toHaveLength(before.tree_specs.length + 2);
+  });
+
+  it("puts the tree version of each build after its tree set, as upstream", async () => {
+    await renderLoadedPoe1();
+    await openComparedTree();
+    const bar = await screen.findByRole("group", { name: "Compared trees" });
+    const selects = within(bar)
+      .getAllByRole<HTMLSelectElement>("combobox")
+      .map((select) => [select.getAttribute("aria-label"), select.value]);
+    expect(selects).toStrictEqual([
+      ["Tree set of the active build", "1"],
+      ["Tree version of the active build", "3_30"],
+      ["Tree set of the compared build", "1"],
+      ["Tree version of the compared build", "3_30"],
+    ]);
   });
 
   it("keeps PoE 1 mastery overrides and PoE 2 weapon-set diffs in overlay mode", () => {

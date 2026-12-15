@@ -1,5 +1,4 @@
-//! Skill group reorder, duplicate, and paste edits that keep `main_socket_group` on the same
-//! logical group.
+//! Skill group reorder and paste edits that keep `main_socket_group` on the same logical group.
 
 use pob_core::Game;
 use pob_core::build_xml::{
@@ -78,16 +77,6 @@ fn set_with_group(doc: &mut BuildDocument, index: usize) -> Result<&mut SkillSet
         .ok_or_else(|| AppError::NotFound(format!("skill group {index}")))
 }
 
-/// Shifts `main_socket_group` and the group of the Calcs tab up by one when a group is inserted
-/// at 0-based `index` before them, so that they keep their groups.
-fn shift_main_group_for_insert(doc: &mut BuildDocument, index: usize) {
-    for group in [&mut doc.meta.main_socket_group, &mut doc.calcs.skill_number] {
-        if usize::try_from(*group).is_ok_and(|number| number > index) {
-            *group = group.saturating_add(1);
-        }
-    }
-}
-
 impl AppState {
     /// Deletes every skill group of the active skill set, as upstream Delete All does. The groups
     /// that items or passives grant come back, because the build still has their sources.
@@ -126,29 +115,6 @@ impl AppState {
             doc.calcs.skill_number =
                 main_group_after_move(doc.calcs.skill_number, from_index, to_index);
             Ok(())
-        })
-    }
-
-    /// Inserts a copy of the skill group at `group_index` right after it and returns the index of
-    /// the copy. The copy is a user group: it has no item source and no imbued support, because
-    /// a slot holds at most one imbued support. `main_socket_group` keeps the same group.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if no build is imported or the group does not exist.
-    pub fn duplicate_skill_group(&mut self, group_index: usize) -> Result<usize, AppError> {
-        self.recorded(|state| {
-            let doc = state.active_build_mut()?;
-            let set = set_with_group(doc, group_index)?;
-            let copy = SkillGroup {
-                source: None,
-                imbued_support: None,
-                ..set.groups[group_index].clone()
-            };
-            let copy_index = group_index + 1;
-            set.groups.insert(copy_index, copy);
-            shift_main_group_for_insert(doc, copy_index);
-            Ok(copy_index)
         })
     }
 

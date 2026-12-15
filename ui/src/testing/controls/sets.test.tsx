@@ -28,7 +28,7 @@ const NAMES = {
     manager: "Manage Config Sets",
     tab: "Configuration",
   },
-  Items: { bar: "Item Set", list: "Item Sets", manager: "Manage Item Sets", tab: "Items" },
+  Items: { bar: "Item set:", list: "Item Sets", manager: "Manage Item Sets", tab: "Items" },
   Skills: { bar: "Skill set:", list: "Skill Sets", manager: "Manage Skill Sets", tab: "Skills" },
   Tree: { bar: "Tree Spec", list: "Passive Trees", manager: "Manage Passive Trees", tab: "Tree" },
 } as const;
@@ -42,8 +42,11 @@ const ACTIVE_FIELDS = {
 
 const SET_TABS: readonly SetTab[] = ["Tree", "Items", "Skills", "Config"];
 
+/** Tabs whose set selector is a drop-down that shows a tooltip for each set. */
+const DROPDOWN_TABS: ReadonlySet<SetTab> = new Set(["Tree", "Items"]);
+
 /** The tabs whose set drop-down upstream disables while the build has one set. */
-const LOCKED_WITH_ONE_SET: ReadonlySet<SetTab> = new Set(["Skills", "Config"]);
+const LOCKED_WITH_ONE_SET: ReadonlySet<SetTab> = new Set(["Skills", "Config", "Items"]);
 
 async function openWithBuild(tab: SetTab): Promise<IpcClient> {
   const client = await renderApp();
@@ -70,7 +73,11 @@ function openManager(tab: SetTab): void {
   if (tab === "Tree") {
     manageTrees();
   } else {
-    fireEvent.click(screen.getByRole("button", { name: "Manage..." }));
+    const bar = screen.getByText(NAMES[tab].bar, { selector: "span" }).parentElement;
+    if (bar === null) {
+      throw new Error(`Missing ${tab} set selector`);
+    }
+    fireEvent.click(within(bar).getByRole("button", { name: "Manage..." }));
   }
 }
 
@@ -87,22 +94,22 @@ function chooseRow(tab: SetTab, position: number): HTMLElement {
 }
 
 function optionTexts(tab: SetTab): readonly (string | null)[] {
-  if (tab !== "Tree") {
+  if (!DROPDOWN_TABS.has(tab)) {
     return [...select(tab).options].map((option) => option.text);
   }
-  const combo = treeSets();
+  const combo = treeSets(NAMES[tab].bar);
   fireEvent.click(combo);
-  const names = within(treeOptions())
+  const names = within(treeOptions(NAMES[tab].bar))
     .getAllByRole("option")
-    .slice(0, -1)
-    .map((option) => option.textContent);
+    .map((option) => option.textContent)
+    .filter((name) => name !== "Manage trees... (ctrl-m)");
   fireEvent.keyDown(combo, { key: "Escape" });
   return names;
 }
 
 function selectSet(tab: SetTab, position: "first" | "second"): void {
-  if (tab === "Tree") {
-    selectTreeSpec(position);
+  if (DROPDOWN_TABS.has(tab)) {
+    selectTreeSpec(position, NAMES[tab].bar);
   } else {
     const values = { first: "1", second: "2" };
     fireEvent.change(select(tab), { target: { value: values[position] } });
@@ -178,6 +185,7 @@ describe("set selectors", () => {
       await vi.waitFor(() => {
         expect(chooseRow(tab, 3).textContent).toContain("Fourth set");
       });
+      fireEvent.click(chooseRow(tab, 3));
       fireEvent.keyDown(chooseRow(tab, 3), { key: "F2" });
       fillPrompt("Endgame");
       await vi.waitFor(() => {
@@ -207,6 +215,7 @@ describe("set selectors", () => {
   it("cancels the delete of a tree spec", async () => {
     await openWithBuild("Tree");
     openManager("Tree");
+    fireEvent.click(chooseRow("Tree", 1));
     fireEvent.keyDown(chooseRow("Tree", 1), { key: "Delete" });
     const confirm = screen.getByRole("dialog", { name: "Delete Tree" });
     fireEvent.click(within(confirm).getByRole("button", { name: "Cancel" }));
@@ -238,7 +247,7 @@ describe("set selectors", () => {
     const set2 = screen.getByRole("button", { name: "Weapon Set II" });
     expect(set1.getAttribute("aria-pressed")).toBe("true");
     expect(set2.getAttribute("aria-pressed")).toBe("false");
-    expect(screen.queryByText("Weapon 1 / Weapon 2")).not.toBeNull();
+    expect(screen.getByRole("combobox", { name: "Item in Weapon 1" })).toBeDefined();
 
     fireEvent.click(set2);
     await vi.waitFor(() => {
@@ -246,7 +255,7 @@ describe("set selectors", () => {
         screen.getByRole("button", { name: "Weapon Set II" }).getAttribute("aria-pressed"),
       ).toBe("true");
     });
-    expect(screen.queryByText("Weapon 1 Swap / Weapon 2 Swap")).not.toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Item in Weapon 1" })).toBeNull();
     await expect(currentBuild(client)).resolves.toMatchObject({ weapon_set: 2 });
 
     fireEvent.click(screen.getByRole("button", { name: "Weapon Set I" }));

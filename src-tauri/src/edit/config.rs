@@ -7,6 +7,25 @@ use tauri::State;
 
 use crate::{BuildView, DesktopState, run_blocking};
 
+/// Makes the handler of the given commands and of the commands of the Configuration tab: the
+/// options, the config inputs, the custom modifiers, and the Mod Browser.
+macro_rules! with_config_commands {
+    ($($command:tt)*) => {
+        edit::sets::compare::with_compare_commands![
+            $($command)*
+            build_view::config_views::list_config_options,
+            build_view::config_views::list_mod_browser_entries,
+            build_view::config_views::check_custom_mod_lines,
+            edit::config::preview_config_value,
+            edit::config::preview_custom_mod_block,
+            edit::config::set_config_input,
+            edit::config::remove_config_input,
+            edit::config::set_custom_modifier_blocks,
+        ]
+    };
+}
+pub(crate) use with_config_commands;
+
 /// A config value sent by the UI.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]

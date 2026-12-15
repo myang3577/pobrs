@@ -1,3 +1,6 @@
+// Inline objects in props keep the fixtures short.
+/* oxlint-disable react-perf/jsx-no-new-object-as-prop */
+
 // Test bodies read as one sequence of user steps.
 /* oxlint-disable eslint/max-statements */
 
@@ -15,15 +18,18 @@ import type {
   GemOption,
   GemView,
   SkillGroupView,
+  StatDelta,
   UpdateGemInput,
   UpdateSkillGroupInput,
 } from "../../../backend/types";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { GemRow } from "../gem-row/GemRow";
+import { GroupEnabledToggle } from "./GroupEnabledToggle";
+import type { Mock } from "vitest";
+import type { PreviewSkillEdit } from "../preview/skill-edit-preview";
+import { SkillEditPreviewContext } from "../preview/skill-edit-preview";
 import { SkillGroupCard } from "../SkillGroupCard";
-import { noGemStates } from "../../../testing/fixtures/gems";
-import { socketableSlots } from "../../../header/game-metadata";
+import { gemRowTable } from "../../../testing/fixtures/gem-row";
 import { stubRanker } from "../../../testing/test-support";
 
 function makeGem(name: string, overrides: Partial<GemView> = {}): GemView {
@@ -31,15 +37,12 @@ function makeGem(name: string, overrides: Partial<GemView> = {}): GemView {
     corruption: null,
     count: 1,
     enabled: true,
+    err_msg: null,
     is_granted: false,
     is_support: false,
     level: 20,
     name_spec: name,
-    part_count: 0,
     quality: 0,
-    skill_mine_count: null,
-    skill_part: null,
-    skill_stage_count: null,
     vaal_skills: [],
     ...overrides,
   };
@@ -61,12 +64,13 @@ function makeGroup(overrides: Partial<SkillGroupView> = {}): SkillGroupView {
     group_count: null,
     imbued_support: null,
     include_in_full_dps: false,
-    is_persistent_buff: false,
+    item_sockets: null,
     label: "Main",
     main_active_skill: 1,
     main_active_skill_calcs: 1,
     optimise_sockets: "hidden",
     slot: "Weapon 1",
+    socket_matches: [],
     source: null,
     spirit_reservation_active: null,
     spirit_reserved_flat: null,
@@ -107,29 +111,27 @@ const READY_CATALOG = { error: undefined, items: SAMPLE_CATALOG, status: "ready"
 function renderGroupCard(
   group: SkillGroupView,
   onUpdateGroup: (input: UpdateSkillGroupInput) => Promise<boolean>,
+  game: Game = "poe1",
 ): void {
   const noop = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
   render(
     <SkillGroupCard
       group={group}
       groupIndex={0}
-      game="poe1"
+      game={game}
       gems={READY_CATALOG}
-      ranker={stubRanker("poe1")}
+      ranker={stubRanker(game)}
       slotImbuedElsewhere={false}
       onToggleGroup={noop}
-      onSetMain={noop}
-      loadGemStates={noGemStates}
       onToggleGem={noop}
       onSetFullDps={noop}
       onSetImbuedSupport={noop}
-      onRemoveGroup={noop}
       onOptimiseSockets={noop}
       onUpdateGroup={onUpdateGroup}
       onAddGem={noop}
       onRemoveGem={noop}
+      onReplaceGem={noop}
       onUpdateGem={noop}
-      onSetGemSkillPart={noop}
     />,
   );
 }
@@ -139,160 +141,158 @@ function renderGemRow(
   gem: GemView,
   onUpdateGem: (input: UpdateGemInput) => Promise<boolean>,
 ): void {
-  const noop = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
-  render(
-    <ul>
-      <GemRow
-        game={game}
-        gem={gem}
-        groupIndex={1}
-        gemIndex={0}
-        onToggleGem={noop}
-        onUpdateGem={onUpdateGem}
-        onSetGemSkillPart={noop}
-        onRemoveGem={noop}
-      />
-    </ul>,
-  );
+  render(gemRowTable(gem, { game, groupIndex: 1, onUpdateGem }));
 }
 
-const NON_SOCKETABLE_SLOT = /^(?:Flask|Charm|Graft)/u;
-const POE1_EXCLUDED_SLOT = /^(?:Flask|Charm|Graft)|Set 3$/u;
-
-describe(socketableSlots, () => {
-  it("lists socketable slots with Set 3 only for PoE 2 and without consumables", () => {
-    const poe1 = socketableSlots("poe1");
-    expect(poe1).toStrictEqual(
-      expect.arrayContaining(["Weapon 1 Swap", "Weapon 2 Swap", "Ring 3", "Belt"]),
-    );
-    expect(poe1.filter((slot) => POE1_EXCLUDED_SLOT.test(slot))).toStrictEqual([]);
-    const poe2 = socketableSlots("poe2");
-    expect(poe2).toStrictEqual(expect.arrayContaining(["Weapon 1 Set 3", "Weapon 2 Set 3"]));
-    expect(poe2.filter((slot) => NON_SOCKETABLE_SLOT.test(slot))).toStrictEqual([]);
-  });
-});
-
-describe("gemRow calc controls", () => {
-  it("edits count, mine count, and stage count and clears optional fields to null", async () => {
+describe("gem row count", () => {
+  it("edits the count of a skill gem and explains it", async () => {
     const onUpdateGem = vi
       .fn<(input: UpdateGemInput) => Promise<boolean>>()
       .mockResolvedValue(true);
-    renderGemRow(
-      "poe1",
-      makeGem("Pyroclast Mine", { count: 2, skill_mine_count: 5, skill_stage_count: 4 }),
-      onUpdateGem,
-    );
+    renderGemRow("poe1", makeGem("Pyroclast Mine", { count: 2 }), onUpdateGem);
 
     const count = screen.getByLabelText<HTMLInputElement>("Count of Pyroclast Mine");
-    const mines = screen.getByLabelText<HTMLInputElement>("Mines of Pyroclast Mine");
-    const stages = screen.getByLabelText<HTMLInputElement>("Stages of Pyroclast Mine");
-    expect([count.value, mines.value, stages.value]).toStrictEqual(["2", "5", "4"]);
+    expect(count.value).toBe("2");
+    expect(count.parentElement?.title).toContain("`count` integer value scales the DPS");
+    expect(screen.queryByLabelText("Mines of Pyroclast Mine")).toBeNull();
+    expect(screen.queryByLabelText("Stages of Pyroclast Mine")).toBeNull();
+    expect(screen.queryByLabelText("Part of Pyroclast Mine")).toBeNull();
 
     fireEvent.change(count, { target: { value: "0" } });
     fireEvent.blur(count);
-    fireEvent.change(mines, { target: { value: "" } });
-    fireEvent.blur(mines);
-    fireEvent.change(stages, { target: { value: "7" } });
-    fireEvent.keyDown(stages, { key: "Enter" });
-
     await vi.waitFor(() => {
-      expect(onUpdateGem.mock.calls).toStrictEqual([
-        [{ count: 0, gemIndex: 0, groupIndex: 1 }],
-        [{ gemIndex: 0, groupIndex: 1, skillMineCount: null }],
-        [{ gemIndex: 0, groupIndex: 1, skillStageCount: 7 }],
-      ]);
+      expect(onUpdateGem).toHaveBeenCalledExactlyOnceWith({ count: 0, gemIndex: 0, groupIndex: 1 });
     });
   });
 
-  it("hides mines and stages on support gems and hides mines for PoE 2", () => {
+  it("is hidden on support gems and on Vaal gems with no enabled skill", () => {
     const noop = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
     renderGemRow("poe1", makeGem("Added Fire Damage Support", { is_support: true }), noop);
-    expect(screen.queryByLabelText("Mines of Added Fire Damage Support")).toBeNull();
-    expect(screen.queryByLabelText("Stages of Added Fire Damage Support")).toBeNull();
-    expect(screen.queryByLabelText("Count of Added Fire Damage Support")).not.toBeNull();
+    expect(screen.queryByLabelText("Count of Added Fire Damage Support")).toBeNull();
+
+    const vaal = [
+      { enabled: false, name: "Vaal Grace" },
+      { enabled: false, name: "Grace" },
+    ];
+    renderGemRow("poe2", makeGem("Vaal Grace", { vaal_skills: vaal }), noop);
+    expect(screen.queryByLabelText("Count of Vaal Grace")).toBeNull();
 
     renderGemRow("poe2", makeGem("Ball Lightning"), noop);
-    expect(screen.queryByLabelText("Mines of Ball Lightning")).toBeNull();
-    expect(screen.queryByLabelText("Stages of Ball Lightning")).not.toBeNull();
+    const count = screen.getByLabelText<HTMLInputElement>("Count of Ball Lightning");
+    expect(count.parentElement?.title).toContain("`count` numeric value");
   });
 });
 
-describe("skillGroupCard calc controls", () => {
-  it("edits label, slot, group count, and main active skill", async () => {
+describe("skillGroupCard settings", () => {
+  it("edits the label and the slot of a PoE 1 group", async () => {
     const onUpdateGroup = vi
       .fn<(input: UpdateSkillGroupInput) => Promise<boolean>>()
       .mockResolvedValue(true);
-    renderGroupCard(makeGroup({ group_count: 3 }), onUpdateGroup);
+    renderGroupCard(makeGroup(), onUpdateGroup);
 
     const label = screen.getByLabelText<HTMLInputElement>("Label of Main");
+    expect([label.placeholder, label.maxLength]).toStrictEqual(["Label", 50]);
     fireEvent.change(label, { target: { value: "Bossing" } });
     fireEvent.blur(label);
 
-    const slot = screen.getByLabelText<HTMLSelectElement>("Slot of Main");
-    expect(
-      ["Flask 1", "Weapon 1 Set 3", "Weapon 2 Set 3"].filter((name) =>
-        [...slot.options].some((option) => option.value === name),
-      ),
-    ).toStrictEqual([]);
-    fireEvent.change(slot, { target: { value: "Weapon 1 Swap" } });
-
-    const groupCount = screen.getByLabelText<HTMLInputElement>("Group count of Main");
-    fireEvent.change(groupCount, { target: { value: "" } });
-    fireEvent.blur(groupCount);
-
-    const mainActive = screen.getByLabelText<HTMLSelectElement>("Main active skill of Main");
-    expect([...mainActive.options].map((option) => option.textContent)).toStrictEqual([
-      "1: Fireball",
-      "2: Arc",
+    const slot = screen.getByLabelText<HTMLSelectElement>("Socketed in of Main");
+    expect([...slot.options].slice(0, 5).map((option) => option.textContent)).toStrictEqual([
+      "None",
+      "Weapon 1",
+      "Weapon 2",
+      "Weapon 1 (Swap)",
+      "Weapon 2 (Swap)",
     ]);
-    fireEvent.change(mainActive, { target: { value: "2" } });
+    expect(slot.title).toContain("Select the item in which this skill is socketed.");
+    fireEvent.change(slot, { target: { value: "Weapon 1 Swap" } });
+    fireEvent.change(slot, { target: { value: "" } });
 
     await vi.waitFor(() => {
       expect(onUpdateGroup.mock.calls).toStrictEqual([
         [{ groupIndex: 0, label: "Bossing" }],
         [{ groupIndex: 0, slot: "Weapon 1 Swap" }],
-        [{ groupCount: null, groupIndex: 0 }],
-        [{ groupIndex: 0, mainActiveSkill: 2 }],
+        [{ groupIndex: 0, slot: null }],
       ]);
     });
+    expect(screen.queryByLabelText("Group count of Main")).toBeNull();
+    expect(screen.queryByLabelText("Main active skill of Main")).toBeNull();
   });
 
-  it("renders backend active_skills for a single Vaal gem and selects index 2", async () => {
+  it("shows Count only on a granted group and keeps its slot", async () => {
     const onUpdateGroup = vi
       .fn<(input: UpdateSkillGroupInput) => Promise<boolean>>()
       .mockResolvedValue(true);
-    renderGroupCard(
-      makeGroup({
-        active_skills: ["Vaal Fireball", "Fireball"],
-        gems: [makeGem("Vaal Fireball")],
-      }),
-      onUpdateGroup,
-    );
+    renderGroupCard(makeGroup({ group_count: null, source: "Item:3:Wand" }), onUpdateGroup);
 
-    const mainActive = screen.getByLabelText<HTMLSelectElement>("Main active skill of Main");
-    expect([...mainActive.options].map((option) => option.textContent)).toStrictEqual([
-      "1: Vaal Fireball",
-      "2: Fireball",
-    ]);
-    fireEvent.change(mainActive, { target: { value: "2" } });
-
+    expect(screen.getByLabelText<HTMLSelectElement>("Socketed in of Main").disabled).toBe(true);
+    const groupCount = screen.getByLabelText<HTMLInputElement>("Group count of Main");
+    expect(groupCount.value).toBe("1");
+    fireEvent.change(groupCount, { target: { value: "4" } });
+    fireEvent.blur(groupCount);
     await vi.waitFor(() => {
-      expect(onUpdateGroup).toHaveBeenCalledExactlyOnceWith({ groupIndex: 0, mainActiveSkill: 2 });
+      expect(onUpdateGroup).toHaveBeenCalledExactlyOnceWith({ groupCount: 4, groupIndex: 0 });
     });
   });
 
-  it("hides main active selector for single-active groups and disables slot on item groups", () => {
+  it("has no slot in PoE 2", () => {
     const noop = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
-    renderGroupCard(
-      makeGroup({
-        active_skills: ["Fireball"],
-        gems: [makeGem("Fireball"), makeGem("Added Fire Damage Support", { is_support: true })],
-        source: "Item:3:Wand",
-      }),
-      noop,
-    );
+    renderGroupCard(makeGroup(), noop, "poe2");
+    expect(screen.queryByLabelText("Socketed in of Main")).toBeNull();
+    expect(screen.queryByLabelText("Slot of Main")).toBeNull();
+  });
 
-    expect(screen.queryByLabelText("Main active skill of Main")).toBeNull();
-    expect(screen.getByLabelText<HTMLSelectElement>("Slot of Main").disabled).toBe(true);
+  it("shows Include in Full DPS checked only while the group is enabled", () => {
+    const noop = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
+    renderGroupCard(makeGroup({ enabled: false, include_in_full_dps: true }), noop);
+    const fullDps = screen.getByLabelText<HTMLInputElement>("Include Main in Full DPS");
+    expect(fullDps.checked).toBe(false);
+    expect(screen.getByLabelText<HTMLInputElement>("Enable skill group Main").checked).toBe(false);
+  });
+});
+
+describe("group Enabled toggle", () => {
+  const LOSS: StatDelta = {
+    after: 900,
+    before: 1000,
+    delta: -100,
+    improved: false,
+    line: "-100 Hit DPS",
+    stat: "TotalDPS",
+  };
+
+  /** Renders the toggle of group 2 and hovers it. Returns the preview command. */
+  function hoverToggle(game: Game, enabled: boolean): Mock<PreviewSkillEdit> {
+    const load = vi.fn<PreviewSkillEdit>().mockResolvedValue([LOSS]);
+    const onToggleGroup = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
+    render(
+      <SkillEditPreviewContext value={{ load, loadGemLevel: undefined, revision: 1 }}>
+        <GroupEnabledToggle
+          game={game}
+          enabled={enabled}
+          groupIndex={2}
+          groupTitle="Main"
+          onToggleGroup={onToggleGroup}
+        />
+      </SkillEditPreviewContext>,
+    );
+    fireEvent.mouseEnter(screen.getByRole("checkbox", { name: "Enable skill group Main" }));
+    return load;
+  }
+
+  it.each([
+    [true, "Disabling this group will give you:"],
+    [false, "Enabling this group will give you:"],
+  ])("compares the stats of the toggle in PoE 2 (enabled: %s)", async (enabled, heading) => {
+    const load = hoverToggle("poe2", enabled);
+    const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip.textContent).toContain(heading);
+    expect(tooltip.textContent).toContain("-100 Hit DPS");
+    expect(load).toHaveBeenCalledWith({ group_index: 2, kind: "toggle_group" });
+  });
+
+  it("has no stat comparison in PoE 1", () => {
+    const load = hoverToggle("poe1", true);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(load).not.toHaveBeenCalled();
   });
 });

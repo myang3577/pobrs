@@ -15,8 +15,6 @@ const NONE = 0;
 
 interface Choice {
   readonly id: string;
-  /** Bold first line. */
-  readonly name?: string | undefined;
   readonly lines: readonly string[];
 }
 
@@ -27,6 +25,8 @@ interface ChoiceListProps {
   readonly scope: string;
   readonly onSelect: (id: string) => void;
   readonly preview?: ((id: string) => Promise<NodeDiffPreview>) | undefined;
+  /** The heading of the stat change of a hovered choice. No heading when absent. */
+  readonly previewHeading?: string | undefined;
 }
 
 function clearIfMatches(current: string | undefined, id: string): string | undefined {
@@ -43,7 +43,7 @@ function ChoiceList(props: ChoiceListProps): JSX.Element {
   const preview = useChoicePreview({ activeId, hoveredId, load: props.preview, scope });
   return (
     <ul className="mastery-options">
-      {choices.map(({ id, lines, name }) => (
+      {choices.map(({ id, lines }) => (
         <li key={id}>
           <button
             type="button"
@@ -65,13 +65,15 @@ function ChoiceList(props: ChoiceListProps): JSX.Element {
               onSelect(id);
             }}
           >
-            {name !== undefined && <strong>{name}</strong>}
             {withKeys(lines, (line) => `${id}-${line}`).map(({ item: line, key }) => (
               <span key={key}>{line}</span>
             ))}
           </button>
           {hoveredId === id && preview !== undefined && preview.deltas.length > NONE && (
             <div className="mastery-option-preview">
+              {props.previewHeading !== undefined && (
+                <div className="muted">{props.previewHeading}:</div>
+              )}
               <StatDeltaList deltas={preview.deltas} />
             </div>
           )}

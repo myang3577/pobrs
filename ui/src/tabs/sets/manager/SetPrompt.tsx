@@ -12,6 +12,7 @@ type SetPromptInput =
   | {
       readonly title: string;
       readonly question: string;
+      readonly detail?: string | undefined;
       readonly remove: () => Promise<boolean>;
     };
 
@@ -76,6 +77,7 @@ function SetPrompt({ prompt, onClose, error }: SetPromptProps): JSX.Element {
           </label>
         )}
         {"question" in prompt && <p>{prompt.question}</p>}
+        {"detail" in prompt && prompt.detail !== undefined && <p>{prompt.detail}</p>}
         {error !== undefined && (
           <p className="error" role="alert">
             {error}

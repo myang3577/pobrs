@@ -79,6 +79,11 @@ type ComparedEdit =
     }
   | { readonly kind: "config"; readonly name: string; readonly value: ConfigValue }
   | {
+      readonly kind: "convert_tree_spec";
+      readonly version: string;
+      readonly keep_original: boolean;
+    }
+  | {
       readonly kind: "main_active_skill";
       readonly group_index: number;
       readonly active_skill: number;

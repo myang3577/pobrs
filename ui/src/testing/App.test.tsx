@@ -18,7 +18,6 @@ import {
   openConfigTab,
   openTab,
   renderApp,
-  submitImport,
 } from "./test-support";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -53,13 +52,6 @@ describe("workbench", () => {
     expect(screen.getByText(/Load game data for this game/u)).toBeInstanceOf(HTMLElement);
   });
 
-  it("shows an error banner for invalid input", async () => {
-    await renderApp();
-    submitImport("x");
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("not build XML");
-  });
-
   it("shows Spirit for PoE 2 only", async () => {
     await renderApp();
     await loadData("PoE 1");
@@ -67,15 +59,15 @@ describe("workbench", () => {
 
     await importBuild(POE1_XML);
     const sidebar = await screen.findByRole("complementary", { name: "Build stats" });
-    await within(sidebar).findByText("Hit DPS");
-    expect(within(sidebar).queryByText("Total Spirit")).toBeNull();
-    expect(within(sidebar).getByText("Spell Block Chance")).toBeInstanceOf(HTMLElement);
+    await within(sidebar).findByText("Hit DPS:");
+    expect(within(sidebar).queryByText("Total Spirit:")).toBeNull();
+    expect(within(sidebar).getByText("Spell Block Chance:")).toBeInstanceOf(HTMLElement);
 
     await importBuild(POE2_XML);
-    const spirit = await within(sidebar).findByText("Total Spirit");
+    const spirit = await within(sidebar).findByText("Total Spirit:");
     expect(spirit).toBeInstanceOf(HTMLElement);
-    expect(within(sidebar).getByText("Deflect Chance")).toBeInstanceOf(HTMLElement);
-    expect(within(sidebar).queryByText("Spell Block Chance")).toBeNull();
+    expect(within(sidebar).getByText("Deflect Chance:")).toBeInstanceOf(HTMLElement);
+    expect(within(sidebar).queryByText("Spell Block Chance:")).toBeNull();
   });
 
   it("formats sidebar stats and overcap", async () => {
@@ -83,10 +75,12 @@ describe("workbench", () => {
     await loadData("PoE 1");
     await importBuild(POE1_XML);
 
-    const fire = await screen.findByText("Fire Resistance");
+    const fire = await screen.findByText("Fire Resistance:");
     expect(fire.closest(".stat-row")?.textContent).toContain("75% (+12%)");
-    expect(screen.getByText("Crit Multiplier").closest(".stat-row")?.textContent).toContain("250%");
-    expect(screen.getByText("Total Life").closest(".stat-row")?.textContent).toContain("4,210");
+    expect(screen.getByText("Crit Multiplier:").closest(".stat-row")?.textContent).toContain(
+      "250%",
+    );
+    expect(screen.getByText("Total Life:").closest(".stat-row")?.textContent).toContain("4,210");
   });
 
   it("starts a blank build of the other game on a game switch", async () => {
@@ -131,10 +125,13 @@ describe("workbench", () => {
     await importBuild(POE1_XML);
 
     openTab("Skills");
-    expect(screen.getByText("Melee Physical Damage")).toBeInstanceOf(HTMLElement);
-    expect(screen.getByLabelText<HTMLSelectElement>("Slot of Main").value).toBe("Weapon 1");
+    expect(
+      screen.getByRole("combobox", { name: "Gem name of Melee Physical Damage" }),
+    ).toHaveProperty("value", "Melee Physical Damage");
+    expect(screen.getByLabelText<HTMLSelectElement>("Socketed in of Main").value).toBe("Weapon 1");
     openTab("Items");
-    expect(screen.getByLabelText("Item text").textContent).toContain("+10 to Strength");
+    const ring = screen.getByRole("combobox", { name: "Item in Ring 1" });
+    expect(within(ring).getByRole("option", { selected: true }).textContent).toContain("Doom Bite");
     await openConfigTab();
     expect(screen.getByText("Load game data to list config options.")).toBeInstanceOf(HTMLElement);
     openTab("Notes");
@@ -170,7 +167,6 @@ describe("workbench", () => {
     await importBuild(POE1_XML);
     openTab("Tree");
     const canvas = await screen.findByLabelText("Passive tree");
-    expect(screen.getByText(/9 nodes · 4 allocated/u)).toBeInstanceOf(HTMLElement);
 
     fireEvent.mouseMove(canvas, await nodePoint("notable"));
     const tooltip = await screen.findByRole("tooltip");
@@ -178,15 +174,6 @@ describe("workbench", () => {
 
     fireEvent.mouseLeave(canvas);
     expect(screen.queryByRole("tooltip")).toBeNull();
-  });
-
-  it("counts tree search matches", async () => {
-    await renderApp();
-    await loadData("PoE 1");
-    openTab("Tree");
-    const search = await screen.findByLabelText("Search nodes");
-    fireEvent.change(search, { target: { value: "keystone" } });
-    expect(screen.getByText(/1 matches/u)).toBeInstanceOf(HTMLElement);
   });
 
   it("updates app status even when getBuildView fails", async () => {

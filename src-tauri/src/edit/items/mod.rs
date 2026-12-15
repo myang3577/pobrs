@@ -1,28 +1,22 @@
-//! Tauri commands for non-mutating item equip previews and item/jewel pool CRUD.
+//! Tauri commands for item comparisons, item cards, and item and jewel pool edits.
 
 pub(crate) mod affixes;
 #[cfg(test)]
 mod affixes_tests;
+pub(crate) mod display;
+#[cfg(test)]
+mod display_tests;
+pub(crate) mod mod_dialogs;
 #[cfg(test)]
 mod tests;
 
-use pob_app::{ComparedItem, ItemComparison, ItemCraftPatch, ItemDiffPreview, VariantSlot};
+use pob_app::{ComparedItem, ItemComparison, ItemCraftPatch, VariantSlot};
 use pob_core::item::card::ItemCard;
 use tauri::State;
 
 use crate::{BuildView, DesktopState, run_blocking};
 
 impl DesktopState {
-    pub(crate) fn preview_equip_item(
-        &self,
-        slot: &str,
-        raw_text: &str,
-    ) -> Result<ItemDiffPreview, String> {
-        self.lock()?
-            .preview_equip_item(slot, raw_text)
-            .map_err(|err| err.to_string())
-    }
-
     /// Stat changes of `item` in each place that it fits, outside the session lock.
     pub(crate) fn compare_item(
         &self,
@@ -34,16 +28,6 @@ impl DesktopState {
             .item_comparison_snapshot(item, slot)
             .map_err(|err| err.to_string())?;
         snapshot.compute().map_err(|err| err.to_string())
-    }
-
-    pub(crate) fn preview_update_item_text(
-        &self,
-        slot: &str,
-        raw_text: &str,
-    ) -> Result<ItemDiffPreview, String> {
-        self.lock()?
-            .preview_update_item_text(slot, raw_text)
-            .map_err(|err| err.to_string())
     }
 
     pub(crate) fn item_card(&self, raw_text: &str) -> Result<ItemCard, String> {
@@ -60,14 +44,6 @@ impl DesktopState {
 
     pub(crate) fn add_item(&self, raw_text: &str) -> Result<BuildView, String> {
         self.edit(|state| state.add_item(raw_text))
-    }
-
-    pub(crate) fn update_item_by_id(
-        &self,
-        item_id: u32,
-        raw_text: &str,
-    ) -> Result<BuildView, String> {
-        self.edit(|state| state.update_item_by_id(item_id, raw_text))
     }
 
     pub(crate) fn toggle_item_mod_line(
@@ -137,8 +113,8 @@ impl DesktopState {
         self.edit(|state| state.equip_pool_item(item_id, slot))
     }
 
-    pub(crate) fn duplicate_pool_item(&self, item_id: u32) -> Result<BuildView, String> {
-        self.edit(|state| state.duplicate_pool_item(item_id))
+    pub(crate) fn sort_item_list(&self) -> Result<BuildView, String> {
+        self.edit(pob_app::AppState::sort_item_list)
     }
 
     pub(crate) fn move_item(
@@ -179,18 +155,6 @@ pub(crate) async fn migrated_item_text(
 }
 
 #[tauri::command]
-pub(crate) async fn preview_equip_item(
-    slot: String,
-    raw_text: String,
-    state: State<'_, DesktopState>,
-) -> Result<ItemDiffPreview, String> {
-    run_blocking(state, move |desktop| {
-        desktop.preview_equip_item(&slot, &raw_text)
-    })
-    .await
-}
-
-#[tauri::command]
 pub(crate) async fn compare_item(
     item: ComparedItem,
     slot: Option<String>,
@@ -203,35 +167,11 @@ pub(crate) async fn compare_item(
 }
 
 #[tauri::command]
-pub(crate) async fn preview_update_item_text(
-    slot: String,
-    raw_text: String,
-    state: State<'_, DesktopState>,
-) -> Result<ItemDiffPreview, String> {
-    run_blocking(state, move |desktop| {
-        desktop.preview_update_item_text(&slot, &raw_text)
-    })
-    .await
-}
-
-#[tauri::command]
 pub(crate) async fn add_item(
     raw_text: String,
     state: State<'_, DesktopState>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| desktop.add_item(&raw_text)).await
-}
-
-#[tauri::command]
-pub(crate) async fn update_item_by_id(
-    item_id: u32,
-    raw_text: String,
-    state: State<'_, DesktopState>,
-) -> Result<BuildView, String> {
-    run_blocking(state, move |desktop| {
-        desktop.update_item_by_id(item_id, &raw_text)
-    })
-    .await
 }
 
 #[tauri::command]
@@ -347,9 +287,6 @@ pub(crate) async fn move_item(
 }
 
 #[tauri::command]
-pub(crate) async fn duplicate_pool_item(
-    item_id: u32,
-    state: State<'_, DesktopState>,
-) -> Result<BuildView, String> {
-    run_blocking(state, move |desktop| desktop.duplicate_pool_item(item_id)).await
+pub(crate) async fn sort_item_list(state: State<'_, DesktopState>) -> Result<BuildView, String> {
+    run_blocking(state, DesktopState::sort_item_list).await
 }

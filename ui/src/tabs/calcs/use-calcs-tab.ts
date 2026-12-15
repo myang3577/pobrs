@@ -109,24 +109,6 @@ function useSaveCalcsSkill({ build, skill, options, onSetViewState }: SavedCalcs
   }, [groupNumber, onSetViewState, options.mode, options.showMinion, saved]);
 }
 
-/** The options of the tab. A stat that the sidebar opens resets them. */
-function useOptions(
-  resetCount: number | undefined,
-  initial: CalcsOptionValues,
-): readonly [CalcsOptionValues, (options: CalcsOptionValues) => void] {
-  const [stored, setStored] = useState({ options: initial, resetCount });
-  const handleChangeOptions = useCallback(
-    (options: CalcsOptionValues) => {
-      setStored({ options, resetCount });
-    },
-    [resetCount],
-  );
-  if (stored.resetCount !== resetCount) {
-    return [DEFAULT_OPTIONS, handleChangeOptions];
-  }
-  return [stored.options, handleChangeOptions];
-}
-
 /** The skill and the mode of the stats that the tab shows. */
 function statTarget(
   target: CalcsSkillTarget | undefined,
@@ -183,10 +165,7 @@ function concreteSkillTarget(
  * `skill_number`, default 1) and manages cell hover/pin breakdowns and collapse persistence.
  */
 function useCalcsTab(props: CalcsTabProps): CalcsTabController {
-  const [options, handleChangeOptions] = useOptions(
-    props.targetResetCount,
-    savedOptions(props.build),
-  );
+  const [options, setOptions] = useState(() => savedOptions(props.build));
   const openCell = useOpenCell(props.selectedStat, props.onSelectedStatChange);
   const inspected = useCalcsInspect({
     ...props,
@@ -233,7 +212,7 @@ function useCalcsTab(props: CalcsTabProps): CalcsTabController {
     ...overlays,
     breakdown: useStatBreakdown({ ...props, target }),
     groupIndex,
-    handleChangeOptions,
+    handleChangeOptions: setOptions,
     inspected,
     options,
   };

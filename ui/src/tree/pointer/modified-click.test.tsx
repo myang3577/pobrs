@@ -134,7 +134,7 @@ describe("modified clicks on the tree", () => {
       fireEvent.keyUp(globalThis.window, { key: "Shift", shiftKey: false });
     });
     fireEvent.mouseMove(canvas, pointOf(3));
-    expect(screen.getByRole("tooltip").textContent).toContain("Path: 2 points");
+    expect(screen.getByRole("tooltip").textContent).toContain("2 points to node");
   });
 
   it("ignores a click off the end of the Shift trace", () => {

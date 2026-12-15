@@ -4,16 +4,19 @@
 // Props, DOM nodes, events, and canvas contexts are mutable types that the rule rejects.
 /* oxlint-disable typescript/prefer-readonly-parameter-types */
 
-import { useEffect, useRef, useState } from "react";
-import { BuildLinkModal } from "./BuildLinkModal";
-import type { BuildLinkSender } from "./use-build-sender";
+import { useEffect, useRef } from "react";
+import type { BuildSenderProps } from "./use-build-sender";
+import { ImportCodeBox } from "./code/ImportCodeBox";
+import type { ImportCodeLinks } from "./code/use-import-code";
 import { ImportModeSelect } from "./ImportModeSelect";
 import { ImportToBuildModal } from "./ImportToBuildModal";
 import type { JSX } from "react";
 import { useBuildSender } from "./use-build-sender";
+import { useImportCode } from "./code/use-import-code";
 import { useImportMode } from "./import-mode";
 
-interface BuildInputFormProps extends BuildLinkSender {
+interface BuildInputFormProps extends BuildSenderProps {
+  readonly links: ImportCodeLinks;
   /** Whether the build has a saved file, which "Import to this build" replaces. */
   readonly hasSavedFile: boolean;
   /** Whether the import box takes the focus, as upstream Ctrl+I does. */
@@ -37,38 +40,53 @@ function useFocusRequest(
   return ref;
 }
 
-/** The box for a pasted share code, link, or XML, and its import mode. */
+/** The label of the Import button, which upstream changes while it downloads a build. */
+function importLabel(fetching: boolean): string {
+  if (fetching) {
+    return "Retrieving paste..";
+  }
+  return "Import";
+}
+
+/**
+ * The import part of upstream "Build Sharing": the box for a share code or a build site link,
+ * the import mode, and Import. A link downloads the build at once, as upstream.
+ */
 function BuildInputForm(props: BuildInputFormProps): JSX.Element {
-  const { hasSavedFile, focus, onFocused, onClearError } = props;
-  const [input, setInput] = useState("");
+  const { links, hasSavedFile, focus, onFocused, onClearError } = props;
+  const code = useImportCode(links);
   const [mode, setMode] = useImportMode(hasSavedFile);
   const sender = useBuildSender(props, mode);
   const areaRef = useFocusRequest(focus, onFocused);
+
+  async function importCode(): Promise<void> {
+    const imported = await code.read();
+    if (imported !== undefined) {
+      sender.send(imported);
+    }
+  }
+
   return (
     <>
       <form
+        className="import-code-form"
         onSubmit={(event) => {
           event.preventDefault();
-          onClearError();
-          sender.submit(input);
+          if (!code.fetching) {
+            onClearError();
+            void importCode();
+          }
         }}
       >
-        <label>
-          Build share code, link, or XML
-          <textarea
-            ref={areaRef}
-            rows={8}
-            value={input}
-            placeholder="Paste a PoB share code, a link from a build site such as pobb.in, or <PathOfBuilding> XML"
-            onChange={(event) => {
-              setInput(event.target.value);
-            }}
-          />
-        </label>
+        <ImportCodeBox
+          ref={areaRef}
+          label="To import a build, enter URL or code here:"
+          code={code}
+        />
         <div className="import-actions">
           <ImportModeSelect mode={mode} hasSavedFile={hasSavedFile} onChange={setMode} />
-          <button type="submit" disabled={input.trim() === ""}>
-            Import
+          <button type="submit" disabled={code.state?.valid !== true || code.fetching}>
+            {importLabel(code.fetching)}
           </button>
         </div>
       </form>
@@ -76,14 +94,6 @@ function BuildInputForm(props: BuildInputFormProps): JSX.Element {
         <p role="status" className="banner info">
           {sender.notice}
         </p>
-      )}
-      {sender.link !== undefined && (
-        <BuildLinkModal
-          link={sender.link}
-          onDownload={async () => props.links.downloadBuildLink(input)}
-          onDownloaded={sender.handleDownloaded}
-          onClose={sender.handleCancel}
-        />
       )}
       {sender.confirming && (
         <ImportToBuildModal onImport={sender.handleConfirm} onClose={sender.handleCancel} />

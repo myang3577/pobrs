@@ -10,13 +10,15 @@ import type {
   TreeGraphView,
   TreeNodeView,
 } from "../../../backend/types";
+import type { CSSProperties, JSX } from "react";
 import { ItemCard } from "../../items/card/ItemCard";
-import type { JSX } from "react";
 import { PassiveTooltipHeader } from "../../../assets/ui-art/PassiveTooltipHeader";
 import { withKeys } from "../../../shared/with-keys";
 
 interface PowerRowTooltipProps {
   readonly row: ComparePowerRow;
+  /** The fixed position at the pointer or the focused name. */
+  readonly position: CSSProperties;
   readonly compared: BuildView;
   readonly tree: TreeGraphView | undefined;
 }
@@ -32,12 +34,20 @@ function comparedItemRaw(compared: BuildView, itemId: number): string | undefine
   );
 }
 
-function renderNodeTooltip(node: TreeNodeView | undefined): JSX.Element | undefined {
+function renderNodeTooltip(
+  node: TreeNodeView | undefined,
+  position: CSSProperties,
+): JSX.Element | undefined {
   if (node === undefined) {
     return undefined;
   }
   return (
-    <aside className="compare-power-tooltip tree-tooltip" role="tooltip" aria-label={node.name}>
+    <aside
+      className="compare-power-tooltip tree-tooltip"
+      role="tooltip"
+      aria-label={node.name}
+      style={position}
+    >
       <PassiveTooltipHeader node={node} allocatedMastery={false} />
       <div className="tree-tooltip-body">
         {node.stats.length > EMPTY && (
@@ -59,24 +69,34 @@ function renderNodeTooltip(node: TreeNodeView | undefined): JSX.Element | undefi
   );
 }
 
-function renderItemTooltip(raw: string | undefined, name: string): JSX.Element | undefined {
+function renderItemTooltip(
+  raw: string | undefined,
+  name: string,
+  position: CSSProperties,
+): JSX.Element | undefined {
   if (raw === undefined) {
     return undefined;
   }
   return (
-    <aside className="compare-power-tooltip" role="tooltip" aria-label={name}>
+    <aside className="compare-power-tooltip" role="tooltip" aria-label={name} style={position}>
       <ItemCard raw={raw} label={name} />
     </aside>
   );
 }
 
 /** Renders a passive node card for a `Tree` row or an item card for an `Item` row. */
-function PowerRowTooltip({ row, compared, tree }: PowerRowTooltipProps): JSX.Element | undefined {
+function PowerRowTooltip({
+  row,
+  position,
+  compared,
+  tree,
+}: PowerRowTooltipProps): JSX.Element | undefined {
   if (row.category === "tree" && row.node_id !== null) {
-    return renderNodeTooltip(tree?.nodes.find((candidate) => candidate.id === row.node_id));
+    const node = tree?.nodes.find((candidate) => candidate.id === row.node_id);
+    return renderNodeTooltip(node, position);
   }
   if (row.category === "item" && row.item_id !== null) {
-    return renderItemTooltip(comparedItemRaw(compared, row.item_id), row.name);
+    return renderItemTooltip(comparedItemRaw(compared, row.item_id), row.name, position);
   }
   return undefined;
 }

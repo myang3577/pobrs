@@ -6,6 +6,8 @@
 
 import type { ExportedBuild } from "../../backend/types";
 import type { JSX } from "react";
+import { useState } from "react";
+import { writeClipboardText } from "../../shared/clipboard";
 
 interface ExportSectionProps {
   readonly hasBuild: boolean;
@@ -16,7 +18,15 @@ interface ExportSectionProps {
   readonly onExportSupport: (value: boolean) => void;
 }
 
-/** Export of the active build as a share code and as XML. */
+async function copied(text: string): Promise<boolean> {
+  try {
+    return await writeClipboardText(text);
+  } catch {
+    return false;
+  }
+}
+
+/** The export part of upstream "Build Sharing": Generate, Export Support, the code, and Copy. */
 function ExportSection({
   hasBuild,
   exported,
@@ -24,10 +34,21 @@ function ExportSection({
   onExport,
   onExportSupport,
 }: ExportSectionProps): JSX.Element {
+  // The export that Copy took. As upstream, a copy empties the code box.
+  const [taken, setTaken] = useState<ExportedBuild>();
+  let code = "";
+  if (exported !== undefined && exported !== taken) {
+    code = exported.share_code;
+  }
+  async function copy(): Promise<void> {
+    if (await copied(code)) {
+      setTaken(exported);
+    }
+  }
   return (
     <>
-      <h2>Export active build</h2>
       <div className="import-actions">
+        <span>Generate a code to share this build with other Path of Building users:</span>
         <button
           type="button"
           disabled={!hasBuild}
@@ -35,7 +56,7 @@ function ExportSection({
             void onExport();
           }}
         >
-          Generate Share Code
+          Generate
         </button>
         <label title="This is for party play, to export support character, it enables the exporting of auras, curses and modifiers to the enemy">
           <input
@@ -49,28 +70,28 @@ function ExportSection({
           Export Support
         </label>
       </div>
-      {exported !== undefined && (
-        <>
-          <label>
-            Share code
-            <textarea
-              readOnly
-              rows={5}
-              value={exported.share_code}
-              onFocus={(event) => {
-                event.target.select();
-              }}
-            />
-          </label>
-          <details>
-            <summary>Build XML</summary>
-            <label>
-              Build XML
-              <textarea readOnly rows={12} value={exported.xml} />
-            </label>
-          </details>
-        </>
-      )}
+      <div className="import-actions">
+        <input
+          type="text"
+          readOnly
+          aria-label="Code"
+          placeholder="Code"
+          disabled={code === ""}
+          value={code}
+          onFocus={(event) => {
+            event.target.select();
+          }}
+        />
+        <button
+          type="button"
+          disabled={code === ""}
+          onClick={() => {
+            void copy();
+          }}
+        >
+          Copy
+        </button>
+      </div>
     </>
   );
 }

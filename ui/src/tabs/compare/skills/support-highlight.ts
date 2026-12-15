@@ -6,26 +6,9 @@
 
 import type { GemView, GroupGemStates } from "../../../backend/types";
 import type { GemEntry } from "./group-matching";
+import { supportsByActive } from "../../skills/gem-row/support-highlight";
 
 const ONE = 1;
-
-/** The support gem indexes of each active gem index of the group. */
-function supportsByActive(states: GroupGemStates): ReadonlyMap<number, ReadonlySet<number>> {
-  const byActive = new Map<number, Set<number>>();
-  for (const skill of states.active_skills) {
-    const [active, ...rest] = skill.effects;
-    if (active?.gem !== null && active?.gem !== undefined) {
-      const own = byActive.get(active.gem) ?? new Set<number>();
-      for (const effect of rest) {
-        if (effect.gem !== null) {
-          own.add(effect.gem);
-        }
-      }
-      byActive.set(active.gem, own);
-    }
-  }
-  return byActive;
-}
 
 /** The aligned entries of a group, and the gems of the group in order, as the states count them. */
 interface GroupGems {

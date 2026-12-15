@@ -1,15 +1,13 @@
 // Test fixtures mirror Rust SpriteRect fields (`x`, `y`, `w`, `h`) and Option::None `null`.
-/* oxlint-disable eslint/id-length, eslint/no-magic-numbers, unicorn/no-null */
+/* oxlint-disable eslint/id-length, unicorn/no-null */
 
 import type { GameAssetManifest, GemOption, GemView, ItemView } from "../../backend/types";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
+import { gemRowTable, withChosenGemLevel } from "../../testing/fixtures/gem-row";
 import { imageSrcs, withManifest } from "./resolvers/test-helpers";
-import { ClassPortrait } from "./ClassPortrait";
-import { DollSlot } from "../../tabs/items/doll/DollSlot";
-import { GemPicker } from "../../tabs/skills/picker/GemPicker";
-import { GemRow } from "../../tabs/skills/gem-row/GemRow";
-import { ItemList } from "../../tabs/items/ItemList";
+import { GemSelect } from "../../tabs/skills/gem-select/GemSelect";
+import { SlotIcon } from "./SlotIcon";
 import { parseMockItemCraftState } from "../../backend/mock-build/item-controls";
 
 const POE1_MANIFEST: GameAssetManifest = {
@@ -52,7 +50,6 @@ const POE2_MANIFEST: GameAssetManifest = {
   upstream_commit: "def456",
 };
 
-const EMPTY_STYLE = {} as const;
 const BOW_RAW = "Rarity: RARE\nDoom Wind\nThicket Bow";
 const BOW_ITEM: ItemView = {
   active: true,
@@ -62,7 +59,6 @@ const BOW_ITEM: ItemView = {
   slot: "Weapon 1",
   title: "Doom Wind",
 };
-const BOW_ITEMS: readonly ItemView[] = [BOW_ITEM];
 
 const ARC_OPTION: GemOption = {
   can_imbue: false,
@@ -77,21 +73,18 @@ const ARC_OPTION: GemOption = {
   skill_id: "ArcPlayer",
   tags: ["Lightning", "Spell"],
 };
-const ARC_LIST = { error: "", items: [ARC_OPTION], status: "ready" } as const;
+const ARC_LIST = { error: undefined, items: [ARC_OPTION], status: "ready" } as const;
 const ARC_GEM_VIEW: GemView = {
   corruption: null,
   count: 1,
   enabled: true,
+  err_msg: null,
   is_granted: false,
   is_support: false,
   level: 20,
   name_spec: "Arc",
-  part_count: 0,
   quality: 0,
   skill_id: "ArcPlayer",
-  skill_mine_count: null,
-  skill_part: null,
-  skill_stage_count: null,
   vaal_skills: [],
 };
 
@@ -112,110 +105,69 @@ const POE2_RANKER = {
   },
 };
 
-describe("classPortrait and slot silhouette icons", () => {
-  it("renders portrait frame when loaded and hides when manifest is absent", () => {
-    const { container: withArt } = withManifest(
-      "poe1",
-      POE1_MANIFEST,
-      <ClassPortrait ascendClassName="Juggernaut" className="Marauder" />,
-    );
-    expect(imageSrcs(withArt, ".header-portrait-img")).toStrictEqual([
-      "pobrs-asset://localhost/poe1/ascendants/juggernaut.jpeg?v=abc123",
-    ]);
-    const { container: withoutArt } = render(
-      <ClassPortrait ascendClassName="Juggernaut" className="Marauder" />,
-    );
-    expect(withoutArt.querySelector(".header-portrait-img")).toBeNull();
-  });
-
-  it("renders slot silhouette icons in ItemList and DollSlot without changing labels", () => {
-    const onSelect = vi.fn<(slot: string) => void>();
-    const onAction = vi.fn<(slot: string) => Promise<boolean>>().mockResolvedValue(true);
-    const onPreview = vi.fn<(item: ItemView) => void>();
-    const onPreviewEnd = vi.fn<() => void>();
+describe("slot silhouette icons", () => {
+  it("renders slot silhouette icons from the slot and the item base", () => {
     const { container } = withManifest(
       "poe1",
       POE1_MANIFEST,
       <>
-        <ItemList
-          game="poe1"
-          items={BOW_ITEMS}
-          selectedSlot={BOW_ITEM.slot}
-          onSelect={onSelect}
-          onToggleFlask={onAction}
-          onUnequip={onAction}
-        />
-        <DollSlot
-          slot="Helmet"
-          item={undefined}
-          selected={false}
-          style={EMPTY_STYLE}
-          onSelect={onSelect}
-          onPreview={onPreview}
-          onPreviewEnd={onPreviewEnd}
-        />
+        <SlotIcon slot={BOW_ITEM.slot} item={BOW_ITEM} />
+        <SlotIcon slot="Helmet" />
       </>,
     );
     expect(imageSrcs(container, ".slot-silhouette-icon")).toStrictEqual([
       "pobrs-asset://localhost/poe1/ui/icon_bow.png?v=abc123",
       "pobrs-asset://localhost/poe1/ui/icon_helmet.png?v=abc123",
     ]);
-    expect(screen.getByRole("button", { name: "Helmet: empty" })).toBeDefined();
   });
 });
 
-function labelOfGem(name: string): HTMLElement {
-  const textNode = screen.getByText(name);
-  return textNode.closest("label") ?? textNode;
-}
-
-describe("poE 2 gem icons and hover artwork", () => {
-  it("renders PoE 2 gem sprite icon and toggles hover preview on GemRow mouse hover", () => {
-    const ok = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
+describe("poE 2 gem hover artwork", () => {
+  it("shows the gem artwork in the hover preview of a gem row", () => {
     const { container } = withManifest(
       "poe2",
       POE2_MANIFEST,
-      <ul>
-        <GemRow
-          game="poe2"
-          gem={ARC_GEM_VIEW}
-          groupIndex={0}
-          gemIndex={0}
-          onToggleGem={ok}
-          onUpdateGem={ok}
-          onSetGemSkillPart={ok}
-          onRemoveGem={ok}
-        />
-      </ul>,
+      gemRowTable(ARC_GEM_VIEW, { game: "poe2" }),
     );
-    expect(container.querySelectorAll(".gem-art-tile")).toHaveLength(1);
     expect(container.querySelector(".gem-hover-preview")).toBeNull();
-    const rowLabel = labelOfGem("Arc");
-    fireEvent.mouseEnter(rowLabel);
-    expect(container.querySelector(".gem-hover-preview")).not.toBeNull();
-    fireEvent.mouseLeave(rowLabel);
+    const name = screen.getByRole("combobox", { name: "Gem name of Arc" });
+    fireEvent.mouseEnter(name);
+    expect(container.querySelector(".gem-hover-preview .gem-hover-art")).not.toBeNull();
+    // The banner has no caption, so the gem name shows once: `getByText` throws on two.
+    expect(within(screen.getByRole("tooltip")).getByText("Arc")).toBeDefined();
+    fireEvent.mouseLeave(name);
     expect(container.querySelector(".gem-hover-preview")).toBeNull();
   });
 
-  it("renders PoE 2 gem sprite icon and toggles hover preview on GemPicker", () => {
+  it("shows the gem artwork in the hover preview of a gem of the gem list", async () => {
     const { container } = withManifest(
       "poe2",
       POE2_MANIFEST,
-      <GemPicker
-        groupIndex={0}
-        groupTitle="Main"
-        gems={ARC_LIST}
-        ranker={POE2_RANKER}
-        onPick={vi.fn<(gem: GemOption) => void>()}
-        addingRanked={false}
-        onAddRanked={vi.fn<() => void>()}
-      />,
+      withChosenGemLevel(
+        <GemSelect
+          label="Gem name for Main"
+          groupIndex={0}
+          gemIndex={0}
+          gem={undefined}
+          gems={ARC_LIST}
+          ranker={POE2_RANKER}
+          disabled={false}
+          newGroupFocus={false}
+          onChoose={vi.fn<(gem: GemOption) => Promise<boolean>>()}
+          onRemove={vi.fn<() => void>()}
+          onHover={vi.fn<() => void>()}
+          onHoverEnd={vi.fn<() => void>()}
+          onNote={undefined}
+        />,
+      ),
     );
-    expect(container.querySelectorAll(".gem-art-tile")).toHaveLength(1);
-    expect(container.querySelector(".gem-hover-preview")).toBeNull();
-    fireEvent.mouseEnter(screen.getByRole("button", { name: /^Arc/u }));
-    expect(container.querySelector(".gem-hover-preview")).not.toBeNull();
-    fireEvent.mouseLeave(screen.getByRole("button", { name: /^Arc/u }));
+    fireEvent.focus(screen.getByRole("combobox", { name: "Gem name for Main" }));
+    const arc = screen.getByRole("option", { name: "Arc" });
+    fireEvent.mouseEnter(arc);
+    await vi.waitFor(() => {
+      expect(container.querySelector(".gem-hover-preview .gem-hover-art")).not.toBeNull();
+    });
+    fireEvent.mouseLeave(arc);
     expect(container.querySelector(".gem-hover-preview")).toBeNull();
   });
 });

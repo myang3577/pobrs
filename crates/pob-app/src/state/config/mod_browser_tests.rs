@@ -50,6 +50,7 @@ fn affix(id: &str, source: AffixSource, lines: &[&str]) -> ItemAffixDef {
         level: 1,
         group: id.to_owned(),
         mod_tags: Vec::new(),
+        stat_order: Vec::new(),
         weight_keys: Vec::new(),
         weight_vals: Vec::new(),
         weight_multiplier_keys: Vec::new(),
@@ -171,11 +172,6 @@ fn mod_browser_collects_tree_and_item_mods_dedupes_and_filters_unsupported() -> 
             AffixSource::ClusterJewel,
             &["+77 to Intelligence"],
         ),
-        affix(
-            "enchant_skip",
-            AffixSource::Enchantment,
-            &["+88 to Intelligence"],
-        ),
     ]);
 
     let entries = build_mod_browser_entries(Game::Poe1, &bundle.tree, &bundle.data);
@@ -214,6 +210,54 @@ fn mod_browser_collects_tree_and_item_mods_dedupes_and_filters_unsupported() -> 
 
     assert!(find("completely unsupported").is_none());
     assert!(find("to Intelligence").is_none());
+    Ok(())
+}
+
+/// The Mod Browser entries of the item affix lines of `pools`, without passive tree nodes.
+fn item_pool_entries(
+    game: Game,
+    pools: &[(AffixSource, &str)],
+) -> Result<Vec<ModBrowserEntry>, Box<dyn std::error::Error>> {
+    let mut bundle = crate::tests::bundle(game)?;
+    bundle.tree.nodes.clear();
+    bundle.data.item_affixes = pools
+        .iter()
+        .enumerate()
+        .map(|(index, (source, line))| affix(&format!("affix{index}"), *source, &[line]))
+        .collect();
+    Ok(build_mod_browser_entries(game, &bundle.tree, &bundle.data))
+}
+
+#[test]
+fn mod_browser_reads_the_item_mod_pools_of_upstream() -> TestResult {
+    let item_mod = |text: &str| ModBrowserEntry {
+        text: text.to_owned(),
+        sources: vec!["Item mod".to_owned()],
+    };
+    let poe2 = item_pool_entries(
+        Game::Poe2,
+        &[
+            (AffixSource::Explicit, "+77 to Intelligence"),
+            (AffixSource::RuneInfluenced, "+78 to Intelligence"),
+            (AffixSource::Essence, "+79 to Intelligence"),
+            (AffixSource::Necropolis, "+80 to Intelligence"),
+            (AffixSource::Jewel, "+(20-30) to Dexterity"),
+            (AffixSource::Desecrated, "+(10-20) to Strength"),
+        ],
+    )?;
+    assert_eq!(
+        poe2,
+        vec![item_mod("+25 to Dexterity"), item_mod("+15 to Strength"),]
+    );
+
+    let poe1 = item_pool_entries(
+        Game::Poe1,
+        &[
+            (AffixSource::Essence, "+(20-30) to Dexterity"),
+            (AffixSource::Necropolis, "+80 to Intelligence"),
+        ],
+    )?;
+    assert_eq!(poe1, vec![item_mod("+25 to Dexterity")]);
     Ok(())
 }
 

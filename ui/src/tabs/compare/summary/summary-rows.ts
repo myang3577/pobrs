@@ -9,9 +9,8 @@
 
 import type { BaselineStats, StatDelta } from "../../../stats/stat-delta";
 import type { BuildView, StatMap } from "../../../backend/types";
+import { mergedStats, snapshotStats } from "../../../stats/merged-stats";
 import type { SidebarRow } from "../../../backend/types/calcs";
-import { mergedStats } from "../../../stats/merged-stats";
-import { snapshotStats } from "../../../state/use-baseline-comparison";
 import { statDelta } from "../../../stats/stat-delta";
 
 interface SummaryRow {
@@ -34,7 +33,6 @@ interface BuildRowContext {
 
 const NO_NUMERIC_VALUE = "0";
 const NO_LABEL_VALUE = "-";
-const HAS_DIGIT = /\d/u;
 
 /** Upstream skips the rows of the skills of Full DPS: they do not fit two columns. */
 function isShown(row: SidebarRow): boolean {
@@ -43,21 +41,26 @@ function isShown(row: SidebarRow): boolean {
 
 /** The non-empty stat blocks of the minion when either main skill has a minion, else the player. */
 function blocksOf(build: BuildView, minion: boolean): readonly (readonly SidebarRow[])[] {
-  const sections = minion ? build.sidebar.minion : build.sidebar.player;
-  return sections
-    .flatMap((section) => section.blocks)
+  const blocks = minion ? (build.sidebar.minion ?? []) : build.sidebar.player;
+  return blocks
     .map((block) => block.filter((row) => isShown(row)))
     .filter((block) => block.length > 0);
 }
 
-/** Label-only rows (such as `Immune`) display `"-"` when absent on one build instead of `"0"`. */
+/**
+ * A label-only row (upstream `labelStat`, such as `Chaos Resistance: Immune`) has a note and a key
+ * that is not a stat. It shows its note on a build that has it, else `"-"`, with no change.
+ */
 function isLabelOnly(
   row: SidebarRow,
   primaryStats: BaselineStats,
   comparedStats: StatMap,
 ): boolean {
-  const hasNumericStat = row.key in primaryStats || row.key in comparedStats;
-  return !hasNumericStat || !HAS_DIGIT.test(row.text);
+  return row.note !== null && !(row.key in primaryStats) && !(row.key in comparedStats);
+}
+
+function labelOnlyText(row: SidebarRow | undefined): string {
+  return row?.note ?? NO_LABEL_VALUE;
 }
 
 function toSummaryRow(key: string, context: BuildRowContext): SummaryRow | undefined {
@@ -66,15 +69,20 @@ function toSummaryRow(key: string, context: BuildRowContext): SummaryRow | undef
   if (row === undefined) {
     return undefined;
   }
-  const labelOnly = isLabelOnly(row, primaryStats, comparedStats);
-  const absent = labelOnly ? NO_LABEL_VALUE : NO_NUMERIC_VALUE;
+  const base = { color: row.color, key, label: row.label };
+  if (isLabelOnly(row, primaryStats, comparedStats)) {
+    return {
+      ...base,
+      comparedText: labelOnlyText(other.get(key)),
+      delta: undefined,
+      primaryText: labelOnlyText(own.get(key)),
+    };
+  }
   return {
-    color: row.color,
-    comparedText: other.get(key)?.text ?? absent,
-    delta: labelOnly ? undefined : statDelta(comparedStats, primaryStats, row),
-    key,
-    label: row.label,
-    primaryText: own.get(key)?.text ?? absent,
+    ...base,
+    comparedText: other.get(key)?.text ?? NO_NUMERIC_VALUE,
+    delta: statDelta(comparedStats, primaryStats, row),
+    primaryText: own.get(key)?.text ?? NO_NUMERIC_VALUE,
   };
 }
 
@@ -104,7 +112,8 @@ function summaryBlocks(
   primary: BuildView,
   compared: BuildView,
 ): readonly (readonly SummaryRow[])[] {
-  const minion = primary.sidebar.minion.length > 0 || compared.sidebar.minion.length > 0;
+  const minion =
+    (primary.sidebar.minion ?? []).length > 0 || (compared.sidebar.minion ?? []).length > 0;
   const ownBlocks = blocksOf(primary, minion);
   const otherBlocks = blocksOf(compared, minion);
   const context: BuildRowContext = {

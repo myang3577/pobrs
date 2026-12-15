@@ -438,7 +438,6 @@ export {
   compareItem,
   deltasBetween,
   previewChoice,
-  previewItemDiff,
   previewMasteryEffect,
   previewNodeDiff,
   previewNodesAllocation,

@@ -4,14 +4,23 @@
 import type { JSX, RefObject } from "react";
 import { TREE_KEY_HELP, useTreeShortcuts } from "./toolbar/use-tree-view";
 import type { TreeCanvasProps, TreeInteraction } from "./use-tree-interaction";
+import { AllocModeBand } from "./overlay/AllocModeBand";
 import { NodeChoicePickers } from "./choices/NodeChoicePickers";
-import type { NodePowerResult } from "../backend/types";
+import { PowerReportPanel } from "./overlay/power/PowerReportPanel";
 import type { TreeDrawing } from "./use-tree-drawing";
 import { TreeOverlay } from "./overlay/TreeOverlay";
 import { TreeToolbar } from "./toolbar/TreeToolbar";
+import type { TreeToolbarProps } from "./toolbar/TreeToolbar";
 import { useRef } from "react";
 import { useTreeDrawing } from "./use-tree-drawing";
 import { useTreeInteraction } from "./use-tree-interaction";
+
+interface TreeCanvasViewProps extends TreeCanvasProps {
+  /** The controls of the tab in the bar under the tree, around the search. */
+  readonly barControls?: TreeToolbarProps["controls"];
+  /** Renders only the search input in the footer, as in Compare Tree. */
+  readonly searchOnlyToolbar?: boolean | undefined;
+}
 
 const EMPTY_MASTERY_EFFECTS: Readonly<Record<string, number>> = {};
 const EMPTY_WEAPON_SET_NODES: readonly [readonly number[], readonly number[], readonly number[]] = [
@@ -21,16 +30,6 @@ const EMPTY_WEAPON_SET_NODES: readonly [readonly number[], readonly number[], re
 ];
 const NO_JEWEL_RADII: TreeDrawing["jewelRadii"] = new Map();
 const NO_CLUSTER_SOCKETS: TreeDrawing["clusterSockets"] = new Set();
-
-/** The heatmap result and the label of its stat, for the tooltip. */
-function heatmapPower(
-  power: TreeInteraction["power"],
-): { readonly result: NodePowerResult; readonly label: string } | undefined {
-  if (power.result === undefined) {
-    return undefined;
-  }
-  return { label: power.label, result: power.result };
-}
 
 function useCanvasDrawing(
   canvasRef: RefObject<HTMLCanvasElement | null>,
@@ -60,9 +59,10 @@ function useCanvasDrawing(
 
 /**
  * Canvas with pan, zoom, search highlight, hover diff tooltip, mastery selector, and socket jewel
- * picker.
+ * picker. Like upstream `TreeTab`, the bar is under the tree and the power report drawer under
+ * the bar.
  */
-function TreeCanvas(props: TreeCanvasProps): JSX.Element {
+function TreeCanvas(props: TreeCanvasViewProps): JSX.Element {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -99,7 +99,6 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
           aria-description={TREE_KEY_HELP}
           className="tree-canvas"
           tabIndex={0}
-          title={TREE_KEY_HELP}
           onKeyDown={handleKeyDown}
           {...state.pointer.handlers}
         />
@@ -116,43 +115,31 @@ function TreeCanvas(props: TreeCanvasProps): JSX.Element {
           jewelSockets={props.jewelSockets}
           jewelItems={props.jewelItems}
           comparedJewels={props.comparedJewels}
-          power={heatmapPower(state.power)}
-          report={report.panel}
+          comparedMasteries={props.specCompare?.comparedMasteries}
+          warnings={state.warnings}
           masteryEffects={props.masteryEffects ?? EMPTY_MASTERY_EFFECTS}
           selectedMastery={choices.mastery.selectedMastery}
-          onSetMasteryEffect={props.onSetMasteryEffect}
+          onSelectMasteryEffect={choices.mastery.handleSelectEffect}
           previewMasteryEffect={props.previewMasteryEffect}
-          onUnallocateMastery={choices.mastery.handleUnallocateMastery}
           onCloseMastery={choices.mastery.handleCloseMastery}
           socketPopover={socketPopover.target}
           onSetTreeJewel={props.onSetTreeJewel}
           onCloseSocketPopover={socketPopover.handleClose}
         />
         <NodeChoicePickers choices={props.nodeChoices} state={choices} />
+        <AllocModeBand allocMode={state.allocMode} />
       </div>
       <TreeToolbar
-        extras={props.toolbarExtras}
+        controls={props.barControls}
         searchOnly={props.searchOnlyToolbar}
-        game={props.game}
-        allocMode={state.allocMode}
-        weaponSetCount={props.weaponSetCount}
-        onAllocMode={state.handleAllocMode}
         query={search.query}
         searchInputRef={searchRef}
         power={state.power.control}
-        nodes={props.tree.nodes}
-        allocated={props.allocated}
-        allocationCounts={props.allocationCounts}
-        matchCount={search.matches.size}
         onQuery={search.handleQuery}
-        onClear={search.handleClear}
         onNext={search.handleNext}
         onPrev={search.handlePrev}
-        onReset={controls.handleReset}
-        onFitAllocated={controls.handleFitAllocated}
-        onZoomIn={controls.handleZoomIn}
-        onZoomOut={controls.handleZoomOut}
       />
+      {report.panel !== undefined && <PowerReportPanel report={report.panel} />}
     </div>
   );
 }

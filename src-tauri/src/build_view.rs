@@ -23,8 +23,9 @@ pub(crate) use self::config_views::{ConfigView, CustomModBlockView};
 use self::config_views::{
     active_config_text, config_placeholders_view, config_view, custom_mod_blocks_view,
 };
-pub(crate) use self::item_cache::ItemViewCache;
-use self::item_views::{BuildItemView, ItemView, all_items, item_cards, item_title, items_view};
+pub(crate) use self::items::cache::ItemViewCache;
+pub(crate) use self::items::display::DisplayItemView;
+use self::items::{BuildItemView, ItemView, all_items, item_cards, item_title, items_view};
 use self::jewel_views::{
     JewelItemView, TreeJewelSocketView, jewel_items, jewel_sockets, unallocated_jewel_sockets,
 };
@@ -39,10 +40,7 @@ pub(crate) mod breakdown;
 mod breakdown_tests;
 pub(crate) mod cluster_view;
 pub(crate) mod config_views;
-pub(crate) mod item_cache;
-#[cfg(test)]
-mod item_cache_tests;
-pub(crate) mod item_views;
+pub(crate) mod items;
 pub(crate) mod jewel_views;
 pub(crate) mod override_views;
 pub(crate) mod party_view;
@@ -133,6 +131,8 @@ pub struct BuildView {
     pub all_items: Vec<BuildItemView>,
     /// Computed content of the card of each item, by item ID. Empty when no game data is loaded.
     pub item_cards: BTreeMap<u32, ItemCard>,
+    /// The item that the Items tab shows and edits, if any.
+    pub display_item: Option<DisplayItemView>,
     /// Rune slots of the character. Empty when the build has none.
     pub character_runes: Vec<CharacterRuneSlot>,
     /// Config inputs.
@@ -294,6 +294,17 @@ fn sidebar_of(
     }
 }
 
+/// The passive tree annotations of the active spec. They are empty without game data.
+fn tree_annotations_of(
+    doc: &BuildDocument,
+    bundle: Option<&Arc<GameBundle>>,
+) -> Result<PassiveTreeAnnotations, AppError> {
+    Ok(bundle
+        .map(|bundle| passive_tree_annotations(doc, bundle))
+        .transpose()?
+        .unwrap_or_default())
+}
+
 /// Builds the UI view of a build. `output` is `None` when the build was not calculated. `tree` and
 /// `bundle` are `None` when the game data is not loaded. `item_cache` keeps the item metadata for
 /// the next view.
@@ -318,7 +329,7 @@ pub(crate) fn build_view(
     let equipment_slots = equipment_slots(doc, bundle.map(Arc::as_ref), &output);
     let (stats, non_finite_stats) = split_stats(output.stats);
     let config_usage = output.config_usage.unwrap_or_default();
-    let sets = set_views(doc, &output.flags);
+    let sets = set_views(doc, bundle, &output.flags, &item_metas, &equipment_slots);
     let weapon_sets = bundle
         .map(|bundle| skill_group_weapon_sets(doc, bundle))
         .transpose()?
@@ -372,6 +383,7 @@ pub(crate) fn build_view(
         all_items: all_items(doc, &item_metas, bundle.map(Arc::as_ref), &equipment_slots),
         equipment_slots,
         item_cards: item_cards(doc, &item_metas),
+        display_item: None,
         config: config_view(doc),
         config_placeholders: config_placeholders_view(doc, &config_usage.enemy_defaults),
         visible_config_options: config_usage.visible_options,
@@ -393,10 +405,7 @@ pub(crate) fn build_view(
         unallocated_jewel_sockets: unallocated_jewel_sockets(doc, tree),
         jewel_items: jewel_items(doc),
         cluster_graph: cluster_graph_view(doc, tree, bundle.map(Arc::as_ref)),
-        tree_annotations: bundle
-            .map(|bundle| passive_tree_annotations(doc, bundle))
-            .transpose()?
-            .unwrap_or_default(),
+        tree_annotations: tree_annotations_of(doc, bundle)?,
         sets,
         session,
     })

@@ -7,7 +7,7 @@ use pob_data_gen::game_data::GameDataBundle;
 use pob_fixtures::write_timeless_table;
 
 const BUNDLE: &str = r#"{
-  "minions": {}, "uniques": [], "rares": [], "item_affixes": [], "mod_scalability": {}, "config_options": [], "boss_skills": {},
+  "minions": {}, "uniques": [], "rares": [], "item_affixes": [], "mod_scalability": {}, "config_options": [], "boss_skills": {}, "stat_descriptions": {"scopes": {}, "value_names": {}}, "costs": [],
   "game": "poe1", "upstream_commit": "test",
   "crucible": {"mods": [], "caster_uniques": [], "minion_uniques": []}, "unique_valid_bases": {}, "bases": [], "gems": [], "skills": [],
   "legion": {
@@ -19,6 +19,8 @@ const BUNDLE: &str = r#"{
   "tattoos": [{"name": "Acrobatics", "icon": "icon.png", "active_effect_image": "effect.png",
                "stats": [], "target_type": "Keystone", "target_value": "", "min_connected": 0,
                "legacy": false, "override_type": "KeystoneTattoo"}],
+  "enchantments": {"sources": [{"id": "ENDGAME", "label": "Eternal Labyrinth"}], "helmet": {}, "by_type": {}},
+  "vestigial_mods": [{"id": "DivergentTest", "unique_title": "Test", "group": "G", "lines": ["+1"], "mod_tags": []}],
   "jewel_radii": [{"label": "Small", "inner": 0.0, "outer": 840.0}],
   "character_melee_skills": {"Bow": {"Any": ["MeleeBowPlayer"]}},
   "timeless_index": {

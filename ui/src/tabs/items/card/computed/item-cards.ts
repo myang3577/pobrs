@@ -7,6 +7,7 @@ import type {
   ItemAffixPreviews,
   ItemCardContent,
   ItemComparison,
+  ItemModDialogCommands,
 } from "../../../../backend/types";
 import { createContext, useContext, useEffect, useState } from "react";
 import type { AffixCommands } from "../../../../backend/types/affixes";
@@ -17,6 +18,13 @@ interface ItemCardSource {
   readonly crucibleNodes?: AffixCommands["crucibleNodes"] | undefined;
   readonly cruciblePreview?: AffixCommands["cruciblePreview"] | undefined;
   readonly crucibleModPreviews?: AffixCommands["crucibleModPreviews"] | undefined;
+  readonly itemEnchantments?: ItemModDialogCommands["itemEnchantments"] | undefined;
+  readonly enchantItemPreviews?: ItemModDialogCommands["enchantItemPreviews"] | undefined;
+  readonly itemCorruptOptions?: ItemModDialogCommands["itemCorruptOptions"] | undefined;
+  readonly corruptModPreviews?: ItemModDialogCommands["corruptModPreviews"] | undefined;
+  readonly corruptItemPreview?: ItemModDialogCommands["corruptItemPreview"] | undefined;
+  readonly itemImplicitOptions?: ItemModDialogCommands["itemImplicitOptions"] | undefined;
+  readonly implicitModPreviews?: ItemModDialogCommands["implicitModPreviews"] | undefined;
   readonly itemCard: (rawText: string) => Promise<ItemCardContent>;
   readonly compareItem: (
     item: ComparedItem,

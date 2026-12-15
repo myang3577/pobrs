@@ -58,6 +58,11 @@ pub(crate) struct CompareView {
 pub(crate) enum ComparedEdit {
     /// Selects the tree spec, item set, skill set, or config set.
     Sets { selection: LoadoutSelection },
+    /// Converts the active tree spec to another tree version.
+    ConvertTreeSpec {
+        version: String,
+        keep_original: bool,
+    },
     /// Selects the 1-based main socket group.
     MainSocketGroup { group: u32 },
     /// Selects the 1-based active skill of a skill group.
@@ -100,6 +105,10 @@ pub(crate) enum ComparedEdit {
 fn apply_edit(state: &mut AppState, edit: ComparedEdit) -> Result<(), AppError> {
     match edit {
         ComparedEdit::Sets { selection } => state.switch_loadout(selection).map(|_| ()),
+        ComparedEdit::ConvertTreeSpec {
+            version,
+            keep_original,
+        } => state.convert_tree_spec(&version, keep_original),
         ComparedEdit::MainSocketGroup { group } => state.set_main_socket_group(group),
         ComparedEdit::MainActiveSkill {
             group_index,

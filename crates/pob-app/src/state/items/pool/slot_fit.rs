@@ -5,12 +5,12 @@ use pob_core::build_xml::{BuildDocument, RawItem};
 use pob_data_gen::constants::GameConstants;
 use pob_data_gen::game_data::{BaseItemDef, GameDataBundle};
 
-use super::slots::{check_slot_available, equip_slots, equipment_socket};
+use super::slots::{check_slot_available, equip_slots, equipment_slots, equipment_socket};
 use crate::state::items::active_item_set_ref;
 use crate::state::items::craft::identity::{
     item_class_from_text, raw_base_name, resolve_base, resolve_item_type,
 };
-use crate::{AppError, GameBundle, active_spec};
+use crate::{AppError, GameBundle, UnifiedCalcOutput, active_spec};
 
 fn slot_accepts_poe2_flask(slot: &str, base_name: &str) -> bool {
     let lower = base_name.to_ascii_lowercase();
@@ -207,6 +207,34 @@ fn off_hand_compatible(
             pob_poe2::calc::equipment_off_hand_compatible(doc, slot, raw, game)
         }
     }
+}
+
+/// Equipment slots of the active weapon set that the build can use and that accept `raw`, in the
+/// order of upstream `ItemsTab.orderedSlots`.
+pub(in crate::state::items) fn active_set_slots(
+    doc: &BuildDocument,
+    bundle: &GameBundle,
+    raw: &RawItem,
+    output: &UnifiedCalcOutput,
+) -> Vec<String> {
+    let weapon_set = output.weapon_set;
+    let mut candidates = equipment_slots(doc, Some(bundle), output);
+    candidates.retain(|slot| {
+        let name = equipment_socket(doc.game, slot).map_or(slot.as_str(), |(parent, _)| parent);
+        match doc.game {
+            Game::Poe1 => pob_poe1::calc::slot_in_active_set(Some(name), weapon_set == 2),
+            Game::Poe2 => pob_poe2::calc::weapon_slot_in_use(name, weapon_set),
+        }
+    });
+    accepted_build_slots(
+        doc,
+        Some(bundle),
+        raw,
+        candidates.iter().map(String::as_str),
+    )
+    .into_iter()
+    .map(str::to_owned)
+    .collect()
 }
 
 pub(in crate::state::items) fn validate_item_slot(

@@ -118,20 +118,6 @@ fn poe1_affixes() -> Value {
             weights("gloves"),
         ),
         (
-            "Lab1",
-            "enchantment",
-            "enchant",
-            "12% increased Damage",
-            types(&["Gloves"]),
-        ),
-        (
-            "Lab2",
-            "enchantment",
-            "enchant",
-            "14% increased Damage",
-            types(&["Gloves"]),
-        ),
-        (
             "Synth",
             "synthesis",
             "synthesis",
@@ -179,27 +165,18 @@ pub(super) fn ids(state: &AppState, source: AffixSource) -> Result<Vec<String>, 
 
 #[test]
 fn an_item_lists_the_sources_that_have_modifiers_for_it() -> TestResult {
-    use AffixSource::{
-        Beastcraft, Corrupted, Delve, Eldritch, Enchantment, Essence, Explicit, Synthesis,
-    };
+    use AffixSource::{Beastcraft, Corrupted, Delve, Eldritch, Essence, Explicit, Synthesis};
     let gloves = poe1_state(GLOVES)?;
     assert_eq!(
         sources(&gloves)?,
-        [
-            Explicit,
-            Essence,
-            Eldritch,
-            Corrupted,
-            Enchantment,
-            Beastcraft
-        ]
+        [Explicit, Essence, Eldritch, Corrupted, Beastcraft]
     );
     let dagger = poe1_state("Rarity: RARE\nDoom\nBoot Knife\nImplicits: 0\nSynthesised Item")?;
     assert_eq!(sources(&dagger)?, [Delve, Beastcraft, Synthesis]);
     let jewel = poe1_state("Rarity: RARE\nEye\nCrimson Jewel\nImplicits: 0")?;
     assert_eq!(sources(&jewel)?, [] as [AffixSource; 0]);
     let unique = poe1_state("Rarity: UNIQUE\nEye\nIron Gauntlets\nImplicits: 0")?;
-    assert_eq!(sources(&unique)?, [Corrupted, Enchantment]);
+    assert_eq!(sources(&unique)?, [Corrupted]);
     Ok(())
 }
 
@@ -314,18 +291,6 @@ fn eldritch_implicits_replace_the_one_of_the_same_influence() -> TestResult {
 }
 
 #[test]
-fn an_enchantment_replaces_the_previous_one() -> TestResult {
-    let mut state = poe1_state(GLOVES)?;
-    add(&mut state, "Lab1")?;
-    add(&mut state, "Lab2")?;
-    let text = &raw(&state)?.text;
-    assert!(text.contains("{crafted}14% increased Damage"), "{text}");
-    assert!(!text.contains("12% increased"), "{text}");
-    assert!(text.contains("+3 to Strength"), "{text}");
-    Ok(())
-}
-
-#[test]
 fn poe2_corruption_and_desecration_keep_anoints_and_runes() -> TestResult {
     let mut state = craft_build(
         Game::Poe2,
@@ -387,7 +352,6 @@ fn a_cannot_roll_line_excludes_the_modifiers_with_its_tag_from_every_source() ->
     );
     let state = poe1_state(&format!("{unique}\nCannot roll Attack Modifiers"))?;
     assert_eq!(ids(&state, AffixSource::Corrupted)?, [""; 0]);
-    assert_eq!(ids(&state, AffixSource::Enchantment)?, ["Lab1", "Lab2"]);
     assert!(
         add(
             &mut poe1_state(&format!("{unique}\nCannot roll Attack Modifiers"))?,

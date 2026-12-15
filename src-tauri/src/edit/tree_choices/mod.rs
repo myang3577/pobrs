@@ -66,8 +66,6 @@ pub(crate) enum TreeChoice {
 pub(crate) enum TreeChoicePreview {
     /// Effect of a mastery.
     Mastery { node_id: u32, effect_id: u32 },
-    /// Tattoo or runegraft of a node.
-    Tattoo { node_id: u32, name: String },
 }
 
 impl DesktopState {
@@ -120,9 +118,6 @@ impl DesktopState {
         match *choice {
             TreeChoicePreview::Mastery { node_id, effect_id } => {
                 state.preview_mastery_effect(node_id, effect_id)
-            }
-            TreeChoicePreview::Tattoo { node_id, ref name } => {
-                state.preview_node_tattoo(node_id, name)
             }
         }
         .map_err(|err| err.to_string())

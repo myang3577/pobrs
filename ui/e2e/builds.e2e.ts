@@ -11,15 +11,15 @@ import {
   saveBuildAs,
   savedBuildRow,
 } from "./helpers/saved-builds";
+import { expect, test } from "@playwright/test";
 import {
-  discardToNewBuild,
   expectHeader,
   makeDirtyViaBandit,
   openLoadedBuild,
   openTab,
   submitImportText,
+  triggerNewBuild,
 } from "./support";
-import { expect, test } from "@playwright/test";
 import { renameActiveSet, selectTreeSpec, treeSpecSelect } from "./helpers/set-support";
 
 async function openBuilds(page: Page): Promise<Locator> {
@@ -27,21 +27,18 @@ async function openBuilds(page: Page): Promise<Locator> {
   return page.getByRole("dialog", { name: "Saved builds" });
 }
 
-test("imports a build from a link only after the user confirms the download", async ({ page }) => {
+test("imports a build from a link at once, as upstream", async ({ page }) => {
   await page.goto("/");
   await submitImportText(page, "https://pobb.in/abc123");
-  const dialog = page.getByRole("dialog", { name: "Import from pobb.in" });
-  await expect(dialog).toContainText("https://pobb.in/pob/abc123");
-  await dialog.getByRole("button", { name: "Cancel" }).click();
-  await expectHeader(page, { className: "Marauder", level: 1 });
-
-  await page.getByRole("button", { exact: true, name: "Import" }).click();
-  await dialog.getByRole("button", { name: "Download" }).click();
-  await expect(dialog).toBeHidden();
+  await expect(page.getByText("URL is valid (pobb.in)")).toBeVisible();
   await expectHeader(page, { ascendancy: "Juggernaut", className: "Marauder", level: 90 });
 
-  await submitImportText(page, "https://example.com/abc");
-  await expect(page.getByRole("alert")).toContainText("supported site");
+  await openTab(page, "Import");
+  await page
+    .getByLabel("To import a build, enter URL or code here:")
+    .fill("https://example.com/abc");
+  await expect(page.getByText("Invalid input")).toBeVisible();
+  await expect(page.getByRole("button", { exact: true, name: "Import" })).toBeDisabled();
 });
 
 test("puts builds in folders, finds them, and deletes a folder after a question", async ({
@@ -84,7 +81,7 @@ test("puts builds in folders, finds them, and deletes a folder after a question"
 test("saves unsaved changes before a new build", async ({ page }) => {
   await openLoadedBuild(page);
   await makeDirtyViaBandit(page);
-  await page.getByRole("button", { name: "New Build" }).click();
+  await triggerNewBuild(page);
   const question = page.getByRole("dialog", { name: "Save changes" });
   await question.getByRole("button", { exact: true, name: "Save" }).click();
   const dialog = page.getByRole("dialog", { name: "Saved builds" });
@@ -107,27 +104,30 @@ test("switches to a loadout of sets with the same title", async ({ page }) => {
   await renameActiveSet(page, "Tree Spec", "Set 2");
   await selectTreeSpec(page, "first");
 
-  await page.getByRole("button", { name: "Loadout" }).click();
-  const dialog = page.getByRole("dialog", { name: "Loadout" });
-  await expect(dialog.getByRole("button", { name: "Switch to loadout Default" })).toBeDisabled();
-  await dialog.getByRole("button", { name: "Switch to loadout Set 2" }).click();
-  await expect(dialog.getByLabel("Item Set")).toHaveValue("2");
-  await dialog.getByRole("button", { name: "Close" }).click();
+  const loadouts = page.getByRole("combobox", { name: "Loadouts" });
+  await expect(loadouts.locator("option:checked")).toHaveText("Default");
+  await loadouts.selectOption({ label: "Set 2" });
+  await expect(loadouts.locator("option:checked")).toHaveText("Set 2");
   await expect(treeSpecSelect(page)).toHaveText("Set 2");
 });
 
+const DESKTOP_WIDTH = 1440;
+const DESKTOP_HEIGHT = 900;
+
 test("shares an item with another build", async ({ page }) => {
+  await page.setViewportSize({ height: DESKTOP_HEIGHT, width: DESKTOP_WIDTH });
   await openLoadedBuild(page);
   await openTab(page, "Items");
-  await page.getByLabel("Pool item text").fill("Rarity: RARE\nDoom Bite\nSteel Ring");
-  await page.getByRole("button", { name: "Add to pool" }).click();
-  await page.getByRole("button", { name: "Share Doom Bite — Steel Ring with all builds" }).click();
-  await discardToNewBuild(page);
-
+  const pool = page.getByRole("region", { name: "Item and jewel pool" });
   const shared = page.getByRole("region", { name: "Shared items" });
-  await shared.getByRole("button", { name: "Add Doom Bite — Steel Ring to the build" }).click();
+  await pool.getByRole("button", { exact: true, name: "Doom Bite, Steel Ring" }).dragTo(shared);
+  await expect(shared.getByRole("button", { name: "Doom Bite, Steel Ring" })).toBeVisible();
+  await triggerNewBuild(page);
+  await expectHeader(page, { className: "Marauder", level: 1 });
+
+  await shared.getByRole("button", { name: "Doom Bite, Steel Ring" }).dragTo(pool);
   await expect(
-    page.getByRole("list", { name: "Pool items" }).getByText("Doom Bite — Steel Ring"),
+    page.getByRole("list", { name: "Pool items" }).getByText("Doom Bite, Steel Ring"),
   ).toBeVisible();
 });
 
@@ -144,7 +144,7 @@ test("saves and loads the stat diff toggles and the Calcs mode of the build", as
   await page.getByLabel("Calculation Mode").selectOption("combat");
   await saveBuildAs(page, "Views");
 
-  await page.getByRole("button", { name: "New Build" }).click();
+  await triggerNewBuild(page);
   await expectHeader(page, { className: "Marauder", level: 1 });
   await openTab(page, "Tree");
   await expect(hidden).toBeHidden();

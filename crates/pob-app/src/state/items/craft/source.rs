@@ -34,12 +34,11 @@ fn base_pools(game: Game, base: &BaseItemDef) -> &'static [AffixSource] {
 /// the modifiers can exclude more sources.
 fn extra_sources(game: Game, base: &BaseItemDef) -> &'static [AffixSource] {
     use AffixSource::{
-        Beastcraft, Corrupted, Delve, Desecrated, Eldritch, Emotion, Enchantment, Essence, Fossil,
+        Beastcraft, Corrupted, Delve, Desecrated, Eldritch, Emotion, Essence, Fossil,
         GlimpseOfChaos, Incursion, Necropolis, RuneInfluenced, Scourge, Veiled,
     };
     match (game, base.item_type.as_str()) {
-        (Game::Poe1, "Tincture" | "Graft" | "Viscera") => &[],
-        (Game::Poe1, "Flask") => &[Enchantment],
+        (Game::Poe1, "Tincture" | "Graft" | "Viscera" | "Flask") => &[],
         (Game::Poe1, "Jewel") if base.sub_type.as_deref() == Some("Cluster") => &[Corrupted],
         (Game::Poe1, "Jewel") => &[Corrupted, Fossil],
         (Game::Poe1, "Helmet" | "Body Armour" | "Gloves" | "Boots") => &[
@@ -48,7 +47,6 @@ fn extra_sources(game: Game, base: &BaseItemDef) -> &'static [AffixSource] {
             Corrupted,
             GlimpseOfChaos,
             Scourge,
-            Enchantment,
             Veiled,
             Fossil,
             Delve,
@@ -57,15 +55,7 @@ fn extra_sources(game: Game, base: &BaseItemDef) -> &'static [AffixSource] {
             Necropolis,
         ],
         (Game::Poe1, _) => &[
-            Essence,
-            Corrupted,
-            Scourge,
-            Enchantment,
-            Veiled,
-            Fossil,
-            Delve,
-            Incursion,
-            Beastcraft,
+            Essence, Corrupted, Scourge, Veiled, Fossil, Delve, Incursion, Beastcraft,
         ],
         (Game::Poe2, _) => &[
             Essence,
@@ -80,8 +70,8 @@ fn extra_sources(game: Game, base: &BaseItemDef) -> &'static [AffixSource] {
 
 /// Sources whose modifiers a unique item takes.
 fn fits_unique(source: AffixSource) -> bool {
-    use AffixSource::{Corrupted, Enchantment, GlimpseOfChaos, Scourge};
-    matches!(source, Corrupted | GlimpseOfChaos | Scourge | Enchantment)
+    use AffixSource::{Corrupted, GlimpseOfChaos, Scourge};
+    matches!(source, Corrupted | GlimpseOfChaos | Scourge)
 }
 
 /// Returns the sources of an item of `base`, with the affix pools first.

@@ -1,0 +1,124 @@
+/* The gem combobox of a gem slot, in the upstream sizes of `GemSelectControl.lua`. */
+.gem-select {
+  position: relative;
+  width: 300px;
+}
+
+.gem-select-input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+/* The `A` and `S` buttons inside the right edge show while the pointer is on the box. */
+.gem-select-kinds {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  bottom: 2px;
+  display: none;
+  gap: 2px;
+}
+
+.gem-select:hover .gem-select-kinds {
+  display: flex;
+}
+
+.gem-select-kind {
+  width: 16px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+.gem-select-kind:hover {
+  color: var(--text);
+}
+
+.gem-select-sorting {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  color: var(--muted);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.gem-select-drop {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 20;
+  width: 100%;
+}
+
+.gem-select-list {
+  overflow-y: auto;
+  border: 1px solid var(--text);
+  background: #000;
+}
+
+.gem-select-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* `GemSelectDropdown` reads this row height. */
+.gem-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  height: 18px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
+  white-space: nowrap;
+}
+
+.gem-select-option:hover,
+.gem-select-option[aria-selected="true"] {
+  background: #333;
+}
+
+.gem-select-mark[data-direction="positive"] {
+  color: var(--ok);
+}
+
+.gem-select-mark[data-direction="negative"] {
+  color: var(--danger);
+}
+
+.gem-select-mark[data-direction="neutral"] {
+  color: var(--warn);
+}
+
+.gem-select > .gem-hover-preview,
+.gem-select-drop > .gem-hover-preview {
+  position: absolute;
+  z-index: 21;
+  pointer-events: none;
+}
+
+.gem-select > .gem-hover-preview {
+  top: 100%;
+  left: 0;
+}
+
+.gem-select-drop > .gem-hover-preview {
+  top: 0;
+  left: 100%;
+  margin: 0 0 0 4px;
+}
+
+.gem-select-hint {
+  width: 300px;
+  padding: 4px 6px;
+}
