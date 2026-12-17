@@ -49,11 +49,10 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-d", ToggleSkillDiffs, Some(SKILLS_NON_TEXT_CONTEXT)),
     ]);
     if cfg!(target_os = "macos") {
-        cx.bind_keys([KeyBinding::new(
-            "cmd-v",
-            PasteSkillGroup,
-            Some(SKILLS_NON_TEXT_CONTEXT),
-        )]);
+        cx.bind_keys([
+            KeyBinding::new("cmd-v", PasteSkillGroup, Some(SKILLS_NON_TEXT_CONTEXT)),
+            KeyBinding::new("cmd-d", ToggleSkillDiffs, Some(SKILLS_NON_TEXT_CONTEXT)),
+        ]);
     }
 }
 

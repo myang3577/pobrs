@@ -136,15 +136,19 @@ impl GroupHeaderControls {
         let tip = self.enabled_hover.render_tooltip(show_diffs, heading, cx);
 
         let gi = self.group_index;
-        let check = Checkbox::new(
-            SharedString::from(format!("skill-group-enabled-chk-{gi}")),
-            "",
-            group.enabled,
-        )
-        .on_change(cx.listener(move |this, _, _, cx| {
-            this.store
-                .update(cx, |store, cx| store.toggle_skill_group(gi, cx));
-        }));
+        let check = div()
+            .debug_selector(|| "skills-group-enabled".to_owned())
+            .child(
+                Checkbox::new(
+                    SharedString::from(format!("skill-group-enabled-chk-{gi}")),
+                    "",
+                    group.enabled,
+                )
+                .on_change(cx.listener(move |this, _, _, cx| {
+                    this.store
+                        .update(cx, |store, cx| store.toggle_skill_group(gi, cx));
+                })),
+            );
         stacked_label_field("Enabled:", check, theme)
             .id(SharedString::from(format!("skill-group-enabled-{gi}")))
             .relative()
@@ -160,7 +164,6 @@ impl GroupHeaderControls {
         let theme = Theme::get(cx);
         let gi = self.group_index;
         let full_dps_checked = group.include_in_full_dps && group.enabled;
-        let next_full_dps = !group.include_in_full_dps;
 
         let mut row = div().flex().flex_wrap().items_end().gap(px(12.));
         if game == Game::Poe1 {
@@ -191,16 +194,22 @@ impl GroupHeaderControls {
             .child(self.render_enabled_toggle(group, game, cx))
             .child(stacked_label_field(
                 "Include in Full DPS:",
-                Checkbox::new(
-                    SharedString::from(format!("skill-group-fulldps-{gi}")),
-                    "",
-                    full_dps_checked,
-                )
-                .on_change(cx.listener(move |this, _, _, cx| {
-                    this.store.update(cx, |store, cx| {
-                        store.set_skill_group_full_dps(gi, next_full_dps, cx);
-                    });
-                })),
+                div()
+                    .debug_selector(|| "skills-group-fulldps".to_owned())
+                    .child(
+                        Checkbox::new(
+                            SharedString::from(format!("skill-group-fulldps-{gi}")),
+                            "",
+                            full_dps_checked,
+                        )
+                        .on_change(cx.listener(
+                            move |this, checked: &bool, _, cx| {
+                                this.store.update(cx, |store, cx| {
+                                    store.set_skill_group_full_dps(gi, *checked, cx);
+                                });
+                            },
+                        )),
+                    ),
                 theme,
             ));
 

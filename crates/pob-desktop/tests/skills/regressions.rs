@@ -8,7 +8,11 @@ use pob_workbench::views::skill_views::SkillGroupView;
 use crate::fixture::{click_row, click_selector, press_selector_now};
 use crate::open_skills_tab;
 
-fn add_new_group(visual: &mut VisualTestContext, first_gem_keys: Option<&str>) {
+fn add_new_group(
+    store: &Entity<WorkbenchStore>,
+    visual: &mut VisualTestContext,
+    first_gem_keys: Option<&str>,
+) -> usize {
     click_selector("skills-new-btn", visual);
     let _ = visual.refresh();
     visual.run_until_parked();
@@ -16,6 +20,7 @@ fn add_new_group(visual: &mut VisualTestContext, first_gem_keys: Option<&str>) {
         visual.simulate_keystrokes(keys);
         visual.run_until_parked();
     }
+    store.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()) - 1)
 }
 
 fn read_group<T>(
@@ -51,20 +56,16 @@ fn switching_socket_groups_commits_pending_label_and_level_to_origin_group(
     };
 
     // Group 0: Arc + Spell Echo Support (both default level 20).
-    add_new_group(visual, Some("a r c enter"));
+    let g0 = add_new_group(&store, visual, Some("a r c enter"));
     click_selector("gem-select-slot-1", visual);
     visual.simulate_keystrokes("s p e l l enter");
     visual.run_until_parked();
 
     // Group 1: Fireball (also default level 20 — matching target value).
-    add_new_group(visual, Some("f i r e enter"));
+    let g1 = add_new_group(&store, visual, Some("f i r e enter"));
 
     // Group 2: empty (fewer rows than Group 0 so switching truncates rows).
-    add_new_group(visual, None);
-
-    let count = store.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()));
-    assert!(count >= 3);
-    let (g0, g1, g2) = (count - 3, count - 2, count - 1);
+    let g2 = add_new_group(&store, visual, None);
 
     assert_eq!(gem_level(&store, g0, 0, visual), Some(20));
     assert_eq!(gem_level(&store, g1, 0, visual), Some(20));
@@ -119,8 +120,7 @@ fn picking_imbued_support_after_clearing_filter_replaces_existing_support(cx: &m
         return;
     };
 
-    add_new_group(visual, Some("a r c enter"));
-    let gi = store.read_with(visual, |s, _| s.build().map_or(0, |b| b.skills.len()) - 1);
+    let gi = add_new_group(&store, visual, Some("a r c enter"));
 
     // Assign a slot so Imbued Support is enabled.
     store.update(visual, |s, cx| {
@@ -167,13 +167,13 @@ fn picking_imbued_support_after_clearing_filter_replaces_existing_support(cx: &m
 
 #[gpui::test]
 fn gem_picker_clears_stale_dps_marks_and_order_after_build_edit(cx: &mut TestAppContext) {
-    let Some((_fixture, _app, _store, visual)) = open_skills_tab("skills_stale_ranking", cx) else {
+    let Some((_fixture, _app, store, visual)) = open_skills_tab("skills_stale_ranking", cx) else {
         return;
     };
 
     // Group with Arc (Lightning spell): Controlled Destruction (+50%) ranks first,
     // Spell Echo (+20%) second.
-    add_new_group(visual, Some("a r c enter"));
+    let _ = add_new_group(&store, visual, Some("a r c enter"));
     click_selector("gem-select-slot-1", visual);
     let _ = visual.refresh();
     visual.run_until_parked();
@@ -228,4 +228,84 @@ fn gem_picker_clears_stale_dps_marks_and_order_after_build_edit(cx: &mut TestApp
             .is_some(),
         "expected Controlled Destruction Support ranked second with mark for Fireball"
     );
+}
+
+#[gpui::test]
+fn full_dps_checkbox_forwards_clicked_state_on_disabled_group(cx: &mut TestAppContext) {
+    let Some((_fixture, _app, store, visual)) = open_skills_tab("skills_fulldps_disabled", cx)
+    else {
+        return;
+    };
+
+    let gi = add_new_group(&store, visual, Some("a r c enter"));
+
+    // Enable Include in Full DPS, then disable the socket group.
+    click_selector("skills-group-fulldps", visual);
+    assert_eq!(
+        read_group(&store, gi, visual, |g| (g.enabled, g.include_in_full_dps)),
+        Some((true, true))
+    );
+
+    click_selector("skills-group-enabled", visual);
+    assert_eq!(
+        read_group(&store, gi, visual, |g| (g.enabled, g.include_in_full_dps)),
+        Some((false, true))
+    );
+
+    // Clicking the now-unchecked Full DPS checkbox must forward `true`, not clear it to `false`.
+    click_selector("skills-group-fulldps", visual);
+    assert_eq!(
+        read_group(&store, gi, visual, |g| (g.enabled, g.include_in_full_dps)),
+        Some((false, true))
+    );
+
+    // Re-enabling preserves Include in Full DPS, and clicking it while checked clears it.
+    click_selector("skills-group-enabled", visual);
+    assert_eq!(
+        read_group(&store, gi, visual, |g| (g.enabled, g.include_in_full_dps)),
+        Some((true, true))
+    );
+    click_selector("skills-group-fulldps", visual);
+    assert_eq!(
+        read_group(&store, gi, visual, |g| (g.enabled, g.include_in_full_dps)),
+        Some((true, false))
+    );
+}
+
+#[gpui::test]
+fn skill_diff_shortcut_binds_ctrl_d_and_macos_cmd_d_outside_text_controls(cx: &mut TestAppContext) {
+    let Some((_fixture, _app, store, visual)) = open_skills_tab("skills_cmd_d_toggle", cx) else {
+        return;
+    };
+
+    let gi = add_new_group(&store, visual, Some("a r c enter"));
+    click_row(gi, MouseButton::Left, Modifiers::none(), visual);
+
+    let show_diffs = |visual: &VisualTestContext| {
+        store.read_with(visual, |s, _| {
+            s.build()
+                .is_some_and(|b| b.view_state.show_item_stat_differences)
+        })
+    };
+    let initial = show_diffs(visual);
+
+    visual.simulate_keystrokes("ctrl-d");
+    visual.run_until_parked();
+    assert_eq!(show_diffs(visual), !initial);
+
+    if cfg!(target_os = "macos") {
+        visual.simulate_keystrokes("cmd-d");
+        visual.run_until_parked();
+        assert_eq!(show_diffs(visual), initial);
+    }
+
+    // Focusing a text control must block the shortcut from toggling diffs.
+    let before_text_focus = show_diffs(visual);
+    click_selector("skills-group-label", visual);
+    visual.simulate_keystrokes("ctrl-d");
+    if cfg!(target_os = "macos") {
+        visual.simulate_keystrokes("cmd-d");
+    }
+    visual.run_until_parked();
+    assert_eq!(show_diffs(visual), before_text_focus);
 }
