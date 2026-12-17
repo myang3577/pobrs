@@ -94,6 +94,12 @@ impl SidebarBreakdownState {
         self.pinned.as_ref().map(|target| target.key.as_str())
     }
 
+    /// The breakdown key of the row under the pointer or with the keyboard focus.
+    #[cfg(test)]
+    pub(super) fn hovered_key(&self) -> Option<&str> {
+        self.hovered.as_ref().map(|target| target.key.as_str())
+    }
+
     pub(super) fn is_pinned(&self) -> bool {
         self.pinned.is_some()
     }
