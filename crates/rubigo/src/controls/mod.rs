@@ -19,7 +19,7 @@ use std::{cell::Cell, panic::Location, rc::Rc};
 use gpui::{
     A11ySubtreeBuilder, App, Bounds, BoxShadow, ClickEvent, Div, Element, ElementId,
     GlobalElementId, InspectorElementId, IntoElement, KeyBinding, LayoutId, Pixels, Stateful,
-    StyleRefinement, Styled, Window, accesskit, actions, canvas, prelude::*, px,
+    StyleRefinement, Styled, Window, accesskit, actions, canvas, prelude::*, px, relative,
 };
 
 use crate::Theme;
@@ -85,6 +85,7 @@ pub(super) fn style_overlay_surface(element: Stateful<Div>, theme: &Theme) -> St
         .rounded(theme.border.radius)
         .font_family(theme.text.family.clone())
         .text_size(theme.text.size)
+        .line_height(relative(theme.text.line_height))
 }
 
 /// Attach `FocusNext` and `FocusPrevious` action handlers to a focusable control element.

@@ -6,7 +6,7 @@ use std::{cell::Cell, rc::Rc};
 use gpui::{
     Anchor, AnyElement, App, Bounds, Context, CursorStyle, Div, ElementId, Entity, FocusHandle,
     Focusable, IntoElement, KeyDownEvent, MouseButton, Pixels, Point, Role, SharedString, Stateful,
-    StyleRefinement, Subscription, Window, anchored, deferred, div, prelude::*, px,
+    StyleRefinement, Subscription, Window, anchored, deferred, div, prelude::*, px, relative,
 };
 
 use super::{focus_ring, track_bounds};
@@ -353,6 +353,7 @@ impl RenderOnce for Menu {
             .rounded(theme.border.radius)
             .font_family(theme.text.family.clone())
             .text_size(theme.text.size)
+            .line_height(relative(theme.text.line_height))
             .child(track_bounds(trigger_bounds.clone()))
             .child(self.label)
             .child(div().text_color(theme.colors.text_muted).child("▾"));

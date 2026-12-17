@@ -6,7 +6,8 @@ use std::{ops::Range, time::Instant};
 use gpui::{
     AnyElement, App, Context, CursorStyle, Div, ElementId, EventEmitter, FocusHandle, Focusable,
     IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, Pixels, Render, Role, ScrollStrategy,
-    SharedString, Stateful, UniformListScrollHandle, Window, div, prelude::*, px, uniform_list,
+    SharedString, Stateful, UniformListScrollHandle, Window, div, prelude::*, px, relative,
+    uniform_list,
 };
 
 use super::scroll::Scrollbar;
@@ -361,6 +362,7 @@ impl List {
             .overflow_hidden()
             .font_family(theme.text.family.clone())
             .text_size(theme.text.size)
+            .line_height(relative(theme.text.line_height))
             .child(content);
 
         if row_disabled {
@@ -402,6 +404,7 @@ impl List {
                 .p(theme.space.md)
                 .font_family(theme.text.family.clone())
                 .text_size(theme.text.size)
+                .line_height(relative(theme.text.line_height))
                 .text_color(theme.colors.text_muted)
                 .child(empty),
         )
