@@ -1,13 +1,14 @@
 //! Child control construction and event subscription wiring for [`TimelessFinderEntity`].
 
-use gpui::{AppContext, Context, Entity, Subscription, Window, px};
+use gpui::{AppContext, Context, Entity, Subscription, Window};
 use pob_workbench::settings::view_state::TimelessFinderView;
-use rubigo::{Select, SelectEntry, SelectEvent, TextInput, TextInputEvent};
+use rubigo::{
+    Select, SelectEntry, SelectEvent, TextArea, TextAreaEvent, TextInput, TextInputEvent,
+};
 
 use super::saved::DEVOTION_MODIFIERS;
 use super::search_list::REQUIRED_SLIDER;
-use super::state::TimelessFinderEntity;
-use crate::widgets::multiline_input::{MultilineInput, MultilineInputEvent};
+use super::state::{SearchListTab, TimelessFinderEntity};
 use crate::widgets::slider::{Slider, SliderEvent};
 
 pub(super) struct FinderControls {
@@ -24,7 +25,7 @@ pub(super) struct FinderControls {
     pub(super) secondary_slider: Entity<Slider>,
     pub(super) minimum_slider: Entity<Slider>,
     pub(super) total_min_input: Entity<TextInput>,
-    pub(super) list_input: Entity<MultilineInput>,
+    pub(super) list_input: Entity<TextArea>,
 }
 
 pub(super) fn build_controls(
@@ -115,10 +116,10 @@ pub(super) fn build_controls(
         }),
         total_min_input: cx.new(|cx| TextInput::new(window, cx).compact()),
         list_input: cx.new(|cx| {
-            MultilineInput::new("tf-search-list", initial_desired, cx)
-                .aria_label("Desired Nodes")
-                .monospace(true)
-                .height(px(175.))
+            TextArea::new(window, cx)
+                .aria_label(SearchListTab::Desired.label())
+                .mono()
+                .text_content(initial_desired)
         }),
     }
 }
@@ -243,8 +244,8 @@ fn wire_slider_and_input_subscriptions(
             }
         }),
         cx.subscribe(&controls.list_input, |this, input, event, cx| {
-            if *event == MultilineInputEvent::Change {
-                let text = input.read(cx).text().to_owned();
+            if *event == TextAreaEvent::Change {
+                let text = input.read(cx).text().to_string();
                 this.set_active_list_text(text, cx);
             }
         }),

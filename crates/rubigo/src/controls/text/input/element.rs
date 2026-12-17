@@ -1,14 +1,17 @@
-//! The text line of a [`TextInput`]: shaping, horizontal scroll, selection, and caret.
+//! Single-line text shaping, horizontal scroll, hit testing, selection, and caret painting.
+
+use std::ops::Range;
 
 use gpui::{
-    App, Bounds, ContentMask, DispatchPhase, Element, ElementId, ElementInputHandler, Entity, Font,
-    GlobalElementId, Hsla, InspectorElementId, LayoutId, MouseButton, MouseMoveEvent, PaintQuad,
-    Pixels, ShapedLine, SharedString, Style, TextAlign, TextRun, UnderlineStyle, Window, fill,
-    point, px, relative, size,
+    App, Bounds, ContentMask, Context, Entity, Font, Hsla, IntoElement, LayoutId, PaintQuad,
+    Pixels, Point, ShapedLine, SharedString, Style, TextAlign, TextRun, UnderlineStyle, Window,
+    fill, point, px, relative, size,
 };
 
 use super::TextInput;
 use crate::Theme;
+use crate::controls::text::offsets::offset_to_utf16;
+use crate::controls::text::surface::{TextSurface, TextSurfaceElement, register_input_and_drag};
 
 /// The line of the last paint, kept for mouse and IME position queries.
 pub(super) struct PaintedLine {
@@ -18,38 +21,76 @@ pub(super) struct PaintedLine {
     font_size: Pixels,
 }
 
+pub(super) fn text_input_element(input: Entity<TextInput>) -> impl IntoElement {
+    TextSurfaceElement::new(InputSurface { input })
+}
+
 impl TextInput {
-    /// The shaped current text and the bounds of the last paint. The text can change between
-    /// two paints, for example during IME composition; then the text is shaped again.
+    /// The shaped current text and the bounds of the last paint.
     pub(super) fn current_line(&self, window: &Window) -> Option<(ShapedLine, Bounds<Pixels>)> {
         let painted = self.painted.as_ref()?;
-        let line = if painted.line.text == self.text {
+        let text = self.core.buffer.text();
+        let line = if painted.line.text == *text {
             painted.line.clone()
         } else {
-            let run = text_run(
-                self.text.len(),
-                painted.font.clone(),
-                window.text_style().color,
-            );
+            let run = text_run(text.len(), painted.font.clone(), window.text_style().color);
             window
                 .text_system()
-                .shape_line(self.text.clone(), painted.font_size, &[run], None)
+                .shape_line(text.clone(), painted.font_size, &[run], None)
         };
         Some((line, painted.bounds))
     }
-}
 
-pub(super) struct TextElement {
-    input: Entity<TextInput>,
-}
+    pub(super) fn caret_for_position(&self, position: Point<Pixels>, window: &Window) -> usize {
+        self.current_line(window).map_or(0, |(line, bounds)| {
+            line.closest_index_for_x(position.x - bounds.left() + self.scroll_x)
+        })
+    }
 
-impl TextElement {
-    pub(super) fn new(input: Entity<TextInput>) -> Self {
-        Self { input }
+    pub(super) fn character_for_position(&self, position: Point<Pixels>, window: &Window) -> usize {
+        self.current_line(window).map_or(0, |(line, bounds)| {
+            line.index_for_x(position.x - bounds.left() + self.scroll_x)
+                .unwrap_or(self.core.buffer.text().len())
+        })
+    }
+
+    pub(super) fn ime_bounds_for_range(
+        &mut self,
+        range_utf16: Range<usize>,
+        bounds: Bounds<Pixels>,
+        window: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<Bounds<Pixels>> {
+        let (line, _) = self.current_line(window)?;
+        let range = self.core.buffer.range_from_utf16(&range_utf16);
+        let left = bounds.left() - self.scroll_x;
+        Some(Bounds::from_corners(
+            point(left + line.x_for_index(range.start), bounds.top()),
+            point(left + line.x_for_index(range.end), bounds.bottom()),
+        ))
+    }
+
+    pub(super) fn ime_character_index_for_point(
+        &mut self,
+        position: Point<Pixels>,
+        window: &mut Window,
+        _: &mut Context<Self>,
+    ) -> Option<usize> {
+        let (_, bounds) = self.current_line(window)?;
+        bounds.contains(&position).then(|| {
+            offset_to_utf16(
+                self.core.buffer.text(),
+                self.caret_for_position(position, window),
+            )
+        })
     }
 }
 
-pub(super) struct PrepaintState {
+struct InputSurface {
+    input: Entity<TextInput>,
+}
+
+struct PrepaintState {
     line: ShapedLine,
     font: Font,
     font_size: Pixels,
@@ -58,52 +99,33 @@ pub(super) struct PrepaintState {
     caret: Option<PaintQuad>,
 }
 
-impl Element for TextElement {
-    type RequestLayoutState = ();
-    type PrepaintState = PrepaintState;
+impl TextSurface for InputSurface {
+    type Prepaint = PrepaintState;
 
-    fn id(&self) -> Option<ElementId> {
-        None
-    }
-
-    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
-        None
-    }
-
-    fn request_layout(
-        &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> (LayoutId, Self::RequestLayoutState) {
+    fn request_layout(&mut self, window: &mut Window, cx: &mut App) -> LayoutId {
         let mut style = Style::default();
         style.size.width = relative(1.).into();
         style.size.height = window.line_height().into();
-        (window.request_layout(style, [], cx), ())
+        window.request_layout(style, [], cx)
     }
 
     fn prepaint(
         &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
-        (): &mut Self::RequestLayoutState,
         window: &mut Window,
         cx: &mut App,
-    ) -> Self::PrepaintState {
+    ) -> Self::Prepaint {
         let theme = Theme::get(cx);
         let input = self.input.read(cx);
-        let focused = input.focus_handle.is_focused(window);
+        let focused = input.core.focus_handle.is_focused(window);
         let font = window.text_style().font();
         let font_size = window.text_style().font_size.to_pixels(window.rem_size());
         let line = shape(input, theme, font.clone(), font_size, window);
         let caret_width = theme.border.width;
 
-        let cursor_x = line.x_for_index(input.cursor_offset());
+        let cursor_x = line.x_for_index(input.core.buffer.cursor_offset());
         let mut scroll_x = input.scroll_x;
         if focused {
-            // Keep the caret in view.
             scroll_x = scroll_x
                 .max(cursor_x + caret_width - bounds.size.width)
                 .min(cursor_x);
@@ -112,8 +134,8 @@ impl Element for TextElement {
         scroll_x = scroll_x.clamp(px(0.), max_scroll);
         let left = bounds.left() - scroll_x;
 
-        let selection = (focused && !input.selected_range.is_empty()).then(|| {
-            let range = &input.selected_range;
+        let selection = (focused && !input.core.buffer.selected_range.is_empty()).then(|| {
+            let range = &input.core.buffer.selected_range;
             fill(
                 Bounds::from_corners(
                     point(left + line.x_for_index(range.start), bounds.top()),
@@ -124,9 +146,9 @@ impl Element for TextElement {
         });
         let caret = (focused
             && window.is_window_active()
-            && input.blink.visible
-            && input.selected_range.is_empty()
-            && !input.access.read_only)
+            && input.core.blink.visible
+            && input.core.buffer.selected_range.is_empty()
+            && !input.core.access.read_only)
             .then(|| {
                 fill(
                     Bounds::new(
@@ -150,45 +172,18 @@ impl Element for TextElement {
 
     fn paint(
         &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
-        (): &mut Self::RequestLayoutState,
-        prepaint: &mut Self::PrepaintState,
+        prepaint: &mut Self::Prepaint,
         window: &mut Window,
         cx: &mut App,
     ) {
-        let input = self.input.read(cx);
-        let focus_handle = input.focus_handle.clone();
-        if input.editable() {
-            window.handle_input(
-                &focus_handle,
-                ElementInputHandler::new(bounds, self.input.clone()),
-                cx,
-            );
-        }
-        if input.selecting {
-            // A drag selection follows the pointer outside the field, which scrolls the text.
-            let entity = self.input.clone();
-            window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
-                if phase == DispatchPhase::Bubble {
-                    entity.update(cx, |input, cx| {
-                        if event.pressed_button == Some(MouseButton::Left) {
-                            input.drag_to(event.position, window, cx);
-                        } else {
-                            input.selecting = false;
-                        }
-                    });
-                }
-            });
-        }
+        register_input_and_drag(&self.input, bounds, TextInput::drag_to, window, cx);
         let line_height = window.line_height();
         window.with_content_mask(Some(ContentMask { bounds }), |window| {
             if let Some(selection) = prepaint.selection.take() {
                 window.paint_quad(selection);
             }
             let origin = point(bounds.left() - prepaint.scroll_x, bounds.top());
-            // Painting fails only when the glyph atlas is full; the next frame retries.
             let _ = prepaint
                 .line
                 .paint(origin, line_height, TextAlign::Left, None, window, cx);
@@ -219,7 +214,6 @@ fn text_run(len: usize, font: Font, color: Hsla) -> TextRun {
     }
 }
 
-/// Shape the text, or the placeholder when the text is empty. Marked IME text is underlined.
 fn shape(
     input: &TextInput,
     theme: &Theme,
@@ -227,14 +221,15 @@ fn shape(
     font_size: Pixels,
     window: &Window,
 ) -> ShapedLine {
-    let (text, color): (SharedString, _) = if input.text.is_empty() {
+    let raw = input.core.buffer.text();
+    let (text, color): (SharedString, _) = if raw.is_empty() {
         (input.placeholder.clone(), theme.colors.text_muted)
     } else {
-        (input.text.clone(), window.text_style().color)
+        (raw.clone(), window.text_style().color)
     };
     let run = text_run(text.len(), font, color);
-    let runs = match &input.marked_range {
-        Some(marked) if !input.text.is_empty() => [
+    let runs = match &input.core.buffer.marked_range {
+        Some(marked) if !raw.is_empty() => [
             TextRun {
                 len: marked.start,
                 ..run.clone()

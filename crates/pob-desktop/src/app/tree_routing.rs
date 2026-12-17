@@ -14,8 +14,8 @@ use crate::actions::SHELL_CONTEXT;
 use crate::tabs::TabId;
 use crate::tabs::tree::{TREE_TAB_CONTEXT, TreeTab};
 
-/// The key context of text fields. Their keys stay text editing.
-const TEXT_INPUT_CONTEXT: &str = "TextInput";
+/// The key context of every rubigo text control. Their keys stay text editing.
+const TEXT_CONTROL_CONTEXT: &str = "TextControl";
 
 type TreeHandler<A> = fn(&mut TreeTab, &A, &mut Window, &mut Context<TreeTab>);
 
@@ -57,7 +57,7 @@ impl DesktopApp {
                 .update(cx, |tree, cx| tree.update_modifiers(event.modifiers, cx));
         }))
         .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-            if this.has_open_modal(cx) || in_text_field(window) {
+            if this.has_open_modal(cx) || in_text_control(window) {
                 return;
             }
             this.tree
@@ -90,9 +90,9 @@ fn forward<A: Action>(
     })
 }
 
-fn in_text_field(window: &Window) -> bool {
+fn in_text_control(window: &Window) -> bool {
     window
         .context_stack()
         .iter()
-        .any(|context| context.contains(TEXT_INPUT_CONTEXT))
+        .any(|context| context.contains(TEXT_CONTROL_CONTEXT))
 }

@@ -136,6 +136,7 @@ impl TreeTab {
             |t: &mut Self| &mut t.choices.attribute,
             |t: &mut Self| &mut t.choices.variant,
             |t: &mut Self| &mut t.choices.tattoo,
+            window,
             cx,
         );
         let subscriptions = wire_tab_subscriptions(&store, &search_input, window, cx);

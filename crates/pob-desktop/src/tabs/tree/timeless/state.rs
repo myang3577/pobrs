@@ -6,7 +6,7 @@ use pob_app::{
     TimelessNodeOption, TimelessSeedSearchRequest, TimelessSeedSearchResult, TimelessSocketOption,
 };
 use pob_workbench::settings::view_state::TimelessFinderView;
-use rubigo::{Select, SelectEntry, SelectOption, TextInput};
+use rubigo::{Select, SelectEntry, SelectOption, TextArea, TextInput};
 use rustc_hash::FxHashSet;
 
 use super::controls::{build_controls, wire_subscriptions};
@@ -15,7 +15,6 @@ use super::saved::{
 };
 use super::search_list::{NodeWeights, ascendancy_outcome, has_second_stat, is_ascendancy_outcome};
 use crate::tabs::tree::toolbar::power_stats::timeless_fallback_stats;
-use crate::widgets::multiline_input::MultilineInput;
 use crate::widgets::slider::Slider;
 use crate::workbench::{CancellableTask, WorkbenchStore};
 
@@ -24,6 +23,16 @@ use crate::workbench::{CancellableTask, WorkbenchStore};
 pub(crate) enum SearchListTab {
     Desired,
     Fallback,
+}
+
+impl SearchListTab {
+    /// Tab button text and accessible name of the list text area.
+    pub(crate) const fn label(self) -> &'static str {
+        match self {
+            Self::Desired => "Desired Nodes",
+            Self::Fallback => "Fallback Nodes",
+        }
+    }
 }
 
 /// Active async operation locking the form fieldset.
@@ -82,7 +91,7 @@ pub(crate) struct TimelessFinderEntity {
     pub(crate) secondary_slider: Entity<Slider>,
     pub(crate) minimum_slider: Entity<Slider>,
     pub(crate) total_min_input: Entity<TextInput>,
-    pub(crate) list_input: Entity<MultilineInput>,
+    pub(crate) list_input: Entity<TextArea>,
     pub(crate) results_scroll: ScrollHandle,
 
     pub(super) jewel_ids: Vec<u8>,

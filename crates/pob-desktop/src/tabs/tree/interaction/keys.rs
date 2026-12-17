@@ -17,8 +17,8 @@ pub const TREE_TAB_CONTEXT: &str = "TreeTab";
 pub const SEARCH_CONTEXT: &str = "TreeSearch";
 
 /// Context of the Tree tab shortcuts. The shell root has [`TREE_TAB_CONTEXT`] while the Tree tab
-/// is visible, so the shortcuts work wherever the focus is, except in text fields.
-const TAB_NON_TEXT: &str = "TreeTab && !TextInput";
+/// is visible, so the shortcuts work wherever the focus is, except in text controls.
+const TAB_NON_TEXT: &str = "TreeTab && !TextControl";
 
 /// The keyboard and mouse help of the passive tree canvas for assistive technology.
 pub(crate) const TREE_KEY_HELP: &str = "Left/Right pan, Up/Down switch the tree, +/- or \

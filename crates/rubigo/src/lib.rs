@@ -8,9 +8,10 @@ pub mod controls;
 pub mod theme;
 
 pub use controls::{
-    Button, Checkbox, ContextMenu, FocusNext, FocusPrevious, Label, List, ListEvent, ListRowState,
-    Menu, MenuAction, MenuItem, Modal, NumberField, NumberFieldEvent, ScrollAxis, Scrollbar,
-    ScrollbarHandle, SectionHeader, Select, SelectEntry, SelectEvent, SelectOption,
-    SelectPlacement, Tab, Tabs, TextInput, TextInputEvent, Tooltip, scroll_x, scroll_y,
+    Button, Checkbox, ColorSpan, ContextMenu, FocusNext, FocusPrevious, Label, List, ListEvent,
+    ListRowState, Menu, MenuAction, MenuItem, Modal, NumberField, NumberFieldEvent, ScrollAxis,
+    Scrollbar, ScrollbarHandle, SectionHeader, Select, SelectEntry, SelectEvent, SelectOption,
+    SelectPlacement, Tab, Tabs, TextArea, TextAreaEvent, TextInput, TextInputEvent, Tooltip,
+    scroll_x, scroll_y,
 };
 pub use theme::{FontRegistrationError, Theme, init};

@@ -9,12 +9,14 @@ use rubigo::{
 
 use super::inputs::Inputs;
 use super::overlays::Overlays;
+use super::text_areas::TextAreas;
 
 pub(super) struct Gallery {
     checked: bool,
     selected: usize,
     actions: u32,
     inputs: Entity<Inputs>,
+    text_areas: Entity<TextAreas>,
     overlays: Entity<Overlays>,
     page_scroll: ScrollHandle,
     rows_scroll: ScrollHandle,
@@ -28,6 +30,7 @@ impl Gallery {
             selected: 0,
             actions: 0,
             inputs: cx.new(|cx| Inputs::new(window, cx)),
+            text_areas: cx.new(|cx| TextAreas::new(window, cx)),
             overlays: cx.new(|cx| Overlays::new(window, cx)),
             page_scroll: ScrollHandle::new(),
             rows_scroll: ScrollHandle::new(),
@@ -67,6 +70,7 @@ impl Render for Gallery {
                     .child(self.checkboxes(cx))
                     .child(self.tabs(cx))
                     .child(self.inputs.clone())
+                    .child(self.text_areas.clone())
                     .child(self.overlays.clone())
                     .child(Self::text_and_tooltip(cx))
                     .child(self.scroll_examples(cx)),

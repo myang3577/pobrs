@@ -47,7 +47,7 @@ fn render_lists_pane(
     theme: &Theme,
     cx: &Context<TimelessFinderEntity>,
 ) -> impl IntoElement {
-    let tab_btn = |id: &'static str, label: &'static str, tip: &'static str, tab: SearchListTab| {
+    let tab_btn = |id: &'static str, tip: &'static str, tab: SearchListTab| {
         let active = state.active_tab == tab;
         let entity = cx.entity().downgrade();
         div()
@@ -76,7 +76,7 @@ fn render_lists_pane(
                         let _ = entity.update(cx, |s, cx| s.select_tab(tab, cx));
                     })
             })
-            .child(label)
+            .child(tab.label())
     };
 
     div()
@@ -91,18 +91,16 @@ fn render_lists_pane(
                 .border_color(theme.colors.hairline)
                 .child(tab_btn(
                     "tf-tab-desired",
-                    "Desired Nodes",
                     DESIRED_TIP,
                     SearchListTab::Desired,
                 ))
                 .child(tab_btn(
                     "tf-tab-fallback",
-                    "Fallback Nodes",
                     FALLBACK_TIP,
                     SearchListTab::Fallback,
                 )),
         )
-        .child(state.list_input.clone())
+        .child(div().h(px(200.)).child(state.list_input.clone()))
 }
 
 fn render_results_pane(
