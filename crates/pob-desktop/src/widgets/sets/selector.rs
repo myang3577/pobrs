@@ -1,7 +1,9 @@
 //! Reusable build set selector bar (`<label> <dropdown> Manage...`) with its manager modal.
 //!
 //! Later tabs embed [`BuildSetSelector`] directly for config sets, skill sets, item sets (with
-//! equipped-item hover tooltips), and passive tree specs.
+//! equipped-item hover tooltips), and passive tree specs. The tab mounts
+//! [`BuildSetSelector::render_dialog`] in the shell modal layer and counts
+//! [`BuildSetSelector::is_manager_open`] as an open modal.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -249,7 +251,9 @@ impl BuildSetSelector {
         }
     }
 
-    fn render_manager(&self) -> Option<AnyElement> {
+    /// The open manager dialog, for the shell modal layer.
+    #[must_use]
+    pub fn render_dialog(&self) -> Option<AnyElement> {
         self.manager.as_ref().map(|manager| match manager {
             ActiveManager::Standard { modal, .. } => modal.clone().into_any_element(),
             ActiveManager::ItemSets { modal, .. } => modal.clone().into_any_element(),
@@ -289,7 +293,6 @@ impl Render for BuildSetSelector {
                         let _ = entity.update(cx, BuildSetSelector::open_manager);
                     }),
             )
-            .children(self.render_manager())
             .into_any_element()
     }
 }
