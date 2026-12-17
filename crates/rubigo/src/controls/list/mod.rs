@@ -60,6 +60,7 @@ pub struct List {
     empty_text: Option<SharedString>,
     aria_label: SharedString,
     disabled: bool,
+    outline_selected: bool,
 }
 
 impl EventEmitter<ListEvent> for List {}
@@ -87,6 +88,7 @@ impl List {
             empty_text: None,
             aria_label: SharedString::default(),
             disabled: false,
+            outline_selected: false,
         }
     }
 
@@ -132,6 +134,14 @@ impl List {
     #[must_use]
     pub fn row_disabled(mut self, is_disabled: impl Fn(usize, &App) -> bool + 'static) -> Self {
         self.is_row_disabled = Some(Box::new(is_disabled));
+        self
+    }
+
+    /// Frame the selected row with a line of the accent colour, so that it stands apart from the
+    /// hovered row.
+    #[must_use]
+    pub fn outline_selected(mut self) -> Self {
+        self.outline_selected = true;
         self
     }
 
@@ -374,7 +384,18 @@ impl List {
         }
 
         let interactive = if selected {
-            row.bg(colors.bg.selected).text_color(colors.text.selected)
+            row.bg(colors.bg.selected)
+                .text_color(colors.text.selected)
+                .when(self.outline_selected, |row| {
+                    row.relative().child(
+                        div()
+                            .debug_selector(|| "list-selected-outline".to_owned())
+                            .absolute()
+                            .inset_0()
+                            .border(theme.border.width)
+                            .border_color(theme.colors.accent),
+                    )
+                })
         } else {
             row.bg(colors.bg.normal)
                 .text_color(colors.text.normal)

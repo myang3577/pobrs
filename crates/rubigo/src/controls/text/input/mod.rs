@@ -18,6 +18,7 @@ use super::field_line::{LineState, field_line};
 use super::ime::impl_text_input_handler;
 use super::keys::{Cancel, End, Home, INPUT_CONTEXT, SelectToEnd, SelectToHome, Submit};
 use super::offsets::{segment_at, single_line};
+use super::replace_text;
 use crate::Theme;
 use crate::controls::{ContextMenu, ControlSize, handle_tab_focus};
 use element::{PaintedLine, text_input_element};
@@ -42,6 +43,8 @@ pub enum TextInputEvent {
 pub struct TextInput {
     core: TextCore,
     placeholder: SharedString,
+    aria_label: SharedString,
+    max_chars: Option<usize>,
     size: ControlSize,
     invalid: bool,
     scroll_x: Pixels,
@@ -59,8 +62,18 @@ impl TextControl for TextInput {
         &mut self.core
     }
 
-    fn normalize_input<'a>(&self, text: &'a str) -> Cow<'a, str> {
-        single_line(text)
+    fn normalize_input<'a>(&self, text: &'a str, replaced: Range<usize>) -> Cow<'a, str> {
+        let line = single_line(text);
+        let Some(max) = self.max_chars else {
+            return line;
+        };
+        let current = self.core.buffer.text();
+        let kept = current.chars().count() - current[replaced].chars().count();
+        let room = max.saturating_sub(kept);
+        match line.char_indices().nth(room) {
+            Some((end, _)) => Cow::Owned(line[..end].to_owned()),
+            None => line,
+        }
     }
 
     fn on_focus_gained(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -96,6 +109,8 @@ impl TextInput {
         Self {
             core: TextCore::new(window, cx),
             placeholder: SharedString::default(),
+            aria_label: SharedString::default(),
+            max_chars: None,
             size: ControlSize::Regular,
             invalid: false,
             scroll_x: px(0.),
@@ -107,6 +122,20 @@ impl TextInput {
     #[must_use]
     pub fn placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
         self.placeholder = placeholder.into();
+        self
+    }
+
+    /// Name the field for assistive technology. Without a name, the placeholder names the field.
+    #[must_use]
+    pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.aria_label = label.into();
+        self
+    }
+
+    /// Keep the text at most `max` characters long. Typed or pasted text that does not fit is cut.
+    #[must_use]
+    pub fn max_chars(mut self, max: usize) -> Self {
+        self.max_chars = Some(max);
         self
     }
 
@@ -142,6 +171,20 @@ impl TextInput {
         if self.core.buffer.set_text(text.into()) {
             cx.notify();
         }
+    }
+
+    /// Show this text while the field is empty.
+    pub fn set_placeholder(
+        &mut self,
+        placeholder: impl Into<SharedString>,
+        cx: &mut Context<Self>,
+    ) {
+        replace_text(&mut self.placeholder, placeholder.into(), cx);
+    }
+
+    /// Name the field for assistive technology. Without a name, the placeholder names the field.
+    pub fn set_aria_label(&mut self, label: impl Into<SharedString>, cx: &mut Context<Self>) {
+        replace_text(&mut self.aria_label, label.into(), cx);
     }
 
     /// Select all text in the field.
@@ -240,12 +283,15 @@ impl Render for TextInput {
         let colors = theme.controls.input;
         let hover_line = field_line(theme, LineState::Hovered);
         let (pad_x, pad_y, text_size) = self.size.field_metrics(theme);
+        let label = if self.aria_label.is_empty() {
+            self.placeholder.clone()
+        } else {
+            self.aria_label.clone()
+        };
         let mut field = div()
             .id("text-input")
             .role(Role::TextInput)
-            .when(!self.placeholder.is_empty(), |field| {
-                field.aria_label(self.placeholder.clone())
-            })
+            .when(!label.is_empty(), |field| field.aria_label(label))
             .w_full()
             .px(pad_x)
             .py(pad_y)
@@ -349,6 +395,25 @@ mod tests {
 
     fn visible(input: &Entity<TextInput>, cx: &mut VisualTestContext) -> bool {
         input.read_with(cx, |input, _| input.core.blink.visible)
+    }
+
+    #[gpui::test]
+    fn max_chars_cuts_typed_and_pasted_text(cx: &mut TestAppContext) {
+        let (input, cx) = open(cx);
+        input.update(cx, |input, _| input.max_chars = Some(5));
+
+        cx.simulate_input("abcdefg");
+        assert_eq!(
+            input.read_with(cx, |input, _| input.text().clone()),
+            "abcde"
+        );
+        cx.simulate_keystrokes("left left shift-left");
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string("xyz".to_owned()));
+        cx.simulate_keystrokes("secondary-v");
+        assert_eq!(
+            input.read_with(cx, |input, _| input.text().clone()),
+            "abxde"
+        );
     }
 
     #[gpui::test]

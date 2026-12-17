@@ -29,6 +29,9 @@ impl DesktopApp {
         if self.tree_visible() {
             context.add(TREE_TAB_CONTEXT);
         }
+        if self.active_tab == Some(TabId::Configuration) {
+            context.add(crate::tabs::config::CONFIG_CONTEXT);
+        }
         context
     }
 

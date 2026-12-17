@@ -32,8 +32,8 @@ pub use base_items::{
 };
 use config::ModBrowserCache;
 pub use config::{
-    ConfigChoiceView, ConfigOptionView, ConfigSectionView, CustomModifierInput, ModBrowserEntry,
-    check_custom_mod_lines,
+    ConfigChoiceView, ConfigHeadingView, ConfigOptionView, ConfigSectionView, CustomModifierInput,
+    ModBrowserEntry, check_custom_mod_lines,
 };
 pub(crate) use edit::active_skill_set_ref;
 use gems::GemRankingCache;

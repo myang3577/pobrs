@@ -5,10 +5,12 @@ mod colors;
 mod layout;
 #[path = "../support/mod.rs"]
 mod support;
+#[path = "../support/text.rs"]
+mod text;
 
 use gpui::{
-    ClipboardItem, Entity, Focusable, Modifiers, ScrollDelta, ScrollEvent, TestAppContext,
-    VisualTestContext, point, px,
+    Entity, Focusable, Modifiers, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext,
+    point, px,
 };
 use pob_app::ImportTarget;
 use pob_desktop::actions::{OpenImport, SelectTab6};
@@ -35,15 +37,7 @@ impl Notes<'_> {
     fn type_text(&mut self, text: &str) {
         let handle = self.area.read_with(self.cx, Focusable::focus_handle);
         self.cx.update(|window, cx| window.focus(&handle, cx));
-        self.cx.simulate_keystrokes("secondary-a");
-        if text.is_empty() {
-            self.cx.simulate_keystrokes("backspace");
-        } else {
-            self.cx
-                .write_to_clipboard(ClipboardItem::new_string(text.to_owned()));
-            self.cx.simulate_keystrokes("secondary-v");
-        }
-        self.cx.run_until_parked();
+        text::replace_text(self.cx, text);
     }
 
     fn shown(&mut self) -> String {

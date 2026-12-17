@@ -126,3 +126,38 @@ fn type_to_find_jumps_to_matching_enabled_row(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("home b");
     assert_eq!(list.read_with(cx, |l, _| l.selected_index()), Some(2));
 }
+
+#[gpui::test]
+fn outline_selected_frames_only_the_selected_row(cx: &mut TestAppContext) {
+    let (_, plain, cx) = open(cx);
+    assert_eq!(plain.read_with(cx, |l, _| l.selected_index()), Some(0));
+    assert!(
+        cx.debug_bounds("list-selected-outline").is_none(),
+        "a list frames no row by default"
+    );
+
+    let (view, cx) = cx.add_window_view(|_, cx| {
+        let mut harness = Harness::new(cx);
+        harness.list = cx.new(|cx| {
+            List::new(
+                "outlined-list",
+                NAMES.len(),
+                |ix, _, _, _| div().child(NAMES[ix]).into_any_element(),
+                cx,
+            )
+            .row_height(px(24.))
+            .outline_selected()
+        });
+        harness
+    });
+    let list = view.read_with(cx, |v, _| v.list.clone());
+    assert!(cx.debug_bounds("list-selected-outline").is_none());
+    list.update(cx, |list, cx| list.set_selected(Some(2), cx));
+    cx.run_until_parked();
+    let outline = cx.debug_bounds("list-selected-outline");
+    // Row 2 sits at y = 48..72 inside the 1 px border of the list.
+    assert_eq!(
+        outline.map(|b| (b.origin.y, b.size.height)),
+        Some((px(49.), px(24.)))
+    );
+}

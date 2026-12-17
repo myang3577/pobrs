@@ -1,6 +1,6 @@
 use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, KeyBinding, Render,
-    Subscription, Window, actions, div, prelude::*, px,
+    SharedString, Subscription, Window, actions, div, prelude::*, px,
 };
 
 use super::{Button, ControlSize, TextInput, TextInputEvent};
@@ -132,6 +132,15 @@ impl NumberField {
         self.size = ControlSize::Compact;
         self.input
             .update(cx, |input, cx| input.set_compact(true, cx));
+        self
+    }
+
+    /// Name the field for assistive technology.
+    #[must_use]
+    pub fn aria_label(self, label: impl Into<SharedString>, cx: &mut Context<Self>) -> Self {
+        let label = label.into();
+        self.input
+            .update(cx, |input, cx| input.set_aria_label(label, cx));
         self
     }
 

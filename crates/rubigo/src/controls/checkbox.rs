@@ -12,6 +12,7 @@ use crate::Theme;
 pub struct Checkbox {
     id: ElementId,
     label: SharedString,
+    aria_label: Option<SharedString>,
     checked: bool,
     disabled: bool,
     label_before: bool,
@@ -25,6 +26,7 @@ impl Checkbox {
         Self {
             id: id.into(),
             label: label.into(),
+            aria_label: None,
             checked,
             disabled: false,
             label_before: false,
@@ -36,6 +38,13 @@ impl Checkbox {
     /// Set whether the check box accepts input.
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// Name the check box for assistive technology with `label` instead of its visible label, for
+    /// a check box whose label the caller draws.
+    pub fn aria_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.aria_label = Some(label.into());
         self
     }
 
@@ -71,7 +80,11 @@ impl RenderOnce for Checkbox {
         let mut checkbox = div()
             .id(self.id)
             .role(Role::CheckBox)
-            .aria_label(self.label.clone())
+            .aria_label(
+                self.aria_label
+                    .clone()
+                    .unwrap_or_else(|| self.label.clone()),
+            )
             .aria_toggled(toggled)
             .flex()
             .items_center()
@@ -80,7 +93,9 @@ impl RenderOnce for Checkbox {
             .text_size(theme.text.size)
             .line_height(relative(theme.text.line_height))
             .text_color(theme.colors.text);
-        checkbox = if self.label_before {
+        checkbox = if self.label.is_empty() {
+            checkbox.child(indicator)
+        } else if self.label_before {
             checkbox.child(self.label).child(indicator)
         } else {
             checkbox.child(indicator).child(self.label)

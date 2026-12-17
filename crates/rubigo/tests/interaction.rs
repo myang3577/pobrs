@@ -111,6 +111,16 @@ fn disabled_controls_expose_accesskit_disabled_state(cx: &mut TestAppContext) {
         assert!(enabled_checkbox.supports_action(AccessibleAction::Click));
         assert!(enabled_checkbox.supports_action(AccessibleAction::Focus));
 
+        let named_checkbox = a11y_node(
+            Checkbox::new("named-cb", "", false)
+                .aria_label("Enable Default")
+                .on_change(|_, _, _| {}),
+            Role::CheckBox,
+            window,
+            cx,
+        );
+        assert_eq!(named_checkbox.label(), Some("Enable Default"));
+
         let disabled_checkbox = a11y_node(
             Checkbox::new("disabled-cb", "Disabled", false)
                 .disabled(true)
