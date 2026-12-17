@@ -1,10 +1,7 @@
-//! Store commands of the Import/Export tab: imports, comparisons, game data, and build settings.
-
-use std::path::Path;
+//! Store commands of the Import/Export tab: imports, comparisons, and build settings.
 
 use gpui::Context;
 use pob_app::ImportTarget;
-use pob_core::Game;
 use pob_workbench::BuildImportSummary;
 use pob_workbench::edit::party::PartyEdit;
 
@@ -25,7 +22,7 @@ pub(crate) fn import_notice(summary: &BuildImportSummary) -> String {
     let state = if summary.evaluated {
         "calculated"
     } else {
-        "not calculated: load game data"
+        "not calculated: game data unavailable"
     };
     format!(
         "Imported {} {name}, level {} ({state}).",
@@ -76,21 +73,6 @@ impl WorkbenchStore {
         );
     }
 
-    /// Loads the game data of `game` from `dir`.
-    pub fn load_game_data(&mut self, game: Game, dir: String, cx: &mut Context<Self>) {
-        self.run_action(
-            move |workbench| {
-                let status = workbench.load_game_data(game, Path::new(&dir))?;
-                Ok(ActionOutcome {
-                    status: Some(status),
-                    notice: Some(format!("Loaded {} game data.", game_label(game))),
-                    ..ActionOutcome::default()
-                })
-            },
-            cx,
-        );
-    }
-
     /// Sets whether a save exports the buffs of the build for party members ("Export Support").
     pub fn set_export_support(&mut self, value: bool, cx: &mut Context<Self>) {
         self.run_edit(
@@ -133,7 +115,7 @@ mod tests {
         );
         assert_eq!(
             import_notice(&summary(None, false)),
-            "Imported PoE 2 Witch, level 90 (not calculated: load game data)."
+            "Imported PoE 2 Witch, level 90 (not calculated: game data unavailable)."
         );
     }
 }

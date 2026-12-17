@@ -42,7 +42,7 @@ impl SidebarView {
         if empty {
             let msg = match build {
                 None => format!("No {} build imported.", game_label(game)),
-                Some(_) => "Load game data for this game to calculate stats.".to_owned(),
+                Some(_) => "Stat calculations require game data.".to_owned(),
             };
             content = content.child(
                 div()

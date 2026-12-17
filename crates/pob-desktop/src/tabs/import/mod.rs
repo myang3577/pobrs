@@ -1,7 +1,6 @@
-//! The Import/Export Build tab: build sharing, the build planner export of `PoE` 2, and game data
-//! (upstream `ImportTab.lua`).
+//! The Import/Export Build tab (upstream `ImportTab.lua`).
 
-mod data_dir;
+mod data_status;
 mod export;
 mod form;
 pub mod mode;
@@ -16,11 +15,10 @@ use pob_app::ImportTarget;
 use pob_core::Game;
 use rubigo::{Select, TextInput, Theme};
 
-use crate::header::game_metadata::GAMES;
-use crate::widgets::form::{error_banner, heading};
+use crate::widgets::form::heading;
 use crate::widgets::import_code::{ImportCodeBox, ImportedCode};
 use crate::workbench::WorkbenchStore;
-use data_dir::DataDirForm;
+use data_status::render_data_status;
 use export::ExportState;
 use mode::ImportMode;
 use planner::PlannerSection;
@@ -56,11 +54,6 @@ pub struct ImportTab {
     submitted_mode: Option<ImportMode>,
     mode_entries_saved: Option<bool>,
     confirming: Option<ImportedCode>,
-    /// Message of the last failed file dialog. It stays until the next action of the tab, or until
-    /// a new build or game replaces the build.
-    pick_error: Option<String>,
-    pick_error_key: (u64, Game),
-    data_dirs: Vec<DataDirForm>,
     planner: Entity<PlannerSection>,
     scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
@@ -84,23 +77,13 @@ impl ImportTab {
             Select::new("import-mode", ImportMode::entries(false), cx).aria_label("Import mode")
         });
         let planner = cx.new(|cx| PlannerSection::new(store.clone(), window, cx));
-        let data_dirs: Vec<_> = GAMES
-            .iter()
-            .map(|&game| DataDirForm::new(game, window, cx))
-            .collect();
-        let mut subscriptions = vec![
+        let subscriptions = vec![
             cx.observe(&store, |this, _, cx| this.sync(cx)),
             cx.observe(&code_box, |_, _, cx| cx.notify()),
             cx.observe(&planner, |_, _, cx| cx.notify()),
             cx.subscribe(&code_box, Self::on_code_event),
             cx.subscribe(&mode_select, Self::on_mode_event),
         ];
-        for form in &data_dirs {
-            subscriptions.push(cx.subscribe(&form.input, |this, input, event, cx| {
-                this.on_data_dir_input(&input, *event, cx);
-            }));
-        }
-        let key = Self::build_key(&store, cx);
         let mut tab = Self {
             store,
             code_field,
@@ -111,9 +94,6 @@ impl ImportTab {
             submitted_mode: None,
             mode_entries_saved: None,
             confirming: None,
-            pick_error: None,
-            pick_error_key: key,
-            data_dirs,
             planner,
             scroll: ScrollHandle::new(),
             _subscriptions: subscriptions,
@@ -144,21 +124,6 @@ impl ImportTab {
     #[must_use]
     pub const fn code_field(&self) -> &Entity<TextInput> {
         &self.code_field
-    }
-
-    /// The directory field of the game data of `game`.
-    #[must_use]
-    pub fn data_dir_input(&self, game: Game) -> Option<&Entity<TextInput>> {
-        self.data_dirs
-            .iter()
-            .find(|form| form.game == game)
-            .map(|form| &form.input)
-    }
-
-    /// The error of the last failed file dialog.
-    #[must_use]
-    pub fn pick_error(&self) -> Option<&str> {
-        self.pick_error.as_deref()
     }
 
     /// Whether an import to the active build waits for its confirmation.
@@ -195,21 +160,7 @@ impl ImportTab {
             .or_else(|| self.planner.read(cx).dialog(&self.planner.downgrade()))
     }
 
-    fn build_key(store: &Entity<WorkbenchStore>, cx: &App) -> (u64, Game) {
-        let store = store.read(cx);
-        (store.build_generation(), store.active_game())
-    }
-
     fn sync(&mut self, cx: &mut Context<Self>) {
-        let key = Self::build_key(&self.store, cx);
-        if key != self.pick_error_key {
-            self.pick_error_key = key;
-            self.pick_error = None;
-        }
-        let status = self.store.read(cx).status().cloned();
-        for form in &self.data_dirs {
-            form.sync(status.as_ref(), cx);
-        }
         self.sync_mode(cx);
         self.sync_code(cx);
         cx.notify();
@@ -236,14 +187,11 @@ impl Render for ImportTab {
             .track_scroll(&self.scroll)
             .text_size(theme.text.size)
             .line_height(gpui::relative(theme.text.line_height))
-            .when_some(self.pick_error.clone(), |el, error| {
-                el.child(error_banner(error))
-            })
             .child(heading("Build Sharing"))
             .child(self.render_export(cx))
             .child(self.render_import_form(cx))
             .when(is_poe2, |el| el.child(self.planner.clone()))
             .child(heading("Game data"))
-            .child(self.render_data_dirs(cx))
+            .child(render_data_status(self.store.read(cx).status()))
     }
 }

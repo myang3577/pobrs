@@ -76,7 +76,7 @@ pub(crate) fn active_tab(app: &Entity<DesktopApp>, cx: &mut VisualTestContext) -
 }
 
 #[gpui::test]
-fn the_tab_opens_at_start_without_game_data(cx: &mut TestAppContext) {
+fn startup_shows_game_data_errors_on_the_import_tab(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("import_startup") else {
         return;
     };
@@ -92,6 +92,9 @@ fn the_tab_opens_at_start_without_game_data(cx: &mut TestAppContext) {
         restore_errors, 2,
         "both games report why their data did not load"
     );
+    for selector in ["game-data-error-poe1", "game-data-error-poe2"] {
+        assert!(visual.debug_bounds(selector).is_some());
+    }
 }
 
 #[gpui::test]
@@ -107,7 +110,7 @@ fn ctrl_i_opens_the_tab_and_focuses_the_import_box(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn startup_tab_uses_restored_game_data(cx: &mut TestAppContext) {
+fn startup_tab_uses_bundled_game_data(cx: &mut TestAppContext) {
     let Some(fixture) = new_fixture("import_startup_loaded") else {
         return;
     };

@@ -47,7 +47,6 @@ impl ImportTab {
 
     /// Generates the share code of the build (upstream Generate).
     pub fn generate(&mut self, cx: &mut Context<Self>) {
-        self.pick_error = None;
         let tab = cx.weak_entity();
         self.store.update(cx, |store, cx| {
             store.export_for_sharing(

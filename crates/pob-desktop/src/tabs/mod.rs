@@ -97,7 +97,7 @@ impl TabId {
     }
 
     /// Chooses the startup tab for the current data load status. Without game data of the active
-    /// game, the Import/Export tab opens, so that the user can load it.
+    /// game, the Import/Export tab opens to show the load error.
     #[must_use]
     pub const fn startup_tab(active_game_loaded: bool) -> Self {
         if active_game_loaded {

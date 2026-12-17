@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::path::Path;
 
 use pob_app::GameBundle;
 
@@ -79,13 +78,6 @@ fn import_build_rejects_invalid_input() {
         state.status().ok().map(|s| s.status.active_game),
         Some(Game::Poe1)
     );
-}
-
-#[test]
-fn load_game_data_reports_missing_files() {
-    let state = test_state();
-    let err = state.load_game_data(Game::Poe1, Path::new("/nonexistent/pobrs"));
-    assert!(err.is_err());
 }
 
 #[test]

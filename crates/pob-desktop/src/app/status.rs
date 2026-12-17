@@ -98,7 +98,7 @@ pub(super) fn render_status_area(store: &Entity<WorkbenchStore>, cx: &App) -> im
 
     if let Some(status) = status {
         panel = panel
-            .child(render_data_status_section(&status, theme))
+            .child(render_data_status_section(&status))
             .when(!status.restore_errors.is_empty(), |el| {
                 el.child(render_restore_errors(&status.restore_errors, theme))
             });
@@ -106,8 +106,8 @@ pub(super) fn render_status_area(store: &Entity<WorkbenchStore>, cx: &App) -> im
     panel
 }
 
-fn render_data_status_section(status: &DesktopStatus, theme: &Theme) -> Div {
-    let game_row = |game: Game, dir: Option<&str>| {
+fn render_data_status_section(status: &DesktopStatus) -> Div {
+    let game_row = |game: Game| {
         let loaded = status.status.loaded_games.contains(&game);
         let state_label = if loaded { "Loaded" } else { "Not Loaded" };
         let state_color = if loaded { colors::ok() } else { colors::warn() };
@@ -123,15 +123,6 @@ fn render_data_status_section(status: &DesktopStatus, theme: &Theme) -> Div {
                     .child(game_label(game)),
             )
             .child(div().w(px(90.)).text_color(state_color).child(state_label))
-            .when_some(dir, |row, path| {
-                row.child(
-                    div()
-                        .font_family(theme.text.mono_family.clone())
-                        .text_size(px(12.))
-                        .text_color(theme.colors.text_muted)
-                        .child(path.to_owned()),
-                )
-            })
     };
 
     div()
@@ -139,8 +130,8 @@ fn render_data_status_section(status: &DesktopStatus, theme: &Theme) -> Div {
         .flex_col()
         .gap(px(6.))
         .child(SectionHeader::new("Game Data"))
-        .child(game_row(Game::Poe1, status.poe1_data_dir.as_deref()))
-        .child(game_row(Game::Poe2, status.poe2_data_dir.as_deref()))
+        .child(game_row(Game::Poe1))
+        .child(game_row(Game::Poe2))
 }
 
 fn render_restore_errors(errors: &[RestoreError], theme: &Theme) -> Div {

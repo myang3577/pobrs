@@ -58,7 +58,14 @@ fn workbench(
 ) -> Result<Workbench, Box<dyn std::error::Error>> {
     let root = fixture.root();
     let workbench = Workbench::new(root.join("builds"), root.join("settings.json"));
-    workbench.load_game_data(Game::Poe1, data_dir)?;
+    workbench.load_startup_data(&Ok(data_dir.to_path_buf()));
+    assert!(
+        workbench
+            .status()?
+            .status
+            .loaded_games
+            .contains(&Game::Poe1)
+    );
     workbench.import_build(xml)?;
     Ok(workbench)
 }

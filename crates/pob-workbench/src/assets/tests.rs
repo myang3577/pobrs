@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use pob_core::Game;
@@ -15,6 +16,12 @@ pub(super) fn workbench(fixture: &DesktopFixture) -> Workbench {
 }
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
+
+pub(super) fn load_poe1_data(state: &Workbench, data_dir: PathBuf) -> TestResult {
+    state.load_startup_data(&Ok(data_dir));
+    assert_eq!(state.status()?.status.loaded_games, [Game::Poe1]);
+    Ok(())
+}
 
 fn sample_manifest(game: Game, commit: &str) -> GameAssetManifest {
     let mut tree_sprites = BTreeMap::new();
@@ -69,7 +76,7 @@ fn manifest_returns_none_when_unloaded_or_absent_caches_and_invalidates_on_reloa
     assert_eq!(state.game_asset_manifest(Game::Poe1)?, None);
 
     // Loaded without manifest.json -> None.
-    state.load_game_data(Game::Poe1, &dir_a)?;
+    load_poe1_data(&state, dir_a.clone())?;
     assert_eq!(state.game_asset_manifest(Game::Poe1)?, None);
 
     // Write manifest in dir_b and load dir_b -> returns Some and caches Arc.
@@ -80,7 +87,7 @@ fn manifest_returns_none_when_unloaded_or_absent_caches_and_invalidates_on_reloa
         "manifest.json",
         &serde_json::to_vec(&manifest_b)?,
     )?;
-    state.load_game_data(Game::Poe1, &dir_b)?;
+    load_poe1_data(&state, dir_b)?;
 
     let first = state
         .game_asset_manifest(Game::Poe1)?
@@ -99,7 +106,7 @@ fn manifest_returns_none_when_unloaded_or_absent_caches_and_invalidates_on_reloa
         "manifest.json",
         &serde_json::to_vec(&manifest_a)?,
     )?;
-    state.load_game_data(Game::Poe1, &dir_a)?;
+    load_poe1_data(&state, dir_a)?;
     let reloaded = state
         .game_asset_manifest(Game::Poe1)?
         .ok_or("expected manifest for dir_a")?;
@@ -120,7 +127,7 @@ fn manifest_for_another_game_is_rejected() -> TestResult {
         &serde_json::to_vec(&misplaced)?,
     )?;
     let state = workbench(&temp);
-    state.load_game_data(Game::Poe1, &data_dir)?;
+    load_poe1_data(&state, data_dir)?;
 
     let err = state
         .game_asset_manifest(Game::Poe1)
@@ -134,7 +141,7 @@ fn manifest_for_another_game_is_rejected() -> TestResult {
 }
 
 #[test]
-fn bundled_startup_restore_also_tracks_asset_data_dir() -> TestResult {
+fn loading_bundled_data_tracks_its_asset_dir() -> TestResult {
     let temp = DesktopFixture::new("bundled")?;
     let bundled = temp.write_game_data(Game::Poe2, "bundled")?;
     let manifest = sample_manifest(Game::Poe2, "bundled-commit");
@@ -146,7 +153,7 @@ fn bundled_startup_restore_also_tracks_asset_data_dir() -> TestResult {
     )?;
 
     let state = workbench(&temp);
-    state.restore_data_dirs(&Ok(bundled));
+    state.load_startup_data(&Ok(bundled));
 
     let loaded_manifest = state
         .game_asset_manifest(Game::Poe2)?
@@ -165,7 +172,14 @@ fn decodes_exported_sprite_sheet_to_rgba_pixels() -> TestResult {
     image::save_buffer(&path, &pixels, 2, 1, image::ColorType::Rgba8)?;
 
     let workbench = workbench(&temp);
-    workbench.load_game_data(Game::Poe1, &data)?;
+    workbench.load_startup_data(&Ok(data));
+    assert!(
+        workbench
+            .status()?
+            .status
+            .loaded_games
+            .contains(&Game::Poe1)
+    );
     let sheet = workbench.decode_sprite_sheet(Game::Poe1, "tree/sheet.png")?;
     assert_eq!((sheet.width, sheet.height), (2, 1));
     assert_eq!(sheet.pixels, pixels);

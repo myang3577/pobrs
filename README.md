@@ -66,6 +66,9 @@ task dev:desktop   # launch the desktop app
 task i             # alias of task install
 ```
 
+`task dev:desktop` loads game data from the workspace `data/` directory. The packaged app
+loads its bundled game data from the platform resource directory.
+
 ## Common commands
 
 From repo root:

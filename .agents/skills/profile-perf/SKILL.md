@@ -17,7 +17,8 @@ correctness and parity before claiming a speedup.
 
 ## Prerequisites
 
-- Exported local game data in `data/` (run `task export:data` if absent).
+- `task dev:desktop` loads exported game data from the workspace `data/`. Run
+  `task export:data` if it is absent. Packaged builds load data from their platform resources.
 - For `export`: sibling `../PathOfBuilding` and `../PathOfBuilding-PoE2` checkouts and Docker
   Desktop running.
 - For `backend`: representative PoE 1 and PoE 2 build XMLs in `../pobrs-parity/{poe1,poe2}/builds/`.
