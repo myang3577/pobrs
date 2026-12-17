@@ -31,6 +31,8 @@ gpui = { version = "0.3.0", default-features = false }
 gpui_platform = { version = "0.3.0", default-features = false, features = [
   "font-kit",
   "runtime_shaders",
+  "wayland",
+  "x11",
 ] }
 image-webp = "0.2.5"
 png = "0.18.1"
