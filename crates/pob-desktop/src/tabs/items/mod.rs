@@ -31,7 +31,7 @@ use self::hover::HoverState;
 use self::pool::PoolState;
 use self::shared::SharedState;
 use self::slots::SlotsState;
-use crate::dialogs::planner_note::PlannerNoteDialog;
+use crate::dialogs::planner_note::PlannerNoteModal;
 use crate::tabs::tree::TreeTab;
 use crate::widgets::item_card::ItemPreview;
 use crate::widgets::sets::BuildSetSelector;
@@ -51,7 +51,7 @@ pub struct ItemsTab {
     /// The stat changes of the display item.
     display_preview: ItemPreview,
     confirm: Option<ConfirmState>,
-    note: Option<(Entity<PlannerNoteDialog>, Subscription)>,
+    note: Option<(Entity<PlannerNoteModal>, Subscription)>,
     /// Feedback of the last copy or paste shortcut.
     clipboard_status: Option<String>,
     /// Counts up each time an item opens as the display item.

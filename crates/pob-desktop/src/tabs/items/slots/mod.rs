@@ -7,7 +7,7 @@ mod socket_preview;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use gpui::{Context, Subscription};
+use gpui::{AppContext, Context, Subscription};
 use pob_app::PlannerNoteTarget;
 use pob_workbench::BuildView;
 use pob_workbench::edit::tree_choices::TreeChoice;
@@ -20,7 +20,7 @@ pub(super) use self::socket_preview::SocketPreview;
 use super::ItemsTab;
 use super::choice::Choice;
 use super::hover::BoundsCell;
-use crate::dialogs::planner_note::{PlannerNoteClosed, open_planner_note};
+use crate::dialogs::planner_note::{PlannerNoteEvent, PlannerNoteModal};
 
 /// The item drop-down of one slot or socket.
 struct SlotControl {
@@ -275,22 +275,17 @@ impl ItemsTab {
         window: &mut gpui::Window,
         cx: &mut Context<Self>,
     ) {
-        open_planner_note(
-            &self.store,
-            PlannerNoteTarget::Slot {
-                slot: slot.to_owned(),
-            },
-            slot.to_owned(),
-            |tab: &mut Self, dialog, _, cx| {
-                let subscription = cx.subscribe(&dialog, |tab, _, _: &PlannerNoteClosed, cx| {
-                    tab.note = None;
-                    cx.notify();
-                });
-                tab.note = Some((dialog, subscription));
-                cx.notify();
-            },
-            window,
-            cx,
-        );
+        let target = PlannerNoteTarget::Slot {
+            slot: slot.to_owned(),
+        };
+        let modal = cx.new(|cx| {
+            PlannerNoteModal::new(self.store.clone(), target, slot.to_owned(), window, cx)
+        });
+        let subscription = cx.subscribe(&modal, |tab, _, _: &PlannerNoteEvent, cx| {
+            tab.note = None;
+            cx.notify();
+        });
+        self.note = Some((modal, subscription));
+        cx.notify();
     }
 }

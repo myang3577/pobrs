@@ -78,4 +78,37 @@ fn the_note_button_of_a_poe2_slot_opens_its_planner_note(cx: &mut TestAppContext
         .app
         .read_with(shell.cx, pob_desktop::DesktopApp::has_open_modal);
     assert!(open, "the note editor opens");
+
+    shell.click("planner-note-add-item-text");
+    shell.click("planner-note-save");
+    let open = shell
+        .app
+        .read_with(shell.cx, pob_desktop::DesktopApp::has_open_modal);
+    assert!(!open, "saving closes the note editor");
+    let saved = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let out = std::rc::Rc::clone(&saved);
+    let query = shell.store.read_with(shell.cx, |store, cx| {
+        store.query(
+            |wb| {
+                wb.build_planner_note(&pob_app::PlannerNoteTarget::Slot {
+                    slot: "Helmet".to_owned(),
+                })
+            },
+            cx,
+        )
+    });
+    shell
+        .cx
+        .spawn(async move |_| {
+            *out.borrow_mut() = query.await.ok();
+        })
+        .detach();
+    shell.cx.run_until_parked();
+    assert!(
+        saved
+            .borrow()
+            .as_ref()
+            .is_some_and(|note| note.note.contains("Storm Crown")),
+        "saving persists the inserted item text"
+    );
 }
