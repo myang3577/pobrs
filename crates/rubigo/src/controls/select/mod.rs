@@ -44,6 +44,7 @@ pub struct Select {
     highlighted: Option<usize>,
     open: bool,
     disabled: bool,
+    dim_when_disabled: bool,
     size: ControlSize,
     closed_tooltip: ClosedTooltip,
     filter_placeholder: Option<SharedString>,
@@ -80,6 +81,7 @@ impl Select {
             highlighted: None,
             open: false,
             disabled: false,
+            dim_when_disabled: true,
             size: ControlSize::Regular,
             closed_tooltip: ClosedTooltip::Off,
             filter_placeholder: None,
@@ -156,6 +158,15 @@ impl Select {
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self.trigger_focus = self.trigger_focus.tab_stop(!disabled);
+        self
+    }
+
+    /// Set whether a disabled select looks dimmed, as other disabled controls. Without it, a
+    /// disabled select keeps the look of an enabled one and only ignores input. The default is
+    /// `true`.
+    #[must_use]
+    pub const fn dim_when_disabled(mut self, dim: bool) -> Self {
+        self.dim_when_disabled = dim;
         self
     }
 

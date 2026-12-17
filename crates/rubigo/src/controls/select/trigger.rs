@@ -13,14 +13,24 @@ use crate::controls::{POPOVER_LAYER_PRIORITY, handle_tab_focus, track_bounds};
 impl Select {
     fn line_shadow(&self, theme: &Theme, focused: bool) -> Vec<BoxShadow> {
         let line = theme.controls.select.border;
-        let (color, width) = if self.disabled {
+        let (color, width) = if self.disabled && self.dim_when_disabled {
             (line.disabled, theme.border.width)
+        } else if self.disabled {
+            (line.normal, theme.border.width)
         } else if focused || self.open {
             (line.active, theme.border.selection_width)
         } else {
             (line.normal, theme.border.width)
         };
         vec![BoxShadow::new(px(0.), -width, color).inset()]
+    }
+
+    fn trigger_opacity(&self, theme: &Theme) -> f32 {
+        if self.disabled && self.dim_when_disabled {
+            theme.controls.disabled_opacity
+        } else {
+            1.0
+        }
     }
 
     fn set_closed_hover(&mut self, hovered: bool, cx: &mut Context<Self>) {
@@ -57,7 +67,7 @@ impl Select {
         let theme = Theme::get(cx);
         if self.disabled {
             return trigger
-                .opacity(theme.controls.disabled_opacity)
+                .opacity(self.trigger_opacity(theme))
                 .cursor(CursorStyle::OperationNotAllowed);
         }
         let hover_line = vec![
@@ -198,4 +208,40 @@ fn chevron_down(color: Hsla) -> impl IntoElement {
     .flex_none()
     .w(px(10.))
     .h(px(10.))
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{AppContext, Entity, TestAppContext};
+
+    use crate::{Select, SelectEntry, Theme};
+
+    fn select(cx: &mut TestAppContext, disabled: bool, dim: bool) -> Entity<Select> {
+        cx.new(|cx| {
+            Select::new("select", vec![SelectEntry::option("Value")], cx)
+                .selected(Some(0))
+                .disabled(disabled)
+                .dim_when_disabled(dim)
+        })
+    }
+
+    #[gpui::test]
+    fn a_disabled_select_that_does_not_dim_looks_enabled(cx: &mut TestAppContext) {
+        assert!(cx.update(crate::init).is_ok());
+        let enabled = select(cx, false, true);
+        let dimmed = select(cx, true, true);
+        let undimmed = select(cx, true, false);
+        let look = |select: &Entity<Select>, cx: &mut TestAppContext| {
+            select.read_with(cx, |select, cx| {
+                let theme = Theme::get(cx);
+                (
+                    select.trigger_opacity(theme),
+                    select.line_shadow(theme, false),
+                )
+            })
+        };
+        let enabled = look(&enabled, cx);
+        assert_eq!(look(&undimmed, cx), enabled);
+        assert_ne!(look(&dimmed, cx), enabled);
+    }
 }
