@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use gpui::{Entity, TestAppContext, VisualTestContext};
+use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext};
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 use rubigo::TextInput;
@@ -53,7 +53,15 @@ fn export_support_is_a_setting_of_the_build(cx: &mut TestAppContext) {
         return;
     };
     let (_, store, _, cx) = open_import(&fixture, cx);
-    store.update(cx, |store, cx| store.set_export_support(true, cx));
+    assert!(store.read_with(cx, |store, _| {
+        store.build().is_some_and(|b| !b.export_party)
+    }));
+    let checkbox = cx.debug_bounds("export-support");
+    assert!(checkbox.is_some(), "Export Support is visible");
+    let Some(checkbox) = checkbox else {
+        return;
+    };
+    cx.simulate_click(checkbox.center(), Modifiers::default());
     cx.run_until_parked();
     let on = store.read_with(cx, |store, _| store.build().is_some_and(|b| b.export_party));
     assert!(on);

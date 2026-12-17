@@ -5,6 +5,9 @@
 //! hosts the header, sidebar, modals, and close guards. Workspace tabs register a [`TabId`] in
 //! [`tabs`].
 
+#[cfg(test)]
+extern crate self as pob_desktop;
+
 pub mod actions;
 pub mod app;
 pub mod assets;

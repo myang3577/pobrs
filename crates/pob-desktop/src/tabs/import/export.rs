@@ -102,18 +102,22 @@ impl ImportTab {
                             .disabled(!has_build)
                             .on_click(cx.listener(|this, _, _, cx| this.generate(cx))),
                     )
-                    .child(with_tooltip(
-                        "export-support-tip",
-                        EXPORT_SUPPORT_TIP,
-                        Checkbox::new("export-support", "Export Support", export_support)
-                            .label_before()
-                            .disabled(!has_build)
-                            .on_change(cx.listener(|this, value: &bool, _, cx| {
-                                let value = *value;
-                                this.store
-                                    .update(cx, |store, cx| store.set_export_support(value, cx));
-                            })),
-                    )),
+                    .child(
+                        with_tooltip(
+                            "export-support-tip",
+                            EXPORT_SUPPORT_TIP,
+                            Checkbox::new("export-support", "Export Support", export_support)
+                                .label_before()
+                                .disabled(!has_build)
+                                .on_change(cx.listener(|this, value: &bool, _, cx| {
+                                    let value = *value;
+                                    this.store.update(cx, |store, cx| {
+                                        store.set_export_support(value, cx);
+                                    });
+                                })),
+                        )
+                        .debug_selector(|| "export-support".to_owned()),
+                    ),
             )
             .child(
                 actions_row()

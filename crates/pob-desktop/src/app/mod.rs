@@ -33,6 +33,7 @@ use crate::tabs::import::opened_link::{OpenedLinkEvent, OpenedLinkImport};
 use crate::tabs::import::{ImportTab, ImportTabEvent};
 use crate::tabs::items::ItemsTab;
 use crate::tabs::notes::NotesTab;
+use crate::tabs::party::PartyTab;
 use crate::tabs::skills::SkillsTab;
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
 use crate::workbench::{WorkbenchEvent, WorkbenchStore};
@@ -72,6 +73,7 @@ pub struct DesktopApp {
     notes: Entity<NotesTab>,
     config: Entity<ConfigTab>,
     calcs: Entity<CalcsTab>,
+    party: Entity<PartyTab>,
     opened_link: Entity<OpenedLinkImport>,
     active_tab: Option<TabId>,
     /// The focus target of a newly selected tab, applied after the next frame draws the tab.
@@ -100,6 +102,7 @@ impl DesktopApp {
         let calcs_overlays = cx.new(|cx| CalcsOverlays::new(store.clone(), cx));
         let calcs = cx.new(|cx| CalcsTab::new(store.clone(), calcs_overlays, window, cx));
         let notes = cx.new(|cx| NotesTab::new(store.clone(), window, cx));
+        let party = cx.new(|cx| PartyTab::new(store.clone(), window, cx));
         let opened_link = cx.new(|cx| OpenedLinkImport::new(store.clone(), window, cx));
         let close_guard = Arc::new(CloseGuard::default());
         let focus_handle = cx.focus_handle();
@@ -161,6 +164,7 @@ impl DesktopApp {
             notes,
             config,
             calcs,
+            party,
             opened_link,
             active_tab: None,
             tab_focus: None,

@@ -10,6 +10,7 @@ use crate::tabs::import::opened_link::OpenedLinkImport;
 use crate::tabs::import::{ImportRequest, ImportTab};
 use crate::tabs::items::ItemsTab;
 use crate::tabs::notes::NotesTab;
+use crate::tabs::party::PartyTab;
 use crate::tabs::skills::SkillsTab;
 
 impl DesktopApp {
@@ -47,6 +48,11 @@ impl DesktopApp {
     #[must_use]
     pub const fn skills_tab(&self) -> &Entity<SkillsTab> {
         &self.skills
+    }
+
+    /// The Party tab.
+    pub(crate) const fn party_tab(&self) -> &Entity<PartyTab> {
+        &self.party
     }
 
     /// The import of links that the operating system sent to the app.
@@ -97,6 +103,9 @@ impl DesktopApp {
         if self.active_tab == Some(TabId::Items) && tab != TabId::Items {
             self.items.update(cx, ItemsTab::leave);
         }
+        if self.active_tab == Some(TabId::Party) && tab != TabId::Party {
+            self.party_tab().update(cx, PartyTab::leave);
+        }
         // The focus leaves the previous tab, which is no longer drawn, so that the shell
         // shortcuts keep working. Upstream puts the caret in the notes when the Notes tab opens.
         if self.active_tab != Some(tab) {
@@ -107,7 +116,8 @@ impl DesktopApp {
                 | TabId::Skills
                 | TabId::Items
                 | TabId::Calcs
-                | TabId::Configuration => self.focus_handle.clone(),
+                | TabId::Configuration
+                | TabId::Party => self.focus_handle.clone(),
             });
         }
         self.active_tab = Some(tab);
@@ -125,6 +135,7 @@ impl DesktopApp {
             Some(TabId::Items) => self.items.clone().into_any_element(),
             Some(TabId::Calcs) => self.calcs.clone().into_any_element(),
             Some(TabId::Configuration) => self.config.clone().into_any_element(),
+            Some(TabId::Party) => self.party.clone().into_any_element(),
             None => status::render_status_area(&self.store, cx).into_any_element(),
         }
     }
