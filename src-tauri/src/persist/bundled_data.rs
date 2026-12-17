@@ -10,7 +10,7 @@ pub(crate) fn dir<E: Display>(
     resource_dir: impl FnOnce() -> Result<PathBuf, E>,
 ) -> Result<PathBuf, String> {
     if !release {
-        return Ok(Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/data"));
+        return Ok(Path::new(env!("CARGO_MANIFEST_DIR")).join("../data"));
     }
     resource_dir()
         .map(|dir| dir.join("data"))
@@ -40,7 +40,7 @@ mod tests {
             asked = true;
             Err("unknown path")
         });
-        let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/data");
+        let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../data");
         assert_eq!(dir, Ok(checkout));
         assert!(!asked);
     }
