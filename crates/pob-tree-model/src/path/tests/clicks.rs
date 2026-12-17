@@ -1,9 +1,12 @@
 //! Node clicks and the rules of the global nodes in a weapon set.
 
+use pob_core::Game;
+
 use super::{chain_graph, kinds_graph, set};
-use crate::layout::{NodeKind, TreeGraph};
+use crate::layout::{GraphNode, NodeKind, TreeGraph};
 use crate::overlay::{WeaponSet, WeaponSetNodes};
 use crate::path::{GlobalNodeBlock, NodeClick, PathFinder};
+use crate::test_support::{graph, node};
 
 /// 1 - 10 (a node of `kind`), 3 - 10, and 7 with no edge.
 fn global_graph(kind: NodeKind) -> TreeGraph {
@@ -131,4 +134,19 @@ fn allocates_a_path_or_the_trace_that_ends_at_the_node() {
         finder.click(3, None, Some(&trace)),
         Some(NodeClick::AllocatePath(vec![2, 3]))
     );
+}
+
+#[test]
+fn allocates_an_ascendancy_node_in_the_main_tree_on_a_weapon_set_click() {
+    let mut nodes = vec![node(1, NodeKind::Normal, 0.0, 0.0)];
+    nodes.push(GraphNode {
+        ascendancy_name: Some("Oracle".to_owned()),
+        ..node(2, NodeKind::Normal, 1.0, 0.0)
+    });
+    let graph = graph(Game::Poe2, nodes, &[]);
+    let (allocated, sets) = (set(&[]), WeaponSetNodes::default());
+    let finder = PathFinder::new(&graph, &allocated, &sets);
+    let second = WeaponSet::Second;
+    assert_eq!(finder.weapon_set_click_mode(1, second), Some(second));
+    assert_eq!(finder.weapon_set_click_mode(2, second), None);
 }

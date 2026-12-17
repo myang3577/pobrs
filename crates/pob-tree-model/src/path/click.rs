@@ -17,10 +17,23 @@ pub enum NodeClick {
 }
 
 impl PathFinder<'_> {
+    /// The allocation mode of a Ctrl+Shift click on node `id` in weapon set `set`. An
+    /// ascendancy node is always in the main tree, as upstream `clickAllocMode`
+    /// (`PassiveTreeView.lua`).
+    #[must_use]
+    pub fn weapon_set_click_mode(&self, id: u32, set: WeaponSet) -> Option<WeaponSet> {
+        let ascendancy = self
+            .graph()
+            .node(id)
+            .is_some_and(|node| node.ascendancy_name.is_some());
+        (!ascendancy).then_some(set)
+    }
+
     /// The change of a click on node `id` in allocation mode `mode`. A click on the end of the
     /// Shift `trace` allocates the trace, as upstream `PassiveTreeView.lua` does. Other clicks
     /// follow the shortest path. `None` when no path reaches the node, or when a rule of the
-    /// global nodes blocks the click.
+    /// global nodes blocks the click. A Ctrl+Shift click takes `mode` from
+    /// [`Self::weapon_set_click_mode`].
     #[must_use]
     pub fn click(
         &self,
