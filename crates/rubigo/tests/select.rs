@@ -1,0 +1,165 @@
+//! Interaction tests for the [`Select`] drop-down control.
+
+use gpui::{
+    AppContext, Context, Entity, Focusable, IntoElement, Modifiers, Render, Subscription,
+    TestAppContext, VisualTestContext, Window, div, point, prelude::*, px,
+};
+use rubigo::{Select, SelectEntry, SelectEvent, SelectOption};
+
+struct Harness {
+    standard: Entity<Select>,
+    filterable: Entity<Select>,
+    disabled: Entity<Select>,
+    events: Vec<SelectEvent>,
+    _subs: Vec<Subscription>,
+}
+
+impl Harness {
+    fn new(cx: &mut Context<Self>) -> Self {
+        let entries = vec![
+            SelectEntry::heading("Group A"),
+            SelectEntry::Option(SelectOption::new("Alpha").tooltip("First letter")),
+            SelectEntry::disabled_option("Blocked"),
+            SelectEntry::separator(),
+            SelectEntry::option("Bravo"),
+            SelectEntry::option("Charlie"),
+        ];
+        let standard = cx.new(|cx| {
+            Select::new("std-select", entries, cx)
+                .selected(Some(1))
+                .aria_label("Standard")
+        });
+        let filterable = cx.new(|cx| {
+            Select::new(
+                "filter-select",
+                vec![
+                    SelectEntry::option("Apple"),
+                    SelectEntry::option("Apricot"),
+                    SelectEntry::option("Banana"),
+                    SelectEntry::option("Cherry"),
+                ],
+                cx,
+            )
+            .selected(Some(0))
+            .filterable(true)
+            .aria_label("Filterable")
+        });
+        let disabled = cx.new(|cx| {
+            Select::new("disabled-select", vec![SelectEntry::option("Locked")], cx)
+                .selected(Some(0))
+                .disabled(true)
+        });
+        let subs = vec![
+            cx.subscribe(&standard, |this, _, event, _| this.events.push(*event)),
+            cx.subscribe(&filterable, |this, _, event, _| this.events.push(*event)),
+        ];
+        Self {
+            standard,
+            filterable,
+            disabled,
+            events: Vec::new(),
+            _subs: subs,
+        }
+    }
+}
+
+impl Render for Harness {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .w(px(220.))
+            .h(px(360.))
+            .child(self.standard.clone())
+            .child(self.filterable.clone())
+            .child(self.disabled.clone())
+    }
+}
+
+fn setup_select(
+    cx: &mut TestAppContext,
+    pick: fn(&Harness) -> &Entity<Select>,
+) -> (Entity<Harness>, Entity<Select>, &mut VisualTestContext) {
+    assert!(cx.update(rubigo::init).is_ok());
+    let (view, cx) = cx.add_window_view(|_, cx| Harness::new(cx));
+    let target = view.read_with(cx, |v, _| pick(v).clone());
+    let handle = target.read_with(cx, Focusable::focus_handle);
+    cx.update(|window, cx| window.focus(&handle, cx));
+    cx.run_until_parked();
+    (view, target, cx)
+}
+
+fn assert_closed_and_focused(
+    select: &Entity<Select>,
+    expected_index: Option<usize>,
+    expected_label: &str,
+    cx: &mut VisualTestContext,
+) {
+    let handle = select.read_with(cx, Focusable::focus_handle);
+    assert!(!select.read_with(cx, |s, _| s.is_open()));
+    assert_eq!(
+        select.read_with(cx, |s, _| s.selected_index()),
+        expected_index
+    );
+    assert_eq!(
+        select.read_with(cx, |s, _| s.selected_label().map(str::to_owned)),
+        Some(expected_label.to_owned())
+    );
+    assert!(cx.update(|window, _| handle.is_focused(window)));
+}
+
+#[gpui::test]
+fn keyboard_opens_skips_non_selectable_entries_and_returns_focus(cx: &mut TestAppContext) {
+    let (view, standard, cx) = setup_select(cx, |h| &h.standard);
+
+    cx.simulate_keystrokes("down");
+    assert!(standard.read_with(cx, |s, _| s.is_open()));
+
+    // Down skips index 2 (disabled) and index 3 (separator), landing on index 4 ("Bravo").
+    cx.simulate_keystrokes("down enter");
+    assert_closed_and_focused(&standard, Some(4), "Bravo", cx);
+    assert!(view.read_with(cx, |v, _| v.events.contains(&SelectEvent::Change(4))));
+    assert!(view.read_with(cx, |v, _| v.events.contains(&SelectEvent::Point(Some(4)))));
+    assert!(view.read_with(cx, |v, _| v.events.contains(&SelectEvent::Point(None))));
+}
+
+#[gpui::test]
+fn escape_and_click_outside_close_without_changing_selection(cx: &mut TestAppContext) {
+    let (_, standard, cx) = setup_select(cx, |h| &h.standard);
+
+    cx.simulate_keystrokes("enter down escape");
+    assert_closed_and_focused(&standard, Some(1), "Alpha", cx);
+
+    // Reopen and click far outside the popover.
+    cx.simulate_keystrokes("enter");
+    assert!(standard.read_with(cx, |s, _| s.is_open()));
+    cx.simulate_click(point(px(300.), px(300.)), Modifiers::default());
+    assert_closed_and_focused(&standard, Some(1), "Alpha", cx);
+}
+
+#[gpui::test]
+fn filterable_select_narrows_options_and_commits_on_enter(cx: &mut TestAppContext) {
+    let (_, filterable, cx) = setup_select(cx, |h| &h.filterable);
+
+    cx.simulate_keystrokes("enter");
+    assert!(filterable.read_with(cx, |s, _| s.is_open()));
+
+    cx.simulate_input("ban");
+    cx.simulate_keystrokes("enter");
+    assert_closed_and_focused(&filterable, Some(2), "Banana", cx);
+
+    // Escape from the filter box cancels without changing selection and restores trigger focus.
+    cx.simulate_keystrokes("enter");
+    cx.simulate_input("cher");
+    cx.simulate_keystrokes("escape");
+    assert_closed_and_focused(&filterable, Some(2), "Banana", cx);
+}
+
+#[gpui::test]
+fn disabled_select_ignores_clicks(cx: &mut TestAppContext) {
+    let (_, disabled, cx) = setup_select(cx, |h| &h.disabled);
+
+    cx.simulate_click(point(px(50.), px(80.)), Modifiers::default());
+    assert!(!disabled.read_with(cx, |s, _| s.is_open()));
+}

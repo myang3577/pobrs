@@ -25,6 +25,10 @@ pub struct Colors {
     pub danger: Hsla,
     /// Fill behind selected text.
     pub text_selection: Hsla,
+    /// Fill behind a selected row or option.
+    pub selection_fill: Hsla,
+    /// Dimmed backdrop behind a modal dialog.
+    pub backdrop: Hsla,
 }
 
 /// State palettes for the interactive controls.
@@ -42,6 +46,14 @@ pub struct Controls {
     pub tab: ControlColors,
     /// Text field. The `border` channel is the bottom line; `active` is its focused color.
     pub input: ControlColors,
+    /// List row.
+    pub list_row: ControlColors,
+    /// Drop-down trigger field. The `border` channel is the bottom line.
+    pub select: ControlColors,
+    /// Menu item row.
+    pub menu: ControlColors,
+    /// Scrollbar track (`bg`, `border`) and thumb (`text`).
+    pub scrollbar: ControlColors,
 }
 
 /// Three color channels for a control.
@@ -108,6 +120,8 @@ pub struct Text {
     pub small: Pixels,
     /// Section heading text size.
     pub section: Pixels,
+    /// Modal dialog title text size.
+    pub title: Pixels,
     /// Text field line height relative to the font size.
     pub line_height: f32,
 }
@@ -145,4 +159,12 @@ pub struct Space {
     pub input_y: Pixels,
     /// Width of a number field step button.
     pub step_button: Pixels,
+    /// Scrollbar track thickness.
+    pub scrollbar: Pixels,
+    /// Minimum length of a scrollbar thumb.
+    pub scrollbar_thumb_min: Pixels,
+    /// Default height of a list, menu, or select row.
+    pub row_height: Pixels,
+    /// Default maximum height of a select popover list.
+    pub popover_max_height: Pixels,
 }

@@ -1,6 +1,10 @@
+mod scrollbar;
+
 use gpui::{App, Div, ElementId, Stateful, div, prelude::*};
 
 use crate::Theme;
+
+pub use scrollbar::{ScrollAxis, Scrollbar, ScrollbarHandle};
 
 /// Create a horizontal scroll viewport. Give it a width and add nonshrinking children.
 pub fn scroll_x(id: impl Into<ElementId>, cx: &App) -> Stateful<Div> {
