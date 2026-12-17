@@ -80,6 +80,7 @@ pub fn render_breakdown_parts(
         .gap(px(8.))
         .font_family(theme.text.family.clone())
         .text_size(px(BREAKDOWN_TEXT_SIZE))
+        .line_height(gpui::relative(theme.text.line_height))
         .text_color(theme.colors.text)
         .children(
             breakdown
@@ -336,7 +337,62 @@ fn interactive_cell(
 
 #[cfg(test)]
 mod tests {
-    use super::is_numeric_cell_text;
+    use gpui::{Context, IntoElement, Render, TestAppContext, Window, div, prelude::*};
+    use pob_app::{BreakdownView, CellBreakdownPart, CellBreakdownView, TextSpan};
+    use rubigo::Theme;
+
+    use super::{
+        BREAKDOWN_TEXT_SIZE, BreakdownOptions, is_numeric_cell_text, render_breakdown_parts,
+    };
+
+    const LINES: usize = 4;
+    /// Margin below the text lines of a breakdown.
+    const LINES_MARGIN: f32 = 7.0;
+
+    struct Lines(CellBreakdownView);
+
+    impl Render for Lines {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            div().flex().flex_col().items_start().child(
+                render_breakdown_parts(&self.0, &BreakdownOptions::default(), cx)
+                    .debug_selector(|| "breakdown".to_owned()),
+            )
+        }
+    }
+
+    #[gpui::test]
+    fn text_lines_use_the_theme_line_height(cx: &mut TestAppContext) {
+        assert!(cx.update(rubigo::init).is_ok());
+        let line = vec![TextSpan {
+            text: "Total: 408".to_owned(),
+            color: None,
+        }];
+        let breakdown = CellBreakdownView {
+            label: "Life".to_owned(),
+            parts: vec![CellBreakdownPart {
+                label: None,
+                breakdown: Some(BreakdownView {
+                    lines: vec![line; LINES],
+                    tables: Vec::new(),
+                    radius: None,
+                }),
+                mods: Vec::new(),
+                mod_table: None,
+            }],
+        };
+        let (_, visual) = cx.add_window_view(|_, _| Lines(breakdown));
+        visual.run_until_parked();
+        let height = visual
+            .debug_bounds("breakdown")
+            .map(|b| f32::from(b.size.height));
+        let line_height = visual.update(|_, cx| Theme::get(cx).text.line_height);
+        #[expect(clippy::cast_precision_loss, reason = "a few lines")]
+        let expected = LINES as f32 * BREAKDOWN_TEXT_SIZE * line_height + LINES_MARGIN;
+        assert!(
+            height.is_some_and(|height| (height - expected).abs() < 1.0),
+            "{height:?} is not {expected}"
+        );
+    }
 
     #[test]
     fn numeric_alignment_matches_upstream_rules() {
