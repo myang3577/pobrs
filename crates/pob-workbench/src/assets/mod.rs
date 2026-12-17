@@ -1,5 +1,6 @@
 //! Visual asset manifests and files.
 
+pub mod resolvers;
 mod sprites;
 
 pub use pob_data_gen::assets::dds::RgbaImage;

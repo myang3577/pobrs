@@ -1,5 +1,11 @@
 //! Skill group and gem view types for the desktop UI.
 
+pub mod clipboard;
+pub mod display;
+pub mod gem_search;
+pub mod monsters;
+pub mod options;
+
 use pob_app::{
     GemCorruption, GroupSockets, GroupSource, GroupSpiritReservation, GroupWeaponSets, ItemSockets,
     OptimiseSockets, gem_error, gem_is_support, gem_skill, gem_spec_color,
@@ -215,6 +221,38 @@ pub(super) fn skills_view(
             })
             .collect()
     })
+}
+
+#[cfg(test)]
+pub(super) fn test_skill_group(
+    slot: Option<&str>,
+    label: Option<&str>,
+    gems: Vec<GemView>,
+) -> SkillGroupView {
+    SkillGroupView {
+        enabled: true,
+        include_in_full_dps: false,
+        slot: slot.map(str::to_owned),
+        label: label.map(str::to_owned),
+        display_label: label.unwrap_or("").to_owned(),
+        imbued_support: None,
+        source: None,
+        granted_by: None,
+        group_count: None,
+        main_active_skill: 1,
+        main_active_skill_calcs: 1,
+        active_skills: vec!["Arc".to_owned()],
+        active_skill_gems: vec![0],
+        active_skill_part_counts: vec![1],
+        gems,
+        spirit_reserved_flat: None,
+        spirit_reserved_percent: None,
+        spirit_reservation_active: None,
+        weapon_sets: None,
+        optimise_sockets: OptimiseSockets::Hidden,
+        item_sockets: None,
+        socket_matches: Vec::new(),
+    }
 }
 
 #[cfg(test)]
