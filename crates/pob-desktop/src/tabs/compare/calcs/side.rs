@@ -25,7 +25,7 @@ use crate::widgets::{colors, form};
 use crate::workbench::WorkbenchStore;
 
 /// Which build a side shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) enum Side {
     /// The active build.
     Primary,
@@ -34,6 +34,9 @@ pub(super) enum Side {
 }
 
 impl Side {
+    /// Both sides, the active build first.
+    pub(super) const BOTH: [Self; 2] = [Self::Primary, Self::Compared];
+
     /// The accessible name of the side.
     pub(super) const fn name(self) -> &'static str {
         match self {
@@ -42,7 +45,7 @@ impl Side {
         }
     }
 
-    const fn prefix(self) -> &'static str {
+    pub(super) const fn prefix(self) -> &'static str {
         match self {
             Self::Primary => "compare-calcs-primary",
             Self::Compared => "compare-calcs-compared",

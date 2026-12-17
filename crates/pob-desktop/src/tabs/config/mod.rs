@@ -4,7 +4,7 @@
 mod browser;
 pub(crate) mod catalog;
 mod custom;
-pub(crate) mod hover;
+mod hover;
 pub(crate) mod option;
 mod preview;
 pub(crate) mod render;
@@ -23,10 +23,11 @@ use rubigo::{TextInput, TextInputEvent};
 
 use self::catalog::{Catalog, CatalogLayout};
 use self::custom::CustomMods;
-use self::hover::{FocusWithin, Hover};
+use self::hover::Hover;
 use self::option::OptionControl;
 use self::preview::Preview;
 use self::row::SectionModel;
+use crate::widgets::focus_within::FocusWithin;
 use crate::widgets::sets::BuildSetSelector;
 use crate::workbench::WorkbenchStore;
 

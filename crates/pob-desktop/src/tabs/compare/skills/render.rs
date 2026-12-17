@@ -50,6 +50,7 @@ fn column_cell(child: impl IntoElement) -> Div {
 
 impl CompareSkills {
     fn render_gem(
+        &self,
         column: &Column<'_>,
         group_index: usize,
         (index, entry): (usize, &GemEntry),
@@ -102,22 +103,19 @@ impl CompareSkills {
             .when(entry.status == GemStatus::Additional, |row| {
                 row.child(div().text_color(colors::compare_added()).child("+ "))
             })
-            .child(
-                div()
+            .child({
+                let name = div()
                     .id(SharedString::from(format!(
                         "compare-skills-gem-{side}-{}-{index}",
                         column.pair
                     )))
                     .debug_selector(move || name_selector)
                     .on_hover(cx.listener(move |view, over: &bool, _, cx| {
-                        if *over {
-                            view.hover(hovered, cx);
-                        } else {
-                            view.hover_end(hovered, cx);
-                        }
+                        view.set_hovered(hovered, *over, cx);
                     }))
-                    .child(entry.name.clone()),
-            )
+                    .child(entry.name.clone());
+                self.focus.track(&hovered, name, cx).0
+            })
             .children(gem.map(|gem| level_text(gem, column.build.game)))
             .into_any_element()
     }
@@ -165,7 +163,7 @@ impl CompareSkills {
                         .gems
                         .iter()
                         .enumerate()
-                        .map(|entry| Self::render_gem(column, group_index, entry, cx)),
+                        .map(|entry| self.render_gem(column, group_index, entry, cx)),
                 ),
             )
     }
@@ -226,6 +224,46 @@ impl CompareSkills {
     }
 }
 
+impl CompareSkills {
+    /// The gems that have a name to hover or focus.
+    fn gem_keys(&self, cx: &gpui::App) -> Vec<HoveredGem> {
+        let model = self.model.read(cx);
+        let primary = model.store().read(cx).build();
+        let (Some(primary), Some(compared)) = (primary, model.compared()) else {
+            return Vec::new();
+        };
+        gem_keys(&group_pairs(&primary.skills, &compared.skills))
+    }
+}
+
+/// The gems of `pairs` that have a name to hover or focus.
+fn gem_keys(pairs: &[GroupPair]) -> Vec<HoveredGem> {
+    let mut keys = Vec::new();
+    for (pair, groups) in pairs.iter().enumerate() {
+        let sides = [
+            (true, groups.primary_index, &groups.primary_gems),
+            (false, groups.compared_index, &groups.compared_gems),
+        ];
+        for (primary, group_index, gems) in sides {
+            let Some(group_index) = group_index else {
+                continue;
+            };
+            keys.extend(
+                gems.iter()
+                    .enumerate()
+                    .filter(|(_, entry)| entry.status != GemStatus::Missing)
+                    .map(|(entry, _)| HoveredGem {
+                        primary,
+                        group_index,
+                        pair,
+                        entry,
+                    }),
+            );
+        }
+    }
+    keys
+}
+
 const fn status_slug(status: GemStatus) -> &'static str {
     match status {
         GemStatus::Common => "common",
@@ -243,7 +281,12 @@ fn head(text: String) -> Div {
 }
 
 impl Render for CompareSkills {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let keys = self.gem_keys(cx);
+        self.focus
+            .sync(keys, window, cx, |view, gem, focused, _, cx| {
+                view.set_hovered(*gem, focused, cx);
+            });
         let theme = Theme::get(cx);
         let model = self.model.read(cx);
         let primary = model.store().read(cx).build();

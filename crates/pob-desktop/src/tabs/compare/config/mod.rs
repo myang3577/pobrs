@@ -22,8 +22,8 @@ use self::frame::{SectionFrame, Side, find_row};
 use super::ComparedBuilds;
 use crate::tabs::config::FocusConfigSearch;
 use crate::tabs::config::catalog::{Catalog, CatalogLayout};
-use crate::tabs::config::hover::FocusWithin;
 use crate::tabs::config::option::{OptionControl, OptionInput};
+use crate::widgets::focus_within::FocusWithin;
 use crate::widgets::sets::BuildSetSelector;
 
 /// Key context of the shell while the Config view of the Compare tab shows.

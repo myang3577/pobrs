@@ -188,3 +188,31 @@ fn a_poe_2_click_pins_the_row_until_another_click(cx: &mut TestAppContext) {
         "a second click unpins"
     );
 }
+
+#[gpui::test]
+fn a_focused_row_shows_its_breakdown_until_it_loses_the_focus(cx: &mut TestAppContext) {
+    let Some(mut test) = open("compare_calcs_focus", SKILL_XML, cx) else {
+        return;
+    };
+    show_all_rows(&mut test);
+    let calcs = view(&mut test);
+    let handle = calcs.read_with(test.cx, |view, cx| {
+        let sections = view.sections(cx);
+        let life = sections
+            .iter()
+            .filter(|section| section.id == "Life")
+            .flat_map(|section| &section.sub_sections)
+            .flat_map(|sub| &sub.rows)
+            .find(|row| row.label == "Total")?;
+        view.row_focus(life)
+    });
+    test.focus(handle);
+    assert!(test.shows(PANEL));
+    let shown = calcs.read_with(test.cx, |view, _| {
+        view.shown_row().map(|row| row.label.clone())
+    });
+    assert_eq!(shown.as_deref(), Some("Total"));
+
+    test.blur();
+    assert!(!test.shows(PANEL));
+}

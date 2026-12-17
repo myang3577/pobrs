@@ -4,6 +4,7 @@
 
 mod breakdown;
 pub(in crate::tabs::compare) mod fetch;
+mod focus;
 mod sections;
 pub(in crate::tabs::compare) mod side;
 
@@ -21,9 +22,11 @@ use pob_workbench::views::compare::calcs::{
 use rubigo::{Checkbox, Scrollbar, Theme};
 
 use self::fetch::{Differences, RowBreakdowns};
+use self::focus::FocusKey;
 use self::side::{CalcsSide, Side, SideChanged};
 use super::ComparedBuilds;
 use crate::tabs::calcs::cells::{CellFocus, hover_breakdown};
+use crate::widgets::focus_within::FocusTargets;
 use crate::widgets::form;
 
 const ONLY_DIFFERENCES_HELP: &str =
@@ -42,6 +45,8 @@ pub(crate) struct CompareCalcs {
     pub(in crate::tabs::compare) breakdowns: RowBreakdowns,
     primary_effects: CellFocus,
     compared_effects: CellFocus,
+    /// The row labels and lines whose focus counts as a hover.
+    focus: FocusTargets<FocusKey>,
     scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -75,6 +80,7 @@ impl CompareCalcs {
             hovered: None,
             pinned: None,
             breakdowns: RowBreakdowns::default(),
+            focus: FocusTargets::default(),
             scroll: ScrollHandle::new(),
             _subscriptions: subscriptions,
         }
@@ -176,70 +182,88 @@ impl CompareCalcs {
         }
     }
 
-    fn render_effect_lines(&self, cx: &Context<Self>) -> impl IntoElement {
-        let empty = BTreeMap::new();
+    /// The buff and curse lines that show, with the text of each build where it has one.
+    fn effect_lines<'a>(&self, cx: &'a App) -> Vec<(EffectLine, [Option<&'a str>; 2])> {
+        static EMPTY: BTreeMap<String, String> = BTreeMap::new();
         let strings = |side: &Entity<CalcsSide>| {
             side.read(cx)
                 .inspected(cx)
                 .and_then(|inspected| inspected.strings)
-                .unwrap_or(&empty)
+                .unwrap_or(&EMPTY)
         };
         let (own, other) = (strings(&self.primary), strings(&self.compared));
-        let lines = shown_effect_lines(own, other);
+        let text = |strings: &'a BTreeMap<String, String>, line: EffectLine| {
+            strings
+                .get(line.output)
+                .map(String::as_str)
+                .filter(|text| !text.is_empty())
+        };
+        shown_effect_lines(own, other)
+            .into_iter()
+            .map(|line| (line, [text(own, line), text(other, line)]))
+            .collect()
+    }
+
+    /// The breakdown of the buff and curse lines of `side`.
+    fn effects(side: Side) -> fn(&mut Self) -> &mut CellFocus {
+        match side {
+            Side::Primary => |view| &mut view.primary_effects,
+            Side::Compared => |view| &mut view.compared_effects,
+        }
+    }
+
+    fn render_effect_lines(&self, cx: &Context<Self>) -> impl IntoElement {
         div()
             .flex()
             .flex_col()
             .gap(px(16.))
             .text_size(px(EFFECT_TEXT_SIZE))
-            .children(lines.into_iter().map(|line| {
-                div()
-                    .flex()
-                    .gap(px(16.))
-                    .child(Self::effect_line(
-                        line,
-                        Side::Primary,
-                        own.get(line.output),
-                        cx,
-                    ))
-                    .child(Self::effect_line(
-                        line,
-                        Side::Compared,
-                        other.get(line.output),
-                        cx,
-                    ))
+            .children(self.effect_lines(cx).into_iter().map(|(line, texts)| {
+                div().flex().gap(px(16.)).children(
+                    Side::BOTH
+                        .into_iter()
+                        .zip(texts)
+                        .map(|(side, text)| self.effect_line(line, side, text, cx)),
+                )
             }))
     }
 
     fn effect_line(
+        &self,
         line: EffectLine,
         side: Side,
-        text: Option<&String>,
+        text: Option<&str>,
         cx: &Context<Self>,
     ) -> impl IntoElement {
         let cell = div().flex_1().min_w_0();
-        let Some(text) = text.filter(|text| !text.is_empty()) else {
+        let Some(text) = text else {
             return cell;
         };
         let content = format!("{}: {text}", line.label);
         let Some(breakdown) = line.breakdown else {
             return cell.child(content);
         };
-        let (id, get): (String, fn(&mut Self) -> &mut CellFocus) = match side {
-            Side::Primary => (format!("compare-calcs-primary-{}", line.output), |view| {
-                &mut view.primary_effects
-            }),
-            Side::Compared => (format!("compare-calcs-compared-{}", line.output), |view| {
-                &mut view.compared_effects
-            }),
+        let id = format!("{}-{}", side.prefix(), line.output);
+        let target = div().child(hover_breakdown(
+            id.into(),
+            breakdown,
+            content,
+            cx,
+            Self::effects(side),
+        ));
+        let key = FocusKey::Effect {
+            side,
+            cell: breakdown,
         };
-        cell.child(hover_breakdown(id.into(), breakdown, content, cx, get))
+        cell.child(self.focus.track(&key, target, cx).0)
     }
 }
 
 impl Render for CompareCalcs {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::get(cx);
         let sections = self.sections(cx);
+        self.sync_focus(&sections, window, cx);
+        let theme = Theme::get(cx);
         let no_differences = sections.is_empty() && self.only_differences && self.loaded(cx);
         let only = Checkbox::new(
             "compare-calcs-only-differences",

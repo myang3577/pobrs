@@ -107,3 +107,35 @@ fn shows_the_item_card_of_a_report_row_at_the_pointer(cx: &mut TestAppContext) {
         pob_workbench::views::compare::power::PowerColumn::Points
     );
 }
+
+#[gpui::test]
+fn a_focused_row_name_shows_the_card_at_its_bottom_right(cx: &mut TestAppContext) {
+    let Some(mut test) = CompareTest::open("compare_summary_focus", None, cx) else {
+        return;
+    };
+    test.compare(RING_XML, "Rival");
+    test.show(CompareSubView::Summary);
+    test.choose_metric("Str");
+    let name = test
+        .summary()
+        .read_with(test.cx, |summary, _| summary.name_focus(0));
+    test.focus(name);
+    let name = test.bounds("compare-power-name-0");
+    let tooltip = test.bounds("compare-power-tooltip");
+    assert!(tooltip.is_some(), "the focus shows the card");
+    let (Some(name), Some(tooltip)) = (name, tooltip) else {
+        return;
+    };
+    assert!(tooltip.left() >= name.right(), "the card opens right");
+    let lower_half = test
+        .cx
+        .update(|window, _| name.bottom() > window.viewport_size().height / 2.);
+    if lower_half {
+        assert!(tooltip.bottom() < name.bottom(), "the card opens upward");
+    } else {
+        assert!(tooltip.top() > name.bottom(), "the card opens downward");
+    }
+
+    test.blur();
+    assert!(!test.shows("compare-power-tooltip"));
+}

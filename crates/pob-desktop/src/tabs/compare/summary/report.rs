@@ -2,8 +2,8 @@
 //! of the changes of the compared build (`ComparePowerReportListControl`).
 
 use gpui::{
-    AnyElement, BoxShadow, Context, Div, FontWeight, IntoElement, SharedString, div, prelude::*,
-    px, white,
+    AnyElement, BoxShadow, Context, Div, FontWeight, IntoElement, SharedString, Window, div,
+    prelude::*, px, white,
 };
 use pob_app::{ComparePowerCategories, ComparePowerCategory, ComparePowerRow};
 use pob_workbench::BuildView;
@@ -217,7 +217,16 @@ impl CompareSummary {
                         ))
                     })
                     .child(cell(category, category_label(row.category), false))
-                    .child(cell(name, row.name.clone(), false).text_color(name_color))
+                    .child({
+                        let name = cell(name, row.name.clone(), false)
+                            .text_color(name_color)
+                            .debug_selector(move || format!("compare-power-name-{index}"));
+                        if interactive {
+                            self.focus.track(&index, name, cx).0
+                        } else {
+                            name
+                        }
+                    })
                     .child(
                         cell(impact, impact_text(row, format), false)
                             .text_color(change_color(better, theme)),
@@ -241,6 +250,36 @@ impl CompareSummary {
     ) {
         self.hovered = Some(HoveredRow { row, position });
         cx.notify();
+    }
+
+    /// Keeps a focus target for the name of each row with a tooltip. The tooltip of a focused name
+    /// shows at its bottom right corner.
+    pub(super) fn sync_focus(
+        &mut self,
+        primary: &BuildView,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let rows = self.shown_rows(primary);
+        let keys = rows
+            .iter()
+            .enumerate()
+            .filter(|(_, row)| has_tooltip(row))
+            .map(|(index, _)| index);
+        self.focus
+            .sync(keys, window, cx, |summary, row, focused, name, cx| {
+                if focused {
+                    summary.hover_row(*row, name.get().bottom_right(), cx);
+                } else {
+                    summary.end_hover(*row, cx);
+                }
+            });
+    }
+
+    /// The focus handle of the name of the row `row`.
+    #[cfg(test)]
+    pub(crate) fn name_focus(&self, row: usize) -> Option<gpui::FocusHandle> {
+        self.focus.handle(|index| *index == row)
     }
 
     fn end_hover(&mut self, row: usize, cx: &mut Context<Self>) {

@@ -7,13 +7,11 @@ mod previews;
 mod rows;
 mod sets;
 
-use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Bounds, Context, Div, ElementId, Entity, FontWeight, Hsla, IntoElement,
-    Pixels, Render, ScrollHandle, SharedString, Stateful, Subscription, Window, div, prelude::*,
-    px, rgb,
+    AnyElement, App, Context, Div, Entity, FontWeight, Hsla, IntoElement, Render, ScrollHandle,
+    SharedString, Stateful, Subscription, Window, div, prelude::*, px, rgb,
 };
 use pob_app::ComparedItemPlace;
 use pob_workbench::BuildView;
@@ -27,8 +25,8 @@ use super::ComparedBuilds;
 use super::bars::sets::SetKind;
 use crate::tabs::tree::TreeTab;
 use crate::tabs::tree::raster::SocketPreview;
-use crate::widgets::breakdown::bounds_probe;
 use crate::widgets::colors;
+use crate::widgets::focus_within::{BoundsCell, FocusTargets};
 use crate::workbench::WorkbenchStore;
 
 /// The colour of the mark between the items of a row.
@@ -64,7 +62,7 @@ fn place_key(place: &ComparedItemPlace) -> String {
 }
 
 /// What the pointer is over.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 enum HoverTarget {
     /// The name of an item: its row and whether it is the item of the active build.
     Item {
@@ -77,8 +75,20 @@ enum HoverTarget {
     Socket(u32),
 }
 
-/// The bounds of an element, measured when it paints.
-type BoundsCell = Rc<Cell<Bounds<Pixels>>>;
+impl HoverTarget {
+    /// The debug selector of the element.
+    fn selector(&self) -> String {
+        match self {
+            Self::Item { place, primary } => format!(
+                "compare-item-{}-{}",
+                place_key(place),
+                if *primary { "primary" } else { "compared" }
+            ),
+            Self::Equip(place) => format!("compare-equip-{}", place_key(place)),
+            Self::Socket(node) => format!("compare-socket-label-{node}"),
+        }
+    }
+}
 
 /// The view.
 pub(crate) struct CompareItems {
@@ -87,6 +97,8 @@ pub(crate) struct CompareItems {
     pub(in crate::tabs::compare) expanded: bool,
     sets: SideSets,
     hover: Option<(HoverTarget, BoundsCell)>,
+    /// The elements whose focus counts as a hover. `Equip` holds its button, the tab stop.
+    focus: FocusTargets<HoverTarget>,
     equip: EquipPreview,
     socket_preview: SocketPreview,
     scroll: ScrollHandle,
@@ -111,6 +123,7 @@ impl CompareItems {
             expanded: false,
             sets,
             hover: None,
+            focus: FocusTargets::with_tab_stops(|target| !matches!(target, HoverTarget::Equip(_))),
             equip: EquipPreview::default(),
             socket_preview: SocketPreview::default(),
             scroll: ScrollHandle::new(),
@@ -164,23 +177,59 @@ impl CompareItems {
         cx.notify();
     }
 
-    /// `child` in an element whose hover shows the preview of `target`.
+    /// `child` in an element whose hover or focus shows the preview of `target`, with the
+    /// selector of `target` as its id.
     fn hover_area(
-        id: impl Into<ElementId>,
+        &self,
         target: HoverTarget,
         child: impl IntoElement,
         cx: &Context<Self>,
     ) -> Stateful<Div> {
-        let anchor = BoundsCell::default();
-        let probe = Rc::clone(&anchor);
-        div()
-            .id(id)
-            .relative()
-            .child(bounds_probe(move |bounds, _| probe.set(bounds)))
-            .child(child)
-            .on_hover(cx.listener(move |view, hovered: &bool, _, cx| {
-                view.set_hover(target.clone(), *hovered, Rc::clone(&anchor), cx);
-            }))
+        let key = target.selector();
+        let area = div()
+            .id(SharedString::from(key.clone()))
+            .debug_selector(move || key)
+            .child(child);
+        let (area, anchor) = self.focus.track(&target, area, cx);
+        area.on_hover(cx.listener(move |view, hovered: &bool, _, cx| {
+            view.set_hover(target.clone(), *hovered, Rc::clone(&anchor), cx);
+        }))
+    }
+
+    /// The focus handle of the element with the debug selector `selector`.
+    #[cfg(test)]
+    pub(in crate::tabs::compare) fn focus_handle(
+        &self,
+        selector: &str,
+    ) -> Option<gpui::FocusHandle> {
+        self.focus.handle(|target| target.selector() == selector)
+    }
+
+    /// Keeps a focus target for each element of `rows` with a preview.
+    fn sync_focus(&mut self, rows: &[&ItemRow], window: &mut Window, cx: &mut Context<Self>) {
+        let keys = rows.iter().flat_map(|row| {
+            let place = &row.place;
+            let item = |primary: bool| HoverTarget::Item {
+                place: place.clone(),
+                primary,
+            };
+            let compared = row.compared.is_some();
+            [
+                row.primary.is_some().then(|| item(true)),
+                compared.then(|| item(false)),
+                (compared && !row.slot_missing).then(|| HoverTarget::Equip(place.clone())),
+                match place {
+                    ComparedItemPlace::Socket(node) => Some(HoverTarget::Socket(*node)),
+                    ComparedItemPlace::Slot(_) => None,
+                },
+            ]
+            .into_iter()
+            .flatten()
+        });
+        self.focus
+            .sync(keys, window, cx, |view, target, focused, anchor, cx| {
+                view.set_hover(target.clone(), focused, Rc::clone(anchor), cx);
+            });
     }
 
     /// Copies the compared item of `place` to the active build. `equip` also equips it.
@@ -218,24 +267,26 @@ impl CompareItems {
             .flex_col()
             .debug_selector(move || format!("compare-items-{}", label.to_lowercase()));
         if self.expanded {
-            list.children(rows.iter().map(|row| Self::render_block(row, builds, cx)))
+            list.children(rows.iter().map(|row| self.render_block(row, builds, cx)))
                 .into_any_element()
         } else {
-            list.children(rows.iter().map(|row| Self::render_row(row, cx)))
+            list.children(rows.iter().map(|row| self.render_row(row, cx)))
                 .into_any_element()
         }
     }
 
     fn render_body(
-        &self,
+        &mut self,
         primary: &BuildView,
         compared: &BuildView,
-        window: &Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
         let builds = (primary, compared);
         let equipment = equipment_rows(primary, compared);
         let jewels = jewel_rows(primary, compared);
+        let rows: Vec<&ItemRow> = equipment.iter().chain(&jewels).collect();
+        self.sync_focus(&rows, window, cx);
         let label = self.model.read(cx).active_label().map(str::to_owned);
         let previews = self.render_previews(primary, (&equipment, &jewels), window, cx);
         div()

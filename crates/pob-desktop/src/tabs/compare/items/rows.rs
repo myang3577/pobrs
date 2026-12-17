@@ -19,6 +19,7 @@ impl CompareItems {
     /// The name of an item in its rarity colour, whose hover shows its card. A jewel in a socket
     /// that the build does not allocate has the warning of upstream.
     pub(super) fn render_name(
+        &self,
         side: Option<&ItemSide>,
         place: &ComparedItemPlace,
         primary: bool,
@@ -30,11 +31,6 @@ impl CompareItems {
                 .child("(empty)")
                 .into_any_element();
         };
-        let key = format!(
-            "compare-item-{}-{}",
-            place_key(place),
-            if primary { "primary" } else { "compared" }
-        );
         let name = div()
             .flex()
             .flex_wrap()
@@ -52,14 +48,12 @@ impl CompareItems {
             place: place.clone(),
             primary,
         };
-        Self::hover_area(key.clone(), target, name, cx)
-            .debug_selector(move || key.clone())
-            .into_any_element()
+        self.hover_area(target, name, cx).into_any_element()
     }
 
     /// `Copy` and `Equip` of the compared item of `row`, or `Missing slot` in place of `Equip`
     /// when the active build lacks the slot. Nothing without a compared item.
-    pub(super) fn render_copies(row: &ItemRow, cx: &Context<Self>) -> Option<Div> {
+    pub(super) fn render_copies(&self, row: &ItemRow, cx: &Context<Self>) -> Option<Div> {
         row.compared.as_ref()?;
         let key = place_key(&row.place);
         let copy_place = row.place.clone();
@@ -76,18 +70,11 @@ impl CompareItems {
                 .child("Missing slot")
                 .into_any_element()
         } else {
-            let equip_key = format!("compare-equip-{key}");
             let button = Button::new(format!("compare-equip-button-{key}"), "Equip").on_click(
                 cx.listener(move |view, _, _, cx| view.copy(equip_place.clone(), true, cx)),
             );
-            Self::hover_area(
-                equip_key.clone(),
-                HoverTarget::Equip(row.place.clone()),
-                button,
-                cx,
-            )
-            .debug_selector(move || equip_key.clone())
-            .into_any_element()
+            self.hover_area(HoverTarget::Equip(row.place.clone()), button, cx)
+                .into_any_element()
         };
         Some(
             div()
@@ -101,21 +88,18 @@ impl CompareItems {
 
     /// The label of a row. The label of a jewel socket shows the tree around it on hover, as
     /// upstream `DrawItems` draws `itemSlotHelper.DrawViewer`.
-    pub(super) fn render_label(row: &ItemRow, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn render_label(&self, row: &ItemRow, cx: &Context<Self>) -> AnyElement {
         let text = format!("{}:", row.label);
         match row.place {
-            ComparedItemPlace::Socket(node) => {
-                let key = format!("compare-socket-label-{node}");
-                Self::hover_area(key.clone(), HoverTarget::Socket(node), text, cx)
-                    .debug_selector(move || key.clone())
-                    .into_any_element()
-            }
+            ComparedItemPlace::Socket(node) => self
+                .hover_area(HoverTarget::Socket(node), text, cx)
+                .into_any_element(),
             ComparedItemPlace::Slot(_) => div().child(text).into_any_element(),
         }
     }
 
     /// One row of the compact mode.
-    pub(super) fn render_row(row: &ItemRow, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn render_row(&self, row: &ItemRow, cx: &Context<Self>) -> AnyElement {
         let diff = SlotDiff::of(row);
         let key = format!("compare-row-{}", place_key(&row.place));
         div()
@@ -129,19 +113,14 @@ impl CompareItems {
                     .w(px(176.))
                     .flex_none()
                     .font_weight(gpui::FontWeight::BOLD)
-                    .child(Self::render_label(row, cx)),
+                    .child(self.render_label(row, cx)),
             )
             .child(
                 cell()
                     .flex_1()
                     .min_w_0()
                     .overflow_hidden()
-                    .child(Self::render_name(
-                        row.primary.as_ref(),
-                        &row.place,
-                        true,
-                        cx,
-                    )),
+                    .child(self.render_name(row.primary.as_ref(), &row.place, true, cx)),
             )
             .child(
                 cell()
@@ -155,18 +134,13 @@ impl CompareItems {
                     .flex_1()
                     .min_w_0()
                     .overflow_hidden()
-                    .child(Self::render_name(
-                        row.compared.as_ref(),
-                        &row.place,
-                        false,
-                        cx,
-                    )),
+                    .child(self.render_name(row.compared.as_ref(), &row.place, false, cx)),
             )
             .child(
                 cell()
                     .w(px(176.))
                     .flex_none()
-                    .children(Self::render_copies(row, cx)),
+                    .children(self.render_copies(row, cx)),
             )
             .into_any_element()
     }

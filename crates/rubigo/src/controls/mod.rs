@@ -107,7 +107,9 @@ pub(crate) fn bind_keys(cx: &mut App) {
     modal::bind_keys(cx);
 }
 
-fn focus_ring(style: StyleRefinement, theme: &Theme) -> StyleRefinement {
+/// Add the accent focus ring of the controls to `style`, for example in `focus_visible`.
+#[must_use]
+pub fn focus_ring(style: StyleRefinement, theme: &Theme) -> StyleRefinement {
     style.shadow(vec![
         BoxShadow::new(px(0.), px(0.), theme.colors.accent)
             .spread_radius(theme.border.focus_width)

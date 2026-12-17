@@ -95,6 +95,7 @@ fn expanded_item(
 impl CompareItems {
     /// One slot of the expanded mode: the slot and its mark, then both items in full.
     pub(super) fn render_block(
+        &self,
         row: &ItemRow,
         (primary, compared): (&BuildView, &BuildView),
         cx: &Context<Self>,
@@ -132,7 +133,7 @@ impl CompareItems {
                         row.compared.as_ref(),
                         other.as_ref(),
                         &marks_of(own.as_ref()),
-                        Self::render_copies(row, cx),
+                        self.render_copies(row, cx),
                         format!("compare-mods-{key}-compared"),
                         cx,
                     )),

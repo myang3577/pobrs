@@ -215,3 +215,31 @@ fn a_jewel_socket_label_shows_the_tree_around_the_socket_above_it(cx: &mut TestA
     test.leave();
     assert!(!test.shows("compare-socket-preview"));
 }
+
+#[gpui::test]
+fn the_focus_shows_the_previews_that_the_hover_shows(cx: &mut TestAppContext) {
+    let Some(mut test) = open_items("compare_items_focus", cx) else {
+        return;
+    };
+    let items = test.tab.read_with(test.cx, |tab, _| tab.items.clone());
+    let handle = |test: &mut CompareTest<'_>, selector: &str| {
+        items.read_with(test.cx, |items, _| items.focus_handle(selector))
+    };
+
+    let name = handle(&mut test, "compare-item-ring-1-compared");
+    test.focus(name);
+    assert!(test.shows("compare-item-preview"));
+    // Copy, then Equip.
+    test.tab();
+    assert!(!test.shows("compare-item-preview"));
+    test.tab();
+    assert!(test.shows("compare-equip-preview"));
+    test.blur();
+    assert!(!test.shows("compare-equip-preview"));
+
+    let socket = handle(&mut test, "compare-socket-label-5");
+    test.focus(socket);
+    assert!(test.shows("compare-socket-preview"));
+    test.blur();
+    assert!(!test.shows("compare-socket-preview"));
+}

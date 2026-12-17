@@ -18,6 +18,7 @@ use self::tooltip::NodeViews;
 use super::ComparedBuilds;
 use super::bars::LIST_MAX_WIDTH;
 use crate::tabs::tree::toolbar::power_stats::power_stat_options;
+use crate::widgets::focus_within::FocusTargets;
 
 /// The first entry of the metric list, which calculates nothing.
 const NO_METRIC: &str = "-- Select Metric --";
@@ -44,7 +45,8 @@ struct ReportRequest {
     compared_revision: u64,
 }
 
-/// The report row under the pointer, and the pointer in the window.
+/// The report row under the pointer, and the pointer in the window. For a focused row, the
+/// bottom right corner of its name.
 struct HoveredRow {
     row: usize,
     position: Point<Pixels>,
@@ -63,6 +65,8 @@ pub(crate) struct CompareSummary {
     request: Option<ReportRequest>,
     task: Option<Task<()>>,
     hovered: Option<HoveredRow>,
+    /// The names of the rows with a tooltip, whose focus counts as a hover.
+    focus: FocusTargets<usize>,
     node_views: NodeViews,
     _subscriptions: Vec<Subscription>,
 }
@@ -108,6 +112,7 @@ impl CompareSummary {
             request: None,
             task: None,
             hovered: None,
+            focus: FocusTargets::default(),
             node_views: NodeViews::default(),
             _subscriptions: subscriptions,
         };
@@ -271,6 +276,7 @@ impl Render for CompareSummary {
             return div().into_any_element();
         };
         let compared_label = model.active_label().unwrap_or_default().to_owned();
+        self.sync_focus(&primary, window, cx);
         let tooltip = self.render_tooltip(&primary, &compared, window, cx);
         div()
             .id("compare-summary")

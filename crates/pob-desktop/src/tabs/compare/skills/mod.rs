@@ -12,9 +12,10 @@ use pob_core::Game;
 use pob_data_gen::assets::GameAssetManifest;
 
 use super::ComparedBuilds;
+use crate::widgets::focus_within::FocusTargets;
 
 /// The gem that the pointer is on: its side, its group, its pair, and its place in the list.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct HoveredGem {
     primary: bool,
     group_index: usize,
@@ -36,6 +37,8 @@ pub(crate) struct CompareSkills {
     manifest: Option<Arc<GameAssetManifest>>,
     manifest_game: Option<Game>,
     hovered: Option<HoveredGem>,
+    /// The gem names, whose focus counts as a hover.
+    focus: FocusTargets<HoveredGem>,
     loaded: Option<LoadedStates>,
     loading: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
@@ -54,12 +57,25 @@ impl CompareSkills {
             manifest: None,
             manifest_game: None,
             hovered: None,
+            focus: FocusTargets::default(),
             loaded: None,
             loading: None,
             _subscriptions: subscriptions,
         };
         view.sync_manifest(cx);
         view
+    }
+
+    /// The focus handle of the name of the gem `entry` of the pair `pair` of a side.
+    #[cfg(test)]
+    pub(in crate::tabs::compare) fn gem_focus(
+        &self,
+        primary: bool,
+        pair: usize,
+        entry: usize,
+    ) -> Option<gpui::FocusHandle> {
+        self.focus
+            .handle(|gem| gem.primary == primary && gem.pair == pair && gem.entry == entry)
     }
 
     /// Reads the art of the game of the active build when the game changes.
@@ -92,6 +108,15 @@ impl CompareSkills {
             && loaded.group_index == hovered.group_index
             && loaded.revision == self.revision(hovered.primary, cx))
         .then_some((hovered, &loaded.states))
+    }
+
+    /// Starts or ends the hover of `gem`.
+    fn set_hovered(&mut self, gem: HoveredGem, hovered: bool, cx: &mut Context<Self>) {
+        if hovered {
+            self.hover(gem, cx);
+        } else {
+            self.hover_end(gem, cx);
+        }
     }
 
     fn hover(&mut self, gem: HoveredGem, cx: &mut Context<Self>) {

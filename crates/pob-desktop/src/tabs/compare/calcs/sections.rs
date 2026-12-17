@@ -9,6 +9,7 @@ use pob_workbench::views::compare::calcs::{
 use rubigo::Theme;
 
 use super::CompareCalcs;
+use super::focus::FocusKey;
 use crate::tabs::calcs::card::{
     LABEL_COLUMN_WIDTH, TABLE_TEXT_SIZE, card_title, row_heading, table_cell,
 };
@@ -101,7 +102,7 @@ impl CompareCalcs {
         let pinned = self.pinned.as_ref().is_some_and(|pinned| pinned.is(row));
         let (hover, click) = (row.clone(), row.clone());
         let selector = id.clone();
-        div()
+        let line = div()
             .id(gpui::ElementId::Name(id.into()))
             .debug_selector(|| selector)
             .relative()
@@ -109,17 +110,21 @@ impl CompareCalcs {
             .child(row_heading(row.label.clone(), color, LABEL_COLUMN_WIDTH))
             .child(value_cell(row.primary.as_ref(), theme))
             .child(value_cell(row.compared.as_ref(), theme))
-            .children(active_outline(pinned))
-            .on_hover(cx.listener(move |view, hovered: &bool, _, cx| {
-                view.hover_row(&hover, *hovered, cx);
-            }))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |view, _, _, cx| {
-                    cx.stop_propagation();
-                    view.click_row(Some(&click), cx);
-                }),
-            )
-            .into_any_element()
+            .children(active_outline(pinned));
+        let line = match FocusKey::row(&row.label, row.cell_id.as_deref()) {
+            Some(key) => self.focus.track(&key, line, cx).0,
+            None => line,
+        };
+        line.on_hover(cx.listener(move |view, hovered: &bool, _, cx| {
+            view.hover_row(&hover, *hovered, cx);
+        }))
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |view, _, _, cx| {
+                cx.stop_propagation();
+                view.click_row(Some(&click), cx);
+            }),
+        )
+        .into_any_element()
     }
 }

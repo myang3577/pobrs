@@ -64,3 +64,35 @@ fn shows_both_groups_with_their_gem_differences_and_highlights_supports(cx: &mut
     }
     assert!(!test.shows("compare-skills-highlight-compared-0-2"));
 }
+
+#[gpui::test]
+fn a_focused_gem_highlights_as_a_hovered_gem_until_it_loses_the_focus(cx: &mut TestAppContext) {
+    let primary = build_xml(&["Cleave", "Ruthless"], "");
+    let Some(mut test) = CompareTest::open("compare_skills_focus", Some(&primary), cx) else {
+        return;
+    };
+    test.compare(&build_xml(&["Cleave", "Brutality"], "Fortify"), "Rival");
+    test.show(CompareSubView::Skills);
+    let skills = test.tab.read_with(test.cx, |tab, _| tab.skills.clone());
+    let gem = |test: &mut CompareTest<'_>, entry| {
+        skills.read_with(test.cx, |skills, _| skills.gem_focus(false, 0, entry))
+    };
+
+    let brutality = gem(&mut test, 1);
+    test.focus(brutality);
+    test.tab();
+    let fortify = gem(&mut test, 2);
+    assert!(
+        test.is_focused(fortify.as_ref()),
+        "Tab moves to the next gem"
+    );
+    // The imbued support supports each active gem of its group.
+    for highlighted in [0, 1, 2] {
+        assert!(test.shows(&format!(
+            "compare-skills-highlight-compared-0-{highlighted}"
+        )));
+    }
+
+    test.blur();
+    assert!(!test.shows("compare-skills-highlight-compared-0-2"));
+}

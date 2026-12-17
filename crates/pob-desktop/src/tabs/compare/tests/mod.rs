@@ -9,7 +9,10 @@ mod skills;
 mod summary;
 mod tree;
 
-use gpui::{Bounds, ClipboardItem, Entity, Modifiers, Pixels, TestAppContext, VisualTestContext};
+use gpui::{
+    Bounds, ClipboardItem, Entity, FocusHandle, Modifiers, Pixels, TestAppContext,
+    VisualTestContext,
+};
 use pob_fixtures::DesktopFixture;
 
 use super::{CompareSubView, CompareTab, ComparedBuilds};
@@ -103,6 +106,40 @@ impl<'a> CompareTest<'a> {
                 .simulate_click(bounds.center(), Modifiers::default());
             self.cx.run_until_parked();
         }
+    }
+
+    /// Moves the focus to `handle`, an element that the keyboard reaches.
+    pub(super) fn focus(&mut self, handle: Option<FocusHandle>) {
+        assert!(handle.is_some(), "the element takes the focus");
+        if let Some(handle) = handle {
+            self.cx.update(|window, cx| window.focus(&handle, cx));
+            self.settle();
+        }
+    }
+
+    /// Moves the focus to the next element that the keyboard reaches, as Tab does.
+    pub(super) fn tab(&mut self) {
+        self.cx.simulate_keystrokes("tab");
+        self.settle();
+    }
+
+    /// Takes the focus from the focused element.
+    pub(super) fn blur(&mut self) {
+        self.cx.update(gpui::Window::blur);
+        self.settle();
+    }
+
+    /// Whether `handle` has the focus.
+    pub(super) fn is_focused(&mut self, handle: Option<&FocusHandle>) -> bool {
+        self.cx
+            .update(|window, _| handle.is_some_and(|handle| handle.is_focused(window)))
+    }
+
+    /// Draws the window again after the focus changed, so that the focus listeners run.
+    fn settle(&mut self) {
+        self.cx.run_until_parked();
+        self.cx.update(|window, _| window.refresh());
+        self.cx.run_until_parked();
     }
 
     /// Replaces the text of the focused field with `text`.
