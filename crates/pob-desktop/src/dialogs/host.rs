@@ -4,10 +4,13 @@ use std::path::PathBuf;
 
 use gpui::{AnyElement, AppContext, Context, Entity, IntoElement, Subscription, Window};
 
+use pob_app::MonsterLibrary;
+
 use crate::dialogs::builds::{BuildsModal, BuildsModalEvent, BuildsModalOptions, DialogBanner};
 use crate::dialogs::loadouts::{
     ManageLoadoutsEvent, ManageLoadoutsModal, render_loadouts_help_modal,
 };
+use crate::dialogs::monster_library::{MonsterLibraryEvent, MonsterLibraryModal};
 use crate::dialogs::save_as::{SaveAsEvent, SaveAsModal};
 use crate::workbench::WorkbenchStore;
 
@@ -40,6 +43,10 @@ enum ActiveShellDialog {
     },
     ManageLoadouts {
         modal: Entity<ManageLoadoutsModal>,
+        _sub: Subscription,
+    },
+    MonsterLibrary {
+        modal: Entity<MonsterLibraryModal>,
         _sub: Subscription,
     },
     LoadoutsHelp,
@@ -75,6 +82,19 @@ impl DialogHost {
     #[must_use]
     pub(crate) const fn is_loadouts_help_open(&self) -> bool {
         matches!(self.active, Some(ActiveShellDialog::LoadoutsHelp))
+    }
+
+    #[must_use]
+    pub(crate) const fn is_monster_library_open(&self) -> bool {
+        matches!(self.active, Some(ActiveShellDialog::MonsterLibrary { .. }))
+    }
+
+    #[must_use]
+    pub(crate) fn monster_library_modal(&self) -> Option<Entity<MonsterLibraryModal>> {
+        match &self.active {
+            Some(ActiveShellDialog::MonsterLibrary { modal, .. }) => Some(modal.clone()),
+            _ => None,
+        }
     }
 
     #[must_use]
@@ -244,6 +264,24 @@ impl DialogHost {
         cx.notify();
     }
 
+    /// Opens the Spectre or Beast Library modal.
+    pub(crate) fn open_monster_library<V: 'static>(
+        &mut self,
+        store: Entity<WorkbenchStore>,
+        library: MonsterLibrary,
+        access: fn(&mut V) -> &mut Self,
+        window: &mut Window,
+        cx: &mut Context<V>,
+    ) {
+        let modal = cx.new(|cx| MonsterLibraryModal::new(store, library, window, cx));
+        let sub = cx.subscribe(&modal, move |view, _, _: &MonsterLibraryEvent, cx| {
+            access(view).close();
+            cx.notify();
+        });
+        self.active = Some(ActiveShellDialog::MonsterLibrary { modal, _sub: sub });
+        cx.notify();
+    }
+
     /// Opens the `Loadouts` help modal.
     pub(crate) fn open_loadouts_help<V: 'static>(&mut self, cx: &mut Context<V>) {
         self.active = Some(ActiveShellDialog::LoadoutsHelp);
@@ -260,6 +298,9 @@ impl DialogHost {
             ActiveShellDialog::Builds { modal, .. } => Some(modal.clone().into_any_element()),
             ActiveShellDialog::SaveAs { modal, .. } => Some(modal.clone().into_any_element()),
             ActiveShellDialog::ManageLoadouts { modal, .. } => {
+                Some(modal.clone().into_any_element())
+            }
+            ActiveShellDialog::MonsterLibrary { modal, .. } => {
                 Some(modal.clone().into_any_element())
             }
             ActiveShellDialog::LoadoutsHelp => {

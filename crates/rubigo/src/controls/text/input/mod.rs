@@ -5,9 +5,9 @@ mod element;
 use std::{borrow::Cow, ops::Range};
 
 use gpui::{
-    App, Context, CursorStyle, EventEmitter, FocusHandle, Focusable, IntoElement, MouseButton,
-    MouseDownEvent, Pixels, Point, Render, Role, SharedString, Window, div, prelude::*, px,
-    relative,
+    App, Context, CursorStyle, EventEmitter, FocusHandle, Focusable, Hsla, IntoElement,
+    MouseButton, MouseDownEvent, Pixels, Point, Render, Role, SharedString, Window, div,
+    prelude::*, px, relative,
 };
 
 use super::control::{
@@ -47,6 +47,8 @@ pub struct TextInput {
     max_chars: Option<usize>,
     size: ControlSize,
     invalid: bool,
+    text_color: Option<Hsla>,
+    context_menu: bool,
     scroll_x: Pixels,
     painted: Option<PaintedLine>,
 }
@@ -113,6 +115,8 @@ impl TextInput {
             max_chars: None,
             size: ControlSize::Regular,
             invalid: false,
+            text_color: None,
+            context_menu: true,
             scroll_x: px(0.),
             painted: None,
         }
@@ -158,6 +162,21 @@ impl TextInput {
     pub fn compact(mut self) -> Self {
         self.size = ControlSize::Compact;
         self
+    }
+
+    /// Set whether right-clicking opens the built-in editing context menu. Enabled by default.
+    #[must_use]
+    pub const fn context_menu(mut self, enabled: bool) -> Self {
+        self.context_menu = enabled;
+        self
+    }
+
+    /// Override the text color of the field, or pass `None` to use the theme default.
+    pub fn set_text_color(&mut self, color: Option<Hsla>, cx: &mut Context<Self>) {
+        if self.text_color != color {
+            self.text_color = color;
+            cx.notify();
+        }
     }
 
     /// The current text.
@@ -299,7 +318,7 @@ impl Render for TextInput {
             .font_family(theme.text.family.clone())
             .text_size(text_size)
             .line_height(relative(theme.text.line_height))
-            .text_color(colors.text.normal)
+            .text_color(self.text_color.unwrap_or(colors.text.normal))
             .shadow(field_line(theme, self.line_state(focused)))
             .when(
                 !focused && !self.invalid && !self.core.access.disabled,
@@ -353,7 +372,7 @@ impl Render for TextInput {
             field.child(text_input_element(cx.entity())),
             move |window, cx| shared_context_menu(&entity, window, cx),
         )
-        .disabled(self.core.access.disabled)
+        .disabled(self.core.access.disabled || !self.context_menu)
         .w_full()
     }
 }

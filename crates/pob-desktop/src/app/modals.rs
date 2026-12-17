@@ -114,6 +114,11 @@ impl DesktopApp {
         {
             layer = layer.child(dialog);
         }
+        layer = layer.children(
+            self.skills
+                .read(cx)
+                .render_dialogs(&self.skills.downgrade(), cx),
+        );
 
         layer.children(self.config.read(cx).render_dialogs(cx))
     }

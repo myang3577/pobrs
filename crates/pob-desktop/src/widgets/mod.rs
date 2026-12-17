@@ -10,6 +10,7 @@ pub mod passive_tooltip;
 pub mod resize_grip;
 pub mod sets;
 pub mod slider;
+pub mod slot_icon;
 pub mod stat_deltas;
 
 use gpui::{App, Div, Styled, div, px, relative};

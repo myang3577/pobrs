@@ -8,6 +8,7 @@
 pub mod config;
 pub mod import;
 pub mod notes;
+pub mod skills;
 
 /// Identifier of a registered workspace tab.
 ///
@@ -22,6 +23,8 @@ pub enum TabId {
     Notes,
     /// The passive tree.
     Tree,
+    /// Socket groups, gems, and Gem Options.
+    Skills,
 }
 
 /// A row of tab buttons in the sidebar navigation strip.
@@ -33,7 +36,7 @@ impl TabId {
     pub const fn rows() -> &'static [TabRow] {
         &[
             &[Self::ImportExport, Self::Notes, Self::Configuration],
-            &[Self::Tree],
+            &[Self::Tree, Self::Skills],
         ]
     }
 
@@ -45,6 +48,7 @@ impl TabId {
             Self::Configuration => "Configuration",
             Self::Notes => "Notes",
             Self::Tree => "Tree",
+            Self::Skills => "Skills",
         }
     }
 
@@ -53,6 +57,7 @@ impl TabId {
     pub const fn from_shortcut_number(number: u8) -> Option<Self> {
         match number {
             1 => Some(Self::Tree),
+            2 => Some(Self::Skills),
             5 => Some(Self::Configuration),
             6 => Some(Self::Notes),
             _ => None,

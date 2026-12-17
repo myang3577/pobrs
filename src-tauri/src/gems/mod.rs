@@ -2,8 +2,8 @@ use pob_workbench::Workbench;
 
 use crate::run_blocking;
 use pob_app::{
-    GemOption, GemPick, GemRankStat, GemRankingResult, GemTooltip, GroupGemStates, MonsterLibrary,
-    MonsterLibraryCatalog,
+    CancelToken, GemOption, GemPick, GemRankStat, GemRankingResult, GemTooltip, GroupGemStates,
+    MonsterLibrary, MonsterLibraryCatalog,
 };
 use pob_core::Game;
 use pob_workbench::gems::GemSocket;
@@ -87,7 +87,7 @@ pub(crate) async fn rank_gems(
     state: State<'_, Workbench>,
 ) -> Result<GemRankingResult, String> {
     run_blocking(state, move |desktop| {
-        desktop.rank_gems(group_index, gem_index, stat)
+        desktop.rank_gems(group_index, gem_index, stat, &CancelToken::new())
     })
     .await
 }

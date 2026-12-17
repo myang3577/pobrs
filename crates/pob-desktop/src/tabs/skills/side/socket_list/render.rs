@@ -1,0 +1,333 @@
+//! Rendering of [`SocketGroupsList`], its rows, header buttons, and anchored hover tooltip.
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use gpui::{
+    Bounds, Context, IntoElement, MouseButton, MouseDownEvent, ParentElement, Render, Role,
+    SharedString, Styled, Window, anchored, canvas, deferred, div, point, prelude::*, px,
+};
+use pob_workbench::BuildView;
+use pob_workbench::assets::resolvers::SlotItemHint;
+use pob_workbench::views::skill_views::SkillGroupView;
+use pob_workbench::views::skill_views::display::{SocketGroupRowDisplay, format_socket_group_row};
+use rubigo::{Button, Theme};
+
+use super::{SocketGroupsEvent, SocketGroupsList};
+use crate::sidebar::group_tooltip::render_group_tooltip;
+use crate::widgets::colors;
+use crate::widgets::sets::DragGhost;
+use crate::widgets::slot_icon::render_slot_icon;
+
+const LIST_HEIGHT_PX: f32 = 300.0;
+const TOOLTIP_LAYER_PRIORITY: usize = 30;
+
+/// Drag payload for reordering socket groups.
+#[derive(Debug, Clone, Copy)]
+struct SkillGroupDrag(usize);
+
+impl SocketGroupsList {
+    fn render_row(
+        &self,
+        index: usize,
+        group: &SkillGroupView,
+        build: &BuildView,
+        cx: &Context<Self>,
+    ) -> impl IntoElement {
+        let theme = Theme::get(cx);
+        let game = self.store.read(cx).active_game();
+        let is_selected = self.selected_index == Some(index);
+        let is_main = usize::try_from(build.main_socket_group).ok() == Some(index + 1);
+        let parts =
+            format_socket_group_row(group, game, build.evaluated, is_main, build.sets.weapon_set);
+        let text_row = render_row_text(&parts, is_selected, theme);
+        let drag_label = SharedString::from(parts.label);
+
+        let slot_icon = group.slot.as_deref().and_then(|slot| {
+            let hint = equipped_item_hint(build, slot);
+            render_slot_icon(self.manifest.as_deref(), slot, hint, 16.0)
+        });
+
+        let row_bounds = Rc::new(Cell::new(Bounds::default()));
+        let probe_bounds = Rc::clone(&row_bounds);
+        let hover_bounds = row_bounds;
+        let include_full_dps = group.include_in_full_dps;
+
+        div()
+            .id(SharedString::from(format!("socket-group-row-{index}")))
+            .debug_selector(move || format!("socket-group-row-{index}"))
+            .relative()
+            .role(Role::ListBoxOption)
+            .w_full()
+            .px(px(5.))
+            .py(px(2.))
+            .flex()
+            .items_center()
+            .gap(px(5.))
+            .text_size(theme.text.compact)
+            .cursor_pointer()
+            .when(is_selected, |el| el.bg(theme.colors.selection_fill))
+            .when(!is_selected, |el| {
+                el.hover(|s| s.bg(theme.controls.button.bg.hover))
+            })
+            .child(
+                canvas(
+                    move |bounds, _, _| probe_bounds.set(bounds),
+                    |_, (), _, _| {},
+                )
+                .absolute()
+                .inset_0(),
+            )
+            .when_some(slot_icon, ParentElement::child)
+            .child(text_row)
+            .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                this.set_hovered(index, hover_bounds.get().top(), *hovered, cx);
+            }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    window.focus(&this.focus_handle, cx);
+                    if event.modifiers.control || event.modifiers.platform {
+                        this.store
+                            .update(cx, |store, cx| store.toggle_skill_group(index, cx));
+                    } else {
+                        cx.emit(SocketGroupsEvent::Select(index));
+                    }
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    window.focus(&this.focus_handle, cx);
+                    cx.stop_propagation();
+                    if event.modifiers.control || event.modifiers.platform {
+                        this.store.update(cx, |store, cx| {
+                            store.set_skill_group_full_dps(index, !include_full_dps, cx);
+                        });
+                    } else if let Ok(one_based) = u32::try_from(index + 1) {
+                        this.store.update(cx, |store, cx| {
+                            store.set_main_socket_group(one_based, cx);
+                        });
+                    }
+                }),
+            )
+            .on_drag(SkillGroupDrag(index), move |_, _, _, cx| {
+                let text = drag_label.clone();
+                cx.new(|_| DragGhost(text))
+            })
+            .can_drop(|dragged, _, _| dragged.is::<SkillGroupDrag>())
+            .on_drop(cx.listener(move |_, drag: &SkillGroupDrag, _, cx| {
+                cx.stop_propagation();
+                if drag.0 != index {
+                    cx.emit(SocketGroupsEvent::MoveGroup {
+                        from: drag.0,
+                        to: index,
+                    });
+                }
+            }))
+    }
+}
+
+impl Render for SocketGroupsList {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::get(cx);
+        let build = self.store.read(cx).build().cloned();
+        let can_edit = build.is_some();
+        let groups_len = build.as_ref().map_or(0, |b| b.skills.len());
+        let selected_group = build
+            .as_ref()
+            .and_then(|b| self.selected_index.and_then(|idx| b.skills.get(idx)));
+        let can_delete = can_edit && selected_group.is_some_and(|g| g.source.is_none());
+
+        let list_probe = Rc::clone(&self.list_bounds);
+        let selected_for_delete = self.selected_index;
+        let last_index = groups_len.saturating_sub(1);
+
+        let mut list = div()
+            .id("socket-group-list")
+            .debug_selector(|| "socket-group-list".to_owned())
+            .relative()
+            .role(Role::ListBox)
+            .aria_label("Socket Groups:")
+            .track_focus(&self.focus_handle)
+            .h(px(LIST_HEIGHT_PX))
+            .w_full()
+            .overflow_y_scroll()
+            .bg(theme.colors.background)
+            .border_1()
+            .border_color(colors::border())
+            .flex()
+            .flex_col()
+            .child(
+                canvas(move |bounds, _, _| list_probe.set(bounds), |_, (), _, _| {})
+                    .absolute()
+                    .inset_0(),
+            )
+            .on_key_down(cx.listener(Self::handle_key_down))
+            .can_drop(|dragged, _, _| dragged.is::<SkillGroupDrag>())
+            .on_drop(cx.listener(move |_, drag: &SkillGroupDrag, _, cx| {
+                if groups_len > 0 && drag.0 != last_index {
+                    cx.emit(SocketGroupsEvent::MoveGroup {
+                        from: drag.0,
+                        to: last_index,
+                    });
+                }
+            }));
+
+        if let Some(build) = &build {
+            for (index, group) in build.skills.iter().enumerate() {
+                list = list.child(self.render_row(index, group, build, cx));
+            }
+        }
+
+        let tooltip_lines = self.hovered_index.and_then(|hovered| {
+            self.tooltip_cache
+                .as_ref()
+                .filter(|c| {
+                    c.group_index == hovered
+                        && c.revision == self.tooltip_revision
+                        && !c.lines.is_empty()
+                })
+                .map(|c| c.lines.clone())
+        });
+        let tooltip_pos = point(self.list_bounds.get().right() + px(8.), self.hovered_top);
+
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .child(render_list_header(
+                can_edit,
+                groups_len,
+                can_delete,
+                selected_for_delete,
+                cx,
+            ))
+            .child(list)
+            .when_some(tooltip_lines, |el, lines| {
+                el.child(
+                    deferred(
+                        anchored()
+                            .position(tooltip_pos)
+                            .snap_to_window_with_margin(px(8.))
+                            .child(render_group_tooltip(&lines, cx)),
+                    )
+                    .with_priority(TOOLTIP_LAYER_PRIORITY),
+                )
+            })
+    }
+}
+
+fn render_row_text(parts: &SocketGroupRowDisplay, is_selected: bool, theme: &Theme) -> gpui::Div {
+    let label_text = if parts.disabled {
+        format!("{} (Disabled)", parts.label)
+    } else {
+        parts.label.clone()
+    };
+    let label_color = if is_selected {
+        gpui::white()
+    } else if parts.muted {
+        theme.colors.text_muted
+    } else {
+        theme.colors.text
+    };
+    let mut text_row = div()
+        .flex()
+        .items_center()
+        .min_w_0()
+        .flex_1()
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .child(div().text_color(label_color).child(label_text));
+
+    if let Some(suffix) = parts.main_suffix {
+        text_row = text_row.child(div().text_color(colors::ok()).child(format!(" {suffix}")));
+    }
+    if parts.full_dps {
+        text_row = text_row.child(div().text_color(theme.colors.accent).child(" (FullDPS)"));
+    }
+    if !parts.colors.is_empty() {
+        let mut color_group = div().flex().items_center().ml(px(4.));
+        for (tok_idx, token) in parts.colors.iter().enumerate() {
+            if tok_idx > 0 {
+                color_group =
+                    color_group.child(div().text_color(theme.colors.text_muted).child("-"));
+            }
+            let col = colors::gem_color(Some(token.color), theme.colors.text);
+            color_group = color_group.child(div().text_color(col).child(token.letter.to_string()));
+        }
+        text_row = text_row.child(color_group);
+    }
+    text_row
+}
+
+fn render_list_header(
+    can_edit: bool,
+    groups_len: usize,
+    can_delete: bool,
+    selected_for_delete: Option<usize>,
+    cx: &Context<SocketGroupsList>,
+) -> gpui::Div {
+    let theme = Theme::get(cx);
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(6.))
+        .child(
+            div()
+                .text_size(theme.text.size)
+                .text_color(theme.colors.text)
+                .child("Socket Groups:"),
+        )
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(4.))
+                .child(
+                    div().debug_selector(|| "skills-new-btn".to_owned()).child(
+                        Button::new("skills-new-group", "New")
+                            .compact()
+                            .disabled(!can_edit)
+                            .on_click(cx.listener(|_, _, _, cx| {
+                                cx.emit(SocketGroupsEvent::NewGroup);
+                            })),
+                    ),
+                )
+                .child(
+                    div()
+                        .debug_selector(|| "skills-delete-all-btn".to_owned())
+                        .child(
+                            Button::new("skills-delete-all", "Delete All")
+                                .compact()
+                                .disabled(!can_edit || groups_len == 0)
+                                .on_click(cx.listener(|_, _, _, cx| {
+                                    cx.emit(SocketGroupsEvent::RequestDeleteAll);
+                                })),
+                        ),
+                )
+                .child(
+                    div()
+                        .debug_selector(|| "skills-delete-btn".to_owned())
+                        .child(
+                            Button::new("skills-delete-group", "Delete")
+                                .compact()
+                                .disabled(!can_delete)
+                                .on_click(cx.listener(move |_, _, _, cx| {
+                                    if let Some(idx) = selected_for_delete {
+                                        cx.emit(SocketGroupsEvent::RequestDelete(idx));
+                                    }
+                                })),
+                        ),
+                ),
+        )
+}
+
+fn equipped_item_hint<'a>(build: &'a BuildView, slot: &str) -> Option<SlotItemHint<'a>> {
+    let item = build.items.iter().find(|item| item.slot == slot)?;
+    Some(SlotItemHint {
+        title: Some(item.title.as_str()),
+        raw: Some(item.raw.as_str()),
+    })
+}

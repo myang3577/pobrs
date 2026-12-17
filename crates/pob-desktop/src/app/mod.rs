@@ -30,6 +30,7 @@ use crate::tabs::config::{ConfigTab, FocusConfigSearch, ToggleConfigDiffs};
 use crate::tabs::import::opened_link::{OpenedLinkEvent, OpenedLinkImport};
 use crate::tabs::import::{ImportTab, ImportTabEvent};
 use crate::tabs::notes::NotesTab;
+use crate::tabs::skills::SkillsTab;
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
 use crate::workbench::{WorkbenchEvent, WorkbenchStore};
 
@@ -62,6 +63,7 @@ pub struct DesktopApp {
     header: Entity<HeaderView>,
     sidebar: Entity<SidebarView>,
     tree: Entity<TreeTab>,
+    skills: Entity<SkillsTab>,
     import: Entity<ImportTab>,
     notes: Entity<NotesTab>,
     config: Entity<ConfigTab>,
@@ -86,6 +88,7 @@ impl DesktopApp {
         let header = cx.new(|cx| HeaderView::new(store.clone(), window, cx));
         let sidebar = cx.new(|cx| SidebarView::new(store.clone(), window, cx));
         let tree = cx.new(|cx| TreeTab::new(store.clone(), window, cx));
+        let skills = cx.new(|cx| SkillsTab::new(store.clone(), window, cx));
         let import = cx.new(|cx| ImportTab::new(store.clone(), window, cx));
         let config = cx.new(|cx| ConfigTab::new(store.clone(), window, cx));
         let notes = cx.new(|cx| NotesTab::new(store.clone(), window, cx));
@@ -103,8 +106,8 @@ impl DesktopApp {
                 cx.notify();
             }),
             cx.subscribe_in(&header, window, Self::on_header_event),
-            cx.subscribe(&sidebar, |this, _, event, cx| {
-                this.on_sidebar_event(*event, cx);
+            cx.subscribe_in(&sidebar, window, |this, _, event, window, cx| {
+                this.on_sidebar_event(*event, window, cx);
             }),
             cx.subscribe(&tree, |this, _, event, cx| {
                 this.on_tree_event(event, cx);
@@ -120,6 +123,7 @@ impl DesktopApp {
             ),
             cx.observe(&config, |_, _, cx| cx.notify()),
             cx.observe(&import, |_, _, cx| cx.notify()),
+            cx.observe(&skills, |_, _, cx| cx.notify()),
             cx.observe(&opened_link, |_, _, cx| cx.notify()),
             cx.on_focus_out(&focus_handle, window, |this, _, window, cx| {
                 if window.focused(cx).is_none() {
@@ -135,6 +139,7 @@ impl DesktopApp {
             header,
             sidebar,
             tree,
+            skills,
             import,
             notes,
             config,
@@ -218,6 +223,7 @@ impl DesktopApp {
             || self.dialogs.is_open()
             || self.tree.read(cx).has_open_modal()
             || self.config.read(cx).has_open_modal(cx)
+            || self.skills.read(cx).has_open_modal(cx)
             || self.import.read(cx).has_dialog(cx)
             || self.opened_link.read(cx).is_open()
     }
@@ -257,12 +263,20 @@ impl DesktopApp {
         }
     }
 
-    fn on_sidebar_event(&mut self, event: SidebarEvent, cx: &mut Context<Self>) {
+    fn on_sidebar_event(
+        &mut self,
+        event: SidebarEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         match event {
             SidebarEvent::SelectTab(tab) => self.select_tab(tab, cx),
             SidebarEvent::ToggleAbout => {
                 self.about_open = !self.about_open;
                 cx.notify();
+            }
+            SidebarEvent::OpenMonsterLibrary(library) => {
+                self.open_monster_library(library, window, cx);
             }
         }
     }

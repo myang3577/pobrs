@@ -6,8 +6,8 @@ pub(crate) mod tests;
 
 use crate::WorkbenchError;
 use pob_app::{
-    GemOption, GemPick, GemRankStat, GemRankingResult, GemTooltip, GroupGemStates, MonsterLibrary,
-    MonsterLibraryCatalog,
+    CancelToken, GemOption, GemPick, GemRankStat, GemRankingResult, GemTooltip, GroupGemStates,
+    MonsterLibrary, MonsterLibraryCatalog,
 };
 
 use pob_core::Game;
@@ -76,16 +76,19 @@ impl Workbench {
     }
 
     /// Returns the cached gem ranking, or computes and caches it. The state lock is held
-    /// only to read the cache, copy the build, and store the result.
+    /// only to read the cache, copy the build, and store the result. The calculation stops
+    /// before the next candidate when `cancel` is cancelled.
     ///
     /// # Errors
     ///
-    /// Returns an error if the required build data is unavailable or the calculation fails.
+    /// Returns an error if the required build data is unavailable, the calculation fails, or
+    /// `cancel` stops it.
     pub fn rank_gems(
         &self,
         group_index: usize,
         gem_index: usize,
         stat: GemRankStat,
+        cancel: &CancelToken,
     ) -> Result<GemRankingResult, WorkbenchError> {
         let snapshot = {
             let mut state = self.lock()?;
@@ -94,7 +97,7 @@ impl Workbench {
             }
             state.gem_ranking_snapshot(group_index, gem_index)?
         };
-        let batch = snapshot.compute_batch(stat)?;
+        let batch = snapshot.compute_batch(stat, cancel)?;
         self.lock()?.store_gem_ranking(&batch);
         Ok(batch.into_result(stat))
     }

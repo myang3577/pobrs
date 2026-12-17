@@ -12,6 +12,7 @@ use gpui::{
 use super::DesktopApp;
 use crate::actions::{SHELL_CONTEXT, in_text_control};
 use crate::tabs::TabId;
+use crate::tabs::skills::{PasteSkillGroup, SKILLS_TAB_CONTEXT, ToggleSkillDiffs};
 use crate::tabs::tree::{TREE_TAB_CONTEXT, TreeTab};
 
 type TreeHandler<A> = fn(&mut TreeTab, &A, &mut Window, &mut Context<TreeTab>);
@@ -21,13 +22,18 @@ impl DesktopApp {
         self.active_tab == Some(TabId::Tree)
     }
 
-    /// The key context of the shell root. It adds [`TREE_TAB_CONTEXT`] while the Tree tab is
-    /// visible.
+    fn skills_visible(&self) -> bool {
+        self.active_tab == Some(TabId::Skills)
+    }
+
+    /// The key context of the shell root. It adds the active tab context while visible.
     pub(super) fn key_context(&self) -> KeyContext {
         let mut context = KeyContext::default();
         context.add(SHELL_CONTEXT);
         if self.tree_visible() {
             context.add(TREE_TAB_CONTEXT);
+        } else if self.skills_visible() {
+            context.add(SKILLS_TAB_CONTEXT);
         }
         if self.active_tab == Some(TabId::Configuration) {
             context.add(crate::tabs::config::CONFIG_CONTEXT);
@@ -49,6 +55,23 @@ impl DesktopApp {
         root: Stateful<Div>,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
+        if self.skills_visible() {
+            return root
+                .on_action(cx.listener(|this, _: &PasteSkillGroup, window, cx| {
+                    if !this.has_open_modal(cx) && !in_text_control(window) {
+                        this.skills.update(
+                            cx,
+                            super::super::tabs::skills::SkillsTab::paste_from_clipboard,
+                        );
+                    }
+                }))
+                .on_action(cx.listener(|this, _: &ToggleSkillDiffs, window, cx| {
+                    if !this.has_open_modal(cx) && !in_text_control(window) {
+                        this.skills
+                            .update(cx, super::super::tabs::skills::SkillsTab::toggle_show_diffs);
+                    }
+                }));
+        }
         if !self.tree_visible() {
             return root;
         }

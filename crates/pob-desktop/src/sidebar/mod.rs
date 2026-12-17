@@ -13,7 +13,7 @@ use gpui::{
     Bounds, Context, Div, Entity, EventEmitter, IntoElement, MouseButton, Render, ScrollHandle,
     SharedString, Subscription, Window, canvas, div, prelude::*, px, relative,
 };
-use pob_app::{SidebarBlocks, SidebarRow};
+use pob_app::{MonsterLibrary, SidebarBlocks, SidebarRow};
 use pob_core::Game;
 use pob_workbench::BuildView;
 use rubigo::{Button, Scrollbar, Tab, Tabs, Theme};
@@ -37,6 +37,8 @@ pub enum SidebarEvent {
     SelectTab(TabId),
     /// User clicked the About button in the sidebar footer.
     ToggleAbout,
+    /// User clicked `Manage Spectres...` or `Manage Beasts...` in main skill choices.
+    OpenMonsterLibrary(MonsterLibrary),
 }
 
 /// Left panel of the desktop workbench.
@@ -426,7 +428,12 @@ impl Render for SidebarView {
                         .border_color(theme.colors.hairline)
                         .when_some(tab_strip, ParentElement::child)
                         .when_some(build.as_ref(), |nav, build| {
-                            nav.child(self.main_skill.render(build, cx, |v| &mut v.main_skill))
+                            nav.child(self.main_skill.render(
+                                build,
+                                cx,
+                                |v| &mut v.main_skill,
+                                |library, cx| cx.emit(SidebarEvent::OpenMonsterLibrary(library)),
+                            ))
                         }),
                 )
             })

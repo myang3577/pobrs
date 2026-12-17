@@ -1,0 +1,403 @@
+//! Rendering of [`super::GemSelect`]: input box, hover `A`/`S` kind buttons, virtualized dropdown
+//! list, and open/closed tooltips.
+
+use std::rc::Rc;
+
+use gpui::{
+    AnyElement, Context, Focusable, IntoElement, MouseButton, MouseDownEvent, ParentElement,
+    Render, Role, SharedString, Styled, Window, anchored, deferred, div, point, prelude::*, px,
+    uniform_list,
+};
+use pob_core::Game;
+use pob_workbench::views::skill_views::gem_search::{
+    GemKindFilter, GemMarkDirection, GemMarkKind, GemSort, gem_mark,
+};
+use rubigo::Theme;
+
+use super::super::previews::{TOOLTIP_LAYER_PRIORITY, bounds_probe};
+use super::{GemSelect, GemSelectEvent};
+use crate::widgets::colors;
+use crate::widgets::gem_tooltip::{GemTooltipCard, GemTooltipState};
+use crate::widgets::stat_deltas::render_stat_diff_section;
+
+const BOX_WIDTH_PX: f32 = 300.0;
+const ROW_HEIGHT_PX: f32 = 18.0;
+const MAX_VISIBLE_ROWS: usize = 15;
+const DROPDOWN_MAX_HEIGHT_PX: f32 = ROW_HEIGHT_PX * 15.0;
+const DROPDOWN_LAYER_PRIORITY: usize = 20;
+const TAG_SEARCH_HINT: &str = "Prefix tag searches with a colon and exclude tags with a dash. e.g. :fire:lightning:-cold:area";
+
+impl GemSelect {
+    fn render_dropdown(&self, cx: &Context<Self>) -> AnyElement {
+        let theme = Theme::get(cx);
+        let bounds = self.box_bounds.get();
+        let drop_pos = point(bounds.left(), bounds.bottom());
+        let count = self.filtered_indices.len();
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "Row count is clamped to MAX_VISIBLE_ROWS (15)."
+        )]
+        let list_height = if count == 0 {
+            px(28.)
+        } else {
+            px((count.min(MAX_VISIBLE_ROWS) as f32 * ROW_HEIGHT_PX + 2.0)
+                .min(DROPDOWN_MAX_HEIGHT_PX + 2.0))
+        };
+
+        let content: AnyElement = if count == 0 {
+            div()
+                .px(px(6.))
+                .py(px(4.))
+                .text_size(theme.text.compact)
+                .text_color(theme.colors.text_muted)
+                .child("<No matches>")
+                .into_any_element()
+        } else {
+            uniform_list(
+                SharedString::from(format!(
+                    "gem-select-list-{}-{}",
+                    self.group_index, self.gem_index
+                )),
+                count,
+                cx.processor(|this, range: std::ops::Range<usize>, _window, cx| {
+                    let theme = Theme::get(cx);
+                    let visibility = this.visibility(cx);
+                    let entries = this.ranking.entries_for(this.current_ranking_key(cx));
+                    let sort = GemSort::from_entries(entries, visibility.options.sort_gems_by_dps);
+                    range
+                        .map(|list_idx| this.render_option_row(list_idx, &sort, theme, cx))
+                        .collect()
+                }),
+            )
+            .track_scroll(&self.scroll_handle)
+            .h(list_height)
+            .w_full()
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .into_any_element()
+        };
+
+        deferred(
+            anchored()
+                .position(drop_pos)
+                .snap_to_window_with_margin(px(4.))
+                .child(
+                    div()
+                        .w(px(BOX_WIDTH_PX))
+                        .bg(theme.colors.background)
+                        .border_1()
+                        .border_color(theme.colors.border_strong)
+                        .child(content),
+                ),
+        )
+        .with_priority(DROPDOWN_LAYER_PRIORITY)
+        .into_any_element()
+    }
+
+    fn render_option_row(
+        &self,
+        list_idx: usize,
+        sort: &GemSort<'_>,
+        theme: &Theme,
+        cx: &Context<Self>,
+    ) -> AnyElement {
+        let Some(&cat_idx) = self.filtered_indices.get(list_idx) else {
+            return div().into_any_element();
+        };
+        let opt = &self.catalog[cat_idx];
+        let is_selected =
+            self.hovered_option == Some(list_idx) || self.selected_idx == Some(list_idx);
+        let name_color = colors::gem_color(Some(opt.color.as_str()), theme.colors.text);
+        let mark = gem_mark(opt, sort);
+
+        div()
+            .id(SharedString::from(format!(
+                "gem-opt-{}-{}-{list_idx}",
+                self.group_index, self.gem_index
+            )))
+            .debug_selector(move || format!("gem-option-row-{list_idx}"))
+            .role(Role::ListBoxOption)
+            .h(px(ROW_HEIGHT_PX))
+            .w_full()
+            .px(px(6.))
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(6.))
+            .text_size(theme.text.compact)
+            .cursor_pointer()
+            .when(is_selected, |el| el.bg(theme.colors.selection_fill))
+            .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                if *hovered {
+                    this.hovered_option = Some(list_idx);
+                    this.refresh_choice_preview(cx);
+                    cx.notify();
+                } else if this.hovered_option == Some(list_idx) {
+                    this.hovered_option = None;
+                    this.refresh_choice_preview(cx);
+                    cx.notify();
+                }
+            }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _, window, cx| {
+                    cx.stop_propagation();
+                    this.pick_at(list_idx, window, cx);
+                }),
+            )
+            .child(
+                div()
+                    .debug_selector({
+                        let name = opt.name.clone();
+                        move || format!("gem-option-name-{list_idx}-{name}")
+                    })
+                    .min_w_0()
+                    .flex_1()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_color(name_color)
+                    .child(opt.name.clone()),
+            )
+            .when_some(mark, |row, mark| {
+                let glyph = match mark.kind {
+                    GemMarkKind::Check => "✓",
+                    GemMarkKind::Plus => "+",
+                };
+                let color = match mark.direction {
+                    GemMarkDirection::Positive => colors::ok(),
+                    GemMarkDirection::Negative => colors::danger(),
+                    GemMarkDirection::Neutral => colors::warn(),
+                };
+                let name = opt.name.clone();
+                row.child(
+                    div()
+                        .debug_selector(move || format!("gem-option-mark-{list_idx}-{name}"))
+                        .flex_none()
+                        .text_color(color)
+                        .child(glyph),
+                )
+            })
+            .into_any_element()
+    }
+
+    fn render_choice_tooltip(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        let opt = self.active_choice_gem()?;
+        let theme = Theme::get(cx);
+        let bounds = self.box_bounds.get();
+        let tip_pos = point(bounds.right() + px(8.), bounds.top());
+
+        let (state, art, footer) = match &self.choice_preview {
+            Some(loaded) => {
+                let state = match &loaded.tooltip {
+                    Ok(tip) => GemTooltipState::Ready(tip.clone()),
+                    Err(err) => GemTooltipState::Error(err.clone()),
+                };
+                let diff = render_stat_diff_section(
+                    "Selecting this gem will give you",
+                    &loaded.deltas,
+                    theme,
+                )
+                .map(IntoElement::into_any_element);
+                (state, loaded.art.clone(), diff)
+            }
+            None => (GemTooltipState::Loading, None, None),
+        };
+
+        Some(
+            deferred(
+                anchored()
+                    .position(tip_pos)
+                    .snap_to_window_with_margin(px(8.))
+                    .child(
+                        GemTooltipCard::new(opt.name.clone(), state)
+                            .framed()
+                            .art(art)
+                            .footer(footer),
+                    ),
+            )
+            .with_priority(TOOLTIP_LAYER_PRIORITY)
+            .into_any_element(),
+        )
+    }
+
+    fn render_closed_tooltip(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        if self.open || !self.hovered_box {
+            return None;
+        }
+        let theme = Theme::get(cx);
+        let bounds = self.box_bounds.get();
+        let tip_pos = point(bounds.right() + px(8.), bounds.top());
+
+        let card: AnyElement = if let Some(gem) = &self.current_gem {
+            let (state, art) = match &self.closed_tooltip {
+                Some(loaded) => (
+                    match &loaded.tooltip {
+                        Ok(tip) => GemTooltipState::Ready(tip.clone()),
+                        Err(err) => GemTooltipState::Error(err.clone()),
+                    },
+                    loaded.art.clone(),
+                ),
+                None => (GemTooltipState::Loading, None),
+            };
+            GemTooltipCard::new(gem.name_spec.clone(), state)
+                .framed()
+                .art(art)
+                .into_any_element()
+        } else {
+            div()
+                .w(px(BOX_WIDTH_PX))
+                .px(px(6.))
+                .py(px(4.))
+                .bg(theme.colors.background)
+                .border_1()
+                .border_color(theme.colors.border_strong)
+                .text_size(theme.text.small)
+                .text_color(theme.colors.text_muted)
+                .child(TAG_SEARCH_HINT)
+                .into_any_element()
+        };
+
+        Some(
+            deferred(
+                anchored()
+                    .position(tip_pos)
+                    .snap_to_window_with_margin(px(8.))
+                    .child(card),
+            )
+            .with_priority(TOOLTIP_LAYER_PRIORITY)
+            .into_any_element(),
+        )
+    }
+}
+
+impl Render for GemSelect {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::get(cx);
+        let disabled = self.is_disabled();
+        let show_kind_buttons = self.hovered_box && !self.open && !disabled;
+        let show_sorting = self.open && self.ranking.loading;
+        let has_gem = self.current_gem.is_some();
+        let is_poe2 = self.store.read(cx).active_game() == Game::Poe2;
+
+        div()
+            .id(SharedString::from(format!(
+                "gem-select-{}-{}",
+                self.group_index, self.gem_index
+            )))
+            .debug_selector({
+                let idx = self.gem_index;
+                move || format!("gem-select-slot-{idx}")
+            })
+            .relative()
+            .w(px(BOX_WIDTH_PX))
+            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                this.hovered_box = *hovered;
+                if *hovered && !this.open {
+                    this.ensure_closed_tooltip(cx);
+                }
+                cx.emit(GemSelectEvent::RowActive(*hovered || this.open));
+                cx.notify();
+            }))
+            .on_key_down(cx.listener(Self::handle_key_down))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    if !this.open {
+                        this.open_dropdown(None, cx);
+                    }
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    if is_poe2 && event.modifiers.shift && has_gem {
+                        cx.stop_propagation();
+                        cx.emit(GemSelectEvent::OpenPlannerNote);
+                    } else if !disabled {
+                        cx.stop_propagation();
+                        this.focus_input(window, cx);
+                    }
+                }),
+            )
+            .child(bounds_probe(Rc::clone(&self.box_bounds)))
+            .child(self.input.clone())
+            .when(show_kind_buttons, |el| {
+                el.child(
+                    div()
+                        .absolute()
+                        .top(px(2.))
+                        .right(px(2.))
+                        .bottom(px(2.))
+                        .flex()
+                        .items_center()
+                        .gap(px(2.))
+                        .child(kind_button(
+                            "A",
+                            GemKindFilter::Active,
+                            self.group_index,
+                            self.gem_index,
+                            cx,
+                        ))
+                        .child(kind_button(
+                            "S",
+                            GemKindFilter::Support,
+                            self.group_index,
+                            self.gem_index,
+                            cx,
+                        )),
+                )
+            })
+            .when(show_sorting, |el| {
+                el.child(
+                    div()
+                        .absolute()
+                        .top(px(3.))
+                        .right(px(4.))
+                        .text_size(px(11.))
+                        .text_color(theme.colors.text_muted)
+                        .child("Sorting"),
+                )
+            })
+            .when(self.open, |el| el.child(self.render_dropdown(cx)))
+            .when(self.open, |el| {
+                el.when_some(self.render_choice_tooltip(cx), ParentElement::child)
+            })
+            .when_some(self.render_closed_tooltip(cx), ParentElement::child)
+    }
+}
+
+fn kind_button(
+    label: &'static str,
+    kind: GemKindFilter,
+    group_index: usize,
+    gem_index: usize,
+    cx: &Context<GemSelect>,
+) -> impl IntoElement {
+    let theme = Theme::get(cx);
+    div()
+        .id(SharedString::from(format!(
+            "gem-kind-{label}-{group_index}-{gem_index}"
+        )))
+        .debug_selector(move || format!("gem-kind-{label}-slot-{gem_index}"))
+        .w(px(16.))
+        .h_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_size(px(10.5))
+        .text_color(theme.colors.text_muted)
+        .cursor_pointer()
+        .hover(|s| {
+            s.text_color(theme.colors.text)
+                .bg(theme.controls.button.bg.hover)
+        })
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |this, _, window, cx| {
+                cx.stop_propagation();
+                let handle = this.input.read(cx).focus_handle(cx);
+                window.focus(&handle, cx);
+                this.open_dropdown(Some(kind), cx);
+            }),
+        )
+        .child(label)
+}
