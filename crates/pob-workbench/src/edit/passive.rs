@@ -89,7 +89,7 @@ impl Workbench {
             }
             state.node_power_snapshot()?
         };
-        let result = snapshot.compute_cancellable(request, cancel)?;
+        let result = snapshot.compute(request, cancel)?;
         self.lock()?.store_node_power(&snapshot, &result)?;
         Ok(result)
     }
@@ -203,9 +203,7 @@ impl Workbench {
         cancel: &CancelToken,
     ) -> Result<TimelessSeedSearchResult, WorkbenchError> {
         let snapshot = self.timeless_search_snapshot(request)?;
-        snapshot
-            .run_cancellable(cancel)
-            .map_err(WorkbenchError::from)
+        snapshot.run(cancel).map_err(WorkbenchError::from)
     }
 
     /// Copies the build under the lock and measures the Legion passives outside it.

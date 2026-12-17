@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 use super::super::tests::{TestResult, test_bundle, test_class, test_node};
 use super::tests::{entry_ids, life, poe1_xml};
-use crate::{AppState, PowerMetric};
+use crate::{AppState, CancelToken, PowerMetric};
 
 /// A node without a group: the template of a cluster jewel node.
 fn template(id: u32, name: &str, kind: &str, stats: &[&str]) -> Value {
@@ -40,7 +40,7 @@ fn cluster_state() -> Result<AppState, Box<dyn std::error::Error>> {
 fn cluster_notables_are_cluster_rows_at_every_depth() -> TestResult {
     let snapshot = cluster_state()?.node_power_snapshot()?;
     for max_depth in [None, Some(1)] {
-        let result = snapshot.compute(&life(max_depth))?;
+        let result = snapshot.compute(&life(max_depth), &CancelToken::new())?;
         // The templates are not tree nodes of the report.
         assert_eq!(entry_ids(&result), vec![2]);
         let rows: Vec<(u32, &str, NodeKind, &str)> = result
@@ -74,6 +74,9 @@ fn offence_defence_has_no_cluster_rows() -> TestResult {
         metric: PowerMetric::OffenceDefence,
         ..life(None)
     };
-    assert_eq!(snapshot.compute(&request)?.clusters, []);
+    assert_eq!(
+        snapshot.compute(&request, &CancelToken::new())?.clusters,
+        []
+    );
     Ok(())
 }

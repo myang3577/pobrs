@@ -98,7 +98,8 @@ impl AppState {
         &self,
         request: &TimelessSeedSearchRequest,
     ) -> Result<TimelessSeedSearchResult, AppError> {
-        self.timeless_search_snapshot(request)?.run()
+        self.timeless_search_snapshot(request)?
+            .run(&CancelToken::new())
     }
 }
 
@@ -220,21 +221,9 @@ impl TimelessSeedSearchSnapshot {
     /// # Errors
     ///
     /// Returns an error if the build has no passive spec or the lookup table of the jewel type
-    /// is not in the timeless data directory.
-    pub fn run(&self) -> Result<TimelessSeedSearchResult, AppError> {
-        self.run_cancellable(&CancelToken::new())
-    }
-
-    /// [`TimelessSeedSearchSnapshot::run`] that stops before the next seed when `cancel` is
-    /// cancelled.
-    ///
-    /// # Errors
-    ///
-    /// The errors of [`TimelessSeedSearchSnapshot::run`], and [`AppError::Cancelled`].
-    pub fn run_cancellable(
-        &self,
-        cancel: &CancelToken,
-    ) -> Result<TimelessSeedSearchResult, AppError> {
+    /// is not in the timeless data directory, or `cancel` is cancelled (the search stops before
+    /// the next seed).
+    pub fn run(&self, cancel: &CancelToken) -> Result<TimelessSeedSearchResult, AppError> {
         let request = &self.request;
         let (spec, tree) = spec_and_tree(&self.doc, &self.bundle)?;
         let only = self.scanned_nodes(spec)?;

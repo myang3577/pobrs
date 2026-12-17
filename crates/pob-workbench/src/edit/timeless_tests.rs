@@ -123,7 +123,7 @@ fn desktop_timeless_catalog_and_off_lock_search() -> TestResult {
     let result = {
         let session = desktop.lock()?;
         assert!(session.active_build().is_some());
-        snapshot.run()?
+        snapshot.run(&CancelToken::new())?
     };
     assert_eq!(
         desktop.find_timeless_seeds(&request, &CancelToken::new())?,

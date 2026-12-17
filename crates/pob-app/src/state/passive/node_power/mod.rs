@@ -157,18 +157,9 @@ impl NodePowerSnapshot {
     ///
     /// # Errors
     ///
-    /// Returns an error if the weapon set is invalid, the build has no passive spec, or the
-    /// baseline calculation fails.
-    pub fn compute(&self, request: &NodePowerRequest) -> Result<NodePowerResult, AppError> {
-        self.compute_cancellable(request, &CancelToken::new())
-    }
-
-    /// [`NodePowerSnapshot::compute`] that stops before the next node when `cancel` is cancelled.
-    ///
-    /// # Errors
-    ///
-    /// The errors of [`NodePowerSnapshot::compute`], and [`AppError::Cancelled`].
-    pub fn compute_cancellable(
+    /// Returns an error if the weapon set is invalid, the build has no passive spec, the
+    /// baseline calculation fails, or `cancel` is cancelled (the work stops before the next node).
+    pub fn compute(
         &self,
         request: &NodePowerRequest,
         cancel: &CancelToken,
