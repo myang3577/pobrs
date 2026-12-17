@@ -103,6 +103,19 @@ fn show_modal(view: &Entity<Harness>, close_on_escape: bool, cx: &mut VisualTest
     cx.run_until_parked();
 }
 
+/// Press and release Enter, which a [`Button`] needs to activate.
+fn press_enter(cx: &mut VisualTestContext) {
+    cx.simulate_keystrokes("enter");
+    cx.simulate_event(KeyUpEvent {
+        keystroke: Keystroke {
+            key: "enter".to_owned(),
+            key_char: None,
+            modifiers: Modifiers::default(),
+        },
+    });
+    cx.run_until_parked();
+}
+
 fn is_focused<V: Focusable + 'static>(entity: &Entity<V>, cx: &mut VisualTestContext) -> bool {
     let handle = entity.read_with(cx, Focusable::focus_handle);
     cx.update(|window, _| handle.is_focused(window))
@@ -137,15 +150,7 @@ fn modal_restores_focus_when_closed_by_footer_button(cx: &mut TestAppContext) {
     // Shift-Tab from the first modal control (Close) wraps to the Apply footer button; Enter
     // (KeyDown + KeyUp) activates Apply, closing the modal without going through on_close.
     cx.simulate_keystrokes("shift-tab");
-    cx.simulate_keystrokes("enter");
-    cx.simulate_event(KeyUpEvent {
-        keystroke: Keystroke {
-            key: "enter".to_owned(),
-            key_char: None,
-            modifiers: Modifiers::default(),
-        },
-    });
-    cx.run_until_parked();
+    press_enter(cx);
     // Flush entities dropped by the test-mode frame redraw so release observers run.
     cx.update(|_, _| {});
     assert!(!view.read_with(cx, |v, _| v.modal_open));
@@ -212,4 +217,21 @@ fn modal_respects_close_on_escape_false_and_inner_popover_escape(cx: &mut TestAp
 
     cx.simulate_keystrokes("escape");
     assert!(!view.read_with(cx, |v, _| v.modal_open));
+}
+
+#[gpui::test]
+fn tab_from_open_select_in_modal_focuses_next_control(cx: &mut TestAppContext) {
+    let (view, outside, cx) = open_modal_window(cx);
+    let modal_select = view.read_with(cx, |v, _| v.modal_select.clone());
+    show_modal(&view, true, cx);
+    let select_focus = modal_select.read_with(cx, Focusable::focus_handle);
+    cx.update(|window, cx| window.focus(&select_focus, cx));
+    cx.run_until_parked();
+
+    // Tab closes the list and moves on to Apply, the control after the select.
+    cx.simulate_keystrokes("enter tab");
+    assert!(!modal_select.read_with(cx, |s, _| s.is_open()));
+    assert!(!is_focused(&outside, cx));
+    press_enter(cx);
+    assert_eq!(view.read_with(cx, |v, _| v.applied), 1);
 }

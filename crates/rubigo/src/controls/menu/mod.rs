@@ -22,26 +22,33 @@ const MENU_LAYER_PRIORITY: usize = 30;
 
 struct OpenMenu {
     popup: Entity<MenuPopup>,
-    _subscription: Subscription,
+    _subscriptions: [Subscription; 2],
 }
 
 impl OpenMenu {
+    /// Focus `popup` and call `on_dismiss` when it is dismissed or when the focus moves out of it.
     fn open<T: 'static>(
         popup: Entity<MenuPopup>,
-        on_dismiss: impl Fn(&mut T, &mut Context<T>) + 'static,
+        on_dismiss: impl Fn(&mut T, &mut Context<T>) + Copy + 'static,
         window: &mut Window,
         cx: &mut Context<T>,
     ) -> Self {
         let focus = popup.read(cx).focus_handle(cx);
-        let subscription = cx.subscribe(&popup, move |this, _, MenuPopupEvent::Dismiss, cx| {
-            on_dismiss(this, cx);
-            cx.notify();
-        });
+        let subscriptions = [
+            cx.subscribe(&popup, move |this, _, MenuPopupEvent::Dismiss, cx| {
+                on_dismiss(this, cx);
+                cx.notify();
+            }),
+            cx.on_focus_out(&focus, window, move |this, _, _, cx| {
+                on_dismiss(this, cx);
+                cx.notify();
+            }),
+        ];
         window.focus(&focus, cx);
         cx.notify();
         Self {
             popup,
-            _subscription: subscription,
+            _subscriptions: subscriptions,
         }
     }
 }

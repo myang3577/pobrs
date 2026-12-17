@@ -132,6 +132,13 @@ impl TextInput {
         self
     }
 
+    /// Set whether Tab and Shift-Tab can move the focus to the field. It is a Tab stop by default.
+    #[must_use]
+    pub fn tab_stop(mut self, tab_stop: bool) -> Self {
+        self.focus_handle = self.focus_handle.tab_stop(tab_stop);
+        self
+    }
+
     /// The current text.
     #[must_use]
     pub fn text(&self) -> &SharedString {

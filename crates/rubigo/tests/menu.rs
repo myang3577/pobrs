@@ -4,7 +4,7 @@ use gpui::{
     AppContext, ClipboardItem, Context, Entity, Focusable, IntoElement, Modifiers, MouseButton,
     MouseDownEvent, Render, TestAppContext, VisualTestContext, Window, div, point, prelude::*, px,
 };
-use rubigo::{ContextMenu, Menu, MenuItem, TextInput};
+use rubigo::{ContextMenu, FocusNext, FocusPrevious, Menu, MenuItem, TextInput};
 
 struct Harness {
     input: Entity<TextInput>,
@@ -66,6 +66,8 @@ impl Render for Harness {
             .gap(px(8.))
             .w(px(240.))
             .h(px(300.))
+            .on_action(|_: &FocusNext, window, cx| window.focus_next(cx))
+            .on_action(|_: &FocusPrevious, window, cx| window.focus_prev(cx))
             .child(
                 // y: 0..30
                 Menu::new("btn-menu", "Actions", move |_, _| {
@@ -99,6 +101,8 @@ impl Render for Harness {
 fn mount_menu_harness(cx: &mut TestAppContext) -> (Entity<Harness>, &mut VisualTestContext) {
     assert!(cx.update(rubigo::init).is_ok());
     let (view, cx) = cx.add_window_view(Harness::new);
+    // Focus-out events need an active window.
+    cx.update(|window, _| window.activate_window());
     cx.run_until_parked();
     (view, cx)
 }
@@ -212,4 +216,53 @@ fn text_input_context_menu_runs_select_all_copy_cut_and_paste(cx: &mut TestAppCo
     right_click(cx, point(px(40.), px(166.)));
     cx.simulate_keystrokes("end enter");
     assert!(disabled.read_with(cx, |i, _| i.selection().is_empty()));
+}
+
+#[gpui::test]
+fn shift_tab_closes_button_menu_and_moves_focus(cx: &mut TestAppContext) {
+    let (view, cx) = mount_menu_harness(cx);
+    let read_only = view.read_with(cx, |v, _| v.read_only.clone());
+    let read_only_focus = read_only.read_with(cx, Focusable::focus_handle);
+
+    // Shift-Tab from the button wraps to the last tab stop, the read-only field.
+    cx.simulate_click(point(px(40.), px(15.)), Modifiers::default());
+    cx.simulate_keystrokes("shift-tab");
+    assert!(cx.update(|window, _| read_only_focus.is_focused(window)));
+
+    // A click where "First" was does nothing because the menu is closed.
+    cx.simulate_click(point(px(60.), px(46.)), Modifiers::default());
+    assert!(view.read_with(cx, |v, _| v.actions.is_empty()));
+}
+
+#[gpui::test]
+fn tab_closes_text_input_context_menu_and_moves_focus(cx: &mut TestAppContext) {
+    let (view, cx) = mount_menu_harness(cx);
+    let input = view.read_with(cx, |v, _| v.input.clone());
+    let read_only = view.read_with(cx, |v, _| v.read_only.clone());
+    let read_only_focus = read_only.read_with(cx, Focusable::focus_handle);
+    let selection = input.read_with(cx, |i, _| i.selection());
+
+    right_click(cx, point(px(40.), px(90.)));
+    cx.simulate_keystrokes("tab");
+    assert!(cx.update(|window, _| read_only_focus.is_focused(window)));
+
+    // A click where "Select All" was does nothing because the menu is closed.
+    cx.simulate_click(point(px(60.), px(187.)), Modifiers::default());
+    assert_eq!(input.read_with(cx, |i, _| i.selection()), selection);
+}
+
+#[gpui::test]
+fn focus_moving_out_closes_context_menu(cx: &mut TestAppContext) {
+    let (view, cx) = mount_menu_harness(cx);
+    let input = view.read_with(cx, |v, _| v.input.clone());
+    let input_focus = input.read_with(cx, Focusable::focus_handle);
+
+    right_click(cx, point(px(40.), px(50.)));
+    cx.update(|window, cx| window.focus(&input_focus, cx));
+    cx.run_until_parked();
+    assert!(cx.update(|window, _| input_focus.is_focused(window)));
+
+    // A click where "First" was does nothing because the menu is closed.
+    cx.simulate_click(point(px(60.), px(66.)), Modifiers::default());
+    assert!(view.read_with(cx, |v, _| v.actions.is_empty()));
 }
