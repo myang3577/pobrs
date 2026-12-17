@@ -3,11 +3,11 @@
 
 use gpui::{AppContext, Entity, TestAppContext, VisualTestContext};
 use pob_app::{SetKind, TreeSpecRow};
-use pob_desktop::WorkbenchStore;
 use pob_desktop::dialogs::sets::tree_specs::format_spec_row;
 use pob_desktop::dialogs::sets::{ItemSetManagerModal, SetManagerModal, TreeSpecManagerModal};
 use pob_desktop::tabs::tree::ManageTrees;
 use pob_desktop::widgets::sets::BuildSetSelector;
+use pob_desktop::{DesktopApp, WorkbenchStore};
 use pob_fixtures::DesktopFixture;
 
 use crate::{open_shell, write_both_games};
@@ -265,4 +265,31 @@ fn tree_spec_manager_handles_ctrl_m_copy_export_and_import_url(cx: &mut TestAppC
         store.read_with(visual, |s, _| s.build().map(|b| b.sets.tree_specs.len())),
         Some(3)
     );
+}
+
+#[gpui::test]
+fn a_queued_set_edit_makes_new_build_ask_to_save(cx: &mut TestAppContext) {
+    let Ok(fixture) = DesktopFixture::new("sets_queued_edit_guard") else {
+        return;
+    };
+    let data_dir = write_both_games(&fixture);
+    let (app, store, visual) = open_shell(&fixture, data_dir, cx);
+    assert!(!store.read_with(visual, |s, _| s.is_dirty()));
+
+    // The guard must see the set edit while it still waits in the queue.
+    store.update(visual, |s, cx| {
+        s.create_set(
+            SetKind::SkillSet,
+            "Bossing".to_owned(),
+            false,
+            |_, _| {},
+            cx,
+        );
+    });
+    app.update(visual, DesktopApp::request_new_build);
+    assert!(app.read_with(visual, |a, _| a.is_unsaved_prompt_open()));
+
+    app.update(visual, DesktopApp::cancel_pending_guard);
+    visual.run_until_parked();
+    assert_eq!(skill_set_titles(&store, visual), vec!["Default", "Bossing"]);
 }
