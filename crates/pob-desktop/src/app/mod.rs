@@ -2,12 +2,13 @@
 
 mod modals;
 mod status;
+mod tabs;
 
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, Context, Entity, FocusHandle, Focusable, IntoElement, MouseButton, Render,
-    Subscription, Window, div, prelude::*,
+    App, Context, Entity, FocusHandle, Focusable, IntoElement, MouseButton, Render, Subscription,
+    Window, div, prelude::*,
 };
 use pob_core::Game;
 use pob_workbench::settings::{CloseGuard, ClosePrompt};
@@ -20,6 +21,9 @@ use crate::actions::{
 use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
 use crate::sidebar::{SidebarEvent, SidebarView};
 use crate::tabs::TabId;
+use crate::tabs::import::opened_link::{OpenedLinkEvent, OpenedLinkImport};
+use crate::tabs::import::{ImportRequest, ImportTab, ImportTabEvent};
+use crate::tabs::notes::NotesTab;
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
 use crate::workbench::{WorkbenchEvent, WorkbenchStore};
 
@@ -30,6 +34,7 @@ enum PendingGuard {
     QuitApp(ClosePrompt),
     SwitchGame(Game),
     NewBuild(Game),
+    Import(ImportRequest),
 }
 
 /// Registers the global [`Quit`] handler so `Cmd-Q`, `Ctrl-Q`, and the macOS Quit menu item run
@@ -59,6 +64,9 @@ pub struct DesktopApp {
     header: Entity<HeaderView>,
     sidebar: Entity<SidebarView>,
     tree: Entity<TreeTab>,
+    import: Entity<ImportTab>,
+    notes: Entity<NotesTab>,
+    opened_link: Entity<OpenedLinkImport>,
     active_tab: Option<TabId>,
     alloc_mode: u32,
     about_open: bool,
@@ -75,6 +83,9 @@ impl DesktopApp {
         let header = cx.new(|cx| HeaderView::new(store.clone(), window, cx));
         let sidebar = cx.new(|cx| SidebarView::new(store.clone(), window, cx));
         let tree = cx.new(|cx| TreeTab::new(store.clone(), window, cx));
+        let import = cx.new(|cx| ImportTab::new(store.clone(), window, cx));
+        let notes = cx.new(|cx| NotesTab::new(store.clone(), window, cx));
+        let opened_link = cx.new(|cx| OpenedLinkImport::new(store.clone(), window, cx));
         let close_guard = Arc::new(CloseGuard::default());
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
@@ -94,6 +105,17 @@ impl DesktopApp {
             cx.subscribe(&tree, |this, _, event, cx| {
                 this.on_tree_event(event, cx);
             }),
+            cx.subscribe(&import, |this, _, event: &ImportTabEvent, cx| match event {
+                ImportTabEvent::Import(request) => this.request_import(request.clone(), cx),
+            }),
+            cx.subscribe(
+                &opened_link,
+                |this, _, event: &OpenedLinkEvent, cx| match event {
+                    OpenedLinkEvent::Import(request) => this.request_import(request.clone(), cx),
+                },
+            ),
+            cx.observe(&import, |_, _, cx| cx.notify()),
+            cx.observe(&opened_link, |_, _, cx| cx.notify()),
             cx.on_focus_out(&focus_handle, window, |this, _, window, cx| {
                 if window.focused(cx).is_none() {
                     window.focus(&this.focus_handle, cx);
@@ -124,6 +146,9 @@ impl DesktopApp {
             header,
             sidebar,
             tree,
+            import,
+            notes,
+            opened_link,
             active_tab: None,
             alloc_mode: 0,
             about_open: false,
@@ -184,10 +209,14 @@ impl DesktopApp {
         self.about_open
     }
 
-    /// Whether any shell modal dialog is currently open.
+    /// Whether any modal dialog of the shell or a tab is currently open.
     #[must_use]
-    pub const fn has_open_modal(&self) -> bool {
-        self.about_open || self.pending_class_change.is_some() || self.pending_guard.is_some()
+    pub fn has_open_modal(&self, cx: &App) -> bool {
+        self.about_open
+            || self.pending_class_change.is_some()
+            || self.pending_guard.is_some()
+            || self.import.read(cx).has_dialog(cx)
+            || self.opened_link.read(cx).is_open()
     }
 
     /// Requests a guarded game switch (matching clicking the other game button in the header).
@@ -219,7 +248,9 @@ impl DesktopApp {
                 PendingGuard::CloseWindow(prompt) | PendingGuard::QuitApp(prompt) => {
                     prompt.close(false);
                 }
-                PendingGuard::SwitchGame(_) | PendingGuard::NewBuild(_) => {}
+                PendingGuard::SwitchGame(_)
+                | PendingGuard::NewBuild(_)
+                | PendingGuard::Import(_) => {}
             }
             cx.notify();
         }
@@ -294,37 +325,28 @@ impl DesktopApp {
             PendingGuard::NewBuild(game) => {
                 self.store.update(cx, |store, cx| store.new_build(game, cx));
             }
+            PendingGuard::Import(request) => {
+                self.store.update(cx, |store, cx| {
+                    store.import_build(request.code, request.target, request.import_link, cx);
+                });
+            }
         }
-        cx.notify();
-    }
-
-    fn sync_startup_tab(&mut self, cx: &mut Context<Self>) {
-        if self.active_tab.is_some() {
-            return;
-        }
-        let store = self.store.read(cx);
-        let Some(status) = store.status() else {
-            return;
-        };
-        let loaded = status
-            .status
-            .loaded_games
-            .contains(&status.status.active_game);
-        if let Some(tab) = TabId::startup_tab(loaded) {
-            self.select_tab(tab, cx);
-        }
-    }
-
-    fn select_tab(&mut self, tab: TabId, cx: &mut Context<Self>) {
-        self.active_tab = Some(tab);
-        self.sidebar
-            .update(cx, |sidebar, cx| sidebar.set_active_tab(Some(tab), cx));
         cx.notify();
     }
 
     fn on_workbench_event(&mut self, event: WorkbenchEvent, cx: &mut Context<Self>) {
-        if event == WorkbenchEvent::BuildReplaced {
-            self.set_alloc_mode(0, cx);
+        match event {
+            WorkbenchEvent::BuildReplaced => self.set_alloc_mode(0, cx),
+            // Upstream opens the tab of a loaded game (the Tree tab) after an import that it
+            // calculated.
+            WorkbenchEvent::Imported { evaluated: true } => {
+                if let Some(tab) = TabId::startup_tab(true) {
+                    self.select_tab(tab, cx);
+                }
+            }
+            WorkbenchEvent::Imported { evaluated: false }
+            | WorkbenchEvent::Updated
+            | WorkbenchEvent::Saved => {}
         }
         cx.notify();
     }
@@ -390,13 +412,6 @@ impl DesktopApp {
         cx.notify();
     }
 
-    fn render_workspace(&self, cx: &Context<Self>) -> AnyElement {
-        match self.active_tab {
-            Some(TabId::Tree) => self.tree.clone().into_any_element(),
-            None => status::render_status_area(&self.store, cx).into_any_element(),
-        }
-    }
-
     pub(super) fn confirm_class_change(&mut self, connect: bool, cx: &mut Context<Self>) {
         let Some(pending) = self.pending_class_change.take() else {
             return;
@@ -414,19 +429,19 @@ impl DesktopApp {
     }
 
     fn handle_undo(&mut self, _: &Undo, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.has_open_modal() {
+        if !self.has_open_modal(cx) {
             self.store.update(cx, WorkbenchStore::undo);
         }
     }
 
     fn handle_redo(&mut self, _: &Redo, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.has_open_modal() {
+        if !self.has_open_modal(cx) {
             self.store.update(cx, WorkbenchStore::redo);
         }
     }
 
     fn handle_save(&mut self, _: &Save, _: &mut Window, cx: &mut Context<Self>) {
-        if self.has_open_modal() {
+        if self.has_open_modal(cx) {
             return;
         }
         let can_save = self
@@ -446,23 +461,25 @@ impl DesktopApp {
     }
 
     fn handle_select_tab_number(&mut self, number: u8, cx: &mut Context<Self>) {
-        if !self.has_open_modal()
+        if !self.has_open_modal(cx)
             && let Some(tab) = TabId::from_shortcut_number(number)
         {
             self.select_tab(tab, cx);
         }
     }
 
-    fn handle_open_import(&mut self, _: &OpenImport, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.has_open_modal()
+    fn handle_open_import(&mut self, _: &OpenImport, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.has_open_modal(cx)
             && let Some(tab) = TabId::import_tab()
         {
             self.select_tab(tab, cx);
+            let handle = self.import.read(cx).import_focus_handle(cx);
+            window.focus(&handle, cx);
         }
     }
 
     fn handle_close_build(&mut self, _: &CloseBuild, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.has_open_modal() {
+        if !self.has_open_modal(cx) {
             self.request_close_build(cx);
         }
     }
@@ -473,7 +490,7 @@ impl DesktopApp {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !self.has_open_modal() {
+        if !self.has_open_modal(cx) {
             self.sidebar.update(cx, |sidebar, cx| {
                 sidebar.dismiss_popover(cx);
             });
@@ -554,7 +571,7 @@ impl Render for DesktopApp {
                             .min_w_0()
                             .min_h_0()
                             .child(status::render_banners(&self.store, cx))
-                            .child(self.render_workspace(cx)),
+                            .child(self.render_active_tab(cx)),
                     ),
             )
             .child(self.render_modals(cx))

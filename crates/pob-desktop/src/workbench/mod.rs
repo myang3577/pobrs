@@ -4,6 +4,7 @@
 //! or [`WorkbenchStore::run_action`], and run read-only work through [`WorkbenchStore::query`].
 
 mod commands;
+mod imports;
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -55,6 +56,8 @@ pub struct ActionOutcome {
     pub replaces_build: bool,
     /// Whether the active build was saved to disk.
     pub saved: bool,
+    /// Whether the action imported a calculated build. `None` when it imported nothing.
+    pub imported: Option<bool>,
 }
 
 /// Events emitted by [`WorkbenchStore`] after background state updates complete.
@@ -66,6 +69,11 @@ pub enum WorkbenchEvent {
     BuildReplaced,
     /// The active build was saved.
     Saved,
+    /// An import replaced the active build. `evaluated` tells whether it was calculated.
+    Imported {
+        /// Whether game data calculated the imported build.
+        evaluated: bool,
+    },
 }
 
 pub(super) struct OpResult {
@@ -75,6 +83,7 @@ pub(super) struct OpResult {
     pub(super) notice: Option<String>,
     pub(super) replaces_build: bool,
     pub(super) saved: bool,
+    pub(super) imported: Option<bool>,
     pub(super) startup_error: Option<String>,
 }
 
@@ -92,6 +101,8 @@ pub(super) struct PendingOp {
     pub(super) on_complete: Option<OpCallback>,
     pub(super) clear_error: bool,
     pub(super) expected_generation: Option<u64>,
+    /// Whether the operation edits the active build, which makes it dirty.
+    pub(super) build_edit: bool,
 }
 
 /// Central GPUI state entity for `pob-desktop`.
@@ -106,6 +117,7 @@ pub struct WorkbenchStore {
     notice: Option<String>,
     queue: VecDeque<PendingOp>,
     running: bool,
+    running_edit: bool,
     loading_startup: bool,
     active_task: Option<Task<()>>,
 }
@@ -146,6 +158,7 @@ impl WorkbenchStore {
             notice: None,
             queue: VecDeque::new(),
             running: false,
+            running_edit: false,
             loading_startup: false,
             active_task: None,
         }
@@ -208,10 +221,18 @@ impl WorkbenchStore {
         self.notice.as_deref()
     }
 
-    /// Whether the active build has unsaved changes.
+    /// Whether the active build has unsaved changes, including build edits that wait in the queue.
     #[must_use]
     pub fn is_dirty(&self) -> bool {
-        self.build().is_some_and(|build| build.session.is_dirty) || self.workbench.is_dirty()
+        self.build().is_some_and(|build| build.session.is_dirty)
+            || self.workbench.is_dirty()
+            || self.has_pending_edits()
+    }
+
+    /// Whether a build edit runs or waits in the queue.
+    #[must_use]
+    pub fn has_pending_edits(&self) -> bool {
+        self.running_edit || self.queue.iter().any(|op| op.build_edit)
     }
 
     /// Whether a queued mutation or startup task is running.
@@ -332,12 +353,14 @@ impl WorkbenchStore {
                         notice,
                         replaces_build,
                         saved: false,
+                        imported: None,
                         startup_error: None,
                     }))
                 }),
                 on_complete: None,
                 clear_error: true,
                 expected_generation,
+                build_edit: !replaces_build,
             },
             cx,
         );
@@ -349,35 +372,53 @@ impl WorkbenchStore {
         work: impl FnOnce(&Workbench) -> Result<ActionOutcome, WorkbenchError> + Send + 'static,
         cx: &mut Context<Self>,
     ) {
-        self.enqueue(
-            PendingOp {
-                work: Box::new(move |workbench| {
-                    let outcome = work(workbench)?;
-                    let status = match outcome.status {
-                        Some(status) => status,
-                        None => workbench.status()?,
-                    };
-                    let build = match outcome.build {
-                        Some(build) => Some(build),
-                        None => workbench.build_view()?,
-                    };
-                    let ascendancies = read_ascendancies(workbench, status.status.active_game);
-                    Ok(Some(OpResult {
-                        status,
-                        build,
-                        ascendancies,
-                        notice: outcome.notice,
-                        replaces_build: outcome.replaces_build,
-                        saved: outcome.saved,
-                        startup_error: None,
-                    }))
-                }),
-                on_complete: None,
-                clear_error: true,
-                expected_generation: None,
-            },
-            cx,
-        );
+        self.enqueue(Self::action_op(work, None), cx);
+    }
+
+    /// Queues a workbench action like [`Self::run_action`] and calls `on_complete(ok, cx)` when it
+    /// ends. The callback runs inside an update of the store, so it must not update the store.
+    pub fn run_action_then(
+        &mut self,
+        work: impl FnOnce(&Workbench) -> Result<ActionOutcome, WorkbenchError> + Send + 'static,
+        on_complete: impl FnOnce(bool, &mut Context<Self>) + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let callback: OpCallback = Box::new(move |status, cx| on_complete(status.ok, cx));
+        self.enqueue(Self::action_op(work, Some(callback)), cx);
+    }
+
+    fn action_op(
+        work: impl FnOnce(&Workbench) -> Result<ActionOutcome, WorkbenchError> + Send + 'static,
+        on_complete: Option<OpCallback>,
+    ) -> PendingOp {
+        PendingOp {
+            work: Box::new(move |workbench| {
+                let outcome = work(workbench)?;
+                let status = match outcome.status {
+                    Some(status) => status,
+                    None => workbench.status()?,
+                };
+                let build = match outcome.build {
+                    Some(build) => Some(build),
+                    None => workbench.build_view()?,
+                };
+                let ascendancies = read_ascendancies(workbench, status.status.active_game);
+                Ok(Some(OpResult {
+                    status,
+                    build,
+                    ascendancies,
+                    notice: outcome.notice,
+                    replaces_build: outcome.replaces_build,
+                    saved: outcome.saved,
+                    imported: outcome.imported,
+                    startup_error: None,
+                }))
+            }),
+            on_complete,
+            clear_error: true,
+            expected_generation: None,
+            build_edit: false,
+        }
     }
 
     /// Queues startup data loading, last-build restoration, and initial evaluation.
@@ -403,12 +444,14 @@ impl WorkbenchStore {
                         notice: None,
                         replaces_build: true,
                         saved: false,
+                        imported: None,
                         startup_error,
                     }))
                 }),
                 on_complete: Some(Box::new(|_, cx| cx.notify())),
                 clear_error: false,
                 expected_generation: None,
+                build_edit: false,
             },
             cx,
         );
@@ -439,6 +482,7 @@ impl WorkbenchStore {
                 continue;
             }
             self.running = true;
+            self.running_edit = op.build_edit;
             if op.clear_error {
                 self.error = None;
             }
@@ -458,6 +502,7 @@ impl WorkbenchStore {
             return;
         }
         self.running = false;
+        self.running_edit = false;
         self.loading_startup = false;
         self.active_task = None;
         cx.notify();
@@ -486,6 +531,9 @@ impl WorkbenchStore {
                 }
                 if outcome.saved {
                     cx.emit(WorkbenchEvent::Saved);
+                }
+                if let Some(evaluated) = outcome.imported {
+                    cx.emit(WorkbenchEvent::Imported { evaluated });
                 }
                 cx.emit(WorkbenchEvent::Updated);
                 OpStatus {

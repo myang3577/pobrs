@@ -1,0 +1,81 @@
+//! The workspace tabs of [`DesktopApp`]: selection, the startup tab, and imports.
+
+use gpui::{AnyElement, Context, Entity, prelude::*};
+
+use super::{DesktopApp, PendingGuard, status};
+use crate::tabs::TabId;
+use crate::tabs::import::opened_link::OpenedLinkImport;
+use crate::tabs::import::{ImportRequest, ImportTab};
+use crate::tabs::notes::NotesTab;
+
+impl DesktopApp {
+    /// The Import/Export Build tab.
+    #[must_use]
+    pub const fn import_tab(&self) -> &Entity<ImportTab> {
+        &self.import
+    }
+
+    /// The Notes tab.
+    #[must_use]
+    pub const fn notes_tab(&self) -> &Entity<NotesTab> {
+        &self.notes
+    }
+
+    /// The import of links that the operating system sent to the app.
+    #[must_use]
+    pub const fn opened_link(&self) -> &Entity<OpenedLinkImport> {
+        &self.opened_link
+    }
+
+    /// Imports a build. An import to a new build asks about unsaved changes first; upstream asks
+    /// its own question before an import to the active build.
+    pub fn request_import(&mut self, request: ImportRequest, cx: &mut Context<Self>) {
+        if request.target == pob_app::ImportTarget::New && self.store.read(cx).is_dirty() {
+            self.pending_guard = Some(PendingGuard::Import(request));
+            cx.notify();
+            return;
+        }
+        self.store.update(cx, |store, cx| {
+            store.import_build(request.code, request.target, request.import_link, cx);
+        });
+    }
+
+    pub(super) fn sync_startup_tab(&mut self, cx: &mut Context<Self>) {
+        if self.active_tab.is_some() {
+            return;
+        }
+        let store = self.store.read(cx);
+        let Some(status) = store.status() else {
+            return;
+        };
+        let loaded = status
+            .status
+            .loaded_games
+            .contains(&status.status.active_game);
+        if let Some(tab) = TabId::startup_tab(loaded) {
+            self.select_tab(tab, cx);
+        }
+    }
+
+    pub(super) fn select_tab(&mut self, tab: TabId, cx: &mut Context<Self>) {
+        if self.active_tab == Some(TabId::ImportExport) && tab != TabId::ImportExport {
+            self.import.update(cx, ImportTab::leave);
+        }
+        if tab == TabId::Notes && self.active_tab != Some(TabId::Notes) {
+            self.notes.update(cx, NotesTab::request_focus);
+        }
+        self.active_tab = Some(tab);
+        self.sidebar
+            .update(cx, |sidebar, cx| sidebar.set_active_tab(Some(tab), cx));
+        cx.notify();
+    }
+
+    pub(super) fn render_active_tab(&self, cx: &Context<Self>) -> AnyElement {
+        match self.active_tab {
+            Some(TabId::Tree) => self.tree.clone().into_any_element(),
+            Some(TabId::ImportExport) => self.import.clone().into_any_element(),
+            Some(TabId::Notes) => self.notes.clone().into_any_element(),
+            None => status::render_status_area(&self.store, cx).into_any_element(),
+        }
+    }
+}

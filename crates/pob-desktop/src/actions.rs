@@ -5,6 +5,7 @@ use gpui::{App, KeyBinding, actions};
 /// Key context attached to the desktop shell root element.
 pub const SHELL_CONTEXT: &str = "DesktopShell";
 
+/// The shell outside text controls, which have their own undo and their own `?`.
 const NON_TEXT_CONTEXT: &str = "DesktopShell && !TextControl";
 
 actions!(
@@ -46,6 +47,7 @@ actions!(
 /// Register all desktop shell keyboard bindings.
 pub fn bind_keys(cx: &mut App) {
     crate::tabs::tree::bind_keys(cx);
+    crate::tabs::notes::bind_keys(cx);
     let shell = Some(SHELL_CONTEXT);
     let non_text = Some(NON_TEXT_CONTEXT);
 

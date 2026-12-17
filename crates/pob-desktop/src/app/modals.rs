@@ -20,7 +20,7 @@ impl DesktopApp {
         if self.about_open {
             self.about_open = false;
             cx.notify();
-        } else if !self.has_open_modal() {
+        } else if !self.has_open_modal(cx) {
             self.about_open = true;
             cx.notify();
         }
@@ -99,6 +99,17 @@ impl DesktopApp {
                     }),
                 },
             ));
+        }
+
+        if let Some(dialog) = self.import.read(cx).dialog(&self.import.downgrade(), cx) {
+            layer = layer.child(dialog);
+        }
+        if let Some(dialog) = self
+            .opened_link
+            .read(cx)
+            .dialog(&self.opened_link.downgrade(), cx)
+        {
+            layer = layer.child(dialog);
         }
 
         layer

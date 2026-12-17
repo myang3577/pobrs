@@ -51,12 +51,14 @@ impl WorkbenchStore {
                         notice: None,
                         replaces_build: false,
                         saved: false,
+                        imported: None,
                         startup_error: None,
                     }))
                 }),
                 on_complete: None,
                 clear_error: false,
                 expected_generation: Some(expected_generation),
+                build_edit: true,
             },
             cx,
         );
@@ -114,6 +116,7 @@ impl WorkbenchStore {
                         notice: saved.then(|| "Saved build.".to_owned()),
                         replaces_build: false,
                         saved,
+                        imported: None,
                         startup_error: None,
                     }))
                 }),
@@ -122,6 +125,7 @@ impl WorkbenchStore {
                 }),
                 clear_error: true,
                 expected_generation: Some(expected_generation),
+                build_edit: false,
             },
             cx,
         );

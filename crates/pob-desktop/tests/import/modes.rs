@@ -1,0 +1,121 @@
+//! Import modes: a new build, the active build after a warning, and a comparison.
+
+use gpui::TestAppContext;
+use pob_desktop::tabs::import::mode::ImportMode;
+use pob_fixtures::DesktopFixture;
+
+use super::{OTHER_XML, enter_code, notice, open_import, press_enter};
+use pob_desktop::tabs::import::ImportTab;
+use pob_desktop::{DesktopApp, WorkbenchStore};
+
+#[gpui::test]
+fn imports_to_a_new_build_while_the_build_has_no_saved_file(cx: &mut TestAppContext) {
+    let Ok(fixture) = DesktopFixture::new("import_mode_new") else {
+        return;
+    };
+    let (_, _, tab, cx) = open_import(&fixture, cx);
+    let (mode, selected) = tab.read_with(cx, |tab, cx| {
+        (
+            tab.mode(cx),
+            tab.mode_select()
+                .read(cx)
+                .selected_label()
+                .map(str::to_owned),
+        )
+    });
+    assert_eq!(mode, ImportMode::New);
+    assert_eq!(selected.as_deref(), Some("Import to a new build"));
+}
+
+#[gpui::test]
+fn asks_before_an_import_replaces_the_saved_build(cx: &mut TestAppContext) {
+    let Ok(fixture) = DesktopFixture::new("import_mode_active") else {
+        return;
+    };
+    let (_, store, tab, cx) = open_import(&fixture, cx);
+    let saved = store.read_with(cx, |store, _| store.workbench().save_build("Main"));
+    assert!(saved.is_ok());
+    store.update(cx, WorkbenchStore::refresh);
+    cx.run_until_parked();
+    assert_eq!(tab.read_with(cx, ImportTab::mode), ImportMode::Active);
+
+    enter_code(&tab, OTHER_XML, cx);
+    press_enter(&tab, cx);
+    assert!(tab.read_with(cx, |tab, _| tab.is_confirming()));
+    tab.update(cx, |tab, cx| tab.answer_import(false, cx));
+    cx.run_until_parked();
+    let level = store.read_with(cx, |store, _| store.build().map(|b| b.level));
+    assert_eq!(level, Some(1), "Cancel keeps the build");
+
+    press_enter(&tab, cx);
+    tab.update(cx, |tab, cx| tab.answer_import(true, cx));
+    cx.run_until_parked();
+    let (level, name, dirty) = store.read_with(cx, |store, _| {
+        let build = store.build();
+        (
+            build.map(|b| b.level),
+            build.and_then(|b| b.session.active_build_name.clone()),
+            store.is_dirty(),
+        )
+    });
+    assert_eq!(level, Some(42));
+    assert_eq!(name.as_deref(), Some("Main"), "the build keeps its file");
+    assert!(dirty);
+}
+
+#[gpui::test]
+fn adds_a_comparison_without_a_change_of_the_build(cx: &mut TestAppContext) {
+    let Ok(fixture) = DesktopFixture::new("import_mode_compare") else {
+        return;
+    };
+    let (_, store, tab, cx) = open_import(&fixture, cx);
+    let before = store.read_with(cx, |store, _| store.build().map(|b| b.level));
+    tab.update(cx, |tab, cx| tab.choose_mode(ImportMode::Comparison, cx));
+    enter_code(&tab, OTHER_XML, cx);
+    press_enter(&tab, cx);
+
+    let sent = tab.read_with(cx, |tab, _| tab.sender_notice().map(str::to_owned));
+    assert_eq!(
+        sent.as_deref(),
+        Some("Added the imported build to the Compare tab.")
+    );
+    let labels = store.read_with(cx, |store, _| {
+        store.workbench().compare_view().map(|v| v.labels)
+    });
+    assert_eq!(labels.ok(), Some(vec!["Imported comparison".to_owned()]));
+    assert_eq!(
+        store.read_with(cx, |store, _| store.build().map(|b| b.level)),
+        before
+    );
+}
+
+#[gpui::test]
+fn asks_about_unsaved_changes_before_an_import_to_a_new_build(cx: &mut TestAppContext) {
+    let Ok(fixture) = DesktopFixture::new("import_mode_guard") else {
+        return;
+    };
+    let (app, store, tab, cx) = open_import(&fixture, cx);
+    store.update(cx, |store, cx| {
+        store.set_build_header(Some(30), "Marauder".to_owned(), None, None, cx);
+    });
+    cx.run_until_parked();
+
+    enter_code(&tab, OTHER_XML, cx);
+    press_enter(&tab, cx);
+    assert!(app.read_with(cx, |app, _| app.is_unsaved_prompt_open()));
+    app.update(cx, DesktopApp::cancel_pending_guard);
+    cx.run_until_parked();
+    assert_eq!(
+        store.read_with(cx, |store, _| store.build().map(|b| b.level)),
+        Some(30)
+    );
+
+    press_enter(&tab, cx);
+    app.update_in(cx, DesktopApp::discard_pending_guard);
+    cx.run_until_parked();
+    assert_eq!(
+        store.read_with(cx, |store, _| store.build().map(|b| b.level)),
+        Some(42)
+    );
+    assert!(notice(&store, cx).starts_with("Imported PoE 1"));
+}
