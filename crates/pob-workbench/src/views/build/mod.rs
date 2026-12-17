@@ -4,10 +4,10 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use pob_app::{
-    AllocationCounts, AppError, CharacterRuneSlot, FullDpsSkillRow, GameBundle,
-    PassiveTreeAnnotations, SidebarView, SkillChoices, UnifiedCalcOutput, active_spec,
-    build_planner_generated_item_text, character_rune_slots, equipment_slots,
-    passive_tree_annotations, sidebar_view, skill_group_weapon_sets, supported_breakdown_stats,
+    AllocationCounts, AppError, CharacterRuneSlot, GameBundle, PassiveTreeAnnotations, SidebarView,
+    SkillChoices, UnifiedCalcOutput, active_spec, build_planner_generated_item_text,
+    character_rune_slots, equipment_slots, passive_tree_annotations, sidebar_view,
+    skill_group_weapon_sets,
 };
 use pob_core::Game;
 use pob_core::build_xml::{BuildDocument, GemOptions};
@@ -77,18 +77,10 @@ pub struct BuildView {
     pub export_party: bool,
     /// The view state that a save writes.
     pub view_state: ViewStateView,
-    /// Messages about input that the calculation could not use.
-    pub warnings: Vec<String>,
     /// Calculated numeric stats, including non-finite values such as `f64::INFINITY`.
     pub stats: BTreeMap<String, f64>,
-    /// Boolean stats.
-    pub flags: BTreeMap<String, bool>,
     /// Text stats.
     pub strings: BTreeMap<String, String>,
-    /// Calculated output stat keys that support modifier breakdowns for this game.
-    pub supported_breakdown_stats: Vec<String>,
-    /// Contributions of the skills included in Full DPS.
-    pub full_dps_skills: Vec<FullDpsSkillRow>,
     /// Choices of the main skill. `None` when no gem grants it or the build was not calculated.
     pub skill_choices: Option<SkillChoices>,
     /// Minion types of the spectres of the build.
@@ -268,16 +260,9 @@ pub(crate) fn build_view(
         evaluated,
         export_party: doc.export_party(),
         view_state: ViewStateView::of(doc),
-        warnings: output.warnings,
         stats: output.stats,
         character_runes: character_runes(doc, data, &output.flags),
-        flags: output.flags,
         strings: output.strings,
-        supported_breakdown_stats: supported_breakdown_stats(doc.game)
-            .iter()
-            .map(|&stat| stat.to_owned())
-            .collect(),
-        full_dps_skills: output.full_dps_skills,
         skill_choices: output.skill_choices,
         spectres: doc.meta.spectres.clone(),
         beast_companions: doc.meta.beast_companions.clone(),

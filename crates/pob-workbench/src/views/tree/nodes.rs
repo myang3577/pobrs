@@ -1,7 +1,6 @@
 //! Passive node views.
 
-use pob_app::{GameBundle, PassiveAttribute, expansion_socket_max_size};
-use pob_core::Game;
+use pob_app::{GameBundle, PassiveAttribute};
 use pob_core::tree_annotations::NodeGrantedSkill;
 use pob_data_gen::tree::{NodeKind, NodeOverlay, PassiveTreeData, TreeNode, VariantRequirement};
 
@@ -95,14 +94,6 @@ pub struct TreeNodeView {
     /// Ascendancy of a `PoE` 2 Oracle unlock constraint (upstream `unlockConstraint.ascendancy`).
     /// It selects the Oracle tooltip art (`PassiveTreeView:AddNodeName`).
     pub unlock_ascendancy: Option<String>,
-    /// Nodes that a path to this `PoE` 2 node needs allocated first (upstream
-    /// `unlockConstraint.nodes`). The tooltip names the ones that the spec lacks.
-    pub unlock_nodes: Vec<u32>,
-    /// Whether the node is an outer cluster (expansion) jewel socket (`PoE` 1).
-    pub is_expansion_socket: bool,
-    /// Whether a `PoE` 2 notable holds a jewel (upstream `containJewelSocket`). It draws as a
-    /// socket.
-    pub contain_jewel_socket: bool,
     /// The variant of a multiple-choice node that the node needs to show (`PoE` 2).
     pub variant_requirement: Option<VariantRequirement>,
     /// What the user can choose on the node.
@@ -192,10 +183,6 @@ pub fn tree_node_view(tree: &PassiveTreeData, node: &TreeNode, (x, y): (f64, f64
             .unlock_ascendancy
             .clone()
             .filter(|_| !node.unlock_nodes.is_empty()),
-        unlock_nodes: node.unlock_nodes.clone(),
-        is_expansion_socket: tree.game == Game::Poe1
-            && expansion_socket_max_size(node.id).is_some(),
-        contain_jewel_socket: node.contain_jewel_socket,
         variant_requirement: node.variant_requirement,
         choice: None,
     }

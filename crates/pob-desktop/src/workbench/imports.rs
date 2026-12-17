@@ -110,8 +110,6 @@ impl WorkbenchStore {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
-
     use pob_core::Game;
     use pob_workbench::BuildImportSummary;
 
@@ -124,8 +122,6 @@ mod tests {
             ascend_class_name: ascendancy.map(str::to_owned),
             level: 90,
             evaluated,
-            stats: BTreeMap::new(),
-            warnings: Vec::new(),
         }
     }
 

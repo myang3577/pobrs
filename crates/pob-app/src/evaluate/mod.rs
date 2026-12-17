@@ -18,14 +18,13 @@ mod weapon_sets;
 
 use std::collections::BTreeMap;
 
-use pob_core::breakdown::{Breakdowns, FullDpsPart, FullDpsSkillRow, StatBreakdown};
+use pob_core::breakdown::{Breakdowns, FullDpsPart, FullDpsSkillRow};
 use pob_core::build_xml::{BuildDocument, PartyExports, TreeSpec};
 use pob_core::mod_db::ModQueryResult;
 use pob_core::skills::choices::SkillChoices;
 use pob_core::tree_annotations::PassiveTreeAnnotations;
 use pob_core::{
-    CalcLists, CalcMode, CalcPurpose, CalcRequest, CalcWarnings, Game, MINION_STAT_PREFIX,
-    SkillState,
+    CalcLists, CalcPurpose, CalcRequest, CalcWarnings, Game, MINION_STAT_PREFIX, SkillState,
 };
 use pob_data_gen::constants::GameConstants;
 use pob_data_gen::display::DisplayData;
@@ -457,98 +456,6 @@ pub fn jewel_radii(bundle: &GameBundle) -> Vec<JewelRadiusDef> {
         Game::Poe1 => pob_poe1::calc::jewel_radii(),
         Game::Poe2 => pob_poe2::calc::jewel_radii(&bundle.data),
     }
-}
-
-/// Returns the calculated output stat keys that support modifier breakdowns for `game`.
-#[must_use]
-pub const fn supported_breakdown_stats(game: Game) -> &'static [&'static str] {
-    match game {
-        Game::Poe1 => pob_poe1::calc::SUPPORTED_BREAKDOWN_STATS,
-        Game::Poe2 => pob_poe2::calc::SUPPORTED_BREAKDOWN_STATS,
-    }
-}
-
-/// Drops non-finite breakdowns or rows.
-pub(crate) fn sanitize_breakdown(mut breakdown: StatBreakdown) -> Option<StatBreakdown> {
-    let summary_finite = breakdown.final_value.is_finite()
-        && breakdown.base_total.is_finite()
-        && breakdown.inc_total.is_finite()
-        && breakdown.more_mult.is_finite()
-        && breakdown.post_scaling_total.is_finite();
-    if !summary_finite {
-        return None;
-    }
-    breakdown.override_value = breakdown.override_value.filter(|v| v.is_finite());
-    breakdown.entries.retain(|entry| entry.value.is_finite());
-    breakdown
-        .components
-        .retain(|component| component.value.is_finite());
-    Some(breakdown)
-}
-
-/// Calculates the modifier breakdown of one `mainOutput` stat for `doc`.
-///
-/// Returns `Ok(None)` when `stat` is unsupported, absent, or non-finite in the calculation output.
-///
-/// # Errors
-///
-/// Returns the errors of [`evaluate_build`].
-pub fn stat_breakdown(
-    doc: &BuildDocument,
-    bundle: &GameBundle,
-    stat: &str,
-) -> Result<Option<StatBreakdown>, AppError> {
-    stat_breakdown_with(doc, bundle, (CalcMode::Effective, None), stat)
-}
-
-/// Calculates a breakdown as [`stat_breakdown`] does, in `mode`, with the group `calcs_group` and
-/// its Calcs tab choices as the main group, or with the main group when it is `None`.
-fn stat_breakdown_with(
-    doc: &BuildDocument,
-    bundle: &GameBundle,
-    target: (CalcMode, Option<usize>),
-    stat: &str,
-) -> Result<Option<StatBreakdown>, AppError> {
-    let tree = resolve_eval_tree(doc, bundle)?;
-    let breakdown = match &bundle.constants {
-        GameConstants::Poe1(constants) => {
-            let data = pob_poe1::calc::Poe1GameData {
-                tree,
-                data: &bundle.data,
-                constants,
-            };
-            pob_poe1::calc::stat_breakdown_with(doc, &data, target, stat)
-                .map_err(|err| AppError::Calc(err.to_string()))?
-        }
-        GameConstants::Poe2(constants) => {
-            let data = pob_poe2::calc::Poe2GameData {
-                tree,
-                data: &bundle.data,
-                constants,
-                conquest_source: None,
-            };
-            pob_poe2::calc::stat_breakdown_with(doc, &data, target, stat)
-                .map_err(|err| AppError::Calc(err.to_string()))?
-        }
-    };
-    Ok(breakdown.and_then(sanitize_breakdown))
-}
-
-/// Calculates the modifier breakdown of one stat of `doc` with the main skill of `target`, without
-/// changing `doc`.
-///
-/// # Errors
-///
-/// Returns the errors of [`calcs_view`] and [`stat_breakdown`].
-pub fn stat_breakdown_for_target(
-    doc: &BuildDocument,
-    bundle: &GameBundle,
-    stat: &str,
-    target: &CalcsSkillTarget,
-) -> Result<Option<StatBreakdown>, AppError> {
-    resolve_eval_tree(doc, bundle)?;
-    check_target(doc, bundle, target)?;
-    stat_breakdown_with(doc, bundle, (target.mode, target.group_index), stat)
 }
 
 /// Keeps the Full DPS rows whose values are all finite, as JSON has no form for the others.
