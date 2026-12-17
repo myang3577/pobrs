@@ -7,6 +7,7 @@ use pob_app::AppError;
 
 use crate::assets::AssetError;
 use crate::import::DownloadError;
+use crate::library::build_planner::BuildPlannerWriteError;
 
 /// The reason a desktop operation failed.
 #[derive(Debug, thiserror::Error)]
@@ -21,8 +22,8 @@ pub enum WorkbenchError {
     #[error("the app cannot find its resource directory: {0}")]
     ResourceDirectory(String),
     /// The result could not be written to a build planner file.
-    #[error("{0}")]
-    PlannerWrite(String),
+    #[error(transparent)]
+    PlannerWrite(#[from] BuildPlannerWriteError),
     /// The build file could not be read.
     #[error("failed to read {}: {source}", path.display())]
     ReadBuildFile {

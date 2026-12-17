@@ -1,13 +1,16 @@
 //! Build planner commands.
 
 pub(crate) mod notes;
+mod response;
+#[cfg(test)]
+mod tests;
 
 use pob_app::{
     BuildPlannerSets, BuildPlannerText, build_planner_default_dir, build_planner_display_path,
 };
-use pob_workbench::library::build_planner::BuildPlannerWrite;
 use tauri::{AppHandle, Manager, State};
 
+use self::response::{BuildPlannerResponse, loadout_response, single_file_response};
 use crate::{Workbench, run_blocking};
 
 fn default_dir(app: &AppHandle) -> Result<String, String> {
@@ -54,12 +57,13 @@ pub(crate) async fn export_build_planner_file(
     sets: BuildPlannerSets,
     overwrite: bool,
     state: State<'_, Workbench>,
-) -> Result<BuildPlannerWrite, String> {
+) -> Result<BuildPlannerResponse, String> {
     let dir = default_dir(&app)?;
-    run_blocking(state, move |desktop| {
-        desktop.export_build_planner_file(&dir, path, &text, sets, overwrite)
+    let result = run_blocking(state, move |desktop| {
+        Ok(desktop.export_build_planner_file(&dir, path, &text, sets, overwrite))
     })
-    .await
+    .await?;
+    single_file_response(result)
 }
 
 /// Writes the build planner file of each loadout of the active build next to `path`.
@@ -70,12 +74,13 @@ pub(crate) async fn export_build_planner_loadouts(
     text: BuildPlannerText,
     overwrite: bool,
     state: State<'_, Workbench>,
-) -> Result<BuildPlannerWrite, String> {
+) -> Result<BuildPlannerResponse, String> {
     let dir = default_dir(&app)?;
-    run_blocking(state, move |desktop| {
-        desktop.export_build_planner_loadouts(&dir, &path, &text, overwrite)
+    let result = run_blocking(state, move |desktop| {
+        Ok(desktop.export_build_planner_loadouts(&dir, &path, &text, overwrite))
     })
-    .await
+    .await?;
+    loadout_response(result)
 }
 
 /// Opens the directory of `path` in the file manager of the system.

@@ -2,7 +2,8 @@
 
 pub(crate) mod notes;
 
-use std::path::Path;
+use std::io;
+use std::path::{Path, PathBuf};
 
 use pob_app::{
     BuildPlannerFile, BuildPlannerSets, BuildPlannerText, build_planner_display_path,
@@ -24,28 +25,34 @@ pub struct WrittenFile {
 }
 
 /// Result of an export.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[derive(Debug)]
 pub enum BuildPlannerWrite {
     /// Nothing was written, because these files exist and the export does not overwrite.
     Existing {
         /// Files affected by this export.
         files: Vec<WrittenFile>,
     },
-    /// The written files, and a message for each file that could not be written.
+    /// The written files and the failures from files that could not be written.
     Written {
         /// Files affected by this export.
         files: Vec<WrittenFile>,
-        /// Messages for files that could not be written.
-        errors: Vec<String>,
+        /// Failures from files that could not be written.
+        errors: Vec<BuildPlannerWriteError>,
     },
 }
 
-fn file_name(path: &str) -> &str {
-    path.rsplit(['/', '\\']).next().unwrap_or(path)
+/// A failure to write a build planner file.
+#[derive(Debug, thiserror::Error)]
+#[error("failed to write {}: {source}", path.display())]
+pub struct BuildPlannerWriteError {
+    /// Path of the target file.
+    pub path: PathBuf,
+    /// File system error.
+    #[source]
+    pub source: io::Error,
 }
 
-fn write(path: &str, text: &str) -> std::io::Result<()> {
+fn write(path: &str, text: &str) -> io::Result<()> {
     let path = Path::new(path);
     // Best effort, as upstream: a missing directory makes the write fail.
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
@@ -73,10 +80,10 @@ fn write_files(files: &[BuildPlannerFile], overwrite: bool, dir: &str) -> BuildP
     for file in files {
         match write(&file.path, &file.text) {
             Ok(()) => written.push(shown(&file.path)),
-            Err(_) => errors.push(format!(
-                "{}: Couldn't open the file for writing.",
-                file_name(&file.path)
-            )),
+            Err(source) => errors.push(BuildPlannerWriteError {
+                path: PathBuf::from(&file.path),
+                source,
+            }),
         }
     }
     BuildPlannerWrite::Written {
@@ -91,7 +98,7 @@ impl Workbench {
     ///
     /// # Errors
     ///
-    /// Returns an error if the session cannot be read or a required file cannot be written.
+    /// Returns an error if the session cannot be read.
     pub fn build_planner_file_path(
         &self,
         dir: &str,
@@ -115,7 +122,8 @@ impl Workbench {
     ///
     /// # Errors
     ///
-    /// Returns an error if the session cannot be read or a required file cannot be written.
+    /// Returns an error if the session cannot be read, the file cannot be generated, or the file
+    /// cannot be written.
     pub fn export_build_planner_file(
         &self,
         dir: &str,
@@ -126,19 +134,21 @@ impl Workbench {
     ) -> Result<BuildPlannerWrite, WorkbenchError> {
         let file = self.lock()?.build_planner_file(text, sets)?;
         let files = [BuildPlannerFile { path, text: file }];
-        match write_files(&files, overwrite, dir) {
-            BuildPlannerWrite::Written { errors, .. } if !errors.is_empty() => {
-                Err(WorkbenchError::PlannerWrite(errors.join("\n")))
-            }
-            result => Ok(result),
+        let mut result = write_files(&files, overwrite, dir);
+        if let BuildPlannerWrite::Written { errors, .. } = &mut result
+            && let Some(err) = errors.pop()
+        {
+            return Err(err.into());
         }
+        Ok(result)
     }
 
     /// Writes the build planner file of each loadout of the active build next to `path`.
     ///
     /// # Errors
     ///
-    /// Returns an error if the session cannot be read or a required file cannot be written.
+    /// Returns an error if the session cannot be read or the files cannot be generated.
+    /// The result lists any failures to write individual files.
     pub fn export_build_planner_loadouts(
         &self,
         dir: &str,
@@ -146,40 +156,10 @@ impl Workbench {
         text: &BuildPlannerText,
         overwrite: bool,
     ) -> Result<BuildPlannerWrite, WorkbenchError> {
-        let files = self.lock()?.build_planner_loadout_files(text, path);
-        Ok(match files {
-            Ok(files) => write_files(&files, overwrite, dir),
-            Err(err) => BuildPlannerWrite::Written {
-                files: Vec::new(),
-                errors: vec![err.to_string()],
-            },
-        })
+        let files = self.lock()?.build_planner_loadout_files(text, path)?;
+        Ok(write_files(&files, overwrite, dir))
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn existing_files_stop_an_export_that_does_not_overwrite()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let dir = std::env::temp_dir().join(format!("pobrs-build-planner-{}", std::process::id()));
-        let path = dir.join("a.build").to_string_lossy().into_owned();
-        let files = [BuildPlannerFile {
-            path: path.clone(),
-            text: "{}".to_owned(),
-        }];
-        let first = write_files(&files, false, "/none/");
-        assert!(
-            matches!(&first, BuildPlannerWrite::Written { files, errors }
-            if files.len() == 1 && errors.is_empty())
-        );
-        let second = write_files(&files, false, "/none/");
-        assert!(matches!(&second, BuildPlannerWrite::Existing { files } if files[0].path == path));
-        let third = write_files(&files, true, "/none/");
-        assert!(matches!(third, BuildPlannerWrite::Written { .. }));
-        std::fs::remove_dir_all(&dir)?;
-        Ok(())
-    }
-}
+mod tests;
