@@ -5,6 +5,8 @@ mod stats;
 
 /// Calculation and sidebar stat views.
 pub mod breakdown;
+/// Configuration catalog and editor view models.
+pub mod config_tab;
 /// Configuration view types.
 pub mod config_views;
 /// Item pool and display item views and edits.
