@@ -1,5 +1,6 @@
 //! Root desktop shell view: header, sidebar, active workspace area, shortcuts, and close guard.
 
+mod guard;
 mod modals;
 mod status;
 mod tabs;
@@ -10,8 +11,9 @@ use gpui::{
     App, Context, Entity, FocusHandle, Focusable, IntoElement, MouseButton, Render, Subscription,
     Window, div, prelude::*,
 };
-use pob_core::Game;
-use pob_workbench::settings::{CloseGuard, ClosePrompt};
+use pob_workbench::settings::CloseGuard;
+
+use guard::PendingGuard;
 use rubigo::{FocusNext, FocusPrevious, Theme};
 
 use crate::actions::{
@@ -22,20 +24,12 @@ use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
 use crate::sidebar::{SidebarEvent, SidebarView};
 use crate::tabs::TabId;
 use crate::tabs::import::opened_link::{OpenedLinkEvent, OpenedLinkImport};
-use crate::tabs::import::{ImportRequest, ImportTab, ImportTabEvent};
+use crate::tabs::import::{ImportTab, ImportTabEvent};
 use crate::tabs::notes::NotesTab;
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
 use crate::workbench::{WorkbenchEvent, WorkbenchStore};
 
 const DEFAULT_WEAPON_SET_COUNT: u32 = 2;
-
-enum PendingGuard {
-    CloseWindow(ClosePrompt),
-    QuitApp(ClosePrompt),
-    SwitchGame(Game),
-    NewBuild(Game),
-    Import(ImportRequest),
-}
 
 /// Registers the global [`Quit`] handler so `Cmd-Q`, `Ctrl-Q`, and the macOS Quit menu item run
 /// the active shell's unsaved-changes guard regardless of keyboard focus.
@@ -68,6 +62,7 @@ pub struct DesktopApp {
     notes: Entity<NotesTab>,
     opened_link: Entity<OpenedLinkImport>,
     active_tab: Option<TabId>,
+    startup_tab_pending: bool,
     alloc_mode: u32,
     about_open: bool,
     pending_class_change: Option<PendingClassChange>,
@@ -123,23 +118,7 @@ impl DesktopApp {
             }),
         ];
 
-        // Intercept native window close button when the active build has unsaved changes.
-        let app_weak = cx.entity().downgrade();
-        let guard_ref = Arc::clone(&close_guard);
-        let store_ref = store.clone();
-        window.on_window_should_close(cx, move |_, cx| {
-            let workbench = store_ref.read(cx).workbench().clone();
-            if !guard_ref.must_prompt(Some(&workbench)) {
-                return true;
-            }
-            if let Some(prompt) = guard_ref.open_prompt() {
-                let _ = app_weak.update(cx, |this, cx| {
-                    this.pending_guard = Some(PendingGuard::CloseWindow(prompt));
-                    cx.notify();
-                });
-            }
-            false
-        });
+        Self::guard_window_close(&store, &close_guard, window, cx);
 
         let mut app = Self {
             store,
@@ -150,6 +129,7 @@ impl DesktopApp {
             notes,
             opened_link,
             active_tab: None,
+            startup_tab_pending: true,
             alloc_mode: 0,
             about_open: false,
             pending_class_change: None,
@@ -217,121 +197,6 @@ impl DesktopApp {
             || self.pending_guard.is_some()
             || self.import.read(cx).has_dialog(cx)
             || self.opened_link.read(cx).is_open()
-    }
-
-    /// Requests a guarded game switch (matching clicking the other game button in the header).
-    pub fn request_switch_game(&mut self, game: Game, cx: &mut Context<Self>) {
-        if self.store.read(cx).active_game() == game {
-            return;
-        }
-        if self.store.read(cx).is_dirty() {
-            self.pending_guard = Some(PendingGuard::SwitchGame(game));
-            cx.notify();
-            return;
-        }
-        self.store
-            .update(cx, |store, cx| store.switch_game(game, cx));
-    }
-
-    /// Confirms the currently open unsaved-changes dialog with `save = false` (Don't Save).
-    pub fn discard_pending_guard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(pending) = self.pending_guard.take() else {
-            return;
-        };
-        self.complete_guard(pending, window, cx);
-    }
-
-    /// Cancels the currently open unsaved-changes dialog.
-    pub fn cancel_pending_guard(&mut self, cx: &mut Context<Self>) {
-        if let Some(pending) = self.pending_guard.take() {
-            match pending {
-                PendingGuard::CloseWindow(prompt) | PendingGuard::QuitApp(prompt) => {
-                    prompt.close(false);
-                }
-                PendingGuard::SwitchGame(_)
-                | PendingGuard::NewBuild(_)
-                | PendingGuard::Import(_) => {}
-            }
-            cx.notify();
-        }
-    }
-
-    /// Requests a guarded application quit, prompting when the active build has unsaved changes.
-    pub fn request_quit(&mut self, cx: &mut Context<Self>) {
-        let workbench = self.store.read(cx).workbench().clone();
-        if !self.close_guard.must_prompt(Some(&workbench)) {
-            cx.quit();
-            return;
-        }
-        if let Some(prompt) = self.close_guard.open_prompt() {
-            self.pending_guard = Some(PendingGuard::QuitApp(prompt));
-            cx.notify();
-        }
-    }
-
-    /// Requests closing the active build and starting a fresh clean build for the active game.
-    pub fn request_close_build(&mut self, cx: &mut Context<Self>) {
-        let game = self.store.read(cx).active_game();
-        if self.store.read(cx).is_dirty() {
-            self.pending_guard = Some(PendingGuard::NewBuild(game));
-            cx.notify();
-            return;
-        }
-        self.store.update(cx, |store, cx| store.new_build(game, cx));
-    }
-
-    pub(super) fn save_and_complete_guard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let window_handle = window.window_handle();
-        let app_weak = cx.entity().downgrade();
-        self.store.update(cx, |store, cx| {
-            store.save_active_build(
-                Some(move |saved: bool, cx: &mut Context<WorkbenchStore>| {
-                    let _ = window_handle.update(cx, |_, window, cx| {
-                        let _ = app_weak.update(cx, |this, cx| {
-                            if saved {
-                                if let Some(pending) = this.pending_guard.take() {
-                                    this.complete_guard(pending, window, cx);
-                                }
-                            } else {
-                                this.cancel_pending_guard(cx);
-                            }
-                        });
-                    });
-                }),
-                cx,
-            );
-        });
-    }
-
-    fn complete_guard(
-        &mut self,
-        pending: PendingGuard,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        match pending {
-            PendingGuard::CloseWindow(prompt) => {
-                prompt.close(true);
-                window.remove_window();
-            }
-            PendingGuard::QuitApp(prompt) => {
-                prompt.close(true);
-                cx.quit();
-            }
-            PendingGuard::SwitchGame(game) => {
-                self.store
-                    .update(cx, |store, cx| store.switch_game(game, cx));
-            }
-            PendingGuard::NewBuild(game) => {
-                self.store.update(cx, |store, cx| store.new_build(game, cx));
-            }
-            PendingGuard::Import(request) => {
-                self.store.update(cx, |store, cx| {
-                    store.import_build(request.code, request.target, request.import_link, cx);
-                });
-            }
-        }
-        cx.notify();
     }
 
     fn on_workbench_event(&mut self, event: WorkbenchEvent, cx: &mut Context<Self>) {

@@ -1,11 +1,13 @@
 //! Entry point for the `pobrs` GPUI desktop application.
 
+use std::cell::OnceCell;
 use std::io::{self, Write};
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use gpui::{
-    App, AppContext, Bounds, Menu, MenuItem, TaskExt, TitlebarOptions, WindowBounds, WindowOptions,
-    px, size,
+    App, AppContext, AsyncApp, Bounds, Menu, MenuItem, TaskExt, TitlebarOptions, WindowBounds,
+    WindowOptions, px, size,
 };
 use gpui_platform::application;
 use pob_app::build_planner_default_dir;
@@ -75,10 +77,23 @@ fn main() {
 
     let app = application().with_assets(asset_source);
     let received = opened_links.clone();
-    app.on_open_urls(move |urls| received.push(urls));
+    let running_app = Rc::new(OnceCell::<AsyncApp>::new());
+    let callback_app = Rc::clone(&running_app);
+    app.on_open_urls(move |urls| {
+        received.push(urls);
+        if let Some(cx) = callback_app.get() {
+            let app = cx.clone();
+            cx.foreground_executor()
+                .spawn(async move {
+                    app.update(OpenedLinkQueue::notify);
+                })
+                .detach();
+        }
+    });
     app.run(move |cx: &mut App| {
         init_app(cx);
         cx.set_global(OpenedLinkQueue(opened_links));
+        let _ = running_app.set(cx.to_async());
         if let Some(home) = std::env::home_dir() {
             let dir = build_planner_default_dir(&home.to_string_lossy());
             cx.set_global(BuildPlannerDir(dir));

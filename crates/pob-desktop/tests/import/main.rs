@@ -3,8 +3,10 @@
 
 mod build_sharing;
 mod code_box;
+mod form_state;
 mod links;
 mod modes;
+mod pending_edits;
 mod planner;
 #[path = "../support/mod.rs"]
 mod support;
@@ -102,4 +104,15 @@ fn ctrl_i_opens_the_tab_and_focuses_the_import_box(cx: &mut TestAppContext) {
     let area = tab.read_with(visual, |tab, cx| tab.code_box().read(cx).area().clone());
     let focused = visual.update(|window, cx| area.read(cx).focus_handle(cx).is_focused(window));
     assert!(focused, "Ctrl+I puts the focus in the import box");
+}
+
+#[gpui::test]
+fn startup_tab_uses_restored_game_data(cx: &mut TestAppContext) {
+    let Ok(fixture) = DesktopFixture::new("import_startup_loaded") else {
+        return;
+    };
+    let data_dir = write_both_games(&fixture);
+    let (app, store, visual) = open_shell(&fixture, data_dir, cx);
+    assert!(store.read_with(visual, |store, _| store.is_data_loaded(store.active_game())));
+    assert_eq!(active_tab(&app, visual), TabId::startup_tab(true));
 }

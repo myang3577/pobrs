@@ -57,7 +57,13 @@ impl CloseGuard {
     /// Returns whether closing or quitting must ask the user first.
     #[must_use]
     pub fn must_prompt(&self, state: Option<&Workbench>) -> bool {
-        !self.flags.close_confirmed.load(Ordering::SeqCst) && state.is_some_and(Workbench::is_dirty)
+        self.must_prompt_for_dirty(state.is_some_and(Workbench::is_dirty))
+    }
+
+    /// Returns whether the current dirty state requires confirmation.
+    #[must_use]
+    pub fn must_prompt_for_dirty(&self, dirty: bool) -> bool {
+        dirty && !self.flags.close_confirmed.load(Ordering::SeqCst)
     }
 }
 

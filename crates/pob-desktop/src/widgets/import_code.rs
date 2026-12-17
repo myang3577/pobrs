@@ -199,6 +199,7 @@ impl ImportCodeBox {
         self.fetching = false;
         self.input.clone_from(&text);
         self.check = None;
+        self.result = None;
         if !text.is_empty() {
             let query = {
                 let text = text.clone();

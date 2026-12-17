@@ -5,6 +5,7 @@
 
 mod commands;
 mod imports;
+mod sharing;
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -90,6 +91,7 @@ pub(super) struct OpResult {
 pub(super) struct OpStatus {
     pub(super) ok: bool,
     pub(super) saved: bool,
+    pub(super) revision: u64,
 }
 
 pub(super) type OpWork =
@@ -224,9 +226,9 @@ impl WorkbenchStore {
     /// Whether the active build has unsaved changes, including build edits that wait in the queue.
     #[must_use]
     pub fn is_dirty(&self) -> bool {
-        self.build().is_some_and(|build| build.session.is_dirty)
+        self.has_pending_edits()
+            || self.build().is_some_and(|build| build.session.is_dirty)
             || self.workbench.is_dirty()
-            || self.has_pending_edits()
     }
 
     /// Whether a build edit runs or waits in the queue.
@@ -475,6 +477,7 @@ impl WorkbenchStore {
                         OpStatus {
                             ok: false,
                             saved: false,
+                            revision: self.build_revision,
                         },
                         cx,
                     );
@@ -515,7 +518,7 @@ impl WorkbenchStore {
         cx: &mut Context<Self>,
     ) {
         self.loading_startup = false;
-        let status = match result {
+        let (ok, saved) = match result {
             Ok(Some(outcome)) => {
                 self.status = Some(outcome.status);
                 self.build = outcome.build;
@@ -536,27 +539,25 @@ impl WorkbenchStore {
                     cx.emit(WorkbenchEvent::Imported { evaluated });
                 }
                 cx.emit(WorkbenchEvent::Updated);
-                OpStatus {
-                    ok: true,
-                    saved: outcome.saved,
-                }
+                (true, outcome.saved)
             }
-            Ok(None) => OpStatus {
-                ok: true,
-                saved: false,
-            },
+            Ok(None) => (true, false),
             Err(err) => {
                 self.notice = None;
                 self.error = Some(err.to_string());
                 cx.emit(WorkbenchEvent::Updated);
-                OpStatus {
-                    ok: false,
-                    saved: false,
-                }
+                (false, false)
             }
         };
         if let Some(callback) = on_complete {
-            callback(status, cx);
+            callback(
+                OpStatus {
+                    ok,
+                    saved,
+                    revision: self.build_revision,
+                },
+                cx,
+            );
         }
         self.start_next(cx);
     }

@@ -41,10 +41,13 @@ impl DesktopApp {
     }
 
     pub(super) fn sync_startup_tab(&mut self, cx: &mut Context<Self>) {
-        if self.active_tab.is_some() {
+        if !self.startup_tab_pending || self.active_tab.is_some() {
             return;
         }
         let store = self.store.read(cx);
+        if store.is_loading_startup() {
+            return;
+        }
         let Some(status) = store.status() else {
             return;
         };
@@ -52,6 +55,7 @@ impl DesktopApp {
             .status
             .loaded_games
             .contains(&status.status.active_game);
+        self.startup_tab_pending = false;
         if let Some(tab) = TabId::startup_tab(loaded) {
             self.select_tab(tab, cx);
         }

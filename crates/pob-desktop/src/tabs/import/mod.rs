@@ -10,7 +10,7 @@ pub mod planner;
 
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, IntoElement, Render,
-    ScrollHandle, SharedString, Subscription, Task, WeakEntity, Window, div, prelude::*, px,
+    ScrollHandle, SharedString, Subscription, WeakEntity, Window, div, prelude::*, px,
 };
 use pob_app::ImportTarget;
 use pob_core::Game;
@@ -48,10 +48,10 @@ pub struct ImportTab {
     store: Entity<WorkbenchStore>,
     code_field: Entity<TextInput>,
     export: Option<ExportState>,
-    export_task: Option<Task<()>>,
     code_box: Entity<ImportCodeBox>,
     mode_select: Entity<Select>,
     chosen_mode: Option<ImportMode>,
+    submitted_mode: Option<ImportMode>,
     mode_entries_saved: Option<bool>,
     confirming: Option<ImportedCode>,
     sender_notice: Option<SharedString>,
@@ -104,10 +104,10 @@ impl ImportTab {
             store,
             code_field,
             export: None,
-            export_task: None,
             code_box,
             mode_select,
             chosen_mode: None,
+            submitted_mode: None,
             mode_entries_saved: None,
             confirming: None,
             sender_notice: None,
@@ -185,9 +185,15 @@ impl ImportTab {
         self.code_box.read(cx).focus_handle(cx)
     }
 
-    /// Drops a download that runs when the user leaves the tab, so that it does not import.
+    /// Resets the import form and cancels any download when the user leaves the tab.
     pub fn leave(&mut self, cx: &mut Context<Self>) {
-        self.code_box.update(cx, ImportCodeBox::cancel_download);
+        self.code_box.update(cx, |box_, cx| box_.set_text("", cx));
+        self.chosen_mode = None;
+        self.submitted_mode = None;
+        self.confirming = None;
+        self.sender_notice = None;
+        self.sync_mode(cx);
+        cx.notify();
     }
 
     /// The dialogs of the tab `this`, which the shell draws over the whole window.

@@ -23,7 +23,11 @@ impl ImportTab {
     /// The share code that the code box shows: the export of the current build until Copy.
     #[must_use]
     pub fn share_code(&self, cx: &App) -> Option<String> {
-        let revision = self.store.read(cx).build_revision();
+        let store = self.store.read(cx);
+        if store.has_pending_edits() {
+            return None;
+        }
+        let revision = store.build_revision();
         self.export
             .as_ref()
             .filter(|export| export.revision == revision && !export.taken)
@@ -44,33 +48,28 @@ impl ImportTab {
     /// Generates the share code of the build (upstream Generate).
     pub fn generate(&mut self, cx: &mut Context<Self>) {
         self.pick_error = None;
-        let query = self
-            .store
-            .read(cx)
-            .query(pob_workbench::Workbench::export_build, cx);
-        self.export_task = Some(cx.spawn(async move |this, cx| {
-            let result = query.await;
-            let _ = this.update(cx, |this, cx| {
-                match result {
-                    Ok(exported) => {
-                        let revision = this.store.read(cx).build_revision();
+        let tab = cx.weak_entity();
+        self.store.update(cx, |store, cx| {
+            store.export_for_sharing(
+                move |revision, exported, cx| {
+                    let _ = tab.update(cx, |this, cx| {
                         this.export = Some(ExportState {
                             revision,
                             exported,
                             taken: false,
                         });
-                        this.store.update(cx, |store, cx| {
-                            store.set_notice("Exported the active build.", cx);
-                        });
-                    }
-                    Err(err) => this
-                        .store
-                        .update(cx, |store, cx| store.set_error(err.to_string(), cx)),
-                }
-                this.sync_code(cx);
-                cx.notify();
-            });
-        }));
+                        if this.share_code(cx).is_some() {
+                            this.store.update(cx, |store, cx| {
+                                store.set_notice("Exported the active build.", cx);
+                            });
+                        }
+                        this.sync_code(cx);
+                        cx.notify();
+                    });
+                },
+                cx,
+            );
+        });
     }
 
     /// Copies the share code, which empties the code box as upstream.

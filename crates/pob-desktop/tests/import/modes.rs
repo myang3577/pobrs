@@ -119,3 +119,39 @@ fn asks_about_unsaved_changes_before_an_import_to_a_new_build(cx: &mut TestAppCo
     );
     assert!(notice(&store, cx).starts_with("Imported PoE 1"));
 }
+
+#[gpui::test]
+fn saving_in_the_guard_persists_the_original_then_imports_the_new_build(cx: &mut TestAppContext) {
+    let Ok(fixture) = DesktopFixture::new("import_save_guard") else {
+        return;
+    };
+    let (app, store, tab, cx) = open_import(&fixture, cx);
+    assert!(
+        store
+            .read_with(cx, |store, _| store.workbench().save_build("Main"))
+            .is_ok()
+    );
+    store.update(cx, |store, cx| {
+        store.set_build_header(Some(30), "Marauder".to_owned(), None, None, cx);
+    });
+    cx.run_until_parked();
+    tab.update(cx, |tab, cx| tab.choose_mode(ImportMode::New, cx));
+    enter_code(&tab, OTHER_XML, cx);
+    press_enter(&tab, cx);
+    assert!(app.read_with(cx, |app, _| app.is_unsaved_prompt_open()));
+
+    app.update_in(cx, DesktopApp::save_and_complete_guard);
+    cx.run_until_parked();
+    assert!(!app.read_with(cx, |app, _| app.is_unsaved_prompt_open()));
+    assert_eq!(
+        store.read_with(cx, |store, _| store.build().map(|build| build.level)),
+        Some(42)
+    );
+    let saved_level = store.read_with(cx, |store, _| {
+        store
+            .workbench()
+            .load_saved_build("Main")
+            .map(|build| build.level)
+    });
+    assert_eq!(saved_level.ok(), Some(30));
+}

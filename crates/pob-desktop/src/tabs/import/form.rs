@@ -72,7 +72,11 @@ impl ImportTab {
     ) {
         match event {
             ImportCodeEvent::Submit => self.submit_import(cx),
-            ImportCodeEvent::Read(imported) => self.send(imported.clone(), cx),
+            ImportCodeEvent::Read(imported) => {
+                if let Some(mode) = self.submitted_mode.take() {
+                    self.send(imported.clone(), mode, cx);
+                }
+            }
         }
     }
 
@@ -85,18 +89,19 @@ impl ImportTab {
 
     /// Reads the import box, as upstream Import and Enter in the box do.
     pub fn submit_import(&mut self, cx: &mut Context<Self>) {
-        if self.code_box.read(cx).fetching() {
+        if !self.code_box.read(cx).can_import() {
             return;
         }
         self.pick_error = None;
+        self.submitted_mode = Some(self.mode(cx));
         self.code_box.update(cx, ImportCodeBox::read);
         cx.notify();
     }
 
     /// Sends a pasted or downloaded build to the import mode.
-    fn send(&mut self, imported: ImportedCode, cx: &mut Context<Self>) {
+    fn send(&mut self, imported: ImportedCode, mode: ImportMode, cx: &mut Context<Self>) {
         self.sender_notice = None;
-        match self.mode(cx) {
+        match mode {
             ImportMode::Active => self.confirming = Some(imported),
             ImportMode::New => cx.emit(ImportTabEvent::Import(ImportRequest {
                 code: imported.code,

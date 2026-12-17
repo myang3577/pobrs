@@ -19,6 +19,13 @@ pub struct OpenedLinkQueue(pub OpenedLinks);
 
 impl Global for OpenedLinkQueue {}
 
+impl OpenedLinkQueue {
+    /// Notifies windows that the operating system delivered links.
+    pub fn notify(cx: &mut App) {
+        let _ = cx.global_mut::<Self>();
+    }
+}
+
 /// Events of [`OpenedLinkImport`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OpenedLinkEvent {
@@ -39,13 +46,12 @@ enum LinkDialog {
     },
 }
 
-/// Reads the newest waiting protocol link when the app starts and each time its window gets the
-/// focus, and asks before it downloads the build.
+/// Asks before downloading the newest protocol link received at startup or while active.
 pub struct OpenedLinkImport {
     store: Entity<WorkbenchStore>,
     dialog: Option<LinkDialog>,
     task: Option<Task<()>>,
-    _subscription: Subscription,
+    _subscriptions: [Subscription; 2],
 }
 
 impl EventEmitter<OpenedLinkEvent> for OpenedLinkImport {}
@@ -53,7 +59,12 @@ impl EventEmitter<OpenedLinkEvent> for OpenedLinkImport {}
 impl OpenedLinkImport {
     /// Creates the importer and reads a link that opened the app.
     pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let subscription = cx.observe_window_activation(window, |this, window, cx| {
+        let activation = cx.observe_window_activation(window, |this, window, cx| {
+            if window.is_window_active() {
+                this.take(cx);
+            }
+        });
+        let received = cx.observe_global_in::<OpenedLinkQueue>(window, |this, window, cx| {
             if window.is_window_active() {
                 this.take(cx);
             }
@@ -62,7 +73,7 @@ impl OpenedLinkImport {
             store,
             dialog: None,
             task: None,
-            _subscription: subscription,
+            _subscriptions: [activation, received],
         };
         importer.take(cx);
         importer
