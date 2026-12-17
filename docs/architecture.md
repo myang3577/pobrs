@@ -13,7 +13,7 @@ and PoE 2 builds inside one application.
 3. **Decoupled game data**: Compile upstream Lua data into a versioned internal schema so the data
    producer (Lua export sync today, direct GGPK extraction if needed later) is replaceable without
    touching the engine or UI.
-4. **Type-safe desktop shell**: Expose a thin Tauri v2 IPC layer over `pob-app` for the React,
+4. **Type-safe desktop shell**: Expose a thin Tauri v2 IPC layer over `pob-workbench` for the React,
    TypeScript, and Vite frontend.
 
 ## Crate Workspace Layout
@@ -21,7 +21,8 @@ and PoE 2 builds inside one application.
 ```mermaid
 flowchart TD
     UI["ui/ (React + TypeScript + Vite)"] --> TAURI["src-tauri (Tauri v2 IPC)"]
-    TAURI --> APP["crates/pob-app (unified session + game switcher)"]
+    TAURI --> WORKBENCH["crates/pob-workbench (desktop state and views)"]
+    WORKBENCH --> APP["crates/pob-app (unified session + game switcher)"]
     PARITY["crates/pob-parity (diff verifier + scorecards)"] --> APP
     APP --> POE1["crates/pob-poe1 (PoE 1 rules + calc engine)"]
     APP --> POE2["crates/pob-poe2 (PoE 2 rules + calc engine)"]
@@ -45,6 +46,9 @@ flowchart TD
 - **`crates/pob-app`**: Unified application state managing active game context (`Poe1` or `Poe2`),
   open builds, seamless game switching, build import/export, undo history, passive tree editing,
   node power, and summary view models.
+- **`crates/pob-workbench`**: Synchronous desktop API for build views, edits, saved builds, shared
+  items and sets, settings, import, and visual assets. It runs on `pob-app` and lets the desktop
+  shell choose how to schedule work.
 - **`crates/pob-data-gen`**: Deterministic offline compiler that reads pinned upstream
   `PathOfBuilding` and `PathOfBuilding-PoE2` Lua `src/Data/` and `src/TreeData/` tables and emits
   versioned internal data bundles.

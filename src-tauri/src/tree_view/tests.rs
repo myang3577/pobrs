@@ -381,13 +381,10 @@ fn radius_summary(graph: &TreeGraphView) -> Vec<(&str, f64, f64, &str, bool)> {
 
 #[test]
 fn tree_viewport_data_sends_jewel_radii_from_bundle() -> TestResult {
-    let state = crate::tests::test_state();
-    state
-        .lock()?
-        .load_bundle(crate::tests::test_bundle_internal(Game::Poe2)?);
-    let poe2_graph = state
-        .tree_viewport_data(Game::Poe2)?
-        .ok_or("missing PoE 2 tree graph")?;
+    let fixture = crate::tests::DesktopFixture::new("radii")?;
+    let state = crate::tests::workbench(&fixture);
+    state.load_game_data(Game::Poe2, &fixture.write_game_data(Game::Poe2, "data")?)?;
+    let poe2_graph = tree_viewport_data(&state, Game::Poe2)?.ok_or("missing PoE 2 tree graph")?;
     let poe2 = radius_summary(&poe2_graph);
     assert_eq!(poe2.len(), 16);
     assert_eq!(poe2.first(), Some(&("Small", 0.0, 840.0, "#bb6600", false)));
@@ -400,12 +397,8 @@ fn tree_viewport_data_sends_jewel_radii_from_bundle() -> TestResult {
         Some(&("Increased Very Large", 0.0, 1764.0, "#c100ff", true))
     );
 
-    state
-        .lock()?
-        .load_bundle(crate::tests::test_bundle_internal(Game::Poe1)?);
-    let poe1_graph = state
-        .tree_viewport_data(Game::Poe1)?
-        .ok_or("missing PoE 1 tree graph")?;
+    state.load_game_data(Game::Poe1, &fixture.write_game_data(Game::Poe1, "data")?)?;
+    let poe1_graph = tree_viewport_data(&state, Game::Poe1)?.ok_or("missing PoE 1 tree graph")?;
     assert_eq!(
         radius_summary(&poe1_graph),
         [

@@ -7,49 +7,7 @@ use pob_data_gen::tree::{PassiveTreeData, TreeClass};
 use serde::Serialize;
 
 use super::TreeGraphView;
-
-/// A choice that a passive node offers.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
-pub enum NodeChoice {
-    /// The attribute that the node gives (`PoE` 2).
-    Attribute,
-    /// The variant of a multiple-choice variant node (`PoE` 2).
-    Variant {
-        /// The variants, in upstream order.
-        variants: Vec<NodeVariantView>,
-    },
-    /// The class that starts at the node (`PoE` 1).
-    Class {
-        /// Display name.
-        class_name: String,
-    },
-    /// A tattoo or a runegraft (`PoE` 1).
-    Tattoo {
-        /// Position of the tattoos that the node accepts in [`TreeGraphView::tattoo_groups`].
-        group: usize,
-    },
-}
-
-/// A variant of a multiple-choice variant node.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct NodeVariantView {
-    /// Effect ID that the build saves.
-    pub effect_id: u32,
-    /// Display name of the node with the variant.
-    pub name: String,
-    /// Stat lines of the node with the variant.
-    pub stats: Vec<String>,
-}
-
-/// An option of the attribute nodes.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct AttributeOptionView {
-    /// The option.
-    pub attribute: PassiveAttribute,
-    /// Nodes of which one must be allocated to choose the option. Empty when every build can.
-    pub unlocked_by: Vec<u32>,
-}
+use pob_workbench::views::passive_nodes::{AttributeOptionView, NodeChoice, NodeVariantView};
 
 /// The options of the attribute nodes of `tree` that the app knows.
 fn attribute_options(tree: &PassiveTreeData) -> Vec<AttributeOptionView> {

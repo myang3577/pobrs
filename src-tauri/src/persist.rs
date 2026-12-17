@@ -1,4 +1,4 @@
-//! State that survives restarts: saved builds, settings, build files, and the bundled game data.
+//! Saved build and settings commands.
 
 /// Makes the handler of the given commands and of the commands that read and write builds.
 macro_rules! with_build_file_commands {
@@ -41,14 +41,6 @@ pub(crate) mod build_planner;
 pub(crate) mod bundled_data;
 pub(crate) mod close_guard;
 pub(crate) mod saved_builds;
-pub(crate) mod settings;
 pub(crate) mod shared_item_sets;
 pub(crate) mod shared_items;
-#[cfg(test)]
-mod shared_items_tests;
 pub(crate) mod view_state;
-
-#[cfg(test)]
-mod saved_builds_tests;
-#[cfg(test)]
-mod settings_tests;

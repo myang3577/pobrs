@@ -1,14 +1,12 @@
 //! Native confirmation guard when closing a window or quitting with unsaved build changes.
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-
 use tauri::{AppHandle, Manager, RunEvent, Window, WindowEvent};
 use tauri_plugin_dialog::{
     DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult,
 };
 
-use crate::DesktopState;
+use crate::Workbench;
+use pob_workbench::settings::CloseGuard;
 
 /// Menu item ID of the guarded Quit item that replaces the default macOS Quit item.
 const QUIT_MENU_ID: &str = "guarded-quit";
@@ -38,64 +36,9 @@ impl From<MessageDialogResult> for Answer {
     }
 }
 
-#[derive(Debug, Default)]
-struct GuardFlags {
-    close_confirmed: AtomicBool,
-    prompt_open: AtomicBool,
-}
-
-/// Records that the user answered the question about unsaved changes, so the close or exit that
-/// follows does not ask again, and whether the question is open.
-#[derive(Debug, Default)]
-pub(crate) struct CloseGuard {
-    flags: Arc<GuardFlags>,
-}
-
-/// The open question. Dropping it closes the prompt, so a dialog that drops its callback
-/// without a call does not block closing and quitting for good.
-#[derive(Debug)]
-struct PromptLease {
-    flags: Arc<GuardFlags>,
-}
-
-impl PromptLease {
-    /// Records the answer of the prompt and closes it.
-    fn close(self, confirmed: bool) {
-        if confirmed {
-            self.flags.close_confirmed.store(true, Ordering::SeqCst);
-        }
-    }
-}
-
-impl Drop for PromptLease {
-    fn drop(&mut self) {
-        self.flags.prompt_open.store(false, Ordering::SeqCst);
-    }
-}
-
-impl CloseGuard {
-    /// Marks the question open. Returns `None` when it is already open, so a second close
-    /// or quit request does not show a second prompt.
-    fn open_prompt(&self) -> Option<PromptLease> {
-        self.flags
-            .prompt_open
-            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
-            .ok()
-            .map(|_| PromptLease {
-                flags: Arc::clone(&self.flags),
-            })
-    }
-
-    /// Returns whether closing or quitting must ask the user first.
-    pub(crate) fn must_prompt(&self, state: Option<&DesktopState>) -> bool {
-        !self.flags.close_confirmed.load(Ordering::SeqCst)
-            && state.is_some_and(DesktopState::is_dirty)
-    }
-}
-
 /// Returns whether closing or quitting the app must ask the user first.
 fn must_prompt(app: &AppHandle) -> bool {
-    let state = app.try_state::<DesktopState>();
+    let state = app.try_state::<Workbench>();
     app.try_state::<CloseGuard>()
         .is_some_and(|guard| guard.must_prompt(state.as_deref()))
 }
@@ -119,7 +62,7 @@ fn message_dialog(
 /// Saves the build before the app closes. Returns whether the app can close now. A build without
 /// a name stays open, and the UI asks for the name.
 fn save_before_close(app: &AppHandle) -> bool {
-    let Some(state) = app.try_state::<DesktopState>() else {
+    let Some(state) = app.try_state::<Workbench>() else {
         return true;
     };
     match state.save_active_build() {
@@ -131,7 +74,7 @@ fn save_before_close(app: &AppHandle) -> bool {
             false
         }
         Err(message) => {
-            message_dialog(app, message, "The build is not saved").show(|_| {});
+            message_dialog(app, message.to_string(), "The build is not saved").show(|_| {});
             false
         }
     }
@@ -245,72 +188,8 @@ pub(crate) async fn close_app(app: AppHandle) {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::Ordering;
-
+    use super::{Answer, CANCEL, DO_NOT_SAVE, SAVE};
     use tauri_plugin_dialog::MessageDialogResult;
-
-    use super::{Answer, CANCEL, CloseGuard, DO_NOT_SAVE, SAVE};
-    use crate::tests::loaded_state;
-
-    #[test]
-    fn prompts_only_for_a_dirty_build_until_the_close_is_confirmed() -> Result<(), String> {
-        let guard = CloseGuard::default();
-        assert!(!guard.must_prompt(None), "no state means nothing to lose");
-
-        let state = loaded_state().map_err(|err| err.to_string())?;
-        assert!(
-            !guard.must_prompt(Some(&state)),
-            "a clean build closes at once"
-        );
-
-        state.update_notes("Unsaved".to_owned())?;
-        assert!(guard.must_prompt(Some(&state)));
-
-        guard.open_prompt().ok_or("prompt open")?.close(true);
-        assert!(
-            !guard.must_prompt(Some(&state)),
-            "the confirmed exit does not prompt again"
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn opens_one_prompt_at_a_time() -> Result<(), String> {
-        let guard = CloseGuard::default();
-        let lease = guard.open_prompt().ok_or("first prompt")?;
-        assert!(
-            guard.open_prompt().is_none(),
-            "a second request while open shows no prompt"
-        );
-
-        lease.close(false);
-        assert!(!guard.flags.prompt_open.load(Ordering::SeqCst));
-        let lease = guard.open_prompt().ok_or("prompt after cancel")?;
-        lease.close(true);
-        assert!(!guard.must_prompt(None));
-        assert!(guard.flags.close_confirmed.load(Ordering::SeqCst));
-        assert!(!guard.flags.prompt_open.load(Ordering::SeqCst));
-        Ok(())
-    }
-
-    #[test]
-    fn dropping_an_unanswered_prompt_closes_it() -> Result<(), String> {
-        let guard = CloseGuard::default();
-        let lease = guard.open_prompt().ok_or("first prompt")?;
-        assert!(guard.flags.prompt_open.load(Ordering::SeqCst));
-
-        drop(lease);
-        assert!(!guard.flags.prompt_open.load(Ordering::SeqCst));
-        assert!(
-            !guard.flags.close_confirmed.load(Ordering::SeqCst),
-            "a dropped prompt does not close the app"
-        );
-        assert!(
-            guard.open_prompt().is_some(),
-            "the next request prompts again"
-        );
-        Ok(())
-    }
 
     #[test]
     fn only_the_save_and_do_not_save_buttons_close_the_app() {

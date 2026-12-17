@@ -1,50 +1,25 @@
-//! The game data that ships with the app.
+//! Resolve the data location from the application configuration.
 
-use std::fmt::Display;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-/// The game data directory that ships with the app. A `release` has the data in its resource
-/// directory. Any other build uses the exported data of the source checkout.
-pub(crate) fn dir<E: Display>(
-    release: bool,
-    resource_dir: impl FnOnce() -> Result<PathBuf, E>,
-) -> Result<PathBuf, String> {
-    if !release {
-        return Ok(Path::new(env!("CARGO_MANIFEST_DIR")).join("../data"));
+use pob_workbench::WorkbenchError;
+use pob_workbench::bundled_data::{development_data_dir, resource_data_dir};
+use tauri::Manager;
+
+pub(crate) fn dir(app: &tauri::App) -> Result<PathBuf, WorkbenchError> {
+    if app.config().bundle.active {
+        let resources = app
+            .path()
+            .resource_dir()
+            .map_err(|err| WorkbenchError::ResourceDirectory(err.to_string()))?;
+        Ok(resource_data_dir(&resources))
+    } else {
+        Ok(development_data_dir())
     }
-    resource_dir()
-        .map(|dir| dir.join("data"))
-        .map_err(|err| format!("the app cannot find its resource directory: {err}"))
 }
 
 #[cfg(test)]
 mod tests {
-    use std::path::{Path, PathBuf};
-
-    #[test]
-    fn a_release_uses_its_resource_directory() {
-        let dir = super::dir(true, || Ok::<_, String>(PathBuf::from("resources")));
-        assert_eq!(dir, Ok(Path::new("resources").join("data")));
-
-        let missing = super::dir(true, || Err("unknown path"));
-        assert_eq!(
-            missing,
-            Err("the app cannot find its resource directory: unknown path".to_owned())
-        );
-    }
-
-    #[test]
-    fn a_development_build_uses_the_source_checkout_without_the_resource_directory() {
-        let mut asked = false;
-        let dir = super::dir(false, || {
-            asked = true;
-            Err("unknown path")
-        });
-        let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../data");
-        assert_eq!(dir, Ok(checkout));
-        assert!(!asked);
-    }
-
     /// `bundle.active` in a Tauri configuration file.
     fn bundle_active(config: &str) -> Result<Option<bool>, serde_json::Error> {
         let config: serde_json::Value = serde_json::from_str(config)?;

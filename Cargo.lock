@@ -5100,6 +5100,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "pob-workbench"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "pob-app",
+ "pob-core",
+ "pob-data-gen",
+ "pob-fixtures",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "ureq",
+]
+
+[[package]]
 name = "pobrs-desktop"
 version = "0.1.0"
 dependencies = [
@@ -5107,12 +5122,12 @@ dependencies = [
  "pob-core",
  "pob-data-gen",
  "pob-fixtures",
+ "pob-workbench",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
- "ureq",
 ]
 
 [[package]]

@@ -1,11 +1,4 @@
-//! Tauri commands for structured item affix pool queries and affix crafting.
-
-use pob_app::{
-    AffixQuery, AffixSlotPatch, ApplyAffixRequest, CrucibleNode, ItemAffixPool, ItemAffixPreviews,
-};
-use tauri::State;
-
-use crate::{BuildView, DesktopState, run_blocking};
+use pob_workbench::{BuildView, Workbench};
 
 /// Makes the handler of the given commands and of the affix and Crucible crafting commands.
 macro_rules! with_affix_commands {
@@ -34,49 +27,17 @@ macro_rules! with_affix_commands {
 }
 pub(crate) use with_affix_commands;
 
-impl DesktopState {
-    pub(crate) fn available_item_affixes(
-        &self,
-        item_id: u32,
-        query: &AffixQuery,
-    ) -> Result<ItemAffixPool, String> {
-        self.lock()?
-            .available_item_affixes(item_id, query)
-            .map_err(|err| err.to_string())
-    }
-
-    pub(crate) fn apply_item_affix(
-        &self,
-        item_id: u32,
-        request: &ApplyAffixRequest,
-    ) -> Result<BuildView, String> {
-        self.edit(|state| state.apply_item_affix(item_id, request))
-    }
-
-    pub(crate) fn set_item_affix_slot(
-        &self,
-        item_id: u32,
-        patch: &AffixSlotPatch,
-    ) -> Result<BuildView, String> {
-        self.edit(|state| state.set_item_affix_slot(item_id, patch))
-    }
-
-    pub(crate) fn item_affix_previews(
-        &self,
-        item_id: u32,
-        affix_ids: &[String],
-    ) -> Result<ItemAffixPreviews, String> {
-        self.lock()?
-            .item_affix_previews(item_id, affix_ids)
-            .map_err(|err| err.to_string())
-    }
-}
+use crate::run_blocking;
+use pob_app::{
+    AffixQuery, AffixSlotPatch, ApplyAffixRequest, CrucibleNode, ItemAffixPool, ItemAffixPreviews,
+};
+use tauri::State;
 
 #[tauri::command]
 pub(crate) async fn available_item_affixes(
     item_id: u32,
     query: AffixQuery,
-    state: State<'_, DesktopState>,
+    state: State<'_, Workbench>,
 ) -> Result<ItemAffixPool, String> {
     run_blocking(state, move |desktop| {
         desktop.available_item_affixes(item_id, &query)
@@ -88,7 +49,7 @@ pub(crate) async fn available_item_affixes(
 pub(crate) async fn apply_item_affix(
     item_id: u32,
     request: ApplyAffixRequest,
-    state: State<'_, DesktopState>,
+    state: State<'_, Workbench>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
         desktop.apply_item_affix(item_id, &request)
@@ -100,7 +61,7 @@ pub(crate) async fn apply_item_affix(
 pub(crate) async fn set_item_affix_slot(
     item_id: u32,
     patch: AffixSlotPatch,
-    state: State<'_, DesktopState>,
+    state: State<'_, Workbench>,
 ) -> Result<BuildView, String> {
     run_blocking(state, move |desktop| {
         desktop.set_item_affix_slot(item_id, &patch)
@@ -112,7 +73,7 @@ pub(crate) async fn set_item_affix_slot(
 pub(crate) async fn item_affix_previews(
     item_id: u32,
     affix_ids: Vec<String>,
-    state: State<'_, DesktopState>,
+    state: State<'_, Workbench>,
 ) -> Result<ItemAffixPreviews, String> {
     run_blocking(state, move |desktop| {
         desktop.item_affix_previews(item_id, &affix_ids)
@@ -123,29 +84,19 @@ pub(crate) async fn item_affix_previews(
 #[tauri::command]
 pub(crate) async fn crucible_nodes(
     item_id: u32,
-    state: State<'_, DesktopState>,
+    state: State<'_, Workbench>,
 ) -> Result<Vec<CrucibleNode>, String> {
-    run_blocking(state, move |desktop| {
-        desktop
-            .lock()?
-            .crucible_nodes(item_id)
-            .map(|nodes| nodes.map_or_else(Vec::new, Vec::from))
-            .map_err(|err| err.to_string())
-    })
-    .await
+    run_blocking(state, move |desktop| desktop.crucible_nodes(item_id)).await
 }
 
 #[tauri::command]
 pub(crate) async fn crucible_preview(
     item_id: u32,
     selections: [String; 5],
-    state: State<'_, DesktopState>,
+    state: State<'_, Workbench>,
 ) -> Result<String, String> {
     run_blocking(state, move |desktop| {
-        desktop
-            .lock()?
-            .crucible_preview(item_id, &selections)
-            .map_err(|err| err.to_string())
+        desktop.crucible_preview(item_id, &selections)
     })
     .await
 }
@@ -154,13 +105,10 @@ pub(crate) async fn crucible_preview(
 pub(crate) async fn crucible_mod_previews(
     item_id: u32,
     mod_ids: Vec<String>,
-    state: State<'_, DesktopState>,
+    state: State<'_, Workbench>,
 ) -> Result<ItemAffixPreviews, String> {
     run_blocking(state, move |desktop| {
-        desktop
-            .lock()?
-            .crucible_mod_previews(item_id, &mod_ids)
-            .map_err(|err| err.to_string())
+        desktop.crucible_mod_previews(item_id, &mod_ids)
     })
     .await
 }
