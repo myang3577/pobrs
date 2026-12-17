@@ -2,15 +2,15 @@
 
 use gpui::TestAppContext;
 use pob_desktop::tabs::import::mode::ImportMode;
-use pob_fixtures::DesktopFixture;
 
 use super::{OTHER_XML, enter_code, notice, open_import, press_enter};
+use crate::support::new_fixture;
 use pob_desktop::tabs::import::ImportTab;
 use pob_desktop::{DesktopApp, TabId, WorkbenchStore};
 
 #[gpui::test]
 fn imports_to_a_new_build_while_the_build_has_no_saved_file(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_mode_new") else {
+    let Some(fixture) = new_fixture("import_mode_new") else {
         return;
     };
     let (_, _, tab, cx) = open_import(&fixture, cx);
@@ -29,7 +29,7 @@ fn imports_to_a_new_build_while_the_build_has_no_saved_file(cx: &mut TestAppCont
 
 #[gpui::test]
 fn asks_before_an_import_replaces_the_saved_build(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_mode_active") else {
+    let Some(fixture) = new_fixture("import_mode_active") else {
         return;
     };
     let (_, store, tab, cx) = open_import(&fixture, cx);
@@ -65,7 +65,7 @@ fn asks_before_an_import_replaces_the_saved_build(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn adds_a_comparison_without_a_change_of_the_build(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_mode_compare") else {
+    let Some(fixture) = new_fixture("import_mode_compare") else {
         return;
     };
     let (app, store, tab, cx) = open_import(&fixture, cx);
@@ -96,7 +96,7 @@ fn adds_a_comparison_without_a_change_of_the_build(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn asks_about_unsaved_changes_before_an_import_to_a_new_build(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_mode_guard") else {
+    let Some(fixture) = new_fixture("import_mode_guard") else {
         return;
     };
     let (app, store, tab, cx) = open_import(&fixture, cx);
@@ -127,7 +127,7 @@ fn asks_about_unsaved_changes_before_an_import_to_a_new_build(cx: &mut TestAppCo
 
 #[gpui::test]
 fn saving_in_the_guard_persists_the_original_then_imports_the_new_build(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_save_guard") else {
+    let Some(fixture) = new_fixture("import_save_guard") else {
         return;
     };
     let (app, store, tab, cx) = open_import(&fixture, cx);

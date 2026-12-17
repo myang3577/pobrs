@@ -5,9 +5,9 @@ use gpui::{Entity, TestAppContext, VisualTestContext};
 use pob_app::ImportTarget;
 use pob_core::Game;
 use pob_desktop::{DesktopApp, WorkbenchStore};
-use pob_fixtures::DesktopFixture;
 
 use super::{open_shell, write_both_games};
+use crate::support::new_fixture;
 
 const IMPORTED_XML: &str = r#"<PathOfBuilding><Build level="90" className="Marauder"/><Tree activeSpec="1"><Spec classId="1" nodes=""/></Tree></PathOfBuilding>"#;
 
@@ -34,7 +34,7 @@ fn asks(
 
 #[gpui::test]
 fn an_unsaved_import_asks_before_a_game_switch_a_new_build_or_a_close(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("unsaved_import_guard") else {
+    let Some(fixture) = new_fixture("unsaved_import_guard") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -59,7 +59,7 @@ fn an_unsaved_import_asks_before_a_game_switch_a_new_build_or_a_close(cx: &mut T
 
 #[gpui::test]
 fn a_saved_import_and_a_new_build_replace_without_a_question(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("saved_import_guard") else {
+    let Some(fixture) = new_fixture("saved_import_guard") else {
         return;
     };
     let data_dir = write_both_games(&fixture);

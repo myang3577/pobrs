@@ -5,9 +5,9 @@ use std::time::Duration;
 
 use gpui::{Modifiers, TestAppContext, VisualTestContext};
 use pob_desktop::actions::ToggleAbout;
-use pob_fixtures::DesktopFixture;
 
 use super::{open_shell, write_both_games};
+use crate::support::new_fixture;
 
 /// Whether resting the pointer on the button `id` shows the tooltip with the debug selector
 /// `tooltip`: `tooltip-` and its text.
@@ -24,7 +24,7 @@ fn shows_tooltip(id: &'static str, tooltip: &'static str, visual: &mut VisualTes
 
 #[gpui::test]
 fn the_header_and_sidebar_buttons_have_tooltips(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("help_tooltips") else {
+    let Some(fixture) = new_fixture("help_tooltips") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -47,7 +47,7 @@ fn the_header_and_sidebar_buttons_have_tooltips(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn about_lists_every_key_of_the_app(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("help_about") else {
+    let Some(fixture) = new_fixture("help_about") else {
         return;
     };
     let data_dir = write_both_games(&fixture);

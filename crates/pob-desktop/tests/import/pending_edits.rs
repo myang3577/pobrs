@@ -4,9 +4,9 @@ use gpui::{Entity, EntityInputHandler, TestAppContext, VisualTestContext};
 use pob_core::codec::decode_share_code;
 use pob_desktop::tabs::import::ImportTab;
 use pob_desktop::{DesktopApp, WorkbenchStore};
-use pob_fixtures::DesktopFixture;
 
 use super::open_import;
+use crate::support::new_fixture;
 
 fn queue_notes(
     app: &Entity<DesktopApp>,
@@ -23,7 +23,7 @@ fn queue_notes(
 
 #[gpui::test]
 fn close_and_quit_ask_when_a_clean_build_has_queued_notes(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("notes_pending_close") else {
+    let Some(fixture) = new_fixture("notes_pending_close") else {
         return;
     };
     let (app, store, _, cx) = open_import(&fixture, cx);
@@ -53,7 +53,7 @@ fn close_and_quit_ask_when_a_clean_build_has_queued_notes(cx: &mut TestAppContex
 
 #[gpui::test]
 fn generate_includes_notes_queued_before_it(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("export_pending_notes") else {
+    let Some(fixture) = new_fixture("export_pending_notes") else {
         return;
     };
     let (app, store, tab, cx) = open_import(&fixture, cx);
@@ -70,7 +70,7 @@ fn generate_includes_notes_queued_before_it(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn an_edit_queued_after_generate_invalidates_its_code(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("export_stale_revision") else {
+    let Some(fixture) = new_fixture("export_stale_revision") else {
         return;
     };
     let (app, store, tab, cx) = open_import(&fixture, cx);

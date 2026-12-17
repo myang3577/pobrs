@@ -20,7 +20,7 @@ use pob_desktop::{DesktopApp, WorkbenchStore};
 use pob_fixtures::DesktopFixture;
 use rubigo::TextArea;
 
-use support::{open_shell, write_both_games};
+use support::{new_fixture, open_shell, write_both_games};
 
 const NOTES_XML: &str = r#"<PathOfBuilding><Build level="90" className="Marauder"/><Tree activeSpec="1"><Spec classId="1" nodes=""/></Tree><Notes>Leveling notes</Notes></PathOfBuilding>"#;
 
@@ -79,7 +79,7 @@ fn open_notes<'a>(fixture: &DesktopFixture, cx: &'a mut TestAppContext) -> Notes
 
 #[gpui::test]
 fn notes_have_the_focus_when_the_tab_opens(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("notes_focus") else {
+    let Some(fixture) = new_fixture("notes_focus") else {
         return;
     };
     let mut notes = open_notes(&fixture, cx);
@@ -93,7 +93,7 @@ fn notes_have_the_focus_when_the_tab_opens(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn notes_become_part_of_the_build_while_the_user_types(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("notes_live") else {
+    let Some(fixture) = new_fixture("notes_live") else {
         return;
     };
     let mut notes = open_notes(&fixture, cx);
@@ -107,7 +107,7 @@ fn notes_become_part_of_the_build_while_the_user_types(cx: &mut TestAppContext) 
 
 #[gpui::test]
 fn an_import_asks_while_the_build_does_not_have_the_text_yet(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("notes_pending_import") else {
+    let Some(fixture) = new_fixture("notes_pending_import") else {
         return;
     };
     let notes = open_notes(&fixture, cx);
@@ -144,7 +144,7 @@ fn an_import_asks_while_the_build_does_not_have_the_text_yet(cx: &mut TestAppCon
 
 #[gpui::test]
 fn text_typed_during_a_replacement_does_not_go_to_the_new_build(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("notes_replacement") else {
+    let Some(fixture) = new_fixture("notes_replacement") else {
         return;
     };
     let mut notes = open_notes(&fixture, cx);
@@ -166,7 +166,7 @@ fn text_typed_during_a_replacement_does_not_go_to_the_new_build(cx: &mut TestApp
 
 #[gpui::test]
 fn notes_follow_an_undo_of_the_build(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("notes_build_undo") else {
+    let Some(fixture) = new_fixture("notes_build_undo") else {
         return;
     };
     let mut notes = open_notes(&fixture, cx);
@@ -180,7 +180,7 @@ fn notes_follow_an_undo_of_the_build(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn ctrl_keys_and_the_wheel_zoom_between_the_limits_of_upstream(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("notes_zoom") else {
+    let Some(fixture) = new_fixture("notes_zoom") else {
         return;
     };
     let mut notes = open_notes(&fixture, cx);

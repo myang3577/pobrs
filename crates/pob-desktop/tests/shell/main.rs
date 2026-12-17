@@ -19,7 +19,7 @@ use pob_desktop::assets::asset_path;
 use pob_desktop::{DesktopApp, WorkbenchAssets, WorkbenchStore};
 use pob_fixtures::{DesktopFixture, write_desktop_asset};
 use pob_workbench::Workbench;
-pub(crate) use support::{open_shell, write_both_games};
+pub(crate) use support::{new_fixture, open_shell, write_both_games};
 
 pub(crate) fn seed_saved_build(
     fixture: &DesktopFixture,
@@ -55,7 +55,7 @@ pub(crate) fn level_and_history(
 
 #[gpui::test]
 fn background_evaluate_updates_sidebar(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("bg_eval") else {
+    let Some(fixture) = new_fixture("bg_eval") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -78,7 +78,7 @@ fn background_evaluate_updates_sidebar(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn undo_and_redo_through_actions(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("undo_redo") else {
+    let Some(fixture) = new_fixture("undo_redo") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -104,7 +104,7 @@ fn undo_and_redo_through_actions(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn close_guard_asks_when_dirty_and_closes_when_clean(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("close_guard") else {
+    let Some(fixture) = new_fixture("close_guard") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -147,7 +147,7 @@ fn close_guard_asks_when_dirty_and_closes_when_clean(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn game_switch_updates_header_and_sidebar(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("game_switch") else {
+    let Some(fixture) = new_fixture("game_switch") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -194,7 +194,7 @@ fn game_switch_updates_header_and_sidebar(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn last_saved_build_reopens_at_launch(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("reopen_last") else {
+    let Some(fixture) = new_fixture("reopen_last") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -216,7 +216,7 @@ fn last_saved_build_reopens_at_launch(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn about_modal_toggles_through_action(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("about_modal") else {
+    let Some(fixture) = new_fixture("about_modal") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -234,7 +234,7 @@ fn about_modal_toggles_through_action(cx: &mut TestAppContext) {
 
 #[test]
 fn workbench_assets_loads_resolved_asset() {
-    let Ok(fixture) = DesktopFixture::new("assets") else {
+    let Some(fixture) = new_fixture("assets") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -259,7 +259,7 @@ fn workbench_assets_loads_resolved_asset() {
 
 #[gpui::test]
 fn failed_edit_sets_error_banner_and_next_edit_clears_it(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("error_banner") else {
+    let Some(fixture) = new_fixture("error_banner") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -282,7 +282,7 @@ fn failed_edit_sets_error_banner_and_next_edit_clears_it(cx: &mut TestAppContext
 
 #[gpui::test]
 fn save_action_saves_named_build_and_clears_dirty(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("save_action") else {
+    let Some(fixture) = new_fixture("save_action") else {
         return;
     };
     let data_dir = write_both_games(&fixture);

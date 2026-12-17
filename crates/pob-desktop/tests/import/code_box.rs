@@ -1,14 +1,14 @@
 //! The import box tells while the user types if the text is valid, and imports with Enter.
 
 use gpui::TestAppContext;
-use pob_fixtures::DesktopFixture;
 
 use super::{POE1_XML, code_state, enter_code, notice, open_import, press_enter};
+use crate::support::new_fixture;
 use pob_desktop::tabs::import::ImportTab;
 
 #[gpui::test]
 fn tells_while_the_user_types_if_the_text_is_valid(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_box_valid") else {
+    let Some(fixture) = new_fixture("import_box_valid") else {
         return;
     };
     let (_, _, tab, cx) = open_import(&fixture, cx);
@@ -26,7 +26,7 @@ fn tells_while_the_user_types_if_the_text_is_valid(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn does_not_import_text_that_is_not_a_build(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_box_invalid") else {
+    let Some(fixture) = new_fixture("import_box_invalid") else {
         return;
     };
     let (_, _, tab, cx) = open_import(&fixture, cx);
@@ -38,7 +38,7 @@ fn does_not_import_text_that_is_not_a_build(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn typing_checks_the_text_and_enter_imports(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_box_enter") else {
+    let Some(fixture) = new_fixture("import_box_enter") else {
         return;
     };
     let (_, store, tab, cx) = open_import(&fixture, cx);

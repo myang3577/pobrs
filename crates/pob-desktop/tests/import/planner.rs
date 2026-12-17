@@ -9,6 +9,7 @@ use pob_desktop::tabs::import::planner::{BuildPlannerDir, ExportKind, PlannerSec
 use pob_fixtures::DesktopFixture;
 
 use super::{POE2_XML, enter_code, open_import, press_enter};
+use crate::support::new_fixture;
 
 /// A `PoE` 2 build on the Import/Export tab, with the build planner files in `home`.
 fn open_planner<'a>(
@@ -62,7 +63,7 @@ fn confirm_overwrite(planner: &Entity<PlannerSection>, cx: &mut VisualTestContex
 
 #[gpui::test]
 fn exports_the_selected_sets_and_asks_before_it_overwrites(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_planner") else {
+    let Some(fixture) = new_fixture("import_planner") else {
         return;
     };
     let home = fixture.root().join("home");
@@ -96,7 +97,7 @@ fn exports_the_selected_sets_and_asks_before_it_overwrites(cx: &mut TestAppConte
 
 #[gpui::test]
 fn shows_the_full_path_and_exports_every_loadout(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_planner_loadouts") else {
+    let Some(fixture) = new_fixture("import_planner_loadouts") else {
         return;
     };
     let home = fixture.root().join("home");
@@ -123,7 +124,7 @@ fn enter_path(planner: &Entity<PlannerSection>, path: &Path, cx: &mut VisualTest
 
 #[gpui::test]
 fn overwrite_uses_the_original_destination_when_the_path_changes(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("planner_original_path") else {
+    let Some(fixture) = new_fixture("planner_original_path") else {
         return;
     };
     let a = fixture.root().join("a.build");
@@ -150,7 +151,7 @@ fn overwrite_uses_the_original_destination_when_the_path_changes(cx: &mut TestAp
 
 #[gpui::test]
 fn a_truncated_path_is_the_displayed_and_exported_path(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("planner_long_path") else {
+    let Some(fixture) = new_fixture("planner_long_path") else {
         return;
     };
     let directory = fixture.root().join("long".repeat(32));
@@ -177,7 +178,7 @@ fn a_truncated_path_is_the_displayed_and_exported_path(cx: &mut TestAppContext) 
 fn dragging_the_description_grip_resizes_the_field(cx: &mut TestAppContext) {
     use gpui::{Modifiers, MouseButton, point, px};
 
-    let Ok(fixture) = DesktopFixture::new("planner_description_resize") else {
+    let Some(fixture) = new_fixture("planner_description_resize") else {
         return;
     };
     let (_, cx) = open_planner(&fixture, fixture.root(), cx);

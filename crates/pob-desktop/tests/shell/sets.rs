@@ -8,8 +8,8 @@ use pob_desktop::dialogs::sets::{ItemSetManagerModal, SetManagerModal, TreeSpecM
 use pob_desktop::tabs::tree::ManageTrees;
 use pob_desktop::widgets::sets::BuildSetSelector;
 use pob_desktop::{DesktopApp, WorkbenchStore};
-use pob_fixtures::DesktopFixture;
 
+use crate::support::new_fixture;
 use crate::{open_shell, write_both_games};
 
 fn skill_set_titles(store: &Entity<WorkbenchStore>, visual: &VisualTestContext) -> Vec<String> {
@@ -53,7 +53,7 @@ fn formats_tree_spec_manager_rows_with_and_without_older_version() {
 
 #[gpui::test]
 fn set_selector_disables_single_set_and_manages_skill_set_lifecycle(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("sets_skill_lifecycle") else {
+    let Some(fixture) = new_fixture("sets_skill_lifecycle") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -136,7 +136,7 @@ fn set_selector_disables_single_set_and_manages_skill_set_lifecycle(cx: &mut Tes
 
 #[gpui::test]
 fn item_set_manager_shares_and_restores_sets_across_panes(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("sets_shared_items") else {
+    let Some(fixture) = new_fixture("sets_shared_items") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -193,7 +193,7 @@ fn item_set_manager_shares_and_restores_sets_across_panes(cx: &mut TestAppContex
 
 #[gpui::test]
 fn tree_spec_manager_handles_ctrl_m_copy_export_and_import_url(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("sets_tree_specs") else {
+    let Some(fixture) = new_fixture("sets_tree_specs") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -269,7 +269,7 @@ fn tree_spec_manager_handles_ctrl_m_copy_export_and_import_url(cx: &mut TestAppC
 
 #[gpui::test]
 fn a_queued_set_edit_makes_new_build_ask_to_save(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("sets_queued_edit_guard") else {
+    let Some(fixture) = new_fixture("sets_queued_edit_guard") else {
         return;
     };
     let data_dir = write_both_games(&fixture);

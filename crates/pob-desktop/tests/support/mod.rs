@@ -8,6 +8,18 @@ use pob_desktop::{DesktopApp, WorkbenchStore, actions, register_quit_handler};
 use pob_fixtures::DesktopFixture;
 use pob_workbench::Workbench;
 
+/// Creates the fixture `label`. A failure fails the test: callers return early on `None` only
+/// because the lints forbid `expect`.
+pub(crate) fn new_fixture(label: &str) -> Option<DesktopFixture> {
+    let fixture = DesktopFixture::new(label);
+    assert!(
+        fixture.is_ok(),
+        "create the {label} fixture: {:?}",
+        fixture.as_ref().err()
+    );
+    fixture.ok()
+}
+
 pub(crate) fn write_both_games(fixture: &DesktopFixture) -> PathBuf {
     let dir = fixture.root().join("data");
     let poe1 = fixture.write_game_data(Game::Poe1, "data");

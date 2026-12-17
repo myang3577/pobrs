@@ -3,10 +3,10 @@
 use gpui::TestAppContext;
 use pob_app::ImportTarget;
 use pob_desktop::actions::{SelectTab5, SelectTab6};
-use pob_fixtures::DesktopFixture;
 use pob_workbench::views::config_views::CustomModBlockView;
 
 use super::{CONFIG_XML, Config, open_config};
+use crate::support::new_fixture;
 
 fn groups(config: &mut Config<'_>) -> Vec<CustomModBlockView> {
     config.store.read_with(config.cx, |store, _| {
@@ -34,7 +34,7 @@ fn life(config: &mut Config<'_>) -> Option<f64> {
 
 #[gpui::test]
 fn edits_apply_live_and_recalculate(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("config_custom_live") else {
+    let Some(fixture) = new_fixture("config_custom_live") else {
         return;
     };
     let mut config = open_config(&fixture, cx);
@@ -61,7 +61,7 @@ fn edits_apply_live_and_recalculate(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn groups_are_added_renamed_and_deleted(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("config_custom_groups") else {
+    let Some(fixture) = new_fixture("config_custom_groups") else {
         return;
     };
     let mut config = open_config(&fixture, cx);
@@ -96,7 +96,7 @@ fn groups_are_added_renamed_and_deleted(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn the_enable_check_box_shows_the_stat_change_of_a_click(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("config_custom_preview") else {
+    let Some(fixture) = new_fixture("config_custom_preview") else {
         return;
     };
     let mut config = open_config(&fixture, cx);
@@ -116,7 +116,7 @@ fn the_enable_check_box_shows_the_stat_change_of_a_click(cx: &mut TestAppContext
 
 #[gpui::test]
 fn keyboard_focus_on_the_enable_check_box_shows_its_stat_change(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("config_custom_focus") else {
+    let Some(fixture) = new_fixture("config_custom_focus") else {
         return;
     };
     let mut config = open_config(&fixture, cx);
@@ -133,7 +133,7 @@ fn keyboard_focus_on_the_enable_check_box_shows_its_stat_change(cx: &mut TestApp
 
 #[gpui::test]
 fn groups_stay_across_tab_switches_and_reset_for_a_new_build(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("config_custom_scope") else {
+    let Some(fixture) = new_fixture("config_custom_scope") else {
         return;
     };
     let mut config = open_config(&fixture, cx);

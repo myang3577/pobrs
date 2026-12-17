@@ -17,7 +17,7 @@ use pob_desktop::tabs::import::ImportTab;
 use pob_desktop::{DesktopApp, TabId, WorkbenchStore};
 use pob_fixtures::DesktopFixture;
 
-pub(crate) use support::{open_shell, write_both_games};
+pub(crate) use support::{new_fixture, open_shell, write_both_games};
 
 pub(crate) const POE1_XML: &str = r#"<PathOfBuilding><Build level="90" className="Marauder"/><Tree activeSpec="1"><Spec classId="1" nodes=""/></Tree></PathOfBuilding>"#;
 pub(crate) const POE2_XML: &str = r#"<PathOfBuilding2><Build level="90" className="Sorceress"/><Tree activeSpec="1"><Spec classId="1" nodes=""/></Tree><Skills activeSkillSet="1"><SkillSet id="1"/></Skills><Items activeItemSet="1"><ItemSet id="1"/></Items><Config activeConfigSet="1"><ConfigSet id="1"/></Config></PathOfBuilding2>"#;
@@ -77,7 +77,7 @@ pub(crate) fn active_tab(app: &Entity<DesktopApp>, cx: &mut VisualTestContext) -
 
 #[gpui::test]
 fn the_tab_opens_at_start_without_game_data(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_startup") else {
+    let Some(fixture) = new_fixture("import_startup") else {
         return;
     };
     let missing = fixture.root().join("missing");
@@ -96,7 +96,7 @@ fn the_tab_opens_at_start_without_game_data(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn ctrl_i_opens_the_tab_and_focuses_the_import_box(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_ctrl_i") else {
+    let Some(fixture) = new_fixture("import_ctrl_i") else {
         return;
     };
     let (app, _, tab, visual) = open_import(&fixture, cx);
@@ -108,7 +108,7 @@ fn ctrl_i_opens_the_tab_and_focuses_the_import_box(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn startup_tab_uses_restored_game_data(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_startup_loaded") else {
+    let Some(fixture) = new_fixture("import_startup_loaded") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -119,7 +119,7 @@ fn startup_tab_uses_restored_game_data(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_calculated_import_opens_the_tree_tab(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_opens_tree") else {
+    let Some(fixture) = new_fixture("import_opens_tree") else {
         return;
     };
     let (app, _, tab, visual) = open_import(&fixture, cx);
@@ -135,7 +135,7 @@ fn a_calculated_import_opens_the_tree_tab(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn an_import_without_game_data_stays_on_the_tab(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("import_without_data") else {
+    let Some(fixture) = new_fixture("import_without_data") else {
         return;
     };
     let missing = fixture.root().join("missing");

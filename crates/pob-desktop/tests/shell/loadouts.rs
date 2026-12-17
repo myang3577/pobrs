@@ -3,8 +3,8 @@
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use pob_desktop::{DesktopApp, WorkbenchStore};
-use pob_fixtures::DesktopFixture;
 
+use crate::support::new_fixture;
 use crate::{open_shell, write_both_games};
 
 fn loadout_names(store: &Entity<WorkbenchStore>, visual: &VisualTestContext) -> Vec<String> {
@@ -17,7 +17,7 @@ fn loadout_names(store: &Entity<WorkbenchStore>, visual: &VisualTestContext) -> 
 
 #[gpui::test]
 fn loadouts_dropdown_new_copy_rename_and_reorder_work(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("loadouts_crud") else {
+    let Some(fixture) = new_fixture("loadouts_crud") else {
         return;
     };
     let data_dir = write_both_games(&fixture);
@@ -100,7 +100,7 @@ fn loadouts_dropdown_new_copy_rename_and_reorder_work(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn loadouts_activate_delete_and_custom_creation_work(cx: &mut TestAppContext) {
-    let Ok(fixture) = DesktopFixture::new("loadouts_custom") else {
+    let Some(fixture) = new_fixture("loadouts_custom") else {
         return;
     };
     let data_dir = write_both_games(&fixture);

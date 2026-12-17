@@ -26,7 +26,7 @@ use pob_fixtures::{DesktopFixture, complete_game_data, desktop_tree};
 use pob_workbench::BuildView;
 use serde_json::{Value, json};
 
-pub(crate) use support::{open_shell, write_both_games};
+pub(crate) use support::{new_fixture, open_shell, write_both_games};
 
 /// A build with 2 rings, a flask, and an unused ring.
 pub(crate) const ITEMS_XML: &str = r#"<PathOfBuilding>
@@ -74,7 +74,7 @@ pub(crate) fn open_items_with<'a>(
     data: impl FnOnce(&DesktopFixture) -> std::path::PathBuf,
     cx: &'a mut TestAppContext,
 ) -> Option<ItemsShell<'a>> {
-    let fixture = DesktopFixture::new(label).ok()?;
+    let fixture = new_fixture(label)?;
     let data_dir = data(&fixture);
     let (app, store, visual) = open_shell(&fixture, data_dir, cx);
     let input = xml.to_owned();

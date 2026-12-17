@@ -7,7 +7,7 @@ use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, px, size};
 use pob_core::Game;
 use pob_fixtures::DesktopFixture;
 
-use super::test_support::{open_shell, write_both_games};
+use super::test_support::{new_fixture, open_shell, write_both_games};
 use crate::{DesktopApp, WorkbenchStore};
 
 /// An open shell of the size `width` × `height`, with its fixture.
@@ -24,9 +24,7 @@ pub(crate) fn open_test_shell<'a>(
     (width, height): (f32, f32),
     cx: &'a mut TestAppContext,
 ) -> Option<TestShell<'a>> {
-    let fixture = DesktopFixture::new(name);
-    assert!(fixture.is_ok(), "create the {name} build fixture");
-    let fixture = fixture.ok()?;
+    let fixture = new_fixture(name)?;
     let (app, store, cx) = open_shell(&fixture, write_both_games(&fixture), cx);
     cx.simulate_resize(size(px(width), px(height)));
     store.update(cx, |store, cx| store.new_build(Game::Poe1, cx));
