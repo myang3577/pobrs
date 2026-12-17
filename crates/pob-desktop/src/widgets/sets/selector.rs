@@ -20,7 +20,6 @@ use super::set_title;
 use crate::dialogs::sets::{
     ItemSetManagerModal, SetManagerEvent, SetManagerModal, TreeSpecManagerModal,
 };
-use crate::tabs::tree::toolbar::spec_select::spec_list_text;
 use crate::workbench::WorkbenchStore;
 
 enum ActiveManager {
@@ -72,8 +71,7 @@ impl BuildSetSelector {
         let select = cx.new(|cx| {
             let mut control = Select::new(select_id, Vec::new(), cx)
                 .aria_label(aria_label)
-                .placement(SelectPlacement::Below)
-                .compact();
+                .placement(SelectPlacement::Below);
             if kind == SetKind::ItemSet {
                 control = control
                     .closed_tooltip(false)
@@ -200,7 +198,12 @@ impl BuildSetSelector {
         match self.kind {
             SetKind::TreeSpec => (
                 build.sets.tree_specs.iter().map(|s| s.id).collect(),
-                build.sets.tree_specs.iter().map(spec_list_text).collect(),
+                build
+                    .sets
+                    .tree_specs
+                    .iter()
+                    .map(|s| set_title(&s.title).to_owned())
+                    .collect(),
                 build.sets.active_spec,
             ),
             SetKind::ItemSet => (
@@ -277,21 +280,13 @@ impl Render for BuildSetSelector {
             .items_center()
             .gap(px(8.))
             .when(!self.label.is_empty(), |row| {
-                row.child(
-                    div()
-                        .text_size(theme.text.compact)
-                        .text_color(theme.colors.text_muted)
-                        .child(self.label.clone()),
-                )
+                row.child(div().text_size(theme.text.size).child(self.label.clone()))
             })
             .child(div().min_w(px(140.)).child(self.select.clone()))
             .child(
-                Button::new(manage_id, "Manage...")
-                    .compact()
-                    .text_size(theme.text.compact)
-                    .on_click(move |_, _, cx| {
-                        let _ = entity.update(cx, BuildSetSelector::open_manager);
-                    }),
+                Button::new(manage_id, "Manage...").on_click(move |_, _, cx| {
+                    let _ = entity.update(cx, BuildSetSelector::open_manager);
+                }),
             )
             .into_any_element()
     }

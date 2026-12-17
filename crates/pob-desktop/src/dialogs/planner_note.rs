@@ -1,8 +1,8 @@
-//! Reusable `PoE` 2 `BuildPlanner` note editor modal for gems and equipment slots.
+//! Reusable `PoE` 2 `BuildPlanner` note editor modal for gems, items, and equipment slots.
 
 use gpui::{
-    Context, Entity, EventEmitter, IntoElement, ParentElement, Render, Styled, Task, Window, div,
-    prelude::*, px,
+    Context, Entity, EventEmitter, Focusable, IntoElement, ParentElement, Render, Styled, Task,
+    Window, div, prelude::*, px,
 };
 use pob_app::{PlannerNote, PlannerNoteTarget};
 use rubigo::{Button, Modal, TextArea, Theme};
@@ -10,6 +10,7 @@ use rubigo::{Button, Modal, TextArea, Theme};
 use super::note_markup::{
     insert_text_at_selection, render_colour_markup_row, render_font_markup_row,
 };
+use crate::header::point_summary::TextTooltip;
 use crate::workbench::WorkbenchStore;
 
 /// Events emitted by [`PlannerNoteModal`].
@@ -19,7 +20,7 @@ pub enum PlannerNoteEvent {
     Close,
 }
 
-/// Reusable modal for editing a `BuildPlanner` note on a gem or item slot.
+/// Reusable modal for editing a `BuildPlanner` note on a gem, item, or equipment slot.
 pub struct PlannerNoteModal {
     store: Entity<WorkbenchStore>,
     target: PlannerNoteTarget,
@@ -41,6 +42,8 @@ impl PlannerNoteModal {
         cx: &mut Context<Self>,
     ) -> Self {
         let input = cx.new(|cx| TextArea::new(window, cx).aria_label("Note").mono().rows(12));
+        let focus = input.read(cx).focus_handle(cx);
+        window.focus(&focus, cx);
         let target_query = target.clone();
         let query = store
             .read(cx)
@@ -90,6 +93,27 @@ impl Render for PlannerNoteModal {
         let modal_cancel = cx.entity().downgrade();
         let modal_save = cx.entity().downgrade();
         let input = self.input.clone();
+        let empty = self.input.read(cx).text().is_empty();
+
+        let save = div()
+            .debug_selector(|| "planner-note-save".to_owned())
+            .child(
+                Button::new("planner-note-save", "Save").on_click(move |_, _, cx| {
+                    let _ = modal_save.update(cx, Self::save);
+                }),
+            );
+        let save = if empty {
+            div()
+                .id("planner-note-save-tip")
+                .tooltip(|_, cx| {
+                    cx.new(|_| TextTooltip("Save an empty note to remove it.".into()))
+                        .into()
+                })
+                .child(save)
+                .into_any_element()
+        } else {
+            save.into_any_element()
+        };
 
         Modal::new("planner-note-modal", self.title.clone())
             .w(px(640.))
@@ -123,25 +147,35 @@ impl Render for PlannerNoteModal {
             ))
             .when_some(self.generated_text.clone(), |modal, generated| {
                 modal.child(
-                    div().child(
-                        Button::new("planner-note-add-item-text", "Add Item Text")
-                            .compact()
-                            .on_click(move |_, window, cx| {
-                                insert_text_at_selection(&input, &generated, window, cx);
-                            }),
-                    ),
+                    div()
+                        .id("planner-note-add-item-text-tip")
+                        .debug_selector(|| "planner-note-add-item-text".to_owned())
+                        .tooltip(|_, cx| {
+                            cx.new(|_| {
+                                TextTooltip("Insert the generated item text at the caret".into())
+                            })
+                            .into()
+                        })
+                        .child(
+                            Button::new("planner-note-add-item-text", "Add Item Text")
+                                .compact()
+                                .on_click(move |_, window, cx| {
+                                    insert_text_at_selection(&input, &generated, window, cx);
+                                }),
+                        ),
                 )
             })
             .child(self.input.clone())
+            .footer(save)
             .footer(
-                Button::new("planner-note-save", "Save").on_click(move |_, _, cx| {
-                    let _ = modal_save.update(cx, Self::save);
-                }),
-            )
-            .footer(
-                Button::new("planner-note-cancel", "Cancel").on_click(move |_, _, cx| {
-                    let _ = modal_cancel.update(cx, |_, cx| cx.emit(PlannerNoteEvent::Close));
-                }),
+                div()
+                    .debug_selector(|| "planner-note-cancel".to_owned())
+                    .child(Button::new("planner-note-cancel", "Cancel").on_click(
+                        move |_, _, cx| {
+                            let _ =
+                                modal_cancel.update(cx, |_, cx| cx.emit(PlannerNoteEvent::Close));
+                        },
+                    )),
             )
     }
 }

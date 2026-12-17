@@ -1,7 +1,7 @@
 use pob_workbench::Workbench;
 
 use crate::run_blocking;
-use pob_app::{BaseItemOption, RareItemOption, RuneOption, UniqueItemOption};
+use pob_app::{BaseItemOption, CancelToken, RareItemOption, RuneOption, UniqueItemOption};
 use pob_core::Game;
 use tauri::State;
 
@@ -53,7 +53,7 @@ pub(crate) async fn rank_items(
     state: State<'_, Workbench>,
 ) -> Result<Vec<Option<f64>>, String> {
     run_blocking(state, move |desktop| {
-        desktop.rank_items(&stat, texts, slot.as_deref())
+        desktop.rank_items(&stat, texts, slot.as_deref(), &CancelToken::new())
     })
     .await
 }

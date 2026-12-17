@@ -3,7 +3,18 @@
 pub(crate) mod cache;
 #[cfg(test)]
 mod cache_tests;
+pub mod card;
+pub mod clipboard;
+pub mod database;
+#[cfg(test)]
+mod database_tests;
 pub(crate) mod display;
+pub mod pool;
+#[cfg(test)]
+mod pool_tests;
+pub mod slots;
+#[cfg(test)]
+mod slots_tests;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;

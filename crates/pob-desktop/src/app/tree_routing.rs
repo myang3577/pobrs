@@ -5,13 +5,14 @@
 //! is visible, also when the focus is in the header, the sidebar, or nowhere.
 
 use gpui::{
-    Action, AnyElement, App, Context, Div, KeyContext, KeyDownEvent, KeyUpEvent,
+    Action, AnyElement, App, Context, Div, Entity, KeyContext, KeyDownEvent, KeyUpEvent,
     ModifiersChangedEvent, Stateful, Window, prelude::*,
 };
 
 use super::DesktopApp;
 use crate::actions::{SHELL_CONTEXT, in_text_control};
 use crate::tabs::TabId;
+use crate::tabs::items::ITEMS_TAB_CONTEXT;
 use crate::tabs::skills::{PasteSkillGroup, SKILLS_TAB_CONTEXT, ToggleSkillDiffs};
 use crate::tabs::tree::{TREE_TAB_CONTEXT, TreeTab};
 
@@ -37,6 +38,9 @@ impl DesktopApp {
         }
         if self.active_tab == Some(TabId::Configuration) {
             context.add(crate::tabs::config::CONFIG_CONTEXT);
+        }
+        if self.active_tab == Some(TabId::Items) {
+            context.add(ITEMS_TAB_CONTEXT);
         }
         context
     }
@@ -100,16 +104,26 @@ impl DesktopApp {
     }
 }
 
-/// A shell listener that runs `handler` on the Tree tab when no dialog is open.
-fn forward<A: Action>(
-    handler: TreeHandler<A>,
+/// A shell listener that runs `handler` on the tab that `tab` finds when no dialog is open.
+pub(super) fn forward_to<T: 'static, A: Action>(
+    tab: fn(&DesktopApp) -> &Entity<T>,
+    handler: fn(&mut T, &A, &mut Window, &mut Context<T>),
     cx: &mut Context<DesktopApp>,
 ) -> impl Fn(&A, &mut Window, &mut App) + 'static {
     cx.listener(move |this, action: &A, window, cx| {
         if this.has_open_modal(cx) {
             return;
         }
-        this.tree
-            .update(cx, |tree, cx| handler(tree, action, window, cx));
+        tab(this)
+            .clone()
+            .update(cx, |view, cx| handler(view, action, window, cx));
     })
+}
+
+/// A shell listener that runs `handler` on the Tree tab when no dialog is open.
+fn forward<A: Action>(
+    handler: TreeHandler<A>,
+    cx: &mut Context<DesktopApp>,
+) -> impl Fn(&A, &mut Window, &mut App) + 'static {
+    forward_to(|app| &app.tree, handler, cx)
 }

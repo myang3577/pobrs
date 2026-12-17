@@ -43,7 +43,7 @@ impl WorkbenchStore {
     ///
     /// When `work` returns an [`ActionOutcome`], the cached status and build views refresh. With
     /// `error_banner` false, only `on_done` gets the error.
-    fn run_serialized<T: Send + 'static>(
+    pub(super) fn run_serialized<T: Send + 'static>(
         &mut self,
         error_banner: bool,
         expected_generation: Option<u64>,

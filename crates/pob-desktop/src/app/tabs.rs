@@ -7,6 +7,7 @@ use crate::tabs::TabId;
 use crate::tabs::config::ConfigTab;
 use crate::tabs::import::opened_link::OpenedLinkImport;
 use crate::tabs::import::{ImportRequest, ImportTab};
+use crate::tabs::items::ItemsTab;
 use crate::tabs::notes::NotesTab;
 use crate::tabs::skills::SkillsTab;
 
@@ -15,6 +16,12 @@ impl DesktopApp {
     #[must_use]
     pub const fn import_tab(&self) -> &Entity<ImportTab> {
         &self.import
+    }
+
+    /// The Items tab.
+    #[must_use]
+    pub const fn items_tab(&self) -> &Entity<ItemsTab> {
+        &self.items
     }
 
     /// The Notes tab.
@@ -80,14 +87,19 @@ impl DesktopApp {
         if self.active_tab == Some(TabId::Configuration) && tab != TabId::Configuration {
             self.config.update(cx, ConfigTab::leave);
         }
+        if self.active_tab == Some(TabId::Items) && tab != TabId::Items {
+            self.items.update(cx, ItemsTab::leave);
+        }
         // The focus leaves the previous tab, which is no longer drawn, so that the shell
         // shortcuts keep working. Upstream puts the caret in the notes when the Notes tab opens.
         if self.active_tab != Some(tab) {
             self.tab_focus = Some(match tab {
                 TabId::Notes => self.notes.read(cx).area().read(cx).focus_handle(cx),
-                TabId::ImportExport | TabId::Tree | TabId::Skills | TabId::Configuration => {
-                    self.focus_handle.clone()
-                }
+                TabId::ImportExport
+                | TabId::Tree
+                | TabId::Skills
+                | TabId::Items
+                | TabId::Configuration => self.focus_handle.clone(),
             });
         }
         self.active_tab = Some(tab);
@@ -102,6 +114,7 @@ impl DesktopApp {
             Some(TabId::Skills) => self.skills.clone().into_any_element(),
             Some(TabId::ImportExport) => self.import.clone().into_any_element(),
             Some(TabId::Notes) => self.notes.clone().into_any_element(),
+            Some(TabId::Items) => self.items.clone().into_any_element(),
             Some(TabId::Configuration) => self.config.clone().into_any_element(),
             None => status::render_status_area(&self.store, cx).into_any_element(),
         }

@@ -9,6 +9,7 @@ mod imports;
 mod library;
 pub(crate) mod outbox;
 mod queue;
+mod shared_items;
 mod sharing;
 mod skills;
 mod view_state;
@@ -26,6 +27,7 @@ use pob_workbench::{BuildView, Workbench, WorkbenchError};
 pub(crate) use cancel::CancellableTask;
 use commands::read_ascendancies;
 use queue::{OpCallback, OpOutput, OpResult, PendingOp};
+pub use shared_items::SharedItemList;
 
 /// An ascendancy or bloodline read from the active passive tree.
 #[derive(Debug, Clone, PartialEq, Eq)]

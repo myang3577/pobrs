@@ -13,7 +13,11 @@ mod tests;
 
 use crate::WorkbenchError;
 
-use pob_app::{ComparedItem, ItemComparison, ItemCraftPatch, VariantSlot};
+use pob_app::{
+    AppError, ComparedItem, ItemComparison, ItemCraftPatch, VariantSlot,
+    compatible_build_item_slots,
+};
+use pob_core::build_xml::RawItem;
 use pob_core::item::card::ItemCard;
 
 use crate::{BuildView, Workbench};
@@ -53,6 +57,31 @@ impl Workbench {
         self.lock()?
             .migrated_item_text(raw_text)
             .map_err(WorkbenchError::from)
+    }
+
+    /// The slots of `slots` that accept the item `raw_text` in the active build.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no build is open or the session is unavailable.
+    pub fn item_text_slots(
+        &self,
+        raw_text: &str,
+        slots: &[String],
+    ) -> Result<Vec<String>, WorkbenchError> {
+        let state = self.lock()?;
+        let doc = state.active_build().ok_or(AppError::NoActiveBuild)?;
+        let bundle = state.bundle_shared(doc.game);
+        let item = RawItem {
+            text: raw_text.to_owned(),
+            ..RawItem::default()
+        };
+        Ok(compatible_build_item_slots(
+            doc,
+            bundle.as_deref(),
+            &item,
+            slots,
+        ))
     }
 
     /// Adds item text to the active build's item pool.

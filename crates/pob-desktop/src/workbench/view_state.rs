@@ -35,6 +35,18 @@ impl WorkbenchStore {
         );
         cx.notify();
     }
+
+    /// Toggles `show_item_stat_differences` on the active build's view state (`Ctrl+D`).
+    pub fn toggle_item_stat_differences(&mut self, cx: &mut Context<Self>) {
+        let Some(current) = self
+            .build
+            .as_ref()
+            .map(|build| build.view_state.show_item_stat_differences)
+        else {
+            return;
+        };
+        self.set_view_state(ViewStateChange::ItemStatDifferences { show: !current }, cx);
+    }
 }
 
 fn apply_view_state_local(build: &mut BuildView, change: &ViewStateChange) {

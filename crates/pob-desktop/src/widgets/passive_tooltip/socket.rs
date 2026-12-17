@@ -23,6 +23,7 @@ fn render_jewel_card(
 ) -> AnyElement {
     ItemCardView::new(jewel.raw.clone(), card.cloned())
         .manifest(manifest.cloned())
+        .borderless()
         .into_any_element()
 }
 

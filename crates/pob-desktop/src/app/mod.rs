@@ -2,6 +2,7 @@
 
 mod dialogs;
 mod guard;
+mod items_routing;
 mod modals;
 mod shortcuts;
 mod status;
@@ -29,6 +30,7 @@ use crate::tabs::TabId;
 use crate::tabs::config::{ConfigTab, FocusConfigSearch, ToggleConfigDiffs};
 use crate::tabs::import::opened_link::{OpenedLinkEvent, OpenedLinkImport};
 use crate::tabs::import::{ImportTab, ImportTabEvent};
+use crate::tabs::items::ItemsTab;
 use crate::tabs::notes::NotesTab;
 use crate::tabs::skills::SkillsTab;
 use crate::tabs::tree::{TreeTab, TreeTabEvent};
@@ -64,6 +66,7 @@ pub struct DesktopApp {
     sidebar: Entity<SidebarView>,
     tree: Entity<TreeTab>,
     skills: Entity<SkillsTab>,
+    items: Entity<ItemsTab>,
     import: Entity<ImportTab>,
     notes: Entity<NotesTab>,
     config: Entity<ConfigTab>,
@@ -89,6 +92,7 @@ impl DesktopApp {
         let sidebar = cx.new(|cx| SidebarView::new(store.clone(), window, cx));
         let tree = cx.new(|cx| TreeTab::new(store.clone(), window, cx));
         let skills = cx.new(|cx| SkillsTab::new(store.clone(), window, cx));
+        let items = cx.new(|cx| ItemsTab::new(store.clone(), tree.clone(), window, cx));
         let import = cx.new(|cx| ImportTab::new(store.clone(), window, cx));
         let config = cx.new(|cx| ConfigTab::new(store.clone(), window, cx));
         let notes = cx.new(|cx| NotesTab::new(store.clone(), window, cx));
@@ -124,6 +128,7 @@ impl DesktopApp {
             cx.observe(&config, |_, _, cx| cx.notify()),
             cx.observe(&import, |_, _, cx| cx.notify()),
             cx.observe(&skills, |_, _, cx| cx.notify()),
+            cx.observe(&items, |_, _, cx| cx.notify()),
             cx.observe(&opened_link, |_, _, cx| cx.notify()),
             cx.on_focus_out(&focus_handle, window, |this, _, window, cx| {
                 if window.focused(cx).is_none() {
@@ -140,6 +145,7 @@ impl DesktopApp {
             sidebar,
             tree,
             skills,
+            items,
             import,
             notes,
             config,
@@ -224,6 +230,7 @@ impl DesktopApp {
             || self.tree.read(cx).has_open_modal()
             || self.config.read(cx).has_open_modal(cx)
             || self.skills.read(cx).has_open_modal(cx)
+            || self.items.read(cx).has_open_modal(cx)
             || self.import.read(cx).has_dialog(cx)
             || self.opened_link.read(cx).is_open()
     }
@@ -339,12 +346,14 @@ impl Render for DesktopApp {
         if let Some(handle) = self.tab_focus.take() {
             window.defer(cx, move |window, cx| window.focus(&handle, cx));
         }
-        let tree_dialogs = self.tree_dialogs(cx);
+        let mut tree_dialogs = self.tree_dialogs(cx);
+        tree_dialogs.extend(self.items_dialogs(cx));
         let root = div()
             .id("pobrs-shell")
             .key_context(self.key_context())
             .track_focus(&self.focus_handle);
         let root = self.route_tree_events(root, cx);
+        let root = self.route_items_events(root, cx);
         let theme = Theme::get(cx);
         root.flex()
             .flex_col()

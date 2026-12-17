@@ -28,6 +28,7 @@ pub(super) struct Overlays {
     standard_select: Entity<Select>,
     filter_select: Entity<Select>,
     disabled_select: Entity<Select>,
+    undimmed_select: Entity<Select>,
     list: Entity<List>,
     modal_input: Entity<TextInput>,
     modal_select: Entity<Select>,
@@ -42,16 +43,22 @@ impl Overlays {
     pub(super) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let standard_select = Self::build_standard_select(cx);
         let filter_select = Self::build_filter_select(cx);
-        let disabled_select = cx.new(|cx| {
-            Select::new(
-                "gallery-disabled-select",
-                vec![SelectEntry::option("Locked value")],
-                cx,
-            )
-            .selected(Some(0))
-            .disabled(true)
-            .aria_label("Disabled select")
-        });
+        let locked = |id: &'static str, label: &'static str, dim: bool, cx: &mut Context<Self>| {
+            cx.new(|cx| {
+                Select::new(id, vec![SelectEntry::option("Locked value")], cx)
+                    .selected(Some(0))
+                    .disabled(true)
+                    .dim_when_disabled(dim)
+                    .aria_label(label)
+            })
+        };
+        let disabled_select = locked("gallery-disabled-select", "Disabled select", true, cx);
+        let undimmed_select = locked(
+            "gallery-undimmed-select",
+            "Disabled select, not dimmed",
+            false,
+            cx,
+        );
         let list = Self::build_list(cx);
         let modal_input = cx.new(|cx| TextInput::new(window, cx).placeholder("Dialog input"));
         let modal_select = cx.new(|cx| {
@@ -74,6 +81,7 @@ impl Overlays {
             standard_select,
             filter_select,
             disabled_select,
+            undimmed_select,
             list,
             modal_input,
             modal_select,
@@ -247,7 +255,12 @@ impl Render for Overlays {
                     .flex_wrap()
                     .child(select_cell("Standard", &self.standard_select, cx))
                     .child(select_cell("Filterable", &self.filter_select, cx))
-                    .child(select_cell("Disabled", &self.disabled_select, cx)),
+                    .child(select_cell("Disabled", &self.disabled_select, cx))
+                    .child(select_cell(
+                        "Disabled, not dimmed",
+                        &self.undimmed_select,
+                        cx,
+                    )),
             )
             .child(Label::new(self.select_status.clone()).muted());
 
