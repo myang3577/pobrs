@@ -1,8 +1,9 @@
 //! Passive node views.
 
-use pob_app::{GameBundle, PassiveAttribute};
+use pob_app::{GameBundle, PassiveAttribute, expansion_socket_max_size};
+use pob_core::Game;
 use pob_core::tree_annotations::NodeGrantedSkill;
-use pob_data_gen::tree::{NodeKind, NodeOverlay, VariantRequirement};
+use pob_data_gen::tree::{NodeKind, NodeOverlay, PassiveTreeData, TreeNode, VariantRequirement};
 use serde::Serialize;
 
 /// Node class for rendering.
@@ -167,6 +168,56 @@ pub struct AttributeOptionView {
     pub attribute: PassiveAttribute,
     /// Nodes of which one must be allocated to choose the option. Empty when every build can.
     pub unlocked_by: Vec<u32>,
+}
+
+/// The view of `node` of `tree` at the tree position `x`, `y`, without the text checks of
+/// [`add_text_tooltips`] and without a choice.
+#[must_use]
+pub fn tree_node_view(tree: &PassiveTreeData, node: &TreeNode, (x, y): (f64, f64)) -> TreeNodeView {
+    let mastery_effects = node
+        .mastery_effect_ids
+        .iter()
+        .filter_map(|&effect_id| {
+            tree.mastery_effect_stats(effect_id)
+                .map(|stats| MasteryEffectView {
+                    id: effect_id,
+                    stats: stats.to_vec(),
+                    unsupported_lines: Vec::new(),
+                })
+        })
+        .collect();
+    TreeNodeView {
+        id: node.id,
+        name: node.name.clone(),
+        x,
+        y,
+        kind: node.kind.into(),
+        ascendancy: node.ascendancy_name.is_some(),
+        ascendancy_name: node.ascendancy_name.clone(),
+        stats: node.stats.clone(),
+        unsupported_lines: Vec::new(),
+        granted_skills: Vec::new(),
+        mastery_effects,
+        recipe: node.recipe.clone(),
+        icon: node.icon.clone(),
+        inactive_icon: node.inactive_icon.clone(),
+        active_icon: node.active_icon.clone(),
+        active_effect_image: node.active_effect_image.clone(),
+        node_overlay: node.node_overlay.clone(),
+        connection_art: node.connection_art.clone(),
+        reminder_text: node.reminder_text.clone(),
+        flavour_text: node.flavour_text.clone(),
+        unlock_ascendancy: node
+            .unlock_ascendancy
+            .clone()
+            .filter(|_| !node.unlock_nodes.is_empty()),
+        unlock_nodes: node.unlock_nodes.clone(),
+        is_expansion_socket: tree.game == Game::Poe1
+            && expansion_socket_max_size(node.id).is_some(),
+        contain_jewel_socket: node.contain_jewel_socket,
+        variant_requirement: node.variant_requirement,
+        choice: None,
+    }
 }
 
 /// Adds the unsupported lines and the granted skills of `nodes` and of their mastery effects.

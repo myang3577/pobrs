@@ -5443,6 +5443,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "pob-tree-model"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "pob-app",
+ "pob-core",
+ "pob-data-gen",
+ "pob-fixtures",
+ "regex",
+ "rustc-hash",
+ "serde_json",
+]
+
+[[package]]
 name = "pob-workbench"
 version = "0.1.0"
 dependencies = [
@@ -5465,6 +5479,7 @@ dependencies = [
  "pob-core",
  "pob-data-gen",
  "pob-fixtures",
+ "pob-tree-model",
  "pob-workbench",
  "serde",
  "serde_json",

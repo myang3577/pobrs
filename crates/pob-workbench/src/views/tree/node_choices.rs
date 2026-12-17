@@ -6,8 +6,8 @@ use pob_data_gen::game_data::TattooDef;
 use pob_data_gen::tree::{PassiveTreeData, TreeClass};
 use serde::Serialize;
 
-use super::TreeGraphView;
-use pob_workbench::views::passive_nodes::{AttributeOptionView, NodeChoice, NodeVariantView};
+use super::TreeNodeViews;
+use super::nodes::{AttributeOptionView, NodeChoice, NodeVariantView};
 
 /// The options of the attribute nodes of `tree` that the app knows.
 fn attribute_options(tree: &PassiveTreeData) -> Vec<AttributeOptionView> {
@@ -53,14 +53,14 @@ fn starting_class(tree: &PassiveTreeData, node_id: u32) -> Option<&TreeClass> {
         .find(|class| class.start_node == Some(node_id))
 }
 
-/// Adds the choices of the nodes of `tree` to its `graph`.
+/// Adds the choices of the nodes of `tree` to `views`.
 pub(super) fn add_node_choices(
-    graph: &mut TreeGraphView,
+    views: &mut TreeNodeViews,
     tree: &PassiveTreeData,
     bundle: &GameBundle,
 ) {
-    graph.attribute_options = attribute_options(tree);
-    for view in &mut graph.nodes {
+    views.attribute_options = attribute_options(tree);
+    for view in &mut views.nodes {
         let Some(node) = tree.node(view.id) else {
             continue;
         };
@@ -92,7 +92,7 @@ pub(super) fn add_node_choices(
         if tattoos.is_empty() {
             continue;
         }
-        let groups = &mut graph.tattoo_groups;
+        let groups = &mut views.tattoo_groups;
         let group = groups
             .iter()
             .position(|known| *known == tattoos)

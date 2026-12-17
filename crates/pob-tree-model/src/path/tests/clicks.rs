@@ -1,0 +1,134 @@
+//! Node clicks and the rules of the global nodes in a weapon set.
+
+use super::{chain_graph, kinds_graph, set};
+use crate::layout::{NodeKind, TreeGraph};
+use crate::overlay::{WeaponSet, WeaponSetNodes};
+use crate::path::{GlobalNodeBlock, NodeClick, PathFinder};
+
+/// 1 - 10 (a node of `kind`), 3 - 10, and 7 with no edge.
+fn global_graph(kind: NodeKind) -> TreeGraph {
+    kinds_graph(
+        &[
+            (1, NodeKind::Normal),
+            (3, NodeKind::Normal),
+            (7, NodeKind::Normal),
+            (10, kind),
+        ],
+        &[(1, 10), (3, 10)],
+    )
+}
+
+/// The block of a click on node 10 in `mode`.
+fn block(
+    graph: &TreeGraph,
+    allocated: &[u32],
+    sets: &WeaponSetNodes,
+    mode: Option<WeaponSet>,
+) -> Option<GlobalNodeBlock> {
+    let allocated = set(allocated);
+    PathFinder::new(graph, &allocated, sets).global_block(10, mode)
+}
+
+fn blocked(warning: &str, tip: &str) -> GlobalNodeBlock {
+    GlobalNodeBlock {
+        warning: warning.to_owned(),
+        tip: tip.to_owned(),
+    }
+}
+
+#[test]
+fn blocks_a_global_node_in_a_weapon_set() {
+    let keystone = global_graph(NodeKind::Keystone);
+    let none = WeaponSetNodes::default();
+    let set1 = Some(WeaponSet::First);
+    assert_eq!(
+        block(&keystone, &[1], &none, set1),
+        Some(blocked(
+            "Cannot allocate keystones while weapon set 1 is selected",
+            "Tip: Switch to main tree (Alt+scroll) to allocate keystones",
+        ))
+    );
+    let notable = global_graph(NodeKind::Notable);
+    assert_eq!(block(&notable, &[1], &none, set1), None);
+    // No path reaches the keystone from 7.
+    assert_eq!(block(&keystone, &[7], &none, set1), None);
+}
+
+#[test]
+fn blocks_a_global_node_next_to_the_nodes_of_a_weapon_set() {
+    let sets = WeaponSetNodes {
+        first: set(&[3]),
+        ..WeaponSetNodes::default()
+    };
+    assert_eq!(
+        block(&global_graph(NodeKind::Socket), &[1, 3], &sets, None),
+        Some(blocked(
+            "Cannot allocate jewel sockets - connected to weapon set nodes",
+            "Tip: Deallocate weapon set nodes in the connection path to allow allocation",
+        ))
+    );
+    assert_eq!(
+        block(&global_graph(NodeKind::Keystone), &[1, 7], &sets, None),
+        None
+    );
+}
+
+#[test]
+fn keeps_an_allocated_main_tree_global_node_from_a_weapon_set() {
+    let keystone = global_graph(NodeKind::Keystone);
+    let none = WeaponSetNodes::default();
+    assert_eq!(
+        block(&keystone, &[10], &none, Some(WeaponSet::Second)),
+        Some(blocked(
+            "Cannot deallocate global keystones from weapon set 2",
+            "Tip: Switch to main tree (Alt+scroll) to deallocate keystones",
+        ))
+    );
+    assert_eq!(block(&keystone, &[10], &none, None), None);
+    let set2 = WeaponSetNodes {
+        second: set(&[10]),
+        ..WeaponSetNodes::default()
+    };
+    assert_eq!(
+        block(&keystone, &[10], &set2, Some(WeaponSet::Second)),
+        None
+    );
+}
+
+#[test]
+fn allocates_a_keystone_from_the_main_tree_only() {
+    let graph = kinds_graph(
+        &[(1, NodeKind::Start), (10, NodeKind::Keystone)],
+        &[(1, 10)],
+    );
+    let (allocated, sets) = (set(&[1]), WeaponSetNodes::default());
+    let finder = PathFinder::new(&graph, &allocated, &sets);
+    // A path reaches the keystone in the weapon set, so only the rule stops the click.
+    assert_eq!(finder.path_in(10, Some(WeaponSet::First)), Some(vec![10]));
+    assert_eq!(finder.click(10, Some(WeaponSet::First), None), None);
+    assert_eq!(finder.click(10, None, None), Some(NodeClick::Toggle(10)));
+}
+
+#[test]
+fn allocates_a_path_or_the_trace_that_ends_at_the_node() {
+    let graph = chain_graph();
+    let (allocated, sets) = (set(&[1]), WeaponSetNodes::default());
+    let finder = PathFinder::new(&graph, &allocated, &sets);
+    assert_eq!(
+        finder.click(4, None, None),
+        Some(NodeClick::AllocatePath(vec![2, 3, 4]))
+    );
+    assert_eq!(finder.click(2, None, None), Some(NodeClick::Toggle(2)));
+    assert_eq!(finder.click(1, None, None), Some(NodeClick::Toggle(1)));
+    assert_eq!(finder.click(9, None, None), None);
+    let trace = [2, 3, 4, 7];
+    assert_eq!(
+        finder.click(7, None, Some(&trace)),
+        Some(NodeClick::AllocatePath(trace.to_vec()))
+    );
+    // A trace that ends elsewhere does not change the click.
+    assert_eq!(
+        finder.click(3, None, Some(&trace)),
+        Some(NodeClick::AllocatePath(vec![2, 3]))
+    );
+}

@@ -8,7 +8,7 @@ use pob_core::build_xml::BuildDocument;
 use pob_data_gen::tree::{PassiveTreeData, TreeGroup, TreeNode, node_position};
 use serde::Serialize;
 
-use super::passive_nodes::{TreeNodeView, add_text_tooltips};
+use super::nodes::{TreeNodeView, add_text_tooltips};
 
 /// Build-specific cluster jewel nodes and edges for the active `PoE` 1 spec.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]

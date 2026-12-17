@@ -2,21 +2,30 @@ use pob_app::{GameBundle, PassiveAttribute};
 use pob_core::Game;
 use serde_json::json;
 
-use super::{NodeChoice, tree_viewport_data};
-use crate::tests::{DesktopFixture, test_bundle_internal};
-use pob_workbench::edit::tree_choices::TreeChoice;
-use pob_workbench::views::override_views::NodeOverrideView;
+use super::nodes::NodeChoice;
+use super::{TreeNodeViews, tree_node_views};
+use crate::Workbench;
+use crate::edit::tree_choices::TreeChoice;
+use crate::tests::{test_bundle_internal, test_state};
+use crate::views::override_views::NodeOverrideView;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-fn load_fixture(
-    bundle: &GameBundle,
-) -> Result<(DesktopFixture, crate::Workbench), Box<dyn std::error::Error>> {
-    let fixture = DesktopFixture::new("node_choices")?;
-    let state = crate::tests::workbench(&fixture);
-    let dir = fixture.write_bundle("data", &bundle.tree, &bundle.data)?;
-    state.load_game_data(bundle.game, &dir)?;
-    Ok((fixture, state))
+/// A workbench with `bundle` loaded and the build of `xml` open.
+fn loaded(bundle: GameBundle, xml: &str) -> Result<Workbench, Box<dyn std::error::Error>> {
+    let state = test_state();
+    state.import_build(xml)?;
+    state.lock()?.load_bundle(bundle);
+    Ok(state)
+}
+
+/// The views of every node of the tree of `game`.
+fn node_views(state: &Workbench, game: Game) -> Result<TreeNodeViews, Box<dyn std::error::Error>> {
+    let views = state.with_game_tree(game, |bundle, tree| {
+        let shown = tree.nodes.iter().map(|node| (node.id, (0.0, 0.0)));
+        tree_node_views(tree, bundle, shown)
+    })?;
+    Ok(views.ok_or("no tree")?)
 }
 
 /// Makes `tree` the tree of `bundle`.
@@ -46,13 +55,12 @@ fn attribute_bundle() -> Result<GameBundle, Box<dyn std::error::Error>> {
 
 #[test]
 fn the_view_shows_the_chosen_attribute_of_a_node() -> TestResult {
-    let bundle = attribute_bundle()?;
-    let (_fixture, state) = load_fixture(&bundle)?;
-    state.import_build(
+    let state = loaded(
+        attribute_bundle()?,
         "<PathOfBuilding2><Build level=\"5\" className=\"Warrior\"/><Tree activeSpec=\"1\">\
          <Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>",
     )?;
-    let graph = tree_viewport_data(&state, Game::Poe2)?.ok_or("no tree")?;
+    let graph = node_views(&state, Game::Poe2)?;
     let choices: Vec<u32> = graph
         .nodes
         .iter()
@@ -109,12 +117,12 @@ fn the_view_shows_the_tattoo_of_a_node() -> TestResult {
         "stats": ["+20 to maximum Life"], "target_type": "Small Strength", "target_value": "",
         "min_connected": 0, "legacy": true, "override_type": "UnknownTattoo"
     }]))?;
-    let (_fixture, state) = load_fixture(&bundle)?;
-    state.import_build(
+    let state = loaded(
+        bundle,
         "<PathOfBuilding><Build level=\"5\" className=\"Marauder\"/><Tree activeSpec=\"1\">\
          <Spec classId=\"1\" nodes=\"1,2\"/></Tree></PathOfBuilding>",
     )?;
-    let graph = tree_viewport_data(&state, Game::Poe1)?.ok_or("no tree")?;
+    let graph = node_views(&state, Game::Poe1)?;
     let tattoos: Vec<_> = graph.tattoo_groups.iter().flatten().collect();
     assert_eq!(tattoos.len(), 1);
     assert_eq!(
@@ -150,7 +158,7 @@ fn the_view_shows_the_tattoo_of_a_node() -> TestResult {
 }
 
 #[test]
-fn the_view_shows_the_classes_and_the_bloodline() -> TestResult {
+fn the_view_shows_the_classes_and_selects_the_bloodline() -> TestResult {
     let mut bundle = test_bundle_internal(Game::Poe1)?;
     let mut tree = serde_json::to_value(&bundle.tree)?;
     tree["alternate_ascendancies"] = json!([
@@ -158,12 +166,12 @@ fn the_view_shows_the_classes_and_the_bloodline() -> TestResult {
         {"id": 1, "upstream_id": "Warden", "name": "Warden of the Maji", "start_node": null}
     ]);
     set_tree(&mut bundle, tree)?;
-    let (_fixture, state) = load_fixture(&bundle)?;
-    state.import_build(
+    let state = loaded(
+        bundle,
         "<PathOfBuilding><Build level=\"5\" className=\"Marauder\"/><Tree activeSpec=\"1\">\
          <Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding>",
     )?;
-    let graph = tree_viewport_data(&state, Game::Poe1)?.ok_or("no tree")?;
+    let graph = node_views(&state, Game::Poe1)?;
     let starts: Vec<_> = graph
         .nodes
         .iter()
@@ -173,20 +181,6 @@ fn the_view_shows_the_classes_and_the_bloodline() -> TestResult {
         })
         .collect();
     assert_eq!(starts, [(1, "Marauder")]);
-    assert_eq!(
-        serde_json::to_value(&graph.ascendancies)?,
-        json!([
-            {"node_name": "Juggernaut", "name": "Juggernaut", "kind": "class",
-             "class_name": "Marauder"},
-            {"node_name": "Berserker", "name": "Berserker", "kind": "class",
-             "class_name": "Marauder"},
-            {"node_name": "Oshabi", "name": "Oshabi Bloodline", "kind": "bloodline", "id": 5,
-             "legacy": false},
-            {"node_name": "Warden", "name": "Warden of the Maji", "kind": "bloodline", "id": 1,
-             "legacy": true}
-        ])
-    );
-
     let view = state.make_tree_choice(&TreeChoice::SecondaryAscendancy {
         id: 5,
         node_id: None,
@@ -225,12 +219,12 @@ fn the_view_offers_the_variants_and_shows_the_chosen_one() -> TestResult {
         }
     }
     set_tree(&mut bundle, tree)?;
-    let (_fixture, state) = load_fixture(&bundle)?;
-    state.import_build(
+    let state = loaded(
+        bundle,
         "<PathOfBuilding2><Build level=\"5\" className=\"Marauder\"/><Tree activeSpec=\"1\">\
          <Spec classId=\"1\" nodes=\"1\"/></Tree></PathOfBuilding2>",
     )?;
-    let graph = tree_viewport_data(&state, Game::Poe2)?.ok_or("no tree")?;
+    let graph = node_views(&state, Game::Poe2)?;
     let json = serde_json::to_value(&graph)?;
     let nodes = json["nodes"].as_array().ok_or("no nodes")?;
     let node = |id: u32| nodes.iter().find(|node| node["id"] == id);
