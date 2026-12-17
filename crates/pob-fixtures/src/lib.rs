@@ -2,9 +2,11 @@
 
 mod desktop_files;
 mod desktop_tree;
+mod item_bases;
 
 pub use desktop_files::{DesktopFixture, desktop_game_data, write_desktop_asset};
 pub use desktop_tree::{desktop_mastery_tree, desktop_tree};
+pub use item_bases::item_base;
 
 use std::fs;
 use std::io::{self, Write};

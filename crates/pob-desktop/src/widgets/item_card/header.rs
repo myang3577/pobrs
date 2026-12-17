@@ -2,8 +2,8 @@
 //! the influence chips.
 
 use gpui::{
-    AnyElement, Div, FontWeight, Hsla, IntoElement, ObjectFit, ParentElement, SharedString, Styled,
-    StyledImage, div, img, prelude::FluentBuilder, px,
+    AnyElement, Div, FontWeight, Hsla, InteractiveElement, IntoElement, ObjectFit, ParentElement,
+    SharedString, Styled, StyledImage, div, img, prelude::FluentBuilder, px,
 };
 use pob_data_gen::assets::GameAssetManifest;
 use pob_workbench::views::items::card::{ItemDisplay, flanking_badges, item_header_art};
@@ -100,7 +100,13 @@ fn title(display: &ItemDisplay) -> Div {
         .min_w_0()
         .font_weight(FontWeight::SEMIBOLD)
         .child(div().text_size(px(15.)).child(display.name.clone()))
-        .when_some(display.base_type.clone(), Div::child)
+        .when_some(display.base_type.clone(), |el, base| {
+            el.child(
+                div()
+                    .debug_selector(|| format!("item-card-base-{base}"))
+                    .child(base),
+            )
+        })
         .when(!display.influences.is_empty(), |el| {
             el.child(
                 div()

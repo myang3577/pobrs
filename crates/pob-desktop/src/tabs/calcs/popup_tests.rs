@@ -1,13 +1,16 @@
 //! Cell tooltips in a Calcs breakdown.
 
+use std::path::Path;
+
 use gpui::{AppContext, Bounds, Modifiers, TestAppContext, VisualTestContext, point, px, size};
 use pob_app::{
     BreakdownCellTooltip, BreakdownCellView, BreakdownColumnView, BreakdownTableView,
     BreakdownView, CellBreakdownPart, CellBreakdownView, TextSpan,
 };
 use pob_core::Game;
-use pob_fixtures::DesktopFixture;
+use pob_fixtures::{DesktopFixture, desktop_game_data, desktop_tree, item_base};
 use pob_workbench::Workbench;
+use serde_json::json;
 
 use super::BreakdownPopup;
 use crate::workbench::WorkbenchStore;
@@ -27,17 +30,46 @@ Iron Ring</Item>
 <ItemSet id="1"/>
 </Items></PathOfBuilding>"#;
 
+const BLOODGRIP_XML: &str = r#"<PathOfBuilding><Build level="30" className="Marauder"/>
+<Tree activeSpec="1"><Spec classId="1" nodes="1"/></Tree>
+<Items activeItemSet="1">
+<Item id="1">Rarity: UNIQUE
+Bloodgrip
+Marble Amulet
+Variant: Pre 3.0.0
+Variant: Current
+Selected Variant: 2
+{variant:1}Coral Amulet
+{variant:2}Marble Amulet
+Implicits: 0
++60 to maximum Life</Item>
+<ItemSet id="1"><Slot name="Amulet" itemId="1"/></ItemSet>
+</Items></PathOfBuilding>"#;
+
 fn check(result: &TestResult) {
     assert!(result.is_ok(), "{result:?}");
 }
 
-/// A workbench with the `PoE` 1 fixture data and a build that allocates the `Brute` notable.
-fn brute_workbench(fixture: &DesktopFixture) -> Result<Workbench, Box<dyn std::error::Error>> {
+/// A workbench with the `PoE` 1 game data of `data_dir` and the build of `xml`.
+fn workbench(
+    fixture: &DesktopFixture,
+    data_dir: &Path,
+    xml: &str,
+) -> Result<Workbench, Box<dyn std::error::Error>> {
     let root = fixture.root();
     let workbench = Workbench::new(root.join("builds"), root.join("settings.json"));
-    workbench.load_game_data(Game::Poe1, &fixture.write_game_data(Game::Poe1, "data")?)?;
-    workbench.import_build(BRUTE_XML)?;
+    workbench.load_game_data(Game::Poe1, data_dir)?;
+    workbench.import_build(xml)?;
     Ok(workbench)
+}
+
+/// A workbench with the `PoE` 1 fixture data and a build that allocates the `Brute` notable.
+fn brute_workbench(fixture: &DesktopFixture) -> Result<Workbench, Box<dyn std::error::Error>> {
+    workbench(
+        fixture,
+        &fixture.write_game_data(Game::Poe1, "data")?,
+        BRUTE_XML,
+    )
 }
 
 fn show(
@@ -158,6 +190,47 @@ fn a_breakdown_item_card_stays_visible_over_its_source(cx: &mut TestAppContext) 
                 .ok_or("item card flickered")?;
             assert!(card.contains(&position), "the card overlaps the pointer");
         }
+        Ok(())
+    })());
+}
+
+/// A workbench with an equipped Bloodgrip whose `Pre 3.0.0` variant has another base.
+fn bloodgrip_workbench(fixture: &DesktopFixture) -> Result<Workbench, Box<dyn std::error::Error>> {
+    let mut data = desktop_game_data(Game::Poe1)?;
+    let tags = ["amulet", "default"];
+    let bases = ["Coral Amulet", "Marble Amulet"].map(|name| item_base(name, "Amulet", &tags));
+    data.bases = serde_json::from_value(json!(bases))?;
+    let data_dir = fixture.write_bundle("data", &desktop_tree(Game::Poe1)?, &data)?;
+    workbench(fixture, &data_dir, BLOODGRIP_XML)
+}
+
+#[gpui::test]
+fn a_breakdown_item_card_shows_the_base_after_a_variant_edit(cx: &mut TestAppContext) {
+    check(&(|| -> TestResult {
+        let fixture = DesktopFixture::new("calcs_item_card_base")?;
+        let workbench = bloodgrip_workbench(&fixture)?;
+        let store = cx.new(|_| WorkbenchStore::from_workbench(workbench));
+        cx.update(rubigo::init)?;
+        let (popup, visual) = cx.add_window_view(|_, cx| BreakdownPopup::new(store.clone(), cx));
+        popup.update(visual, |popup, cx| {
+            show(
+                popup,
+                BreakdownCellTooltip::Item { item_id: 1 },
+                "Bloodgrip",
+                cx,
+            );
+        });
+        hover_row(visual)?;
+        let marble = "item-card-base-Marble Amulet";
+        let coral = "item-card-base-Coral Amulet";
+        assert!(visual.debug_bounds(marble).is_some());
+
+        store.update(visual, |store, cx| {
+            store.run_edit(|workbench| workbench.set_item_variant(1, 1), cx);
+        });
+        visual.run_until_parked();
+        assert!(visual.debug_bounds(coral).is_some());
+        assert!(visual.debug_bounds(marble).is_none());
         Ok(())
     })());
 }

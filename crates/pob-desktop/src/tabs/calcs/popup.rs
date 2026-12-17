@@ -253,6 +253,10 @@ impl BreakdownPopup {
                 .ok()
                 .flatten();
             let card = ItemCardView::new(item.raw.clone(), build.item_cards.get(&item_id).cloned())
+                .base(
+                    item.craft_state.base_name.clone(),
+                    item.craft_state.base_lines.clone(),
+                )
                 .manifest(manifest);
             let card = div()
                 .debug_selector(|| "calcs-breakdown-item-card".to_owned())
