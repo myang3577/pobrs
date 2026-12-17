@@ -64,7 +64,12 @@ pub(super) struct SkillDetails {
 }
 
 fn select(id: &'static str, label: &'static str, cx: &mut Context<CalcsTab>) -> Entity<Select> {
-    cx.new(|cx| Select::new(id, Vec::new(), cx).aria_label(label).compact())
+    cx.new(|cx| {
+        Select::new(id, Vec::new(), cx)
+            .aria_label(label)
+            .compact()
+            .dim_when_disabled(false)
+    })
 }
 
 fn count_field(window: &mut Window, cx: &mut Context<CalcsTab>) -> Entity<NumberField> {
