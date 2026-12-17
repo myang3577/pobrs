@@ -1,7 +1,8 @@
 //! The Items view: the rows of both builds, the copies, the set selects, expanded mode, and the
 //! hover previews of an item card, the stat changes of `Equip`, and the tree around a jewel socket.
 
-use gpui::{Modifiers, TestAppContext, point, px, size};
+use gpui::{KeyUpEvent, Keystroke, Modifiers, TestAppContext, point, px, size};
+use pob_app::ComparedItemPlace;
 use pob_workbench::BuildView;
 
 use super::CompareTest;
@@ -74,6 +75,26 @@ impl CompareTest<'_> {
     fn leave(&mut self) {
         self.cx
             .simulate_mouse_move(point(px(5.), px(1795.)), None, Modifiers::default());
+        self.cx.run_until_parked();
+    }
+
+    /// Copies the compared ring to the active build, without the button.
+    fn copy_ring(&mut self) {
+        let ring = ComparedItemPlace::Slot("Ring 1".to_owned());
+        self.store.update(self.cx, |store, cx| {
+            store.run_edit(move |wb| wb.copy_compared_item(0, &ring, false), cx);
+        });
+        self.cx.run_until_parked();
+    }
+
+    /// Presses and releases Enter, which clicks the focused button.
+    fn press_enter(&mut self) {
+        self.cx.simulate_keystrokes("enter");
+        let keystroke = Keystroke::parse("enter");
+        assert!(keystroke.is_ok(), "parse enter");
+        if let Ok(keystroke) = keystroke {
+            self.cx.simulate_event(KeyUpEvent { keystroke });
+        }
         self.cx.run_until_parked();
     }
 
@@ -196,6 +217,53 @@ fn equip_shows_the_stat_changes_left_of_the_button(cx: &mut TestAppContext) {
     );
     test.leave();
     assert!(!test.shows("compare-equip-preview"));
+}
+
+#[gpui::test]
+fn the_stat_changes_of_equip_calculate_again_after_a_build_change(cx: &mut TestAppContext) {
+    let Some(mut test) = open_items("compare_items_equip_again", cx) else {
+        return;
+    };
+    // The first edit ends the notice of the import above the tab, which moves the rows.
+    test.copy_ring();
+    test.hover("compare-equip-ring-1");
+    assert!(!test.shows("compare-equip-calculating"));
+    let equip = test.bounds("compare-equip-ring-1");
+    let before = test.item_count();
+    test.copy_ring();
+    assert_eq!(test.item_count(), before + 1);
+    assert_eq!(test.bounds("compare-equip-ring-1"), equip, "Equip stays");
+    assert!(
+        test.shows("compare-equip-preview"),
+        "the pointer is on Equip"
+    );
+    assert!(
+        !test.shows("compare-equip-calculating"),
+        "the stat changes of the edited build are calculated"
+    );
+}
+
+#[gpui::test]
+fn the_stat_changes_of_equip_calculate_again_after_enter_on_equip(cx: &mut TestAppContext) {
+    let Some(mut test) = open_items("compare_items_equip_enter", cx) else {
+        return;
+    };
+    let items = test.tab.read_with(test.cx, |tab, _| tab.items.clone());
+    let name = items.read_with(test.cx, |items, _| {
+        items.focus_handle("compare-item-ring-1-compared")
+    });
+    test.focus(name);
+    // Copy, then Equip.
+    test.tab();
+    test.tab();
+    assert!(test.shows("compare-equip-preview"));
+    test.press_enter();
+    assert_eq!(test.ring_title().as_deref(), Some("Gale Loop — Steel Ring"));
+    assert!(test.shows("compare-equip-preview"), "Equip keeps the focus");
+    assert!(
+        !test.shows("compare-equip-calculating"),
+        "the stat changes of the edited build are calculated"
+    );
 }
 
 #[gpui::test]

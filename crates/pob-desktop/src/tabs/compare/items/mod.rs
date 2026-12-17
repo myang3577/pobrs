@@ -143,9 +143,13 @@ impl CompareItems {
         Some((primary, self.model.read(cx).compared()?.clone()))
     }
 
-    /// Shows the sets of the builds, and drops the stat changes of an older build.
+    /// Shows the sets of the builds, and calculates the stat changes of `Equip` again for the
+    /// changed builds.
     fn sync(&mut self, cx: &mut Context<Self>) {
         self.equip.clear();
+        if let Some((HoverTarget::Equip(place), _)) = &self.hover {
+            self.load_equip_preview(place.clone(), cx);
+        }
         if let Some((primary, compared)) = self.builds(cx) {
             self.sets.sync(&primary, &compared, cx);
         }
