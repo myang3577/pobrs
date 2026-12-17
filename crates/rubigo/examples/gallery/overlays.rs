@@ -4,7 +4,7 @@ use gpui::{
 };
 use rubigo::{
     Button, ContextMenu, Label, List, ListEvent, Menu, MenuItem, Modal, Select, SelectEntry,
-    SelectEvent, SelectOption, SelectPlacement, TextInput, Theme,
+    SelectEvent, SelectOption, SelectPlacement, TextInput, Theme, Toasts,
 };
 
 use super::view::{row, section};
@@ -268,7 +268,7 @@ impl Render for Overlays {
             .child(div().w(px(320.)).h(px(144.)).child(self.list.clone()))
             .child(Label::new(self.list_status.clone()).muted());
 
-        let menus_and_modal = section("Menus and modal", cx)
+        let menus_and_modal = section("Menus, modal, and toasts", cx)
             .child(
                 row(cx)
                     .flex_wrap()
@@ -293,6 +293,11 @@ impl Render for Overlays {
                                 cx.notify();
                             },
                         )),
+                    )
+                    .child(
+                        Button::new("show-toast", "Show toast").on_click(|_, _, cx| {
+                            Toasts::add("Saved\nThe changes are in the file.", cx);
+                        }),
                     ),
             )
             .child(Label::new(self.overlay_status.clone()).muted());

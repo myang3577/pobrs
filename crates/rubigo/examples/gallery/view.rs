@@ -1,10 +1,10 @@
 use gpui::{
-    App, AppContext, Context, Div, Entity, IntoElement, Render, ScrollHandle, Window, div,
-    prelude::*, px,
+    App, AppContext, Context, Div, Entity, IntoElement, Render, ScrollHandle, Subscription, Window,
+    div, prelude::*, px,
 };
 use rubigo::{
     Button, Checkbox, FocusNext, FocusPrevious, Label, Scrollbar, SectionHeader, Tab, Tabs, Theme,
-    Tooltip, scroll_x, scroll_y,
+    ToastStack, Toasts, Tooltip, scroll_x, scroll_y,
 };
 
 use super::inputs::Inputs;
@@ -21,6 +21,7 @@ pub(super) struct Gallery {
     page_scroll: ScrollHandle,
     rows_scroll: ScrollHandle,
     cols_scroll: ScrollHandle,
+    _toasts: Subscription,
 }
 
 impl Gallery {
@@ -35,6 +36,7 @@ impl Gallery {
             page_scroll: ScrollHandle::new(),
             rows_scroll: ScrollHandle::new(),
             cols_scroll: ScrollHandle::new(),
+            _toasts: cx.observe_global::<Toasts>(|_, cx| cx.notify()),
         }
     }
 }
@@ -46,6 +48,7 @@ impl Render for Gallery {
         let background = theme.colors.background;
 
         div()
+            .relative()
             .flex()
             .size_full()
             .bg(background)
@@ -76,6 +79,7 @@ impl Render for Gallery {
                     .child(self.scroll_examples(cx)),
             )
             .child(Scrollbar::vertical("gallery-scrollbar", &self.page_scroll))
+            .child(ToastStack::new("gallery-toasts").w(px(312.)))
     }
 }
 

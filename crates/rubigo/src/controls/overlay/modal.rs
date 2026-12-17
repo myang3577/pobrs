@@ -6,7 +6,7 @@ use gpui::{
     Window, actions, deferred, div, prelude::*, px, relative,
 };
 
-use super::{Button, FocusNext, FocusPrevious, style_overlay_surface};
+use crate::controls::{Button, FocusNext, FocusPrevious, style_overlay_surface};
 use crate::{Theme, layers};
 
 actions!(
@@ -19,7 +19,7 @@ actions!(
 
 const CONTEXT: &str = "Modal";
 
-pub(super) fn bind_keys(cx: &mut App) {
+pub(in crate::controls) fn bind_keys(cx: &mut App) {
     cx.bind_keys([KeyBinding::new("escape", Close, Some(CONTEXT))]);
 }
 
