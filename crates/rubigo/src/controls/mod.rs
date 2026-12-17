@@ -11,7 +11,7 @@ mod scroll;
 mod section_header;
 mod select;
 mod tabs;
-mod text_input;
+mod text;
 mod tooltip;
 
 use std::{cell::Cell, panic::Location, rc::Rc};
@@ -35,7 +35,7 @@ pub use scroll::{ScrollAxis, Scrollbar, ScrollbarHandle, scroll_x, scroll_y};
 pub use section_header::SectionHeader;
 pub use select::{Select, SelectEntry, SelectEvent, SelectOption, SelectPlacement};
 pub use tabs::{Tab, Tabs};
-pub use text_input::{TextInput, TextInputEvent};
+pub use text::{ColorSpan, TextArea, TextAreaEvent, TextInput, TextInputEvent};
 pub use tooltip::Tooltip;
 
 /// Sizing variant for controls that support regular and compact toolbar layouts.
@@ -100,7 +100,7 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new("tab", FocusNext, None),
         KeyBinding::new("shift-tab", FocusPrevious, None),
     ]);
-    text_input::bind_keys(cx);
+    text::bind_keys(cx);
     number_field::bind_keys(cx);
     list::bind_keys(cx);
     menu::bind_keys(cx);

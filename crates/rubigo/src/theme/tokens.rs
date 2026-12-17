@@ -46,6 +46,8 @@ pub struct Controls {
     pub tab: ControlColors,
     /// Text field. The `border` channel is the bottom line; `active` is its focused color.
     pub input: ControlColors,
+    /// Multi-line text area.
+    pub text_area: ControlColors,
     /// List row.
     pub list_row: ControlColors,
     /// Drop-down trigger field. The `border` channel is the bottom line.

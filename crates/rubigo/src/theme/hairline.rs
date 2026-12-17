@@ -110,6 +110,17 @@ fn hairline_controls(colors: &Colors) -> Controls {
             border: input_border,
             text: StateColors::uniform(colors.text),
         },
+        text_area: ControlColors {
+            bg: StateColors::uniform(colors.surface),
+            border: StateColors {
+                hover: colors.text_muted,
+                active: colors.accent_line,
+                selected: colors.accent_line,
+                disabled: colors.hairline,
+                ..StateColors::uniform(rgb(0x26_26_2a).into())
+            },
+            text: StateColors::uniform(colors.text),
+        },
         select: ControlColors {
             bg: clear,
             border: input_border,
