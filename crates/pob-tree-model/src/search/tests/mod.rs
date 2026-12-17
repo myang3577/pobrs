@@ -188,6 +188,24 @@ fn reads_nested_quantifier_patterns_as_text_and_keeps_safe_repeated_groups() {
 }
 
 #[test]
+fn matches_patterns_that_look_around_or_refer_back() {
+    let nodes = [
+        normal(1, "Minion Damage", &["Minions deal 10% increased Damage"]),
+        normal(2, "Fire Damage", &["10% increased Fire Damage"]),
+        normal(3, "Spell Echo", &["10% more Spell Damage"]),
+    ];
+    check(
+        &nodes,
+        &[
+            ("/^(?!.*minion).*damage/", &[2, 3]),
+            ("/(?<=fire )damage/", &[2]),
+            ("/increased(?= fire)/", &[2]),
+            (r"/(l)\1/", &[3]),
+        ],
+    );
+}
+
+#[test]
 fn matches_exact_phrases_and_negated_phrases() {
     let nodes = [
         normal(

@@ -2,10 +2,14 @@
 
 use std::ops::ControlFlow;
 
-use regex::{Regex, RegexBuilder};
+use fancy_regex::{Regex, RegexBuilder};
 
 /// The longest pattern. A longer one matches as text, which keeps the compile of a query fast.
 const MAX_PATTERN_LENGTH: usize = 128;
+
+/// The most backtracking steps of one line test. A test that needs more does not match, so a
+/// pattern that backtracks without end cannot stop the search.
+const BACKTRACK_LIMIT: usize = 100_000;
 
 /// A test of one line in lower case.
 #[derive(Debug, Clone)]
@@ -22,9 +26,10 @@ impl LineTest {
         Self::Text(text.to_lowercase())
     }
 
-    /// The test of a `/pattern/flags` word. A pattern that is too long, that repeats a group
-    /// which already repeats, or that does not compile matches as text. The search always
-    /// ignores case. The flags `m` and `s` apply; `g`, `i`, and `u` change nothing.
+    /// The test of a `/pattern/flags` word. The pattern can look around and refer back to a
+    /// group. A pattern that is too long, that repeats a group which already repeats, or that
+    /// does not compile matches as text. The search always ignores case. The flags `m` and `s`
+    /// apply; `g`, `i`, and `u` change nothing.
     pub(super) fn pattern(pattern: &str, flags: &str) -> Self {
         if pattern.encode_utf16().count() > MAX_PATTERN_LENGTH || has_nested_quantifier(pattern) {
             return Self::text(pattern);
@@ -34,6 +39,7 @@ impl LineTest {
             .case_insensitive(true)
             .multi_line(has_flag('m'))
             .dot_matches_new_line(has_flag('s'))
+            .backtrack_limit(BACKTRACK_LIMIT)
             .build()
             .map_or_else(|_| Self::text(pattern), Self::Pattern)
     }
@@ -42,7 +48,7 @@ impl LineTest {
     pub(super) fn matches(&self, line: &str) -> bool {
         match self {
             Self::Text(text) => line.contains(text.as_str()),
-            Self::Pattern(regex) => regex.is_match(line),
+            Self::Pattern(regex) => regex.is_match(line).unwrap_or(false),
         }
     }
 }
