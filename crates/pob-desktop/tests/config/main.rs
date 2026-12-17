@@ -54,6 +54,14 @@ impl Config<'_> {
         }
     }
 
+    /// Lets the debounced stat change calculate.
+    fn settle(&mut self) {
+        self.cx
+            .executor()
+            .advance_clock(std::time::Duration::from_millis(100));
+        self.cx.run_until_parked();
+    }
+
     /// Replaces the text of the focused field.
     fn type_text(&mut self, text: &str) {
         text::replace_text(self.cx, text);

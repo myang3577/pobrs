@@ -108,13 +108,26 @@ fn the_enable_check_box_shows_the_stat_change_of_a_click(cx: &mut TestAppContext
     config.click("custom-mod-editor-0");
     config.type_text("+50 to maximum Life");
     config.hover("custom-mod-enable-0");
-    config
-        .cx
-        .executor()
-        .advance_clock(std::time::Duration::from_millis(100));
-    config.cx.run_until_parked();
+    config.settle();
     assert!(config.shows("custom-mod-tooltip"));
     config.hover("custom-mod-editor-0");
+    assert!(!config.shows("custom-mod-tooltip"));
+}
+
+#[gpui::test]
+fn keyboard_focus_on_the_enable_check_box_shows_its_stat_change(cx: &mut TestAppContext) {
+    let Ok(fixture) = DesktopFixture::new("config_custom_focus") else {
+        return;
+    };
+    let mut config = open_config(&fixture, cx);
+    config.click("custom-mod-editor-0");
+    config.type_text("+50 to maximum Life");
+    config.hover("config-show-all");
+    config.cx.simulate_keystrokes("shift-tab");
+    config.settle();
+    assert!(config.shows("custom-mod-tooltip"));
+    config.cx.simulate_keystrokes("shift-tab");
+    config.settle();
     assert!(!config.shows("custom-mod-tooltip"));
 }
 

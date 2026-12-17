@@ -41,6 +41,7 @@ impl CustomMods {
             .relative()
             .flex()
             .items_center()
+            .track_focus(&block.enable_focus.handle)
             .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                 this.set_hovered(key, *hovered, cx);
             }))

@@ -18,6 +18,7 @@ use rubigo::{ColorSpan, TextArea, TextAreaEvent, TextInput, TextInputEvent};
 
 use self::lines::LineSupport;
 use super::browser::{ModBrowser, ModBrowserEvent};
+use super::hover::FocusWithin;
 use super::preview::{Preview, PreviewTarget};
 use crate::widgets::colors;
 use crate::workbench::WorkbenchStore;
@@ -35,6 +36,8 @@ struct Block {
     view: CustomModBlockView,
     title: Entity<TextInput>,
     area: Entity<TextArea>,
+    /// Makes the focus on the enable check box count as a hover.
+    enable_focus: FocusWithin,
     height: Pixels,
     _subscriptions: [Subscription; 2],
 }
@@ -233,11 +236,15 @@ impl CustomMods {
                 }
             }),
         ];
+        let enable_focus = FocusWithin::new(window, cx, move |this: &mut Self, focused, cx| {
+            this.set_hovered(key, focused, cx);
+        });
         Block {
             key,
             view,
             title,
             area,
+            enable_focus,
             height: px(EDITOR_HEIGHT),
             _subscriptions: subscriptions,
         }

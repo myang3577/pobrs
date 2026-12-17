@@ -189,3 +189,27 @@ fn another_tab_resets_the_search_show_all_and_collapsed_sections(cx: &mut TestAp
     assert!(config.shows("config-option-conditionStationary"));
     assert!(!config.tab().read_with(config.cx, |tab, _| tab.shows_all()));
 }
+
+#[gpui::test]
+fn keyboard_focus_in_a_row_shows_its_tooltip(cx: &mut TestAppContext) {
+    let Ok(fixture) = DesktopFixture::new("config_focus_tooltip") else {
+        return;
+    };
+    let mut config = open_config(&fixture, cx);
+    config.click("custom-mod-editor-0");
+    config.type_text("+50 to maximum Life while on Full Life");
+    config.click("config-check-conditionFullLife");
+    config.hover("config-show-all");
+    config.settle();
+    assert!(!config.shows("config-option-tooltip"));
+
+    config.cx.simulate_keystrokes("shift-tab tab");
+    config.settle();
+    assert!(
+        config.shows("config-option-tooltip"),
+        "the focused check box shows its stat change"
+    );
+    config.cx.simulate_keystrokes("tab");
+    config.settle();
+    assert!(!config.shows("config-option-tooltip"));
+}

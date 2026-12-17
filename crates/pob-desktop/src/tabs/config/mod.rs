@@ -24,7 +24,7 @@ use rubigo::{TextInput, TextInputEvent};
 
 use self::catalog::CatalogLayout;
 use self::custom::CustomMods;
-use self::hover::Hover;
+use self::hover::{FocusWithin, Hover};
 use self::option::OptionControl;
 use self::preview::Preview;
 use self::row::SectionModel;
@@ -96,6 +96,8 @@ pub struct ConfigTab {
     /// The sections that the last frame drew.
     frame: Vec<SectionModel>,
     hover: Hover,
+    /// The focus trackers of the option rows, by option id.
+    row_focus: HashMap<String, FocusWithin>,
     scroll: ScrollHandle,
     layout: CatalogLayout,
     _subscriptions: Vec<Subscription>,
@@ -137,6 +139,7 @@ impl ConfigTab {
             controls: HashMap::new(),
             frame: Vec::new(),
             hover: Hover::default(),
+            row_focus: HashMap::new(),
             scroll: ScrollHandle::new(),
             layout: CatalogLayout::default(),
             _subscriptions: subscriptions,
@@ -166,6 +169,7 @@ impl ConfigTab {
     fn load_catalog(&mut self, game: Option<Game>, cx: &mut Context<Self>) {
         self.catalog_game = game;
         self.controls.clear();
+        self.row_focus.clear();
         self.frame.clear();
         self.hover = Hover::default();
         let Some(game) = game else {

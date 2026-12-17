@@ -272,6 +272,9 @@ impl ConfigTab {
             .debug_selector(|| format!("config-option-{id}"))
             .relative()
             .py(px(3.2))
+            .when_some(self.row_focus.get(&id), |row, focus| {
+                row.track_focus(&focus.handle)
+            })
             .on_hover(cx.listener(move |tab, hovered: &bool, _, cx| {
                 tab.set_hovered(&id, *hovered, cx);
             }))
@@ -330,10 +333,11 @@ impl ConfigTab {
             section_models(&sections, build, &query, self.show_all)
         };
         for option in frame.iter().flat_map(|section| &section.rows) {
-            if let RowModel::Option(option) = option
-                && option.option.kind != ConfigOptionKind::Check
-            {
-                self.sync_control(option, window, cx);
+            if let RowModel::Option(option) = option {
+                self.sync_row_focus(&option.option.id, window, cx);
+                if option.option.kind != ConfigOptionKind::Check {
+                    self.sync_control(option, window, cx);
+                }
             }
         }
         self.frame = frame;
