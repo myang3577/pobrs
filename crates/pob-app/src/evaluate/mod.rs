@@ -53,6 +53,7 @@ pub use display::{
     SidebarRow, SidebarView, TextSpan, sidebar_view,
 };
 pub(crate) use granted_groups::sync_granted_groups;
+pub use parallel::CancelToken;
 pub(crate) use parallel::{available_workers, evaluate_parallel};
 pub use progress::{Labyrinth, PlayerProgress};
 pub(crate) use replaced_jewel::evaluate_with_replaced_jewel;

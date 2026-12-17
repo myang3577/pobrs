@@ -16,6 +16,8 @@ pub struct PendingClassChange {
     pub class_name: String,
     /// Target ascendancy name, or `None` when cleared.
     pub ascendancy_name: Option<String>,
+    /// Optional ascendancy passive node to allocate after switching class.
+    pub node_id: Option<u32>,
 }
 
 /// Whether changing to `next_class` keeps all currently allocated passive nodes connected.

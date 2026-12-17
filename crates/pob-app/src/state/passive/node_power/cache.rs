@@ -3,7 +3,7 @@
 use super::types::NodePowerCacheKey;
 use super::{NodePowerRequest, NodePowerResult, NodePowerSnapshot};
 use crate::state::EvalCache;
-use crate::{AppError, AppState};
+use crate::{AppError, AppState, CancelToken};
 
 /// Node power results by key, least recently used first.
 pub(in crate::state) type NodePowerCache = EvalCache<NodePowerCacheKey, NodePowerResult, 1>;
@@ -65,7 +65,7 @@ impl AppState {
             return Ok(hit);
         }
         let snapshot = self.node_power_snapshot()?;
-        let result = snapshot.compute(request)?;
+        let result = snapshot.compute(request, &CancelToken::new())?;
         self.store_node_power(&snapshot, &result)?;
         Ok(result)
     }

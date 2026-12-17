@@ -3,6 +3,7 @@
 use gpui::{Context, Div, div, prelude::*};
 
 use super::DesktopApp;
+use crate::actions::ToggleAbout;
 use crate::dialogs::about::render_about_modal;
 use crate::dialogs::class_change::render_class_change_modal;
 use crate::dialogs::unsaved_changes::{
@@ -10,8 +11,24 @@ use crate::dialogs::unsaved_changes::{
 };
 
 impl DesktopApp {
+    pub(super) fn handle_toggle_about(
+        &mut self,
+        _: &ToggleAbout,
+        _: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.about_open {
+            self.about_open = false;
+            cx.notify();
+        } else if !self.has_open_modal(cx) {
+            self.about_open = true;
+            cx.notify();
+        }
+    }
+
+    /// The modal layer. It covers the whole window, so a dialog backdrop blocks every control.
     pub(super) fn render_modals(&self, cx: &Context<Self>) -> Div {
-        let mut layer = div();
+        let mut layer = div().absolute().inset_0();
         if self.about_open {
             let version = self.store.read(cx).status().map(|s| s.app_version.clone());
             let app = cx.entity().downgrade();

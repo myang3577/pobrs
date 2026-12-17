@@ -7,7 +7,8 @@ use pob_data_gen::tree::PassiveTreeData;
 use pob_workbench::Workbench;
 use pob_workbench::edit::tree_choices::TreeChoice;
 
-use super::{ActionOutcome, AscendancyEntry, AscendancyKind, OpResult, PendingOp, WorkbenchStore};
+use super::queue::{OpCallback, OpOutput, OpResult, PendingOp};
+use super::{ActionOutcome, AscendancyEntry, AscendancyKind, WorkbenchStore};
 
 /// Bloodlines that players cannot obtain any more; upstream lists them only while selected.
 const LEGACY_BLOODLINES: [&str; 3] = ["Warden", "Warlock", "Primalist"];
@@ -39,23 +40,14 @@ impl WorkbenchStore {
             PendingOp {
                 work: Box::new(move |workbench| {
                     if !available(workbench) {
-                        return Ok(None);
+                        return Ok(OpOutput::Unchanged);
                     }
                     let build = apply(workbench)?;
-                    let status = workbench.status()?;
-                    let ascendancies = read_ascendancies(workbench, status.status.active_game);
-                    Ok(Some(OpResult {
-                        status,
-                        build: Some(build),
-                        ascendancies,
-                        notice: None,
-                        replaces_build: false,
-                        saved: false,
-                        startup_error: None,
-                    }))
+                    OpOutput::edited(workbench, build, None, false)
                 }),
                 on_complete: None,
                 clear_error: false,
+                error_banner: true,
                 expected_generation: Some(expected_generation),
             },
             cx,
@@ -107,7 +99,7 @@ impl WorkbenchStore {
                     let status = workbench.status()?;
                     let build = workbench.build_view()?;
                     let ascendancies = read_ascendancies(workbench, status.status.active_game);
-                    Ok(Some(OpResult {
+                    Ok(OpOutput::views(OpResult {
                         status,
                         build,
                         ascendancies,
@@ -117,10 +109,11 @@ impl WorkbenchStore {
                         startup_error: None,
                     }))
                 }),
-                on_complete: on_complete.map(|cb| -> super::OpCallback {
-                    Box::new(move |status, cx| cb(status.ok && status.saved, cx))
+                on_complete: on_complete.map(|cb| -> OpCallback {
+                    Box::new(move |status, _, cx| cb(status.ok && status.saved, cx))
                 }),
                 clear_error: true,
+                error_banner: true,
                 expected_generation: Some(expected_generation),
             },
             cx,
@@ -150,20 +143,36 @@ impl WorkbenchStore {
         class_name: String,
         ascendancy_name: Option<String>,
         connect: bool,
+        node_id: Option<u32>,
         cx: &mut Context<Self>,
     ) {
         let choice = TreeChoice::Class {
             class_name,
             ascendancy_name,
             connect,
-            node_id: None,
+            node_id,
         };
         self.run_edit(move |workbench| workbench.make_tree_choice(&choice), cx);
     }
 
     /// Selects a `PoE` 1 secondary ascendancy (bloodline). `0` clears it.
     pub fn set_secondary_ascendancy(&mut self, id: u32, cx: &mut Context<Self>) {
-        let choice = TreeChoice::SecondaryAscendancy { id, node_id: None };
+        self.set_secondary_ascendancy_with_node(id, None, cx);
+    }
+
+    /// Selects a `PoE` 1 secondary ascendancy (bloodline) and optionally allocates `node_id`.
+    pub fn set_secondary_ascendancy_with_node(
+        &mut self,
+        id: u32,
+        node_id: Option<u32>,
+        cx: &mut Context<Self>,
+    ) {
+        let choice = TreeChoice::SecondaryAscendancy { id, node_id };
+        self.run_edit(move |workbench| workbench.make_tree_choice(&choice), cx);
+    }
+
+    /// Applies any passive tree choice edit.
+    pub fn make_tree_choice(&mut self, choice: TreeChoice, cx: &mut Context<Self>) {
         self.run_edit(move |workbench| workbench.make_tree_choice(&choice), cx);
     }
 

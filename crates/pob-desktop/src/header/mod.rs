@@ -177,11 +177,12 @@ impl HeaderView {
             cx.emit(HeaderEvent::RequestClassChange(PendingClassChange {
                 class_name,
                 ascendancy_name,
+                node_id: None,
             }));
             return;
         }
         self.store.update(cx, |store, cx| {
-            store.change_class(class_name, ascendancy_name, false, cx);
+            store.change_class(class_name, ascendancy_name, false, None, cx);
         });
     }
 
@@ -195,6 +196,7 @@ impl HeaderView {
                 let selected = candidate == active_game;
                 let mut button = div()
                     .id(SharedString::from(format!("game-{candidate}")))
+                    .debug_selector(move || format!("game-{candidate}"))
                     .flex()
                     .items_center()
                     .justify_center()

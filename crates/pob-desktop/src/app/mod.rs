@@ -1,7 +1,9 @@
 //! Root desktop shell view: header, sidebar, active workspace area, shortcuts, and close guard.
 
 mod modals;
+mod shortcuts;
 mod status;
+mod tree_routing;
 
 use std::sync::Arc;
 
@@ -14,8 +16,7 @@ use pob_workbench::settings::{CloseGuard, ClosePrompt};
 use rubigo::{FocusNext, FocusPrevious, Theme};
 
 use crate::actions::{
-    CloseBuild, DismissPopover, OpenImport, Quit, Redo, SHELL_CONTEXT, Save, SelectTab1,
-    SelectTab2, SelectTab3, SelectTab4, SelectTab5, SelectTab6, SelectTab7, ToggleAbout, Undo,
+    Quit, SelectTab1, SelectTab2, SelectTab3, SelectTab4, SelectTab5, SelectTab6, SelectTab7,
 };
 use crate::header::{HeaderEvent, HeaderView, PendingClassChange};
 use crate::sidebar::{SidebarEvent, SidebarView};
@@ -74,7 +75,7 @@ impl DesktopApp {
     pub fn new(store: Entity<WorkbenchStore>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let header = cx.new(|cx| HeaderView::new(store.clone(), window, cx));
         let sidebar = cx.new(|cx| SidebarView::new(store.clone(), window, cx));
-        let tree = cx.new(|cx| TreeTab::new(store.clone(), cx));
+        let tree = cx.new(|cx| TreeTab::new(store.clone(), window, cx));
         let close_guard = Arc::new(CloseGuard::default());
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
@@ -92,7 +93,7 @@ impl DesktopApp {
                 this.on_sidebar_event(*event, cx);
             }),
             cx.subscribe(&tree, |this, _, event, cx| {
-                this.on_tree_event(*event, cx);
+                this.on_tree_event(event, cx);
             }),
             cx.on_focus_out(&focus_handle, window, |this, _, window, cx| {
                 if window.focused(cx).is_none() {
@@ -184,10 +185,13 @@ impl DesktopApp {
         self.about_open
     }
 
-    /// Whether any shell modal dialog is currently open.
+    /// Whether any modal dialog is open: a shell dialog or a Tree tab dialog.
     #[must_use]
-    pub const fn has_open_modal(&self) -> bool {
-        self.about_open || self.pending_class_change.is_some() || self.pending_guard.is_some()
+    pub fn has_open_modal(&self, cx: &App) -> bool {
+        self.about_open
+            || self.pending_class_change.is_some()
+            || self.pending_guard.is_some()
+            || self.tree.read(cx).has_open_modal()
     }
 
     /// Requests a guarded game switch (matching clicking the other game button in the header).
@@ -360,9 +364,13 @@ impl DesktopApp {
         }
     }
 
-    fn on_tree_event(&mut self, event: TreeTabEvent, cx: &mut Context<Self>) {
+    fn on_tree_event(&mut self, event: &TreeTabEvent, cx: &mut Context<Self>) {
         match event {
-            TreeTabEvent::AllocModeChanged(mode) => self.set_alloc_mode(mode, cx),
+            TreeTabEvent::AllocModeChanged(mode) => self.set_alloc_mode(*mode, cx),
+            TreeTabEvent::RequestClassChange(pending) => {
+                self.pending_class_change = Some(pending.clone());
+                cx.notify();
+            }
         }
     }
 
@@ -398,86 +406,15 @@ impl DesktopApp {
             return;
         };
         self.store.update(cx, |store, cx| {
-            store.change_class(pending.class_name, pending.ascendancy_name, connect, cx);
+            store.change_class(
+                pending.class_name,
+                pending.ascendancy_name,
+                connect,
+                pending.node_id,
+                cx,
+            );
         });
         cx.notify();
-    }
-
-    fn handle_undo(&mut self, _: &Undo, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.has_open_modal() {
-            self.store.update(cx, WorkbenchStore::undo);
-        }
-    }
-
-    fn handle_redo(&mut self, _: &Redo, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.has_open_modal() {
-            self.store.update(cx, WorkbenchStore::redo);
-        }
-    }
-
-    fn handle_save(&mut self, _: &Save, _: &mut Window, cx: &mut Context<Self>) {
-        if self.has_open_modal() {
-            return;
-        }
-        let can_save = self
-            .store
-            .read(cx)
-            .build()
-            .is_some_and(|b| b.session.active_build_name.is_some() && b.session.is_dirty);
-        if can_save {
-            self.store.update(cx, |store, cx| {
-                store.save_active_build(None::<fn(bool, &mut Context<WorkbenchStore>)>, cx);
-            });
-        }
-    }
-
-    fn handle_quit(&mut self, _: &Quit, _: &mut Window, cx: &mut Context<Self>) {
-        self.request_quit(cx);
-    }
-
-    fn handle_toggle_about(&mut self, _: &ToggleAbout, _: &mut Window, cx: &mut Context<Self>) {
-        if self.about_open {
-            self.about_open = false;
-            cx.notify();
-        } else if !self.has_open_modal() {
-            self.about_open = true;
-            cx.notify();
-        }
-    }
-
-    fn handle_select_tab_number(&mut self, number: u8, cx: &mut Context<Self>) {
-        if !self.has_open_modal()
-            && let Some(tab) = TabId::from_shortcut_number(number)
-        {
-            self.select_tab(tab, cx);
-        }
-    }
-
-    fn handle_open_import(&mut self, _: &OpenImport, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.has_open_modal()
-            && let Some(tab) = TabId::import_tab()
-        {
-            self.select_tab(tab, cx);
-        }
-    }
-
-    fn handle_close_build(&mut self, _: &CloseBuild, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.has_open_modal() {
-            self.request_close_build(cx);
-        }
-    }
-
-    fn handle_dismiss_popover(
-        &mut self,
-        _: &DismissPopover,
-        _: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if !self.has_open_modal() {
-            self.sidebar.update(cx, |sidebar, cx| {
-                sidebar.dismiss_popover(cx);
-            });
-        }
     }
 }
 
@@ -489,12 +426,14 @@ impl Focusable for DesktopApp {
 
 impl Render for DesktopApp {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = Theme::get(cx);
-        div()
+        let tree_dialogs = self.tree_dialogs(cx);
+        let root = div()
             .id("pobrs-shell")
-            .key_context(SHELL_CONTEXT)
-            .track_focus(&self.focus_handle)
-            .flex()
+            .key_context(self.key_context())
+            .track_focus(&self.focus_handle);
+        let root = self.route_tree_events(root, cx);
+        let theme = Theme::get(cx);
+        root.flex()
             .flex_col()
             .size_full()
             .bg(theme.colors.background)
@@ -557,6 +496,6 @@ impl Render for DesktopApp {
                             .child(self.render_workspace(cx)),
                     ),
             )
-            .child(self.render_modals(cx))
+            .child(self.render_modals(cx).children(tree_dialogs))
     }
 }

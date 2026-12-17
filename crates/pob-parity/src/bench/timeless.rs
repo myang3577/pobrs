@@ -1,6 +1,6 @@
 //! First and repeated `PoE` 1 seed searches through the desktop finder.
 
-use pob_app::{AppState, GameBundle, TimelessModFilter, TimelessSeedSearchRequest};
+use pob_app::{AppState, CancelToken, GameBundle, TimelessModFilter, TimelessSeedSearchRequest};
 use pob_data_gen::game_data::TimelessLuts;
 
 use super::load::CorpusBuild;
@@ -108,7 +108,7 @@ fn measure_search(
     let mut run = || {
         let result = state
             .timeless_search_snapshot(&request)
-            .and_then(|snapshot| snapshot.run())
+            .and_then(|snapshot| snapshot.run(&CancelToken::new()))
             .map_err(|err| err.to_string())?;
         if result.seeds_scanned != seeds || result.total_matches == 0 {
             return Err(format!(

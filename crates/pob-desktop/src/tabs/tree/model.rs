@@ -4,17 +4,66 @@ use std::sync::Arc;
 
 use pob_core::Game;
 use pob_data_gen::game_data::JewelRadiusDef;
+use pob_data_gen::tree::PassiveTreeData;
 use pob_tree_model::art::{ImageId, TreeArt};
+use pob_tree_model::color::Rgba;
 use pob_tree_model::geometry::{Point, Size};
 use pob_tree_model::layout::{ClusterGraph, GraphNode, NodeKind, NodeOverride, TreeGraph};
-use pob_tree_model::overlay::{AnnotationIndex, FixedJewelRadii, WeaponSetNodes, socket_radii};
+use pob_tree_model::overlay::{
+    AnnotationIndex, FixedJewelRadii, SpecCompare, WeaponSetNodes, socket_radii,
+};
 use pob_tree_model::scene::{BuildMarks, NodeSet};
-use pob_workbench::views::tree::nodes::{TreeNodeKind, TreeNodeView};
-use pob_workbench::views::tree::{TreeNodeViews, tree_node_views};
+use pob_workbench::views::override_views::NodeOverrideView;
+use pob_workbench::views::tree::nodes::{AttributeOptionView, TreeNodeKind, TreeNodeView};
+use pob_workbench::views::tree::{TattooView, TreeNodeViews, tree_node_views};
 use pob_workbench::{BuildView, Workbench, WorkbenchError};
 use rustc_hash::FxHashMap;
 
 use super::raster::ArtPixmaps;
+
+/// Ascendancy or bloodline entry from the passive tree, used when clicking an ascendancy node.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct TreeAscendancyInfo {
+    /// Display name of the ascendancy or bloodline.
+    pub(crate) name: String,
+    /// `node.ascendancy_name` that nodes of this ascendancy carry.
+    pub(crate) node_name: String,
+    /// Class or bloodline identity.
+    pub(crate) kind: TreeAscendancyKind,
+}
+
+/// Class ascendancy vs `PoE` 1 bloodline.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum TreeAscendancyKind {
+    /// Class ascendancy owned by `class_name`.
+    Class { class_name: String },
+    /// `PoE` 1 secondary ascendancy (bloodline) with its numeric ID.
+    Bloodline { id: u32 },
+}
+
+fn tree_ascendancies(tree: &PassiveTreeData) -> Vec<TreeAscendancyInfo> {
+    let classes = tree.classes.iter().flat_map(|class| {
+        class.ascendancies.iter().map(|asc| TreeAscendancyInfo {
+            name: asc.name.clone(),
+            node_name: asc
+                .node_ascendancy
+                .clone()
+                .unwrap_or_else(|| asc.name.clone()),
+            kind: TreeAscendancyKind::Class {
+                class_name: class.name.clone(),
+            },
+        })
+    });
+    let bloodlines = tree
+        .alternate_ascendancies
+        .iter()
+        .map(|asc| TreeAscendancyInfo {
+            name: asc.name.clone(),
+            node_name: asc.name.clone(),
+            kind: TreeAscendancyKind::Bloodline { id: asc.id },
+        });
+    classes.chain(bloodlines).collect()
+}
 
 /// The tree of one game and version, its art, and the text of its nodes.
 #[derive(Debug)]
@@ -24,6 +73,12 @@ pub(crate) struct TreeData {
     pub(crate) graph: Arc<TreeGraph>,
     /// The tooltip views of the nodes, by node id.
     pub(crate) nodes: FxHashMap<u32, TreeNodeView>,
+    /// Tattoo and runegraft option groups referenced by `NodeChoice::Tattoo`.
+    pub(crate) tattoo_groups: Vec<Vec<TattooView>>,
+    /// Attribute node options in upstream order (`PoE` 2).
+    pub(crate) attribute_options: Vec<AttributeOptionView>,
+    /// Ascendancy and bloodline entries for tree node clicks.
+    pub(crate) ascendancies: Vec<TreeAscendancyInfo>,
     /// The art. `None` when the export has no art of the version.
     pub(crate) art: Option<Arc<TreeArt>>,
     /// The decoded images of the art.
@@ -34,8 +89,7 @@ pub(crate) struct TreeData {
 
 impl TreeData {
     /// Reads the tree of the active build of `game`, decodes its art, and indexes its nodes.
-    /// `None` without game data. An image that fails to decode stays out, so its art draws as
-    /// a plain shape.
+    /// `None` without game data.
     ///
     /// # Errors
     ///
@@ -47,12 +101,18 @@ impl TreeData {
                 .nodes()
                 .iter()
                 .map(|node| (node.id, (node.position.x, node.position.y)));
-            let TreeNodeViews { nodes, .. } = tree_node_views(tree, bundle, shown);
-            (graph, nodes, pob_app::jewel_radii(bundle))
+            let views = tree_node_views(tree, bundle, shown);
+            let ascendancies = tree_ascendancies(tree);
+            (graph, views, ascendancies, pob_app::jewel_radii(bundle))
         })?;
-        let Some((graph, nodes, radii)) = read else {
+        let Some((graph, views, ascendancies, radii)) = read else {
             return Ok(None);
         };
+        let TreeNodeViews {
+            nodes,
+            tattoo_groups,
+            attribute_options,
+        } = views;
         let manifest = workbench.game_asset_manifest(game)?;
         let mut art = manifest.and_then(|manifest| TreeArt::new(&manifest, graph.version()));
         let pixmaps = art
@@ -62,6 +122,9 @@ impl TreeData {
             game,
             graph: Arc::new(graph),
             nodes: nodes.into_iter().map(|node| (node.id, node)).collect(),
+            tattoo_groups,
+            attribute_options,
+            ascendancies,
             art: art.map(Arc::new),
             pixmaps: Arc::new(pixmaps),
             radii,
@@ -69,8 +132,6 @@ impl TreeData {
     }
 }
 
-/// The pixmaps of the images of `art`, which decode on first use. The images whose size
-/// reads are marked as loaded; the others stay out of the draw lists, or draw as plain shapes.
 fn art_pixmaps(workbench: &Workbench, art: &mut TreeArt) -> ArtPixmaps {
     let game = art.game();
     let paths: Vec<(ImageId, String)> = art
@@ -94,15 +155,29 @@ fn art_pixmaps(workbench: &Workbench, art: &mut TreeArt) -> ArtPixmaps {
     })
 }
 
+/// Overlay marks supplied by interactive tools (search, spec compare, power heatmap, report focus).
+#[derive(Debug, Clone, Default)]
+pub(crate) struct OverlayMarks {
+    pub(crate) spec_compare: Option<SpecCompare>,
+    pub(crate) power: Vec<(u32, Rgba)>,
+    pub(crate) focused: Option<u32>,
+    pub(crate) matches: Vec<u32>,
+    pub(crate) current_match: Option<u32>,
+}
+
 /// The tree as the build shows it and the marks of the build.
 #[derive(Debug, Clone)]
 pub(crate) struct BuildTree {
     /// The graph with the cluster jewels and the choices of the build.
     pub(crate) graph: Arc<TreeGraph>,
-    /// The marks of the build.
+    /// The marks of the build (without transient tool overlays).
+    base_marks: BuildMarks,
+    /// The combined marks of the build and active tool overlays.
     pub(crate) marks: Arc<BuildMarks>,
     /// The tooltip views of the mounted cluster jewel nodes, by node id.
     pub(crate) cluster_nodes: FxHashMap<u32, TreeNodeView>,
+    /// Active node overrides (tattoos, runegrafts, attributes, variants) by node id.
+    pub(crate) overrides: FxHashMap<u32, NodeOverrideView>,
 }
 
 fn node_kind(kind: TreeNodeKind) -> NodeKind {
@@ -116,7 +191,6 @@ fn node_kind(kind: TreeNodeKind) -> NodeKind {
     }
 }
 
-/// The graph node of a mounted cluster jewel node.
 fn cluster_node(view: &TreeNodeView) -> GraphNode {
     GraphNode {
         name: view.name.clone(),
@@ -139,8 +213,10 @@ impl BuildTree {
         let Some(build) = build.filter(|build| build.game == data.game) else {
             return Self {
                 graph: Arc::clone(&data.graph),
+                base_marks: BuildMarks::default(),
                 marks: Arc::default(),
                 cluster_nodes: FxHashMap::default(),
+                overrides: FxHashMap::default(),
             };
         };
         let allocated: NodeSet = build.allocated_nodes.iter().copied().collect();
@@ -169,17 +245,65 @@ impl BuildTree {
             .graph
             .with_cluster(&cluster)
             .with_choices(&allocated, &choices);
-        let marks = build_marks(data, build, allocated, &cluster);
+        let base_marks = build_marks(data, build, allocated, &cluster);
+        let overrides = build
+            .node_overrides
+            .iter()
+            .map(|ov| (ov.node_id, ov.clone()))
+            .collect();
         Self {
             graph: Arc::new(graph),
-            marks: Arc::new(marks),
+            marks: Arc::new(base_marks.clone()),
+            base_marks,
             cluster_nodes: build
                 .cluster_graph
                 .nodes
                 .iter()
                 .map(|node| (node.id, node.clone()))
                 .collect(),
+            overrides,
         }
+    }
+
+    /// Recomputes `self.marks` from `self.base_marks` plus the active `overlay` tool marks.
+    /// Returns `true` if `marks` changed.
+    pub(crate) fn apply_overlay(&mut self, overlay: &OverlayMarks) -> bool {
+        let mut next = self.base_marks.clone();
+        next.spec_compare.clone_from(&overlay.spec_compare);
+        next.power.clone_from(&overlay.power);
+        next.focused = overlay.focused;
+        next.matches.clone_from(&overlay.matches);
+        next.current_match = overlay.current_match;
+        if *self.marks == next {
+            return false;
+        }
+        self.marks = Arc::new(next);
+        true
+    }
+
+    /// Returns the effective [`TreeNodeView`] for `id` (with tattoo/attribute/variant override
+    /// applied) and a `replaced` flag indicating whether an override replaced the node.
+    pub(crate) fn effective_node(&self, data: &TreeData, id: u32) -> Option<(TreeNodeView, bool)> {
+        let base = data
+            .nodes
+            .get(&id)
+            .or_else(|| self.cluster_nodes.get(&id))?;
+        let Some(ov) = self.overrides.get(&id) else {
+            return Some((base.clone(), false));
+        };
+        let mut node = base.clone();
+        node.name.clone_from(&ov.name);
+        node.stats.clone_from(&ov.stats);
+        node.unsupported_lines.clear();
+        if ov.icon.is_some() {
+            node.icon.clone_from(&ov.icon);
+            node.active_icon.clone_from(&ov.icon);
+            node.inactive_icon.clone_from(&ov.icon);
+        }
+        if ov.active_effect_image.is_some() {
+            node.active_effect_image.clone_from(&ov.active_effect_image);
+        }
+        Some((node, true))
     }
 }
 
@@ -203,7 +327,6 @@ fn build_marks(
             Some((socket.node_id, (*text).to_owned()))
         })
         .collect();
-    // The engine rings only describe a build that it evaluated.
     let annotations = build.evaluated.then_some(&build.tree_annotations);
     let fixed = FixedJewelRadii::new(data.game, Some(&data.radii));
     let jewels = build.jewel_sockets.iter().filter_map(|socket| {
@@ -234,5 +357,37 @@ fn build_marks(
         class_name: build.class_name.clone(),
         ascendancy_name: build.ascend_class_name.clone(),
         ..BuildMarks::default()
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn test_tree_node(id: u32, kind: TreeNodeKind, name: &str) -> TreeNodeView {
+    TreeNodeView {
+        choice: None,
+        variant_requirement: None,
+        contain_jewel_socket: false,
+        is_expansion_socket: false,
+        unlock_nodes: Vec::new(),
+        unlock_ascendancy: None,
+        flavour_text: Vec::new(),
+        reminder_text: Vec::new(),
+        connection_art: None,
+        node_overlay: None,
+        active_effect_image: None,
+        active_icon: None,
+        inactive_icon: None,
+        icon: None,
+        recipe: Vec::new(),
+        mastery_effects: Vec::new(),
+        granted_skills: Vec::new(),
+        unsupported_lines: Vec::new(),
+        stats: Vec::new(),
+        ascendancy_name: None,
+        ascendancy: false,
+        kind,
+        y: 0.0,
+        x: 0.0,
+        name: name.to_owned(),
+        id,
     }
 }
