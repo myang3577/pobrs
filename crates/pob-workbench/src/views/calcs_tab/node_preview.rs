@@ -86,14 +86,16 @@ fn is_class_to_ascendancy_edge(first: &TreeNode, second: &TreeNode) -> bool {
 /// cluster jewels.
 fn positioned_nodes(tree: &PassiveTreeData) -> HashMap<u32, (&TreeNode, (f64, f64))> {
     let groups: HashMap<u32, &TreeGroup> = tree.groups.iter().map(|g| (g.id, g)).collect();
-    tree.nodes
-        .iter()
-        .filter(|node| !(tree.game == Game::Poe1 && is_child_expansion_socket(node.id)))
-        .filter_map(|node| {
-            let group = groups.get(&node.group_id?)?;
-            Some((node.id, (node, node_position(tree.game, group, node))))
-        })
-        .collect()
+    let mut positions = HashMap::new();
+    for node in &tree.nodes {
+        if tree.game == Game::Poe1 && is_child_expansion_socket(node.id) {
+            continue;
+        }
+        if let Some(group) = node.group_id.and_then(|id| groups.get(&id)) {
+            positions.insert(node.id, (node, node_position(tree.game, group, node)));
+        }
+    }
+    positions
 }
 
 fn node_preview(

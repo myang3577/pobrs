@@ -357,7 +357,7 @@ impl ModBrowser {
                                 },
                             )),
                     )
-                    .with_priority(30),
+                    .with_priority(rubigo::layers::TOOLTIP),
                 )
             })
     }

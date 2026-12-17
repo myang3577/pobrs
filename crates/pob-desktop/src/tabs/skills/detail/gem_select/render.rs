@@ -14,7 +14,7 @@ use pob_workbench::views::skill_views::gem_search::{
 };
 use rubigo::Theme;
 
-use super::super::previews::{TOOLTIP_LAYER_PRIORITY, bounds_probe};
+use super::super::previews::bounds_probe;
 use super::{GemSelect, GemSelectEvent};
 use crate::widgets::colors;
 use crate::widgets::gem_tooltip::{GemTooltipCard, GemTooltipState};
@@ -24,7 +24,6 @@ const BOX_WIDTH_PX: f32 = 300.0;
 const ROW_HEIGHT_PX: f32 = 18.0;
 const MAX_VISIBLE_ROWS: usize = 15;
 const DROPDOWN_MAX_HEIGHT_PX: f32 = ROW_HEIGHT_PX * 15.0;
-const DROPDOWN_LAYER_PRIORITY: usize = 20;
 const TAG_SEARCH_HINT: &str = "Prefix tag searches with a colon and exclude tags with a dash. e.g. :fire:lightning:-cold:area";
 
 impl GemSelect {
@@ -89,7 +88,7 @@ impl GemSelect {
                         .child(content),
                 ),
         )
-        .with_priority(DROPDOWN_LAYER_PRIORITY)
+        .with_priority(rubigo::layers::POPOVER)
         .into_any_element()
     }
 
@@ -214,7 +213,7 @@ impl GemSelect {
                             .footer(footer),
                     ),
             )
-            .with_priority(TOOLTIP_LAYER_PRIORITY)
+            .with_priority(rubigo::layers::TOOLTIP)
             .into_any_element(),
         )
     }
@@ -263,7 +262,7 @@ impl GemSelect {
                     .snap_to_window_with_margin(px(8.))
                     .child(card),
             )
-            .with_priority(TOOLTIP_LAYER_PRIORITY)
+            .with_priority(rubigo::layers::TOOLTIP)
             .into_any_element(),
         )
     }

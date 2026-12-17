@@ -38,8 +38,6 @@ const SEARCH_WIDTH: f32 = 360.;
 pub(super) const TOOLTIP_MIN_WIDTH: f32 = 288.;
 /// Text size of an option tooltip (0.85rem).
 pub(super) const TOOLTIP_TEXT_SIZE: f32 = 13.6;
-/// Paint order of a tooltip: above the sections, below the drop-down lists.
-const TOOLTIP_PRIORITY: usize = 5;
 
 /// The notice of the catalog, if any.
 fn notice(catalog: &Catalog) -> Option<String> {
@@ -179,7 +177,7 @@ impl ConfigTab {
         };
         Some(
             deferred(tooltip.debug_selector(|| "config-option-tooltip".to_owned()))
-                .with_priority(TOOLTIP_PRIORITY)
+                .with_priority(rubigo::layers::TOOLTIP)
                 .into_any_element(),
         )
     }

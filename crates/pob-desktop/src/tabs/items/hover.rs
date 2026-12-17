@@ -18,8 +18,6 @@ const BESIDE_GAP: f32 = 5.;
 const WINDOW_MARGIN: f32 = 4.;
 /// Widest card, to decide on which side of its anchor it fits.
 const CARD_WIDTH: f32 = 362.;
-/// Overlay priority of item cards: above drop-downs.
-const CARD_PRIORITY: usize = 30;
 
 /// Where the hovered item is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -96,7 +94,7 @@ pub(super) fn floating_card(
             .snap_to_window_with_margin(px(WINDOW_MARGIN))
             .child(div().occlude().child(card)),
     )
-    .with_priority(CARD_PRIORITY)
+    .with_priority(rubigo::layers::TOOLTIP)
     .into_any_element()
 }
 

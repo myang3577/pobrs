@@ -12,9 +12,6 @@ use super::super::choices::ModalContext;
 use crate::widgets::colors;
 use crate::workbench::WorkbenchStore;
 
-/// Overlay priority matching `rubigo` popovers.
-const POPOVER_PRIORITY: usize = 20;
-
 /// Target socket for [`SocketPopoverState`].
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct SocketPopoverTarget {
@@ -129,7 +126,7 @@ impl SocketPopoverState {
                     .snap_to_window_with_margin(px(8.))
                     .child(panel),
             )
-            .with_priority(POPOVER_PRIORITY)
+            .with_priority(rubigo::layers::POPOVER)
             .into_any_element(),
         )
     }

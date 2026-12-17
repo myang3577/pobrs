@@ -19,9 +19,6 @@ use crate::widgets::gem_tooltip::{GemTooltipArt, load_gem_art};
 use crate::widgets::stat_deltas::render_stat_diff_section;
 use crate::workbench::WorkbenchStore;
 
-/// Overlay layer priority for Skills tab hover tooltips.
-pub(super) const TOOLTIP_LAYER_PRIORITY: usize = 30;
-
 /// Invisible full-size bounds probe canvas used to anchor hover tooltips.
 pub(super) fn bounds_probe(slot: Rc<Cell<Bounds<Pixels>>>) -> AnyElement {
     canvas(move |bounds, _, _| slot.set(bounds), |_, (), _, _| {})
@@ -54,7 +51,7 @@ pub(super) fn render_anchored_diff_tooltip(
                         .child(diff),
                 ),
         )
-        .with_priority(TOOLTIP_LAYER_PRIORITY)
+        .with_priority(rubigo::layers::TOOLTIP)
         .into_any_element(),
     )
 }

@@ -20,7 +20,6 @@ use crate::widgets::sets::DragGhost;
 use crate::widgets::slot_icon::render_slot_icon;
 
 const LIST_HEIGHT_PX: f32 = 300.0;
-const TOOLTIP_LAYER_PRIORITY: usize = 30;
 
 /// Drag payload for reordering socket groups.
 #[derive(Debug, Clone, Copy)]
@@ -212,7 +211,7 @@ impl Render for SocketGroupsList {
                             .snap_to_window_with_margin(px(8.))
                             .child(render_group_tooltip(&lines, cx)),
                     )
-                    .with_priority(TOOLTIP_LAYER_PRIORITY),
+                    .with_priority(rubigo::layers::TOOLTIP),
                 )
             })
     }

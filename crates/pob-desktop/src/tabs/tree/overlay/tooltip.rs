@@ -18,8 +18,6 @@ use crate::widgets::passive_tooltip::{HeaderArt, JewelCardData, NodeNoteState, P
 
 const TOOLTIP_OFFSET: f32 = 14.0;
 const TOOLTIP_MARGIN: f32 = 8.0;
-/// Overlay priority above the canvas and toolbar, matching `rubigo` popovers.
-const TOOLTIP_LAYER_PRIORITY: usize = 20;
 
 impl TreeTab {
     pub(crate) fn render_tooltip(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -52,7 +50,7 @@ impl TreeTab {
                     .snap_to_window_with_margin(px(TOOLTIP_MARGIN))
                     .child(tooltip),
             )
-            .with_priority(TOOLTIP_LAYER_PRIORITY)
+            .with_priority(rubigo::layers::TOOLTIP)
             .into_any_element(),
         )
     }
